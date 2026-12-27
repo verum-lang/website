@@ -4,7 +4,7 @@ title: Styles et thèmes
 description: "Couleurs, modificateurs, thèmes et sous-échantillonnage perceptuel pour les terminaux 16 couleurs."
 locale: "fr"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "631153b8df14e792"
+canonicalSha256: "cc3e63e6d54e0f53"
 slug: "/fr/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Guide de core.term.style ; core-tests/term/style/color ne comporte qu'une couverture de non-régression tandis que les suites modifier, theme et profile restent non vérifiées."
@@ -83,7 +83,7 @@ style.fg(hex("1e90ff"))                            // raccourci du prélude
 ```verum
 mount core.term.style.color_utils.hex_gradient;
 
-let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Rgb>, 8 valeurs espacées uniformément
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Color>, 8 valeurs espacées uniformément
 ```
 
 ## Modificateurs {#modifiers}
@@ -109,7 +109,8 @@ le gras à l'intérieur d'un bloc déjà en gras.
 
 ## Sous-échantillonnage perceptuel {#perceptual-downsampling}
 
-`TermCapabilities.color_profile` est détecté une fois au démarrage. Tout ce que vous
+Le `ColorProfile` du terminal est détecté à partir de `TermCapabilities` une fois au
+démarrage et exposé via `Terminal.color_profile()`. Tout ce que vous
 demandez — même du RGB 24 bits — est ramené à ce profil par `adapt_color` :
 
 ```mermaid
@@ -168,8 +169,9 @@ Il n'existe pas de `surface_alt`, `muted` ou `accent`. Les noms les plus proches
 dessiner SUR un fond coloré — une association que la palette à trois noms ne pouvait
 pas exprimer.
 
-Deux thèmes intégrés : `Theme.dark()` et `Theme.light()`. Une application typique bascule
-entre les deux :
+Deux thèmes intégrés : `Theme.dark()` et `Theme.light()`. Les 20 champs de rôle de
+`Theme` sont privés et `Theme` n'implémente pas `PartialEq` — suivez la polarité
+active dans votre modèle et inspectez les rôles via `t.role(&name) -> Maybe<Style>` :
 
 ```verum
 type Msg is ToggleTheme;
@@ -177,7 +179,8 @@ type Msg is ToggleTheme;
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
         ToggleTheme => {
-            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            self.is_dark = !self.is_dark;
+            self.theme = if self.is_dark { Theme.dark() } else { Theme.light() };
             none()
         }
     }
@@ -185,23 +188,33 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
+    let surface = t.role(&"surface").unwrap_or(Style.new());
+    let border = t.role(&"border").unwrap_or(Style.new());
     let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(t.surface)
-        .border_style(t.border);
+        .style(surface)
+        .border_style(border);
     f.render_widget(&block, f.size());
 }
 ```
 
-Pour votre propre thème (chaque champ de rôle est un `Style`, et non une simple `Color`) :
+Comme les champs de rôle de `Theme` sont privés (aucun constructeur par littéral
+de structure ni méthode modificatrice n'est encore exposé), construisez des
+palettes personnalisées sous la forme de votre propre enregistrement de valeurs `Style`
+en utilisant `Color.TrueColor(Rgb.new(...))` :
 
 ```verum
-let corporate = Theme {
-    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
-    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
-    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
-    ..Theme.dark()
+type BrandPalette is {
+    public surface: Style,
+    public primary: Style,
+    public text: Style,
+};
+
+let corporate = BrandPalette {
+    surface: Style.new().bg(Color.TrueColor(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.TrueColor(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.TrueColor(Rgb.new(230, 230, 240))),
 };
 ```
 

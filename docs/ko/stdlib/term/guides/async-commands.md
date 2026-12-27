@@ -4,7 +4,7 @@ title: 비동기 명령과 구독
 description: "Verum 방식의 부수 효과 처리 — 구체화되고, 취소 가능하며, 비동기로 동작합니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/ko/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app의 Command 및 Subscription 가이드입니다. core-tests/term/app/command는 stable 상태이지만, 구독과 전체 이벤트 루프 실행은 INVENTORY.md에서 미검증 상태로 남아 있습니다."
@@ -51,11 +51,11 @@ fn main() {
 | 소유된 `Heap<dyn AppStream<Msg>>`에서 수신 | `sub_from_stream(stream)` |
 | 종료 | `quit()` |
 
-애플리케이션 루프(`core.term.app.run_loop`)는 매 프레임마다 `noop_context()`로
+애플리케이션 루프(`core.term.app`의 `run` 및 `run_async`)는 매 프레임마다 `noop_context()`로
 폴링되는 단일 `AppPlan` 큐에서 명령과 구독을 협력적으로 실행합니다(틱당 플랜별
 최대 64스텝). 모델이 `Command.Quit`을 방출하거나 사용자가 `Ctrl+C`를 누르면
-루프가 종료되고 남은 활성 플랜을 드롭한 뒤 `model.on_quit()`를 호출하고 터미널을
-복원합니다.
+루프가 종료되어 활성 플랜 폴링을 중단하고, `model.on_quit()`를 호출하며, 터미널을
+복원한 뒤 루프가 반환될 때 남은 `AppPlan`들을 드롭합니다.
 
 ## 예제: 데이터 가져오기 {#example-fetch-data}
 
@@ -69,7 +69,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -156,12 +156,12 @@ fn timer_and_stream<Msg>(
 
 ## 취소 및 종료 {#cancellation}
 
-`run_loop`가 모든 활성 `AppPlan`을 UI 루프에서 직접 소유하므로(분리된 백그라운드 태스크나 MPSC 채널을 스폰하지 않음) 종료 동작은 결정론적입니다:
+`run` / `run_async`가 모든 활성 `AppPlan`을 UI 루프에서 직접 소유하므로(분리된 백그라운드 태스크나 MPSC 채널을 스폰하지 않음) 종료 동작은 결정론적입니다:
 
-1. `Command.Quit`, `Ctrl+C`, 입력 EOF, 또는 터미널 I/O 오류가 루프를 빠져나옵니다.
-2. 대기 중인 `AppPlan`들 — 활성 `AppFuture`, `Tick`, `Subscription` 노드 포함 — 은 폴링이 중단되고 `run_loop`가 반환될 때 드롭됩니다.
-3. `model.on_quit()`가 실행됩니다.
-4. `terminal.restore()`가 원시 모드를 해제하고 화면을 복원합니다.
+1. `Command.Quit`, `Ctrl+C`, 입력 EOF, 또는 터미널 I/O 오류가 루프를 빠져나와 활성 `AppPlan`들의 폴링을 중단합니다.
+2. `model.on_quit()`가 실행됩니다.
+3. `terminal.restore()`가 원시 모드를 해제하고 화면을 복원합니다.
+4. 대기 중인 `AppFuture`, `Tick`, `Subscription` 노드를 포함한 남은 `AppPlan`들은 루프가 반환될 때 드롭됩니다.
 
 UI 틱을 멈추지 않아야 하는 네트워크 요청 같은 논블로킹 백그라운드 I/O가 필요하다면, `core.async.spawn`으로 별도 태스크를 실행해 유계 채널로 통신하고 `AppFuture` 또는 `AppStream` 어댑터 내부에서 `try_recv()`를 폴링하십시오.
 
@@ -179,15 +179,16 @@ UI 틱을 멈추지 않아야 하는 네트워크 요청 같은 논블로킹 백
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

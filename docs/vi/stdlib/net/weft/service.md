@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity và TimeoutLayer đã được cài đặt trong core.net.weft.{service, timeout}; chưa có hàng tuân thủ riêng theo mô-đun con trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/vi/docs/stdlib/net/weft/service"
 ---
 
@@ -107,7 +107,7 @@ implement<S> ServiceBuilder<S> {
 
 Các quy tắc lắp ghép chính:
 
-- **`ServiceBuilder.layer` mượn `&L`**: hãy truyền `&layer` thay vì di chuyển `layer` theo giá trị. Nếu một `Layer` tùy chỉnh trả về lớp bọc mượn `&self`, bên gọi phải giữ lớp đó còn sống trong suốt thời gian sống của dịch vụ đã dựng. Các lớp Weft chuẩn (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) nhân bản các handle `Shared<...>` nội bộ bên trong `wrap(&self, inner)` để các handler được bọc là sở hữu và `'static`.
+- **`ServiceBuilder.layer` mượn `&L`**: hãy truyền `&layer` thay vì di chuyển `layer` theo giá trị. Nếu một `Layer` tùy chỉnh trả về lớp bọc mượn `&self`, bên gọi phải giữ lớp đó còn sống trong suốt thời gian sống của dịch vụ đã dựng. Các lớp chuẩn tạo ra các lớp bọc sở hữu `'static`: các lớp có trạng thái (`RateLimitLayer`, `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, cùng `CircuitBreakerLayer` và `RetryLayer` trong `core.net.proxy`) nhân bản các handle `Shared<...>` nội bộ (với `RetryLayer` nhân bản ngân sách thử lại tùy chọn của nó khi được cấu hình), trong khi `TimeoutLayer` sao chép `Duration` của nó và bọc `inner` trong `Shared.new(inner)` bên trong `wrap`.
 - **Bọc từ trong ra ngoài**: `.layer(&a).layer(&b)` bọc `inner` bằng `a` trước rồi bọc kết quả đó bằng `b`, do đó `b` thực thi trước đối với các yêu cầu đi vào và `a` chạy gần handler trong cùng hơn.
 - **`Identity.new()`**: truyền nguyên vẹn dịch vụ bên trong qua, hữu ích cho các ngăn xếp middleware có điều kiện.
 
@@ -176,7 +176,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## Hạn chót theo từng yêu cầu (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)`, và `TimeoutLayer.new(duration)` bọc bất kỳ `Handler` nào trong `TimeoutHandler<H>` (lưu trữ handler bên trong dưới dạng `Shared<H>`).
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)`, và `TimeoutLayer.new(duration)` bọc bất kỳ `Handler` nào trong `TimeoutHandler<H>` (lưu trữ handler bên trong dưới dạng `Shared<H>`).
 
 - Mỗi yêu cầu nhận một hạn chót mới; các khoảng thời gian không dương lập tức trả về `WeftError.Timeout` trước khi điều phối. Các khoảng thời gian dương được làm tròn lên mili giây nguyên kế tiếp khi cần.
 - Một handler trả về `WeftError` (như `WeftError.BadRequest`) bảo toàn lỗi của nó thông qua `IntoResponse.into_route_result`. Một lỗi tùy chỉnh được kết xuất qua phần triển khai `IntoResponse` của nó (ví dụ: giữ nguyên HTTP 422). Một hạn chót đã hết hạn trả về `WeftError.Timeout` (HTTP 504).

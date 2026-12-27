@@ -4,7 +4,7 @@ title: Architektura
 description: Siedmiowarstwowa architektura szkieletu TUI w języku Verum i powody takiego podziału.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "73d53827e4a3b908"
+canonicalSha256: "e5079003ea152a50"
 slug: "/pl/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Przewodnik po koncepcjach architektonicznych core.term; zgodność poszczególnych modułów jest śledzona na stronach referencyjnych core.term."
@@ -73,7 +73,7 @@ fn main() {
 ## Zasady projektowe {#design-principles}
 
 1. **Reifikacja zamiast magii.** Efekty uboczne są wartościami (`Command`, `Subscription`) interpretowanymi przez środowisko uruchomieniowe — funkcja `update` pozostaje czysta.
-2. **Wykorzystanie możliwości języka.** Szkielet jest konsumentem `core.async` (kanały, uruchamianie zadań, timery, anulowanie) oraz `core.sync` (operacje atomowe, futex), a nie ich ponowną implementacją.
+2. **Wykorzystanie możliwości języka.** Szkielet opiera się bezpośrednio na protokołach `Poll`, `Context`, `noop_context`, `Stream`, `StreamNext` oraz `AsyncIterator` z modułu `core.async` wraz z timerami `core.time.Instant` — bez wciągania osobnego środowiska uruchomieniowego ani prymitywów `core.sync`.
 3. **Kompozycyjność zamiast monolitów.** Widżety to zwykłe typy z metodą `render`; układy to czyste funkcje odwzorowujące obszar `Rect` oraz ograniczenia lub ścieżki potomne na `List<Rect>` (lub `List<List<Rect>>` w przypadku `GridLayout`).
 4. **Protokoły ponad dziedziczeniem.** `Widget`, `StatefulWidget`, `Styled`, `Shape` to małe protokoły; kompozycja zastępuje głębokie hierarchie klas.
 5. **Unicode klasy przemysłowej, zawsze.** Jednostką nawigacji kursora i szerokości wyświetlania są wszędzie klastry grafemów, a nie bajty UTF-8.
@@ -179,11 +179,12 @@ silnik je obliczył.
 
 Moduł: `core.term.widget`
 
-Każdy widżet implementuje protokół `Widget` (bezstanowy —
+Osiemnaście z dziewiętnastu wbudowanych widżetów implementuje protokół `Widget` (bezstanowy —
 `render(&self, area: Rect, buf: &mut Buffer)`) albo `StatefulWidget` (z powiązanym
 typem `type State` oraz metodą
-`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). Biblioteka
-dostarcza 19 wbudowanych widżetów; pełną listę zawiera [indeks widżetów](../widgets/overview.md).
+`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`), natomiast
+`TermSplit` (`core.term.widget.split`) udostępnia bezpośrednio `layout(...)` oraz
+`render_divider(...)`. Pełną listę zawiera [indeks widżetów](../widgets/overview.md).
 
 ## Warstwa 6 — Szkielet aplikacji {#layer-6-app-framework}
 
@@ -193,8 +194,8 @@ Architektura Elm: protokół `Model` (`type Msg`, `update(&mut self, msg) -> Com
 `view(&self, frame: &mut Frame)`, plus opcjonalne domyślne metody `init`,
 `handle_event`, `subscriptions` i `on_quit`), napędzany przez `run` lub
 `run_async`. Środowisko uruchomieniowe interpretuje `Command` oraz `Subscription` jako wartości —
-`update` pozostaje czyste, podczas gdy efekty uboczne wykonują się w środowisku asynchronicznym z
-strukturalnym anulowaniem. `core.term.app` udostępnia również interaktywne monity
+`update` pozostaje czyste, podczas gdy aktywne węzły `AppPlan` wykonują kolejne kroki kooperacyjnie w pętli UI
+poprzez `noop_context()`. `core.term.app` udostępnia również interaktywne monity
 (`confirm`, `select`, `input`, `multi_select`, `password`) oraz strefy semantyczne OSC 133
 (`SemanticZone`, `write_semantic_zone`).
 

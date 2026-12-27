@@ -88,14 +88,14 @@ if r.contains(column, row) {
 ### Drag handling
 
 Keep a `dragging: Bool` flag in state and use `Drag(button)` while it's
-set. The `Split` widget's `handle_mouse` demonstrates the pattern.
+set. `SplitState.handle_mouse` demonstrates the pattern.
 
 ## Paste events
 
-If bracketed paste is enabled (default in the app framework), the whole
-pasted payload arrives as a single `Event.Paste(Text)` — never
-interleaved with keystrokes. This matters for password prompts and any
-input that could be exploited by paste-spoofing.
+`RawTerminal.set_bracketed_paste(true)` toggles Mode 2004 (`?2004h` / `?2004l`),
+but `Terminal.enter()` does not enable Mode 2004 automatically and `InputParser`
+currently emits `Event.Paste(Text)` only when decoding OSC 52 clipboard replies
+rather than CSI `200~` / `201~` bracketed-paste sequences.
 
 ## Focus events
 
@@ -108,15 +108,14 @@ Useful for:
 
 ## Default dispatchers
 
-Widgets with built-in key handling expose `handle_key(ke)` returning
-`Bool`:
+Interactive widget state types expose key-handling helpers returning `Bool`:
 
-| Widget | Bindings |
+| State type | Method & bindings |
 |---|---|
-| `TextInput` | Emacs-style (see [reference](../reference/api-widgets.md#textinput)) |
-| `TextArea` | Emacs-lite + Enter-inserts-newline |
-| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace for search |
-| `Split` via `SplitState.handle_resize_key` | Ctrl+Arrow resize |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs-style (see [reference](../reference/api-widgets.md#textinput)) |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs-lite + Enter-inserts-newline |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace for search |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Ctrl+Arrow resize |
 
 Your `handle_event` should:
 

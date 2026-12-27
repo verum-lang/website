@@ -39,20 +39,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Per-connection limits & deadlines | `default()` sets 1 MiB max request, 16 KiB read buffer, keep-alive on, 5 s header / 30 s body / 60 s idle deadlines; `with_pool` and `with_arena_pool` opt into pooled slabs/arenas. |
 | `serve_http1<T, S>(...)` | HTTP/1.1 keep-alive pipeline loop | Checks `CancellationToken` and listener `draining` flag on each turn, enforces phase deadlines, stamps `x-weft-submitted-at`, and invokes the `Handler`. |
-| `ConnError` | Typed connection failure ADT | Distinguishes `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), malformed wire syntax (`400`), and transport I/O errors. |
+| `ConnError` | Typed connection failure ADT | Distinguishes `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), malformed wire syntax (`Parse`), and transport I/O errors; implements `Display`, `Debug`, `PartialEq`, `Eq`. |
 
 ## `ConnectionConfig`
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // default 1 MiB
-    read_buffer_capacity: Int,              // default 16 KiB
-    keep_alive: Bool,                       // default true
-    header_deadline_ms: Int,                // default 5_000 (0 disables)
-    body_deadline_ms: Int,                  // default 30_000 (0 disables)
-    idle_deadline_ms: Int,                  // default 60_000 (0 disables)
-    pool: Maybe<Shared<BufferPool>>,        // default Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // default Maybe.None
+    public max_request_size: Int,           // default 1 MiB
+    public read_buffer_capacity: Int,       // default 16 KiB
+    public keep_alive: Bool,                // default true
+    public header_deadline_ms: Int,         // default 5_000 (0 disables)
+    public body_deadline_ms: Int,           // default 30_000 (0 disables)
+    public idle_deadline_ms: Int,           // default 60_000 (0 disables)
+    pool: Maybe<Shared<BufferPool>>,        // private; default Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // private; default Maybe.None
 };
 
 implement ConnectionConfig {
@@ -74,10 +74,12 @@ implement ConnectionConfig {
 }
 ```
 
-Listener-level overrides flow through `ListenerConfig.connection`. Opting into
-`with_pool` leases one `BufferHandle` slot per message and mirrors incoming
-reads into that slab; opting into `with_arena_pool` leases a per-request
-`ArenaLease` whose arena resets on drop.
+`ConnectionConfig` implements `Clone`. Application-level overrides flow
+through `WeftApp.with_connection_config(cfg)` (`ListenerConfig.connection` is
+private and `ListenerConfig.with_connection_config` is `public(in core.net.weft)`).
+Opting into `with_pool` leases one `BufferHandle` slot per message and mirrors
+incoming reads into that slab; opting into `with_arena_pool` leases a
+per-request `ArenaLease` whose arena resets on drop.
 
 ## `serve_http1` — the pipeline entry point
 
@@ -106,9 +108,10 @@ Behaviour:
    phase deadline (`header_deadline_ms` on the first request; `idle_deadline_ms`
    before the first byte of subsequent keep-alive requests, switching to
    `header_deadline_ms` on the first byte) and feed `HttpParser` to obtain
-   `ParseProgress.Done { consumed, body_len, body_start }` or `ParseProgress.Error`.
-   Exceeding `max_request_size` returns `413` (`ConnError.TooLarge`); a deadline
-   expiry returns `408` (`ConnError.ReadTimeout`).
+   `ParseProgress.Done { consumed, body_len, body_start }` or `ParseProgress.Error`
+   (header parse errors return `ConnError.Parse(e)` directly without writing a
+   `400` response). Exceeding `max_request_size` returns `413` (`ConnError.TooLarge`);
+   a deadline expiry returns `408` (`ConnError.ReadTimeout`).
 4. **Sojourn-time stamp** — record `x-weft-submitted-at` (ms) so
    the CoDel admission layer can compute queue-time downstream.
    Any client-supplied value is preserved as
@@ -127,8 +130,8 @@ Behaviour:
 8. **Write response** — serialize the response frame into `List<Byte>` and send
    it via `stream.write_frame(out).await`. I/O errors return
    `Result.Err(ConnError.IoFailed(e))`.
-9. **Loop or return** — `KeepAlive.Continue` keeps the connection;
-   `KeepAlive.Close` exits cleanly with `Result.Ok(())`.
+9. **Loop or return** — the internal keep-alive decision either continues
+   to the next request or exits cleanly with `Result.Ok(())`.
 
 ## `ConnError` — typed connection-loop errors
 
@@ -137,17 +140,17 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // the typed error, not Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // slowloris guard
     | HandlerError(WeftError);
 ```
 
-These never reach the client as wire bytes — they are internal
-classifications for logging and metrics. The wire response was
-already written (or could not be written) by the time the error
-surfaces.
+`ConnError` implements `Display`, `Debug`, `PartialEq`, and `Eq`. These variants
+never reach the client as wire bytes — they are internal classifications for
+logging and metrics. The wire response was already written (or could not be
+written) by the time the error surfaces.
 
 ## Sojourn-time stamping
 

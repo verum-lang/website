@@ -4,7 +4,7 @@ title: 测试 TUI 应用
 description: "针对 update 的单元测试、针对 view 的快照测试以及基于虚拟终端的集成测试。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "550c9486bc1b638d"
+canonicalSha256: "a8f02f15a4983446"
 slug: "/zh/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "core.term 模型与 Buffer 快照测试指南；core-tests/term/app/command 为 stable 且 core-tests/term/app/accessibility 为 complete，而 Layer 3 渲染与完整应用循环测试套件在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -47,7 +47,9 @@ fn main() {
 下面的两个模型属于**你自己的代码**，而非标准库——TUI 模型可以是任何你在其上实现了 `update` 的记录类型。`CounterModel` 与 `DataModel` 均在此完整写出，以便本页中的每个测试代码块都能独立运行：
 
 ```verum
-mount core.term.app.command.Command;
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
 mount core.term.event.{Event, KeyCode};
 mount core.term.layout.Rect;
 mount core.term.render.Buffer;
@@ -61,16 +63,16 @@ type CounterModel is { count: Int };
 implement CounterModel {
     public fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Msg.Increment => { self.count += 1; Command.none() }
-            Msg.Decrement => { self.count -= 1; Command.none() }
-            Msg.Load      => Command.none(),
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+            Msg.Load      => none(),
         }
     }
 
     public fn handle_event(&self, ev: Event) -> Maybe<Msg> {
         match ev {
-            Event.Key(k) if k.code is KeyCode.Up   => Maybe.Some(Msg.Increment),
-            Event.Key(k) if k.code is KeyCode.Down => Maybe.Some(Msg.Decrement),
+            Event.Key(k) if k.code() is KeyCode.Up   => Maybe.Some(Msg.Increment),
+            Event.Key(k) if k.code() is KeyCode.Down => Maybe.Some(Msg.Decrement),
             _ => Maybe.None,
         }
     }
@@ -82,11 +84,29 @@ implement CounterModel {
     }
 }
 
+type LoadRowsTask is ();
+
+implement AppFuture<Msg> for LoadRowsTask {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Increment)
+    }
+}
+
 type DataModel is { rows: List<Text>, loading: Bool };
 
 implement DataModel {
     public fn default() -> DataModel {
         DataModel { rows: [], loading: false }
+    }
+
+    public fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Load => {
+                self.loading = true;
+                task(LoadRowsTask)
+            }
+            _ => none(),
+        }
     }
 }
 
@@ -125,8 +145,8 @@ fn counter_renders_expected_frame() {
     m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
 
     let lines = buf.to_lines();
-    assert_eq(lines[0], "╭─ Counter: 7 ──────────────╮");
-    assert_eq(lines[2], "│ ↑ increment · ↓ decrement │");
+    assert_eq(lines[0], "╭ Counter: 7 ────────────────╮");
+    assert_eq(lines[1], "│ ↑ increment · ↓ decrement  │");
 }
 ```
 
@@ -161,7 +181,7 @@ fn key_event_updates_and_renders_buffer() {
 
     let mut buf = Buffer.new(30, 5);
     m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
-    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+    assert_eq(buf.to_lines()[0], "╭ Counter: 1 ────────────────╮");
 }
 ```
 

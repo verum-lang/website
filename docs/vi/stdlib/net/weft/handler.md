@@ -4,7 +4,7 @@ title: "Handler & bộ trích xuất FromRequest"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest và các bộ trích xuất tích hợp sẵn bao gồm PathParam<T>, QueryParam<T>, BodyBytes, BodyText và Json<T>."
 locale: "vi"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "11c1e43651d6205b"
+canonicalSha256: "e77f3b36162f003e"
 slug: "/vi/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, FromRequest và các trình trích xuất Json<T> đã được triển khai trong core.net.weft.{handler, json_extractor}; chưa có dòng kiểm tra tuân thủ riêng cho từng mô-đun con trong INVENTORY.md."
@@ -84,7 +84,7 @@ implement WeftRequest {
     public fn body_text(&self) -> Text                            // UTF-8 lossy
     public fn body_bytes(&self) -> &[Byte]
     public fn content_type(&self) -> Maybe<&Text>
-    public fn to_http_request(&self, url: Text) -> HttpRequest    // for proxying
+    public fn to_http_request(&self, url: Text) -> core.net.http.Request // for proxying
 }
 ```
 
@@ -327,7 +327,7 @@ implement JsonDeserialize<Label> for Label {
 
 #### `JsonExtractError` — từ chối định kiểu {#jsonextracterror-typed-rejection}
 
-Tất cả các trường tải trọng trên các biến thể của `JsonExtractError` đều là `public`, do đó bên gọi bên ngoài có thể khớp mẫu và kiểm tra thông tin chẩn đoán trực tiếp:
+Tất cả các trường tải trọng trên các biến thể của `JsonExtractError` đều là `public`, do đó bên gọi bên ngoài có thể khớp mẫu và kiểm tra thông tin chẩn đoán trực tiếp. `JsonExtractError` hiện thực `Display`, `Debug`, `PartialEq` và `Eq`:
 
 ```verum
 public type JsonExtractError is
@@ -341,6 +341,7 @@ public type JsonExtractError is
 ```
 
 ```verum
+mount core.net.weft.handler.WeftRequest;
 mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
 
 fn describe_rejection(req: &WeftRequest) -> Text {

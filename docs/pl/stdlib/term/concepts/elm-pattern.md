@@ -4,7 +4,7 @@ title: Wzorzec Elm
 description: Model / update / view / subscriptions w języku Verum z pełną integracją asynchroniczności.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/pl/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Przewodnik koncepcyjny po architekturze Model / Command / Subscription modułu core.term.app; core-tests/term/app/command ma status stable, a core-tests/term/app/accessibility ma status complete, natomiast pełna pętla zdarzeń i monity pozostają niezweryfikowane w INVENTORY.md."
@@ -29,7 +29,7 @@ flowchart LR
       U --> State[("Nowy stan")]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R["Renderowanie"]
@@ -73,12 +73,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -93,7 +93,7 @@ zapisanego stanu, wstępnego wypełnienia pamięci podręcznej lub zarejestrowan
 
 Musi być **czyste**. Dla danego komunikatu `Msg` zaktualizuj `self` i zwróć wartość `Command`
 opisującą, *co środowisko uruchomieniowe powinno zrobić następnie*. Nie wykonuj tutaj operacji I/O;
-zreifikuj je jako `Command.Async(future)` lub `Command.Tick(duration, msg)`.
+zreifikuj je jako `Command.Async(future)` lub `Command.Tick(duration, thunk)`.
 
 ### `view` {#view}
 
@@ -201,10 +201,10 @@ Każdy aktywny `AppPlan` jest odpytywany z `noop_context()` maksymalnie 64 razy 
 
 Przy wyjściu — `Command.Quit`, `Ctrl+C`, końcu wejścia (EOF) lub błędzie I/O terminala — środowisko uruchomieniowe:
 
-1. opuszcza pętlę i zwalnia wszystkie pozostałe węzły `AppPlan`;
+1. opuszcza pętlę tyknięć i przestaje odpytywać aktywne węzły `AppPlan`;
 2. wywołuje `model.on_quit()`;
 3. przywraca stan terminala (opuszczenie ekranu alternatywnego, wyłączenie trybu surowego, pokazanie kursora);
-4. zwraca wynik pętli `IoResult<()>` wywołującemu.
+4. zwalnia pozostałe węzły `AppPlan` przy powrocie z pętli i przekazuje `IoResult<()>` wywołującemu.
 
 ## Testowanie funkcji `update` {#testing-update}
 

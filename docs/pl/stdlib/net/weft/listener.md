@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Pętla accept, ConnectionRunner, PlainHttp1Runner, dwufazowe opróżnianie/zamykanie oraz wiązanie SO_REUSEPORT są zaimplementowane w core.net.weft.listener; pełny cykl natywnego serwowania i zamykania wymaga osobnej walidacji."
 locale: "pl"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "0edbf394c64c64dd"
+canonicalSha256: "c03e03229773164a"
 slug: "/pl/docs/stdlib/net/weft/listener"
 ---
 
@@ -15,8 +15,10 @@ slug: "/pl/docs/stdlib/net/weft/listener"
 Nasłuch (listener) jest właścicielem cyklu życia powiązania i akceptacji
 (`bind` / `accept`). Zachowanie dla pojedynczego połączenia można wymieniać
 poprzez protokół `ConnectionRunner`, dzięki czemu jedna i ta sama pętla accept
-obsługuje warianty zwykłego TCP (`Server<H>`), terminacji TLS (`TlsServer<H>`)
-oraz uaktualnienia otwartego HTTP/2 (`Http2cRunner`) bez duplikowania kodu.
+obsługuje warianty zwykłego TCP (`Server<H>.serve()`), terminacji TLS
+(`Server<H>.serve_tls(tls)` przez `TlsHttp1Runner<H>`) oraz otwartego HTTP/2
+z uprzednią wiedzą (`Server<H>.serve_h2c(limits)` przez `Http2cRunner<H>`)
+bez duplikowania kodu.
 
 Źródło: `core/net/weft/listener.vr`.
 
@@ -41,9 +43,10 @@ fn main() {
 
 | Symbol | Rola | Kluczowe zachowanie |
 |---|---|---|
-| `ListenerConfig` | Konfiguracja pętli accept i opróżniania | `default()` ustawia maks. 10 000 połączeń, 30 s karencji opróżniania, limit 100 na IP; konstruktory `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
-| `ConnectionRunner` | Wymienny protokół dla połączenia | `run(&self, stream, peer)` obsługuje zaakceptowane połączenia; `refuse_overloaded(&self, stream)` odrzuca połączenia synchronicznie po wyczerpaniu budżetów. |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Wbudowane wykonawcy protokołów | Zwykły HTTP/1.1 (wysyła `503` przy przeciążeniu), HTTP/1.1 z terminacją TLS oraz otwarte uaktualnienie HTTP/2 nad wspólną pętlą accept. |
+| `ListenerConfig` | Konfiguracja pętli accept i opróżniania | `default()` ustawia maks. 10 000 połączeń, 30 s karencji opróżniania, limit 100 na IP; konstruktory `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`, `with_io_uring_strategy`. |
+| `ConnectionRunner` | Wymienny protokół dla połączenia | `run(&self, stream, peer)` obsługuje zaakceptowane połączenia; `refuse_overloaded(&self, stream)` odrzuca połączenia po wyczerpaniu budżetów. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | Wbudowani wykonawcy protokołów | Zwykły HTTP/1.1 (uruchamia zadanie zapisujące `503` z limitem 1 s przy przeciążeniu), HTTP/1.1 z terminacją TLS oraz szkielet otwartego h2c z uprzednią wiedzą (obecnie zwraca `501 Not Implemented`). |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | Prymitywy budżetu współbieżności | Globalne i przypisane do adresu IP liczniki aktywnych połączeń ze zwalnianiem RAII przy porzuceniu. |
 
 :::caution{title="Pokrycie nasłuchu i zamykania"}
 
@@ -67,12 +70,13 @@ ograniczeniom; zobacz
 połączenia HTTP/1, 30-sekundowego okresu karencji opróżniania oraz limitu
 100 na adres IP. `max_connections()` odczytuje skonfigurowany limit połączeń.
 
-Na obiekcie `WeftApp` metoda `with_max_connections(n)` ustawia ten limit, a
-`with_connection_config(cfg)` wybiera ustawienia dla pojedynczego połączenia.
-Każdy konstruktor zachowuje drugie ustawienie. `listener_config()` zapożycza
-wynikową konfigurację nasłuchu. Na `ListenerConfig` metody `with_drain_grace_ms`,
-`with_reuseport` oraz `with_per_ip_max` konfigurują łagodne zamykanie,
-współdzielenie portu i limity na partnera.
+Na obiekcie `WeftApp` metody `with_max_connections(n)`,
+`with_connection_config(cfg)` oraz `with_listener_config(cfg)` konfigurują
+budżety połączeń i ustawienia dla pojedynczego połączenia (`listener_config()`
+zapożycza wynikową konfigurację). Na `ListenerConfig` metody
+`with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max` oraz
+`with_io_uring_strategy` konfigurują łagodne zamykanie, współdzielenie portu,
+limity na partnera i wybór strategii accept w systemie Linux.
 
 ## `ConnectionRunner` — wymienna strategia dla pojedynczego połączenia {#connectionrunner-pluggable-per-connection-strategy}
 
@@ -101,7 +105,10 @@ Biblioteka standardowa dostarcza dwie implementacje HTTP/1.1:
 - `TlsHttp1Runner<H>` — opakowuje strumień w TLS przed HTTP/1.1, po cichu
   porzuca gniazda przy przeciążeniu (nie może mówić otwartym tekstem).
 
-Dodatkowo `Http2cRunner` służy do uaktualnienia do otwartego HTTP/2.
+Dodatkowo `Http2cRunner<H>` obsługuje połączenia otwartego HTTP/2 z uprzednią
+wiedzą (odczytuje bezpośrednio 24-bajtową preambułę klienta HTTP/2; obecnie
+stanowi szkielet odpowiadający `501 Not Implemented` bez przekazywania do
+`app`).
 
 ### `PlainHttp1Runner<H>` {#plainhttp1runner}
 
@@ -123,8 +130,11 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run` wywołuje `serve_http1` z `core.net.weft.connection`.
-`refuse_overloaded` zapisuje stałą odpowiedź 503, po czym porzuca gniazdo.
+`PlainHttp1Runner<H>` implementuje `ConnectionRunner`, `Clone` oraz (dla
+`H: Send + Sync`) `Send` i `Sync`. `run` wywołuje `serve_http1` z
+`core.net.weft.connection`. `refuse_overloaded` uruchamia odłączone zadanie
+z limitem czasu 1000 ms, aby zapisać stałą odpowiedź `503 Service Unavailable`
+bez blokowania nowych akceptacji.
 
 ## `accept_loop` — współdzielony rdzeń dla każdego wariantu serwera Weft {#acceptloop-shared-core-for-every-weft-server-variant}
 
@@ -185,8 +195,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// obsługi zauważą anulowanie w kolejnym punkcie await.
     public fn shutdown(&self)
 
-    /// Działaj do momentu wyzwolenia tokena lub opróżnienia nasłuchu.
+    /// Obsługuj zwykły HTTP/1.1 do momentu wyzwolenia tokena lub opróżnienia nasłuchu.
     public async fn serve(self) -> Result<(), Text>
+
+    /// Obsługuj HTTP/1.1 z terminacją TLS przy użyciu `TlsHttp1Runner<H>`.
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// Obsługuj otwarty HTTP/2 z uprzednią wiedzą przy użyciu `Http2cRunner<H>`.
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -214,10 +230,11 @@ Etap 2 — `shutdown()`:
 
 - Wywołuje `begin_drain()`.
 - Anuluje token anulowania.
-- Już uruchomione procedury obsługi zauważają anulowanie w kolejnym punkcie
-  `.await`, propagowane przez drzewo anulowań żłobka połączenia.
-- Po upływie `drain_grace_ms` oczekiwania wszelkie wciąż działające zadania
-  są porzucane (ich żłobek rejestruje i loguje metrykę `nursery.leaked_tasks`).
+- Już działające zadania połączeń zauważają anulowanie w swoim kolejnym punkcie
+  `.await` świadomym anulowania za pośrednictwem sklonowanego tokena nasłuchu.
+- Po odpytywaniu trwającym maksymalnie `drain_grace_ms` (w odstępach co 50 ms)
+  `accept_loop` zwraca `Result.Ok(())`, nawet jeśli odłączone zadania połączeń
+  jeszcze się nie zakończyły.
 
 Te dwie fazy dają operatorom wybór: miękkie opróżnianie (brak nowych połączeń,
 dokończenie bieżących) albo twarde zatrzymanie (anulowanie wszystkiego z
@@ -225,8 +242,10 @@ okresem karencji).
 
 ## Przekazywanie blue/green z `SO_REUSEPORT` {#soreuseport-blue-green-handoff}
 
-Gdy `reuseport: true`, powiązanie przechodzi przez `bind_reuseport`, pozwalając
-wielu procesom na powiązanie tego samego portu. Wzorzec:
+Po skonfigurowaniu za pomocą `.with_reuseport(true)` (`ListenerConfig.reuseport`
+jest prywatne) `ListenerConfig.bind_listener` wykonuje powiązanie przez
+`TcpListener.bind_reuseport`, pozwalając wielu procesom na powiązanie tego
+samego portu. Wzorzec:
 
 1. Nowy proces startuje z `reuseport: true`. Zarówno stary, jak i nowy proces
    akceptują jednocześnie.
@@ -246,8 +265,8 @@ identyfikatorze połączenia dla QUIC nie jest jeszcze zaimplementowana.
 Czas życia połączenia jest ograniczony przez:
 
 - token anulowania na poziomie nasłuchu (`shutdown()`),
-- `idle_timeout` dla pojedynczego połączenia wymuszany przez własny żłobek
-  połączenia,
+- `ConnectionConfig.idle_deadline_ms` dla pojedynczego połączenia wymuszany
+  przez `read_until` wewnątrz `serve_http1`,
 - `TimeoutLayer.ms(N)` dla pojedynczego żądania,
 - błędy na poziomie protokołu (RST, GOAWAY).
 

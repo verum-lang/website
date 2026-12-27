@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "El módulo paraguas core-tests/net/weft mantiene cobertura solo de regresión; las suites individuales de submódulos de Weft permanecen sin verificar, y el servicio de oyente y apagado nativo de extremo a extremo requiere validación por separado."
 locale: "es"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "ea20a1a538bde568"
+canonicalSha256: "6780a84cfc90d0dc"
 slug: "/es/docs/stdlib/net/weft/overview"
 ---
 
@@ -18,7 +18,7 @@ servidor HTTP y middleware de Verum. Combina tuberías componibles
 comprobada mediante predicados (`refined_routes`), autenticación SPIFFE
 JWT-SVID y X.509-SVID en Verum puro (`spiffe`), propiedades computacionales
 inferidas por el compilador en el middleware, supervisión al estilo OTP
-(`core.runtime.supervisor`) y viveros de conexión estructuralmente concurrentes.
+(`core.runtime.supervisor`) y tuberías por conexión conscientes de la cancelación con plazos límite por solicitud acotados por vivero (`core.net.weft.timeout`).
 
 :::caution{title="Cobertura de oyente y apagado"}
 Los controles focalizados del intérprete y nativos preservan el estado
@@ -47,7 +47,7 @@ como contratos sujetos a esos límites; consulte
 +-------------------------------------------------------------+
 | L3  PROTOCOL          HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
 +-------------------------------------------------------------+
-| L2  CONNECTION        vivero que envuelve Transport + FSM   |
+| L2  CONNECTION        Transport + FSM + CancellationToken   |
 +-------------------------------------------------------------+
 | L1  TRANSPORT         TcpStream / TlsStream / QuicStream    |
 +-------------------------------------------------------------+
@@ -76,7 +76,7 @@ Todos los submódulos siguientes se reexportan desde el módulo paraguas
 | `core.net.weft.handler` | [Manejador y extractores](./handler) | `WeftRequest`, `Handler`, `Middleware`, `Next` afín, `catch_panic`, `FromRequest`, `PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`, `ClosureHandler` |
 | `core.net.weft.router` | [Enrutador](./router) | `Router` de árbol radix: `route()`, `get()`/`post()`/`put()`/`delete()`/`patch()`, `nest()`, `fallback()`, `match_request()` |
 | `core.net.weft.refined_routes` | [Rutas refinadas](./refined_routes) | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int`, `refined_path_text` |
-| `core.net.weft.transport` | [Transporte](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, implementación general de `TcpStream` |
+| `core.net.weft.transport` | [Transporte](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, implementación concreta de `TcpStream` |
 | `core.net.weft.connection` | [Conexión](./connection) | `ConnectionConfig`, `ConnError`, tubería HTTP/1.1 keep-alive / fragmentada (`serve_http1`) |
 | `core.net.weft.listener` | [Oyente](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Contrapresión](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
@@ -93,12 +93,12 @@ Todos los submódulos siguientes se reexportan desde el módulo paraguas
 | `core.net.weft.json_extractor` | Extracción tipada de JSON | `Json<T>`, `JsonExtractorConfig`, `JsonDeserialize<T>`, `JsonExtractError`, `extract_json` |
 | `core.net.weft.timeout` | Plazos límite por solicitud | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | Servicio TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` sobre `core.net.tls` |
-| `core.net.weft.http2` | HTTP/2 en claro / entramado | `Http2Limits` (límites Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
+| `core.net.weft.http2` | HTTP/2 en claro / entramado | `Http2Limits` (límites Rapid-Reset), `Http2cRunner<H>`, `Server<H>.serve_h2c(limits)` (andamiaje h2c de conocimiento previo; actualmente responde `501`) |
 | `core.net.weft.http3` / `h3` | Servicio HTTP/3 y QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
-| `core.net.weft.zero_rtt_gate` | Defensa contra repetición 0-RTT | `ZeroRttGateLayer` que rechaza solicitudes de datos tempranos con HTTP 425 por defecto preservando los errores del manejador interno |
+| `core.net.weft.zero_rtt_gate` | Defensa contra repetición 0-RTT | `ZeroRttGateLayer` (`ZeroRttPolicy.SafeMethodsOnly` por defecto: admite métodos seguros y rechaza solicitudes de datos tempranos no seguros con HTTP 425; `RejectAll` las rechaza todas) |
 | `core.net.weft.websocket` | Servidor WebSocket | Negociación RFC 6455, reensamblaje de continuaciones, auto-PONG, eco Close, `WsServer<H>`, `WsHandler`, `WsSession` |
-| `core.net.weft.rpc` | RPC compatible con Connect / gRPC | 17 códigos de estado con mapeo HTTP, `rpc_unary()` |
-| `core.net.weft.health` | Sondas de actividad y disponibilidad | `ReadinessCheck`, `ReadinessRegistry`, `health_handlers(readiness)` |
+| `core.net.weft.rpc` | RPC compatible con Connect / gRPC | 17 códigos de estado con mapeo HTTP, `Router.rpc_unary(path, handler)` / `Router.rpc_unary_with_ct(...)` |
+| `core.net.weft.health` | Sondas de actividad y disponibilidad | `Readiness`, `ReadinessCheck`, `ReadinessFlag`, `LivenessHandler`, `ReadinessHandler`, `health_handlers(readiness)` |
 | `core.net.weft.tracing` | Trazado distribuido | Propagación de W3C Trace Context, `TracingLayer` |
 | `core.net.weft.metrics` / `metrics_otlp` | Métricas y exportación OTLP | Registro en texto Prometheus, métricas estándar RPS / latencia / conexión, exportador push OTLP/HTTP+JSON |
 | `core.net.weft.arena_pool` | Concesiones de arena por solicitud | `ArenaPool.acquire()` -> `ArenaLease` RAII que reinicia y avanza la generación CBGR al descartarse |
@@ -177,16 +177,12 @@ por lo que debe enlazar las capas en el ámbito antes de pasar `&layer`:
 ```verum
 // Configura `[runtime] async_scheduler = "work_stealing"` en verum.toml.
 mount core.net.weft.*;
+mount core.context.standard.Config;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-mount core.runtime.supervisor.{SupervisorConfig};
+mount core.runtime.supervisor.{SupervisorConfig, SupervisorError};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
 type UserId is Int where |n| { n >= 1 };
-
-context Database {
-    async fn find(id: UserId) -> Maybe<User>;
-    async fn save(user: User) -> Result<UserId, DbError>;
-}
 
 type ApiError is
     | NotFound
@@ -208,39 +204,19 @@ type GetUserHandler is ();
 
 implement Handler for GetUserHandler {
     type Error = ApiError;
-    async fn handle(&self, req: WeftRequest)
-        -> Result<Response, ApiError>
-        using [Database]
-    {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, ApiError> {
         let raw_id = match req.path_param_int(&"id") {
             Maybe.Some(n) if n >= 1 => n,
             _ => return Result.Err(ApiError.Validation("id must be >= 1")),
         };
         let id: UserId = raw_id;
-        let user = Database.find(id).await;
-        match user {
-            Maybe.Some(u) => Result.Ok(Json { inner: u }.into_response()),
-            Maybe.None    => Result.Err(ApiError.NotFound),
-        }
+        // Serializa el JSON de respuesta mediante `resp_json(...)` (`Json<T>` es
+        // un extractor de entrada `FromRequest`, no un envoltorio de respuesta).
+        Result.Ok(resp_json(f"{{\"id\":{id}}}"))
     }
 }
 
-async fn main() using [Config] {
-    let router = Router.new()
-        .route("/users/:id", Method.Get, GetUserHandler);
-
-    let tracing = TracingLayer.new();
-    let timeout = TimeoutLayer.ms(5_000);
-    let rate_limit = RateLimitLayer.new(1_000, 100);
-    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
-
-    let app = ServiceBuilder.new(router)
-        .layer(&tracing)
-        .layer(&timeout)
-        .layer(&rate_limit)
-        .layer(&spiffe)
-        .build();
-
+async fn main() -> Result<(), SupervisorError> using [Config] {
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -257,6 +233,19 @@ async fn main() using [Config] {
     ).await?;
     root.supervise(
         || async {
+            let router = Router.new()
+                .route("/users/:id", Method.Get, GetUserHandler);
+
+            let tracing = TracingLayer.new();
+            let timeout = TimeoutLayer.ms(5_000);
+            let rate_limit = RateLimitLayer.new(1_000, 100);
+
+            let app = ServiceBuilder.new(router)
+                .layer(&tracing)
+                .layer(&timeout)
+                .layer(&rate_limit)
+                .build();
+
             match WeftApp.new(app).bind("0.0.0.0:8080") {
                 Result.Ok(server) => server.serve().await,
                 Result.Err(e)     => Result.Err(e),
@@ -324,11 +313,14 @@ compilación.
 `RestForOne`) con definiciones `ChildSpec` tipadas, evitando la recuperación ad
 hoc de pánicos alrededor de bucles de trabajadores (`JoinError.Panicked`).
 
-### 5. Conexiones acotadas por vivero {#5-nursery-scoped-connections}
+### 5. Conexiones acotadas por cancelación y plazos límite acotados por vivero {#5-nursery-scoped-connections}
 
-Las conexiones se ejecutan dentro de ámbitos `core.async.nursery` de modo que
-las tareas lectora, escritora, de latido y de flujo comparten un árbol de
-cancelación y no pueden sobrevivir a su conexión padre.
+Las conexiones aceptadas se ejecutan en tareas generadas por conexión que
+comparten el `CancellationToken` del oyente y el indicador de drenado en cada
+plazo límite de lectura, mientras que `TimeoutLayer` por solicitud
+(`core.net.weft.timeout`) ejecuta los manejadores dentro de un ámbito
+`core.async.nursery` para que los plazos límite de solicitud interrumpan
+limpiamente las tareas hijas.
 
 ## Objetivos de rendimiento {#performance-targets}
 

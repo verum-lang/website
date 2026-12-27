@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Payung core-tests/net/weft menyimpan cakupan khusus-regresi; suite submodul Weft individual masih belum terverifikasi, dan penyajian listener/penghentian native ujung-ke-ujung memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "ea20a1a538bde568"
+canonicalSha256: "6780a84cfc90d0dc"
 slug: "/id/docs/stdlib/net/weft/overview"
 ---
 
@@ -18,8 +18,8 @@ pipeline `Service`/`Layer` yang dapat dikomposisikan dan perutean pohon-radiks
 dengan validasi path berpemeriksa-predikat (`refined_routes`), autentikasi
 SPIFFE JWT-SVID dan X.509-SVID murni-Verum (`spiffe`), properti
 komputasional yang disimpulkan kompilator pada middleware, supervisi bergaya
-OTP (`core.runtime.supervisor`), serta nurseri koneksi yang konkuren secara
-struktural.
+OTP (`core.runtime.supervisor`), serta pipeline per koneksi yang sadar-pembatalan
+dengan batas waktu permintaan bercakupan-nurseri (`core.net.weft.timeout`).
 
 :::caution{title="Cakupan listener dan penghentian"}
 Kontrol interpreter dan native yang terfokus mempertahankan keadaan tersimpan melalui `Shared<AtomicBool>` dan `Shared<AtomicInt>`. Pemeriksaan atomik ini tidak membuktikan siklus hidup listener, pembatalan, atau penghentian yang lengkap.
@@ -39,7 +39,7 @@ Kontrol HTTP interpreter mencakup respons biner, tenggat header, dan pembatalan 
 +-------------------------------------------------------------+
 | L3  PROTOKOL          HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
 +-------------------------------------------------------------+
-| L2  KONEKSI           nurseri membungkus Transport + FSM    |
+| L2  KONEKSI           Transport + FSM + CancellationToken   |
 +-------------------------------------------------------------+
 | L1  TRANSPORT         TcpStream / TlsStream / QuicStream    |
 +-------------------------------------------------------------+
@@ -67,7 +67,7 @@ Semua submodul di bawah diekspor ulang dari payung `core.net.weft` (bersama
 | `core.net.weft.handler` | [Handler & ekstraktor](./handler) | `WeftRequest`, `Handler`, `Middleware`, `Next` afin, `catch_panic`, `FromRequest`, `PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`, `ClosureHandler` |
 | `core.net.weft.router` | [Router](./router) | `Router` pohon-radiks: `route()`, `get()`/`post()`/`put()`/`delete()`/`patch()`, `nest()`, `fallback()`, `match_request()` |
 | `core.net.weft.refined_routes` | [Rute penyempurnaan](./refined_routes) | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int`, `refined_path_text` |
-| `core.net.weft.transport` | [Transport](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, implementasi selimut `TcpStream` |
+| `core.net.weft.transport` | [Transport](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, implementasi konkret `TcpStream` |
 | `core.net.weft.connection` | [Connection](./connection) | `ConnectionConfig`, `ConnError`, pipeline keep-alive / chunked HTTP/1.1 (`serve_http1`) |
 | `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Tekanan balik](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
@@ -84,12 +84,12 @@ Semua submodul di bawah diekspor ulang dari payung `core.net.weft` (bersama
 | `core.net.weft.json_extractor` | Ekstraksi JSON bertipe | `Json<T>`, `JsonExtractorConfig`, `JsonDeserialize<T>`, `JsonExtractError`, `extract_json` |
 | `core.net.weft.timeout` | Tenggat waktu permintaan | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | Penyajian TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` di atas `core.net.tls` |
-| `core.net.weft.http2` | HTTP/2 teks-biasa / pembingkaian | `Http2Limits` (batas Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
+| `core.net.weft.http2` | HTTP/2 teks-biasa / pembingkaian | `Http2Limits` (batas Rapid-Reset), `Http2cRunner<H>`, `Server<H>.serve_h2c(limits)` (kerangka h2c prior-knowledge; saat ini membalas `501`) |
 | `core.net.weft.http3` / `h3` | Penyajian HTTP/3 & QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
-| `core.net.weft.zero_rtt_gate` | Pertahanan replay 0-RTT | `ZeroRttGateLayer` yang menolak permintaan early-data dengan HTTP 425 secara bawaan sambil mempertahankan galat handler dalam |
+| `core.net.weft.zero_rtt_gate` | Pertahanan replay 0-RTT | `ZeroRttGateLayer` (`ZeroRttPolicy.SafeMethodsOnly` secara bawaan: menerima metode aman, menolak permintaan early-data non-aman dengan HTTP 425; `RejectAll` menolak semua) |
 | `core.net.weft.websocket` | Server WebSocket | Jabat tangan RFC 6455, perakitan ulang lanjutan, PONG otomatis, Close-echo, `WsServer<H>`, `WsHandler`, `WsSession` |
-| `core.net.weft.rpc` | RPC kompatibel Connect / gRPC | 17 kode status dengan pemetaan HTTP, `rpc_unary()` |
-| `core.net.weft.health` | Uji keaktifan & kesiapan | `ReadinessCheck`, `ReadinessRegistry`, `health_handlers(readiness)` |
+| `core.net.weft.rpc` | RPC kompatibel Connect / gRPC | 17 kode status dengan pemetaan HTTP, `Router.rpc_unary(path, handler)` / `Router.rpc_unary_with_ct(...)` |
+| `core.net.weft.health` | Uji keaktifan & kesiapan | `Readiness`, `ReadinessCheck`, `ReadinessFlag`, `LivenessHandler`, `ReadinessHandler`, `health_handlers(readiness)` |
 | `core.net.weft.tracing` | Pelacakan terdistribusi | Propagasi Konteks Pelacakan W3C, `TracingLayer` |
 | `core.net.weft.metrics` / `metrics_otlp` | Metrik & ekspor OTLP | Registri teks Prometheus, metrik RPS / latensi / koneksi standar, pengekspor dorong OTLP/HTTP+JSON |
 | `core.net.weft.arena_pool` | Sewa arena per permintaan | `ArenaPool.acquire()` -> `ArenaLease` RAII yang mengatur ulang dan memajukan generasi CBGR saat di-drop |
@@ -168,16 +168,12 @@ async fn main() {
 ```verum
 // Configure `[runtime] async_scheduler = "work_stealing"` in verum.toml.
 mount core.net.weft.*;
+mount core.context.standard.Config;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-mount core.runtime.supervisor.{SupervisorConfig};
+mount core.runtime.supervisor.{SupervisorConfig, SupervisorError};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
 type UserId is Int where |n| { n >= 1 };
-
-context Database {
-    async fn find(id: UserId) -> Maybe<User>;
-    async fn save(user: User) -> Result<UserId, DbError>;
-}
 
 type ApiError is
     | NotFound
@@ -199,39 +195,19 @@ type GetUserHandler is ();
 
 implement Handler for GetUserHandler {
     type Error = ApiError;
-    async fn handle(&self, req: WeftRequest)
-        -> Result<Response, ApiError>
-        using [Database]
-    {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, ApiError> {
         let raw_id = match req.path_param_int(&"id") {
             Maybe.Some(n) if n >= 1 => n,
             _ => return Result.Err(ApiError.Validation("id must be >= 1")),
         };
         let id: UserId = raw_id;
-        let user = Database.find(id).await;
-        match user {
-            Maybe.Some(u) => Result.Ok(Json { inner: u }.into_response()),
-            Maybe.None    => Result.Err(ApiError.NotFound),
-        }
+        // Serialisasi JSON respons melalui `resp_json(...)` (`Json<T>` adalah
+        // ekstraktor masukan `FromRequest`, bukan pembungkus respons).
+        Result.Ok(resp_json(f"{{\"id\":{id}}}"))
     }
 }
 
-async fn main() using [Config] {
-    let router = Router.new()
-        .route("/users/:id", Method.Get, GetUserHandler);
-
-    let tracing = TracingLayer.new();
-    let timeout = TimeoutLayer.ms(5_000);
-    let rate_limit = RateLimitLayer.new(1_000, 100);
-    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
-
-    let app = ServiceBuilder.new(router)
-        .layer(&tracing)
-        .layer(&timeout)
-        .layer(&rate_limit)
-        .layer(&spiffe)
-        .build();
-
+async fn main() -> Result<(), SupervisorError> using [Config] {
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -248,6 +224,19 @@ async fn main() using [Config] {
     ).await?;
     root.supervise(
         || async {
+            let router = Router.new()
+                .route("/users/:id", Method.Get, GetUserHandler);
+
+            let tracing = TracingLayer.new();
+            let timeout = TimeoutLayer.ms(5_000);
+            let rate_limit = RateLimitLayer.new(1_000, 100);
+
+            let app = ServiceBuilder.new(router)
+                .layer(&tracing)
+                .layer(&timeout)
+                .layer(&rate_limit)
+                .build();
+
             match WeftApp.new(app).bind("0.0.0.0:8080") {
                 Result.Ok(server) => server.serve().await,
                 Result.Err(e)     => Result.Err(e),
@@ -305,11 +294,14 @@ kompilasi.
 `RestForOne`) dengan definisi `ChildSpec` bertipe, menghindari pemulihan panik
 ad-hoc di sekitar loop pekerja (`JoinError.Panicked`).
 
-### 5. Koneksi bercakupan-nurseri {#5-nursery-scoped-connections}
+### 5. Koneksi berbatas-pembatalan dan batas waktu bercakupan-nurseri {#5-nursery-scoped-connections}
 
-Koneksi berjalan di dalam cakupan `core.async.nursery` sehingga tugas pembaca,
-penulis, detak jantung, dan aliran berbagi satu pohon pembatalan dan tidak
-dapat hidup melebihi koneksi induknya.
+Koneksi yang diterima berjalan dalam tugas per koneksi yang di-spawn yang
+berbagi `CancellationToken` milik listener dan penanda pengurasan (drain flag)
+di setiap tenggat baca, sementara `TimeoutLayer` per permintaan
+(`core.net.weft.timeout`) mengeksekusi handler di dalam cakupan
+`core.async.nursery` sehingga tenggat permintaan menginterupsi tugas anak
+secara bersih.
 
 ## Target kinerja {#performance-targets}
 

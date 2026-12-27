@@ -4,7 +4,7 @@ title: Elm パターン
 description: 完全な非同期統合を備えた、Verum における Model / update / view / subscriptions。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/ja/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app の Model / Command / Subscription アーキテクチャの概念ガイドです。INVENTORY.md において core-tests/term/app/command は stable、core-tests/term/app/accessibility は complete である一方、完全なイベントループとプロンプトは未検証のままとなっています。"
@@ -24,7 +24,7 @@ flowchart LR
       U --> State[("新しい状態")]
       Cmd --> Disp["ディスパッチ<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["サブスクリプション<br/>Interval · Stream · Signal"] --> Msg
+      Sub["サブスクリプション<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R["描画"]
@@ -68,12 +68,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -85,7 +85,7 @@ public type Model is protocol {
 
 ### `update` {#update}
 
-**純粋**でなければなりません。`Msg` を受け取り、`self` を更新して、*ランタイムが次に何をすべきか*を記述する `Command` を返します。ここで I/O を直接実行せず、`Command.Async(future)` または `Command.Tick(duration, msg)` として具象化してください。
+**純粋**でなければなりません。`Msg` を受け取り、`self` を更新して、*ランタイムが次に何をすべきか*を記述する `Command` を返します。ここで I/O を直接実行せず、`Command.Async(future)` または `Command.Tick(duration, thunk)` として具象化してください。
 
 ### `view` {#view}
 
@@ -187,10 +187,10 @@ flowchart LR
 
 終了時（`Command.Quit`、`Ctrl+C`、入力の EOF、または端末 I/O エラー）、ランタイムは次の処理を行います：
 
-1. ループを抜けて残っているすべての `AppPlan` ノードをドロップします。
+1. ティックループを抜け、アクティブな `AppPlan` ノードのポーリングを停止します。
 2. `model.on_quit()` を呼び出します。
 3. 端末の状態を復元します（代替画面の終了、raw モードの解除、カーソルの再表示）。
-4. ループの `IoResult<()>` を呼び出し元に返します。
+4. ループの復帰時に残っている `AppPlan` ノードをドロップし、`IoResult<()>` を呼び出し元に返します。
 
 ## `update` のテスト {#testing-update}
 

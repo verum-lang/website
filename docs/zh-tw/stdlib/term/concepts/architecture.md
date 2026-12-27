@@ -4,7 +4,7 @@ title: "架構"
 description: "Verum TUI 框架的七層架構與其設計考量。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "73d53827e4a3b908"
+canonicalSha256: "e5079003ea152a50"
 slug: "/zh-tw/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term 的架構概念指南；各模組的一致性狀態追蹤於 core.term 參考頁面。"
@@ -71,7 +71,7 @@ fn main() {
 ## 設計原則 {#design-principles}
 
 1. **以具象化取代黑魔法。** 副作用是由執行時期解譯的值（`Command`、`Subscription`）——`update` 維持純粹。
-2. **善用語言本身。** 本框架是 `core.async`（通道、spawn、計時器、取消機制）與 `core.sync`（原子操作、futex）的使用者，而非重新實作。
+2. **善用語言本身。** 本框架直接建構於 `core.async` 的 `Poll`、`Context`、`noop_context`、`Stream`、`StreamNext` 與 `AsyncIterator` 協定，以及 `core.time.Instant` 計時器之上——不會引入獨立的執行時期或 `core.sync` 原語。
 3. **可組合而非單體式。** 元件是帶有 `render` 方法的普通型別；佈局是將 `Rect` 與子條件或軌道映射為 `List<Rect>`（`GridLayout` 則為 `List<List<Rect>>`）的純函式。
 4. **協定優先於繼承。** `Widget`、`StatefulWidget`、`Styled`、`Shape` 皆為小型協定；以組合取代深層類別階層。
 5. **始終採用工業級 Unicode 支援。** 游標導覽與顯示寬度處處皆以字素叢集為單位，而非 UTF-8 位元組。
@@ -147,12 +147,12 @@ fn main() {
 
 模組：`core.term.widget`
 
-每個元件都實作 `Widget`（無狀態——`render(&self, area: Rect, buf: &mut Buffer)`）或 `StatefulWidget`（帶有相關型別 `type State` 與 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）。程式庫隨附 19 種內建元件；完整清單請參閱[元件索引](../widgets/overview.md)。
+19 種內建元件中有 18 種實作 `Widget`（無狀態——`render(&self, area: Rect, buf: &mut Buffer)`）或 `StatefulWidget`（帶有相關型別 `type State` 與 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`），而 `TermSplit`（`core.term.widget.split`）則直接公開 `layout(...)` 與 `render_divider(...)`。完整清單請參閱[元件索引](../widgets/overview.md)。
 
 ## Layer 6 — 應用程式框架 {#layer-6-app-framework}
 
 模組：`core.term.app`
 
-Elm 架構：`Model`（`type Msg`、`update(&mut self, msg) -> Command<Self.Msg>`、`view(&self, frame: &mut Frame)`，外加選用的預設方法 `init`、`handle_event`、`subscriptions` 與 `on_quit`），並由 `run` 或 `run_async` 驅動。執行時期會將 `Command` 與 `Subscription` 解譯為值——`update` 保持純粹，而副作用則在具備結構化取消機制的非同步執行時期上執行。`core.term.app` 也提供互動式提示（`confirm`、`select`、`input`、`multi_select`、`password`）與 OSC 133 語意區域（`SemanticZone`、`write_semantic_zone`）。
+Elm 架構：`Model`（`type Msg`、`update(&mut self, msg) -> Command<Self.Msg>`、`view(&self, frame: &mut Frame)`，外加選用的預設方法 `init`、`handle_event`、`subscriptions` 與 `on_quit`），並由 `run` 或 `run_async` 驅動。執行時期會將 `Command` 與 `Subscription` 解譯為值——`update` 保持純粹，而作用中的 `AppPlan` 節點則透過 `noop_context()` 在 UI 迴圈上協作式地步進。`core.term.app` 也提供互動式提示（`confirm`、`select`、`input`、`multi_select`、`password`）與 OSC 133 語意區域（`SemanticZone`、`write_semantic_zone`）。
 
 完整說明請參閱[Verum 中的 Elm 模式](./elm-pattern.md)。

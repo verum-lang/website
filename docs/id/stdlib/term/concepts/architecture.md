@@ -4,7 +4,7 @@ title: Arsitektur
 description: Arsitektur tujuh lapisan dari kerangka kerja TUI Verum dan alasan pengorganisasiannya.
 locale: "id"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "73d53827e4a3b908"
+canonicalSha256: "e5079003ea152a50"
 slug: "/id/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Panduan konsep arsitektur untuk core.term; konformans per modul dilacak di halaman referensi core.term."
@@ -74,7 +74,7 @@ fn main() {
 ## Prinsip desain {#design-principles}
 
 1. **Reifikasi di atas keajaiban.** Efek samping adalah nilai (`Command`, `Subscription`) yang ditafsirkan oleh runtime — `update` tetap murni.
-2. **Gunakan bahasanya.** Kerangka kerja ini adalah konsumen `core.async` (saluran, spawn, pewaktu, pembatalan) dan `core.sync` (atomik, futex), bukan implementasi ulang.
+2. **Gunakan bahasanya.** Kerangka kerja ini dibangun langsung di atas protokol `Poll`, `Context`, `noop_context`, `Stream`, `StreamNext`, dan `AsyncIterator` milik `core.async` bersama pewaktu `core.time.Instant` — tanpa menarik runtime terpisah ataupun primitif `core.sync`.
 3. **Dapat disusun, bukan monolitik.** Widget adalah tipe biasa dengan metode `render`; tata letak adalah fungsi murni yang memetakan `Rect` dan batasan atau jalur anak ke `List<Rect>` (atau `List<List<Rect>>` untuk `GridLayout`).
 4. **Protokol di atas pewarisan.** `Widget`, `StatefulWidget`, `Styled`, `Shape` adalah protokol berukuran kecil; komposisi menggantikan hierarki kelas yang dalam.
 5. **Unicode kelas industri, selalu.** Gugus grafem adalah satuan navigasi kursor dan lebar tampilan di mana saja, bukan byte UTF-8.
@@ -181,11 +181,12 @@ mana yang menghitungnya.
 
 Modul: `core.term.widget`
 
-Setiap widget mengimplementasikan `Widget` (tanpa state —
+Delapan belas dari sembilan belas widget bawaan mengimplementasikan `Widget` (tanpa state —
 `render(&self, area: Rect, buf: &mut Buffer)`) atau `StatefulWidget` (dengan
 `type State` terkait dan
-`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). Pustaka ini
-menyertakan 19 widget bawaan; lihat [indeks widget](../widgets/overview.md)
+`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`), sedangkan
+`TermSplit` (`core.term.widget.split`) mengekspos `layout(...)` dan
+`render_divider(...)` secara langsung. Lihat [indeks widget](../widgets/overview.md)
 untuk daftar lengkapnya.
 
 ## Lapisan 6 — Kerangka kerja aplikasi {#layer-6-app-framework}
@@ -196,8 +197,8 @@ The Elm Architecture: `Model` (`type Msg`, `update(&mut self, msg) -> Command<Se
 `view(&self, frame: &mut Frame)`, ditambah bawaan opsional `init`,
 `handle_event`, `subscriptions`, dan `on_quit`), yang dijalankan oleh `run` atau
 `run_async`. Runtime menafsirkan `Command` dan `Subscription` sebagai nilai —
-`update` tetap murni sementara efek samping berjalan di runtime asinkron dengan
-pembatalan terstruktur. `core.term.app` juga menyediakan prompt interaktif
+`update` tetap murni sementara simpul `AppPlan` yang aktif melangkah secara kooperatif di
+loop UI melalui `noop_context()`. `core.term.app` juga menyediakan prompt interaktif
 (`confirm`, `select`, `input`, `multi_select`, `password`) serta zona semantik
 OSC 133 (`SemanticZone`, `write_semantic_zone`).
 

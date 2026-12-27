@@ -4,7 +4,7 @@ title: スタイリングとテーマ
 description: カラー、修飾子、テーマ、および 16 色端末向けの知覚的ダウンサンプリング。
 locale: "ja"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "631153b8df14e792"
+canonicalSha256: "cc3e63e6d54e0f53"
 slug: "/ja/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style のガイドです。core-tests/term/style/color はリグレッションテストのみがカバーされており、modifier、theme、profile スイートは未検証のままとなっています。"
@@ -77,7 +77,7 @@ style.fg(hex("1e90ff"))                                // プレリュードの�
 ```verum
 mount core.term.style.color_utils.hex_gradient;
 
-let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // 均等間隔の 8 色からなる List<Rgb>
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // 均等間隔の 8 色からなる List<Color>
 ```
 
 ## 修飾子 {#modifiers}
@@ -101,7 +101,7 @@ CROSSED_OUT     OVERLINED
 
 ## 知覚的ダウンサンプリング {#perceptual-downsampling}
 
-`TermCapabilities.color_profile` は起動時に一度だけ検出されます。指定したカラーは（24 ビット RGB であってもすべて）`adapt_color` によってそのプロファイルにダウングレードされます：
+端末の `ColorProfile` は起動時に一度だけ `TermCapabilities` から検出され、`Terminal.color_profile()` 経由で公開されます。指定したカラーは（24 ビット RGB であってもすべて）`adapt_color` によってそのプロファイルにダウングレードされます：
 
 ```mermaid
 flowchart LR
@@ -146,7 +146,7 @@ public type Theme is {
 
 `surface_alt`、`muted`、`accent` はありません。最も近い名前は `surface_dim`、`text_muted`、`primary` であり、`on_*` の役割は色付き背景の**上**に何を描画するかを表します（3 色だけのパレットでは表現できなかったペアリングです）。
 
-組み込みのテーマは `Theme.dark()` と `Theme.light()` の 2 つです。典型的なアプリではこれらを切り替えます：
+組み込みのテーマは `Theme.dark()` と `Theme.light()` の 2 つです。`Theme` の全 20 個のロールフィールドは非公開であり、`Theme` は `PartialEq` を実装していません — モデル内でアクティブな極性を追跡し、`t.role(&name) -> Maybe<Style>` 経由でロールを参照してください：
 
 ```verum
 type Msg is ToggleTheme;
@@ -154,7 +154,8 @@ type Msg is ToggleTheme;
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
         ToggleTheme => {
-            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            self.is_dark = !self.is_dark;
+            self.theme = if self.is_dark { Theme.dark() } else { Theme.light() };
             none()
         }
     }
@@ -162,23 +163,30 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
+    let surface = t.role(&"surface").unwrap_or(Style.new());
+    let border = t.role(&"border").unwrap_or(Style.new());
     let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(t.surface)
-        .border_style(t.border);
+        .style(surface)
+        .border_style(border);
     f.render_widget(&block, f.size());
 }
 ```
 
-独自のテーマを作成するには次のようにします（各ロールフィールドは生の `Color` ではなく `Style` です）：
+`Theme` のロールフィールドは非公開であるため（公開の構造体リテラルコンストラクタや wither はまだ公開されていません）、`Color.TrueColor(Rgb.new(...))` を使って独自の `Style` 値のレコードとしてカスタムパレットを構築します：
 
 ```verum
-let corporate = Theme {
-    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
-    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
-    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
-    ..Theme.dark()
+type BrandPalette is {
+    public surface: Style,
+    public primary: Style,
+    public text: Style,
+};
+
+let corporate = BrandPalette {
+    surface: Style.new().bg(Color.TrueColor(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.TrueColor(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.TrueColor(Rgb.new(230, 230, 240))),
 };
 ```
 

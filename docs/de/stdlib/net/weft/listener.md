@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Accept-Schleife, ConnectionRunner, PlainHttp1Runner, zweiphasiges Drain/Shutdown und SO_REUSEPORT-Bindung sind in core.net.weft.listener implementiert; vollständiger nativer Betrieb und Shutdown-Lebenszyklus erfordern eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "0edbf394c64c64dd"
+canonicalSha256: "c03e03229773164a"
 slug: "/de/docs/stdlib/net/weft/listener"
 ---
 
@@ -14,9 +14,10 @@ slug: "/de/docs/stdlib/net/weft/listener"
 
 Der Listener verantwortet den Bind-/Accept-Lebenszyklus. Das Verhalten pro
 Verbindung ist über das Protokoll `ConnectionRunner` austauschbar, sodass ein
-und dieselbe Accept-Schleife Varianten für einfaches TCP (`Server<H>`),
-TLS-Terminierung (`TlsServer<H>`) und HTTP/2-Cleartext-Upgrade (`Http2cRunner`)
-ohne doppelten Code antreibt.
+und dieselbe Accept-Schleife Varianten für einfaches TCP (`Server<H>.serve()`),
+TLS-Terminierung (`Server<H>.serve_tls(tls)` über `TlsHttp1Runner<H>`) und
+Prior-Knowledge-HTTP/2-Cleartext (`Server<H>.serve_h2c(limits)` über
+`Http2cRunner<H>`) ohne doppelten Code antreibt.
 
 Quelle: `core/net/weft/listener.vr`.
 
@@ -41,9 +42,10 @@ fn main() {
 
 | Symbol | Rolle | Zentrale Eigenschaften |
 |---|---|---|
-| `ListenerConfig` | Accept-Schleifen- & Drain-Konfiguration | `default()` setzt max. 10.000 Verbindungen, 30 s Drain-Kulanzfrist, 100 pro IP; Builder `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
-| `ConnectionRunner` | Austauschbares Verbindungsprotokoll | `run(&self, stream, peer)` bedient angenommene Verbindungen; `refuse_overloaded(&self, stream)` weist Verbindungen synchron bei erschöpften Budgets ab. |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Integrierte Protokoll-Runner | Einfaches HTTP/1.1 (sendet `503` bei Überlastung), TLS-terminierendes HTTP/1.1 und HTTP/2-Cleartext-Upgrade über die gemeinsame Accept-Schleife. |
+| `ListenerConfig` | Accept-Schleifen- & Drain-Konfiguration | `default()` setzt max. 10.000 Verbindungen, 30 s Drain-Kulanzfrist, 100 pro IP; Builder `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`, `with_io_uring_strategy`. |
+| `ConnectionRunner` | Austauschbares Verbindungsprotokoll | `run(&self, stream, peer)` bedient angenommene Verbindungen; `refuse_overloaded(&self, stream)` weist Verbindungen bei erschöpften Budgets ab. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | Integrierte Protokoll-Runner | Einfaches HTTP/1.1 (spawnt bei Überlastung einen auf 1 s begrenzten `503`-Writer), TLS-terminierendes HTTP/1.1 und Prior-Knowledge-h2c-Grundgerüst (gibt derzeit `501 Not Implemented` zurück). |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | Nebenläufigkeitsbudget-Primitive | Globale und IP-bezogene Zähler für aktive Verbindungen mit RAII-Freigabe beim Drop. |
 
 :::caution{title="Abdeckung von Listener und Herunterfahren"}
 
@@ -67,12 +69,13 @@ Standard-HTTP/1-Verbindungseinstellungen, eine Drain-Kulanzfrist von 30 Sekunden
 sowie ein Limit von 100 pro IP-Adresse. `max_connections()` liest das
 konfigurierte Verbindungslimit aus.
 
-Auf einer `WeftApp` setzt `with_max_connections(n)` dieses Limit und
-`with_connection_config(cfg)` wählt die Einstellungen pro Verbindung aus. Jeder
-Builder bewahrt die jeweils andere Einstellung. `listener_config()` leiht die
-resultierende Listener-Konfiguration aus. Auf `ListenerConfig` konfigurieren
-`with_drain_grace_ms`, `with_reuseport` und `with_per_ip_max` das geordnete
-Herunterfahren, Port-Sharing und Limits pro Peer.
+Auf einer `WeftApp` konfigurieren `with_max_connections(n)`,
+`with_connection_config(cfg)` und `with_listener_config(cfg)` die
+Verbindungsbudgets und Einstellungen pro Verbindung (`listener_config()` leiht
+die resultierende Konfiguration aus). Auf `ListenerConfig` konfigurieren
+`with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max` und
+`with_io_uring_strategy` das geordnete Herunterfahren, Port-Sharing,
+Limits pro Peer sowie die Auswahl der Linux-Accept-Strategie.
 
 ## `ConnectionRunner` — austauschbare Strategie pro Verbindung {#connectionrunner-pluggable-per-connection-strategy}
 
@@ -101,7 +104,9 @@ Zwei HTTP/1.1-Implementierer werden in der Standardbibliothek mitgeliefert:
 - `TlsHttp1Runner<H>` — wickelt den Stream vor HTTP/1.1 in TLS ein, verwirft
   überlastete Sockets stillschweigend (kann kein Klartext sprechen).
 
-Dazu kommt `Http2cRunner` für HTTP/2-Cleartext-Upgrade.
+Dazu kommt `Http2cRunner<H>` für Prior-Knowledge-HTTP/2-Cleartext-Verbindungen
+(liest das 24-Byte-HTTP/2-Client-Preface direkt; derzeit ein Grundgerüst, das
+mit `501 Not Implemented` antwortet, ohne `app` aufzurufen).
 
 ### `PlainHttp1Runner<H>` {#plainhttp1runner}
 
@@ -123,9 +128,11 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run` ruft `serve_http1` aus `core.net.weft.connection` auf.
-`refuse_overloaded` schreibt eine feste 503-Antwort und verwirft die Verbindung
-anschließend.
+`PlainHttp1Runner<H>` implementiert `ConnectionRunner`, `Clone` und (für
+`H: Send + Sync`) `Send` und `Sync`. `run` ruft `serve_http1` aus
+`core.net.weft.connection` auf. `refuse_overloaded` spawnt einen abgekoppelten
+Task mit einem Timeout von 1.000 ms, um eine feste Antwort
+`503 Service Unavailable` zu schreiben, ohne neue Accepts zu blockieren.
 
 ## `accept_loop` — gemeinsamer Kern für jede Weft-Server-Variante {#acceptloop-shared-core-for-every-weft-server-variant}
 
@@ -186,8 +193,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// sehen den Abbruch an ihrem nächsten Await-Punkt.
     public fn shutdown(&self)
 
-    /// Laufen, bis das Token ausgelöst wird oder der Listener leergelaufen ist.
+    /// Einfaches HTTP/1.1 ausführen, bis das Token ausgelöst wird oder der Listener leergelaufen ist.
     public async fn serve(self) -> Result<(), Text>
+
+    /// TLS-terminierendes HTTP/1.1 mit `TlsHttp1Runner<H>` ausführen.
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// Prior-Knowledge-HTTP/2-Cleartext mit `Http2cRunner<H>` ausführen.
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -214,11 +227,11 @@ Stufe 2 — `shutdown()`:
 
 - Ruft `begin_drain()` auf.
 - Bricht das Abbruch-Token ab.
-- Bereits laufende Handler sehen den Abbruch an ihrem nächsten `.await`-Punkt,
-  propagiert über den Abbruchbaum der Nursery der Verbindung.
-- Nach Ablauf der Wartezeit `drain_grace_ms` werden noch laufende Tasks
-  verworfen (ihre Nursery erfasst und protokolliert eine Metrik
-  `nursery.leaked_tasks`).
+- Bereits laufende Verbindungs-Tasks beobachten den Abbruch an ihrem nächsten
+  abbruchbewussten `.await`-Punkt über das geklonte Listener-Token.
+- Nach bis zu `drain_grace_ms` Polling-Wartezeit (in 50-ms-Intervallen) gibt
+  `accept_loop` `Result.Ok(())` zurück, selbst wenn abgekoppelte Verbindungs-Tasks
+  noch nicht beendet sind.
 
 Die beiden Phasen geben Betreibern die Wahl: ein sanftes Leerlaufen (keine
 neuen Verbindungen, laufende beenden) gegenüber einem harten Stopp (alles mit
@@ -226,8 +239,9 @@ Kulanzfrist abbrechen).
 
 ## `SO_REUSEPORT` Blue/Green-Übergabe {#soreuseport-blue-green-handoff}
 
-Bei `reuseport: true` läuft das Binden über `bind_reuseport`, sodass mehrere
-Prozesse denselben Port binden können. Ablaufmuster:
+Bei Konfiguration mit `.with_reuseport(true)` (`ListenerConfig.reuseport` ist
+privat) bindet `ListenerConfig.bind_listener` über `TcpListener.bind_reuseport`,
+sodass mehrere Prozesse denselben Port binden können. Ablaufmuster:
 
 1. Neuer Prozess startet mit `reuseport: true`. Sowohl alter als auch neuer
    Prozess nehmen gleichzeitig Verbindungen an.
@@ -248,8 +262,8 @@ QUIC ist noch nicht implementiert.
 Die Lebensdauer einer Verbindung ist begrenzt durch:
 
 - das Abbruch-Token auf Listener-Ebene (`shutdown()`),
-- das `idle_timeout` pro Verbindung, durchgesetzt von der eigenen Nursery der
-  Verbindung,
+- das verbindungsbezogene `ConnectionConfig.idle_deadline_ms`, durchgesetzt von
+  `read_until` innerhalb von `serve_http1`,
 - `TimeoutLayer.ms(N)` pro Anfrage,
 - Fehler auf Protokollebene (RST, GOAWAY).
 

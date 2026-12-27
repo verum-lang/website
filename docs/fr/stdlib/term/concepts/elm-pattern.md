@@ -4,7 +4,7 @@ title: Le motif Elm
 description: "Modèle / mise à jour / vue / abonnements en Verum, avec intégration asynchrone complète."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/fr/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Guide conceptuel de l'architecture Model / Command / Subscription de core.term.app ; core-tests/term/app/command est stable et core-tests/term/app/accessibility est complete, tandis que la boucle d'événements complète et les invites restent non vérifiées dans INVENTORY.md."
@@ -29,7 +29,7 @@ flowchart LR
       U --> State[(Nouvel état)]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R[Rendu]
@@ -73,12 +73,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -93,7 +93,7 @@ l'état persisté, préchauffer des caches ou enregistrer un tick d'accueil ponc
 
 Doit être **pure**. À partir d'un `Msg`, met à jour `self` et retourne une `Command`
 décrivant *ce que le moteur d'exécution doit faire ensuite*. N'effectuez pas d'E/S ici ;
-réifiez-les sous forme de `Command.Async(future)` ou `Command.Tick(duration, msg)`.
+réifiez-les sous forme de `Command.Async(future)` ou `Command.Tick(duration, thunk)`.
 
 ### `view` {#view}
 
@@ -202,10 +202,10 @@ Chaque `AppPlan` actif est interrogé avec `noop_context()` jusqu'à 64 pas par 
 
 À la sortie — `Command.Quit`, `Ctrl+C`, fin de fichier en entrée (EOF) ou erreur d'E/S du terminal — le moteur d'exécution :
 
-1. quitte la boucle et libère tous les nœuds `AppPlan` restants ;
+1. quitte la boucle de ticks et cesse d'interroger les nœuds `AppPlan` actifs ;
 2. invoque `model.on_quit()` ;
 3. restaure l'état du terminal (sortie de l'écran alternatif, désactivation du mode brut, réaffichage du curseur) ;
-4. retourne l'`IoResult<()>` de la boucle à l'appelant.
+4. libère les nœuds `AppPlan` restants au retour de la boucle et renvoie l'`IoResult<()>` à l'appelant.
 
 ## Tester `update` {#testing-update}
 

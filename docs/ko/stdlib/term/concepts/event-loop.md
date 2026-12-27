@@ -4,7 +4,7 @@ title: 이벤트 루프
 description: "termios에서 update까지 이벤트가 전달되는 과정과 비동기 명령이 왕복하는 방식을 설명합니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/ko/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term 이벤트 루프 개념 가이드이며, event 및 app 적합성 스위트는 INVENTORY.md에서 미검증 상태입니다."
@@ -43,25 +43,23 @@ sequenceDiagram
     participant K as 커널 (tty)
     participant S as EventStream
     participant L as 메인 루프
+    participant Q as AppPlan 큐
     participant M as Model
-    participant D as 디스패처
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (최대 64개 메시지 드레인)
-    C-->>L: msgs
-    L->>M: 드레인된 메시지마다 update(msg)
+    L->>Q: 활성 플랜 스텝 실행 (플랜당 최대 64스텝, noop_context)
+    Q-->>L: 준비된 Msg
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: 스폰된 비동기 작업에서 send(msg)
+    L->>Q: AppPlan 큐에 추가
     U->>K: 키 입력
     K->>S: 바이트 스트림
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: AppPlan 큐에 추가
     L->>L: 다음 틱
 ```
 
@@ -110,8 +108,9 @@ flowchart LR
 | `StreamSub(s)` | `poll_msg_next`로 `Heap<dyn AppStream<Msg>>`를 폴링하여 `Maybe.None`이 될 때까지 항목을 방출합니다 |
 | `Batch([s…])` | 자식 구독들을 플랜 내부의 동시 작업 노드로 확장합니다 |
 
-`Command.Quit` 또는 `Ctrl+C`로 루프를 종료하면 `model.on_quit()`와
-`terminal.restore()` 전에 대기 중인 플랜들이 드롭됩니다.
+`Command.Quit` 또는 `Ctrl+C`로 루프를 종료하면 활성 플랜에 대한 폴링이 중단되고
+`model.on_quit()`와 `terminal.restore()`가 실행되며, 루프가 반환될 때 남은
+플랜들이 드롭됩니다.
 
 ## 순서 보장 {#ordering-guarantees}
 

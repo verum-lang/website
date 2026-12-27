@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Keep-alive HTTP/1.1, dekode masukan chunked, tenggat waktu, dan hook pembatalan telah diimplementasikan di core.net.weft.connection; tidak ada baris kesesuaian khusus per submodul di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/id/docs/stdlib/net/weft/connection"
 ---
 
@@ -43,20 +43,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Batas & tenggat waktu per koneksi | `default()` menyetel permintaan maks 1 MiB, penyangga baca 16 KiB, keep-alive aktif, tenggat waktu 5 dtk header / 30 dtk isi / 60 dtk menganggur; `with_pool` dan `with_arena_pool` mengaktifkan slab/arena ter-pool. |
 | `serve_http1<T, S>(...)` | Loop alur keep-alive HTTP/1.1 | Memeriksa `CancellationToken` dan bendera `draining` listener di setiap putaran, menegakkan tenggat waktu fase, mencap `x-weft-submitted-at`, dan memanggil `Handler`. |
-| `ConnError` | ADT kegagalan koneksi bertipe | Membedakan `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), sintaksis wire cacat (`400`), dan galat I/O transport. |
+| `ConnError` | ADT kegagalan koneksi bertipe | Membedakan `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), sintaksis wire cacat (`Parse`), dan galat I/O transport; mengimplementasikan `Display`, `Debug`, `PartialEq`, `Eq`. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // bawaan 1 MiB
-    read_buffer_capacity: Int,              // bawaan 16 KiB
-    keep_alive: Bool,                       // bawaan true
-    header_deadline_ms: Int,                // bawaan 5_000 (0 menonaktifkan)
-    body_deadline_ms: Int,                  // bawaan 30_000 (0 menonaktifkan)
-    idle_deadline_ms: Int,                  // bawaan 60_000 (0 menonaktifkan)
-    pool: Maybe<Shared<BufferPool>>,        // bawaan Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // bawaan Maybe.None
+    public max_request_size: Int,           // bawaan 1 MiB
+    public read_buffer_capacity: Int,       // bawaan 16 KiB
+    public keep_alive: Bool,                // bawaan true
+    public header_deadline_ms: Int,         // bawaan 5_000 (0 menonaktifkan)
+    public body_deadline_ms: Int,           // bawaan 30_000 (0 menonaktifkan)
+    public idle_deadline_ms: Int,           // bawaan 60_000 (0 menonaktifkan)
+    pool: Maybe<Shared<BufferPool>>,        // privat; bawaan Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // privat; bawaan Maybe.None
 };
 
 implement ConnectionConfig {
@@ -78,10 +78,12 @@ implement ConnectionConfig {
 }
 ```
 
-Penimpaan tingkat listener mengalir melalui `ListenerConfig.connection`. Memilih
-`with_pool` menyewa satu slot `BufferHandle` per pesan dan mencerminkan pembacaan
-yang masuk ke dalam slab tersebut; memilih `with_arena_pool` menyewa `ArenaLease`
-per permintaan yang arenanya diatur ulang saat dilepas.
+`ConnectionConfig` mengimplementasikan `Clone`. Penimpaan tingkat aplikasi mengalir
+melalui `WeftApp.with_connection_config(cfg)` (`ListenerConfig.connection` bersifat
+privat dan `ListenerConfig.with_connection_config` adalah `public(in core.net.weft)`).
+Memilih `with_pool` menyewa satu slot `BufferHandle` per pesan dan mencerminkan
+pembacaan yang masuk ke dalam slab tersebut; memilih `with_arena_pool` menyewa
+`ArenaLease` per permintaan yang arenanya diatur ulang saat dilepas.
 
 ## `serve_http1` — titik masuk alur {#servehttp1-the-pipeline-entry-point}
 
@@ -110,9 +112,11 @@ Perilaku:
    waktu fase aktif (`header_deadline_ms` pada permintaan pertama; `idle_deadline_ms`
    sebelum byte pertama permintaan keep-alive berikutnya, beralih ke
    `header_deadline_ms` pada byte pertama) dan memasukkan ke `HttpParser` untuk memperoleh
-   `ParseProgress.Done { consumed, body_len, body_start }` atau `ParseProgress.Error`.
-   Melampaui `max_request_size` mengembalikan `413` (`ConnError.TooLarge`); tenggat waktu
-   yang habis mengembalikan `408` (`ConnError.ReadTimeout`).
+   `ParseProgress.Done { consumed, body_len, body_start }` atau `ParseProgress.Error`
+   (galat penguraian tajuk mengembalikan `ConnError.Parse(e)` secara langsung tanpa
+   menulis respons `400`). Melampaui `max_request_size` mengembalikan `413`
+   (`ConnError.TooLarge`); tenggat waktu yang habis mengembalikan `408`
+   (`ConnError.ReadTimeout`).
 4. **Cap waktu tinggal** — mencatat `x-weft-submitted-at` (ms) sehingga
    lapisan admisi CoDel dapat menghitung waktu antre di hilir.
    Nilai apa pun yang dipasok klien dipertahankan sebagai
@@ -131,8 +135,8 @@ Perilaku:
 8. **Tulis respons** — serialisasikan bingkai respons ke dalam `List<Byte>` dan kirim
    melalui `stream.write_frame(out).await`. Galat I/O mengembalikan
    `Result.Err(ConnError.IoFailed(e))`.
-9. **Ulang atau kembali** — `KeepAlive.Continue` mempertahankan koneksi;
-   `KeepAlive.Close` keluar dengan bersih bersama `Result.Ok(())`.
+9. **Ulang atau kembali** — keputusan keep-alive internal melanjutkan ke
+   permintaan berikutnya atau keluar dengan bersih bersama `Result.Ok(())`.
 
 ## `ConnError` — galat loop koneksi bertipe {#connerror-typed-connection-loop-errors}
 
@@ -141,17 +145,17 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // galat bertipe, bukan Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // penjaga slowloris
     | HandlerError(WeftError);
 ```
 
-Galat ini tidak pernah mencapai klien sebagai byte kawat — ini adalah
-klasifikasi internal untuk pencatatan log dan metrik. Respons kawat telah
-selesai ditulis (atau tidak dapat ditulis) pada saat galat
-muncul.
+`ConnError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`. Varian
+ini tidak pernah mencapai klien sebagai byte kawat — ini adalah klasifikasi
+internal untuk pencatatan log dan metrik. Respons kawat telah selesai ditulis
+(atau tidak dapat ditulis) pada saat galat muncul.
 
 ## Pencapan waktu tinggal {#sojourn-time-stamping}
 

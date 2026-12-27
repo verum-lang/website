@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "엄브렐러 core-tests/net/weft는 regression-only 범위만 보유하고 있습니다. 개별 Weft 하위 모듈 스위트는 아직 미검증(unverified) 상태이며, 종단 간 네이티브 리스너/종료(shutdown) 서빙은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "ea20a1a538bde568"
+canonicalSha256: "6780a84cfc90d0dc"
 slug: "/ko/docs/stdlib/net/weft/overview"
 ---
 
@@ -16,8 +16,8 @@ Weft(`core/rings.toml`의 **Ring 5 — domain**)는 Verum의 타입 안전 HTTP 
 미들웨어 프레임워크입니다. 조합 가능한 `Service`/`Layer` 파이프라인과 기수 트리(radix-tree)
 라우팅을 술어 검사 기반 경로 검증(`refined_routes`), 순수 Verum SPIFFE JWT-SVID 및
 X.509-SVID 인증(`spiffe`), 미들웨어에 대한 컴파일러 추론 계산 속성, OTP 스타일
-슈퍼비전(`core.runtime.supervisor`), 그리고 구조적 동시성 연결 너서리(nursery)와
-결합합니다.
+슈퍼비전(`core.runtime.supervisor`), 그리고 너서리 스코프 요청 타임아웃(`core.net.weft.timeout`)을
+갖춘 취소 인식 연결별 파이프라인과 결합합니다.
 
 :::caution{title="리스너 및 종료(shutdown) 지원 범위"}
 집중 검증된 인터프리터 및 네이티브 대조 항목은 `Shared<AtomicBool>`과
@@ -43,7 +43,7 @@ X.509-SVID 인증(`spiffe`), 미들웨어에 대한 컴파일러 추론 계산 �
 +-------------------------------------------------------------+
 | L3  PROTOCOL          HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
 +-------------------------------------------------------------+
-| L2  CONNECTION        nursery wrapping Transport + FSM      |
+| L2  CONNECTION        Transport + FSM + CancellationToken     |
 +-------------------------------------------------------------+
 | L1  TRANSPORT         TcpStream / TlsStream / QuicStream    |
 +-------------------------------------------------------------+
@@ -71,7 +71,7 @@ X.509-SVID 인증(`spiffe`), 미들웨어에 대한 컴파일러 추론 계산 �
 | `core.net.weft.handler` | [핸들러 및 추출기](./handler) | `WeftRequest`, `Handler`, `Middleware`, 아핀 `Next`, `catch_panic`, `FromRequest`, `PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`, `ClosureHandler` |
 | `core.net.weft.router` | [라우터](./router) | 기수 트리 `Router`: `route()`, `get()`/`post()`/`put()`/`delete()`/`patch()`, `nest()`, `fallback()`, `match_request()` |
 | `core.net.weft.refined_routes` | [정제 라우트](./refined_routes) | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int`, `refined_path_text` |
-| `core.net.weft.transport` | [전송 계층](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, 포괄 `TcpStream` 구현 |
+| `core.net.weft.transport` | [전송 계층](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, 구체 `TcpStream` 구현 |
 | `core.net.weft.connection` | [연결](./connection) | `ConnectionConfig`, `ConnError`, HTTP/1.1 keep-alive / 청크 파이프라인 (`serve_http1`) |
 | `core.net.weft.listener` | [리스너](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [역압력 제어](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
@@ -88,12 +88,12 @@ X.509-SVID 인증(`spiffe`), 미들웨어에 대한 컴파일러 추론 계산 �
 | `core.net.weft.json_extractor` | 타입 지정 JSON 추출 | `Json<T>`, `JsonExtractorConfig`, `JsonDeserialize<T>`, `JsonExtractError`, `extract_json` |
 | `core.net.weft.timeout` | 요청 마감 시한 | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | TLS 1.3 서빙 | `core.net.tls` 기반 `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` |
-| `core.net.weft.http2` | HTTP/2 평문 / 프레이밍 | `Http2Limits` (Rapid-Reset 상한), `Http2cRunner`, `Server.serve_h2c()` |
+| `core.net.weft.http2` | HTTP/2 평문 / 프레이밍 | `Http2Limits` (Rapid-Reset 상한), `Http2cRunner<H>`, `Server<H>.serve_h2c(limits)` (prior-knowledge h2c 스캐폴드; 현재 `501` 응답) |
 | `core.net.weft.http3` / `h3` | HTTP/3 및 QUIC 서빙 | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
-| `core.net.weft.zero_rtt_gate` | 0-RTT 재전송 방어 | 내부 핸들러 오류를 보존하면서 기본적으로 조기 데이터(early-data) 요청을 HTTP 425로 거부하는 `ZeroRttGateLayer` |
+| `core.net.weft.zero_rtt_gate` | 0-RTT 재전송 방어 | `ZeroRttGateLayer` (기본값 `ZeroRttPolicy.SafeMethodsOnly`: 안전한 메서드는 허용하고 비안전 조기 데이터 요청은 HTTP 425로 거부; `RejectAll`은 모두 거부) |
 | `core.net.weft.websocket` | WebSocket 서버 | RFC 6455 핸드셰이크, 연속 프레임 재조립, 자동 PONG, Close 에코, `WsServer<H>`, `WsHandler`, `WsSession` |
-| `core.net.weft.rpc` | Connect / gRPC 호환 RPC | HTTP 매핑을 갖춘 17개 상태 코드, `rpc_unary()` |
-| `core.net.weft.health` | 활성(Liveness) 및 준비(Readiness) 프로브 | `ReadinessCheck`, `ReadinessRegistry`, `health_handlers(readiness)` |
+| `core.net.weft.rpc` | Connect / gRPC 호환 RPC | HTTP 매핑을 갖춘 17개 상태 코드, `Router.rpc_unary(path, handler)` / `Router.rpc_unary_with_ct(...)` |
+| `core.net.weft.health` | 활성(Liveness) 및 준비(Readiness) 프로브 | `Readiness`, `ReadinessCheck`, `ReadinessFlag`, `LivenessHandler`, `ReadinessHandler`, `health_handlers(readiness)` |
 | `core.net.weft.tracing` | 분산 추적 | W3C Trace Context 전파, `TracingLayer` |
 | `core.net.weft.metrics` / `metrics_otlp` | 메트릭 및 OTLP 내보내기 | Prometheus 텍스트 레지스트리, 표준 RPS / 지연 시간 / 연결 메트릭, OTLP/HTTP+JSON 푸시 내보내기 |
 | `core.net.weft.arena_pool` | 요청별 아레나 임대 | 드롭 시 초기화되고 CBGR 세대를 전진시키는 RAII `ArenaLease`를 반환하는 `ArenaPool.acquire()` |
@@ -170,16 +170,12 @@ async fn main() {
 ```verum
 // verum.toml에서 `[runtime] async_scheduler = "work_stealing"`을 설정하십시오.
 mount core.net.weft.*;
+mount core.context.standard.Config;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-mount core.runtime.supervisor.{SupervisorConfig};
+mount core.runtime.supervisor.{SupervisorConfig, SupervisorError};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
 type UserId is Int where |n| { n >= 1 };
-
-context Database {
-    async fn find(id: UserId) -> Maybe<User>;
-    async fn save(user: User) -> Result<UserId, DbError>;
-}
 
 type ApiError is
     | NotFound
@@ -201,39 +197,19 @@ type GetUserHandler is ();
 
 implement Handler for GetUserHandler {
     type Error = ApiError;
-    async fn handle(&self, req: WeftRequest)
-        -> Result<Response, ApiError>
-        using [Database]
-    {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, ApiError> {
         let raw_id = match req.path_param_int(&"id") {
             Maybe.Some(n) if n >= 1 => n,
             _ => return Result.Err(ApiError.Validation("id must be >= 1")),
         };
         let id: UserId = raw_id;
-        let user = Database.find(id).await;
-        match user {
-            Maybe.Some(u) => Result.Ok(Json { inner: u }.into_response()),
-            Maybe.None    => Result.Err(ApiError.NotFound),
-        }
+        // 응답 JSON은 `resp_json(...)`으로 직렬화합니다(`Json<T>`는
+        // 응답 래퍼가 아니라 `FromRequest` 입력 추출기입니다).
+        Result.Ok(resp_json(f"{{\"id\":{id}}}"))
     }
 }
 
-async fn main() using [Config] {
-    let router = Router.new()
-        .route("/users/:id", Method.Get, GetUserHandler);
-
-    let tracing = TracingLayer.new();
-    let timeout = TimeoutLayer.ms(5_000);
-    let rate_limit = RateLimitLayer.new(1_000, 100);
-    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
-
-    let app = ServiceBuilder.new(router)
-        .layer(&tracing)
-        .layer(&timeout)
-        .layer(&rate_limit)
-        .layer(&spiffe)
-        .build();
-
+async fn main() -> Result<(), SupervisorError> using [Config] {
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -250,6 +226,19 @@ async fn main() using [Config] {
     ).await?;
     root.supervise(
         || async {
+            let router = Router.new()
+                .route("/users/:id", Method.Get, GetUserHandler);
+
+            let tracing = TracingLayer.new();
+            let timeout = TimeoutLayer.ms(5_000);
+            let rate_limit = RateLimitLayer.new(1_000, 100);
+
+            let app = ServiceBuilder.new(router)
+                .layer(&tracing)
+                .layer(&timeout)
+                .layer(&rate_limit)
+                .build();
+
             match WeftApp.new(app).bind("0.0.0.0:8080") {
                 Result.Ok(server) => server.serve().await,
                 Result.Err(e)     => Result.Err(e),
@@ -313,10 +302,13 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
 (`OneForOne`, `OneForAll`, `RestForOne`)을 제공하여, 워커 루프 주변의
 임시방편적 패닉 복구(`JoinError.Panicked`)를 피할 수 있게 합니다.
 
-### 5. 너서리 스코프 연결 {#5-nursery-scoped-connections}
+### 5. 취소 범위가 지정된 연결 및 너서리 스코프 타임아웃 {#5-nursery-scoped-connections}
 
-연결은 `core.async.nursery` 스코프 내부에서 실행되므로, 리더, 라이터,
-하트비트 및 스트림 태스크가 취소 트리를 공유하며 부모 연결보다 오래 살아남을 수 없습니다.
+수락된 연결은 모든 읽기 마감 시한에 걸쳐 리스너의 `CancellationToken`과 드레인
+플래그를 공유하는 생성된 연결별 태스크에서 실행되며, 요청별
+`TimeoutLayer`(`core.net.weft.timeout`)는 요청 마감 시한이 자식 태스크를
+깔끔하게 중단할 수 있도록 `core.async.nursery` 스코프 내부에서 핸들러를
+실행합니다.
 
 ## 성능 목표 {#performance-targets}
 

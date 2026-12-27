@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, 청크 입력 디코딩, 마감 시한 및 취소 훅이 core.net.weft.connection에 구현되어 있습니다. INVENTORY.md에 별도의 하위 모듈별 적합성 행은 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/ko/docs/stdlib/net/weft/connection"
 ---
 
@@ -42,20 +42,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | 연결별 제한 및 마감 시한 | `default()`는 1 MiB 최대 요청, 16 KiB 읽기 버퍼, keep-alive 활성화, 헤더 5초 / 본문 30초 / 유휴 60초 마감 시한을 설정합니다. `with_pool` 및 `with_arena_pool`로 풀링된 슬랩/아레나를 선택할 수 있습니다. |
 | `serve_http1<T, S>(...)` | HTTP/1.1 keep-alive 파이프라인 루프 | 매 턴마다 `CancellationToken`과 리스너 `draining` 플래그를 확인하고, 단계별 마감 시한을 적용하며, `x-weft-submitted-at`을 기록하고, `Handler`를 호출합니다. |
-| `ConnError` | 타입 지정 연결 실패 ADT | `Cancelled`, `ReadTimeout`(`408`), `TooLarge`(`413`), 잘못된 와이어 구문(`400`) 및 전송 I/O 오류를 구분합니다. |
+| `ConnError` | 타입 지정 연결 실패 ADT | `Cancelled`, `ReadTimeout`(`408`), `TooLarge`(`413`), 잘못된 와이어 구문(`Parse`) 및 전송 I/O 오류를 구분하며, `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // 기본값 1 MiB
-    read_buffer_capacity: Int,              // 기본값 16 KiB
-    keep_alive: Bool,                       // 기본값 true
-    header_deadline_ms: Int,                // 기본값 5_000 (0이면 비활성화)
-    body_deadline_ms: Int,                  // 기본값 30_000 (0이면 비활성화)
-    idle_deadline_ms: Int,                  // 기본값 60_000 (0이면 비활성화)
-    pool: Maybe<Shared<BufferPool>>,        // 기본값 Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // 기본값 Maybe.None
+    public max_request_size: Int,           // 기본값 1 MiB
+    public read_buffer_capacity: Int,       // 기본값 16 KiB
+    public keep_alive: Bool,                // 기본값 true
+    public header_deadline_ms: Int,         // 기본값 5_000 (0이면 비활성화)
+    public body_deadline_ms: Int,           // 기본값 30_000 (0이면 비활성화)
+    public idle_deadline_ms: Int,           // 기본값 60_000 (0이면 비활성화)
+    pool: Maybe<Shared<BufferPool>>,        // 비공개(private); 기본값 Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // 비공개(private); 기본값 Maybe.None
 };
 
 implement ConnectionConfig {
@@ -77,7 +77,9 @@ implement ConnectionConfig {
 }
 ```
 
-리스너 수준의 재정의는 `ListenerConfig.connection`을 통해 전달됩니다.
+`ConnectionConfig`는 `Clone`을 구현합니다. 애플리케이션 수준의 재정의는
+`WeftApp.with_connection_config(cfg)`를 통해 전달됩니다(`ListenerConfig.connection`은
+비공개이며 `ListenerConfig.with_connection_config`는 `public(in core.net.weft)`입니다).
 `with_pool`을 선택하면 메시지당 하나의 `BufferHandle` 슬롯을 임대하고 들어오는 읽기를
 해당 슬랩(slab)에 미러링합니다. `with_arena_pool`을 선택하면 드롭 시 아레나가
 초기화되는 요청별 `ArenaLease`를 임대합니다.
@@ -108,7 +110,8 @@ public async fn serve_http1<T: WeftTransport, S: Handler>(
 3. **요청 읽기** — 활성 단계 마감 시한(첫 번째 요청에서는 `header_deadline_ms`;
    후속 keep-alive 요청에서는 첫 바이트 전까지 `idle_deadline_ms`를 적용하다가 첫 바이트가 오면
    `header_deadline_ms`로 전환)과 함께 `read_until`을 통해 바이트를 누적하고 `HttpParser`에 전달하여
-   `ParseProgress.Done { consumed, body_len, body_start }` 또는 `ParseProgress.Error`를 얻습니다.
+   `ParseProgress.Done { consumed, body_len, body_start }` 또는 `ParseProgress.Error`를 얻습니다
+   (헤더 파싱 오류는 `400` 응답을 쓰지 않고 `ConnError.Parse(e)`를 직접 반환합니다).
    `max_request_size`를 초과하면 `413`(`ConnError.TooLarge`)을 반환하고, 마감 시한이
    만료되면 `408`(`ConnError.ReadTimeout`)을 반환합니다.
 4. **체류 시간 스탬프** — 다운스트림의 CoDel 수락 제어 계층이 큐 대기 시간을 계산할 수 있도록
@@ -124,8 +127,8 @@ public async fn serve_http1<T: WeftTransport, S: Handler>(
    응답에 `Connection: keep-alive` 또는 `Connection: close`를 **기록**합니다.
 8. **응답 쓰기** — 응답 프레임을 `List<Byte>`로 직렬화하고 `stream.write_frame(out).await`를 통해
    전송합니다. I/O 오류는 `Result.Err(ConnError.IoFailed(e))`를 반환합니다.
-9. **루프 또는 반환** — `KeepAlive.Continue`는 연결을 유지하고,
-   `KeepAlive.Close`는 `Result.Ok(())`로 깔끔하게 종료합니다.
+9. **루프 또는 반환** — 내부 keep-alive 결정에 따라 다음 요청으로 계속 진행하거나
+   `Result.Ok(())`로 깔끔하게 종료합니다.
 
 ## `ConnError` — 타입이 지정된 연결 루프 오류 {#connerror-typed-connection-loop-errors}
 
@@ -134,14 +137,15 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // Text가 아닌 타입이 지정된 오류
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // slowloris 방어
     | HandlerError(WeftError);
 ```
 
-이 오류들은 와이어 바이트로서 클라이언트에 절대 도달하지 않으며, 로깅 및 메트릭을 위한
+`ConnError`는 `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다. 이 배리언트들은
+와이어 바이트로서 클라이언트에 절대 도달하지 않으며, 로깅 및 메트릭을 위한
 내부 분류입니다. 오류가 표면화될 때쯤에는 와이어 응답이 이미 작성되었거나(또는 작성될 수 없었던) 상태입니다.
 
 ## 체류 시간 스탬핑 {#sojourn-time-stamping}

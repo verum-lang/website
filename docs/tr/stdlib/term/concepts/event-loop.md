@@ -4,7 +4,7 @@ title: Olay döngüsü
 description: "Olayların termios'tan update'e akışı ve async komutların gidiş-dönüş yolu."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/tr/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term olay döngüsüne yönelik kavramsal kılavuz; event ve app uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."
@@ -44,25 +44,23 @@ sequenceDiagram
     participant K as Çekirdek (tty)
     participant S as EventStream
     participant L as Ana döngü
+    participant Q as AppPlan kuyruğu
     participant M as Model
-    participant D as Dağıtıcı
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (en fazla 64 mesaj boşalt)
-    C-->>L: msgs
-    L->>M: boşaltılan her msg için update(msg)
+    L->>Q: etkin planları adımla (plan başına en fazla 64 adım, noop_context)
+    Q-->>L: hazır Msg
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: başlatılan async'ten send(msg)
+    L->>Q: AppPlan kuyruğa ekle
     U->>K: tuşa basış
     K->>S: bayt akışı
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: AppPlan kuyruğa ekle
     L->>L: sonraki tik
 ```
 
@@ -117,8 +115,9 @@ flowchart LR
 | `StreamSub(s)` | `Heap<dyn AppStream<Msg>>` yapısını `poll_msg_next` ile yoklar, `Maybe.None` olana kadar öğeler üretir |
 | `Batch([s…])` | Alt abonelikleri plan içinde eşzamanlı iş düğümleri olarak genişletir |
 
-`Command.Quit` veya `Ctrl+C` döngüden çıktığında, bekleyen planlar
-`model.on_quit()` ve `terminal.restore()` öncesinde bırakılır (drop edilir).
+`Command.Quit` veya `Ctrl+C` döngüden çıktığında etkin planların yoklanması durur,
+`model.on_quit()` ve `terminal.restore()` çalışır ve kalan planlar döngü
+döndüğünde bırakılır (drop edilir).
 
 ## Sıralama garantileri {#ordering-guarantees}
 

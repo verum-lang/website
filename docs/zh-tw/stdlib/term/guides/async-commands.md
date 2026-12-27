@@ -4,7 +4,7 @@ title: "非同步命令與訂閱"
 description: "以 Verum 方式處理副作用 — 具象化、可取消、非同步。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/zh-tw/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app 中 Command 與 Subscription 的使用指南；core-tests/term/app/command 為 stable，而訂閱與完整事件迴圈執行於 INVENTORY.md 中仍為 unverified。"
@@ -49,7 +49,7 @@ fn main() {
 | 從擁有所有權的 `Heap<dyn AppStream<Msg>>` 接收資料 | `sub_from_stream(stream)` |
 | 離開 | `quit()` |
 
-應用程式迴圈（`core.term.app.run_loop`）會在單一 `AppPlan` 佇列中協作式地執行命令與訂閱，每個影格以 `noop_context()` 輪詢一次（每次 tick 每個計畫最多執行 64 步）。當模型發出 `Command.Quit` 或使用者按下 `Ctrl+C` 時，迴圈便會結束、卸除剩餘的作用中計畫、呼叫 `model.on_quit()` 並還原終端機。
+應用程式迴圈（`core.term.app` 中的 `run` 與 `run_async`）會在單一 `AppPlan` 佇列中協作式地執行命令與訂閱，每個影格以 `noop_context()` 輪詢一次（每次 tick 每個計畫最多執行 64 步）。當模型發出 `Command.Quit` 或使用者按下 `Ctrl+C` 時，迴圈便會結束並停止輪詢作用中的計畫、呼叫 `model.on_quit()`、還原終端機，並在迴圈返回時卸除剩餘的 `AppPlan`。
 
 ## 範例：擷取資料 {#example-fetch-data}
 
@@ -63,7 +63,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -150,12 +150,12 @@ fn timer_and_stream<Msg>(
 
 ## 取消與關閉機制 {#cancellation}
 
-由於 `run_loop` 直接在 UI 迴圈上擁有每個作用中的 `AppPlan`（不產生分離的背景任務或 MPSC 通道），關閉行為具備確定性：
+由於 `run` / `run_async` 直接在 UI 迴圈上擁有每個作用中的 `AppPlan`（不產生分離的背景任務或 MPSC 通道），關閉行為具備確定性：
 
-1. `Command.Quit`、`Ctrl+C`、輸入 EOF 或終端機 I/O 錯誤會跳出迴圈。
-2. 待處理的 `AppPlan`（包含作用中的 `AppFuture`、`Tick` 與 `Subscription` 節點）將停止輪詢，並在 `run_loop` 返回時被卸除。
-3. 執行 `model.on_quit()`。
-4. `terminal.restore()` 會離開原始模式並還原螢幕。
+1. `Command.Quit`、`Ctrl+C`、輸入 EOF 或終端機 I/O 錯誤會跳出迴圈並停止輪詢作用中的 `AppPlan`。
+2. 執行 `model.on_quit()`。
+3. `terminal.restore()` 會離開原始模式並還原螢幕。
+4. 剩餘的 `AppPlan`（包含待處理的 `AppFuture`、`Tick` 與 `Subscription` 節點）會在迴圈返回時被卸除。
 
 如果您需要非阻塞的背景 I/O（例如不得使 UI tick 停滯的網路請求），請使用 `core.async.spawn` 自行執行任務，透過有界通道進行通訊，並在 `AppFuture` 或 `AppStream` 配接器內部輪詢 `try_recv()`。
 
@@ -173,15 +173,16 @@ fn timer_and_stream<Msg>(
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

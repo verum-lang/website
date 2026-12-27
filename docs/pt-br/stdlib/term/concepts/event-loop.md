@@ -4,7 +4,7 @@ title: O loop de eventos
 description: "Como os eventos fluem do termios até update, e como comandos assíncronos completam o ciclo de retorno."
 locale: "pt-br"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/pt-br/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Guia conceitual do loop de eventos de core.term; as suítes de conformidade de event e app permanecem não verificadas em INVENTORY.md."
@@ -44,25 +44,23 @@ sequenceDiagram
     participant K as Kernel (tty)
     participant S as EventStream
     participant L as Loop principal
+    participant Q as Fila AppPlan
     participant M as Model
-    participant D as Despachante
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (drena até 64 msgs)
-    C-->>L: msgs
-    L->>M: update(msg) por msg drenada
+    L->>Q: avançar planos ativos (até 64 passos / plano, noop_context)
+    Q-->>L: Msg pronto
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) da tarefa assíncrona lançada
+    L->>Q: enfileirar AppPlan
     U->>K: tecla pressionada
     K->>S: fluxo de bytes
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: enfileirar AppPlan
     L->>L: próximo tick
 ```
 
@@ -116,8 +114,9 @@ flowchart LR
 | `StreamSub(s)` | Sonda `Heap<dyn AppStream<Msg>>` via `poll_msg_next`, emitindo itens até `Maybe.None` |
 | `Batch([s…])` | Expande assinaturas filhas como nós de trabalho concorrentes dentro do plano |
 
-Quando `Command.Quit` ou `Ctrl+C` encerra o loop, planos pendentes são
-descartados antes de `model.on_quit()` e `terminal.restore()`.
+Quando `Command.Quit` ou `Ctrl+C` encerra o loop, os planos ativos param de ser
+sondados, `model.on_quit()` e `terminal.restore()` são executados, e os planos
+restantes são descartados quando o loop retorna.
 
 ## Garantias de ordenação {#ordering-guarantees}
 

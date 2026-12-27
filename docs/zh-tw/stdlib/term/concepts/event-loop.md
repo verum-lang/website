@@ -4,7 +4,7 @@ title: "事件迴圈"
 description: "事件如何從 termios 一路傳遞至 update，以及非同步命令如何往返傳回。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/zh-tw/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term 事件迴圈的概念指南；event 與 app 一致性測試套件於 INVENTORY.md 中仍未驗證。"
@@ -42,25 +42,23 @@ sequenceDiagram
     participant K as 核心 (tty)
     participant S as EventStream
     participant L as 主迴圈
+    participant Q as AppPlan 佇列
     participant M as Model
-    participant D as 分派器
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv（最多汲取 64 則訊息）
-    C-->>L: msgs
-    L->>M: 對每則汲取的 msg 呼叫 update(msg)
+    L->>Q: 步進作用中計畫（每個計畫最多 64 步，noop_context）
+    Q-->>L: 就緒的 Msg
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: 從產生的非同步任務 send(msg)
+    L->>Q: 將 AppPlan 加入佇列
     U->>K: 按鍵
     K->>S: 位元組串流
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: 將 AppPlan 加入佇列
     L->>L: 下一個 tick
 ```
 
@@ -100,7 +98,7 @@ flowchart LR
 | `StreamSub(s)` | 透過 `poll_msg_next` 輪詢 `Heap<dyn AppStream<Msg>>`，持續發出項目直到回傳 `Maybe.None` |
 | `Batch([s…])` | 將子訂閱展開為計畫內的並行工作節點 |
 
-當 `Command.Quit` 或 `Ctrl+C` 結束迴圈時，尚未完成的計畫會在呼叫 `model.on_quit()` 與 `terminal.restore()` 之前被捨棄。
+當 `Command.Quit` 或 `Ctrl+C` 結束迴圈時，會停止輪詢作用中的計畫，執行 `model.on_quit()` 與 `terminal.restore()`，並在迴圈返回時卸除剩餘的計畫。
 
 ## 順序保證 {#ordering-guarantees}
 

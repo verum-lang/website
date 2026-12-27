@@ -4,7 +4,7 @@ title: レイアウトレシピ
 description: TermLayout、FlexLayout、GridLayout で解く定番レイアウトパターン。
 locale: "ja"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "99c83a38c24ec791"
+canonicalSha256: "299f5ff5344118b7"
 slug: "/ja/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "core.term.layout レシピのガイドです。core-tests/term/layout/constraint は部分的にカバーされていますが、rect、flex、grid スイートは未検証のままとなっています。"
@@ -184,12 +184,24 @@ split.render_divider(div, buf, &self.split_state);
 self.sidebar.render(left, buf);
 self.main.render(right, buf);
 
-// handle_event 内で:
-if let Event.Mouse(me) = event {
-    self.split_state.handle_mouse(&split, area, me);
+// `Model.handle_event(&self, event: Event) -> Maybe<Msg>` でイベントを変換:
+match event {
+    Event.Mouse(me) => Maybe.Some(Msg.SplitMouse(me)),
+    Event.Key(ke)   => Maybe.Some(Msg.SplitKey(ke)),
+    _               => Maybe.None,
 }
-if let Event.Key(ke) = event {
-    self.split_state.handle_resize_key(&split, area, ke, 2);
+
+// `Model.update(&mut self, msg: Msg) -> Command<Msg>` で `self.split_state` を変更:
+match msg {
+    Msg.SplitMouse(me) => {
+        self.split_state.handle_mouse(&split, area, me);
+        none()
+    }
+    Msg.SplitKey(ke) => {
+        self.split_state.handle_resize_key(&split, area, ke, 2);
+        none()
+    }
+    _ => none(),
 }
 ```
 

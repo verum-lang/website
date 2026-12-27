@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Цикл accept, ConnectionRunner, PlainHttp1Runner, двухфазное дренирование и завершение работы, а также привязка SO_REUSEPORT реализованы в core.net.weft.listener; полноценное нативное обслуживание и жизненный цикл завершения работы требуют отдельной валидации."
 locale: "ru"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "0edbf394c64c64dd"
+canonicalSha256: "c03e03229773164a"
 slug: "/ru/docs/stdlib/net/weft/listener"
 ---
 
@@ -14,9 +14,10 @@ slug: "/ru/docs/stdlib/net/weft/listener"
 
 Слушатель отвечает за жизненный цикл bind / accept. Поведение для каждого соединения
 подключается через протокол `ConnectionRunner`, поэтому
-один и тот же цикл accept обслуживает варианты с обычным TCP (`Server<H>`),
-терминацией TLS (`TlsServer<H>`) и обновлением HTTP/2 в открытом виде
-(`Http2cRunner`) без дублирования кода.
+один и тот же цикл accept обслуживает варианты с обычным TCP (`Server<H>.serve()`),
+терминацией TLS (`Server<H>.serve_tls(tls)` через `TlsHttp1Runner<H>`) и
+HTTP/2 в открытом виде с предварительным знанием (`Server<H>.serve_h2c(limits)` через
+`Http2cRunner<H>`) без дублирования кода.
 
 Исходный код: `core/net/weft/listener.vr`.
 
@@ -41,9 +42,10 @@ fn main() {
 
 | Символ | Роль | Ключевое поведение |
 |---|---|---|
-| `ListenerConfig` | Конфигурация цикла accept и дренирования | `default()` задаёт максимум 10 000 соединений, льготный период дренирования 30 с и лимит 100 на один IP; строители `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
-| `ConnectionRunner` | Подключаемый протокол обработки соединения | `run(&self, stream, peer)` ведёт принятые соединения; `refuse_overloaded(&self, stream)` синхронно отклоняет соединения при исчерпании бюджета. |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Встроенные исполнители протоколов | Обычный HTTP/1.1 (отправляет `503` при перегрузке), HTTP/1.1 с терминацией TLS и обновление до HTTP/2 в открытом виде поверх общего цикла accept. |
+| `ListenerConfig` | Конфигурация цикла accept и дренирования | `default()` задаёт максимум 10 000 соединений, льготный период дренирования 30 с и лимит 100 на один IP; строители `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`, `with_io_uring_strategy`. |
+| `ConnectionRunner` | Подключаемый протокол обработки соединения | `run(&self, stream, peer)` ведёт принятые соединения; `refuse_overloaded(&self, stream)` отклоняет соединения при исчерпании бюджета. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | Встроенные исполнители протоколов | Обычный HTTP/1.1 (при перегрузке запускает задачу записи `503` с ограничением 1 с), HTTP/1.1 с терминацией TLS и заготовка h2c с предварительным знанием (в настоящее время возвращает `501 Not Implemented`). |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | Примитивы бюджета конкурентности | Глобальные и по-IP счётчики активных соединений с освобождением по RAII при удалении. |
 
 :::caution{title="Покрытие слушателя и завершения работы"}
 
@@ -65,12 +67,12 @@ HTTP-проверки интерпретатора охватывают бина
 по умолчанию, льготный период дренирования 30 секунд и лимит на один IP, равный
 100. `max_connections()` читает настроенный лимит соединений.
 
-На `WeftApp` метод `with_max_connections(n)` задаёт этот лимит, а
-`with_connection_config(cfg)` выбирает настройки для каждого соединения. Каждый
-из методов-конструкторов сохраняет другую настройку. `listener_config()` заимствует
-итоговую конфигурацию слушателя. На `ListenerConfig` методы `with_drain_grace_ms`,
-`with_reuseport` и `with_per_ip_max` настраивают плавное завершение работы, разделение порта
-и ограничения на одного пира.
+На `WeftApp` методы `with_max_connections(n)`, `with_connection_config(cfg)` и
+`with_listener_config(cfg)` настраивают бюджеты соединений и параметры для
+каждого соединения (`listener_config()` заимствует итоговую конфигурацию). На
+`ListenerConfig` методы `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`
+и `with_io_uring_strategy` настраивают плавное завершение работы, разделение порта,
+ограничения на одного пира и выбор стратегии accept в Linux.
 
 ## `ConnectionRunner` — подключаемая стратегия обработки соединения {#connectionrunner-pluggable-per-connection-strategy}
 
@@ -99,7 +101,9 @@ public type ConnectionRunner is protocol {
 - `TlsHttp1Runner<H>` — оборачивает поток в TLS перед HTTP/1.1,
   молча закрывает сокеты при перегрузке (не может отвечать открытым текстом).
 
-А также `Http2cRunner` для обновления до HTTP/2 в открытом виде.
+А также `Http2cRunner<H>` для соединений HTTP/2 в открытом виде с предварительным знанием (напрямую
+читает 24-байтную клиентскую преамбулу HTTP/2; в настоящее время является заготовкой, отвечающей `501
+Not Implemented` без диспетчеризации в `app`).
 
 ### `PlainHttp1Runner<H>` {#plainhttp1runner}
 
@@ -121,8 +125,11 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run` вызывает `serve_http1` из `core.net.weft.connection`.
-`refuse_overloaded` записывает фиксированный ответ 503 и освобождает соединение.
+`PlainHttp1Runner<H>` реализует `ConnectionRunner`, `Clone` и (для
+`H: Send + Sync`) `Send` и `Sync`. `run` вызывает `serve_http1` из
+`core.net.weft.connection`. `refuse_overloaded` порождает отсоединённую задачу с
+тайм-аутом 1 000 мс для записи фиксированного ответа `503 Service Unavailable` без
+задержки приёма новых соединений.
 
 ## `accept_loop` — общее ядро для всех вариантов сервера Weft {#acceptloop-shared-core-for-every-weft-server-variant}
 
@@ -182,8 +189,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// увидят отмену в следующей точке await.
     public fn shutdown(&self)
 
-    /// Работать до срабатывания токена или завершения дренирования слушателя.
+    /// Работать по обычному HTTP/1.1 до срабатывания токена или завершения дренирования слушателя.
     public async fn serve(self) -> Result<(), Text>
+
+    /// Работать по HTTP/1.1 с терминацией TLS, используя `TlsHttp1Runner<H>`.
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// Работать по HTTP/2 в открытом виде с предварительным знанием, используя `Http2cRunner<H>`.
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -210,10 +223,10 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 - Вызывает `begin_drain()`.
 - Отменяет токен отмены.
-- Уже выполняющиеся обработчики обнаруживают отмену в следующей точке `.await`,
-  куда она распространяется по дереву отмены `nursery` соединения.
-- По истечении `drain_grace_ms` ожидания все ещё работающие задачи
-  сбрасываются (их `nursery` фиксирует и логирует метрику `nursery.leaked_tasks`).
+- Уже выполняющиеся задачи соединений обнаруживают отмену в следующей
+  поддерживающей отмену точке `.await` через клонированный токен слушателя.
+- После опроса в течение до `drain_grace_ms` (с интервалами по 50 мс) `accept_loop`
+  возвращает `Result.Ok(())`, даже если отсоединённые задачи соединений ещё не завершились.
 
 Две фазы дают операторам выбор: мягкое дренирование (не принимать новые
 соединения, завершить текущие) или жёсткая остановка (отменить всё
@@ -221,7 +234,8 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 ## Бесшовное переключение `SO_REUSEPORT` (blue/green) {#soreuseport-blue-green-handoff}
 
-Когда `reuseport: true`, привязка выполняется через `bind_reuseport`,
+При настройке с `.with_reuseport(true)` (поле `ListenerConfig.reuseport` является
+приватным) `ListenerConfig.bind_listener` выполняет привязку через `TcpListener.bind_reuseport`,
 что позволяет нескольким процессам привязываться к одному и тому же порту. Шаблон работы:
 
 1. Новый процесс запускается с `reuseport: true`. И старый, и новый
@@ -242,8 +256,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 Время жизни соединения ограничено:
 
 - токеном отмены уровня слушателя (`shutdown()`),
-- тайм-аутом бездействия на соединение `idle_timeout`, контролируемым собственной
-  `nursery` соединения,
+- тайм-аутом бездействия на соединение `ConnectionConfig.idle_deadline_ms`, контролируемым вызовом `read_until` внутри `serve_http1`,
 - по-запросным `TimeoutLayer.ms(N)`,
 - ошибками уровня протокола (RST, GOAWAY).
 

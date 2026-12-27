@@ -4,7 +4,7 @@ title: "Шаблон Elm"
 description: "Model / update / view / subscriptions у Verum з повною асинхронною інтеграцією."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/uk/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Концептуальний посібник з архітектури Model / Command / Subscription у core.term.app; core-tests/term/app/command має статус stable, а core-tests/term/app/accessibility має статус complete, тоді як повний цикл подій і запити залишаються зі статусом unverified в INVENTORY.md."
@@ -24,7 +24,7 @@ flowchart LR
       U --> State[("Новий стан")]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R["Рендеринг"]
@@ -68,12 +68,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -85,7 +85,7 @@ public type Model is protocol {
 
 ### `update` {#update}
 
-Повинна бути **чистою**. Отримавши `Msg`, оновлює `self` і повертає `Command` з описом того, *що середовище виконання має зробити далі*. Не виконуйте тут операції вводу-виводу; матеріалізуйте їх як `Command.Async(future)` або `Command.Tick(duration, msg)`.
+Повинна бути **чистою**. Отримавши `Msg`, оновлює `self` і повертає `Command` з описом того, *що середовище виконання має зробити далі*. Не виконуйте тут операції вводу-виводу; матеріалізуйте їх як `Command.Async(future)` або `Command.Tick(duration, thunk)`.
 
 ### `view` {#view}
 
@@ -186,10 +186,10 @@ flowchart LR
 
 При виході — через `Command.Quit`, `Ctrl+C`, EOF вводу або помилку термінального вводу-виводу — середовище виконання:
 
-1. завершує цикл і вивільняє всі решту вузлів `AppPlan`;
+1. завершує цикл тіків і припиняє опитування активних вузлів `AppPlan`;
 2. викликає `model.on_quit()`;
 3. відновлює стан термінала (вихід з альтернативного екрана, вимкнення режиму raw, показ курсора);
-4. повертає `IoResult<()>` циклу стороні виклику.
+4. вивільняє решту вузлів `AppPlan` під час повернення з циклу та передає `IoResult<()>` стороні виклику.
 
 ## Тестування `update` {#testing-update}
 

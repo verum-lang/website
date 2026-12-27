@@ -4,7 +4,7 @@ title: Asynchrone Commands & Subscriptions
 description: "Seiteneffekte auf Verum-Art — reifiziert, abbrechbar, asynchron."
 locale: "de"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/de/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Leitfaden zu Command und Subscription in core.term.app; core-tests/term/app/command ist stable, während Subscriptions und die vollständige Event-Loop-Ausführung in INVENTORY.md weiterhin unverified sind."
@@ -52,12 +52,13 @@ fn main() {
 | Aus einem besessenen `Heap<dyn AppStream<Msg>>` empfangen | `sub_from_stream(stream)` |
 | Beenden | `quit()` |
 
-Die Anwendungsschleife (`core.term.app.run_loop`) führt Commands und
-Subscriptions kooperativ in einer einzigen `AppPlan`-Warteschlange aus, die bei
-jedem Frame mit `noop_context()` abgefragt wird (bis zu 64 Schritte pro Plan und
-Tick). Wenn das Modell `Command.Quit` ausgibt oder der Benutzer `Ctrl+C` drückt,
-wird die Schleife beendet, verwirft verbleibende aktive Pläne, ruft
-`model.on_quit()` auf und stellt das Terminal wieder her.
+Die Anwendungsschleife (`run` und `run_async` in `core.term.app`) führt
+Commands und Subscriptions kooperativ in einer einzigen `AppPlan`-Warteschlange
+aus, die bei jedem Frame mit `noop_context()` abgefragt wird (bis zu 64 Schritte
+pro Plan und Tick). Wenn das Modell `Command.Quit` ausgibt oder der Benutzer
+`Ctrl+C` drückt, wird die Schleife beendet und fragt aktive Pläne nicht mehr ab,
+ruft `model.on_quit()` auf, stellt das Terminal wieder her und verwirft die
+verbleibenden `AppPlan`s, sobald die Schleife zurückkehrt.
 
 ## Beispiel: Daten abrufen {#example-fetch-data}
 
@@ -71,7 +72,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -160,18 +161,17 @@ schrittweise ausgeführt.
 
 ## Abbruch und Herunterfahren {#cancellation}
 
-Da `run_loop` jeden aktiven `AppPlan` direkt auf der UI-Schleife besitzt (ohne
+Da `run` / `run_async` jeden aktiven `AppPlan` direkt auf der UI-Schleife besitzen (ohne
 abgekoppelte Hintergrund-Tasks oder einen MPSC-Kanal zu starten), ist das
 Herunterfahren deterministisch:
 
 1. `Command.Quit`, `Ctrl+C`, Eingabe-EOF oder ein Terminal-I/O-Fehler beendet
-   die Schleife.
-2. Ausstehende `AppPlan`s — einschließlich aktiver `AppFuture`-, `Tick`- und
-   `Subscription`-Knoten — werden nicht mehr abgefragt und verworfen, sobald
-   `run_loop` zurückkehrt.
-3. `model.on_quit()` wird ausgeführt.
-4. `terminal.restore()` verlässt den Raw-Modus und stellt den Bildschirm wieder
+   die Schleife und fragt aktive `AppPlan`s nicht mehr ab.
+2. `model.on_quit()` wird ausgeführt.
+3. `terminal.restore()` verlässt den Raw-Modus und stellt den Bildschirm wieder
    her.
+4. Verbleibende `AppPlan`s — einschließlich ausstehender `AppFuture`-, `Tick`- und
+   `Subscription`-Knoten — werden verworfen, sobald die Schleife zurückkehrt.
 
 Wenn Sie nicht-blockierende Hintergrund-I/O benötigen (etwa Netzwerkanfragen,
 die den UI-Tick nicht blockieren dürfen), starten Sie mit `core.async.spawn`
@@ -199,15 +199,16 @@ Da `Command` ein *Wert* und kein Effekt ist, können Sie es inspizieren:
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

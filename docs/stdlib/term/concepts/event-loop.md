@@ -40,25 +40,23 @@ sequenceDiagram
     participant K as Kernel (tty)
     participant S as EventStream
     participant L as Main loop
+    participant Q as AppPlan queue
     participant M as Model
-    participant D as Dispatcher
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (drain up to 64 msgs)
-    C-->>L: msgs
-    L->>M: update(msg) per drained msg
+    L->>Q: step active plans (up to 64 steps / plan, noop_context)
+    Q-->>L: ready Msg
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) from spawned async
+    L->>Q: enqueue AppPlan
     U->>K: keypress
     K->>S: byte stream
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: enqueue AppPlan
     L->>L: next tick
 ```
 
@@ -111,8 +109,9 @@ flowchart LR
 | `StreamSub(s)` | Polls `Heap<dyn AppStream<Msg>>` via `poll_msg_next`, emitting items until `Maybe.None` |
 | `Batch([s…])` | Expands child subscriptions as concurrent work nodes inside the plan |
 
-When `Command.Quit` or `Ctrl+C` exits the loop, pending plans are dropped
-before `model.on_quit()` and `terminal.restore()`.
+When `Command.Quit` or `Ctrl+C` exits the loop, active plans stop being polled,
+`model.on_quit()` and `terminal.restore()` run, and remaining plans are dropped
+when the loop returns.
 
 ## Ordering guarantees
 

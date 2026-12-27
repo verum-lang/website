@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity ve TimeoutLayer core.net.weft.{service, timeout} içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/tr/docs/stdlib/net/weft/service"
 ---
 
@@ -107,7 +107,7 @@ implement<S> ServiceBuilder<S> {
 
 Temel bileşim kuralları:
 
-- **`ServiceBuilder.layer`, `&L` ödünç alır**: `layer` değerini taşımak yerine `&layer` geçirin. Özel bir `Layer`, `&self` ödünç alan bir sarmalayıcı döndürürse, çağıran o katmanı oluşturulan servisin ömrü boyunca canlı tutmalıdır. Standart Weft katmanları (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) `wrap(&self, inner)` içinde dahili `Shared<...>` tutamaçlarını klonlar; böylece sarmalanmış işleyicileri sahipli ve `'static` olur.
+- **`ServiceBuilder.layer`, `&L` ödünç alır**: `layer` değerini taşımak yerine `&layer` geçirin. Özel bir `Layer`, `&self` ödünç alan bir sarmalayıcı döndürürse, çağıran o katmanı oluşturulan servisin ömrü boyunca canlı tutmalıdır. Standart katmanlar sahipli `'static` sarmalayıcılar üretir: durumlu katmanlar (`RateLimitLayer`, `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, ayrıca `core.net.proxy` içindeki `CircuitBreakerLayer` ve `RetryLayer`) dahili `Shared<...>` tutamaçlarını klonlarken (`RetryLayer` yapılandırıldığında isteğe bağlı yeniden deneme bütçesini de klonlar), `TimeoutLayer` kendi `Duration` değerini kopyalar ve `wrap` içinde `inner` öğesini `Shared.new(inner)` ile sarmalar.
 - **İçten dışa sarmalama**: `.layer(&a).layer(&b)`, `inner` değerini önce `a` ile, sonra o sonucu `b` ile sarmalar; böylece gelen isteklerde önce `b` çalışır ve `a` en içteki işleyiciye daha yakın koşar.
 - **`Identity.new()`**: iç servisi değiştirmeden geçirir; koşullu ara katman yığınları için kullanışlıdır.
 
@@ -176,7 +176,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## İstek başına son süreler (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` ve `TimeoutLayer.new(duration)`, herhangi bir `Handler` türünü `TimeoutHandler<H>` içinde sarmalar (iç işleyiciyi `Shared<H>` içinde saklar).
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)` ve `TimeoutLayer.new(duration)`, herhangi bir `Handler` türünü `TimeoutHandler<H>` içinde sarmalar (iç işleyiciyi `Shared<H>` içinde saklar).
 
 - Her istek yeni bir son süre alır; pozitif olmayan süreler dağıtımdan önce hemen `WeftError.Timeout` döndürür. Pozitif süreler gerektiğinde bir sonraki tam milisaniyeye yukarı yuvarlanır.
 - `WeftError` döndüren bir işleyici (`WeftError.BadRequest` gibi) hatasını `IntoResponse.into_route_result` üzerinden korur. Özel bir hata kendi `IntoResponse` uygulaması aracılığıyla işlenir (örneğin HTTP 422 korunur). Süresi dolmuş bir son süre `WeftError.Timeout` (HTTP 504) döndürür.

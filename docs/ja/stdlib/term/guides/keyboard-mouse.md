@@ -4,7 +4,7 @@ title: キーボードとマウス
 description: あらゆるレベルでの入力処理 — KeyCode のパターンマッチから SGR マウスまで。
 locale: "ja"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/ja/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "core.term.event におけるキーボードおよび SGR マウス処理のガイドです。INVENTORY.md では core-tests/term/event/{keys, types} が未検証のままとなっています。"
@@ -86,11 +86,11 @@ if r.contains(column, row) {
 
 ### ドラッグ処理 {#drag-handling}
 
-状態に `dragging: Bool` フラグを保持し、セットされている間は `Drag(button)` を使用します。`Split` ウィジェットの `handle_mouse` がこのパターンを示しています。
+状態に `dragging: Bool` フラグを保持し、セットされている間は `Drag(button)` を使用します。`SplitState.handle_mouse` がこのパターンを示しています。
 
 ## ペーストイベント {#paste-events}
 
-ブラケットペーストが有効な場合（アプリフレームワークのデフォルト）、ペーストされたペイロード全体が単一の `Event.Paste(Text)` として届き、キーストロークと混ざることはありません。これはパスワードプロンプトや、ペーストスプーフィングによって悪用されるおそれのあるあらゆる入力において重要です。
+`RawTerminal.set_bracketed_paste(true)` は Mode 2004（`?2004h` / `?2004l`）を切り替えますが、`Terminal.enter()` は Mode 2004 を自動的には有効にせず、`InputParser` は現在 CSI `200~` / `201~` のブラケットペーストシーケンスではなく、OSC 52 クリップボード応答をデコードするときにのみ `Event.Paste(Text)` を発行します。
 
 ## フォーカスイベント {#focus-events}
 
@@ -102,14 +102,14 @@ Mode 1004 をサポートする端末では `Event.FocusGained` / `Event.FocusLo
 
 ## デフォルトのディスパッチャ {#default-dispatchers}
 
-組み込みのキー処理を持つウィジェットは、`Bool` を返す `handle_key(ke)` を公開しています：
+インタラクティブなウィジェットの状態型は、`Bool` を返すキー処理ヘルパーを公開しています：
 
-| ウィジェット | バインディング |
+| 状態型 | メソッドとバインディング |
 |---|---|
-| `TextInput` | Emacs 風（[リファレンス](../reference/api-widgets.md#textinput) を参照） |
-| `TextArea` | 簡易 Emacs + Enter で改行挿入 |
-| `Dropdown` | Up / Down / PgUp / PgDn / Home / End / Enter / Esc / 検索用 Backspace |
-| `Split`（`SplitState.handle_resize_key` 経由） | Ctrl+矢印キーによるリサイズ |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs 風（[リファレンス](../reference/api-widgets.md#textinput) を参照） |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — 簡易 Emacs + Enter で改行挿入 |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Up / Down / PgUp / PgDn / Home / End / Enter / Esc / 検索用 Backspace |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Ctrl+矢印キーによるリサイズ |
 
 `handle_event` は次の順序で実装すべきです：
 

@@ -4,7 +4,7 @@ title: O padrão Elm
 description: Model / update / view / subscriptions em Verum, com integração assíncrona completa.
 locale: "pt-br"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/pt-br/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Guia conceitual da arquitetura Model / Command / Subscription de core.term.app; core-tests/term/app/command está stable e core-tests/term/app/accessibility está complete, enquanto o loop completo de eventos e prompts permanecem não verificados em INVENTORY.md."
@@ -28,7 +28,7 @@ flowchart LR
       U --> State[(Novo estado)]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R[Renderizar]
@@ -72,12 +72,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -94,7 +94,7 @@ boas-vindas.
 
 Deve ser **puro**. Dado um `Msg`, atualize `self` e retorne um `Command`
 descrevendo *o que o runtime deve fazer em seguida*. Não realize E/S aqui;
-reifique-a como `Command.Async(future)` ou `Command.Tick(duration, msg)`.
+reifique-a como `Command.Async(future)` ou `Command.Tick(duration, thunk)`.
 
 ### `view` {#view}
 
@@ -215,11 +215,11 @@ terminal é sondada com um orçamento de frame de 16 ms (≈ 60 FPS).
 Ao sair — `Command.Quit`, `Ctrl+C`, EOF na entrada ou um erro de E/S do terminal
 — o runtime:
 
-1. sai do loop e descarta todos os nós `AppPlan` restantes;
+1. sai do loop de ticks e para de sondar os nós ativos de `AppPlan`;
 2. invoca `model.on_quit()`;
 3. restaura o estado do terminal (sai da tela alternativa, desativa o modo raw e
    exibe o cursor);
-4. retorna o `IoResult<()>` do loop para o chamador.
+4. descarta os nós `AppPlan` restantes quando o loop retorna e devolve `IoResult<()>` ao chamador.
 
 ## Testando `update` {#testing-update}
 

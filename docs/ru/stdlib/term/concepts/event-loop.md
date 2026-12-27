@@ -4,7 +4,7 @@ title: Цикл событий
 description: Как события проходят путь от termios до update и как асинхронные команды возвращаются обратно.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/ru/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Концептуальное руководство по циклу событий core.term; наборы тестов соответствия для event и app остаются непроверенными в INVENTORY.md."
@@ -42,25 +42,23 @@ sequenceDiagram
     participant K as Ядро (tty)
     participant S as EventStream
     participant L as Главный цикл
+    participant Q as Очередь AppPlan
     participant M as Model
-    participant D as Диспетчер
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (извлечь до 64 сообщ.)
-    C-->>L: msgs
-    L->>M: update(msg) для каждого извлечённого сообщ.
+    L->>Q: шаг активных планов (до 64 шагов / план, noop_context)
+    Q-->>L: готовое Msg
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) из порождённой async-задачи
+    L->>Q: постановка AppPlan в очередь
     U->>K: нажатие клавиши
     K->>S: поток байтов
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: постановка AppPlan в очередь
     L->>L: следующий тик
 ```
 
@@ -100,7 +98,9 @@ flowchart LR
 | `StreamSub(s)` | Опрашивает `Heap<dyn AppStream<Msg>>` через `poll_msg_next`, выдавая элементы до `Maybe.None` |
 | `Batch([s…])` | Разворачивает дочерние подписки в конкурентные рабочие узлы внутри плана |
 
-При выходе из цикла по `Command.Quit` или `Ctrl+C` незавершённые планы освобождаются до вызовов `model.on_quit()` и `terminal.restore()`.
+При выходе из цикла по `Command.Quit` или `Ctrl+C` опрос активных планов
+прекращается, выполняются `model.on_quit()` и `terminal.restore()`, а
+оставшиеся планы освобождаются при возврате из цикла.
 
 ## Гарантии упорядочения {#ordering-guarantees}
 

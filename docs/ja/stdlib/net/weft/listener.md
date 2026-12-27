@@ -6,13 +6,13 @@ status: unverified
 status_detail: "accept ループ、ConnectionRunner、PlainHttp1Runner、2フェーズのドレイン／シャットダウン、および SO_REUSEPORT バインドが core.net.weft.listener に実装されています。完全なネイティブサービングおよびシャットダウンのライフサイクルには別途検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "0edbf394c64c64dd"
+canonicalSha256: "c03e03229773164a"
 slug: "/ja/docs/stdlib/net/weft/listener"
 ---
 
 # `core.net.weft.listener` {#core-net-weft-listener}
 
-リスナーはバインドおよび accept のライフサイクルを管理します。コネクションごとの振る舞いは `ConnectionRunner` プロトコルを通じて差し替え可能であるため、単一の accept ループによってプレーン TCP（`Server<H>`）、TLS 終端（`TlsServer<H>`）、および HTTP/2 クリアテキストアップグレード（`Http2cRunner`）の各バリアントをコード重複なく駆動できます。
+リスナーはバインドおよび accept のライフサイクルを管理します。コネクションごとの振る舞いは `ConnectionRunner` プロトコルを通じて差し替え可能であるため、単一の accept ループによってプレーン TCP（`Server<H>.serve()`）、TLS 終端（`TlsHttp1Runner<H>` 経由の `Server<H>.serve_tls(tls)`）、および事前知識ベースの HTTP/2 クリアテキスト（`Http2cRunner<H>` 経由の `Server<H>.serve_h2c(limits)`）の各バリアントをコード重複なく駆動できます。
 
 ソース: `core/net/weft/listener.vr`。
 
@@ -37,9 +37,10 @@ fn main() {
 
 | シンボル | 役割 | 主な振る舞い |
 |---|---|---|
-| `ListenerConfig` | accept ループおよびドレイン設定 | `default()` は最大 10,000 接続、30 秒のドレイン猶予、IP あたり 100 接続の上限を設定し、ビルダー `with_drain_grace_ms`、`with_reuseport`、`with_per_ip_max` を備えます。 |
-| `ConnectionRunner` | 差し替え可能な接続単位プロトコル | `run(&self, stream, peer)` が accept された接続を駆動し、バジェット枯渇時には `refuse_overloaded(&self, stream)` が同期的に接続を拒否します。 |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | 組み込みプロトコルランナー | 共有 accept ループ上で動作する平文 HTTP/1.1（過負荷時は `503` を送信）、TLS 終端 HTTP/1.1、およびクリアテキスト HTTP/2 アップグレードです。 |
+| `ListenerConfig` | accept ループおよびドレイン設定 | `default()` は最大 10,000 接続、30 秒のドレイン猶予、IP あたり 100 接続の上限を設定し、ビルダー `with_drain_grace_ms`、`with_reuseport`、`with_per_ip_max`、`with_io_uring_strategy` を備えます。 |
+| `ConnectionRunner` | 差し替え可能な接続単位プロトコル | `run(&self, stream, peer)` が accept された接続を駆動し、バジェット枯渇時には `refuse_overloaded(&self, stream)` が接続を拒否します。 |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | 組み込みプロトコルランナー | 平文 HTTP/1.1（過負荷時は 1 秒制限付きの `503` ライタをスポーン）、TLS 終端 HTTP/1.1、および事前知識ベースの h2c スキャフォールド（現在は `501 Not Implemented` を返します）です。 |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | 同時実行バジェットプリミティブ | ドロップ時に RAII 解放されるグローバルおよび IP あたりのアクティブ接続カウンタです。 |
 
 :::caution{title="リスナーおよびシャットダウンのカバー範囲"}
 
@@ -52,7 +53,7 @@ fn main() {
 
 `ListenerConfig.default()` は、10,000接続の上限、デフォルトの HTTP/1 コネクション設定、30秒のドレイン猶予期間、および IP あたり100接続の上限を使用します。`max_connections()` は設定された接続上限を読み取ります。
 
-`WeftApp` では、`with_max_connections(n)` がその上限を設定し、`with_connection_config(cfg)` がコネクションごとの設定を選択します。各ビルダーはもう一方の設定を保持します。`listener_config()` は結果のリスナー設定を借用します。`ListenerConfig` では、`with_drain_grace_ms`、`with_reuseport`、および `with_per_ip_max` がグレースフルシャットダウン、ポート共有、およびピアあたりの上限を設定します。
+`WeftApp` では、`with_max_connections(n)`、`with_connection_config(cfg)`、および `with_listener_config(cfg)` が接続バジェットとコネクションごとの設定を構成します（`listener_config()` は結果の設定を借用します）。`ListenerConfig` では、`with_drain_grace_ms`、`with_reuseport`、`with_per_ip_max`、および `with_io_uring_strategy` がグレースフルシャットダウン、ポート共有、ピアあたりの上限、および Linux accept 戦略の選択を設定します。
 
 ## `ConnectionRunner` — 差し替え可能なコネクション単位の戦略 {#connectionrunner-pluggable-per-connection-strategy}
 
@@ -79,7 +80,7 @@ public type ConnectionRunner is protocol {
 - `PlainHttp1Runner<H>` — 平文 HTTP/1.1。最小限の `503 Service Unavailable` を返して過負荷接続を拒否します。
 - `TlsHttp1Runner<H>` — HTTP/1.1 の前にストリームを TLS でラップします。過負荷ソケットは平文を話せないため、静かにドロップします。
 
-さらに、HTTP/2 クリアテキストアップグレード用の `Http2cRunner` もあります。
+さらに、事前知識ベースの HTTP/2 クリアテキスト接続用の `Http2cRunner<H>` もあります（24 バイトの HTTP/2 クライアントプリフェイスを直接読み取ります。現在は `app` をディスパッチせずに `501 Not Implemented` を返すスキャフォールドです）。
 
 ### `PlainHttp1Runner<H>` {#plainhttp1runner}
 
@@ -101,7 +102,7 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run` は `core.net.weft.connection` の `serve_http1` を呼び出します。`refuse_overloaded` は固定の 503 レスポンスを書き込んだ後にドロップします。
+`PlainHttp1Runner<H>` は `ConnectionRunner`、`Clone`、および（`H: Send + Sync` の場合に）`Send` と `Sync` を実装します。`run` は `core.net.weft.connection` の `serve_http1` を呼び出します。`refuse_overloaded` は 1,000 ms のタイムアウトを持つデタッチされたタスクをスポーンし、新しい accept を停滞させることなく固定の `503 Service Unavailable` レスポンスを書き込みます。
 
 ## `accept_loop` — すべての Weft サーババリアントに共通するコア {#acceptloop-shared-core-for-every-weft-server-variant}
 
@@ -154,8 +155,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// 次の await ポイントでキャンセルを検知します。
     public fn shutdown(&self)
 
-    /// トークンが発火するかリスナーがドレインを完了するまで実行します。
+    /// トークンが発火するかリスナーがドレインを完了するまで平文 HTTP/1.1 を実行します。
     public async fn serve(self) -> Result<(), Text>
+
+    /// `TlsHttp1Runner<H>` を使用して TLS 終端 HTTP/1.1 を実行します。
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// `Http2cRunner<H>` を使用して事前知識ベースの HTTP/2 クリアテキストを実行します。
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -175,14 +182,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 - `begin_drain()` を呼び出します。
 - キャンセルトークンをキャンセルします。
-- すでに実行中のハンドラは、コネクションのナーサリーキャンセルツリーを通じて伝播されたキャンセルを次の `.await` ポイントで検知します。
-- `drain_grace_ms` の待機後、まだ実行中のタスクがあればドロップされます（そのナーサリーは `nursery.leaked_tasks` メトリクスを記録してログに出力します）。
+- すでに実行中のコネクションタスクは、クローンされたリスナートークン経由で、キャンセル対応の次の `.await` ポイントにてキャンセルを観測します。
+- 最大 `drain_grace_ms` まで（50 ms 間隔で）ポーリングした後、デタッチされたコネクションタスクがまだ終了していなくても `accept_loop` は `Result.Ok(())` を返します。
 
 これら2つのフェーズにより、運用者はソフトドレイン（新規接続を受け付けず、処理中の接続を完了させる）とハードストップ（猶予期間付きですべてをキャンセルする）を選択できます。
 
 ## `SO_REUSEPORT` による Blue/Green ハンドオフ {#soreuseport-blue-green-handoff}
 
-`reuseport: true` の場合、バインドは `bind_reuseport` を経由して行われ、複数のプロセスが同じポートにバインドできるようになります。パターンは次のとおりです。
+`.with_reuseport(true)` で構成されている場合（`ListenerConfig.reuseport` はプライベートです）、`ListenerConfig.bind_listener` は `TcpListener.bind_reuseport` を経由してバインドを行い、複数のプロセスが同じポートにバインドできるようになります。パターンは次のとおりです。
 
 1. 新しいプロセスが `reuseport: true` で起動します。旧プロセスと新プロセスの両方が同時に accept を行います。
 2. 新しいプロセスが準備完了を通知し、旧プロセスがドレインを開始します。
@@ -198,7 +205,7 @@ QUIC / UDP の場合、類似のパターンでは eBPF コネクション ID �
 コネクションの生存期間は以下の要素によって制限されます。
 
 - リスナーレベルのキャンセルトークン（`shutdown()`）、
-- コネクション自身のナーサリーによって強制されるコネクション単位の `idle_timeout`、
+- `serve_http1` 内の `read_until` によって強制されるコネクション単位の `ConnectionConfig.idle_deadline_ms`、
 - リクエスト単位の `TimeoutLayer.ms(N)`、
 - プロトコルレベルのエラー（RST、GOAWAY）。
 

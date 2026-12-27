@@ -4,7 +4,7 @@ title: Papan ketik & tetikus
 description: Menangani masukan di setiap lapisan — dari pencocokan pola KeyCode hingga tetikus SGR.
 locale: "id"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/id/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Panduan penanganan keyboard dan mouse SGR di core.term.event; core-tests/term/event/{keys, types} masih belum terverifikasi di INVENTORY.md."
@@ -92,14 +92,14 @@ if r.contains(column, row) {
 ### Penanganan seret (drag) {#drag-handling}
 
 Simpan flag `dragging: Bool` di dalam state dan gunakan `Drag(button)` selama flag
-tersebut aktif. `handle_mouse` pada widget `Split` memperlihatkan pola ini.
+tersebut aktif. `SplitState.handle_mouse` memperlihatkan pola ini.
 
 ## Peristiwa tempel (paste) {#paste-events}
 
-Jika bracketed paste diaktifkan (bawaan dalam kerangka kerja aplikasi), seluruh
-muatan yang ditempelkan tiba sebagai satu `Event.Paste(Text)` tunggal — tidak pernah
-terselip di antara ketukan tombol. Hal ini penting untuk prompt kata sandi dan setiap
-masukan yang dapat dieksploitasi oleh pemalsuan tempelan (paste-spoofing).
+`RawTerminal.set_bracketed_paste(true)` mengaktifkan/menonaktifkan Mode 2004 (`?2004h` / `?2004l`),
+tetapi `Terminal.enter()` tidak mengaktifkan Mode 2004 secara otomatis dan `InputParser`
+saat ini memancarkan `Event.Paste(Text)` hanya saat mendekode balasan papan klip OSC 52,
+bukan urutan bracketed-paste CSI `200~` / `201~`.
 
 ## Peristiwa fokus {#focus-events}
 
@@ -112,15 +112,14 @@ Berguna untuk:
 
 ## Pengirim bawaan {#default-dispatchers}
 
-Widget dengan penanganan tombol bawaan mengekspos `handle_key(ke)` yang
-mengembalikan `Bool`:
+Tipe state widget interaktif mengekspos pembantu penanganan tombol yang mengembalikan `Bool`:
 
-| Widget | Ikatan tombol |
+| Tipe state | Metode & ikatan tombol |
 |---|---|
-| `TextInput` | Bergaya Emacs (lihat [referensi](../reference/api-widgets.md#textinput)) |
-| `TextArea` | Emacs-lite + Enter menyisipkan baris baru |
-| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace untuk pencarian |
-| `Split` melalui `SplitState.handle_resize_key` | Ubah ukuran dengan Ctrl+Panah |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Bergaya Emacs (lihat [referensi](../reference/api-widgets.md#textinput)) |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs-lite + Enter menyisipkan baris baru |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace untuk pencarian |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Ubah ukuran dengan Ctrl+Panah |
 
 Fungsi `handle_event` Anda sebaiknya:
 

@@ -4,7 +4,7 @@ title: 아키텍처
 description: Verum TUI 프레임워크의 7계층 아키텍처와 이러한 구조로 설계된 이유를 설명합니다.
 locale: "ko"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "73d53827e4a3b908"
+canonicalSha256: "e5079003ea152a50"
 slug: "/ko/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term의 아키텍처 개념 가이드이며, 모듈별 적합성은 core.term 레퍼런스 페이지에서 추적됩니다."
@@ -73,7 +73,7 @@ fn main() {
 ## 설계 원칙 {#design-principles}
 
 1. **마법 대신 구체화(Reification).** 부수 효과는 런타임이 해석하는 값(`Command`, `Subscription`)으로 표현되므로 `update`는 순수 함수로 유지됩니다.
-2. **언어 기능 활용.** 이 프레임워크는 `core.async`(채널, 스폰, 타이머, 취소)와 `core.sync`(아토믹, futex)를 직접 소비하며, 이를 중복 재구현하지 않습니다.
+2. **언어 기능 활용.** 이 프레임워크는 별도의 런타임이나 `core.sync` 기본 요소(primitive)를 끌어들이지 않고, `core.time.Instant` 타이머와 함께 `core.async`의 `Poll`, `Context`, `noop_context`, `Stream`, `StreamNext`, `AsyncIterator` 프로토콜 위에 직접 구축됩니다.
 3. **모놀리식이 아닌 조합성.** 위젯은 `render` 메서드를 가진 일반 타입이며, 레이아웃은 `Rect`와 자식 제약 조건 또는 트랙을 `List<Rect>`(`GridLayout`의 경우 `List<List<Rect>>`)로 매핑하는 순수 함수입니다.
 4. **상속보다 프로토콜.** `Widget`, `StatefulWidget`, `Styled`, `Shape`는 작은 프로토콜이며, 깊은 클래스 계층 대신 조합을 사용합니다.
 5. **언제나 프로덕션 수준의 유니코드 지원.** 커서 이동과 표시 너비 계산의 단위는 어디서나 UTF-8 바이트가 아니라 자소 클러스터(grapheme cluster)입니다.
@@ -175,10 +175,10 @@ diff 알고리즘에는 세 가지 빠른 경로(fast path)가 있습니다:
 
 모듈: `core.term.widget`
 
-모든 위젯은 `Widget`(상태 없음 — `render(&self, area: Rect, buf: &mut Buffer)`)
+19종의 기본 제공 위젯 중 18종은 `Widget`(상태 없음 — `render(&self, area: Rect, buf: &mut Buffer)`)
 또는 `StatefulWidget`(연관 `type State` 및 `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`)
-프로토콜 중 하나를 구현합니다. 라이브러리는 19종의 위젯을 기본 제공합니다.
-전체 목록은 [위젯 색인](../widgets/overview.md)을 참고하십시오.
+프로토콜 중 하나를 구현하며, `TermSplit`(`core.term.widget.split`)은 `layout(...)`과
+`render_divider(...)`를 직접 노출합니다. 전체 목록은 [위젯 색인](../widgets/overview.md)을 참고하십시오.
 
 ## 계층 6 — 앱 프레임워크 {#layer-6-app-framework}
 
@@ -187,9 +187,9 @@ diff 알고리즘에는 세 가지 빠른 경로(fast path)가 있습니다:
 Elm 아키텍처인 `Model`(`type Msg`, `update(&mut self, msg) -> Command<Self.Msg>`,
 `view(&self, frame: &mut Frame)`, 및 선택적 기본 메서드 `init`, `handle_event`,
 `subscriptions`, `on_quit`)을 기반으로 하며 `run` 또는 `run_async`로 구동됩니다.
-런타임이 `Command`와 `Subscription`을 값으로 해석하므로, 부수 효과가 구조화된
-취소와 함께 비동기 런타임에서 실행되는 동안에도 `update`는 순수하게 유지됩니다.
-`core.term.app`은 대화형 프롬프트(`confirm`, `select`, `input`, `multi_select`,
+런타임이 `Command`와 `Subscription`을 값으로 해석하므로, 활성 `AppPlan` 노드가
+`noop_context()`를 통해 UI 루프에서 협력적으로 스텝을 진행하는 동안에도 `update`는
+순수하게 유지됩니다. `core.term.app`은 대화형 프롬프트(`confirm`, `select`, `input`, `multi_select`,
 `password`)와 OSC 133 시맨틱 영역(`SemanticZone`, `write_semantic_zone`)도 제공합니다.
 
 자세한 내용은 [Verum의 Elm 패턴](./elm-pattern.md)을 참고하십시오.

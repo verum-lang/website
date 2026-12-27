@@ -4,7 +4,7 @@ title: イベントループ
 description: termios から update へのイベントの流れと、非同期コマンドの往復処理の仕組み。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/ja/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term イベントループの概念ガイドです。INVENTORY.md では event および app の適合性スイートが未検証のままとなっています。"
@@ -42,25 +42,23 @@ sequenceDiagram
     participant K as カーネル (tty)
     participant S as EventStream
     participant L as メインループ
+    participant Q as AppPlan キュー
     participant M as Model
-    participant D as ディスパッチャ
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (最大 64 件のメッセージをドレイン)
-    C-->>L: msgs
-    L->>M: ドレインされたメッセージごとに update(msg)
+    L->>Q: アクティブプランをステップ実行 (最大 64 ステップ / プラン, noop_context)
+    Q-->>L: 準備完了の Msg
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: 起動された非同期タスクから send(msg)
+    L->>Q: AppPlan をエンキュー
     U->>K: キー押下
     K->>S: バイトストリーム
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: AppPlan をエンキュー
     L->>L: 次のティック
 ```
 
@@ -100,7 +98,7 @@ flowchart LR
 | `StreamSub(s)` | `Heap<dyn AppStream<Msg>>` を `poll_msg_next` でポーリングし、`Maybe.None` まで要素を送出 |
 | `Batch([s…])` | 子サブスクリプションをプラン内の並行ワークノードとして展開 |
 
-`Command.Quit` または `Ctrl+C` でループが終了すると、未処理のプランは `model.on_quit()` と `terminal.restore()` の前に破棄されます。
+`Command.Quit` または `Ctrl+C` でループが終了すると、アクティブなプランのポーリングが停止され、`model.on_quit()` と `terminal.restore()` が実行されたうえで、ループの復帰時に残りのプランが破棄されます。
 
 ## 順序保証 {#ordering-guarantees}
 

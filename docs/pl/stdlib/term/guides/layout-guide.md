@@ -4,7 +4,7 @@ title: Wzorce układu
 description: Typowe wzorce układu realizowane za pomocą TermLayout, FlexLayout i GridLayout.
 locale: "pl"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "99c83a38c24ec791"
+canonicalSha256: "299f5ff5344118b7"
 slug: "/pl/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "Przewodnik po wzorcach układów w core.term.layout; core-tests/term/layout/constraint ma częściowe pokrycie, podczas gdy zestawy rect, flex i grid pozostają niezweryfikowane."
@@ -188,12 +188,24 @@ split.render_divider(div, buf, &self.split_state);
 self.sidebar.render(left, buf);
 self.main.render(right, buf);
 
-// W handle_event:
-if let Event.Mouse(me) = event {
-    self.split_state.handle_mouse(&split, area, me);
+// Tłumacz zdarzenia w `Model.handle_event(&self, event: Event) -> Maybe<Msg>`:
+match event {
+    Event.Mouse(me) => Maybe.Some(Msg.SplitMouse(me)),
+    Event.Key(ke)   => Maybe.Some(Msg.SplitKey(ke)),
+    _               => Maybe.None,
 }
-if let Event.Key(ke) = event {
-    self.split_state.handle_resize_key(&split, area, ke, 2);
+
+// Mutuj `self.split_state` w `Model.update(&mut self, msg: Msg) -> Command<Msg>`:
+match msg {
+    Msg.SplitMouse(me) => {
+        self.split_state.handle_mouse(&split, area, me);
+        none()
+    }
+    Msg.SplitKey(ke) => {
+        self.split_state.handle_resize_key(&split, area, ke, 2);
+        none()
+    }
+    _ => none(),
 }
 ```
 

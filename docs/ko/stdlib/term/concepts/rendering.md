@@ -4,7 +4,7 @@ title: 렌더링
 description: "셀, 버퍼, diff, 동기화 출력 — 프레임이 터미널 바이트로 변환되는 과정입니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/ko/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render 개념 가이드이며, core-tests/term/render/{diff, graphics, viewport}는 INVENTORY.md에서 미검증 상태입니다."
@@ -99,7 +99,8 @@ ESC [ ? 2026 l   (종료)
 
 이를 지원하는 터미널은 전체 시퀀스를 버퍼링한 뒤 원자적으로 커밋하거나 이전
 프레임을 유지하므로 화면 찢어짐이 발생하지 않습니다. 지원하지 않는 터미널은
-DECRQM을 무시하고 해당 시퀀스가 없는 것처럼 렌더링합니다.
+DECSET/DECRST 사설 모드 시퀀스(`?2026h` / `?2026l`)를 무시하고 해당 시퀀스가
+없는 것처럼 렌더링합니다.
 
 ## 셀 너비 (유니코드) {#cell-widths-unicode}
 
@@ -117,14 +118,18 @@ DECRQM을 무시하고 해당 시퀀스가 없는 것처럼 렌더링합니다.
 ## 뷰포트 모드 {#viewport-modes}
 
 ```verum
+// `core.term.render`에서 `Viewport`로 다시 내보냄 (`RenderViewport`의 별칭)
 public type Viewport is
     | Fullscreen                       // 전체 터미널 점유
-    | Inline { height: Int }           // 마지막 `height`개 행 사용, 위쪽은 스크롤백 유지
-    | Fixed { area: Rect };            // 임베딩을 위한 명시적 사각형 영역
+    | Inline { public height: Int }    // 마지막 `height`개 행 사용, 위쪽은 스크롤백 유지
+    | Fixed { public area: Rect };     // 임베딩을 위한 명시적 사각형 영역
 ```
 
-`Fullscreen`은 대체 화면에 진입하지만 `Inline`은 그렇지 않습니다. 인라인 TUI는
-일급 기능으로 지원되며, 뷰포트 위쪽에 출력된 내용은 종료 후에도 스크롤백에 남습니다.
+`core.term.render.viewport`는 전체 화면(fullscreen), 인라인(inline), 고정 영역
+렌더링 지오메트리를 모델링하기 위해 `Viewport`(`RenderViewport`)를 정의합니다.
+현재 `Terminal.new()`는 항상 `Fullscreen`으로 초기화하고 `Terminal.enter()`는
+무조건 대체 화면에 진입하므로, 인라인 및 고정 영역 세션은 `RawTerminal`과
+`Buffer` / `flush_diff` 위에서 직접 관리해야 합니다.
 
 ## 그래픽 프로토콜 {#graphics-protocols}
 

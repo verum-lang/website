@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service、Permit、Layer、ServiceBuilder、Identity、および TimeoutLayer は core.net.weft.{service, timeout} に実装されています。INVENTORY.md には専用のサブモジュール別適合性行は存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/ja/docs/stdlib/net/weft/service"
 ---
 
@@ -107,7 +107,7 @@ implement<S> ServiceBuilder<S> {
 
 主な合成規則：
 
-- **`ServiceBuilder.layer` は `&L` を借用します**: `layer` を値ムーブするのではなく `&layer` を渡してください。カスタム `Layer` が `&self` を借用するラッパーを返す場合、呼び出し側は構築されたサービスの生存期間中そのレイヤーを生かしておく必要があります。標準の Weft レイヤー（`TimeoutLayer`、`RateLimitLayer`、`ConcurrencyLimitLayer`、`CircuitBreakerLayer`、`RetryLayer`、`SpiffeAuthLayer`）は `wrap(&self, inner)` 内で内部の `Shared<...>` ハンドルをクローンするため、ラップされたハンドラは所有権を持ち `'static` になります。
+- **`ServiceBuilder.layer` は `&L` を借用します**: `layer` を値ムーブするのではなく `&layer` を渡してください。カスタム `Layer` が `&self` を借用するラッパーを返す場合、呼び出し側は構築されたサービスの生存期間中そのレイヤーを生かしておく必要があります。標準レイヤーは所有権を持つ `'static` ラッパーを生成します。ステートフルなレイヤー（`RateLimitLayer`、`ConcurrencyLimitLayer`、`SpiffeAuthLayer`、および `core.net.proxy` の `CircuitBreakerLayer` と `RetryLayer`）は内部の `Shared<...>` ハンドルをクローンし（`RetryLayer` は設定されている場合にオプションのリトライバジェットもクローンします）、一方 `TimeoutLayer` はその `Duration` をコピーして `wrap` 内で `inner` を `Shared.new(inner)` にラップします。
 - **内側から外側へのラッピング**: `.layer(&a).layer(&b)` は最初に `inner` を `a` でラップし、その結果を `b` でラップするため、受信リクエストに対しては `b` が最初に実行され、`a` は最も内側のハンドラに近い側で実行されます。
 - **`Identity.new()`**: 内部のサービスを変更せずにそのまま通過させます。条件付きミドルウェアスタックに有用です。
 
@@ -176,7 +176,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## リクエスト単位のデッドライン（`core.net.weft.timeout`） {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`、`TimeoutLayer.secs(seconds)`、および `TimeoutLayer.new(duration)` は、任意の `Handler` を `TimeoutHandler<H>`（内部ハンドラを `Shared<H>` に格納）でラップします。
+`TimeoutLayer.ms(millis)`、`TimeoutLayer.secs(seconds)`、および `TimeoutLayer.new(duration)` は、任意の `Handler` を `TimeoutHandler<H>`（内部ハンドラを `Shared<H>` に格納）でラップします。
 
 - 各リクエストには新しいデッドラインが割り当てられ、非正の期間を指定するとディスパッチ前に即座に `WeftError.Timeout` が返されます。正の期間は必要に応じて次の整数ミリ秒に切り上げられます。
 - `WeftError`（`WeftError.BadRequest` など）を返すハンドラは、`IntoResponse.into_route_result` を通じてそのエラーを保持します。カスタムエラーはその `IntoResponse` 実装を介してレンダリングされます（たとえば HTTP 422 を保持）。期限切れのデッドラインは `WeftError.Timeout`（HTTP 504）を返します。

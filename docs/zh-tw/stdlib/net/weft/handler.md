@@ -4,7 +4,7 @@ title: "Handler 與 FromRequest 提取器"
 description: "WeftRequest、Handler、Middleware、Next、catch_panic、FromRequest，以及包含 PathParam<T>、QueryParam<T>、BodyBytes、BodyText 與 Json<T> 在內的內建提取器。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "11c1e43651d6205b"
+canonicalSha256: "e77f3b36162f003e"
 slug: "/zh-tw/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest、Handler、Middleware、仿射 Next、catch_panic、FromRequest 與 Json<T> 擷取器已於 core.net.weft.{handler, json_extractor} 實作；INVENTORY.md 中尚無各子模組的專屬一致性測試列。"
@@ -77,7 +77,7 @@ implement WeftRequest {
     public fn body_text(&self) -> Text                            // UTF-8 寬容解碼
     public fn body_bytes(&self) -> &[Byte]
     public fn content_type(&self) -> Maybe<&Text>
-    public fn to_http_request(&self, url: Text) -> HttpRequest    // 用於代理轉發
+    public fn to_http_request(&self, url: Text) -> core.net.http.Request // 用於代理轉發
 }
 ```
 
@@ -270,7 +270,7 @@ implement JsonDeserialize<Label> for Label {
 
 #### `JsonExtractError` — 具型別的拒斥回應 {#jsonextracterror-typed-rejection}
 
-`JsonExtractError` 變體上的所有酬載欄位皆為 `public`，因此外部呼叫端可以直接進行模式比對並檢視診斷資訊：
+`JsonExtractError` 變體上的所有酬載欄位皆為 `public`，因此外部呼叫端可以直接進行模式比對並檢視診斷資訊。`JsonExtractError` 實作了 `Display`、`Debug`、`PartialEq` 與 `Eq`：
 
 ```verum
 public type JsonExtractError is
@@ -284,6 +284,7 @@ public type JsonExtractError is
 ```
 
 ```verum
+mount core.net.weft.handler.WeftRequest;
 mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
 
 fn describe_rejection(req: &WeftRequest) -> Text {

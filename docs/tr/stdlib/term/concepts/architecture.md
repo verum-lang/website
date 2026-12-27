@@ -4,7 +4,7 @@ title: Mimari
 description: "Verum TUI çatısının yedi katmanlı mimarisi ve bu şekilde düzenlenmesinin nedenleri."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "73d53827e4a3b908"
+canonicalSha256: "e5079003ea152a50"
 slug: "/tr/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term için mimari kavram kılavuzu; modül başına uyumluluk core.term başvuru sayfalarında takip edilmektedir."
@@ -73,7 +73,7 @@ fn main() {
 ## Tasarım ilkeleri {#design-principles}
 
 1. **Sihir yerine somutlaştırma (reification).** Yan etkiler, çalışma zamanı tarafından yorumlanan değerlerdir (`Command`, `Subscription`) — `update` saf kalır.
-2. **Dilin kendi olanaklarını kullanma.** Çatı, `core.async` (kanallar, spawn, zamanlayıcılar, iptal) ve `core.sync` (atomikler, futex) modüllerinin bir kullanıcısıdır; bunların yeniden bir gerçeklemesi değildir.
+2. **Dilin kendi olanaklarını kullanma.** Çatı, ayrı bir çalışma zamanı veya `core.sync` ilkel (primitive) yapılarını içeri çekmeden, doğrudan `core.async` modülünün `Poll`, `Context`, `noop_context`, `Stream`, `StreamNext` ve `AsyncIterator` protokollerinin yanı sıra `core.time.Instant` zamanlayıcıları üzerine kuruludur.
 3. **Tekparça değil, bileşimsel.** Bileşenler (widget) bir `render` yöntemine sahip düz türlerdir; yerleşimler ise bir `Rect` ile alt kısıtları veya izleri `List<Rect>`'e (veya `GridLayout` için `List<List<Rect>>`'e) eşleyen saf işlevlerdir.
 4. **Kalıtım yerine protokoller.** `Widget`, `StatefulWidget`, `Styled`, `Shape` küçük protokollerdir; derin sınıf hiyerarşilerinin yerini bileşim (composition) alır.
 5. **Her zaman endüstriyel düzeyde Unicode.** İmleç gezintisi ve görüntüleme genişliği birimi her yerde UTF-8 baytları değil, grafem kümeleridir.
@@ -181,10 +181,11 @@ bileşenler düz `Rect` alanlarını tüketir.
 
 Modül: `core.term.widget`
 
-Her bileşen ya `Widget` (durumsuz — `render(&self, area: Rect, buf: &mut Buffer)`)
-ya da `StatefulWidget` (ilişkili bir `type State` ve
-`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)` ile)
-protokolünü uygular. Kütüphane 19 yerleşik bileşenle birlikte gelir; tam liste için
+On dokuz yerleşik bileşenden on sekizi ya `Widget` (durumsuz —
+`render(&self, area: Rect, buf: &mut Buffer)`) ya da `StatefulWidget` (ilişkili
+bir `type State` ve `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`
+ile) protokolünü uygular; `TermSplit` (`core.term.widget.split`) ise doğrudan
+`layout(...)` ve `render_divider(...)` işlevlerini sunar. Tam liste için
 [bileşen dizinine](../widgets/overview.md) bakın.
 
 ## Katman 6 — Uygulama çatısı {#layer-6-app-framework}
@@ -195,8 +196,9 @@ Elm Mimarisi: `run` veya `run_async` tarafından sürülen `Model` (`type Msg`,
 `update(&mut self, msg) -> Command<Self.Msg>`, `view(&self, frame: &mut Frame)`,
 artı isteğe bağlı varsayılanlar `init`, `handle_event`, `subscriptions` ve
 `on_quit`). Çalışma zamanı `Command` ve `Subscription` yapılarını değer
-olarak yorumlar — yan etkiler yapısal iptal ile eşzamansız (async) çalışma
-zamanında yürütülürken `update` saf kalır. `core.term.app` ayrıca etkileşimli
+olarak yorumlar — etkin `AppPlan` düğümleri `noop_context()` aracılığıyla
+kullanıcı arayüzü döngüsünde işbirlikçi biçimde adımlanırken `update` saf kalır.
+`core.term.app` ayrıca etkileşimli
 istemler (`confirm`, `select`, `input`, `multi_select`, `password`) ve OSC 133
 anlamsal bölgeleri (`SemanticZone`, `write_semantic_zone`) sağlar.
 

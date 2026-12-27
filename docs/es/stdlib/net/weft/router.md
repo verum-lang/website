@@ -6,7 +6,7 @@ status: unverified
 status_detail: "El enrutamiento en árbol radix, el anidamiento y el despacho de respaldo están implementados en core.net.weft.router; no existe una fila de conformidad dedicada por submódulo en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "03ef01697bf7c18d"
+canonicalSha256: "53df57ab3dca411f"
 slug: "/es/docs/stdlib/net/weft/router"
 ---
 
@@ -31,7 +31,7 @@ fn main() {
 
 ## Patrones de ruta y precedencia {#path-patterns-and-precedence}
 
-| Sintaxis de segmento | Coincidencia | Representación |
+| Sintaxis de segmento | Coincidencia | Representación interna (`Segment` privado) |
 | --- | --- | --- |
 | `/literal` | Segmento literal exacto `"literal"` | `Segment.Static(Text)` |
 | `/:name` | Cualquier segmento único no vacío, guardado en `req.path_params["name"]` | `Segment.Param(Text)` |
@@ -61,15 +61,19 @@ fn build_routes() -> Router {
 
 ```verum
 implement Router {
-    public fn route<H: Handler>(
+    public fn new() -> Router;
+
+    public fn route<H: Handler + 'static>(
         mut self, pattern: Text, method: Method, handler: H,
     ) -> Router;
 
-    public fn get<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn post<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn put<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn delete<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn patch<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn get<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn post<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn put<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn delete<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn patch<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+
+    public async fn dispatch(&self, mut req: WeftRequest) -> Result<Response, WeftError>;
 }
 ```
 
@@ -115,7 +119,7 @@ fn build_versioned_api() -> Router {
 ## Manejadores de respaldo (`.fallback()`) {#fallback-handlers-fallback}
 
 ```verum
-public fn fallback<H: Handler>(mut self, handler: H) -> Router;
+public fn fallback<H: Handler + 'static>(mut self, handler: H) -> Router;
 ```
 
 Registra un manejador comodín invocado cuando ni el árbol principal ni ningún enrutador anidado coinciden. Sin respaldo, las peticiones no coincidentes devuelven `WeftError.RouteNotFound`.
@@ -157,7 +161,7 @@ mount core.net.weft.service.{ServiceBuilder};
 mount core.net.weft.spiffe.{SpiffeAuthLayer};
 mount core.net.weft.tracing.{TracingLayer};
 
-fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider>(bundles: P) {
+fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider + Send + Sync + 'static>(bundles: P) {
     let auth = SpiffeAuthLayer.jwt(bundles);
 
     // Envolver directamente el manejador admin y montarlo dentro de un Router admin.

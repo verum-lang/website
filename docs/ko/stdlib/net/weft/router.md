@@ -6,7 +6,7 @@ status: unverified
 status_detail: "기수 트리 라우팅, 중첩 및 폴백 디스패치가 core.net.weft.router에 구현되어 있으며, INVENTORY.md에 하위 모듈별 전용 적합성 행은 아직 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "03ef01697bf7c18d"
+canonicalSha256: "53df57ab3dca411f"
 slug: "/ko/docs/stdlib/net/weft/router"
 ---
 
@@ -34,7 +34,7 @@ fn main() {
 
 ## 경로 패턴과 우선순위 {#path-patterns-and-precedence}
 
-| 세그먼트 구문 | 매칭 대상 | 표현 |
+| 세그먼트 구문 | 매칭 대상 | 내부 표현 (비공개 `Segment`) |
 | --- | --- | --- |
 | `/literal` | 정확한 리터럴 세그먼트 `"literal"` | `Segment.Static(Text)` |
 | `/:name` | 비어 있지 않은 임의의 단일 세그먼트, `req.path_params["name"]`에 저장됨 | `Segment.Param(Text)` |
@@ -64,15 +64,19 @@ fn build_routes() -> Router {
 
 ```verum
 implement Router {
-    public fn route<H: Handler>(
+    public fn new() -> Router;
+
+    public fn route<H: Handler + 'static>(
         mut self, pattern: Text, method: Method, handler: H,
     ) -> Router;
 
-    public fn get<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn post<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn put<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn delete<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn patch<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn get<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn post<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn put<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn delete<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn patch<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+
+    public async fn dispatch(&self, mut req: WeftRequest) -> Result<Response, WeftError>;
 }
 ```
 
@@ -121,7 +125,7 @@ fn build_versioned_api() -> Router {
 ## 폴백 핸들러 (`.fallback()`) {#fallback-handlers-fallback}
 
 ```verum
-public fn fallback<H: Handler>(mut self, handler: H) -> Router;
+public fn fallback<H: Handler + 'static>(mut self, handler: H) -> Router;
 ```
 
 주 트리와 중첩된 어떤 라우터도 일치하지 않을 때 호출되는 포괄 핸들러를 등록합니다.
@@ -166,7 +170,7 @@ mount core.net.weft.service.{ServiceBuilder};
 mount core.net.weft.spiffe.{SpiffeAuthLayer};
 mount core.net.weft.tracing.{TracingLayer};
 
-fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider>(bundles: P) {
+fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider + Send + Sync + 'static>(bundles: P) {
     let auth = SpiffeAuthLayer.jwt(bundles);
 
     // admin 핸들러를 직접 감싼 뒤 admin Router 내부에 마운트합니다.

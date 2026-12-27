@@ -4,7 +4,7 @@ title: Comandos asíncronos y suscripciones
 description: Operación asíncrona al estilo Verum — reificada, cancelable, asíncrona.
 locale: "es"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/es/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Guía sobre Command y Subscription en core.term.app; core-tests/term/app/command es stable, mientras que las suscripciones y la ejecución completa del bucle de eventos siguen unverified en INVENTORY.md."
@@ -51,12 +51,12 @@ fn main() {
 | Recibir desde un `Heap<dyn AppStream<Msg>>` propio | `sub_from_stream(stream)` |
 | Salir | `quit()` |
 
-El bucle de aplicación (`core.term.app.run_loop`) ejecuta comandos y
-suscripciones de forma cooperativa en una única cola `AppPlan` sondeada con
+El bucle de aplicación (`run` y `run_async` en `core.term.app`) ejecuta
+comandos y suscripciones de forma cooperativa en una única cola `AppPlan` sondeada con
 `noop_context()` en cada fotograma (hasta 64 pasos por plan por tick). Cuando
-el modelo emite `Command.Quit` o el usuario pulsa `Ctrl+C`, el bucle sale,
-libera los planes activos restantes, invoca `model.on_quit()` y restaura el
-terminal.
+el modelo emite `Command.Quit` o el usuario pulsa `Ctrl+C`, el bucle sale y
+deja de sondear los planes activos, invoca `model.on_quit()`, restaura el
+terminal y libera los `AppPlan` restantes cuando el bucle retorna.
 
 ## Ejemplo: obtener datos {#example-fetch-data}
 
@@ -70,7 +70,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -158,12 +158,12 @@ Ambos avanzan cooperativamente dentro de la cola activa `AppPlan` en cada fotogr
 
 ## Cancelación y cierre {#cancellation}
 
-Dado que `run_loop` posee directamente cada `AppPlan` activo en el bucle de la interfaz (sin lanzar tareas en segundo plano desacopladas ni un canal MPSC), el cierre es determinista:
+Dado que `run` / `run_async` poseen directamente cada `AppPlan` activo en el bucle de la interfaz (sin lanzar tareas en segundo plano desacopladas ni un canal MPSC), el cierre es determinista:
 
-1. `Command.Quit`, `Ctrl+C`, un fin de archivo (EOF) de entrada o un error de E/S de terminal salen del bucle.
-2. Los `AppPlan` pendientes —incluidos los nodos activos `AppFuture`, `Tick` y `Subscription`— dejan de sondearse y se liberan cuando `run_loop` retorna.
-3. Se ejecuta `model.on_quit()`.
-4. `terminal.restore()` abandona el modo raw y restaura la pantalla.
+1. `Command.Quit`, `Ctrl+C`, un fin de archivo (EOF) de entrada o un error de E/S de terminal salen del bucle y dejan de sondear los `AppPlan` activos.
+2. Se ejecuta `model.on_quit()`.
+3. `terminal.restore()` abandona el modo raw y restaura la pantalla.
+4. Los `AppPlan` restantes —incluidos los nodos pendientes `AppFuture`, `Tick` y `Subscription`— se liberan cuando el bucle retorna.
 
 Si necesita E/S en segundo plano no bloqueante (como peticiones de red que no deben detener el tick de la interfaz), ejecute su propia tarea con `core.async.spawn` comunicándose a través de un canal acotado y sondee `try_recv()` dentro de un adaptador `AppFuture` o `AppStream`.
 
@@ -181,15 +181,16 @@ Como `Command` es un *valor* y no una operación ejecutada al instante, puede in
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

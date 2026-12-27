@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "Şemsiye core-tests/net/weft yalnızca gerileme (regression-only) kapsamı taşır; tekil Weft alt modül paketleri henüz doğrulanmamıştır ve uçtan uca yerel dinleyici/kapatma sunumu ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "ea20a1a538bde568"
+canonicalSha256: "6780a84cfc90d0dc"
 slug: "/tr/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — Weft Sunucu Çatısı {#core-net-weft-weft-server-framework}
 
-Weft (`core/rings.toml` içinde **Ring 5 — domain**), Verum'un türlendirilmiş HTTP sunucu ve ara katman yazılımı çatısıdır. Birleştirilebilir `Service`/`Layer` ardışık düzenlerini ve radix-ağacı yönlendirmesini; yüklem-denetimli yol doğrulaması (`refined_routes`), saf Verum SPIFFE JWT-SVID ve X.509-SVID kimlik doğrulaması (`spiffe`), ara katman yazılımları üzerinde derleyici tarafından çıkarılan hesaplama özellikleri, OTP tarzı gözetim (`core.runtime.supervisor`) ve yapısal olarak eşzamanlı bağlantı yuvalarıyla (nursery) bir araya getirir.
+Weft (`core/rings.toml` içinde **Ring 5 — domain**), Verum'un türlendirilmiş HTTP sunucu ve ara katman yazılımı çatısıdır. Birleştirilebilir `Service`/`Layer` ardışık düzenlerini ve radix-ağacı yönlendirmesini; yüklem-denetimli yol doğrulaması (`refined_routes`), saf Verum SPIFFE JWT-SVID ve X.509-SVID kimlik doğrulaması (`spiffe`), ara katman yazılımları üzerinde derleyici tarafından çıkarılan hesaplama özellikleri, OTP tarzı gözetim (`core.runtime.supervisor`) ve yuva kapsamlı (nursery-scoped) istek zaman aşımlarına (`core.net.weft.timeout`) sahip iptal duyarlı bağlantı başına ardışık düzenlerle bir araya getirir.
 
 :::caution{title="Dinleyici ve kapatma kapsamı"}
 Odaklanmış yorumlayıcı ve yerel (native) kontroller, saklanan durumu `Shared<AtomicBool>` ve `Shared<AtomicInt>` aracılığıyla korur. Bu atomik denetimler eksiksiz bir dinleyici, iptal veya kapatma yaşam döngüsü sağlamaz.
@@ -32,7 +32,7 @@ Yorumlayıcı HTTP kontrolleri ikili (binary) yanıtları, başlık son süreler
 +-------------------------------------------------------------+
 | L3  PROTOCOL          HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
 +-------------------------------------------------------------+
-| L2  CONNECTION        nursery wrapping Transport + FSM      |
+| L2  CONNECTION        Transport + FSM + CancellationToken     |
 +-------------------------------------------------------------+
 | L1  TRANSPORT         TcpStream / TlsStream / QuicStream    |
 +-------------------------------------------------------------+
@@ -57,7 +57,7 @@ Aşağıdaki tüm alt modüller `core.net.weft` şemsiyesinden yeniden dışa ak
 | `core.net.weft.handler` | [İşleyici ve çıkarıcılar](./handler) | `WeftRequest`, `Handler`, `Middleware`, afin `Next`, `catch_panic`, `FromRequest`, `PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`, `ClosureHandler` |
 | `core.net.weft.router` | [Yönlendirici](./router) | Radix-ağacı `Router`: `route()`, `get()`/`post()`/`put()`/`delete()`/`patch()`, `nest()`, `fallback()`, `match_request()` |
 | `core.net.weft.refined_routes` | [İyileştirilmiş rotalar](./refined_routes) | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int`, `refined_path_text` |
-| `core.net.weft.transport` | [Aktarım](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, genel `TcpStream` uygulaması |
+| `core.net.weft.transport` | [Aktarım](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, somut `TcpStream` uygulaması |
 | `core.net.weft.connection` | [Bağlantı](./connection) | `ConnectionConfig`, `ConnError`, HTTP/1.1 keep-alive / parçalı ardışık düzen (`serve_http1`) |
 | `core.net.weft.listener` | [Dinleyici](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Geri basınç](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
@@ -74,12 +74,12 @@ Aşağıdaki tüm alt modüller `core.net.weft` şemsiyesinden yeniden dışa ak
 | `core.net.weft.json_extractor` | Türlendirilmiş JSON çıkarma | `Json<T>`, `JsonExtractorConfig`, `JsonDeserialize<T>`, `JsonExtractError`, `extract_json` |
 | `core.net.weft.timeout` | İstek son süreleri | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | TLS 1.3 sunumu | `core.net.tls` üzerinde `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` |
-| `core.net.weft.http2` | HTTP/2 düz metin / çerçeveleme | `Http2Limits` (Rapid-Reset üst sınırları), `Http2cRunner`, `Server.serve_h2c()` |
+| `core.net.weft.http2` | HTTP/2 düz metin / çerçeveleme | `Http2Limits` (Rapid-Reset üst sınırları), `Http2cRunner<H>`, `Server<H>.serve_h2c(limits)` (ön bilgili h2c iskelesi; şu anda `501` yanıtı verir) |
 | `core.net.weft.http3` / `h3` | HTTP/3 ve QUIC sunumu | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
-| `core.net.weft.zero_rtt_gate` | 0-RTT yeniden oynatma savunması | İç işleyici hatalarını korurken varsayılan olarak erken veri isteklerini HTTP 425 ile reddeden `ZeroRttGateLayer` |
+| `core.net.weft.zero_rtt_gate` | 0-RTT yeniden oynatma savunması | `ZeroRttGateLayer` (varsayılan olarak `ZeroRttPolicy.SafeMethodsOnly`: güvenli yöntemleri kabul eder, güvenli olmayan erken veri isteklerini HTTP 425 ile reddeder; `RejectAll` tümünü reddeder) |
 | `core.net.weft.websocket` | WebSocket sunucusu | RFC 6455 el sıkışması, devam yeniden birleştirme, otomatik PONG, Close yankılama, `WsServer<H>`, `WsHandler`, `WsSession` |
-| `core.net.weft.rpc` | Connect / gRPC uyumlu RPC | HTTP eşlemeli 17 durum kodu, `rpc_unary()` |
-| `core.net.weft.health` | Canlılık ve hazırlık yoklamaları | `ReadinessCheck`, `ReadinessRegistry`, `health_handlers(readiness)` |
+| `core.net.weft.rpc` | Connect / gRPC uyumlu RPC | HTTP eşlemeli 17 durum kodu, `Router.rpc_unary(path, handler)` / `Router.rpc_unary_with_ct(...)` |
+| `core.net.weft.health` | Canlılık ve hazırlık yoklamaları | `Readiness`, `ReadinessCheck`, `ReadinessFlag`, `LivenessHandler`, `ReadinessHandler`, `health_handlers(readiness)` |
 | `core.net.weft.tracing` | Dağıtık izleme | W3C Trace Context yayılımı, `TracingLayer` |
 | `core.net.weft.metrics` / `metrics_otlp` | Metrikler ve OTLP dışa aktarma | Prometheus-metin kayıt defteri, standart RPS / gecikme / bağlantı metrikleri, OTLP/HTTP+JSON gönderim dışa aktarıcısı |
 | `core.net.weft.arena_pool` | İstek başına arena kiralamaları | `ArenaPool.acquire()` -> bırakıldığında sıfırlayan ve CBGR neslini ilerleten RAII `ArenaLease` |
@@ -147,16 +147,12 @@ async fn main() {
 ```verum
 // `verum.toml` içinde `[runtime] async_scheduler = "work_stealing"` yapılandırın.
 mount core.net.weft.*;
+mount core.context.standard.Config;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-mount core.runtime.supervisor.{SupervisorConfig};
+mount core.runtime.supervisor.{SupervisorConfig, SupervisorError};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
 type UserId is Int where |n| { n >= 1 };
-
-context Database {
-    async fn find(id: UserId) -> Maybe<User>;
-    async fn save(user: User) -> Result<UserId, DbError>;
-}
 
 type ApiError is
     | NotFound
@@ -178,39 +174,19 @@ type GetUserHandler is ();
 
 implement Handler for GetUserHandler {
     type Error = ApiError;
-    async fn handle(&self, req: WeftRequest)
-        -> Result<Response, ApiError>
-        using [Database]
-    {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, ApiError> {
         let raw_id = match req.path_param_int(&"id") {
             Maybe.Some(n) if n >= 1 => n,
             _ => return Result.Err(ApiError.Validation("id must be >= 1")),
         };
         let id: UserId = raw_id;
-        let user = Database.find(id).await;
-        match user {
-            Maybe.Some(u) => Result.Ok(Json { inner: u }.into_response()),
-            Maybe.None    => Result.Err(ApiError.NotFound),
-        }
+        // Yanıt JSON'ını `resp_json(...)` ile serileştirin (`Json<T>` bir yanıt
+        // sarmalayıcısı değil, bir `FromRequest` girdi çıkarıcısıdır).
+        Result.Ok(resp_json(f"{{\"id\":{id}}}"))
     }
 }
 
-async fn main() using [Config] {
-    let router = Router.new()
-        .route("/users/:id", Method.Get, GetUserHandler);
-
-    let tracing = TracingLayer.new();
-    let timeout = TimeoutLayer.ms(5_000);
-    let rate_limit = RateLimitLayer.new(1_000, 100);
-    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
-
-    let app = ServiceBuilder.new(router)
-        .layer(&tracing)
-        .layer(&timeout)
-        .layer(&rate_limit)
-        .layer(&spiffe)
-        .build();
-
+async fn main() -> Result<(), SupervisorError> using [Config] {
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -227,6 +203,19 @@ async fn main() using [Config] {
     ).await?;
     root.supervise(
         || async {
+            let router = Router.new()
+                .route("/users/:id", Method.Get, GetUserHandler);
+
+            let tracing = TracingLayer.new();
+            let timeout = TimeoutLayer.ms(5_000);
+            let rate_limit = RateLimitLayer.new(1_000, 100);
+
+            let app = ServiceBuilder.new(router)
+                .layer(&tracing)
+                .layer(&timeout)
+                .layer(&rate_limit)
+                .build();
+
             match WeftApp.new(app).bind("0.0.0.0:8080") {
                 Result.Ok(server) => server.serve().await,
                 Result.Err(e)     => Result.Err(e),
@@ -276,9 +265,9 @@ Hesaplama özellikleri (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`, `Spawns`, 
 
 `core.runtime.supervisor`, işçi döngüleri etrafında geçici panik kurtarmaya (`JoinError.Panicked`) gerek kalmadan türlendirilmiş `ChildSpec` tanımlarıyla OTP stratejileri (`OneForOne`, `OneForAll`, `RestForOne`) sağlar.
 
-### 5. Yuva kapsamlı bağlantılar {#5-nursery-scoped-connections}
+### 5. İptalle sınırlı bağlantılar ve yuva kapsamlı zaman aşımları {#5-nursery-scoped-connections}
 
-Bağlantılar `core.async.nursery` kapsamları içinde çalışır; böylece okuyucu, yazıcı, kalp atışı ve akış görevleri bir iptal ağacını paylaşır ve üst bağlantılarından daha uzun yaşayamaz.
+Kabul edilen bağlantılar, her okuma son süresi boyunca dinleyicinin `CancellationToken` belirtecini ve boşaltma bayrağını paylaşan başlatılmış bağlantı başına görevlerde çalışırken, istek başına `TimeoutLayer` (`core.net.weft.timeout`) istek son sürelerinin alt görevleri temiz biçimde kesebilmesi için işleyicileri bir `core.async.nursery` kapsamı içinde yürütür.
 
 ## Başarım hedefleri {#performance-targets}
 

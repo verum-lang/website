@@ -4,7 +4,7 @@ title: Çizim (Rendering)
 description: "Hücreler, arabellekler, fark (diff), senkronize çıktı — bir çerçevenin terminal baytlarına dönüşümü."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/tr/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render için kavramsal kılavuz; core-tests/term/render/{diff, graphics, viewport} INVENTORY.md'de doğrulanmamış durumdadır."
@@ -104,7 +104,7 @@ ESC [ ? 2026 l   (bitir)
 
 Uyumlu terminaller tüm diziyi arabelleğe alır ve ya atomik olarak uygular ya da
 eski karede kalır — görüntü yırtılması (tearing) olmaz. Uyumsuz terminaller
-DECRQM dizisini yok sayar ve sanki yokmuş gibi çizer.
+DECSET/DECRST özel mod dizisini (`?2026h` / `?2026l`) yok sayar ve sanki yokmuş gibi çizer.
 
 ## Hücre genişlikleri (Unicode) {#cell-widths-unicode}
 
@@ -126,15 +126,19 @@ başıboş bir yarım glif yayınlamaması için ikinci hücre `skip` olarak iş
 ## Görünüm alanı (Viewport) modları {#viewport-modes}
 
 ```verum
+// `core.term.render` tarafından `Viewport` olarak yeniden dışa aktarılır (`RenderViewport` takma adı)
 public type Viewport is
     | Fullscreen                       // tüm terminali devral
-    | Inline { height: Int }           // son `height` satır, üstte geri kaydırma (scrollback)
-    | Fixed { area: Rect };            // gömme için açık dikdörtgen
+    | Inline { public height: Int }    // son `height` satır, üstte geri kaydırma (scrollback)
+    | Fixed { public area: Rect };     // gömme için açık dikdörtgen
 ```
 
-`Fullscreen` alternatif ekrana girer; `Inline` girmez. Satır içi (inline) bir
-TUI birinci sınıf bir vatandaştır: görünüm alanının üzerindeki çıktı, çıkıştan
-sonra geri kaydırma geçmişi (scrollback) olarak kalır.
+`core.term.render.viewport`, tam ekran, satır içi ve sabit bölge çizim
+geometrisini modellemek için `Viewport` (`RenderViewport`) türünü tanımlar.
+Şu anda `Terminal.new()` her zaman `Fullscreen` ile başlar ve
+`Terminal.enter()` koşulsuz olarak alternatif ekrana girer; satır içi ve sabit
+bölge oturumları doğrudan `RawTerminal` ile `Buffer` / `flush_diff` üzerinden
+yönetilmelidir.
 
 ## Grafik protokolleri {#graphics-protocols}
 

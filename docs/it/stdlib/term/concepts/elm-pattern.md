@@ -4,7 +4,7 @@ title: Il pattern Elm
 description: Model / update / view / subscriptions in Verum, con integrazione asincrona completa.
 locale: "it"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/it/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Guida concettuale all'architettura Model / Command / Subscription di core.term.app; core-tests/term/app/command è stable e core-tests/term/app/accessibility è complete, mentre il ciclo degli eventi completo e i prompt rimangono non verificati in INVENTORY.md."
@@ -29,7 +29,7 @@ flowchart LR
       U --> State[(Nuovo stato)]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R[Render]
@@ -73,12 +73,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -93,7 +93,7 @@ lo stato persistito, inizializzare le cache o registrare un tick iniziale una ta
 
 Deve essere **puro**. Dato un `Msg`, aggiorna `self` e restituisce un `Command`
 che descrive *cosa dovrebbe fare il runtime successivamente*. Non eseguire I/O qui;
-reificalo come `Command.Async(future)` o `Command.Tick(duration, msg)`.
+reificalo come `Command.Async(future)` o `Command.Tick(duration, thunk)`.
 
 ### `view` {#view}
 
@@ -202,10 +202,10 @@ Ogni `AppPlan` attivo viene interrogato con `noop_context()` fino a 64 passi per
 
 All'uscita — `Command.Quit`, `Ctrl+C`, EOF in ingresso o un errore di I/O del terminale — il runtime:
 
-1. esce dal ciclo e rilascia tutti i nodi `AppPlan` rimanenti;
+1. esce dal ciclo dei tick e smette di interrogare i nodi `AppPlan` attivi;
 2. invoca `model.on_quit()`;
 3. ripristina lo stato del terminale (uscita dallo schermo alternativo, disattivazione modalità raw, visualizzazione cursore);
-4. restituisce l'`IoResult<()>` del ciclo al chiamante.
+4. rilascia i nodi `AppPlan` rimanenti al ritorno del ciclo e restituisce `IoResult<()>` al chiamante.
 
 ## Testare `update` {#testing-update}
 

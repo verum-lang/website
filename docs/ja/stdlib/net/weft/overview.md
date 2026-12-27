@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "アンブレラの core-tests/net/weft は regression-only カバレッジを保持しています。個々の Weft サブモジュールスイートは未検証のままであり、エンドツーエンドのネイティブリスナー／シャットダウンサービングには個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "ea20a1a538bde568"
+canonicalSha256: "6780a84cfc90d0dc"
 slug: "/ja/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — Weft サーバフレームワーク {#core-net-weft-weft-server-framework}
 
-Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型付き HTTP サーバおよびミドルウェアフレームワークです。合成可能な `Service`/`Layer` パイプラインと基数木ルーティングに、述語検証付きパスバリデーション（`refined_routes`）、ピュア Verum による SPIFFE JWT-SVID および X.509-SVID 認証（`spiffe`）、ミドルウェアに対するコンパイラ推論の計算特性、OTP スタイルのスーパービジョン（`core.runtime.supervisor`）、および構造的に並行なコネクションナーサリーを組み合わせています。
+Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型付き HTTP サーバおよびミドルウェアフレームワークです。合成可能な `Service`/`Layer` パイプラインと基数木ルーティングに、述語検証付きパスバリデーション（`refined_routes`）、ピュア Verum による SPIFFE JWT-SVID および X.509-SVID 認証（`spiffe`）、ミドルウェアに対するコンパイラ推論の計算特性、OTP スタイルのスーパービジョン（`core.runtime.supervisor`）、およびナーサリースコープのリクエストタイムアウト（`core.net.weft.timeout`）を備えたキャンセル対応の接続単位パイプラインを組み合わせています。
 
 :::caution{title="リスナーおよびシャットダウンのカバー範囲"}
 焦点を絞ったインタプリタ制御およびネイティブ制御では、`Shared<AtomicBool>` と `Shared<AtomicInt>` を通じて格納された状態が保持されます。これらのアトミックチェックは、完全なリスナー、キャンセル、またはシャットダウンのライフサイクルを確立するものではありません。
@@ -32,7 +32,7 @@ Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型
 +-------------------------------------------------------------+
 | L3  PROTOCOL          HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
 +-------------------------------------------------------------+
-| L2  CONNECTION        nursery wrapping Transport + FSM      |
+| L2  CONNECTION        Transport + FSM + CancellationToken     |
 +-------------------------------------------------------------+
 | L1  TRANSPORT         TcpStream / TlsStream / QuicStream    |
 +-------------------------------------------------------------+
@@ -57,7 +57,7 @@ Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型
 | `core.net.weft.handler` | [Handler & extractors](./handler) | `WeftRequest`、`Handler`、`Middleware`、アフィン `Next`、`catch_panic`、`FromRequest`、`PathParam<T>`、`QueryParam<T>`、`BodyBytes`、`BodyText`、`ClosureHandler` |
 | `core.net.weft.router` | [Router](./router) | 基数木 `Router`：`route()`、`get()`/`post()`/`put()`/`delete()`/`patch()`、`nest()`、`fallback()`、`match_request()` |
 | `core.net.weft.refined_routes` | [Refined routes](./refined_routes) | `PathRefinement<T>`、`int_between`、`text_one_of`、`slug`、`refined_path_int`、`refined_path_text` |
-| `core.net.weft.transport` | [Transport](./transport) | `WeftTransport`、`WeftReadError`、`WeftReadFuture<T>`、`read_until`、ブランケット `TcpStream` 実装 |
+| `core.net.weft.transport` | [Transport](./transport) | `WeftTransport`、`WeftReadError`、`WeftReadFuture<T>`、`read_until`、具象 `TcpStream` 実装 |
 | `core.net.weft.connection` | [Connection](./connection) | `ConnectionConfig`、`ConnError`、HTTP/1.1 keep-alive / チャンクパイプライン（`serve_http1`） |
 | `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`、`ConnectionRunner`、`PlainHttp1Runner`、`accept_loop`、`Server<H>` |
 | `core.net.weft.backpressure` | [Backpressure](./backpressure) | `ConcurrencyLimitLayer`、`RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`、`WfqLayer` |
@@ -74,12 +74,12 @@ Weft（`core/rings.toml` における **Ring 5 — domain**）は、Verum の型
 | `core.net.weft.json_extractor` | 型付き JSON 抽出 | `Json<T>`、`JsonExtractorConfig`、`JsonDeserialize<T>`、`JsonExtractError`、`extract_json` |
 | `core.net.weft.timeout` | リクエストデッドライン | `TimeoutLayer.{ms, secs, new}`、`TimeoutHandler<H>` |
 | `core.net.weft.tls` | TLS 1.3 サービング | `core.net.tls` 上の `TlsTransport`、`TlsHttp1Runner`、`Server<H>.serve_tls(cfg)` |
-| `core.net.weft.http2` | HTTP/2 平文 / フレーミング | `Http2Limits`（Rapid-Reset 上限）、`Http2cRunner`、`Server.serve_h2c()` |
+| `core.net.weft.http2` | HTTP/2 平文 / フレーミング | `Http2Limits`（Rapid-Reset 上限）、`Http2cRunner<H>`、`Server<H>.serve_h2c(limits)`（prior-knowledge h2c スキャフォールド。現在は `501` を応答） |
 | `core.net.weft.http3` / `h3` | HTTP/3 & QUIC サービング | `WeftQuicConfig`、`Http3WeftServer<H>`、`emit_streaming_response`、`WeftH3Config`、`WeftH3Server<H>`、`WeftH3RequestHandler<H>`、`h3_conversion`、`h3_priority`（`PrioritySlot`） |
-| `core.net.weft.zero_rtt_gate` | 0-RTT リプレイ防御 | 内部ハンドラのエラーを保持しつつ early-data リクエストをデフォルトで HTTP 425 で拒否する `ZeroRttGateLayer` |
+| `core.net.weft.zero_rtt_gate` | 0-RTT リプレイ防御 | `ZeroRttGateLayer`（デフォルトは `ZeroRttPolicy.SafeMethodsOnly`：安全なメソッドを許可し、安全でない early-data リクエストを HTTP 425 で拒否；`RejectAll` はすべて拒否） |
 | `core.net.weft.websocket` | WebSocket サーバ | RFC 6455 ハンドシェイク、継続フレーム再構成、自動 PONG、Close エコー、`WsServer<H>`、`WsHandler`、`WsSession` |
-| `core.net.weft.rpc` | Connect / gRPC 互換 RPC | HTTP マッピング付き 17 種のステータスコード、`rpc_unary()` |
-| `core.net.weft.health` | 活性＆準備状態プローブ | `ReadinessCheck`、`ReadinessRegistry`、`health_handlers(readiness)` |
+| `core.net.weft.rpc` | Connect / gRPC 互換 RPC | HTTP マッピング付き 17 種のステータスコード、`Router.rpc_unary(path, handler)` / `Router.rpc_unary_with_ct(...)` |
+| `core.net.weft.health` | 活性＆準備状態プローブ | `Readiness`、`ReadinessCheck`、`ReadinessFlag`、`LivenessHandler`、`ReadinessHandler`、`health_handlers(readiness)` |
 | `core.net.weft.tracing` | 分散トレーシング | W3C Trace Context 伝播、`TracingLayer` |
 | `core.net.weft.metrics` / `metrics_otlp` | メトリクス＆OTLP エクスポート | Prometheus テキスト形式レジストリ、標準 RPS / レイテンシ / 接続メトリクス、OTLP/HTTP+JSON プッシュエクスポータ |
 | `core.net.weft.arena_pool` | リクエスト単位のアリーナリース | `ArenaPool.acquire()` → ドロップ時にリセットして CBGR 世代を進める RAII `ArenaLease` |
@@ -147,16 +147,12 @@ async fn main() {
 ```verum
 // verum.toml で `[runtime] async_scheduler = "work_stealing"` を設定してください。
 mount core.net.weft.*;
+mount core.context.standard.Config;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-mount core.runtime.supervisor.{SupervisorConfig};
+mount core.runtime.supervisor.{SupervisorConfig, SupervisorError};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
 type UserId is Int where |n| { n >= 1 };
-
-context Database {
-    async fn find(id: UserId) -> Maybe<User>;
-    async fn save(user: User) -> Result<UserId, DbError>;
-}
 
 type ApiError is
     | NotFound
@@ -178,39 +174,19 @@ type GetUserHandler is ();
 
 implement Handler for GetUserHandler {
     type Error = ApiError;
-    async fn handle(&self, req: WeftRequest)
-        -> Result<Response, ApiError>
-        using [Database]
-    {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, ApiError> {
         let raw_id = match req.path_param_int(&"id") {
             Maybe.Some(n) if n >= 1 => n,
             _ => return Result.Err(ApiError.Validation("id must be >= 1")),
         };
         let id: UserId = raw_id;
-        let user = Database.find(id).await;
-        match user {
-            Maybe.Some(u) => Result.Ok(Json { inner: u }.into_response()),
-            Maybe.None    => Result.Err(ApiError.NotFound),
-        }
+        // `Json<T>` はレスポンスラッパーではなく `FromRequest` 入力エクストラクタであるため、
+        // レスポンス JSON は `resp_json(...)` を通じてシリアライズします。
+        Result.Ok(resp_json(f"{{\"id\":{id}}}"))
     }
 }
 
-async fn main() using [Config] {
-    let router = Router.new()
-        .route("/users/:id", Method.Get, GetUserHandler);
-
-    let tracing = TracingLayer.new();
-    let timeout = TimeoutLayer.ms(5_000);
-    let rate_limit = RateLimitLayer.new(1_000, 100);
-    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
-
-    let app = ServiceBuilder.new(router)
-        .layer(&tracing)
-        .layer(&timeout)
-        .layer(&rate_limit)
-        .layer(&spiffe)
-        .build();
-
+async fn main() -> Result<(), SupervisorError> using [Config] {
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -227,6 +203,19 @@ async fn main() using [Config] {
     ).await?;
     root.supervise(
         || async {
+            let router = Router.new()
+                .route("/users/:id", Method.Get, GetUserHandler);
+
+            let tracing = TracingLayer.new();
+            let timeout = TimeoutLayer.ms(5_000);
+            let rate_limit = RateLimitLayer.new(1_000, 100);
+
+            let app = ServiceBuilder.new(router)
+                .layer(&tracing)
+                .layer(&timeout)
+                .layer(&rate_limit)
+                .build();
+
             match WeftApp.new(app).bind("0.0.0.0:8080") {
                 Result.Ok(server) => server.serve().await,
                 Result.Err(e)     => Result.Err(e),
@@ -276,9 +265,9 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
 
 `core.runtime.supervisor` は型付き `ChildSpec` 定義とともに OTP 戦略（`OneForOne`、`OneForAll`、`RestForOne`）を提供し、ワーカーループ周辺での場当たり的なパニックリカバリ（`JoinError.Panicked`）を不要にします。
 
-### 5. ナーサリースコープの接続 {#5-nursery-scoped-connections}
+### 5. キャンセル境界付き接続とナーサリースコープのタイムアウト {#5-nursery-scoped-connections}
 
-接続は `core.async.nursery` スコープ内で実行されるため、リーダー、ライター、ハートビート、およびストリームタスクは単一のキャンセルツリーを共有し、親接続より長く生存することはありません。
+受け入れられた接続は、すべての読み取りデッドラインにわたってリスナーの `CancellationToken` とドレインフラグを共有するスポーンされた接続単位のタスクで実行され、リクエスト単位の `TimeoutLayer`（`core.net.weft.timeout`）は `core.async.nursery` スコープ内でハンドラを実行してリクエストデッドラインが子タスクをクリーンに中断できるようにします。
 
 ## パフォーマンス目標 {#performance-targets}
 

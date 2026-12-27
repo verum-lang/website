@@ -4,7 +4,7 @@ title: Renderização
 description: Células, buffers, diff, saída sincronizada — como um frame se torna bytes de terminal.
 locale: "pt-br"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/pt-br/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Guia conceitual de core.term.render; core-tests/term/render/{diff, graphics, viewport} permanecem não verificadas em INVENTORY.md."
@@ -102,7 +102,8 @@ ESC [ ? 2026 l   (fim)
 
 Terminais compatíveis armazenam em buffer toda a sequência e ou aplicam tudo
 atomicamente ou permanecem no frame antigo — sem tearing. Terminais
-incompatíveis ignoram o DECRQM e renderizam como se ele não existisse.
+incompatíveis ignoram a sequência de modo privado DECSET/DECRST
+(`?2026h` / `?2026l`) e renderizam como se ela não existisse.
 
 ## Larguras de células (Unicode) {#cell-widths-unicode}
 
@@ -125,15 +126,18 @@ para que o renderizador de diff não emita um meio glifo perdido.
 ## Modos de viewport {#viewport-modes}
 
 ```verum
+// Reexportado por `core.term.render` como `Viewport` (alias de `RenderViewport`)
 public type Viewport is
     | Fullscreen                       // assume o terminal inteiro
-    | Inline { height: Int }           // últimas `height` linhas, scrollback acima
-    | Fixed { area: Rect };            // retângulo explícito, para embutir
+    | Inline { public height: Int }    // últimas `height` linhas, scrollback acima
+    | Fixed { public area: Rect };     // retângulo explícito, para embutir
 ```
 
-`Fullscreen` entra na tela alternativa; `Inline` não. Uma TUI inline é um
-cidadão de primeira classe: a saída acima do viewport permanece como histórico de
-rolagem (scrollback) após a saída.
+`core.term.render.viewport` define `Viewport` (`RenderViewport`) para modelar
+a geometria de renderização em tela cheia, inline e de região fixa. Atualmente,
+`Terminal.new()` sempre inicializa `Fullscreen` e `Terminal.enter()` entra na
+tela alternativa incondicionalmente; sessões inline e de região fixa devem ser
+gerenciadas diretamente sobre `RawTerminal` e `Buffer` / `flush_diff`.
 
 ## Protocolos gráficos {#graphics-protocols}
 

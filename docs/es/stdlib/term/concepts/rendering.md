@@ -4,7 +4,7 @@ title: Renderizado
 description: Celdas, búferes, diferencias, salida sincronizada — cómo un fotograma se convierte en bytes de terminal.
 locale: "es"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/es/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Guía conceptual de core.term.render; core-tests/term/render/{diff, graphics, viewport} siguen sin verificar en INVENTORY.md."
@@ -99,8 +99,8 @@ ESC [ ? 2026 l   (fin)
 ```
 
 Los terminales compatibles almacenan en búfer toda la secuencia y la confirman de forma atómica
-o permanecen en el fotograma anterior, sin desgarros (*tearing*). Los terminales incompatibles ignoran el
-DECRQM y renderizan como si no existiera.
+o permanecen en el fotograma anterior, sin desgarros (*tearing*). Los terminales incompatibles ignoran la
+secuencia de modo privado DECSET/DECRST (`?2026h` / `?2026l`) y renderizan como si no existiera.
 
 ## Anchuras de celda (Unicode) {#cell-widths-unicode}
 
@@ -122,15 +122,18 @@ renderizador de diferencias no emita un medio glifo suelto.
 ## Modos de ventana gráfica {#viewport-modes}
 
 ```verum
+// Reexportado por `core.term.render` como `Viewport` (alias de `RenderViewport`)
 public type Viewport is
     | Fullscreen                       // ocupa todo el terminal
-    | Inline { height: Int }           // últimas `height` filas, historial arriba
-    | Fixed { area: Rect };            // rectángulo explícito, para incrustación
+    | Inline { public height: Int }    // últimas `height` filas, historial arriba
+    | Fixed { public area: Rect };     // rectángulo explícito, para incrustación
 ```
 
-`Fullscreen` entra en la pantalla alternativa; `Inline` no. Una TUI en línea
-es un ciudadano de primera clase: la salida situada por encima de la ventana gráfica permanece en el historial de desplazamiento
-al salir.
+`core.term.render.viewport` define `Viewport` (`RenderViewport`) para modelar
+la geometría de renderizado en pantalla completa, en línea y de región fija. Actualmente,
+`Terminal.new()` siempre inicializa `Fullscreen` y `Terminal.enter()` entra en
+la pantalla alternativa de forma incondicional; las sesiones en línea y de región fija deben
+gestionarse directamente sobre `RawTerminal` y `Buffer` / `flush_diff`.
 
 ## Protocolos gráficos {#graphics-protocols}
 

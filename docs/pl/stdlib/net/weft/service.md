@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity i TimeoutLayer są zaimplementowane w core.net.weft.{service, timeout}; w INVENTORY.md nie ma osobnego wiersza zgodności dla tego podmodułu."
 locale: "pl"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/pl/docs/stdlib/net/weft/service"
 ---
 
@@ -121,11 +121,13 @@ Kluczowe reguły kompozycji:
 - **`ServiceBuilder.layer` zapożycza `&L`**: przekazuj `&layer` zamiast
   przenosić `layer` przez wartość. Jeśli niestandardowa `Layer` zwraca
   opakowanie zapożyczające `&self`, wywołujący musi utrzymywać tę warstwę przy
-  życiu przez cały czas życia zbudowanej usługi. Standardowe warstwy Weft
-  (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`,
-  `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) klonują wewnętrzne
-  uchwyty `Shared<...>` wewnątrz `wrap(&self, inner)`, dzięki czemu ich
-  opakowane procedury obsługi są posiadane i `'static`.
+  życiu przez cały czas życia zbudowanej usługi. Standardowe warstwy tworzą
+  posiadane opakowania `'static`: warstwy stanowe (`RateLimitLayer`,
+  `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, a także `CircuitBreakerLayer` i
+  `RetryLayer` w `core.net.proxy`) klonują wewnętrzne uchwyty `Shared<...>`
+  (przy czym `RetryLayer` klonuje swój opcjonalny budżet ponowień, jeśli
+  został skonfigurowany), natomiast `TimeoutLayer` kopiuje swój `Duration` i
+  opakowuje `inner` w `Shared.new(inner)` wewnątrz `wrap`.
 - **Opakowywanie od wewnątrz na zewnątrz**: `.layer(&a).layer(&b)` najpierw
   opakowuje `inner` warstwą `a`, a ten wynik warstwą `b`, więc dla przychodzących
   żądań `b` wykonuje się jako pierwsze, a `a` działa bliżej najbardziej
@@ -199,7 +201,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## Limity czasu na żądanie (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` oraz
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)` oraz
 `TimeoutLayer.new(duration)` opakowują dowolny `Handler` w `TimeoutHandler<H>`
 (przechowujący wewnętrzny handler w `Shared<H>`).
 

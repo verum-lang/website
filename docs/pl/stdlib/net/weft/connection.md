@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Obsługa keep-alive HTTP/1.1, dekodowanie wejścia chunked, terminy faz oraz punkty zaczepienia anulowania są zaimplementowane w core.net.weft.connection; w INVENTORY.md nie ma osobnego wiersza zgodności dla tego podmodułu."
 locale: "pl"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/pl/docs/stdlib/net/weft/connection"
 ---
 
@@ -43,20 +43,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Limity i terminy dla połączenia | `default()` ustawia maks. 1 MiB żądania, 16 KiB bufora odczytu, włączone keep-alive, terminy 5 s na nagłówek / 30 s na ciało / 60 s bezczynności; `with_pool` i `with_arena_pool` włączają pulowane slaby/areny. |
 | `serve_http1<T, S>(...)` | Pętla potoku keep-alive HTTP/1.1 | W każdym obrocie sprawdza `CancellationToken` oraz flagę `draining` nasłuchu, egzekwuje terminy faz, zapisuje `x-weft-submitted-at` i wywołuje `Handler`. |
-| `ConnError` | Typowany ADT błędu połączenia | Rozróżnia `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), zniekształconą składnię przewodową (`400`) oraz błędy transportu I/O. |
+| `ConnError` | Typowany ADT błędu połączenia | Rozróżnia `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), zniekształconą składnię przewodową (`Parse`) oraz błędy transportu I/O; implementuje `Display`, `Debug`, `PartialEq`, `Eq`. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // domyślnie 1 MiB
-    read_buffer_capacity: Int,              // domyślnie 16 KiB
-    keep_alive: Bool,                       // domyślnie true
-    header_deadline_ms: Int,                // domyślnie 5_000 (0 wyłącza)
-    body_deadline_ms: Int,                  // domyślnie 30_000 (0 wyłącza)
-    idle_deadline_ms: Int,                  // domyślnie 60_000 (0 wyłącza)
-    pool: Maybe<Shared<BufferPool>>,        // domyślnie Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // domyślnie Maybe.None
+    public max_request_size: Int,           // domyślnie 1 MiB
+    public read_buffer_capacity: Int,       // domyślnie 16 KiB
+    public keep_alive: Bool,                // domyślnie true
+    public header_deadline_ms: Int,         // domyślnie 5_000 (0 wyłącza)
+    public body_deadline_ms: Int,           // domyślnie 30_000 (0 wyłącza)
+    public idle_deadline_ms: Int,           // domyślnie 60_000 (0 wyłącza)
+    pool: Maybe<Shared<BufferPool>>,        // prywatne; domyślnie Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // prywatne; domyślnie Maybe.None
 };
 
 implement ConnectionConfig {
@@ -78,11 +78,14 @@ implement ConnectionConfig {
 }
 ```
 
-Nadpisania na poziomie nasłuchu (listenera) przepływają przez `ListenerConfig.connection`.
-Włączenie `with_pool` dzierżawi jedno gniazdo `BufferHandle` na komunikat i
-odzwierciedla przychodzące odczyty w tej płycie pamięci; włączenie `with_arena_pool`
-dzierżawi dla każdego żądania obiekt `ArenaLease`, którego arena resetuje się
-przy porzuceniu (drop).
+`ConnectionConfig` implementuje `Clone`. Nadpisania na poziomie aplikacji
+przepływają przez `WeftApp.with_connection_config(cfg)`
+(`ListenerConfig.connection` jest prywatne, a
+`ListenerConfig.with_connection_config` ma widoczność
+`public(in core.net.weft)`). Włączenie `with_pool` dzierżawi jedno gniazdo
+`BufferHandle` na komunikat i odzwierciedla przychodzące odczyty w tej płycie
+pamięci; włączenie `with_arena_pool` dzierżawi dla każdego żądania obiekt
+`ArenaLease`, którego arena resetuje się przy porzuceniu (drop).
 
 ## `serve_http1` — punkt wejścia potoku {#servehttp1-the-pipeline-entry-point}
 
@@ -112,9 +115,10 @@ Zachowanie:
    fazy (`header_deadline_ms` przy pierwszym żądaniu; `idle_deadline_ms` przed
    pierwszym bajtem kolejnych żądań keep-alive, z przełączeniem na
    `header_deadline_ms` przy pierwszym bajcie) i zasila `HttpParser`, aby uzyskać
-   `ParseProgress.Done { consumed, body_len, body_start }` lub `ParseProgress.Error`.
-   Przekroczenie `max_request_size` zwraca `413` (`ConnError.TooLarge`); upływ
-   terminu zwraca `408` (`ConnError.ReadTimeout`).
+   `ParseProgress.Done { consumed, body_len, body_start }` lub `ParseProgress.Error`
+   (błędy parsowania nagłówka zwracają `ConnError.Parse(e)` bezpośrednio, bez
+   zapisywania odpowiedzi `400`). Przekroczenie `max_request_size` zwraca `413`
+   (`ConnError.TooLarge`); upływ terminu zwraca `408` (`ConnError.ReadTimeout`).
 4. **Znacznik czasu przebywania** — zapisuje `x-weft-submitted-at` (ms), aby
    warstwa dopuszczania CoDel mogła wyznaczyć czas kolejkowania w dalszej części.
    Ewentualna wartość dostarczona przez klienta jest zachowywana jako
@@ -134,8 +138,8 @@ Zachowanie:
 8. **Zapis odpowiedzi** — serializuje ramkę odpowiedzi do `List<Byte>` i wysyła
    ją przez `stream.write_frame(out).await`. Błędy wejścia/wyjścia zwracają
    `Result.Err(ConnError.IoFailed(e))`.
-9. **Powtórzenie lub powrót** — `KeepAlive.Continue` utrzymuje połączenie;
-   `KeepAlive.Close` kończy czysto wartością `Result.Ok(())`.
+9. **Powtórzenie lub powrót** — wewnętrzna decyzja o keep-alive albo
+   przechodzi do kolejnego żądania, albo kończy czysto wartością `Result.Ok(())`.
 
 ## `ConnError` — typowane błędy pętli połączenia {#connerror-typed-connection-loop-errors}
 
@@ -144,14 +148,15 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // typowany błąd, nie Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // ochrona przed slowloris
     | HandlerError(WeftError);
 ```
 
-Nigdy nie trafiają one do klienta jako bajty w sieci — są wewnętrznymi
+`ConnError` implementuje `Display`, `Debug`, `PartialEq` oraz `Eq`. Te warianty
+nigdy nie trafiają do klienta jako bajty w sieci — są wewnętrznymi
 klasyfikacjami na potrzeby logowania i metryk. Odpowiedź sieciowa została już
 zapisana (albo nie mogła zostać zapisana) zanim błąd wypłynie na powierzchnię.
 

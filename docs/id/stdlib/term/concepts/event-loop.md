@@ -4,7 +4,7 @@ title: Loop event
 description: "Bagaimana event mengalir dari termios hingga update, dan bagaimana perintah asinkron kembali memutar."
 locale: "id"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/id/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Panduan konseptual untuk event loop core.term; suite konformans event dan app masih belum terverifikasi di INVENTORY.md."
@@ -44,25 +44,23 @@ sequenceDiagram
     participant K as Kernel (tty)
     participant S as EventStream
     participant L as Loop utama
+    participant Q as Antrean AppPlan
     participant M as Model
-    participant D as Pengirim
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (kuras hingga 64 pesan)
-    C-->>L: pesan
-    L->>M: update(msg) per pesan yang dikuras
+    L->>Q: langkahkan rencana aktif (hingga 64 langkah / rencana, noop_context)
+    Q-->>L: Msg siap
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) dari tugas asinkron
+    L->>Q: antrekan AppPlan
     U->>K: penekanan tombol
     K->>S: aliran byte
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: antrekan AppPlan
     L->>L: tik berikutnya
 ```
 
@@ -115,8 +113,9 @@ flowchart LR
 | `StreamSub(s)` | Mem-poll `Heap<dyn AppStream<Msg>>` melalui `poll_msg_next`, memancarkan item hingga `Maybe.None` |
 | `Batch([s…])` | Memperluas langganan anak sebagai simpul kerja konkuren di dalam rencana |
 
-Ketika `Command.Quit` atau `Ctrl+C` mengakhiri loop, rencana yang tertunda dibuang
-sebelum `model.on_quit()` dan `terminal.restore()`.
+Ketika `Command.Quit` atau `Ctrl+C` mengakhiri loop, rencana aktif berhenti di-poll,
+`model.on_quit()` dan `terminal.restore()` dijalankan, serta rencana yang tersisa dilepaskan
+saat loop kembali.
 
 ## Jaminan urutan {#ordering-guarantees}
 

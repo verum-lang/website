@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Keep-alive HTTP/1.1, decodifica dell'input chunked, scadenze e hook di cancellazione sono implementati in core.net.weft.connection; non esiste una riga di conformità dedicata per sottomodulo in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/it/docs/stdlib/net/weft/connection"
 ---
 
@@ -43,20 +43,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Limiti e scadenze per connessione | `default()` imposta dimensione massima richiesta 1 MiB, buffer di lettura 16 KiB, keep-alive attivo, scadenze 5 s intestazioni / 30 s corpo / 60 s inattività; `with_pool` e `with_arena_pool` abilitano slab/arena in pool. |
 | `serve_http1<T, S>(...)` | Ciclo della pipeline keep-alive HTTP/1.1 | Verifica `CancellationToken` e il flag `draining` del listener a ogni iterazione, applica le scadenze di fase, imposta `x-weft-submitted-at` e invoca l'`Handler`. |
-| `ConnError` | ADT tipizzato per errori di connessione | Distingue `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), sintassi wire malformata (`400`) ed errori di I/O del trasporto. |
+| `ConnError` | ADT tipizzato per errori di connessione | Distingue `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), sintassi wire malformata (`Parse`) ed errori di I/O del trasporto; implementa `Display`, `Debug`, `PartialEq`, `Eq`. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // predefinito 1 MiB
-    read_buffer_capacity: Int,              // predefinito 16 KiB
-    keep_alive: Bool,                       // predefinito true
-    header_deadline_ms: Int,                // predefinito 5_000 (0 disabilita)
-    body_deadline_ms: Int,                  // predefinito 30_000 (0 disabilita)
-    idle_deadline_ms: Int,                  // predefinito 60_000 (0 disabilita)
-    pool: Maybe<Shared<BufferPool>>,        // predefinito Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // predefinito Maybe.None
+    public max_request_size: Int,           // predefinito 1 MiB
+    public read_buffer_capacity: Int,       // predefinito 16 KiB
+    public keep_alive: Bool,                // predefinito true
+    public header_deadline_ms: Int,         // predefinito 5_000 (0 disabilita)
+    public body_deadline_ms: Int,           // predefinito 30_000 (0 disabilita)
+    public idle_deadline_ms: Int,           // predefinito 60_000 (0 disabilita)
+    pool: Maybe<Shared<BufferPool>>,        // privato; predefinito Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // privato; predefinito Maybe.None
 };
 
 implement ConnectionConfig {
@@ -78,10 +78,12 @@ implement ConnectionConfig {
 }
 ```
 
-Le sovrascritture a livello di listener passano tramite `ListenerConfig.connection`. Scegliendo
-`with_pool` si ottiene in prestito uno slot `BufferHandle` per messaggio e si replicano le letture
-in ingresso in tale slab; scegliendo `with_arena_pool` si ottiene in prestito per richiesta un
-`ArenaLease` la cui arena si azzera al drop.
+`ConnectionConfig` implementa `Clone`. Le sovrascritture a livello di applicazione
+passano tramite `WeftApp.with_connection_config(cfg)` (`ListenerConfig.connection` è
+privato e `ListenerConfig.with_connection_config` è `public(in core.net.weft)`).
+Scegliendo `with_pool` si ottiene in prestito uno slot `BufferHandle` per messaggio e si
+replicano le letture in ingresso in tale slab; scegliendo `with_arena_pool` si ottiene
+in prestito per richiesta un `ArenaLease` la cui arena si azzera al drop.
 
 ## `serve_http1` — il punto di ingresso della pipeline {#servehttp1-the-pipeline-entry-point}
 
@@ -110,9 +112,11 @@ Comportamento:
    di fase attiva (`header_deadline_ms` sulla prima richiesta; `idle_deadline_ms`
    prima del primo byte delle successive richieste keep-alive, passando a
    `header_deadline_ms` al primo byte) e alimenta `HttpParser` per ottenere
-   `ParseProgress.Done { consumed, body_len, body_start }` oppure `ParseProgress.Error`.
-   Il superamento di `max_request_size` restituisce `413` (`ConnError.TooLarge`); lo scadere
-   di una deadline restituisce `408` (`ConnError.ReadTimeout`).
+   `ParseProgress.Done { consumed, body_len, body_start }` oppure `ParseProgress.Error`
+   (gli errori di parsing dell'intestazione restituiscono direttamente `ConnError.Parse(e)`
+   senza scrivere una risposta `400`). Il superamento di `max_request_size` restituisce
+   `413` (`ConnError.TooLarge`); lo scadere di una deadline restituisce `408`
+   (`ConnError.ReadTimeout`).
 4. **Marcatura del tempo di permanenza** — registra `x-weft-submitted-at` (ms) affinché
    il layer di ammissione CoDel possa calcolare il tempo di coda a valle.
    Qualsiasi valore fornito dal client viene preservato come
@@ -131,8 +135,8 @@ Comportamento:
 8. **Scrittura della risposta** — serializza il frame della risposta in `List<Byte>` e lo invia
    tramite `stream.write_frame(out).await`. Gli errori di I/O restituiscono
    `Result.Err(ConnError.IoFailed(e))`.
-9. **Continua o ritorna** — `KeepAlive.Continue` mantiene aperta la connessione;
-   `KeepAlive.Close` esce in modo pulito con `Result.Ok(())`.
+9. **Continua o ritorna** — la decisione interna sul keep-alive prosegue alla
+   richiesta successiva oppure esce in modo pulito con `Result.Ok(())`.
 
 ## `ConnError` — errori tipizzati del ciclo di connessione {#connerror-typed-connection-loop-errors}
 
@@ -141,14 +145,15 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // l'errore tipizzato, non Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // protezione da slowloris
     | HandlerError(WeftError);
 ```
 
-Questi non raggiungono mai il client come byte sul wire — sono classificazioni
+`ConnError` implementa `Display`, `Debug`, `PartialEq` ed `Eq`. Queste varianti non
+raggiungono mai il client come byte sul wire — sono classificazioni
 interne per logging e metriche. La risposta sul wire è
 già stata scritta (o non è stato possibile scriverla) nel momento in cui l'errore
 emerge.

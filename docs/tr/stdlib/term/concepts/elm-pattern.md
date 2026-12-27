@@ -4,7 +4,7 @@ title: Elm örüntüsü
 description: "Tam async entegrasyonuyla Verum'da Model / update / view / subscriptions."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/tr/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app'in Model / Command / Subscription mimarisine yönelik kavramsal kılavuz; core-tests/term/app/command stable ve core-tests/term/app/accessibility complete durumdadır, tam olay döngüsü ve istemler ise INVENTORY.md'de doğrulanmamış durumdadır."
@@ -30,7 +30,7 @@ flowchart LR
       U --> State[("Yeni durum")]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R["Çizim (Render)"]
@@ -74,12 +74,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -96,7 +96,7 @@ için kullanın.
 **Saf** olmalıdır. Verilen bir `Msg` için `self`'i günceller ve *çalışma
 zamanının bundan sonra ne yapması gerektiğini* açıklayan bir `Command`
 döndürür. Burada G/Ç yapmayın; bunu `Command.Async(future)` veya
-`Command.Tick(duration, msg)` olarak somutlaştırın.
+`Command.Tick(duration, thunk)` olarak somutlaştırın.
 
 ### `view` {#view}
 
@@ -207,10 +207,10 @@ Her etkin `AppPlan`, `noop_context()` ile tik başına en fazla 64 adım yoklan�
 
 Çıkışta — `Command.Quit`, `Ctrl+C`, girdi EOF veya bir terminal G/Ç hatası durumunda — çalışma zamanı:
 
-1. döngüden çıkar ve kalan tüm `AppPlan` düğümlerini düşürür;
+1. tik döngüsünden çıkar ve etkin `AppPlan` düğümlerini yoklamayı durdurur;
 2. `model.on_quit()` işlevini çağırır;
 3. terminal durumunu geri yükler (alternatif ekrandan çıkış, ham mod kapalı, imleci göster);
-4. döngünün `IoResult<()>` sonucunu çağırana döndürür.
+4. döngü dönerken kalan `AppPlan` düğümlerini düşürür ve `IoResult<()>` sonucunu çağırana geri verir.
 
 ## `update` işlevini test etme {#testing-update}
 

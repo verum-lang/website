@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "伞状套件 core-tests/net/weft 持有 regression-only 覆盖；各个 Weft 子模块套件在清单中仍为 unverified，端到端原生监听与关闭服务需要单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "ea20a1a538bde568"
+canonicalSha256: "6780a84cfc90d0dc"
 slug: "/zh/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — Weft 服务器框架 {#core-net-weft-weft-server-framework}
 
-Weft（`core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的类型化 HTTP 服务器与中间件框架。它将可组合的 `Service`/`Layer` 流水线与基数树路由、带谓词检查的路径校验（`refined_routes`）、纯 Verum 实现的 SPIFFE JWT-SVID 与 X.509-SVID 认证（`spiffe`）、编译器推断的中间件计算属性、OTP 风格监督树（`core.runtime.supervisor`）以及结构化并发的连接 nursery 结合在一起。
+Weft（`core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的类型化 HTTP 服务器与中间件框架。它将可组合的 `Service`/`Layer` 流水线与基数树路由、带谓词检查的路径校验（`refined_routes`）、纯 Verum 实现的 SPIFFE JWT-SVID 与 X.509-SVID 认证（`spiffe`）、编译器推断的中间件计算属性、OTP 风格监督树（`core.runtime.supervisor`）以及支持取消感知的逐连接流水线和 nursery 作用域请求超时（`core.net.weft.timeout`）结合在一起。
 
 :::caution{title="监听器与关闭覆盖范围"}
 针对性的解释器与原生控制测试通过 `Shared<AtomicBool>` 和 `Shared<AtomicInt>` 保留存储的状态。这些原子检查并不证明完整的监听器、取消或关闭生命周期已得到验证。
@@ -32,7 +32,7 @@ Weft（`core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的类型化 H
 +-------------------------------------------------------------+
 | L3  PROTOCOL          HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
 +-------------------------------------------------------------+
-| L2  CONNECTION        封装 Transport + FSM 的 nursery        |
+| L2  CONNECTION        Transport + FSM + CancellationToken     |
 +-------------------------------------------------------------+
 | L1  TRANSPORT         TcpStream / TlsStream / QuicStream    |
 +-------------------------------------------------------------+
@@ -57,7 +57,7 @@ Weft（`core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的类型化 H
 | `core.net.weft.handler` | [处理器与提取器](/zh/docs/stdlib/net/weft/handler) | `WeftRequest`、`Handler`、`Middleware`、仿射 `Next`、`catch_panic`、`FromRequest`、`PathParam<T>`、`QueryParam<T>`、`BodyBytes`、`BodyText`、`ClosureHandler` |
 | `core.net.weft.router` | [路由器](/zh/docs/stdlib/net/weft/router) | 基数树 `Router`：`route()`、`get()`/`post()`/`put()`/`delete()`/`patch()`、`nest()`、`fallback()`、`match_request()` |
 | `core.net.weft.refined_routes` | [精化路由](/zh/docs/stdlib/net/weft/refined_routes) | `PathRefinement<T>`、`int_between`、`text_one_of`、`slug`、`refined_path_int`、`refined_path_text` |
-| `core.net.weft.transport` | [传输层](/zh/docs/stdlib/net/weft/transport) | `WeftTransport`、`WeftReadError`、`WeftReadFuture<T>`、`read_until`、对 `TcpStream` 的全覆盖实现 |
+| `core.net.weft.transport` | [传输层](/zh/docs/stdlib/net/weft/transport) | `WeftTransport`、`WeftReadError`、`WeftReadFuture<T>`、`read_until`、对 `TcpStream` 的具体实现 |
 | `core.net.weft.connection` | [连接](/zh/docs/stdlib/net/weft/connection) | `ConnectionConfig`、`ConnError`、HTTP/1.1 保活 / 分块流水线（`serve_http1`） |
 | `core.net.weft.listener` | [监听器](/zh/docs/stdlib/net/weft/listener) | `ListenerConfig`、`ConnectionRunner`、`PlainHttp1Runner`、`accept_loop`、`Server<H>` |
 | `core.net.weft.backpressure` | [背压控制](/zh/docs/stdlib/net/weft/backpressure) | `ConcurrencyLimitLayer`、`RateLimitLayer`、`LoadShedLayer`、`CoDelLayer`、`WfqLayer` |
@@ -74,12 +74,12 @@ Weft（`core/rings.toml` 中的 **Ring 5 — domain**）是 Verum 的类型化 H
 | `core.net.weft.json_extractor` | 类型化 JSON 提取 | `Json<T>`、`JsonExtractorConfig`、`JsonDeserialize<T>`、`JsonExtractError`、`extract_json` |
 | `core.net.weft.timeout` | 请求截止时间 | `TimeoutLayer.{ms, secs, new}`、`TimeoutHandler<H>` |
 | `core.net.weft.tls` | TLS 1.3 服务 | `TlsTransport`、`TlsHttp1Runner`、基于 `core.net.tls` 的 `Server<H>.serve_tls(cfg)` |
-| `core.net.weft.http2` | HTTP/2 明文 / 成帧 | `Http2Limits`（Rapid-Reset 上限）、`Http2cRunner`、`Server.serve_h2c()` |
+| `core.net.weft.http2` | HTTP/2 明文 / 成帧 | `Http2Limits`（Rapid-Reset 上限）、`Http2cRunner<H>`、`Server<H>.serve_h2c(limits)`（先验知识 h2c 脚手架；当前返回 `501`） |
 | `core.net.weft.http3` / `h3` | HTTP/3 与 QUIC 服务 | `WeftQuicConfig`、`Http3WeftServer<H>`、`emit_streaming_response`、`WeftH3Config`、`WeftH3Server<H>`、`WeftH3RequestHandler<H>`、`h3_conversion`、`h3_priority`（`PrioritySlot`） |
-| `core.net.weft.zero_rtt_gate` | 0-RTT 重放防护 | `ZeroRttGateLayer`，默认以 HTTP 425 拒绝早期数据请求，同时保留内部处理器错误 |
+| `core.net.weft.zero_rtt_gate` | 0-RTT 重放防护 | `ZeroRttGateLayer`（默认为 `ZeroRttPolicy.SafeMethodsOnly`：允许安全方法，以 HTTP 425 拒绝非安全早期数据请求；`RejectAll` 拒绝全部） |
 | `core.net.weft.websocket` | WebSocket 服务器 | RFC 6455 握手、续帧重组、自动 PONG、Close 回显、`WsServer<H>`、`WsHandler`、`WsSession` |
-| `core.net.weft.rpc` | Connect / gRPC 兼容 RPC | 17 种状态码及 HTTP 映射、`rpc_unary()` |
-| `core.net.weft.health` | 存活与就绪探针 | `ReadinessCheck`、`ReadinessRegistry`、`health_handlers(readiness)` |
+| `core.net.weft.rpc` | Connect / gRPC 兼容 RPC | 17 种状态码及 HTTP 映射、`Router.rpc_unary(path, handler)` / `Router.rpc_unary_with_ct(...)` |
+| `core.net.weft.health` | 存活与就绪探针 | `Readiness`、`ReadinessCheck`、`ReadinessFlag`、`LivenessHandler`、`ReadinessHandler`、`health_handlers(readiness)` |
 | `core.net.weft.tracing` | 分布式链路追踪 | W3C Trace Context 传播、`TracingLayer` |
 | `core.net.weft.metrics` / `metrics_otlp` | 指标与 OTLP 导出 | Prometheus 文本注册表、标准 RPS / 延迟 / 连接指标、OTLP/HTTP+JSON 推送导出器 |
 | `core.net.weft.arena_pool` | 单请求 arena 租约 | `ArenaPool.acquire()` -> RAII `ArenaLease`，在丢弃时重置并在 CBGR 代次上递增 |
@@ -147,16 +147,12 @@ async fn main() {
 ```verum
 // 在 verum.toml 中配置 `[runtime] async_scheduler = "work_stealing"`。
 mount core.net.weft.*;
+mount core.context.standard.Config;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-mount core.runtime.supervisor.{SupervisorConfig};
+mount core.runtime.supervisor.{SupervisorConfig, SupervisorError};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
 type UserId is Int where |n| { n >= 1 };
-
-context Database {
-    async fn find(id: UserId) -> Maybe<User>;
-    async fn save(user: User) -> Result<UserId, DbError>;
-}
 
 type ApiError is
     | NotFound
@@ -178,39 +174,19 @@ type GetUserHandler is ();
 
 implement Handler for GetUserHandler {
     type Error = ApiError;
-    async fn handle(&self, req: WeftRequest)
-        -> Result<Response, ApiError>
-        using [Database]
-    {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, ApiError> {
         let raw_id = match req.path_param_int(&"id") {
             Maybe.Some(n) if n >= 1 => n,
             _ => return Result.Err(ApiError.Validation("id must be >= 1")),
         };
         let id: UserId = raw_id;
-        let user = Database.find(id).await;
-        match user {
-            Maybe.Some(u) => Result.Ok(Json { inner: u }.into_response()),
-            Maybe.None    => Result.Err(ApiError.NotFound),
-        }
+        // 通过 `resp_json(...)` 序列化响应 JSON（`Json<T>` 是
+        // `FromRequest` 输入提取器，而非响应包装器）。
+        Result.Ok(resp_json(f"{{\"id\":{id}}}"))
     }
 }
 
-async fn main() using [Config] {
-    let router = Router.new()
-        .route("/users/:id", Method.Get, GetUserHandler);
-
-    let tracing = TracingLayer.new();
-    let timeout = TimeoutLayer.ms(5_000);
-    let rate_limit = RateLimitLayer.new(1_000, 100);
-    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
-
-    let app = ServiceBuilder.new(router)
-        .layer(&tracing)
-        .layer(&timeout)
-        .layer(&rate_limit)
-        .layer(&spiffe)
-        .build();
-
+async fn main() -> Result<(), SupervisorError> using [Config] {
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -227,6 +203,19 @@ async fn main() using [Config] {
     ).await?;
     root.supervise(
         || async {
+            let router = Router.new()
+                .route("/users/:id", Method.Get, GetUserHandler);
+
+            let tracing = TracingLayer.new();
+            let timeout = TimeoutLayer.ms(5_000);
+            let rate_limit = RateLimitLayer.new(1_000, 100);
+
+            let app = ServiceBuilder.new(router)
+                .layer(&tracing)
+                .layer(&timeout)
+                .layer(&rate_limit)
+                .build();
+
             match WeftApp.new(app).bind("0.0.0.0:8080") {
                 Result.Ok(server) => server.serve().await,
                 Result.Err(e)     => Result.Err(e),
@@ -276,9 +265,9 @@ async fn get_user(req: WeftRequest) -> Result<Response, ExtractRejection> {
 
 `core.runtime.supervisor` 提供带有强类型 `ChildSpec` 定义的 OTP 策略（`OneForOne`、`OneForAll`、`RestForOne`），避免在工作循环外围手动编写零散的 panic 恢复逻辑（`JoinError.Panicked`）。
 
-### 5. 受 Nursery 作用域约束的连接 {#5-nursery-scoped-connections}
+### 5. 取消受限的连接与 Nursery 作用域超时 {#5-nursery-scoped-connections}
 
-连接运行在 `core.async.nursery` 作用域内，因此读取、写入、心跳与流任务共享同一棵取消树，且绝不会比其父连接存活更久。
+已接受的连接在派生的逐连接任务中运行，这些任务在每次读取截止时间期间共享监听器的 `CancellationToken` 和排空标志（drain flag），而单请求 `TimeoutLayer`（`core.net.weft.timeout`）则在 `core.async.nursery` 作用域内执行处理器，从而使请求截止时间能够干净地中断子任务。
 
 ## 性能目标 {#performance-targets}
 

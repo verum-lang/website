@@ -4,7 +4,7 @@ title: 非同期コマンドとサブスクリプション
 description: Verum 流の副作用 — 具象化され、キャンセル可能な非同期処理。
 locale: "ja"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/ja/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app における Command と Subscription のガイドです。INVENTORY.md では core-tests/term/app/command は stable である一方、サブスクリプションと完全なイベントループ実行は未検証のままとなっています。"
@@ -49,7 +49,7 @@ fn main() {
 | 所有された `Heap<dyn AppStream<Msg>>` から受信する | `sub_from_stream(stream)` |
 | 終了する | `quit()` |
 
-アプリケーションループ（`core.term.app.run_loop`）は、各フレームで `noop_context()` を使ってポーリングされる単一の `AppPlan` キュー内でコマンドとサブスクリプションを協調的に実行します（1 ティックあたりプランごとに最大 64 ステップ）。モデルが `Command.Quit` を発行するかユーザーが `Ctrl+C` を押すと、ループは終了して残っているアクティブなプランをドロップし、`model.on_quit()` を呼び出して端末を復元します。
+アプリケーションループ（`core.term.app` の `run` および `run_async`）は、各フレームで `noop_context()` を使ってポーリングされる単一の `AppPlan` キュー内でコマンドとサブスクリプションを協調的に実行します（1 ティックあたりプランごとに最大 64 ステップ）。モデルが `Command.Quit` を発行するかユーザーが `Ctrl+C` を押すと、ループは終了してアクティブなプランのポーリングを停止し、`model.on_quit()` を呼び出して端末を復元し、ループが戻るときに残っている `AppPlan` をドロップします。
 
 ## 例：データの取得 {#example-fetch-data}
 
@@ -63,7 +63,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -150,12 +150,12 @@ fn timer_and_stream<Msg>(
 
 ## キャンセルとシャットダウン {#cancellation}
 
-`run_loop` はすべてのアクティブな `AppPlan` を UI ループ上で直接所有しているため（デタッチされたバックグラウンドタスクや MPSC チャネルを起動しない）、シャットダウンは決定論的です：
+`run` / `run_async` はすべてのアクティブな `AppPlan` を UI ループ上で直接所有しているため（デタッチされたバックグラウンドタスクや MPSC チャネルを起動しない）、シャットダウンは決定論的です：
 
-1. `Command.Quit`、`Ctrl+C`、入力の EOF、または端末 I/O エラーによってループを抜けます。
-2. 保留中の `AppPlan`（アクティブな `AppFuture`、`Tick`、`Subscription` ノードを含む）はポーリングが停止され、`run_loop` が戻るときにドロップされます。
-3. `model.on_quit()` が実行されます。
-4. `terminal.restore()` が raw モードを解除し、画面を復元します。
+1. `Command.Quit`、`Ctrl+C`、入力の EOF、または端末 I/O エラーによってループを抜け、アクティブな `AppPlan` のポーリングを停止します。
+2. `model.on_quit()` が実行されます。
+3. `terminal.restore()` が raw モードを解除し、画面を復元します。
+4. 残りの `AppPlan`（保留中の `AppFuture`、`Tick`、`Subscription` ノードを含む）は、ループが戻るときにドロップされます。
 
 ノンブロッキングなバックグラウンド I/O（UI ティックを停止させてはならないネットワークリクエストなど）が必要な場合は、有界チャネル経由で通信する独自のタスクを `core.async.spawn` で実行し、`AppFuture` または `AppStream` アダプタ内で `try_recv()` をポーリングしてください。
 
@@ -173,15 +173,16 @@ fn timer_and_stream<Msg>(
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

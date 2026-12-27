@@ -4,7 +4,7 @@ title: Bàn phím & chuột
 description: "Xử lý đầu vào ở mọi cấp độ — từ khớp mẫu KeyCode đến chuột SGR."
 locale: "vi"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/vi/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Hướng dẫn xử lý bàn phím và chuột SGR trong core.term.event; core-tests/term/event/{keys, types} vẫn chưa được xác minh trong INVENTORY.md."
@@ -92,15 +92,14 @@ if r.contains(column, row) {
 ### Xử lý kéo thả {#drag-handling}
 
 Giữ một cờ `dragging: Bool` trong trạng thái và sử dụng `Drag(button)` khi cờ
-này được bật. Hàm `handle_mouse` của widget `Split` minh họa mẫu này.
+này được bật. `SplitState.handle_mouse` minh họa mẫu này.
 
 ## Sự kiện dán {#paste-events}
 
-Nếu chế độ dán đóng ngoặc (bracketed paste) được bật (mặc định trong khung làm
-việc ứng dụng), toàn bộ nội dung được dán sẽ đến dưới dạng một `Event.Paste(Text)`
-duy nhất — không bao giờ bị xen kẽ với các lần nhấn phím. Điều này rất quan
-trọng đối với lời nhắc nhập mật khẩu và bất kỳ đầu vào nào có thể bị khai thác
-bằng kỹ thuật giả mạo thao tác dán.
+`RawTerminal.set_bracketed_paste(true)` bật/tắt Mode 2004 (`?2004h` / `?2004l`),
+nhưng `Terminal.enter()` không tự động bật Mode 2004 và `InputParser` hiện chỉ
+phát ra `Event.Paste(Text)` khi giải mã các phản hồi bảng nhớ tạm OSC 52 thay
+vì các chuỗi dán đóng ngoặc CSI `200~` / `201~`.
 
 ## Sự kiện tiêu điểm {#focus-events}
 
@@ -113,15 +112,15 @@ Hữu ích cho:
 
 ## Bộ điều phối mặc định {#default-dispatchers}
 
-Các widget có sẵn khả năng xử lý phím sẽ cung cấp `handle_key(ke)` trả về
-`Bool`:
+Các kiểu trạng thái widget tương tác cung cấp các hàm trợ giúp xử lý phím trả
+về `Bool`:
 
-| Widget | Tổ hợp phím |
+| Kiểu trạng thái | Phương thức & tổ hợp phím |
 |---|---|
-| `TextInput` | Kiểu Emacs (xem [tài liệu tham chiếu](../reference/api-widgets.md#textinput)) |
-| `TextArea` | Kiểu Emacs rút gọn + Enter để chèn dòng mới |
-| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace để tìm kiếm |
-| `Split` thông qua `SplitState.handle_resize_key` | Ctrl+Phím mũi tên để đổi kích thước |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Kiểu Emacs (xem [tài liệu tham chiếu](../reference/api-widgets.md#textinput)) |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Kiểu Emacs rút gọn + Enter để chèn dòng mới |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace để tìm kiếm |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Ctrl+Phím mũi tên để đổi kích thước |
 
 Hàm `handle_event` của bạn nên:
 

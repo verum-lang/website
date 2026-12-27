@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Loop accept, ConnectionRunner, PlainHttp1Runner, pengurasan/penghentian dua fase, dan pengikatan SO_REUSEPORT diimplementasikan di core.net.weft.listener; penyajian native penuh dan siklus hidup penghentian memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "0edbf394c64c64dd"
+canonicalSha256: "c03e03229773164a"
 slug: "/id/docs/stdlib/net/weft/listener"
 ---
 
@@ -14,9 +14,10 @@ slug: "/id/docs/stdlib/net/weft/listener"
 
 Listener memiliki siklus hidup bind / accept. Perilaku per koneksi
 dapat dipasang melalui protokol `ConnectionRunner`, sehingga satu
-loop accept yang sama menggerakkan varian TCP polos (`Server<H>`),
-terminasi TLS (`TlsServer<H>`), dan peningkatan teks polos HTTP/2
-(`Http2cRunner`) tanpa kode duplikat.
+loop accept yang sama menggerakkan varian TCP polos (`Server<H>.serve()`),
+terminasi TLS (`Server<H>.serve_tls(tls)` melalui `TlsHttp1Runner<H>`),
+dan teks polos HTTP/2 *prior-knowledge* (`Server<H>.serve_h2c(limits)` melalui
+`Http2cRunner<H>`) tanpa kode duplikat.
 
 Sumber: `core/net/weft/listener.vr`.
 
@@ -41,9 +42,10 @@ fn main() {
 
 | Simbol | Peran | Perilaku utama |
 |---|---|---|
-| `ListenerConfig` | Konfigurasi loop accept & pengurasan | `default()` menyetel maks 10.000 koneksi, masa tenggang pengurasan 30 dtk, batas 100 per IP; pembangun `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
-| `ConnectionRunner` | Protokol per koneksi yang dapat dipasang | `run(&self, stream, peer)` menggerakkan koneksi yang diterima; `refuse_overloaded(&self, stream)` menolak koneksi secara sinkron saat anggaran habis. |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Runner protokol bawaan | HTTP/1.1 polos (mengirim `503` saat kelebihan beban), HTTP/1.1 dengan terminasi TLS, dan peningkatan teks polos HTTP/2 melalui loop accept bersama. |
+| `ListenerConfig` | Konfigurasi loop accept & pengurasan | `default()` menyetel maks 10.000 koneksi, masa tenggang pengurasan 30 dtk, batas 100 per IP; pembangun `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`, `with_io_uring_strategy`. |
+| `ConnectionRunner` | Protokol per koneksi yang dapat dipasang | `run(&self, stream, peer)` menggerakkan koneksi yang diterima; `refuse_overloaded(&self, stream)` menolak koneksi saat anggaran habis. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | Runner protokol bawaan | HTTP/1.1 polos (memunculkan penulis `503` berbatas 1 dtk saat kelebihan beban), HTTP/1.1 dengan terminasi TLS, dan kerangka h2c *prior-knowledge* (saat ini mengembalikan `501 Not Implemented`). |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | Primitif anggaran konkurensi | Penghitung koneksi aktif global dan per-IP dengan pelepasan RAII saat dilepas. |
 
 :::caution{title="Cakupan listener dan penghentian"}
 
@@ -65,12 +67,12 @@ terpisah. Perlakukan API di bawah ini sebagai kontrak yang tunduk pada batasan t
 koneksi HTTP/1 bawaan, masa tenggang pengurasan 30 detik, dan batas per IP sebesar
 100. `max_connections()` membaca batas koneksi yang dikonfigurasi.
 
-Pada `WeftApp`, `with_max_connections(n)` menyetel batas tersebut dan
-`with_connection_config(cfg)` memilih pengaturan per koneksi. Setiap
-pembangun mempertahankan pengaturan lainnya. `listener_config()` meminjam
-konfigurasi listener yang dihasilkan. Pada `ListenerConfig`, `with_drain_grace_ms`,
-`with_reuseport` dan `with_per_ip_max` mengonfigurasi penghentian anggun, berbagi port,
-dan batas per rekan.
+Pada `WeftApp`, `with_max_connections(n)`, `with_connection_config(cfg)`, dan
+`with_listener_config(cfg)` mengonfigurasi anggaran koneksi dan pengaturan per
+koneksi (`listener_config()` meminjam konfigurasi yang dihasilkan). Pada
+`ListenerConfig`, `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`,
+dan `with_io_uring_strategy` mengonfigurasi penghentian anggun, berbagi port,
+batas per rekan, dan pemilihan strategi accept Linux.
 
 ## `ConnectionRunner` — strategi per koneksi yang dapat dipasang {#connectionrunner-pluggable-per-connection-strategy}
 
@@ -99,7 +101,9 @@ Dua pengimplementasi HTTP/1.1 tersedia di pustaka standar:
 - `TlsHttp1Runner<H>` — membungkus aliran dalam TLS sebelum HTTP/1.1,
   secara diam-diam membuang soket kelebihan beban (tidak dapat berbicara plaintext).
 
-Ditambah `Http2cRunner` untuk peningkatan teks polos HTTP/2.
+Ditambah `Http2cRunner<H>` untuk koneksi HTTP/2 teks polos *prior-knowledge*
+(membaca langsung preambel klien HTTP/2 24-byte; saat ini berupa kerangka yang
+membalas `501 Not Implemented` tanpa mengirimkan ke `app`).
 
 ### `PlainHttp1Runner<H>` {#plainhttp1runner}
 
@@ -121,8 +125,11 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run` memanggil `serve_http1` dari `core.net.weft.connection`.
-`refuse_overloaded` menulis respons 503 tetap lalu melepasnya.
+`PlainHttp1Runner<H>` mengimplementasikan `ConnectionRunner`, `Clone`, dan (untuk
+`H: Send + Sync`) `Send` serta `Sync`. `run` memanggil `serve_http1` dari
+`core.net.weft.connection`. `refuse_overloaded` memunculkan tugas terpisah dengan
+batas waktu 1.000 ms untuk menulis respons tetap `503 Service Unavailable` tanpa
+menghambat penerimaan koneksi baru.
 
 ## `accept_loop` — inti bersama untuk setiap varian server Weft {#acceptloop-shared-core-for-every-weft-server-variant}
 
@@ -182,8 +189,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// melihat pembatalan pada titik await berikutnya.
     public fn shutdown(&self)
 
-    /// Jalankan hingga token terpicu atau listener terkuras.
+    /// Jalankan HTTP/1.1 polos hingga token terpicu atau listener terkuras.
     public async fn serve(self) -> Result<(), Text>
+
+    /// Jalankan HTTP/1.1 dengan terminasi TLS menggunakan `TlsHttp1Runner<H>`.
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// Jalankan HTTP/2 teks polos prior-knowledge menggunakan `Http2cRunner<H>`.
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -210,11 +223,10 @@ Tahap 2 — `shutdown()`:
 
 - Memanggil `begin_drain()`.
 - Membatalkan token pembatalan.
-- Handler yang sudah berjalan melihat pembatalan pada titik `.await`
-  berikutnya, dipropagasikan melalui pohon pembatalan nursery milik
-  koneksi.
-- Setelah menunggu selama `drain_grace_ms`, tugas apa pun yang masih berjalan
-  dilepas (nursery-nya menangkap dan mencatat metrik `nursery.leaked_tasks`).
+- Tugas koneksi yang sudah berjalan mengamati pembatalan pada titik `.await`
+  sadar-pembatalan berikutnya melalui token listener yang dikloning.
+- Setelah melakukan polling hingga `drain_grace_ms` (interval 50 ms), `accept_loop`
+  mengembalikan `Result.Ok(())` meskipun tugas koneksi yang terpisah belum keluar.
 
 Kedua fase ini memberi operator pilihan: pengurasan lunak (tidak ada
 koneksi baru, selesaikan yang tersedia) versus penghentian keras (batalkan semuanya
@@ -222,7 +234,8 @@ dengan masa tenggang).
 
 ## Serah terima biru/hijau `SO_REUSEPORT` {#soreuseport-blue-green-handoff}
 
-Ketika `reuseport: true`, pengikatan melewati `bind_reuseport`,
+Ketika dikonfigurasi dengan `.with_reuseport(true)` (`ListenerConfig.reuseport` bersifat
+privat), `ListenerConfig.bind_listener` mengikat melalui `TcpListener.bind_reuseport`,
 yang memungkinkan beberapa proses mengikat port yang sama. Polanya:
 
 1. Proses baru dimulai dengan `reuseport: true`. Baik proses lama maupun baru
@@ -243,8 +256,7 @@ untuk QUIC ini belum diimplementasikan.
 Masa hidup koneksi dibatasi oleh:
 
 - token pembatalan tingkat listener (`shutdown()`),
-- `idle_timeout` per koneksi yang ditegakkan oleh nursery milik koneksi
-  sendiri,
+- `ConnectionConfig.idle_deadline_ms` per koneksi yang ditegakkan oleh `read_until` di dalam `serve_http1`,
 - `TimeoutLayer.ms(N)` per permintaan,
 - galat tingkat protokol (RST, GOAWAY).
 

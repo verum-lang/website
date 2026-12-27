@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity y TimeoutLayer están implementados en core.net.weft.{service, timeout}; no existe una fila dedicada por submódulo en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/es/docs/stdlib/net/weft/service"
 ---
 
@@ -115,7 +115,7 @@ implement<S> ServiceBuilder<S> {
 
 Reglas clave de composición:
 
-- **`ServiceBuilder.layer` toma prestado `&L`**: pase `&layer` en lugar de mover `layer` por valor. Si una `Layer` personalizada devuelve un envoltorio que toma prestado `&self`, quien llama debe mantener esa capa viva durante todo el tiempo de vida del servicio construido. Las capas estándar de Weft (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) clonan manejadores internos `Shared<...>` dentro de `wrap(&self, inner)` para que sus manejadores envueltos sean propios y `'static`.
+- **`ServiceBuilder.layer` toma prestado `&L`**: pase `&layer` en lugar de mover `layer` por valor. Si una `Layer` personalizada devuelve un envoltorio que toma prestado `&self`, quien llama debe mantener esa capa viva durante todo el tiempo de vida del servicio construido. Las capas estándar producen envoltorios propios `'static`: las capas con estado (`RateLimitLayer`, `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, además de `CircuitBreakerLayer` y `RetryLayer` en `core.net.proxy`) clonan manejadores internos `Shared<...>` (clonando `RetryLayer` su presupuesto opcional de reintentos cuando está configurado), mientras que `TimeoutLayer` copia su `Duration` y envuelve `inner` en `Shared.new(inner)` dentro de `wrap`.
 - **Envoltura de dentro hacia fuera**: `.layer(&a).layer(&b)` envuelve `inner` primero con `a` y luego envuelve ese resultado con `b`, por lo que `b` se ejecuta primero en las solicitudes entrantes y `a` se ejecuta más cerca del manejador más interno.
 - **`Identity.new()`**: deja pasar el servicio interno sin cambios, útil para pilas condicionales de middleware.
 
@@ -185,7 +185,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## Plazos límite por solicitud (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` y
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)` y
 `TimeoutLayer.new(duration)` envuelven cualquier `Handler` en `TimeoutHandler<H>`
 (almacenando el manejador interno en `Shared<H>`).
 

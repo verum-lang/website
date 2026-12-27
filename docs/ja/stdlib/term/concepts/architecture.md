@@ -4,7 +4,7 @@ title: "アーキテクチャ"
 description: "Verum TUI フレームワークの 7 層アーキテクチャと、その構成理由。"
 locale: "ja"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "73d53827e4a3b908"
+canonicalSha256: "e5079003ea152a50"
 slug: "/ja/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term のアーキテクチャ概念ガイドです。モジュールごとの適合性は core.term リファレンスページで追跡されています。"
@@ -71,7 +71,7 @@ fn main() {
 ## 設計原則 {#design-principles}
 
 1. **魔法よりも具象化。** 副作用はランタイムが解釈する値（`Command`、`Subscription`）として表現され、`update` は純粋なまま保たれます。
-2. **言語機能をそのまま使う。** フレームワークは `core.async`（チャネル、spawn、タイマー、キャンセル）と `core.sync`（アトミック、futex）を利用する側であり、独自に再実装しません。
+2. **言語機能をそのまま使う。** フレームワークは独立したランタイムや `core.sync` プリミティブを持ち込むことなく、`core.time.Instant` タイマーと合わせて `core.async` の `Poll`、`Context`、`noop_context`、`Stream`、`StreamNext`、`AsyncIterator` プロトコルの上に直接構築されています。
 3. **一枚岩ではなく合成可能。** ウィジェットは `render` メソッドを持つ通常の型であり、レイアウトは `Rect` と子要素の制約またはトラックから `List<Rect>`（`GridLayout` では `List<List<Rect>>`）を計算する純粋関数です。
 4. **継承よりもプロトコル。** `Widget`、`StatefulWidget`、`Styled`、`Shape` は小さなプロトコルであり、深いクラス階層の代わりに合成を用います。
 5. **常に実用水準の Unicode 対応。** カーソル移動と表示幅の単位は UTF-8 バイトではなく、全体を通して書記素クラスタです。
@@ -147,12 +147,12 @@ fn main() {
 
 モジュール: `core.term.widget`
 
-すべてのウィジェットは `Widget`（状態なし — `render(&self, area: Rect, buf: &mut Buffer)`）または `StatefulWidget`（関連型 `type State` と `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）のいずれかを実装します。ライブラリには 19 種類の組み込みウィジェットが含まれます。一覧は [ウィジェットカタログ](../widgets/overview.md) を参照してください。
+19 種類の組み込みウィジェットのうち 18 種類は `Widget`（状態なし — `render(&self, area: Rect, buf: &mut Buffer)`）または `StatefulWidget`（関連型 `type State` と `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`）のいずれかを実装し、`TermSplit`（`core.term.widget.split`）は `layout(...)` と `render_divider(...)` を直接公開しています。一覧は [ウィジェットカタログ](../widgets/overview.md) を参照してください。
 
 ## レイヤー 6 — アプリケーションフレームワーク {#layer-6-app-framework}
 
 モジュール: `core.term.app`
 
-Elm アーキテクチャに基づきます。`Model`（`type Msg`、`update(&mut self, msg) -> Command<Self.Msg>`、`view(&self, frame: &mut Frame)`、および任意のデフォルトメソッド `init`、`handle_event`、`subscriptions`、`on_quit`）を `run` または `run_async` で駆動します。ランタイムは `Command` と `Subscription` を値として解釈し、`update` を純粋に保ちつつ構造化キャンセル付きの非同期ランタイム上で副作用を実行します。`core.term.app` は対話プロンプト（`confirm`、`select`、`input`、`multi_select`、`password`）と OSC 133 セマンティックゾーン（`SemanticZone`、`write_semantic_zone`）も提供します。
+Elm アーキテクチャに基づきます。`Model`（`type Msg`、`update(&mut self, msg) -> Command<Self.Msg>`、`view(&self, frame: &mut Frame)`、および任意のデフォルトメソッド `init`、`handle_event`、`subscriptions`、`on_quit`）を `run` または `run_async` で駆動します。ランタイムは `Command` と `Subscription` を値として解釈し、`update` を純粋に保ちつつ、アクティブな `AppPlan` ノードを UI ループ上で `noop_context()` により協調的にステップ実行します。`core.term.app` は対話プロンプト（`confirm`、`select`、`input`、`multi_select`、`password`）と OSC 133 セマンティックゾーン（`SemanticZone`、`write_semantic_zone`）も提供します。
 
 詳細は [Verum における Elm パターン](./elm-pattern.md) を参照してください。

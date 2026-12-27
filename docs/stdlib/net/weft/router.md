@@ -27,7 +27,7 @@ fn main() {
 
 ## Path patterns and precedence
 
-| Segment syntax | Matches | Representation |
+| Segment syntax | Matches | Internal representation (private `Segment`) |
 | --- | --- | --- |
 | `/literal` | Exact literal segment `"literal"` | `Segment.Static(Text)` |
 | `/:name` | Any single non-empty segment, stored in `req.path_params["name"]` | `Segment.Param(Text)` |
@@ -57,15 +57,19 @@ fn build_routes() -> Router {
 
 ```verum
 implement Router {
-    public fn route<H: Handler>(
+    public fn new() -> Router;
+
+    public fn route<H: Handler + 'static>(
         mut self, pattern: Text, method: Method, handler: H,
     ) -> Router;
 
-    public fn get<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn post<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn put<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn delete<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn patch<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn get<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn post<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn put<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn delete<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn patch<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+
+    public async fn dispatch(&self, mut req: WeftRequest) -> Result<Response, WeftError>;
 }
 ```
 
@@ -111,7 +115,7 @@ fn build_versioned_api() -> Router {
 ## Fallback handlers (`.fallback()`)
 
 ```verum
-public fn fallback<H: Handler>(mut self, handler: H) -> Router;
+public fn fallback<H: Handler + 'static>(mut self, handler: H) -> Router;
 ```
 
 Registers a catch-all handler invoked when neither the main tree nor any nested router matches. Without a fallback, unmatched requests return `WeftError.RouteNotFound`.
@@ -153,7 +157,7 @@ mount core.net.weft.service.{ServiceBuilder};
 mount core.net.weft.spiffe.{SpiffeAuthLayer};
 mount core.net.weft.tracing.{TracingLayer};
 
-fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider>(bundles: P) {
+fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider + Send + Sync + 'static>(bundles: P) {
     let auth = SpiffeAuthLayer.jwt(bundles);
 
     // Wrap the admin handler directly, then mount it inside an admin Router.

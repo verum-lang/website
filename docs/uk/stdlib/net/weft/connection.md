@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, декодування вхідних чанків, дедлайни та перехоплення скасування реалізовані в core.net.weft.connection; у INVENTORY.md немає окремого рядка відповідності для цього підмодуля."
 locale: "uk"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/uk/docs/stdlib/net/weft/connection"
 ---
 
@@ -43,20 +43,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Обмеження та дедлайни з'єднання | `default()` встановлює макс. запит 1 МіБ, буфер читання 16 КіБ, увімкнений keep-alive, дедлайни 5 с на заголовки / 30 с на тіло / 60 с на простій; `with_pool` і `with_arena_pool` вмикають пуловані слаби/арени. |
 | `serve_http1<T, S>(...)` | Цикл конвеєра keep-alive HTTP/1.1 | Перевіряє `CancellationToken` і прапорець `draining` слухача на кожній ітерації, забезпечує дедлайни фаз, проставляє `x-weft-submitted-at` і викликає `Handler`. |
-| `ConnError` | Типізований АТД помилок з'єднання | Розрізняє `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), некоректний дротовий синтаксис (`400`) і транспортні помилки вводу-виведення. |
+| `ConnError` | Типізований АТД помилок з'єднання | Розрізняє `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), некоректний дротовий синтаксис (`Parse`) і транспортні помилки вводу-виведення; реалізує `Display`, `Debug`, `PartialEq`, `Eq`. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // типово 1 МіБ
-    read_buffer_capacity: Int,              // типово 16 КіБ
-    keep_alive: Bool,                       // типово true
-    header_deadline_ms: Int,                // типово 5_000 (0 вимикає)
-    body_deadline_ms: Int,                  // типово 30_000 (0 вимикає)
-    idle_deadline_ms: Int,                  // типово 60_000 (0 вимикає)
-    pool: Maybe<Shared<BufferPool>>,        // типово Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // типово Maybe.None
+    public max_request_size: Int,           // типово 1 МіБ
+    public read_buffer_capacity: Int,       // типово 16 КіБ
+    public keep_alive: Bool,                // типово true
+    public header_deadline_ms: Int,         // типово 5_000 (0 вимикає)
+    public body_deadline_ms: Int,           // типово 30_000 (0 вимикає)
+    public idle_deadline_ms: Int,           // типово 60_000 (0 вимикає)
+    pool: Maybe<Shared<BufferPool>>,        // приватне; типово Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // приватне; типово Maybe.None
 };
 
 implement ConnectionConfig {
@@ -78,10 +78,13 @@ implement ConnectionConfig {
 }
 ```
 
-Перевизначення на рівні слухача надходять через `ListenerConfig.connection`.
-Увімкнення `with_pool` орендує один слот `BufferHandle` на повідомлення та
-віддзеркалює вхідні читання в цей фрагмент пам'яті; увімкнення `with_arena_pool`
-орендує `ArenaLease` на кожен запит, арена якого скидається при звільненні.
+`ConnectionConfig` реалізує `Clone`. Перевизначення на рівні застосунку
+надходять через `WeftApp.with_connection_config(cfg)` (`ListenerConfig.connection`
+є приватним, а `ListenerConfig.with_connection_config` має видимість
+`public(in core.net.weft)`). Увімкнення `with_pool` орендує один слот
+`BufferHandle` на повідомлення та віддзеркалює вхідні читання в цей фрагмент
+пам'яті; увімкнення `with_arena_pool` орендує `ArenaLease` на кожен запит,
+арена якого скидається при звільненні.
 
 ## `serve_http1` — точка входу конвеєра {#servehttp1-the-pipeline-entry-point}
 
@@ -110,9 +113,10 @@ HTTP/1.1 позичає цей обробник на кожен запит.
    дедлайном фази (`header_deadline_ms` на першому запиті; `idle_deadline_ms`
    до першого байта наступних keep-alive-запитів із перемиканням на
    `header_deadline_ms` після першого байта) та передає їх у `HttpParser` для отримання
-   `ParseProgress.Done { consumed, body_len, body_start }` або `ParseProgress.Error`.
-   Перевищення `max_request_size` повертає `413` (`ConnError.TooLarge`); сплив
-   дедлайну повертає `408` (`ConnError.ReadTimeout`).
+   `ParseProgress.Done { consumed, body_len, body_start }` або `ParseProgress.Error`
+   (помилки розбору заголовків повертають `ConnError.Parse(e)` напряму без запису
+   відповіді `400`). Перевищення `max_request_size` повертає `413` (`ConnError.TooLarge`);
+   сплив дедлайну повертає `408` (`ConnError.ReadTimeout`).
 4. **Штамп часу перебування** — фіксує `x-weft-submitted-at` (мс), щоб
    шар допуску CoDel міг обчислити час у черзі нижче за потоком.
    Будь-яке значення, надане клієнтом, зберігається як
@@ -131,8 +135,8 @@ HTTP/1.1 позичає цей обробник на кожен запит.
 8. **Запис відповіді** — серіалізує фрейм відповіді у `List<Byte>` і надсилає
    його через `stream.write_frame(out).await`. Помилки вводу-виведення повертають
    `Result.Err(ConnError.IoFailed(e))`.
-9. **Продовження або повернення** — `KeepAlive.Continue` зберігає з'єднання;
-   `KeepAlive.Close` чисто завершує цикл із `Result.Ok(())`.
+9. **Продовження або повернення** — внутрішнє рішення про keep-alive або
+   продовжує цикл до наступного запиту, або чисто завершується з `Result.Ok(())`.
 
 ## `ConnError` — типізовані помилки циклу з'єднання {#connerror-typed-connection-loop-errors}
 
@@ -141,14 +145,15 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // типізована помилка, а не Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // захист від slowloris
     | HandlerError(WeftError);
 ```
 
-Вони ніколи не потрапляють до клієнта у вигляді дротових байтів — це внутрішні
+`ConnError` реалізує `Display`, `Debug`, `PartialEq` та `Eq`. Ці варіанти
+ніколи не потрапляють до клієнта у вигляді дротових байтів — це внутрішні
 класифікації для журналювання та метрик. Дротову відповідь уже
 було записано (або не вдалося записати) на момент, коли помилка
 спливає нагору.

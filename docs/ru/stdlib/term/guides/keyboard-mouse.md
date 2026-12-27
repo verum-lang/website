@@ -4,7 +4,7 @@ title: Клавиатура и мышь
 description: Обработка ввода на всех уровнях — от сопоставления KeyCode до событий мыши SGR.
 locale: "ru"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/ru/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Руководство по обработке клавиатуры и SGR-событий мыши в core.term.event; core-tests/term/event/{keys, types} остаются непроверенными в INVENTORY.md."
@@ -86,11 +86,11 @@ if r.contains(column, row) {
 
 ### Обработка перетаскивания {#drag-handling}
 
-Храните в состоянии флаг `dragging: Bool` и обрабатывайте `Drag(button)`, пока он установлен. Метод `handle_mouse` виджета `Split` демонстрирует этот паттерн.
+Храните в состоянии флаг `dragging: Bool` и обрабатывайте `Drag(button)`, пока он установлен. `SplitState.handle_mouse` демонстрирует этот паттерн.
 
 ## События вставки {#paste-events}
 
-Если включена вставка в скобках (bracketed paste, по умолчанию активна во фреймворке приложений), весь вставленный фрагмент приходит единым событием `Event.Paste(Text)` и никогда не перемешивается с нажатиями клавиш. Это важно для полей ввода пароля и любого ввода, уязвимого к подмене нажатий при вставке.
+`RawTerminal.set_bracketed_paste(true)` переключает режим 2004 (`?2004h` / `?2004l`), но `Terminal.enter()` не включает режим 2004 автоматически, а `InputParser` сейчас порождает `Event.Paste(Text)` только при декодировании ответов буфера обмена OSC 52, а не последовательностей вставки в скобках CSI `200~` / `201~`.
 
 ## События фокуса {#focus-events}
 
@@ -102,14 +102,14 @@ if r.contains(column, row) {
 
 ## Диспетчеры по умолчанию {#default-dispatchers}
 
-Виджеты со встроенной обработкой клавиатуры предоставляют метод `handle_key(ke)`, возвращающий `Bool`:
+Типы состояния интерактивных виджетов предоставляют вспомогательные методы обработки клавиш, возвращающие `Bool`:
 
-| Виджет | Привязки |
+| Тип состояния | Метод и привязки |
 |---|---|
-| `TextInput` | в стиле Emacs (см. [справочник](../reference/api-widgets.md#textinput)) |
-| `TextArea` | облегчённый Emacs + Enter вставляет перевод строки |
-| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace для поиска |
-| `Split` через `SplitState.handle_resize_key` | изменение размера по Ctrl+Стрелка |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — в стиле Emacs (см. [справочник](../reference/api-widgets.md#textinput)) |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — облегчённый Emacs + Enter вставляет перевод строки |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace для поиска |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — изменение размера по Ctrl+Стрелка |
 
 Ваш `handle_event` должен:
 

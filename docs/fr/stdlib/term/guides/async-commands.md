@@ -4,7 +4,7 @@ title: Commandes asynchrones et abonnements
 description: "Les effets de bord à la manière de Verum — réifiés, annulables, asynchrones."
 locale: "fr"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/fr/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Guide sur Command et Subscription dans core.term.app ; core-tests/term/app/command est stable, tandis que les abonnements et l'exécution complète de la boucle d'événements restent non vérifiés dans INVENTORY.md."
@@ -51,7 +51,7 @@ fn main() {
 | Recevoir depuis un `Heap<dyn AppStream<Msg>>` possédé | `sub_from_stream(stream)` |
 | Quitter | `quit()` |
 
-La boucle d'application (`core.term.app.run_loop`) exécute les commandes et les abonnements de manière coopérative dans une unique file `AppPlan` interrogée avec `noop_context()` à chaque trame (jusqu'à 64 pas par plan et par tick). Lorsque le modèle émet `Command.Quit` ou que l'utilisateur appuie sur `Ctrl+C`, la boucle se termine, libère les plans actifs restants, invoque `model.on_quit()` et restaure le terminal.
+La boucle d'application (`run` et `run_async` dans `core.term.app`) exécute les commandes et les abonnements de manière coopérative dans une unique file `AppPlan` interrogée avec `noop_context()` à chaque trame (jusqu'à 64 pas par plan et par tick). Lorsque le modèle émet `Command.Quit` ou que l'utilisateur appuie sur `Ctrl+C`, la boucle se termine et cesse d'interroger les plans actifs, invoque `model.on_quit()`, restaure le terminal et libère les `AppPlan` restants lorsque la boucle retourne.
 
 ## Exemple : récupérer des données {#example-fetch-data}
 
@@ -65,7 +65,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -153,12 +153,12 @@ Les deux sont avancés de manière coopérative dans la file `AppPlan` active à
 
 ## Annulation et arrêt {#cancellation}
 
-Parce que `run_loop` possède directement chaque `AppPlan` actif dans la boucle d'interface (sans lancer de tâches d'arrière-plan détachées ni de canal MPSC), l'arrêt est déterministe :
+Parce que `run` / `run_async` possèdent directement chaque `AppPlan` actif dans la boucle d'interface (sans lancer de tâches d'arrière-plan détachées ni de canal MPSC), l'arrêt est déterministe :
 
-1. `Command.Quit`, `Ctrl+C`, une fin de fichier en entrée (EOF) ou une erreur d'E/S du terminal provoque la sortie de la boucle.
-2. Les `AppPlan` en attente — y compris les nœuds `AppFuture`, `Tick` et `Subscription` actifs — cessent d'être interrogés et sont libérés lorsque `run_loop` retourne.
-3. `model.on_quit()` s'exécute.
-4. `terminal.restore()` quitte le mode brut et restaure l'écran.
+1. `Command.Quit`, `Ctrl+C`, une fin de fichier en entrée (EOF) ou une erreur d'E/S du terminal provoque la sortie de la boucle et cesse d'interroger les `AppPlan` actifs.
+2. `model.on_quit()` s'exécute.
+3. `terminal.restore()` quitte le mode brut et restaure l'écran.
+4. Les `AppPlan` restants — y compris les nœuds `AppFuture`, `Tick` et `Subscription` en attente — sont libérés lorsque la boucle retourne.
 
 Si vous avez besoin d'E/S non bloquantes en arrière-plan (telles que des requêtes réseau qui ne doivent pas bloquer le tick d'interface), exécutez votre propre tâche avec `core.async.spawn` communiquant via un canal borné et interrogez `try_recv()` à l'intérieur d'un adaptateur `AppFuture` ou `AppStream`.
 
@@ -176,15 +176,16 @@ Comme `Command` est une *valeur*, et non un effet, vous pouvez l'inspecter :
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

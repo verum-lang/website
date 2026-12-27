@@ -4,7 +4,7 @@ title: Rendu
 description: "Cellules, tampons, calcul de différences, sortie synchronisée — comment une trame devient des octets pour le terminal."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/fr/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Guide conceptuel de core.term.render ; core-tests/term/render/{diff, graphics, viewport} restent non vérifiés dans INVENTORY.md."
@@ -100,7 +100,7 @@ ESC [ ? 2026 l   (fin)
 
 Les terminaux compatibles mettent en tampon l'intégralité de la séquence et soit valident de manière atomique,
 soit restent sur l'ancienne trame — sans déchirement. Les terminaux incompatibles ignorent la
-requête DECRQM et affichent comme si elle n'existait pas.
+séquence de mode privé DECSET/DECRST (`?2026h` / `?2026l`) et affichent comme si elle n'existait pas.
 
 ## Largeurs de cellules (Unicode) {#cell-widths-unicode}
 
@@ -122,15 +122,18 @@ moteur de rendu par diff n'émette pas un demi-glyphe parasite.
 ## Modes de fenêtre d'affichage {#viewport-modes}
 
 ```verum
+// Réexporté par `core.term.render` sous le nom `Viewport` (alias de `RenderViewport`)
 public type Viewport is
     | Fullscreen                       // prend le contrôle de tout le terminal
-    | Inline { height: Int }           // dernières `height` lignes, historique au-dessus
-    | Fixed { area: Rect };            // rectangle explicite, pour l'intégration
+    | Inline { public height: Int }    // dernières `height` lignes, historique au-dessus
+    | Fixed { public area: Rect };     // rectangle explicite, pour l'intégration
 ```
 
-`Fullscreen` bascule vers l'écran alternatif ; `Inline` ne le fait pas. Une TUI en ligne
-est un citoyen de première classe : la sortie au-dessus de la fenêtre d'affichage reste dans l'historique de défilement
-après la sortie.
+`core.term.render.viewport` définit `Viewport` (`RenderViewport`) pour modéliser
+la géométrie de rendu en plein écran, en ligne et en zone fixe. Actuellement,
+`Terminal.new()` initialise toujours `Fullscreen` et `Terminal.enter()` bascule
+systématiquement vers l'écran alternatif ; les sessions en ligne et en zone fixe
+doivent être gérées directement via `RawTerminal` et `Buffer` / `flush_diff`.
 
 ## Protocoles graphiques {#graphics-protocols}
 

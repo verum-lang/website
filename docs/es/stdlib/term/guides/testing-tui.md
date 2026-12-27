@@ -4,7 +4,7 @@ title: Pruebas de aplicaciones TUI
 description: Pruebas unitarias para update, pruebas de instantáneas para view y pruebas de integración con un terminal virtual.
 locale: "es"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "550c9486bc1b638d"
+canonicalSha256: "a8f02f15a4983446"
 slug: "/es/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Guía para probar modelos de core.term e instantáneas de Buffer; core-tests/term/app/command es stable y core-tests/term/app/accessibility es complete, mientras que las suites de renderizado de Capa 3 y del bucle completo de aplicación siguen unverified en INVENTORY.md."
@@ -52,7 +52,9 @@ como `DataModel` se detallan aquí para que cada bloque de prueba en esta págin
 sea autocontenido:
 
 ```verum
-mount core.term.app.command.Command;
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
+mount core.term.app.command.{AppFuture, Command, none, task};
 mount core.term.event.{Event, KeyCode};
 mount core.term.layout.Rect;
 mount core.term.render.Buffer;
@@ -66,16 +68,16 @@ type CounterModel is { count: Int };
 implement CounterModel {
     public fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
-            Msg.Increment => { self.count += 1; Command.none() }
-            Msg.Decrement => { self.count -= 1; Command.none() }
-            Msg.Load      => Command.none(),
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+            Msg.Load      => none(),
         }
     }
 
     public fn handle_event(&self, ev: Event) -> Maybe<Msg> {
         match ev {
-            Event.Key(k) if k.code is KeyCode.Up   => Maybe.Some(Msg.Increment),
-            Event.Key(k) if k.code is KeyCode.Down => Maybe.Some(Msg.Decrement),
+            Event.Key(k) if k.code() is KeyCode.Up   => Maybe.Some(Msg.Increment),
+            Event.Key(k) if k.code() is KeyCode.Down => Maybe.Some(Msg.Decrement),
             _ => Maybe.None,
         }
     }
@@ -87,11 +89,29 @@ implement CounterModel {
     }
 }
 
+type LoadRowsTask is ();
+
+implement AppFuture<Msg> for LoadRowsTask {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
+        Poll.Ready(Msg.Increment)
+    }
+}
+
 type DataModel is { rows: List<Text>, loading: Bool };
 
 implement DataModel {
     public fn default() -> DataModel {
         DataModel { rows: [], loading: false }
+    }
+
+    public fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Load => {
+                self.loading = true;
+                task(LoadRowsTask)
+            }
+            _ => none(),
+        }
     }
 }
 
@@ -134,8 +154,8 @@ fn counter_renders_expected_frame() {
     m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
 
     let lines = buf.to_lines();
-    assert_eq(lines[0], "╭─ Counter: 7 ──────────────╮");
-    assert_eq(lines[2], "│ ↑ increment · ↓ decrement │");
+    assert_eq(lines[0], "╭ Counter: 7 ────────────────╮");
+    assert_eq(lines[1], "│ ↑ increment · ↓ decrement  │");
 }
 ```
 
@@ -180,7 +200,7 @@ fn key_event_updates_and_renders_buffer() {
 
     let mut buf = Buffer.new(30, 5);
     m.widget().render(Rect.new(0, 0, 30, 5), &mut buf);
-    assert_eq(buf.to_lines()[0], "╭─ Counter: 1 ──────────────╮");
+    assert_eq(buf.to_lines()[0], "╭ Counter: 1 ────────────────╮");
 }
 ```
 

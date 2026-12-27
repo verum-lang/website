@@ -4,7 +4,7 @@ title: "ハンドラと FromRequest エクストラクタ"
 description: "WeftRequest、Handler、Middleware、Next、catch_panic、FromRequest、および PathParam<T>、QueryParam<T>、BodyBytes、BodyText、Json<T> などの組み込みエクストラクタ。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "11c1e43651d6205b"
+canonicalSha256: "e77f3b36162f003e"
 slug: "/ja/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest、Handler、Middleware、アフィン型 Next、catch_panic、FromRequest、および Json<T> エクストラクタは core.net.weft.{handler, json_extractor} に実装されており、INVENTORY.md にはサブモジュールごとの個別の適合性行はありません。"
@@ -77,7 +77,7 @@ implement WeftRequest {
     public fn body_text(&self) -> Text                            // UTF-8 lossy
     public fn body_bytes(&self) -> &[Byte]
     public fn content_type(&self) -> Maybe<&Text>
-    public fn to_http_request(&self, url: Text) -> HttpRequest    // プロキシ用
+    public fn to_http_request(&self, url: Text) -> core.net.http.Request // プロキシ用
 }
 ```
 
@@ -270,7 +270,7 @@ implement JsonDeserialize<Label> for Label {
 
 #### `JsonExtractError` — 型付き拒否エラー {#jsonextracterror-typed-rejection}
 
-`JsonExtractError` バリアントのペイロードフィールドはすべて `public` であるため、外部の呼び出し元は直接パターンマッチして診断情報を検査できます：
+`JsonExtractError` バリアントのペイロードフィールドはすべて `public` であるため、外部の呼び出し元は直接パターンマッチして診断情報を検査できます。`JsonExtractError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装しています：
 
 ```verum
 public type JsonExtractError is
@@ -284,6 +284,7 @@ public type JsonExtractError is
 ```
 
 ```verum
+mount core.net.weft.handler.WeftRequest;
 mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
 
 fn describe_rejection(req: &WeftRequest) -> Text {

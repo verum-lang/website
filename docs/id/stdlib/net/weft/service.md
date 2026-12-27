@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity, dan TimeoutLayer telah diimplementasikan di core.net.weft.{service, timeout}; belum ada baris kesesuaian khusus per submodul di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/id/docs/stdlib/net/weft/service"
 ---
 
@@ -115,7 +115,7 @@ implement<S> ServiceBuilder<S> {
 
 Aturan komposisi kunci:
 
-- **`ServiceBuilder.layer` meminjam `&L`**: teruskan `&layer` alih-alih memindahkan `layer` berdasarkan nilai. Jika `Layer` kustom mengembalikan pembungkus yang meminjam `&self`, pemanggil harus menjaga lapisan tersebut tetap hidup selama masa hidup layanan yang dibangun. Lapisan standar Weft (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) mengklon pegangan `Shared<...>` internal di dalam `wrap(&self, inner)` sehingga handler terbungkusnya dimiliki dan `'static`.
+- **`ServiceBuilder.layer` meminjam `&L`**: teruskan `&layer` alih-alih memindahkan `layer` berdasarkan nilai. Jika `Layer` kustom mengembalikan pembungkus yang meminjam `&self`, pemanggil harus menjaga lapisan tersebut tetap hidup selama masa hidup layanan yang dibangun. Lapisan standar menghasilkan pembungkus `'static` yang dimiliki: lapisan berkeadaan (`RateLimitLayer`, `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, serta `CircuitBreakerLayer` dan `RetryLayer` di `core.net.proxy`) mengklon pegangan `Shared<...>` internal (dengan `RetryLayer` mengklon anggaran percobaan ulang opsionalnya saat dikonfigurasi), sementara `TimeoutLayer` menyalin `Duration`-nya dan membungkus `inner` dalam `Shared.new(inner)` di dalam `wrap`.
 - **Pembungkusan dari dalam ke luar**: `.layer(&a).layer(&b)` membungkus `inner` dengan `a` terlebih dahulu lalu membungkus hasil tersebut dengan `b`, sehingga `b` berjalan lebih dulu pada permintaan masuk dan `a` berjalan lebih dekat ke handler terdalam.
 - **`Identity.new()`**: meneruskan layanan dalam tanpa perubahan, berguna untuk tumpukan middleware bersyarat.
 
@@ -185,7 +185,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## Tenggat waktu per permintaan (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)`, dan
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)`, dan
 `TimeoutLayer.new(duration)` membungkus `Handler` mana pun dalam
 `TimeoutHandler<H>` (menyimpan handler dalam di `Shared<H>`).
 

@@ -4,7 +4,7 @@ title: Architettura
 description: L'architettura a sette livelli del framework TUI di Verum e il perché di questa organizzazione.
 locale: "it"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "73d53827e4a3b908"
+canonicalSha256: "e5079003ea152a50"
 slug: "/it/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Guida concettuale all'architettura di core.term; la conformità per modulo è tracciata nelle pagine di riferimento di core.term."
@@ -73,7 +73,7 @@ fn main() {
 ## Principi di progettazione {#design-principles}
 
 1. **Reificazione invece di magia.** Gli effetti collaterali sono valori (`Command`, `Subscription`) interpretati dal runtime — `update` rimane puro.
-2. **Usare il linguaggio.** Il framework è un utilizzatore di `core.async` (canali, spawn, timer, cancellazione) e `core.sync` (atomiche, futex), non una reimplementazione.
+2. **Usare il linguaggio.** Il framework si basa direttamente sui protocolli `Poll`, `Context`, `noop_context`, `Stream`, `StreamNext` e `AsyncIterator` di `core.async` insieme ai timer `core.time.Instant` — senza introdurre un runtime separato né primitive di `core.sync`.
 3. **Componibile, non monolitico.** I widget sono tipi semplici con un metodo `render`; i layout sono funzioni pure che mappano un `Rect` e vincoli o tracce figlio in `List<Rect>` (o `List<List<Rect>>` per `GridLayout`).
 4. **Protocolli invece di ereditarietà.** `Widget`, `StatefulWidget`, `Styled`, `Shape` sono piccoli protocolli; la composizione sostituisce le gerarchie profonde di classi.
 5. **Unicode di livello industriale, sempre.** I cluster di grafemi sono ovunque l'unità di navigazione del cursore e di larghezza di visualizzazione, non i byte UTF-8.
@@ -179,11 +179,12 @@ motore le abbia calcolate.
 
 Modulo: `core.term.widget`
 
-Ogni widget implementa `Widget` (senza stato —
+Diciotto dei diciannove widget integrati implementano `Widget` (senza stato —
 `render(&self, area: Rect, buf: &mut Buffer)`) oppure `StatefulWidget` (con un
 `type State` associato e
-`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). La
-libreria include 19 widget integrati; si veda l'[indice dei widget](../widgets/overview.md)
+`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`), mentre
+`TermSplit` (`core.term.widget.split`) espone direttamente `layout(...)` e
+`render_divider(...)`. Si veda l'[indice dei widget](../widgets/overview.md)
 per l'elenco completo.
 
 ## Livello 6 — Framework applicativo {#layer-6-app-framework}
@@ -194,8 +195,8 @@ L'architettura Elm: `Model` (`type Msg`, `update(&mut self, msg) -> Command<Self
 `view(&self, frame: &mut Frame)`, più i metodi predefiniti opzionali `init`,
 `handle_event`, `subscriptions` e `on_quit`), guidato da `run` o
 `run_async`. Il runtime interpreta `Command` e `Subscription` come valori —
-`update` rimane puro mentre gli effetti collaterali vengono eseguiti sul runtime asincrono con
-cancellazione strutturata. `core.term.app` fornisce anche prompt interattivi
+`update` rimane puro mentre i nodi `AppPlan` attivi avanzano cooperativamente sul ciclo
+UI tramite `noop_context()`. `core.term.app` fornisce anche prompt interattivi
 (`confirm`, `select`, `input`, `multi_select`, `password`) e zone semantiche OSC 133
 (`SemanticZone`, `write_semantic_zone`).
 

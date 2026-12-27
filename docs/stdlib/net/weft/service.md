@@ -103,7 +103,7 @@ implement<S> ServiceBuilder<S> {
 
 Key composition rules:
 
-- **`ServiceBuilder.layer` borrows `&L`**: pass `&layer` rather than moving `layer` by value. If a custom `Layer` returns a wrapper borrowing `&self`, the caller must keep that layer alive for the lifetime of the built service. Standard Weft layers (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) clone internal `Shared<...>` handles inside `wrap(&self, inner)` so their wrapped handlers are owned and `'static`.
+- **`ServiceBuilder.layer` borrows `&L`**: pass `&layer` rather than moving `layer` by value. If a custom `Layer` returns a wrapper borrowing `&self`, the caller must keep that layer alive for the lifetime of the built service. Standard layers produce owned `'static` wrappers: stateful layers (`RateLimitLayer`, `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, plus `CircuitBreakerLayer` and `RetryLayer` in `core.net.proxy`) clone internal `Shared<...>` handles (with `RetryLayer` cloning its optional retry budget when configured), while `TimeoutLayer` copies its `Duration` and wraps `inner` in `Shared.new(inner)` inside `wrap`.
 - **Inside-out wrapping**: `.layer(&a).layer(&b)` wraps `inner` with `a` first and wraps that result with `b`, so `b` executes first on inbound requests and `a` runs closer to the innermost handler.
 - **`Identity.new()`**: passes the inner service through unchanged, useful for conditional middleware stacks.
 
@@ -172,7 +172,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## Per-request deadlines (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)`, and `TimeoutLayer.new(duration)` wrap any `Handler` in `TimeoutHandler<H>` (storing the inner handler in `Shared<H>`).
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)`, and `TimeoutLayer.new(duration)` wrap any `Handler` in `TimeoutHandler<H>` (storing the inner handler in `Shared<H>`).
 
 - Each request receives a fresh deadline; non-positive durations immediately return `WeftError.Timeout` before dispatching. Positive durations round up to the next whole millisecond when needed.
 - A handler returning `WeftError` (such as `WeftError.BadRequest`) preserves its error through `IntoResponse.into_route_result`. A custom error renders via its `IntoResponse` implementation (for example, keeping HTTP 422). An expired deadline returns `WeftError.Timeout` (HTTP 504).

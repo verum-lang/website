@@ -6,7 +6,7 @@ status: unverified
 status_detail: "基数木ルーティング、ネスト、およびフォールバックディスパッチは core.net.weft.router に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "03ef01697bf7c18d"
+canonicalSha256: "53df57ab3dca411f"
 slug: "/ja/docs/stdlib/net/weft/router"
 ---
 
@@ -31,7 +31,7 @@ fn main() {
 
 ## パスパターンと優先順位 {#path-patterns-and-precedence}
 
-| セグメント構文 | 一致対象 | 表現 |
+| セグメント構文 | 一致対象 | 内部表現（プライベート `Segment`） |
 | --- | --- | --- |
 | `/literal` | リテラルセグメント `"literal"` との完全一致 | `Segment.Static(Text)` |
 | `/:name` | 任意の単一の非空セグメント、`req.path_params["name"]` に格納 | `Segment.Param(Text)` |
@@ -61,15 +61,19 @@ fn build_routes() -> Router {
 
 ```verum
 implement Router {
-    public fn route<H: Handler>(
+    public fn new() -> Router;
+
+    public fn route<H: Handler + 'static>(
         mut self, pattern: Text, method: Method, handler: H,
     ) -> Router;
 
-    public fn get<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn post<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn put<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn delete<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn patch<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn get<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn post<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn put<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn delete<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn patch<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+
+    public async fn dispatch(&self, mut req: WeftRequest) -> Result<Response, WeftError>;
 }
 ```
 
@@ -115,7 +119,7 @@ fn build_versioned_api() -> Router {
 ## フォールバックハンドラ（`.fallback()`） {#fallback-handlers-fallback}
 
 ```verum
-public fn fallback<H: Handler>(mut self, handler: H) -> Router;
+public fn fallback<H: Handler + 'static>(mut self, handler: H) -> Router;
 ```
 
 メインツリーにもネストされたどのルータにも一致しなかった場合に呼び出されるキャッチオールハンドラを登録します。フォールバックがない場合、一致しないリクエストは `WeftError.RouteNotFound` を返します。
@@ -157,7 +161,7 @@ mount core.net.weft.service.{ServiceBuilder};
 mount core.net.weft.spiffe.{SpiffeAuthLayer};
 mount core.net.weft.tracing.{TracingLayer};
 
-fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider>(bundles: P) {
+fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider + Send + Sync + 'static>(bundles: P) {
     let auth = SpiffeAuthLayer.jwt(bundles);
 
     // 管理ハンドラを直接ラップし、管理用 Router 内にマウントする。

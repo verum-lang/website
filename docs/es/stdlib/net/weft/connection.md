@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La tubería keep-alive HTTP/1.1, la decodificación fragmentada de entrada, los plazos límite y los ganchos de cancelación están implementados en core.net.weft.connection; no existe una fila dedicada por submódulo en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/es/docs/stdlib/net/weft/connection"
 ---
 
@@ -43,20 +43,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Límites y plazos por conexión | `default()` establece un máximo de solicitud de 1 MiB, búfer de lectura de 16 KiB, keep-alive activado, plazos de 5 s cabecera / 30 s cuerpo / 60 s inactividad; `with_pool` y `with_arena_pool` habilitan slabs/arenas agrupados. |
 | `serve_http1<T, S>(...)` | Bucle de tubería keep-alive HTTP/1.1 | Comprueba `CancellationToken` y la bandera `draining` del oyente en cada turno, aplica plazos por fase, estampa `x-weft-submitted-at` e invoca el `Handler`. |
-| `ConnError` | ADT tipado de fallo de conexión | Distingue `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), sintaxis en el cable mal formada (`400`) y errores de E/S de transporte. |
+| `ConnError` | ADT tipado de fallo de conexión | Distingue `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), sintaxis en el cable mal formada (`Parse`) y errores de E/S de transporte; implementa `Display`, `Debug`, `PartialEq`, `Eq`. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // por defecto 1 MiB
-    read_buffer_capacity: Int,              // por defecto 16 KiB
-    keep_alive: Bool,                       // por defecto true
-    header_deadline_ms: Int,                // por defecto 5_000 (0 desactiva)
-    body_deadline_ms: Int,                  // por defecto 30_000 (0 desactiva)
-    idle_deadline_ms: Int,                  // por defecto 60_000 (0 desactiva)
-    pool: Maybe<Shared<BufferPool>>,        // por defecto Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // por defecto Maybe.None
+    public max_request_size: Int,           // por defecto 1 MiB
+    public read_buffer_capacity: Int,       // por defecto 16 KiB
+    public keep_alive: Bool,                // por defecto true
+    public header_deadline_ms: Int,         // por defecto 5_000 (0 desactiva)
+    public body_deadline_ms: Int,           // por defecto 30_000 (0 desactiva)
+    public idle_deadline_ms: Int,           // por defecto 60_000 (0 desactiva)
+    pool: Maybe<Shared<BufferPool>>,        // privado; por defecto Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // privado; por defecto Maybe.None
 };
 
 implement ConnectionConfig {
@@ -78,7 +78,9 @@ implement ConnectionConfig {
 }
 ```
 
-Las anulaciones a nivel de listener fluyen a través de `ListenerConfig.connection`.
+`ConnectionConfig` implementa `Clone`. Las anulaciones a nivel de aplicación fluyen
+a través de `WeftApp.with_connection_config(cfg)` (`ListenerConfig.connection` es
+privado y `ListenerConfig.with_connection_config` es `public(in core.net.weft)`).
 Activar `with_pool` concede una ranura `BufferHandle` por mensaje y refleja las
 lecturas entrantes en ese bloque; activar `with_arena_pool` concede un
 `ArenaLease` por solicitud cuya arena se reinicia al descartarse.
@@ -111,9 +113,10 @@ Comportamiento:
    `idle_deadline_ms` antes del primer byte de solicitudes keep-alive
    posteriores, cambiando a `header_deadline_ms` al llegar el primer byte) y
    alimenta `HttpParser` para obtener
-   `ParseProgress.Done { consumed, body_len, body_start }` o `ParseProgress.Error`.
-   Superar `max_request_size` devuelve `413` (`ConnError.TooLarge`); el
-   vencimiento de un plazo límite devuelve `408` (`ConnError.ReadTimeout`).
+   `ParseProgress.Done { consumed, body_len, body_start }` o `ParseProgress.Error`
+   (los errores de análisis de cabeceras devuelven `ConnError.Parse(e)` directamente sin escribir una
+   respuesta `400`). Superar `max_request_size` devuelve `413` (`ConnError.TooLarge`);
+   el vencimiento de un plazo límite devuelve `408` (`ConnError.ReadTimeout`).
 4. **Marca de tiempo de permanencia** — registra `x-weft-submitted-at` (ms) para
    que la capa de admisión CoDel pueda calcular el tiempo en cola aguas abajo.
    Cualquier valor suministrado por el cliente se preserva como
@@ -134,8 +137,8 @@ Comportamiento:
 8. **Escritura de la respuesta** — serializa la trama de respuesta en `List<Byte>`
    y la envía mediante `stream.write_frame(out).await`. Los errores de E/S
    devuelven `Result.Err(ConnError.IoFailed(e))`.
-9. **Bucle o retorno** — `KeepAlive.Continue` mantiene la conexión;
-   `KeepAlive.Close` sale limpiamente con `Result.Ok(())`.
+9. **Bucle o retorno** — la decisión interna de keep-alive continúa
+   con la siguiente solicitud o sale limpiamente con `Result.Ok(())`.
 
 ## `ConnError` — errores tipados del bucle de conexión {#connerror-typed-connection-loop-errors}
 
@@ -144,16 +147,17 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // el error tipado, no Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // protección slowloris
     | HandlerError(WeftError);
 ```
 
-Estos errores nunca llegan al cliente como bytes en el cable — son
-clasificaciones internas para registro y métricas. La respuesta en el cable ya
-fue escrita (o no pudo escribirse) en el momento en que aflora el error.
+`ConnError` implementa `Display`, `Debug`, `PartialEq` y `Eq`. Estas variantes
+nunca llegan al cliente como bytes en el cable — son clasificaciones internas para
+registro y métricas. La respuesta en el cable ya fue escrita (o no pudo
+escribirse) en el momento en que aflora el error.
 
 ## Marcado de tiempo de permanencia {#sojourn-time-stamping}
 

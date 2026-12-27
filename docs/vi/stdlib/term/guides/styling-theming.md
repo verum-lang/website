@@ -4,7 +4,7 @@ title: "Kiểu dáng & chủ đề"
 description: "Màu sắc, thuộc tính bổ trợ, chủ đề và giảm mẫu theo nhận thức thị giác cho terminal 16 màu."
 locale: "vi"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "631153b8df14e792"
+canonicalSha256: "cc3e63e6d54e0f53"
 slug: "/vi/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Hướng dẫn về core.term.style; core-tests/term/style/color chỉ có độ bao phủ hồi quy, trong khi các bộ kiểm thử modifier, theme và profile vẫn chưa được xác minh."
@@ -83,7 +83,7 @@ style.fg(hex("1e90ff"))                            // hàm rút gọn trong prel
 ```verum
 mount core.term.style.color_utils.hex_gradient;
 
-let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Rgb>, 8 điểm cách đều nhau
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Color>, 8 điểm cách đều nhau
 ```
 
 ## Thuộc tính bổ trợ {#modifiers}
@@ -109,9 +109,9 @@ bỏ in đậm bên trong một khối vốn đã được in đậm.
 
 ## Giảm mẫu theo nhận thức thị giác {#perceptual-downsampling}
 
-`TermCapabilities.color_profile` được phát hiện một lần khi khởi động. Bất kỳ
-màu nào bạn yêu cầu — kể cả RGB 24-bit — đều được `adapt_color` hạ xuống hồ sơ
-màu đó:
+`ColorProfile` của terminal được phát hiện từ `TermCapabilities` một lần khi
+khởi động và được cung cấp qua `Terminal.color_profile()`. Bất kỳ màu nào bạn
+yêu cầu — kể cả RGB 24-bit — đều được `adapt_color` hạ xuống hồ sơ màu đó:
 
 ```mermaid
 flowchart LR
@@ -170,8 +170,10 @@ Không có `surface_alt`, `muted` hay `accent`. Các tên gần nhất là
 dung vẽ TRÊN một nền có màu — một sự ghép cặp mà bảng màu ba tên không thể
 diễn tả được.
 
-Có hai chủ đề tích hợp sẵn: `Theme.dark()` và `Theme.light()`. Một ứng dụng
-điển hình chuyển đổi qua lại giữa chúng:
+Có hai chủ đề tích hợp sẵn: `Theme.dark()` và `Theme.light()`. Tất cả 20 trường
+vai trò trên `Theme` đều là riêng tư (private) và `Theme` không hiện thực
+`PartialEq` — hãy theo dõi cực giao diện đang hoạt động trong mô hình của bạn
+và tra cứu các vai trò qua `t.role(&name) -> Maybe<Style>`:
 
 ```verum
 type Msg is ToggleTheme;
@@ -179,7 +181,8 @@ type Msg is ToggleTheme;
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
         ToggleTheme => {
-            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            self.is_dark = !self.is_dark;
+            self.theme = if self.is_dark { Theme.dark() } else { Theme.light() };
             none()
         }
     }
@@ -187,23 +190,30 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
+    let surface = t.role(&"surface").unwrap_or(Style.new());
+    let border = t.role(&"border").unwrap_or(Style.new());
     let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(t.surface)
-        .border_style(t.border);
+        .style(surface)
+        .border_style(border);
     f.render_widget(&block, f.size());
 }
 ```
 
-Để tạo chủ đề của riêng bạn (mọi trường vai trò đều là một `Style`, không phải một `Color` trần):
+Vì các trường vai trò của `Theme` là riêng tư (chưa có hàm tạo struct-literal hay phương thức `with_*` công khai nào được cung cấp), hãy xây dựng bảng màu tùy chỉnh như bản ghi gồm các giá trị `Style` của riêng bạn bằng `Color.TrueColor(Rgb.new(...))`:
 
 ```verum
-let corporate = Theme {
-    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
-    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
-    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
-    ..Theme.dark()
+type BrandPalette is {
+    public surface: Style,
+    public primary: Style,
+    public text: Style,
+};
+
+let corporate = BrandPalette {
+    surface: Style.new().bg(Color.TrueColor(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.TrueColor(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.TrueColor(Rgb.new(230, 230, 240))),
 };
 ```
 

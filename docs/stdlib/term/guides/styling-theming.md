@@ -79,7 +79,7 @@ style.fg(hex("1e90ff"))                            // prelude shortcut
 ```verum
 mount core.term.style.color_utils.hex_gradient;
 
-let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Rgb>, 8 evenly spaced
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Color>, 8 evenly spaced
 ```
 
 ## Modifiers
@@ -105,8 +105,9 @@ unsetting bold inside an already-bold block.
 
 ## Perceptual downsampling
 
-`TermCapabilities.color_profile` is detected once at startup. Anything you
-ask for — even a 24-bit RGB — is lowered to that profile by `adapt_color`:
+The terminal's `ColorProfile` is detected from `TermCapabilities` once at
+startup and exposed via `Terminal.color_profile()`. Anything you ask for —
+even a 24-bit RGB — is lowered to that profile by `adapt_color`:
 
 ```mermaid
 flowchart LR
@@ -164,8 +165,9 @@ There is no `surface_alt`, `muted` or `accent`. The nearest names are
 to draw ON a coloured background — a pairing the three-name palette
 could not express.
 
-Two built-ins: `Theme.dark()` and `Theme.light()`. A typical app flips
-between them:
+Two built-ins: `Theme.dark()` and `Theme.light()`. All 20 role fields on
+`Theme` are private and `Theme` does not implement `PartialEq` — track the
+active polarity in your model and inspect roles via `t.role(&name) -> Maybe<Style>`:
 
 ```verum
 type Msg is ToggleTheme;
@@ -173,7 +175,8 @@ type Msg is ToggleTheme;
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
         ToggleTheme => {
-            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            self.is_dark = !self.is_dark;
+            self.theme = if self.is_dark { Theme.dark() } else { Theme.light() };
             none()
         }
     }
@@ -181,23 +184,32 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
+    let surface = t.role(&"surface").unwrap_or(Style.new());
+    let border = t.role(&"border").unwrap_or(Style.new());
     let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(t.surface)
-        .border_style(t.border);
+        .style(surface)
+        .border_style(border);
     f.render_widget(&block, f.size());
 }
 ```
 
-For your own theme (every role field is a `Style`, not a bare `Color`):
+Because `Theme`'s role fields are private (no public struct-literal constructor
+or wither is exposed yet), build custom palettes as your own record of `Style`
+values using `Color.TrueColor(Rgb.new(...))`:
 
 ```verum
-let corporate = Theme {
-    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
-    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
-    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
-    ..Theme.dark()
+type BrandPalette is {
+    public surface: Style,
+    public primary: Style,
+    public text: Style,
+};
+
+let corporate = BrandPalette {
+    surface: Style.new().bg(Color.TrueColor(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.TrueColor(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.TrueColor(Rgb.new(230, 230, 240))),
 };
 ```
 

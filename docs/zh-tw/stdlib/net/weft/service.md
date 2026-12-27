@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service、Permit、Layer、ServiceBuilder、Identity 與 TimeoutLayer 皆已實作於 core.net.weft.{service, timeout}；INVENTORY.md 中目前沒有專屬的子模組一致性測試列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/zh-tw/docs/stdlib/net/weft/service"
 ---
 
@@ -107,7 +107,7 @@ implement<S> ServiceBuilder<S> {
 
 關鍵組合規則：
 
-- **`ServiceBuilder.layer` 借用 `&L`**：請傳入 `&layer` 而非以傳值方式移轉 `layer`。若自訂 `Layer` 回傳一個借用 `&self` 的包裝器，呼叫端必須在所建構服務的整個生命週期內保持該層存活。標準 Weft 層（`TimeoutLayer`、`RateLimitLayer`、`ConcurrencyLimitLayer`、`CircuitBreakerLayer`、`RetryLayer`、`SpiffeAuthLayer`）會在 `wrap(&self, inner)` 內部複製內部的 `Shared<...>` 控制代碼，因此其包裝後的處理器具備所有權且為 `'static`。
+- **`ServiceBuilder.layer` 借用 `&L`**：請傳入 `&layer` 而非以傳值方式移轉 `layer`。若自訂 `Layer` 回傳一個借用 `&self` 的包裝器，呼叫端必須在所建構服務的整個生命週期內保持該層存活。標準層會產生具備所有權且為 `'static` 的包裝器：有狀態層（`RateLimitLayer`、`ConcurrencyLimitLayer`、`SpiffeAuthLayer`，以及位於 `core.net.proxy` 中的 `CircuitBreakerLayer` 與 `RetryLayer`）會複製內部的 `Shared<...>` 控制代碼（其中 `RetryLayer` 會在有組態時複製其可選的重試預算），而 `TimeoutLayer` 則會複製其 `Duration` 並在 `wrap` 內部將 `inner` 包裝於 `Shared.new(inner)` 中。
 - **由內而外包裝**：`.layer(&a).layer(&b)` 會先以 `a` 包裝 `inner`，再以 `b` 包裝該結果，因此對於連入請求而言 `b` 會最先執行，而 `a` 則在最接近內部處理器的位置執行。
 - **`Identity.new()`**：原封不動地傳遞內部服務，適合用於條件式中介軟體堆疊。
 
@@ -176,7 +176,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## 逐請求期限（`core.net.weft.timeout`） {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`、`TimeoutLayer.secs(seconds)` 與 `TimeoutLayer.new(duration)` 會將任何 `Handler` 包裝於 `TimeoutHandler<H>` 中（將內部處理器儲存於 `Shared<H>`）。
+`TimeoutLayer.ms(millis)`、`TimeoutLayer.secs(seconds)` 與 `TimeoutLayer.new(duration)` 會將任何 `Handler` 包裝於 `TimeoutHandler<H>` 中（將內部處理器儲存於 `Shared<H>`）。
 
 - 每個請求都會獲得全新的期限；非正數的持續時間會在分派前立即回傳 `WeftError.Timeout`。正數持續時間在必要時會無條件進位至下一個整數毫秒。
 - 回傳 `WeftError`（例如 `WeftError.BadRequest`）的處理器會透過 `IntoResponse.into_route_result` 保留其錯誤。自訂錯誤會透過其實作的 `IntoResponse` 轉譯（例如保留 HTTP 422）。逾期的期限會回傳 `WeftError.Timeout`（HTTP 504）。

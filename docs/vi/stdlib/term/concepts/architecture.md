@@ -4,7 +4,7 @@ title: Kiến trúc
 description: Kiến trúc bảy tầng của khung TUI Verum và lý do thiết kế theo cấu trúc đó.
 locale: "vi"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "73d53827e4a3b908"
+canonicalSha256: "e5079003ea152a50"
 slug: "/vi/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Hướng dẫn khái niệm kiến trúc cho core.term; mức độ tuân thủ theo từng mô-đun được theo dõi trên các trang tham chiếu của core.term."
@@ -71,7 +71,7 @@ fn main() {
 ## Nguyên tắc thiết kế {#design-principles}
 
 1. **Vật thể hóa thay vì phép màu.** Các tác dụng phụ là những giá trị (`Command`, `Subscription`) được runtime diễn giải — `update` luôn giữ tính thuần túy.
-2. **Tận dụng ngôn ngữ.** Khung thư viện là người tiêu dùng của `core.async` (kênh, spawn, bộ hẹn giờ, hủy bỏ) và `core.sync` (atomic, futex), không phải bản cài đặt lại.
+2. **Tận dụng ngôn ngữ.** Khung thư viện được xây dựng trực tiếp trên các giao thức `Poll`, `Context`, `noop_context`, `Stream`, `StreamNext` và `AsyncIterator` của `core.async` cùng với bộ hẹn giờ `core.time.Instant` — mà không kéo theo runtime riêng hay các phần tử nguyên thủy của `core.sync`.
 3. **Lắp ghép thay vì nguyên khối.** Widget là các kiểu dữ liệu thuần có phương thức `render`; bố cục là các hàm thuần ánh xạ một `Rect` cùng ràng buộc hoặc dải của phần tử con sang `List<Rect>` (hoặc `List<List<Rect>>` đối với `GridLayout`).
 4. **Giao thức thay vì kế thừa.** `Widget`, `StatefulWidget`, `Styled`, `Shape` là những giao thức nhỏ gọn; cấu thành (composition) thay thế cho cây phân cấp lớp sâu.
 5. **Unicode cấp công nghiệp ở mọi nơi.** Cụm grapheme là đơn vị điều hướng con trỏ và độ rộng hiển thị xuyên suốt, không phải byte UTF-8.
@@ -147,12 +147,12 @@ Ba bộ máy bố cục, mỗi bộ phù hợp với một lớp bài toán khá
 
 Mô-đun: `core.term.widget`
 
-Mọi widget đều triển khai `Widget` (không trạng thái — `render(&self, area: Rect, buf: &mut Buffer)`) hoặc `StatefulWidget` (có kiểu liên kết `type State` và `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). Thư viện cung cấp sẵn 19 widget tích hợp; xem [danh mục widget](../widgets/overview.md) để biết danh sách đầy đủ.
+Mười tám trong số mười chín widget tích hợp triển khai `Widget` (không trạng thái — `render(&self, area: Rect, buf: &mut Buffer)`) hoặc `StatefulWidget` (có kiểu liên kết `type State` và `render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`), trong khi `TermSplit` (`core.term.widget.split`) cung cấp trực tiếp `layout(...)` và `render_divider(...)`. Xem [danh mục widget](../widgets/overview.md) để biết danh sách đầy đủ.
 
 ## Tầng 6 — Khung ứng dụng {#layer-6-app-framework}
 
 Mô-đun: `core.term.app`
 
-Kiến trúc Elm: `Model` (`type Msg`, `update(&mut self, msg) -> Command<Self.Msg>`, `view(&self, frame: &mut Frame)`, cộng với các phương thức mặc định tùy chọn `init`, `handle_event`, `subscriptions` và `on_quit`), được điều khiển bởi `run` hoặc `run_async`. Runtime diễn giải `Command` và `Subscription` như các giá trị — `update` giữ tính thuần túy trong khi tác dụng phụ chạy trên runtime bất đồng bộ với cơ chế hủy bỏ có cấu trúc. `core.term.app` cũng cung cấp các lời nhắc tương tác (`confirm`, `select`, `input`, `multi_select`, `password`) và vùng ngữ nghĩa OSC 133 (`SemanticZone`, `write_semantic_zone`).
+Kiến trúc Elm: `Model` (`type Msg`, `update(&mut self, msg) -> Command<Self.Msg>`, `view(&self, frame: &mut Frame)`, cộng với các phương thức mặc định tùy chọn `init`, `handle_event`, `subscriptions` và `on_quit`), được điều khiển bởi `run` hoặc `run_async`. Runtime diễn giải `Command` và `Subscription` như các giá trị — `update` giữ tính thuần túy trong khi các nút `AppPlan` đang hoạt động chạy từng bước theo lối hợp tác trên vòng lặp UI thông qua `noop_context()`. `core.term.app` cũng cung cấp các lời nhắc tương tác (`confirm`, `select`, `input`, `multi_select`, `password`) và vùng ngữ nghĩa OSC 133 (`SemanticZone`, `write_semantic_zone`).
 
 Xem [Mẫu kiến trúc Elm trong Verum](./elm-pattern.md) để tìm hiểu đầy đủ.

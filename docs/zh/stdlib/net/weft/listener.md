@@ -6,13 +6,13 @@ status: unverified
 status_detail: "接收循环、ConnectionRunner、PlainHttp1Runner、两阶段排空/关闭以及 SO_REUSEPORT 绑定已在 core.net.weft.listener 中实现；完整的原生服务与关闭生命周期仍需单独验证。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "0edbf394c64c64dd"
+canonicalSha256: "c03e03229773164a"
 slug: "/zh/docs/stdlib/net/weft/listener"
 ---
 
 # `core.net.weft.listener` {#core-net-weft-listener}
 
-监听器负责管理 bind / accept 生命周期。每个连接的行为都可以通过 `ConnectionRunner` 协议进行插拔，因此同一个接收循环无需任何重复代码即可驱动纯 TCP（`Server<H>`）、TLS 终结（`TlsServer<H>`）以及 HTTP/2 明文升级（`Http2cRunner`）变体。
+监听器负责管理 bind / accept 生命周期。每个连接的行为都可以通过 `ConnectionRunner` 协议进行插拔，因此同一个接收循环无需任何重复代码即可驱动纯 TCP（`Server<H>.serve()`）、TLS 终结（`Server<H>.serve_tls(tls)`，通过 `TlsHttp1Runner<H>`）以及先验知识 HTTP/2 明文（`Server<H>.serve_h2c(limits)`，通过 `Http2cRunner<H>`）变体。
 
 源码：`core/net/weft/listener.vr`。
 
@@ -37,9 +37,10 @@ fn main() {
 
 | 符号 | 职责 | 关键行为 |
 |---|---|---|
-| `ListenerConfig` | 接收循环与排空配置 | `default()` 设置 10,000 最大连接数、30 s 排空宽限期与单 IP 100 上限；提供构建器 `with_drain_grace_ms`、`with_reuseport`、`with_per_ip_max`。 |
-| `ConnectionRunner` | 可插拔的单连接协议 | `run(&self, stream, peer)` 驱动已接收的连接；`refuse_overloaded(&self, stream)` 在预算耗尽时同步拒绝连接。 |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | 内置协议运行器 | 在共享接收循环上运行的明文 HTTP/1.1（过载时发送 `503`）、TLS 终结 HTTP/1.1 与明文 HTTP/2 升级。 |
+| `ListenerConfig` | 接收循环与排空配置 | `default()` 设置 10,000 最大连接数、30 s 排空宽限期与单 IP 100 上限；提供构建器 `with_drain_grace_ms`、`with_reuseport`、`with_per_ip_max`、`with_io_uring_strategy`。 |
+| `ConnectionRunner` | 可插拔的单连接协议 | `run(&self, stream, peer)` 驱动已接收的连接；`refuse_overloaded(&self, stream)` 在预算耗尽时拒绝连接。 |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | 内置协议运行器 | 明文 HTTP/1.1（过载时派生带 1 s 时限的 `503` 写入任务）、TLS 终结 HTTP/1.1，以及先验知识 h2c 脚手架（当前返回 `501 Not Implemented`）。 |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | 并发预算原语 | 带 drop 时 RAII 释放语义的全局与单 IP 活跃连接计数器。 |
 
 :::caution{title="监听器与关闭覆盖范围"}
 
@@ -52,7 +53,7 @@ fn main() {
 
 `ListenerConfig.default()` 使用 10,000 的连接上限、默认 HTTP/1 连接设置、30 秒排空宽限期以及单 IP 100 的上限。`max_connections()` 读取已配置的连接上限。
 
-在 `WeftApp` 上，`with_max_connections(n)` 设置该上限，`with_connection_config(cfg)` 选择每连接设置。每个构建器方法都会保留另一项设置。`listener_config()` 借用生成的监听器配置。在 `ListenerConfig` 上，`with_drain_grace_ms`、`with_reuseport` 和 `with_per_ip_max` 分别用于配置优雅关闭、端口共享与每对端上限。
+在 `WeftApp` 上，`with_max_connections(n)`、`with_connection_config(cfg)` 和 `with_listener_config(cfg)` 用于配置连接预算与单连接设置（`listener_config()` 借用生成的配置）。在 `ListenerConfig` 上，`with_drain_grace_ms`、`with_reuseport`、`with_per_ip_max` 和 `with_io_uring_strategy` 分别用于配置优雅关闭、端口共享、每对端上限与 Linux 接收策略选择。
 
 ## `ConnectionRunner` — 可插拔的单连接策略 {#connectionrunner-pluggable-per-connection-strategy}
 
@@ -78,7 +79,7 @@ public type ConnectionRunner is protocol {
 - `PlainHttp1Runner<H>` — 明文 HTTP/1.1，以极简的 `503 Service Unavailable` 拒绝过载连接。
 - `TlsHttp1Runner<H>` — 在 HTTP/1.1 之前将流包装为 TLS，静默丢弃过载套接字（无法使用明文响应）。
 
-此外还有用于 HTTP/2 明文升级的 `Http2cRunner`。
+此外还有用于先验知识 HTTP/2 明文连接的 `Http2cRunner<H>`（直接读取 24 字节的 HTTP/2 客户端前言；当前为仅回复 `501 Not Implemented` 而不分发至 `app` 的脚手架）。
 
 ### `PlainHttp1Runner<H>` {#plainhttp1runner}
 
@@ -100,7 +101,7 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run` 调用 `core.net.weft.connection` 中的 `serve_http1`。`refuse_overloaded` 写入固定的 503 响应后直接丢弃连接。
+`PlainHttp1Runner<H>` 实现了 `ConnectionRunner`、`Clone`，以及（当 `H: Send + Sync` 时）`Send` 和 `Sync`。`run` 调用 `core.net.weft.connection` 中的 `serve_http1`。`refuse_overloaded` 会派生一个带有 1,000 ms 超时的分离任务（detached task），以写入固定的 `503 Service Unavailable` 响应，从而避免阻塞新的接收操作。
 
 ## `accept_loop` — 每个 Weft 服务器变体的共享核心 {#acceptloop-shared-core-for-every-weft-server-variant}
 
@@ -153,8 +154,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// 将在下一个 await 点看到取消信号。
     public fn shutdown(&self)
 
-    /// 持续运行直到令牌触发或监听器完成排空。
+    /// 持续运行纯 HTTP/1.1 直到令牌触发或监听器完成排空。
     public async fn serve(self) -> Result<(), Text>
+
+    /// 使用 `TlsHttp1Runner<H>` 运行 TLS 终结的 HTTP/1.1。
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// 使用 `Http2cRunner<H>` 运行先验知识 HTTP/2 明文。
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -174,14 +181,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 - 调用 `begin_drain()`。
 - 取消取消令牌。
-- 已经在运行的处理器会在下一个 `.await` 点看到取消信号，该信号通过连接的 nursery 取消树传播。
-- 等待 `drain_grace_ms` 后，任何仍在运行的任务将被丢弃（其 nursery 会捕获并记录一条 `nursery.leaked_tasks` 指标）。
+- 已经在运行的连接任务会通过克隆的监听器令牌在下一个可感知取消的 `.await` 点观测到取消信号。
+- 轮询等待至多 `drain_grace_ms`（间隔 50 ms）后，即使分离的连接任务尚未退出，`accept_loop` 也会返回 `Result.Ok(())`。
 
 这两个阶段为运维人员提供了选择：软排空（不接收新连接，完成现有请求）与硬停止（在宽限期后取消所有任务）。
 
 ## `SO_REUSEPORT` 蓝绿切换 {#soreuseport-blue-green-handoff}
 
-当 `reuseport: true` 时，绑定会通过 `bind_reuseport` 进行，允许多个进程绑定同一个端口。切换模式如下：
+当通过 `.with_reuseport(true)` 配置时（`ListenerConfig.reuseport` 为私有字段），`ListenerConfig.bind_listener` 会通过 `TcpListener.bind_reuseport` 进行绑定，允许多个进程绑定同一个端口。切换模式如下：
 
 1. 新进程以 `reuseport: true` 启动。新旧两个进程同时接收连接。
 2. 新进程宣告就绪，旧进程开始排空。
@@ -197,7 +204,7 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 连接的生命周期受以下因素约束：
 
 - 监听器级取消令牌（`shutdown()`），
-- 由连接自身 nursery 强制执行的单连接 `idle_timeout`，
+- 由 `serve_http1` 内部的 `read_until` 强制执行的单连接 `ConnectionConfig.idle_deadline_ms`，
 - 单请求 `TimeoutLayer.ms(N)`，
 - 协议级错误（RST、GOAWAY）。
 

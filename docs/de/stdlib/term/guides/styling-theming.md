@@ -4,7 +4,7 @@ title: Styling & Themes
 description: "Farben, Modifikatoren, Themes und wahrnehmungsgerechtes Downsampling für 16-Farben-Terminals."
 locale: "de"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "631153b8df14e792"
+canonicalSha256: "cc3e63e6d54e0f53"
 slug: "/de/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Leitfaden zu core.term.style; core-tests/term/style/color besitzt nur eine Regressionsabdeckung, während die Suiten modifier, theme und profile weiterhin unverifiziert sind."
@@ -83,7 +83,7 @@ style.fg(hex("1e90ff"))                            // Prelude-Kurzform
 ```verum
 mount core.term.style.color_utils.hex_gradient;
 
-let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Rgb>, 8 gleichmäßige Stufen
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Color>, 8 gleichmäßige Stufen
 ```
 
 ## Modifikatoren {#modifiers}
@@ -110,9 +110,10 @@ aufzuheben.
 
 ## Wahrnehmungsgerechtes Downsampling {#perceptual-downsampling}
 
-`TermCapabilities.color_profile` wird einmalig beim Start erkannt. Alles, was
-Sie anfordern — selbst 24-Bit-RGB —, wird durch `adapt_color` auf dieses
-Profil heruntergerechnet:
+Das `ColorProfile` des Terminals wird einmalig beim Start aus `TermCapabilities`
+erkannt und über `Terminal.color_profile()` bereitgestellt. Alles, was Sie
+anfordern — selbst 24-Bit-RGB —, wird durch `adapt_color` auf dieses Profil
+heruntergerechnet:
 
 ```mermaid
 flowchart LR
@@ -172,8 +173,9 @@ sind `surface_dim`, `text_muted` und `primary`, und die `on_*`-Rollen geben
 an, was AUF einem farbigen Hintergrund gezeichnet wird — eine Zuordnung, die
 eine Drei-Namen-Palette nicht ausdrücken konnte.
 
-Zwei eingebaute Varianten: `Theme.dark()` und `Theme.light()`. Eine typische
-App schaltet zwischen ihnen um:
+Zwei eingebaute Varianten: `Theme.dark()` und `Theme.light()`. Alle 20 Rollenfelder
+auf `Theme` sind privat und `Theme` implementiert `PartialEq` nicht — verfolgen Sie
+die aktive Polarität in Ihrem Modell und fragen Sie Rollen über `t.role(&name) -> Maybe<Style>` ab:
 
 ```verum
 type Msg is ToggleTheme;
@@ -181,7 +183,8 @@ type Msg is ToggleTheme;
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
         ToggleTheme => {
-            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            self.is_dark = !self.is_dark;
+            self.theme = if self.is_dark { Theme.dark() } else { Theme.light() };
             none()
         }
     }
@@ -189,23 +192,32 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
+    let surface = t.role(&"surface").unwrap_or(Style.new());
+    let border = t.role(&"border").unwrap_or(Style.new());
     let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(t.surface)
-        .border_style(t.border);
+        .style(surface)
+        .border_style(border);
     f.render_widget(&block, f.size());
 }
 ```
 
-Für ein eigenes Theme (jedes Rollenfeld ist ein `Style`, keine bloße `Color`):
+Da die Rollenfelder von `Theme` privat sind (es gibt derzeit noch keinen
+öffentlichen Record-Literal-Konstruktor oder Wither), erstellen Sie eigene
+Paletten als eigenen Record von `Style`-Werten mit `Color.TrueColor(Rgb.new(...))`:
 
 ```verum
-let corporate = Theme {
-    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
-    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
-    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
-    ..Theme.dark()
+type BrandPalette is {
+    public surface: Style,
+    public primary: Style,
+    public text: Style,
+};
+
+let corporate = BrandPalette {
+    surface: Style.new().bg(Color.TrueColor(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.TrueColor(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.TrueColor(Rgb.new(230, 230, 240))),
 };
 ```
 

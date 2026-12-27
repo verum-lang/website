@@ -4,7 +4,7 @@ title: "Асинхронні команди та підписки"
 description: "Побічні ефекти в стилі Verum — матеріалізовані, скасовні, асинхронні."
 locale: "uk"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/uk/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Посібник із Command та Subscription у core.term.app; core-tests/term/app/command має статус stable, тоді як підписки та повне виконання циклу подій залишаються зі статусом unverified в INVENTORY.md."
@@ -49,12 +49,12 @@ fn main() {
 | Отримувати значення з власного `Heap<dyn AppStream<Msg>>` | `sub_from_stream(stream)` |
 | Вийти | `quit()` |
 
-Цикл застосунку (`core.term.app.run_loop`) виконує команди й підписки
-кооперативно в єдиній черзі `AppPlan`, що опитується з `noop_context()`
-на кожному кадрі (до 64 кроків на план за один тік). Коли модель видає
-`Command.Quit` або користувач натискає `Ctrl+C`, цикл завершується,
-вивільняє решту активних планів, викликає `model.on_quit()` і відновлює
-термінал.
+Цикл застосунку (`run` і `run_async` у `core.term.app`) виконує команди й
+підписки кооперативно в єдиній черзі `AppPlan`, що опитується з
+`noop_context()` на кожному кадрі (до 64 кроків на план за один тік). Коли
+модель видає `Command.Quit` або користувач натискає `Ctrl+C`, цикл завершується
+й припиняє опитувати активні плани, викликає `model.on_quit()`, відновлює
+термінал і вивільняє решту `AppPlan`, коли цикл повертає керування.
 
 ## Приклад: завантаження даних {#example-fetch-data}
 
@@ -68,7 +68,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -155,12 +155,12 @@ fn timer_and_stream<Msg>(
 
 ## Скасування та завершення роботи {#cancellation}
 
-Оскільки `run_loop` володіє кожним активним `AppPlan` безпосередньо в циклі UI (без породження від'єднаних фонових завдань чи MPSC-каналу), завершення роботи є детермінованим:
+Оскільки `run` / `run_async` володіють кожним активним `AppPlan` безпосередньо в циклі UI (без породження від'єднаних фонових завдань чи MPSC-каналу), завершення роботи є детермінованим:
 
-1. `Command.Quit`, `Ctrl+C`, EOF вводу або помилка термінального вводу-виводу переривають цикл.
-2. Очікуючі `AppPlan` — включно з активними вузлами `AppFuture`, `Tick` і `Subscription` — припиняють опитуватися й вивільняються при поверненні з `run_loop`.
-3. Виконується `model.on_quit()`.
-4. `terminal.restore()` виходить із режиму raw і відновлює екран.
+1. `Command.Quit`, `Ctrl+C`, EOF вводу або помилка термінального вводу-виводу переривають цикл і припиняють опитувати активні `AppPlan`.
+2. Виконується `model.on_quit()`.
+3. `terminal.restore()` виходить із режиму raw і відновлює екран.
+4. Решта `AppPlan` — включно з очікуючими вузлами `AppFuture`, `Tick` і `Subscription` — вивільняються при поверненні з циклу.
 
 Якщо вам потрібен неблокувальний фоновий ввід-вивід (наприклад, мережеві запити, що не повинні затримувати тік UI), запустіть власне завдання через `core.async.spawn`, яке спілкується через обмежений канал, і опитуйте `try_recv()` усередині адаптера `AppFuture` або `AppStream`.
 
@@ -178,15 +178,16 @@ fn timer_and_stream<Msg>(
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

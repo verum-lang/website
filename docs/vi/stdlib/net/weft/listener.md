@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng lặp chấp nhận, ConnectionRunner, PlainHttp1Runner, xả tải/tắt máy chủ hai pha và gắn kết SO_REUSEPORT đã được triển khai trong core.net.weft.listener; việc phục vụ đầy đủ và vòng đời tắt máy chủ ở mã gốc cần được xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "0edbf394c64c64dd"
+canonicalSha256: "c03e03229773164a"
 slug: "/vi/docs/stdlib/net/weft/listener"
 ---
 
@@ -15,9 +15,10 @@ slug: "/vi/docs/stdlib/net/weft/listener"
 Bộ lắng nghe (listener) quản lý vòng đời gắn kết / chấp nhận kết nối
 (bind / accept). Hành vi trên từng kết nối có thể cắm thay thế thông qua
 giao thức `ConnectionRunner`, nhờ đó cùng một vòng lặp chấp nhận duy nhất
-điều khiển được cả biến thể TCP thuần (`Server<H>`), kết thúc TLS
-(`TlsServer<H>`) và nâng cấp HTTP/2 bản rõ (`Http2cRunner`) mà không
-trùng lặp mã nguồn.
+điều khiển được cả biến thể TCP thuần (`Server<H>.serve()`), kết thúc TLS
+(`Server<H>.serve_tls(tls)` thông qua `TlsHttp1Runner<H>`) và HTTP/2 bản
+rõ biết trước (`Server<H>.serve_h2c(limits)` thông qua `Http2cRunner<H>`)
+mà không trùng lặp mã nguồn.
 
 Mã nguồn: `core/net/weft/listener.vr`.
 
@@ -42,9 +43,10 @@ fn main() {
 
 | Ký hiệu | Vai trò | Hành vi chính |
 |---|---|---|
-| `ListenerConfig` | Cấu hình vòng lặp chấp nhận & xả tải | `default()` đặt tối đa 10.000 kết nối, thời gian ân hạn xả tải 30 giây, giới hạn 100 kết nối mỗi IP; các hàm dựng `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
-| `ConnectionRunner` | Giao thức cắm thay thế theo từng kết nối | `run(&self, stream, peer)` điều khiển các kết nối đã chấp nhận; `refuse_overloaded(&self, stream)` từ chối kết nối đồng bộ khi ngân sách đã cạn. |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Các trình chạy giao thức tích hợp sẵn | HTTP/1.1 thuần (trả về `503` khi quá tải), HTTP/1.1 kết thúc TLS và nâng cấp HTTP/2 bản rõ trên vòng lặp chấp nhận dùng chung. |
+| `ListenerConfig` | Cấu hình vòng lặp chấp nhận & xả tải | `default()` đặt tối đa 10.000 kết nối, thời gian ân hạn xả tải 30 giây, giới hạn 100 kết nối mỗi IP; các hàm dựng `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`, `with_io_uring_strategy`. |
+| `ConnectionRunner` | Giao thức cắm thay thế theo từng kết nối | `run(&self, stream, peer)` điều khiển các kết nối đã chấp nhận; `refuse_overloaded(&self, stream)` từ chối kết nối khi ngân sách đã cạn. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | Các trình chạy giao thức tích hợp sẵn | HTTP/1.1 thuần (tạo tác vụ ghi `503` giới hạn 1 giây khi quá tải), HTTP/1.1 kết thúc TLS và khung sườn h2c biết trước (hiện trả về `501 Not Implemented`). |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | Các phần tử cơ bản quản lý ngân sách đồng thời | Bộ đếm kết nối đang hoạt động toàn cục và theo từng IP, tự động giải phóng theo mô hình RAII khi hủy (drop). |
 
 :::caution{title="Phạm vi kiểm chứng cho listener và tắt máy chủ"}
 
@@ -68,12 +70,13 @@ và [thời gian sống của guard](/vi/docs/language/async-concurrency#mutex-r
 kết nối HTTP/1 mặc định, thời gian ân hạn xả tải 30 giây và giới hạn
 trên mỗi IP là 100. `max_connections()` đọc giới hạn kết nối đã cấu hình.
 
-Trên một `WeftApp`, `with_max_connections(n)` đặt giới hạn đó và
-`with_connection_config(cfg)` chọn thiết lập cho từng kết nối. Mỗi hàm
-dựng đều bảo toàn thiết lập còn lại. `listener_config()` mượn cấu hình
-listener thu được. Trên `ListenerConfig`, các phương thức
-`with_drain_grace_ms`, `with_reuseport` và `with_per_ip_max` lần lượt
-cấu hình tắt êm dịu, chia sẻ cổng và giới hạn theo từng nút ngang hàng.
+Trên một `WeftApp`, `with_max_connections(n)`, `with_connection_config(cfg)`
+và `with_listener_config(cfg)` cấu hình ngân sách kết nối cùng các thiết lập
+cho từng kết nối (`listener_config()` mượn cấu hình thu được). Trên
+`ListenerConfig`, các phương thức `with_drain_grace_ms`, `with_reuseport`,
+`with_per_ip_max` và `with_io_uring_strategy` lần lượt cấu hình tắt êm dịu,
+chia sẻ cổng, giới hạn theo từng nút ngang hàng và lựa chọn chiến lược
+chấp nhận kết nối trên Linux.
 
 ## `ConnectionRunner` — chiến lược cắm thay thế theo từng kết nối {#connectionrunner-pluggable-per-connection-strategy}
 
@@ -102,7 +105,9 @@ Hai kiểu hiện thực HTTP/1.1 đi kèm trong thư viện chuẩn:
 - `TlsHttp1Runner<H>` — bọc luồng trong TLS trước khi chạy HTTP/1.1,
   âm thầm đóng các socket quá tải (không thể nói bản rõ).
 
-Ngoài ra còn có `Http2cRunner` cho nâng cấp HTTP/2 bản rõ.
+Ngoài ra còn có `Http2cRunner<H>` cho các kết nối HTTP/2 bản rõ biết trước
+(đọc trực tiếp phần mở đầu 24 byte của máy khách HTTP/2; hiện là một khung
+sườn phản hồi `501 Not Implemented` mà không điều phối tới `app`).
 
 ### `PlainHttp1Runner<H>` {#plainhttp1runner}
 
@@ -124,8 +129,11 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run` gọi `serve_http1` từ `core.net.weft.connection`.
-`refuse_overloaded` ghi một phản hồi 503 cố định rồi hủy bỏ kết nối.
+`PlainHttp1Runner<H>` hiện thực `ConnectionRunner`, `Clone` và (với
+`H: Send + Sync`) `Send` cùng `Sync`. `run` gọi `serve_http1` từ
+`core.net.weft.connection`. `refuse_overloaded` sinh một tác vụ tách rời
+với thời gian chờ tối đa 1.000 ms để ghi phản hồi `503 Service Unavailable`
+cố định mà không làm nghẽn việc chấp nhận kết nối mới.
 
 ## `accept_loop` — lõi dùng chung cho mọi biến thể máy chủ Weft {#acceptloop-shared-core-for-every-weft-server-variant}
 
@@ -187,8 +195,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// see cancellation on their next await point.
     public fn shutdown(&self)
 
-    /// Run until the token fires or the listener drains.
+    /// Run plain HTTP/1.1 until the token fires or the listener drains.
     public async fn serve(self) -> Result<(), Text>
+
+    /// Run TLS-terminating HTTP/1.1 using `TlsHttp1Runner<H>`.
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// Run prior-knowledge HTTP/2 cleartext using `Http2cRunner<H>`.
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -215,10 +229,10 @@ Giai đoạn 2 — `shutdown()`:
 
 - Gọi `begin_drain()`.
 - Hủy bỏ token hủy bỏ.
-- Các handler đang chạy nhìn thấy việc hủy bỏ tại điểm `.await` tiếp theo
-  của chúng, được lan truyền qua cây hủy bỏ nursery của kết nối.
-- Sau thời gian chờ `drain_grace_ms`, mọi tác vụ vẫn đang chạy sẽ bị hủy
-  bỏ (nursery của chúng ghi nhận và xuất chỉ số `nursery.leaked_tasks`).
+- Các tác vụ kết nối đang chạy ghi nhận việc hủy bỏ tại điểm `.await` hỗ trợ
+  hủy bỏ tiếp theo thông qua token được nhân bản từ listener.
+- Sau khi thăm dò tối đa `drain_grace_ms` (theo chu kỳ 50 ms), `accept_loop`
+  trả về `Result.Ok(())` ngay cả khi các tác vụ kết nối tách rời vẫn chưa thoát.
 
 Hai pha mang lại cho người vận hành một lựa chọn: xả tải mềm (không nhận
 kết nối mới, hoàn tất những kết nối hiện có) so với dừng cứng (hủy bỏ
@@ -226,8 +240,10 @@ mọi thứ kèm thời gian ân hạn).
 
 ## Chuyển giao xanh/lam bằng `SO_REUSEPORT` {#soreuseport-blue-green-handoff}
 
-Khi `reuseport: true`, việc gắn kết đi qua `bind_reuseport`, cho phép
-nhiều tiến trình cùng gắn kết vào một cổng. Quy trình mẫu:
+Khi được cấu hình bằng `.with_reuseport(true)` (`ListenerConfig.reuseport` là
+trường riêng tư), `ListenerConfig.bind_listener` gắn kết thông qua
+`TcpListener.bind_reuseport`, cho phép nhiều tiến trình cùng gắn kết vào một
+cổng. Quy trình mẫu:
 
 1. Tiến trình mới khởi động với `reuseport: true`. Cả tiến trình cũ và
    tiến trình mới cùng chấp nhận kết nối song song.
@@ -247,8 +263,8 @@ eBPF này cho QUIC hiện chưa được hiện thực.
 Thời gian sống của một kết nối được giới hạn bởi:
 
 - token hủy bỏ mức listener (`shutdown()`),
-- `idle_timeout` theo từng kết nối được thực thi bởi nursery riêng của
-  kết nối đó,
+- `ConnectionConfig.idle_deadline_ms` theo từng kết nối được thực thi bởi
+  `read_until` bên trong `serve_http1`,
 - `TimeoutLayer.ms(N)` theo từng yêu cầu,
 - các lỗi mức giao thức (RST, GOAWAY).
 

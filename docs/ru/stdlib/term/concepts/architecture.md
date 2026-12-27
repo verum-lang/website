@@ -4,7 +4,7 @@ title: Архитектура
 description: Семиуровневая архитектура TUI-фреймворка Verum и причины такой организации.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "73d53827e4a3b908"
+canonicalSha256: "e5079003ea152a50"
 slug: "/ru/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Архитектурное концептуальное руководство по core.term; соответствие по отдельным модулям отслеживается на справочных страницах core.term."
@@ -73,7 +73,7 @@ fn main() {
 ## Принципы проектирования {#design-principles}
 
 1. **Овеществление вместо магии.** Побочные эффекты представлены значениями (`Command`, `Subscription`), которые интерпретирует рантайм — функция `update` остаётся чистой.
-2. **Использование средств языка.** Фреймворк использует `core.async` (каналы, запуск задач, таймеры, отмену) и `core.sync` (атомарные операции, futex), а не реализует их заново.
+2. **Использование средств языка.** Фреймворк опирается напрямую на протоколы `Poll`, `Context`, `noop_context`, `Stream`, `StreamNext` и `AsyncIterator` из `core.async` вместе с таймерами `core.time.Instant` — без привлечения отдельной среды выполнения или примитивов `core.sync`.
 3. **Композиция вместо монолита.** Виджеты — обычные типы с методом `render`; движки компоновки — чистые функции, отображающие `Rect` и ограничения дочерних элементов или дорожки в `List<Rect>` (или `List<List<Rect>>` для `GridLayout`).
 4. **Протоколы вместо наследования.** `Widget`, `StatefulWidget`, `Styled`, `Shape` — компактные протоколы; композиция заменяет глубокие иерархии классов.
 5. **Полноценный Unicode повсюду.** Единицей перемещения курсора и расчёта ширины отображения везде выступают графемные кластеры, а не байты UTF-8.
@@ -182,11 +182,12 @@ ANSI (от `Black` до `White`, плюс `DarkGrey` и `Grey`), `Ansi256(Int)`,
 
 Модуль: `core.term.widget`
 
-Каждый виджет реализует либо `Widget` (без состояния —
+Восемнадцать из девятнадцати встроенных виджетов реализуют либо `Widget` (без состояния —
 `render(&self, area: Rect, buf: &mut Buffer)`), либо `StatefulWidget` (со
 связанным `type State` и
-`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). В поставку
-библиотеки входит 19 встроенных виджетов; полный список см. в
+`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`), тогда как
+`TermSplit` (`core.term.widget.split`) предоставляет `layout(...)` и
+`render_divider(...)` напрямую. Полный список см. в
 [указателе виджетов](../widgets/overview.md).
 
 ## Уровень 6 — Каркас приложения {#layer-6-app-framework}
@@ -197,8 +198,8 @@ ANSI (от `Black` до `White`, плюс `DarkGrey` и `Grey`), `Ansi256(Int)`,
 `view(&self, frame: &mut Frame)`, а также необязательные методы по умолчанию
 `init`, `handle_event`, `subscriptions` и `on_quit`), запускаемая через `run`
 или `run_async`. Рантайм интерпретирует `Command` и `Subscription` как значения —
-`update` остаётся чистым, а побочные эффекты выполняются в асинхронном рантайме
-со структурированной отменой. `core.term.app` также предоставляет интерактивные
+`update` остаётся чистым, пока активные узлы `AppPlan` кооперативно выполняют шаги в цикле
+UI через `noop_context()`. `core.term.app` также предоставляет интерактивные
 подсказки (`confirm`, `select`, `input`, `multi_select`, `password`) и
 семантические зоны OSC 133 (`SemanticZone`, `write_semantic_zone`).
 

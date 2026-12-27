@@ -4,7 +4,7 @@ title: Perintah asinkron & langganan
 description: Efek samping dengan cara Verum — tereifikasi, dapat dibatalkan, asinkron.
 locale: "id"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/id/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Panduan Command dan Subscription di core.term.app; core-tests/term/app/command berstatus stable, sementara langganan dan eksekusi event-loop penuh masih unverified di INVENTORY.md."
@@ -52,7 +52,7 @@ fn main() {
 | Menerima dari `Heap<dyn AppStream<Msg>>` yang dimiliki | `sub_from_stream(stream)` |
 | Keluar | `quit()` |
 
-Loop aplikasi (`core.term.app.run_loop`) mengeksekusi perintah dan langganan secara kooperatif dalam satu antrean `AppPlan` yang di-poll dengan `noop_context()` pada setiap bingkai (hingga 64 langkah per plan per tik). Saat model memancarkan `Command.Quit` atau pengguna menekan `Ctrl+C`, loop keluar, melepaskan plan aktif yang tersisa, memanggil `model.on_quit()`, dan memulihkan terminal.
+Loop aplikasi (`run` dan `run_async` di `core.term.app`) mengeksekusi perintah dan langganan secara kooperatif dalam satu antrean `AppPlan` yang di-poll dengan `noop_context()` pada setiap bingkai (hingga 64 langkah per plan per tik). Saat model memancarkan `Command.Quit` atau pengguna menekan `Ctrl+C`, loop keluar dan berhenti melakukan polling terhadap plan aktif, memanggil `model.on_quit()`, memulihkan terminal, dan melepaskan `AppPlan` yang tersisa saat loop kembali.
 
 ## Contoh: mengambil data {#example-fetch-data}
 
@@ -66,7 +66,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -154,12 +154,12 @@ Keduanya dijalankan secara kooperatif di dalam antrean `AppPlan` aktif pada seti
 
 ## Pembatalan dan penutupan {#cancellation}
 
-Karena `run_loop` memiliki setiap `AppPlan` aktif secara langsung di loop UI (tanpa memunculkan tugas latar belakang terpisah atau saluran MPSC), penutupan bersifat deterministik:
+Karena `run` / `run_async` memiliki setiap `AppPlan` aktif secara langsung di loop UI (tanpa memunculkan tugas latar belakang terpisah atau saluran MPSC), penutupan bersifat deterministik:
 
-1. `Command.Quit`, `Ctrl+C`, EOF masukan, atau galat I/O terminal menghentikan loop.
-2. `AppPlan` yang tertunda — termasuk simpul `AppFuture`, `Tick`, dan `Subscription` yang aktif — berhenti di-poll dan dilepaskan saat `run_loop` kembali.
-3. `model.on_quit()` berjalan.
-4. `terminal.restore()` keluar dari mode mentah dan memulihkan layar.
+1. `Command.Quit`, `Ctrl+C`, EOF masukan, atau galat I/O terminal menghentikan loop dan berhenti melakukan polling terhadap `AppPlan` yang aktif.
+2. `model.on_quit()` berjalan.
+3. `terminal.restore()` keluar dari mode mentah dan memulihkan layar.
+4. `AppPlan` yang tersisa — termasuk simpul `AppFuture`, `Tick`, dan `Subscription` yang tertunda — dilepaskan saat loop kembali.
 
 Jika Anda memerlukan I/O latar belakang non-pemblokiran (seperti permintaan jaringan yang tidak boleh menghambat tik UI), jalankan tugas Anda sendiri dengan `core.async.spawn` yang berkomunikasi melalui saluran berbatas dan poll `try_recv()` di dalam adaptor `AppFuture` atau `AppStream`.
 
@@ -177,15 +177,16 @@ Karena `Command` adalah sebuah *nilai*, bukan efek, Anda dapat memeriksanya:
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

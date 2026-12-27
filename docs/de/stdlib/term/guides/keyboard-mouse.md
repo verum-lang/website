@@ -4,7 +4,7 @@ title: Tastatur & Maus
 description: "Eingaben auf jeder Ebene verarbeiten — vom KeyCode-Pattern-Match bis zur SGR-Maus."
 locale: "de"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/de/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Leitfaden zur Tastatur- und SGR-Mausbehandlung in core.term.event; core-tests/term/event/{keys, types} sind in INVENTORY.md weiterhin unverifiziert."
@@ -97,16 +97,15 @@ if r.contains(column, row) {
 ### Drag-Verarbeitung {#drag-handling}
 
 Halten Sie ein Flag `dragging: Bool` im Zustand und verwenden Sie
-`Drag(button)`, solange es gesetzt ist. `handle_mouse` des `Split`-Widgets
-zeigt dieses Muster.
+`Drag(button)`, solange es gesetzt ist. `SplitState.handle_mouse` zeigt
+dieses Muster.
 
 ## Einfügeereignisse (Paste) {#paste-events}
 
-Wenn Bracketed Paste aktiviert ist (Standard im App-Framework), trifft der
-gesamte eingefügte Inhalt als einzelnes `Event.Paste(Text)` ein — niemals
-mit einzelnen Tastenanschlägen verschränkt. Dies ist wichtig für
-Passwortabfragen und jede Eingabe, die durch Paste-Spoofing ausgenutzt werden
-könnte.
+`RawTerminal.set_bracketed_paste(true)` schaltet Modus 2004 (`?2004h` / `?2004l`) um,
+aber `Terminal.enter()` aktiviert Modus 2004 nicht automatisch und `InputParser`
+gibt `Event.Paste(Text)` derzeit nur beim Dekodieren von OSC-52-Zwischenablageantworten
+und nicht bei den Bracketed-Paste-Sequenzen CSI `200~` / `201~` aus.
 
 ## Fokusereignisse {#focus-events}
 
@@ -120,15 +119,15 @@ unterstützen. Nützlich für:
 
 ## Standard-Dispatcher {#default-dispatchers}
 
-Widgets mit eingebauter Tastenverarbeitung stellen `handle_key(ke)` mit dem
-Rückgabetyp `Bool` bereit:
+Interaktive Widget-Zustandstypen stellen Hilfsmethoden zur Tastenverarbeitung
+mit dem Rückgabetyp `Bool` bereit:
 
-| Widget | Tastenbelegungen |
+| Zustandstyp | Methode & Tastenbelegungen |
 |---|---|
-| `TextInput` | Im Emacs-Stil (siehe [Referenz](../reference/api-widgets.md#textinput)) |
-| `TextArea` | Emacs-lite + Enter fügt Zeilenumbruch ein |
-| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace für die Suche |
-| `Split` über `SplitState.handle_resize_key` | Größenänderung mit Ctrl+Pfeiltasten |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Im Emacs-Stil (siehe [Referenz](../reference/api-widgets.md#textinput)) |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs-lite + Enter fügt Zeilenumbruch ein |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace für die Suche |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Größenänderung mit Ctrl+Pfeiltasten |
 
 Ihr `handle_event` sollte:
 

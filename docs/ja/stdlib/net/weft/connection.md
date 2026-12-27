@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive、チャンク入力のデコード、デッドライン、およびキャンセルフックは core.net.weft.connection に実装されています。INVENTORY.md には専用のサブモジュール別適合性行は存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/ja/docs/stdlib/net/weft/connection"
 ---
 
@@ -39,20 +39,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | 接続単位の上限とデッドライン | `default()` は最大リクエスト 1 MiB、読み取りバッファ 16 KiB、keep-alive 有効、ヘッダ 5 秒 / ボディ 30 秒 / アイドル 60 秒デッドラインを設定し、`with_pool` と `with_arena_pool` でプール済みスラブ／アリーナを選択できます。 |
 | `serve_http1<T, S>(...)` | HTTP/1.1 keep-alive パイプラインループ | 各ターンで `CancellationToken` とリスナーの `draining` フラグを確認し、フェーズデッドラインを強制し、`x-weft-submitted-at` を付与して `Handler` を呼び出します。 |
-| `ConnError` | 型付き接続エラー ADT | `Cancelled`、`ReadTimeout`（`408`）、`TooLarge`（`413`）、不正なワイヤ構文（`400`）、およびトランスポート I/O エラーを区別します。 |
+| `ConnError` | 型付き接続エラー ADT | `Cancelled`、`ReadTimeout`（`408`）、`TooLarge`（`413`）、不正なワイヤ構文（`Parse`）、およびトランスポート I/O エラーを区別し、`Display`、`Debug`、`PartialEq`、`Eq` を実装します。 |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // デフォルト 1 MiB
-    read_buffer_capacity: Int,              // デフォルト 16 KiB
-    keep_alive: Bool,                       // デフォルト true
-    header_deadline_ms: Int,                // デフォルト 5_000（0 で無効）
-    body_deadline_ms: Int,                  // デフォルト 30_000（0 で無効）
-    idle_deadline_ms: Int,                  // デフォルト 60_000（0 で無効）
-    pool: Maybe<Shared<BufferPool>>,        // デフォルト Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // デフォルト Maybe.None
+    public max_request_size: Int,           // デフォルト 1 MiB
+    public read_buffer_capacity: Int,       // デフォルト 16 KiB
+    public keep_alive: Bool,                // デフォルト true
+    public header_deadline_ms: Int,         // デフォルト 5_000（0 で無効）
+    public body_deadline_ms: Int,           // デフォルト 30_000（0 で無効）
+    public idle_deadline_ms: Int,           // デフォルト 60_000（0 で無効）
+    pool: Maybe<Shared<BufferPool>>,        // プライベート; デフォルト Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // プライベート; デフォルト Maybe.None
 };
 
 implement ConnectionConfig {
@@ -74,7 +74,7 @@ implement ConnectionConfig {
 }
 ```
 
-リスナーレベルの上書き設定は `ListenerConfig.connection` を通じて渡されます。`with_pool` を選択するとメッセージごとに `BufferHandle` スロットを 1 つリースして受信読み取りをそのスラブへミラーリングします。`with_arena_pool` を選択すると、ドロップ時にアリーナがリセットされるリクエスト単位の `ArenaLease` をリースします。
+`ConnectionConfig` は `Clone` を実装しています。アプリケーションレベルの上書き設定は `WeftApp.with_connection_config(cfg)` を通じて渡されます（`ListenerConfig.connection` はプライベートであり、`ListenerConfig.with_connection_config` は `public(in core.net.weft)` です）。`with_pool` を選択するとメッセージごとに `BufferHandle` スロットを 1 つリースして受信読み取りをそのスラブへミラーリングします。`with_arena_pool` を選択すると、ドロップ時にアリーナがリセットされるリクエスト単位の `ArenaLease` をリースします。
 
 ## `serve_http1` — パイプラインのエントリポイント {#servehttp1-the-pipeline-entry-point}
 
@@ -95,13 +95,13 @@ public async fn serve_http1<T: WeftTransport, S: Handler>(
 
 1. ループの各反復の先頭での**トークンチェック**。キャンセルされている場合は `Result.Err(ConnError.Cancelled)` を返します。
 2. **ドレインチェック** — リスナーレベルの `draining` フラグが設定されている場合、次のメッセージに対して keep-alive が無効化され、レスポンスに `Connection: close` が付与されて書き込み後にループを終了します。
-3. **リクエストの読み取り** — アクティブなフェーズデッドライン（最初のリクエストでは `header_deadline_ms`、後続の keep-alive リクエストの最初のバイト受信前では `idle_deadline_ms` とし、最初のバイト受信時に `header_deadline_ms` へ切り替え）を伴う `read_until` でバイト列を蓄積し、`HttpParser` に供給して `ParseProgress.Done { consumed, body_len, body_start }` または `ParseProgress.Error` を得ます。`max_request_size` を超過すると `413`（`ConnError.TooLarge`）を返し、デッドラインを超過すると `408`（`ConnError.ReadTimeout`）を返します。
+3. **リクエストの読み取り** — アクティブなフェーズデッドライン（最初のリクエストでは `header_deadline_ms`、後続の keep-alive リクエストの最初のバイト受信前では `idle_deadline_ms` とし、最初のバイト受信時に `header_deadline_ms` へ切り替え）を伴う `read_until` でバイト列を蓄積し、`HttpParser` に供給して `ParseProgress.Done { consumed, body_len, body_start }` または `ParseProgress.Error` を得ます（ヘッダパースエラーは `400` レスポンスを書き込まずに直接 `ConnError.Parse(e)` を返します）。`max_request_size` を超過すると `413`（`ConnError.TooLarge`）を返し、デッドラインを超過すると `408`（`ConnError.ReadTimeout`）を返します。
 4. **滞在時間スタンプ** — 下流の CoDel アドミッションレイヤーがキュー時間を計算できるように、`x-weft-submitted-at`（ミリ秒）を記録します。クライアントから送信された値はインジェクションの試みを検出するため `x-weft-submitted-at-client` として保持されます。
 5. **ボディの読み取り** — `body_deadline_ms` の下で content-length またはチャンク形式を読み取ります。ハード上限は `max_request_size` です。上限超過のボディには `413`（`ConnError.TooLarge`）、不正なチャンクには `400`（`ConnError.Parse`）、ボディタイムアウトには `408`（`ConnError.ReadTimeout`）を返します。
 6. `try ... recover` パニックフェンス内での `app.handle(request)` への**ディスパッチ**。ハンドラのエラーは `IntoResponse` を通じてレンダリングされ、ハンドラのパニックはパニックペイロードを出力せずに `Connection: close` 付きの汎用 `500 Internal Server Error` を返します。
 7. HTTP バージョン、リクエストの `Connection` ヘッダ、サーバー設定、パニックリカバリ、およびドレイン状態に基づき、レスポンスに `Connection: keep-alive` または `Connection: close` を**付与**します。
 8. **レスポンスの書き込み** — レスポンスフレームを `List<Byte>` へシリアライズし、`stream.write_frame(out).await` で送信します。I/O エラー時は `Result.Err(ConnError.IoFailed(e))` を返します。
-9. **ループまたはリターン** — `KeepAlive.Continue` は接続を維持し、`KeepAlive.Close` は `Result.Ok(())` で正常終了します。
+9. **ループまたはリターン** — 内部の keep-alive 判定により、次のリクエストへ継続するか、`Result.Ok(())` で正常終了します。
 
 ## `ConnError` — 型付き接続ループエラー {#connerror-typed-connection-loop-errors}
 
@@ -110,14 +110,14 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // Text ではなく型付きエラー
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // slowloris 対策
     | HandlerError(WeftError);
 ```
 
-これらがワイヤバイトとしてクライアントに送られることはありません — ロギングおよびメトリクスのための内部的な分類です。エラーが表面化する時点では、ワイヤレスポンスはすでに書き込まれているか（あるいは書き込み不能であったか）のいずれかです。
+`ConnError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装しています。これらのバリアントがワイヤバイトとしてクライアントに送られることはありません — ロギングおよびメトリクスのための内部的な分類です。エラーが表面化する時点では、ワイヤレスポンスはすでに書き込まれているか（あるいは書き込み不能であったか）のいずれかです。
 
 ## 滞在時間スタンピング {#sojourn-time-stamping}
 

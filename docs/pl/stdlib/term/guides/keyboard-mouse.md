@@ -4,7 +4,7 @@ title: Klawiatura i mysz
 description: "Obsługa danych wejściowych na każdym poziomie — od dopasowania wzorców KeyCode po mysz SGR."
 locale: "pl"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/pl/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Przewodnik po obsłudze klawiatury i myszy SGR w core.term.event; core-tests/term/event/{keys, types} pozostają niezweryfikowane w INVENTORY.md."
@@ -92,14 +92,14 @@ if r.contains(column, row) {
 ### Obsługa przeciągania {#drag-handling}
 
 Utrzymuj flagę `dragging: Bool` w stanie i korzystaj z `Drag(button)`, dopóki jest
-ustawiona. Metoda `handle_mouse` widżetu `Split` demonstruje ten wzorzec.
+ustawiona. Metoda `SplitState.handle_mouse` demonstruje ten wzorzec.
 
 ## Zdarzenia wklejania {#paste-events}
 
-Jeśli włączone jest wklejanie w nawiasach (domyślnie we frameworku aplikacji), cała
-wklejona zawartość dociera jako pojedyncze zdarzenie `Event.Paste(Text)` — nigdy nie jest
-przeplatana pojedynczymi naciśnięciami klawiszy. Ma to znaczenie przy polach na hasło oraz każdym
-wejściu podatnym na podszywanie się przez wklejanie (paste-spoofing).
+`RawTerminal.set_bracketed_paste(true)` przełącza tryb 2004 (`?2004h` / `?2004l`),
+ale `Terminal.enter()` nie włącza trybu 2004 automatycznie, a `InputParser`
+emituje obecnie `Event.Paste(Text)` wyłącznie podczas dekodowania odpowiedzi schowka OSC 52,
+zamiast sekwencji wklejania w nawiasach CSI `200~` / `201~`.
 
 ## Zdarzenia fokusu {#focus-events}
 
@@ -112,15 +112,14 @@ Przydatne do:
 
 ## Domyślne mechanizmy obsługi {#default-dispatchers}
 
-Widżety z wbudowaną obsługą klawiatury udostępniają `handle_key(ke)` zwracające
-`Bool`:
+Typy stanu interaktywnych widżetów udostępniają funkcje pomocnicze obsługi klawiszy zwracające `Bool`:
 
-| Widżet | Skróty klawiszowe |
+| Typ stanu | Metoda i skróty klawiszowe |
 |---|---|
-| `TextInput` | Styl Emacsa (zob. [dokumentację API](../reference/api-widgets.md#textinput)) |
-| `TextArea` | Uproszczony styl Emacsa + Enter wstawia nowy wiersz |
-| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace do wyszukiwania |
-| `Split` przez `SplitState.handle_resize_key` | Zmiana rozmiaru za pomocą Ctrl+Strzałka |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — styl Emacsa (zob. [dokumentację API](../reference/api-widgets.md#textinput)) |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — uproszczony styl Emacsa + Enter wstawia nowy wiersz |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace do wyszukiwania |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — zmiana rozmiaru za pomocą Ctrl+Strzałka |
 
 Twoja funkcja `handle_event` powinna:
 

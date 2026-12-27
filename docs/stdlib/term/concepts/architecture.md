@@ -69,7 +69,7 @@ fn main() {
 ## Design principles
 
 1. **Reification over magic.** Side effects are values (`Command`, `Subscription`) interpreted by the runtime — `update` stays pure.
-2. **Use the language.** The framework is a consumer of `core.async` (channels, spawn, timers, cancellation) and `core.sync` (atomics, futex), not a re-implementation.
+2. **Use the language.** The framework builds directly on `core.async`'s `Poll`, `Context`, `noop_context`, `Stream`, `StreamNext`, and `AsyncIterator` protocols alongside `core.time.Instant` timers — without pulling in a separate runtime or `core.sync` primitives.
 3. **Composable, not monolithic.** Widgets are plain types with a `render` method; layouts are pure functions mapping a `Rect` and child constraints or tracks to `List<Rect>` (or `List<List<Rect>>` for `GridLayout`).
 4. **Protocols over inheritance.** `Widget`, `StatefulWidget`, `Styled`, `Shape` are small protocols; composition replaces deep class hierarchies.
 5. **Industrial-grade Unicode, always.** Grapheme clusters are the unit of cursor navigation and display width everywhere, not UTF-8 bytes.
@@ -175,11 +175,12 @@ engine computed them.
 
 Module: `core.term.widget`
 
-Every widget implements either `Widget` (stateless —
+Eighteen of the nineteen built-in widgets implement either `Widget` (stateless —
 `render(&self, area: Rect, buf: &mut Buffer)`) or `StatefulWidget` (with an
 associated `type State` and
-`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`). The
-library ships 19 built-in widgets; see the [widget index](../widgets/overview.md)
+`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`), while
+`TermSplit` (`core.term.widget.split`) exposes `layout(...)` and
+`render_divider(...)` directly. See the [widget index](../widgets/overview.md)
 for the full list.
 
 ## Layer 6 — App framework
@@ -190,8 +191,8 @@ The Elm Architecture: `Model` (`type Msg`, `update(&mut self, msg) -> Command<Se
 `view(&self, frame: &mut Frame)`, plus optional defaults `init`,
 `handle_event`, `subscriptions`, and `on_quit`), driven by `run` or
 `run_async`. The runtime interprets `Command` and `Subscription` as values —
-`update` stays pure while side effects execute on the async runtime with
-structured cancellation. `core.term.app` also provides interactive prompts
+`update` stays pure while active `AppPlan` nodes step cooperatively on the UI
+loop via `noop_context()`. `core.term.app` also provides interactive prompts
 (`confirm`, `select`, `input`, `multi_select`, `password`) and OSC 133
 semantic zones (`SemanticZone`, `write_semantic_zone`).
 

@@ -4,7 +4,7 @@ title: Teclado e mouse
 description: Tratamento de entrada em todos os níveis — da correspondência de padrões com KeyCode ao mouse SGR.
 locale: "pt-br"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/pt-br/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Guia de tratamento de teclado e mouse SGR em core.term.event; core-tests/term/event/{keys, types} permanecem não verificadas em INVENTORY.md."
@@ -93,14 +93,14 @@ if r.contains(column, row) {
 ### Tratamento de arrasto {#drag-handling}
 
 Mantenha uma flag `dragging: Bool` no estado e use `Drag(button)` enquanto ela
-estiver ativa. O método `handle_mouse` do widget `Split` demonstra esse padrão.
+estiver ativa. `SplitState.handle_mouse` demonstra esse padrão.
 
 ## Eventos de colagem {#paste-events}
 
-Se a colagem entre colchetes (bracketed paste) estiver habilitada (padrão no framework de aplicação), todo o
-conteúdo colado chega como um único `Event.Paste(Text)` — nunca
-intercalado com pressionamentos de tecla. Isso é importante para prompts de senha e qualquer
-entrada que possa ser explorada por falsificação de colagem (paste-spoofing).
+`RawTerminal.set_bracketed_paste(true)` alterna o Modo 2004 (`?2004h` / `?2004l`),
+mas `Terminal.enter()` não habilita o Modo 2004 automaticamente e `InputParser`
+atualmente emite `Event.Paste(Text)` apenas ao decodificar respostas de área de transferência OSC 52
+em vez de sequências de colagem entre colchetes (bracketed paste) CSI `200~` / `201~`.
 
 ## Eventos de foco {#focus-events}
 
@@ -113,15 +113,14 @@ entrada que possa ser explorada por falsificação de colagem (paste-spoofing).
 
 ## Despachantes padrão {#default-dispatchers}
 
-Widgets com tratamento de teclado integrado expõem `handle_key(ke)` retornando
-`Bool`:
+Tipos de estado de widgets interativos expõem auxiliares de tratamento de teclado retornando `Bool`:
 
-| Widget | Atalhos |
+| Tipo de estado | Método e atalhos |
 |---|---|
-| `TextInput` | Estilo Emacs (veja a [referência](../reference/api-widgets.md#textinput)) |
-| `TextArea` | Emacs simplificado + Enter insere quebra de linha |
-| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace para busca |
-| `Split` via `SplitState.handle_resize_key` | Redimensionamento com Ctrl+Seta |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Estilo Emacs (veja a [referência](../reference/api-widgets.md#textinput)) |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs simplificado + Enter insere quebra de linha |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace para busca |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Redimensionamento com Ctrl+Seta |
 
 Seu `handle_event` deve:
 

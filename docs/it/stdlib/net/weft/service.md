@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity e TimeoutLayer sono implementati in core.net.weft.{service, timeout}; non esiste una riga di conformità dedicata per sottomodulo in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/it/docs/stdlib/net/weft/service"
 ---
 
@@ -107,7 +107,7 @@ implement<S> ServiceBuilder<S> {
 
 Regole principali di composizione:
 
-- **`ServiceBuilder.layer` prende in prestito `&L`**: passa `&layer` invece di spostare `layer` per valore. Se un `Layer` personalizzato restituisce un wrapper che prende in prestito `&self`, il chiamante deve mantenere vivo quel layer per tutta la durata del servizio costruito. I layer standard di Weft (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) clonano handle interni `Shared<...>` dentro `wrap(&self, inner)` così i loro handler avvolti sono posseduti e `'static`.
+- **`ServiceBuilder.layer` prende in prestito `&L`**: passa `&layer` invece di spostare `layer` per valore. Se un `Layer` personalizzato restituisce un wrapper che prende in prestito `&self`, il chiamante deve mantenere vivo quel layer per tutta la durata del servizio costruito. I layer standard producono wrapper posseduti `'static`: i layer stateful (`RateLimitLayer`, `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, oltre a `CircuitBreakerLayer` e `RetryLayer` in `core.net.proxy`) clonano handle interni `Shared<...>` (con `RetryLayer` che clona il proprio budget di retry opzionale quando configurato), mentre `TimeoutLayer` copia la propria `Duration` e avvolge `inner` in `Shared.new(inner)` dentro `wrap`.
 - **Avvolgimento dall'interno verso l'esterno**: `.layer(&a).layer(&b)` avvolge prima `inner` con `a` e poi avvolge quel risultato con `b`, così `b` viene eseguito per primo sulle richieste in ingresso e `a` gira più vicino all'handler più interno.
 - **`Identity.new()`**: lascia passare invariato il servizio interno, utile per stack di middleware condizionali.
 
@@ -176,7 +176,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## Scadenze per singola richiesta (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` e `TimeoutLayer.new(duration)` avvolgono qualsiasi `Handler` in `TimeoutHandler<H>` (memorizzando l'handler interno in `Shared<H>`).
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)` e `TimeoutLayer.new(duration)` avvolgono qualsiasi `Handler` in `TimeoutHandler<H>` (memorizzando l'handler interno in `Shared<H>`).
 
 - Ciascuna richiesta riceve una scadenza nuova; durate non positive restituiscono immediatamente `WeftError.Timeout` prima del dispatch. Durate positive vengono arrotondate per eccesso al millisecondo intero successivo quando necessario.
 - Un handler che restituisce `WeftError` (come `WeftError.BadRequest`) preserva il proprio errore tramite `IntoResponse.into_route_result`. Un errore personalizzato viene renderizzato tramite la propria implementazione `IntoResponse` (ad esempio mantenendo HTTP 422). Una scadenza trascorsa restituisce `WeftError.Timeout` (HTTP 504).

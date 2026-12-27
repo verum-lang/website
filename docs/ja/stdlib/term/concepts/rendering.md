@@ -4,7 +4,7 @@ title: 描画
 description: セル、バッファ、差分計算、同期出力 — 1 つのフレームが端末バイト列になるまで。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/ja/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render の概念ガイドです。INVENTORY.md では core-tests/term/render/{diff, graphics, viewport} が未検証のままとなっています。"
@@ -84,7 +84,7 @@ ESC [ ? 2026 h   (同期更新の開始)
 ESC [ ? 2026 l   (終了)
 ```
 
-対応端末はシーケンス全体をバッファリングし、アトミックにコミットするか古いフレームのまま維持するため、ティアリングが発生しません。非対応端末は DECRQM を無視し、最初から存在しなかったかのように描画します。
+対応端末はシーケンス全体をバッファリングし、アトミックにコミットするか古いフレームのまま維持するため、ティアリングが発生しません。非対応端末は DECSET/DECRST プライベートモードシーケンス（`?2026h` / `?2026l`）を無視し、最初から存在しなかったかのように描画します。
 
 ## セル幅（Unicode） {#cell-widths-unicode}
 
@@ -100,13 +100,14 @@ ESC [ ? 2026 l   (終了)
 ## ビューポートモード {#viewport-modes}
 
 ```verum
+// `core.term.render` から `Viewport`（`RenderViewport` のエイリアス）として再エクスポートされる
 public type Viewport is
     | Fullscreen                       // 端末全体を占有
-    | Inline { height: Int }           // 下端 `height` 行、上部はスクロールバック
-    | Fixed { area: Rect };            // 埋め込み用の明示的な矩形
+    | Inline { public height: Int }    // 下端 `height` 行、上部はスクロールバック
+    | Fixed { public area: Rect };     // 埋め込み用の明示的な矩形
 ```
 
-`Fullscreen` は代替画面に入りますが、`Inline` は入りません。インライン TUI は第一級の機能であり、ビューポートより上の出力は終了後もスクロールバックとして残ります。
+`core.term.render.viewport` は、フルスクリーン、インライン、および固定領域の描画ジオメトリをモデル化するために `Viewport`（`RenderViewport`）を定義しています。現在、`Terminal.new()` は常に `Fullscreen` を初期化し、`Terminal.enter()` は無条件で代替画面に入ります。インラインおよび固定領域のセッションは、`RawTerminal` と `Buffer` / `flush_diff` を用いて直接管理する必要があります。
 
 ## グラフィックスプロトコル {#graphics-protocols}
 

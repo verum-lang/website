@@ -4,7 +4,7 @@ title: "繪製"
 description: "儲存格、緩衝區、差異比對、同步輸出 — 單一影格如何轉換為終端機位元組。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/zh-tw/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render 的概念指南；core-tests/term/render/{diff, graphics, viewport} 於 INVENTORY.md 中仍未驗證。"
@@ -84,7 +84,7 @@ ESC [ ? 2026 h   (開始同步更新)
 ESC [ ? 2026 l   (結束)
 ```
 
-相容的終端機會緩衝整段序列，並以不可分割的方式一次提交，或是維持在舊影格——不會產生撕裂。不相容的終端機則會忽略此 DECRQM 並照常繪製，就如同它不存在一樣。
+相容的終端機會緩衝整段序列，並以不可分割的方式一次提交，或是維持在舊影格——不會產生撕裂。不相容的終端機則會忽略此 DECSET/DECRST 私有模式序列（`?2026h` / `?2026l`）並照常繪製，就如同它不存在一樣。
 
 ## 儲存格寬度（Unicode） {#cell-widths-unicode}
 
@@ -100,13 +100,14 @@ ESC [ ? 2026 l   (結束)
 ## 檢視埠模式 {#viewport-modes}
 
 ```verum
+// 由 `core.term.render` 重新匯出為 `Viewport`（`RenderViewport` 的別名）
 public type Viewport is
     | Fullscreen                       // 接管整個終端機
-    | Inline { height: Int }           // 最後 `height` 列，上方保留捲回歷史
-    | Fixed { area: Rect };            // 明確的矩形區域，用於嵌入
+    | Inline { public height: Int }    // 最後 `height` 列，上方保留捲回歷史
+    | Fixed { public area: Rect };     // 明確的矩形區域，用於嵌入
 ```
 
-`Fullscreen` 會進入替代螢幕；`Inline` 則不會。內嵌（Inline）TUI 是一等公民：檢視埠上方的輸出在程式結束後仍會保留在終端機捲回歷史中。
+`core.term.render.viewport` 定義了 `Viewport`（`RenderViewport`），用於建立全螢幕、內嵌與固定區域繪製幾何的模型。目前，`Terminal.new()` 一律初始化為 `Fullscreen`，且 `Terminal.enter()` 會無條件進入替代螢幕；內嵌與固定區域工作階段必須直接透過 `RawTerminal` 與 `Buffer` / `flush_diff` 來管理。
 
 ## 圖形協定 {#graphics-protocols}
 

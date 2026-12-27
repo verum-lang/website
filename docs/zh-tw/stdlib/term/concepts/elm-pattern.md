@@ -4,7 +4,7 @@ title: "Elm 模式"
 description: "Verum 中的 Model / update / view / subscriptions，具備完整的非同步整合。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/zh-tw/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app 的 Model / Command / Subscription 架構概念指南；core-tests/term/app/command 為 stable 且 core-tests/term/app/accessibility 為 complete，而完整事件迴圈與提示輸入於 INVENTORY.md 中仍為 unverified。"
@@ -24,7 +24,7 @@ flowchart LR
       U --> State[("新狀態")]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V["view"]
       V --> F[("Frame")]
       F --> R["繪製"]
@@ -68,12 +68,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -85,7 +85,7 @@ public type Model is protocol {
 
 ### `update` {#update}
 
-必須為**純函式**。給定一個 `Msg`，更新 `self` 並回傳描述*執行時期接下來應該做什麼*的 `Command`。請勿在此處執行 I/O；應將其具象化為 `Command.Async(future)` 或 `Command.Tick(duration, msg)`。
+必須為**純函式**。給定一個 `Msg`，更新 `self` 並回傳描述*執行時期接下來應該做什麼*的 `Command`。請勿在此處執行 I/O；應將其具象化為 `Command.Async(future)` 或 `Command.Tick(duration, thunk)`。
 
 ### `view` {#view}
 
@@ -187,10 +187,10 @@ flowchart LR
 
 在結束時——無論是因為 `Command.Quit`、`Ctrl+C`、輸入 EOF 或終端機 I/O 錯誤——執行時期都會：
 
-1. 離開迴圈並卸除所有剩餘的 `AppPlan` 節點；
+1. 離開 tick 迴圈並停止輪詢作用中的 `AppPlan` 節點；
 2. 呼叫 `model.on_quit()`；
 3. 還原終端機狀態（離開替代螢幕、關閉原始模式、顯示游標）；
-4. 將迴圈的 `IoResult<()>` 回傳給呼叫端。
+4. 在迴圈返回時卸除剩餘的 `AppPlan` 節點，並將 `IoResult<()>` 交還給呼叫端。
 
 ## 測試 `update` {#testing-update}
 

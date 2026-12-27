@@ -4,7 +4,7 @@ title: "Handler ve FromRequest çıkarıcıları"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest ve PathParam<T>, QueryParam<T>, BodyBytes, BodyText ile Json<T> dahil yerleşik çıkarıcılar."
 locale: "tr"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "11c1e43651d6205b"
+canonicalSha256: "e77f3b36162f003e"
 slug: "/tr/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, FromRequest ve Json<T> çıkarıcıları core.net.weft.{handler, json_extractor} içinde uygulanmıştır; INVENTORY.md'de alt modül başına özel bir uyumluluk satırı bulunmamaktadır."
@@ -84,7 +84,7 @@ implement WeftRequest {
     public fn body_text(&self) -> Text                            // UTF-8 lossy
     public fn body_bytes(&self) -> &[Byte]
     public fn content_type(&self) -> Maybe<&Text>
-    public fn to_http_request(&self, url: Text) -> HttpRequest    // for proxying
+    public fn to_http_request(&self, url: Text) -> core.net.http.Request // for proxying
 }
 ```
 
@@ -326,7 +326,8 @@ implement JsonDeserialize<Label> for Label {
 
 `JsonExtractError` varyantlarındaki tüm yük alanları `public` olarak tanımlıdır;
 böylece dış çağıranlar doğrudan örüntü eşleme yapabilir ve tanılama
-bilgilerini inceleyebilir:
+bilgilerini inceleyebilir. `JsonExtractError`, `Display`, `Debug`, `PartialEq`
+ve `Eq` gerçekleştirir:
 
 ```verum
 public type JsonExtractError is
@@ -340,6 +341,7 @@ public type JsonExtractError is
 ```
 
 ```verum
+mount core.net.weft.handler.WeftRequest;
 mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
 
 fn describe_rejection(req: &WeftRequest) -> Text {

@@ -4,7 +4,7 @@ title: Stylowanie i motywy
 description: Kolory, modyfikatory, motywy oraz percepcyjne próbkowanie w dół dla terminali 16-kolorowych.
 locale: "pl"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "631153b8df14e792"
+canonicalSha256: "cc3e63e6d54e0f53"
 slug: "/pl/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Przewodnik po core.term.style; core-tests/term/style/color ma wyłącznie pokrycie regresyjne, podczas gdy zestawy modifier, theme i profile pozostają niezweryfikowane."
@@ -83,7 +83,7 @@ style.fg(hex("1e90ff"))                            // skrót z preludium
 ```verum
 mount core.term.style.color_utils.hex_gradient;
 
-let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Rgb>, 8 równo rozłożonych punktów
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Color>, 8 równo rozłożonych punktów
 ```
 
 ## Modyfikatory {#modifiers}
@@ -109,8 +109,9 @@ wyłączaniu pogrubienia wewnątrz już pogrubionego bloku.
 
 ## Percepcyjne próbkowanie w dół {#perceptual-downsampling}
 
-`TermCapabilities.color_profile` jest wykrywane jednorazowo przy uruchomieniu. Wszystko, czego
-zażądasz — nawet 24-bitowe RGB — jest redukowane do tego profilu przez `adapt_color`:
+Profil `ColorProfile` terminala jest wykrywany z `TermCapabilities` jednorazowo przy
+uruchomieniu i udostępniany przez `Terminal.color_profile()`. Wszystko, czego zażądasz —
+nawet 24-bitowe RGB — jest redukowane do tego profilu przez `adapt_color`:
 
 ```mermaid
 flowchart LR
@@ -168,8 +169,9 @@ Nie ma pól `surface_alt`, `muted` ani `accent`. Najbliższe nazwy to
 rysować NA kolorowym tle — zestawienia, którego trzyskładnikowa paleta
 nie potrafiła wyrazić.
 
-Dwa wbudowane motywy: `Theme.dark()` i `Theme.light()`. Typowa aplikacja przełącza się
-między nimi:
+Dwa wbudowane motywy: `Theme.dark()` i `Theme.light()`. Wszystkie 20 pól ról w
+`Theme` jest prywatnych, a `Theme` nie implementuje `PartialEq` — śledź
+aktywny tryb (jasny/ciemny) w swoim modelu i odczytuj role za pomocą `t.role(&name) -> Maybe<Style>`:
 
 ```verum
 type Msg is ToggleTheme;
@@ -177,7 +179,8 @@ type Msg is ToggleTheme;
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
         ToggleTheme => {
-            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            self.is_dark = !self.is_dark;
+            self.theme = if self.is_dark { Theme.dark() } else { Theme.light() };
             none()
         }
     }
@@ -185,23 +188,32 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
+    let surface = t.role(&"surface").unwrap_or(Style.new());
+    let border = t.role(&"border").unwrap_or(Style.new());
     let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(t.surface)
-        .border_style(t.border);
+        .style(surface)
+        .border_style(border);
     f.render_widget(&block, f.size());
 }
 ```
 
-Dla własnego motywu (każde pole roli ma typ `Style`, a nie goły `Color`):
+Ponieważ pola ról w `Theme` są prywatne (nie udostępniono jeszcze publicznego
+konstruktora literału struktury ani metod typu wither), własne palety buduj jako własny rekord
+wartości `Style` z użyciem `Color.TrueColor(Rgb.new(...))`:
 
 ```verum
-let corporate = Theme {
-    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
-    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
-    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
-    ..Theme.dark()
+type BrandPalette is {
+    public surface: Style,
+    public primary: Style,
+    public text: Style,
+};
+
+let corporate = BrandPalette {
+    surface: Style.new().bg(Color.TrueColor(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.TrueColor(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.TrueColor(Rgb.new(230, 230, 240))),
 };
 ```
 

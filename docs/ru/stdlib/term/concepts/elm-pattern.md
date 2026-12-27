@@ -4,7 +4,7 @@ title: Паттерн Elm
 description: Model / update / view / subscriptions в Verum с полной интеграцией асинхронности.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/ru/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Концептуальное руководство по архитектуре Model / Command / Subscription модуля core.term.app; core-tests/term/app/command стабилен, а core-tests/term/app/accessibility имеет полный охват, тогда как полный цикл событий и запросы ввода остаются непроверенными в INVENTORY.md."
@@ -24,7 +24,7 @@ flowchart LR
       U --> State[(Новое состояние)]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R[Рендер]
@@ -68,12 +68,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -85,7 +85,7 @@ public type Model is protocol {
 
 ### `update` {#update}
 
-Должен быть **чистым**. Получив `Msg`, обновите `self` и верните `Command`, описывающую, *что среда выполнения должна сделать дальше*. Не выполняйте здесь ввод-вывод; оформите его как `Command.Async(future)` или `Command.Tick(duration, msg)`.
+Должен быть **чистым**. Получив `Msg`, обновите `self` и верните `Command`, описывающую, *что среда выполнения должна сделать дальше*. Не выполняйте здесь ввод-вывод; оформите его как `Command.Async(future)` или `Command.Tick(duration, thunk)`.
 
 ### `view` {#view}
 
@@ -187,10 +187,10 @@ flowchart LR
 
 При выходе — по `Command.Quit`, `Ctrl+C`, концу входного потока (EOF) или ошибке терминального ввода-вывода — среда выполнения:
 
-1. выходит из цикла и освобождает все оставшиеся узлы `AppPlan`;
+1. выходит из цикла тиков и прекращает опрос активных узлов `AppPlan`;
 2. вызывает `model.on_quit()`;
 3. восстанавливает состояние терминала (выход из альтернативного экрана, выключение raw-режима, показ курсора);
-4. возвращает `IoResult<()>` цикла вызывающему коду.
+4. освобождает оставшиеся узлы `AppPlan` при возврате из цикла и возвращает `IoResult<()>` вызывающему коду.
 
 ## Тестирование `update` {#testing-update}
 

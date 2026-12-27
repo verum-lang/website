@@ -4,7 +4,7 @@ title: Vòng lặp sự kiện
 description: "Cách sự kiện đi từ termios lên update, và cách các lệnh bất đồng bộ quay vòng trở lại."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/vi/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Hướng dẫn khái niệm về vòng lặp sự kiện của core.term; các bộ kiểm thử tuân thủ event và app vẫn chưa được xác minh trong INVENTORY.md."
@@ -42,25 +42,23 @@ sequenceDiagram
     participant K as Nhân (tty)
     participant S as EventStream
     participant L as Vòng lặp chính
+    participant Q as Hàng đợi AppPlan
     participant M as Model
-    participant D as Bộ điều phối
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (rút tối đa 64 msg)
-    C-->>L: msgs
-    L->>M: update(msg) cho mỗi msg đã rút
+    L->>Q: chạy bước kế hoạch đang hoạt động (tối đa 64 bước / kế hoạch, noop_context)
+    Q-->>L: Msg sẵn sàng
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) từ tác vụ async đã khởi chạy
+    L->>Q: đưa AppPlan vào hàng đợi
     U->>K: nhấn phím
     K->>S: luồng byte
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: đưa AppPlan vào hàng đợi
     L->>L: nhịp tiếp theo
 ```
 
@@ -100,7 +98,7 @@ flowchart LR
 | `StreamSub(s)` | Thăm dò `Heap<dyn AppStream<Msg>>` qua `poll_msg_next`, phát từng phần tử cho tới `Maybe.None` |
 | `Batch([s…])` | Mở rộng các đăng ký con thành các nút công việc đồng thời bên trong kế hoạch |
 
-Khi `Command.Quit` hoặc `Ctrl+C` thoát vòng lặp, các kế hoạch đang chờ sẽ bị hủy bỏ trước khi gọi `model.on_quit()` và `terminal.restore()`.
+Khi `Command.Quit` hoặc `Ctrl+C` thoát vòng lặp, các kế hoạch đang hoạt động sẽ ngừng được thăm dò, `model.on_quit()` và `terminal.restore()` chạy, và các kế hoạch còn lại được hủy khi vòng lặp trả về.
 
 ## Đảm bảo thứ tự {#ordering-guarantees}
 

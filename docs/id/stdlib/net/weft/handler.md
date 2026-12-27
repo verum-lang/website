@@ -4,7 +4,7 @@ title: "Handler & ekstraktor FromRequest"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest, dan ekstraktor bawaan termasuk PathParam<T>, QueryParam<T>, BodyBytes, BodyText, dan Json<T>."
 locale: "id"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "11c1e43651d6205b"
+canonicalSha256: "e77f3b36162f003e"
 slug: "/id/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, affine Next, catch_panic, serta ekstraktor FromRequest dan Json<T> telah diimplementasikan di core.net.weft.{handler, json_extractor}; tidak ada baris konformans khusus per submodul di INVENTORY.md."
@@ -83,7 +83,7 @@ implement WeftRequest {
     public fn body_text(&self) -> Text                            // UTF-8 lossy
     public fn body_bytes(&self) -> &[Byte]
     public fn content_type(&self) -> Maybe<&Text>
-    public fn to_http_request(&self, url: Text) -> HttpRequest    // untuk proxying
+    public fn to_http_request(&self, url: Text) -> core.net.http.Request // untuk proxying
 }
 ```
 
@@ -325,7 +325,8 @@ implement JsonDeserialize<Label> for Label {
 
 Semua bidang muatan pada varian `JsonExtractError` bersifat `public`, sehingga
 pemanggil eksternal dapat melakukan pencocokan pola dan memeriksa diagnostik
-secara langsung:
+secara langsung. `JsonExtractError` mengimplementasikan `Display`, `Debug`,
+`PartialEq`, dan `Eq`:
 
 ```verum
 public type JsonExtractError is
@@ -339,6 +340,7 @@ public type JsonExtractError is
 ```
 
 ```verum
+mount core.net.weft.handler.WeftRequest;
 mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
 
 fn describe_rejection(req: &WeftRequest) -> Text {

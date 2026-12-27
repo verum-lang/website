@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity 및 TimeoutLayer는 core.net.weft.{service, timeout}에 구현되어 있습니다. INVENTORY.md에 별도의 하위 모듈별 적합성 행은 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/ko/docs/stdlib/net/weft/service"
 ---
 
@@ -117,10 +117,12 @@ implement<S> ServiceBuilder<S> {
 - **`ServiceBuilder.layer`는 `&L`을 대여합니다**: `layer`를 값으로 이동시키는
   대신 `&layer`를 전달하십시오. 사용자 정의 `Layer`가 `&self`를 대여하는 래퍼를
   반환한다면, 호출자는 빌드된 서비스의 수명 동안 해당 레이어를 살아 있는 상태로
-  유지해야 합니다. 표준 Weft 레이어(`TimeoutLayer`, `RateLimitLayer`,
-  `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`,
-  `SpiffeAuthLayer`)는 `wrap(&self, inner)` 내부에서 내부 `Shared<...>`
-  핸들을 복제하므로, 감싸진 핸들러는 소유되며 `'static`입니다.
+  유지해야 합니다. 표준 레이어는 소유된 `'static` 래퍼를 생성합니다: 상태 저장
+  레이어(`RateLimitLayer`, `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, 그리고
+  `core.net.proxy`의 `CircuitBreakerLayer` 및 `RetryLayer`)는 내부 `Shared<...>`
+  핸들을 복제하며(`RetryLayer`는 선택적 재시도 예산이 구성된 경우 해당 예산도 복제),
+  `TimeoutLayer`는 자신의 `Duration`을 복사하고 `wrap` 내부에서 `inner`를
+  `Shared.new(inner)`로 감쌉니다.
 - **안에서 밖으로 감싸기**: `.layer(&a).layer(&b)`는 `inner`를 먼저 `a`로
   감싸고 그 결과를 `b`로 감싸므로, 인바운드 요청에서는 `b`가 먼저 실행되고
   `a`가 가장 안쪽 핸들러에 더 가깝게 실행됩니다.
@@ -193,7 +195,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## 요청별 마감 시한 (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)`, 및
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)`, 및
 `TimeoutLayer.new(duration)`은 모든 `Handler`를 `TimeoutHandler<H>`로
 감쌉니다(내부 핸들러를 `Shared<H>`에 저장).
 

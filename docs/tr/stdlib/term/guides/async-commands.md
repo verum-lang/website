@@ -4,7 +4,7 @@ title: Async komutlar ve abonelikler
 description: "Verum usulü yan etkiler — somutlaştırılmış, iptal edilebilir, eşzamansız (async)."
 locale: "tr"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/tr/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app içindeki Command ve Subscription kılavuzu; core-tests/term/app/command stable durumdadır, abonelikler ve tam olay döngüsü yürütmesi ise INVENTORY.md'de doğrulanmamış durumdadır."
@@ -52,7 +52,7 @@ fn main() {
 | Sahip olunan bir `Heap<dyn AppStream<Msg>>` akışından almak | `sub_from_stream(stream)` |
 | Çıkış | `quit()` |
 
-Uygulama döngüsü (`core.term.app.run_loop`), komutları ve abonelikleri her karede `noop_context()` ile yoklanan tek bir `AppPlan` kuyruğunda işbirlikçi olarak yürütür (tik başına plan başına en fazla 64 adım). Model `Command.Quit` yaydığında veya kullanıcı `Ctrl+C` tuşlarına bastığında döngü sonlanır, kalan etkin planları düşürür, `model.on_quit()` işlevini çağırır ve terminali geri yükler.
+Uygulama döngüsü (`core.term.app` içindeki `run` ve `run_async`), komutları ve abonelikleri her karede `noop_context()` ile yoklanan tek bir `AppPlan` kuyruğunda işbirlikçi olarak yürütür (tik başına plan başına en fazla 64 adım). Model `Command.Quit` yaydığında veya kullanıcı `Ctrl+C` tuşlarına bastığında döngüden çıkılır ve etkin planların yoklanması durdurulur, `model.on_quit()` çağrılır, terminal geri yüklenir ve döngü döndüğünde kalan `AppPlan` öğeleri düşürülür.
 
 ## Örnek: veri getir {#example-fetch-data}
 
@@ -66,7 +66,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -154,12 +154,12 @@ fn timer_and_stream<Msg>(
 
 ## İptal ve kapatma {#cancellation}
 
-`run_loop` her etkin `AppPlan`'a doğrudan UI döngüsü üzerinde sahip olduğundan (ayrık arka plan görevleri veya bir MPSC kanalı başlatmadan), kapatma belirlenimcidir:
+`run` / `run_async` her etkin `AppPlan`'a doğrudan UI döngüsü üzerinde sahip olduğundan (ayrık arka plan görevleri veya bir MPSC kanalı başlatmadan), kapatma belirlenimcidir:
 
-1. `Command.Quit`, `Ctrl+C`, girdi EOF veya bir terminal G/Ç hatası döngüden çıkar.
-2. Etkin `AppFuture`, `Tick` ve `Subscription` düğümleri dahil bekleyen `AppPlan` öğelerinin yoklanması durdurulur ve `run_loop` döndüğünde bunlar düşürülür.
-3. `model.on_quit()` çalışır.
-4. `terminal.restore()` ham moddan çıkar ve ekranı geri yükler.
+1. `Command.Quit`, `Ctrl+C`, girdi EOF veya bir terminal G/Ç hatası döngüden çıkar ve etkin `AppPlan` öğelerinin yoklanmasını durdurur.
+2. `model.on_quit()` çalışır.
+3. `terminal.restore()` ham moddan çıkar ve ekranı geri yükler.
+4. Bekleyen `AppFuture`, `Tick` ve `Subscription` düğümleri dahil kalan `AppPlan` öğeleri, döngü döndüğünde düşürülür.
 
 Engellemesiz arka plan G/Ç'sine ihtiyacınız varsa (örneğin UI tikini durdurmaması gereken ağ istekleri), sınırlı bir kanal üzerinden iletişim kuran `core.async.spawn` ile kendi görevinizi çalıştırın ve bir `AppFuture` veya `AppStream` bağdaştırıcısı içinde `try_recv()` yoklaması yapın.
 
@@ -177,15 +177,16 @@ Her etkin `AppPlan` **kare başına en fazla 64 kez** adımlanır, böylece hız
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

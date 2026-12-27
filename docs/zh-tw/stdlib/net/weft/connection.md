@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 持續連線、分塊輸入解碼、期限與取消掛勾皆已實作於 core.net.weft.connection；INVENTORY.md 中目前沒有專屬的子模組一致性測試列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/zh-tw/docs/stdlib/net/weft/connection"
 ---
 
@@ -39,20 +39,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | 每連線限制與期限 | `default()` 設定 1 MiB 最大請求、16 KiB 讀取緩衝區、啟用 keep-alive、5 秒標頭／30 秒主體／60 秒閒置期限；`with_pool` 與 `with_arena_pool` 可選用池化 slab／arena。 |
 | `serve_http1<T, S>(...)` | HTTP/1.1 持續連線管線迴圈 | 每次迭代檢查 `CancellationToken` 與監聽器 `draining` 旗標、強制執行階段期限、標記 `x-weft-submitted-at` 並呼叫 `Handler`。 |
-| `ConnError` | 具型別的連線失敗 ADT | 區分 `Cancelled`、`ReadTimeout`（`408`）、`TooLarge`（`413`）、畸形線路語法（`400`）與傳輸層 I/O 錯誤。 |
+| `ConnError` | 具型別的連線失敗 ADT | 區分 `Cancelled`、`ReadTimeout`（`408`）、`TooLarge`（`413`）、畸形線路語法（`Parse`）與傳輸層 I/O 錯誤；實作 `Display`、`Debug`、`PartialEq`、`Eq`。 |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // 預設 1 MiB
-    read_buffer_capacity: Int,              // 預設 16 KiB
-    keep_alive: Bool,                       // 預設 true
-    header_deadline_ms: Int,                // 預設 5_000（0 表示停用）
-    body_deadline_ms: Int,                  // 預設 30_000（0 表示停用）
-    idle_deadline_ms: Int,                  // 預設 60_000（0 表示停用）
-    pool: Maybe<Shared<BufferPool>>,        // 預設 Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // 預設 Maybe.None
+    public max_request_size: Int,           // 預設 1 MiB
+    public read_buffer_capacity: Int,       // 預設 16 KiB
+    public keep_alive: Bool,                // 預設 true
+    public header_deadline_ms: Int,         // 預設 5_000（0 表示停用）
+    public body_deadline_ms: Int,           // 預設 30_000（0 表示停用）
+    public idle_deadline_ms: Int,           // 預設 60_000（0 表示停用）
+    pool: Maybe<Shared<BufferPool>>,        // 私有；預設 Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // 私有；預設 Maybe.None
 };
 
 implement ConnectionConfig {
@@ -74,7 +74,7 @@ implement ConnectionConfig {
 }
 ```
 
-監聽器層級的覆寫設定透過 `ListenerConfig.connection` 傳遞。選擇啟用 `with_pool` 會為每則訊息租借一個 `BufferHandle` 插槽，並將傳入的讀取資料鏡像寫入該記憶體區塊；選擇啟用 `with_arena_pool` 則會為每個請求租借一個 `ArenaLease`，其 arena 會在卸除（drop）時重設。
+`ConnectionConfig` 實作了 `Clone`。應用程式層級的覆寫設定透過 `WeftApp.with_connection_config(cfg)` 傳遞（`ListenerConfig.connection` 為私有，且 `ListenerConfig.with_connection_config` 為 `public(in core.net.weft)`）。選擇啟用 `with_pool` 會為每則訊息租借一個 `BufferHandle` 插槽，並將傳入的讀取資料鏡像寫入該記憶體區塊；選擇啟用 `with_arena_pool` 則會為每個請求租借一個 `ArenaLease`，其 arena 會在卸除（drop）時重設。
 
 ## `serve_http1` — 管線進入點 {#servehttp1-the-pipeline-entry-point}
 
@@ -95,13 +95,13 @@ public async fn serve_http1<T: WeftTransport, S: Handler>(
 
 1. **權杖檢查**：於每次迴圈迭代頂端執行。若已取消，回傳 `Result.Err(ConnError.Cancelled)`。
 2. **排空檢查** — 若監聽器層級的 `draining` 旗標已設定，則會停用下一則訊息的 keep-alive，使回應標記為 `Connection: close`，並在寫入回應後結束迴圈。
-3. **讀取請求** — 搭配作用中的階段期限透過 `read_until` 累積位元組（第一個請求使用 `header_deadline_ms`；後續 keep-alive 請求在收到第一個位元組前使用 `idle_deadline_ms`，收到第一個位元組後切換為 `header_deadline_ms`），並送入 `HttpParser` 以取得 `ParseProgress.Done { consumed, body_len, body_start }` 或 `ParseProgress.Error`。超過 `max_request_size` 會回傳 `413`（`ConnError.TooLarge`）；期限屆滿則回傳 `408`（`ConnError.ReadTimeout`）。
+3. **讀取請求** — 搭配作用中的階段期限透過 `read_until` 累積位元組（第一個請求使用 `header_deadline_ms`；後續 keep-alive 請求在收到第一個位元組前使用 `idle_deadline_ms`，收到第一個位元組後切換為 `header_deadline_ms`），並送入 `HttpParser` 以取得 `ParseProgress.Done { consumed, body_len, body_start }` 或 `ParseProgress.Error`（標頭剖析錯誤會直接回傳 `ConnError.Parse(e)` 而不會寫入 `400` 回應）。超過 `max_request_size` 會回傳 `413`（`ConnError.TooLarge`）；期限屆滿則回傳 `408`（`ConnError.ReadTimeout`）。
 4. **駐留時間戳記** — 記錄 `x-weft-submitted-at`（ms），以便下游的 CoDel 准入層計算佇列等待時間。用戶端自行提供的任何數值都會保留為 `x-weft-submitted-at-client`，以偵測注入企圖。
 5. **讀取主體** — 在 `body_deadline_ms` 限制下讀取 content-length 或分塊（chunked）主體，硬性上限為 `max_request_size`。過大的主體會回傳 `413`（`ConnError.TooLarge`），格式錯誤的分塊會回傳 `400`（`ConnError.Parse`），而主體逾時則會回傳 `408`（`ConnError.ReadTimeout`）。
 6. **分派**至位於 `try ... recover` panic 防護欄內的 `app.handle(request)`。處理器錯誤會透過 `IntoResponse` 轉譯；處理器發生 panic 則會產生通用的 `500 Internal Server Error` 與 `Connection: close`，且不會回顯 panic 負載。
 7. **標記**回應上的 `Connection: keep-alive` 或 `Connection: close`，依據 HTTP 版本、請求的 `Connection` 標頭、伺服器設定、panic 復原及排空狀態而定。
 8. **寫入回應** — 將回應幀序列化為 `List<Byte>`，並透過 `stream.write_frame(out).await` 送出。I/O 錯誤會回傳 `Result.Err(ConnError.IoFailed(e))`。
-9. **繼續迴圈或回傳** — `KeepAlive.Continue` 維持連線；`KeepAlive.Close` 則以 `Result.Ok(())` 乾淨地結束。
+9. **繼續迴圈或回傳** — 內部的 keep-alive 決策會繼續處理下一個請求，或以 `Result.Ok(())` 乾淨地結束。
 
 ## `ConnError` — 具型別的連線迴圈錯誤 {#connerror-typed-connection-loop-errors}
 
@@ -110,14 +110,14 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // 具型別錯誤，而非 Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // Slowloris 防護
     | HandlerError(WeftError);
 ```
 
-這些錯誤永遠不會以線上位元組形式送達用戶端 — 它們是供記錄與指標使用的內部分類。當錯誤浮現時，線上回應要嘛已經寫入，要嘛無法寫入。
+`ConnError` 實作了 `Display`、`Debug`、`PartialEq` 與 `Eq`。這些變體永遠不會以線上位元組形式送達用戶端 — 它們是供記錄與指標使用的內部分類。當錯誤浮現時，線上回應要嘛已經寫入，要嘛無法寫入。
 
 ## 駐留時間戳記 {#sojourn-time-stamping}
 

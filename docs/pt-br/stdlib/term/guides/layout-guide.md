@@ -4,7 +4,7 @@ title: Receitas de layout
 description: Padrões comuns de layout resolvidos com TermLayout, FlexLayout e GridLayout.
 locale: "pt-br"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "99c83a38c24ec791"
+canonicalSha256: "299f5ff5344118b7"
 slug: "/pt-br/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "Guia de receitas para core.term.layout; core-tests/term/layout/constraint possui cobertura parcial, enquanto as suítes rect, flex e grid permanecem não verificadas."
@@ -188,12 +188,24 @@ split.render_divider(div, buf, &self.split_state);
 self.sidebar.render(left, buf);
 self.main.render(right, buf);
 
-// Em handle_event:
-if let Event.Mouse(me) = event {
-    self.split_state.handle_mouse(&split, area, me);
+// Traduza eventos em `Model.handle_event(&self, event: Event) -> Maybe<Msg>`:
+match event {
+    Event.Mouse(me) => Maybe.Some(Msg.SplitMouse(me)),
+    Event.Key(ke)   => Maybe.Some(Msg.SplitKey(ke)),
+    _               => Maybe.None,
 }
-if let Event.Key(ke) = event {
-    self.split_state.handle_resize_key(&split, area, ke, 2);
+
+// Modifique `self.split_state` em `Model.update(&mut self, msg: Msg) -> Command<Msg>`:
+match msg {
+    Msg.SplitMouse(me) => {
+        self.split_state.handle_mouse(&split, area, me);
+        none()
+    }
+    Msg.SplitKey(ke) => {
+        self.split_state.handle_resize_key(&split, area, ke, 2);
+        none()
+    }
+    _ => none(),
 }
 ```
 

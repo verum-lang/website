@@ -4,7 +4,7 @@ title: Rendering
 description: "Sel, buffer, diff, keluaran tersinkronisasi — bagaimana sebuah bingkai menjadi byte terminal."
 locale: "id"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/id/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Panduan konseptual untuk core.term.render; core-tests/term/render/{diff, graphics, viewport} masih belum terverifikasi di INVENTORY.md."
@@ -101,7 +101,7 @@ ESC [ ? 2026 l   (selesai)
 
 Terminal yang patuh menyangga seluruh urutan dan menerapkannya secara atomik
 atau tetap pada bingkai lama — tanpa robekan layar. Terminal yang tidak kompatibel
-mengabaikan DECRQM dan merender seolah-olah urutan tersebut tidak ada.
+mengabaikan urutan mode privat DECSET/DECRST (`?2026h` / `?2026l`) dan merender seolah-olah urutan tersebut tidak ada.
 
 ## Lebar sel (Unicode) {#cell-widths-unicode}
 
@@ -123,15 +123,18 @@ diff tidak memancarkan setengah glif yang tersesat.
 ## Mode viewport {#viewport-modes}
 
 ```verum
+// Diekspor ulang oleh `core.term.render` sebagai `Viewport` (alias dari `RenderViewport`)
 public type Viewport is
     | Fullscreen                       // mengambil alih seluruh terminal
-    | Inline { height: Int }           // `height` baris terakhir, scrollback di atas
-    | Fixed { area: Rect };            // rect eksplisit, untuk penyematan
+    | Inline { public height: Int }    // `height` baris terakhir, scrollback di atas
+    | Fixed { public area: Rect };     // rect eksplisit, untuk penyematan
 ```
 
-`Fullscreen` memasuki layar alternatif; `Inline` tidak. TUI sebaris adalah
-warga kelas satu: keluaran di atas viewport tetap tersimpan sebagai scrollback
-setelah keluar.
+`core.term.render.viewport` mendefinisikan `Viewport` (`RenderViewport`) untuk memodelkan
+geometri rendering layar penuh, sebaris, dan wilayah tetap. Saat ini,
+`Terminal.new()` selalu menginisialisasi `Fullscreen` dan `Terminal.enter()` memasuki
+layar alternatif tanpa syarat; sesi sebaris dan wilayah tetap harus
+dikelola langsung di atas `RawTerminal` dan `Buffer` / `flush_diff`.
 
 ## Protokol grafis {#graphics-protocols}
 

@@ -4,7 +4,7 @@ title: Klavye ve fare
 description: "KeyCode desen eşleştirmeden SGR fare desteğine kadar her düzeyde girdi işleme."
 locale: "tr"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/tr/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "core.term.event klavye ve SGR fare işleme kılavuzu; core-tests/term/event/{keys, types} INVENTORY.md'de doğrulanmamış durumdadır."
@@ -92,16 +92,16 @@ if r.contains(column, row) {
 ### Sürükleme işleme {#drag-handling}
 
 Durumda bir `dragging: Bool` bayrağı tutun ve ayarlı olduğu sürece
-`Drag(button)` olayını kullanın. `Split` bileşeninin `handle_mouse` yöntemi
-bu kalıbı gösterir.
+`Drag(button)` olayını kullanın. `SplitState.handle_mouse` bu kalıbı
+gösterir.
 
 ## Yapıştırma olayları {#paste-events}
 
-Köşeli parantezli yapıştırma (bracketed paste) etkinse (uygulama
-çerçevesinde varsayılan olarak etkindir), yapıştırılan tüm veri tek bir
-`Event.Paste(Text)` olarak gelir — asla tuş vuruşlarıyla iç içe geçmez.
-Bu, parola istemleri ve yapıştırma sahteciliğiyle (paste-spoofing) istismar
-edilebilecek her türlü girdi için önemlidir.
+`RawTerminal.set_bracketed_paste(true)` 2004 kipini (`?2004h` / `?2004l`) açıp
+kapatır; ancak `Terminal.enter()` 2004 kipini otomatik olarak etkinleştirmez ve
+`InputParser` şu anda `Event.Paste(Text)` olayını CSI `200~` / `201~` köşeli
+parantezli yapıştırma dizileri yerine yalnızca OSC 52 pano yanıtlarını çözerken
+üretir.
 
 ## Odak olayları {#focus-events}
 
@@ -114,15 +114,15 @@ edilebilecek her türlü girdi için önemlidir.
 
 ## Varsayılan yönlendiriciler {#default-dispatchers}
 
-Yerleşik tuş işleme özelliğine sahip bileşenler `Bool` döndüren
-`handle_key(ke)` yöntemini sunar:
+Etkileşimli bileşen durum türleri `Bool` döndüren tuş işleme yardımcıları
+sunar:
 
-| Bileşen | Tuş bağlamaları |
+| Durum türü | Yöntem ve tuş bağlamaları |
 |---|---|
-| `TextInput` | Emacs tarzı (bkz. [başvuru kılavuzu](../reference/api-widgets.md#textinput)) |
-| `TextArea` | Emacs-lite + Enter ile yeni satır ekleme |
-| `Dropdown` | Arama için Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace |
-| `SplitState.handle_resize_key` üzerinden `Split` | Ctrl+Ok tuşları ile yeniden boyutlandırma |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs tarzı (bkz. [başvuru kılavuzu](../reference/api-widgets.md#textinput)) |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs-lite + Enter ile yeni satır ekleme |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Arama için Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Ctrl+Ok tuşları ile yeniden boyutlandırma |
 
 `handle_event` yönteminiz şunları yapmalıdır:
 

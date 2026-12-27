@@ -4,7 +4,7 @@ title: "渲染"
 description: "单元格、缓冲区、差分算法、同步输出——一帧如何变成终端字节流。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/zh/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render 的概念指南；core-tests/term/render/{diff, graphics, viewport} 在 INVENTORY.md 中仍处于未验证状态。"
@@ -84,7 +84,7 @@ ESC [ ? 2026 h   (开始同步更新)
 ESC [ ? 2026 l   (结束)
 ```
 
-遵循该规范的终端会缓冲整段序列，要么原子性地提交整帧，要么停留在旧帧——从而彻底消除画面撕裂。不支持该模式的终端会忽略该控制序列并按常规方式渲染，仿佛它不存在一样。
+遵循该规范的终端会缓冲整段序列，要么原子性地提交整帧，要么停留在旧帧——从而彻底消除画面撕裂。不支持该模式的终端会忽略该 DECSET/DECRST 私有模式序列（`?2026h` / `?2026l`）并按常规方式渲染，仿佛它不存在一样。
 
 ## 单元格宽度（Unicode） {#cell-widths-unicode}
 
@@ -100,13 +100,14 @@ ESC [ ? 2026 l   (结束)
 ## 视口模式 {#viewport-modes}
 
 ```verum
+// 由 `core.term.render` 重导出为 `Viewport`（`RenderViewport` 的别名）
 public type Viewport is
     | Fullscreen                       // 接管整个终端
-    | Inline { height: Int }           // 占用末尾 `height` 行，上方保留回滚历史
-    | Fixed { area: Rect };            // 显式矩形区域，用于嵌入场景
+    | Inline { public height: Int }    // 占用末尾 `height` 行，上方保留回滚历史
+    | Fixed { public area: Rect };     // 显式矩形区域，用于嵌入场景
 ```
 
-`Fullscreen` 会进入备用屏幕；`Inline` 则不会。内联 TUI 是一等公民：退出应用后，视口上方的输出依然完整保留在终端的回滚缓冲区中。
+`core.term.render.viewport` 定义了 `Viewport`（`RenderViewport`），用于建模全屏、内联以及固定区域的渲染几何布局。目前，`Terminal.new()` 始终初始化为 `Fullscreen`，且 `Terminal.enter()` 会无条件进入备用屏幕；内联与固定区域会话必须直接在 `RawTerminal` 和 `Buffer` / `flush_diff` 之上进行管理。
 
 ## 图形协议 {#graphics-protocols}
 

@@ -10,9 +10,10 @@ status_detail: "Accept loop, ConnectionRunner, PlainHttp1Runner, two-phase drain
 
 The listener owns the bind / accept lifecycle. Per-connection
 behaviour is pluggable through the `ConnectionRunner` protocol, so
-one and the same accept loop drives plain TCP (`Server<H>`),
-TLS-terminating (`TlsServer<H>`), and HTTP/2 cleartext upgrade
-(`Http2cRunner`) variants without duplicated code.
+one and the same accept loop drives plain TCP (`Server<H>.serve()`),
+TLS-terminating (`Server<H>.serve_tls(tls)` via `TlsHttp1Runner<H>`),
+and prior-knowledge HTTP/2 cleartext (`Server<H>.serve_h2c(limits)` via
+`Http2cRunner<H>`) variants without duplicated code.
 
 Source: `core/net/weft/listener.vr`.
 
@@ -37,9 +38,10 @@ fn main() {
 
 | Symbol | Role | Key behaviour |
 |---|---|---|
-| `ListenerConfig` | Accept-loop & drain configuration | `default()` sets 10,000 max connections, 30 s drain grace, 100 per-IP cap; builders `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
-| `ConnectionRunner` | Pluggable per-connection protocol | `run(&self, stream, peer)` drives accepted connections; `refuse_overloaded(&self, stream)` rejects connections synchronously when budgets are exhausted. |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Built-in protocol runners | Plain HTTP/1.1 (sends `503` on overload), TLS-terminating HTTP/1.1, and cleartext HTTP/2 upgrade over the shared accept loop. |
+| `ListenerConfig` | Accept-loop & drain configuration | `default()` sets 10,000 max connections, 30 s drain grace, 100 per-IP cap; builders `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`, `with_io_uring_strategy`. |
+| `ConnectionRunner` | Pluggable per-connection protocol | `run(&self, stream, peer)` drives accepted connections; `refuse_overloaded(&self, stream)` rejects connections when budgets are exhausted. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | Built-in protocol runners | Plain HTTP/1.1 (spawns a 1 s-bounded `503` writer on overload), TLS-terminating HTTP/1.1, and prior-knowledge h2c scaffold (currently returns `501 Not Implemented`). |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | Concurrency budget primitives | Global and per-IP active-connection counters with RAII release on drop. |
 
 :::caution{title="Listener and shutdown coverage"}
 
@@ -61,12 +63,12 @@ validation. Treat the APIs below as contracts subject to those limits; see
 connection settings, a 30-second drain grace period and a per-IP limit of
 100. `max_connections()` reads the configured connection limit.
 
-On a `WeftApp`, `with_max_connections(n)` sets that limit and
-`with_connection_config(cfg)` selects the per-connection settings. Each
-builder preserves the other setting. `listener_config()` borrows the
-resulting listener configuration. On `ListenerConfig`, `with_drain_grace_ms`,
-`with_reuseport` and `with_per_ip_max` configure graceful shutdown, port sharing
-and per-peer limits.
+On a `WeftApp`, `with_max_connections(n)`, `with_connection_config(cfg)`, and
+`with_listener_config(cfg)` configure connection budgets and per-connection
+settings (`listener_config()` borrows the resulting configuration). On
+`ListenerConfig`, `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`,
+and `with_io_uring_strategy` configure graceful shutdown, port sharing,
+per-peer limits, and Linux accept strategy selection.
 
 ## `ConnectionRunner` — pluggable per-connection strategy
 
@@ -95,7 +97,9 @@ Two HTTP/1.1 implementors ship in the standard library:
 - `TlsHttp1Runner<H>` — wraps the stream in TLS before HTTP/1.1,
   silently drops overload sockets (cannot speak plaintext).
 
-Plus `Http2cRunner` for HTTP/2 cleartext upgrade.
+Plus `Http2cRunner<H>` for prior-knowledge HTTP/2 cleartext connections (reads
+the 24-byte HTTP/2 client preface directly; currently a scaffold replying `501
+Not Implemented` without dispatching `app`).
 
 ### `PlainHttp1Runner<H>`
 
@@ -117,8 +121,11 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run` calls `serve_http1` from `core.net.weft.connection`.
-`refuse_overloaded` writes a fixed 503 response then drops.
+`PlainHttp1Runner<H>` implements `ConnectionRunner`, `Clone`, and (for
+`H: Send + Sync`) `Send` and `Sync`. `run` calls `serve_http1` from
+`core.net.weft.connection`. `refuse_overloaded` spawns a detached task with a
+1,000 ms timeout to write a fixed `503 Service Unavailable` response without
+stalling new accepts.
 
 ## `accept_loop` — shared core for every Weft server variant
 
@@ -178,8 +185,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// see cancellation on their next await point.
     public fn shutdown(&self)
 
-    /// Run until the token fires or the listener drains.
+    /// Run plain HTTP/1.1 until the token fires or the listener drains.
     public async fn serve(self) -> Result<(), Text>
+
+    /// Run TLS-terminating HTTP/1.1 using `TlsHttp1Runner<H>`.
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// Run prior-knowledge HTTP/2 cleartext using `Http2cRunner<H>`.
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -206,12 +219,10 @@ Stage 2 — `shutdown()`:
 
 - Calls `begin_drain()`.
 - Cancels the cancellation token.
-- Already-running handlers see cancellation at their next `.await`
-  point, propagated through the connection's nursery cancellation
-  tree.
-- After `drain_grace_ms` of waiting, any still-running tasks are
-  dropped (their nursery captures and logs a `nursery.leaked_tasks`
-  metric).
+- Already-running connection tasks observe cancellation on their next
+  cancellation-aware `.await` point via the cloned listener token.
+- After polling for up to `drain_grace_ms` (50 ms intervals), `accept_loop`
+  returns `Result.Ok(())` even if detached connection tasks have not yet exited.
 
 The two phases give operators a choice: a soft drain (no new
 connections, finish available) versus a hard stop (cancel everything
@@ -219,7 +230,8 @@ with grace).
 
 ## `SO_REUSEPORT` blue/green handoff
 
-When `reuseport: true`, the bind goes through `bind_reuseport`,
+When configured with `.with_reuseport(true)` (`ListenerConfig.reuseport` is
+private), `ListenerConfig.bind_listener` binds through `TcpListener.bind_reuseport`,
 allowing multiple processes to bind the same port. Pattern:
 
 1. New process starts with `reuseport: true`. Both old and new
@@ -240,8 +252,7 @@ routing support for QUIC is not yet implemented.
 A connection's lifetime is bounded by:
 
 - the listener-level cancellation token (`shutdown()`),
-- the per-connection `idle_timeout` enforced by the connection's
-  own nursery,
+- the per-connection `ConnectionConfig.idle_deadline_ms` enforced by `read_until` inside `serve_http1`,
 - per-request `TimeoutLayer.ms(N)`,
 - protocol-level errors (RST, GOAWAY).
 

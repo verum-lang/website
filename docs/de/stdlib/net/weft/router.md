@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Radix-Baum-Routing, Verschachtelung und Fallback-Dispatching sind in core.net.weft.router implementiert; in INVENTORY.md existiert keine eigene Submodul-Konformitätszeile."
 locale: "de"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "03ef01697bf7c18d"
+canonicalSha256: "53df57ab3dca411f"
 slug: "/de/docs/stdlib/net/weft/router"
 ---
 
@@ -34,7 +34,7 @@ fn main() {
 
 ## Pfadmuster und Vorrang {#path-patterns-and-precedence}
 
-| Segmentsyntax | Passt auf | Repräsentation |
+| Segmentsyntax | Passt auf | Interne Repräsentation (privates `Segment`) |
 | --- | --- | --- |
 | `/literal` | Exaktes literales Segment `"literal"` | `Segment.Static(Text)` |
 | `/:name` | Beliebiges einzelnes nicht-leeres Segment, gespeichert in `req.path_params["name"]` | `Segment.Param(Text)` |
@@ -67,15 +67,19 @@ fn build_routes() -> Router {
 
 ```verum
 implement Router {
-    public fn route<H: Handler>(
+    public fn new() -> Router;
+
+    public fn route<H: Handler + 'static>(
         mut self, pattern: Text, method: Method, handler: H,
     ) -> Router;
 
-    public fn get<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn post<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn put<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn delete<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn patch<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn get<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn post<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn put<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn delete<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn patch<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+
+    public async fn dispatch(&self, mut req: WeftRequest) -> Result<Response, WeftError>;
 }
 ```
 
@@ -136,7 +140,7 @@ fn build_versioned_api() -> Router {
 ## Fallback-Handler (`.fallback()`) {#fallback-handlers-fallback}
 
 ```verum
-public fn fallback<H: Handler>(mut self, handler: H) -> Router;
+public fn fallback<H: Handler + 'static>(mut self, handler: H) -> Router;
 ```
 
 Registriert einen Auffang-Handler, der aufgerufen wird, wenn weder der
@@ -185,7 +189,7 @@ mount core.net.weft.service.{ServiceBuilder};
 mount core.net.weft.spiffe.{SpiffeAuthLayer};
 mount core.net.weft.tracing.{TracingLayer};
 
-fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider>(bundles: P) {
+fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider + Send + Sync + 'static>(bundles: P) {
     let auth = SpiffeAuthLayer.jwt(bundles);
 
     // Den Admin-Handler direkt einwickeln und anschließend in einen Admin-Router einbinden.

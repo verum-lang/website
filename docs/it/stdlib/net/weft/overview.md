@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "La suite ombrello core-tests/net/weft mantiene una copertura solo di regressione; le singole suite dei sottomoduli Weft restano non verificate e il servizio end-to-end nativo di listener/arresto richiede una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "ea20a1a538bde568"
+canonicalSha256: "6780a84cfc90d0dc"
 slug: "/it/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — Framework server Weft {#core-net-weft-weft-server-framework}
 
-Weft (**Ring 5 — domain** in `core/rings.toml`) è il framework server HTTP e middleware tipizzato di Verum. Combina pipeline componibili `Service`/`Layer` e instradamento ad albero radix con validazione dei percorsi controllata da predicati (`refined_routes`), autenticazione SPIFFE JWT-SVID e X.509-SVID in puro Verum (`spiffe`), proprietà computazionali inferite dal compilatore sui middleware, supervisione in stile OTP (`core.runtime.supervisor`) e nursery di connessione strutturalmente concorrenti.
+Weft (**Ring 5 — domain** in `core/rings.toml`) è il framework server HTTP e middleware tipizzato di Verum. Combina pipeline componibili `Service`/`Layer` e instradamento ad albero radix con validazione dei percorsi controllata da predicati (`refined_routes`), autenticazione SPIFFE JWT-SVID e X.509-SVID in puro Verum (`spiffe`), proprietà computazionali inferite dal compilatore sui middleware, supervisione in stile OTP (`core.runtime.supervisor`) e pipeline per connessione sensibili alla cancellazione con timeout delle richieste delimitati in nursery (`core.net.weft.timeout`).
 
 :::caution{title="Copertura di listener e arresto"}
 Controlli mirati sull'interprete e sul backend nativo preservano lo stato memorizzato tramite `Shared<AtomicBool>` e `Shared<AtomicInt>`. Questi controlli atomici non stabiliscono un ciclo di vita completo per listener, cancellazione o arresto.
@@ -32,7 +32,7 @@ I controlli HTTP sull'interprete coprono risposte binarie, scadenze degli header
 +-------------------------------------------------------------+
 | L3  PROTOCOLLO        HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
 +-------------------------------------------------------------+
-| L2  CONNESSIONE       nursery che avvolge Transport + FSM   |
+| L2  CONNESSIONE       Transport + FSM + CancellationToken   |
 +-------------------------------------------------------------+
 | L1  TRASPORTO         TcpStream / TlsStream / QuicStream    |
 +-------------------------------------------------------------+
@@ -57,7 +57,7 @@ Tutti i sottomoduli seguenti sono riesportati dal modulo ombrello `core.net.weft
 | `core.net.weft.handler` | [Handler ed estrattori](./handler) | `WeftRequest`, `Handler`, `Middleware`, `Next` affine, `catch_panic`, `FromRequest`, `PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`, `ClosureHandler` |
 | `core.net.weft.router` | [Router](./router) | `Router` ad albero radix: `route()`, `get()`/`post()`/`put()`/`delete()`/`patch()`, `nest()`, `fallback()`, `match_request()` |
 | `core.net.weft.refined_routes` | [Rotte raffinate](./refined_routes) | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int`, `refined_path_text` |
-| `core.net.weft.transport` | [Trasporto](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, impl generica per `TcpStream` |
+| `core.net.weft.transport` | [Trasporto](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, impl concreta per `TcpStream` |
 | `core.net.weft.connection` | [Connessione](./connection) | `ConnectionConfig`, `ConnError`, pipeline HTTP/1.1 keep-alive / chunked (`serve_http1`) |
 | `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Contropressione](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
@@ -74,12 +74,12 @@ Tutti i sottomoduli seguenti sono riesportati dal modulo ombrello `core.net.weft
 | `core.net.weft.json_extractor` | Estrazione JSON tipizzata | `Json<T>`, `JsonExtractorConfig`, `JsonDeserialize<T>`, `JsonExtractError`, `extract_json` |
 | `core.net.weft.timeout` | Scadenze delle richieste | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | Servizio TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` su `core.net.tls` |
-| `core.net.weft.http2` | HTTP/2 in chiaro / framing | `Http2Limits` (limiti Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
+| `core.net.weft.http2` | HTTP/2 in chiaro / framing | `Http2Limits` (limiti Rapid-Reset), `Http2cRunner<H>`, `Server<H>.serve_h2c(limits)` (impalcatura h2c prior-knowledge; attualmente risponde `501`) |
 | `core.net.weft.http3` / `h3` | Servizio HTTP/3 e QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
-| `core.net.weft.zero_rtt_gate` | Difesa dal replay 0-RTT | `ZeroRttGateLayer` che rifiuta le richieste early-data con HTTP 425 per impostazione predefinita preservando gli errori dell'handler interno |
+| `core.net.weft.zero_rtt_gate` | Difesa dal replay 0-RTT | `ZeroRttGateLayer` (`ZeroRttPolicy.SafeMethodsOnly` per impostazione predefinita: ammette i metodi sicuri, rifiuta le richieste early-data non sicure con HTTP 425; `RejectAll` le rifiuta tutte) |
 | `core.net.weft.websocket` | Server WebSocket | Handshake RFC 6455, riassemblaggio di continuazione, auto-PONG, Close-echo, `WsServer<H>`, `WsHandler`, `WsSession` |
-| `core.net.weft.rpc` | RPC compatibile Connect / gRPC | 17 codici di stato con mappatura HTTP, `rpc_unary()` |
-| `core.net.weft.health` | Sonde di liveness e readiness | `ReadinessCheck`, `ReadinessRegistry`, `health_handlers(readiness)` |
+| `core.net.weft.rpc` | RPC compatibile Connect / gRPC | 17 codici di stato con mappatura HTTP, `Router.rpc_unary(path, handler)` / `Router.rpc_unary_with_ct(...)` |
+| `core.net.weft.health` | Sonde di liveness e readiness | `Readiness`, `ReadinessCheck`, `ReadinessFlag`, `LivenessHandler`, `ReadinessHandler`, `health_handlers(readiness)` |
 | `core.net.weft.tracing` | Tracing distribuito | Propagazione W3C Trace Context, `TracingLayer` |
 | `core.net.weft.metrics` / `metrics_otlp` | Metriche ed esportazione OTLP | Registro testuale Prometheus, metriche standard RPS / latenza / connessioni, esportatore push OTLP/HTTP+JSON |
 | `core.net.weft.arena_pool` | Affitti di arena per richiesta | `ArenaPool.acquire()` -> `ArenaLease` RAII che azzera e avanza la generazione CBGR al drop |
@@ -147,16 +147,12 @@ async fn main() {
 ```verum
 // Configura `[runtime] async_scheduler = "work_stealing"` in verum.toml.
 mount core.net.weft.*;
+mount core.context.standard.Config;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-mount core.runtime.supervisor.{SupervisorConfig};
+mount core.runtime.supervisor.{SupervisorConfig, SupervisorError};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
 type UserId is Int where |n| { n >= 1 };
-
-context Database {
-    async fn find(id: UserId) -> Maybe<User>;
-    async fn save(user: User) -> Result<UserId, DbError>;
-}
 
 type ApiError is
     | NotFound
@@ -178,39 +174,19 @@ type GetUserHandler is ();
 
 implement Handler for GetUserHandler {
     type Error = ApiError;
-    async fn handle(&self, req: WeftRequest)
-        -> Result<Response, ApiError>
-        using [Database]
-    {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, ApiError> {
         let raw_id = match req.path_param_int(&"id") {
             Maybe.Some(n) if n >= 1 => n,
             _ => return Result.Err(ApiError.Validation("id must be >= 1")),
         };
         let id: UserId = raw_id;
-        let user = Database.find(id).await;
-        match user {
-            Maybe.Some(u) => Result.Ok(Json { inner: u }.into_response()),
-            Maybe.None    => Result.Err(ApiError.NotFound),
-        }
+        // Serializza il JSON della risposta tramite `resp_json(...)` (`Json<T>` è un
+        // estrattore di input `FromRequest`, non un wrapper di risposta).
+        Result.Ok(resp_json(f"{{\"id\":{id}}}"))
     }
 }
 
-async fn main() using [Config] {
-    let router = Router.new()
-        .route("/users/:id", Method.Get, GetUserHandler);
-
-    let tracing = TracingLayer.new();
-    let timeout = TimeoutLayer.ms(5_000);
-    let rate_limit = RateLimitLayer.new(1_000, 100);
-    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
-
-    let app = ServiceBuilder.new(router)
-        .layer(&tracing)
-        .layer(&timeout)
-        .layer(&rate_limit)
-        .layer(&spiffe)
-        .build();
-
+async fn main() -> Result<(), SupervisorError> using [Config] {
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -227,6 +203,19 @@ async fn main() using [Config] {
     ).await?;
     root.supervise(
         || async {
+            let router = Router.new()
+                .route("/users/:id", Method.Get, GetUserHandler);
+
+            let tracing = TracingLayer.new();
+            let timeout = TimeoutLayer.ms(5_000);
+            let rate_limit = RateLimitLayer.new(1_000, 100);
+
+            let app = ServiceBuilder.new(router)
+                .layer(&tracing)
+                .layer(&timeout)
+                .layer(&rate_limit)
+                .build();
+
             match WeftApp.new(app).bind("0.0.0.0:8080") {
                 Result.Ok(server) => server.serve().await,
                 Result.Err(e)     => Result.Err(e),
@@ -276,9 +265,9 @@ Le proprietà computazionali (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`, `Spa
 
 `core.runtime.supervisor` fornisce strategie OTP (`OneForOne`, `OneForAll`, `RestForOne`) con definizioni `ChildSpec` tipizzate, evitando il recupero ad hoc dei panic attorno ai cicli dei worker (`JoinError.Panicked`).
 
-### 5. Connessioni delimitate in nursery {#5-nursery-scoped-connections}
+### 5. Connessioni delimitate dalla cancellazione e timeout delimitati in nursery {#5-nursery-scoped-connections}
 
-Le connessioni vengono eseguite all'interno di ambiti `core.async.nursery` cosicché i task di lettura, scrittura, heartbeat e stream condividano un albero di cancellazione e non possano sopravvivere alla propria connessione genitore.
+Le connessioni accettate vengono eseguite in task per connessione generati che condividono il `CancellationToken` e il flag di drain del listener su ogni scadenza di lettura, mentre il `TimeoutLayer` per singola richiesta (`core.net.weft.timeout`) esegue gli handler all'interno di un ambito `core.async.nursery` affinché le scadenze delle richieste interrompano in modo pulito i task figli.
 
 ## Obiettivi prestazionali {#performance-targets}
 

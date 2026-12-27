@@ -6,7 +6,7 @@ status: unverified
 status_detail: "基数树路由、嵌套与回退分派已在 core.net.weft.router 中实现；INVENTORY.md 中尚无单独的逐子模块一致性状态行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "03ef01697bf7c18d"
+canonicalSha256: "53df57ab3dca411f"
 slug: "/zh/docs/stdlib/net/weft/router"
 ---
 
@@ -31,7 +31,7 @@ fn main() {
 
 ## 路径模式与优先级 {#path-patterns-and-precedence}
 
-| 片段语法 | 匹配规则 | 表示形式 |
+| 片段语法 | 匹配规则 | 内部表示形式（私有 `Segment`） |
 | --- | --- | --- |
 | `/literal` | 精确匹配字面量片段 `"literal"` | `Segment.Static(Text)` |
 | `/:name` | 任意单个非空片段，存入 `req.path_params["name"]` | `Segment.Param(Text)` |
@@ -61,15 +61,19 @@ fn build_routes() -> Router {
 
 ```verum
 implement Router {
-    public fn route<H: Handler>(
+    public fn new() -> Router;
+
+    public fn route<H: Handler + 'static>(
         mut self, pattern: Text, method: Method, handler: H,
     ) -> Router;
 
-    public fn get<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn post<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn put<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn delete<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn patch<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn get<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn post<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn put<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn delete<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn patch<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+
+    public async fn dispatch(&self, mut req: WeftRequest) -> Result<Response, WeftError>;
 }
 ```
 
@@ -115,7 +119,7 @@ fn build_versioned_api() -> Router {
 ## 回退处理器（`.fallback()`） {#fallback-handlers-fallback}
 
 ```verum
-public fn fallback<H: Handler>(mut self, handler: H) -> Router;
+public fn fallback<H: Handler + 'static>(mut self, handler: H) -> Router;
 ```
 
 注册一个兜底处理器，当主树和任何嵌套路由器均未匹配时调用。未注册回退处理器时，未匹配的请求返回 `WeftError.RouteNotFound`。
@@ -157,7 +161,7 @@ mount core.net.weft.service.{ServiceBuilder};
 mount core.net.weft.spiffe.{SpiffeAuthLayer};
 mount core.net.weft.tracing.{TracingLayer};
 
-fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider>(bundles: P) {
+fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider + Send + Sync + 'static>(bundles: P) {
     let auth = SpiffeAuthLayer.jwt(bundles);
 
     // 直接包装 admin 处理器，然后将其挂载进 admin Router。

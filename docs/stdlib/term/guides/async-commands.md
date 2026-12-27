@@ -47,12 +47,12 @@ fn main() {
 | Receive from an owned `Heap<dyn AppStream<Msg>>` | `sub_from_stream(stream)` |
 | Quit | `quit()` |
 
-The application loop (`core.term.app.run_loop`) executes commands and
-subscriptions cooperatively in a single `AppPlan` queue polled with
+The application loop (`run` and `run_async` in `core.term.app`) executes
+commands and subscriptions cooperatively in a single `AppPlan` queue polled with
 `noop_context()` on each frame (up to 64 steps per plan per tick). When
-the model emits `Command.Quit` or the user presses `Ctrl+C`, the loop exits,
-drops remaining active plans, invokes `model.on_quit()`, and restores the
-terminal.
+the model emits `Command.Quit` or the user presses `Ctrl+C`, the loop exits and
+stops polling active plans, invokes `model.on_quit()`, restores the terminal,
+and drops remaining `AppPlan`s when the loop returns.
 
 ## Example: fetch data
 
@@ -66,7 +66,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -154,12 +154,12 @@ Both are stepped cooperatively inside the active `AppPlan` queue on each frame.
 
 ## Cancellation and shutdown {#cancellation}
 
-Because `run_loop` owns every active `AppPlan` directly on the UI loop (without spawning detached background tasks or an MPSC channel), shutdown is deterministic:
+Because `run` / `run_async` own every active `AppPlan` directly on the UI loop (without spawning detached background tasks or an MPSC channel), shutdown is deterministic:
 
-1. `Command.Quit`, `Ctrl+C`, input EOF, or a terminal I/O error breaks out of the loop.
-2. Pending `AppPlan`s — including active `AppFuture`, `Tick`, and `Subscription` nodes — stop being polled and are dropped when `run_loop` returns.
-3. `model.on_quit()` runs.
-4. `terminal.restore()` leaves raw mode and restores the screen.
+1. `Command.Quit`, `Ctrl+C`, input EOF, or a terminal I/O error breaks out of the loop and stops polling active `AppPlan`s.
+2. `model.on_quit()` runs.
+3. `terminal.restore()` leaves raw mode and restores the screen.
+4. Remaining `AppPlan`s — including pending `AppFuture`, `Tick`, and `Subscription` nodes — are dropped when the loop returns.
 
 If you need non-blocking background I/O (such as network requests that must not stall the UI tick), run your own task with `core.async.spawn` communicating through a bounded channel and poll `try_recv()` inside an `AppFuture` or `AppStream` adapter.
 
@@ -177,15 +177,16 @@ Because `Command` is a *value*, not an effect, you can inspect it:
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

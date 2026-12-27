@@ -6,7 +6,7 @@ status: unverified
 status_detail: "La boucle keep-alive HTTP/1.1, le décodage d'entrée en morceaux, les échéances et les crochets d'annulation sont implémentés dans core.net.weft.connection ; aucune ligne dédiée par sous-module n'existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/fr/docs/stdlib/net/weft/connection"
 ---
 
@@ -43,20 +43,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Limites et échéances par connexion | `default()` fixe une requête max de 1 Mio, un tampon de lecture de 16 Kio, keep-alive activé, et des échéances de 5 s pour les en-têtes / 30 s pour le corps / 60 s d’inactivité ; `with_pool` et `with_arena_pool` activent l’utilisation de pools de tranches/arènes. |
 | `serve_http1<T, S>(...)` | Boucle de pipeline keep-alive HTTP/1.1 | Vérifie `CancellationToken` et le drapeau `draining` de l’écouteur à chaque tour, applique les échéances de phase, horodate `x-weft-submitted-at` et invoque le `Handler`. |
-| `ConnError` | TAD typé d’échec de connexion | Distingue `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), une syntaxe filaire mal formée (`400`) et les erreurs d’E/S de transport. |
+| `ConnError` | TAD typé d’échec de connexion | Distingue `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), une syntaxe filaire mal formée (`Parse`) et les erreurs d’E/S de transport ; implémente `Display`, `Debug`, `PartialEq`, `Eq`. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // défaut 1 MiB
-    read_buffer_capacity: Int,              // défaut 16 KiB
-    keep_alive: Bool,                       // défaut true
-    header_deadline_ms: Int,                // défaut 5_000 (0 désactive)
-    body_deadline_ms: Int,                  // défaut 30_000 (0 désactive)
-    idle_deadline_ms: Int,                  // défaut 60_000 (0 désactive)
-    pool: Maybe<Shared<BufferPool>>,        // défaut Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // défaut Maybe.None
+    public max_request_size: Int,           // défaut 1 MiB
+    public read_buffer_capacity: Int,       // défaut 16 KiB
+    public keep_alive: Bool,                // défaut true
+    public header_deadline_ms: Int,         // défaut 5_000 (0 désactive)
+    public body_deadline_ms: Int,           // défaut 30_000 (0 désactive)
+    public idle_deadline_ms: Int,           // défaut 60_000 (0 désactive)
+    pool: Maybe<Shared<BufferPool>>,        // privé ; défaut Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // privé ; défaut Maybe.None
 };
 
 implement ConnectionConfig {
@@ -78,10 +78,12 @@ implement ConnectionConfig {
 }
 ```
 
-Les surcharges au niveau de l'écouteur transitent par
-`ListenerConfig.connection`. Activer `with_pool` loue un créneau `BufferHandle`
-par message et recopie les lectures entrantes dans ce bloc ; activer
-`with_arena_pool` loue un `ArenaLease` par requête dont l'arène est
+`ConnectionConfig` implémente `Clone`. Les surcharges au niveau de
+l'application transitent par `WeftApp.with_connection_config(cfg)`
+(`ListenerConfig.connection` est privé et `ListenerConfig.with_connection_config`
+est `public(in core.net.weft)`). Activer `with_pool` loue un créneau
+`BufferHandle` par message et recopie les lectures entrantes dans ce bloc ;
+activer `with_arena_pool` loue un `ArenaLease` par requête dont l'arène est
 réinitialisée à la libération.
 
 ## `serve_http1` — le point d'entrée du pipeline {#servehttp1-the-pipeline-entry-point}
@@ -114,9 +116,10 @@ Comportement :
    puis bascule sur `header_deadline_ms` dès le premier octet) et alimente
    `HttpParser` pour obtenir
    `ParseProgress.Done { consumed, body_len, body_start }` ou
-   `ParseProgress.Error`. Dépasser `max_request_size` renvoie `413`
-   (`ConnError.TooLarge`) ; l'expiration d'une échéance renvoie `408`
-   (`ConnError.ReadTimeout`).
+   `ParseProgress.Error` (les erreurs d'analyse d'en-tête renvoient
+   `ConnError.Parse(e)` directement sans écrire de réponse `400`). Dépasser
+   `max_request_size` renvoie `413` (`ConnError.TooLarge`) ; l'expiration d'une
+   échéance renvoie `408` (`ConnError.ReadTimeout`).
 4. **Horodatage du temps de séjour** — enregistre `x-weft-submitted-at` (ms)
    afin que la couche d'admission CoDel puisse calculer le temps de mise en file
    en aval. Toute valeur fournie par le client est préservée sous
@@ -137,8 +140,8 @@ Comportement :
 8. **Écriture de la réponse** — sérialise la trame de réponse dans `List<Byte>`
    et l'envoie via `stream.write_frame(out).await`. Les erreurs d'E/S renvoient
    `Result.Err(ConnError.IoFailed(e))`.
-9. **Boucler ou retourner** — `KeepAlive.Continue` maintient la connexion ;
-   `KeepAlive.Close` quitte proprement avec `Result.Ok(())`.
+9. **Boucler ou retourner** — la décision interne de keep-alive poursuit vers
+   la requête suivante ou quitte proprement avec `Result.Ok(())`.
 
 ## `ConnError` — erreurs typées de boucle de connexion {#connerror-typed-connection-loop-errors}
 
@@ -147,17 +150,18 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // l'erreur typée, pas Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // protection slowloris
     | HandlerError(WeftError);
 ```
 
-Celles-ci n'atteignent jamais le client sous forme d'octets sur le fil — ce
-sont des classifications internes pour la journalisation et les métriques. La
-réponse sur le fil a déjà été écrite (ou n'a pas pu l'être) au moment où
-l'erreur remonte.
+`ConnError` implémente `Display`, `Debug`, `PartialEq` et `Eq`. Ces variantes
+n'atteignent jamais le client sous forme d'octets sur le fil — ce sont des
+classifications internes pour la journalisation et les métriques. La réponse
+sur le fil a déjà été écrite (ou n'a pas pu l'être) au moment où l'erreur
+remonte.
 
 ## Horodatage du temps de séjour {#sojourn-time-stamping}
 

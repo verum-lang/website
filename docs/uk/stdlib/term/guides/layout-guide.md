@@ -4,7 +4,7 @@ title: Рецепти компонування
 description: Поширені шаблони компонування за допомогою TermLayout, FlexLayout і GridLayout.
 locale: "uk"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "99c83a38c24ec791"
+canonicalSha256: "299f5ff5344118b7"
 slug: "/uk/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "Посібник із рецептів компонування в core.term.layout; core-tests/term/layout/constraint має часткове покриття, тоді як набори тестів rect, flex та grid залишаються неперевіреними."
@@ -190,12 +190,24 @@ split.render_divider(div, buf, &self.split_state);
 self.sidebar.render(left, buf);
 self.main.render(right, buf);
 
-// У handle_event:
-if let Event.Mouse(me) = event {
-    self.split_state.handle_mouse(&split, area, me);
+// Перетворюйте події в `Model.handle_event(&self, event: Event) -> Maybe<Msg>`:
+match event {
+    Event.Mouse(me) => Maybe.Some(Msg.SplitMouse(me)),
+    Event.Key(ke)   => Maybe.Some(Msg.SplitKey(ke)),
+    _               => Maybe.None,
 }
-if let Event.Key(ke) = event {
-    self.split_state.handle_resize_key(&split, area, ke, 2);
+
+// Змінюйте `self.split_state` у `Model.update(&mut self, msg: Msg) -> Command<Msg>`:
+match msg {
+    Msg.SplitMouse(me) => {
+        self.split_state.handle_mouse(&split, area, me);
+        none()
+    }
+    Msg.SplitKey(ke) => {
+        self.split_state.handle_resize_key(&split, area, ke, 2);
+        none()
+    }
+    _ => none(),
 }
 ```
 

@@ -4,7 +4,7 @@ title: "스타일링 및 테마"
 description: "16색 터미널을 위한 색상, 수정자(modifier), 테마 및 지각적 다운샘플링을 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "631153b8df14e792"
+canonicalSha256: "cc3e63e6d54e0f53"
 slug: "/ko/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style 가이드이며, core-tests/term/style/color는 회귀 테스트 전용 커버리지만 갖추고 있고 modifier, theme, profile 스위트는 미검증 상태입니다."
@@ -77,7 +77,7 @@ style.fg(hex("1e90ff"))                            // 프렐류드 단축 함수
 ```verum
 mount core.term.style.color_utils.hex_gradient;
 
-let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // 8등분된 List<Rgb>
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // 8등분된 List<Color>
 ```
 
 ## 수정자 {#modifiers}
@@ -101,7 +101,9 @@ CROSSED_OUT     OVERLINED
 
 ## 지각적 다운샘플링 {#perceptual-downsampling}
 
-`TermCapabilities.color_profile`은 시작 시 한 번 감지됩니다. 사용자가 요청한 모든 색상(24비트 RGB 포함)은 `adapt_color`를 통해 해당 프로파일로 낮춰집니다:
+터미널의 `ColorProfile`은 시작 시 `TermCapabilities`로부터 한 번 감지되며
+`Terminal.color_profile()`을 통해 노출됩니다. 사용자가 요청한 모든 색상
+(24비트 RGB 포함)은 `adapt_color`를 통해 해당 프로파일로 낮춰집니다:
 
 ```mermaid
 flowchart LR
@@ -149,7 +151,10 @@ public type Theme is {
 
 `surface_alt`, `muted` 또는 `accent` 필드는 없습니다. 가장 가까운 이름은 각각 `surface_dim`, `text_muted`, `primary`이며, `on_*` 역할은 색이 채워진 배경 위에 무엇을 그릴지 지정합니다. 이는 3개 이름 팔레트로는 표현할 수 없었던 조합입니다.
 
-기본 제공 테마는 `Theme.dark()`와 `Theme.light()` 두 가지입니다. 일반적인 앱은 두 테마를 다음과 같이 전환합니다:
+기본 제공 테마는 `Theme.dark()`와 `Theme.light()` 두 가지입니다. `Theme`의
+20개 역할 필드는 모두 비공개(private)이며 `Theme`은 `PartialEq`를 구현하지
+않으므로, 모델에서 현재 활성 극성(polarity)을 추적하고 `t.role(&name) -> Maybe<Style>`로
+역할을 조회하십시오:
 
 ```verum
 type Msg is ToggleTheme;
@@ -157,7 +162,8 @@ type Msg is ToggleTheme;
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
         ToggleTheme => {
-            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            self.is_dark = !self.is_dark;
+            self.theme = if self.is_dark { Theme.dark() } else { Theme.light() };
             none()
         }
     }
@@ -165,23 +171,32 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
+    let surface = t.role(&"surface").unwrap_or(Style.new());
+    let border = t.role(&"border").unwrap_or(Style.new());
     let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(t.surface)
-        .border_style(t.border);
+        .style(surface)
+        .border_style(border);
     f.render_widget(&block, f.size());
 }
 ```
 
-사용자 지정 테마를 만들려면 다음과 같이 작성합니다(모든 역할 필드는 단순 `Color`가 아니라 `Style`입니다):
+`Theme`의 역할 필드가 비공개이므로(공개 구조체 리터럴 생성자나 wither가 아직
+노출되지 않음), `Color.TrueColor(Rgb.new(...))`를 사용해 `Style` 값으로
+이루어진 자체 레코드로 사용자 지정 팔레트를 구성하십시오:
 
 ```verum
-let corporate = Theme {
-    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
-    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
-    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
-    ..Theme.dark()
+type BrandPalette is {
+    public surface: Style,
+    public primary: Style,
+    public text: Style,
+};
+
+let corporate = BrandPalette {
+    surface: Style.new().bg(Color.TrueColor(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.TrueColor(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.TrueColor(Rgb.new(230, 230, 240))),
 };
 ```
 

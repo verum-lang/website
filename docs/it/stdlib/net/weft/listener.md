@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Il ciclo di accept, ConnectionRunner, PlainHttp1Runner, il drenaggio/arresto in due fasi e il binding SO_REUSEPORT sono implementati in core.net.weft.listener; il servizio nativo completo e il ciclo di vita dell'arresto richiedono una validazione separata."
 locale: "it"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "0edbf394c64c64dd"
+canonicalSha256: "c03e03229773164a"
 slug: "/it/docs/stdlib/net/weft/listener"
 ---
 
@@ -14,9 +14,10 @@ slug: "/it/docs/stdlib/net/weft/listener"
 
 Il listener gestisce il ciclo di vita bind / accept. Il comportamento per singola
 connessione è configurabile tramite il protocollo `ConnectionRunner`, così che
-uno stesso ciclo di accept guidi le varianti TCP semplice (`Server<H>`),
-con terminazione TLS (`TlsServer<H>`) e upgrade HTTP/2 in chiaro
-(`Http2cRunner`) senza duplicazione di codice.
+uno stesso ciclo di accept guidi le varianti TCP semplice (`Server<H>.serve()`),
+con terminazione TLS (`Server<H>.serve_tls(tls)` tramite `TlsHttp1Runner<H>`) e
+HTTP/2 in chiaro prior-knowledge (`Server<H>.serve_h2c(limits)` tramite
+`Http2cRunner<H>`) senza duplicazione di codice.
 
 Sorgente: `core/net/weft/listener.vr`.
 
@@ -41,9 +42,10 @@ fn main() {
 
 | Simbolo | Ruolo | Comportamento chiave |
 |---|---|---|
-| `ListenerConfig` | Configurazione del ciclo di accept e drenaggio | `default()` imposta 10.000 connessioni massime, 30 s di grazia per il drenaggio, limite di 100 per IP; i builder `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
-| `ConnectionRunner` | Protocollo collegabile per connessione | `run(&self, stream, peer)` guida le connessioni accettate; `refuse_overloaded(&self, stream)` rifiuta le connessioni in modo sincrono quando i budget sono esauriti. |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Runner di protocollo integrati | HTTP/1.1 in chiaro (invia `503` in sovraccarico), HTTP/1.1 con terminazione TLS e upgrade HTTP/2 in chiaro sul ciclo di accept condiviso. |
+| `ListenerConfig` | Configurazione del ciclo di accept e drenaggio | `default()` imposta 10.000 connessioni massime, 30 s di grazia per il drenaggio, limite di 100 per IP; i builder `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`, `with_io_uring_strategy`. |
+| `ConnectionRunner` | Protocollo collegabile per connessione | `run(&self, stream, peer)` guida le connessioni accettate; `refuse_overloaded(&self, stream)` rifiuta le connessioni quando i budget sono esauriti. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | Runner di protocollo integrati | HTTP/1.1 in chiaro (avvia un writer `503` limitato a 1 s in sovraccarico), HTTP/1.1 con terminazione TLS e scaffold h2c prior-knowledge (attualmente restituisce `501 Not Implemented`). |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | Primitive per il budget di concorrenza | Contatori globali e per IP delle connessioni attive con rilascio RAII al drop. |
 
 :::caution{title="Copertura di listener e arresto"}
 
@@ -65,12 +67,12 @@ validazione separata. Considerare le API seguenti come contratti soggetti a tali
 di connessione HTTP/1 predefinite, un periodo di grazia per il drenaggio di 30 secondi e un limite
 per IP di 100. `max_connections()` legge il limite di connessioni configurato.
 
-Su un `WeftApp`, `with_max_connections(n)` imposta tale limite e
-`with_connection_config(cfg)` seleziona le impostazioni per connessione. Ciascun
-builder preserva l'altra impostazione. `listener_config()` prende in prestito la
-configurazione del listener risultante. Su `ListenerConfig`, `with_drain_grace_ms`,
-`with_reuseport` e `with_per_ip_max` configurano l'arresto graduale, la condivisione della porta
-e i limiti per peer.
+Su un `WeftApp`, `with_max_connections(n)`, `with_connection_config(cfg)` e
+`with_listener_config(cfg)` configurano i budget di connessione e le impostazioni
+per connessione (`listener_config()` prende in prestito la configurazione risultante).
+Su `ListenerConfig`, `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max` e
+`with_io_uring_strategy` configurano l'arresto graduale, la condivisione della porta,
+i limiti per peer e la selezione della strategia di accept su Linux.
 
 ## `ConnectionRunner` — strategia per connessione collegabile {#connectionrunner-pluggable-per-connection-strategy}
 
@@ -99,7 +101,9 @@ La libreria standard include due implementazioni HTTP/1.1:
 - `TlsHttp1Runner<H>` — avvolge lo stream in TLS prima di HTTP/1.1,
   chiude silenziosamente i socket in sovraccarico (non può parlare in chiaro).
 
-Oltre a `Http2cRunner` per l'upgrade HTTP/2 in chiaro.
+Oltre a `Http2cRunner<H>` per le connessioni HTTP/2 in chiaro prior-knowledge (legge
+direttamente il preface client HTTP/2 di 24 byte; attualmente è uno scaffold che
+risponde `501 Not Implemented` senza effettuare il dispatch ad `app`).
 
 ### `PlainHttp1Runner<H>` {#plainhttp1runner}
 
@@ -121,8 +125,11 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run` chiama `serve_http1` da `core.net.weft.connection`.
-`refuse_overloaded` scrive una risposta 503 fissa e poi rilascia la connessione.
+`PlainHttp1Runner<H>` implementa `ConnectionRunner`, `Clone` e (per
+`H: Send + Sync`) `Send` e `Sync`. `run` chiama `serve_http1` da
+`core.net.weft.connection`. `refuse_overloaded` avvia un task distaccato con un
+timeout di 1.000 ms per scrivere una risposta fissa `503 Service Unavailable` senza
+bloccare nuove accept.
 
 ## `accept_loop` — nucleo condiviso per ogni variante di server Weft {#acceptloop-shared-core-for-every-weft-server-variant}
 
@@ -182,8 +189,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// rilevano la cancellazione al prossimo punto await.
     public fn shutdown(&self)
 
-    /// Esegue finché il token non si attiva o il listener non completa il drenaggio.
+    /// Esegue HTTP/1.1 in chiaro finché il token non si attiva o il listener non completa il drenaggio.
     public async fn serve(self) -> Result<(), Text>
+
+    /// Esegue HTTP/1.1 con terminazione TLS utilizzando `TlsHttp1Runner<H>`.
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// Esegue HTTP/2 in chiaro prior-knowledge utilizzando `Http2cRunner<H>`.
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -210,11 +223,10 @@ Stadio 2 — `shutdown()`:
 
 - Chiama `begin_drain()`.
 - Cancella il token di cancellazione.
-- Gli handler già in esecuzione vedono la cancellazione al successivo punto
-  `.await`, propagata tramite l'albero di cancellazione della nursery della
-  connessione.
-- Dopo `drain_grace_ms` di attesa, eventuali task ancora in esecuzione vengono
-  eliminati (la loro nursery cattura e registra una metrica `nursery.leaked_tasks`).
+- I task di connessione già in esecuzione osservano la cancellazione al successivo
+  punto `.await` sensibile alla cancellazione tramite il token clonato del listener.
+- Dopo un polling fino a `drain_grace_ms` (intervalli di 50 ms), `accept_loop`
+  restituisce `Result.Ok(())` anche se i task di connessione distaccati non sono ancora usciti.
 
 Le due fasi offrono agli operatori una scelta: un drenaggio morbido (nessuna nuova
 connessione, termina quelle attive) rispetto a un arresto netto (cancella tutto
@@ -222,7 +234,8 @@ con periodo di grazia).
 
 ## Passaggio di consegne blue/green con `SO_REUSEPORT` {#soreuseport-blue-green-handoff}
 
-Quando `reuseport: true`, il bind passa attraverso `bind_reuseport`,
+Quando configurato con `.with_reuseport(true)` (`ListenerConfig.reuseport` è
+privato), `ListenerConfig.bind_listener` esegue il bind tramite `TcpListener.bind_reuseport`,
 consentendo a più processi di associarsi alla stessa porta. Schema:
 
 1. Il nuovo processo si avvia con `reuseport: true`. Sia il vecchio sia il nuovo
@@ -243,8 +256,7 @@ eBPF per connection-ID per QUIC non è ancora implementato.
 La durata di una connessione è delimitata da:
 
 - il token di cancellazione a livello di listener (`shutdown()`),
-- il `idle_timeout` per connessione imposto dalla nursery propria della
-  connessione,
+- il `ConnectionConfig.idle_deadline_ms` per connessione imposto da `read_until` all'interno di `serve_http1`,
 - il `TimeoutLayer.ms(N)` per richiesta,
 - gli errori a livello di protocollo (RST, GOAWAY).
 

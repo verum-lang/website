@@ -4,7 +4,7 @@ title: Renderowanie
 description: Komórki, bufory, diff, wyjście zsynchronizowane — jak klatka staje się bajtami terminala.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/pl/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Przewodnik koncepcyjny po core.term.render; core-tests/term/render/{diff, graphics, viewport} pozostają niezweryfikowane w INVENTORY.md."
@@ -100,7 +100,7 @@ ESC [ ? 2026 l   (end)
 
 Zgodne terminale buforują całą sekwencję i zatwierdzają ją atomowo
 albo pozostają przy poprzedniej klatce — bez rozrywania obrazu. Niezgodne terminale ignorują
-DECRQM i renderują tak, jakby tych sekwencji nie było.
+sekwencję trybu prywatnego DECSET/DECRST (`?2026h` / `?2026l`) i renderują tak, jakby tych sekwencji nie było.
 
 ## Szerokości komórek (Unicode) {#cell-widths-unicode}
 
@@ -122,15 +122,18 @@ renderer diff nie wyemitował zabłąkanego półglifu.
 ## Tryby widoku (Viewport) {#viewport-modes}
 
 ```verum
+// Ponownie eksportowany przez `core.term.render` jako `Viewport` (alias dla `RenderViewport`)
 public type Viewport is
     | Fullscreen                       // take over the whole terminal
-    | Inline { height: Int }           // last `height` rows, scrollback above
-    | Fixed { area: Rect };            // explicit rect, for embedding
+    | Inline { public height: Int }    // last `height` rows, scrollback above
+    | Fixed { public area: Rect };     // explicit rect, for embedding
 ```
 
-`Fullscreen` wchodzi na ekran alternatywny; `Inline` tego nie robi. TUI w trybie inline
-jest obywatelem pierwszej kategorii: wyjście powyżej obszaru widoku pozostaje w buforze przewijania
-po zakończeniu programu.
+Moduł `core.term.render.viewport` definiuje typ `Viewport` (`RenderViewport`) do modelowania
+geometrii renderowania pełnoekranowego, wbudowanego (inline) oraz o stałym obszarze. Obecnie
+`Terminal.new()` zawsze inicjalizuje tryb `Fullscreen`, a `Terminal.enter()` bezwarunkowo przechodzi
+na ekran alternatywny; sesjami inline i o stałym obszarze trzeba zarządzać
+bezpośrednio poprzez `RawTerminal` oraz `Buffer` / `flush_diff`.
 
 ## Protokoły graficzne {#graphics-protocols}
 

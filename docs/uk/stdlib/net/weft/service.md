@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity та TimeoutLayer реалізовані в core.net.weft.{service, timeout}; у INVENTORY.md немає окремого рядка відповідності для цього підмодуля."
 locale: "uk"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/uk/docs/stdlib/net/weft/service"
 ---
 
@@ -107,7 +107,7 @@ implement<S> ServiceBuilder<S> {
 
 Ключові правила композиції:
 
-- **`ServiceBuilder.layer` запозичує `&L`**: передавайте `&layer`, а не переміщуйте `layer` за значенням. Якщо користувацький `Layer` повертає обгортку, що запозичує `&self`, викликач повинен зберігати цей шар живим протягом усього часу життя побудованого сервісу. Стандартні шари Weft (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) клонують внутрішні дескриптори `Shared<...>` усередині `wrap(&self, inner)`, тому їхні обгорнуті обробники є власницькими та `'static`.
+- **`ServiceBuilder.layer` запозичує `&L`**: передавайте `&layer`, а не переміщуйте `layer` за значенням. Якщо користувацький `Layer` повертає обгортку, що запозичує `&self`, викликач повинен зберігати цей шар живим протягом усього часу життя побудованого сервісу. Стандартні шари створюють власницькі `'static`-обгортки: шари зі станом (`RateLimitLayer`, `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, а також `CircuitBreakerLayer` і `RetryLayer` у `core.net.proxy`) клонують внутрішні дескриптори `Shared<...>` (причому `RetryLayer` клонує свій опційний бюджет повторів, якщо його налаштовано), тоді як `TimeoutLayer` копіює свій `Duration` і обгортає `inner` у `Shared.new(inner)` усередині `wrap`.
 - **Обгортання зсередини назовні**: `.layer(&a).layer(&b)` спочатку обгортає `inner` шаром `a`, а потім обгортає цей результат шаром `b`, тож на вхідних запитах першим виконується `b`, а `a` працює ближче до внутрішнього обробника.
 - **`Identity.new()`**: пропускає внутрішній сервіс без змін, що зручно для умовних стеків проміжного ПЗ.
 
@@ -176,7 +176,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## Позапитні дедлайни (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` і `TimeoutLayer.new(duration)` обгортають будь-який `Handler` у `TimeoutHandler<H>` (зберігаючи внутрішній обробник у `Shared<H>`).
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)` і `TimeoutLayer.new(duration)` обгортають будь-який `Handler` у `TimeoutHandler<H>` (зберігаючи внутрішній обробник у `Shared<H>`).
 
 - Кожен запит отримує свіжий дедлайн; недодатні тривалості негайно повертають `WeftError.Timeout` ще до диспетчеризації. Додатні тривалості за потреби округлюються вгору до наступної цілої мілісекунди.
 - Обробник, що повертає `WeftError` (наприклад, `WeftError.BadRequest`), зберігає свою помилку через `IntoResponse.into_route_result`. Користувацька помилка рендериться через власну реалізацію `IntoResponse` (наприклад, зберігаючи HTTP 422). Вичерпаний дедлайн повертає `WeftError.Timeout` (HTTP 504).

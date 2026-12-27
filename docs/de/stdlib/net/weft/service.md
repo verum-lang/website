@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity und TimeoutLayer sind in core.net.weft.{service, timeout} implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile für dieses Untermodul."
 locale: "de"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/de/docs/stdlib/net/weft/service"
 ---
 
@@ -115,7 +115,7 @@ implement<S> ServiceBuilder<S> {
 
 Zentrale Kompositionsregeln:
 
-- **`ServiceBuilder.layer` leiht `&L` aus**: Übergeben Sie `&layer`, statt `layer` per Wert zu verschieben. Wenn ein eigener `Layer` einen Wrapper zurückgibt, der `&self` ausleiht, muss der Aufrufer diesen Layer für die Lebensdauer des gebauten Service am Leben halten. Standard-Weft-Layer (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`, `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) klonen interne `Shared<...>`-Handles innerhalb von `wrap(&self, inner)`, sodass ihre umschlossenen Handler besessen und `'static` sind.
+- **`ServiceBuilder.layer` leiht `&L` aus**: Übergeben Sie `&layer`, statt `layer` per Wert zu verschieben. Wenn ein eigener `Layer` einen Wrapper zurückgibt, der `&self` ausleiht, muss der Aufrufer diesen Layer für die Lebensdauer des gebauten Service am Leben halten. Standard-Layer erzeugen besessene `'static`-Wrapper: zustandsbehaftete Layer (`RateLimitLayer`, `ConcurrencyLimitLayer`, `SpiffeAuthLayer` sowie `CircuitBreakerLayer` und `RetryLayer` in `core.net.proxy`) klonen interne `Shared<...>`-Handles (wobei `RetryLayer` bei Konfiguration sein optionales Retry-Budget klont), während `TimeoutLayer` seine `Duration` kopiert und `inner` innerhalb von `wrap` in `Shared.new(inner)` einbettet.
 - **Umschließen von innen nach außen**: `.layer(&a).layer(&b)` umschließt `inner` zuerst mit `a` und dieses Ergebnis mit `b`, sodass `b` bei eingehenden Anfragen zuerst ausgeführt wird und `a` näher am innersten Handler läuft.
 - **`Identity.new()`**: reicht den inneren Service unverändert durch, nützlich für bedingte Middleware-Stacks.
 
@@ -185,7 +185,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## Anfragebezogene Fristen (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` und
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)` und
 `TimeoutLayer.new(duration)` umschließen jeden `Handler` in `TimeoutHandler<H>`
 (wobei der innere Handler in `Shared<H>` gespeichert wird).
 

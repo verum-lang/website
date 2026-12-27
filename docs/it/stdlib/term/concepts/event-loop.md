@@ -4,7 +4,7 @@ title: Il ciclo degli eventi
 description: "Come gli eventi fluiscono da termios fino a update e come i comandi asincroni completano il ciclo di ritorno."
 locale: "it"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/it/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Guida concettuale all'event loop di core.term; le suite di conformità di event e app rimangono non verificate in INVENTORY.md."
@@ -44,25 +44,23 @@ sequenceDiagram
     participant K as Kernel (tty)
     participant S as EventStream
     participant L as Ciclo principale
+    participant Q as Coda AppPlan
     participant M as Model
-    participant D as Dispatcher
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (drena fino a 64 msg)
-    C-->>L: msgs
-    L->>M: update(msg) per ogni msg drenato
+    L->>Q: avanza piani attivi (fino a 64 passi / piano, noop_context)
+    Q-->>L: Msg pronto
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) da task asincrono avviato
+    L->>Q: accoda AppPlan
     U->>K: pressione tasto
     K->>S: flusso di byte
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: accoda AppPlan
     L->>L: tick successivo
 ```
 
@@ -115,8 +113,9 @@ flowchart LR
 | `StreamSub(s)` | Interroga `Heap<dyn AppStream<Msg>>` tramite `poll_msg_next`, emettendo elementi fino a `Maybe.None` |
 | `Batch([s…])` | Espande le sottoscrizioni figlio come nodi di lavoro concorrenti all'interno del piano |
 
-Quando `Command.Quit` o `Ctrl+C` fa uscire dal ciclo, i piani pendenti vengono eliminati
-prima di `model.on_quit()` e `terminal.restore()`.
+Quando `Command.Quit` o `Ctrl+C` fa uscire dal ciclo, i piani attivi smettono di essere interrogati,
+vengono eseguiti `model.on_quit()` e `terminal.restore()`, e i piani rimanenti vengono rilasciati
+al ritorno del ciclo.
 
 ## Garanzie di ordinamento {#ordering-guarantees}
 

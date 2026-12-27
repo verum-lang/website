@@ -6,7 +6,7 @@ status: unverified
 status_detail: "수락 루프, ConnectionRunner, PlainHttp1Runner, 2단계 드레인/종료 및 SO_REUSEPORT 바인딩은 core.net.weft.listener에 구현되어 있습니다. 완전한 네이티브 서빙 및 종료 수명 주기는 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "0edbf394c64c64dd"
+canonicalSha256: "c03e03229773164a"
 slug: "/ko/docs/stdlib/net/weft/listener"
 ---
 
@@ -14,8 +14,9 @@ slug: "/ko/docs/stdlib/net/weft/listener"
 
 리스너는 바인드(bind) / 수락(accept) 수명 주기를 소유합니다. 연결별 동작은
 `ConnectionRunner` 프로토콜을 통해 교체 가능하므로, 동일한 단일 수락 루프가
-코드 중복 없이 일반 TCP(`Server<H>`), TLS 종단(`TlsServer<H>`) 및
-HTTP/2 평문 업그레이드(`Http2cRunner`) 변형을 모두 구동합니다.
+코드 중복 없이 일반 TCP(`Server<H>.serve()`), TLS 종단(`TlsHttp1Runner<H>`를 통한
+`Server<H>.serve_tls(tls)`), 및 사전 지식 기반(prior-knowledge) HTTP/2 평문
+(`Http2cRunner<H>`를 통한 `Server<H>.serve_h2c(limits)`) 변형을 모두 구동합니다.
 
 소스 파일: `core/net/weft/listener.vr`.
 
@@ -40,9 +41,10 @@ fn main() {
 
 | 심볼 | 역할 | 주요 동작 |
 |---|---|---|
-| `ListenerConfig` | 수락 루프 및 드레인 구성 | `default()`는 최대 10,000개 연결, 30초 드레인 유예, IP당 100개 상한을 설정합니다. 빌더 `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`를 제공합니다. |
-| `ConnectionRunner` | 교체 가능한 연결별 프로토콜 | `run(&self, stream, peer)`는 수락된 연결을 구동하며, `refuse_overloaded(&self, stream)`은 예산 소진 시 연결을 동기적으로 거부합니다. |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | 내장 프로토콜 러너 | 공유 수락 루프 위에서 동작하는 평문 HTTP/1.1(과부하 시 `503` 전송), TLS 종단 HTTP/1.1 및 평문 HTTP/2 업그레이드 러너입니다. |
+| `ListenerConfig` | 수락 루프 및 드레인 구성 | `default()`는 최대 10,000개 연결, 30초 드레인 유예, IP당 100개 상한을 설정합니다. 빌더 `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`, `with_io_uring_strategy`를 제공합니다. |
+| `ConnectionRunner` | 교체 가능한 연결별 프로토콜 | `run(&self, stream, peer)`는 수락된 연결을 구동하며, `refuse_overloaded(&self, stream)`은 예산 소진 시 연결을 거부합니다. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | 내장 프로토콜 러너 | 평문 HTTP/1.1(과부하 시 1초 제한 `503` 작성기를 스폰), TLS 종단 HTTP/1.1, 및 사전 지식 기반 h2c 스캐폴드(현재 `501 Not Implemented` 반환)입니다. |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | 동시성 예산 기본 요소 | 드롭 시 RAII 해제가 적용되는 전역 및 IP당 활성 연결 카운터입니다. |
 
 :::caution{title="리스너 및 종료 테스트 커버리지"}
 
@@ -63,11 +65,12 @@ fn main() {
 30초 드레인(drain) 유예 기간 및 IP당 100개 제한을 사용합니다.
 `max_connections()`는 설정된 연결 제한을 읽습니다.
 
-`WeftApp`에서 `with_max_connections(n)`은 해당 제한을 설정하고
-`with_connection_config(cfg)`는 연결별 설정을 선택합니다. 각 빌더는
-다른 설정을 보존합니다. `listener_config()`는 결과 리스너 설정을 대여합니다.
-`ListenerConfig`에서는 `with_drain_grace_ms`, `with_reuseport` 및
-`with_per_ip_max`가 우아한 종료(graceful shutdown), 포트 공유 및 피어별 제한을 구성합니다.
+`WeftApp`에서 `with_max_connections(n)`, `with_connection_config(cfg)` 및
+`with_listener_config(cfg)`는 연결 예산과 연결별 설정을 구성합니다
+(`listener_config()`는 결과 설정을 대여합니다).
+`ListenerConfig`에서는 `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max` 및
+`with_io_uring_strategy`가 우아한 종료(graceful shutdown), 포트 공유, 피어별 제한
+및 Linux 수락 전략 선택을 구성합니다.
 
 ## `ConnectionRunner` — 교체 가능한 연결별 전략 {#connectionrunner-pluggable-per-connection-strategy}
 
@@ -94,7 +97,9 @@ public type ConnectionRunner is protocol {
 - `PlainHttp1Runner<H>` — 평문 HTTP/1.1, 최소한의 `503 Service Unavailable`로 과부하를 거부합니다.
 - `TlsHttp1Runner<H>` — HTTP/1.1 이전에 스트림을 TLS로 감싸며, 과부하 소켓은 조용히 드롭합니다(평문으로 통신할 수 없음).
 
-여기에 HTTP/2 평문 업그레이드를 위한 `Http2cRunner`가 추가됩니다.
+여기에 사전 지식 기반(prior-knowledge) HTTP/2 평문 연결을 위한 `Http2cRunner<H>`가
+추가됩니다(24바이트 HTTP/2 클라이언트 프리페이스(preface)를 직접 읽으며, 현재는 `app`을
+디스패치하지 않고 `501 Not Implemented`로 응답하는 스캐폴드입니다).
 
 ### `PlainHttp1Runner<H>` {#plainhttp1runner}
 
@@ -116,8 +121,11 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run`은 `core.net.weft.connection`의 `serve_http1`을 호출합니다.
-`refuse_overloaded`는 고정된 503 응답을 쓴 뒤 드롭합니다.
+`PlainHttp1Runner<H>`는 `ConnectionRunner`, `Clone` 및 (`H: Send + Sync`인 경우)
+`Send`와 `Sync`를 구현합니다. `run`은 `core.net.weft.connection`의 `serve_http1`을
+호출합니다. `refuse_overloaded`는 새 수락(accept)을 지연시키지 않고 고정된
+`503 Service Unavailable` 응답을 쓰기 위해 1,000 ms 시간 초과가 설정된 분리(detached)
+태스크를 스폰합니다.
 
 ## `accept_loop` — 모든 Weft 서버 변형을 위한 공유 코어 {#acceptloop-shared-core-for-every-weft-server-variant}
 
@@ -174,8 +182,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// 다음 await 지점에서 취소를 관찰합니다.
     public fn shutdown(&self)
 
-    /// 토큰이 발동하거나 리스너가 드레인될 때까지 실행합니다.
+    /// 토큰이 발동하거나 리스너가 드레인될 때까지 일반 HTTP/1.1을 실행합니다.
     public async fn serve(self) -> Result<(), Text>
+
+    /// `TlsHttp1Runner<H>`를 사용하여 TLS 종단 HTTP/1.1을 실행합니다.
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// `Http2cRunner<H>`를 사용하여 사전 지식 기반 HTTP/2 평문을 실행합니다.
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -200,18 +214,19 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
 
 - `begin_drain()`을 호출합니다.
 - 취소 토큰을 취소합니다.
-- 이미 실행 중인 핸들러는 연결의 너서리 취소 트리를 통해 전파된 취소를
-  다음 `.await` 지점에서 관찰합니다.
-- `drain_grace_ms` 동안 대기한 후에도 여전히 실행 중인 태스크는 드롭됩니다
-  (해당 너서리가 `nursery.leaked_tasks` 메트릭을 캡처하고 기록합니다).
+- 이미 실행 중인 연결 태스크는 복제된 리스너 토큰을 통해 다음 취소 인식(cancellation-aware)
+  `.await` 지점에서 취소를 관찰합니다.
+- 최대 `drain_grace_ms` 동안(50 ms 간격) 폴링한 후에도 분리된 연결 태스크가 아직
+  종료되지 않았더라도 `accept_loop`는 `Result.Ok(())`를 반환합니다.
 
 이 두 단계는 운영자에게 선택지를 제공합니다: 소프트 드레인(새 연결 없음, 가용 작업 완료) 대
 하드 스톱(유예 기간 후 모든 항목 취소).
 
 ## `SO_REUSEPORT` 블루/그린 핸드오프 {#soreuseport-blue-green-handoff}
 
-`reuseport: true`일 때 바인드는 `bind_reuseport`를 거쳐 여러 프로세스가 동일한 포트를
-바인딩할 수 있게 합니다. 패턴:
+`.with_reuseport(true)`로 구성하면(`ListenerConfig.reuseport`는 비공개입니다)
+`ListenerConfig.bind_listener`가 `TcpListener.bind_reuseport`를 통해 바인딩하여
+여러 프로세스가 동일한 포트를 바인딩할 수 있게 합니다. 패턴:
 
 1. 새 프로세스가 `reuseport: true`로 시작합니다. 구 프로세스와 새 프로세스 모두 동시에 수락합니다.
 2. 새 프로세스가 준비 완료를 알리면 구 프로세스가 드레인을 시작합니다.
@@ -229,7 +244,7 @@ QUIC / UDP의 경우 유사한 패턴으로 eBPF 연결 ID 라우터를 사용�
 연결의 수명은 다음에 의해 제한됩니다:
 
 - 리스너 수준의 취소 토큰(`shutdown()`),
-- 연결 자체의 너서리가 강제하는 연결별 `idle_timeout`,
+- `serve_http1` 내부의 `read_until`이 강제하는 연결별 `ConnectionConfig.idle_deadline_ms`,
 - 요청별 `TimeoutLayer.ms(N)`,
 - 프로토콜 수준 오류(RST, GOAWAY).
 

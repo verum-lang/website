@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Keep-alive HTTP/1.1, decodificação de entrada em blocos (chunked), prazos e ganchos de cancelamento estão implementados em core.net.weft.connection; não há nenhuma linha dedicada por submódulo em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/pt-br/docs/stdlib/net/weft/connection"
 ---
 
@@ -43,20 +43,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Limites e prazos por conexão | `default()` define máximo de requisição de 1 MiB, buffer de leitura de 16 KiB, keep-alive ativo, prazos de 5 s para cabeçalho / 30 s para corpo / 60 s de ociosidade; `with_pool` e `with_arena_pool` habilitam slabs/arenas em pool. |
 | `serve_http1<T, S>(...)` | Laço de pipeline keep-alive HTTP/1.1 | Verifica `CancellationToken` e a flag `draining` do listener em cada iteração, impõe prazos por fase, carimba `x-weft-submitted-at` e invoca o `Handler`. |
-| `ConnError` | ADT tipado de falha de conexão | Distingue `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), sintaxe de rede malformada (`400`) e erros de E/S de transporte. |
+| `ConnError` | ADT tipado de falha de conexão | Distingue `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), sintaxe de rede malformada (`Parse`) e erros de E/S de transporte; implementa `Display`, `Debug`, `PartialEq`, `Eq`. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // padrão 1 MiB
-    read_buffer_capacity: Int,              // padrão 16 KiB
-    keep_alive: Bool,                       // padrão true
-    header_deadline_ms: Int,                // padrão 5_000 (0 desabilita)
-    body_deadline_ms: Int,                  // padrão 30_000 (0 desabilita)
-    idle_deadline_ms: Int,                  // padrão 60_000 (0 desabilita)
-    pool: Maybe<Shared<BufferPool>>,        // padrão Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // padrão Maybe.None
+    public max_request_size: Int,           // padrão 1 MiB
+    public read_buffer_capacity: Int,       // padrão 16 KiB
+    public keep_alive: Bool,                // padrão true
+    public header_deadline_ms: Int,         // padrão 5_000 (0 desabilita)
+    public body_deadline_ms: Int,           // padrão 30_000 (0 desabilita)
+    public idle_deadline_ms: Int,           // padrão 60_000 (0 desabilita)
+    pool: Maybe<Shared<BufferPool>>,        // privado; padrão Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // privado; padrão Maybe.None
 };
 
 implement ConnectionConfig {
@@ -78,10 +78,12 @@ implement ConnectionConfig {
 }
 ```
 
-Substituições no nível do listener fluem através de `ListenerConfig.connection`. Optar por
-`with_pool` aluga um slot de `BufferHandle` por mensagem e espelha as leituras
-recebidas nesse slab; optar por `with_arena_pool` aluga um `ArenaLease` por
-requisição cuja arena é redefinida ao ser descartada.
+`ConnectionConfig` implementa `Clone`. Substituições no nível da aplicação fluem
+através de `WeftApp.with_connection_config(cfg)` (`ListenerConfig.connection` é
+privado e `ListenerConfig.with_connection_config` é `public(in core.net.weft)`).
+Optar por `with_pool` aluga um slot de `BufferHandle` por mensagem e espelha as
+leituras recebidas nesse slab; optar por `with_arena_pool` aluga um
+`ArenaLease` por requisição cuja arena é redefinida ao ser descartada.
 
 ## `serve_http1` — o ponto de entrada do pipeline {#servehttp1-the-pipeline-entry-point}
 
@@ -110,9 +112,11 @@ Comportamento:
    de fase ativo (`header_deadline_ms` na primeira requisição; `idle_deadline_ms`
    antes do primeiro byte de requisições keep-alive subsequentes, alternando para
    `header_deadline_ms` no primeiro byte) e alimenta `HttpParser` para obter
-   `ParseProgress.Done { consumed, body_len, body_start }` ou `ParseProgress.Error`.
-   Exceder `max_request_size` retorna `413` (`ConnError.TooLarge`); a expiração de
-   um prazo retorna `408` (`ConnError.ReadTimeout`).
+   `ParseProgress.Done { consumed, body_len, body_start }` ou `ParseProgress.Error`
+   (erros de análise de cabeçalho retornam `ConnError.Parse(e)` diretamente sem
+   escrever uma resposta `400`). Exceder `max_request_size` retorna `413`
+   (`ConnError.TooLarge`); a expiração de um prazo retorna `408`
+   (`ConnError.ReadTimeout`).
 4. **Carimbo de tempo de permanência** — registra `x-weft-submitted-at` (ms) para que
    a camada de admissão CoDel possa calcular o tempo de fila a jusante.
    Qualquer valor fornecido pelo cliente é preservado como
@@ -131,8 +135,8 @@ Comportamento:
 8. **Escrita da resposta** — serializa o quadro de resposta em `List<Byte>` e o envia
    via `stream.write_frame(out).await`. Erros de E/S retornam
    `Result.Err(ConnError.IoFailed(e))`.
-9. **Laço ou retorno** — `KeepAlive.Continue` mantém a conexão;
-   `KeepAlive.Close` sai de forma limpa com `Result.Ok(())`.
+9. **Laço ou retorno** — a decisão interna de keep-alive continua para a
+   próxima requisição ou sai de forma limpa com `Result.Ok(())`.
 
 ## `ConnError` — erros tipados do laço de conexão {#connerror-typed-connection-loop-errors}
 
@@ -141,17 +145,17 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // o erro tipado, não Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // proteção contra slowloris
     | HandlerError(WeftError);
 ```
 
-Estes nunca chegam ao cliente como bytes na rede — são classificações
-internas para registro em log e métricas. A resposta de rede já foi
-escrita (ou não pôde ser escrita) no momento em que o erro
-emerge.
+`ConnError` implementa `Display`, `Debug`, `PartialEq` e `Eq`. Essas variantes
+nunca chegam ao cliente como bytes na rede — são classificações internas para
+registro em log e métricas. A resposta de rede já foi escrita (ou não pôde
+ser escrita) no momento em que o erro emerge.
 
 ## Carimbo de tempo de permanência {#sojourn-time-stamping}
 

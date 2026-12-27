@@ -4,7 +4,7 @@ title: "Стилізація та теми"
 description: "Кольори, модифікатори, теми та перцептивне зменшення палітри для 16-колірних терміналів."
 locale: "uk"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "631153b8df14e792"
+canonicalSha256: "cc3e63e6d54e0f53"
 slug: "/uk/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Посібник із core.term.style; core-tests/term/style/color має лише регресійне покриття, тоді як набори тестів modifier, theme та profile залишаються неперевіреними."
@@ -77,7 +77,7 @@ style.fg(hex("1e90ff"))                            // скорочення з п
 ```verum
 mount core.term.style.color_utils.hex_gradient;
 
-let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Rgb>, 8 рівномірних кроків
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Color>, 8 рівномірних кроків
 ```
 
 ## Модифікатори {#modifiers}
@@ -101,7 +101,9 @@ CROSSED_OUT     OVERLINED
 
 ## Перцептивне зменшення палітри {#perceptual-downsampling}
 
-`TermCapabilities.color_profile` визначається один раз під час запуску. Будь-який запитаний колір — навіть 24-бітний RGB — знижується до цього профілю функцією `adapt_color`:
+`ColorProfile` термінала визначається з `TermCapabilities` один раз під час
+запуску й надається через `Terminal.color_profile()`. Будь-який запитаний
+колір — навіть 24-бітний RGB — знижується до цього профілю функцією `adapt_color`:
 
 ```mermaid
 flowchart LR
@@ -146,7 +148,9 @@ public type Theme is {
 
 Полів `surface_alt`, `muted` чи `accent` немає. Найближчі назви — `surface_dim`, `text_muted` та `primary`, а ролі `on_*` визначають, що малювати НА кольоровому фоні — поєднання, яке палітра з трьох назв не могла б виразити.
 
-Дві вбудовані теми: `Theme.dark()` і `Theme.light()`. Типовий застосунок перемикається між ними:
+Дві вбудовані теми: `Theme.dark()` і `Theme.light()`. Усі 20 полів ролей у
+`Theme` є приватними, і `Theme` не реалізує `PartialEq` — відстежуйте
+активну полярність у своїй моделі та перевіряйте ролі через `t.role(&name) -> Maybe<Style>`:
 
 ```verum
 type Msg is ToggleTheme;
@@ -154,7 +158,8 @@ type Msg is ToggleTheme;
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
         ToggleTheme => {
-            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            self.is_dark = !self.is_dark;
+            self.theme = if self.is_dark { Theme.dark() } else { Theme.light() };
             none()
         }
     }
@@ -162,23 +167,32 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
+    let surface = t.role(&"surface").unwrap_or(Style.new());
+    let border = t.role(&"border").unwrap_or(Style.new());
     let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(t.surface)
-        .border_style(t.border);
+        .style(surface)
+        .border_style(border);
     f.render_widget(&block, f.size());
 }
 ```
 
-Для власної теми (кожне поле ролі є `Style`, а не голим `Color`):
+Оскільки поля ролей у `Theme` є приватними (публічний конструктор літерала запису
+або wither-метод наразі не відкрито), створюйте власні палітри як власний запис
+значень `Style` з використанням `Color.TrueColor(Rgb.new(...))`:
 
 ```verum
-let corporate = Theme {
-    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
-    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
-    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
-    ..Theme.dark()
+type BrandPalette is {
+    public surface: Style,
+    public primary: Style,
+    public text: Style,
+};
+
+let corporate = BrandPalette {
+    surface: Style.new().bg(Color.TrueColor(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.TrueColor(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.TrueColor(Rgb.new(230, 230, 240))),
 };
 ```
 

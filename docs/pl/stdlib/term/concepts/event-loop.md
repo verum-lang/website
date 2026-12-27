@@ -4,7 +4,7 @@ title: Pętla zdarzeń
 description: "Jak zdarzenia przepływają z termios do update i jak wracają polecenia asynchroniczne."
 locale: "pl"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/pl/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Przewodnik koncepcyjny po pętli zdarzeń core.term; zestawy testów zgodności modułów event i app pozostają niezweryfikowane w INVENTORY.md."
@@ -44,25 +44,23 @@ sequenceDiagram
     participant K as Jądro (tty)
     participant S as EventStream
     participant L as Pętla główna
+    participant Q as Kolejka AppPlan
     participant M as Model
-    participant D as Dyspozytor
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (odbiór maks. 64 komunikatów)
-    C-->>L: msgs
-    L->>M: update(msg) dla każdego pobranego msg
+    L->>Q: wykonaj krok aktywnych planów (maks. 64 kroki / plan, noop_context)
+    Q-->>L: gotowy Msg
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) z uruchomionego zadania async
+    L->>Q: zakolejkuj AppPlan
     U->>K: naciśnięcie klawisza
     K->>S: strumień bajtów
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: zakolejkuj AppPlan
     L->>L: następny krok
 ```
 
@@ -115,8 +113,9 @@ flowchart LR
 | `StreamSub(s)` | Odpytuje `Heap<dyn AppStream<Msg>>` przez `poll_msg_next`, emitując elementy aż do `Maybe.None` |
 | `Batch([s…])` | Rozwija podrzędne subskrypcje jako współbieżne węzły robocze wewnątrz planu |
 
-Gdy `Command.Quit` lub `Ctrl+C` kończy pętlę, oczekujące plany są porzucane
-przed wywołaniem `model.on_quit()` i `terminal.restore()`.
+Gdy `Command.Quit` lub `Ctrl+C` kończy pętlę, aktywne plany przestają być odpytywane,
+uruchamiane są `model.on_quit()` oraz `terminal.restore()`, a pozostałe plany są
+porzucane przy powrocie z pętli.
 
 ## Gwarancje kolejności {#ordering-guarantees}
 

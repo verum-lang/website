@@ -4,7 +4,7 @@ title: "事件循环"
 description: "事件如何从 termios 向上传递至 update，以及异步命令如何往返传回。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/zh/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term 事件循环的概念指南；event 与 app 一致性测试套件在 INVENTORY.md 中仍处于未验证状态。"
@@ -42,25 +42,23 @@ sequenceDiagram
     participant K as 内核 (tty)
     participant S as EventStream
     participant L as 主循环
+    participant Q as AppPlan 队列
     participant M as Model
-    participant D as 调度器
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv（最多取出 64 条消息）
-    C-->>L: msgs
-    L->>M: 对每条取出的消息调用 update(msg)
+    L->>Q: 步进活跃计划（每计划最多 64 步，noop_context）
+    Q-->>L: 就绪的 Msg
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: 新启动的异步任务调用 send(msg)
+    L->>Q: 入队 AppPlan
     U->>K: 按键
     K->>S: 字节流
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: 入队 AppPlan
     L->>L: 下一次 tick
 ```
 
@@ -100,7 +98,7 @@ flowchart LR
 | `StreamSub(s)` | 通过 `poll_msg_next` 轮询 `Heap<dyn AppStream<Msg>>`，持续产出元素直至 `Maybe.None` |
 | `Batch([s…])` | 将子订阅展开为计划中的并发工作节点 |
 
-当 `Command.Quit` 或 `Ctrl+C` 退出循环时，挂起的计划会在 `model.on_quit()` 与 `terminal.restore()` 之前被释放。
+当 `Command.Quit` 或 `Ctrl+C` 退出循环时，活跃计划会停止被轮询，随后执行 `model.on_quit()` 与 `terminal.restore()`，并在循环返回时释放剩余的计划。
 
 ## 顺序保证 {#ordering-guarantees}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, parçalı girdi kod çözme, son süreler ve iptal kancaları core.net.weft.connection içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/tr/docs/stdlib/net/weft/connection"
 ---
 
@@ -43,20 +43,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Bağlantı başına sınırlar ve son süreler | `default()` 1 MiB azami istek, 16 KiB okuma arabelleği, açık keep-alive, 5 sn başlık / 30 sn gövde / 60 sn boşta kalma son süreleri ayarlar; `with_pool` ve `with_arena_pool` havuzlanmış dilimleri/arenaları etkinleştirir. |
 | `serve_http1<T, S>(...)` | HTTP/1.1 keep-alive ardışık düzen döngüsü | Her turda `CancellationToken` ve dinleyici `draining` bayrağını denetler, aşama son sürelerini uygular, `x-weft-submitted-at` damgasını ekler ve `Handler` işleyicisini çağırır. |
-| `ConnError` | Türlendirilmiş bağlantı hatası ADT'si | `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), bozuk aktarım sözdizimi (`400`) ve aktarım G/Ç hatalarını ayırt eder. |
+| `ConnError` | Türlendirilmiş bağlantı hatası ADT'si | `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), bozuk aktarım sözdizimi (`Parse`) ve aktarım G/Ç hatalarını ayırt eder; `Display`, `Debug`, `PartialEq`, `Eq` gerçekleştirir. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // default 1 MiB
-    read_buffer_capacity: Int,              // default 16 KiB
-    keep_alive: Bool,                       // default true
-    header_deadline_ms: Int,                // default 5_000 (0 disables)
-    body_deadline_ms: Int,                  // default 30_000 (0 disables)
-    idle_deadline_ms: Int,                  // default 60_000 (0 disables)
-    pool: Maybe<Shared<BufferPool>>,        // default Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // default Maybe.None
+    public max_request_size: Int,           // default 1 MiB
+    public read_buffer_capacity: Int,       // default 16 KiB
+    public keep_alive: Bool,                // default true
+    public header_deadline_ms: Int,         // default 5_000 (0 disables)
+    public body_deadline_ms: Int,           // default 30_000 (0 disables)
+    public idle_deadline_ms: Int,           // default 60_000 (0 disables)
+    pool: Maybe<Shared<BufferPool>>,        // private; default Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // private; default Maybe.None
 };
 
 implement ConnectionConfig {
@@ -78,11 +78,13 @@ implement ConnectionConfig {
 }
 ```
 
-Dinleyici düzeyindeki geçersiz kılmalar `ListenerConfig.connection` üzerinden
-akar. `with_pool` seçeneğini etkinleştirmek mesaj başına bir `BufferHandle`
-yuvası kiralar ve gelen okumaları o dilime yansıtır; `with_arena_pool`
-seçeneğini etkinleştirmek ise bırakıldığında arenası sıfırlanan istek başına
-bir `ArenaLease` kiralar.
+`ConnectionConfig`, `Clone` gerçekleştirir. Uygulama düzeyindeki geçersiz
+kılmalar `WeftApp.with_connection_config(cfg)` üzerinden akar
+(`ListenerConfig.connection` özeldir ve `ListenerConfig.with_connection_config`
+ise `public(in core.net.weft)` görünürlüğündedir). `with_pool` seçeneğini
+etkinleştirmek mesaj başına bir `BufferHandle` yuvası kiralar ve gelen
+okumaları o dilime yansıtır; `with_arena_pool` seçeneğini etkinleştirmek ise
+bırakıldığında arenası sıfırlanan istek başına bir `ArenaLease` kiralar.
 
 ## `serve_http1` — ardışık düzen giriş noktası {#servehttp1-the-pipeline-entry-point}
 
@@ -111,9 +113,11 @@ Davranış:
    sonraki keep-alive isteklerinin ilk baytından önce `idle_deadline_ms`, ilk
    baytta `header_deadline_ms` değerine geçerek) `read_until` üzerinden bayt
    biriktirir ve `ParseProgress.Done { consumed, body_len, body_start }` veya
-   `ParseProgress.Error` elde etmek için `HttpParser` bileşenini besler.
-   `max_request_size` değerini aşmak `413` (`ConnError.TooLarge`) döndürür;
-   son sürenin dolması `408` (`ConnError.ReadTimeout`) döndürür.
+   `ParseProgress.Error` elde etmek için `HttpParser` bileşenini besler
+   (başlık ayrıştırma hataları, bir `400` yanıtı yazmadan doğrudan
+   `ConnError.Parse(e)` döndürür). `max_request_size` değerini aşmak `413`
+   (`ConnError.TooLarge`) döndürür; son sürenin dolması `408`
+   (`ConnError.ReadTimeout`) döndürür.
 4. **Bekleme süresi damgası** — CoDel kabul katmanının aşağı akışta kuyruk
    süresini hesaplayabilmesi için `x-weft-submitted-at` (ms) değerini kaydeder.
    İstemci tarafından sağlanan herhangi bir değer, enjeksiyon girişimlerini
@@ -132,8 +136,8 @@ Davranış:
 8. **Yanıt yazma** — yanıt çerçevesini `List<Byte>` içine serileştirir ve
    `stream.write_frame(out).await` üzerinden gönderir. G/Ç hataları
    `Result.Err(ConnError.IoFailed(e))` döndürür.
-9. **Döngüye devam veya dönüş** — `KeepAlive.Continue` bağlantıyı sürdürür;
-   `KeepAlive.Close` ise `Result.Ok(())` ile temiz biçimde çıkar.
+9. **Döngüye devam veya dönüş** — dahili keep-alive kararı ya bir sonraki
+   isteğe devam eder ya da `Result.Ok(())` ile temiz biçimde çıkar.
 
 ## `ConnError` — türlendirilmiş bağlantı döngüsü hataları {#connerror-typed-connection-loop-errors}
 
@@ -142,16 +146,17 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // the typed error, not Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // slowloris guard
     | HandlerError(WeftError);
 ```
 
-Bunlar istemciye hiçbir zaman tel baytı olarak ulaşmaz — günlükleme ve metrikler
-için iç sınıflandırmalardır. Hata yüzeye çıktığında tel yanıtı çoktan yazılmıştır
-(veya yazılamamıştır).
+`ConnError`; `Display`, `Debug`, `PartialEq` ve `Eq` gerçekleştirir. Bu
+varyantlar istemciye hiçbir zaman tel baytı olarak ulaşmaz — günlükleme ve
+metrikler için iç sınıflandırmalardır. Hata yüzeye çıktığında tel yanıtı çoktan
+yazılmıştır (veya yazılamamıştır).
 
 ## Bekleme süresi damgalama {#sojourn-time-stamping}
 

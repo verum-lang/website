@@ -4,7 +4,7 @@ title: "键盘与鼠标"
 description: "在各个层级处理输入——从 KeyCode 模式匹配到 SGR 鼠标事件。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/zh/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "core.term.event 键盘与 SGR 鼠标处理指南；core-tests/term/event/{keys, types} 在 INVENTORY.md 中仍处于未验证状态。"
@@ -86,11 +86,11 @@ if r.contains(column, row) {
 
 ### 拖拽处理 {#drag-handling}
 
-在状态中维护一个 `dragging: Bool` 标志，并在其为真时处理 `Drag(button)`。`Split` 小部件的 `handle_mouse` 演示了这一模式。
+在状态中维护一个 `dragging: Bool` 标志，并在其为真时处理 `Drag(button)`。`SplitState.handle_mouse` 演示了这一模式。
 
 ## 粘贴事件 {#paste-events}
 
-如果启用了括号粘贴模式（应用框架默认开启），整段粘贴文本会作为单条 `Event.Paste(Text)` 到达——绝不会与普通按键交错混杂。这对于密码输入框以及任何可能因粘贴伪造而受攻击的输入场景至关重要。
+`RawTerminal.set_bracketed_paste(true)` 可切换 Mode 2004（`?2004h` / `?2004l`），但 `Terminal.enter()` 不会自动启用 Mode 2004，且 `InputParser` 目前仅在解码 OSC 52 剪贴板响应时发出 `Event.Paste(Text)`，而不会为 CSI `200~` / `201~` 括号粘贴序列发出该事件。
 
 ## 焦点事件 {#focus-events}
 
@@ -102,14 +102,14 @@ if r.contains(column, row) {
 
 ## 默认分发器 {#default-dispatchers}
 
-内置按键处理能力的小部件会暴露返回 `Bool` 的 `handle_key(ke)` 方法：
+交互式小部件的状态类型会暴露返回 `Bool` 的按键处理辅助方法：
 
-| 小部件 | 按键绑定 |
+| 状态类型 | 方法与按键绑定 |
 |---|---|
-| `TextInput` | Emacs 风格（参见[参考文档](../reference/api-widgets.md#textinput)） |
-| `TextArea` | 轻量 Emacs 风格 + Enter 插入换行符 |
-| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace 用于搜索 |
-| `Split`（通过 `SplitState.handle_resize_key`） | Ctrl+方向键调整大小 |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs 风格（参见[参考文档](../reference/api-widgets.md#textinput)） |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — 轻量 Emacs 风格 + Enter 插入换行符 |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace 用于搜索 |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Ctrl+方向键调整大小 |
 
 你的 `handle_event` 应遵循以下顺序：
 

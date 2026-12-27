@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng lặp keep-alive HTTP/1.1, giải mã đầu vào chunked, thời hạn và các hook hủy bỏ đã được cài đặt trong core.net.weft.connection; chưa có hàng tuân thủ riêng theo mô-đun con trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/vi/docs/stdlib/net/weft/connection"
 ---
 
@@ -43,20 +43,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Giới hạn & thời hạn theo từng kết nối | `default()` đặt kích thước yêu cầu tối đa 1 MiB, bộ đệm đọc 16 KiB, bật keep-alive, thời hạn 5 giây cho header / 30 giây cho phần thân / 60 giây nhàn rỗi; `with_pool` và `with_arena_pool` chọn dùng các slab/arena dùng pool. |
 | `serve_http1<T, S>(...)` | Vòng lặp đường ống keep-alive HTTP/1.1 | Kiểm tra `CancellationToken` và cờ `draining` của listener ở mỗi lượt, cưỡng chế thời hạn theo giai đoạn, gắn dấu `x-weft-submitted-at` và gọi `Handler`. |
-| `ConnError` | ADT lỗi kết nối định kiểu | Phân biệt `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), cú pháp đường truyền sai định dạng (`400`) và các lỗi I/O vận chuyển. |
+| `ConnError` | ADT lỗi kết nối định kiểu | Phân biệt `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), cú pháp đường truyền sai định dạng (`Parse`) và các lỗi I/O vận chuyển; hiện thực `Display`, `Debug`, `PartialEq`, `Eq`. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // default 1 MiB
-    read_buffer_capacity: Int,              // default 16 KiB
-    keep_alive: Bool,                       // default true
-    header_deadline_ms: Int,                // default 5_000 (0 disables)
-    body_deadline_ms: Int,                  // default 30_000 (0 disables)
-    idle_deadline_ms: Int,                  // default 60_000 (0 disables)
-    pool: Maybe<Shared<BufferPool>>,        // default Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // default Maybe.None
+    public max_request_size: Int,           // default 1 MiB
+    public read_buffer_capacity: Int,       // default 16 KiB
+    public keep_alive: Bool,                // default true
+    public header_deadline_ms: Int,         // default 5_000 (0 disables)
+    public body_deadline_ms: Int,           // default 30_000 (0 disables)
+    public idle_deadline_ms: Int,           // default 60_000 (0 disables)
+    pool: Maybe<Shared<BufferPool>>,        // private; default Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // private; default Maybe.None
 };
 
 implement ConnectionConfig {
@@ -78,11 +78,13 @@ implement ConnectionConfig {
 }
 ```
 
-Các ghi đè ở mức listener đi qua `ListenerConfig.connection`. Khi bật
-`with_pool`, kết nối thuê một khe `BufferHandle` cho mỗi thông điệp và
-phản chiếu các lần đọc vào vùng nhớ đó; khi bật `with_arena_pool`, kết
-nối thuê một `ArenaLease` cho từng yêu cầu với arena được đặt lại khi
-giải phóng (drop).
+`ConnectionConfig` hiện thực `Clone`. Các ghi đè ở mức ứng dụng đi qua
+`WeftApp.with_connection_config(cfg)` (`ListenerConfig.connection` là trường
+riêng tư và `ListenerConfig.with_connection_config` có tầm nhìn
+`public(in core.net.weft)`). Khi bật `with_pool`, kết nối thuê một khe
+`BufferHandle` cho mỗi thông điệp và phản chiếu các lần đọc vào vùng nhớ đó;
+khi bật `with_arena_pool`, kết nối thuê một `ArenaLease` cho từng yêu cầu với
+arena được đặt lại khi giải phóng (drop).
 
 ## `serve_http1` — điểm vào đường ống {#servehttp1-the-pipeline-entry-point}
 
@@ -112,8 +114,10 @@ Hành vi:
    trước byte đầu tiên của các yêu cầu keep-alive tiếp theo, rồi chuyển sang
    `header_deadline_ms` ngay khi nhận byte đầu tiên) và nạp vào `HttpParser`
    để nhận `ParseProgress.Done { consumed, body_len, body_start }` hoặc
-   `ParseProgress.Error`. Vượt quá `max_request_size` trả về `413`
-   (`ConnError.TooLarge`); hết thời hạn trả về `408` (`ConnError.ReadTimeout`).
+   `ParseProgress.Error` (lỗi phân tích cú pháp tiêu đề trả về trực tiếp
+   `ConnError.Parse(e)` mà không ghi phản hồi `400`). Vượt quá
+   `max_request_size` trả về `413` (`ConnError.TooLarge`); hết thời hạn trả về
+   `408` (`ConnError.ReadTimeout`).
 4. **Đóng dấu thời gian lưu trú** — ghi nhận `x-weft-submitted-at` (ms) để
    tầng tiếp nhận CoDel có thể tính thời gian xếp hàng ở hạ lưu. Mọi giá trị
    do máy khách gửi lên được giữ lại dưới tên `x-weft-submitted-at-client`
@@ -133,8 +137,8 @@ Hành vi:
 8. **Ghi phản hồi** — tuần tự hóa khung phản hồi vào `List<Byte>` và gửi đi
    qua `stream.write_frame(out).await`. Lỗi I/O trả về
    `Result.Err(ConnError.IoFailed(e))`.
-9. **Lặp lại hoặc trả về** — `KeepAlive.Continue` giữ kết nối;
-   `KeepAlive.Close` thoát sạch sẽ với `Result.Ok(())`.
+9. **Lặp lại hoặc trả về** — quyết định keep-alive nội bộ sẽ tiếp tục sang
+   yêu cầu tiếp theo hoặc thoát sạch sẽ với `Result.Ok(())`.
 
 ## `ConnError` — các lỗi định kiểu của vòng lặp kết nối {#connerror-typed-connection-loop-errors}
 
@@ -143,17 +147,17 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // the typed error, not Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // slowloris guard
     | HandlerError(WeftError);
 ```
 
-Các lỗi này không bao giờ đi tới máy khách dưới dạng byte trên đường truyền
-— chúng là phân loại nội bộ dành cho ghi nhật ký và đo lường. Phản hồi
-trên đường truyền đã được ghi xong (hoặc không thể ghi) tại thời điểm lỗi
-nổi lên.
+`ConnError` hiện thực `Display`, `Debug`, `PartialEq` và `Eq`. Các biến thể
+này không bao giờ đi tới máy khách dưới dạng byte trên đường truyền — chúng
+là phân loại nội bộ dành cho ghi nhật ký và đo lường. Phản hồi trên đường
+truyền đã được ghi xong (hoặc không thể ghi) tại thời điểm lỗi nổi lên.
 
 ## Đóng dấu thời gian lưu trú {#sojourn-time-stamping}
 

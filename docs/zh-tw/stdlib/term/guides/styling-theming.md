@@ -4,7 +4,7 @@ title: 樣式與佈景主題
 description: 色彩、修飾符、佈景主題，以及針對 16 色終端機的感知降採樣。
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "631153b8df14e792"
+canonicalSha256: "cc3e63e6d54e0f53"
 slug: "/zh-tw/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style 的使用指南；core-tests/term/style/color 僅具迴歸測試涵蓋率，而 modifier、theme 與 profile 測試套件仍未驗證。"
@@ -77,7 +77,7 @@ style.fg(hex("1e90ff"))                            // prelude 捷徑
 ```verum
 mount core.term.style.color_utils.hex_gradient;
 
-let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Rgb>，均勻分佈的 8 個色階
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Color>，均勻分佈的 8 個色階
 ```
 
 ## 修飾符 {#modifiers}
@@ -101,7 +101,7 @@ CROSSED_OUT     OVERLINED
 
 ## 感知降採樣 {#perceptual-downsampling}
 
-`TermCapabilities.color_profile` 會在啟動時偵測一次。您所請求的任何色彩——即使是 24-bit RGB——都會由 `adapt_color` 降階至該色彩設定檔：
+終端機的 `ColorProfile` 會在啟動時從 `TermCapabilities` 偵測一次，並透過 `Terminal.color_profile()` 公開。您所請求的任何色彩——即使是 24-bit RGB——都會由 `adapt_color` 降階至該色彩設定檔：
 
 ```mermaid
 flowchart LR
@@ -146,7 +146,7 @@ public type Theme is {
 
 此處沒有 `surface_alt`、`muted` 或 `accent`。最接近的名稱分別是 `surface_dim`、`text_muted` 與 `primary`，而 `on_*` 角色則定義了在彩色背景**之上**應繪製什麼樣式——這是僅靠三種名稱的調色盤所無法表達的配對關係。
 
-內建兩種佈景主題：`Theme.dark()` 與 `Theme.light()`。典型的應用程式會在兩者之間切換：
+內建兩種佈景主題：`Theme.dark()` 與 `Theme.light()`。`Theme` 上的所有 20 個角色欄位皆為私有的，且 `Theme` 並未實作 `PartialEq`——請在您的模型中追蹤目前的極性（明暗狀態），並透過 `t.role(&name) -> Maybe<Style>` 讀取角色樣式：
 
 ```verum
 type Msg is ToggleTheme;
@@ -154,7 +154,8 @@ type Msg is ToggleTheme;
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
         ToggleTheme => {
-            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            self.is_dark = !self.is_dark;
+            self.theme = if self.is_dark { Theme.dark() } else { Theme.light() };
             none()
         }
     }
@@ -162,23 +163,30 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
+    let surface = t.role(&"surface").unwrap_or(Style.new());
+    let border = t.role(&"border").unwrap_or(Style.new());
     let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(t.surface)
-        .border_style(t.border);
+        .style(surface)
+        .border_style(border);
     f.render_widget(&block, f.size());
 }
 ```
 
-自訂佈景主題（每個角色欄位皆為 `Style`，而非單純的 `Color`）：
+由於 `Theme` 的角色欄位皆為私有的（目前尚未公開結構字面值建構子或 wither 方法），請使用 `Color.TrueColor(Rgb.new(...))` 建立您自己的 `Style` 值記錄型別來建構自訂調色盤：
 
 ```verum
-let corporate = Theme {
-    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
-    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
-    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
-    ..Theme.dark()
+type BrandPalette is {
+    public surface: Style,
+    public primary: Style,
+    public text: Style,
+};
+
+let corporate = BrandPalette {
+    surface: Style.new().bg(Color.TrueColor(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.TrueColor(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.TrueColor(Rgb.new(230, 230, 240))),
 };
 ```
 

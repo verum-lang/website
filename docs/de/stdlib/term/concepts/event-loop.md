@@ -4,7 +4,7 @@ title: Die Event-Loop
 description: "Wie Ereignisse von termios bis zu update fließen und wie asynchrone Commands wieder zurückkehren."
 locale: "de"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/de/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Konzeptleitfaden zur Ereignisschleife von core.term; die Konformitätssuiten für event und app sind in INVENTORY.md weiterhin unverifiziert."
@@ -44,25 +44,23 @@ sequenceDiagram
     participant K as Kernel (tty)
     participant S as EventStream
     participant L as Hauptschleife
+    participant Q as AppPlan-Warteschlange
     participant M as Model
-    participant D as Dispatcher
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (bis zu 64 Msgs leeren)
-    C-->>L: msgs
-    L->>M: update(msg) pro geleerter Msg
+    L->>Q: aktive Pläne schrittweise ausführen (bis zu 64 Schritte / Plan, noop_context)
+    Q-->>L: bereite Msg
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) aus gestartetem Async-Task
+    L->>Q: AppPlan einreihen
     U->>K: Tastendruck
     K->>S: Bytestrom
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: AppPlan einreihen
     L->>L: nächster Tick
 ```
 
@@ -118,8 +116,9 @@ flowchart LR
 | `StreamSub(s)` | Pollt `Heap<dyn AppStream<Msg>>` über `poll_msg_next` und liefert Elemente bis `Maybe.None` |
 | `Batch([s…])` | Entfaltet untergeordnete Subscriptions als parallele Arbeitsknoten im Plan |
 
-Wenn `Command.Quit` oder `Ctrl+C` die Schleife beendet, werden offene Pläne
-vor `model.on_quit()` und `terminal.restore()` verworfen.
+Wenn `Command.Quit` oder `Ctrl+C` die Schleife beendet, wird das Polling aktiver
+Pläne gestoppt, `model.on_quit()` und `terminal.restore()` werden ausgeführt
+und verbleibende Pläne werden verworfen, sobald die Schleife zurückkehrt.
 
 ## Reihenfolgegarantien {#ordering-guarantees}
 

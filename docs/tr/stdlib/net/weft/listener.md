@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Kabul döngüsü, ConnectionRunner, PlainHttp1Runner, iki aşamalı boşaltma/kapatma ve SO_REUSEPORT bağlaması core.net.weft.listener içinde gerçekleştirilmiştir; tam yerel sunum ve kapatma yaşam döngüsü ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/net/weft/listener"
-canonicalSha256: "0edbf394c64c64dd"
+canonicalSha256: "c03e03229773164a"
 slug: "/tr/docs/stdlib/net/weft/listener"
 ---
 
@@ -14,9 +14,10 @@ slug: "/tr/docs/stdlib/net/weft/listener"
 
 Dinleyici, bağlama / kabul (bind / accept) yaşam döngüsünün sahibidir.
 Bağlantı başına davranış `ConnectionRunner` protokolü üzerinden takılabilir;
-böylece bir ve aynı kabul döngüsü düz TCP (`Server<H>`), TLS sonlandıran
-(`TlsServer<H>`) ve HTTP/2 açık metin yükseltme (`Http2cRunner`) varyantlarını
-kod yinelemesi olmadan sürer.
+böylece bir ve aynı kabul döngüsü düz TCP (`Server<H>.serve()`), TLS sonlandıran
+(`TlsHttp1Runner<H>` üzerinden `Server<H>.serve_tls(tls)`) ve ön bilgili
+(prior-knowledge) HTTP/2 açık metin (`Http2cRunner<H>` üzerinden
+`Server<H>.serve_h2c(limits)`) varyantlarını kod yinelemesi olmadan sürer.
 
 Kaynak: `core/net/weft/listener.vr`.
 
@@ -41,9 +42,10 @@ fn main() {
 
 | Sembol | Rol | Temel davranış |
 |---|---|---|
-| `ListenerConfig` | Kabul döngüsü ve boşaltma yapılandırması | `default()` 10.000 azami bağlantı, 30 sn boşaltma ek süresi, IP başına 100 sınırı ayarlar; oluşturucular `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`. |
-| `ConnectionRunner` | Takılabilir bağlantı başına protokol | `run(&self, stream, peer)` kabul edilen bağlantıları yürütür; `refuse_overloaded(&self, stream)` bütçeler tükendiğinde bağlantıları eşzamanlı olarak reddeder. |
-| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner` | Yerleşik protokol yürütücüleri | Paylaşılan kabul döngüsü üzerinde düz HTTP/1.1 (aşırı yükte `503` gönderir), TLS sonlandıran HTTP/1.1 ve açık metin HTTP/2 yükseltmesi. |
+| `ListenerConfig` | Kabul döngüsü ve boşaltma yapılandırması | `default()` 10.000 azami bağlantı, 30 sn boşaltma ek süresi, IP başına 100 sınırı ayarlar; oluşturucular `with_drain_grace_ms`, `with_reuseport`, `with_per_ip_max`, `with_io_uring_strategy`. |
+| `ConnectionRunner` | Takılabilir bağlantı başına protokol | `run(&self, stream, peer)` kabul edilen bağlantıları yürütür; `refuse_overloaded(&self, stream)` bütçeler tükendiğinde bağlantıları reddeder. |
+| `PlainHttp1Runner<H>` / `TlsHttp1Runner<H>` / `Http2cRunner<H>` | Yerleşik protokol yürütücüleri | Düz HTTP/1.1 (aşırı yükte 1 sn ile sınırlı bir `503` yazıcısı başlatır), TLS sonlandıran HTTP/1.1 ve ön bilgili (prior-knowledge) h2c iskelesi (şu anda `501 Not Implemented` döndürür). |
+| `ConnectionLimiter` / `affine ConnectionTicket` / `PerIpLimiter` | Eşzamanlılık bütçesi temel öğeleri | Düşürüldüğünde RAII serbest bırakmalı genel ve IP başına etkin bağlantı sayaçları. |
 
 :::caution{title="Dinleyici ve kapatma kapsamı"}
 
@@ -65,12 +67,13 @@ Aşağıdaki API'leri bu sınırlara tabi sözleşmeler olarak değerlendirin; b
 bağlantı ayarları, 30 saniyelik bir boşaltma ek süresi ve IP başına 100
 sınırı kullanır. `max_connections()`, yapılandırılan bağlantı sınırını okur.
 
-Bir `WeftApp` üzerinde `with_max_connections(n)` bu sınırı belirler ve
-`with_connection_config(cfg)` bağlantı başına ayarları seçer. Her oluşturucu
-diğer ayarı korur. `listener_config()`, ortaya çıkan dinleyici yapılandırmasını
-ödünç alır. `ListenerConfig` üzerinde `with_drain_grace_ms`, `with_reuseport`
-ve `with_per_ip_max` yöntemleri zarif kapatmayı, bağlantı noktası paylaşımını
-ve eş başına sınırları yapılandırır.
+Bir `WeftApp` üzerinde `with_max_connections(n)`, `with_connection_config(cfg)`
+ve `with_listener_config(cfg)` yöntemleri bağlantı bütçelerini ve bağlantı başına
+ayarları yapılandırır (`listener_config()` ortaya çıkan yapılandırmayı ödünç
+alır). `ListenerConfig` üzerinde `with_drain_grace_ms`, `with_reuseport`,
+`with_per_ip_max` ve `with_io_uring_strategy` yöntemleri zarif kapatmayı,
+bağlantı noktası paylaşımını, eş başına sınırları ve Linux kabul stratejisi
+seçimini yapılandırır.
 
 ## `ConnectionRunner` — takılabilir bağlantı başına strateji {#connectionrunner-pluggable-per-connection-strategy}
 
@@ -99,7 +102,9 @@ Standart kütüphanede iki HTTP/1.1 gerçekleştiricisi sunulur:
 - `TlsHttp1Runner<H>` — akışı HTTP/1.1 öncesinde TLS ile sarmalar, aşırı yük
   yuvalarını sessizce düşürür (düz metin konuşamaz).
 
-Artı HTTP/2 açık metin yükseltmesi için `Http2cRunner`.
+Artı ön bilgili (prior-knowledge) HTTP/2 açık metin bağlantıları için
+`Http2cRunner<H>` (24 baytlık HTTP/2 istemci ön sözünü doğrudan okur; şu anda
+`app` işleyicisine sevk etmeden `501 Not Implemented` yanıtı veren bir iskeledir).
 
 ### `PlainHttp1Runner<H>` {#plainhttp1runner}
 
@@ -121,8 +126,12 @@ implement<H: Handler + Send + Sync + 'static> PlainHttp1Runner<H> {
 }
 ```
 
-`run`, `core.net.weft.connection` içinden `serve_http1` işlevini çağırır.
-`refuse_overloaded`, sabit bir 503 yanıtı yazar ve ardından düşürür.
+`PlainHttp1Runner<H>`; `ConnectionRunner`, `Clone` ve (`H: Send + Sync` için)
+`Send` ile `Sync` protokollerini gerçekleştirir. `run`,
+`core.net.weft.connection` içinden `serve_http1` işlevini çağırır.
+`refuse_overloaded`, yeni kabulleri duraksatmadan sabit bir
+`503 Service Unavailable` yanıtı yazmak için 1.000 ms zaman aşımına sahip
+ayrılmış bir görev başlatır.
 
 ## `accept_loop` — her Weft sunucu varyantı için paylaşılan çekirdek {#acceptloop-shared-core-for-every-weft-server-variant}
 
@@ -183,8 +192,14 @@ implement<H: Handler + Send + Sync + 'static> Server<H> {
     /// see cancellation on their next await point.
     public fn shutdown(&self)
 
-    /// Run until the token fires or the listener drains.
+    /// Run plain HTTP/1.1 until the token fires or the listener drains.
     public async fn serve(self) -> Result<(), Text>
+
+    /// Run TLS-terminating HTTP/1.1 using `TlsHttp1Runner<H>`.
+    public async fn serve_tls(self, tls: TlsConfig) -> Result<(), Text>
+
+    /// Run prior-knowledge HTTP/2 cleartext using `Http2cRunner<H>`.
+    public async fn serve_h2c(self, limits: Http2Limits) -> Result<(), Text>
 }
 ```
 
@@ -211,18 +226,21 @@ Aşama 2 — `shutdown()`:
 
 - `begin_drain()` işlevini çağırır.
 - İptal belirtecini iptal eder.
-- Halihazırda çalışan işleyiciler, bağlantının yuva (nursery) iptal ağacı
-  üzerinden yayılan iptali bir sonraki `.await` noktalarında görür.
-- `drain_grace_ms` bekleme süresinden sonra hâlâ çalışan görevler düşürülür
-  (yuvaları bir `nursery.leaked_tasks` metriği yakalar ve günlüğe yazar).
+- Halihazırda çalışan bağlantı görevleri, kopyalanan dinleyici belirteci
+  aracılığıyla bir sonraki iptale duyarlı `.await` noktalarında iptali gözlemler.
+- `drain_grace_ms` süresine kadar (50 ms aralıklarla) yoklama yaptıktan sonra,
+  ayrılmış bağlantı görevleri henüz çıkmamış olsa bile `accept_loop`,
+  `Result.Ok(())` döndürür.
 
 İki aşama işletmenlere bir seçim sunar: yumuşak boşaltma (yeni bağlantı yok,
 mevcutları tamamla) ya da sert durdurma (ek süreyle her şeyi iptal et).
 
 ## `SO_REUSEPORT` mavi/yeşil devir {#soreuseport-blue-green-handoff}
 
-`reuseport: true` olduğunda bağlama işlemi `bind_reuseport` üzerinden geçerek
-birden fazla sürecin aynı bağlantı noktasını bağlamasına izin verir. Desen:
+`.with_reuseport(true)` ile yapılandırıldığında (`ListenerConfig.reuseport`
+özeldir), `ListenerConfig.bind_listener` bağlama işlemini
+`TcpListener.bind_reuseport` üzerinden yaparak birden fazla sürecin aynı
+bağlantı noktasını bağlamasına izin verir. Desen:
 
 1. Yeni süreç `reuseport: true` ile başlar. Hem eski hem de yeni süreç aynı
    anda kabul yapar.
@@ -242,7 +260,7 @@ yönlendirme desteği henüz gerçekleştirilmemiştir.
 Bir bağlantının yaşam süresi şunlarla sınırlanır:
 
 - dinleyici düzeyindeki iptal belirteci (`shutdown()`),
-- bağlantının kendi yuvası tarafından uygulanan bağlantı başına `idle_timeout`,
+- `serve_http1` içindeki `read_until` tarafından uygulanan bağlantı başına `ConnectionConfig.idle_deadline_ms`,
 - istek başına `TimeoutLayer.ms(N)`,
 - protokol düzeyinde hatalar (RST, GOAWAY).
 

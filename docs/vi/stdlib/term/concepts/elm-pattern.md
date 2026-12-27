@@ -4,7 +4,7 @@ title: Mẫu kiến trúc Elm
 description: "Model / update / view / subscriptions trong Verum, với tích hợp bất đồng bộ đầy đủ."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/vi/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Hướng dẫn khái niệm về kiến trúc Model / Command / Subscription của core.term.app; core-tests/term/app/command ở mức stable và core-tests/term/app/accessibility đã complete, trong khi vòng lặp sự kiện đầy đủ và prompts vẫn ở trạng thái unverified trong INVENTORY.md."
@@ -25,7 +25,7 @@ flowchart LR
       U --> State[(Trạng thái mới)]
       Cmd --> Disp["điều phối<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R[Kết xuất]
@@ -69,12 +69,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -86,7 +86,7 @@ Trả về `Command` đầu tiên cần điều phối lúc khởi động. Dùn
 
 ### `update` {#update}
 
-Phải **thuần túy**. Khi nhận một `Msg`, cập nhật `self` và trả về một `Command` mô tả *việc runtime cần làm tiếp theo*. Không thực hiện I/O trực tiếp tại đây; hãy vật thể hóa nó thành `Command.Async(future)` hoặc `Command.Tick(duration, msg)`.
+Phải **thuần túy**. Khi nhận một `Msg`, cập nhật `self` và trả về một `Command` mô tả *việc runtime cần làm tiếp theo*. Không thực hiện I/O trực tiếp tại đây; hãy vật thể hóa nó thành `Command.Async(future)` hoặc `Command.Tick(duration, thunk)`.
 
 ### `view` {#view}
 
@@ -188,10 +188,10 @@ Mỗi `AppPlan` đang hoạt động được thăm dò với `noop_context()` t
 
 Khi thoát — do `Command.Quit`, `Ctrl+C`, EOF đầu vào, hoặc lỗi I/O terminal — runtime thực hiện:
 
-1. thoát vòng lặp và hủy toàn bộ các nút `AppPlan` còn lại;
+1. thoát vòng lặp nhịp và ngừng thăm dò các nút `AppPlan` đang hoạt động;
 2. gọi `model.on_quit()`;
 3. khôi phục trạng thái terminal (rời màn hình phụ, tắt chế độ thô, hiện lại con trỏ);
-4. trả `IoResult<()>` của vòng lặp về cho bên gọi.
+4. hủy các nút `AppPlan` còn lại khi vòng lặp trả về và trao lại `IoResult<()>` cho bên gọi.
 
 ## Kiểm thử `update` {#testing-update}
 

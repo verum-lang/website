@@ -4,7 +4,7 @@ title: Lệnh bất đồng bộ & đăng ký
 description: Tác dụng phụ theo cách của Verum — vật thể hóa, hủy được, bất đồng bộ.
 locale: "vi"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/vi/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Hướng dẫn sử dụng Command và Subscription trong core.term.app; core-tests/term/app/command ở mức stable, trong khi các subscription và việc thực thi vòng lặp sự kiện đầy đủ vẫn ở trạng thái unverified trong INVENTORY.md."
@@ -49,7 +49,7 @@ fn main() {
 | Nhận từ một `Heap<dyn AppStream<Msg>>` thuộc quyền sở hữu | `sub_from_stream(stream)` |
 | Thoát | `quit()` |
 
-Vòng lặp ứng dụng (`core.term.app.run_loop`) thực thi các lệnh và đăng ký một cách hợp tác trong một hàng đợi `AppPlan` duy nhất được thăm dò với `noop_context()` trên mỗi khung hình (tối đa 64 bước cho mỗi kế hoạch trên mỗi nhịp). Khi mô hình phát ra `Command.Quit` hoặc người dùng nhấn `Ctrl+C`, vòng lặp thoát ra, hủy các kế hoạch đang hoạt động còn lại, gọi `model.on_quit()`, và khôi phục terminal.
+Vòng lặp ứng dụng (`run` và `run_async` trong `core.term.app`) thực thi các lệnh và đăng ký một cách hợp tác trong một hàng đợi `AppPlan` duy nhất được thăm dò với `noop_context()` trên mỗi khung hình (tối đa 64 bước cho mỗi kế hoạch trên mỗi nhịp). Khi mô hình phát ra `Command.Quit` hoặc người dùng nhấn `Ctrl+C`, vòng lặp thoát ra và ngừng thăm dò các kế hoạch đang hoạt động, gọi `model.on_quit()`, khôi phục terminal, và hủy các `AppPlan` còn lại khi vòng lặp trả về.
 
 ## Ví dụ: nạp dữ liệu {#example-fetch-data}
 
@@ -63,7 +63,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -150,12 +150,12 @@ Cả hai được điều phối từng bước một cách hợp tác bên tron
 
 ## Hủy bỏ và tắt ứng dụng {#cancellation}
 
-Vì `run_loop` trực tiếp sở hữu mọi `AppPlan` đang hoạt động ngay trên vòng lặp giao diện (không sinh tác vụ nền tách biệt hay kênh MPSC), quá trình tắt diễn ra hoàn toàn tất định:
+Vì `run` / `run_async` trực tiếp sở hữu mọi `AppPlan` đang hoạt động ngay trên vòng lặp giao diện (không sinh tác vụ nền tách biệt hay kênh MPSC), quá trình tắt diễn ra hoàn toàn tất định:
 
-1. `Command.Quit`, `Ctrl+C`, EOF đầu vào, hoặc lỗi I/O terminal làm ngắt vòng lặp.
-2. Các `AppPlan` đang chờ — bao gồm các nút `AppFuture`, `Tick`, và `Subscription` đang hoạt động — ngừng được thăm dò và bị hủy khi `run_loop` trả về.
-3. `model.on_quit()` chạy.
-4. `terminal.restore()` rời chế độ thô và khôi phục màn hình.
+1. `Command.Quit`, `Ctrl+C`, EOF đầu vào, hoặc lỗi I/O terminal làm ngắt vòng lặp và ngừng thăm dò các `AppPlan` đang hoạt động.
+2. `model.on_quit()` chạy.
+3. `terminal.restore()` rời chế độ thô và khôi phục màn hình.
+4. Các `AppPlan` còn lại — bao gồm các nút `AppFuture`, `Tick`, và `Subscription` đang chờ — bị hủy khi vòng lặp trả về.
 
 Nếu bạn cần I/O nền không chặn (chẳng hạn các yêu cầu mạng không được làm khựng nhịp giao diện), hãy tự khởi chạy tác vụ bằng `core.async.spawn` giao tiếp qua một kênh có giới hạn và thăm dò `try_recv()` bên trong một bộ điều hợp `AppFuture` hoặc `AppStream`.
 
@@ -173,15 +173,16 @@ Vì `Command` là một *giá trị*, không phải hiệu ứng tức thời, b
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

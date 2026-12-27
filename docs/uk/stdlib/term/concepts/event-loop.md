@@ -4,7 +4,7 @@ title: "Цикл подій"
 description: "Як події проходять від termios до update і як асинхронні команди повертаються назад."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/uk/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Концептуальний посібник із циклу подій core.term; набори тестів відповідності для event та app залишаються неперевіреними в INVENTORY.md."
@@ -42,25 +42,23 @@ sequenceDiagram
     participant K as Ядро (tty)
     participant S as EventStream
     participant L as Головний цикл
+    participant Q as Черга AppPlan
     participant M as Модель
-    participant D as Диспетчер
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (дренувати до 64 повідомлень)
-    C-->>L: msgs
-    L->>M: update(msg) для кожного повідомлення
+    L->>Q: крок активних планів (до 64 кроків / план, noop_context)
+    Q-->>L: готовий Msg
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) із запущеного async
+    L->>Q: додати AppPlan до черги
     U->>K: натискання клавіші
     K->>S: потік байтів
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: додати AppPlan до черги
     L->>L: наступний тік
 ```
 
@@ -100,7 +98,9 @@ flowchart LR
 | `StreamSub(s)` | Опитує `Heap<dyn AppStream<Msg>>` через `poll_msg_next`, видаючи елементи до `Maybe.None` |
 | `Batch([s…])` | Розгортає дочірні підписки як конкурентні робочі вузли всередині плану |
 
-Коли `Command.Quit` або `Ctrl+C` завершує цикл, незавершені плани звільняються до викликів `model.on_quit()` та `terminal.restore()`.
+Коли `Command.Quit` або `Ctrl+C` завершує цикл, активні плани припиняють
+опитуватися, виконуються `model.on_quit()` та `terminal.restore()`, а решта
+планів вивільняється під час повернення з циклу.
 
 ## Гарантії впорядкування {#ordering-guarantees}
 

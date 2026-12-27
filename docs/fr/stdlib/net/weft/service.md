@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity et TimeoutLayer sont implémentés dans core.net.weft.{service, timeout} ; aucune ligne dédiée par sous-module n'existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/fr/docs/stdlib/net/weft/service"
 ---
 
@@ -121,11 +121,14 @@ Règles clés de composition :
 - **`ServiceBuilder.layer` emprunte `&L`** : passez `&layer` plutôt que de
   déplacer `layer` par valeur. Si une `Layer` personnalisée renvoie une
   enveloppe empruntant `&self`, l'appelant doit maintenir cette couche en vie
-  pendant toute la durée de vie du service construit. Les couches standard de
-  Weft (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`,
-  `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) clonent leurs
-  descripteurs internes `Shared<...>` dans `wrap(&self, inner)` de sorte que
-  leurs gestionnaires enveloppés soient possédés et `'static`.
+  pendant toute la durée de vie du service construit. Les couches standard
+  produisent des enveloppes possédées et `'static` : les couches avec état
+  (`RateLimitLayer`, `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, ainsi que
+  `CircuitBreakerLayer` et `RetryLayer` dans `core.net.proxy`) clonent leurs
+  descripteurs internes `Shared<...>` (`RetryLayer` clonant également son
+  budget de réessai optionnel lorsqu'il est configuré), tandis que
+  `TimeoutLayer` copie sa `Duration` et enveloppe `inner` dans
+  `Shared.new(inner)` à l'intérieur de `wrap`.
 - **Enveloppement de l'intérieur vers l'extérieur** : `.layer(&a).layer(&b)`
   enveloppe d'abord `inner` avec `a` puis enveloppe ce résultat avec `b`, de
   sorte que `b` s'exécute en premier sur les requêtes entrantes et que `a`
@@ -199,7 +202,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## Échéances par requête (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` et
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)` et
 `TimeoutLayer.new(duration)` enveloppent tout `Handler` dans
 `TimeoutHandler<H>` (stockant le gestionnaire interne dans `Shared<H>`).
 

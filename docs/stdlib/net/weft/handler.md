@@ -79,7 +79,7 @@ implement WeftRequest {
     public fn body_text(&self) -> Text                            // UTF-8 lossy
     public fn body_bytes(&self) -> &[Byte]
     public fn content_type(&self) -> Maybe<&Text>
-    public fn to_http_request(&self, url: Text) -> HttpRequest    // for proxying
+    public fn to_http_request(&self, url: Text) -> core.net.http.Request // for proxying
 }
 ```
 
@@ -320,7 +320,8 @@ implement JsonDeserialize<Label> for Label {
 #### `JsonExtractError` — typed rejection
 
 All payload fields on `JsonExtractError` variants are `public`, so external
-callers can pattern-match and inspect diagnostics directly:
+callers can pattern-match and inspect diagnostics directly. `JsonExtractError`
+implements `Display`, `Debug`, `PartialEq`, and `Eq`:
 
 ```verum
 public type JsonExtractError is
@@ -334,6 +335,7 @@ public type JsonExtractError is
 ```
 
 ```verum
+mount core.net.weft.handler.WeftRequest;
 mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
 
 fn describe_rejection(req: &WeftRequest) -> Text {

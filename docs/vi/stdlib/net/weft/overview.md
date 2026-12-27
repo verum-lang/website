@@ -6,13 +6,13 @@ status: regression-only
 status_detail: "Nhánh gộp core-tests/net/weft chỉ giữ mức bao phủ regression-only; các bộ kiểm thử mô-đun con riêng lẻ của Weft vẫn chưa được xác minh, và việc phục vụ listener/tắt máy đầu-cuối ở mã gốc cần xác thực riêng biệt."
 locale: "vi"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "ea20a1a538bde568"
+canonicalSha256: "6780a84cfc90d0dc"
 slug: "/vi/docs/stdlib/net/weft/overview"
 ---
 
 # `core.net.weft` — Khung máy chủ Weft {#core-net-weft-weft-server-framework}
 
-Weft (**Ring 5 — domain** trong `core/rings.toml`) là khung máy chủ HTTP và middleware định kiểu của Verum. Nó kết hợp các đường ống `Service`/`Layer` có thể lắp ghép và định tuyến cây cơ số (radix-tree) với xác thực đường dẫn kiểm tra vị từ (`refined_routes`), xác thực SPIFFE JWT-SVID và X.509-SVID thuần Verum (`spiffe`), các thuộc tính tính toán được trình biên dịch suy diễn trên middleware, cơ chế giám sát theo phong cách OTP (`core.runtime.supervisor`) và các nursery kết nối đồng thời có cấu trúc.
+Weft (**Ring 5 — domain** trong `core/rings.toml`) là khung máy chủ HTTP và middleware định kiểu của Verum. Nó kết hợp các đường ống `Service`/`Layer` có thể lắp ghép và định tuyến cây cơ số (radix-tree) với xác thực đường dẫn kiểm tra vị từ (`refined_routes`), xác thực SPIFFE JWT-SVID và X.509-SVID thuần Verum (`spiffe`), các thuộc tính tính toán được trình biên dịch suy diễn trên middleware, cơ chế giám sát theo phong cách OTP (`core.runtime.supervisor`), cùng các đường ống theo từng kết nối nhận biết hủy bỏ với hạn chót yêu cầu giới hạn trong phạm vi nursery (`core.net.weft.timeout`).
 
 :::caution{title="Phạm vi bao phủ của listener và tắt máy"}
 Các cơ chế kiểm soát chuyên biệt của trình thông dịch và mã gốc bảo toàn trạng thái đã lưu thông qua `Shared<AtomicBool>` và `Shared<AtomicInt>`. Các kiểm tra nguyên tử này không thiết lập được một vòng đời listener, hủy bỏ hay tắt máy hoàn chỉnh.
@@ -32,7 +32,7 @@ Các cơ chế kiểm soát HTTP của trình thông dịch bao phủ phản h�
 +-------------------------------------------------------------+
 | L3  GIAO THỨC         HTTP/1.1 / HTTP/2 / HTTP/3 / WS / RPC |
 +-------------------------------------------------------------+
-| L2  KẾT NỐI           nursery bọc Transport + FSM           |
+| L2  KẾT NỐI           Transport + FSM + CancellationToken   |
 +-------------------------------------------------------------+
 | L1  TRUYỀN TẢI        TcpStream / TlsStream / QuicStream    |
 +-------------------------------------------------------------+
@@ -57,7 +57,7 @@ Tất cả các mô-đun con dưới đây đều được tái xuất từ mô-
 | `core.net.weft.handler` | [Handler & extractors](./handler) | `WeftRequest`, `Handler`, `Middleware`, `Next` affine, `catch_panic`, `FromRequest`, `PathParam<T>`, `QueryParam<T>`, `BodyBytes`, `BodyText`, `ClosureHandler` |
 | `core.net.weft.router` | [Router](./router) | `Router` cây cơ số: `route()`, `get()`/`post()`/`put()`/`delete()`/`patch()`, `nest()`, `fallback()`, `match_request()` |
 | `core.net.weft.refined_routes` | [Định tuyến tinh chỉnh](./refined_routes) | `PathRefinement<T>`, `int_between`, `text_one_of`, `slug`, `refined_path_int`, `refined_path_text` |
-| `core.net.weft.transport` | [Transport](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, cài đặt bao quát `TcpStream` |
+| `core.net.weft.transport` | [Transport](./transport) | `WeftTransport`, `WeftReadError`, `WeftReadFuture<T>`, `read_until`, cài đặt cụ thể `TcpStream` |
 | `core.net.weft.connection` | [Connection](./connection) | `ConnectionConfig`, `ConnError`, đường ống HTTP/1.1 keep-alive / chunked (`serve_http1`) |
 | `core.net.weft.listener` | [Listener](./listener) | `ListenerConfig`, `ConnectionRunner`, `PlainHttp1Runner`, `accept_loop`, `Server<H>` |
 | `core.net.weft.backpressure` | [Áp lực ngược](./backpressure) | `ConcurrencyLimitLayer`, `RateLimitLayer`, `LoadShedLayer`, `CoDelLayer`, `WfqLayer` |
@@ -74,12 +74,12 @@ Tất cả các mô-đun con dưới đây đều được tái xuất từ mô-
 | `core.net.weft.json_extractor` | Trích xuất JSON định kiểu | `Json<T>`, `JsonExtractorConfig`, `JsonDeserialize<T>`, `JsonExtractError`, `extract_json` |
 | `core.net.weft.timeout` | Hạn chót yêu cầu | `TimeoutLayer.{ms, secs, new}`, `TimeoutHandler<H>` |
 | `core.net.weft.tls` | Phục vụ TLS 1.3 | `TlsTransport`, `TlsHttp1Runner`, `Server<H>.serve_tls(cfg)` trên `core.net.tls` |
-| `core.net.weft.http2` | HTTP/2 văn bản rõ / đóng khung | `Http2Limits` (giới hạn Rapid-Reset), `Http2cRunner`, `Server.serve_h2c()` |
+| `core.net.weft.http2` | HTTP/2 văn bản rõ / đóng khung | `Http2Limits` (giới hạn Rapid-Reset), `Http2cRunner<H>`, `Server<H>.serve_h2c(limits)` (khung sườn h2c nhận biết trước; hiện trả về `501`) |
 | `core.net.weft.http3` / `h3` | Phục vụ HTTP/3 & QUIC | `WeftQuicConfig`, `Http3WeftServer<H>`, `emit_streaming_response`, `WeftH3Config`, `WeftH3Server<H>`, `WeftH3RequestHandler<H>`, `h3_conversion`, `h3_priority` (`PrioritySlot`) |
-| `core.net.weft.zero_rtt_gate` | Phòng chống phát lại 0-RTT | `ZeroRttGateLayer` từ chối các yêu cầu dữ liệu sớm mặc định bằng HTTP 425 trong khi bảo toàn lỗi của handler bên trong |
+| `core.net.weft.zero_rtt_gate` | Phòng chống phát lại 0-RTT | `ZeroRttGateLayer` (mặc định `ZeroRttPolicy.SafeMethodsOnly`: cho phép các phương thức an toàn, từ chối các yêu cầu dữ liệu sớm không an toàn bằng HTTP 425; `RejectAll` từ chối tất cả) |
 | `core.net.weft.websocket` | Máy chủ WebSocket | Bắt tay RFC 6455, lắp ráp lại khung tiếp nối, tự động PONG, phản hồi Close, `WsServer<H>`, `WsHandler`, `WsSession` |
-| `core.net.weft.rpc` | RPC tương thích Connect / gRPC | 17 mã trạng thái kèm ánh xạ HTTP, `rpc_unary()` |
-| `core.net.weft.health` | Thăm dò sự sống & mức sẵn sàng | `ReadinessCheck`, `ReadinessRegistry`, `health_handlers(readiness)` |
+| `core.net.weft.rpc` | RPC tương thích Connect / gRPC | 17 mã trạng thái kèm ánh xạ HTTP, `Router.rpc_unary(path, handler)` / `Router.rpc_unary_with_ct(...)` |
+| `core.net.weft.health` | Thăm dò sự sống & mức sẵn sàng | `Readiness`, `ReadinessCheck`, `ReadinessFlag`, `LivenessHandler`, `ReadinessHandler`, `health_handlers(readiness)` |
 | `core.net.weft.tracing` | Truy vết phân tán | Lan truyền Ngữ cảnh Truy vết W3C, `TracingLayer` |
 | `core.net.weft.metrics` / `metrics_otlp` | Chỉ số & xuất OTLP | Sổ đăng ký văn bản Prometheus, các chỉ số chuẩn RPS / độ trễ / kết nối, trình xuất đẩy OTLP/HTTP+JSON |
 | `core.net.weft.arena_pool` | Cho thuê arena theo từng yêu cầu | `ArenaPool.acquire()` -> `ArenaLease` RAII đặt lại và tăng thế hệ CBGR khi hủy |
@@ -147,16 +147,12 @@ async fn main() {
 ```verum
 // Cấu hình `[runtime] async_scheduler = "work_stealing"` trong verum.toml.
 mount core.net.weft.*;
+mount core.context.standard.Config;
 mount core.runtime.{SupervisorHandle, ChildSpec};
-mount core.runtime.supervisor.{SupervisorConfig};
+mount core.runtime.supervisor.{SupervisorConfig, SupervisorError};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
 type UserId is Int where |n| { n >= 1 };
-
-context Database {
-    async fn find(id: UserId) -> Maybe<User>;
-    async fn save(user: User) -> Result<UserId, DbError>;
-}
 
 type ApiError is
     | NotFound
@@ -178,39 +174,19 @@ type GetUserHandler is ();
 
 implement Handler for GetUserHandler {
     type Error = ApiError;
-    async fn handle(&self, req: WeftRequest)
-        -> Result<Response, ApiError>
-        using [Database]
-    {
+    async fn handle(&self, req: WeftRequest) -> Result<Response, ApiError> {
         let raw_id = match req.path_param_int(&"id") {
             Maybe.Some(n) if n >= 1 => n,
             _ => return Result.Err(ApiError.Validation("id must be >= 1")),
         };
         let id: UserId = raw_id;
-        let user = Database.find(id).await;
-        match user {
-            Maybe.Some(u) => Result.Ok(Json { inner: u }.into_response()),
-            Maybe.None    => Result.Err(ApiError.NotFound),
-        }
+        // Tuần tự hóa JSON phản hồi qua `resp_json(...)` (`Json<T>` là bộ trích xuất
+        // đầu vào `FromRequest`, không phải lớp bọc phản hồi).
+        Result.Ok(resp_json(f"{{\"id\":{id}}}"))
     }
 }
 
-async fn main() using [Config] {
-    let router = Router.new()
-        .route("/users/:id", Method.Get, GetUserHandler);
-
-    let tracing = TracingLayer.new();
-    let timeout = TimeoutLayer.ms(5_000);
-    let rate_limit = RateLimitLayer.new(1_000, 100);
-    let spiffe = SpiffeAuthLayer.jwt(load_trust_bundles());
-
-    let app = ServiceBuilder.new(router)
-        .layer(&tracing)
-        .layer(&timeout)
-        .layer(&rate_limit)
-        .layer(&spiffe)
-        .build();
-
+async fn main() -> Result<(), SupervisorError> using [Config] {
     let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
 
     root.supervise(
@@ -227,6 +203,19 @@ async fn main() using [Config] {
     ).await?;
     root.supervise(
         || async {
+            let router = Router.new()
+                .route("/users/:id", Method.Get, GetUserHandler);
+
+            let tracing = TracingLayer.new();
+            let timeout = TimeoutLayer.ms(5_000);
+            let rate_limit = RateLimitLayer.new(1_000, 100);
+
+            let app = ServiceBuilder.new(router)
+                .layer(&tracing)
+                .layer(&timeout)
+                .layer(&rate_limit)
+                .build();
+
             match WeftApp.new(app).bind("0.0.0.0:8080") {
                 Result.Ok(server) => server.serve().await,
                 Result.Err(e)     => Result.Err(e),
@@ -276,9 +265,9 @@ Các thuộc tính tính toán (`Pure`, `IO`, `Async`, `Fallible`, `Mutates`, `S
 
 `core.runtime.supervisor` cung cấp các chiến lược OTP (`OneForOne`, `OneForAll`, `RestForOne`) với các định nghĩa `ChildSpec` định kiểu, tránh việc phải tự viết khôi phục hoảng loạn rời rạc quanh các vòng lặp worker (`JoinError.Panicked`).
 
-### 5. Kết nối giới hạn trong phạm vi nursery {#5-nursery-scoped-connections}
+### 5. Kết nối giới hạn hủy bỏ và hạn chót trong phạm vi nursery {#5-nursery-scoped-connections}
 
-Các kết nối chạy bên trong phạm vi `core.async.nursery` để các tác vụ đọc, ghi, nhịp tim và luồng dùng chung một cây hủy bỏ và không thể sống lâu hơn kết nối cha của chúng.
+Các kết nối được chấp nhận chạy trong các tác vụ riêng theo từng kết nối được sinh ra và dùng chung `CancellationToken` cùng cờ xả tải của listener trên mọi hạn chót đọc, trong khi `TimeoutLayer` theo từng yêu cầu (`core.net.weft.timeout`) thực thi các handler bên trong một phạm vi `core.async.nursery` để hạn chót yêu cầu ngắt các tác vụ con một cách gọn gàng.
 
 ## Mục tiêu hiệu năng {#performance-targets}
 

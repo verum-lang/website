@@ -4,7 +4,7 @@ title: Das Elm-Muster
 description: "Model / update / view / subscriptions in Verum, mit vollständiger Async-Integration."
 locale: "de"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/de/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Konzeptleitfaden zur Architektur (Model / Command / Subscription) von core.term.app; core-tests/term/app/command ist stable und core-tests/term/app/accessibility ist complete, während die vollständige Event-Loop und Prompts in INVENTORY.md weiterhin unverified sind."
@@ -29,7 +29,7 @@ flowchart LR
       U --> State[("Neuer Zustand")]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R[Render]
@@ -73,12 +73,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -96,7 +96,7 @@ zum Registrieren eines einmaligen Begrüßungs-Ticks.
 Muss **rein (pure)** sein. Aktualisiert `self` anhand einer `Msg` und gibt ein
 `Command` zurück, das beschreibt, *was die Laufzeitumgebung als Nächstes tun
 soll*. Führen Sie hier keine I/O direkt aus; reifizieren Sie diese stattdessen
-als `Command.Async(future)` oder `Command.Tick(duration, msg)`.
+als `Command.Async(future)` oder `Command.Tick(duration, thunk)`.
 
 ### `view` {#view}
 
@@ -220,11 +220,11 @@ aushungert), und die Terminaleingabe wird mit einem Frame-Budget von 16 ms
 Beim Beenden — durch `Command.Quit`, `Ctrl+C`, Eingabe-EOF oder einen
 Terminal-I/O-Fehler — führt die Laufzeitumgebung folgende Schritte aus:
 
-1. verlässt die Schleife und verwirft alle verbleibenden `AppPlan`-Knoten;
+1. verlässt die Tick-Schleife und beendet das Polling aktiver `AppPlan`-Knoten;
 2. ruft `model.on_quit()` auf;
 3. stellt den Terminalzustand wieder her (Alt-Screen verlassen, Raw-Modus aus,
    Cursor anzeigen);
-4. gibt das `IoResult<()>` der Schleife an den Aufrufer zurück.
+4. verwirft verbleibende `AppPlan`-Knoten bei der Rückkehr der Schleife und gibt `IoResult<()>` an den Aufrufer zurück.
 
 ## `update` testen {#testing-update}
 

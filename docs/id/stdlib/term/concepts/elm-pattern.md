@@ -4,7 +4,7 @@ title: Pola Elm
 description: Model / update / view / subscriptions di Verum, dengan integrasi asinkron penuh.
 locale: "id"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/id/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Panduan konseptual untuk arsitektur Model / Command / Subscription pada core.term.app; core-tests/term/app/command berstatus stable dan core-tests/term/app/accessibility berstatus complete, sementara loop event penuh dan prompt masih unverified di INVENTORY.md."
@@ -29,7 +29,7 @@ flowchart LR
       U --> State[(Status baru)]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R[Render]
@@ -73,12 +73,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -93,7 +93,7 @@ status tersimpan, menyiapkan cache, atau mendaftarkan tik penyapa satu kali.
 
 Harus **murni**. Diberi sebuah `Msg`, perbarui `self` dan kembalikan `Command`
 yang menjelaskan *apa yang harus dilakukan runtime selanjutnya*. Jangan lakukan I/O
-di sini; reifikasikan sebagai `Command.Async(future)` atau `Command.Tick(duration, msg)`.
+di sini; reifikasikan sebagai `Command.Async(future)` atau `Command.Tick(duration, thunk)`.
 
 ### `view` {#view}
 
@@ -203,10 +203,10 @@ Setiap `AppPlan` aktif di-poll dengan `noop_context()` hingga 64 langkah per tik
 
 Saat keluar — `Command.Quit`, `Ctrl+C`, EOF masukan, atau galat I/O terminal — runtime:
 
-1. keluar dari loop dan melepaskan semua simpul `AppPlan` yang tersisa;
+1. keluar dari loop tik dan berhenti mem-poll simpul `AppPlan` yang aktif;
 2. memanggil `model.on_quit()`;
 3. memulihkan status terminal (keluar layar alternatif, matikan mode mentah, tampilkan kursor);
-4. mengembalikan `IoResult<()>` milik loop ke pemanggil.
+4. melepaskan simpul `AppPlan` yang tersisa saat loop kembali dan menyerahkan `IoResult<()>` ke pemanggil.
 
 ## Menguji `update` {#testing-update}
 

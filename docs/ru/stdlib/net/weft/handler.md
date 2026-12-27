@@ -4,7 +4,7 @@ title: "Обработчики и экстракторы FromRequest"
 description: "WeftRequest, Handler, Middleware, Next, catch_panic, FromRequest и встроенные экстракторы, включая PathParam<T>, QueryParam<T>, BodyBytes, BodyText и Json<T>."
 locale: "ru"
 canonicalId: "stdlib/net/weft/handler"
-canonicalSha256: "11c1e43651d6205b"
+canonicalSha256: "e77f3b36162f003e"
 slug: "/ru/docs/stdlib/net/weft/handler"
 status: unverified
 status_detail: "WeftRequest, Handler, Middleware, аффинный Next, catch_panic, FromRequest и экстракторы Json<T> реализованы в core.net.weft.{handler, json_extractor}; отдельная строка соответствия по подмодулям в INVENTORY.md отсутствует."
@@ -83,7 +83,7 @@ implement WeftRequest {
     public fn body_text(&self) -> Text                            // UTF-8 с заменой ошибок
     public fn body_bytes(&self) -> &[Byte]
     public fn content_type(&self) -> Maybe<&Text>
-    public fn to_http_request(&self, url: Text) -> HttpRequest    // для проксирования
+    public fn to_http_request(&self, url: Text) -> core.net.http.Request // для проксирования
 }
 ```
 
@@ -325,7 +325,8 @@ implement JsonDeserialize<Label> for Label {
 
 Все поля полезной нагрузки в вариантах `JsonExtractError` являются `public`,
 поэтому внешние вызывающие модули могут выполнять сопоставление с образцом и
-напрямую инспектировать диагностику:
+напрямую инспектировать диагностику. `JsonExtractError` реализует `Display`,
+`Debug`, `PartialEq` и `Eq`:
 
 ```verum
 public type JsonExtractError is
@@ -339,6 +340,7 @@ public type JsonExtractError is
 ```
 
 ```verum
+mount core.net.weft.handler.WeftRequest;
 mount core.net.weft.json_extractor.{extract_json, JsonExtractError, JsonExtractorConfig};
 
 fn describe_rejection(req: &WeftRequest) -> Text {

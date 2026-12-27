@@ -4,7 +4,7 @@ title: Polecenia asynchroniczne i subskrypcje
 description: Efekty uboczne w stylu Verum — zreifikowane, anulowalne, asynchroniczne.
 locale: "pl"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/pl/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Przewodnik po Command i Subscription w core.term.app; core-tests/term/app/command ma status stable, natomiast subskrypcje i pełne wykonywanie pętli zdarzeń pozostają niezweryfikowane w INVENTORY.md."
@@ -51,12 +51,12 @@ fn main() {
 | Odbierać z posiadanego `Heap<dyn AppStream<Msg>>` | `sub_from_stream(stream)` |
 | Zakończyć aplikację | `quit()` |
 
-Pętla aplikacji (`core.term.app.run_loop`) wykonuje polecenia i subskrypcje
-kooperatywnie w jednej kolejce `AppPlan`, odpytywanej za pomocą `noop_context()`
-w każdej klatce (do 64 kroków na plan na tyknięcie). Gdy model wyemituje
-`Command.Quit` lub użytkownik naciśnie `Ctrl+C`, pętla kończy działanie,
-zwalnia pozostałe aktywne plany, wywołuje `model.on_quit()` i przywraca
-terminal.
+Pętla aplikacji (`run` i `run_async` w `core.term.app`) wykonuje
+polecenia i subskrypcje kooperatywnie w jednej kolejce `AppPlan`, odpytywanej za pomocą
+`noop_context()` w każdej klatce (do 64 kroków na plan na tyknięcie). Gdy
+model wyemituje `Command.Quit` lub użytkownik naciśnie `Ctrl+C`, pętla kończy działanie i
+przestaje odpytywać aktywne plany, wywołuje `model.on_quit()`, przywraca terminal
+oraz zwalnia pozostałe plany `AppPlan` po powrocie z pętli.
 
 ## Przykład: pobieranie danych {#example-fetch-data}
 
@@ -70,7 +70,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -158,12 +158,12 @@ Oba są wykonywane krokowo i kooperatywnie w aktywnej kolejce `AppPlan` podczas 
 
 ## Anulowanie i zamykanie {#cancellation}
 
-Ponieważ `run_loop` bezpośrednio utrzymuje każdy aktywny `AppPlan` w pętli UI (bez uruchamiania odłączonych zadań w tle ani kanału MPSC), zamykanie jest deterministyczne:
+Ponieważ `run` / `run_async` bezpośrednio utrzymują każdy aktywny `AppPlan` w pętli UI (bez uruchamiania odłączonych zadań w tle ani kanału MPSC), zamykanie jest deterministyczne:
 
-1. `Command.Quit`, `Ctrl+C`, koniec wejścia (EOF) lub błąd I/O terminala przerywają pętlę.
-2. Oczekujące plany `AppPlan` — w tym aktywne węzły `AppFuture`, `Tick` i `Subscription` — przestają być odpytywane i są zwalniane po powrocie z `run_loop`.
-3. Uruchamia się `model.on_quit()`.
-4. `terminal.restore()` opuszcza tryb surowy i przywraca ekran.
+1. `Command.Quit`, `Ctrl+C`, koniec wejścia (EOF) lub błąd I/O terminala przerywają pętlę i zatrzymują odpytywanie aktywnych planów `AppPlan`.
+2. Uruchamia się `model.on_quit()`.
+3. `terminal.restore()` opuszcza tryb surowy i przywraca ekran.
+4. Pozostałe plany `AppPlan` — w tym oczekujące węzły `AppFuture`, `Tick` i `Subscription` — są zwalniane po powrocie z pętli.
 
 Jeśli potrzebujesz nieblokującego I/O w tle (np. żądań sieciowych, które nie mogą blokować tyknięcia UI), uruchom własne zadanie za pomocą `core.async.spawn` komunikujące się przez ograniczony kanał i odpytuj `try_recv()` wewnątrz adaptera `AppFuture` lub `AppStream`.
 
@@ -181,15 +181,16 @@ Ponieważ `Command` jest *wartością*, a nie efektem, możesz je badać wprost:
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

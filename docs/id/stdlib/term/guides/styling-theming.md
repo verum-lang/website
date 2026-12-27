@@ -4,7 +4,7 @@ title: Penggayaan & tema
 description: Warna, pengubah (modifier), tema, dan penurunan sampel perseptual untuk terminal 16 warna.
 locale: "id"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "631153b8df14e792"
+canonicalSha256: "cc3e63e6d54e0f53"
 slug: "/id/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Panduan core.term.style; core-tests/term/style/color hanya memiliki cakupan regresi, sedangkan suite modifier, theme, dan profile masih belum terverifikasi."
@@ -83,7 +83,7 @@ style.fg(hex("1e90ff"))                            // pintasan prelude
 ```verum
 mount core.term.style.color_utils.hex_gradient;
 
-let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Rgb>, 8 berjarak merata
+let stops = hex_gradient("#0066ff", "#ff00aa", 8);   // List<Color>, 8 berjarak merata
 ```
 
 ## Pengubah (Modifier) {#modifiers}
@@ -109,8 +109,9 @@ menonaktifkan cetak tebal sementara di dalam blok yang sudah bercetak tebal.
 
 ## Penurunan sampel perseptual {#perceptual-downsampling}
 
-`TermCapabilities.color_profile` dideteksi sekali saat startup. Apa pun yang
-Anda minta — bahkan RGB 24-bit — diturunkan ke profil tersebut oleh `adapt_color`:
+`ColorProfile` terminal dideteksi dari `TermCapabilities` sekali saat startup
+dan diekspos melalui `Terminal.color_profile()`. Apa pun yang Anda minta —
+bahkan RGB 24-bit — diturunkan ke profil tersebut oleh `adapt_color`:
 
 ```mermaid
 flowchart LR
@@ -168,8 +169,9 @@ Tidak ada `surface_alt`, `muted`, atau `accent`. Nama terdekat adalah
 yang digambar DI ATAS latar belakang berwarna — pasangan yang tidak dapat
 dinyatakan oleh palet tiga nama.
 
-Dua tema bawaan: `Theme.dark()` dan `Theme.light()`. Aplikasi pada umumnya
-beralih di antara keduanya:
+Dua tema bawaan: `Theme.dark()` dan `Theme.light()`. Seluruh 20 field peran pada
+`Theme` bersifat privat dan `Theme` tidak mengimplementasikan `PartialEq` — lacak
+polaritas aktif di dalam model Anda dan periksa peran melalui `t.role(&name) -> Maybe<Style>`:
 
 ```verum
 type Msg is ToggleTheme;
@@ -177,7 +179,8 @@ type Msg is ToggleTheme;
 fn update(&mut self, msg: Msg) -> Command<Msg> {
     match msg {
         ToggleTheme => {
-            self.theme = if self.theme == Theme.dark() { Theme.light() } else { Theme.dark() };
+            self.is_dark = !self.is_dark;
+            self.theme = if self.is_dark { Theme.dark() } else { Theme.light() };
             none()
         }
     }
@@ -185,23 +188,32 @@ fn update(&mut self, msg: Msg) -> Command<Msg> {
 
 fn view(&self, f: &mut Frame) {
     let t = &self.theme;
+    let surface = t.role(&"surface").unwrap_or(Style.new());
+    let border = t.role(&"border").unwrap_or(Style.new());
     let block = Block.new()
         .title("Dashboard")
         .borders(Borders.ALL)
-        .style(t.surface)
-        .border_style(t.border);
+        .style(surface)
+        .border_style(border);
     f.render_widget(&block, f.size());
 }
 ```
 
-Untuk tema Anda sendiri (setiap field peran bertipe `Style`, bukan `Color` polos):
+Karena field peran pada `Theme` bersifat privat (belum ada konstruktor struct-literal publik
+atau wither yang diekspos), bangun palet kustom sebagai tipe rekaman Anda sendiri yang berisi
+nilai `Style` menggunakan `Color.TrueColor(Rgb.new(...))`:
 
 ```verum
-let corporate = Theme {
-    surface: Style.new().bg(Color.Rgb(Rgb.new(18, 18, 24))),
-    primary: Style.new().fg(Color.Rgb(Rgb.new(0, 180, 216))),
-    text:    Style.new().fg(Color.Rgb(Rgb.new(230, 230, 240))),
-    ..Theme.dark()
+type BrandPalette is {
+    public surface: Style,
+    public primary: Style,
+    public text: Style,
+};
+
+let corporate = BrandPalette {
+    surface: Style.new().bg(Color.TrueColor(Rgb.new(18, 18, 24))),
+    primary: Style.new().fg(Color.TrueColor(Rgb.new(0, 180, 216))),
+    text:    Style.new().fg(Color.TrueColor(Rgb.new(230, 230, 240))),
 };
 ```
 

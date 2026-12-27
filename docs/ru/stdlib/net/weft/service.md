@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Service, Permit, Layer, ServiceBuilder, Identity и TimeoutLayer реализованы в core.net.weft.{service, timeout}; отдельная строка соответствия для этого подмодуля в INVENTORY.md отсутствует."
 locale: "ru"
 canonicalId: "stdlib/net/weft/service"
-canonicalSha256: "37b6c1d04bbb8219"
+canonicalSha256: "a2271df626c94dd4"
 slug: "/ru/docs/stdlib/net/weft/service"
 ---
 
@@ -121,11 +121,13 @@ implement<S> ServiceBuilder<S> {
 - **`ServiceBuilder.layer` заимствует `&L`**: передавайте `&layer` вместо
   перемещения `layer` по значению. Если пользовательский `Layer` возвращает
   обёртку, заимствующую `&self`, вызывающий код должен сохранять этот слой
-  живым на всё время жизни построенного сервиса. Стандартные слои Weft
-  (`TimeoutLayer`, `RateLimitLayer`, `ConcurrencyLimitLayer`,
-  `CircuitBreakerLayer`, `RetryLayer`, `SpiffeAuthLayer`) клонируют внутренние
-  дескрипторы `Shared<...>` внутри `wrap(&self, inner)`, благодаря чему их
-  обёрнутые обработчики являются владеемыми и `'static`.
+  живым на всё время жизни построенного сервиса. Стандартные слои создают
+  владеемые `'static`-обёртки: слои с состоянием (`RateLimitLayer`,
+  `ConcurrencyLimitLayer`, `SpiffeAuthLayer`, а также `CircuitBreakerLayer` и
+  `RetryLayer` в `core.net.proxy`) клонируют внутренние дескрипторы `Shared<...>`
+  (причём `RetryLayer` клонирует свой опциональный бюджет повторов, если он
+  настроен), тогда как `TimeoutLayer` копирует своё значение `Duration` и
+  оборачивает `inner` в `Shared.new(inner)` внутри `wrap`.
 - **Обёртывание изнутри наружу**: `.layer(&a).layer(&b)` сначала оборачивает
   `inner` слоем `a`, а затем оборачивает результат слоем `b`, поэтому для
   входящих запросов `b` выполняется первым, а `a` работает ближе к внутреннему
@@ -199,7 +201,7 @@ async fn run_server() -> Result<(), Text> {
 
 ## По-запросные дедлайны (`core.net.weft.timeout`) {#set-a-request-deadline}
 
-`TimeoutLayer.ms(limit)`, `TimeoutLayer.secs(seconds)` и `TimeoutLayer.new(duration)`
+`TimeoutLayer.ms(millis)`, `TimeoutLayer.secs(seconds)` и `TimeoutLayer.new(duration)`
 оборачивают любой `Handler` в `TimeoutHandler<H>` (храня внутренний обработчик в `Shared<H>`).
 
 - Каждый запрос получает свежий дедлайн; неположительные длительности

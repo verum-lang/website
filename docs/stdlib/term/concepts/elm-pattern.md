@@ -25,7 +25,7 @@ flowchart LR
       U --> State[(New state)]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R[Render]
@@ -69,12 +69,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -89,7 +89,7 @@ persisted state, priming caches, or registering a one-shot greeter tick.
 
 Must be **pure**. Given a `Msg`, update `self` and return a `Command`
 describing *what the runtime should do next*. Don't perform I/O here;
-reify it as `Command.Async(future)` or `Command.Tick(duration, msg)`.
+reify it as `Command.Async(future)` or `Command.Tick(duration, thunk)`.
 
 ### `view`
 
@@ -198,10 +198,10 @@ Each active `AppPlan` is polled with `noop_context()` up to 64 steps per tick (p
 
 On exit — `Command.Quit`, `Ctrl+C`, input EOF, or a terminal I/O error — the runtime:
 
-1. exits the loop and drops all remaining `AppPlan` nodes;
+1. exits the tick loop and stops polling active `AppPlan` nodes;
 2. invokes `model.on_quit()`;
 3. restores terminal state (alt-screen leave, raw mode off, cursor show);
-4. returns the loop's `IoResult<()>` to the caller.
+4. drops remaining `AppPlan` nodes as the loop returns and hands back `IoResult<()>` to the caller.
 
 ## Testing `update`
 

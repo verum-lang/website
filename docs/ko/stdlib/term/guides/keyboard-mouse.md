@@ -4,7 +4,7 @@ title: "키보드 및 마우스"
 description: "KeyCode 패턴 매칭부터 SGR 마우스까지 모든 계층의 입력을 처리하는 방법을 설명합니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/ko/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "core.term.event 키보드 및 SGR 마우스 처리 가이드이며, core-tests/term/event/{keys, types}는 INVENTORY.md에서 미검증 상태입니다."
@@ -86,11 +86,14 @@ if r.contains(column, row) {
 
 ### 드래그 처리 {#drag-handling}
 
-상태에 `dragging: Bool` 플래그를 유지하고, 이 플래그가 설정된 동안 `Drag(button)`을 사용합니다. `Split` 위젯의 `handle_mouse`가 이 패턴을 잘 보여줍니다.
+상태에 `dragging: Bool` 플래그를 유지하고, 이 플래그가 설정된 동안 `Drag(button)`을 사용합니다. `SplitState.handle_mouse`가 이 패턴을 잘 보여줍니다.
 
 ## 붙여넣기 이벤트 {#paste-events}
 
-브래킷 붙여넣기(bracketed paste)가 활성화되어 있으면(앱 프레임워크의 기본값), 붙여넣은 전체 페이로드는 키 입력과 뒤섞이지 않고 단일 `Event.Paste(Text)`로 전달됩니다. 이는 비밀번호 프롬프트나 붙여넣기 스푸핑(paste-spoofing)에 악용될 수 있는 모든 입력에서 중요합니다.
+`RawTerminal.set_bracketed_paste(true)`는 모드 2004(`?2004h` / `?2004l`)를 전환하지만,
+`Terminal.enter()`는 모드 2004를 자동으로 활성화하지 않으며 `InputParser`는 현재
+CSI `200~` / `201~` 브래킷 붙여넣기 시퀀스가 아니라 OSC 52 클립보드 응답을
+디코딩할 때만 `Event.Paste(Text)`를 방출합니다.
 
 ## 포커스 이벤트 {#focus-events}
 
@@ -102,14 +105,14 @@ if r.contains(column, row) {
 
 ## 기본 디스패처 {#default-dispatchers}
 
-내장 키 처리 기능을 갖춘 위젯은 `Bool`을 반환하는 `handle_key(ke)`를 노출합니다:
+대화형 위젯 상태 타입은 `Bool`을 반환하는 키 처리 헬퍼를 노출합니다:
 
-| 위젯 | 키 바인딩 |
+| 상태 타입 | 메서드 및 키 바인딩 |
 |---|---|
-| `TextInput` | Emacs 스타일([레퍼런스](../reference/api-widgets.md#textinput) 참고) |
-| `TextArea` | Emacs-lite + Enter로 줄바꿈 삽입 |
-| `Dropdown` | 검색을 위한 Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace |
-| `Split` (`SplitState.handle_resize_key` 사용) | Ctrl+방향키로 크기 조절 |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs 스타일([레퍼런스](../reference/api-widgets.md#textinput) 참고) |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs-lite + Enter로 줄바꿈 삽입 |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — 검색을 위한 Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Ctrl+방향키로 크기 조절 |
 
 `handle_event`는 다음 순서로 동작해야 합니다:
 

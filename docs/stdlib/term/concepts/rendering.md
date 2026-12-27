@@ -96,7 +96,8 @@ ESC [ ? 2026 l   (end)
 
 Compliant terminals buffer the entire sequence and either commit atomically
 or stay on the old frame — no tearing. Incompatible terminals ignore the
-DECRQM and render as if it weren't there.
+DECSET/DECRST private mode sequence (`?2026h` / `?2026l`) and render as if it
+weren't there.
 
 ## Cell widths (Unicode)
 
@@ -118,15 +119,18 @@ diff renderer does not emit a stray half-glyph.
 ## Viewport modes
 
 ```verum
+// Re-exported by `core.term.render` as `Viewport` (alias of `RenderViewport`)
 public type Viewport is
     | Fullscreen                       // take over the whole terminal
-    | Inline { height: Int }           // last `height` rows, scrollback above
-    | Fixed { area: Rect };            // explicit rect, for embedding
+    | Inline { public height: Int }    // last `height` rows, scrollback above
+    | Fixed { public area: Rect };     // explicit rect, for embedding
 ```
 
-`Fullscreen` enters the alternate screen; `Inline` does not. An inline TUI
-is a first-class citizen: output above the viewport remains as scrollback
-after exit.
+`core.term.render.viewport` defines `Viewport` (`RenderViewport`) to model
+fullscreen, inline, and fixed-region rendering geometry. Currently,
+`Terminal.new()` always initializes `Fullscreen` and `Terminal.enter()` enters
+the alternate screen unconditionally; inline and fixed-region sessions must be
+managed directly over `RawTerminal` and `Buffer` / `flush_diff`.
 
 ## Graphics protocols
 

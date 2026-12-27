@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Perutean pohon radix, penyarangan, dan pengiriman cadangan diimplementasikan dalam core.net.weft.router; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/router"
-canonicalSha256: "03ef01697bf7c18d"
+canonicalSha256: "53df57ab3dca411f"
 slug: "/id/docs/stdlib/net/weft/router"
 ---
 
@@ -34,7 +34,7 @@ fn main() {
 
 ## Pola jalur dan prioritas {#path-patterns-and-precedence}
 
-| Sintaksis segmen | Mencocokkan | Representasi |
+| Sintaksis segmen | Mencocokkan | Representasi internal (`Segment` privat) |
 | --- | --- | --- |
 | `/literal` | Segmen literal persis `"literal"` | `Segment.Static(Text)` |
 | `/:name` | Satu segmen tidak kosong mana pun, disimpan di `req.path_params["name"]` | `Segment.Param(Text)` |
@@ -64,15 +64,19 @@ fn build_routes() -> Router {
 
 ```verum
 implement Router {
-    public fn route<H: Handler>(
+    public fn new() -> Router;
+
+    public fn route<H: Handler + 'static>(
         mut self, pattern: Text, method: Method, handler: H,
     ) -> Router;
 
-    public fn get<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn post<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn put<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn delete<H: Handler>(self, pattern: Text, handler: H) -> Router;
-    public fn patch<H: Handler>(self, pattern: Text, handler: H) -> Router;
+    public fn get<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn post<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn put<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn delete<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+    public fn patch<H: Handler + 'static>(self, pattern: Text, handler: H) -> Router;
+
+    public async fn dispatch(&self, mut req: WeftRequest) -> Result<Response, WeftError>;
 }
 ```
 
@@ -119,7 +123,7 @@ fn build_versioned_api() -> Router {
 ## Penangan cadangan (`.fallback()`) {#fallback-handlers-fallback}
 
 ```verum
-public fn fallback<H: Handler>(mut self, handler: H) -> Router;
+public fn fallback<H: Handler + 'static>(mut self, handler: H) -> Router;
 ```
 
 Mendaftarkan penangan penampung-semua yang dipanggil ketika pohon utama maupun
@@ -168,7 +172,7 @@ mount core.net.weft.service.{ServiceBuilder};
 mount core.net.weft.spiffe.{SpiffeAuthLayer};
 mount core.net.weft.tracing.{TracingLayer};
 
-fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider>(bundles: P) {
+fn build_scoped_app<P: core.net.weft.spiffe.TrustBundleProvider + Send + Sync + 'static>(bundles: P) {
     let auth = SpiffeAuthLayer.jwt(bundles);
 
     // Bungkus penangan admin secara langsung, lalu pasang di dalam Router admin.

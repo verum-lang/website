@@ -4,7 +4,7 @@ title: Kết xuất
 description: "Ô (cell), bộ đệm, diff, xuất đồng bộ — cách một khung hình trở thành byte trên terminal."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/vi/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Hướng dẫn khái niệm về core.term.render; core-tests/term/render/{diff, graphics, viewport} vẫn chưa được xác minh trong INVENTORY.md."
@@ -84,7 +84,7 @@ ESC [ ? 2026 h   (begin synchronized update)
 ESC [ ? 2026 l   (end)
 ```
 
-Các terminal tuân thủ chuẩn sẽ đệm toàn bộ chuỗi này và chỉ áp dụng nguyên khối hoặc giữ nguyên khung hình cũ — không bị xé hình. Các terminal không tương thích sẽ bỏ qua DECRQM và kết xuất như bình thường.
+Các terminal tuân thủ chuẩn sẽ đệm toàn bộ chuỗi này và chỉ áp dụng nguyên khối hoặc giữ nguyên khung hình cũ — không bị xé hình. Các terminal không tương thích sẽ bỏ qua chuỗi chế độ riêng DECSET/DECRST (`?2026h` / `?2026l`) và kết xuất như bình thường.
 
 ## Độ rộng ô (Unicode) {#cell-widths-unicode}
 
@@ -100,13 +100,14 @@ Các cụm rộng chiếm hai ô liền kề; ô thứ hai được đánh dấu
 ## Chế độ khung nhìn {#viewport-modes}
 
 ```verum
+// Re-exported by `core.term.render` as `Viewport` (alias of `RenderViewport`)
 public type Viewport is
     | Fullscreen                       // take over the whole terminal
-    | Inline { height: Int }           // last `height` rows, scrollback above
-    | Fixed { area: Rect };            // explicit rect, for embedding
+    | Inline { public height: Int }    // last `height` rows, scrollback above
+    | Fixed { public area: Rect };     // explicit rect, for embedding
 ```
 
-`Fullscreen` đi vào màn hình phụ; `Inline` thì không. Một TUI nội tuyến (inline) là thành phần hạng nhất: phần đầu ra phía trên khung nhìn vẫn được giữ nguyên trong bộ đệm cuộn ngược (scrollback) sau khi thoát.
+`core.term.render.viewport` định nghĩa `Viewport` (`RenderViewport`) để mô hình hóa hình học kết xuất toàn màn hình, nội tuyến (inline) và vùng cố định. Hiện tại, `Terminal.new()` luôn khởi tạo `Fullscreen` và `Terminal.enter()` đi vào màn hình phụ một cách vô điều kiện; các phiên nội tuyến và vùng cố định phải được quản lý trực tiếp trên `RawTerminal` và `Buffer` / `flush_diff`.
 
 ## Giao thức đồ họa {#graphics-protocols}
 

@@ -4,7 +4,7 @@ title: 布局食谱
 description: 使用 TermLayout、FlexLayout 与 GridLayout 解决常见布局模式。
 locale: "zh"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "99c83a38c24ec791"
+canonicalSha256: "299f5ff5344118b7"
 slug: "/zh/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "core.term.layout 常用布局方案指南；core-tests/term/layout/constraint 已有部分覆盖，而 rect、flex 和 grid 测试套件仍处于未验证状态。"
@@ -184,12 +184,24 @@ split.render_divider(div, buf, &self.split_state);
 self.sidebar.render(left, buf);
 self.main.render(right, buf);
 
-// 在 handle_event 中：
-if let Event.Mouse(me) = event {
-    self.split_state.handle_mouse(&split, area, me);
+// 在 `Model.handle_event(&self, event: Event) -> Maybe<Msg>` 中转换事件：
+match event {
+    Event.Mouse(me) => Maybe.Some(Msg.SplitMouse(me)),
+    Event.Key(ke)   => Maybe.Some(Msg.SplitKey(ke)),
+    _               => Maybe.None,
 }
-if let Event.Key(ke) = event {
-    self.split_state.handle_resize_key(&split, area, ke, 2);
+
+// 在 `Model.update(&mut self, msg: Msg) -> Command<Msg>` 中修改 `self.split_state`：
+match msg {
+    Msg.SplitMouse(me) => {
+        self.split_state.handle_mouse(&split, area, me);
+        none()
+    }
+    Msg.SplitKey(ke) => {
+        self.split_state.handle_resize_key(&split, area, ke, 2);
+        none()
+    }
+    _ => none(),
 }
 ```
 

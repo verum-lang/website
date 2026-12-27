@@ -4,7 +4,7 @@ title: "异步命令与订阅"
 description: "以 Verum 的方式处理副作用——具象化、可取消、全异步。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "a720950992c0081d"
+canonicalSha256: "e64e7c8878c2269d"
 slug: "/zh/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app 中 Command 与 Subscription 的使用指南；core-tests/term/app/command 为 stable，而订阅与完整事件循环执行在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -49,7 +49,7 @@ fn main() {
 | 从拥有所有权的 `Heap<dyn AppStream<Msg>>` 接收消息 | `sub_from_stream(stream)` |
 | 退出应用 | `quit()` |
 
-应用循环（`core.term.app.run_loop`）会在单个 `AppPlan` 队列中以协作方式执行命令与订阅，每帧使用 `noop_context()` 进行轮询（每个计划每次 tick 最多 64 步）。当模型发出 `Command.Quit` 或用户按下 `Ctrl+C` 时，循环退出、释放剩余的活跃计划、调用 `model.on_quit()`，并恢复终端状态。
+应用循环（`core.term.app` 中的 `run` 与 `run_async`）会在单个 `AppPlan` 队列中以协作方式执行命令与订阅，每帧使用 `noop_context()` 进行轮询（每个计划每次 tick 最多 64 步）。当模型发出 `Command.Quit` 或用户按下 `Ctrl+C` 时，循环退出并停止轮询活跃计划、调用 `model.on_quit()`、恢复终端状态，并在循环返回时释放剩余的 `AppPlan`。
 
 ## 示例：获取数据 {#example-fetch-data}
 
@@ -63,7 +63,7 @@ mount core.term.app.command.{AppFuture, Command, none, task};
 type FetchUsersTask is { done: Bool };
 
 implement AppFuture<Msg> for FetchUsersTask {
-    fn poll_msg(&mut self, _cx: &mut Context) -> Poll<Msg> {
+    fn poll_msg(@noescape &mut self, @noescape _cx: &mut Context) -> Poll<Msg> {
         Poll.Ready(Msg.Loaded(fetch_users_sync()))
     }
 }
@@ -150,12 +150,12 @@ fn timer_and_stream<Msg>(
 
 ## 取消与关闭 {#cancellation}
 
-由于 `run_loop` 直接在 UI 循环上拥有每个活跃的 `AppPlan`（无需派生分离的后台任务或 MPSC 通道），因此关闭过程是确定性的：
+由于 `run` / `run_async` 直接在 UI 循环上拥有每个活跃的 `AppPlan`（无需派生分离的后台任务或 MPSC 通道），因此关闭过程是确定性的：
 
-1. `Command.Quit`、`Ctrl+C`、输入 EOF 或终端 I/O 错误会跳出事件循环。
-2. 挂起的 `AppPlan`——包括活跃的 `AppFuture`、`Tick` 与 `Subscription` 节点——将停止轮询，并在 `run_loop` 返回时被释放。
-3. 运行 `model.on_quit()`。
-4. `terminal.restore()` 退出原始模式并恢复屏幕。
+1. `Command.Quit`、`Ctrl+C`、输入 EOF 或终端 I/O 错误会跳出事件循环并停止轮询活跃的 `AppPlan`。
+2. 运行 `model.on_quit()`。
+3. `terminal.restore()` 退出原始模式并恢复屏幕。
+4. 剩余的 `AppPlan`——包括挂起的 `AppFuture`、`Tick` 与 `Subscription` 节点——会在循环返回时被释放。
 
 如果你需要非阻塞的后台 I/O（例如不能阻塞 UI tick 的网络请求），请使用 `core.async.spawn` 自行派生任务并通过有界通道通信，然后在 `AppFuture` 或 `AppStream` 适配器内部轮询 `try_recv()`。
 
@@ -173,15 +173,16 @@ fn timer_and_stream<Msg>(
 
 ```verum
 @test
-fn increment_starts_no_fetch() {
-    let mut m = State.default();
-    let cmd = m.update(Msg.Increment);
+fn loaded_starts_no_fetch() {
+    let mut m = State { loading: true, users: [], error: None };
+    let cmd = m.update(Msg.Loaded(Result.Ok([])));
+    assert(!m.loading);
     assert(cmd.is_noop());
 }
 
 @test
 fn load_starts_fetch_task() {
-    let mut m = State.default();
+    let mut m = State { loading: false, users: [], error: None };
     let cmd = m.update(Msg.Load);
     match cmd {
         Command.Async(_) => {}

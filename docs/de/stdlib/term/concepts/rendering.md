@@ -4,7 +4,7 @@ title: Rendering
 description: "Zellen, Puffer, Diff, synchronisierte Ausgabe — wie aus einem Frame Terminal-Bytes werden."
 locale: "de"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "856ef7e6b756778a"
+canonicalSha256: "95fea388c1789947"
 slug: "/de/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Konzeptleitfaden zu core.term.render; core-tests/term/render/{diff, graphics, viewport} sind in INVENTORY.md weiterhin unverifiziert."
@@ -105,7 +105,8 @@ ESC [ ? 2026 l   (Ende)
 
 Konforme Terminals puffern die gesamte Sequenz und übernehmen sie entweder
 atomar oder bleiben beim alten Frame — kein Tearing. Inkompatible Terminals
-ignorieren das DECRQM und rendern, als wäre es nicht vorhanden.
+ignorieren die DECSET/DECRST-Private-Mode-Sequenz (`?2026h` / `?2026l`) und
+rendern, als wäre sie nicht vorhanden.
 
 ## Zellbreiten (Unicode) {#cell-widths-unicode}
 
@@ -128,15 +129,19 @@ markiert, damit der Diff-Renderer kein vereinzeltes Halbglyph ausgibt.
 ## Viewport-Modi {#viewport-modes}
 
 ```verum
+// Von `core.term.render` als `Viewport` re-exportiert (Alias von `RenderViewport`)
 public type Viewport is
     | Fullscreen                       // das gesamte Terminal übernehmen
-    | Inline { height: Int }           // letzte `height` Zeilen, Scrollback darüber
-    | Fixed { area: Rect };            // explizites Rect, zum Einbetten
+    | Inline { public height: Int }    // letzte `height` Zeilen, Scrollback darüber
+    | Fixed { public area: Rect };     // explizites Rect, zum Einbetten
 ```
 
-`Fullscreen` wechselt in den Alternate Screen; `Inline` tut dies nicht. Eine
-Inline-TUI ist ein Bürger erster Klasse: Ausgaben oberhalb des Viewports
-bleiben nach dem Beenden als Scrollback erhalten.
+`core.term.render.viewport` definiert `Viewport` (`RenderViewport`), um
+Vollbild-, Inline- und feststehende Bereichsgeometrien für das Rendering zu
+modellieren. Derzeit initialisiert `Terminal.new()` immer `Fullscreen` und
+`Terminal.enter()` wechselt bedingungslos in den Alternate Screen; Inline- und
+Fixed-Region-Sitzungen müssen direkt über `RawTerminal` und `Buffer` /
+`flush_diff` verwaltet werden.
 
 ## Grafikprotokolle {#graphics-protocols}
 

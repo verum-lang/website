@@ -4,7 +4,7 @@ title: Elm 패턴
 description: "완전한 비동기 통합을 갖춘 Verum의 Model / update / view / 구독 구조입니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "10fa04c203d618ba"
+canonicalSha256: "881c6406cff99c63"
 slug: "/ko/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app의 Model / Command / Subscription 아키텍처 개념 가이드입니다. core-tests/term/app/command는 stable 상태이고 core-tests/term/app/accessibility는 complete 상태이지만, 전체 이벤트 루프와 프롬프트는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
@@ -28,7 +28,7 @@ flowchart LR
       U --> State[(새 상태)]
       Cmd --> Disp["dispatch<br/>Sync · Async · Tick · Batch · Sequence"]
       Disp --> Msg
-      Sub["Subscription<br/>Interval · Stream · Signal"] --> Msg
+      Sub["Subscription<br/>Interval · Every · Once · Stream"] --> Msg
       State --> V[view]
       V --> F[(Frame)]
       F --> R["렌더링"]
@@ -72,12 +72,12 @@ fn main() {
 public type Model is protocol {
     type Msg;
 
-    fn init(&self) -> Command<Self.Msg> { none() }
-    fn update(&mut self, msg: Self.Msg) -> Command<Self.Msg>;
-    fn view(&self, frame: &mut Frame);
-    fn handle_event(&self, event: Event) -> Maybe<Self.Msg> { None }
-    fn subscriptions(&self) -> Subscription<Self.Msg> { Subscription.None }
-    fn on_quit(&mut self) {}
+    fn init(@noescape &self) -> Command<Self.Msg> { Command.Noop }
+    fn update(@noescape &mut self, msg: Self.Msg) -> Command<Self.Msg>;
+    fn view(@noescape &self, @noescape frame: &mut Frame);
+    fn handle_event(@noescape &self, event: Event) -> Maybe<Self.Msg> { Maybe.None }
+    fn subscriptions(@noescape &self) -> Subscription<Self.Msg> { Subscription.None }
+    fn on_quit(@noescape &mut self) {}
 };
 ```
 
@@ -92,7 +92,7 @@ public type Model is protocol {
 
 반드시 **순수(pure)**해야 합니다. `Msg`가 주어지면 `self`를 갱신하고
 *런타임이 다음에 무엇을 해야 하는지*를 설명하는 `Command`를 반환합니다.
-여기서 I/O를 직접 수행하지 말고 `Command.Async(future)` 또는 `Command.Tick(duration, msg)`로 구체화하십시오.
+여기서 I/O를 직접 수행하지 말고 `Command.Async(future)` 또는 `Command.Tick(duration, thunk)`로 구체화하십시오.
 
 ### `view` {#view}
 
@@ -205,10 +205,10 @@ flowchart LR
 
 `Command.Quit`, `Ctrl+C`, 입력 EOF, 또는 터미널 I/O 오류로 종료될 때 런타임은 다음을 수행합니다:
 
-1. 루프를 빠져나가고 남은 모든 `AppPlan` 노드를 드롭합니다.
+1. 틱 루프를 빠져나가고 활성 `AppPlan` 노드에 대한 폴링을 중단합니다.
 2. `model.on_quit()`를 호출합니다.
 3. 터미널 상태를 복원합니다(대체 화면 종료, 원시 모드 해제, 커서 표시).
-4. 루프의 `IoResult<()>`를 호출자에게 반환합니다.
+4. 루프가 반환될 때 남은 `AppPlan` 노드를 드롭하고 `IoResult<()>`를 호출자에게 반환합니다.
 
 ## `update` 테스트 {#testing-update}
 

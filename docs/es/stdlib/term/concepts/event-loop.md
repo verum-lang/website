@@ -4,7 +4,7 @@ title: El bucle de eventos
 description: Cómo fluyen los eventos desde termios hasta update, y cómo regresan los comandos asíncronos.
 locale: "es"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/es/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Guía conceptual del bucle de eventos de core.term; las suites de conformidad de event y app siguen sin verificar en INVENTORY.md."
@@ -44,25 +44,23 @@ sequenceDiagram
     participant K as Kernel (tty)
     participant S as EventStream
     participant L as Bucle principal
+    participant Q as Cola AppPlan
     participant M as Model
-    participant D as Despachador
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (drena hasta 64 mensajes)
-    C-->>L: msgs
-    L->>M: update(msg) por cada mensaje drenado
+    L->>Q: avanzar planes activos (hasta 64 pasos / plan, noop_context)
+    Q-->>L: Msg listo
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) desde tarea asíncrona lanzada
+    L->>Q: encolar AppPlan
     U->>K: pulsación de tecla
     K->>S: flujo de bytes
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: encolar AppPlan
     L->>L: siguiente tick
 ```
 
@@ -118,8 +116,9 @@ flowchart LR
 | `StreamSub(s)` | Sondea `Heap<dyn AppStream<Msg>>` mediante `poll_msg_next`, emitiendo elementos hasta `Maybe.None` |
 | `Batch([s…])` | Expande las suscripciones hijas como nodos de trabajo concurrentes dentro del plan |
 
-Cuando `Command.Quit` o `Ctrl+C` finaliza el bucle, los planes pendientes se
-liberan antes de invocar `model.on_quit()` y `terminal.restore()`.
+Cuando `Command.Quit` o `Ctrl+C` finaliza el bucle, los planes activos dejan de
+sondearse, se ejecutan `model.on_quit()` y `terminal.restore()`, y los planes
+restantes se liberan cuando el bucle retorna.
 
 ## Garantías de ordenación {#ordering-guarantees}
 

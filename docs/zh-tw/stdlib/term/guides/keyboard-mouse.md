@@ -4,7 +4,7 @@ title: 鍵盤與滑鼠
 description: 處理各層級的輸入——從 KeyCode 模式比對到 SGR 滑鼠事件。
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/zh-tw/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "core.term.event 鍵盤與 SGR 滑鼠事件處理指南；core-tests/term/event/{keys, types} 於 INVENTORY.md 中仍未驗證。"
@@ -86,11 +86,11 @@ if r.contains(column, row) {
 
 ### 拖曳處理 {#drag-handling}
 
-在狀態中維護一個 `dragging: Bool` 旗標，並在其設為 `true` 時處理 `Drag(button)`。`Split` 小工具的 `handle_mouse` 即示範了此模式。
+在狀態中維護一個 `dragging: Bool` 旗標，並在其設為 `true` 時處理 `Drag(button)`。`SplitState.handle_mouse` 即示範了此模式。
 
 ## 貼上事件 {#paste-events}
 
-若已啟用括號貼上模式（bracketed paste，應用程式框架的預設值），整份貼上的負載會作為單一的 `Event.Paste(Text)` 送達——絕不會與按鍵輸入交錯。這對於密碼提示以及任何可能遭到貼上欺騙攻擊的輸入而言相當重要。
+`RawTerminal.set_bracketed_paste(true)` 會切換模式 2004（`?2004h` / `?2004l`），但 `Terminal.enter()` 不會自動啟用模式 2004，且 `InputParser` 目前僅在解碼 OSC 52 剪貼簿回覆時發出 `Event.Paste(Text)`，而非 CSI `200~` / `201~` 括號貼上（bracketed-paste）序列。
 
 ## 焦點事件 {#focus-events}
 
@@ -102,14 +102,14 @@ if r.contains(column, row) {
 
 ## 預設分派器 {#default-dispatchers}
 
-內建按鍵處理的小工具會公開回傳 `Bool` 的 `handle_key(ke)`：
+互動式小工具狀態型別會公開回傳 `Bool` 的按鍵處理輔助方法：
 
-| 小工具 | 快捷鍵綁定 |
+| 狀態型別 | 方法與快捷鍵綁定 |
 |---|---|
-| `TextInput` | Emacs 風格（參閱[參考文件](../reference/api-widgets.md#textinput)） |
-| `TextArea` | 精簡 Emacs 風格 + Enter 插入換行 |
-| `Dropdown` | Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace 用於搜尋 |
-| 透過 `SplitState.handle_resize_key` 操作 `Split` | Ctrl+方向鍵調整大小 |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Emacs 風格（參閱[參考文件](../reference/api-widgets.md#textinput)） |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — 精簡 Emacs 風格 + Enter 插入換行 |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Up/Down/PgUp/PgDn/Home/End/Enter/Esc/Backspace 用於搜尋 |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Ctrl+方向鍵調整大小 |
 
 您的 `handle_event` 應遵循以下順序：
 

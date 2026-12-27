@@ -4,7 +4,7 @@ title: Clavier et souris
 description: "Gérer les entrées à chaque niveau — du filtrage de motifs sur KeyCode à la souris SGR."
 locale: "fr"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "0a00be3cff252a5b"
+canonicalSha256: "6981e7ad0fa9205b"
 slug: "/fr/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Guide sur la gestion du clavier et de la souris SGR dans core.term.event ; core-tests/term/event/{keys, types} restent non vérifiés dans INVENTORY.md."
@@ -92,14 +92,14 @@ if r.contains(column, row) {
 ### Gestion du glisser-déposer {#drag-handling}
 
 Conservez un drapeau `dragging: Bool` dans l'état et utilisez `Drag(button)` tant qu'il est
-actif. La méthode `handle_mouse` du widget `Split` illustre ce motif.
+actif. `SplitState.handle_mouse` illustre ce motif.
 
 ## Événements de collage {#paste-events}
 
-Si le collage encadré (bracketed paste) est activé (par défaut dans le framework d'application), l'ensemble
-du contenu collé arrive en un seul `Event.Paste(Text)` — jamais
-entrelacé avec des frappes clavier. Cela est important pour les invites de mot de passe et toute
-saisie susceptible d'être exploitée par une usurpation de collage.
+`RawTerminal.set_bracketed_paste(true)` active ou désactive le mode 2004 (`?2004h` / `?2004l`),
+mais `Terminal.enter()` n'active pas automatiquement le mode 2004 et `InputParser`
+n'émet actuellement `Event.Paste(Text)` que lors du décodage de réponses du presse-papiers OSC 52,
+et non pour les séquences de collage encadré CSI `200~` / `201~`.
 
 ## Événements de focus {#focus-events}
 
@@ -112,15 +112,14 @@ Utile pour :
 
 ## Répartiteurs par défaut {#default-dispatchers}
 
-Les widgets dotés d'une gestion clavier intégrée exposent `handle_key(ke)` qui retourne
-`Bool` :
+Les types d'état des widgets interactifs exposent des assistants de gestion clavier retournant `Bool` :
 
-| Widget | Raccourcis |
+| Type d'état | Méthode et raccourcis |
 |---|---|
-| `TextInput` | Style Emacs (voir [référence](../reference/api-widgets.md#textinput)) |
-| `TextArea` | Style Emacs simplifié + Entrée insère un saut de ligne |
-| `Dropdown` | Haut/Bas/PgPréc/PgSuiv/Début/Fin/Entrée/Échap/Retour arrière pour la recherche |
-| `Split` via `SplitState.handle_resize_key` | Redimensionnement avec Ctrl+Flèche |
+| `TextInputState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Style Emacs (voir [référence](../reference/api-widgets.md#textinput)) |
+| `TextAreaState` | `handle_key(&mut self, ke: KeyEvent) -> Bool` — Style Emacs simplifié + Entrée insère un saut de ligne |
+| `DropdownState` | `handle_key(&mut self, d: &Dropdown<T>, ke: KeyEvent) -> Bool` — Haut/Bas/PgPréc/PgSuiv/Début/Fin/Entrée/Échap/Retour arrière pour la recherche |
+| `SplitState` | `handle_resize_key(&mut self, split: &TermSplit, area: Rect, ke: KeyEvent, step: Int) -> Bool` — Redimensionnement avec Ctrl+Flèche |
 
 Votre `handle_event` doit :
 

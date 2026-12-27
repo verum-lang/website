@@ -4,7 +4,7 @@ title: La boucle d'événements
 description: "Comment les événements circulent depuis termios jusqu'à update, et comment les commandes asynchrones effectuent le trajet retour."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "047eedb65ede4685"
+canonicalSha256: "0d1529a97fe1c12a"
 slug: "/fr/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Guide conceptuel de la boucle d'événements de core.term ; les suites de conformité event et app restent non vérifiées dans INVENTORY.md."
@@ -44,25 +44,23 @@ sequenceDiagram
     participant K as Noyau (tty)
     participant S as EventStream
     participant L as Boucle principale
+    participant Q as File AppPlan
     participant M as Model
-    participant D as Répartiteur
-    participant C as channel<Msg>
 
     L->>+L: draw(frame) { model.view(frame) }
-    L->>C: try_recv (draine jusqu'à 64 msgs)
-    C-->>L: msgs
-    L->>M: update(msg) par msg drainé
+    L->>Q: exécuter les plans actifs (jusqu'à 64 pas / plan, noop_context)
+    Q-->>L: Msg prêt
+    L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
-    D->>C: send(msg) depuis l'async lancé
+    L->>Q: enfiler AppPlan
     U->>K: touche pressée
     K->>S: flux d'octets
-    L->>S: poll(16ms)
+    L->>S: poll_result(16ms)
     S-->>L: Event
     L->>M: handle_event(Event) -> Maybe<Msg>
     L->>M: update(msg)
     M-->>L: Command
-    L->>D: dispatch(Cmd)
+    L->>Q: enfiler AppPlan
     L->>L: tick suivant
 ```
 
@@ -118,8 +116,9 @@ flowchart LR
 | `StreamSub(s)` | Interroge `Heap<dyn AppStream<Msg>>` via `poll_msg_next` et émet les éléments jusqu’à `Maybe.None` |
 | `Batch([s…])` | Déploie les abonnements enfants comme nœuds de travail concurrents dans le plan |
 
-Lorsque `Command.Quit` ou `Ctrl+C` interrompt la boucle, les plans en attente
-sont libérés avant `model.on_quit()` et `terminal.restore()`.
+Lorsque `Command.Quit` ou `Ctrl+C` interrompt la boucle, les plans actifs
+cessent d'être interrogés, `model.on_quit()` et `terminal.restore()` s'exécutent,
+puis les plans restants sont libérés au retour de la boucle.
 
 ## Garanties d'ordonnancement {#ordering-guarantees}
 

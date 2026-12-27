@@ -4,7 +4,7 @@ title: "Архітектура"
 description: "Семирівнева архітектура TUI-фреймворку Verum і чому вона організована саме так."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "73d53827e4a3b908"
+canonicalSha256: "e5079003ea152a50"
 slug: "/uk/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Архітектурний концептуальний посібник для core.term; відповідність за окремими модулями відстежується на довідкових сторінках core.term."
@@ -73,7 +73,7 @@ fn main() {
 ## Принципи проєктування {#design-principles}
 
 1. **Упредметнення замість магії.** Побічні ефекти є значеннями (`Command`, `Subscription`), які інтерпретує рантайм — функція `update` залишається чистою.
-2. **Використання можливостей мови.** Фреймворк споживає `core.async` (канали, запуск задач, таймери, скасування) і `core.sync` (атомарні операції, futex), а не перереалізовує їх.
+2. **Використання можливостей мови.** Фреймворк будується безпосередньо на протоколах `Poll`, `Context`, `noop_context`, `Stream`, `StreamNext` та `AsyncIterator` із `core.async` разом із таймерами `core.time.Instant` — не залучаючи окремий рантайм чи примітиви `core.sync`.
 3. **Композиція, а не моноліт.** Віджети — це прості типи з методом `render`; рушії компонування — чисті функції, що відображають `Rect` і дочірні обмеження чи доріжки в `List<Rect>` (або `List<List<Rect>>` для `GridLayout`).
 4. **Протоколи замість успадкування.** `Widget`, `StatefulWidget`, `Styled`, `Shape` — компактні протоколи; композиція замінює глибокі ієрархії класів.
 5. **Повноцінний Unicode всюди.** Одиницею навігації курсора та ширини відображення повсюди є графемні кластери, а не байти UTF-8.
@@ -180,11 +180,12 @@ escape-послідовності й надають читання сирих б
 
 Модуль: `core.term.widget`
 
-Кожен віджет реалізує або `Widget` (без стану —
+Вісімнадцять із дев'ятнадцяти вбудованих віджетів реалізують або `Widget` (без стану —
 `render(&self, area: Rect, buf: &mut Buffer)`), або `StatefulWidget` (із
 пов'язаним `type State` та
-`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`).
-Бібліотека містить 19 вбудованих віджетів; повний перелік див. у
+`render(self, area: Rect, buf: &mut Buffer, state: &mut Self.State)`), тоді як
+`TermSplit` (`core.term.widget.split`) надає `layout(...)` і
+`render_divider(...)` безпосередньо. Повний перелік див. у
 [покажчику віджетів](../widgets/overview.md).
 
 ## Рівень 6 — Каркас застосунку {#layer-6-app-framework}
@@ -195,8 +196,8 @@ escape-послідовності й надають читання сирих б
 `view(&self, frame: &mut Frame)`, а також необов'язкові методи за замовчуванням
 `init`, `handle_event`, `subscriptions` та `on_quit`), якою керує `run` або
 `run_async`. Рантайм інтерпретує `Command` і `Subscription` як значення —
-`update` залишається чистим, тоді як побічні ефекти виконуються на асинхронному
-рантаймі зі структурованим скасуванням. `core.term.app` також надає інтерактивні
+`update` залишається чистим, тоді як активні вузли `AppPlan` кооперативно
+виконують кроки в UI-циклі через `noop_context()`. `core.term.app` також надає інтерактивні
 запити (`confirm`, `select`, `input`, `multi_select`, `password`) і семантичні
 зони OSC 133 (`SemanticZone`, `write_semantic_zone`).
 

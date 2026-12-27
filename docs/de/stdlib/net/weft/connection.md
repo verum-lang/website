@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1-Keep-Alive, Chunked-Eingabedekodierung, Fristen und Abbruch-Hooks sind in core.net.weft.connection implementiert; in INVENTORY.md existiert keine eigene Konformitätszeile für dieses Untermodul."
 locale: "de"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "0a1912ae699355bb"
+canonicalSha256: "8e405784ec34e6ac"
 slug: "/de/docs/stdlib/net/weft/connection"
 ---
 
@@ -43,20 +43,20 @@ fn main() {
 |---|---|---|
 | `ConnectionConfig` | Verbindungsbezogene Limits & Fristen | `default()` setzt 1 MiB max. Anfrage, 16 KiB Lesepuffer, Keep-Alive aktiv, 5 s Header- / 30 s Body- / 60 s Leerlauf-Frist; `with_pool` und `with_arena_pool` aktivieren gepoolte Slabs/Arenen. |
 | `serve_http1<T, S>(...)` | HTTP/1.1-Keep-Alive-Pipeline-Schleife | Prüft `CancellationToken` und das `draining`-Flag des Listeners in jedem Durchlauf, erzwingt Phasenfristen, setzt `x-weft-submitted-at` und ruft den `Handler` auf. |
-| `ConnError` | Typisierter Verbindungsfehler-ADT | Unterscheidet `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), fehlerhafte Wire-Syntax (`400`) sowie Transport-I/O-Fehler. |
+| `ConnError` | Typisierter Verbindungsfehler-ADT | Unterscheidet `Cancelled`, `ReadTimeout` (`408`), `TooLarge` (`413`), fehlerhafte Wire-Syntax (`Parse`) sowie Transport-I/O-Fehler; implementiert `Display`, `Debug`, `PartialEq`, `Eq`. |
 
 ## `ConnectionConfig` {#connectionconfig}
 
 ```verum
 public type ConnectionConfig is {
-    max_request_size: Int,                  // Standard 1 MiB
-    read_buffer_capacity: Int,              // Standard 16 KiB
-    keep_alive: Bool,                       // Standard true
-    header_deadline_ms: Int,                // Standard 5_000 (0 deaktiviert)
-    body_deadline_ms: Int,                  // Standard 30_000 (0 deaktiviert)
-    idle_deadline_ms: Int,                  // Standard 60_000 (0 deaktiviert)
-    pool: Maybe<Shared<BufferPool>>,        // Standard Maybe.None
-    arena_pool: Maybe<Shared<ArenaPool>>,   // Standard Maybe.None
+    public max_request_size: Int,           // Standard 1 MiB
+    public read_buffer_capacity: Int,       // Standard 16 KiB
+    public keep_alive: Bool,                // Standard true
+    public header_deadline_ms: Int,         // Standard 5_000 (0 deaktiviert)
+    public body_deadline_ms: Int,           // Standard 30_000 (0 deaktiviert)
+    public idle_deadline_ms: Int,           // Standard 60_000 (0 deaktiviert)
+    pool: Maybe<Shared<BufferPool>>,        // privat; Standard Maybe.None
+    arena_pool: Maybe<Shared<ArenaPool>>,   // privat; Standard Maybe.None
 };
 
 implement ConnectionConfig {
@@ -78,11 +78,14 @@ implement ConnectionConfig {
 }
 ```
 
-Überschreibungen auf Listener-Ebene fließen über `ListenerConfig.connection`.
-Die Aktivierung von `with_pool` least einen `BufferHandle`-Slot pro Nachricht
-und spiegelt eingehende Lesevorgänge in dieses Slab; die Aktivierung von
-`with_arena_pool` least ein anfragebezogenes `ArenaLease`, dessen Arena beim
-Verwerfen (Drop) zurückgesetzt wird.
+`ConnectionConfig` implementiert `Clone`. Überschreibungen auf Anwendungsebene
+fließen über `WeftApp.with_connection_config(cfg)` (`ListenerConfig.connection`
+ist privat und `ListenerConfig.with_connection_config` ist
+`public(in core.net.weft)`). Die Aktivierung von `with_pool` least einen
+`BufferHandle`-Slot pro Nachricht und spiegelt eingehende Lesevorgänge in
+dieses Slab; die Aktivierung von `with_arena_pool` least ein
+anfragebezogenes `ArenaLease`, dessen Arena beim Verwerfen (Drop) zurückgesetzt
+wird.
 
 ## `serve_http1` — der Einstiegspunkt der Pipeline {#servehttp1-the-pipeline-entry-point}
 
@@ -112,9 +115,10 @@ Verhalten:
    vor dem ersten Byte nachfolgender Keep-Alive-Anfragen mit Wechsel auf
    `header_deadline_ms` ab dem ersten Byte) und an `HttpParser` übergeben, um
    `ParseProgress.Done { consumed, body_len, body_start }` oder
-   `ParseProgress.Error` zu erhalten. Ein Überschreiten von `max_request_size`
-   liefert `413` (`ConnError.TooLarge`); ein Fristablauf liefert `408`
-   (`ConnError.ReadTimeout`).
+   `ParseProgress.Error` zu erhalten (Header-Parse-Fehler geben direkt
+   `ConnError.Parse(e)` zurück, ohne eine `400`-Antwort zu schreiben). Ein
+   Überschreiten von `max_request_size` liefert `413` (`ConnError.TooLarge`);
+   ein Fristablauf liefert `408` (`ConnError.ReadTimeout`).
 4. **Verweilzeit-Stempel** — `x-weft-submitted-at` (ms) aufzeichnen, damit
    die CoDel-Zulassungsschicht die Warteschlangenzeit nachgelagert berechnen kann.
    Jeder vom Client gelieferte Wert wird als
@@ -133,8 +137,9 @@ Verhalten:
 8. **Antwort schreiben** — den Antwort-Frame in `List<Byte>` serialisieren und
    über `stream.write_frame(out).await` senden. E/A-Fehler geben
    `Result.Err(ConnError.IoFailed(e))` zurück.
-9. **Schleife fortsetzen oder zurückkehren** — `KeepAlive.Continue` hält die Verbindung offen;
-   `KeepAlive.Close` beendet sie sauber mit `Result.Ok(())`.
+9. **Schleife fortsetzen oder zurückkehren** — die interne Keep-Alive-Entscheidung
+   fährt entweder mit der nächsten Anfrage fort oder beendet sich sauber mit
+   `Result.Ok(())`.
 
 ## `ConnError` — typisierte Fehler der Verbindungsschleife {#connerror-typed-connection-loop-errors}
 
@@ -143,14 +148,15 @@ public type ConnError is
     | ClientClosed
     | Cancelled
     | IoFailed(IoError)                    // der typisierte Fehler, nicht Text
-    | Parse(ParseError)
+    | Parse(core.net.http_parser.HttpParseError)
     | TooLarge
     | UnsupportedTransferEncoding(Text)
     | ReadTimeout                          // Slowloris-Schutz
     | HandlerError(WeftError);
 ```
 
-Diese erreichen den Client niemals als Wire-Bytes — es sind interne
+`ConnError` implementiert `Display`, `Debug`, `PartialEq` und `Eq`. Diese
+Varianten erreichen den Client niemals als Wire-Bytes — es sind interne
 Klassifikationen für Protokollierung und Metriken. Die Wire-Antwort wurde
 bereits geschrieben (oder konnte nicht geschrieben werden), bis der Fehler
 zutage tritt.
