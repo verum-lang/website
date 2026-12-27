@@ -4,7 +4,7 @@ title: "Hồ sơ kiểm chứng cho hệ thống tri thức"
 description: "Hồ sơ hạng tử chứng minh có thể tái lập và hợp đồng tích hợp tường minh cho Noesis cùng các hệ thống khác quản lý lý thuyết, giả định và bằng chứng kiểm chứng."
 locale: "vi"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/vi/docs/verification/knowledge-systems"
 ---
 
@@ -17,6 +17,30 @@ thu hẹp, có thể tái lập cùng các yêu cầu giao diện để sử d�
 Trình kiểm tra bản địa khả chuyển và bộ chi tiết hóa mã nguồn theo phạm vi đều khả dụng.
 Noesis tích hợp chúng thông qua các tiến trình thợ giới hạn; các cờ thành công được lưu trữ
 không bao giờ thay thế việc phát lại chứng minh của đúng tạo tác đó.
+
+## Bắt đầu nhanh {#quick-start}
+
+Mô hình hóa báo cáo `Accepted` / `Rejected` có cấu trúc được trả về khi xác thực một phát biểu hạng tử chứng minh đóng:
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## Hồ sơ hạng tử chứng minh tối thiểu {#the-minimal-proof-term-profile}
 

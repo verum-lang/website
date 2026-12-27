@@ -4,7 +4,7 @@ title: 量化类型（Atkey QTT）
 description: "Verum 文档：量化类型（Atkey QTT）。"
 locale: "zh"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "5d7386af3a4932ce"
+canonicalSha256: "aef9c8c16581ef6c"
 slug: "/zh/docs/verification/quantitative-types"
 ---
 
@@ -14,6 +14,27 @@ slug: "/zh/docs/verification/quantitative-types"
 
 
 ---
+
+## 快速开始 {#quick-start}
+
+通过将值移入消费函数并返回新凭证，对单次消费的资源所有权进行建模：
+
+```verum
+/// Linear-style single-consumption token: consuming `Ticket` yields a receipt once.
+type Ticket is { id: Int };
+type Receipt is { ticket_id: Int };
+
+fn redeem(ticket: Ticket) -> Receipt {
+    Receipt { ticket_id: ticket.id }
+}
+
+fn main() {
+    let t = Ticket { id: 701 };
+    let r = redeem(t);
+    assert_eq(r.ticket_id, 701);
+    print(f"quantitative token redeemed: receipt #{r.ticket_id}");
+}
+```
 
 ## 1. 三种数量 {#1-the-three-quantities}
 

@@ -4,7 +4,7 @@ title: Карта крейтов
 description: "Документация Verum: карта крейтов."
 locale: "ru"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "8614fb3271c51989"
+canonicalSha256: "6f7c7024bac41eb8"
 slug: "/ru/docs/architecture/crate-map"
 ---
 
@@ -15,6 +15,27 @@ slug: "/ru/docs/architecture/crate-map"
 Рабочее пространство представляет собой единый Cargo workspace в корне репозитория; приведённое ниже
 разделение `Слой 0 → Слой 4` отражает порядок зависимостей при сборке,
 а не структуру каталогов.
+
+## Быстрый старт {#quick-start}
+
+Запустите небольшой модуль, задействующий весь стек крейтов компилятора — от `verum_lexer` и `verum_fast_parser` через `verum_types` до `verum_vbc`:
+
+```verum
+/// Minimal module exercising the full crate stack from `verum_lexer` to `verum_vbc`.
+type CrateLayer is { name: Text, level: Int };
+
+fn main() {
+    let layers: List<CrateLayer> = [
+        CrateLayer { name: "verum_common", level: 0 },
+        CrateLayer { name: "verum_fast_parser", level: 1 },
+        CrateLayer { name: "verum_types", level: 2 },
+        CrateLayer { name: "verum_vbc", level: 3 },
+    ];
+    assert_eq(layers.len(), 4);
+    assert_eq(layers[3].name, "verum_vbc");
+    print(f"crate-map verified {layers.len()} layers up to {layers[3].name}");
+}
+```
 
 ## Слой 0 — Основа {#layer-0-foundation}
 

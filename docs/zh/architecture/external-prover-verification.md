@@ -4,7 +4,7 @@ title: "外部证明器验证"
 description: "导出内核规则模式的适用范围、假设前提与后端覆盖度。"
 locale: "zh"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "e04be019e496b724"
+canonicalSha256: "b4573fe347d66857"
 slug: "/zh/docs/architecture/external-prover-verification"
 ---
 
@@ -13,6 +13,27 @@ slug: "/zh/docs/architecture/external-prover-verification"
 Verum 会导出一套抽象类型判定以供外部审查。Lean 和 Coq 可以通过应用该判定的对应构造器，检查某条规则的结论是否由其声明的前提推出。例如，应用规则（application rule）接受如下证据：函数具有依赖函数类型，且实参具有对应的定义域类型；其结论为应用表达式具有将绑定变量替换为该实参后的陪域类型。
 
 这一结果针对的是导出文件中所定义的类型判定。要证明 Rust 确实检查了这些前提，还需要为可执行检查器提供对应性证明；而要将该判定与 Verum 源码关联起来，则还需要对解析与繁饰（elaboration）过程给出合理性论证。[验证流水线](./verification-pipeline.md)
+
+## 快速上手 {#quick-start}
+
+在运行外部证明器审计测试组之前，先在本地通过 Verum 的 SMT 流水线验证一条可靠的单调性命题：
+
+```verum
+/// Sound arithmetic implication that both Verum's SMT pipeline and external checkers agree on.
+theorem nonneg_sum_monotone(x: Int, y: Int)
+    requires x >= 0 && x <= 10000 && y >= 0 && y <= 10000
+    ensures x + y >= x && x + y >= y
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 15;
+    let y = 27;
+    assert(x + y >= x && x + y >= y);
+    print(f"external-prover check ok: {x} + {y} = {x + y}");
+}
+```
 
 ## 规则覆盖度 {#rule-coverage}
 

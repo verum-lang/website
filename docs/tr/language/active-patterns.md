@@ -4,7 +4,7 @@ title: Etkin Desenler
 description: "F# tarzı kullanıcı tanımlı desenler — tam, kısmi ve parametreli."
 locale: "tr"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/tr/docs/language/active-patterns"
 ---
 
@@ -21,6 +21,28 @@ Bu sayfa şunları belgeler:
 - Bir etkin desenin `match` kollarında nasıl **kullanılacağı**.
 - **Tam** (total) ve **kısmi** (partial) desenler arasındaki fark.
 - Desen birleştiricileri (`&`, `|`).
+
+## Hızlı başlangıç {#quick-start}
+
+Özel desen görünümlerini çalıştırılabilir Verum içinde temiz bir şekilde modellemek için bugün tam bir toplam tür (sum-type) sınıflandırıcısı çalıştırın:
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## İlk örnek {#a-first-example}
 

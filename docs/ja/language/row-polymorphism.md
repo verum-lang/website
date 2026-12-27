@@ -4,7 +4,7 @@ title: 行多相
 description: オープンレコード型構文、関数型スタイルのレコード更新、および現在の型検査上の制限について解説します。
 locale: "ja"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/ja/docs/language/row-polymorphism"
 ---
 
@@ -15,6 +15,40 @@ slug: "/ja/docs/language/row-polymorphism"
 :::warning{title="現在の型検査上の制限"}
 下記の表にある各制限は、このページ内の対応するスニペットに対して `verum check` を実行することで直接再現できます。構造的な型安全性のためにオープンレコード型へ依存する前に、ステータス表を確認してください。
 :::
+
+## クイックスタート {#quick-start}
+
+行多相オープンレコードの成熟を待つ間も、狭いプロトコル射影を使えば、共通フィールドを公開する任意のレコードを今すぐ受け入れられます。
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## 概要 {#the-idea}
 

@@ -4,7 +4,7 @@ title: "Réglage du solveur"
 description: "Référence complète pour le réglage du moteur de vérification formelle de Verum — budgets, stratégies, profils, surcharges par module, paramètres de sous-systèmes indépendants du solveur et recettes de flux de travail."
 locale: "fr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "bd423fd067080e9d"
+canonicalSha256: "3c26777fe03f4910"
 slug: "/fr/docs/verification/solver-tuning"
 ---
 
@@ -39,6 +39,33 @@ un éditeur de solveur.
 | Itération rapide pendant le prototypage | `@verify(runtime)` ou `verum verify --mode runtime` | Attribut / CLI |
 
 ---
+
+## Démarrage rapide {#quick-start}
+
+Conservez les buts de preuve dans l’arithmétique linéaire entière décidable (`QF_LIA`) afin que Z3 les décharge en quelques millisecondes sous le budget par défaut du solveur :
+
+```verum
+/// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
+fn clamp_u16(x: Int) -> Int
+    ensures result >= 0 && result <= 65535
+{
+    if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
+}
+
+theorem clamp_stays_in_range(x: Int)
+    requires x >= 0 && x <= 65535
+    ensures x >= 0 && x <= 65535
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(clamp_u16(-5), 0);
+    assert_eq(clamp_u16(70000), 65535);
+    assert_eq(clamp_u16(443), 443);
+    print(f"solver-tuning clamp_u16(443) = {clamp_u16(443)}");
+}
+```
 
 ## Comment lire cette page {#how-to-read-this-page}
 

@@ -4,7 +4,7 @@ title: Registro de puentes de Diakrisis
 description: "Superficie de frontera confiable: admisiones explícitas y nombradas que exponen en el núcleo de Verum resultados de teoría de tipos bloqueados por prepublicación."
 locale: "es"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "974777c061c63547"
+canonicalSha256: "480f10170612960f"
 slug: "/es/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -15,6 +15,42 @@ núcleo de Verum sean **explícitas en la superficie del núcleo** en lugar de q
 en los cuerpos de las pruebas. Cada admisión de puente nombra un resultado específico de Diakrisis
 (párrafo + número de teorema) y se expone mediante la pista de auditoría
 [`BridgeAudit`](#bridgeaudit-api).
+
+## Inicio rápido {#quick-start}
+
+Modela un registro de puentes que empareja cada identificador de puente con su veredicto de descarga:
+
+```verum
+/// Bridge witness record pairing a named bridge entry with its verification verdict.
+type BridgeVerdict is Proved | Pending;
+
+type BridgeEntry is {
+    id: Text,
+    verdict: BridgeVerdict,
+};
+
+fn count_proved(entries: &List<BridgeEntry>) -> Int {
+    let mut n = 0;
+    let mut i = 0;
+    while i < entries.len() {
+        if entries[i].verdict is BridgeVerdict.Proved {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+fn main() {
+    let roster: List<BridgeEntry> = [
+        BridgeEntry { id: "B01", verdict: BridgeVerdict.Proved },
+        BridgeEntry { id: "B02", verdict: BridgeVerdict.Proved },
+    ];
+    let proved = count_proved(&roster);
+    assert_eq(proved, 2);
+    print(f"diakrisis-bridge roster proved = {proved}/{roster.len()}");
+}
+```
 
 ## ¿Por qué puentes? {#why-bridges}
 

@@ -4,7 +4,7 @@ title: "Diakrisis 브리지 목록"
 description: "신뢰 경계 표면 — 프리프린트 의존 타입 이론 결과를 Verum 커널에 노출하는 명시적이고 명명된 admit."
 locale: "ko"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "974777c061c63547"
+canonicalSha256: "480f10170612960f"
 slug: "/ko/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -14,6 +14,42 @@ slug: "/ko/docs/verification/diakrisis-bridge-roster"
 본문에 조용히 숨기지 않고 **커널 표면에 명시적으로** 드러냅니다. 각 브리지
 admit은 특정 Diakrisis 결과(절 + 정리 번호)를 명명하고
 [`BridgeAudit`](#bridgeaudit-api) 감사 추적을 통해 표면화됩니다.
+
+## 빠른 시작 {#quick-start}
+
+각 브리지 식별자를 해소 판정과 짝짓는 브리지 목록 레코드를 모델링합니다:
+
+```verum
+/// Bridge witness record pairing a named bridge entry with its verification verdict.
+type BridgeVerdict is Proved | Pending;
+
+type BridgeEntry is {
+    id: Text,
+    verdict: BridgeVerdict,
+};
+
+fn count_proved(entries: &List<BridgeEntry>) -> Int {
+    let mut n = 0;
+    let mut i = 0;
+    while i < entries.len() {
+        if entries[i].verdict is BridgeVerdict.Proved {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+fn main() {
+    let roster: List<BridgeEntry> = [
+        BridgeEntry { id: "B01", verdict: BridgeVerdict.Proved },
+        BridgeEntry { id: "B02", verdict: BridgeVerdict.Proved },
+    ];
+    let proved = count_proved(&roster);
+    assert_eq(proved, 2);
+    print(f"diakrisis-bridge roster proved = {proved}/{roster.len()}");
+}
+```
 
 ## 왜 브리지인가 {#why-bridges}
 

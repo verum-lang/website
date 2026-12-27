@@ -5,7 +5,7 @@ description: "verum_kernel sandığındaki her modül, ne yaptığı, hangi güv
 slug: "/tr/docs/verification/kernel-module-map"
 locale: "tr"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "6916bfc2844a01e8"
+canonicalSha256: "14cec9ce1659390d"
 ---
 
 # Çekirdek modül haritası {#kernel-module-map}
@@ -21,6 +21,28 @@ denetim kapıları için
 [Denetim protokolü](../architecture-types/audit-protocol.md) belgesine bakın.
 
 ---
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un indirgenemez temel çekirdek ile diferansiyel denetim katmanı arasındaki katmanlı güven sınırını sınıflandırın:
+
+```verum
+/// Model Verum's layered trust boundary: minimal core kernel vs differential audit layer.
+type TrustLayer is CoreKernel | DifferentialAudit;
+
+fn layer_name(layer: &TrustLayer) -> Text {
+    match layer {
+        TrustLayer.CoreKernel => "Layer A (irreducible core)",
+        TrustLayer.DifferentialAudit => "Layer B (differential audit)",
+    }
+}
+
+fn main() {
+    let a = TrustLayer.CoreKernel;
+    assert_eq(layer_name(&a), "Layer A (irreducible core)");
+    print(f"kernel-module-map: {layer_name(&a)}");
+}
+```
 
 ## Verum'da bir türleme bağlamını inceleme {#inspecting-a-typing-context-in-verum}
 

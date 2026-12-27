@@ -4,7 +4,7 @@ title: Danh sách cầu nối Diakrisis
 description: "Bề mặt ranh giới tin cậy — các thừa nhận tường minh có tên đưa các kết quả lý thuyết kiểu bị chặn bởi bản tiền ấn vào nhân Verum."
 locale: "vi"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "974777c061c63547"
+canonicalSha256: "480f10170612960f"
 slug: "/vi/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -15,6 +15,42 @@ nhân Verum trở nên **tường minh tại bề mặt nhân** thay vì âm th�
 trong các thân chứng minh. Mỗi thừa nhận cầu nối gọi tên một kết quả
 Diakrisis cụ thể (số mục + số định lý) và được hiển thị qua dấu vết
 kiểm toán [`BridgeAudit`](#bridgeaudit-api).
+
+## Bắt đầu nhanh {#quick-start}
+
+Mô hình hóa một bản ghi danh sách cầu nối ghép cặp từng định danh cầu nối với phán quyết giải tỏa của nó:
+
+```verum
+/// Bridge witness record pairing a named bridge entry with its verification verdict.
+type BridgeVerdict is Proved | Pending;
+
+type BridgeEntry is {
+    id: Text,
+    verdict: BridgeVerdict,
+};
+
+fn count_proved(entries: &List<BridgeEntry>) -> Int {
+    let mut n = 0;
+    let mut i = 0;
+    while i < entries.len() {
+        if entries[i].verdict is BridgeVerdict.Proved {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+fn main() {
+    let roster: List<BridgeEntry> = [
+        BridgeEntry { id: "B01", verdict: BridgeVerdict.Proved },
+        BridgeEntry { id: "B02", verdict: BridgeVerdict.Proved },
+    ];
+    let proved = count_proved(&roster);
+    assert_eq(proved, 2);
+    print(f"diakrisis-bridge roster proved = {proved}/{roster.len()}");
+}
+```
 
 ## Tại sao cần cầu nối? {#why-bridges}
 

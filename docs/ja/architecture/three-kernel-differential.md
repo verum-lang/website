@@ -4,13 +4,32 @@ title: "3 カーネル差分検証"
 description: "正規 24 証明書バッテリーに対する N ウェイ一致ゲート：スロット A（proof_checker 双方向型検査 + WHNF）、スロット B（proof_checker_nbe 正規化による評価）、スロット C（kernel_v0 マニフェスト駆動型検証器）。2 つの項検査アルゴリズムと直接チェッカのポリシーラッパーを証明書ごとに比較し、不一致があれば監査を失敗させます。"
 locale: "ja"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/ja/docs/architecture/three-kernel-differential"
 ---
 
 # 3 カーネル差分検証 {#three-kernel-differential}
 
 > ステータス: 重要な役割を担う CI ゲート。24 件の証明書からなる正規バッテリーは、リリースごとに登録された 3 つのインプロセス検証スロットすべてで実行され、ペアごとの判定に不一致があると監査に失敗します。
+
+## クイックスタート {#quick-start}
+
+3 つの差分カーネルすべてが統一的に検査する、簡潔な分配的算術恒等式を検証します。
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. このゲートが存在する理由 {#1-why-this-gate-exists}
 

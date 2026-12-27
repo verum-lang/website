@@ -4,7 +4,7 @@ title: Registro dei bridge Diakrisis
 description: "Superficie del confine fidato — admit espliciti e denominati che espongono nel kernel Verum risultati di teoria dei tipi dipendenti da preprint."
 locale: "it"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "974777c061c63547"
+canonicalSha256: "480f10170612960f"
 slug: "/it/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -15,6 +15,42 @@ nel kernel Verum **esplicite alla superficie del kernel** anziché
 silenziose nei corpi delle prove. Ciascun admit di bridge nomina uno
 specifico risultato Diakrisis (paragrafo + numero di teorema) ed è
 esposto attraverso la traccia di audit [`BridgeAudit`](#bridgeaudit-api).
+
+## Avvio rapido {#quick-start}
+
+Modella un record del registro dei bridge che associa ciascun identificatore di bridge al relativo verdetto di scarico:
+
+```verum
+/// Bridge witness record pairing a named bridge entry with its verification verdict.
+type BridgeVerdict is Proved | Pending;
+
+type BridgeEntry is {
+    id: Text,
+    verdict: BridgeVerdict,
+};
+
+fn count_proved(entries: &List<BridgeEntry>) -> Int {
+    let mut n = 0;
+    let mut i = 0;
+    while i < entries.len() {
+        if entries[i].verdict is BridgeVerdict.Proved {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+fn main() {
+    let roster: List<BridgeEntry> = [
+        BridgeEntry { id: "B01", verdict: BridgeVerdict.Proved },
+        BridgeEntry { id: "B02", verdict: BridgeVerdict.Proved },
+    ];
+    let proved = count_proved(&roster);
+    assert_eq(proved, 2);
+    print(f"diakrisis-bridge roster proved = {proved}/{roster.len()}");
+}
+```
 
 ## Perché i bridge? {#why-bridges}
 

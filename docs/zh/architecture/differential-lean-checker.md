@@ -4,13 +4,34 @@ title: 差分 Lean 检查器
 description: "Verum 可信基内核与独立 Lean 可执行程序（verum_replay_checker）之间的逐证书一致性门禁。由 24 个证书组成的规范测试组会同时通过两者运行；逐证书判定结果必须一致。三证明器回放检查的是可靠性导出的元理论形状，而本门禁检查的则是操作内核本身——确保其与独立重实现给出完全相同的接受/拒绝判定。"
 locale: "zh"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/zh/docs/architecture/differential-lean-checker"
 ---
 
 # 差分 Lean 检查器 {#differential-lean-checker}
 
 > 状态：核心承载型 CI 门禁。每次发布都会将 24 证书规范测试组同时送入可信基内核与 Lean ReferenceChecker 运行；任何逐证书判定不一致都将导致审计失败。
+
+## 快速上手 {#quick-start}
+
+运行一个有界结合律定理，由独立证明检查器及其运行时检查以完全一致的方式完成验证：
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. 为何设置此门禁 {#1-why-this-gate-exists}
 

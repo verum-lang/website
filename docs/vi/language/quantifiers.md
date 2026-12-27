@@ -4,7 +4,7 @@ title: "Lượng từ"
 description: "forall và exists — các biểu thức lượng từ phổ dụng và lượng từ tồn tại."
 locale: "vi"
 canonicalId: "language/quantifiers"
-canonicalSha256: "80f80db93a2fe696"
+canonicalSha256: "a112f7ea48f5bb48"
 slug: "/vi/docs/language/quantifiers"
 ---
 
@@ -15,6 +15,33 @@ Verum có **các biểu thức lượng từ hạng nhất** — `forall` và
 các mệnh đề `ensures` / `requires`, các kiểm tra `@verify`, và các phát biểu
 định lý. Chúng **không** phải là các nguyên thủy thời gian chạy; trình biên dịch hạ bậc
 chúng thành các biểu thức SMT cho bộ kiểm chứng.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kết hợp một định lý số nguyên lượng từ hóa phổ dụng với một vị từ tập hợp bị chặn trong cùng một mô-đun có thể chạy được:
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
 
 ## Ba dạng ràng buộc {#the-three-binding-forms}
 

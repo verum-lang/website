@@ -4,7 +4,7 @@ title: Інтеграція SMT
 description: "Як verum_smt транслює зобов'язання в SMT-LIB, маршрутизує теорії між адаптерами розв'язувачів, запускає портфелі, кешує результати та забезпечує межу довіри між розв'язувачем і ядром."
 locale: "uk"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0aa62bdd8372e76f"
+canonicalSha256: "e5d620a564d45765"
 slug: "/uk/docs/architecture/smt-integration"
 ---
 
@@ -24,6 +24,29 @@ slug: "/uk/docs/architecture/smt-integration"
 контракт адаптера з рештою компілятора, а не якийсь окремий зовнішній
 розв'язувач.
 :::
+
+## Швидкий старт {#quick-start}
+
+Запустіть арифметичну теорему, що спрямовується через транслятор SMT Verum і доводиться автоматично поруч із виконуваним кодом:
+
+```verum
+/// Arithmetic obligation routed through Verum's SMT translator and verified automatically.
+theorem max_ge_both(a: Int, b: Int)
+    ensures (if a >= b { a } else { b }) >= a && (if a >= b { a } else { b }) >= b
+{
+    proof by auto
+}
+
+fn max_int(a: Int, b: Int) -> Int {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    let m = max_int(17, 42);
+    assert_eq(m, 42);
+    print(f"smt-integration max_int(17, 42) = {m}");
+}
+```
 
 ## Архітектура {#architecture}
 

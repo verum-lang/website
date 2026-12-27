@@ -4,7 +4,7 @@ title: "Hệ thống mô-đun"
 description: "Cách bộ nạp, sổ đăng ký, bộ cấp phát ID, quy tắc từ khóa và phân giải phương thức phối hợp trong các lượt biên dịch Verum."
 locale: "vi"
 canonicalId: "architecture/module-system"
-canonicalSha256: "ee99ca772da501e1"
+canonicalSha256: "f628c4bfed65506e"
 slug: "/vi/docs/architecture/module-system"
 ---
 
@@ -30,6 +30,39 @@ Vi phạm bất kỳ điều nào trong ba bất biến đều sinh ra cùng m�
 chứng: các cảnh báo `Conflicting export: 'X' already exported from ModuleId(Y)`
 trong đó cùng một tên và cùng một tệp mã nguồn xuất hiện hai lần dưới các ID
 khác nhau.
+
+## Bắt đầu nhanh {#quick-start}
+
+Gắn kết (`mount`) tường minh `core.collections.map.Map` và chạy bộ đếm từ độc lập được phân giải thông qua sổ đăng ký mô-đun chuẩn của Verum:
+
+```verum
+/// Explicit `mount` resolution against `core/` without hidden wildcard imports.
+mount core.collections.map.Map;
+
+fn count_words(words: &List<Text>) -> Map<Text, Int> {
+    let mut counts: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < words.len() {
+        let w = &words[i];
+        let prev: Int = match counts.get(w) {
+            Maybe.Some(n) => *n,
+            Maybe.None => 0,
+        };
+        let next: Int = prev + 1;
+        counts.insert(w.clone(), next);
+        i = i + 1;
+    }
+    counts
+}
+
+fn main() {
+    let words: List<Text> = ["cog", "mount", "cog"];
+    let counts = count_words(&words);
+    let key = "cog";
+    assert_eq(*counts.get(&key).unwrap(), 2);
+    print(f"module-system count(cog) = {*counts.get(&key).unwrap()}");
+}
+```
 
 ## Ba hệ thống con {#the-three-subsystems}
 

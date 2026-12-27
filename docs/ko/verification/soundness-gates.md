@@ -4,7 +4,7 @@ title: "증명 검증의 건전성 게이트"
 description: "Verum 문서: 증명 검증의 건전성 게이트."
 locale: "ko"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/ko/docs/verification/soundness-gates"
 ---
 
@@ -38,6 +38,31 @@ slug: "/ko/docs/verification/soundness-gates"
 자신이 해소한다고 주장하는 목표와 구조적으로 대응하지 않는 한 상태를
 진행시키지 않습니다**. 구문적 유사성은 수학적 속성의 증명이 아니며,
 잘못된 연산자 아래에서의 형태 공유는 동치가 아닙니다.
+
+## 빠른 시작 {#quick-start}
+
+Verum의 건전성 및 비공허성(non-vacuity) 게이트를 충족하는 계약 검사 기반 배리언트 분류기를 실행하십시오:
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## 게이트 목록 {#catalogue-of-gates}
 

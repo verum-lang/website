@@ -4,7 +4,7 @@ title: "VBC 바이트코드"
 description: "Verum 문서: VBC 바이트코드."
 locale: "ko"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "826527be07dd72cf"
+canonicalSha256: "7b66c739a20409d3"
 slug: "/ko/docs/architecture/vbc-bytecode"
 ---
 
@@ -14,6 +14,32 @@ VBC(Verum 바이트코드)는 Verum의 통합 중간 표현입니다. 모든 프
 VBC로 로워링(lowering)되며, 여기에서 인터프리터가 이를 직접 실행하거나(Tier 0)
 AOT 백엔드가 이를 LLVM IR로 로워링합니다(Tier 1). 동일한 모듈 포맷은
 MLIR을 거쳐 PTX / HSACO / SPIR-V / Metal로 로워링되는 GPU 커널도 함께 운반합니다.
+
+## 빠른 시작 {#quick-start}
+
+간단한 루프와 분기 커널을 Tier 0(`verum run --interp`)에서 실행하거나, `verum build --emit-vbc`로 로어링된 레지스터 바이트코드를 확인해 보세요:
+
+```verum
+/// Small loop and branch sequence ideal for inspecting with `verum build --emit-vbc` or `verum run --interp`.
+fn collatz_steps(mut n: Int) -> Int {
+    let mut steps = 0;
+    while n > 1 {
+        if n % 2 == 0 {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    steps
+}
+
+fn main() {
+    let steps = collatz_steps(6);
+    assert_eq(steps, 8);
+    print(f"vbc collatz_steps(6) = {steps}");
+}
+```
 
 ## 설계 목표 {#design-goals}
 

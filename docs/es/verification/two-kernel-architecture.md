@@ -5,7 +5,7 @@ description: "Comprobación de pruebas directa y por NbE, una envoltura de polí
 slug: "/es/docs/verification/two-kernel-architecture"
 locale: "es"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # Verificación diferencial de núcleos {#differential-kernel-verification}
@@ -15,6 +15,24 @@ certificado. El comprobador directo y el comprobador NbE utilizan algoritmos
 diferentes. La ranura `kernel_v0` envuelve al comprobador directo con
 comprobaciones adicionales de manifiesto y de políticas de metateoría. Esta distinción
 determina qué tipos de defectos compartidos puede exponer una comparación.
+
+## Inicio rápido {#quick-start}
+
+Verifica una identidad aritmética cerrada que tanto el comprobador por sustitución de Verum como el comprobador NbE validan de forma idéntica:
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. ¿Por qué múltiples núcleos? {#1-why-multiple-kernels}
 

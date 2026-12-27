@@ -4,7 +4,7 @@ title: 權能型別
 description: "透過 T with [Read, Write, ...] 實現型別安全的權能衰減。"
 locale: "zh-tw"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/zh-tw/docs/language/capability-types"
 ---
 
@@ -16,6 +16,34 @@ Verum 具備兩種互補的相依性注入機制：
 - **權能（Capabilities）**（`Database with [Read]`）— 函式被允許對已經擁有的資源做*什麼*。
 
 權能型別會在任何呼叫點之前，於型別層級限縮型別的有效 API。`Database with [Read]` **無法**呼叫 `.write(...)` — 這並非因為執行期檢查，而是因為方法解析器拒絕尋找該符號。
+
+## 快速開始 {#quick-start}
+
+立即使用 `context`、`using [...]` 與 `provide` 表達明確的權能邊界：
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## 三層權能機制比較 {#three-capability-layers-compared}
 

@@ -5,7 +5,7 @@ description: Wieloetapowe przewodniki krok po kroku. Przejdź od zera do działa
 slug: "/pl/docs/tutorials"
 locale: "pl"
 canonicalId: "tutorials/overview"
-canonicalSha256: "5e56947b897a4ba4"
+canonicalSha256: "fb4b3bc4e23f1bdc"
 ---
 
 # Samouczki {#tutorials}
@@ -21,6 +21,36 @@ każdy wymienia wymagania wstępne i wyczerpująco omawia jedno zagadnienie.
 
 Szukasz krótkich fragmentów kodu pod konkretne zadania?
 Zobacz **[Książkę kucharską](/pl/docs/cookbook)**.
+
+## Szybki start {#quick-start}
+
+Zweryfikuj swój zestaw narzędzi za pomocą 15-wierszowego programu przed rozpoczęciem dowolnej z poniższych ścieżek:
+
+```verum
+/// First 15-line Verum program uniting a record type, a helper function, and an assertion.
+type Step is { name: Text, minutes: Int };
+
+fn total_minutes(steps: &List<Step>) -> Int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < steps.len() {
+        sum = sum + steps[i].minutes;
+        i = i + 1;
+    }
+    sum
+}
+
+fn main() {
+    let track: List<Step> = [
+        Step { name: "setup", minutes: 5 },
+        Step { name: "types", minutes: 15 },
+        Step { name: "verify", minutes: 10 },
+    ];
+    let total = total_minutes(&track);
+    assert_eq(total, 30);
+    print(f"tutorials-overview track duration = {total} min");
+}
+```
 
 ## Wybór ścieżki {#picking-a-track}
 

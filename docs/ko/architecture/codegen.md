@@ -4,13 +4,36 @@ title: "코드 생성"
 description: "Verum 문서: 코드 생성."
 locale: "ko"
 canonicalId: "architecture/codegen"
-canonicalSha256: "e1c0bd25612d8089"
+canonicalSha256: "9d0885da6e685d86"
 slug: "/ko/docs/architecture/codegen"
 ---
 
 # 코드 생성 {#code-generation}
 
 `verum_codegen`은 두 가지 AOT 백엔드를 통해 VBC(Verum 바이트코드)를 네이티브 기계어 코드로 변환합니다: CPU의 사전 컴파일(Tier 1)을 담당하는 **LLVM**과 GPU 경로(`@device(gpu)` 함수 및 텐서 커널)를 담당하는 **MLIR**입니다. Verum의 두 **프로덕션 실행 티어**는 Tier 0 VBC 인터프리터와 Tier 1 AOT 컴파일 네이티브 바이너리입니다. 실험적 JIT 모드(LLVM `ExecutionEngine` 기반 `CompilationMode::Jit` 및 MLIR `ExecutionEngine` 기반 `CompilationMode::MlirJit`)는 프로덕션 실행 파일 배포가 아니라 대화형 개발과 핫 리로드(hot-reload)를 위해 존재합니다.
+
+## 빠른 시작 {#quick-start}
+
+VBC에서 Tier 0 인터프리터와 Tier 1 LLVM 백엔드로 동일하게 로어링되는 순수 수치 루프를 실행해 보세요:
+
+```verum
+/// Pure numeric kernel lowered identically from VBC to Tier 0 interpreter and Tier 1 LLVM IR.
+fn horner(coeffs: &List<Int>, x: Int) -> Int {
+    let mut acc = 0;
+    for c in coeffs {
+        acc = acc * x + *c;
+    }
+    acc
+}
+
+fn main() {
+    // 2*x^2 + 3*x + 5 at x = 4 => 32 + 12 + 5 = 49
+    let coeffs = [2, 3, 5];
+    let y = horner(&coeffs, 4);
+    assert_eq(y, 49);
+    print(f"codegen horner(4) = {y}");
+}
+```
 
 ## LLVM 백엔드 {#llvm-backend}
 

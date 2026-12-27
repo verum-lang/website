@@ -27,6 +27,29 @@ It cannot establish a universal theorem from a finite set of indices, turn a
 bibliography citation into a proof, or circumvent Gödel's incompleteness
 theorems.
 
+## Quick start {#quick-start}
+
+Model the bounded fixed-point stability walk tracked across stages of the reflection tower:
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
+
 ## Command invocation
 
 ```bash

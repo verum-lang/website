@@ -4,7 +4,7 @@ title: Zeilenpolymorphie
 description: "Syntax offener Record-Typen, funktionale Record-Aktualisierungen und aktuelle Einschränkungen der Typprüfung."
 locale: "de"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/de/docs/language/row-polymorphism"
 ---
 
@@ -23,6 +23,40 @@ indem Sie `verum check` auf dem entsprechenden Ausschnitt dieser Seite ausführe
 Prüfen Sie die Statustabelle, bevor Sie sich für strukturelle Sicherheit auf
 offene Record-Typen verlassen.
 :::
+
+## Schnellstart {#quick-start}
+
+Nutzen Sie bereits heute eine schlanke Protokoll-Projektion, um jeden Record mit einem gemeinsamen Feld zu akzeptieren, während zeilenpolymorphe offene Records weiter reifen:
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## Die Idee {#the-idea}
 

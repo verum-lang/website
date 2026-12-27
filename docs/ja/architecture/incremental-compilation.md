@@ -4,13 +4,32 @@ title: "インクリメンタルコンパイル"
 description: "コンパイルキャッシュ、無効化境界、並列標準ライブラリ検査、およびプロファイリング。"
 locale: "ja"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "d054cb622f53bd4b"
+canonicalSha256: "8eb5fcf6603c4d82"
 slug: "/ja/docs/architecture/incremental-compilation"
 ---
 
 # インクリメンタルコンパイル {#incremental-compilation}
 
 Verum は、異なるコンパイルステージごとに複数のキャッシュを使用します。パース済みモジュール、コンパイル済みスクリプト、およびネイティブオブジェクトでは、それぞれ入力と有効条件が異なります。あるキャッシュでのヒットは、ビルドの残りの部分をスキップできることを意味しません。
+
+## クイックスタート {#quick-start}
+
+繰り返しのインクリメンタルな `verum check` / `verum build` 実行を通じて内容フィンガープリントが安定して保たれる、決定論的な純粋モジュールを実行します。
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
 
 ## キャッシュ境界 {#cache-boundaries}
 

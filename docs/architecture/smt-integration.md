@@ -22,6 +22,29 @@ trait. The adapter contract with the rest of the compiler is what is
 load-bearing, not any single external solver.
 :::
 
+## Quick start {#quick-start}
+
+Run an arithmetic theorem routed through Verum's SMT translator and discharged automatically alongside executable code:
+
+```verum
+/// Arithmetic obligation routed through Verum's SMT translator and verified automatically.
+theorem max_ge_both(a: Int, b: Int)
+    ensures (if a >= b { a } else { b }) >= a && (if a >= b { a } else { b }) >= b
+{
+    proof by auto
+}
+
+fn max_int(a: Int, b: Int) -> Int {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    let m = max_int(17, 42);
+    assert_eq(m, 42);
+    print(f"smt-integration max_int(17, 42) = {m}");
+}
+```
+
 ## Architecture
 
 ```mermaid

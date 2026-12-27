@@ -4,7 +4,7 @@ title: "증명 내보내기"
 description: "verum export에서 지원하는 내보내기 형식, 외부 증명 대상 거부, 출력 경로, 출처 사이드카 및 허용 요구사항."
 locale: "ko"
 canonicalId: "verification/proof-export"
-canonicalSha256: "1b137375358c5114"
+canonicalSha256: "7263f71faacc03ec"
 slug: "/ko/docs/verification/proof-export"
 ---
 
@@ -15,6 +15,28 @@ slug: "/ko/docs/verification/proof-export"
 :::warning{title="외부 증명 대상은 파일 I/O 전에 거부됩니다"}
 프로젝트 내보내기 기능은 아직 정확한 타입 지정 소스 명제를 외부 증명 보조기 렌더러까지 보존하지 못합니다. `axiom name : Prop`, `sorry`, `Admitted`, `postulate`, 또는 `$= ? $.`를 출력하는 것은 소스 명제를 입증하지 못하며, 소스 인용이나 출처 사이드카(provenance sidecar) 역시 누락된 변환을 복구할 수 없습니다. `lean`, `coq`, `dedukti`, `agda`, 또는 `metamath`를 요청하면 종료 코드 `106`(`FeatureNotImplemented`)으로 종료하며 사용자가 선택한 기존 출력을 건드리지 않고 그대로 둡니다.
 :::
+
+## 빠른 시작 {#quick-start}
+
+`verum proof-export`로 타입 지정 증명 IR 또는 인증서를 내보내기 전에 깔끔한 산술 정리를 로컬에서 검증하십시오:
+
+```verum
+/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+theorem shift_preserves_order(x: Int, y: Int, k: Int)
+    requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
+    ensures x + k <= y + k
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 10;
+    let y = 25;
+    let k = 7;
+    assert(x + k <= y + k);
+    print(f"proof-export verified: {x + k} <= {y + k}");
+}
+```
 
 ## 명령 개요 {#command-synopsis}
 

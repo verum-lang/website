@@ -4,7 +4,7 @@ title: Pembuatan Kode
 description: "Dokumentasi Verum: Pembuatan Kode."
 locale: "id"
 canonicalId: "architecture/codegen"
-canonicalSha256: "e1c0bd25612d8089"
+canonicalSha256: "9d0885da6e685d86"
 slug: "/id/docs/architecture/codegen"
 ---
 
@@ -19,6 +19,29 @@ Tingkat 1. Mode JIT eksperimental (`CompilationMode::Jit` melalui LLVM
 `ExecutionEngine` dan `CompilationMode::MlirJit` melalui MLIR
 `ExecutionEngine`) ada untuk pengembangan interaktif dan *hot-reload*,
 bukan untuk merilis executable produksi.
+
+## Mulai cepat {#quick-start}
+
+Jalankan perulangan numerik murni yang diturunkan secara identik dari VBC melalui interpreter Tingkat 0 dan backend LLVM Tingkat 1:
+
+```verum
+/// Pure numeric kernel lowered identically from VBC to Tier 0 interpreter and Tier 1 LLVM IR.
+fn horner(coeffs: &List<Int>, x: Int) -> Int {
+    let mut acc = 0;
+    for c in coeffs {
+        acc = acc * x + *c;
+    }
+    acc
+}
+
+fn main() {
+    // 2*x^2 + 3*x + 5 at x = 4 => 32 + 12 + 5 = 49
+    let coeffs = [2, 3, 5];
+    let y = horner(&coeffs, 4);
+    assert_eq(y, 49);
+    print(f"codegen horner(4) = {y}");
+}
+```
 
 ## Backend LLVM {#llvm-backend}
 

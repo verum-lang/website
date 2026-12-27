@@ -4,7 +4,7 @@ title: Вентилі коректності у валідації доведе�
 description: "Документація Verum: Вентилі коректності у валідації доведень."
 locale: "uk"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/uk/docs/verification/soundness-gates"
 ---
 
@@ -43,6 +43,31 @@ slug: "/uk/docs/verification/soundness-gates"
 відповідає цілі, яку він претендує закрити**.
 Синтаксична схожість не є доведенням математичної властивості;
 спільна форма за неправильного оператора не є рівністю.
+
+## Швидкий старт {#quick-start}
+
+Запустіть класифікатор варіантів із перевіркою контракту, який проходить вентилі коректності та нетривіальності Verum:
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## Каталог вентилів {#catalogue-of-gates}
 

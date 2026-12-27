@@ -4,7 +4,7 @@ title: 能力类型
 description: "使用 T with [Read, Write, ...] 实现类型安全的能力衰减。"
 locale: "zh"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/zh/docs/language/capability-types"
 ---
 
@@ -16,6 +16,34 @@ Verum 提供了两种互补的依赖注入与权限控制机制：
 - **能力（Capabilities）**（`Database with [Read]`）—— 允许函数对已持有的资源执行*什么*操作。
 
 能力类型在任何调用点之前，就在类型层面上收窄了某个类型的有效 API。一个 `Database with [Read]` **无法**调用 `.write(...)`——并非依赖运行时检查，而是因为方法解析根本不会查找该符号。
+
+## 快速开始 {#quick-start}
+
+现在即可使用 `context`、`using [...]` 和 `provide` 来表达显式的能力边界：
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## 三层能力机制对比 {#three-capability-layers-compared}
 

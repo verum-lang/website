@@ -4,7 +4,7 @@ title: Beweiskorpora
 description: Wie großskalige Beweiskorpora in Verum strukturiert sind — Aufbau, Stratifizierung, Statusverfolgung und Release-Gate-CI.
 locale: "de"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/de/docs/verification/proof-corpora"
 ---
 
@@ -21,6 +21,33 @@ sein Cog-Layout, die Art, wie Theoreme nach Vertrauen stratifiziert
 werden, die in der CI durchgesetzten Audit-Inventare sowie der
 Veröffentlichungsworkflow, der jede vertrauenswürdige Annahme und jedes
 Zertifikat wiederabspielbar hält.
+
+## Schnellstart {#quick-start}
+
+Führen Sie eine minimale stratifizierte Korpusdatei aus, die ein Basis-Lemma und ein abgeleitetes Theorem enthält, die gemeinsam verifiziert werden:
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## Was ein Beweiskorpus ist {#what-a-proof-corpus-is}
 

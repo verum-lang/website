@@ -4,13 +4,41 @@ title: "실행 환경 (θ+)"
 description: "메모리, 기능(capability), 오류 복구 및 동시성이 하나의 런타임 구조로 통합되는 방식을 구현 기준으로 정리한 Verum 런타임 내부 구조입니다."
 locale: "ko"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/ko/docs/architecture/execution-environment"
 ---
 
 # 통합 실행 환경 (θ+) {#unified-execution-environment-θ}
 
 `core.runtime.env.ExecutionEnv`는 명시적으로 생성된 실행 환경의 메모리 설정, 기능(capability) 바인딩, 복구 상태 및 태스크 식별 정보를 보관합니다. `ExecutionEnv.new()`는 독립 실행형 루트를 생성합니다. `core.runtime.run`은 동기 콜백에 새로운 루트를 `&mut ExecutionEnv`로 전달하며, 대여는 콜백 내부에 유지해야 합니다. `fork()`는 고유한 식별 정보와 부모 ID에 대한 링크를 가진 자식 환경을 생성합니다.
+
+## 빠른 시작 {#quick-start}
+
+명시적 컨텍스트 값을 제공하고 호출 경계를 넘어 이를 읽어, Verum의 실행 환경 의존성 모델이 실제로 동작하는 방식을 확인합니다:
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## 환경 필드 {#environment-fields}
 

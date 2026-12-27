@@ -4,7 +4,7 @@ title: Laufzeitstufen und Profile
 description: "Ausführungsmodi (Interpreter vs. AOT), CBGR-Sicherheitsstufen und die sechs Laufzeitprofile, nach denen die Standardbibliothek organisiert ist — mit Kennzeichnung dessen, was auf jeder Achse implementiert ist."
 locale: "de"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "fb15b98b6b60910a"
+canonicalSha256: "397d176ebe752b50"
 slug: "/de/docs/architecture/runtime-tiers"
 ---
 
@@ -21,6 +21,31 @@ werden häufig vermischt; diese Seite hält sie getrennt.
 
 Der Rest dieser Seite behandelt jede Achse der Reihe nach und beschreibt
 anschließend, wie sie zusammenwirken.
+
+## Schnellstart {#quick-start}
+
+Führen Sie denselben deterministischen numerischen Kernel auf Stufe 0 (`verum run --interp`) und Stufe 1 (`verum run --aot`) aus, um bitidentische Ergebnisse über die Laufzeitstufen hinweg zu bestätigen:
+
+```verum
+/// Deterministic workload that produces identical results on Tier 0 (`--interp`) and Tier 1 (`--aot`).
+fn dot_product(xs: &List<Int>, ys: &List<Int>) -> Int {
+    let mut acc = 0;
+    let mut i = 0;
+    while i < xs.len() && i < ys.len() {
+        acc = acc + xs[i] * ys[i];
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let a = [1, 2, 3, 4];
+    let b = [10, 20, 30, 40];
+    let dp = dot_product(&a, &b);
+    assert_eq(dp, 300);
+    print(f"runtime-tiers dot_product = {dp}");
+}
+```
 
 ## Achse 1 — Ausführungsmodus {#axis-1-execution-mode}
 

@@ -4,7 +4,7 @@ title: "Ottimizzazione delle prestazioni"
 description: "Documentazione di Verum: Ottimizzazione delle prestazioni."
 locale: "it"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/it/docs/verification/performance"
 ---
 
@@ -29,6 +29,26 @@ parte della superficie CLI distribuita.
 :::
 
 ---
+
+## Avvio rapido {#quick-start}
+
+Scomponi i controlli critici per la verifica in piccoli helper lineari, così che il solver dimostri rapidamente gli invarianti senza esplosioni non lineari:
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. Dove va il tempo di verifica {#1-where-verification-time-goes}
 

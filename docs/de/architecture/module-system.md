@@ -4,7 +4,7 @@ title: Modulsystem
 description: "Wie Loader, Registry, ID-Allokatoren, Schlüsselwortregeln und Methodenauflösung über Verum-Kompilierungen hinweg zusammenarbeiten."
 locale: "de"
 canonicalId: "architecture/module-system"
-canonicalSha256: "ee99ca772da501e1"
+canonicalSha256: "f628c4bfed65506e"
 slug: "/de/docs/architecture/module-system"
 ---
 
@@ -29,6 +29,39 @@ Die Verletzung einer der drei Invarianten erzeugt dieselbe Klasse von Symptomen:
 `Conflicting export: 'X' already exported from ModuleId(Y)`-Warnungen,
 bei denen derselbe Name und dieselbe Quelldatei zweimal unter
 verschiedenen IDs erscheinen.
+
+## Schnellstart {#quick-start}
+
+Binden Sie `core.collections.map.Map` explizit per `mount` ein und führen Sie einen eigenständigen Wortzähler aus, der über Verums kanonische Modul-Registry aufgelöst wird:
+
+```verum
+/// Explicit `mount` resolution against `core/` without hidden wildcard imports.
+mount core.collections.map.Map;
+
+fn count_words(words: &List<Text>) -> Map<Text, Int> {
+    let mut counts: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < words.len() {
+        let w = &words[i];
+        let prev: Int = match counts.get(w) {
+            Maybe.Some(n) => *n,
+            Maybe.None => 0,
+        };
+        let next: Int = prev + 1;
+        counts.insert(w.clone(), next);
+        i = i + 1;
+    }
+    counts
+}
+
+fn main() {
+    let words: List<Text> = ["cog", "mount", "cog"];
+    let counts = count_words(&words);
+    let key = "cog";
+    assert_eq(*counts.get(&key).unwrap(), 2);
+    print(f"module-system count(cog) = {*counts.get(&key).unwrap()}");
+}
+```
 
 ## Die drei Subsysteme {#the-three-subsystems}
 

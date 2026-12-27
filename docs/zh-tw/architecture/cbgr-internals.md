@@ -4,13 +4,37 @@ title: CBGR 內部實作
 description: "Verum 文件：CBGR 內部實作。"
 locale: "zh-tw"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/zh-tw/docs/architecture/cbgr-internals"
 ---
 
 # CBGR 內部實作 {#cbgr-internals}
 
 本頁涵蓋 CBGR（基於權能與世代的參考，Counter-Based Generation References）背後的執行期記憶體配置、驗證序列與編譯期升級分析。若要了解面向使用者的模型，請參閱[語言 → CBGR](/zh-tw/docs/language/cbgr)。
+
+## 快速開始 {#quick-start}
+
+跨越函式邊界傳遞受管共享借用（`&SlotCounter`）與可變借用（`&mut SlotCounter`），直接觀察 CBGR 參考語意：
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## 資料結構 {#data-structures}
 

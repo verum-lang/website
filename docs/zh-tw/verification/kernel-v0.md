@@ -5,7 +5,7 @@ description: "Verum 端的啟動規則描述、規則清單，以及稽核政策
 slug: "/zh-tw/docs/verification/kernel-v0"
 locale: "zh-tw"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0`——Verum 的啟動後設理論 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -15,6 +15,25 @@ canonicalSha256: "e7fce2c2b8d8a1f3"
 其架構目標是實現一個具備可驗證啟動鏈的可執行 Verum 檢查器。目前的註冊表插槽是一個 Rust 包裝器：它會呼叫直接檢查器，接著檢視規則清單與政策。要達成真正的自舉，還需要額外的實作以及編譯信任論證。
 
 關於分層的三規則階層架構，請參閱[可信核心](./trusted-kernel.md)。關於三核心差異測試——包含將 `kernel_v0` 作為第三個演算法插槽——請參閱[三核心架構](./two-kernel-architecture.md)。
+
+## 快速開始 {#quick-start}
+
+驗證一個在核心信任邊界下可乾淨通過檢查的最小保序引理：
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. 架構概觀 {#1-the-architectural-picture}
 

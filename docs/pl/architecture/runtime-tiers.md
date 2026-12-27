@@ -4,7 +4,7 @@ title: "Poziomy i profile środowiska uruchomieniowego"
 description: "Tryby wykonania (interpreter vs AOT), poziomy bezpieczeństwa CBGR oraz sześć profili środowiska uruchomieniowego organizujących bibliotekę standardową — z oznaczeniem tego, co zaimplementowano na każdej osi."
 locale: "pl"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "fb15b98b6b60910a"
+canonicalSha256: "397d176ebe752b50"
 slug: "/pl/docs/architecture/runtime-tiers"
 ---
 
@@ -21,6 +21,31 @@ Często bywają ze sobą mylone; ta strona utrzymuje je osobno.
 
 Dalsza część strony omawia każdą oś po kolei, a następnie opisuje,
 jak się one łączą.
+
+## Szybki start {#quick-start}
+
+Wykonaj to samo deterministyczne jądro numeryczne na Poziomie 0 (`verum run --interp`) oraz Poziomie 1 (`verum run --aot`), aby potwierdzić identyczne bitowo wyniki między poziomami wykonania:
+
+```verum
+/// Deterministic workload that produces identical results on Tier 0 (`--interp`) and Tier 1 (`--aot`).
+fn dot_product(xs: &List<Int>, ys: &List<Int>) -> Int {
+    let mut acc = 0;
+    let mut i = 0;
+    while i < xs.len() && i < ys.len() {
+        acc = acc + xs[i] * ys[i];
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let a = [1, 2, 3, 4];
+    let b = [10, 20, 30, 40];
+    let dp = dot_product(&a, &b);
+    assert_eq(dp, 300);
+    print(f"runtime-tiers dot_product = {dp}");
+}
+```
 
 ## Oś 1 — Tryb wykonania {#axis-1-execution-mode}
 

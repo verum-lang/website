@@ -4,7 +4,7 @@ title: Polimorfismo de linhas
 description: Sintaxe de tipos registro abertos, atualizações funcionais de registros e limitações atuais da verificação de tipos.
 locale: "pt-br"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/pt-br/docs/language/row-polymorphism"
 ---
 
@@ -22,6 +22,40 @@ Cada limitação na tabela abaixo pode ser reproduzida diretamente executando
 `verum check` no trecho correspondente desta página. Leia a tabela de
 status antes de depender de tipos registro abertos para segurança estrutural.
 :::
+
+## Início rápido {#quick-start}
+
+Use hoje uma projeção restrita por protocolo para aceitar qualquer registro que exponha um campo compartilhado enquanto os registros abertos com polimorfismo de linhas amadurecem:
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## A ideia {#the-idea}
 

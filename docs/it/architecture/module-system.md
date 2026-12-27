@@ -4,7 +4,7 @@ title: "Sistema dei moduli"
 description: "Come il loader, il registro, gli allocatori di ID, le regole sulle parole chiave e la risoluzione dei metodi cooperano nelle compilazioni di Verum."
 locale: "it"
 canonicalId: "architecture/module-system"
-canonicalSha256: "ee99ca772da501e1"
+canonicalSha256: "f628c4bfed65506e"
 slug: "/it/docs/architecture/module-system"
 ---
 
@@ -29,6 +29,39 @@ La violazione di una qualsiasi delle tre produce la stessa classe di sintomo:
 avvisi `Conflicting export: 'X' already exported from ModuleId(Y)`
 in cui lo stesso nome e lo stesso file sorgente compaiono due volte sotto
 ID differenti.
+
+## Avvio rapido {#quick-start}
+
+Monta esplicitamente `core.collections.map.Map` ed esegui un contatore di parole autonomo risolto tramite il registro canonico dei moduli di Verum:
+
+```verum
+/// Explicit `mount` resolution against `core/` without hidden wildcard imports.
+mount core.collections.map.Map;
+
+fn count_words(words: &List<Text>) -> Map<Text, Int> {
+    let mut counts: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < words.len() {
+        let w = &words[i];
+        let prev: Int = match counts.get(w) {
+            Maybe.Some(n) => *n,
+            Maybe.None => 0,
+        };
+        let next: Int = prev + 1;
+        counts.insert(w.clone(), next);
+        i = i + 1;
+    }
+    counts
+}
+
+fn main() {
+    let words: List<Text> = ["cog", "mount", "cog"];
+    let counts = count_words(&words);
+    let key = "cog";
+    assert_eq(*counts.get(&key).unwrap(), 2);
+    print(f"module-system count(cog) = {*counts.get(&key).unwrap()}");
+}
+```
 
 ## I tre sottosistemi {#the-three-subsystems}
 

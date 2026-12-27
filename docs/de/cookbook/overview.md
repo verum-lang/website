@@ -5,7 +5,7 @@ description: Aufgabenorientierte Rezepte – praxisnaher Code für typische Veru
 slug: "/de/docs/cookbook"
 locale: "de"
 canonicalId: "cookbook/overview"
-canonicalSha256: "d12c166baf7975a2"
+canonicalSha256: "35790df41e9c447a"
 ---
 
 # Kochbuch {#cookbook}
@@ -16,6 +16,30 @@ Projekt.
 
 Suchen Sie ausführlichere geführte Projekte? Siehe
 **[Tutorials](/de/docs/tutorials)**.
+
+## Schnellstart {#quick-start}
+
+Jedes Rezept im Kochbuch ist eigenständig und lässt sich direkt mit `verum run` ausführen:
+
+```verum
+/// Quick taste of the Verum Cookbook style: complete, self-contained, runnable `fn main()`.
+fn filter_above(values: &List<Int>, cutoff: Int) -> List<Int> {
+    let mut kept: List<Int> = List.new();
+    for v in values {
+        if *v > cutoff {
+            kept.push(*v);
+        }
+    }
+    kept
+}
+
+fn main() {
+    let readings = [12, 45, 8, 63, 29];
+    let high = filter_above(&readings, 25);
+    assert_eq(high.len(), 3);
+    print(f"cookbook-overview kept {high.len()} readings above 25");
+}
+```
 
 ## Daten einlesen {#getting-data-in}
 

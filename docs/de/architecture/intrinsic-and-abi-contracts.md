@@ -4,7 +4,7 @@ title: Intrinsic-, Value-Copy- & ABI-Verträge
 description: Compiler- und Laufzeitinvarianten für VBC-Intrinsic-Dispatch, zurückgegebene Referenzen, Value-Copying, FFI-Bytepuffer, Cross-Target-Lowering und beschränkte Stack-Traversierung.
 locale: "de"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "709debf5b0b80fb1"
+canonicalSha256: "44e952af6d32c4d2"
 slug: "/de/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -30,6 +30,27 @@ flowchart LR
 ```
 
 ---
+
+## Schnellstart {#quick-start}
+
+Überprüfen Sie ausgeliehene Feldlesevorgänge und explizites Wertkopieren über eine Record-Grenze hinweg in einem ausführbaren Snippet:
+
+```verum
+/// Value-copy and returned-reference discipline: reading through `&Record` never aliases a stale slot.
+type PacketHeader is { version: Int, length: Int };
+
+fn header_version(h: &PacketHeader) -> Int {
+    h.version
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2, length: 128 };
+    let copy_hdr = PacketHeader { version: hdr.version, length: hdr.length };
+    assert_eq(header_version(&hdr), 2);
+    assert_eq(copy_hdr.length, 128);
+    print(f"abi-contracts header v{header_version(&hdr)} len={copy_hdr.length}");
+}
+```
 
 ## 1. VBC-First-Intrinsic-Dispatch-Vertrag {#vbc-intrinsic-dispatch}
 

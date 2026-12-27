@@ -4,7 +4,7 @@ title: "Các hợp đồng Intrinsic, Sao chép giá trị & ABI"
 description: "Các bất biến của trình biên dịch và runtime chi phối điều phối intrinsic VBC, tham chiếu trả về, sao chép giá trị, bộ đệm byte FFI, hạ bậc liên đích và duyệt ngăn xếp hữu hạn."
 locale: "vi"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "709debf5b0b80fb1"
+canonicalSha256: "44e952af6d32c4d2"
 slug: "/vi/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -30,6 +30,27 @@ flowchart LR
 ```
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng các thao tác đọc trường mượn và sao chép giá trị tường minh qua ranh giới bản ghi trong một đoạn mã chạy được:
+
+```verum
+/// Value-copy and returned-reference discipline: reading through `&Record` never aliases a stale slot.
+type PacketHeader is { version: Int, length: Int };
+
+fn header_version(h: &PacketHeader) -> Int {
+    h.version
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2, length: 128 };
+    let copy_hdr = PacketHeader { version: hdr.version, length: hdr.length };
+    assert_eq(header_version(&hdr), 2);
+    assert_eq(copy_hdr.length, 128);
+    print(f"abi-contracts header v{header_version(&hdr)} len={copy_hdr.length}");
+}
+```
 
 ## 1. Hợp đồng Điều phối Intrinsic ưu tiên VBC {#vbc-intrinsic-dispatch}
 

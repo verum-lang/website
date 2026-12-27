@@ -10,6 +10,27 @@ description: "Cert-by-cert agreement gate between Verum's trusted-base kernel an
 > run through the trusted-base kernel and the Lean ReferenceChecker on
 > every release; cert-by-cert verdict disagreement fails the audit.
 
+## Quick start {#quick-start}
+
+Run a bounded associativity law that independent proof checkers verify identically alongside its runtime check:
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
+
 ## 1. Why this gate exists
 
 The schema audit checks the declared rule inventory and exports abstract

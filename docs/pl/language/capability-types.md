@@ -4,7 +4,7 @@ title: Typy uprawnień
 description: "Bezpieczne typowo osłabianie uprawnień za pomocą T with [Read, Write, ...]."
 locale: "pl"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/pl/docs/language/capability-types"
 ---
 
@@ -21,6 +21,34 @@ Typy uprawnień zawężają efektywne API typu na poziomie typów, zanim
 dojdzie do jakiegokolwiek wywołania. `Database with [Read]` **nie może**
 wywołać `.write(...)` — nie z powodu sprawdzenia w czasie wykonania, lecz
 dlatego, że rozwiązywanie metod odmawia odnalezienia tego symbolu.
+
+## Szybki start {#quick-start}
+
+Wyraź już dziś jawną granicę uprawnień za pomocą `context`, `using [...]` oraz `provide`:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## Porównanie trzech warstw uprawnień {#three-capability-layers-compared}
 

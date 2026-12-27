@@ -4,7 +4,7 @@ title: "Mạng định kiểu tinh chỉnh — V1–V10"
 description: "Cách ngăn xếp warp TLS 1.3 + QUIC + X.509 giải trừ mười nghĩa vụ kiểm chứng thông qua tầng SMT."
 locale: "vi"
 canonicalId: "verification/networking"
-canonicalSha256: "c7c9afbb8f281129"
+canonicalSha256: "8d45061e79befae8"
 slug: "/vi/docs/verification/networking"
 ---
 
@@ -24,6 +24,32 @@ ID kết nối, sổ kế toán chống khuếch đại, tính đơn điệu ng�
 các cận tham số truyền tải và xác thực chuỗi X.509. Bảng ma trận dưới đây
 nêu tên từng nghĩa vụ và liên kết tới tệp định lý của nó trong
 `vcs/specs/L2-standard/`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy kiểm tra chống khuếch đại QUIC bị chặn (RFC 9000 §8.1) kết hợp với một bất biến khuếch đại được kiểm chứng bằng SMT:
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
 
 ## Ma trận giải trừ {#discharge-matrix}
 

@@ -4,7 +4,7 @@ title: Конвейер компиляции
 description: Сквозные фазы VBC-ориентированного компилятора Verum — разбор напрямую в AST, метарегистрация, верификация, семантический анализ, понижение в VBC, мономорфизация, выполнение и компоновка.
 locale: "ru"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/ru/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,25 @@ slug: "/ru/docs/architecture/compilation-pipeline"
 в байткод VBC (байткод Verum), после чего VBC либо интерпретируется (Уровень 0), либо компилируется
 в нативный код через LLVM (Уровень 1). Оркестрация реализована в
 `verum_compiler::pipeline::CompilationPipeline`.
+
+## Быстрый старт {#quick-start}
+
+Скомпилируйте и выполните однофайловый модуль с типом-уточнением, чтобы все этапы конвейера — разбор, разрешение имён, проверка типов, верификация, понижение в VBC и выполнение — прошли сквозным образом:
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## Отладка по фазам {#debugging-by-phase}
 

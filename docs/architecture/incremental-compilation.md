@@ -11,6 +11,25 @@ a compiled script and a native object have different inputs and validity
 conditions. A hit in one cache does not establish that the rest of a build can
 be skipped.
 
+## Quick start {#quick-start}
+
+Run a deterministic pure module whose content fingerprint stays stable across repeated incremental `verum check` / `verum build` runs:
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
+
 ## Cache boundaries
 
 | Cache | Reused work | Scope |

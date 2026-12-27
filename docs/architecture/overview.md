@@ -27,6 +27,31 @@ plus a thin Layer 1.5 of shared protocol-type definitions to break what
 would otherwise be a circular dependency between the type system and
 the SMT backend.
 
+## Quick start {#quick-start}
+
+Run a short self-contained program that traverses the full compiler stack — lexer, parser, refinement type checker, CBGR borrow check, and VBC execution:
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
+
 ## Reading paths
 
 Depending on why you're here:

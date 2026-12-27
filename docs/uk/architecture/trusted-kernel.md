@@ -4,7 +4,7 @@ title: Межі довіри ядра
 description: "Автономний подвійний перевіряльник verum_proof (verum-native/1), міжпроцесна межа verum_source_proof, ширша інфраструктура CoreTerm у verum_kernel, а також точні гарантії відтворення сертифікатів, атестацій розв’язувачів і реєстрів аудиту."
 locale: "uk"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "3038a58a7633c7b3"
+canonicalSha256: "e42abb58ff1d5b4e"
 slug: "/uk/docs/architecture/trusted-kernel"
 ---
 
@@ -38,6 +38,25 @@ Verum відокремлює побудову доведень від їх пе�
 [`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs),
 [`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
 [`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
+
+## Швидкий старт {#quick-start}
+
+Запустіть замкнену арифметичну теорему, верифіковану без зовнішніх аксіом, разом із її виконуваною функцією `main`:
+
+```verum
+/// Closed kernel-checked arithmetic claim verified without external axioms.
+theorem zero_left_identity(n: Int)
+    ensures 0 + n == n
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 0 + 99;
+    assert_eq(v, 99);
+    print(f"trusted-kernel zero_left_identity ok: {v}");
+}
+```
 
 ## Де розташоване ядро {#where-the-kernel-sits}
 

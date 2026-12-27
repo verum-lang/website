@@ -4,7 +4,7 @@ title: "Motore di lint"
 description: "Come verum lint combina un motore di scansione testuale tollerante agli errori di parsing e un motore di passaggi AST basato su verum_fast_parser con regole dichiarative personalizzate e caching basato su digest per singolo file."
 locale: "it"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/it/docs/architecture/lint-engine"
 ---
 
@@ -33,6 +33,25 @@ I motori sono ortogonali — le regole di scansione testuale non hanno un AST, l
 non hanno una vista testuale. Ciascuno viene eseguito indipendentemente per ogni file e unisce
 le diagnostiche in un'unica lista di segnalazioni filtrata da
 `LintConfig::effective_level`.
+
+## Avvio rapido {#quick-start}
+
+Esegui una funzione compatta con raffinamento che supera sia il passaggio rapido di lint sintattico sia il passaggio semantico di lint sui raffinamenti e su CBGR:
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## Perché due motori {#why-two-engines}
 

@@ -4,7 +4,7 @@ title: "Kod Üretimi"
 description: "Verum belgeleri: Kod Üretimi."
 locale: "tr"
 canonicalId: "architecture/codegen"
-canonicalSha256: "e1c0bd25612d8089"
+canonicalSha256: "9d0885da6e685d86"
 slug: "/tr/docs/architecture/codegen"
 ---
 
@@ -20,6 +20,29 @@ dosyalardır. Deneysel JIT kipleri (LLVM `ExecutionEngine` aracılığıyla
 `CompilationMode::MlirJit`) üretim yürütülebilir dosyaları dağıtmak için
 değil, etkileşimli geliştirme ve sıcak yeniden yükleme (hot-reload)
 için bulunur.
+
+## Hızlı başlangıç {#quick-start}
+
+Katman 0 yorumlayıcısı ve Katman 1 LLVM arka ucu üzerinden VBC'den özdeş biçimde alçaltılan saf bir sayısal döngüyü çalıştırın:
+
+```verum
+/// Pure numeric kernel lowered identically from VBC to Tier 0 interpreter and Tier 1 LLVM IR.
+fn horner(coeffs: &List<Int>, x: Int) -> Int {
+    let mut acc = 0;
+    for c in coeffs {
+        acc = acc * x + *c;
+    }
+    acc
+}
+
+fn main() {
+    // 2*x^2 + 3*x + 5 at x = 4 => 32 + 12 + 5 = 49
+    let coeffs = [2, 3, 5];
+    let y = horner(&coeffs, 4);
+    assert_eq(y, 49);
+    print(f"codegen horner(4) = {y}");
+}
+```
 
 ## LLVM arka ucu {#llvm-backend}
 

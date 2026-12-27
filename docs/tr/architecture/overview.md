@@ -4,7 +4,7 @@ title: Mimariye Genel Bakış
 description: "Verum derleyicisinin katmanlı mimarisi — VBC (Verum bayt kodu) öncelikli yapı, yetenek yönlendirmeli SMT ve «katman» sözcüğünün birbirinden ayrı tutulan iki anlamı."
 locale: "tr"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/tr/docs/architecture/overview"
 ---
 
@@ -32,6 +32,31 @@ beş katman halinde düzenlenmiş 43 üyeli bir Rust çalışma alanıdır; buna
 olarak tür sistemi ile SMT arka ucu arasında döngüsel bir bağımlılık
 oluşmasını önlemek amacıyla paylaşılan protokol türü tanımlarından oluşan
 ince bir Katman 1.5 bulunur.
+
+## Hızlı başlangıç {#quick-start}
+
+Tam derleyici yığınından — sözlüksel çözümleyici, ayrıştırıcı, iyileştirme tür denetleyicisi, CBGR ödünç alma denetimi ve VBC yürütmesi — geçen kısa ve kendi kendine yeten bir programı çalıştırın:
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## Okuma yolları {#reading-paths}
 

@@ -4,7 +4,7 @@ title: "驗證管線"
 description: "SMT 驗證子系統 — 驗證條件產生 (VCGen)、路由、組合模式執行、證明擷取與重播邊界、快取，以及可信核心檢查 API。"
 locale: "zh-tw"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "4d1275285d1ade5a"
+canonicalSha256: "ad9adf5195814a3d"
 slug: "/zh-tw/docs/architecture/verification-pipeline"
 ---
 
@@ -27,6 +27,33 @@ router）將驗證義務派發給一個或多個求解器配接器；
 位元組碼）程式碼產生階段，作為層級提升（tier-promotion）與邊界消除提示。
 若需面向使用者的模型說明，請參閱**[漸進式驗證](/zh-tw/docs/verification/gradual-verification)**；
 若需求解器選擇原則，請參閱**[SMT 路由](/zh-tw/docs/verification/smt-routing)**。
+
+## 快速開始 {#quick-start}
+
+執行單一模組，端到端演練義務收集、SMT 編碼與定理消解：
+
+```verum
+/// Single-file target exercising obligation collection, SMT encoding, and proof checking.
+fn safe_sub_clamped(a: Int, b: Int) -> Int
+    requires a >= 0 && b >= 0 && a <= 1_000_000 && b <= 1_000_000
+    ensures result >= 0 && result <= a
+{
+    if a >= b { a - b } else { 0 }
+}
+
+theorem sub_clamped_zero_right(a: Int)
+    requires a >= 0 && a <= 1_000_000
+    ensures a - 0 == a
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(safe_sub_clamped(10, 3), 7);
+    assert_eq(safe_sub_clamped(3, 10), 0);
+    print(f"verification-pipeline safe_sub_clamped(10, 3) = {safe_sub_clamped(10, 3)}");
+}
+```
 
 ## 子階段概覽 {#sub-phase-overview}
 

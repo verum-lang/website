@@ -4,7 +4,7 @@ title: 框架公理
 description: "将外部数学结论假定为带明确归属的可信公理，并通过 verum audit --framework-axioms 枚举由此形成的可信边界。"
 locale: "zh"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "d4fe2fee9909b66d"
+canonicalSha256: "4d582285f7824894"
 slug: "/zh/docs/verification/framework-axioms"
 ---
 
@@ -14,6 +14,33 @@ slug: "/zh/docs/verification/framework-axioms"
 > 同时保持可信边界**绝对显式**——证明所依赖的每一项外部结论
 > 都会以其名称和引文形式出现在 `verum audit --framework-axioms` 与
 > `verum audit --coord` 中。
+
+## 快速开始 {#quick-start}
+
+将领域假设显式保留在 `requires` 子句中，而非将其隐藏为未经检查的公理：
+
+```verum
+/// Explicit assumption hygiene: keep every hypothesis visible in `requires` rather than hidden.
+theorem guarded_increment(n: Int, cap: Int)
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures n + 1 <= cap
+{
+    proof by auto
+}
+
+fn step_up(n: Int, cap: Int) -> Int
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures result <= cap
+{
+    n + 1
+}
+
+fn main() {
+    let next = step_up(4, 10);
+    assert_eq(next, 5);
+    print(f"framework-axioms explicit guard ok: {next}");
+}
+```
 
 ## 为何存在框架公理 {#why-framework-axioms-exist}
 

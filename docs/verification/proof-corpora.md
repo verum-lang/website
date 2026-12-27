@@ -17,6 +17,33 @@ layout, the way it stratifies theorems by trust, the audit inventories
 enforced in CI, and the publication workflow that keeps every trusted
 assumption and certificate replayable.
 
+## Quick start {#quick-start}
+
+Run a minimal stratified corpus file containing a base lemma and a derived theorem verified together:
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
+
 ## What a proof corpus is
 
 A proof corpus is an external project — a cog in Verum's package

@@ -4,7 +4,7 @@ title: "내장 함수, 값 복사 및 ABI 계약"
 description: "VBC 내장 함수 디스패치, 반환 참조, 값 복사, FFI 바이트 버퍼, 크로스 타깃 로어링 및 유계 스택 순회를 규율하는 컴파일러와 런타임 불변식입니다."
 locale: "ko"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "709debf5b0b80fb1"
+canonicalSha256: "44e952af6d32c4d2"
 slug: "/ko/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -30,6 +30,27 @@ flowchart LR
 ```
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+실행 가능한 코드 조각으로 레코드 경계를 넘는 대여 필드 읽기와 명시적 값 복사를 검증해 봅니다:
+
+```verum
+/// Value-copy and returned-reference discipline: reading through `&Record` never aliases a stale slot.
+type PacketHeader is { version: Int, length: Int };
+
+fn header_version(h: &PacketHeader) -> Int {
+    h.version
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2, length: 128 };
+    let copy_hdr = PacketHeader { version: hdr.version, length: hdr.length };
+    assert_eq(header_version(&hdr), 2);
+    assert_eq(copy_hdr.length, 128);
+    print(f"abi-contracts header v{header_version(&hdr)} len={copy_hdr.length}");
+}
+```
 
 ## 1. VBC 우선 내장 함수 디스패치 계약 {#vbc-intrinsic-dispatch}
 

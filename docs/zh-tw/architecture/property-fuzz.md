@@ -4,13 +4,38 @@ title: "屬性模糊測試"
 description: "基於變異與生成的屬性模糊測試，涵蓋標準測試組種子清單。每次迭代挑選一個種子、抽樣 1 至 3 個元素的變異鏈並套用，接著將變異體送入預設核心登錄庫（Slot A / B / C）執行。任何不一致會自動縮減至最小失敗案例；取樣偏差則透過各變異、各種子與鏈長分佈的覆蓋率檢測呈現。"
 locale: "zh-tw"
 canonicalId: "architecture/property-fuzz"
-canonicalSha256: "ce2a212453b5b456"
+canonicalSha256: "2cc10259523cf037"
 slug: "/zh-tw/docs/architecture/property-fuzz"
 ---
 
 # 屬性模糊測試 {#property-fuzz}
 
 > 狀態：承載關鍵驗證的 CI 閘門。每次釋出執行 500 次模糊測試迭代。出現不一致時會自動縮減為最小失敗案例以供排查；閘門通過時，覆蓋率檢測會揭露任何取樣偏差。
+
+## 快速開始 {#quick-start}
+
+執行一個具有代表性的決定性代數對合性質（`reverse(reverse(xs)) == xs`），展現 Verum 的屬性測試與模糊測試不變量：
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
 
 ## 1. 為何存在此閘門 {#1-why-this-gate-exists}
 

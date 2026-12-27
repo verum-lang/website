@@ -5,7 +5,7 @@ description: "Direkte und NbE-Beweisprüfung, ein manifestgestützter Policy-Wra
 slug: "/de/docs/verification/two-kernel-architecture"
 locale: "de"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # Differentielle Kernel-Verifikation {#differential-kernel-verification}
@@ -15,6 +15,24 @@ Zertifikat aus. Der direkte Prüfer und der NbE-Prüfer verwenden unterschiedlic
 Algorithmen. Der Slot `kernel_v0` umschließt den direkten Prüfer mit zusätzlichen
 Manifest- und Metatheorie-Policy-Prüfungen. Diese Unterscheidung bestimmt, welche
 Arten gemeinsamer Fehler ein Vergleich aufdecken kann.
+
+## Schnellstart {#quick-start}
+
+Verifizieren Sie eine geschlossene arithmetische Identität, die sowohl Verums Substitutionsprüfer als auch der NbE-Prüfer identisch validieren:
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. Warum mehrere Kernel? {#1-why-multiple-kernels}
 

@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Documentation Verum : Audits de cohérence des coordonnées et de solidité des cadres."
 locale: "fr"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/fr/docs/verification/coord-consistency-audit"
 ---
 
@@ -27,6 +27,28 @@ enregistré ; l’audit des cadres échoue sur les erreurs d’analyse (les
 fichiers `.vr` inanalysables ne sont jamais ignorés silencieusement) et
 rapporte les classifications d’axiomes sans échouer sur les espaces
 réservés.
+
+## Démarrage rapide {#quick-start}
+
+Vérifiez un invariant transitif d’ordre de rang représentatif des propriétés de cohérence contrôlées par `verum audit --coord-consistency` :
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

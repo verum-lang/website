@@ -4,7 +4,7 @@ title: "Réglage des performances"
 description: "Documentation Verum : Réglage des performances."
 locale: "fr"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/fr/docs/verification/performance"
 ---
 
@@ -29,6 +29,26 @@ partie de la surface CLI livrée.
 :::
 
 ---
+
+## Démarrage rapide {#quick-start}
+
+Factorisez les contrôles critiques pour la vérification dans de petites fonctions auxiliaires linéaires afin que le solveur prouve rapidement les invariants sans explosion non linéaire :
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. Où passe le temps de vérification {#1-where-verification-time-goes}
 

@@ -4,7 +4,7 @@ title: "속성 기반 퍼징"
 description: "표준 배터리 시드 목록을 대상으로 한 변이 기반 + 생성형 속성 퍼징(property fuzz)입니다. 각 반복마다 시드를 선택하고, 1~3개 요소로 구성된 변이 체인을 샘플링해 적용한 뒤, 변이체를 기본 커널 레지스트리(Slot A / B / C)에 통과시킵니다. 불일치는 최소 실패 사례로 자동 축소(auto-shrink)되며, 샘플링 편향은 변이별, 시드별, 체인 길이 분포 커버리지 계측을 통해 관측할 수 있습니다."
 locale: "ko"
 canonicalId: "architecture/property-fuzz"
-canonicalSha256: "ce2a212453b5b456"
+canonicalSha256: "2cc10259523cf037"
 slug: "/ko/docs/architecture/property-fuzz"
 ---
 
@@ -13,6 +13,31 @@ slug: "/ko/docs/architecture/property-fuzz"
 > 상태: 핵심 CI 게이트. 매 릴리스마다 500회 퍼징 반복을 실행합니다.
 > 불일치는 분류(triage)를 위해 최소 실패 사례로 자동 축소되며, 게이트가
 > 통과할 때 커버리지 계측이 샘플링 편향을 드러냅니다.
+
+## 빠른 시작 {#quick-start}
+
+Verum의 속성 기반 테스트 및 퍼징 불변식을 대표하는 결정론적 대수 대합(involution) 속성(`reverse(reverse(xs)) == xs`)을 실행해 봅니다:
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
 
 ## 1. 이 게이트가 존재하는 이유 {#1-why-this-gate-exists}
 

@@ -4,7 +4,7 @@ title: 信頼カーネル
 description: "Verum ドキュメント：信頼カーネル。"
 locale: "ja"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "c6c410d9e8b1c620"
+canonicalSha256: "514b4d7fe1ab9c35"
 slug: "/ja/docs/verification/trusted-kernel"
 ---
 
@@ -21,6 +21,33 @@ Verum は、同じクレート内に小さな証明項チェッカーと、よ�
 [アーキテクチャ境界](../architecture/trusted-kernel.md)では、これらをより広範な `CoreTerm` 計算体系および SMT アテステーションと区別しています。[知識システムプロファイル](./knowledge-systems.md)では、Noesis における再現可能な受容と利用について説明しています。
 
 ---
+
+## クイックスタート {#quick-start}
+
+有界中点の補題とそれに対応する実行可能関数を、証明義務パイプラインに通して実行します。
+
+```verum
+/// Minimal checked lemma exercising the kernel-verifiable proof obligation pipeline.
+lemma midpoint_in_bounds(lo: Int, hi: Int)
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures lo + (hi - lo) / 2 >= lo && lo + (hi - lo) / 2 <= hi
+{
+    proof by auto
+}
+
+fn midpoint(lo: Int, hi: Int) -> Int
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures result >= lo && result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    let m = midpoint(10, 30);
+    assert_eq(m, 20);
+    print(f"trusted-kernel midpoint(10, 30) = {m}");
+}
+```
 
 ## 1. なぜ LCF なのか、そしてなぜこれほど小さいのか {#1-why-lcf-and-why-so-small}
 

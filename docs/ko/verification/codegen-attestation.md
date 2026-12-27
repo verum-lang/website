@@ -5,7 +5,7 @@ description: "여섯 가지 코드 생성 패스에 대한 패스별 커널 해�
 slug: "/ko/docs/verification/codegen-attestation"
 locale: "ko"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "e1e06dba32295387"
+canonicalSha256: "19a3d23f01eaab0d"
 ---
 
 # 코드 생성 증명(Attestation) — CompCert 스타일의 검증된 컴파일 {#codegen-attestation-compcert-style-verified-compilation}
@@ -27,6 +27,30 @@ canonicalSha256: "e1e06dba32295387"
 
 이 페이지에서는 여섯 가지 패스 식별자, 네 가지 증명 상태, `PassAttestation`
 레코드와 JSON 스키마, 그리고 감사 게이트를 문서화합니다.
+
+## 빠른 시작 {#quick-start}
+
+Verum의 표준 코드 생성 패스 전반에 걸쳐 기록되는 패스별 증명 상태를 모델링합니다:
+
+```verum
+/// Model the pass attestation status checked across Verum's canonical codegen passes.
+type AttestationStatus is Verified | Skipped | Deferred | Failed(Text);
+
+type PassRecord is {
+    pass_name: Text,
+    status: AttestationStatus,
+};
+
+fn is_green(rec: &PassRecord) -> Bool {
+    rec.status is AttestationStatus.Verified
+}
+
+fn main() {
+    let rec = PassRecord { pass_name: "vbc_lower", status: AttestationStatus.Verified };
+    assert(is_green(&rec));
+    print(f"codegen-attestation {rec.pass_name}: verified");
+}
+```
 
 ## 1. 여섯 가지 표준 코드 생성 패스 {#1-the-six-canonical-codegen-passes}
 

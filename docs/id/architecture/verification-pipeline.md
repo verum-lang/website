@@ -4,7 +4,7 @@ title: Alur Verifikasi
 description: "Subsistem verifikasi SMT — VCGen, perutean, portofolio, ekstraksi bukti dan batas pemutaran ulang, caching, serta API pemeriksaan kernel tepercaya."
 locale: "id"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "4d1275285d1ade5a"
+canonicalSha256: "ad9adf5195814a3d"
 slug: "/id/docs/architecture/verification-pipeline"
 ---
 
@@ -31,6 +31,33 @@ Hasil dari keduanya mengalir ke kodegen VBC Fase 5 sebagai petunjuk promosi
 tingkat dan eliminasi batas. Untuk model yang berhadapan dengan pengguna, lihat
 **[Verifikasi bertahap](/id/docs/verification/gradual-verification)**;
 untuk kebijakan pemilihan solver, lihat **[Perutean SMT](/id/docs/verification/smt-routing)**.
+
+## Mulai cepat {#quick-start}
+
+Jalankan satu modul yang melatih pengumpulan kewajiban, pengodean SMT, dan pelunasan teorema secara menyeluruh:
+
+```verum
+/// Single-file target exercising obligation collection, SMT encoding, and proof checking.
+fn safe_sub_clamped(a: Int, b: Int) -> Int
+    requires a >= 0 && b >= 0 && a <= 1_000_000 && b <= 1_000_000
+    ensures result >= 0 && result <= a
+{
+    if a >= b { a - b } else { 0 }
+}
+
+theorem sub_clamped_zero_right(a: Int)
+    requires a >= 0 && a <= 1_000_000
+    ensures a - 0 == a
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(safe_sub_clamped(10, 3), 7);
+    assert_eq(safe_sub_clamped(3, 10), 0);
+    print(f"verification-pipeline safe_sub_clamped(10, 3) = {safe_sub_clamped(10, 3)}");
+}
+```
 
 ## Ikhtisar subfase {#sub-phase-overview}
 

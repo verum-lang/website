@@ -18,6 +18,28 @@ This page documents:
 - The difference between **total** and **partial** patterns.
 - Pattern combinators (`&`, `|`).
 
+## Quick start {#quick-start}
+
+Run a total sum-type classifier today to model custom pattern views cleanly in executable Verum:
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
+
 ## A first example
 
 The idiomatic F# "even numbers" pattern:

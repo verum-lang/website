@@ -4,7 +4,7 @@ title: Leistungsoptimierung
 description: "Verum-Dokumentation: Leistungsoptimierung."
 locale: "de"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/de/docs/verification/performance"
 ---
 
@@ -29,6 +29,26 @@ Teil der ausgelieferten CLI-Oberfläche.
 :::
 
 ---
+
+## Schnellstart {#quick-start}
+
+Lagern Sie verifikationskritische Prüfungen in kleine lineare Hilfsfunktionen aus, damit der Solver Invarianten schnell und ohne nichtlineare Explosion beweist:
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. Wohin die Verifikationszeit fließt {#1-where-verification-time-goes}
 

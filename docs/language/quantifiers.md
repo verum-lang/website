@@ -12,6 +12,33 @@ Verum has **first-class quantifier expressions** — `forall` and
 statements. They are **not** runtime primitives; the compiler lowers
 them to SMT terms for the verifier.
 
+## Quick start {#quick-start}
+
+Combine a universally quantified integer theorem with a bounded collection predicate in one runnable module:
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
+
 ## The three binding forms
 
 ```ebnf

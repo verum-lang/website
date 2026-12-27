@@ -4,7 +4,7 @@ title: "Tổng quan kiến trúc"
 description: "Kiến trúc phân tầng của trình biên dịch Verum — ưu tiên VBC, SMT định tuyến theo năng lực và phân biệt rõ hai nghĩa của từ \"tầng\"."
 locale: "vi"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/vi/docs/architecture/overview"
 ---
 
@@ -13,6 +13,31 @@ slug: "/vi/docs/architecture/overview"
 Verum là một trình biên dịch **ưu tiên VBC** (mã byte Verum): mọi chương trình đều được hạ cấp (lower) xuống VBC, và VBC thực thi qua **hai tầng thực thi chính thức (production)** — **trình thông dịch VBC Tầng 0** hoặc **mã gốc LLVM AOT Tầng 1**. Một đường dẫn **MLIR AOT** đồng hành sẽ biên dịch trước (ahead-of-time) các hạt nhân `@device(gpu)` thành mã nhị phân GPU được nhúng trong tệp thực thi cuối cùng. Các điểm vào JIT thử nghiệm (`execute_llvm_jit` và `run_mlir_jit` trong `verum_compiler::pipeline`, được đặt sau cổng `CompilationMode::Jit` và `CompilationMode::MlirJit`) tồn tại để phục vụ phát triển tương tác và tải lại nóng (hot-reload), nhưng JIT không phải là một tầng thực thi chính thức.
 
 **"Tầng" (Tier) mang hai nghĩa khác nhau trong cơ sở mã này, và nhầm lẫn giữa chúng là lỗi đọc hiểu phổ biến nhất trên trang này.** Các tầng thực thi gồm Tầng 0 (trình thông dịch VBC) và Tầng 1 (trình biên dịch gốc LLVM AOT). Các tầng CBGR (tham chiếu thế hệ dựa trên quyền năng) là ba loại tham chiếu — `&T` (được kiểm tra lúc chạy), `&checked T` và `&unsafe T` (không có chi phí kiểm tra giải tham chiếu dưới AOT) — và chúng chính là những gì `CbgrTier::Tier0/1/2` trong `verum_vbc` đặt tên. Trình biên dịch là một không gian làm việc Rust gồm 43 thành viên được tổ chức thành năm tầng, cộng thêm một Tầng 1.5 mỏng chứa các định nghĩa kiểu giao thức dùng chung nhằm phá vỡ sự phụ thuộc vòng lẽ ra sẽ xảy ra giữa hệ thống kiểu và backend SMT.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một chương trình ngắn gọn độc lập đi qua toàn bộ ngăn xếp trình biên dịch — bộ phân tích từ vựng, bộ phân tích cú pháp, bộ kiểm tra kiểu tinh chỉnh, kiểm tra mượn CBGR và thực thi VBC:
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## Lộ trình đọc {#reading-paths}
 

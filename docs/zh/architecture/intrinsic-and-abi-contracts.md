@@ -4,7 +4,7 @@ title: "内建函数、值复制与 ABI 契约"
 description: "约束 VBC 内建函数分发、返回引用、值复制、FFI 字节缓冲区、跨目标降级以及有界栈遍历的编译器与运行时不变量。"
 locale: "zh"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "709debf5b0b80fb1"
+canonicalSha256: "44e952af6d32c4d2"
 slug: "/zh/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -30,6 +30,27 @@ flowchart LR
 ```
 
 ---
+
+## 快速上手 {#quick-start}
+
+通过一个可运行的代码片段验证跨记录边界的借用字段读取与显式值复制：
+
+```verum
+/// Value-copy and returned-reference discipline: reading through `&Record` never aliases a stale slot.
+type PacketHeader is { version: Int, length: Int };
+
+fn header_version(h: &PacketHeader) -> Int {
+    h.version
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2, length: 128 };
+    let copy_hdr = PacketHeader { version: hdr.version, length: hdr.length };
+    assert_eq(header_version(&hdr), 2);
+    assert_eq(copy_hdr.length, 128);
+    print(f"abi-contracts header v{header_version(&hdr)} len={copy_hdr.length}");
+}
+```
 
 ## 1. VBC 优先的内建函数分发契约 {#vbc-intrinsic-dispatch}
 

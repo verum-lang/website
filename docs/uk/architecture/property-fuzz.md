@@ -4,7 +4,7 @@ title: Фазинг властивостей
 description: "Мутаційний та генеративний фазинг властивостей над канонічним набором початкових сертифікатів. Кожна ітерація обирає початковий сертифікат, формує ланцюжок із 1–3 мутацій, застосовує його та проганяє мутант через стандартний реєстр ядер (Слот A / B / C). Розбіжності автоматично стискаються до мінімального випадку відмови; зміщення вибірки відстежується через інструментацію покриття за мутаціями, початковими сертифікатами та розподілом довжин ланцюжків."
 locale: "uk"
 canonicalId: "architecture/property-fuzz"
-canonicalSha256: "ce2a212453b5b456"
+canonicalSha256: "2cc10259523cf037"
 slug: "/uk/docs/architecture/property-fuzz"
 ---
 
@@ -14,6 +14,31 @@ slug: "/uk/docs/architecture/property-fuzz"
 > випуску. Розбіжності автоматично стискаються до мінімального випадку
 > відмови для розбору; інструментація покриття виявляє зміщення вибірки,
 > коли вентиль проходить.
+
+## Швидкий старт {#quick-start}
+
+Запустіть детерміновану алгебраїчну властивість інволюції (`reverse(reverse(xs)) == xs`), типову для інваріантів тестування властивостей і фазингу в Verum:
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
 
 ## 1. Навіщо існує цей вентиль {#1-why-this-gate-exists}
 

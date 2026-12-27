@@ -4,7 +4,7 @@ title: Конвеєр компіляції
 description: Наскрізні фази компілятора Verum з архітектурою VBC-first — парсинг безпосередньо в AST, реєстрація метаданих, верифікація, семантичний аналіз, зниження до VBC, мономорфізація, виконання та компонування.
 locale: "uk"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/uk/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,25 @@ slug: "/uk/docs/architecture/compilation-pipeline"
 знижується до байткоду VBC, після чого VBC або інтерпретується (Рівень 0),
 або компілюється в машинний код через LLVM (Рівень 1). Оркестрація
 міститься у `verum_compiler::pipeline::CompilationPipeline`.
+
+## Швидкий старт {#quick-start}
+
+Скомпілюйте та виконайте однофайловий модуль із типом уточнення, щоб кожен етап конвеєра — парсинг, розв'язання, перевірка типів, верифікація, зниження до VBC та виконання — відпрацював наскрізно:
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## Відлагодження за фазами {#debugging-by-phase}
 

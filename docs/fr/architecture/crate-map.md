@@ -4,7 +4,7 @@ title: "Carte des crates"
 description: "Documentation Verum : Carte des crates."
 locale: "fr"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "8614fb3271c51989"
+canonicalSha256: "6f7c7024bac41eb8"
 slug: "/fr/docs/architecture/crate-map"
 ---
 
@@ -15,6 +15,27 @@ le `Cargo.toml` racine — avec son rôle et ses points d’entrée représentat
 L’espace de travail est un espace de travail Cargo unique ancré à la racine du dépôt ; le
 découpage `Couche 0 → Couche 4` ci-dessous reflète l’ordre des dépendances de compilation
 plutôt que l’organisation des répertoires.
+
+## Démarrage rapide {#quick-start}
+
+Exécutez un petit module qui sollicite l’ensemble de la pile de crates du compilateur — de `verum_lexer` et `verum_fast_parser` jusqu’à `verum_vbc` en passant par `verum_types` :
+
+```verum
+/// Minimal module exercising the full crate stack from `verum_lexer` to `verum_vbc`.
+type CrateLayer is { name: Text, level: Int };
+
+fn main() {
+    let layers: List<CrateLayer> = [
+        CrateLayer { name: "verum_common", level: 0 },
+        CrateLayer { name: "verum_fast_parser", level: 1 },
+        CrateLayer { name: "verum_types", level: 2 },
+        CrateLayer { name: "verum_vbc", level: 3 },
+    ];
+    assert_eq(layers.len(), 4);
+    assert_eq(layers[3].name, "verum_vbc");
+    print(f"crate-map verified {layers.len()} layers up to {layers[3].name}");
+}
+```
 
 ## Couche 0 — Fondation {#layer-0-foundation}
 

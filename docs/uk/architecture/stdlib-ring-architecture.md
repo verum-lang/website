@@ -4,7 +4,7 @@ title: Кільцева архітектура стандартної біблі
 description: "Дев’ятикільцева ациклічна архітектура залежностей core/ у Verum, когезійні кільця, профілі середовища виконання та попередньо скомпільований архів .vbca."
 locale: "uk"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "1f8cb63cbc315c92"
+canonicalSha256: "cd0ac3e04f7a3c11"
 slug: "/uk/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -36,6 +36,33 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 ```
 
 ---
+
+## Швидкий старт {#quick-start}
+
+Поєднайте примітиви Кільця 0 та колекції/текст Кільця 1 із попередньо скомпільованого архіву `core/` в одному виконуваному скрипті:
+
+```verum
+/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+mount core.collections.list.List;
+
+fn join_csv(items: &List<Text>) -> Text {
+    let mut out = Text.new();
+    let mut i = 0;
+    while i < items.len() {
+        if i > 0 { out.push_str(","); }
+        out.push_str(&items[i]);
+        i = i + 1;
+    }
+    out
+}
+
+fn main() {
+    let rings: List<Text> = ["base", "collections", "text"];
+    let csv = join_csv(&rings);
+    assert_eq(csv, "base,collections,text");
+    print(f"stdlib-rings csv = {csv}");
+}
+```
 
 ## 1. Чому єдина багатошарова бібліотека `core/` {#single-layered-core}
 

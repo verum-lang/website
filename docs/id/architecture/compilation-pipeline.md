@@ -4,7 +4,7 @@ title: "Pipeline Kompilasi"
 description: "Fase menyeluruh dari kompilator Verum yang mengutamakan VBC (VBC-first) — penguraian langsung ke AST, registrasi meta, verifikasi, analisis semantik, penurunan VBC, monomorfisasi, eksekusi, dan penautan."
 locale: "id"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/id/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,25 @@ Kompilator memiliki **arsitektur yang mengutamakan VBC (VBC-first)**: setiap pro
 ke bytecode Verum (VBC), dan VBC tersebut diinterpretasikan (Tingkat 0) atau dikompilasi
 menjadi kode native melalui LLVM (Tingkat 1). Orkestrasi berada di
 `verum_compiler::pipeline::CompilationPipeline`.
+
+## Mulai cepat {#quick-start}
+
+Kompilasi dan eksekusi modul berkas tunggal dengan tipe penyempurnaan sehingga setiap tahap pipeline — penguraian, resolusi, pemeriksaan tipe, verifikasi, penurunan VBC, dan eksekusi — berjalan dari ujung ke ujung:
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## Debugging berdasarkan fase {#debugging-by-phase}
 

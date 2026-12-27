@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum 문서: 좌표 일관성 및 프레임워크 건전성 감사."
 locale: "ko"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/ko/docs/verification/coord-consistency-audit"
 ---
 
@@ -23,6 +23,28 @@ slug: "/ko/docs/verification/coord-consistency-audit"
 파싱 오류가 있으면 실패하고(파싱 불가능한 `.vr` 파일은 절대 조용히
 건너뛰지 않음) 자리 표시자에 대해서는 실패하지 않고 공리 분류 결과를
 보고합니다.
+
+## 빠른 시작 {#quick-start}
+
+`verum audit --coord-consistency`가 검사하는 일관성 속성을 대표하는 추이적 순위 정렬 불변식을 검증합니다:
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

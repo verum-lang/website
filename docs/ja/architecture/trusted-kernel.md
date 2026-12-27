@@ -4,7 +4,7 @@ title: "カーネル信頼境界"
 description: "スタンドアロンな verum_proof デュアルチェッカ（verum-native/1）、verum_source_proof アウトオブプロセス境界、より広範な verum_kernel CoreTerm インフラストラクチャ、および証明書リプレイ、ソルバ証明、監査レジストリの厳密な保証。"
 locale: "ja"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "3038a58a7633c7b3"
+canonicalSha256: "e42abb58ff1d5b4e"
 slug: "/ja/docs/architecture/trusted-kernel"
 ---
 
@@ -35,6 +35,25 @@ Verum は証明の構築と証明の検査を分離しています。
 [`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs),
 [`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
 [`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
+
+## クイックスタート {#quick-start}
+
+外部公理なしで検証される閉じた算術定理と、実行可能な `main` を合わせて実行します。
+
+```verum
+/// Closed kernel-checked arithmetic claim verified without external axioms.
+theorem zero_left_identity(n: Int)
+    ensures 0 + n == n
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 0 + 99;
+    assert_eq(v, 99);
+    print(f"trusted-kernel zero_left_identity ok: {v}");
+}
+```
 
 ## カーネルの位置づけ {#where-the-kernel-sits}
 

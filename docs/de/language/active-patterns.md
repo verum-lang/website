@@ -4,7 +4,7 @@ title: Aktive Muster
 description: "Benutzerdefinierte Muster im F#-Stil — total, partiell und parametrisiert."
 locale: "de"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/de/docs/language/active-patterns"
 ---
 
@@ -18,6 +18,28 @@ Diese Seite dokumentiert:
 - Wie man eines in `match`-Zweigen **verwendet**.
 - Den Unterschied zwischen **totalen** und **partiellen** Mustern.
 - Muster-Kombinatoren (`&`, `|`).
+
+## Schnellstart {#quick-start}
+
+Führen Sie noch heute einen totalen Summentyp-Klassifikator aus, um benutzerdefinierte Mustersichten sauber in ausführbarem Verum zu modellieren:
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## Ein erstes Beispiel {#a-first-example}
 

@@ -4,7 +4,7 @@ title: 검증 파이프라인
 description: "SMT 검증 서브시스템 — VCGen, 라우팅, 포트폴리오, 증명 추출 및 리플레이 경계, 캐싱, 신뢰 커널 검사 API."
 locale: "ko"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "4d1275285d1ade5a"
+canonicalSha256: "ad9adf5195814a3d"
 slug: "/ko/docs/architecture/verification-pipeline"
 ---
 
@@ -31,6 +31,33 @@ slug: "/ko/docs/architecture/verification-pipeline"
 참조 티어 승격 및 경계 검사 제거 힌트로 활용됩니다. 사용자 관점의 모델은
 **[점진적 검증](/ko/docs/verification/gradual-verification)**을, 솔버 선택
 정책은 **[SMT 라우팅](/ko/docs/verification/smt-routing)**을 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+의무 수집, SMT 인코딩, 정리 해소를 처음부터 끝까지 실행하는 단일 모듈을 실행해 보십시오:
+
+```verum
+/// Single-file target exercising obligation collection, SMT encoding, and proof checking.
+fn safe_sub_clamped(a: Int, b: Int) -> Int
+    requires a >= 0 && b >= 0 && a <= 1_000_000 && b <= 1_000_000
+    ensures result >= 0 && result <= a
+{
+    if a >= b { a - b } else { 0 }
+}
+
+theorem sub_clamped_zero_right(a: Int)
+    requires a >= 0 && a <= 1_000_000
+    ensures a - 0 == a
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(safe_sub_clamped(10, 3), 7);
+    assert_eq(safe_sub_clamped(3, 10), 0);
+    print(f"verification-pipeline safe_sub_clamped(10, 3) = {safe_sub_clamped(10, 3)}");
+}
+```
 
 ## 하위 단계 개요 {#sub-phase-overview}
 

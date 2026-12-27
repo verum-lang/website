@@ -4,7 +4,7 @@ title: "Tinh chỉnh hiệu năng"
 description: "Tài liệu Verum: Tinh chỉnh hiệu năng."
 locale: "vi"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/vi/docs/verification/performance"
 ---
 
@@ -28,6 +28,26 @@ bề mặt CLI chính thức đi kèm.
 :::
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Tách các phép kiểm tra quan trọng cho việc kiểm chứng thành các hàm trợ giúp tuyến tính nhỏ gọn để bộ giải chứng minh bất biến nhanh chóng mà không bị bùng nổ phi tuyến:
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. Thời gian kiểm chứng tiêu tốn ở đâu {#1-where-verification-time-goes}
 

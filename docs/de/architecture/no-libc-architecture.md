@@ -4,7 +4,7 @@ title: "Ohne libc — tragende Architekturinvariante"
 description: "Regel auf Quellebene gegen C/C++-Zwischenschichten über alle Stufen hinweg, strikter Verzicht auf libc für erzeugte AOT-Programme, Anforderungen an eine portable Host-CLI, verbleibende Prüfungen und Artefaktverifikation."
 locale: "de"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/de/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/de/docs/architecture/no-libc-architecture"
 gegen C/C++-Zwischenschichten über alle Stufen hinweg und ein strikter
 Verzicht auf libc-Abhängigkeiten für erzeugte AOT-Programme. Für die Host-CLI
 gelten eigene Anforderungen an Betriebssystemkompatibilität und Paketierung.**
+
+## Schnellstart {#quick-start}
+
+Führen Sie eine reine Verum-Byteverarbeitung aus, die direkt über VBC-Intrinsics abgesenkt wird — ganz ohne selbst verfasste C/C++-Shims oder libc-Aufrufe:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## Grenze auf Quellebene (alle Stufen) {#source-level-boundary-all-tiers}
 

@@ -4,7 +4,7 @@ title: "Движок линтинга"
 description: "Как verum lint объединяет устойчивый к ошибкам разбора движок текстового сканирования и движок проходов по AST на базе verum_fast_parser с декларативными пользовательскими правилами и кэшированием по дайджестам файлов."
 locale: "ru"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/ru/docs/architecture/lint-engine"
 ---
 
@@ -33,6 +33,25 @@ slug: "/ru/docs/architecture/lint-engine"
 нет строкового представления. Каждый запускается независимо для файла и объединяет
 диагностику в единый список замечаний, фильтруемый с помощью
 `LintConfig::effective_level`.
+
+## Быстрый старт {#quick-start}
+
+Запустите компактную функцию с типами-уточнениями, которая проходит как быстрый синтаксический проход линтинга, так и семантический проход линтинга уточнений/CBGR:
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## Почему два движка {#why-two-engines}
 

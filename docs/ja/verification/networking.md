@@ -4,7 +4,7 @@ title: "篩型によるネットワーキング — V1–V10"
 description: "warp の TLS 1.3 + QUIC + X.509 スタックが SMT レイヤーを通じて 10 個の検証義務をどのように解消するか。"
 locale: "ja"
 canonicalId: "verification/networking"
-canonicalSha256: "c7c9afbb8f281129"
+canonicalSha256: "8d45061e79befae8"
 slug: "/ja/docs/verification/networking"
 ---
 
@@ -13,6 +13,32 @@ slug: "/ja/docs/verification/networking"
 純粋 Verum 製の TLS 1.3 + QUIC + X.509 スタック（コードネーム **warp**）は、その設計上成り立つことが要求される **10 個**の検証義務を備えています。各義務は SMT レイヤーによってコンパイル時に検証される `theorem` 宣言として定式化されており、動的なアサーションだけに頼るのではなくランタイムテストを補完します。
 
 10 個の義務は、スタックが周囲のネットワークに対して維持しなければならないプロトコル正当性コントラクトに由来します。すなわち、TLS 1.3 キースケジュールラベルの相違性、KeyUpdate 世代の単調性、QUIC ACK 範囲の不変条件、パケット番号の単調性、輻輳制御ウィンドウの境界、接続 ID の上限、アンチアンプリフィケーション記帳、AEAD シーケンスの狭義単調性、トランスポートパラメータ境界、および X.509 チェーン検証です。以下のマトリクスでは、各義務の名称と `vcs/specs/L2-standard/` 内の定理ファイルへのリンクを示しています。
+
+## クイックスタート {#quick-start}
+
+SMT で検証されたアンプリフィケーション不変条件と組み合わせた、有界な QUIC アンチアンプリフィケーション検査（RFC 9000 §8.1）を実行してみましょう。
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
 
 ## 解消マトリクス {#discharge-matrix}
 

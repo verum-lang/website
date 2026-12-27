@@ -4,13 +4,41 @@ title: "Môi trường thực thi (θ+)"
 description: "Cách bộ nhớ, quyền năng, khôi phục lỗi và đồng thời hợp nhất trong một cấu trúc runtime duy nhất — nội bộ runtime của Verum, được tài liệu hóa đối chiếu với phần cài đặt."
 locale: "vi"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/vi/docs/architecture/execution-environment"
 ---
 
 # Môi trường thực thi hợp nhất (θ+) {#unified-execution-environment-θ}
 
 `core.runtime.env.ExecutionEnv` lưu giữ các thiết lập bộ nhớ, ràng buộc quyền năng, trạng thái khôi phục và định danh tác vụ của một môi trường thực thi được tạo tường minh. `ExecutionEnv.new()` tạo một gốc độc lập. `core.runtime.run` cung cấp một gốc mới cho một hàm gọi lại đồng bộ dưới dạng `&mut ExecutionEnv`. Hãy giữ tham chiếu mượn ở bên trong hàm gọi lại. `fork()` tạo một nhánh con có định danh riêng và liên kết tới ID cha.
+
+## Bắt đầu nhanh {#quick-start}
+
+Cung cấp một giá trị ngữ cảnh tường minh và đọc nó qua ranh giới lời gọi để thấy mô hình phụ thuộc môi trường thực thi của Verum hoạt động:
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## Các trường của môi trường {#environment-fields}
 

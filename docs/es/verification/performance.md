@@ -4,7 +4,7 @@ title: Ajuste de rendimiento
 description: "Documentación de Verum: Ajuste de rendimiento."
 locale: "es"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/es/docs/verification/performance"
 ---
 
@@ -19,6 +19,26 @@ Cada indicador mencionado en esta página —`--profile`, `--profile-obligation`
 :::
 
 ---
+
+## Inicio rápido {#quick-start}
+
+Factorice las comprobaciones críticas para la verificación en pequeños auxiliares lineales para que el solucionador demuestre los invariantes rápidamente sin explosión no lineal:
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. Dónde se consume el tiempo de verificación {#1-where-verification-time-goes}
 

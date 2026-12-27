@@ -4,7 +4,7 @@ title: "Noyau de confiance"
 description: "Documentation Verum : Noyau de confiance."
 locale: "fr"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "c6c410d9e8b1c620"
+canonicalSha256: "514b4d7fe1ab9c35"
 slug: "/fr/docs/verification/trusted-kernel"
 ---
 
@@ -29,6 +29,33 @@ La [frontière architecturale](../architecture/trusted-kernel.md) distingue ces
 et l’utilisation reproductibles dans Noesis.
 
 ---
+
+## Démarrage rapide {#quick-start}
+
+Exécutez un lemme de point milieu borné et la fonction exécutable correspondante à travers le pipeline d’obligations de preuve :
+
+```verum
+/// Minimal checked lemma exercising the kernel-verifiable proof obligation pipeline.
+lemma midpoint_in_bounds(lo: Int, hi: Int)
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures lo + (hi - lo) / 2 >= lo && lo + (hi - lo) / 2 <= hi
+{
+    proof by auto
+}
+
+fn midpoint(lo: Int, hi: Int) -> Int
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures result >= lo && result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    let m = midpoint(10, 30);
+    assert_eq(m, 20);
+    print(f"trusted-kernel midpoint(10, 30) = {m}");
+}
+```
 
 ## 1. Pourquoi LCF, et pourquoi si petit {#1-why-lcf-and-why-so-small}
 

@@ -5,7 +5,7 @@ description: "verum_kernel crate 中的每个模块、其功能、承担的信�
 slug: "/zh/docs/verification/kernel-module-map"
 locale: "zh"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "6916bfc2844a01e8"
+canonicalSha256: "14cec9ce1659390d"
 ---
 
 # 内核模块映射 {#kernel-module-map}
@@ -15,6 +15,28 @@ canonicalSha256: "6916bfc2844a01e8"
 关于分层架构概览，请参阅[可信内核](./trusted-kernel.md)。关于使用这些模块的审计门控，请参阅[审计协议](../architecture-types/audit-protocol.md)。
 
 ---
+
+## 快速开始 {#quick-start}
+
+对 Verum 不可约核心内核与差分审计层之间的分层信任边界进行分类：
+
+```verum
+/// Model Verum's layered trust boundary: minimal core kernel vs differential audit layer.
+type TrustLayer is CoreKernel | DifferentialAudit;
+
+fn layer_name(layer: &TrustLayer) -> Text {
+    match layer {
+        TrustLayer.CoreKernel => "Layer A (irreducible core)",
+        TrustLayer.DifferentialAudit => "Layer B (differential audit)",
+    }
+}
+
+fn main() {
+    let a = TrustLayer.CoreKernel;
+    assert_eq(layer_name(&a), "Layer A (irreducible core)");
+    print(f"kernel-module-map: {layer_name(&a)}");
+}
+```
 
 ## 在 Verum 中检查类型上下文 {#inspecting-a-typing-context-in-verum}
 

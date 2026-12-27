@@ -4,7 +4,7 @@ title: "Профіль верифікації для систем знань"
 description: "Відтворюваний профіль термів доведення та явний контракт інтеграції для Noesis та інших систем, що керують теоріями, припущеннями й свідченнями верифікації."
 locale: "uk"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/uk/docs/verification/knowledge-systems"
 ---
 
@@ -17,6 +17,30 @@ slug: "/uk/docs/verification/knowledge-systems"
 Доступні портативний нативний перевіряч і елаборатор вихідного коду з урахуванням областей видимості.
 Noesis інтегрує їх через обмежені робочі процеси (workers); збережені прапорці успіху ніколи
 не замінюють відтворення (реплей) точного артефакту.
+
+## Швидкий старт {#quick-start}
+
+Змоделюйте структурований звіт `Accepted` / `Rejected`, що повертається під час валідації замкнутого твердження терма доведення:
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## Мінімальний профіль термів доведення {#the-minimal-proof-term-profile}
 

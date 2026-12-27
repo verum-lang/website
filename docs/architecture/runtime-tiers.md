@@ -18,6 +18,31 @@ often conflated; this page keeps them separate.
 The remainder of the page treats each axis in turn and then
 describes how they combine.
 
+## Quick start {#quick-start}
+
+Execute the same deterministic numeric kernel on Tier 0 (`verum run --interp`) and Tier 1 (`verum run --aot`) to confirm bit-identical results across runtime tiers:
+
+```verum
+/// Deterministic workload that produces identical results on Tier 0 (`--interp`) and Tier 1 (`--aot`).
+fn dot_product(xs: &List<Int>, ys: &List<Int>) -> Int {
+    let mut acc = 0;
+    let mut i = 0;
+    while i < xs.len() && i < ys.len() {
+        acc = acc + xs[i] * ys[i];
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let a = [1, 2, 3, 4];
+    let b = [10, 20, 30, 40];
+    let dp = dot_product(&a, &b);
+    assert_eq(dp, 300);
+    print(f"runtime-tiers dot_product = {dp}");
+}
+```
+
 ## Axis 1 — Execution mode
 
 Verum offers VBC interpretation and ahead-of-time native compilation.

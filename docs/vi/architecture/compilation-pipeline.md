@@ -4,7 +4,7 @@ title: "Quy trình biên dịch"
 description: "Các pha từ đầu đến cuối của trình biên dịch ưu tiên VBC trong Verum — phân tích cú pháp trực tiếp thành AST, đăng ký meta, kiểm chứng, phân tích ngữ nghĩa, hạ bậc VBC, đơn hình hóa, thực thi và liên kết."
 locale: "vi"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/vi/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,25 @@ Trình biên dịch có **kiến trúc ưu tiên VBC** (VBC — mã byte Verum):
 mọi chương trình đều được hạ bậc xuống mã byte VBC, và VBC được thông
 dịch (Tầng 0) hoặc biên dịch thành mã máy gốc thông qua LLVM (Tầng 1).
 Việc điều phối nằm trong `verum_compiler::pipeline::CompilationPipeline`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Biên dịch và thực thi một mô-đun đơn tệp với kiểu tinh chỉnh để mọi giai đoạn của đường ống — phân tích cú pháp, phân giải, kiểm tra kiểu, kiểm chứng, hạ bậc VBC và thực thi — chạy thông suốt từ đầu đến cuối:
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## Gỡ lỗi theo pha {#debugging-by-phase}
 

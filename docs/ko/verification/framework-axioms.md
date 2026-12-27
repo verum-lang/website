@@ -4,7 +4,7 @@ title: 프레임워크 공리
 description: "외부 수학 결과를 신뢰 공리로 가정하고 명시적 출처를 부여하며, verum audit --framework-axioms를 통해 생성되는 신뢰 경계를 나열하는 방법을 설명합니다."
 locale: "ko"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "d4fe2fee9909b66d"
+canonicalSha256: "4d582285f7824894"
 slug: "/ko/docs/verification/framework-axioms"
 ---
 
@@ -14,6 +14,33 @@ slug: "/ko/docs/verification/framework-axioms"
 > **완전히 명시적으로** 유지하면서 이러한 결과를 공리로 가정할 수 있습니다.
 > 증명이 의존하는 모든 외부 결과는 `verum audit --framework-axioms`와
 > `verum audit --coord`에 이름과 인용과 함께 표시됩니다.
+
+## 빠른 시작 {#quick-start}
+
+도메인 가정을 검사되지 않은 공리로 숨기지 말고 `requires` 절에 명시적으로 드러내십시오:
+
+```verum
+/// Explicit assumption hygiene: keep every hypothesis visible in `requires` rather than hidden.
+theorem guarded_increment(n: Int, cap: Int)
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures n + 1 <= cap
+{
+    proof by auto
+}
+
+fn step_up(n: Int, cap: Int) -> Int
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures result <= cap
+{
+    n + 1
+}
+
+fn main() {
+    let next = step_up(4, 10);
+    assert_eq(next, 5);
+    print(f"framework-axioms explicit guard ok: {next}");
+}
+```
 
 ## 프레임워크 공리가 존재하는 이유 {#why-framework-axioms-exist}
 

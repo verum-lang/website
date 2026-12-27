@@ -5,7 +5,7 @@ description: "針對六個程式碼產生通道（pass）的逐通道核心消�
 slug: "/zh-tw/docs/verification/codegen-attestation"
 locale: "zh-tw"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "e1e06dba32295387"
+canonicalSha256: "19a3d23f01eaab0d"
 ---
 
 # 程式碼產生認證 — CompCert 風格的已驗證編譯 {#codegen-attestation-compcert-style-verified-compilation}
@@ -15,6 +15,30 @@ canonicalSha256: "e1e06dba32295387"
 這項紀律借鏡自 **CompCert**（Leroy 2009），其為每個編譯器階段附加**模擬定理（simulation theorems）**，以證明各階段皆保留可觀測行為。Verum 位於 `verum_kernel::codegen_attestation` 的認證清單記錄了每個通道的不變量、證明義務與消解狀態，讓各通道能個別地從已承認的 IOU 推進至具引用依據的框架證明或核心消解證明。
 
 本頁說明六個通道識別碼、四種認證狀態、`PassAttestation` 記錄與 JSON 綱要，以及稽核閘門。
+
+## 快速開始 {#quick-start}
+
+模擬跨越 Verum 正規程式碼產生通道所記錄的逐通道認證狀態：
+
+```verum
+/// Model the pass attestation status checked across Verum's canonical codegen passes.
+type AttestationStatus is Verified | Skipped | Deferred | Failed(Text);
+
+type PassRecord is {
+    pass_name: Text,
+    status: AttestationStatus,
+};
+
+fn is_green(rec: &PassRecord) -> Bool {
+    rec.status is AttestationStatus.Verified
+}
+
+fn main() {
+    let rec = PassRecord { pass_name: "vbc_lower", status: AttestationStatus.Verified };
+    assert(is_green(&rec));
+    print(f"codegen-attestation {rec.pass_name}: verified");
+}
+```
 
 ## 1. 六個正規程式碼產生通道 {#1-the-six-canonical-codegen-passes}
 

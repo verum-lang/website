@@ -4,7 +4,7 @@ title: Yetki Türleri
 description: "T with [Read, Write, ...] ile tür güvenli yetki daraltma."
 locale: "tr"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/tr/docs/language/capability-types"
 ---
 
@@ -21,6 +21,34 @@ Yetki türleri, herhangi bir çağrı noktasından önce tür düzeyinde bir tü
 etkin API'sini daraltır. Bir `Database with [Read]` değeri `.write(...)`
 çağrısı **yapamaz** — bir çalışma zamanı denetimi nedeniyle değil, yöntem
 çözümlemesinin sembolü bulmayı reddetmesi nedeniyle.
+
+## Hızlı başlangıç {#quick-start}
+
+`context`, `using [...]` ve `provide` kullanarak bugün açık bir yetki sınırı ifade edin:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## Üç yetki katmanının karşılaştırması {#three-capability-layers-compared}
 

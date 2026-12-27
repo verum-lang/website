@@ -5,7 +5,7 @@ description: "Ogni modulo del crate verum_kernel, cosa fa, quale fiducia comport
 slug: "/it/docs/verification/kernel-module-map"
 locale: "it"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "6916bfc2844a01e8"
+canonicalSha256: "14cec9ce1659390d"
 ---
 
 # Mappa dei moduli del kernel {#kernel-module-map}
@@ -22,6 +22,28 @@ utilizzano questi moduli si veda
 [Protocollo di audit](../architecture-types/audit-protocol.md).
 
 ---
+
+## Avvio rapido {#quick-start}
+
+Classifica il confine di fiducia a livelli di Verum tra il nucleo irriducibile del kernel e il livello di audit differenziale:
+
+```verum
+/// Model Verum's layered trust boundary: minimal core kernel vs differential audit layer.
+type TrustLayer is CoreKernel | DifferentialAudit;
+
+fn layer_name(layer: &TrustLayer) -> Text {
+    match layer {
+        TrustLayer.CoreKernel => "Layer A (irreducible core)",
+        TrustLayer.DifferentialAudit => "Layer B (differential audit)",
+    }
+}
+
+fn main() {
+    let a = TrustLayer.CoreKernel;
+    assert_eq(layer_name(&a), "Layer A (irreducible core)");
+    print(f"kernel-module-map: {layer_name(&a)}");
+}
+```
 
 ## Ispezionare un contesto di tipizzazione in Verum {#inspecting-a-typing-context-in-verum}
 

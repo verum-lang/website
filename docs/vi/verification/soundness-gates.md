@@ -4,7 +4,7 @@ title: "Các cổng an toàn trong xác thực chứng minh"
 description: "Tài liệu Verum: Các cổng an toàn trong xác thực chứng minh."
 locale: "vi"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/vi/docs/verification/soundness-gates"
 ---
 
@@ -42,6 +42,31 @@ không bao giờ thúc đẩy trạng thái từ một hạng tử chứng minh 
 tương ứng về mặt cấu trúc với mục tiêu mà nó tuyên bố giải phóng**.
 Sự tương đồng cú pháp không phải là chứng minh cho thuộc tính toán học;
 hình dạng giống nhau dưới một toán tử sai không phải là đẳng thức.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một bộ phân loại biến thể có kiểm tra hợp đồng đáp ứng đầy đủ các cổng an toàn và cổng không rỗng của Verum:
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## Danh mục các cổng {#catalogue-of-gates}
 

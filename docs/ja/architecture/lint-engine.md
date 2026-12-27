@@ -4,7 +4,7 @@ title: Lint エンジン
 description: verum lint が、構文エラーに強いテキストスキャンエンジンと verum_fast_parser による AST パスエンジンを、宣言的なカスタムルールおよびファイルごとのダイジェストキャッシュとどのように組み合わせているかを解説します。
 locale: "ja"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/ja/docs/architecture/lint-engine"
 ---
 
@@ -18,6 +18,25 @@ slug: "/ja/docs/architecture/lint-engine"
    ロスレスな赤緑構文木（`verum_parser` / `verum_syntax`）は IDE/LSP 専用（`verum_lsp`）であり、`verum lint` やコンパイラパイプラインでは使用されません。
 
 これら 2 つのエンジンは直交しています — テキストスキャンルールは AST を持たず、AST ルールは文字列ビューを持ちません。各エンジンはファイルごとに独立して実行され、診断結果を `LintConfig::effective_level` でフィルタリングされた単一の問題リストへと統合します。
+
+## クイックスタート {#quick-start}
+
+高速な構文 lint パスと意味的な篩型 / CBGR lint パスの両方を通過する、簡潔な篩型付き関数を実行します。
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## なぜ 2 つのエンジンなのか {#why-two-engines}
 

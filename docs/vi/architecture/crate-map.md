@@ -4,13 +4,34 @@ title: "Bản đồ các crate"
 description: "Tài liệu Verum: Bản đồ các crate."
 locale: "vi"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "8614fb3271c51989"
+canonicalSha256: "6f7c7024bac41eb8"
 slug: "/vi/docs/architecture/crate-map"
 ---
 
 # Bản đồ các crate {#crate-map}
 
 Mọi crate trong không gian làm việc (workspace) của trình biên dịch Verum — tất cả 43 thành viên được khai báo trong tệp `Cargo.toml` gốc — cùng vai trò và các điểm vào tiêu biểu của chúng. Không gian làm việc này là một Cargo workspace duy nhất đặt tại thư mục gốc của kho lưu trữ; cách phân chia `Tầng 0 → Tầng 4` bên dưới phản ánh thứ tự phụ thuộc khi dựng (build dependency order) thay vì bố cục thư mục.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một mô-đun nhỏ vận hành toàn bộ ngăn xếp crate của trình biên dịch — từ `verum_lexer` và `verum_fast_parser` qua `verum_types` tới `verum_vbc`:
+
+```verum
+/// Minimal module exercising the full crate stack from `verum_lexer` to `verum_vbc`.
+type CrateLayer is { name: Text, level: Int };
+
+fn main() {
+    let layers: List<CrateLayer> = [
+        CrateLayer { name: "verum_common", level: 0 },
+        CrateLayer { name: "verum_fast_parser", level: 1 },
+        CrateLayer { name: "verum_types", level: 2 },
+        CrateLayer { name: "verum_vbc", level: 3 },
+    ];
+    assert_eq(layers.len(), 4);
+    assert_eq(layers[3].name, "verum_vbc");
+    print(f"crate-map verified {layers.len()} layers up to {layers[3].name}");
+}
+```
 
 ## Tầng 0 — Nền tảng {#layer-0-foundation}
 

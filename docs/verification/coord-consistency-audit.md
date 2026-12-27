@@ -20,6 +20,28 @@ rows; the framework audit fails on parse errors (unparseable `.vr` files are
 never silently skipped) and reports axiom classifications without failing on
 placeholders.
 
+## Quick start {#quick-start}
+
+Verify a transitive rank-ordering invariant representative of the consistency properties checked by `verum audit --coord-consistency`:
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
+
 ## `verum audit --framework-soundness`
 
 Walks every `axiom` declaration in the project and classifies its proposition

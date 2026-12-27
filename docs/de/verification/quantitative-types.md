@@ -4,7 +4,7 @@ title: Quantitative Typen (Atkey-QTT)
 description: "Verum-Dokumentation: Quantitative Typen (Atkey-QTT)."
 locale: "de"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "5d7386af3a4932ce"
+canonicalSha256: "aef9c8c16581ef6c"
 slug: "/de/docs/verification/quantitative-types"
 ---
 
@@ -18,6 +18,27 @@ slug: "/de/docs/verification/quantitative-types"
 
 
 ---
+
+## Schnellstart {#quick-start}
+
+Modellieren Sie die einmalige Verbrauchs-Eigentümerschaft von Ressourcen, indem Sie einen Wert in eine verbrauchende Funktion übergeben, die einen neuen Beleg zurückgibt:
+
+```verum
+/// Linear-style single-consumption token: consuming `Ticket` yields a receipt once.
+type Ticket is { id: Int };
+type Receipt is { ticket_id: Int };
+
+fn redeem(ticket: Ticket) -> Receipt {
+    Receipt { ticket_id: ticket.id }
+}
+
+fn main() {
+    let t = Ticket { id: 701 };
+    let r = redeem(t);
+    assert_eq(r.ticket_id, 701);
+    print(f"quantitative token redeemed: receipt #{r.ticket_id}");
+}
+```
 
 ## 1. Die drei Quantitäten {#1-the-three-quantities}
 

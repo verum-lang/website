@@ -4,7 +4,7 @@ title: Axiomes de cadre
 description: "Postuler des résultats mathématiques externes en tant qu'axiomes de confiance avec attribution explicite, et énumérer la frontière de confiance résultante via verum audit --framework-axioms."
 locale: "fr"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "d4fe2fee9909b66d"
+canonicalSha256: "4d582285f7824894"
 slug: "/fr/docs/verification/framework-axioms"
 ---
 
@@ -15,6 +15,33 @@ slug: "/fr/docs/verification/framework-axioms"
 > **absolument explicite** — chaque résultat externe sur lequel repose une preuve
 > apparaît par son nom et sa citation dans `verum audit --framework-axioms` et
 > `verum audit --coord`.
+
+## Démarrage rapide {#quick-start}
+
+Gardez les hypothèses de domaine explicites dans les clauses `requires` plutôt que de les dissimuler sous forme d’axiomes non vérifiés :
+
+```verum
+/// Explicit assumption hygiene: keep every hypothesis visible in `requires` rather than hidden.
+theorem guarded_increment(n: Int, cap: Int)
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures n + 1 <= cap
+{
+    proof by auto
+}
+
+fn step_up(n: Int, cap: Int) -> Int
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures result <= cap
+{
+    n + 1
+}
+
+fn main() {
+    let next = step_up(4, 10);
+    assert_eq(next, 5);
+    print(f"framework-axioms explicit guard ok: {next}");
+}
+```
 
 ## Pourquoi les axiomes de cadre existent {#why-framework-axioms-exist}
 

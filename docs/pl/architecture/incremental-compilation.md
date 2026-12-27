@@ -4,7 +4,7 @@ title: "Kompilacja przyrostowa"
 description: "Pamięci podręczne kompilacji, granice unieważniania, równoległe sprawdzanie biblioteki standardowej oraz profilowanie."
 locale: "pl"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "d054cb622f53bd4b"
+canonicalSha256: "8eb5fcf6603c4d82"
 slug: "/pl/docs/architecture/incremental-compilation"
 ---
 
@@ -14,6 +14,25 @@ Verum wykorzystuje kilka pamięci podręcznych na różnych etapach kompilacji.
 Sparsowany moduł, skompilowany skrypt i natywny obiekt mają różne dane
 wejściowe oraz warunki ważności. Trafienie w jednej pamięci podręcznej nie
 oznacza, że pozostałą część budowania można pominąć.
+
+## Szybki start {#quick-start}
+
+Uruchom deterministyczny czysty moduł, którego odcisk palca zawartości pozostaje stabilny przy kolejnych przyrostowych uruchomieniach `verum check` / `verum build`:
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
 
 ## Granice pamięci podręcznych {#cache-boundaries}
 

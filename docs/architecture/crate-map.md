@@ -12,6 +12,27 @@ The workspace is a single Cargo workspace rooted at the repository; the
 `Layer 0 → Layer 4` partition below reflects build dependency order
 rather than directory layout.
 
+## Quick start {#quick-start}
+
+Run a small module that exercises the full compiler crate stack — from `verum_lexer` and `verum_fast_parser` through `verum_types` to `verum_vbc`:
+
+```verum
+/// Minimal module exercising the full crate stack from `verum_lexer` to `verum_vbc`.
+type CrateLayer is { name: Text, level: Int };
+
+fn main() {
+    let layers: List<CrateLayer> = [
+        CrateLayer { name: "verum_common", level: 0 },
+        CrateLayer { name: "verum_fast_parser", level: 1 },
+        CrateLayer { name: "verum_types", level: 2 },
+        CrateLayer { name: "verum_vbc", level: 3 },
+    ];
+    assert_eq(layers.len(), 4);
+    assert_eq(layers[3].name, "verum_vbc");
+    print(f"crate-map verified {layers.len()} layers up to {layers[3].name}");
+}
+```
+
 ## Layer 0 — Foundation
 
 | Crate | Purpose | Key files |

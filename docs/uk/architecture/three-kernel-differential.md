@@ -4,7 +4,7 @@ title: Диференціальна перевірка трьох ядер
 description: "Шлюз N-стороннього узгодження над канонічною батареєю з 24 сертифікатів: Слот A (двонаправлена перевірка proof_checker + WHNF), Слот B (proof_checker_nbe, нормалізація через обчислення), Слот C (маніфестний верифікатор kernel_v0). Два алгоритми перевірки термів та обгортка політики прямого перевіряльника порівнюються посертифікатно; розбіжність провалює аудит."
 locale: "uk"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/uk/docs/architecture/three-kernel-differential"
 ---
 
@@ -13,6 +13,25 @@ slug: "/uk/docs/architecture/three-kernel-differential"
 > Статус: опорний шлюз CI. Канонічна батарея з 24 сертифікатів
 > проганяється через три зареєстровані внутрішньопроцесні слоти верифікації
 > на кожному випуску; попарна розбіжність вердиктів провалює аудит.
+
+## Швидкий старт {#quick-start}
+
+Верифікуйте просту дистрибутивну арифметичну тотожність, яку всі три диференціальні ядра перевіряють однаково:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. Навіщо існує цей шлюз {#1-why-this-gate-exists}
 

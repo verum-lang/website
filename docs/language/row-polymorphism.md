@@ -19,6 +19,40 @@ Each limitation in the table below can be reproduced directly by running
 table before depending on open record types for structural safety.
 :::
 
+## Quick start {#quick-start}
+
+Use a narrow protocol projection today to accept any record exposing a shared field while row-polymorphic open records mature:
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
+
 ## The idea
 
 A closed record type `{ x: Int, y: Int }` names exactly two fields. An

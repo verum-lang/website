@@ -4,13 +4,35 @@ title: "无 libc —— 关键架构不变量"
 description: "跨所有层级的源码级无 C/C++ 中间层规则、生成 AOT 程序的严格无 libc 契约、可移植宿主 CLI 要求、其余检查项以及产物验证。"
 locale: "zh"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/zh/docs/architecture/no-libc-architecture"
 ---
 
 # 无 libc 架构 {#no-libc-architecture}
 
 **状态：适用两条独立的架构边界——跨所有层级的源码级无 C/C++ 中间层规则，以及针对生成 AOT 程序的严格无 libc 依赖契约。宿主 CLI 另有一项单独的操作系统兼容性与打包要求。**
+
+## 快速开始 {#quick-start}
+
+运行完全通过 VBC 内联函数直接降级的纯 Verum 字节处理代码，无需任何手写 C/C++ 垫片或 libc 调用：
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## 源码级边界（所有层级） {#source-level-boundary-all-tiers}
 

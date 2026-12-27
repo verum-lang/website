@@ -4,13 +4,32 @@ title: Potok kompilacji
 description: "Kompleksowe fazy kompilatora Verum w architekturze VBC-first — parsowanie bezpośrednio do AST, rejestracja meta-funkcji, weryfikacja, analiza semantyczna, obniżanie do VBC, monomorfizacja, wykonywanie oraz konsolidacja."
 locale: "pl"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/pl/docs/architecture/compilation-pipeline"
 ---
 
 # Potok kompilacji {#compilation-pipeline}
 
 Kompilator ma architekturę **VBC-first** (opartą w pierwszej kolejności na kodzie bajtowym Verum): każdy program jest obniżany do kodu bajtowego VBC, a VBC jest albo interpretowany (Poziom 0), albo kompilowany do kodu natywnego przez LLVM (Poziom 1). Orkiestracja znajduje się w `verum_compiler::pipeline::CompilationPipeline`.
+
+## Szybki start {#quick-start}
+
+Skompiluj i uruchom jednoplikowy moduł z typem uściślającym, aby każdy etap potoku — parsowanie, rozwiązywanie nazw, sprawdzanie typów, weryfikacja, obniżanie do VBC oraz wykonanie — zadziałał od początku do końca:
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## Debugowanie według fazy {#debugging-by-phase}
 

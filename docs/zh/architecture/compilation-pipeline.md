@@ -4,13 +4,32 @@ title: 编译管线
 description: Verum 以 VBC 为核心的编译器端到端阶段——直达 AST 解析、元编程注册、验证、语义分析、VBC 降级、单态化、执行与链接。
 locale: "zh"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/zh/docs/architecture/compilation-pipeline"
 ---
 
 # 编译管线 {#compilation-pipeline}
 
 该编译器采用 **以 VBC（Verum 字节码）为核心的架构**：每个程序都会降级为 VBC 字节码，而 VBC 既可以被解释执行（Tier 0），也可以通过 LLVM 编译为原生代码（Tier 1）。整体编排位于 `verum_compiler::pipeline::CompilationPipeline` 中。
+
+## 快速开始 {#quick-start}
+
+编译并执行一个带有精化类型的单文件模块，使每个管线阶段——解析、名称解析、类型检查、验证、VBC 降级与执行——端到端运行：
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## 按阶段排查 {#debugging-by-phase}
 

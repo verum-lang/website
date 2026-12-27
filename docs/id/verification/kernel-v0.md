@@ -5,7 +5,7 @@ description: "Deskripsi aturan bootstrap sisi-Verum, manifesnya, dan batas antar
 slug: "/id/docs/verification/kernel-v0"
 locale: "id"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — meta-teori bootstrap Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -27,6 +27,25 @@ Untuk arsitektur berlapis tiga-tingkat-aturan lihat
 tiga-kernel — termasuk `kernel_v0` sebagai slot
 algoritmik ketiga — lihat
 [Arsitektur tiga-kernel](./two-kernel-architecture.md).
+
+## Mulai cepat {#quick-start}
+
+Verifikasi lema pelestarian-urutan minimal yang diperiksa secara bersih di bawah batas kepercayaan kernel:
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. Gambaran arsitektur {#1-the-architectural-picture}
 

@@ -4,7 +4,7 @@ title: Vertrauenswürdiger Kernel
 description: "Verum-Dokumentation: Vertrauenswürdiger Kernel."
 locale: "de"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "c6c410d9e8b1c620"
+canonicalSha256: "514b4d7fe1ab9c35"
 slug: "/de/docs/verification/trusted-kernel"
 ---
 
@@ -29,6 +29,33 @@ Das [Verifikationsprofil für Wissenssysteme](./knowledge-systems.md)
 beschreibt die reproduzierbare Zulassung und Nutzung in Noesis.
 
 ---
+
+## Schnellstart {#quick-start}
+
+Führen Sie ein begrenztes Mittelpunkt-Lemma und eine passende ausführbare Funktion durch die Beweisverpflichtungs-Pipeline:
+
+```verum
+/// Minimal checked lemma exercising the kernel-verifiable proof obligation pipeline.
+lemma midpoint_in_bounds(lo: Int, hi: Int)
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures lo + (hi - lo) / 2 >= lo && lo + (hi - lo) / 2 <= hi
+{
+    proof by auto
+}
+
+fn midpoint(lo: Int, hi: Int) -> Int
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures result >= lo && result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    let m = midpoint(10, 30);
+    assert_eq(m, 20);
+    print(f"trusted-kernel midpoint(10, 30) = {m}");
+}
+```
 
 ## 1. Warum LCF und warum so klein {#1-why-lcf-and-why-so-small}
 

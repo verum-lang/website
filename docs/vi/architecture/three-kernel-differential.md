@@ -4,7 +4,7 @@ title: "Kiểm tra Đối chiếu Ba Nhân"
 description: "Cổng đồng thuận N chiều trên bộ kiểm thử chuẩn 24 chứng chỉ: Khe A (proof_checker hai chiều + WHNF), Khe B (proof_checker_nbe chuẩn hóa theo lượng giá), Khe C (bộ kiểm chứng dựa trên bản kê khai kernel_v0). Hai thuật toán kiểm tra hạng thức và một lớp bao chính sách kiểm tra trực tiếp được đối chiếu theo từng chứng chỉ; bất đồng sẽ làm cuộc kiểm toán thất bại."
 locale: "vi"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/vi/docs/architecture/three-kernel-differential"
 ---
 
@@ -13,6 +13,25 @@ slug: "/vi/docs/architecture/three-kernel-differential"
 > Trạng thái: cổng CI trọng yếu. Bộ kiểm thử chuẩn 24 chứng chỉ được
 > chạy qua cả ba khe kiểm chứng đã đăng ký trong tiến trình ở mỗi
 > bản phát hành; bất đồng phán quyết theo từng cặp sẽ làm cuộc kiểm toán thất bại.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng một đồng nhất thức số học phân phối rõ ràng mà cả ba nhân đối chiếu đều kiểm tra đồng nhất:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. Lý do cổng này tồn tại {#1-why-this-gate-exists}
 

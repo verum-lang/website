@@ -5,7 +5,7 @@ description: "任務導向實戰範例 — 常見 Verum 任務的真實程式碼
 slug: "/zh-tw/docs/cookbook"
 locale: "zh-tw"
 canonicalId: "cookbook/overview"
-canonicalSha256: "d12c166baf7975a2"
+canonicalSha256: "35790df41e9c447a"
 ---
 
 # 實戰範例 {#cookbook}
@@ -13,6 +13,30 @@ canonicalSha256: "d12c166baf7975a2"
 簡潔、聚焦於實際工作的實用範例。每個範例皆可獨立運作 — 直接複製到你的專案中作為起點即可。
 
 想尋找更完整、手把手的建構指南？請參閱 **[教學課程](/zh-tw/docs/tutorials)**。
+
+## 快速開始 {#quick-start}
+
+實戰範例中的每道配方皆可獨立運作，並可直接以 `verum run` 執行：
+
+```verum
+/// Quick taste of the Verum Cookbook style: complete, self-contained, runnable `fn main()`.
+fn filter_above(values: &List<Int>, cutoff: Int) -> List<Int> {
+    let mut kept: List<Int> = List.new();
+    for v in values {
+        if *v > cutoff {
+            kept.push(*v);
+        }
+    }
+    kept
+}
+
+fn main() {
+    let readings = [12, 45, 8, 63, 29];
+    let high = filter_above(&readings, 25);
+    assert_eq(high.len(), 3);
+    print(f"cookbook-overview kept {high.len()} readings above 25");
+}
+```
 
 ## 讀取資料 {#getting-data-in}
 

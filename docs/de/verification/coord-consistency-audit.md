@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum-Dokumentation: Audits für Koordinatenkonsistenz + Framework-Korrektheit."
 locale: "de"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/de/docs/verification/coord-consistency-audit"
 ---
 
@@ -25,6 +25,28 @@ Koordinaten-Audit schlägt bei Zeilen mit fehlendem Framework fehl; das
 Framework-Audit schlägt bei Parse-Fehlern fehl (nicht parsbare `.vr`-Dateien
 werden niemals stillschweigend übersprungen) und meldet Axiom-Klassifikationen,
 ohne bei Platzhaltern fehlzuschlagen.
+
+## Schnellstart {#quick-start}
+
+Verifizieren Sie eine transitive Rangordnungs-Invariante, die stellvertretend für die von `verum audit --coord-consistency` geprüften Konsistenzeigenschaften steht:
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

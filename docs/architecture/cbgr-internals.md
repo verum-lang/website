@@ -11,6 +11,30 @@ compile-time promotion analyses behind Counter-Based Generation
 References (CBGR). For the user-facing model, see
 [Language → CBGR](/docs/language/cbgr).
 
+## Quick start {#quick-start}
+
+Pass a managed shared borrow (`&SlotCounter`) and mutable borrow (`&mut SlotCounter`) across function boundaries to observe CBGR reference semantics directly:
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
+
 ## Data structures
 
 ### AllocationHeader

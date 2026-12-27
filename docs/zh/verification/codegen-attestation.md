@@ -5,7 +5,7 @@ description: "针对六个代码生成遍的逐遍内核消除认证，追踪 Di
 slug: "/zh/docs/verification/codegen-attestation"
 locale: "zh"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "e1e06dba32295387"
+canonicalSha256: "19a3d23f01eaab0d"
 ---
 
 # 代码生成认证——CompCert 风格的经验证编译 {#codegen-attestation-compcert-style-verified-compilation}
@@ -15,6 +15,30 @@ canonicalSha256: "e1e06dba32295387"
 这一纪律效仿了 **CompCert**（Leroy 2009），它为每个编译器阶段附加*模拟定理（simulation theorems）*，以证明该阶段保持可观测行为。Verum 位于 `verum_kernel::codegen_attestation` 的认证清单记录了每个遍的不变量、证明义务及消除状态，从而允许各遍逐一从带 IOU 获准状态推进至已引用框架证明或内核消除证明。
 
 本页记录了六个遍标识符、四种认证状态、`PassAttestation` 记录与 JSON 模式，以及审计门禁。
+
+## 快速开始 {#quick-start}
+
+对 Verum 典范代码生成遍中记录的逐遍认证状态进行建模：
+
+```verum
+/// Model the pass attestation status checked across Verum's canonical codegen passes.
+type AttestationStatus is Verified | Skipped | Deferred | Failed(Text);
+
+type PassRecord is {
+    pass_name: Text,
+    status: AttestationStatus,
+};
+
+fn is_green(rec: &PassRecord) -> Bool {
+    rec.status is AttestationStatus.Verified
+}
+
+fn main() {
+    let rec = PassRecord { pass_name: "vbc_lower", status: AttestationStatus.Verified };
+    assert(is_green(&rec));
+    print(f"codegen-attestation {rec.pass_name}: verified");
+}
+```
 
 ## 1. 六个典范代码生成遍 {#1-the-six-canonical-codegen-passes}
 

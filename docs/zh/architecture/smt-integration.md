@@ -4,7 +4,7 @@ title: "SMT 集成"
 description: "verum_smt 如何将验证义务翻译为 SMT-LIB、跨求解器适配器路由理论、运行组合求解、缓存结果，并强制执行从求解器到内核的信任边界。"
 locale: "zh"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0aa62bdd8372e76f"
+canonicalSha256: "e5d620a564d45765"
 slug: "/zh/docs/architecture/smt-integration"
 ---
 
@@ -15,6 +15,29 @@ slug: "/zh/docs/architecture/smt-integration"
 :::note{title="关于求解器的选择"}
 Verum 的验证层在语言层面是**后端无关的**。编译器通过 `SmtBackend` 适配器 trait，将验证义务分派给位于能力路由器之后的求解器适配器。真正承重的是适配器与编译器其余部分之间的契约，而非任何单一的外部求解器。
 :::
+
+## 快速开始 {#quick-start}
+
+运行一个经由 Verum 的 SMT 翻译器路由并与可执行代码一同自动完成证明的算术定理：
+
+```verum
+/// Arithmetic obligation routed through Verum's SMT translator and verified automatically.
+theorem max_ge_both(a: Int, b: Int)
+    ensures (if a >= b { a } else { b }) >= a && (if a >= b { a } else { b }) >= b
+{
+    proof by auto
+}
+
+fn max_int(a: Int, b: Int) -> Int {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    let m = max_int(17, 42);
+    assert_eq(m, 42);
+    print(f"smt-integration max_int(17, 42) = {m}");
+}
+```
 
 ## 架构 {#architecture}
 

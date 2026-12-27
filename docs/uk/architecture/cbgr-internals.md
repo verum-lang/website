@@ -4,7 +4,7 @@ title: Внутрішня будова CBGR
 description: "Документація Verum: Внутрішня будова CBGR."
 locale: "uk"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/uk/docs/architecture/cbgr-internals"
 ---
 
@@ -14,6 +14,30 @@ slug: "/uk/docs/architecture/cbgr-internals"
 аналізи підвищення рівня під час компіляції, що лежать в основі CBGR (посилань із поколіннями
 та повноваженнями, Counter-Based Generation References). Користувацьку модель див. у розділі
 [Мова → CBGR](/uk/docs/language/cbgr).
+
+## Швидкий старт {#quick-start}
+
+Передайте кероване спільне запозичення (`&SlotCounter`) та змінне запозичення (`&mut SlotCounter`) через межі функцій, щоб безпосередньо спостерігати семантику посилань CBGR:
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## Структури даних {#data-structures}
 

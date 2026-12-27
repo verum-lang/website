@@ -4,7 +4,7 @@ title: "Kanıt Derlemleri"
 description: "Verum üzerinde büyük ölçekli kanıt derlemlerinin nasıl yapılandırıldığı — düzen, katmanlandırma, durum takibi, sürüm kapısı CI."
 locale: "tr"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/tr/docs/verification/proof-corpora"
 ---
 
@@ -20,6 +20,33 @@ Bu sayfa Verum üzerindeki bir kanıt derleminin nasıl göründüğünü
 açıklar: cog düzeni, teoremleri güven düzeyine göre katmanlandırma
 biçimi, CI'da zorunlu tutulan denetim envanterleri ve her güvenilir
 varsayım ile sertifikayı yeniden oynatılabilir kılan yayımlama iş akışı.
+
+## Hızlı başlangıç {#quick-start}
+
+Birlikte doğrulanan bir temel lemma ve türetilmiş bir teorem içeren minimal katmanlı bir derlem dosyası çalıştırın:
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## Kanıt derlemi nedir {#what-a-proof-corpus-is}
 

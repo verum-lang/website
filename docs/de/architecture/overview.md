@@ -4,7 +4,7 @@ title: Architekturübersicht
 description: Die geschichtete Architektur des Verum-Compilers — VBC-first, fähigkeitsgeroutetes SMT und die klare Trennung der beiden Bedeutungen von „Stufe“.
 locale: "de"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/de/docs/architecture/overview"
 ---
 
@@ -31,6 +31,31 @@ Compiler ist ein Rust-Workspace mit 43 Mitgliedern, der in fünf Schichten
 gegliedert ist, zuzüglich einer schlanken Schicht 1.5 gemeinsamer
 Protokolltyp-Definitionen, um eine andernfalls zirkuläre Abhängigkeit zwischen
 Typsystem und SMT-Backend aufzubrechen.
+
+## Schnellstart {#quick-start}
+
+Führen Sie ein kurzes, eigenständiges Programm aus, das den gesamten Compiler-Stack durchläuft — Lexer, Parser, Verfeinerungstypprüfung, CBGR-Borrow-Prüfung und VBC-Ausführung:
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## Lesepfade {#reading-paths}
 

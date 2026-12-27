@@ -4,7 +4,7 @@ title: Arquitectura de anillos de la biblioteca estándar
 description: La arquitectura acíclica de dependencias en nueve anillos de core/ de Verum, los anillos cohesivos, los perfiles de tiempo de ejecución y el archivo precompilado .vbca.
 locale: "es"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "1f8cb63cbc315c92"
+canonicalSha256: "cd0ac3e04f7a3c11"
 slug: "/es/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -36,6 +36,33 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 ```
 
 ---
+
+## Inicio rápido {#quick-start}
+
+Combina primitivas del Anillo 0 y colecciones/texto del Anillo 1 desde el archivo precompilado `core/` en un único script ejecutable:
+
+```verum
+/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+mount core.collections.list.List;
+
+fn join_csv(items: &List<Text>) -> Text {
+    let mut out = Text.new();
+    let mut i = 0;
+    while i < items.len() {
+        if i > 0 { out.push_str(","); }
+        out.push_str(&items[i]);
+        i = i + 1;
+    }
+    out
+}
+
+fn main() {
+    let rings: List<Text> = ["base", "collections", "text"];
+    let csv = join_csv(&rings);
+    assert_eq(csv, "base,collections,text");
+    print(f"stdlib-rings csv = {csv}");
+}
+```
 
 ## 1. Por qué una única biblioteca `core/` en capas {#single-layered-core}
 

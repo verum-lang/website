@@ -4,7 +4,7 @@ title: "アーキテクチャ概要"
 description: "Verum コンパイラの階層型アーキテクチャ — VBC ファースト、ケイパビリティルーティング対応 SMT、および 2 つの意味の「ティア」の厳密な区別。"
 locale: "ja"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/ja/docs/architecture/overview"
 ---
 
@@ -13,6 +13,31 @@ slug: "/ja/docs/architecture/overview"
 Verum は **VBC ファースト**のコンパイラです。すべてのプログラムは VBC（Verum バイトコード）へとローワリングされ、VBC は**2 つの本番実行ティア** — **Tier 0 VBC インタープリタ**または **Tier 1 LLVM AOT ネイティブコード** — によって実行されます。コンパニオンとなる **MLIR AOT** パスは、`@device(gpu)` カーネルを事前コンパイルして最終実行ファイルに埋め込まれる GPU バイナリを生成します。対話的な開発やホットリロードのために実験的な JIT エントリポイント（`verum_compiler::pipeline` の `execute_llvm_jit` および `run_mlir_jit`、それぞれ `CompilationMode::Jit` と `CompilationMode::MlirJit` でゲート制御）が存在しますが、JIT は本番実行ティアではありません。
 
 **「ティア（Tier）」という言葉はこのコードベースで 2 つの異なる意味を持っており、この 2 つを混同することが本ページにおける最もよくある誤読です。** 実行ティアとは Tier 0（VBC インタープリタ）と Tier 1（LLVM AOT ネイティブコンパイラ）を指します。一方、CBGR（ケイパビリティ付き世代参照）ティアとは 3 種類の参照 — `&T`（実行時チェックあり）、`&checked T` および `&unsafe T`（AOT 下で参照外しチェックのオーバーヘッドがゼロ） — を指し、`verum_vbc` における `CbgrTier::Tier0/1/2` はこちらを表しています。コンパイラは 5 つの層で構成される 43 メンバの Rust ワークスペースであり、さらに型システムと SMT バックエンド間の循環依存を防ぐため、共有プロトコル型定義のみを置く薄い Layer 1.5 が設けられています。
+
+## クイックスタート {#quick-start}
+
+字句解析器、パーサ、篩型チェッカ、CBGR 借用チェック、そして VBC 実行というコンパイラスタック全体を横断する短い自己完結型プログラムを実行します：
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## 読み方ガイド {#reading-paths}
 

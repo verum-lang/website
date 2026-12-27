@@ -4,7 +4,7 @@ title: Quantificadores
 description: "forall e exists — expressões quantificadas universalmente e existencialmente."
 locale: "pt-br"
 canonicalId: "language/quantifiers"
-canonicalSha256: "80f80db93a2fe696"
+canonicalSha256: "a112f7ea48f5bb48"
 slug: "/pt-br/docs/language/quantifiers"
 ---
 
@@ -15,6 +15,33 @@ O Verum possui **expressões de quantificadores de primeira classe** — `forall
 cláusulas `ensures` / `requires`, verificações `@verify` e declarações
 de teoremas. Eles **não** são primitivas de tempo de execução; o compilador os abaixa
 para termos SMT para o verificador.
+
+## Início rápido {#quick-start}
+
+Combine um teorema sobre inteiros quantificado universalmente com um predicado limitado sobre coleção em um único módulo executável:
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
 
 ## As três formas de vinculação {#the-three-binding-forms}
 

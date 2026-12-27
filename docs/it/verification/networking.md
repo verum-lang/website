@@ -4,7 +4,7 @@ title: "Networking con tipi di raffinamento — V1–V10"
 description: "Come lo stack warp TLS 1.3 + QUIC + X.509 soddisfa dieci obblighi di verifica tramite il livello SMT."
 locale: "it"
 canonicalId: "verification/networking"
-canonicalSha256: "c7c9afbb8f281129"
+canonicalSha256: "8d45061e79befae8"
 slug: "/it/docs/verification/networking"
 ---
 
@@ -25,6 +25,32 @@ connessione, contabilità anti-amplificazione, monotonicità stretta delle
 sequenze AEAD, limiti dei parametri di trasporto e validazione della catena
 X.509. La matrice seguente nomina ciascun obbligo e rimanda al relativo file di
 teorema in `vcs/specs/L2-standard/`.
+
+## Avvio rapido {#quick-start}
+
+Esegui un controllo limitato anti-amplificazione QUIC (RFC 9000 §8.1) abbinato a un invariante di amplificazione verificato tramite SMT:
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
 
 ## Matrice di verifica {#discharge-matrix}
 

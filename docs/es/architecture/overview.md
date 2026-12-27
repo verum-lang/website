@@ -4,7 +4,7 @@ title: Visión general de la arquitectura
 description: "La arquitectura por capas del compilador de Verum: VBC como representación principal, SMT enrutado por capacidades y la distinción entre los dos sentidos de «nivel»."
 locale: "es"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/es/docs/architecture/overview"
 ---
 
@@ -13,6 +13,31 @@ slug: "/es/docs/architecture/overview"
 Verum es un compilador centrado en **VBC** (*VBC-first*): todo programa se reduce a Verum Bytecode (VBC), y VBC se ejecuta mediante **dos niveles de ejecución de producción**: el **intérprete de VBC de Nivel 0** o el **código nativo LLVM AOT de Nivel 1**. Una ruta complementaria **MLIR AOT** compila de forma anticipada los kernels `@device(gpu)` en binarios de GPU incrustados en el ejecutable final. Existen puntos de entrada JIT experimentales (`execute_llvm_jit` y `run_mlir_jit` en `verum_compiler::pipeline`, habilitados mediante `CompilationMode::Jit` y `CompilationMode::MlirJit`) para desarrollo interactivo y recarga en caliente (*hot-reload*), pero JIT no es un nivel de ejecución de producción.
 
 **«Nivel» (*tier*) significa dos cosas distintas en esta base de código, y confundirlas es el error de lectura más habitual de esta página.** Los niveles de ejecución son Nivel 0 (intérprete de VBC) y Nivel 1 (compilador nativo LLVM AOT). Los niveles de CBGR (referencias generacionales basadas en capacidades) son las tres clases de referencia —`&T` (comprobada en tiempo de ejecución), `&checked T` y `&unsafe T` (sin sobrecarga de comprobación al desreferenciar bajo AOT)—, y son lo que nombra `CbgrTier::Tier0/1/2` en `verum_vbc`. El compilador es un espacio de trabajo (*workspace*) de Rust de 43 miembros organizado en cinco capas, más una capa delgada 1.5 de definiciones compartidas de tipos de protocolo para romper lo que de otro modo sería una dependencia circular entre el sistema de tipos y el backend SMT.
+
+## Inicio rápido {#quick-start}
+
+Ejecuta un breve programa autónomo que recorre toda la pila del compilador —analizador léxico, analizador sintáctico, comprobador de tipos de refinamiento, comprobación de préstamos CBGR y ejecución en VBC—:
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## Rutas de lectura {#reading-paths}
 

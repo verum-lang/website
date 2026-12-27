@@ -5,7 +5,7 @@ description: "Inspeccione huellas de universo declaradas y muestras finitas de r
 slug: "/es/docs/verification/reflection-tower"
 locale: "es"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # Torre de reflexión {#reflection-tower}
@@ -31,6 +31,29 @@ metadatos, infracciones del techo de huella y regresiones en cálculos escalares
 muestreados. No puede establecer un teorema universal a partir de un conjunto
 finito de índices, convertir una cita bibliográfica en una prueba ni sortear los
 teoremas de incompletitud de Gödel.
+
+## Inicio rápido {#quick-start}
+
+Modele el recorrido acotado de estabilidad de punto fijo seguido a través de las etapas de la torre de reflexión:
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## Invocación del comando {#command-invocation}
 

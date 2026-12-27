@@ -4,7 +4,7 @@ title: "Đa hình hàng"
 description: "Cú pháp kiểu bản ghi mở, cập nhật bản ghi theo kiểu hàm, và các giới hạn kiểm tra kiểu hiện tại."
 locale: "vi"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/vi/docs/language/row-polymorphism"
 ---
 
@@ -15,6 +15,40 @@ slug: "/vi/docs/language/row-polymorphism"
 :::warning{title="Các giới hạn kiểm tra kiểu hiện tại"}
 Mỗi giới hạn trong bảng dưới đây có thể được tái lập trực tiếp bằng cách chạy `verum check` trên đoạn mã tương ứng trong trang này. Hãy đọc bảng trạng thái trước khi dựa vào kiểu bản ghi mở để đảm bảo an toàn cấu trúc.
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Sử dụng phép chiếu giao thức hẹp ngay hôm nay để chấp nhận bất kỳ bản ghi nào công khai một trường dùng chung trong khi các bản ghi mở đa hình hàng hoàn thiện thêm:
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## Ý tưởng {#the-idea}
 

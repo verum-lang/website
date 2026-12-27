@@ -4,7 +4,7 @@ title: Génération de code
 description: "Documentation Verum : génération de code."
 locale: "fr"
 canonicalId: "architecture/codegen"
-canonicalSha256: "e1c0bd25612d8089"
+canonicalSha256: "9d0885da6e685d86"
 slug: "/fr/docs/architecture/codegen"
 ---
 
@@ -20,6 +20,29 @@ binaires natifs compilés en AOT de Niveau 1. Les modes JIT expérimentaux
 `CompilationMode::MlirJit` via `ExecutionEngine` de MLIR) existent pour
 le développement interactif et le rechargement à chaud, et non pour
 livrer des exécutables de production.
+
+## Démarrage rapide {#quick-start}
+
+Exécutez une boucle numérique pure qui s’abaisse de manière identique depuis le VBC à travers l’interpréteur de Niveau 0 et le backend LLVM de Niveau 1 :
+
+```verum
+/// Pure numeric kernel lowered identically from VBC to Tier 0 interpreter and Tier 1 LLVM IR.
+fn horner(coeffs: &List<Int>, x: Int) -> Int {
+    let mut acc = 0;
+    for c in coeffs {
+        acc = acc * x + *c;
+    }
+    acc
+}
+
+fn main() {
+    // 2*x^2 + 3*x + 5 at x = 4 => 32 + 12 + 5 = 49
+    let coeffs = [2, 3, 5];
+    let y = horner(&coeffs, 4);
+    assert_eq(y, 49);
+    print(f"codegen horner(4) = {y}");
+}
+```
 
 ## Backend LLVM {#llvm-backend}
 

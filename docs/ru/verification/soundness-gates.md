@@ -4,7 +4,7 @@ title: Барьеры корректности при валидации док�
 description: "Документация Verum: барьеры корректности при валидации доказательств."
 locale: "ru"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/ru/docs/verification/soundness-gates"
 ---
 
@@ -43,6 +43,31 @@ slug: "/ru/docs/verification/soundness-gates"
 структурно не соответствует цели, которую он претендует закрыть**.
 Синтаксическое сходство не является доказательством математического свойства;
 совпадающая форма при неверном операторе не является равенством.
+
+## Быстрый старт {#quick-start}
+
+Запустите проверяемый контрактом классификатор вариантов, который удовлетворяет барьерам корректности и непустоты Verum:
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## Каталог барьеров {#catalogue-of-gates}
 

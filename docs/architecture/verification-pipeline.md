@@ -30,6 +30,33 @@ and bounds-elimination hints. For the user-facing model, see
 **[Gradual verification](/docs/verification/gradual-verification)**;
 for the solver-selection policy, see **[SMT routing](/docs/verification/smt-routing)**.
 
+## Quick start {#quick-start}
+
+Run a single module that exercises obligation collection, SMT encoding, and theorem discharge end to end:
+
+```verum
+/// Single-file target exercising obligation collection, SMT encoding, and proof checking.
+fn safe_sub_clamped(a: Int, b: Int) -> Int
+    requires a >= 0 && b >= 0 && a <= 1_000_000 && b <= 1_000_000
+    ensures result >= 0 && result <= a
+{
+    if a >= b { a - b } else { 0 }
+}
+
+theorem sub_clamped_zero_right(a: Int)
+    requires a >= 0 && a <= 1_000_000
+    ensures a - 0 == a
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(safe_sub_clamped(10, 3), 7);
+    assert_eq(safe_sub_clamped(3, 10), 0);
+    print(f"verification-pipeline safe_sub_clamped(10, 3) = {safe_sub_clamped(10, 3)}");
+}
+```
+
 ## Sub-phase overview
 
 The internal numbering (5.1–5.7) below is the subsystem's own

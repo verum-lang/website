@@ -4,7 +4,7 @@ title: Polimorfismo di riga
 description: "Sintassi dei tipi record aperti, aggiornamenti funzionali di record e attuali limitazioni del type checking."
 locale: "it"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/it/docs/language/row-polymorphism"
 ---
 
@@ -24,6 +24,40 @@ eseguendo `verum check` sul frammento corrispondente in questa pagina. Leggi
 la tabella di stato prima di fare affidamento sui tipi record aperti per la
 sicurezza strutturale.
 :::
+
+## Avvio rapido {#quick-start}
+
+Usa subito una proiezione di protocollo mirata per accettare qualsiasi record che espone un campo condiviso mentre i record aperti con polimorfismo di riga maturano:
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## L'idea {#the-idea}
 

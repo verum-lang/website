@@ -4,13 +4,34 @@ title: "Alur Kerja CLI"
 description: "Periksa kontrak Verum, diagnosis bukti yang gagal, dan gunakan laporan JSON secara aman di CI."
 locale: "id"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "9918402b6e0c731b"
+canonicalSha256: "92ea9c0eb30b62fd"
 slug: "/id/docs/verification/cli-workflow"
 ---
 
 # Alur Kerja CLI {#cli-workflow}
 
 Mulailah dengan `verum check` untuk menangkap galat sintaksis dan tipe. Gunakan `verum verify` untuk menguji kontrak itu sendiri. [Contoh kerja](#4-typical-invocations) mengikuti pascakondisi yang valid, yang rusak, dan pembagian dengan nol melalui CLI yang sama.
+
+## Mulai cepat {#quick-start}
+
+Simpan modul mandiri ini untuk menguji `verum check`, `verum verify`, dan `verum run --interp` secara berurutan:
+
+```verum
+/// End-to-end target for `verum check`, `verum verify`, and `verum run --interp`.
+type Ratio is Int{>= 0 && <= 100};
+
+fn complement(r: Ratio) -> Int
+    ensures result >= 0 && result <= 100 && result + r == 100
+{
+    100 - r
+}
+
+fn main() {
+    let c = complement(35);
+    assert_eq(c, 65);
+    print(f"cli-workflow verified complement(35) = {c}");
+}
+```
 
 ## 1. Ikhtisar perintah {#1-command-overview}
 

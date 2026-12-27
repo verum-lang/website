@@ -4,7 +4,7 @@ title: "Environnement d’exécution (θ+)"
 description: "Comment la mémoire, les capacités, la reprise sur erreur et la concurrence s’unifient dans une même structure d’exécution — les rouages internes du runtime de Verum, documentés d’après l’implémentation."
 locale: "fr"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/fr/docs/architecture/execution-environment"
 ---
 
@@ -16,6 +16,34 @@ l’état de reprise sur erreur et l’identité de tâche d’un environnement 
 racine fraîche à un rappel synchrone sous la forme `&mut ExecutionEnv`. Conservez l’emprunt
 à l’intérieur du rappel. `fork()` crée un enfant doté de sa propre identité et d’un lien
 vers l’identifiant parent.
+
+## Démarrage rapide {#quick-start}
+
+Fournissez une valeur de contexte explicite et lisez-la à travers une frontière d’appel pour observer en action le modèle de dépendances de l’environnement d’exécution de Verum :
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## Champs de l’environnement {#environment-fields}
 

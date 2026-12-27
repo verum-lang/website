@@ -4,7 +4,7 @@ title: Capability-Typen
 description: "Typsichere Capability-Abschwächung mit T with [Read, Write, ...]."
 locale: "de"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/de/docs/language/capability-types"
 ---
 
@@ -16,6 +16,34 @@ Verum bietet zwei komplementäre Mechanismen zur Abhängigkeitsinjektion:
 - **Capabilities** (`Database with [Read]`) — *was* eine Funktion mit einer bereits vorhandenen Ressource tun darf.
 
 Capability-Typen schränken die effektive API eines Typs bereits auf Typebene ein, noch vor jeder Aufrufstelle. Ein `Database with [Read]` **kann** `.write(...)` nicht aufrufen — nicht wegen einer Laufzeitprüfung, sondern weil die Methodenauflösung das Symbol gar nicht erst findet.
+
+## Schnellstart {#quick-start}
+
+Drücken Sie bereits heute eine explizite Capability-Grenze mit `context`, `using [...]` und `provide` aus:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## Drei Capability-Ebenen im Vergleich {#three-capability-layers-compared}
 

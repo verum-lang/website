@@ -4,7 +4,7 @@ title: Diferencial de Três Núcleos
 description: "Porta de concordância de N vias sobre a bateria canônica de 24 certificados: Slot A (proof_checker bidirecional + WHNF), Slot B (proof_checker_nbe Normalização por Avaliação), Slot C (verificador orientado por manifesto kernel_v0). Dois algoritmos de verificação de termos e um invólucro de política de verificador direto são comparados certificado por certificado; qualquer discordância reprova a auditoria."
 locale: "pt-br"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/pt-br/docs/architecture/three-kernel-differential"
 ---
 
@@ -13,6 +13,25 @@ slug: "/pt-br/docs/architecture/three-kernel-differential"
 > Status: porta de CI estrutural. A bateria canônica de 24 certificados é
 > executada pelos três slots de verificação registrados em processo a
 > cada release; qualquer discordância de veredito em pares reprova a auditoria.
+
+## Início rápido {#quick-start}
+
+Verifique uma identidade aritmética distributiva limpa que todos os três núcleos diferenciais verificam de forma uniforme:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. Por que esta porta existe {#1-why-this-gate-exists}
 

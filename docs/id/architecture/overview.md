@@ -4,7 +4,7 @@ title: Ikhtisar Arsitektur
 description: "Arsitektur berlapis kompiler Verum — mengutamakan VBC (bytecode Verum), SMT dengan perutean kapabilitas, dan pembedaan dua makna \"tingkat\" (tier)."
 locale: "id"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/id/docs/architecture/overview"
 ---
 
@@ -14,6 +14,31 @@ Verum adalah kompiler yang **mengutamakan VBC** (*VBC-first*): setiap program di
 
 **"Tingkat" (*tier*) bermakna dua hal yang berbeda dalam basis kode ini, dan mencampuradukkannya adalah kesalahan pembacaan paling umum pada halaman ini.** Tingkat eksekusi adalah Tingkat 0 (juru bahasa VBC) dan Tingkat 1 (kompiler asli LLVM AOT). Tingkat CBGR (referensi generasional berbasis kapabilitas) adalah ketiga jenis referensi — `&T` (diperiksa saat waktu jalan), `&checked T` dan `&unsafe T` (nol beban pemeriksaan dereferensi di bawah AOT) — dan itulah yang dinamai `CbgrTier::Tier0/1/2` di `verum_vbc`.
 Kompiler ini merupakan ruang kerja Rust beranggotakan 43 *crate* yang disusun ke dalam lima lapisan, ditambah Lapisan 1.5 tipis berisi definisi tipe protokol bersama untuk memutus ketergantungan melingkar antara sistem tipe dan backend SMT.
+
+## Mulai cepat {#quick-start}
+
+Jalankan program mandiri singkat yang melintasi seluruh tumpukan kompiler — leksing, pengurai, pemeriksa tipe penyempurnaan, pemeriksaan peminjaman CBGR, dan eksekusi VBC:
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## Jalur bacaan {#reading-paths}
 

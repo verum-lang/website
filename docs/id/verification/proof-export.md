@@ -4,7 +4,7 @@ title: "Ekspor Bukti"
 description: "Format ekspor yang didukung, penolakan target bukti asing, jalur keluaran, sidecar provenans, dan persyaratan penerimaan untuk verum export."
 locale: "id"
 canonicalId: "verification/proof-export"
-canonicalSha256: "1b137375358c5114"
+canonicalSha256: "7263f71faacc03ec"
 slug: "/id/docs/verification/proof-export"
 ---
 
@@ -26,6 +26,28 @@ dapat memperbaiki terjemahan yang hilang tersebut. Meminta `lean`, `coq`,
 (`FeatureNotImplemented`) dan membiarkan keluaran pilihan pengguna yang sudah
 ada tetap tidak tersentuh.
 :::
+
+## Mulai cepat {#quick-start}
+
+Verifikasi teorema aritmetika yang bersih secara lokal sebelum mengekspor IR bertipe atau sertifikatnya dengan `verum proof-export`:
+
+```verum
+/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+theorem shift_preserves_order(x: Int, y: Int, k: Int)
+    requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
+    ensures x + k <= y + k
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 10;
+    let y = 25;
+    let k = 7;
+    assert(x + k <= y + k);
+    print(f"proof-export verified: {x + k} <= {y + k}");
+}
+```
 
 ## Sinopsis perintah {#command-synopsis}
 

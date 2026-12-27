@@ -4,7 +4,7 @@ sidebar_position: 18
 description: "Classifica assiomi, teoremi, lemmi e corollari di primo livello in base alla forma del corpo di prova con verum audit --proof-honesty."
 locale: "it"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "4033c33567865721"
+canonicalSha256: "5e9eb66379b7ba0e"
 slug: "/it/docs/verification/proof-honesty"
 ---
 
@@ -86,6 +86,33 @@ verum audit --proof-honesty --format json > honesty.json
 Usa il risultato per selezionare le dichiarazioni da ispezionare. Esegui
 separatamente la certificazione effettiva delle prove; questo comando non
 la esegue implicitamente.
+
+### Contratto sostanziale eseguibile {#runnable-substantive-contract}
+
+Scrivi postcondizioni non vacue che leghino l'output all'input, così che il controllore di onestà delle prove accetti il teorema senza diagnostiche di tautologia:
+
+```verum
+/// Substantive (non-vacuous) postcondition: ties output directly to input without tautology.
+fn double_bounded(n: Int) -> Int
+    requires n >= 0 && n <= 1_000_000
+    ensures result == n + n && result >= n
+{
+    n + n
+}
+
+theorem double_monotonic(a: Int, b: Int)
+    requires a >= 0 && b >= a && b <= 1_000_000
+    ensures b + b >= a + a
+{
+    proof by auto
+}
+
+fn main() {
+    let d = double_bounded(21);
+    assert_eq(d, 42);
+    print(f"proof-honesty verified: double(21) = {d}");
+}
+```
 
 ## Semantica di classificazione {#classification-semantics}
 

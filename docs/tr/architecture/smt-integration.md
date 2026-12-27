@@ -4,7 +4,7 @@ title: SMT Entegrasyonu
 description: "verum_smt bileşeninin yükümlülükleri SMT-LIB biçimine nasıl çevirdiğini, teorileri çözücü bağdaştırıcıları arasında nasıl yönlendirdiğini, portföyleri nasıl çalıştırdığını, sonuçları nasıl önbelleğe aldığını ve çözücüden çekirdeğe güven sınırını nasıl uyguladığını açıklar."
 locale: "tr"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0aa62bdd8372e76f"
+canonicalSha256: "e5d620a564d45765"
 slug: "/tr/docs/architecture/smt-integration"
 ---
 
@@ -26,6 +26,29 @@ bağdaştırıcılarına gönderir. Yük taşıyan şey herhangi bir tekil dış
 çözücü değil, derleyicinin geri kalanıyla kurulan bağdaştırıcı
 sözleşmesidir.
 :::
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un SMT çevirmeni üzerinden yönlendirilen ve yürütülebilir kodla birlikte otomatik olarak doğrulanan bir aritmetik teoremi çalıştırın:
+
+```verum
+/// Arithmetic obligation routed through Verum's SMT translator and verified automatically.
+theorem max_ge_both(a: Int, b: Int)
+    ensures (if a >= b { a } else { b }) >= a && (if a >= b { a } else { b }) >= b
+{
+    proof by auto
+}
+
+fn max_int(a: Int, b: Int) -> Int {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    let m = max_int(17, 42);
+    assert_eq(m, 42);
+    print(f"smt-integration max_int(17, 42) = {m}");
+}
+```
 
 ## Mimari {#architecture}
 

@@ -4,7 +4,7 @@ title: "Архитектура без libc — несущий инвариант
 description: "Правило отсутствия C/C++-прослоек на уровне исходного кода для всех уровней, строгий режим без libc для сгенерированных AOT-программ, требования к переносимости хостового CLI, оставшиеся проверки и верификация артефактов."
 locale: "ru"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/ru/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/ru/docs/architecture/no-libc-architecture"
 C/C++-прослоек на уровне исходного кода для всех уровней и строгий контракт
 отсутствия зависимостей от libc для сгенерированных AOT-программ. К хостовому CLI
 предъявляется отдельное требование совместимости с ОС и упаковки.**
+
+## Быстрый старт {#quick-start}
+
+Запустите обработку байтов на чистом Verum, понижаемую напрямую через интринсики VBC без каких-либо рукописных C/C++-прослоек и вызовов libc:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## Граница на уровне исходного кода (все уровни) {#source-level-boundary-all-tiers}
 

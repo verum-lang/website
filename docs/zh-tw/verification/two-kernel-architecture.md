@@ -5,12 +5,30 @@ description: "直接證明檢查與 NbE 證明檢查、基於清單的原則包�
 slug: "/zh-tw/docs/verification/two-kernel-architecture"
 locale: "zh-tw"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # 差異化核心驗證 {#differential-kernel-verification}
 
 Verum 的登錄檔會對同一份憑證執行多種驗證機制。直接檢查器與 NbE 檢查器使用不同的演算法。`kernel_v0` 插槽則以額外的清單檢查與元理論原則檢查包裝直接檢查器。這項區分決定了比較結果能夠揭露哪些種類的共通缺陷。
+
+## 快速開始 {#quick-start}
+
+驗證一個 Verum 的置換檢查器與 NbE 檢查器會以相同方式驗證的封閉算術恆等式：
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. 為何需要多個核心？ {#1-why-multiple-kernels}
 

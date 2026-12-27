@@ -4,7 +4,7 @@ title: "Байткод VBC"
 description: "Документация Verum: байткод VBC."
 locale: "ru"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "826527be07dd72cf"
+canonicalSha256: "7b66c739a20409d3"
 slug: "/ru/docs/architecture/vbc-bytecode"
 ---
 
@@ -15,6 +15,32 @@ VBC (байткод Verum) — унифицированное промежуто
 напрямую (Уровень 0) или AOT-бэкенд понижает его в LLVM IR (Уровень 1).
 Тот же формат модуля переносит и GPU-ядра, понижаемые через MLIR в
 PTX / HSACO / SPIR-V / Metal.
+
+## Быстрый старт {#quick-start}
+
+Запустите компактное ядро с циклом и ветвлением на Уровне 0 (`verum run --interp`) или изучите пониженный регистровый байткод с помощью `verum build --emit-vbc`:
+
+```verum
+/// Small loop and branch sequence ideal for inspecting with `verum build --emit-vbc` or `verum run --interp`.
+fn collatz_steps(mut n: Int) -> Int {
+    let mut steps = 0;
+    while n > 1 {
+        if n % 2 == 0 {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    steps
+}
+
+fn main() {
+    let steps = collatz_steps(6);
+    assert_eq(steps, 8);
+    print(f"vbc collatz_steps(6) = {steps}");
+}
+```
 
 ## Цели проектирования {#design-goals}
 

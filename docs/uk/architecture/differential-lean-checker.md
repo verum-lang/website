@@ -4,7 +4,7 @@ title: Диференційний перевіряльник Lean
 description: "Посертифікатна перевірка узгодженості між довіреним ядром Verum та незалежним виконуваним модулем Lean (verum_replay_checker). Через обидва проганяється канонічна батарея з 24 сертифікатів; посертифікатні вердикти повинні збігатися. Тоді як трьохдоказувачеве відтворення перевіряє метатеоретичну форму експорту коректності, ця перевірка контролює операційне ядро — ті самі вердикти прийняття або відхилення, що й у незалежній реалізації."
 locale: "uk"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/uk/docs/architecture/differential-lean-checker"
 ---
 
@@ -13,6 +13,27 @@ slug: "/uk/docs/architecture/differential-lean-checker"
 > Статус: опорна перевірка CI. Канонічна батарея з 24 сертифікатів
 > проганяється через довірене ядро та еталонний перевіряльник Lean `ReferenceChecker`
 > перед кожним випуском; розбіжність посертифікатних вердиктів провалює аудит.
+
+## Швидкий старт {#quick-start}
+
+Запустіть обмежений закон асоціативності, який незалежні перевіряльники доведень верифікують однаково разом із його перевіркою під час виконання:
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. Навіщо існує ця перевірка {#1-why-this-gate-exists}
 

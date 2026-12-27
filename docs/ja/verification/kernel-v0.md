@@ -5,7 +5,7 @@ description: "Verum 側のブートストラップ規則記述、そのマニフ
 slug: "/ja/docs/verification/kernel-v0"
 locale: "ja"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — Verum のブートストラップメタ理論 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -15,6 +15,25 @@ canonicalSha256: "e7fce2c2b8d8a1f3"
 アーキテクチャ上の目標は、検証可能なブートストラップ連鎖を持つ実行可能な Verum チェッカーです。現在のレジストリスロットは Rust ラッパーであり、直接チェッカーを呼び出した後に規則マニフェストとポリシーを検査します。セルフホスティングには、追加の実装とコンパイル信頼の論証が必要です。
 
 階層化された 3 規則ティアアーキテクチャについては[信頼カーネル](./trusted-kernel.md)を参照してください。第 3 のアルゴリズムスロットとしての `kernel_v0` を含む 3 カーネル差分テストについては[3 カーネルアーキテクチャ](./two-kernel-architecture.md)を参照してください。
+
+## クイックスタート {#quick-start}
+
+カーネル信頼境界のもとで簡潔に検査される最小限の順序保存補題を検証します：
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. アーキテクチャの全体像 {#1-the-architectural-picture}
 

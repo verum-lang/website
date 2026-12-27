@@ -4,7 +4,7 @@ title: "Гигиена артикуляции"
 description: "Документация Verum: гигиена артикуляции."
 locale: "ru"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "347edc3619cbb704"
+canonicalSha256: "854e4db98d26e7ab"
 slug: "/ru/docs/verification/articulation-hygiene"
 ---
 
@@ -29,6 +29,26 @@ Verum: каждый рекурсивный тип, корекурсивное н
 [VVA](../architecture/verification-pipeline.md) §13.
 
 ---
+
+## Быстрый старт {#quick-start}
+
+Используйте отдельные номинальные типы-обёртки, чтобы сохранять концептуальные границы, вместо того чтобы сводить независимые страты к сырым целым числам:
+
+```verum
+/// Distinct domain types keep conceptual layers explicit instead of collapsing them to raw Ints.
+type LayerRank is (Int);
+type StratumRank is (Int);
+
+fn describe_coordinate(layer: LayerRank, stratum: StratumRank) -> Text {
+    f"L{layer.0}/S{stratum.0}"
+}
+
+fn main() {
+    let coord = describe_coordinate(LayerRank(2), StratumRank(1));
+    assert_eq(coord, "L2/S1");
+    print(f"articulation-hygiene coordinate = {coord}");
+}
+```
 
 ## 1. Принцип (NO-19) {#1-principle-no-19}
 

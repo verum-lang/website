@@ -4,7 +4,7 @@ title: ケイパビリティ型
 description: "T with [Read, Write, ...] による型安全なケイパビリティ減衰。"
 locale: "ja"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/ja/docs/language/capability-types"
 ---
 
@@ -16,6 +16,34 @@ Verum には相補的な 2 つの依存性注入メカニズムがあります�
 - **ケイパビリティ**（`Database with [Read]`）— すでに保有しているリソースに対して、関数が*何を*行うことを許されているか。
 
 ケイパビリティ型は、呼び出し箇所に到達する前の型レベルで、型の実効的な API を狭めます。`Database with [Read]` は `.write(...)` を呼び出すことが**できません**。これは実行時チェックによるものではなく、メソッド解決がそのシンボルを見つけること自体を拒否するためです。
+
+## クイックスタート {#quick-start}
+
+`context`、`using [...]`、および `provide` を使って、明示的なケイパビリティ境界を今すぐ表現してみましょう。
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## 3 つのケイパビリティ層の比較 {#three-capability-layers-compared}
 

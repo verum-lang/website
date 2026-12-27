@@ -4,7 +4,7 @@ title: "Tọa độ MSFS (Framework, ν, τ)"
 description: "Tài liệu Verum: Tọa độ MSFS (Framework, ν, τ)."
 locale: "vi"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "71ee8cbf4b770a9c"
+canonicalSha256: "f07f11fdb1576129"
 slug: "/vi/docs/verification/msfs-coord"
 ---
 
@@ -18,6 +18,28 @@ slug: "/vi/docs/verification/msfs-coord"
 
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Biểu diễn một bộ ba tọa độ số thứ tự hữu hạn và so sánh các vị trí tầng MSFS theo thứ tự từ điển:
+
+```verum
+/// Finite ordinal coordinate triple modeling an MSFS stratum position.
+type Coord is { foundation: Int, stratum: Int, level: Int };
+
+fn coord_le(a: &Coord, b: &Coord) -> Bool {
+    if a.foundation != b.foundation { return a.foundation < b.foundation; }
+    if a.stratum != b.stratum { return a.stratum < b.stratum; }
+    a.level <= b.level
+}
+
+fn main() {
+    let c0 = Coord { foundation: 0, stratum: 1, level: 0 };
+    let c1 = Coord { foundation: 0, stratum: 2, level: 1 };
+    assert(coord_le(&c0, &c1));
+    print(f"msfs-coord ordered: ({c0.foundation},{c0.stratum},{c0.level}) <= ({c1.foundation},{c1.stratum},{c1.level})");
+}
+```
 
 ## 1. Bộ phân loại MSFS {#1-the-msfs-classifier}
 

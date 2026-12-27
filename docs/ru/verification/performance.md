@@ -4,7 +4,7 @@ title: "Настройка производительности"
 description: "Документация Verum: настройка производительности верификации."
 locale: "ru"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/ru/docs/verification/performance"
 ---
 
@@ -30,6 +30,26 @@ slug: "/ru/docs/verification/performance"
 :::
 
 ---
+
+## Быстрый старт {#quick-start}
+
+Выносите критические для верификации проверки в небольшие линейные вспомогательные функции, чтобы решатель быстро доказывал инварианты без нелинейного комбинаторного взрыва:
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. На что уходит время верификации {#1-where-verification-time-goes}
 

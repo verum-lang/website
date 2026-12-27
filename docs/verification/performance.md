@@ -25,6 +25,26 @@ part of the shipping CLI surface.
 
 ---
 
+## Quick start {#quick-start}
+
+Factor verification-critical checks into small linear helpers so the solver proves invariants quickly without non-linear blowup:
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
+
 ## 1. Where verification time goes
 
 Every obligation passes through five stages:

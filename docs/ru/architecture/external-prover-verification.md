@@ -4,7 +4,7 @@ title: Верификация внешними пруверами
 description: Область действия, допущения и покрытие бэкендов для экспортируемых схем правил ядра.
 locale: "ru"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "e04be019e496b724"
+canonicalSha256: "b4573fe347d66857"
 slug: "/ru/docs/architecture/external-prover-verification"
 ---
 
@@ -21,6 +21,27 @@ Verum экспортирует абстрактное суждение типи�
 что Rust проверяет эти предпосылки, требует доказательства соответствия для
 исполняемого проверщика. Связывание этого суждения с исходным кодом Verum также требует
 обоснования синтаксического разбора и элаборации. [Конвейер верификации](./verification-pipeline.md)
+
+## Быстрый старт {#quick-start}
+
+Локально верифицируйте корректное утверждение о монотонности через конвейер SMT Verum перед запуском тестовой батареи аудита внешних пруверов:
+
+```verum
+/// Sound arithmetic implication that both Verum's SMT pipeline and external checkers agree on.
+theorem nonneg_sum_monotone(x: Int, y: Int)
+    requires x >= 0 && x <= 10000 && y >= 0 && y <= 10000
+    ensures x + y >= x && x + y >= y
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 15;
+    let y = 27;
+    assert(x + y >= x && x + y >= y);
+    print(f"external-prover check ok: {x} + {y} = {x + y}");
+}
+```
 
 ## Покрытие правил {#rule-coverage}
 

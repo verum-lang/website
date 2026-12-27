@@ -4,7 +4,7 @@ title: "Sistem modul"
 description: "Bagaimana pemuat, registri, alokator ID, aturan kata kunci, dan resolusi metode bekerja sama di seluruh kompilasi Verum."
 locale: "id"
 canonicalId: "architecture/module-system"
-canonicalSha256: "ee99ca772da501e1"
+canonicalSha256: "f628c4bfed65506e"
 slug: "/id/docs/architecture/module-system"
 ---
 
@@ -29,6 +29,39 @@ Melanggar salah satu dari ketiganya menghasilkan kelas gejala yang sama:
 peringatan `Conflicting export: 'X' already exported from ModuleId(Y)` di mana
 nama yang sama dan berkas sumber yang sama muncul dua kali di bawah ID yang
 berbeda.
+
+## Mulai cepat {#quick-start}
+
+Mount `core.collections.map.Map` secara eksplisit dan jalankan penghitung kata mandiri yang diresolusi melalui registri modul kanonik Verum:
+
+```verum
+/// Explicit `mount` resolution against `core/` without hidden wildcard imports.
+mount core.collections.map.Map;
+
+fn count_words(words: &List<Text>) -> Map<Text, Int> {
+    let mut counts: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < words.len() {
+        let w = &words[i];
+        let prev: Int = match counts.get(w) {
+            Maybe.Some(n) => *n,
+            Maybe.None => 0,
+        };
+        let next: Int = prev + 1;
+        counts.insert(w.clone(), next);
+        i = i + 1;
+    }
+    counts
+}
+
+fn main() {
+    let words: List<Text> = ["cog", "mount", "cog"];
+    let counts = count_words(&words);
+    let key = "cog";
+    assert_eq(*counts.get(&key).unwrap(), 2);
+    print(f"module-system count(cog) = {*counts.get(&key).unwrap()}");
+}
+```
 
 ## Tiga subsistem {#the-three-subsystems}
 

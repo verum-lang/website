@@ -4,7 +4,7 @@ title: "증명 코퍼스"
 description: "Verum에서 대규모 증명 코퍼스가 구성되는 방식 — 레이아웃, 계층화, 상태 추적, 릴리스 게이트 CI."
 locale: "ko"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/ko/docs/verification/proof-corpora"
 ---
 
@@ -18,6 +18,33 @@ LCF 스타일의 `verum_kernel`, `verum audit --framework-axioms`,
 이 페이지에서는 Verum 기반 증명 코퍼스의 모습 — 즉, cog 레이아웃, 신뢰도별 정리 계층화 방식,
 CI에서 강제되는 감사 목록, 그리고 모든 신뢰 가정과 인증서를 리플레이 가능하게 유지하는
 배포 워크플로를 설명합니다.
+
+## 빠른 시작 {#quick-start}
+
+기본 보조정리(lemma)와 함께 검증되는 파생 정리를 담은 최소 계층화 코퍼스 파일을 실행해 보십시오:
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## 증명 코퍼스란 무엇인가 {#what-a-proof-corpus-is}
 

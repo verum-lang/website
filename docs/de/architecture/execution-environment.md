@@ -4,7 +4,7 @@ title: "Ausführungsumgebung (θ+)"
 description: "Wie Speicher, Capabilities, Fehlerbehebung und Nebenläufigkeit in einer Laufzeitstruktur zusammenwirken — die Interna der Verum-Laufzeit, dokumentiert anhand der Implementierung."
 locale: "de"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/de/docs/architecture/execution-environment"
 ---
 
@@ -16,6 +16,34 @@ den Wiederherstellungszustand und die Task-Identität einer explizit erstellten 
 synchronen Callback eine frische Wurzel als `&mut ExecutionEnv` bereit. Halten Sie die Ausleihe (Borrow)
 innerhalb des Callbacks. `fork()` erzeugt ein Kind mit eigener Identität und einer Verknüpfung
 zur Eltern-ID.
+
+## Schnellstart {#quick-start}
+
+Stellen Sie einen expliziten Kontextwert bereit und lesen Sie ihn über eine Aufrufgrenze hinweg, um Verums Abhängigkeitsmodell der Ausführungsumgebung in Aktion zu sehen:
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## Umgebungsfelder {#environment-fields}
 

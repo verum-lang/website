@@ -4,7 +4,7 @@ title: Intrinsic, Değer Kopyalama ve ABI Sözleşmeleri
 description: VBC intrinsic dağıtımını, döndürülen referansları, değer kopyalamayı, FFI bayt tamponlarını, çapraz hedef indirgemesini ve sınırlı yığın dolaşımını yöneten derleyici ve çalışma zamanı değişmezleri.
 locale: "tr"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "709debf5b0b80fb1"
+canonicalSha256: "44e952af6d32c4d2"
 slug: "/tr/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -30,6 +30,27 @@ flowchart LR
 ```
 
 ---
+
+## Hızlı başlangıç {#quick-start}
+
+Çalıştırılabilir bir kod parçacığında ödünç alınmış alan okumalarını ve bir kayıt sınırı boyunca açık değer kopyalamayı doğrulayın:
+
+```verum
+/// Value-copy and returned-reference discipline: reading through `&Record` never aliases a stale slot.
+type PacketHeader is { version: Int, length: Int };
+
+fn header_version(h: &PacketHeader) -> Int {
+    h.version
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2, length: 128 };
+    let copy_hdr = PacketHeader { version: hdr.version, length: hdr.length };
+    assert_eq(header_version(&hdr), 2);
+    assert_eq(copy_hdr.length, 128);
+    print(f"abi-contracts header v{header_version(&hdr)} len={copy_hdr.length}");
+}
+```
 
 ## 1. VBC-Öncelikli Intrinsic Dağıtım Sözleşmesi {#vbc-intrinsic-dispatch}
 

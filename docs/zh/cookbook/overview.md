@@ -5,7 +5,7 @@ description: 面向任务的实用配方——常见 Verum 任务的真实代码
 slug: "/zh/docs/cookbook"
 locale: "zh"
 canonicalId: "cookbook/overview"
-canonicalSha256: "d12c166baf7975a2"
+canonicalSha256: "35790df41e9c447a"
 ---
 
 # 实用指南 {#cookbook}
@@ -13,6 +13,30 @@ canonicalSha256: "d12c166baf7975a2"
 简短而聚焦的配方，解决你在实际开发中真正会遇到的需求。每个配方都是自包含的——你可以直接将其复制到项目中作为起点。
 
 想要更完整的引导式构建项目？请参阅 **[教程](/zh/docs/tutorials)**。
+
+## 快速开始 {#quick-start}
+
+实用指南中的每一个配方都是自包含的，可以直接通过 `verum run` 运行：
+
+```verum
+/// Quick taste of the Verum Cookbook style: complete, self-contained, runnable `fn main()`.
+fn filter_above(values: &List<Int>, cutoff: Int) -> List<Int> {
+    let mut kept: List<Int> = List.new();
+    for v in values {
+        if *v > cutoff {
+            kept.push(*v);
+        }
+    }
+    kept
+}
+
+fn main() {
+    let readings = [12, 45, 8, 63, 29];
+    let high = filter_above(&readings, 25);
+    assert_eq(high.len(), 3);
+    print(f"cookbook-overview kept {high.len()} readings above 25");
+}
+```
 
 ## 数据输入 {#getting-data-in}
 

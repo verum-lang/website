@@ -4,7 +4,7 @@ title: "Рушій лінтера"
 description: "Як verum lint поєднує стійкий до помилок розбору рушій текстового сканування та рушій проходів AST на основі verum_fast_parser із декларативними користувацькими правилами й пофайловим кешуванням дайджестів."
 locale: "uk"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/uk/docs/architecture/lint-engine"
 ---
 
@@ -33,6 +33,25 @@ slug: "/uk/docs/architecture/lint-engine"
 не мають рядкового подання. Кожен працює незалежно над файлом і об'єднує
 діагностику в єдиний список проблем, відфільтрований за
 `LintConfig::effective_level`.
+
+## Швидкий старт {#quick-start}
+
+Запустіть компактну уточнену функцію, яка проходить як швидкий синтаксичний прохід лінтера, так і семантичний прохід лінтера уточнень та CBGR:
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## Навіщо два рушії {#why-two-engines}
 

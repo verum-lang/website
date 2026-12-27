@@ -4,7 +4,7 @@ title: Profil Verifikasi Sistem Pengetahuan
 description: Profil suku pembuktian yang dapat direproduksi serta kontrak integrasi eksplisit bagi Noesis dan sistem lain yang mengelola teori, asumsi, dan bukti verifikasi.
 locale: "id"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/id/docs/verification/knowledge-systems"
 ---
 
@@ -17,6 +17,30 @@ direproduksi serta persyaratan antarmuka untuk menggunakannya di Noesis.
 Pemeriksa asli yang portabel dan pengelaborasi sumber bercakupan telah tersedia.
 Noesis mengintegrasikan keduanya melalui pekerja berbatas; penanda keberhasilan yang tersimpan tidak pernah
 menggantikan pemutaran ulang artefak eksak.
+
+## Mulai cepat {#quick-start}
+
+Modelkan laporan terstruktur `Accepted` / `Rejected` yang dikembalikan saat memvalidasi pernyataan suku-pembuktian tertutup:
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## Profil suku pembuktian minimal {#the-minimal-proof-term-profile}
 

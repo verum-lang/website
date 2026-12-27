@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Документація Verum: аудити узгодженості координат і обґрунтованості каркасів."
 locale: "uk"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/uk/docs/verification/coord-consistency-audit"
 ---
 
@@ -24,6 +24,28 @@ slug: "/uk/docs/verification/coord-consistency-audit"
 помилкою на рядках без каркаса; аудит каркасів завершується з помилкою на
 помилках розбору (непридатні для розбору файли `.vr` ніколи не пропускаються
 мовчки) і звітує про класифікації аксіом без помилки на заповнювачах.
+
+## Швидкий старт {#quick-start}
+
+Перевірте транзитивний інваріант впорядкування рангів, типовий для властивостей узгодженості, які контролює `verum audit --coord-consistency`:
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

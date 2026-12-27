@@ -13,6 +13,24 @@ algorithms. The `kernel_v0` slot wraps the direct checker with additional
 manifest and metatheory-policy checks. This distinction determines which
 kinds of shared defects a comparison can expose.
 
+## Quick start {#quick-start}
+
+Verify a closed arithmetic identity that both Verum's substitution checker and NbE checker validate identically:
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
+
 ## 1. Why multiple kernels?
 
 Independent implementations can disagree because of a substitution,

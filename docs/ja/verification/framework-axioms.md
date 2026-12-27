@@ -4,13 +4,40 @@ title: "フレームワーク公理"
 description: "外部の数学的結果を明示的な帰属表示付きの信頼公理として要請し、それによって生じる信頼境界を verum audit --framework-axioms で列挙する仕組み。"
 locale: "ja"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "d4fe2fee9909b66d"
+canonicalSha256: "4d582285f7824894"
 slug: "/ja/docs/verification/framework-axioms"
 ---
 
 # フレームワーク公理 {#framework-axioms}
 
 > 定理の中には、既存の数学体系から持ち込まれるものがあります。Verum では、信頼境界を**完全に明示的**に保ったまま、それらを公理として要請できます。証明が依存するすべての外部結果は名前と出典付きで `verum audit --framework-axioms` および `verum audit --coord` に表示されます。
+
+## クイックスタート {#quick-start}
+
+未検査の公理として隠すのではなく、`requires` 節でドメインの仮定を明示的に保ちます：
+
+```verum
+/// Explicit assumption hygiene: keep every hypothesis visible in `requires` rather than hidden.
+theorem guarded_increment(n: Int, cap: Int)
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures n + 1 <= cap
+{
+    proof by auto
+}
+
+fn step_up(n: Int, cap: Int) -> Int
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures result <= cap
+{
+    n + 1
+}
+
+fn main() {
+    let next = step_up(4, 10);
+    assert_eq(next, 5);
+    print(f"framework-axioms explicit guard ok: {next}");
+}
+```
 
 ## フレームワーク公理が存在する理由 {#why-framework-axioms-exist}
 

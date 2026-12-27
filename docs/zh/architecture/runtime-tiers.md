@@ -4,7 +4,7 @@ title: 运行时层级与配置文件
 description: "执行模式（解释器 vs AOT）、CBGR 安全层级，以及标准库按其组织的六种运行时配置文件 —— 并标明各维度当前的已实现状态。"
 locale: "zh"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "fb15b98b6b60910a"
+canonicalSha256: "397d176ebe752b50"
 slug: "/zh/docs/architecture/runtime-tiers"
 ---
 
@@ -19,6 +19,31 @@ slug: "/zh/docs/architecture/runtime-tiers"
 | **运行时配置文件** | 目标平台能够支持的运行时子集 | 构建期 `@cfg(runtime = "...")` |
 
 本页其余部分将依次讨论每个维度，然后说明它们如何组合。
+
+## 快速开始 {#quick-start}
+
+在 Tier 0（`verum run --interp`）和 Tier 1（`verum run --aot`）上执行相同的确定性数值内核，以确认跨运行时层级的结果逐位一致：
+
+```verum
+/// Deterministic workload that produces identical results on Tier 0 (`--interp`) and Tier 1 (`--aot`).
+fn dot_product(xs: &List<Int>, ys: &List<Int>) -> Int {
+    let mut acc = 0;
+    let mut i = 0;
+    while i < xs.len() && i < ys.len() {
+        acc = acc + xs[i] * ys[i];
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let a = [1, 2, 3, 4];
+    let b = [10, 20, 30, 40];
+    let dp = dot_product(&a, &b);
+    assert_eq(dp, 300);
+    print(f"runtime-tiers dot_product = {dp}");
+}
+```
 
 ## 维度 1 —— 执行模式 {#axis-1-execution-mode}
 

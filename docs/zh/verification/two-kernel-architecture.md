@@ -5,12 +5,30 @@ description: 直接证明检查与 NbE 证明检查、基于清单的策略包�
 slug: "/zh/docs/verification/two-kernel-architecture"
 locale: "zh"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # 差分内核验证 {#differential-kernel-verification}
 
 Verum 的注册表会对同一份证书运行多种验证机制。直接检查器与 NbE 检查器采用不同的算法；`kernel_v0` 槽位则在直接检查器之上包装了额外的清单与元理论策略检查。这一区分决定了跨实现比对能够暴露哪些类型的共享缺陷。
+
+## 快速开始 {#quick-start}
+
+验证一个封闭算术恒等式，Verum 的替换检查器与 NbE 检查器会给出完全一致的验证结果：
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. 为什么需要多个内核？ {#1-why-multiple-kernels}
 

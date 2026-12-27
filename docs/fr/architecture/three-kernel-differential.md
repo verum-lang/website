@@ -4,7 +4,7 @@ title: "Différentiel à trois noyaux"
 description: "Porte d’accord N-voies sur la batterie canonique de 24 certificats : Emplacement A (proof_checker bidirectionnel + WHNF), Emplacement B (proof_checker_nbe Normalisation par Évaluation), Emplacement C (vérificateur piloté par manifeste kernel_v0). Deux algorithmes de vérification de termes et un enrobeur de politique sur vérificateur direct sont comparés certificat par certificat ; tout désaccord fait échouer l’audit."
 locale: "fr"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/fr/docs/architecture/three-kernel-differential"
 ---
 
@@ -14,6 +14,25 @@ slug: "/fr/docs/architecture/three-kernel-differential"
 > exécutée à travers les trois emplacements de vérification enregistrés en
 > processus à chaque version ; tout désaccord de verdict par paires fait
 > échouer l’audit.
+
+## Démarrage rapide {#quick-start}
+
+Vérifiez une identité arithmétique distributive simple que les trois noyaux différentiels contrôlent uniformément :
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. Pourquoi cette porte existe {#1-why-this-gate-exists}
 

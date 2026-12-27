@@ -4,7 +4,7 @@ title: "지식 시스템 검증 프로파일"
 description: "재현 가능한 증명 항 프로파일과 이론, 가정 및 검증 증거를 관리하는 Noesis 및 기타 시스템을 위한 명시적 통합 계약을 정의합니다."
 locale: "ko"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/ko/docs/verification/knowledge-systems"
 ---
 
@@ -17,6 +17,30 @@ slug: "/ko/docs/verification/knowledge-systems"
 네이티브 검사기와 스코프 소스 정교화기(scoped source elaborator)를 사용할
 수 있습니다. Noesis는 경계가 지정된 워커를 통해 이들을 통합하며, 저장된
 성공 플래그가 정확한 아티팩트의 리플레이를 대체하는 일은 결코 없습니다.
+
+## 빠른 시작 {#quick-start}
+
+닫힌 증명 항 명제를 검증할 때 반환되는 구조화된 `Accepted` / `Rejected` 보고서를 모델링합니다:
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## 최소 증명 항 프로파일 {#the-minimal-proof-term-profile}
 

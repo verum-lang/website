@@ -5,7 +5,7 @@ description: "Verum-seitige Bootstrap-Regelbeschreibungen, ihr Manifest und die 
 slug: "/de/docs/verification/kernel-v0"
 locale: "de"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — Verums Bootstrap-Metatheorie {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -26,6 +26,25 @@ Für die geschichtete Architektur mit drei Regelebenen siehe
 [Vertrauenswürdiger Kernel](./trusted-kernel.md). Für die Drei-Kernel-Differenzialtests —
 einschließlich `kernel_v0` als drittem algorithmischen Slot — siehe
 [Drei-Kernel-Architektur](./two-kernel-architecture.md).
+
+## Schnellstart {#quick-start}
+
+Verifizieren Sie ein minimales Lemma zur Ordnungserhaltung, das sauber unter der Vertrauensgrenze des Kernels geprüft wird:
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. Das Architekturbild {#1-the-architectural-picture}
 

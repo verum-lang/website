@@ -22,6 +22,28 @@ with code `106` (`FeatureNotImplemented`) and leaves any existing user-selected
 output untouched.
 :::
 
+## Quick start {#quick-start}
+
+Verify a clean arithmetic theorem locally before exporting its typed proof IR or certificate with `verum proof-export`:
+
+```verum
+/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+theorem shift_preserves_order(x: Int, y: Int, k: Int)
+    requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
+    ensures x + k <= y + k
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 10;
+    let y = 25;
+    let k = 7;
+    assert(x + k <= y + k);
+    print(f"proof-export verified: {x + k} <= {y + k}");
+}
+```
+
 ## Command synopsis
 
 Both `verum export` and `verum export-proofs` route through the same

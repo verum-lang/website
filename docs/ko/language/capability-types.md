@@ -4,7 +4,7 @@ title: 권한 타입
 description: "T with [Read, Write, ...]를 사용한 타입 안전한 권한 감쇠."
 locale: "ko"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/ko/docs/language/capability-types"
 ---
 
@@ -20,6 +20,34 @@ Verum에는 서로 보완적인 두 가지 의존성 주입 메커니즘이 있�
 권한 타입은 호출 지점보다 앞선 타입 수준에서 타입의 유효 API를 좁힙니다.
 `Database with [Read]`는 `.write(...)`를 호출할 수 **없습니다** — 런타임 검사
 때문이 아니라 메서드 해석 단계에서 해당 심볼을 찾지 못하도록 거부하기 때문입니다.
+
+## 빠른 시작 {#quick-start}
+
+`context`, `using [...]`, `provide`를 사용하여 명시적인 권한 경계를 표현해 보십시오:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## 세 가지 권한 계층 비교 {#three-capability-layers-compared}
 

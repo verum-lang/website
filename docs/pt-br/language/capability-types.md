@@ -4,7 +4,7 @@ title: Tipos de Capacidade
 description: "Atenuação de capacidades com segurança de tipos via T with [Read, Write, ...]."
 locale: "pt-br"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/pt-br/docs/language/capability-types"
 ---
 
@@ -16,6 +16,34 @@ Verum possui dois mecanismos complementares de injeção de dependência:
 - **Capacidades** (`Database with [Read]`) — *o que* uma função tem permissão para fazer com um recurso que ela já possui.
 
 Tipos de capacidade restringem a API efetiva de um tipo no nível de tipos, antes de qualquer local de chamada. Um `Database with [Read]` **não pode** chamar `.write(...)` — não por causa de uma verificação em tempo de execução, mas porque a resolução de métodos se recusa a encontrar o símbolo.
+
+## Início rápido {#quick-start}
+
+Expresse hoje uma fronteira explícita de capacidades usando `context`, `using [...]` e `provide`:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## As três camadas de capacidade comparadas {#three-capability-layers-compared}
 

@@ -4,7 +4,7 @@ title: Lint 引擎
 description: "說明 verum lint 如何結合具剖析容錯能力的文字掃描引擎與 verum_fast_parser AST 遍歷引擎，並搭配宣告式自訂規則與逐檔摘要快取。"
 locale: "zh-tw"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/zh-tw/docs/architecture/lint-engine"
 ---
 
@@ -18,6 +18,25 @@ slug: "/zh-tw/docs/architecture/lint-engine"
    無損紅綠語法樹（`verum_parser` / `verum_syntax`）僅供 IDE/LSP（`verum_lsp`）使用，不用於 `verum lint` 或編譯器管線。
 
 兩個引擎彼此正交 —— 文字掃描規則看不見 AST，AST 規則也沒有字串檢視視角。兩者各自針對每個檔案獨立執行，再將診斷合併為單一問題清單，並依 `LintConfig::effective_level` 過濾。
+
+## 快速開始 {#quick-start}
+
+執行一個精簡的精化函式，同時通過快速語法 lint pass 與語意精化／CBGR lint pass：
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## 為何採用雙引擎 {#why-two-engines}
 

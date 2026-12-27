@@ -4,7 +4,7 @@ title: "Profil weryfikacji dla systemów wiedzy"
 description: "Powtarzalny profil termów dowodowych oraz jawny kontrakt integracji dla systemu Noesis i innych systemów zarządzających teoriami, założeniami oraz dowodami weryfikacji."
 locale: "pl"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/pl/docs/verification/knowledge-systems"
 ---
 
@@ -18,6 +18,30 @@ go w systemie Noesis. Dostępne są przenośny weryfikator natywny oraz elaborat
 kodu źródłowego uwzględniający zakresy. Noesis integruje je za pośrednictwem
 ograniczonych workerów; zapisane flagi sukcesu nigdy nie zastępują odtworzenia
 dokładnego artefaktu.
+
+## Szybki start {#quick-start}
+
+Zamodeluj ustrukturyzowany raport `Accepted` / `Rejected` zwracany podczas walidacji domkniętego zdania termu dowodowego:
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## Minimalny profil termów dowodowych {#the-minimal-proof-term-profile}
 

@@ -4,7 +4,7 @@ title: Kernel Tepercaya
 description: "Dokumentasi Verum: Kernel Tepercaya."
 locale: "id"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "c6c410d9e8b1c620"
+canonicalSha256: "514b4d7fe1ab9c35"
 slug: "/id/docs/verification/trusted-kernel"
 ---
 
@@ -28,6 +28,33 @@ Dokumen [profil sistem pengetahuan](./knowledge-systems.md) menjelaskan
 penerimaan yang dapat direproduksi dan penggunaannya di Noesis.
 
 ---
+
+## Mulai cepat {#quick-start}
+
+Jalankan lema titik tengah terbatas dan fungsi yang dapat dieksekusi yang bersesuaian melalui alur kewajiban pembuktian:
+
+```verum
+/// Minimal checked lemma exercising the kernel-verifiable proof obligation pipeline.
+lemma midpoint_in_bounds(lo: Int, hi: Int)
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures lo + (hi - lo) / 2 >= lo && lo + (hi - lo) / 2 <= hi
+{
+    proof by auto
+}
+
+fn midpoint(lo: Int, hi: Int) -> Int
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures result >= lo && result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    let m = midpoint(10, 30);
+    assert_eq(m, 20);
+    print(f"trusted-kernel midpoint(10, 30) = {m}");
+}
+```
 
 ## 1. Mengapa LCF, dan mengapa sekecil ini {#1-why-lcf-and-why-so-small}
 

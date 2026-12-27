@@ -11,6 +11,28 @@ no-C/C++-interlayer rule across all tiers, and a strict no-libc dependency
 contract for generated AOT programs. The host CLI has a separate OS
 compatibility and packaging requirement.**
 
+## Quick start {#quick-start}
+
+Run pure Verum byte processing lowered directly through VBC intrinsics with zero authored C/C++ shims or libc calls:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
+
 ## Source-level boundary (all tiers)
 
 Language and standard-library primitives are implemented as **VBC intrinsics**.

@@ -4,7 +4,7 @@ title: "Мережеві протоколи з типами-уточненням
 description: "Як стек warp для TLS 1.3 + QUIC + X.509 закриває десять зобов'язань верифікації через шар SMT."
 locale: "uk"
 canonicalId: "verification/networking"
-canonicalSha256: "c7c9afbb8f281129"
+canonicalSha256: "8d45061e79befae8"
 slug: "/uk/docs/verification/networking"
 ---
 
@@ -25,6 +25,32 @@ slug: "/uk/docs/verification/networking"
 межі транспортних параметрів та валідація ланцюжка X.509. Матриця нижче
 називає кожне зобов'язання та посилається на файл його теореми в
 `vcs/specs/L2-standard/`.
+
+## Швидкий старт {#quick-start}
+
+Запустіть обмежену перевірку захисту від посилення (anti-amplification) у QUIC (RFC 9000 §8.1) у парі з інваріантом посилення, верифікованим через SMT:
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
 
 ## Матриця закриття {#discharge-matrix}
 

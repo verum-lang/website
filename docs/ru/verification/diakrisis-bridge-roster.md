@@ -4,7 +4,7 @@ title: Реестр мостов Diakrisis
 description: "Поверхность границы доверия — явные именованные допущения, выводящие заблокированные препринтом теоретико-типовые результаты в ядро Verum."
 locale: "ru"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "974777c061c63547"
+canonicalSha256: "480f10170612960f"
 slug: "/ru/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -15,6 +15,42 @@ slug: "/ru/docs/verification/diakrisis-bridge-roster"
 в телах доказательств. Каждое допущение моста называет конкретный результат
 Diakrisis (параграф + номер теоремы) и отражается в журнале аудита
 [`BridgeAudit`](#bridgeaudit-api).
+
+## Быстрый старт {#quick-start}
+
+Смоделируйте запись реестра мостов, сопоставляющую каждому идентификатору моста вердикт о его закрытии:
+
+```verum
+/// Bridge witness record pairing a named bridge entry with its verification verdict.
+type BridgeVerdict is Proved | Pending;
+
+type BridgeEntry is {
+    id: Text,
+    verdict: BridgeVerdict,
+};
+
+fn count_proved(entries: &List<BridgeEntry>) -> Int {
+    let mut n = 0;
+    let mut i = 0;
+    while i < entries.len() {
+        if entries[i].verdict is BridgeVerdict.Proved {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+fn main() {
+    let roster: List<BridgeEntry> = [
+        BridgeEntry { id: "B01", verdict: BridgeVerdict.Proved },
+        BridgeEntry { id: "B02", verdict: BridgeVerdict.Proved },
+    ];
+    let proved = count_proved(&roster);
+    assert_eq(proved, 2);
+    print(f"diakrisis-bridge roster proved = {proved}/{roster.len()}");
+}
+```
 
 ## Зачем нужны мосты? {#why-bridges}
 

@@ -4,7 +4,7 @@ title: "SMT 統合"
 description: "verum_smt がどのように証明義務を SMT-LIB へ変換し、ソルバアダプタ間で理論をルーティングし、ポートフォリオを実行し、結果をキャッシュし、ソルバからカーネルへの信頼境界を強制するかを解説します。"
 locale: "ja"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0aa62bdd8372e76f"
+canonicalSha256: "e5d620a564d45765"
 slug: "/ja/docs/architecture/smt-integration"
 ---
 
@@ -15,6 +15,29 @@ slug: "/ja/docs/architecture/smt-integration"
 :::note{title="ソルバの選択について"}
 Verum の検証層は、言語レベルでは**バックエンド非依存**です。コンパイラは `SmtBackend` アダプタトレイトを通じて、ケイパビリティルータの背後にあるソルバアダプタへ証明義務をディスパッチします。コンパイラの他部分にとって重要なのはこのアダプタ契約であり、特定の外部ソルバではありません。
 :::
+
+## クイックスタート {#quick-start}
+
+Verum の SMT トランスレータへルーティングされ、実行可能コードと並行して自動的に証明（discharge）される算術定理を実行します：
+
+```verum
+/// Arithmetic obligation routed through Verum's SMT translator and verified automatically.
+theorem max_ge_both(a: Int, b: Int)
+    ensures (if a >= b { a } else { b }) >= a && (if a >= b { a } else { b }) >= b
+{
+    proof by auto
+}
+
+fn max_int(a: Int, b: Int) -> Int {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    let m = max_int(17, 42);
+    assert_eq(m, 42);
+    print(f"smt-integration max_int(17, 42) = {m}");
+}
+```
 
 ## アーキテクチャ {#architecture}
 

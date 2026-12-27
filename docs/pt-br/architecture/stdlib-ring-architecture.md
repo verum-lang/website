@@ -4,7 +4,7 @@ title: Arquitetura em Anéis da Biblioteca Padrão
 description: A arquitetura de dependências acíclica de nove anéis do core/ da Verum, anéis coesos, perfis de runtime e o arquivo pré-compilado .vbca.
 locale: "pt-br"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "1f8cb63cbc315c92"
+canonicalSha256: "cd0ac3e04f7a3c11"
 slug: "/pt-br/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -36,6 +36,33 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 ```
 
 ---
+
+## Início rápido {#quick-start}
+
+Combine primitivas do Anel 0 e coleções/texto do Anel 1 do arquivo `core/` pré-compilado em um único script executável:
+
+```verum
+/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+mount core.collections.list.List;
+
+fn join_csv(items: &List<Text>) -> Text {
+    let mut out = Text.new();
+    let mut i = 0;
+    while i < items.len() {
+        if i > 0 { out.push_str(","); }
+        out.push_str(&items[i]);
+        i = i + 1;
+    }
+    out
+}
+
+fn main() {
+    let rings: List<Text> = ["base", "collections", "text"];
+    let csv = join_csv(&rings);
+    assert_eq(csv, "base,collections,text");
+    print(f"stdlib-rings csv = {csv}");
+}
+```
 
 ## 1. Por que uma Biblioteca `core/` Única em Camadas {#single-layered-core}
 

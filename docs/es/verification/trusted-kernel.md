@@ -4,7 +4,7 @@ title: "Núcleo confiable"
 description: "Documentación de Verum: Núcleo confiable."
 locale: "es"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "c6c410d9e8b1c620"
+canonicalSha256: "514b4d7fe1ab9c35"
 slug: "/es/docs/verification/trusted-kernel"
 ---
 
@@ -28,6 +28,33 @@ estas superficies del cálculo más amplio `CoreTerm` y de las atestaciones SMT.
 uso reproducibles en Noesis.
 
 ---
+
+## Inicio rápido {#quick-start}
+
+Ejecute un lema de punto medio acotado y su función ejecutable correspondiente a través de la canalización de obligaciones de prueba:
+
+```verum
+/// Minimal checked lemma exercising the kernel-verifiable proof obligation pipeline.
+lemma midpoint_in_bounds(lo: Int, hi: Int)
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures lo + (hi - lo) / 2 >= lo && lo + (hi - lo) / 2 <= hi
+{
+    proof by auto
+}
+
+fn midpoint(lo: Int, hi: Int) -> Int
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures result >= lo && result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    let m = midpoint(10, 30);
+    assert_eq(m, 20);
+    print(f"trusted-kernel midpoint(10, 30) = {m}");
+}
+```
 
 ## 1. Por qué LCF y por qué tan pequeño {#1-why-lcf-and-why-so-small}
 

@@ -4,7 +4,7 @@ title: "Tanpa libc — invarian arsitektural penopang utama"
 description: "Aturan tanpa interlayer C/C++ pada tingkat sumber di seluruh tingkat, kontrak tanpa libc yang ketat untuk program AOT yang dihasilkan, persyaratan CLI host yang portabel, pemeriksaan yang tersisa, dan verifikasi artefak."
 locale: "id"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/id/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/id/docs/architecture/no-libc-architecture"
 C/C++ pada tingkat sumber di seluruh tingkat, dan kontrak ketergantungan tanpa
 libc yang ketat untuk program AOT yang dihasilkan. CLI host memiliki
 persyaratan kompatibilitas OS dan pengemasan yang terpisah.**
+
+## Mulai cepat {#quick-start}
+
+Jalankan pemrosesan byte Verum murni yang diturunkan langsung melalui intrinsik VBC tanpa shim C/C++ buatan sendiri atau pemanggilan libc:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## Batas tingkat sumber (semua tingkat) {#source-level-boundary-all-tiers}
 

@@ -4,7 +4,7 @@ title: "Kiểm chứng bằng bộ chứng minh ngoài"
 description: "Phạm vi, các giả định và mức độ bao phủ backend của các lược đồ quy tắc nhân được xuất."
 locale: "vi"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "e04be019e496b724"
+canonicalSha256: "b4573fe347d66857"
 slug: "/vi/docs/architecture/external-prover-verification"
 ---
 
@@ -21,6 +21,27 @@ Kết quả này liên quan đến định nghĩa định kiểu trong tệp đ�
 minh Rust kiểm tra các tiền đề đó đòi hỏi một chứng minh tương ứng cho bộ kiểm
 tra thực thi. Việc liên hệ phán đoán đó với mã nguồn Verum cũng đòi hỏi sự
 chứng minh cho quá trình phân tích cú pháp và tinh chế. [Quy trình kiểm chứng](./verification-pipeline.md)
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng cục bộ một mệnh đề đơn điệu đúng đắn thông qua quy trình SMT của Verum trước khi chạy bộ kiểm toán bộ chứng minh ngoài:
+
+```verum
+/// Sound arithmetic implication that both Verum's SMT pipeline and external checkers agree on.
+theorem nonneg_sum_monotone(x: Int, y: Int)
+    requires x >= 0 && x <= 10000 && y >= 0 && y <= 10000
+    ensures x + y >= x && x + y >= y
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 15;
+    let y = 27;
+    assert(x + y >= x && x + y >= y);
+    print(f"external-prover check ok: {x} + {y} = {x + y}");
+}
+```
 
 ## Phạm vi bao phủ quy tắc {#rule-coverage}
 

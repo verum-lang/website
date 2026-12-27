@@ -5,7 +5,7 @@ description: "단계별로 따라 하며 처음부터 동작하는 프로그램�
 slug: "/ko/docs/tutorials"
 locale: "ko"
 canonicalId: "tutorials/overview"
-canonicalSha256: "5e56947b897a4ba4"
+canonicalSha256: "fb4b3bc4e23f1bdc"
 ---
 
 # 튜토리얼 {#tutorials}
@@ -21,6 +21,36 @@ canonicalSha256: "5e56947b897a4ba4"
 
 작업 중심의 짧은 코드 조각을 찾고 계신가요?
 **[쿡북](/ko/docs/cookbook)**을 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+아래 학습 경로를 시작하기 전에 15줄짜리 프로그램으로 툴체인이 정상 동작하는지 확인해 보십시오:
+
+```verum
+/// First 15-line Verum program uniting a record type, a helper function, and an assertion.
+type Step is { name: Text, minutes: Int };
+
+fn total_minutes(steps: &List<Step>) -> Int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < steps.len() {
+        sum = sum + steps[i].minutes;
+        i = i + 1;
+    }
+    sum
+}
+
+fn main() {
+    let track: List<Step> = [
+        Step { name: "setup", minutes: 5 },
+        Step { name: "types", minutes: 15 },
+        Step { name: "verify", minutes: 10 },
+    ];
+    let total = total_minutes(&track);
+    assert_eq(total, 30);
+    print(f"tutorials-overview track duration = {total} min");
+}
+```
 
 ## 학습 경로 선택하기 {#picking-a-track}
 

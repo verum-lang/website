@@ -4,7 +4,7 @@ title: "表述衛生（Articulation Hygiene）"
 description: "Verum 說明文件：表述衛生（Articulation Hygiene）。"
 locale: "zh-tw"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "347edc3619cbb704"
+canonicalSha256: "854e4db98d26e7ab"
 slug: "/zh-tw/docs/verification/articulation-hygiene"
 ---
 
@@ -23,6 +23,26 @@ M-迭代深度分層，而表述衛生則將相同的紀律提升至 Verum 的�
 本頁對 [VVA](../architecture/verification-pipeline.md) §13 具規範性效力。
 
 ---
+
+## 快速開始 {#quick-start}
+
+使用不同的具名包裝型別來保留概念邊界，而非將獨立階層摺疊為原始整數：
+
+```verum
+/// Distinct domain types keep conceptual layers explicit instead of collapsing them to raw Ints.
+type LayerRank is (Int);
+type StratumRank is (Int);
+
+fn describe_coordinate(layer: LayerRank, stratum: StratumRank) -> Text {
+    f"L{layer.0}/S{stratum.0}"
+}
+
+fn main() {
+    let coord = describe_coordinate(LayerRank(2), StratumRank(1));
+    assert_eq(coord, "L2/S1");
+    print(f"articulation-hygiene coordinate = {coord}");
+}
+```
 
 ## 1. 原則（NO-19） {#1-principle-no-19}
 

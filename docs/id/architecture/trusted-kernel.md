@@ -4,7 +4,7 @@ title: Batas Kepercayaan Kernel
 description: "Pemeriksa ganda verum_proof yang berdiri sendiri (verum-native/1), batas di luar proses verum_source_proof, infrastruktur CoreTerm verum_kernel yang lebih luas, serta jaminan tepat dari pemutaran ulang sertifikat, atestasi solver, dan registri audit."
 locale: "id"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "3038a58a7633c7b3"
+canonicalSha256: "e42abb58ff1d5b4e"
 slug: "/id/docs/architecture/trusted-kernel"
 ---
 
@@ -38,6 +38,25 @@ Sumber:
 [`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs),
 [`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
 [`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
+
+## Mulai cepat {#quick-start}
+
+Jalankan teorema aritmetika tertutup yang diverifikasi tanpa aksioma eksternal bersama fungsi `main`-nya yang dapat dieksekusi:
+
+```verum
+/// Closed kernel-checked arithmetic claim verified without external axioms.
+theorem zero_left_identity(n: Int)
+    ensures 0 + n == n
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 0 + 99;
+    assert_eq(v, 99);
+    print(f"trusted-kernel zero_left_identity ok: {v}");
+}
+```
 
 ## Di mana kernel berada {#where-the-kernel-sits}
 

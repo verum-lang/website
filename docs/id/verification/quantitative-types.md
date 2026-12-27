@@ -4,7 +4,7 @@ title: "Tipe Kuantitatif (Atkey QTT)"
 description: "Dokumentasi Verum: Tipe Kuantitatif (Atkey QTT)."
 locale: "id"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "5d7386af3a4932ce"
+canonicalSha256: "aef9c8c16581ef6c"
 slug: "/id/docs/verification/quantitative-types"
 ---
 
@@ -18,6 +18,27 @@ slug: "/id/docs/verification/quantitative-types"
 
 
 ---
+
+## Mulai cepat {#quick-start}
+
+Modelkan kepemilikan sumber daya konsumsi-tunggal dengan memindahkan suatu nilai ke dalam fungsi pengonsumsi yang mengembalikan tanda terima baru:
+
+```verum
+/// Linear-style single-consumption token: consuming `Ticket` yields a receipt once.
+type Ticket is { id: Int };
+type Receipt is { ticket_id: Int };
+
+fn redeem(ticket: Ticket) -> Receipt {
+    Receipt { ticket_id: ticket.id }
+}
+
+fn main() {
+    let t = Ticket { id: 701 };
+    let r = redeem(t);
+    assert_eq(r.ticket_id, 701);
+    print(f"quantitative token redeemed: receipt #{r.ticket_id}");
+}
+```
 
 ## 1. Ketiga kuantitas {#1-the-three-quantities}
 

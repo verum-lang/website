@@ -4,7 +4,7 @@ title: "Kompilasi Inkremental"
 description: "Singgahan kompilasi, batas invalidasi, pemeriksaan pustaka standar paralel, dan pemrofilan."
 locale: "id"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "d054cb622f53bd4b"
+canonicalSha256: "8eb5fcf6603c4d82"
 slug: "/id/docs/architecture/incremental-compilation"
 ---
 
@@ -14,6 +14,25 @@ Verum menggunakan beberapa singgahan (*cache*) pada berbagai tahap kompilasi.
 Modul yang telah diurai, skrip yang dikompilasi, dan objek natif memiliki
 masukan dan syarat validitas yang berbeda. Kecocokan (*hit*) pada satu
 singgahan tidak membuktikan bahwa sisa proses build dapat dilewati.
+
+## Mulai cepat {#quick-start}
+
+Jalankan modul murni deterministik yang sidik jari kontennya tetap stabil di seluruh eksekusi inkremental `verum check` / `verum build` yang berulang:
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
 
 ## Batas singgahan {#cache-boundaries}
 

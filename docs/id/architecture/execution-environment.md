@@ -4,7 +4,7 @@ title: "Lingkungan Eksekusi (θ+)"
 description: "Bagaimana memori, kapabilitas, pemulihan kesalahan, dan konkurensi menyatu dalam satu struktur runtime — bagian dalam runtime Verum, didokumentasikan berdasarkan implementasi."
 locale: "id"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/id/docs/architecture/execution-environment"
 ---
 
@@ -16,6 +16,34 @@ secara eksplisit. `ExecutionEnv.new()` membuat akar mandiri. `core.runtime.run`
 memasok akar baru ke callback sinkron sebagai `&mut ExecutionEnv`. Pertahankan
 peminjaman di dalam callback. `fork()` membuat anak dengan identitasnya sendiri
 dan tautan ke ID induk.
+
+## Mulai cepat {#quick-start}
+
+Sediakan nilai konteks eksplisit dan baca melintasi batas pemanggilan untuk melihat model dependensi lingkungan eksekusi Verum beraksi:
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## Bidang lingkungan {#environment-fields}
 

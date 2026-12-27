@@ -4,7 +4,7 @@ sidebar_position: 18
 description: "verum audit --proof-honesty로 최상위 axiom, theorem, lemma, corollary 선언을 증명 본문 형태별로 분류합니다."
 locale: "ko"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "4033c33567865721"
+canonicalSha256: "5e9eb66379b7ba0e"
 slug: "/ko/docs/verification/proof-honesty"
 ---
 
@@ -68,6 +68,33 @@ verum audit --proof-honesty --format json > honesty.json
 
 결과를 사용하여 검사할 선언을 선택하십시오. 실제 증명 인증은 별도로 실행하십시오.
 이 명령은 이를 암묵적으로 수행하지 않습니다.
+
+### 실행 가능한 실질적 계약 {#runnable-substantive-contract}
+
+증명 정직성 검사기가 동어반복(tautology) 진단 없이 정리를 수락하도록 출력을 입력과 연결하는 비공허(non-vacuous) 사후 조건을 작성하십시오:
+
+```verum
+/// Substantive (non-vacuous) postcondition: ties output directly to input without tautology.
+fn double_bounded(n: Int) -> Int
+    requires n >= 0 && n <= 1_000_000
+    ensures result == n + n && result >= n
+{
+    n + n
+}
+
+theorem double_monotonic(a: Int, b: Int)
+    requires a >= 0 && b >= a && b <= 1_000_000
+    ensures b + b >= a + a
+{
+    proof by auto
+}
+
+fn main() {
+    let d = double_bounded(21);
+    assert_eq(d, 42);
+    print(f"proof-honesty verified: double(21) = {d}");
+}
+```
 
 ## 분류 의미론 {#classification-semantics}
 

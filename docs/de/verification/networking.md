@@ -4,7 +4,7 @@ title: "Verfeinerungsgetypte Netzwerkprogrammierung — V1–V10"
 description: "Wie der warp-Stack (TLS 1.3 + QUIC + X.509) zehn Verifikationspflichten über die SMT-Schicht einlöst."
 locale: "de"
 canonicalId: "verification/networking"
-canonicalSha256: "c7c9afbb8f281129"
+canonicalSha256: "8d45061e79befae8"
 slug: "/de/docs/verification/networking"
 ---
 
@@ -25,6 +25,32 @@ Anti-Amplifikations-Buchführung, strikte Monotonie der AEAD-Sequenznummern,
 Grenzen der Transportparameter und X.509-Kettenvalidierung. Die folgende
 Matrix benennt jede Verpflichtung und verlinkt ihre Theorem-Datei in
 `vcs/specs/L2-standard/`.
+
+## Schnellstart {#quick-start}
+
+Führen Sie eine beschränkte QUIC-Anti-Amplifikationsprüfung (RFC 9000 §8.1) gepaart mit einer SMT-verifizierten Amplifikationsinvariante aus:
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
 
 ## Einlösungsmatrix {#discharge-matrix}
 

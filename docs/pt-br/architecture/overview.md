@@ -4,7 +4,7 @@ title: Visão geral da arquitetura
 description: "A arquitetura em camadas do compilador Verum — orientada a VBC (VBC-first), SMT com roteamento por capacidades e os dois sentidos de \"nível\" mantidos separados."
 locale: "pt-br"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/pt-br/docs/architecture/overview"
 ---
 
@@ -32,6 +32,31 @@ Rust com 43 membros organizado em cinco camadas, além de uma fina
 Camada 1.5 de definições compartilhadas de tipos de protocolo para
 quebrar o que de outra forma seria uma dependência circular entre o
 sistema de tipos e o backend SMT.
+
+## Início rápido {#quick-start}
+
+Execute um programa curto e autocontido que percorre toda a pilha do compilador — analisador léxico, analisador sintático, verificador de tipos de refinamento, verificação de empréstimo CBGR e execução VBC:
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## Caminhos de leitura {#reading-paths}
 

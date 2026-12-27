@@ -4,13 +4,40 @@ title: "量詞"
 description: "forall 與 exists —— 全稱與存在量詞表達式。"
 locale: "zh-tw"
 canonicalId: "language/quantifiers"
-canonicalSha256: "80f80db93a2fe696"
+canonicalSha256: "a112f7ea48f5bb48"
 slug: "/zh-tw/docs/language/quantifiers"
 ---
 
 # 量詞 {#quantifiers}
 
 Verum 具備**一級量詞表達式（first-class quantifier expressions）**——`forall` 與 `exists`——可用於任何預期表達式的位置：精化（refinement）內部、`ensures` / `requires` 子句、`@verify` 檢查，以及定理陳述之中。它們**並非**執行時期原語；編譯器會將其降階為供驗證器使用的 SMT 項。
+
+## 快速開始 {#quick-start}
+
+在單一可執行模組中結合全稱量詞整數定理與有界集合述詞：
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
 
 ## 三種繫結形式 {#the-three-binding-forms}
 

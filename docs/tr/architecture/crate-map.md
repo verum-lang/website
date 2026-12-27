@@ -4,7 +4,7 @@ title: Crate Haritası
 description: "Verum belgeleri: Crate Haritası."
 locale: "tr"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "8614fb3271c51989"
+canonicalSha256: "6f7c7024bac41eb8"
 slug: "/tr/docs/architecture/crate-map"
 ---
 
@@ -15,6 +15,27 @@ bildirilen 43 üyenin tamamı — rolü ve temsili giriş noktalarıyla birlikte
 Çalışma alanı, kökü depoda bulunan tek bir Cargo çalışma alanıdır;
 aşağıdaki `Katman 0 → Katman 4` bölünmesi dizin düzeninden ziyade
 derleme bağımlılığı sırasını yansıtır.
+
+## Hızlı başlangıç {#quick-start}
+
+`verum_lexer` ve `verum_fast_parser`'dan `verum_types` üzerinden `verum_vbc`'ye kadar tam derleyici crate yığınını sınayan küçük bir modülü çalıştırın:
+
+```verum
+/// Minimal module exercising the full crate stack from `verum_lexer` to `verum_vbc`.
+type CrateLayer is { name: Text, level: Int };
+
+fn main() {
+    let layers: List<CrateLayer> = [
+        CrateLayer { name: "verum_common", level: 0 },
+        CrateLayer { name: "verum_fast_parser", level: 1 },
+        CrateLayer { name: "verum_types", level: 2 },
+        CrateLayer { name: "verum_vbc", level: 3 },
+    ];
+    assert_eq(layers.len(), 4);
+    assert_eq(layers[3].name, "verum_vbc");
+    print(f"crate-map verified {layers.len()} layers up to {layers[3].name}");
+}
+```
 
 ## Katman 0 — Temel {#layer-0-foundation}
 

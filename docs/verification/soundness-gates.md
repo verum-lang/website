@@ -39,6 +39,31 @@ structurally corresponds to the goal it claims to discharge**.
 Syntactic similarity is not a proof of mathematical property;
 shared shape under the wrong operator is not equality.
 
+## Quick start {#quick-start}
+
+Run a contract-checked variant classifier that satisfies Verum's soundness and non-vacuity gates:
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
+
 ## Catalogue of gates
 
 ### `apply` — user-defined inference rules

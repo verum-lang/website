@@ -4,7 +4,7 @@ title: Diferencial de tres núcleos
 description: "Puerta de concordancia de N vías sobre la batería canónica de 24 certificados: Ranura A (proof_checker bidireccional + WHNF), Ranura B (proof_checker_nbe, normalización por evaluación), Ranura C (verificador dirigido por manifiesto kernel_v0). Se comparan certificado por certificado dos algoritmos de comprobación de términos y un envoltorio de políticas del comprobador directo; cualquier discrepancia hace fallar la auditoría."
 locale: "es"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/es/docs/architecture/three-kernel-differential"
 ---
 
@@ -14,6 +14,25 @@ slug: "/es/docs/architecture/three-kernel-differential"
 > ejecuta a través de las tres ranuras de verificación registradas en proceso
 > en cada lanzamiento; cualquier discrepancia entre pares de veredictos
 > hace fallar la auditoría.
+
+## Inicio rápido {#quick-start}
+
+Verifique una identidad aritmética distributiva limpia que los tres núcleos diferenciales comprueban de manera uniforme:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. Por qué existe esta puerta {#1-why-this-gate-exists}
 

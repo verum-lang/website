@@ -4,7 +4,7 @@ title: "Ranh giới Tin cậy của Nhân"
 description: "Bộ kiểm tra kép độc lập verum_proof (verum-native/1), ranh giới ngoài tiến trình verum_source_proof, hạ tầng CoreTerm rộng hơn của verum_kernel, cùng các bảo đảm chính xác của phát lại chứng chỉ, chứng thực bộ giải và sổ đăng ký kiểm toán."
 locale: "vi"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "3038a58a7633c7b3"
+canonicalSha256: "e42abb58ff1d5b4e"
 slug: "/vi/docs/architecture/trusted-kernel"
 ---
 
@@ -38,6 +38,25 @@ Nguồn:
 [`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs),
 [`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
 [`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một định lý số học đóng được kiểm chứng không cần tiên đề ngoài song song với hàm `main` thực thi của nó:
+
+```verum
+/// Closed kernel-checked arithmetic claim verified without external axioms.
+theorem zero_left_identity(n: Int)
+    ensures 0 + n == n
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 0 + 99;
+    assert_eq(v, 99);
+    print(f"trusted-kernel zero_left_identity ok: {v}");
+}
+```
 
 ## Vị trí của nhân {#where-the-kernel-sits}
 

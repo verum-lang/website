@@ -4,13 +4,32 @@ title: "增量编译"
 description: "编译缓存、失效边界、并行标准库检查与性能剖析。"
 locale: "zh"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "d054cb622f53bd4b"
+canonicalSha256: "8eb5fcf6603c4d82"
 slug: "/zh/docs/architecture/incremental-compilation"
 ---
 
 # 增量编译 {#incremental-compilation}
 
 Verum 在不同的编译阶段使用多种缓存。已解析的模块、已编译的脚本以及原生目标文件各自拥有不同的输入与有效性条件。某一级缓存命中并不意味着构建的其余阶段都可以跳过。
+
+## 快速上手 {#quick-start}
+
+运行一个确定性的纯模块，其内容指纹在多次增量 `verum check` / `verum build` 运行中保持稳定：
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
 
 ## 缓存边界 {#cache-boundaries}
 

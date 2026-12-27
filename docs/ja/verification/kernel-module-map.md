@@ -5,7 +5,7 @@ description: "verum_kernel クレート内の各モジュールの役割、担�
 slug: "/ja/docs/verification/kernel-module-map"
 locale: "ja"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "6916bfc2844a01e8"
+canonicalSha256: "14cec9ce1659390d"
 ---
 
 # カーネルモジュールマップ {#kernel-module-map}
@@ -15,6 +15,28 @@ canonicalSha256: "6916bfc2844a01e8"
 階層化されたアーキテクチャの概要については[信頼カーネル](./trusted-kernel.md)を参照してください。これらのモジュールを利用する監査ゲートについては[監査プロトコル](../architecture-types/audit-protocol.md)を参照してください。
 
 ---
+
+## クイックスタート {#quick-start}
+
+既約コアカーネルと差分監査レイヤーの間の、Verum の階層化された信頼境界を分類します：
+
+```verum
+/// Model Verum's layered trust boundary: minimal core kernel vs differential audit layer.
+type TrustLayer is CoreKernel | DifferentialAudit;
+
+fn layer_name(layer: &TrustLayer) -> Text {
+    match layer {
+        TrustLayer.CoreKernel => "Layer A (irreducible core)",
+        TrustLayer.DifferentialAudit => "Layer B (differential audit)",
+    }
+}
+
+fn main() {
+    let a = TrustLayer.CoreKernel;
+    assert_eq(layer_name(&a), "Layer A (irreducible core)");
+    print(f"kernel-module-map: {layer_name(&a)}");
+}
+```
 
 ## Verum における型付けコンテキストの検査 {#inspecting-a-typing-context-in-verum}
 

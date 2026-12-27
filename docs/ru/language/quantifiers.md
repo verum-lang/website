@@ -4,7 +4,7 @@ title: Кванторы
 description: "forall и exists — выражения с кванторами всеобщности и существования."
 locale: "ru"
 canonicalId: "language/quantifiers"
-canonicalSha256: "80f80db93a2fe696"
+canonicalSha256: "a112f7ea48f5bb48"
 slug: "/ru/docs/language/quantifiers"
 ---
 
@@ -15,6 +15,33 @@ slug: "/ru/docs/language/quantifiers"
 уточнений, в предложениях `ensures` / `requires`, в проверках `@verify` и в
 утверждениях теорем. Они **не являются** примитивами времени выполнения;
 компилятор понижает их до SMT-термов для верификатора.
+
+## Быстрый старт {#quick-start}
+
+Объедините теорему о целых числах с квантором всеобщности и ограниченный предикат над коллекцией в одном запускаемом модуле:
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
 
 ## Три формы связывания {#the-three-binding-forms}
 

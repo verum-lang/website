@@ -4,7 +4,7 @@ title: "Không phụ thuộc libc — bất biến kiến trúc chịu tải"
 description: "Quy tắc không có tầng trung gian C/C++ ở mức mã nguồn trên mọi tầng, quy định không phụ thuộc libc nghiêm ngặt cho chương trình AOT sinh ra, yêu cầu tính khả chuyển của CLI máy chủ, các kiểm tra còn lại và xác minh tạo tác."
 locale: "vi"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/vi/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/vi/docs/architecture/no-libc-architecture"
 tầng trung gian C/C++ ở mức mã nguồn trên mọi tầng, và hợp đồng không phụ thuộc
 libc nghiêm ngặt cho các chương trình AOT được sinh ra. CLI máy chủ có một yêu
 cầu riêng về tính tương thích hệ điều hành và đóng gói.**
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy xử lý byte thuần Verum được hạ bậc trực tiếp thông qua các hàm nội tại VBC mà không dùng bất kỳ shim C/C++ tự viết hay lời gọi libc nào:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## Ranh giới mức mã nguồn (mọi tầng) {#source-level-boundary-all-tiers}
 

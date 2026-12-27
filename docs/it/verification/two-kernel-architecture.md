@@ -5,7 +5,7 @@ description: Verifica diretta delle prove e tramite NbE, un wrapper di policy ba
 slug: "/it/docs/verification/two-kernel-architecture"
 locale: "it"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # Verifica differenziale dei kernel {#differential-kernel-verification}
@@ -16,6 +16,24 @@ algoritmi diversi. Lo slot `kernel_v0` incapsula il verificatore diretto
 aggiungendo controlli sul manifest e sulle policy metateoriche. Questa
 distinzione determina quali categorie di difetti condivisi un confronto
 possa far emergere.
+
+## Avvio rapido {#quick-start}
+
+Verifica un'identità aritmetica chiusa che sia il verificatore a sostituzione sia il verificatore NbE di Verum convalidano in modo identico:
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. Perché più kernel? {#1-why-multiple-kernels}
 

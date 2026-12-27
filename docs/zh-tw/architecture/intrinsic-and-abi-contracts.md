@@ -4,7 +4,7 @@ title: "內建函式、值複製與 ABI 合約"
 description: "規範 VBC（Verum 位元組碼）內建函式分派、回傳參考、值複製、FFI 位元組緩衝區、跨目標降階與有界堆疊走訪的編譯器與執行時期不變量。"
 locale: "zh-tw"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "709debf5b0b80fb1"
+canonicalSha256: "44e952af6d32c4d2"
 slug: "/zh-tw/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -30,6 +30,27 @@ flowchart LR
 ```
 
 ---
+
+## 快速開始 {#quick-start}
+
+在可執行的程式碼片段中驗證跨越記錄（record）邊界的借用欄位讀取與明確值複製：
+
+```verum
+/// Value-copy and returned-reference discipline: reading through `&Record` never aliases a stale slot.
+type PacketHeader is { version: Int, length: Int };
+
+fn header_version(h: &PacketHeader) -> Int {
+    h.version
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2, length: 128 };
+    let copy_hdr = PacketHeader { version: hdr.version, length: hdr.length };
+    assert_eq(header_version(&hdr), 2);
+    assert_eq(copy_hdr.length, 128);
+    print(f"abi-contracts header v{header_version(&hdr)} len={copy_hdr.length}");
+}
+```
 
 ## 1. VBC 優先的內建函式分派合約 {#vbc-intrinsic-dispatch}
 

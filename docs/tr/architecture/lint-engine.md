@@ -4,7 +4,7 @@ title: "Lint motoru"
 description: "verum lint aracının ayrıştırmaya dayanıklı metin tarama motorunu ve verum_fast_parser AST geçiş motorunu bildirimsel özel kurallarla ve dosya başına özet önbelleklemeyle nasıl birleştirdiği."
 locale: "tr"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/tr/docs/architecture/lint-engine"
 ---
 
@@ -35,6 +35,25 @@ Motorlar birbirine diktir — metin tarama kurallarının AST'si yoktur,
 AST kurallarının metin görünümü yoktur. Her biri dosya başına bağımsız
 çalışır ve tanıları `LintConfig::effective_level` ile süzülmüş tek
 bir sorun listesinde birleştirir.
+
+## Hızlı başlangıç {#quick-start}
+
+Hem hızlı sözdizimsel lint geçişinden hem de anlamsal iyileştirme/CBGR lint geçişinden geçen özlü ve iyileştirilmiş bir işlevi çalıştırın:
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## Neden iki motor {#why-two-engines}
 

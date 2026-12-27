@@ -4,7 +4,7 @@ title: Integração SMT
 description: "Como o verum_smt traduz obrigações para SMT-LIB, roteia teorias entre adaptadores de resolvedor, executa portfólios, armazena resultados em cache e impõe a fronteira de confiança entre resolvedor e núcleo."
 locale: "pt-br"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0aa62bdd8372e76f"
+canonicalSha256: "e5d620a564d45765"
 slug: "/pt-br/docs/architecture/smt-integration"
 ---
 
@@ -25,6 +25,29 @@ resolvedor por trás de um roteador de capacidades através do trait de
 adaptador `SmtBackend`. O contrato do adaptador com o restante do compilador
 é o componente estrutural, não qualquer resolvedor externo isolado.
 :::
+
+## Início rápido {#quick-start}
+
+Execute um teorema aritmético roteado pelo tradutor SMT do Verum e resolvido automaticamente junto ao código executável:
+
+```verum
+/// Arithmetic obligation routed through Verum's SMT translator and verified automatically.
+theorem max_ge_both(a: Int, b: Int)
+    ensures (if a >= b { a } else { b }) >= a && (if a >= b { a } else { b }) >= b
+{
+    proof by auto
+}
+
+fn max_int(a: Int, b: Int) -> Int {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    let m = max_int(17, 42);
+    assert_eq(m, 42);
+    print(f"smt-integration max_int(17, 42) = {m}");
+}
+```
 
 ## Arquitetura {#architecture}
 

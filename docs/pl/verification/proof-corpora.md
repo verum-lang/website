@@ -4,7 +4,7 @@ title: "Korpusy dowodów"
 description: "Jak w Verum organizuje się wielkoskalowe korpusy dowodów — układ projektu, stratyfikacja, śledzenie statusu i bramki CI przed wydaniem."
 locale: "pl"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/pl/docs/verification/proof-corpora"
 ---
 
@@ -20,6 +20,33 @@ Ta strona opisuje, jak wygląda korpus dowodów w Verum: jego układ
 paczki (cog), sposób stratyfikacji twierdzeń według zaufania, inwentarze
 audytowe wymuszane w CI oraz przepływ publikacji utrzymujący jawność i
 odtwarzalność każdego zaufanego założenia i certyfikatu.
+
+## Szybki start {#quick-start}
+
+Uruchom minimalny plik stratyfikowanego korpusu zawierający lemat bazowy oraz wyprowadzone twierdzenie weryfikowane łącznie:
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## Czym jest korpus dowodów {#what-a-proof-corpus-is}
 

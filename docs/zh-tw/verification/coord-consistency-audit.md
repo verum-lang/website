@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum 文件：座標一致性與框架健全性稽核。"
 locale: "zh-tw"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/zh-tw/docs/verification/coord-consistency-audit"
 ---
 
@@ -18,6 +18,28 @@ slug: "/zh-tw/docs/verification/coord-consistency-audit"
 | `verum audit --coord-consistency` | 框架引用與驗證註記 | 缺少已記錄框架譜系的驗證註記，以及座標分類 |
 
 兩個命令皆支援在標準輸出上以純文字與 JSON 格式輸出。若需要報告檔案，請將 JSON 重新導向。座標稽核在出現缺少框架的資料列時會失敗；框架稽核在出現剖析錯誤時會失敗（無法剖析的 `.vr` 檔案絕不會被靜默略過），並回報公理分類結果，不會因佔位項而失敗。
+
+## 快速開始 {#quick-start}
+
+驗證一個代表性的遞移層級排序不變量，用以體現 `verum audit --coord-consistency` 所檢查的一致性性質：
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

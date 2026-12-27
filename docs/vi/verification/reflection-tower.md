@@ -5,7 +5,7 @@ description: "Kiểm tra dấu vết vũ trụ đã khai báo và các mẫu ph�
 slug: "/vi/docs/verification/reflection-tower"
 locale: "vi"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # Tháp phản chiếu {#reflection-tower}
@@ -29,6 +29,29 @@ siêu dữ liệu, các vi phạm trần dấu vết và các suy thoái trong c
 vô hướng được lấy mẫu. Nó không thể thiết lập một định lý phổ quát từ một
 tập chỉ số hữu hạn, biến một trích dẫn thư mục tài liệu thành chứng minh, hay
 vượt qua các định lý bất toàn của Gödel.
+
+## Bắt đầu nhanh {#quick-start}
+
+Mô hình hóa bước duyệt ổn định điểm bất động bị chặn được theo dõi qua các giai đoạn của tháp phản chiếu:
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## Gọi lệnh {#command-invocation}
 

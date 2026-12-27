@@ -5,7 +5,7 @@ description: Percorsi guidati in più passaggi. Parti da zero e arriva a un prog
 slug: "/it/docs/tutorials"
 locale: "it"
 canonicalId: "tutorials/overview"
-canonicalSha256: "5e56947b897a4ba4"
+canonicalSha256: "fb4b3bc4e23f1bdc"
 ---
 
 # Tutorial {#tutorials}
@@ -22,6 +22,36 @@ aspetto concettuale.
 
 Cerchi brevi frammenti pratici orientati a singoli compiti?
 Consulta il **[Cookbook](/it/docs/cookbook)**.
+
+## Avvio rapido {#quick-start}
+
+Verifica la tua toolchain con un programma di 15 righe prima di iniziare qualsiasi percorso qui sotto:
+
+```verum
+/// First 15-line Verum program uniting a record type, a helper function, and an assertion.
+type Step is { name: Text, minutes: Int };
+
+fn total_minutes(steps: &List<Step>) -> Int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < steps.len() {
+        sum = sum + steps[i].minutes;
+        i = i + 1;
+    }
+    sum
+}
+
+fn main() {
+    let track: List<Step> = [
+        Step { name: "setup", minutes: 5 },
+        Step { name: "types", minutes: 15 },
+        Step { name: "verify", minutes: 10 },
+    ];
+    let total = total_minutes(&track);
+    assert_eq(total, 30);
+    print(f"tutorials-overview track duration = {total} min");
+}
+```
 
 ## Scegliere un percorso {#picking-a-track}
 

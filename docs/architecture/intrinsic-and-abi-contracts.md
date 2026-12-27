@@ -27,6 +27,27 @@ flowchart LR
 
 ---
 
+## Quick start {#quick-start}
+
+Verify borrowed field reads and explicit value copying across a record boundary in a runnable snippet:
+
+```verum
+/// Value-copy and returned-reference discipline: reading through `&Record` never aliases a stale slot.
+type PacketHeader is { version: Int, length: Int };
+
+fn header_version(h: &PacketHeader) -> Int {
+    h.version
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2, length: 128 };
+    let copy_hdr = PacketHeader { version: hdr.version, length: hdr.length };
+    assert_eq(header_version(&hdr), 2);
+    assert_eq(copy_hdr.length, 128);
+    print(f"abi-contracts header v{header_version(&hdr)} len={copy_hdr.length}");
+}
+```
+
 ## 1. VBC-First Intrinsic Dispatch Contract {#vbc-intrinsic-dispatch}
 
 ### Mental Model

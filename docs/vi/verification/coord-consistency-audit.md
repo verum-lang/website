@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Tài liệu Verum: Kiểm toán nhất quán tọa độ + tính đúng đắn khuôn khổ."
 locale: "vi"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/vi/docs/verification/coord-consistency-audit"
 ---
 
@@ -25,6 +25,28 @@ sẽ thất bại khi có hàng thiếu khuôn khổ; lệnh kiểm toán khuôn
 thất bại khi có lỗi phân tích cú pháp (các tệp `.vr` không phân tích được
 không bao giờ bị bỏ qua âm thầm) và báo cáo các phân loại tiên đề mà không
 thất bại trên các trình giữ chỗ.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng một bất biến thứ tự bậc bắc cầu đại diện cho các tính chất nhất quán được kiểm tra bởi `verum audit --coord-consistency`:
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

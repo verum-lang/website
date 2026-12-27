@@ -4,13 +4,34 @@ title: Flujo de trabajo en la CLI
 description: "Cómo verificar contratos de Verum, diagnosticar pruebas fallidas y usar informes JSON en la integración continua."
 locale: "es"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "9918402b6e0c731b"
+canonicalSha256: "92ea9c0eb30b62fd"
 slug: "/es/docs/verification/cli-workflow"
 ---
 
 # Flujo de trabajo en la CLI {#cli-workflow}
 
 Empieza con `verum check` para detectar errores de sintaxis y tipos. Después comprueba el contrato con `verum verify`. El [ejemplo](#4-typical-invocations) muestra una poscondición válida, otra que se incumple y una división por cero.
+
+## Inicio rápido {#quick-start}
+
+Guarda este módulo autónomo para probar `verum check`, `verum verify` y `verum run --interp` en secuencia:
+
+```verum
+/// End-to-end target for `verum check`, `verum verify`, and `verum run --interp`.
+type Ratio is Int{>= 0 && <= 100};
+
+fn complement(r: Ratio) -> Int
+    ensures result >= 0 && result <= 100 && result + r == 100
+{
+    100 - r
+}
+
+fn main() {
+    let c = complement(35);
+    assert_eq(c, 65);
+    print(f"cli-workflow verified complement(35) = {c}");
+}
+```
 
 ## 1. Resumen de comandos {#1-command-overview}
 

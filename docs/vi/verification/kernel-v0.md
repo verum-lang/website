@@ -5,7 +5,7 @@ description: "Mô tả các quy tắc khởi động phía Verum, bảng kê c�
 slug: "/vi/docs/verification/kernel-v0"
 locale: "vi"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — siêu lý thuyết khởi động của Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -27,6 +27,25 @@ về quá trình biên dịch.
 [Nhân tin cậy](./trusted-kernel.md). Để xem kiểm thử đối sai ba nhân —
 bao gồm `kernel_v0` ở vị trí thuật toán thứ ba — hãy xem
 [Kiến trúc ba nhân](./two-kernel-architecture.md).
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng một bổ đề bảo toàn thứ tự tối thiểu được kiểm tra rành mạch dưới ranh giới tin cậy của nhân:
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. Bức tranh kiến trúc {#1-the-architectural-picture}
 

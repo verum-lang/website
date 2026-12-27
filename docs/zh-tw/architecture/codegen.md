@@ -4,13 +4,36 @@ title: 程式碼生成
 description: "Verum 文件：程式碼生成。"
 locale: "zh-tw"
 canonicalId: "architecture/codegen"
-canonicalSha256: "e1c0bd25612d8089"
+canonicalSha256: "9d0885da6e685d86"
 slug: "/zh-tw/docs/architecture/codegen"
 ---
 
 # 程式碼生成 {#code-generation}
 
 `verum_codegen` 透過兩個 AOT 後端將 VBC（Verum 位元組碼）轉譯為原生機器碼：**LLVM** 用於 CPU 提前編譯（Tier 1），而 **MLIR** 則用於 GPU 路徑（`@device(gpu)` 函式與張量核心）。Verum 的兩個**正式環境執行分層**為 Tier 0 VBC 直譯器與 Tier 1 AOT 編譯的原生二進位檔。實驗性的 JIT 模式（透過 LLVM `ExecutionEngine` 執行的 `CompilationMode::Jit` 以及透過 MLIR `ExecutionEngine` 執行的 `CompilationMode::MlirJit`）僅供互動式開發與熱重載使用，不用於發行正式環境可執行檔。
+
+## 快速開始 {#quick-start}
+
+執行一個純數值迴圈，該迴圈會從 VBC 透過 Tier 0 直譯器與 Tier 1 LLVM 後端以完全相同的方式降階：
+
+```verum
+/// Pure numeric kernel lowered identically from VBC to Tier 0 interpreter and Tier 1 LLVM IR.
+fn horner(coeffs: &List<Int>, x: Int) -> Int {
+    let mut acc = 0;
+    for c in coeffs {
+        acc = acc * x + *c;
+    }
+    acc
+}
+
+fn main() {
+    // 2*x^2 + 3*x + 5 at x = 4 => 32 + 12 + 5 = 49
+    let coeffs = [2, 3, 5];
+    let y = horner(&coeffs, 4);
+    assert_eq(y, 49);
+    print(f"codegen horner(4) = {y}");
+}
+```
 
 ## LLVM 後端 {#llvm-backend}
 

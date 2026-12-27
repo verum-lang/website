@@ -4,7 +4,7 @@ title: "標準ライブラリリングアーキテクチャ"
 description: "Verum core/ の 9 層非巡回依存アーキテクチャ、凝集リング、ランタイムプロファイル、および事前コンパイル済み .vbca アーカイブ。"
 locale: "ja"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "1f8cb63cbc315c92"
+canonicalSha256: "cd0ac3e04f7a3c11"
 slug: "/ja/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -36,6 +36,33 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 ```
 
 ---
+
+## クイックスタート {#quick-start}
+
+事前コンパイル済み `core/` アーカイブからリング 0 のプリミティブとリング 1 のコレクション／テキストを組み合わせ、単一の実行可能スクリプトとして動作させます：
+
+```verum
+/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+mount core.collections.list.List;
+
+fn join_csv(items: &List<Text>) -> Text {
+    let mut out = Text.new();
+    let mut i = 0;
+    while i < items.len() {
+        if i > 0 { out.push_str(","); }
+        out.push_str(&items[i]);
+        i = i + 1;
+    }
+    out
+}
+
+fn main() {
+    let rings: List<Text> = ["base", "collections", "text"];
+    let csv = join_csv(&rings);
+    assert_eq(csv, "base,collections,text");
+    print(f"stdlib-rings csv = {csv}");
+}
+```
 
 ## 1. 単一階層型 `core/` ライブラリを採用する理由 {#single-layered-core}
 

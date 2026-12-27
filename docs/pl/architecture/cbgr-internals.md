@@ -4,7 +4,7 @@ title: Szczegóły wewnętrzne CBGR
 description: "Dokumentacja Verum: Szczegóły wewnętrzne CBGR."
 locale: "pl"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/pl/docs/architecture/cbgr-internals"
 ---
 
@@ -15,6 +15,30 @@ analizy promocji w czasie kompilacji stojące za CBGR (referencjami
 generacyjnymi opartymi na uprawnieniach — *Counter-Based Generation
 References*). Model z punktu widzenia użytkownika opisano w sekcji
 [Język → CBGR](/pl/docs/language/cbgr).
+
+## Szybki start {#quick-start}
+
+Przekaż zarządzane zapożyczenie współdzielone (`&SlotCounter`) oraz zapożyczenie mutowalne (`&mut SlotCounter`) przez granice funkcji, aby bezpośrednio zaobserwować semantykę referencji CBGR:
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## Struktury danych {#data-structures}
 

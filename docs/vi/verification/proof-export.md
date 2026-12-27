@@ -4,7 +4,7 @@ title: "Xuất chứng minh"
 description: "Các định dạng xuất được hỗ trợ, việc từ chối đích chứng minh ngoại lai, đường dẫn đầu ra, tệp phụ trợ nguồn gốc và yêu cầu tiếp nhận cho verum export."
 locale: "vi"
 canonicalId: "verification/proof-export"
-canonicalSha256: "1b137375358c5114"
+canonicalSha256: "7263f71faacc03ec"
 slug: "/vi/docs/verification/proof-export"
 ---
 
@@ -25,6 +25,28 @@ không thể vá được phần dịch bị thiếu. Việc yêu cầu `lean`, 
 `agda`, hoặc `metamath` sẽ thoát với mã `106` (`FeatureNotImplemented`) và giữ
 nguyên vẹn mọi đầu ra hiện có do người dùng chọn.
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng cục bộ một định lý số học gọn gàng trước khi xuất IR chứng minh đã định kiểu hoặc chứng chỉ bằng `verum proof-export`:
+
+```verum
+/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+theorem shift_preserves_order(x: Int, y: Int, k: Int)
+    requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
+    ensures x + k <= y + k
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 10;
+    let y = 25;
+    let k = 7;
+    assert(x + k <= y + k);
+    print(f"proof-export verified: {x + k} <= {y + k}");
+}
+```
 
 ## Tóm tắt lệnh {#command-synopsis}
 

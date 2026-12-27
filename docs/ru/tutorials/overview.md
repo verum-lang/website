@@ -5,7 +5,7 @@ description: Многошаговые практические руководс�
 slug: "/ru/docs/tutorials"
 locale: "ru"
 canonicalId: "tutorials/overview"
-canonicalSha256: "5e56947b897a4ba4"
+canonicalSha256: "fb4b3bc4e23f1bdc"
 ---
 
 # Руководства {#tutorials}
@@ -18,6 +18,36 @@ canonicalSha256: "5e56947b897a4ba4"
 
 Ищете короткие фрагменты кода под конкретные задачи?
 Смотрите **[Рецепты](/ru/docs/cookbook)**.
+
+## Быстрый старт {#quick-start}
+
+Проверьте свой инструментарий на 15-строчной программе, прежде чем переходить к любому из направлений ниже:
+
+```verum
+/// First 15-line Verum program uniting a record type, a helper function, and an assertion.
+type Step is { name: Text, minutes: Int };
+
+fn total_minutes(steps: &List<Step>) -> Int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < steps.len() {
+        sum = sum + steps[i].minutes;
+        i = i + 1;
+    }
+    sum
+}
+
+fn main() {
+    let track: List<Step> = [
+        Step { name: "setup", minutes: 5 },
+        Step { name: "types", minutes: 15 },
+        Step { name: "verify", minutes: 10 },
+    ];
+    let total = total_minutes(&track);
+    assert_eq(total, 30);
+    print(f"tutorials-overview track duration = {total} min");
+}
+```
 
 ## Выбор направления {#picking-a-track}
 

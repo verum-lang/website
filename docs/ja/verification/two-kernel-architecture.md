@@ -5,12 +5,30 @@ description: 直接検査および NbE による証明検査、マニフェス�
 slug: "/ja/docs/verification/two-kernel-architecture"
 locale: "ja"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # 差分カーネル検証 {#differential-kernel-verification}
 
 Verum のレジストリは、同一の証明書に対して複数の検証機構を実行します。直接チェッカーと NbE チェッカーは異なるアルゴリズムを使用します。`kernel_v0` スロットは、直接チェッカーを追加のマニフェスト検査およびメタ理論ポリシー検査でラップします。この区別によって、比較がどの種類の共通欠陥を検出できるかが決まります。
+
+## クイックスタート {#quick-start}
+
+Verum の代入チェッカーと NbE チェッカーの双方が同一に検証する、閉じた算術恒等式を検証してみましょう。
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. なぜ複数のカーネルを用いるのか {#1-why-multiple-kernels}
 

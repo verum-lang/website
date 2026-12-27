@@ -4,13 +4,34 @@ title: "차분 Lean 체커"
 description: "Verum의 신뢰 기반 커널과 독립 Lean 실행 파일(verum_replay_checker) 간의 인증서별 일치 게이트입니다. 24개 인증서 정규 배터리를 두 체커 모두에서 실행하며, 인증서별 판정이 일치해야 합니다. 3중 증명기 리플레이가 건전성 내보내기의 메타이론 형태를 검사하는 반면, 이 게이트는 재구현체와 동일한 수락/거부 판정을 내리는지 운영 커널을 검사합니다."
 locale: "ko"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/ko/docs/architecture/differential-lean-checker"
 ---
 
 # 차분 Lean 체커 {#differential-lean-checker}
 
 > 상태: 핵심 CI 게이트(load-bearing CI gate). 모든 릴리스에서 24개 인증서 정규 배터리를 신뢰 기반 커널과 Lean ReferenceChecker로 실행하며, 인증서별 판정이 하나라도 불일치하면 감사가 실패합니다.
+
+## 빠른 시작 {#quick-start}
+
+독립적인 증명 검사기들이 런타임 검사와 함께 동일하게 검증하는 유계 결합 법칙(bounded associativity law)을 실행해 봅니다:
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. 이 게이트가 존재하는 이유 {#1-why-this-gate-exists}
 

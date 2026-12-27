@@ -4,7 +4,7 @@ sidebar_position: 18
 description: "Phân loại các axiom, theorem, lemma và corollary cấp cao nhất theo hình dạng thân chứng minh với verum audit --proof-honesty."
 locale: "vi"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "4033c33567865721"
+canonicalSha256: "5e9eb66379b7ba0e"
 slug: "/vi/docs/verification/proof-honesty"
 ---
 
@@ -83,6 +83,33 @@ verum audit --proof-honesty --format json > honesty.json
 
 Dùng kết quả để chọn các khai báo cần kiểm tra. Chạy xác nhận chứng minh thực
 tế một cách riêng biệt; lệnh này không ngầm thực hiện việc đó.
+
+### Hợp đồng thực chất có thể chạy được {#runnable-substantive-contract}
+
+Viết các hậu điều kiện không rỗng (non-vacuous) liên hệ trực tiếp đầu ra với đầu vào để trình kiểm tra tính trung thực chứng minh chấp nhận định lý mà không báo chẩn đoán hằng đúng (tautology):
+
+```verum
+/// Substantive (non-vacuous) postcondition: ties output directly to input without tautology.
+fn double_bounded(n: Int) -> Int
+    requires n >= 0 && n <= 1_000_000
+    ensures result == n + n && result >= n
+{
+    n + n
+}
+
+theorem double_monotonic(a: Int, b: Int)
+    requires a >= 0 && b >= a && b <= 1_000_000
+    ensures b + b >= a + a
+{
+    proof by auto
+}
+
+fn main() {
+    let d = double_bounded(21);
+    assert_eq(d, 42);
+    print(f"proof-honesty verified: double(21) = {d}");
+}
+```
 
 ## Ngữ nghĩa phân loại {#classification-semantics}
 

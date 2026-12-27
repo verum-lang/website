@@ -4,7 +4,7 @@ title: "Contratti per intrinseci, copia di valori e ABI"
 description: "Invarianti del compilatore e del runtime che regolano il dispatch degli intrinseci VBC, i riferimenti restituiti, la copia di valori, i buffer di byte FFI, il lowering cross-target e l'attraversamento limitato dello stack."
 locale: "it"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "709debf5b0b80fb1"
+canonicalSha256: "44e952af6d32c4d2"
 slug: "/it/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -30,6 +30,27 @@ flowchart LR
 ```
 
 ---
+
+## Avvio rapido {#quick-start}
+
+Verifica le letture di campi presi in prestito e la copia esplicita dei valori attraverso il confine di un record in uno snippet eseguibile:
+
+```verum
+/// Value-copy and returned-reference discipline: reading through `&Record` never aliases a stale slot.
+type PacketHeader is { version: Int, length: Int };
+
+fn header_version(h: &PacketHeader) -> Int {
+    h.version
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2, length: 128 };
+    let copy_hdr = PacketHeader { version: hdr.version, length: hdr.length };
+    assert_eq(header_version(&hdr), 2);
+    assert_eq(copy_hdr.length, 128);
+    print(f"abi-contracts header v{header_version(&hdr)} len={copy_hdr.length}");
+}
+```
 
 ## 1. Contratto di dispatch degli intrinseci VBC-First {#vbc-intrinsic-dispatch}
 

@@ -4,7 +4,7 @@ title: "Среда выполнения (θ+)"
 description: "Как память, полномочия, восстановление после ошибок и конкурентность объединяются в одной структуре среды выполнения — внутреннее устройство рантайма Verum, описанное по реализации."
 locale: "ru"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/ru/docs/architecture/execution-environment"
 ---
 
@@ -16,6 +16,34 @@ slug: "/ru/docs/architecture/execution-environment"
 свежий корень синхронному обратному вызову в виде `&mut ExecutionEnv`. Заимствование
 следует удерживать внутри этого обратного вызова. `fork()` создаёт дочернюю среду со
 собственным идентификатором и ссылкой на идентификатор родителя.
+
+## Быстрый старт {#quick-start}
+
+Предоставьте явное значение контекста и прочитайте его через границу вызова, чтобы увидеть модель зависимостей среды выполнения Verum в действии:
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## Поля среды {#environment-fields}
 

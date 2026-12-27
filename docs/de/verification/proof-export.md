@@ -4,7 +4,7 @@ title: Beweisexport
 description: "Unterstützte Exportformate, Ablehnung externer Beweisziele, Ausgabepfade, Herkunfts-Sidecars und Zulassungsanforderungen für verum export."
 locale: "de"
 canonicalId: "verification/proof-export"
-canonicalSha256: "1b137375358c5114"
+canonicalSha256: "7263f71faacc03ec"
 slug: "/de/docs/verification/proof-export"
 ---
 
@@ -26,6 +26,28 @@ von `lean`, `coq`, `dedukti`, `agda` oder `metamath` beendet den Vorgang mit
 Exit-Code `106` (`FeatureNotImplemented`) und lässt jede bereits vorhandene
 benutzerausgewählte Ausgabe unberührt.
 :::
+
+## Schnellstart {#quick-start}
+
+Verifizieren Sie ein einfaches arithmetisches Theorem lokal, bevor Sie dessen typisierte Beweis-IR oder ein Zertifikat mit `verum proof-export` exportieren:
+
+```verum
+/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+theorem shift_preserves_order(x: Int, y: Int, k: Int)
+    requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
+    ensures x + k <= y + k
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 10;
+    let y = 25;
+    let k = 7;
+    assert(x + k <= y + k);
+    print(f"proof-export verified: {x + k} <= {y + k}");
+}
+```
 
 ## Befehlsübersicht {#command-synopsis}
 

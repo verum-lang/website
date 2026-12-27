@@ -4,7 +4,7 @@ title: "Strojenie wydajności"
 description: "Dokumentacja Verum: Strojenie wydajności."
 locale: "pl"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/pl/docs/verification/performance"
 ---
 
@@ -29,6 +29,26 @@ do oficjalnego interfejsu CLI.
 :::
 
 ---
+
+## Szybki start {#quick-start}
+
+Wydzielaj kluczowe dla weryfikacji sprawdzenia do małych funkcji liniowych, aby solwer szybko dowodził niezmienników bez wybuchu nieliniowego:
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. Na co idzie czas weryfikacji {#1-where-verification-time-goes}
 

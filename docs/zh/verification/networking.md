@@ -4,7 +4,7 @@ title: "精化类型网络编程 — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 协议栈如何通过 SMT 层解除十项验证义务。"
 locale: "zh"
 canonicalId: "verification/networking"
-canonicalSha256: "c7c9afbb8f281129"
+canonicalSha256: "8d45061e79befae8"
 slug: "/zh/docs/verification/networking"
 ---
 
@@ -13,6 +13,32 @@ slug: "/zh/docs/verification/networking"
 纯 Verum 实现的 TLS 1.3 + QUIC + X.509 协议栈（代号 **warp**）在设计上要求**十项**验证义务必须成立。每一项义务都表述为 `theorem` 声明，在编译时由 SMT 层进行验证——与运行时测试相辅相成，而非仅仅依赖动态断言。
 
 这十项义务源自该协议栈必须对周边网络履行的协议正确性契约：TLS 1.3 密钥调度标签可区分性、KeyUpdate 代次单调性、QUIC ACK 范围不变量、数据包编号单调性、拥塞控制窗口边界、连接 ID 上限、抗放大记账、AEAD 序列严格单调性、传输参数边界以及 X.509 证书链校验。下表列出了每项义务的名称，并链接到位于 `vcs/specs/L2-standard/` 下的对应定理文件。
+
+## 快速开始 {#quick-start}
+
+运行一个有界的 QUIC 抗放大检查（RFC 9000 §8.1），并配合由 SMT 验证的放大不变量：
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
 
 ## 解除矩阵 {#discharge-matrix}
 

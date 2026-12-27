@@ -4,7 +4,7 @@ title: "Środowisko wykonawcze (θ+)"
 description: "Jak pamięć, uprawnienia, odzyskiwanie po błędach i współbieżność łączą się w jedną strukturę uruchomieniową — wnętrze środowiska uruchomieniowego Verum, udokumentowane zgodnie z implementacją."
 locale: "pl"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/pl/docs/architecture/execution-environment"
 ---
 
@@ -17,6 +17,34 @@ korzeń. `core.runtime.run` dostarcza świeży korzeń do synchronicznego wywoł
 zwrotnego jako `&mut ExecutionEnv`. Zapożyczenie należy zachować wewnątrz
 wywołania zwrotnego. `fork()` tworzy potomka z własną tożsamością i łączem do
 identyfikatora rodzica.
+
+## Szybki start {#quick-start}
+
+Dostarcz jawną wartość kontekstu i odczytaj ją przez granicę wywołania, aby zobaczyć w działaniu model zależności środowiska wykonawczego Verum:
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## Pola środowiska {#environment-fields}
 

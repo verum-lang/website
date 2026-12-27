@@ -4,7 +4,7 @@ title: Geração de Código
 description: "Documentação do Verum: Geração de Código."
 locale: "pt-br"
 canonicalId: "architecture/codegen"
-canonicalSha256: "e1c0bd25612d8089"
+canonicalSha256: "9d0885da6e685d86"
 slug: "/pt-br/docs/architecture/codegen"
 ---
 
@@ -19,6 +19,29 @@ AOT no Nível 1. Modos JIT experimentais (`CompilationMode::Jit` via
 `ExecutionEngine` do LLVM e `CompilationMode::MlirJit` via
 `ExecutionEngine` do MLIR) existem para desenvolvimento interativo e
 *hot-reload*, não para distribuir executáveis de produção.
+
+## Início rápido {#quick-start}
+
+Execute um laço numérico puro que é rebaixado de forma idêntica a partir do VBC pelo interpretador de Nível 0 e pelo backend LLVM de Nível 1:
+
+```verum
+/// Pure numeric kernel lowered identically from VBC to Tier 0 interpreter and Tier 1 LLVM IR.
+fn horner(coeffs: &List<Int>, x: Int) -> Int {
+    let mut acc = 0;
+    for c in coeffs {
+        acc = acc * x + *c;
+    }
+    acc
+}
+
+fn main() {
+    // 2*x^2 + 3*x + 5 at x = 4 => 32 + 12 + 5 = 49
+    let coeffs = [2, 3, 5];
+    let y = horner(&coeffs, 4);
+    assert_eq(y, 49);
+    print(f"codegen horner(4) = {y}");
+}
+```
 
 ## Backend LLVM {#llvm-backend}
 

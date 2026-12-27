@@ -4,13 +4,37 @@ title: "CBGR 내부 구조"
 description: "Verum 문서: CBGR 내부 구조."
 locale: "ko"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/ko/docs/architecture/cbgr-internals"
 ---
 
 # CBGR 내부 구조 {#cbgr-internals}
 
 이 페이지에서는 CBGR(권한 기반 세대 참조, Counter-Based Generation References)의 런타임 레이아웃, 검증 시퀀스, 그리고 컴파일 타임 승격 분석을 다룹니다. 사용자 관점의 모델은 [언어 → CBGR](/ko/docs/language/cbgr)을 참조하십시오.
+
+## 빠른 시작 {#quick-start}
+
+함수 경계를 넘어 관리되는 공유 대여(`&SlotCounter`)와 가변 대여(`&mut SlotCounter`)를 전달하여 CBGR 참조 의미론을 직접 확인해 보세요:
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## 자료 구조 {#data-structures}
 

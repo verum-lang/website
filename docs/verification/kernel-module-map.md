@@ -19,6 +19,28 @@ consume these modules see
 
 ---
 
+## Quick start {#quick-start}
+
+Classify Verum's layered trust boundary between the irreducible core kernel and the differential audit layer:
+
+```verum
+/// Model Verum's layered trust boundary: minimal core kernel vs differential audit layer.
+type TrustLayer is CoreKernel | DifferentialAudit;
+
+fn layer_name(layer: &TrustLayer) -> Text {
+    match layer {
+        TrustLayer.CoreKernel => "Layer A (irreducible core)",
+        TrustLayer.DifferentialAudit => "Layer B (differential audit)",
+    }
+}
+
+fn main() {
+    let a = TrustLayer.CoreKernel;
+    assert_eq(layer_name(&a), "Layer A (irreducible core)");
+    print(f"kernel-module-map: {layer_name(&a)}");
+}
+```
+
 ## Inspecting a typing context in Verum
 
 In the standard library, `core.verify.kernel_soundness.judgment.Context` owns an ordered sequence of name and type bindings. Create an empty context with `Context.new()` and extend it with `bind`. When two bindings share a name, `context_lookup` borrows the most recent type. A missing name yields `Maybe.None`. `context_length` counts every binding, including shadowed ones. Use `core_term_head` to inspect the outer form of a borrowed term while the context retains its payload.

@@ -4,7 +4,7 @@ title: "證明匯出"
 description: "verum export 的支援匯出格式、外部證明目標拒絕行為、輸出路徑、出處輔助檔與准入條件。"
 locale: "zh-tw"
 canonicalId: "verification/proof-export"
-canonicalSha256: "1b137375358c5114"
+canonicalSha256: "7263f71faacc03ec"
 slug: "/zh-tw/docs/verification/proof-export"
 ---
 
@@ -15,6 +15,28 @@ slug: "/zh-tw/docs/verification/proof-export"
 :::warning{title="外部證明目標會在檔案 I/O 之前遭到拒絕"}
 專案匯出器尚未能將確切的有型別原始碼陳述保留並傳遞至外部證明輔助器轉譯器中。印出 `axiom name : Prop`、`sorry`、`Admitted`、`postulate` 或 `$= ? $.` 並無法確立原始陳述，而來源引用或出處（provenance）輔助檔也無法彌補缺失的轉譯。請求 `lean`、`coq`、`dedukti`、`agda` 或 `metamath` 會以結束代碼 `106`（`FeatureNotImplemented`）結束，並使任何使用者選定的既有輸出保持原封不動。
 :::
+
+## 快速開始 {#quick-start}
+
+在使用 `verum proof-export` 匯出有型別證明 IR 或憑證之前，先於本機驗證一個簡潔的算術定理：
+
+```verum
+/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+theorem shift_preserves_order(x: Int, y: Int, k: Int)
+    requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
+    ensures x + k <= y + k
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 10;
+    let y = 25;
+    let k = 7;
+    assert(x + k <= y + k);
+    print(f"proof-export verified: {x + k} <= {y + k}");
+}
+```
 
 ## 指令語法總覽 {#command-synopsis}
 

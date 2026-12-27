@@ -4,7 +4,7 @@ title: "Fuzzing własności"
 description: "Generatywny i mutacyjny fuzzing własności nad zestawem zalążków z kanonicznej baterii certyfikatów. Każda iteracja wybiera zalążek, losuje łańcuch 1–3 mutacji, stosuje go i uruchamia mutanta przez domyślny rejestr jąder (Slot A / B / C). Rozbieżności są automatycznie minimalizowane do najmniejszego przypadku błędu; obciążenie próbkowania jest obserwowalne przez instrumentację pokrycia dla mutacji, zalążków i rozkładu długości łańcuchów."
 locale: "pl"
 canonicalId: "architecture/property-fuzz"
-canonicalSha256: "ce2a212453b5b456"
+canonicalSha256: "2cc10259523cf037"
 slug: "/pl/docs/architecture/property-fuzz"
 ---
 
@@ -14,6 +14,31 @@ slug: "/pl/docs/architecture/property-fuzz"
 > wydaniu. Rozbieżności są automatycznie redukowane do najmniejszego
 > przypadku błędu w celu analizy; instrumentacja pokrycia ujawnia
 > obciążenie próbkowania, gdy bramka przechodzi pomyślnie.
+
+## Szybki start {#quick-start}
+
+Uruchom deterministyczną własność algebraiczną inwolucji (`reverse(reverse(xs)) == xs`), reprezentatywną dla niezmienników testowania własności i fuzzingu w Verum:
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
 
 ## 1. Dlaczego ta bramka istnieje {#1-why-this-gate-exists}
 

@@ -4,7 +4,7 @@ title: Aksjomaty ramowe
 description: "Postulowanie zewnętrznych wyników matematycznych jako zaufanych aksjomatów z jawną atrybucją oraz wyliczanie wynikowej granicy zaufania za pomocą verum audit --framework-axioms."
 locale: "pl"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "d4fe2fee9909b66d"
+canonicalSha256: "4d582285f7824894"
 slug: "/pl/docs/verification/framework-axioms"
 ---
 
@@ -15,6 +15,33 @@ slug: "/pl/docs/verification/framework-axioms"
 > **absolutnie jawną** granicę zaufania — każdy wynik zewnętrzny, na
 > którym opiera się dowód, pojawia się z nazwy i cytatu w
 > `verum audit --framework-axioms` oraz `verum audit --coord`.
+
+## Szybki start {#quick-start}
+
+Utrzymuj założenia dziedzinowe jawnie w klauzulach `requires`, zamiast ukrywać je jako niesprawdzone aksjomaty:
+
+```verum
+/// Explicit assumption hygiene: keep every hypothesis visible in `requires` rather than hidden.
+theorem guarded_increment(n: Int, cap: Int)
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures n + 1 <= cap
+{
+    proof by auto
+}
+
+fn step_up(n: Int, cap: Int) -> Int
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures result <= cap
+{
+    n + 1
+}
+
+fn main() {
+    let next = step_up(4, 10);
+    assert_eq(next, 5);
+    print(f"framework-axioms explicit guard ok: {next}");
+}
+```
 
 ## Dlaczego istnieją aksjomaty ramowe {#why-framework-axioms-exist}
 

@@ -4,7 +4,7 @@ title: Tiên đề khung
 description: "Giả định các kết quả toán học bên ngoài làm tiên đề tin cậy với trích dẫn rõ ràng, và liệt kê ranh giới tin cậy thu được qua verum audit --framework-axioms."
 locale: "vi"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "d4fe2fee9909b66d"
+canonicalSha256: "4d582285f7824894"
 slug: "/vi/docs/verification/framework-axioms"
 ---
 
@@ -15,6 +15,33 @@ slug: "/vi/docs/verification/framework-axioms"
 > **hoàn toàn minh bạch** — mọi kết quả bên ngoài mà một chứng minh phụ thuộc vào
 > đều xuất hiện kèm tên và trích dẫn trong `verum audit --framework-axioms` và
 > `verum audit --coord`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Giữ các giả định miền một cách tường minh trong các mệnh đề `requires` thay vì ẩn chúng dưới dạng các tiên đề không được kiểm tra:
+
+```verum
+/// Explicit assumption hygiene: keep every hypothesis visible in `requires` rather than hidden.
+theorem guarded_increment(n: Int, cap: Int)
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures n + 1 <= cap
+{
+    proof by auto
+}
+
+fn step_up(n: Int, cap: Int) -> Int
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures result <= cap
+{
+    n + 1
+}
+
+fn main() {
+    let next = step_up(4, 10);
+    assert_eq(next, 5);
+    print(f"framework-axioms explicit guard ok: {next}");
+}
+```
 
 ## Vì sao tồn tại tiên đề khung {#why-framework-axioms-exist}
 

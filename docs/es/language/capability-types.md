@@ -4,7 +4,7 @@ title: Tipos de capacidad
 description: "Atenuación de capacidades con seguridad de tipos mediante T with [Read, Write, ...]."
 locale: "es"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/es/docs/language/capability-types"
 ---
 
@@ -21,6 +21,34 @@ Los tipos de capacidad restringen la API efectiva de un tipo a nivel de tipos,
 antes de cualquier sitio de llamada. Un `Database with [Read]` **no puede** llamar a
 `.write(...)` — no por una comprobación en tiempo de ejecución, sino porque la resolución
 de métodos rechaza encontrar el símbolo.
+
+## Inicio rápido {#quick-start}
+
+Expresa hoy mismo una frontera explícita de capacidades usando `context`, `using [...]` y `provide`:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## Comparativa de las tres capas de capacidades {#three-capability-layers-compared}
 

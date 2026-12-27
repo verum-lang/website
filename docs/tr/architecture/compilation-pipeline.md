@@ -4,7 +4,7 @@ title: Derleme Hattı
 description: "Verum'un VBC öncelikli derleyicisinin uçtan uca aşamaları — doğrudan AST'ye ayrıştırma, meta kaydı, doğrulama, anlamsal analiz, VBC alçaltma, tekbiçimlendirme, yürütme ve bağlama."
 locale: "tr"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/tr/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,25 @@ Derleyici **VBC öncelikli bir mimariye** sahiptir: her program
 VBC (Verum bayt kodu) biçimine alçaltılır ve VBC ya yorumlanır (Katman 0)
 ya da LLVM aracılığıyla yerel koda derlenir (Katman 1). Orkestrasyon
 `verum_compiler::pipeline::CompilationPipeline` içinde yer alır.
+
+## Hızlı başlangıç {#quick-start}
+
+Her derleme hattı aşamasının — ayrıştırma, çözümleme, tür denetimi, doğrulama, VBC alçaltma ve yürütme — uçtan uca çalışması için iyileştirme türü içeren tek dosyalık bir modülü derleyip çalıştırın:
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## Aşamaya göre hata ayıklama {#debugging-by-phase}
 

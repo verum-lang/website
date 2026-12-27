@@ -4,7 +4,7 @@ title: VBC 位元組碼
 description: "Verum 文件：VBC 位元組碼。"
 locale: "zh-tw"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "826527be07dd72cf"
+canonicalSha256: "7b66c739a20409d3"
 slug: "/zh-tw/docs/architecture/vbc-bytecode"
 ---
 
@@ -15,6 +15,32 @@ VBC（Verum 位元組碼）是 Verum 的統一中介表示。
 直譯器可直接執行它（Tier 0），或由 AOT 後端將其降階為
 LLVM IR（Tier 1）。相同的模組格式也承載經由 MLIR
 降階至 PTX / HSACO / SPIR-V / Metal 的 GPU 核心。
+
+## 快速開始 {#quick-start}
+
+透過 Tier 0（`verum run --interp`）執行一個精簡的迴圈與分支核心，或使用 `verum build --emit-vbc` 檢視其降階後的暫存器位元組碼：
+
+```verum
+/// Small loop and branch sequence ideal for inspecting with `verum build --emit-vbc` or `verum run --interp`.
+fn collatz_steps(mut n: Int) -> Int {
+    let mut steps = 0;
+    while n > 1 {
+        if n % 2 == 0 {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    steps
+}
+
+fn main() {
+    let steps = collatz_steps(6);
+    assert_eq(steps, 8);
+    print(f"vbc collatz_steps(6) = {steps}");
+}
+```
 
 ## 設計目標 {#design-goals}
 

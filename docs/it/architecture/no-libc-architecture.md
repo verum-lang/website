@@ -4,7 +4,7 @@ title: "Senza libc — invariante architetturale portante"
 description: "Regola di assenza di interlayer C/C++ a livello di sorgente in tutti i livelli, assenza rigorosa di libc per i programmi AOT generati, requisiti di portabilità della CLI host, verifiche residue e verifica degli artefatti."
 locale: "it"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/it/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/it/docs/architecture/no-libc-architecture"
 interlayer C/C++ a livello di sorgente in tutti i livelli e un rigoroso contratto di assenza di dipendenze
 da libc per i programmi AOT generati. La CLI host ha un requisito separato di
 compatibilità e impacchettamento per il sistema operativo.**
+
+## Avvio rapido {#quick-start}
+
+Esegui l'elaborazione di byte in puro Verum abbassata direttamente tramite intrinsic VBC senza alcuno shim C/C++ o chiamata a libc:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## Confine a livello di sorgente (tutti i livelli) {#source-level-boundary-all-tiers}
 

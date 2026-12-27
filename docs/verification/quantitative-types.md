@@ -15,6 +15,27 @@ description: "Verum documentation: Quantitative Types (Atkey QTT)."
 
 ---
 
+## Quick start {#quick-start}
+
+Model single-consumption resource ownership by moving a value into a consuming function that returns a fresh receipt:
+
+```verum
+/// Linear-style single-consumption token: consuming `Ticket` yields a receipt once.
+type Ticket is { id: Int };
+type Receipt is { ticket_id: Int };
+
+fn redeem(ticket: Ticket) -> Receipt {
+    Receipt { ticket_id: ticket.id }
+}
+
+fn main() {
+    let t = Ticket { id: 701 };
+    let r = redeem(t);
+    assert_eq(r.ticket_id, 701);
+    print(f"quantitative token redeemed: receipt #{r.ticket_id}");
+}
+```
+
 ## 1. The three quantities
 
 Atkey 2018 / McBride 2016 Quantitative Type Theory partitions

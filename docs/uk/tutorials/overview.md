@@ -5,7 +5,7 @@ description: Багатокрокові покрокові розробки. П�
 slug: "/uk/docs/tutorials"
 locale: "uk"
 canonicalId: "tutorials/overview"
-canonicalSha256: "5e56947b897a4ba4"
+canonicalSha256: "fb4b3bc4e23f1bdc"
 ---
 
 # Посібники {#tutorials}
@@ -21,6 +21,36 @@ canonicalSha256: "5e56947b897a4ba4"
 
 Шукаєте стислі фрагменти під конкретні задачі?
 Дивіться **[Книгу рецептів](/uk/docs/cookbook)**.
+
+## Швидкий старт {#quick-start}
+
+Перевірте свій набір інструментів на 15-рядковій програмі, перш ніж розпочинати будь-який із напрямів нижче:
+
+```verum
+/// First 15-line Verum program uniting a record type, a helper function, and an assertion.
+type Step is { name: Text, minutes: Int };
+
+fn total_minutes(steps: &List<Step>) -> Int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < steps.len() {
+        sum = sum + steps[i].minutes;
+        i = i + 1;
+    }
+    sum
+}
+
+fn main() {
+    let track: List<Step> = [
+        Step { name: "setup", minutes: 5 },
+        Step { name: "types", minutes: 15 },
+        Step { name: "verify", minutes: 10 },
+    ];
+    let total = total_minutes(&track);
+    assert_eq(total, 30);
+    print(f"tutorials-overview track duration = {total} min");
+}
+```
 
 ## Вибір напряму {#picking-a-track}
 

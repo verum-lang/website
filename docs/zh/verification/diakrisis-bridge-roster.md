@@ -4,13 +4,49 @@ title: Diakrisis 桥接清单
 description: 可信边界接口——将受预印本阻塞的类型论结果以显式、具名公认（admit）的形式引入 Verum 内核。
 locale: "zh"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "974777c061c63547"
+canonicalSha256: "480f10170612960f"
 slug: "/zh/docs/verification/diakrisis-bridge-roster"
 ---
 
 # Diakrisis 桥接清单 {#diakrisis-bridge-roster}
 
 **Diakrisis 桥接（Diakrisis bridge）**机制使 Verum 内核中依赖预印本的部分**在内核接口处显式呈现**，而非静默隐藏在证明体内部。每一项桥接公认（bridge admit）都具名对应一条具体的 Diakrisis 结果（章节号与定理编号），并通过 [`BridgeAudit`](#bridgeaudit-api) 审计轨迹对外公开。
+
+## 快速开始 {#quick-start}
+
+对将每项桥接标识符与其解除裁定配对的桥接清单记录进行建模：
+
+```verum
+/// Bridge witness record pairing a named bridge entry with its verification verdict.
+type BridgeVerdict is Proved | Pending;
+
+type BridgeEntry is {
+    id: Text,
+    verdict: BridgeVerdict,
+};
+
+fn count_proved(entries: &List<BridgeEntry>) -> Int {
+    let mut n = 0;
+    let mut i = 0;
+    while i < entries.len() {
+        if entries[i].verdict is BridgeVerdict.Proved {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+fn main() {
+    let roster: List<BridgeEntry> = [
+        BridgeEntry { id: "B01", verdict: BridgeVerdict.Proved },
+        BridgeEntry { id: "B02", verdict: BridgeVerdict.Proved },
+    ];
+    let proved = count_proved(&roster);
+    assert_eq(proved, 2);
+    print(f"diakrisis-bridge roster proved = {proved}/{roster.len()}");
+}
+```
 
 ## 为何需要桥接？ {#why-bridges}
 

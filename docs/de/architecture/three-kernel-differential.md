@@ -4,7 +4,7 @@ title: Drei-Kernel-Differenzialprüfung
 description: "N-Wege-Übereinstimmungs-Gate über die kanonische 24-Zertifikate-Batterie: Slot A (proof_checker bidirektional + WHNF), Slot B (proof_checker_nbe Normalisation by Evaluation), Slot C (kernel_v0 manifestgestützter Verifizierer). Zwei Term-Prüfalgorithmen und ein Direct-Checker-Policy-Wrapper werden Zertifikat für Zertifikat verglichen; jede Abweichung lässt das Audit fehlschlagen."
 locale: "de"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/de/docs/architecture/three-kernel-differential"
 ---
 
@@ -13,6 +13,25 @@ slug: "/de/docs/architecture/three-kernel-differential"
 > Status: tragendes CI-Gate. Die kanonische 24-Zertifikate-Batterie
 > wird bei jedem Release durch alle drei registrierten In-Process-Verifikationsslots
 > geführt; jede paarweise Abweichung des Urteils lässt das Audit fehlschlagen.
+
+## Schnellstart {#quick-start}
+
+Verifizieren Sie eine klare distributive arithmetische Identität, die alle drei Differenz-Kernel einheitlich prüfen:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. Warum dieses Gate existiert {#1-why-this-gate-exists}
 

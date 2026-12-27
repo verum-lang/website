@@ -4,13 +4,41 @@ title: 执行环境（θ+）
 description: 内存、能力、错误恢复与并发如何在单一运行时结构中统一——对照实现记录 Verum 运行时的内部机制。
 locale: "zh"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/zh/docs/architecture/execution-environment"
 ---
 
 # 统一执行环境（θ+） {#unified-execution-environment-θ}
 
 `core.runtime.env.ExecutionEnv` 保存了显式创建的执行环境的内存设置、能力绑定、恢复状态以及任务标识。`ExecutionEnv.new()` 创建一个独立的根环境。`core.runtime.run` 向同步回调提供一个新的根环境，类型为 `&mut ExecutionEnv`。请将该借用保持在回调内部。`fork()` 创建一个具有自身标识且关联父级 ID 的子环境。
+
+## 快速上手 {#quick-start}
+
+显式提供一个上下文值并跨调用边界读取它，以实际查看 Verum 的执行环境依赖模型：
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## 环境字段 {#environment-fields}
 

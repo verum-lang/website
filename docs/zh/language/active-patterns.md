@@ -4,7 +4,7 @@ title: 主动模式
 description: F# 风格的用户自定义模式 —— 全模式、偏模式与参数化模式。
 locale: "zh"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/zh/docs/language/active-patterns"
 ---
 
@@ -18,6 +18,28 @@ slug: "/zh/docs/language/active-patterns"
 - 如何在 `match` 分支中**使用**主动模式。
 - **全模式**（total pattern）与**偏模式**（partial pattern）之间的区别。
 - 模式组合子（`&`、`|`）。
+
+## 快速开始 {#quick-start}
+
+现在即可使用全和类型分类器，在可执行的 Verum 代码中清晰地建模自定义模式视图：
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## 第一个示例 {#a-first-example}
 

@@ -4,7 +4,7 @@ title: "標準程式庫環狀架構"
 description: "Verum core/ 的九環無循環相依架構、內聚環、執行期設定檔，以及預編譯的 .vbca 封存檔。"
 locale: "zh-tw"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "1f8cb63cbc315c92"
+canonicalSha256: "cd0ac3e04f7a3c11"
 slug: "/zh-tw/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -36,6 +36,33 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 ```
 
 ---
+
+## 快速開始 {#quick-start}
+
+在單一可執行指令碼中結合來自預編譯 `core/` 封存檔的 Ring 0 原語與 Ring 1 集合／文字：
+
+```verum
+/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+mount core.collections.list.List;
+
+fn join_csv(items: &List<Text>) -> Text {
+    let mut out = Text.new();
+    let mut i = 0;
+    while i < items.len() {
+        if i > 0 { out.push_str(","); }
+        out.push_str(&items[i]);
+        i = i + 1;
+    }
+    out
+}
+
+fn main() {
+    let rings: List<Text> = ["base", "collections", "text"];
+    let csv = join_csv(&rings);
+    assert_eq(csv, "base,collections,text");
+    print(f"stdlib-rings csv = {csv}");
+}
+```
 
 ## 1. 為何採用單一分層的 `core/` 程式庫 {#single-layered-core}
 

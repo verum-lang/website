@@ -4,13 +4,34 @@ title: Crate 對照表
 description: "Verum 技術文件：Crate 對照表。"
 locale: "zh-tw"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "8614fb3271c51989"
+canonicalSha256: "6f7c7024bac41eb8"
 slug: "/zh-tw/docs/architecture/crate-map"
 ---
 
 # Crate 對照表 {#crate-map}
 
 Verum 編譯器工作區中的每一個 crate——宣告於根目錄 `Cargo.toml` 的全部 43 個成員——及其職責與代表性進入點。整個工作區為單一 Cargo 工作區，位於儲存庫根目錄；下方 `Layer 0 → Layer 4` 的分層反映的是建置相依順序，而非目錄配置。
+
+## 快速開始 {#quick-start}
+
+執行一個涵蓋完整編譯器 crate 堆疊的小型模組——從 `verum_lexer` 與 `verum_fast_parser`，經過 `verum_types`，一路到 `verum_vbc`：
+
+```verum
+/// Minimal module exercising the full crate stack from `verum_lexer` to `verum_vbc`.
+type CrateLayer is { name: Text, level: Int };
+
+fn main() {
+    let layers: List<CrateLayer> = [
+        CrateLayer { name: "verum_common", level: 0 },
+        CrateLayer { name: "verum_fast_parser", level: 1 },
+        CrateLayer { name: "verum_types", level: 2 },
+        CrateLayer { name: "verum_vbc", level: 3 },
+    ];
+    assert_eq(layers.len(), 4);
+    assert_eq(layers[3].name, "verum_vbc");
+    print(f"crate-map verified {layers.len()} layers up to {layers[3].name}");
+}
+```
 
 ## 第 0 層 —— 基礎設施 {#layer-0-foundation}
 

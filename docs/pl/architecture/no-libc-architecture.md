@@ -4,7 +4,7 @@ title: "Bez libc — kluczowy niezmiennik architektoniczny"
 description: "Zasada braku warstw pośrednich w C/C++ na poziomie kodu źródłowego na wszystkich poziomach, ścisły zakaz libc dla generowanych programów AOT, wymagania przenośności CLI hosta, pozostałe kontrole oraz weryfikacja artefaktów."
 locale: "pl"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/pl/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/pl/docs/architecture/no-libc-architecture"
 warstw pośrednich w C/C++ na poziomie kodu źródłowego na wszystkich poziomach
 oraz ścisły kontrakt braku zależności od libc dla generowanych programów AOT.
 CLI hosta ma osobne wymaganie zgodności z systemem operacyjnym i pakowania.**
+
+## Szybki start {#quick-start}
+
+Uruchom czyste przetwarzanie bajtów w Verum obniżane bezpośrednio do intrynseków VBC, bez żadnych nakładek w C/C++ ani wywołań libc:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## Granica na poziomie kodu źródłowego (wszystkie poziomy) {#source-level-boundary-all-tiers}
 

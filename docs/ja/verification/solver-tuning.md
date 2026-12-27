@@ -4,7 +4,7 @@ title: ソルバチューニング
 description: Verum の形式検証エンジンをチューニングするための完全リファレンス — ソルバ非依存の予算、戦略、プロファイル、モジュールごとのオーバーライド、サブシステムパラメータ、およびワークフローレシピ。
 locale: "ja"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "bd423fd067080e9d"
+canonicalSha256: "3c26777fe03f4910"
 slug: "/ja/docs/verification/solver-tuning"
 ---
 
@@ -28,6 +28,33 @@ slug: "/ja/docs/verification/solver-tuning"
 | プロトタイピング中の高速な反復 | `@verify(runtime)` または `verum verify --mode runtime` | 属性 / CLI |
 
 ---
+
+## クイックスタート {#quick-start}
+
+デフォルトのソルバ予算内で Z3 が数ミリ秒で証明を完了できるよう、証明ゴールを決定可能な線形整数算術（`QF_LIA`）に保ちます。
+
+```verum
+/// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
+fn clamp_u16(x: Int) -> Int
+    ensures result >= 0 && result <= 65535
+{
+    if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
+}
+
+theorem clamp_stays_in_range(x: Int)
+    requires x >= 0 && x <= 65535
+    ensures x >= 0 && x <= 65535
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(clamp_u16(-5), 0);
+    assert_eq(clamp_u16(70000), 65535);
+    assert_eq(clamp_u16(443), 443);
+    print(f"solver-tuning clamp_u16(443) = {clamp_u16(443)}");
+}
+```
 
 ## このページの読み方 {#how-to-read-this-page}
 

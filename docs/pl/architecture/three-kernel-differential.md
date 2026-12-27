@@ -4,7 +4,7 @@ title: Weryfikacja różnicowa trzech jąder
 description: "Bramka N-kierunkowej zgodności nad kanonicznym zestawem 24 certyfikatów: Slot A (dwukierunkowy proof_checker + WHNF), Slot B (proof_checker_nbe — normalizacja przez ewaluację), Slot C (weryfikator sterowany manifestem kernel_v0). Dwa algorytmy sprawdzania termów oraz nakładka polityki bezpośredniego weryfikatora są porównywane certyfikat po certyfikacie; rozbieżność powoduje niepowodzenie audytu."
 locale: "pl"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/pl/docs/architecture/three-kernel-differential"
 ---
 
@@ -13,6 +13,25 @@ slug: "/pl/docs/architecture/three-kernel-differential"
 > Status: krytyczna bramka CI. Kanoniczny zestaw 24 certyfikatów jest
 > uruchamiany przez trzy zarejestrowane wewnątrzprocesowe sloty weryfikacyjne przy
 > każdym wydaniu; niezgodność werdyktów w dowolnej parze powoduje niepowodzenie audytu.
+
+## Szybki start {#quick-start}
+
+Zweryfikuj prostą tożsamość arytmetyczną rozdzielności, którą wszystkie trzy jądra różnicowe sprawdzają jednolicie:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. Dlaczego ta bramka istnieje {#1-why-this-gate-exists}
 

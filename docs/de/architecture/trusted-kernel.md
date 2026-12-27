@@ -4,7 +4,7 @@ title: Kernel-Vertrauensgrenzen
 description: "Der eigenständige duale Checker verum_proof (verum-native/1), die Out-of-Process-Grenze von verum_source_proof, die breitere CoreTerm-Infrastruktur in verum_kernel sowie die genauen Garantien von Zertifikat-Replay, Solver-Testaten und Audit-Registries."
 locale: "de"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "3038a58a7633c7b3"
+canonicalSha256: "e42abb58ff1d5b4e"
 slug: "/de/docs/architecture/trusted-kernel"
 ---
 
@@ -38,6 +38,25 @@ Quellen:
 [`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs),
 [`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
 [`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
+
+## Schnellstart {#quick-start}
+
+Führen Sie ein geschlossenes arithmetisches Theorem aus, das ohne externe Axiome neben seinem ausführbaren `main` verifiziert wird:
+
+```verum
+/// Closed kernel-checked arithmetic claim verified without external axioms.
+theorem zero_left_identity(n: Int)
+    ensures 0 + n == n
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 0 + 99;
+    assert_eq(v, 99);
+    print(f"trusted-kernel zero_left_identity ok: {v}");
+}
+```
 
 ## Wo der Kernel sitzt {#where-the-kernel-sits}
 

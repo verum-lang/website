@@ -5,7 +5,7 @@ description: "Inspecter les empreintes d’univers déclarées et les échantill
 slug: "/fr/docs/verification/reflection-tower"
 locale: "fr"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # Tour de réflexion {#reflection-tower}
@@ -31,6 +31,29 @@ de métadonnées, les dépassements de plafond d’empreinte et les régressions
 les calculs scalaires échantillonnés. Il ne peut pas établir un théorème
 universel à partir d’un ensemble fini d’indices, transformer une citation
 bibliographique en preuve ou contourner les théorèmes d’incomplétude de Gödel.
+
+## Démarrage rapide {#quick-start}
+
+Modélisez la marche de stabilité bornée vers un point fixe suivie à travers les étapes de la tour de réflexion :
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## Invocation de la commande {#command-invocation}
 

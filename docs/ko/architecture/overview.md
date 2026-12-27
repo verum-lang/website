@@ -4,7 +4,7 @@ title: "아키텍처 개요"
 description: "Verum 컴파일러의 계층형 아키텍처 — VBC(Verum 바이트코드) 우선 설계, 기능 기반 라우팅 SMT, 그리고 '티어'라는 용어의 두 가지 의미 구분."
 locale: "ko"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/ko/docs/architecture/overview"
 ---
 
@@ -29,6 +29,31 @@ CBGR(권한 기반 세대 참조) 티어는 세 가지 참조 종류인 `&T`(런
 다섯 개 계층으로 구성된 43개 멤버의 Rust 워크스페이스이며, 타입 시스템과
 SMT 백엔드 사이의 순환 의존성을 끊기 위해 로직이 없는 공유 프로토콜 타입
 정의를 담은 얇은 1.5계층이 추가되어 있습니다.
+
+## 빠른 시작 {#quick-start}
+
+렉서, 파서, 정제 타입 검사기, CBGR 대여 검사, 그리고 VBC 실행에 이르는 전체 컴파일러 스택을 거치는 짧은 독립 실행 프로그램을 실행해 보세요:
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## 읽기 경로 {#reading-paths}
 

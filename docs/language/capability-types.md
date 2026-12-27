@@ -18,6 +18,34 @@ before any call site. A `Database with [Read]` **cannot** call
 `.write(...)` — not because of a runtime check, but because the method
 resolution refuses to find the symbol.
 
+## Quick start {#quick-start}
+
+Express an explicit capability boundary today using `context`, `using [...]`, and `provide`:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
+
 ## Three capability layers compared {#three-capability-layers-compared}
 
 | Mechanism | Syntax / Module | Enforced when | What it controls |

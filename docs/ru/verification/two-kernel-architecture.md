@@ -5,7 +5,7 @@ description: "Прямая и NbE-проверка доказательств, �
 slug: "/ru/docs/verification/two-kernel-architecture"
 locale: "ru"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # Дифференциальная верификация ядер {#differential-kernel-verification}
@@ -15,6 +15,24 @@ canonicalSha256: "6163cf8f467b3689"
 алгоритмы. Слот `kernel_v0` оборачивает прямой верификатор дополнительными
 проверками манифеста и политики метатеории. Это различие определяет, какие
 типы общих дефектов способно выявить сравнение.
+
+## Быстрый старт {#quick-start}
+
+Проверьте замкнутое арифметическое тождество, которое одинаково валидируется как верификатором подстановок, так и NbE-верификатором Verum:
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. Зачем нужно несколько ядер? {#1-why-multiple-kernels}
 

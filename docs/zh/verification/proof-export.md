@@ -4,7 +4,7 @@ title: 证明导出
 description: "verum export 支持的导出格式、外部证明目标拒绝行为、输出路径、溯源附属文件以及准入要求。"
 locale: "zh"
 canonicalId: "verification/proof-export"
-canonicalSha256: "1b137375358c5114"
+canonicalSha256: "7263f71faacc03ec"
 slug: "/zh/docs/verification/proof-export"
 ---
 
@@ -15,6 +15,28 @@ slug: "/zh/docs/verification/proof-export"
 :::warning{title="外部证明目标会在文件 I/O 之前被拒绝"}
 项目导出器尚未将精确的带类型源语句一路保留到外部证明助手渲染器中。输出 `axiom name : Prop`、`sorry`、`Admitted`、`postulate` 或 `$= ? $.` 并不能确立源语句，源码引用或溯源附属文件（provenance sidecar）也无法修补缺失的翻译。请求 `lean`、`coq`、`dedukti`、`agda` 或 `metamath` 将以退出码 `106`（`FeatureNotImplemented`）退出，并保持任何现有的用户选定输出原封不动。
 :::
+
+## 快速开始 {#quick-start}
+
+在使用 `verum proof-export` 导出类型化证明 IR 或证书之前，先在本地验证一个简洁的算术定理：
+
+```verum
+/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+theorem shift_preserves_order(x: Int, y: Int, k: Int)
+    requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
+    ensures x + k <= y + k
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 10;
+    let y = 25;
+    let k = 7;
+    assert(x + k <= y + k);
+    print(f"proof-export verified: {x + k} <= {y + k}");
+}
+```
 
 ## 命令概要 {#command-synopsis}
 

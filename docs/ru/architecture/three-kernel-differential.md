@@ -4,7 +4,7 @@ title: Дифференциальный барьер трёх ядер
 description: "Барьер N-стороннего согласования на канонической батарее из 24 сертификатов: Слот A (двунаправленный proof_checker + WHNF), Слот B (proof_checker_nbe — нормализация путём вычисления, NbE), Слот C (верификатор kernel_v0 на основе манифеста). Два алгоритма проверки термов и обёртка политик прямого проверяющего сравниваются посертификатно; расхождение проваливает аудит."
 locale: "ru"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/ru/docs/architecture/three-kernel-differential"
 ---
 
@@ -13,6 +13,25 @@ slug: "/ru/docs/architecture/three-kernel-differential"
 > Статус: несущий барьер CI. Каноническая батарея из 24 сертификатов
 > прогоняется через три зарегистрированных внутрипроцессных слота верификации на
 > каждом релизе; попарное расхождение вердиктов проваливает аудит.
+
+## Быстрый старт {#quick-start}
+
+Верифицируйте чистое дистрибутивное арифметическое тождество, которое все три дифференциальных ядра проверяют единообразно:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. Зачем существует этот барьер {#1-why-this-gate-exists}
 

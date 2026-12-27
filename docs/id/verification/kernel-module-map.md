@@ -5,7 +5,7 @@ description: "Setiap modul dalam crate verum_kernel, apa fungsinya, kepercayaan 
 slug: "/id/docs/verification/kernel-module-map"
 locale: "id"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "6916bfc2844a01e8"
+canonicalSha256: "14cec9ce1659390d"
 ---
 
 # Peta modul kernel {#kernel-module-map}
@@ -21,6 +21,28 @@ mengonsumsi modul-modul ini lihat
 [Protokol audit](../architecture-types/audit-protocol.md).
 
 ---
+
+## Mulai cepat {#quick-start}
+
+Klasifikasikan batas kepercayaan berlapis Verum antara kernel inti tak tereduksi dan lapisan audit diferensial:
+
+```verum
+/// Model Verum's layered trust boundary: minimal core kernel vs differential audit layer.
+type TrustLayer is CoreKernel | DifferentialAudit;
+
+fn layer_name(layer: &TrustLayer) -> Text {
+    match layer {
+        TrustLayer.CoreKernel => "Layer A (irreducible core)",
+        TrustLayer.DifferentialAudit => "Layer B (differential audit)",
+    }
+}
+
+fn main() {
+    let a = TrustLayer.CoreKernel;
+    assert_eq(layer_name(&a), "Layer A (irreducible core)");
+    print(f"kernel-module-map: {layer_name(&a)}");
+}
+```
 
 ## Memeriksa konteks pengetikan di Verum {#inspecting-a-typing-context-in-verum}
 

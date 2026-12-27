@@ -4,13 +4,41 @@ title: "実行環境 (θ+)"
 description: "メモリ、ケイパビリティ、エラー回復、並行性が 1 つのランタイム構造にどう統合されるか — 実装に照らし合わせて文書化した Verum ランタイムの内部構造。"
 locale: "ja"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/ja/docs/architecture/execution-environment"
 ---
 
 # 統合実行環境 (θ+) {#unified-execution-environment-θ}
 
 `core.runtime.env.ExecutionEnv` は、明示的に生成された実行環境のメモリ設定、ケイパビリティバインディング、回復状態、およびタスク ID を保持します。`ExecutionEnv.new()` はスタンドアロンのルートを生成します。`core.runtime.run` は新しいルートを `&mut ExecutionEnv` として同期コールバックへ渡します。この借用はコールバック内に留めてください。`fork()` は独自の ID と親 ID へのリンクを持つ子環境を生成します。
+
+## クイックスタート {#quick-start}
+
+明示的なコンテキスト値を提供し、呼び出し境界を越えて読み取ることで、Verum の実行環境依存モデルが実際に動作する様子を確認します。
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## 環境のフィールド {#environment-fields}
 

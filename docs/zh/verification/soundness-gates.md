@@ -4,7 +4,7 @@ title: 证明校验中的可靠性门控
 description: "Verum 文档：证明校验中的可靠性门控。"
 locale: "zh"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/zh/docs/verification/soundness-gates"
 ---
 
@@ -19,6 +19,31 @@ slug: "/zh/docs/verification/soundness-gates"
 :::
 
 贯穿每一个门控的架构规则是一致的：**除非证明项在结构上与其声称解除的目标相对应，否则校验器绝不会凭该证明项推进状态**。语法相似性不是数学性质的证明；错误运算符下的相同形状也不是相等。
+
+## 快速开始 {#quick-start}
+
+运行一个满足 Verum 可靠性与非空洞性门控的契约检查变体分类器：
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## 门控目录 {#catalogue-of-gates}
 

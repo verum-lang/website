@@ -4,7 +4,7 @@ title: "検証パイプライン"
 description: "SMT 検証サブシステム — VCGen（検証条件生成）、ルーティング、ポートフォリオ、証明抽出およびリプレイ境界、キャッシング、信頼カーネル検証 API について解説します。"
 locale: "ja"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "4d1275285d1ade5a"
+canonicalSha256: "ad9adf5195814a3d"
 slug: "/ja/docs/architecture/verification-pipeline"
 ---
 
@@ -24,6 +24,33 @@ slug: "/ja/docs/architecture/verification-pipeline"
 
 両フェーズの結果は、ティア昇格や境界チェック除去のヒントとして Phase 5 の VBC（Verum バイトコード）コード生成へと渡されます。
 ユーザー向けモデルについては**[段階的検証](/ja/docs/verification/gradual-verification)**を、ソルバ選択ポリシーについては**[SMT ルーティング](/ja/docs/verification/smt-routing)**を参照してください。
+
+## クイックスタート {#quick-start}
+
+義務の収集、SMT エンコーディング、および定理の解消を一貫して実行する単一モジュールを試してみましょう：
+
+```verum
+/// Single-file target exercising obligation collection, SMT encoding, and proof checking.
+fn safe_sub_clamped(a: Int, b: Int) -> Int
+    requires a >= 0 && b >= 0 && a <= 1_000_000 && b <= 1_000_000
+    ensures result >= 0 && result <= a
+{
+    if a >= b { a - b } else { 0 }
+}
+
+theorem sub_clamped_zero_right(a: Int)
+    requires a >= 0 && a <= 1_000_000
+    ensures a - 0 == a
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(safe_sub_clamped(10, 3), 7);
+    assert_eq(safe_sub_clamped(3, 10), 0);
+    print(f"verification-pipeline safe_sub_clamped(10, 3) = {safe_sub_clamped(10, 3)}");
+}
+```
 
 ## サブフェーズ概要 {#sub-phase-overview}
 

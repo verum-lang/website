@@ -4,13 +4,34 @@ title: "CLI 工作流程"
 description: "在 CI 中安全地檢查 Verum 契約、診斷失敗的證明並使用 JSON 報告。"
 locale: "zh-tw"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "9918402b6e0c731b"
+canonicalSha256: "92ea9c0eb30b62fd"
 slug: "/zh-tw/docs/verification/cli-workflow"
 ---
 
 # CLI 工作流程 {#cli-workflow}
 
 先從 `verum check` 開始，以捕捉語法與型別錯誤。接著使用 `verum verify` 測試契約本身。[完整範例](#4-typical-invocations)透過同一個 CLI 依序追蹤一個有效的後置條件、一個失效的後置條件，以及一個除以零的錯誤。
+
+## 快速開始 {#quick-start}
+
+儲存這個獨立模組，即可依序測試 `verum check`、`verum verify` 與 `verum run --interp`：
+
+```verum
+/// End-to-end target for `verum check`, `verum verify`, and `verum run --interp`.
+type Ratio is Int{>= 0 && <= 100};
+
+fn complement(r: Ratio) -> Int
+    ensures result >= 0 && result <= 100 && result + r == 100
+{
+    100 - r
+}
+
+fn main() {
+    let c = complement(35);
+    assert_eq(c, 65);
+    print(f"cli-workflow verified complement(35) = {c}");
+}
+```
 
 ## 1. 指令總覽 {#1-command-overview}
 

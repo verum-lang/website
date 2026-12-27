@@ -4,13 +4,34 @@ title: "CLI İş Akışı"
 description: "Verum sözleşmelerini denetleyin, başarısız kanıtları tanılama ile inceleyin ve JSON raporlarını CI ortamında güvenle kullanın."
 locale: "tr"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "9918402b6e0c731b"
+canonicalSha256: "92ea9c0eb30b62fd"
 slug: "/tr/docs/verification/cli-workflow"
 ---
 
 # CLI İş Akışı {#cli-workflow}
 
 Sözdizimi ve tür hatalarını yakalamak için `verum check` ile başlayın. Sözleşmenin kendisini sınamak için `verum verify` kullanın. [Çözümlü örnek](#4-typical-invocations), geçerli bir sonkoşulu, bozuk bir sonkoşulu ve sıfıra bölme durumunu aynı CLI üzerinden izler.
+
+## Hızlı başlangıç {#quick-start}
+
+`verum check`, `verum verify` ve `verum run --interp` komutlarını sırayla sınamak için bu bağımsız modülü kaydedin:
+
+```verum
+/// End-to-end target for `verum check`, `verum verify`, and `verum run --interp`.
+type Ratio is Int{>= 0 && <= 100};
+
+fn complement(r: Ratio) -> Int
+    ensures result >= 0 && result <= 100 && result + r == 100
+{
+    100 - r
+}
+
+fn main() {
+    let c = complement(35);
+    assert_eq(c, 65);
+    print(f"cli-workflow verified complement(35) = {c}");
+}
+```
 
 ## 1. Komut genel bakışı {#1-command-overview}
 

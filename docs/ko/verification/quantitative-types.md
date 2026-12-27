@@ -4,7 +4,7 @@ title: "양적 타입(Atkey QTT)"
 description: "Verum 문서: 양적 타입(Atkey QTT)."
 locale: "ko"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "5d7386af3a4932ce"
+canonicalSha256: "aef9c8c16581ef6c"
 slug: "/ko/docs/verification/quantitative-types"
 ---
 
@@ -14,6 +14,27 @@ slug: "/ko/docs/verification/quantitative-types"
 
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+값을 소비하여 새로운 영수증(receipt)을 반환하는 함수로 값을 이동시켜 단일 소비 자원 소유권을 모델링하십시오:
+
+```verum
+/// Linear-style single-consumption token: consuming `Ticket` yields a receipt once.
+type Ticket is { id: Int };
+type Receipt is { ticket_id: Int };
+
+fn redeem(ticket: Ticket) -> Receipt {
+    Receipt { ticket_id: ticket.id }
+}
+
+fn main() {
+    let t = Ticket { id: 701 };
+    let r = redeem(t);
+    assert_eq(r.ticket_id, 701);
+    print(f"quantitative token redeemed: receipt #{r.ticket_id}");
+}
+```
 
 ## 1. 세 가지 수량 {#1-the-three-quantities}
 

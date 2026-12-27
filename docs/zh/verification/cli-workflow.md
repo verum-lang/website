@@ -4,13 +4,34 @@ title: "CLI 工作流"
 description: "验证 Verum 契约，分析证明失败的原因，并在 CI 中可靠地使用 JSON 报告。"
 locale: "zh"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "9918402b6e0c731b"
+canonicalSha256: "92ea9c0eb30b62fd"
 slug: "/zh/docs/verification/cli-workflow"
 ---
 
 # CLI 工作流 {#cli-workflow}
 
 先用 `verum check` 查找语法和类型错误，再用 `verum verify` 验证契约。[示例](#4-typical-invocations)展示了满足后置条件、违反后置条件和除零这三种情况。
+
+## 快速开始 {#quick-start}
+
+保存这个自包含模块，依次测试 `verum check`、`verum verify` 和 `verum run --interp`：
+
+```verum
+/// End-to-end target for `verum check`, `verum verify`, and `verum run --interp`.
+type Ratio is Int{>= 0 && <= 100};
+
+fn complement(r: Ratio) -> Int
+    ensures result >= 0 && result <= 100 && result + r == 100
+{
+    100 - r
+}
+
+fn main() {
+    let c = complement(35);
+    assert_eq(c, 65);
+    print(f"cli-workflow verified complement(35) = {c}");
+}
+```
 
 ## 1. 命令概览 {#1-command-overview}
 

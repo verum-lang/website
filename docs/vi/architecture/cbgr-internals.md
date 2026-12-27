@@ -4,7 +4,7 @@ title: "Cơ chế bên trong CBGR"
 description: "Tài liệu Verum: Cơ chế bên trong CBGR."
 locale: "vi"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/vi/docs/architecture/cbgr-internals"
 ---
 
@@ -14,6 +14,30 @@ Trang này trình bày bố cục runtime, trình tự kiểm tra hợp lệ và
 phân tích thăng hạng tại thời điểm biên dịch đứng sau CBGR (tham chiếu
 thế hệ dựa trên quyền năng). Để xem mô hình hướng tới người dùng, hãy
 tham khảo [Ngôn ngữ → CBGR](/vi/docs/language/cbgr).
+
+## Bắt đầu nhanh {#quick-start}
+
+Truyền tham chiếu mượn dùng chung được quản lý (`&SlotCounter`) và tham chiếu mượn khả biến (`&mut SlotCounter`) qua ranh giới hàm để quan sát trực tiếp ngữ nghĩa tham chiếu CBGR:
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## Cấu trúc dữ liệu {#data-structures}
 

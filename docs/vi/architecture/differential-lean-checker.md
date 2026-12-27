@@ -4,13 +4,34 @@ title: "Trình kiểm chứng đối chiếu Lean"
 description: "Cổng kiểm tra đồng thuận theo từng chứng chỉ giữa nhân nền tảng tin cậy của Verum và tệp thực thi Lean độc lập (verum_replay_checker). Bộ kiểm thử chuẩn 24 chứng chỉ được chạy qua cả hai; kết luận trên từng chứng chỉ phải khớp nhau. Trong khi phát lại trên ba trình chứng minh kiểm tra hình thái siêu lý thuyết của bản xuất tính đúng đắn, cổng này kiểm tra nhân vận hành — cùng các phán quyết chấp nhận/từ chối như một bản cài đặt lại."
 locale: "vi"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/vi/docs/architecture/differential-lean-checker"
 ---
 
 # Trình kiểm chứng đối chiếu Lean {#differential-lean-checker}
 
 > Trạng thái: cổng CI trọng yếu. Bộ kiểm thử chuẩn 24 chứng chỉ được chạy qua nhân nền tảng tin cậy và Lean ReferenceChecker trên mỗi bản phát hành; bất kỳ sai khác kết luận nào trên từng chứng chỉ sẽ làm kiểm toán thất bại.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một định luật kết hợp bị chặn mà các bộ kiểm tra chứng minh độc lập đều kiểm chứng giống hệt nhau song song với kiểm tra lúc chạy của nó:
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. Tại sao cổng này tồn tại {#1-why-this-gate-exists}
 

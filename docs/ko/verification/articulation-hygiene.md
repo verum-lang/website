@@ -4,7 +4,7 @@ title: "표현 위생(Articulation Hygiene)"
 description: "Verum 문서: 표현 위생(Articulation Hygiene)."
 locale: "ko"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "347edc3619cbb704"
+canonicalSha256: "854e4db98d26e7ab"
 slug: "/ko/docs/verification/articulation-hygiene"
 ---
 
@@ -26,6 +26,26 @@ HIT 경로 셀(path-cell), 재귀 함수 또는 `self`를 포함하는 프로토
 이 페이지는 [VVA](../architecture/verification-pipeline.md) §13의 규범입니다.
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+독립적인 계층을 원시 정수로 축약하는 대신, 고유한 명목 래퍼 타입을 사용하여 개념적 경계를 유지하십시오:
+
+```verum
+/// Distinct domain types keep conceptual layers explicit instead of collapsing them to raw Ints.
+type LayerRank is (Int);
+type StratumRank is (Int);
+
+fn describe_coordinate(layer: LayerRank, stratum: StratumRank) -> Text {
+    f"L{layer.0}/S{stratum.0}"
+}
+
+fn main() {
+    let coord = describe_coordinate(LayerRank(2), StratumRank(1));
+    assert_eq(coord, "L2/S1");
+    print(f"articulation-hygiene coordinate = {coord}");
+}
+```
 
 ## 1. 원칙 (NO-19) {#1-principle-no-19}
 

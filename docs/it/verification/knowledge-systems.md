@@ -4,7 +4,7 @@ title: "Profilo di verifica per sistemi di conoscenza"
 description: "Un profilo riproducibile per termini di prova e un contratto di integrazione esplicito per Noesis e altri sistemi che gestiscono teorie, assunzioni ed evidenze di verifica."
 locale: "it"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/it/docs/verification/knowledge-systems"
 ---
 
@@ -17,6 +17,30 @@ ristretto e riproducibile e i requisiti di interfaccia per utilizzarlo in Noesis
 Il verificatore nativo portatile e l'elaboratore dei sorgenti con scoping sono disponibili.
 Noesis li integra tramite worker limitati; i flag di successo memorizzati non
 sostituiscono mai il replay dell'artefatto esatto.
+
+## Avvio rapido {#quick-start}
+
+Modella il report strutturato `Accepted` / `Rejected` restituito durante la validazione di un enunciato chiuso per termini di prova:
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## Il profilo minimale per termini di prova {#the-minimal-proof-term-profile}
 

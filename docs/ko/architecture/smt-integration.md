@@ -4,7 +4,7 @@ title: "SMT 통합"
 description: "verum_smt가 검증 의무를 SMT-LIB로 변환하고, 솔버 어댑터 간에 이론을 라우팅하며, 포트폴리오를 실행하고, 결과를 캐싱하며, 솔버-커널 신뢰 경계를 강제하는 방식을 설명합니다."
 locale: "ko"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0aa62bdd8372e76f"
+canonicalSha256: "e5d620a564d45765"
 slug: "/ko/docs/architecture/smt-integration"
 ---
 
@@ -23,6 +23,29 @@ Verum의 검증 계층은 언어 수준에서 **백엔드 비종속적(backend-a
 뒤에 있는 솔버 어댑터로 검증 의무를 디스패치합니다. 중요한 핵심은 특정 외부
 솔버가 아니라 컴파일러 나머지 부분과 맺는 어댑터 계약입니다.
 :::
+
+## 빠른 시작 {#quick-start}
+
+Verum의 SMT 변환기를 거쳐 실행 코드와 함께 자동으로 증명되는 산술 정리를 실행해 보세요:
+
+```verum
+/// Arithmetic obligation routed through Verum's SMT translator and verified automatically.
+theorem max_ge_both(a: Int, b: Int)
+    ensures (if a >= b { a } else { b }) >= a && (if a >= b { a } else { b }) >= b
+{
+    proof by auto
+}
+
+fn max_int(a: Int, b: Int) -> Int {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    let m = max_int(17, 42);
+    assert_eq(m, 42);
+    print(f"smt-integration max_int(17, 42) = {m}");
+}
+```
 
 ## 아키텍처 {#architecture}
 

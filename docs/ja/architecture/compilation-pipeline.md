@@ -4,13 +4,32 @@ title: コンパイルパイプライン
 description: Verum の VBC ファーストコンパイラのエンドツーエンドフェーズ — AST への直接構文解析、メタ登録、検証、意味解析、VBC 降格、単相化、実行、およびリンク。
 locale: "ja"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/ja/docs/architecture/compilation-pipeline"
 ---
 
 # コンパイルパイプライン {#compilation-pipeline}
 
 コンパイラは **VBC ファーストアーキテクチャ** を採用しています。すべてのプログラムは VBC（Verum バイトコード）へ降格され、VBC はインタプリタ実行（Tier 0）されるか、LLVM 経由でネイティブコードへコンパイル（Tier 1）されます。オーケストレーションは `verum_compiler::pipeline::CompilationPipeline` に置かれています。
+
+## クイックスタート {#quick-start}
+
+篩型を含む単一ファイルモジュールをコンパイルして実行し、構文解析・解決・型チェック・検証・VBC 降格・実行というパイプラインの全ステージをエンドツーエンドで動作させます：
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## フェーズ別のデバッグ {#debugging-by-phase}
 

@@ -4,7 +4,7 @@ title: 활성 패턴
 description: F# 스타일의 사용자 정의 패턴 — 전체 패턴, 부분 패턴, 매개변수화 패턴.
 locale: "ko"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/ko/docs/language/active-patterns"
 ---
 
@@ -20,6 +20,28 @@ slug: "/ko/docs/language/active-patterns"
 - `match` 분기에서 활성 패턴을 **사용**하는 방법.
 - **전체(total)** 패턴과 **부분(partial)** 패턴의 차이.
 - 패턴 조합자 (`&`, `|`).
+
+## 빠른 시작 {#quick-start}
+
+실행 가능한 Verum에서 사용자 정의 패턴 뷰를 깔끔하게 모델링하기 위해 전체(total) 합 타입 분류기를 실행해 보십시오:
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## 첫 번째 예제 {#a-first-example}
 

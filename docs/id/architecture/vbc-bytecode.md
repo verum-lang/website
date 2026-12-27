@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Dokumentasi Verum: Bytecode VBC."
 locale: "id"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "826527be07dd72cf"
+canonicalSha256: "7b66c739a20409d3"
 slug: "/id/docs/architecture/vbc-bytecode"
 ---
 
@@ -15,6 +15,32 @@ diturunkan ke VBC; dari sana, interpreter menjalankannya secara langsung (Tingka
 atau backend AOT menurunkannya ke LLVM IR (Tingkat 1). Format modul yang sama
 juga membawa kernel GPU yang diturunkan melalui MLIR ke PTX / HSACO /
 SPIR-V / Metal.
+
+## Mulai cepat {#quick-start}
+
+Jalankan kernel perulangan dan percabangan ringkas melalui Tingkat 0 (`verum run --interp`) atau inspeksi bytecode register hasil penurunannya dengan `verum build --emit-vbc`:
+
+```verum
+/// Small loop and branch sequence ideal for inspecting with `verum build --emit-vbc` or `verum run --interp`.
+fn collatz_steps(mut n: Int) -> Int {
+    let mut steps = 0;
+    while n > 1 {
+        if n % 2 == 0 {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    steps
+}
+
+fn main() {
+    let steps = collatz_steps(6);
+    assert_eq(steps, 8);
+    print(f"vbc collatz_steps(6) = {steps}");
+}
+```
 
 ## Tujuan desain {#design-goals}
 

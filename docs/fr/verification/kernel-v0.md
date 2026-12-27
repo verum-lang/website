@@ -5,7 +5,7 @@ description: "Descriptions des règles d’amorçage côté Verum, leur manifest
 slug: "/fr/docs/verification/kernel-v0"
 locale: "fr"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — métathéorie d’amorçage de Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -27,6 +27,25 @@ Pour l’architecture en couches à trois niveaux de règles, voir
 à trois noyaux — incluant `kernel_v0` comme troisième
 emplacement algorithmique — voir
 [Architecture à trois noyaux](./two-kernel-architecture.md).
+
+## Démarrage rapide {#quick-start}
+
+Vérifiez un lemme minimal de préservation de l’ordre contrôlé proprement sous la frontière de confiance du noyau :
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. Vue d’ensemble architecturale {#1-the-architectural-picture}
 

@@ -4,7 +4,7 @@ title: Portões de solidez na validação de provas
 description: "Documentação do Verum: Portões de solidez na validação de provas."
 locale: "pt-br"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/pt-br/docs/verification/soundness-gates"
 ---
 
@@ -42,6 +42,31 @@ de estado a partir de um termo de prova a menos que o termo corresponda
 estruturalmente ao objetivo que alega descarregar**. Similaridade
 sintática não é prova de propriedade matemática; forma compartilhada sob o
 operador errado não é igualdade.
+
+## Início rápido {#quick-start}
+
+Execute um classificador de variantes verificado por contrato que satisfaz os portões de solidez e não vacuidade do Verum:
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## Catálogo de portões {#catalogue-of-gates}
 

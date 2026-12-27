@@ -5,7 +5,7 @@ description: "Практические рецепты — готовый код 
 slug: "/ru/docs/cookbook"
 locale: "ru"
 canonicalId: "cookbook/overview"
-canonicalSha256: "d12c166baf7975a2"
+canonicalSha256: "35790df41e9c447a"
 ---
 
 # Книга рецептов {#cookbook}
@@ -14,6 +14,30 @@ canonicalSha256: "d12c166baf7975a2"
 Каждый рецепт самодостаточен — скопируйте его в свой проект как отправную точку.
 
 Ищете более подробные пошаговые проекты? См. **[Руководства](/ru/docs/tutorials)**.
+
+## Быстрый старт {#quick-start}
+
+Каждый рецепт в книге рецептов самодостаточен и запускается командой `verum run`:
+
+```verum
+/// Quick taste of the Verum Cookbook style: complete, self-contained, runnable `fn main()`.
+fn filter_above(values: &List<Int>, cutoff: Int) -> List<Int> {
+    let mut kept: List<Int> = List.new();
+    for v in values {
+        if *v > cutoff {
+            kept.push(*v);
+        }
+    }
+    kept
+}
+
+fn main() {
+    let readings = [12, 45, 8, 63, 29];
+    let high = filter_above(&readings, 25);
+    assert_eq(high.len(), 3);
+    print(f"cookbook-overview kept {high.len()} readings above 25");
+}
+```
 
 ## Получение данных {#getting-data-in}
 

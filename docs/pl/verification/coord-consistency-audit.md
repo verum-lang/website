@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Dokumentacja języka Verum: Audyty spójności współrzędnych i poprawności ram."
 locale: "pl"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/pl/docs/verification/coord-consistency-audit"
 ---
 
@@ -25,6 +25,28 @@ współrzędnych kończy się błędem przy wierszach z brakującą ramą; audyt
 ram kończy się błędem przy błędach parsowania (nieparsowalne pliki `.vr`
 nigdy nie są po cichu pomijane) i raportuje klasyfikacje aksjomatów bez
 przerywania na elementach zastępczych.
+
+## Szybki start {#quick-start}
+
+Zweryfikuj przechodni niezmiennik porządku rang reprezentatywny dla własności spójności sprawdzanych przez `verum audit --coord-consistency`:
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

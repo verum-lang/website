@@ -5,7 +5,7 @@ description: "Bezpośrednie sprawdzanie dowodów i sprawdzanie metodą NbE, wars
 slug: "/pl/docs/verification/two-kernel-architecture"
 locale: "pl"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # Weryfikacja różnicowa jąder {#differential-kernel-verification}
@@ -15,6 +15,24 @@ certyfikacie. Mechanizm sprawdzający bezpośredni (`proof_checker`) oraz mechan
 algorytmów. Slot `kernel_v0` opakowuje bezpośredni mechanizm sprawdzający w dodatkowe
 sprawdzenia manifestu oraz polityki metateoretycznej. To rozróżnienie określa, jakie
 rodzaje wspólnych usterek może ujawnić porównanie.
+
+## Szybki start {#quick-start}
+
+Zweryfikuj domkniętą tożsamość arytmetyczną, którą zarówno mechanizm sprawdzający oparty na podstawianiu, jak i mechanizm NbE w Verum walidują identycznie:
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. Dlaczego wiele jąder? {#1-why-multiple-kernels}
 

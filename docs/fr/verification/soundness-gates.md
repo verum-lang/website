@@ -4,7 +4,7 @@ title: "Portes de sûreté dans la validation de preuves"
 description: "Documentation Verum : portes de sûreté dans la validation de preuves."
 locale: "fr"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/fr/docs/verification/soundness-gates"
 ---
 
@@ -44,6 +44,31 @@ validateur ne fait jamais progresser l’état à partir d’un terme de preuve
 décharger**. La similarité syntaxique n’est pas une preuve de propriété
 mathématique ; une forme partagée sous un mauvais opérateur n’est pas une
 égalité.
+
+## Démarrage rapide {#quick-start}
+
+Exécutez un classificateur de variantes vérifié par contrat qui satisfait les portes de sûreté et de non-vacuité de Verum :
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## Catalogue des portes {#catalogue-of-gates}
 

@@ -4,7 +4,7 @@ title: Vérification par prouveur externe
 description: Portée, hypothèses et couverture des backends pour les schémas de règles du noyau exportés.
 locale: "fr"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "e04be019e496b724"
+canonicalSha256: "b4573fe347d66857"
 slug: "/fr/docs/architecture/external-prover-verification"
 ---
 
@@ -23,6 +23,27 @@ Montrer que Rust vérifie ces prémisses exige une preuve de correspondance pour
 le vérificateur exécutable. Relier le jugement au code source Verum exige
 également une justification de l'analyse syntaxique et de l'élaboration.
 [Pipeline de vérification](./verification-pipeline.md)
+
+## Démarrage rapide {#quick-start}
+
+Vérifiez localement une affirmation de monotonie valide via le pipeline SMT de Verum avant d'exécuter la batterie d'audit des prouveurs externes :
+
+```verum
+/// Sound arithmetic implication that both Verum's SMT pipeline and external checkers agree on.
+theorem nonneg_sum_monotone(x: Int, y: Int)
+    requires x >= 0 && x <= 10000 && y >= 0 && y <= 10000
+    ensures x + y >= x && x + y >= y
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 15;
+    let y = 27;
+    assert(x + y >= x && x + y >= y);
+    print(f"external-prover check ok: {x} + {y} = {x + y}");
+}
+```
 
 ## Couverture des règles {#rule-coverage}
 

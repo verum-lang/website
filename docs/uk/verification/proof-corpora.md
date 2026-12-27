@@ -4,7 +4,7 @@ title: "Корпуси доведень"
 description: "Як організовано великомасштабні корпуси доведень у Verum — структура, стратифікація, відстеження стану та релізний CI-конвеєр."
 locale: "uk"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/uk/docs/verification/proof-corpora"
 ---
 
@@ -20,6 +20,33 @@ slug: "/uk/docs/verification/proof-corpora"
 його організація як пакета (`cog`), спосіб стратифікації теорем за рівнем
 довіри, аудиторські інвентаризації, які перевіряє CI, і процес публікації,
 що зберігає відтворюваність кожного довіреного припущення й сертифіката.
+
+## Швидкий старт {#quick-start}
+
+Запустіть мінімальний файл стратифікованого корпусу, що містить базову лему та похідну теорему, які верифікуються разом:
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## Що таке корпус доведень {#what-a-proof-corpus-is}
 

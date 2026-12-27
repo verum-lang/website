@@ -4,7 +4,7 @@ title: "Vệ sinh biểu đạt"
 description: "Tài liệu Verum: Vệ sinh biểu đạt."
 locale: "vi"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "347edc3619cbb704"
+canonicalSha256: "854e4db98d26e7ab"
 slug: "/vi/docs/verification/articulation-hygiene"
 ---
 
@@ -29,6 +29,26 @@ Trang này mang tính quy chuẩn cho [VVA](../architecture/verification-pipelin
 §13.
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Sử dụng các kiểu bao bọc định danh riêng biệt để bảo toàn ranh giới khái niệm thay vì gộp chung các tầng độc lập thành số nguyên thô:
+
+```verum
+/// Distinct domain types keep conceptual layers explicit instead of collapsing them to raw Ints.
+type LayerRank is (Int);
+type StratumRank is (Int);
+
+fn describe_coordinate(layer: LayerRank, stratum: StratumRank) -> Text {
+    f"L{layer.0}/S{stratum.0}"
+}
+
+fn main() {
+    let coord = describe_coordinate(LayerRank(2), StratumRank(1));
+    assert_eq(coord, "L2/S1");
+    print(f"articulation-hygiene coordinate = {coord}");
+}
+```
 
 ## 1. Nguyên lý (NO-19) {#1-principle-no-19}
 

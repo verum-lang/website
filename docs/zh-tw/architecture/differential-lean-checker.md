@@ -4,13 +4,34 @@ title: 差異化 Lean 檢查器
 description: "Verum 可信基礎核心與獨立 Lean 可執行檔（verum_replay_checker）之間的逐憑證一致性閘道。兩者皆會執行 24 份憑證的標準測試組；每份憑證的判定結果必須一致。三方證明器重播檢查健全性匯出結果的後設理論形狀，而此閘道則檢查操作核心——與獨立重新實作擁有相同的接受／拒絕判定。"
 locale: "zh-tw"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/zh-tw/docs/architecture/differential-lean-checker"
 ---
 
 # 差異化 Lean 檢查器 {#differential-lean-checker}
 
 > 狀態：承重 CI 閘道。每次發佈時，24 份憑證標準測試組都會同時透過可信基礎核心與 Lean ReferenceChecker 執行；只要有任何一份憑證的判定結果不一致，稽核即告失敗。
+
+## 快速開始 {#quick-start}
+
+執行一條有界結合律，讓獨立的證明檢查器在其執行期檢查之外也能一致地完成驗證：
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. 設立此閘道的原因 {#1-why-this-gate-exists}
 

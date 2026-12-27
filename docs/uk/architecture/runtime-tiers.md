@@ -4,7 +4,7 @@ title: "Рівні та профілі виконання"
 description: "Режими виконання (інтерпретатор проти AOT), рівні безпеки CBGR та шість профілів виконання, за якими організовано стандартну бібліотеку — з позначенням того, що реалізовано на кожній осі."
 locale: "uk"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "fb15b98b6b60910a"
+canonicalSha256: "397d176ebe752b50"
 slug: "/uk/docs/architecture/runtime-tiers"
 ---
 
@@ -21,6 +21,31 @@ slug: "/uk/docs/architecture/runtime-tiers"
 
 Решта сторінки розглядає кожну вісь по черзі, а потім
 описує, як вони поєднуються.
+
+## Швидкий старт {#quick-start}
+
+Виконайте те саме детерміноване числове ядро на Рівні 0 (`verum run --interp`) та Рівні 1 (`verum run --aot`), щоб переконатися в побітовій ідентичності результатів на різних рівнях виконання:
+
+```verum
+/// Deterministic workload that produces identical results on Tier 0 (`--interp`) and Tier 1 (`--aot`).
+fn dot_product(xs: &List<Int>, ys: &List<Int>) -> Int {
+    let mut acc = 0;
+    let mut i = 0;
+    while i < xs.len() && i < ys.len() {
+        acc = acc + xs[i] * ys[i];
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let a = [1, 2, 3, 4];
+    let b = [10, 20, 30, 40];
+    let dp = dot_product(&a, &b);
+    assert_eq(dp, 300);
+    print(f"runtime-tiers dot_product = {dp}");
+}
+```
 
 ## Вісь 1 — Режим виконання {#axis-1-execution-mode}
 

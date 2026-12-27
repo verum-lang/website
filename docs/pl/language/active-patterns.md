@@ -4,7 +4,7 @@ title: Wzorce aktywne
 description: "Wzorce definiowane przez użytkownika w stylu języka F# — całkowite, częściowe i parametryzowane."
 locale: "pl"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/pl/docs/language/active-patterns"
 ---
 
@@ -22,6 +22,28 @@ Ta strona dokumentuje:
 - Jak **używać** go w gałęziach `match`.
 - Różnicę między wzorcami **całkowitymi** a **częściowymi**.
 - Kombinatory wzorców (`&`, `|`).
+
+## Szybki start {#quick-start}
+
+Uruchom już dziś całkowity klasyfikator oparty na typie sumowym, aby w przejrzysty sposób modelować własne widoki wzorców w wykonywalnym kodzie Verum:
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## Pierwszy przykład {#a-first-example}
 

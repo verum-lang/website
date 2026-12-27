@@ -4,7 +4,7 @@ title: "Sinh mã"
 description: "Tài liệu Verum: Sinh mã."
 locale: "vi"
 canonicalId: "architecture/codegen"
-canonicalSha256: "e1c0bd25612d8089"
+canonicalSha256: "9d0885da6e685d86"
 slug: "/vi/docs/architecture/codegen"
 ---
 
@@ -19,6 +19,29 @@ nhị phân gốc biên dịch AOT Tầng 1. Các chế độ JIT thử nghiệm
 `CompilationMode::MlirJit` qua MLIR `ExecutionEngine`) tồn tại phục vụ
 phát triển tương tác và nạp nóng (hot-reload), không dùng để phát hành
 tệp thực thi sản xuất.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một vòng lặp thuần túy số học được hạ bậc giống hệt nhau từ VBC qua trình thông dịch Tầng 0 và backend LLVM Tầng 1:
+
+```verum
+/// Pure numeric kernel lowered identically from VBC to Tier 0 interpreter and Tier 1 LLVM IR.
+fn horner(coeffs: &List<Int>, x: Int) -> Int {
+    let mut acc = 0;
+    for c in coeffs {
+        acc = acc * x + *c;
+    }
+    acc
+}
+
+fn main() {
+    // 2*x^2 + 3*x + 5 at x = 4 => 32 + 12 + 5 = 49
+    let coeffs = [2, 3, 5];
+    let y = horner(&coeffs, 4);
+    assert_eq(y, 49);
+    print(f"codegen horner(4) = {y}");
+}
+```
 
 ## Backend LLVM {#llvm-backend}
 

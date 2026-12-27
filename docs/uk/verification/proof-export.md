@@ -4,7 +4,7 @@ title: "Експорт доведень"
 description: "Підтримувані формати експорту, відмова від цільових форматів сторонніх довідників, шляхи виводу, супровідні файли походження та вимоги допуску для verum export."
 locale: "uk"
 canonicalId: "verification/proof-export"
-canonicalSha256: "1b137375358c5114"
+canonicalSha256: "7263f71faacc03ec"
 slug: "/uk/docs/verification/proof-export"
 ---
 
@@ -27,6 +27,28 @@ slug: "/uk/docs/verification/proof-export"
 `106` (`FeatureNotImplemented`) і залишає будь-який наявний вибраний
 користувачем вивід недоторканим.
 :::
+
+## Швидкий старт {#quick-start}
+
+Верифікуйте чисту арифметичну теорему локально, перш ніж експортувати її типізоване IR доведення або сертифікат за допомогою `verum proof-export`:
+
+```verum
+/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+theorem shift_preserves_order(x: Int, y: Int, k: Int)
+    requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
+    ensures x + k <= y + k
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 10;
+    let y = 25;
+    let k = 7;
+    assert(x + k <= y + k);
+    print(f"proof-export verified: {x + k} <= {y + k}");
+}
+```
 
 ## Синопсис команди {#command-synopsis}
 

@@ -4,7 +4,7 @@ title: "Exportação de Provas"
 description: "Formatos de exportação suportados, recusa de alvos estrangeiros de prova, caminhos de saída, arquivos auxiliares de proveniência e requisitos de admissão para verum export."
 locale: "pt-br"
 canonicalId: "verification/proof-export"
-canonicalSha256: "1b137375358c5114"
+canonicalSha256: "7263f71faacc03ec"
 slug: "/pt-br/docs/verification/proof-export"
 ---
 
@@ -26,6 +26,28 @@ auxiliar de proveniência não pode reparar uma tradução ausente. Solicitar
 (`FeatureNotImplemented`) e deixa qualquer saída existente selecionada pelo
 usuário intacta.
 :::
+
+## Início rápido {#quick-start}
+
+Verifique um teorema aritmético limpo localmente antes de exportar sua IR de prova tipada ou certificado com `verum proof-export`:
+
+```verum
+/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+theorem shift_preserves_order(x: Int, y: Int, k: Int)
+    requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
+    ensures x + k <= y + k
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 10;
+    let y = 25;
+    let k = 7;
+    assert(x + k <= y + k);
+    print(f"proof-export verified: {x + k} <= {y + k}");
+}
+```
 
 ## Sinopse do comando {#command-synopsis}
 

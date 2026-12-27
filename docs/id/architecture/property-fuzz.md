@@ -4,7 +4,7 @@ title: Fuzz Properti
 description: "Fuzz properti berbasis mutasi + generatif atas daftar benih canonical-battery. Setiap iterasi memilih satu benih, mengambil sampel rantai mutasi 1–3 elemen, menerapkannya, lalu menjalankan mutan melalui registri kernel bawaan (Slot A / B / C). Ketidaksepakatan disusutkan secara otomatis ke kasus gagal minimal; bias pengambilan sampel dapat diamati melalui instrumentasi cakupan per mutasi, per benih, dan distribusi panjang rantai."
 locale: "id"
 canonicalId: "architecture/property-fuzz"
-canonicalSha256: "ce2a212453b5b456"
+canonicalSha256: "2cc10259523cf037"
 slug: "/id/docs/architecture/property-fuzz"
 ---
 
@@ -14,6 +14,31 @@ slug: "/id/docs/architecture/property-fuzz"
 > rilis. Ketidaksepakatan disusutkan secara otomatis ke kasus gagal minimal
 > untuk triase; instrumentasi cakupan menampakkan bias pengambilan sampel
 > saat gerbang lolos.
+
+## Mulai cepat {#quick-start}
+
+Jalankan properti involusi aljabar deterministik (`reverse(reverse(xs)) == xs`) yang mewakili invarian pengujian properti dan fuzzing Verum:
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
 
 ## 1. Mengapa gerbang ini ada {#1-why-this-gate-exists}
 

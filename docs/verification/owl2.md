@@ -23,6 +23,37 @@ OWL 2 at `ν=1, τ=intensional` in the Diakrisis lattice).
 
 ---
 
+## Quick start {#quick-start}
+
+Model an explicit TBox subsumption axiom list and check direct class hierarchy membership in runnable Verum:
+
+```verum
+/// Open-world concept subsumption check: every verified subclass relation preserves hierarchy depth.
+type Subsumption is { sub_class: Text, super_class: Text };
+
+fn is_direct_parent(axioms: &List<Subsumption>, child: &Text, parent: &Text) -> Bool {
+    let mut i = 0;
+    while i < axioms.len() {
+        if axioms[i].sub_class == *child && axioms[i].super_class == *parent {
+            return true;
+        }
+        i = i + 1;
+    }
+    false
+}
+
+fn main() {
+    let tbox: List<Subsumption> = [
+        Subsumption { sub_class: "Square", super_class: "Rectangle" },
+        Subsumption { sub_class: "Rectangle", super_class: "Polygon" },
+    ];
+    let c = "Square";
+    let p = "Rectangle";
+    assert(is_direct_parent(&tbox, &c, &p));
+    print("verification-owl2 TBox subsumption Square <= Rectangle verified");
+}
+```
+
 ## 1. Why OWL 2 in Verum?
 
 OWL 2 is the W3C standard for ontology engineering — the formal

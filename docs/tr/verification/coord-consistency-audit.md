@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum belgeleri: Koordinat tutarlılığı + çerçeve sağlamlığı denetimleri."
 locale: "tr"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/tr/docs/verification/coord-consistency-audit"
 ---
 
@@ -23,6 +23,28 @@ gerektiğinde JSON çıktısını yönlendirin. Koordinat denetimi eksik-çerçe
 hata verir; çerçeve denetimi ise ayrıştırma hatalarında hata verir (ayrıştırılamayan `.vr`
 dosyaları hiçbir zaman sessizce atlanmaz) ve yer tutucularda hata vermeden aksiyom
 sınıflandırmalarını bildirir.
+
+## Hızlı başlangıç {#quick-start}
+
+`verum audit --coord-consistency` tarafından denetlenen tutarlılık özelliklerini temsil eden geçişli bir sıra-düzeni değişmezini doğrulayın:
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

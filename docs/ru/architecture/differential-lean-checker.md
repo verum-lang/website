@@ -4,7 +4,7 @@ title: Дифференциальный проверяющий на Lean
 description: "Посертификатный барьер согласованности между доверенным ядром Verum и независимым исполняемым файлом на Lean (verum_replay_checker). Батарея из 24 канонических сертификатов прогоняется через оба; вердикты по каждому сертификату должны совпадать. Если воспроизведение в трёх доказывателях проверяет форму метатеории экспорта корректности, то этот барьер проверяет операционное ядро — те же суждения принятия/отклонения, что и у повторной реализации."
 locale: "ru"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/ru/docs/architecture/differential-lean-checker"
 ---
 
@@ -13,6 +13,27 @@ slug: "/ru/docs/architecture/differential-lean-checker"
 > Статус: несущий барьер CI. Батарея из 24 канонических сертификатов
 > прогоняется через доверенное ядро и эталонный проверяющий Lean ReferenceChecker на
 > каждом релизе; расхождение вердиктов по любому сертификату проваливает аудит.
+
+## Быстрый старт {#quick-start}
+
+Запустите ограниченный закон ассоциативности, который независимые проверяющие доказательств верифицируют одинаково наряду с его проверкой во время выполнения:
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. Зачем существует этот барьер {#1-why-this-gate-exists}
 

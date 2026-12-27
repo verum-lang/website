@@ -4,7 +4,7 @@ title: "Weryfikacja w zewnętrznych dowodzicielach"
 description: "Zakres, założenia oraz pokrycie backendów przez eksportowane schematy reguł jądra."
 locale: "pl"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "e04be019e496b724"
+canonicalSha256: "b4573fe347d66857"
 slug: "/pl/docs/architecture/external-prover-verification"
 ---
 
@@ -21,6 +21,27 @@ Wynik ten dotyczy definicji typowania w wyeksportowanym pliku. Wykazanie, że
 Rust sprawdza te przesłanki, wymaga dowodu zgodności dla wykonywalnego checkera.
 Powiązanie tego sądu z kodem źródłowym Verum wymaga ponadto uzasadnienia
 parsowania i elaboracji. [Potok weryfikacji](./verification-pipeline.md)
+
+## Szybki start {#quick-start}
+
+Zweryfikuj lokalnie poprawne twierdzenie o monotoniczności przez potok SMT języka Verum przed uruchomieniem zestawu testów audytu zewnętrznych dowodzicieli:
+
+```verum
+/// Sound arithmetic implication that both Verum's SMT pipeline and external checkers agree on.
+theorem nonneg_sum_monotone(x: Int, y: Int)
+    requires x >= 0 && x <= 10000 && y >= 0 && y <= 10000
+    ensures x + y >= x && x + y >= y
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 15;
+    let y = 27;
+    assert(x + y >= x && x + y >= y);
+    print(f"external-prover check ok: {x} + {y} = {x + y}");
+}
+```
 
 ## Pokrycie reguł {#rule-coverage}
 

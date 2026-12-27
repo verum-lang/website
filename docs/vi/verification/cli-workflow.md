@@ -4,7 +4,7 @@ title: "Quy trình làm việc CLI"
 description: "Kiểm tra hợp đồng Verum, chẩn đoán các chứng minh thất bại và sử dụng báo cáo JSON an toàn trong CI."
 locale: "vi"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "9918402b6e0c731b"
+canonicalSha256: "92ea9c0eb30b62fd"
 slug: "/vi/docs/verification/cli-workflow"
 ---
 
@@ -14,6 +14,27 @@ Bắt đầu với `verum check` để phát hiện lỗi cú pháp và lỗi ki
 `verum verify` để kiểm tra chính hợp đồng. [Ví dụ minh họa](#4-typical-invocations)
 lần lượt đi qua một hậu điều kiện hợp lệ, một hậu điều kiện sai và một
 lỗi chia cho 0 trên cùng một CLI.
+
+## Bắt đầu nhanh {#quick-start}
+
+Lưu mô-đun độc lập này để lần lượt thử nghiệm `verum check`, `verum verify` và `verum run --interp`:
+
+```verum
+/// End-to-end target for `verum check`, `verum verify`, and `verum run --interp`.
+type Ratio is Int{>= 0 && <= 100};
+
+fn complement(r: Ratio) -> Int
+    ensures result >= 0 && result <= 100 && result + r == 100
+{
+    100 - r
+}
+
+fn main() {
+    let c = complement(35);
+    assert_eq(c, 65);
+    print(f"cli-workflow verified complement(35) = {c}");
+}
+```
 
 ## 1. Tổng quan lệnh {#1-command-overview}
 

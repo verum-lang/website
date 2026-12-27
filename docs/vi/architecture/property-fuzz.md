@@ -4,7 +4,7 @@ title: "Fuzz thuộc tính"
 description: "Kiểm thử fuzz thuộc tính kết hợp đột biến và sinh mẫu trên tập hạt giống bộ chuẩn chính tắc. Mỗi lần lặp chọn một hạt giống, lấy mẫu chuỗi đột biến gồm 1–3 phần tử, áp dụng và chạy biến thể qua sổ đăng ký nhân mặc định (Khe A / B / C). Các bất đồng được tự động thu gọn về ca lỗi tối thiểu; độ lệch lấy mẫu được quan sát qua đo đạc độ phủ theo đột biến, theo hạt giống và phân bố độ dài chuỗi."
 locale: "vi"
 canonicalId: "architecture/property-fuzz"
-canonicalSha256: "ce2a212453b5b456"
+canonicalSha256: "2cc10259523cf037"
 slug: "/vi/docs/architecture/property-fuzz"
 ---
 
@@ -13,6 +13,31 @@ slug: "/vi/docs/architecture/property-fuzz"
 > Trạng thái: cổng CI chịu tải chính (load-bearing). 500 lần lặp fuzz cho mỗi
 > bản phát hành. Các bất đồng tự động thu gọn về ca lỗi tối thiểu để phân loại;
 > đo đạc độ phủ làm lộ độ lệch lấy mẫu khi cổng kiểm tra đạt.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một thuộc tính đối hợp đại số tất định (`reverse(reverse(xs)) == xs`) tiêu biểu cho các bất biến kiểm thử thuộc tính và fuzz của Verum:
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
 
 ## 1. Tại sao cổng kiểm tra này tồn tại {#1-why-this-gate-exists}
 

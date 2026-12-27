@@ -4,7 +4,7 @@ title: Pattern attivi
 description: Pattern definiti dall'utente in stile F# — totali, parziali e parametrizzati.
 locale: "it"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/it/docs/language/active-patterns"
 ---
 
@@ -22,6 +22,28 @@ Questa pagina documenta:
 - Come **usarne** uno nei rami `match`.
 - La differenza tra pattern **totali** e **parziali**.
 - I combinatori di pattern (`&`, `|`).
+
+## Avvio rapido {#quick-start}
+
+Esegui subito un classificatore totale basato su tipi somma per modellare viste di pattern personalizzate in Verum eseguibile:
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## Un primo esempio {#a-first-example}
 

@@ -4,7 +4,7 @@ title: "Axiomas de Framework"
 description: "Postulação de resultados matemáticos externos como axiomas confiáveis com atribuição explícita e enumeração da fronteira confiável resultante via verum audit --framework-axioms."
 locale: "pt-br"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "d4fe2fee9909b66d"
+canonicalSha256: "4d582285f7824894"
 slug: "/pt-br/docs/verification/framework-axioms"
 ---
 
@@ -15,6 +15,33 @@ slug: "/pt-br/docs/verification/framework-axioms"
 > **absolutamente explícita** — todo resultado externo do qual uma
 > prova depende aparece por nome e citação em
 > `verum audit --framework-axioms` e `verum audit --coord`.
+
+## Início rápido {#quick-start}
+
+Mantenha as suposições de domínio explícitas nas cláusulas `requires` em vez de ocultá-las como axiomas não verificados:
+
+```verum
+/// Explicit assumption hygiene: keep every hypothesis visible in `requires` rather than hidden.
+theorem guarded_increment(n: Int, cap: Int)
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures n + 1 <= cap
+{
+    proof by auto
+}
+
+fn step_up(n: Int, cap: Int) -> Int
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures result <= cap
+{
+    n + 1
+}
+
+fn main() {
+    let next = step_up(4, 10);
+    assert_eq(next, 5);
+    print(f"framework-axioms explicit guard ok: {next}");
+}
+```
 
 ## Por que os axiomas de framework existem {#why-framework-axioms-exist}
 

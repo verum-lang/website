@@ -4,7 +4,7 @@ title: "libc 非依存 — 基盤となるアーキテクチャ不変条件"
 description: "全ティアにわたるソースレベルの C/C++ 中間層禁止ルール、生成された AOT プログラムに対する厳格な libc 非依存契約、ポータブルなホスト CLI 要件、残りの検証項目、および成果物検証について解説します。"
 locale: "ja"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/ja/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/ja/docs/architecture/no-libc-architecture"
 全ティアにわたるソースレベルの C/C++ 中間層禁止ルールと、生成された
 AOT プログラムに対する厳格な libc 非依存の依存関係契約です。ホスト CLI には、
 これとは別に OS 互換性およびパッケージングの要件が課されます。**
+
+## クイックスタート {#quick-start}
+
+独自記述の C/C++ シムや libc 呼び出しを一切使わず、VBC 組み込み関数へ直接ローワリングされる純粋な Verum バイト処理を実行します：
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## ソースレベルの境界（全ティア） {#source-level-boundary-all-tiers}
 

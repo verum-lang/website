@@ -4,13 +4,49 @@ title: "Diakrisis ブリッジ・ロスター"
 description: "信頼境界サーフェス — プレプリント待ちの型理論的結果を Verum カーネルへ公開する、明示的で名前付きの admit 機構。"
 locale: "ja"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "974777c061c63547"
+canonicalSha256: "480f10170612960f"
 slug: "/ja/docs/verification/diakrisis-bridge-roster"
 ---
 
 # Diakrisis ブリッジ・ロスター {#diakrisis-bridge-roster}
 
 **Diakrisis ブリッジ**機構は、Verum カーネルにおけるプレプリント依存関係を証明本体の中で暗黙化するのではなく、**カーネルサーフェス上で明示的**にします。各ブリッジ admit は特定の Diakrisis の結果（段落番号＋定理番号）を名指しし、[`BridgeAudit`](#bridgeaudit-api) 監査証跡を通じて公開されます。
+
+## クイックスタート {#quick-start}
+
+各ブリッジ識別子とその解消判定を対にしたブリッジ・ロスターのレコードをモデル化します：
+
+```verum
+/// Bridge witness record pairing a named bridge entry with its verification verdict.
+type BridgeVerdict is Proved | Pending;
+
+type BridgeEntry is {
+    id: Text,
+    verdict: BridgeVerdict,
+};
+
+fn count_proved(entries: &List<BridgeEntry>) -> Int {
+    let mut n = 0;
+    let mut i = 0;
+    while i < entries.len() {
+        if entries[i].verdict is BridgeVerdict.Proved {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+fn main() {
+    let roster: List<BridgeEntry> = [
+        BridgeEntry { id: "B01", verdict: BridgeVerdict.Proved },
+        BridgeEntry { id: "B02", verdict: BridgeVerdict.Proved },
+    ];
+    let proved = count_proved(&roster);
+    assert_eq(proved, 2);
+    print(f"diakrisis-bridge roster proved = {proved}/{roster.len()}");
+}
+```
 
 ## なぜブリッジが必要なのか {#why-bridges}
 

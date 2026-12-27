@@ -4,7 +4,7 @@ title: パフォーマンスチューニング
 description: "Verum ドキュメント: パフォーマンスチューニング。"
 locale: "ja"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/ja/docs/verification/performance"
 ---
 
@@ -22,6 +22,26 @@ slug: "/ja/docs/verification/performance"
 :::
 
 ---
+
+## クイックスタート {#quick-start}
+
+検証において重要な検査を小さな線形ヘルパー関数に分割すると、ソルバが非線形な組み合わせ爆発を起こすことなく不変条件を高速に証明できます。
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. 検証時間の内訳 {#1-where-verification-time-goes}
 

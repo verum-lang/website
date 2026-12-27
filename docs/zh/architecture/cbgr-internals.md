@@ -4,13 +4,37 @@ title: CBGR 内部实现
 description: "Verum 文档：CBGR 内部实现。"
 locale: "zh"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/zh/docs/architecture/cbgr-internals"
 ---
 
 # CBGR 内部实现 {#cbgr-internals}
 
 本页介绍 CBGR（基于能力与代际的引用，Counter-Based Generation References）背后的运行时布局、校验序列和编译期晋升分析。面向用户的模型请参阅[语言 → CBGR](/zh/docs/language/cbgr)。
+
+## 快速开始 {#quick-start}
+
+跨函数边界传递受管的共享借用（`&SlotCounter`）与可变借用（`&mut SlotCounter`），以直接观察 CBGR 引用语义：
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## 数据结构 {#data-structures}
 

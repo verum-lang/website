@@ -4,7 +4,7 @@ title: "精化型別網路協定堆疊 — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 協定堆疊如何透過 SMT 層解除十項驗證義務。"
 locale: "zh-tw"
 canonicalId: "verification/networking"
-canonicalSha256: "c7c9afbb8f281129"
+canonicalSha256: "8d45061e79befae8"
 slug: "/zh-tw/docs/verification/networking"
 ---
 
@@ -13,6 +13,32 @@ slug: "/zh-tw/docs/verification/networking"
 純 Verum 實作的 TLS 1.3 + QUIC + X.509 協定堆疊（代號 **warp**）附帶**十項**設計上必須成立的驗證義務。每項義務皆表述為由 SMT 層在編譯期驗證的 `theorem` 宣告——藉此補充執行期測試，而非僅依賴動態斷言。
 
 這十項義務來自協定堆疊對周圍網路環境必須遵守的協定正確性合約：TLS 1.3 金鑰排程標籤區別性、KeyUpdate 世代單調性、QUIC ACK 區間不變量、封包編號單調性、壅塞控制視窗邊界、連線 ID 上限、抗放大攻擊帳務記錄、AEAD 序號嚴格單調性、傳輸參數邊界，以及 X.509 憑證鏈驗證。下方矩陣列出每一項義務並連結至其在 `vcs/specs/L2-standard/` 下的定理檔案。
+
+## 快速開始 {#quick-start}
+
+執行一個結合 SMT 驗證放大不變量的有界 QUIC 抗放大檢查（RFC 9000 §8.1）：
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
 
 ## 義務解除矩陣 {#discharge-matrix}
 

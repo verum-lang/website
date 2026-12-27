@@ -4,7 +4,7 @@ title: Daftar Jembatan Diakrisis
 description: "Permukaan batas tepercaya — admit eksplisit bernama yang menampilkan hasil teori tipe yang terblokir pracetak ke dalam kernel Verum."
 locale: "id"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "974777c061c63547"
+canonicalSha256: "480f10170612960f"
 slug: "/id/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -15,6 +15,42 @@ kernel Verum menjadi **eksplisit di permukaan kernel** alih-alih diam-diam
 di dalam badan bukti. Setiap admit jembatan (bridge admit) menamai hasil
 Diakrisis tertentu (paragraf + nomor teorema) dan ditampilkan melalui jejak
 audit [`BridgeAudit`](#bridgeaudit-api).
+
+## Mulai cepat {#quick-start}
+
+Modelkan rekaman daftar jembatan yang memasangkan setiap pengidentifikasi jembatan dengan putusan pelunasannya:
+
+```verum
+/// Bridge witness record pairing a named bridge entry with its verification verdict.
+type BridgeVerdict is Proved | Pending;
+
+type BridgeEntry is {
+    id: Text,
+    verdict: BridgeVerdict,
+};
+
+fn count_proved(entries: &List<BridgeEntry>) -> Int {
+    let mut n = 0;
+    let mut i = 0;
+    while i < entries.len() {
+        if entries[i].verdict is BridgeVerdict.Proved {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+fn main() {
+    let roster: List<BridgeEntry> = [
+        BridgeEntry { id: "B01", verdict: BridgeVerdict.Proved },
+        BridgeEntry { id: "B02", verdict: BridgeVerdict.Proved },
+    ];
+    let proved = count_proved(&roster);
+    assert_eq(proved, 2);
+    print(f"diakrisis-bridge roster proved = {proved}/{roster.len()}");
+}
+```
 
 ## Mengapa Jembatan? {#why-bridges}
 

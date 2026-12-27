@@ -5,7 +5,7 @@ description: "Descripciones de reglas de arranque del lado de Verum, su manifies
 slug: "/es/docs/verification/kernel-v0"
 locale: "es"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — metateoría de arranque de Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -27,6 +27,25 @@ Para la arquitectura por capas de tres niveles de reglas, consulte
 de tres núcleos — incluido `kernel_v0` como la tercera
 ranura algorítmica — consulte
 [Arquitectura de tres núcleos](./two-kernel-architecture.md).
+
+## Inicio rápido {#quick-start}
+
+Verifica un lema mínimo de preservación del orden comprobado limpiamente bajo la frontera de confianza del núcleo:
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. El panorama arquitectónico {#1-the-architectural-picture}
 

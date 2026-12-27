@@ -4,7 +4,7 @@ title: "커널 신뢰 경계"
 description: "독립 실행형 verum_proof 이중 검사기(verum-native/1), verum_source_proof 프로세스 외부 경계, 포괄적인 verum_kernel CoreTerm 인프라, 그리고 인증서 리플레이, 솔버 증명 및 감사 레지스트리의 정확한 보장을 설명합니다."
 locale: "ko"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "3038a58a7633c7b3"
+canonicalSha256: "e42abb58ff1d5b4e"
 slug: "/ko/docs/architecture/trusted-kernel"
 ---
 
@@ -37,6 +37,25 @@ Verum은 증명 구성과 증명 검사를 분리합니다. 이 경계는 하나
 [`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs),
 [`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
 [`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
+
+## 빠른 시작 {#quick-start}
+
+외부 공리 없이 검증되는 닫힌 산술 정리를 실행 가능한 `main`과 함께 실행해 봅니다:
+
+```verum
+/// Closed kernel-checked arithmetic claim verified without external axioms.
+theorem zero_left_identity(n: Int)
+    ensures 0 + n == n
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 0 + 99;
+    assert_eq(v, 99);
+    print(f"trusted-kernel zero_left_identity ok: {v}");
+}
+```
 
 ## 커널의 위치 {#where-the-kernel-sits}
 

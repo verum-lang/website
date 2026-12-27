@@ -4,7 +4,7 @@ title: Активные паттерны
 description: Пользовательские паттерны в стиле F# — тотальные, частичные и параметризованные.
 locale: "ru"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/ru/docs/language/active-patterns"
 ---
 
@@ -21,6 +21,28 @@ slug: "/ru/docs/language/active-patterns"
 - Как **использовать** его в ветвях `match`.
 - В чём разница между **тотальными** и **частичными** паттернами.
 - Комбинаторы паттернов (`&`, `|`).
+
+## Быстрый старт {#quick-start}
+
+Запустите уже сейчас тотальный классификатор на основе типа-суммы, чтобы аккуратно моделировать пользовательские представления сопоставления на исполняемом Verum:
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## Первый пример {#a-first-example}
 

@@ -4,7 +4,7 @@ title: Kanıt doğrulamada sağlamlık kapıları
 description: "Verum belgeleri: Kanıt doğrulamada sağlamlık kapıları."
 locale: "tr"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/tr/docs/verification/soundness-gates"
 ---
 
@@ -41,6 +41,31 @@ Her kapıdaki mimari kural aynıdır: **doğrulayıcı, terim düşürdüğünü
 iddia ettiği hedefle yapısal olarak örtüşmedikçe bir kanıt teriminden
 durumu asla ilerletmez**. Sözdizimsel benzerlik, matematiksel özelliğin
 kanıtı değildir; yanlış işleç altındaki ortak biçim eşitlik değildir.
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un sağlamlık ve boş olmama (non-vacuity) kapılarını karşılayan, sözleşme denetimli bir değişken (variant) sınıflandırıcısı çalıştırın:
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## Kapı kataloğu {#catalogue-of-gates}
 

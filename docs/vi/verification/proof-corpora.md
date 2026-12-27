@@ -4,7 +4,7 @@ title: "Kho chứng minh"
 description: "Cách các kho chứng minh quy mô lớn được cấu trúc trên Verum — bố cục, phân tầng, theo dõi trạng thái, CI cổng phát hành."
 locale: "vi"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/vi/docs/verification/proof-corpora"
 ---
 
@@ -20,6 +20,33 @@ Trang này mô tả diện mạo của một kho chứng minh trên Verum: bố 
 cách nó phân tầng các định lý theo mức độ tin cậy, các bản kiểm kê kiểm toán
 được thực thi trong CI, và quy trình công bố giúp mọi giả định tin cậy và chứng
 chỉ luôn phát lại được.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một tệp kho chứng minh phân tầng tối giản chứa một bổ đề cơ sở và một định lý suy diễn được kiểm chứng cùng nhau:
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## Kho chứng minh là gì {#what-a-proof-corpus-is}
 

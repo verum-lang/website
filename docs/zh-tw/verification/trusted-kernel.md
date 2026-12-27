@@ -4,7 +4,7 @@ title: 可信核心
 description: "Verum 文件：可信核心。"
 locale: "zh-tw"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "c6c410d9e8b1c620"
+canonicalSha256: "514b4d7fe1ab9c35"
 slug: "/zh-tw/docs/verification/trusted-kernel"
 ---
 
@@ -27,6 +27,33 @@ Verum 在同一個 crate 中擁有一個小型的證明項檢查器，
 Noesis 中的可重現准入與使用方式。
 
 ---
+
+## 快速開始 {#quick-start}
+
+透過證明義務管線執行一個有界中點引理及對應的可執行函式：
+
+```verum
+/// Minimal checked lemma exercising the kernel-verifiable proof obligation pipeline.
+lemma midpoint_in_bounds(lo: Int, hi: Int)
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures lo + (hi - lo) / 2 >= lo && lo + (hi - lo) / 2 <= hi
+{
+    proof by auto
+}
+
+fn midpoint(lo: Int, hi: Int) -> Int
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures result >= lo && result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    let m = midpoint(10, 30);
+    assert_eq(m, 20);
+    print(f"trusted-kernel midpoint(10, 30) = {m}");
+}
+```
 
 ## 1. 為何採用 LCF，且為何如此精簡 {#1-why-lcf-and-why-so-small}
 

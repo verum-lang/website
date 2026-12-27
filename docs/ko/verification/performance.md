@@ -4,7 +4,7 @@ title: "성능 튜닝"
 description: "Verum 문서: 성능 튜닝."
 locale: "ko"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/ko/docs/verification/performance"
 ---
 
@@ -26,6 +26,26 @@ slug: "/ko/docs/verification/performance"
 :::
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+솔버가 비선형 폭발(blowup) 없이 불변식을 빠르게 증명할 수 있도록 검증에 중요한 검사를 작은 선형 헬퍼 함수로 분리하십시오:
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. 검증 시간이 소모되는 지점 {#1-where-verification-time-goes}
 

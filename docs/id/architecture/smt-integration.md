@@ -4,7 +4,7 @@ title: Integrasi SMT
 description: "Bagaimana verum_smt menerjemahkan kewajiban ke SMT-LIB, merutekan teori ke berbagai adaptor pemecah (solver), menjalankan portofolio, menyinggahkan hasil, dan menegakkan batas kepercayaan pemecah-ke-kernel."
 locale: "id"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0aa62bdd8372e76f"
+canonicalSha256: "e5d620a564d45765"
 slug: "/id/docs/architecture/smt-integration"
 ---
 
@@ -25,6 +25,29 @@ di balik perute kapabilitas melalui trait adaptor `SmtBackend`.
 Kontrak adaptor dengan bagian kompiler lainnya itulah yang menjadi penopang utama,
 bukan satu pemecah eksternal tertentu.
 :::
+
+## Mulai cepat {#quick-start}
+
+Jalankan teorema aritmetika yang dirutekan melalui penerjemah SMT Verum dan diselesaikan secara otomatis bersama kode yang dapat dieksekusi:
+
+```verum
+/// Arithmetic obligation routed through Verum's SMT translator and verified automatically.
+theorem max_ge_both(a: Int, b: Int)
+    ensures (if a >= b { a } else { b }) >= a && (if a >= b { a } else { b }) >= b
+{
+    proof by auto
+}
+
+fn max_int(a: Int, b: Int) -> Int {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    let m = max_int(17, 42);
+    assert_eq(m, 42);
+    print(f"smt-integration max_int(17, 42) = {m}");
+}
+```
 
 ## Arsitektur {#architecture}
 

@@ -4,7 +4,7 @@ title: "Niveaux et profils d’exécution"
 description: "Modes d’exécution (interpréteur vs AOT), niveaux de sûreté CBGR et les six profils d’exécution selon lesquels la stdlib est organisée — avec indication de ce qui est implémenté sur chaque axe."
 locale: "fr"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "fb15b98b6b60910a"
+canonicalSha256: "397d176ebe752b50"
 slug: "/fr/docs/architecture/runtime-tiers"
 ---
 
@@ -21,6 +21,31 @@ souvent confondus ; cette page les maintient séparés.
 
 La suite de la page traite chaque axe tour à tour, puis
 décrit comment ils se combinent.
+
+## Démarrage rapide {#quick-start}
+
+Exécutez le même noyau numérique déterministe au Niveau 0 (`verum run --interp`) et au Niveau 1 (`verum run --aot`) pour confirmer des résultats identiques au bit près d’un niveau d’exécution à l’autre :
+
+```verum
+/// Deterministic workload that produces identical results on Tier 0 (`--interp`) and Tier 1 (`--aot`).
+fn dot_product(xs: &List<Int>, ys: &List<Int>) -> Int {
+    let mut acc = 0;
+    let mut i = 0;
+    while i < xs.len() && i < ys.len() {
+        acc = acc + xs[i] * ys[i];
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let a = [1, 2, 3, 4];
+    let b = [10, 20, 30, 40];
+    let dp = dot_product(&a, &b);
+    assert_eq(dp, 300);
+    print(f"runtime-tiers dot_product = {dp}");
+}
+```
 
 ## Axe 1 — Mode d’exécution {#axis-1-execution-mode}
 

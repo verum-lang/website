@@ -4,13 +4,41 @@ title: "執行環境 (θ+)"
 description: "記憶體、權能、錯誤復原與並行如何在單一執行期結構中統一——依據實作記錄 Verum 執行期的內部架構。"
 locale: "zh-tw"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/zh-tw/docs/architecture/execution-environment"
 ---
 
 # 統一執行環境 (θ+) {#unified-execution-environment-θ}
 
 `core.runtime.env.ExecutionEnv` 保存了一個明確建立之執行環境的記憶體設定、權能繫結、復原狀態與任務識別。`ExecutionEnv.new()` 會建立獨立的根環境。`core.runtime.run` 會以 `&mut ExecutionEnv` 將全新的根環境提供給同步回呼函式。請將借用保留在回呼函式內部。`fork()` 會建立擁有自身識別並連結至父環境 ID 的子環境。
+
+## 快速開始 {#quick-start}
+
+提供一個明確的上下文值並跨越呼叫邊界讀取它，以實際檢視 Verum 的執行環境相依模型：
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## 環境欄位 {#environment-fields}
 

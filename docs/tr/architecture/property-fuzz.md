@@ -4,7 +4,7 @@ title: Özellik Tabanlı Bulanıklaştırma (Property Fuzz)
 description: "Kanonik test seti tohum listesi üzerinde mutasyon tabanlı ve üretken özellik bulanıklaştırması. Her yineleme bir tohum seçer, 1–3 öğelik bir mutasyon zinciri örnekler, bunu uygular ve elde edilen mutantı varsayılan çekirdek kayıt defteri (Yuva A / B / C) üzerinden çalıştırır. Uyuşmazlıklar otomatik olarak en küçük başarısız duruma indirgenir; örnekleme yanlılığı mutasyon başına, tohum başına ve zincir uzunluğu dağılımı kapsam ölçümleriyle gözlemlenebilir."
 locale: "tr"
 canonicalId: "architecture/property-fuzz"
-canonicalSha256: "ce2a212453b5b456"
+canonicalSha256: "2cc10259523cf037"
 slug: "/tr/docs/architecture/property-fuzz"
 ---
 
@@ -14,6 +14,31 @@ slug: "/tr/docs/architecture/property-fuzz"
 > Uyuşmazlıklar inceleme için otomatik olarak en küçük başarısız duruma
 > indirgenir; kapı geçtiğinde kapsam ölçümü örnekleme yanlılığını görünür
 > kılar.
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un özellik testi ve bulanıklaştırma değişmezlerini temsil eden deterministik bir cebirsel involüsyon özelliğini (`reverse(reverse(xs)) == xs`) çalıştırın:
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
 
 ## 1. Bu kapı neden var? {#1-why-this-gate-exists}
 

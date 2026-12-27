@@ -4,7 +4,7 @@ title: Polymorphisme de rangées
 description: "Syntaxe des types enregistrement ouverts, mises à jour fonctionnelles d’enregistrements et limites actuelles du contrôle de types."
 locale: "fr"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/fr/docs/language/row-polymorphism"
 ---
 
@@ -22,6 +22,40 @@ Chaque limite du tableau ci-dessous peut être reproduite directement en exécut
 `verum check` sur l’extrait correspondant de cette page. Lisez le tableau d’état
 avant de vous appuyer sur les types enregistrement ouverts pour la sûreté structurelle.
 :::
+
+## Démarrage rapide {#quick-start}
+
+Utilisez dès aujourd’hui une projection de protocole étroite pour accepter tout enregistrement exposant un champ commun en attendant la maturation des enregistrements ouverts polymorphes par rangées :
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## L’idée {#the-idea}
 

@@ -4,13 +4,32 @@ title: 增量編譯
 description: "編譯快取、失效邊界、並行標準程式庫檢查與效能剖析。"
 locale: "zh-tw"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "d054cb622f53bd4b"
+canonicalSha256: "8eb5fcf6603c4d82"
 slug: "/zh-tw/docs/architecture/incremental-compilation"
 ---
 
 # 增量編譯 {#incremental-compilation}
 
 Verum 在不同編譯階段使用多種快取機制。經剖析的模組、編譯後的指令碼與原生目的檔各有不同的輸入與有效條件；單一快取命中並不代表建置的其餘部分都可以略過。
+
+## 快速開始 {#quick-start}
+
+執行一個決定性的純粹模組，其內容指紋在重複的增量 `verum check` / `verum build` 執行之間保持穩定：
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
 
 ## 快取邊界 {#cache-boundaries}
 

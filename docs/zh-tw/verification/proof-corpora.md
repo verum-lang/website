@@ -4,7 +4,7 @@ title: "證明語料庫"
 description: "大型證明語料庫如何在 Verum 上組織結構 — 目錄配置、分層、狀態追蹤與發布關卡 CI。"
 locale: "zh-tw"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/zh-tw/docs/verification/proof-corpora"
 ---
 
@@ -19,6 +19,33 @@ Verum 的驗證基礎設施——分層的 `@verify(...)` 分派、
 本頁說明 Verum 上的證明語料庫呈現何種樣貌：其 cog 目錄配置、
 依信任層級將定理分層的方式、CI 中強制執行的稽核清單，
 以及讓每項可信假設與憑證皆可重播的發布工作流程。
+
+## 快速開始 {#quick-start}
+
+執行一個包含基礎引理與衍生定理並一起驗證的極簡分層語料庫檔案：
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## 什麼是證明語料庫 {#what-a-proof-corpus-is}
 

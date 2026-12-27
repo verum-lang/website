@@ -4,7 +4,7 @@ title: Diferensial Tiga Kernel
 description: "Gerbang kesepakatan N-arah atas rangkaian kanonik 24-sertifikat: Slot A (proof_checker dua arah + WHNF), Slot B (Normalisation by Evaluation proof_checker_nbe), Slot C (pemverifikasi berbasis manifes kernel_v0). Dua algoritma pemeriksa term dan pembungkus kebijakan pemeriksa langsung dibandingkan sertifikat demi sertifikat; ketidaksepakatan menggagalkan audit."
 locale: "id"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/id/docs/architecture/three-kernel-differential"
 ---
 
@@ -13,6 +13,25 @@ slug: "/id/docs/architecture/three-kernel-differential"
 > Status: gerbang CI penahan beban (*load-bearing*). Rangkaian kanonik 24-sertifikat
 > dijalankan melalui ketiga slot verifikasi terdaftar dalam proses pada
 > setiap rilis; ketidaksepakatan putusan berpasangan akan menggagalkan audit.
+
+## Mulai cepat {#quick-start}
+
+Verifikasi identitas aritmetika distributif yang bersih yang diperiksa secara seragam oleh ketiga kernel diferensial:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. Mengapa gerbang ini ada {#1-why-this-gate-exists}
 

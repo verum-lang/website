@@ -5,7 +5,7 @@ description: "Verum 侧的自举规则描述、其清单，以及审计策略与
 slug: "/zh/docs/verification/kernel-v0"
 locale: "zh"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — Verum 的自举元理论 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -15,6 +15,25 @@ canonicalSha256: "e7fce2c2b8d8a1f3"
 其架构目标是打造一个具有可验证自举链的可执行 Verum 检查器。当前注册表槽位是一个 Rust 包装器：它调用直接检查器，然后检查规则清单和策略。实现自托管还需要额外编写可执行实现并构建编译信任论证。
 
 关于三层规则分级架构，请参阅[可信内核](./trusted-kernel.md)。关于包含 `kernel_v0` 作为第三算法槽位的三内核差分测试，请参阅[三内核架构](./two-kernel-architecture.md)。
+
+## 快速开始 {#quick-start}
+
+验证一个可在内核信任边界下干净完成检查的最小保序引理：
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. 架构图景 {#1-the-architectural-picture}
 

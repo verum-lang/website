@@ -4,7 +4,7 @@ title: 外部證明器驗證
 description: "匯出核心規則結構描述的適用範圍、假設與後端涵蓋範圍。"
 locale: "zh-tw"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "e04be019e496b724"
+canonicalSha256: "b4573fe347d66857"
 slug: "/zh-tw/docs/architecture/external-prover-verification"
 ---
 
@@ -14,6 +14,27 @@ Verum 會匯出一組抽象型別判斷（typing judgment）供外部審查。Le
 可透過套用該判斷的對應建構子，檢查規則的結論是否由其陳述的前提推導而出。例如，函式套用規則會取得「函式具備相依函式型別」以及「其引數具備定義域型別」的證據，並推論出該套用運算的型別為將引數代入綁定變數後的陪定義域。
 
 此結果僅針對匯出檔案中所定義的型別系統。若要證明 Rust 實作確實檢查了這些前提，需要對可執行檢查器建立對應性證明；而將該判斷與 Verum 原始碼關聯起來，亦需為語法剖析與詳述（elaboration）提供正當性證明。[驗證管線](./verification-pipeline.md)
+
+## 快速開始 {#quick-start}
+
+在執行外部證明器稽核測試組之前，先透過 Verum 的 SMT 管線在本機驗證一項健全的單調性命題：
+
+```verum
+/// Sound arithmetic implication that both Verum's SMT pipeline and external checkers agree on.
+theorem nonneg_sum_monotone(x: Int, y: Int)
+    requires x >= 0 && x <= 10000 && y >= 0 && y <= 10000
+    ensures x + y >= x && x + y >= y
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 15;
+    let y = 27;
+    assert(x + y >= x && x + y >= y);
+    print(f"external-prover check ok: {x} + {y} = {x + y}");
+}
+```
 
 ## 規則涵蓋範圍 {#rule-coverage}
 

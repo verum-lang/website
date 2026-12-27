@@ -5,7 +5,7 @@ description: "직접 검증과 NbE 증명 검사, 매니페스트 기반 정책 
 slug: "/ko/docs/verification/two-kernel-architecture"
 locale: "ko"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # 차분 커널 검증 {#differential-kernel-verification}
@@ -15,6 +15,24 @@ Verum의 레지스트리는 동일한 인증서(certificate)에 대해 여러 �
 사용합니다. `kernel_v0` 슬롯은 추가 매니페스트 및 메타이론 정책 검사를 포함하여
 직접 검사기를 감쌉니다. 이러한 구분은 비교를 통해 어떤 종류의 공유 결함을
 드러낼 수 있는지를 결정합니다.
+
+## 빠른 시작 {#quick-start}
+
+Verum의 치환 검사기와 NbE 검사기 모두가 동일하게 검증하는 닫힌 산술 항등식을 확인해 보십시오:
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. 왜 다중 커널인가? {#1-why-multiple-kernels}
 

@@ -4,7 +4,7 @@ title: "Dış Kanıtlayıcı Doğrulaması"
 description: "Dışa aktarılan çekirdek kuralı şemalarının kapsamı, varsayımları ve arka uç kapsama alanı."
 locale: "tr"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "e04be019e496b724"
+canonicalSha256: "b4573fe347d66857"
 slug: "/tr/docs/architecture/external-prover-verification"
 ---
 
@@ -22,6 +22,27 @@ Bu sonuç, dışa aktarılan dosyadaki türleme tanımını ilgilendirir. Rust'�
 kanıtı gerektirir. Yargıyı Verum kaynak koduyla ilişkilendirmek de ayrıştırma
 ve açımlama (elaboration) aşamalarının gerekçelendirilmesini gerektirir.
 [Doğrulama hattı](./verification-pipeline.md)
+
+## Hızlı başlangıç {#quick-start}
+
+Dış kanıtlayıcı denetim demetini çalıştırmadan önce sağlam bir monotonluk iddiasını Verum'un SMT hattı üzerinden yerel olarak doğrulayın:
+
+```verum
+/// Sound arithmetic implication that both Verum's SMT pipeline and external checkers agree on.
+theorem nonneg_sum_monotone(x: Int, y: Int)
+    requires x >= 0 && x <= 10000 && y >= 0 && y <= 10000
+    ensures x + y >= x && x + y >= y
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 15;
+    let y = 27;
+    assert(x + y >= x && x + y >= y);
+    print(f"external-prover check ok: {x} + {y} = {x + y}");
+}
+```
 
 ## Kural kapsama alanı {#rule-coverage}
 

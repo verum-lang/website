@@ -4,7 +4,7 @@ title: OWL 2 Entegrasyonu
 description: "Verum belgeleri: OWL 2 Entegrasyonu."
 locale: "tr"
 canonicalId: "verification/owl2"
-canonicalSha256: "11f7489b038e7370"
+canonicalSha256: "2aebfdf019bebb65"
 slug: "/tr/docs/verification/owl2"
 ---
 
@@ -25,6 +25,37 @@ ile (OWL 2’yi Diakrisis kafesinde `ν=1, τ=intensional` konumuna
 yerleştiren) [MSFS koordinat izdüşümünü](msfs-coord.md) eşleştirir.
 
 ---
+
+## Hızlı başlangıç {#quick-start}
+
+Çalıştırılabilir Verum içinde açık bir TBox alt kümeleme aksiyomu listesi modelleyin ve doğrudan sınıf hiyerarşisi üyeliğini denetleyin:
+
+```verum
+/// Open-world concept subsumption check: every verified subclass relation preserves hierarchy depth.
+type Subsumption is { sub_class: Text, super_class: Text };
+
+fn is_direct_parent(axioms: &List<Subsumption>, child: &Text, parent: &Text) -> Bool {
+    let mut i = 0;
+    while i < axioms.len() {
+        if axioms[i].sub_class == *child && axioms[i].super_class == *parent {
+            return true;
+        }
+        i = i + 1;
+    }
+    false
+}
+
+fn main() {
+    let tbox: List<Subsumption> = [
+        Subsumption { sub_class: "Square", super_class: "Rectangle" },
+        Subsumption { sub_class: "Rectangle", super_class: "Polygon" },
+    ];
+    let c = "Square";
+    let p = "Rectangle";
+    assert(is_direct_parent(&tbox, &c, &p));
+    print("verification-owl2 TBox subsumption Square <= Rectangle verified");
+}
+```
 
 ## 1. Verum’da Neden OWL 2? {#1-why-owl-2-in-verum}
 

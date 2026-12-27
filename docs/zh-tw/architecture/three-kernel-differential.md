@@ -4,13 +4,32 @@ title: "三核心差分驗證"
 description: "針對標準 24 份憑證測試集的 N 路一致性閘門：Slot A（proof_checker 雙向型別檢查 + WHNF）、Slot B（proof_checker_nbe 正規化求值）、Slot C（kernel_v0 清單驅動驗證器）。逐一比對兩種項檢查演算法與直接檢查器原則包裝器的憑證判決；一旦出現歧見即判定稽核失敗。"
 locale: "zh-tw"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/zh-tw/docs/architecture/three-kernel-differential"
 ---
 
 # 三核心差分驗證 {#three-kernel-differential}
 
 > 狀態：承載關鍵責任的 CI 閘門。每次發布皆透過三個已註冊的處理程序內驗證槽（verification slot）執行 24 份憑證的標準測試集；兩兩之間的判決歧見會導致稽核失敗。
+
+## 快速開始 {#quick-start}
+
+驗證一個簡潔的分配律算術恆等式，讓三個差分核心都能一致地完成檢查：
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. 為何設立此閘門 {#1-why-this-gate-exists}
 

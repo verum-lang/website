@@ -5,7 +5,7 @@ description: "Попрохідна атестація розв'язання яд
 slug: "/uk/docs/verification/codegen-attestation"
 locale: "uk"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "e1e06dba32295387"
+canonicalSha256: "19a3d23f01eaab0d"
 ---
 
 # Атестація кодогенерації — верифікована компіляція у стилі CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -29,6 +29,30 @@ canonicalSha256: "e1e06dba32295387"
 
 На цій сторінці задокументовано шість ідентифікаторів проходів, чотири статуси
 атестації, запис `PassAttestation` і схему JSON, а також шлюз аудиту.
+
+## Швидкий старт {#quick-start}
+
+Змоделюйте попрохідний статус атестації, що фіксується на канонічних проходах кодогенерації Verum:
+
+```verum
+/// Model the pass attestation status checked across Verum's canonical codegen passes.
+type AttestationStatus is Verified | Skipped | Deferred | Failed(Text);
+
+type PassRecord is {
+    pass_name: Text,
+    status: AttestationStatus,
+};
+
+fn is_green(rec: &PassRecord) -> Bool {
+    rec.status is AttestationStatus.Verified
+}
+
+fn main() {
+    let rec = PassRecord { pass_name: "vbc_lower", status: AttestationStatus.Verified };
+    assert(is_green(&rec));
+    print(f"codegen-attestation {rec.pass_name}: verified");
+}
+```
 
 ## 1. Шість канонічних проходів кодогенерації {#1-the-six-canonical-codegen-passes}
 

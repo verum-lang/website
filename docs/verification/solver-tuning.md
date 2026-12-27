@@ -34,6 +34,33 @@ rather than vendor-specific backend tables.
 
 ---
 
+## Quick start {#quick-start}
+
+Keep proof goals in decidable linear integer arithmetic (`QF_LIA`) so Z3 discharges them in milliseconds under the default solver budget:
+
+```verum
+/// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
+fn clamp_u16(x: Int) -> Int
+    ensures result >= 0 && result <= 65535
+{
+    if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
+}
+
+theorem clamp_stays_in_range(x: Int)
+    requires x >= 0 && x <= 65535
+    ensures x >= 0 && x <= 65535
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(clamp_u16(-5), 0);
+    assert_eq(clamp_u16(70000), 65535);
+    assert_eq(clamp_u16(443), 443);
+    print(f"solver-tuning clamp_u16(443) = {clamp_u16(443)}");
+}
+```
+
 ## How to read this page
 
 Each subsection covers **one configuration struct** in the

@@ -5,7 +5,7 @@ description: "Altı kod üretimi geçişi için geçiş başına çekirdek kapat
 slug: "/tr/docs/verification/codegen-attestation"
 locale: "tr"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "e1e06dba32295387"
+canonicalSha256: "19a3d23f01eaab0d"
 ---
 
 # Kod üretimi tasdiki — CompCert tarzı doğrulanmış derleme {#codegen-attestation-compcert-style-verified-compilation}
@@ -30,6 +30,30 @@ kapatma durumunu kaydeder.
 
 Bu sayfa altı geçiş tanımlayıcısını, dört tasdik durumunu,
 `PassAttestation` kaydını ve JSON şemasını ve denetim kapısını belgeler.
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un kanonik kod üretimi geçişleri boyunca kaydedilen geçiş başına tasdik durumunu modelleyin:
+
+```verum
+/// Model the pass attestation status checked across Verum's canonical codegen passes.
+type AttestationStatus is Verified | Skipped | Deferred | Failed(Text);
+
+type PassRecord is {
+    pass_name: Text,
+    status: AttestationStatus,
+};
+
+fn is_green(rec: &PassRecord) -> Bool {
+    rec.status is AttestationStatus.Verified
+}
+
+fn main() {
+    let rec = PassRecord { pass_name: "vbc_lower", status: AttestationStatus.Verified };
+    assert(is_green(&rec));
+    print(f"codegen-attestation {rec.pass_name}: verified");
+}
+```
 
 ## 1. Altı kanonik kod üretimi geçişi {#1-the-six-canonical-codegen-passes}
 

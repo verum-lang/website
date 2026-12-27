@@ -4,7 +4,7 @@ title: Niceleyiciler
 description: "forall ve exists — evrensel ve varoluşsal olarak nicelenmiş ifadeler."
 locale: "tr"
 canonicalId: "language/quantifiers"
-canonicalSha256: "80f80db93a2fe696"
+canonicalSha256: "a112f7ea48f5bb48"
 slug: "/tr/docs/language/quantifiers"
 ---
 
@@ -15,6 +15,33 @@ sahiptir; bunlar bir ifadenin beklendiği her yerde kullanılabilir:
 iyileştirmelerin içinde, `ensures` / `requires` yan tümcelerinde, `@verify`
 denetimlerinde ve teorem bildirimlerinde. Bunlar çalışma zamanı ilkelleri
 **değildir**; derleyici onları doğrulayıcı için SMT terimlerine indirger.
+
+## Hızlı başlangıç {#quick-start}
+
+Evrensel olarak nicelenmiş bir tam sayı teoremini sınırlı bir koleksiyon yüklemiyle tek bir çalıştırılabilir modülde birleştirin:
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
 
 ## Üç bağlama biçimi {#the-three-binding-forms}
 

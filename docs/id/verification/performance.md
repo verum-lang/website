@@ -4,7 +4,7 @@ title: "Penyetelan Kinerja"
 description: "Dokumentasi Verum: Penyetelan Kinerja."
 locale: "id"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/id/docs/verification/performance"
 ---
 
@@ -28,6 +28,26 @@ merupakan bagian dari antarmuka CLI yang dikirimkan.
 :::
 
 ---
+
+## Mulai cepat {#quick-start}
+
+Pisahkan pemeriksaan yang kritis terhadap verifikasi menjadi pembantu linear kecil agar penyelesai membuktikan invarian dengan cepat tanpa ledakan non-linear:
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. Ke mana waktu verifikasi pergi {#1-where-verification-time-goes}
 

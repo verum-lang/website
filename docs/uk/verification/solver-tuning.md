@@ -4,7 +4,7 @@ title: Налаштування розв'язувача
 description: Повний довідник із налаштування рушія формальної верифікації Verum — незалежні від розв'язувача бюджети, стратегії, профілі, помодульні перевизначення, параметри підсистем та рецепти робочих процесів.
 locale: "uk"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "bd423fd067080e9d"
+canonicalSha256: "3c26777fe03f4910"
 slug: "/uk/docs/verification/solver-tuning"
 ---
 
@@ -37,6 +37,33 @@ CI, налаштувати усунення кванторів чи інтерп
 | Швидка ітерація під час прототипування | `@verify(runtime)` або `verum verify --mode runtime` | Атрибут / CLI |
 
 ---
+
+## Швидкий старт {#quick-start}
+
+Тримайте цілі доведень у розв'язній лінійній цілочисельній арифметиці (`QF_LIA`), щоб Z3 закривав їх за мілісекунди в межах типового бюджету розв'язувача:
+
+```verum
+/// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
+fn clamp_u16(x: Int) -> Int
+    ensures result >= 0 && result <= 65535
+{
+    if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
+}
+
+theorem clamp_stays_in_range(x: Int)
+    requires x >= 0 && x <= 65535
+    ensures x >= 0 && x <= 65535
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(clamp_u16(-5), 0);
+    assert_eq(clamp_u16(70000), 65535);
+    assert_eq(clamp_u16(443), 443);
+    print(f"solver-tuning clamp_u16(443) = {clamp_u16(443)}");
+}
+```
 
 ## Як читати цю сторінку {#how-to-read-this-page}
 

@@ -4,7 +4,7 @@ sidebar_position: 18
 description: "Klassifizieren Sie Top-Level-Axiome, -Theoreme, -Lemmata und -Korollare nach der Form ihres Beweiskörpers mit verum audit --proof-honesty."
 locale: "de"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "4033c33567865721"
+canonicalSha256: "5e9eb66379b7ba0e"
 slug: "/de/docs/verification/proof-honesty"
 ---
 
@@ -82,6 +82,33 @@ verum audit --proof-honesty --format json > honesty.json
 Nutzen Sie das Ergebnis zur Auswahl von Deklarationen für die Inspektion. Führen Sie
 die eigentliche Beweiszertifizierung separat aus; dieser Befehl übernimmt sie nicht
 implizit.
+
+### Ausführbarer substanzieller Vertrag {#runnable-substantive-contract}
+
+Formulieren Sie nicht-triviale Nachbedingungen, die die Ausgabe an die Eingabe knüpfen, damit die Beweisaufrichtigkeitsprüfung das Theorem ohne Tautologie-Diagnosen akzeptiert:
+
+```verum
+/// Substantive (non-vacuous) postcondition: ties output directly to input without tautology.
+fn double_bounded(n: Int) -> Int
+    requires n >= 0 && n <= 1_000_000
+    ensures result == n + n && result >= n
+{
+    n + n
+}
+
+theorem double_monotonic(a: Int, b: Int)
+    requires a >= 0 && b >= a && b <= 1_000_000
+    ensures b + b >= a + a
+{
+    proof by auto
+}
+
+fn main() {
+    let d = double_bounded(21);
+    assert_eq(d, 42);
+    print(f"proof-honesty verified: double(21) = {d}");
+}
+```
 
 ## Klassifizierungssemantik {#classification-semantics}
 

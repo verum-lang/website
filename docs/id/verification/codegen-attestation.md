@@ -5,7 +5,7 @@ description: "Atestasi pelunasan kernel per-lintasan untuk enam lintasan codegen
 slug: "/id/docs/verification/codegen-attestation"
 locale: "id"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "e1e06dba32295387"
+canonicalSha256: "19a3d23f01eaab0d"
 ---
 
 # Atestasi codegen — kompilasi terverifikasi bergaya CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -29,6 +29,30 @@ atau bukti yang dilunasi kernel.
 
 Halaman ini mendokumentasikan enam pengidentifikasi lintasan, empat status
 atestasi, rekaman `PassAttestation` dan skema JSON, serta gerbang audit.
+
+## Mulai cepat {#quick-start}
+
+Modelkan status atestasi per-lintasan yang dicatat di seluruh lintasan codegen kanonik Verum:
+
+```verum
+/// Model the pass attestation status checked across Verum's canonical codegen passes.
+type AttestationStatus is Verified | Skipped | Deferred | Failed(Text);
+
+type PassRecord is {
+    pass_name: Text,
+    status: AttestationStatus,
+};
+
+fn is_green(rec: &PassRecord) -> Bool {
+    rec.status is AttestationStatus.Verified
+}
+
+fn main() {
+    let rec = PassRecord { pass_name: "vbc_lower", status: AttestationStatus.Verified };
+    assert(is_green(&rec));
+    print(f"codegen-attestation {rec.pass_name}: verified");
+}
+```
 
 ## 1. Enam lintasan codegen kanonik {#1-the-six-canonical-codegen-passes}
 

@@ -4,7 +4,7 @@ title: "基于属性的模糊测试"
 description: "针对规范测试集种子列表的基于变异与生成式的属性模糊测试。每次迭代选取一个种子，采样 1–3 个元素的变异链并应用，然后通过默认内核注册表（Slot A / B / C）运行变异体。出现分歧时会自动缩减至最小失败用例；并通过按变异、按种子以及链长分布的覆盖率插桩来暴露采样偏差。"
 locale: "zh"
 canonicalId: "architecture/property-fuzz"
-canonicalSha256: "ce2a212453b5b456"
+canonicalSha256: "2cc10259523cf037"
 slug: "/zh/docs/architecture/property-fuzz"
 ---
 
@@ -13,6 +13,31 @@ slug: "/zh/docs/architecture/property-fuzz"
 > 状态：承重型 CI 门禁。每次发布执行 500 次模糊测试迭代。
 > 出现分歧时会自动缩减至最小失败用例以便分诊；
 > 当门禁通过时，覆盖率插桩会暴露采样偏差。
+
+## 快速上手 {#quick-start}
+
+运行一个确定性的代数对合性质（`reverse(reverse(xs)) == xs`），它代表了 Verum 的属性测试与模糊测试不变量：
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
 
 ## 1. 为何设置此门禁 {#1-why-this-gate-exists}
 

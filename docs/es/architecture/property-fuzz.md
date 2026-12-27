@@ -4,7 +4,7 @@ title: Fuzzing basado en propiedades
 description: "Fuzzing de propiedades basado en mutaciones y generativo sobre el repertorio de semillas de la batería canónica. Cada iteración elige una semilla, muestrea una cadena de 1 a 3 mutaciones, la aplica y ejecuta el mutante a través del registro de núcleos predeterminado (Ranura A / B / C). Las discrepancias se reducen automáticamente a un caso mínimo de fallo; el sesgo de muestreo es observable mediante instrumentación de cobertura por mutación, por semilla y por distribución de longitudes de cadena."
 locale: "es"
 canonicalId: "architecture/property-fuzz"
-canonicalSha256: "ce2a212453b5b456"
+canonicalSha256: "2cc10259523cf037"
 slug: "/es/docs/architecture/property-fuzz"
 ---
 
@@ -14,6 +14,31 @@ slug: "/es/docs/architecture/property-fuzz"
 > lanzamiento. Las discrepancias se reducen automáticamente a un caso mínimo
 > de fallo para su triaje; la instrumentación de cobertura expone el sesgo
 > de muestreo cuando la compuerta pasa.
+
+## Inicio rápido {#quick-start}
+
+Ejecute una propiedad algebraica determinista de involución (`reverse(reverse(xs)) == xs`) representativa de los invariantes de pruebas basadas en propiedades y fuzzing de Verum:
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
 
 ## 1. Por qué existe esta compuerta {#1-why-this-gate-exists}
 

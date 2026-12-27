@@ -4,7 +4,7 @@ title: 模块系统
 description: 加载器、注册表、ID 分配器、关键字规则与方法解析如何在 Verum 编译过程中协同工作。
 locale: "zh"
 canonicalId: "architecture/module-system"
-canonicalSha256: "ee99ca772da501e1"
+canonicalSha256: "f628c4bfed65506e"
 slug: "/zh/docs/architecture/module-system"
 ---
 
@@ -17,6 +17,39 @@ slug: "/zh/docs/architecture/module-system"
 3. **每次编译对应唯一的 `ModuleRegistry`。** 注册表可以有多个*视图*（通过 `Shared<RwLock<…>>` 句柄），但其背后的状态必须是唯一的权威记录。
 
 违反其中任何一条都会产生同一类症状：`Conflicting export: 'X' already exported from ModuleId(Y)` 警告，即同一个名称和同一个源文件在不同的 ID 下出现了两次。
+
+## 快速开始 {#quick-start}
+
+显式挂载 `core.collections.map.Map`，并运行一个通过 Verum 规范模块注册表解析的自包含词频统计器：
+
+```verum
+/// Explicit `mount` resolution against `core/` without hidden wildcard imports.
+mount core.collections.map.Map;
+
+fn count_words(words: &List<Text>) -> Map<Text, Int> {
+    let mut counts: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < words.len() {
+        let w = &words[i];
+        let prev: Int = match counts.get(w) {
+            Maybe.Some(n) => *n,
+            Maybe.None => 0,
+        };
+        let next: Int = prev + 1;
+        counts.insert(w.clone(), next);
+        i = i + 1;
+    }
+    counts
+}
+
+fn main() {
+    let words: List<Text> = ["cog", "mount", "cog"];
+    let counts = count_words(&words);
+    let key = "cog";
+    assert_eq(*counts.get(&key).unwrap(), 2);
+    print(f"module-system count(cog) = {*counts.get(&key).unwrap()}");
+}
+```
 
 ## 三个子系统 {#the-three-subsystems}
 

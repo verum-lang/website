@@ -4,7 +4,7 @@ title: "知識システム検証プロファイル"
 description: "Noesis および理論・仮定・検証証拠を管理するその他のシステム向けの、再現可能な証明項プロファイルと明示的な統合コントラクト。"
 locale: "ja"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/ja/docs/verification/knowledge-systems"
 ---
 
@@ -15,6 +15,30 @@ slug: "/ja/docs/verification/knowledge-systems"
 このページでは、狭く再現可能な Verum プロファイルと、それを Noesis で使用するためのインターフェース要件を定義します。
 ポータブルなネイティブチェッカーおよびスコープ付きソースエラボレータが利用可能です。
 Noesis は制限付きワーカーを通じてこれらを統合し、保存された成功フラグが正確な成果物の証明リプレイに取って代わることは決してありません。
+
+## クイックスタート {#quick-start}
+
+閉じた証明項の文を検証する際に返される、構造化された `Accepted` / `Rejected` レポートをモデル化します：
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## 最小証明項プロファイル {#the-minimal-proof-term-profile}
 

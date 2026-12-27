@@ -5,7 +5,7 @@ description: "Memeriksa jejak semesta yang dideklarasikan dan sampel refleksi hi
 slug: "/id/docs/verification/reflection-tower"
 locale: "id"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # Menara refleksi {#reflection-tower}
@@ -32,6 +32,29 @@ mengungkapkan penyimpangan metadata, pelanggaran batas atas jejak
 Ia tidak dapat menetapkan teorema universal dari himpunan indeks hingga,
 mengubah sitasi bibliografi menjadi bukti, atau menghindari teorema
 ketidaklengkapan Gödel.
+
+## Mulai cepat {#quick-start}
+
+Modelkan penelusuran stabilitas titik tetap terbatas yang dilacak di seluruh tahap menara refleksi:
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## Pemanggilan perintah {#command-invocation}
 

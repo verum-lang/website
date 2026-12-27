@@ -4,13 +4,34 @@ title: CLI 워크플로
 description: "Verum 계약을 검사하고, 실패한 증명을 진단하며, CI에서 JSON 보고서를 안전하게 활용하는 방법을 설명합니다."
 locale: "ko"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "9918402b6e0c731b"
+canonicalSha256: "92ea9c0eb30b62fd"
 slug: "/ko/docs/verification/cli-workflow"
 ---
 
 # CLI 워크플로 {#cli-workflow}
 
 구문 오류와 타입 오류를 잡으려면 `verum check`부터 시작하십시오. 계약 자체를 검증하려면 `verum verify`를 사용합니다. [실전 예제](#4-typical-invocations)에서는 유효한 사후 조건, 깨진 사후 조건, 0으로 나누기 사례를 동일한 CLI로 순서대로 추적합니다.
+
+## 빠른 시작 {#quick-start}
+
+이 자체 완결형 모듈을 저장하여 `verum check`, `verum verify`, `verum run --interp`를 순서대로 테스트해 보십시오:
+
+```verum
+/// End-to-end target for `verum check`, `verum verify`, and `verum run --interp`.
+type Ratio is Int{>= 0 && <= 100};
+
+fn complement(r: Ratio) -> Int
+    ensures result >= 0 && result <= 100 && result + r == 100
+{
+    100 - r
+}
+
+fn main() {
+    let c = complement(35);
+    assert_eq(c, 65);
+    print(f"cli-workflow verified complement(35) = {c}");
+}
+```
 
 ## 1. 명령어 개요 {#1-command-overview}
 

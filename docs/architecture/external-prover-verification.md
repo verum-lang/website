@@ -18,6 +18,27 @@ that Rust checks those premises requires a correspondence proof for the
 executable checker. Relating the judgment to Verum source also requires a
 justification of parsing and elaboration. [Verification pipeline](./verification-pipeline.md)
 
+## Quick start {#quick-start}
+
+Verify a sound monotonicity claim locally through Verum's SMT pipeline before running the external-prover audit battery:
+
+```verum
+/// Sound arithmetic implication that both Verum's SMT pipeline and external checkers agree on.
+theorem nonneg_sum_monotone(x: Int, y: Int)
+    requires x >= 0 && x <= 10000 && y >= 0 && y <= 10000
+    ensures x + y >= x && x + y >= y
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 15;
+    let y = 27;
+    assert(x + y >= x && x + y >= y);
+    print(f"external-prover check ok: {x} + {y} = {x + y}");
+}
+```
+
 ## Rule coverage
 
 The Rust rule registry and the Verum inventory at

@@ -4,7 +4,7 @@ title: コード生成
 description: "Verum ドキュメント: コード生成。"
 locale: "ja"
 canonicalId: "architecture/codegen"
-canonicalSha256: "e1c0bd25612d8089"
+canonicalSha256: "9d0885da6e685d86"
 slug: "/ja/docs/architecture/codegen"
 ---
 
@@ -16,6 +16,29 @@ Verum の 2 つの **本番実行ティア** は、Tier 0 VBC インタプリタ
 実験的な JIT モード（LLVM `ExecutionEngine` 経由の `CompilationMode::Jit`
 および MLIR `ExecutionEngine` 経由の `CompilationMode::MlirJit`）はインタラクティブな開発やホットリロードのために存在し、
 本番用の実行可能ファイルを出荷するためのものではありません。
+
+## クイックスタート {#quick-start}
+
+VBC から Tier 0 インタプリタおよび Tier 1 LLVM バックエンドの両方へ同一にローワリングされる純粋な数値ループを実行します：
+
+```verum
+/// Pure numeric kernel lowered identically from VBC to Tier 0 interpreter and Tier 1 LLVM IR.
+fn horner(coeffs: &List<Int>, x: Int) -> Int {
+    let mut acc = 0;
+    for c in coeffs {
+        acc = acc * x + *c;
+    }
+    acc
+}
+
+fn main() {
+    // 2*x^2 + 3*x + 5 at x = 4 => 32 + 12 + 5 = 49
+    let coeffs = [2, 3, 5];
+    let y = horner(&coeffs, 4);
+    assert_eq(y, 49);
+    print(f"codegen horner(4) = {y}");
+}
+```
 
 ## LLVM バックエンド {#llvm-backend}
 

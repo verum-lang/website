@@ -4,7 +4,7 @@ title: Polimorfisme Baris
 description: "Sintaks tipe rekaman terbuka, pembaruan rekaman fungsional, dan keterbatasan pemeriksaan tipe saat ini."
 locale: "id"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/id/docs/language/row-polymorphism"
 ---
 
@@ -22,6 +22,40 @@ Setiap keterbatasan dalam tabel di bawah ini dapat direproduksi secara langsung 
 `verum check` pada cuplikan terkait di halaman ini. Baca tabel status
 sebelum mengandalkan tipe rekaman terbuka untuk keamanan struktural.
 :::
+
+## Mulai cepat {#quick-start}
+
+Gunakan proyeksi protokol sempit saat ini untuk menerima rekaman apa pun yang memaparkan bidang bersama sementara rekaman terbuka polimorfik baris terus dimatangkan:
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## Gagasan dasar {#the-idea}
 

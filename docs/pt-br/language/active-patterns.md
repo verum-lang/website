@@ -4,7 +4,7 @@ title: Padrões Ativos
 description: "Padrões definidos pelo usuário no estilo F# — totais, parciais e parametrizados."
 locale: "pt-br"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/pt-br/docs/language/active-patterns"
 ---
 
@@ -18,6 +18,28 @@ Esta página documenta:
 - Como **usar** um padrão ativo em ramos de `match`.
 - A diferença entre padrões **totais** e **parciais**.
 - Combinadores de padrões (`&`, `|`).
+
+## Início rápido {#quick-start}
+
+Execute hoje um classificador total com tipo soma para modelar visões de padrão personalizadas de forma limpa em Verum executável:
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## Um primeiro exemplo {#a-first-example}
 

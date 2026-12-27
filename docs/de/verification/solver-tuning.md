@@ -4,7 +4,7 @@ title: Solver-Tuning
 description: "Vollständige Referenz zum Tuning der formalen Verifikations-Engine von Verum — solver-agnostische Budgets, Strategien, Profile, modulbezogene Überschreibungen, Subsystem-Parameter und Arbeitsablauf-Rezepte."
 locale: "de"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "bd423fd067080e9d"
+canonicalSha256: "3c26777fe03f4910"
 slug: "/de/docs/verification/solver-tuning"
 ---
 
@@ -38,6 +38,33 @@ Steuerelemente statt anbieterspezifischer Backend-Tabellen offen.
 | Schnelle Iteration während des Prototypings | `@verify(runtime)` oder `verum verify --mode runtime` | Attribut / CLI |
 
 ---
+
+## Schnellstart {#quick-start}
+
+Halten Sie Beweisziele in entscheidbarer linearer Ganzzahlarithmetik (`QF_LIA`), damit Z3 sie unter dem Standard-Solver-Budget in Millisekunden entlädt:
+
+```verum
+/// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
+fn clamp_u16(x: Int) -> Int
+    ensures result >= 0 && result <= 65535
+{
+    if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
+}
+
+theorem clamp_stays_in_range(x: Int)
+    requires x >= 0 && x <= 65535
+    ensures x >= 0 && x <= 65535
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(clamp_u16(-5), 0);
+    assert_eq(clamp_u16(70000), 65535);
+    assert_eq(clamp_u16(443), 443);
+    print(f"solver-tuning clamp_u16(443) = {clamp_u16(443)}");
+}
+```
 
 ## Aufbau dieser Seite {#how-to-read-this-page}
 

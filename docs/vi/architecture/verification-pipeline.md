@@ -4,7 +4,7 @@ title: "Quy trình kiểm chứng"
 description: "Hệ thống con kiểm chứng SMT — VCGen, định tuyến, portfolio, trích xuất chứng minh và ranh giới phát lại, bộ nhớ đệm, cùng các API kiểm tra nhân tin cậy."
 locale: "vi"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "4d1275285d1ade5a"
+canonicalSha256: "ad9adf5195814a3d"
 slug: "/vi/docs/architecture/verification-pipeline"
 ---
 
@@ -29,6 +29,33 @@ Kết quả từ cả hai giai đoạn được đưa vào sinh mã VBC ở Giai
 các gợi ý nâng tầng (tier-promotion) và loại bỏ kiểm tra biên. Để xem mô hình
 hướng người dùng, hãy xem **[Kiểm chứng tiệm tiến](/vi/docs/verification/gradual-verification)**;
 để xem chính sách chọn bộ giải, hãy xem **[Định tuyến SMT](/vi/docs/verification/smt-routing)**.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một mô-đun đơn lẻ thực hành thu thập nghĩa vụ, mã hóa SMT và giải tỏa định lý từ đầu đến cuối:
+
+```verum
+/// Single-file target exercising obligation collection, SMT encoding, and proof checking.
+fn safe_sub_clamped(a: Int, b: Int) -> Int
+    requires a >= 0 && b >= 0 && a <= 1_000_000 && b <= 1_000_000
+    ensures result >= 0 && result <= a
+{
+    if a >= b { a - b } else { 0 }
+}
+
+theorem sub_clamped_zero_right(a: Int)
+    requires a >= 0 && a <= 1_000_000
+    ensures a - 0 == a
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(safe_sub_clamped(10, 3), 7);
+    assert_eq(safe_sub_clamped(3, 10), 0);
+    print(f"verification-pipeline safe_sub_clamped(10, 3) = {safe_sub_clamped(10, 3)}");
+}
+```
 
 ## Tổng quan các giai đoạn con {#sub-phase-overview}
 

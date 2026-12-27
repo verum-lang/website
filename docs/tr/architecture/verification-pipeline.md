@@ -4,7 +4,7 @@ title: Doğrulama Hattı
 description: SMT doğrulama alt sistemi — VCGen, yönlendirme, portföy, kanıt çıkarma ve yeniden oynatma sınırı, önbellekleme ve güvenilir çekirdek denetim API'leri.
 locale: "tr"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "4d1275285d1ade5a"
+canonicalSha256: "ad9adf5195814a3d"
 slug: "/tr/docs/architecture/verification-pipeline"
 ---
 
@@ -34,6 +34,33 @@ ipuçları olarak Aşama 5 VBC kod üretimine akar. Kullanıcıya dönük model
 için **[Kademeli doğrulama](/tr/docs/verification/gradual-verification)**
 sayfasına; çözücü seçimi politikası için **[SMT yönlendirmesi](/tr/docs/verification/smt-routing)**
 sayfasına bakın.
+
+## Hızlı başlangıç {#quick-start}
+
+Yükümlülük toplama, SMT kodlaması ve teorem kapatma adımlarını uçtan uca çalıştıran tek bir modülü çalıştırın:
+
+```verum
+/// Single-file target exercising obligation collection, SMT encoding, and proof checking.
+fn safe_sub_clamped(a: Int, b: Int) -> Int
+    requires a >= 0 && b >= 0 && a <= 1_000_000 && b <= 1_000_000
+    ensures result >= 0 && result <= a
+{
+    if a >= b { a - b } else { 0 }
+}
+
+theorem sub_clamped_zero_right(a: Int)
+    requires a >= 0 && a <= 1_000_000
+    ensures a - 0 == a
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(safe_sub_clamped(10, 3), 7);
+    assert_eq(safe_sub_clamped(3, 10), 0);
+    print(f"verification-pipeline safe_sub_clamped(10, 3) = {safe_sub_clamped(10, 3)}");
+}
+```
 
 ## Alt aşamalara genel bakış {#sub-phase-overview}
 

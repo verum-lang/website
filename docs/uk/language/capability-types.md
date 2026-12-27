@@ -4,7 +4,7 @@ title: "Типи повноважень"
 description: "Типобезпечне звуження повноважень за допомогою T with [Read, Write, ...]."
 locale: "uk"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/uk/docs/language/capability-types"
 ---
 
@@ -21,6 +21,34 @@ Verum має два взаємодоповнювальні механізми в
 будь-якого виклику. `Database with [Read]` **не може** викликати
 `.write(...)` — не через перевірку під час виконання, а тому, що
 розділення методів відмовляється знаходити цей символ.
+
+## Швидкий старт {#quick-start}
+
+Виражайте явну межу повноважень уже сьогодні за допомогою `context`, `using [...]` та `provide`:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## Порівняння трьох рівнів повноважень {#three-capability-layers-compared}
 

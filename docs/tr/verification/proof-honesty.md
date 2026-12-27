@@ -4,7 +4,7 @@ sidebar_position: 18
 description: "verum audit --proof-honesty ile üst düzey aksiyomları, teoremleri, lemmaları ve sonuçları kanıt gövdesi biçimine göre sınıflandırın."
 locale: "tr"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "4033c33567865721"
+canonicalSha256: "5e9eb66379b7ba0e"
 slug: "/tr/docs/verification/proof-honesty"
 ---
 
@@ -82,6 +82,33 @@ verum audit --proof-honesty --format json > honesty.json
 Sonucu inceleme için bildirim seçmek amacıyla kullanın. Gerçek kanıt
 sertifikasyonunu ayrı olarak çalıştırın; bu komut bunu örtük olarak
 gerçekleştirmez.
+
+### Çalıştırılabilir özlü sözleşme {#runnable-substantive-contract}
+
+Kanıt dürüstlüğü denetleyicisinin teoremi totoloji tanılaması olmadan kabul etmesi için çıktıyı girdiyle ilişkilendiren boş olmayan (non-vacuous) sonkoşullar yazın:
+
+```verum
+/// Substantive (non-vacuous) postcondition: ties output directly to input without tautology.
+fn double_bounded(n: Int) -> Int
+    requires n >= 0 && n <= 1_000_000
+    ensures result == n + n && result >= n
+{
+    n + n
+}
+
+theorem double_monotonic(a: Int, b: Int)
+    requires a >= 0 && b >= a && b <= 1_000_000
+    ensures b + b >= a + a
+{
+    proof by auto
+}
+
+fn main() {
+    let d = double_bounded(21);
+    assert_eq(d, 42);
+    print(f"proof-honesty verified: double(21) = {d}");
+}
+```
 
 ## Sınıflandırma anlambilimi {#classification-semantics}
 

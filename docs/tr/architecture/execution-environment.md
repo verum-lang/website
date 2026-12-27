@@ -4,7 +4,7 @@ title: Yürütme Ortamı (θ+)
 description: "Bellek, yetenekler, hata kurtarma ve eşzamanlılığın tek bir çalışma zamanı yapısında nasıl birleştiği — Verum çalışma zamanının gerçeklenime göre belgelenmiş iç yapısı."
 locale: "tr"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/tr/docs/architecture/execution-environment"
 ---
 
@@ -16,6 +16,34 @@ görev kimliğini tutar. `ExecutionEnv.new()` tek başına bir kök oluşturur.
 `core.runtime.run`, eşzamanlı bir geri çağrıya `&mut ExecutionEnv` olarak
 taze bir kök sağlar. Ödünç almayı geri çağrının içinde tutun. `fork()`,
 kendi kimliğine ve üst kimliğe bağlantıya sahip bir alt ortam oluşturur.
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un yürütme ortamı bağımlılık modelini iş başında görmek için açık bir bağlam değeri sağlayın ve bunu bir çağrı sınırı boyunca okuyun:
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## Ortam alanları {#environment-fields}
 

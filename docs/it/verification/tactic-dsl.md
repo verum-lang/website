@@ -4,7 +4,7 @@ title: "DSL delle tattiche"
 description: "Documentazione di Verum: DSL delle tattiche."
 locale: "it"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a35a5634bcca1431"
+canonicalSha256: "a5f2a62efbc4f1db"
 slug: "/it/docs/verification/tactic-dsl"
 ---
 
@@ -79,6 +79,30 @@ scaricare gli obblighi end-to-end.
 :::
 
 ---
+
+### Esempio di tattica eseguibile {#runnable-tactic-example}
+
+Esegui un file autonomo il cui teorema viene chiuso dalla tattica integrata `auto` insieme a una funzione `main` eseguibile:
+
+```verum
+/// A theorem closed by the built-in `auto` tactic alongside an executable check.
+theorem sum_triangle_bound(a: Int, b: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000
+    ensures a + b >= a && a + b >= b
+{
+    proof by auto
+}
+
+fn bounded_add(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let s = bounded_add(120, 80);
+    assert_eq(s, 200);
+    print(f"tactic-dsl verified sum: {s}");
+}
+```
 
 ## 1. Il modello di esecuzione {#1-the-execution-model}
 

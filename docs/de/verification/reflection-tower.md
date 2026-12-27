@@ -5,7 +5,7 @@ description: "Deklarierte Universen-Footprints und endliche Reflexionsstichprobe
 slug: "/de/docs/verification/reflection-tower"
 locale: "de"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # Reflexionsturm {#reflection-tower}
@@ -31,6 +31,29 @@ Metadaten-Drift, Verletzungen der Footprint-Obergrenze und Regressionen in
 abgetasteten skalaren Berechnungen auf. Er kann aus einer endlichen Indexmenge
 kein universelles Theorem belegen, ein Literaturzitat nicht in einen Beweis
 verwandeln und Gödels Unvollständigkeitssätze nicht umgehen.
+
+## Schnellstart {#quick-start}
+
+Modellieren Sie den begrenzten Fixpunkt-Stabilitätsdurchlauf, der über die Stufen des Reflexionsturms hinweg verfolgt wird:
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## Befehlsaufruf {#command-invocation}
 

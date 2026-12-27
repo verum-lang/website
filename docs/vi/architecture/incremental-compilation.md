@@ -4,7 +4,7 @@ title: "Biên dịch tăng dần"
 description: "Bộ nhớ đệm biên dịch, ranh giới vô hiệu hóa, kiểm tra thư viện chuẩn song song và phân tích hiệu năng."
 locale: "vi"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "d054cb622f53bd4b"
+canonicalSha256: "8eb5fcf6603c4d82"
 slug: "/vi/docs/architecture/incremental-compilation"
 ---
 
@@ -14,6 +14,25 @@ Verum sử dụng nhiều bộ nhớ đệm khác nhau ở các giai đoạn bi�
 Một mô-đun đã phân tích cú pháp, một tập lệnh đã biên dịch và một tệp đối
 tượng gốc có các đầu vào và điều kiện hợp lệ khác nhau. Việc trúng đệm ở một
 bộ nhớ đệm không chứng minh rằng phần còn lại của bản dựng có thể được bỏ qua.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một mô-đun thuần túy tất định có dấu vân tay nội dung giữ nguyên ổn định qua các lần chạy `verum check` / `verum build` tăng dần lặp lại:
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
 
 ## Ranh giới bộ nhớ đệm {#cache-boundaries}
 

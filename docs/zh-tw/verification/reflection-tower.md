@@ -5,7 +5,7 @@ description: "使用 verum audit --reflection-tower 檢視已宣告的宇宙足�
 slug: "/zh-tw/docs/verification/reflection-tower"
 locale: "zh-tw"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # 反射塔 {#reflection-tower}
@@ -17,6 +17,29 @@ canonicalSha256: "42b710aaebab3806"
 :::
 
 這項區別決定了該報告的用途。它可以揭露中繼資料漂移（drift）、足跡上限違規，以及取樣純量計算中的迴歸。但它無法從有限的索引集合建立普遍定理、將引用文獻轉化為證明，或是繞過哥德爾不完備定理（Gödel's incompleteness theorems）。
+
+## 快速開始 {#quick-start}
+
+對反射塔各階段所追蹤的有界不動點穩定性遍歷（stability walk）進行建模：
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## 指令呼叫 {#command-invocation}
 

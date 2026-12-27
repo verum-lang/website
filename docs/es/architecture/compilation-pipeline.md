@@ -4,7 +4,7 @@ title: Canalización de compilación
 description: "Fases de extremo a extremo del compilador VBC-first de Verum: análisis sintáctico directo a AST, registro de meta, verificación, análisis semántico, reducción a VBC, monomorfización, ejecución y enlazado."
 locale: "es"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/es/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,25 @@ El compilador tiene una **arquitectura VBC-first**: todo programa se reduce
 a bytecode VBC (Verum Bytecode), y el VBC se interpreta (Nivel 0) o se compila
 a código nativo mediante LLVM (Nivel 1). La orquestación reside en
 `verum_compiler::pipeline::CompilationPipeline`.
+
+## Inicio rápido {#quick-start}
+
+Compila y ejecuta un módulo de un solo archivo con un tipo de refinamiento para que todas las etapas de la canalización —análisis sintáctico, resolución, comprobación de tipos, verificación, reducción a VBC y ejecución— se ejecuten de extremo a extremo:
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## Depuración por fase {#debugging-by-phase}
 

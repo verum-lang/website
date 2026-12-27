@@ -14,6 +14,30 @@ The portable native checker and the scoped source elaborator are available.
 Noesis integrates them through bounded workers; stored success flags never
 replace replay of the exact artifact.
 
+## Quick start {#quick-start}
+
+Model the structured `Accepted` / `Rejected` report returned when validating a closed proof-term statement:
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
+
 ## The minimal proof-term profile
 
 The input is a closed `.vproof` JSON certificate containing `term` and

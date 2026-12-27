@@ -4,7 +4,7 @@ title: "Verifikationsprofil für Wissenssysteme"
 description: "Ein reproduzierbares Beweisterm-Profil und ein expliziter Integrationsvertrag für Noesis und andere Systeme, die Theorien, Annahmen und Verifikationsnachweise verwalten."
 locale: "de"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/de/docs/verification/knowledge-systems"
 ---
 
@@ -17,6 +17,30 @@ Verum-Profil sowie die Schnittstellenanforderungen für den Einsatz in Noesis.
 Der portable native Prüfer und der bereichsgebundene (scoped) Quell-Elaborator stehen bereit.
 Noesis bindet sie über begrenzte Worker ein; gespeicherte Erfolgsflags ersetzen
 niemals das Replay des exakten Artefakts.
+
+## Schnellstart {#quick-start}
+
+Modellieren Sie den strukturierten Bericht `Accepted` / `Rejected`, der bei der Validierung einer geschlossenen Beweisterm-Aussage zurückgegeben wird:
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## Das minimale Beweisterm-Profil {#the-minimal-proof-term-profile}
 

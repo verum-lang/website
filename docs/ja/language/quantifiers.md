@@ -4,13 +4,40 @@ title: 量化子
 description: "forall と exists — 全称量化式および存在量化式。"
 locale: "ja"
 canonicalId: "language/quantifiers"
-canonicalSha256: "80f80db93a2fe696"
+canonicalSha256: "a112f7ea48f5bb48"
 slug: "/ja/docs/language/quantifiers"
 ---
 
 # 量化子 {#quantifiers}
 
 Verum は**第一級の量化子式（first-class quantifier expressions）**として `forall` と `exists` を備えており、式が期待されるあらゆる場所（篩型、 `ensures` / `requires` 句、 `@verify` チェック、定理文の中など）で使用できます。これらはランタイムプリミティブでは**なく**、コンパイラによって検証器向けの SMT 項へとローワリングされます。
+
+## クイックスタート {#quick-start}
+
+全称量化された整数の定理と有界なコレクション述語を、1 つの実行可能なモジュールに組み合わせてみましょう。
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
 
 ## 3つの束縛形式 {#the-three-binding-forms}
 

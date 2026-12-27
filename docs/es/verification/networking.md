@@ -4,7 +4,7 @@ title: "Redes con tipos de refinamiento — V1–V10"
 description: "Cómo la pila warp de TLS 1.3 + QUIC + X.509 descarga diez obligaciones de verificación a través de la capa SMT."
 locale: "es"
 canonicalId: "verification/networking"
-canonicalSha256: "c7c9afbb8f281129"
+canonicalSha256: "8d45061e79befae8"
 slug: "/es/docs/verification/networking"
 ---
 
@@ -25,6 +25,32 @@ contabilidad antiamplificación, monotonicidad estricta de secuencia AEAD, lími
 de parámetros de transporte y validación de cadenas X.509. La matriz siguiente
 nombra cada obligación y enlaza su archivo de teorema en
 `vcs/specs/L2-standard/`.
+
+## Inicio rápido {#quick-start}
+
+Ejecuta una comprobación acotada de antiamplificación de QUIC (RFC 9000 §8.1) junto con un invariante de amplificación verificado por SMT:
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
 
 ## Matriz de descarga {#discharge-matrix}
 

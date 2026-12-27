@@ -5,7 +5,7 @@ description: Ricette orientate ai task — codice reale per attività comuni in 
 slug: "/it/docs/cookbook"
 locale: "it"
 canonicalId: "cookbook/overview"
-canonicalSha256: "d12c166baf7975a2"
+canonicalSha256: "35790df41e9c447a"
 ---
 
 # Ricettario {#cookbook}
@@ -14,6 +14,30 @@ Ricette brevi e mirate per ciò che fai davvero ogni giorno. Ogni ricetta
 è autoconclusiva — copiala nel tuo progetto come punto di partenza.
 
 Cerchi percorsi guidati più lunghi? Vedi **[Tutorial](/it/docs/tutorials)**.
+
+## Avvio rapido {#quick-start}
+
+Ogni ricetta del ricettario è autoconclusiva ed eseguibile con `verum run`:
+
+```verum
+/// Quick taste of the Verum Cookbook style: complete, self-contained, runnable `fn main()`.
+fn filter_above(values: &List<Int>, cutoff: Int) -> List<Int> {
+    let mut kept: List<Int> = List.new();
+    for v in values {
+        if *v > cutoff {
+            kept.push(*v);
+        }
+    }
+    kept
+}
+
+fn main() {
+    let readings = [12, 45, 8, 63, 29];
+    let high = filter_above(&readings, 25);
+    assert_eq(high.len(), 3);
+    print(f"cookbook-overview kept {high.len()} readings above 25");
+}
+```
 
 ## Acquisire dati in ingresso {#getting-data-in}
 

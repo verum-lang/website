@@ -5,7 +5,7 @@ description: "Inspecione pegadas de universos declaradas e amostras finitas de r
 slug: "/pt-br/docs/verification/reflection-tower"
 locale: "pt-br"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # Torre de reflexão {#reflection-tower}
@@ -29,6 +29,29 @@ metadados, violações de teto de pegada e regressões em cálculos escalares
 amostrados. Ele não pode estabelecer um teorema universal a partir de um
 conjunto finito de índices, transformar uma citação bibliográfica em uma
 prova ou contornar os teoremas da incompletude de Gödel.
+
+## Início rápido {#quick-start}
+
+Modele o passeio limitado de estabilidade de ponto fixo acompanhado ao longo dos estágios da torre de reflexão:
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## Invocação do comando {#command-invocation}
 

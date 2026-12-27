@@ -4,7 +4,7 @@ title: アクティブパターン
 description: "F# スタイルのユーザー定義パターン — 全域・部分・パラメータ化パターン。"
 locale: "ja"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/ja/docs/language/active-patterns"
 ---
 
@@ -18,6 +18,28 @@ slug: "/ja/docs/language/active-patterns"
 - `match` アームでの**使用**方法。
 - **全域（total）**パターンと**部分（partial）**パターンの違い。
 - パターンコンビネータ（`&`、`|`）。
+
+## クイックスタート {#quick-start}
+
+今すぐ全域の直和型分類器を実行して、実行可能な Verum で独自のパターンビューを簡潔にモデル化してみましょう。
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## 最初の例 {#a-first-example}
 

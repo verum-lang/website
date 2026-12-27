@@ -12,6 +12,30 @@ is self-contained — copy it into your project as a starting point.
 
 Looking for longer guided builds? See **[Tutorials](/docs/tutorials)**.
 
+## Quick start {#quick-start}
+
+Every recipe in the cookbook is self-contained and runnable with `verum run`:
+
+```verum
+/// Quick taste of the Verum Cookbook style: complete, self-contained, runnable `fn main()`.
+fn filter_above(values: &List<Int>, cutoff: Int) -> List<Int> {
+    let mut kept: List<Int> = List.new();
+    for v in values {
+        if *v > cutoff {
+            kept.push(*v);
+        }
+    }
+    kept
+}
+
+fn main() {
+    let readings = [12, 45, 8, 63, 29];
+    let high = filter_above(&readings, 25);
+    assert_eq(high.len(), 3);
+    print(f"cookbook-overview kept {high.len()} readings above 25");
+}
+```
+
 ## Getting data in
 
 - **[Read a file, line by line](/docs/cookbook/file-io)** — `BufReader`,

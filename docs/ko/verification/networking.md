@@ -4,7 +4,7 @@ title: "정제 타입 기반 네트워킹 — V1–V10"
 description: "warp TLS 1.3 + QUIC + X.509 스택이 SMT 계층을 통해 10개의 검증 의무를 어떻게 해소하는지 설명합니다."
 locale: "ko"
 canonicalId: "verification/networking"
-canonicalSha256: "c7c9afbb8f281129"
+canonicalSha256: "8d45061e79befae8"
 slug: "/ko/docs/verification/networking"
 ---
 
@@ -20,6 +20,32 @@ SMT 계층이 컴파일 타임에 검증하는 `theorem` 선언으로 정식화�
 패킷 번호 단조 증가성, 혼잡 제어 윈도우 경계, 연결 ID 한도, 증폭 방지(anti-amplification) 회계,
 AEAD 시퀀스의 엄격한 단조 증가성, 전송 파라미터 경계, 그리고 X.509 체인 검증이 포함됩니다.
 아래 매트릭스는 각 의무의 이름을 나열하고 `vcs/specs/L2-standard/`에 있는 해당 정리 파일로 연결합니다.
+
+## 빠른 시작 {#quick-start}
+
+SMT로 검증된 증폭 불변식과 함께 유계(bounded) QUIC 증폭 방지 검사(RFC 9000 §8.1)를 실행해 보십시오:
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
 
 ## 해소 매트릭스 {#discharge-matrix}
 

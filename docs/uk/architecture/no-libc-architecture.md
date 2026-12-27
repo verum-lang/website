@@ -4,7 +4,7 @@ title: "Без libc — несучий архітектурний інваріа
 description: "Правило відсутності проміжних шарів C/C++ на рівні вихідного коду для всіх рівнів виконання, сувора відмова від libc для згенерованих AOT-програм, вимоги до переносимості хост-CLI, решта перевірок та верифікація артефактів."
 locale: "uk"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/uk/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/uk/docs/architecture/no-libc-architecture"
 шарів C/C++ на рівні вихідного коду для всіх рівнів виконання та суворий контракт
 відсутності залежності від libc для згенерованих AOT-програм. Хост-CLI має окремі
 вимоги щодо сумісності з ОС і пакування.**
+
+## Швидкий старт {#quick-start}
+
+Запустіть чисту обробку байтів на Verum, знижену безпосередньо через інтринсики VBC без жодних написаних прокладок C/C++ чи викликів libc:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## Межа на рівні вихідного коду (усі рівні) {#source-level-boundary-all-tiers}
 

@@ -4,7 +4,7 @@ title: Funcionamento Interno do CBGR
 description: "Documentação do Verum: Funcionamento Interno do CBGR."
 locale: "pt-br"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/pt-br/docs/architecture/cbgr-internals"
 ---
 
@@ -15,6 +15,30 @@ validação e as análises de promoção em tempo de compilação por trás
 das Referências Geracionais Baseadas em Contadores (CBGR). Para o
 modelo voltado ao usuário, consulte
 [Linguagem → CBGR](/pt-br/docs/language/cbgr).
+
+## Início rápido {#quick-start}
+
+Passe um empréstimo compartilhado gerenciado (`&SlotCounter`) e um empréstimo mutável (`&mut SlotCounter`) através de fronteiras de função para observar diretamente a semântica de referências CBGR:
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## Estruturas de dados {#data-structures}
 

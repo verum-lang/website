@@ -11,6 +11,31 @@ description: "Mutation-based + generative property fuzz over the canonical-batte
 > for triage; coverage instrumentation surfaces sampling bias
 > when the gate passes.
 
+## Quick start {#quick-start}
+
+Run a deterministic algebraic involution property (`reverse(reverse(xs)) == xs`) representative of Verum's property-testing and fuzzing invariants:
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
+
 ## 1. Why this gate exists
 
 The canonical 24-cert battery exercises the curated surface — the

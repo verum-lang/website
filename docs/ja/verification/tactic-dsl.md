@@ -4,7 +4,7 @@ title: タクティク DSL
 description: "Verum ドキュメント: タクティク DSL。"
 locale: "ja"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a35a5634bcca1431"
+canonicalSha256: "a5f2a62efbc4f1db"
 slug: "/ja/docs/verification/tactic-dsl"
 ---
 
@@ -53,6 +53,30 @@ $ verum verify src/identities.vr
 :::
 
 ---
+
+### 実行可能なタクティクの例 {#runnable-tactic-example}
+
+実行可能な `main` 関数とともに、組み込みタクティク `auto` によって証明が閉じられる自己完結型ファイルを実行します。
+
+```verum
+/// A theorem closed by the built-in `auto` tactic alongside an executable check.
+theorem sum_triangle_bound(a: Int, b: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000
+    ensures a + b >= a && a + b >= b
+{
+    proof by auto
+}
+
+fn bounded_add(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let s = bounded_add(120, 80);
+    assert_eq(s, 200);
+    print(f"tactic-dsl verified sum: {s}");
+}
+```
 
 ## 1. 実行モデル {#1-the-execution-model}
 

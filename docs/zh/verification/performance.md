@@ -4,7 +4,7 @@ title: 性能调优
 description: "Verum 文档：性能调优。"
 locale: "zh"
 canonicalId: "verification/performance"
-canonicalSha256: "041336a0e0c0574d"
+canonicalSha256: "c1bc65cb036fea56"
 slug: "/zh/docs/verification/performance"
 ---
 
@@ -24,6 +24,26 @@ slug: "/zh/docs/verification/performance"
 :::
 
 ---
+
+## 快速开始 {#quick-start}
+
+将验证关键检查拆分为小型的线性辅助函数，使求解器能够在不出现非线性爆炸的情况下快速证明不变式：
+
+```verum
+/// Splitting a complex check into a small linear helper keeps SMT verification fast and predictable.
+fn remaining_capacity(used: Int, limit: Int) -> Int
+    requires used >= 0 && limit >= used && limit <= 1_000_000
+    ensures result >= 0 && result + used == limit
+{
+    limit - used
+}
+
+fn main() {
+    let rem = remaining_capacity(320, 1024);
+    assert_eq(rem, 704);
+    print(f"verification-perf remaining capacity = {rem}");
+}
+```
 
 ## 1. 验证时间消耗在哪里 {#1-where-verification-time-goes}
 

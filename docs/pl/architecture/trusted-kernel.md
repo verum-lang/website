@@ -4,7 +4,7 @@ title: Granice zaufania jądra
 description: "Samodzielny podwójny weryfikator verum_proof (verum-native/1), granica pozaprocesowa verum_source_proof, szersza infrastruktura CoreTerm w verum_kernel oraz dokładne gwarancje odtwarzania certyfikatów, atestacji solverów i rejestrów audytu."
 locale: "pl"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "3038a58a7633c7b3"
+canonicalSha256: "e42abb58ff1d5b4e"
 slug: "/pl/docs/architecture/trusted-kernel"
 ---
 
@@ -38,6 +38,25 @@ wymaga rozróżnienia następujących powierzchni.
 [`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs),
 [`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
 [`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
+
+## Szybki start {#quick-start}
+
+Uruchom domknięte twierdzenie arytmetyczne zweryfikowane bez zewnętrznych aksjomatów wraz z jego wykonywalną funkcją `main`:
+
+```verum
+/// Closed kernel-checked arithmetic claim verified without external axioms.
+theorem zero_left_identity(n: Int)
+    ensures 0 + n == n
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 0 + 99;
+    assert_eq(v, 99);
+    print(f"trusted-kernel zero_left_identity ok: {v}");
+}
+```
 
 ## Gdzie znajduje się jądro {#where-the-kernel-sits}
 

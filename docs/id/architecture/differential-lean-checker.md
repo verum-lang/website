@@ -4,7 +4,7 @@ title: "Pemeriksa Lean Diferensial"
 description: "Gerbang kesepakatan sertifikat demi sertifikat antara kernel basis tepercaya Verum dan eksekutable Lean independen (verum_replay_checker). Baterai kanonik 24-sertifikat dijalankan melalui keduanya; putusan per-sertifikat harus sepakat. Di mana pemutaran ulang tri-prover memeriksa bentuk meta-teori dari ekspor kesahihan, gerbang ini memeriksa kernel operasional — penilaian terima/tolak yang sama seperti implementasi ulang."
 locale: "id"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/id/docs/architecture/differential-lean-checker"
 ---
 
@@ -13,6 +13,27 @@ slug: "/id/docs/architecture/differential-lean-checker"
 > Status: gerbang CI penopang beban. Baterai kanonik 24-sertifikat
 > dijalankan melalui kernel basis tepercaya dan ReferenceChecker Lean pada
 > setiap rilis; ketidaksepakatan putusan sertifikat demi sertifikat menggagalkan audit.
+
+## Mulai cepat {#quick-start}
+
+Jalankan hukum asosiatif terbatas yang diverifikasi secara identik oleh pemeriksa bukti independen bersama pemeriksaan runtime-nya:
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. Mengapa gerbang ini ada {#1-why-this-gate-exists}
 

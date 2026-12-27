@@ -5,7 +5,7 @@ description: "Doğrudan ve NbE kanıt denetimi, bildirim destekli bir ilke sarma
 slug: "/tr/docs/verification/two-kernel-architecture"
 locale: "tr"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # Diferansiyel Çekirdek Doğrulaması {#differential-kernel-verification}
@@ -16,6 +16,24 @@ algoritmalar kullanır. `kernel_v0` yuvası, doğrudan denetleyiciyi ek
 bildirim ve meta-kuram ilkesi denetimleriyle sarmalar. Bu ayrım, bir
 karşılaştırmanın hangi tür paylaşılan kusurları ortaya çıkarabileceğini
 belirler.
+
+## Hızlı başlangıç {#quick-start}
+
+Hem Verum'un yerine koyma denetleyicisinin hem de NbE denetleyicisinin özdeş biçimde doğruladığı kapalı bir aritmetik özdeşliği doğrulayın:
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. Neden birden fazla çekirdek? {#1-why-multiple-kernels}
 

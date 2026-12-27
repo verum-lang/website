@@ -12,6 +12,32 @@ or the AOT backend lowers it to LLVM IR (Tier 1). The same module
 format also carries GPU kernels lowered through MLIR to PTX / HSACO /
 SPIR-V / Metal.
 
+## Quick start {#quick-start}
+
+Run a compact loop and branch kernel through Tier 0 (`verum run --interp`) or inspect its lowered register bytecode with `verum build --emit-vbc`:
+
+```verum
+/// Small loop and branch sequence ideal for inspecting with `verum build --emit-vbc` or `verum run --interp`.
+fn collatz_steps(mut n: Int) -> Int {
+    let mut steps = 0;
+    while n > 1 {
+        if n % 2 == 0 {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    steps
+}
+
+fn main() {
+    let steps = collatz_steps(6);
+    assert_eq(steps, 8);
+    print(f"vbc collatz_steps(6) = {steps}");
+}
+```
+
 ## Design goals
 
 1. **Single IR** — VBC is both the bytecode and the lowering target;

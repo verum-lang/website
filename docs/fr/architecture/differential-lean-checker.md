@@ -4,7 +4,7 @@ title: Vérificateur différentiel Lean
 description: "Porte de concordance certificat par certificat entre le noyau de confiance de Verum et un exécutable Lean indépendant (verum_replay_checker). Une batterie canonique de 24 certificats est exécutée sur les deux ; les verdicts par certificat doivent concorder. Là où le rejeu tri-prouveur vérifie la forme métathéorique de l’export de sûreté, cette porte vérifie le noyau opérationnel — mêmes jugements d’acceptation et de rejet qu’une réimplémentation."
 locale: "fr"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/fr/docs/architecture/differential-lean-checker"
 ---
 
@@ -13,6 +13,27 @@ slug: "/fr/docs/architecture/differential-lean-checker"
 > Statut : porte CI structurante. La batterie canonique de 24 certificats
 > est exécutée via le noyau de confiance et le `ReferenceChecker` Lean à
 > chaque version ; tout désaccord de verdict certificat par certificat fait échouer l’audit.
+
+## Démarrage rapide {#quick-start}
+
+Exécutez une loi d’associativité bornée que des vérificateurs de preuves indépendants vérifient de manière identique en parallèle de son contrôle à l’exécution :
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. Pourquoi cette porte existe {#1-why-this-gate-exists}
 

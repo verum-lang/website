@@ -4,7 +4,7 @@ title: "Artımlı Derleme"
 description: "Derleme önbellekleri, geçersiz kılma sınırları, paralel standart kütüphane denetimleri ve profilleme."
 locale: "tr"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "d054cb622f53bd4b"
+canonicalSha256: "8eb5fcf6603c4d82"
 slug: "/tr/docs/architecture/incremental-compilation"
 ---
 
@@ -14,6 +14,25 @@ Verum, farklı derleme aşamalarında birden çok önbellek kullanır. Ayrışt�
 bir modül, derlenmiş bir betik ve yerel bir nesne farklı girdilere ve geçerlilik
 koşullarına sahiptir. Bir önbellekteki isabet, derlemenin geri kalanının
 atlanabileceğini göstermez.
+
+## Hızlı başlangıç {#quick-start}
+
+Yinelenen artımlı `verum check` / `verum build` çalıştırmaları boyunca içerik parmak izi kararlı kalan deterministik ve saf bir modülü çalıştırın:
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
 
 ## Önbellek sınırları {#cache-boundaries}
 

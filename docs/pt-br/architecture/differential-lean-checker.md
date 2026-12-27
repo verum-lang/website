@@ -4,7 +4,7 @@ title: "Verificador diferencial em Lean"
 description: "Barreira de concordância certificado a certificado entre o núcleo de base confiável de Verum e um executável Lean independente (verum_replay_checker). Uma bateria canônica de 24 certificados é executada em ambos; os veredictos por certificado devem concordar. Enquanto a reprodução tri-provador verifica o formato da metateoria da exportação de solidez, esta barreira verifica o núcleo operacional — os mesmos julgamentos de aceitação/rejeição de uma reimplementação."
 locale: "pt-br"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/pt-br/docs/architecture/differential-lean-checker"
 ---
 
@@ -14,6 +14,27 @@ slug: "/pt-br/docs/architecture/differential-lean-checker"
 > certificados é executada pelo núcleo de base confiável e pelo
 > ReferenceChecker em Lean em cada lançamento; qualquer discordância de
 > veredicto certificado a certificado reprova a auditoria.
+
+## Início rápido {#quick-start}
+
+Execute uma lei de associatividade limitada que verificadores de provas independentes comprovam de forma idêntica junto com sua verificação em tempo de execução:
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. Por que esta barreira existe {#1-why-this-gate-exists}
 

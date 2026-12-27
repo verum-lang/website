@@ -4,7 +4,7 @@ sidebar_position: 18
 description: "使用 verum audit --proof-honesty 按证明体形态对顶层公理、定理、引理和推论进行分类。"
 locale: "zh"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "4033c33567865721"
+canonicalSha256: "5e9eb66379b7ba0e"
 slug: "/zh/docs/verification/proof-honesty"
 ---
 
@@ -56,6 +56,33 @@ verum audit --proof-honesty --format json > honesty.json
 ```
 
 使用该结果筛选需要人工检查的声明。请单独运行实际的证明认证；此命令不会隐式执行认证。
+
+### 可运行的实质性契约 {#runnable-substantive-contract}
+
+编写将输出与输入关联起来的实质性（非空洞）后置条件，使证明诚实性检查器在不触发重言式诊断的情况下接受该定理：
+
+```verum
+/// Substantive (non-vacuous) postcondition: ties output directly to input without tautology.
+fn double_bounded(n: Int) -> Int
+    requires n >= 0 && n <= 1_000_000
+    ensures result == n + n && result >= n
+{
+    n + n
+}
+
+theorem double_monotonic(a: Int, b: Int)
+    requires a >= 0 && b >= a && b <= 1_000_000
+    ensures b + b >= a + a
+{
+    proof by auto
+}
+
+fn main() {
+    let d = double_bounded(21);
+    assert_eq(d, 42);
+    print(f"proof-honesty verified: double(21) = {d}");
+}
+```
 
 ## 分类语义 {#classification-semantics}
 

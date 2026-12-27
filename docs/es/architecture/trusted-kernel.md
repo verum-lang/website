@@ -4,7 +4,7 @@ title: Límites de confianza del núcleo
 description: "El verificador dual independiente verum_proof (verum-native/1), el límite fuera de proceso de verum_source_proof, la infraestructura más amplia CoreTerm de verum_kernel y las garantías exactas de la reproducción de certificados, las atestaciones de solucionadores y los registros de auditoría."
 locale: "es"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "3038a58a7633c7b3"
+canonicalSha256: "e42abb58ff1d5b4e"
 slug: "/es/docs/architecture/trusted-kernel"
 ---
 
@@ -38,6 +38,25 @@ Fuentes:
 [`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs),
 [`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
 [`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
+
+## Inicio rápido {#quick-start}
+
+Ejecute un teorema aritmético cerrado verificado sin axiomas externos junto con su función ejecutable `main`:
+
+```verum
+/// Closed kernel-checked arithmetic claim verified without external axioms.
+theorem zero_left_identity(n: Int)
+    ensures 0 + n == n
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 0 + 99;
+    assert_eq(v, 99);
+    print(f"trusted-kernel zero_left_identity ok: {v}");
+}
+```
 
 ## Dónde se sitúa el núcleo {#where-the-kernel-sits}
 

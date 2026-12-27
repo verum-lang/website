@@ -5,7 +5,7 @@ description: "Mọi mô-đun trong crate verum_kernel, chức năng của chúng
 slug: "/vi/docs/verification/kernel-module-map"
 locale: "vi"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "6916bfc2844a01e8"
+canonicalSha256: "14cec9ce1659390d"
 ---
 
 # Bản đồ mô-đun nhân {#kernel-module-map}
@@ -21,6 +21,28 @@ sử dụng các mô-đun này, hãy xem
 [Giao thức kiểm toán](../architecture-types/audit-protocol.md).
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Phân loại ranh giới tin cậy phân tầng của Verum giữa nhân lõi bất khả giản và tầng kiểm toán đối sai:
+
+```verum
+/// Model Verum's layered trust boundary: minimal core kernel vs differential audit layer.
+type TrustLayer is CoreKernel | DifferentialAudit;
+
+fn layer_name(layer: &TrustLayer) -> Text {
+    match layer {
+        TrustLayer.CoreKernel => "Layer A (irreducible core)",
+        TrustLayer.DifferentialAudit => "Layer B (differential audit)",
+    }
+}
+
+fn main() {
+    let a = TrustLayer.CoreKernel;
+    assert_eq(layer_name(&a), "Layer A (irreducible core)");
+    print(f"kernel-module-map: {layer_name(&a)}");
+}
+```
 
 ## Kiểm tra ngữ cảnh định kiểu trong Verum {#inspecting-a-typing-context-in-verum}
 

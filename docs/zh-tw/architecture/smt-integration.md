@@ -4,7 +4,7 @@ title: "SMT 整合"
 description: "說明 verum_smt 如何將驗證義務轉譯為 SMT-LIB、跨求解器配接器路由理論、執行投資組合（portfolio）策略、快取結果，並強制執行求解器至核心之間的信任邊界。"
 locale: "zh-tw"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0aa62bdd8372e76f"
+canonicalSha256: "e5d620a564d45765"
 slug: "/zh-tw/docs/architecture/smt-integration"
 ---
 
@@ -15,6 +15,29 @@ slug: "/zh-tw/docs/architecture/smt-integration"
 :::note{title="關於求解器的選擇"}
 Verum 的驗證層在語言層級上是 **後端無關（backend-agnostic）** 的。編譯器透過 `SmtBackend` 配接器特質（trait），將驗證義務分派給能力路由器背後的求解器配接器。真正承載核心保證的是此配接器與編譯器其餘部分之間的契約，而非任何單一外部求解器。
 :::
+
+## 快速開始 {#quick-start}
+
+執行一個經由 Verum 的 SMT 轉譯器路由、並連同可執行程式碼自動證明（discharge）的算術定理：
+
+```verum
+/// Arithmetic obligation routed through Verum's SMT translator and verified automatically.
+theorem max_ge_both(a: Int, b: Int)
+    ensures (if a >= b { a } else { b }) >= a && (if a >= b { a } else { b }) >= b
+{
+    proof by auto
+}
+
+fn max_int(a: Int, b: Int) -> Int {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    let m = max_int(17, 42);
+    assert_eq(m, 42);
+    print(f"smt-integration max_int(17, 42) = {m}");
+}
+```
 
 ## 架構 {#architecture}
 

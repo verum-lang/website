@@ -5,7 +5,7 @@ description: "Kiểm tra chứng minh trực tiếp và bằng NbE, lớp bọc 
 slug: "/vi/docs/verification/two-kernel-architecture"
 locale: "vi"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # Kiểm chứng nhân đối chiếu {#differential-kernel-verification}
@@ -16,6 +16,24 @@ khác nhau. Vị trí `kernel_v0` bọc bộ kiểm tra trực tiếp bằng cá
 bổ sung về bản kê khai (manifest) và chính sách siêu lý thuyết. Sự phân biệt
 này quyết định những loại khiếm khuyết dùng chung nào mà phép so sánh có thể
 phát hiện.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng một đẳng thức số học đóng mà cả bộ kiểm tra phép thế và bộ kiểm tra NbE của Verum đều xác thực giống hệt nhau:
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. Tại sao cần nhiều nhân? {#1-why-multiple-kernels}
 

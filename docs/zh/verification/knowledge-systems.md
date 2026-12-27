@@ -4,7 +4,7 @@ title: "知识系统验证配置文件"
 description: "面向 Noesis 及其他管理理论、假设与验证证据的系统的可复现证明项配置文件与显式集成契约。"
 locale: "zh"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/zh/docs/verification/knowledge-systems"
 ---
 
@@ -15,6 +15,30 @@ slug: "/zh/docs/verification/knowledge-systems"
 本页定义了一个紧凑、可复现的 Verum 配置文件，以及在 Noesis 中使用它的
 接口要求。可移植原生检查器和作用域源码繁饰器均已可用。Noesis 通过
 受限工作进程集成它们；已存储的成功标志绝不能替代对精确产物的证明回放。
+
+## 快速开始 {#quick-start}
+
+对校验封闭证明项陈述时返回的结构化 `Accepted` / `Rejected` 报告进行建模：
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## 最小证明项配置文件 {#the-minimal-proof-term-profile}
 

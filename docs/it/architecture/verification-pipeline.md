@@ -4,7 +4,7 @@ title: Pipeline di verifica
 description: "Il sottosistema di verifica SMT — VCGen, routing, portfolio, estrazione delle prove e confine di replay, caching e API di controllo del kernel fidato."
 locale: "it"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "4d1275285d1ade5a"
+canonicalSha256: "ad9adf5195814a3d"
 slug: "/it/docs/architecture/verification-pipeline"
 ---
 
@@ -35,6 +35,33 @@ Fase 5 come suggerimenti per la promozione di livello e per
 l'eliminazione dei controlli sui limiti. Per il modello rivolto
 all'utente, vedere **[Verifica graduale](/it/docs/verification/gradual-verification)**;
 per la politica di selezione del solver, vedere **[Routing SMT](/it/docs/verification/smt-routing)**.
+
+## Avvio rapido {#quick-start}
+
+Esegui un singolo modulo che esercita end-to-end la raccolta degli obblighi, la codifica SMT e lo scarico dei teoremi:
+
+```verum
+/// Single-file target exercising obligation collection, SMT encoding, and proof checking.
+fn safe_sub_clamped(a: Int, b: Int) -> Int
+    requires a >= 0 && b >= 0 && a <= 1_000_000 && b <= 1_000_000
+    ensures result >= 0 && result <= a
+{
+    if a >= b { a - b } else { 0 }
+}
+
+theorem sub_clamped_zero_right(a: Int)
+    requires a >= 0 && a <= 1_000_000
+    ensures a - 0 == a
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(safe_sub_clamped(10, 3), 7);
+    assert_eq(safe_sub_clamped(3, 10), 0);
+    print(f"verification-pipeline safe_sub_clamped(10, 3) = {safe_sub_clamped(10, 3)}");
+}
+```
 
 ## Panoramica delle sotto-fasi {#sub-phase-overview}
 

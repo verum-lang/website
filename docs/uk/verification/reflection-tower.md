@@ -5,7 +5,7 @@ description: "Перевіряйте задекларовані сліди ун�
 slug: "/uk/docs/verification/reflection-tower"
 locale: "uk"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # Вежа рефлексії {#reflection-tower}
@@ -30,6 +30,29 @@ canonicalSha256: "42b710aaebab3806"
 обчисленнях. Він не може встановити універсальну теорему зі скінченної
 множини індексів, перетворити бібліографічне посилання на доведення або обійти
 теореми Геделя про неповноту.
+
+## Швидкий старт {#quick-start}
+
+Змоделюйте обмежений обхід стабільності нерухомої точки, що відстежується на етапах вежі рефлексії:
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## Виклик команди {#command-invocation}
 

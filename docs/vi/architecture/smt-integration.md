@@ -4,7 +4,7 @@ title: "Tích hợp SMT"
 description: "Cách verum_smt dịch các nghĩa vụ sang SMT-LIB, định tuyến lý thuyết qua các bộ thích ứng bộ giải, chạy danh mục song song, lưu đệm kết quả và thực thi ranh giới tin cậy từ bộ giải đến nhân."
 locale: "vi"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0aa62bdd8372e76f"
+canonicalSha256: "e5d620a564d45765"
 slug: "/vi/docs/architecture/smt-integration"
 ---
 
@@ -24,6 +24,29 @@ một bộ định tuyến theo năng lực thông qua trait bộ thích ứng `
 Hợp đồng bộ thích ứng với phần còn lại của trình biên dịch mới là thành phần
 chịu tải chính, chứ không phải bất kỳ một bộ giải bên ngoài đơn lẻ nào.
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một định lý số học được định tuyến qua bộ dịch SMT của Verum và chứng minh tự động song song với mã thực thi:
+
+```verum
+/// Arithmetic obligation routed through Verum's SMT translator and verified automatically.
+theorem max_ge_both(a: Int, b: Int)
+    ensures (if a >= b { a } else { b }) >= a && (if a >= b { a } else { b }) >= b
+{
+    proof by auto
+}
+
+fn max_int(a: Int, b: Int) -> Int {
+    if a >= b { a } else { b }
+}
+
+fn main() {
+    let m = max_int(17, 42);
+    assert_eq(m, 42);
+    print(f"smt-integration max_int(17, 42) = {m}");
+}
+```
 
 ## Kiến trúc {#architecture}
 

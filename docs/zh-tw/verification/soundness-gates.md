@@ -4,7 +4,7 @@ title: 證明驗證中的健全性閘門
 description: "Verum 文件：證明驗證中的健全性閘門。"
 locale: "zh-tw"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/zh-tw/docs/verification/soundness-gates"
 ---
 
@@ -20,6 +20,31 @@ slug: "/zh-tw/docs/verification/soundness-gates"
 :::
 
 貫穿每一個閘門的架構規則皆相同：**除非證明項在結構上對應其宣稱要消解的目標，否則驗證器絕不會因該證明項而推進狀態**。語法相似並非數學性質的證明；錯誤運算子下的相同形狀亦非相等。
+
+## 快速開始 {#quick-start}
+
+執行一個經過契約檢查、並滿足 Verum 所有健全性與非空洞性閘門的變體分類器：
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## 閘門目錄 {#catalogue-of-gates}
 

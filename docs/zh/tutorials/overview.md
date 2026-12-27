@@ -5,7 +5,7 @@ description: 多步骤引导式实战构建。从零开始打造可运行的程�
 slug: "/zh/docs/tutorials"
 locale: "zh"
 canonicalId: "tutorials/overview"
-canonicalSha256: "5e56947b897a4ba4"
+canonicalSha256: "fb4b3bc4e23f1bdc"
 ---
 
 # 教程 {#tutorials}
@@ -18,6 +18,36 @@ canonicalSha256: "5e56947b897a4ba4"
 
 想找简短的面向特定任务的代码片段？
 请参阅 **[实战手册](/zh/docs/cookbook)**。
+
+## 快速开始 {#quick-start}
+
+在开始下方任何学习路径之前，先用一段 15 行的小程序验证你的工具链：
+
+```verum
+/// First 15-line Verum program uniting a record type, a helper function, and an assertion.
+type Step is { name: Text, minutes: Int };
+
+fn total_minutes(steps: &List<Step>) -> Int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < steps.len() {
+        sum = sum + steps[i].minutes;
+        i = i + 1;
+    }
+    sum
+}
+
+fn main() {
+    let track: List<Step> = [
+        Step { name: "setup", minutes: 5 },
+        Step { name: "types", minutes: 15 },
+        Step { name: "verify", minutes: 10 },
+    ];
+    let total = total_minutes(&track);
+    assert_eq(total, 30);
+    print(f"tutorials-overview track duration = {total} min");
+}
+```
 
 ## 选择学习路径 {#picking-a-track}
 

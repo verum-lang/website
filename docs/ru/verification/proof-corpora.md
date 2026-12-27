@@ -4,7 +4,7 @@ title: "Корпусы доказательств"
 description: "Как устроены крупномасштабные корпусы доказательств на Verum: структура, стратификация, отслеживание статуса и CI с релизными проверками."
 locale: "ru"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/ru/docs/verification/proof-corpora"
 ---
 
@@ -13,6 +13,33 @@ slug: "/ru/docs/verification/proof-corpora"
 Инфраструктура верификации Verum — многоуровневая диспетчеризация `@verify(...)`, атрибуция аксиом `@framework(name, "citation")`, ядро доказательств `verum_kernel` в стиле LCF, `verum audit --framework-axioms`, `verum audit --proof-honesty` и `verum check-proof` — спроектирована для поддержки **любого** крупномасштабного корпуса доказательств.
 
 На этой странице описано, как выглядит корпус доказательств на Verum: структура его `cog`, способ стратификации теорем по уровню доверия, аудиторские описи, проверяемые в CI, и процесс публикации, сохраняющий воспроизводимость каждого доверенного допущения и каждого сертификата.
+
+## Быстрый старт {#quick-start}
+
+Запустите минимальный стратифицированный файл корпуса, содержащий базовую лемму и производную теорему, которые верифицируются вместе:
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## Что такое корпус доказательств {#what-a-proof-corpus-is}
 

@@ -4,7 +4,7 @@ title: "DSL chiến thuật"
 description: "Tài liệu Verum: DSL chiến thuật."
 locale: "vi"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a35a5634bcca1431"
+canonicalSha256: "a5f2a62efbc4f1db"
 slug: "/vi/docs/verification/tactic-dsl"
 ---
 
@@ -77,6 +77,30 @@ hiện tại.
 :::
 
 ---
+
+### Ví dụ chiến thuật có thể chạy được {#runnable-tactic-example}
+
+Chạy một tệp độc lập có định lý được đóng bởi chiến thuật tích hợp sẵn `auto` cùng với hàm `main` thực thi được:
+
+```verum
+/// A theorem closed by the built-in `auto` tactic alongside an executable check.
+theorem sum_triangle_bound(a: Int, b: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000
+    ensures a + b >= a && a + b >= b
+{
+    proof by auto
+}
+
+fn bounded_add(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let s = bounded_add(120, 80);
+    assert_eq(s, 200);
+    print(f"tactic-dsl verified sum: {s}");
+}
+```
 
 ## 1. Mô hình thực thi {#1-the-execution-model}
 

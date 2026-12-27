@@ -4,7 +4,7 @@ title: "Tipe Kapabilitas"
 description: "Atenuasi kapabilitas yang aman terhadap tipe dengan T with [Read, Write, ...]."
 locale: "id"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/id/docs/language/capability-types"
 ---
 
@@ -21,6 +21,34 @@ Tipe kapabilitas mempersempit API efektif suatu tipe pada tingkat tipe,
 sebelum situs pemanggilan mana pun. `Database with [Read]` **tidak dapat** memanggil
 `.write(...)` — bukan karena pemeriksaan *runtime*, melainkan karena resolusi
 metode menolak menemukan simbol tersebut.
+
+## Mulai cepat {#quick-start}
+
+Nyatakan batas kapabilitas eksplisit saat ini menggunakan `context`, `using [...]`, dan `provide`:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## Perbandingan tiga lapisan kapabilitas {#three-capability-layers-compared}
 

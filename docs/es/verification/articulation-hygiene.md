@@ -4,7 +4,7 @@ title: Higiene de articulación
 description: "Documentación de Verum: Higiene de articulación."
 locale: "es"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "347edc3619cbb704"
+canonicalSha256: "854e4db98d26e7ab"
 slug: "/es/docs/verification/articulation-hygiene"
 ---
 
@@ -30,6 +30,26 @@ Esta página es normativa para [VVA](../architecture/verification-pipeline.md)
 §13.
 
 ---
+
+## Inicio rápido {#quick-start}
+
+Usa tipos envoltorio nominales distintos para preservar los límites conceptuales en lugar de colapsar estratos independientes en enteros sin procesar:
+
+```verum
+/// Distinct domain types keep conceptual layers explicit instead of collapsing them to raw Ints.
+type LayerRank is (Int);
+type StratumRank is (Int);
+
+fn describe_coordinate(layer: LayerRank, stratum: StratumRank) -> Text {
+    f"L{layer.0}/S{stratum.0}"
+}
+
+fn main() {
+    let coord = describe_coordinate(LayerRank(2), StratumRank(1));
+    assert_eq(coord, "L2/S1");
+    print(f"articulation-hygiene coordinate = {coord}");
+}
+```
 
 ## 1. Principio (NO-19) {#1-principle-no-19}
 

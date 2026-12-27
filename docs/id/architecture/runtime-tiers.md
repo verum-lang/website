@@ -4,7 +4,7 @@ title: Tingkat dan Profil Runtime
 description: "Mode eksekusi (juru bahasa vs AOT), tingkat keamanan CBGR, dan enam profil runtime yang menjadi dasar pengorganisasian stdlib — disertai penandaan apa yang telah diimplementasikan pada setiap sumbu."
 locale: "id"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "fb15b98b6b60910a"
+canonicalSha256: "397d176ebe752b50"
 slug: "/id/docs/architecture/runtime-tiers"
 ---
 
@@ -21,6 +21,31 @@ sering dicampuradukkan; halaman ini memisahkannya dengan tegas.
 
 Bagian selanjutnya membahas setiap sumbu secara bergiliran lalu
 menguraikan bagaimana ketiganya bergabung.
+
+## Mulai cepat {#quick-start}
+
+Eksekusi kernel numerik deterministik yang sama pada Tingkat 0 (`verum run --interp`) dan Tingkat 1 (`verum run --aot`) untuk memastikan hasil yang identik per bit di seluruh tingkat runtime:
+
+```verum
+/// Deterministic workload that produces identical results on Tier 0 (`--interp`) and Tier 1 (`--aot`).
+fn dot_product(xs: &List<Int>, ys: &List<Int>) -> Int {
+    let mut acc = 0;
+    let mut i = 0;
+    while i < xs.len() && i < ys.len() {
+        acc = acc + xs[i] * ys[i];
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let a = [1, 2, 3, 4];
+    let b = [10, 20, 30, 40];
+    let dp = dot_product(&a, &b);
+    assert_eq(dp, 300);
+    print(f"runtime-tiers dot_product = {dp}");
+}
+```
 
 ## Sumbu 1 — Mode eksekusi {#axis-1-execution-mode}
 

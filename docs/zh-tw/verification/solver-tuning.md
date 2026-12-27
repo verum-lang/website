@@ -4,7 +4,7 @@ title: 求解器調校
 description: "Verum 形式化驗證引擎調校完整參考手冊——與求解器無關的預算、策略、設定檔、各模組覆寫、子系統參數與工作流程配方。"
 locale: "zh-tw"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "bd423fd067080e9d"
+canonicalSha256: "3c26777fe03f4910"
 slug: "/zh-tw/docs/verification/solver-tuning"
 ---
 
@@ -28,6 +28,33 @@ slug: "/zh-tw/docs/verification/solver-tuning"
 | 原型開發期間的快速疊代 | `@verify(runtime)` 或 `verum verify --mode runtime` | 屬性／CLI |
 
 ---
+
+## 快速開始 {#quick-start}
+
+將證明目標保持在可判定的線性整數算術（`QF_LIA`）範圍內，使 Z3 能在預設求解器預算下於毫秒內消解證明：
+
+```verum
+/// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
+fn clamp_u16(x: Int) -> Int
+    ensures result >= 0 && result <= 65535
+{
+    if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
+}
+
+theorem clamp_stays_in_range(x: Int)
+    requires x >= 0 && x <= 65535
+    ensures x >= 0 && x <= 65535
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(clamp_u16(-5), 0);
+    assert_eq(clamp_u16(70000), 65535);
+    assert_eq(clamp_u16(443), 443);
+    print(f"solver-tuning clamp_u16(443) = {clamp_u16(443)}");
+}
+```
 
 ## 如何閱讀本頁 {#how-to-read-this-page}
 

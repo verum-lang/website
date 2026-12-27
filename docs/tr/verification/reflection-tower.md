@@ -5,7 +5,7 @@ description: "Bildirilen evren ayak izlerini ve sonlu yansıtma örneklerini, de
 slug: "/tr/docs/verification/reflection-tower"
 locale: "tr"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # Yansıtma kulesi {#reflection-tower}
@@ -31,6 +31,29 @@ ayak izi tavan ihlallerini ve örneklenmiş skaler hesaplamalardaki
 gerilemeleri ortaya çıkarır. Sonlu bir indis kümesinden evrensel bir teorem
 kuramaz, bir kaynakça atfını kanıta dönüştüremez veya Gödel’in eksiklik
 teoremlerini aşamaz.
+
+## Hızlı başlangıç {#quick-start}
+
+Yansıtma kulesinin aşamaları boyunca izlenen sınırlı sabit nokta kararlılık yürüyüşünü modelleyin:
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## Komut çağrısı {#command-invocation}
 

@@ -4,7 +4,7 @@ title: Конвеєр верифікації
 description: Підсистема SMT-верифікації — VCGen, маршрутизація, портфельний режим, межа видобування й реплею доведень, кешування та API перевірки довіреним ядром.
 locale: "uk"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "4d1275285d1ade5a"
+canonicalSha256: "ad9adf5195814a3d"
 slug: "/uk/docs/architecture/verification-pipeline"
 ---
 
@@ -33,6 +33,33 @@ Verum для розробників компілятора. Підсистема
 підказки щодо підвищення рівня та усунення перевірок меж. Користувацьку модель
 описано в розділі **[Поступова верифікація](/uk/docs/verification/gradual-verification)**;
 політику вибору розв'язувача — в розділі **[SMT-маршрутизація](/uk/docs/verification/smt-routing)**.
+
+## Швидкий старт {#quick-start}
+
+Запустіть один модуль, який наскрізно перевіряє збір зобов'язань, SMT-кодування та розв'язання теорем:
+
+```verum
+/// Single-file target exercising obligation collection, SMT encoding, and proof checking.
+fn safe_sub_clamped(a: Int, b: Int) -> Int
+    requires a >= 0 && b >= 0 && a <= 1_000_000 && b <= 1_000_000
+    ensures result >= 0 && result <= a
+{
+    if a >= b { a - b } else { 0 }
+}
+
+theorem sub_clamped_zero_right(a: Int)
+    requires a >= 0 && a <= 1_000_000
+    ensures a - 0 == a
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(safe_sub_clamped(10, 3), 7);
+    assert_eq(safe_sub_clamped(3, 10), 0);
+    print(f"verification-pipeline safe_sub_clamped(10, 3) = {safe_sub_clamped(10, 3)}");
+}
+```
 
 ## Огляд підфаз {#sub-phase-overview}
 

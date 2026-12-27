@@ -8,6 +8,27 @@ description: "Check Verum contracts, diagnose failed proofs and use JSON reports
 
 Start with `verum check` to catch syntax and type errors. Use `verum verify` to test the contract itself. The [worked example](#4-typical-invocations) follows a valid postcondition, a broken one and a division by zero through the same CLI.
 
+## Quick start {#quick-start}
+
+Save this self-contained module to test `verum check`, `verum verify`, and `verum run --interp` in sequence:
+
+```verum
+/// End-to-end target for `verum check`, `verum verify`, and `verum run --interp`.
+type Ratio is Int{>= 0 && <= 100};
+
+fn complement(r: Ratio) -> Int
+    ensures result >= 0 && result <= 100 && result + r == 100
+{
+    100 - r
+}
+
+fn main() {
+    let c = complement(35);
+    assert_eq(c, 65);
+    print(f"cli-workflow verified complement(35) = {c}");
+}
+```
+
 ## 1. Command overview {#1-command-overview}
 
 Use `check` and `verify` while editing. For a broader review, run `analyze` on the project and `audit` on the trust assumptions. `smt-info` describes the available solvers and `smt-stats` reads telemetry. See [CLI commands](../tooling/cli.md) for the full toolset.

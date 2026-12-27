@@ -4,7 +4,7 @@ title: Внутреннее устройство CBGR
 description: "Документация Verum: внутреннее устройство CBGR."
 locale: "ru"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/ru/docs/architecture/cbgr-internals"
 ---
 
@@ -15,6 +15,30 @@ slug: "/ru/docs/architecture/cbgr-internals"
 (promotion), лежащие в основе ссылок с поколениями и полномочиями
 (Counter-Based Generation References, CBGR). Пользовательская модель описана в
 разделе [Язык → CBGR](/ru/docs/language/cbgr).
+
+## Быстрый старт {#quick-start}
+
+Передайте управляемую разделяемую ссылку (`&SlotCounter`) и изменяемую ссылку (`&mut SlotCounter`) через границы функций, чтобы напрямую пронаблюдать семантику ссылок CBGR:
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## Структуры данных {#data-structures}
 

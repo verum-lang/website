@@ -5,7 +5,7 @@ description: Các bài xây dựng từng bước nhiều công đoạn. Đi t�
 slug: "/vi/docs/tutorials"
 locale: "vi"
 canonicalId: "tutorials/overview"
-canonicalSha256: "5e56947b897a4ba4"
+canonicalSha256: "fb4b3bc4e23f1bdc"
 ---
 
 # Hướng dẫn thực hành {#tutorials}
@@ -21,6 +21,36 @@ kê các điều kiện tiên quyết và trình bày trọn vẹn một lát c�
 
 Bạn đang tìm các đoạn mã ngắn theo từng tác vụ?
 Xem **[Sổ tay thực hành](/vi/docs/cookbook)**.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm tra chuỗi công cụ của bạn bằng một chương trình 15 dòng trước khi bắt đầu bất kỳ lộ trình nào bên dưới:
+
+```verum
+/// First 15-line Verum program uniting a record type, a helper function, and an assertion.
+type Step is { name: Text, minutes: Int };
+
+fn total_minutes(steps: &List<Step>) -> Int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < steps.len() {
+        sum = sum + steps[i].minutes;
+        i = i + 1;
+    }
+    sum
+}
+
+fn main() {
+    let track: List<Step> = [
+        Step { name: "setup", minutes: 5 },
+        Step { name: "types", minutes: 15 },
+        Step { name: "verify", minutes: 10 },
+    ];
+    let total = total_minutes(&track);
+    assert_eq(total, 30);
+    print(f"tutorials-overview track duration = {total} min");
+}
+```
 
 ## Chọn lộ trình {#picking-a-track}
 

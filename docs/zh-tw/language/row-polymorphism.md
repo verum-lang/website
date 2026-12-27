@@ -4,7 +4,7 @@ title: 列多型
 description: "開放式記錄型別語法、函式式記錄更新，以及目前的型別檢查限制。"
 locale: "zh-tw"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/zh-tw/docs/language/row-polymorphism"
 ---
 
@@ -15,6 +15,40 @@ slug: "/zh-tw/docs/language/row-polymorphism"
 :::warning{title="目前的型別檢查限制"}
 下表中的每項限制都可以透過對本頁對應的程式碼片段執行 `verum check` 來直接重現。在依賴開放式記錄型別提供結構安全性之前，請先閱讀狀態表。
 :::
+
+## 快速開始 {#quick-start}
+
+在列多型開放式記錄逐步成熟的同時，目前可先使用窄協定投影（narrow protocol projection）來接受任何公開共享欄位的記錄：
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## 設計理念 {#the-idea}
 

@@ -4,7 +4,7 @@ title: "표준 라이브러리 링 아키텍처"
 description: "Verum core/의 9계층 비순환 의존성 아키텍처, 응집 링, 런타임 프로파일 및 사전 컴파일된 .vbca 아카이브를 설명합니다."
 locale: "ko"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "1f8cb63cbc315c92"
+canonicalSha256: "cd0ac3e04f7a3c11"
 slug: "/ko/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -36,6 +36,33 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 ```
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+사전 컴파일된 `core/` 아카이브의 링 0 기본 요소와 링 1 컬렉션/텍스트를 하나의 실행 가능한 스크립트에서 함께 사용해 보세요:
+
+```verum
+/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+mount core.collections.list.List;
+
+fn join_csv(items: &List<Text>) -> Text {
+    let mut out = Text.new();
+    let mut i = 0;
+    while i < items.len() {
+        if i > 0 { out.push_str(","); }
+        out.push_str(&items[i]);
+        i = i + 1;
+    }
+    out
+}
+
+fn main() {
+    let rings: List<Text> = ["base", "collections", "text"];
+    let csv = join_csv(&rings);
+    assert_eq(csv, "base,collections,text");
+    print(f"stdlib-rings csv = {csv}");
+}
+```
 
 ## 1. 단일 계층 `core/` 라이브러리를 사용하는 이유 {#single-layered-core}
 

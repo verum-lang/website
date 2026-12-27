@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Dokumentasi Verum: Audit konsistensi koordinat + kesahihan kerangka kerja."
 locale: "id"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/id/docs/verification/coord-consistency-audit"
 ---
 
@@ -24,6 +24,28 @@ Alihkan keluaran JSON saat berkas laporan diperlukan. Audit koordinat gagal
 pada baris kerangka kerja yang hilang; audit kerangka kerja gagal pada galat
 penguraian (berkas `.vr` yang tidak dapat diurai tidak pernah dilewati secara
 diam-diam) dan melaporkan klasifikasi aksioma tanpa gagal pada placeholder.
+
+## Mulai cepat {#quick-start}
+
+Verifikasi invarian pengurutan peringkat transitif yang mewakili properti konsistensi yang diperiksa oleh `verum audit --coord-consistency`:
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

@@ -5,7 +5,7 @@ description: Pemeriksaan bukti langsung dan NbE, pembungkus kebijakan berbasis m
 slug: "/id/docs/verification/two-kernel-architecture"
 locale: "id"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # Verifikasi Kernel Diferensial {#differential-kernel-verification}
@@ -15,6 +15,24 @@ yang sama. Pemeriksa langsung dan pemeriksa NbE menggunakan algoritma yang
 berbeda. Slot `kernel_v0` membungkus pemeriksa langsung dengan pemeriksaan
 tambahan atas manifes dan kebijakan metateori. Pembedaan ini menentukan
 jenis cacat bersama mana yang dapat diungkap oleh sebuah perbandingan.
+
+## Mulai cepat {#quick-start}
+
+Verifikasi identitas aritmetika tertutup yang divalidasi secara identik oleh pemeriksa substitusi Verum dan pemeriksa NbE:
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. Mengapa banyak kernel? {#1-why-multiple-kernels}
 

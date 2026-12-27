@@ -4,7 +4,7 @@ title: Аксіоми фреймворків
 description: "Постулювання зовнішніх математичних результатів як довірених аксіом із явною атрибуцією та перелік сформованої межі довіри через verum audit --framework-axioms."
 locale: "uk"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "d4fe2fee9909b66d"
+canonicalSha256: "4d582285f7824894"
 slug: "/uk/docs/verification/framework-axioms"
 ---
 
@@ -15,6 +15,33 @@ slug: "/uk/docs/verification/framework-axioms"
 > **абсолютно явною** — кожен зовнішній результат, на який спирається доведення,
 > фігурує за назвою та посиланням у `verum audit --framework-axioms` і
 > `verum audit --coord`.
+
+## Швидкий старт {#quick-start}
+
+Тримайте доменні припущення явно в умовах `requires`, а не приховуйте їх як неперевірені аксіоми:
+
+```verum
+/// Explicit assumption hygiene: keep every hypothesis visible in `requires` rather than hidden.
+theorem guarded_increment(n: Int, cap: Int)
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures n + 1 <= cap
+{
+    proof by auto
+}
+
+fn step_up(n: Int, cap: Int) -> Int
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures result <= cap
+{
+    n + 1
+}
+
+fn main() {
+    let next = step_up(4, 10);
+    assert_eq(next, 5);
+    print(f"framework-axioms explicit guard ok: {next}");
+}
+```
 
 ## Навіщо потрібні аксіоми фреймворків {#why-framework-axioms-exist}
 

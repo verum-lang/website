@@ -4,7 +4,7 @@ title: Rejestr mostów Diakrisis
 description: "Powierzchnia granicy zaufania — jawne, nazwane dopuszczenia (admits) wprowadzające do jądra Verum wyniki teorii typów zablokowane na poziomie preprintu."
 locale: "pl"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "974777c061c63547"
+canonicalSha256: "480f10170612960f"
 slug: "/pl/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -16,6 +16,42 @@ ukryte po cichu w ciałach dowodów. Każde dopuszczenie mostowe (bridge
 admit) wskazuje z nazwy konkretny wynik Diakrisis (numer paragrafu +
 numer twierdzenia) i jest ujawniane poprzez ślad audytowy
 [`BridgeAudit`](#bridgeaudit-api).
+
+## Szybki start {#quick-start}
+
+Zamodeluj rekord rejestru mostów łączący każdy identyfikator mostu z jego werdyktem rozstrzygnięcia:
+
+```verum
+/// Bridge witness record pairing a named bridge entry with its verification verdict.
+type BridgeVerdict is Proved | Pending;
+
+type BridgeEntry is {
+    id: Text,
+    verdict: BridgeVerdict,
+};
+
+fn count_proved(entries: &List<BridgeEntry>) -> Int {
+    let mut n = 0;
+    let mut i = 0;
+    while i < entries.len() {
+        if entries[i].verdict is BridgeVerdict.Proved {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+fn main() {
+    let roster: List<BridgeEntry> = [
+        BridgeEntry { id: "B01", verdict: BridgeVerdict.Proved },
+        BridgeEntry { id: "B02", verdict: BridgeVerdict.Proved },
+    ];
+    let proved = count_proved(&roster);
+    assert_eq(proved, 2);
+    print(f"diakrisis-bridge roster proved = {proved}/{roster.len()}");
+}
+```
 
 ## Dlaczego mosty? {#why-bridges}
 

@@ -4,13 +4,32 @@ title: "증분 컴파일"
 description: "컴파일 캐시, 무효화 경계, 병렬 표준 라이브러리 검사 및 프로파일링입니다."
 locale: "ko"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "d054cb622f53bd4b"
+canonicalSha256: "8eb5fcf6603c4d82"
 slug: "/ko/docs/architecture/incremental-compilation"
 ---
 
 # 증분 컴파일 {#incremental-compilation}
 
 Verum은 컴파일의 각 단계에서 여러 캐시를 사용합니다. 파싱된 모듈, 컴파일된 스크립트, 네이티브 오브젝트는 서로 다른 입력과 유효성 조건을 가집니다. 한 캐시에서의 적중이 나머지 빌드 과정을 생략할 수 있음을 보장하지는 않습니다.
+
+## 빠른 시작 {#quick-start}
+
+반복적인 증분 `verum check` / `verum build` 실행에서도 콘텐츠 지문이 안정적으로 유지되는 결정론적 순수 모듈을 실행해 봅니다:
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
 
 ## 캐시 경계 {#cache-boundaries}
 

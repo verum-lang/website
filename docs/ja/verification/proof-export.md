@@ -4,7 +4,7 @@ title: 証明のエクスポート
 description: "verum export でサポートされるエクスポート形式、外部証明ターゲットの拒否、出力パス、プロベナンスサイドカー、および受理要件。"
 locale: "ja"
 canonicalId: "verification/proof-export"
-canonicalSha256: "1b137375358c5114"
+canonicalSha256: "7263f71faacc03ec"
 slug: "/ja/docs/verification/proof-export"
 ---
 
@@ -15,6 +15,28 @@ slug: "/ja/docs/verification/proof-export"
 :::warning{title="外部証明ターゲットはファイル I/O の前に拒否されます"}
 プロジェクトのエクスポータは、型付けされた正確なソース言明を外部の証明支援系レンダラまでまだ伝播できていません。`axiom name : Prop`、`sorry`、`Admitted`、`postulate`、または `$= ? $.` を出力してもソース言明を確立したことにはならず、ソースの出典情報やプロベナンスサイドカーによって欠落した翻訳を修復することもできません。`lean`、`coq`、`dedukti`、`agda`、または `metamath` を指定すると終了コード `106`（`FeatureNotImplemented`）で終了し、ユーザーが指定した既存の出力ファイルには一切触れずに残します。
 :::
+
+## クイックスタート {#quick-start}
+
+`verum proof-export` で型付き証明 IR または証明書をエクスポートする前に、クリーンな算術定理をローカルで検証します。
+
+```verum
+/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+theorem shift_preserves_order(x: Int, y: Int, k: Int)
+    requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
+    ensures x + k <= y + k
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 10;
+    let y = 25;
+    let k = 7;
+    assert(x + k <= y + k);
+    print(f"proof-export verified: {x + k} <= {y + k}");
+}
+```
 
 ## コマンド概要 {#command-synopsis}
 

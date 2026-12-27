@@ -4,7 +4,7 @@ title: "린트 엔진"
 description: "verum lint가 파싱 오류 허용 텍스트 스캔 엔진과 verum_fast_parser AST 패스 엔진을 선언적 사용자 정의 규칙 및 파일별 다이제스트 캐싱과 결합하는 방식입니다."
 locale: "ko"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/ko/docs/architecture/lint-engine"
 ---
 
@@ -32,6 +32,25 @@ slug: "/ko/docs/architecture/lint-engine"
 두 엔진은 직교적입니다. 텍스트 스캔 규칙에는 AST가 없고, AST 규칙에는
 문자열 뷰가 없습니다. 각 엔진은 파일마다 독립적으로 실행되며 진단을
 `LintConfig::effective_level`로 필터링된 단일 이슈 목록으로 병합합니다.
+
+## 빠른 시작 {#quick-start}
+
+빠른 구문 린트 패스와 의미 정제/CBGR 린트 패스를 모두 통과하는 간결한 정제 함수를 실행해 봅니다:
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## 왜 두 개의 엔진인가 {#why-two-engines}
 

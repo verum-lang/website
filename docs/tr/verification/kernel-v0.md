@@ -5,7 +5,7 @@ description: "Verum tarafındaki önyükleme kuralı açıklamaları, manifestos
 slug: "/tr/docs/verification/kernel-v0"
 locale: "tr"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — Verum'un önyükleme üst-kuramı {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -27,6 +27,25 @@ argümanı gerektirir.
 [Güvenilir çekirdek](./trusted-kernel.md) belgesine bakın. Üçüncü algoritmik yuva
 olarak `kernel_v0` dahil üç çekirdekli diferansiyel testler için
 [Üç çekirdekli mimari](./two-kernel-architecture.md) belgesine bakın.
+
+## Hızlı başlangıç {#quick-start}
+
+Çekirdek güven sınırı altında temiz biçimde denetlenen en küçük bir sıra koruma lemmasını doğrulayın:
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. Mimari tablo {#1-the-architectural-picture}
 

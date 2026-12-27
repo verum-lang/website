@@ -4,7 +4,7 @@ title: VBC Bayt Kodu
 description: "Verum belgeleri: VBC Bayt Kodu."
 locale: "tr"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "826527be07dd72cf"
+canonicalSha256: "7b66c739a20409d3"
 slug: "/tr/docs/architecture/vbc-bytecode"
 ---
 
@@ -15,6 +15,32 @@ buradan yorumlayıcı onu doğrudan çalıştırır (Katman 0) veya AOT arka
 ucu onu LLVM IR'ye indirger (Katman 1). Aynı modül biçimi, MLIR
 üzerinden PTX / HSACO / SPIR-V / Metal hedeflerine indirgenen GPU
 çekirdeklerini de taşır.
+
+## Hızlı başlangıç {#quick-start}
+
+Katman 0 (`verum run --interp`) üzerinden kısa bir döngü ve dallanma çekirdeğini çalıştırın veya `verum build --emit-vbc` ile alçaltılmış yazmaç bayt kodunu inceleyin:
+
+```verum
+/// Small loop and branch sequence ideal for inspecting with `verum build --emit-vbc` or `verum run --interp`.
+fn collatz_steps(mut n: Int) -> Int {
+    let mut steps = 0;
+    while n > 1 {
+        if n % 2 == 0 {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    steps
+}
+
+fn main() {
+    let steps = collatz_steps(6);
+    assert_eq(steps, 8);
+    print(f"vbc collatz_steps(6) = {steps}");
+}
+```
 
 ## Tasarım hedefleri {#design-goals}
 

@@ -4,7 +4,7 @@ title: "Sin libc — invariante arquitectónica fundamental"
 description: "Regla a nivel de código fuente sin capa intermedia de C/C++ en todos los niveles, política estricta sin libc para programas AOT generados, requisitos de portabilidad de la CLI anfitriona, comprobaciones pendientes y verificación de artefactos."
 locale: "es"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/es/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/es/docs/architecture/no-libc-architecture"
 sin capa intermedia de C/C++ en todos los niveles, y un contrato estricto de dependencia sin libc
 para programas AOT generados. La CLI anfitriona tiene un requisito separado de compatibilidad
 con el SO y de empaquetado.**
+
+## Inicio rápido {#quick-start}
+
+Ejecuta procesamiento de bytes en Verum puro reducido directamente mediante intrínsecos de VBC sin capas adaptadoras de C/C++ ni llamadas a libc:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## Límite a nivel de código fuente (todos los niveles) {#source-level-boundary-all-tiers}
 

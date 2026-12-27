@@ -4,7 +4,7 @@ title: Internal CBGR
 description: "Dokumentasi Verum: Internal CBGR."
 locale: "id"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/id/docs/architecture/cbgr-internals"
 ---
 
@@ -14,6 +14,30 @@ Halaman ini membahas tata letak runtime, urutan validasi, dan
 analisis promosi waktu kompilasi di balik CBGR (referensi
 generasional berbasis kapabilitas). Untuk model yang dihadapi pengguna,
 lihat [Bahasa → CBGR](/id/docs/language/cbgr).
+
+## Mulai cepat {#quick-start}
+
+Teruskan peminjaman bersama terkelola (`&SlotCounter`) dan peminjaman dapat-diubah (`&mut SlotCounter`) melintasi batas fungsi untuk mengamati semantik referensi CBGR secara langsung:
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## Struktur data {#data-structures}
 

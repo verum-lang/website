@@ -4,7 +4,7 @@ title: Gerbang kesahihan dalam validasi bukti
 description: "Dokumentasi Verum: Gerbang kesahihan dalam validasi bukti."
 locale: "id"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/id/docs/verification/soundness-gates"
 ---
 
@@ -44,6 +44,31 @@ tersebut secara struktural bersesuaian dengan tujuan yang diklaim
 untuk diselesaikannya**. Kemiripan sintaktik bukanlah bukti dari sifat
 matematis; kesamaan bentuk di bawah operator yang salah bukanlah
 kesetaraan.
+
+## Mulai cepat {#quick-start}
+
+Jalankan pengklasifikasi varian yang diperiksa kontraknya dan memenuhi gerbang kesahihan serta non-kehampaan Verum:
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## Katalog gerbang {#catalogue-of-gates}
 

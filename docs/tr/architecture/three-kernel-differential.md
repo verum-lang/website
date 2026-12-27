@@ -4,7 +4,7 @@ title: Üç Çekirdekli Diferansiyel Doğrulama
 description: "Kanonik 24 sertifikalık batarya üzerinde N-yönlü uzlaşı kapısı: Yuva A (proof_checker iki yönlü + WHNF), Yuva B (proof_checker_nbe Değerlendirmeyle Normalleştirme), Yuva C (kernel_v0 bildirim tabanlı doğrulayıcı). İki terim denetleme algoritması ve doğrudan denetleyici ilke sarmalayıcısı sertifika bazında karşılaştırılır; uyuşmazlık denetimi başarısız kılar."
 locale: "tr"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/tr/docs/architecture/three-kernel-differential"
 ---
 
@@ -13,6 +13,25 @@ slug: "/tr/docs/architecture/three-kernel-differential"
 > Durum: yük taşıyıcı CI kapısı. 24 sertifikalık kanonik batarya her
 > sürümde kayıtlı üç süreç içi doğrulama yuvasından geçirilir;
 > ikili karar uyuşmazlığı denetimi başarısız kılar.
+
+## Hızlı başlangıç {#quick-start}
+
+Üç diferansiyel çekirdeğin tamamının tekdüze biçimde denetlediği temiz bir dağılma aritmetik özdeşliğini doğrulayın:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. Bu kapı neden vardır {#1-why-this-gate-exists}
 

@@ -30,6 +30,25 @@ have no string view. Each runs independently per file and merges
 diagnostics into a single issue list filtered by
 `LintConfig::effective_level`.
 
+## Quick start {#quick-start}
+
+Run a compact refined function that passes both the fast syntactic lint pass and the semantic refinement/CBGR lint pass:
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
+
 ## Why two engines
 
 Text-scan is good at:

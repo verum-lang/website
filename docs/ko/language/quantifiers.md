@@ -4,7 +4,7 @@ title: 한정자
 description: "forall 및 exists — 보편 한정 표현식과 존재 한정 표현식."
 locale: "ko"
 canonicalId: "language/quantifiers"
-canonicalSha256: "80f80db93a2fe696"
+canonicalSha256: "a112f7ea48f5bb48"
 slug: "/ko/docs/language/quantifiers"
 ---
 
@@ -13,6 +13,33 @@ slug: "/ko/docs/language/quantifiers"
 Verum은 정제 타입, `ensures` / `requires` 절, `@verify` 검사, 그리고 정리 선언문 등
 표현식이 올 수 있는 곳이라면 어디서나 사용할 수 있는 **일급 한정자 표현식**(first-class quantifier expressions)인 `forall`과 `exists`를 제공합니다.
 이들은 런타임 기본 연산이 **아니며**, 컴파일러가 검증기를 위해 SMT 항(term)으로 낮춰(lowering) 변환합니다.
+
+## 빠른 시작 {#quick-start}
+
+보편 한정된 정수 정리와 유계 컬렉션 술어를 하나의 실행 가능한 모듈로 결합해 보십시오:
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
 
 ## 세 가지 바인딩 형식 {#the-three-binding-forms}
 

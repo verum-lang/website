@@ -4,7 +4,7 @@ title: "Potok weryfikacji"
 description: "Podsystem weryfikacji SMT — generator warunków weryfikacyjnych (VCGen), trasowanie, tryb portfelowy, granica ekstrakcji i odtwarzania dowodów, pamięć podręczna oraz API sprawdzające zaufanego jądra."
 locale: "pl"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "4d1275285d1ade5a"
+canonicalSha256: "ad9adf5195814a3d"
 slug: "/pl/docs/architecture/verification-pipeline"
 ---
 
@@ -36,6 +36,33 @@ przeznaczony dla użytkownika opisano w dokumencie
 **[Weryfikacja stopniowa](/pl/docs/verification/gradual-verification)**;
 politykę wyboru solvera przedstawiono w dokumencie
 **[Trasowanie SMT](/pl/docs/verification/smt-routing)**.
+
+## Szybki start {#quick-start}
+
+Uruchom pojedynczy moduł, który kompleksowo ćwiczy zbieranie zobowiązań, kodowanie SMT oraz rozstrzyganie twierdzeń:
+
+```verum
+/// Single-file target exercising obligation collection, SMT encoding, and proof checking.
+fn safe_sub_clamped(a: Int, b: Int) -> Int
+    requires a >= 0 && b >= 0 && a <= 1_000_000 && b <= 1_000_000
+    ensures result >= 0 && result <= a
+{
+    if a >= b { a - b } else { 0 }
+}
+
+theorem sub_clamped_zero_right(a: Int)
+    requires a >= 0 && a <= 1_000_000
+    ensures a - 0 == a
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(safe_sub_clamped(10, 3), 7);
+    assert_eq(safe_sub_clamped(3, 10), 0);
+    print(f"verification-pipeline safe_sub_clamped(10, 3) = {safe_sub_clamped(10, 3)}");
+}
+```
 
 ## Przegląd podfaz {#sub-phase-overview}
 

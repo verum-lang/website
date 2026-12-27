@@ -4,7 +4,7 @@ title: Nhân tin cậy
 description: "Tài liệu Verum: Nhân tin cậy."
 locale: "vi"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "c6c410d9e8b1c620"
+canonicalSha256: "514b4d7fe1ab9c35"
 slug: "/vi/docs/verification/trusted-kernel"
 ---
 
@@ -28,6 +28,33 @@ thành phần này với phép tính `CoreTerm` rộng hơn và các chứng th�
 sử dụng có khả năng tái lập trong Noesis.
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một bổ đề điểm giữa bị chặn cùng hàm thực thi tương ứng qua đường ống nghĩa vụ chứng minh:
+
+```verum
+/// Minimal checked lemma exercising the kernel-verifiable proof obligation pipeline.
+lemma midpoint_in_bounds(lo: Int, hi: Int)
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures lo + (hi - lo) / 2 >= lo && lo + (hi - lo) / 2 <= hi
+{
+    proof by auto
+}
+
+fn midpoint(lo: Int, hi: Int) -> Int
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures result >= lo && result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    let m = midpoint(10, 30);
+    assert_eq(m, 20);
+    print(f"trusted-kernel midpoint(10, 30) = {m}");
+}
+```
 
 ## 1. Tại sao chọn LCF, và tại sao lại nhỏ như vậy {#1-why-lcf-and-why-so-small}
 

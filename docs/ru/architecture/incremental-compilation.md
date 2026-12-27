@@ -4,7 +4,7 @@ title: Инкрементальная компиляция
 description: Кэши компиляции, границы инвалидации, параллельная проверка stdlib и профилирование.
 locale: "ru"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "d054cb622f53bd4b"
+canonicalSha256: "8eb5fcf6603c4d82"
 slug: "/ru/docs/architecture/incremental-compilation"
 ---
 
@@ -14,6 +14,25 @@ Verum использует несколько кэшей на разных ст�
 скомпилированный скрипт и нативный объектный файл имеют разные входные данные и условия
 актуальности. Попадание в один кэш не означает, что остальную часть сборки можно
 пропустить.
+
+## Быстрый старт {#quick-start}
+
+Запустите детерминированный чистый модуль, отпечаток содержимого которого остаётся стабильным между повторными инкрементальными запусками `verum check` / `verum build`:
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
 
 ## Границы кэширования {#cache-boundaries}
 

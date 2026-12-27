@@ -4,7 +4,7 @@ title: Lint-Engine
 description: "Wie verum lint eine parsertolerante Text-Scan-Engine und eine AST-Pass-Engine auf Basis von verum_fast_parser mit deklarativen benutzerdefinierten Regeln und pro-Datei-Digest-Caching kombiniert."
 locale: "de"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/de/docs/architecture/lint-engine"
 ---
 
@@ -33,6 +33,25 @@ Die Engines sind orthogonal — Text-Scan-Regeln haben keinen AST, AST-Regeln
 haben keine String-Ansicht. Jede läuft unabhängig pro Datei und führt
 Diagnosen in einer einzigen Problemliste zusammen, die durch
 `LintConfig::effective_level` gefiltert wird.
+
+## Schnellstart {#quick-start}
+
+Führen Sie eine kompakte verfeinerte Funktion aus, die sowohl den schnellen syntaktischen Lint-Durchlauf als auch den semantischen Verfeinerungs-/CBGR-Lint-Durchlauf besteht:
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## Warum zwei Engines {#why-two-engines}
 

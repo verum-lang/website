@@ -4,13 +4,37 @@ title: CBGR 内部構造
 description: "Verum ドキュメント: CBGR 内部構造。"
 locale: "ja"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/ja/docs/architecture/cbgr-internals"
 ---
 
 # CBGR 内部構造 {#cbgr-internals}
 
 このページでは、CBGR（ケイパビリティ付き世代参照）の背後にあるランタイムレイアウト、検証シーケンス、およびコンパイル時昇格解析について説明します。ユーザー向けのモデルについては、[言語 → CBGR](/ja/docs/language/cbgr) を参照してください。
+
+## クイックスタート {#quick-start}
+
+管理対象の共有借用（`&SlotCounter`）および可変借用（`&mut SlotCounter`）を関数境界をまたいで渡し、CBGR 参照セマンティクスを直接確認します：
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## データ構造 {#data-structures}
 

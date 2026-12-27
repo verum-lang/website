@@ -4,7 +4,7 @@ title: Типы возможностей
 description: Типобезопасное ограничение возможностей с помощью T with [Read, Write, ...].
 locale: "ru"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/ru/docs/language/capability-types"
 ---
 
@@ -21,6 +21,34 @@ slug: "/ru/docs/language/capability-types"
 ещё до любого места вызова. `Database with [Read]` **не может** вызвать
 `.write(...)` — не из-за проверки во время выполнения, а потому, что
 разрешение методов отказывается находить этот символ.
+
+## Быстрый старт {#quick-start}
+
+Выразите явную границу возможностей уже сейчас с помощью `context`, `using [...]` и `provide`:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## Сравнение трёх уровней возможностей {#three-capability-layers-compared}
 

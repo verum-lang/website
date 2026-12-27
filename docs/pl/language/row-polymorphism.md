@@ -4,7 +4,7 @@ title: Polimorfizm wierszowy
 description: "Składnia otwartych typów rekordowych, funkcyjne aktualizacje rekordów oraz obecne ograniczenia sprawdzania typów."
 locale: "pl"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/pl/docs/language/row-polymorphism"
 ---
 
@@ -24,6 +24,40 @@ uruchamiając `verum check` na odpowiadającym mu fragmencie kodu na tej
 stronie. Przed poleganiem na otwartych typach rekordowych w celu zapewnienia
 bezpieczeństwa strukturalnego zapoznaj się z tabelą statusu.
 :::
+
+## Szybki start {#quick-start}
+
+Użyj już dziś wąskiej projekcji protokołowej, aby akceptować dowolny rekord udostępniający wspólne pole, podczas gdy otwarte rekordy z polimorfizmem wierszowym dojrzewają:
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## Idea {#the-idea}
 

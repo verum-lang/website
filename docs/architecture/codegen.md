@@ -16,6 +16,29 @@ JIT modes (`CompilationMode::Jit` via LLVM `ExecutionEngine` and
 interactive development and hot-reload, not for shipping production
 executables.
 
+## Quick start {#quick-start}
+
+Run a pure numeric loop that lowers identically from VBC through the Tier 0 interpreter and the Tier 1 LLVM backend:
+
+```verum
+/// Pure numeric kernel lowered identically from VBC to Tier 0 interpreter and Tier 1 LLVM IR.
+fn horner(coeffs: &List<Int>, x: Int) -> Int {
+    let mut acc = 0;
+    for c in coeffs {
+        acc = acc * x + *c;
+    }
+    acc
+}
+
+fn main() {
+    // 2*x^2 + 3*x + 5 at x = 4 => 32 + 12 + 5 = 49
+    let coeffs = [2, 3, 5];
+    let y = horner(&coeffs, 4);
+    assert_eq(y, 49);
+    print(f"codegen horner(4) = {y}");
+}
+```
+
 ## LLVM backend
 
 Located in `verum_codegen::llvm`. Organised by concern: instruction

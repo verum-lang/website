@@ -4,7 +4,7 @@ title: Активні патерни
 description: "Користувацькі патерни у стилі F# — тотальні, часткові та параметризовані."
 locale: "uk"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/uk/docs/language/active-patterns"
 ---
 
@@ -21,6 +21,28 @@ slug: "/uk/docs/language/active-patterns"
 - Як **використовувати** його у гілках `match`.
 - Різницю між **тотальними** та **частковими** патернами.
 - Комбінатори патернів (`&`, `|`).
+
+## Швидкий старт {#quick-start}
+
+Запустіть тотальний класифікатор на основі типу-суми вже сьогодні, щоб чисто моделювати користувацькі подання патернів у виконуваному коді Verum:
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## Перший приклад {#a-first-example}
 

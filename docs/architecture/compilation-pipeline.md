@@ -11,6 +11,25 @@ to VBC bytecode, and VBC is either interpreted (Tier 0) or compiled
 to native code via LLVM (Tier 1). Orchestration lives in
 `verum_compiler::pipeline::CompilationPipeline`.
 
+## Quick start {#quick-start}
+
+Compile and execute a single-file module with a refinement type so every pipeline stage — parse, resolve, type-check, verify, VBC lower, and execute — runs end to end:
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
+
 ## Debugging by phase {#debugging-by-phase}
 
 | Failure symptom | Pipeline phase | Owning crate | Diagnostic command / flag |

@@ -4,7 +4,7 @@ title: "Bộ máy lint"
 description: "Cách verum lint kết hợp bộ máy quét văn bản chịu lỗi cú pháp và bộ máy duyệt AST verum_fast_parser với quy tắc tùy chỉnh khai báo và bộ nhớ đệm mã băm theo từng tệp."
 locale: "vi"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/vi/docs/architecture/lint-engine"
 ---
 
@@ -33,6 +33,25 @@ Hai bộ máy trực giao với nhau — các quy tắc quét văn bản không 
 tắc AST không có góc nhìn chuỗi ký tự. Mỗi bộ máy chạy độc lập trên từng tệp
 và gộp các chẩn đoán thành một danh sách vấn đề duy nhất được lọc bởi
 `LintConfig::effective_level`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một hàm tinh chỉnh gọn gàng vượt qua cả lượt lint cú pháp nhanh lẫn lượt lint tinh chỉnh/CBGR ngữ nghĩa:
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## Vì sao lại có hai bộ máy {#why-two-engines}
 

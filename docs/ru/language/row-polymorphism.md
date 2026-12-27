@@ -4,7 +4,7 @@ title: Роу-полиморфизм
 description: "Синтаксис открытых типов-записей, функциональное обновление записей и текущие ограничения проверки типов."
 locale: "ru"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/ru/docs/language/row-polymorphism"
 ---
 
@@ -22,6 +22,40 @@ slug: "/ru/docs/language/row-polymorphism"
 `verum check` на соответствующем фрагменте этой страницы. Изучите таблицу статуса,
 прежде чем полагаться на открытые типы-записи для структурной безопасности.
 :::
+
+## Быстрый старт {#quick-start}
+
+Используйте уже сейчас узкую проекцию через протокол, чтобы принимать любую запись с общим полем, пока развиваются открытые записи с роу-полиморфизмом:
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## Идея {#the-idea}
 

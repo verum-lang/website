@@ -4,13 +4,34 @@ title: "Рабочий процесс CLI"
 description: "Как проверять контракты Verum, разбирать ошибки доказательств и использовать отчёты JSON в CI."
 locale: "ru"
 canonicalId: "verification/cli-workflow"
-canonicalSha256: "9918402b6e0c731b"
+canonicalSha256: "92ea9c0eb30b62fd"
 slug: "/ru/docs/verification/cli-workflow"
 ---
 
 # Рабочий процесс CLI {#cli-workflow}
 
 Начните с `verum check`, чтобы найти ошибки синтаксиса и типов. Затем проверьте сам контракт командой `verum verify`. В [примере](#4-typical-invocations) разберём три случая — верное постусловие, нарушенное постусловие и деление на ноль.
+
+## Быстрый старт {#quick-start}
+
+Сохраните этот самодостаточный модуль, чтобы последовательно протестировать `verum check`, `verum verify` и `verum run --interp`:
+
+```verum
+/// End-to-end target for `verum check`, `verum verify`, and `verum run --interp`.
+type Ratio is Int{>= 0 && <= 100};
+
+fn complement(r: Ratio) -> Int
+    ensures result >= 0 && result <= 100 && result + r == 100
+{
+    100 - r
+}
+
+fn main() {
+    let c = complement(35);
+    assert_eq(c, 65);
+    print(f"cli-workflow verified complement(35) = {c}");
+}
+```
 
 ## 1. Обзор команд {#1-command-overview}
 

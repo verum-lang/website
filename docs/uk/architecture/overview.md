@@ -4,7 +4,7 @@ title: Огляд архітектури
 description: "Шарувата архітектура компілятора Verum — VBC-first підхід, маршрутизація SMT за можливостями та чітке розмежування двох значень терміна «рівень»."
 locale: "uk"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/uk/docs/architecture/overview"
 ---
 
@@ -13,6 +13,31 @@ slug: "/uk/docs/architecture/overview"
 Verum — це компілятор із підходом **VBC-first**: кожна програма понижується до байткоду Verum (VBC), і VBC виконується через **два виробничі рівні виконання** — **інтерпретатор VBC Рівня 0** або **нативний код LLVM AOT Рівня 1**. Супутній шлях **MLIR AOT** завчасно компілює ядра `@device(gpu)` у бінарні файли GPU, що вбудовуються у фінальний виконуваний файл. Експериментальні точки входу JIT (`execute_llvm_jit` та `run_mlir_jit` у `verum_compiler::pipeline`, захищені прапорцями `CompilationMode::Jit` та `CompilationMode::MlirJit`) існують для інтерактивної розробки та гарячого перезавантаження, але JIT не є виробничим рівнем виконання.
 
 **«Рівень» (tier) означає дві різні речі в цій кодовій базі, і їх змішування — найпоширеніша помилка під час читання цієї сторінки.** Рівні виконання — це Рівень 0 (інтерпретатор VBC) та Рівень 1 (компілятор LLVM AOT у нативний код). Рівні CBGR (посилання з поколіннями та повноваженнями) — це три види посилань: `&T` (перевіряється під час виконання), `&checked T` та `&unsafe T` (нульові накладні витрати на перевірку розіменування за AOT) — саме їх позначає `CbgrTier::Tier0/1/2` у `verum_vbc`. Компілятор являє собою робочий простір Rust із 43 учасників, організований у п'ять шарів, плюс тонкий Шар 1.5 спільних визначень типів протоколів, щоб розірвати циклічну залежність, яка інакше виникла б між системою типів і бекендом SMT.
+
+## Швидкий старт {#quick-start}
+
+Запустіть коротку автономну програму, що проходить через увесь стек компілятора — лексер, парсер, перевірку типів уточнення, перевірку запозичень CBGR та виконання VBC:
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## Маршрути читання {#reading-paths}
 

@@ -4,7 +4,7 @@ title: "libc’siz mimari — yük taşıyıcı mimari değişmez"
 description: "Tüm katmanlarda kaynak düzeyinde C/C++ ara katmanı yasağı kuralı, üretilen AOT programlar için katı libc’sizlik, taşınabilir konak CLI gereksinimleri, kalan denetimler ve yapıt doğrulaması."
 locale: "tr"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/tr/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/tr/docs/architecture/no-libc-architecture"
 düzeyinde C/C++ ara katmanı yasağı kuralı ve üretilen AOT programlar için
 katı bir libc’siz bağımlılık sözleşmesi. Konak CLI aracının ayrı bir işletim
 sistemi uyumluluğu ve paketleme gereksinimi vardır.**
+
+## Hızlı başlangıç {#quick-start}
+
+Proje yapımı C/C++ ara katmanları veya libc çağrıları olmadan doğrudan VBC intrinsikleri üzerinden alçaltılan saf Verum bayt işlemeyi çalıştırın:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## Kaynak düzeyinde sınır (tüm katmanlar) {#source-level-boundary-all-tiers}
 

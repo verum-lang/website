@@ -4,7 +4,7 @@ title: "OWL 2 整合"
 description: "Verum 文件：OWL 2 整合。"
 locale: "zh-tw"
 canonicalId: "verification/owl2"
-canonicalSha256: "11f7489b038e7370"
+canonicalSha256: "2aebfdf019bebb65"
 slug: "/zh-tw/docs/verification/owl2"
 ---
 
@@ -15,6 +15,37 @@ slug: "/zh-tw/docs/verification/owl2"
 本頁涵蓋 OWL 2 堆疊的完整介面。它將[框架公理系統](framework-axioms.md)（提供可信邊界紀律）與 [MSFS 座標投影](msfs-coord.md)（將 OWL 2 定位於 Diakrisis 格中的 `ν=1, τ=intensional`）結合在一起。
 
 ---
+
+## 快速開始 {#quick-start}
+
+在可執行的 Verum 中建立明確的 TBox 包含（subsumption）公理清單，並檢查直接類別階層從屬關係：
+
+```verum
+/// Open-world concept subsumption check: every verified subclass relation preserves hierarchy depth.
+type Subsumption is { sub_class: Text, super_class: Text };
+
+fn is_direct_parent(axioms: &List<Subsumption>, child: &Text, parent: &Text) -> Bool {
+    let mut i = 0;
+    while i < axioms.len() {
+        if axioms[i].sub_class == *child && axioms[i].super_class == *parent {
+            return true;
+        }
+        i = i + 1;
+    }
+    false
+}
+
+fn main() {
+    let tbox: List<Subsumption> = [
+        Subsumption { sub_class: "Square", super_class: "Rectangle" },
+        Subsumption { sub_class: "Rectangle", super_class: "Polygon" },
+    ];
+    let c = "Square";
+    let p = "Rectangle";
+    assert(is_direct_parent(&tbox, &c, &p));
+    print("verification-owl2 TBox subsumption Square <= Rectangle verified");
+}
+```
 
 ## 1. 為什麼在 Verum 中支援 OWL 2？ {#1-why-owl-2-in-verum}
 

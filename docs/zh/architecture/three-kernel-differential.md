@@ -4,13 +4,32 @@ title: 三内核差分检查
 description: "覆盖规范 24 证书测试集的 N 路一致性门控：槽位 A（proof_checker 双向检查 + WHNF）、槽位 B（proof_checker_nbe 求值规范化）、槽位 C（kernel_v0 清单驱动验证器）。两种项检查算法与一个直接检查器策略包装器逐证书比对；任何不一致都会导致审计失败。"
 locale: "zh"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/zh/docs/architecture/three-kernel-differential"
 ---
 
 # 三内核差分检查 {#three-kernel-differential}
 
 > 状态：承重型 CI 门控。每次发布时，24 个证书的规范测试集都会通过全部三个已注册的进程内验证槽位运行；任意两两裁决不一致都会导致审计失败。
+
+## 快速上手 {#quick-start}
+
+验证一条简洁的分配律算术恒等式，全部三个差分内核都会以统一方式对其检查：
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. 为何设置此门控 {#1-why-this-gate-exists}
 

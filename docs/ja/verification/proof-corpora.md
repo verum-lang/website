@@ -4,7 +4,7 @@ title: 証明コーパス
 description: "Verum 上での大規模証明コーパスの構成 — レイアウト、階層化、ステータス追跡、リリースゲート CI。"
 locale: "ja"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/ja/docs/verification/proof-corpora"
 ---
 
@@ -13,6 +13,33 @@ slug: "/ja/docs/verification/proof-corpora"
 Verum の検証基盤 — 階層化された `@verify(...)` ディスパッチ、`@framework(name, "citation")` 公理帰属、LCF スタイルの `verum_kernel`、`verum audit --framework-axioms`、`verum audit --proof-honesty`、および `verum check-proof` — は、**あらゆる**大規模証明コーパスをサポートするように設計されています。
 
 このページでは、Verum 上の証明コーパスがどのようなものかを説明します。具体的には、cog レイアウト、信頼度による定理の階層化、CI で強制される監査インベントリ、そしてすべての信頼仮定と証明書をリプレイ可能に保つ公開ワークフローについて解説します。
+
+## クイックスタート {#quick-start}
+
+基底補題とそこから導出される定理をまとめて検証する、最小構成の階層化コーパスファイルを実行してみましょう。
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## 証明コーパスとは {#what-a-proof-corpus-is}
 

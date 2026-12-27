@@ -4,7 +4,7 @@ title: "ランタイムティアとプロファイル"
 description: "実行モード（インタープリタ vs AOT）、CBGR 安全性ティア、および標準ライブラリを分類する 6 つのランタイムプロファイル — 各軸で実装済みの事項を明記。"
 locale: "ja"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "fb15b98b6b60910a"
+canonicalSha256: "397d176ebe752b50"
 slug: "/ja/docs/architecture/runtime-tiers"
 ---
 
@@ -19,6 +19,31 @@ Verum プログラムの実行方法は、互いに独立した 3 つの軸に�
 | **ランタイムプロファイル** | ターゲットがサポートできるランタイムのサブセット   | ビルド時の `@cfg(runtime = "...")`      |
 
 以下、各軸を順に説明したうえで、それらがどのように組み合わさるかを解説します。
+
+## クイックスタート {#quick-start}
+
+同じ決定論的数値カーネルを Tier 0（`verum run --interp`）と Tier 1（`verum run --aot`）の両方で実行し、ランタイムティア間でビット単位で同一の結果が得られることを確認します：
+
+```verum
+/// Deterministic workload that produces identical results on Tier 0 (`--interp`) and Tier 1 (`--aot`).
+fn dot_product(xs: &List<Int>, ys: &List<Int>) -> Int {
+    let mut acc = 0;
+    let mut i = 0;
+    while i < xs.len() && i < ys.len() {
+        acc = acc + xs[i] * ys[i];
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let a = [1, 2, 3, 4];
+    let b = [10, 20, 30, 40];
+    let dp = dot_product(&a, &b);
+    assert_eq(dp, 300);
+    print(f"runtime-tiers dot_product = {dp}");
+}
+```
 
 ## 軸 1 — 実行モード {#axis-1-execution-mode}
 

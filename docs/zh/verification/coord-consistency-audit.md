@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum 文档：坐标一致性与框架可靠性审计。"
 locale: "zh"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/zh/docs/verification/coord-consistency-audit"
 ---
 
@@ -18,6 +18,28 @@ slug: "/zh/docs/verification/coord-consistency-audit"
 | `verum audit --coord-consistency` | 框架引用与验证注解 | 未记录框架谱系的验证注解，以及坐标分类结果 |
 
 两个命令均支持向标准输出打印文本与 JSON 格式。当需要生成报告文件时，可将 JSON 重定向输出。坐标审计在遇到缺失框架的行时会失败退出；框架审计在遇到解析错误时会失败退出（绝不会静默跳过无法解析的 `.vr` 文件），并报告公理分类结果而不会因占位符而失败。
+
+## 快速开始 {#quick-start}
+
+验证一个代表 `verum audit --coord-consistency` 所检查一致性性质的传递性秩序（rank-ordering）不变量：
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

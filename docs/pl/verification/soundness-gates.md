@@ -4,7 +4,7 @@ title: "Bramki poprawności w walidacji dowodów"
 description: "Dokumentacja Verum: Bramki poprawności w walidacji dowodów."
 locale: "pl"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/pl/docs/verification/soundness-gates"
 ---
 
@@ -44,6 +44,31 @@ dowodowego, chyba że term ten odpowiada strukturalnie celowi, który ma
 rozstrzygać**. Podobieństwo syntaktyczne nie jest dowodem własności
 matematycznej; wspólny kształt pod niewłaściwym operatorem nie jest
 równością.
+
+## Szybki start {#quick-start}
+
+Uruchom klasyfikator wariantów sprawdzany kontraktem, który spełnia bramki poprawności i niewakuacyjności w Verum:
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## Katalog bramek {#catalogue-of-gates}
 

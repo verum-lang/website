@@ -4,7 +4,7 @@ title: "런타임 티어와 프로파일"
 description: "실행 모드(인터프리터 vs AOT), CBGR(권한 기반 세대 참조) 안전성 티어, 그리고 표준 라이브러리를 구성하는 여섯 가지 런타임 프로파일 — 각 축에서 구현된 항목을 함께 표시합니다."
 locale: "ko"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "fb15b98b6b60910a"
+canonicalSha256: "397d176ebe752b50"
 slug: "/ko/docs/architecture/runtime-tiers"
 ---
 
@@ -21,6 +21,31 @@ slug: "/ko/docs/architecture/runtime-tiers"
 
 이 문서의 나머지 부분에서는 각 축을 차례로 다룬 뒤, 이들이 어떻게 결합되는지
 설명합니다.
+
+## 빠른 시작 {#quick-start}
+
+동일한 결정론적 수치 커널을 Tier 0(`verum run --interp`)과 Tier 1(`verum run --aot`)에서 실행하여 런타임 티어 전반에 걸쳐 비트 단위로 동일한 결과를 확인해 보세요:
+
+```verum
+/// Deterministic workload that produces identical results on Tier 0 (`--interp`) and Tier 1 (`--aot`).
+fn dot_product(xs: &List<Int>, ys: &List<Int>) -> Int {
+    let mut acc = 0;
+    let mut i = 0;
+    while i < xs.len() && i < ys.len() {
+        acc = acc + xs[i] * ys[i];
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let a = [1, 2, 3, 4];
+    let b = [10, 20, 30, 40];
+    let dp = dot_product(&a, &b);
+    assert_eq(dp, 300);
+    print(f"runtime-tiers dot_product = {dp}");
+}
+```
 
 ## 축 1 — 실행 모드 {#axis-1-execution-mode}
 

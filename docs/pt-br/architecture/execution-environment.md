@@ -4,7 +4,7 @@ title: "Ambiente de execução (θ+)"
 description: "Como memória, capacidades, recuperação de erros e concorrência se unificam em uma única estrutura de tempo de execução — os detalhes internos do runtime de Verum, documentados conforme a implementação."
 locale: "pt-br"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "8a089a84e8e71b7c"
+canonicalSha256: "48c3fca1a676256a"
 slug: "/pt-br/docs/architecture/execution-environment"
 ---
 
@@ -17,6 +17,34 @@ cria uma raiz autônoma. `core.runtime.run` fornece uma raiz nova a um
 callback síncrono como `&mut ExecutionEnv`. Mantenha o empréstimo dentro
 do callback. `fork()` cria um filho com sua própria identidade e um
 vínculo com o ID do pai.
+
+## Início rápido {#quick-start}
+
+Provisione um valor de contexto explícito e leia-o através de uma fronteira de chamada para ver o modelo de dependências do ambiente de execução do Verum em ação:
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
 
 ## Campos do ambiente {#environment-fields}
 

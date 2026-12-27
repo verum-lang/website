@@ -5,7 +5,7 @@ description: "Vérification de preuves directe et par NbE, enveloppe de politiqu
 slug: "/fr/docs/verification/two-kernel-architecture"
 locale: "fr"
 canonicalId: "verification/two-kernel-architecture"
-canonicalSha256: "6163cf8f467b3689"
+canonicalSha256: "9c5c17d3f51316e3"
 ---
 
 # Vérification différentielle de noyaux {#differential-kernel-verification}
@@ -16,6 +16,24 @@ différents. L’emplacement `kernel_v0` encapsule le vérificateur direct avec 
 contrôles supplémentaires portant sur le manifeste et la politique métathéorique.
 Cette distinction détermine quels types de défauts partagés une comparaison peut
 mettre au jour.
+
+## Démarrage rapide {#quick-start}
+
+Vérifiez une identité arithmétique close que le vérificateur par substitution et le vérificateur NbE de Verum valident à l’identique :
+
+```verum
+/// Closed arithmetic claim checked identically by both the substitution and NbE checkers.
+theorem add_zero_left_right(n: Int)
+    ensures 0 + n == n + 0
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 73, 73 + 0);
+    print("two-kernel-architecture identity verified: 0 + 73 == 73 + 0");
+}
+```
 
 ## 1. Pourquoi plusieurs noyaux ? {#1-why-multiple-kernels}
 

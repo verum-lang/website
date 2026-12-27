@@ -4,7 +4,7 @@ title: Pipeline di compilazione
 description: "Fasi end-to-end del compilatore VBC-first di Verum: parsing diretto su AST, registrazione meta, verifica, analisi semantica, lowering a VBC, monomorfizzazione, esecuzione e linking."
 locale: "it"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/it/docs/architecture/compilation-pipeline"
 ---
 
@@ -14,6 +14,25 @@ Il compilatore adotta un'**architettura VBC-first**: ogni programma
 esegue il lowering verso il bytecode VBC, e il VBC viene interpretato
 (Livello 0) oppure compilato in codice nativo tramite LLVM (Livello 1).
 L'orchestrazione risiede in `verum_compiler::pipeline::CompilationPipeline`.
+
+## Avvio rapido {#quick-start}
+
+Compila ed esegui un modulo a file singolo con un tipo di raffinamento in modo che ogni fase della pipeline — parsing, risoluzione, type-checking, verifica, lowering VBC ed esecuzione — venga eseguita end-to-end:
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## Debug per fase {#debugging-by-phase}
 

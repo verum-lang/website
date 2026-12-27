@@ -4,7 +4,7 @@ title: 内核信任边界
 description: 独立的 verum_proof 双重检查器（verum-native/1）、verum_source_proof 进程外边界、更广泛的 verum_kernel CoreTerm 基础设施，以及证书回放、求解器证明声明和审计注册表的确切保证。
 locale: "zh"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "3038a58a7633c7b3"
+canonicalSha256: "e42abb58ff1d5b4e"
 slug: "/zh/docs/architecture/trusted-kernel"
 ---
 
@@ -34,6 +34,25 @@ crate 的名称并不足以指明实际执行了哪份信任契约。
 [`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs)、
 [`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs)、
 [`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs)。
+
+## 快速上手 {#quick-start}
+
+运行一个无需外部公理即可完成验证的封闭算术定理及其可执行 `main` 函数：
+
+```verum
+/// Closed kernel-checked arithmetic claim verified without external axioms.
+theorem zero_left_identity(n: Int)
+    ensures 0 + n == n
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 0 + 99;
+    assert_eq(v, 99);
+    print(f"trusted-kernel zero_left_identity ok: {v}");
+}
+```
 
 ## 内核所处的位置 {#where-the-kernel-sits}
 

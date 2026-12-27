@@ -4,7 +4,7 @@ title: "定量型別（Atkey QTT）"
 description: "Verum 文件：定量型別（Atkey QTT）。"
 locale: "zh-tw"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "5d7386af3a4932ce"
+canonicalSha256: "aef9c8c16581ef6c"
 slug: "/zh-tw/docs/verification/quantitative-types"
 ---
 
@@ -14,6 +14,27 @@ slug: "/zh-tw/docs/verification/quantitative-types"
 
 
 ---
+
+## 快速開始 {#quick-start}
+
+透過將值移動（move）至一個會回傳全新收據的消耗函式，來為單次消耗的資源所有權建模：
+
+```verum
+/// Linear-style single-consumption token: consuming `Ticket` yields a receipt once.
+type Ticket is { id: Int };
+type Receipt is { ticket_id: Int };
+
+fn redeem(ticket: Ticket) -> Receipt {
+    Receipt { ticket_id: ticket.id }
+}
+
+fn main() {
+    let t = Ticket { id: 701 };
+    let r = redeem(t);
+    assert_eq(r.ticket_id, 701);
+    print(f"quantitative token redeemed: receipt #{r.ticket_id}");
+}
+```
 
 ## 1. 三種數量 {#1-the-three-quantities}
 

@@ -5,7 +5,7 @@ description: "Описания правил начальной загрузки 
 slug: "/ru/docs/verification/kernel-v0"
 locale: "ru"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — метатеория начальной загрузки Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -27,6 +27,25 @@ canonicalSha256: "e7fce2c2b8d8a1f3"
 дифференциальном тестировании — включая `kernel_v0` в качестве третьего
 алгоритмического слота — см.
 [Трёхъядерная архитектура](./two-kernel-architecture.md).
+
+## Быстрый старт {#quick-start}
+
+Проверьте минимальную лемму сохранения порядка, чисто верифицируемую в пределах доверенной границы ядра:
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. Архитектурная картина {#1-the-architectural-picture}
 

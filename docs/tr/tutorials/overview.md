@@ -5,7 +5,7 @@ description: Çok adımlı rehberli uygulamalar. Sıfırdan çalışan bir progr
 slug: "/tr/docs/tutorials"
 locale: "tr"
 canonicalId: "tutorials/overview"
-canonicalSha256: "5e56947b897a4ba4"
+canonicalSha256: "fb4b3bc4e23f1bdc"
 ---
 
 # Eğitimler {#tutorials}
@@ -21,6 +21,36 @@ ve tek bir kavramsal kesiti derinlemesine ele alır.
 
 Belirli bir göreve yönelik kısa kod parçaları mı arıyorsunuz?
 **[Yemek Kitabı](/tr/docs/cookbook)** bölümüne bakın.
+
+## Hızlı başlangıç {#quick-start}
+
+Aşağıdaki yollardan birine başlamadan önce araç zincirinizi 15 satırlık bir programla doğrulayın:
+
+```verum
+/// First 15-line Verum program uniting a record type, a helper function, and an assertion.
+type Step is { name: Text, minutes: Int };
+
+fn total_minutes(steps: &List<Step>) -> Int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < steps.len() {
+        sum = sum + steps[i].minutes;
+        i = i + 1;
+    }
+    sum
+}
+
+fn main() {
+    let track: List<Step> = [
+        Step { name: "setup", minutes: 5 },
+        Step { name: "types", minutes: 15 },
+        Step { name: "verify", minutes: 10 },
+    ];
+    let total = total_minutes(&track);
+    assert_eq(total, 30);
+    print(f"tutorials-overview track duration = {total} min");
+}
+```
 
 ## Yol haritası seçme {#picking-a-track}
 

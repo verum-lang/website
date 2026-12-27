@@ -4,7 +4,7 @@ title: "執行期層級與設定檔"
 description: "執行模式（直譯器 vs AOT）、CBGR 安全層級，以及標準程式庫所組織的六種執行期設定檔 —— 並標明每個維度上已實作的功能。"
 locale: "zh-tw"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "fb15b98b6b60910a"
+canonicalSha256: "397d176ebe752b50"
 slug: "/zh-tw/docs/architecture/runtime-tiers"
 ---
 
@@ -19,6 +19,31 @@ slug: "/zh-tw/docs/architecture/runtime-tiers"
 | **執行期設定檔**       | 目標平台所能支援的執行期子集                         | 建置期的 `@cfg(runtime = "...")`        |
 
 本頁接下來的內容將依序介紹每個軸線，接著說明它們如何組合運作。
+
+## 快速開始 {#quick-start}
+
+分別在 Tier 0（`verum run --interp`）與 Tier 1（`verum run --aot`）上執行相同的確定性數值核心，以確認跨執行期層級的結果位元級完全一致：
+
+```verum
+/// Deterministic workload that produces identical results on Tier 0 (`--interp`) and Tier 1 (`--aot`).
+fn dot_product(xs: &List<Int>, ys: &List<Int>) -> Int {
+    let mut acc = 0;
+    let mut i = 0;
+    while i < xs.len() && i < ys.len() {
+        acc = acc + xs[i] * ys[i];
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let a = [1, 2, 3, 4];
+    let b = [10, 20, 30, 40];
+    let dp = dot_product(&a, &b);
+    assert_eq(dp, 300);
+    print(f"runtime-tiers dot_product = {dp}");
+}
+```
 
 ## 軸線 1 —— 執行模式 {#axis-1-execution-mode}
 

@@ -4,7 +4,7 @@ title: "アーティキュレーション衛生（Articulation Hygiene）"
 description: "Verum ドキュメント: アーティキュレーション衛生（Articulation Hygiene）。"
 locale: "ja"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "347edc3619cbb704"
+canonicalSha256: "854e4db98d26e7ab"
 slug: "/ja/docs/verification/articulation-hygiene"
 ---
 
@@ -17,6 +17,26 @@ slug: "/ja/docs/verification/articulation-hygiene"
 このページは [VVA](../architecture/verification-pipeline.md) §13 の規範仕様です。
 
 ---
+
+## クイックスタート {#quick-start}
+
+独立した階層を生の整数に潰すのではなく、概念的な境界を保つために異なる名前付きラッパー型を使用します：
+
+```verum
+/// Distinct domain types keep conceptual layers explicit instead of collapsing them to raw Ints.
+type LayerRank is (Int);
+type StratumRank is (Int);
+
+fn describe_coordinate(layer: LayerRank, stratum: StratumRank) -> Text {
+    f"L{layer.0}/S{stratum.0}"
+}
+
+fn main() {
+    let coord = describe_coordinate(LayerRank(2), StratumRank(1));
+    assert_eq(coord, "L2/S1");
+    print(f"articulation-hygiene coordinate = {coord}");
+}
+```
 
 ## 1. 原則 (NO-19) {#1-principle-no-19}
 

@@ -4,13 +4,37 @@ title: Aspectos internos de CBGR
 description: "Documentación de Verum: Aspectos internos de CBGR."
 locale: "es"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/es/docs/architecture/cbgr-internals"
 ---
 
 # Aspectos internos de CBGR {#cbgr-internals}
 
 Esta página cubre la disposición en tiempo de ejecución, la secuencia de validación y los análisis de promoción en tiempo de compilación detrás de las referencias generacionales basadas en capacidades (CBGR). Para el modelo orientado al usuario, véase [Lenguaje → CBGR](/es/docs/language/cbgr).
+
+## Inicio rápido {#quick-start}
+
+Pasa un préstamo compartido gestionado (`&SlotCounter`) y un préstamo mutable (`&mut SlotCounter`) entre límites de función para observar directamente la semántica de referencias CBGR:
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## Estructuras de datos {#data-structures}
 

@@ -5,7 +5,7 @@ description: "선언된 유니버스 풋프린트와 유한 리플렉션 샘플�
 slug: "/ko/docs/verification/reflection-tower"
 locale: "ko"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # 리플렉션 타워 {#reflection-tower}
@@ -28,6 +28,29 @@ canonicalSha256: "42b710aaebab3806"
 풋프린트 상한 위반, 샘플링된 스칼라 계산의 회귀를 드러낼 수 있습니다.
 그러나 유한한 인덱스 집합으로부터 보편 정리를 확립하거나, 문헌 인용을 증명으로
 바꾸거나, 괴델의 불완전성 정리를 우회할 수는 없습니다.
+
+## 빠른 시작 {#quick-start}
+
+리플렉션 타워의 여러 단계에 걸쳐 추적되는 유한 고정점 안정성 순회(stability walk)를 모델링하십시오:
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## 명령 실행 {#command-invocation}
 

@@ -5,7 +5,7 @@ description: Resep berorientasi tugas — kode nyata untuk tugas-tugas umum Veru
 slug: "/id/docs/cookbook"
 locale: "id"
 canonicalId: "cookbook/overview"
-canonicalSha256: "d12c166baf7975a2"
+canonicalSha256: "35790df41e9c447a"
 ---
 
 # Buku Resep {#cookbook}
@@ -15,6 +15,30 @@ resep berdiri sendiri — salin ke dalam proyek Anda sebagai titik awal.
 
 Mencari panduan pembangunan yang lebih panjang? Lihat
 **[Tutorial](/id/docs/tutorials)**.
+
+## Mulai cepat {#quick-start}
+
+Setiap resep di buku resep ini berdiri sendiri dan dapat dijalankan dengan `verum run`:
+
+```verum
+/// Quick taste of the Verum Cookbook style: complete, self-contained, runnable `fn main()`.
+fn filter_above(values: &List<Int>, cutoff: Int) -> List<Int> {
+    let mut kept: List<Int> = List.new();
+    for v in values {
+        if *v > cutoff {
+            kept.push(*v);
+        }
+    }
+    kept
+}
+
+fn main() {
+    let readings = [12, 45, 8, 63, 29];
+    let high = filter_above(&readings, 25);
+    assert_eq(high.len(), 3);
+    print(f"cookbook-overview kept {high.len()} readings above 25");
+}
+```
 
 ## Memasukkan data {#getting-data-in}
 

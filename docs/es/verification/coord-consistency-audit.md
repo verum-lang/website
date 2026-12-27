@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Documentación de Verum: Auditorías de consistencia de coordenadas + solidez de marcos."
 locale: "es"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/es/docs/verification/coord-consistency-audit"
 ---
 
@@ -23,6 +23,28 @@ cuando necesites un archivo de informe. La auditoría de coordenadas falla ante 
 marco faltante; la auditoría de marcos falla ante errores de análisis sintáctico (los archivos
 `.vr` no analizables nunca se omiten en silencio) e informa clasificaciones de axiomas sin
 fallar ante marcadores de posición.
+
+## Inicio rápido {#quick-start}
+
+Verifica un invariante transitivo de ordenación de rangos representativo de las propiedades de consistencia comprobadas por `verum audit --coord-consistency`:
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

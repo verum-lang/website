@@ -4,13 +4,34 @@ title: Lean 差分チェッカー
 description: "Verum の信頼ベースカーネルと独立した Lean 実行ファイル（verum_replay_checker）との間の証明書単位の一致ゲート。24 件の正規バッテリーを双方で実行し、各証明書の判定が一致する必要があります。三者証明器リプレイが健全性エクスポートのメタ理論形状を検証するのに対し、このゲートは運用上のカーネルを検証し、再実装と同一の受理/拒否判定を確認します。"
 locale: "ja"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/ja/docs/architecture/differential-lean-checker"
 ---
 
 # Lean 差分チェッカー {#differential-lean-checker}
 
 > ステータス：中核的な CI ゲート。24 件の正規バッテリーはリリースごとに信頼ベースカーネルと Lean ReferenceChecker の双方で実行され、証明書単位で判定が一致しない場合、監査は失敗します。
+
+## クイックスタート {#quick-start}
+
+独立した証明チェッカーが同一に検証する有界な結合法則と、その実行時チェックを合わせて実行します。
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. このゲートが存在する理由 {#1-why-this-gate-exists}
 

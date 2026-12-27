@@ -4,7 +4,7 @@ title: Satır Polimorfizmi
 description: "Açık kayıt türü sözdizimi, işlevsel kayıt güncellemeleri ve mevcut tür denetimi sınırlamaları."
 locale: "tr"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/tr/docs/language/row-polymorphism"
 ---
 
@@ -23,6 +23,40 @@ Aşağıdaki tabloda yer alan her sınırlama, bu sayfadaki ilgili kod parçacı
 üzerinde `verum check` çalıştırılarak doğrudan yeniden üretilebilir. Yapısal
 güvenlik için açık kayıt türlerine bel bağlamadan önce durum tablosunu okuyun.
 :::
+
+## Hızlı başlangıç {#quick-start}
+
+Satır polimorfik açık kayıtlar olgunlaşırken ortak bir alanı dışa açan herhangi bir kaydı kabul etmek için bugün dar bir protokol izdüşümü kullanın:
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## Fikir {#the-idea}
 

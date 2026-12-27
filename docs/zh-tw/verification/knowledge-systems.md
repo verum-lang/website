@@ -4,7 +4,7 @@ title: "知識系統驗證設定檔"
 description: "為 Noesis 及其他管理理論、假設與驗證證據的系統所設計的可重現證明項設定檔與明確整合契約。"
 locale: "zh-tw"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/zh-tw/docs/verification/knowledge-systems"
 ---
 
@@ -16,6 +16,30 @@ slug: "/zh-tw/docs/verification/knowledge-systems"
 可攜式原生檢查器與作用域原始碼詳述器（scoped source elaborator）目前皆可使用；
 Noesis 透過受限的工作行程（bounded workers）整合它們，且儲存的成功旗標
 永遠無法取代對精確產出物的證明重播。
+
+## 快速開始 {#quick-start}
+
+模擬驗證封閉證明項陳述時所回傳的結構化 `Accepted` / `Rejected` 報告：
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## 最小證明項設定檔 {#the-minimal-proof-term-profile}
 

@@ -4,7 +4,7 @@ title: Differentieller Lean-Checker
 description: "Zertifikat-für-Zertifikat-Übereinstimmungs-Gate zwischen Verums Trusted-Base-Kernel und einer unabhängigen Lean-Ausführbaren (verum_replay_checker). Eine kanonische 24-Zertifikat-Batterie wird durch beide ausgeführt; die Urteile pro Zertifikat müssen übereinstimmen. Während das Tri-Prover-Replay die Metatheorie-Form des Korrektheitsexports prüft, prüft dieses Gate den operativen Kernel — dieselben Annahme-/Ablehnungsurteile wie bei einer Neuimplementierung."
 locale: "de"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/de/docs/architecture/differential-lean-checker"
 ---
 
@@ -14,6 +14,27 @@ slug: "/de/docs/architecture/differential-lean-checker"
 > jedem Release durch den Trusted-Base-Kernel und den Lean-`ReferenceChecker`
 > ausgeführt; eine Abweichung im Urteil eines einzelnen Zertifikats lässt
 > das Audit fehlschlagen.
+
+## Schnellstart {#quick-start}
+
+Führen Sie ein begrenztes Assoziativitätsgesetz aus, das unabhängige Beweis-Checker neben seiner Laufzeitprüfung identisch verifizieren:
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. Warum dieses Gate existiert {#1-why-this-gate-exists}
 

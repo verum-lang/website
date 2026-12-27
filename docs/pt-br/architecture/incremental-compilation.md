@@ -4,7 +4,7 @@ title: Compilação Incremental
 description: "Caches de compilação, limites de invalidação, verificações paralelas da stdlib e perfilamento."
 locale: "pt-br"
 canonicalId: "architecture/incremental-compilation"
-canonicalSha256: "d054cb622f53bd4b"
+canonicalSha256: "8eb5fcf6603c4d82"
 slug: "/pt-br/docs/architecture/incremental-compilation"
 ---
 
@@ -14,6 +14,25 @@ O Verum utiliza diversos caches em diferentes estágios de compilação. Um mód
 sintaticamente, um script compilado e um objeto nativo possuem entradas e condições de
 validade distintas. Um acerto em um cache não estabelece que o restante da compilação
 possa ser ignorado.
+
+## Início rápido {#quick-start}
+
+Execute um módulo puro e determinístico cuja impressão digital de conteúdo permanece estável entre execuções incrementais repetidas de `verum check` / `verum build`:
+
+```verum
+/// Deterministic pure function whose module fingerprint stays stable across incremental builds.
+fn fnv_step(hash: Int, byte_val: Int) -> Int {
+    (hash * 31 + byte_val) % 1_000_000_007
+}
+
+fn main() {
+    let mut h = 7;
+    h = fnv_step(h, 118);
+    h = fnv_step(h, 114);
+    assert(h > 0);
+    print(f"incremental-compilation fingerprint step = {h}");
+}
+```
 
 ## Limites de cache {#cache-boundaries}
 

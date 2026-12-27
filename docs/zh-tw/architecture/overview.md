@@ -4,7 +4,7 @@ title: "架構總覽"
 description: "Verum 編譯器的分層架構 —— VBC 優先（VBC-first）、基於能力路由的 SMT，以及釐清「層級（tier）」的兩種不同含義。"
 locale: "zh-tw"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/zh-tw/docs/architecture/overview"
 ---
 
@@ -13,6 +13,31 @@ slug: "/zh-tw/docs/architecture/overview"
 Verum 是一個 **VBC（Verum 位元組碼）優先** 的編譯器：每個程式都會降階（lower）為 Verum 位元組碼，而 VBC 透過 **兩種生產級執行層級** 執行 —— **Tier 0 VBC 直譯器** 或 **Tier 1 LLVM AOT 原生碼**。伴隨的 **MLIR AOT** 路徑會將 `@device(gpu)` 核心預先編譯為嵌入最終可執行檔中的 GPU 二進位碼。實驗性質的 JIT 進入點（位於 `verum_compiler::pipeline` 中的 `execute_llvm_jit` 與 `run_mlir_jit`，受限於 `CompilationMode::Jit` 與 `CompilationMode::MlirJit` 旗標）是為了互動式開發與熱重載而存在，但 JIT 並非生產級執行層級。
 
 **「層級（Tier）」在本程式碼庫中有兩種截然不同的含義，混淆兩者是閱讀本頁時最常見的誤解。** 執行層級指的是 Tier 0（VBC 直譯器）與 Tier 1（LLVM AOT 原生編譯器）。CBGR（基於權能與世代的參考）層級則是指三種參考種類 —— `&T`（於執行期檢查）、`&checked T` 與 `&unsafe T`（在 AOT 下達成零解參考檢查負擔）—— 它們也是 `verum_vbc` 中 `CbgrTier::Tier0/1/2` 所命名的對象。編譯器是一個由 43 個成員組成的 Rust 工作區，組織為五個主要層級，外加一層輕薄的 Layer 1.5（共用協定型別定義），用來打破型別系統與 SMT 後端之間原本會產生的循環相依性。
+
+## 快速開始 {#quick-start}
+
+執行一個簡短且自包含的程式，走訪完整的編譯器堆疊 —— 詞法分析器、剖析器、精化型別檢查器、CBGR 借用檢查與 VBC 執行：
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## 閱讀路徑 {#reading-paths}
 

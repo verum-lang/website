@@ -4,7 +4,7 @@ title: Panoramica dell'architettura
 description: "L'architettura a strati del compilatore Verum — VBC-first, SMT instradato per capability e i due significati distinti di «livello»."
 locale: "it"
 canonicalId: "architecture/overview"
-canonicalSha256: "51110d0801c3e46c"
+canonicalSha256: "ab425ce41984bd90"
 slug: "/it/docs/architecture/overview"
 ---
 
@@ -31,6 +31,31 @@ Il compilatore è un workspace Rust composto da 43 membri organizzato in cinque
 strati, più un sottile Strato 1.5 di definizioni condivise di tipi di protocollo
 per interrompere quella che altrimenti sarebbe una dipendenza circolare tra il
 sistema di tipi e il backend SMT.
+
+## Avvio rapido {#quick-start}
+
+Esegui un breve programma autonomo che attraversa l'intero stack del compilatore — lexer, parser, type checker di raffinamento, controllo dei borrow CBGR ed esecuzione VBC:
+
+```verum
+/// Compact end-to-end sample exercising parser, type checker, refinement, CBGR borrow, and VBC interpreter.
+type Score is Int{>= 0 && <= 100};
+
+fn average_score(scores: &List<Score>) -> Int {
+    if scores.is_empty() { return 0; }
+    let mut sum = 0;
+    for s in scores {
+        sum = sum + *s;
+    }
+    sum / scores.len()
+}
+
+fn main() {
+    let scores: List<Score> = [80, 90, 100];
+    let avg = average_score(&scores);
+    assert_eq(avg, 90);
+    print(f"pipeline overview avg={avg}");
+}
+```
 
 ## Percorsi di lettura {#reading-paths}
 

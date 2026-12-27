@@ -4,7 +4,7 @@ title: Quantificatori
 description: "forall ed exists — espressioni quantificate universalmente ed esistenzialmente."
 locale: "it"
 canonicalId: "language/quantifiers"
-canonicalSha256: "80f80db93a2fe696"
+canonicalSha256: "a112f7ea48f5bb48"
 slug: "/it/docs/language/quantifiers"
 ---
 
@@ -15,6 +15,33 @@ ed `exists` — utilizzabili ovunque sia attesa un'espressione: all'interno di
 raffinamenti, clausole `ensures` / `requires`, controlli `@verify` ed enunciati
 di teoremi. **Non** sono primitive a runtime; il compilatore le abbassa in
 termini SMT per il verificatore.
+
+## Avvio rapido {#quick-start}
+
+Combina un teorema intero quantificato universalmente con un predicato limitato su una collezione in un unico modulo eseguibile:
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
 
 ## Le tre forme di binding {#the-three-binding-forms}
 

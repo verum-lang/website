@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Документация Verum: аудиты согласованности координат и корректности фреймворка."
 locale: "ru"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/ru/docs/verification/coord-consistency-audit"
 ---
 
@@ -22,6 +22,28 @@ slug: "/ru/docs/verification/coord-consistency-audit"
 файла отчёта перенаправляйте JSON. Аудит координат завершается ошибкой при наличии строк с
 отсутствующим фреймворком; аудит фреймворка завершается ошибкой при ошибках разбора (неподдающиеся разбору
 `.vr`-файлы никогда не пропускаются молча) и выводит классификации аксиом без ошибки на заглушках.
+
+## Быстрый старт {#quick-start}
+
+Проверьте транзитивный инвариант упорядоченности рангов, иллюстрирующий свойства согласованности, которые проверяет `verum audit --coord-consistency`:
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

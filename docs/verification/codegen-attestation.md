@@ -26,6 +26,30 @@ proofs or kernel-discharged proofs.
 This page documents the six pass identifiers, the four attestation
 statuses, the `PassAttestation` record and JSON schema, and the audit gate.
 
+## Quick start {#quick-start}
+
+Model the per-pass attestation status recorded across Verum's canonical codegen passes:
+
+```verum
+/// Model the pass attestation status checked across Verum's canonical codegen passes.
+type AttestationStatus is Verified | Skipped | Deferred | Failed(Text);
+
+type PassRecord is {
+    pass_name: Text,
+    status: AttestationStatus,
+};
+
+fn is_green(rec: &PassRecord) -> Bool {
+    rec.status is AttestationStatus.Verified
+}
+
+fn main() {
+    let rec = PassRecord { pass_name: "vbc_lower", status: AttestationStatus.Verified };
+    assert(is_green(&rec));
+    print(f"codegen-attestation {rec.pass_name}: verified");
+}
+```
+
 ## 1. The six canonical codegen passes
 
 Verum's AOT codegen pipeline runs through six canonical passes:

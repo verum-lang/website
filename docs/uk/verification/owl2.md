@@ -4,7 +4,7 @@ title: Інтеграція з OWL 2
 description: "Документація Verum: інтеграція з OWL 2."
 locale: "uk"
 canonicalId: "verification/owl2"
-canonicalSha256: "11f7489b038e7370"
+canonicalSha256: "2aebfdf019bebb65"
 slug: "/uk/docs/verification/owl2"
 ---
 
@@ -24,6 +24,37 @@ slug: "/uk/docs/verification/owl2"
 (яка позиціонує OWL 2 у точці `ν=1, τ=intensional` у решітці Diakrisis).
 
 ---
+
+## Швидкий старт {#quick-start}
+
+Змоделюйте явний список аксіом підсумації TBox і перевірте пряму належність до ієрархії класів у виконуваному коді Verum:
+
+```verum
+/// Open-world concept subsumption check: every verified subclass relation preserves hierarchy depth.
+type Subsumption is { sub_class: Text, super_class: Text };
+
+fn is_direct_parent(axioms: &List<Subsumption>, child: &Text, parent: &Text) -> Bool {
+    let mut i = 0;
+    while i < axioms.len() {
+        if axioms[i].sub_class == *child && axioms[i].super_class == *parent {
+            return true;
+        }
+        i = i + 1;
+    }
+    false
+}
+
+fn main() {
+    let tbox: List<Subsumption> = [
+        Subsumption { sub_class: "Square", super_class: "Rectangle" },
+        Subsumption { sub_class: "Rectangle", super_class: "Polygon" },
+    ];
+    let c = "Square";
+    let p = "Rectangle";
+    assert(is_direct_parent(&tbox, &c, &p));
+    print("verification-owl2 TBox subsumption Square <= Rectangle verified");
+}
+```
 
 ## 1. Навіщо OWL 2 у Verum? {#1-why-owl-2-in-verum}
 

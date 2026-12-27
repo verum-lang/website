@@ -5,7 +5,7 @@ description: "使用 verum audit --reflection-tower 检查已声明的宇宙足�
 slug: "/zh/docs/verification/reflection-tower"
 locale: "zh"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "42b710aaebab3806"
+canonicalSha256: "24117f73cd4c686f"
 ---
 
 # 反射塔 {#reflection-tower}
@@ -17,6 +17,29 @@ canonicalSha256: "42b710aaebab3806"
 :::
 
 这一区分决定了如何使用该报告：它可以暴露元数据漂移、足迹上限违规以及采样标量计算中的回归；但它无法从有限个索引确立全称定理，无法将文献引用变为证明，也无法绕过哥德尔不完备定理。
+
+## 快速开始 {#quick-start}
+
+对反射塔各阶段所追踪的有界不动点稳定性遍历进行建模：
+
+```verum
+/// Fixed-point iteration modeling the bounded stability walk reported by the reflection tower.
+fn step_toward_cap(level: Int, cap: Int) -> Int {
+    if level < cap { level + 1 } else { cap }
+}
+
+fn main() {
+    let mut stage = 0;
+    let mut steps = 0;
+    while stage < 4 {
+        stage = step_toward_cap(stage, 4);
+        steps = steps + 1;
+    }
+    assert_eq(stage, 4);
+    assert_eq(steps, 4);
+    print(f"reflection-tower stabilized at stage {stage} in {steps} steps");
+}
+```
 
 ## 命令调用 {#command-invocation}
 

@@ -4,7 +4,7 @@ title: 量词
 description: "forall 与 exists —— 全称量化表达式与存在量化表达式。"
 locale: "zh"
 canonicalId: "language/quantifiers"
-canonicalSha256: "80f80db93a2fe696"
+canonicalSha256: "a112f7ea48f5bb48"
 slug: "/zh/docs/language/quantifiers"
 ---
 
@@ -15,6 +15,33 @@ Verum 拥有**一等公民量词表达式（first-class quantifier expressions�
 `ensures` / `requires` 子句、`@verify` 检查以及定理
 语句中。它们**并非**运行时原语；编译器会将其
 降级为供验证器使用的 SMT 项。
+
+## 快速开始 {#quick-start}
+
+在同一个可运行模块中，将全称量化的整数定理与有界集合谓词结合起来：
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
 
 ## 三种绑定形式 {#the-three-binding-forms}
 

@@ -4,7 +4,7 @@ title: Penyetelan Solver
 description: "Referensi lengkap untuk menyetel mesin verifikasi formal Verum — anggaran agnostik-solver, strategi, profil, penimpaan per modul, parameter subsistem, dan resep alur kerja."
 locale: "id"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "bd423fd067080e9d"
+canonicalSha256: "3c26777fe03f4910"
 slug: "/id/docs/verification/solver-tuning"
 ---
 
@@ -38,6 +38,33 @@ strategi dan tingkat subsistem alih-alih tabel backend khusus vendor.
 | Iterasi cepat selama pembuatan prototipe | `@verify(runtime)` atau `verum verify --mode runtime` | Atribut / CLI |
 
 ---
+
+## Mulai cepat {#quick-start}
+
+Jaga tujuan pembuktian tetap berada dalam aritmetika bilangan bulat linear yang dapat diputuskan (`QF_LIA`) agar Z3 menyelesaikannya dalam hitungan milidetik di bawah anggaran solver bawaan:
+
+```verum
+/// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
+fn clamp_u16(x: Int) -> Int
+    ensures result >= 0 && result <= 65535
+{
+    if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
+}
+
+theorem clamp_stays_in_range(x: Int)
+    requires x >= 0 && x <= 65535
+    ensures x >= 0 && x <= 65535
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(clamp_u16(-5), 0);
+    assert_eq(clamp_u16(70000), 65535);
+    assert_eq(clamp_u16(443), 443);
+    print(f"solver-tuning clamp_u16(443) = {clamp_u16(443)}");
+}
+```
 
 ## Cara membaca halaman ini {#how-to-read-this-page}
 

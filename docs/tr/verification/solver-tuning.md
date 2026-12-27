@@ -4,7 +4,7 @@ title: Çözücü Ayarlaması
 description: "Verum'un biçimsel doğrulama motorunu ayarlamak için eksiksiz başvuru kılavuzu — çözücüden bağımsız bütçeler, stratejiler, profiller, modül bazlı geçersiz kılmalar, alt sistem parametreleri ve iş akışı tarifleri."
 locale: "tr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "bd423fd067080e9d"
+canonicalSha256: "3c26777fe03f4910"
 slug: "/tr/docs/verification/solver-tuning"
 ---
 
@@ -39,6 +39,33 @@ strateji düzeyinde ve alt sistem düzeyinde denetimler sunar.
 | Prototipleme sırasında hızlı yineleme | `@verify(runtime)` veya `verum verify --mode runtime` | Öznitelik / CLI |
 
 ---
+
+## Hızlı başlangıç {#quick-start}
+
+Z3'ün varsayılan çözücü bütçesi altında milisaniyeler içinde sonuçlandırması için kanıt hedeflerini karar verilebilir doğrusal tam sayı aritmetiği (`QF_LIA`) içinde tutun:
+
+```verum
+/// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
+fn clamp_u16(x: Int) -> Int
+    ensures result >= 0 && result <= 65535
+{
+    if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
+}
+
+theorem clamp_stays_in_range(x: Int)
+    requires x >= 0 && x <= 65535
+    ensures x >= 0 && x <= 65535
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(clamp_u16(-5), 0);
+    assert_eq(clamp_u16(70000), 65535);
+    assert_eq(clamp_u16(443), 443);
+    print(f"solver-tuning clamp_u16(443) = {clamp_u16(443)}");
+}
+```
 
 ## Bu sayfa nasıl okunur {#how-to-read-this-page}
 

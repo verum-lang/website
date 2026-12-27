@@ -4,7 +4,7 @@ title: Diferansiyel Lean Denetleyicisi
 description: "Verum'un güvenilir taban çekirdeği ile bağımsız bir Lean yürütülebilir dosyası (verum_replay_checker) arasındaki sertifika bazlı uyuşma kapısı. 24 sertifikalık kanonik bir test demeti her iki sistemden geçirilir; sertifika bazlı kararların uyuşması gerekir. Üçlü kanıtlayıcı yeniden oynatması sağlamlık dışa aktarımının meta-teori biçimini denetlerken, bu kapı işlemsel çekirdeği — yani yeniden gerçeklenim ile aynı kabul/ret yargılarını — denetler."
 locale: "tr"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/tr/docs/architecture/differential-lean-checker"
 ---
 
@@ -13,6 +13,27 @@ slug: "/tr/docs/architecture/differential-lean-checker"
 > Durum: yük taşıyan CI kapısı. 24 sertifikalık kanonik test demeti her
 > sürümde güvenilir taban çekirdeğinden ve Lean ReferenceChecker'dan
 > geçirilir; sertifika bazlı karar uyuşmazlığı denetimi başarısız kılar.
+
+## Hızlı başlangıç {#quick-start}
+
+Bağımsız kanıt denetleyicilerinin çalışma zamanı denetimiyle birlikte özdeş biçimde doğruladığı sınırlı bir birleşme yasasını çalıştırın:
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. Bu kapının varlık nedeni {#1-why-this-gate-exists}
 

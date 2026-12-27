@@ -4,7 +4,7 @@ title: "外部証明器による検証"
 description: "エクスポートされたカーネル規則スキーマの適用範囲、前提条件、およびバックエンドのカバレッジ。"
 locale: "ja"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "e04be019e496b724"
+canonicalSha256: "b4573fe347d66857"
 slug: "/ja/docs/architecture/external-prover-verification"
 ---
 
@@ -13,6 +13,27 @@ slug: "/ja/docs/architecture/external-prover-verification"
 Verum は外部レビュー用に抽象型付け判断（abstract typing judgment）をエクスポートします。Lean と Coq は、その判断に対応するコンストラクタを適用することで、規則の結論が明示された前提から導かれることを検査できます。たとえば適用規則（application rule）は、関数が依存関数型を持つことと、引数が定義域型を持つことの証拠を受け取ります。そして、適用結果が束縛変数に引数を代入した余域型を持つことを結論づけます。
 
 この結果は、エクスポートされたファイルにおける型付けの定義に関するものです。Rust がそれらの前提を検査していることを示すには、実行可能チェッカーに対する対応証明（correspondence proof）が必要です。また、この判断を Verum ソースコードと関連付けるには、構文解析とエラボレーションの正当化も必要です。[検証パイプライン](./verification-pipeline.md)
+
+## クイックスタート {#quick-start}
+
+外部証明器の監査バッテリーを実行する前に、健全な単調性の主張を Verum の SMT パイプラインでローカルに検証します。
+
+```verum
+/// Sound arithmetic implication that both Verum's SMT pipeline and external checkers agree on.
+theorem nonneg_sum_monotone(x: Int, y: Int)
+    requires x >= 0 && x <= 10000 && y >= 0 && y <= 10000
+    ensures x + y >= x && x + y >= y
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 15;
+    let y = 27;
+    assert(x + y >= x && x + y >= y);
+    print(f"external-prover check ok: {x} + {y} = {x + y}");
+}
+```
 
 ## 規則のカバレッジ {#rule-coverage}
 

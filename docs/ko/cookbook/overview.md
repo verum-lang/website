@@ -5,7 +5,7 @@ description: 작업 중심 레시피 — 일반적인 Verum 작업을 위한 실
 slug: "/ko/docs/cookbook"
 locale: "ko"
 canonicalId: "cookbook/overview"
-canonicalSha256: "d12c166baf7975a2"
+canonicalSha256: "35790df41e9c447a"
 ---
 
 # 쿡북 {#cookbook}
@@ -13,6 +13,30 @@ canonicalSha256: "d12c166baf7975a2"
 실제로 자주 수행하는 작업을 위한 짧고 집중된 레시피입니다. 각 레시피는 자체 완결형이므로 프로젝트의 출발점으로 그대로 복사해 사용할 수 있습니다.
 
 더 긴 단계별 가이드를 원하신다면 **[튜토리얼](/ko/docs/tutorials)**을 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+쿡북의 모든 레시피는 자체 완결형이며 `verum run`으로 바로 실행할 수 있습니다:
+
+```verum
+/// Quick taste of the Verum Cookbook style: complete, self-contained, runnable `fn main()`.
+fn filter_above(values: &List<Int>, cutoff: Int) -> List<Int> {
+    let mut kept: List<Int> = List.new();
+    for v in values {
+        if *v > cutoff {
+            kept.push(*v);
+        }
+    }
+    kept
+}
+
+fn main() {
+    let readings = [12, 45, 8, 63, 29];
+    let high = filter_above(&readings, 25);
+    assert_eq(high.len(), 3);
+    print(f"cookbook-overview kept {high.len()} readings above 25");
+}
+```
 
 ## 데이터 입력받기 {#getting-data-in}
 

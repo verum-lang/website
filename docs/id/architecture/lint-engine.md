@@ -4,7 +4,7 @@ title: "Mesin lint"
 description: "Bagaimana verum lint menggabungkan mesin pemindaian teks yang toleran terhadap penguraian dan mesin pass AST verum_fast_parser dengan aturan kustom deklaratif serta singgahan digest per berkas."
 locale: "id"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/id/docs/architecture/lint-engine"
 ---
 
@@ -33,6 +33,25 @@ Kedua mesin ini bersifat ortogonal — aturan pemindaian teks tidak memiliki
 AST, dan aturan AST tidak memiliki tampilan string. Masing-masing berjalan
 secara independen per berkas dan menggabungkan diagnostik menjadi satu daftar
 masalah yang disaring oleh `LintConfig::effective_level`.
+
+## Mulai cepat {#quick-start}
+
+Jalankan fungsi penyempurnaan ringkas yang lolos baik pass lint sintaksis cepat maupun pass lint penyempurnaan semantik/CBGR:
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## Mengapa dua mesin {#why-two-engines}
 

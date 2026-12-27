@@ -10,6 +10,25 @@ description: "N-way agreement gate over the canonical 24-cert battery: Slot A (p
 > run through the three registered in-process verification slots on
 > every release; pairwise verdict disagreement fails the audit.
 
+## Quick start {#quick-start}
+
+Verify a clean distributive arithmetic identity that all three differential kernels check uniformly:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
+
 ## 1. Why this gate exists
 
 The kernel schema audit inventories 38 rules. The external replay checks the

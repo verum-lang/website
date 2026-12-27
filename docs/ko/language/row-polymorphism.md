@@ -4,7 +4,7 @@ title: 행 다형성
 description: 열린 레코드 타입 문법, 함수형 레코드 업데이트, 그리고 현재 타입 검사 제한 사항.
 locale: "ko"
 canonicalId: "language/row-polymorphism"
-canonicalSha256: "8c8a52477dda82fa"
+canonicalSha256: "09150d52da09b373"
 slug: "/ko/docs/language/row-polymorphism"
 ---
 
@@ -15,6 +15,40 @@ slug: "/ko/docs/language/row-polymorphism"
 :::warning{title="현재 타입 검사 제한 사항"}
 아래 표의 각 제한 사항은 이 페이지에 있는 해당 코드 조각에 대해 `verum check`를 실행하여 직접 재현할 수 있습니다. 구조적 안전성을 위해 열린 레코드 타입에 의존하기 전에 먼저 상태 표를 확인하시기 바랍니다.
 :::
+
+## 빠른 시작 {#quick-start}
+
+행 다형성 열린 레코드가 성숙하는 동안에는, 좁은 프로토콜 투영(projection)을 사용하여 공통 필드를 노출하는 모든 레코드를 받아들일 수 있습니다:
+
+```verum
+/// Protocol-based structural projection today alongside Verum's row-polymorphism roadmap.
+type HasId is protocol {
+    fn id(&self) -> Int;
+};
+
+type UserRow is { id: Int, name: Text };
+type SessionRow is { id: Int, token: Text };
+
+implement HasId for UserRow {
+    fn id(&self) -> Int { self.id }
+}
+
+implement HasId for SessionRow {
+    fn id(&self) -> Int { self.id }
+}
+
+fn read_id<R: HasId>(row: &R) -> Int {
+    row.id()
+}
+
+fn main() {
+    let u = UserRow { id: 101, name: "ada" };
+    let s = SessionRow { id: 202, token: "tok" };
+    assert_eq(read_id(&u), 101);
+    assert_eq(read_id(&s), 202);
+    print(f"row-polymorphism projection ok: user={read_id(&u)}, session={read_id(&s)}");
+}
+```
 
 ## 아이디어 {#the-idea}
 

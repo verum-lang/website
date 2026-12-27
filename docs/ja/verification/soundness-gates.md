@@ -4,7 +4,7 @@ title: 証明検証における健全性ゲート
 description: "Verum ドキュメント: 証明検証における健全性ゲート。"
 locale: "ja"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "bbbe3d02cd95c9a8"
+canonicalSha256: "8cd84397cc9b7157"
 slug: "/ja/docs/verification/soundness-gates"
 ---
 
@@ -43,6 +43,31 @@ slug: "/ja/docs/verification/soundness-gates"
 状態を前進させません**。
 構文的な類似性は数学的性質の証明ではなく、
 誤った演算子の下で形が共通していても等価ではありません。
+
+## クイックスタート {#quick-start}
+
+Verum の健全性ゲートと非空虚性（non-vacuity）ゲートを満たす、契約検査付きのバリアント分類器を実行します。
+
+```verum
+/// Exhaustive variant check paired with a non-vacuous contract accepted by every soundness gate.
+type GateOutcome is Pass(Int) | Reject(Text);
+
+fn evaluate_score(score: Int) -> GateOutcome
+    requires score >= 0 && score <= 100
+{
+    if score >= 80 {
+        GateOutcome.Pass(score)
+    } else {
+        GateOutcome.Reject("below threshold")
+    }
+}
+
+fn main() {
+    let res = evaluate_score(92);
+    assert(res is GateOutcome.Pass(92));
+    print("soundness-gates passed with score 92");
+}
+```
 
 ## ゲート一覧 {#catalogue-of-gates}
 

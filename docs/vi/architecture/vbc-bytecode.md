@@ -4,7 +4,7 @@ title: Mã byte VBC
 description: "Tài liệu Verum: Mã byte VBC."
 locale: "vi"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "826527be07dd72cf"
+canonicalSha256: "7b66c739a20409d3"
 slug: "/vi/docs/architecture/vbc-bytecode"
 ---
 
@@ -15,6 +15,32 @@ chương trình đều được hạ tầng xuống VBC; từ đó, trình thôn
 thi trực tiếp mã này (Tầng 0) hoặc backend AOT hạ tầng xuống LLVM IR
 (Tầng 1). Cùng định dạng mô-đun này cũng mang các kernel GPU được hạ
 tầng qua MLIR sang PTX / HSACO / SPIR-V / Metal.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một hạt nhân vòng lặp và rẽ nhánh gọn nhẹ qua Tầng 0 (`verum run --interp`) hoặc kiểm tra mã byte thanh ghi đã hạ bậc của nó bằng `verum build --emit-vbc`:
+
+```verum
+/// Small loop and branch sequence ideal for inspecting with `verum build --emit-vbc` or `verum run --interp`.
+fn collatz_steps(mut n: Int) -> Int {
+    let mut steps = 0;
+    while n > 1 {
+        if n % 2 == 0 {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    steps
+}
+
+fn main() {
+    let steps = collatz_steps(6);
+    assert_eq(steps, 8);
+    print(f"vbc collatz_steps(6) = {steps}");
+}
+```
 
 ## Mục tiêu thiết kế {#design-goals}
 

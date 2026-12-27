@@ -5,7 +5,7 @@ description: "Atestação de descarga pelo núcleo por passagem para as seis pas
 slug: "/pt-br/docs/verification/codegen-attestation"
 locale: "pt-br"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "e1e06dba32295387"
+canonicalSha256: "19a3d23f01eaab0d"
 ---
 
 # Atestação de geração de código — compilação verificada no estilo CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -28,6 +28,30 @@ arcabouço citadas ou provas descarregadas pelo núcleo.
 
 Esta página documenta os seis identificadores de passagem, os quatro status de
 atestação, o registro `PassAttestation` e esquema JSON, e o portão de auditoria.
+
+## Início rápido {#quick-start}
+
+Modele o status de atestação por passagem registrado ao longo das passagens canônicas de geração de código do Verum:
+
+```verum
+/// Model the pass attestation status checked across Verum's canonical codegen passes.
+type AttestationStatus is Verified | Skipped | Deferred | Failed(Text);
+
+type PassRecord is {
+    pass_name: Text,
+    status: AttestationStatus,
+};
+
+fn is_green(rec: &PassRecord) -> Bool {
+    rec.status is AttestationStatus.Verified
+}
+
+fn main() {
+    let rec = PassRecord { pass_name: "vbc_lower", status: AttestationStatus.Verified };
+    assert(is_green(&rec));
+    print(f"codegen-attestation {rec.pass_name}: verified");
+}
+```
 
 ## 1. As seis passagens canônicas de geração de código {#1-the-six-canonical-codegen-passes}
 

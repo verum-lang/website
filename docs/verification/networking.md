@@ -21,6 +21,32 @@ sequence strict monotonicity, transport-parameter bounds, and X.509
 chain validation. The matrix below names each obligation and links its
 theorem file in `vcs/specs/L2-standard/`.
 
+## Quick start {#quick-start}
+
+Run a bounded QUIC anti-amplification check (RFC 9000 §8.1) paired with an SMT-verified amplification invariant:
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
+
 ## Discharge matrix
 
 | Theorem | Subject | Module | File |

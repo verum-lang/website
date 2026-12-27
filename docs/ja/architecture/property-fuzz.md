@@ -4,13 +4,38 @@ title: "プロパティファジング"
 description: "正規バッテリーのシードロスターを対象とした変異ベース + 生成型プロパティファジング。各反復でシードを選択し、1〜3 要素の変異チェーンをサンプリングして適用し、得られたミュータントをデフォルトのカーネルレジストリ（Slot A / B / C）で実行します。判定の不一致は最小の失敗ケースへと自動的に縮小（シュリンク）され、サンプリングバイアスは変異別・シード別・チェーン長分布のカバレッジ計装によって観測可能です。"
 locale: "ja"
 canonicalId: "architecture/property-fuzz"
-canonicalSha256: "ce2a212453b5b456"
+canonicalSha256: "2cc10259523cf037"
 slug: "/ja/docs/architecture/property-fuzz"
 ---
 
 # プロパティファジング {#property-fuzz}
 
 > ステータス: 重要な CI ゲートです。リリースのたびに 500 回のファジング反復を実行します。判定の不一致はトリアージ用に最小の失敗ケースへと自動縮小され、ゲート通過時にはカバレッジ計装によってサンプリングバイアスを可視化します。
+
+## クイックスタート {#quick-start}
+
+Verum のプロパティテストおよびファジングの不変条件を代表する、決定論的な代数的対合プロパティ（`reverse(reverse(xs)) == xs`）を実行します。
+
+```verum
+/// Deterministic property invariant: reversing a list twice restores the original sequence.
+fn reverse_ints(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i = i - 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    let orig: List<Int> = [3, 1, 4, 1, 5];
+    let rev = reverse_ints(&orig);
+    let twice = reverse_ints(&rev);
+    assert_eq(twice, orig);
+    print(f"property-fuzz involution ok: len={twice.len()}");
+}
+```
 
 ## 1. このゲートが存在する理由 {#1-why-this-gate-exists}
 

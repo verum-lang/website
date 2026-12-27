@@ -5,7 +5,7 @@ description: "Opisy reguł rozruchowych po stronie Verum, ich manifest oraz gran
 slug: "/pl/docs/verification/kernel-v0"
 locale: "pl"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — metateoria rozruchowa Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -26,6 +26,25 @@ Opis trzyczęściowej warstwowej architektury reguł znajduje się w dokumencie
 [Zaufane jądro](./trusted-kernel.md). Opis trójjądrowego testowania różnicowego
 — w tym `kernel_v0` jako trzeciej pozycji algorytmicznej — znajduje się w
 dokumencie [Architektura trójjądrowa](./two-kernel-architecture.md).
+
+## Szybki start {#quick-start}
+
+Zweryfikuj minimalny lemat o zachowaniu porządku sprawdzany czysto w ramach granicy zaufania jądra:
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. Obraz architektoniczny {#1-the-architectural-picture}
 

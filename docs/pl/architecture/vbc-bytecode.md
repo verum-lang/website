@@ -4,7 +4,7 @@ title: "Kod bajtowy VBC"
 description: "Dokumentacja Verum: Kod bajtowy VBC."
 locale: "pl"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "826527be07dd72cf"
+canonicalSha256: "7b66c739a20409d3"
 slug: "/pl/docs/architecture/vbc-bytecode"
 ---
 
@@ -15,6 +15,32 @@ jest obniżany do VBC; stąd interpreter wykonuje go bezpośrednio (Poziom 0)
 lub backend AOT obniża go do LLVM IR (Poziom 1). Ten sam format modułu
 przenosi również jądra GPU obniżane przez MLIR do PTX / HSACO /
 SPIR-V / Metal.
+
+## Szybki start {#quick-start}
+
+Uruchom zwięzłe jądro z pętlą i rozgałęzieniem na Poziomie 0 (`verum run --interp`) albo zbadaj jego obniżony rejestrowy kod bajtowy poleceniem `verum build --emit-vbc`:
+
+```verum
+/// Small loop and branch sequence ideal for inspecting with `verum build --emit-vbc` or `verum run --interp`.
+fn collatz_steps(mut n: Int) -> Int {
+    let mut steps = 0;
+    while n > 1 {
+        if n % 2 == 0 {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    steps
+}
+
+fn main() {
+    let steps = collatz_steps(6);
+    assert_eq(steps, 8);
+    print(f"vbc collatz_steps(6) = {steps}");
+}
+```
 
 ## Założenia projektowe {#design-goals}
 

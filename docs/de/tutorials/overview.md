@@ -5,7 +5,7 @@ description: Mehrstufige geführte Projekte. Von null bis zum lauffähigen Progr
 slug: "/de/docs/tutorials"
 locale: "de"
 canonicalId: "tutorials/overview"
-canonicalSha256: "5e56947b897a4ba4"
+canonicalSha256: "fb4b3bc4e23f1bdc"
 ---
 
 # Tutorials {#tutorials}
@@ -21,6 +21,36 @@ und behandelt einen konzeptionellen Bereich gründlich.
 
 Sie suchen kurze, aufgabenorientierte Rezepte?
 Siehe **[Cookbook](/de/docs/cookbook)**.
+
+## Schnellstart {#quick-start}
+
+Überprüfen Sie Ihre Toolchain mit einem 15-zeiligen Programm, bevor Sie einen der folgenden Lernpfade beginnen:
+
+```verum
+/// First 15-line Verum program uniting a record type, a helper function, and an assertion.
+type Step is { name: Text, minutes: Int };
+
+fn total_minutes(steps: &List<Step>) -> Int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < steps.len() {
+        sum = sum + steps[i].minutes;
+        i = i + 1;
+    }
+    sum
+}
+
+fn main() {
+    let track: List<Step> = [
+        Step { name: "setup", minutes: 5 },
+        Step { name: "types", minutes: 15 },
+        Step { name: "verify", minutes: 10 },
+    ];
+    let total = total_minutes(&track);
+    assert_eq(total, 30);
+    print(f"tutorials-overview track duration = {total} min");
+}
+```
 
 ## Den passenden Einstieg wählen {#picking-a-track}
 

@@ -4,7 +4,7 @@ title: "Tinh chỉnh bộ giải"
 description: "Tài liệu tham chiếu đầy đủ về tinh chỉnh công cụ kiểm chứng hình thức của Verum — ngân sách độc lập bộ giải, chiến lược, hồ sơ cấu hình, ghi đè theo mô-đun, tham số hệ thống con và các công thức quy trình làm việc."
 locale: "vi"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "bd423fd067080e9d"
+canonicalSha256: "3c26777fe03f4910"
 slug: "/vi/docs/verification/solver-tuning"
 ---
 
@@ -36,6 +36,33 @@ và mức hệ thống con thay vì các bảng backend gắn với nhà cung c�
 | Lặp nhanh trong giai đoạn tạo mẫu thử | `@verify(runtime)` hoặc `verum verify --mode runtime` | Thuộc tính / CLI |
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Giữ các mục tiêu chứng minh trong phạm vi số học số nguyên tuyến tính có thể quyết định (`QF_LIA`) để Z3 giải phóng chúng trong vài mili-giây dưới ngân sách bộ giải mặc định:
+
+```verum
+/// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
+fn clamp_u16(x: Int) -> Int
+    ensures result >= 0 && result <= 65535
+{
+    if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
+}
+
+theorem clamp_stays_in_range(x: Int)
+    requires x >= 0 && x <= 65535
+    ensures x >= 0 && x <= 65535
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(clamp_u16(-5), 0);
+    assert_eq(clamp_u16(70000), 65535);
+    assert_eq(clamp_u16(443), 443);
+    print(f"solver-tuning clamp_u16(443) = {clamp_u16(443)}");
+}
+```
 
 ## Cách đọc trang này {#how-to-read-this-page}
 

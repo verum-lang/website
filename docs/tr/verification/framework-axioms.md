@@ -4,7 +4,7 @@ title: Çerçeve Aksiyomları
 description: "Dış matematiksel sonuçların açık atıfla güvenilir aksiyomlar olarak varsayılması ve ortaya çıkan güven sınırının verum audit --framework-axioms ile listelenmesi."
 locale: "tr"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "d4fe2fee9909b66d"
+canonicalSha256: "4d582285f7824894"
 slug: "/tr/docs/verification/framework-axioms"
 ---
 
@@ -15,6 +15,33 @@ slug: "/tr/docs/verification/framework-axioms"
 > **kesinlikle açık** tutar — bir kanıtın dayandığı her dış sonuç
 > `verum audit --framework-axioms` ve `verum audit --coord` çıktılarında
 > adıyla ve atfıyla yer alır.
+
+## Hızlı başlangıç {#quick-start}
+
+Alan varsayımlarını denetlenmemiş aksiyomlar olarak gizlemek yerine `requires` yan tümcelerinde açık tutun:
+
+```verum
+/// Explicit assumption hygiene: keep every hypothesis visible in `requires` rather than hidden.
+theorem guarded_increment(n: Int, cap: Int)
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures n + 1 <= cap
+{
+    proof by auto
+}
+
+fn step_up(n: Int, cap: Int) -> Int
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures result <= cap
+{
+    n + 1
+}
+
+fn main() {
+    let next = step_up(4, 10);
+    assert_eq(next, 5);
+    print(f"framework-axioms explicit guard ok: {next}");
+}
+```
 
 ## Çerçeve aksiyomları neden vardır {#why-framework-axioms-exist}
 

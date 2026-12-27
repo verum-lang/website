@@ -4,7 +4,7 @@ title: Quantoren
 description: "forall und exists — all- und existenzquantifizierte Ausdrücke."
 locale: "de"
 canonicalId: "language/quantifiers"
-canonicalSha256: "80f80db93a2fe696"
+canonicalSha256: "a112f7ea48f5bb48"
 slug: "/de/docs/language/quantifiers"
 ---
 
@@ -15,6 +15,33 @@ Verum verfügt über **erstklassige Quantor-Ausdrücke** — `forall` und
 in Verfeinerungen, `ensures`-/`requires`-Klauseln, `@verify`-Prüfungen und
 Theoremaussagen. Sie sind **keine** Laufzeitprimitive; der Compiler senkt
 sie für den Verifizierer auf SMT-Terme ab.
+
+## Schnellstart {#quick-start}
+
+Kombinieren Sie ein allquantifiziertes Ganzzahl-Theorem mit einem beschränkten Sammlungsprädikat in einem ausführbaren Modul:
+
+```verum
+/// Bounded universal check over a concrete list paired with a universally quantified theorem.
+theorem all_nonneg_squares(n: Int)
+    requires n >= -1000 && n <= 1000
+    ensures n * n >= 0
+{
+    proof by auto
+}
+
+fn all_positive(xs: &List<Int>) -> Bool {
+    for x in xs {
+        if *x <= 0 { return false; }
+    }
+    true
+}
+
+fn main() {
+    let xs = [2, 5, 9, 12];
+    assert(all_positive(&xs));
+    print(f"quantifiers check ok: all {xs.len()} elements positive");
+}
+```
 
 ## Die drei Bindungsformen {#the-three-binding-forms}
 

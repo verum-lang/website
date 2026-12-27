@@ -4,7 +4,7 @@ title: "CBGR-Interna"
 description: "Verum-Dokumentation: CBGR-Interna."
 locale: "de"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "ea956d34d45d3499"
+canonicalSha256: "aa9188bf082926e1"
 slug: "/de/docs/architecture/cbgr-internals"
 ---
 
@@ -14,6 +14,30 @@ Diese Seite behandelt das Laufzeit-Layout, die Validierungssequenz und die
 Compile-Zeit-Hochstufungsanalysen hinter CBGR (Capability-basierte
 Generationenreferenzen). Das benutzerseitige Modell finden Sie unter
 [Sprache → CBGR](/de/docs/language/cbgr).
+
+## Schnellstart {#quick-start}
+
+Übergeben Sie eine verwaltete geteilte Ausleihe (`&SlotCounter`) und eine veränderliche Ausleihe (`&mut SlotCounter`) über Funktionsgrenzen hinweg, um die CBGR-Referenzsemantik direkt zu beobachten:
+
+```verum
+/// Managed CBGR reference (`&T`) and mutable borrow (`&mut T`) checked across function boundaries.
+type SlotCounter is { value: Int };
+
+fn read_count(c: &SlotCounter) -> Int {
+    c.value
+}
+
+fn bump(c: &mut SlotCounter, delta: Int) {
+    c.value = c.value + delta;
+}
+
+fn main() {
+    let mut c = SlotCounter { value: 10 };
+    bump(&mut c, 5);
+    assert_eq(read_count(&c), 15);
+    print(f"cbgr counter value={read_count(&c)}");
+}
+```
 
 ## Datenstrukturen {#data-structures}
 

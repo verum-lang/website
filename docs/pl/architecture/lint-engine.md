@@ -4,7 +4,7 @@ title: "Silnik lintera"
 description: "Jak verum lint łączy silnik skanowania tekstu odporny na błędy parsowania oraz silnik przebiegów AST z verum_fast_parser z deklaratywnymi regułami użytkownika i buforowaniem skrótów per plik."
 locale: "pl"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "21d6871e8d56f0dd"
+canonicalSha256: "fee8d297b37b46e9"
 slug: "/pl/docs/architecture/lint-engine"
 ---
 
@@ -33,6 +33,25 @@ Silniki są ortogonalne — reguły skanowania tekstu nie mają dostępu do AST,
 reguły AST nie mają widoku napisowego. Każdy działa niezależnie na plik
 i scala diagnostyki w jedną listę problemów filtrowaną przez
 `LintConfig::effective_level`.
+
+## Szybki start {#quick-start}
+
+Uruchom zwięzłą funkcję z uściśleniami, która przechodzi zarówno szybki syntaktyczny przebieg lintera, jak i semantyczny przebieg uściśleń i CBGR:
+
+```verum
+/// Clean code obeying refinement clarity and explicit borrow discipline checked by the lint engine.
+type Limit is Int{>= 1 && <= 1000};
+
+fn take_prefix_len(total: Int, cap: Limit) -> Int {
+    if total < cap { total } else { cap }
+}
+
+fn main() {
+    let n = take_prefix_len(250, 100);
+    assert_eq(n, 100);
+    print(f"lint-engine prefix_len = {n}");
+}
+```
 
 ## Dlaczego dwa silniki {#why-two-engines}
 

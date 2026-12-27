@@ -4,7 +4,7 @@ title: "Corpora di prove"
 description: "Come sono strutturati i corpora di prove su larga scala in Verum — layout, stratificazione, tracciamento dello stato, CI per i gate di rilascio."
 locale: "it"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/it/docs/verification/proof-corpora"
 ---
 
@@ -21,6 +21,33 @@ struttura del suo cog, il modo in cui stratifica i teoremi per livello di
 fiducia, gli inventari di audit applicati in CI e il flusso di
 pubblicazione che mantiene ogni assunzione fidata e ogni certificato
 riproducibili tramite replay.
+
+## Avvio rapido {#quick-start}
+
+Esegui un file minimale di corpus stratificato contenente un lemma di base e un teorema derivato verificati insieme:
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## Che cos'è un corpus di prove {#what-a-proof-corpus-is}
 

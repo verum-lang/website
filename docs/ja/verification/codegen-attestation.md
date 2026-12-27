@@ -5,7 +5,7 @@ description: "6 つのコード生成パスに対するパス単位のカーネ�
 slug: "/ja/docs/verification/codegen-attestation"
 locale: "ja"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "e1e06dba32295387"
+canonicalSha256: "19a3d23f01eaab0d"
 ---
 
 # コード生成アテステーション — CompCert スタイルの検証済みコンパイル {#codegen-attestation-compcert-style-verified-compilation}
@@ -15,6 +15,30 @@ canonicalSha256: "e1e06dba32295387"
 この規律は、各コンパイラフェーズが観測可能振る舞いを保存することを証明するパス単位の*シミュレーション定理*を備えた **CompCert**（Leroy 2009）に倣っています。`verum_kernel::codegen_attestation` にある Verum のアテステーションマニフェストは、各パスの不変条件、証明義務、および解決ステータスを記録しており、パスごとに承認済み IOU から引用フレームワーク証明やカーネル解決済み証明へと個別に昇格できるようになっています。
 
 このページでは、6 つのパス識別子、4 つのアテステーションステータス、`PassAttestation` レコードと JSON スキーマ、および監査ゲートについて説明します。
+
+## クイックスタート {#quick-start}
+
+Verum の正規コード生成パス全体で記録されるパス単位のアテステーションステータスをモデル化します：
+
+```verum
+/// Model the pass attestation status checked across Verum's canonical codegen passes.
+type AttestationStatus is Verified | Skipped | Deferred | Failed(Text);
+
+type PassRecord is {
+    pass_name: Text,
+    status: AttestationStatus,
+};
+
+fn is_green(rec: &PassRecord) -> Bool {
+    rec.status is AttestationStatus.Verified
+}
+
+fn main() {
+    let rec = PassRecord { pass_name: "vbc_lower", status: AttestationStatus.Verified };
+    assert(is_green(&rec));
+    print(f"codegen-attestation {rec.pass_name}: verified");
+}
+```
 
 ## 1. 6 つの正規コード生成パス {#1-the-six-canonical-codegen-passes}
 

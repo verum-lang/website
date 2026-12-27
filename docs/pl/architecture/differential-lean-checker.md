@@ -4,7 +4,7 @@ title: Różnicowy weryfikator Lean
 description: "Bramka zgodności certyfikat po certyfikacie między jądrem zaufanej bazy języka Verum a niezależnym plikiem wykonywalnym Lean (verum_replay_checker). Przez oba narzędzia przepuszczana jest kanoniczna bateria 24 certyfikatów; werdykty dla każdego certyfikatu muszą być zgodne. Podczas gdy trójdowodowe odtwarzanie weryfikuje kształt metateorii eksportu poprawności, ta bramka sprawdza jądro operacyjne — te same decyzje akceptacji i odrzucenia co w niezależnej reimplementacji."
 locale: "pl"
 canonicalId: "architecture/differential-lean-checker"
-canonicalSha256: "e2bbec976898df23"
+canonicalSha256: "2e7fe02fbe49530e"
 slug: "/pl/docs/architecture/differential-lean-checker"
 ---
 
@@ -14,6 +14,27 @@ slug: "/pl/docs/architecture/differential-lean-checker"
 > uruchamiana przez jądro zaufanej bazy oraz Lean ReferenceChecker przy
 > każdym wydaniu; niezgodność werdyktów dla któregokolwiek certyfikatu
 > powoduje odrzucenie audytu.
+
+## Szybki start {#quick-start}
+
+Uruchom ograniczone prawo łączności, które niezależne weryfikatory dowodów sprawdzają identycznie wraz z jego sprawdzeniem w czasie wykonania:
+
+```verum
+/// Arithmetic symmetry law checked uniformly across independent kernel backends.
+theorem add_assoc_bounded(a: Int, b: Int, c: Int)
+    requires a >= 0 && a <= 1000 && b >= 0 && b <= 1000 && c >= 0 && c <= 1000
+    ensures (a + b) + c == a + (b + c)
+{
+    proof by auto
+}
+
+fn main() {
+    let lhs = (11 + 22) + 33;
+    let rhs = 11 + (22 + 33);
+    assert_eq(lhs, rhs);
+    print(f"differential-lean add_assoc verified: {lhs} == {rhs}");
+}
+```
 
 ## 1. Dlaczego ta bramka istnieje {#1-why-this-gate-exists}
 

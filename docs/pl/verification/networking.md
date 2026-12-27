@@ -4,7 +4,7 @@ title: "Sieci z typami uściślającymi — V1–V10"
 description: "Jak stos warp (TLS 1.3 + QUIC + X.509) rozstrzyga dziesięć zobowiązań weryfikacyjnych za pośrednictwem warstwy SMT."
 locale: "pl"
 canonicalId: "verification/networking"
-canonicalSha256: "c7c9afbb8f281129"
+canonicalSha256: "8d45061e79befae8"
 slug: "/pl/docs/verification/networking"
 ---
 
@@ -25,6 +25,32 @@ identyfikatorów połączeń, rozliczanie ochrony przed amplifikacją, ścisła
 monotoniczność sekwencji AEAD, granice parametrów transportowych oraz
 walidacja łańcucha X.509. Poniższa macierz nazywa każde zobowiązanie i wskazuje
 plik z jego twierdzeniem w `vcs/specs/L2-standard/`.
+
+## Szybki start {#quick-start}
+
+Uruchom ograniczone sprawdzenie ochrony przed amplifikacją QUIC (RFC 9000 §8.1) połączone z niezmiennikiem amplifikacji zweryfikowanym przez SMT:
+
+```verum
+/// QUIC anti-amplification budget (RFC 9000 §8.1): before address validation, sent <= 3 * received.
+fn can_send_unvalidated(sent: Int, to_send: Int, received: Int) -> Bool
+    requires sent >= 0 && to_send >= 0 && received >= 0
+{
+    sent + to_send <= 3 * received
+}
+
+theorem amplification_limit_safe(received: Int)
+    requires received >= 0 && received <= 1_000_000
+    ensures 3 * received >= received
+{
+    proof by auto
+}
+
+fn main() {
+    assert(can_send_unvalidated(1200, 2400, 1200));
+    assert(!can_send_unvalidated(1200, 2500, 1200));
+    print("verification-networking anti-amplification bound verified");
+}
+```
 
 ## Macierz rozstrzygnięć {#discharge-matrix}
 

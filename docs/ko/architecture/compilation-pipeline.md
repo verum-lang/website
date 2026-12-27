@@ -4,13 +4,32 @@ title: "컴파일 파이프라인"
 description: "직접 AST 파싱, 메타 등록, 검증, 의미 분석, VBC(Verum 바이트코드) 하강, 단형화, 실행 및 링킹에 이르는 Verum VBC 우선 컴파일러의 종단 간 단계를 설명합니다."
 locale: "ko"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/ko/docs/architecture/compilation-pipeline"
 ---
 
 # 컴파일 파이프라인 {#compilation-pipeline}
 
 컴파일러는 **VBC(Verum 바이트코드) 우선 아키텍처**를 따릅니다. 모든 프로그램은 VBC 바이트코드로 하강(lowering)되며, VBC는 인터프리터로 실행되거나(Tier 0) LLVM을 통해 네이티브 코드로 컴파일됩니다(Tier 1). 오케스트레이션은 `verum_compiler::pipeline::CompilationPipeline`에서 담당합니다.
+
+## 빠른 시작 {#quick-start}
+
+파싱, 이름 해석, 타입 검사, 검증, VBC 하강 및 실행에 이르는 모든 파이프라인 단계가 종단 간으로 동작하도록 정제 타입이 포함된 단일 파일 모듈을 컴파일하고 실행해 보세요:
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## 단계별 디버깅 {#debugging-by-phase}
 

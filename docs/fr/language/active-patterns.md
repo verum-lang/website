@@ -4,7 +4,7 @@ title: Motifs actifs
 description: Motifs définis par l’utilisateur de style F# — totaux, partiels et paramétrés.
 locale: "fr"
 canonicalId: "language/active-patterns"
-canonicalSha256: "272b4e3851b09d28"
+canonicalSha256: "b88d6e71401caa6f"
 slug: "/fr/docs/language/active-patterns"
 ---
 
@@ -21,6 +21,28 @@ Cette page documente :
 - Comment en **utiliser** un dans les branches `match`.
 - La différence entre les motifs **totaux** et **partiels**.
 - Les combinateurs de motifs (`&`, `|`).
+
+## Démarrage rapide {#quick-start}
+
+Exécutez dès aujourd’hui un classificateur total à type somme pour modéliser proprement des vues de motifs personnalisées en Verum exécutable :
+
+```verum
+/// Executable classifier helper pairing `match` with custom parity decomposition.
+type Parity is Even(Int) | Odd(Int);
+
+fn classify_parity(n: Int) -> Parity {
+    if n % 2 == 0 { Parity.Even(n / 2) } else { Parity.Odd(n) }
+}
+
+fn main() {
+    let half = match classify_parity(14) {
+        Parity.Even(k) => k,
+        Parity.Odd(_) => -1,
+    };
+    assert_eq(half, 7);
+    print(f"active-patterns parity split: 14 = 2 * {half}");
+}
+```
 
 ## Un premier exemple {#a-first-example}
 

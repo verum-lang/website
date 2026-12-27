@@ -12,6 +12,33 @@ description: "Postulating external mathematical results as trusted axioms with e
 > appears by name and citation in `verum audit --framework-axioms` and
 > `verum audit --coord`.
 
+## Quick start {#quick-start}
+
+Keep domain assumptions explicit in `requires` clauses rather than hiding them as unchecked axioms:
+
+```verum
+/// Explicit assumption hygiene: keep every hypothesis visible in `requires` rather than hidden.
+theorem guarded_increment(n: Int, cap: Int)
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures n + 1 <= cap
+{
+    proof by auto
+}
+
+fn step_up(n: Int, cap: Int) -> Int
+    requires n >= 0 && n < cap && cap <= 1_000_000
+    ensures result <= cap
+{
+    n + 1
+}
+
+fn main() {
+    let next = step_up(4, 10);
+    assert_eq(next, 5);
+    print(f"framework-axioms explicit guard ok: {next}");
+}
+```
+
 ## Why framework axioms exist
 
 Not every theorem can, or should, be re-proved from first principles.

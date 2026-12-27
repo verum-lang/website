@@ -4,7 +4,7 @@ title: "Контракты интринсиков, копирования зна
 description: "Инварианты компилятора и среды выполнения, определяющие диспетчеризацию интринсиков VBC, возвращаемые ссылки, копирование значений, байтовые буферы FFI, кросс-целевое понижение и ограниченный обход без роста стека."
 locale: "ru"
 canonicalId: "architecture/intrinsic-and-abi-contracts"
-canonicalSha256: "709debf5b0b80fb1"
+canonicalSha256: "44e952af6d32c4d2"
 slug: "/ru/docs/architecture/intrinsic-and-abi-contracts"
 ---
 
@@ -30,6 +30,27 @@ flowchart LR
 ```
 
 ---
+
+## Быстрый старт {#quick-start}
+
+Проверьте чтение заимствованных полей и явное копирование значений через границу записи в исполняемом фрагменте:
+
+```verum
+/// Value-copy and returned-reference discipline: reading through `&Record` never aliases a stale slot.
+type PacketHeader is { version: Int, length: Int };
+
+fn header_version(h: &PacketHeader) -> Int {
+    h.version
+}
+
+fn main() {
+    let hdr = PacketHeader { version: 2, length: 128 };
+    let copy_hdr = PacketHeader { version: hdr.version, length: hdr.length };
+    assert_eq(header_version(&hdr), 2);
+    assert_eq(copy_hdr.length, 128);
+    print(f"abi-contracts header v{header_version(&hdr)} len={copy_hdr.length}");
+}
+```
 
 ## 1. Контракт диспетчеризации интринсиков с приоритетом VBC {#vbc-intrinsic-dispatch}
 

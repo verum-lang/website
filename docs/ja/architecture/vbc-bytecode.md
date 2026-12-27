@@ -4,7 +4,7 @@ title: VBC バイトコード
 description: "Verum ドキュメント: VBC バイトコード。"
 locale: "ja"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "826527be07dd72cf"
+canonicalSha256: "7b66c739a20409d3"
 slug: "/ja/docs/architecture/vbc-bytecode"
 ---
 
@@ -16,6 +16,32 @@ VBC（Verum バイトコード）は Verum の統一中間表現です。
 AOT バックエンドが LLVM IR へローワリングします（Tier 1）。
 同じモジュール形式は、MLIR 経由で PTX / HSACO / SPIR-V / Metal へローワリングされる
 GPU カーネルも保持します。
+
+## クイックスタート {#quick-start}
+
+コンパクトなループおよび分岐カーネルを Tier 0（`verum run --interp`）で実行するか、`verum build --emit-vbc` でローワリング後のレジスタバイトコードを検査します：
+
+```verum
+/// Small loop and branch sequence ideal for inspecting with `verum build --emit-vbc` or `verum run --interp`.
+fn collatz_steps(mut n: Int) -> Int {
+    let mut steps = 0;
+    while n > 1 {
+        if n % 2 == 0 {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    steps
+}
+
+fn main() {
+    let steps = collatz_steps(6);
+    assert_eq(steps, 8);
+    print(f"vbc collatz_steps(6) = {steps}");
+}
+```
 
 ## 設計目標 {#design-goals}
 

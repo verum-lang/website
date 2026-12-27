@@ -13,6 +13,42 @@ in proof bodies. Each bridge admit names a specific Diakrisis result
 (paragraph + theorem number) and is surfaced via the
 [`BridgeAudit`](#bridgeaudit-api) audit trail.
 
+## Quick start {#quick-start}
+
+Model a bridge roster record pairing each bridge identifier with its discharge verdict:
+
+```verum
+/// Bridge witness record pairing a named bridge entry with its verification verdict.
+type BridgeVerdict is Proved | Pending;
+
+type BridgeEntry is {
+    id: Text,
+    verdict: BridgeVerdict,
+};
+
+fn count_proved(entries: &List<BridgeEntry>) -> Int {
+    let mut n = 0;
+    let mut i = 0;
+    while i < entries.len() {
+        if entries[i].verdict is BridgeVerdict.Proved {
+            n = n + 1;
+        }
+        i = i + 1;
+    }
+    n
+}
+
+fn main() {
+    let roster: List<BridgeEntry> = [
+        BridgeEntry { id: "B01", verdict: BridgeVerdict.Proved },
+        BridgeEntry { id: "B02", verdict: BridgeVerdict.Proved },
+    ];
+    let proved = count_proved(&roster);
+    assert_eq(proved, 2);
+    print(f"diakrisis-bridge roster proved = {proved}/{roster.len()}");
+}
+```
+
 ## Why Bridges?
 
 When a proof kernel encounters a type-theoretic obligation outside its

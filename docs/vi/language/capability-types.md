@@ -4,7 +4,7 @@ title: Kiểu quyền năng
 description: "Thu hẹp quyền năng an toàn kiểu với T with [Read, Write, ...]."
 locale: "vi"
 canonicalId: "language/capability-types"
-canonicalSha256: "2b500defdef6e36b"
+canonicalSha256: "4046752ee1943a91"
 slug: "/vi/docs/language/capability-types"
 ---
 
@@ -16,6 +16,34 @@ Verum có hai cơ chế tiêm phụ thuộc (dependency-injection) bổ trợ ch
 - **Quyền năng (Capabilities)** (`Database with [Read]`) — một hàm được phép làm *những gì* với một tài nguyên mà nó đã có sẵn.
 
 Các kiểu quyền năng thu hẹp API hiệu dụng của một kiểu ngay ở cấp độ kiểu, trước bất kỳ vị trí gọi hàm nào. Một giá trị `Database with [Read]` **không thể** gọi `.write(...)` — không phải vì kiểm tra lúc chạy, mà vì bộ phân giải phương thức từ chối tìm thấy ký hiệu đó.
+
+## Bắt đầu nhanh {#quick-start}
+
+Diễn đạt ranh giới quyền năng tường minh ngay hôm nay bằng `context`, `using [...]`, và `provide`:
+
+```verum
+/// Explicit context capability boundary using `context`, `using [...]`, and `provide`.
+context ReadStore {
+    fn get_flag(&self, key: &Text) -> Bool;
+}
+
+type StaticFlags is { enabled: Bool };
+
+implement StaticFlags {
+    fn get_flag(&self, _key: &Text) -> Bool { self.enabled }
+}
+
+fn is_feature_on(name: &Text) -> Bool using [ReadStore] {
+    ReadStore.get_flag(name)
+}
+
+fn main() {
+    provide ReadStore = StaticFlags { enabled: true };
+    let key = "fast_path";
+    assert(is_feature_on(&key));
+    print("capability-types explicit context check: enabled");
+}
+```
 
 ## So sánh ba lớp quyền năng {#three-capability-layers-compared}
 

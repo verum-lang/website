@@ -4,7 +4,7 @@ title: "Mapa de crates"
 description: "Documentação de Verum: Mapa de crates."
 locale: "pt-br"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "8614fb3271c51989"
+canonicalSha256: "6f7c7024bac41eb8"
 slug: "/pt-br/docs/architecture/crate-map"
 ---
 
@@ -15,6 +15,27 @@ declarados no `Cargo.toml` raiz — com seu papel e pontos de entrada
 representativos. O workspace é um único workspace Cargo enraizado no
 repositório; a partição `Camada 0 → Camada 4` abaixo reflete a ordem de
 dependências de compilação, e não o layout de diretórios.
+
+## Início rápido {#quick-start}
+
+Execute um pequeno módulo que exercita toda a pilha de crates do compilador — de `verum_lexer` e `verum_fast_parser` passando por `verum_types` até `verum_vbc`:
+
+```verum
+/// Minimal module exercising the full crate stack from `verum_lexer` to `verum_vbc`.
+type CrateLayer is { name: Text, level: Int };
+
+fn main() {
+    let layers: List<CrateLayer> = [
+        CrateLayer { name: "verum_common", level: 0 },
+        CrateLayer { name: "verum_fast_parser", level: 1 },
+        CrateLayer { name: "verum_types", level: 2 },
+        CrateLayer { name: "verum_vbc", level: 3 },
+    ];
+    assert_eq(layers.len(), 4);
+    assert_eq(layers[3].name, "verum_vbc");
+    print(f"crate-map verified {layers.len()} layers up to {layers[3].name}");
+}
+```
 
 ## Camada 0 — Fundação {#layer-0-foundation}
 

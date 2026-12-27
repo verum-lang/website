@@ -5,7 +5,7 @@ description: 多步驟引導實作，帶您從零開始建構可運作的程式�
 slug: "/zh-tw/docs/tutorials"
 locale: "zh-tw"
 canonicalId: "tutorials/overview"
-canonicalSha256: "5e56947b897a4ba4"
+canonicalSha256: "fb4b3bc4e23f1bdc"
 ---
 
 # 教學課程 {#tutorials}
@@ -17,6 +17,36 @@ canonicalSha256: "5e56947b897a4ba4"
 
 正在尋找針對特定任務的簡短程式碼片段嗎？
 請參閱 **[食譜](/zh-tw/docs/cookbook)**。
+
+## 快速開始 {#quick-start}
+
+在開始下方任何學習路線之前，先以一段 15 行的程式驗證您的工具鏈：
+
+```verum
+/// First 15-line Verum program uniting a record type, a helper function, and an assertion.
+type Step is { name: Text, minutes: Int };
+
+fn total_minutes(steps: &List<Step>) -> Int {
+    let mut sum = 0;
+    let mut i = 0;
+    while i < steps.len() {
+        sum = sum + steps[i].minutes;
+        i = i + 1;
+    }
+    sum
+}
+
+fn main() {
+    let track: List<Step> = [
+        Step { name: "setup", minutes: 5 },
+        Step { name: "types", minutes: 15 },
+        Step { name: "verify", minutes: 10 },
+    ];
+    let total = total_minutes(&track);
+    assert_eq(total, 30);
+    print(f"tutorials-overview track duration = {total} min");
+}
+```
 
 ## 選擇學習路線 {#picking-a-track}
 

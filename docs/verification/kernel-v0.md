@@ -25,6 +25,25 @@ differential testing — including `kernel_v0` as the third
 algorithmic slot — see
 [Three-kernel architecture](./two-kernel-architecture.md).
 
+## Quick start {#quick-start}
+
+Verify a minimal order-preservation lemma checked cleanly under the kernel trust boundary:
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
+
 ## 1. The architectural picture
 
 ```text

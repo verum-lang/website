@@ -4,7 +4,7 @@ title: Çekirdek Güven Sınırları
 description: "Bağımsız verum_proof ikili denetleyicisi (verum-native/1), verum_source_proof süreç dışı sınırı, daha geniş verum_kernel CoreTerm altyapısı ile sertifika yeniden oynatma, çözücü tasdikleri ve denetim kayıtlarının kesin garantileri."
 locale: "tr"
 canonicalId: "architecture/trusted-kernel"
-canonicalSha256: "3038a58a7633c7b3"
+canonicalSha256: "e42abb58ff1d5b4e"
 slug: "/tr/docs/architecture/trusted-kernel"
 ---
 
@@ -38,6 +38,25 @@ Kaynaklar:
 [`verum_source_proof/src/lib.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_source_proof/src/lib.rs),
 [`verum_kernel/src/infer.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/infer.rs),
 [`verum_kernel/src/support.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/support.rs).
+
+## Hızlı başlangıç {#quick-start}
+
+Dış aksiyomlar olmadan doğrulanan kapalı bir aritmetik teoremi çalıştırılabilir `main` işleviyle birlikte çalıştırın:
+
+```verum
+/// Closed kernel-checked arithmetic claim verified without external axioms.
+theorem zero_left_identity(n: Int)
+    ensures 0 + n == n
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 0 + 99;
+    assert_eq(v, 99);
+    print(f"trusted-kernel zero_left_identity ok: {v}");
+}
+```
 
 ## Çekirdeğin konumu {#where-the-kernel-sits}
 

@@ -4,7 +4,7 @@ title: "libc 비의존 — 핵심 아키텍처 불변량"
 description: "모든 티어에 걸친 소스 수준 C/C++ 중간 계층 금지 규칙, 생성된 AOT 프로그램에 대한 엄격한 libc 비의존 규칙, 이식 가능한 호스트 CLI 요구 사항, 남은 검증 항목 및 아티팩트 검증입니다."
 locale: "ko"
 canonicalId: "architecture/no-libc-architecture"
-canonicalSha256: "ed430259f875ad98"
+canonicalSha256: "8969d6237e8f5506"
 slug: "/ko/docs/architecture/no-libc-architecture"
 ---
 
@@ -14,6 +14,28 @@ slug: "/ko/docs/architecture/no-libc-architecture"
 소스 수준 C/C++ 중간 계층 금지 규칙과, 생성된 AOT 프로그램에 대한 엄격한
 libc 비의존 계약입니다. 호스트 CLI에는 별도의 OS 호환성 및 패키징 요구
 사항이 적용됩니다.**
+
+## 빠른 시작 {#quick-start}
+
+작성된 C/C++ 심(shim)이나 libc 호출 없이 VBC 내장 함수를 통해 직접 로어링되는 순수 Verum 바이트 처리를 실행해 보세요:
+
+```verum
+/// Pure Verum standard-library operations lowered through VBC intrinsics without C runtime shims.
+fn sum_bytes(data: &List<Byte>) -> Int {
+    let mut acc = 0;
+    for b in data {
+        acc = acc + (*b as Int);
+    }
+    acc
+}
+
+fn main() {
+    let payload: List<Byte> = [72_u8, 105_u8, 33_u8];
+    let checksum = sum_bytes(&payload);
+    assert_eq(checksum, 210);
+    print(f"no-libc byte checksum = {checksum}");
+}
+```
 
 ## 소스 수준 경계 (모든 티어) {#source-level-boundary-all-tiers}
 

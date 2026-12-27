@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Documentazione di Verum: Bytecode VBC."
 locale: "it"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "826527be07dd72cf"
+canonicalSha256: "7b66c739a20409d3"
 slug: "/it/docs/architecture/vbc-bytecode"
 ---
 
@@ -15,6 +15,32 @@ viene abbassato a VBC; da lì, l'interprete lo esegue direttamente (Livello 0)
 oppure il backend AOT lo abbassa a LLVM IR (Livello 1). Lo stesso formato di modulo
 trasporta anche i kernel GPU abbassati tramite MLIR verso PTX / HSACO /
 SPIR-V / Metal.
+
+## Avvio rapido {#quick-start}
+
+Esegui un nucleo compatto con ciclo e diramazione attraverso il Livello 0 (`verum run --interp`) oppure ispeziona il relativo bytecode a registri abbassato con `verum build --emit-vbc`:
+
+```verum
+/// Small loop and branch sequence ideal for inspecting with `verum build --emit-vbc` or `verum run --interp`.
+fn collatz_steps(mut n: Int) -> Int {
+    let mut steps = 0;
+    while n > 1 {
+        if n % 2 == 0 {
+            n = n / 2;
+        } else {
+            n = 3 * n + 1;
+        }
+        steps = steps + 1;
+    }
+    steps
+}
+
+fn main() {
+    let steps = collatz_steps(6);
+    assert_eq(steps, 8);
+    print(f"vbc collatz_steps(6) = {steps}");
+}
+```
 
 ## Obiettivi di progettazione {#design-goals}
 

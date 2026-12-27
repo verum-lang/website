@@ -4,7 +4,7 @@ title: 신뢰 커널
 description: "Verum 문서: 신뢰 커널."
 locale: "ko"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "c6c410d9e8b1c620"
+canonicalSha256: "514b4d7fe1ab9c35"
 slug: "/ko/docs/verification/trusted-kernel"
 ---
 
@@ -28,6 +28,33 @@ Verum은 동일한 크레이트 내에 소형 증명 항(proof-term) 검사기�
 수용 및 사용을 설명합니다.
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+증명 의무 파이프라인을 통해 유계 중간값 보조정리와 이에 대응하는 실행 가능한 함수를 실행하십시오:
+
+```verum
+/// Minimal checked lemma exercising the kernel-verifiable proof obligation pipeline.
+lemma midpoint_in_bounds(lo: Int, hi: Int)
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures lo + (hi - lo) / 2 >= lo && lo + (hi - lo) / 2 <= hi
+{
+    proof by auto
+}
+
+fn midpoint(lo: Int, hi: Int) -> Int
+    requires lo >= 0 && lo <= hi && hi <= 1_000_000
+    ensures result >= lo && result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    let m = midpoint(10, 30);
+    assert_eq(m, 20);
+    print(f"trusted-kernel midpoint(10, 30) = {m}");
+}
+```
 
 ## 1. 왜 LCF인가, 그리고 왜 이토록 작은가 {#1-why-lcf-and-why-so-small}
 

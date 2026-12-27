@@ -4,7 +4,7 @@ title: "3커널 차분 검증"
 description: "표준 24-인증서 배터리에 대한 N-방향 일치 게이트: Slot A(proof_checker 양방향 + WHNF), Slot B(proof_checker_nbe 평가에 의한 정규화), Slot C(kernel_v0 매니페스트 기반 검증기). 두 가지 항 검사 알고리즘과 직접 검사기 정책 래퍼를 인증서별로 비교하며, 불일치 시 감사가 실패합니다."
 locale: "ko"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "b6d6bc2573f2ef42"
+canonicalSha256: "de39b92c1c53c450"
 slug: "/ko/docs/architecture/three-kernel-differential"
 ---
 
@@ -13,6 +13,25 @@ slug: "/ko/docs/architecture/three-kernel-differential"
 > 상태: 핵심 CI 게이트. 24-인증서(24-cert) 표준 배터리는 모든 릴리스마다
 > 등록된 세 개의 인프로세스 검증 슬롯을 통해 실행되며, 쌍별(pairwise)
 > 판정 불일치가 발생하면 감사가 실패합니다.
+
+## 빠른 시작 {#quick-start}
+
+세 차분 커널이 모두 동일하게 검사하는 깔끔한 분배 산술 항등식을 검증해 봅니다:
+
+```verum
+/// Distributive identity verified uniformly by the differential kernel battery.
+theorem mul_two_as_add(n: Int)
+    requires n >= -10000 && n <= 10000
+    ensures n * 2 == n + n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(21 * 2, 21 + 21);
+    print(f"three-kernel differential ok: 21 * 2 = {21 * 2}");
+}
+```
 
 ## 1. 이 게이트가 존재하는 이유 {#1-why-this-gate-exists}
 

@@ -5,7 +5,7 @@ description: "Chứng thực giải tỏa bởi nhân theo từng lượt cho s�
 slug: "/vi/docs/verification/codegen-attestation"
 locale: "vi"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "e1e06dba32295387"
+canonicalSha256: "19a3d23f01eaab0d"
 ---
 
 # Chứng thực sinh mã — biên dịch có kiểm chứng kiểu CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -29,6 +29,30 @@ dẫn hoặc các chứng minh được nhân giải tỏa.
 
 Trang này tài liệu hóa sáu định danh lượt, bốn trạng thái chứng thực,
 bản ghi `PassAttestation` cùng lược đồ JSON, và cổng kiểm toán.
+
+## Bắt đầu nhanh {#quick-start}
+
+Mô hình hóa trạng thái chứng thực theo từng lượt được ghi nhận qua các lượt sinh mã chính tắc của Verum:
+
+```verum
+/// Model the pass attestation status checked across Verum's canonical codegen passes.
+type AttestationStatus is Verified | Skipped | Deferred | Failed(Text);
+
+type PassRecord is {
+    pass_name: Text,
+    status: AttestationStatus,
+};
+
+fn is_green(rec: &PassRecord) -> Bool {
+    rec.status is AttestationStatus.Verified
+}
+
+fn main() {
+    let rec = PassRecord { pass_name: "vbc_lower", status: AttestationStatus.Verified };
+    assert(is_green(&rec));
+    print(f"codegen-attestation {rec.pass_name}: verified");
+}
+```
 
 ## 1. Sáu lượt sinh mã chính tắc {#1-the-six-canonical-codegen-passes}
 

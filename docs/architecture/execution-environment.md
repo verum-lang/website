@@ -13,6 +13,34 @@ fresh root to a synchronous callback as `&mut ExecutionEnv`. Keep the borrow
 inside the callback. `fork()` creates a child with its own identity and a link
 to the parent ID.
 
+## Quick start {#quick-start}
+
+Provision an explicit context value and read it across a call boundary to see Verum's execution-environment dependency model in action:
+
+```verum
+/// Explicit context provisioning mirroring the execution environment pillars.
+context EnvConfig {
+    fn max_retries(&self) -> Int;
+}
+
+type DefaultEnv is { retries: Int };
+
+implement DefaultEnv {
+    fn max_retries(&self) -> Int { self.retries }
+}
+
+fn retry_budget() -> Int using [EnvConfig] {
+    EnvConfig.max_retries()
+}
+
+fn main() {
+    provide EnvConfig = DefaultEnv { retries: 3 };
+    let budget = retry_budget();
+    assert_eq(budget, 3);
+    print(f"execution-environment retry_budget = {budget}");
+}
+```
+
 ## Environment fields
 
 | Section | Contents |

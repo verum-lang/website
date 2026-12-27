@@ -4,7 +4,7 @@ sidebar_position: 19
 description: "Verum ドキュメント: 座標整合性およびフレームワーク健全性監査。"
 locale: "ja"
 canonicalId: "verification/coord-consistency-audit"
-canonicalSha256: "9aeecfc863a41167"
+canonicalSha256: "f4527f260fa2a501"
 slug: "/ja/docs/verification/coord-consistency-audit"
 ---
 
@@ -18,6 +18,28 @@ slug: "/ja/docs/verification/coord-consistency-audit"
 | `verum audit --coord-consistency` | フレームワーク引用と検証アノテーション | フレームワーク系譜が記録されていない検証アノテーション、および座標分類 |
 
 両コマンドとも標準出力へのテキストおよび JSON 出力をサポートしています。レポートファイルが必要な場合は JSON をリダイレクトしてください。座標監査はフレームワーク欠落行があると失敗終了し、フレームワーク監査は構文解析エラーで失敗終了し（構文解析できない `.vr` ファイルが黙ってスキップされることはありません）、プレースホルダがあっても失敗終了せずに公理分類を報告します。
+
+## クイックスタート {#quick-start}
+
+`verum audit --coord-consistency` で検査される整合性プロパティの代表例として、推移的なランク順序の不変条件を検証します：
+
+```verum
+/// Coordinate monotonicity invariant checked alongside framework-soundness audits.
+theorem monotonic_rank(lo: Int, mid: Int, hi: Int)
+    requires lo <= mid && mid <= hi
+    ensures lo <= hi
+{
+    proof by auto
+}
+
+fn main() {
+    let lo = 1;
+    let mid = 3;
+    let hi = 7;
+    assert(lo <= mid && mid <= hi && lo <= hi);
+    print(f"coord-consistency rank chain: {lo} <= {mid} <= {hi}");
+}
+```
 
 ## `verum audit --framework-soundness` {#verum-audit-framework-soundness}
 

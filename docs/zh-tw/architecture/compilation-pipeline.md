@@ -4,13 +4,32 @@ title: 編譯管線
 description: "Verum VBC 優先編譯器的端對端階段——直接轉為 AST 的剖析、中繼註冊、驗證、語意分析、VBC 降階、單態化、執行與連結。"
 locale: "zh-tw"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "815f35106f611177"
+canonicalSha256: "7658b5d93894b8b9"
 slug: "/zh-tw/docs/architecture/compilation-pipeline"
 ---
 
 # 編譯管線 {#compilation-pipeline}
 
 編譯器採用 **VBC 優先架構**：每個程式都會降階為 VBC（Verum 位元組碼），再由直譯器執行（Tier 0）或透過 LLVM 編譯為原生機器碼（Tier 1）。整個管線的編排位於 `verum_compiler::pipeline::CompilationPipeline`。
+
+## 快速開始 {#quick-start}
+
+編譯並執行包含精化型別的單一檔案模組，讓每個管線階段 —— 剖析、解析、型別檢查、驗證、VBC 降階與執行 —— 端對端完整運行：
+
+```verum
+/// Single-file target exercising all compiler phases: lex, parse, resolve, typecheck, verify, lower, execute.
+type NonZero is Int{!= 0};
+
+fn checked_div(a: Int, b: NonZero) -> Int {
+    a / b
+}
+
+fn main() {
+    let q = checked_div(84, 2);
+    assert_eq(q, 42);
+    print(f"compilation-pipeline ok: 84 / 2 = {q}");
+}
+```
 
 ## 依階段除錯 {#debugging-by-phase}
 

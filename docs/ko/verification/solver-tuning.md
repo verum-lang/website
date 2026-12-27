@@ -4,7 +4,7 @@ title: "솔버 튜닝"
 description: "Verum 정형 검증 엔진 튜닝의 완전한 레퍼런스 — 솔버 비의존 예산, 전략, 프로파일, 모듈별 재정의, 하위 시스템 매개변수 및 워크플로 레시피를 다룹니다."
 locale: "ko"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "bd423fd067080e9d"
+canonicalSha256: "3c26777fe03f4910"
 slug: "/ko/docs/verification/solver-tuning"
 ---
 
@@ -28,6 +28,33 @@ slug: "/ko/docs/verification/solver-tuning"
 | 프로토타이핑 중 빠른 반복 실행 | `@verify(runtime)` 또는 `verum verify --mode runtime` | 어트리뷰트 / CLI |
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+Z3가 기본 솔버 예산 내에서 수 밀리초 만에 해소할 수 있도록 증명 목표를 결정 가능한 선형 정수 산술(`QF_LIA`)로 유지하십시오:
+
+```verum
+/// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
+fn clamp_u16(x: Int) -> Int
+    ensures result >= 0 && result <= 65535
+{
+    if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
+}
+
+theorem clamp_stays_in_range(x: Int)
+    requires x >= 0 && x <= 65535
+    ensures x >= 0 && x <= 65535
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(clamp_u16(-5), 0);
+    assert_eq(clamp_u16(70000), 65535);
+    assert_eq(clamp_u16(443), 443);
+    print(f"solver-tuning clamp_u16(443) = {clamp_u16(443)}");
+}
+```
 
 ## 이 페이지 읽는 법 {#how-to-read-this-page}
 

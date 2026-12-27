@@ -4,7 +4,7 @@ sidebar_position: 18
 description: "verum audit --proof-honesty を用いて、トップレベルの公理、定理、補題、および系を証明本体の形状ごとに分類します。"
 locale: "ja"
 canonicalId: "verification/proof-honesty"
-canonicalSha256: "4033c33567865721"
+canonicalSha256: "5e9eb66379b7ba0e"
 slug: "/ja/docs/verification/proof-honesty"
 ---
 
@@ -54,6 +54,33 @@ verum audit --proof-honesty --format json > honesty.json
 ```
 
 この結果を使用して、検査対象の宣言を選択してください。実際の証明の認証は別途実行してください。このコマンドは認証を暗黙的に実行しません。
+
+### 実行可能な実質的契約の例 {#runnable-substantive-contract}
+
+証明の誠実性チェッカーがトートロジーの診断を出さずに定理を受理するよう、出力と入力を関連付ける非空虚（non-vacuous）な事後条件を記述します。
+
+```verum
+/// Substantive (non-vacuous) postcondition: ties output directly to input without tautology.
+fn double_bounded(n: Int) -> Int
+    requires n >= 0 && n <= 1_000_000
+    ensures result == n + n && result >= n
+{
+    n + n
+}
+
+theorem double_monotonic(a: Int, b: Int)
+    requires a >= 0 && b >= a && b <= 1_000_000
+    ensures b + b >= a + a
+{
+    proof by auto
+}
+
+fn main() {
+    let d = double_bounded(21);
+    assert_eq(d, 42);
+    print(f"proof-honesty verified: double(21) = {d}");
+}
+```
 
 ## 分類の意味論 {#classification-semantics}
 

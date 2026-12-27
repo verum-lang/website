@@ -4,7 +4,7 @@ title: "表述卫生性"
 description: "Verum 文档：表述卫生性。"
 locale: "zh"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "347edc3619cbb704"
+canonicalSha256: "854e4db98d26e7ab"
 slug: "/zh/docs/verification/articulation-hygiene"
 ---
 
@@ -20,6 +20,26 @@ slug: "/zh/docs/verification/articulation-hygiene"
 本页对 [VVA](../architecture/verification-pipeline.md) §13 具有规范约束力。
 
 ---
+
+## 快速开始 {#quick-start}
+
+使用互异的名义包装类型保留概念边界，避免将独立的层级（strata）坍缩为原始整数：
+
+```verum
+/// Distinct domain types keep conceptual layers explicit instead of collapsing them to raw Ints.
+type LayerRank is (Int);
+type StratumRank is (Int);
+
+fn describe_coordinate(layer: LayerRank, stratum: StratumRank) -> Text {
+    f"L{layer.0}/S{stratum.0}"
+}
+
+fn main() {
+    let coord = describe_coordinate(LayerRank(2), StratumRank(1));
+    assert_eq(coord, "L2/S1");
+    print(f"articulation-hygiene coordinate = {coord}");
+}
+```
 
 ## 1. 原则 (NO-19) {#1-principle-no-19}
 

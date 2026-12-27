@@ -4,7 +4,7 @@ title: "외부 증명기 검증"
 description: "내보낸 커널 규칙 스키마의 범위, 가정 및 백엔드 지원 범위입니다."
 locale: "ko"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "e04be019e496b724"
+canonicalSha256: "b4573fe347d66857"
 slug: "/ko/docs/architecture/external-prover-verification"
 ---
 
@@ -13,6 +13,27 @@ slug: "/ko/docs/architecture/external-prover-verification"
 Verum은 외부 검토를 위해 추상 타이핑 판단(typing judgment)을 내보냅니다. Lean과 Coq은 해당 판단의 생성자를 적용하여 규칙의 결론이 명시된 전제로부터 도출됨을 검사할 수 있습니다. 예를 들어, 적용(application) 규칙은 함수가 의존 함수 타입을 가지며 인자가 정의역(domain) 타입을 가진다는 근거를 받아들입니다. 그리고 적용 결과가 바인더에 인자가 치환된 공역(codomain) 타입을 가진다고 결론짓습니다.
 
 이 결과는 내보낸 파일 내 타이핑 정의에 관한 것입니다. Rust가 실제로 해당 전제들을 검사함을 보이려면 실행 가능한 검사기에 대한 대응 증명(correspondence proof)이 필요합니다. 또한 판단을 Verum 소스와 연결하려면 파싱 및 정교화(elaboration)에 대한 정당화도 요구됩니다. [검증 파이프라인](./verification-pipeline.md)
+
+## 빠른 시작 {#quick-start}
+
+외부 증명기 감사 배터리를 실행하기 전에, Verum의 SMT 파이프라인을 통해 건전한 단조성(monotonicity) 명제를 로컬에서 검증해 봅니다:
+
+```verum
+/// Sound arithmetic implication that both Verum's SMT pipeline and external checkers agree on.
+theorem nonneg_sum_monotone(x: Int, y: Int)
+    requires x >= 0 && x <= 10000 && y >= 0 && y <= 10000
+    ensures x + y >= x && x + y >= y
+{
+    proof by auto
+}
+
+fn main() {
+    let x = 15;
+    let y = 27;
+    assert(x + y >= x && x + y >= y);
+    print(f"external-prover check ok: {x} + {y} = {x + y}");
+}
+```
 
 ## 규칙 지원 범위 {#rule-coverage}
 

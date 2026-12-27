@@ -4,13 +4,34 @@ title: "크레이트 맵"
 description: "Verum 문서: 크레이트 맵."
 locale: "ko"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "8614fb3271c51989"
+canonicalSha256: "6f7c7024bac41eb8"
 slug: "/ko/docs/architecture/crate-map"
 ---
 
 # 크레이트 맵 {#crate-map}
 
 루트 `Cargo.toml`에 선언된 Verum 컴파일러 워크스페이스의 모든 크레이트(전체 43개 멤버)와 각각의 역할 및 대표 진입점을 정리합니다. 워크스페이스는 리포지토리 루트에 위치한 단일 Cargo 워크스페이스이며, 아래의 `Layer 0 → Layer 4` 구분은 디렉터리 배치가 아니라 빌드 의존성 순서를 반영합니다.
+
+## 빠른 시작 {#quick-start}
+
+`verum_lexer`와 `verum_fast_parser`부터 `verum_types`를 거쳐 `verum_vbc`에 이르기까지 전체 컴파일러 크레이트 스택을 실행하는 작은 모듈을 실행해 봅니다:
+
+```verum
+/// Minimal module exercising the full crate stack from `verum_lexer` to `verum_vbc`.
+type CrateLayer is { name: Text, level: Int };
+
+fn main() {
+    let layers: List<CrateLayer> = [
+        CrateLayer { name: "verum_common", level: 0 },
+        CrateLayer { name: "verum_fast_parser", level: 1 },
+        CrateLayer { name: "verum_types", level: 2 },
+        CrateLayer { name: "verum_vbc", level: 3 },
+    ];
+    assert_eq(layers.len(), 4);
+    assert_eq(layers[3].name, "verum_vbc");
+    print(f"crate-map verified {layers.len()} layers up to {layers[3].name}");
+}
+```
 
 ## Layer 0 — 기반 {#layer-0-foundation}
 

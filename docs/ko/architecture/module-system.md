@@ -4,7 +4,7 @@ title: "모듈 시스템"
 description: "Verum 컴파일 전반에서 로더, 레지스트리, ID 할당기, 키워드 규칙 및 메서드 해석이 협력하는 방식입니다."
 locale: "ko"
 canonicalId: "architecture/module-system"
-canonicalSha256: "ee99ca772da501e1"
+canonicalSha256: "f628c4bfed65506e"
 slug: "/ko/docs/architecture/module-system"
 ---
 
@@ -29,6 +29,39 @@ slug: "/ko/docs/architecture/module-system"
 동일한 이름과 동일한 소스 파일이 서로 다른 ID 아래에 두 번 나타나며
 `Conflicting export: 'X' already exported from ModuleId(Y)` 경고가
 발생합니다.
+
+## 빠른 시작 {#quick-start}
+
+`core.collections.map.Map`을 명시적으로 마운트하고 Verum의 정규 모듈 레지스트리를 통해 해석되는 독립 실행형 단어 카운터를 실행해 보세요:
+
+```verum
+/// Explicit `mount` resolution against `core/` without hidden wildcard imports.
+mount core.collections.map.Map;
+
+fn count_words(words: &List<Text>) -> Map<Text, Int> {
+    let mut counts: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < words.len() {
+        let w = &words[i];
+        let prev: Int = match counts.get(w) {
+            Maybe.Some(n) => *n,
+            Maybe.None => 0,
+        };
+        let next: Int = prev + 1;
+        counts.insert(w.clone(), next);
+        i = i + 1;
+    }
+    counts
+}
+
+fn main() {
+    let words: List<Text> = ["cog", "mount", "cog"];
+    let counts = count_words(&words);
+    let key = "cog";
+    assert_eq(*counts.get(&key).unwrap(), 2);
+    print(f"module-system count(cog) = {*counts.get(&key).unwrap()}");
+}
+```
 
 ## 세 가지 서브시스템 {#the-three-subsystems}
 

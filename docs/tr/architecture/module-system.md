@@ -4,7 +4,7 @@ title: "Modül sistemi"
 description: "Verum derlemeleri boyunca yükleyici, kayıt defteri, kimlik ayırıcılar, anahtar sözcük kuralları ve yöntem çözümlemesinin nasıl iş birliği yaptığı."
 locale: "tr"
 canonicalId: "architecture/module-system"
-canonicalSha256: "ee99ca772da501e1"
+canonicalSha256: "f628c4bfed65506e"
 slug: "/tr/docs/architecture/module-system"
 ---
 
@@ -32,6 +32,39 @@ Bu üçünden herhangi birinin ihlal edilmesi aynı belirti sınıfını
 üretir: aynı adın ve aynı kaynak dosyanın farklı kimlikler altında
 iki kez göründüğü `Conflicting export: 'X' already exported from ModuleId(Y)`
 uyarıları.
+
+## Hızlı başlangıç {#quick-start}
+
+`core.collections.map.Map` modülünü açıkça bağlayın (`mount`) ve Verum'un kanonik modül kayıt defteri üzerinden çözümlenen kendi kendine yeten bir sözcük sayacı çalıştırın:
+
+```verum
+/// Explicit `mount` resolution against `core/` without hidden wildcard imports.
+mount core.collections.map.Map;
+
+fn count_words(words: &List<Text>) -> Map<Text, Int> {
+    let mut counts: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < words.len() {
+        let w = &words[i];
+        let prev: Int = match counts.get(w) {
+            Maybe.Some(n) => *n,
+            Maybe.None => 0,
+        };
+        let next: Int = prev + 1;
+        counts.insert(w.clone(), next);
+        i = i + 1;
+    }
+    counts
+}
+
+fn main() {
+    let words: List<Text> = ["cog", "mount", "cog"];
+    let counts = count_words(&words);
+    let key = "cog";
+    assert_eq(*counts.get(&key).unwrap(), 2);
+    print(f"module-system count(cog) = {*counts.get(&key).unwrap()}");
+}
+```
 
 ## Üç alt sistem {#the-three-subsystems}
 

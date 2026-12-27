@@ -4,7 +4,7 @@ title: "Bilgi Sistemleri Doğrulama Profili"
 description: "Kuramları, varsayımları ve doğrulama kanıtlarını yöneten Noesis ve diğer sistemler için yeniden üretilebilir bir kanıt terimi profili ve açık bir entegrasyon sözleşmesi."
 locale: "tr"
 canonicalId: "verification/knowledge-systems"
-canonicalSha256: "b44712bedf912996"
+canonicalSha256: "15687d25f755d284"
 slug: "/tr/docs/verification/knowledge-systems"
 ---
 
@@ -18,6 +18,30 @@ arayüz gereksinimlerini tanımlar. Taşınabilir yerel denetleyici ve kapsamlı
 kaynak ayrıntılandırıcısı kullanılabilir durumdadır. Noesis bunları sınırlı
 işçiler aracılığıyla entegre eder; saklanan başarı bayrakları hiçbir zaman
 kesin yapay olgunun kanıt yeniden oynatmasının yerini almaz.
+
+## Hızlı başlangıç {#quick-start}
+
+Kapalı bir kanıt terimi ifadesi doğrulanırken döndürülen yapılandırılmış `Accepted` / `Rejected` raporunu modelleyin:
+
+```verum
+/// Structured verdict envelope mirroring accepted vs rejected proof-term reports.
+type KernelVerdict is Accepted | Rejected(Text);
+
+fn check_nonempty(label: &Text) -> KernelVerdict {
+    if label.is_empty() {
+        KernelVerdict.Rejected("empty statement")
+    } else {
+        KernelVerdict.Accepted
+    }
+}
+
+fn main() {
+    let stmt = "Pi(Type_0, Pi(x: Var 0, Var 1))";
+    let v = check_nonempty(&stmt);
+    assert(v is KernelVerdict.Accepted);
+    print("knowledge-systems verdict: Accepted");
+}
+```
 
 ## En küçük kanıt terimi profili {#the-minimal-proof-term-profile}
 

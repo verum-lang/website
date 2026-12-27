@@ -4,7 +4,7 @@ title: "Korpus Bukti"
 description: "Bagaimana korpus bukti berskala besar disusun di Verum — tata letak, stratifikasi, pelacakan status, dan CI gerbang rilis."
 locale: "id"
 canonicalId: "verification/proof-corpora"
-canonicalSha256: "1fd10521f2aad600"
+canonicalSha256: "3fa32dfc968163ba"
 slug: "/id/docs/verification/proof-corpora"
 ---
 
@@ -20,6 +20,33 @@ Halaman ini menjelaskan seperti apa korpus bukti di Verum: tata letak
 cog-nya, cara ia menstratifikasi teorema berdasarkan kepercayaan, inventaris audit
 yang ditegakkan di CI, dan alur kerja publikasi yang menjaga setiap asumsi tepercaya
 dan sertifikat tetap dapat diputar ulang.
+
+## Mulai cepat {#quick-start}
+
+Jalankan berkas korpus terstratifikasi minimal yang berisi lema dasar dan teorema turunan yang diverifikasi bersama:
+
+```verum
+/// Stratified corpus building block: a base lemma reused by a higher-layer corollary.
+lemma nonneg_add_one(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 1 >= 1
+{
+    proof by auto
+}
+
+theorem nonneg_add_two(n: Int)
+    requires n >= 0 && n < 1_000_000
+    ensures n + 2 >= 2
+{
+    proof by auto
+}
+
+fn main() {
+    let v = 10;
+    assert(v + 2 >= 2);
+    print(f"proof-corpora layered lemma ok: {v} + 2 = {v + 2}");
+}
+```
 
 ## Apa itu korpus bukti {#what-a-proof-corpus-is}
 

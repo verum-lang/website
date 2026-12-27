@@ -5,7 +5,7 @@ description: "verum_kernel 크레이트의 모든 모듈, 각 모듈의 역할, 
 slug: "/ko/docs/verification/kernel-module-map"
 locale: "ko"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "6916bfc2844a01e8"
+canonicalSha256: "14cec9ce1659390d"
 ---
 
 # 커널 모듈 맵 {#kernel-module-map}
@@ -15,6 +15,28 @@ canonicalSha256: "6916bfc2844a01e8"
 계층형 아키텍처의 전체 개요는 [신뢰 커널](./trusted-kernel.md)을 참조하십시오. 이러한 모듈을 소비하는 감사 게이트에 대해서는 [감사 프로토콜](../architecture-types/audit-protocol.md)을 참조하십시오.
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+환원 불가능한 핵심 커널과 차분 감사 계층 사이의 Verum 계층형 신뢰 경계를 분류합니다:
+
+```verum
+/// Model Verum's layered trust boundary: minimal core kernel vs differential audit layer.
+type TrustLayer is CoreKernel | DifferentialAudit;
+
+fn layer_name(layer: &TrustLayer) -> Text {
+    match layer {
+        TrustLayer.CoreKernel => "Layer A (irreducible core)",
+        TrustLayer.DifferentialAudit => "Layer B (differential audit)",
+    }
+}
+
+fn main() {
+    let a = TrustLayer.CoreKernel;
+    assert_eq(layer_name(&a), "Layer A (irreducible core)");
+    print(f"kernel-module-map: {layer_name(&a)}");
+}
+```
 
 ## Verum에서 타이핑 컨텍스트 검사하기 {#inspecting-a-typing-context-in-verum}
 

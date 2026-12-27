@@ -5,7 +5,7 @@ description: "Verum 측 부트스트랩 규칙 기술, 매니페스트, 그리�
 slug: "/ko/docs/verification/kernel-v0"
 locale: "ko"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "e7fce2c2b8d8a1f3"
+canonicalSha256: "9b22f034ac6f7a49"
 ---
 
 # `kernel_v0` — Verum의 부트스트랩 메타 이론 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -15,6 +15,25 @@ canonicalSha256: "e7fce2c2b8d8a1f3"
 아키텍처 목표는 검증 가능한 부트스트랩 체인을 갖춘 실행 가능한 Verum 검사기입니다. 현재 레지스트리 슬롯은 Rust 래퍼로서 직접 검사기를 호출한 뒤 규칙 매니페스트와 정책을 검사합니다. 자체 호스팅을 달성하려면 추가 구현과 컴파일 신뢰 논증이 필요합니다.
 
 3단계 규칙 계층 아키텍처에 대해서는 [신뢰 커널](./trusted-kernel.md)을 참조하십시오. 세 번째 알고리즘 슬롯으로서 `kernel_v0`를 포함하는 3커널 차분 테스팅에 대해서는 [3커널 아키텍처](./two-kernel-architecture.md)를 참조하십시오.
+
+## 빠른 시작 {#quick-start}
+
+커널 신뢰 경계 아래에서 깔끔하게 검사되는 최소한의 순서 보존 보조정리를 검증합니다:
+
+```verum
+/// Minimal kernel-level equality witness discharged cleanly by the verifier.
+theorem add_one_preserves_order(a: Int, b: Int)
+    requires a <= b && a >= -10000 && b <= 10000
+    ensures a + 1 <= b + 1
+{
+    proof by auto
+}
+
+fn main() {
+    assert(4 + 1 <= 9 + 1);
+    print("kernel-v0 order preservation verified");
+}
+```
 
 ## 1. 아키텍처 개요 {#1-the-architectural-picture}
 

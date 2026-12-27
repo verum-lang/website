@@ -4,7 +4,7 @@ title: "Hygiène d'articulation"
 description: "Documentation Verum : Hygiène d'articulation."
 locale: "fr"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "347edc3619cbb704"
+canonicalSha256: "854e4db98d26e7ab"
 slug: "/fr/docs/verification/articulation-hygiene"
 ---
 
@@ -30,6 +30,26 @@ Cette page est normative pour [VVA](../architecture/verification-pipeline.md)
 §13.
 
 ---
+
+## Démarrage rapide {#quick-start}
+
+Utilisez des types enveloppes nominaux distincts pour préserver les frontières conceptuelles au lieu d'aplatir des strates indépendantes en entiers bruts :
+
+```verum
+/// Distinct domain types keep conceptual layers explicit instead of collapsing them to raw Ints.
+type LayerRank is (Int);
+type StratumRank is (Int);
+
+fn describe_coordinate(layer: LayerRank, stratum: StratumRank) -> Text {
+    f"L{layer.0}/S{stratum.0}"
+}
+
+fn main() {
+    let coord = describe_coordinate(LayerRank(2), StratumRank(1));
+    assert_eq(coord, "L2/S1");
+    print(f"articulation-hygiene coordinate = {coord}");
+}
+```
 
 ## 1. Principe (NO-19) {#1-principle-no-19}
 
