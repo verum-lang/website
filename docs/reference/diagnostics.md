@@ -271,12 +271,13 @@ set{ pair.1
 ```
 
 :::caution{title="Variant patterns in plain let bindings"}
-`let Maybe.Some(x) = v;` without an `else` is currently accepted and binds
-an unchecked payload — reading a field of `x` then dereferences null.
-Deciding refutability for a variant requires the resolved type, while the
-check that raises `E429` inspects pattern syntax so that destructuring a
-single-variant newtype (`let UserId(n) = id;`) remains legal. Always write
-`let … else` whenever the matched type has more than one variant.
+Qualified variant patterns such as `let Maybe.Some(x) = v;` without an
+`else` branch are rejected with `error<E429>` in all three irrefutable
+positions (`let`, function parameters, and comprehension `let` clauses).
+Bare unqualified variant patterns such as `let Some(x) = v;` are not yet
+checked syntactically because deciding refutability without a qualifier
+requires resolved type information. Always write `let … else` whenever the
+matched type has more than one variant.
 :::
 
 Because `E401` and `E402` carry module lookup failures alongside type errors,

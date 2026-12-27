@@ -32,7 +32,8 @@ fn main() {
     assert(limiter.try_consume());
     assert(!limiter.try_consume());
 
-    let _shed = LoadShedLayer.with_retry_after(5);
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
     let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
     assert_eq(vegas.current_limit(), 16);
     assert_eq(vegas.current_inflight(), 0);

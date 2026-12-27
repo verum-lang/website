@@ -4,7 +4,7 @@ title: "진단 코드"
 description: "가장 자주 마주치게 되는 진단 코드의 의미와 주요 원인입니다."
 locale: "ko"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/ko/docs/reference/diagnostics"
 ---
 
@@ -267,11 +267,11 @@ set{ pair.1
 ```
 
 :::caution{title="일반 let 바인딩의 배리언트 패턴"}
-`else` 없는 `let Maybe.Some(x) = v;`는 현재 허용되어 검사되지 않은 페이로드를
-바인딩하며, 이후 `x`의 필드를 읽으면 널(null) 역참조가 발생합니다. 배리언트의
-반박 가능성을 판별하려면 해석된 타입 정보가 필요한 반면, `E429`를 발생시키는
-검사는 단일 배리언트 뉴타입을 구조 분해하는 것(`let UserId(n) = id;`)이 적법하게
-유지되도록 패턴 구문을 검사합니다. 매칭되는 타입에 배리언트가 둘 이상 있을 때는
+`else` 분기가 없는 `let Maybe.Some(x) = v;`와 같은 수식된 배리언트 패턴은
+세 가지 반박 불가능 위치(`let`, 함수 매개변수, 컴프리헨션 `let` 절) 모두에서
+`error<E429>`로 거부됩니다. `let Some(x) = v;`와 같은 비수식 단독 배리언트
+패턴은 수식자 없이 반박 가능성을 판별하려면 해석된 타입 정보가 필요하므로
+아직 구문 수준에서 검사되지 않습니다. 매칭되는 타입에 배리언트가 둘 이상 있을 때는
 항상 `let … else`를 작성하십시오.
 :::
 

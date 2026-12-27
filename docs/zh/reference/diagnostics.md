@@ -4,7 +4,7 @@ title: 诊断代码
 description: 您最常遇到的诊断代码、它们的含义以及通常的触发原因。
 locale: "zh"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/zh/docs/reference/diagnostics"
 ---
 
@@ -229,7 +229,7 @@ set{ pair.1
 ```
 
 :::caution{title="普通 let 绑定中的变体模式"}
-不带 `else` 的 `let Maybe.Some(x) = v;` 目前仍会被接受，并会绑定一个未经检查的载荷——随后读取 `x` 的字段将解引用空指针。判定变体模式的可反驳性需要已解析的类型信息，而触发 `E429` 的检查会检视模式语法，从而使按名称解构单变体 newtype（`let UserId(n) = id;`）保持合法。只要被匹配的类型拥有不止一个变体，请始终使用 `let … else`。
+不带 `else` 分支的限定变体模式（例如 `let Maybe.Some(x) = v;`）在全部三个不可反驳位置（`let`、函数参数以及推导式 `let` 子句）都会以 `error<E429>` 拒绝。诸如 `let Some(x) = v;` 这样不带限定符的裸变体模式目前尚未在语法层面上检查，因为没有限定符时判定可反驳性需要已解析的类型信息。只要被匹配的类型拥有不止一个变体，请始终使用 `let … else`。
 :::
 
 由于 `E401` 和 `E402` 在承载类型错误的同时也承载模块查找失败，因此请同时阅读诊断消息和错误代码。`E200` 和 `E203` 仍是没有发射点的保留注册表条目。

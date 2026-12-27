@@ -4,7 +4,7 @@ title: "Mã chẩn đoán"
 description: "Các mã chẩn đoán bạn có nhiều khả năng gặp nhất, ý nghĩa của chúng và nguyên nhân thường gặp."
 locale: "vi"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/vi/docs/reference/diagnostics"
 ---
 
@@ -230,7 +230,13 @@ set{ pair.1
 ```
 
 :::caution{title="Mẫu biến thể trong lệnh let thông thường"}
-`let Maybe.Some(x) = v;` không có `else` hiện vẫn được chấp nhận và gắn kết một phần tải chưa kiểm tra — việc đọc một trường của `x` sau đó sẽ giải tham chiếu null. Việc quyết định tính có thể thất bại đối với một biến thể đòi hỏi phải có kiểu đã phân giải, trong khi phép kiểm tra phát sinh `E429` kiểm tra cú pháp mẫu để việc phân rã một kiểu newtype đơn biến thể (`let UserId(n) = id;`) vẫn hợp lệ. Luôn viết `let … else` bất cứ khi nào kiểu được khớp có nhiều hơn một biến thể.
+Các mẫu biến thể có định danh kiểu như `let Maybe.Some(x) = v;` không có nhánh
+`else` bị từ chối với `error<E429>` ở cả ba vị trí bắt buộc phải luôn khớp
+(`let`, tham số hàm, và các mệnh đề `let` của biểu thức liệt kê). Các mẫu
+biến thể trần không có định danh kiểu như `let Some(x) = v;` hiện chưa được
+kiểm tra về mặt cú pháp vì việc quyết định tính có thể thất bại khi không có
+phần định danh đòi hỏi phải có thông tin kiểu đã phân giải. Luôn viết
+`let … else` bất cứ khi nào kiểu được khớp có nhiều hơn một biến thể.
 :::
 
 Vì `E401` và `E402` mang các lỗi tra cứu mô-đun song song với lỗi kiểu, hãy đọc cả thông báo chẩn đoán lẫn mã lỗi. `E200` và `E203` vẫn là các mục danh mục được giữ chỗ và không có vị trí phát ra lỗi.

@@ -4,7 +4,7 @@ title: Kode diagnostik
 description: Kode diagnostik yang paling sering Anda temui, artinya, dan penyebab umumnya.
 locale: "id"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/id/docs/reference/diagnostics"
 ---
 
@@ -275,12 +275,13 @@ set{ pair.1
 ```
 
 :::caution{title="Pola varian dalam pengikatan let biasa"}
-`let Maybe.Some(x) = v;` tanpa `else` saat ini diterima dan mengikat
-muatan yang belum diperiksa — membaca field dari `x` lalu mendereferensikan null.
-Menentukan refutabilitas untuk sebuah varian memerlukan tipe yang terselesaikan, sementara
-pemeriksaan yang memunculkan `E429` memeriksa sintaks pola agar destrukturisasi
-newtype varian tunggal (`let UserId(n) = id;`) tetap sah. Selalu tulis
-`let … else` kapan pun tipe yang dicocokkan memiliki lebih dari satu varian.
+Pola varian berkualifikasi seperti `let Maybe.Some(x) = v;` tanpa cabang
+`else` ditolak dengan `error<E429>` pada ketiga posisi irrefutable
+(`let`, parameter fungsi, dan klausa `let` komprehensi).
+Pola varian polos tanpa kualifikasi seperti `let Some(x) = v;` belum
+diperiksa secara sintaktis karena menentukan refutabilitas tanpa kualifikasi
+memerlukan informasi tipe yang terselesaikan. Selalu tulis `let … else` kapan pun
+tipe yang dicocokkan memiliki lebih dari satu varian.
 :::
 
 Karena `E401` dan `E402` membawa kegagalan pencarian modul bersama galat tipe,

@@ -4,7 +4,7 @@ title: "Tanılama Kodları"
 description: "Karşılaşmanız en olası tanılama kodları, anlamları ve genellikle neyin bunlara yol açtığı."
 locale: "tr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/tr/docs/reference/diagnostics"
 ---
 
@@ -283,13 +283,13 @@ set{ pair.1
 ```
 
 :::caution{title="Düz let bağlamalarında varyant örüntüleri"}
-`else` olmadan `let Maybe.Some(x) = v;` şu anda kabul edilir ve denetlenmemiş
-bir yük bağlar — ardından `x` öğesinin bir alanını okumak null başvurusu
-yapar. Bir varyant için çürütülebilirliğe karar vermek çözümlenmiş türü
-gerektirir; `E429`'u yükselten denetim ise tek varyantlı bir yeni türün
-(`let UserId(n) = id;`) yapı bozmasının yasal kalması için örüntü
-sözdizimini inceler. Eşlenen türün birden fazla varyantı olduğunda her
-zaman `let … else` yazın.
+`else` dalı olmadan `let Maybe.Some(x) = v;` gibi niteleyicili varyant
+örüntüleri, üç çürütülemez konumun tamamında (`let`, işlev parametreleri ve
+kavrama `let` tümceleri) `error<E429>` ile reddedilir. `let Some(x) = v;`
+gibi yalın niteleyicisiz varyant örüntüleri ise henüz sözdizimsel olarak
+denetlenmemektedir; çünkü bir niteleyici olmadan çürütülebilirliğe karar
+vermek çözümlenmiş tür bilgisini gerektirir. Eşlenen türün birden fazla
+varyantı olduğunda her zaman `let … else` yazın.
 :::
 
 `E401` ve `E402` tür hatalarının yanında modül arama başarısızlıklarını da

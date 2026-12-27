@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5 (integration-client); o tipo compartilhado AwsCredentials reside em core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol permanece não verificado no inventário, e os clientes Vault/AWS/GCP exigem acesso assíncrono de rede a um endpoint ao vivo ou local."
 locale: "pt-br"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "ee3c948fde8d4d03"
+canonicalSha256: "9adb77be983bb1b8"
 slug: "/pt-br/docs/stdlib/security/secrets"
 ---
 
@@ -50,9 +50,11 @@ fn main() {
     let latest = SecretReference.latest("prod/db/password");
     let v_num = SecretVersion.Number(42_u64);
     let v_stage = SecretVersion.Stage("AWSCURRENT");
-    let _pinned = SecretReference.at("prod/db/password", v_num.clone());
+    let pinned = SecretReference.at("prod/db/password", v_num.clone());
     let _staged = SecretReference.at("prod/db/password", v_stage.clone());
-    let _copy = latest.clone();
+    assert_eq(*latest.name(), "prod/db/password");
+    assert(*latest.version() is SecretVersion.Latest);
+    assert(*pinned.version() == SecretVersion.Number(42_u64));
 
     assert(v_num == SecretVersion.Number(42_u64));
     assert(v_num != SecretVersion.Latest);

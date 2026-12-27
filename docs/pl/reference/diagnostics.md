@@ -4,7 +4,7 @@ title: Kody diagnostyczne
 description: "Kody diagnostyczne, na które najprawdopodobniej natrafisz, ich znaczenie oraz najczęstsze przyczyny."
 locale: "pl"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/pl/docs/reference/diagnostics"
 ---
 
@@ -284,13 +284,14 @@ set{ pair.1
 ```
 
 :::caution{title="Wzorce wariantów w zwykłych wiązaniach let"}
-`let Maybe.Some(x) = v;` bez `else` jest obecnie akceptowane i wiąże
-niesprawdzony ładunek — odczytanie pola z `x` powoduje wtedy dereferencję
-wartości null. Rozstrzygnięcie obalalności dla wariantu wymaga rozwiązanego
-typu, natomiast sprawdzenie zgłaszające `E429` analizuje składnię wzorca,
-aby destrukturyzacja jednowariantowego typu newtype (`let UserId(n) = id;`)
-pozostała legalna. Zawsze pisz `let … else`, gdy dopasowywany typ ma więcej
-niż jeden wariant.
+Kwalifikowane wzorce wariantów, takie jak `let Maybe.Some(x) = v;` bez gałęzi
+`else`, są odrzucane z `error<E429>` we wszystkich trzech nieobalalnych
+pozycjach (`let`, parametry funkcji oraz klauzule `let` wyrażeń
+komprehensyjnych). Proste niekwalifikowane wzorce wariantów, takie jak
+`let Some(x) = v;`, nie są jeszcze sprawdzane składniowo, ponieważ
+rozstrzygnięcie obalalności bez kwalifikatora wymaga rozwiązanych informacji
+o typie. Zawsze pisz `let … else`, gdy dopasowywany typ ma więcej niż jeden
+wariant.
 :::
 
 Ponieważ `E401` i `E402` niosą niepowodzenia wyszukiwania modułów obok błędów

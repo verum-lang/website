@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, декодування вхідних чанків, дедлайни та перехоплення скасування реалізовані в core.net.weft.connection; у INVENTORY.md немає окремого рядка відповідності для цього підмодуля."
 locale: "uk"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "563a743d1d512982"
+canonicalSha256: "0a1912ae699355bb"
 slug: "/uk/docs/stdlib/net/weft/connection"
 ---
 
@@ -28,9 +28,12 @@ slug: "/uk/docs/stdlib/net/weft/connection"
 mount core.net.weft.connection.{ConnectionConfig};
 
 fn main() {
-    let cfg = ConnectionConfig.default();
-    let _c = cfg;
-    print("weft connection config ok\n");
+    let mut cfg = ConnectionConfig.default();
+    assert_eq(cfg.max_request_size, 1_048_576);
+    assert_eq(cfg.header_deadline_ms, 5_000);
+    cfg.header_deadline_ms = 2_500;
+    assert_eq(cfg.header_deadline_ms, 2_500);
+    print(f"weft connection config ok: header_deadline_ms={cfg.header_deadline_ms}\n");
 }
 ```
 

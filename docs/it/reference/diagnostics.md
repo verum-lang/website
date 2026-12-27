@@ -4,7 +4,7 @@ title: Codici diagnostici
 description: I codici diagnostici che incontrerai più frequentemente, il loro significato e le loro cause abituali.
 locale: "it"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/it/docs/reference/diagnostics"
 ---
 
@@ -284,13 +284,14 @@ set{ pair.1
 ```
 
 :::caution{title="Pattern di variante nei semplici binding let"}
-`let Maybe.Some(x) = v;` senza `else` è attualmente accettato e associa un
-payload non verificato — leggere un campo di `x` dereferenzia poi null.
-Decidere la refutabilità per una variante richiede il tipo risolto, mentre
-il controllo che solleva `E429` esamina la sintassi del pattern in modo che la
-destrutturazione di un newtype a singola variante (`let UserId(n) = id;`)
-resti legale. Scrivi sempre `let … else` ogniqualvolta il tipo confrontato
-abbia più di una variante.
+I pattern di variante qualificati come `let Maybe.Some(x) = v;` senza un
+ramo `else` vengono rifiutati con `error<E429>` in tutte e tre le posizioni
+irrefutabili (`let`, parametri di funzione e clausole `let` di una
+comprehension). I pattern di variante semplici non qualificati come
+`let Some(x) = v;` non sono ancora controllati sintatticamente, poiché
+decidere la refutabilità senza un qualificatore richiede informazioni sul tipo
+risolto. Scrivi sempre `let … else` ogniqualvolta il tipo confrontato abbia
+più di una variante.
 :::
 
 Poiché `E401` ed `E402` gestiscono fallimenti di ricerca dei moduli insieme

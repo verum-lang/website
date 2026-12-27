@@ -4,7 +4,7 @@ title: Códigos de diagnóstico
 description: Los códigos de diagnóstico que es más probable que encuentre, qué significan y qué suele causarlos.
 locale: "es"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/es/docs/reference/diagnostics"
 ---
 
@@ -281,13 +281,13 @@ set{ pair.1
 ```
 
 :::caution{title="Patrones de variante en enlaces let simples"}
-`let Maybe.Some(x) = v;` sin un `else` se acepta actualmente y enlaza una carga
-útil sin comprobar: leer un campo de `x` luego desreferencia nulo. Decidir la
-refutabilidad para una variante requiere el tipo resuelto, mientras que la
-comprobación que lanza `E429` inspecciona la sintaxis del patrón para que
-desestructurar un *newtype* de una sola variante (`let UserId(n) = id;`) siga
-siendo válido. Escriba siempre `let … else` cuando el tipo emparejado tenga más
-de una variante.
+Los patrones de variante calificados como `let Maybe.Some(x) = v;` sin una
+rama `else` se rechazan con `error<E429>` en las tres posiciones irrefutables
+(`let`, parámetros de función y cláusulas `let` de comprensión). Los patrones de
+variante simples sin calificar como `let Some(x) = v;` aún no se comprueban
+sintácticamente porque decidir la refutabilidad sin un calificador requiere
+información de tipo resuelta. Escriba siempre `let … else` cuando el tipo
+emparejado tenga más de una variante.
 :::
 
 Debido a que `E401` y `E402` conllevan fallos de búsqueda de módulos junto con

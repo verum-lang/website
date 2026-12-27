@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Keep-alive HTTP/1.1, decodifica dell'input chunked, scadenze e hook di cancellazione sono implementati in core.net.weft.connection; non esiste una riga di conformità dedicata per sottomodulo in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "563a743d1d512982"
+canonicalSha256: "0a1912ae699355bb"
 slug: "/it/docs/stdlib/net/weft/connection"
 ---
 
@@ -28,9 +28,12 @@ Creare una configurazione HTTP/1.1 per singola connessione utilizzando i limiti 
 mount core.net.weft.connection.{ConnectionConfig};
 
 fn main() {
-    let cfg = ConnectionConfig.default();
-    let _c = cfg;
-    print("weft connection config ok\n");
+    let mut cfg = ConnectionConfig.default();
+    assert_eq(cfg.max_request_size, 1_048_576);
+    assert_eq(cfg.header_deadline_ms, 5_000);
+    cfg.header_deadline_ms = 2_500;
+    assert_eq(cfg.header_deadline_ms, 2_500);
+    print(f"weft connection config ok: header_deadline_ms={cfg.header_deadline_ms}\n");
 }
 ```
 

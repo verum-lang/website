@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 保活、分块输入解码、截止时间与取消钩子已在 core.net.weft.connection 中实现；INVENTORY.md 中暂无独立的逐子模块一致性记录行。"
 locale: "zh"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "563a743d1d512982"
+canonicalSha256: "0a1912ae699355bb"
 slug: "/zh/docs/stdlib/net/weft/connection"
 ---
 
@@ -24,9 +24,12 @@ slug: "/zh/docs/stdlib/net/weft/connection"
 mount core.net.weft.connection.{ConnectionConfig};
 
 fn main() {
-    let cfg = ConnectionConfig.default();
-    let _c = cfg;
-    print("weft connection config ok\n");
+    let mut cfg = ConnectionConfig.default();
+    assert_eq(cfg.max_request_size, 1_048_576);
+    assert_eq(cfg.header_deadline_ms, 5_000);
+    cfg.header_deadline_ms = 2_500;
+    assert_eq(cfg.header_deadline_ms, 2_500);
+    print(f"weft connection config ok: header_deadline_ms={cfg.header_deadline_ms}\n");
 }
 ```
 

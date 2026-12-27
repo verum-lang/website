@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Keep-alive HTTP/1.1, decodificação de entrada em blocos (chunked), prazos e ganchos de cancelamento estão implementados em core.net.weft.connection; não há nenhuma linha dedicada por submódulo em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "563a743d1d512982"
+canonicalSha256: "0a1912ae699355bb"
 slug: "/pt-br/docs/stdlib/net/weft/connection"
 ---
 
@@ -28,9 +28,12 @@ Crie uma configuração HTTP/1.1 por conexão usando os limites padrão e os pra
 mount core.net.weft.connection.{ConnectionConfig};
 
 fn main() {
-    let cfg = ConnectionConfig.default();
-    let _c = cfg;
-    print("weft connection config ok\n");
+    let mut cfg = ConnectionConfig.default();
+    assert_eq(cfg.max_request_size, 1_048_576);
+    assert_eq(cfg.header_deadline_ms, 5_000);
+    cfg.header_deadline_ms = 2_500;
+    assert_eq(cfg.header_deadline_ms, 2_500);
+    print(f"weft connection config ok: header_deadline_ms={cfg.header_deadline_ms}\n");
 }
 ```
 

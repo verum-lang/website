@@ -4,7 +4,7 @@ title: Diagnosecodes
 description: Die Diagnosecodes, denen Sie am ehesten begegnen werden, was sie bedeuten und was sie normalerweise auslöst.
 locale: "de"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/de/docs/reference/diagnostics"
 ---
 
@@ -280,13 +280,13 @@ set{ pair.1
 ```
 
 :::caution{title="Variantenmuster in einfachen let-Bindungen"}
-`let Maybe.Some(x) = v;` ohne `else` wird derzeit akzeptiert und bindet
-eine ungeprüfte Nutzlast — das Lesen eines Feldes von `x` dereferenziert
-dann null. Die Entscheidung über die Widerlegbarkeit einer Variante erfordert
-den aufgelösten Typ, während die Prüfung, die `E429` auslöst, die Mustersyntax
-inspiziert, damit die Destrukturierung eines einvariantigen Newtypes
-(`let UserId(n) = id;`) zulässig bleibt. Schreiben Sie immer `let … else`,
-wann immer der abgeglichene Typ mehr als eine Variante hat.
+Qualifizierte Variantenmuster wie `let Maybe.Some(x) = v;` ohne
+`else`-Zweig werden in allen drei unwiderlegbaren Positionen (`let`,
+Funktionsparameter und `let`-Klauseln von Comprehensions) mit `error<E429>`
+abgelehnt. Unqualifizierte Variantenmuster wie `let Some(x) = v;` werden
+syntaktisch noch nicht geprüft, da die Entscheidung über die Widerlegbarkeit
+ohne Qualifizierer aufgelöste Typinformationen erfordert. Schreiben Sie immer
+`let … else`, wann immer der abgeglichene Typ mehr als eine Variante hat.
 :::
 
 Da `E401` und `E402` neben Typfehlern auch fehlgeschlagene Modulsuche melden,

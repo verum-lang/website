@@ -4,7 +4,7 @@ title: Codes de diagnostic
 description: Les codes de diagnostic que vous êtes le plus susceptible de rencontrer, leur signification et leurs causes habituelles.
 locale: "fr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/fr/docs/reference/diagnostics"
 ---
 
@@ -273,12 +273,13 @@ set{ pair.1
 ```
 
 :::caution{title="Motifs de variantes dans des liaisons let simples"}
-`let Maybe.Some(x) = v;` sans `else` est actuellement accepté et lie
-une charge utile non vérifiée — lire un champ de `x` déréférence alors null.
-Décider de la réfutabilité d’une variante nécessite le type résolu, tandis que la
-vérification qui lève `E429` inspecte la syntaxe du motif afin que la déstructuration
-d’un newtype à une seule variante (`let UserId(n) = id;`) reste légale. Écrivez
-toujours `let … else` dès que le type filtré comporte plus d’une variante.
+Les motifs de variantes qualifiés tels que `let Maybe.Some(x) = v;` sans branche
+`else` sont rejetés avec `error<E429>` dans les trois positions irréfutables
+(`let`, paramètres de fonction et clauses `let` de compréhension).
+Les motifs de variantes nus non qualifiés tels que `let Some(x) = v;` ne sont pas
+encore vérifiés syntaxiquement, car décider de la réfutabilité sans qualificateur
+nécessite l’information de type résolue. Écrivez toujours `let … else` dès que le
+type filtré comporte plus d’une variante.
 :::
 
 Parce que `E401` et `E402` portent les échecs de recherche de module aux côtés des erreurs de

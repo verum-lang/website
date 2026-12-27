@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5(통합 클라이언트); 공유 AwsCredentials는 core.security.aws_credentials(Ring 5)에 위치합니다. core-tests/security/secrets/core_protocol은 인벤토리에서 미검증 상태이며, Vault/AWS/GCP 클라이언트는 실제 또는 로컬 엔드포인트로의 비동기 네트워크 접근이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "ee3c948fde8d4d03"
+canonicalSha256: "9adb77be983bb1b8"
 slug: "/ko/docs/stdlib/security/secrets"
 ---
 
@@ -38,9 +38,11 @@ fn main() {
     let latest = SecretReference.latest("prod/db/password");
     let v_num = SecretVersion.Number(42_u64);
     let v_stage = SecretVersion.Stage("AWSCURRENT");
-    let _pinned = SecretReference.at("prod/db/password", v_num.clone());
+    let pinned = SecretReference.at("prod/db/password", v_num.clone());
     let _staged = SecretReference.at("prod/db/password", v_stage.clone());
-    let _copy = latest.clone();
+    assert_eq(*latest.name(), "prod/db/password");
+    assert(*latest.version() is SecretVersion.Latest);
+    assert(*pinned.version() == SecretVersion.Number(42_u64));
 
     assert(v_num == SecretVersion.Number(42_u64));
     assert(v_num != SecretVersion.Latest);

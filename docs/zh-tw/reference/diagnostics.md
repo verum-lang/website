@@ -4,7 +4,7 @@ title: "診斷碼"
 description: "最常遇到的編譯器診斷碼、其含義以及常見成因。"
 locale: "zh-tw"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "c722ba73d3d60f89"
+canonicalSha256: "d6df167dafecfdf9"
 slug: "/zh-tw/docs/reference/diagnostics"
 ---
 
@@ -229,7 +229,7 @@ set{ pair.1
 ```
 
 :::caution{title="純 let 繫結中的變體模式"}
-不帶 `else` 的 `let Maybe.Some(x) = v;` 目前仍會被接受，並繫結未經檢查的負載（payload）——接著讀取 `x` 的欄位就會解參考空指標。判定變體的可反駁性需要解析後的型別資訊，而觸發 `E429` 的檢查會檢視模式語法，好讓解構單一變體的 newtype（`let UserId(n) = id;`）依然合法。只要比對的型別具有多個變體，請一律撰寫 `let … else`。
+在所有三個不可反駁位置（`let`、函式參數以及推導式 `let` 子句）中，不帶 `else` 分支的限定變體模式（例如 `let Maybe.Some(x) = v;`）皆會以 `error<E429>` 拒絕。不帶限定詞的未限定變體模式（例如 `let Some(x) = v;`）目前尚未在語法上進行檢查，因為在沒有限定詞的情況下判定可反駁性需要已解析的型別資訊。只要比對的型別具有多個變體，請一律撰寫 `let … else`。
 :::
 
 由於 `E401` 與 `E402` 除了型別錯誤之外還承載模組查詢失敗，閱讀時請同時查看診斷訊息與錯誤碼。`E200` 與 `E203` 仍為沒有發出位置的保留登錄表條目。

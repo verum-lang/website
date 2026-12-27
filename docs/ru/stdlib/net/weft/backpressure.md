@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer и AdaptiveConcurrencyLayer реализованы в core.net.weft.{backpressure, adaptive}; отдельная строка соответствия подмодуля в INVENTORY.md отсутствует."
 locale: "ru"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "fe308c46cf5161e2"
+canonicalSha256: "1553a8bffed1a97d"
 slug: "/ru/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -39,7 +39,8 @@ fn main() {
     assert(limiter.try_consume());
     assert(!limiter.try_consume());
 
-    let _shed = LoadShedLayer.with_retry_after(5);
+    let shed = LoadShedLayer.with_retry_after(5);
+    assert_eq(shed.retry_after_seconds, 5);
     let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
     assert_eq(vegas.current_limit(), 16);
     assert_eq(vegas.current_inflight(), 0);

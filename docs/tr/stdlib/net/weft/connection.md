@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HTTP/1.1 keep-alive, parçalı girdi kod çözme, son süreler ve iptal kancaları core.net.weft.connection içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/connection"
-canonicalSha256: "563a743d1d512982"
+canonicalSha256: "0a1912ae699355bb"
 slug: "/tr/docs/stdlib/net/weft/connection"
 ---
 
@@ -28,9 +28,12 @@ Standart sınırları ve aşama son sürelerini kullanarak bağlantı başına b
 mount core.net.weft.connection.{ConnectionConfig};
 
 fn main() {
-    let cfg = ConnectionConfig.default();
-    let _c = cfg;
-    print("weft connection config ok\n");
+    let mut cfg = ConnectionConfig.default();
+    assert_eq(cfg.max_request_size, 1_048_576);
+    assert_eq(cfg.header_deadline_ms, 5_000);
+    cfg.header_deadline_ms = 2_500;
+    assert_eq(cfg.header_deadline_ms, 2_500);
+    print(f"weft connection config ok: header_deadline_ms={cfg.header_deadline_ms}\n");
 }
 ```
 

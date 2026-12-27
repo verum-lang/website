@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5（integration-client）；共用的 AwsCredentials 位於 core.security.aws_credentials（Ring 5）。core-tests/security/secrets/core_protocol 在清單中仍為 unverified，且 Vault/AWS/GCP 用戶端需要對即時或本機端點進行非同步網路存取。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "ee3c948fde8d4d03"
+canonicalSha256: "9adb77be983bb1b8"
 slug: "/zh-tw/docs/stdlib/security/secrets"
 ---
 
@@ -38,9 +38,11 @@ fn main() {
     let latest = SecretReference.latest("prod/db/password");
     let v_num = SecretVersion.Number(42_u64);
     let v_stage = SecretVersion.Stage("AWSCURRENT");
-    let _pinned = SecretReference.at("prod/db/password", v_num.clone());
+    let pinned = SecretReference.at("prod/db/password", v_num.clone());
     let _staged = SecretReference.at("prod/db/password", v_stage.clone());
-    let _copy = latest.clone();
+    assert_eq(*latest.name(), "prod/db/password");
+    assert(*latest.version() is SecretVersion.Latest);
+    assert(*pinned.version() == SecretVersion.Number(42_u64));
 
     assert(v_num == SecretVersion.Number(42_u64));
     assert(v_num != SecretVersion.Latest);
