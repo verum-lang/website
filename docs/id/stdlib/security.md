@@ -6,7 +6,7 @@ status: partial
 status_detail: "Primitif kriptografi (KDF, sandi, AEAD, ECC, PQ, ZK), JWT, label keamanan, kapabilitas, rahasia, region, SPIFFE, dan modul X.509/rantai pasok memiliki cakupan partial dan regression-only di seluruh core-tests/security/*."
 locale: "id"
 canonicalId: "stdlib/security"
-canonicalSha256: "89bfbab6c996626b"
+canonicalSha256: "69832506aff9d35d"
 slug: "/id/docs/stdlib/security"
 ---
 
@@ -118,11 +118,12 @@ dari SubjectPublicKeyInfo. Pemverifikasi tanda tangan menerima tipe terpisah
 ## Pengidentifikasi objek X.509 {#x-509-object-identifiers}
 
 `core.security.x509.oid.Oid` menyimpan urutan terurut dari nilai arc
-`UInt32`. `Oid.from` menyalin irisan (slice) yang diberikan. Implementasi `PartialEq` dan `Eq`
-miliknya membandingkan urutan lengkapnya. Implementasi `Hash` miliknya
-menggunakan hash kanonis `List`, termasuk panjang urutan dan setiap arc.
-Pengidentifikasi yang dialokasikan secara terpisah dengan arc yang sama bernilai sama dan memasukkan
-nilai yang sama ke dalam hasher. Fungsi generik dapat mensyaratkan protokol-protokol ini.
+`UInt32`. `Oid.from` menyalin irisan (slice) yang diberikan. Tipe ini mengimplementasikan
+`Clone`, `PartialEq`, `Eq`, `Hash`, `Display`, dan `Debug`; kesetaraan membandingkan
+urutan lengkapnya dan `Hash` menggunakan hash kanonis `List`, termasuk panjang urutan
+dan setiap arc. Pengidentifikasi yang dialokasikan secara terpisah dengan arc yang sama
+bernilai sama dan memasukkan nilai yang sama ke dalam hasher. Fungsi generik dapat
+mensyaratkan protokol-protokol ini.
 
 ## Kesetaraan nilai provenans {#provenance-value-equality}
 
@@ -212,7 +213,7 @@ TTL-nya, termasuk detik kedaluwarsa. Pembacaan setelah kedaluwarsa, sebelum
 timestamp penyisipan, atau dari kunci yang teracuni menghasilkan `Maybe.None`. Penulis
 pertama yang memulihkan cache teracuni mengganti isinya dengan entri baru.
 
-Sumber: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+Sumber: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr) (repositori, komposisi URL, dan `RepoCache`) dan [`core/security/tuf/client.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/client.vr) (`parse_root_public`, `trusted_state_new`, `rotate_root`, `update`, `download_target`, `cache_delegated_targets`, dan `lookup_target`; lakukan `mount` untuk `parse_root_public`, `rotate_root`, dan `cache_delegated_targets` langsung dari `core.security.tuf.client`).
 
 ## Kredensial, OIDC, dan log transparansi {#credentials-oidc-transparency-log}
 
@@ -239,9 +240,10 @@ fn configure_identity() {
         .with_session_token("sts-session-token");
     assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
 
-    // Opsi pemverifikasi OIDC untuk penerbitan tepercaya (kecocokan tepat penerbit + audiens).
+    // Opsi pemverifikasi OIDC untuk penerbitan tepercaya (kecocokan tepat penerbit + audiens;
+    // OidcAudience menyediakan Single(Text) dan OneOf(Set<Text>)).
     let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
-    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+    let _opts = verify_options_default(issuer, OidcAudience.Single("verum-registry"));
 
     // Kesetaraan nilai dan hashing OID X.509.
     let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);

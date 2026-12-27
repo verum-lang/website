@@ -70,7 +70,9 @@ fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, Jwt
 
 ### Verify
 
-`VerifyOptions` keeps its fields private; construct it with
+`VerifyOptions` exposes its five configuration fields publicly
+(`allowed_algorithms`, `expected_iss`, `expected_aud`, `now_unix`,
+`clock_skew_sec`) alongside ergonomic constructors: build it with
 `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` —
 passing Unix epoch seconds as `Int` — and chain `.with_iss(...)` and
 `.with_aud(...)` as needed:
@@ -101,10 +103,13 @@ claims via `parsed.claims()`. Tokens exceeding `MAX_JWT_TOKEN_BYTES`
 | `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
 | `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-`JwtAlgorithm` also enumerates JOSE variants (`RS256`..`ES512`, `None`)
-for OIDC header inspection; `sign_compact` / `verify_compact` reject
-`None` (`JwtError.AlgNone`) and unimplemented RSA/ECDSA variants
-(`JwtError.WrongKeyKind`).
+`JwtAlgorithm` also declares JOSE variants (`RS256`..`ES512`, `None`);
+currently `parse_header` (used by both `verify_compact` and
+`decode_header_only`) recognizes `"HS256"`, `"HS384"`, `"HS512"`,
+`"EdDSA"`, and `"none"` (rejecting `"none"` with `JwtError.AlgNone`
+and unrecognized `"RS256"`..`"ES512"` headers with
+`JwtError.AlgorithmMismatch`), while `sign_compact` rejects `None` and
+unimplemented RSA/ECDSA variants with `JwtError.WrongKeyKind`.
 
 ### Security posture
 
@@ -136,6 +141,8 @@ optional key ID with `.with_kid(kid_bytes)`.
 ### Sign1 (single-signer)
 
 ```verum
+mount core.security.ecc.ed25519.{Ed25519Seed, Ed25519PublicKey};
+
 fn roundtrip_sign1(
     sk: Ed25519Seed,
     pk: Ed25519PublicKey,
@@ -305,14 +312,15 @@ fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> 
 | Bound | Limit | Action outside range |
 | ----- | ----- | -------------------- |
 | Iterations floor | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
-| Iterations ceiling | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| Iterations ceiling | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` (enforced during PHC `verify`; `pbkdf2_hmac_sha256` maps ceiling violation during `hash` to `EncodingError`) |
 | Salt bytes | `>= 8` (default `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
 | Output bytes | `>= 16` (default `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
 `Argon2idHasher` and `Pbkdf2Sha256Hasher` never silently downgrade or
-switch algorithms: verifying a `$pbkdf2-sha256$...` string with
-`Argon2idHasher` (or vice versa) returns
-`PasswordHashError.UnsupportedBackend`.
+switch algorithms: a PHC string with a different algorithm identifier
+returns `PasswordHashError.UnsupportedBackend` when segment counts
+match, or `PasswordHashError.MalformedHash` when the `$`-segment count
+differs (`6` segments for Argon2id vs `5` segments for PBKDF2-SHA256).
 
 ## `token` — session / CSRF / numeric verification tokens
 

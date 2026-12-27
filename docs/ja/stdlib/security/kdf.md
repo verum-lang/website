@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF と PBKDF2 は Ring 1.5（byte-primitive）、Argon2id は Ring 5（domain）に属します。いずれも純粋な Verum 実装であり、core-tests/security/kdf/* 配下のスイートは適合性インベントリにおいて unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "1d315f471d6fb1b3"
+canonicalSha256: "9bff9fbec4a55575"
 slug: "/ja/docs/stdlib/security/kdf"
 ---
 
@@ -152,8 +152,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — 255 × HashLen バイトを超える長さを要求しました。解決策: より幅の広いハッシュ（SHA-512: 16320 B）を使用するか、異なる `info` 値で2つの PRK を使用してください。
@@ -171,7 +171,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -290,7 +290,7 @@ struct {
 
 この `HkdfLabel` 構造体が `info` パラメータになります。`"tls13 "` プレフィックスは、同じ HKDF を使用する他のプロトコルから TLS 1.3 をドメイン分離します。
 
-Verum の標準ライブラリはプリミティブレベルの HKDF を提供します。TLS 1.3 の `HKDF-Expand-Label` ラッパーは、そのエンコーディングが TLS 固有であるため `core.net.tls` に配置されています。QUIC の同等の鍵導出（RFC 9001）は TLS 1.3 の `HKDF-Expand-Label` をそのまま再利用します。
+Verum の標準ライブラリはプリミティブレベルの HKDF を提供します。TLS 1.3 の `HKDF-Expand-Label` ラッパー（`hkdf_expand_label`）は、そのエンコーディングが TLS 固有であるため `core.net.tls13.keyschedule.hkdf_label` に配置されています。QUIC の同等の鍵導出（RFC 9001）は TLS 1.3 の `HKDF-Expand-Label` をそのまま再利用します。
 
 ## パフォーマンス {#performance}
 

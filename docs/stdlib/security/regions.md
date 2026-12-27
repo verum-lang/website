@@ -71,10 +71,8 @@ are explicit library calls made by your analysis code.
 ## API
 
 All four record types (`Lifetime`, `LifetimeSet`, `LifetimeEnv`, and
-`LifetimeType`) keep their fields private to `core.security.regions`.
-External code constructs and manipulates them exclusively through the
-exported functions below, and inspects escape results by pattern
-matching on `EscapeVerdict`.
+`LifetimeType`) and `EscapeVerdict.Escape` expose their fields `public`,
+alongside constructor and set-operation helpers below.
 
 ### Lifetimes and region sets
 
@@ -87,15 +85,15 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// An abstract region — a named lifetime (field `name` is private).
-public type Lifetime is { name: Text };
+/// An abstract region — a named lifetime.
+public type Lifetime is { public name: Text };
 
 /// Construct a lifetime from its name.
 public fn region(name: Text) -> Lifetime;
 
-/// A set of regions backed by a List<Lifetime> (field `regions` is private).
-/// Union and env-push preserve insertion order and deduplicate by name.
-public type LifetimeSet is { regions: List<Lifetime> };
+/// A set of regions backed by a List<Lifetime>.
+/// `region_set_union` and `region_env_push` preserve insertion order and deduplicate by name.
+public type LifetimeSet is { public regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
 public fn region_set_empty() -> LifetimeSet;
@@ -108,7 +106,7 @@ public fn region_set_is_subset_of(a: LifetimeSet, b: LifetimeSet) -> Bool;
 ### Lifetime environments — "which regions are in scope right now"
 
 ```verum
-public type LifetimeEnv is { in_scope: LifetimeSet };
+public type LifetimeEnv is { public in_scope: LifetimeSet };
 
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
@@ -124,8 +122,8 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 /// `payload` is a printable representation ("List<Int>", "Tree"),
 /// kept as Text so the model stays agnostic to the analysed type system.
 public type LifetimeType is {
-    payload: Text,
-    regions: LifetimeSet,
+    public payload: Text,
+    public regions: LifetimeSet,
 };
 
 public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
@@ -136,7 +134,7 @@ public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
 ```verum
 public type EscapeVerdict is
     | Ok
-    | Escape { region: Lifetime, returned_type: Text };
+    | Escape { public region: Lifetime, public returned_type: Text };
 
 /// Returns Ok iff every region the type depends on is in the
 /// caller's environment. Escape reports the offending region and

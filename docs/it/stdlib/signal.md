@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal offre una copertura parziale dell'interprete sulle varianti di Signal e sui numeri di segnale POSIX; i flussi di segnale asincroni e le guardie di processo sono esercitati nella suite di conformità del linguaggio."
 locale: "it"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/it/docs/stdlib/signal"
 ---
 
@@ -185,10 +185,10 @@ controllo della console per `to_raw` e `from_raw` su Windows). Implementa
 
 | Metodo | Firma | Comportamento |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Restituisce il numero di segnale grezzo per la piattaforma target (`-1` per segnali non supportati su Windows). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Converte un numero di segnale della piattaforma target in un `Signal`, o `Maybe.None` se non riconosciuto (`0` e `2` mappano a `Int` e `Term` su Windows). |
-| `name` | `fn name(&self) -> Text` | Restituisce il nome POSIX canonico (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Usato anche da `Display` e `Debug`. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | Restituisce `false` per `Signal.Kill` e `Signal.Stop`, e `true` per tutte le altre varianti. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Restituisce il numero di segnale grezzo per la piattaforma target (`-1` per segnali non supportati su Windows). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Converte un numero di segnale della piattaforma target in un `Signal`, o `Maybe.None` se non riconosciuto (`0`, `2` e `6` mappano a `Int`, `Term` e `Abort` su Windows). |
+| `name` | `pure fn name(&self) -> Text` | Restituisce il nome POSIX canonico (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Usato anche da `Display` e `Debug`. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | Restituisce `false` per `Signal.Kill` e `Signal.Stop`, e `true` per tutte le altre varianti. |
 
 ---
 
@@ -280,7 +280,7 @@ processo automatiche o di una callback con ambito che cattura stato locale.
 Poiché `raise_signal` può ritornare prima che il worker dei segnali in
 background esegua una callback `on_signal`, comunica il completamento da un
 handler al ciclo principale tramite `SignalFlag` (supportato da `AtomicBool` con
-ordinamenti `Acquire`/`Release`/`AcqRel`):
+ordinamenti `Acquire`/`Release`/`AcqRel`; implementa `Debug` e `Display`):
 
 | Metodo | Firma | Ordinamento e comportamento |
 |---|---|---|

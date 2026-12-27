@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics 针对 PanicReport、Location 组合与 panic 上下文格式化具备 partial 解释器覆盖；异步 TaskInfo 与 MemHeaderView 运行时构造器仍在持续跟进中。"
 locale: "zh"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "3a2f6f129c95f4a6"
+canonicalSha256: "833bcfd5eaa9a904"
 slug: "/zh/docs/stdlib/diagnostics"
 ---
 
@@ -60,11 +60,11 @@ fn main() {
 
 ```verum
 public type PanicReport is {
-    info: PanicInfo,
-    task: Maybe<TaskInfo>,
-    header: Maybe<MemHeaderView>,
-    call_stack: List<CallFrame>,
-    thread_name: Text,
+    public info: PanicInfo,
+    public task: Maybe<TaskInfo>,
+    public header: Maybe<MemHeaderView>,
+    public call_stack: List<CallFrame>,
+    public thread_name: Text,
 };
 ```
 
@@ -112,14 +112,14 @@ implement PanicReport {
 
 ```verum
 public type Location is {
-    file: Text,
-    line: Int,
-    column: Int,
+    public file: Text,
+    public line: Int,
+    public column: Int,
 };
 
 public type PanicInfo is {
-    message: Text,
-    location: Maybe<Location>,
+    public message: Text,
+    public location: Maybe<Location>,
 };
 ```
 
@@ -127,6 +127,7 @@ public type PanicInfo is {
 | --- | --- |
 | `Location.new` | `fn new(file: Text, line: Int, column: Int) -> Location` |
 | `Location` (`Display`, `Debug`) | 格式化为 `file:line:column`。 |
+| `PanicInfo.new` | `fn new(message: Text, location: Maybe<Location>) -> PanicInfo` |
 | `PanicInfo.message` | `fn message(&self) -> &Text` |
 | `PanicInfo.location` | `fn location(&self) -> Maybe<&Location>` |
 | `PanicInfo` (`Debug`) | 格式化为 `PanicInfo { message: ..., at file:line:column }`（当 `location` 为 `Maybe.None` 时省略 `at`）。 |
@@ -137,14 +138,14 @@ public type PanicInfo is {
 
 ```verum
 public type MemHeaderView is {
-    generation: UInt32,
-    epoch: UInt16,
-    capabilities: UInt16,
-    size: UInt32,
-    alignment: UInt32,
-    type_id: UInt32,
-    flags: UInt32,
-    ref_count: UInt32,
+    public generation: UInt32,
+    public epoch: UInt16,
+    public capabilities: UInt16,
+    public size: UInt32,
+    public alignment: UInt32,
+    public type_id: UInt32,
+    public flags: UInt32,
+    public ref_count: UInt32,
 };
 ```
 
@@ -167,11 +168,11 @@ public type MemHeaderView is {
 
 ```verum
 public type CallFrame is {
-    function: Text,
-    file: Text,
-    line: Int,
-    column: Int,
-    instruction_pointer: UInt64,
+    public function: Text,
+    public file: Text,
+    public line: Int,
+    public column: Int,
+    public instruction_pointer: UInt64,
 };
 ```
 
@@ -218,14 +219,14 @@ public type CapEventKind is
 
 ```verum
 public type CapEvent is {
-    kind: CapEventKind,
-    seq: UInt64,
-    ptr_id: UInt64,
-    generation_before: UInt32,
-    generation_after: UInt32,
-    capabilities_before: UInt16,
-    capabilities_after: UInt16,
-    timestamp_ns: UInt64,
+    public kind: CapEventKind,
+    public seq: UInt64,
+    public ptr_id: UInt64,
+    public generation_before: UInt32,
+    public generation_after: UInt32,
+    public capabilities_before: UInt16,
+    public capabilities_after: UInt16,
+    public timestamp_ns: UInt64,
 };
 ```
 
@@ -307,6 +308,8 @@ public type TaskLifecycleState is
 
 ### `TaskInfo` {#taskinfo}
 
+`TaskInfo` 的全部五个字段均为私有；请通过 `TaskInfo.new` 构造值，并通过下方的公开 getter 方法读取字段：
+
 ```verum
 public type TaskInfo is {
     id: TaskId,
@@ -321,6 +324,10 @@ public type TaskInfo is {
 | --- | --- |
 | `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` |
 | `id(&self)` | 返回 `&TaskId`（调用 `.as_int()` 获取数值型任务标识符）。 |
+| `state(&self)` | 返回 `&TaskLifecycleState` —— 任务的当前生命周期状态。 |
+| `name(&self)` | 返回 `&Text` —— 任务的诊断名称（未命名时为空）。 |
+| `poll_count(&self)` | 返回 `Int` —— 该任务截至目前已完成的轮询次数。 |
+| `last_error(&self)` | 返回 `&Text` —— 最近记录的失败描述（无失败时为空）。 |
 | `is_terminal(&self)` | 对 `Completed`、`Cancelled` 或 `Failed` 返回 `true`；对 `Pending`、`Running` 或 `Parked` 返回 `false`。 |
 | `format_panic_context(&self)` | 双空格缩进的异步任务块（当 `last_error` 非空时包含该字段）。 |
 | `Display` / `Debug` | 单行格式 `task[id=...,state=...,polls=...,name=...]`（`Display`）与多行结构化转储（`Debug`）。 |

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (도메인). 적합성 인벤토리에서 core-tests/security/permission은 아직 미검증(unverified) 상태이며, 값 수준 역량 제한과 컴파일러 분류 애너테이션은 서로 별개의 메커니즘으로 동작합니다."
 locale: "ko"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/ko/docs/stdlib/security/capabilities"
 ---
 
@@ -122,6 +122,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied`는 `scope`, `target_id`, `policy` 필드를 비공개로 유지하며, 호출자는 `.message(self) -> Text`를 통해 거부 내용을 포맷합니다.
+
 | 타입 | 메서드 | 시그니처 | 동작 |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `Allow`이면 `true`, `Deny`이면 `false` |
@@ -173,14 +175,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats`는 다섯 개의 카운터 필드를 비공개로 유지하며, 외부 호출자는 `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()` 또는 원시 `permission_stats_read_wire(0..=4)`를 통해 이를 조회합니다:
+
 | 항목 | 시그니처 | 비고 |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | `total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials` 읽기 |
+| `permission_stats` | `fn() -> PermissionStats` | 다섯 개의 라우터 카운터(`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`)를 불투명한 `PermissionStats`로 스냅샷 |
 | `permission_clear_stats` | `fn()` | `(scope, target_id)` 판정 캐시는 보존하면서 5개 카운터를 모두 0으로 리셋 |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | `last_entry_hits + map_hits` 반환 |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | 베이시스 포인트 단위의 캐시 적중률 (`0..=10000`; `total == 0`이면 `0` 반환) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `policy_invocations > 0` 또는 `denials > 0`일 때 `true` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | `@intrinsic` 와이어 헬퍼 | 저수준 카운터 선택기 (`0..=4`; 범위 초과는 `0` 반환) 및 리셋 |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | 저수준 `@intrinsic` 카운터 선택기 (`0..=4`; 범위 초과는 `0` 반환) 및 리셋 |
 
 ### 의미론 및 주의 사항 {#semantics-and-pitfalls}
 

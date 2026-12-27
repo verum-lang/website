@@ -7,7 +7,7 @@ status_detail: "인터프리터 적합성 테스트는 core-tests/shell/escape(c
 slug: "/ko/docs/stdlib/shell"
 locale: "ko"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — 타입 안전 셸 스크립팅 {#core-shell-typed-shell-scripting}
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | 줄별 리터럴 치환 |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 공백 또는 명시적 구분자로 0-인덱스 필드 추출 (없으면 `""`) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | 사전순 정렬 및 연속 중복 제거 |
-| `wc` / `Counts` | `(&Text) -> Counts` *(비공개 `lines`, `words`, `bytes` 필드)* | 줄, 단어 및 바이트 수 세기 |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; `Clone`, `PartialEq`, `Eq`, `Debug` 구현) | 줄, 단어 및 바이트 수 세기 |
 | `column_format` | `(&List<List<Text>>) -> Text` | 자동 너비 공백 패딩 표 포매터 |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | 파이프라인 호환 변환기 래퍼 |
 
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — `1..=65535` 범위의 정수 | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 호스트 이름, ≤ 253자 | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63자 소문자/숫자/점/대시, `..` 금지 | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` 경로, `timeout: PortNumber` 결합 | 비공개 필드 |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` 경로, `timeout: PortNumber` 결합 | 공개 필드 (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## 스크립트 도우미 (`core.shell.script`) {#script}
 

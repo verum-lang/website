@@ -7,7 +7,7 @@ status_detail: "直譯器單元測試涵蓋了 core.cli.error 中的 ExitCode、
 slug: "/zh-tw/docs/stdlib/cli"
 locale: "zh-tw"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — 宣告式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -172,7 +172,7 @@ macOS 原生執行檔會在呼叫 `main(args)` 前拒絕無效的 UTF-8。Window
 
 | 方法 | 簽章 | 行為 |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 借用已擷取的旗標記錄（`CapturedFlag` 的欄位 `values` 與 `occurrences` 作用域為 `public(in core.cli)`；在 `core.cli` 外部請使用 `switch_set` / `flag_value`） |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 借用已擷取的旗標記錄（`CapturedFlag` 公開 `values(&self) -> &List<Text>` 與 `occurrences(&self) -> Int`；`CapturedArg` 公開 `values(&self) -> &List<Text>`） |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | 當 `occurrences > 0` 時為 `true` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | 取得 `long` 的第一個已擷取值 |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | 取得位置引數 `name` 的第一個已擷取值 |
@@ -255,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - 長選項：`--flag value`、`--flag=value`（僅第一個 `=` 分隔名稱與值，因此 `--mode=λ=x` 會產生 `λ=x`，而 `--mode=` 會產生 `""`），以及針對標記為 `.negatable()` 旗標的 `--no-flag`。
 - 短選項：`-f value`、`-fvalue`（緊附值），以及綁定開關 `-abc`（每個的元數皆為 `Exactly(0)`）。
 - 內建短路旗標：`--help` / `-h`（除非設定 `disable_help_flag`）與 `--version` / `-V`（除非設定 `disable_version_flag`）。
-- 哨兵記號：`--` 結束選項剖析（後續記號會在內部擷取至作用域為 `public(in core.cli)` 的 `ParseOutcome.trailing`），獨立的 `-` 視為位置引數，且當啟用 `allow_negative_numbers` 時，`-1` 會視為位置引數。
+- 哨兵記號：`--` 結束選項剖析（後續記號會擷取於 `ParseOutcome` 中，可透過 `trailing(&self) -> &List<Text>` 讀取，同時還提供 `command_path(&self) -> &List<Text>`、`help_requested(&self) -> Bool` 與 `version_requested(&self) -> Bool`），獨立的 `-` 視為位置引數，且當啟用 `allow_negative_numbers` 時，`-1` 會視為位置引數。
 
 ### 組合子介面 {#combinator-surface}
 
@@ -398,8 +398,8 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 項目 | 簽章／變體 | 用途 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)` *（私有欄位：`prompt`、`enable_history` = `true`、`history_max` = `1000`、`verbose_errors` = `false`）* | 工作階段組態（預設提示字元 `"<app_name>> "`） |
-| `ReplState` | `new(cfg: ReplConfig)`、`push_history(&mut self, line: Text)` | 工作階段內的歷史記錄緩衝區 |
+| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)`、`with_history(Bool)`、`with_history_max(Int)`、`with_verbose_errors(Bool)`，加上存取函式 `prompt()`、`history_enabled()`、`history_max()`、`verbose_errors()` | 工作階段組態（預設：提示字元 `"<app_name>> "`、啟用歷史記錄且上限為 `1000`、`verbose_errors = false`） |
+| `ReplState` | `new(cfg: ReplConfig)`、`push_history(&mut self, line: Text)`、`history(&self) -> &List<Text>` | 工作階段內的歷史記錄緩衝區 |
 | `LineAction` | `Quit`、`Skip`、`ShowHelp`、`ShowHistory`、`Forward(List<Text>)` | 原始輸入行的分類 |
 | `classify` | `fn(line: &Text) -> LineAction` | 辨識 `:exit`/`:quit`/`:q`、`:help`/`?`、`:history`/`:h`，或轉送已分詞的 argv |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | 依空白分割記號，同時保留 `"..."` 雙引號區間 |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - 每個 `ArgGroup` 成員皆指涉一個已存在的長旗標。
 - 沒有必填旗標直接與另一個必填旗標發生 `conflicts_with` 衝突。
 
-型別：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（`severity`、`where_`、`message`）、`VerificationReport`（`findings`、`empty()`、`is_clean()`、`to_text()`）。
+型別：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（存取函式 `severity(&self) -> &Severity`、`where_(&self) -> &List<Text>`、`message(&self) -> &Text`）、`VerificationReport`（`empty()`、`findings(&self) -> &List<Finding>`、`is_clean()`、`to_text()`）。
 
 ### 命題式 SAT 求解器（`core.cli.sat`） {#propositional-sat-solver-core-cli-sat}
 

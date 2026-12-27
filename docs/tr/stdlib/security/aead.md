@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum AES-GCM ve ChaCha20-Poly1305 uygulamaları. Paketler uyumluluk envanterinde henüz doğrulanmamıştır; yorumlayıcı bilinen yanıt testleri geçerken yerel AOT paketlenmiş bayt dizisi alanı indirme sınırlamalarını paylaşmaktadır."
 locale: "tr"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/tr/docs/stdlib/security/aead"
 ---
 
@@ -101,8 +101,9 @@ AES + ham HMAC değil. CBC + şifrelemeden sonra HMAC değil. Her seferinde AEAD
 ```
 
 Her iki AEAD de aynı `encrypt(iv, aad, plaintext, &mut ct, &mut tag)` /
-`decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_, AeadError>` sözleşmesini
-sunar ve yalnızca iç işleyişte farklılık gösterir.
+`decrypt(iv, aad, ct, &tag, &mut pt)` sözleşmesini sunar; AES-GCM için
+`Result<(), GcmError>` ve ChaCha20-Poly1305 için `Result<(), AeadError>`
+döndürür.
 
 ## Hangi AEAD'yi kullanmalıyım? {#which-aead-should-i-use}
 
@@ -171,7 +172,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -348,7 +350,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -485,8 +488,9 @@ sorumluluğudur. Emin değilseniz, hedef protokolünüzün bunu nasıl yaptığ�
 - **AES-GCM**: ileti başına en fazla `2^36 - 32 = ~64 GiB`. Sınır, 32 bitlik
   sayaç + 128 bitlik blok boyutundan kaynaklanır. Buna yaklaşmadan anahtarları
   döndürün (rotate).
-- **ChaCha20-Poly1305**: ileti başına en fazla `2^38 = ~256 GiB`. Aynı neden
-  (32 bitlik sayaç × 64 baytlık blok).
+- **ChaCha20-Poly1305**: ileti başına en fazla `2^38 - 64 = 274_877_906_880` bayt
+  (~256 GiB) (`(2^32 - 1) × 64`, çünkü `0` sayacı tek kullanımlık Poly1305
+  anahtarını türetir).
 
 Uygulamada TLS 1.3 anahtarları bu sınırların *çok* altında döndürür (her
 2^24 ≈ 16 M kayıtta bir).

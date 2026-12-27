@@ -6,7 +6,7 @@ status: partial
 status_detail: "密碼學原語（KDF、加密演算法、AEAD、ECC、PQ、ZK）、JWT、安全標籤、權能、機密資訊、區域隔離、SPIFFE 與 X.509／供應鏈模組在 core-tests/security/* 中具備 partial 與 regression-only 涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/security"
-canonicalSha256: "89bfbab6c996626b"
+canonicalSha256: "69832506aff9d35d"
 slug: "/zh-tw/docs/stdlib/security"
 ---
 
@@ -103,9 +103,9 @@ WebAuthn packed 與 FIDO U2F 證明（attestation）會依格式規範使用憑�
 ## X.509 物件識別碼 {#x-509-object-identifiers}
 
 `core.security.x509.oid.Oid` 儲存一組有序的 `UInt32` 弧（arc）值序列。`Oid.from`
-會複製傳入的切片。其實作的 `PartialEq` 與 `Eq` 會比較完整序列；`Hash` 實作則使用正準的
-`List` 雜湊，包含序列長度與每個弧值。分別配置但具備相同弧值的識別碼會比較為相等，並將相同的值送入雜湊器。
-泛型函式可以要求這些協定。
+會複製傳入的切片。它實作了 `Clone`、`PartialEq`、`Eq`、`Hash`、`Display` 與
+`Debug`；相等性比較完整序列，而 `Hash` 使用正準的 `List` 雜湊，包含序列長度與每個弧值。
+分別配置但具備相同弧值的識別碼會比較為相等，並將相同的值送入雜湊器。泛型函式可以要求這些協定。
 
 ## 出處來源值相等性 {#provenance-value-equality}
 
@@ -172,7 +172,7 @@ SHA-256 前綴。客戶端會在回傳位元組前檢查已下載目標的長度
 `repo_cache_lookup` 會回傳一份獨立複本。於過期後、插入時間戳記前，或從中毒的鎖讀取時，皆會回傳
 `Maybe.None`。第一個從中毒快取復原的寫入者會以新項目取代其內容。
 
-原始碼：[`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr)。
+原始碼：[`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr)（儲存庫、URL 組合與 `RepoCache`）與 [`core/security/tuf/client.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/client.vr)（`parse_root_public`、`trusted_state_new`、`rotate_root`、`update`、`download_target`、`cache_delegated_targets` 與 `lookup_target`；請直接從 `core.security.tuf.client` 掛載 `parse_root_public`、`rotate_root` 與 `cache_delegated_targets`）。
 
 ## 憑證、OIDC 與透明度日誌 {#credentials-oidc-transparency-log}
 
@@ -199,9 +199,10 @@ fn configure_identity() {
         .with_session_token("sts-session-token");
     assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
 
-    // 用於信任發佈（trusted publishing）的 OIDC 驗證器選項（精確簽發者與受眾比對）。
+    // 用於信任發佈（trusted publishing）的 OIDC 驗證器選項（精確簽發者與受眾比對；
+    // OidcAudience 提供 Single(Text) 與 OneOf(Set<Text>)）。
     let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
-    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+    let _opts = verify_options_default(issuer, OidcAudience.Single("verum-registry"));
 
     // X.509 OID 值相等性與雜湊。
     let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);

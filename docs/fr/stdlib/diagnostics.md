@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics dispose d'une couverture partielle dans l'interpréteur sur PanicReport, la composition de Location et le formatage du contexte de panique ; les constructeurs d'exécution asynchrones TaskInfo et MemHeaderView restent suivis."
 locale: "fr"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "3a2f6f129c95f4a6"
+canonicalSha256: "833bcfd5eaa9a904"
 slug: "/fr/docs/stdlib/diagnostics"
 ---
 
@@ -60,11 +60,11 @@ fn main() {
 
 ```verum
 public type PanicReport is {
-    info: PanicInfo,
-    task: Maybe<TaskInfo>,
-    header: Maybe<MemHeaderView>,
-    call_stack: List<CallFrame>,
-    thread_name: Text,
+    public info: PanicInfo,
+    public task: Maybe<TaskInfo>,
+    public header: Maybe<MemHeaderView>,
+    public call_stack: List<CallFrame>,
+    public thread_name: Text,
 };
 ```
 
@@ -112,14 +112,14 @@ Réexportés depuis `core.base.panic` :
 
 ```verum
 public type Location is {
-    file: Text,
-    line: Int,
-    column: Int,
+    public file: Text,
+    public line: Int,
+    public column: Int,
 };
 
 public type PanicInfo is {
-    message: Text,
-    location: Maybe<Location>,
+    public message: Text,
+    public location: Maybe<Location>,
 };
 ```
 
@@ -127,6 +127,7 @@ public type PanicInfo is {
 | --- | --- |
 | `Location.new` | `fn new(file: Text, line: Int, column: Int) -> Location` |
 | `Location` (`Display`, `Debug`) | Formate sous la forme `file:line:column`. |
+| `PanicInfo.new` | `fn new(message: Text, location: Maybe<Location>) -> PanicInfo` |
 | `PanicInfo.message` | `fn message(&self) -> &Text` |
 | `PanicInfo.location` | `fn location(&self) -> Maybe<&Location>` |
 | `PanicInfo` (`Debug`) | Formate sous la forme `PanicInfo { message: ..., at file:line:column }` (en omettant `at` lorsque `location` vaut `Maybe.None`). |
@@ -137,14 +138,14 @@ Réexporté depuis `core.mem.diagnostics`, `MemHeaderView` capture un instantan�
 
 ```verum
 public type MemHeaderView is {
-    generation: UInt32,
-    epoch: UInt16,
-    capabilities: UInt16,
-    size: UInt32,
-    alignment: UInt32,
-    type_id: UInt32,
-    flags: UInt32,
-    ref_count: UInt32,
+    public generation: UInt32,
+    public epoch: UInt16,
+    public capabilities: UInt16,
+    public size: UInt32,
+    public alignment: UInt32,
+    public type_id: UInt32,
+    public flags: UInt32,
+    public ref_count: UInt32,
 };
 ```
 
@@ -167,11 +168,11 @@ Réexporté depuis `core.mem.diagnostics`, `CallFrame` représente une trame pas
 
 ```verum
 public type CallFrame is {
-    function: Text,
-    file: Text,
-    line: Int,
-    column: Int,
-    instruction_pointer: UInt64,
+    public function: Text,
+    public file: Text,
+    public line: Int,
+    public column: Int,
+    public instruction_pointer: UInt64,
 };
 ```
 
@@ -218,14 +219,14 @@ Implémente `Display` (noms en snake-case : `revoke`, `attenuate`, `ref_incr`, `
 
 ```verum
 public type CapEvent is {
-    kind: CapEventKind,
-    seq: UInt64,
-    ptr_id: UInt64,
-    generation_before: UInt32,
-    generation_after: UInt32,
-    capabilities_before: UInt16,
-    capabilities_after: UInt16,
-    timestamp_ns: UInt64,
+    public kind: CapEventKind,
+    public seq: UInt64,
+    public ptr_id: UInt64,
+    public generation_before: UInt32,
+    public generation_after: UInt32,
+    public capabilities_before: UInt16,
+    public capabilities_after: UInt16,
+    public timestamp_ns: UInt64,
 };
 ```
 
@@ -307,6 +308,8 @@ Implémente `Display` (en minuscules : `pending`, `running`, `parked`, `complete
 
 ### `TaskInfo` {#taskinfo}
 
+Les cinq champs de `TaskInfo` sont privés ; construisez les valeurs via `TaskInfo.new` et lisez les champs à l’aide des accesseurs publics ci-dessous :
+
 ```verum
 public type TaskInfo is {
     id: TaskId,
@@ -321,6 +324,10 @@ public type TaskInfo is {
 | --- | --- |
 | `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` |
 | `id(&self)` | Retourne `&TaskId` (appelez `.as_int()` pour obtenir l’identifiant numérique de la tâche). |
+| `state(&self)` | Retourne `&TaskLifecycleState` — l’état actuel du cycle de vie de la tâche. |
+| `name(&self)` | Retourne `&Text` — le nom de diagnostic de la tâche (vide lorsqu’elle est sans nom). |
+| `poll_count(&self)` | Retourne `Int` — le nombre total d’appels d’interrogation effectués par la tâche jusqu’ici. |
+| `last_error(&self)` | Retourne `&Text` — la dernière description d’échec enregistrée (vide lorsqu’il n’y en a aucune). |
 | `is_terminal(&self)` | Retourne `true` pour `Completed`, `Cancelled` ou `Failed` ; `false` pour `Pending`, `Running` ou `Parked`. |
 | `format_panic_context(&self)` | Bloc de tâche asynchrone indenté de deux espaces (inclut `last_error` lorsqu’il est non vide). |
 | `Display` / `Debug` | Ligne unique `task[id=...,state=...,polls=...,name=...]` (`Display`) et vidage structuré multiligne (`Debug`). |

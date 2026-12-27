@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Cincin 5 (domain). core-tests/security/permission masih berstatus unverified dalam inventaris kesesuaian; pembatasan kapabilitas tingkat nilai dan anotasi klasifikasi kompilator beroperasi sebagai mekanisme yang terpisah."
 locale: "id"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/id/docs/stdlib/security/capabilities"
 ---
 
@@ -138,6 +138,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` menjaga bidang `scope`, `target_id`, dan `policy`-nya tetap privat; pemanggil memformat penolakan melalui `.message(self) -> Text`.
+
 | Tipe | Metode | Tanda tangan | Perilaku |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` untuk `Allow`, `false` untuk `Deny` |
@@ -191,14 +193,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` menjaga kelima bidang penghitungnya tetap privat; pemanggil eksternal memeriksanya melalui `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()`, atau `permission_stats_read_wire(0..=4)` mentah:
+
 | Item | Tanda tangan | Catatan |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Membaca `total`, `last_entry_hits`, `map_hits`, `policy_invocations`, dan `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Mengambil cuplikan kelima penghitung router (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) ke dalam `PermissionStats` yang buram (opaque) |
 | `permission_clear_stats` | `fn()` | Mereset kelima penghitung menjadi nol sembari mempertahankan tembolok keputusan `(scope, target_id)` |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Mengembalikan `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Rasio hit tembolok dalam basis poin (`0..=10000`; mengembalikan `0` saat `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true` ketika `policy_invocations > 0` atau `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | pembantu kawat `@intrinsic` | Pemilih penghitung tingkat rendah (`0..=4`; di luar jangkauan mengembalikan `0`) dan reset |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Pemilih penghitung `@intrinsic` tingkat rendah (`0..=4`; di luar jangkauan mengembalikan `0`) dan reset |
 
 ### Semantik dan jebakan {#semantics-and-pitfalls}
 

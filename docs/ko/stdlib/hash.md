@@ -6,7 +6,7 @@ status: unverified
 status_detail: "checksum, fast, crypto, legacy 하위 모듈 전반에 걸친 순수 Verum 구현입니다. 개별 알고리즘 스위트는 적합성 인벤토리에서 unverified 상태이며, 인터프리터 기지답(known-answer) 검사가 SHA-256을 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/hash"
-canonicalSha256: "8944bf272d5d18bb"
+canonicalSha256: "d2a438ea42b5c390"
 slug: "/ko/docs/stdlib/hash"
 ---
 
@@ -155,8 +155,8 @@ Cassandra `Murmur3Partitioner`, Guava 및 Apache Spark 파티셔닝과 와이어
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
 public type Murmur3Hash128 is {
-    high: UInt64,
-    low: UInt64,
+    public high: UInt64,
+    public low: UInt64,
 };
 
 let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
@@ -282,11 +282,12 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 | 모듈 | 상수 | 스트리밍 메서드 | 단발성 / 헬퍼 |
 |---|---|---|---|
 | `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, 자유 함수 `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, 자유 함수 `digest(&[Byte])` |
 | `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, 자유 함수 `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
-`Sha384`는 FIPS 180-4 §5.3.4 초기값을 사용하여 `core.hash.crypto.sha512.compress_block`을
-직접 재사용하고 출력을 48바이트로 자릅니다.
+`Sha384`는 FIPS 180-4 §5.3.4 초기값을 사용하여 `core.hash.crypto.sha512`의 내부
+`compress_words_buf` 및 `compress_words_slice` 헬퍼를 재사용하고 출력을 48바이트로
+자릅니다.
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};

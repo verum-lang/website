@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain)。core-tests/security/regions 在一致性清单中仍处于未验证状态；运行时分代 Arena 位于 core.mem.arena。"
 locale: "zh"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "25e8b737b05c1dbe"
+canonicalSha256: "41ebbb2d6f1414c3"
 slug: "/zh/docs/stdlib/security/regions"
 ---
 
@@ -52,7 +52,7 @@ end   // 区域 ρ 在此处被释放
 
 ## API {#api}
 
-全部四个记录类型（`Lifetime`、`LifetimeSet`、`LifetimeEnv` 和 `LifetimeType`）都将其字段保持为 `core.security.regions` 私有。外部代码仅通过下方导出的函数构造和操作它们，并通过对 `EscapeVerdict` 进行模式匹配来检查逃逸结果。
+全部四个记录类型（`Lifetime`、`LifetimeSet`、`LifetimeEnv` 和 `LifetimeType`）以及 `EscapeVerdict.Escape` 均将其字段公开为 `public`，同时下方还提供构造器与集合操作辅助函数。
 
 ### 生命周期与区域集合 {#lifetimes-and-region-sets}
 
@@ -65,15 +65,15 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// 抽象区域 —— 一个具名生命周期（字段 `name` 为私有）。
-public type Lifetime is { name: Text };
+/// 抽象区域 —— 一个具名生命周期。
+public type Lifetime is { public name: Text };
 
 /// 根据名称构造一个生命周期。
 public fn region(name: Text) -> Lifetime;
 
-/// 由 List<Lifetime> 支持的区域集合（字段 `regions` 为私有）。
-/// 并集和环境压入操作保留插入顺序并按名称去重。
-public type LifetimeSet is { regions: List<Lifetime> };
+/// 由 List<Lifetime> 支持的区域集合。
+/// `region_set_union` 和 `region_env_push` 保留插入顺序并按名称去重。
+public type LifetimeSet is { public regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
 public fn region_set_empty() -> LifetimeSet;
@@ -86,7 +86,7 @@ public fn region_set_is_subset_of(a: LifetimeSet, b: LifetimeSet) -> Bool;
 ### 生命周期环境 —— “当前作用域中有哪些区域” {#lifetime-environments-which-regions-are-in-scope-right-now}
 
 ```verum
-public type LifetimeEnv is { in_scope: LifetimeSet };
+public type LifetimeEnv is { public in_scope: LifetimeSet };
 
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
@@ -102,8 +102,8 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 /// `payload` 是可打印的表示形式（"List<Int>"、"Tree"），
 /// 保持为 Text 以使模型与被分析的具体类型系统无关。
 public type LifetimeType is {
-    payload: Text,
-    regions: LifetimeSet,
+    public payload: Text,
+    public regions: LifetimeSet,
 };
 
 public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
@@ -114,7 +114,7 @@ public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
 ```verum
 public type EscapeVerdict is
     | Ok
-    | Escape { region: Lifetime, returned_type: Text };
+    | Escape { public region: Lifetime, public returned_type: Text };
 
 /// 当且仅当类型所依赖的每个区域都在调用方的环境中时返回 Ok。
 /// Escape 会报告违规的区域以及会将其带出作用域的类型。

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear 在解释器下已达到 stable；core-tests/logic/kripke 与 core-tests/logic/separation 在 INVENTORY.md 中仍处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/logic"
-canonicalSha256: "6845da278e43bd0c"
+canonicalSha256: "db27716d284249c8"
 slug: "/zh/docs/stdlib/logic"
 ---
 
@@ -32,7 +32,7 @@ slug: "/zh/docs/stdlib/logic"
 |---|---|---|
 | `core.logic.kripke` | `World`、`KripkeFrame`、`□`（`modal_box`）、`◇`（`modal_diamond`） | 状态相关属性、能力可达性、模态框架公理 |
 | `core.logic.linear` | `LinForm`（`⊗`、`⅋`、`&`、`⊕`、`!`、`?`、线性否定） | 资源消耗、`affine`/`linear` 推理、会话类型 |
-| `core.logic.separation` | `HeapPredicate`（`emp`、`↦`、`∗`、`-∗`）、`HoareTriple`、`Capability` | 不相交堆足迹、指针所有权、有状态验证 |
+| `core.logic.separation` | `HeapPredicate`（`emp`、`↦`、`∗`）、`HoareTriple`、`Capability` | 不相交堆足迹、指针所有权、有状态验证 |
 
 ## 快速开始 {#quick-start}
 
@@ -60,9 +60,9 @@ fn main() {
 ### 框架 {#frames}
 
 ```verum
-public type World       is { id: Text };
-public type KripkeEdge  is { from: World, to: World };
-public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
+public type World       is { public id: Text };
+public type KripkeEdge  is { public from: World, public to: World };
+public type KripkeFrame is { public worlds: List<World>, public edges: List<KripkeEdge> };
 
 // 智能构造器
 public fn world(id: Text) -> World;
@@ -71,13 +71,13 @@ public fn frame(worlds: List<World>, edges: List<KripkeEdge>) -> KripkeFrame;
 public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
-**Kripke 框架**是一组世界加上一个二元可达关系。模态公式**在某个世界中**求值。该模块还提供图视图转换辅助函数（`kripke_edge_to_graph`、`kripke_edges_as_graph` 和 `kripke_out_edges`），可将 Kripke 边投影为 `core.collections.graph.Edge<World, ()>`。
+**Kripke 框架**是一组世界加上一个二元可达关系。`World`、`KripkeEdge` 与 `KripkeFrame` 均实现了 `Clone`。模态公式**在某个世界中**求值。该模块还提供图视图转换辅助函数（`kripke_edge_to_graph`、`kripke_edges_as_graph` 和 `kripke_out_edges`），可将 Kripke 边投影为 `core.collections.graph.Edge<World, ()>`。
 
 ### 赋值 {#valuations}
 
 ```verum
-public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
-public type Valuation  is { facts: List<WorldFact> };
+public type WorldFact  is { public world_id: Text, public atom: Text, public truth: Bool };
+public type Valuation  is { public facts: List<WorldFact> };
 
 public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
@@ -93,13 +93,13 @@ public fn lookup(v: &Valuation, w: &World, atom: &Text) -> Bool;
 public type ModalForm is
     | True
     | False
-    | Atom    { name: Text }                               // 命题原子 p
-    | Not     { inner: Heap<ModalForm> }                   // ¬φ
-    | And     { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Or      { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Implies { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Box     { inner: Heap<ModalForm> }                   // □φ — 必然
-    | Diamond { inner: Heap<ModalForm> };                  // ◇φ — 可能
+    | Atom    { public name: Text }                               // 命题原子 p
+    | Not     { public inner: Heap<ModalForm> }                   // ¬φ
+    | And     { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Or      { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Implies { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Box     { public inner: Heap<ModalForm> }                   // □φ — 必然
+    | Diamond { public inner: Heap<ModalForm> };                  // ◇φ — 可能
 
 // 智能构造器 — 将子公式包装在 Heap<ModalForm> 中
 public fn modal_atom(name: Text) -> ModalForm;
@@ -306,16 +306,16 @@ public fn is_s5(f: KripkeFrame) -> Bool;           // T + 4 + B
 ```verum
 public type HeapPredicate is
     | Emp
-    | PointsTo { addr: Text, value: Text }
-    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | Pure { prop: Text }
-    | Named { name: Text, args: Text };
+    | PointsTo { public addr: Text, public value: Text }
+    | Sep { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | And { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | Pure { public prop: Text }
+    | Named { public name: Text, public args: Text };
 
 public type HoareTriple is {
-    pre: HeapPredicate,
-    command: Text,
-    post: HeapPredicate,
+    public pre: HeapPredicate,
+    public command: Text,
+    public post: HeapPredicate,
 };
 
 public type Capability is

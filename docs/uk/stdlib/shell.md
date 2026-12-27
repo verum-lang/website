@@ -7,7 +7,7 @@ status_detail: "Тести відповідності в інтерпретат�
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Порядкова літеральна заміна |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Видобування поля за 0-базованим індексом за пробільними символами або явним роздільником (`""`, якщо відсутнє) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Лексикографічне сортування й дедуплікація сусідніх елементів |
-| `wc` / `Counts` | `(&Text) -> Counts` *(приватні поля `lines`, `words`, `bytes`)* | Підрахунок рядків, слів і байтів |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; реалізує `Clone`, `PartialEq`, `Eq`, `Debug`) | Підрахунок рядків, слів і байтів |
 | `column_format` | `(&List<List<Text>>) -> Text` | Табличний форматувальник з автоматичною шириною й доповненням пробілами |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Обгортки трансд’юсерів, сумісні з конвеєрами |
 
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — ціле в діапазоні `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — ім’я хоста за RFC 1123, ≤ 253 символів | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 символи (малі літери/цифри/крапки/дефіси), без `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — поєднує `KubeName`, `SemVerRef`, `KubeNamespace`, шлях `.yaml`/`.yml` і `timeout: PortNumber` | Приватні поля |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — поєднує `KubeName`, `SemVerRef`, `KubeNamespace`, шлях `.yaml`/`.yml` і `timeout: PortNumber` | Публічні поля (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## Помічники скриптів (`core.shell.script`) {#script}
 

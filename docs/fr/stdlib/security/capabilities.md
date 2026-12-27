@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anneau 5 (domaine). core-tests/security/permission reste non vérifié dans l'inventaire de conformité ; les restrictions de capacités au niveau des valeurs et les annotations de classification du compilateur opèrent comme des mécanismes distincts."
 locale: "fr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/fr/docs/stdlib/security/capabilities"
 ---
 
@@ -138,6 +138,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` garde ses champs `scope`, `target_id` et `policy` privés ; les appelants formatent les refus via `.message(self) -> Text`.
+
 | Type | Méthode | Signature | Comportement |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` pour `Allow`, `false` pour `Deny` |
@@ -191,14 +193,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` garde ses cinq champs de compteur privés ; les appelants externes les inspectent via `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()`, ou directement via `permission_stats_read_wire(0..=4)` :
+
 | Élément | Signature | Notes |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Lit `total`, `last_entry_hits`, `map_hits`, `policy_invocations` et `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Capture les cinq compteurs du routeur (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) dans un `PermissionStats` opaque |
 | `permission_clear_stats` | `fn()` | Réinitialise les cinq compteurs à zéro tout en préservant le cache de décisions `(scope, target_id)` |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Retourne `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Taux de succès du cache en points de base (`0..=10000` ; retourne `0` lorsque `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true` lorsque `policy_invocations > 0` ou `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | Assistants filaires `@intrinsic` | Sélecteur de compteur bas niveau (`0..=4` ; hors plage retourne `0`) et réinitialisation |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Sélecteur de compteur bas niveau `@intrinsic` (`0..=4` ; hors plage retourne `0`) et réinitialisation |
 
 ### Sémantique et pièges {#semantics-and-pitfalls}
 

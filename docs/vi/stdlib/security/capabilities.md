@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng 5 (domain). core-tests/security/permission vẫn chưa được kiểm chứng trong danh mục tuân thủ; các ràng buộc năng lực mức giá trị và chú thích phân loại của trình biên dịch vận hành như các cơ chế tách biệt."
 locale: "vi"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/vi/docs/stdlib/security/capabilities"
 ---
 
@@ -122,6 +122,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` giữ các trường `scope`, `target_id` và `policy` ở phạm vi riêng tư; bên gọi định dạng thông báo từ chối qua `.message(self) -> Text`.
+
 | Kiểu | Phương thức | Chữ ký | Hành vi |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` cho `Allow`, `false` cho `Deny` |
@@ -173,14 +175,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` giữ năm trường bộ đếm của nó ở phạm vi riêng tư; bên gọi bên ngoài kiểm tra chúng thông qua `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()`, hoặc trực tiếp qua `permission_stats_read_wire(0..=4)`:
+
 | Thành phần | Chữ ký | Ghi chú |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Đọc `total`, `last_entry_hits`, `map_hits`, `policy_invocations` và `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Chụp nhanh năm bộ đếm của bộ định tuyến (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) vào một `PermissionStats` mờ đục |
 | `permission_clear_stats` | `fn()` | Đặt lại cả năm bộ đếm về 0 trong khi giữ nguyên bộ đệm quyết định `(scope, target_id)` |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Trả về `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Tỉ lệ trúng bộ nhớ đệm theo điểm cơ sở (`0..=10000`; trả về `0` khi `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true` khi `policy_invocations > 0` hoặc `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | trình trợ giúp dây `@intrinsic` | Bộ chọn bộ đếm cấp thấp (`0..=4`; ngoài phạm vi trả về `0`) và đặt lại |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Bộ chọn bộ đếm `@intrinsic` cấp thấp (`0..=4`; ngoài phạm vi trả về `0`) và đặt lại |
 
 ### Ngữ nghĩa và cạm bẫy {#semantics-and-pitfalls}
 

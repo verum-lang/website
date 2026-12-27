@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набор core-tests/logic/linear стабилен в интерпретаторе; наборы core-tests/logic/kripke и core-tests/logic/separation остаются непроверенными в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/logic"
-canonicalSha256: "6845da278e43bd0c"
+canonicalSha256: "db27716d284249c8"
 slug: "/ru/docs/stdlib/logic"
 ---
 
@@ -41,7 +41,7 @@ slug: "/ru/docs/stdlib/logic"
 |---|---|---|
 | `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Свойства, зависящие от состояния, достижимость полномочий, аксиомы модальных фреймов |
 | `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, линейное отрицание) | Потребление ресурсов, рассуждения для `affine`/`linear`, сессионные типы |
-| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Непересекающиеся фрагменты кучи, владение указателями, верификация с состоянием |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`), `HoareTriple`, `Capability` | Непересекающиеся фрагменты кучи, владение указателями, верификация с состоянием |
 
 ## Быстрый старт {#quick-start}
 
@@ -69,9 +69,9 @@ fn main() {
 ### Фреймы {#frames}
 
 ```verum
-public type World       is { id: Text };
-public type KripkeEdge  is { from: World, to: World };
-public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
+public type World       is { public id: Text };
+public type KripkeEdge  is { public from: World, public to: World };
+public type KripkeFrame is { public worlds: List<World>, public edges: List<KripkeEdge> };
 
 // Умные конструкторы
 public fn world(id: Text) -> World;
@@ -81,6 +81,7 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
 **Фрейм Крипке** — это множество миров плюс бинарное отношение достижимости.
+`World`, `KripkeEdge` и `KripkeFrame` реализуют `Clone`.
 Модальные формулы вычисляются **в конкретном мире**. Модуль также предоставляет
 вспомогательные функции преобразования в графовое представление
 (`kripke_edge_to_graph`, `kripke_edges_as_graph` и `kripke_out_edges`), которые
@@ -89,8 +90,8 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ### Оценки {#valuations}
 
 ```verum
-public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
-public type Valuation  is { facts: List<WorldFact> };
+public type WorldFact  is { public world_id: Text, public atom: Text, public truth: Bool };
+public type Valuation  is { public facts: List<WorldFact> };
 
 public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
@@ -106,13 +107,13 @@ public fn lookup(v: &Valuation, w: &World, atom: &Text) -> Bool;
 public type ModalForm is
     | True
     | False
-    | Atom    { name: Text }                               // пропозициональный атом p
-    | Not     { inner: Heap<ModalForm> }                   // ¬φ
-    | And     { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Or      { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Implies { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Box     { inner: Heap<ModalForm> }                   // □φ — необходимо
-    | Diamond { inner: Heap<ModalForm> };                  // ◇φ — возможно
+    | Atom    { public name: Text }                               // пропозициональный атом p
+    | Not     { public inner: Heap<ModalForm> }                   // ¬φ
+    | And     { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Or      { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Implies { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Box     { public inner: Heap<ModalForm> }                   // □φ — необходимо
+    | Diamond { public inner: Heap<ModalForm> };                  // ◇φ — возможно
 
 // Умные конструкторы — оборачивают дочерние элементы в Heap<ModalForm>
 public fn modal_atom(name: Text) -> ModalForm;
@@ -345,16 +346,16 @@ public fn is_s5(f: KripkeFrame) -> Bool;           // T + 4 + B
 ```verum
 public type HeapPredicate is
     | Emp
-    | PointsTo { addr: Text, value: Text }
-    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | Pure { prop: Text }
-    | Named { name: Text, args: Text };
+    | PointsTo { public addr: Text, public value: Text }
+    | Sep { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | And { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | Pure { public prop: Text }
+    | Named { public name: Text, public args: Text };
 
 public type HoareTriple is {
-    pre: HeapPredicate,
-    command: Text,
-    post: HeapPredicate,
+    public pre: HeapPredicate,
+    public command: Text,
+    public post: HeapPredicate,
 };
 
 public type Capability is

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal 针对 Signal 变体与 POSIX 信号编号具备 partial 解释器覆盖；异步信号流与进程守卫在语言一致性测试套件中有所验证。"
 locale: "zh"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/zh/docs/stdlib/signal"
 ---
 
@@ -167,10 +167,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | 方法 | 签名 | 行为 |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | 返回目标平台的原始信号编号（在 Windows 上不支持的信号返回 `-1`）。 |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | 将目标平台信号编号转换为 `Signal`，若无法识别则返回 `Maybe.None`（在 Windows 上 `0` 与 `2` 分别映射为 `Int` 与 `Term`）。 |
-| `name` | `fn name(&self) -> Text` | 返回规范 POSIX 名称（`"SIGHUP"`、`"SIGINT"`、…、`"SIGWINCH"`）。同样被 `Display` 与 `Debug` 使用。 |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | 对 `Signal.Kill` 与 `Signal.Stop` 返回 `false`，对其余所有变体返回 `true`。 |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | 返回目标平台的原始信号编号（在 Windows 上不支持的信号返回 `-1`）。 |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | 将目标平台信号编号转换为 `Signal`，若无法识别则返回 `Maybe.None`（在 Windows 上 `0`、`2` 与 `6` 分别映射为 `Int`、`Term` 与 `Abort`）。 |
+| `name` | `pure fn name(&self) -> Text` | 返回规范 POSIX 名称（`"SIGHUP"`、`"SIGINT"`、…、`"SIGWINCH"`）。同样被 `Display` 与 `Debug` 使用。 |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | 对 `Signal.Kill` 与 `Signal.Stop` 返回 `false`，对其余所有变体返回 `true`。 |
 
 ---
 
@@ -236,7 +236,7 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 ### `SignalFlag` — 原子信号安全标志 {#signalflag-atomic-signal-safe-flag}
 
-由于 `raise_signal` 可能在后台信号工作协程运行 `on_signal` 回调之前返回，请通过 `SignalFlag`（底层基于采用 `Acquire`/`Release`/`AcqRel` 内存序的 `AtomicBool`）将完成状态从处理函数传递给主循环：
+由于 `raise_signal` 可能在后台信号工作协程运行 `on_signal` 回调之前返回，请通过 `SignalFlag`（底层基于采用 `Acquire`/`Release`/`AcqRel` 内存序的 `AtomicBool`；实现了 `Debug` 与 `Display`）将完成状态从处理函数传递给主循环：
 
 | 方法 | 签名 | 内存序与行为 |
 |---|---|---|

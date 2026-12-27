@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear ist unter dem Interpreter stabil; core-tests/logic/kripke und core-tests/logic/separation bleiben in INVENTORY.md unverifiziert."
 locale: "de"
 canonicalId: "stdlib/logic"
-canonicalSha256: "6845da278e43bd0c"
+canonicalSha256: "db27716d284249c8"
 slug: "/de/docs/stdlib/logic"
 ---
 
@@ -41,7 +41,7 @@ Benutzercode verfügbar sind, der über diese Systeme schließen möchte.
 |---|---|---|
 | `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Zustandsabhängige Eigenschaften, Capability-Erreichbarkeit, Modale Rahmenaxiome |
 | `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, lineare Negation) | Ressourcenverbrauch, `affine`/`linear`-Schließen, Session-Typen |
-| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Disjunkte Heap-Footprints, Zeigereigentümerschaft, zustandsbehaftete Verifikation |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`), `HoareTriple`, `Capability` | Disjunkte Heap-Footprints, Zeigereigentümerschaft, zustandsbehaftete Verifikation |
 
 ## Schnellstart {#quick-start}
 
@@ -69,9 +69,9 @@ fn main() {
 ### Rahmen {#frames}
 
 ```verum
-public type World       is { id: Text };
-public type KripkeEdge  is { from: World, to: World };
-public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
+public type World       is { public id: Text };
+public type KripkeEdge  is { public from: World, public to: World };
+public type KripkeFrame is { public worlds: List<World>, public edges: List<KripkeEdge> };
 
 // Smart-Konstruktoren
 public fn world(id: Text) -> World;
@@ -81,7 +81,8 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
 Ein **Kripke-Rahmen** (Kripke Frame) ist eine Menge von Welten zusammen mit einer binären
-Erreichbarkeitsrelation. Modalformeln werden **an einer Welt** ausgewertet. Das Modul
+Erreichbarkeitsrelation. `World`, `KripkeEdge` und `KripkeFrame` implementieren
+alle `Clone`. Modalformeln werden **an einer Welt** ausgewertet. Das Modul
 stellt außerdem Konvertierungshelfer für Graph-Ansichten (`kripke_edge_to_graph`,
 `kripke_edges_as_graph` und `kripke_out_edges`) bereit, die Kripke-Kanten auf
 `core.collections.graph.Edge<World, ()>` projizieren.
@@ -89,8 +90,8 @@ stellt außerdem Konvertierungshelfer für Graph-Ansichten (`kripke_edge_to_grap
 ### Bewertungen {#valuations}
 
 ```verum
-public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
-public type Valuation  is { facts: List<WorldFact> };
+public type WorldFact  is { public world_id: Text, public atom: Text, public truth: Bool };
+public type Valuation  is { public facts: List<WorldFact> };
 
 public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
@@ -106,13 +107,13 @@ Ein fehlender Fakt wird zu `false` ausgewertet.
 public type ModalForm is
     | True
     | False
-    | Atom    { name: Text }                               // Aussagenlogisches Atom p
-    | Not     { inner: Heap<ModalForm> }                   // ¬φ
-    | And     { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Or      { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Implies { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Box     { inner: Heap<ModalForm> }                   // □φ — notwendigerweise
-    | Diamond { inner: Heap<ModalForm> };                  // ◇φ — möglicherweise
+    | Atom    { public name: Text }                               // Aussagenlogisches Atom p
+    | Not     { public inner: Heap<ModalForm> }                   // ¬φ
+    | And     { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Or      { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Implies { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Box     { public inner: Heap<ModalForm> }                   // □φ — notwendigerweise
+    | Diamond { public inner: Heap<ModalForm> };                  // ◇φ — möglicherweise
 
 // Smart-Konstruktoren — verpacken Kindknoten in Heap<ModalForm>
 public fn modal_atom(name: Text) -> ModalForm;
@@ -348,16 +349,16 @@ Heap-Capability-Stufen.
 ```verum
 public type HeapPredicate is
     | Emp
-    | PointsTo { addr: Text, value: Text }
-    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | Pure { prop: Text }
-    | Named { name: Text, args: Text };
+    | PointsTo { public addr: Text, public value: Text }
+    | Sep { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | And { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | Pure { public prop: Text }
+    | Named { public name: Text, public args: Text };
 
 public type HoareTriple is {
-    pre: HeapPredicate,
-    command: Text,
-    post: HeapPredicate,
+    public pre: HeapPredicate,
+    public command: Text,
+    public post: HeapPredicate,
 };
 
 public type Capability is

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementasi AES-GCM dan ChaCha20-Poly1305 pure-Verum. Rangkaian pengujian belum terverifikasi dalam inventaris kesesuaian; pengujian known-answer pada interpreter lulus sementara AOT native masih memiliki keterbatasan penurunan field array byte terkemas."
 locale: "id"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/id/docs/stdlib/security/aead"
 ---
 
@@ -106,8 +106,9 @@ Selalu gunakan AEAD.
 ```
 
 Kedua AEAD mengekspos kontrak `encrypt(iv, aad, plaintext, &mut ct,
-&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_,
-AeadError>` yang sama, hanya berbeda pada bagian internalnya.
+&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)` yang sama, dengan
+mengembalikan `Result<(), GcmError>` untuk AES-GCM dan
+`Result<(), AeadError>` untuk ChaCha20-Poly1305.
 
 ## AEAD mana yang harus saya gunakan? {#which-aead-should-i-use}
 
@@ -175,7 +176,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -352,7 +354,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -492,8 +495,7 @@ melakukannya.
 - **AES-GCM**: maks `2^36 - 32 = ~64 GiB` per pesan. Batas ini
   berasal dari pencacah 32-bit + ukuran blok 128-bit. Rotasikan kunci
   sebelum mendekati batas ini.
-- **ChaCha20-Poly1305**: maks `2^38 = ~256 GiB` per pesan. Alasan yang sama
-  (pencacah 32-bit × blok 64-byte).
+- **ChaCha20-Poly1305**: maks `2^38 - 64 = 274_877_906_880` byte (~256 GiB) per pesan (`(2^32 - 1) × 64`, karena pencacah `0` menurunkan kunci Poly1305 sekali-pakai).
 
 Dalam praktiknya, TLS 1.3 merotasikan kunci *jauh* di bawah batas ini
 (setiap 2^24 ≈ 16 juta rekaman).

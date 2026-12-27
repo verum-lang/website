@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Реалізації AES-GCM та ChaCha20-Poly1305 чистою мовою Verum. Набори тестів залишаються неверифікованими в інвентарі відповідності; тести відомих відповідей інтерпретатора проходять, тоді як нативний AOT має спільні обмеження пониження полів упакованих масивів байтів."
 locale: "uk"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/uk/docs/stdlib/security/aead"
 ---
 
@@ -106,8 +106,9 @@ AEAD. Щоразу.
 ```
 
 Обидва AEAD надають однаковий контракт `encrypt(iv, aad, plaintext, &mut ct,
-&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_,
-AeadError>`, відрізняючись лише внутрішньою реалізацією.
+&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)`, повертаючи
+`Result<(), GcmError>` для AES-GCM і `Result<(), AeadError>` для
+ChaCha20-Poly1305.
 
 ## Який AEAD варто використовувати? {#which-aead-should-i-use}
 
@@ -175,7 +176,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -353,7 +355,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -493,8 +496,7 @@ API Verum **не** забезпечує унікальність nonce прим�
 - **AES-GCM**: максимум `2^36 - 32 = ~64 ГіБ` на повідомлення. Обмеження
   випливає з 32-бітового лічильника + 128-бітового розміру блока. Змінюйте ключі
   до наближення до цієї межі.
-- **ChaCha20-Poly1305**: максимум `2^38 = ~256 ГіБ` на повідомлення. Та сама
-  причина (32-бітовий лічильник × 64-байтовий блок).
+- **ChaCha20-Poly1305**: максимум `2^38 - 64 = 274_877_906_880` байтів (~256 ГіБ) на повідомлення (`(2^32 - 1) × 64`, оскільки лічильник `0` виводить одноразовий ключ Poly1305).
 
 На практиці TLS 1.3 змінює ключі *значно* раніше за ці межі
 (кожні 2^24 ≈ 16 млн записів).

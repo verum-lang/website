@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (바이트 프리미티브). 순수 Verum AES-GCM 및 ChaCha20-Poly1305 구현입니다. 스위트는 적합성 인벤토리에서 아직 미검증(unverified) 상태이며, 인터프리터 기지 답안(known-answer) 테스트는 통과하는 반면 네이티브 AOT는 패킹된 바이트 배열 필드 로어링 제한을 공유합니다."
 locale: "ko"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/ko/docs/stdlib/security/aead"
 ---
 
@@ -92,7 +92,7 @@ TLS 1.3(RFC 8446)은 AEAD를 필수 요구합니다. QUIC(RFC 9001)도 AEAD를 �
    └────────────────────┘              └──────────────────────────┘
 ```
 
-두 AEAD 모두 동일한 `encrypt(iv, aad, plaintext, &mut ct, &mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_, AeadError>` 계약을 노출하며, 내부 구현만 다릅니다.
+두 AEAD 모두 동일한 `encrypt(iv, aad, plaintext, &mut ct, &mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)` 계약을 노출하며, AES-GCM은 `Result<(), GcmError>`를, ChaCha20-Poly1305는 `Result<(), AeadError>`를 반환합니다.
 
 ## 어떤 AEAD를 사용해야 하나요? {#which-aead-should-i-use}
 
@@ -141,7 +141,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -291,7 +292,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -410,7 +412,7 @@ Verum의 API는 논스 고유성을 **강제하지 않으므로**, 이는 호출
 ### 메시지 길이 제한 {#message-length-limits}
 
 - **AES-GCM**: 메시지당 최대 `2^36 - 32 = ~64 GiB`. 이 제한은 32비트 카운터와 128비트 블록 크기에서 비롯됩니다. 이 한계에 도달하기 전에 키를 교체하십시오.
-- **ChaCha20-Poly1305**: 메시지당 최대 `2^38 = ~256 GiB`. 같은 이유입니다(32비트 카운터 × 64바이트 블록).
+- **ChaCha20-Poly1305**: 메시지당 최대 `2^38 - 64 = 274_877_906_880`바이트(~256 GiB) (`(2^32 - 1) × 64`; 카운터 `0`은 일회성 Poly1305 키를 파생하는 데 사용되기 때문입니다).
 
 실무에서 TLS 1.3은 이 제한보다 *훨씬* 일찍 키를 교체합니다(매 2^24 ≈ 1,600만 레코드마다).
 

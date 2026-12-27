@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кільце 5 (domain). core-tests/security/regions залишається неперевіреним в інвентаризації відповідності; арени з поколіннями часу виконання містяться в core.mem.arena."
 locale: "uk"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "25e8b737b05c1dbe"
+canonicalSha256: "41ebbb2d6f1414c3"
 slug: "/uk/docs/stdlib/security/regions"
 ---
 
@@ -73,10 +73,8 @@ end   // регіон ρ звільняється тут
 ## API {#api}
 
 Усі чотири типи записів (`Lifetime`, `LifetimeSet`, `LifetimeEnv` та
-`LifetimeType`) тримають свої поля приватними для `core.security.regions`.
-Зовнішній код конструює їх і працює з ними виключно через експортовані нижче
-функції, а результати перевірки втечі досліджує за допомогою зіставлення
-зразків над `EscapeVerdict`.
+`LifetimeType`) і `EscapeVerdict.Escape` відкривають свої поля як `public`,
+поряд із допоміжними функціями-конструкторами та операціями над множинами нижче.
 
 ### Часи життя та множини регіонів {#lifetimes-and-region-sets}
 
@@ -89,15 +87,15 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// Абстрактний регіон — іменований час життя (поле `name` приватне).
-public type Lifetime is { name: Text };
+/// Абстрактний регіон — іменований час життя.
+public type Lifetime is { public name: Text };
 
 /// Створити час життя за його іменем.
 public fn region(name: Text) -> Lifetime;
 
-/// Множина регіонів на основі List<Lifetime> (поле `regions` приватне).
-/// Об’єднання та додавання до середовища зберігають порядок вставки й прибирають дублікати за іменем.
-public type LifetimeSet is { regions: List<Lifetime> };
+/// Множина регіонів на основі List<Lifetime>.
+/// `region_set_union` та `region_env_push` зберігають порядок вставки й прибирають дублікати за іменем.
+public type LifetimeSet is { public regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
 public fn region_set_empty() -> LifetimeSet;
@@ -110,7 +108,7 @@ public fn region_set_is_subset_of(a: LifetimeSet, b: LifetimeSet) -> Bool;
 ### Середовища часів життя — «які регіони зараз в області видимості» {#lifetime-environments-which-regions-are-in-scope-right-now}
 
 ```verum
-public type LifetimeEnv is { in_scope: LifetimeSet };
+public type LifetimeEnv is { public in_scope: LifetimeSet };
 
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
@@ -126,8 +124,8 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 /// `payload` — придатне для друку представлення ("List<Int>", "Tree"),
 /// збережене як Text, щоб модель лишалася незалежною від аналізованої системи типів.
 public type LifetimeType is {
-    payload: Text,
-    regions: LifetimeSet,
+    public payload: Text,
+    public regions: LifetimeSet,
 };
 
 public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
@@ -138,7 +136,7 @@ public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
 ```verum
 public type EscapeVerdict is
     | Ok
-    | Escape { region: Lifetime, returned_type: Text };
+    | Escape { public region: Lifetime, public returned_type: Text };
 
 /// Повертає Ok тоді й лише тоді, коли кожен регіон, від якого залежить тип,
 /// належить середовищу викликача. Escape повідомляє проблемний регіон і

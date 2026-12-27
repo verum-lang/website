@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anello 5 (domain). core-tests/security/permission resta non verificato nell'inventario di conformità; le restrizioni di capability a livello di valore e le annotazioni di classificazione del compilatore operano come meccanismi distinti."
 locale: "it"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/it/docs/stdlib/security/capabilities"
 ---
 
@@ -138,6 +138,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` mantiene privati i propri campi `scope`, `target_id` e `policy`; i chiamanti formattano i rifiuti tramite `.message(self) -> Text`.
+
 | Tipo | Metodo | Firma | Comportamento |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` per `Allow`, `false` per `Deny` |
@@ -191,14 +193,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` mantiene privati i propri cinque campi contatore; i chiamanti esterni li ispezionano tramite `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()` oppure tramite `permission_stats_read_wire(0..=4)`:
+
 | Elemento | Firma | Note |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Legge `total`, `last_entry_hits`, `map_hits`, `policy_invocations` e `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Acquisisce uno snapshot dei cinque contatori del router (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) in un `PermissionStats` opaco |
 | `permission_clear_stats` | `fn()` | Azzera tutti e cinque i contatori preservando la cache delle decisioni `(scope, target_id)` |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Restituisce `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Tasso di hit della cache in punti base (`0..=10000`; restituisce `0` quando `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true` quando `policy_invocations > 0` o `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | Helper wire `@intrinsic` | Selettore del contatore a basso livello (`0..=4`; fuori intervallo restituisce `0`) e azzeramento |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Selettore del contatore `@intrinsic` a basso livello (`0..=4`; fuori intervallo restituisce `0`) e azzeramento |
 
 ### Semantica e insidie {#semantics-and-pitfalls}
 

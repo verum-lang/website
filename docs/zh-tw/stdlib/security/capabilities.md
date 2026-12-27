@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（領域層）。core-tests/security/permission 在一致性清冊中仍為未驗證狀態；值層級權能限制與編譯器分類註解分別作為獨立機制運作。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/zh-tw/docs/stdlib/security/capabilities"
 ---
 
@@ -122,6 +122,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` 將其 `scope`、`target_id` 與 `policy` 欄位維持為私有；呼叫端可透過 `.message(self) -> Text` 格式化拒絕訊息。
+
 | 型別 | 方法 | 簽章 | 行為 |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `Allow` 時為 `true`，`Deny` 時為 `false` |
@@ -173,14 +175,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` 將其五個計數器欄位維持為私有；外部呼叫端可透過 `cache_hits()`、`cache_hit_rate_bps()`、`observed_active_policy()` 或底層 `permission_stats_read_wire(0..=4)` 進行檢視：
+
 | 項目 | 簽章 | 備註 |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | 讀取 `total`、`last_entry_hits`、`map_hits`、`policy_invocations` 與 `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | 將五個路由器計數器（`total`、`last_entry_hits`、`map_hits`、`policy_invocations`、`denials`）擷取快照至不透明的 `PermissionStats` |
 | `permission_clear_stats` | `fn()` | 將全部五個計數器重設為零，同時保留 `(scope, target_id)` 決策快取 |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | 回傳 `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | 以基點（basis points）表示的快取命中率（`0..=10000`；當 `total == 0` 時回傳 `0`） |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | 當 `policy_invocations > 0` 或 `denials > 0` 時為 `true` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | `@intrinsic` 線路輔助函式 | 低階計數器選擇器（`0..=4`；超出範圍回傳 `0`）與重設 |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | 低階 `@intrinsic` 計數器選擇器（`0..=4`；超出範圍回傳 `0`）與重設 |
 
 ### 語意與注意事項 {#semantics-and-pitfalls}
 

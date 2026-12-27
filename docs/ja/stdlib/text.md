@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。bigint は完全です。"
 locale: "ja"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/ja/docs/stdlib/text"
 ---
 
@@ -377,7 +377,9 @@ s.encode_utf16() -> List<Int>
 
 `FromStr` は `Int`、`Int8`、`Int16`、`Int32`、`Int128`、
 `UInt8`、`UInt16`、`UInt32`、`UInt64`、`UInt128`、`Float`、`Float32`、
-`Bool`、および `Text` 自体に対して実装されています。
+`Bool`、および `Text` 自体に対して実装されています（`Int64`/`ISize`、`USize`、および `Float64`
+はそれぞれのプロトコルコヒーレンスエイリアス `Int`、
+`UInt64`、および `Float` を通じて `FromStr` を継承します）。
 
 ### 構築（インクリメンタル） {#building-incremental}
 
@@ -478,9 +480,9 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // その他 (Other)
 ```
 
-グループ述語：`is_letter()`、`is_mark()`、`is_number()`、
-`is_punctuation()`、`is_symbol()`、`is_separator()`、`is_other()`。
-`Debug` を実装しています。
+グループ述語（`public pure fn`）：`is_letter()`、`is_mark()`、
+`is_number()`、`is_punctuation()`、`is_symbol()`、`is_separator()`、
+`is_other()`。`Debug` を実装しています。
 
 ### `CharPattern` — 文字述語プロトコル {#charpattern-character-predicate-protocol}
 

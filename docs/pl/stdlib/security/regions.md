@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Pierścień 5 (domain). core-tests/security/regions pozostaje niezweryfikowany w inwentarzu zgodności; generacyjne areny czasu wykonania znajdują się w core.mem.arena."
 locale: "pl"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "25e8b737b05c1dbe"
+canonicalSha256: "41ebbb2d6f1414c3"
 slug: "/pl/docs/stdlib/security/regions"
 ---
 
@@ -75,10 +75,8 @@ są jawnymi wywołaniami bibliotecznymi wykonywanymi przez twój kod analizy.
 ## API {#api}
 
 Wszystkie cztery typy rekordowe (`Lifetime`, `LifetimeSet`, `LifetimeEnv` oraz
-`LifetimeType`) utrzymują swoje pola jako prywatne dla `core.security.regions`.
-Kod zewnętrzny konstruuje je i operuje na nich wyłącznie za pomocą
-poniższych wyeksportowanych funkcji, a wyniki ucieczki sprawdza przez dopasowanie
-wzorca na `EscapeVerdict`.
+`LifetimeType`) oraz `EscapeVerdict.Escape` udostępniają swoje pola jako `public`,
+obok poniższych konstruktorów oraz funkcji pomocniczych do operacji na zbiorach.
 
 ### Czasy życia i zbiory regionów {#lifetimes-and-region-sets}
 
@@ -91,15 +89,15 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// Abstrakcyjny region — nazwany czas życia (pole `name` jest prywatne).
-public type Lifetime is { name: Text };
+/// Abstrakcyjny region — nazwany czas życia.
+public type Lifetime is { public name: Text };
 
 /// Konstruuje czas życia na podstawie jego nazwy.
 public fn region(name: Text) -> Lifetime;
 
-/// Zbiór regionów oparty na List<Lifetime> (pole `regions` jest prywatne).
-/// Suma zbiorów (union) i env-push zachowują kolejność wstawiania oraz usuwają duplikaty po nazwie.
-public type LifetimeSet is { regions: List<Lifetime> };
+/// Zbiór regionów oparty na List<Lifetime>.
+/// `region_set_union` i `region_env_push` zachowują kolejność wstawiania oraz usuwają duplikaty po nazwie.
+public type LifetimeSet is { public regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
 public fn region_set_empty() -> LifetimeSet;
@@ -112,7 +110,7 @@ public fn region_set_is_subset_of(a: LifetimeSet, b: LifetimeSet) -> Bool;
 ### Środowiska czasów życia — „które regiony są obecnie w zasięgu" {#lifetime-environments-which-regions-are-in-scope-right-now}
 
 ```verum
-public type LifetimeEnv is { in_scope: LifetimeSet };
+public type LifetimeEnv is { public in_scope: LifetimeSet };
 
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
@@ -128,8 +126,8 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 /// `payload` jest czytelną reprezentacją tekstową ("List<Int>", "Tree"),
 /// przechowywaną jako Text, aby model pozostał niezależny od analizowanego systemu typów.
 public type LifetimeType is {
-    payload: Text,
-    regions: LifetimeSet,
+    public payload: Text,
+    public regions: LifetimeSet,
 };
 
 public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
@@ -140,7 +138,7 @@ public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
 ```verum
 public type EscapeVerdict is
     | Ok
-    | Escape { region: Lifetime, returned_type: Text };
+    | Escape { public region: Lifetime, public returned_type: Text };
 
 /// Zwraca Ok wtedy i tylko wtedy, gdy każdy region, od którego zależy typ,
 /// znajduje się w środowisku wywołującego. Escape raportuje naruszający

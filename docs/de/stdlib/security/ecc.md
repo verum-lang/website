@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (Byte-Primitiv). Reine Verum-Implementierungen für Ed25519, NIST P-256, X25519, ECVRF und BLS12-381. Die Konformitätssuiten unter core-tests/security/ecc/* bleiben im Inventar unverifiziert; X25519 reproduziert RFC-7748-Vektoren unter dem Interpreter, und BLS12-381 läuft nativ in Stufe-1-AOT."
 locale: "de"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/de/docs/stdlib/security/ecc"
 ---
 
@@ -17,9 +17,10 @@ slug: "/de/docs/stdlib/security/ecc"
 :::info{title="Kurvenimplementierungen in reinem Verum"}
 
 `core.security.ecc` liefert reine Verum-Implementierungen für **Ed25519** (RFC 8032),
-**X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381) und
-**BLS12-381** (IETF-Entwurf-05-Signaturen, Pairings und Schwellenwertaggregation)
-— ohne C/C++-Shims und ohne unregistrierte Intrinsics. Punktdekompression,
+**NIST P-256** (FIPS 186-5), **ECVRF** (RFC 9381) und **BLS12-381**
+(IETF-Entwurf-05-Signaturen, Pairings und Schwellenwertaggregation) sowie **X25519**
+(RFC 7748), gestützt auf das registrierte VBC-Intrinsic `verum.x25519.scalar_mult`,
+ohne C/C++-Shims und ohne unregistrierte Intrinsics. Punktdekompression,
 Optimal-Ate-Pairing, Multi-Pairing und Bilinearität von BLS12-381 in reinem
 Verum laufen nativ in Stufe-1-AOT ohne libc außerhalb der dokumentierten
 Betriebssystem-ABI.
@@ -340,9 +341,9 @@ Verwendung als AEAD-Schlüssel. Führen Sie es immer durch HKDF, um
 gleichverteilte Sitzungsschlüssel zu erhalten:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -501,7 +502,7 @@ All-Zero-Ergebnis `X25519Error.AllZeroOutput` zurück.
 - **Speicherung geheimer Schlüssel.** Geclampte 32-Byte-Skalare sind ebenso
   sensibel wie Langzeitschlüssel. Speichern Sie sie in einem sicheren
   Keystore; löschen Sie den Speicher beim Drop (siehe
-  [`util`](/de/docs/stdlib/subtle) für `zeroise`).
+  [`core.subtle`](/de/docs/stdlib/subtle) für `core.subtle.zeroize.secure_zero`).
 - **Nachgelagerte KDF.** Verwenden Sie das rohe `X25519SharedSecret`
   niemals als AEAD-Schlüssel. Führen Sie es mit einem protokollspezifischen
   Salt und Info-Kontext durch HKDF (siehe
@@ -571,7 +572,7 @@ getestet werden.
 | Datei | Rolle |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | Ed25519-Signaturen in reinem Verum (RFC 8032) |
-| `core/security/ecc/p256.vr`      | NIST P-256 ECDH & ECDSA in reinem Verum (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | NIST P-256 ECDH & ECDSA in reinem Verum (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 Montgomery-Ladder-ECDH (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI in reinem Verum gemäß RFC 9381 |
 | `core/security/ecc/bls12_381.vr` | BLS12-381-Gruppenoperationen, Optimal-Ate-Pairing, IETF-Signaturen & Threshold in reinem Verum |

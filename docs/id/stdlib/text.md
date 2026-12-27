@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal adalah modul terlemah dalam pohon — negasi pada penerima bilangan bulat tidak terkirim (dispatch), dan kegagalan di hilirnya berasal dari hal tersebut. bigint sudah lengkap."
 locale: "id"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/id/docs/stdlib/text"
 ---
 
@@ -411,7 +411,9 @@ melampaui ambang luapan dibulatkan ke tak terhingga bertanda.
 
 `FromStr` diimplementasikan untuk `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
 `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
-`Bool`, dan `Text` itu sendiri.
+`Bool`, dan `Text` itu sendiri (`Int64`/`ISize`, `USize`, dan `Float64`
+mewarisi `FromStr` melalui alias koherensi-protokolnya `Int`,
+`UInt64`, dan `Float`).
 
 ### Pembangunan (inkremental) {#building-incremental}
 
@@ -522,9 +524,9 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // Lainnya
 ```
 
-Predikat grup: `is_letter()`, `is_mark()`, `is_number()`,
-`is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
-Mengimplementasikan `Debug`.
+Predikat grup (`public pure fn`): `is_letter()`, `is_mark()`,
+`is_number()`, `is_punctuation()`, `is_symbol()`, `is_separator()`,
+`is_other()`. Mengimplementasikan `Debug`.
 
 ### `CharPattern` — protokol predikat karakter {#charpattern-character-predicate-protocol}
 

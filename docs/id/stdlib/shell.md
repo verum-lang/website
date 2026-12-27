@@ -7,7 +7,7 @@ status_detail: "Uji kesesuaian interpreter mencakup core-tests/shell/escape (com
 slug: /id/docs/stdlib/shell
 locale: "id"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — skrip shell bertipe {#core-shell-typed-shell-scripting}
@@ -369,7 +369,7 @@ Alternatif murni dalam-proses alih-alih memunculkan `grep`, `sed`, `awk`,
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Penggantian literal per baris |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Ekstraksi bidang berindeks-0 menurut spasi putih atau pemisah eksplisit (`""` jika hilang) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Pengurutan leksikografis dan deduplikasi berurutan |
-| `wc` / `Counts` | `(&Text) -> Counts` *(bidang privat `lines`, `words`, `bytes`)* | Hitungan baris, kata, dan byte |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; mengimplementasikan `Clone`, `PartialEq`, `Eq`, `Debug`) | Hitungan baris, kata, dan byte |
 | `column_format` | `(&List<List<Text>>) -> Text` | Pemformat tabular dengan bantalan spasi berlebar otomatis |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Pembungkus transduser yang kompatibel dengan pipeline |
 
@@ -586,7 +586,7 @@ masukan tak valid dengan `ShellError.SpawnFailed`:
 | `PortNumber` | `parse(n)` — bilangan bulat dalam `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — nama host RFC-1123, ≤ 253 karakter | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 karakter huruf kecil/digit/titik/tanda hubung, tanpa `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — menggabungkan `KubeName`, `SemVerRef`, `KubeNamespace`, path `.yaml`/`.yml`, dan `timeout: PortNumber` | Bidang privat |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — menggabungkan `KubeName`, `SemVerRef`, `KubeNamespace`, path `.yaml`/`.yml`, dan `timeout: PortNumber` | Bidang publik (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## Pembantu skrip (`core.shell.script`) {#script}
 

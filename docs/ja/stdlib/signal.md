@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/signal は Signal バリアントおよび POSIX シグナル番号に対する部分的なインタプリタカバレッジを持ちます。非同期シグナルストリームおよびプロセスガードは言語適合性スイートでテストされています。"
 locale: "ja"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/ja/docs/stdlib/signal"
 ---
 
@@ -166,10 +166,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | メソッド | シグネチャ | 挙動 |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | ターゲットプラットフォームの生シグナル番号を返します（Windows 上の未サポートシグナルでは `-1`）。 |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | ターゲットプラットフォームのシグナル番号を `Signal` に変換し、未認識の場合は `Maybe.None` を返します（Windows では `0` と `2` が `Int` と `Term` にマップされます）。 |
-| `name` | `fn name(&self) -> Text` | 正規 POSIX 名（`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`）を返します。`Display` と `Debug` でも使用されます。 |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | `Signal.Kill` と `Signal.Stop` に対しては `false`、その他のすべてのバリアントに対しては `true` を返します。 |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | ターゲットプラットフォームの生シグナル番号を返します（Windows 上の未サポートシグナルでは `-1`）。 |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | ターゲットプラットフォームのシグナル番号を `Signal` に変換し、未認識の場合は `Maybe.None` を返します（Windows では `0`、`2`、および `6` が `Int`、`Term`、および `Abort` にマップされます）。 |
+| `name` | `pure fn name(&self) -> Text` | 正規 POSIX 名（`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`）を返します。`Display` と `Debug` でも使用されます。 |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | `Signal.Kill` と `Signal.Stop` に対しては `false`、その他のすべてのバリアントに対しては `true` を返します。 |
 
 ---
 
@@ -235,7 +235,7 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 ### `SignalFlag` — アトミックでシグナルセーフなフラグ {#signalflag-atomic-signal-safe-flag}
 
-`raise_signal` はバックグラウンドのシグナルワーカーが `on_signal` コールバックを実行する前に返る可能性があるため、ハンドラからメインループへの完了通知は `SignalFlag`（`Acquire`/`Release`/`AcqRel` オーダリングを持つ `AtomicBool` により実装）を通じて伝達してください。
+`raise_signal` はバックグラウンドのシグナルワーカーが `on_signal` コールバックを実行する前に返る可能性があるため、ハンドラからメインループへの完了通知は `SignalFlag`（`Acquire`/`Release`/`AcqRel` オーダリングを持つ `AtomicBool` により実装；`Debug` および `Display` を実装）を通じて伝達してください。
 
 | メソッド | シグネチャ | オーダリングと挙動 |
 |---|---|---|

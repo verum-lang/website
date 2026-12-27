@@ -7,7 +7,7 @@ status_detail: "Testes unitários no interpretador cobrem ExitCode, ParseErrorKi
 slug: "/pt-br/docs/stdlib/cli"
 locale: "pt-br"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — framework declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -172,7 +172,7 @@ Dentro de um manipulador, `HandlerContext` fornece:
 
 | Método | Assinatura | Comportamento |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Empresta o registro da flag capturada (os campos `values` e `occurrences` de `CapturedFlag` têm escopo `public(in core.cli)`; use `switch_set` / `flag_value` fora de `core.cli`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Empresta o registro da flag capturada (`CapturedFlag` expõe `values(&self) -> &List<Text>` e `occurrences(&self) -> Int`; `CapturedArg` expõe `values(&self) -> &List<Text>`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` quando `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Primeiro valor capturado para `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Primeiro valor capturado para o argumento posicional `name` |
@@ -255,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Opções longas: `--flag value`, `--flag=value` (apenas o primeiro `=` separa nome e valor, de modo que `--mode=λ=x` produz `λ=x` e `--mode=` produz `""`) e `--no-flag` para flags marcadas com `.negatable()`.
 - Opções curtas: `-f value`, `-fvalue` (valor anexado) e interruptores agrupados `-abc` (cada um com aridade `Exactly(0)`).
 - Atalhos integrados: `--help` / `-h` (salvo `disable_help_flag`) e `--version` / `-V` (salvo `disable_version_flag`).
-- Sentinelas: `--` encerra a análise de opções (os tokens subsequentes são capturados internamente em `ParseOutcome.trailing`, com escopo `public(in core.cli)`), `-` isolado é tratado como posicional e `-1` é tratado como posicional quando `allow_negative_numbers` está habilitado.
+- Sentinelas: `--` encerra a análise de opções (os tokens subsequentes são capturados em `ParseOutcome`, legíveis via `trailing(&self) -> &List<Text>`, juntamente com `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool` e `version_requested(&self) -> Bool`), `-` isolado é tratado como posicional e `-1` é tratado como posicional quando `allow_negative_numbers` está habilitado.
 
 ### Superfície de combinadores {#combinator-surface}
 
@@ -398,8 +398,8 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Item | Assinatura / Variantes | Finalidade |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(campos privados: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Configuração de sessão (prompt padrão `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Buffer de histórico na sessão |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, além dos getters `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Configuração de sessão (padrões: prompt `"<app_name>> "`, histórico habilitado com limite `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Buffer de histórico na sessão |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Classificação de uma linha de entrada bruta |
 | `classify` | `fn(line: &Text) -> LineAction` | Reconhece `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` ou encaminha argv tokenizado |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | Divide tokens por espaço em branco respeitando trechos entre aspas duplas `"..."` |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - Todo membro de `ArgGroup` nomeia uma flag longa existente.
 - Nenhuma flag obrigatória entra diretamente em `conflicts_with` com outra flag obrigatória.
 
-Tipos: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`, `message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`, `to_text()`).
+Tipos: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getters `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Solucionador SAT proposicional (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

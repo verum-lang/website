@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal es el módulo más débil del árbol: la negación sobre un receptor entero no se despacha, y los fallos posteriores derivan de ello. bigint está completo."
 locale: "es"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/es/docs/stdlib/text"
 ---
 
@@ -411,7 +411,9 @@ que superan el umbral de desbordamiento se redondean a infinito con signo.
 
 `FromStr` está implementado para `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
 `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
-`Bool` y el propio `Text`.
+`Bool` y el propio `Text` (`Int64`/`ISize`, `USize` y `Float64`
+heredan `FromStr` mediante sus alias de coherencia de protocolo `Int`,
+`UInt64` y `Float`).
 
 ### Construcción (incremental) {#building-incremental}
 
@@ -522,9 +524,9 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // Otro
 ```
 
-Predicados de grupo: `is_letter()`, `is_mark()`, `is_number()`,
-`is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
-Implementa `Debug`.
+Predicados de grupo (`public pure fn`): `is_letter()`, `is_mark()`,
+`is_number()`, `is_punctuation()`, `is_symbol()`, `is_separator()`,
+`is_other()`. Implementa `Debug`.
 
 ### `CharPattern` — protocolo de predicado de caracteres {#charpattern-character-predicate-protocol}
 

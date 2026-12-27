@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（domain）。core-tests/security/jwt はインタプリタのリグレッションカバレッジを持ち（regression-only）、cose、otp、password_hash、token、hpke、および merkle は適合性インベントリ上で未検証（unverified）のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "d9324a78f299f5b9"
+canonicalSha256: "6dcc7fbd9262b1fe"
 slug: "/ja/docs/stdlib/security/auth-primitives"
 ---
 
@@ -72,7 +72,7 @@ fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, Jwt
 
 ### 検証 {#verify}
 
-`VerifyOptions` はフィールドを非公開に保持しています。`VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)`（Unix エポック秒を `Int` として渡します）で構築し、必要に応じて `.with_iss(...)` や `.with_aud(...)` をチェーンしてください。
+`VerifyOptions` は 5 つの設定フィールド（`allowed_algorithms`、`expected_iss`、`expected_aud`、`now_unix`、`clock_skew_sec`）を公開しつつ、エルゴノミックなコンストラクタも備えています。`VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)`（Unix エポック秒を `Int` として渡します）で構築し、必要に応じて `.with_iss(...)` や `.with_aud(...)` をチェーンしてください。
 
 ```verum
 fn validate_token(
@@ -96,7 +96,7 @@ fn validate_token(
 | `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
 | `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-`JwtAlgorithm` は OIDC ヘッダ検査のために JOSE バリアント（`RS256`..`ES512`、`None`）も列挙しています。`sign_compact` / `verify_compact` は `None`（`JwtError.AlgNone`）および未実装の RSA/ECDSA バリアント（`JwtError.WrongKeyKind`）を拒否します。
+`JwtAlgorithm` は JOSE バリアント（`RS256`..`ES512`、`None`）も宣言しています。現在、`parse_header`（`verify_compact` と `decode_header_only` の両方で使用）は `"HS256"`、`"HS384"`、`"HS512"`、`"EdDSA"`、および `"none"` を認識し（`"none"` は `JwtError.AlgNone` で、未認識の `"RS256"`..`"ES512"` ヘッダは `JwtError.AlgorithmMismatch` で拒否）、一方 `sign_compact` は `None` および未実装の RSA/ECDSA バリアントを `JwtError.WrongKeyKind` で拒否します。
 
 ### セキュリティ姿勢 {#security-posture}
 
@@ -120,6 +120,8 @@ WebAuthn パスキー、CWT（CBOR Web Token、RFC 8392）、mDoc モバイル�
 ### Sign1（単一署名者） {#sign1-single-signer}
 
 ```verum
+mount core.security.ecc.ed25519.{Ed25519Seed, Ed25519PublicKey};
+
 fn roundtrip_sign1(
     sk: Ed25519Seed,
     pk: Ed25519PublicKey,
@@ -263,11 +265,11 @@ fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> 
 | 境界 | 制限値 | 範囲外時の動作 |
 | ----- | ----- | -------------------- |
 | 反復回数の下限 | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
-| 反復回数の上限 | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| 反復回数の上限 | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters`（PHC `verify` 時に強制；`pbkdf2_hmac_sha256` は `hash` 中の上限超過を `EncodingError` にマップ） |
 | ソルトバイト長 | `>= 8`（既定値 `DEFAULT_SALT_BYTES = 16`） | `PasswordHashError.WeakParameters` |
 | 出力バイト長 | `>= 16`（既定値 `DEFAULT_OUTPUT_BYTES = 32`） | `PasswordHashError.WeakParameters` |
 
-`Argon2idHasher` と `Pbkdf2Sha256Hasher` は暗黙のダウングレードやアルゴリズム切り替えを決して行いません。`$pbkdf2-sha256$...` 文字列を `Argon2idHasher` で検証する（またはその逆を行う）と `PasswordHashError.UnsupportedBackend` を返します。
+`Argon2idHasher` と `Pbkdf2Sha256Hasher` は暗黙のダウングレードやアルゴリズム切り替えを決して行いません。異なるアルゴリズム識別子を持つ PHC 文字列は、セグメント数が一致する場合は `PasswordHashError.UnsupportedBackend` を返し、`$` セグメント数が異なる場合（Argon2id の `6` セグメント vs PBKDF2-SHA256 の `5` セグメント）は `PasswordHashError.MalformedHash` を返します。
 
 ## `token` — セッション / CSRF / 数値確認トークン {#token-session-csrf-numeric-verification-tokens}
 

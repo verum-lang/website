@@ -7,7 +7,7 @@ status_detail: "解释器单元测试覆盖了 core.cli.error 中的 ExitCode、
 slug: "/zh/docs/stdlib/cli"
 locale: "zh"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — 声明式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -172,7 +172,7 @@ fn main() {
 
 | 方法 | 签名 | 行为 |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 借用已捕获的标志记录（`CapturedFlag` 的字段 `values` 与 `occurrences` 作用域为 `public(in core.cli)`；在 `core.cli` 外部请使用 `switch_set` / `flag_value`） |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 借用已捕获的标志记录（`CapturedFlag` 暴露 `values(&self) -> &List<Text>` 与 `occurrences(&self) -> Int`；`CapturedArg` 暴露 `values(&self) -> &List<Text>`） |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | 当 `occurrences > 0` 时返回 `true` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | 返回 `long` 标志捕获到的第一个值 |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | 返回位置参数 `name` 捕获到的第一个值 |
@@ -255,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - 长选项：`--flag value`、`--flag=value`（仅首个 `=` 分隔名称与值，因此 `--mode=λ=x` 得到 `λ=x`，`--mode=` 得到 `""`），以及针对标记了 `.negatable()` 标志的 `--no-flag`。
 - 短选项：`-f value`、`-fvalue`（紧贴值）以及打包开关 `-abc`（每个元数均为 `Exactly(0)`）。
 - 内置短路处理：`--help` / `-h`（除非启用 `disable_help_flag`）与 `--version` / `-V`（除非启用 `disable_version_flag`）。
-- 哨兵记号：`--` 结束选项解析（后续记号内部捕获在 `ParseOutcome.trailing` 中，作用域为 `public(in core.cli)`）；单独的 `-` 视作位置参数；当启用 `allow_negative_numbers` 时，`-1` 也视作位置参数。
+- 哨兵记号：`--` 结束选项解析（后续记号捕获在 `ParseOutcome` 中，可通过 `trailing(&self) -> &List<Text>` 读取，同时还有 `command_path(&self) -> &List<Text>`、`help_requested(&self) -> Bool` 与 `version_requested(&self) -> Bool`）；单独的 `-` 视作位置参数；当启用 `allow_negative_numbers` 时，`-1` 也视作位置参数。
 
 ### 组合子接口 {#combinator-surface}
 
@@ -398,8 +398,8 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 条目 | 签名 / 变体 | 用途 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)` *（私有字段：`prompt`、`enable_history` = `true`、`history_max` = `1000`、`verbose_errors` = `false`）* | 会话配置（默认提示符 `"<app_name>> "`） |
-| `ReplState` | `new(cfg: ReplConfig)`、`push_history(&mut self, line: Text)` | 会话内历史缓冲区 |
+| `ReplConfig` | `new(app_name: Text)`、`with_prompt(p: Text)`、`with_history(Bool)`、`with_history_max(Int)`、`with_verbose_errors(Bool)`，以及读取方法 `prompt()`、`history_enabled()`、`history_max()`、`verbose_errors()` | 会话配置（默认值：提示符 `"<app_name>> "`、启用历史且上限为 `1000`、`verbose_errors = false`） |
+| `ReplState` | `new(cfg: ReplConfig)`、`push_history(&mut self, line: Text)`、`history(&self) -> &List<Text>` | 会话内历史缓冲区 |
 | `LineAction` | `Quit`、`Skip`、`ShowHelp`、`ShowHistory`、`Forward(List<Text>)` | 原始输入行的分类结果 |
 | `classify` | `fn(line: &Text) -> LineAction` | 识别 `:exit`/`:quit`/`:q`、`:help`/`?`、`:history`/`:h`，或转发分词后的 argv |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | 按空白符分割记号，同时尊重 `"..."` 双引号区间 |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - 每个 `ArgGroup` 成员均引用已存在的长标志。
 - 不存在必填标志直接与另一个必填标志互设 `conflicts_with`。
 
-类型：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（`severity`、`where_`、`message`）、`VerificationReport`（`findings`、`empty()`、`is_clean()`、`to_text()`）。
+类型：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（读取方法 `severity(&self) -> &Severity`、`where_(&self) -> &List<Text>`、`message(&self) -> &Text`）、`VerificationReport`（`empty()`、`findings(&self) -> &List<Finding>`、`is_clean()`、`to_text()`）。
 
 ### 命题 SAT 求解器（`core.cli.sat`） {#propositional-sat-solver-core-cli-sat}
 

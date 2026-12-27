@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF і PBKDF2 містяться на Рівні 1.5 (байтові примітиви); Argon2id — на Рівні 5 (доменний). Усі три є реалізаціями на чистому Verum, набори тестів яких у core-tests/security/kdf/* залишаються неперевіреними в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "1d315f471d6fb1b3"
+canonicalSha256: "9bff9fbec4a55575"
 slug: "/uk/docs/stdlib/security/kdf"
 ---
 
@@ -174,8 +174,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — ви запросили більше ніж 255 × HashLen байтів.
@@ -196,7 +196,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -332,8 +332,9 @@ struct {
 використовують той самий HKDF.
 
 Стандартна бібліотека Verum надає HKDF на рівні примітива; обгортка
-`HKDF-Expand-Label` для TLS 1.3 міститься у `core.net.tls`, оскільки її
-кодування специфічне для TLS. Еквівалентне виведення ключів у QUIC
+`HKDF-Expand-Label` (`hkdf_expand_label`) для TLS 1.3 міститься у
+`core.net.tls13.keyschedule.hkdf_label`, оскільки її кодування
+специфічне для TLS. Еквівалентне виведення ключів у QUIC
 (RFC 9001) дослівно повторно використовує `HKDF-Expand-Label` із TLS 1.3.
 
 ## Продуктивність {#performance}

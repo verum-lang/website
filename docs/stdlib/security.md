@@ -114,11 +114,12 @@ from SubjectPublicKeyInfo. The signature verifier takes the separate
 ## X.509 object identifiers
 
 `core.security.x509.oid.Oid` stores an ordered sequence of `UInt32` arc
-values. `Oid.from` copies the supplied slice. Its `PartialEq` and `Eq`
-implementations compare the complete sequence. Its `Hash` implementation
-uses the canonical `List` hash, including the sequence length and each arc.
-Separately allocated identifiers with equal arcs compare equal and feed the
-same values into a hasher. Generic functions can require these protocols.
+values. `Oid.from` copies the supplied slice. It implements `Clone`,
+`PartialEq`, `Eq`, `Hash`, `Display`, and `Debug`; equality compares the
+complete sequence and `Hash` uses the canonical `List` hash, including the
+sequence length and each arc. Separately allocated identifiers with equal arcs
+compare equal and feed the same values into a hasher. Generic functions can
+require these protocols.
 
 ## Provenance value equality
 
@@ -208,7 +209,7 @@ TTL, including the expiration second. A read after expiration, before the
 insertion timestamp, or from a poisoned lock yields `Maybe.None`. The first
 writer that recovers a poisoned cache replaces its contents with the new entry.
 
-Source: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+Sources: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr) (repositories, URL composition, and `RepoCache`) and [`core/security/tuf/client.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/client.vr) (`parse_root_public`, `trusted_state_new`, `rotate_root`, `update`, `download_target`, `cache_delegated_targets`, and `lookup_target`; mount `parse_root_public`, `rotate_root`, and `cache_delegated_targets` directly from `core.security.tuf.client`).
 
 ## Credentials, OIDC, and transparency logs {#credentials-oidc-transparency-log}
 
@@ -235,9 +236,10 @@ fn configure_identity() {
         .with_session_token("sts-session-token");
     assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
 
-    // OIDC verifier options for trusted publishing (exact issuer + audience match).
+    // OIDC verifier options for trusted publishing (exact issuer + audience match;
+    // OidcAudience provides Single(Text) and OneOf(Set<Text>)).
     let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
-    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+    let _opts = verify_options_default(issuer, OidcAudience.Single("verum-registry"));
 
     // X.509 OID value equality and hashing.
     let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);

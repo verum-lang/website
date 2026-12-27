@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics, PanicReport, Location bileşimi ve panik-bağlam biçimlendirmesi üzerinde kısmi yorumlayıcı kapsamına sahiptir; eşzamansız TaskInfo ve MemHeaderView çalışma zamanı oluşturucuları izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "3a2f6f129c95f4a6"
+canonicalSha256: "833bcfd5eaa9a904"
 slug: "/tr/docs/stdlib/diagnostics"
 ---
 
@@ -60,11 +60,11 @@ fn main() {
 
 ```verum
 public type PanicReport is {
-    info: PanicInfo,
-    task: Maybe<TaskInfo>,
-    header: Maybe<MemHeaderView>,
-    call_stack: List<CallFrame>,
-    thread_name: Text,
+    public info: PanicInfo,
+    public task: Maybe<TaskInfo>,
+    public header: Maybe<MemHeaderView>,
+    public call_stack: List<CallFrame>,
+    public thread_name: Text,
 };
 ```
 
@@ -112,14 +112,14 @@ implement PanicReport {
 
 ```verum
 public type Location is {
-    file: Text,
-    line: Int,
-    column: Int,
+    public file: Text,
+    public line: Int,
+    public column: Int,
 };
 
 public type PanicInfo is {
-    message: Text,
-    location: Maybe<Location>,
+    public message: Text,
+    public location: Maybe<Location>,
 };
 ```
 
@@ -127,6 +127,7 @@ public type PanicInfo is {
 | --- | --- |
 | `Location.new` | `fn new(file: Text, line: Int, column: Int) -> Location` |
 | `Location` (`Display`, `Debug`) | `file:line:column` olarak biçimlenir. |
+| `PanicInfo.new` | `fn new(message: Text, location: Maybe<Location>) -> PanicInfo` |
 | `PanicInfo.message` | `fn message(&self) -> &Text` |
 | `PanicInfo.location` | `fn location(&self) -> Maybe<&Location>` |
 | `PanicInfo` (`Debug`) | `PanicInfo { message: ..., at file:line:column }` olarak biçimlenir (`location` `Maybe.None` olduğunda `at` atlanır). |
@@ -137,14 +138,14 @@ public type PanicInfo is {
 
 ```verum
 public type MemHeaderView is {
-    generation: UInt32,
-    epoch: UInt16,
-    capabilities: UInt16,
-    size: UInt32,
-    alignment: UInt32,
-    type_id: UInt32,
-    flags: UInt32,
-    ref_count: UInt32,
+    public generation: UInt32,
+    public epoch: UInt16,
+    public capabilities: UInt16,
+    public size: UInt32,
+    public alignment: UInt32,
+    public type_id: UInt32,
+    public flags: UInt32,
+    public ref_count: UInt32,
 };
 ```
 
@@ -167,11 +168,11 @@ public type MemHeaderView is {
 
 ```verum
 public type CallFrame is {
-    function: Text,
-    file: Text,
-    line: Int,
-    column: Int,
-    instruction_pointer: UInt64,
+    public function: Text,
+    public file: Text,
+    public line: Int,
+    public column: Int,
+    public instruction_pointer: UInt64,
 };
 ```
 
@@ -218,14 +219,14 @@ public type CapEventKind is
 
 ```verum
 public type CapEvent is {
-    kind: CapEventKind,
-    seq: UInt64,
-    ptr_id: UInt64,
-    generation_before: UInt32,
-    generation_after: UInt32,
-    capabilities_before: UInt16,
-    capabilities_after: UInt16,
-    timestamp_ns: UInt64,
+    public kind: CapEventKind,
+    public seq: UInt64,
+    public ptr_id: UInt64,
+    public generation_before: UInt32,
+    public generation_after: UInt32,
+    public capabilities_before: UInt16,
+    public capabilities_after: UInt16,
+    public timestamp_ns: UInt64,
 };
 ```
 
@@ -307,6 +308,8 @@ public type TaskLifecycleState is
 
 ### `TaskInfo` {#taskinfo}
 
+`TaskInfo` türünün beş alanının tamamı özeldir; değerleri `TaskInfo.new` aracılığıyla oluşturun ve alanları aşağıdaki herkese açık alıcılar (getters) üzerinden okuyun:
+
 ```verum
 public type TaskInfo is {
     id: TaskId,
@@ -321,6 +324,10 @@ public type TaskInfo is {
 | --- | --- |
 | `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` |
 | `id(&self)` | `&TaskId` döndürür (sayısal görev kimliği için `.as_int()` çağırın). |
+| `state(&self)` | `&TaskLifecycleState` döndürür — görevin geçerli yaşam döngüsü durumu. |
+| `name(&self)` | `&Text` döndürür — görevin tanılama adı (adsız olduğunda boş). |
+| `poll_count(&self)` | `Int` döndürür — görev tarafından şimdiye kadar tamamlanan toplam yoklama sayısı. |
+| `last_error(&self)` | `&Text` döndürür — kaydedilen son hata açıklaması (hiç yoksa boş). |
 | `is_terminal(&self)` | `Completed`, `Cancelled` veya `Failed` için `true`; `Pending`, `Running` veya `Parked` için `false` döner. |
 | `format_panic_context(&self)` | İki boşlukla girintilenmiş eşzamansız görev bloğu (`last_error` boş olmadığında onu da içerir). |
 | `Display` / `Debug` | Tek satırlı `task[id=...,state=...,polls=...,name=...]` (`Display`) ve çok satırlı yapılandırılmış döküm (`Debug`). |

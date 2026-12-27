@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anillo 5 (dominio). core-tests/security/permission sigue sin verificar en el inventario de conformidad; las restricciones de capacidad a nivel de valor y las anotaciones de clasificación del compilador operan como mecanismos distintos."
 locale: "es"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/es/docs/stdlib/security/capabilities"
 ---
 
@@ -139,6 +139,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` mantiene privados sus campos `scope`, `target_id` y `policy`; quienes llaman formatean las denegaciones mediante `.message(self) -> Text`.
+
 | Tipo | Método | Firma | Comportamiento |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` para `Allow`, `false` para `Deny` |
@@ -193,14 +195,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` mantiene privados sus cinco campos de contador; quienes llaman desde el exterior los inspeccionan mediante `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()` o `permission_stats_read_wire(0..=4)` sin procesar:
+
 | Elemento | Firma | Notas |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Lee `total`, `last_entry_hits`, `map_hits`, `policy_invocations` y `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Toma una instantánea de los cinco contadores del enrutador (`total`, `last_entry_hits`, `map_hits`, `policy_invocations` y `denials`) en un `PermissionStats` opaco |
 | `permission_clear_stats` | `fn()` | Reinicia los cinco contadores a cero preservando la caché de decisiones `(scope, target_id)` |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Devuelve `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Tasa de aciertos de caché en puntos básicos (`0..=10000`; devuelve `0` cuando `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true` cuando `policy_invocations > 0` o `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | ayudantes de cable `@intrinsic` | Selector de contador de bajo nivel (`0..=4`; fuera de rango devuelve `0`) y reinicio |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Selector de contador `@intrinsic` de bajo nivel (`0..=4`; fuera de rango devuelve `0`) y reinicio |
 
 ### Semántica y errores comunes {#semantics-and-pitfalls}
 

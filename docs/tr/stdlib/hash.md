@@ -6,7 +6,7 @@ status: unverified
 status_detail: "checksum, fast, crypto ve legacy alt modülleri genelinde saf Verum uygulamaları. Tekil algoritma paketleri uyumluluk envanterinde unverified olarak kalmaktadır; yorumlayıcı bilinen-yanıt denetimleri SHA-256'yı kapsar."
 locale: "tr"
 canonicalId: "stdlib/hash"
-canonicalSha256: "8944bf272d5d18bb"
+canonicalSha256: "d2a438ea42b5c390"
 slug: "/tr/docs/stdlib/hash"
 ---
 
@@ -160,8 +160,8 @@ uyumludur.
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
 public type Murmur3Hash128 is {
-    high: UInt64,
-    low: UInt64,
+    public high: UInt64,
+    public low: UInt64,
 };
 
 let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
@@ -294,11 +294,12 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 | Modül | Sabitler | Akışlı yöntemler | Tek seferlik / yardımcılar |
 |---|---|---|---|
 | `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, serbest `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, serbest `digest(&[Byte])` |
 | `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, serbest `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
-`Sha384`, `core.hash.crypto.sha512.compress_block` işlevini FIPS 180-4 §5.3.4
-başlangıç değerleriyle doğrudan yeniden kullanır ve çıktıyı 48 bayta kırpar.
+`Sha384`, `core.hash.crypto.sha512` modülünün dahili `compress_words_buf` ve
+`compress_words_slice` yardımcılarını FIPS 180-4 §5.3.4 başlangıç
+değerleriyle yeniden kullanır ve çıktıyı 48 bayta kırpar.
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error, biçim kimlikleri ve ConfigError yönlendirmesi üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; format, json, toml, registry ve convert paketleri INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "e4bc413101e03fe6"
+canonicalSha256: "7245bc6a439f5cc8"
 slug: "/tr/docs/stdlib/configuration"
 ---
 
@@ -56,10 +56,10 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let root = as_table(&doc).unwrap();
     let k_name = "name";
     let k_port = "port";
-    let name_val = root.get(&k_name).unwrap();
-    let port_val = root.get(&k_port).unwrap();
-    let name = as_string(name_val).unwrap();
-    let port = as_int(port_val).unwrap();
+    let name_val = root.get(k_name).unwrap();
+    let port_val = root.get(k_port).unwrap();
+    let name = as_string(&name_val).unwrap();
+    let port = as_int(&port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -95,10 +95,9 @@ Modül kökü, ilk erişimde TOML ve JSON bağdaştırıcılarını yayımlayan 
 
 ## `ConfigValue` — Evrensel değer merkezi {#configvalue-universal-value-hub}
 
-`ConfigValue`, `Clone` türetir ve yapısal `PartialEq` ile `Eq` uygular. Her biçim bağdaştırıcısı `ConfigValue` içine ayrıştırır ve desteklenen varyantları yeniden metne serileştirir.
+`ConfigValue`, `Clone`, yapısal `PartialEq` ve `Eq` uygular. Her biçim bağdaştırıcısı `ConfigValue` içine ayrıştırır ve desteklenen varyantları yeniden metne serileştirir.
 
 ```verum
-@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -194,7 +193,7 @@ Yorumlayıcı altında, başarılı bir kayıt defteri araması ve bağdaştır�
 | `LossPolicy` | `Reject`, `Accept`, `AcceptWithWarnings` | Desteklenmeyen hedef özelliklerin başarısız olmasını (`ConfigErrorKind.LossyConversion`), sessizce zorlanmasını veya yapılandırılmış uyarılarla zorlanmasını seçer. |
 | `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | Zorlanan tek bir değeri ve nokta/dizin yolunu (kökte `""`) açıklar. |
 | `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | Hedef metin artı toplanan uyarılar (`Reject` ve `Accept` altında boştur). |
-| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Kaybolacak her değer için `"<path>: <feature>"` girdileri döndüren deneme (dry-run) dolaşımı; boş liste kayıpsız demektir. |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Kaybolacak her değer için `"<path>: <feature>"` girdileri (kökte `"<root>: <feature>"`; `ConfigLocalDate`/`ConfigLocalTime` için `"local-date-or-time"`; `ConfigTagged` yüklerinin içine özyineleme yapmaz) döndüren deneme (dry-run) dolaşımı; boş liste kayıpsız demektir. |
 | `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `value` değerini `policy` altında `dst.capabilities()` özelliklerine zorlar ve dizgeye çevirir. |
 | `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `source` girdisini `src` ile ayrıştırır, ardından `dst` içine `convert_value_to_text` çalıştırır. |
 
@@ -206,9 +205,9 @@ Yorumlayıcı altında, başarılı bir kayıt defteri araması ve bağdaştır�
 | `ConfigBytes` | `has_bytes` | Standart dolgulu Base64 dizgesi (`coerced_to: "base64-string"`). |
 | `ConfigOffsetDateTime` | `has_offset_datetime` | RFC 3339 dizgesi (`coerced_to: "string"`). |
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 dizgesi (`coerced_to: "string"`). |
-| `ConfigDuration` | `has_duration` | Sıkışık süre metni (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
+| `ConfigDuration` | `has_duration` | Sıkışık süre metni (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`, negatif süreler için başta `"-"` ile; `coerced_to: "string"`). |
 | `ConfigTagged(tag, payload)` | *(her zaman kayıplı)* | Etiketi soyar ve `payload` yükünü özyinelemeli olarak zorlar (`coerced_to: "untagged-payload"`). |
-| Heterojen `ConfigArray` | `has_heterogeneous_arrays` | `stringify_config_value` aracılığıyla dizgeleştirilmiş öğe değerlerinden oluşan dizi (null için `""`, mantıksallar için `"true"`/`"false"`, tamsayılar/kayan noktalılar için ondalık metin, dizgeler için ham metin, baytlar için Base64, zamansallar için RFC 3339, süreler için sıkışık metin, etiketli değerler için etiketsiz yükler, iç içe diziler için `[a, b]` ve iç içe tablolar için `{k=v}`; `coerced_to: "string-array"`). |
+| Heterojen `ConfigArray` | `has_heterogeneous_arrays` | Dizgeleştirilmiş öğe değerlerinden oluşan dizi (null için `""`, mantıksallar için `"true"`/`"false"`, tamsayılar/kayan noktalılar için ondalık metin, dizgeler için ham metin, baytlar için Base64, zamansallar için RFC 3339, süreler için sıkışık metin, etiketli değerler için etiketsiz yükler, iç içe diziler için `[a, b]` ve iç içe tablolar için `{k=v}`; `coerced_to: "string-array"`). |
 
 ## Yerleşik biçim bağdaştırıcıları {#built-in-format-adapters}
 
@@ -217,7 +216,7 @@ Yorumlayıcı altında, başarılı bir kayıt defteri araması ve bağdaştır�
 `core.configuration.toml`, yerleşik kaynak sınırlarıyla (derinlik 128, dizge 32 MiB, dizi 1.000.000 öğe, tablo 1.000.000 anahtar) katı bir [TOML 1.0.0](https://toml.io/en/v1.0.0) ayrıştırıcısı ve serileştiricisi uygular.
 
 - **`TomlValue` (10 varyant):** `TomlString(Text)`, `TomlInt(Int)`, `TomlFloat(Float)`, `TomlBool(Bool)`, `TomlOffsetDateTime(Rfc3339Time)`, `TomlLocalDateTime(Rfc3339Time)`, `TomlLocalDate(Rfc3339Time)`, `TomlLocalTime(Rfc3339Time)`, `TomlArray(List<TomlValue>)`, `TomlTable(Map<Text, TomlValue>)`.
-- **`TomlError` ve `TomlErrorKind`:** `TomlError`; `kind(&self) -> &TomlErrorKind` ve `position(&self) -> (Int, Int)` (1 tabanlı satır ve UTF-8 bayt sütunu) sunar ve `Display`, `Debug`, `PartialEq` ile `Eq` uygular. `TomlErrorKind` 16 varyanta sahiptir (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
+- **`TomlError` ve `TomlErrorKind`:** `TomlError`; `kind(&self) -> &TomlErrorKind`, `position(&self) -> (Int, Int)` (1 tabanlı satır ve UTF-8 bayt sütunu) ve `message(&self) -> &Text` sunar ve `Display`, `Debug`, `PartialEq` ile `Eq` uygular. `TomlErrorKind` 16 varyanta sahiptir (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
 
 | İşlev | İmza | Açıklama |
 | --- | --- | --- |
@@ -260,7 +259,7 @@ public type ConfigError is {
 
 - `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError`, `path` alanını `Maybe.None` olarak ayarlar.
 - `with_path(err: ConfigError, path: Text) -> ConfigError`, diğer tüm alanları korurken `Maybe.Some(path)` ekler.
-- `category(k: &ConfigErrorKind) -> ConfigErrorCategory`, her türü beş düzeyli `ConfigErrorCategory` (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`) içine eşler.
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory`, her türü beş düzeyli `ConfigErrorCategory` (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`) içine eşler. `ConfigError`, `ConfigErrorKind` ve `ConfigErrorCategory` türlerinin tümü `Display`, `Debug`, `PartialEq`, `Eq` ve `Clone` uygular.
 - `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text`, kurallı varyant adını döndürür. `config_error_kind_name` işlevinin **`core.configuration.error`** içinde yer aldığına ve `core.configuration` kökünde yeniden dışa **aktarılmadığına** dikkat edin.
 
 ### `FormatId` ve kurallı yardımcılar {#formatid-and-canonical-helpers}

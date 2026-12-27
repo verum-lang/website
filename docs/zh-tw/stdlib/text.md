@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal 是目前樹狀結構中最薄弱的模組——對整數接收者取負號無法正確分派，其下游的失敗皆源自於此。bigint 則已完整。"
 locale: "zh-tw"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/zh-tw/docs/stdlib/text"
 ---
 
@@ -361,7 +361,7 @@ s.encode_utf16() -> List<Int>
 
 `to_float()` 會在略過前導空白後讀取十進位前綴。例如，`"  +.75tail".to_float()` 會回傳 `0.75`。相同的輸入在 `parse_float()` 下則會回傳 `ParseError`。
 
-`FromStr` 已為以下型別實作：`Int`、`Int8`、`Int16`、`Int32`、`Int128`、`UInt8`、`UInt16`、`UInt32`、`UInt64`、`UInt128`、`Float`、`Float32`、`Bool` 與 `Text` 本身。
+`FromStr` 已為以下型別實作：`Int`、`Int8`、`Int16`、`Int32`、`Int128`、`UInt8`、`UInt16`、`UInt32`、`UInt64`、`UInt128`、`Float`、`Float32`、`Bool` 與 `Text` 本身（`Int64`/`ISize`、`USize` 與 `Float64` 透過其協定一致性（protocol-coherence）別名 `Int`、`UInt64` 與 `Float` 繼承 `FromStr`）。
 
 ### 建構（漸進式） {#building-incremental}
 
@@ -460,7 +460,7 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // 其他（Other）
 ```
 
-群組述詞：`is_letter()`、`is_mark()`、`is_number()`、
+群組述詞（`public pure fn`）：`is_letter()`、`is_mark()`、`is_number()`、
 `is_punctuation()`、`is_symbol()`、`is_separator()`、`is_other()`。
 實作了 `Debug`。
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal 在 Signal 變體與 POSIX 訊號編號上具備部分直譯器涵蓋率；非同步訊號串流與程序守衛已在語言一致性測試套件中測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/zh-tw/docs/stdlib/signal"
 ---
 
@@ -167,10 +167,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | 方法 | 簽章 | 行為 |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | 回傳目標平台的原始訊號編號（在 Windows 上不支援的訊號回傳 `-1`）。 |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | 將目標平台訊號編號轉換為 `Signal`，若無法辨識則回傳 `Maybe.None`（在 Windows 上 `0` 與 `2` 分別映射為 `Int` 與 `Term`）。 |
-| `name` | `fn name(&self) -> Text` | 回傳規範 POSIX 名稱（`"SIGHUP"`、`"SIGINT"`、…、`"SIGWINCH"`）。亦由 `Display` 與 `Debug` 使用。 |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | 對於 `Signal.Kill` 與 `Signal.Stop` 回傳 `false`，所有其他變體皆回傳 `true`。 |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | 回傳目標平台的原始訊號編號（在 Windows 上不支援的訊號回傳 `-1`）。 |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | 將目標平台訊號編號轉換為 `Signal`，若無法辨識則回傳 `Maybe.None`（在 Windows 上 `0`、`2` 與 `6` 分別映射為 `Int`、`Term` 與 `Abort`）。 |
+| `name` | `pure fn name(&self) -> Text` | 回傳規範 POSIX 名稱（`"SIGHUP"`、`"SIGINT"`、…、`"SIGWINCH"`）。亦由 `Display` 與 `Debug` 使用。 |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | 對於 `Signal.Kill` 與 `Signal.Stop` 回傳 `false`，所有其他變體皆回傳 `true`。 |
 
 ---
 
@@ -236,7 +236,7 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 ### `SignalFlag` — 原子訊號安全旗標 {#signalflag-atomic-signal-safe-flag}
 
-由於 `raise_signal` 可能會在背景訊號工作任務執行 `on_signal` 回呼之前返回，請透過 `SignalFlag`（底層為具備 `Acquire`/`Release`/`AcqRel` 記憶體序的 `AtomicBool`）將完成狀態從處理常式傳達給主迴圈：
+由於 `raise_signal` 可能會在背景訊號工作任務執行 `on_signal` 回呼之前返回，請透過 `SignalFlag`（底層為具備 `Acquire`/`Release`/`AcqRel` 記憶體序的 `AtomicBool`；實作 `Debug` 與 `Display`）將完成狀態從處理常式傳達給主迴圈：
 
 | 方法 | 簽章 | 記憶體序與行為 |
 |---|---|---|

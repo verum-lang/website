@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набор core-tests/signal имеет частичное покрытие в интерпретаторе для вариантов Signal и номеров сигналов POSIX; асинхронные потоки сигналов и стражи процесса проверяются в наборе тестов соответствия языка."
 locale: "ru"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/ru/docs/stdlib/signal"
 ---
 
@@ -178,10 +178,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | Метод | Сигнатура | Поведение |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Возвращает сырой номер сигнала целевой платформы (`-1` для неподдерживаемых сигналов в Windows). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Преобразует платформенный номер сигнала в `Signal` или `Maybe.None`, если не распознан (`0` и `2` отображаются в `Int` и `Term` в Windows). |
-| `name` | `fn name(&self) -> Text` | Возвращает каноническое имя POSIX (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Также используется в `Display` и `Debug`. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | Возвращает `false` для `Signal.Kill` и `Signal.Stop`, и `true` для всех остальных вариантов. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Возвращает сырой номер сигнала целевой платформы (`-1` для неподдерживаемых сигналов в Windows). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Преобразует платформенный номер сигнала в `Signal` или `Maybe.None`, если не распознан (`0`, `2` и `6` отображаются в `Int`, `Term` и `Abort` в Windows). |
+| `name` | `pure fn name(&self) -> Text` | Возвращает каноническое имя POSIX (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Также используется в `Display` и `Debug`. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | Возвращает `false` для `Signal.Kill` и `Signal.Stop`, и `true` для всех остальных вариантов. |
 
 ---
 
@@ -258,7 +258,7 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 Поскольку `raise_signal` может вернуться до того, как фоновый обработчик
 сигналов запустит колбэк `on_signal`, сообщайте о завершении из обработчика в
 основной цикл через `SignalFlag` (построенный на `AtomicBool` с упорядочиванием
-`Acquire`/`Release`/`AcqRel`):
+`Acquire`/`Release`/`AcqRel`; реализует `Debug` и `Display`):
 
 | Метод | Сигнатура | Упорядочивание и поведение |
 |---|---|---|

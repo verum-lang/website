@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı birim testleri core.cli.error içindeki ExitCode, 
 slug: "/tr/docs/stdlib/cli"
 locale: "tr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — bildirimsel CLI çerçevesi {#core-cli-declarative-cli-framework}
@@ -208,7 +208,7 @@ Bir işleyici içinde `HandlerContext` şunları sağlar:
 
 | Yöntem | İmza | Davranış |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Yakalanan bayrak kaydını ödünç alır (`CapturedFlag` alanları `values` ve `occurrences`, `public(in core.cli)` kapsamındadır; `core.cli` dışında `switch_set` / `flag_value` kullanın) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Yakalanan bayrak kaydını ödünç alır (`CapturedFlag`, `values(&self) -> &List<Text>` ve `occurrences(&self) -> Int` sunar; `CapturedArg`, `values(&self) -> &List<Text>` sunar) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `occurrences > 0` olduğunda `true` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | `long` için yakalanan ilk değer |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Konumsal `name` argümanı için yakalanan ilk değer |
@@ -295,7 +295,7 @@ seçenekleri ayrıştırır:
 - Uzun seçenekler: `--flag value`, `--flag=value` (yalnızca ilk `=` adı ve değeri ayırır; bu yüzden `--mode=λ=x` -> `λ=x` ve `--mode=` -> `""` verir) ve `.negatable()` ile işaretlenmiş bayraklar için `--no-flag`.
 - Kısa seçenekler: `-f value`, `-fvalue` (bitişik değer) ve paketlenmiş anahtarlar `-abc` (her biri `Exactly(0)` argüman sayısına sahip).
 - Yerleşik kısa devreler: `--help` / `-h` (`disable_help_flag` değilse) ve `--version` / `-V` (`disable_version_flag` değilse).
-- Gözcüler (sentinels): `--` seçenek ayrıştırmayı sonlandırır (sonraki belirteçler `public(in core.cli)` kapsamındaki `ParseOutcome.trailing` içinde dahili olarak yakalanır), yalın `-` konumsal olarak değerlendirilir ve `allow_negative_numbers` etkinleştirildiğinde `-1` konumsal olarak değerlendirilir.
+- Gözcüler (sentinels): `--` seçenek ayrıştırmayı sonlandırır (sonraki belirteçler `ParseOutcome` içinde yakalanır ve `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool` ve `version_requested(&self) -> Bool` ile birlikte `trailing(&self) -> &List<Text>` üzerinden okunabilir), yalın `-` konumsal olarak değerlendirilir ve `allow_negative_numbers` etkinleştirildiğinde `-1` konumsal olarak değerlendirilir.
 
 ### Birleştirici yüzeyi {#combinator-surface}
 
@@ -481,8 +481,8 @@ dönüştürür:
 
 | Öğe | İmza / Varyantlar | Amaç |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(özel alanlar: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Oturum yapılandırması (varsayılan istem `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Oturum içi geçmiş arabelleği |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)` ile alıcılar `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Oturum yapılandırması (varsayılanlar: istem `"<app_name>> "`, `1000` sınırıyla geçmiş etkin, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Oturum içi geçmiş arabelleği |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Ham bir girdi satırının sınıflandırılması |
 | `classify` | `fn(line: &Text) -> LineAction` | `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` komutlarını tanır veya belirteçlere ayrılmış argv iletir |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | `"..."` çift tırnaklı aralıkları koruyarak boşluk belirteçlerine ayırır |
@@ -521,9 +521,10 @@ tüm alt komutları bildirim sırasıyla gezerek şunları denetler:
 - Her `ArgGroup` üyesinin var olan bir uzun bayrağı adlandırması.
 - Hiçbir zorunlu bayrağın başka bir zorunlu bayrakla doğrudan `conflicts_with` ilişkisine girmemesi.
 
-Türler: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`,
-`where_`, `message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`,
-`to_text()`).
+Türler: `Severity` (`Error`, `Warning`, `Info`), `Finding` (alıcılar
+`severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`,
+`message(&self) -> &Text`), `VerificationReport` (`empty()`,
+`findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Önermesel SAT çözücüsü (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

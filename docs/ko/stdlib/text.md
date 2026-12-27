@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal은 트리에서 가장 취약한 모듈입니다. 정수 수신자(receiver)에 대한 부정(negation) 연산이 디스패치되지 않으며, 그 하위 실패 사례들은 모두 이 문제에서 비롯됩니다. bigint는 완료되었습니다."
 locale: "ko"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/ko/docs/stdlib/text"
 ---
 
@@ -409,7 +409,9 @@ s.encode_utf16() -> List<Int>
 
 `FromStr`은 `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
 `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
-`Bool` 및 `Text` 자체에 대해 구현되어 있습니다.
+`Bool` 및 `Text` 자체에 대해 구현되어 있습니다(`Int64`/`ISize`, `USize`, `Float64`는
+각각 프로토콜 일관성(protocol-coherence) 별칭 `Int`, `UInt64`, `Float`를 통해
+`FromStr`을 상속받습니다).
 
 ### 구축 (점진적 생성) {#building-incremental}
 
@@ -519,9 +521,9 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // 기타 (Other)
 ```
 
-그룹 술어: `is_letter()`, `is_mark()`, `is_number()`,
-`is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
-`Debug`를 구현합니다.
+그룹 술어(`public pure fn`): `is_letter()`, `is_mark()`,
+`is_number()`, `is_punctuation()`, `is_symbol()`, `is_separator()`,
+`is_other()`. `Debug`를 구현합니다.
 
 ### `CharPattern` — 문자 술어 프로토콜 {#charpattern-character-predicate-protocol}
 

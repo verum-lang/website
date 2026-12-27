@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Реалізації чистою мовою Verum у підмодулях checksum, fast, crypto та legacy. Набори тестів для окремих алгоритмів залишаються неверифікованими в реєстрі відповідності; перевірки за відомими відповідями в інтерпретаторі охоплюють SHA-256."
 locale: "uk"
 canonicalId: "stdlib/hash"
-canonicalSha256: "8944bf272d5d18bb"
+canonicalSha256: "d2a438ea42b5c390"
 slug: "/uk/docs/stdlib/hash"
 ---
 
@@ -159,8 +159,8 @@ let streamed: UInt64 = hasher.finalize();
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
 public type Murmur3Hash128 is {
-    high: UInt64,
-    low: UInt64,
+    public high: UInt64,
+    public low: UInt64,
 };
 
 let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
@@ -291,11 +291,12 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 | Модуль | Константи | Потокові методи | Однокрокові / допоміжні |
 |---|---|---|---|
 | `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, вільна функція `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, вільна функція `digest(&[Byte])` |
 | `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, вільна функція `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
-`Sha384` безпосередньо використовує `core.hash.crypto.sha512.compress_block` із
-початковими значеннями FIPS 180-4 §5.3.4 і обрізає вихід до 48 байтів.
+`Sha384` повторно використовує внутрішні допоміжні функції `compress_words_buf`
+і `compress_words_slice` із `core.hash.crypto.sha512` з початковими значеннями
+FIPS 180-4 §5.3.4 та обрізає вихід до 48 байтів.
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};

@@ -7,7 +7,7 @@ status_detail: "인터프리터 단위 테스트는 core.cli.error의 ExitCode, 
 slug: "/ko/docs/stdlib/cli"
 locale: "ko"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — 선언형 CLI 프레임워크 {#core-cli-declarative-cli-framework}
@@ -179,7 +179,7 @@ CLI 프로그램은 `CommandSpec` 노드의 트리입니다. 각 명령은 위�
 
 | 메서드 | 시그니처 | 동작 |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 캡처된 플래그 레코드를 대여(`CapturedFlag` 필드 `values`와 `occurrences`는 `public(in core.cli)` 범위로 제한됨; `core.cli` 외부에서는 `switch_set` / `flag_value` 사용) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | 캡처된 플래그 레코드를 대여(`CapturedFlag`는 `values(&self) -> &List<Text>`와 `occurrences(&self) -> Int`를 노출; `CapturedArg`는 `values(&self) -> &List<Text>`를 노출) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `occurrences > 0`일 때 `true` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | `long`에 대해 첫 번째로 캡처된 값 |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | 위치 인자 `name`에 대해 첫 번째로 캡처된 값 |
@@ -263,7 +263,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - 긴 옵션: `--flag value`, `--flag=value` (첫 번째 `=`만 이름과 값을 구분하므로 `--mode=λ=x`는 `λ=x`, `--mode=`는 `""`를 산출), `.negatable()`로 표시된 플래그에 대한 `--no-flag`.
 - 짧은 옵션: `-f value`, `-fvalue` (붙여 쓴 값), 그리고 묶음 스위치 `-abc` (각각 `Exactly(0)` 인자 수).
 - 내장 단락 처리: `--help` / `-h` (`disable_help_flag`가 설정되지 않은 경우) 및 `--version` / `-V` (`disable_version_flag`가 설정되지 않은 경우).
-- 구분자(sentinel): `--`는 옵션 파싱을 종료하고(이후 토큰은 `public(in core.cli)` 범위의 `ParseOutcome.trailing`에 내부적으로 캡처됨), 단독 `-`는 위치 인자로 취급하며, `allow_negative_numbers`가 활성화되면 `-1`도 위치 인자로 취급합니다.
+- 구분자(sentinel): `--`는 옵션 파싱을 종료하고(이후 토큰은 `ParseOutcome`에 캡처되어 `trailing(&self) -> &List<Text>`로 읽을 수 있으며, `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool`, `version_requested(&self) -> Bool`도 함께 제공됨), 단독 `-`는 위치 인자로 취급하며, `allow_negative_numbers`가 활성화되면 `-1`도 위치 인자로 취급합니다.
 
 ### 콤비네이터 표면 {#combinator-surface}
 
@@ -406,8 +406,8 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 항목 | 시그니처 / 배리언트 | 목적 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(비공개 필드: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | 세션 구성(기본 프롬프트 `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | 세션 내 이력 버퍼 |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)` 및 게터 `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | 세션 구성(기본값: 프롬프트 `"<app_name>> "`, 이력 활성화 및 상한 `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | 세션 내 이력 버퍼 |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | 원시 입력 줄의 분류 |
 | `classify` | `fn(line: &Text) -> LineAction` | `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`를 인식하거나 토큰화된 argv를 전달 |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | `"..."` 큰따옴표 구간을 유지하면서 공백 토큰을 분리 |
@@ -439,7 +439,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - 모든 `ArgGroup` 멤버가 기존 긴 플래그를 가리킴.
 - 필수 플래그가 다른 필수 플래그와 직접 `conflicts_with` 관계가 아님.
 
-타입: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`, `message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`, `to_text()`).
+타입: `Severity` (`Error`, `Warning`, `Info`), `Finding` (게터 `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### 명제 SAT 솔버 (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

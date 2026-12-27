@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anneau 1.5 (byte-primitive). Implémentations en Verum pur d'AES-GCM et de ChaCha20-Poly1305. Les suites restent non vérifiées dans l'inventaire de conformité ; les tests à réponses connues sous l'interpréteur réussissent tandis que l'AOT natif partage les limitations d'abaissement des champs de tableaux d'octets compactés."
 locale: "fr"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/fr/docs/stdlib/security/aead"
 ---
 
@@ -110,8 +110,9 @@ chiffrement. Toujours un AEAD.
 ```
 
 Les deux AEAD exposent le même contrat `encrypt(iv, aad, plaintext, &mut ct,
-&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_, AeadError>`, et
-ne diffèrent que par leur fonctionnement interne.
+&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)`, en renvoyant
+`Result<(), GcmError>` pour AES-GCM et `Result<(), AeadError>` pour
+ChaCha20-Poly1305.
 
 ## Quel AEAD choisir ? {#which-aead-should-i-use}
 
@@ -181,7 +182,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -359,7 +361,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -499,8 +502,7 @@ procède.
 - **AES-GCM** : max `2^36 - 32 = ~64 Gio` par message. La limite provient du
   compteur 32 bits + taille de bloc de 128 bits. Effectuez une rotation des
   clés avant d’approcher cette limite.
-- **ChaCha20-Poly1305** : max `2^38 = ~256 Gio` par message. Même raison
-  (compteur 32 bits × bloc de 64 octets).
+- **ChaCha20-Poly1305** : max `2^38 - 64 = 274_877_906_880` octets (~256 Gio) par message (`(2^32 - 1) × 64`, car le compteur `0` dérive la clé Poly1305 à usage unique).
 
 En pratique, TLS 1.3 effectue la rotation des clés *bien* en deçà de ces
 limites (tous les 2^24 ≈ 16 M d’enregistrements).

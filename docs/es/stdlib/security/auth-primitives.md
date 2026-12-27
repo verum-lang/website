@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). core-tests/security/jwt cuenta con cobertura de regresión en el intérprete (regression-only); cose, otp, password_hash, token, hpke y merkle siguen sin verificarse en el inventario de conformidad."
 locale: "es"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "d9324a78f299f5b9"
+canonicalSha256: "6dcc7fbd9262b1fe"
 slug: "/es/docs/stdlib/security/auth-primitives"
 ---
 
@@ -74,7 +74,9 @@ fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, Jwt
 
 ### Verificar {#verify}
 
-`VerifyOptions` mantiene sus campos privados; constrúyelo con
+`VerifyOptions` expone públicamente sus cinco campos de configuración
+(`allowed_algorithms`, `expected_iss`, `expected_aud`, `now_unix`,
+`clock_skew_sec`) junto con constructores ergonómicos: constrúyelo con
 `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` —
 pasando los segundos de la época Unix como `Int` — y encadena `.with_iss(...)` y
 `.with_aud(...)` según sea necesario:
@@ -105,10 +107,13 @@ verificados mediante `parsed.claims()`. Los tokens que superan `MAX_JWT_TOKEN_BY
 | `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
 | `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-`JwtAlgorithm` también enumera variantes JOSE (`RS256`..`ES512`, `None`)
-para la inspección de encabezados OIDC; `sign_compact` / `verify_compact` rechazan
-`None` (`JwtError.AlgNone`) y las variantes RSA/ECDSA no implementadas
-(`JwtError.WrongKeyKind`).
+`JwtAlgorithm` también declara variantes JOSE (`RS256`..`ES512`, `None`);
+actualmente `parse_header` (utilizado tanto por `verify_compact` como por
+`decode_header_only`) reconoce `"HS256"`, `"HS384"`, `"HS512"`,
+`"EdDSA"` y `"none"` (rechazando `"none"` con `JwtError.AlgNone`
+y los encabezados `"RS256"`..`"ES512"` no reconocidos con
+`JwtError.AlgorithmMismatch`), mientras que `sign_compact` rechaza `None` y
+las variantes RSA/ECDSA no implementadas con `JwtError.WrongKeyKind`.
 
 ### Postura de seguridad {#security-posture}
 
@@ -140,6 +145,8 @@ ID de clave opcional con `.with_kid(kid_bytes)`.
 ### Sign1 (un solo firmante) {#sign1-single-signer}
 
 ```verum
+mount core.security.ecc.ed25519.{Ed25519Seed, Ed25519PublicKey};
+
 fn roundtrip_sign1(
     sk: Ed25519Seed,
     pk: Ed25519PublicKey,
@@ -308,14 +315,15 @@ fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> 
 | Cota | Límite | Acción fuera de rango |
 | ----- | ----- | -------------------- |
 | Mínimo de iteraciones | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
-| Máximo de iteraciones | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| Máximo de iteraciones | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` (aplicado durante `verify` de PHC; `pbkdf2_hmac_sha256` asigna la infracción del límite máximo durante `hash` a `EncodingError`) |
 | Bytes de sal | `>= 8` (predeterminado `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
 | Bytes de salida | `>= 16` (predeterminado `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
 `Argon2idHasher` y `Pbkdf2Sha256Hasher` nunca degradan ni cambian de algoritmo
-silenciosamente: verificar una cadena `$pbkdf2-sha256$...` con
-`Argon2idHasher` (o viceversa) devuelve
-`PasswordHashError.UnsupportedBackend`.
+silenciosamente: una cadena PHC con un identificador de algoritmo diferente
+devuelve `PasswordHashError.UnsupportedBackend` cuando coinciden los recuentos
+de segmentos, o `PasswordHashError.MalformedHash` cuando el recuento de
+segmentos `$` difiere (`6` segmentos para Argon2id frente a `5` segmentos para PBKDF2-SHA256).
 
 ## `token` — tokens de sesión / CSRF / verificación numérica {#token-session-csrf-numeric-verification-tokens}
 

@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử tuân thủ trên trình thông dịch bao ph�
 slug: "/vi/docs/stdlib/shell"
 locale: "vi"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — viết script shell định kiểu {#core-shell-typed-shell-scripting}
@@ -299,7 +299,7 @@ Các lựa chọn thay thế thuần túy chạy nội tiến trình cho việc 
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Thay thế theo nghĩa đen trên từng dòng |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Trích xuất trường đánh chỉ mục từ 0 theo khoảng trắng hoặc dấu phân tách tường minh (`""` nếu thiếu) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Sắp xếp từ điển và loại bỏ trùng lặp liên tiếp |
-| `wc` / `Counts` | `(&Text) -> Counts` *(các trường riêng tư `lines`, `words`, `bytes`)* | Đếm số dòng, số từ và số byte |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; triển khai `Clone`, `PartialEq`, `Eq`, `Debug`) | Đếm số dòng, số từ và số byte |
 | `column_format` | `(&List<List<Text>>) -> Text` | Trình định dạng bảng tự động tính độ rộng và đệm dấu cách |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Các lớp bọc bộ chuyển đổi tương thích với đường ống |
 
@@ -484,7 +484,7 @@ Gọi `background(command)` hoặc `background_with_grace(command, grace)` bên 
 | `PortNumber` | `parse(n)` — số nguyên trong `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — tên máy chủ RFC-1123, ≤ 253 ký tự | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 ký tự chữ thường/chữ số/dấu chấm/dấu gạch ngang, không chứa `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — kết hợp `KubeName`, `SemVerRef`, `KubeNamespace`, đường dẫn `.yaml`/`.yml`, và `timeout: PortNumber` | Các trường riêng tư |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — kết hợp `KubeName`, `SemVerRef`, `KubeNamespace`, đường dẫn `.yaml`/`.yml`, và `timeout: PortNumber` | Các trường công khai (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## Hàm trợ giúp script (`core.shell.script`) {#script}
 

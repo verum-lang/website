@@ -7,7 +7,7 @@ status_detail: "解释器一致性测试覆盖了 core-tests/shell/escape（comp
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | 逐行字面量替换 |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 按空白或显式分隔符提取从 0 开始的第 `n` 个字段（缺失时返回 `""`） |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | 字典序排序与相邻去重 |
-| `wc` / `Counts` | `(&Text) -> Counts` *(私有字段 `lines`、`words`、`bytes`)* | 行数、单词数与字节数统计 |
+| `wc` / `Counts` | `(&Text) -> Counts`（`public lines`、`public words`、`public bytes`；实现了 `Clone`、`PartialEq`、`Eq`、`Debug`） | 行数、单词数与字节数统计 |
 | `column_format` | `(&List<List<Text>>) -> Text` | 自动计算列宽并填充空格的表格格式化器 |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | 兼容管道的变换器包装器 |
 
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` —— 范围在 `1..=65535` 的整数 | `as_int()` |
 | `HostName` | `parse(s)` —— RFC-1123 主机名，≤ 253 字符 | `as_text()` |
 | `S3Bucket` | `parse(s)` —— 3–63 个小写字母/数字/点/连字符，不含 `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` —— 组合 `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` 路径与 `timeout: PortNumber` | 私有字段 |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` —— 组合 `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` 路径与 `timeout: PortNumber` | 公开字段（`service_name`、`version`、`namespace`、`manifest`、`timeout`） |
 
 ## 脚本辅助函数（`core.shell.script`） {#script}
 

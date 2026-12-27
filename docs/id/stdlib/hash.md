@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Implementasi murni-Verum di submodul checksum, fast, crypto, dan legacy. Rangkaian algoritma individual tetap berstatus unverified dalam inventaris kesesuaian; pemeriksaan known-answer interpreter mencakup SHA-256."
 locale: "id"
 canonicalId: "stdlib/hash"
-canonicalSha256: "8944bf272d5d18bb"
+canonicalSha256: "d2a438ea42b5c390"
 slug: "/id/docs/stdlib/hash"
 ---
 
@@ -161,8 +161,8 @@ partisi Apache Spark.
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
 public type Murmur3Hash128 is {
-    high: UInt64,
-    low: UInt64,
+    public high: UInt64,
+    public low: UInt64,
 };
 
 let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
@@ -294,12 +294,12 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 | Modul | Konstanta | Metode streaming | Sekali panggil / pembantu |
 |---|---|---|---|
 | `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, `digest(&[Byte])` bebas |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, `digest(&[Byte])` bebas |
 | `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, `digest(&[Byte])` bebas, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
-`Sha384` menggunakan ulang `core.hash.crypto.sha512.compress_block` secara
-langsung dengan nilai awal FIPS 180-4 §5.3.4 dan memotong keluarannya menjadi
-48 byte.
+`Sha384` menggunakan ulang pembantu internal `compress_words_buf` dan
+`compress_words_slice` milik `core.hash.crypto.sha512` dengan nilai awal
+FIPS 180-4 §5.3.4 dan memotong keluarannya menjadi 48 byte.
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};

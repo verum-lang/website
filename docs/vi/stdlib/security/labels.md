@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). core-tests/security/labels cung cấp mức bao phủ hồi quy trên trình thông dịch cho các biến thể Label, khởi tạo Labeled, thứ tự flows_to và join."
 locale: "vi"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3f0c48aed5792b76"
+canonicalSha256: "7d5f888b927b800d"
 slug: "/vi/docs/stdlib/security/labels"
 ---
 
@@ -61,6 +61,7 @@ public type Label is
     | Custom { public name: Text };
 ```
 
+`Label` cài đặt `PartialEq`, `Eq`, `Clone`, `Display` và `Debug`.
 `flows_to(lo, hi)` trả về một `Bool` theo thứ tự chuẩn tắc sau:
 
 ```text
@@ -128,9 +129,9 @@ một giá trị trả về: `flows_to` vẫn từ chối một luồng từ nh�
 
 Hãy dùng `Label` và `flows_to` cho các quyết định phân loại tường minh tại nơi
 ứng dụng của bạn có sẵn các thẻ liên quan. Kiểm tra kết quả trước thao tác mà
-bạn muốn thực thi chính sách. Vì lớp bọc không có API kiểm tra công khai, nó
-không cung cấp một bộ chuyển đổi ghi nhật ký hay tuần tự hóa có kiểm tra tổng
-quát qua giao diện công khai của mình.
+bạn muốn thực thi chính sách; mô-đun không đi kèm các bộ chuyển đổi ghi nhật ký
+hay tuần tự hóa có kiểm tra dựng sẵn, vì vậy việc thực thi chính sách vẫn
+được giữ tường minh tại điểm gọi.
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};

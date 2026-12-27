@@ -7,7 +7,7 @@ status_detail: "Модульні тести інтерпретатора пок�
 slug: "/uk/docs/stdlib/cli"
 locale: "uk"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — декларативний фреймворк CLI {#core-cli-declarative-cli-framework}
@@ -200,7 +200,7 @@ CLI-програма — це дерево вузлів `CommandSpec`. Кожн�
 
 | Метод | Сигнатура | Поведінка |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Позичає захоплений запис прапорця (поля `values` і `occurrences` типу `CapturedFlag` мають область видимості `public(in core.cli)`; поза `core.cli` використовуйте `switch_set` / `flag_value`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Позичає захоплений запис прапорця (`CapturedFlag` надає `values(&self) -> &List<Text>` і `occurrences(&self) -> Int`; `CapturedArg` надає `values(&self) -> &List<Text>`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true`, коли `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Перше захоплене значення для `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Перше захоплене значення для позиційного аргументу `name` |
@@ -283,7 +283,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Довгі опції: `--flag value`, `--flag=value` (лише перший символ `=` розділяє ім'я та значення, тож `--mode=λ=x` дає `λ=x`, а `--mode=` дає `""`), і `--no-flag` для прапорців із `.negatable()`.
 - Короткі опції: `-f value`, `-fvalue` (прикріплене значення) та згруповані перемикачі `-abc` (кожен з арністю `Exactly(0)`).
 - Вбудовані короткі замикання: `--help` / `-h` (якщо не задано `disable_help_flag`) та `--version` / `-V` (якщо не задано `disable_version_flag`).
-- Маркери: `--` завершує розбір опцій (наступні токени внутрішньо фіксуються в `ParseOutcome.trailing` з областю видимості `public(in core.cli)`), одинокий `-` трактується як позиційний аргумент, а `-1` трактується як позиційний аргумент, коли увімкнено `allow_negative_numbers`.
+- Маркери: `--` завершує розбір опцій (наступні токени фіксуються в `ParseOutcome` і доступні через `trailing(&self) -> &List<Text>` поряд із `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool` та `version_requested(&self) -> Bool`), одинокий `-` трактується як позиційний аргумент, а `-1` трактується як позиційний аргумент, коли увімкнено `allow_negative_numbers`.
 
 ### Інтерфейс комбінаторів {#combinator-surface}
 
@@ -426,8 +426,8 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Елемент | Сигнатура / Варіанти | Призначення |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(приватні поля: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Конфігурація сеансу (типове запрошення `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Буфер історії в межах сеансу |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, а також геттери `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Конфігурація сеансу (типово: запрошення `"<app_name>> "`, історія увімкнена з обмеженням `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Буфер історії в межах сеансу |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Класифікація сирого вхідного рядка |
 | `classify` | `fn(line: &Text) -> LineAction` | Розпізнає `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` або передає далі токенізований `argv` |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | Розбиває за пробілами, зберігаючи фрагменти у подвійних лапках `"..."` |
@@ -459,7 +459,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - Що кожен учасник `ArgGroup` посилається на наявний довгий прапорець.
 - Що жоден обов'язковий прапорець не має прямого `conflicts_with` з іншим обов'язковим прапорцем.
 
-Типи: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`, `message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`, `to_text()`).
+Типи: `Severity` (`Error`, `Warning`, `Info`), `Finding` (геттери `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Пропозиційний SAT-розв'язувач (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

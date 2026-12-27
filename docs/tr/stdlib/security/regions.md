@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Halka 5 (alan). core-tests/security/regions uyumluluk envanterinde doğrulanmamış durumdadır; çalışma zamanı nesilsel arenaları core.mem.arena içinde yer alır."
 locale: "tr"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "25e8b737b05c1dbe"
+canonicalSha256: "41ebbb2d6f1414c3"
 slug: "/tr/docs/stdlib/security/regions"
 ---
 
@@ -74,10 +74,8 @@ analiz kodunuz tarafından yapılan açık kütüphane çağrılarıdır.
 ## API {#api}
 
 Dört kayıt türünün tamamı (`Lifetime`, `LifetimeSet`, `LifetimeEnv` ve
-`LifetimeType`) alanlarını `core.security.regions` içinde özel tutar.
-Dış kod bunları yalnızca aşağıda dışa aktarılan işlevler aracılığıyla oluşturur
-ve işler, kaçış sonuçlarını ise `EscapeVerdict` üzerinde örüntü eşleme yaparak
-inceler.
+`LifetimeType`) ile `EscapeVerdict.Escape`, alanlarını aşağıdaki kurucu ve
+küme işlemi yardımcılarının yanında `public` olarak açar.
 
 ### Yaşam süreleri ve bölge kümeleri {#lifetimes-and-region-sets}
 
@@ -90,15 +88,15 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// Soyut bir bölge — adlandırılmış bir yaşam süresi (`name` alanı özeldir).
-public type Lifetime is { name: Text };
+/// Soyut bir bölge — adlandırılmış bir yaşam süresi.
+public type Lifetime is { public name: Text };
 
 /// Adından bir yaşam süresi oluşturur.
 public fn region(name: Text) -> Lifetime;
 
-/// Bir List<Lifetime> ile desteklenen bölge kümesi (`regions` alanı özeldir).
-/// Birleşim ve env-push ekleme sırasını korur ve ada göre tekilleştirir.
-public type LifetimeSet is { regions: List<Lifetime> };
+/// Bir List<Lifetime> ile desteklenen bölge kümesi.
+/// `region_set_union` ve `region_env_push` ekleme sırasını korur ve ada göre tekilleştirir.
+public type LifetimeSet is { public regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
 public fn region_set_empty() -> LifetimeSet;
@@ -111,7 +109,7 @@ public fn region_set_is_subset_of(a: LifetimeSet, b: LifetimeSet) -> Bool;
 ### Yaşam süresi ortamları — "şu anda hangi bölgeler kapsamda" {#lifetime-environments-which-regions-are-in-scope-right-now}
 
 ```verum
-public type LifetimeEnv is { in_scope: LifetimeSet };
+public type LifetimeEnv is { public in_scope: LifetimeSet };
 
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
@@ -127,8 +125,8 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 /// `payload` yazdırılabilir bir gösterimdir ("List<Int>", "Tree"),
 /// modelin analiz edilen tür sisteminden bağımsız kalması için Text olarak tutulur.
 public type LifetimeType is {
-    payload: Text,
-    regions: LifetimeSet,
+    public payload: Text,
+    public regions: LifetimeSet,
 };
 
 public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
@@ -139,7 +137,7 @@ public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
 ```verum
 public type EscapeVerdict is
     | Ok
-    | Escape { region: Lifetime, returned_type: Text };
+    | Escape { public region: Lifetime, public returned_type: Text };
 
 /// Türün bağımlı olduğu her bölge çağıranın ortamında bulunuyorsa Ok döndürür.
 /// Escape, sorunlu bölgeyi ve onu kapsam dışına taşıyacak türü bildirir.

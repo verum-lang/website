@@ -7,7 +7,7 @@ status_detail: "Interpreter-Konformitätstests decken core-tests/shell/escape (c
 slug: "/de/docs/stdlib/shell"
 locale: "de"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — Typisiertes Shell-Scripting {#core-shell-typed-shell-scripting}
@@ -385,7 +385,7 @@ Prozessinterne, reine Alternativen zum Spawnen von `grep`, `sed`, `awk`,
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Zeilenweise literale Ersetzung |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 0-indizierte Feldextraktion nach Whitespace oder explizitem Trennzeichen (`""` falls fehlend) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Lexikografische Sortierung und Deduplizierung aufeinanderfolgender Duplikate |
-| `wc` / `Counts` | `(&Text) -> Counts` *(private Felder `lines`, `words`, `bytes`)* | Zeilen-, Wort- und Byte-Zähler |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; implementiert `Clone`, `PartialEq`, `Eq`, `Debug`) | Zeilen-, Wort- und Byte-Zähler |
 | `column_format` | `(&List<List<Text>>) -> Text` | Tabellarischer Formatierer mit automatischer Breite und Leerzeichenauffüllung |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Pipeline-kompatible Transducer-Wrapper |
 
@@ -609,7 +609,7 @@ Eingaben mit `ShellError.SpawnFailed` abweisen:
 | `PortNumber` | `parse(n)` — Ganzzahl in `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123-Hostname, ≤ 253 Zeichen | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 Kleinbuchstaben/Ziffern/Punkte/Bindestriche, kein `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — kombiniert `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml`-Pfad und `timeout: PortNumber` | Private Felder |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — kombiniert `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml`-Pfad und `timeout: PortNumber` | Öffentliche Felder (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## Skript-Helfer (`core.shell.script`) {#script}
 

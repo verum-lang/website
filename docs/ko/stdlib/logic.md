@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear는 인터프리터에서 stable 상태이며, core-tests/logic/kripke 및 core-tests/logic/separation은 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/logic"
-canonicalSha256: "6845da278e43bd0c"
+canonicalSha256: "db27716d284249c8"
 slug: "/ko/docs/stdlib/logic"
 ---
 
@@ -32,7 +32,7 @@ Verum의 메타이론으로 사용되는 세 가지 논리 체계에 대한 항 
 |---|---|---|
 | `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | 상태 의존적 속성, 권한(capability) 접근 가능성, 양상 프레임 공리 |
 | `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, 선형 부정) | 자원 소비, `affine`/`linear` 추론, 세션 타입 |
-| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | 서로소 힙 풋프린트, 포인터 소유권, 상태 기반 검증 |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`), `HoareTriple`, `Capability` | 서로소 힙 풋프린트, 포인터 소유권, 상태 기반 검증 |
 
 ## 빠른 시작 {#quick-start}
 
@@ -60,9 +60,9 @@ fn main() {
 ### 프레임 {#frames}
 
 ```verum
-public type World       is { id: Text };
-public type KripkeEdge  is { from: World, to: World };
-public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
+public type World       is { public id: Text };
+public type KripkeEdge  is { public from: World, public to: World };
+public type KripkeFrame is { public worlds: List<World>, public edges: List<KripkeEdge> };
 
 // 스마트 생성자
 public fn world(id: Text) -> World;
@@ -71,13 +71,13 @@ public fn frame(worlds: List<World>, edges: List<KripkeEdge>) -> KripkeFrame;
 public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
-**Kripke 프레임**은 세계들의 집합과 이항 접근 가능성 관계로 이루어집니다. 양상 논리식은 **특정 세계에서** 평가됩니다. 또한 이 모듈은 Kripke 간선을 `core.collections.graph.Edge<World, ()>`로 투영하는 그래프 뷰 변환 도우미(`kripke_edge_to_graph`, `kripke_edges_as_graph`, `kripke_out_edges`)를 제공합니다.
+**Kripke 프레임**은 세계들의 집합과 이항 접근 가능성 관계로 이루어집니다. `World`, `KripkeEdge` 및 `KripkeFrame`은 모두 `Clone`을 구현합니다. 양상 논리식은 **특정 세계에서** 평가됩니다. 또한 이 모듈은 Kripke 간선을 `core.collections.graph.Edge<World, ()>`로 투영하는 그래프 뷰 변환 도우미(`kripke_edge_to_graph`, `kripke_edges_as_graph`, `kripke_out_edges`)를 제공합니다.
 
 ### 평가(Valuation) {#valuations}
 
 ```verum
-public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
-public type Valuation  is { facts: List<WorldFact> };
+public type WorldFact  is { public world_id: Text, public atom: Text, public truth: Bool };
+public type Valuation  is { public facts: List<WorldFact> };
 
 public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
@@ -92,13 +92,13 @@ public fn lookup(v: &Valuation, w: &World, atom: &Text) -> Bool;
 public type ModalForm is
     | True
     | False
-    | Atom    { name: Text }                               // 명제 원자 p
-    | Not     { inner: Heap<ModalForm> }                   // ¬φ
-    | And     { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Or      { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Implies { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Box     { inner: Heap<ModalForm> }                   // □φ — 필연성
-    | Diamond { inner: Heap<ModalForm> };                  // ◇φ — 가능성
+    | Atom    { public name: Text }                               // 명제 원자 p
+    | Not     { public inner: Heap<ModalForm> }                   // ¬φ
+    | And     { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Or      { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Implies { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Box     { public inner: Heap<ModalForm> }                   // □φ — 필연성
+    | Diamond { public inner: Heap<ModalForm> };                  // ◇φ — 가능성
 
 // 스마트 생성자 — 자식 노드를 Heap<ModalForm>으로 감쌉니다
 public fn modal_atom(name: Text) -> ModalForm;
@@ -305,16 +305,16 @@ public fn is_s5(f: KripkeFrame) -> Bool;           // T + 4 + B
 ```verum
 public type HeapPredicate is
     | Emp
-    | PointsTo { addr: Text, value: Text }
-    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | Pure { prop: Text }
-    | Named { name: Text, args: Text };
+    | PointsTo { public addr: Text, public value: Text }
+    | Sep { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | And { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | Pure { public prop: Text }
+    | Named { public name: Text, public args: Text };
 
 public type HoareTriple is {
-    pre: HeapPredicate,
-    command: Text,
-    post: HeapPredicate,
+    public pre: HeapPredicate,
+    public command: Text,
+    public post: HeapPredicate,
 };
 
 public type Capability is

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кільце 5 (domain). core-tests/security/permission залишається неперевіреним в інвентаризації відповідності; обмеження повноважень на рівні значень і анотації класифікації компілятора працюють як окремі механізми."
 locale: "uk"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/uk/docs/stdlib/security/capabilities"
 ---
 
@@ -138,6 +138,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` зберігає свої поля `scope`, `target_id` та `policy` приватними; викликачі форматують відмови через `.message(self) -> Text`.
+
 | Тип | Метод | Сигнатура | Поведінка |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` для `Allow`, `false` для `Deny` |
@@ -191,14 +193,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` зберігає свої п’ять полів-лічильників приватними; зовнішні викликачі перевіряють їх через `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()` або сирий `permission_stats_read_wire(0..=4)`:
+
 | Елемент | Сигнатура | Примітки |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Зчитує `total`, `last_entry_hits`, `map_hits`, `policy_invocations` і `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Знімає зліпок п’яти лічильників маршрутизатора (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) у непрозорий `PermissionStats` |
 | `permission_clear_stats` | `fn()` | Скидає всі п’ять лічильників до нуля, зберігаючи кеш рішень `(scope, target_id)` |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Повертає `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Частка влучень у кеш у базисних пунктах (`0..=10000`; повертає `0`, коли `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true`, коли `policy_invocations > 0` або `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | `@intrinsic` дротові помічники | Низькорівневий селектор лічильників (`0..=4`; поза межами повертає `0`) та скидання |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Низькорівневий `@intrinsic` селектор лічильників (`0..=4`; поза межами повертає `0`) та скидання |
 
 ### Семантика та підводні камені {#semantics-and-pitfalls}
 

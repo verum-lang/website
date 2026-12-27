@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal là mô-đun yếu nhất trong cây mã nguồn — phép phủ định dấu trên một receiver kiểu số nguyên không điều phối (dispatch) được, và các lỗi phía sau đều bắt nguồn từ đó. bigint đã hoàn chỉnh."
 locale: "vi"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/vi/docs/stdlib/text"
 ---
 
@@ -411,7 +411,9 @@ vượt quá ngưỡng tràn sẽ làm tròn thành vô cực có dấu.
 
 `FromStr` được triển khai cho `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
 `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
-`Bool`, và chính `Text`.
+`Bool`, và chính `Text` (`Int64`/`ISize`, `USize`, và `Float64`
+kế thừa `FromStr` thông qua các bí danh nhất quán giao thức `Int`,
+`UInt64`, và `Float`).
 
 ### Xây dựng (gia tăng) {#building-incremental}
 
@@ -522,9 +524,9 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // Khác (Other)
 ```
 
-Các vị từ theo nhóm: `is_letter()`, `is_mark()`, `is_number()`,
-`is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
-Triển khai `Debug`.
+Các vị từ theo nhóm (`public pure fn`): `is_letter()`, `is_mark()`,
+`is_number()`, `is_punctuation()`, `is_symbol()`, `is_separator()`,
+`is_other()`. Triển khai `Debug`.
 
 ### `CharPattern` — giao thức vị từ ký tự {#charpattern-character-predicate-protocol}
 

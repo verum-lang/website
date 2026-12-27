@@ -7,7 +7,7 @@ status_detail: "インタプリタ適合性テストは core-tests/shell/escape�
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | 行ごとのリテラル置換 |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 空白または明示的セパレータによる 0 始まりフィールド抽出（欠落時は `""`） |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | 辞書式ソートおよび連続重複除去 |
-| `wc` / `Counts` | `(&Text) -> Counts` *（非公開 `lines`、`words`、`bytes` フィールド）* | 行数、単語数、バイト数のカウント |
+| `wc` / `Counts` | `(&Text) -> Counts`（`public lines`、`public words`、`public bytes`；`Clone`、`PartialEq`、`Eq`、`Debug` を実装） | 行数、単語数、バイト数のカウント |
 | `column_format` | `(&List<List<Text>>) -> Text` | 自動幅スペースパディング表形式フォーマッタ |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | パイプライン互換のトランスデューサラッパー |
 
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — `1..=65535` の整数 | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 ホスト名、253 文字以下 | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3〜63 文字の小文字・数字・ドット・ハイフン、`..` なし | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` パス、および `timeout: PortNumber` を結合 | 非公開フィールド |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` パス、および `timeout: PortNumber` を結合 | 公開フィールド（`service_name`、`version`、`namespace`、`manifest`、`timeout`） |
 
 ## スクリプトヘルパー（`core.shell.script`） {#script}
 

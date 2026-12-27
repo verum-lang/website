@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。bigint 已完整实现。"
 locale: "zh"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/zh/docs/stdlib/text"
 ---
 
@@ -389,7 +389,8 @@ s.encode_utf16() -> List<Int>
 
 已为 `Int`、`Int8`、`Int16`、`Int32`、`Int128`、`UInt8`、`UInt16`、
 `UInt32`、`UInt64`、`UInt128`、`Float`、`Float32`、`Bool`
-以及 `Text` 本身实现了 `FromStr`。
+以及 `Text` 本身实现了 `FromStr`（`Int64`/`ISize`、`USize` 和 `Float64`
+通过其协议一致性别名 `Int`、`UInt64` 和 `Float` 继承了 `FromStr`）。
 
 ### 增量构建 {#building-incremental}
 
@@ -494,7 +495,7 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // 其他（Other）
 ```
 
-分组谓词：`is_letter()`、`is_mark()`、`is_number()`、
+分组谓词（`public pure fn`）：`is_letter()`、`is_mark()`、`is_number()`、
 `is_punctuation()`、`is_symbol()`、`is_separator()`、`is_other()`。
 实现了 `Debug`。
 

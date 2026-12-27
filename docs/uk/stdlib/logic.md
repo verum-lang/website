@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear є стабільним в інтерпретаторі; core-tests/logic/kripke і core-tests/logic/separation залишаються неперевіреними в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/logic"
-canonicalSha256: "6845da278e43bd0c"
+canonicalSha256: "db27716d284249c8"
 slug: "/uk/docs/stdlib/logic"
 ---
 
@@ -41,7 +41,7 @@ slug: "/uk/docs/stdlib/logic"
 |---|---|---|
 | `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Властивості, що залежать від стану, досяжність повноважень, аксіоми модальних фреймів |
 | `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, лінійне заперечення) | Споживання ресурсів, міркування про `affine`/`linear`, сесійні типи |
-| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Неперетинні області купи, володіння вказівниками, верифікація зі станом |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`), `HoareTriple`, `Capability` | Неперетинні області купи, володіння вказівниками, верифікація зі станом |
 
 ## Швидкий старт {#quick-start}
 
@@ -69,9 +69,9 @@ fn main() {
 ### Фрейми {#frames}
 
 ```verum
-public type World       is { id: Text };
-public type KripkeEdge  is { from: World, to: World };
-public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
+public type World       is { public id: Text };
+public type KripkeEdge  is { public from: World, public to: World };
+public type KripkeFrame is { public worlds: List<World>, public edges: List<KripkeEdge> };
 
 // Розумні конструктори
 public fn world(id: Text) -> World;
@@ -81,7 +81,8 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
 **Фрейм Кріпке** — це множина світів разом із бінарним відношенням
-досяжності. Модальні формули обчислюються **у конкретному світі**. Модуль
+досяжності. `World`, `KripkeEdge` і `KripkeFrame` усі реалізують
+`Clone`. Модальні формули обчислюються **у конкретному світі**. Модуль
 також надає допоміжні функції перетворення у графовий вигляд
 (`kripke_edge_to_graph`, `kripke_edges_as_graph` і `kripke_out_edges`), які
 проєктують ребра Кріпке в `core.collections.graph.Edge<World, ()>`.
@@ -89,8 +90,8 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ### Оцінки {#valuations}
 
 ```verum
-public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
-public type Valuation  is { facts: List<WorldFact> };
+public type WorldFact  is { public world_id: Text, public atom: Text, public truth: Bool };
+public type Valuation  is { public facts: List<WorldFact> };
 
 public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
@@ -106,13 +107,13 @@ public fn lookup(v: &Valuation, w: &World, atom: &Text) -> Bool;
 public type ModalForm is
     | True
     | False
-    | Atom    { name: Text }                               // пропозиційний атом p
-    | Not     { inner: Heap<ModalForm> }                   // ¬φ
-    | And     { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Or      { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Implies { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Box     { inner: Heap<ModalForm> }                   // □φ — необхідно
-    | Diamond { inner: Heap<ModalForm> };                  // ◇φ — можливо
+    | Atom    { public name: Text }                               // пропозиційний атом p
+    | Not     { public inner: Heap<ModalForm> }                   // ¬φ
+    | And     { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Or      { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Implies { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Box     { public inner: Heap<ModalForm> }                   // □φ — необхідно
+    | Diamond { public inner: Heap<ModalForm> };                  // ◇φ — можливо
 
 // Розумні конструктори — обгортають дочірні вузли в Heap<ModalForm>
 public fn modal_atom(name: Text) -> ModalForm;
@@ -347,16 +348,16 @@ public fn is_s5(f: KripkeFrame) -> Bool;           // T + 4 + B
 ```verum
 public type HeapPredicate is
     | Emp
-    | PointsTo { addr: Text, value: Text }
-    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | Pure { prop: Text }
-    | Named { name: Text, args: Text };
+    | PointsTo { public addr: Text, public value: Text }
+    | Sep { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | And { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | Pure { public prop: Text }
+    | Named { public name: Text, public args: Text };
 
 public type HoareTriple is {
-    pre: HeapPredicate,
-    command: Text,
-    post: HeapPredicate,
+    public pre: HeapPredicate,
+    public command: Text,
+    public post: HeapPredicate,
 };
 
 public type Capability is

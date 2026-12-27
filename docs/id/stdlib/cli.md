@@ -7,7 +7,7 @@ status_detail: "Pengujian unit interpreter mencakup ExitCode, ParseErrorKind, da
 slug: "/id/docs/stdlib/cli"
 locale: "id"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — kerangka kerja CLI deklaratif {#core-cli-declarative-cli-framework}
@@ -208,7 +208,7 @@ Di dalam penangan, `HandlerContext` menyediakan:
 
 | Metode | Tanda tangan | Perilaku |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Meminjam rekaman bendera yang tertangkap (bidang `values` dan `occurrences` pada `CapturedFlag` bercakupan `public(in core.cli)`; gunakan `switch_set` / `flag_value` di luar `core.cli`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Meminjam rekaman bendera yang tertangkap (`CapturedFlag` mengekspos `values(&self) -> &List<Text>` dan `occurrences(&self) -> Int`; `CapturedArg` mengekspos `values(&self) -> &List<Text>`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` bila `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Nilai pertama yang tertangkap untuk `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Nilai pertama yang tertangkap untuk argumen posisional `name` |
@@ -294,7 +294,7 @@ mengonsumsi `argv[0]` sebagai nama biner dan mengurai opsi bergaya GNU-getopt:
 - Opsi panjang: `--flag value`, `--flag=value` (hanya `=` pertama yang memisahkan nama dan nilai, sehingga `--mode=λ=x` menghasilkan `λ=x` dan `--mode=` menghasilkan `""`), dan `--no-flag` untuk bendera bertanda `.negatable()`.
 - Opsi pendek: `-f value`, `-fvalue` (nilai terlampir), dan sakelar terbundel `-abc` (masing-masing beraritas `Exactly(0)`).
 - Hubung singkat bawaan: `--help` / `-h` (kecuali `disable_help_flag`) dan `--version` / `-V` (kecuali `disable_version_flag`).
-- Sentinel: `--` mengakhiri penguraian opsi (token berikutnya ditangkap secara internal di `ParseOutcome.trailing`, bercakupan `public(in core.cli)`), `-` polos diperlakukan sebagai posisional, dan `-1` diperlakukan sebagai posisional bila `allow_negative_numbers` diaktifkan.
+- Sentinel: `--` mengakhiri penguraian opsi (token berikutnya ditangkap di `ParseOutcome`, dapat dibaca melalui `trailing(&self) -> &List<Text>`, bersama `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool`, dan `version_requested(&self) -> Bool`), `-` polos diperlakukan sebagai posisional, dan `-1` diperlakukan sebagai posisional bila `allow_negative_numbers` diaktifkan.
 
 ### Permukaan kombinator {#combinator-surface}
 
@@ -475,8 +475,8 @@ yang menggunakan ulang `CommandSpec` aplikasi dan registri penangannya:
 
 | Item | Tanda tangan / Varian | Tujuan |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(bidang privat: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Konfigurasi sesi (prompt bawaan `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Buffer riwayat dalam-sesi |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, ditambah getter `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Konfigurasi sesi (bawaan: prompt `"<app_name>> "`, riwayat diaktifkan dengan batas `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Buffer riwayat dalam-sesi |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Klasifikasi baris masukan mentah |
 | `classify` | `fn(line: &Text) -> LineAction` | Mengenali `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, atau meneruskan argv bertoken |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | Memecah token spasi putih sambil menghormati rentang kutip-ganda `"..."` |
@@ -514,8 +514,7 @@ akar dan seluruh subperintah sesuai urutan deklarasi, memeriksa:
 - Setiap anggota `ArgGroup` menyebut bendera panjang yang ada.
 - Tidak ada bendera wajib yang secara langsung `conflicts_with` bendera wajib lain.
 
-Tipe: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`,
-`message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`, `to_text()`).
+Tipe: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getter `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Pemecah SAT proposisional (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

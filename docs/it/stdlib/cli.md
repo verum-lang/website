@@ -7,7 +7,7 @@ status_detail: "I test unitari nell'interprete coprono ExitCode, ParseErrorKind 
 slug: "/it/docs/stdlib/cli"
 locale: "it"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — framework CLI dichiarativo {#core-cli-declarative-cli-framework}
@@ -221,7 +221,7 @@ All'interno di un handler, `HandlerContext` fornisce:
 
 | Metodo | Firma | Comportamento |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Prende in prestito il record del flag catturato (i campi `values` e `occurrences` di `CapturedFlag` hanno visibilità `public(in core.cli)`; usare `switch_set` / `flag_value` al di fuori di `core.cli`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Prende in prestito il record del flag catturato (`CapturedFlag` espone `values(&self) -> &List<Text>` e `occurrences(&self) -> Int`; `CapturedArg` espone `values(&self) -> &List<Text>`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` quando `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Primo valore catturato per `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Primo valore catturato per l'argomento posizionale `name` |
@@ -313,7 +313,10 @@ getopt:
 - Cortocircuiti integrati: `--help` / `-h` (a meno che `disable_help_flag`) e
   `--version` / `-V` (a meno che `disable_version_flag`).
 - Sentinelle: `--` termina il parsing delle opzioni (i token successivi
-  vengono catturati internamente in `ParseOutcome.trailing`, con visibilità `public(in core.cli)`), il `-` isolato viene trattato come
+  vengono catturati in `ParseOutcome`, leggibili tramite
+  `trailing(&self) -> &List<Text>`, insieme a
+  `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool` e
+  `version_requested(&self) -> Bool`), il `-` isolato viene trattato come
   posizionale e `-1` viene trattato come posizionale quando
   `allow_negative_numbers` è abilitato.
 
@@ -500,8 +503,8 @@ riutilizza `CommandSpec` e il registro degli handler dell'applicazione:
 
 | Elemento | Firma / Varianti | Scopo |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(campi privati: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Configurazione della sessione (prompt predefinito `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Buffer della cronologia in sessione |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, più i getter `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Configurazione della sessione (valori predefiniti: prompt `"<app_name>> "`, cronologia abilitata con limite `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Buffer della cronologia in sessione |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Classificazione di una riga di input grezza |
 | `classify` | `fn(line: &Text) -> LineAction` | Riconosce `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, oppure inoltra l'argv tokenizzato |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | Suddivide i token separati da spazi rispettando gli intervalli tra doppi apici `"..."` |
@@ -541,9 +544,10 @@ radice e tutti i sottocomandi in ordine di dichiarazione, verificando:
 - Nessun flag obbligatorio è direttamente in `conflicts_with` con un altro
   flag obbligatorio.
 
-Tipi: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`,
-`message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`,
-`to_text()`).
+Tipi: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getter
+`severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`,
+`message(&self) -> &Text`), `VerificationReport` (`empty()`,
+`findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Risolutore SAT proposizionale (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

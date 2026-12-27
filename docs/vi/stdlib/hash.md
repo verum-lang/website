@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Triển khai thuần Verum trên các mô-đun con checksum, fast, crypto và legacy. Bộ kiểm thử tuân thủ từng thuật toán vẫn chưa được xác minh trong danh mục; các kiểm tra đáp án đã biết dưới trình thông dịch bao phủ SHA-256."
 locale: "vi"
 canonicalId: "stdlib/hash"
-canonicalSha256: "8944bf272d5d18bb"
+canonicalSha256: "d2a438ea42b5c390"
 slug: "/vi/docs/stdlib/hash"
 ---
 
@@ -159,8 +159,8 @@ phân vùng của Apache Spark.
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
 public type Murmur3Hash128 is {
-    high: UInt64,
-    low: UInt64,
+    public high: UInt64,
+    public low: UInt64,
 };
 
 let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
@@ -291,11 +291,12 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 | Mô-đun | Hằng số | Phương thức dạng luồng | Một lần / hàm trợ giúp |
 |---|---|---|---|
 | `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, hàm tự do `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, hàm tự do `digest(&[Byte])` |
 | `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, hàm tự do `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
-`Sha384` tái sử dụng trực tiếp `core.hash.crypto.sha512.compress_block` với
-các giá trị khởi tạo theo FIPS 180-4 §5.3.4 và cắt cụt đầu ra xuống còn 48 byte.
+`Sha384` tái sử dụng các hàm trợ giúp nội bộ `compress_words_buf` và
+`compress_words_slice` của `core.hash.crypto.sha512` với các giá trị khởi tạo
+theo FIPS 180-4 §5.3.4 và cắt cụt đầu ra xuống còn 48 byte.
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};

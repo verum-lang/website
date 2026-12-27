@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal ist das schwächste Modul im Baum — die Negation auf einem Ganzzahl-Empfänger wird nicht dispatcht, und die nachgelagerten Fehler ergeben sich daraus. bigint ist vollständig."
 locale: "de"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/de/docs/stdlib/text"
 ---
 
@@ -412,7 +412,9 @@ gibt `"  +.75tail".to_float()` den Wert `0.75` zurück. Dieselbe Eingabe liefert
 
 `FromStr` ist für `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
 `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
-`Bool` sowie `Text` selbst implementiert.
+`Bool` sowie `Text` selbst implementiert (`Int64`/`ISize`, `USize` und `Float64`
+erben `FromStr` über ihre Protokollkohärenz-Aliase `Int`,
+`UInt64` und `Float`).
 
 ### Inkrementeller Aufbau {#building-incremental}
 
@@ -524,9 +526,9 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // Sonstiges
 ```
 
-Gruppenprädikate: `is_letter()`, `is_mark()`, `is_number()`,
-`is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
-Implementiert `Debug`.
+Gruppenprädikate (`public pure fn`): `is_letter()`, `is_mark()`,
+`is_number()`, `is_punctuation()`, `is_symbol()`, `is_separator()`,
+`is_other()`. Implementiert `Debug`.
 
 ### `CharPattern` — Zeichenprädikat-Protokoll {#charpattern-character-predicate-protocol}
 

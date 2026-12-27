@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear berstatus stable di bawah interpreter; core-tests/logic/kripke dan core-tests/logic/separation masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/logic"
-canonicalSha256: "6845da278e43bd0c"
+canonicalSha256: "db27716d284249c8"
 slug: "/id/docs/stdlib/logic"
 ---
 
@@ -41,7 +41,7 @@ kode pengguna yang sarat pembuktian yang ingin menalar tentang sistem-sistem ini
 |---|---|---|
 | `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Properti bergantung-keadaan, ketercapaian kapabilitas, aksioma kerangka modal |
 | `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, negasi linear) | Konsumsi sumber daya, penalaran `affine`/`linear`, tipe sesi |
-| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Jejak heap terpisah (*disjoint*), kepemilikan pointer, verifikasi berkeadaan |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`), `HoareTriple`, `Capability` | Jejak heap terpisah (*disjoint*), kepemilikan pointer, verifikasi berkeadaan |
 
 ## Mulai cepat {#quick-start}
 
@@ -69,9 +69,9 @@ fn main() {
 ### Kerangka {#frames}
 
 ```verum
-public type World       is { id: Text };
-public type KripkeEdge  is { from: World, to: World };
-public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
+public type World       is { public id: Text };
+public type KripkeEdge  is { public from: World, public to: World };
+public type KripkeFrame is { public worlds: List<World>, public edges: List<KripkeEdge> };
 
 // Konstruktor cerdas
 public fn world(id: Text) -> World;
@@ -81,7 +81,8 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
 **Kerangka Kripke** adalah himpunan dunia beserta relasi ketercapaian
-biner. Rumus modal dievaluasi **pada suatu dunia**. Modul ini juga
+biner. `World`, `KripkeEdge`, dan `KripkeFrame` seluruhnya mengimplementasikan
+`Clone`. Rumus modal dievaluasi **pada suatu dunia**. Modul ini juga
 menyediakan pembantu konversi tampilan-graf (`kripke_edge_to_graph`,
 `kripke_edges_as_graph`, dan `kripke_out_edges`) yang memproyeksikan sisi Kripke
 ke `core.collections.graph.Edge<World, ()>`.
@@ -89,8 +90,8 @@ ke `core.collections.graph.Edge<World, ()>`.
 ### Valuasi {#valuations}
 
 ```verum
-public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
-public type Valuation  is { facts: List<WorldFact> };
+public type WorldFact  is { public world_id: Text, public atom: Text, public truth: Bool };
+public type Valuation  is { public facts: List<WorldFact> };
 
 public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
@@ -106,13 +107,13 @@ Fakta yang tidak ada dievaluasi menjadi `false`.
 public type ModalForm is
     | True
     | False
-    | Atom    { name: Text }                               // atom proposisional p
-    | Not     { inner: Heap<ModalForm> }                   // ¬φ
-    | And     { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Or      { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Implies { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Box     { inner: Heap<ModalForm> }                   // □φ — niscaya
-    | Diamond { inner: Heap<ModalForm> };                  // ◇φ — mungkin
+    | Atom    { public name: Text }                               // atom proposisional p
+    | Not     { public inner: Heap<ModalForm> }                   // ¬φ
+    | And     { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Or      { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Implies { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Box     { public inner: Heap<ModalForm> }                   // □φ — niscaya
+    | Diamond { public inner: Heap<ModalForm> };                  // ◇φ — mungkin
 
 // Konstruktor cerdas — membungkus anak dalam Heap<ModalForm>
 public fn modal_atom(name: Text) -> ModalForm;
@@ -348,16 +349,16 @@ Hoare, dan tingkat kapabilitas heap.
 ```verum
 public type HeapPredicate is
     | Emp
-    | PointsTo { addr: Text, value: Text }
-    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | Pure { prop: Text }
-    | Named { name: Text, args: Text };
+    | PointsTo { public addr: Text, public value: Text }
+    | Sep { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | And { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | Pure { public prop: Text }
+    | Named { public name: Text, public args: Text };
 
 public type HoareTriple is {
-    pre: HeapPredicate,
-    command: Text,
-    post: HeapPredicate,
+    public pre: HeapPredicate,
+    public command: Text,
+    public post: HeapPredicate,
 };
 
 public type Capability is

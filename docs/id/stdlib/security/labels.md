@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). core-tests/security/labels membawa cakupan regresi interpreter atas varian Label, konstruksi Labeled, pengurutan flows_to, dan join."
 locale: "id"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3f0c48aed5792b76"
+canonicalSha256: "7d5f888b927b800d"
 slug: "/id/docs/stdlib/security/labels"
 ---
 
@@ -62,6 +62,7 @@ public type Label is
     | Custom { public name: Text };
 ```
 
+`Label` mengimplementasikan `PartialEq`, `Eq`, `Clone`, `Display`, dan `Debug`.
 `flows_to(lo, hi)` mengembalikan `Bool` menurut pengurutan kanonis ini:
 
 ```text
@@ -132,9 +133,9 @@ masukan boleh mengalir ke hasil di bawah kebijakan kustom.
 
 Gunakan `Label` dan `flows_to` untuk keputusan klasifikasi eksplisit di
 tempat aplikasi Anda memiliki tag yang relevan. Periksa hasilnya sebelum
-operasi yang kebijakannya ingin Anda tegakkan. Karena pembungkus tidak
-memiliki API inspeksi publik, modul ini tidak menyediakan adaptor logging
-atau serialisasi terperiksa umum melalui antarmuka publiknya.
+operasi yang kebijakannya ingin Anda tegakkan; modul ini tidak menyertakan
+adaptor logging atau serialisasi terperiksa bawaan, sehingga penegakan
+kebijakan tetap bersifat eksplisit di titik pemanggilan.
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};

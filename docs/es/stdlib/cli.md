@@ -7,7 +7,7 @@ status_detail: "Las pruebas unitarias del intérprete cubren ExitCode, ParseErro
 slug: "/es/docs/stdlib/cli"
 locale: "es"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — marco declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -172,7 +172,7 @@ Dentro de un manejador, `HandlerContext` proporciona:
 
 | Método | Firma | Comportamiento |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Toma prestado el registro de bandera capturada (los campos `values` y `occurrences` de `CapturedFlag` tienen ámbito `public(in core.cli)`; use `switch_set` / `flag_value` fuera de `core.cli`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Toma prestado el registro de bandera capturada (`CapturedFlag` expone `values(&self) -> &List<Text>` y `occurrences(&self) -> Int`; `CapturedArg` expone `values(&self) -> &List<Text>`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` cuando `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Primer valor capturado para `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Primer valor capturado para el argumento posicional `name` |
@@ -255,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Opciones largas: `--flag value`, `--flag=value` (solo el primer `=` separa nombre y valor, por lo que `--mode=λ=x` produce `λ=x` y `--mode=` produce `""`) y `--no-flag` para banderas marcadas con `.negatable()`.
 - Opciones cortas: `-f value`, `-fvalue` (valor adjunto) e interruptores agrupados `-abc` (cada uno con aridad `Exactly(0)`).
 - Cortocircuitos integrados: `--help` / `-h` (salvo que `disable_help_flag`) y `--version` / `-V` (salvo que `disable_version_flag`).
-- Centinelas: `--` finaliza el análisis de opciones (los tokens posteriores se capturan internamente en `ParseOutcome.trailing`, con ámbito `public(in core.cli)`), `-` aislado se trata como posicional y `-1` se trata como posicional cuando `allow_negative_numbers` está habilitado.
+- Centinelas: `--` finaliza el análisis de opciones (los tokens posteriores se capturan en `ParseOutcome`, legibles mediante `trailing(&self) -> &List<Text>`, junto con `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool` y `version_requested(&self) -> Bool`), `-` aislado se trata como posicional y `-1` se trata como posicional cuando `allow_negative_numbers` está habilitado.
 
 ### Superficie de combinadores {#combinator-surface}
 
@@ -398,8 +398,8 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Elemento | Firma / Variantes | Propósito |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(campos privados: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Configuración de sesión (indicador predeterminado `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Búfer de historial en sesión |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, además de los getters `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Configuración de sesión (valores predeterminados: indicador `"<app_name>> "`, historial habilitado con límite `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Búfer de historial en sesión |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Clasificación de una línea de entrada sin procesar |
 | `classify` | `fn(line: &Text) -> LineAction` | Reconoce `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` o reenvía argv tokenizado |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | Divide tokens por espacios respetando tramos entre comillas dobles `"..."` |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - Cada miembro de `ArgGroup` nombra una bandera larga existente.
 - Ninguna bandera obligatoria tiene `conflicts_with` directo sobre otra bandera obligatoria.
 
-Tipos: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`, `message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`, `to_text()`).
+Tipos: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getters `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Solucionador SAT proposicional (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

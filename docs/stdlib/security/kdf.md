@@ -171,8 +171,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — you asked for more than 255 × HashLen bytes.
@@ -193,7 +193,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -331,9 +331,10 @@ That `HkdfLabel` struct becomes the `info` parameter. The
 other protocols using the same HKDF.
 
 Verum's stdlib provides HKDF at the primitive level; TLS 1.3's
-`HKDF-Expand-Label` wrapper lives in `core.net.tls` because its
-encoding is TLS-specific. QUIC's equivalent key derivation
-(RFC 9001) reuses TLS 1.3's `HKDF-Expand-Label` verbatim.
+`HKDF-Expand-Label` wrapper (`hkdf_expand_label`) lives in
+`core.net.tls13.keyschedule.hkdf_label` because its encoding is
+TLS-specific. QUIC's equivalent key derivation (RFC 9001) reuses
+TLS 1.3's `HKDF-Expand-Label` verbatim.
 
 ## Performance
 

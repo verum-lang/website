@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kryptografische Primitive (KDF, Chiffren, AEAD, ECC, PQ, ZK), JWT, Sicherheitslabels, Capabilities, Geheimnisse, Regionen, SPIFFE und X.509-/Lieferkettenmodule tragen partielle und regression-only-Abdeckung in core-tests/security/*."
 locale: "de"
 canonicalId: "stdlib/security"
-canonicalSha256: "89bfbab6c996626b"
+canonicalSha256: "69832506aff9d35d"
 slug: "/de/docs/stdlib/security"
 ---
 
@@ -119,12 +119,12 @@ dekodierten RSA-Komponenten. Der Signaturprüfer erwartet den separaten Typ
 ## X.509-Objektbezeichner {#x-509-object-identifiers}
 
 `core.security.x509.oid.Oid` speichert eine geordnete Folge von `UInt32`-Arc-Werten.
-`Oid.from` kopiert den übergebenen Slice. Seine `PartialEq`- und `Eq`-Implementierungen
-vergleichen die vollständige Sequenz. Seine `Hash`-Implementierung verwendet den
-kanonischen `List`-Hash einschließlich der Sequenzlänge und jedes einzelnen Arcs.
-Getrennt allozierte Bezeichner mit gleichen Arcs gelten als gleich und übergeben
-dieselben Werte an einen Hasher. Generische Funktionen können diese Protokolle
-anfordern.
+`Oid.from` kopiert den übergebenen Slice. Es implementiert `Clone`, `PartialEq`,
+`Eq`, `Hash`, `Display` und `Debug`; die Gleichheit vergleicht die vollständige
+Sequenz und `Hash` verwendet den kanonischen `List`-Hash einschließlich der
+Sequenzlänge und jedes einzelnen Arcs. Getrennt allozierte Bezeichner mit
+gleichen Arcs gelten als gleich und übergeben dieselben Werte an einen Hasher.
+Generische Funktionen können diese Protokolle anfordern.
 
 ## Wertgleichheit bei Provenienztypen {#provenance-value-equality}
 
@@ -220,7 +220,7 @@ Ablauf, vor dem Einfügezeitstempel oder aus einer vergifteten (poisoned) Sperre
 liefert `Maybe.None`. Der erste Schreiber, der einen vergifteten Cache
 wiederherstellt, ersetzt dessen Inhalt durch den neuen Eintrag.
 
-Quelle: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+Quellen: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr) (Repositories, URL-Zusammensetzung und `RepoCache`) und [`core/security/tuf/client.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/client.vr) (`parse_root_public`, `trusted_state_new`, `rotate_root`, `update`, `download_target`, `cache_delegated_targets` und `lookup_target`; binden Sie `parse_root_public`, `rotate_root` und `cache_delegated_targets` direkt aus `core.security.tuf.client` ein).
 
 ## Zugangsdaten, OIDC und Transparenz-Logs {#credentials-oidc-transparency-log}
 
@@ -247,9 +247,10 @@ fn configure_identity() {
         .with_session_token("sts-session-token");
     assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
 
-    // OIDC-Prüferoptionen für Trusted Publishing (exakter Abgleich von Issuer + Audience).
+    // OIDC-Prüferoptionen für Trusted Publishing (exakter Abgleich von Issuer + Audience;
+    // OidcAudience bietet Single(Text) und OneOf(Set<Text>)).
     let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
-    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+    let _opts = verify_options_default(issuer, OidcAudience.Single("verum-registry"));
 
     // Wertgleichheit und Hashing von X.509-OIDs.
     let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);

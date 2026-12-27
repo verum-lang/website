@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal có độ bao phủ trình thông dịch một phần trên các biến thể Signal và số hiệu tín hiệu POSIX; luồng tín hiệu bất đồng bộ và bộ bảo vệ tiến trình được kiểm tra trong bộ kiểm thử tuân thủ ngôn ngữ."
 locale: "vi"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/vi/docs/stdlib/signal"
 ---
 
@@ -167,10 +167,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | Phương thức | Chữ ký | Hành vi |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Trả về số hiệu tín hiệu thô trên nền tảng đích (`-1` cho các tín hiệu không được hỗ trợ trên Windows). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Chuyển số hiệu tín hiệu trên nền tảng đích sang `Signal`, hoặc `Maybe.None` nếu không nhận diện được (`0` và `2` ánh xạ sang `Int` và `Term` trên Windows). |
-| `name` | `fn name(&self) -> Text` | Trả về tên POSIX chuẩn tắc (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Cũng được dùng bởi `Display` và `Debug`. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | Trả về `false` đối với `Signal.Kill` và `Signal.Stop`, và `true` cho mọi biến thể khác. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Trả về số hiệu tín hiệu thô trên nền tảng đích (`-1` cho các tín hiệu không được hỗ trợ trên Windows). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Chuyển số hiệu tín hiệu trên nền tảng đích sang `Signal`, hoặc `Maybe.None` nếu không nhận diện được (`0`, `2`, và `6` ánh xạ sang `Int`, `Term`, và `Abort` trên Windows). |
+| `name` | `pure fn name(&self) -> Text` | Trả về tên POSIX chuẩn tắc (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Cũng được dùng bởi `Display` và `Debug`. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | Trả về `false` đối với `Signal.Kill` và `Signal.Stop`, và `true` cho mọi biến thể khác. |
 
 ---
 
@@ -236,7 +236,7 @@ Dùng trực tiếp `core.sys.signal` khi bạn cần điều khiển cách xử
 
 ### `SignalFlag` — cờ nguyên tử an toàn tín hiệu {#signalflag-atomic-signal-safe-flag}
 
-Vì `raise_signal` có thể trả về trước khi worker tín hiệu nền chạy hàm gọi lại `on_signal`, hãy truyền đạt trạng thái hoàn thành từ bộ xử lý về vòng lặp chính qua `SignalFlag` (hậu thuẫn bởi `AtomicBool` với thứ tự `Acquire`/`Release`/`AcqRel`):
+Vì `raise_signal` có thể trả về trước khi worker tín hiệu nền chạy hàm gọi lại `on_signal`, hãy truyền đạt trạng thái hoàn thành từ bộ xử lý về vòng lặp chính qua `SignalFlag` (hậu thuẫn bởi `AtomicBool` với thứ tự `Acquire`/`Release`/`AcqRel`; cài đặt `Debug` và `Display`):
 
 | Phương thức | Chữ ký | Thứ tự & hành vi |
 |---|---|---|

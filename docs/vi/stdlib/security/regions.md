@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng 5 (domain). core-tests/security/regions vẫn chưa được kiểm chứng trong danh mục tuân thủ; các arena thế hệ thời gian chạy nằm trong core.mem.arena."
 locale: "vi"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "25e8b737b05c1dbe"
+canonicalSha256: "41ebbb2d6f1414c3"
 slug: "/vi/docs/stdlib/security/regions"
 ---
 
@@ -75,10 +75,8 @@ là những lời gọi thư viện tường minh được thực hiện bởi m
 ## API {#api}
 
 Cả bốn kiểu bản ghi (`Lifetime`, `LifetimeSet`, `LifetimeEnv` và
-`LifetimeType`) đều giữ các trường của chúng riêng tư bên trong `core.security.regions`.
-Mã bên ngoài khởi tạo và thao tác chúng hoàn toàn thông qua các
-hàm được xuất khẩu dưới đây, và kiểm tra kết quả thoát bằng cách khớp mẫu
-trên `EscapeVerdict`.
+`LifetimeType`) cùng `EscapeVerdict.Escape` đều phơi bày các trường `public`,
+bên cạnh các hàm khởi tạo và phép toán tập hợp dưới đây.
 
 ### Thời gian sống và tập hợp vùng {#lifetimes-and-region-sets}
 
@@ -91,15 +89,15 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// Một vùng trừu tượng — thời gian sống được đặt tên (trường `name` là riêng tư).
-public type Lifetime is { name: Text };
+/// Một vùng trừu tượng — thời gian sống được đặt tên.
+public type Lifetime is { public name: Text };
 
 /// Khởi tạo một thời gian sống từ tên của nó.
 public fn region(name: Text) -> Lifetime;
 
-/// Tập hợp các vùng được nâng đỡ bởi List<Lifetime> (trường `regions` là riêng tư).
-/// Phép hợp và env-push giữ nguyên thứ tự chèn và loại trùng theo tên.
-public type LifetimeSet is { regions: List<Lifetime> };
+/// Tập hợp các vùng được nâng đỡ bởi List<Lifetime>.
+/// `region_set_union` và `region_env_push` giữ nguyên thứ tự chèn và loại trùng theo tên.
+public type LifetimeSet is { public regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
 public fn region_set_empty() -> LifetimeSet;
@@ -112,7 +110,7 @@ public fn region_set_is_subset_of(a: LifetimeSet, b: LifetimeSet) -> Bool;
 ### Môi trường thời gian sống — "những vùng nào đang nằm trong phạm vi hiện tại" {#lifetime-environments-which-regions-are-in-scope-right-now}
 
 ```verum
-public type LifetimeEnv is { in_scope: LifetimeSet };
+public type LifetimeEnv is { public in_scope: LifetimeSet };
 
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
@@ -128,8 +126,8 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 /// `payload` là biểu diễn có thể in ra ("List<Int>", "Tree"),
 /// được giữ dạng Text để mô hình không phụ thuộc vào hệ thống kiểu đang phân tích.
 public type LifetimeType is {
-    payload: Text,
-    regions: LifetimeSet,
+    public payload: Text,
+    public regions: LifetimeSet,
 };
 
 public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
@@ -140,7 +138,7 @@ public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
 ```verum
 public type EscapeVerdict is
     | Ok
-    | Escape { region: Lifetime, returned_type: Text };
+    | Escape { public region: Lifetime, public returned_type: Text };
 
 /// Trả về Ok khi và chỉ khi mọi vùng mà kiểu phụ thuộc đều nằm trong
 /// môi trường của bên gọi. Escape báo cáo vùng vi phạm và

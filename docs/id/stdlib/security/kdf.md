@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF dan PBKDF2 berada di Ring 1.5 (primitif-bita); Argon2id berada di Ring 5 (domain). Ketiganya merupakan implementasi Verum murni yang rangkaiannya di bawah core-tests/security/kdf/* masih berstatus unverified dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "1d315f471d6fb1b3"
+canonicalSha256: "9bff9fbec4a55575"
 slug: "/id/docs/stdlib/security/kdf"
 ---
 
@@ -174,8 +174,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — Anda meminta lebih dari 255 × HashLen byte. Solusinya:
@@ -196,7 +196,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -334,8 +334,9 @@ memberikan pemisahan domain tersendiri bagi TLS 1.3 dari protokol lain yang
 menggunakan HKDF yang sama.
 
 Pustaka standar Verum menyediakan HKDF di tingkat primitif; pembungkus
-`HKDF-Expand-Label` milik TLS 1.3 berada di `core.net.tls` karena pengkodeannya
-khusus TLS. Penurunan kunci padanan QUIC (RFC 9001) menggunakan ulang
+`HKDF-Expand-Label` milik TLS 1.3 (`hkdf_expand_label`) berada di
+`core.net.tls13.keyschedule.hkdf_label` karena pengkodeannya khusus TLS.
+Penurunan kunci padanan QUIC (RFC 9001) menggunakan ulang
 `HKDF-Expand-Label` milik TLS 1.3 apa adanya.
 
 ## Performa {#performance}

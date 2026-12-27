@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (바이트 프리미티브). 순수 Verum Ed25519, NIST P-256, X25519, ECVRF 및 BLS12-381 구현을 제공합니다. core-tests/security/ecc/*의 적합성 스위트는 인벤토리에서 아직 미검증(unverified) 상태이며, X25519는 인터프리터에서 RFC 7748 벡터를 재현하고 BLS12-381은 Tier 1 AOT에서 네이티브로 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/ko/docs/stdlib/security/ecc"
 ---
 
@@ -17,8 +17,9 @@ slug: "/ko/docs/stdlib/security/ecc"
 :::info{title="순수 Verum 곡선 구현"}
 
 `core.security.ecc`는 C/C++ 심(shim)과 미등록 인트린직 없이 **Ed25519**(RFC 8032),
-**X25519**(RFC 7748), **NIST P-256**(FIPS 186-4), **ECVRF**(RFC 9381) 및
-**BLS12-381**(IETF draft-05 서명, 페어링 및 임계값 집계)의 순수 Verum 구현을
+**NIST P-256**(FIPS 186-5), **ECVRF**(RFC 9381) 및 **BLS12-381**(IETF
+draft-05 서명, 페어링 및 임계값 집계)의 순수 Verum 구현과 등록된
+`verum.x25519.scalar_mult` VBC 인트린직을 기반으로 하는 **X25519**(RFC 7748)를
 제공합니다. 순수 Verum BLS12-381 점 압축 해제, 최적 Ate 페어링, 다중 페어링 및
 쌍선형성(bilinearity)은 문서화된 OS ABI 외의 libc 없이 Tier 1 AOT에서
 네이티브로 실행됩니다.
@@ -320,9 +321,9 @@ let bob_shared = X25519.diffie_hellman(&bob_sk, &alice_pk)?;
 균일하게 분포된 세션 키를 얻기 위해 항상 HKDF를 거치십시오:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -469,7 +470,7 @@ TLS 1.3에 필요한 동작이 기여적 방식이므로 Verum은 이를 기본�
 
 - **비밀 키 보관.** 클램핑된 32바이트 스칼라는 장기 키만큼 민감합니다.
   안전한 키 저장소에 보관하고, 드롭 시 메모리를 0으로 지우십시오
-  (`zeroise`에 대해서는 [`util`](/ko/docs/stdlib/subtle) 참조).
+  (`core.subtle.zeroize.secure_zero`에 대해서는 [`core.subtle`](/ko/docs/stdlib/subtle) 참조).
 - **하위 KDF.** 원시 `X25519SharedSecret`을 AEAD 키로 직접 사용하지
   마십시오. 프로토콜별 솔트와 info 컨텍스트를 사용해 HKDF를 거치십시오
   ([`kdf`](/ko/docs/stdlib/security/kdf) 참조).
@@ -532,7 +533,7 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 | 파일 | 역할 |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | 순수 Verum Ed25519 서명 (RFC 8032) |
-| `core/security/ecc/p256.vr`      | 순수 Verum NIST P-256 ECDH & ECDSA (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | 순수 Verum NIST P-256 ECDH & ECDSA (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 몽고메리 사다리 ECDH (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | RFC 9381에 따른 순수 Verum ECVRF-EDWARDS25519-SHA512-TAI |
 | `core/security/ecc/bls12_381.vr` | 순수 Verum BLS12-381 군 연산, 최적 Ate 페어링, IETF 서명 & 임계값 |

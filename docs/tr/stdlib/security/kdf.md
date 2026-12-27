@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF ve PBKDF2 Katman 1.5'te (bayt ilkeli); Argon2id ise Katman 5'te (alan) yer alır. Üçü de saf Verum gerçekleştirimleridir ve core-tests/security/kdf/* altındaki paketleri uyumluluk envanterinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "1d315f471d6fb1b3"
+canonicalSha256: "9bff9fbec4a55575"
 slug: "/tr/docs/stdlib/security/kdf"
 ---
 
@@ -152,8 +152,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — 255 × HashLen bayttan fazlasını istediniz. Çözüm: daha geniş bir özet (SHA-512: 16320 B) veya farklı `info` değerleriyle iki PRK kullanın.
@@ -171,7 +171,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -289,7 +289,7 @@ struct {
 
 Bu `HkdfLabel` yapısı `info` parametresi hâline gelir. `"tls13 "` ön eki, TLS 1.3'e aynı HKDF'yi kullanan diğer protokollerden kendi alan ayırmasını kazandırır.
 
-Verum'un standart kütüphanesi HKDF'yi temel yapı taşı düzeyinde sağlar; TLS 1.3'ün `HKDF-Expand-Label` sarmalayıcısı, kodlaması TLS'ye özgü olduğu için `core.net.tls` içinde yer alır. QUIC'in eşdeğer anahtar türetmesi (RFC 9001), TLS 1.3'ün `HKDF-Expand-Label` yapısını birebir yeniden kullanır.
+Verum'un standart kütüphanesi HKDF'yi temel yapı taşı düzeyinde sağlar; TLS 1.3'ün `HKDF-Expand-Label` sarmalayıcısı (`hkdf_expand_label`), kodlaması TLS'ye özgü olduğu için `core.net.tls13.keyschedule.hkdf_label` içinde yer alır. QUIC'in eşdeğer anahtar türetmesi (RFC 9001), TLS 1.3'ün `HKDF-Expand-Label` yapısını birebir yeniden kullanır.
 
 ## Başarım {#performance}
 

@@ -407,7 +407,9 @@ beyond the overflow threshold round to signed infinity.
 
 `FromStr` is implemented for `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
 `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
-`Bool`, and `Text` itself.
+`Bool`, and `Text` itself (`Int64`/`ISize`, `USize`, and `Float64`
+inherit `FromStr` through their protocol-coherence aliases `Int`,
+`UInt64`, and `Float`).
 
 ### Building (incremental)
 
@@ -518,9 +520,9 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // Other
 ```
 
-Group predicates: `is_letter()`, `is_mark()`, `is_number()`,
-`is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
-Implements `Debug`.
+Group predicates (`public pure fn`): `is_letter()`, `is_mark()`,
+`is_number()`, `is_punctuation()`, `is_symbol()`, `is_separator()`,
+`is_other()`. Implements `Debug`.
 
 ### `CharPattern` — character predicate protocol
 

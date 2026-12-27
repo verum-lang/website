@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (prymityw bajtowy). Implementacje Ed25519, NIST P-256, X25519, ECVRF oraz BLS12-381 w czystym Verum. Zestawy zgodności w core-tests/security/ecc/* pozostają niezweryfikowane w inwentarzu; X25519 odtwarza wektory RFC 7748 w interpreterze, a BLS12-381 wykonuje się natywnie na Poziomie 1 AOT."
 locale: "pl"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/pl/docs/stdlib/security/ecc"
 ---
 
@@ -17,9 +17,10 @@ slug: "/pl/docs/stdlib/security/ecc"
 :::info{title="Implementacje krzywych w czystym Verum"}
 
 Moduł `core.security.ecc` dostarcza implementacje w czystym Verum dla **Ed25519**
-(RFC 8032), **X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF**
-(RFC 9381) oraz **BLS12-381** (podpisy, parowania i agregacja progowa zgodnie z
-IETF draft-05) bez wstawek C/C++ i bez niezarejestrowanych operacji
+(RFC 8032), **NIST P-256** (FIPS 186-5), **ECVRF** (RFC 9381) oraz **BLS12-381**
+(podpisy, parowania i agregacja progowa zgodnie z IETF draft-05), a także
+**X25519** (RFC 7748) wspierane przez zarejestrowaną operację wewnętrzną VBC
+`verum.x25519.scalar_mult`, bez wstawek C/C++ i bez niezarejestrowanych operacji
 wewnętrznych. Dekompresja punktów BLS12-381, optymalne parowanie Ate,
 wieloparowanie i dwuliniowość w czystym Verum wykonują się natywnie na
 Poziomie 1 AOT bez libc poza udokumentowanym ABI systemu operacyjnego.
@@ -335,9 +336,9 @@ klucz AEAD. Zawsze przepuszczaj go przez HKDF, aby uzyskać równomiernie
 rozłożone klucze sesji:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -490,8 +491,8 @@ całkowicie zerowego.
 
 - **Przechowywanie klucza tajnego.** Przycięte 32-bajtowe skalary są tak samo
   wrażliwe jak klucze długoterminowe. Przechowuj je w bezpiecznym magazynie
-  kluczy; zeruj pamięć przy zwalnianiu (zob. [`util`](/pl/docs/stdlib/subtle)
-  dla `zeroise`).
+  kluczy; zeruj pamięć przy zwalnianiu (zob. [`core.subtle`](/pl/docs/stdlib/subtle)
+  dla `core.subtle.zeroize.secure_zero`).
 - **Dalszy KDF.** Nigdy nie używaj surowego `X25519SharedSecret` jako klucza
   AEAD. Przepuść go przez HKDF z solą i kontekstem `info` specyficznym dla
   protokołu (zob. [`kdf`](/pl/docs/stdlib/security/kdf)).
@@ -559,7 +560,7 @@ oddzielnie.
 | Plik | Rola |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | Podpisy Ed25519 w czystym Verum (RFC 8032) |
-| `core/security/ecc/p256.vr`      | NIST P-256 ECDH i ECDSA w czystym Verum (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | NIST P-256 ECDH i ECDSA w czystym Verum (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | ECDH Curve25519 / X25519 na drabince Montgomery'ego (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI w czystym Verum zgodnie z RFC 9381 |
 | `core/security/ecc/bls12_381.vr` | Operacje grupowe BLS12-381, optymalne parowanie Ate, podpisy IETF i progowe w czystym Verum |

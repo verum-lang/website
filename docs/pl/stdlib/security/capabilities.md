@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Pierścień 5 (domain). core-tests/security/permission pozostaje niezweryfikowany w inwentarzu zgodności; ograniczenia uprawnień na poziomie wartości oraz adnotacje klasyfikacji kompilatora działają jako odrębne mechanizmy."
 locale: "pl"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/pl/docs/stdlib/security/capabilities"
 ---
 
@@ -138,6 +138,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` utrzymuje swoje pola `scope`, `target_id` i `policy` jako prywatne; wywołujący formatują odmowy za pomocą `.message(self) -> Text`.
+
 | Typ | Metoda | Sygnatura | Zachowanie |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` dla `Allow`, `false` dla `Deny` |
@@ -191,14 +193,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` utrzymuje swoje pięć pól liczników jako prywatne; zewnętrzni wywołujący sprawdzają je poprzez `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()` lub surowe `permission_stats_read_wire(0..=4)`:
+
 | Element | Sygnatura | Uwagi |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Odczytuje `total`, `last_entry_hits`, `map_hits`, `policy_invocations` i `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Tworzy migawkę pięciu liczników rutera (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) w nieprzezroczystej strukturze `PermissionStats` |
 | `permission_clear_stats` | `fn()` | Zeruje wszystkie pięć liczników przy zachowaniu pamięci podręcznej decyzji `(scope, target_id)` |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Zwraca `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Współczynnik trafień w pamięci podręcznej w punktach bazowych (`0..=10000`; zwraca `0`, gdy `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true`, gdy `policy_invocations > 0` lub `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | Pomocniki przewodowe `@intrinsic` | Niskopoziomowy selektor licznika (`0..=4`; poza zakresem zwraca `0`) i zerowanie |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Niskopoziomowy selektor licznika `@intrinsic` (`0..=4`; poza zakresem zwraca `0`) i zerowanie |
 
 ### Semantyka i pułapki {#semantics-and-pitfalls}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error memiliki cakupan interpreter khusus regresi atas ID format dan perutean ConfigError; rangkaian format, json, toml, registry, dan convert masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "e4bc413101e03fe6"
+canonicalSha256: "7245bc6a439f5cc8"
 slug: "/id/docs/stdlib/configuration"
 ---
 
@@ -56,10 +56,10 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let root = as_table(&doc).unwrap();
     let k_name = "name";
     let k_port = "port";
-    let name_val = root.get(&k_name).unwrap();
-    let port_val = root.get(&k_port).unwrap();
-    let name = as_string(name_val).unwrap();
-    let port = as_int(port_val).unwrap();
+    let name_val = root.get(k_name).unwrap();
+    let port_val = root.get(k_port).unwrap();
+    let name = as_string(&name_val).unwrap();
+    let port = as_int(&port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -95,10 +95,9 @@ Akar modul memelihara registri singleton yang diinisialisasi secara malas (`buil
 
 ## `ConfigValue` — Pusat nilai universal {#configvalue-universal-value-hub}
 
-`ConfigValue` menurunkan `Clone` serta mengimplementasikan `PartialEq` dan `Eq` struktural. Setiap adaptor format mengurai ke dalam `ConfigValue` dan menserialisasi varian yang didukung kembali menjadi teks.
+`ConfigValue` mengimplementasikan `Clone`, `PartialEq` struktural, dan `Eq`. Setiap adaptor format mengurai ke dalam `ConfigValue` dan menserialisasi varian yang didukung kembali menjadi teks.
 
 ```verum
-@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -194,7 +193,7 @@ Di bawah interpreter, menghancurkan pemilik `Shared<dyn ConfigFormat>` terakhir 
 | `LossPolicy` | `Reject`, `Accept`, `AcceptWithWarnings` | Memilih apakah fitur tujuan yang tidak didukung akan gagal (`ConfigErrorKind.LossyConversion`), dikoersi secara diam-diam, atau dikoersi dengan peringatan terstruktur. |
 | `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | Menjelaskan satu nilai yang dikoersi dan jalur titik/indeksnya (`""` pada akar). |
 | `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | Teks tujuan ditambah peringatan yang dikumpulkan (kosong di bawah `Reject` dan `Accept`). |
-| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Penelusuran uji-coba yang mengembalikan entri `"<path>: <feature>"` untuk setiap nilai yang akan hilang; daftar kosong berarti nirkehilangan (*lossless*). |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Penelusuran uji-coba yang mengembalikan entri `"<path>: <feature>"` (`"<root>: <feature>"` pada akar; `"local-date-or-time"` untuk `ConfigLocalDate`/`ConfigLocalTime`; tidak melakukan rekursi ke dalam muatan `ConfigTagged`) untuk setiap nilai yang akan hilang; daftar kosong berarti nirkehilangan (*lossless*). |
 | `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Mengkoersi `value` ke `dst.capabilities()` di bawah `policy` lalu mengubahnya menjadi string. |
 | `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Mengurai `source` dengan `src`, lalu menjalankan `convert_value_to_text` ke dalam `dst`. |
 
@@ -206,9 +205,9 @@ Ketika `policy` bernilai `Accept` atau `AcceptWithWarnings`, fitur yang tidak ad
 | `ConfigBytes` | `has_bytes` | String Base64 ber-padding standar (`coerced_to: "base64-string"`). |
 | `ConfigOffsetDateTime` | `has_offset_datetime` | String RFC 3339 (`coerced_to: "string"`). |
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | String RFC 3339 (`coerced_to: "string"`). |
-| `ConfigDuration` | `has_duration` | Teks durasi ringkas (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
+| `ConfigDuration` | `has_duration` | Teks durasi ringkas (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`, dengan awalan `"-"` untuk durasi negatif; `coerced_to: "string"`). |
 | `ConfigTagged(tag, payload)` | *(selalu lossy)* | Melepas tag dan secara rekursif mengkoersi `payload` (`coerced_to: "untagged-payload"`). |
-| `ConfigArray` heterogen | `has_heterogeneous_arrays` | Larik nilai elemen yang dijadikan string melalui `stringify_config_value` (`""` untuk null, `"true"`/`"false"` untuk boolean, teks desimal untuk int/float, teks mentah untuk string, Base64 untuk bita, RFC 3339 untuk temporal, teks ringkas untuk durasi, muatan tak bertag untuk nilai bertag, `[a, b]` untuk larik bersarang, dan `{k=v}` untuk tabel bersarang; `coerced_to: "string-array"`). |
+| `ConfigArray` heterogen | `has_heterogeneous_arrays` | Larik nilai elemen yang dijadikan string (`""` untuk null, `"true"`/`"false"` untuk boolean, teks desimal untuk int/float, teks mentah untuk string, Base64 untuk bita, RFC 3339 untuk temporal, teks ringkas untuk durasi, muatan tak bertag untuk nilai bertag, `[a, b]` untuk larik bersarang, dan `{k=v}` untuk tabel bersarang; `coerced_to: "string-array"`). |
 
 ## Adaptor format bawaan {#built-in-format-adapters}
 
@@ -217,7 +216,7 @@ Ketika `policy` bernilai `Accept` atau `AcceptWithWarnings`, fitur yang tidak ad
 `core.configuration.toml` mengimplementasikan parser dan penyerialisasi [TOML 1.0.0](https://toml.io/en/v1.0.0) yang ketat dengan batas sumber daya bawaan (kedalaman 128, string 32 MiB, larik 1.000.000 elemen, tabel 1.000.000 kunci).
 
 - **`TomlValue` (10 varian):** `TomlString(Text)`, `TomlInt(Int)`, `TomlFloat(Float)`, `TomlBool(Bool)`, `TomlOffsetDateTime(Rfc3339Time)`, `TomlLocalDateTime(Rfc3339Time)`, `TomlLocalDate(Rfc3339Time)`, `TomlLocalTime(Rfc3339Time)`, `TomlArray(List<TomlValue>)`, `TomlTable(Map<Text, TomlValue>)`.
-- **`TomlError` & `TomlErrorKind`:** `TomlError` memaparkan `kind(&self) -> &TomlErrorKind` dan `position(&self) -> (Int, Int)` (baris berindeks-1 dan kolom bita UTF-8) serta mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`. `TomlErrorKind` memiliki 16 varian (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
+- **`TomlError` & `TomlErrorKind`:** `TomlError` memaparkan `kind(&self) -> &TomlErrorKind`, `position(&self) -> (Int, Int)` (baris berindeks-1 dan kolom bita UTF-8), dan `message(&self) -> &Text`, serta mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`. `TomlErrorKind` memiliki 16 varian (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
 
 | Fungsi | Tanda tangan | Deskripsi |
 | --- | --- | --- |
@@ -260,7 +259,7 @@ public type ConfigError is {
 
 - `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` menyetel `path` ke `Maybe.None`.
 - `with_path(err: ConfigError, path: Text) -> ConfigError` melampirkan `Maybe.Some(path)` sambil mempertahankan seluruh bidang lainnya.
-- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` memetakan setiap jenis ke `ConfigErrorCategory` lima tingkat (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`).
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` memetakan setiap jenis ke `ConfigErrorCategory` lima tingkat (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`). `ConfigError`, `ConfigErrorKind`, dan `ConfigErrorCategory` seluruhnya mengimplementasikan `Display`, `Debug`, `PartialEq`, `Eq`, dan `Clone`.
 - `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` mengembalikan nama varian kanonis. Perhatikan bahwa `config_error_kind_name` berada di **`core.configuration.error`** dan **tidak** diekspor ulang pada akar `core.configuration`.
 
 ### `FormatId` dan pembantu kanonis {#formatid-and-canonical-helpers}

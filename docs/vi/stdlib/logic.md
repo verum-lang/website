@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear ổn định dưới trình thông dịch; core-tests/logic/kripke và core-tests/logic/separation vẫn chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/logic"
-canonicalSha256: "6845da278e43bd0c"
+canonicalSha256: "db27716d284249c8"
 slug: "/vi/docs/stdlib/logic"
 ---
 
@@ -41,7 +41,7 @@ mã người dùng nặng về chứng minh muốn suy luận về các hệ th�
 |---|---|---|
 | `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Các thuộc tính phụ thuộc trạng thái, khả năng truy cập quyền năng, các tiên đề khung hình thái |
 | `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, phủ định tuyến tính) | Tiêu thụ tài nguyên, suy luận `affine`/`linear`, kiểu phiên |
-| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Các vùng heap rời nhau, quyền sở hữu con trỏ, kiểm chứng có trạng thái |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`), `HoareTriple`, `Capability` | Các vùng heap rời nhau, quyền sở hữu con trỏ, kiểm chứng có trạng thái |
 
 ## Bắt đầu nhanh {#quick-start}
 
@@ -69,9 +69,9 @@ fn main() {
 ### Khung {#frames}
 
 ```verum
-public type World       is { id: Text };
-public type KripkeEdge  is { from: World, to: World };
-public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
+public type World       is { public id: Text };
+public type KripkeEdge  is { public from: World, public to: World };
+public type KripkeFrame is { public worlds: List<World>, public edges: List<KripkeEdge> };
 
 // Các hàm tạo thông minh
 public fn world(id: Text) -> World;
@@ -81,7 +81,8 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
 Một **khung Kripke** là một tập các thế giới cùng với một quan hệ khả đạt
-hai ngôi. Các công thức hình thái được đánh giá **tại một thế giới**. Mô-đun cũng
+hai ngôi. `World`, `KripkeEdge` và `KripkeFrame` đều triển khai
+`Clone`. Các công thức hình thái được đánh giá **tại một thế giới**. Mô-đun cũng
 cung cấp các hàm trợ giúp chuyển đổi sang góc nhìn đồ thị (`kripke_edge_to_graph`,
 `kripke_edges_as_graph` và `kripke_out_edges`) để chiếu các cạnh Kripke
 thành `core.collections.graph.Edge<World, ()>`.
@@ -89,8 +90,8 @@ thành `core.collections.graph.Edge<World, ()>`.
 ### Định giá {#valuations}
 
 ```verum
-public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
-public type Valuation  is { facts: List<WorldFact> };
+public type WorldFact  is { public world_id: Text, public atom: Text, public truth: Bool };
+public type Valuation  is { public facts: List<WorldFact> };
 
 public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
@@ -106,13 +107,13 @@ Một sự kiện vắng mặt được đánh giá là `false`.
 public type ModalForm is
     | True
     | False
-    | Atom    { name: Text }                               // nguyên tử mệnh đề p
-    | Not     { inner: Heap<ModalForm> }                   // ¬φ
-    | And     { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Or      { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Implies { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Box     { inner: Heap<ModalForm> }                   // □φ — tất yếu
-    | Diamond { inner: Heap<ModalForm> };                  // ◇φ — khả thể
+    | Atom    { public name: Text }                               // nguyên tử mệnh đề p
+    | Not     { public inner: Heap<ModalForm> }                   // ¬φ
+    | And     { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Or      { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Implies { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Box     { public inner: Heap<ModalForm> }                   // □φ — tất yếu
+    | Diamond { public inner: Heap<ModalForm> };                  // ◇φ — khả thể
 
 // Các hàm tạo thông minh — bọc các nút con trong Heap<ModalForm>
 public fn modal_atom(name: Text) -> ModalForm;
@@ -349,16 +350,16 @@ Hoare và các tầng quyền năng heap.
 ```verum
 public type HeapPredicate is
     | Emp
-    | PointsTo { addr: Text, value: Text }
-    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | Pure { prop: Text }
-    | Named { name: Text, args: Text };
+    | PointsTo { public addr: Text, public value: Text }
+    | Sep { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | And { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | Pure { public prop: Text }
+    | Named { public name: Text, public args: Text };
 
 public type HoareTriple is {
-    pre: HeapPredicate,
-    command: Text,
-    post: HeapPredicate,
+    public pre: HeapPredicate,
+    public command: Text,
+    public post: HeapPredicate,
 };
 
 public type Capability is

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho AES-GCM và ChaCha20-Poly1305. Các bộ kiểm thử vẫn chưa được xác minh trong bảng kiểm kê tuân thủ; kiểm thử vector đáp án chuẩn trên trình thông dịch đạt trong khi AOT gốc gặp chung giới hạn hạ bậc trường mảng byte đóng gói."
 locale: "vi"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/vi/docs/stdlib/security/aead"
 ---
 
@@ -103,8 +103,9 @@ Hãy dùng AEAD. Mọi lúc.
 ```
 
 Cả hai AEAD đều phơi bày cùng một hợp đồng `encrypt(iv, aad, plaintext, &mut ct,
-&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_,
-AeadError>`, chỉ khác nhau ở bên trong.
+&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)`, trả về
+`Result<(), GcmError>` đối với AES-GCM và `Result<(), AeadError>` đối với
+ChaCha20-Poly1305.
 
 ## Tôi nên dùng AEAD nào? {#which-aead-should-i-use}
 
@@ -172,7 +173,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -349,7 +351,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -488,8 +491,7 @@ mục tiêu của bạn thực hiện điều đó như thế nào.
 - **AES-GCM**: tối đa `2^36 - 32 = ~64 GiB` mỗi thông điệp. Giới hạn này
   xuất phát từ bộ đếm 32-bit + kích thước khối 128-bit. Hãy xoay vòng khóa
   trước khi tiệm cận ngưỡng này.
-- **ChaCha20-Poly1305**: tối đa `2^38 = ~256 GiB` mỗi thông điệp. Cùng
-  lý do (bộ đếm 32-bit × khối 64 byte).
+- **ChaCha20-Poly1305**: tối đa `2^38 - 64 = 274_877_906_880` byte (~256 GiB) mỗi thông điệp (`(2^32 - 1) × 64`, vì bộ đếm `0` dùng để dẫn xuất khóa Poly1305 dùng một lần).
 
 Trong thực tế, TLS 1.3 xoay vòng khóa *rất xa* bên dưới các giới hạn này
 (cứ mỗi 2^24 ≈ 16 triệu bản ghi).

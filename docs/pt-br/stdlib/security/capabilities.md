@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anel 5 (domínio). core-tests/security/permission permanece não verificado no inventário de conformidade; restrições de capacidade em nível de valor e anotações de classificação do compilador operam como mecanismos distintos."
 locale: "pt-br"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/pt-br/docs/stdlib/security/capabilities"
 ---
 
@@ -138,6 +138,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` mantém seus campos `scope`, `target_id` e `policy` privados; chamadores formatam recusas via `.message(self) -> Text`.
+
 | Tipo | Método | Assinatura | Comportamento |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` para `Allow`, `false` para `Deny` |
@@ -191,14 +193,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` mantém seus cinco campos contadores privados; chamadores externos os inspecionam por meio de `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()` ou `permission_stats_read_wire(0..=4)` bruto:
+
 | Item | Assinatura | Notas |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Lê `total`, `last_entry_hits`, `map_hits`, `policy_invocations` e `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Captura um instantâneo dos cinco contadores do roteador (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) em um `PermissionStats` opaco |
 | `permission_clear_stats` | `fn()` | Reinicia todos os cinco contadores para zero preservando o cache de decisões `(scope, target_id)` |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Retorna `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Taxa de acerto de cache em pontos-base (`0..=10000`; retorna `0` quando `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true` quando `policy_invocations > 0` ou `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | Auxiliares wire `@intrinsic` | Seletor de contador de baixo nível (`0..=4`; fora do intervalo retorna `0`) e reinicialização |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Seletor de contador `@intrinsic` de baixo nível (`0..=4`; fora do intervalo retorna `0`) e reinicialização |
 
 ### Semântica e armadilhas {#semantics-and-pitfalls}
 

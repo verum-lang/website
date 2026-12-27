@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementazioni in puro Verum di Ed25519, NIST P-256, X25519, ECVRF e BLS12-381. Le suite di conformità sotto core-tests/security/ecc/* restano non verificate nell'inventario; X25519 riproduce i vettori RFC 7748 sotto l'interprete e BLS12-381 viene eseguito nativamente in AOT di Livello 1."
 locale: "it"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/it/docs/stdlib/security/ecc"
 ---
 
@@ -17,8 +17,9 @@ slug: "/it/docs/stdlib/security/ecc"
 :::info{title="Implementazioni di curve in pure Verum"}
 
 `core.security.ecc` fornisce implementazioni in pure Verum di **Ed25519** (RFC 8032),
-**X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381) e
-**BLS12-381** (firme, pairing e aggregazione a soglia IETF draft-05)
+**NIST P-256** (FIPS 186-5), **ECVRF** (RFC 9381) e **BLS12-381** (firme,
+pairing e aggregazione a soglia IETF draft-05), oltre a **X25519**
+(RFC 7748) supportato dall'intrinsic VBC registrato `verum.x25519.scalar_mult`,
 senza shim C/C++ e senza intrinsic non registrati. La decompressione dei punti,
 il pairing Ate ottimale, il multi-pairing e la bilinearità per BLS12-381 in pure
 Verum vengono eseguiti nativamente in AOT di Livello 1 senza libc al di fuori
@@ -336,9 +337,9 @@ Elaboralo sempre tramite HKDF per ottenere chiavi di sessione distribuite
 uniformemente:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -494,8 +495,8 @@ zero.
 
 - **Archiviazione delle chiavi segrete.** Gli scalari a 32 byte con clamping
   sono sensibili quanto le chiavi a lungo termine. Archiviali in un keystore
-  sicuro; azzera la memoria al drop (vedi [`util`](/it/docs/stdlib/subtle) per
-  `zeroise`).
+  sicuro; azzera la memoria al drop (vedi [`core.subtle`](/it/docs/stdlib/subtle) per
+  `core.subtle.zeroize.secure_zero`).
 - **KDF a valle.** Non usare mai il valore grezzo `X25519SharedSecret` come
   chiave AEAD. Elaboralo tramite HKDF con un salt e un contesto `info`
   specifici del protocollo (vedi [`kdf`](/it/docs/stdlib/security/kdf)).
@@ -562,7 +563,7 @@ verificata separatamente.
 | File | Ruolo |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | Firme Ed25519 in pure Verum (RFC 8032) |
-| `core/security/ecc/p256.vr`      | ECDH & ECDSA NIST P-256 in pure Verum (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | ECDH & ECDSA NIST P-256 in pure Verum (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | ECDH Curve25519 / X25519 con Montgomery-ladder (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI in pure Verum secondo RFC 9381 |
 | `core/security/ecc/bls12_381.vr` | Operazioni di gruppo BLS12-381, pairing Ate ottimale, firme IETF & soglia in pure Verum |

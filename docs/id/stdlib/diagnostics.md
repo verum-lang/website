@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics memiliki cakupan interpreter parsial atas PanicReport, komposisi Location, dan pemformatan konteks panik; pembangun runtime async TaskInfo dan MemHeaderView masih dalam pelacakan."
 locale: "id"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "3a2f6f129c95f4a6"
+canonicalSha256: "833bcfd5eaa9a904"
 slug: "/id/docs/stdlib/diagnostics"
 ---
 
@@ -60,11 +60,11 @@ fn main() {
 
 ```verum
 public type PanicReport is {
-    info: PanicInfo,
-    task: Maybe<TaskInfo>,
-    header: Maybe<MemHeaderView>,
-    call_stack: List<CallFrame>,
-    thread_name: Text,
+    public info: PanicInfo,
+    public task: Maybe<TaskInfo>,
+    public header: Maybe<MemHeaderView>,
+    public call_stack: List<CallFrame>,
+    public thread_name: Text,
 };
 ```
 
@@ -112,14 +112,14 @@ Diekspor ulang dari `core.base.panic`:
 
 ```verum
 public type Location is {
-    file: Text,
-    line: Int,
-    column: Int,
+    public file: Text,
+    public line: Int,
+    public column: Int,
 };
 
 public type PanicInfo is {
-    message: Text,
-    location: Maybe<Location>,
+    public message: Text,
+    public location: Maybe<Location>,
 };
 ```
 
@@ -127,6 +127,7 @@ public type PanicInfo is {
 | --- | --- |
 | `Location.new` | `fn new(file: Text, line: Int, column: Int) -> Location` |
 | `Location` (`Display`, `Debug`) | Diformat sebagai `file:line:column`. |
+| `PanicInfo.new` | `fn new(message: Text, location: Maybe<Location>) -> PanicInfo` |
 | `PanicInfo.message` | `fn message(&self) -> &Text` |
 | `PanicInfo.location` | `fn location(&self) -> Maybe<&Location>` |
 | `PanicInfo` (`Debug`) | Diformat sebagai `PanicInfo { message: ..., at file:line:column }` (mengabaikan `at` ketika `location` adalah `Maybe.None`). |
@@ -137,14 +138,14 @@ Diekspor ulang dari `core.mem.diagnostics`, `MemHeaderView` menangkap cuplikan b
 
 ```verum
 public type MemHeaderView is {
-    generation: UInt32,
-    epoch: UInt16,
-    capabilities: UInt16,
-    size: UInt32,
-    alignment: UInt32,
-    type_id: UInt32,
-    flags: UInt32,
-    ref_count: UInt32,
+    public generation: UInt32,
+    public epoch: UInt16,
+    public capabilities: UInt16,
+    public size: UInt32,
+    public alignment: UInt32,
+    public type_id: UInt32,
+    public flags: UInt32,
+    public ref_count: UInt32,
 };
 ```
 
@@ -167,11 +168,11 @@ Diekspor ulang dari `core.mem.diagnostics`, `CallFrame` merepresentasikan satu f
 
 ```verum
 public type CallFrame is {
-    function: Text,
-    file: Text,
-    line: Int,
-    column: Int,
-    instruction_pointer: UInt64,
+    public function: Text,
+    public file: Text,
+    public line: Int,
+    public column: Int,
+    public instruction_pointer: UInt64,
 };
 ```
 
@@ -218,14 +219,14 @@ Mengimplementasikan `Display` (nama snake-case: `revoke`, `attenuate`, `ref_incr
 
 ```verum
 public type CapEvent is {
-    kind: CapEventKind,
-    seq: UInt64,
-    ptr_id: UInt64,
-    generation_before: UInt32,
-    generation_after: UInt32,
-    capabilities_before: UInt16,
-    capabilities_after: UInt16,
-    timestamp_ns: UInt64,
+    public kind: CapEventKind,
+    public seq: UInt64,
+    public ptr_id: UInt64,
+    public generation_before: UInt32,
+    public generation_after: UInt32,
+    public capabilities_before: UInt16,
+    public capabilities_after: UInt16,
+    public timestamp_ns: UInt64,
 };
 ```
 
@@ -307,6 +308,8 @@ Mengimplementasikan `Display` (huruf kecil: `pending`, `running`, `parked`, `com
 
 ### `TaskInfo` {#taskinfo}
 
+Kelima bidang `TaskInfo` bersifat privat; bangun nilai melalui `TaskInfo.new` dan baca bidang melalui getter publik di bawah:
+
 ```verum
 public type TaskInfo is {
     id: TaskId,
@@ -321,6 +324,10 @@ public type TaskInfo is {
 | --- | --- |
 | `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` |
 | `id(&self)` | Mengembalikan `&TaskId` (panggil `.as_int()` untuk pengidentifikasi tugas numerik). |
+| `state(&self)` | Mengembalikan `&TaskLifecycleState` — status siklus hidup tugas saat ini. |
+| `name(&self)` | Mengembalikan `&Text` — nama diagnostik tugas (kosong jika tidak bernama). |
+| `poll_count(&self)` | Mengembalikan `Int` — jumlah total polling yang telah diselesaikan tugas sejauh ini. |
+| `last_error(&self)` | Mengembalikan `&Text` — deskripsi kegagalan terakhir yang tercatat (kosong jika tidak ada). |
 | `is_terminal(&self)` | Mengembalikan `true` untuk `Completed`, `Cancelled`, atau `Failed`; `false` untuk `Pending`, `Running`, atau `Parked`. |
 | `format_panic_context(&self)` | Blok tugas asinkron berindentasi dua spasi (menyertakan `last_error` bila tidak kosong). |
 | `Display` / `Debug` | Satu baris `task[id=...,state=...,polls=...,name=...]` (`Display`) dan dump terstruktur multi-baris (`Debug`). |

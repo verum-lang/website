@@ -102,8 +102,9 @@ AEAD. Every time.
 ```
 
 Both AEADs expose the same `encrypt(iv, aad, plaintext, &mut ct,
-&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_,
-AeadError>` contract, differing only in internals.
+&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)` contract, returning
+`Result<(), GcmError>` for AES-GCM and `Result<(), AeadError>` for
+ChaCha20-Poly1305.
 
 ## Which AEAD should I use?
 
@@ -171,7 +172,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -348,7 +350,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -488,8 +491,7 @@ target protocol does it.
 - **AES-GCM**: max `2^36 - 32 = ~64 GiB` per message. The limit
   comes from the 32-bit counter + 128-bit block size. Rotate keys
   before approaching this.
-- **ChaCha20-Poly1305**: max `2^38 = ~256 GiB` per message. Same
-  reason (32-bit counter × 64-byte block).
+- **ChaCha20-Poly1305**: max `2^38 - 64 = 274_877_906_880` bytes (~256 GiB) per message (`(2^32 - 1) × 64`, since counter `0` derives the one-time Poly1305 key).
 
 In practice, TLS 1.3 rotates keys *far* below these limits
 (every 2^24 ≈ 16 M records).

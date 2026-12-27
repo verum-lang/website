@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal має часткове покриття в інтерпретаторі над варіантами Signal і номерами сигналів POSIX; асинхронні потоки сигналів та охоронці процесів перевіряються в мовному наборі відповідності."
 locale: "uk"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/uk/docs/stdlib/signal"
 ---
 
@@ -172,10 +172,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | Метод | Сигнатура | Поведінка |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Повертає сирий номер сигналу цільової платформи (`-1` для непідтримуваних сигналів у Windows). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Перетворює номер сигналу цільової платформи на `Signal` або повертає `Maybe.None`, якщо він нерозпізнаний (`0` і `2` відображаються на `Int` і `Term` у Windows). |
-| `name` | `fn name(&self) -> Text` | Повертає канонічну назву POSIX (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Також використовується в `Display` і `Debug`. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | Повертає `false` для `Signal.Kill` і `Signal.Stop`, та `true` для решти варіантів. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Повертає сирий номер сигналу цільової платформи (`-1` для непідтримуваних сигналів у Windows). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Перетворює номер сигналу цільової платформи на `Signal` або повертає `Maybe.None`, якщо він нерозпізнаний (`0`, `2` і `6` відображаються на `Int`, `Term` і `Abort` у Windows). |
+| `name` | `pure fn name(&self) -> Text` | Повертає канонічну назву POSIX (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Також використовується в `Display` і `Debug`. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | Повертає `false` для `Signal.Kill` і `Signal.Stop`, та `true` для решти варіантів. |
 
 ---
 
@@ -243,7 +243,7 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 ### `SignalFlag` — атомарний безпечний для сигналів прапорець {#signalflag-atomic-signal-safe-flag}
 
-Оскільки `raise_signal` може повернутися раніше, ніж фоновий воркер сигналів запустить зворотний виклик `on_signal`, передавайте факт спрацювання з обробника до головного циклу через `SignalFlag` (побудований на `AtomicBool` з упорядкуванням `Acquire`/`Release`/`AcqRel`):
+Оскільки `raise_signal` може повернутися раніше, ніж фоновий воркер сигналів запустить зворотний виклик `on_signal`, передавайте факт спрацювання з обробника до головного циклу через `SignalFlag` (побудований на `AtomicBool` з упорядкуванням `Acquire`/`Release`/`AcqRel`; реалізує `Debug` і `Display`):
 
 | Метод | Сигнатура | Упорядкування та поведінка |
 |---|---|---|

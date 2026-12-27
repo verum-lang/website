@@ -13,8 +13,9 @@ status_detail: "Ring 1.5 (byte-primitive). Pure-Verum Ed25519, NIST P-256, X2551
 :::info{title="Pure-Verum curve implementations"}
 
 `core.security.ecc` ships pure-Verum implementations of **Ed25519** (RFC 8032),
-**X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381), and
-**BLS12-381** (IETF draft-05 signatures, pairings, and threshold aggregation)
+**NIST P-256** (FIPS 186-5), **ECVRF** (RFC 9381), and **BLS12-381** (IETF
+draft-05 signatures, pairings, and threshold aggregation), plus **X25519**
+(RFC 7748) backed by the registered `verum.x25519.scalar_mult` VBC intrinsic,
 with zero C/C++ shims and zero unregistered intrinsics. Pure-Verum BLS12-381
 point decompression, optimal Ate pairing, multi-pairing, and bilinearity execute
 natively in Tier 1 AOT without libc outside the documented OS ABI.
@@ -328,9 +329,9 @@ key. Always run it through HKDF to get uniformly-distributed
 session keys:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -484,7 +485,7 @@ returns `X25519Error.AllZeroOutput` for an all-zero result.
 
 - **Secret-key storage.** Clamped 32-byte scalars are as sensitive
   as long-term keys. Store in a secure keystore; zero memory on
-  drop (see [`util`](/docs/stdlib/subtle) for `zeroise`).
+  drop (see [`core.subtle`](/docs/stdlib/subtle) for `core.subtle.zeroize.secure_zero`).
 - **Downstream KDF.** Never use the raw `X25519SharedSecret` as an
   AEAD key. Run it through HKDF with a protocol-specific salt and
   info context (see [`kdf`](/docs/stdlib/security/kdf)).
@@ -552,7 +553,7 @@ multiplication. The available clamping operation can be exercised separately.
 | File | Role |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | Pure-Verum Ed25519 signatures (RFC 8032) |
-| `core/security/ecc/p256.vr`      | Pure-Verum NIST P-256 ECDH & ECDSA (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | Pure-Verum NIST P-256 ECDH & ECDSA (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 Montgomery-ladder ECDH (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | Pure-Verum ECVRF-EDWARDS25519-SHA512-TAI per RFC 9381 |
 | `core/security/ecc/bls12_381.vr` | Pure-Verum BLS12-381 group ops, optimal Ate pairing, IETF signatures & threshold |

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF와 PBKDF2는 Ring 1.5(바이트 프리미티브)에, Argon2id는 Ring 5(도메인)에 위치합니다. 세 함수 모두 순수 Verum 구현이며 core-tests/security/kdf/* 아래의 스위트는 적합성 인벤토리에서 아직 검증되지 않았습니다."
 locale: "ko"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "1d315f471d6fb1b3"
+canonicalSha256: "9bff9fbec4a55575"
 slug: "/ko/docs/stdlib/security/kdf"
 ---
 
@@ -175,8 +175,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — 255 × HashLen바이트보다 많은 출력을 요청했습니다.
@@ -197,7 +197,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -329,9 +329,9 @@ struct {
 제공합니다.
 
 Verum의 stdlib는 프리미티브 수준에서 HKDF를 제공하며, TLS 1.3의
-`HKDF-Expand-Label` 래퍼는 인코딩이 TLS 전용이므로 `core.net.tls`에
-위치합니다. QUIC의 동등한 키 유도(RFC 9001)는 TLS 1.3의
-`HKDF-Expand-Label`을 그대로 재사용합니다.
+`HKDF-Expand-Label` 래퍼(`hkdf_expand_label`)는 인코딩이 TLS 전용이므로
+`core.net.tls13.keyschedule.hkdf_label`에 위치합니다. QUIC의 동등한 키
+유도(RFC 9001)는 TLS 1.3의 `HKDF-Expand-Label`을 그대로 재사용합니다.
 
 ## 성능 {#performance}
 

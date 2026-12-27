@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（領域層）。core-tests/security/jwt 在直譯器中具迴歸測試覆蓋（regression-only）；cose、otp、password_hash、token、hpke 與 merkle 在一致性清單中仍未驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "d9324a78f299f5b9"
+canonicalSha256: "6dcc7fbd9262b1fe"
 slug: "/zh-tw/docs/stdlib/security/auth-primitives"
 ---
 
@@ -72,7 +72,7 @@ fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, Jwt
 
 ### 驗證 {#verify}
 
-`VerifyOptions` 的欄位為私有；請透過 `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` 建構（以 `Int` 傳入 Unix 紀元秒數），並視需要鏈式呼叫 `.with_iss(...)` 與 `.with_aud(...)`：
+`VerifyOptions` 公開揭露其五個設定欄位（`allowed_algorithms`、`expected_iss`、`expected_aud`、`now_unix`、`clock_skew_sec`），並同時提供便利的建構函式：可透過 `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` 建構（以 `Int` 傳入 Unix 紀元秒數），並視需要鏈式呼叫 `.with_iss(...)` 與 `.with_aud(...)`：
 
 ```verum
 fn validate_token(
@@ -96,7 +96,7 @@ fn validate_token(
 | `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
 | `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-`JwtAlgorithm` 亦列舉了 JOSE 變體（`RS256`..`ES512`、`None`）供 OIDC 標頭檢視之用；`sign_compact` / `verify_compact` 會拒絕 `None`（`JwtError.AlgNone`）以及尚未實作的 RSA/ECDSA 變體（`JwtError.WrongKeyKind`）。
+`JwtAlgorithm` 亦宣告了 JOSE 變體（`RS256`..`ES512`、`None`）；目前 `parse_header`（同時供 `verify_compact` 與 `decode_header_only` 使用）可辨識 `"HS256"`、`"HS384"`、`"HS512"`、`"EdDSA"` 與 `"none"`（會以 `JwtError.AlgNone` 拒絕 `"none"`，並以 `JwtError.AlgorithmMismatch` 拒絕未受辨識的 `"RS256"`..`"ES512"` 標頭），而 `sign_compact` 則會以 `JwtError.WrongKeyKind` 拒絕 `None` 以及尚未實作的 RSA/ECDSA 變體。
 
 ### 安全性態勢 {#security-posture}
 
@@ -120,6 +120,8 @@ mount core.security.cose.{
 ### Sign1（單一簽章者） {#sign1-single-signer}
 
 ```verum
+mount core.security.ecc.ed25519.{Ed25519Seed, Ed25519PublicKey};
+
 fn roundtrip_sign1(
     sk: Ed25519Seed,
     pk: Ed25519PublicKey,
@@ -263,11 +265,11 @@ fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> 
 | 界限 | 限制 | 超出範圍時的行為 |
 | ----- | ----- | -------------------- |
 | 疊代次數下限 | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
-| 疊代次數上限 | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| 疊代次數上限 | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters`（於 PHC `verify` 期間強制檢查；`pbkdf2_hmac_sha256` 在 `hash` 期間會將違反上限映射為 `EncodingError`） |
 | 鹽值位元組數 | `>= 8`（預設 `DEFAULT_SALT_BYTES = 16`） | `PasswordHashError.WeakParameters` |
 | 輸出位元組數 | `>= 16`（預設 `DEFAULT_OUTPUT_BYTES = 32`） | `PasswordHashError.WeakParameters` |
 
-`Argon2idHasher` 與 `Pbkdf2Sha256Hasher` 絕不會靜默降級或切換演算法：以 `Argon2idHasher` 驗證 `$pbkdf2-sha256$...` 字串（或反之）會回傳 `PasswordHashError.UnsupportedBackend`。
+`Argon2idHasher` 與 `Pbkdf2Sha256Hasher` 絕不會靜默降級或切換演算法：帶有不同演算法識別碼的 PHC 字串在區段數相符時會回傳 `PasswordHashError.UnsupportedBackend`，若 `$` 區段數不同則會回傳 `PasswordHashError.MalformedHash`（Argon2id 為 `6` 個區段，PBKDF2-SHA256 為 `5` 個區段）。
 
 ## `token` — 工作階段／CSRF／數字驗證權杖 {#token-session-csrf-numeric-verification-tokens}
 

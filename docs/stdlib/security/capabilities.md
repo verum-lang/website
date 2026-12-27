@@ -134,6 +134,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` keeps its `scope`, `target_id`, and `policy` fields private; callers format denials via `.message(self) -> Text`.
+
 | Type | Method | Signature | Behavior |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` for `Allow`, `false` for `Deny` |
@@ -187,14 +189,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` keeps its five counter fields private; external callers inspect them through `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()`, or raw `permission_stats_read_wire(0..=4)`:
+
 | Item | Signature | Notes |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Reads `total`, `last_entry_hits`, `map_hits`, `policy_invocations`, and `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Snapshots the five router counters (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) into an opaque `PermissionStats` |
 | `permission_clear_stats` | `fn()` | Resets all five counters to zero while preserving the `(scope, target_id)` decision cache |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Returns `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Cache hit rate in basis points (`0..=10000`; returns `0` when `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true` when `policy_invocations > 0` or `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | `@intrinsic` wire helpers | Low-level counter selector (`0..=4`; out-of-range returns `0`) and reset |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Low-level `@intrinsic` counter selector (`0..=4`; out-of-range returns `0`) and reset |
 
 ### Semantics and pitfalls
 

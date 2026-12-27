@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics 在 PanicReport、Location 組合與 panic-context 格式化上具備部分直譯器涵蓋率；非同步 TaskInfo 與 MemHeaderView 執行期建構器仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "3a2f6f129c95f4a6"
+canonicalSha256: "833bcfd5eaa9a904"
 slug: "/zh-tw/docs/stdlib/diagnostics"
 ---
 
@@ -60,11 +60,11 @@ fn main() {
 
 ```verum
 public type PanicReport is {
-    info: PanicInfo,
-    task: Maybe<TaskInfo>,
-    header: Maybe<MemHeaderView>,
-    call_stack: List<CallFrame>,
-    thread_name: Text,
+    public info: PanicInfo,
+    public task: Maybe<TaskInfo>,
+    public header: Maybe<MemHeaderView>,
+    public call_stack: List<CallFrame>,
+    public thread_name: Text,
 };
 ```
 
@@ -112,14 +112,14 @@ implement PanicReport {
 
 ```verum
 public type Location is {
-    file: Text,
-    line: Int,
-    column: Int,
+    public file: Text,
+    public line: Int,
+    public column: Int,
 };
 
 public type PanicInfo is {
-    message: Text,
-    location: Maybe<Location>,
+    public message: Text,
+    public location: Maybe<Location>,
 };
 ```
 
@@ -127,6 +127,7 @@ public type PanicInfo is {
 | --- | --- |
 | `Location.new` | `fn new(file: Text, line: Int, column: Int) -> Location` |
 | `Location`（`Display`、`Debug`） | 格式化為 `file:line:column`。 |
+| `PanicInfo.new` | `fn new(message: Text, location: Maybe<Location>) -> PanicInfo` |
 | `PanicInfo.message` | `fn message(&self) -> &Text` |
 | `PanicInfo.location` | `fn location(&self) -> Maybe<&Location>` |
 | `PanicInfo`（`Debug`） | 格式化為 `PanicInfo { message: ..., at file:line:column }`（當 `location` 為 `Maybe.None` 時省略 `at`）。 |
@@ -137,14 +138,14 @@ public type PanicInfo is {
 
 ```verum
 public type MemHeaderView is {
-    generation: UInt32,
-    epoch: UInt16,
-    capabilities: UInt16,
-    size: UInt32,
-    alignment: UInt32,
-    type_id: UInt32,
-    flags: UInt32,
-    ref_count: UInt32,
+    public generation: UInt32,
+    public epoch: UInt16,
+    public capabilities: UInt16,
+    public size: UInt32,
+    public alignment: UInt32,
+    public type_id: UInt32,
+    public flags: UInt32,
+    public ref_count: UInt32,
 };
 ```
 
@@ -167,11 +168,11 @@ public type MemHeaderView is {
 
 ```verum
 public type CallFrame is {
-    function: Text,
-    file: Text,
-    line: Int,
-    column: Int,
-    instruction_pointer: UInt64,
+    public function: Text,
+    public file: Text,
+    public line: Int,
+    public column: Int,
+    public instruction_pointer: UInt64,
 };
 ```
 
@@ -218,14 +219,14 @@ public type CapEventKind is
 
 ```verum
 public type CapEvent is {
-    kind: CapEventKind,
-    seq: UInt64,
-    ptr_id: UInt64,
-    generation_before: UInt32,
-    generation_after: UInt32,
-    capabilities_before: UInt16,
-    capabilities_after: UInt16,
-    timestamp_ns: UInt64,
+    public kind: CapEventKind,
+    public seq: UInt64,
+    public ptr_id: UInt64,
+    public generation_before: UInt32,
+    public generation_after: UInt32,
+    public capabilities_before: UInt16,
+    public capabilities_after: UInt16,
+    public timestamp_ns: UInt64,
 };
 ```
 
@@ -307,6 +308,8 @@ public type TaskLifecycleState is
 
 ### `TaskInfo` {#taskinfo}
 
+`TaskInfo` 的五個欄位皆為私有；請透過 `TaskInfo.new` 建構值，並透過下方的公開讀取器（getter）存取欄位：
+
 ```verum
 public type TaskInfo is {
     id: TaskId,
@@ -321,6 +324,10 @@ public type TaskInfo is {
 | --- | --- |
 | `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` |
 | `id(&self)` | 回傳 `&TaskId`（呼叫 `.as_int()` 可取得數值任務識別碼）。 |
+| `state(&self)` | 回傳 `&TaskLifecycleState` — 任務目前的生命週期狀態。 |
+| `name(&self)` | 回傳 `&Text` — 任務的診斷名稱（未命名時為空）。 |
+| `poll_count(&self)` | 回傳 `Int` — 任務迄今已完成的總輪詢次數。 |
+| `last_error(&self)` | 回傳 `&Text` — 最近記錄的失敗描述（無錯誤時為空）。 |
 | `is_terminal(&self)` | 若為 `Completed`、`Cancelled` 或 `Failed` 則回傳 `true`；若為 `Pending`、`Running` 或 `Parked` 則回傳 `false`。 |
 | `format_panic_context(&self)` | 雙空白縮排的非同步任務區塊（當 `last_error` 非空時予以包含）。 |
 | `Display` / `Debug` | 單行 `task[id=...,state=...,polls=...,name=...]`（`Display`）與多行結構化傾印（`Debug`）。 |

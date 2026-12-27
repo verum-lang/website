@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF và PBKDF2 nằm ở Ring 1.5 (nguyên thủy byte); Argon2id nằm ở Ring 5 (miền ứng dụng). Cả ba đều là các triển khai bằng Verum thuần túy có bộ kiểm thử dưới core-tests/security/kdf/* vẫn ở trạng thái chưa xác minh trong bảng kiểm kê tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "1d315f471d6fb1b3"
+canonicalSha256: "9bff9fbec4a55575"
 slug: "/vi/docs/stdlib/security/kdf"
 ---
 
@@ -152,8 +152,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — bạn đã yêu cầu nhiều hơn 255 × HashLen byte. Giải pháp: dùng một hàm băm rộng hơn (SHA-512: 16320 B) hoặc hai PRK với các giá trị `info` khác nhau.
@@ -171,7 +171,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -289,7 +289,7 @@ struct {
 
 Cấu trúc `HkdfLabel` đó trở thành tham số `info`. Tiền tố `"tls13 "` mang lại cho TLS 1.3 sự phân tách miền riêng biệt với các giao thức khác sử dụng cùng HKDF.
 
-Thư viện chuẩn của Verum cung cấp HKDF ở mức nguyên thủy; lớp bọc `HKDF-Expand-Label` của TLS 1.3 nằm trong `core.net.tls` vì cách mã hóa của nó đặc thù cho TLS. Phép dẫn xuất khóa tương đương của QUIC (RFC 9001) tái sử dụng nguyên văn `HKDF-Expand-Label` của TLS 1.3.
+Thư viện chuẩn của Verum cung cấp HKDF ở mức nguyên thủy; lớp bọc `HKDF-Expand-Label` (`hkdf_expand_label`) của TLS 1.3 nằm trong `core.net.tls13.keyschedule.hkdf_label` vì cách mã hóa của nó đặc thù cho TLS. Phép dẫn xuất khóa tương đương của QUIC (RFC 9001) tái sử dụng nguyên văn `HKDF-Expand-Label` của TLS 1.3.
 
 ## Hiệu năng {#performance}
 

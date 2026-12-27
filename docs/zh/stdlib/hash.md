@@ -6,7 +6,7 @@ status: unverified
 status_detail: "checksum、fast、crypto 与 legacy 子模块均为纯 Verum 实现。各算法一致性套件在清单中仍处于未验证状态；解释器已知答案检查已覆盖 SHA-256。"
 locale: "zh"
 canonicalId: "stdlib/hash"
-canonicalSha256: "8944bf272d5d18bb"
+canonicalSha256: "d2a438ea42b5c390"
 slug: "/zh/docs/stdlib/hash"
 ---
 
@@ -141,8 +141,8 @@ let streamed: UInt64 = hasher.finalize();
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
 public type Murmur3Hash128 is {
-    high: UInt64,
-    low: UInt64,
+    public high: UInt64,
+    public low: UInt64,
 };
 
 let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
@@ -256,10 +256,10 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 | 模块 | 常量 | 流式方法 | 一次性 / 辅助函数 |
 |---|---|---|---|
 | `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`、`OUTPUT_SIZE = 32`、`H_INIT`、`K` | `Sha256.new()`、`fork(&self)`、`update(&mut self, &[Byte])`、`finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`、自由函数 `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`、`OUTPUT_SIZE = 48` | `Sha384.new()`、`update(&mut self, &[Byte])`、`finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`、`OUTPUT_SIZE = 48` | `Sha384.new()`、`update(&mut self, &[Byte])`、`finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`、自由函数 `digest(&[Byte])` |
 | `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`、`OUTPUT_SIZE = 64` | `Sha512.new()`、`update(&mut self, &[Byte])`、`finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`、自由函数 `digest(&[Byte])`、`compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
-`Sha384` 直接复用 `core.hash.crypto.sha512.compress_block` 配合 FIPS 180-4 §5.3.4 初始值，并将输出截断为 48 字节。
+`Sha384` 复用 `core.hash.crypto.sha512` 的内部辅助函数 `compress_words_buf` 和 `compress_words_slice`，配合 FIPS 180-4 §5.3.4 初始值并将输出截断为 48 字节。
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};

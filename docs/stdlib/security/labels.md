@@ -57,6 +57,7 @@ public type Label is
     | Custom { public name: Text };
 ```
 
+`Label` implements `PartialEq`, `Eq`, `Clone`, `Display`, and `Debug`.
 `flows_to(lo, hi)` returns a `Bool` according to this canonical ordering:
 
 ```text
@@ -125,9 +126,9 @@ flow to the result under a custom policy.
 
 Use `Label` and `flows_to` for explicit classification decisions where
 your application has the relevant tags. Check the result before the
-operation whose policy you want to enforce. Since the wrapper has no
-public inspection API, it does not provide a general checked logging or
-serialization adapter through its public interface.
+operation whose policy you want to enforce; the module does not ship
+built-in checked logging or serialization adapters, so policy enforcement
+remains explicit at the call site.
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};

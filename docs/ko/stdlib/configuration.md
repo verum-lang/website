@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error는 형식 ID와 ConfigError 라우팅에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, format, json, toml, registry 및 convert 스위트는 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "e4bc413101e03fe6"
+canonicalSha256: "7245bc6a439f5cc8"
 slug: "/ko/docs/stdlib/configuration"
 ---
 
@@ -60,10 +60,10 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let root = as_table(&doc).unwrap();
     let k_name = "name";
     let k_port = "port";
-    let name_val = root.get(&k_name).unwrap();
-    let port_val = root.get(&k_port).unwrap();
-    let name = as_string(name_val).unwrap();
-    let port = as_int(port_val).unwrap();
+    let name_val = root.get(k_name).unwrap();
+    let port_val = root.get(k_port).unwrap();
+    let name = as_string(&name_val).unwrap();
+    let port = as_int(&port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -100,12 +100,11 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 
 ## `ConfigValue` — 범용 값 허브 {#configvalue-universal-value-hub}
 
-`ConfigValue`는 `Clone`을 파생하고 구조적 `PartialEq` 및 `Eq`를 구현합니다.
+`ConfigValue`는 `Clone`, 구조적 `PartialEq` 및 `Eq`를 구현합니다.
 모든 형식 어댑터는 텍스트를 `ConfigValue`로 파싱하고 지원되는 배리언트를 다시
 텍스트로 직렬화합니다.
 
 ```verum
-@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -210,7 +209,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `LossPolicy` | `Reject`, `Accept`, `AcceptWithWarnings` | 대상 형식에서 지원되지 않는 기능을 실패 처리(`ConfigErrorKind.LossyConversion`)할지, 조용히 강제 변환할지, 아니면 구조화된 경고와 함께 강제 변환할지 선택합니다. |
 | `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | 강제 변환된 값 하나와 점/인덱스 경로(루트는 `""`)를 설명합니다. |
 | `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | 대상 텍스트와 수집된 경고 목록입니다(`Reject` 및 `Accept`에서는 비어 있음). |
-| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | 손실될 모든 값에 대해 `"<path>: <feature>"` 항목을 반환하는 모의 순회(dry-run) 함수입니다. 빈 리스트는 무손실을 의미합니다. |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | 손실될 모든 값에 대해 `"<path>: <feature>"` 항목(루트에서는 `"<root>: <feature>"`, `ConfigLocalDate`/`ConfigLocalTime`에 대해서는 `"local-date-or-time"`, `ConfigTagged` 페이로드 내부로는 재귀하지 않음)을 반환하는 모의 순회(dry-run) 함수입니다. 빈 리스트는 무손실을 의미합니다. |
 | `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `policy`에 따라 `value`를 `dst.capabilities()`로 강제 변환하고 문자열화합니다. |
 | `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `src`로 `source`를 파싱한 뒤 `dst`로 `convert_value_to_text`를 실행합니다. |
 
@@ -223,9 +222,9 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `ConfigBytes` | `has_bytes` | 표준 패딩 Base64 문자열 (`coerced_to: "base64-string"`). |
 | `ConfigOffsetDateTime` | `has_offset_datetime` | RFC 3339 문자열 (`coerced_to: "string"`). |
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 문자열 (`coerced_to: "string"`). |
-| `ConfigDuration` | `has_duration` | 간결한 기간 텍스트 (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
+| `ConfigDuration` | `has_duration` | 간결한 기간 텍스트 (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`, 음수 기간의 경우 선행 `"-"` 포함; `coerced_to: "string"`). |
 | `ConfigTagged(tag, payload)` | *(항상 손실 발생)* | 태그를 제거하고 `payload`를 재귀적으로 강제 변환 (`coerced_to: "untagged-payload"`). |
-| 이종 타입 `ConfigArray` | `has_heterogeneous_arrays` | `stringify_config_value`를 통한 문자열화된 원소 값들의 배열(null은 `""`, 불리언은 `"true"`/`"false"`, 정수/부동소수는 십진 텍스트, 문자열은 원시 텍스트, 바이트는 Base64, 시간 값은 RFC 3339, 기간은 간결한 텍스트, 태그 값은 태그 없는 페이로드, 중첩 배열은 `[a, b]`, 중첩 테이블은 `{k=v}`; `coerced_to: "string-array"`). |
+| 이종 타입 `ConfigArray` | `has_heterogeneous_arrays` | 문자열화된 원소 값들의 배열(null은 `""`, 불리언은 `"true"`/`"false"`, 정수/부동소수는 십진 텍스트, 문자열은 원시 텍스트, 바이트는 Base64, 시간 값은 RFC 3339, 기간은 간결한 텍스트, 태그 값은 태그 없는 페이로드, 중첩 배열은 `[a, b]`, 중첩 테이블은 `{k=v}`; `coerced_to: "string-array"`). |
 
 ## 내장 형식 어댑터 {#built-in-format-adapters}
 
@@ -236,7 +235,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 [TOML 1.0.0](https://toml.io/en/v1.0.0) 파서 및 직렬화기를 구현합니다.
 
 - **`TomlValue` (10개 배리언트):** `TomlString(Text)`, `TomlInt(Int)`, `TomlFloat(Float)`, `TomlBool(Bool)`, `TomlOffsetDateTime(Rfc3339Time)`, `TomlLocalDateTime(Rfc3339Time)`, `TomlLocalDate(Rfc3339Time)`, `TomlLocalTime(Rfc3339Time)`, `TomlArray(List<TomlValue>)`, `TomlTable(Map<Text, TomlValue>)`.
-- **`TomlError` 및 `TomlErrorKind`:** `TomlError`는 `kind(&self) -> &TomlErrorKind` 및 `position(&self) -> (Int, Int)`(1부터 시작하는 줄 및 UTF-8 바이트 열)을 노출하며 `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다. `TomlErrorKind`는 16개 배리언트를 가집니다(`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
+- **`TomlError` 및 `TomlErrorKind`:** `TomlError`는 `kind(&self) -> &TomlErrorKind`, `position(&self) -> (Int, Int)`(1부터 시작하는 줄 및 UTF-8 바이트 열), 그리고 `message(&self) -> &Text`를 노출하며 `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다. `TomlErrorKind`는 16개 배리언트를 가집니다(`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
 
 | 함수 | 시그니처 | 설명 |
 | --- | --- | --- |
@@ -283,7 +282,7 @@ public type ConfigError is {
 
 - `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError`는 `path`를 `Maybe.None`으로 설정합니다.
 - `with_path(err: ConfigError, path: Text) -> ConfigError`는 다른 모든 필드를 보존하면서 `Maybe.Some(path)`를 첨부합니다.
-- `category(k: &ConfigErrorKind) -> ConfigErrorCategory`는 모든 종류를 5단계 `ConfigErrorCategory`(`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`)에 매핑합니다.
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory`는 모든 종류를 5단계 `ConfigErrorCategory`(`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`)에 매핑합니다. `ConfigError`, `ConfigErrorKind` 및 `ConfigErrorCategory`는 모두 `Display`, `Debug`, `PartialEq`, `Eq` 및 `Clone`을 구현합니다.
 - `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text`는 정규 배리언트 이름을 반환합니다. `config_error_kind_name`은 **`core.configuration.error`**에 위치하며 `core.configuration` 루트에서는 재내보내기되지 **않는다**는 점에 유의하십시오.
 
 ### `FormatId` 및 정규 헬퍼 {#formatid-and-canonical-helpers}

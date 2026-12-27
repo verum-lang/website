@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domena). Zestaw core-tests/security/labels posiada pokrycie regresyjne interpretera obejmujące warianty Label, konstrukcję Labeled, porządek flows_to oraz join."
 locale: "pl"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3f0c48aed5792b76"
+canonicalSha256: "7d5f888b927b800d"
 slug: "/pl/docs/stdlib/security/labels"
 ---
 
@@ -61,6 +61,7 @@ public type Label is
     | Custom { public name: Text };
 ```
 
+`Label` implementuje `PartialEq`, `Eq`, `Clone`, `Display` oraz `Debug`.
 `flows_to(lo, hi)` zwraca wartość `Bool` zgodnie z następującym porządkiem kanonicznym:
 
 ```text
@@ -130,9 +131,9 @@ niestandardowej do `TopSecret`. Nie traktuj tego wyniku zastępczego jako dowodu
 
 Używaj `Label` i `flows_to` do jawnych decyzji klasyfikacyjnych tam, gdzie
 aplikacja posiada odpowiednie znaczniki. Sprawdź wynik przed operacją, której
-politykę chcesz wymusić. Ponieważ opakowanie nie ma publicznego API inspekcji,
-nie udostępnia ogólnego sprawdzanego adaptera logowania ani serializacji poprzez
-swój interfejs publiczny.
+politykę chcesz wymusić; moduł nie dostarcza wbudowanych sprawdzanych adapterów
+logowania ani serializacji, więc egzekwowanie polityki pozostaje jawne w miejscu
+wywołania.
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};

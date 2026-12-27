@@ -7,7 +7,7 @@ status_detail: "Модульные тесты в интерпретаторе п
 slug: "/ru/docs/stdlib/cli"
 locale: "ru"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — декларативный фреймворк для CLI {#core-cli-declarative-cli-framework}
@@ -209,7 +209,7 @@ CLI-программа — это дерево узлов `CommandSpec`. Каж�
 
 | Метод | Сигнатура | Поведение |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Заимствует захваченную запись флага (поля `CapturedFlag` `values` и `occurrences` ограничены областью `public(in core.cli)`; вне `core.cli` используйте `switch_set` / `flag_value`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Заимствует захваченную запись флага (`CapturedFlag` предоставляет `values(&self) -> &List<Text>` и `occurrences(&self) -> Int`; `CapturedArg` предоставляет `values(&self) -> &List<Text>`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true`, если `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Первое захваченное значение для `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Первое захваченное значение для позиционного аргумента `name` |
@@ -295,7 +295,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Длинные опции: `--flag value`, `--flag=value` (только первый символ `=` разделяет имя и значение, поэтому `--mode=λ=x` даёт `λ=x`, а `--mode=` даёт `""`) и `--no-flag` для флагов с `.negatable()`.
 - Короткие опции: `-f value`, `-fvalue` (приклеенное значение) и сгруппированные переключатели `-abc` (каждый с арностью `Exactly(0)`).
 - Встроенные перехваты: `--help` / `-h` (если не задан `disable_help_flag`) и `--version` / `-V` (если не задан `disable_version_flag`).
-- Маркеры: `--` завершает разбор опций (последующие токены сохраняются внутренне в `ParseOutcome.trailing` с областью видимости `public(in core.cli)`), одиночный `-` трактуется как позиционный аргумент, а `-1` трактуется как позиционный аргумент, когда включён `allow_negative_numbers`.
+- Маркеры: `--` завершает разбор опций (последующие токены сохраняются в `ParseOutcome` и доступны через `trailing(&self) -> &List<Text>`, наряду с `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool` и `version_requested(&self) -> Bool`), одиночный `-` трактуется как позиционный аргумент, а `-1` трактуется как позиционный аргумент, когда включён `allow_negative_numbers`.
 
 ### Поверхность комбинаторов {#combinator-surface}
 
@@ -479,8 +479,8 @@ groff/troff с разделами `NAME`, `SYNOPSIS`, `DESCRIPTION`, `OPTIONS`,
 
 | Элемент | Сигнатура / Варианты | Назначение |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(приватные поля: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Конфигурация сессии (приглашение по умолчанию `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Буфер истории в рамках сессии |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, а также геттеры `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Конфигурация сессии (по умолчанию: приглашение `"<app_name>> "`, история включена с пределом `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Буфер истории в рамках сессии |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Классификация сырой строки ввода |
 | `classify` | `fn(line: &Text) -> LineAction` | Распознаёт `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` или передаёт токенизированный argv дальше |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | Разбивает токены по пробелам, уважая фрагменты в двойных кавычках `"..."` |
@@ -518,8 +518,9 @@ groff/troff с разделами `NAME`, `SYNOPSIS`, `DESCRIPTION`, `OPTIONS`,
 - Каждый член `ArgGroup` ссылается на существующий длинный флаг.
 - Ни один обязательный флаг не конфликтует напрямую (`conflicts_with`) с другим обязательным флагом.
 
-Типы: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`,
-`message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`, `to_text()`).
+Типы: `Severity` (`Error`, `Warning`, `Info`), `Finding` (геттеры `severity(&self) -> &Severity`,
+`where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`,
+`findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Пропозициональный SAT-решатель (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

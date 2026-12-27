@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain)。core-tests/security/permission 在一致性清单中仍处于未验证状态；值级能力限制与编译器分类注解作为相互独立的机制运行。"
 locale: "zh"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/zh/docs/stdlib/security/capabilities"
 ---
 
@@ -122,6 +122,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` 将其 `scope`、`target_id` 和 `policy` 字段保持为私有；调用方通过 `.message(self) -> Text` 格式化拒绝信息。
+
 | 类型 | 方法 | 签名 | 行为 |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `Allow` 时为 `true`，`Deny` 时为 `false` |
@@ -173,14 +175,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` 将其五个计数器字段保持为私有；外部调用方通过 `cache_hits()`、`cache_hit_rate_bps()`、`observed_active_policy()` 或原始 `permission_stats_read_wire(0..=4)` 检查它们：
+
 | 项 | 签名 | 说明 |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | 读取 `total`、`last_entry_hits`、`map_hits`、`policy_invocations` 与 `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | 将五个路由器计数器（`total`、`last_entry_hits`、`map_hits`、`policy_invocations`、`denials`）快照到不透明的 `PermissionStats` 中 |
 | `permission_clear_stats` | `fn()` | 将全部五个计数器重置为零，同时保留 `(scope, target_id)` 决策缓存 |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | 返回 `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | 以基点表示的缓存命中率（`0..=10000`；当 `total == 0` 时返回 `0`） |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | 当 `policy_invocations > 0` 或 `denials > 0` 时为 `true` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | `@intrinsic` 线协议辅助函数 | 底层计数器选择器（`0..=4`；越界返回 `0`）与重置 |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | 底层 `@intrinsic` 计数器选择器（`0..=4`；越界返回 `0`）与重置 |
 
 ### 语义与陷阱 {#semantics-and-pitfalls}
 

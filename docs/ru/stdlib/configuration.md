@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Набор core-tests/configuration/error имеет регрессионное покрытие в интерпретаторе для идентификаторов форматов и маршрутизации ConfigError; наборы format, json, toml, registry и convert остаются непроверенными в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "e4bc413101e03fe6"
+canonicalSha256: "7245bc6a439f5cc8"
 slug: "/ru/docs/stdlib/configuration"
 ---
 
@@ -56,10 +56,10 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let root = as_table(&doc).unwrap();
     let k_name = "name";
     let k_port = "port";
-    let name_val = root.get(&k_name).unwrap();
-    let port_val = root.get(&k_port).unwrap();
-    let name = as_string(name_val).unwrap();
-    let port = as_int(port_val).unwrap();
+    let name_val = root.get(k_name).unwrap();
+    let port_val = root.get(k_port).unwrap();
+    let name = as_string(&name_val).unwrap();
+    let port = as_int(&port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -95,10 +95,9 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 
 ## `ConfigValue` — универсальный концентратор значений {#configvalue-universal-value-hub}
 
-`ConfigValue` выводит `Clone` и реализует структурные `PartialEq` и `Eq`. Каждый адаптер формата выполняет разбор в `ConfigValue` и сериализует поддерживаемые варианты обратно в текст.
+`ConfigValue` реализует `Clone`, структурные `PartialEq` и `Eq`. Каждый адаптер формата выполняет разбор в `ConfigValue` и сериализует поддерживаемые варианты обратно в текст.
 
 ```verum
-@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -194,7 +193,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `LossPolicy` | `Reject`, `Accept`, `AcceptWithWarnings` | Определяет, должны ли неподдерживаемые возможности целевого формата завершаться ошибкой (`ConfigErrorKind.LossyConversion`), приводиться молча или приводиться со структурированными предупреждениями. |
 | `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | Описывает одно приведённое значение и его путь через точку/индекс (`""` в корне). |
 | `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | Целевой текст плюс собранные предупреждения (пусто при `Reject` и `Accept`). |
-| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Пробный проход, возвращающий записи `"<path>: <feature>"` для каждого значения, которое будет потеряно; пустой список означает конвертацию без потерь. |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Пробный проход, возвращающий записи `"<path>: <feature>"` (`"<root>: <feature>"` в корне; `"local-date-or-time"` для `ConfigLocalDate`/`ConfigLocalTime`; не выполняет рекурсивный спуск в полезную нагрузку `ConfigTagged`) для каждого значения, которое будет потеряно; пустой список означает конвертацию без потерь. |
 | `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Приводит `value` к `dst.capabilities()` согласно `policy` и сериализует в текст. |
 | `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Разбирает `source` с помощью `src`, затем запускает `convert_value_to_text` в `dst`. |
 
@@ -206,9 +205,9 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `ConfigBytes` | `has_bytes` | Стандартная строка Base64 с выравниванием (`coerced_to: "base64-string"`). |
 | `ConfigOffsetDateTime` | `has_offset_datetime` | Строка RFC 3339 (`coerced_to: "string"`). |
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Строка RFC 3339 (`coerced_to: "string"`). |
-| `ConfigDuration` | `has_duration` | Компактный текст длительности (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
+| `ConfigDuration` | `has_duration` | Компактный текст длительности (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`, с ведущим `"-"` для отрицательных длительностей; `coerced_to: "string"`). |
 | `ConfigTagged(tag, payload)` | *(всегда с потерями)* | Отбрасывает тег и рекурсивно приводит `payload` (`coerced_to: "untagged-payload"`). |
-| Разнородный `ConfigArray` | `has_heterogeneous_arrays` | Массив строковых представлений значений элементов через `stringify_config_value` (`""` для null, `"true"`/`"false"` для булевых значений, десятичный текст для целых/чисел с плавающей запятой, исходный текст для строк, Base64 для байтов, RFC 3339 для временных типов, компактный текст для длительностей, полезная нагрузка без тега для тегированных значений, `[a, b]` для вложенных массивов и `{k=v}` для вложенных таблиц; `coerced_to: "string-array"`). |
+| Разнородный `ConfigArray` | `has_heterogeneous_arrays` | Массив строковых представлений значений элементов (`""` для null, `"true"`/`"false"` для булевых значений, десятичный текст для целых/чисел с плавающей запятой, исходный текст для строк, Base64 для байтов, RFC 3339 для временных типов, компактный текст для длительностей, полезная нагрузка без тега для тегированных значений, `[a, b]` для вложенных массивов и `{k=v}` для вложенных таблиц; `coerced_to: "string-array"`). |
 
 ## Встроенные адаптеры форматов {#built-in-format-adapters}
 
@@ -217,7 +216,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 `core.configuration.toml` реализует строгий парсер и сериализатор [TOML 1.0.0](https://toml.io/en/v1.0.0) со встроенными ограничениями ресурсов (глубина 128, строка 32 МиБ, массив 1 000 000 элементов, таблица 1 000 000 ключей).
 
 - **`TomlValue` (10 вариантов):** `TomlString(Text)`, `TomlInt(Int)`, `TomlFloat(Float)`, `TomlBool(Bool)`, `TomlOffsetDateTime(Rfc3339Time)`, `TomlLocalDateTime(Rfc3339Time)`, `TomlLocalDate(Rfc3339Time)`, `TomlLocalTime(Rfc3339Time)`, `TomlArray(List<TomlValue>)`, `TomlTable(Map<Text, TomlValue>)`.
-- **`TomlError` и `TomlErrorKind`:** `TomlError` предоставляет `kind(&self) -> &TomlErrorKind` и `position(&self) -> (Int, Int)` (строка и байтовый столбец UTF-8 с 1-индексацией) и реализует `Display`, `Debug`, `PartialEq` и `Eq`. `TomlErrorKind` содержит 16 вариантов (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
+- **`TomlError` и `TomlErrorKind`:** `TomlError` предоставляет `kind(&self) -> &TomlErrorKind`, `position(&self) -> (Int, Int)` (строка и байтовый столбец UTF-8 с 1-индексацией) и `message(&self) -> &Text`, а также реализует `Display`, `Debug`, `PartialEq` и `Eq`. `TomlErrorKind` содержит 16 вариантов (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
 
 | Функция | Сигнатура | Описание |
 | --- | --- | --- |
@@ -260,7 +259,7 @@ public type ConfigError is {
 
 - `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` устанавливает `path` в `Maybe.None`.
 - `with_path(err: ConfigError, path: Text) -> ConfigError` прикрепляет `Maybe.Some(path)`, сохраняя все остальные поля.
-- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` отображает каждый вид ошибки в пятиуровневый `ConfigErrorCategory` (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`).
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` отображает каждый вид ошибки в пятиуровневый `ConfigErrorCategory` (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`). `ConfigError`, `ConfigErrorKind` и `ConfigErrorCategory` реализуют `Display`, `Debug`, `PartialEq`, `Eq` и `Clone`.
 - `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` возвращает каноническое имя варианта. Обратите внимание, что `config_error_kind_name` находится в **`core.configuration.error`** и **не** реэкспортируется из корня `core.configuration`.
 
 ### `FormatId` и канонические помощники {#formatid-and-canonical-helpers}

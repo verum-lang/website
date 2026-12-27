@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kriptografik ilkeller (KDF, şifreleyiciler, AEAD, ECC, PQ, ZK), JWT, güvenlik etiketleri, yetkinlikler, gizli bilgiler, bölgeler, SPIFFE ve X.509/tedarik zinciri modülleri core-tests/security/* genelinde partial ve regression-only kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/security"
-canonicalSha256: "89bfbab6c996626b"
+canonicalSha256: "69832506aff9d35d"
 slug: "/tr/docs/stdlib/security"
 ---
 
@@ -119,11 +119,12 @@ türünü alır.
 ## X.509 nesne tanımlayıcıları {#x-509-object-identifiers}
 
 `core.security.x509.oid.Oid`, `UInt32` yay (arc) değerlerinden oluşan sıralı bir
-dizi depolar. `Oid.from` sağlanan dilimi kopyalar. `PartialEq` ve `Eq`
-uygulamaları tam diziyi karşılaştırır. `Hash` uygulaması, dizi uzunluğu ve her
-yay dâhil olmak üzere kanonik `List` özetini kullanır. Eşit yaylara sahip ayrı
-olarak ayrılmış tanımlayıcılar eşit olarak karşılaştırılır ve bir özetleyiciye
-(hasher) aynı değerleri besler. Jenerik işlevler bu protokolleri zorunlu kılabilir.
+dizi depolar. `Oid.from` sağlanan dilimi kopyalar. `Clone`, `PartialEq`, `Eq`,
+`Hash`, `Display` ve `Debug` uygular; eşitlik tam diziyi karşılaştırır ve `Hash`,
+dizi uzunluğu ve her yay dâhil olmak üzere kanonik `List` özetini kullanır. Eşit
+yaylara sahip ayrı olarak ayrılmış tanımlayıcılar eşit olarak karşılaştırılır ve
+bir özetleyiciye (hasher) aynı değerleri besler. Jenerik işlevler bu protokolleri
+zorunlu kılabilir.
 
 ## Köken bilgisi değer eşitliği {#provenance-value-equality}
 
@@ -218,7 +219,7 @@ damgasından önce veya bozulmuş bir kilitten yapılan bir okuma `Maybe.None`
 döndürür. Bozulmuş bir önbelleği kurtaran ilk yazıcı, içeriğini yeni girdiyle
 değiştirir.
 
-Kaynak: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+Kaynaklar: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr) (depolar, URL oluşturma ve `RepoCache`) ve [`core/security/tuf/client.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/client.vr) (`parse_root_public`, `trusted_state_new`, `rotate_root`, `update`, `download_target`, `cache_delegated_targets` ve `lookup_target`; `parse_root_public`, `rotate_root` ve `cache_delegated_targets` öğelerini doğrudan `core.security.tuf.client` içinden `mount` edin).
 
 ## Kimlik bilgileri, OIDC ve şeffaflık günlükleri {#credentials-oidc-transparency-log}
 
@@ -247,9 +248,10 @@ fn configure_identity() {
         .with_session_token("sts-session-token");
     assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
 
-    // Güvenilir yayımlama için OIDC doğrulayıcı seçenekleri (tam issuer + audience eşleşmesi).
+    // Güvenilir yayımlama için OIDC doğrulayıcı seçenekleri (tam issuer + audience eşleşmesi;
+    // OidcAudience, Single(Text) ve OneOf(Set<Text>) seçeneklerini sunar).
     let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
-    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+    let _opts = verify_options_default(issuer, OidcAudience.Single("verum-registry"));
 
     // X.509 OID değer eşitliği ve özetleme.
     let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);

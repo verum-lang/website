@@ -7,7 +7,7 @@ status_detail: "I test di conformità dell'interprete coprono core-tests/shell/e
 slug: "/it/docs/stdlib/shell"
 locale: "it"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — scripting di shell tipizzato {#core-shell-typed-shell-scripting}
@@ -299,7 +299,7 @@ Alternative pure in-process all'avvio di `grep`, `sed`, `awk`, `sort`, `uniq` e 
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Sostituzione letterale per ciascuna riga |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Estrazione di campi con indice base 0 per spazi bianchi o separatore esplicito (`""` se assente) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Ordinamento lessicografico e deduplicazione consecutiva |
-| `wc` / `Counts` | `(&Text) -> Counts` *(campi privati `lines`, `words`, `bytes`)* | Conteggio di righe, parole e byte |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; implementa `Clone`, `PartialEq`, `Eq`, `Debug`) | Conteggio di righe, parole e byte |
 | `column_format` | `(&List<List<Text>>) -> Text` | Formattatore tabellare con spaziatura automatica alla larghezza |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Wrapper trasduttori compatibili con le pipeline |
 
@@ -484,7 +484,7 @@ Chiama `background(command)` o `background_with_grace(command, grace)` all'inter
 | `PortNumber` | `parse(n)` — intero in `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — nome host RFC-1123, ≤ 253 caratteri | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 caratteri minuscoli/cifre/punti/trattini, nessun `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, percorso `.yaml`/`.yml` e `timeout: PortNumber` | Campi privati |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, percorso `.yaml`/`.yml` e `timeout: PortNumber` | Campi pubblici (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## Helper per script (`core.shell.script`) {#script}
 

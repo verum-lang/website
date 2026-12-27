@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). core-tests/security/jwt는 인터프리터 회귀 테스트(regression-only)로 다루어지며, cose, otp, password_hash, token, hpke 및 merkle은 적합성 인벤토리에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "d9324a78f299f5b9"
+canonicalSha256: "6dcc7fbd9262b1fe"
 slug: "/ko/docs/stdlib/security/auth-primitives"
 ---
 
@@ -72,7 +72,7 @@ fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, Jwt
 
 ### 검증 {#verify}
 
-`VerifyOptions`는 필드를 비공개로 유지합니다. `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)`로 생성하며(Unix 에포크 초를 `Int`로 전달), 필요에 따라 `.with_iss(...)`와 `.with_aud(...)`를 체이닝합니다:
+`VerifyOptions`는 다섯 개의 설정 필드(`allowed_algorithms`, `expected_iss`, `expected_aud`, `now_unix`, `clock_skew_sec`)를 공개로 노출하는 동시에 편리한 생성자도 제공합니다. `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)`로 생성하며(Unix 에포크 초를 `Int`로 전달), 필요에 따라 `.with_iss(...)`와 `.with_aud(...)`를 체이닝합니다:
 
 ```verum
 fn validate_token(
@@ -96,7 +96,7 @@ fn validate_token(
 | `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
 | `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-`JwtAlgorithm`은 OIDC 헤더 검사를 위해 JOSE 배리언트(`RS256`..`ES512`, `None`)도 열거합니다. `sign_compact` / `verify_compact`는 `None`(`JwtError.AlgNone`)과 미구현 RSA/ECDSA 배리언트(`JwtError.WrongKeyKind`)를 거부합니다.
+`JwtAlgorithm`은 JOSE 배리언트(`RS256`..`ES512`, `None`)도 선언합니다. 현재 (`verify_compact`와 `decode_header_only`가 모두 사용하는) `parse_header`는 `"HS256"`, `"HS384"`, `"HS512"`, `"EdDSA"`, `"none"`을 인식하며(`"none"`은 `JwtError.AlgNone`으로, 인식되지 않은 `"RS256"`..`"ES512"` 헤더는 `JwtError.AlgorithmMismatch`로 거부), `sign_compact`는 `None`과 미구현 RSA/ECDSA 배리언트를 `JwtError.WrongKeyKind`로 거부합니다.
 
 ### 보안 원칙 {#security-posture}
 
@@ -120,6 +120,8 @@ WebAuthn 패스키, CWT(CBOR Web Token, RFC 8392), mDoc 모바일 운전면허�
 ### Sign1 (단일 서명자) {#sign1-single-signer}
 
 ```verum
+mount core.security.ecc.ed25519.{Ed25519Seed, Ed25519PublicKey};
+
 fn roundtrip_sign1(
     sk: Ed25519Seed,
     pk: Ed25519PublicKey,
@@ -263,11 +265,11 @@ fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> 
 | 경계 | 제한 | 범위 초과 시 동작 |
 | ----- | ----- | -------------------- |
 | 반복 횟수 하한 | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
-| 반복 횟수 상한 | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| 반복 횟수 상한 | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` (PHC `verify` 중에 적용되며, `hash` 중 상한 위반은 `pbkdf2_hmac_sha256`에서 `EncodingError`로 매핑됨) |
 | 솔트 바이트 | `>= 8` (기본값 `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
 | 출력 바이트 | `>= 16` (기본값 `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
-`Argon2idHasher`와 `Pbkdf2Sha256Hasher`는 알고리즘을 조용히 다운그레이드하거나 전환하지 않습니다: `$pbkdf2-sha256$...` 문자열을 `Argon2idHasher`로 검증하거나 그 반대로 검증하면 `PasswordHashError.UnsupportedBackend`를 반환합니다.
+`Argon2idHasher`와 `Pbkdf2Sha256Hasher`는 알고리즘을 조용히 다운그레이드하거나 전환하지 않습니다: 다른 알고리즘 식별자를 가진 PHC 문자열은 세그먼트 개수가 일치할 경우 `PasswordHashError.UnsupportedBackend`를 반환하고, `$`-세그먼트 개수가 다를 경우(Argon2id의 경우 `6`개 세그먼트, PBKDF2-SHA256의 경우 `5`개 세그먼트) `PasswordHashError.MalformedHash`를 반환합니다.
 
 ## `token` — 세션 / CSRF / 숫자 인증 토큰 {#token-session-csrf-numeric-verification-tokens}
 

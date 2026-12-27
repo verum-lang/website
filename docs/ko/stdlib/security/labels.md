@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (도메인). core-tests/security/labels는 Label 배리언트, Labeled 생성, flows_to 순서 및 join에 대한 인터프리터 회귀 테스트를 포함합니다."
 locale: "ko"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3f0c48aed5792b76"
+canonicalSha256: "7d5f888b927b800d"
 slug: "/ko/docs/stdlib/security/labels"
 ---
 
@@ -61,6 +61,7 @@ public type Label is
     | Custom { public name: Text };
 ```
 
+`Label`은 `PartialEq`, `Eq`, `Clone`, `Display` 및 `Debug`를 구현합니다.
 `flows_to(lo, hi)`는 다음 표준 순서에 따라 `Bool`을 반환합니다:
 
 ```text
@@ -124,8 +125,8 @@ public fn join(a: Label, b: Label) -> Label;
 
 애플리케이션이 관련 태그를 보유한 지점에서 명시적 분류 결정을 내릴 때
 `Label`과 `flows_to`를 사용하십시오. 정책을 강제하려는 연산을 수행하기
-전에 결과를 확인하십시오. 이 래퍼에는 공개 검사 API가 없으므로, 공개
-인터페이스를 통해 범용 검사 로깅 또는 직렬화 어댑터를 제공하지는 않습니다.
+전에 결과를 확인하십시오. 이 모듈에는 내장 검사 로깅이나 직렬화 어댑터가
+포함되어 있지 않으므로, 정책 강제는 호출 지점에서 명시적으로 처리해야 합니다.
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};

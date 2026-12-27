@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain)。core-tests/security/regions は適合性インベントリで未検証のままです。実行時世代別アリーナは core.mem.arena にあります。"
 locale: "ja"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "25e8b737b05c1dbe"
+canonicalSha256: "41ebbb2d6f1414c3"
 slug: "/ja/docs/stdlib/security/regions"
 ---
 
@@ -52,7 +52,7 @@ end   // リージョン ρ はここで解放される
 
 ## API {#api}
 
-4 つのレコード型（`Lifetime`、`LifetimeSet`、`LifetimeEnv`、および `LifetimeType`）はすべて、フィールドを `core.security.regions` に対してプライベートに保ちます。外部コードは下記のエクスポートされた関数のみを通じてこれらを構築・操作し、`EscapeVerdict` に対するパターンマッチによってエスケープ結果を検査します。
+4 つのレコード型（`Lifetime`、`LifetimeSet`、`LifetimeEnv`、および `LifetimeType`）と `EscapeVerdict.Escape` はすべてフィールドを `public` として公開しており、あわせて下記のコンストラクタおよび集合演算ヘルパーも提供しています。
 
 ### ライフタイムとリージョン集合 {#lifetimes-and-region-sets}
 
@@ -65,15 +65,15 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// 抽象リージョン — 名前付きライフタイム（フィールド `name` はプライベート）。
-public type Lifetime is { name: Text };
+/// 抽象リージョン — 名前付きライフタイム。
+public type Lifetime is { public name: Text };
 
 /// 名前からライフタイムを構築します。
 public fn region(name: Text) -> Lifetime;
 
-/// List<Lifetime> をバックエンドとするリージョン集合（フィールド `regions` はプライベート）。
-/// 和集合および env へのプッシュは挿入順を保持し、名前で重複を排除します。
-public type LifetimeSet is { regions: List<Lifetime> };
+/// List<Lifetime> をバックエンドとするリージョン集合。
+/// `region_set_union` と `region_env_push` は挿入順を保持し、名前で重複を排除します。
+public type LifetimeSet is { public regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
 public fn region_set_empty() -> LifetimeSet;
@@ -86,7 +86,7 @@ public fn region_set_is_subset_of(a: LifetimeSet, b: LifetimeSet) -> Bool;
 ### ライフタイム環境 — 「今どのリージョンがスコープ内にあるか」 {#lifetime-environments-which-regions-are-in-scope-right-now}
 
 ```verum
-public type LifetimeEnv is { in_scope: LifetimeSet };
+public type LifetimeEnv is { public in_scope: LifetimeSet };
 
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
@@ -102,8 +102,8 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 /// `payload` は印字可能な表現（"List<Int>", "Tree"）であり、
 /// モデルが解析対象の型システムに依存しないよう Text として保持されます。
 public type LifetimeType is {
-    payload: Text,
-    regions: LifetimeSet,
+    public payload: Text,
+    public regions: LifetimeSet,
 };
 
 public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
@@ -114,7 +114,7 @@ public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
 ```verum
 public type EscapeVerdict is
     | Ok
-    | Escape { region: Lifetime, returned_type: Text };
+    | Escape { public region: Lifetime, public returned_type: Text };
 
 /// 型が依存するすべてのリージョンが呼び出し元の環境に含まれている場合に限り Ok を返します。
 /// Escape は、違反しているリージョンと、それをスコープ外に持ち出してしまう型を報告します。

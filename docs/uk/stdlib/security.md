@@ -6,7 +6,7 @@ status: partial
 status_detail: "Криптографічні примітиви (KDF, шифри, AEAD, ECC, PQ, ZK), JWT, мітки безпеки, повноваження, секрети, регіони, SPIFFE та модулі X.509/ланцюга постачання мають покриття partial і regression-only в межах core-tests/security/*."
 locale: "uk"
 canonicalId: "stdlib/security"
-canonicalSha256: "89bfbab6c996626b"
+canonicalSha256: "69832506aff9d35d"
 slug: "/uk/docs/stdlib/security"
 ---
 
@@ -120,12 +120,12 @@ fn main() {
 ## Ідентифікатори об'єктів X.509 {#x-509-object-identifiers}
 
 `core.security.x509.oid.Oid` зберігає впорядковану послідовність значень
-дуг `UInt32`. `Oid.from` копіює переданий зріз. Його реалізації `PartialEq`
-та `Eq` порівнюють повну послідовність. Його реалізація `Hash` використовує
-канонічний геш `List`, включно з довжиною послідовності та кожною дугою.
-Окремо виділені ідентифікатори з однаковими дугами порівнюються як рівні та
-передають однакові значення до гешера. Узагальнені функції можуть вимагати
-ці протоколи.
+дуг `UInt32`. `Oid.from` копіює переданий зріз. Він реалізує `Clone`,
+`PartialEq`, `Eq`, `Hash`, `Display` та `Debug`; рівність порівнює
+повну послідовність, а `Hash` використовує канонічний геш `List`, включно з
+довжиною послідовності та кожною дугою. Окремо виділені ідентифікатори з
+однаковими дугами порівнюються як рівні та передають однакові значення до
+гешера. Узагальнені функції можуть вимагати ці протоколи.
 
 ## Рівність значень походження {#provenance-value-equality}
 
@@ -220,7 +220,7 @@ snapshot і верхньорівневих targets. `download_target(&state, &re
 дає `Maybe.None`. Перший записувач, що відновлює отруєний кеш, замінює його
 вміст новим записом.
 
-Джерело: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+Джерела: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr) (репозиторії, формування URL та `RepoCache`) і [`core/security/tuf/client.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/client.vr) (`parse_root_public`, `trusted_state_new`, `rotate_root`, `update`, `download_target`, `cache_delegated_targets` та `lookup_target`; імпортуйте `parse_root_public`, `rotate_root` і `cache_delegated_targets` напряму з `core.security.tuf.client`).
 
 ## Облікові дані, OIDC і журнали прозорості {#credentials-oidc-transparency-log}
 
@@ -247,9 +247,10 @@ fn configure_identity() {
         .with_session_token("sts-session-token");
     assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
 
-    // Параметри верифікатора OIDC для довіреної публікації (точний збіг видавця та аудиторії).
+    // Параметри верифікатора OIDC для довіреної публікації (точний збіг видавця та аудиторії;
+    // OidcAudience надає Single(Text) і OneOf(Set<Text>)).
     let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
-    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+    let _opts = verify_options_default(issuer, OidcAudience.Single("verum-registry"));
 
     // Рівність значень і гешування X.509 OID.
     let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);

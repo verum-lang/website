@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Halka 5 (alan). core-tests/security/permission uyumluluk envanterinde doğrulanmamış durumdadır; değer düzeyinde yetki kısıtlamaları ve derleyici sınıflandırma ek açıklamaları ayrı mekanizmalar olarak çalışır."
 locale: "tr"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/tr/docs/stdlib/security/capabilities"
 ---
 
@@ -138,6 +138,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied`, `scope`, `target_id` ve `policy` alanlarını gizli tutar; çağıranlar retleri `.message(self) -> Text` aracılığıyla biçimlendirir.
+
 | Tür | Yöntem | İmza | Davranış |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `Allow` için `true`, `Deny` için `false` |
@@ -192,14 +194,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` beş sayaç alanını gizli tutar; dış çağıranlar bunları `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()` veya ham `permission_stats_read_wire(0..=4)` aracılığıyla inceler:
+
 | Öğe | İmza | Notlar |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | `total`, `last_entry_hits`, `map_hits`, `policy_invocations` ve `denials` alanlarını okur |
+| `permission_stats` | `fn() -> PermissionStats` | Beş yönlendirici sayacının (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) anlık görüntüsünü opak bir `PermissionStats` içine alır |
 | `permission_clear_stats` | `fn()` | `(scope, target_id)` karar önbelleğini korurken beş sayacın tamamını sıfırlar |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | `last_entry_hits + map_hits` döndürür |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Baz puan cinsinden önbellek isabet oranı (`0..=10000`; `total == 0` iken `0` döndürür) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `policy_invocations > 0` veya `denials > 0` olduğunda `true` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | `@intrinsic` aktarım yardımcıları | Düşük düzey sayaç seçici (`0..=4`; aralık dışı `0` döndürür) ve sıfırlama |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Düşük düzey `@intrinsic` sayaç seçici (`0..=4`; aralık dışı `0` döndürür) ve sıfırlama |
 
 ### Anlambilim ve tuzaklar {#semantics-and-pitfalls}
 

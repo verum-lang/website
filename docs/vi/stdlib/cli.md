@@ -7,7 +7,7 @@ status_detail: "Các kiểm thử đơn vị dưới trình thông dịch bao ph
 slug: "/vi/docs/stdlib/cli"
 locale: "vi"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — framework CLI khai báo {#core-cli-declarative-cli-framework}
@@ -172,7 +172,7 @@ Bên trong một handler, `HandlerContext` cung cấp:
 
 | Phương thức | Chữ ký | Hành vi |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Mượn bản ghi cờ đã thu được (các trường `values` và `occurrences` của `CapturedFlag` có phạm vi `public(in core.cli)`; hãy dùng `switch_set` / `flag_value` ở bên ngoài `core.cli`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Mượn bản ghi cờ đã thu được (`CapturedFlag` phơi bày `values(&self) -> &List<Text>` và `occurrences(&self) -> Int`; `CapturedArg` phơi bày `values(&self) -> &List<Text>`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` khi `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Giá trị đầu tiên thu được cho `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Giá trị đầu tiên thu được cho tham số vị trí `name` |
@@ -255,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Tùy chọn dài: `--flag value`, `--flag=value` (chỉ dấu `=` đầu tiên phân tách tên và giá trị, nên `--mode=λ=x` cho ra `λ=x` và `--mode=` cho ra `""`), và `--no-flag` đối với các cờ được đánh dấu `.negatable()`.
 - Tùy chọn ngắn: `-f value`, `-fvalue` (giá trị dính liền), và các công tắc gộp `-abc` (mỗi công tắc có số ngôi `Exactly(0)`).
 - Xử lý ngắn mạch tích hợp: `--help` / `-h` (trừ khi bật `disable_help_flag`) và `--version` / `-V` (trừ khi bật `disable_version_flag`).
-- Dấu hiệu kết thúc: `--` kết thúc phân tích tùy chọn (các token tiếp theo được thu giữ nội bộ trong `ParseOutcome.trailing`, có phạm vi `public(in core.cli)`), `-` đứng riêng được coi là tham số vị trí, và `-1` được coi là tham số vị trí khi bật `allow_negative_numbers`.
+- Dấu hiệu kết thúc: `--` kết thúc phân tích tùy chọn (các token tiếp theo được thu giữ trong `ParseOutcome`, có thể đọc qua `trailing(&self) -> &List<Text>`, bên cạnh `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool`, và `version_requested(&self) -> Bool`), `-` đứng riêng được coi là tham số vị trí, và `-1` được coi là tham số vị trí khi bật `allow_negative_numbers`.
 
 ### Bề mặt tổ hợp tử {#combinator-surface}
 
@@ -398,8 +398,8 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Thành phần | Chữ ký / Biến thể | Mục đích |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(các trường riêng tư: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Cấu hình phiên (dấu nhắc mặc định `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Bộ đệm lịch sử trong phiên |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, cùng các hàm getter `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Cấu hình phiên (mặc định: dấu nhắc `"<app_name>> "`, bật lịch sử với giới hạn `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Bộ đệm lịch sử trong phiên |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Phân loại một dòng đầu vào thô |
 | `classify` | `fn(line: &Text) -> LineAction` | Nhận diện `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, hoặc chuyển tiếp argv đã tách token |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | Tách các token theo khoảng trắng trong khi tôn trọng các đoạn đặt trong ngoặc kép `"..."` |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - Mọi thành viên `ArgGroup` đều trỏ tới một tên cờ dài đang tồn tại.
 - Không có cờ bắt buộc nào trực tiếp `conflicts_with` một cờ bắt buộc khác.
 
-Các kiểu: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`, `message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`, `to_text()`).
+Các kiểu: `Severity` (`Error`, `Warning`, `Info`), `Finding` (các hàm getter `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Bộ giải SAT mệnh đề (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

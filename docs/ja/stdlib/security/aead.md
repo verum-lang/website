@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の AES-GCM および ChaCha20-Poly1305 実装。適合性インベントリ上ではスイートは未検証のままであり、インタプリタの既知回答テストはパスする一方、ネイティブ AOT ではパック済みバイト配列フィールドのローワリング制限を共有しています。"
 locale: "ja"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/ja/docs/stdlib/security/aead"
 ---
 
@@ -92,7 +92,7 @@ TLS 1.3（RFC 8446）は AEAD を必須としています。QUIC（RFC 9001）�
    └────────────────────┘              └──────────────────────────┘
 ```
 
-どちらの AEAD も同じ `encrypt(iv, aad, plaintext, &mut ct, &mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_, AeadError>` の契約を公開しており、内部実装のみが異なります。
+どちらの AEAD も同じ `encrypt(iv, aad, plaintext, &mut ct, &mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)` の契約を公開しており、AES-GCM では `Result<(), GcmError>`、ChaCha20-Poly1305 では `Result<(), AeadError>` を返します。
 
 ## どちらの AEAD を使うべきか {#which-aead-should-i-use}
 
@@ -141,7 +141,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -292,7 +293,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -411,7 +413,7 @@ Verum の API はナンスの一意性を強制**しません** — これは呼
 ### メッセージ長の制限 {#message-length-limits}
 
 - **AES-GCM**: メッセージあたり最大 `2^36 - 32 = ~64 GiB`。この上限は 32 ビットカウンタ + 128 ビットブロックサイズに由来します。この上限に近づく前に鍵をローテーションしてください。
-- **ChaCha20-Poly1305**: メッセージあたり最大 `2^38 = ~256 GiB`。理由は同じです（32 ビットカウンタ × 64 バイトブロック）。
+- **ChaCha20-Poly1305**: メッセージあたり最大 `2^38 - 64 = 274_877_906_880` バイト（~256 GiB）（カウンタ `0` はワンタイム Poly1305 鍵の導出に使われるため `(2^32 - 1) × 64`）。
 
 実際には、TLS 1.3 はこれらの上限より*はるかに*手前で鍵をローテーションします（`2^24 ≈ 16 M` レコードごと）。
 

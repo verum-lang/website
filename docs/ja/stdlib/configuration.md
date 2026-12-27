@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error はフォーマット ID および ConfigError ルーティングに対するリグレッション専用のインタプリタカバレッジを持ちます。format、json、toml、registry、および convert スイートは INVENTORY.md 上では未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "e4bc413101e03fe6"
+canonicalSha256: "7245bc6a439f5cc8"
 slug: "/ja/docs/stdlib/configuration"
 ---
 
@@ -56,10 +56,10 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let root = as_table(&doc).unwrap();
     let k_name = "name";
     let k_port = "port";
-    let name_val = root.get(&k_name).unwrap();
-    let port_val = root.get(&k_port).unwrap();
-    let name = as_string(name_val).unwrap();
-    let port = as_int(port_val).unwrap();
+    let name_val = root.get(k_name).unwrap();
+    let port_val = root.get(k_port).unwrap();
+    let name = as_string(&name_val).unwrap();
+    let port = as_int(&port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -95,10 +95,9 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 
 ## `ConfigValue` — 汎用値ハブ {#configvalue-universal-value-hub}
 
-`ConfigValue` は `Clone` を導出し、構造的な `PartialEq` および `Eq` を実装します。すべてのフォーマットアダプタは `ConfigValue` へパースし、サポートするバリアントをテキストへシリアライズし戻します。
+`ConfigValue` は `Clone`、構造的な `PartialEq`、および `Eq` を実装します。すべてのフォーマットアダプタは `ConfigValue` へパースし、サポートするバリアントをテキストへシリアライズし戻します。
 
 ```verum
-@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -194,7 +193,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `LossPolicy` | `Reject`、`Accept`、`AcceptWithWarnings` | 変換先で未サポートの機能に遭遇した際、失敗させるか（`ConfigErrorKind.LossyConversion`）、黙示的に強制変換するか、構造化された警告付きで強制変換するかを選択します。 |
 | `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | 強制変換された 1 つの値とそのドット／インデックスパス（ルートは `""`）を記述します。 |
 | `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | 変換先テキストと収集された警告（`Reject` および `Accept` の場合は空）。 |
-| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | 失われるすべての値について `"<path>: <feature>"` エントリを返すドライラン走査。空リストは無損失を意味します。 |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | 失われるすべての値について `"<path>: <feature>"` エントリ（ルートでは `"<root>: <feature>"`、`ConfigLocalDate`/`ConfigLocalTime` では `"local-date-or-time"`、`ConfigTagged` ペイロード内には再帰しません）を返すドライラン走査。空リストは無損失を意味します。 |
 | `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `policy` に従って `value` を `dst.capabilities()` へ強制変換し、文字列化します。 |
 | `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | `src` で `source` をパースし、続いて `dst` に対して `convert_value_to_text` を実行します。 |
 
@@ -206,9 +205,9 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `ConfigBytes` | `has_bytes` | 標準パディング付き Base64 文字列（`coerced_to: "base64-string"`）。 |
 | `ConfigOffsetDateTime` | `has_offset_datetime` | RFC 3339 文字列（`coerced_to: "string"`）。 |
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 文字列（`coerced_to: "string"`）。 |
-| `ConfigDuration` | `has_duration` | コンパクトな期間テキスト（`"0s"`、`"Xns"`、`"Xms"`、`"Xs"`、`"Xm"`、`"Xh"`）。 |
+| `ConfigDuration` | `has_duration` | コンパクトな期間テキスト（`"0s"`、`"Xns"`、`"Xms"`、`"Xs"`、`"Xm"`、`"Xh"`、負の期間では先頭に `"-"` が付きます；`coerced_to: "string"`）。 |
 | `ConfigTagged(tag, payload)` | *(常に損失あり)* | タグを剥がして `payload` を再帰的に強制変換します（`coerced_to: "untagged-payload"`）。 |
-| 異種混在の `ConfigArray` | `has_heterogeneous_arrays` | `stringify_config_value` による文字列化された要素値の配列（null は `""`、真偽値は `"true"`/`"false"`、整数/浮動小数点数は十進テキスト、文字列は生のテキスト、バイト列は Base64、日時型は RFC 3339、期間はコンパクトテキスト、タグ付き値はタグなしペイロード、ネストされた配列は `[a, b]`、ネストされたテーブルは `{k=v}`、`coerced_to: "string-array"`）。 |
+| 異種混在の `ConfigArray` | `has_heterogeneous_arrays` | 文字列化された要素値の配列（null は `""`、真偽値は `"true"`/`"false"`、整数/浮動小数点数は十進テキスト、文字列は生のテキスト、バイト列は Base64、日時型は RFC 3339、期間はコンパクトテキスト、タグ付き値はタグなしペイロード、ネストされた配列は `[a, b]`、ネストされたテーブルは `{k=v}`、`coerced_to: "string-array"`）。 |
 
 ## 組み込みフォーマットアダプタ {#built-in-format-adapters}
 
@@ -217,7 +216,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 `core.configuration.toml` は、組み込みのリソース上限（深度 128、文字列 32 MiB、配列 1,000,000 要素、テーブル 1,000,000 キー）を備えた厳密な [TOML 1.0.0](https://toml.io/en/v1.0.0) パーサおよびシリアライザを実装しています。
 
 - **`TomlValue`（10 バリアント）:** `TomlString(Text)`、`TomlInt(Int)`、`TomlFloat(Float)`、`TomlBool(Bool)`、`TomlOffsetDateTime(Rfc3339Time)`、`TomlLocalDateTime(Rfc3339Time)`、`TomlLocalDate(Rfc3339Time)`、`TomlLocalTime(Rfc3339Time)`、`TomlArray(List<TomlValue>)`、`TomlTable(Map<Text, TomlValue>)`。
-- **`TomlError` および `TomlErrorKind`:** `TomlError` は `kind(&self) -> &TomlErrorKind` と `position(&self) -> (Int, Int)`（1 始まりの行と UTF-8 バイト列）を公開し、`Display`、`Debug`、`PartialEq`、および `Eq` を実装します。`TomlErrorKind` には 16 のバリアント（`UnexpectedEof`、`UnexpectedChar`、`InvalidEscape`、`InvalidNumber`、`InvalidUnicode`、`InvalidDateTime`、`DuplicateKey`、`DepthLimit`、`StringTooLong`、`TableTooLarge`、`ArrayTooLarge`、`TrailingGarbage`、`EmptyKey`、`KeyAfterValue`、`RedefineSuperTable`、`TypeMismatchInArray`）があります。
+- **`TomlError` および `TomlErrorKind`:** `TomlError` は `kind(&self) -> &TomlErrorKind`、`position(&self) -> (Int, Int)`（1 始まりの行と UTF-8 バイト列）、および `message(&self) -> &Text` を公開し、`Display`、`Debug`、`PartialEq`、および `Eq` を実装します。`TomlErrorKind` には 16 のバリアント（`UnexpectedEof`、`UnexpectedChar`、`InvalidEscape`、`InvalidNumber`、`InvalidUnicode`、`InvalidDateTime`、`DuplicateKey`、`DepthLimit`、`StringTooLong`、`TableTooLarge`、`ArrayTooLarge`、`TrailingGarbage`、`EmptyKey`、`KeyAfterValue`、`RedefineSuperTable`、`TypeMismatchInArray`）があります。
 
 | 関数 | シグネチャ | 説明 |
 | --- | --- | --- |
@@ -260,7 +259,7 @@ public type ConfigError is {
 
 - `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` は `path` を `Maybe.None` に設定します。
 - `with_path(err: ConfigError, path: Text) -> ConfigError` は他のすべてのフィールドを保持したまま `Maybe.Some(path)` を付与します。
-- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` はすべての種別を 5 段階の `ConfigErrorCategory`（`EcClient`、`EcUpstream`、`EcResource`、`EcConversion`、`EcInternal`）へマッピングします。
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` はすべての種別を 5 段階の `ConfigErrorCategory`（`EcClient`、`EcUpstream`、`EcResource`、`EcConversion`、`EcInternal`）へマッピングします。`ConfigError`、`ConfigErrorKind`、および `ConfigErrorCategory` はいずれも `Display`、`Debug`、`PartialEq`、`Eq`、および `Clone` を実装します。
 - `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` は正準バリアント名を返します。なお、`config_error_kind_name` は **`core.configuration.error`** に存在し、`core.configuration` ルートからは再エクスポートされ**ません**。
 
 ### `FormatId` と正準ヘルパー {#formatid-and-canonical-helpers}

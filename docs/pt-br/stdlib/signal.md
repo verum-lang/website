@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal possui cobertura parcial no interpretador sobre as variantes de Signal e os números de sinal POSIX; streams assíncronos de sinais e guardas de processo são exercitados na suíte de conformidade da linguagem."
 locale: "pt-br"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/pt-br/docs/stdlib/signal"
 ---
 
@@ -167,10 +167,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | Método | Assinatura | Comportamento |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Retorna o número bruto do sinal na plataforma alvo (`-1` para sinais não suportados no Windows). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Converte um número de sinal da plataforma alvo em um `Signal`, ou `Maybe.None` se não reconhecido (`0` e `2` mapeiam para `Int` e `Term` no Windows). |
-| `name` | `fn name(&self) -> Text` | Retorna o nome POSIX canônico (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Também usado por `Display` e `Debug`. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | Retorna `false` para `Signal.Kill` e `Signal.Stop`, e `true` para todas as outras variantes. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Retorna o número bruto do sinal na plataforma alvo (`-1` para sinais não suportados no Windows). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Converte um número de sinal da plataforma alvo em um `Signal`, ou `Maybe.None` se não reconhecido (`0`, `2` e `6` mapeiam para `Int`, `Term` e `Abort` no Windows). |
+| `name` | `pure fn name(&self) -> Text` | Retorna o nome POSIX canônico (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Também usado por `Display` e `Debug`. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | Retorna `false` para `Signal.Kill` e `Signal.Stop`, e `true` para todas as outras variantes. |
 
 ---
 
@@ -236,7 +236,7 @@ Use `core.sys.signal` diretamente quando precisar de controle bruto de disposiç
 
 ### `SignalFlag` — flag atômica segura para sinais {#signalflag-atomic-signal-safe-flag}
 
-Como `raise_signal` pode retornar antes que o worker de sinais em segundo plano execute um callback `on_signal`, comunique a conclusão de um manipulador para o laço principal por meio de `SignalFlag` (respaldado por `AtomicBool` com ordenação `Acquire`/`Release`/`AcqRel`):
+Como `raise_signal` pode retornar antes que o worker de sinais em segundo plano execute um callback `on_signal`, comunique a conclusão de um manipulador para o laço principal por meio de `SignalFlag` (respaldado por `AtomicBool` com ordenação `Acquire`/`Release`/`AcqRel`; implementa `Debug` e `Display`):
 
 | Método | Assinatura | Ordenação e comportamento |
 |---|---|---|

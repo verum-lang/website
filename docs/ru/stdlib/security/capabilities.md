@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кольцо 5 (domain). core-tests/security/permission остаётся непроверенным в инвентаре соответствия; ограничения возможностей на уровне значений и аннотации классификации компилятора работают как отдельные механизмы."
 locale: "ru"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/ru/docs/stdlib/security/capabilities"
 ---
 
@@ -140,6 +140,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` хранит свои поля `scope`, `target_id` и `policy` приватными; вызывающий код форматирует отказы через `.message(self) -> Text`.
+
 | Тип | Метод | Сигнатура | Поведение |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` для `Allow`, `false` для `Deny` |
@@ -193,14 +195,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` хранит свои пять полей-счётчиков приватными; внешний код инспектирует их через `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()` или низкоуровневую `permission_stats_read_wire(0..=4)`:
+
 | Элемент | Сигнатура | Примечания |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Считывает `total`, `last_entry_hits`, `map_hits`, `policy_invocations` и `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Создаёт снимок пяти счётчиков маршрутизатора (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) в виде непрозрачного `PermissionStats` |
 | `permission_clear_stats` | `fn()` | Сбрасывает все пять счётчиков в ноль, сохраняя кеш решений `(scope, target_id)` |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Возвращает `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Доля попаданий в кеш в базисных пунктах (`0..=10000`; возвращает `0` при `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true`, если `policy_invocations > 0` или `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | Сетевые помощники `@intrinsic` | Низкоуровневый селектор счётчика (`0..=4`; вне диапазона возвращает `0`) и сброс |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Низкоуровневый `@intrinsic`-селектор счётчика (`0..=4`; вне диапазона возвращает `0`) и сброс |
 
 ### Семантика и подводные камни {#semantics-and-pitfalls}
 

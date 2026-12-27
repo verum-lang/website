@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Reine Verum-Implementierungen in den Submodulen checksum, fast, crypto und legacy. Einzelne Algorithmen-Suiten sind im Konformitätsinventar weiterhin unverifiziert; Known-Answer-Prüfungen im Interpreter decken SHA-256 ab."
 locale: "de"
 canonicalId: "stdlib/hash"
-canonicalSha256: "8944bf272d5d18bb"
+canonicalSha256: "d2a438ea42b5c390"
 slug: "/de/docs/stdlib/hash"
 ---
 
@@ -162,8 +162,8 @@ Partitioning.
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
 public type Murmur3Hash128 is {
-    high: UInt64,
-    low: UInt64,
+    public high: UInt64,
+    public low: UInt64,
 };
 
 let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
@@ -297,11 +297,12 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 | Modul | Konstanten | Streaming-Methoden | Einmalig / Helfer |
 |---|---|---|---|
 | `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, freies `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, freies `digest(&[Byte])` |
 | `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, freies `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
-`Sha384` verwendet `core.hash.crypto.sha512.compress_block` direkt mit den
-Startwerten nach FIPS 180-4 §5.3.4 wieder und kürzt die Ausgabe auf 48 Bytes.
+`Sha384` verwendet die internen Hilfsfunktionen `compress_words_buf` und
+`compress_words_slice` aus `core.hash.crypto.sha512` mit den Startwerten nach
+FIPS 180-4 §5.3.4 wieder und kürzt die Ausgabe auf 48 Bytes.
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};

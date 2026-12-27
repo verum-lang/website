@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (Byte-Primitiv). Reine Verum-Implementierungen für AES-GCM und ChaCha20-Poly1305. Suiten bleiben im Konformitätsinventar unverifiziert; Known-Answer-Tests bestehen im Interpreter, während natives AOT die Absenkungsbeschränkungen gepackter Byte-Array-Felder teilt."
 locale: "de"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/de/docs/stdlib/security/aead"
 ---
 
@@ -107,8 +107,9 @@ Immer AEAD.
 ```
 
 Beide AEADs bieten denselben Vertrag `encrypt(iv, aad, plaintext, &mut ct,
-&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_, AeadError>` und
-unterscheiden sich nur intern.
+&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)` und liefern
+`Result<(), GcmError>` für AES-GCM bzw. `Result<(), AeadError>` für
+ChaCha20-Poly1305 zurück.
 
 ## Welches AEAD sollte ich verwenden? {#which-aead-should-i-use}
 
@@ -177,7 +178,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -355,7 +357,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -497,8 +500,7 @@ Ihr Zielprotokoll dies handhabt.
 - **AES-GCM**: max. `2^36 - 32 = ~64 GiB` pro Nachricht. Die Grenze ergibt
   sich aus dem 32-Bit-Zähler + der 128-Bit-Blockgröße. Rotieren Sie Schlüssel,
   bevor Sie sich dieser Grenze nähern.
-- **ChaCha20-Poly1305**: max. `2^38 = ~256 GiB` pro Nachricht. Derselbe
-  Grund (32-Bit-Zähler × 64-Byte-Block).
+- **ChaCha20-Poly1305**: max. `2^38 - 64 = 274_877_906_880` Bytes (~256 GiB) pro Nachricht (`(2^32 - 1) × 64`, da Zähler `0` den Einmal-Poly1305-Schlüssel ableitet).
 
 In der Praxis rotiert TLS 1.3 Schlüssel *weit* unterhalb dieser Grenzen
 (alle 2^24 ≈ 16 Mio. Records).

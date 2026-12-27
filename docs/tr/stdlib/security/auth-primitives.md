@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Halka 5 (domain). core-tests/security/jwt yorumlayıcı gerileme kapsamına sahiptir (regression-only); cose, otp, password_hash, token, hpke ve merkle uyumluluk envanterinde doğrulanmamış (unverified) durumdadır."
 locale: "tr"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "d9324a78f299f5b9"
+canonicalSha256: "6dcc7fbd9262b1fe"
 slug: "/tr/docs/stdlib/security/auth-primitives"
 ---
 
@@ -74,9 +74,12 @@ fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, Jwt
 
 ### Doğrulama {#verify}
 
-`VerifyOptions` alanlarını gizli tutar; Unix başlangıç zamanı (epoch)
-saniyelerini `Int` olarak geçirip `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)`
-ile oluşturun ve gerektiğinde `.with_iss(...)` ve `.with_aud(...)` zincirleyin:
+`VerifyOptions` beş yapılandırma alanını (`allowed_algorithms`,
+`expected_iss`, `expected_aud`, `now_unix`, `clock_skew_sec`) ergonomik
+kurucuların yanında açık (`public`) olarak sunar: Unix başlangıç zamanı
+(epoch) saniyelerini `Int` olarak geçirip
+`VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` ile
+oluşturun ve gerektiğinde `.with_iss(...)` ve `.with_aud(...)` zincirleyin:
 
 ```verum
 fn validate_token(
@@ -105,10 +108,14 @@ güvenmeyin). Doğrulanmış taleplere `parsed.claims()` aracılığıyla erişi
 | `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
 | `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-`JwtAlgorithm`, OIDC üstbilgi incelemesi için JOSE varyantlarını da
-(`RS256`..`ES512`, `None`) sıralar; `sign_compact` / `verify_compact`,
-`None` (`JwtError.AlgNone`) ve gerçekleştirilmemiş RSA/ECDSA varyantlarını
-(`JwtError.WrongKeyKind`) reddeder.
+`JwtAlgorithm` ayrıca JOSE varyantlarını (`RS256`..`ES512`, `None`)
+bildirir; şu anda hem `verify_compact` hem de `decode_header_only`
+tarafından kullanılan `parse_header`, `"HS256"`, `"HS384"`, `"HS512"`,
+`"EdDSA"` ve `"none"` üstbilgilerini tanır (`"none"` değerini
+`JwtError.AlgNone` ile, tanınmayan `"RS256"`..`"ES512"` üstbilgilerini ise
+`JwtError.AlgorithmMismatch` ile reddeder); `sign_compact` ise `None` ve
+gerçekleştirilmemiş RSA/ECDSA varyantlarını `JwtError.WrongKeyKind` ile
+reddeder.
 
 ### Güvenlik duruşu {#security-posture}
 
@@ -141,6 +148,8 @@ ile isteğe bağlı bir anahtar kimliği ekleyin.
 ### Sign1 (tek imzalayıcı) {#sign1-single-signer}
 
 ```verum
+mount core.security.ecc.ed25519.{Ed25519Seed, Ed25519PublicKey};
+
 fn roundtrip_sign1(
     sk: Ed25519Seed,
     pk: Ed25519PublicKey,
@@ -309,14 +318,15 @@ fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> 
 | Sınır | Limit | Aralık dışında eylem |
 | ----- | ----- | -------------------- |
 | Yineleme alt sınırı | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
-| Yineleme üst sınırı | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| Yineleme üst sınırı | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` (PHC `verify` sırasında zorlanır; `pbkdf2_hmac_sha256`, `hash` sırasındaki üst sınır ihlalini `EncodingError` olarak eşler) |
 | Tuz baytları | `>= 8` (varsayılan `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
 | Çıktı baytları | `>= 16` (varsayılan `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
 `Argon2idHasher` ve `Pbkdf2Sha256Hasher` asla sessizce sürüm düşürmez veya
-algoritma değiştirmez: `$pbkdf2-sha256$...` biçimindeki bir dizeyi
-`Argon2idHasher` ile doğrulamak (ya da tersi)
-`PasswordHashError.UnsupportedBackend` döndürür.
+algoritma değiştirmez: farklı bir algoritma tanımlayıcısına sahip bir PHC
+dizesi, bölüm sayıları eşleştiğinde `PasswordHashError.UnsupportedBackend`,
+`$`-bölüm sayısı farklı olduğunda ise `PasswordHashError.MalformedHash`
+döndürür (Argon2id için `6` bölüm, PBKDF2-SHA256 için `5` bölüm).
 
 ## `token` — oturum / CSRF / sayısal doğrulama belirteçleri {#token-session-csrf-numeric-verification-tokens}
 

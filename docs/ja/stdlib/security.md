@@ -6,7 +6,7 @@ status: partial
 status_detail: "暗号プリミティブ（KDF、共通鍵暗号、AEAD、ECC、耐量子暗号、ZK）、JWT、セキュリティラベル、ケイパビリティ、シークレット、リージョン、SPIFFE、および X.509／サプライチェーンモジュールは、core-tests/security/* 全体で partial および regression-only カバレッジを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/security"
-canonicalSha256: "89bfbab6c996626b"
+canonicalSha256: "69832506aff9d35d"
 slug: "/ja/docs/stdlib/security"
 ---
 
@@ -119,11 +119,12 @@ WebAuthn packed アテステーションおよび FIDO U2F アテステーショ
 ## X.509 オブジェクト識別子 {#x-509-object-identifiers}
 
 `core.security.x509.oid.Oid` は順序付けられた `UInt32` アーク値のシーケンスを
-格納します。`Oid.from` は渡されたスライスをコピーします。その `PartialEq` および
-`Eq` 実装はシーケンス全体を比較します。その `Hash` 実装はシーケンス長と
-各アークを含む標準の `List` ハッシュを使用します。別々にアロケートされた
-識別子であっても、アークが等しければ等価と判定され、ハッシャーに同じ値を
-渡します。ジェネリック関数はこれらのプロトコルを要求できます。
+格納します。`Oid.from` は渡されたスライスをコピーします。`Clone`、
+`PartialEq`、`Eq`、`Hash`、`Display`、および `Debug` を実装しており、
+等価性比較ではシーケンス全体を比較し、`Hash` ではシーケンス長と各アークを含む
+標準の `List` ハッシュを使用します。別々にアロケートされた識別子であっても、
+アークが等しければ等価と判定され、ハッシャーに同じ値を渡します。ジェネリック関数は
+これらのプロトコルを要求できます。
 
 ## プロベナンス値の等価性 {#provenance-value-equality}
 
@@ -217,7 +218,7 @@ UTF-8 バイト列の SHA-256 プレフィックスに一致させることが�
 キャッシュを回復する最初の書き込み処理は、その内容を新しいエントリで
 置き換えます。
 
-ソース: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr)。
+ソース: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr)（リポジトリ、URL 構成、および `RepoCache`）および [`core/security/tuf/client.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/client.vr)（`parse_root_public`、`trusted_state_new`、`rotate_root`、`update`、`download_target`、`cache_delegated_targets`、および `lookup_target`；`parse_root_public`、`rotate_root`、および `cache_delegated_targets` は `core.security.tuf.client` から直接 mount してください）。
 
 ## クレデンシャル、OIDC、および透明性ログ {#credentials-oidc-transparency-log}
 
@@ -244,9 +245,10 @@ fn configure_identity() {
         .with_session_token("sts-session-token");
     assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
 
-    // 信頼されたパブリッシング用の OIDC 検証オプション（発行者とオーディエンスの完全一致）。
+    // 信頼されたパブリッシング用の OIDC 検証オプション（発行者とオーディエンスの完全一致；
+    // OidcAudience は Single(Text) と OneOf(Set<Text>) を提供します）。
     let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
-    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+    let _opts = verify_options_default(issuer, OidcAudience.Single("verum-registry"));
 
     // X.509 OID の値等価性とハッシュ化。
     let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal dispose d'une couverture partielle dans l'interpréteur sur les variantes Signal et les numéros de signaux POSIX ; les flux de signaux asynchrones et les gardes de processus sont exercés dans la suite de conformité du langage."
 locale: "fr"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/fr/docs/stdlib/signal"
 ---
 
@@ -167,10 +167,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | Méthode | Signature | Comportement |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Renvoie le numéro de signal brut de la plateforme cible (`-1` pour les signaux non pris en charge sous Windows). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Convertit un numéro de signal de la plateforme cible en `Signal`, ou `Maybe.None` s’il est inconnu (`0` et `2` correspondent à `Int` et `Term` sous Windows). |
-| `name` | `fn name(&self) -> Text` | Renvoie le nom POSIX canonique (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Également utilisé par `Display` et `Debug`. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | Renvoie `false` pour `Signal.Kill` et `Signal.Stop`, et `true` pour toutes les autres variantes. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Renvoie le numéro de signal brut de la plateforme cible (`-1` pour les signaux non pris en charge sous Windows). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Convertit un numéro de signal de la plateforme cible en `Signal`, ou `Maybe.None` s’il est inconnu (`0`, `2` et `6` correspondent à `Int`, `Term` et `Abort` sous Windows). |
+| `name` | `pure fn name(&self) -> Text` | Renvoie le nom POSIX canonique (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Également utilisé par `Display` et `Debug`. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | Renvoie `false` pour `Signal.Kill` et `Signal.Stop`, et `true` pour toutes les autres variantes. |
 
 ---
 
@@ -236,7 +236,7 @@ Utilisez directement `core.sys.signal` lorsque vous avez besoin d’un contrôle
 
 ### `SignalFlag` — drapeau atomique sûr face aux signaux {#signalflag-atomic-signal-safe-flag}
 
-Parce que `raise_signal` peut rendre la main avant que le travailleur de signaux en arrière-plan n’exécute un rappel `on_signal`, communiquez l’achèvement depuis un gestionnaire vers la boucle principale via `SignalFlag` (adossé à `AtomicBool` avec ordonnancement `Acquire`/`Release`/`AcqRel`) :
+Parce que `raise_signal` peut rendre la main avant que le travailleur de signaux en arrière-plan n’exécute un rappel `on_signal`, communiquez l’achèvement depuis un gestionnaire vers la boucle principale via `SignalFlag` (adossé à `AtomicBool` avec ordonnancement `Acquire`/`Release`/`AcqRel` ; implémente `Debug` et `Display`) :
 
 | Méthode | Signature | Ordonnancement et comportement |
 |---|---|---|

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear yorumlayıcı altında kararlıdır; core-tests/logic/kripke ve core-tests/logic/separation INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/logic"
-canonicalSha256: "6845da278e43bd0c"
+canonicalSha256: "db27716d284249c8"
 slug: "/tr/docs/stdlib/logic"
 ---
 
@@ -42,7 +42,7 @@ erişimine açık olması için vardır.
 |---|---|---|
 | `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Duruma bağlı özellikler, yetenek erişilebilirliği, modal çerçeve aksiyomları |
 | `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, doğrusal değilleme) | Kaynak tüketimi, `affine`/`linear` akıl yürütme, oturum türleri |
-| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Ayrık yığın ayak izleri, işaretçi sahipliği, durumlu doğrulama |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`), `HoareTriple`, `Capability` | Ayrık yığın ayak izleri, işaretçi sahipliği, durumlu doğrulama |
 
 ## Hızlı başlangıç {#quick-start}
 
@@ -70,9 +70,9 @@ fn main() {
 ### Çerçeveler {#frames}
 
 ```verum
-public type World       is { id: Text };
-public type KripkeEdge  is { from: World, to: World };
-public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
+public type World       is { public id: Text };
+public type KripkeEdge  is { public from: World, public to: World };
+public type KripkeFrame is { public worlds: List<World>, public edges: List<KripkeEdge> };
 
 // Akıllı oluşturucular
 public fn world(id: Text) -> World;
@@ -82,7 +82,8 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
 Bir **Kripke çerçevesi**, bir dünyalar kümesi ile ikili bir erişilebilirlik
-bağıntısından oluşur. Modal formüller **bir dünyada** değerlendirilir. Modül
+bağıntısından oluşur. `World`, `KripkeEdge` ve `KripkeFrame` türlerinin tümü
+`Clone` uygular. Modal formüller **bir dünyada** değerlendirilir. Modül
 ayrıca Kripke kenarlarını `core.collections.graph.Edge<World, ()>` türüne
 izdüşüren çizge-görünüm dönüştürme yardımcıları (`kripke_edge_to_graph`,
 `kripke_edges_as_graph` ve `kripke_out_edges`) sağlar.
@@ -90,8 +91,8 @@ izdüşüren çizge-görünüm dönüştürme yardımcıları (`kripke_edge_to_g
 ### Değerlemeler {#valuations}
 
 ```verum
-public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
-public type Valuation  is { facts: List<WorldFact> };
+public type WorldFact  is { public world_id: Text, public atom: Text, public truth: Bool };
+public type Valuation  is { public facts: List<WorldFact> };
 
 public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
@@ -107,13 +108,13 @@ Mevcut olmayan bir olgu `false` olarak değerlendirilir.
 public type ModalForm is
     | True
     | False
-    | Atom    { name: Text }                               // önerme atomu p
-    | Not     { inner: Heap<ModalForm> }                   // ¬φ
-    | And     { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Or      { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Implies { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Box     { inner: Heap<ModalForm> }                   // □φ — zorunlu olarak
-    | Diamond { inner: Heap<ModalForm> };                  // ◇φ — olanaklı olarak
+    | Atom    { public name: Text }                               // önerme atomu p
+    | Not     { public inner: Heap<ModalForm> }                   // ¬φ
+    | And     { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Or      { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Implies { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Box     { public inner: Heap<ModalForm> }                   // □φ — zorunlu olarak
+    | Diamond { public inner: Heap<ModalForm> };                  // ◇φ — olanaklı olarak
 
 // Akıllı oluşturucular — alt öğeleri Heap<ModalForm> içine sarar
 public fn modal_atom(name: Text) -> ModalForm;
@@ -347,16 +348,16 @@ adlandırılmış yüklemler, Hoare üçlüleri ve yığın yetenek katmanları.
 ```verum
 public type HeapPredicate is
     | Emp
-    | PointsTo { addr: Text, value: Text }
-    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | Pure { prop: Text }
-    | Named { name: Text, args: Text };
+    | PointsTo { public addr: Text, public value: Text }
+    | Sep { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | And { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | Pure { public prop: Text }
+    | Named { public name: Text, public args: Text };
 
 public type HoareTriple is {
-    pre: HeapPredicate,
-    command: Text,
-    post: HeapPredicate,
+    public pre: HeapPredicate,
+    public command: Text,
+    public post: HeapPredicate,
 };
 
 public type Capability is

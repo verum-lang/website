@@ -7,7 +7,7 @@ status_detail: "Тесты соответствия в интерпретато�
 slug: "/ru/docs/stdlib/shell"
 locale: "ru"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — типизированные сценарии оболочки {#core-shell-typed-shell-scripting}
@@ -376,7 +376,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Построчная буквальная замена |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Извлечение поля с индексом от 0 по пробельными символам или явному разделителю (`""` при отсутствии) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Лексикографическая сортировка и удаление последовательных дубликатов |
-| `wc` / `Counts` | `(&Text) -> Counts` *(приватные поля `lines`, `words`, `bytes`)* | Подсчёт строк, слов и байтов |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; реализует `Clone`, `PartialEq`, `Eq`, `Debug`) | Подсчёт строк, слов и байтов |
 | `column_format` | `(&List<List<Text>>) -> Text` | Табличный форматтер с автоматическим выравниванием пробелами |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Обёртки трансдьюсеров, совместимые с конвейерами |
 
@@ -616,7 +616,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — целое в `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — имя хоста RFC-1123, ≤ 253 символов | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 символа из строчных букв, цифр, точек и дефисов, без `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — объединяет `KubeName`, `SemVerRef`, `KubeNamespace`, путь `.yaml`/`.yml` и `timeout: PortNumber` | Приватные поля |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — объединяет `KubeName`, `SemVerRef`, `KubeNamespace`, путь `.yaml`/`.yml` и `timeout: PortNumber` | Публичные поля (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## Вспомогательные функции для скриптов (`core.shell.script`) {#script}
 

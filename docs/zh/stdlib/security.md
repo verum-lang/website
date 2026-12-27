@@ -6,7 +6,7 @@ status: partial
 status_detail: "密码学原语（KDF、对称密码、AEAD、ECC、PQ、ZK）、JWT、安全标签、能力、密钥、区域、SPIFFE 与 X.509/供应链模块在 core-tests/security/* 中具有 partial 与 regression-only 覆盖率。"
 locale: "zh"
 canonicalId: "stdlib/security"
-canonicalSha256: "89bfbab6c996626b"
+canonicalSha256: "69832506aff9d35d"
 slug: "/zh/docs/stdlib/security"
 ---
 
@@ -80,7 +80,7 @@ WebAuthn packed 与 FIDO U2F 认证会按格式规定使用凭据或叶认证证
 
 ## X.509 对象标识符 {#x-509-object-identifiers}
 
-`core.security.x509.oid.Oid` 存储一组有序的 `UInt32` 弧（arc）值。`Oid.from` 会复制传入的切片。其 `PartialEq` 和 `Eq` 实现比较完整序列。其 `Hash` 实现使用规范的 `List` 哈希，包含序列长度和每个弧值。分别分配但具有相同弧值的标识符在比较时相等，并向哈希器传入相同的值。泛型函数可以约束要求这些协议。
+`core.security.x509.oid.Oid` 存储一组有序的 `UInt32` 弧（arc）值。`Oid.from` 会复制传入的切片。它实现了 `Clone`、`PartialEq`、`Eq`、`Hash`、`Display` 和 `Debug`；相等性比较完整序列，而 `Hash` 使用规范的 `List` 哈希，包含序列长度和每个弧值。分别分配但具有相同弧值的标识符在比较时相等，并向哈希器传入相同的值。泛型函数可以约束要求这些协议。
 
 ## 溯源值相等性 {#provenance-value-equality}
 
@@ -118,7 +118,7 @@ Verum TUF 配置文件使用 RFC 8785 JSON 规范化方案（JCS）。`verify_on
 
 `repo_cache_insert` 存储字节列表及其插入时间。`repo_cache_lookup` 在条目处于其 TTL 范围内（含过期那一秒）时返回一份独立副本。在过期后读取、在插入时间戳之前读取或从受损锁读取均会产生 `Maybe.None`。第一个从受损缓存中恢复的写入者会用新条目替换其内容。
 
-源码：[`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr)。
+源码：[`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr)（仓库、URL 组合与 `RepoCache`）以及 [`core/security/tuf/client.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/client.vr)（`parse_root_public`、`trusted_state_new`、`rotate_root`、`update`、`download_target`、`cache_delegated_targets` 与 `lookup_target`；直接从 `core.security.tuf.client` 导入（`mount`）`parse_root_public`、`rotate_root` 与 `cache_delegated_targets`）。
 
 ## 凭据、OIDC 与透明日志 {#credentials-oidc-transparency-log}
 
@@ -145,9 +145,10 @@ fn configure_identity() {
         .with_session_token("sts-session-token");
     assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
 
-    // 用于可信发布的 OIDC 验证器选项（精确匹配颁发者与受众）。
+    // 用于可信发布的 OIDC 验证器选项（精确匹配颁发者与受众；
+    // OidcAudience 提供 Single(Text) 与 OneOf(Set<Text>)）。
     let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
-    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+    let _opts = verify_options_default(issuer, OidcAudience.Single("verum-registry"));
 
     // X.509 OID 值相等性与哈希。
     let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);

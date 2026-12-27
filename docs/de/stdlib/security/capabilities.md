@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). core-tests/security/permission bleibt im Konformitätsinventar unverifiziert; wertbezogene Capability-Einschränkungen und Compiler-Klassifizierungsannotationen arbeiten als getrennte Mechanismen."
 locale: "de"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/de/docs/stdlib/security/capabilities"
 ---
 
@@ -139,6 +139,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` hält seine Felder `scope`, `target_id` und `policy` privat; Aufrufer formatieren Ablehnungen über `.message(self) -> Text`.
+
 | Typ | Methode | Signatur | Verhalten |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `true` für `Allow`, `false` für `Deny` |
@@ -192,14 +194,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` hält seine fünf Zählerfelder privat; externe Aufrufer prüfen sie über `cache_hits()`, `cache_hit_rate_bps()`, `observed_active_policy()` oder direkt über `permission_stats_read_wire(0..=4)`:
+
 | Element | Signatur | Hinweise |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | Liest `total`, `last_entry_hits`, `map_hits`, `policy_invocations` und `denials` |
+| `permission_stats` | `fn() -> PermissionStats` | Erstellt eine Momentaufnahme der fünf Router-Zähler (`total`, `last_entry_hits`, `map_hits`, `policy_invocations`, `denials`) in einem opaken `PermissionStats` |
 | `permission_clear_stats` | `fn()` | Setzt alle fünf Zähler auf null zurück, während der `(scope, target_id)`-Entscheidungscache erhalten bleibt |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | Liefert `last_entry_hits + map_hits` |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | Cache-Trefferquote in Basispunkten (`0..=10000`; liefert `0`, wenn `total == 0`) |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `true`, wenn `policy_invocations > 0` oder `denials > 0` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | `@intrinsic`-Wire-Helfer | Low-Level-Zählerauswahl (`0..=4`; außerhalb des Bereichs liefert `0`) und Zurücksetzen |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | Low-Level-`@intrinsic`-Zählerauswahl (`0..=4`; außerhalb des Bereichs liefert `0`) und Zurücksetzen |
 
 ### Semantik und Fallstricke {#semantics-and-pitfalls}
 

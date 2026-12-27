@@ -7,7 +7,7 @@ status_detail: "Yorumlayıcı uyumluluk testleri core-tests/shell/escape (comple
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Satır başına düz değiştirme |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Boşluk veya açık ayırıcı ile 0-tabanlı alan çıkarma (eksikse `""`) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Sözlüksel sıralama ve ardışık tekilleştirme |
-| `wc` / `Counts` | `(&Text) -> Counts` *(özel `lines`, `words`, `bytes` alanları)* | Satır, sözcük ve bayt sayımı |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; `Clone`, `PartialEq`, `Eq`, `Debug` uygular) | Satır, sözcük ve bayt sayımı |
 | `column_format` | `(&List<List<Text>>) -> Text` | Otomatik genişlikli boşluk dolgulu tablo biçimlendirici |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Ardışık düzen uyumlu dönüştürücü sarmalayıcıları |
 
@@ -484,7 +484,7 @@ Bir `JobHandle` (`command()`, `is_finished()`, `wait() -> JobWait`, `kill() -> J
 | `PortNumber` | `parse(n)` — `1..=65535` aralığında tam sayı | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 konak adı, ≤ 253 karakter | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 küçük harf/rakam/nokta/tire karakteri, `..` yok | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` yolu ve `timeout: PortNumber` birleştirir | Özel alanlar |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` yolu ve `timeout: PortNumber` birleştirir | Genel alanlar (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## Betik yardımcıları (`core.shell.script`) {#script}
 

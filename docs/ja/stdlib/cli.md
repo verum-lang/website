@@ -7,7 +7,7 @@ status_detail: "インタプリタの単体テストは core.cli.error 内の Ex
 slug: "/ja/docs/stdlib/cli"
 locale: "ja"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — 宣言的 CLI フレームワーク {#core-cli-declarative-cli-framework}
@@ -172,7 +172,7 @@ CLI プログラムは `CommandSpec` ノードのツリーです。各コマン�
 
 | メソッド | シグネチャ | 挙動 |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | キャプチャされたフラグレコードを借用します（`CapturedFlag` のフィールド `values` および `occurrences` は `public(in core.cli)` スコープです；`core.cli` の外部では `switch_set` / `flag_value` を使用してください） |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | キャプチャされたフラグレコードを借用します（`CapturedFlag` は `values(&self) -> &List<Text>` および `occurrences(&self) -> Int` を公開します；`CapturedArg` は `values(&self) -> &List<Text>` を公開します） |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `occurrences > 0` のとき `true` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | `long` に対して最初にキャプチャされた値 |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | 位置引数 `name` に対して最初にキャプチャされた値 |
@@ -255,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - ロングオプション：`--flag value`、`--flag=value`（最初の `=` のみが名前と値を区切るため、`--mode=λ=x` は `λ=x` を、`--mode=` は `""` を生成します）、および `.negatable()` が付いたフラグに対する `--no-flag`。
 - ショートオプション：`-f value`、`-fvalue`（連結値）、およびまとめられたスイッチ `-abc`（それぞれアリティ `Exactly(0)`）。
 - 組み込みショートサーキット：`--help` / `-h`（`disable_help_flag` でない限り）および `--version` / `-V`（`disable_version_flag` でない限り）。
-- センチネル：`--` はオプションパースを終了し（後続トークンは内部で `ParseOutcome.trailing`（`public(in core.cli)` スコープ）にキャプチャされます）、単独の `-` は位置引数として扱われ、`allow_negative_numbers` が有効な場合は `-1` も位置引数として扱われます。
+- センチネル：`--` はオプションパースを終了し（後続トークンは `ParseOutcome` にキャプチャされ、`command_path(&self) -> &List<Text>`、`help_requested(&self) -> Bool`、および `version_requested(&self) -> Bool` とともに `trailing(&self) -> &List<Text>` 経由で読み取ることができます）、単独の `-` は位置引数として扱われ、`allow_negative_numbers` が有効な場合は `-1` も位置引数として扱われます。
 
 ### コンビネータサーフェス {#combinator-surface}
 
@@ -398,8 +398,8 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | 項目 | シグネチャ / バリアント | 目的 |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *（非公開フィールド: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`）* | セッション設定（デフォルトプロンプト `"<app_name>> "`） |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | セッション内履歴バッファ |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`、およびゲッター `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | セッション設定（デフォルト：プロンプト `"<app_name>> "`、履歴は上限 `1000` で有効、`verbose_errors = false`） |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | セッション内履歴バッファ |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | 生の入力行の分類 |
 | `classify` | `fn(line: &Text) -> LineAction` | `:exit`/`:quit`/`:q`、`:help`/`?`、`:history`/`:h` を認識するか、トークン化された argv を転送 |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | `"..."` 二重引用符範囲を尊重しつつ空白区切りトークンに分割 |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - すべての `ArgGroup` メンバーが既存のロングフラグを指していること。
 - 必須フラグが別の必須フラグと直接 `conflicts_with` していないこと。
 
-型：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（`severity`、`where_`、`message`）、`VerificationReport`（`findings`、`empty()`、`is_clean()`、`to_text()`）。
+型：`Severity`（`Error`、`Warning`、`Info`）、`Finding`（ゲッター `severity(&self) -> &Severity`、`where_(&self) -> &List<Text>`、`message(&self) -> &Text`）、`VerificationReport`（`empty()`、`findings(&self) -> &List<Finding>`、`is_clean()`、`to_text()`）。
 
 ### 命題 SAT ソルバ（`core.cli.sat`） {#propositional-sat-solver-core-cli-sat}
 

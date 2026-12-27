@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementaciones en Verum puro de AES-GCM y ChaCha20-Poly1305. Las suites siguen sin verificar en el inventario de conformidad; las pruebas de respuesta conocida del intérprete pasan mientras que AOT nativo comparte límites de descenso en campos de arreglos de bytes empaquetados."
 locale: "es"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/es/docs/stdlib/security/aead"
 ---
 
@@ -106,8 +106,9 @@ AEAD. Siempre.
 ```
 
 Ambos AEAD exponen el mismo contrato `encrypt(iv, aad, plaintext, &mut ct,
-&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_,
-AeadError>`, difiriendo únicamente en su funcionamiento interno.
+&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)`, devolviendo
+`Result<(), GcmError>` para AES-GCM y `Result<(), AeadError>` para
+ChaCha20-Poly1305.
 
 ## ¿Qué AEAD debo usar? {#which-aead-should-i-use}
 
@@ -175,7 +176,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -353,7 +355,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -493,8 +496,7 @@ objetivo.
 - **AES-GCM**: máximo `2^36 - 32 = ~64 GiB` por mensaje. El límite
   proviene del contador de 32 bits + el tamaño de bloque de 128 bits. Rote las claves
   antes de acercarse a este límite.
-- **ChaCha20-Poly1305**: máximo `2^38 = ~256 GiB` por mensaje. Misma
-  razón (contador de 32 bits × bloque de 64 bytes).
+- **ChaCha20-Poly1305**: máximo `2^38 - 64 = 274_877_906_880` bytes (~256 GiB) por mensaje (`(2^32 - 1) × 64`, ya que el contador `0` deriva la clave Poly1305 de un solo uso).
 
 En la práctica, TLS 1.3 rota las claves *muy* por debajo de estos límites
 (cada 2^24 ≈ 16 M de registros).

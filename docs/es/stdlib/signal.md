@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal cuenta con cobertura parcial de intérprete sobre variantes Signal y números de señal POSIX; los flujos asíncronos de señales y los guardas de proceso se ejercitan en la suite de conformidad del lenguaje."
 locale: "es"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/es/docs/stdlib/signal"
 ---
 
@@ -167,10 +167,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | Método | Firma | Comportamiento |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Devuelve el número de señal sin procesar de la plataforma de destino (`-1` para señales no soportadas en Windows). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Convierte un número de señal de la plataforma de destino en un `Signal`, o `Maybe.None` si no se reconoce (`0` y `2` se mapean a `Int` y `Term` en Windows). |
-| `name` | `fn name(&self) -> Text` | Devuelve el nombre POSIX canónico (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). También usado por `Display` y `Debug`. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | Devuelve `false` para `Signal.Kill` y `Signal.Stop`, y `true` para todas las demás variantes. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Devuelve el número de señal sin procesar de la plataforma de destino (`-1` para señales no soportadas en Windows). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Convierte un número de señal de la plataforma de destino en un `Signal`, o `Maybe.None` si no se reconoce (`0`, `2` y `6` se mapean a `Int`, `Term` y `Abort` en Windows). |
+| `name` | `pure fn name(&self) -> Text` | Devuelve el nombre POSIX canónico (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). También usado por `Display` y `Debug`. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | Devuelve `false` para `Signal.Kill` y `Signal.Stop`, y `true` para todas las demás variantes. |
 
 ---
 
@@ -236,7 +236,7 @@ Use `core.sys.signal` directamente cuando necesite control de disposición sin p
 
 ### `SignalFlag` — bandera atómica segura para señales {#signalflag-atomic-signal-safe-flag}
 
-Como `raise_signal` puede retornar antes de que el trabajador de señales en segundo plano ejecute un callback `on_signal`, comunique la finalización desde un manejador al bucle principal mediante `SignalFlag` (respaldado por `AtomicBool` con ordenamiento `Acquire`/`Release`/`AcqRel`):
+Como `raise_signal` puede retornar antes de que el trabajador de señales en segundo plano ejecute un callback `on_signal`, comunique la finalización desde un manejador al bucle principal mediante `SignalFlag` (respaldado por `AtomicBool` con ordenamiento `Acquire`/`Release`/`AcqRel`; implementa `Debug` y `Display`):
 
 | Método | Firma | Ordenamiento y comportamiento |
 |---|---|---|

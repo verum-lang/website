@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error có độ bao phủ trình thông dịch chỉ hồi quy trên các ID định dạng và định tuyến ConfigError; các bộ kiểm thử format, json, toml, registry và convert vẫn chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "e4bc413101e03fe6"
+canonicalSha256: "7245bc6a439f5cc8"
 slug: "/vi/docs/stdlib/configuration"
 ---
 
@@ -56,10 +56,10 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let root = as_table(&doc).unwrap();
     let k_name = "name";
     let k_port = "port";
-    let name_val = root.get(&k_name).unwrap();
-    let port_val = root.get(&k_port).unwrap();
-    let name = as_string(name_val).unwrap();
-    let port = as_int(port_val).unwrap();
+    let name_val = root.get(k_name).unwrap();
+    let port_val = root.get(k_port).unwrap();
+    let name = as_string(&name_val).unwrap();
+    let port = as_int(&port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -95,10 +95,9 @@ Gốc mô-đun duy trì một sổ đăng ký đơn thể được khởi tạo 
 
 ## `ConfigValue` — Trung tâm giá trị phổ quát {#configvalue-universal-value-hub}
 
-`ConfigValue` dẫn xuất `Clone` và triển khai `PartialEq` và `Eq` theo cấu trúc. Mọi bộ điều hợp định dạng đều phân tích thành `ConfigValue` và tuần tự hóa các biến thể được hỗ trợ ngược về văn bản.
+`ConfigValue` triển khai `Clone`, `PartialEq` theo cấu trúc và `Eq`. Mọi bộ điều hợp định dạng đều phân tích thành `ConfigValue` và tuần tự hóa các biến thể được hỗ trợ ngược về văn bản.
 
 ```verum
-@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -194,7 +193,7 @@ Dưới trình thông dịch, việc hủy chủ sở hữu `Shared<dyn ConfigFo
 | `LossPolicy` | `Reject`, `Accept`, `AcceptWithWarnings` | Chọn việc các tính năng không được định dạng đích hỗ trợ sẽ thất bại (`ConfigErrorKind.LossyConversion`), ép kiểu âm thầm, hay ép kiểu kèm cảnh báo có cấu trúc. |
 | `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | Mô tả một giá trị đã ép kiểu và đường dẫn dấu chấm/chỉ số của nó (`""` tại gốc). |
 | `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | Văn bản đích cộng với các cảnh báo đã thu thập (rỗng dưới `Reject` và `Accept`). |
-| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Duyệt thử trả về các mục `"<path>: <feature>"` cho mọi giá trị sẽ bị mất; danh sách rỗng nghĩa là không mất mát. |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Duyệt thử trả về các mục `"<path>: <feature>"` (`"<root>: <feature>"` tại gốc; `"local-date-or-time"` cho `ConfigLocalDate`/`ConfigLocalTime`; không đệ quy vào phần tải `ConfigTagged`) cho mọi giá trị sẽ bị mất; danh sách rỗng nghĩa là không mất mát. |
 | `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Ép kiểu `value` sang `dst.capabilities()` dưới `policy` và chuyển thành chuỗi. |
 | `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Phân tích `source` bằng `src`, rồi chạy `convert_value_to_text` sang `dst`. |
 
@@ -206,9 +205,9 @@ Khi `policy` là `Accept` hoặc `AcceptWithWarnings`, các tính năng vắng m
 | `ConfigBytes` | `has_bytes` | Chuỗi Base64 có đệm chuẩn (`coerced_to: "base64-string"`). |
 | `ConfigOffsetDateTime` | `has_offset_datetime` | Chuỗi RFC 3339 (`coerced_to: "string"`). |
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Chuỗi RFC 3339 (`coerced_to: "string"`). |
-| `ConfigDuration` | `has_duration` | Văn bản khoảng thời gian thu gọn (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
+| `ConfigDuration` | `has_duration` | Văn bản khoảng thời gian thu gọn (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`, kèm dấu `"-"` ở đầu cho khoảng thời gian âm; `coerced_to: "string"`). |
 | `ConfigTagged(tag, payload)` | *(luôn gây mất mát)* | Tước bỏ thẻ và ép kiểu đệ quy `payload` (`coerced_to: "untagged-payload"`). |
-| `ConfigArray` không đồng nhất | `has_heterogeneous_arrays` | Mảng các giá trị phần tử đã chuỗi hóa qua `stringify_config_value` (`""` cho null, `"true"`/`"false"` cho boolean, văn bản thập phân cho số nguyên/số thực, văn bản thô cho chuỗi, Base64 cho byte, RFC 3339 cho thời gian, văn bản thu gọn cho khoảng thời gian, phần tải bỏ thẻ cho giá trị gắn thẻ, `[a, b]` cho mảng lồng nhau và `{k=v}` cho bảng lồng nhau; `coerced_to: "string-array"`). |
+| `ConfigArray` không đồng nhất | `has_heterogeneous_arrays` | Mảng các giá trị phần tử đã chuỗi hóa (`""` cho null, `"true"`/`"false"` cho boolean, văn bản thập phân cho số nguyên/số thực, văn bản thô cho chuỗi, Base64 cho byte, RFC 3339 cho thời gian, văn bản thu gọn cho khoảng thời gian, phần tải bỏ thẻ cho giá trị gắn thẻ, `[a, b]` cho mảng lồng nhau và `{k=v}` cho bảng lồng nhau; `coerced_to: "string-array"`). |
 
 ## Các bộ điều hợp định dạng tích hợp sẵn {#built-in-format-adapters}
 
@@ -217,7 +216,7 @@ Khi `policy` là `Accept` hoặc `AcceptWithWarnings`, các tính năng vắng m
 `core.configuration.toml` hiện thực trình phân tích và tuần tự hóa [TOML 1.0.0](https://toml.io/en/v1.0.0) nghiêm ngặt với các giới hạn tài nguyên tích hợp (độ sâu 128, chuỗi 32 MiB, mảng 1.000.000 phần tử, bảng 1.000.000 khóa).
 
 - **`TomlValue` (10 biến thể):** `TomlString(Text)`, `TomlInt(Int)`, `TomlFloat(Float)`, `TomlBool(Bool)`, `TomlOffsetDateTime(Rfc3339Time)`, `TomlLocalDateTime(Rfc3339Time)`, `TomlLocalDate(Rfc3339Time)`, `TomlLocalTime(Rfc3339Time)`, `TomlArray(List<TomlValue>)`, `TomlTable(Map<Text, TomlValue>)`.
-- **`TomlError` & `TomlErrorKind`:** `TomlError` công khai `kind(&self) -> &TomlErrorKind` và `position(&self) -> (Int, Int)` (dòng đánh số từ 1 và cột byte UTF-8) và triển khai `Display`, `Debug`, `PartialEq` và `Eq`. `TomlErrorKind` có 16 biến thể (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
+- **`TomlError` & `TomlErrorKind`:** `TomlError` công khai `kind(&self) -> &TomlErrorKind`, `position(&self) -> (Int, Int)` (dòng đánh số từ 1 và cột byte UTF-8) và `message(&self) -> &Text`, và triển khai `Display`, `Debug`, `PartialEq` và `Eq`. `TomlErrorKind` có 16 biến thể (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
 
 | Hàm | Chữ ký | Mô tả |
 | --- | --- | --- |
@@ -260,7 +259,7 @@ public type ConfigError is {
 
 - `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` đặt `path` thành `Maybe.None`.
 - `with_path(err: ConfigError, path: Text) -> ConfigError` gắn `Maybe.Some(path)` trong khi bảo toàn mọi trường khác.
-- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` ánh xạ từng loại lỗi tới `ConfigErrorCategory` năm mức (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`).
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` ánh xạ từng loại lỗi tới `ConfigErrorCategory` năm mức (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`). `ConfigError`, `ConfigErrorKind` và `ConfigErrorCategory` đều triển khai `Display`, `Debug`, `PartialEq`, `Eq` và `Clone`.
 - `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` trả về tên biến thể chuẩn tắc. Lưu ý rằng `config_error_kind_name` nằm trong **`core.configuration.error`** và **không** được xuất lại tại gốc `core.configuration`.
 
 ### `FormatId` và các hàm trợ giúp chuẩn tắc {#formatid-and-canonical-helpers}

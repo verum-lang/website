@@ -56,11 +56,11 @@ fn main() {
 
 ```verum
 public type PanicReport is {
-    info: PanicInfo,
-    task: Maybe<TaskInfo>,
-    header: Maybe<MemHeaderView>,
-    call_stack: List<CallFrame>,
-    thread_name: Text,
+    public info: PanicInfo,
+    public task: Maybe<TaskInfo>,
+    public header: Maybe<MemHeaderView>,
+    public call_stack: List<CallFrame>,
+    public thread_name: Text,
 };
 ```
 
@@ -108,14 +108,14 @@ Re-exported from `core.base.panic`:
 
 ```verum
 public type Location is {
-    file: Text,
-    line: Int,
-    column: Int,
+    public file: Text,
+    public line: Int,
+    public column: Int,
 };
 
 public type PanicInfo is {
-    message: Text,
-    location: Maybe<Location>,
+    public message: Text,
+    public location: Maybe<Location>,
 };
 ```
 
@@ -123,6 +123,7 @@ public type PanicInfo is {
 | --- | --- |
 | `Location.new` | `fn new(file: Text, line: Int, column: Int) -> Location` |
 | `Location` (`Display`, `Debug`) | Formats as `file:line:column`. |
+| `PanicInfo.new` | `fn new(message: Text, location: Maybe<Location>) -> PanicInfo` |
 | `PanicInfo.message` | `fn message(&self) -> &Text` |
 | `PanicInfo.location` | `fn location(&self) -> Maybe<&Location>` |
 | `PanicInfo` (`Debug`) | Formats as `PanicInfo { message: ..., at file:line:column }` (omitting `at` when `location` is `Maybe.None`). |
@@ -133,14 +134,14 @@ Re-exported from `core.mem.diagnostics`, `MemHeaderView` captures a consistent A
 
 ```verum
 public type MemHeaderView is {
-    generation: UInt32,
-    epoch: UInt16,
-    capabilities: UInt16,
-    size: UInt32,
-    alignment: UInt32,
-    type_id: UInt32,
-    flags: UInt32,
-    ref_count: UInt32,
+    public generation: UInt32,
+    public epoch: UInt16,
+    public capabilities: UInt16,
+    public size: UInt32,
+    public alignment: UInt32,
+    public type_id: UInt32,
+    public flags: UInt32,
+    public ref_count: UInt32,
 };
 ```
 
@@ -163,11 +164,11 @@ Re-exported from `core.mem.diagnostics`, `CallFrame` represents one by-value fra
 
 ```verum
 public type CallFrame is {
-    function: Text,
-    file: Text,
-    line: Int,
-    column: Int,
-    instruction_pointer: UInt64,
+    public function: Text,
+    public file: Text,
+    public line: Int,
+    public column: Int,
+    public instruction_pointer: UInt64,
 };
 ```
 
@@ -214,14 +215,14 @@ Implements `Display` (snake-case names: `revoke`, `attenuate`, `ref_incr`, `ref_
 
 ```verum
 public type CapEvent is {
-    kind: CapEventKind,
-    seq: UInt64,
-    ptr_id: UInt64,
-    generation_before: UInt32,
-    generation_after: UInt32,
-    capabilities_before: UInt16,
-    capabilities_after: UInt16,
-    timestamp_ns: UInt64,
+    public kind: CapEventKind,
+    public seq: UInt64,
+    public ptr_id: UInt64,
+    public generation_before: UInt32,
+    public generation_after: UInt32,
+    public capabilities_before: UInt16,
+    public capabilities_after: UInt16,
+    public timestamp_ns: UInt64,
 };
 ```
 
@@ -303,6 +304,8 @@ Implements `Display` (lowercase: `pending`, `running`, `parked`, `completed`, `c
 
 ### `TaskInfo`
 
+All five fields of `TaskInfo` are private; construct values via `TaskInfo.new` and read fields through the public getters below:
+
 ```verum
 public type TaskInfo is {
     id: TaskId,
@@ -317,6 +320,10 @@ public type TaskInfo is {
 | --- | --- |
 | `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` |
 | `id(&self)` | Returns `&TaskId` (call `.as_int()` for the numeric task identifier). |
+| `state(&self)` | Returns `&TaskLifecycleState` — the task's current lifecycle state. |
+| `name(&self)` | Returns `&Text` — the task's diagnostic name (empty when unnamed). |
+| `poll_count(&self)` | Returns `Int` — total polls completed by the task so far. |
+| `last_error(&self)` | Returns `&Text` — last recorded failure description (empty when none). |
 | `is_terminal(&self)` | Returns `true` for `Completed`, `Cancelled`, or `Failed`; `false` for `Pending`, `Running`, or `Parked`. |
 | `format_panic_context(&self)` | Two-space indented async task block (includes `last_error` when non-empty). |
 | `Display` / `Debug` | Single-line `task[id=...,state=...,polls=...,name=...]` (`Display`) and multi-line structured dump (`Debug`). |

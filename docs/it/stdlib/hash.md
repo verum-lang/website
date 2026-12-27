@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Implementazioni in puro Verum nei sottomoduli checksum, fast, crypto e legacy. Le singole suite degli algoritmi restano non verificate nell'inventario di conformità; i controlli a risposta nota dell'interprete coprono SHA-256."
 locale: "it"
 canonicalId: "stdlib/hash"
-canonicalSha256: "8944bf272d5d18bb"
+canonicalSha256: "d2a438ea42b5c390"
 slug: "/it/docs/stdlib/hash"
 ---
 
@@ -161,8 +161,8 @@ partizionamento di Apache Spark.
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
 public type Murmur3Hash128 is {
-    high: UInt64,
-    low: UInt64,
+    public high: UInt64,
+    public low: UInt64,
 };
 
 let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
@@ -294,11 +294,12 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 | Modulo | Costanti | Metodi streaming | Passaggio singolo / helper |
 |---|---|---|---|
 | `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, funzione libera `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, funzione libera `digest(&[Byte])` |
 | `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, funzione libera `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
-`Sha384` riutilizza direttamente `core.hash.crypto.sha512.compress_block` con i
-valori iniziali FIPS 180-4 §5.3.4 e tronca l'output a 48 byte.
+`Sha384` riutilizza gli helper interni `compress_words_buf` e
+`compress_words_slice` di `core.hash.crypto.sha512` con i valori iniziali
+FIPS 180-4 §5.3.4 e tronca l'output a 48 byte.
 
 ```verum
 mount core.hash.crypto.sha256.{Sha256};

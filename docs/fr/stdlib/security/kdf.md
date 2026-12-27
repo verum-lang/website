@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF et PBKDF2 siègent dans l’Anneau 1.5 (primitive d’octets) ; Argon2id siège dans l’Anneau 5 (domaine). Tous trois sont des implémentations en Verum pur dont les suites sous core-tests/security/kdf/* restent non vérifiées dans l’inventaire de conformité."
 locale: "fr"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "1d315f471d6fb1b3"
+canonicalSha256: "9bff9fbec4a55575"
 slug: "/fr/docs/stdlib/security/kdf"
 ---
 
@@ -182,8 +182,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — vous avez demandé plus de 255 × HashLen octets. Solution :
@@ -204,7 +204,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -341,9 +341,10 @@ confère à TLS 1.3 sa propre séparation de domaine par rapport aux autres
 protocoles utilisant le même HKDF.
 
 La bibliothèque standard de Verum fournit HKDF au niveau primitive ;
-l’enveloppe `HKDF-Expand-Label` de TLS 1.3 vit dans `core.net.tls` car son
-encodage est spécifique à TLS. La dérivation de clés équivalente de QUIC
-(RFC 9001) réutilise `HKDF-Expand-Label` de TLS 1.3 à l’identique.
+l’enveloppe `HKDF-Expand-Label` de TLS 1.3 (`hkdf_expand_label`) vit dans
+`core.net.tls13.keyschedule.hkdf_label` car son encodage est spécifique à TLS.
+La dérivation de clés équivalente de QUIC (RFC 9001) réutilise
+`HKDF-Expand-Label` de TLS 1.3 à l’identique.
 
 ## Performances {#performance}
 

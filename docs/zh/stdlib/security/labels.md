@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5（domain）。core-tests/security/labels 携带了覆盖 Label 变体、Labeled 构造、flows_to 排序与 join 的解释器回归测试。"
 locale: "zh"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3f0c48aed5792b76"
+canonicalSha256: "7d5f888b927b800d"
 slug: "/zh/docs/stdlib/security/labels"
 ---
 
@@ -57,6 +57,7 @@ public type Label is
     | Custom { public name: Text };
 ```
 
+`Label` 实现了 `PartialEq`、`Eq`、`Clone`、`Display` 和 `Debug`。
 `flows_to(lo, hi)` 根据以下规范排序返回一个 `Bool`：
 
 ```text
@@ -102,7 +103,7 @@ public fn join(a: Label, b: Label) -> Label;
 
 ## 在应用中使用标签 {#using-labels-in-an-application}
 
-请在应用持有相关标签的地方使用 `Label` 与 `flows_to` 进行显式分类决策，并在需要强制执行策略的操作之前检查其结果。由于该包装器没有公开检查 API，因此它不会通过公开接口提供通用的受检日志或序列化适配器。
+请在应用持有相关标签的地方使用 `Label` 与 `flows_to` 进行显式分类决策，并在需要强制执行策略的操作之前检查其结果；本模块不附带内置的受检日志或序列化适配器，因此策略强制执行仍由调用点显式负责。
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};

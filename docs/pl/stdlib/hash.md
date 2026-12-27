@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Implementacje w czystym Verum w podmodułach checksum, fast, crypto i legacy. Poszczególne zestawy testów algorytmów pozostają niezweryfikowane w inwentarzu zgodności; sprawdzenia znanych odpowiedzi w interpreterze obejmują SHA-256."
 locale: "pl"
 canonicalId: "stdlib/hash"
-canonicalSha256: "8944bf272d5d18bb"
+canonicalSha256: "d2a438ea42b5c390"
 slug: "/pl/docs/stdlib/hash"
 ---
 
@@ -160,8 +160,8 @@ Guava oraz Apache Spark.
 mount core.hash.fast.murmur3.{murmur3_32, murmur3_128, Murmur3Hash128};
 
 public type Murmur3Hash128 is {
-    high: UInt64,
-    low: UInt64,
+    public high: UInt64,
+    public low: UInt64,
 };
 
 let h32: UInt32 = murmur3_32(key_bytes, seed_u32);
@@ -294,10 +294,11 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 | Moduł | Stałe | Metody strumieniowe | Jednorazowe / pomocniki |
 |---|---|---|---|
 | `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, wolna funkcja `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, wolna funkcja `digest(&[Byte])` |
 | `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, wolna funkcja `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
-`Sha384` bezpośrednio wykorzystuje `core.hash.crypto.sha512.compress_block`
+`Sha384` wykorzystuje wewnętrzne funkcje pomocnicze `compress_words_buf`
+oraz `compress_words_slice` z modułu `core.hash.crypto.sha512`
 z wartościami początkowymi według FIPS 180-4 §5.3.4 i przycina wyjście do 48 bajtów.
 
 ```verum

@@ -7,7 +7,7 @@ status_detail: "Interpreter-Unit-Tests decken ExitCode, ParseErrorKind und Parse
 slug: "/de/docs/stdlib/cli"
 locale: "de"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — deklaratives CLI-Framework {#core-cli-declarative-cli-framework}
@@ -220,7 +220,7 @@ Innerhalb eines Handlers stellt `HandlerContext` Folgendes bereit:
 
 | Methode | Signatur | Verhalten |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Leiht den erfassten Flag-Record aus (`CapturedFlag`-Felder `values` und `occurrences` sind `public(in core.cli)`-gescoped; verwenden Sie außerhalb von `core.cli` `switch_set` / `flag_value`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Leiht den erfassten Flag-Record aus (`CapturedFlag` stellt `values(&self) -> &List<Text>` und `occurrences(&self) -> Int` bereit; `CapturedArg` stellt `values(&self) -> &List<Text>` bereit) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true`, wenn `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Erster erfasster Wert für `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Erster erfasster Wert für das positionale Argument `name` |
@@ -311,8 +311,10 @@ konsumiert `argv[0]` als Programmnamen und parst Optionen im GNU-`getopt`-Stil:
 - Eingebaute Abkürzungen: `--help` / `-h` (sofern nicht `disable_help_flag`)
   und `--version` / `-V` (sofern nicht `disable_version_flag`).
 - Sentinels: `--` beendet das Options-Parsing (nachfolgende Tokens werden
-  intern in `ParseOutcome.trailing` erfasst, gescoped als
-  `public(in core.cli)`), alleinstehendes `-` wird als positional behandelt, und
+  in `ParseOutcome` erfasst und sind über `trailing(&self) -> &List<Text>`
+  neben `command_path(&self) -> &List<Text>`,
+  `help_requested(&self) -> Bool` und `version_requested(&self) -> Bool`
+  abrufbar), alleinstehendes `-` wird als positional behandelt, und
   `-1` wird als positional behandelt, wenn `allow_negative_numbers` aktiviert ist.
 
 ### Kombinator-Oberfläche {#combinator-surface}
@@ -498,8 +500,8 @@ Shell, die die `CommandSpec` und `HandlerRegistry` der Anwendung wiederverwendet
 
 | Element | Signatur / Varianten | Zweck |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(private Felder: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Sitzungskonfiguration (Standard-Prompt `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Sitzungsinterner Verlaufspuffer |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)` sowie Getter `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Sitzungskonfiguration (Standards: Prompt `"<app_name>> "`, Verlauf aktiviert mit Limit `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Sitzungsinterner Verlaufspuffer |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Klassifikation einer rohen Eingabezeile |
 | `classify` | `fn(line: &Text) -> LineAction` | Erkennt `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h` oder leitet tokenisiertes `argv` weiter |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | Zerlegt an Leerzeichen unter Beachtung von `"..."`-Abschnitten in doppelten Anführungszeichen |
@@ -539,8 +541,8 @@ Wurzel und alle Unterkommandos in Deklarationsreihenfolge und prüft:
 - Kein Pflicht-Flag steht direkt über `conflicts_with` im Konflikt mit einem
   anderen Pflicht-Flag.
 
-Typen: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`,
-`message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`,
+Typen: `Severity` (`Error`, `Warning`, `Info`), `Finding` (Getter `severity(&self) -> &Severity`,
+`where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`,
 `to_text()`).
 
 ### Aussagenlogischer SAT-Solver (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}

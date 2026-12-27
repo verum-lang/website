@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (domain). Набор core-tests/security/labels содержит регрессионное покрытие интерпретатора для вариантов Label, конструирования Labeled, упорядочения flows_to и операции join."
 locale: "ru"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3f0c48aed5792b76"
+canonicalSha256: "7d5f888b927b800d"
 slug: "/ru/docs/stdlib/security/labels"
 ---
 
@@ -61,6 +61,7 @@ public type Label is
     | Custom { public name: Text };
 ```
 
+`Label` реализует `PartialEq`, `Eq`, `Clone`, `Display` и `Debug`.
 `flows_to(lo, hi)` возвращает `Bool` в соответствии со следующим каноническим упорядочением:
 
 ```text
@@ -132,9 +133,9 @@ public fn join(a: Label, b: Label) -> Label;
 
 Используйте `Label` и `flows_to` для явных решений по классификации там, где
 у вашего приложения есть соответствующие теги. Проверяйте результат перед
-операцией, политику которой вы хотите обеспечить. Поскольку у обёртки нет
-публичного API инспекции, она не предоставляет общего проверяемого адаптера
-журналирования или сериализации через публичный интерфейс.
+операцией, политику которой вы хотите обеспечить; модуль не поставляет
+встроенных проверяемых адаптеров журналирования или сериализации, поэтому
+обеспечение политики остаётся явным в месте вызова.
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};

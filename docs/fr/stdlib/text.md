@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal est le module le plus fragile de l’arborescence — la négation sur un récepteur entier ne se dispatche pas, et les échecs en aval en découlent. bigint est complet."
 locale: "fr"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/fr/docs/stdlib/text"
 ---
 
@@ -411,7 +411,9 @@ au-delà du seuil de dépassement s’arrondissent vers l’infini signé.
 
 `FromStr` est implémenté pour `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
 `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
-`Bool` et `Text` lui-même.
+`Bool` et `Text` lui-même (`Int64`/`ISize`, `USize` et `Float64`
+héritent de `FromStr` via leurs alias de cohérence de protocole `Int`,
+`UInt64` et `Float`).
 
 ### Construction (incrémentale) {#building-incremental}
 
@@ -523,9 +525,9 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // Autre
 ```
 
-Prédicats de groupe : `is_letter()`, `is_mark()`, `is_number()`,
-`is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
-Implémente `Debug`.
+Prédicats de groupe (`public pure fn`) : `is_letter()`, `is_mark()`,
+`is_number()`, `is_punctuation()`, `is_symbol()`, `is_separator()`,
+`is_other()`. Implémente `Debug`.
 
 ### `CharPattern` — protocole de prédicat de caractère {#charpattern-character-predicate-protocol}
 

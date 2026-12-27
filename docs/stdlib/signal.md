@@ -163,10 +163,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | Method | Signature | Behaviour |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Returns the target-platform raw signal number (`-1` for unsupported signals on Windows). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Converts a target-platform signal number to a `Signal`, or `Maybe.None` if unrecognised (`0` and `2` map to `Int` and `Term` on Windows). |
-| `name` | `fn name(&self) -> Text` | Returns the canonical POSIX name (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Also used by `Display` and `Debug`. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | Returns `false` for `Signal.Kill` and `Signal.Stop`, and `true` for all other variants. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Returns the target-platform raw signal number (`-1` for unsupported signals on Windows). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Converts a target-platform signal number to a `Signal`, or `Maybe.None` if unrecognised (`0`, `2`, and `6` map to `Int`, `Term`, and `Abort` on Windows). |
+| `name` | `pure fn name(&self) -> Text` | Returns the canonical POSIX name (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Also used by `Display` and `Debug`. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | Returns `false` for `Signal.Kill` and `Signal.Stop`, and `true` for all other variants. |
 
 ---
 
@@ -232,7 +232,7 @@ Use `core.sys.signal` directly when you need raw disposition control, a signal-s
 
 ### `SignalFlag` — atomic signal-safe flag
 
-Because `raise_signal` can return before the background signal worker runs an `on_signal` callback, communicate completion from a handler to the main loop through `SignalFlag` (backed by `AtomicBool` with `Acquire`/`Release`/`AcqRel` ordering):
+Because `raise_signal` can return before the background signal worker runs an `on_signal` callback, communicate completion from a handler to the main loop through `SignalFlag` (backed by `AtomicBool` with `Acquire`/`Release`/`AcqRel` ordering; implements `Debug` and `Display`):
 
 | Method | Signature | Ordering & behaviour |
 |---|---|---|

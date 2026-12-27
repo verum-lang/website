@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF und PBKDF2 liegen in Ring 1.5 (Byte-Primitive); Argon2id liegt in Ring 5 (Domain). Alle drei sind reine Verum-Implementierungen, deren Suiten unter core-tests/security/kdf/* im Konformitätsinventar noch nicht verifiziert sind."
 locale: "de"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "1d315f471d6fb1b3"
+canonicalSha256: "9bff9fbec4a55575"
 slug: "/de/docs/stdlib/security/kdf"
 ---
 
@@ -182,8 +182,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — Sie haben mehr als 255 × HashLen Bytes angefordert.
@@ -204,7 +204,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -341,7 +341,8 @@ gibt TLS 1.3 seine eigene Domänentrennung gegenüber anderen Protokollen,
 die dasselbe HKDF nutzen.
 
 Verums Stdlib stellt HKDF auf Ebene der Primitive bereit; der TLS-1.3-Wrapper
-`HKDF-Expand-Label` liegt in `core.net.tls`, da seine Kodierung
+`HKDF-Expand-Label` (`hkdf_expand_label`) liegt in
+`core.net.tls13.keyschedule.hkdf_label`, da seine Kodierung
 TLS-spezifisch ist. Die entsprechende Schlüsselableitung von QUIC (RFC 9001)
 verwendet `HKDF-Expand-Label` aus TLS 1.3 unverändert weiter.
 

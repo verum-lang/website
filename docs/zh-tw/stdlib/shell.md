@@ -7,7 +7,7 @@ status_detail: "直譯器一致性測試涵蓋 core-tests/shell/escape（complet
 slug: "/zh-tw/docs/stdlib/shell"
 locale: "zh-tw"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — 型別化 Shell 指令碼 {#core-shell-typed-shell-scripting}
@@ -299,7 +299,7 @@ let pods = kubectl<Pod>(KubectlCmd.Get {
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | 逐行字面取代 |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 依空白或顯式分隔符號進行從 0 起算的欄位擷取（缺少時為 `""`） |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | 字典序排序與連續去重複 |
-| `wc` / `Counts` | `(&Text) -> Counts` *（私有 `lines`、`words`、`bytes` 欄位）* | 行數、字數與位元組數統計 |
+| `wc` / `Counts` | `(&Text) -> Counts`（`public lines`、`public words`、`public bytes`；實作 `Clone`、`PartialEq`、`Eq`、`Debug`） | 行數、字數與位元組數統計 |
 | `column_format` | `(&List<List<Text>>) -> Text` | 自動計算寬度並以空白填補的表格格式化器 |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | 相容於管線的轉換器包裝 |
 
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — 落於 `1..=65535` 之間的整數 | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 主機名稱，≤ 253 字元 | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 個小寫字母／數字／點／連字號字元，不含 `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — 結合 `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` 路徑與 `timeout: PortNumber` | 私有欄位 |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — 結合 `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` 路徑與 `timeout: PortNumber` | 公開欄位（`service_name`、`version`、`namespace`、`manifest`、`timeout`） |
 
 ## 指令碼輔助函式（`core.shell.script`） {#script}
 

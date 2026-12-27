@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の Ed25519、NIST P-256、X25519、ECVRF、および BLS12-381 実装。core-tests/security/ecc/* 配下の適合性スイートはインベントリ上では未検証のままであり、X25519 はインタプリタ下で RFC 7748 ベクトルを再現し、BLS12-381 は Tier 1 AOT でネイティブ実行されます。"
 locale: "ja"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/ja/docs/stdlib/security/ecc"
 ---
 
@@ -16,7 +16,7 @@ slug: "/ja/docs/stdlib/security/ecc"
 
 :::info{title="純粋 Verum による曲線実装"}
 
-`core.security.ecc` は、**Ed25519**（RFC 8032）、**X25519**（RFC 7748）、**NIST P-256**（FIPS 186-4）、**ECVRF**（RFC 9381）、および **BLS12-381**（IETF draft-05 署名、ペアリング、しきい値集約）の純粋 Verum 実装を、C/C++ シムや未登録組み込み関数なしで提供しています。純粋 Verum による BLS12-381 の点解凍、最適 Ate ペアリング、マルチペアリング、および双線形性は、ドキュメント化された OS ABI の外側で libc を使用せず Tier 1 AOT でネイティブに実行されます。
+`core.security.ecc` は、**Ed25519**（RFC 8032）、**NIST P-256**（FIPS 186-5）、**ECVRF**（RFC 9381）、および **BLS12-381**（IETF draft-05 署名、ペアリング、しきい値集約）の純粋 Verum 実装に加え、登録済み `verum.x25519.scalar_mult` VBC 組み込み関数に支えられた **X25519**（RFC 7748）を、C/C++ シムや未登録組み込み関数なしで提供しています。純粋 Verum による BLS12-381 の点解凍、最適 Ate ペアリング、マルチペアリング、および双線形性は、ドキュメント化された OS ABI の外側で libc を使用せず Tier 1 AOT でネイティブに実行されます。
 
 :::
 
@@ -289,9 +289,9 @@ let bob_shared = X25519.diffie_hellman(&bob_sk, &alice_pk)?;
 生の共有シークレットをそのまま AEAD 鍵として使用するのは安全では**ありません**。一様分布したセッション鍵を得るために、必ず HKDF を通してください:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -404,7 +404,7 @@ TLS 1.3 が必要とするため、デフォルトは寄与的です。非寄与
 
 ### 呼び出し側で対処すべき事項 {#what-you-must-handle}
 
-- **秘密鍵の保管。** クランプ済み32バイトスカラーは長期鍵と同等に機密性が高いデータです。安全なキーストアに保存し、破棄時にメモリをゼロ消去してください（`zeroise` については [`util`](/ja/docs/stdlib/subtle) を参照）。
+- **秘密鍵の保管。** クランプ済み32バイトスカラーは長期鍵と同等に機密性が高いデータです。安全なキーストアに保存し、破棄時にメモリをゼロ消去してください（`core.subtle.zeroize.secure_zero` については [`core.subtle`](/ja/docs/stdlib/subtle) を参照）。
 - **後段の KDF。** 生の `X25519SharedSecret` を決してそのまま AEAD 鍵として使用しないでください。プロトコル固有のソルトおよび info コンテキストとともに HKDF に通してください（[`kdf`](/ja/docs/stdlib/security/kdf) を参照）。
 - **リプレイ防止。** ECDH 単体ではリプレイ攻撃を防げません。ナンスまたはシーケンス番号と組み合わせてください。
 - **認証。** エフェメラル同士の ECDH は前方秘匿性（perfect forward secrecy）を提供しますが、認証は**提供しません**。正しいピアと通信していることを確認する必要がある場合は、署名（Ed25519 または ML-DSA）と組み合わせてください。
@@ -454,7 +454,7 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 | ファイル | 役割 |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | 純粋 Verum 製 Ed25519 署名（RFC 8032） |
-| `core/security/ecc/p256.vr`      | 純粋 Verum 製 NIST P-256 ECDH および ECDSA（FIPS 186-4） |
+| `core/security/ecc/p256.vr`      | 純粋 Verum 製 NIST P-256 ECDH および ECDSA（FIPS 186-5） |
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 モンゴメリラダー ECDH（RFC 7748） |
 | `core/security/ecc/vrf.vr`       | 純粋 Verum 製 RFC 9381 準拠 ECVRF-EDWARDS25519-SHA512-TAI |
 | `core/security/ecc/bls12_381.vr` | 純粋 Verum 製 BLS12-381 群演算、最適 Ate ペアリング、IETF 署名およびしきい値署名 |

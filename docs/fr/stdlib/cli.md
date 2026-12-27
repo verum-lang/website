@@ -7,7 +7,7 @@ status_detail: "Les tests unitaires sous l’interpréteur couvrent ExitCode, Pa
 slug: "/fr/docs/stdlib/cli"
 locale: "fr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "3556f445c9ad28a4"
+canonicalSha256: "50ea6a9b273df2e1"
 ---
 
 # `core.cli` — framework CLI déclaratif {#core-cli-declarative-cli-framework}
@@ -172,7 +172,7 @@ Un exécutable natif macOS rejette l’UTF-8 invalide avant d’invoquer `main(a
 
 | Méthode | Signature | Comportement |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Emprunte l’enregistrement du drapeau capturé (les champs `values` et `occurrences` de `CapturedFlag` ont une portée `public(in core.cli)` ; utilisez `switch_set` / `flag_value` en dehors de `core.cli`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Emprunte l’enregistrement du drapeau capturé (`CapturedFlag` expose `values(&self) -> &List<Text>` et `occurrences(&self) -> Int` ; `CapturedArg` expose `values(&self) -> &List<Text>`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` lorsque `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | Première valeur capturée pour `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | Première valeur capturée pour l’argument positionnel `name` |
@@ -255,7 +255,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Options longues : `--flag value`, `--flag=value` (seul le premier `=` sépare le nom et la valeur, de sorte que `--mode=λ=x` produit `λ=x` et `--mode=` produit `""`), et `--no-flag` pour les drapeaux marqués `.negatable()`.
 - Options courtes : `-f value`, `-fvalue` (valeur accolée) et interrupteurs regroupés `-abc` (chacun avec arité `Exactly(0)`).
 - Courts-circuits intégrés : `--help` / `-h` (sauf `disable_help_flag`) et `--version` / `-V` (sauf `disable_version_flag`).
-- Sentinelles : `--` met fin à l’analyse des options (les jetons suivants sont capturés en interne dans `ParseOutcome.trailing`, de portée `public(in core.cli)`), `-` isolé est traité comme positionnel, et `-1` est traité comme positionnel lorsque `allow_negative_numbers` est activé.
+- Sentinelles : `--` met fin à l’analyse des options (les jetons suivants sont capturés dans `ParseOutcome`, lisibles via `trailing(&self) -> &List<Text>`, aux côtés de `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool` et `version_requested(&self) -> Bool`), `-` isolé est traité comme positionnel, et `-1` est traité comme positionnel lorsque `allow_negative_numbers` est activé.
 
 ### Surface des combinateurs {#combinator-surface}
 
@@ -398,8 +398,8 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Élément | Signature / Variantes | Rôle |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(champs privés : `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Configuration de session (invite par défaut `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | Tampon d’historique en session |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, ainsi que les accesseurs `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Configuration de session (par défaut : invite `"<app_name>> "`, historique activé avec plafond `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | Tampon d’historique en session |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Classification d’une ligne d’entrée brute |
 | `classify` | `fn(line: &Text) -> LineAction` | Reconnaît `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, ou transmet les jetons argv |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | Découpe les jetons séparés par des espaces tout en respectant les segments entre guillemets doubles `"..."` |
@@ -431,7 +431,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - Chaque membre d’`ArgGroup` nomme un drapeau long existant.
 - Aucun drapeau requis n’est directement en `conflicts_with` avec un autre drapeau requis.
 
-Types : `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`, `message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`, `to_text()`).
+Types : `Severity` (`Error`, `Warning`, `Info`), `Finding` (accesseurs `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Solveur SAT propositionnel (`core.cli.sat`) {#propositional-sat-solver-core-cli-sat}
 

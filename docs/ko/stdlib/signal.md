@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal은 Signal 배리언트 및 POSIX 시그널 번호에 대한 부분적인 인터프리터 커버리지를 갖추고 있으며, 비동기 시그널 스트림 및 프로세스 가드는 언어 적합성 스위트에서 검증됩니다."
 locale: "ko"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/ko/docs/stdlib/signal"
 ---
 
@@ -174,10 +174,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | 메서드 | 시그니처 | 동작 |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | 대상 플랫폼의 원시 시그널 번호를 반환합니다(Windows에서 지원되지 않는 시그널은 `-1`). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | 대상 플랫폼 시그널 번호를 `Signal`로 변환하며, 인식되지 않으면 `Maybe.None`을 반환합니다(Windows에서 `0`과 `2`는 `Int`와 `Term`으로 매핑). |
-| `name` | `fn name(&self) -> Text` | 표준 POSIX 이름(`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`)을 반환합니다. `Display`와 `Debug`에서도 사용됩니다. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | `Signal.Kill`과 `Signal.Stop`에 대해서는 `false`, 나머지 모든 배리언트에 대해서는 `true`를 반환합니다. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | 대상 플랫폼의 원시 시그널 번호를 반환합니다(Windows에서 지원되지 않는 시그널은 `-1`). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | 대상 플랫폼 시그널 번호를 `Signal`로 변환하며, 인식되지 않으면 `Maybe.None`을 반환합니다(Windows에서 `0`, `2`, `6`은 `Int`, `Term`, `Abort`로 매핑). |
+| `name` | `pure fn name(&self) -> Text` | 표준 POSIX 이름(`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`)을 반환합니다. `Display`와 `Debug`에서도 사용됩니다. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | `Signal.Kill`과 `Signal.Stop`에 대해서는 `false`, 나머지 모든 배리언트에 대해서는 `true`를 반환합니다. |
 
 ---
 
@@ -243,7 +243,7 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 ### `SignalFlag` — 원자적 시그널 안전 플래그 {#signalflag-atomic-signal-safe-flag}
 
-`raise_signal`은 백그라운드 시그널 워커가 `on_signal` 콜백을 실행하기 전에 반환될 수 있으므로, 핸들러에서 메인 루프로의 완료 알림은 `SignalFlag`(`Acquire`/`Release`/`AcqRel` 순서를 갖는 `AtomicBool` 기반)를 통해 전달하십시오:
+`raise_signal`은 백그라운드 시그널 워커가 `on_signal` 콜백을 실행하기 전에 반환될 수 있으므로, 핸들러에서 메인 루프로의 완료 알림은 `SignalFlag`(`Acquire`/`Release`/`AcqRel` 순서를 갖는 `AtomicBool` 기반; `Debug`와 `Display` 구현)를 통해 전달하십시오:
 
 | 메서드 | 시그니처 | 순서 및 동작 |
 |---|---|---|

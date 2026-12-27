@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（位元組原語）。純 Verum 的 Ed25519、NIST P-256、X25519、ECVRF 與 BLS12-381 實作。core-tests/security/ecc/* 底下的一致性測試套件在清冊中仍為 unverified；X25519 在直譯器下可重現 RFC 7748 向量，而 BLS12-381 可在 Tier 1 AOT 原生執行。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/zh-tw/docs/stdlib/security/ecc"
 ---
 
@@ -16,7 +16,7 @@ slug: "/zh-tw/docs/stdlib/security/ecc"
 
 :::info{title="純 Verum 曲線實作"}
 
-`core.security.ecc` 提供了 **Ed25519** (RFC 8032)、**X25519** (RFC 7748)、**NIST P-256** (FIPS 186-4)、**ECVRF** (RFC 9381) 與 **BLS12-381** (IETF draft-05 簽章、配對與門檻聚合) 的純 Verum 實作，不含任何 C/C++ 墊片（shim）與未登錄的內建原語（intrinsic）。純 Verum 的 BLS12-381 點解壓縮、最佳 Ate 配對（optimal Ate pairing）、多重配對（multi-pairing）與雙線性（bilinearity）可直接在 Tier 1 AOT 原生執行，除了已記錄的 OS ABI 外不依賴任何 libc。
+`core.security.ecc` 提供了 **Ed25519** (RFC 8032)、**NIST P-256** (FIPS 186-5)、**ECVRF** (RFC 9381) 與 **BLS12-381** (IETF draft-05 簽章、配對與門檻聚合) 的純 Verum 實作，外加由已登錄的 `verum.x25519.scalar_mult` VBC 內建原語支援的 **X25519** (RFC 7748)，不含任何 C/C++ 墊片（shim）與未登錄的內建原語（intrinsic）。純 Verum 的 BLS12-381 點解壓縮、最佳 Ate 配對（optimal Ate pairing）、多重配對（multi-pairing）與雙線性（bilinearity）可直接在 Tier 1 AOT 原生執行，除了已記錄的 OS ABI 外不依賴任何 libc。
 
 :::
 
@@ -289,9 +289,9 @@ let bob_shared = X25519.diffie_hellman(&bob_sk, &alice_pk)?;
 原始的共享秘密**不**適合直接作為 AEAD 金鑰使用。務必讓它經過 HKDF 以取得均勻分布的會談金鑰：
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -404,7 +404,7 @@ RFC 7748 規定 `X25519(k, u)` **即為** `k * u` 的 u 座標，但並未規定
 
 ### 您必須處理的事項 {#what-you-must-handle}
 
-- **私鑰儲存。** 已夾擠的 32 位元組純量與長期金鑰一樣敏感。請儲存在安全的金鑰庫中；在釋放時將記憶體清零（關於 `zeroise` 請參閱 [`util`](/zh-tw/docs/stdlib/subtle)）。
+- **私鑰儲存。** 已夾擠的 32 位元組純量與長期金鑰一樣敏感。請儲存在安全的金鑰庫中；在釋放時將記憶體清零（關於 `core.subtle.zeroize.secure_zero` 請參閱 [`core.subtle`](/zh-tw/docs/stdlib/subtle)）。
 - **下游 KDF。** 絕不要將原始的 `X25519SharedSecret` 直接作為 AEAD 金鑰使用。請透過具備協定專屬 salt 與 info 上下文的 HKDF 來衍生（參閱 [`kdf`](/zh-tw/docs/stdlib/security/kdf)）。
 - **重放防護。** 單靠 ECDH 無法防止重放攻擊。請搭配 nonce 或序號使用。
 - **身分驗證。** 短暫-短暫（ephemeral-ephemeral）ECDH 提供完美前向保密（perfect forward secrecy），但**不**提供身分驗證。若您需要確認通訊對象的真實身分，請結合簽章（Ed25519 或 ML-DSA）。
@@ -454,7 +454,7 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 | 檔案 | 角色 |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | 純 Verum Ed25519 簽章 (RFC 8032) |
-| `core/security/ecc/p256.vr`      | 純 Verum NIST P-256 ECDH & ECDSA (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | 純 Verum NIST P-256 ECDH & ECDSA (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 Montgomery 階梯 ECDH (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | 依據 RFC 9381 的純 Verum ECVRF-EDWARDS25519-SHA512-TAI |
 | `core/security/ecc/bls12_381.vr` | 純 Verum BLS12-381 群運算、最佳 Ate 配對、IETF 簽章與門檻機制 |

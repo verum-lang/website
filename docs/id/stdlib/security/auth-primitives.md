@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Cincin 5 (domain). core-tests/security/jwt memiliki cakupan regresi interpreter (regression-only); cose, otp, password_hash, token, hpke, dan merkle masih belum terverifikasi dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "d9324a78f299f5b9"
+canonicalSha256: "6dcc7fbd9262b1fe"
 slug: "/id/docs/stdlib/security/auth-primitives"
 ---
 
@@ -74,7 +74,9 @@ fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, Jwt
 
 ### Verifikasi {#verify}
 
-`VerifyOptions` menjaga bidang-bidangnya tetap privat; bangunlah dengan
+`VerifyOptions` memaparkan kelima bidang konfigurasinya secara publik
+(`allowed_algorithms`, `expected_iss`, `expected_aud`, `now_unix`,
+`clock_skew_sec`) di samping konstruktor ergonomis: bangunlah dengan
 `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` —
 dengan meneruskan detik epoch Unix sebagai `Int` — lalu rantaikan `.with_iss(...)` dan
 `.with_aud(...)` sesuai kebutuhan:
@@ -105,10 +107,13 @@ terverifikasi melalui `parsed.claims()`. Token yang melebihi `MAX_JWT_TOKEN_BYTE
 | `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
 | `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-`JwtAlgorithm` juga mencacah varian JOSE (`RS256`..`ES512`, `None`)
-untuk inspeksi header OIDC; `sign_compact` / `verify_compact` menolak
-`None` (`JwtError.AlgNone`) dan varian RSA/ECDSA yang belum diimplementasikan
-(`JwtError.WrongKeyKind`).
+`JwtAlgorithm` juga mendeklarasikan varian JOSE (`RS256`..`ES512`, `None`);
+saat ini `parse_header` (yang digunakan oleh `verify_compact` dan
+`decode_header_only`) mengenali `"HS256"`, `"HS384"`, `"HS512"`,
+`"EdDSA"`, dan `"none"` (menolak `"none"` dengan `JwtError.AlgNone`
+serta header `"RS256"`..`"ES512"` yang tidak dikenali dengan
+`JwtError.AlgorithmMismatch`), sedangkan `sign_compact` menolak `None` dan
+varian RSA/ECDSA yang belum diimplementasikan dengan `JwtError.WrongKeyKind`.
 
 ### Postur keamanan {#security-posture}
 
@@ -140,6 +145,8 @@ ID kunci opsional dengan `.with_kid(kid_bytes)`.
 ### Sign1 (penanda tangan tunggal) {#sign1-single-signer}
 
 ```verum
+mount core.security.ecc.ed25519.{Ed25519Seed, Ed25519PublicKey};
+
 fn roundtrip_sign1(
     sk: Ed25519Seed,
     pk: Ed25519PublicKey,
@@ -309,14 +316,15 @@ fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> 
 | Batas | Nilai | Tindakan di luar jangkauan |
 | ----- | ----- | -------------------- |
 | Batas bawah iterasi | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
-| Batas atas iterasi | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| Batas atas iterasi | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` (ditegakkan saat `verify` PHC; `pbkdf2_hmac_sha256` memetakan pelanggaran batas atas saat `hash` ke `EncodingError`) |
 | Byte garam | `>= 8` (bawaan `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
 | Byte keluaran | `>= 16` (bawaan `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
 `Argon2idHasher` dan `Pbkdf2Sha256Hasher` tidak pernah menurunkan tingkat
-atau mengganti algoritma secara diam-diam: memverifikasi string `$pbkdf2-sha256$...`
-dengan `Argon2idHasher` (atau sebaliknya) mengembalikan
-`PasswordHashError.UnsupportedBackend`.
+atau mengganti algoritma secara diam-diam: string PHC dengan pengenal algoritma
+yang berbeda mengembalikan `PasswordHashError.UnsupportedBackend` ketika jumlah
+segmen cocok, atau `PasswordHashError.MalformedHash` ketika jumlah segmen `$`
+berbeda (`6` segmen untuk Argon2id vs `5` segmen untuk PBKDF2-SHA256).
 
 ## `token` — token sesi / CSRF / verifikasi numerik {#token-session-csrf-numeric-verification-tokens}
 

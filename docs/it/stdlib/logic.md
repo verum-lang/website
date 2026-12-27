@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/logic/linear è stabile sotto l'interprete; core-tests/logic/kripke e core-tests/logic/separation restano non verificati in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/logic"
-canonicalSha256: "6845da278e43bd0c"
+canonicalSha256: "db27716d284249c8"
 slug: "/it/docs/stdlib/logic"
 ---
 
@@ -42,7 +42,7 @@ ragionare su questi sistemi.
 |---|---|---|
 | `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | Proprietà dipendenti dallo stato, accessibilità delle capability, assiomi dei frame modali |
 | `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, negazione lineare) | Consumo delle risorse, ragionamento `affine`/`linear`, tipi di sessione |
-| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Impronte di heap disgiunte, ownership dei puntatori, verifica stateful |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`), `HoareTriple`, `Capability` | Impronte di heap disgiunte, ownership dei puntatori, verifica stateful |
 
 ## Avvio rapido {#quick-start}
 
@@ -70,9 +70,9 @@ fn main() {
 ### Frame {#frames}
 
 ```verum
-public type World       is { id: Text };
-public type KripkeEdge  is { from: World, to: World };
-public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
+public type World       is { public id: Text };
+public type KripkeEdge  is { public from: World, public to: World };
+public type KripkeFrame is { public worlds: List<World>, public edges: List<KripkeEdge> };
 
 // Smart constructor
 public fn world(id: Text) -> World;
@@ -82,7 +82,8 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
 Un **frame di Kripke** è un insieme di mondi più una relazione binaria di
-accessibilità. Le formule modali vengono valutate **in un mondo**. Il modulo
+accessibilità. `World`, `KripkeEdge` e `KripkeFrame` implementano tutti
+`Clone`. Le formule modali vengono valutate **in un mondo**. Il modulo
 fornisce anche helper di conversione verso una vista a grafo (`kripke_edge_to_graph`,
 `kripke_edges_as_graph` e `kripke_out_edges`) che proiettano gli archi di Kripke
 su `core.collections.graph.Edge<World, ()>`.
@@ -90,8 +91,8 @@ su `core.collections.graph.Edge<World, ()>`.
 ### Valutazioni {#valuations}
 
 ```verum
-public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
-public type Valuation  is { facts: List<WorldFact> };
+public type WorldFact  is { public world_id: Text, public atom: Text, public truth: Bool };
+public type Valuation  is { public facts: List<WorldFact> };
 
 public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
@@ -107,13 +108,13 @@ mondo. Un fatto assente viene valutato come `false`.
 public type ModalForm is
     | True
     | False
-    | Atom    { name: Text }                               // atomo proposizionale p
-    | Not     { inner: Heap<ModalForm> }                   // ¬φ
-    | And     { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Or      { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Implies { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Box     { inner: Heap<ModalForm> }                   // □φ — necessariamente
-    | Diamond { inner: Heap<ModalForm> };                  // ◇φ — possibilmente
+    | Atom    { public name: Text }                               // atomo proposizionale p
+    | Not     { public inner: Heap<ModalForm> }                   // ¬φ
+    | And     { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Or      { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Implies { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Box     { public inner: Heap<ModalForm> }                   // □φ — necessariamente
+    | Diamond { public inner: Heap<ModalForm> };                  // ◇φ — possibilmente
 
 // Smart constructor — avvolgono i figli in Heap<ModalForm>
 public fn modal_atom(name: Text) -> ModalForm;
@@ -349,16 +350,16 @@ livelli di capability sull'heap.
 ```verum
 public type HeapPredicate is
     | Emp
-    | PointsTo { addr: Text, value: Text }
-    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | Pure { prop: Text }
-    | Named { name: Text, args: Text };
+    | PointsTo { public addr: Text, public value: Text }
+    | Sep { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | And { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | Pure { public prop: Text }
+    | Named { public name: Text, public args: Text };
 
 public type HoareTriple is {
-    pre: HeapPredicate,
-    command: Text,
-    post: HeapPredicate,
+    public pre: HeapPredicate,
+    public command: Text,
+    public post: HeapPredicate,
 };
 
 public type Capability is

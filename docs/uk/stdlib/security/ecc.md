@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Реалізації Ed25519, NIST P-256, X25519, ECVRF та BLS12-381 чистою мовою Verum. Набори тестів відповідності в core-tests/security/ecc/* залишаються неверифікованими в інвентарі; X25519 відтворює тестові вектори RFC 7748 під інтерпретатором, а BLS12-381 виконується нативно на Рівні 1 AOT."
 locale: "uk"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/uk/docs/stdlib/security/ecc"
 ---
 
@@ -17,9 +17,10 @@ slug: "/uk/docs/stdlib/security/ecc"
 :::info{title="Реалізації кривих чистою мовою Verum"}
 
 `core.security.ecc` постачає реалізації чистою мовою Verum для **Ed25519**
-(RFC 8032), **X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF**
-(RFC 9381) та **BLS12-381** (підписи IETF draft-05, парування й порогова
-агрегація) без жодних прошарків C/C++ і без незареєстрованих інтринсиків.
+(RFC 8032), **NIST P-256** (FIPS 186-5), **ECVRF** (RFC 9381) та **BLS12-381**
+(підписи IETF draft-05, парування й порогова агрегація), а також **X25519**
+(RFC 7748) на базі зареєстрованого інтринсика VBC `verum.x25519.scalar_mult`,
+без жодних прошарків C/C++ і без незареєстрованих інтринсиків.
 Реалізації BLS12-381 чистою мовою Verum для розпакування точок, оптимального
 парування Ате, мультипарування та білінійності виконуються нативно на Рівні 1
 AOT без libc поза межами задокументованого ABI ОС.
@@ -332,9 +333,9 @@ let bob_shared = X25519.diffie_hellman(&bob_sk, &alice_pk)?;
 ключі сесії:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -485,7 +486,7 @@ RFC називає цей вибір «contributory» (зі спільним в�
 - **Зберігання секретних ключів.** Скаляри довжиною 32 байти з обмеженням
   бітів настільки ж чутливі, як і довготривалі ключі. Зберігайте їх у
   безпечному сховищі ключів; зануляйте пам’ять при звільненні (див.
-  [`util`](/uk/docs/stdlib/subtle) для `zeroise`).
+  [`core.subtle`](/uk/docs/stdlib/subtle) для `core.subtle.zeroize.secure_zero`).
 - **Подальший KDF.** Ніколи не використовуйте сирий `X25519SharedSecret` як
   ключ AEAD. Пропустіть його через HKDF із сіллю та контекстом `info`,
   специфічними для протоколу (див. [`kdf`](/uk/docs/stdlib/security/kdf)).
@@ -553,7 +554,7 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 | Файл | Роль |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | Підписи Ed25519 чистою мовою Verum (RFC 8032) |
-| `core/security/ecc/p256.vr`      | NIST P-256 ECDH та ECDSA чистою мовою Verum (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | NIST P-256 ECDH та ECDSA чистою мовою Verum (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 ECDH за драбиною Монтгомері (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI чистою мовою Verum згідно з RFC 9381 |
 | `core/security/ecc/bls12_381.vr` | Групові операції BLS12-381, оптимальне парування Ате, підписи IETF і порогові підписи чистою мовою Verum |

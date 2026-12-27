@@ -37,7 +37,7 @@ proof-heavy user code that wants to reason about these systems.
 |---|---|---|
 | `core.logic.kripke` | `World`, `KripkeFrame`, `□` (`modal_box`), `◇` (`modal_diamond`) | State-dependent properties, capability accessibility, modal frame axioms |
 | `core.logic.linear` | `LinForm` (`⊗`, `⅋`, `&`, `⊕`, `!`, `?`, linear negation) | Resource consumption, `affine`/`linear` reasoning, session types |
-| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`, `-∗`), `HoareTriple`, `Capability` | Disjoint heap footprints, pointer ownership, stateful verification |
+| `core.logic.separation` | `HeapPredicate` (`emp`, `↦`, `∗`), `HoareTriple`, `Capability` | Disjoint heap footprints, pointer ownership, stateful verification |
 
 ## Quick start {#quick-start}
 
@@ -65,9 +65,9 @@ fn main() {
 ### Frames
 
 ```verum
-public type World       is { id: Text };
-public type KripkeEdge  is { from: World, to: World };
-public type KripkeFrame is { worlds: List<World>, edges: List<KripkeEdge> };
+public type World       is { public id: Text };
+public type KripkeEdge  is { public from: World, public to: World };
+public type KripkeFrame is { public worlds: List<World>, public edges: List<KripkeEdge> };
 
 // Smart constructors
 public fn world(id: Text) -> World;
@@ -77,7 +77,8 @@ public fn accessible(f: &KripkeFrame, w: &World) -> List<World>;
 ```
 
 A **Kripke frame** is a set of worlds plus a binary accessibility
-relation. Modal formulas are evaluated **at a world**. The module also
+relation. `World`, `KripkeEdge`, and `KripkeFrame` all implement
+`Clone`. Modal formulas are evaluated **at a world**. The module also
 provides graph-view conversion helpers (`kripke_edge_to_graph`,
 `kripke_edges_as_graph`, and `kripke_out_edges`) that project Kripke
 edges to `core.collections.graph.Edge<World, ()>`.
@@ -85,8 +86,8 @@ edges to `core.collections.graph.Edge<World, ()>`.
 ### Valuations
 
 ```verum
-public type WorldFact  is { world_id: Text, atom: Text, truth: Bool };
-public type Valuation  is { facts: List<WorldFact> };
+public type WorldFact  is { public world_id: Text, public atom: Text, public truth: Bool };
+public type Valuation  is { public facts: List<WorldFact> };
 
 public fn world_fact(w: &World, atom: Text, truth: Bool) -> WorldFact;
 public fn valuation(facts: List<WorldFact>) -> Valuation;
@@ -102,13 +103,13 @@ An absent fact evaluates to `false`.
 public type ModalForm is
     | True
     | False
-    | Atom    { name: Text }                               // propositional atom p
-    | Not     { inner: Heap<ModalForm> }                   // ¬φ
-    | And     { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Or      { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Implies { left: Heap<ModalForm>, right: Heap<ModalForm> }
-    | Box     { inner: Heap<ModalForm> }                   // □φ — necessarily
-    | Diamond { inner: Heap<ModalForm> };                  // ◇φ — possibly
+    | Atom    { public name: Text }                               // propositional atom p
+    | Not     { public inner: Heap<ModalForm> }                   // ¬φ
+    | And     { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Or      { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Implies { public left: Heap<ModalForm>, public right: Heap<ModalForm> }
+    | Box     { public inner: Heap<ModalForm> }                   // □φ — necessarily
+    | Diamond { public inner: Heap<ModalForm> };                  // ◇φ — possibly
 
 // Smart constructors — wrap children in Heap<ModalForm>
 public fn modal_atom(name: Text) -> ModalForm;
@@ -345,16 +346,16 @@ triples, and heap capability tiers.
 ```verum
 public type HeapPredicate is
     | Emp
-    | PointsTo { addr: Text, value: Text }
-    | Sep { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | And { lhs: Heap<HeapPredicate>, rhs: Heap<HeapPredicate> }
-    | Pure { prop: Text }
-    | Named { name: Text, args: Text };
+    | PointsTo { public addr: Text, public value: Text }
+    | Sep { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | And { public lhs: Heap<HeapPredicate>, public rhs: Heap<HeapPredicate> }
+    | Pure { public prop: Text }
+    | Named { public name: Text, public args: Text };
 
 public type HoareTriple is {
-    pre: HeapPredicate,
-    command: Text,
-    post: HeapPredicate,
+    public pre: HeapPredicate,
+    public command: Text,
+    public post: HeapPredicate,
 };
 
 public type Capability is

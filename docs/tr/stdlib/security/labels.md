@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5 (alan). core-tests/security/labels, Label varyantları, Labeled oluşturma, flows_to sıralaması ve join üzerinde yorumlayıcı gerileme kapsamı taşır."
 locale: "tr"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3f0c48aed5792b76"
+canonicalSha256: "7d5f888b927b800d"
 slug: "/tr/docs/stdlib/security/labels"
 ---
 
@@ -61,6 +61,7 @@ public type Label is
     | Custom { public name: Text };
 ```
 
+`Label`, `PartialEq`, `Eq`, `Clone`, `Display` ve `Debug` uygular.
 `flows_to(lo, hi)`, şu kurallı sıralamaya göre bir `Bool` döndürür:
 
 ```text
@@ -130,9 +131,9 @@ kanıtı olarak değerlendirmeyin.
 
 Uygulamanızın ilgili etiketlere sahip olduğu noktalarda açık sınıflandırma
 kararları için `Label` ve `flows_to` kullanın. İlkesini zorunlu kılmak
-istediğiniz işlemden önce sonucu denetleyin. Sarmalayıcının genel bir inceleme
-API'si olmadığından, genel arayüzü üzerinden denetimli bir günlükleme veya
-serileştirme bağdaştırıcısı sağlamaz.
+istediğiniz işlemden önce sonucu denetleyin; modül yerleşik denetimli
+günlükleme veya serileştirme bağdaştırıcıları sunmadığından, ilke
+zorlaması çağrı noktasında açık olarak kalır.
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};

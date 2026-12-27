@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (도메인). 적합성 인벤토리에서 core-tests/security/regions는 아직 검증되지 않음(unverified) 상태이며, 런타임 세대 아레나는 core.mem.arena에 있습니다."
 locale: "ko"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "25e8b737b05c1dbe"
+canonicalSha256: "41ebbb2d6f1414c3"
 slug: "/ko/docs/stdlib/security/regions"
 ---
 
@@ -52,7 +52,7 @@ end   // 여기서 리전 ρ가 할당 해제됨
 
 ## API {#api}
 
-네 가지 레코드 타입(`Lifetime`, `LifetimeSet`, `LifetimeEnv`, `LifetimeType`)은 모두 `core.security.regions` 내부에 필드를 비공개로 유지합니다. 외부 코드는 아래에 내보낸 함수를 통해서만 이를 생성하고 조작하며, `EscapeVerdict`에 대한 패턴 매칭으로 이스케이프 결과를 검사합니다.
+네 가지 레코드 타입(`Lifetime`, `LifetimeSet`, `LifetimeEnv`, `LifetimeType`)과 `EscapeVerdict.Escape`는 모두 필드를 `public`으로 노출하며, 아래와 같은 생성자 및 집합 연산 헬퍼도 함께 제공합니다.
 
 ### 수명과 리전 집합 {#lifetimes-and-region-sets}
 
@@ -65,15 +65,15 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// 추상 리전 — 명명된 수명 (`name` 필드는 비공개).
-public type Lifetime is { name: Text };
+/// 추상 리전 — 명명된 수명.
+public type Lifetime is { public name: Text };
 
 /// 이름으로 수명을 생성합니다.
 public fn region(name: Text) -> Lifetime;
 
-/// List<Lifetime>으로 뒷받침되는 리전 집합 (`regions` 필드는 비공개).
-/// 합집합(union)과 env-push는 삽입 순서를 유지하고 이름으로 중복을 제거합니다.
-public type LifetimeSet is { regions: List<Lifetime> };
+/// List<Lifetime>으로 뒷받침되는 리전 집합.
+/// `region_set_union`과 `region_env_push`는 삽입 순서를 유지하고 이름으로 중복을 제거합니다.
+public type LifetimeSet is { public regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
 public fn region_set_empty() -> LifetimeSet;
@@ -86,7 +86,7 @@ public fn region_set_is_subset_of(a: LifetimeSet, b: LifetimeSet) -> Bool;
 ### 수명 환경 — "현재 스코프에 있는 리전" {#lifetime-environments-which-regions-are-in-scope-right-now}
 
 ```verum
-public type LifetimeEnv is { in_scope: LifetimeSet };
+public type LifetimeEnv is { public in_scope: LifetimeSet };
 
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
@@ -102,8 +102,8 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 /// `payload`는 출력 가능한 표현("List<Int>", "Tree")으로,
 /// 모델이 분석 대상 타입 시스템에 구애받지 않도록 Text로 유지됩니다.
 public type LifetimeType is {
-    payload: Text,
-    regions: LifetimeSet,
+    public payload: Text,
+    public regions: LifetimeSet,
 };
 
 public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
@@ -114,7 +114,7 @@ public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
 ```verum
 public type EscapeVerdict is
     | Ok
-    | Escape { region: Lifetime, returned_type: Text };
+    | Escape { public region: Lifetime, public returned_type: Text };
 
 /// 타입이 의존하는 모든 리전이 호출자의 환경에 있을 때만 Ok를 반환합니다.
 /// Escape는 문제가 된 리전과 이를 스코프 밖으로 반출하려는 타입을 보고합니다.

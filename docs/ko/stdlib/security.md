@@ -6,7 +6,7 @@ status: partial
 status_detail: "암호화 프리미티브(KDF, 암호, AEAD, ECC, PQ, ZK), JWT, 보안 레이블, 역량(capability), 시크릿, 리전, SPIFFE 및 X.509/공급망 모듈은 core-tests/security/* 전반에서 partial 및 regression-only 커버리지를 보유합니다."
 locale: "ko"
 canonicalId: "stdlib/security"
-canonicalSha256: "89bfbab6c996626b"
+canonicalSha256: "69832506aff9d35d"
 slug: "/ko/docs/stdlib/security"
 ---
 
@@ -115,11 +115,12 @@ RSA 구성 요소를 나타냅니다. 서명 검증기는 별도의
 ## X.509 객체 식별자 {#x-509-object-identifiers}
 
 `core.security.x509.oid.Oid`는 순서가 있는 `UInt32` 아크(arc) 값 시퀀스를
-저장합니다. `Oid.from`은 제공된 슬라이스를 복사합니다. `PartialEq` 및 `Eq`
-구현은 전체 시퀀스를 비교합니다. `Hash` 구현은 시퀀스 길이와 각 아크를
-포함한 표준 `List` 해시를 사용합니다. 별도로 할당되었더라도 아크가 동일한
-식별자는 같다고 비교되며 해셔에 동일한 값을 전달합니다. 제네릭 함수는
-이러한 프로토콜을 요구할 수 있습니다.
+저장합니다. `Oid.from`은 제공된 슬라이스를 복사합니다. `Clone`,
+`PartialEq`, `Eq`, `Hash`, `Display`, `Debug`를 구현하며, 동등성 비교는
+전체 시퀀스를 비교하고 `Hash`는 시퀀스 길이와 각 아크를 포함한 표준
+`List` 해시를 사용합니다. 별도로 할당되었더라도 아크가 동일한 식별자는
+같다고 비교되며 해셔에 동일한 값을 전달합니다. 제네릭 함수는 이러한
+프로토콜을 요구할 수 있습니다.
 
 ## 출처 증명 값 동등성 {#provenance-value-equality}
 
@@ -207,7 +208,7 @@ Verum TUF 프로파일은 RFC 8785 JSON 정규화 스키마(JCS)를 사용합니
 읽으면 `Maybe.None`을 반환합니다. 손상된 캐시를 복구하는 첫 번째 쓰기 작업은
 캐시 내용을 새 항목으로 교체합니다.
 
-소스: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+소스: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr)(저장소, URL 구성 및 `RepoCache`) 및 [`core/security/tuf/client.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/client.vr)(`parse_root_public`, `trusted_state_new`, `rotate_root`, `update`, `download_target`, `cache_delegated_targets`, `lookup_target`; `parse_root_public`, `rotate_root`, `cache_delegated_targets`는 `core.security.tuf.client`에서 직접 마운트).
 
 ## 자격 증명, OIDC 및 투명성 로그 {#credentials-oidc-transparency-log}
 
@@ -234,9 +235,10 @@ fn configure_identity() {
         .with_session_token("sts-session-token");
     assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
 
-    // 신뢰할 수 있는 배포(trusted publishing)를 위한 OIDC 검증기 옵션 (발급자 + 대상 정확 일치).
+    // 신뢰할 수 있는 배포(trusted publishing)를 위한 OIDC 검증기 옵션 (발급자 + 대상 정확 일치;
+    // OidcAudience는 Single(Text) 및 OneOf(Set<Text>)를 제공합니다).
     let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
-    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+    let _opts = verify_options_default(issuer, OidcAudience.Single("verum-registry"));
 
     // X.509 OID 값 동등성 및 해싱.
     let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);

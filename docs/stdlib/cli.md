@@ -169,7 +169,7 @@ Inside a handler, `HandlerContext` provides:
 
 | Method | Signature | Behavior |
 | --- | --- | --- |
-| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Borrows the captured flag record (`CapturedFlag` fields `values` and `occurrences` are scoped `public(in core.cli)`; use `switch_set` / `flag_value` outside `core.cli`) |
+| `flag` | `fn(&self, long: &Text) -> Maybe<&CapturedFlag>` | Borrows the captured flag record (`CapturedFlag` exposes `values(&self) -> &List<Text>` and `occurrences(&self) -> Int`; `CapturedArg` exposes `values(&self) -> &List<Text>`) |
 | `switch_set` | `fn(&self, long: &Text) -> Bool` | `true` when `occurrences > 0` |
 | `flag_value` | `fn(&self, long: &Text) -> Maybe<Text>` | First captured value for `long` |
 | `arg_value` | `fn(&self, name: &Text) -> Maybe<Text>` | First captured value for positional argument `name` |
@@ -252,7 +252,7 @@ public fn demo_handler(ctx: &HandlerContext) -> ExitCode {
 - Long options: `--flag value`, `--flag=value` (only the first `=` separates name and value, so `--mode=λ=x` yields `λ=x` and `--mode=` yields `""`), and `--no-flag` for flags marked `.negatable()`.
 - Short options: `-f value`, `-fvalue` (attached value), and bundled switches `-abc` (each with arity `Exactly(0)`).
 - Built-in short-circuits: `--help` / `-h` (unless `disable_help_flag`) and `--version` / `-V` (unless `disable_version_flag`).
-- Sentinels: `--` ends option parsing (subsequent tokens are captured internally in `ParseOutcome.trailing`, scoped `public(in core.cli)`), bare `-` is treated as positional, and `-1` is treated as positional when `allow_negative_numbers` is enabled.
+- Sentinels: `--` ends option parsing (subsequent tokens are captured in `ParseOutcome`, readable via `trailing(&self) -> &List<Text>`, alongside `command_path(&self) -> &List<Text>`, `help_requested(&self) -> Bool`, and `version_requested(&self) -> Bool`), bare `-` is treated as positional, and `-1` is treated as positional when `allow_negative_numbers` is enabled.
 
 ### Combinator surface
 
@@ -395,8 +395,8 @@ assert_eq(quoted, "'it'\\''s a file'");
 
 | Item | Signature / Variants | Purpose |
 | --- | --- | --- |
-| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)` *(private fields: `prompt`, `enable_history` = `true`, `history_max` = `1000`, `verbose_errors` = `false`)* | Session configuration (default prompt `"<app_name>> "`) |
-| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)` | In-session history buffer |
+| `ReplConfig` | `new(app_name: Text)`, `with_prompt(p: Text)`, `with_history(Bool)`, `with_history_max(Int)`, `with_verbose_errors(Bool)`, plus getters `prompt()`, `history_enabled()`, `history_max()`, `verbose_errors()` | Session configuration (defaults: prompt `"<app_name>> "`, history enabled with cap `1000`, `verbose_errors = false`) |
+| `ReplState` | `new(cfg: ReplConfig)`, `push_history(&mut self, line: Text)`, `history(&self) -> &List<Text>` | In-session history buffer |
 | `LineAction` | `Quit`, `Skip`, `ShowHelp`, `ShowHistory`, `Forward(List<Text>)` | Classification of a raw input line |
 | `classify` | `fn(line: &Text) -> LineAction` | Recognizes `:exit`/`:quit`/`:q`, `:help`/`?`, `:history`/`:h`, or forwards tokenized argv |
 | `tokenise` | `fn(line: &Text) -> List<Text>` | Splits whitespace tokens while respecting `"..."` double-quoted spans |
@@ -428,7 +428,7 @@ assert_eq(quoted, "'it'\\''s a file'");
 - Every `ArgGroup` member names an existing long flag.
 - No required flag directly `conflicts_with` another required flag.
 
-Types: `Severity` (`Error`, `Warning`, `Info`), `Finding` (`severity`, `where_`, `message`), `VerificationReport` (`findings`, `empty()`, `is_clean()`, `to_text()`).
+Types: `Severity` (`Error`, `Warning`, `Info`), `Finding` (getters `severity(&self) -> &Severity`, `where_(&self) -> &List<Text>`, `message(&self) -> &Text`), `VerificationReport` (`empty()`, `findings(&self) -> &List<Finding>`, `is_clean()`, `to_text()`).
 
 ### Propositional SAT solver (`core.cli.sat`)
 

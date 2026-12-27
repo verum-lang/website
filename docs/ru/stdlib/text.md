@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal — наиболее слабый модуль в дереве: отрицание на целочисленном получателе не диспетчеризуется, из чего следуют остальные сбои ниже по цепочке. Модуль bigint завершён."
 locale: "ru"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/ru/docs/stdlib/text"
 ---
 
@@ -401,7 +401,9 @@ s.encode_utf16() -> List<Int>
 
 `FromStr` реализован для `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
 `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
-`Bool` и самого `Text`.
+`Bool` и самого `Text` (`Int64`/`ISize`, `USize` и `Float64`
+наследуют `FromStr` через свои псевдонимы когерентности протоколов
+`Int`, `UInt64` и `Float`).
 
 ### Инкрементальная сборка {#building-incremental}
 
@@ -512,9 +514,9 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // Прочее
 ```
 
-Групповые предикаты: `is_letter()`, `is_mark()`, `is_number()`,
-`is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
-Реализует `Debug`.
+Групповые предикаты (`public pure fn`): `is_letter()`, `is_mark()`,
+`is_number()`, `is_punctuation()`, `is_symbol()`, `is_separator()`,
+`is_other()`. Реализует `Debug`.
 
 ### `CharPattern` — протокол предиката символов {#charpattern-character-predicate-protocol}
 

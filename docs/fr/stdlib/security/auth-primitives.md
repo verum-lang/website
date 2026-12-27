@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anneau 5 (domaine). core-tests/security/jwt dispose d’une couverture de régression sous l’interpréteur (regression-only) ; cose, otp, password_hash, token, hpke et merkle restent non vérifiés dans l’inventaire de conformité."
 locale: "fr"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "d9324a78f299f5b9"
+canonicalSha256: "6dcc7fbd9262b1fe"
 slug: "/fr/docs/stdlib/security/auth-primitives"
 ---
 
@@ -72,7 +72,7 @@ fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, Jwt
 
 ### Vérification {#verify}
 
-`VerifyOptions` garde ses champs privés ; construisez-le avec `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` — en passant les secondes d’époque Unix sous forme d’`Int` — puis chaînez `.with_iss(...)` et `.with_aud(...)` selon les besoins :
+`VerifyOptions` expose publiquement ses cinq champs de configuration (`allowed_algorithms`, `expected_iss`, `expected_aud`, `now_unix`, `clock_skew_sec`) aux côtés de constructeurs ergonomiques : construisez-le avec `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` — en passant les secondes d’époque Unix sous forme d’`Int` — puis chaînez `.with_iss(...)` et `.with_aud(...)` selon les besoins :
 
 ```verum
 fn validate_token(
@@ -96,7 +96,7 @@ Utilisez `decode_header_only(&token)` lorsque vous devez inspecter `header.key_i
 | `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
 | `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-`JwtAlgorithm` énumère également les variantes JOSE (`RS256`..`ES512`, `None`) pour l’inspection d’en-têtes OIDC ; `sign_compact` / `verify_compact` rejettent `None` (`JwtError.AlgNone`) ainsi que les variantes RSA/ECDSA non implémentées (`JwtError.WrongKeyKind`).
+`JwtAlgorithm` déclare également des variantes JOSE (`RS256`..`ES512`, `None`) ; actuellement, `parse_header` (utilisé à la fois par `verify_compact` et `decode_header_only`) reconnaît `"HS256"`, `"HS384"`, `"HS512"`, `"EdDSA"` et `"none"` (rejetant `"none"` avec `JwtError.AlgNone` et les en-têtes `"RS256"`..`"ES512"` non reconnus avec `JwtError.AlgorithmMismatch`), tandis que `sign_compact` rejette `None` et les variantes RSA/ECDSA non implémentées avec `JwtError.WrongKeyKind`.
 
 ### Posture de sécurité {#security-posture}
 
@@ -120,6 +120,8 @@ L’enveloppe de signature basée sur CBOR derrière les clés d’accès WebAut
 ### Sign1 (signataire unique) {#sign1-single-signer}
 
 ```verum
+mount core.security.ecc.ed25519.{Ed25519Seed, Ed25519PublicKey};
+
 fn roundtrip_sign1(
     sk: Ed25519Seed,
     pk: Ed25519PublicKey,
@@ -263,11 +265,11 @@ fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> 
 | Borne | Limite | Action hors plage |
 | ----- | ----- | -------------------- |
 | Plancher d’itérations | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
-| Plafond d’itérations | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| Plafond d’itérations | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` (appliqué lors de `verify` PHC ; `pbkdf2_hmac_sha256` convertit le dépassement du plafond lors de `hash` en `EncodingError`) |
 | Octets de sel | `>= 8` (par défaut `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
 | Octets de sortie | `>= 16` (par défaut `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
-`Argon2idHasher` et `Pbkdf2Sha256Hasher` ne rétrogradent ni ne basculent jamais silencieusement d’algorithme : vérifier une chaîne `$pbkdf2-sha256$...` avec `Argon2idHasher` (ou inversement) renvoie `PasswordHashError.UnsupportedBackend`.
+`Argon2idHasher` et `Pbkdf2Sha256Hasher` ne rétrogradent ni ne basculent jamais silencieusement d’algorithme : une chaîne PHC portant un identifiant d’algorithme différent renvoie `PasswordHashError.UnsupportedBackend` lorsque le nombre de segments correspond, ou `PasswordHashError.MalformedHash` lorsque le nombre de segments séparés par `$` diffère (`6` segments pour Argon2id contre `5` segments pour PBKDF2-SHA256).
 
 ## `token` — jetons de session / CSRF / vérification numérique {#token-session-csrf-numeric-verification-tokens}
 

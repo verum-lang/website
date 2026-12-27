@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（byte-primitive）。纯 Verum 实现的 Ed25519、NIST P-256、X25519、ECVRF 与 BLS12-381。core-tests/security/ecc/* 下的一致性套件在清单中仍为 unverified；X25519 在解释器下可复现 RFC 7748 测试向量，BLS12-381 可在 Tier 1 AOT 中原生执行。"
 locale: "zh"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/zh/docs/stdlib/security/ecc"
 ---
 
@@ -16,7 +16,7 @@ slug: "/zh/docs/stdlib/security/ecc"
 
 :::info{title="纯 Verum 曲线实现"}
 
-`core.security.ecc` 提供了 **Ed25519**（RFC 8032）、**X25519**（RFC 7748）、**NIST P-256**（FIPS 186-4）、**ECVRF**（RFC 9381）以及 **BLS12-381**（IETF draft-05 签名、配对与门限聚合）的纯 Verum 实现，零 C/C++ 垫片，也不存在未注册的内建原语。纯 Verum 的 BLS12-381 点解压缩、optimal Ate 配对、多重配对与双线性均可在 Tier 1 AOT 中原生执行，且在文档化 OS ABI 之外不依赖 libc。
+`core.security.ecc` 提供了 **Ed25519**（RFC 8032）、**NIST P-256**（FIPS 186-5）、**ECVRF**（RFC 9381）以及 **BLS12-381**（IETF draft-05 签名、配对与门限聚合）的纯 Verum 实现，外加由已注册的 `verum.x25519.scalar_mult` VBC 内建原语支撑的 **X25519**（RFC 7748），零 C/C++ 垫片，也不存在未注册的内建原语。纯 Verum 的 BLS12-381 点解压缩、optimal Ate 配对、多重配对与双线性均可在 Tier 1 AOT 中原生执行，且在文档化 OS ABI 之外不依赖 libc。
 
 :::
 
@@ -289,9 +289,9 @@ let bob_shared = X25519.diffie_hellman(&bob_sk, &alice_pk)?;
 原始共享秘密**不能**直接作为 AEAD 密钥安全使用。请务必通过 HKDF 将其派生为均匀分布的会话密钥：
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -404,7 +404,7 @@ RFC 7748 规定 `X25519(k, u)` **就是** `k * u` 的 u 坐标，但并未规定
 
 ### 你必须处理的事项 {#what-you-must-handle}
 
-- **私钥存储。** 钳位后的 32 字节标量与长期密钥同等敏感。请将其存放在安全密钥库中，并在释放（drop）时清零内存（`zeroise` 请参阅 [`util`](/zh/docs/stdlib/subtle)）。
+- **私钥存储。** 钳位后的 32 字节标量与长期密钥同等敏感。请将其存放在安全密钥库中，并在释放（drop）时清零内存（`core.subtle.zeroize.secure_zero` 请参阅 [`core.subtle`](/zh/docs/stdlib/subtle)）。
 - **下游 KDF。** 切勿将原始 `X25519SharedSecret` 直接用作 AEAD 密钥。务必使用协议专用的盐值和 `info` 上下文通过 HKDF 进行派生（参阅 [`kdf`](/zh/docs/stdlib/security/kdf)）。
 - **重放防护。** 单纯的 ECDH 不能防重放，请配合 Nonce 或序列号使用。
 - **身份认证。** 临时-临时（ephemeral-ephemeral）ECDH 提供了完美前向保密，但**不提供**身份认证。如果你需要确认通信对端的身份，请结合签名（Ed25519 或 ML-DSA）使用。
@@ -454,7 +454,7 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 | 文件 | 职责 |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | 纯 Verum Ed25519 签名（RFC 8032） |
-| `core/security/ecc/p256.vr`      | 纯 Verum NIST P-256 ECDH 与 ECDSA（FIPS 186-4） |
+| `core/security/ecc/p256.vr`      | 纯 Verum NIST P-256 ECDH 与 ECDSA（FIPS 186-5） |
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 Montgomery 阶梯 ECDH（RFC 7748） |
 | `core/security/ecc/vrf.vr`       | 纯 Verum ECVRF-EDWARDS25519-SHA512-TAI（RFC 9381） |
 | `core/security/ecc/bls12_381.vr` | 纯 Verum BLS12-381 群运算、optimal Ate 配对、IETF 签名与门限签名 |

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Ring 5（ドメイン）。core-tests/security/labels は Label バリアント、Labeled 構築、flows_to 順序、および join に対するインタプリタ回帰カバレッジを保持しています。"
 locale: "ja"
 canonicalId: "stdlib/security/labels"
-canonicalSha256: "3f0c48aed5792b76"
+canonicalSha256: "7d5f888b927b800d"
 slug: "/ja/docs/stdlib/security/labels"
 ---
 
@@ -57,6 +57,7 @@ public type Label is
     | Custom { public name: Text };
 ```
 
+`Label` は `PartialEq`、`Eq`、`Clone`、`Display`、および `Debug` を実装しています。
 `flows_to(lo, hi)` は、次の正規順序に従って `Bool` を返します：
 
 ```text
@@ -102,7 +103,7 @@ public fn join(a: Label, b: Label) -> Label;
 
 ## アプリケーションでのラベルの使用 {#using-labels-in-an-application}
 
-アプリケーションが該当するタグを保持している箇所で明示的な分類判定を行うには、`Label` と `flows_to` を使用します。ポリシーを強制したい操作の前にその結果を確認してください。ラッパーには公開検査 API がないため、公開インターフェースを通じた汎用的なチェック付きロギングアダプタやシリアライズアダプタは提供されません。
+アプリケーションが該当するタグを保持している箇所で明示的な分類判定を行うには、`Label` と `flows_to` を使用します。ポリシーを強制したい操作の前にその結果を確認してください。このモジュールには組み込みのチェック付きロギングアダプタやシリアライズアダプタが含まれていないため、ポリシーの強制は呼び出し側で明示的に行います。
 
 ```verum
 mount core.security.labels.{Label, Labeled, labeled, flows_to, join, combine};

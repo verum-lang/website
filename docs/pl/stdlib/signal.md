@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal ma częściowe pokrycie w interpreterze dla wariantów Signal i numerów sygnałów POSIX; asynchroniczne strumienie sygnałów oraz strażniki procesowe są sprawdzane w zestawie zgodności języka."
 locale: "pl"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/pl/docs/stdlib/signal"
 ---
 
@@ -167,10 +167,10 @@ async fn watch_reloads() -> Result<(), SignalStreamError> {
 
 | Metoda | Sygnatura | Zachowanie |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Zwraca surowy numer sygnału docelowej platformy (`-1` dla nieobsługiwanych sygnałów w Windows). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Konwertuje numer sygnału platformy docelowej na `Signal` lub `Maybe.None`, jeśli nierozpoznany (`0` i `2` mapują na `Int` i `Term` w Windows). |
-| `name` | `fn name(&self) -> Text` | Zwraca kanoniczną nazwę POSIX (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Używane także przez `Display` i `Debug`. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | Zwraca `false` dla `Signal.Kill` i `Signal.Stop`, a `true` dla wszystkich pozostałych wariantów. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Zwraca surowy numer sygnału docelowej platformy (`-1` dla nieobsługiwanych sygnałów w Windows). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Konwertuje numer sygnału platformy docelowej na `Signal` lub `Maybe.None`, jeśli nierozpoznany (`0`, `2` i `6` mapują na `Int`, `Term` i `Abort` w Windows). |
+| `name` | `pure fn name(&self) -> Text` | Zwraca kanoniczną nazwę POSIX (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Używane także przez `Display` i `Debug`. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | Zwraca `false` dla `Signal.Kill` i `Signal.Stop`, a `true` dla wszystkich pozostałych wariantów. |
 
 ---
 
@@ -236,7 +236,7 @@ Użyj `core.sys.signal` bezpośrednio, gdy potrzebujesz kontroli nad surowymi dy
 
 ### `SignalFlag` — atomowa flaga bezpieczna dla sygnałów {#signalflag-atomic-signal-safe-flag}
 
-Ponieważ `raise_signal` może wrócić, zanim wątek sygnałowy w tle uruchomi wywołanie zwrotne `on_signal`, komunikuj zakończenie z handlera do pętli głównej przez `SignalFlag` (opartą na `AtomicBool` z porządkami `Acquire`/`Release`/`AcqRel`):
+Ponieważ `raise_signal` może wrócić, zanim wątek sygnałowy w tle uruchomi wywołanie zwrotne `on_signal`, komunikuj zakończenie z handlera do pętli głównej przez `SignalFlag` (opartą na `AtomicBool` z porządkami `Acquire`/`Release`/`AcqRel`; implementuje `Debug` i `Display`):
 
 | Metoda | Sygnatura | Porządkowanie i zachowanie |
 |---|---|---|

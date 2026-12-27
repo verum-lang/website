@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error 针对格式 ID 与 ConfigError 路由具备 regression-only 解释器覆盖；format、json、toml、registry 与 convert 测试套件在 INVENTORY.md 中仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "e4bc413101e03fe6"
+canonicalSha256: "7245bc6a439f5cc8"
 slug: "/zh/docs/stdlib/configuration"
 ---
 
@@ -56,10 +56,10 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let root = as_table(&doc).unwrap();
     let k_name = "name";
     let k_port = "port";
-    let name_val = root.get(&k_name).unwrap();
-    let port_val = root.get(&k_port).unwrap();
-    let name = as_string(name_val).unwrap();
-    let port = as_int(port_val).unwrap();
+    let name_val = root.get(k_name).unwrap();
+    let port_val = root.get(k_port).unwrap();
+    let name = as_string(&name_val).unwrap();
+    let port = as_int(&port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -95,10 +95,9 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 
 ## `ConfigValue` — 通用值中心 {#configvalue-universal-value-hub}
 
-`ConfigValue` 派生 `Clone` 并实现结构化的 `PartialEq` 和 `Eq`。每个格式适配器都会解析为 `ConfigValue`，并将受支持的变体序列化回文本。
+`ConfigValue` 实现 `Clone`、结构化的 `PartialEq` 和 `Eq`。每个格式适配器都会解析为 `ConfigValue`，并将受支持的变体序列化回文本。
 
 ```verum
-@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -194,7 +193,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `LossPolicy` | `Reject`、`Accept`、`AcceptWithWarnings` | 选择当目标不支持某些特性时是失败（`ConfigErrorKind.LossyConversion`）、静默强制转换，还是带结构化警告进行强制转换。 |
 | `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | 描述单个被强制转换的值及其点号/索引路径（根路径为 `""`）。 |
 | `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | 目标文本加上收集到的警告（在 `Reject` 和 `Accept` 下为空）。 |
-| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | 预检遍历，为每个将丢失的值返回 `"<path>: <feature>"` 条目；空列表表示无损。 |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | 预检遍历，为每个将丢失的值返回 `"<path>: <feature>"` 条目（根路径下为 `"<root>: <feature>"`；`ConfigLocalDate`/`ConfigLocalTime` 对应 `"local-date-or-time"`；不会递归进入 `ConfigTagged` 载荷）；空列表表示无损。 |
 | `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | 在 `policy` 下将 `value` 强制转换以匹配 `dst.capabilities()` 并序列化为文本。 |
 | `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | 使用 `src` 解析 `source`，随后调用 `convert_value_to_text` 写入 `dst`。 |
 
@@ -206,9 +205,9 @@ public type ConfigFormat is protocol extends Send + Sync {
 | `ConfigBytes` | `has_bytes` | 标准填充的 Base64 字符串（`coerced_to: "base64-string"`）。 |
 | `ConfigOffsetDateTime` | `has_offset_datetime` | RFC 3339 字符串（`coerced_to: "string"`）。 |
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | RFC 3339 字符串（`coerced_to: "string"`）。 |
-| `ConfigDuration` | `has_duration` | 紧凑时长文本（`"0s"`、`"Xns"`、`"Xms"`、`"Xs"`、`"Xm"`、`"Xh"`）。 |
+| `ConfigDuration` | `has_duration` | 紧凑时长文本（`"0s"`、`"Xns"`、`"Xms"`、`"Xs"`、`"Xm"`、`"Xh"`，负时长带有前导 `"-"`；`coerced_to: "string"`）。 |
 | `ConfigTagged(tag, payload)` | *（总是有损）* | 剥离标签并递归强制转换 `payload`（`coerced_to: "untagged-payload"`）。 |
-| 异构 `ConfigArray` | `has_heterogeneous_arrays` | 通过 `stringify_config_value` 转换为字符串化元素值数组（null 为 `""`、布尔值为 `"true"`/`"false"`、整数/浮点数为十进制文本、字符串为原始文本、字节数组为 Base64、时间类型为 RFC 3339、时长为紧凑文本、带标签值为无标签载荷、嵌套数组为 `[a, b]`、嵌套表为 `{k=v}`；`coerced_to: "string-array"`）。 |
+| 异构 `ConfigArray` | `has_heterogeneous_arrays` | 字符串化元素值数组（null 为 `""`、布尔值为 `"true"`/`"false"`、整数/浮点数为十进制文本、字符串为原始文本、字节数组为 Base64、时间类型为 RFC 3339、时长为紧凑文本、带标签值为无标签载荷、嵌套数组为 `[a, b]`、嵌套表为 `{k=v}`；`coerced_to: "string-array"`）。 |
 
 ## 内置格式适配器 {#built-in-format-adapters}
 
@@ -217,7 +216,7 @@ public type ConfigFormat is protocol extends Send + Sync {
 `core.configuration.toml` 实现了严格的 [TOML 1.0.0](https://toml.io/en/v1.0.0) 解析器与序列化器，并内置资源上限（深度 128、字符串 32 MiB、数组 1,000,000 个元素、表 1,000,000 个键）。
 
 - **`TomlValue`（10 个变体）：** `TomlString(Text)`、`TomlInt(Int)`、`TomlFloat(Float)`、`TomlBool(Bool)`、`TomlOffsetDateTime(Rfc3339Time)`、`TomlLocalDateTime(Rfc3339Time)`、`TomlLocalDate(Rfc3339Time)`、`TomlLocalTime(Rfc3339Time)`、`TomlArray(List<TomlValue>)`、`TomlTable(Map<Text, TomlValue>)`。
-- **`TomlError` 与 `TomlErrorKind`：** `TomlError` 暴露 `kind(&self) -> &TomlErrorKind` 与 `position(&self) -> (Int, Int)`（从 1 开始的行号与 UTF-8 字节列号），并实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`。`TomlErrorKind` 共有 16 个变体（`UnexpectedEof`、`UnexpectedChar`、`InvalidEscape`、`InvalidNumber`、`InvalidUnicode`、`InvalidDateTime`、`DuplicateKey`、`DepthLimit`、`StringTooLong`、`TableTooLarge`、`ArrayTooLarge`、`TrailingGarbage`、`EmptyKey`、`KeyAfterValue`、`RedefineSuperTable`、`TypeMismatchInArray`）。
+- **`TomlError` 与 `TomlErrorKind`：** `TomlError` 暴露 `kind(&self) -> &TomlErrorKind`、`position(&self) -> (Int, Int)`（从 1 开始的行号与 UTF-8 字节列号）以及 `message(&self) -> &Text`，并实现了 `Display`、`Debug`、`PartialEq` 和 `Eq`。`TomlErrorKind` 共有 16 个变体（`UnexpectedEof`、`UnexpectedChar`、`InvalidEscape`、`InvalidNumber`、`InvalidUnicode`、`InvalidDateTime`、`DuplicateKey`、`DepthLimit`、`StringTooLong`、`TableTooLarge`、`ArrayTooLarge`、`TrailingGarbage`、`EmptyKey`、`KeyAfterValue`、`RedefineSuperTable`、`TypeMismatchInArray`）。
 
 | 函数 | 签名 | 说明 |
 | --- | --- | --- |
@@ -260,7 +259,7 @@ public type ConfigError is {
 
 - `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` 将 `path` 设为 `Maybe.None`。
 - `with_path(err: ConfigError, path: Text) -> ConfigError` 附加 `Maybe.Some(path)` 并保留所有其他字段。
-- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` 将每种错误类别映射到五级 `ConfigErrorCategory`（`EcClient`、`EcUpstream`、`EcResource`、`EcConversion`、`EcInternal`）。
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` 将每种错误类别映射到五级 `ConfigErrorCategory`（`EcClient`、`EcUpstream`、`EcResource`、`EcConversion`、`EcInternal`）。`ConfigError`、`ConfigErrorKind` 与 `ConfigErrorCategory` 均实现了 `Display`、`Debug`、`PartialEq`、`Eq` 和 `Clone`。
 - `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` 返回规范的变体名。注意 `config_error_kind_name` 位于 **`core.configuration.error`** 中，**并未**在 `core.configuration` 根模块重新导出。
 
 ### `FormatId` 与规范辅助函数 {#formatid-and-canonical-helpers}

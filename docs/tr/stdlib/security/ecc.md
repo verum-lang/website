@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum Ed25519, NIST P-256, X25519, ECVRF ve BLS12-381 uygulamaları. core-tests/security/ecc/* altındaki uyumluluk paketleri envanterde henüz doğrulanmamıştır; X25519 yorumlayıcı altında RFC 7748 vektörlerini yeniden üretir ve BLS12-381 Katman 1 AOT'de yerel olarak yürütülür."
 locale: "tr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/tr/docs/stdlib/security/ecc"
 ---
 
@@ -16,7 +16,7 @@ slug: "/tr/docs/stdlib/security/ecc"
 
 :::info{title="Saf Verum eğri uygulamaları"}
 
-`core.security.ecc`, sıfır C/C++ ara katmanı ve sıfır kayıtsız yerleşik işlem (intrinsic) ile **Ed25519** (RFC 8032), **X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381) ve **BLS12-381** (IETF draft-05 imzaları, eşlemeler ve eşik toplama) için saf Verum uygulamaları sunar. Saf Verum BLS12-381 nokta açma, optimal Ate eşlemesi, çoklu eşleme ve ikili doğrusallık, belgelenmiş OS ABI'si dışında libc olmadan Katman 1 AOT içinde yerel olarak yürütülür.
+`core.security.ecc`, sıfır C/C++ ara katmanı ve sıfır kayıtsız yerleşik işlem (intrinsic) ile **Ed25519** (RFC 8032), **NIST P-256** (FIPS 186-5), **ECVRF** (RFC 9381) ve **BLS12-381** (IETF draft-05 imzaları, eşlemeler ve eşik toplama) için saf Verum uygulamalarının yanı sıra, kayıtlı `verum.x25519.scalar_mult` VBC yerleşik işlemiyle desteklenen **X25519** (RFC 7748) uygulamasını sunar. Saf Verum BLS12-381 nokta açma, optimal Ate eşlemesi, çoklu eşleme ve ikili doğrusallık, belgelenmiş OS ABI'si dışında libc olmadan Katman 1 AOT içinde yerel olarak yürütülür.
 
 :::
 
@@ -289,9 +289,9 @@ let bob_shared = X25519.diffie_hellman(&bob_sk, &alice_pk)?;
 Ham paylaşılan sırrın doğrudan bir AEAD anahtarı olarak kullanılması **güvenli değildir**. Tekdüze dağılımlı oturum anahtarları elde etmek için onu her zaman HKDF'den geçirin:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -404,7 +404,7 @@ TLS 1.3'ün ihtiyaç duyduğu davranış olduğu için varsayılan olarak katkı
 
 ### Sizin yönetmeniz gerekenler {#what-you-must-handle}
 
-- **Gizli anahtar depolama.** Kıskaçlanmış 32 baytlık skalerler uzun ömürlü anahtarlar kadar hassastır. Güvenli bir anahtar deposunda saklayın; düşürülürken (drop) belleği sıfırlayın (`zeroise` için bkz. [`util`](/tr/docs/stdlib/subtle)).
+- **Gizli anahtar depolama.** Kıskaçlanmış 32 baytlık skalerler uzun ömürlü anahtarlar kadar hassastır. Güvenli bir anahtar deposunda saklayın; düşürülürken (drop) belleği sıfırlayın (`core.subtle.zeroize.secure_zero` için bkz. [`core.subtle`](/tr/docs/stdlib/subtle)).
 - **Alt akış KDF.** Ham `X25519SharedSecret` değerini asla bir AEAD anahtarı olarak kullanmayın. Protokole özgü bir tuz ve info bağlamı ile HKDF'den geçirin (bkz. [`kdf`](/tr/docs/stdlib/security/kdf)).
 - **Tekrar saldırısı önleme.** Tek başına ECDH tekrar saldırılarını engellemez. Bir nonce veya sıra numarası ile eşleştirin.
 - **Kimlik doğrulama.** Geçici-geçici (ephemeral-ephemeral) ECDH mükemmel ileri gizlilik (perfect forward secrecy) sağlar ANCAK kimlik doğrulama sağlamaz. Doğru eşle konuştuğunuzdan emin olmanız gerekiyorsa imzalarla (Ed25519 veya ML-DSA) birleştirin.
@@ -454,7 +454,7 @@ Bu değerler RFC 7748'den alınmıştır ve skaler çarpma için beklenen sonuç
 | Dosya | Görev |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | Saf Verum Ed25519 imzaları (RFC 8032) |
-| `core/security/ecc/p256.vr`      | Saf Verum NIST P-256 ECDH ve ECDSA (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | Saf Verum NIST P-256 ECDH ve ECDSA (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 Montgomery merdiveni ECDH (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | RFC 9381 uyarınca saf Verum ECVRF-EDWARDS25519-SHA512-TAI |
 | `core/security/ecc/bls12_381.vr` | Saf Verum BLS12-381 grup işlemleri, optimal Ate eşlemesi, IETF imzaları ve eşik |

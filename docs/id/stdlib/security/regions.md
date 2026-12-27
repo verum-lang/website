@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Cincin 5 (domain). core-tests/security/regions masih berstatus unverified dalam inventaris kesesuaian; arena generasional runtime berada di core.mem.arena."
 locale: "id"
 canonicalId: "stdlib/security/regions"
-canonicalSha256: "25e8b737b05c1dbe"
+canonicalSha256: "41ebbb2d6f1414c3"
 slug: "/id/docs/stdlib/security/regions"
 ---
 
@@ -75,10 +75,8 @@ merupakan pemanggilan pustaka eksplisit yang dilakukan oleh kode analisis Anda.
 ## API {#api}
 
 Keempat tipe rekaman (`Lifetime`, `LifetimeSet`, `LifetimeEnv`, dan
-`LifetimeType`) menjaga agar medan mereka bersifat privat bagi `core.security.regions`.
-Kode eksternal membangun dan memanipulasinya secara eksklusif melalui
-fungsi yang diekspor di bawah ini, dan memeriksa hasil pelolosan dengan pencocokan
-pola pada `EscapeVerdict`.
+`LifetimeType`) serta `EscapeVerdict.Escape` memaparkan medannya sebagai `public`,
+di samping pembantu konstruktor dan operasi himpunan di bawah ini.
 
 ### Masa hidup dan himpunan wilayah {#lifetimes-and-region-sets}
 
@@ -91,15 +89,15 @@ mount core.security.regions.{
     region_type, check_no_escape,
 };
 
-/// Wilayah abstrak — masa hidup bernama (medan `name` bersifat privat).
-public type Lifetime is { name: Text };
+/// Wilayah abstrak — masa hidup bernama.
+public type Lifetime is { public name: Text };
 
 /// Membangun masa hidup dari namanya.
 public fn region(name: Text) -> Lifetime;
 
-/// Himpunan wilayah yang didukung oleh List<Lifetime> (medan `regions` bersifat privat).
-/// Union dan env-push menjaga urutan penyisipan dan mendeduplikasi berdasarkan nama.
-public type LifetimeSet is { regions: List<Lifetime> };
+/// Himpunan wilayah yang didukung oleh List<Lifetime>.
+/// `region_set_union` dan `region_env_push` menjaga urutan penyisipan dan mendeduplikasi berdasarkan nama.
+public type LifetimeSet is { public regions: List<Lifetime> };
 
 public fn region_set(regions: List<Lifetime>) -> LifetimeSet;
 public fn region_set_empty() -> LifetimeSet;
@@ -112,7 +110,7 @@ public fn region_set_is_subset_of(a: LifetimeSet, b: LifetimeSet) -> Bool;
 ### Lingkungan masa hidup — "wilayah mana yang sedang berada dalam cakupan" {#lifetime-environments-which-regions-are-in-scope-right-now}
 
 ```verum
-public type LifetimeEnv is { in_scope: LifetimeSet };
+public type LifetimeEnv is { public in_scope: LifetimeSet };
 
 public fn region_env(regions: List<Lifetime>) -> LifetimeEnv;
 public fn region_env_empty() -> LifetimeEnv;
@@ -128,8 +126,8 @@ public fn region_env_push(env: LifetimeEnv, r: Lifetime) -> LifetimeEnv;
 /// `payload` adalah representasi yang dapat dicetak ("List<Int>", "Tree"),
 /// disimpan sebagai Text agar model tetap agnostik terhadap sistem tipe yang dianalisis.
 public type LifetimeType is {
-    payload: Text,
-    regions: LifetimeSet,
+    public payload: Text,
+    public regions: LifetimeSet,
 };
 
 public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
@@ -140,7 +138,7 @@ public fn region_type(payload: Text, regions: LifetimeSet) -> LifetimeType;
 ```verum
 public type EscapeVerdict is
     | Ok
-    | Escape { region: Lifetime, returned_type: Text };
+    | Escape { public region: Lifetime, public returned_type: Text };
 
 /// Mengembalikan Ok jika dan hanya jika setiap wilayah yang menjadi tumpuan tipe berada dalam
 /// lingkungan pemanggil. Escape melaporkan wilayah yang melanggar beserta

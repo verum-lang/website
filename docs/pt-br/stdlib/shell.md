@@ -7,7 +7,7 @@ status_detail: "Testes de conformidade do interpretador cobrem core-tests/shell/
 slug: "/pt-br/docs/stdlib/shell"
 locale: "pt-br"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}
@@ -376,7 +376,7 @@ Alternativas puras no mesmo processo em vez de gerar `grep`, `sed`, `awk`,
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Substituição literal por linha |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Extração de campo indexada em 0 por espaços em branco ou separador explícito (`""` se ausente) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Ordenação lexicográfica e deduplicação consecutiva |
-| `wc` / `Counts` | `(&Text) -> Counts` *(campos privados `lines`, `words`, `bytes`)* | Contagem de linhas, palavras e bytes |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; implementa `Clone`, `PartialEq`, `Eq`, `Debug`) | Contagem de linhas, palavras e bytes |
 | `column_format` | `(&List<List<Text>>) -> Text` | Formatador tabular com largura automática preenchida com espaços |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Invólucros de transdutor compatíveis com pipeline |
 
@@ -599,7 +599,7 @@ entradas inválidas com `ShellError.SpawnFailed`:
 | `PortNumber` | `parse(n)` — inteiro em `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — nome de host RFC-1123, ≤ 253 caracteres | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 caracteres minúsculos/dígito/ponto/traço, sem `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, caminho `.yaml`/`.yml` e `timeout: PortNumber` | Campos privados |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, caminho `.yaml`/`.yml` e `timeout: PortNumber` | Campos públicos (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## Auxiliares de script (`core.shell.script`) {#script}
 

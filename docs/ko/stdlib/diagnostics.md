@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/diagnostics는 PanicReport, Location 합성 및 panic-context 포맷팅에 대한 부분적인 인터프리터 커버리지를 갖추고 있으며, 비동기 TaskInfo 및 MemHeaderView 런타임 빌더는 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/diagnostics"
-canonicalSha256: "3a2f6f129c95f4a6"
+canonicalSha256: "833bcfd5eaa9a904"
 slug: "/ko/docs/stdlib/diagnostics"
 ---
 
@@ -60,11 +60,11 @@ fn main() {
 
 ```verum
 public type PanicReport is {
-    info: PanicInfo,
-    task: Maybe<TaskInfo>,
-    header: Maybe<MemHeaderView>,
-    call_stack: List<CallFrame>,
-    thread_name: Text,
+    public info: PanicInfo,
+    public task: Maybe<TaskInfo>,
+    public header: Maybe<MemHeaderView>,
+    public call_stack: List<CallFrame>,
+    public thread_name: Text,
 };
 ```
 
@@ -112,14 +112,14 @@ implement PanicReport {
 
 ```verum
 public type Location is {
-    file: Text,
-    line: Int,
-    column: Int,
+    public file: Text,
+    public line: Int,
+    public column: Int,
 };
 
 public type PanicInfo is {
-    message: Text,
-    location: Maybe<Location>,
+    public message: Text,
+    public location: Maybe<Location>,
 };
 ```
 
@@ -127,6 +127,7 @@ public type PanicInfo is {
 | --- | --- |
 | `Location.new` | `fn new(file: Text, line: Int, column: Int) -> Location` |
 | `Location` (`Display`, `Debug`) | `file:line:column` 형식으로 포맷팅합니다. |
+| `PanicInfo.new` | `fn new(message: Text, location: Maybe<Location>) -> PanicInfo` |
 | `PanicInfo.message` | `fn message(&self) -> &Text` |
 | `PanicInfo.location` | `fn location(&self) -> Maybe<&Location>` |
 | `PanicInfo` (`Debug`) | `PanicInfo { message: ..., at file:line:column }` 형식으로 포맷팅합니다(`location`이 `Maybe.None`이면 `at`을 생략함). |
@@ -137,14 +138,14 @@ public type PanicInfo is {
 
 ```verum
 public type MemHeaderView is {
-    generation: UInt32,
-    epoch: UInt16,
-    capabilities: UInt16,
-    size: UInt32,
-    alignment: UInt32,
-    type_id: UInt32,
-    flags: UInt32,
-    ref_count: UInt32,
+    public generation: UInt32,
+    public epoch: UInt16,
+    public capabilities: UInt16,
+    public size: UInt32,
+    public alignment: UInt32,
+    public type_id: UInt32,
+    public flags: UInt32,
+    public ref_count: UInt32,
 };
 ```
 
@@ -167,11 +168,11 @@ public type MemHeaderView is {
 
 ```verum
 public type CallFrame is {
-    function: Text,
-    file: Text,
-    line: Int,
-    column: Int,
-    instruction_pointer: UInt64,
+    public function: Text,
+    public file: Text,
+    public line: Int,
+    public column: Int,
+    public instruction_pointer: UInt64,
 };
 ```
 
@@ -218,14 +219,14 @@ public type CapEventKind is
 
 ```verum
 public type CapEvent is {
-    kind: CapEventKind,
-    seq: UInt64,
-    ptr_id: UInt64,
-    generation_before: UInt32,
-    generation_after: UInt32,
-    capabilities_before: UInt16,
-    capabilities_after: UInt16,
-    timestamp_ns: UInt64,
+    public kind: CapEventKind,
+    public seq: UInt64,
+    public ptr_id: UInt64,
+    public generation_before: UInt32,
+    public generation_after: UInt32,
+    public capabilities_before: UInt16,
+    public capabilities_after: UInt16,
+    public timestamp_ns: UInt64,
 };
 ```
 
@@ -307,6 +308,8 @@ public type TaskLifecycleState is
 
 ### `TaskInfo` {#taskinfo}
 
+`TaskInfo`의 다섯 개 필드는 모두 비공개(private)입니다. `TaskInfo.new`를 통해 값을 생성하고 아래의 공개 게터(getter)를 통해 필드를 읽으십시오:
+
 ```verum
 public type TaskInfo is {
     id: TaskId,
@@ -321,6 +324,10 @@ public type TaskInfo is {
 | --- | --- |
 | `TaskInfo.new` | `fn new(id: TaskId, state: TaskLifecycleState, name: Text, poll_count: Int, last_error: Text) -> TaskInfo` |
 | `id(&self)` | `&TaskId`를 반환합니다(숫자 태스크 식별자를 얻으려면 `.as_int()`를 호출하십시오). |
+| `state(&self)` | `&TaskLifecycleState`를 반환합니다 — 태스크의 현재 생명주기 상태입니다. |
+| `name(&self)` | `&Text`를 반환합니다 — 태스크의 진단 이름입니다(이름이 없으면 비어 있음). |
+| `poll_count(&self)` | `Int`를 반환합니다 — 지금까지 태스크가 완료한 총 폴링 횟수입니다. |
+| `last_error(&self)` | `&Text`를 반환합니다 — 마지막으로 기록된 실패 설명입니다(없으면 비어 있음). |
 | `is_terminal(&self)` | `Completed`, `Cancelled`, `Failed`인 경우 `true`를, `Pending`, `Running`, `Parked`인 경우 `false`를 반환합니다. |
 | `format_panic_context(&self)` | 두 칸 들여쓰기된 비동기 태스크 블록입니다(`last_error`가 비어 있지 않으면 이를 포함합니다). |
 | `Display` / `Debug` | 한 줄 `task[id=...,state=...,polls=...,name=...]`(`Display`) 및 여러 줄로 구조화된 덤프(`Debug`)입니다. |

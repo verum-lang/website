@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（byte-primitive）。纯 Verum 实现的 AES-GCM 与 ChaCha20-Poly1305。相关测试套件在一致性清单中仍为 unverified；解释器已知答案测试通过，而原生 AOT 仍受紧致字节数组字段降级的共同限制。"
 locale: "zh"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/zh/docs/stdlib/security/aead"
 ---
 
@@ -92,7 +92,7 @@ TLS 1.3（RFC 8446）强制要求使用 AEAD。QUIC（RFC 9001）强制要求使
    └────────────────────┘              └──────────────────────────┘
 ```
 
-两种 AEAD 都暴露完全相同的 `encrypt(iv, aad, plaintext, &mut ct, &mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_, AeadError>` 契约，仅在内部实现上有所不同。
+两种 AEAD 都暴露完全相同的 `encrypt(iv, aad, plaintext, &mut ct, &mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)` 契约，其中 AES-GCM 返回 `Result<(), GcmError>`，ChaCha20-Poly1305 返回 `Result<(), AeadError>`。
 
 ## 我应该选择哪种 AEAD？ {#which-aead-should-i-use}
 
@@ -141,7 +141,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -291,7 +292,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -410,7 +412,7 @@ Verum 的 API **不会**强制校验 nonce 唯一性——这是调用方的职�
 ### 消息长度限制 {#message-length-limits}
 
 - **AES-GCM**：每条消息最大 `2^36 - 32 = ~64 GiB`。该限制源于 32 位计数器与 128 位分组大小。请在接近此上限前轮换密钥。
-- **ChaCha20-Poly1305**：每条消息最大 `2^38 = ~256 GiB`。原因相同（32 位计数器 × 64 字节分组）。
+- **ChaCha20-Poly1305**：每条消息最大 `2^38 - 64 = 274_877_906_880` 字节（~256 GiB）（即 `(2^32 - 1) × 64`，因为计数器 `0` 用于派生一次性 Poly1305 密钥）。
 
 实践中，TLS 1.3 会在远低于这些上限时轮换密钥（每 `2^24 ≈ 1600 万` 条记录轮换一次）。
 

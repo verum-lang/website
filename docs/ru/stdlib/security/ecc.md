@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Реализации Ed25519, NIST P-256, X25519, ECVRF и BLS12-381 на чистом Verum. Наборы тестов соответствия в core-tests/security/ecc/* в инвентаре отмечены как unverified; X25519 воспроизводит векторы RFC 7748 в интерпретаторе, а BLS12-381 выполняется нативно на Уровне 1 AOT."
 locale: "ru"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/ru/docs/stdlib/security/ecc"
 ---
 
@@ -16,10 +16,11 @@ slug: "/ru/docs/stdlib/security/ecc"
 
 :::info{title="Реализации кривых на чистом Verum"}
 
-`core.security.ecc` поставляется с реализациями **Ed25519** (RFC 8032),
-**X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381) и
-**BLS12-381** (подписи IETF draft-05, спаривания и пороговое агрегирование) на
-чистом Verum — без C/C++-прослоек и без незарегистрированных интринсиков.
+`core.security.ecc` поставляется с реализациями на чистом Verum для **Ed25519**
+(RFC 8032), **NIST P-256** (FIPS 186-5), **ECVRF** (RFC 9381) и **BLS12-381**
+(подписи IETF draft-05, спаривания и пороговое агрегирование), а также **X25519**
+(RFC 7748) на базе зарегистрированного интринсика VBC `verum.x25519.scalar_mult`
+— без C/C++-прослоек и без незарегистрированных интринсиков.
 Реализации BLS12-381 на чистом Verum для распаковки точек, оптимального
 спаривания Ате, мультиспаривания и билинейности выполняются нативно на Уровне 1
 AOT без libc за пределами документированного ABI ОС.
@@ -334,9 +335,9 @@ let bob_shared = X25519.diffie_hellman(&bob_sk, &alice_pk)?;
 сессионные ключи:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -490,7 +491,7 @@ RFC 7748 определяет, что `X25519(k, u)` **равен** u-коорд
 
 - **Хранение секретного ключа.** Скаляры с зафиксированными битами длиной 32 байта так же чувствительны,
   как и долгосрочные ключи. Храните их в защищённом хранилище ключей; обнуляйте память при
-  освобождении (см. [`util`](/ru/docs/stdlib/subtle) для `zeroise`).
+  освобождении (см. [`core.subtle`](/ru/docs/stdlib/subtle) для `core.subtle.zeroize.secure_zero`).
 - **Последующий KDF.** Никогда не используйте сырой `X25519SharedSecret` в качестве
   ключа AEAD. Пропускайте его через HKDF со специфичными для протокола солью и
   контекстом `info` (см. [`kdf`](/ru/docs/stdlib/security/kdf)).
@@ -558,7 +559,7 @@ shared = 4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742
 | Файл | Назначение |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | Подписи Ed25519 на чистом Verum (RFC 8032) |
-| `core/security/ecc/p256.vr`      | NIST P-256 ECDH и ECDSA на чистом Verum (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | NIST P-256 ECDH и ECDSA на чистом Verum (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 ECDH по лестнице Монтгомери (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI на чистом Verum по RFC 9381 |
 | `core/security/ecc/bls12_381.vr` | Групповые операции BLS12-381, оптимальное спаривание Ате, подписи IETF и пороговые схемы на чистом Verum |

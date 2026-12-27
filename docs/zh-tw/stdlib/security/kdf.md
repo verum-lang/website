@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF 與 PBKDF2 位於 Ring 1.5（位元組原語層）；Argon2id 位於 Ring 5（領域層）。三者皆為純 Verum 實作，其位於 core-tests/security/kdf/* 底下的測試套件在一致性清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "1d315f471d6fb1b3"
+canonicalSha256: "9bff9fbec4a55575"
 slug: "/zh-tw/docs/stdlib/security/kdf"
 ---
 
@@ -152,8 +152,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — 您請求了超過 255 × HashLen 位元組的輸出。解決方案：使用更寬的雜湊（SHA-512：16320 B），或使用不同 `info` 值的兩個 PRK。
@@ -171,7 +171,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -288,7 +288,7 @@ struct {
 
 該 `HkdfLabel` 結構即成為 `info` 參數。`"tls13 "` 前綴讓 TLS 1.3 與其他使用相同 HKDF 的協定保有領域區隔。
 
-Verum 的標準程式庫在原語層級提供 HKDF；TLS 1.3 的 `HKDF-Expand-Label` 包裝器位於 `core.net.tls`，因為其編碼專屬於 TLS。QUIC 的對等金鑰衍生（RFC 9001）則一字不差地重用了 TLS 1.3 的 `HKDF-Expand-Label`。
+Verum 的標準程式庫在原語層級提供 HKDF；TLS 1.3 的 `HKDF-Expand-Label` 包裝器（`hkdf_expand_label`）位於 `core.net.tls13.keyschedule.hkdf_label`，因為其編碼專屬於 TLS。QUIC 的對等金鑰衍生（RFC 9001）則一字不差地重用了 TLS 1.3 的 `HKDF-Expand-Label`。
 
 ## 效能 {#performance}
 

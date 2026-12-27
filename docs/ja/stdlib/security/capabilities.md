@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain)。core-tests/security/permission は適合性インベントリで未検証のままです。値レベルのケイパビリティ制限およびコンパイラの分類アノテーションは別個のメカニズムとして動作します。"
 locale: "ja"
 canonicalId: "stdlib/security/capabilities"
-canonicalSha256: "87a21787733288f8"
+canonicalSha256: "7d3fdcc37a531997"
 slug: "/ja/docs/stdlib/security/capabilities"
 ---
 
@@ -122,6 +122,8 @@ public type PermissionDenied is {
 };
 ```
 
+`PermissionDenied` は `scope`、`target_id`、および `policy` フィールドを非公開に保持しています。呼び出し側は `.message(self) -> Text` を介して拒否内容を整形します。
+
 | 型 | メソッド | シグネチャ | 動作 |
 |---|---|---|---|
 | `PermissionDecision` | `is_allow` | `fn(self) -> Bool` | `Allow` で `true`、`Deny` で `false` |
@@ -173,14 +175,16 @@ fn audit_permission_checks(path: &Text) -> Bool {
 }
 ```
 
+`PermissionStats` は 5 つのカウンタフィールドを非公開に保持しています。外部の呼び出し側は `cache_hits()`、`cache_hit_rate_bps()`、`observed_active_policy()`、または生の `permission_stats_read_wire(0..=4)` を通じてそれらを検査します：
+
 | 項目 | シグネチャ | 注記 |
 |---|---|---|
-| `permission_stats` | `fn() -> PermissionStats` | `total`、`last_entry_hits`、`map_hits`、`policy_invocations`、および `denials` を読み取る |
+| `permission_stats` | `fn() -> PermissionStats` | 5 つのルータカウンタ（`total`、`last_entry_hits`、`map_hits`、`policy_invocations`、および `denials`）を不透明な `PermissionStats` にスナップショット |
 | `permission_clear_stats` | `fn()` | `(scope, target_id)` 判定キャッシュを保持したまま 5 つのカウンタをすべてゼロにリセット |
 | `PermissionStats.cache_hits` | `fn(self) -> UInt64` | `last_entry_hits + map_hits` を返す |
 | `PermissionStats.cache_hit_rate_bps` | `fn(self) -> UInt64` | ベーシスポイント単位のキャッシュヒット率（`0..=10000`；`total == 0` のときは `0`） |
 | `PermissionStats.observed_active_policy` | `fn(self) -> Bool` | `policy_invocations > 0` または `denials > 0` のときに `true` |
-| `permission_stats_read_wire` / `permission_stats_clear_wire` | `@intrinsic` ワイヤヘルパー | 低水準カウンタセレクタ（`0..=4`；範囲外は `0`）およびリセット |
+| `permission_stats_read_wire` / `permission_stats_clear_wire` | `fn(selector: UInt32) -> UInt64` / `fn()` | 低水準 `@intrinsic` カウンタセレクタ（`0..=4`；範囲外は `0`）およびリセット |
 
 ### セマンティクスと落とし穴 {#semantics-and-pitfalls}
 

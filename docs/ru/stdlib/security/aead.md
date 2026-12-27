@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Реализации AES-GCM и ChaCha20-Poly1305 на чистом Verum. Наборы тестов остаются непроверенными в инвентаре соответствия; тесты известных ответов проходят в интерпретаторе, тогда как нативный AOT разделяет ограничения понижения полей упакованных байтовых массивов."
 locale: "ru"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "59d79748653017c9"
+canonicalSha256: "b66ac55faa9e824b"
 slug: "/ru/docs/stdlib/security/aead"
 ---
 
@@ -107,8 +107,9 @@ AEAD. Не сырой AES + сырой HMAC. Не CBC + HMAC-then-encrypt.
 ```
 
 Оба AEAD предоставляют единый контракт `encrypt(iv, aad, plaintext, &mut ct,
-&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt) -> Result<_,
-AeadError>`, различаясь только внутренним устройством.
+&mut tag)` / `decrypt(iv, aad, ct, &tag, &mut pt)`, возвращая
+`Result<(), GcmError>` для AES-GCM и `Result<(), AeadError>` для
+ChaCha20-Poly1305.
 
 ## Какой AEAD выбрать? {#which-aead-should-i-use}
 
@@ -176,7 +177,8 @@ mount core.security.aead.aes_gcm.{
 
 public type GcmError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement Aes128Gcm {
     public fn new(key: &AesKey128) -> Aes128Gcm;
@@ -352,7 +354,8 @@ mount core.security.aead.chacha20_poly1305.{
 
 public type AeadError is
     | TagMismatch
-    | InvalidInput { reason: Text };
+    | InvalidInput { public reason: Text }
+    | InputTooLarge { public limit_bytes: Int };
 
 implement ChaCha20Poly1305 {
     public fn new(key: &ChaChaKey) -> ChaCha20Poly1305;
@@ -492,8 +495,7 @@ API Verum **не** контролирует уникальность nonce пр�
 - **AES-GCM**: максимум `2^36 - 32 = ~64 ГиБ` на одно сообщение. Ограничение
   обусловлено 32-битным счётчиком и 128-битным размером блока. Меняйте ключи
   задолго до приближения к этому пределу.
-- **ChaCha20-Poly1305**: максимум `2^38 = ~256 ГиБ` на одно сообщение. Та же
-  причина (32-битный счётчик × 64-байтовый блок).
+- **ChaCha20-Poly1305**: максимум `2^38 - 64 = 274_877_906_880` байт (~256 ГиБ) на одно сообщение (`(2^32 - 1) × 64`, так как счётчик `0` выводит одноразовый ключ Poly1305).
 
 На практике TLS 1.3 меняет ключи *намного* раньше этих пределов
 (каждые 2^24 ≈ 16 млн записей).

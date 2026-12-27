@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các nguyên thủy mật mã (KDF, bộ mã hóa, AEAD, ECC, PQ, ZK), JWT, nhãn bảo mật, quyền năng, bí mật, vùng cô lập, SPIFFE và các mô-đun X.509/chuỗi cung ứng có độ bao phủ partial và regression-only trên core-tests/security/*."
 locale: "vi"
 canonicalId: "stdlib/security"
-canonicalSha256: "89bfbab6c996626b"
+canonicalSha256: "69832506aff9d35d"
 slug: "/vi/docs/stdlib/security"
 ---
 
@@ -117,11 +117,12 @@ từ SubjectPublicKeyInfo. Trình kiểm chứng chữ ký nhận kiểu
 ## Định danh đối tượng X.509 {#x-509-object-identifiers}
 
 `core.security.x509.oid.Oid` lưu trữ một dãy có thứ tự các giá trị cung (arc)
-`UInt32`. `Oid.from` sao chép lát cắt (slice) được cung cấp. Các triển khai `PartialEq` và `Eq`
-của nó so sánh toàn bộ dãy. Triển khai `Hash` của nó
-sử dụng hàm băm `List` chuẩn tắc, bao gồm độ dài dãy và từng cung.
-Các định danh được cấp phát riêng lẻ có các cung bằng nhau sẽ so sánh bằng nhau và đưa
-cùng các giá trị vào trình băm. Các hàm tổng quát có thể yêu cầu các giao thức này.
+`UInt32`. `Oid.from` sao chép lát cắt (slice) được cung cấp. Nó triển khai `Clone`,
+`PartialEq`, `Eq`, `Hash`, `Display`, và `Debug`; phép so sánh bằng kiểm tra
+toàn bộ dãy và `Hash` sử dụng hàm băm `List` chuẩn tắc, bao gồm độ dài dãy và
+từng cung. Các định danh được cấp phát riêng lẻ có các cung bằng nhau sẽ so sánh
+bằng nhau và đưa cùng các giá trị vào trình băm. Các hàm tổng quát có thể yêu cầu
+các giao thức này.
 
 ## Tính bằng nhau theo giá trị của nguồn gốc {#provenance-value-equality}
 
@@ -211,7 +212,7 @@ TTL của nó, bao gồm cả giây hết hạn. Một lần đọc sau khi hế
 dấu thời gian chèn, hoặc từ một khóa bị nhiễm độc sẽ trả về `Maybe.None`. Bên ghi đầu tiên
 phục hồi một bộ nhớ đệm bị nhiễm độc sẽ thay thế nội dung của nó bằng mục mới.
 
-Mã nguồn: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr).
+Mã nguồn: [`core/security/tuf/repository.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/repository.vr) (kho lưu trữ, ghép URL và `RepoCache`) và [`core/security/tuf/client.vr`](https://github.com/verum-lang/verum/blob/main/core/security/tuf/client.vr) (`parse_root_public`, `trusted_state_new`, `rotate_root`, `update`, `download_target`, `cache_delegated_targets` và `lookup_target`; `mount` trực tiếp `parse_root_public`, `rotate_root` và `cache_delegated_targets` từ `core.security.tuf.client`).
 
 ## Thông tin xác thực, OIDC và nhật ký minh bạch {#credentials-oidc-transparency-log}
 
@@ -238,9 +239,10 @@ fn configure_identity() {
         .with_session_token("sts-session-token");
     assert_eq(*creds.access_key_id(), "AKIAEXAMPLE");
 
-    // Tùy chọn trình kiểm chứng OIDC cho xuất bản tin cậy (khớp chính xác issuer + audience).
+    // Tùy chọn trình kiểm chứng OIDC cho xuất bản tin cậy (khớp chính xác issuer + audience;
+    // OidcAudience cung cấp Single(Text) và OneOf(Set<Text>)).
     let issuer = well_known_issuer(&"github-actions").unwrap_or(ISSUER_GITHUB_ACTIONS);
-    let _opts = verify_options_default(issuer, OidcAudience.Exact("verum-registry"));
+    let _opts = verify_options_default(issuer, OidcAudience.Single("verum-registry"));
 
     // Tính bằng nhau theo giá trị và hàm băm của X.509 OID.
     let sha256_rsa = Oid.from(&[1_u32, 2, 840, 113549, 1, 1, 11]);

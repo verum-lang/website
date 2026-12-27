@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementasi pure-Verum untuk Ed25519, NIST P-256, X25519, ECVRF, dan BLS12-381. Suite kesesuaian di bawah core-tests/security/ecc/* belum terverifikasi dalam inventaris; X25519 mereproduksi vektor RFC 7748 di bawah interpreter dan BLS12-381 berjalan secara natif di AOT Tingkat 1."
 locale: "id"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/id/docs/stdlib/security/ecc"
 ---
 
@@ -17,9 +17,10 @@ slug: "/id/docs/stdlib/security/ecc"
 :::info{title="Implementasi kurva pure-Verum"}
 
 `core.security.ecc` menyertakan implementasi pure-Verum untuk **Ed25519** (RFC 8032),
-**X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381), dan
-**BLS12-381** (tanda tangan draf-05 IETF, pairing, dan agregasi ambang)
-tanpa shim C/C++ dan tanpa intrinsik yang tidak terdaftar. Dekompresi titik
+**NIST P-256** (FIPS 186-5), **ECVRF** (RFC 9381), dan **BLS12-381** (tanda
+tangan draf-05 IETF, pairing, dan agregasi ambang), ditambah **X25519**
+(RFC 7748) yang didukung oleh intrinsik VBC `verum.x25519.scalar_mult` yang
+terdaftar, tanpa shim C/C++ dan tanpa intrinsik yang tidak terdaftar. Dekompresi titik
 pure-Verum BLS12-381, pairing Ate optimal, multi-pairing, dan bilinearitas
 berjalan secara natif di AOT Tingkat 1 tanpa libc di luar ABI OS yang terdokumentasi.
 
@@ -333,9 +334,9 @@ Rahasia bersama mentah **tidak** aman digunakan langsung sebagai kunci AEAD.
 Selalu proses melalui HKDF untuk mendapatkan kunci sesi yang terdistribusi seragam:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -485,7 +486,7 @@ skalar dan mengembalikan `X25519Error.AllZeroOutput` untuk hasil nol semua.
 
 - **Penyimpanan kunci rahasia.** Skalar 32-byte yang di-clamp sama sensitifnya
   dengan kunci jangka panjang. Simpan di *keystore* yang aman; nolkan memori
-  saat di-drop (lihat [`util`](/id/docs/stdlib/subtle) untuk `zeroise`).
+  saat di-drop (lihat [`core.subtle`](/id/docs/stdlib/subtle) untuk `core.subtle.zeroize.secure_zero`).
 - **KDF hilir.** Jangan pernah menggunakan `X25519SharedSecret` mentah sebagai
   kunci AEAD. Jalankan melalui HKDF dengan *salt* dan konteks *info* khusus
   protokol (lihat [`kdf`](/id/docs/stdlib/security/kdf)).
@@ -552,7 +553,7 @@ perkalian skalar. Operasi *clamping* yang tersedia dapat diuji secara terpisah.
 | Berkas | Peran |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | Tanda tangan Ed25519 pure-Verum (RFC 8032) |
-| `core/security/ecc/p256.vr`      | ECDH & ECDSA NIST P-256 pure-Verum (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | ECDH & ECDSA NIST P-256 pure-Verum (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | ECDH tangga Montgomery Curve25519 / X25519 (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI pure-Verum sesuai RFC 9381 |
 | `core/security/ecc/bls12_381.vr` | Operasi grup BLS12-381 pure-Verum, pairing Ate optimal, tanda tangan IETF & ambang |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal memiliki cakupan interpreter parsial atas varian Signal dan nomor sinyal POSIX; aliran sinyal asinkron dan penjaga proses diuji dalam rangkaian kesesuaian bahasa."
 locale: "id"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/id/docs/stdlib/signal"
 ---
 
@@ -177,10 +177,10 @@ mengimplementasikan `Debug`, `Display`, `PartialEq`, `Eq`, `Clone`, dan `Copy`.
 
 | Metode | Tanda tangan | Perilaku |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Mengembalikan nomor sinyal mentah platform target (`-1` untuk sinyal yang tidak didukung di Windows). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Mengonversi nomor sinyal platform target menjadi `Signal`, atau `Maybe.None` jika tidak dikenali (`0` dan `2` dipetakan ke `Int` dan `Term` di Windows). |
-| `name` | `fn name(&self) -> Text` | Mengembalikan nama POSIX kanonik (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Juga digunakan oleh `Display` dan `Debug`. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | Mengembalikan `false` untuk `Signal.Kill` dan `Signal.Stop`, dan `true` untuk seluruh varian lainnya. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Mengembalikan nomor sinyal mentah platform target (`-1` untuk sinyal yang tidak didukung di Windows). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Mengonversi nomor sinyal platform target menjadi `Signal`, atau `Maybe.None` jika tidak dikenali (`0`, `2`, dan `6` dipetakan ke `Int`, `Term`, dan `Abort` di Windows). |
+| `name` | `pure fn name(&self) -> Text` | Mengembalikan nama POSIX kanonik (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). Juga digunakan oleh `Display` dan `Debug`. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | Mengembalikan `false` untuk `Signal.Kill` dan `Signal.Stop`, dan `true` untuk seluruh varian lainnya. |
 
 ---
 
@@ -256,7 +256,7 @@ bercakupan yang menangkap data lokal.
 Karena `raise_signal` dapat kembali sebelum worker sinyal latar belakang
 menjalankan callback `on_signal`, komunikasikan penyelesaian dari penangan ke
 perulangan utama melalui `SignalFlag` (didukung oleh `AtomicBool` dengan
-pengurutan `Acquire`/`Release`/`AcqRel`):
+pengurutan `Acquire`/`Release`/`AcqRel`; mengimplementasikan `Debug` dan `Display`):
 
 | Metode | Tanda tangan | Pengurutan & perilaku |
 |---|---|---|

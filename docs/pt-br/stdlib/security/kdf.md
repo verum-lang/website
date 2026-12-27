@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF e PBKDF2 residem no Ring 1.5 (byte-primitive); Argon2id reside no Ring 5 (domain). Todas as três são implementações em Verum puro cujas suítes em core-tests/security/kdf/* permanecem não verificadas no inventário de conformidade."
 locale: "pt-br"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "1d315f471d6fb1b3"
+canonicalSha256: "9bff9fbec4a55575"
 slug: "/pt-br/docs/stdlib/security/kdf"
 ---
 
@@ -178,8 +178,8 @@ public fn hkdf_sha256(
 
 ```verum
 public type HkdfError is
-    | OutputTooLong { requested: Int, limit: Int }
-    | InvalidPrk { len: Int };
+    | OutputTooLong { public requested: Int, public limit: Int }
+    | InvalidPrk { public len: Int };
 ```
 
 - `OutputTooLong` — você solicitou mais de 255 × HashLen bytes. Solução:
@@ -200,7 +200,7 @@ MAX_EXPAND_OUTPUT_512  // 255 * 64 = 16320
 
 ```verum
 mount core.security.kdf.hkdf.{hkdf_sha256};
-mount core.security.ecc.x25519.{X25519};
+mount core.security.ecc.x25519.{X25519, X25519SecretKey, X25519PublicKey};
 
 fn establish_session(my_sk: &X25519SecretKey, peer_pk: &X25519PublicKey)
     -> Result<SessionKeys, Error>
@@ -338,9 +338,10 @@ Essa struct `HkdfLabel` torna-se o parâmetro `info`. O prefixo
 outros protocolos que usam o mesmo HKDF.
 
 A biblioteca padrão do Verum fornece HKDF no nível de primitiva; o
-wrapper `HKDF-Expand-Label` do TLS 1.3 vive em `core.net.tls` porque sua
-codificação é específica do TLS. A derivação de chaves equivalente do
-QUIC (RFC 9001) reutiliza `HKDF-Expand-Label` do TLS 1.3 literalmente.
+wrapper `HKDF-Expand-Label` do TLS 1.3 (`hkdf_expand_label`) vive em
+`core.net.tls13.keyschedule.hkdf_label` porque sua codificação é
+específica do TLS. A derivação de chaves equivalente do QUIC (RFC 9001)
+reutiliza `HKDF-Expand-Label` do TLS 1.3 literalmente.
 
 ## Desempenho {#performance}
 

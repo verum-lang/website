@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/signal, Signal varyantları ve POSIX sinyal numaraları üzerinde kısmi yorumlayıcı kapsamına sahiptir; eşzamansız sinyal akışları ve süreç korumaları dil uyumluluk paketinde çalıştırılmaktadır."
 locale: "tr"
 canonicalId: "stdlib/signal"
-canonicalSha256: "fa873d05dcc8683d"
+canonicalSha256: "f5de3570657f0023"
 slug: "/tr/docs/stdlib/signal"
 ---
 
@@ -177,10 +177,10 @@ ve `from_raw` için konsol denetim-olayı eşlemeleriyle). `Debug`, `Display`,
 
 | Yöntem | İmza | Davranış |
 |---|---|---|
-| `to_raw` | `fn to_raw(&self) -> Int` | Hedef platformun ham sinyal numarasını döndürür (Windows'ta desteklenmeyen sinyaller için `-1`). |
-| `from_raw` | `fn from_raw(signum: Int) -> Maybe<Signal>` | Bir hedef platform sinyal numarasını `Signal` değerine dönüştürür veya tanınmıyorsa `Maybe.None` döndürür (`0` ve `2` Windows'ta `Int` ve `Term` olarak eşlenir). |
-| `name` | `fn name(&self) -> Text` | Kanonik POSIX adını döndürür (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). `Display` ve `Debug` tarafından da kullanılır. |
-| `is_catchable` | `fn is_catchable(&self) -> Bool` | `Signal.Kill` ve `Signal.Stop` için `false`, diğer tüm varyantlar için `true` döndürür. |
+| `to_raw` | `pure fn to_raw(&self) -> Int` | Hedef platformun ham sinyal numarasını döndürür (Windows'ta desteklenmeyen sinyaller için `-1`). |
+| `from_raw` | `pure fn from_raw(signum: Int) -> Maybe<Signal>` | Bir hedef platform sinyal numarasını `Signal` değerine dönüştürür veya tanınmıyorsa `Maybe.None` döndürür (`0`, `2` ve `6` Windows'ta `Int`, `Term` ve `Abort` olarak eşlenir). |
+| `name` | `pure fn name(&self) -> Text` | Kanonik POSIX adını döndürür (`"SIGHUP"`, `"SIGINT"`, …, `"SIGWINCH"`). `Display` ve `Debug` tarafından da kullanılır. |
+| `is_catchable` | `pure fn is_catchable(&self) -> Bool` | `Signal.Kill` ve `Signal.Stop` için `false`, diğer tüm varyantlar için `true` döndürür. |
 
 ---
 
@@ -255,8 +255,8 @@ gereksinim duyduğunuzda doğrudan `core.sys.signal` kullanın.
 
 `raise_signal`, arka plan sinyal çalışanı bir `on_signal` geri çağırmasını
 çalıştırmadan önce dönebileceğinden, bir işleyiciden ana döngüye tamamlanmayı
-`SignalFlag` (`Acquire`/`Release`/`AcqRel` sıralamalı `AtomicBool` destekli)
-aracılığıyla iletin:
+`SignalFlag` (`Acquire`/`Release`/`AcqRel` sıralamalı `AtomicBool` destekli;
+`Debug` ve `Display` uygular) aracılığıyla iletin:
 
 | Yöntem | İmza | Sıralama ve davranış |
 |---|---|---|

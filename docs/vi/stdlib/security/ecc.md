@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho Ed25519, NIST P-256, X25519, ECVRF và BLS12-381. Các bộ kiểm thử tuân thủ dưới core-tests/security/ecc/* vẫn chưa được xác minh trong bảng kiểm kê; X25519 tái tạo lại các vector RFC 7748 dưới trình thông dịch và BLS12-381 thực thi nguyên bản trong AOT Tầng 1."
 locale: "vi"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "da7bbc0261d0bcc0"
+canonicalSha256: "0067d9d9f1c785fb"
 slug: "/vi/docs/stdlib/security/ecc"
 ---
 
@@ -16,7 +16,7 @@ slug: "/vi/docs/stdlib/security/ecc"
 
 :::info{title="Các triển khai đường cong thuần Verum"}
 
-`core.security.ecc` cung cấp các triển khai thuần Verum cho **Ed25519** (RFC 8032), **X25519** (RFC 7748), **NIST P-256** (FIPS 186-4), **ECVRF** (RFC 9381), và **BLS12-381** (chữ ký, phép ghép cặp và tổng hợp ngưỡng theo IETF draft-05) với không bất kỳ lớp đệm C/C++ nào và không có hàm nội tại chưa đăng ký. Việc giải nén điểm BLS12-381 thuần Verum, ghép cặp optimal Ate, đa ghép cặp và tính song tuyến thực thi nguyên bản ở AOT Tầng 1 mà không phụ thuộc libc ngoài OS ABI đã được tài liệu hóa.
+`core.security.ecc` cung cấp các triển khai thuần Verum cho **Ed25519** (RFC 8032), **NIST P-256** (FIPS 186-5), **ECVRF** (RFC 9381), và **BLS12-381** (chữ ký, phép ghép cặp và tổng hợp ngưỡng theo IETF draft-05), cùng với **X25519** (RFC 7748) được hỗ trợ bởi hàm nội tại VBC đã đăng ký `verum.x25519.scalar_mult`, với không bất kỳ lớp đệm C/C++ nào và không có hàm nội tại chưa đăng ký. Việc giải nén điểm BLS12-381 thuần Verum, ghép cặp optimal Ate, đa ghép cặp và tính song tuyến thực thi nguyên bản ở AOT Tầng 1 mà không phụ thuộc libc ngoài OS ABI đã được tài liệu hóa.
 
 :::
 
@@ -299,9 +299,9 @@ let bob_shared = X25519.diffie_hellman(&bob_sk, &alice_pk)?;
 Bí mật chung thô **không** an toàn để dùng trực tiếp làm khóa AEAD. Luôn đưa nó qua HKDF để thu được các khóa phiên có phân bố đều:
 
 ```verum
-mount core.security.kdf.hkdf.{hkdf_sha256};
+mount core.security.kdf.hkdf.{hkdf_sha256, HkdfError};
 
-fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, _> {
+fn session_keys(shared: &X25519SharedSecret) -> Result<SessionKeys, HkdfError> {
     let mut aead_key: List<Byte> = List.with_capacity(32);
     hkdf_sha256(
         b"protocol-v1-salt",
@@ -414,7 +414,7 @@ Chúng ta mặc định theo hướng có tính đóng góp vì đó là điều
 
 ### Những gì bạn phải tự xử lý {#what-you-must-handle}
 
-- **Lưu trữ khóa bí mật.** Các vô hướng 32 byte đã kẹp bit nhạy cảm ngang với khóa dài hạn. Hãy lưu trữ trong kho khóa an toàn; xóa sạch bộ nhớ về 0 khi hủy (xem [`util`](/vi/docs/stdlib/subtle) cho `zeroise`).
+- **Lưu trữ khóa bí mật.** Các vô hướng 32 byte đã kẹp bit nhạy cảm ngang với khóa dài hạn. Hãy lưu trữ trong kho khóa an toàn; xóa sạch bộ nhớ về 0 khi hủy (xem [`core.subtle`](/vi/docs/stdlib/subtle) cho `core.subtle.zeroize.secure_zero`).
 - **KDF ở tầng sau.** Không bao giờ sử dụng `X25519SharedSecret` thô làm khóa AEAD. Hãy đưa nó qua HKDF với salt và ngữ cảnh info đặc thù cho giao thức (xem [`kdf`](/vi/docs/stdlib/security/kdf)).
 - **Chống phát lại (Replay).** Chỉ riêng ECDH không ngăn được tấn công phát lại. Hãy ghép nối với một nonce hoặc số thứ tự.
 - **Xác thực.** ECDH tạm thời hai phía (ephemeral-ephemeral) mang lại tính bảo mật chuyển tiếp hoàn hảo NHƯNG không có xác thực. Hãy kết hợp với chữ ký (Ed25519 hoặc ML-DSA) nếu bạn cần biết chắc mình đang trao đổi với đúng đối tác.
@@ -464,7 +464,7 @@ Các giá trị này lấy từ RFC 7748 và đưa ra các kết quả kỳ vọ
 | Tệp | Vai trò |
 |---|---|
 | `core/security/ecc/ed25519.vr`   | Chữ ký Ed25519 thuần Verum (RFC 8032) |
-| `core/security/ecc/p256.vr`      | NIST P-256 ECDH & ECDSA thuần Verum (FIPS 186-4) |
+| `core/security/ecc/p256.vr`      | NIST P-256 ECDH & ECDSA thuần Verum (FIPS 186-5) |
 | `core/security/ecc/x25519.vr`    | Curve25519 / X25519 ECDH thang Montgomery (RFC 7748) |
 | `core/security/ecc/vrf.vr`       | ECVRF-EDWARDS25519-SHA512-TAI thuần Verum theo RFC 9381 |
 | `core/security/ecc/bls12_381.vr` | Phép toán nhóm BLS12-381 thuần Verum, ghép cặp optimal Ate, chữ ký IETF & ngưỡng |

@@ -7,7 +7,7 @@ status_detail: "Testy zgodności interpretera obejmują core-tests/shell/escape 
 slug: "/pl/docs/stdlib/shell"
 locale: "pl"
 canonicalId: "stdlib/shell"
-canonicalSha256: "86e93decf5e84082"
+canonicalSha256: "edee0b0ccb8c8b79"
 ---
 
 # `core.shell` — typowane skrypty powłoki {#core-shell-typed-shell-scripting}
@@ -310,7 +310,7 @@ Wewnątrzprocesowe, czyste alternatywy wobec uruchamiania `grep`, `sed`, `awk`, 
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Dosłowne zastępowanie w każdym wierszu |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | Wyodrębnianie pola indeksowanego od 0 według białych znaków lub jawnego separatora (`""`, jeśli brak) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Sortowanie leksykograficzne i usuwanie kolejnych duplikatów |
-| `wc` / `Counts` | `(&Text) -> Counts` *(prywatne pola `lines`, `words`, `bytes`)* | Zliczanie wierszy, słów i bajtów |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; implementuje `Clone`, `PartialEq`, `Eq`, `Debug`) | Zliczanie wierszy, słów i bajtów |
 | `column_format` | `(&List<List<Text>>) -> Text` | Formater tabelaryczny z automatycznym doborem szerokości i dopełnieniem spacjami |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Opakowania transduktorów kompatybilne z `Pipeline` |
 
@@ -495,7 +495,7 @@ Wywołaj `background(command)` lub `background_with_grace(command, grace)` wewn�
 | `PortNumber` | `parse(n)` — liczba całkowita w `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — nazwa hosta RFC-1123, ≤ 253 znaków | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 małych liter/cyfr/kropek/myślników, bez `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — łączy `KubeName`, `SemVerRef`, `KubeNamespace`, ścieżkę `.yaml`/`.yml` oraz `timeout: PortNumber` | Pola prywatne |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — łączy `KubeName`, `SemVerRef`, `KubeNamespace`, ścieżkę `.yaml`/`.yml` oraz `timeout: PortNumber` | Pola publiczne (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## Pomocniki skryptowe (`core.shell.script`) {#script}
 

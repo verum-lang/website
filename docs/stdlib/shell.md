@@ -296,7 +296,7 @@ In-process, pure alternatives to spawning `grep`, `sed`, `awk`, `sort`, `uniq`, 
 | `sed_each_line` | `(&List<Text>, &Text, &Text) -> List<Text>` | Per-line literal replacement |
 | `awk_field` / `awk_field_sep` | `(&List<Text>, [sep,] n: Int) -> List<Text>` | 0-indexed field extraction by whitespace or explicit separator (`""` if missing) |
 | `sort` / `uniq` / `sort_unique` | `(&List<Text>) -> List<Text>` | Lexicographic sort and consecutive deduplication |
-| `wc` / `Counts` | `(&Text) -> Counts` *(private `lines`, `words`, `bytes` fields)* | Line, word, and byte count |
+| `wc` / `Counts` | `(&Text) -> Counts` (`public lines`, `public words`, `public bytes`; implements `Clone`, `PartialEq`, `Eq`, `Debug`) | Line, word, and byte count |
 | `column_format` | `(&List<List<Text>>) -> Text` | Auto-width space-padded tabular formatter |
 | `t_grep` / `t_sed` | `(Text [, Text]) -> Transducer<Text, Text>` | Pipeline-compatible transducer wrappers |
 
@@ -481,7 +481,7 @@ Call `background(command)` or `background_with_grace(command, grace)` inside an 
 | `PortNumber` | `parse(n)` — integer in `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 hostname, ≤ 253 chars | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 lowercase/digit/dot/dash chars, no `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — combines `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` path, and `timeout: PortNumber` | Private fields |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — combines `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` path, and `timeout: PortNumber` | Public fields (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
 
 ## Script helpers (`core.shell.script`) {#script}
 

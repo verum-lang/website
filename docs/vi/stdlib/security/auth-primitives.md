@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vành 5 (domain). core-tests/security/jwt có độ phủ hồi quy trình thông dịch (regression-only); cose, otp, password_hash, token, hpke và merkle vẫn ở trạng thái chưa xác minh trong danh mục tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "d9324a78f299f5b9"
+canonicalSha256: "6dcc7fbd9262b1fe"
 slug: "/vi/docs/stdlib/security/auth-primitives"
 ---
 
@@ -74,7 +74,9 @@ fn issue_token(secret_bytes: List<Byte>, claims_json: &Text) -> Result<Text, Jwt
 
 ### Kiểm chứng {#verify}
 
-`VerifyOptions` giữ các trường của nó ở phạm vi riêng tư; hãy khởi tạo bằng
+`VerifyOptions` phơi bày công khai năm trường cấu hình của nó
+(`allowed_algorithms`, `expected_iss`, `expected_aud`, `now_unix`,
+`clock_skew_sec`) bên cạnh các hàm khởi tạo tiện dụng: hãy khởi tạo bằng
 `VerifyOptions.new(allowed_algorithms, now_unix, clock_skew_sec)` —
 truyền số giây kỷ nguyên Unix dưới dạng `Int` — và nối chuỗi `.with_iss(...)`
 cùng `.with_aud(...)` khi cần:
@@ -105,10 +107,13 @@ các claim đã kiểm chứng qua `parsed.claims()`. Các token vượt quá `M
 | `HS256` / `HS384` / `HS512` | HMAC | `JwtKey.HmacSecret` |
 | `EdDSA` | Ed25519 | `JwtKey.Ed25519Seeded` / `JwtKey.Ed25519Public` |
 
-`JwtAlgorithm` cũng liệt kê các biến thể JOSE (`RS256`..`ES512`, `None`)
-phục vụ kiểm tra tiêu đề OIDC; `sign_compact` / `verify_compact` từ chối
-`None` (`JwtError.AlgNone`) và các biến thể RSA/ECDSA chưa được triển khai
-(`JwtError.WrongKeyKind`).
+`JwtAlgorithm` cũng khai báo các biến thể JOSE (`RS256`..`ES512`, `None`);
+hiện tại `parse_header` (được dùng bởi cả `verify_compact` và
+`decode_header_only`) nhận diện `"HS256"`, `"HS384"`, `"HS512"`,
+`"EdDSA"` và `"none"` (từ chối `"none"` bằng `JwtError.AlgNone`
+và các tiêu đề `"RS256"`..`"ES512"` không được nhận diện bằng
+`JwtError.AlgorithmMismatch`), trong khi `sign_compact` từ chối `None` và
+các biến thể RSA/ECDSA chưa được triển khai bằng `JwtError.WrongKeyKind`.
 
 ### Thế trận bảo mật {#security-posture}
 
@@ -140,6 +145,8 @@ key ID tùy chọn bằng `.with_kid(kid_bytes)`.
 ### Sign1 (một người ký) {#sign1-single-signer}
 
 ```verum
+mount core.security.ecc.ed25519.{Ed25519Seed, Ed25519PublicKey};
+
 fn roundtrip_sign1(
     sk: Ed25519Seed,
     pk: Ed25519PublicKey,
@@ -306,14 +313,15 @@ fn pbkdf2_roundtrip(password_bytes: &[Byte]) -> Result<Bool, PasswordHashError> 
 | Giới hạn | Ngưỡng | Hành động khi ngoài khoảng |
 | ----- | ----- | -------------------- |
 | Sàn số vòng lặp | `MIN_PBKDF2_ITERATIONS` = `100_000_u32` | `PasswordHashError.WeakParameters` |
-| Trần số vòng lặp | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` |
+| Trần số vòng lặp | `MAX_PBKDF2_ITERATIONS` = `10_000_000_u32` | `PasswordHashError.WeakParameters` (được cưỡng chế khi `verify` PHC; `pbkdf2_hmac_sha256` ánh xạ vi phạm mức trần khi `hash` sang `EncodingError`) |
 | Số byte muối | `>= 8` (mặc định `DEFAULT_SALT_BYTES = 16`) | `PasswordHashError.WeakParameters` |
 | Số byte đầu ra | `>= 16` (mặc định `DEFAULT_OUTPUT_BYTES = 32`) | `PasswordHashError.WeakParameters` |
 
 `Argon2idHasher` và `Pbkdf2Sha256Hasher` không bao giờ âm thầm hạ cấp hay
-chuyển đổi thuật toán: kiểm chứng một chuỗi `$pbkdf2-sha256$...` bằng
-`Argon2idHasher` (hoặc ngược lại) trả về
-`PasswordHashError.UnsupportedBackend`.
+chuyển đổi thuật toán: một chuỗi PHC có định danh thuật toán khác
+trả về `PasswordHashError.UnsupportedBackend` khi số lượng phân đoạn
+khớp nhau, hoặc `PasswordHashError.MalformedHash` khi số lượng phân đoạn `$`
+khác nhau (`6` phân đoạn cho Argon2id so với `5` phân đoạn cho PBKDF2-SHA256).
 
 ## `token` — các token phiên / CSRF / xác minh số {#token-session-csrf-numeric-verification-tokens}
 

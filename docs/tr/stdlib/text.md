@@ -13,7 +13,7 @@ status_defects:
     summary: "decimal ağaçtaki en zayıf modüldür — bir tam sayı alıcısı üzerindeki negasyon dağıtılmaz ve bunun ardından gelen hatalar bundan kaynaklanır. bigint tamdır."
 locale: "tr"
 canonicalId: "stdlib/text"
-canonicalSha256: "144ee718cd197243"
+canonicalSha256: "7a313c9b9930acb3"
 slug: "/tr/docs/stdlib/text"
 ---
 
@@ -417,7 +417,9 @@ ile `ParseError` verir.
 
 `FromStr`; `Int`, `Int8`, `Int16`, `Int32`, `Int128`,
 `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128`, `Float`, `Float32`,
-`Bool` ve `Text`'in kendisi için uygulanmıştır.
+`Bool` ve `Text`'in kendisi için uygulanmıştır (`Int64`/`ISize`, `USize`
+ve `Float64`, protokol tutarlılığı takma adları olan `Int`, `UInt64` ve
+`Float` üzerinden `FromStr` uygulamasını devralır).
 
 ### Oluşturma (artımlı) {#building-incremental}
 
@@ -527,9 +529,9 @@ type GeneralCategory is
     | Cc | Cf | Cs | Co | Cn;                     // Diğer
 ```
 
-Grup yüklemleri: `is_letter()`, `is_mark()`, `is_number()`,
-`is_punctuation()`, `is_symbol()`, `is_separator()`, `is_other()`.
-`Debug` protokolünü uygular.
+Grup yüklemleri (`public pure fn`): `is_letter()`, `is_mark()`,
+`is_number()`, `is_punctuation()`, `is_symbol()`, `is_separator()`,
+`is_other()`. `Debug` protokolünü uygular.
 
 ### `CharPattern` — karakter yüklem protokolü {#charpattern-character-predicate-protocol}
 

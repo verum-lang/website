@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error offre una copertura per l'interprete di sola regressione su ID di formato e instradamento di ConfigError; le suite format, json, toml, registry e convert restano non verificate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "e4bc413101e03fe6"
+canonicalSha256: "7245bc6a439f5cc8"
 slug: "/it/docs/stdlib/configuration"
 ---
 
@@ -56,10 +56,10 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     let root = as_table(&doc).unwrap();
     let k_name = "name";
     let k_port = "port";
-    let name_val = root.get(&k_name).unwrap();
-    let port_val = root.get(&k_port).unwrap();
-    let name = as_string(name_val).unwrap();
-    let port = as_int(port_val).unwrap();
+    let name_val = root.get(k_name).unwrap();
+    let port_val = root.get(k_port).unwrap();
+    let name = as_string(&name_val).unwrap();
+    let port = as_int(&port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
@@ -95,10 +95,9 @@ La radice del modulo mantiene un registro singleton inizializzato in modo lazy (
 
 ## `ConfigValue` — Hub universale dei valori {#configvalue-universal-value-hub}
 
-`ConfigValue` deriva `Clone` e implementa `PartialEq` ed `Eq` strutturali. Ogni adattatore di formato analizza in `ConfigValue` e serializza le varianti supportate nuovamente in testo.
+`ConfigValue` implementa `Clone`, `PartialEq` strutturale ed `Eq`. Ogni adattatore di formato analizza in `ConfigValue` e serializza le varianti supportate nuovamente in testo.
 
 ```verum
-@derive(Clone)
 public type ConfigValue is
       ConfigNull
     | ConfigBool(Bool)
@@ -194,7 +193,7 @@ Sotto l'interprete, la distruzione dell'ultimo proprietario `Shared<dyn ConfigFo
 | `LossPolicy` | `Reject`, `Accept`, `AcceptWithWarnings` | Sceglie se le funzionalità non supportate dalla destinazione devono fallire (`ConfigErrorKind.LossyConversion`), applicare la coercizione silenziosamente oppure applicarla con avvisi strutturati. |
 | `ConversionWarning` | `{ public feature: Text, public coerced_to: Text, public path: Text }` | Descrive un valore sottoposto a coercizione e il suo percorso con punti/indici (`""` alla radice). |
 | `ConvertedDocument` | `{ public text: Text, public warnings: List<ConversionWarning> }` | Testo di destinazione più gli avvisi raccolti (vuoti con `Reject` e `Accept`). |
-| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Scansione di prova che restituisce voci `"<path>: <feature>"` per ogni valore che verrebbe perso; lista vuota indica assenza di perdite. |
+| `validate_conversion` | `fn validate_conversion(value: &ConfigValue, dst_caps: &FormatCapabilities) -> List<Text>` | Scansione di prova che restituisce voci `"<path>: <feature>"` (`"<root>: <feature>"` alla radice; `"local-date-or-time"` per `ConfigLocalDate`/`ConfigLocalTime`; non scende ricorsivamente nei payload di `ConfigTagged`) per ogni valore che verrebbe perso; lista vuota indica assenza di perdite. |
 | `convert_value_to_text` | `fn convert_value_to_text(value: &ConfigValue, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Applica la coercizione di `value` a `dst.capabilities()` secondo `policy` e serializza in stringa. |
 | `convert_text` | `fn convert_text(source: &Text, src: &dyn ConfigFormat, dst: &dyn ConfigFormat, policy: LossPolicy) -> Result<ConvertedDocument, ConfigError>` | Analizza `source` con `src`, poi esegue `convert_value_to_text` verso `dst`. |
 
@@ -206,9 +205,9 @@ Quando `policy` è `Accept` o `AcceptWithWarnings`, le funzionalità assenti dal
 | `ConfigBytes` | `has_bytes` | Stringa Base64 standard con padding (`coerced_to: "base64-string"`). |
 | `ConfigOffsetDateTime` | `has_offset_datetime` | Stringa RFC 3339 (`coerced_to: "string"`). |
 | `ConfigLocalDateTime` / `ConfigLocalDate` / `ConfigLocalTime` | `has_local_datetime` | Stringa RFC 3339 (`coerced_to: "string"`). |
-| `ConfigDuration` | `has_duration` | Testo compatto di durata (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`). |
+| `ConfigDuration` | `has_duration` | Testo compatto di durata (`"0s"`, `"Xns"`, `"Xms"`, `"Xs"`, `"Xm"`, `"Xh"`, con un `"-"` iniziale per le durate negative; `coerced_to: "string"`). |
 | `ConfigTagged(tag, payload)` | *(sempre con perdita)* | Rimuove il tag e applica ricorsivamente la coercizione a `payload` (`coerced_to: "untagged-payload"`). |
-| `ConfigArray` eterogeneo | `has_heterogeneous_arrays` | Array di valori degli elementi convertiti in stringa tramite `stringify_config_value` (`""` per null, `"true"`/`"false"` per i booleani, testo decimale per interi/float, testo grezzo per le stringhe, Base64 per i byte, RFC 3339 per i tipi temporali, testo compatto per le durate, payload senza tag per i valori con tag, `[a, b]` per gli array annidati e `{k=v}` per le tabelle annidate; `coerced_to: "string-array"`). |
+| `ConfigArray` eterogeneo | `has_heterogeneous_arrays` | Array di valori degli elementi convertiti in stringa (`""` per null, `"true"`/`"false"` per i booleani, testo decimale per interi/float, testo grezzo per le stringhe, Base64 per i byte, RFC 3339 per i tipi temporali, testo compatto per le durate, payload senza tag per i valori con tag, `[a, b]` per gli array annidati e `{k=v}` per le tabelle annidate; `coerced_to: "string-array"`). |
 
 ## Adattatori di formato integrati {#built-in-format-adapters}
 
@@ -217,7 +216,7 @@ Quando `policy` è `Accept` o `AcceptWithWarnings`, le funzionalità assenti dal
 `core.configuration.toml` implementa un parser e serializzatore rigoroso [TOML 1.0.0](https://toml.io/en/v1.0.0) con limiti di risorse integrati (profondità 128, stringa 32 MiB, array 1.000.000 di elementi, tabella 1.000.000 di chiavi).
 
 - **`TomlValue` (10 varianti):** `TomlString(Text)`, `TomlInt(Int)`, `TomlFloat(Float)`, `TomlBool(Bool)`, `TomlOffsetDateTime(Rfc3339Time)`, `TomlLocalDateTime(Rfc3339Time)`, `TomlLocalDate(Rfc3339Time)`, `TomlLocalTime(Rfc3339Time)`, `TomlArray(List<TomlValue>)`, `TomlTable(Map<Text, TomlValue>)`.
-- **`TomlError` & `TomlErrorKind`:** `TomlError` espone `kind(&self) -> &TomlErrorKind` e `position(&self) -> (Int, Int)` (riga a base 1 e colonna in byte UTF-8) e implementa `Display`, `Debug`, `PartialEq` ed `Eq`. `TomlErrorKind` possiede 16 varianti (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
+- **`TomlError` & `TomlErrorKind`:** `TomlError` espone `kind(&self) -> &TomlErrorKind`, `position(&self) -> (Int, Int)` (riga a base 1 e colonna in byte UTF-8) e `message(&self) -> &Text`, e implementa `Display`, `Debug`, `PartialEq` ed `Eq`. `TomlErrorKind` possiede 16 varianti (`UnexpectedEof`, `UnexpectedChar`, `InvalidEscape`, `InvalidNumber`, `InvalidUnicode`, `InvalidDateTime`, `DuplicateKey`, `DepthLimit`, `StringTooLong`, `TableTooLarge`, `ArrayTooLarge`, `TrailingGarbage`, `EmptyKey`, `KeyAfterValue`, `RedefineSuperTable`, `TypeMismatchInArray`).
 
 | Funzione | Firma | Descrizione |
 | --- | --- | --- |
@@ -260,7 +259,7 @@ public type ConfigError is {
 
 - `config_err(format_id, kind, line, column, byte_offset, message) -> ConfigError` imposta `path` a `Maybe.None`.
 - `with_path(err: ConfigError, path: Text) -> ConfigError` collega `Maybe.Some(path)` preservando tutti gli altri campi.
-- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` mappa ogni tipo al `ConfigErrorCategory` a cinque livelli (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`).
+- `category(k: &ConfigErrorKind) -> ConfigErrorCategory` mappa ogni tipo al `ConfigErrorCategory` a cinque livelli (`EcClient`, `EcUpstream`, `EcResource`, `EcConversion`, `EcInternal`). `ConfigError`, `ConfigErrorKind` e `ConfigErrorCategory` implementano tutti `Display`, `Debug`, `PartialEq`, `Eq` e `Clone`.
 - `core.configuration.error.config_error_kind_name(k: &ConfigErrorKind) -> Text` restituisce il nome canonico della variante. Si noti che `config_error_kind_name` risiede in **`core.configuration.error`** e **non** è riesportato alla radice `core.configuration`.
 
 ### `FormatId` e helper canonici {#formatid-and-canonical-helpers}
