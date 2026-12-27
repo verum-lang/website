@@ -213,12 +213,13 @@ Unlike Laws 1 and 2 this one is not staged — `E429` is an error in all
 three positions, with no warn mode, because there is no reading under
 which the program was meant to work.
 
-:::caution{title="The variant half is not enforced yet"}
-`let Maybe.Some(x) = v;` without an `else` is still accepted and binds
-an unchecked payload. Deciding refutability for a variant requires the
-resolved type — `let UserId(n) = id;` on a single-variant newtype
-always matches and must stay legal — whereas the syntactic check that
-raises `E429` inspects only the pattern syntax. Always write
+:::caution{title="Qualified vs unqualified variant patterns"}
+Qualified variant patterns such as `let Maybe.Some(x) = v;` without an
+`else` branch are rejected with `error<E429>` in all three irrefutable
+positions (`let`, function parameters, and comprehension `let` clauses).
+Bare unqualified variant patterns such as `let Some(x) = v;` are not yet
+checked syntactically because deciding refutability without a qualifier
+requires resolved type information. Always write
 `let Type.Variant(...) = v else { ... };` whenever the scrutinee type
 has more than one variant.
 :::

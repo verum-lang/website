@@ -4,7 +4,7 @@ title: Quantoren
 description: "forall und exists — all- und existenzquantifizierte Ausdrücke."
 locale: "de"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/de/docs/language/quantifiers"
 ---
 
@@ -104,47 +104,17 @@ forall i in 0..n, j in 0..i. a[i] >= a[j]    // sortiertes Array
 
 ### In Verfeinerungen {#in-refinements}
 
-Quantoren in der Verfeinerung eines Feldes schränken jeden Wert ein:
+Quantoren in der `where`-Verfeinerung eines Typs schränken jeden Wert dieses Typs direkt ein, einschließlich der Indizierung `self[i]` und mehrzeiliger Binderlisten:
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Warum die Klammern und warum eine Zeile"}
-
-`self[i]` innerhalb eines Quantorrumpfes wird abgewiesen — `unexpected operator
-'=='` —, während `self[0] == 1` in einer Verfeinerung ohne Quantor sowie
-`xs[i]` für einen Parameter innerhalb eines Quantors beide geparst werden. `(self)[i]`
-und `self.get(i)` sind die beiden Schreibweisen, die heute funktionieren. Außerdem muss
-die Binderliste auf einer Zeile bleiben: `forall i in …,` mit `j in …` auf der
-nächsten Zeile wird abgewiesen.
-
-:::
-
-:::caution{title="Eine quantifizierte Verfeinerung auf einem TYPE wird noch nicht geparst"}
-Der Quantor ist zulässig und das `where` ist zulässig —
-es ist die Kombination in Typposition, die der Parser noch nicht annimmt:
-
-    type C is Int where value > 0;                        wird geparst
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  wird geparst
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` erlaubt dies — `value_where_clause = 'where',
-['value'], refinement_expr` und `refinement_expr = expression`, und ein
-Quantor ist ein Ausdruck. Die Grammatik und diese Seite stimmen also überein,
-und der Parser hinkt hinterher.
-
-Bis er nachzieht, schreiben Sie die quantifizierte Form in `requires` /
-`ensures` an den Funktionen, die den Wert erzeugen oder verbrauchen — im
-Abschnitt unten —, was geparst und geprüft wird.
-:::
 
 ### In `requires` / `ensures` {#in-requires-ensures}
 

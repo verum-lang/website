@@ -4,7 +4,7 @@ title: Lois du langage
 description: Des règles de bonne formation qui rendent des classes entières de défauts inexprimables — horizon de visibilité des constructeurs et clarté des égalités booléennes.
 locale: "fr"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/fr/docs/language/language-laws"
 ---
 
@@ -221,12 +221,14 @@ Contrairement aux lois 1 et 2, celle-ci n’est pas échelonnée — `E429` est 
 erreur dans les trois positions, sans mode avertissement, car il n’existe
 aucune lecture sous laquelle le programme était censé fonctionner.
 
-:::caution{title="La moitié variante n’est pas encore appliquée"}
-`let Maybe.Some(x) = v;` sans `else` est toujours accepté et lie une
-charge utile non vérifiée. Décider de la réfutabilité pour une variante
-nécessite le type résolu — `let UserId(n) = id;` sur un newtype à une seule
-variante correspond toujours et doit rester légal — alors que la vérification
-qui lève `E429` n’inspecte que la syntaxe du motif. Écrivez toujours
+:::caution{title="Motifs de variante qualifiés et non qualifiés"}
+Les motifs de variante qualifiés tels que `let Maybe.Some(x) = v;` sans
+branche `else` sont rejetés avec `error<E429>` dans les trois positions
+irréfutables (`let`, paramètres de fonction et clauses `let` de
+compréhension). Les motifs de variante nus non qualifiés tels que
+`let Some(x) = v;` ne sont pas encore vérifiés syntaxiquement, car décider
+de la réfutabilité sans qualificateur nécessite les informations de type
+résolues. Écrivez toujours
 `let Type.Variant(...) = v else { ... };` chaque fois que le type scruté
 comporte plus d’une variante.
 :::

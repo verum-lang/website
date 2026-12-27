@@ -4,7 +4,7 @@ title: 語言律則
 description: "讓整類缺陷無法表達的良構規則 — 建構子可視範圍界線與布林相等性清晰度。"
 locale: "zh-tw"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/zh-tw/docs/language/language-laws"
 ---
 
@@ -145,8 +145,8 @@ set{ pair.1
 
 與律則 1 和律則 2 不同，這條律則沒有分階段推行——`E429` 在上述三個位置一律直接報錯，沒有警告模式，因為在任何解讀下該程式都不可能正常運作。
 
-:::caution{title="變體部分的檢查尚未強制執行"}
-不帶 `else` 的 `let Maybe.Some(x) = v;` 目前仍會被接受，且會繫結未經檢查的 payload。要判斷某個變體是否可反駁需要已解析的型別資訊——在單一變體的 newtype 上寫 `let UserId(n) = id;` 永遠能匹配且必須保持合法——然而目前觸發 `E429` 的語法檢查只會檢視模式本身的語法結構。只要受檢型別擁有多於一個變體，請務必撰寫 `let Type.Variant(...) = v else { ... };`。
+:::caution{title="限定與未限定的變體模式"}
+諸如不帶 `else` 分支的 `let Maybe.Some(x) = v;` 等限定變體模式，在所有三個不可反駁位置（`let`、函式參數與推導式中的 `let` 子句）皆會遭到拒絕並報出 `error<E429>`。諸如 `let Some(x) = v;` 等未限定的裸變體模式目前尚未於語法層級進行檢查，因為在沒有型別限定詞的情況下判斷可反駁性需要已解析的型別資訊。只要受檢型別擁有多於一個變體，請務必撰寫 `let Type.Variant(...) = v else { ... };`。
 :::
 
 ## 與驗證的互動 {#interaction-with-verification}

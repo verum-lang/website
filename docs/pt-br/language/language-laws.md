@@ -4,7 +4,7 @@ title: Leis da Linguagem
 description: "Regras de boa formação que tornam classes inteiras de defeitos inexprimíveis — horizonte de visibilidade de construtores e clareza em igualdade booleana."
 locale: "pt-br"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/pt-br/docs/language/language-laws"
 ---
 
@@ -218,12 +218,13 @@ Ao contrário das Leis 1 e 2, esta não é implantada em estágios — `E429` é
 as três posições, sem modo warn, porque não existe nenhuma leitura sob
 a qual o programa pudesse funcionar como pretendido.
 
-:::caution{title="A metade referente a variantes ainda não é aplicada"}
-`let Maybe.Some(x) = v;` sem um `else` ainda é aceito e vincula
-uma carga útil não verificada. Decidir a refutabilidade de uma variante exige o
-tipo resolvido — `let UserId(n) = id;` em um newtype de variante única
-sempre corresponde e deve permanecer legal — enquanto a verificação sintática
-que levanta `E429` inspeciona apenas a sintaxe do padrão. Escreva sempre
+:::caution{title="Padrões de variante qualificados vs não qualificados"}
+Padrões de variante qualificados como `let Maybe.Some(x) = v;` sem um
+ramo `else` são rejeitados com `error<E429>` em todas as três posições
+irrefutáveis (`let`, parâmetros de função e cláusulas `let` de compreensão).
+Padrões de variante simples sem qualificação, como `let Some(x) = v;`, ainda não
+são verificados sintaticamente porque decidir a refutabilidade sem um qualificador
+exige informações de tipo resolvidas. Escreva sempre
 `let Type.Variant(...) = v else { ... };` sempre que o tipo do escrutínio
 tiver mais de uma variante.
 :::

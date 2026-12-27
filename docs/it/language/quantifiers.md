@@ -4,7 +4,7 @@ title: Quantificatori
 description: "forall ed exists — espressioni quantificate universalmente ed esistenzialmente."
 locale: "it"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/it/docs/language/quantifiers"
 ---
 
@@ -104,47 +104,17 @@ Equivale all'annidamento esplicito `forall i. forall j. ...`.
 
 ### Nei raffinamenti {#in-refinements}
 
-I quantificatori sul raffinamento di un campo vincolano ogni valore:
+I quantificatori nel raffinamento `where` di un tipo vincolano direttamente ogni valore di quel tipo, inclusi l'indicizzazione `self[i]` e gli elenchi di binder su più righe:
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Perché le parentesi e perché su una sola riga"}
-
-`self[i]` all'interno del corpo di un quantificatore viene rifiutato —
-`unexpected operator '=='` — mentre `self[0] == 1` in un raffinamento senza
-quantificatore e `xs[i]` per un parametro al suo interno vengono entrambi
-analizzati correttamente. `(self)[i]` e `self.get(i)` sono le due scritture che
-funzionano oggi. Inoltre, l'elenco dei binder deve restare su una sola riga:
-`forall i in …,` con `j in …` alla riga successiva viene rifiutato.
-
-:::
-
-:::caution{title="Un raffinamento quantificato su un TIPO non viene ancora analizzato sintatticamente"}
-Il quantificatore va bene e il `where` va bene —
-è la coppia, in posizione di tipo, che il parser non accetta:
-
-    type C is Int where value > 0;                        parses
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  parses
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` lo consente — `value_where_clause = 'where',
-['value'], refinement_expr` e `refinement_expr = expression`, e un
-quantificatore è un'espressione. Quindi la grammatica e questa pagina
-concordano, ed è il parser a essere rimasto indietro.
-
-Finché non si allinea, scrivi la forma quantificata in `requires` / `ensures`
-sulle funzioni che costruiscono o consumano il valore — la sezione seguente —
-che viene analizzata e verificata.
-:::
 
 ### In `requires` / `ensures` {#in-requires-ensures}
 

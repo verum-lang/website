@@ -32,7 +32,7 @@ and `Heap<T>` — rather than implementation-specific names.
 | `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128` | sized unsigned integers |
 | `ISize`, `USize` | platform pointer-sized integers |
 | `Float` / `Float64` | canonical 64-bit IEEE 754 floating-point |
-| `Float32` | 32-bit IEEE 754 floating-point (see Tier 0 note below) |
+| `Float32` | 32-bit IEEE 754 floating-point |
 | `Char` | Unicode scalar value (4 bytes, U+0000..U+10FFFF) |
 | `Text` | UTF-8 string (in `core.text`) |
 | `Byte` | alias for `UInt8` |
@@ -40,27 +40,21 @@ and `Heap<T>` — rather than implementation-specific names.
 | `!` / `Never` | never (uninhabited bottom type) |
 | `unknown` | top type (must be narrowed before use) |
 
-:::warning{title="Float32 does not narrow at Tier 0"}
-In the Tier 0 VBC interpreter, a `Float32` value carries an `f64` bit
-pattern and dispatches to `Float` methods:
+:::note{title="IEEE 754 Float32 precision"}
+`Float32` enforces true 32-bit IEEE 754 precision and bit representations across both the Tier 0 interpreter and Tier 1 native code:
 
 ```verum
-let a: Float32 = 1.0;
-print(f"{a.to_bits()}");        // 4607182418800017408 (f64 encoding; f32 is 1065353216)
+fn main() {
+    let a: Float32 = 1.0;
+    assert_eq(a.to_bits(), 1065353216_u32);
 
-let y: Float32 = 16777217.0;    // 2^24 + 1, not representable in f32
-print(f"{y}");                  // 16777217 (true f32 rounds to 16777216)
+    let y: Float32 = 16777217.0;    // 2^24 + 1 rounds to nearest even in f32
+    assert_eq(f"{y}", "16777216");
 
-let small: Float32 = 1e-40;     // subnormal as f32
-print(f"{small.is_normal()}");  // true (evaluated at f64 range)
+    let small: Float32 = 1e-40;     // subnormal in f32
+    assert(!small.is_normal());
+}
 ```
-
-The `Float32` annotation is checked by the type system, but Tier 0
-retains 64-bit runtime storage. Every `Float32` method whose answer
-depends on bit width (`to_bits`, `from_bits`, `is_normal`,
-`is_subnormal`, and rounding boundaries) evaluates at 64-bit precision
-in the interpreter, while width-invariant checks (`is_finite`, `is_nan`)
-agree at both widths.
 :::
 
 ## Empty type

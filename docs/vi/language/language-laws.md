@@ -4,7 +4,7 @@ title: "Các quy tắc ngôn ngữ"
 description: "Các quy tắc chuẩn dạng khiến toàn bộ các lớp lỗi không thể biểu đạt được — tầm nhìn khả kiến của hàm tạo và tính rõ ràng của phép bằng boolean."
 locale: "vi"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/vi/docs/language/language-laws"
 ---
 
@@ -223,13 +223,14 @@ Khác với Quy tắc 1 và 2, quy tắc này không phân giai đoạn — `E42
 ở cả ba vị trí, không có chế độ warn, bởi không tồn tại cách hiểu nào
 mà chương trình đó được thiết kế để chạy đúng.
 
-:::caution{title="Nửa quy tắc về biến thể hiện chưa được thực thi"}
-`let Maybe.Some(x) = v;` không có `else` hiện vẫn được chấp nhận và vẫn
-ràng buộc một phần tải chưa kiểm tra. Việc quyết định tính có thể bác bỏ
-cho một biến thể đòi hỏi kiểu đã phân giải — `let UserId(n) = id;` trên một
-kiểu bao bọc (newtype) chỉ có một biến thể luôn khớp và phải giữ hợp lệ
-— trong khi bước kiểm tra phát ra `E429` chỉ kiểm tra cú pháp của mẫu.
-Hãy luôn viết `let Type.Variant(...) = v else { ... };` bất cứ khi nào kiểu
+:::caution{title="Mẫu biến thể đủ định danh so với không định danh"}
+Các mẫu biến thể đủ định danh như `let Maybe.Some(x) = v;` không có nhánh
+`else` bị từ chối với `error<E429>` ở cả ba vị trí không thể bác bỏ
+(`let`, tham số hàm, và mệnh đề `let` trong biểu thức tổng hợp).
+Các mẫu biến thể trần không định danh như `let Some(x) = v;` hiện chưa
+được kiểm tra ở mức cú pháp vì việc quyết định tính có thể bác bỏ khi không có tiền tố định danh
+đòi hỏi thông tin kiểu đã phân giải. Hãy luôn viết
+`let Type.Variant(...) = v else { ... };` bất cứ khi nào kiểu
 được kiểm tra có nhiều hơn một biến thể.
 :::
 

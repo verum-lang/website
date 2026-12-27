@@ -4,7 +4,7 @@ title: 언어 법칙
 description: "결함 유형 전체를 표현 불가능하게 만드는 적격성 규칙 — 생성자 가시성 지평과 불리언 동등성 명확성."
 locale: "ko"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/ko/docs/language/language-laws"
 ---
 
@@ -147,8 +147,8 @@ set{ pair.1
 
 법칙 1, 2와 달리 이 법칙은 단계적 적용이 없습니다. `E429`는 warn 모드 없이 세 위치 모두에서 즉시 오류로 처리됩니다. 이 프로그램이 의도대로 동작할 수 있는 해석이 전혀 없기 때문입니다.
 
-:::caution{title="배리언트 절반은 아직 강제되지 않았습니다"}
-`else` 없는 `let Maybe.Some(x) = v;`는 여전히 허용되며 미검사 페이로드를 바인딩합니다. 배리언트의 반박 가능성을 판정하려면 해석된 타입이 필요하지만(단일 배리언트 뉴타입에 대한 `let UserId(n) = id;`는 항상 일치하므로 적법하게 유지되어야 합니다), `E429`를 발생시키는 구문 검사는 패턴의 구문만 검사합니다. 스크루티니 타입에 배리언트가 둘 이상이면 언제나 `let Type.Variant(...) = v else { ... };` 형태로 작성하십시오.
+:::caution{title="한정 배리언트 패턴과 비한정 배리언트 패턴"}
+`else` 분기 없는 `let Maybe.Some(x) = v;` 같은 한정(qualified) 배리언트 패턴은 세 가지 반박 불가능(irrefutable) 위치(`let`, 함수 매개변수, 컴프리헨션 `let` 절) 모두에서 `error<E429>`로 거부됩니다. `let Some(x) = v;`처럼 한정자가 없는 비한정(unqualified) 배리언트 패턴은 한정자 없이 반박 가능성을 판정하려면 해석된 타입 정보가 필요하므로 아직 구문적으로 검사되지 않습니다. 스크루티니 타입에 배리언트가 둘 이상이면 언제나 `let Type.Variant(...) = v else { ... };` 형태로 작성하십시오.
 :::
 
 ## 검증과의 상호작용 {#interaction-with-verification}

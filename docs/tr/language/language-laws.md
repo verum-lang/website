@@ -4,7 +4,7 @@ title: Dil Yasaları
 description: "Tüm hata sınıflarını ifade edilemez kılan iyi biçimlilik kuralları — yapıcı görünürlük ufku ve mantıksal eşitlik netliği."
 locale: "tr"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/tr/docs/language/language-laws"
 ---
 
@@ -219,14 +219,15 @@ Yasa 1 ve 2'nin aksine bu yasa aşamalı değildir — `E429` her üç konumda d
 uyarı kipi olmaksızın bir hatadır, çünkü programın çalışmasının
 amaçlandığı hiçbir okuma yoktur.
 
-:::caution{title="Varyant kısmı henüz zorunlu kılınmıyor"}
-`else` olmadan `let Maybe.Some(x) = v;` hâlâ kabul edilmekte ve
-denetlenmemiş bir yük bağlamaktadır. Bir varyant için reddedilebilirliğe
-karar vermek çözümlenmiş türü gerektirir — tek varyantlı bir newtype
-üzerindeki `let UserId(n) = id;` her zaman eşleşir ve yasal kalmalıdır —
-oysa `E429` hatasını yükselten sözdizimsel denetim yalnızca örüntü
-sözdizimini inceler. İncelenen tür birden fazla varyanta sahip olduğunda
-her zaman `let Type.Variant(...) = v else { ... };` yazın.
+:::caution{title="Nitelikli ve niteliksiz varyant örüntüleri"}
+`else` dalı olmayan `let Maybe.Some(x) = v;` gibi nitelikli varyant
+örüntüleri, her üç reddedilemez konumda da (`let`, işlev parametreleri ve
+kavrayış `let` yan tümceleri) `error<E429>` ile reddedilir. `let Some(x) = v;`
+gibi yalın niteliksiz varyant örüntüleri henüz sözdizimsel olarak
+denetlenmemektedir; çünkü bir niteleyici olmadan reddedilebilirliğe karar
+vermek çözümlenmiş tür bilgisi gerektirir. İncelenen tür birden fazla
+varyanta sahip olduğunda her zaman `let Type.Variant(...) = v else { ... };`
+yazın.
 :::
 
 ## Doğrulama ile etkileşim {#interaction-with-verification}

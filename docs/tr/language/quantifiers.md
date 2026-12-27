@@ -4,7 +4,7 @@ title: Niceleyiciler
 description: "forall ve exists — evrensel ve varoluşsal olarak nicelenmiş ifadeler."
 locale: "tr"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/tr/docs/language/quantifiers"
 ---
 
@@ -105,47 +105,17 @@ Açık iç içe geçme biçimi olan `forall i. forall j. ...` ile eşdeğerdir.
 
 ### İyileştirmelerde {#in-refinements}
 
-Bir alanın iyileştirmesi üzerindeki niceleyiciler her değeri kısıtlar:
+Bir türün `where` iyileştirmesindeki niceleyiciler, `self[i]` dizinleme ve çok satırlı bağlayıcı listeleri de dahil olmak üzere o türün her değerini doğrudan kısıtlar:
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Neden parantezler var ve neden tek satırda"}
-
-Bir niceleyici gövdesi içindeki `self[i]` reddedilir — `unexpected operator
-'=='` — oysa niceleyicisiz bir iyileştirmede `self[0] == 1` ve bir
-niceleyici içinde bir parametre için `xs[i]` ayrıştırılır. `(self)[i]`
-ve `self.get(i)` bugün çalışan iki yazılıştır. Ayrıca bağlayıcı listesi
-tek satırda kalmalıdır: `forall i in …,` yazılıp `j in …` sonraki
-satıra alınırsa reddedilir.
-
-:::
-
-:::caution{title="Bir TÜR üzerindeki nicelenmiş iyileştirme henüz ayrıştırılamıyor"}
-Niceleyici sorunsuzdur ve `where` sorunsuzdur — ayrıştırıcının tür
-konumunda kabul etmediği şey ikisinin birleşimidir:
-
-    type C is Int where value > 0;                        parses
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  parses
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` buna izin verir — `value_where_clause = 'where',
-['value'], refinement_expr` ve `refinement_expr = expression`, ve bir
-niceleyici bir ifadedir. Yani dilbilgisi ve bu sayfa hemfikirdir; geride
-kalan ayrıştırıcıdır.
-
-Ayrıştırıcı yetişene kadar, nicelenmiş biçimi değeri oluşturan veya
-tüketen işlevler üzerindeki `requires` / `ensures` içine yazın —
-aşağıdaki bölüm bunu anlatır ve bu biçim ayrıştırılıp denetlenir.
-:::
 
 ### `requires` / `ensures` içinde {#in-requires-ensures}
 

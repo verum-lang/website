@@ -4,7 +4,7 @@ title: 量化子
 description: "forall と exists — 全称量化式および存在量化式。"
 locale: "ja"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/ja/docs/language/quantifiers"
 ---
 
@@ -94,37 +94,17 @@ forall i in 0..n, j in 0..i. a[i] >= a[j]    // ソート済み配列
 
 ### 篩型の中 {#in-refinements}
 
-フィールドの篩型にある量化子はすべての値を制約します。
+型の `where` 篩型にある量化子は、`self[i]` による添字アクセスや複数行の束縛リストを含め、その型のすべての値を直接制約します。
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="なぜ括弧と1行表記が必要なのか"}
-
-量化子本体内の `self[i]` は拒否されます（`unexpected operator '=='`）が、量化子のない篩型内の `self[0] == 1` や、量化子内のパラメータに対する `xs[i]` はどちらもパースされます。現在動作する表記は `(self)[i]` と `self.get(i)` の2つです。また、束縛リストは1行に収める必要があります。`forall i in …,` の次の行に `j in …` を書くと拒否されます。
-
-:::
-
-:::caution{title="型に対する量化された篩型はまだパースできない"}
-量化子自体は問題なく、`where` も問題ありませんが、
-型定義の位置でこの2つを組み合わせた形式はまだパーサが受け付けません。
-
-    type C is Int where value > 0;                        パース可能
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  パース可能
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` ではこれを許可しています — `value_where_clause = 'where', ['value'], refinement_expr` かつ `refinement_expr = expression` であり、量化子は式だからです。したがって文法と本ページの記述は一致しており、パーサ側の対応が追いついていない状態です。
-
-パーサが対応するまでの間は、次のセクションで示すように、その値を構築または消費する関数の `requires` / `ensures` に量化形式を記述してください。そちらはパースされ、検証も実行されます。
-:::
 
 ### `requires` / `ensures` の中 {#in-requires-ensures}
 

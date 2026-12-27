@@ -4,7 +4,7 @@ title: Türler
 description: "Verum'un birleşik tür sistemi — ilkel türler, kayıtlar, toplam türleri, demetler, diziler, dilimler, fonksiyonlar, jenerikler, iyileştirmeler, bağımlı türler ve yetki türleri."
 locale: "tr"
 canonicalId: "language/types"
-canonicalSha256: "9af4e77a116bc5c4"
+canonicalSha256: "03f174d7567ca1c3"
 slug: "/tr/docs/language/types"
 ---
 
@@ -37,7 +37,7 @@ niyeti ortaya koyan adlar kullanır — `List<T>`, `Map<K, V>`, `Set<T>`,
 | `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128` | boyutlandırılmış işaretsiz tam sayılar |
 | `ISize`, `USize` | platform işaretçisi boyutunda tam sayılar |
 | `Float` / `Float64` | kanonik 64 bit IEEE 754 kayan noktalı sayı |
-| `Float32` | 32 bit IEEE 754 kayan noktalı sayı (aşağıdaki Katman 0 notuna bakın) |
+| `Float32` | 32 bit IEEE 754 kayan noktalı sayı |
 | `Char` | Unicode skaler değeri (4 bayt, U+0000..U+10FFFF) |
 | `Text` | UTF-8 dizgisi (`core.text` içinde) |
 | `Byte` | `UInt8` için takma ad |
@@ -45,27 +45,21 @@ niyeti ortaya koyan adlar kullanır — `List<T>`, `Map<K, V>`, `Set<T>`,
 | `!` / `Never` | never (elemanı olmayan boş alt tür) |
 | `unknown` | üst tür (kullanılmadan önce daraltılmalıdır) |
 
-:::warning{title="Float32, Katman 0'da daraltılmaz"}
-Katman 0 VBC (Verum bayt kodu) yorumlayıcısında bir `Float32` değeri `f64`
-bit örüntüsü taşır ve `Float` yöntemlerine yönlendirilir:
+:::note{title="IEEE 754 Float32 duyarlılığı"}
+`Float32`, hem Katman 0 yorumlayıcısında hem de Katman 1 yerel kodunda gerçek 32 bit IEEE 754 duyarlılığını ve bit gösterimlerini uygular:
 
 ```verum
-let a: Float32 = 1.0;
-print(f"{a.to_bits()}");        // 4607182418800017408 (f64 kodlaması; f32 için 1065353216)
+fn main() {
+    let a: Float32 = 1.0;
+    assert_eq(a.to_bits(), 1065353216_u32);
 
-let y: Float32 = 16777217.0;    // 2^24 + 1, f32 içinde temsil edilemez
-print(f"{y}");                  // 16777217 (gerçek f32, 16777216'ya yuvarlanır)
+    let y: Float32 = 16777217.0;    // 2^24 + 1, f32 içinde en yakın çifte yuvarlanır
+    assert_eq(f"{y}", "16777216");
 
-let small: Float32 = 1e-40;     // f32 olarak alt normal (subnormal)
-print(f"{small.is_normal()}");  // true (f64 aralığında değerlendirilir)
+    let small: Float32 = 1e-40;     // f32 içinde alt normal (subnormal)
+    assert(!small.is_normal());
+}
 ```
-
-`Float32` ek açıklaması tür sistemi tarafından denetlenir, ancak Katman 0
-çalışma zamanında 64 bit depolamayı korur. Sonucu bit genişliğine bağlı olan
-her `Float32` yöntemi (`to_bits`, `from_bits`, `is_normal`, `is_subnormal`
-ve yuvarlama sınırları) yorumlayıcıda 64 bit duyarlılıkla değerlendirilirken,
-genişlikten bağımsız denetimler (`is_finite`, `is_nan`) her iki genişlikte
-de uyuşur.
 :::
 
 ## Boş tür {#empty-type}

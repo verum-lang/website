@@ -4,7 +4,7 @@ title: 依赖类型
 description: "Verum 文档：依赖类型。"
 locale: "zh"
 canonicalId: "language/dependent-types"
-canonicalSha256: "50ab08d944b069a3"
+canonicalSha256: "07b045478730d1ad"
 slug: "/zh/docs/language/dependent-types"
 ---
 
@@ -12,43 +12,20 @@ slug: "/zh/docs/language/dependent-types"
 
 Verum 支持完整的依赖类型（dependent types）——即依赖于值的类型。其实际应用包括长度索引数组、携带证明的 API 以及立方高阶归纳类型（cubical higher-inductive types）。
 
-:::caution{title="路径类型部分展示的是设计界面，目前尚未完全可用"}
-
-本页中的 Σ-类型、Π-类型以及长度索引示例均可正常工作。再往下的 **路径 / HoTT** 部分存在两个读者会立即遇到的问题。
-
-**直接引入随附的标准库会在类型检查阶段停下。**
-`core/math/hott.vr` 将该类型命名为 `HottPath`，而非 `Path`：
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**自行写出声明可以编译并运行——但实际上什么也不检查。** `@builtin_*` 调用确实能到达真实的 `CubicalExtended` 字节码，因此以这种方式构建的程序会生成一个值。然而，它产出的类型可以与任何类型合一（unify）：
+:::note{title="路径类型的标准库拼写"}
+标准库从 `core.math.hott` 中以 **`HottPath`** 为名导出立方路径类型（连同 `refl`、`sym`、`trans` 与 `transport`）。类型检查器会严格强制检查路径类型——将 `HottPath<Int>(7, 7)` 值赋给 `Int` 绑定会以 `error<E400>: Type mismatch` 报错失败：
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-该文件可以干净地通过检查、运行并打印 `x=nil`——一个路径类型在需要 `Int` 的地方被接受了，并且什么也没有交付。这并不是因为检查器看不见这种形式；在同一位置使用普通类型是会被拒绝的：
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — 此代码块为反例；被拒绝正是其演示重点。
-```
-
-这种拒绝恰恰在通过 `@builtin_path` 声明的类型上失效了，原因出在类型检查器而不是代码生成阶段。`@builtin_*` 是一个开放命名空间，其含义位于标准库声明处，因此类型推断会为该命名空间下的任何名称分配一个*全新类型变量（fresh type variable）*——该变量会与 `Int`、与 `Wrapped`、与外围签名恰巧声明的任何类型合一。
-
-尽管 `@builtin_refl(x)` 无需触发 `E0410` 即可编译至其 `CubicalExtended` 字节码分支，类型推断仍会为 `@builtin_*` 调用分配上述全新类型变量——因此诸如 `let x: Int = myrefl(7);` 这样不匹配的签名在类型检查期不会被拒绝。在 `@builtin_*` 的类型推导接入其标准库声明之前，请将下文 HoTT 示例中的类型级保证视为设计意图。
 :::
 
 ## Sigma 类型（依赖对） {#sigma-types-dependent-pairs}
@@ -170,11 +147,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-与上方的 `@builtin_refl` 一样，`@builtin_sym` 和 `@builtin_transport` 均不会触发 `warning<E0410>` 且能到达对应的 `CubicalExtended` 字节码分支，但类型推断目前仍为 `@builtin_*` 调用分配新鲜类型变量——因此请将该代码块视为预期表层形态，而非受类型强制约束的路径相等性。
-
-标准库在 `core/math/hott.vr` 中以 `HottPath` 为名提供这些定义——此处为便于阅读写作 `Path`，因此请从标准库而非本代码块中复制名称。右侧的 `@builtin_*` 内建原语确实被编译器绑定到了 `CubicalExtended` VBC（Verum 字节码）操作码族，在 `verum_vbc::codegen::expressions::try_compile_builtin` 中各占一个分支。
-
-尚未到位的是它们的**类型**——而且原因比“缺少分支”更具体。类型推断为整个 `builtin_` 前缀设有一个专门分支，该分支返回的是一个*全新类型变量*：该名称的真实类型位于标准库声明处，而不是编译器内部的某张表中，因此双向类型检查本应将该变量与外围签名声明的类型合一。全新类型变量可以与任何类型合一，这正是签名能通过而函数体从不与之冲突的原因——这一缺陷的代价详见本页顶部的提示框。
+标准库在 `core.math.hott` 中以 `HottPath` 为名提供这些定义——上方概念签名中为便于阅读而写作 `Path`。`@builtin_refl`、`@builtin_sym` 与 `@builtin_transport` 内建原语均会降级为 `CubicalExtended` VBC（Verum 字节码）操作码族，并会依据各自的路径相等性签名接受类型检查，因此在期望 `Int` 等无关类型的位置返回或绑定 `HottPath` 将被拒绝并报 `error<E400>`。
 
 ## 区间类型 {#interval-type}
 

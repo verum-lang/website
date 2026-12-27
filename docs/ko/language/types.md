@@ -4,7 +4,7 @@ title: 타입
 description: "Verum의 통합 타입 시스템 — 원시 타입, 레코드, 합 타입, 튜플, 배열, 슬라이스, 함수, 제네릭, 정제 타입, 의존 타입 및 역량 타입."
 locale: "ko"
 canonicalId: "language/types"
-canonicalSha256: "9af4e77a116bc5c4"
+canonicalSha256: "03f174d7567ca1c3"
 slug: "/ko/docs/language/types"
 ---
 
@@ -36,7 +36,7 @@ type Show is protocol { fn show(&self) -> Text; };        // 프로토콜
 | `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128` | 크기가 지정된 부호 없는 정수 |
 | `ISize`, `USize` | 플랫폼 포인터 크기의 정수 |
 | `Float` / `Float64` | 표준 64비트 IEEE 754 부동소수점 |
-| `Float32` | 32비트 IEEE 754 부동소수점 (아래 Tier 0 참고 사항 참조) |
+| `Float32` | 32비트 IEEE 754 부동소수점 |
 | `Char` | 유니코드 스칼라 값 (4바이트, U+0000..U+10FFFF) |
 | `Text` | UTF-8 문자열 (`core.text`에 정의) |
 | `Byte` | `UInt8`의 별칭 |
@@ -44,26 +44,21 @@ type Show is protocol { fn show(&self) -> Text; };        // 프로토콜
 | `!` / `Never` | 네버 (값이 존재하지 않는 바닥 타입) |
 | `unknown` | 최상위 타입 (사용 전에 타입을 좁혀야 함) |
 
-:::warning{title="Tier 0에서는 Float32가 축소되지 않습니다"}
-Tier 0 VBC(Verum 바이트코드) 인터프리터에서 `Float32` 값은 `f64` 비트 패턴을
-유지하며 `Float` 메서드로 디스패치됩니다.
+:::note{title="IEEE 754 Float32 정밀도"}
+`Float32`는 Tier 0 인터프리터와 Tier 1 네이티브 코드 모두에서 실제 32비트 IEEE 754 정밀도와 비트 표현을 강제합니다.
 
 ```verum
-let a: Float32 = 1.0;
-print(f"{a.to_bits()}");        // 4607182418800017408 (f64 인코딩; f32는 1065353216)
+fn main() {
+    let a: Float32 = 1.0;
+    assert_eq(a.to_bits(), 1065353216_u32);
 
-let y: Float32 = 16777217.0;    // 2^24 + 1, f32로 표현 불가
-print(f"{y}");                  // 16777217 (실제 f32는 16777216으로 반올림)
+    let y: Float32 = 16777217.0;    // 2^24 + 1은 f32에서 가장 가까운 짝수로 반올림
+    assert_eq(f"{y}", "16777216");
 
-let small: Float32 = 1e-40;     // f32 기준 비정규(subnormal) 수
-print(f"{small.is_normal()}");  // true (f64 범위에서 평가됨)
+    let small: Float32 = 1e-40;     // f32 기준 비정규(subnormal) 수
+    assert(!small.is_normal());
+}
 ```
-
-`Float32` 표기는 타입 시스템에서 검사되지만, Tier 0은 런타임 저장소로
-64비트를 유지합니다. 비트 폭에 따라 결과가 달라지는 모든 `Float32` 메서드
-(`to_bits`, `from_bits`, `is_normal`, `is_subnormal` 및 반올림 경계)는
-인터프리터에서 64비트 정밀도로 평가되며, 비트 폭과 무관한 검사(`is_finite`,
-`is_nan`)는 두 비트 폭에서 동일하게 동작합니다.
 :::
 
 ## 빈 타입 {#empty-type}

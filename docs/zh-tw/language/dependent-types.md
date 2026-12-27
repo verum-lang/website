@@ -4,7 +4,7 @@ title: 相依型別
 description: "Verum 文件：相依型別。"
 locale: "zh-tw"
 canonicalId: "language/dependent-types"
-canonicalSha256: "50ab08d944b069a3"
+canonicalSha256: "07b045478730d1ad"
 slug: "/zh-tw/docs/language/dependent-types"
 ---
 
@@ -12,43 +12,20 @@ slug: "/zh-tw/docs/language/dependent-types"
 
 Verum 支援完整的相依型別（dependent types）——即依賴於數值的型別。實際應用包括長度索引陣列、攜帶證明的 API，以及立方高階歸納型別（cubical higher-inductive types）。
 
-:::caution{title="路徑型別章節代表預期表面語法，目前尚未可運作"}
-
-本頁中的 Σ 型別、Π 型別與長度索引範例皆可運作。而後方的**路徑 / HoTT** 區塊存在兩個讀者會立即遇到的問題。
-
-**匯入隨附的程式庫會在型別檢查器階段受阻。**
-`core/math/hott.vr` 中將該型別命名為 `HottPath`，而非 `Path`：
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**自行撰寫宣告可以編譯並執行——但不會檢查任何東西。** `@builtin_*` 呼叫確實會抵達真正的 `CubicalExtended` 位元組碼，因此以這種方式建構的程式會產出數值。然而，它所產生的型別卻能與任何型別合一：
+:::note{title="標準程式庫中的路徑型別寫法"}
+標準程式庫從 `core.math.hott` 匯出立方路徑型別，名稱為 **`HottPath`**（附帶 `refl`、`sym`、`trans` 與 `transport`）。型別檢查器會嚴格強制執行路徑型別的檢查——將 `HottPath<Int>(7, 7)` 值指派給 `Int` 繫結會失敗，並報出 `error<E400>: Type mismatch`：
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-該檔案能通過檢查、執行並印出 `x=nil`——路徑型別在要求 `Int` 的位置被接受，並回傳空值。這並非因為檢查器看不見這種形態；在相同位置使用一般型別會遭到拒絕：
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — 此程式區塊為反例；遭到拒絕正是重點所在。
-```
-
-這個拒絕機制特別在透過 `@builtin_path` 宣告的型別上失效，其原因在於型別檢查器而非程式碼產生階段。`@builtin_*` 是一個開放的命名空間，其語意位於標準程式庫的宣告位置，因此推論器會為其下的任何名稱賦予一個*全新的型別變數（fresh type variable）*——該變數可與 `Int`、與 `Wrapped`，或與周圍簽章恰好宣告的任何型別合一。
-
-雖然 `@builtin_refl(x)` 會編譯至其 `CubicalExtended` 位元組碼分支而不會發出 `E0410`，但型別推論仍會將 `@builtin_*` 呼叫指派為該全新的型別變數——因此諸如 `let x: Int = myrefl(7);` 等不相符的簽章在型別檢查階段並不會遭到拒絕。在 `@builtin_*` 的型別檢查尚未接線至其標準程式庫宣告之前，請將下方 HoTT 範例中的型別層級保證視為設計意圖。
 :::
 
 ## Sigma 型別（相依配對） {#sigma-types-dependent-pairs}
@@ -170,11 +147,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-如同上述的 `@builtin_refl`，`@builtin_sym` 與 `@builtin_transport` 皆會抵達其 `CubicalExtended` 位元組碼分支且不觸發 `warning<E0410>`，但目前型別推論仍會將 `@builtin_*` 呼叫指派為全新的型別變數——因此請將此區塊視為預期的表面語法，而非已強制執行的型別層級路徑相等性。
-
-標準程式庫在 `core/math/hott.vr` 中提供這些定義，名稱為 `HottPath`——此處為了可讀性寫作 `Path`，因此實際使用時請從程式庫複製名稱，而非直接複製此區塊。右側的 `@builtin_*` 內建函式確實由編譯器繫結至 `CubicalExtended` VBC 操作碼家族，分別對應 `verum_vbc::codegen::expressions::try_compile_builtin` 中的一個分支。
-
-目前尚未就位的是它們的**型別**——而原因比「沒有對應分支」更具體。推論器針對整個 `builtin_` 前綴設有一個專屬分支，該分支回傳的是一個*全新的型別變數*：該名稱的真實型別存在於標準程式庫的宣告位置，而非編譯器內部的查表，因此雙向型別檢查原本應將此變數與周圍簽章所宣告的型別進行合一。全新變數能與任何型別合一，這正是為何簽章能在主體完全未與之矛盾的情況下通過檢查——代價為何請見本頁頂端的提示框。
+標準程式庫在 `core.math.hott` 中以 `HottPath` 的名稱提供這些定義——上方概念簽章中為了可讀性寫作 `Path`。`@builtin_refl`、`@builtin_sym` 與 `@builtin_transport` 內建函式會降階為 `CubicalExtended` VBC 操作碼家族，並針對其路徑相等性簽章進行型別檢查；因此，在預期 `Int` 等無關型別的位置回傳或繫結 `HottPath` 時，會遭到拒絕並報出 `error<E400>`。
 
 ## 區間型別 {#interval-type}
 

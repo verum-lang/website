@@ -4,7 +4,7 @@ title: 依存型
 description: "Verum ドキュメント: 依存型。"
 locale: "ja"
 canonicalId: "language/dependent-types"
-canonicalSha256: "50ab08d944b069a3"
+canonicalSha256: "07b045478730d1ad"
 slug: "/ja/docs/language/dependent-types"
 ---
 
@@ -12,42 +12,20 @@ slug: "/ja/docs/language/dependent-types"
 
 Verum は完全な依存型（値に依存する型）をサポートしています。実用的な応用例としては、長さで添字付けられた配列、証明付き API、およびキュービカル高次帰納的型（cubical higher-inductive types）があります。
 
-:::caution{title="パス型のセクションは意図された表層構文であり、現時点で動作するものではありません"}
-
-このページにある Σ 型、Π 型、および長さで添字付けられた配列の例は動作します。しかし、さらに下にある **path / HoTT** のブロックには、読者がすぐに直面する 2 つの問題があります。
-
-**同梱のライブラリを読み込むと型チェッカで停止します。** `core/math/hott.vr` ではこの型を `Path` ではなく `HottPath` と呼んでいます。
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**宣言を自分で書き下すとコンパイルおよび実行できますが、何も検査されません。** `@builtin_*` 呼び出しは実際に `CubicalExtended` バイトコードに到達するため、この方法でビルドしたプログラムは値を生成します。ただし、生成される型はあらゆる型と単一化（unify）してしまいます。
+:::note{title="標準ライブラリにおけるパス型の綴り"}
+標準ライブラリは `core.math.hott` からキュービカルパス型を **`HottPath`** という名前でエクスポートしています（`refl`、`sym`、`trans`、および `transport` も同様です）。型チェッカはパス型を厳密に強制します — `HottPath<Int>(7, 7)` 値を `Int` 束縛に代入すると `error<E400>: Type mismatch` で失敗します。
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-このファイルは問題なく型チェックを通り、実行すると `x=nil` を出力します。`Int` が要求されている場所にパス型が受け入れられ、何も返さないのです。これはチェッカがこの形を見抜けないからではなく、同じ位置にある通常の型は拒否されます。
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — このブロックは反例であり、拒否されること自体が要点です。
-```
-
-この拒否が欠落するのは、特に `@builtin_path` を通じて宣言された型の場合であり、その原因はコード生成ではなく型チェッカにあります。`@builtin_*` は意味論が標準ライブラリの宣言箇所に置かれるオープンな名前空間であるため、型推論はその配下の任意の名前に対して*フレッシュな型変数*を割り当てます。その結果、その型変数は `Int` でも `Wrapped` でも、周囲のシグネチャが宣言しているあらゆる型と単一化してしまうのです。
-
-`@builtin_refl(x)` は `E0410` を出力せずに `CubicalExtended` バイトコードのアームへとコンパイルされますが、型推論は依然として `@builtin_*` 呼び出しにそのフレッシュな型変数を割り当てます。そのため、`let x: Int = myrefl(7);` のような不一致のシグネチャも型検査時に拒否されません。`@builtin_*` の型付けが標準ライブラリの宣言と結び付けられるまでは、以下の HoTT の例における型レベルの保証は設計上の意図としてお読みください。
 :::
 
 ## シグマ型（依存対） {#sigma-types-dependent-pairs}
@@ -169,11 +147,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-上記の `@builtin_refl` と同様に、`@builtin_sym` と `@builtin_transport` は `warning<E0410>` を出さずに `CubicalExtended` バイトコードアームに到達しますが、型推論は現在 `@builtin_*` 呼び出しに新しい型変数を割り当てるため、このブロックは型強制されるパス等価性ではなく意図された表層構文として扱ってください。
-
-標準ライブラリはこれらを `core/math/hott.vr` にて `HottPath` という名前で提供しています — ここでは読みやすさのために `Path` と表記しているため、このブロックからではなくライブラリから名前をコピーしてください。右辺の `@builtin_*` 組み込み関数は、`verum_vbc::codegen::expressions::try_compile_builtin` の各アームによって、実際にコンパイラ内で `CubicalExtended` VBC（Verum バイトコード）オペコード群に結び付けられています。
-
-まだ整っていないのはそれらの「型」であり、その理由は単に「アームがない」ということよりも具体的です。型推論には `builtin_` プレフィックス全体に対する専用のアームがあり、そのアームが返すのは*フレッシュな型変数*です。その名前の真の型はコンパイラ内部のテーブルではなく標準ライブラリの宣言箇所に置かれているため、双方向型検査がその変数を周囲のシグネチャが宣言する型と単一化する設計になっています。フレッシュな変数はあらゆる型と単一化するため、本体がシグネチャと矛盾することなくそのまま通ってしまいます — それによって何が起きるかは、このページ冒頭の囲みを参照してください。
+標準ライブラリはこれらを `core.math.hott` にて `HottPath` という名前で提供しています — 上記の概念的なシグネチャでは読みやすさのために `Path` と表記しています。`@builtin_refl`、`@builtin_sym`、および `@builtin_transport` の組み込み関数は `CubicalExtended` VBC オペコード群へとローワリングされ、それぞれのパス等価性シグネチャに対して型検査されるため、`Int` のような無関係な型が期待される場所に `HottPath` を返したり束縛したりすると `error<E400>` で拒否されます。
 
 ## 区間型 {#interval-type}
 

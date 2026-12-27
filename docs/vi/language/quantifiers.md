@@ -4,7 +4,7 @@ title: "Lượng từ"
 description: "forall và exists — các biểu thức lượng từ phổ dụng và lượng từ tồn tại."
 locale: "vi"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/vi/docs/language/quantifiers"
 ---
 
@@ -104,46 +104,17 @@ Tương đương với phép lồng tường minh `forall i. forall j. ...`.
 
 ### Trong kiểu tinh chỉnh {#in-refinements}
 
-Các lượng từ trong kiểu tinh chỉnh của một trường ràng buộc mọi giá trị:
+Các lượng từ trong mệnh đề tinh chỉnh `where` của một kiểu ràng buộc trực tiếp mọi giá trị thuộc kiểu đó, bao gồm cả việc lấy chỉ mục `self[i]` và danh sách biến ràng buộc nhiều dòng:
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Vì sao cần dấu ngoặc đơn và vì sao chỉ trên một dòng"}
-
-`self[i]` bên trong thân lượng từ bị từ chối — `unexpected operator
-'=='` — trong khi `self[0] == 1` trong một kiểu tinh chỉnh không có lượng từ, và
-`xs[i]` đối với một tham số bên trong lượng từ, đều phân tích cú pháp được. `(self)[i]` và
-`self.get(i)` là hai cách viết hoạt động được hiện nay. Ngoài ra, danh sách biến ràng buộc phải nằm trên một
-dòng: `forall i in …,` với `j in …` ở dòng tiếp theo sẽ bị từ chối.
-
-:::
-
-:::caution{title="Kiểu tinh chỉnh có lượng từ trên một KIỂU hiện chưa phân tích cú pháp được"}
-Bản thân lượng từ không có vấn đề gì và `where` cũng vậy —
-chính sự kết hợp của cặp này, ở vị trí kiểu, là thứ bộ phân tích cú pháp chưa tiếp nhận:
-
-    type C is Int where value > 0;                        phân tích cú pháp được
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  phân tích cú pháp được
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` cho phép điều này — `value_where_clause = 'where',
-['value'], refinement_expr` và `refinement_expr = expression`, còn lượng từ
-là một biểu thức. Vì vậy văn phạm và trang này thống nhất với nhau, chỉ có
-bộ phân tích cú pháp là chưa theo kịp.
-
-Cho tới khi nó được cập nhật, hãy viết dạng có lượng từ trong `requires` /
-`ensures` trên các hàm khởi tạo hoặc tiêu thụ giá trị — mục
-bên dưới — vốn phân tích cú pháp được và được kiểm tra.
-:::
 
 ### Trong `requires` / `ensures` {#in-requires-ensures}
 

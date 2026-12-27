@@ -4,7 +4,7 @@ title: Leyes del lenguaje
 description: "Reglas de buena formación que vuelven inexpresables clases enteras de defectos: horizonte de visibilidad de constructores y claridad en la igualdad booleana."
 locale: "es"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/es/docs/language/language-laws"
 ---
 
@@ -220,12 +220,13 @@ A diferencia de las Leyes 1 y 2, esta no tiene etapas — `E429` es un error en
 las tres posiciones, sin modo de advertencia, porque no existe ninguna lectura bajo
 la cual el programa estuviera destinado a funcionar.
 
-:::caution{title="La mitad de variantes aún no se hace cumplir"}
-`let Maybe.Some(x) = v;` sin un `else` sigue aceptándose y enlaza
-una carga útil sin comprobar. Decidir la refutabilidad de una variante requiere el
-tipo resuelto — `let UserId(n) = id;` sobre un *newtype* de una sola variante
-siempre coincide y debe seguir siendo legal — mientras que la comprobación sintáctica que
-lanza `E429` inspecciona únicamente la sintaxis del patrón. Escriba siempre
+:::caution{title="Patrones de variante calificados frente a no calificados"}
+Los patrones de variante calificados como `let Maybe.Some(x) = v;` sin una
+rama `else` se rechazan con `error<E429>` en las tres posiciones irrefutables
+(`let`, parámetros de función y cláusulas `let` de comprensión).
+Los patrones de variante simples sin calificar como `let Some(x) = v;` aún no
+se comprueban sintácticamente porque decidir la refutabilidad sin un calificador
+requiere información de tipo resuelta. Escriba siempre
 `let Type.Variant(...) = v else { ... };` siempre que el tipo escrutado
 tenga más de una variante.
 :::

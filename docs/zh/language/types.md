@@ -4,7 +4,7 @@ title: 类型
 description: "Verum 的统一类型系统——基本类型、记录类型、和类型、元组、数组、切片、函数、泛型、精化类型、依赖类型与能力类型。"
 locale: "zh"
 canonicalId: "language/types"
-canonicalSha256: "9af4e77a116bc5c4"
+canonicalSha256: "03f174d7567ca1c3"
 slug: "/zh/docs/language/types"
 ---
 
@@ -32,7 +32,7 @@ type Show is protocol { fn show(&self) -> Text; };        // 协议
 | `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128` | 定宽无符号整数 |
 | `ISize`, `USize` | 与平台指针等宽的整数 |
 | `Float` / `Float64` | 规范的 64 位 IEEE 754 浮点数 |
-| `Float32` | 32 位 IEEE 754 浮点数（参见下方关于 Tier 0 的说明） |
+| `Float32` | 32 位 IEEE 754 浮点数 |
 | `Char` | Unicode 标量值（4 字节，U+0000..U+10FFFF） |
 | `Text` | UTF-8 字符串（位于 `core.text`） |
 | `Byte` | `UInt8` 的别名 |
@@ -40,21 +40,21 @@ type Show is protocol { fn show(&self) -> Text; };        // 协议
 | `!` / `Never` | never 类型（无居民的底类型） |
 | `unknown` | 顶类型（使用前必须收窄） |
 
-:::warning{title="Float32 在 Tier 0 下不会收窄"}
-在 Tier 0 VBC（Verum 字节码）解释器中，`Float32` 值携带 `f64` 位模式并分派至 `Float` 方法：
+:::note{title="IEEE 754 Float32 精度"}
+`Float32` 在 Tier 0 解释器与 Tier 1 原生代码中均强制执行真正的 32 位 IEEE 754 精度与位表示：
 
 ```verum
-let a: Float32 = 1.0;
-print(f"{a.to_bits()}");        // 4607182418800017408（f64 编码；f32 为 1065353216）
+fn main() {
+    let a: Float32 = 1.0;
+    assert_eq(a.to_bits(), 1065353216_u32);
 
-let y: Float32 = 16777217.0;    // 2^24 + 1，无法在 f32 中精确表示
-print(f"{y}");                  // 16777217（真正的 f32 会舍入为 16777216）
+    let y: Float32 = 16777217.0;    // 2^24 + 1 在 f32 中向最近的偶数舍入
+    assert_eq(f"{y}", "16777216");
 
-let small: Float32 = 1e-40;     // 在 f32 中为次正规数
-print(f"{small.is_normal()}");  // true（按 f64 范围求值）
+    let small: Float32 = 1e-40;     // 在 f32 中为次正规数
+    assert(!small.is_normal());
+}
 ```
-
-`Float32` 注解会经过类型系统检查，但 Tier 0 在运行时仍保留 64 位存储。所有结果取决于位宽的 `Float32` 方法（`to_bits`、`from_bits`、`is_normal`、`is_subnormal` 以及舍入边界）在解释器中均以 64 位精度求值，而与位宽无关的检查（`is_finite`、`is_nan`）在两种位宽下结果一致。
 :::
 
 ## 空类型 {#empty-type}

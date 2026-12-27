@@ -4,7 +4,7 @@ title: Tipe Dependen
 description: "Dokumentasi Verum: Tipe Dependen."
 locale: "id"
 canonicalId: "language/dependent-types"
-canonicalSha256: "50ab08d944b069a3"
+canonicalSha256: "07b045478730d1ad"
 slug: "/id/docs/language/dependent-types"
 ---
 
@@ -14,62 +14,20 @@ Verum mendukung tipe dependen penuh — tipe yang bergantung pada nilai.
 Penerapan praktisnya meliputi array terindeks-panjang, API pembawa-bukti,
 dan tipe induktif tingkat tinggi kubikal.
 
-:::caution{title="Bagian tipe jalur adalah permukaan yang direncanakan, bukan yang sudah berfungsi"}
-
-Tipe Σ, tipe Π, dan contoh terindeks-panjang
-di halaman ini berfungsi. Blok **jalur / HoTT** di bagian bawah memiliki dua
-masalah yang langsung ditemui pembaca.
-
-**Mengimpor pustaka bawaan berhenti di pemeriksa tipe.**
-`core/math/hott.vr` menyebut tipe tersebut `HottPath`, bukan `Path`:
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**Menulis deklarasinya sendiri berhasil dikompilasi dan dijalankan — dan tidak memeriksa
-apa pun.** Pemanggilan `@builtin_*` memang mencapai bytecode `CubicalExtended`
-yang sebenarnya, sehingga program yang dibangun dengan cara ini menghasilkan nilai. Namun, tipe yang
-dihasilkannya menyatu (unifies) dengan apa pun:
+:::note{title="Penamaan pustaka standar untuk tipe jalur"}
+Pustaka standar mengekspor tipe jalur kubikal dari `core.math.hott` dengan nama **`HottPath`** (bersama `refl`, `sym`, `trans`, dan `transport`). Pemeriksa tipe memberlakukan tipe jalur secara ketat — menetapkan nilai `HottPath<Int>(7, 7)` ke pengikatan `Int` akan gagal dengan `error<E400>: Type mismatch`:
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-Berkas tersebut lolos pemeriksaan dengan bersih, berjalan, dan mencetak `x=nil` — sebuah tipe jalur yang diterima
-di tempat yang menuntut `Int`, dan tidak menghasilkan apa-apa. Bukan berarti
-pemeriksa tidak dapat melihat bentuk ini; tipe biasa pada posisi yang sama
-ditolak:
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — blok ini adalah contoh penyangkal; penolakan itu SENDIRI adalah intinya.
-```
-
-Penolakan tersebut hilang secara spesifik untuk tipe yang dideklarasikan melalui
-`@builtin_path`, dan penyebabnya ada di pemeriksa tipe, bukan di
-codegen. `@builtin_*` adalah ruang nama terbuka yang maknanya berada di titik
-deklarasi pustaka standar, sehingga inferensi memberi setiap nama di bawahnya sebuah *variabel
-tipe baru* — yang menyatu dengan `Int`, dengan `Wrapped`, dengan apa pun
-yang kebetulan dideklarasikan oleh tanda tangan di sekitarnya.
-
-Meskipun `@builtin_refl(x)` dikompilasi ke cabang bytecode
-`CubicalExtended`-nya tanpa memancarkan `E0410`, inferensi tetap
-memberikan variabel tipe baru tersebut kepada pemanggilan `@builtin_*` —
-sehingga tanda tangan yang tidak cocok seperti `let x: Int = myrefl(7);`
-tidak ditolak pada waktu pemeriksaan tipe. Perlakukan jaminan tingkat-tipe
-pada contoh-contoh HoTT di bawah ini sebagai maksud desain hingga pengetipan
-`@builtin_*` terhubung ke deklarasi pustaka standarnya.
 :::
 
 ## Tipe Sigma (pasangan dependen) {#sigma-types-dependent-pairs}
@@ -221,27 +179,13 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-Seperti `@builtin_refl` di atas, `@builtin_sym` dan `@builtin_transport` mencapai cabang
-bytecode `CubicalExtended`-nya tanpa `warning<E0410>`, sementara inferensi tipe
-saat ini memberi pemanggilan `@builtin_*` sebuah variabel tipe baru—jadi perlakukan blok ini
-sebagai permukaan yang direncanakan, bukan kesamaan jalur yang ditegakkan oleh tipe.
-
-Pustaka standar menyertakannya di `core/math/hott.vr` dengan nama
-`HottPath` — ditulis `Path` di sini demi keterbacaan, jadi salin nama-namanya
-dari pustaka, bukan dari blok ini. Intrinsik `@builtin_*`
-di sisi kanan memang benar-benar terikat ke keluarga opcode VBC (bytecode Verum)
-`CubicalExtended` oleh kompilator, masing-masing satu cabang di
-`verum_vbc::codegen::expressions::try_compile_builtin`.
-
-Yang *belum* tersedia adalah TIPE-nya — dan alasannya lebih
-spesifik daripada "belum ada cabang". Inferensi memiliki cabang khusus untuk seluruh
-awalan `builtin_`, dan apa yang dikembalikan oleh cabang tersebut adalah *variabel tipe baru*:
-tipe asli nama tersebut berada di tempat deklarasi pustaka standar, bukan di dalam tabel
-di dalam kompilator, sehingga pemeriksaan dua arah dimaksudkan untuk menyatukan
-variabel tersebut dengan tipe yang dideklarasikan oleh tanda tangan di sekitarnya. Variabel
-baru menyatu dengan apa saja, yang persis menjadi alasan mengapa tanda tangan tersebut
-diterima tanpa badannya pernah membantahnya — lihat kotak di bagian atas
-halaman ini untuk konsekuensi dari hal tersebut.
+Pustaka standar menyediakannya di `core.math.hott` dengan nama
+`HottPath` — ditulis `Path` pada tanda tangan konseptual di atas demi keterbacaan.
+Intrinsik `@builtin_refl`, `@builtin_sym`, dan `@builtin_transport` diturunkan
+ke keluarga opcode VBC `CubicalExtended` dan diperiksa tipenya terhadap
+tanda tangan kesamaan jalurnya, sehingga mengembalikan atau mengikat `HottPath`
+di tempat yang mengharapkan tipe yang tidak terkait seperti `Int` akan ditolak
+dengan `error<E400>`.
 
 ## Tipe interval {#interval-type}
 

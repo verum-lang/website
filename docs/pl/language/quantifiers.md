@@ -4,7 +4,7 @@ title: "Kwantyfikatory"
 description: "forall i exists — wyrażenia kwantyfikowane uniwersalnie i egzystencjalnie."
 locale: "pl"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/pl/docs/language/quantifiers"
 ---
 
@@ -94,37 +94,17 @@ Jest to równoważne jawnemu zagnieżdżeniu `forall i. forall j. ...`.
 
 ### W uściśleniach {#in-refinements}
 
-Kwantyfikatory w uściśleniu pola ograniczają każdą wartość:
+Kwantyfikatory w uściśleniu `where` typu bezpośrednio ograniczają każdą wartość tego typu, włącznie z indeksowaniem `self[i]` oraz wielowierszowymi listami wiązań:
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Dlaczego nawiasy i dlaczego w jednym wierszu"}
-
-Zapis `self[i]` wewnątrz ciała kwantyfikatora jest odrzucany — `unexpected operator '=='` — podczas gdy `self[0] == 1` w uściśleniu bez kwantyfikatora oraz `xs[i]` dla parametru wewnątrz kwantyfikatora parsują się poprawnie. Obecnie działają dwa zapisy: `(self)[i]` oraz `self.get(i)`. Ponadto lista wiązań musi pozostać w jednym wierszu: `forall i in …,`, z `j in …` w kolejnym wierszu jest odrzucane.
-
-:::
-
-:::caution{title="Kwantyfikowane uściślenie na TYPIE nie parsuje się jeszcze"}
-Sam kwantyfikator działa i samo `where` działa —
-to właśnie ich połączenie w pozycji typu nie jest jeszcze akceptowane przez parser:
-
-    type C is Int where value > 0;                        parsuje się
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  parsuje się
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-Plik `grammar/verum.ebnf` na to zezwala — `value_where_clause = 'where', ['value'], refinement_expr` oraz `refinement_expr = expression`, a kwantyfikator jest wyrażeniem. Gramatyka i ta strona są więc zgodne, natomiast parser pozostaje jeszcze w tyle.
-
-Dopóki nie zostanie to uzupełnione, formę kwantyfikowaną należy zapisywać w klauzulach `requires` / `ensures` funkcji tworzących lub konsumujących daną wartość — opisanych w poniższej sekcji — które parsują się i są sprawdzane.
-:::
 
 ### W `requires` / `ensures` {#in-requires-ensures}
 

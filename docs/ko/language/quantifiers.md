@@ -4,7 +4,7 @@ title: 한정자
 description: "forall 및 exists — 보편 한정 표현식과 존재 한정 표현식."
 locale: "ko"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/ko/docs/language/quantifiers"
 ---
 
@@ -97,42 +97,17 @@ forall i in 0..n, j in 0..i. a[i] >= a[j]    // sorted array
 
 ### 정제 타입 내부 {#in-refinements}
 
-필드의 정제에 한정자를 사용하면 모든 값을 제약합니다.
+타입의 `where` 정제에 포함된 한정자는 `self[i]` 인덱싱과 여러 줄에 걸친 바인더 목록을 포함하여 해당 타입의 모든 값을 직접 제약합니다.
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="괄호를 사용하는 이유와 한 줄로 작성해야 하는 이유"}
-
-한정자 본문 안의 `self[i]`는 `unexpected operator '=='` 오류로 거부되지만,
-한정자가 없는 정제의 `self[0] == 1`과 한정자 안의 매개변수 `xs[i]`는 모두 파싱됩니다.
-현재 동작하는 두 가지 표기는 `(self)[i]`와 `self.get(i)`입니다. 또한 바인더 목록은 반드시 한 줄에 작성해야 합니다.
-`forall i in …,` 다음에 `j in …`을 다음 줄에 쓰면 거부됩니다.
-
-:::
-
-:::caution{title="TYPE 위치의 한정 정제는 아직 파싱되지 않습니다"}
-한정자 자체와 `where` 자체에는 문제가 없으나, 타입 위치에서 이 둘을 함께 쓰는 구문을 파서가 아직 받아들이지 못합니다.
-
-    type C is Int where value > 0;                        parses
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  parses
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf`는 이를 허용합니다. `value_where_clause = 'where', ['value'], refinement_expr`이고
-`refinement_expr = expression`이며 한정자 역시 표현식이기 때문입니다. 따라서 문법 명세와 본 문서는 일치하며,
-현재 파서만 이를 따라가지 못한 상태입니다.
-
-파서가 이를 지원하기 전까지는 아래 절에서 설명하는 것처럼 값을 생성하거나 소비하는 함수의
-`requires` / `ensures`에 한정 형식을 작성하십시오. 이 위치에서는 정상적으로 파싱되고 검사됩니다.
-:::
 
 ### `requires` / `ensures` 내부 {#in-requires-ensures}
 

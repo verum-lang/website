@@ -4,7 +4,7 @@ title: Tipe
 description: "Sistem tipe terpadu Verum — tipe primitif, rekaman, tipe jumlah, tupel, larik, irisan, fungsi, generik, tipe penyempurnaan, tipe dependen, dan tipe kapabilitas."
 locale: "id"
 canonicalId: "language/types"
-canonicalSha256: "9af4e77a116bc5c4"
+canonicalSha256: "03f174d7567ca1c3"
 slug: "/id/docs/language/types"
 ---
 
@@ -36,7 +36,7 @@ dan `Heap<T>` — alih-alih nama yang spesifik terhadap implementasi.
 | `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128` | bilangan bulat tak bertanda berukuran tetap |
 | `ISize`, `USize` | bilangan bulat berukuran penunjuk (pointer) platform |
 | `Float` / `Float64` | bilangan titik mengambang IEEE 754 64-bit kanonis |
-| `Float32` | bilangan titik mengambang IEEE 754 32-bit (lihat catatan Tingkat 0 di bawah) |
+| `Float32` | bilangan titik mengambang IEEE 754 32-bit |
 | `Char` | nilai skalar Unicode (4 bita, U+0000..U+10FFFF) |
 | `Text` | string UTF-8 (di `core.text`) |
 | `Byte` | alias untuk `UInt8` |
@@ -44,27 +44,21 @@ dan `Heap<T>` — alih-alih nama yang spesifik terhadap implementasi.
 | `!` / `Never` | never (tipe bawah tak berpenghuni) |
 | `unknown` | tipe atas (harus dipersempit sebelum digunakan) |
 
-:::warning{title="Float32 tidak menyempit pada Tingkat 0"}
-Dalam juru bahasa VBC Tingkat 0, nilai `Float32` membawa pola bit `f64`
-dan dikirimkan ke metode `Float`:
+:::note{title="Presisi IEEE 754 Float32"}
+`Float32` memberlakukan presisi dan representasi bit IEEE 754 32-bit sejati baik di juru bahasa Tingkat 0 maupun kode asli Tingkat 1:
 
 ```verum
-let a: Float32 = 1.0;
-print(f"{a.to_bits()}");        // 4607182418800017408 (pengodean f64; f32 adalah 1065353216)
+fn main() {
+    let a: Float32 = 1.0;
+    assert_eq(a.to_bits(), 1065353216_u32);
 
-let y: Float32 = 16777217.0;    // 2^24 + 1, tidak dapat direpresentasikan di f32
-print(f"{y}");                  // 16777217 (f32 sejati membulatkan ke 16777216)
+    let y: Float32 = 16777217.0;    // 2^24 + 1 dibulatkan ke genap terdekat pada f32
+    assert_eq(f"{y}", "16777216");
 
-let small: Float32 = 1e-40;     // subnormal sebagai f32
-print(f"{small.is_normal()}");  // true (dievaluasi pada rentang f64)
+    let small: Float32 = 1e-40;     // subnormal pada f32
+    assert(!small.is_normal());
+}
 ```
-
-Anotasi `Float32` diperiksa oleh sistem tipe, tetapi Tingkat 0
-mempertahankan penyimpanan waktu jalan 64-bit. Setiap metode `Float32` yang jawabannya
-bergantung pada lebar bit (`to_bits`, `from_bits`, `is_normal`,
-`is_subnormal`, dan batas pembulatan) dievaluasi pada presisi 64-bit
-di juru bahasa, sementara pemeriksaan yang invarian terhadap lebar (`is_finite`, `is_nan`)
-sepakat pada kedua lebar tersebut.
 :::
 
 ## Tipe kosong {#empty-type}

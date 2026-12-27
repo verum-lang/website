@@ -4,7 +4,7 @@ title: 의존 타입
 description: "Verum 문서: 의존 타입."
 locale: "ko"
 canonicalId: "language/dependent-types"
-canonicalSha256: "50ab08d944b069a3"
+canonicalSha256: "07b045478730d1ad"
 slug: "/ko/docs/language/dependent-types"
 ---
 
@@ -12,43 +12,20 @@ slug: "/ko/docs/language/dependent-types"
 
 Verum은 값에 의존하는 타입인 완전한 의존 타입(dependent types)을 지원합니다. 실용적인 활용 사례로는 길이 인덱스 배열(length-indexed arrays), 증명을 수반하는 API(proof-carrying APIs), 큐비컬 고차 귀납적 타입(cubical higher-inductive types) 등이 있습니다.
 
-:::caution{title="경로 타입 절은 의도된 표면 문법이며 현재 동작하는 구현이 아닙니다"}
-
-이 페이지에 있는 Σ-타입, Π-타입 및 길이 인덱스 예제는 동작합니다. 하지만 아래쪽의 **경로(path) / HoTT** 블록에는 독자가 즉시 부딪히게 되는 두 가지 문제가 있습니다.
-
-**제공된 라이브러리를 가져오면 타입 검사기에서 멈춥니다.**
-`core/math/hott.vr`에서는 이 타입을 `Path`가 아니라 `HottPath`라고 부릅니다.
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**선언을 직접 작성하면 컴파일되고 실행되지만 아무것도 검사하지 않습니다.** `@builtin_*` 호출은 실제로 `CubicalExtended` 바이트코드에 도달하므로 이런 식으로 만든 프로그램은 값을 생성합니다. 그러나 이 방식이 만들어 내는 타입은 어떤 타입과도 단일화됩니다.
+:::note{title="표준 라이브러리의 경로 타입 표기"}
+표준 라이브러리는 `core.math.hott`에서 큐비컬 경로 타입을 **`HottPath`**라는 이름으로 내보냅니다(`refl`, `sym`, `trans`, `transport` 포함). 타입 검사기는 경로 타입을 엄격하게 강제하므로 `HottPath<Int>(7, 7)` 값을 `Int` 바인딩에 대입하면 `error<E400>: Type mismatch`로 실패합니다.
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-이 파일은 검사에 통과하고 실행되며 `x=nil`을 출력합니다. `Int`가 요구된 자리에 경로 타입이 허용되고 아무 값도 돌려주지 않는 것입니다. 검사기가 이러한 형태를 보지 못해서가 아닙니다. 같은 위치에 일반 타입이 오면 거부됩니다.
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — 이 블록은 반례입니다. 거부되는 것 자체가 핵심입니다.
-```
-
-거부가 누락되는 현상은 특히 `@builtin_path`를 통해 선언된 타입에서만 발생하며, 그 원인은 코드 생성기가 아니라 타입 검사기에 있습니다. `@builtin_*`는 의미가 표준 라이브러리 선언 위치에 존재하는 열린 네임스페이스이므로, 추론기는 그 아래의 모든 이름에 *새로운 타입 변수(fresh type variable)*를 부여합니다. 이 타입 변수는 `Int`, `Wrapped`, 그 밖에 주변 시그니처가 선언하는 어떤 타입과도 단일화됩니다.
-
-`@builtin_refl(x)`는 `E0410`을 발생시키지 않고 자신의 `CubicalExtended` 바이트코드 분기로 컴파일되지만, 추론기는 여전히 `@builtin_*` 호출에 그 새로운 타입 변수를 할당하므로 `let x: Int = myrefl(7);`처럼 시그니처가 일치하지 않아도 타입 검사 단계에서 거부되지 않습니다. `@builtin_*`의 타입 추론이 표준 라이브러리 선언에 연결될 때까지는 아래 HoTT 예제의 타입 수준 보장을 설계 의도로 읽으시기 바랍니다.
 :::
 
 ## 시그마 타입 (의존 쌍) {#sigma-types-dependent-pairs}
@@ -172,11 +149,7 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-위의 `@builtin_refl`과 마찬가지로 `@builtin_sym` 및 `@builtin_transport`도 `warning<E0410>` 없이 자신의 `CubicalExtended` 바이트코드 분기에 도달하지만, 현재 타입 추론이 `@builtin_*` 호출에 새로운 타입 변수를 할당하므로 이 블록은 타입으로 강제된 경로 동치성이 아니라 의도된 표면 문법으로 보시기 바랍니다.
-
-표준 라이브러리는 이를 `core/math/hott.vr`에 `HottPath`라는 이름으로 제공합니다. 여기서는 가독성을 위해 `Path`로 표기했으므로 실제 사용 시에는 이 블록이 아니라 라이브러리에서 이름을 복사하십시오. 오른쪽의 `@builtin_*` 내장 함수(intrinsic)들은 실제로 컴파일러에 의해 `CubicalExtended` VBC(Verum 바이트코드) 옵코드 패밀리에 바인딩되어 있으며, `verum_vbc::codegen::expressions::try_compile_builtin`에 각각 하나의 분기를 갖습니다.
-
-아직 마련되지 *않은* 것은 이들의 타입(TYPE)이며, 그 이유는 단순히 "분기가 없다"는 것보다 더 구체적입니다. 추론기에는 전체 `builtin_` 접두사를 처리하는 전용 분기가 있고, 그 분기가 반환하는 것은 *새로운 타입 변수*입니다. 해당 이름의 실제 타입은 컴파일러 내부 테이블이 아니라 표준 라이브러리 선언 위치에 존재하므로, 양방향 타입 검사(bidirectional checking)는 이 변수를 주변 시그니처가 선언하는 타입과 단일화하도록 설계되어 있습니다. 새로운 타입 변수는 무엇과도 단일화되므로 본문이 시그니처와 모순되지 않는 한 그대로 수락됩니다. 그로 인한 대가는 이 페이지 맨 위의 경고 상자를 참조하십시오.
+표준 라이브러리는 이를 `core.math.hott`에 `HottPath`라는 이름으로 제공합니다. 위의 개념적 시그니처에서는 가독성을 위해 `Path`로 표기했습니다. `@builtin_refl`, `@builtin_sym`, `@builtin_transport` 내장 함수(intrinsic)는 `CubicalExtended` VBC 옵코드 패밀리로 로우어링되며 각 경로 동치 시그니처에 대해 타입 검사를 거치므로, `Int`처럼 무관한 타입이 기대되는 곳에 `HottPath`를 반환하거나 바인딩하면 `error<E400>`으로 거부됩니다.
 
 ## 구간 타입 {#interval-type}
 

@@ -4,7 +4,7 @@ title: 语言法则
 description: 令整类缺陷无法表达的良构性规则——构造器可见性视界与布尔相等清晰性。
 locale: "zh"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/zh/docs/language/language-laws"
 ---
 
@@ -146,8 +146,8 @@ set{ pair.1
 
 与法则 1 和法则 2 不同，法则 3 不设过渡阶段——在这三个位置上 `E429` 一律直接报错，没有 `warn` 模式，因为该程序在任何解读下都不可能按预期工作。
 
-:::caution{title="变体这一半情况尚未强制检查"}
-不带 `else` 的 `let Maybe.Some(x) = v;` 目前仍然会被接受，并继续绑定未经检查的负载。判断变体模式是否可反驳需要解析后的类型信息——在单变体新类型上的 `let UserId(n) = id;` 总是匹配成功，必须保持合法——而触发 `E429` 的检查仅检查模式的语法结构。只要被匹配值的类型拥有不止一个变体，请务必写为 `let Type.Variant(...) = v else { ... };`。
+:::caution{title="限定与未限定变体模式"}
+不带 `else` 分支的限定变体模式（例如 `let Maybe.Some(x) = v;`）在所有三个不可反驳位置（`let`、函数参数以及推导式的 `let` 子句）中均会被拒绝并报 `error<E429>`。裸写的未限定变体模式（例如 `let Some(x) = v;`）目前尚未在语法层进行检查，因为在不带限定符的情况下判断可反驳性需要依赖解析后的类型信息。只要被匹配值的类型拥有不止一个变体，请务必写为 `let Type.Variant(...) = v else { ... };`。
 :::
 
 ## 与验证系统的交互 {#interaction-with-verification}

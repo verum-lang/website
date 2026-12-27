@@ -4,7 +4,7 @@ title: "Kiểu dữ liệu"
 description: "Hệ thống kiểu thống nhất của Verum — kiểu nguyên thủy, bản ghi, kiểu tổng, bộ giá trị, mảng, lát cắt, hàm, kiểu tổng quát, kiểu tinh chỉnh, kiểu phụ thuộc và kiểu giới hạn quyền năng."
 locale: "vi"
 canonicalId: "language/types"
-canonicalSha256: "9af4e77a116bc5c4"
+canonicalSha256: "03f174d7567ca1c3"
 slug: "/vi/docs/language/types"
 ---
 
@@ -36,7 +36,7 @@ và `Heap<T>` — thay vì các tên gắn với chi tiết triển khai.
 | `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128` | số nguyên không dấu có kích thước cố định |
 | `ISize`, `USize` | số nguyên kích thước con trỏ theo nền tảng |
 | `Float` / `Float64` | số thực dấu phẩy động IEEE 754 64-bit chuẩn tắc |
-| `Float32` | số thực dấu phẩy động IEEE 754 32-bit (xem lưu ý Tầng 0 bên dưới) |
+| `Float32` | số thực dấu phẩy động IEEE 754 32-bit |
 | `Char` | giá trị vô hướng Unicode (4 byte, U+0000..U+10FFFF) |
 | `Text` | chuỗi UTF-8 (trong `core.text`) |
 | `Byte` | bí danh cho `UInt8` |
@@ -44,27 +44,21 @@ và `Heap<T>` — thay vì các tên gắn với chi tiết triển khai.
 | `!` / `Never` | không bao giờ (kiểu đáy không có phần tử cư ngụ) |
 | `unknown` | kiểu đỉnh (phải được thu hẹp trước khi sử dụng) |
 
-:::warning{title="Float32 không thu hẹp ở Tầng 0"}
-Trong trình thông dịch VBC (mã byte Verum) Tầng 0, một giá trị `Float32` mang mẫu bit `f64`
-và điều phối đến các phương thức của `Float`:
+:::note{title="Độ chính xác Float32 theo chuẩn IEEE 754"}
+`Float32` thực thi đúng độ chính xác IEEE 754 32-bit và cách biểu diễn bit trên cả trình thông dịch Tầng 0 lẫn mã gốc Tầng 1:
 
 ```verum
-let a: Float32 = 1.0;
-print(f"{a.to_bits()}");        // 4607182418800017408 (mã hóa f64; f32 là 1065353216)
+fn main() {
+    let a: Float32 = 1.0;
+    assert_eq(a.to_bits(), 1065353216_u32);
 
-let y: Float32 = 16777217.0;    // 2^24 + 1, không biểu diễn được ở f32
-print(f"{y}");                  // 16777217 (f32 thực sự làm tròn thành 16777216)
+    let y: Float32 = 16777217.0;    // 2^24 + 1 làm tròn tới số chẵn gần nhất ở f32
+    assert_eq(f"{y}", "16777216");
 
-let small: Float32 = 1e-40;     // số dưới chuẩn (subnormal) ở f32
-print(f"{small.is_normal()}");  // true (được ước lượng trong dải f64)
+    let small: Float32 = 1e-40;     // số dưới chuẩn (subnormal) ở f32
+    assert(!small.is_normal());
+}
 ```
-
-Chú thích `Float32` được hệ thống kiểu kiểm tra, nhưng Tầng 0
-vẫn giữ lưu trữ thời gian chạy 64-bit. Mọi phương thức của `Float32` mà kết quả
-phụ thuộc vào độ rộng bit (`to_bits`, `from_bits`, `is_normal`,
-`is_subnormal`, và các ranh giới làm tròn) đều được ước lượng ở độ chính xác 64-bit
-trong trình thông dịch, trong khi các phép kiểm tra bất biến theo độ rộng (`is_finite`, `is_nan`)
-cho kết quả đồng nhất ở cả hai độ rộng.
 :::
 
 ## Kiểu rỗng {#empty-type}

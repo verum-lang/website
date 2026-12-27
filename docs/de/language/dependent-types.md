@@ -4,7 +4,7 @@ title: Abhängige Typen
 description: "Verum-Dokumentation: Abhängige Typen."
 locale: "de"
 canonicalId: "language/dependent-types"
-canonicalSha256: "50ab08d944b069a3"
+canonicalSha256: "07b045478730d1ad"
 slug: "/de/docs/language/dependent-types"
 ---
 
@@ -12,42 +12,20 @@ slug: "/de/docs/language/dependent-types"
 
 Verum unterstützt vollständige abhängige Typen — Typen, die von Werten abhängen. Praktische Anwendungen umfassen längenindizierte Arrays, beweistragende APIs und kubische höhere induktive Typen.
 
-:::caution{title="Der Abschnitt zu Pfadtypen beschreibt die geplante Oberfläche, noch keine funktionierende"}
-
-Σ-Typen, Π-Typen und die längenindizierten Beispiele auf dieser Seite funktionieren. Der **Pfad- / HoTT**-Block weiter unten hat zwei Probleme, auf die man sofort stößt.
-
-**Das Einbinden der mitgelieferten Bibliothek scheitert am Typprüfer.** `core/math/hott.vr` nennt den Typ `HottPath`, nicht `Path`:
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**Schreibt man die Deklarationen selbst aus, kompiliert und läuft das Programm — prüft aber nichts.** Die `@builtin_*`-Aufrufe erreichen zwar echten `CubicalExtended`-Bytecode, sodass ein so gebautes Programm einen Wert erzeugt. Der erzeugte Typ unifiziert jedoch mit allem:
+:::note{title="Schreibweise der Standardbibliothek für Pfadtypen"}
+Die Standardbibliothek exportiert kubische Pfadtypen aus `core.math.hott` unter dem Namen **`HottPath`** (mit `refl`, `sym`, `trans` und `transport`). Der Typprüfer setzt Pfadtypen strikt durch — die Zuweisung eines Wertes vom Typ `HottPath<Int>(7, 7)` an eine `Int`-Bindung schlägt mit `error<E400>: Type mismatch` fehl:
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-Diese Datei besteht die Typprüfung, läuft und gibt `x=nil` aus — ein Pfadtyp wird dort akzeptiert, wo ein `Int` verlangt war, und liefert nichts. Es liegt nicht daran, dass der Typprüfer diese Form nicht erkennen könnte; ein gewöhnlicher Typ an derselben Stelle wird abgewiesen:
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — dieser Block ist ein Gegenbeispiel; genau die Zurückweisung ist der Punkt.
-```
-
-Die Zurückweisung bleibt speziell für einen Typ aus, der über `@builtin_path` deklariert wurde, und die Ursache liegt eher im Typprüfer als in der Codegenerierung. `@builtin_*` ist ein offener Namensraum, dessen Bedeutung am Deklarationsort in der Standardbibliothek lebt; daher weist die Inferenz jedem Namen darunter eine *frische Typvariable* zu — die mit `Int`, mit `Wrapped` und mit allem anderen unifiziert, was die umgebende Signatur gerade deklariert.
-
-Obwohl `@builtin_refl(x)` ohne Ausgabe von `E0410` in seinen `CubicalExtended`-Bytecode-Zweig kompiliert wird, weist die Inferenz `@builtin_*`-Aufrufen weiterhin diese frische Typvariable zu — sodass eine nicht passende Signatur wie `let x: Int = myrefl(7);` zur Typprüfungszeit nicht abgewiesen wird. Betrachten Sie die Typgarantien in den folgenden HoTT-Beispielen als Entwurfsabsicht, bis die Typisierung von `@builtin_*` an ihre Deklarationen in der Standardbibliothek angebunden ist.
 :::
 
 ## Sigma-Typen (abhängige Paare) {#sigma-types-dependent-pairs}
@@ -169,11 +147,13 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-Wie `@builtin_refl` oben erreichen `@builtin_sym` und `@builtin_transport` ihre `CubicalExtended`-Bytecode-Zweige ohne `warning<E0410>`, während die Typinferenz `@builtin_*`-Aufrufen derzeit eine frische Typvariable zuweist — betrachten Sie diesen Block daher als vorgesehene Oberfläche und nicht als typgeprüfte Pfadgleichheit.
-
-Die Standardbibliothek liefert diese in `core/math/hott.vr` unter dem Namen `HottPath` aus — hier der Lesbarkeit halber als `Path` geschrieben; übernehmen Sie die Namen also aus der Bibliothek und nicht aus diesem Block. Die `@builtin_*`-Intrinsics auf der rechten Seite sind vom Compiler tatsächlich an die VBC-Opcode-Familie `CubicalExtended` gebunden, jeweils ein Zweig in `verum_vbc::codegen::expressions::try_compile_builtin`.
-
-Was *noch nicht* vorhanden ist, ist ihr TYP — und der Grund ist spezifischer als „kein Zweig“. Die Inferenz hat einen eigenen Zweig für das gesamte `builtin_`-Präfix, und dieser Zweig gibt eine *frische Typvariable* zurück: Der echte Typ des Namens lebt am Deklarationsort in der Standardbibliothek, nicht in einer Tabelle im Compiler, sodass die bidirektionale Prüfung die Variable gegen den von der umgebenden Signatur deklarierten Typ unifizieren soll. Eine frische Variable unifiziert mit allem — genau deshalb wird die Signatur akzeptiert, ohne dass der Rumpf ihr jemals widerspricht. Siehe den Hinweis ganz oben auf dieser Seite zu den Konsequenzen.
+Die Standardbibliothek liefert diese in `core.math.hott` unter dem Namen
+`HottPath` aus — in den konzeptionellen Signaturen oben der Lesbarkeit halber
+als `Path` geschrieben. Die Intrinsics `@builtin_refl`, `@builtin_sym` und
+`@builtin_transport` werden in die VBC-Opcode-Familie `CubicalExtended`
+abgesenkt und gegen ihre Pfadgleichheits-Signaturen typgeprüft, sodass die
+Rückgabe oder Bindung eines `HottPath` an einer Stelle, an der ein
+unabhängiger Typ wie `Int` erwartet wird, mit `error<E400>` abgewiesen wird.
 
 ## Intervalltyp {#interval-type}
 

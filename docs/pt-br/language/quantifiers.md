@@ -4,7 +4,7 @@ title: Quantificadores
 description: "forall e exists — expressões quantificadas universalmente e existencialmente."
 locale: "pt-br"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/pt-br/docs/language/quantifiers"
 ---
 
@@ -104,46 +104,17 @@ Equivalente ao aninhamento explícito `forall i. forall j. ...`.
 
 ### Em refinamentos {#in-refinements}
 
-Quantificadores no refinamento de um campo restringem cada valor:
+Quantificadores em um refinamento `where` de um tipo restringem diretamente cada valor desse tipo, incluindo indexação `self[i]` e listas de vinculadores em múltiplas linhas:
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Por que os parênteses, e por que uma única linha"}
-
-`self[i]` dentro do corpo de um quantificador é rejeitado — `unexpected operator
-'=='` — enquanto `self[0] == 1` em um refinamento sem quantificador, e
-`xs[i]` para um parâmetro dentro de um, ambos são analisados sem erro. `(self)[i]` e
-`self.get(i)` são as duas grafias que funcionam hoje. Além disso, a lista de vinculadores precisa ficar em uma única
-linha: `forall i in …,` com `j in …` na linha seguinte é recusado.
-
-:::
-
-:::caution{title="Um refinamento quantificado em um TIPO ainda não passa no parser"}
-O quantificador funciona e o `where` funciona —
-é o par, em posição de tipo, que o parser não aceita:
-
-    type C is Int where value > 0;                        analisado sem erro
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  analisado sem erro
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` permite — `value_where_clause = 'where',
-['value'], refinement_expr` e `refinement_expr = expression`, e um
-quantificador é uma expressão. Portanto, a gramática e esta página concordam, e
-o parser é quem está desalinhado.
-
-Até que ele acompanhe, escreva a forma quantificada em `requires` /
-`ensures` nas funções que constroem ou consomem o valor — a
-seção abaixo — o que passa no parser e é verificado.
-:::
 
 ### Em `requires` / `ensures` {#in-requires-ensures}
 

@@ -4,7 +4,7 @@ title: Hukum Bahasa
 description: "Aturan keapikan bentuk (well-formedness) yang membuat seluruh kelas cacat tidak dapat diekspresikan — cakrawala visibilitas konstruktor dan kejelasan kesetaraan boolean."
 locale: "id"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/id/docs/language/language-laws"
 ---
 
@@ -218,12 +218,13 @@ Tidak seperti Hukum 1 dan 2, hukum ini tidak bertahap — `E429` adalah galat di
 ketiga posisi tersebut, tanpa mode warn, karena tidak ada pembacaan mana pun
 yang membuat program itu dimaksudkan untuk bekerja.
 
-:::caution{title="Setengah varian belum diberlakukan"}
-`let Maybe.Some(x) = v;` tanpa `else` masih diterima dan masih mengikat
-muatan yang belum diperiksa. Menentukan sifat dapat dibantah untuk suatu varian
-membutuhkan tipe yang telah diselesaikan — `let UserId(n) = id;` pada newtype
-bervarian tunggal selalu cocok dan harus tetap sah — sedangkan pemeriksaan
-sintaksis yang memunculkan `E429` hanya memeriksa sintaksis polanya. Selalu tulis
+:::caution{title="Pola varian berkualifikasi vs tanpa kualifikasi"}
+Pola varian berkualifikasi seperti `let Maybe.Some(x) = v;` tanpa cabang
+`else` ditolak dengan `error<E429>` di ketiga posisi yang tidak dapat dibantah
+(`let`, parameter fungsi, dan klausa `let` pada komprehensi).
+Pola varian polos tanpa kualifikasi seperti `let Some(x) = v;` belum
+diperiksa secara sintaksis karena menentukan sifat dapat dibantah tanpa
+pengualifikasi membutuhkan informasi tipe yang telah diselesaikan. Selalu tulis
 `let Type.Variant(...) = v else { ... };` kapan pun tipe yang diperiksa
 (*scrutinee*) memiliki lebih dari satu varian.
 :::

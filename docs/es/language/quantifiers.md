@@ -4,7 +4,7 @@ title: Cuantificadores
 description: "forall y exists: expresiones cuantificadas universal y existencialmente."
 locale: "es"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/es/docs/language/quantifiers"
 ---
 
@@ -104,47 +104,17 @@ Equivalente al anidamiento explícito `forall i. forall j. ...`.
 
 ### En refinamientos {#in-refinements}
 
-Los cuantificadores sobre el refinamiento de un campo restringen cada valor:
+Los cuantificadores en un refinamiento `where` de un tipo restringen directamente cada valor de ese tipo, incluyendo la indexación `self[i]` y las listas de enlaces multilínea:
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Por qué los paréntesis y por qué en una sola línea"}
-
-`self[i]` dentro del cuerpo de un cuantificador se rechaza —`unexpected operator
-'=='`—, mientras que `self[0] == 1` en un refinamiento sin cuantificador y
-`xs[i]` para un parámetro dentro de uno sí se analizan sintácticamente. `(self)[i]` y
-`self.get(i)` son las dos grafías que funcionan hoy. Además, la lista de enlaces
-debe permanecer en una sola línea: `forall i in …,` con `j in …` en la siguiente
-se rechaza.
-
-:::
-
-:::caution{title="Un refinamiento cuantificado sobre un TIPO aún no se analiza sintácticamente"}
-El cuantificador es válido y el `where` es válido —
-es la combinación, en posición de tipo, lo que el analizador sintáctico aún no acepta:
-
-    type C is Int where value > 0;                        se analiza
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  se analiza
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` lo permite —`value_where_clause = 'where',
-['value'], refinement_expr` y `refinement_expr = expression`, y un
-cuantificador es una expresión—. Así que la gramática y esta página coinciden, y
-es el analizador sintáctico el que va rezagado.
-
-Hasta que se ponga al día, escriba la forma cuantificada en `requires` /
-`ensures` en las funciones que construyen o consumen el valor —la
-sección siguiente—, que sí se analiza sintácticamente y se comprueba.
-:::
 
 ### En `requires` / `ensures` {#in-requires-ensures}
 

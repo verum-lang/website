@@ -4,7 +4,7 @@ title: Кванторы
 description: "forall и exists — выражения с кванторами всеобщности и существования."
 locale: "ru"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/ru/docs/language/quantifiers"
 ---
 
@@ -104,47 +104,17 @@ forall i in 0..n, j in 0..i. a[i] >= a[j]    // отсортированный �
 
 ### В типах-уточнениях {#in-refinements}
 
-Кванторы в уточнении поля ограничивают каждое значение:
+Кванторы в уточнении `where` для типа ограничивают каждое значение этого типа напрямую, включая индексирование `self[i]` и многострочные списки связываний:
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Зачем круглые скобки и почему в одну строку"}
-
-Запись `self[i]` внутри тела квантора отклоняется — `unexpected operator '=='` —
-в то время как `self[0] == 1` в уточнении без квантора и `xs[i]` для параметра
-внутри квантора успешно разбираются. На данный момент работают два варианта:
-`(self)[i]` и `self.get(i)`. Кроме того, список связываний должен оставаться
-на одной строке: запись `forall i in …,` с переносом `j in …` на следующую
-строку отклоняется.
-
-:::
-
-:::caution{title="Квантифицированное уточнение на ТИПЕ пока не разбирается парсером"}
-Сам квантор корректен и само `where` корректно —
-парсер пока не принимает именно их сочетание в позиции типа:
-
-    type C is Int where value > 0;                        разбирается
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  разбирается
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` допускает такую запись — `value_where_clause = 'where',
-['value'], refinement_expr` и `refinement_expr = expression`, а квантор
-является выражением. Таким образом, грамматика и эта страница согласованы,
-отстаёт только парсер.
-
-Пока парсер не будет обновлён, записывайте квантифицированную форму в
-`requires` / `ensures` функций, которые конструируют или принимают значение
-(см. раздел ниже) — эта форма разбирается и проверяется.
-:::
 
 ### В `requires` / `ensures` {#in-requires-ensures}
 

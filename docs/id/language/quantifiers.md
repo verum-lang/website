@@ -4,7 +4,7 @@ title: Kuantor
 description: "forall dan exists — ekspresi berkuantor universal dan eksistensial."
 locale: "id"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/id/docs/language/quantifiers"
 ---
 
@@ -103,47 +103,17 @@ Setara dengan persarangan eksplisit `forall i. forall j. ...`.
 
 ### Dalam penyempurnaan {#in-refinements}
 
-Kuantor pada penyempurnaan suatu bidang membatasi setiap nilai:
+Kuantor dalam penyempurnaan `where` pada sebuah tipe membatasi setiap nilai dari tipe tersebut secara langsung, termasuk pengindeksan `self[i]` dan daftar pengikat multi-baris:
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Mengapa menggunakan tanda kurung, dan mengapa satu baris"}
-
-`self[i]` di dalam badan kuantor ditolak — `unexpected operator '=='` —
-sementara `self[0] == 1` dalam penyempurnaan tanpa kuantor, dan `xs[i]`
-untuk sebuah parameter di dalamnya, keduanya dapat diurai. `(self)[i]`
-dan `self.get(i)` adalah dua cara penulisan yang berfungsi saat ini. Dan
-daftar pengikat harus tetap dalam satu baris: `forall i in …,` dengan
-`j in …` di baris berikutnya ditolak.
-
-:::
-
-:::caution{title="Penyempurnaan berkuantor pada TIPE belum dapat diurai"}
-Kuantornya baik-baik saja dan `where`-nya juga baik-baik saja —
-pasangan keduanya, pada posisi tipe, yang belum diterima oleh pengurai:
-
-    type C is Int where value > 0;                        parses
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  parses
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` mengizinkannya — `value_where_clause = 'where',
-['value'], refinement_expr` dan `refinement_expr = expression`, serta
-kuantor adalah sebuah ekspresi. Jadi tata bahasa dan halaman ini sepakat,
-dan pengurainya yang tertinggal.
-
-Sampai pengurai mengejarnya, tuliskan bentuk berkuantor di dalam
-`requires` / `ensures` pada fungsi yang membangun atau mengonsumsi nilai
-tersebut — bagian di bawah ini — yang memang dapat diurai dan diperiksa.
-:::
 
 ### Dalam `requires` / `ensures` {#in-requires-ensures}
 

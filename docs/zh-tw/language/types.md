@@ -4,7 +4,7 @@ title: 型別
 description: "Verum 的統一型別系統 — 基本型別、記錄型別、和型別、元組、陣列、切片、函式、泛型、精化型別、相依型別與權能型別。"
 locale: "zh-tw"
 canonicalId: "language/types"
-canonicalSha256: "9af4e77a116bc5c4"
+canonicalSha256: "03f174d7567ca1c3"
 slug: "/zh-tw/docs/language/types"
 ---
 
@@ -32,7 +32,7 @@ type Show is protocol { fn show(&self) -> Text; };        // 協定
 | `UInt8`、`UInt16`、`UInt32`、`UInt64`、`UInt128` | 指定位元寬度的無號整數 |
 | `ISize`、`USize` | 平台指標寬度整數 |
 | `Float` / `Float64` | 標準 64 位元 IEEE 754 浮點數 |
-| `Float32` | 32 位元 IEEE 754 浮點數（請參閱下方 Tier 0 說明） |
+| `Float32` | 32 位元 IEEE 754 浮點數 |
 | `Char` | Unicode 純量值（4 位元組，U+0000..U+10FFFF） |
 | `Text` | UTF-8 字串（位於 `core.text`） |
 | `Byte` | `UInt8` 的別名 |
@@ -40,21 +40,21 @@ type Show is protocol { fn show(&self) -> Text; };        // 協定
 | `!` / `Never` | never 型別（無任何值的底層型別） |
 | `unknown` | 頂層型別（使用前必須先進行型別縮窄） |
 
-:::warning{title="Float32 在 Tier 0 不會縮窄"}
-在 Tier 0 VBC（Verum 位元組碼）解譯器中，`Float32` 值會攜帶 `f64` 位元組態，並分派至 `Float` 方法：
+:::note{title="IEEE 754 Float32 精度"}
+`Float32` 在 Tier 0 解譯器與 Tier 1 原生程式碼中皆強制執行真正的 32 位元 IEEE 754 精度與位元表示法：
 
 ```verum
-let a: Float32 = 1.0;
-print(f"{a.to_bits()}");        // 4607182418800017408 (f64 編碼；f32 為 1065353216)
+fn main() {
+    let a: Float32 = 1.0;
+    assert_eq(a.to_bits(), 1065353216_u32);
 
-let y: Float32 = 16777217.0;    // 2^24 + 1，無法以 f32 精確表示
-print(f"{y}");                  // 16777217 (真正的 f32 會捨入為 16777216)
+    let y: Float32 = 16777217.0;    // 2^24 + 1 在 f32 中會捨入至最接近的偶數
+    assert_eq(f"{y}", "16777216");
 
-let small: Float32 = 1e-40;     // 在 f32 中為次正規數（subnormal）
-print(f"{small.is_normal()}");  // true (以 f64 範圍求值)
+    let small: Float32 = 1e-40;     // 在 f32 中為次正規數
+    assert(!small.is_normal());
+}
 ```
-
-型別系統會檢查 `Float32` 標註，但 Tier 0 在執行期仍保留 64 位元儲存空間。凡是結果取決於位元寬度的 `Float32` 方法（`to_bits`、`from_bits`、`is_normal`、`is_subnormal` 與捨入邊界），在解譯器中皆以 64 位元精度求值；而與寬度無關的檢查（`is_finite`、`is_nan`）在兩種寬度下的結果一致。
 :::
 
 ## 空型別 {#empty-type}

@@ -4,7 +4,7 @@ title: Typy zależne
 description: "Dokumentacja języka Verum: Typy zależne."
 locale: "pl"
 canonicalId: "language/dependent-types"
-canonicalSha256: "50ab08d944b069a3"
+canonicalSha256: "07b045478730d1ad"
 slug: "/pl/docs/language/dependent-types"
 ---
 
@@ -14,62 +14,20 @@ Verum obsługuje pełne typy zależne — typy, które zależą od wartości.
 Praktyczne zastosowania obejmują tablice indeksowane długością, interfejsy API
 przenoszące dowody oraz kubiczne typy wyżej indukcyjne.
 
-:::caution{title="Sekcja o typach ścieżek opisuje zamierzoną składnię, a nie działającą jeszcze funkcjonalność"}
-
-Typy Σ, typy Π oraz przykłady indeksowane długością na tej stronie działają.
-Znajdujący się niżej blok dotyczący **ścieżek / HoTT** ma dwa problemy,
-na które czytelnik natrafia natychmiast.
-
-**Import z dostarczonej biblioteki zatrzymuje się na etapie sprawdzania typów.**
-`core/math/hott.vr` nazywa ten typ `HottPath`, a nie `Path`:
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**Samodzielne napisanie deklaracji kompiluje się i uruchamia — ale niczego nie
-sprawdza.** Wywołania `@builtin_*` faktycznie docierają do prawdziwego kodu bajtowego
-`CubicalExtended`, więc tak zbudowany program wytwarza wartość. Typ, który
-produkuje, unifikuje się jednak z dowolnym innym typem:
+:::note{title="Pisownia typów ścieżek w bibliotece standardowej"}
+Biblioteka standardowa eksportuje kubiczne typy ścieżek z modułu `core.math.hott` pod nazwą **`HottPath`** (wraz z `refl`, `sym`, `trans` oraz `transport`). System sprawdzania typów rygorystycznie egzekwuje typy ścieżek — przypisanie wartości `HottPath<Int>(7, 7)` do wiązania typu `Int` kończy się błędem `error<E400>: Type mismatch`:
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-Ten plik przechodzi sprawdzanie typów bez błędów, uruchamia się i wypisuje
-`x=nil` — typ ścieżki zaakceptowany tam, gdzie wymagano `Int`, i niedostarczający
-niczego. Nie wynika to z faktu, że kontroler typów nie widzi takiego kształtu;
-zwykły typ w tej samej pozycji zostaje odrzucony:
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — ten blok to kontrprzykład; odrzucenie JEST tu celem.
-```
-
-Odrzucenie zanika konkretnie dla typu zadeklarowanego przez `@builtin_path`,
-a przyczyna leży w mechanizmie sprawdzania typów, a nie w generowaniu kodu.
-`@builtin_*` to otwarta przestrzeń nazw, której znaczenie znajduje się w miejscu
-deklaracji w bibliotece standardowej, więc wnioskowanie przypisuje każdej nazwie
-w jej obrębie *świeżą zmienną typową* — która unifikuje się z `Int`, z `Wrapped`,
-z czymkolwiek, co zadeklaruje otaczająca sygnatura.
-
-Chociaż `@builtin_refl(x)` kompiluje się do swojej gałęzi kodu bajtowego
-`CubicalExtended` bez emitowania `E0410`, wnioskowanie nadal przypisuje
-wywołaniom `@builtin_*` tę świeżą zmienną typową — dlatego niezgodna
-sygnatura taka jak `let x: Int = myrefl(7);` nie jest odrzucana na etapie
-sprawdzania typów. Traktuj gwarancje na poziomie typów w poniższych
-przykładach HoTT jako zamysł projektowy, dopóki typowanie `@builtin_*` nie
-zostanie powiązane z ich deklaracjami w bibliotece standardowej.
 :::
 
 ## Typy sigma (pary zależne) {#sigma-types-dependent-pairs}
@@ -220,26 +178,14 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-Podobnie jak `@builtin_refl` powyżej, `@builtin_sym` oraz `@builtin_transport`
-docierają do swoich gałęzi kodu bajtowego `CubicalExtended` bez `warning<E0410>`,
-podczas gdy wnioskowanie typów przypisuje obecnie wywołaniom `@builtin_*` świeżą
-zmienną typową — traktuj więc ten blok jako zamierzoną składnię powierzchniową,
-a nie równość ścieżek wymuszaną przez system typów.
-
-Biblioteka standardowa dostarcza je w `core/math/hott.vr` pod nazwą `HottPath` —
-zapisaną tu jako `Path` dla czytelności, dlatego kopiuj nazwy z biblioteki,
-a nie z tego bloku. Operacje wbudowane `@builtin_*` po prawej stronie są naprawdę
-powiązane przez kompilator z rodziną kodów operacji VBC `CubicalExtended`, po jednej
-gałęzi na każdą w `verum_vbc::codegen::expressions::try_compile_builtin`.
-
-To, czego *jeszcze* brakuje, to ich TYP — a przyczyna jest bardziej konkretna niż
-„brak gałęzi”. Wnioskowanie ma dedykowaną gałąź dla całego prefiksu `builtin_` i
-zwraca z niej *świeżą zmienną typową*: prawdziwy typ nazwy mieszka w miejscu jej
-deklaracji w bibliotece standardowej, a nie w tabeli wewnątrz kompilatora, więc
-dwukierunkowe sprawdzanie typów ma zunifikować tę zmienną z typem zadeklarowanym
-przez otaczającą sygnaturę. Świeża zmienna unifikuje się z dowolnym typem, dlatego
-sygnatura jest akceptowana, mimo że ciało nigdy jej nie przeczy — zobacz ramkę na
-górze tej strony, aby dowiedzieć się, jakie to niesie konsekwencje.
+Biblioteka standardowa dostarcza je w `core.math.hott` pod nazwą
+`HottPath` — zapisaną jako `Path` w powyższych koncepcyjnych sygnaturach
+dla czytelności. Operacje wbudowane `@builtin_refl`, `@builtin_sym` oraz
+`@builtin_transport` są obniżane do rodziny kodów operacji VBC
+`CubicalExtended` i sprawdzane przez system typów pod kątem ich sygnatur
+równości ścieżek, więc zwrócenie lub związanie wartości `HottPath` tam,
+gdzie oczekiwany jest niepowiązany typ, taki jak `Int`, zostaje odrzucone
+z błędem `error<E400>`.
 
 ## Typ przedziału {#interval-type}
 

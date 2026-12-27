@@ -4,7 +4,7 @@ title: Bağımlı Türler
 description: "Verum belgeleri: Bağımlı Türler."
 locale: "tr"
 canonicalId: "language/dependent-types"
-canonicalSha256: "50ab08d944b069a3"
+canonicalSha256: "07b045478730d1ad"
 slug: "/tr/docs/language/dependent-types"
 ---
 
@@ -14,61 +14,20 @@ Verum tam bağımlı türleri — değerlere bağlı olan türleri — destekler
 Pratik uygulamalar arasında uzunluk dizinli diziler, kanıt taşıyan
 API'ler ve kübik yüksek indüktif türler yer alır.
 
-:::caution{title="Yol türü bölümü amaçlanan yüzeydir, çalışan bir yüzey değildir"}
-
-Σ-türleri, Π-türleri ve bu sayfadaki uzunluk dizinli örnekler
-çalışmaktadır. Daha aşağıda yer alan **yol / HoTT** bloğunda ise
-okurun hemen karşılaşacağı iki sorun vardır.
-
-**Dağıtılan kütüphaneyi içe aktarmak tür denetleyicisinde durur.**
-`core/math/hott.vr`, türü `Path` değil `HottPath` olarak adlandırır:
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**Bildirimleri kendiniz yazmak derlenir ve çalışır — ancak hiçbir şeyi
-denetlemez.** `@builtin_*` çağrıları gerçekten de gerçek
-`CubicalExtended` bayt koduna ulaşır; dolayısıyla bu şekilde oluşturulan
-bir program bir değer üretir. Ancak ürettiği tür her şeyle birleşir:
+:::note{title="Yol türleri için standart kütüphane yazımı"}
+Standart kütüphane, kübik yol türlerini `core.math.hott` içinden **`HottPath`** adıyla (`refl`, `sym`, `trans` ve `transport` ile birlikte) dışa aktarır. Tür denetleyicisi yol türlerini sıkı biçimde uygular — bir `HottPath<Int>(7, 7)` değerini bir `Int` bağlamasına atamak `error<E400>: Type mismatch` hatasıyla başarısız olur:
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-Bu dosya temiz denetlenir, çalışır ve `x=nil` yazdırır — bir `Int`
-beklenen yerde kabul edilen ve hiçbir şey teslim etmeyen bir yol türü.
-Sorun denetleyicinin bu biçimi görememesi değildir; aynı konumdaki
-sıradan bir tür reddedilir:
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — bu blok bir karşı örnektir; asıl nokta reddedilmesidir.
-```
-
-Reddetme özellikle `@builtin_path` aracılığıyla bildirilen bir tür için
-kayıptır ve bunun nedeni kod üretiminde (codegen) değil tür
-denetleyicisindedir. `@builtin_*`, anlamı stdlib bildirim konumunda
-yaşayan açık bir ad alanıdır; bu yüzden çıkarım, onun altındaki herhangi
-bir ada *taze bir tür değişkeni* verir — bu da `Int` ile, `Wrapped` ile,
-çevreleyen imzanın bildirdiği herhangi bir şeyle birleşir.
-
-`@builtin_refl(x)` herhangi bir `E0410` yayınlamadan `CubicalExtended` bayt kodu
-koluna derlense de, çıkarım hâlâ `@builtin_*` çağrılarına o taze tür
-değişkenini atamaktadır — bu nedenle `let x: Int = myrefl(7);` gibi
-uyuşmayan bir imza tür denetimi sırasında reddedilmez. Aşağıdaki HoTT
-örneklerindeki tür düzeyi güvencelerini, `@builtin_*` türlemesi standart
-kütüphane bildirimlerine bağlanana kadar tasarım amacı olarak okuyun.
 :::
 
 ## Sigma türleri (bağımlı çiftler) {#sigma-types-dependent-pairs}
@@ -223,28 +182,13 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-Yukarıdaki `@builtin_refl` gibi, `@builtin_sym` ve `@builtin_transport` da
-`warning<E0410>` olmadan `CubicalExtended` bayt kodu kollarına ulaşır;
-ancak tür çıkarımı şu anda `@builtin_*` çağrılarına taze bir tür değişkeni
-atamaktadır — bu nedenle bu bloğu tür tarafından zorlanan yol eşitliği
-yerine amaçlanan yüzey olarak değerlendirin.
-
-Stdlib bunları `core/math/hott.vr` içinde `HottPath` adıyla sunar —
-burada okunabilirlik açısından `Path` olarak yazılmıştır; bu nedenle
-adları bu bloktan değil kütüphaneden kopyalayın. Sağ taraftaki
-`@builtin_*` içsel işlevleri gerçekten de derleyici tarafından
-`verum_vbc::codegen::expressions::try_compile_builtin` içinde her biri
-birer kolla `CubicalExtended` VBC işlem kodu ailesine bağlanmıştır.
-
-Henüz yerinde *olmayan* şey ise bunların TÜRÜdür — ve bunun nedeni "kol
-yok"tan daha spesifiktir. Çıkarım tüm `builtin_` ön eki için özel bir
-kola sahiptir ve bu kolun döndürdüğü şey *taze bir tür değişkeni*dir:
-adın gerçek türü derleyici içindeki bir tabloda değil stdlib bildirim
-konumunda yaşar; bu yüzden iki yönlü denetimin değişkeni çevreleyen
-imzanın bildirdiği türle birleştirmesi amaçlanmıştır. Taze bir değişken
-her şeyle birleşir; bu da gövde hiçbir zaman onunla çelişmeden imzanın
-tam olarak neden kabul edildiğini açıklar — bunun size neye mal olduğunu
-görmek için bu sayfanın en üstündeki kutuya bakın.
+Standart kütüphane bunları `core.math.hott` içinde `HottPath` adıyla
+sunar — yukarıdaki kavramsal imzalarda okunabilirlik için `Path` olarak
+yazılmıştır. `@builtin_refl`, `@builtin_sym` ve `@builtin_transport`
+içsel işlevleri `CubicalExtended` VBC işlem kodu ailesine indirgenir ve
+yol-eşitliği imzalarına göre tür denetiminden geçer; bu nedenle `Int`
+gibi ilgisiz bir türün beklendiği yerde bir `HottPath` döndürmek veya
+bağlamak `error<E400>` ile reddedilir.
 
 ## Aralık türü {#interval-type}
 

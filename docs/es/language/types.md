@@ -4,7 +4,7 @@ title: Tipos
 description: Sistema de tipos unificado de Verum — primitivos, registros, tipos suma, tuplas, arreglos, slices, funciones, genéricos, refinamientos, tipos dependientes y tipos con capacidades.
 locale: "es"
 canonicalId: "language/types"
-canonicalSha256: "9af4e77a116bc5c4"
+canonicalSha256: "03f174d7567ca1c3"
 slug: "/es/docs/language/types"
 ---
 
@@ -36,7 +36,7 @@ y `Heap<T>` — en lugar de nombres ligados a la implementación.
 | `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128` | enteros sin signo de tamaño fijo |
 | `ISize`, `USize` | enteros del tamaño de puntero de la plataforma |
 | `Float` / `Float64` | punto flotante IEEE 754 canónico de 64 bits |
-| `Float32` | punto flotante IEEE 754 de 32 bits (véase la nota sobre el Nivel 0 más abajo) |
+| `Float32` | punto flotante IEEE 754 de 32 bits |
 | `Char` | valor escalar Unicode (4 bytes, U+0000..U+10FFFF) |
 | `Text` | cadena UTF-8 (en `core.text`) |
 | `Byte` | alias de `UInt8` |
@@ -44,27 +44,21 @@ y `Heap<T>` — en lugar de nombres ligados a la implementación.
 | `!` / `Never` | never (tipo inferior deshabitado) |
 | `unknown` | tipo superior (debe acotarse antes de su uso) |
 
-:::warning{title="Float32 no reduce su ancho en el Nivel 0"}
-En el intérprete VBC (Verum Bytecode) de Nivel 0, un valor `Float32` conserva un patrón
-de bits `f64` y despacha a los métodos de `Float`:
+:::note{title="Precisión IEEE 754 de Float32"}
+`Float32` aplica verdadera precisión IEEE 754 de 32 bits y representaciones de bits tanto en el intérprete de Nivel 0 como en el código nativo de Nivel 1:
 
 ```verum
-let a: Float32 = 1.0;
-print(f"{a.to_bits()}");        // 4607182418800017408 (codificación f64; en f32 es 1065353216)
+fn main() {
+    let a: Float32 = 1.0;
+    assert_eq(a.to_bits(), 1065353216_u32);
 
-let y: Float32 = 16777217.0;    // 2^24 + 1, no representable en f32
-print(f"{y}");                  // 16777217 (el f32 real redondea a 16777216)
+    let y: Float32 = 16777217.0;    // 2^24 + 1 redondea al par más cercano en f32
+    assert_eq(f"{y}", "16777216");
 
-let small: Float32 = 1e-40;     // subnormal como f32
-print(f"{small.is_normal()}");  // true (evaluado en el rango f64)
+    let small: Float32 = 1e-40;     // subnormal en f32
+    assert(!small.is_normal());
+}
 ```
-
-El sistema de tipos verifica la anotación `Float32`, pero el Nivel 0
-mantiene almacenamiento en tiempo de ejecución de 64 bits. Todo método de `Float32` cuya respuesta
-dependa del ancho de bits (`to_bits`, `from_bits`, `is_normal`,
-`is_subnormal` y límites de redondeo) se evalúa con precisión de 64 bits
-en el intérprete, mientras que las comprobaciones independientes del ancho (`is_finite`, `is_nan`)
-coinciden en ambos anchos.
 :::
 
 ## Tipo vacío {#empty-type}

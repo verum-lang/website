@@ -4,7 +4,7 @@ title: 量词
 description: "forall 与 exists —— 全称量化表达式与存在量化表达式。"
 locale: "zh"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/zh/docs/language/quantifiers"
 ---
 
@@ -104,45 +104,17 @@ forall i in 0..n, j in 0..i. a[i] >= a[j]    // 有序数组
 
 ### 在精化类型中 {#in-refinements}
 
-字段精化中的量词会约束每一个值：
+类型 `where` 精化中的量词会直接约束该类型的每一个值，支持索引 `self[i]` 以及多行绑定列表：
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="为何需要括号，以及为何必须写在一行"}
-
-量词体内部的 `self[i]` 会被拒绝——报错 `unexpected operator
-'=='`——而不含定量词的精化中的 `self[0] == 1`，以及量词内部
-参数的 `xs[i]` 均可正常解析。`(self)[i]` 与
-`self.get(i)` 是目前可行的两种写法。此外，绑定列表必须保持在
-同一行：若将 `forall i in …,` 与 `j in …` 分行书写，会被拒绝。
-
-:::
-
-:::caution{title="类型位置上的量化精化目前尚无法解析"}
-量词本身没问题，`where` 也没问题——
-只是两者组合出现在类型位置时，解析器尚不支持：
-
-    type C is Int where value > 0;                        可解析
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  可解析
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` 允许这种写法——`value_where_clause = 'where',
-['value'], refinement_expr` 且 `refinement_expr = expression`，而
-量词正是表达式。因此文法与本页描述是一致的，
-只是解析器尚未跟进。
-
-在解析器补齐之前，请将量化形式写在构造或消费该值的函数上的
-`requires` / `ensures` 中——如下一节所示，那里可以正常解析并接受检查。
-:::
 
 ### 在 `requires` / `ensures` 中 {#in-requires-ensures}
 

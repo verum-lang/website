@@ -4,7 +4,7 @@ title: Quantificateurs
 description: "forall et exists — expressions quantifiées universellement et existentiellement."
 locale: "fr"
 canonicalId: "language/quantifiers"
-canonicalSha256: "7e7194128ff50d6a"
+canonicalSha256: "80f80db93a2fe696"
 slug: "/fr/docs/language/quantifiers"
 ---
 
@@ -104,46 +104,17 @@ forall i in 0..n, j in 0..i. a[i] >= a[j]    // tableau trié
 
 ### Dans les raffinements {#in-refinements}
 
-Les quantificateurs sur le raffinement d'un champ contraignent chaque valeur :
+Les quantificateurs dans le raffinement `where` d'un type contraignent directement chaque valeur de ce type, y compris l'indexation `self[i]` et les listes de lieurs sur plusieurs lignes :
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Pourquoi ces parenthèses, et pourquoi sur une seule ligne"}
-
-`self[i]` à l'intérieur du corps d'un quantificateur est rejeté — `unexpected operator
-'=='` — tandis que `self[0] == 1` dans un raffinement sans quantificateur, et
-`xs[i]` pour un paramètre à l'intérieur d'un quantificateur, sont tous deux analysés. `(self)[i]` et
-`self.get(i)` sont les deux syntaxes qui fonctionnent aujourd'hui. De plus, la liste de lieurs doit rester sur une
-seule ligne : `forall i in …,` avec `j in …` sur la ligne suivante est refusé.
-
-:::
-
-:::caution{title="Un raffinement quantifié sur un TYPE n'est pas encore analysé syntaxiquement"}
-Le quantificateur fonctionne et le `where` fonctionne —
-c'est la combinaison des deux, en position de type, que l'analyseur syntaxique n'accepte pas encore :
-
-    type C is Int where value > 0;                        analysé
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  analysé
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` l'autorise — `value_where_clause = 'where',
-['value'], refinement_expr` et `refinement_expr = expression`, et un
-quantificateur est une expression. La grammaire et cette page sont donc d'accord, et
-c'est l'analyseur syntaxique qui accuse un retard.
-
-En attendant qu'il rattrape ce retard, écrivez la forme quantifiée dans `requires` /
-`ensures` sur les fonctions qui construisent ou consomment la valeur — la
-section ci-dessous — ce qui est bien analysé et vérifié.
-:::
 
 ### Dans `requires` / `ensures` {#in-requires-ensures}
 

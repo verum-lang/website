@@ -4,7 +4,7 @@ title: Kiểu phụ thuộc
 description: "Tài liệu Verum: Kiểu phụ thuộc."
 locale: "vi"
 canonicalId: "language/dependent-types"
-canonicalSha256: "50ab08d944b069a3"
+canonicalSha256: "07b045478730d1ad"
 slug: "/vi/docs/language/dependent-types"
 ---
 
@@ -14,53 +14,20 @@ Verum hỗ trợ kiểu phụ thuộc đầy đủ — những kiểu dữ liệ
 Các ứng dụng thực tế bao gồm mảng được đánh chỉ số theo độ dài, API mang theo chứng minh,
 và các kiểu quy nạp bậc cao lập phương (cubical higher-inductive types).
 
-:::caution{title="Phần kiểu đường đi (path-type) là bề mặt dự kiến, chưa phải bề mặt hoạt động hoàn chỉnh"}
-
-Các kiểu Σ, kiểu Π và những ví dụ đánh chỉ số độ dài
-trên trang này đều hoạt động. Khối **đường đi / HoTT** ở phần dưới gặp hai
-vấn đề mà người đọc sẽ vấp phải ngay lập tức.
-
-**Đưa thư viện đi kèm vào sẽ dừng lại ở bộ kiểm tra kiểu.**
-`core/math/hott.vr` gọi kiểu này là `HottPath`, chứ không phải `Path`:
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**Tự viết lại các khai báo đó thì biên dịch và chạy được — nhưng lại không kiểm tra gì cả.** Các lời gọi `@builtin_*` thực sự đi tới mã byte `CubicalExtended` thật, vì vậy một chương trình xây dựng theo cách này có tạo ra giá trị. Tuy nhiên, kiểu mà nó tạo ra lại hợp nhất với mọi thứ:
+:::note{title="Cách đặt tên trong thư viện chuẩn cho kiểu đường đi"}
+Thư viện chuẩn xuất các kiểu đường đi lập phương từ `core.math.hott` dưới tên **`HottPath`** (cùng với `refl`, `sym`, `trans`, và `transport`). Bộ kiểm tra kiểu thực thi nghiêm ngặt các kiểu đường đi — việc gán một giá trị `HottPath<Int>(7, 7)` cho một ràng buộc `Int` sẽ thất bại với `error<E400>: Type mismatch`:
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-Tệp đó kiểm tra kiểu sạch sẽ, chạy được và in ra `x=nil` — một kiểu đường đi được chấp nhận
-ở nơi đòi hỏi `Int`, và không trả về gì cả. Không phải là bộ kiểm tra
-không nhìn thấy hình thái này; một kiểu thông thường ở cùng vị trí đó sẽ bị
-từ chối:
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — this block is a counter-example; the refusal IS the point.
-```
-
-Việc từ chối bị mất riêng đối với một kiểu được khai báo thông qua
-`@builtin_path`, và nguyên nhân nằm ở bộ kiểm tra kiểu chứ không phải ở
-khâu sinh mã. `@builtin_*` là một không gian tên mở mà ý nghĩa của nó nằm tại
-vị trí khai báo trong thư viện chuẩn, nên bước suy luận cấp cho mọi tên nằm dưới nó một *biến
-kiểu mới* — và biến kiểu này hợp nhất với `Int`, với `Wrapped`, với bất kỳ thứ gì
-mà chữ ký bao quanh vô tình khai báo.
-
-Mặc dù `@builtin_refl(x)` biên dịch thành nhánh mã byte `CubicalExtended` mà không phát ra `E0410`, bước suy luận vẫn gán cho các lời gọi `@builtin_*` biến kiểu mới đó — vì vậy một chữ ký không khớp như `let x: Int = myrefl(7);` không bị từ chối ở thời điểm kiểm tra kiểu. Hãy xem các bảo đảm ở mức kiểu trong các ví dụ HoTT dưới đây là ý định thiết kế cho đến khi việc định kiểu `@builtin_*` được nối kết với các khai báo trong thư viện chuẩn của chúng.
 :::
 
 ## Kiểu Sigma (cặp phụ thuộc) {#sigma-types-dependent-pairs}
@@ -212,27 +179,12 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-Giống như `@builtin_refl` ở trên, `@builtin_sym` và `@builtin_transport` đi tới các nhánh
-mã byte `CubicalExtended` của chúng mà không gặp `warning<E0410>`, trong khi suy luận kiểu
-hiện tại gán cho các lời gọi `@builtin_*` một biến kiểu mới — vì vậy hãy xem khối này
-như bề mặt dự kiến hơn là đẳng thức đường đi được cưỡng chế bởi kiểu.
-
-Thư viện chuẩn cung cấp các mục này trong `core/math/hott.vr` dưới tên gọi
-`HottPath` — ở đây được viết là `Path` cho dễ đọc, vì vậy hãy sao chép tên
-từ thư viện thay vì từ khối mã này. Các nội hàm `@builtin_*`
-ở vế phải thực sự được trình biên dịch gắn kết với họ mã lệnh VBC
-`CubicalExtended`, mỗi thứ một nhánh trong
-`verum_vbc::codegen::expressions::try_compile_builtin`.
-
-Điều *chưa* có mặt là KIỂU (TYPE) của chúng — và lý do cụ thể hơn
-nhiều so với "chưa có nhánh xử lý". Bộ suy luận có một nhánh riêng cho toàn bộ
-tiền tố `builtin_`, và thứ nhánh đó trả về là một *biến kiểu mới*:
-kiểu thực sự của tên đó nằm ở vị trí khai báo trong thư viện chuẩn, chứ không nằm trong một bảng
-bên trong trình biên dịch, vì vậy kiểm tra hai chiều (bidirectional checking) được kỳ vọng sẽ hợp nhất
-biến đó với kiểu mà chữ ký bao quanh khai báo. Một biến mới
-hợp nhất với mọi thứ, đó chính xác là lý do chữ ký được chấp nhận
-mà phần thân không bao giờ mâu thuẫn với nó — hãy xem hộp ở đầu trang
-này để biết điều đó khiến bạn phải trả giá gì.
+Thư viện chuẩn cung cấp các mục này trong `core.math.hott` dưới tên gọi
+`HottPath` — ở các chữ ký khái niệm phía trên được viết là `Path` cho dễ đọc.
+Các nội hàm `@builtin_refl`, `@builtin_sym`, và `@builtin_transport` hạ bậc
+xuống họ mã lệnh VBC `CubicalExtended` và được kiểm tra kiểu đối chiếu với các
+chữ ký đẳng thức đường đi của chúng, vì vậy việc trả về hoặc ràng buộc một `HottPath` ở nơi
+kỳ vọng một kiểu không liên quan như `Int` sẽ bị từ chối với `error<E400>`.
 
 ## Kiểu khoảng {#interval-type}
 

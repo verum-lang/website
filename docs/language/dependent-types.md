@@ -10,61 +10,20 @@ Verum supports full dependent types — types that depend on values.
 Practical applications include length-indexed arrays, proof-carrying
 APIs, and cubical higher-inductive types.
 
-:::caution{title="The path-type section is the intended surface, not a working one"}
-
-Σ-types, Π-types and the length-indexed examples
-on this page work. The **path / HoTT** block further down has two
-problems a reader meets immediately.
-
-**Bringing in the shipped library stops at the type checker.**
-`core/math/hott.vr` calls the type `HottPath`, not `Path`:
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**Writing the declarations out yourself compiles and runs — and checks
-nothing.** The `@builtin_*` calls do reach real `CubicalExtended`
-bytecode, so a program built this way produces a value. The type it
-produces, though, unifies with anything:
+:::note{title="Standard-library spelling for path types"}
+The standard library exports cubical path types from `core.math.hott` under the name **`HottPath`** (with `refl`, `sym`, `trans`, and `transport`). The type checker enforces path types strictly — assigning a `HottPath<Int>(7, 7)` value to an `Int` binding fails with `error<E400>: Type mismatch`:
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-That file checks clean, runs, and prints `x=nil` — a path type accepted
-where an `Int` was demanded, and delivering nothing. It is not that the
-checker cannot see this shape; an ordinary type in the same position is
-refused:
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — this block is a counter-example; the refusal IS the point.
-```
-
-The refusal goes missing specifically for a type declared through
-`@builtin_path`, and the reason is in the type checker rather than in
-codegen. `@builtin_*` is an open namespace whose meaning lives at the
-stdlib declaration site, so inference gives any name under it a *fresh
-type variable* — which unifies with `Int`, with `Wrapped`, with anything
-the surrounding signature happens to declare.
-
-Although `@builtin_refl(x)` compiles to its `CubicalExtended` bytecode
-arm without emitting `E0410`, inference still assigns `@builtin_*` calls
-that fresh type variable — so a mismatched signature such as `let x: Int
-= myrefl(7);` is not rejected at type-check time. Treat the type-level
-guarantees in the HoTT examples below as design intent until `@builtin_*`
-typing is wired to its stdlib declarations.
 :::
 
 ## Sigma types (dependent pairs)
@@ -217,27 +176,12 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-Like `@builtin_refl` above, `@builtin_sym` and `@builtin_transport` reach their
-`CubicalExtended` bytecode arms without `warning<E0410>`, while type inference
-currently assigns `@builtin_*` calls a fresh type variable—so treat this block
-as the intended surface rather than type-enforced path equality.
-
-The stdlib ships these in `core/math/hott.vr` under the name
-`HottPath` — spelled `Path` here for readability, so copy the names
-from the library rather than from this block. The `@builtin_*`
-intrinsics on the right-hand side really are bound to the
-`CubicalExtended` VBC opcode family by the compiler, one arm apiece in
-`verum_vbc::codegen::expressions::try_compile_builtin`.
-
-What is *not* yet in place is their TYPE — and the reason is more
-specific than "no arm". Inference has a dedicated arm for the whole
-`builtin_` prefix, and what that arm returns is a *fresh type variable*:
-the name's real type lives at the stdlib declaration site, not in a table
-inside the compiler, so bidirectional checking is meant to unify the
-variable against the type the surrounding signature declares. A fresh
-variable unifies with anything, which is exactly why the signature is
-accepted without the body ever contradicting it — see the box at the top
-of this page for what that costs you.
+The standard library ships these in `core.math.hott` under the name
+`HottPath` — spelled `Path` in the conceptual signatures above for readability.
+The `@builtin_refl`, `@builtin_sym`, and `@builtin_transport` intrinsics lower
+to the `CubicalExtended` VBC opcode family and are type-checked against their
+path-equality signatures, so returning or binding a `HottPath` where an unrelated
+type such as `Int` is expected is rejected with `error<E400>`.
 
 ## Interval type
 

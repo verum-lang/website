@@ -4,7 +4,7 @@ title: Leggi del linguaggio
 description: "Regole di buona formazione che rendono inesprimibili intere classi di difetti: orizzonte di visibilità dei costruttori e chiarezza dell'uguaglianza booleana."
 locale: "it"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/it/docs/language/language-laws"
 ---
 
@@ -221,12 +221,13 @@ A differenza delle Leggi 1 e 2 questa non è graduale — `E429` è un errore in
 tutte e tre le posizioni, senza modalità warn, perché non esiste alcuna
 lettura secondo cui il programma fosse destinato a funzionare.
 
-:::caution{title="La metà relativa alle varianti non è ancora applicata"}
-`let Maybe.Some(x) = v;` senza un `else` è tuttora accettato e lega un
-payload non controllato. Decidere la refutabilità per una variante richiede
-il tipo risolto — `let UserId(n) = id;` su un newtype a singola variante
-corrisponde sempre e deve restare lecito — mentre il controllo sintattico che
-solleva `E429` ispeziona soltanto la sintassi del pattern. Scrivi sempre
+:::caution{title="Pattern di varianti qualificati rispetto a non qualificati"}
+I pattern di varianti qualificati come `let Maybe.Some(x) = v;` senza un ramo
+`else` vengono rifiutati con `error<E429>` in tutte e tre le posizioni
+irrefutabili (`let`, parametri di funzione e clausole `let` delle
+comprehension). I pattern di varianti non qualificati come `let Some(x) = v;`
+non sono ancora verificati sintatticamente perché decidere la refutabilità
+senza un qualificatore richiede le informazioni sul tipo risolto. Scrivi sempre
 `let Type.Variant(...) = v else { ... };` ogni volta che il tipo scrutinato
 ha più di una variante.
 :::

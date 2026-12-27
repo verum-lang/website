@@ -4,7 +4,7 @@ title: 型
 description: Verum の統一型システム — プリミティブ型、レコード型、直和型、タプル、配列、スライス、関数型、ジェネリクス、篩型、依存型、ケイパビリティ型。
 locale: "ja"
 canonicalId: "language/types"
-canonicalSha256: "9af4e77a116bc5c4"
+canonicalSha256: "03f174d7567ca1c3"
 slug: "/ja/docs/language/types"
 ---
 
@@ -32,7 +32,7 @@ type Show is protocol { fn show(&self) -> Text; };        // プロトコル
 | `UInt8`, `UInt16`, `UInt32`, `UInt64`, `UInt128` | 固定サイズの符号なし整数 |
 | `ISize`, `USize` | プラットフォームのポインタサイズの整数 |
 | `Float` / `Float64` | 標準の 64 ビット IEEE 754 浮動小数点数 |
-| `Float32` | 32 ビット IEEE 754 浮動小数点数（下記の Tier 0 の注記を参照） |
+| `Float32` | 32 ビット IEEE 754 浮動小数点数 |
 | `Char` | Unicode スカラー値（4 バイト、U+0000..U+10FFFF） |
 | `Text` | UTF-8 文字列（`core.text` 内） |
 | `Byte` | `UInt8` のエイリアス |
@@ -40,21 +40,21 @@ type Show is protocol { fn show(&self) -> Text; };        // プロトコル
 | `!` / `Never` | Never 型（値を持たないボトム型） |
 | `unknown` | トップ型（使用前に型の絞り込みが必要） |
 
-:::warning{title="Float32 は Tier 0 で狭められません"}
-Tier 0 の VBC（Verum バイトコード）インタプリタでは、`Float32` 値は `f64` のビットパターンを保持し、`Float` のメソッドにディスパッチされます。
+:::note{title="IEEE 754 Float32 精度"}
+`Float32` は、Tier 0 インタプリタと Tier 1 ネイティブコードの両方で真の 32 ビット IEEE 754 精度およびビット表現を強制します。
 
 ```verum
-let a: Float32 = 1.0;
-print(f"{a.to_bits()}");        // 4607182418800017408（f64 エンコーディング；f32 では 1065353216）
+fn main() {
+    let a: Float32 = 1.0;
+    assert_eq(a.to_bits(), 1065353216_u32);
 
-let y: Float32 = 16777217.0;    // 2^24 + 1、f32 では表現不可
-print(f"{y}");                  // 16777217（真の f32 では 16777216 に丸められる）
+    let y: Float32 = 16777217.0;    // 2^24 + 1 は f32 で最近接偶数に丸められる
+    assert_eq(f"{y}", "16777216");
 
-let small: Float32 = 1e-40;     // f32 では非正規化数
-print(f"{small.is_normal()}");  // true（f64 の範囲で評価される）
+    let small: Float32 = 1e-40;     // f32 では非正規化数
+    assert(!small.is_normal());
+}
 ```
-
-`Float32` の注釈は型システムによって検査されますが、Tier 0 では実行時ストレージとして 64 ビットを保持します。ビット幅に依存して答えが決まる `Float32` のすべてのメソッド（`to_bits`、`from_bits`、`is_normal`、`is_subnormal`、および丸め境界）はインタプリタでは 64 ビット精度で評価されます。一方、幅に依存しない検査（`is_finite`、`is_nan`）はどちらの幅でも一致します。
 :::
 
 ## 空型 {#empty-type}

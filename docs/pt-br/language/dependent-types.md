@@ -4,7 +4,7 @@ title: Tipos Dependentes
 description: "Documentação do Verum: Tipos Dependentes."
 locale: "pt-br"
 canonicalId: "language/dependent-types"
-canonicalSha256: "50ab08d944b069a3"
+canonicalSha256: "07b045478730d1ad"
 slug: "/pt-br/docs/language/dependent-types"
 ---
 
@@ -14,62 +14,20 @@ Verum oferece suporte a tipos dependentes completos — tipos que dependem de va
 Aplicações práticas incluem arrays indexados por comprimento, APIs portadoras
 de provas e tipos indutivos superiores cúbicos.
 
-:::caution{title="A seção de tipos de caminho representa a superfície pretendida, não uma implementação funcional"}
-
-Tipos Σ, tipos Π e os exemplos indexados por comprimento
-nesta página funcionam. O bloco **path / HoTT** mais abaixo possui dois
-problemas que o leitor encontra imediatamente.
-
-**Importar a biblioteca fornecida para no verificador de tipos.**
-`core/math/hott.vr` chama o tipo de `HottPath`, e não de `Path`:
-
-```
-mount core.math.hott.{ HottPath, refl };
-fn same_value<T>(x: T) -> HottPath<T>(x, x) { refl(x) }
-
-error<E400>: Type mismatch: expected '@builtin_path', found 'Unit'
-```
-
-**Escrever as declarações manualmente compila e executa — e não verifica
-nada.** As chamadas `@builtin_*` realmente alcançam bytecode `CubicalExtended`
-real, portanto um programa construído dessa forma produz um valor. O tipo que ele
-produz, contudo, unifica com qualquer coisa:
+:::note{title="Grafia da biblioteca padrão para tipos de caminho"}
+A biblioteca padrão exporta tipos de caminho cúbicos a partir de `core.math.hott` sob o nome **`HottPath`** (com `refl`, `sym`, `trans` e `transport`). O verificador de tipos impõe os tipos de caminho de forma estrita — atribuir um valor `HottPath<Int>(7, 7)` a uma vinculação `Int` falha com `error<E400>: Type mismatch`:
 
 ```verum
-public type MyPath<A>(a: A, b: A) is @builtin_path;
-public fn myrefl<A>(x: A) -> MyPath<A>(x, x) { @builtin_refl(x) }
+mount core.math.hott.{HottPath, refl};
 
-fn main() { let x: Int = myrefl(7); }
+fn same_value<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p: HottPath<Int>(7, 7) = same_value(7);
+}
 ```
-
-Esse arquivo passa na verificação sem erros, executa e imprime `x=nil` — um tipo de caminho aceito
-onde um `Int` era exigido, entregando nada. Não é que o
-verificador não consiga enxergar essa forma; um tipo comum na mesma posição é
-recusado:
-
-```verum
-public type Wrapped is { v: Int };
-public fn wrap(x: Int) -> Wrapped { Wrapped { v: x } }
-
-fn main() { let x: Int = wrap(7); }
-// error<E400>: Type mismatch: expected 'Int', found 'Wrapped'
-//   — este bloco é um contraexemplo; a recusa É o ponto central.
-```
-
-A recusa desaparece especificamente para um tipo declarado por meio de
-`@builtin_path`, e o motivo está no verificador de tipos e não na
-geração de código. `@builtin_*` é um espaço de nomes aberto cujo significado reside no
-local de declaração da stdlib, portanto a inferência atribui a qualquer nome sob ele uma *variável
-de tipo fresca* — que unifica com `Int`, com `Wrapped`, com qualquer coisa
-que a assinatura ao redor por acaso declare.
-
-Embora `@builtin_refl(x)` seja compilado para seu ramo de bytecode
-`CubicalExtended` sem emitir `E0410`, a inferência ainda atribui às chamadas
-`@builtin_*` essa variável de tipo fresca — portanto uma assinatura incompatível
-como `let x: Int = myrefl(7);` não é rejeitada em tempo de verificação de tipos.
-Trate as garantias em nível de tipos nos exemplos de HoTT abaixo como intenção
-de projeto até que a tipagem de `@builtin_*` esteja conectada às suas
-declarações na stdlib.
 :::
 
 ## Tipos Sigma (pares dependentes) {#sigma-types-dependent-pairs}
@@ -220,27 +178,12 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 }
 ```
 
-Assim como `@builtin_refl` acima, `@builtin_sym` e `@builtin_transport` alcançam seus
-ramos de bytecode `CubicalExtended` sem `warning<E0410>`, enquanto a inferência de tipos
-atualmente atribui às chamadas `@builtin_*` uma variável de tipo fresca — portanto trate este bloco
-como a superfície pretendida e não como igualdade de caminhos imposta por tipos.
-
-A stdlib fornece esses itens em `core/math/hott.vr` sob o nome
-`HottPath` — escrito `Path` aqui por legibilidade, portanto copie os nomes
-da biblioteca em vez deste bloco. Os intrínsecos `@builtin_*`
-do lado direito estão realmente vinculados à família de opcodes
-`CubicalExtended` do VBC pelo compilador, um ramo cada em
-`verum_vbc::codegen::expressions::try_compile_builtin`.
-
-O que *ainda não* está pronto é o TIPO deles — e o motivo é mais
-específico do que "nenhum ramo". A inferência tem um ramo dedicado para todo o
-prefixo `builtin_`, e o que esse ramo retorna é uma *variável de tipo fresca*:
-o tipo real do nome reside no local de declaração da stdlib, não em uma tabela
-dentro do compilador, de modo que a verificação bidirecional deve unificar a
-variável com o tipo que a assinatura ao redor declara. Uma variável fresca
-unifica com qualquer coisa, o que é exatamente o motivo pelo qual a assinatura é
-aceita sem que o corpo jamais a contradiga — consulte o quadro no topo
-desta página para ver o custo disso.
+A biblioteca padrão fornece esses itens em `core.math.hott` sob o nome
+`HottPath` — escrito `Path` nas assinaturas conceituais acima por legibilidade.
+Os intrínsecos `@builtin_refl`, `@builtin_sym` e `@builtin_transport` são rebaixados
+para a família de opcodes VBC `CubicalExtended` e verificados por tipos quanto às suas
+assinaturas de igualdade de caminhos, de modo que retornar ou vincular um `HottPath` onde um tipo
+não relacionado, como `Int`, é esperado resulta em rejeição com `error<E400>`.
 
 ## Tipo intervalo {#interval-type}
 

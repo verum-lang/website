@@ -4,7 +4,7 @@ title: Sprachgesetze
 description: "Wohlgeformtheitsregeln, die ganze Fehlerklassen unausdrückbar machen – Sichtbarkeitshorizont von Konstruktoren und Klarheit bei boolescher Gleichheit."
 locale: "de"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/de/docs/language/language-laws"
 ---
 
@@ -227,15 +227,15 @@ Anders als Gesetz 1 und 2 ist dieses nicht gestuft – `E429` ist an
 allen drei Positionen ein Fehler ohne Warnmodus, da es keine Lesart
 gibt, unter der das Programm funktionieren sollte.
 
-:::caution{title="Die Varianten-Hälfte wird noch nicht erzwungen"}
-`let Maybe.Some(x) = v;` ohne `else` wird weiterhin akzeptiert und bindet
-weiterhin eine ungeprüfte Nutzlast. Die Entscheidung über die
-Widerlegbarkeit einer Variante erfordert den aufgelösten Typ – `let
-UserId(n) = id;` auf einem einvariantigen Newtype passt immer und muss
-zulässig bleiben –, während die syntaktische Prüfung, die `E429`
-auslöst, ausschließlich die Mustersyntax inspiziert. Schreiben Sie immer
-`let Type.Variant(...) = v else { ... };`, sobald der Prüflingstyp mehr
-als eine Variante hat.
+:::caution{title="Qualifizierte vs. unqualifizierte Variantenmuster"}
+Qualifizierte Variantenmuster wie `let Maybe.Some(x) = v;` ohne einen
+`else`-Zweig werden in allen drei unwiderlegbaren Positionen (`let`,
+Funktionsparameter und `let`-Klauseln in Comprehensions) mit `error<E429>`
+abgewiesen. Einfache unqualifizierte Variantenmuster wie `let Some(x) = v;`
+werden syntaktisch noch nicht geprüft, da die Entscheidung über die
+Widerlegbarkeit ohne Qualifizierer aufgelöste Typinformationen erfordert.
+Schreiben Sie immer `let Type.Variant(...) = v else { ... };`, sobald der
+Prüflingstyp mehr als eine Variante hat.
 :::
 
 ## Zusammenspiel mit der Verifikation {#interaction-with-verification}

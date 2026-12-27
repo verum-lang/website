@@ -100,46 +100,17 @@ Equivalent to the explicit nesting `forall i. forall j. ...`.
 
 ### In refinements
 
-Quantifiers on a field's refinement constrain every value:
+Quantifiers in a type's `where` refinement constrain every value of that type directly, including indexing `self[i]` and multi-line binder lists:
 
 ```verum
 type SortedList is List<Int>
-    where forall i in 0..self.len()-1. (self)[i] <= (self)[i+1];
+    where forall i in 0..self.len() - 1. self[i] <= self[i + 1];
 
-type UniqueIds is List<Id>
-    where forall i in 0..self.len(), j in 0..self.len()
-           where i != j. (self)[i] != (self)[j];
+type UniqueIds is List<Int>
+    where forall i in 0..self.len(),
+                 j in 0..self.len()
+                 where i != j. self[i] != self[j];
 ```
-
-:::note{title="Why the parentheses, and why one line"}
-
-`self[i]` inside a quantifier body is rejected — `unexpected operator
-'=='` — while `self[0] == 1` in a refinement without a quantifier, and
-`xs[i]` for a parameter inside one, both parse. `(self)[i]` and
-`self.get(i)` are the two spellings that work today. And the binder list has to stay on one
-line: `forall i in …,` with `j in …` on the next is refused.
-
-:::
-
-:::caution{title="A quantified refinement on a TYPE does not parse yet"}
-The quantifier is fine and the `where` is fine —
-it is the pair, in type position, that the parser does not take:
-
-    type C is Int where value > 0;                        parses
-    fn f(..) where ensures (forall i in 0..3. xs[i] > 0)  parses
-    type D is List<Int> where forall i in 0..3. self[i] > 0;
-      -> error<E018>: Parse error: unexpected operator `>`,
-                      expected operator `=>`
-
-`grammar/verum.ebnf` allows it — `value_where_clause = 'where',
-['value'], refinement_expr` and `refinement_expr = expression`, and a
-quantifier is an expression. So the grammar and this page agree, and
-the parser is the one out of step.
-
-Until it catches up, write the quantified form in `requires` /
-`ensures` on the functions that build or consume the value — the
-section below — which does parse and is checked.
-:::
 
 ### In `requires` / `ensures`
 

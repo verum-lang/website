@@ -4,7 +4,7 @@ title: Prawa języka
 description: "Reguły poprawności konstrukcji uniemożliwiające wyrażenie całych klas defektów — horyzont widoczności konstruktorów oraz jednoznaczność równości logicznych."
 locale: "pl"
 canonicalId: "language/language-laws"
-canonicalSha256: "fa62a6d6a1f1e00c"
+canonicalSha256: "ae168a9a4cd016ff"
 slug: "/pl/docs/language/language-laws"
 ---
 
@@ -229,13 +229,14 @@ W przeciwieństwie do praw 1 i 2 to prawo nie jest wprowadzane etapami —
 ponieważ nie istnieje żadna interpretacja, przy której taki program
 mógłby działać poprawnie.
 
-:::caution{title="Połowa dotycząca wariantów nie jest jeszcze egzekwowana"}
-Zapis `let Maybe.Some(x) = v;` bez `else` jest nadal akceptowany i nadal
-wiąże niesprawdzony ładunek. Rozstrzygnięcie odrzucalności dla wariantu
-wymaga znajomości rozwiązanego typu — `let UserId(n) = id;` dla
-jednowariantowego nowego typu (newtype) zawsze pasuje i musi pozostać
-legalne — podczas gdy sprawdzenie składniowe zgłaszające `E429` analizuje
-wyłącznie składnię wzorca. Zawsze pisz
+:::caution{title="Kwalifikowane a niekwalifikowane wzorce wariantów"}
+Kwalifikowane wzorce wariantów, takie jak `let Maybe.Some(x) = v;` bez
+gałęzi `else`, są odrzucane z błędem `error<E429>` we wszystkich trzech
+pozycjach nieodrzucalnych (`let`, parametry funkcji oraz klauzule `let`
+w wyrażeniach składanych). Gołe, niekwalifikowane wzorce wariantów,
+takie jak `let Some(x) = v;`, nie są jeszcze sprawdzane składniowo,
+ponieważ rozstrzygnięcie odrzucalności bez kwalifikatora wymaga
+rozwiązanych informacji o typie. Zawsze pisz
 `let Type.Variant(...) = v else { ... };`, gdy analizowany typ ma więcej
 niż jeden wariant.
 :::
