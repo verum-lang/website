@@ -31,6 +31,26 @@ The module declares five curve interfaces.
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Verifiable Random Function — leader election, sortition, lottery, NSEC5. Reuses the Ed25519 keypair. |
 | **`bls12_381`** | BLS12-381 (pairing-friendly) | Threshold + multi-sig + aggregate signatures, ZK pairing back-end (Halo2 / KZG10). Adopted by Eth2 PoS, Drand, Filecoin, Zcash Sapling, Algorand compact certs, Chia. |
 
+## Quick start {#quick-start}
+
+Derive an Ed25519 public key from a 32-byte seed, sign a message deterministically per RFC 8032, and verify that tampering fails authentication:
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
+
 ---
 
 ## Ed25519 — `core.security.ecc.ed25519` (RFC 8032)

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "インタプリタ単体テストは core.cog.manifest の列挙型とエラーバリアントをカバーしています。アーカイブデコード、Ed25519 署名、および PubGrub 解決には未検証のスイートがあり、これらのライブラリ API はホスト CLI の Rust 実装とは独立したままです。"
 locale: "ja"
 canonicalId: "stdlib/cog"
-canonicalSha256: "2105a65f93e00824"
+canonicalSha256: "6a86c5ae6c082f3b"
 slug: "/ja/docs/stdlib/cog"
 ---
 
@@ -27,6 +27,13 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
     let manifest = parse_text(source)?;
     assert(is_valid_cog_name(&manifest.cog.name));
     format_text(&manifest)
+}
+
+fn main() {
+    let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
+    let rendered = inspect_manifest(&toml).unwrap();
+    assert(rendered.contains("demo_service"));
+    print("cog manifest round-trip ok\n");
 }
 ```
 

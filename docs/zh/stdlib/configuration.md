@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error 针对格式 ID 与 ConfigError 路由具备 regression-only 解释器覆盖；format、json、toml、registry 与 convert 测试套件在 INVENTORY.md 中仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "0041b8c4c86d8c68"
+canonicalSha256: "e4bc413101e03fe6"
 slug: "/zh/docs/stdlib/configuration"
 ---
 
@@ -20,6 +20,28 @@ slug: "/zh/docs/stdlib/configuration"
 - 当需要直接进行机器线协议交换（JSON、Base64、十六进制、varint、JSON Pointer）而无需配置中心抽象时，请直接使用 [`core.encoding`](/zh/docs/stdlib/encoding)。
 
 ## 快速开始 {#quick-start}
+
+### 纯 TOML 解析与格式标识符辅助函数（无需磁盘 I/O 即可运行） {#pure-toml-helpers}
+
+```verum
+mount core.configuration.toml.{parse, stringify_pretty};
+mount core.configuration.{format_id_json, format_id_toml};
+mount core.configuration.error.{ConfigErrorKind, config_error_kind_name};
+
+fn main() {
+    let src = "name = \"orders-api\"\nport = 8080\n";
+    let doc = parse(&src).unwrap();
+    let rendered = stringify_pretty(&doc);
+    assert(rendered.contains("orders-api"));
+    assert(rendered.contains("8080"));
+    assert(format_id_toml() != format_id_json());
+    let name = config_error_kind_name(&ConfigErrorKind.UnexpectedEof);
+    assert_eq(name, "UnexpectedEof");
+    print(f"configuration ok: toml={format_id_toml()}, kind={name}\n");
+}
+```
+
+### 根据文件路径自动检测格式 {#auto-detect-format}
 
 ```verum
 mount core.configuration.{

@@ -39,6 +39,26 @@ flowchart LR
 
 ## Quick start
 
+### Pure signal metadata and `SignalFlag` state (runnable without OS signals) {#pure-signal-helpers}
+
+```verum
+mount core.sys.signal.{Signal, SignalFlag};
+
+fn main() {
+    let sig = Signal.Term;
+    assert_eq(sig.name(), "SIGTERM");
+    assert(sig.is_catchable());
+    assert(!Signal.Kill.is_catchable());
+
+    let flag = SignalFlag.new();
+    assert(!flag.is_set());
+    flag.set();
+    assert(flag.take());
+    assert(!flag.is_set());
+    print(f"signal ok: {sig.name()} ({sig.to_raw()})\n");
+}
+```
+
 ### Graceful server shutdown with `select` and `CancellationToken`
 
 Combine `shutdown_signals()` with `CancellationTokenSource` from `core.async.cancellation` so `SIGINT`, `SIGTERM`, or `SIGHUP` initiates a coordinated drain across active workers:

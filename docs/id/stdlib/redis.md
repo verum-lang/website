@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol memiliki cakupan interpreter khusus regresi atas tipe wire RESP3 dan RespError; rangkaian pubsub, stream, transaction, dan klien TCP langsung masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/redis"
-canonicalSha256: "9555978c38fbbf39"
+canonicalSha256: "00998e0369250243"
 slug: "/id/docs/stdlib/redis"
 ---
 
@@ -20,6 +20,28 @@ slug: "/id/docs/stdlib/redis"
 - Gunakan `core.redis` secara langsung (atau pinjam `&RedisClient` melalui `RedisCacheAdapter.client()`) untuk pipeline, stream, grup konsumen, hash, himpunan, himpunan terurut, `SCAN`, `MULTI`/`EXEC`, `PUBLISH`, atau Lua `EVAL`/`EVALSHA`.
 
 ## Mulai cepat {#quick-start}
+
+### Konfigurasi klien murni dan penyandi RESP3 (dapat dijalankan tanpa server) {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### Penghitung asinkron dan pipeline melalui server Redis aktif {#async-counter-and-pipeline}
 
 ```verum
 mount core.redis.{

@@ -24,6 +24,13 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
     assert(is_valid_cog_name(&manifest.cog.name));
     format_text(&manifest)
 }
+
+fn main() {
+    let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
+    let rendered = inspect_manifest(&toml).unwrap();
+    assert(rendered.contains("demo_service"));
+    print("cog manifest round-trip ok\n");
+}
 ```
 
 ## Module layout

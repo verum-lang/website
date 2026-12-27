@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anel 1.5 (primitiva de bytes). Implementações em Verum puro de Ed25519, NIST P-256, X25519, ECVRF e BLS12-381. As suítes de conformidade em core-tests/security/ecc/* permanecem não verificadas no inventário; X25519 reproduz vetores da RFC 7748 no interpretador e BLS12-381 executa nativamente no Nível 1 AOT."
 locale: "pt-br"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/pt-br/docs/stdlib/security/ecc"
 ---
 
@@ -36,6 +36,26 @@ O módulo declara cinco interfaces de curva.
 | **`p256`** | NIST P-256 (secp256r1) | Implantações validadas pela FIPS, JWS ES256, suítes ECDSA do TLS. |
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Função Aleatória Verificável — eleição de líder, sorteio (sortition), loteria, NSEC5. Reutiliza o par de chaves Ed25519. |
 | **`bls12_381`** | BLS12-381 (amigável a emparelhamento) | Assinaturas de limiar + multiassinatura + agregadas, backend de emparelhamento ZK (Halo2 / KZG10). Adotada por Eth2 PoS, Drand, Filecoin, Zcash Sapling, certificados compactos do Algorand, Chia. |
+
+## Início rápido {#quick-start}
+
+Derive uma chave pública Ed25519 a partir de uma semente de 32 bytes, assine uma mensagem deterministicamente conforme a RFC 8032 e verifique que qualquer adulteração falha na autenticação:
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

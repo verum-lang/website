@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の Ed25519、NIST P-256、X25519、ECVRF、および BLS12-381 実装。core-tests/security/ecc/* 配下の適合性スイートはインベントリ上では未検証のままであり、X25519 はインタプリタ下で RFC 7748 ベクトルを再現し、BLS12-381 は Tier 1 AOT でネイティブ実行されます。"
 locale: "ja"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/ja/docs/stdlib/security/ecc"
 ---
 
@@ -29,6 +29,26 @@ slug: "/ja/docs/stdlib/security/ecc"
 | **`p256`** | NIST P-256 (secp256r1) | FIPS 検証済みデプロイ、JWS ES256、TLS ECDSA スイート。 |
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | 検証可能ランダム関数（Verifiable Random Function）— リーダー選出、抽選（sortition）、宝くじ、NSEC5。Ed25519 鍵ペアを再利用。 |
 | **`bls12_381`** | BLS12-381（ペアリング対応） | しきい値署名・マルチ署名・集約署名、ZK ペアリングバックエンド（Halo2 / KZG10）。Eth2 PoS、Drand、Filecoin、Zcash Sapling、Algorand コンパクト証明書、Chia で採用。 |
+
+## クイックスタート {#quick-start}
+
+32 バイトのシードから Ed25519 公開鍵を導出し、RFC 8032 に準拠して決定論的にメッセージへ署名し、改ざん時に認証が失敗することを検証します：
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

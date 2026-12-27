@@ -6,7 +6,7 @@ status: partial
 status_detail: "순수 데이터 단위 테스트가 인터프리터에서 Envoy xDS 리소스 열거형과 Kubernetes Gateway/HTTPRoute ADT를 커버합니다. xds/error, xds/types 및 k8s/config는 부분적(partial)이며, 라이브 gRPC/HTTP 클라이언트 스트림은 미검증(unverified) 스위트를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "2275823fd712b162"
+canonicalSha256: "a8b421ac0880e4c5"
 slug: "/ko/docs/stdlib/mesh"
 ---
 
@@ -22,6 +22,32 @@ slug: "/ko/docs/stdlib/mesh"
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
 `mount core.mesh.xds.*;`는 `XdsError`, `TypeUrl`, `ResourceName`, `Node`(`XdsNode`), `AdsAuth`, `AdsConfig`, `Listener`(`XdsListener`), `Cluster`, `RouteConfiguration`, `ClusterLoadAssignment`, `XdsResource`, `ParsedResource`, `AdsClient`, `Subscription`(`XdsSubscription`), `DiscoveryResponse`, `DiscoveryDelta`, `DiscoveryEvent`를 재내보냅니다.
+
+### 순수 xDS 노드 및 구성 빌더 (컨트롤 플레인 없이 실행 가능) {#pure-xds-config}
+
+```verum
+mount core.mesh.xds.{AdsAuth, AdsConfig, Node, ResourceName, TypeUrl};
+mount core.time.duration.Duration;
+
+fn main() {
+    let node = Node.new("sidecar-0", "payments-prod")
+        .with_locality("us-east", "us-east-1a", Maybe.None)
+        .with_user_agent("verum-envoy", "0.1");
+
+    let cfg = AdsConfig.new("istiod.istio-system:15010", node)
+        .with_auth(AdsAuth.Bearer("token"))
+        .with_use_delta(true)
+        .with_keepalive(Duration.from_secs(10));
+
+    let res = ResourceName.xdstp(&"control.example", &"envoy.config.listener.v3.Listener", &"ingress");
+    let listener_type = TypeUrl.new("type.googleapis.com/envoy.config.listener.v3.Listener");
+    assert_eq(cfg.node.id, "sidecar-0");
+    assert(cfg.use_delta);
+    assert_eq(*res.value(), "xdstp://control.example/envoy.config.listener.v3.Listener/ingress");
+    assert_eq(*listener_type.value(), "type.googleapis.com/envoy.config.listener.v3.Listener");
+    print(f"mesh xds ok: node={cfg.node.id}, res={res.value()}\n");
+}
+```
 
 ### 빠른 시작: 연결, 구독 및 디스커버리 루프 {#quick-start-connect-subscribe-and-discovery-loop}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol は RESP3 ワイヤ型および RespError に対するリグレッション専用のインタプリタカバレッジを持ちます。pubsub、stream、transaction、およびライブ TCP クライアントスイートは未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/redis"
-canonicalSha256: "9555978c38fbbf39"
+canonicalSha256: "00998e0369250243"
 slug: "/ja/docs/stdlib/redis"
 ---
 
@@ -20,6 +20,28 @@ slug: "/ja/docs/stdlib/redis"
 - パイプライン、ストリーム、コンシューマーグループ、ハッシュ、セット、ソート済みセット、`SCAN`、`MULTI`/`EXEC`、`PUBLISH`、または Lua の `EVAL`/`EVALSHA` が必要な場合は、`core.redis` を直接使用する（あるいは `RedisCacheAdapter.client()` 経由で `&RedisClient` を借用する）必要があります。
 
 ## クイックスタート {#quick-start}
+
+### 純粋なクライアント設定と RESP3 エンコーダ（サーバーなしで実行可能） {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### ライブ Redis サーバー上の非同期カウンタとパイプライン {#async-counter-and-pipeline}
 
 ```verum
 mount core.redis.{

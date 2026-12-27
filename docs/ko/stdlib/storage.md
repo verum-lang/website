@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types는 StorageError 및 PresignMethod에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, S3 클라이언트 및 SigV4 서명 스위트는 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/storage"
-canonicalSha256: "0241d1fe05fda2ae"
+canonicalSha256: "f7cc599ca2e99d9c"
 slug: "/ko/docs/stdlib/storage"
 ---
 
@@ -19,6 +19,34 @@ slug: "/ko/docs/stdlib/storage"
 프로토콜 타입과 옵션 생성자는 루트(`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`)에서 마운트하고, S3 클라이언트/서명 프리미티브는 `core.storage.s3` 또는 `core.storage.s3.signing`에서 마운트하십시오.
 
 ## 빠른 시작 {#quick-start}
+
+### 순수 객체 옵션 및 S3 구성 빌더 (버킷 없이 실행 가능) {#pure-storage-options}
+
+```verum
+mount core.storage.{
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, s3_config};
+
+fn main() {
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
+
+    assert(get_options_default().with_range(0, 1023).is_ok());
+    assert(get_options_default().with_range(100, 50).is_err());
+    assert(presign_options_get(900).is_ok());
+
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let _cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    assert_eq(put_opts.content_type, "text/plain");
+    print(f"storage ok: ct={put_opts.content_type}, owner={put_opts.user_metadata.get(&\"Owner\").unwrap()}\n");
+}
+```
+
+### `S3Client`로 업로드, 다운로드 및 사전 서명하기 {#s3-client-upload}
 
 ```verum
 mount core.net.http.HttpClient;

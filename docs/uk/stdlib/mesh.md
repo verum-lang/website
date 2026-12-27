@@ -6,7 +6,7 @@ status: partial
 status_detail: "Модульні тести на чистих даних покривають переліки ресурсів Envoy xDS і алгебраїчні типи Kubernetes Gateway/HTTPRoute під інтерпретатором. xds/error, xds/types і k8s/config залишаються частковими, а живі потоки gRPC/HTTP-клієнтів мають неперевірені набори тестів."
 locale: "uk"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "2275823fd712b162"
+canonicalSha256: "a8b421ac0880e4c5"
 slug: "/uk/docs/stdlib/mesh"
 ---
 
@@ -22,6 +22,32 @@ slug: "/uk/docs/stdlib/mesh"
 ## `core.mesh.xds` — Envoy xDS v3 ADS {#core-mesh-xds-envoy-xds-v3-ads}
 
 `mount core.mesh.xds.*;` реекспортує `XdsError`, `TypeUrl`, `ResourceName`, `Node` (`XdsNode`), `AdsAuth`, `AdsConfig`, `Listener` (`XdsListener`), `Cluster`, `RouteConfiguration`, `ClusterLoadAssignment`, `XdsResource`, `ParsedResource`, `AdsClient`, `Subscription` (`XdsSubscription`), `DiscoveryResponse`, `DiscoveryDelta` та `DiscoveryEvent`.
+
+### Чистий конструктор вузла та конфігурації xDS (виконується без площини керування) {#pure-xds-config}
+
+```verum
+mount core.mesh.xds.{AdsAuth, AdsConfig, Node, ResourceName, TypeUrl};
+mount core.time.duration.Duration;
+
+fn main() {
+    let node = Node.new("sidecar-0", "payments-prod")
+        .with_locality("us-east", "us-east-1a", Maybe.None)
+        .with_user_agent("verum-envoy", "0.1");
+
+    let cfg = AdsConfig.new("istiod.istio-system:15010", node)
+        .with_auth(AdsAuth.Bearer("token"))
+        .with_use_delta(true)
+        .with_keepalive(Duration.from_secs(10));
+
+    let res = ResourceName.xdstp(&"control.example", &"envoy.config.listener.v3.Listener", &"ingress");
+    let listener_type = TypeUrl.new("type.googleapis.com/envoy.config.listener.v3.Listener");
+    assert_eq(cfg.node.id, "sidecar-0");
+    assert(cfg.use_delta);
+    assert_eq(*res.value(), "xdstp://control.example/envoy.config.listener.v3.Listener/ingress");
+    assert_eq(*listener_type.value(), "type.googleapis.com/envoy.config.listener.v3.Listener");
+    print(f"mesh xds ok: node={cfg.node.id}, res={res.value()}\n");
+}
+```
 
 ### Швидкий старт: підключення, підписка та цикл виявлення {#quick-start-connect-subscribe-and-discovery-loop}
 

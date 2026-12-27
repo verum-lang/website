@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types có độ bao phủ trình thông dịch chỉ hồi quy trên StorageError và PresignMethod; các bộ kiểm thử máy khách S3 và ký SigV4 vẫn chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/storage"
-canonicalSha256: "0241d1fe05fda2ae"
+canonicalSha256: "f7cc599ca2e99d9c"
 slug: "/vi/docs/stdlib/storage"
 ---
 
@@ -19,6 +19,34 @@ Mã ứng dụng lập trình theo giao thức `ObjectStore` và chọn một b�
 Gắn kết các kiểu giao thức và hàm tạo tùy chọn từ gốc (`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`) và các nguyên thủy máy khách/ký S3 từ `core.storage.s3` hoặc `core.storage.s3.signing`.
 
 ## Bắt đầu nhanh {#quick-start}
+
+### Tùy chọn đối tượng thuần và trình dựng cấu hình S3 (chạy được không cần bucket) {#pure-storage-options}
+
+```verum
+mount core.storage.{
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, s3_config};
+
+fn main() {
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
+
+    assert(get_options_default().with_range(0, 1023).is_ok());
+    assert(get_options_default().with_range(100, 50).is_err());
+    assert(presign_options_get(900).is_ok());
+
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let _cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    assert_eq(put_opts.content_type, "text/plain");
+    print(f"storage ok: ct={put_opts.content_type}, owner={put_opts.user_metadata.get(&\"Owner\").unwrap()}\n");
+}
+```
+
+### Tải lên, tải xuống và ký trước URL với `S3Client` {#s3-client-upload}
 
 ```verum
 mount core.net.http.HttpClient;

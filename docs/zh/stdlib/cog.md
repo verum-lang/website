@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "解释器单元测试覆盖了 core.cog.manifest 枚举与错误变体。归档解码、Ed25519 签名与 PubGrub 解析拥有 unverified 测试套件，且这些库 API 仍独立于宿主 CLI 的 Rust 实现。"
 locale: "zh"
 canonicalId: "stdlib/cog"
-canonicalSha256: "2105a65f93e00824"
+canonicalSha256: "6a86c5ae6c082f3b"
 slug: "/zh/docs/stdlib/cog"
 ---
 
@@ -27,6 +27,13 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
     let manifest = parse_text(source)?;
     assert(is_valid_cog_name(&manifest.cog.name));
     format_text(&manifest)
+}
+
+fn main() {
+    let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
+    let rendered = inspect_manifest(&toml).unwrap();
+    assert(rendered.contains("demo_service"));
+    print("cog manifest round-trip ok\n");
 }
 ```
 

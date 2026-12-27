@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal có độ bao phủ trình thông dịch một phần trên các biến thể Signal và số hiệu tín hiệu POSIX; luồng tín hiệu bất đồng bộ và bộ bảo vệ tiến trình được kiểm tra trong bộ kiểm thử tuân thủ ngôn ngữ."
 locale: "vi"
 canonicalId: "stdlib/signal"
-canonicalSha256: "16800e73d5d2b09e"
+canonicalSha256: "fa873d05dcc8683d"
 slug: "/vi/docs/stdlib/signal"
 ---
 
@@ -42,6 +42,26 @@ flowchart LR
 ---
 
 ## Khởi động nhanh {#quick-start}
+
+### Siêu dữ liệu tín hiệu thuần và trạng thái `SignalFlag` (chạy được không cần tín hiệu hệ điều hành) {#pure-signal-helpers}
+
+```verum
+mount core.sys.signal.{Signal, SignalFlag};
+
+fn main() {
+    let sig = Signal.Term;
+    assert_eq(sig.name(), "SIGTERM");
+    assert(sig.is_catchable());
+    assert(!Signal.Kill.is_catchable());
+
+    let flag = SignalFlag.new();
+    assert(!flag.is_set());
+    flag.set();
+    assert(flag.take());
+    assert(!flag.is_set());
+    print(f"signal ok: {sig.name()} ({sig.to_raw()})\n");
+}
+```
 
 ### Tắt máy chủ êm dịu với `select` và `CancellationToken` {#graceful-server-shutdown-with-select-and-cancellationtoken}
 

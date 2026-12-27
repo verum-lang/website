@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（byte-primitive）。纯 Verum 实现的 Ed25519、NIST P-256、X25519、ECVRF 与 BLS12-381。core-tests/security/ecc/* 下的一致性套件在清单中仍为 unverified；X25519 在解释器下可复现 RFC 7748 测试向量，BLS12-381 可在 Tier 1 AOT 中原生执行。"
 locale: "zh"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/zh/docs/stdlib/security/ecc"
 ---
 
@@ -29,6 +29,26 @@ slug: "/zh/docs/stdlib/security/ecc"
 | **`p256`** | NIST P-256 (secp256r1) | 需要 FIPS 认证的部署、JWS ES256、TLS ECDSA 套件。 |
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | 可验证随机函数（VRF）— 领导者选举、抽签（sortition）、抽奖、NSEC5。复用 Ed25519 密钥对。 |
 | **`bls12_381`** | BLS12-381（配对友好） | 阈值签名 + 多重签名 + 聚合签名、零知识配对后端（Halo2 / KZG10）。被 Eth2 PoS、Drand、Filecoin、Zcash Sapling、Algorand 紧凑证书及 Chia 采用。 |
+
+## 快速开始 {#quick-start}
+
+从 32 字节种子派生 Ed25519 公钥，按 RFC 8032 确定性地对消息签名，并验证篡改会导致认证失败：
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

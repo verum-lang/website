@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Các bài kiểm thử đơn vị trên trình thông dịch bao phủ các enum và biến thể lỗi của core.cog.manifest. Giải mã kho lưu trữ, ký Ed25519 và phân giải PubGrub có các bộ kiểm thử chưa được xác minh, và các API thư viện này vẫn tách biệt với phần cài đặt Rust của CLI máy chủ."
 locale: "vi"
 canonicalId: "stdlib/cog"
-canonicalSha256: "2105a65f93e00824"
+canonicalSha256: "6a86c5ae6c082f3b"
 slug: "/vi/docs/stdlib/cog"
 ---
 
@@ -27,6 +27,13 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
     let manifest = parse_text(source)?;
     assert(is_valid_cog_name(&manifest.cog.name));
     format_text(&manifest)
+}
+
+fn main() {
+    let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
+    let rendered = inspect_manifest(&toml).unwrap();
+    assert(rendered.contains("demo_service"));
+    print("cog manifest round-trip ok\n");
 }
 ```
 

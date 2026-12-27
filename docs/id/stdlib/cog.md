@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Uji unit interpreter mencakup enum dan varian galat core.cog.manifest. Dekode arsip, penandatanganan Ed25519, dan resolusi PubGrub memiliki suite yang belum terverifikasi, dan API pustaka ini tetap terpisah dari implementasi Rust milik CLI host."
 locale: "id"
 canonicalId: "stdlib/cog"
-canonicalSha256: "2105a65f93e00824"
+canonicalSha256: "6a86c5ae6c082f3b"
 slug: "/id/docs/stdlib/cog"
 ---
 
@@ -35,6 +35,13 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
     let manifest = parse_text(source)?;
     assert(is_valid_cog_name(&manifest.cog.name));
     format_text(&manifest)
+}
+
+fn main() {
+    let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
+    let rendered = inspect_manifest(&toml).unwrap();
+    assert(rendered.contains("demo_service"));
+    print("cog manifest round-trip ok\n");
 }
 ```
 

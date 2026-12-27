@@ -59,13 +59,14 @@ kernel-checked proof trace.
 ```verum
 mount core.verify.{
     VerificationLevel, ProofAttempt, VerificationOutcome,
-    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    CertificateSummary,
     parse_level, nu_render, is_stricter_than,
     evaluate_attempt, requires_runtime_check,
     validate_schema,
 };
+mount core.verify.certificate.CERTIFICATE_SCHEMA_VERSION_MAX;
 
-fn inspect_verification_policy() {
+fn main() {
     let level = parse_level("certified").unwrap();
     assert_eq(nu_render(level), "ω·2+2");
     assert(is_stricter_than(level, VerificationLevel.Formal));
@@ -90,6 +91,7 @@ fn inspect_verification_policy() {
         metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
     };
     assert(validate_schema(cert));
+    print(f"verify ok: {nu_render(level)}\n");
 }
 ```
 

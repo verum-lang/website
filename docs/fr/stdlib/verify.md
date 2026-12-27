@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "La couverture de régression de l’interpréteur exerce core.verify.level (les douze variantes de VerificationLevel, l’analyse canonique, la projection ordinale et les prédicats de capacité). coherence, kernel_v0 et kernel_soundness restent non vérifiés dans l’inventaire de conformité ; attempt, certificate, kernel_self_soundness, codegen_soundness et separation_soundness ne sont pas audités."
 locale: "fr"
 canonicalId: "stdlib/verify"
-canonicalSha256: "e98e009f6e979f05"
+canonicalSha256: "f83f4e6fa0d36515"
 slug: "/fr/docs/stdlib/verify"
 ---
 
@@ -46,13 +46,14 @@ Le compilateur possède la résolution SMT, l’extraction de preuves, le rejeu 
 ```verum
 mount core.verify.{
     VerificationLevel, ProofAttempt, VerificationOutcome,
-    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    CertificateSummary,
     parse_level, nu_render, is_stricter_than,
     evaluate_attempt, requires_runtime_check,
     validate_schema,
 };
+mount core.verify.certificate.CERTIFICATE_SCHEMA_VERSION_MAX;
 
-fn inspect_verification_policy() {
+fn main() {
     let level = parse_level("certified").unwrap();
     assert_eq(nu_render(level), "ω·2+2");
     assert(is_stricter_than(level, VerificationLevel.Formal));
@@ -77,6 +78,7 @@ fn inspect_verification_policy() {
         metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
     };
     assert(validate_schema(cert));
+    print(f"verify ok: {nu_render(level)}\n");
 }
 ```
 

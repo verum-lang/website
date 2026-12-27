@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/signal は Signal バリアントおよび POSIX シグナル番号に対する部分的なインタプリタカバレッジを持ちます。非同期シグナルストリームおよびプロセスガードは言語適合性スイートでテストされています。"
 locale: "ja"
 canonicalId: "stdlib/signal"
-canonicalSha256: "16800e73d5d2b09e"
+canonicalSha256: "fa873d05dcc8683d"
 slug: "/ja/docs/stdlib/signal"
 ---
 
@@ -41,6 +41,26 @@ flowchart LR
 ---
 
 ## クイックスタート {#quick-start}
+
+### 純粋なシグナルメタデータと `SignalFlag` の状態（OS シグナルなしで実行可能） {#pure-signal-helpers}
+
+```verum
+mount core.sys.signal.{Signal, SignalFlag};
+
+fn main() {
+    let sig = Signal.Term;
+    assert_eq(sig.name(), "SIGTERM");
+    assert(sig.is_catchable());
+    assert(!Signal.Kill.is_catchable());
+
+    let flag = SignalFlag.new();
+    assert(!flag.is_set());
+    flag.set();
+    assert(flag.take());
+    assert(!flag.is_set());
+    print(f"signal ok: {sig.name()} ({sig.to_raw()})\n");
+}
+```
 
 ### `select` と `CancellationToken` によるグレースフルサーバーシャットダウン {#graceful-server-shutdown-with-select-and-cancellationtoken}
 

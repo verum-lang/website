@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/architecture/{phase,parse,composition,corpus} disposent d'une couverture de régression dans l'interpréteur sur la surface de données ATS-V ; les suites restantes adjunction, anti-pattern et MTAC sont non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "8655328c3ffd013e"
+canonicalSha256: "edc3cde836f4e1db"
 slug: "/fr/docs/stdlib/architecture"
 ---
 
@@ -76,7 +76,7 @@ mount core.architecture.types.{
 };
 mount core.architecture.anti_patterns.{AntiPatternCode, anti_pattern_code_str};
 
-fn check_arch_invariants() {
+fn main() {
     let ingress = capability_http2_inbound();
     let db = capability_persist_database("postgres/main");
     assert_eq(capability_tag(ingress), "network");
@@ -86,6 +86,7 @@ fn check_arch_invariants() {
     assert(foundation_directly_subsumed_by(Foundation.Mltt, Foundation.Cic));
     assert(lifecycle_rank(Lifecycle.Theorem("v1")) > lifecycle_rank(Lifecycle.Definition));
     assert_eq(anti_pattern_code_str(AntiPatternCode.CapabilityEscalation), "ATS-V-AP-001");
+    print("architecture invariants ok\n");
 }
 ```
 

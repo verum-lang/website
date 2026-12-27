@@ -21,6 +21,33 @@ unregistered runtime intrinsics.
 :::
 
 
+## Quick start {#quick-start}
+
+Run a deterministic FIPS 203 ML-KEM-768 keygen, encapsulation, and decapsulation round-trip in pure Verum:
+
+```verum
+mount core.security.pq.ml_kem.{
+    MlKemVariant,
+    ml_kem_keygen_internal,
+    ml_kem_encapsulate_internal,
+    ml_kem_decapsulate,
+};
+
+fn main() {
+    let d: [Byte; 32] = [0x11 as Byte; 32];
+    let z: [Byte; 32] = [0x22 as Byte; 32];
+    let m: [Byte; 32] = [0x33 as Byte; 32];
+
+    let kp = ml_kem_keygen_internal(MlKemVariant.MlKem768, &d, &z).unwrap();
+    let enc = ml_kem_encapsulate_internal(MlKemVariant.MlKem768, kp.public_key.as_slice(), &m).unwrap();
+    let shared = ml_kem_decapsulate(MlKemVariant.MlKem768, kp.secret_key.as_slice(), enc.ciphertext.as_slice()).unwrap();
+
+    assert_eq(shared.len(), 32);
+    assert_eq(shared, enc.shared_secret);
+    print(f"ml-kem-768 ok: pk={kp.public_key.len()}B, ct={enc.ciphertext.len()}B, ss={shared.len()}B\n");
+}
+```
+
 ## Why post-quantum now?
 
 Classical public-key cryptography (RSA, ECDH, ECDSA) is secured by

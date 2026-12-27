@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol 在 RESP3 線路型別與 RespError 上具備僅限迴歸的直譯器涵蓋率；pubsub、stream、transaction 與即時 TCP 用戶端測試套件仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/redis"
-canonicalSha256: "9555978c38fbbf39"
+canonicalSha256: "00998e0369250243"
 slug: "/zh-tw/docs/stdlib/redis"
 ---
 
@@ -20,6 +20,28 @@ slug: "/zh-tw/docs/stdlib/redis"
 - 當需要使用管線（pipeline）、Streams、消費者群組（consumer groups）、雜湊表、集合、有序集合、`SCAN`、`MULTI`/`EXEC`、`PUBLISH` 或 Lua `EVAL`/`EVALSHA` 時，請直接使用 `core.redis`（或透過 `RedisCacheAdapter.client()` 借用 `&RedisClient`）。
 
 ## 快速開始 {#quick-start}
+
+### 純用戶端組態與 RESP3 編碼器（不需伺服器即可執行） {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### 透過連線中的 Redis 伺服器執行非同步計數器與管線 {#async-counter-and-pipeline}
 
 ```verum
 mount core.redis.{

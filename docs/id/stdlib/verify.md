@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Cakupan regresi interpreter menguji core.verify.level (seluruh dua belas varian VerificationLevel, penguraian kanonik, proyeksi ordinal, dan predikat kapabilitas). coherence, kernel_v0, dan kernel_soundness belum terverifikasi dalam inventaris kesesuaian; attempt, certificate, kernel_self_soundness, codegen_soundness, dan separation_soundness belum diaudit."
 locale: "id"
 canonicalId: "stdlib/verify"
-canonicalSha256: "e98e009f6e979f05"
+canonicalSha256: "f83f4e6fa0d36515"
 slug: "/id/docs/stdlib/verify"
 ---
 
@@ -63,13 +63,14 @@ tidak menjalankan solver SMT atau memalsukan jejak bukti yang diperiksa kernel.
 ```verum
 mount core.verify.{
     VerificationLevel, ProofAttempt, VerificationOutcome,
-    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    CertificateSummary,
     parse_level, nu_render, is_stricter_than,
     evaluate_attempt, requires_runtime_check,
     validate_schema,
 };
+mount core.verify.certificate.CERTIFICATE_SCHEMA_VERSION_MAX;
 
-fn inspect_verification_policy() {
+fn main() {
     let level = parse_level("certified").unwrap();
     assert_eq(nu_render(level), "ω·2+2");
     assert(is_stricter_than(level, VerificationLevel.Formal));
@@ -94,6 +95,7 @@ fn inspect_verification_policy() {
         metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
     };
     assert(validate_schema(cert));
+    print(f"verify ok: {nu_render(level)}\n");
 }
 ```
 

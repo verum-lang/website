@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Testes unitários do interpretador cobrem enums e variantes de erro de core.cog.manifest. Decodificação de arquivo, assinatura Ed25519 e resolução PubGrub possuem suítes não verificadas, e essas APIs de biblioteca permanecem separadas das implementações em Rust da CLI do hospedeiro."
 locale: "pt-br"
 canonicalId: "stdlib/cog"
-canonicalSha256: "2105a65f93e00824"
+canonicalSha256: "6a86c5ae6c082f3b"
 slug: "/pt-br/docs/stdlib/cog"
 ---
 
@@ -36,6 +36,13 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
     let manifest = parse_text(source)?;
     assert(is_valid_cog_name(&manifest.cog.name));
     format_text(&manifest)
+}
+
+fn main() {
+    let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
+    let rendered = inspect_manifest(&toml).unwrap();
+    assert(rendered.contains("demo_service"));
+    print("cog manifest round-trip ok\n");
 }
 ```
 

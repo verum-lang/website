@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types 针对 StorageError 与 PresignMethod 具备 regression-only 解释器覆盖；S3 客户端与 SigV4 签名测试套件在 INVENTORY.md 中仍处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/storage"
-canonicalSha256: "0241d1fe05fda2ae"
+canonicalSha256: "f7cc599ca2e99d9c"
 slug: "/zh/docs/stdlib/storage"
 ---
 
@@ -19,6 +19,34 @@ slug: "/zh/docs/stdlib/storage"
 协议类型与选项构造函数可从根模块挂载（`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`），S3 客户端与签名原语则从 `core.storage.s3` 或 `core.storage.s3.signing` 挂载。
 
 ## 快速开始 {#quick-start}
+
+### 纯对象选项与 S3 配置构建器（无需存储桶即可运行） {#pure-storage-options}
+
+```verum
+mount core.storage.{
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, s3_config};
+
+fn main() {
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
+
+    assert(get_options_default().with_range(0, 1023).is_ok());
+    assert(get_options_default().with_range(100, 50).is_err());
+    assert(presign_options_get(900).is_ok());
+
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let _cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    assert_eq(put_opts.content_type, "text/plain");
+    print(f"storage ok: ct={put_opts.content_type}, owner={put_opts.user_metadata.get(&\"Owner\").unwrap()}\n");
+}
+```
+
+### 使用 `S3Client` 上传、下载与预签名 {#s3-client-upload}
 
 ```verum
 mount core.net.http.HttpClient;

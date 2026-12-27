@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5（位元組原語）。純 Verum 的 Ed25519、NIST P-256、X25519、ECVRF 與 BLS12-381 實作。core-tests/security/ecc/* 底下的一致性測試套件在清冊中仍為 unverified；X25519 在直譯器下可重現 RFC 7748 向量，而 BLS12-381 可在 Tier 1 AOT 原生執行。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/zh-tw/docs/stdlib/security/ecc"
 ---
 
@@ -29,6 +29,26 @@ slug: "/zh-tw/docs/stdlib/security/ecc"
 | **`p256`** | NIST P-256 (secp256r1) | 需要 FIPS 驗證的部署環境、JWS ES256、TLS ECDSA 套件。 |
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | 可驗證隨機函式（Verifiable Random Function） — 領導者選舉、抽籤（sortition）、樂透、NSEC5。重用 Ed25519 金鑰對。 |
 | **`bls12_381`** | BLS12-381（配對友善曲線） | 門檻簽章 + 多重簽章 + 聚合簽章、零知識配對後端（Halo2 / KZG10）。獲 Eth2 PoS、Drand、Filecoin、Zcash Sapling、Algorand 精簡憑證、Chia 採用。 |
+
+## 快速入門 {#quick-start}
+
+從 32 位元組種子衍生 Ed25519 公鑰、依 RFC 8032 具決定性地簽署訊息，並驗證遭到竄改的訊息無法通過身分驗證：
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

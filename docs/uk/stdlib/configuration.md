@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error має регресійне покриття в інтерпретаторі над ідентифікаторами форматів і маршрутизацією ConfigError; набори format, json, toml, registry і convert залишаються неперевіреними в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "0041b8c4c86d8c68"
+canonicalSha256: "e4bc413101e03fe6"
 slug: "/uk/docs/stdlib/configuration"
 ---
 
@@ -20,6 +20,28 @@ slug: "/uk/docs/stdlib/configuration"
 - Використовуйте [`core.encoding`](/uk/docs/stdlib/encoding) безпосередньо для машинного обміну в мережевих форматах (JSON, Base64, hex, varint, JSON Pointer) без абстракцій концентратора конфігурації.
 
 ## Швидкий старт {#quick-start}
+
+### Чистий розбір TOML і допоміжні функції ідентифікаторів формату (виконується без дискового вводу-виводу) {#pure-toml-helpers}
+
+```verum
+mount core.configuration.toml.{parse, stringify_pretty};
+mount core.configuration.{format_id_json, format_id_toml};
+mount core.configuration.error.{ConfigErrorKind, config_error_kind_name};
+
+fn main() {
+    let src = "name = \"orders-api\"\nport = 8080\n";
+    let doc = parse(&src).unwrap();
+    let rendered = stringify_pretty(&doc);
+    assert(rendered.contains("orders-api"));
+    assert(rendered.contains("8080"));
+    assert(format_id_toml() != format_id_json());
+    let name = config_error_kind_name(&ConfigErrorKind.UnexpectedEof);
+    assert_eq(name, "UnexpectedEof");
+    print(f"configuration ok: toml={format_id_toml()}, kind={name}\n");
+}
+```
+
+### Автовизначення формату за шляхом до файла {#auto-detect-format}
 
 ```verum
 mount core.configuration.{

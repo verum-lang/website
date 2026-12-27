@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Реализации Ed25519, NIST P-256, X25519, ECVRF и BLS12-381 на чистом Verum. Наборы тестов соответствия в core-tests/security/ecc/* в инвентаре отмечены как unverified; X25519 воспроизводит векторы RFC 7748 в интерпретаторе, а BLS12-381 выполняется нативно на Уровне 1 AOT."
 locale: "ru"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/ru/docs/stdlib/security/ecc"
 ---
 
@@ -35,6 +35,26 @@ AOT без libc за пределами документированного ABI
 | **`p256`** | NIST P-256 (secp256r1) | Развёртывания с валидацией FIPS, JWS ES256, наборы шифров TLS ECDSA. |
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Проверяемая случайная функция (VRF) — выбор лидера, сортиция, лотерея, NSEC5. Переиспользует ключевую пару Ed25519. |
 | **`bls12_381`** | BLS12-381 (дружественная к спариваниям) | Пороговые + мультиподписи + агрегированные подписи, бэкенд ZK-спариваний (Halo2 / KZG10). Принята в Eth2 PoS, Drand, Filecoin, Zcash Sapling, компактных сертификатах Algorand, Chia. |
+
+## Быстрый старт {#quick-start}
+
+Выведите открытый ключ Ed25519 из 32-байтового семени, детерминированно подпишите сообщение согласно RFC 8032 и убедитесь, что подмена данных не проходит проверку подлинности:
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

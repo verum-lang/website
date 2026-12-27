@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Độ phủ hồi quy trên trình thông dịch thực thi core.verify.level (cả mười hai biến thể VerificationLevel, phân tích cú pháp chuẩn tắc, phép chiếu thứ tự và các vị từ năng lực). coherence, kernel_v0 và kernel_soundness chưa được xác minh trong danh mục tuân thủ; attempt, certificate, kernel_self_soundness, codegen_soundness và separation_soundness chưa được kiểm toán."
 locale: "vi"
 canonicalId: "stdlib/verify"
-canonicalSha256: "e98e009f6e979f05"
+canonicalSha256: "f83f4e6fa0d36515"
 slug: "/vi/docs/stdlib/verify"
 ---
 
@@ -63,13 +63,14 @@ SMT hay tạo giả một vết chứng minh đã qua kiểm tra nhân.
 ```verum
 mount core.verify.{
     VerificationLevel, ProofAttempt, VerificationOutcome,
-    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    CertificateSummary,
     parse_level, nu_render, is_stricter_than,
     evaluate_attempt, requires_runtime_check,
     validate_schema,
 };
+mount core.verify.certificate.CERTIFICATE_SCHEMA_VERSION_MAX;
 
-fn inspect_verification_policy() {
+fn main() {
     let level = parse_level("certified").unwrap();
     assert_eq(nu_render(level), "ω·2+2");
     assert(is_stricter_than(level, VerificationLevel.Formal));
@@ -94,6 +95,7 @@ fn inspect_verification_policy() {
         metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
     };
     assert(validate_schema(cert));
+    print(f"verify ok: {nu_render(level)}\n");
 }
 ```
 

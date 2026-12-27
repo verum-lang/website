@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho Ed25519, NIST P-256, X25519, ECVRF và BLS12-381. Các bộ kiểm thử tuân thủ dưới core-tests/security/ecc/* vẫn chưa được xác minh trong bảng kiểm kê; X25519 tái tạo lại các vector RFC 7748 dưới trình thông dịch và BLS12-381 thực thi nguyên bản trong AOT Tầng 1."
 locale: "vi"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/vi/docs/stdlib/security/ecc"
 ---
 
@@ -29,6 +29,26 @@ Mô-đun này khai báo năm giao diện đường cong.
 | **`p256`** | NIST P-256 (secp256r1) | Triển khai đạt chuẩn FIPS, JWS ES256, các bộ mã TLS ECDSA. |
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Hàm ngẫu nhiên có thể kiểm chứng (Verifiable Random Function) — bầu chọn nút dẫn đầu, phân bổ ngẫu nhiên (sortition), xổ số, NSEC5. Tái sử dụng cặp khóa Ed25519. |
 | **`bls12_381`** | BLS12-381 (thân thiện với ghép cặp) | Chữ ký ngưỡng + đa chữ ký + chữ ký tổng hợp, phần phụ trợ ghép cặp ZK (Halo2 / KZG10). Được áp dụng bởi Eth2 PoS, Drand, Filecoin, Zcash Sapling, chứng chỉ nén Algorand, Chia. |
+
+## Bắt đầu nhanh {#quick-start}
+
+Dẫn xuất khóa công khai Ed25519 từ hạt giống 32 byte, ký một thông điệp tất định theo RFC 8032 và xác minh rằng dữ liệu bị sửa đổi sẽ không vượt qua bước xác thực:
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

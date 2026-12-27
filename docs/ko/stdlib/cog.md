@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "인터프리터 단위 테스트가 core.cog.manifest 열거형과 오류 배리언트를 다룹니다. 아카이브 디코딩, Ed25519 서명 및 PubGrub 해결은 미검증(unverified) 스위트를 보유하고 있으며, 이 라이브러리 API들은 호스트 CLI의 Rust 구현과는 별개입니다."
 locale: "ko"
 canonicalId: "stdlib/cog"
-canonicalSha256: "2105a65f93e00824"
+canonicalSha256: "6a86c5ae6c082f3b"
 slug: "/ko/docs/stdlib/cog"
 ---
 
@@ -27,6 +27,13 @@ fn inspect_manifest(source: &Text) -> Result<Text, core.cog.manifest.ManifestErr
     let manifest = parse_text(source)?;
     assert(is_valid_cog_name(&manifest.cog.name));
     format_text(&manifest)
+}
+
+fn main() {
+    let toml = "[cog]\nname = \"demo_service\"\nversion = \"1.2.3\"\n";
+    let rendered = inspect_manifest(&toml).unwrap();
+    assert(rendered.contains("demo_service"));
+    print("cog manifest round-trip ok\n");
 }
 ```
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "core-tests/signal, Signal varyantları ve POSIX sinyal numaraları üzerinde kısmi yorumlayıcı kapsamına sahiptir; eşzamansız sinyal akışları ve süreç korumaları dil uyumluluk paketinde çalıştırılmaktadır."
 locale: "tr"
 canonicalId: "stdlib/signal"
-canonicalSha256: "16800e73d5d2b09e"
+canonicalSha256: "fa873d05dcc8683d"
 slug: "/tr/docs/stdlib/signal"
 ---
 
@@ -47,6 +47,26 @@ flowchart LR
 ---
 
 ## Hızlı başlangıç {#quick-start}
+
+### Saf sinyal üstverisi ve `SignalFlag` durumu (işletim sistemi sinyalleri olmadan çalıştırılabilir) {#pure-signal-helpers}
+
+```verum
+mount core.sys.signal.{Signal, SignalFlag};
+
+fn main() {
+    let sig = Signal.Term;
+    assert_eq(sig.name(), "SIGTERM");
+    assert(sig.is_catchable());
+    assert(!Signal.Kill.is_catchable());
+
+    let flag = SignalFlag.new();
+    assert(!flag.is_set());
+    flag.set();
+    assert(flag.take());
+    assert(!flag.is_set());
+    print(f"signal ok: {sig.name()} ({sig.to_raw()})\n");
+}
+```
 
 ### `select` ve `CancellationToken` ile zarif sunucu kapatma {#graceful-server-shutdown-with-select-and-cancellationtoken}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (bayt ilkeli). Saf Verum Ed25519, NIST P-256, X25519, ECVRF ve BLS12-381 uygulamaları. core-tests/security/ecc/* altındaki uyumluluk paketleri envanterde henüz doğrulanmamıştır; X25519 yorumlayıcı altında RFC 7748 vektörlerini yeniden üretir ve BLS12-381 Katman 1 AOT'de yerel olarak yürütülür."
 locale: "tr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/tr/docs/stdlib/security/ecc"
 ---
 
@@ -29,6 +29,26 @@ Modül beş eğri arayüzü bildirir.
 | **`p256`** | NIST P-256 (secp256r1) | FIPS onaylı dağıtımlar, JWS ES256, TLS ECDSA paketleri. |
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Doğrulanabilir Rastgele İşlev — lider seçimi, kura (sortition), çekiliş, NSEC5. Ed25519 anahtar çiftini yeniden kullanır. |
 | **`bls12_381`** | BLS12-381 (eşleme dostu) | Eşik + çoklu imza + toplu imzalar, ZK eşleme arka ucu (Halo2 / KZG10). Eth2 PoS, Drand, Filecoin, Zcash Sapling, Algorand kompakt sertifikaları, Chia tarafından benimsenmiştir. |
+
+## Hızlı başlangıç {#quick-start}
+
+32 baytlık bir tohumdan bir Ed25519 açık anahtarı türetin, bir iletiyi RFC 8032'ye göre deterministik olarak imzalayın ve kurcalamanın kimlik doğrulamadan geçemediğini doğrulayın:
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

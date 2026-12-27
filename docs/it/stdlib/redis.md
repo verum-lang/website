@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol offre una copertura per l'interprete di sola regressione sui tipi wire RESP3 e su RespError; le suite per pubsub, stream, transazioni e client TCP live restano non verificate."
 locale: "it"
 canonicalId: "stdlib/redis"
-canonicalSha256: "9555978c38fbbf39"
+canonicalSha256: "00998e0369250243"
 slug: "/it/docs/stdlib/redis"
 ---
 
@@ -30,6 +30,28 @@ lato server.
   `PUBLISH` oppure `EVAL`/`EVALSHA` in Lua.
 
 ## Avvio rapido {#quick-start}
+
+### Configurazione pura del client ed encoder RESP3 (eseguibile senza server) {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### Contatore asincrono e pipeline su un server Redis attivo {#async-counter-and-pipeline}
 
 ```verum
 mount core.redis.{

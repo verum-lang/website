@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5(도메인). 순수 Verum 기반 FIPS 203 ML-KEM, FIPS 204 ML-DSA 및 FIPS 205 SLH-DSA 구현이며, core-tests/security/pq/* 아래의 적합성 스위트는 적합성 인벤토리에서 아직 검증되지 않았습니다."
 locale: "ko"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "c0a65740df13a926"
+canonicalSha256: "2a9630f19e0db42a"
 slug: "/ko/docs/stdlib/security/pq"
 ---
 
@@ -20,6 +20,33 @@ slug: "/ko/docs/stdlib/security/pq"
 
 :::
 
+
+## 빠른 시작 {#quick-start}
+
+순수 Verum으로 결정론적 FIPS 203 ML-KEM-768 키 생성, 캡슐화 및 역캡슐화 왕복을 실행합니다:
+
+```verum
+mount core.security.pq.ml_kem.{
+    MlKemVariant,
+    ml_kem_keygen_internal,
+    ml_kem_encapsulate_internal,
+    ml_kem_decapsulate,
+};
+
+fn main() {
+    let d: [Byte; 32] = [0x11 as Byte; 32];
+    let z: [Byte; 32] = [0x22 as Byte; 32];
+    let m: [Byte; 32] = [0x33 as Byte; 32];
+
+    let kp = ml_kem_keygen_internal(MlKemVariant.MlKem768, &d, &z).unwrap();
+    let enc = ml_kem_encapsulate_internal(MlKemVariant.MlKem768, kp.public_key.as_slice(), &m).unwrap();
+    let shared = ml_kem_decapsulate(MlKemVariant.MlKem768, kp.secret_key.as_slice(), enc.ciphertext.as_slice()).unwrap();
+
+    assert_eq(shared.len(), 32);
+    assert_eq(shared, enc.shared_secret);
+    print(f"ml-kem-768 ok: pk={kp.public_key.len()}B, ct={enc.ciphertext.len()}B, ss={shared.len()}B\n");
+}
+```
 
 ## 왜 지금 양자 내성인가? {#why-post-quantum-now}
 

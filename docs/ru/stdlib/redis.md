@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Набор core-tests/redis/protocol имеет регрессионное покрытие в интерпретаторе для сетевых типов RESP3 и RespError; наборы pubsub, stream, transaction и живого TCP-клиента остаются непроверенными."
 locale: "ru"
 canonicalId: "stdlib/redis"
-canonicalSha256: "9555978c38fbbf39"
+canonicalSha256: "00998e0369250243"
 slug: "/ru/docs/stdlib/redis"
 ---
 
@@ -20,6 +20,28 @@ slug: "/ru/docs/stdlib/redis"
 - Используйте `core.redis` напрямую (или заимствуйте `&RedisClient` через `RedisCacheAdapter.client()`) для конвейеров, потоков (Streams), групп потребителей, хешей, множеств, сортированных множеств, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` или Lua-скриптов `EVAL`/`EVALSHA`.
 
 ## Быстрый старт {#quick-start}
+
+### Чистая конфигурация клиента и кодировщик RESP3 (выполняется без сервера) {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### Асинхронный счётчик и конвейер поверх живого сервера Redis {#async-counter-and-pipeline}
 
 ```verum
 mount core.redis.{

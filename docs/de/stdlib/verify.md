@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Interpreter-Regressionstests decken core.verify.level ab (alle zwölf VerificationLevel-Varianten, kanonisches Parsing, Ordinalprojektion und Fähigkeitsprädikate). coherence, kernel_v0 und kernel_soundness sind im Konformitätsinventar unverifiziert; attempt, certificate, kernel_self_soundness, codegen_soundness und separation_soundness sind ungeprüft."
 locale: "de"
 canonicalId: "stdlib/verify"
-canonicalSha256: "e98e009f6e979f05"
+canonicalSha256: "f83f4e6fa0d36515"
 slug: "/de/docs/stdlib/verify"
 ---
 
@@ -66,13 +66,14 @@ erzeugt er eine kernelgeprüfte Beweisspur.
 ```verum
 mount core.verify.{
     VerificationLevel, ProofAttempt, VerificationOutcome,
-    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    CertificateSummary,
     parse_level, nu_render, is_stricter_than,
     evaluate_attempt, requires_runtime_check,
     validate_schema,
 };
+mount core.verify.certificate.CERTIFICATE_SCHEMA_VERSION_MAX;
 
-fn inspect_verification_policy() {
+fn main() {
     let level = parse_level("certified").unwrap();
     assert_eq(nu_render(level), "ω·2+2");
     assert(is_stricter_than(level, VerificationLevel.Formal));
@@ -97,6 +98,7 @@ fn inspect_verification_policy() {
         metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
     };
     assert(validate_schema(cert));
+    print(f"verify ok: {nu_render(level)}\n");
 }
 ```
 

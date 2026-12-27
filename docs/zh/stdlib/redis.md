@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol 针对 RESP3 线协议类型与 RespError 具备 regression-only 解释器覆盖；pubsub、stream、transaction 以及实时 TCP 客户端测试套件仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/redis"
-canonicalSha256: "9555978c38fbbf39"
+canonicalSha256: "00998e0369250243"
 slug: "/zh/docs/stdlib/redis"
 ---
 
@@ -20,6 +20,28 @@ slug: "/zh/docs/stdlib/redis"
 - 当需要流水线（pipeline）、流、消费者组、哈希、集合、有序集合、`SCAN`、`MULTI`/`EXEC`、`PUBLISH` 或 Lua `EVAL`/`EVALSHA` 时，直接使用 `core.redis`（或通过 `RedisCacheAdapter.client()` 借用 `&RedisClient`）。
 
 ## 快速开始 {#quick-start}
+
+### 纯客户端配置与 RESP3 编码器（无需服务器即可运行） {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### 通过实时 Redis 服务器执行异步计数器与流水线 {#async-counter-and-pipeline}
 
 ```verum
 mount core.redis.{

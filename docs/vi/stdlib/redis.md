@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol có độ bao phủ trình thông dịch chỉ hồi quy trên các kiểu dây RESP3 và RespError; các bộ kiểm thử pubsub, stream, transaction và máy khách TCP trực tiếp vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/redis"
-canonicalSha256: "9555978c38fbbf39"
+canonicalSha256: "00998e0369250243"
 slug: "/vi/docs/stdlib/redis"
 ---
 
@@ -30,6 +30,28 @@ phía máy chủ.
   hoặc Lua `EVAL`/`EVALSHA`.
 
 ## Khởi đầu nhanh {#quick-start}
+
+### Cấu hình máy khách thuần và bộ mã hóa RESP3 (chạy được không cần máy chủ) {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### Bộ đếm bất đồng bộ và pipeline trên máy chủ Redis trực tiếp {#async-counter-and-pipeline}
 
 ```verum
 mount core.redis.{

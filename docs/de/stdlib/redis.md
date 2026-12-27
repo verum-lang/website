@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol verfügt über reine Regressions-Interpreter-Abdeckung für RESP3-Wire-Typen und RespError; pubsub-, stream-, transaction- und Live-TCP-Client-Suiten bleiben unverifiziert."
 locale: "de"
 canonicalId: "stdlib/redis"
-canonicalSha256: "9555978c38fbbf39"
+canonicalSha256: "00998e0369250243"
 slug: "/de/docs/stdlib/redis"
 ---
 
@@ -30,6 +30,28 @@ serverseitiges Lua-Scripting.
   `EVAL`/`EVALSHA`.
 
 ## Schnellstart {#quick-start}
+
+### Reine Client-Konfiguration und RESP3-Encoder (ohne Server ausführbar) {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### Asynchroner Zähler und Pipeline über einen Live-Redis-Server {#async-counter-and-pipeline}
 
 ```verum
 mount core.redis.{

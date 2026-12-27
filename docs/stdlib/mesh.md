@@ -19,6 +19,32 @@ status_detail: "Pure-data unit tests cover Envoy xDS resource enums and Kubernet
 
 `mount core.mesh.xds.*;` re-exports `XdsError`, `TypeUrl`, `ResourceName`, `Node` (`XdsNode`), `AdsAuth`, `AdsConfig`, `Listener` (`XdsListener`), `Cluster`, `RouteConfiguration`, `ClusterLoadAssignment`, `XdsResource`, `ParsedResource`, `AdsClient`, `Subscription` (`XdsSubscription`), `DiscoveryResponse`, `DiscoveryDelta`, and `DiscoveryEvent`.
 
+### Pure xDS node and config builder (runnable without a control plane) {#pure-xds-config}
+
+```verum
+mount core.mesh.xds.{AdsAuth, AdsConfig, Node, ResourceName, TypeUrl};
+mount core.time.duration.Duration;
+
+fn main() {
+    let node = Node.new("sidecar-0", "payments-prod")
+        .with_locality("us-east", "us-east-1a", Maybe.None)
+        .with_user_agent("verum-envoy", "0.1");
+
+    let cfg = AdsConfig.new("istiod.istio-system:15010", node)
+        .with_auth(AdsAuth.Bearer("token"))
+        .with_use_delta(true)
+        .with_keepalive(Duration.from_secs(10));
+
+    let res = ResourceName.xdstp(&"control.example", &"envoy.config.listener.v3.Listener", &"ingress");
+    let listener_type = TypeUrl.new("type.googleapis.com/envoy.config.listener.v3.Listener");
+    assert_eq(cfg.node.id, "sidecar-0");
+    assert(cfg.use_delta);
+    assert_eq(*res.value(), "xdstp://control.example/envoy.config.listener.v3.Listener/ingress");
+    assert_eq(*listener_type.value(), "type.googleapis.com/envoy.config.listener.v3.Listener");
+    print(f"mesh xds ok: node={cfg.node.id}, res={res.value()}\n");
+}
+```
+
 ### Quick start: connect, subscribe, and discovery loop
 
 ```verum

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Набор core-tests/storage/types имеет регрессионное покрытие в интерпретаторе для StorageError и PresignMethod; наборы S3-клиента и подписания SigV4 остаются непроверенными в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/storage"
-canonicalSha256: "0241d1fe05fda2ae"
+canonicalSha256: "f7cc599ca2e99d9c"
 slug: "/ru/docs/stdlib/storage"
 ---
 
@@ -29,6 +29,34 @@ MinIO, Cloudflare R2, Wasabi, Backblaze B2 и других S3-совместим
 `core.storage.s3.signing`.
 
 ## Быстрый старт {#quick-start}
+
+### Чистые параметры объектов и строитель конфигурации S3 (выполняется без бакета) {#pure-storage-options}
+
+```verum
+mount core.storage.{
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, s3_config};
+
+fn main() {
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
+
+    assert(get_options_default().with_range(0, 1023).is_ok());
+    assert(get_options_default().with_range(100, 50).is_err());
+    assert(presign_options_get(900).is_ok());
+
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let _cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    assert_eq(put_opts.content_type, "text/plain");
+    print(f"storage ok: ct={put_opts.content_type}, owner={put_opts.user_metadata.get(&\"Owner\").unwrap()}\n");
+}
+```
+
+### Загрузка, скачивание и предподписание с помощью `S3Client` {#s3-client-upload}
 
 ```verum
 mount core.net.http.HttpClient;

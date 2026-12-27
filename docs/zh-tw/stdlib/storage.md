@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types 在 StorageError 與 PresignMethod 上具備僅限迴歸的直譯器涵蓋率；S3 用戶端與 SigV4 簽署測試套件在 INVENTORY.md 中仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/storage"
-canonicalSha256: "0241d1fe05fda2ae"
+canonicalSha256: "f7cc599ca2e99d9c"
 slug: "/zh-tw/docs/stdlib/storage"
 ---
 
@@ -19,6 +19,34 @@ slug: "/zh-tw/docs/stdlib/storage"
 從根模組掛載協定型別與選項建構子（`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`），並從 `core.storage.s3` 或 `core.storage.s3.signing` 掛載 S3 用戶端與簽署原語。
 
 ## 快速入門 {#quick-start}
+
+### 純物件選項與 S3 組態建構器（不需儲存貯體即可執行） {#pure-storage-options}
+
+```verum
+mount core.storage.{
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, s3_config};
+
+fn main() {
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
+
+    assert(get_options_default().with_range(0, 1023).is_ok());
+    assert(get_options_default().with_range(100, 50).is_err());
+    assert(presign_options_get(900).is_ok());
+
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let _cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    assert_eq(put_opts.content_type, "text/plain");
+    print(f"storage ok: ct={put_opts.content_type}, owner={put_opts.user_metadata.get(&\"Owner\").unwrap()}\n");
+}
+```
+
+### 使用 `S3Client` 上傳、下載與產生預簽章 {#s3-client-upload}
 
 ```verum
 mount core.net.http.HttpClient;

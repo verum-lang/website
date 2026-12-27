@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementasi pure-Verum untuk Ed25519, NIST P-256, X25519, ECVRF, dan BLS12-381. Suite kesesuaian di bawah core-tests/security/ecc/* belum terverifikasi dalam inventaris; X25519 mereproduksi vektor RFC 7748 di bawah interpreter dan BLS12-381 berjalan secara natif di AOT Tingkat 1."
 locale: "id"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/id/docs/stdlib/security/ecc"
 ---
 
@@ -34,6 +34,26 @@ Modul ini mendeklarasikan lima antarmuka kurva.
 | **`p256`** | NIST P-256 (secp256r1) | Deployment tervalidasi FIPS, JWS ES256, suite ECDSA TLS. |
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Verifiable Random Function — pemilihan pemimpin, sortisi, lotre, NSEC5. Menggunakan kembali pasangan kunci Ed25519. |
 | **`bls12_381`** | BLS12-381 (ramah-pairing) | Tanda tangan ambang + multi-sig + agregat, backend pairing ZK (Halo2 / KZG10). Diadopsi oleh Eth2 PoS, Drand, Filecoin, Zcash Sapling, sertifikat ringkas Algorand, Chia. |
+
+## Mulai cepat {#quick-start}
+
+Turunkan kunci publik Ed25519 dari benih 32-bita, tandatangani pesan secara deterministik sesuai RFC 8032, dan verifikasi bahwa pemalsuan gagal dalam autentikasi:
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

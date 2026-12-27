@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (prymityw bajtowy). Implementacje Ed25519, NIST P-256, X25519, ECVRF oraz BLS12-381 w czystym Verum. Zestawy zgodności w core-tests/security/ecc/* pozostają niezweryfikowane w inwentarzu; X25519 odtwarza wektory RFC 7748 w interpreterze, a BLS12-381 wykonuje się natywnie na Poziomie 1 AOT."
 locale: "pl"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/pl/docs/stdlib/security/ecc"
 ---
 
@@ -35,6 +35,26 @@ Moduł deklaruje pięć interfejsów krzywych.
 | **`p256`** | NIST P-256 (secp256r1) | Wdrożenia z walidacją FIPS, JWS ES256, zestawy szyfrów TLS ECDSA. |
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | Weryfikowalna funkcja pseudolosowa (Verifiable Random Function) — wybór lidera, sortycja, loteria, NSEC5. Ponownie wykorzystuje parę kluczy Ed25519. |
 | **`bls12_381`** | BLS12-381 (przyjazna parowaniom) | Podpisy progowe + wielopodpisy + podpisy zagregowane, zaplecze parowań ZK (Halo2 / KZG10). Stosowana w Eth2 PoS, Drand, Filecoin, Zcash Sapling, kompaktowych certyfikatach Algorand, Chia. |
+
+## Szybki start {#quick-start}
+
+Wyprowadź klucz publiczny Ed25519 z 32-bajtowego ziarna, podpisz wiadomość deterministycznie zgodnie z RFC 8032 i sprawdź, czy manipulacja powoduje błąd uwierzytelniania:
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

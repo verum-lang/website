@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types verfügt über reine Regressions-Interpreter-Abdeckung für StorageError und PresignMethod; S3-Client- und SigV4-Signatur-Suiten bleiben in INVENTORY.md unverifiziert."
 locale: "de"
 canonicalId: "stdlib/storage"
-canonicalSha256: "0241d1fe05fda2ae"
+canonicalSha256: "f7cc599ca2e99d9c"
 slug: "/de/docs/stdlib/storage"
 ---
 
@@ -26,6 +26,34 @@ andere S3-kompatible Gateways.
 Binden Sie Protokolltypen und Optionskonstruktoren aus der Wurzel ein (`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`) sowie S3-Client-/Signatur-Primitive aus `core.storage.s3` oder `core.storage.s3.signing`.
 
 ## Schnellstart {#quick-start}
+
+### Reine Objektoptionen und S3-Konfigurations-Builder (ohne Bucket ausführbar) {#pure-storage-options}
+
+```verum
+mount core.storage.{
+    get_options_default, presign_options_get, put_options_default,
+};
+mount core.storage.s3.{AwsCredentials, s3_config};
+
+fn main() {
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain";
+    put_opts.if_none_match = true;
+    put_opts.user_metadata.insert("Owner", "release-bot");
+
+    assert(get_options_default().with_range(0, 1023).is_ok());
+    assert(get_options_default().with_range(100, 50).is_err());
+    assert(presign_options_get(900).is_ok());
+
+    let creds = AwsCredentials.new("AKIAEXAMPLE", "secret-key");
+    let _cfg = s3_config("https://minio.local:9000", "us-east-1", "artifacts", creds)
+        .with_path_style(true);
+    assert_eq(put_opts.content_type, "text/plain");
+    print(f"storage ok: ct={put_opts.content_type}, owner={put_opts.user_metadata.get(&\"Owner\").unwrap()}\n");
+}
+```
+
+### Hochladen, Herunterladen und Presigning mit `S3Client` {#s3-client-upload}
 
 ```verum
 mount core.net.http.HttpClient;

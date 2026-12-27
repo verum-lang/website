@@ -17,6 +17,28 @@ status_detail: "core-tests/configuration/error carries regression-only interpret
 
 ## Quick start
 
+### Pure TOML parse and format-identifier helpers (runnable without disk I/O) {#pure-toml-helpers}
+
+```verum
+mount core.configuration.toml.{parse, stringify_pretty};
+mount core.configuration.{format_id_json, format_id_toml};
+mount core.configuration.error.{ConfigErrorKind, config_error_kind_name};
+
+fn main() {
+    let src = "name = \"orders-api\"\nport = 8080\n";
+    let doc = parse(&src).unwrap();
+    let rendered = stringify_pretty(&doc);
+    assert(rendered.contains("orders-api"));
+    assert(rendered.contains("8080"));
+    assert(format_id_toml() != format_id_json());
+    let name = config_error_kind_name(&ConfigErrorKind.UnexpectedEof);
+    assert_eq(name, "UnexpectedEof");
+    print(f"configuration ok: toml={format_id_toml()}, kind={name}\n");
+}
+```
+
+### Auto-detecting format from file path {#auto-detect-format}
+
 ```verum
 mount core.configuration.{
     ConfigError, format_id_json, load_text_for_path, dump_text,

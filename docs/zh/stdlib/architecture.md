@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/architecture/{phase,parse,composition,corpus} 针对 ATS-V 数据接口具备 regression-only 解释器覆盖；其余 adjunction、anti-pattern 与 MTAC 测试套件处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/architecture"
-canonicalSha256: "8655328c3ffd013e"
+canonicalSha256: "edc3cde836f4e1db"
 slug: "/zh/docs/stdlib/architecture"
 ---
 
@@ -54,7 +54,7 @@ mount core.architecture.types.{
 };
 mount core.architecture.anti_patterns.{AntiPatternCode, anti_pattern_code_str};
 
-fn check_arch_invariants() {
+fn main() {
     let ingress = capability_http2_inbound();
     let db = capability_persist_database("postgres/main");
     assert_eq(capability_tag(ingress), "network");
@@ -64,6 +64,7 @@ fn check_arch_invariants() {
     assert(foundation_directly_subsumed_by(Foundation.Mltt, Foundation.Cic));
     assert(lifecycle_rank(Lifecycle.Theorem("v1")) > lifecycle_rank(Lifecycle.Definition));
     assert_eq(anti_pattern_code_str(AntiPatternCode.CapabilityEscalation), "ATS-V-AP-001");
+    print("architecture invariants ok\n");
 }
 ```
 

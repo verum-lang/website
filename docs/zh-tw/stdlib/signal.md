@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal 在 Signal 變體與 POSIX 訊號編號上具備部分直譯器涵蓋率；非同步訊號串流與程序守衛已在語言一致性測試套件中測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/signal"
-canonicalSha256: "16800e73d5d2b09e"
+canonicalSha256: "fa873d05dcc8683d"
 slug: "/zh-tw/docs/stdlib/signal"
 ---
 
@@ -42,6 +42,26 @@ flowchart LR
 ---
 
 ## 快速開始 {#quick-start}
+
+### 純訊號中繼資料與 `SignalFlag` 狀態（不需作業系統訊號即可執行） {#pure-signal-helpers}
+
+```verum
+mount core.sys.signal.{Signal, SignalFlag};
+
+fn main() {
+    let sig = Signal.Term;
+    assert_eq(sig.name(), "SIGTERM");
+    assert(sig.is_catchable());
+    assert(!Signal.Kill.is_catchable());
+
+    let flag = SignalFlag.new();
+    assert(!flag.is_set());
+    flag.set();
+    assert(flag.take());
+    assert(!flag.is_set());
+    print(f"signal ok: {sig.name()} ({sig.to_raw()})\n");
+}
+```
 
 ### 透過 `select` 與 `CancellationToken` 優雅關閉伺服器 {#graceful-server-shutdown-with-select-and-cancellationtoken}
 

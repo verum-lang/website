@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal offre una copertura parziale dell'interprete sulle varianti di Signal e sui numeri di segnale POSIX; i flussi di segnale asincroni e le guardie di processo sono esercitati nella suite di conformità del linguaggio."
 locale: "it"
 canonicalId: "stdlib/signal"
-canonicalSha256: "16800e73d5d2b09e"
+canonicalSha256: "fa873d05dcc8683d"
 slug: "/it/docs/stdlib/signal"
 ---
 
@@ -55,6 +55,26 @@ flowchart LR
 ---
 
 ## Avvio rapido {#quick-start}
+
+### Metadati puri dei segnali e stato di `SignalFlag` (eseguibile senza segnali OS) {#pure-signal-helpers}
+
+```verum
+mount core.sys.signal.{Signal, SignalFlag};
+
+fn main() {
+    let sig = Signal.Term;
+    assert_eq(sig.name(), "SIGTERM");
+    assert(sig.is_catchable());
+    assert(!Signal.Kill.is_catchable());
+
+    let flag = SignalFlag.new();
+    assert(!flag.is_set());
+    flag.set();
+    assert(flag.take());
+    assert(!flag.is_set());
+    print(f"signal ok: {sig.name()} ({sig.to_raw()})\n");
+}
+```
 
 ### Arresto controllato del server con `select` e `CancellationToken` {#graceful-server-shutdown-with-select-and-cancellationtoken}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error memiliki cakupan interpreter khusus regresi atas ID format dan perutean ConfigError; rangkaian format, json, toml, registry, dan convert masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "0041b8c4c86d8c68"
+canonicalSha256: "e4bc413101e03fe6"
 slug: "/id/docs/stdlib/configuration"
 ---
 
@@ -20,6 +20,28 @@ slug: "/id/docs/stdlib/configuration"
 - Gunakan [`core.encoding`](/id/docs/stdlib/encoding) secara langsung untuk pertukaran mesin format-wire (JSON, Base64, hex, varint, JSON Pointer) tanpa abstraksi pusat konfigurasi.
 
 ## Mulai cepat {#quick-start}
+
+### Pembantu penguraian TOML murni dan pengenal format (dapat dijalankan tanpa I/O disk) {#pure-toml-helpers}
+
+```verum
+mount core.configuration.toml.{parse, stringify_pretty};
+mount core.configuration.{format_id_json, format_id_toml};
+mount core.configuration.error.{ConfigErrorKind, config_error_kind_name};
+
+fn main() {
+    let src = "name = \"orders-api\"\nport = 8080\n";
+    let doc = parse(&src).unwrap();
+    let rendered = stringify_pretty(&doc);
+    assert(rendered.contains("orders-api"));
+    assert(rendered.contains("8080"));
+    assert(format_id_toml() != format_id_json());
+    let name = config_error_kind_name(&ConfigErrorKind.UnexpectedEof);
+    assert_eq(name, "UnexpectedEof");
+    print(f"configuration ok: toml={format_id_toml()}, kind={name}\n");
+}
+```
+
+### Deteksi otomatis format dari jalur berkas {#auto-detect-format}
 
 ```verum
 mount core.configuration.{

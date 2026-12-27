@@ -17,6 +17,28 @@ status_detail: "core-tests/redis/protocol carries regression-only interpreter co
 
 ## Quick start
 
+### Pure client config and RESP3 encoder (runnable without a server) {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### Async counter and pipeline over a live Redis server {#async-counter-and-pipeline}
+
 ```verum
 mount core.redis.{
     RedisConfig, RedisError, connect, exec_pipeline, redis_config_default,

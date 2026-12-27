@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error có độ bao phủ trình thông dịch chỉ hồi quy trên các ID định dạng và định tuyến ConfigError; các bộ kiểm thử format, json, toml, registry và convert vẫn chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "0041b8c4c86d8c68"
+canonicalSha256: "e4bc413101e03fe6"
 slug: "/vi/docs/stdlib/configuration"
 ---
 
@@ -20,6 +20,28 @@ slug: "/vi/docs/stdlib/configuration"
 - Dùng trực tiếp [`core.encoding`](/vi/docs/stdlib/encoding) cho trao đổi dữ liệu máy ở định dạng truyền dẫn (JSON, Base64, hex, varint, JSON Pointer) mà không cần lớp trừu tượng trung tâm cấu hình.
 
 ## Bắt đầu nhanh {#quick-start}
+
+### Hàm trợ giúp phân tích TOML thuần và định danh định dạng (chạy được không cần I/O đĩa) {#pure-toml-helpers}
+
+```verum
+mount core.configuration.toml.{parse, stringify_pretty};
+mount core.configuration.{format_id_json, format_id_toml};
+mount core.configuration.error.{ConfigErrorKind, config_error_kind_name};
+
+fn main() {
+    let src = "name = \"orders-api\"\nport = 8080\n";
+    let doc = parse(&src).unwrap();
+    let rendered = stringify_pretty(&doc);
+    assert(rendered.contains("orders-api"));
+    assert(rendered.contains("8080"));
+    assert(format_id_toml() != format_id_json());
+    let name = config_error_kind_name(&ConfigErrorKind.UnexpectedEof);
+    assert_eq(name, "UnexpectedEof");
+    print(f"configuration ok: toml={format_id_toml()}, kind={name}\n");
+}
+```
+
+### Tự động nhận diện định dạng từ đường dẫn tệp {#auto-detect-format}
 
 ```verum
 mount core.configuration.{

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol은 RESP3 와이어 타입 및 RespError에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, pubsub, stream, transaction 및 라이브 TCP 클라이언트 스위트는 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/redis"
-canonicalSha256: "9555978c38fbbf39"
+canonicalSha256: "00998e0369250243"
 slug: "/ko/docs/stdlib/redis"
 ---
 
@@ -20,6 +20,28 @@ slug: "/ko/docs/stdlib/redis"
 - 파이프라인, 스트림, 컨슈머 그룹, 해시, 집합, 정렬된 집합, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` 또는 Lua `EVAL`/`EVALSHA`를 사용하려면 `core.redis`를 직접 사용하거나 `RedisCacheAdapter.client()`를 통해 `&RedisClient`를 대여하십시오.
 
 ## 빠른 시작 {#quick-start}
+
+### 순수 클라이언트 구성 및 RESP3 인코더 (서버 없이 실행 가능) {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### 라이브 Redis 서버에서의 비동기 카운터 및 파이프라인 {#async-counter-and-pipeline}
 
 ```verum
 mount core.redis.{

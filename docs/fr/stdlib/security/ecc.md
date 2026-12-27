@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anneau 1.5 (byte-primitive). Implémentations en Verum pur de Ed25519, NIST P-256, X25519, ECVRF et BLS12-381. Les suites de conformité sous core-tests/security/ecc/* restent non vérifiées dans l'inventaire ; X25519 reproduit les vecteurs de la RFC 7748 sous l'interpréteur et BLS12-381 s'exécute nativement en Niveau 1 AOT."
 locale: "fr"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/fr/docs/stdlib/security/ecc"
 ---
 
@@ -39,6 +39,26 @@ Le module déclare cinq interfaces de courbes.
 L’analyse détaillée d’X25519 qui suit constituait historiquement le cœur de
 cette page ; les sections VRF et BLS12-381 à la fin documentent les primitives
 plus récentes.
+
+## Démarrage rapide {#quick-start}
+
+Dérivez une clé publique Ed25519 à partir d’une graine de 32 octets, signez un message de manière déterministe selon la RFC 8032 et vérifiez qu’une altération échoue à l’authentification :
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

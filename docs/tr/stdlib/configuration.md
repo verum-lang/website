@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error, biçim kimlikleri ve ConfigError yönlendirmesi üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; format, json, toml, registry ve convert paketleri INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "0041b8c4c86d8c68"
+canonicalSha256: "e4bc413101e03fe6"
 slug: "/tr/docs/stdlib/configuration"
 ---
 
@@ -20,6 +20,28 @@ slug: "/tr/docs/stdlib/configuration"
 - Yapılandırma merkezi soyutlamaları olmadan iletim biçimli makine alışverişi (JSON, Base64, onaltılık, varint, JSON Pointer) için doğrudan [`core.encoding`](/tr/docs/stdlib/encoding) kullanın.
 
 ## Hızlı başlangıç {#quick-start}
+
+### Saf TOML ayrıştırma ve biçim-tanımlayıcı yardımcıları (disk G/Ç olmadan çalıştırılabilir) {#pure-toml-helpers}
+
+```verum
+mount core.configuration.toml.{parse, stringify_pretty};
+mount core.configuration.{format_id_json, format_id_toml};
+mount core.configuration.error.{ConfigErrorKind, config_error_kind_name};
+
+fn main() {
+    let src = "name = \"orders-api\"\nport = 8080\n";
+    let doc = parse(&src).unwrap();
+    let rendered = stringify_pretty(&doc);
+    assert(rendered.contains("orders-api"));
+    assert(rendered.contains("8080"));
+    assert(format_id_toml() != format_id_json());
+    let name = config_error_kind_name(&ConfigErrorKind.UnexpectedEof);
+    assert_eq(name, "UnexpectedEof");
+    print(f"configuration ok: toml={format_id_toml()}, kind={name}\n");
+}
+```
+
+### Dosya yolundan biçimi otomatik algılama {#auto-detect-format}
 
 ```verum
 mount core.configuration.{

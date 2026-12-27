@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal은 Signal 배리언트 및 POSIX 시그널 번호에 대한 부분적인 인터프리터 커버리지를 갖추고 있으며, 비동기 시그널 스트림 및 프로세스 가드는 언어 적합성 스위트에서 검증됩니다."
 locale: "ko"
 canonicalId: "stdlib/signal"
-canonicalSha256: "16800e73d5d2b09e"
+canonicalSha256: "fa873d05dcc8683d"
 slug: "/ko/docs/stdlib/signal"
 ---
 
@@ -46,6 +46,26 @@ flowchart LR
 ---
 
 ## 빠른 시작 {#quick-start}
+
+### 순수 시그널 메타데이터 및 `SignalFlag` 상태 (OS 시그널 없이 실행 가능) {#pure-signal-helpers}
+
+```verum
+mount core.sys.signal.{Signal, SignalFlag};
+
+fn main() {
+    let sig = Signal.Term;
+    assert_eq(sig.name(), "SIGTERM");
+    assert(sig.is_catchable());
+    assert(!Signal.Kill.is_catchable());
+
+    let flag = SignalFlag.new();
+    assert(!flag.is_set());
+    flag.set();
+    assert(flag.take());
+    assert(!flag.is_set());
+    print(f"signal ok: {sig.name()} ({sig.to_raw()})\n");
+}
+```
 
 ### `select`와 `CancellationToken`을 사용한 우아한 서버 종료 {#graceful-server-shutdown-with-select-and-cancellationtoken}
 

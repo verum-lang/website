@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error possui cobertura apenas de regressão no interpretador sobre IDs de formato e roteamento de ConfigError; as suítes format, json, toml, registry e convert permanecem não verificadas em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "0041b8c4c86d8c68"
+canonicalSha256: "e4bc413101e03fe6"
 slug: "/pt-br/docs/stdlib/configuration"
 ---
 
@@ -20,6 +20,28 @@ slug: "/pt-br/docs/stdlib/configuration"
 - Use [`core.encoding`](/pt-br/docs/stdlib/encoding) diretamente para intercâmbio entre máquinas em formato de rede (JSON, Base64, hexadecimal, varint, JSON Pointer) sem abstrações de hub de configuração.
 
 ## Início rápido {#quick-start}
+
+### Auxiliares puros de análise TOML e identificadores de formato (executável sem E/S em disco) {#pure-toml-helpers}
+
+```verum
+mount core.configuration.toml.{parse, stringify_pretty};
+mount core.configuration.{format_id_json, format_id_toml};
+mount core.configuration.error.{ConfigErrorKind, config_error_kind_name};
+
+fn main() {
+    let src = "name = \"orders-api\"\nport = 8080\n";
+    let doc = parse(&src).unwrap();
+    let rendered = stringify_pretty(&doc);
+    assert(rendered.contains("orders-api"));
+    assert(rendered.contains("8080"));
+    assert(format_id_toml() != format_id_json());
+    let name = config_error_kind_name(&ConfigErrorKind.UnexpectedEof);
+    assert_eq(name, "UnexpectedEof");
+    print(f"configuration ok: toml={format_id_toml()}, kind={name}\n");
+}
+```
+
+### Detecção automática de formato a partir do caminho do arquivo {#auto-detect-format}
 
 ```verum
 mount core.configuration.{

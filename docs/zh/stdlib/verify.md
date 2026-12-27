@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "解释器回归覆盖测试了 core.verify.level（全部十二个 VerificationLevel 变体、规范解析、序数投影与能力谓词）。coherence、kernel_v0 与 kernel_soundness 在一致性清单中尚未验证；attempt、certificate、kernel_self_soundness、codegen_soundness 与 separation_soundness 尚未审计。"
 locale: "zh"
 canonicalId: "stdlib/verify"
-canonicalSha256: "e98e009f6e979f05"
+canonicalSha256: "f83f4e6fa0d36515"
 slug: "/zh/docs/stdlib/verify"
 ---
 
@@ -46,13 +46,14 @@ SMT 求解、证明提取、内核回放与证书签名均由编译器负责。`
 ```verum
 mount core.verify.{
     VerificationLevel, ProofAttempt, VerificationOutcome,
-    CertificateSummary, CERTIFICATE_SCHEMA_VERSION_MAX,
+    CertificateSummary,
     parse_level, nu_render, is_stricter_than,
     evaluate_attempt, requires_runtime_check,
     validate_schema,
 };
+mount core.verify.certificate.CERTIFICATE_SCHEMA_VERSION_MAX;
 
-fn inspect_verification_policy() {
+fn main() {
     let level = parse_level("certified").unwrap();
     assert_eq(nu_render(level), "ω·2+2");
     assert(is_stricter_than(level, VerificationLevel.Formal));
@@ -77,6 +78,7 @@ fn inspect_verification_policy() {
         metadata: [("strategy", "certified"), ("timeout_ms", "30000")],
     };
     assert(validate_schema(cert));
+    print(f"verify ok: {nu_render(level)}\n");
 }
 ```
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/signal 针对 Signal 变体与 POSIX 信号编号具备 partial 解释器覆盖；异步信号流与进程守卫在语言一致性测试套件中有所验证。"
 locale: "zh"
 canonicalId: "stdlib/signal"
-canonicalSha256: "16800e73d5d2b09e"
+canonicalSha256: "fa873d05dcc8683d"
 slug: "/zh/docs/stdlib/signal"
 ---
 
@@ -42,6 +42,26 @@ flowchart LR
 ---
 
 ## 快速开始 {#quick-start}
+
+### 纯信号元数据与 `SignalFlag` 状态（无需操作系统信号即可运行） {#pure-signal-helpers}
+
+```verum
+mount core.sys.signal.{Signal, SignalFlag};
+
+fn main() {
+    let sig = Signal.Term;
+    assert_eq(sig.name(), "SIGTERM");
+    assert(sig.is_catchable());
+    assert(!Signal.Kill.is_catchable());
+
+    let flag = SignalFlag.new();
+    assert(!flag.is_set());
+    flag.set();
+    assert(flag.take());
+    assert(!flag.is_set());
+    print(f"signal ok: {sig.name()} ({sig.to_raw()})\n");
+}
+```
 
 ### 使用 `select` 与 `CancellationToken` 实现优雅停机 {#graceful-server-shutdown-with-select-and-cancellationtoken}
 

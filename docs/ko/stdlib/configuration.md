@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error는 형식 ID와 ConfigError 라우팅에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, format, json, toml, registry 및 convert 스위트는 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "0041b8c4c86d8c68"
+canonicalSha256: "e4bc413101e03fe6"
 slug: "/ko/docs/stdlib/configuration"
 ---
 
@@ -24,6 +24,28 @@ slug: "/ko/docs/stdlib/configuration"
 - 구성 허브 추상화 없이 와이어 형식의 기계 간 데이터 교환(JSON, Base64, 16진수, varint, JSON Pointer)을 직접 다루려면 [`core.encoding`](/ko/docs/stdlib/encoding)을 직접 사용하십시오.
 
 ## 빠른 시작 {#quick-start}
+
+### 순수 TOML 파싱 및 형식 식별자 헬퍼 (디스크 I/O 없이 실행 가능) {#pure-toml-helpers}
+
+```verum
+mount core.configuration.toml.{parse, stringify_pretty};
+mount core.configuration.{format_id_json, format_id_toml};
+mount core.configuration.error.{ConfigErrorKind, config_error_kind_name};
+
+fn main() {
+    let src = "name = \"orders-api\"\nport = 8080\n";
+    let doc = parse(&src).unwrap();
+    let rendered = stringify_pretty(&doc);
+    assert(rendered.contains("orders-api"));
+    assert(rendered.contains("8080"));
+    assert(format_id_toml() != format_id_json());
+    let name = config_error_kind_name(&ConfigErrorKind.UnexpectedEof);
+    assert_eq(name, "UnexpectedEof");
+    print(f"configuration ok: toml={format_id_toml()}, kind={name}\n");
+}
+```
+
+### 파일 경로로부터 형식 자동 감지 {#auto-detect-format}
 
 ```verum
 mount core.configuration.{

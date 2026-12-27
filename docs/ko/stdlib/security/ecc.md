@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 1.5 (바이트 프리미티브). 순수 Verum Ed25519, NIST P-256, X25519, ECVRF 및 BLS12-381 구현을 제공합니다. core-tests/security/ecc/*의 적합성 스위트는 인벤토리에서 아직 미검증(unverified) 상태이며, X25519는 인터프리터에서 RFC 7748 벡터를 재현하고 BLS12-381은 Tier 1 AOT에서 네이티브로 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/security/ecc"
-canonicalSha256: "f940b641dd7f3f9f"
+canonicalSha256: "da7bbc0261d0bcc0"
 slug: "/ko/docs/stdlib/security/ecc"
 ---
 
@@ -34,6 +34,26 @@ slug: "/ko/docs/stdlib/security/ecc"
 | **`p256`** | NIST P-256 (secp256r1) | FIPS 검증 배포, JWS ES256, TLS ECDSA 스위트. |
 | **`vrf`** | Edwards25519 (ECVRF, RFC 9381) | 검증 가능한 랜덤 함수(VRF) — 리더 선출, 추첨(sortition), 복권, NSEC5. Ed25519 키 쌍을 재사용합니다. |
 | **`bls12_381`** | BLS12-381 (페어링 친화) | 임계값 + 다중 서명 + 집계 서명, ZK 페어링 백엔드(Halo2 / KZG10). Eth2 PoS, Drand, Filecoin, Zcash Sapling, Algorand compact certs, Chia에서 채택. |
+
+## 빠른 시작 {#quick-start}
+
+32바이트 시드에서 Ed25519 공개 키를 유도하고, RFC 8032에 따라 결정론적으로 메시지에 서명한 뒤, 변조 시 인증이 실패하는지 검증합니다:
+
+```verum
+mount core.security.ecc.ed25519.{
+    Ed25519Seed, public_key, sign, verify,
+};
+
+fn main() {
+    let seed: Ed25519Seed = [0x11 as Byte; 32];
+    let pk = public_key(&seed);
+    let msg: &[Byte] = b"verum-release-manifest-v1";
+    let sig = sign(&seed, msg);
+    assert(verify(&pk, msg, &sig).is_ok());
+    assert(verify(&pk, b"tampered", &sig).is_err());
+    print(f"ed25519 ok: pk={pk.len()}B, sig={sig.len()}B\n");
+}
+```
 
 ---
 

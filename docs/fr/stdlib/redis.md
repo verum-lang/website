@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/redis/protocol dispose d'une couverture de régression dans l'interpréteur sur les types filaires RESP3 et RespError ; les suites pubsub, stream, transaction et client TCP réel restent non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "9555978c38fbbf39"
+canonicalSha256: "00998e0369250243"
 slug: "/fr/docs/stdlib/redis"
 ---
 
@@ -20,6 +20,28 @@ slug: "/fr/docs/stdlib/redis"
 - Utilisez `core.redis` directement (ou empruntez `&RedisClient` via `RedisCacheAdapter.client()`) pour les pipelines, les flux, les groupes de consommateurs, les tables de hachage, les ensembles, les ensembles triés, `SCAN`, `MULTI`/`EXEC`, `PUBLISH` ou Lua `EVAL`/`EVALSHA`.
 
 ## Prise en main rapide {#quick-start}
+
+### Configuration client pure et encodeur RESP3 (exécutables sans serveur) {#pure-redis-config-and-resp3}
+
+```verum
+mount core.redis.{redis_config_default};
+mount core.redis.protocol.{RespValue, encode};
+
+fn main() {
+    let cfg = redis_config_default()
+        .with_address("127.0.0.1:6379")
+        .with_db(2)
+        .with_pool_size(16)
+        .with_client_name("orders-worker");
+    assert_eq(*cfg.address(), "127.0.0.1:6379");
+
+    let wire = encode(&RespValue.SimpleString("PONG"));
+    assert_eq(wire.len(), 7);
+    print(f"redis ok: addr={cfg.address()}, pong={wire.len()}B\n");
+}
+```
+
+### Compteur asynchrone et pipeline sur un serveur Redis actif {#async-counter-and-pipeline}
 
 ```verum
 mount core.redis.{

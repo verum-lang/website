@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（领域层）。纯 Verum 实现的 FIPS 203 ML-KEM、FIPS 204 ML-DSA 与 FIPS 205 SLH-DSA；core-tests/security/pq/* 下的一致性测试套件在一致性清单中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "c0a65740df13a926"
+canonicalSha256: "2a9630f19e0db42a"
 slug: "/zh/docs/stdlib/security/pq"
 ---
 
@@ -20,6 +20,33 @@ slug: "/zh/docs/stdlib/security/pq"
 
 :::
 
+
+## 快速开始 {#quick-start}
+
+在纯 Verum 中运行确定性的 FIPS 203 ML-KEM-768 密钥生成、封装与解封装往返过程：
+
+```verum
+mount core.security.pq.ml_kem.{
+    MlKemVariant,
+    ml_kem_keygen_internal,
+    ml_kem_encapsulate_internal,
+    ml_kem_decapsulate,
+};
+
+fn main() {
+    let d: [Byte; 32] = [0x11 as Byte; 32];
+    let z: [Byte; 32] = [0x22 as Byte; 32];
+    let m: [Byte; 32] = [0x33 as Byte; 32];
+
+    let kp = ml_kem_keygen_internal(MlKemVariant.MlKem768, &d, &z).unwrap();
+    let enc = ml_kem_encapsulate_internal(MlKemVariant.MlKem768, kp.public_key.as_slice(), &m).unwrap();
+    let shared = ml_kem_decapsulate(MlKemVariant.MlKem768, kp.secret_key.as_slice(), enc.ciphertext.as_slice()).unwrap();
+
+    assert_eq(shared.len(), 32);
+    assert_eq(shared, enc.shared_secret);
+    print(f"ml-kem-768 ok: pk={kp.public_key.len()}B, ct={enc.ciphertext.len()}B, ss={shared.len()}B\n");
+}
+```
 
 ## 为什么现在就需要后量子密码学？ {#why-post-quantum-now}
 

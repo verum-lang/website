@@ -6,7 +6,7 @@ status: partial
 status_detail: "Las pruebas unitarias de datos puros cubren las enumeraciones de recursos Envoy xDS y los ADTs Gateway/HTTPRoute de Kubernetes bajo el intérprete. xds/error, xds/types y k8s/config siguen siendo parciales, y los flujos activos de cliente gRPC/HTTP mantienen suites sin verificar."
 locale: "es"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "2275823fd712b162"
+canonicalSha256: "a8b421ac0880e4c5"
 slug: "/es/docs/stdlib/mesh"
 ---
 
@@ -28,6 +28,32 @@ en Verum puro construidas directamente sobre `core.net`, `core.protobuf` y
 `RouteConfiguration`, `ClusterLoadAssignment`, `XdsResource`,
 `ParsedResource`, `AdsClient`, `Subscription` (`XdsSubscription`),
 `DiscoveryResponse`, `DiscoveryDelta` y `DiscoveryEvent`.
+
+### Constructor puro de nodo y configuración xDS (ejecutable sin un plano de control) {#pure-xds-config}
+
+```verum
+mount core.mesh.xds.{AdsAuth, AdsConfig, Node, ResourceName, TypeUrl};
+mount core.time.duration.Duration;
+
+fn main() {
+    let node = Node.new("sidecar-0", "payments-prod")
+        .with_locality("us-east", "us-east-1a", Maybe.None)
+        .with_user_agent("verum-envoy", "0.1");
+
+    let cfg = AdsConfig.new("istiod.istio-system:15010", node)
+        .with_auth(AdsAuth.Bearer("token"))
+        .with_use_delta(true)
+        .with_keepalive(Duration.from_secs(10));
+
+    let res = ResourceName.xdstp(&"control.example", &"envoy.config.listener.v3.Listener", &"ingress");
+    let listener_type = TypeUrl.new("type.googleapis.com/envoy.config.listener.v3.Listener");
+    assert_eq(cfg.node.id, "sidecar-0");
+    assert(cfg.use_delta);
+    assert_eq(*res.value(), "xdstp://control.example/envoy.config.listener.v3.Listener/ingress");
+    assert_eq(*listener_type.value(), "type.googleapis.com/envoy.config.listener.v3.Listener");
+    print(f"mesh xds ok: node={cfg.node.id}, res={res.value()}\n");
+}
+```
 
 ### Inicio rápido: conectar, suscribirse y bucle de descubrimiento {#quick-start-connect-subscribe-and-discovery-loop}
 
