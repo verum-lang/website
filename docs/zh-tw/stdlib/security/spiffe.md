@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id 與 spiffe.svid 位於 Ring 5（領域層）；spiffe.workload_api 位於 Ring 5.5（整合用戶端）。core-tests/security/spiffe/id 在清單中仍未驗證，且 Workload API 呼叫需要運作中的 SPIRE 代理程式通訊端。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "79354c6170c9027d"
+canonicalSha256: "c6e8af12a328b302"
 slug: "/zh-tw/docs/stdlib/security/spiffe"
 ---
 
@@ -26,6 +26,22 @@ SPIFFE ID 剖析與驗證型別已在 `core-tests/security/spiffe/id` 中進行�
 
 :::
 
+
+## 快速入門 {#quick-start}
+
+無須執行中的 SPIRE 代理程式，即可剖析並驗證 SPIFFE 工作負載 URI：
+
+```verum
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/payments/sa/checkout").unwrap();
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    assert_eq(id.path(), "/ns/payments/sa/checkout");
+    assert(SpiffeId.parse(&"https://prod.example.org/wrong").is_err());
+    print(f"spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## 什麼是 SPIFFE，為何它很重要？ {#what-is-spiffe-and-why-does-it-matter}
 

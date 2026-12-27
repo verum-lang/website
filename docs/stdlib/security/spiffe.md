@@ -25,6 +25,22 @@ been verified through the standard-library conformance harness.
 :::
 
 
+## Quick start {#quick-start}
+
+Parse and validate a SPIFFE workload URI without needing a running SPIRE agent:
+
+```verum
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/payments/sa/checkout").unwrap();
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    assert_eq(id.path(), "/ns/payments/sa/checkout");
+    assert(SpiffeId.parse(&"https://prod.example.org/wrong").is_err());
+    print(f"spiffe ok: {id.to_uri()}\n");
+}
+```
+
 ## What is SPIFFE and why does it matter?
 
 The **Secure Production Identity Framework For Everyone** (SPIFFE)

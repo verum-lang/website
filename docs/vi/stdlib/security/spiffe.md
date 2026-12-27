@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id và spiffe.svid nằm ở Vành 5 (domain); spiffe.workload_api nằm ở Vành 5.5 (integration-client). core-tests/security/spiffe/id vẫn ở trạng thái chưa xác minh trong danh mục tuân thủ, và các lời gọi Workload API đòi hỏi một socket tác nhân SPIRE đang hoạt động."
 locale: "vi"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "79354c6170c9027d"
+canonicalSha256: "c6e8af12a328b302"
 slug: "/vi/docs/stdlib/security/spiffe"
 ---
 
@@ -28,6 +28,22 @@ socket tác nhân SPIRE đang chạy và môi trường thực thi bất đồng
 
 :::
 
+
+## Bắt đầu nhanh {#quick-start}
+
+Phân tích cú pháp và xác thực một SPIFFE workload URI mà không cần tác nhân SPIRE đang chạy:
+
+```verum
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/payments/sa/checkout").unwrap();
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    assert_eq(id.path(), "/ns/payments/sa/checkout");
+    assert(SpiffeId.parse(&"https://prod.example.org/wrong").is_err());
+    print(f"spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## SPIFFE là gì và tại sao nó quan trọng? {#what-is-spiffe-and-why-does-it-matter}
 

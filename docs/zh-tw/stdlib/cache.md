@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types 在 CacheValue、CacheTtl 與 CacheError 上具備僅限迴歸的直譯器涵蓋率；記憶體與 Redis 配接器來回測試仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/cache"
-canonicalSha256: "7a9970084542b39d"
+canonicalSha256: "68c09466160fba29"
 slug: "/zh-tw/docs/stdlib/cache"
 ---
 
@@ -20,6 +20,23 @@ slug: "/zh-tw/docs/stdlib/cache"
 應用程式碼針對 `C: CacheBackend` 撰寫程式，並在啟動時選擇具體配接器。配接器絕不會重新實作線路訊框或連線池；它們直接委派給底層子系統。
 
 ## 快速入門 {#quick-start}
+
+### 純粹的值與 TTL 輔助函式（無須伺服器即可執行） {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
 
 ### 基於 `CacheBackend` 的泛型旁路快取輔助函式 {#generic-cache-aside-helper-over-cachebackend}
 

@@ -6,13 +6,49 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementasi AES-GCM dan ChaCha20-Poly1305 pure-Verum. Rangkaian pengujian belum terverifikasi dalam inventaris kesesuaian; pengujian known-answer pada interpreter lulus sementara AOT native masih memiliki keterbatasan penurunan field array byte terkemas."
 locale: "id"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "6a430e4c833ec084"
+canonicalSha256: "59d79748653017c9"
 slug: "/id/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — enkripsi terautentikasi {#core-security-aead-authenticated-encryption}
 
 **Ring 1.5 (`byte-primitive`) — Enkripsi terautentikasi pure-Verum dengan data terkait**
+
+## Mulai cepat {#quick-start}
+
+Segel dan buka pesan menggunakan `chacha20_poly1305_seal` / `chacha20_poly1305_open`, serta verifikasi bahwa perusakan pada data terkait (AAD) akan menggagalkan autentikasi:
+
+```verum
+mount core.security.aead.chacha20_poly1305.{
+    chacha20_poly1305_seal, chacha20_poly1305_open,
+};
+mount core.security.cipher.chacha20.{ChaChaKey, ChaChaNonce};
+
+fn main() {
+    let key: ChaChaKey = [0x42 as Byte; 32];
+    let nonce: ChaChaNonce = [0x07 as Byte; 12];
+    let aad: &[Byte] = b"header:v1";
+    let plaintext: &[Byte] = b"hello authenticated world";
+
+    let mut sealed: List<Byte> = [];
+    chacha20_poly1305_seal(&key, &nonce, aad, plaintext, &mut sealed).unwrap();
+    assert_eq(sealed.len(), plaintext.len() + 16);
+
+    let mut opened: List<Byte> = [];
+    chacha20_poly1305_open(&key, &nonce, aad, sealed.as_slice(), &mut opened).unwrap();
+    assert_eq(opened.len(), plaintext.len());
+    let mut i = 0;
+    while i < plaintext.len() {
+        assert_eq(opened[i], plaintext[i]);
+        i = i + 1;
+    }
+
+    // Perusakan pada AAD menggagalkan autentikasi secara bersih
+    let mut bad_out: List<Byte> = [];
+    assert(chacha20_poly1305_open(&key, &nonce, b"header:v2", sealed.as_slice(), &mut bad_out).is_err());
+    print(f"aead ok: sealed={sealed.len()} bytes, opened={opened.len()} bytes\n");
+}
+```
 
 ## Apa itu AEAD dan mengapa hal ini penting? {#what-is-aead-and-why-does-it-matter}
 

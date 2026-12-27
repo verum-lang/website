@@ -2,7 +2,7 @@
 sidebar_position: 7
 locale: "de"
 canonicalId: "stdlib/cache"
-canonicalSha256: "7a9970084542b39d"
+canonicalSha256: "68c09466160fba29"
 slug: "/de/docs/stdlib/cache"
 title: "cache"
 description: "Backend-unabhängiges Cache-Subsystem — CacheBackend-Protokoll, CacheValue- und CacheTtl-Modelle, typisierte asynchrone Hilfsfunktionen und RedisCacheAdapter über core.redis."
@@ -28,6 +28,23 @@ konkreten Adapter aus. Adapter re-implementieren niemals Wire-Framing oder
 Verbindungspooling; sie delegieren direkt an das zugrundeliegende Subsystem.
 
 ## Schnellstart {#quick-start}
+
+### Reine Werte- und TTL-Hilfsfunktionen (ohne Server ausführbar) {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
 
 ### Generische Cache-Aside-Hilfsfunktion über `CacheBackend` {#generic-cache-aside-helper-over-cachebackend}
 

@@ -17,6 +17,23 @@ Application code programs against `C: CacheBackend`, choosing a concrete adapter
 
 ## Quick start
 
+### Pure value and TTL helpers (runnable without a server) {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
+
 ### Generic cache-aside helper over `CacheBackend`
 
 ```verum

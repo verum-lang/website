@@ -55,7 +55,7 @@ mount core.text.numeric.{
     mod_pow, mod_inverse,
 };
 
-fn numeric_tour() {
+fn main() {
     // Fixed-precision Decimal with banker's rounding
     let price = parse_decimal(&"19.95").unwrap();
     let qty = Decimal.from_int(3);
@@ -79,9 +79,10 @@ fn numeric_tour() {
 
     // Modular arithmetic over BigInt
     let inv = mod_inverse(&BigInt.from_int(3), &BigInt.from_int(11)).unwrap();
-    assert_eq(inv.to_text(), "4"); // 3 * 4 = 12 ≡ 1 (mod 11)
+    assert_eq(inv.to_text(), "4"); // 3 * 4 = 12 == 1 (mod 11)
     let pow = mod_pow(&BigInt.from_int(2), &BigInt.from_int(10), &BigInt.from_int(1000)).unwrap();
     assert_eq(pow.to_text(), "24");
+    print(f"total={total.to_text()}, inv={inv.to_text()}, pow={pow.to_text()}\n");
 }
 ```
 

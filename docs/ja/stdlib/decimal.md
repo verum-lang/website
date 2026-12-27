@@ -7,7 +7,7 @@ status_detail: "インタプリタ適合性テストは 5 つのサブモジュ�
 slug: "/ja/docs/stdlib/decimal"
 locale: "ja"
 canonicalId: "stdlib/decimal"
-canonicalSha256: "3c9b874daf73f417"
+canonicalSha256: "a4ab3336f0f42371"
 ---
 
 # `core.text.numeric` — 厳密数値演算 {#core-text-numeric-exact-numeric-arithmetic}
@@ -43,7 +43,7 @@ mount core.text.numeric.{
     mod_pow, mod_inverse,
 };
 
-fn numeric_tour() {
+fn main() {
     // 銀行丸めを備えた固定精度 Decimal
     let price = parse_decimal(&"19.95").unwrap();
     let qty = Decimal.from_int(3);
@@ -67,9 +67,10 @@ fn numeric_tour() {
 
     // BigInt 上の合同算術
     let inv = mod_inverse(&BigInt.from_int(3), &BigInt.from_int(11)).unwrap();
-    assert_eq(inv.to_text(), "4"); // 3 * 4 = 12 ≡ 1 (mod 11)
+    assert_eq(inv.to_text(), "4"); // 3 * 4 = 12 == 1 (mod 11)
     let pow = mod_pow(&BigInt.from_int(2), &BigInt.from_int(10), &BigInt.from_int(1000)).unwrap();
     assert_eq(pow.to_text(), "24");
+    print(f"total={total.to_text()}, inv={inv.to_text()}, pow={pow.to_text()}\n");
 }
 ```
 

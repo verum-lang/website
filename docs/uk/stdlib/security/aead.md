@@ -6,13 +6,49 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Реалізації AES-GCM та ChaCha20-Poly1305 чистою мовою Verum. Набори тестів залишаються неверифікованими в інвентарі відповідності; тести відомих відповідей інтерпретатора проходять, тоді як нативний AOT має спільні обмеження пониження полів упакованих масивів байтів."
 locale: "uk"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "6a430e4c833ec084"
+canonicalSha256: "59d79748653017c9"
 slug: "/uk/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — автентифіковане шифрування {#core-security-aead-authenticated-encryption}
 
 **Кільце 1.5 (`byte-primitive`) — Автентифіковане шифрування з асоційованими даними чистою мовою Verum**
+
+## Швидкий старт {#quick-start}
+
+Зашифруйте та розшифруйте повідомлення за допомогою `chacha20_poly1305_seal` / `chacha20_poly1305_open` і переконайтеся, що підміна асоційованих даних (AAD) призводить до помилки автентифікації:
+
+```verum
+mount core.security.aead.chacha20_poly1305.{
+    chacha20_poly1305_seal, chacha20_poly1305_open,
+};
+mount core.security.cipher.chacha20.{ChaChaKey, ChaChaNonce};
+
+fn main() {
+    let key: ChaChaKey = [0x42 as Byte; 32];
+    let nonce: ChaChaNonce = [0x07 as Byte; 12];
+    let aad: &[Byte] = b"header:v1";
+    let plaintext: &[Byte] = b"hello authenticated world";
+
+    let mut sealed: List<Byte> = [];
+    chacha20_poly1305_seal(&key, &nonce, aad, plaintext, &mut sealed).unwrap();
+    assert_eq(sealed.len(), plaintext.len() + 16);
+
+    let mut opened: List<Byte> = [];
+    chacha20_poly1305_open(&key, &nonce, aad, sealed.as_slice(), &mut opened).unwrap();
+    assert_eq(opened.len(), plaintext.len());
+    let mut i = 0;
+    while i < plaintext.len() {
+        assert_eq(opened[i], plaintext[i]);
+        i = i + 1;
+    }
+
+    // Підміна AAD коректно призводить до помилки автентифікації
+    let mut bad_out: List<Byte> = [];
+    assert(chacha20_poly1305_open(&key, &nonce, b"header:v2", sealed.as_slice(), &mut bad_out).is_err());
+    print(f"aead ok: sealed={sealed.len()} bytes, opened={opened.len()} bytes\n");
+}
+```
 
 ## Що таке AEAD і чому це важливо? {#what-is-aead-and-why-does-it-matter}
 

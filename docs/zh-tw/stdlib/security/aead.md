@@ -6,13 +6,49 @@ status: unverified
 status_detail: "Ring 1.5（位元組原語）。純 Verum 的 AES-GCM 與 ChaCha20-Poly1305 實作。測試套件在一致性清冊中仍為 unverified；直譯器的已知答案測試通過，而原生 AOT 則受限於緊密打包位元組陣列欄位的降階限制。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "6a430e4c833ec084"
+canonicalSha256: "59d79748653017c9"
 slug: "/zh-tw/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — 認證加密 {#core-security-aead-authenticated-encryption}
 
 **Ring 1.5 (`byte-primitive`) — 純 Verum 認證加密與關聯資料**
+
+## 快速入門 {#quick-start}
+
+使用 `chacha20_poly1305_seal` / `chacha20_poly1305_open` 封裝與開啟訊息，並驗證竄改關聯資料（AAD）會導致驗證失敗：
+
+```verum
+mount core.security.aead.chacha20_poly1305.{
+    chacha20_poly1305_seal, chacha20_poly1305_open,
+};
+mount core.security.cipher.chacha20.{ChaChaKey, ChaChaNonce};
+
+fn main() {
+    let key: ChaChaKey = [0x42 as Byte; 32];
+    let nonce: ChaChaNonce = [0x07 as Byte; 12];
+    let aad: &[Byte] = b"header:v1";
+    let plaintext: &[Byte] = b"hello authenticated world";
+
+    let mut sealed: List<Byte> = [];
+    chacha20_poly1305_seal(&key, &nonce, aad, plaintext, &mut sealed).unwrap();
+    assert_eq(sealed.len(), plaintext.len() + 16);
+
+    let mut opened: List<Byte> = [];
+    chacha20_poly1305_open(&key, &nonce, aad, sealed.as_slice(), &mut opened).unwrap();
+    assert_eq(opened.len(), plaintext.len());
+    let mut i = 0;
+    while i < plaintext.len() {
+        assert_eq(opened[i], plaintext[i]);
+        i = i + 1;
+    }
+
+    // 竄改 AAD 會乾淨地導致驗證失敗
+    let mut bad_out: List<Byte> = [];
+    assert(chacha20_poly1305_open(&key, &nonce, b"header:v2", sealed.as_slice(), &mut bad_out).is_err());
+    print(f"aead ok: sealed={sealed.len()} bytes, opened={opened.len()} bytes\n");
+}
+```
 
 ## 什麼是 AEAD？為何它至關重要？ {#what-is-aead-and-why-does-it-matter}
 

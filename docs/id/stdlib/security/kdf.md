@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF dan PBKDF2 berada di Ring 1.5 (primitif-bita); Argon2id berada di Ring 5 (domain). Ketiganya merupakan implementasi Verum murni yang rangkaiannya di bawah core-tests/security/kdf/* masih berstatus unverified dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "34021b1c644665d4"
+canonicalSha256: "1d315f471d6fb1b3"
 slug: "/id/docs/stdlib/security/kdf"
 ---
 
@@ -19,6 +19,30 @@ slug: "/id/docs/stdlib/security/kdf"
 | `core.security.kdf.hkdf` | RFC 5869 | Ring 1.5 | IKM berentropi tinggi (ECDH, CSPRNG, HSM) | Jadwal kunci TLS 1.3 / QUIC, sub-kunci terpisah domain |
 | `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Ring 1.5 | Kata sandi berentropi rendah | Peregangan kata sandi FIPS 140, SCRAM-SHA-256, KDF warisan |
 | `core.security.kdf.argon2` | RFC 9106 (v0x13) | Ring 5 | Kata sandi berentropi rendah | Peng-hash-an kata sandi memory-hard modern dan penurunan kunci |
+
+## Mulai cepat {#quick-start}
+
+Turunkan kunci 32-byte independen yang dipisahkan domain dari materi kunci masukan bersama menggunakan `hkdf_sha256`:
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn main() {
+    let salt: &[Byte] = b"verum-kdf-salt";
+    let ikm: &[Byte] = b"high-entropy-input-keying-material";
+    let info: &[Byte] = b"verum-session-key-v1";
+
+    let mut derived: List<Byte> = [];
+    hkdf_sha256(salt, ikm, info, 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+
+    // Konteks pemisahan domain independen menghasilkan kunci yang berbeda
+    let mut other: List<Byte> = [];
+    hkdf_sha256(salt, ikm, b"verum-mac-key-v1", 32, &mut other).unwrap();
+    assert(derived != other);
+    print(f"hkdf derived {derived.len()} bytes\n");
+}
+```
 
 ## Apa itu KDF dan mengapa kita membutuhkannya? {#what-is-a-kdf-and-why-do-we-need-one}
 

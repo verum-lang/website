@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types 针对 CacheValue、CacheTtl 与 CacheError 具备 regression-only 解释器覆盖；内存适配器与 Redis 适配器的往返测试仍为 unverified。"
 locale: "zh"
 canonicalId: "stdlib/cache"
-canonicalSha256: "7a9970084542b39d"
+canonicalSha256: "68c09466160fba29"
 slug: "/zh/docs/stdlib/cache"
 ---
 
@@ -20,6 +20,23 @@ slug: "/zh/docs/stdlib/cache"
 应用程序代码针对 `C: CacheBackend` 编写，并在启动阶段选择具体适配器。适配器不会重新实现线协议成帧或连接池逻辑，而是直接委托给底层子系统。
 
 ## 快速开始 {#quick-start}
+
+### 纯值与 TTL 辅助函数（无需服务器即可运行） {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
 
 ### 基于 `CacheBackend` 的泛型旁路缓存（Cache-Aside）辅助函数 {#generic-cache-aside-helper-over-cachebackend}
 

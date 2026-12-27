@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF і PBKDF2 містяться на Рівні 1.5 (байтові примітиви); Argon2id — на Рівні 5 (доменний). Усі три є реалізаціями на чистому Verum, набори тестів яких у core-tests/security/kdf/* залишаються неперевіреними в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "34021b1c644665d4"
+canonicalSha256: "1d315f471d6fb1b3"
 slug: "/uk/docs/stdlib/security/kdf"
 ---
 
@@ -19,6 +19,30 @@ slug: "/uk/docs/stdlib/security/kdf"
 | `core.security.kdf.hkdf` | RFC 5869 | Рівень 1.5 | Високоентропійний IKM (ECDH, CSPRNG, HSM) | Розклади ключів TLS 1.3 / QUIC, підключі з розділенням доменів |
 | `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Рівень 1.5 | Низькоентропійні паролі | Розтягування паролів для FIPS 140, SCRAM-SHA-256, застарілі KDF |
 | `core.security.kdf.argon2` | RFC 9106 (v0x13) | Рівень 5 | Низькоентропійні паролі | Сучасне вимогливе до пам’яті гешування паролів і виведення ключів |
+
+## Швидкий старт {#quick-start}
+
+Виведіть незалежні 32-байтні ключі з розділенням доменів зі спільного вхідного ключового матеріалу за допомогою `hkdf_sha256`:
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn main() {
+    let salt: &[Byte] = b"verum-kdf-salt";
+    let ikm: &[Byte] = b"high-entropy-input-keying-material";
+    let info: &[Byte] = b"verum-session-key-v1";
+
+    let mut derived: List<Byte> = [];
+    hkdf_sha256(salt, ikm, info, 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+
+    // Незалежний контекст розділення доменів створює інший ключ
+    let mut other: List<Byte> = [];
+    hkdf_sha256(salt, ikm, b"verum-mac-key-v1", 32, &mut other).unwrap();
+    assert(derived != other);
+    print(f"hkdf derived {derived.len()} bytes\n");
+}
+```
 
 ## Що таке KDF і навіщо він потрібен? {#what-is-a-kdf-and-why-do-we-need-one}
 

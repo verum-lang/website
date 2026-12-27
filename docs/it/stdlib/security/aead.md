@@ -6,13 +6,49 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementazioni in puro Verum di AES-GCM e ChaCha20-Poly1305. Le suite restano non verificate nell'inventario di conformità; i test a risposta nota dell'interprete passano mentre AOT nativo condivide limiti di abbassamento dei campi di array di byte impaccati."
 locale: "it"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "6a430e4c833ec084"
+canonicalSha256: "59d79748653017c9"
 slug: "/it/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — cifratura autenticata {#core-security-aead-authenticated-encryption}
 
 **Ring 1.5 (`byte-primitive`) — Cifratura autenticata con dati associati in puro Verum**
+
+## Avvio rapido {#quick-start}
+
+Sigilla e apri un messaggio con `chacha20_poly1305_seal` / `chacha20_poly1305_open`, e verifica che la manomissione dei dati associati (AAD) faccia fallire l'autenticazione:
+
+```verum
+mount core.security.aead.chacha20_poly1305.{
+    chacha20_poly1305_seal, chacha20_poly1305_open,
+};
+mount core.security.cipher.chacha20.{ChaChaKey, ChaChaNonce};
+
+fn main() {
+    let key: ChaChaKey = [0x42 as Byte; 32];
+    let nonce: ChaChaNonce = [0x07 as Byte; 12];
+    let aad: &[Byte] = b"header:v1";
+    let plaintext: &[Byte] = b"hello authenticated world";
+
+    let mut sealed: List<Byte> = [];
+    chacha20_poly1305_seal(&key, &nonce, aad, plaintext, &mut sealed).unwrap();
+    assert_eq(sealed.len(), plaintext.len() + 16);
+
+    let mut opened: List<Byte> = [];
+    chacha20_poly1305_open(&key, &nonce, aad, sealed.as_slice(), &mut opened).unwrap();
+    assert_eq(opened.len(), plaintext.len());
+    let mut i = 0;
+    while i < plaintext.len() {
+        assert_eq(opened[i], plaintext[i]);
+        i = i + 1;
+    }
+
+    // La manomissione degli AAD fa fallire l'autenticazione in modo netto
+    let mut bad_out: List<Byte> = [];
+    assert(chacha20_poly1305_open(&key, &nonce, b"header:v2", sealed.as_slice(), &mut bad_out).is_err());
+    print(f"aead ok: sealed={sealed.len()} bytes, opened={opened.len()} bytes\n");
+}
+```
 
 ## Che cos'è AEAD e perché è importante? {#what-is-aead-and-why-does-it-matter}
 

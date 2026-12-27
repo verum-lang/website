@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF et PBKDF2 siègent dans l’Anneau 1.5 (primitive d’octets) ; Argon2id siège dans l’Anneau 5 (domaine). Tous trois sont des implémentations en Verum pur dont les suites sous core-tests/security/kdf/* restent non vérifiées dans l’inventaire de conformité."
 locale: "fr"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "34021b1c644665d4"
+canonicalSha256: "1d315f471d6fb1b3"
 slug: "/fr/docs/stdlib/security/kdf"
 ---
 
@@ -19,6 +19,30 @@ slug: "/fr/docs/stdlib/security/kdf"
 | `core.security.kdf.hkdf` | RFC 5869 | Anneau 1.5 | IKM à forte entropie (ECDH, CSPRNG, HSM) | Calendriers de clés TLS 1.3 / QUIC, sous-clés séparées par domaine |
 | `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Anneau 1.5 | Mots de passe à faible entropie | Étirement de mots de passe FIPS 140, SCRAM-SHA-256, KDF héritées |
 | `core.security.kdf.argon2` | RFC 9106 (v0x13) | Anneau 5 | Mots de passe à faible entropie | Hachage de mots de passe moderne à forte exigence mémoire et dérivation de clés |
+
+## Démarrage rapide {#quick-start}
+
+Dérivez des clés indépendantes de 32 octets séparées par domaine à partir d’un matériel de clé d’entrée partagé avec `hkdf_sha256` :
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn main() {
+    let salt: &[Byte] = b"verum-kdf-salt";
+    let ikm: &[Byte] = b"high-entropy-input-keying-material";
+    let info: &[Byte] = b"verum-session-key-v1";
+
+    let mut derived: List<Byte> = [];
+    hkdf_sha256(salt, ikm, info, 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+
+    // Un contexte de séparation de domaine indépendant produit une clé distincte
+    let mut other: List<Byte> = [];
+    hkdf_sha256(salt, ikm, b"verum-mac-key-v1", 32, &mut other).unwrap();
+    assert(derived != other);
+    print(f"hkdf derived {derived.len()} bytes\n");
+}
+```
 
 ## Qu’est-ce qu’une KDF et pourquoi en avons-nous besoin ? {#what-is-a-kdf-and-why-do-we-need-one}
 

@@ -10,6 +10,42 @@ status_detail: "Ring 1.5 (byte-primitive). Pure-Verum AES-GCM and ChaCha20-Poly1
 
 **Ring 1.5 (`byte-primitive`) — Pure-Verum authenticated encryption with associated data**
 
+## Quick start {#quick-start}
+
+Seal and open a message with `chacha20_poly1305_seal` / `chacha20_poly1305_open`, and verify that tampering with associated data (AAD) fails authentication:
+
+```verum
+mount core.security.aead.chacha20_poly1305.{
+    chacha20_poly1305_seal, chacha20_poly1305_open,
+};
+mount core.security.cipher.chacha20.{ChaChaKey, ChaChaNonce};
+
+fn main() {
+    let key: ChaChaKey = [0x42 as Byte; 32];
+    let nonce: ChaChaNonce = [0x07 as Byte; 12];
+    let aad: &[Byte] = b"header:v1";
+    let plaintext: &[Byte] = b"hello authenticated world";
+
+    let mut sealed: List<Byte> = [];
+    chacha20_poly1305_seal(&key, &nonce, aad, plaintext, &mut sealed).unwrap();
+    assert_eq(sealed.len(), plaintext.len() + 16);
+
+    let mut opened: List<Byte> = [];
+    chacha20_poly1305_open(&key, &nonce, aad, sealed.as_slice(), &mut opened).unwrap();
+    assert_eq(opened.len(), plaintext.len());
+    let mut i = 0;
+    while i < plaintext.len() {
+        assert_eq(opened[i], plaintext[i]);
+        i = i + 1;
+    }
+
+    // Tampering with AAD fails authentication cleanly
+    let mut bad_out: List<Byte> = [];
+    assert(chacha20_poly1305_open(&key, &nonce, b"header:v2", sealed.as_slice(), &mut bad_out).is_err());
+    print(f"aead ok: sealed={sealed.len()} bytes, opened={opened.len()} bytes\n");
+}
+```
+
 ## What is AEAD and why does it matter?
 
 **AEAD** stands for **A**uthenticated **E**ncryption with

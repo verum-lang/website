@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types offre una copertura per l'interprete di sola regressione su CacheValue, CacheTtl e CacheError; i round-trip degli adattatori in memoria e Redis restano non verificati."
 locale: "it"
 canonicalId: "stdlib/cache"
-canonicalSha256: "7a9970084542b39d"
+canonicalSha256: "68c09466160fba29"
 slug: "/it/docs/stdlib/cache"
 ---
 
@@ -20,6 +20,23 @@ slug: "/it/docs/stdlib/cache"
 Il codice applicativo programma contro `C: CacheBackend`, scegliendo un adattatore concreto all'avvio. Gli adattatori non reimplementano mai il framing di rete né il pooling delle connessioni; delegano direttamente al sottosistema sottostante.
 
 ## Avvio rapido {#quick-start}
+
+### Helper puri per valori e TTL (eseguibili senza un server) {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
 
 ### Helper generico cache-aside su `CacheBackend` {#generic-cache-aside-helper-over-cachebackend}
 

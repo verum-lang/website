@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кільце 5 (domain). core-tests/security/jwt має регресійне покриття інтерпретатора (regression-only); cose, otp, password_hash, token, hpke та merkle залишаються неперевіреними в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "821230f6b6c6da5b"
+canonicalSha256: "d9324a78f299f5b9"
 slug: "/uk/docs/stdlib/security/auth-primitives"
 ---
 
@@ -29,6 +29,28 @@ slug: "/uk/docs/stdlib/security/auth-primitives"
 | `token` | Текст/байти | Ідентифікатори сесій, CSRF-токени, API-ключі |
 | `hpke` | Двійковий конверт | ECH, MLS, Privacy Pass |
 | `merkle` | Хеш-дерево | Журнали прозорості, Sigstore, TUF |
+
+## Швидкий старт {#quick-start}
+
+Підпишіть і перевірте компактний HS256 JWT із явним переліком дозволених алгоритмів:
+
+```verum
+mount core.security.jwt.{
+    JwtAlgorithm, JwtHeader, JwtKey, VerifyOptions, sign_compact, verify_compact,
+};
+
+fn main() {
+    let secret: List<Byte> = b"verum-demo-hs256-secret-32-bytes!".to_list();
+    let key = JwtKey.HmacSecret(secret);
+    let header = JwtHeader.new(JwtAlgorithm.HS256).with_kid(Text.from("k1"));
+    let claims = Text.from("{\"sub\":\"user-42\",\"role\":\"admin\"}");
+
+    let token = sign_compact(&header, &claims, &key).unwrap();
+    let opts = VerifyOptions.new([JwtAlgorithm.HS256], 1_700_000_000, 60);
+    assert(verify_compact(&token, &key, &opts).is_ok());
+    print(f"jwt ok: len={token.len()}\n");
+}
+```
 
 ## `jwt` — JSON Web Tokens (RFC 7519 + 7515) {#jwt-json-web-tokens-rfc-7519-7515}
 

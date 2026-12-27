@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF와 PBKDF2는 Ring 1.5(바이트 프리미티브)에, Argon2id는 Ring 5(도메인)에 위치합니다. 세 함수 모두 순수 Verum 구현이며 core-tests/security/kdf/* 아래의 스위트는 적합성 인벤토리에서 아직 검증되지 않았습니다."
 locale: "ko"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "34021b1c644665d4"
+canonicalSha256: "1d315f471d6fb1b3"
 slug: "/ko/docs/stdlib/security/kdf"
 ---
 
@@ -19,6 +19,30 @@ slug: "/ko/docs/stdlib/security/kdf"
 | `core.security.kdf.hkdf` | RFC 5869 | Ring 1.5 | 고엔트로피 IKM (ECDH, CSPRNG, HSM) | TLS 1.3 / QUIC 키 스케줄, 도메인 분리 하위 키 |
 | `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Ring 1.5 | 저엔트로피 비밀번호 | FIPS 140 비밀번호 스트레칭, SCRAM-SHA-256, 레거시 KDF |
 | `core.security.kdf.argon2` | RFC 9106 (v0x13) | Ring 5 | 저엔트로피 비밀번호 | 현대적 메모리 집약적 비밀번호 해싱 및 키 유도 |
+
+## 빠른 시작 {#quick-start}
+
+`hkdf_sha256`를 사용하여 공유 입력 키 재료(IKM)로부터 독립적이고 도메인 분리된 32바이트 키를 유도합니다:
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn main() {
+    let salt: &[Byte] = b"verum-kdf-salt";
+    let ikm: &[Byte] = b"high-entropy-input-keying-material";
+    let info: &[Byte] = b"verum-session-key-v1";
+
+    let mut derived: List<Byte> = [];
+    hkdf_sha256(salt, ikm, info, 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+
+    // 독립적인 도메인 분리 컨텍스트는 서로 다른 키를 생성합니다
+    let mut other: List<Byte> = [];
+    hkdf_sha256(salt, ikm, b"verum-mac-key-v1", 32, &mut other).unwrap();
+    assert(derived != other);
+    print(f"hkdf derived {derived.len()} bytes\n");
+}
+```
 
 ## KDF란 무엇이며 왜 필요한가요? {#what-is-a-kdf-and-why-do-we-need-one}
 

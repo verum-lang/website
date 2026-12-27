@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF und PBKDF2 liegen in Ring 1.5 (Byte-Primitive); Argon2id liegt in Ring 5 (Domain). Alle drei sind reine Verum-Implementierungen, deren Suiten unter core-tests/security/kdf/* im Konformitätsinventar noch nicht verifiziert sind."
 locale: "de"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "34021b1c644665d4"
+canonicalSha256: "1d315f471d6fb1b3"
 slug: "/de/docs/stdlib/security/kdf"
 ---
 
@@ -19,6 +19,30 @@ slug: "/de/docs/stdlib/security/kdf"
 | `core.security.kdf.hkdf` | RFC 5869 | Ring 1.5 | IKM mit hoher Entropie (ECDH, CSPRNG, HSM) | TLS-1.3-/QUIC-Key-Schedules, domänengetrennte Unterschlüssel |
 | `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Ring 1.5 | Passwörter mit geringer Entropie | FIPS-140-Passwortstreckung, SCRAM-SHA-256, Legacy-KDFs |
 | `core.security.kdf.argon2` | RFC 9106 (v0x13) | Ring 5 | Passwörter mit geringer Entropie | Modernes speicherhartes Passwort-Hashing und Schlüsselableitung |
+
+## Schnellstart {#quick-start}
+
+Leiten Sie unabhängige, domänengetrennte 32-Byte-Schlüssel aus gemeinsamem Input Keying Material mit `hkdf_sha256` ab:
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn main() {
+    let salt: &[Byte] = b"verum-kdf-salt";
+    let ikm: &[Byte] = b"high-entropy-input-keying-material";
+    let info: &[Byte] = b"verum-session-key-v1";
+
+    let mut derived: List<Byte> = [];
+    hkdf_sha256(salt, ikm, info, 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+
+    // Unabhängiger Domänentrennungskontext erzeugt einen eigenen Schlüssel
+    let mut other: List<Byte> = [];
+    hkdf_sha256(salt, ikm, b"verum-mac-key-v1", 32, &mut other).unwrap();
+    assert(derived != other);
+    print(f"hkdf derived {derived.len()} bytes\n");
+}
+```
 
 ## Was ist eine KDF und warum brauchen wir eine? {#what-is-a-kdf-and-why-do-we-need-one}
 

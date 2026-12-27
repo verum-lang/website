@@ -33,13 +33,18 @@ mount core.hash.crypto.blake3.{blake3};
 mount core.hash.checksum.crc32c.{crc32c};
 mount core.hash.fast.xxhash.{xxh64};
 
-fn compute_digests(payload: &[Byte]) {
+fn main() {
+    let payload: &[Byte] = b"verum-stdlib-hash";
     let sha_digest: [Byte; 32] = Sha256.digest(payload);
     let b3_digest: [Byte; 32] = blake3(payload);
     let frame_crc: UInt32 = crc32c(payload);
     let shard_key: UInt64 = xxh64(payload, 0_u64);
-    assert(sha_digest.len() == 32 && b3_digest.len() == 32);
-    assert(frame_crc >= 0_u32 && shard_key >= 0_u64);
+
+    assert_eq(sha_digest.len(), 32);
+    assert_eq(b3_digest.len(), 32);
+    assert(frame_crc != 0_u32);
+    assert(shard_key != 0_u64);
+    print(f"crc32c={frame_crc}, xxh64={shard_key}\n");
 }
 ```
 

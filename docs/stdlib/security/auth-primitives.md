@@ -26,6 +26,28 @@ top of the low-level crypto. Every web service, mobile app, and
 | `hpke` | Binary envelope | ECH, MLS, Privacy Pass |
 | `merkle` | Hash tree | Transparency logs, Sigstore, TUF |
 
+## Quick start {#quick-start}
+
+Sign and verify a compact HS256 JWT with explicit algorithm allow-listing:
+
+```verum
+mount core.security.jwt.{
+    JwtAlgorithm, JwtHeader, JwtKey, VerifyOptions, sign_compact, verify_compact,
+};
+
+fn main() {
+    let secret: List<Byte> = b"verum-demo-hs256-secret-32-bytes!".to_list();
+    let key = JwtKey.HmacSecret(secret);
+    let header = JwtHeader.new(JwtAlgorithm.HS256).with_kid(Text.from("k1"));
+    let claims = Text.from("{\"sub\":\"user-42\",\"role\":\"admin\"}");
+
+    let token = sign_compact(&header, &claims, &key).unwrap();
+    let opts = VerifyOptions.new([JwtAlgorithm.HS256], 1_700_000_000, 60);
+    assert(verify_compact(&token, &key, &opts).is_ok());
+    print(f"jwt ok: len={token.len()}\n");
+}
+```
+
 ## `jwt` — JSON Web Tokens (RFC 7519 + 7515)
 
 ```verum

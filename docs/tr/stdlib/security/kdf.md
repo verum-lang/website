@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF ve PBKDF2 Katman 1.5'te (bayt ilkeli); Argon2id ise Katman 5'te (alan) yer alır. Üçü de saf Verum gerçekleştirimleridir ve core-tests/security/kdf/* altındaki paketleri uyumluluk envanterinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "34021b1c644665d4"
+canonicalSha256: "1d315f471d6fb1b3"
 slug: "/tr/docs/stdlib/security/kdf"
 ---
 
@@ -19,6 +19,30 @@ slug: "/tr/docs/stdlib/security/kdf"
 | `core.security.kdf.hkdf` | RFC 5869 | Katman 1.5 | Yüksek entropili IKM (ECDH, CSPRNG, HSM) | TLS 1.3 / QUIC anahtar çizelgeleri, alana göre ayrılmış alt anahtarlar |
 | `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Katman 1.5 | Düşük entropili parolalar | FIPS 140 parola uzatma, SCRAM-SHA-256, eski KDF'ler |
 | `core.security.kdf.argon2` | RFC 9106 (v0x13) | Katman 5 | Düşük entropili parolalar | Modern bellek-zor (memory-hard) parola özetleme ve anahtar türetme |
+
+## Hızlı başlangıç {#quick-start}
+
+Paylaşılan girdi anahtarlama malzemesinden `hkdf_sha256` ile alana göre ayrılmış bağımsız 32 baytlık anahtarlar türetin:
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn main() {
+    let salt: &[Byte] = b"verum-kdf-salt";
+    let ikm: &[Byte] = b"high-entropy-input-keying-material";
+    let info: &[Byte] = b"verum-session-key-v1";
+
+    let mut derived: List<Byte> = [];
+    hkdf_sha256(salt, ikm, info, 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+
+    // Bağımsız alan ayırma bağlamı farklı bir anahtar üretir
+    let mut other: List<Byte> = [];
+    hkdf_sha256(salt, ikm, b"verum-mac-key-v1", 32, &mut other).unwrap();
+    assert(derived != other);
+    print(f"hkdf derived {derived.len()} bytes\n");
+}
+```
 
 ## KDF nedir ve neden ihtiyacımız vardır? {#what-is-a-kdf-and-why-do-we-need-one}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "checksum, fast, crypto, legacy 하위 모듈 전반에 걸친 순수 Verum 구현입니다. 개별 알고리즘 스위트는 적합성 인벤토리에서 unverified 상태이며, 인터프리터 기지답(known-answer) 검사가 SHA-256을 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/hash"
-canonicalSha256: "053c896c8ee0fcfc"
+canonicalSha256: "8944bf272d5d18bb"
 slug: "/ko/docs/stdlib/hash"
 ---
 
@@ -36,13 +36,18 @@ mount core.hash.crypto.blake3.{blake3};
 mount core.hash.checksum.crc32c.{crc32c};
 mount core.hash.fast.xxhash.{xxh64};
 
-fn compute_digests(payload: &[Byte]) {
+fn main() {
+    let payload: &[Byte] = b"verum-stdlib-hash";
     let sha_digest: [Byte; 32] = Sha256.digest(payload);
     let b3_digest: [Byte; 32] = blake3(payload);
     let frame_crc: UInt32 = crc32c(payload);
     let shard_key: UInt64 = xxh64(payload, 0_u64);
-    assert(sha_digest.len() == 32 && b3_digest.len() == 32);
-    assert(frame_crc >= 0_u32 && shard_key >= 0_u64);
+
+    assert_eq(sha_digest.len(), 32);
+    assert_eq(b3_digest.len(), 32);
+    assert(frame_crc != 0_u32);
+    assert(shard_key != 0_u64);
+    print(f"crc32c={frame_crc}, xxh64={shard_key}\n");
 }
 ```
 

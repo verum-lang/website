@@ -6,13 +6,52 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). 순수 Verum AES-128/256 및 ChaCha20 구현입니다. 적합성 스위트는 인벤토리에서 unverified 상태이며, 단일 블록 AES FIPS 197 벡터는 인터프리터와 AOT에서 통과하고 ChaCha20은 인터프리터에서 통과합니다."
 locale: "ko"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "c416496b6a282dc9"
+canonicalSha256: "d434d404b2523e43"
 slug: "/ko/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — 대칭 암호 {#core-security-cipher-symmetric-ciphers}
 
 **Ring 1.5 (`byte-primitive`) — 순수 Verum AES-128/256 블록 암호 및 ChaCha20 스트림 암호**
+
+## 빠른 시작 {#quick-start}
+
+NIST FIPS 197 부록 B 테스트 벡터를 사용하여 단일 16바이트 블록을 암호화하고 복호화합니다(애플리케이션 데이터에는 [`core.security.aead`](/ko/docs/stdlib/security/aead)를 사용하는 것이 좋습니다):
+
+```verum
+mount core.security.cipher.aes.{
+    AesKey128, RoundKeys128, aes128_encrypt_block, aes128_decrypt_block,
+};
+
+fn main() {
+    // NIST FIPS 197 부록 B 키 및 평문 블록
+    let key: AesKey128 = [
+        0x2b as Byte, 0x7e as Byte, 0x15 as Byte, 0x16 as Byte,
+        0x28 as Byte, 0xae as Byte, 0xd2 as Byte, 0xa6 as Byte,
+        0xab as Byte, 0xf7 as Byte, 0x15 as Byte, 0x88 as Byte,
+        0x09 as Byte, 0xcf as Byte, 0x4f as Byte, 0x3c as Byte,
+    ];
+    let mut block: [Byte; 16] = [
+        0x32 as Byte, 0x43 as Byte, 0xf6 as Byte, 0xa8 as Byte,
+        0x88 as Byte, 0x5a as Byte, 0x30 as Byte, 0x8d as Byte,
+        0x31 as Byte, 0x31 as Byte, 0x98 as Byte, 0xa2 as Byte,
+        0xe0 as Byte, 0x37 as Byte, 0x07 as Byte, 0x34 as Byte,
+    ];
+
+    let rk = RoundKeys128.expand(&key);
+    aes128_encrypt_block(&rk, &mut block);
+    // FIPS 197 부록 B 암호문은 0x39, 0x25, 0x84, 0x1d로 시작합니다
+    assert_eq(block[0], 0x39 as Byte);
+    assert_eq(block[1], 0x25 as Byte);
+    assert_eq(block[2], 0x84 as Byte);
+    assert_eq(block[3], 0x1d as Byte);
+
+    aes128_decrypt_block(&rk, &mut block);
+    assert_eq(block[0], 0x32 as Byte);
+    assert_eq(block[1], 0x43 as Byte);
+    print("aes-128 block round-trip ok\n");
+}
+```
 
 ## 두 가지 암호, 모두 AEAD를 통해 사용 {#two-ciphers-both-used-through-aead}
 

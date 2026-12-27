@@ -42,6 +42,11 @@ fn invoice_per_person() -> Result<List<Money>, MoneyError> {
     assert_eq(shares[2].to_text(), "36.08 USD");
     Result.Ok(shares)
 }
+
+fn main() {
+    let shares = invoice_per_person().unwrap();
+    print(f"shares: {shares[0].to_text()}, {shares[1].to_text()}, {shares[2].to_text()}\n");
+}
 ```
 
 ## Module layout

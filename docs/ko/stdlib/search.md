@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SearchIndex 프로토콜, 쿼리/필터 대수 및 Meilisearch v1 REST 어댑터는 core.search에 구현되어 있으며, core-tests/search/types는 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/search"
-canonicalSha256: "b2dc2d968170ef5b"
+canonicalSha256: "ab33ab9500bb84e5"
 slug: "/ko/docs/stdlib/search"
 ---
 
@@ -17,6 +17,37 @@ slug: "/ko/docs/stdlib/search"
 프로토콜 타입과 생성자는 루트(`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`)에서 마운트하고, Meilisearch 어댑터는 `core.search.meilisearch`에서 마운트하십시오.
 
 ## 빠른 시작 {#quick-start}
+
+### 순수 쿼리 및 인덱스 설정 빌더 (서버 없이 실행 가능) {#pure-query-builder}
+
+```verum
+mount core.encoding.json.{JsonValue};
+mount core.search.{
+    SearchFilter, SearchQuery, SortDirection, SortSpec, index_config_default,
+};
+
+fn main() {
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+
+    let query = SearchQuery {
+        q: "http",
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
+        sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
+        facets: ["language"],
+        limit: 25,
+        offset: 0,
+        fields: ["id", "name"],
+        highlight: ["name"],
+    };
+    assert_eq(query.limit, 25);
+    assert_eq(settings.filterable_attributes.len(), 2);
+    print(f"search query ok: q={query.q}, limit={query.limit}\n");
+}
+```
+
+### `HttpClient`를 통한 `MeiliClient` 연결 {#connecting-meiliclient}
 
 ```verum
 mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};

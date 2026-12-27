@@ -6,13 +6,52 @@ status: unverified
 status_detail: "Ring 1.5 (byte-primitive). Implementações de AES-128/256 e ChaCha20 em Verum puro. As suítes de conformidade permanecem não verificadas no inventário; vetores de bloco único do AES FIPS 197 passam no interpretador e em AOT, e ChaCha20 passa no interpretador."
 locale: "pt-br"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "c416496b6a282dc9"
+canonicalSha256: "d434d404b2523e43"
 slug: "/pt-br/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — cifras simétricas {#core-security-cipher-symmetric-ciphers}
 
 **Ring 1.5 (`byte-primitive`) — Cifra de bloco AES-128/256 e cifra de fluxo ChaCha20 em Verum puro**
+
+## Início rápido {#quick-start}
+
+Cifre e decifre um único bloco de 16 bytes usando o vetor de teste do Apêndice B da NIST FIPS 197 (para dados de aplicação, prefira [`core.security.aead`](/pt-br/docs/stdlib/security/aead)):
+
+```verum
+mount core.security.cipher.aes.{
+    AesKey128, RoundKeys128, aes128_encrypt_block, aes128_decrypt_block,
+};
+
+fn main() {
+    // Chave e bloco de texto simples do Apêndice B da NIST FIPS 197
+    let key: AesKey128 = [
+        0x2b as Byte, 0x7e as Byte, 0x15 as Byte, 0x16 as Byte,
+        0x28 as Byte, 0xae as Byte, 0xd2 as Byte, 0xa6 as Byte,
+        0xab as Byte, 0xf7 as Byte, 0x15 as Byte, 0x88 as Byte,
+        0x09 as Byte, 0xcf as Byte, 0x4f as Byte, 0x3c as Byte,
+    ];
+    let mut block: [Byte; 16] = [
+        0x32 as Byte, 0x43 as Byte, 0xf6 as Byte, 0xa8 as Byte,
+        0x88 as Byte, 0x5a as Byte, 0x30 as Byte, 0x8d as Byte,
+        0x31 as Byte, 0x31 as Byte, 0x98 as Byte, 0xa2 as Byte,
+        0xe0 as Byte, 0x37 as Byte, 0x07 as Byte, 0x34 as Byte,
+    ];
+
+    let rk = RoundKeys128.expand(&key);
+    aes128_encrypt_block(&rk, &mut block);
+    // O texto cifrado do Apêndice B da FIPS 197 começa com 0x39, 0x25, 0x84, 0x1d
+    assert_eq(block[0], 0x39 as Byte);
+    assert_eq(block[1], 0x25 as Byte);
+    assert_eq(block[2], 0x84 as Byte);
+    assert_eq(block[3], 0x1d as Byte);
+
+    aes128_decrypt_block(&rk, &mut block);
+    assert_eq(block[0], 0x32 as Byte);
+    assert_eq(block[1], 0x43 as Byte);
+    print("aes-128 block round-trip ok\n");
+}
+```
 
 ## Duas cifras, ambas usadas por meio de AEAD {#two-ciphers-both-used-through-aead}
 

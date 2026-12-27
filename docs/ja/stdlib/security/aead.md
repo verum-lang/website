@@ -6,13 +6,49 @@ status: unverified
 status_detail: "Ring 1.5（バイトプリミティブ）。純粋 Verum 製の AES-GCM および ChaCha20-Poly1305 実装。適合性インベントリ上ではスイートは未検証のままであり、インタプリタの既知回答テストはパスする一方、ネイティブ AOT ではパック済みバイト配列フィールドのローワリング制限を共有しています。"
 locale: "ja"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "6a430e4c833ec084"
+canonicalSha256: "59d79748653017c9"
 slug: "/ja/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — 認証付き暗号 {#core-security-aead-authenticated-encryption}
 
 **Ring 1.5（`byte-primitive`） — 純粋 Verum による認証付き関連データ暗号**
+
+## クイックスタート {#quick-start}
+
+`chacha20_poly1305_seal` / `chacha20_poly1305_open` でメッセージを封印（seal）および開封（open）し、関連データ（AAD）を改ざんすると認証に失敗することを確認します：
+
+```verum
+mount core.security.aead.chacha20_poly1305.{
+    chacha20_poly1305_seal, chacha20_poly1305_open,
+};
+mount core.security.cipher.chacha20.{ChaChaKey, ChaChaNonce};
+
+fn main() {
+    let key: ChaChaKey = [0x42 as Byte; 32];
+    let nonce: ChaChaNonce = [0x07 as Byte; 12];
+    let aad: &[Byte] = b"header:v1";
+    let plaintext: &[Byte] = b"hello authenticated world";
+
+    let mut sealed: List<Byte> = [];
+    chacha20_poly1305_seal(&key, &nonce, aad, plaintext, &mut sealed).unwrap();
+    assert_eq(sealed.len(), plaintext.len() + 16);
+
+    let mut opened: List<Byte> = [];
+    chacha20_poly1305_open(&key, &nonce, aad, sealed.as_slice(), &mut opened).unwrap();
+    assert_eq(opened.len(), plaintext.len());
+    let mut i = 0;
+    while i < plaintext.len() {
+        assert_eq(opened[i], plaintext[i]);
+        i = i + 1;
+    }
+
+    // AAD を改ざんすると認証がクリーンに失敗する
+    let mut bad_out: List<Byte> = [];
+    assert(chacha20_poly1305_open(&key, &nonce, b"header:v2", sealed.as_slice(), &mut bad_out).is_err());
+    print(f"aead ok: sealed={sealed.len()} bytes, opened={opened.len()} bytes\n");
+}
+```
 
 ## AEAD とは何か、なぜ重要なのか {#what-is-aead-and-why-does-it-matter}
 

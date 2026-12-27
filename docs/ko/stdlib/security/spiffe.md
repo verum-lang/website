@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id와 spiffe.svid는 Ring 5(domain)에, spiffe.workload_api는 Ring 5.5(integration-client)에 위치합니다. core-tests/security/spiffe/id는 적합성 인벤토리에서 아직 미검증 상태이며, Workload API 호출에는 실행 중인 SPIRE 에이전트 소켓이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "79354c6170c9027d"
+canonicalSha256: "c6e8af12a328b302"
 slug: "/ko/docs/stdlib/security/spiffe"
 ---
 
@@ -22,6 +22,22 @@ SPIFFE ID 파싱 및 검증 타입은 `core-tests/security/spiffe/id`에서 테�
 
 :::
 
+
+## 빠른 시작 {#quick-start}
+
+실행 중인 SPIRE 에이전트 없이 SPIFFE 워크로드 URI를 파싱하고 검증합니다:
+
+```verum
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/payments/sa/checkout").unwrap();
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    assert_eq(id.path(), "/ns/payments/sa/checkout");
+    assert(SpiffeId.parse(&"https://prod.example.org/wrong").is_err());
+    print(f"spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## SPIFFE란 무엇이며 왜 중요한가? {#what-is-spiffe-and-why-does-it-matter}
 

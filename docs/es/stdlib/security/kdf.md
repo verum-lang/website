@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF y PBKDF2 residen en el Anillo 1.5 (primitivas de bytes); Argon2id reside en el Anillo 5 (dominio). Las tres son implementaciones en Verum puro cuyas suites bajo core-tests/security/kdf/* permanecen sin verificar en el inventario de conformidad."
 locale: "es"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "34021b1c644665d4"
+canonicalSha256: "1d315f471d6fb1b3"
 slug: "/es/docs/stdlib/security/kdf"
 ---
 
@@ -19,6 +19,30 @@ slug: "/es/docs/stdlib/security/kdf"
 | `core.security.kdf.hkdf` | RFC 5869 | Anillo 1.5 | IKM de alta entropía (ECDH, CSPRNG, HSM) | Esquemas de claves de TLS 1.3 / QUIC, subclaves con separación de dominio |
 | `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Anillo 1.5 | Contraseñas de baja entropía | Estiramiento de contraseñas FIPS 140, SCRAM-SHA-256, KDF heredadas |
 | `core.security.kdf.argon2` | RFC 9106 (v0x13) | Anillo 5 | Contraseñas de baja entropía | Hashing moderno de contraseñas intensivo en memoria y derivación de claves |
+
+## Inicio rápido {#quick-start}
+
+Derive claves independientes de 32 bytes con separación de dominio a partir de un material de clave de entrada compartido mediante `hkdf_sha256`:
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn main() {
+    let salt: &[Byte] = b"verum-kdf-salt";
+    let ikm: &[Byte] = b"high-entropy-input-keying-material";
+    let info: &[Byte] = b"verum-session-key-v1";
+
+    let mut derived: List<Byte> = [];
+    hkdf_sha256(salt, ikm, info, 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+
+    // Un contexto independiente de separación de dominio produce una clave distinta
+    let mut other: List<Byte> = [];
+    hkdf_sha256(salt, ikm, b"verum-mac-key-v1", 32, &mut other).unwrap();
+    assert(derived != other);
+    print(f"hkdf derived {derived.len()} bytes\n");
+}
+```
 
 ## ¿Qué es una KDF y por qué necesitamos una? {#what-is-a-kdf-and-why-do-we-need-one}
 

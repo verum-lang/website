@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF và PBKDF2 nằm ở Ring 1.5 (nguyên thủy byte); Argon2id nằm ở Ring 5 (miền ứng dụng). Cả ba đều là các triển khai bằng Verum thuần túy có bộ kiểm thử dưới core-tests/security/kdf/* vẫn ở trạng thái chưa xác minh trong bảng kiểm kê tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "34021b1c644665d4"
+canonicalSha256: "1d315f471d6fb1b3"
 slug: "/vi/docs/stdlib/security/kdf"
 ---
 
@@ -19,6 +19,30 @@ slug: "/vi/docs/stdlib/security/kdf"
 | `core.security.kdf.hkdf` | RFC 5869 | Ring 1.5 | IKM entropy cao (ECDH, CSPRNG, HSM) | Lịch trình khóa TLS 1.3 / QUIC, khóa con tách miền |
 | `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Ring 1.5 | Mật khẩu entropy thấp | Kéo giãn mật khẩu FIPS 140, SCRAM-SHA-256, KDF kế thừa |
 | `core.security.kdf.argon2` | RFC 9106 (v0x13) | Ring 5 | Mật khẩu entropy thấp | Băm mật khẩu tốn bộ nhớ hiện đại và dẫn xuất khóa |
+
+## Bắt đầu nhanh {#quick-start}
+
+Dẫn xuất các khóa 32 byte tách miền độc lập từ vật liệu khóa đầu vào dùng chung bằng `hkdf_sha256`:
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn main() {
+    let salt: &[Byte] = b"verum-kdf-salt";
+    let ikm: &[Byte] = b"high-entropy-input-keying-material";
+    let info: &[Byte] = b"verum-session-key-v1";
+
+    let mut derived: List<Byte> = [];
+    hkdf_sha256(salt, ikm, info, 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+
+    // Ngữ cảnh phân tách miền độc lập tạo ra một khóa khác biệt
+    let mut other: List<Byte> = [];
+    hkdf_sha256(salt, ikm, b"verum-mac-key-v1", 32, &mut other).unwrap();
+    assert(derived != other);
+    print(f"hkdf derived {derived.len()} bytes\n");
+}
+```
 
 ## KDF là gì và vì sao chúng ta cần nó? {#what-is-a-kdf-and-why-do-we-need-one}
 

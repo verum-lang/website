@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types memiliki cakupan interpreter khusus regresi atas CacheValue, CacheTtl, dan CacheError; round-trip adaptor memori dan Redis masih berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/cache"
-canonicalSha256: "7a9970084542b39d"
+canonicalSha256: "68c09466160fba29"
 slug: "/id/docs/stdlib/cache"
 ---
 
@@ -24,6 +24,23 @@ pembingkaian wire atau pooling koneksi; mereka mendelegasikan langsung ke
 subsistem yang mendasarinya.
 
 ## Mulai cepat {#quick-start}
+
+### Pembantu nilai dan TTL murni (dapat dijalankan tanpa server) {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
 
 ### Pembantu cache-aside generik di atas `CacheBackend` {#generic-cache-aside-helper-over-cachebackend}
 

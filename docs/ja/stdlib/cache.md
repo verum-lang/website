@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types は CacheValue、CacheTtl、および CacheError に対するリグレッション専用のインタプリタカバレッジを持ちます。メモリおよび Redis アダプタの往復処理は未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/cache"
-canonicalSha256: "7a9970084542b39d"
+canonicalSha256: "68c09466160fba29"
 slug: "/ja/docs/stdlib/cache"
 ---
 
@@ -20,6 +20,23 @@ slug: "/ja/docs/stdlib/cache"
 アプリケーションコードは `C: CacheBackend` に対して記述し、起動時に具体的なアダプタを選択します。アダプタはワイヤフレーミングやコネクションプーリングを再実装せず、基盤となるサブシステムへ直接委譲します。
 
 ## クイックスタート {#quick-start}
+
+### 純粋な値および TTL ヘルパー（サーバーなしで実行可能） {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
 
 ### `CacheBackend` 上の汎用キャッシュアサイドヘルパー {#generic-cache-aside-helper-over-cachebackend}
 

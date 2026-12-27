@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types ma pokrycie wyłącznie regresyjne w interpreterze dla CacheValue, CacheTtl i CacheError; pełne operacje dla adapterów pamięciowego i Redis pozostają niezweryfikowane."
 locale: "pl"
 canonicalId: "stdlib/cache"
-canonicalSha256: "7a9970084542b39d"
+canonicalSha256: "68c09466160fba29"
 slug: "/pl/docs/stdlib/cache"
 ---
 
@@ -24,6 +24,23 @@ sieciowego ani puli połączeń; delegują bezpośrednio do leżącego pod spode
 podsystemu.
 
 ## Szybki start {#quick-start}
+
+### Czyste funkcje pomocnicze wartości i TTL (uruchamialne bez serwera) {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
 
 ### Generyczna funkcja pomocnicza cache-aside nad `CacheBackend` {#generic-cache-aside-helper-over-cachebackend}
 

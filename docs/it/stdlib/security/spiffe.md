@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id e spiffe.svid si trovano nell'Anello 5 (domain); spiffe.workload_api si trova nell'Anello 5.5 (integration-client). core-tests/security/spiffe/id rimane non verificato nell'inventario e le chiamate alla Workload API richiedono un socket attivo dell'agente SPIRE."
 locale: "it"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "79354c6170c9027d"
+canonicalSha256: "c6e8af12a328b302"
 slug: "/it/docs/stdlib/security/spiffe"
 ---
 
@@ -29,6 +29,22 @@ della libreria standard.
 
 :::
 
+
+## Avvio rapido {#quick-start}
+
+Analizza e valida un URI di workload SPIFFE senza necessità di un agente SPIRE in esecuzione:
+
+```verum
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/payments/sa/checkout").unwrap();
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    assert_eq(id.path(), "/ns/payments/sa/checkout");
+    assert(SpiffeId.parse(&"https://prod.example.org/wrong").is_err());
+    print(f"spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## Cos'è SPIFFE e perché è importante? {#what-is-spiffe-and-why-does-it-matter}
 

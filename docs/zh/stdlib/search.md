@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SearchIndex 协议、查询/过滤代数与 Meilisearch v1 REST 适配器已在 core.search 中实现；core-tests/search/types 在 INVENTORY.md 中仍处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/search"
-canonicalSha256: "b2dc2d968170ef5b"
+canonicalSha256: "ab33ab9500bb84e5"
 slug: "/zh/docs/stdlib/search"
 ---
 
@@ -17,6 +17,37 @@ slug: "/zh/docs/stdlib/search"
 从根模块挂载协议类型与构造器（`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`），并从 `core.search.meilisearch` 挂载 Meilisearch 适配器。
 
 ## 快速开始 {#quick-start}
+
+### 纯查询与索引设置构建器（无需服务器即可运行） {#pure-query-builder}
+
+```verum
+mount core.encoding.json.{JsonValue};
+mount core.search.{
+    SearchFilter, SearchQuery, SortDirection, SortSpec, index_config_default,
+};
+
+fn main() {
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+
+    let query = SearchQuery {
+        q: "http",
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
+        sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
+        facets: ["language"],
+        limit: 25,
+        offset: 0,
+        fields: ["id", "name"],
+        highlight: ["name"],
+    };
+    assert_eq(query.limit, 25);
+    assert_eq(settings.filterable_attributes.len(), 2);
+    print(f"search query ok: q={query.q}, limit={query.limit}\n");
+}
+```
+
+### 通过 `HttpClient` 连接 `MeiliClient` {#connecting-meiliclient}
 
 ```verum
 mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};

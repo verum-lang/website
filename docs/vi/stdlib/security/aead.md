@@ -6,13 +6,49 @@ status: unverified
 status_detail: "Ring 1.5 (nguyên thủy byte). Các bản cài đặt thuần Verum cho AES-GCM và ChaCha20-Poly1305. Các bộ kiểm thử vẫn chưa được xác minh trong bảng kiểm kê tuân thủ; kiểm thử vector đáp án chuẩn trên trình thông dịch đạt trong khi AOT gốc gặp chung giới hạn hạ bậc trường mảng byte đóng gói."
 locale: "vi"
 canonicalId: "stdlib/security/aead"
-canonicalSha256: "6a430e4c833ec084"
+canonicalSha256: "59d79748653017c9"
 slug: "/vi/docs/stdlib/security/aead"
 ---
 
 # `core.security.aead` — mã hóa có xác thực {#core-security-aead-authenticated-encryption}
 
 **Ring 1.5 (`byte-primitive`) — Mã hóa có xác thực với dữ liệu liên kết thuần Verum**
+
+## Bắt đầu nhanh {#quick-start}
+
+Niêm phong và mở một thông điệp bằng `chacha20_poly1305_seal` / `chacha20_poly1305_open`, đồng thời kiểm chứng rằng việc giả mạo dữ liệu liên kết (AAD) sẽ làm xác thực thất bại:
+
+```verum
+mount core.security.aead.chacha20_poly1305.{
+    chacha20_poly1305_seal, chacha20_poly1305_open,
+};
+mount core.security.cipher.chacha20.{ChaChaKey, ChaChaNonce};
+
+fn main() {
+    let key: ChaChaKey = [0x42 as Byte; 32];
+    let nonce: ChaChaNonce = [0x07 as Byte; 12];
+    let aad: &[Byte] = b"header:v1";
+    let plaintext: &[Byte] = b"hello authenticated world";
+
+    let mut sealed: List<Byte> = [];
+    chacha20_poly1305_seal(&key, &nonce, aad, plaintext, &mut sealed).unwrap();
+    assert_eq(sealed.len(), plaintext.len() + 16);
+
+    let mut opened: List<Byte> = [];
+    chacha20_poly1305_open(&key, &nonce, aad, sealed.as_slice(), &mut opened).unwrap();
+    assert_eq(opened.len(), plaintext.len());
+    let mut i = 0;
+    while i < plaintext.len() {
+        assert_eq(opened[i], plaintext[i]);
+        i = i + 1;
+    }
+
+    // Giả mạo AAD làm xác thực thất bại một cách rõ ràng
+    let mut bad_out: List<Byte> = [];
+    assert(chacha20_poly1305_open(&key, &nonce, b"header:v2", sealed.as_slice(), &mut bad_out).is_err());
+    print(f"aead ok: sealed={sealed.len()} bytes, opened={opened.len()} bytes\n");
+}
+```
 
 ## AEAD là gì và tại sao nó lại quan trọng? {#what-is-aead-and-why-does-it-matter}
 

@@ -6,7 +6,7 @@ description: "Незалежна від бекенда підсистема ке
 status: regression-only
 status_detail: "core-tests/cache/types має регресійне покриття в інтерпретаторі над CacheValue, CacheTtl і CacheError; повні цикли адаптерів у пам'яті та Redis залишаються неперевіреними."
 canonicalId: "stdlib/cache"
-canonicalSha256: "7a9970084542b39d"
+canonicalSha256: "68c09466160fba29"
 slug: "/uk/docs/stdlib/cache"
 ---
 
@@ -20,6 +20,23 @@ slug: "/uk/docs/stdlib/cache"
 Код застосунку програмується проти `C: CacheBackend`, обираючи конкретний адаптер під час запуску. Адаптери ніколи не реалізують повторно мережеве кадрування чи пулинг з’єднань; вони делегують безпосередньо базовій підсистемі.
 
 ## Швидкий старт {#quick-start}
+
+### Чисті допоміжні функції для значень і TTL (запускаються без сервера) {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
 
 ### Узагальнений помічник cache-aside поверх `CacheBackend` {#generic-cache-aside-helper-over-cachebackend}
 

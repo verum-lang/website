@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（domain）。core-tests/security/jwt 拥有解释器回归覆盖（regression-only）；cose、otp、password_hash、token、hpke 与 merkle 在一致性清单中尚未验证。"
 locale: "zh"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "821230f6b6c6da5b"
+canonicalSha256: "d9324a78f299f5b9"
 slug: "/zh/docs/stdlib/security/auth-primitives"
 ---
 
@@ -27,6 +27,28 @@ slug: "/zh/docs/stdlib/security/auth-primitives"
 | `token` | 文本/字节 | 会话 ID、CSRF 令牌、API 密钥 |
 | `hpke` | 二进制信封 | ECH、MLS、Privacy Pass |
 | `merkle` | 哈希树 | 透明性日志、Sigstore、TUF |
+
+## 快速开始 {#quick-start}
+
+使用显式算法允许列表签发并验证紧凑格式的 HS256 JWT：
+
+```verum
+mount core.security.jwt.{
+    JwtAlgorithm, JwtHeader, JwtKey, VerifyOptions, sign_compact, verify_compact,
+};
+
+fn main() {
+    let secret: List<Byte> = b"verum-demo-hs256-secret-32-bytes!".to_list();
+    let key = JwtKey.HmacSecret(secret);
+    let header = JwtHeader.new(JwtAlgorithm.HS256).with_kid(Text.from("k1"));
+    let claims = Text.from("{\"sub\":\"user-42\",\"role\":\"admin\"}");
+
+    let token = sign_compact(&header, &claims, &key).unwrap();
+    let opts = VerifyOptions.new([JwtAlgorithm.HS256], 1_700_000_000, 60);
+    assert(verify_compact(&token, &key, &opts).is_ok());
+    print(f"jwt ok: len={token.len()}\n");
+}
+```
 
 ## `jwt` — JSON Web Token（RFC 7519 + 7515） {#jwt-json-web-tokens-rfc-7519-7515}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "El protocolo SearchIndex, el álgebra de consultas/filtros y el adaptador REST de Meilisearch v1 están implementados en core.search; core-tests/search/types permanece sin verificar en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/search"
-canonicalSha256: "b2dc2d968170ef5b"
+canonicalSha256: "ab33ab9500bb84e5"
 slug: "/es/docs/stdlib/search"
 ---
 
@@ -17,6 +17,37 @@ slug: "/es/docs/stdlib/search"
 Importa tipos de protocolo y constructores desde la raíz (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) y el adaptador de Meilisearch desde `core.search.meilisearch`.
 
 ## Inicio rápido {#quick-start}
+
+### Constructor puro de consultas y configuración de índice (ejecutable sin servidor) {#pure-query-builder}
+
+```verum
+mount core.encoding.json.{JsonValue};
+mount core.search.{
+    SearchFilter, SearchQuery, SortDirection, SortSpec, index_config_default,
+};
+
+fn main() {
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+
+    let query = SearchQuery {
+        q: "http",
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
+        sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
+        facets: ["language"],
+        limit: 25,
+        offset: 0,
+        fields: ["id", "name"],
+        highlight: ["name"],
+    };
+    assert_eq(query.limit, 25);
+    assert_eq(settings.filterable_attributes.len(), 2);
+    print(f"search query ok: q={query.q}, limit={query.limit}\n");
+}
+```
+
+### Conectar `MeiliClient` sobre un `HttpClient` {#connecting-meiliclient}
 
 ```verum
 mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};

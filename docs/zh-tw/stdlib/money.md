@@ -7,7 +7,7 @@ status_detail: "core-tests/money/currency 具備部分涵蓋率，且 core-tests
 slug: "/zh-tw/docs/stdlib/money"
 locale: "zh-tw"
 canonicalId: "stdlib/money"
-canonicalSha256: "c233721af291003f"
+canonicalSha256: "03099e86065aee22"
 ---
 
 # `core.money` — 具幣別意識的貨幣值 {#core-money-currency-aware-monetary-values}
@@ -44,6 +44,11 @@ fn invoice_per_person() -> Result<List<Money>, MoneyError> {
     assert_eq(shares[1].to_text(), "36.08 USD");
     assert_eq(shares[2].to_text(), "36.08 USD");
     Result.Ok(shares)
+}
+
+fn main() {
+    let shares = invoice_per_person().unwrap();
+    print(f"shares: {shares[0].to_text()}, {shares[1].to_text()}, {shares[2].to_text()}\n");
 }
 ```
 

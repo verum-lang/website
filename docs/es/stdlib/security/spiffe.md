@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id y spiffe.svid residen en Ring 5 (domain); spiffe.workload_api reside en Ring 5.5 (integration-client). core-tests/security/spiffe/id sigue sin verificarse en el inventario, y las llamadas a la Workload API requieren un socket de agente SPIRE en ejecución."
 locale: "es"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "79354c6170c9027d"
+canonicalSha256: "c6e8af12a328b302"
 slug: "/es/docs/stdlib/security/spiffe"
 ---
 
@@ -29,6 +29,22 @@ conformidad de la biblioteca estándar.
 
 :::
 
+
+## Inicio rápido {#quick-start}
+
+Analice y valide un URI de carga de trabajo SPIFFE sin necesidad de un agente SPIRE en ejecución:
+
+```verum
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/payments/sa/checkout").unwrap();
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    assert_eq(id.path(), "/ns/payments/sa/checkout");
+    assert(SpiffeId.parse(&"https://prod.example.org/wrong").is_err());
+    print(f"spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## ¿Qué es SPIFFE y por qué importa? {#what-is-spiffe-and-why-does-it-matter}
 

@@ -14,6 +14,37 @@ Mount protocol types and constructors from the root (`mount core.search.{SearchI
 
 ## Quick start
 
+### Pure query and index-settings builder (runnable without a server) {#pure-query-builder}
+
+```verum
+mount core.encoding.json.{JsonValue};
+mount core.search.{
+    SearchFilter, SearchQuery, SortDirection, SortSpec, index_config_default,
+};
+
+fn main() {
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+
+    let query = SearchQuery {
+        q: "http",
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
+        sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
+        facets: ["language"],
+        limit: 25,
+        offset: 0,
+        fields: ["id", "name"],
+        highlight: ["name"],
+    };
+    assert_eq(query.limit, 25);
+    assert_eq(settings.filterable_attributes.len(), 2);
+    print(f"search query ok: q={query.q}, limit={query.limit}\n");
+}
+```
+
+### Connecting `MeiliClient` over an `HttpClient` {#connecting-meiliclient}
+
 ```verum
 mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};
 mount core.search.{

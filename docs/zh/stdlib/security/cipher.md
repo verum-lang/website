@@ -6,13 +6,52 @@ status: unverified
 status_detail: "Ring 1.5（字节原语层）。纯 Verum 实现的 AES-128/256 与 ChaCha20。一致性清单中的对应套件仍处于未验证状态；单分组 AES FIPS 197 向量在解释器与 AOT 上均可通过，ChaCha20 在解释器下可通过。"
 locale: "zh"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "c416496b6a282dc9"
+canonicalSha256: "d434d404b2523e43"
 slug: "/zh/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — 对称密码 {#core-security-cipher-symmetric-ciphers}
 
 **Ring 1.5（`byte-primitive`）—— 纯 Verum 实现的 AES-128/256 分组密码与 ChaCha20 流密码**
+
+## 快速开始 {#quick-start}
+
+使用 NIST FIPS 197 附录 B 测试向量对单个 16 字节分组进行加密与解密（对于应用数据，请优先使用 [`core.security.aead`](/zh/docs/stdlib/security/aead)）：
+
+```verum
+mount core.security.cipher.aes.{
+    AesKey128, RoundKeys128, aes128_encrypt_block, aes128_decrypt_block,
+};
+
+fn main() {
+    // NIST FIPS 197 附录 B 密钥与明文分组
+    let key: AesKey128 = [
+        0x2b as Byte, 0x7e as Byte, 0x15 as Byte, 0x16 as Byte,
+        0x28 as Byte, 0xae as Byte, 0xd2 as Byte, 0xa6 as Byte,
+        0xab as Byte, 0xf7 as Byte, 0x15 as Byte, 0x88 as Byte,
+        0x09 as Byte, 0xcf as Byte, 0x4f as Byte, 0x3c as Byte,
+    ];
+    let mut block: [Byte; 16] = [
+        0x32 as Byte, 0x43 as Byte, 0xf6 as Byte, 0xa8 as Byte,
+        0x88 as Byte, 0x5a as Byte, 0x30 as Byte, 0x8d as Byte,
+        0x31 as Byte, 0x31 as Byte, 0x98 as Byte, 0xa2 as Byte,
+        0xe0 as Byte, 0x37 as Byte, 0x07 as Byte, 0x34 as Byte,
+    ];
+
+    let rk = RoundKeys128.expand(&key);
+    aes128_encrypt_block(&rk, &mut block);
+    // FIPS 197 附录 B 密文以 0x39, 0x25, 0x84, 0x1d 开头
+    assert_eq(block[0], 0x39 as Byte);
+    assert_eq(block[1], 0x25 as Byte);
+    assert_eq(block[2], 0x84 as Byte);
+    assert_eq(block[3], 0x1d as Byte);
+
+    aes128_decrypt_block(&rk, &mut block);
+    assert_eq(block[0], 0x32 as Byte);
+    assert_eq(block[1], 0x43 as Byte);
+    print("aes-128 block round-trip ok\n");
+}
+```
 
 ## 两种密码算法，均通过 AEAD 使用 {#two-ciphers-both-used-through-aead}
 

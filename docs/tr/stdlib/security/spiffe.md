@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id ve spiffe.svid Halka 5 (domain) içinde yer alır; spiffe.workload_api Halka 5.5 (integration-client) içindedir. core-tests/security/spiffe/id envanterde doğrulanmamış (unverified) durumdadır ve Workload API çağrıları çalışan bir SPIRE aracı soketi gerektirir."
 locale: "tr"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "79354c6170c9027d"
+canonicalSha256: "c6e8af12a328b302"
 slug: "/tr/docs/stdlib/security/spiffe"
 ---
 
@@ -28,6 +28,22 @@ standart kütüphane uyumluluk test düzeneği üzerinden doğrulanmamıştır.
 
 :::
 
+
+## Hızlı başlangıç {#quick-start}
+
+Çalışan bir SPIRE aracısına gereksinim duymadan bir SPIFFE iş yükü URI'sini ayrıştırın ve doğrulayın:
+
+```verum
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/payments/sa/checkout").unwrap();
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    assert_eq(id.path(), "/ns/payments/sa/checkout");
+    assert(SpiffeId.parse(&"https://prod.example.org/wrong").is_err());
+    print(f"spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## SPIFFE nedir ve neden önemlidir? {#what-is-spiffe-and-why-does-it-matter}
 

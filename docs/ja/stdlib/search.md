@@ -6,7 +6,7 @@ status: unverified
 status_detail: "SearchIndex プロトコル、クエリ／フィルタ代数、および Meilisearch v1 REST アダプタは core.search に実装されています。core-tests/search/types は INVENTORY.md 上では未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/search"
-canonicalSha256: "b2dc2d968170ef5b"
+canonicalSha256: "ab33ab9500bb84e5"
 slug: "/ja/docs/stdlib/search"
 ---
 
@@ -17,6 +17,37 @@ slug: "/ja/docs/stdlib/search"
 プロトコル型とコンストラクタはルートから（`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`）、Meilisearch アダプタは `core.search.meilisearch` からマウントしてください。
 
 ## クイックスタート {#quick-start}
+
+### 純粋なクエリおよびインデックス設定ビルダー（サーバーなしで実行可能） {#pure-query-builder}
+
+```verum
+mount core.encoding.json.{JsonValue};
+mount core.search.{
+    SearchFilter, SearchQuery, SortDirection, SortSpec, index_config_default,
+};
+
+fn main() {
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+
+    let query = SearchQuery {
+        q: "http",
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
+        sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
+        facets: ["language"],
+        limit: 25,
+        offset: 0,
+        fields: ["id", "name"],
+        highlight: ["name"],
+    };
+    assert_eq(query.limit, 25);
+    assert_eq(settings.filterable_attributes.len(), 2);
+    print(f"search query ok: q={query.q}, limit={query.limit}\n");
+}
+```
+
+### `HttpClient` 上での `MeiliClient` の接続 {#connecting-meiliclient}
 
 ```verum
 mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};

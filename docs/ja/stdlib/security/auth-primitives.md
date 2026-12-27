@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（domain）。core-tests/security/jwt はインタプリタのリグレッションカバレッジを持ち（regression-only）、cose、otp、password_hash、token、hpke、および merkle は適合性インベントリ上で未検証（unverified）のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "821230f6b6c6da5b"
+canonicalSha256: "d9324a78f299f5b9"
 slug: "/ja/docs/stdlib/security/auth-primitives"
 ---
 
@@ -27,6 +27,28 @@ slug: "/ja/docs/stdlib/security/auth-primitives"
 | `token` | テキスト/バイト列 | セッション ID、CSRF トークン、API キー |
 | `hpke` | バイナリエンベロープ | ECH、MLS、Privacy Pass |
 | `merkle` | ハッシュツリー | 透明性ログ、Sigstore、TUF |
+
+## クイックスタート {#quick-start}
+
+明示的なアルゴリズム許可リストを指定して、コンパクトな HS256 JWT に署名および検証します：
+
+```verum
+mount core.security.jwt.{
+    JwtAlgorithm, JwtHeader, JwtKey, VerifyOptions, sign_compact, verify_compact,
+};
+
+fn main() {
+    let secret: List<Byte> = b"verum-demo-hs256-secret-32-bytes!".to_list();
+    let key = JwtKey.HmacSecret(secret);
+    let header = JwtHeader.new(JwtAlgorithm.HS256).with_kid(Text.from("k1"));
+    let claims = Text.from("{\"sub\":\"user-42\",\"role\":\"admin\"}");
+
+    let token = sign_compact(&header, &claims, &key).unwrap();
+    let opts = VerifyOptions.new([JwtAlgorithm.HS256], 1_700_000_000, 60);
+    assert(verify_compact(&token, &key, &opts).is_ok());
+    print(f"jwt ok: len={token.len()}\n");
+}
+```
 
 ## `jwt` — JSON Web Tokens (RFC 7519 + 7515) {#jwt-json-web-tokens-rfc-7519-7515}
 

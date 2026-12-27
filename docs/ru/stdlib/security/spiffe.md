@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id и spiffe.svid находятся в Кольце 5 (domain); spiffe.workload_api находится в Кольце 5.5 (integration-client). Набор core-tests/security/spiffe/id остаётся неподтверждённым в инвентаре соответствия, а вызовы Workload API требуют работающего сокета агента SPIRE."
 locale: "ru"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "79354c6170c9027d"
+canonicalSha256: "c6e8af12a328b302"
 slug: "/ru/docs/stdlib/security/spiffe"
 ---
 
@@ -28,6 +28,22 @@ slug: "/ru/docs/stdlib/security/spiffe"
 
 :::
 
+
+## Быстрый старт {#quick-start}
+
+Выполните разбор и валидацию URI рабочей нагрузки SPIFFE без запущенного агента SPIRE:
+
+```verum
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/payments/sa/checkout").unwrap();
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    assert_eq(id.path(), "/ns/payments/sa/checkout");
+    assert(SpiffeId.parse(&"https://prod.example.org/wrong").is_err());
+    print(f"spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## Что такое SPIFFE и почему это важно? {#what-is-spiffe-and-why-does-it-matter}
 

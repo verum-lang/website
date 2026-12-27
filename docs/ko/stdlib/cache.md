@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types는 CacheValue, CacheTtl 및 CacheError에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, 메모리 및 Redis 어댑터 왕복 테스트는 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/cache"
-canonicalSha256: "7a9970084542b39d"
+canonicalSha256: "68c09466160fba29"
 slug: "/ko/docs/stdlib/cache"
 ---
 
@@ -23,6 +23,23 @@ slug: "/ko/docs/stdlib/cache"
 않고 기반 하위 시스템에 직접 위임합니다.
 
 ## 빠른 시작 {#quick-start}
+
+### 순수 값 및 TTL 헬퍼 (서버 없이 실행 가능) {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
 
 ### `CacheBackend` 기반 제네릭 캐시 어사이드(cache-aside) 헬퍼 {#generic-cache-aside-helper-over-cachebackend}
 

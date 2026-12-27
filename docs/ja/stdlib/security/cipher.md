@@ -6,13 +6,52 @@ status: unverified
 status_detail: "Ring 1.5（byte-primitive）。純粋 Verum による AES-128/256 および ChaCha20 実装。適合性スイートはインベントリ上で unverified のままですが、単一ブロック AES の FIPS 197 テストベクトルはインタプリタと AOT の双方で合格し、ChaCha20 はインタプリタで合格しています。"
 locale: "ja"
 canonicalId: "stdlib/security/cipher"
-canonicalSha256: "c416496b6a282dc9"
+canonicalSha256: "d434d404b2523e43"
 slug: "/ja/docs/stdlib/security/cipher"
 ---
 
 # `core.security.cipher` — 対称暗号 {#core-security-cipher-symmetric-ciphers}
 
 **Ring 1.5（`byte-primitive`）— 純粋 Verum による AES-128/256 ブロック暗号および ChaCha20 ストリーム暗号**
+
+## クイックスタート {#quick-start}
+
+NIST FIPS 197 Appendix B のテストベクトルを使用して単一の 16 バイトブロックを暗号化および復号します（アプリケーションデータには [`core.security.aead`](/ja/docs/stdlib/security/aead) の使用を推奨します）：
+
+```verum
+mount core.security.cipher.aes.{
+    AesKey128, RoundKeys128, aes128_encrypt_block, aes128_decrypt_block,
+};
+
+fn main() {
+    // NIST FIPS 197 Appendix B の鍵と平文ブロック
+    let key: AesKey128 = [
+        0x2b as Byte, 0x7e as Byte, 0x15 as Byte, 0x16 as Byte,
+        0x28 as Byte, 0xae as Byte, 0xd2 as Byte, 0xa6 as Byte,
+        0xab as Byte, 0xf7 as Byte, 0x15 as Byte, 0x88 as Byte,
+        0x09 as Byte, 0xcf as Byte, 0x4f as Byte, 0x3c as Byte,
+    ];
+    let mut block: [Byte; 16] = [
+        0x32 as Byte, 0x43 as Byte, 0xf6 as Byte, 0xa8 as Byte,
+        0x88 as Byte, 0x5a as Byte, 0x30 as Byte, 0x8d as Byte,
+        0x31 as Byte, 0x31 as Byte, 0x98 as Byte, 0xa2 as Byte,
+        0xe0 as Byte, 0x37 as Byte, 0x07 as Byte, 0x34 as Byte,
+    ];
+
+    let rk = RoundKeys128.expand(&key);
+    aes128_encrypt_block(&rk, &mut block);
+    // FIPS 197 Appendix B の暗号文は 0x39, 0x25, 0x84, 0x1d で始まる
+    assert_eq(block[0], 0x39 as Byte);
+    assert_eq(block[1], 0x25 as Byte);
+    assert_eq(block[2], 0x84 as Byte);
+    assert_eq(block[3], 0x1d as Byte);
+
+    aes128_decrypt_block(&rk, &mut block);
+    assert_eq(block[0], 0x32 as Byte);
+    assert_eq(block[1], 0x43 as Byte);
+    print("aes-128 block round-trip ok\n");
+}
+```
 
 ## 2つの暗号、いずれも AEAD 経由で使用 {#two-ciphers-both-used-through-aead}
 

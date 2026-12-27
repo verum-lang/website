@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/cache/types có độ bao phủ trình thông dịch chỉ hồi quy trên CacheValue, CacheTtl và CacheError; các lượt khứ hồi bộ điều hợp bộ nhớ và Redis vẫn chưa được xác minh."
 locale: "vi"
 canonicalId: "stdlib/cache"
-canonicalSha256: "7a9970084542b39d"
+canonicalSha256: "68c09466160fba29"
 slug: "/vi/docs/stdlib/cache"
 ---
 
@@ -20,6 +20,23 @@ slug: "/vi/docs/stdlib/cache"
 Mã ứng dụng lập trình dựa trên `C: CacheBackend` và chọn một bộ điều hợp cụ thể lúc khởi động. Các bộ điều hợp không bao giờ tự triển khai lại cấu trúc khung đường truyền hay quản lý nhóm kết nối; chúng ủy quyền trực tiếp cho hệ thống con bên dưới.
 
 ## Bắt đầu nhanh {#quick-start}
+
+### Các hàm trợ giúp giá trị và TTL thuần túy (chạy được không cần máy chủ) {#pure-value-and-ttl-helpers}
+
+```verum
+mount core.cache.{CacheTtl, CacheValue, cache_value_kind, ttl_to_millis, ttl_to_seconds};
+
+fn main() {
+    let ttl = CacheTtl.Seconds(300);
+    assert_eq(ttl_to_seconds(&ttl), Maybe.Some(300));
+    assert_eq(ttl_to_millis(&ttl), Maybe.Some(300_000));
+
+    let val = CacheValue.TextValue("active");
+    let kind = cache_value_kind(&val);
+    assert_eq(kind, "TextValue");
+    print(f"kind={kind}, ttl_s=300\n");
+}
+```
 
 ### Hàm trợ giúp cache-aside tổng quát trên `CacheBackend` {#generic-cache-aside-helper-over-cachebackend}
 

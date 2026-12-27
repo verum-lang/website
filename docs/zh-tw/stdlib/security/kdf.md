@@ -6,7 +6,7 @@ status: unverified
 status_detail: "HKDF 與 PBKDF2 位於 Ring 1.5（位元組原語層）；Argon2id 位於 Ring 5（領域層）。三者皆為純 Verum 實作，其位於 core-tests/security/kdf/* 底下的測試套件在一致性清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/kdf"
-canonicalSha256: "34021b1c644665d4"
+canonicalSha256: "1d315f471d6fb1b3"
 slug: "/zh-tw/docs/stdlib/security/kdf"
 ---
 
@@ -19,6 +19,30 @@ slug: "/zh-tw/docs/stdlib/security/kdf"
 | `core.security.kdf.hkdf` | RFC 5869 | Ring 1.5 | 高熵 IKM（ECDH、CSPRNG、HSM） | TLS 1.3 / QUIC 金鑰排程、具領域區隔的子金鑰 |
 | `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Ring 1.5 | 低熵密碼 | FIPS 140 密碼展延、SCRAM-SHA-256、舊版 KDF |
 | `core.security.kdf.argon2` | RFC 9106 (v0x13) | Ring 5 | 低熵密碼 | 現代記憶體密集型密碼雜湊與金鑰衍生 |
+
+## 快速入門 {#quick-start}
+
+使用 `hkdf_sha256` 從共用的輸入金鑰材料衍生出具備領域區隔的獨立 32 位元組金鑰：
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn main() {
+    let salt: &[Byte] = b"verum-kdf-salt";
+    let ikm: &[Byte] = b"high-entropy-input-keying-material";
+    let info: &[Byte] = b"verum-session-key-v1";
+
+    let mut derived: List<Byte> = [];
+    hkdf_sha256(salt, ikm, info, 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+
+    // 獨立的領域區隔上下文會產生不同的金鑰
+    let mut other: List<Byte> = [];
+    hkdf_sha256(salt, ikm, b"verum-mac-key-v1", 32, &mut other).unwrap();
+    assert(derived != other);
+    print(f"hkdf derived {derived.len()} bytes\n");
+}
+```
 
 ## 什麼是 KDF？我們為何需要它？ {#what-is-a-kdf-and-why-do-we-need-one}
 

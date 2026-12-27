@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Protokol SearchIndex, aljabar kueri/filter, dan adaptor REST Meilisearch v1 telah diimplementasikan di core.search; core-tests/search/types masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/search"
-canonicalSha256: "b2dc2d968170ef5b"
+canonicalSha256: "ab33ab9500bb84e5"
 slug: "/id/docs/stdlib/search"
 ---
 
@@ -17,6 +17,37 @@ slug: "/id/docs/stdlib/search"
 Mount tipe protokol dan konstruktor dari akar (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) dan adaptor Meilisearch dari `core.search.meilisearch`.
 
 ## Mulai cepat {#quick-start}
+
+### Pembangun kueri dan pengaturan indeks murni (dapat dijalankan tanpa server) {#pure-query-builder}
+
+```verum
+mount core.encoding.json.{JsonValue};
+mount core.search.{
+    SearchFilter, SearchQuery, SortDirection, SortSpec, index_config_default,
+};
+
+fn main() {
+    let mut settings = index_config_default("id");
+    settings.filterable_attributes = ["stable", "language"];
+    settings.sortable_attributes = ["downloads"];
+
+    let query = SearchQuery {
+        q: "http",
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable", value: JsonValue.JsonBool(true) }),
+        sort: [SortSpec { field: "downloads", direction: SortDirection.Desc }],
+        facets: ["language"],
+        limit: 25,
+        offset: 0,
+        fields: ["id", "name"],
+        highlight: ["name"],
+    };
+    assert_eq(query.limit, 25);
+    assert_eq(settings.filterable_attributes.len(), 2);
+    print(f"search query ok: q={query.q}, limit={query.limit}\n");
+}
+```
+
+### Menghubungkan `MeiliClient` melalui `HttpClient` {#connecting-meiliclient}
 
 ```verum
 mount core.encoding.json.{JsonMap, JsonValue, json_object, json_string, json_bool};

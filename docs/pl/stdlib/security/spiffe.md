@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id i spiffe.svid znajdują się w Pierścieniu 5 (domain); spiffe.workload_api znajduje się w Pierścieniu 5.5 (integration-client). core-tests/security/spiffe/id pozostaje niezweryfikowane w inwentarzu, a wywołania Workload API wymagają działającego gniazda agenta SPIRE."
 locale: "pl"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "79354c6170c9027d"
+canonicalSha256: "c6e8af12a328b302"
 slug: "/pl/docs/stdlib/security/spiffe"
 ---
 
@@ -28,6 +28,22 @@ jeszcze zweryfikowane przez pakiet testów zgodności biblioteki standardowej.
 
 :::
 
+
+## Szybki start {#quick-start}
+
+Sparsuj i zwaliduj identyfikator URI obciążenia SPIFFE bez konieczności uruchamiania agenta SPIRE:
+
+```verum
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/payments/sa/checkout").unwrap();
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    assert_eq(id.path(), "/ns/payments/sa/checkout");
+    assert(SpiffeId.parse(&"https://prod.example.org/wrong").is_err());
+    print(f"spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## Czym jest SPIFFE i dlaczego ma znaczenie? {#what-is-spiffe-and-why-does-it-matter}
 

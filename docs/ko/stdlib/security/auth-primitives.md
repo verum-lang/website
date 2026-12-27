@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). core-tests/security/jwt는 인터프리터 회귀 테스트(regression-only)로 다루어지며, cose, otp, password_hash, token, hpke 및 merkle은 적합성 인벤토리에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/security/auth-primitives"
-canonicalSha256: "821230f6b6c6da5b"
+canonicalSha256: "d9324a78f299f5b9"
 slug: "/ko/docs/stdlib/security/auth-primitives"
 ---
 
@@ -27,6 +27,28 @@ slug: "/ko/docs/stdlib/security/auth-primitives"
 | `token` | 텍스트/바이트 | 세션 ID, CSRF 토큰, API 키 |
 | `hpke` | 바이너리 봉투 | ECH, MLS, Privacy Pass |
 | `merkle` | 해시 트리 | 투명성 로그, Sigstore, TUF |
+
+## 빠른 시작 {#quick-start}
+
+명시적 알고리즘 허용 목록(allow-listing)을 사용하여 컴팩트 HS256 JWT에 서명하고 검증합니다:
+
+```verum
+mount core.security.jwt.{
+    JwtAlgorithm, JwtHeader, JwtKey, VerifyOptions, sign_compact, verify_compact,
+};
+
+fn main() {
+    let secret: List<Byte> = b"verum-demo-hs256-secret-32-bytes!".to_list();
+    let key = JwtKey.HmacSecret(secret);
+    let header = JwtHeader.new(JwtAlgorithm.HS256).with_kid(Text.from("k1"));
+    let claims = Text.from("{\"sub\":\"user-42\",\"role\":\"admin\"}");
+
+    let token = sign_compact(&header, &claims, &key).unwrap();
+    let opts = VerifyOptions.new([JwtAlgorithm.HS256], 1_700_000_000, 60);
+    assert(verify_compact(&token, &key, &opts).is_ok());
+    print(f"jwt ok: len={token.len()}\n");
+}
+```
 
 ## `jwt` — JSON Web Tokens (RFC 7519 + 7515) {#jwt-json-web-tokens-rfc-7519-7515}
 

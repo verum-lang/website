@@ -16,6 +16,30 @@ status_detail: "HKDF and PBKDF2 sit in Ring 1.5 (byte-primitive); Argon2id sits 
 | `core.security.kdf.pbkdf2` | RFC 8018 §5.2 | Ring 1.5 | Low-entropy passwords | FIPS 140 password stretching, SCRAM-SHA-256, legacy KDFs |
 | `core.security.kdf.argon2` | RFC 9106 (v0x13) | Ring 5 | Low-entropy passwords | Modern memory-hard password hashing and key derivation |
 
+## Quick start {#quick-start}
+
+Derive independent domain-separated 32-byte keys from shared input keying material with `hkdf_sha256`:
+
+```verum
+mount core.security.kdf.hkdf.{hkdf_sha256};
+
+fn main() {
+    let salt: &[Byte] = b"verum-kdf-salt";
+    let ikm: &[Byte] = b"high-entropy-input-keying-material";
+    let info: &[Byte] = b"verum-session-key-v1";
+
+    let mut derived: List<Byte> = [];
+    hkdf_sha256(salt, ikm, info, 32, &mut derived).unwrap();
+    assert_eq(derived.len(), 32);
+
+    // Independent domain-separation context produces a distinct key
+    let mut other: List<Byte> = [];
+    hkdf_sha256(salt, ikm, b"verum-mac-key-v1", 32, &mut other).unwrap();
+    assert(derived != other);
+    print(f"hkdf derived {derived.len()} bytes\n");
+}
+```
+
 ## What is a KDF and why do we need one?
 
 A **Key Derivation Function** (KDF) turns one secret into many

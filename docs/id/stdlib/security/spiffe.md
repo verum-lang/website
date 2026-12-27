@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id dan spiffe.svid berada di Cincin 5 (domain); spiffe.workload_api berada di Cincin 5.5 (integration-client). core-tests/security/spiffe/id masih belum terverifikasi dalam inventaris, dan pemanggilan Workload API memerlukan soket agen SPIRE yang aktif."
 locale: "id"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "79354c6170c9027d"
+canonicalSha256: "c6e8af12a328b302"
 slug: "/id/docs/stdlib/security/spiffe"
 ---
 
@@ -28,6 +28,22 @@ diverifikasi melalui harness kesesuaian pustaka standar.
 
 :::
 
+
+## Mulai cepat {#quick-start}
+
+Urai dan validasi URI beban kerja SPIFFE tanpa memerlukan agen SPIRE yang sedang berjalan:
+
+```verum
+mount core.security.spiffe.id.{SpiffeId};
+
+fn main() {
+    let id = SpiffeId.parse(&"spiffe://prod.example.org/ns/payments/sa/checkout").unwrap();
+    assert_eq(id.trust_domain().as_str(), "prod.example.org");
+    assert_eq(id.path(), "/ns/payments/sa/checkout");
+    assert(SpiffeId.parse(&"https://prod.example.org/wrong").is_err());
+    print(f"spiffe ok: {id.to_uri()}\n");
+}
+```
 
 ## Apa itu SPIFFE dan mengapa penting? {#what-is-spiffe-and-why-does-it-matter}
 
