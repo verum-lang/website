@@ -4,7 +4,7 @@ title: 外部系統匯入
 description: "Verum 文件：外部系統匯入。"
 locale: "zh-tw"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/zh-tw/docs/tooling/foreign-import"
 ---
 
@@ -20,6 +20,28 @@ slug: "/zh-tw/docs/tooling/foreign-import"
 或者保留該宣告為已採納狀態，將外部系統視為信任邊界。無論哪種方式，
 **引用鏈都會完整保留**：`verum audit --framework-axioms` 會列出
 語料庫中每一條歸因於外部系統的宣告。
+
+## 快速開始 {#quick-start}
+
+定義一個具備固定寬度無號欄位（`UInt32`）且相容於 C ABI 的 `@repr(C)` 標頭結構，並直接在 Verum 中驗證其配置數值：
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

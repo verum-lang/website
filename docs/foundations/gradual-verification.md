@@ -14,6 +14,34 @@ must be right or the rocket falls out of the sky.
 This page explains the ladder, its semantics, its costs, and when to
 climb a rung.
 
+## Quick start {#quick-start}
+
+Combine a refined type, a checked function postcondition, and an SMT-discharged theorem in a single executable module:
+
+```verum
+/// Gradual verification: combine ordinary runtime checks with an SMT-discharged contract in one file.
+type BoundedIndex is Int{>= 0 && < 1024};
+
+fn next_slot(idx: BoundedIndex) -> Int
+    ensures result >= 1 && result <= 1024
+{
+    idx + 1
+}
+
+theorem slot_stays_positive(idx: Int)
+    requires idx >= 0 && idx < 1024
+    ensures idx + 1 >= 1 && idx + 1 <= 1024
+{
+    proof by auto
+}
+
+fn main() {
+    let n = next_slot(9);
+    assert_eq(n, 10);
+    print(f"gradual verification ok: next_slot(9) = {n}");
+}
+```
+
 ## Principle: intent, not backend
 
 `@verify(...)` takes a **strategy**, not a solver name. The compiler

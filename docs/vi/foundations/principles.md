@@ -4,7 +4,7 @@ title: Nguyên lý kỹ thuật
 description: Các nguyên lý kỹ thuật định hình mọi quyết định trong Verum — chỉ trả chi phí cho những gì sử dụng, tính trung thực ngữ nghĩa, tính đóng ba trục, không có runtime ẩn, và các nguyên lý giúp một mã nguồn duy nhất trải dài từ vi chương trình vi điều khiển tới kho định lý đã kiểm chứng.
 locale: "vi"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/vi/docs/foundations/principles"
 ---
 
@@ -23,6 +23,36 @@ Các nguyên lý này kết hợp chặt chẽ với nhau. Bỏ đi bất kỳ n
 làm thay đổi bản chất ngôn ngữ; làm yếu đi bất kỳ nguyên lý nào sẽ làm dịch
 chuyển đối tượng người dùng. Chúng được trình bày tại đây theo đúng thứ tự
 mà người đọc bắt gặp khi viết mã.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy một mô-đun nhỏ đặt cạnh nhau các nguyên lý cốt lõi của Verum — kiểu ngữ nghĩa, bất biến tinh chỉnh, và cơ chế mượn không ma thuật (zero-magic borrowing):
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. Chỉ trả chi phí cho những gì bạn sử dụng {#1-pay-only-for-what-you-use}
 

@@ -4,7 +4,7 @@ title: Sửa chữa chứng minh
 description: "Tài liệu Verum: Sửa chữa chứng minh."
 locale: "vi"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/vi/docs/tooling/proof-repair"
 ---
 
@@ -13,6 +13,27 @@ slug: "/vi/docs/tooling/proof-repair"
 Khi nhân chứng minh từ chối một biểu thức hạng mục (term) hoặc trình kiểm tra kiểu thất bại trên một nghĩa vụ chứng minh, các công cụ hạ nguồn (IDE / REPL / CLI) cần nhiều hơn một thông báo lỗi đơn thuần — chúng cần **các gợi ý sửa chữa khả thi** được xếp hạng theo độ khả dĩ, kèm gợi ý định lý liên quan, liên kết sâu đến tài liệu và các trường có cấu trúc phù hợp cho hành động mã (code-action) trên IDE.
 
 `verum proof-repair` là giao diện CLI cho động cơ đó.
+
+## Bắt đầu nhanh {#quick-start}
+
+Một hàm đã kiểm chứng cho thấy tiền điều kiện được làm mạnh mà `verum proof-repair` gợi ý khi hợp đồng phép trừ thất bại kiểm chứng:
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## Mô hình tư duy {#mental-model}
 

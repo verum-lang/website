@@ -4,7 +4,7 @@ title: Cache verifikasi inkremental
 description: "Dokumentasi Verum: Cache verifikasi inkremental."
 locale: "id"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/id/docs/tooling/incremental-cache"
 ---
 
@@ -16,6 +16,26 @@ tidak dapat diterima. **Cache inkremental hash-closure** milik Verum menyimpan
 rekaman `(fingerprint → verdict)` per teorema di disk; ketika
 eksekusi verifikasi menemukan kecocokan sidik jari untuk putusan `Ok`, ia melewati
 pemeriksaan ulang kernel / SMT sepenuhnya.
+
+## Mulai cepat {#quick-start}
+
+Hitung konstanta sidik jari waktu kompilasi yang deterministik melalui `@const fn`
+dan pastikan hasil yang identik saat runtime:
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## Model mental {#mental-model}
 

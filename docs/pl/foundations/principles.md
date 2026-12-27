@@ -4,7 +4,7 @@ title: Zasady inżynierskie
 description: "Zasady inżynierskie kształtujące każdą decyzję w Verum — płać tylko za to, czego używasz, uczciwość semantyczna, domknięcie trójosiowe, brak ukrytego środowiska wykonawczego oraz reguły sprawiające, że ten sam kod źródłowy obejmuje zarówno firmware mikrokontrolerów, jak i zweryfikowane korpusy twierdzeń."
 locale: "pl"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/pl/docs/foundations/principles"
 ---
 
@@ -23,6 +23,36 @@ Zasady te komponują się ze sobą. Usunięcie którejkolwiek zmienia
 język; osłabienie którejkolwiek przesuwa grupę docelową. Przedstawiono
 je tutaj w kolejności, w jakiej czytelnik spotyka je podczas pisania
 kodu.
+
+## Szybki start {#quick-start}
+
+Uruchom niewielki moduł, który zestawia obok siebie główne zasady Verum — typy semantyczne, niezmienniki uściślające oraz zapożyczanie bez ukrytej magii:
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. Płać tylko za to, czego używasz {#1-pay-only-for-what-you-use}
 

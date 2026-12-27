@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 진단, 자동 완성, 호버, 정제 반례, CBGR 힌트.
 locale: "ko"
 canonicalId: "tooling/lsp"
-canonicalSha256: "c3e1ab915d29a4f2"
+canonicalSha256: "0954b911e8920d91"
 slug: "/ko/docs/tooling/lsp"
 ---
 
@@ -15,6 +15,36 @@ slug: "/ko/docs/tooling/lsp"
 `--transport pipe`(Unix 도메인 소켓 `/tmp/verum-lsp.sock` 또는 Windows 명명된
 파이프 `\\.\pipe\verum-lsp`)도 지원합니다. 모든 주요 편집기가 연결할 수 있습니다.
 서버는 인덱싱 인프라를 [Studio](/ko/docs/tooling/studio) 및 REPL과 공유합니다.
+
+## 빠른 시작 {#quick-start}
+
+LSP가 활성화된 편집기에서 이 자체 완결적 파일을 열어 `verum lsp`가 제공하는 정제 호버 시그니처, CBGR(권한 기반 세대 참조) 대여 계층, 실시간 진단을 확인하십시오:
+
+```verum
+/// A refined function whose signature, CBGR tier, and contract `verum lsp` surfaces on hover.
+type PositiveInt is Int{> 0};
+
+fn divide_positive(numerator: Int, divisor: PositiveInt) -> Int {
+    numerator / divisor
+}
+
+fn borrow_first(items: &List<Int>) -> Maybe<Int> {
+    if items.is_empty() {
+        Maybe.None
+    } else {
+        Maybe.Some(items[0])
+    }
+}
+
+fn main() {
+    let q = divide_positive(42, 6);
+    let data = [10, 20, 30];
+    let first = borrow_first(&data);
+    assert_eq(q, 7);
+    assert_eq(first, Maybe.Some(10));
+    print(f"lsp check ok: q={q}, first={first.unwrap()}");
+}
+```
 
 ## 60초 만에 LSP 설정 확인하기 {#verify-lsp-in-60-seconds}
 

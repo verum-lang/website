@@ -4,7 +4,7 @@ title: "Registre local de manifestes cog"
 description: "Documentation Verum : registre local de manifestes cog."
 locale: "fr"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/fr/docs/tooling/cog-registry"
 ---
 
@@ -18,6 +18,23 @@ Pour publier des paquets sources vers un registre réseau et gérer les dépenda
 projet, utilisez les [commandes de paquets cog](/fr/docs/tooling/cog-packages).
 Le catalogue local de manifestes possède son propre format JSON et son propre stockage. Il ne
 téléverse pas d’archives sources, n’installe pas de dépendances et ne vérifie pas de fermeture de dépendances.
+
+## Démarrage rapide {#quick-start}
+
+Comparez des versions de cogs publiées selon l’ordre de `core.base.semver.SemVer` afin de
+vérifier la compatibilité lors des mises à niveau mineures :
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## Ce que vérifient les commandes {#what-the-commands-verify}
 

@@ -4,7 +4,7 @@ title: Tests
 description: "Documentation Verum : Tests."
 locale: "fr"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/fr/docs/tooling/testing"
 ---
 
@@ -28,6 +28,25 @@ verum test --interp           # idem, mais via l’interpréteur de Niveau 0
 verum test --list             # n’exécute rien, affiche seulement ce qui a été découvert
 verum test --format junit     # émet du JUnit XML pour la CI
 verum bench                   # exécute tous les @bench avec échantillonnage à budget temporel
+```
+
+## Démarrage rapide {#quick-start}
+
+Vérifiez le comportement aux bornes avec les fonctions intégrées `assert_eq` et `assert_ne`
+de Verum (sans suffixe de macro `!`) avant d’organiser les cas sous `@test` :
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## Choisir un style de test ou de vérification {#choosing-a-testing-style}

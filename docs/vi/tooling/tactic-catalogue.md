@@ -4,7 +4,7 @@ title: Danh mục chiến thuật
 description: "Tài liệu Verum: Danh mục chiến thuật."
 locale: "vi"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "6f7441b3ee82b215"
+canonicalSha256: "ba2483b3f0e466ad"
 slug: "/vi/docs/tooling/tactic-catalogue"
 ---
 
@@ -23,6 +23,27 @@ Khi đọc xong, bạn sẽ nắm được:
 Nếu bạn đã quen thuộc với Coq / Lean / Isabelle, có thể lướt thẳng xuống mục **[15 bộ tổ hợp chuẩn](#the-15-canonical-combinators)**. Nếu bạn chưa từng viết chứng minh, hãy bắt đầu tại đây.
 
 ---
+
+## Bắt đầu nhanh {#quick-start}
+
+Giải tỏa hai định lý đồng nhất thức đại số với `proof by auto` trong cùng
+mô-đun với một `fn main()` có thể chạy được:
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
 
 ## Chiến thuật là gì? {#what-is-a-tactic}
 

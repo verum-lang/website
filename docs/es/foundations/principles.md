@@ -4,7 +4,7 @@ title: Principios de ingeniería
 description: Los principios de ingeniería que moldean cada decisión en Verum — pagar solo por lo que se usa, honestidad semántica, cierre en tres ejes, sin runtime oculto y los principios que permiten que una sola fuente abarque desde firmware de microcontroladores hasta corpus de teoremas verificados.
 locale: "es"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/es/docs/foundations/principles"
 ---
 
@@ -22,6 +22,36 @@ mismo código fuente.
 Los principios se componen entre sí. Quitar cualquiera cambia el
 lenguaje; debilitar cualquiera desplaza su público. Se presentan en el
 orden en que el lector los encuentra al escribir código.
+
+## Inicio rápido {#quick-start}
+
+Ejecuta un módulo pequeño que reúne los principios fundamentales de Verum — tipos semánticos, invariantes de refinamiento y préstamo sin magia — uno junto al otro:
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. Paga solo por lo que usas {#1-pay-only-for-what-you-use}
 

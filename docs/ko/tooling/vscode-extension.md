@@ -4,7 +4,7 @@ title: VS Code 확장
 description: "Verum for VS Code — 구문 강조, LSP, 인레이 힌트, 디버거, 프로파일 대시보드."
 locale: "ko"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/ko/docs/tooling/vscode-extension"
 ---
 
@@ -16,6 +16,30 @@ slug: "/ko/docs/tooling/vscode-extension"
 `verum` 바이너리에서 수행됩니다. 확장은 구문 강조, 코드 조각(snippet), 명령,
 인레이 힌트, 코드 액션, 프로파일 대시보드, 디버그 통합 등 편집기 표면을
 제공합니다.
+
+## 빠른 시작 {#quick-start}
+
+VS Code 워크스페이스에 단일 `.vr` 파일을 만들어 구문 강조, 호버 타입, 인레이 힌트, `verum run` / `verum dap` 디버깅을 종단 간으로 확인하십시오:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## 설치 {#install}
 

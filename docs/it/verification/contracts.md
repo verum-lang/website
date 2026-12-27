@@ -4,7 +4,7 @@ title: Contratti
 description: "Documentazione Verum: Contratti."
 locale: "it"
 canonicalId: "verification/contracts"
-canonicalSha256: "dece2e71185d6078"
+canonicalSha256: "f74da47fe95194d4"
 slug: "/it/docs/verification/contracts"
 ---
 
@@ -66,6 +66,26 @@ silenzioso a runtime:
 $ verum verify src/clamp.vr
   ✗ clamp_nonneg — postcondition `result <= hi` falsified
     counterexample: x = 1, hi = 0  →  result = 1
+```
+
+### Controllo di contratto eseguibile {#runnable-contract-check}
+
+Esegui una funzione protetta da clausole `requires` ed `ensures` che il verificatore controlla prima dell'esecuzione:
+
+```verum
+/// Function contracts with `requires`, `ensures`, and a verified integer bound.
+fn withdraw(balance: Int, amount: Int) -> Int
+    requires balance >= 0 && amount >= 0 && amount <= balance
+    ensures result >= 0 && result == balance - amount
+{
+    balance - amount
+}
+
+fn main() {
+    let left = withdraw(500, 125);
+    assert_eq(left, 375);
+    print(f"contract verified: remaining balance = {left}");
+}
 ```
 
 ## Sintassi delle clausole in sintesi {#clause-syntax-at-a-glance}

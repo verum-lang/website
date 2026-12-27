@@ -4,7 +4,7 @@ title: Graduelle Verifikation
 description: Die dreizehnstufige Leiter von Laufzeitzusicherungen bis zu kreuzvalidierten Beweiszertifikaten und Kohärenzprüfungen.
 locale: "de"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "a4dab0a845208391"
+canonicalSha256: "7693f9452c43b29f"
 slug: "/de/docs/foundations/gradual-verification"
 ---
 
@@ -13,6 +13,34 @@ slug: "/de/docs/foundations/gradual-verification"
 Verifikation in Verum ist ein **Spektrum**, kein Modus. Ein einziges Programm erstreckt sich typischerweise über die dreizehn Strategien — `runtime` bei Prototypen, `formal` bei Geschäftslogik, `certified` auf jener einen Seite Code, die stimmen muss, weil sonst die Rakete vom Himmel fällt.
 
 Diese Seite erklärt die Leiter, ihre Semantik, ihre Kosten und wann man eine Sprosse höher steigt.
+
+## Schnellstart {#quick-start}
+
+Kombinieren Sie einen verfeinerten Typ, eine geprüfte Funktionsnachbedingung und ein per SMT entlastetes Theorem in einem einzigen ausführbaren Modul:
+
+```verum
+/// Gradual verification: combine ordinary runtime checks with an SMT-discharged contract in one file.
+type BoundedIndex is Int{>= 0 && < 1024};
+
+fn next_slot(idx: BoundedIndex) -> Int
+    ensures result >= 1 && result <= 1024
+{
+    idx + 1
+}
+
+theorem slot_stays_positive(idx: Int)
+    requires idx >= 0 && idx < 1024
+    ensures idx + 1 >= 1 && idx + 1 <= 1024
+{
+    proof by auto
+}
+
+fn main() {
+    let n = next_slot(9);
+    assert_eq(n, 10);
+    print(f"gradual verification ok: next_slot(9) = {n}");
+}
+```
 
 ## Prinzip: Absicht, nicht Backend {#principle-intent-not-backend}
 

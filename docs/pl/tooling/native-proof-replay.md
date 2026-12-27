@@ -4,13 +4,37 @@ title: Natywne odtwarzanie dowodów
 description: "Dokumentacja Verum: Natywne odtwarzanie dowodów."
 locale: "pl"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "682d21aacda0d8c9"
+canonicalSha256: "ef1fabdbd9761853"
 slug: "/pl/docs/tooling/native-proof-replay"
 ---
 
 # Natywne odtwarzanie dowodów {#native-proof-replay}
 
 `verum_proof` to przenośna implementacja natywnego weryfikatora termów języka Verum. Jądro kompilatora reeksportuje tę implementację, dzięki czemu osadzone integracje i użytkownicy kompilatora stosują te same reguły. Pakiet nie wymaga kompilatora, LLVM ani solvera SMT.
+
+## Szybki start {#quick-start}
+
+Uruchom wykonywalny odpowiednik w języku Verum dla polimorficznego sądu identyczności sprawdzanego przez `verum_proof` w profilu `verum-native/1`:
+
+```verum
+/// Polymorphic identity — the executable counterpart to the `verum-native/1`
+/// judgment `Pi(Type_0, Pi(x: Var 0, Var 1))`.
+fn identity<A>(x: A) -> A {
+    x
+}
+
+theorem additive_identity_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(identity(42), 42);
+    assert_eq(identity("verum-native/1"), "verum-native/1");
+    print(f"native proof term identity(42) = {identity(42)}");
+}
+```
 
 ## Ścisły sąd {#exact-judgment}
 

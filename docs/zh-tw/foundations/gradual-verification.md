@@ -4,7 +4,7 @@ title: 漸進式驗證
 description: "從執行期斷言到交叉驗證證明憑證與一致性檢查的十三種策略階梯。"
 locale: "zh-tw"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "a4dab0a845208391"
+canonicalSha256: "7693f9452c43b29f"
 slug: "/zh-tw/docs/foundations/gradual-verification"
 ---
 
@@ -13,6 +13,34 @@ slug: "/zh-tw/docs/foundations/gradual-verification"
 在 Verum 中，驗證是一個**光譜**，而非單一模式。單一程式通常會跨越多種策略——在原型程式碼上使用 `runtime`，在商業邏輯上使用 `formal`，而在「絕對不能出錯、否則火箭就會墜毀」的那一頁關鍵程式碼上使用 `certified`。
 
 本頁說明這道策略階梯、它的語意、成本，以及何時該向上爬升一階。
+
+## 快速入門 {#quick-start}
+
+在單一可執行模組中結合精化型別、受檢查的函式後置條件，以及由 SMT 消解的定理：
+
+```verum
+/// Gradual verification: combine ordinary runtime checks with an SMT-discharged contract in one file.
+type BoundedIndex is Int{>= 0 && < 1024};
+
+fn next_slot(idx: BoundedIndex) -> Int
+    ensures result >= 1 && result <= 1024
+{
+    idx + 1
+}
+
+theorem slot_stays_positive(idx: Int)
+    requires idx >= 0 && idx < 1024
+    ensures idx + 1 >= 1 && idx + 1 <= 1024
+{
+    proof by auto
+}
+
+fn main() {
+    let n = next_slot(9);
+    assert_eq(n, 10);
+    print(f"gradual verification ok: next_slot(9) = {n}");
+}
+```
 
 ## 原則：宣告意圖，而非指定後端 {#principle-intent-not-backend}
 

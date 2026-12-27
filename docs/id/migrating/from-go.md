@@ -4,7 +4,7 @@ title: Dari Go
 description: "Untuk pengembang Go — memetakan idiom ke Verum."
 locale: "id"
 canonicalId: "migrating/from-go"
-canonicalSha256: "e5e27fb57a0c4cc2"
+canonicalSha256: "db85ac330a147445"
 slug: "/id/docs/migrating/from-go"
 ---
 
@@ -21,6 +21,38 @@ tipe jumlah bersifat nyata, dan galat adalah nilai namun dengan desain yang lebi
 4. **Tanda tangan galat & dependensi eksplisit:** teruskan galat dengan `?` pada `Result<T, E>` dan deklarasikan dependensi waktu jalan melalui `using [Logger, Database]` alih-alih global tersembunyi.
 5. **Pengujian & verifikasi:** letakkan fungsi `@test` di `tests/*.vr` (`verum test`), dan jalankan `verum verify` untuk membuktikan klausa penyempurnaan serta kontrak.
 :::
+
+## Mulai cepat {#quick-start}
+
+Jalankan contoh ini untuk membandingkan tipe jumlah Verum, `Result<T, E>`, dan `match` menyeluruh dengan nilai kembalian `(T, error)` di Go:
+
+```verum
+/// Sum types, `Result`, and pattern matching replacing Go's `(T, error)` pairs and sentinel errors.
+type ParseErr is Empty | OutOfRange(Int);
+
+fn validate_port(port: Int) -> Result<Int, ParseErr> {
+    if port == 0 {
+        return Result.Err(ParseErr.Empty);
+    }
+    if port < 1 || port > 65535 {
+        return Result.Err(ParseErr.OutOfRange(port));
+    }
+    Result.Ok(port)
+}
+
+fn main() {
+    let ok = validate_port(8080);
+    let bad = validate_port(70000);
+    assert(bad is Result.Err(ParseErr.OutOfRange(70000)));
+    match ok {
+        Result.Ok(port) => {
+            assert_eq(port, 8080);
+            print(f"validated port={port}");
+        }
+        Result.Err(_) => panic("unexpected error"),
+    }
+}
+```
 
 ## Referensi cepat {#quick-reference}
 

@@ -4,7 +4,7 @@ title: Семантическая честность
 description: Типы называют то, что значения означают, а не то, как они хранятся.
 locale: "ru"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "be0ba5d51e0132ea"
+canonicalSha256: "c849f957e6863772"
 slug: "/ru/docs/foundations/semantic-honesty"
 ---
 
@@ -17,6 +17,33 @@ slug: "/ru/docs/foundations/semantic-honesty"
 почему код на Verum читается именно так, — и это второй из
 [инженерных принципов](/ru/docs/foundations/principles) языка. На этой
 странице разобрано, что оно означает, чего стоит и что запрещает.
+
+## Быстрый старт {#quick-start}
+
+Опробуйте семантический словарь Verum (`Text`, `List`, `Map`, `Maybe`) напрямую в исполняемом фрагменте:
+
+```verum
+/// Semantic names (`Text`, `List`, `Map`, `Maybe`) describe intent rather than memory representation.
+fn index_items(names: &List<Text>) -> Map<Text, Int> {
+    let mut table: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < names.len() {
+        table.insert(names[i].clone(), i);
+        i = i + 1;
+    }
+    table
+}
+
+fn main() {
+    let items: List<Text> = ["alpha", "beta", "gamma"];
+    let table = index_items(&items);
+    let k = "beta";
+    let pos = table.get(&k);
+    assert(pos is Maybe.Some(_));
+    assert_eq(*pos.unwrap(), 1);
+    print(f"semantic-honesty index(beta) = {*pos.unwrap()}");
+}
+```
 
 ## Проблема операционных имён {#the-problem-with-operational-names}
 

@@ -4,7 +4,7 @@ title: REPL доведень
 description: "Документація Verum: інтерактивний REPL доведень."
 locale: "uk"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/uk/docs/tooling/proof-repl"
 ---
 
@@ -23,6 +23,30 @@ slug: "/uk/docs/tooling/proof-repl"
 - **Інтеграцій з IDE / TUI** (природного продакшн-споживача), які
   вбудовують той самий скінченний автомат і виводять його у вигляді панелі.
 - **CI-скриптів**, які фіксують транскрипти доведень як регресійні тести.
+
+## Швидкий старт {#quick-start}
+
+Невелика арифметична лема та виконувана перевірка, готові до покрокового проходження у `verum proof-repl`:
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## Ментальна модель {#mental-model}
 

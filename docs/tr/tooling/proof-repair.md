@@ -4,7 +4,7 @@ title: Kanıt onarımı
 description: "Verum belgeleri: Kanıt onarımı."
 locale: "tr"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/tr/docs/tooling/proof-repair"
 ---
 
@@ -19,6 +19,27 @@ yapılandırılmış alanlar içeren **eyleme geçirilebilir onarım
 önerilerine** ihtiyaç duyarlar.
 
 `verum proof-repair` bu motorun CLI arayüzüdür.
+
+## Hızlı başlangıç {#quick-start}
+
+Bir çıkarma sözleşmesi doğrulamada başarısız olduğunda `verum proof-repair` komutunun önerdiği güçlendirilmiş ön koşulu gösteren doğrulanmış bir işlev:
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## Zihinsel model {#mental-model}
 

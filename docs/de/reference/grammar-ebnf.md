@@ -4,7 +4,7 @@ title: Grammatik (EBNF)
 description: Verums vollständige lexikalische und syntaktische Grammatik — die maßgebliche Spezifikation.
 locale: "de"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "fd7dd244a03e82ab"
+canonicalSha256: "2f0b79fcfd34ce80"
 slug: "/de/docs/reference/grammar-ebnf"
 ---
 
@@ -18,6 +18,30 @@ dazu konform.
 Version 3.0 — Formale Grammatikspezifikation.
 Alle Parser, IDE-Werkzeuge und Beweiswerkzeuge sind konform zu `grammar/verum.ebnf`.
 :::
+
+## Schnellstart {#quick-start}
+
+Sehen Sie Verums zentrale EBNF-Produktionen (Summentyp `type ... is`, `match`-Ausdruck,
+Formatliteral `f"..."` und `fn main()`) im Zusammenspiel in einer Datei:
+
+```verum
+type TokenKind is Ident(Text) | Number(Int);
+
+fn format_tok(tok: &TokenKind) -> Text {
+    match tok {
+        TokenKind.Ident(name) => f"ident:{name}",
+        TokenKind.Number(n) => f"num:{n}",
+    }
+}
+
+fn main() {
+    let a = TokenKind.Ident("main");
+    let b = TokenKind.Number(42);
+    assert_eq(format_tok(&a), "ident:main");
+    assert_eq(format_tok(&b), "num:42");
+    print(f"grammar-ebnf ok: {format_tok(&a)}, {format_tok(&b)}");
+}
+```
 
 ## Lesekonventionen {#reading-conventions}
 

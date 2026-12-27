@@ -4,7 +4,7 @@ title: Anlamsal Dürüstlük
 description: Türler değerlerin nasıl saklandığını değil, ne anlama geldiğini adlandırır.
 locale: "tr"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "be0ba5d51e0132ea"
+canonicalSha256: "c849f957e6863772"
 slug: "/tr/docs/foundations/semantic-honesty"
 ---
 
@@ -17,6 +17,33 @@ Tutarlı biçimde uygulanan bu tek kural, Verum'un neden bu şekilde
 okunduğunun açıklamasıdır — ve dilin
 [mühendislik ilkelerinin](/tr/docs/foundations/principles) ikincisidir. Bu sayfa
 bunun ne anlama geldiğini, maliyetini ve neleri yasakladığını açıklar.
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un anlamsal söz dağarcığını (`Text`, `List`, `Map`, `Maybe`) doğrudan çalıştırılabilir bir kod parçasında deneyimleyin:
+
+```verum
+/// Semantic names (`Text`, `List`, `Map`, `Maybe`) describe intent rather than memory representation.
+fn index_items(names: &List<Text>) -> Map<Text, Int> {
+    let mut table: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < names.len() {
+        table.insert(names[i].clone(), i);
+        i = i + 1;
+    }
+    table
+}
+
+fn main() {
+    let items: List<Text> = ["alpha", "beta", "gamma"];
+    let table = index_items(&items);
+    let k = "beta";
+    let pos = table.get(&k);
+    assert(pos is Maybe.Some(_));
+    assert_eq(*pos.unwrap(), 1);
+    print(f"semantic-honesty index(beta) = {*pos.unwrap()}");
+}
+```
 
 ## İşlemsel adlarla ilgili sorun {#the-problem-with-operational-names}
 

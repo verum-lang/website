@@ -17,6 +17,30 @@ The LLM never short-circuits the kernel.  This is the LCF
 principle, generalised: every term is kernel-checked regardless of
 who / what proposed it.
 
+## Quick start {#quick-start}
+
+A verified arithmetic goal whose proof transcript can be proposed, audited, and replayed through `verum llm-tactic`:
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
+
 ## Mental model
 
 The protocol has four pieces:

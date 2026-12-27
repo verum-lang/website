@@ -4,13 +4,42 @@ title: Автогенератор статей
 description: "Документация Verum: автогенератор статей."
 locale: "ru"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "f701dc7fbabbc1d5"
+canonicalSha256: "f516c0e3439fd1b5"
 slug: "/ru/docs/tooling/auto-paper"
 ---
 
 # `verum doc-render` — Автогенератор документации и статей {#verum-doc-render-auto-paper-documentation-generator}
 
 Корпус на Verum служит одновременно формальным доказательством и черновиком научной статьи. **`verum doc-render` делает корпус `.vr` единым источником истины**: он обходит каждое объявление `theorem`, `lemma`, `corollary` и `axiom` в проекте (или только `public`-объявления с флагом `--public`), проецирует каждый элемент в типизированный `DocItem` и формирует Markdown, LaTeX или HTML напрямую из ваших файлов `.vr`.
+
+## Быстрый старт {#quick-start}
+
+Автономная теорема и исполняемая вспомогательная функция в файле `.vr`, которые `verum doc-render` напрямую проецирует в LaTeX, Markdown, HTML или граф цитирования:
+
+```verum
+/// Additivity of nonnegative sums — a theorem declaration projected by `verum doc-render`.
+theorem add_zero_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn sum_range(limit: Int) -> Int {
+    let mut acc = 0;
+    let mut i = 1;
+    while i <= limit {
+        acc = acc + i;
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let total = sum_range(5);
+    assert_eq(total, 15);
+    print(f"auto-paper corpus item verified: sum(1..=5) = {total}");
+}
+```
 
 ## Что вы получаете {#what-you-get}
 

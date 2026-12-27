@@ -20,6 +20,36 @@ language; weakening any one of them shifts the audience. They
 are stated here in the order in which a reader meets them while
 writing code.
 
+## Quick start {#quick-start}
+
+Run a small module that puts Verum's core principles — semantic types, refinement invariants, and zero-magic borrowing — side by side:
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
+
 ## 1. Pay only for what you use
 
 The defining cost discipline of a systems language is *what does

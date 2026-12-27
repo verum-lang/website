@@ -4,7 +4,7 @@ title: Cog パッケージ
 description: "Verum ドキュメント：Cog パッケージ。"
 locale: "ja"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/ja/docs/tooling/cog-packages"
 ---
 
@@ -33,6 +33,23 @@ PostgreSQL を使用する場合は、2 つのレジストリスキーママイ�
 PostgreSQL レベルのチェックでは、並行書き込み、ロールバック、および異常終了後のリカバリを検証しています。
 再構築された Verum アダプタおよび公開からインストールまでの HTTP エンドツーエンドワークフローについては、
 引き続き統合検証が必要です。[レジストリ設定とテストコマンド](https://github.com/verum-lang/registry/blob/main/README.md) を参照してください。
+
+## クイックスタート {#quick-start}
+
+`Verum.toml` で宣言されたバージョン文字列に一致するセマンティックパッケージバージョンを、
+`core.base.semver.SemVer` を使って解析・検査します：
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## レジストリの設定 {#configure-a-registry}
 

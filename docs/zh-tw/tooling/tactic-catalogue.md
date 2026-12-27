@@ -4,7 +4,7 @@ title: 策略目錄
 description: "Verum 文件：策略目錄。"
 locale: "zh-tw"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "6f7441b3ee82b215"
+canonicalSha256: "ba2483b3f0e466ad"
 slug: "/zh-tw/docs/tooling/tactic-catalogue"
 ---
 
@@ -23,6 +23,26 @@ slug: "/zh-tw/docs/tooling/tactic-catalogue"
 如果您已經熟悉 Coq / Lean / Isabelle，可以直接跳至**[15 個標準組合子](#the-15-canonical-combinators)**。如果您從未撰寫過證明，請從這裡開始。
 
 ---
+
+## 快速開始 {#quick-start}
+
+在同一個含有可執行 `fn main()` 的模組中，使用 `proof by auto` 消解兩條代數恆等式定理：
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
 
 ## 什麼是策略？ {#what-is-a-tactic}
 

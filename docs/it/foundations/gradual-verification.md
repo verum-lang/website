@@ -4,7 +4,7 @@ title: Verifica graduale
 description: "La scala a tredici strategie dalle asserzioni a runtime fino ai certificati di prova convalidati in modo incrociato e ai controlli di coerenza."
 locale: "it"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "a4dab0a845208391"
+canonicalSha256: "7693f9452c43b29f"
 slug: "/it/docs/foundations/gradual-verification"
 ---
 
@@ -17,6 +17,34 @@ che deve essere corretta o il razzo cade dal cielo.
 
 Questa pagina spiega la scala, la sua semantica, i suoi costi e quando salire
 di un gradino.
+
+## Avvio rapido {#quick-start}
+
+Combina un tipo raffinato, una postcondizione di funzione verificata e un teorema scaricato tramite SMT in un singolo modulo eseguibile:
+
+```verum
+/// Gradual verification: combine ordinary runtime checks with an SMT-discharged contract in one file.
+type BoundedIndex is Int{>= 0 && < 1024};
+
+fn next_slot(idx: BoundedIndex) -> Int
+    ensures result >= 1 && result <= 1024
+{
+    idx + 1
+}
+
+theorem slot_stays_positive(idx: Int)
+    requires idx >= 0 && idx < 1024
+    ensures idx + 1 >= 1 && idx + 1 <= 1024
+{
+    proof by auto
+}
+
+fn main() {
+    let n = next_slot(9);
+    assert_eq(n, 10);
+    print(f"gradual verification ok: next_slot(9) = {n}");
+}
+```
 
 ## Principio: intento, non backend {#principle-intent-not-backend}
 

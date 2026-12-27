@@ -4,7 +4,7 @@ title: "VS Code Eklentisi"
 description: "VS Code için Verum — sözdizimi vurgulama, LSP, satır içi ipuçları, hata ayıklayıcı, profil panosu."
 locale: "tr"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/tr/docs/tooling/vscode-extension"
 ---
 
@@ -17,6 +17,30 @@ analizi, SMT destekli doğrulama) `verum` ikili dosyası içinde gerçekleşir.
 Eklenti ise düzenleyici arayüzünü sağlar: vurgulama, kod parçacıkları,
 komutlar, satır içi ipuçları, kod eylemleri, profil panosu ve hata ayıklama
 tümleştirmesi.
+
+## Hızlı başlangıç {#quick-start}
+
+Vurgulama, üzerine gelme (hover) türleri, satır içi ipuçları ve `verum run` / `verum dap` hata ayıklamasını uçtan uca doğrulamak için VS Code çalışma alanınızda tek bir `.vr` dosyası oluşturun:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## Kurulum {#install}
 

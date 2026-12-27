@@ -13,6 +13,37 @@ ranked next-step tactic suggestions with rationales, scores, and
 categories — the exact data your IDE shows when you hover over an
 open proof goal.
 
+## Quick start {#quick-start}
+
+A runnable file with a bounded lemma and theorem whose open goals can be fed directly into `verum proof-draft`:
+
+```verum
+lemma succ_strictly_greater(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + 1 > n
+{
+    proof by auto
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + n >= 0
+{
+    proof by auto
+}
+
+fn clamp_nonneg(x: Int) -> Int {
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    let v = clamp_nonneg(7);
+    assert(v + 1 > v);
+    assert(v + v >= 0);
+    print(f"proof-draft goal checked: v={v}");
+}
+```
+
 ## Mental model
 
 A focused proof state has:

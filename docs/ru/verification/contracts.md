@@ -4,7 +4,7 @@ title: Контракты
 description: "Документация Verum: контракты."
 locale: "ru"
 canonicalId: "verification/contracts"
-canonicalSha256: "dece2e71185d6078"
+canonicalSha256: "f74da47fe95194d4"
 slug: "/ru/docs/verification/contracts"
 ---
 
@@ -64,6 +64,26 @@ $ verum verify src/clamp.vr
 $ verum verify src/clamp.vr
   ✗ clamp_nonneg — postcondition `result <= hi` falsified
     counterexample: x = 1, hi = 0  →  result = 1
+```
+
+### Исполняемая проверка контракта {#runnable-contract-check}
+
+Запустите функцию, защищённую секциями `requires` и `ensures`, которые верификатор проверяет до выполнения:
+
+```verum
+/// Function contracts with `requires`, `ensures`, and a verified integer bound.
+fn withdraw(balance: Int, amount: Int) -> Int
+    requires balance >= 0 && amount >= 0 && amount <= balance
+    ensures result >= 0 && result == balance - amount
+{
+    balance - amount
+}
+
+fn main() {
+    let left = withdraw(500, 125);
+    assert_eq(left, 375);
+    print(f"contract verified: remaining balance = {left}");
+}
 ```
 
 ## Краткий обзор синтаксиса секций {#clause-syntax-at-a-glance}

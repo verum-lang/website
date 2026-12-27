@@ -4,7 +4,7 @@ title: "SMT sertifika incelemesi"
 description: "Verum dokümantasyonu: SMT sertifika incelemesi — biçimler, yapısal yeniden oynatma ardışık düzeni, arka uçlar, JSON şeması ve yetki sınırları."
 locale: "tr"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "1a63a43a1107a7dc"
+canonicalSha256: "0fb3e89e3555fa2e"
 slug: "/tr/docs/tooling/cert-replay"
 ---
 
@@ -31,6 +31,43 @@ tabanından (TCB) çıkarmaz.
 Verum'un güvenilir yerel denetleyicileri tarafından kesin ifadelere karşı
 denetlenen yerel kanıt terimleri için [yerel kanıt yeniden oynatma](./native-proof-replay.md)
 sayfasını kullanın.
+
+## Hızlı başlangıç {#quick-start}
+
+Harici yeniden oynatma arka uçlarını çağırmadan önce `verum cert-replay` tarafından döndürülen `StructuralOnly` ve `Rejected` zarf hükümlerini modelleyin:
+
+```verum
+type ReplayStatus is StructuralOnly | Accepted | Rejected(Text);
+
+type CertificateEnvelope is {
+    format: Text,
+    theory: Text,
+    conclusion: Text,
+    body_hash_hex: Text,
+};
+
+fn inspect_structural(env: &CertificateEnvelope) -> ReplayStatus {
+    if env.body_hash_hex.len() != 64 {
+        return ReplayStatus.Rejected("invalid BLAKE3 hex digest length");
+    }
+    if env.conclusion.is_empty() {
+        return ReplayStatus.Rejected("empty conclusion");
+    }
+    ReplayStatus.StructuralOnly
+}
+
+fn main() {
+    let env = CertificateEnvelope {
+        format: "alethe",
+        theory: "QF_LIA",
+        conclusion: "(= (+ x 0) x)",
+        body_hash_hex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    };
+    let status = inspect_structural(&env);
+    assert(status is ReplayStatus.StructuralOnly);
+    print(f"cert-replay format={env.format} theory={env.theory} status=StructuralOnly");
+}
+```
 
 ## Alt komut başvurusu {#subcommand-reference}
 

@@ -4,7 +4,7 @@ title: "Lint 組態"
 description: "Verum 文件：Lint 組態。"
 locale: "zh-tw"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "574fc8375c19eaf0"
+canonicalSha256: "4485597efed66d56"
 slug: "/zh-tw/docs/reference/lint-configuration"
 ---
 
@@ -46,6 +46,27 @@ exempt-types         = ["UserId", "Hash"]
 ```
 
 就是這麼簡單。其餘章節會介紹每一個可用的調整項目。
+
+### 可執行的無 Lint 警告範例 {#runnable-lint-clean-example}
+
+儲存以下檔案並同時執行 `verum lint` 與 `verum run`，即可確認精化型別、借用參數與顯式斷言能順利通過 `recommended` 與 `strict` 預設集檢查：
+
+```verum
+/// Clean refined code that passes the `recommended` and `strict` `[lint]` profiles
+/// without redundant refinements, unused bindings, or unchecked borrows.
+type NonEmptyPort is Int{>= 1 && <= 65535};
+
+fn format_bind(host: &Text, port: NonEmptyPort) -> Text {
+    f"{host}:{port}"
+}
+
+fn main() {
+    let host = "127.0.0.1";
+    let endpoint = format_bind(&host, 8080);
+    assert_eq(endpoint, "127.0.0.1:8080");
+    print(f"lint-clean endpoint: {endpoint}");
+}
+```
 
 ## 頂層 `[lint]` {#top-level-lint}
 

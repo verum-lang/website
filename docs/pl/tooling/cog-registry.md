@@ -4,7 +4,7 @@ title: Lokalny rejestr manifestów cog
 description: "Dokumentacja Verum: Lokalny rejestr manifestów cog."
 locale: "pl"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/pl/docs/tooling/cog-registry"
 ---
 
@@ -20,6 +20,23 @@ projektu, użyj [poleceń pakietów cog](/pl/docs/tooling/cog-packages).
 Lokalny katalog manifestów ma własny format JSON i sposób przechowywania. Nie
 wysyła archiwów źródłowych, nie instaluje zależności ani nie weryfikuje
 domknięcia zależności.
+
+## Szybki start {#quick-start}
+
+Porównuj opublikowane wersje pakietów cog za pomocą porządkowania `core.base.semver.SemVer`,
+aby zweryfikować zgodność przy aktualizacjach pomniejszych:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## Co weryfikują polecenia {#what-the-commands-verify}
 

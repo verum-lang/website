@@ -4,7 +4,7 @@ title: Pakiety Cog
 description: "Dokumentacja Verum: Pakiety Cog."
 locale: "pl"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/pl/docs/tooling/cog-packages"
 ---
 
@@ -42,6 +42,23 @@ oraz odzyskiwanie po nieczystym restarcie. Przebudowany adapter Verum oraz pełn
 przepływ pracy od publikacji HTTP po instalację wciąż wymagają weryfikacji
 kompleksowej (end-to-end). Zobacz
 [konfigurację rejestru i polecenia testowe](https://github.com/verum-lang/registry/blob/main/README.md).
+
+## Szybki start {#quick-start}
+
+Parsuj i sprawdzaj semantyczne wersje pakietów za pomocą `core.base.semver.SemVer`,
+dopasowując ciągi wersji zadeklarowane w `Verum.toml`:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## Konfiguracja rejestru {#configure-a-registry}
 

@@ -4,13 +4,37 @@ title: VS Code 拡張機能
 description: "Visual Studio Code 用 Verum 言語サポート — シンタックス、LSP、インレイヒント、デバッガー、プロファイルダッシュボード。"
 locale: "ja"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/ja/docs/tooling/vscode-extension"
 ---
 
 # VS Code 拡張機能 {#vs-code-extension}
 
 **Verum for VS Code** 拡張機能は、Verum の主要な IDE 統合です。これは `verum lsp` と `verum dap` の薄い VS Code ラッパーであり、重い処理（構文解析、型チェック、篩検証、CBGR（ケイパビリティ付き世代参照）解析、SMT ベースの検証）は `verum` バイナリ側で行われます。拡張機能はエディター側のインターフェース（シンタックスハイライト、スニペット、コマンド、インレイヒント、コードアクション、プロファイルダッシュボード、デバッグ統合）を提供します。
+
+## クイックスタート {#quick-start}
+
+VS Code ワークスペースに単一の `.vr` ファイルを作成し、シンタックスハイライト、ホバー型表示、インレイヒント、および `verum run` / `verum dap` デバッグがエンドツーエンドで動作することを確認します。
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## インストール {#install}
 

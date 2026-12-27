@@ -4,7 +4,7 @@ title: "Kübik / HoTT kataloğu"
 description: "Verum dokümantasyonu: Kübik / HoTT kataloğu."
 locale: "tr"
 canonicalId: "tooling/cubical"
-canonicalSha256: "a765628ddd6fb777"
+canonicalSha256: "cd155daaf509088e"
 slug: "/tr/docs/tooling/cubical"
 ---
 
@@ -15,6 +15,25 @@ anahtarlar altında bir arada yaşar. Bu sayfa, kübik / HoTT katmanı için **t
 ilkel envanterini** kapsar — çekirdeğin denetlediği ve kanıtların yol tümevarımı,
 taşıma, yapıştırma veya tekdeğerlilik (univalence) gerektiğinde atıfta bulunduğu
 yapı taşları.
+
+## Hızlı başlangıç {#quick-start}
+
+Çalıştırılabilir bir modülde `core.math.hott` içinden `HottPath<T>(x, x)` türünde
+bir yansıma tanığı `refl(x)` oluşturun:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
 
 ## Zihinsel model {#mental-model}
 

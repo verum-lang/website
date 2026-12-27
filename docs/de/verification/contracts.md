@@ -4,7 +4,7 @@ title: Verträge
 description: "Verum-Dokumentation: Verträge."
 locale: "de"
 canonicalId: "verification/contracts"
-canonicalSha256: "dece2e71185d6078"
+canonicalSha256: "f74da47fe95194d4"
 slug: "/de/docs/verification/contracts"
 ---
 
@@ -64,6 +64,26 @@ der Solver ein konkretes Gegenbeispiel statt eines stillen Laufzeitfehlers:
 $ verum verify src/clamp.vr
   ✗ clamp_nonneg — postcondition `result <= hi` falsified
     counterexample: x = 1, hi = 0  →  result = 1
+```
+
+### Ausführbare Vertragsprüfung {#runnable-contract-check}
+
+Führen Sie eine durch `requires`- und `ensures`-Klauseln abgesicherte Funktion aus, die der Verifizierer vor der Ausführung prüft:
+
+```verum
+/// Function contracts with `requires`, `ensures`, and a verified integer bound.
+fn withdraw(balance: Int, amount: Int) -> Int
+    requires balance >= 0 && amount >= 0 && amount <= balance
+    ensures result >= 0 && result == balance - amount
+{
+    balance - amount
+}
+
+fn main() {
+    let left = withdraw(500, 125);
+    assert_eq(left, 375);
+    print(f"contract verified: remaining balance = {left}");
+}
 ```
 
 ## Klauselsyntax auf einen Blick {#clause-syntax-at-a-glance}

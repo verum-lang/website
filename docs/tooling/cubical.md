@@ -12,6 +12,25 @@ the **typed primitive inventory** for the cubical / HoTT layer —
 the building blocks that the kernel checks and that proofs cite
 when they need path induction, transport, glue, or univalence.
 
+## Quick Start {#quick-start}
+
+Construct a reflexivity witness `refl(x)` of type `HottPath<T>(x, x)` from
+`core.math.hott` in a runnable module:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
+
 ## Mental model
 
 Cubical type theory replaces propositional equality with **typed

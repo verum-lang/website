@@ -4,7 +4,7 @@ title: "Go'dan"
 description: "Go geliştiricileri için — deyimlerin Verum'daki karşılıkları."
 locale: "tr"
 canonicalId: "migrating/from-go"
-canonicalSha256: "e5e27fb57a0c4cc2"
+canonicalSha256: "db85ac330a147445"
 slug: "/tr/docs/migrating/from-go"
 ---
 
@@ -22,6 +22,38 @@ iyidir).
 4. **Açık hata ve bağımlılık imzaları:** hataları `Result<T, E>` üzerinde `?` ile yayın ve çalışma zamanı bağımlılıklarını gizli küresel değişkenler yerine `using [Logger, Database]` ile bildirin.
 5. **Test etme ve doğrulama:** `@test` işlevlerini `tests/*.vr` içine koyun (`verum test`) ve iyileştirme ile sözleşme tümcelerini kanıtlamak için `verum verify` çalıştırın.
 :::
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un toplam türlerini, `Result<T, E>` yapısını ve kapsamlı `match` ifadesini Go'nun `(T, error)` dönüşleriyle karşılaştırmak için bu örneği çalıştırın:
+
+```verum
+/// Sum types, `Result`, and pattern matching replacing Go's `(T, error)` pairs and sentinel errors.
+type ParseErr is Empty | OutOfRange(Int);
+
+fn validate_port(port: Int) -> Result<Int, ParseErr> {
+    if port == 0 {
+        return Result.Err(ParseErr.Empty);
+    }
+    if port < 1 || port > 65535 {
+        return Result.Err(ParseErr.OutOfRange(port));
+    }
+    Result.Ok(port)
+}
+
+fn main() {
+    let ok = validate_port(8080);
+    let bad = validate_port(70000);
+    assert(bad is Result.Err(ParseErr.OutOfRange(70000)));
+    match ok {
+        Result.Ok(port) => {
+            assert_eq(port, 8080);
+            print(f"validated port={port}");
+        }
+        Result.Err(_) => panic("unexpected error"),
+    }
+}
+```
 
 ## Hızlı başvuru {#quick-reference}
 

@@ -13,6 +13,35 @@ in the project (or only `public` declarations with `--public`), projects
 each item into a typed `DocItem`, and emits Markdown, LaTeX, or HTML
 directly from your `.vr` files.
 
+## Quick start {#quick-start}
+
+A self-contained theorem and executable helper in a `.vr` file that `verum doc-render` projects directly into LaTeX, Markdown, HTML, or a citation graph:
+
+```verum
+/// Additivity of nonnegative sums — a theorem declaration projected by `verum doc-render`.
+theorem add_zero_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn sum_range(limit: Int) -> Int {
+    let mut acc = 0;
+    let mut i = 1;
+    while i <= limit {
+        acc = acc + i;
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let total = sum_range(5);
+    assert_eq(total, 15);
+    print(f"auto-paper corpus item verified: sum(1..=5) = {total}");
+}
+```
+
 ## What you get
 
 - **LaTeX** — paper draft body compatible with arXiv / Zenodo

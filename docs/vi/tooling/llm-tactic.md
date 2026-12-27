@@ -4,7 +4,7 @@ title: Giao thức chiến thuật LLM
 description: "Tài liệu Verum: Giao thức chiến thuật LLM."
 locale: "vi"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "68942a2bfccb69ee"
+canonicalSha256: "a0f791f7cf0f8395"
 slug: "/vi/docs/tooling/llm-tactic"
 ---
 
@@ -20,6 +20,30 @@ sự bác bỏ đó.
 LLM không bao giờ đi tắt qua nhân chứng minh. Đây là nguyên lý LCF
 được tổng quát hóa: mọi biểu thức đều được nhân kiểm tra bất kể
 ai hay thứ gì đã đề xuất nó.
+
+## Bắt đầu nhanh {#quick-start}
+
+Một mục tiêu số học đã được kiểm chứng mà bản ghi chứng minh của nó có thể được đề xuất, kiểm toán và phát lại thông qua `verum llm-tactic`:
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
 
 ## Mô hình tư duy {#mental-model}
 

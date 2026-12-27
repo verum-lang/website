@@ -4,7 +4,7 @@ title: Replay nativo delle prove
 description: "Documentazione Verum: Replay nativo delle prove."
 locale: "it"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "682d21aacda0d8c9"
+canonicalSha256: "ef1fabdbd9761853"
 slug: "/it/docs/tooling/native-proof-replay"
 ---
 
@@ -14,6 +14,30 @@ slug: "/it/docs/tooling/native-proof-replay"
 Verum. Il kernel del compilatore riesporta questa implementazione, in modo che le
 integrazioni embedded e i fruitori del compilatore utilizzino le stesse regole.
 Il pacchetto non richiede il compilatore, LLVM o un risolutore SMT.
+
+## Avvio rapido {#quick-start}
+
+Esegui la controparte Verum eseguibile del giudizio di identità polimorfa verificato da `verum_proof` sotto `verum-native/1`:
+
+```verum
+/// Polymorphic identity — the executable counterpart to the `verum-native/1`
+/// judgment `Pi(Type_0, Pi(x: Var 0, Var 1))`.
+fn identity<A>(x: A) -> A {
+    x
+}
+
+theorem additive_identity_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(identity(42), 42);
+    assert_eq(identity("verum-native/1"), "verum-native/1");
+    print(f"native proof term identity(42) = {identity(42)}");
+}
+```
 
 ## Giudizio esatto {#exact-judgment}
 

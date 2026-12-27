@@ -29,6 +29,35 @@ add a `requires`/`ensures` clause and move on, start at
 
 ---
 
+## Quick start {#quick-start}
+
+Run a single Verum module that unites a refinement type, a function contract, a Z3-discharged theorem, and an executable `main`:
+
+```verum
+/// Executable code, refinement type, contract, and linear arithmetic theorem in one module.
+type NonNegInt is Int{>= 0};
+
+fn apply_discount(price: NonNegInt, discount: NonNegInt) -> Int
+    requires discount <= price
+    ensures result >= 0 && result <= price
+{
+    price - discount
+}
+
+theorem discount_preserves_bounds(price: Int, discount: Int)
+    requires price >= 0 && discount >= 0 && discount <= price
+    ensures price - discount >= 0 && price - discount <= price
+{
+    proof by auto
+}
+
+fn main() {
+    let final_price = apply_discount(200, 30);
+    assert_eq(final_price, 170);
+    print(f"verified discount: 200 - 30 = {final_price}");
+}
+```
+
 ## 1. The core thesis
 
 The design goal is a language where a program's contracts, implementation

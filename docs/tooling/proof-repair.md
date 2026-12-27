@@ -15,6 +15,27 @@ code-actions.
 
 `verum proof-repair` is the CLI surface for that engine.
 
+## Quick start {#quick-start}
+
+A verified function showing the strengthened precondition that `verum proof-repair` suggests when a subtraction contract fails verification:
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
+
 ## Mental model
 
 A proof / kernel failure is classified as one of nine typed

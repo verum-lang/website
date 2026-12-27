@@ -4,13 +4,36 @@ title: REPL
 description: 由完整型別檢查器、標準程式庫、指令碼前導程式庫與 VBC（Verum 位元組碼）直譯器支援的互動式 Verum 終端機工作階段。
 locale: "zh-tw"
 canonicalId: "tooling/repl"
-canonicalSha256: "ee0fbedc8fa10176"
+canonicalSha256: "703157d07efc84f1"
 slug: "/zh-tw/docs/tooling/repl"
 ---
 
 # REPL {#repl}
 
 `verum repl` 提供一個互動式終端機工作階段，其背後由完整的 Verum 編譯管線、內嵌標準程式庫、按需載入的指令碼前導程式庫（script prelude）以及 VBC（Verum 位元組碼）直譯器所支援。若您需要具備專案導覽、編輯器診斷與記錄結果的圖形化工作區，請使用 [Studio](/zh-tw/docs/tooling/studio)。
+
+## 快速開始 {#quick-start}
+
+在檔案中執行此獨立函式，或直接將 `fib` 貼入 `verum repl` 中進行互動式運算式求值：
+
+```verum
+fn fib(n: Int) -> Int {
+    let mut a = 0;
+    let mut b = 1;
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+
+fn main() {
+    assert_eq(fib(0), 0);
+    assert_eq(fib(10), 55);
+    print(f"repl ok: fib(10)={fib(10)}");
+}
+```
 
 ## 啟動 {#launching}
 

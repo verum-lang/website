@@ -4,7 +4,7 @@ title: "계약"
 description: "Verum 문서: 계약."
 locale: "ko"
 canonicalId: "verification/contracts"
-canonicalSha256: "dece2e71185d6078"
+canonicalSha256: "f74da47fe95194d4"
 slug: "/ko/docs/verification/contracts"
 ---
 
@@ -62,6 +62,26 @@ $ verum verify src/clamp.vr
 $ verum verify src/clamp.vr
   ✗ clamp_nonneg — postcondition `result <= hi` falsified
     counterexample: x = 1, hi = 0  →  result = 1
+```
+
+### 실행 가능한 계약 검사 {#runnable-contract-check}
+
+실행 전 검증기가 검사하는 `requires`와 `ensures` 절로 보호되는 함수를 실행해 보십시오:
+
+```verum
+/// Function contracts with `requires`, `ensures`, and a verified integer bound.
+fn withdraw(balance: Int, amount: Int) -> Int
+    requires balance >= 0 && amount >= 0 && amount <= balance
+    ensures result >= 0 && result == balance - amount
+{
+    balance - amount
+}
+
+fn main() {
+    let left = withdraw(500, 125);
+    assert_eq(left, 375);
+    print(f"contract verified: remaining balance = {left}");
+}
 ```
 
 ## 절 문법 한눈에 보기 {#clause-syntax-at-a-glance}

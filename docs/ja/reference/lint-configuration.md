@@ -4,7 +4,7 @@ title: Lint 設定
 description: "Verum ドキュメント: Lint 設定。"
 locale: "ja"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "574fc8375c19eaf0"
+canonicalSha256: "4485597efed66d56"
 slug: "/ja/docs/reference/lint-configuration"
 ---
 
@@ -46,6 +46,27 @@ exempt-types         = ["UserId", "Hash"]
 ```
 
 これだけです。以降のセクションでは、利用可能なすべての設定項目を説明します。
+
+### 実行可能な lint クリーン例 {#runnable-lint-clean-example}
+
+以下のファイルを保存し、`verum run` とあわせて `verum lint` を実行して、篩型・借用パラメータ・明示的なアサーションが `recommended` および `strict` プリセットを問題なく通過することを確認できます。
+
+```verum
+/// Clean refined code that passes the `recommended` and `strict` `[lint]` profiles
+/// without redundant refinements, unused bindings, or unchecked borrows.
+type NonEmptyPort is Int{>= 1 && <= 65535};
+
+fn format_bind(host: &Text, port: NonEmptyPort) -> Text {
+    f"{host}:{port}"
+}
+
+fn main() {
+    let host = "127.0.0.1";
+    let endpoint = format_bind(&host, 8080);
+    assert_eq(endpoint, "127.0.0.1:8080");
+    print(f"lint-clean endpoint: {endpoint}");
+}
+```
 
 ## トップレベルの `[lint]` {#top-level-lint}
 

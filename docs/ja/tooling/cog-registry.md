@@ -4,7 +4,7 @@ title: ローカル cog マニフェストレジストリ
 description: "Verum ドキュメント：ローカル cog マニフェストレジストリ。"
 locale: "ja"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/ja/docs/tooling/cog-registry"
 ---
 
@@ -17,6 +17,23 @@ slug: "/ja/docs/tooling/cog-registry"
 [cog パッケージコマンド](/ja/docs/tooling/cog-packages) を使用してください。
 ローカルマニフェストカタログは独自の JSON フォーマットとストレージを持ちます。ソースアーカイブのアップロード、
 依存関係のインストール、および依存閉包の検証は行いません。
+
+## クイックスタート {#quick-start}
+
+公開された cog バージョンを `core.base.semver.SemVer` の順序比較で比較し、
+マイナーアップグレード間の互換性を検証します：
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## コマンドが検証する内容 {#what-the-commands-verify}
 

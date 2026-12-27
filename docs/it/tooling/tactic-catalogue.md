@@ -4,7 +4,7 @@ title: Catalogo delle tattiche
 description: "Documentazione di Verum: Catalogo delle tattiche."
 locale: "it"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "6f7441b3ee82b215"
+canonicalSha256: "ba2483b3f0e466ad"
 slug: "/it/docs/tooling/tactic-catalogue"
 ---
 
@@ -33,6 +33,27 @@ Se conoscete già Coq / Lean / Isabelle, passate direttamente a
 avete mai scritto una prova, iniziate da qui.
 
 ---
+
+## Avvio rapido {#quick-start}
+
+Dimostra due teoremi di identità algebrica con `proof by auto` nello stesso
+modulo di un `fn main()` eseguibile:
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
 
 ## Che cos'è una tattica? {#what-is-a-tactic}
 

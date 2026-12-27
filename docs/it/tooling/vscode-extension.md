@@ -4,7 +4,7 @@ title: Estensione per VS Code
 description: "Verum per VS Code — evidenziazione della sintassi, LSP, suggerimenti inline, debugger, dashboard di profilazione."
 locale: "it"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/it/docs/tooling/vscode-extension"
 ---
 
@@ -17,6 +17,30 @@ CBGR, verifica basata su SMT) avviene nel binario `verum`. L'estensione fornisce
 la superficie dell'editor: evidenziazione, snippet, comandi, suggerimenti inline
 (inlay hints), azioni di codice, la dashboard di profilazione e l'integrazione
 con il debugger.
+
+## Avvio rapido {#quick-start}
+
+Crea un singolo file `.vr` nel tuo workspace di VS Code per verificare end-to-end l'evidenziazione, i tipi al passaggio del cursore, i suggerimenti inline e il debugging con `verum run` / `verum dap`:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## Installazione {#install}
 

@@ -4,13 +4,37 @@ title: "Reprodução nativa de provas"
 description: "Documentação do Verum: Reprodução nativa de provas."
 locale: "pt-br"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "682d21aacda0d8c9"
+canonicalSha256: "ef1fabdbd9761853"
 slug: "/pt-br/docs/tooling/native-proof-replay"
 ---
 
 # Reprodução nativa de provas {#native-proof-replay}
 
 `verum_proof` é a implementação portável do verificador de termos nativo do Verum. O núcleo do compilador reexporta essa implementação, de modo que integrações embarcadas e consumidores do compilador utilizam as mesmas regras. O pacote não requer o compilador, o LLVM nem um solucionador SMT.
+
+## Início rápido {#quick-start}
+
+Execute a contraparte executável em Verum para o julgamento de identidade polimórfica verificado pelo `verum_proof` sob `verum-native/1`:
+
+```verum
+/// Polymorphic identity — the executable counterpart to the `verum-native/1`
+/// judgment `Pi(Type_0, Pi(x: Var 0, Var 1))`.
+fn identity<A>(x: A) -> A {
+    x
+}
+
+theorem additive_identity_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(identity(42), 42);
+    assert_eq(identity("verum-native/1"), "verum-native/1");
+    print(f"native proof term identity(42) = {identity(42)}");
+}
+```
 
 ## Julgamento exato {#exact-judgment}
 

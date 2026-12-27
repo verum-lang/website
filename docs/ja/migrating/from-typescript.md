@@ -4,7 +4,7 @@ title: TypeScript からの移行
 description: "Web 開発者向け — TypeScript の概念を Verum へ大まかにマッピングします。"
 locale: "ja"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "1c6d08fdd11a9a7d"
+canonicalSha256: "d6c2d05b10002493"
 slug: "/ja/docs/migrating/from-typescript"
 ---
 
@@ -21,6 +21,39 @@ Verum は静的型を活用したいという TypeScript の発想を共有し�
 4. **OS / 環境変数ヘルパーの明示的インポート:** `List`、`Map`、`Set`、`Text`、`Maybe`、`Result` はプレリュードに含まれますが、CLI 引数ヘルパーは `mount core.base.env;` にあります。
 5. **SMT 検証の実行:** `verum check` は型のみを検査します。篩型と契約を証明するには `verum verify` を実行してください。
 :::
+
+## クイックスタート {#quick-start}
+
+この例を実行して、TypeScript の判別共用体や `T | null | undefined` を置き換える Verum の公称直和型と `Maybe<T>` を確認してみましょう。
+
+```verum
+/// Nominal discriminated unions (`type ... is A | B`) and `Maybe<T>` replacing `T | null | undefined`.
+type AuthState is Anonymous | SignedIn { user: Text, role: Text };
+
+fn describe_session(state: &AuthState) -> Text {
+    match state {
+        AuthState.Anonymous => "guest",
+        AuthState.SignedIn { user, role } => f"{user} ({role})",
+    }
+}
+
+fn lookup_header(headers: &Map<Text, Text>, key: &Text) -> Maybe<Text> {
+    match headers.get(key) {
+        Maybe.Some(v) => Maybe.Some(v.clone()),
+        Maybe.None => Maybe.None,
+    }
+}
+
+fn main() {
+    let s = AuthState.SignedIn { user: "ada", role: "admin" };
+    let mut headers: Map<Text, Text> = Map.new();
+    headers.insert("x-env", "prod");
+    let key = "x-env";
+    assert_eq(describe_session(&s), "ada (admin)");
+    assert_eq(lookup_header(&headers, &key), Maybe.Some("prod"));
+    print(f"session={describe_session(&s)}");
+}
+```
 
 ## クイックリファレンス {#quick-reference}
 

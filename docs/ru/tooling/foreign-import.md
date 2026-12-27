@@ -4,7 +4,7 @@ title: Импорт из внешних систем
 description: "Документация Verum: Импорт из внешних систем."
 locale: "ru"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/ru/docs/tooling/foreign-import"
 ---
 
@@ -22,6 +22,30 @@ slug: "/ru/docs/tooling/foreign-import"
 допущенным и рассматриваете внешнюю систему как границу доверия. В любом
 случае **цепочка цитирования сохраняется**: `verum audit --framework-axioms`
 выявляет каждое объявление в корпусе, атрибутированное внешней системе.
+
+## Быстрый старт {#quick-start}
+
+Определите совместимую с C ABI структуру заголовка `@repr(C)` с беззнаковыми
+полями фиксированной ширины (`UInt32`) и проверьте значения её размещения
+непосредственно в Verum:
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## Ментальная модель {#mental-model}
 

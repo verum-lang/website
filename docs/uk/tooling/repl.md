@@ -4,13 +4,37 @@ title: "REPL"
 description: "Інтерактивна термінальна сесія Verum на основі повного перевірника типів, стандартної бібліотеки, прелюдії скриптів та інтерпретатора VBC."
 locale: "uk"
 canonicalId: "tooling/repl"
-canonicalSha256: "ee0fbedc8fa10176"
+canonicalSha256: "703157d07efc84f1"
 slug: "/uk/docs/tooling/repl"
 ---
 
 # REPL {#repl}
 
 `verum repl` надає інтерактивну термінальну сесію на базі повного конвеєра компіляції Verum, вбудованої стандартної бібліотеки, прелюдії скриптів за запитом та інтерпретатора VBC. Використовуйте [Studio](/uk/docs/tooling/studio), коли потрібен графічний робочий простір із навігацією проєктом, діагностикою редактора та збереженими результатами.
+
+## Швидкий старт {#quick-start}
+
+Запустіть цю окрему функцію у файлі або вставте `fib` безпосередньо у `verum repl`,
+щоб обчислювати інтерактивні вирази:
+
+```verum
+fn fib(n: Int) -> Int {
+    let mut a = 0;
+    let mut b = 1;
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+
+fn main() {
+    assert_eq(fib(0), 0);
+    assert_eq(fib(10), 55);
+    print(f"repl ok: fib(10)={fib(10)}");
+}
+```
 
 ## Запуск {#launching}
 

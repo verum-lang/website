@@ -4,7 +4,7 @@ title: "原生證明重播"
 description: "Verum 文件：原生證明重播。"
 locale: "zh-tw"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "682d21aacda0d8c9"
+canonicalSha256: "ef1fabdbd9761853"
 slug: "/zh-tw/docs/tooling/native-proof-replay"
 ---
 
@@ -13,6 +13,30 @@ slug: "/zh-tw/docs/tooling/native-proof-replay"
 `verum_proof` 是 Verum 原生項檢查器（native term checker）的可攜式實作。
 編譯器核心會重新匯出此實作，因此嵌入式整合與編譯器取用端都遵循相同的規則。
 此套件不依賴編譯器、LLVM 或 SMT 求解器。
+
+## 快速開始 {#quick-start}
+
+執行與 `verum_proof` 在 `verum-native/1` 下所檢查的多型恆等判斷相對應的可執行 Verum 程式：
+
+```verum
+/// Polymorphic identity — the executable counterpart to the `verum-native/1`
+/// judgment `Pi(Type_0, Pi(x: Var 0, Var 1))`.
+fn identity<A>(x: A) -> A {
+    x
+}
+
+theorem additive_identity_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(identity(42), 42);
+    assert_eq(identity("verum-native/1"), "verum-native/1");
+    print(f"native proof term identity(42) = {identity(42)}");
+}
+```
 
 ## 精確判斷 {#exact-judgment}
 

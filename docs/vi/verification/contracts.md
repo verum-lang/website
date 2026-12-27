@@ -4,7 +4,7 @@ title: Hợp đồng
 description: "Tài liệu Verum: Hợp đồng."
 locale: "vi"
 canonicalId: "verification/contracts"
-canonicalSha256: "dece2e71185d6078"
+canonicalSha256: "f74da47fe95194d4"
 slug: "/vi/docs/verification/contracts"
 ---
 
@@ -65,6 +65,26 @@ sẽ tạo ra một phản ví dụ cụ thể thay vì một lỗi âm thầm l
 $ verum verify src/clamp.vr
   ✗ clamp_nonneg — postcondition `result <= hi` falsified
     counterexample: x = 1, hi = 0  →  result = 1
+```
+
+### Kiểm tra hợp đồng chạy được {#runnable-contract-check}
+
+Chạy một hàm được bảo vệ bởi các mệnh đề `requires` và `ensures` mà trình kiểm chứng sẽ kiểm tra trước khi thực thi:
+
+```verum
+/// Function contracts with `requires`, `ensures`, and a verified integer bound.
+fn withdraw(balance: Int, amount: Int) -> Int
+    requires balance >= 0 && amount >= 0 && amount <= balance
+    ensures result >= 0 && result == balance - amount
+{
+    balance - amount
+}
+
+fn main() {
+    let left = withdraw(500, 125);
+    assert_eq(left, 375);
+    print(f"contract verified: remaining balance = {left}");
+}
 ```
 
 ## Cú pháp mệnh đề tổng quan {#clause-syntax-at-a-glance}

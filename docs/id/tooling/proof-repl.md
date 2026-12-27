@@ -4,7 +4,7 @@ title: REPL Bukti
 description: "Dokumentasi Verum: REPL Bukti."
 locale: "id"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/id/docs/tooling/proof-repl"
 ---
 
@@ -23,6 +23,30 @@ Alat ini dirancang untuk tiga audiens:
 - **Integrasi IDE / TUI** (konsumen produksi alaminya) yang menyematkan
   mesin status yang sama dan menampilkannya sebagai panel.
 - **Skrip CI** yang mengunci transkrip bukti sebagai pengujian regresi.
+
+## Mulai cepat {#quick-start}
+
+Lema aritmetika kecil dan pemeriksaan yang dapat dijalankan yang siap ditelusuri langkah demi langkah di `verum proof-repl`:
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## Model mental {#mental-model}
 

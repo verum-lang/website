@@ -4,7 +4,7 @@ title: 証明 REPL
 description: "Verum ドキュメント: 証明 REPL。"
 locale: "ja"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/ja/docs/tooling/proof-repl"
 ---
 
@@ -17,6 +17,30 @@ slug: "/ja/docs/tooling/proof-repl"
 - **数学者**：スクリプトファイル上で一歩ずつ証明を組み立て、決定論的にリプレイしたい場合。
 - **IDE / TUI 統合**（自然な本番利用形態）：同じステートマシンを組み込み、ペインとして表示する場合。
 - **CI スクリプト**：証明トランスクリプトを回帰テストとして固定したい場合。
+
+## クイックスタート {#quick-start}
+
+`verum proof-repl` でステップ実行できる、小さな算術補題と実行可能なチェックの例です。
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## メンタルモデル {#mental-model}
 

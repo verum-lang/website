@@ -13,6 +13,26 @@ per-theorem `(fingerprint → verdict)` records on disk; when a
 verify run sees a fingerprint match for an `Ok` verdict, it skips
 the kernel / SMT re-check entirely.
 
+## Quick Start {#quick-start}
+
+Compute a deterministic compile-time fingerprint constant via `@const fn` and
+confirm identical results at runtime:
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
+
 ## Mental model
 
 Every theorem has a typed **closure fingerprint**:

@@ -4,7 +4,7 @@ title: 本機 cog 資訊清單登錄庫
 description: "Verum 文件：本機 cog 資訊清單登錄庫。"
 locale: "zh-tw"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/zh-tw/docs/tooling/cog-registry"
 ---
 
@@ -17,6 +17,22 @@ slug: "/zh-tw/docs/tooling/cog-registry"
 若要將原始碼套件發佈至網路登錄庫並管理專案相依性，請使用
 [cog 套件命令](/zh-tw/docs/tooling/cog-packages)。本機資訊清單目錄擁有專屬的
 JSON 格式與儲存機制；它不會上傳原始碼封存檔、安裝相依性，或驗證相依性閉包。
+
+## 快速開始 {#quick-start}
+
+使用 `core.base.semver.SemVer` 的排序比較已發佈的 cog 版本，以驗證跨次版本升級的相容性：
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## 命令所驗證的項目 {#what-the-commands-verify}
 

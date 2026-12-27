@@ -4,7 +4,7 @@ title: Konstruktionsprinzipien
 description: Die Konstruktionsprinzipien, die jede Entscheidung in Verum prägen — Pay-for-what-you-use, semantische Ehrlichkeit, dreiachsiger Abschluss, keine versteckte Laufzeit und die Prinzipien, mit denen eine einzige Quelle von Mikrocontroller-Firmware bis zu verifizierten Theoremkorpora reicht.
 locale: "de"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/de/docs/foundations/principles"
 ---
 
@@ -22,6 +22,36 @@ Die Prinzipien setzen sich zusammen. Entfernt man eines, verändert man
 die Sprache; schwächt man eines ab, verschiebt sich die Zielgruppe. Sie
 stehen hier in der Reihenfolge, in der Leserinnen und Leser ihnen beim
 Schreiben von Code begegnen.
+
+## Schnellstart {#quick-start}
+
+Führen Sie ein kleines Modul aus, das Verums Kernprinzipien — semantische Typen, Verfeinerungsinvarianten und Borrowing ohne Magie — nebeneinander zeigt:
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. Zahle nur für das, was du nutzt {#1-pay-only-for-what-you-use}
 

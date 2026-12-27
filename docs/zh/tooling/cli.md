@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "a2a21bbf5b234a24"
+canonicalSha256: "6665dbaa0b73ba60"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -24,6 +24,24 @@ slug: "/zh/docs/tooling/cli"
 | 构建经过优化的原生 AOT 二进制文件（Tier 1） | `verum build --release` |
 | 在 CI 中执行格式化与静态检查 | `verum fmt --check && verum lint --deny-warnings` |
 | 启动可视化 Studio IDE | `verum studio` |
+
+### 可运行的 CLI 目标 {#runnable-cli-target}
+
+将此文件保存为 `src/main.vr`（或直接传递给 `verum run --interp`），即可对 `verum check`、`verum run --interp`、`verum build` 与 `verum test` 进行冒烟测试：
+
+```verum
+/// Minimal runnable target for `verum check`, `verum run --interp`, `verum build`, and `verum test`.
+fn greeting(tool: &Text, tier: Int) -> Text {
+    f"{tool} ready on tier {tier}"
+}
+
+fn main() {
+    let tool = "verum";
+    let msg = greeting(&tool, 0);
+    assert_eq(msg, "verum ready on tier 0");
+    print(msg);
+}
+```
 
 ## 项目生命周期 {#project-lifecycle}
 

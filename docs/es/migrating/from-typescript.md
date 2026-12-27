@@ -4,7 +4,7 @@ title: Desde TypeScript
 description: Para desarrolladores web — un mapeo de alto nivel de los conceptos de TS a Verum.
 locale: "es"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "1c6d08fdd11a9a7d"
+canonicalSha256: "d6c2d05b10002493"
 slug: "/es/docs/migrating/from-typescript"
 ---
 
@@ -22,6 +22,39 @@ tras la verificación.
 4. **Importaciones explícitas para utilidades de SO / entorno:** `List`, `Map`, `Set`, `Text`, `Maybe` y `Result` están en el preludio, mientras que los argumentos de CLI viven en `mount core.base.env;`.
 5. **Ejecutar la verificación SMT:** `verum check` comprueba solo tipos; ejecuta `verum verify` para demostrar tipos de refinamiento y contratos.
 :::
+
+## Inicio rápido {#quick-start}
+
+Ejecuta este ejemplo para ver cómo los tipos suma nominales de Verum y `Maybe<T>` reemplazan las uniones discriminadas de TypeScript y `T | null | undefined`:
+
+```verum
+/// Nominal discriminated unions (`type ... is A | B`) and `Maybe<T>` replacing `T | null | undefined`.
+type AuthState is Anonymous | SignedIn { user: Text, role: Text };
+
+fn describe_session(state: &AuthState) -> Text {
+    match state {
+        AuthState.Anonymous => "guest",
+        AuthState.SignedIn { user, role } => f"{user} ({role})",
+    }
+}
+
+fn lookup_header(headers: &Map<Text, Text>, key: &Text) -> Maybe<Text> {
+    match headers.get(key) {
+        Maybe.Some(v) => Maybe.Some(v.clone()),
+        Maybe.None => Maybe.None,
+    }
+}
+
+fn main() {
+    let s = AuthState.SignedIn { user: "ada", role: "admin" };
+    let mut headers: Map<Text, Text> = Map.new();
+    headers.insert("x-env", "prod");
+    let key = "x-env";
+    assert_eq(describe_session(&s), "ada (admin)");
+    assert_eq(lookup_header(&headers, &key), Maybe.Some("prod"));
+    print(f"session={describe_session(&s)}");
+}
+```
 
 ## Referencia rápida {#quick-reference}
 

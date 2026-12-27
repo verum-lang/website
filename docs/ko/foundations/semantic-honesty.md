@@ -4,7 +4,7 @@ title: 의미론적 정직성
 description: "타입은 값이 어떻게 저장되는지가 아니라 무엇을 의미하는지를 명명합니다."
 locale: "ko"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "be0ba5d51e0132ea"
+canonicalSha256: "c849f957e6863772"
 slug: "/ko/docs/foundations/semantic-honesty"
 ---
 
@@ -13,6 +13,33 @@ slug: "/ko/docs/foundations/semantic-honesty"
 > 타입 이름은 값이 **어떻게 저장되는지**가 아니라 **무엇을 의미하는지**에 대한 약속입니다.
 
 일관되게 적용된 이 단 하나의 규칙이 Verum 코드가 지금과 같은 모습으로 읽히는 이유이며, 언어의 [엔지니어링 원칙](/ko/docs/foundations/principles) 중 두 번째 원칙입니다. 이 문서는 이 원칙이 무엇을 의미하고, 어떤 비용이 따르며, 무엇을 금지하는지 설명합니다.
+
+## 빠른 시작 {#quick-start}
+
+실행 가능한 코드 조각을 통해 Verum의 의미론적 어휘(`Text`, `List`, `Map`, `Maybe`)를 직접 경험해 보십시오:
+
+```verum
+/// Semantic names (`Text`, `List`, `Map`, `Maybe`) describe intent rather than memory representation.
+fn index_items(names: &List<Text>) -> Map<Text, Int> {
+    let mut table: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < names.len() {
+        table.insert(names[i].clone(), i);
+        i = i + 1;
+    }
+    table
+}
+
+fn main() {
+    let items: List<Text> = ["alpha", "beta", "gamma"];
+    let table = index_items(&items);
+    let k = "beta";
+    let pos = table.get(&k);
+    assert(pos is Maybe.Some(_));
+    assert_eq(*pos.unwrap(), 1);
+    print(f"semantic-honesty index(beta) = {*pos.unwrap()}");
+}
+```
 
 ## 구현 방식 중심 이름의 문제점 {#the-problem-with-operational-names}
 

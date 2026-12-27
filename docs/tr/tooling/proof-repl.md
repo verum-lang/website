@@ -4,7 +4,7 @@ title: Kanıt REPL'i
 description: "Verum belgeleri: Kanıt REPL'i."
 locale: "tr"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/tr/docs/tooling/proof-repl"
 ---
 
@@ -24,6 +24,30 @@ kabuktan, her adımda tam çekirdek düzeyinde geri bildirimle yapın.
   **IDE / TUI entegrasyonları** (doğal üretim tüketicisi).
 - Kanıt dökümlerini gerileme (regression) testi olarak sabitleyen
   **CI betikleri**.
+
+## Hızlı başlangıç {#quick-start}
+
+`verum proof-repl` içinde adım adım ilerlemeye hazır küçük bir aritmetik yardımcı sav ve yürütülebilir denetim:
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## Zihinsel model {#mental-model}
 

@@ -4,7 +4,7 @@ title: REPL
 description: "전체 타입 검사기, 표준 라이브러리, 스크립트 프렐류드 및 VBC(Verum 바이트코드) 인터프리터로 구동되는 대화형 Verum 터미널 세션."
 locale: "ko"
 canonicalId: "tooling/repl"
-canonicalSha256: "ee0fbedc8fa10176"
+canonicalSha256: "703157d07efc84f1"
 slug: "/ko/docs/tooling/repl"
 ---
 
@@ -15,6 +15,30 @@ slug: "/ko/docs/tooling/repl"
 인터프리터로 구동되는 대화형 터미널 세션을 제공합니다. 프로젝트 탐색,
 에디터 진단, 기록된 결과가 포함된 그래픽 워크스페이스가 필요하면
 [Studio](/ko/docs/tooling/studio)를 사용하세요.
+
+## 빠른 시작 {#quick-start}
+
+이 독립 실행 함수를 파일로 실행하거나 `fib`를 `verum repl`에 직접 붙여넣어
+대화형 표현식을 평가하세요:
+
+```verum
+fn fib(n: Int) -> Int {
+    let mut a = 0;
+    let mut b = 1;
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+
+fn main() {
+    assert_eq(fib(0), 0);
+    assert_eq(fib(10), 55);
+    print(f"repl ok: fib(10)={fib(10)}");
+}
+```
 
 ## 실행 {#launching}
 

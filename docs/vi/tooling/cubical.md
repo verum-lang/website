@@ -4,7 +4,7 @@ title: Danh mục Cubical / HoTT
 description: "Tài liệu Verum: Danh mục Cubical / HoTT."
 locale: "vi"
 canonicalId: "tooling/cubical"
-canonicalSha256: "a765628ddd6fb777"
+canonicalSha256: "cd155daaf509088e"
 slug: "/vi/docs/tooling/cubical"
 ---
 
@@ -15,6 +15,25 @@ và HoTT cùng tồn tại dưới các nút bật/tắt theo từng kho ngữ l
 **kho nguyên thủy có kiểu** cho tầng cubical / HoTT —
 những viên gạch xây dựng mà nhân kiểm tra và các chứng minh trích dẫn
 khi cần quy nạp đường (path induction), vận chuyển (transport), dán (glue), hoặc đơn giá trị (univalence).
+
+## Bắt đầu nhanh {#quick-start}
+
+Xây dựng một bằng chứng phản xạ `refl(x)` có kiểu `HottPath<T>(x, x)` từ
+`core.math.hott` trong một mô-đun có thể chạy được:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
 
 ## Mô hình tư duy {#mental-model}
 

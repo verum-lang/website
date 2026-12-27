@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — Diagnosen, Vervollständigung, Hover, Verfeinerungs-Gegenbeispiele, CBGR-Hinweise.
 locale: "de"
 canonicalId: "tooling/lsp"
-canonicalSha256: "c3e1ab915d29a4f2"
+canonicalSha256: "0954b911e8920d91"
 slug: "/de/docs/tooling/lsp"
 ---
 
@@ -17,6 +17,36 @@ Protocol 3.17** über stdin/stdout und unterstützt außerdem
 Windows-Named-Pipe `\\.\pipe\verum-lsp`). Jeder gängige Editor kann sich damit
 verbinden. Der Server teilt sich seine Indexierungs-Infrastruktur mit
 [Studio](/de/docs/tooling/studio) und der REPL.
+
+## Schnellstart {#quick-start}
+
+Öffnen Sie diese eigenständige Datei in einem beliebigen LSP-fähigen Editor, um Verfeinerungs-Signaturen im Hover, CBGR-Borrow-Stufen und Live-Diagnosen von `verum lsp` zu inspizieren:
+
+```verum
+/// A refined function whose signature, CBGR tier, and contract `verum lsp` surfaces on hover.
+type PositiveInt is Int{> 0};
+
+fn divide_positive(numerator: Int, divisor: PositiveInt) -> Int {
+    numerator / divisor
+}
+
+fn borrow_first(items: &List<Int>) -> Maybe<Int> {
+    if items.is_empty() {
+        Maybe.None
+    } else {
+        Maybe.Some(items[0])
+    }
+}
+
+fn main() {
+    let q = divide_positive(42, 6);
+    let data = [10, 20, 30];
+    let first = borrow_first(&data);
+    assert_eq(q, 7);
+    assert_eq(first, Maybe.Some(10));
+    print(f"lsp check ok: q={q}, first={first.unwrap()}");
+}
+```
 
 ## LSP-Einrichtung in 60 Sekunden überprüfen {#verify-lsp-in-60-seconds}
 

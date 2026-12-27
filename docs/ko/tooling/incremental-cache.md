@@ -4,7 +4,7 @@ title: 증분 검증 캐시
 description: "Verum 문서: 증분 검증 캐시."
 locale: "ko"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/ko/docs/tooling/incremental-cache"
 ---
 
@@ -16,6 +16,26 @@ slug: "/ko/docs/tooling/incremental-cache"
 정리별 `(fingerprint → verdict)` 레코드를 디스크에 저장하며,
 검증 실행 중 `Ok` 판정에 대한 지문(fingerprint) 일치를 확인하면
 커널 / SMT 재검사를 완전히 건너뜁니다.
+
+## 빠른 시작 {#quick-start}
+
+`@const fn`을 통해 결정적인 컴파일 타임 지문 상수를 계산하고
+런타임에서도 동일한 결과가 나오는지 확인하세요:
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## 사고 모델 {#mental-model}
 

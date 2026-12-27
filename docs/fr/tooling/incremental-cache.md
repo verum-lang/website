@@ -4,7 +4,7 @@ title: "Cache de vérification incrémental"
 description: "Documentation Verum : Cache de vérification incrémental."
 locale: "fr"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/fr/docs/tooling/incremental-cache"
 ---
 
@@ -18,6 +18,26 @@ enregistrements `(empreinte → verdict)` par théorème sur disque ;
 lorsqu’une passe de vérification constate une correspondance
 d’empreinte pour un verdict `Ok`, elle évite entièrement la
 revérification par le noyau / SMT.
+
+## Démarrage rapide {#quick-start}
+
+Calculez une constante d’empreinte déterministe à la compilation via `@const fn` et
+confirmez des résultats identiques à l’exécution :
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## Modèle mental {#mental-model}
 

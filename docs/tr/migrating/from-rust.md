@@ -4,7 +4,7 @@ title: "Rust'tan"
 description: "Rust'tan Verum'a geçen geliştiriciler için kavram kavram eşleştirme."
 locale: "tr"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1570cb93ad9a78ac"
+canonicalSha256: "084cb591e405f3c5"
 slug: "/tr/docs/migrating/from-rust"
 ---
 
@@ -21,6 +21,39 @@ eşleştirme hızlıca kod yazmaya başlamanızı sağlar; ince ayrımlar ise
 4. **Yollar `::` değil `.` kullanır:** `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` yazın (Verum kaynak kodunda asla `::` kullanmayın).
 5. **Sözleşmelerin `verum check` altında başarısız olmaması:** `verum check` yalnızca tür denetimi yapar; `requires`/`ensures`/iyileştirmeler üzerinde SMT çözücüsünü çağırmak için `verum verify` çalıştırın.
 :::
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un Rust'taki `struct`, `impl`, `Vec`, `String` ve `Option` yapılarının doğrudan karşılıklarını hissetmek için bu kısa örneği çalıştırın:
+
+```verum
+/// Idiomatic Verum side-by-side with Rust habits: `type ... is`, `List`, `Text`, `Maybe`, `implement`.
+type Metric is {
+    name: Text,
+    samples: List<Int>,
+};
+
+implement Metric {
+    fn total(&self) -> Int {
+        let mut acc = 0;
+        for v in &self.samples {
+            acc = acc + *v;
+        }
+        acc
+    }
+
+    fn first(&self) -> Maybe<Int> {
+        if self.samples.is_empty() { Maybe.None } else { Maybe.Some(self.samples[0]) }
+    }
+}
+
+fn main() {
+    let m = Metric { name: "latency_ms", samples: [12, 18, 15] };
+    assert_eq(m.total(), 45);
+    assert_eq(m.first(), Maybe.Some(12));
+    print(f"{m.name}: total={m.total()}");
+}
+```
 
 ## Hızlı başvuru {#quick-reference}
 

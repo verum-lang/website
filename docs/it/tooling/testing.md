@@ -4,7 +4,7 @@ title: Test
 description: "Documentazione di Verum: Test."
 locale: "it"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/it/docs/tooling/testing"
 ---
 
@@ -20,6 +20,26 @@ verum test --interp           # uguale, ma tramite l'interprete di Livello 0
 verum test --list             # non esegue, stampa solo quanto rilevato
 verum test --format junit     # genera XML JUnit per la CI
 verum bench                   # esegue ogni @bench con campionamento a budget di tempo
+```
+
+## Avvio rapido {#quick-start}
+
+Verifica il comportamento ai limiti con le funzioni integrate `assert_eq` e
+`assert_ne` di Verum (senza suffisso macro `!`) prima di organizzare i casi
+sotto `@test`:
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## Scegliere uno stile di test o di verifica {#choosing-a-testing-style}

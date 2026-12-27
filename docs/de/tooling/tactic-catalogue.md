@@ -4,7 +4,7 @@ title: Taktikkatalog
 description: "Verum-Dokumentation: Taktikkatalog."
 locale: "de"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "6f7441b3ee82b215"
+canonicalSha256: "ba2483b3f0e466ad"
 slug: "/de/docs/tooling/tactic-catalogue"
 ---
 
@@ -23,6 +23,27 @@ Am Ende wissen Sie:
 Wenn Sie Coq / Lean / Isabelle bereits kennen, springen Sie direkt zu **[Die 15 kanonischen Kombinatoren](#the-15-canonical-combinators)**. Wenn Sie noch nie einen Beweis geschrieben haben, beginnen Sie hier.
 
 ---
+
+## Schnellstart {#quick-start}
+
+Entladen Sie zwei algebraische Identitätstheoreme mit `proof by auto` im selben
+Modul wie ein ausführbares `fn main()`:
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
 
 ## Was ist eine Taktik? {#what-is-a-tactic}
 

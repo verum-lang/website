@@ -4,7 +4,7 @@ title: Bộ nhớ đệm kiểm chứng gia tăng
 description: "Tài liệu Verum: Bộ nhớ đệm kiểm chứng gia tăng."
 locale: "vi"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/vi/docs/tooling/incremental-cache"
 ---
 
@@ -16,6 +16,26 @@ không thể chấp nhận được. **Bộ nhớ đệm gia tăng băm bao đó
 các bản ghi `(fingerprint → verdict)` theo từng định lý trên đĩa; khi một
 lượt kiểm chứng thấy dấu vân tay khớp với một phán quyết `Ok`, nó sẽ bỏ qua
 hoàn toàn việc kiểm tra lại bằng nhân chứng minh / SMT.
+
+## Bắt đầu nhanh {#quick-start}
+
+Tính toán một hằng số dấu vân tay tất định tại thời điểm biên dịch thông qua `@const fn`
+và xác nhận kết quả giống hệt nhau tại thời điểm chạy:
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## Mô hình tư duy {#mental-model}
 

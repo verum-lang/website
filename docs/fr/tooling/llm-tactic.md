@@ -4,7 +4,7 @@ title: "Protocole de tactiques LLM"
 description: "Documentation Verum : Protocole de tactiques LLM."
 locale: "fr"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "68942a2bfccb69ee"
+canonicalSha256: "a0f791f7cf0f8395"
 slug: "/fr/docs/tooling/llm-tactic"
 ---
 
@@ -20,6 +20,30 @@ enregistre le rejet.
 Le LLM ne court-circuite jamais le noyau. C’est le principe LCF,
 généralisé : chaque terme est vérifié par le noyau, quel que soit
 l’auteur ou le mécanisme qui l’a proposé.
+
+## Démarrage rapide {#quick-start}
+
+Un but arithmétique vérifié dont la trace de preuve peut être proposée, auditée et rejouée via `verum llm-tactic` :
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
 
 ## Modèle mental {#mental-model}
 

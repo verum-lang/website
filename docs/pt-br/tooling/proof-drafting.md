@@ -4,7 +4,7 @@ title: Rascunho de provas
 description: "Documentação do Verum: Rascunho de provas."
 locale: "pt-br"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "6b9891f7941457c5"
+canonicalSha256: "5c97ea1bd813ebdb"
 slug: "/pt-br/docs/tooling/proof-drafting"
 ---
 
@@ -16,6 +16,37 @@ de teorema + uma descrição do objetivo focado + uma lista de lemas
 disponíveis, ele emite sugestões ranqueadas de táticas para o próximo
 passo com justificativas, pontuações e categorias — exatamente os dados
 que sua IDE exibe ao passar o cursor sobre um objetivo de prova aberto.
+
+## Início rápido {#quick-start}
+
+Um arquivo executável com um lema limitado e um teorema cujos objetivos abertos podem ser fornecidos diretamente ao `verum proof-draft`:
+
+```verum
+lemma succ_strictly_greater(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + 1 > n
+{
+    proof by auto
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + n >= 0
+{
+    proof by auto
+}
+
+fn clamp_nonneg(x: Int) -> Int {
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    let v = clamp_nonneg(7);
+    assert(v + 1 > v);
+    assert(v + v >= 0);
+    print(f"proof-draft goal checked: v={v}");
+}
+```
 
 ## Modelo mental {#mental-model}
 

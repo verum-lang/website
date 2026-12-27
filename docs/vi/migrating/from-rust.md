@@ -4,7 +4,7 @@ title: "Từ Rust"
 description: "Ánh xạ từng khái niệm cho lập trình viên Rust chuyển sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1570cb93ad9a78ac"
+canonicalSha256: "084cb591e405f3c5"
 slug: "/vi/docs/migrating/from-rust"
 ---
 
@@ -21,6 +21,39 @@ dưới đây giúp bạn viết mã nhanh chóng; các sắc thái tinh tế đ
 4. **Đường dẫn dùng `.` thay vì `::`:** viết `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (không bao giờ dùng `::` trong mã nguồn Verum).
 5. **Hợp đồng không báo lỗi dưới `verum check`:** `verum check` chỉ kiểm tra kiểu; hãy chạy `verum verify` để gọi bộ giải SMT cho `requires`/`ensures`/kiểu tinh chỉnh.
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy ví dụ gọn nhẹ này để cảm nhận các tương đương trực tiếp trong Verum cho `struct`, `impl`, `Vec`, `String` và `Option` của Rust:
+
+```verum
+/// Idiomatic Verum side-by-side with Rust habits: `type ... is`, `List`, `Text`, `Maybe`, `implement`.
+type Metric is {
+    name: Text,
+    samples: List<Int>,
+};
+
+implement Metric {
+    fn total(&self) -> Int {
+        let mut acc = 0;
+        for v in &self.samples {
+            acc = acc + *v;
+        }
+        acc
+    }
+
+    fn first(&self) -> Maybe<Int> {
+        if self.samples.is_empty() { Maybe.None } else { Maybe.Some(self.samples[0]) }
+    }
+}
+
+fn main() {
+    let m = Metric { name: "latency_ms", samples: [12, 18, 15] };
+    assert_eq(m.total(), 45);
+    assert_eq(m.first(), Maybe.Some(12));
+    print(f"{m.name}: total={m.total()}");
+}
+```
 
 ## Tra cứu nhanh {#quick-reference}
 

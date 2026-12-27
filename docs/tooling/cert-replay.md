@@ -26,6 +26,43 @@ the trusted computing base.
 For native proof terms checked against exact statements by Verum's trusted
 native checkers, use [native proof replay](./native-proof-replay.md).
 
+## Quick start {#quick-start}
+
+Model the `StructuralOnly` vs `Rejected` envelope verdict returned by `verum cert-replay` before invoking external replay backends:
+
+```verum
+type ReplayStatus is StructuralOnly | Accepted | Rejected(Text);
+
+type CertificateEnvelope is {
+    format: Text,
+    theory: Text,
+    conclusion: Text,
+    body_hash_hex: Text,
+};
+
+fn inspect_structural(env: &CertificateEnvelope) -> ReplayStatus {
+    if env.body_hash_hex.len() != 64 {
+        return ReplayStatus.Rejected("invalid BLAKE3 hex digest length");
+    }
+    if env.conclusion.is_empty() {
+        return ReplayStatus.Rejected("empty conclusion");
+    }
+    ReplayStatus.StructuralOnly
+}
+
+fn main() {
+    let env = CertificateEnvelope {
+        format: "alethe",
+        theory: "QF_LIA",
+        conclusion: "(= (+ x 0) x)",
+        body_hash_hex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    };
+    let status = inspect_structural(&env);
+    assert(status is ReplayStatus.StructuralOnly);
+    print(f"cert-replay format={env.format} theory={env.theory} status=StructuralOnly");
+}
+```
+
 ## Subcommand reference
 
 ```bash

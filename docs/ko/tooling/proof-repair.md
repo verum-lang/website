@@ -4,7 +4,7 @@ title: "증명 복구"
 description: "Verum 문서: 증명 복구."
 locale: "ko"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/ko/docs/tooling/proof-repair"
 ---
 
@@ -17,6 +17,27 @@ slug: "/ko/docs/tooling/proof-repair"
 **조치 가능한 복구 제안**이 필요합니다.
 
 `verum proof-repair`는 해당 엔진을 위한 CLI 인터페이스입니다.
+
+## 빠른 시작 {#quick-start}
+
+뺄셈 계약이 검증에 실패했을 때 `verum proof-repair`가 제안하는 강화된 사전 조건을 보여주는 검증된 함수입니다:
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## 멘탈 모델 {#mental-model}
 

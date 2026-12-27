@@ -4,7 +4,7 @@ title: 语法（EBNF）
 description: Verum 的完整词法与句法语法——权威规范。
 locale: "zh"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "fd7dd244a03e82ab"
+canonicalSha256: "2f0b79fcfd34ce80"
 slug: "/zh/docs/reference/grammar-ebnf"
 ---
 
@@ -16,6 +16,29 @@ slug: "/zh/docs/reference/grammar-ebnf"
 版本 3.0 — 形式化语法规范。
 所有解析器、IDE 工具链和证明工具链均遵循 `grammar/verum.ebnf`。
 :::
+
+## 快速开始 {#quick-start}
+
+查看 Verum 核心 EBNF 产生式（`type ... is` 和类型、`match` 表达式、格式化字面量 `f"..."` 以及 `fn main()`）如何在单个文件中协同工作：
+
+```verum
+type TokenKind is Ident(Text) | Number(Int);
+
+fn format_tok(tok: &TokenKind) -> Text {
+    match tok {
+        TokenKind.Ident(name) => f"ident:{name}",
+        TokenKind.Number(n) => f"num:{n}",
+    }
+}
+
+fn main() {
+    let a = TokenKind.Ident("main");
+    let b = TokenKind.Number(42);
+    assert_eq(format_tok(&a), "ident:main");
+    assert_eq(format_tok(&b), "num:42");
+    print(f"grammar-ebnf ok: {format_tok(&a)}, {format_tok(&b)}");
+}
+```
 
 ## 阅读约定 {#reading-conventions}
 

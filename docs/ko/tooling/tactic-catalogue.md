@@ -4,7 +4,7 @@ title: "전술 카탈로그"
 description: "Verum 문서: 전술 카탈로그."
 locale: "ko"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "6f7441b3ee82b215"
+canonicalSha256: "ba2483b3f0e466ad"
 slug: "/ko/docs/tooling/tactic-catalogue"
 ---
 
@@ -31,6 +31,27 @@ Coq / Lean / Isabelle에 이미 익숙하다면 바로
 증명을 처음 작성해 본다면 여기부터 시작하세요.
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+실행 가능한 `fn main()`과 같은 모듈에서 `proof by auto`로 두 개의 대수 항등식
+정리를 해소하세요:
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
 
 ## 전술이란 무엇인가? {#what-is-a-tactic}
 

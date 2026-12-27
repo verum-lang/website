@@ -4,7 +4,7 @@ title: LLM 전술 프로토콜
 description: "Verum 문서: LLM 전술 프로토콜."
 locale: "ko"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "68942a2bfccb69ee"
+canonicalSha256: "a0f791f7cf0f8395"
 slug: "/ko/docs/tooling/llm-tactic"
 ---
 
@@ -18,6 +18,30 @@ Verum은 LLM 지원이 *구조적으로(by construction)* 건전성을 보장하
 
 LLM은 결코 커널을 우회할 수 없습니다. 이는 일반화된 LCF 원칙입니다. 즉,
 누가 또는 무엇이 제안했는지와 무관하게 모든 항은 커널의 검사를 거칩니다.
+
+## 빠른 시작 {#quick-start}
+
+`verum llm-tactic`을 통해 증명 트랜스크립트를 제안하고, 감사하며, 재현할 수 있는 검증된 산술 목표입니다:
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
 
 ## 사고 모델 {#mental-model}
 

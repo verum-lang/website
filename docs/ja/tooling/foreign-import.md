@@ -4,7 +4,7 @@ title: 外部システムからのインポート
 description: "Verum ドキュメント：外部システムからのインポート。"
 locale: "ja"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/ja/docs/tooling/foreign-import"
 ---
 
@@ -13,6 +13,29 @@ slug: "/ja/docs/tooling/foreign-import"
 `verum foreign-import` は Coq、Lean 4、Mizar、または Isabelle のソースファイルを読み込み、抽出された各命題文に対して Verum の `.vr` 宣言スケルトンを出力し、`@framework(<tag>, "<source>:<line>")` を通じて元のソースファイルおよび行番号への帰属を付与します。
 
 theorem、lemma、および corollary のスケルトンは、プレースホルダーの `proof by axiom;` 本体付きで出力されます。その後、（コメントとして保持されている）元の外部命題文を Verum の命題へと翻訳し、`proof by axiom;` を Verum の証明で置き換えるか、あるいは宣言を公理として認めたまま残し、外部システムを信頼境界として扱います。いずれの場合も**引用チェーンは保持され**、`verum audit --framework-axioms` によってコーパス内の外部システム帰属宣言をすべて抽出できます。
+
+## クイックスタート {#quick-start}
+
+固定長符号なしフィールド（`UInt32`）を持つ C-ABI 互換の `@repr(C)` ヘッダ構造体を定義し、
+Verum 内でレイアウト値を直接検証します：
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## メンタルモデル {#mental-model}
 

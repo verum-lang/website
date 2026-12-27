@@ -18,6 +18,38 @@ sum types are real, errors are values but better).
 5. **Testing & verification:** put `@test` functions in `tests/*.vr` (`verum test`), and run `verum verify` to prove refinement and contract clauses.
 :::
 
+## Quick start {#quick-start}
+
+Run this example to compare Verum's sum types, `Result<T, E>`, and exhaustive `match` against Go's `(T, error)` returns:
+
+```verum
+/// Sum types, `Result`, and pattern matching replacing Go's `(T, error)` pairs and sentinel errors.
+type ParseErr is Empty | OutOfRange(Int);
+
+fn validate_port(port: Int) -> Result<Int, ParseErr> {
+    if port == 0 {
+        return Result.Err(ParseErr.Empty);
+    }
+    if port < 1 || port > 65535 {
+        return Result.Err(ParseErr.OutOfRange(port));
+    }
+    Result.Ok(port)
+}
+
+fn main() {
+    let ok = validate_port(8080);
+    let bad = validate_port(70000);
+    assert(bad is Result.Err(ParseErr.OutOfRange(70000)));
+    match ok {
+        Result.Ok(port) => {
+            assert_eq(port, 8080);
+            print(f"validated port={port}");
+        }
+        Result.Err(_) => panic("unexpected error"),
+    }
+}
+```
+
 ## Quick reference
 
 | Go | Verum |

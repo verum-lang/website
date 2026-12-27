@@ -4,7 +4,7 @@ title: "Каталог тактик"
 description: "Документация Verum: каталог тактик."
 locale: "ru"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "6f7441b3ee82b215"
+canonicalSha256: "ba2483b3f0e466ad"
 slug: "/ru/docs/tooling/tactic-catalogue"
 ---
 
@@ -23,6 +23,27 @@ slug: "/ru/docs/tooling/tactic-catalogue"
 Если вы уже знакомы с Coq / Lean / Isabelle, переходите сразу к разделу **[15 канонических комбинаторов](#the-15-canonical-combinators)**. Если вы никогда не писали доказательств — начните отсюда.
 
 ---
+
+## Быстрый старт {#quick-start}
+
+Закройте две теоремы об алгебраических тождествах с помощью `proof by auto` в
+одном модуле с исполняемой функцией `fn main()`:
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
 
 ## Что такое тактика? {#what-is-a-tactic}
 

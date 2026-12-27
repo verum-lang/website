@@ -4,7 +4,7 @@ title: Extensión de VS Code
 description: "Soporte del lenguaje Verum para Visual Studio Code: sintaxis, LSP, sugerencias integradas, depurador y panel de perfilado."
 locale: "es"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/es/docs/tooling/vscode-extension"
 ---
 
@@ -18,6 +18,30 @@ capacidades— y verificación respaldada por SMT) ocurre en el binario `verum`.
 extensión aporta la superficie del editor: resaltado, fragmentos (snippets),
 comandos, sugerencias integradas (inlay hints), acciones de código, el panel de
 perfilado y la integración de depuración.
+
+## Inicio rápido {#quick-start}
+
+Crea un único archivo `.vr` en tu espacio de trabajo de VS Code para confirmar el resaltado, los tipos al pasar el cursor, las sugerencias integradas y la depuración con `verum run` / `verum dap` de extremo a extremo:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## Instalación {#install}
 

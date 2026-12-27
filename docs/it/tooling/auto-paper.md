@@ -4,7 +4,7 @@ title: Generatore automatico di articoli
 description: "Documentazione di Verum: Generatore automatico di articoli."
 locale: "it"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "f701dc7fbabbc1d5"
+canonicalSha256: "f516c0e3439fd1b5"
 slug: "/it/docs/tooling/auto-paper"
 ---
 
@@ -16,6 +16,35 @@ attraversa ogni dichiarazione `theorem`, `lemma`, `corollary` e `axiom`
 nel progetto (oppure soltanto le dichiarazioni `public` con `--public`),
 proietta ciascun elemento in un `DocItem` tipizzato ed emette Markdown,
 LaTeX o HTML direttamente dai file `.vr`.
+
+## Avvio rapido {#quick-start}
+
+Un teorema autonomo e un helper eseguibile in un file `.vr` che `verum doc-render` proietta direttamente in LaTeX, Markdown, HTML o in un grafo delle citazioni:
+
+```verum
+/// Additivity of nonnegative sums — a theorem declaration projected by `verum doc-render`.
+theorem add_zero_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn sum_range(limit: Int) -> Int {
+    let mut acc = 0;
+    let mut i = 1;
+    while i <= limit {
+        acc = acc + i;
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let total = sum_range(5);
+    assert_eq(total, 15);
+    print(f"auto-paper corpus item verified: sum(1..=5) = {total}");
+}
+```
 
 ## Cosa si ottiene {#what-you-get}
 

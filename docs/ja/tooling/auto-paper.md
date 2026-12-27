@@ -4,7 +4,7 @@ title: 自動論文生成ツール
 description: "Verum ドキュメント：自動論文生成ツール。"
 locale: "ja"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "f701dc7fbabbc1d5"
+canonicalSha256: "f516c0e3439fd1b5"
 slug: "/ja/docs/tooling/auto-paper"
 ---
 
@@ -15,6 +15,35 @@ Verum コーパスは、形式証明であると同時に論文草稿として�
 プロジェクト内のすべての `theorem`、`lemma`、`corollary`、`axiom` 宣言
 （`--public` 指定時は `public` 宣言のみ）を走査し、各項目を型付きの `DocItem` へ射影して、
 `.vr` ファイルから直接 Markdown、LaTeX、または HTML を出力します。
+
+## クイックスタート {#quick-start}
+
+`verum doc-render` が LaTeX、Markdown、HTML、または引用グラフへ直接射影できる、自己完結した定理と実行可能ヘルパーを含む `.vr` ファイルの例です。
+
+```verum
+/// Additivity of nonnegative sums — a theorem declaration projected by `verum doc-render`.
+theorem add_zero_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn sum_range(limit: Int) -> Int {
+    let mut acc = 0;
+    let mut i = 1;
+    while i <= limit {
+        acc = acc + i;
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let total = sum_range(5);
+    assert_eq(total, 15);
+    print(f"auto-paper corpus item verified: sum(1..=5) = {total}");
+}
+```
 
 ## 出力される成果物 {#what-you-get}
 

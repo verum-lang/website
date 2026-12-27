@@ -4,7 +4,7 @@ title: 證明 REPL
 description: "Verum 文件：證明 REPL。"
 locale: "zh-tw"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/zh-tw/docs/tooling/proof-repl"
 ---
 
@@ -17,6 +17,30 @@ slug: "/zh-tw/docs/tooling/proof-repl"
 - **數學家**：在指令碼檔案中一步一步推導證明，並以確定性方式重播。
 - **IDE / TUI 整合**（主要的正式環境取用端）：內嵌相同的狀態機並將其呈現為面板。
 - **CI 指令碼**：將證明記錄（transcript）固定作為回歸測試。
+
+## 快速開始 {#quick-start}
+
+以下是一個小型的算術引理與可執行檢查，可直接用於 `verum proof-repl` 中逐步推導：
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

@@ -4,7 +4,7 @@ title: CLI
 description: "Документація Verum: CLI."
 locale: "uk"
 canonicalId: "tooling/cli"
-canonicalSha256: "a2a21bbf5b234a24"
+canonicalSha256: "6665dbaa0b73ba60"
 slug: "/uk/docs/tooling/cli"
 ---
 
@@ -26,6 +26,24 @@ slug: "/uk/docs/tooling/cli"
 | Зібрати оптимізований нативний AOT-бінарник (Рівень 1) | `verum build --release` |
 | Відформатувати та перевірити код лінтером у CI | `verum fmt --check && verum lint --deny-warnings` |
 | Запустити візуальне середовище Studio IDE | `verum studio` |
+
+### Виконувана ціль CLI {#runnable-cli-target}
+
+Збережіть цей файл як `src/main.vr` (або передайте його безпосередньо в `verum run --interp`), щоб швидко перевірити `verum check`, `verum run --interp`, `verum build` та `verum test`:
+
+```verum
+/// Minimal runnable target for `verum check`, `verum run --interp`, `verum build`, and `verum test`.
+fn greeting(tool: &Text, tier: Int) -> Text {
+    f"{tool} ready on tier {tier}"
+}
+
+fn main() {
+    let tool = "verum";
+    let msg = greeting(&tool, 0);
+    assert_eq(msg, "verum ready on tier 0");
+    print(msg);
+}
+```
 
 ## Життєвий цикл проєкту {#project-lifecycle}
 

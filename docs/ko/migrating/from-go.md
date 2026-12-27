@@ -4,7 +4,7 @@ title: Go에서 전환하기
 description: Go 개발자를 위한 Verum 관용 표현 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-go"
-canonicalSha256: "e5e27fb57a0c4cc2"
+canonicalSha256: "db85ac330a147445"
 slug: "/ko/docs/migrating/from-go"
 ---
 
@@ -20,6 +20,38 @@ Verum은 타입 시스템 축에서 한 걸음 더 나아갑니다(제네릭은 
 4. **명시적인 오류 및 의존성 시그니처:** `Result<T, E>`에서 `?`로 오류를 전파하고, 숨겨진 전역 변수 대신 `using [Logger, Database]`를 통해 런타임 의존성을 선언하십시오.
 5. **테스팅 및 검증:** `@test` 함수는 `tests/*.vr`(`verum test`)에 작성하고, 정제 조건과 계약 절을 증명하려면 `verum verify`를 실행하십시오.
 :::
+
+## 빠른 시작 {#quick-start}
+
+이 예제를 실행하여 Verum의 합 타입, `Result<T, E>`, 완전한(exhaustive) `match`를 Go의 `(T, error)` 반환 방식과 비교해 보십시오:
+
+```verum
+/// Sum types, `Result`, and pattern matching replacing Go's `(T, error)` pairs and sentinel errors.
+type ParseErr is Empty | OutOfRange(Int);
+
+fn validate_port(port: Int) -> Result<Int, ParseErr> {
+    if port == 0 {
+        return Result.Err(ParseErr.Empty);
+    }
+    if port < 1 || port > 65535 {
+        return Result.Err(ParseErr.OutOfRange(port));
+    }
+    Result.Ok(port)
+}
+
+fn main() {
+    let ok = validate_port(8080);
+    let bad = validate_port(70000);
+    assert(bad is Result.Err(ParseErr.OutOfRange(70000)));
+    match ok {
+        Result.Ok(port) => {
+            assert_eq(port, 8080);
+            print(f"validated port={port}");
+        }
+        Result.Err(_) => panic("unexpected error"),
+    }
+}
+```
 
 ## 빠른 참조 {#quick-reference}
 

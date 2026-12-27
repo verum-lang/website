@@ -15,6 +15,23 @@ dependencies, use the [cog package commands](/docs/tooling/cog-packages).
 The local manifest catalogue has its own JSON format and storage. It does not
 upload source archives, install dependencies or verify a dependency closure.
 
+## Quick Start {#quick-start}
+
+Compare published cog versions using `core.base.semver.SemVer` ordering to
+verify compatibility across minor upgrades:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
+
 ## What the commands verify
 
 `publish` and `verify` check that the envelope's recorded chain hash can be

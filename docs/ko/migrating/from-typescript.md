@@ -4,7 +4,7 @@ title: TypeScript에서 전환하기
 description: 웹 개발자를 위한 TypeScript 개념의 Verum 개괄적 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "1c6d08fdd11a9a7d"
+canonicalSha256: "d6c2d05b10002493"
 slug: "/ko/docs/migrating/from-typescript"
 ---
 
@@ -19,6 +19,39 @@ Verum은 정적 타입을 추구한다는 점에서 TypeScript와 맞닿아 있�
 4. **OS / env 도우미의 명시적 임포트:** `List`, `Map`, `Set`, `Text`, `Maybe`, `Result`는 프렐루드(prelude)에 포함되어 있으며, CLI 인수는 `mount core.base.env;`에 있습니다.
 5. **SMT 검증 실행:** `verum check`는 타입만 검사합니다. 정제 타입과 계약을 증명하려면 `verum verify`를 실행하십시오.
 :::
+
+## 빠른 시작 {#quick-start}
+
+이 예제를 실행하여 TypeScript의 판별 유니온과 `T | null | undefined`를 대체하는 Verum의 명목적 합 타입과 `Maybe<T>`를 확인해 보십시오:
+
+```verum
+/// Nominal discriminated unions (`type ... is A | B`) and `Maybe<T>` replacing `T | null | undefined`.
+type AuthState is Anonymous | SignedIn { user: Text, role: Text };
+
+fn describe_session(state: &AuthState) -> Text {
+    match state {
+        AuthState.Anonymous => "guest",
+        AuthState.SignedIn { user, role } => f"{user} ({role})",
+    }
+}
+
+fn lookup_header(headers: &Map<Text, Text>, key: &Text) -> Maybe<Text> {
+    match headers.get(key) {
+        Maybe.Some(v) => Maybe.Some(v.clone()),
+        Maybe.None => Maybe.None,
+    }
+}
+
+fn main() {
+    let s = AuthState.SignedIn { user: "ada", role: "admin" };
+    let mut headers: Map<Text, Text> = Map.new();
+    headers.insert("x-env", "prod");
+    let key = "x-env";
+    assert_eq(describe_session(&s), "ada (admin)");
+    assert_eq(lookup_header(&headers, &key), Maybe.Some("prod"));
+    print(f"session={describe_session(&s)}");
+}
+```
 
 ## 빠른 참조 {#quick-reference}
 

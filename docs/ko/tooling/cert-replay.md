@@ -4,7 +4,7 @@ title: SMT 인증서 검사
 description: "Verum 문서: SMT 인증서 검사 — 형식, 구조적 리플레이 파이프라인, 백엔드, JSON 스키마 및 권한 경계."
 locale: "ko"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "1a63a43a1107a7dc"
+canonicalSha256: "0fb3e89e3555fa2e"
 slug: "/ko/docs/tooling/cert-replay"
 ---
 
@@ -28,6 +28,43 @@ slug: "/ko/docs/tooling/cert-replay"
 
 Verum의 신뢰할 수 있는 네이티브 체커로 정확한 명제를 검사하는 네이티브 증명 항의
 경우에는 [네이티브 증명 리플레이](./native-proof-replay.md)를 사용하십시오.
+
+## 빠른 시작 {#quick-start}
+
+외부 리플레이 백엔드를 호출하기 전에 `verum cert-replay`가 반환하는 `StructuralOnly` 대 `Rejected` 봉투 판정을 모델링해 보십시오:
+
+```verum
+type ReplayStatus is StructuralOnly | Accepted | Rejected(Text);
+
+type CertificateEnvelope is {
+    format: Text,
+    theory: Text,
+    conclusion: Text,
+    body_hash_hex: Text,
+};
+
+fn inspect_structural(env: &CertificateEnvelope) -> ReplayStatus {
+    if env.body_hash_hex.len() != 64 {
+        return ReplayStatus.Rejected("invalid BLAKE3 hex digest length");
+    }
+    if env.conclusion.is_empty() {
+        return ReplayStatus.Rejected("empty conclusion");
+    }
+    ReplayStatus.StructuralOnly
+}
+
+fn main() {
+    let env = CertificateEnvelope {
+        format: "alethe",
+        theory: "QF_LIA",
+        conclusion: "(= (+ x 0) x)",
+        body_hash_hex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    };
+    let status = inspect_structural(&env);
+    assert(status is ReplayStatus.StructuralOnly);
+    print(f"cert-replay format={env.format} theory={env.theory} status=StructuralOnly");
+}
+```
 
 ## 하위 명령 레퍼런스 {#subcommand-reference}
 

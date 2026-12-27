@@ -4,7 +4,7 @@ title: CLI
 description: "Verum 문서: CLI."
 locale: "ko"
 canonicalId: "tooling/cli"
-canonicalSha256: "a2a21bbf5b234a24"
+canonicalSha256: "6665dbaa0b73ba60"
 slug: "/ko/docs/tooling/cli"
 ---
 
@@ -24,6 +24,24 @@ slug: "/ko/docs/tooling/cli"
 | 최적화된 네이티브 AOT 바이너리 빌드 (Tier 1) | `verum build --release` |
 | CI에서 코드 포맷 및 린트 검사 | `verum fmt --check && verum lint --deny-warnings` |
 | 시각적 Studio IDE 실행 | `verum studio` |
+
+### 실행 가능한 CLI 대상 {#runnable-cli-target}
+
+이 파일을 `src/main.vr`로 저장하거나 `verum run --interp`에 직접 전달하여 `verum check`, `verum run --interp`, `verum build`, `verum test`를 스모크 테스트하십시오:
+
+```verum
+/// Minimal runnable target for `verum check`, `verum run --interp`, `verum build`, and `verum test`.
+fn greeting(tool: &Text, tier: Int) -> Text {
+    f"{tool} ready on tier {tier}"
+}
+
+fn main() {
+    let tool = "verum";
+    let msg = greeting(&tool, 0);
+    assert_eq(msg, "verum ready on tier 0");
+    print(msg);
+}
+```
 
 ## 프로젝트 수명 주기 {#project-lifecycle}
 

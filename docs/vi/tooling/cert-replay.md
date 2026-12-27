@@ -4,7 +4,7 @@ title: Kiểm tra chứng chỉ SMT
 description: "Tài liệu Verum: Kiểm tra chứng chỉ SMT — định dạng, pipeline phát lại cấu trúc, backend, lược đồ JSON và ranh giới thẩm quyền."
 locale: "vi"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "1a63a43a1107a7dc"
+canonicalSha256: "0fb3e89e3555fa2e"
 slug: "/vi/docs/tooling/cert-replay"
 ---
 
@@ -30,6 +30,43 @@ bỏ bộ giải SMT khỏi cơ sở tính toán tin cậy.
 Đối với các hạng từ chứng minh gốc được kiểm tra đối chiếu với các phát biểu
 chính xác bởi các trình kiểm tra gốc tin cậy của Verum, hãy sử dụng
 [phát lại chứng minh gốc](./native-proof-replay.md).
+
+## Bắt đầu nhanh {#quick-start}
+
+Mô hình hóa phán quyết phong bì `StructuralOnly` so với `Rejected` do `verum cert-replay` trả về trước khi gọi các backend phát lại bên ngoài:
+
+```verum
+type ReplayStatus is StructuralOnly | Accepted | Rejected(Text);
+
+type CertificateEnvelope is {
+    format: Text,
+    theory: Text,
+    conclusion: Text,
+    body_hash_hex: Text,
+};
+
+fn inspect_structural(env: &CertificateEnvelope) -> ReplayStatus {
+    if env.body_hash_hex.len() != 64 {
+        return ReplayStatus.Rejected("invalid BLAKE3 hex digest length");
+    }
+    if env.conclusion.is_empty() {
+        return ReplayStatus.Rejected("empty conclusion");
+    }
+    ReplayStatus.StructuralOnly
+}
+
+fn main() {
+    let env = CertificateEnvelope {
+        format: "alethe",
+        theory: "QF_LIA",
+        conclusion: "(= (+ x 0) x)",
+        body_hash_hex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    };
+    let status = inspect_structural(&env);
+    assert(status is ReplayStatus.StructuralOnly);
+    print(f"cert-replay format={env.format} theory={env.theory} status=StructuralOnly");
+}
+```
 
 ## Tham chiếu lệnh con {#subcommand-reference}
 

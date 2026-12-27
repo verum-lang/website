@@ -4,13 +4,43 @@ title: LSP
 description: Language Server Protocol 3.17 — 诊断、补全、悬停、精化反例、CBGR 提示。
 locale: "zh"
 canonicalId: "tooling/lsp"
-canonicalSha256: "c3e1ab915d29a4f2"
+canonicalSha256: "0954b911e8920d91"
 slug: "/zh/docs/tooling/lsp"
 ---
 
 # 语言服务器 {#language-server}
 
 `verum lsp` 默认通过 stdin/stdout 运行 **Language Server Protocol 3.17** 服务器，同时支持 `--transport socket --port <PORT>`（监听 `127.0.0.1` 上的 TCP）与 `--transport pipe`（Unix 域套接字 `/tmp/verum-lsp.sock` 或 Windows 命名管道 `\\.\pipe\verum-lsp`）。所有主流编辑器均可连接。该服务器与 [Studio](/zh/docs/tooling/studio) 及 REPL 共用同一套索引基础设施。
+
+## 快速开始 {#quick-start}
+
+在任意启用了 LSP 的编辑器中打开这个自包含文件，即可查看精化悬停签名、CBGR 借用层级以及来自 `verum lsp` 的实时诊断信息：
+
+```verum
+/// A refined function whose signature, CBGR tier, and contract `verum lsp` surfaces on hover.
+type PositiveInt is Int{> 0};
+
+fn divide_positive(numerator: Int, divisor: PositiveInt) -> Int {
+    numerator / divisor
+}
+
+fn borrow_first(items: &List<Int>) -> Maybe<Int> {
+    if items.is_empty() {
+        Maybe.None
+    } else {
+        Maybe.Some(items[0])
+    }
+}
+
+fn main() {
+    let q = divide_positive(42, 6);
+    let data = [10, 20, 30];
+    let first = borrow_first(&data);
+    assert_eq(q, 7);
+    assert_eq(first, Maybe.Some(10));
+    print(f"lsp check ok: q={q}, first={first.unwrap()}");
+}
+```
 
 ## 60 秒验证你的 LSP 配置 {#verify-lsp-in-60-seconds}
 

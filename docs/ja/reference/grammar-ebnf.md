@@ -4,7 +4,7 @@ title: 文法 (EBNF)
 description: Verum の字句文法および構文文法の完全な仕様 — 規範的リファレンス。
 locale: "ja"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "fd7dd244a03e82ab"
+canonicalSha256: "2f0b79fcfd34ce80"
 slug: "/ja/docs/reference/grammar-ebnf"
 ---
 
@@ -16,6 +16,30 @@ slug: "/ja/docs/reference/grammar-ebnf"
 バージョン 3.0 — 形式文法仕様。
 すべてのパーサー、IDE ツール、および証明ツールは `grammar/verum.ebnf` に準拠します。
 :::
+
+## クイックスタート {#quick-start}
+
+Verum の中心的な EBNF 生成規則（`type ... is` 直和型、`match` 式、
+フォーマットリテラル `f"..."`、および `fn main()`）が 1 つのファイルで連携して動作する例を示します：
+
+```verum
+type TokenKind is Ident(Text) | Number(Int);
+
+fn format_tok(tok: &TokenKind) -> Text {
+    match tok {
+        TokenKind.Ident(name) => f"ident:{name}",
+        TokenKind.Number(n) => f"num:{n}",
+    }
+}
+
+fn main() {
+    let a = TokenKind.Ident("main");
+    let b = TokenKind.Number(42);
+    assert_eq(format_tok(&a), "ident:main");
+    assert_eq(format_tok(&b), "num:42");
+    print(f"grammar-ebnf ok: {format_tok(&a)}, {format_tok(&b)}");
+}
+```
 
 ## 読み方と表記規則 {#reading-conventions}
 

@@ -4,7 +4,7 @@ title: Beweis-REPL
 description: "Verum-Dokumentation: Beweis-REPL."
 locale: "de"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/de/docs/tooling/proof-repl"
 ---
 
@@ -17,6 +17,30 @@ Es richtet sich an drei Zielgruppen:
 - **Mathematikerinnen und Mathematiker**, die einen Beweis Schritt für Schritt in einer Skriptdatei ausarbeiten und deterministisch wiedergeben.
 - **IDE- / TUI-Integrationen** (der natürliche Produktionskonsument), die dieselbe Zustandsmaschine einbetten und als Panel darstellen.
 - **CI-Skripte**, die Beweisprotokolle als Regressionstests festschreiben.
+
+## Schnellstart {#quick-start}
+
+Ein kleines arithmetisches Lemma und eine ausführbare Prüfung, bereit zum schrittweisen Durchlaufen in `verum proof-repl`:
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## Denkmodell {#mental-model}
 

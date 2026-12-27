@@ -4,7 +4,7 @@ title: Extensão do VS Code
 description: "Verum para VS Code — realce de sintaxe, LSP, dicas embutidas (inlay hints), depurador e painel de perfil."
 locale: "pt-br"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/pt-br/docs/tooling/vscode-extension"
 ---
 
@@ -17,6 +17,30 @@ validação de refinamentos, análise CBGR, verificação respaldada por SMT) ac
 binário `verum`. A extensão fornece a superfície do editor:
 realce, snippets, comandos, dicas embutidas (inlay hints), ações de código, o
 painel de perfil e a integração de depuração.
+
+## Início rápido {#quick-start}
+
+Crie um único arquivo `.vr` no seu workspace do VS Code para confirmar realce de sintaxe, tipos ao passar o cursor, dicas embutidas (inlay hints) e depuração com `verum run` / `verum dap` de ponta a ponta:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## Instalação {#install}
 

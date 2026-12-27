@@ -4,7 +4,7 @@ title: "Từ Go"
 description: "Dành cho lập trình viên Go — ánh xạ các mẫu ngôn ngữ sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-go"
-canonicalSha256: "e5e27fb57a0c4cc2"
+canonicalSha256: "db85ac330a147445"
 slug: "/vi/docs/migrating/from-go"
 ---
 
@@ -21,6 +21,38 @@ kiểu tổng là kiểu thực thụ, lỗi là giá trị nhưng chặt chẽ 
 4. **Chữ ký lỗi & phụ thuộc tường minh:** lan truyền lỗi bằng `?` trên `Result<T, E>` và khai báo phụ thuộc thời điểm chạy qua `using [Logger, Database]` thay cho biến toàn cục ẩn.
 5. **Kiểm thử & kiểm chứng:** đặt các hàm `@test` trong `tests/*.vr` (`verum test`), và chạy `verum verify` để chứng minh các mệnh đề tinh chỉnh và hợp đồng.
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy ví dụ này để so sánh kiểu tổng (sum types), `Result<T, E>` và `match` vét cạn của Verum với kiểu trả về `(T, error)` trong Go:
+
+```verum
+/// Sum types, `Result`, and pattern matching replacing Go's `(T, error)` pairs and sentinel errors.
+type ParseErr is Empty | OutOfRange(Int);
+
+fn validate_port(port: Int) -> Result<Int, ParseErr> {
+    if port == 0 {
+        return Result.Err(ParseErr.Empty);
+    }
+    if port < 1 || port > 65535 {
+        return Result.Err(ParseErr.OutOfRange(port));
+    }
+    Result.Ok(port)
+}
+
+fn main() {
+    let ok = validate_port(8080);
+    let bad = validate_port(70000);
+    assert(bad is Result.Err(ParseErr.OutOfRange(70000)));
+    match ok {
+        Result.Ok(port) => {
+            assert_eq(port, 8080);
+            print(f"validated port={port}");
+        }
+        Result.Err(_) => panic("unexpected error"),
+    }
+}
+```
 
 ## Tra cứu nhanh {#quick-reference}
 

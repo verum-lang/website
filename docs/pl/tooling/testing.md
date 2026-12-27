@@ -4,7 +4,7 @@ title: Testowanie
 description: "Dokumentacja języka Verum: Testowanie."
 locale: "pl"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/pl/docs/tooling/testing"
 ---
 
@@ -28,6 +28,25 @@ verum test --interp           # to samo, ale w interpreterze Poziomu 0
 verum test --list             # nie uruchamiaj, wypisz tylko wykryte testy
 verum test --format junit     # wygeneruj JUnit XML dla CI
 verum bench                   # uruchom wszystkie @bench z próbkowaniem ograniczonym czasowo
+```
+
+## Szybki start {#quick-start}
+
+Sprawdź zachowanie brzegowe za pomocą wbudowanych w Verum funkcji `assert_eq` oraz `assert_ne`
+(bez przyrostka makra `!`), zanim zorganizujesz przypadki pod `@test`:
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## Wybór stylu testowania lub weryfikacji {#choosing-a-testing-style}

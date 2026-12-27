@@ -4,7 +4,7 @@ title: 属性测试
 description: "Verum 文档：属性测试。"
 locale: "zh"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dbce1505c4e012fd"
+canonicalSha256: "2f7b9043da9ce408"
 slug: "/zh/docs/tooling/property-testing"
 ---
 
@@ -20,6 +20,33 @@ Verum 原生提供一流的基于属性的测试（property-based testing）能�
 @property
 fn addition_is_commutative(x: Int, y: Int) {
     assert_eq(x + y, y + x);
+}
+```
+
+## 快速开始 {#quick-start}
+
+在将其提升为 `verum test` 下的随机化 `@property` 测试之前，先直接在 `fn main()` 中验证对合性质（`reverse(reverse(xs)) == xs`）：
+
+```verum
+fn reverse_list(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i -= 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    // Involution property: reverse(reverse(xs)) == xs
+    let xs = List.from([1, 2, 3, 4, 5]);
+    let twice = reverse_list(&reverse_list(&xs));
+    assert_eq(twice.len(), xs.len());
+    for i in 0..xs.len() {
+        assert_eq(twice[i], xs[i]);
+    }
+    print(f"property-testing ok: len={twice.len()}");
 }
 ```
 

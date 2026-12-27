@@ -4,7 +4,7 @@ title: Paquetes cog
 description: "Documentación de Verum: Paquetes cog."
 locale: "es"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/es/docs/tooling/cog-packages"
 ---
 
@@ -38,6 +38,23 @@ ejercitan escrituras concurrentes, reversión y recuperación tras un reinicio a
 El adaptador de Verum reconstruido y el flujo HTTP completo de publicación a instalación
 aún requieren validación de extremo a extremo. Véase la
 [configuración del registro y comandos de prueba](https://github.com/verum-lang/registry/blob/main/README.md).
+
+## Inicio rápido {#quick-start}
+
+Analiza e inspecciona versiones semánticas de paquetes usando `core.base.semver.SemVer`
+en correspondencia con las cadenas de versión declaradas en `Verum.toml`:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## Configurar un registro {#configure-a-registry}
 

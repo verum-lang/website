@@ -4,13 +4,44 @@ title: 証明ドラフティング
 description: "Verum ドキュメント：証明ドラフティング。"
 locale: "ja"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "6b9891f7941457c5"
+canonicalSha256: "5c97ea1bd813ebdb"
 slug: "/ja/docs/tooling/proof-drafting"
 ---
 
 # `verum proof-draft` — 摩擦ゼロの証明ドラフティング {#verum-proof-draft-zero-friction-proof-drafting}
 
 `verum proof-draft` は、Verum の**ランク付きタクティック提案エンジン**に対する IDE / REPL / CI 向けインターフェースです。定理名、フォーカスされたゴールの説明、および利用可能な補題の一覧を与えると、根拠（rationale）・スコア・カテゴリを伴った次ステップのタクティック提案をランク順に出力します。これは、未解決の証明ゴールにカーソルを合わせたときに IDE が表示するデータそのものです。
+
+## クイックスタート {#quick-start}
+
+`verum proof-draft` にそのまま渡せる未解決ゴールを備えた、有界な補題と定理を含む実行可能なファイルです。
+
+```verum
+lemma succ_strictly_greater(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + 1 > n
+{
+    proof by auto
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + n >= 0
+{
+    proof by auto
+}
+
+fn clamp_nonneg(x: Int) -> Int {
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    let v = clamp_nonneg(7);
+    assert(v + 1 > v);
+    assert(v + v >= 0);
+    print(f"proof-draft goal checked: v={v}");
+}
+```
 
 ## メンタルモデル {#mental-model}
 

@@ -4,7 +4,7 @@ title: Registri manifes cog lokal
 description: "Dokumentasi Verum: Registri manifes cog lokal."
 locale: "id"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/id/docs/tooling/cog-registry"
 ---
 
@@ -18,6 +18,23 @@ Untuk menerbitkan paket sumber ke registri jaringan dan mengelola dependensi
 proyek, gunakan [perintah paket cog](/id/docs/tooling/cog-packages).
 Katalog manifes lokal memiliki format JSON dan penyimpanannya sendiri. Alat ini tidak
 mengunggah arsip sumber, memasang dependensi, atau memverifikasi penutupan dependensi.
+
+## Mulai cepat {#quick-start}
+
+Bandingkan versi cog yang diterbitkan menggunakan urutan `core.base.semver.SemVer`
+untuk memverifikasi kompatibilitas di seluruh peningkatan minor:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## Apa yang diverifikasi perintah {#what-the-commands-verify}
 

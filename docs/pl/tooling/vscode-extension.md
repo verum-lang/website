@@ -4,7 +4,7 @@ title: Rozszerzenie VS Code
 description: "Verum dla VS Code — podświetlanie składni, LSP, podpowiedzi w treści, debugger, panel profilowania."
 locale: "pl"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/pl/docs/tooling/vscode-extension"
 ---
 
@@ -17,6 +17,30 @@ analiza CBGR, weryfikacja oparta na SMT) odbywa się w pliku binarnym `verum`.
 Rozszerzenie dostarcza warstwę edytora: podświetlanie składni, snippety,
 polecenia, podpowiedzi w treści (inlay hints), akcje kodu, panel profilowania
 oraz integrację debuggera.
+
+## Szybki start {#quick-start}
+
+Utwórz pojedynczy plik `.vr` w obszarze roboczym VS Code, aby kompleksowo potwierdzić podświetlanie składni, typy w podglądzie (hover), podpowiedzi w treści (inlay hints) oraz debugowanie za pomocą `verum run` / `verum dap`:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## Instalacja {#install}
 

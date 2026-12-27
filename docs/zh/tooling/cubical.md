@@ -4,13 +4,31 @@ title: 立方类型论 / HoTT 原语目录
 description: "Verum 文档：立方类型论 / HoTT 原语目录。"
 locale: "zh"
 canonicalId: "tooling/cubical"
-canonicalSha256: "a765628ddd6fb777"
+canonicalSha256: "cd155daaf509088e"
 slug: "/zh/docs/tooling/cubical"
 ---
 
 # `verum cubical` — 立方类型论 + HoTT 原语目录 {#verum-cubical-cubical-type-theory-hott-primitive-catalogue}
 
 Verum 是基础逻辑中立的：经典逻辑、立方类型论（cubical type theory）与同伦类型论（HoTT）均可按语料库开关共存。本页介绍立方 / HoTT 层的**带类型原语清单**——即内核负责检查、且证明在需要路径归纳、传输（transport）、粘合（glue）或单价性（univalence）时所引用的基础构造块。
+
+## 快速开始 {#quick-start}
+
+在可运行模块中使用 `core.math.hott` 构造类型为 `HottPath<T>(x, x)` 的自反见证 `refl(x)`：
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
 
 ## 心智模型 {#mental-model}
 

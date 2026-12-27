@@ -4,7 +4,7 @@ title: Inspeksi sertifikat SMT
 description: "Dokumentasi Verum: Inspeksi sertifikat SMT — format, pipeline pemutaran ulang struktural, backend, skema JSON, dan batas otoritas."
 locale: "id"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "1a63a43a1107a7dc"
+canonicalSha256: "0fb3e89e3555fa2e"
 slug: "/id/docs/tooling/cert-replay"
 ---
 
@@ -32,6 +32,43 @@ mengeluarkan pemecah SMT dari basis komputasi tepercaya.
 Untuk suku pembuktian asli yang diperiksa terhadap pernyataan persis oleh
 pemeriksa asli tepercaya milik Verum, gunakan
 [pemutaran ulang bukti asli](./native-proof-replay.md).
+
+## Mulai cepat {#quick-start}
+
+Modelkan putusan amplop `StructuralOnly` vs `Rejected` yang dikembalikan oleh `verum cert-replay` sebelum memanggil backend pemutaran ulang eksternal:
+
+```verum
+type ReplayStatus is StructuralOnly | Accepted | Rejected(Text);
+
+type CertificateEnvelope is {
+    format: Text,
+    theory: Text,
+    conclusion: Text,
+    body_hash_hex: Text,
+};
+
+fn inspect_structural(env: &CertificateEnvelope) -> ReplayStatus {
+    if env.body_hash_hex.len() != 64 {
+        return ReplayStatus.Rejected("invalid BLAKE3 hex digest length");
+    }
+    if env.conclusion.is_empty() {
+        return ReplayStatus.Rejected("empty conclusion");
+    }
+    ReplayStatus.StructuralOnly
+}
+
+fn main() {
+    let env = CertificateEnvelope {
+        format: "alethe",
+        theory: "QF_LIA",
+        conclusion: "(= (+ x 0) x)",
+        body_hash_hex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    };
+    let status = inspect_structural(&env);
+    assert(status is ReplayStatus.StructuralOnly);
+    print(f"cert-replay format={env.format} theory={env.theory} status=StructuralOnly");
+}
+```
 
 ## Referensi subperintah {#subcommand-reference}
 

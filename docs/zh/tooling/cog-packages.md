@@ -4,7 +4,7 @@ title: Cog 包
 description: "Verum 文档：Cog 包。"
 locale: "zh"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/zh/docs/tooling/cog-packages"
 ---
 
@@ -33,6 +33,22 @@ slug: "/zh/docs/tooling/cog-packages"
 PostgreSQL 级别的检查会测试并发写入、回滚以及非正常重启后的恢复。
 重建后的 Verum 适配器以及完整的 HTTP“发布到安装”工作流仍需端到端验证。
 请参阅[注册表配置与测试命令](https://github.com/verum-lang/registry/blob/main/README.md)。
+
+## 快速开始 {#quick-start}
+
+使用 `core.base.semver.SemVer` 解析并检查语义化包版本，与 `Verum.toml` 中声明的版本字符串保持一致：
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## 配置注册表 {#configure-a-registry}
 

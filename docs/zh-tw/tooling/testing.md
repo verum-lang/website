@@ -4,7 +4,7 @@ title: 測試
 description: "Verum 文件：測試。"
 locale: "zh-tw"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/zh-tw/docs/tooling/testing"
 ---
 
@@ -20,6 +20,24 @@ verum test --interp           # 相同測試，但改由 Tier-0 直譯器執行
 verum test --list             # 不執行，僅印出探索到的測試項目
 verum test --format junit     # 輸出供 CI 使用的 JUnit XML
 verum bench                   # 以時間預算取樣執行所有 @bench
+```
+
+## 快速開始 {#quick-start}
+
+在將案例整理至 `@test` 之下前，先使用 Verum 內建的 `assert_eq` 與 `assert_ne` 函式（無 `!` 巨集後綴）檢查邊界行為：
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## 選擇測試或驗證風格 {#choosing-a-testing-style}

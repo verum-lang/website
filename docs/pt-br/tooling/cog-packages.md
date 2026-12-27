@@ -4,7 +4,7 @@ title: Pacotes cog
 description: "Documentação do Verum: Pacotes cog."
 locale: "pt-br"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/pt-br/docs/tooling/cog-packages"
 ---
 
@@ -38,6 +38,23 @@ PostgreSQL exercitam escritas concorrentes, rollback e recuperação após uma r
 O adaptador Verum reconstruído e o fluxo completo de publicação até a instalação via HTTP
 ainda exigem validação de ponta a ponta. Consulte os
 [comandos de configuração e teste do registro](https://github.com/verum-lang/registry/blob/main/README.md).
+
+## Início rápido {#quick-start}
+
+Analise e inspecione versões semânticas de pacotes usando `core.base.semver.SemVer`
+correspondentes às strings de versão declaradas em `Verum.toml`:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## Configurar um registro {#configure-a-registry}
 

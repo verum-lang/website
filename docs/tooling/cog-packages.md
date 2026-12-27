@@ -35,6 +35,23 @@ The rebuilt Verum adapter and the full HTTP publication-to-installation workflow
 still require end-to-end validation. See the
 [registry configuration and test commands](https://github.com/verum-lang/registry/blob/main/README.md).
 
+## Quick Start {#quick-start}
+
+Parse and inspect semantic package versions using `core.base.semver.SemVer`
+matching the version strings declared in `Verum.toml`:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
+
 ## Configure a registry
 
 Set the registry base URL explicitly in the project's `Verum.toml`:

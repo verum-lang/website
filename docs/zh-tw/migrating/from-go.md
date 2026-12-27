@@ -4,7 +4,7 @@ title: "從 Go 遷移"
 description: "寫給 Go 開發者的指南 —— 將 Go 慣用語法對應至 Verum。"
 locale: "zh-tw"
 canonicalId: "migrating/from-go"
-canonicalSha256: "e5e27fb57a0c4cc2"
+canonicalSha256: "db85ac330a147445"
 slug: "/zh-tw/docs/migrating/from-go"
 ---
 
@@ -20,6 +20,38 @@ Verum 在型別系統的維度上走得更遠（泛型是一等公民、和型�
 4. **明確的錯誤與相依性簽章：** 在 `Result<T, E>` 上使用 `?` 傳播錯誤，並透過 `using [Logger, Database]` 宣告執行期相依性，而非依賴隱藏的全域狀態。
 5. **測試與驗證：** 將 `@test` 函式置於 `tests/*.vr`（執行 `verum test`），並執行 `verum verify` 來證明精化型別與契約子句。
 :::
+
+## 快速入門 {#quick-start}
+
+執行此範例，比較 Verum 的和型別、`Result<T, E>` 與窮盡式 `match`，以及 Go 的 `(T, error)` 回傳值寫法：
+
+```verum
+/// Sum types, `Result`, and pattern matching replacing Go's `(T, error)` pairs and sentinel errors.
+type ParseErr is Empty | OutOfRange(Int);
+
+fn validate_port(port: Int) -> Result<Int, ParseErr> {
+    if port == 0 {
+        return Result.Err(ParseErr.Empty);
+    }
+    if port < 1 || port > 65535 {
+        return Result.Err(ParseErr.OutOfRange(port));
+    }
+    Result.Ok(port)
+}
+
+fn main() {
+    let ok = validate_port(8080);
+    let bad = validate_port(70000);
+    assert(bad is Result.Err(ParseErr.OutOfRange(70000)));
+    match ok {
+        Result.Ok(port) => {
+            assert_eq(port, 8080);
+            print(f"validated port={port}");
+        }
+        Result.Err(_) => panic("unexpected error"),
+    }
+}
+```
 
 ## 快速參考 {#quick-reference}
 

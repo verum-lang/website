@@ -4,7 +4,7 @@ title: З Rust
 description: Поконцептуальне зіставлення для розробників на Rust, які переходять на Verum.
 locale: "uk"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1570cb93ad9a78ac"
+canonicalSha256: "084cb591e405f3c5"
 slug: "/uk/docs/migrating/from-rust"
 ---
 
@@ -21,6 +21,39 @@ slug: "/uk/docs/migrating/from-rust"
 4. **Шляхи використовують `.`, а не `::`:** пишіть `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (ніколи не використовуйте `::` у вихідному коді Verum).
 5. **Контракти не спрацьовують під `verum check`:** `verum check` виконує лише перевірку типів; запускайте `verum verify`, щоб викликати SMT-розв’язувач для `requires`/`ensures`/уточнень.
 :::
+
+## Швидкий старт {#quick-start}
+
+Запустіть цей стислий приклад, щоб відчути прямі відповідники Verum для `struct`, `impl`, `Vec`, `String` та `Option` із Rust:
+
+```verum
+/// Idiomatic Verum side-by-side with Rust habits: `type ... is`, `List`, `Text`, `Maybe`, `implement`.
+type Metric is {
+    name: Text,
+    samples: List<Int>,
+};
+
+implement Metric {
+    fn total(&self) -> Int {
+        let mut acc = 0;
+        for v in &self.samples {
+            acc = acc + *v;
+        }
+        acc
+    }
+
+    fn first(&self) -> Maybe<Int> {
+        if self.samples.is_empty() { Maybe.None } else { Maybe.Some(self.samples[0]) }
+    }
+}
+
+fn main() {
+    let m = Metric { name: "latency_ms", samples: [12, 18, 15] };
+    assert_eq(m.total(), 45);
+    assert_eq(m.first(), Maybe.Some(12));
+    print(f"{m.name}: total={m.total()}");
+}
+```
 
 ## Швидкий довідник {#quick-reference}
 

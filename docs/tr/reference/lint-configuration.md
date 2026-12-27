@@ -4,7 +4,7 @@ title: Lint yapılandırması
 description: "Verum belgeleri: Lint yapılandırması."
 locale: "tr"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "574fc8375c19eaf0"
+canonicalSha256: "4485597efed66d56"
 slug: "/tr/docs/reference/lint-configuration"
 ---
 
@@ -61,6 +61,27 @@ exempt-types         = ["UserId", "Hash"]
 ```
 
 Hepsi bu kadar. Kalan bölümler kullanılabilir her ayarı göstermektedir.
+
+### Çalıştırılabilir lint-temiz örnek {#runnable-lint-clean-example}
+
+İyileştirilmiş türlerin, ödünç alınan parametrelerin ve açık doğrulamaların `recommended` ve `strict` önayarlarını sorunsuz geçtiğini doğrulamak için aşağıdaki dosyayı kaydedin ve `verum run` ile birlikte `verum lint` komutunu çalıştırın:
+
+```verum
+/// Clean refined code that passes the `recommended` and `strict` `[lint]` profiles
+/// without redundant refinements, unused bindings, or unchecked borrows.
+type NonEmptyPort is Int{>= 1 && <= 65535};
+
+fn format_bind(host: &Text, port: NonEmptyPort) -> Text {
+    f"{host}:{port}"
+}
+
+fn main() {
+    let host = "127.0.0.1";
+    let endpoint = format_bind(&host, 8080);
+    assert_eq(endpoint, "127.0.0.1:8080");
+    print(f"lint-clean endpoint: {endpoint}");
+}
+```
 
 ## Üst düzey `[lint]` {#top-level-lint}
 

@@ -4,7 +4,7 @@ title: キュビカル型理論 / HoTT カタログ
 description: "Verum ドキュメント：キュビカル型理論 / HoTT カタログ。"
 locale: "ja"
 canonicalId: "tooling/cubical"
-canonicalSha256: "a765628ddd6fb777"
+canonicalSha256: "cd155daaf509088e"
 slug: "/ja/docs/tooling/cubical"
 ---
 
@@ -14,6 +14,25 @@ Verum は基礎論に関して中立です。古典論理、キュビカル型�
 コーパスごとのトグル設定のもとで共存します。このページでは、キュビカル／HoTT レイヤー向けの
 **型付きプリミティブ一覧**を取り上げます。これらはカーネルが検査する基本構成要素であり、パス帰納法、
 輸送（transport）、貼り合わせ（glue）、あるいは一価性（univalence）を必要とするときに証明から参照されます。
+
+## クイックスタート {#quick-start}
+
+実行可能なモジュール内で、`core.math.hott` から `HottPath<T>(x, x)` 型の
+反射律の証拠項 `refl(x)` を構築します：
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
 
 ## メンタルモデル {#mental-model}
 

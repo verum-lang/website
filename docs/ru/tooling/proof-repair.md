@@ -4,7 +4,7 @@ title: "Исправление доказательств"
 description: "Документация Verum: исправление доказательств."
 locale: "ru"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/ru/docs/tooling/proof-repair"
 ---
 
@@ -13,6 +13,27 @@ slug: "/ru/docs/tooling/proof-repair"
 Когда ядро доказательств отклоняет терм или средство проверки типов не может разрешить обязательство, нижележащим инструментам (IDE / REPL / CLI) требуется не просто сообщение об ошибке — им нужны **практические предложения по исправлению**, ранжированные по вероятности, с подсказками по связанным теоремам, прямыми ссылками на документацию и структурированными полями, подходящими для code-actions в IDE.
 
 `verum proof-repair` — это CLI-интерфейс этого движка.
+
+## Быстрый старт {#quick-start}
+
+Верифицированная функция, демонстрирующая усиленное предусловие, которое предлагает `verum proof-repair`, когда контракт вычитания не проходит верификацию:
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## Ментальная модель {#mental-model}
 

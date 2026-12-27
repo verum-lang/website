@@ -4,7 +4,7 @@ title: Ekstensi VS Code
 description: Verum untuk VS Code — penyorotan sintaks, LSP, inlay hint, debugger, dasbor profil.
 locale: "id"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/id/docs/tooling/vscode-extension"
 ---
 
@@ -17,6 +17,30 @@ penyempurnaan, analisis CBGR — referensi generasional berbasis kapabilitas, ve
 biner `verum`. Ekstensi menyediakan permukaan editor:
 penyorotan, cuplikan kode (snippet), perintah, inlay hint, tindakan kode,
 dasbor profil, dan integrasi debug.
+
+## Mulai cepat {#quick-start}
+
+Buat satu berkas `.vr` di ruang kerja VS Code Anda untuk memastikan penyorotan, tipe hover, inlay hint, dan debugging `verum run` / `verum dap` berjalan ujung ke ujung:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## Instalasi {#install}
 

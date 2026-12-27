@@ -4,7 +4,7 @@ title: "Assistance à la rédaction de preuves"
 description: "Documentation Verum : Assistance à la rédaction de preuves."
 locale: "fr"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "6b9891f7941457c5"
+canonicalSha256: "5c97ea1bd813ebdb"
 slug: "/fr/docs/tooling/proof-drafting"
 ---
 
@@ -16,6 +16,37 @@ théorème, d’une description du but ciblé et d’une liste de lemmes
 disponibles, il émet des suggestions classées pour l’étape suivante, avec
 justifications, scores et catégories — les données exactes que votre IDE
 affiche lorsque vous survolez un but de preuve ouvert.
+
+## Démarrage rapide {#quick-start}
+
+Un fichier exécutable contenant un lemme borné et un théorème dont les buts ouverts peuvent être transmis directement à `verum proof-draft` :
+
+```verum
+lemma succ_strictly_greater(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + 1 > n
+{
+    proof by auto
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + n >= 0
+{
+    proof by auto
+}
+
+fn clamp_nonneg(x: Int) -> Int {
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    let v = clamp_nonneg(7);
+    assert(v + 1 > v);
+    assert(v + v >= 0);
+    print(f"proof-draft goal checked: v={v}");
+}
+```
 
 ## Modèle mental {#mental-model}
 

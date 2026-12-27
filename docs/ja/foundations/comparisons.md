@@ -4,13 +4,44 @@ title: 他言語との比較
 description: "Rust、OCaml、Swift、Idris、Dafny、F* に対する Verum の位置づけ。"
 locale: "ja"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "a9bf16962eae2af8"
+canonicalSha256: "eee2e59237530fc8"
 slug: "/ja/docs/foundations/comparisons"
 ---
 
 # Verum の比較 {#how-verum-compares}
 
 Verum がアイデアを借りてきた言語、そして Verum が最もユーザーを引きつける可能性が高い言語に対する位置づけです。この評価は率直であり、特定のタスクにおいて競合言語の方が適切な選択である場合は、このページでその旨を明記しています。
+
+## クイックスタート {#quick-start}
+
+Verum ならではの組み合わせ — 意味的な型、篩型制約、および明示的な `using [...]` による依存性注入 — を 1 つの短いプログラムで試してみましょう。
+
+```verum
+/// Verum's distinct combination in one compact program: semantic types, refinement, and explicit context DI.
+context Ticker {
+    fn now_ms(&self) -> Int;
+}
+
+type FixedTicker is { ms: Int };
+
+implement FixedTicker {
+    fn now_ms(&self) -> Int { self.ms }
+}
+
+type PositiveBudget is Int{> 0};
+
+fn remaining_ms(deadline: Int, budget: PositiveBudget) -> Int using [Ticker] {
+    let elapsed = Ticker.now_ms();
+    if deadline > elapsed { deadline - elapsed } else { budget }
+}
+
+fn main() {
+    provide Ticker = FixedTicker { ms: 100 };
+    let rem = remaining_ms(250, 50);
+    assert_eq(rem, 150);
+    print(f"remaining_ms={rem}");
+}
+```
 
 ## クイックセレクター：ワークロード別言語選択 {#which-language-for-which-workload}
 

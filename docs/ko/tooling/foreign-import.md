@@ -4,7 +4,7 @@ title: 외부 시스템 가져오기
 description: "Verum 문서: 외부 시스템 가져오기."
 locale: "ko"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/ko/docs/tooling/foreign-import"
 ---
 
@@ -22,6 +22,29 @@ slug: "/ko/docs/tooling/foreign-import"
 취급합니다. 어느 쪽이든 **인용 체인은 보존**되며,
 `verum audit --framework-axioms`는 코퍼스 내에서 외부 시스템 출처가 부여된
 모든 선언을 표면화합니다.
+
+## 빠른 시작 {#quick-start}
+
+고정 너비 부호 없는 필드(`UInt32`)를 가진 C-ABI 호환 `@repr(C)` 헤더 구조체를
+정의하고 Verum에서 직접 레이아웃 값을 검증하세요:
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## 사고 모델 {#mental-model}
 

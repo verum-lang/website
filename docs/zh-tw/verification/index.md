@@ -5,7 +5,7 @@ slug: "/zh-tw/docs/category/verification"
 description: "Verum 文件：驗證。"
 locale: "zh-tw"
 canonicalId: "verification/index"
-canonicalSha256: "a9c7e34f83028011"
+canonicalSha256: "2765276722ad24da"
 ---
 
 # Verum 中的驗證 {#verification-in-verum}
@@ -19,6 +19,35 @@ Verum 將可執行程式、合約與明確證明連結在一起。驗證介面�
 :::
 
 ---
+
+## 快速開始 {#quick-start}
+
+執行單一 Verum 模組，將精化型別、函式合約、由 Z3 消解的定理與可執行的 `main` 結合在一起：
+
+```verum
+/// Executable code, refinement type, contract, and linear arithmetic theorem in one module.
+type NonNegInt is Int{>= 0};
+
+fn apply_discount(price: NonNegInt, discount: NonNegInt) -> Int
+    requires discount <= price
+    ensures result >= 0 && result <= price
+{
+    price - discount
+}
+
+theorem discount_preserves_bounds(price: Int, discount: Int)
+    requires price >= 0 && discount >= 0 && discount <= price
+    ensures price - discount >= 0 && price - discount <= price
+{
+    proof by auto
+}
+
+fn main() {
+    let final_price = apply_discount(200, 30);
+    assert_eq(final_price, 170);
+    print(f"verified discount: 200 - 30 = {final_price}");
+}
+```
 
 ## 1. 核心論點 {#1-the-core-thesis}
 

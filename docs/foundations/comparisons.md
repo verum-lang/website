@@ -11,6 +11,37 @@ whose users Verum is most likely to attract. Positions are honest:
 when a competing language is the right choice for a task, this page
 says so.
 
+## Quick start {#quick-start}
+
+See Verum's distinctive combination — semantic types, refinement constraints, and explicit `using [...]` dependency injection — running in one short program:
+
+```verum
+/// Verum's distinct combination in one compact program: semantic types, refinement, and explicit context DI.
+context Ticker {
+    fn now_ms(&self) -> Int;
+}
+
+type FixedTicker is { ms: Int };
+
+implement FixedTicker {
+    fn now_ms(&self) -> Int { self.ms }
+}
+
+type PositiveBudget is Int{> 0};
+
+fn remaining_ms(deadline: Int, budget: PositiveBudget) -> Int using [Ticker] {
+    let elapsed = Ticker.now_ms();
+    if deadline > elapsed { deadline - elapsed } else { budget }
+}
+
+fn main() {
+    provide Ticker = FixedTicker { ms: 100 };
+    let rem = remaining_ms(250, 50);
+    assert_eq(rem, 150);
+    print(f"remaining_ms={rem}");
+}
+```
+
 ## Quick selector: which language for which workload {#which-language-for-which-workload}
 
 | Workload | Strongest fit | Why |

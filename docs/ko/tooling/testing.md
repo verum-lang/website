@@ -4,7 +4,7 @@ title: 테스트
 description: "Verum 문서: 테스트."
 locale: "ko"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/ko/docs/tooling/testing"
 ---
 
@@ -26,6 +26,25 @@ verum test --interp           # same, but through the Tier-0 interpreter
 verum test --list             # don't run, just print what was discovered
 verum test --format junit     # emit JUnit XML for CI
 verum bench                   # run every @bench with time-budget sampling
+```
+
+## 빠른 시작 {#quick-start}
+
+테스트 케이스를 `@test`로 구성하기 전에 Verum의 내장 `assert_eq` 및
+`assert_ne` 함수(`!` 매크로 접미사 없음)로 경계 동작을 확인하세요:
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## 테스트 또는 검증 방식 선택하기 {#choosing-a-testing-style}

@@ -4,7 +4,7 @@ title: Importação de sistemas externos
 description: "Documentação do Verum: Importação de sistemas externos."
 locale: "pt-br"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/pt-br/docs/tooling/foreign-import"
 ---
 
@@ -23,6 +23,29 @@ declaração admitida e trata o sistema externo como a fronteira de
 confiança. De qualquer forma, a **cadeia de citação é preservada**:
 `verum audit --framework-axioms` expõe toda declaração atribuída a
 fontes externas no corpus.
+
+## Início rápido {#quick-start}
+
+Defina uma estrutura de cabeçalho `@repr(C)` compatível com a ABI de C com campos
+sem sinal de largura fixa (`UInt32`) e valide os valores de seu layout diretamente em Verum:
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## Modelo mental {#mental-model}
 

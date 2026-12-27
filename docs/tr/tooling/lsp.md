@@ -4,7 +4,7 @@ title: LSP
 description: "Dil Sunucusu Protokolü 3.17 — tanılamalar, tamamlama, üzerine gelme (hover), iyileştirme karşı örnekleri, CBGR ipuçları."
 locale: "tr"
 canonicalId: "tooling/lsp"
-canonicalSha256: "c3e1ab915d29a4f2"
+canonicalSha256: "0954b911e8920d91"
 slug: "/tr/docs/tooling/lsp"
 ---
 
@@ -17,6 +17,36 @@ Protokolü 3.17** (Language Server Protocol 3.17) sunucusu çalıştırır; ayr�
 adlandırılmış borusu `\\.\pipe\verum-lsp`) seçeneklerini de destekler. Her
 büyük düzenleyici bağlanabilir. Sunucu, dizinleme altyapısını
 [Studio](/tr/docs/tooling/studio) ve REPL ile paylaşır.
+
+## Hızlı başlangıç {#quick-start}
+
+İyileştirme üzerine gelme (hover) imzalarını, CBGR ödünç alma katmanlarını ve `verum lsp` üzerinden gelen canlı tanılamaları incelemek için bu bağımsız dosyayı LSP destekli herhangi bir düzenleyicide açın:
+
+```verum
+/// A refined function whose signature, CBGR tier, and contract `verum lsp` surfaces on hover.
+type PositiveInt is Int{> 0};
+
+fn divide_positive(numerator: Int, divisor: PositiveInt) -> Int {
+    numerator / divisor
+}
+
+fn borrow_first(items: &List<Int>) -> Maybe<Int> {
+    if items.is_empty() {
+        Maybe.None
+    } else {
+        Maybe.Some(items[0])
+    }
+}
+
+fn main() {
+    let q = divide_positive(42, 6);
+    let data = [10, 20, 30];
+    let first = borrow_first(&data);
+    assert_eq(q, 7);
+    assert_eq(first, Maybe.Some(10));
+    print(f"lsp check ok: q={q}, first={first.unwrap()}");
+}
+```
 
 ## LSP kurulumunuzu 60 saniyede doğrulayın {#verify-lsp-in-60-seconds}
 

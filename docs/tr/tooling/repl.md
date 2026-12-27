@@ -4,7 +4,7 @@ title: REPL
 description: "Tam tür denetleyicisi, standart kütüphane, betik önyüklemesi ve VBC (Verum bayt kodu) yorumlayıcısı ile desteklenen etkileşimli Verum terminal oturumu."
 locale: "tr"
 canonicalId: "tooling/repl"
-canonicalSha256: "ee0fbedc8fa10176"
+canonicalSha256: "703157d07efc84f1"
 slug: "/tr/docs/tooling/repl"
 ---
 
@@ -16,6 +16,30 @@ yorumlayıcısı tarafından desteklenen etkileşimli bir terminal
 oturumu sağlar. Proje gezintisi, düzenleyici tanıları ve kayıtlı
 sonuçlar içeren grafiksel bir çalışma alanı istediğinizde
 [Studio](/tr/docs/tooling/studio) kullanın.
+
+## Hızlı başlangıç {#quick-start}
+
+Etkileşimli ifadeleri değerlendirmek için bu tek başına işlevi bir dosyada
+çalıştırın ya da `fib` işlevini doğrudan `verum repl` içine yapıştırın:
+
+```verum
+fn fib(n: Int) -> Int {
+    let mut a = 0;
+    let mut b = 1;
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+
+fn main() {
+    assert_eq(fib(0), 0);
+    assert_eq(fib(10), 55);
+    print(f"repl ok: fib(10)={fib(10)}");
+}
+```
 
 ## Başlatma {#launching}
 

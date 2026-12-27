@@ -4,7 +4,7 @@ title: Nhập từ hệ thống ngoại lai
 description: "Tài liệu Verum: Nhập từ hệ thống ngoại lai."
 locale: "vi"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/vi/docs/tooling/foreign-import"
 ---
 
@@ -23,6 +23,30 @@ khai báo ở trạng thái được chấp nhận và coi hệ thống ngoại 
 tin cậy. Dù bằng cách nào, **chuỗi trích dẫn vẫn được bảo toàn**:
 `verum audit --framework-axioms` liệt kê mọi khai báo có nguồn gốc ngoại lai
 trong kho ngữ liệu (corpus).
+
+## Bắt đầu nhanh {#quick-start}
+
+Định nghĩa một cấu trúc tiêu đề `@repr(C)` tương thích C-ABI với các trường
+không dấu có độ rộng cố định (`UInt32`) và xác thực các giá trị bố cục của nó
+trực tiếp trong Verum:
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## Mô hình tư duy {#mental-model}
 

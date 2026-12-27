@@ -4,7 +4,7 @@ title: 큐비컬 / HoTT 카탈로그
 description: "Verum 문서: 큐비컬 / HoTT 카탈로그."
 locale: "ko"
 canonicalId: "tooling/cubical"
-canonicalSha256: "a765628ddd6fb777"
+canonicalSha256: "cd155daaf509088e"
 slug: "/ko/docs/tooling/cubical"
 ---
 
@@ -15,6 +15,25 @@ Verum은 기반 논리에 중립적입니다. 고전 논리, 큐비컬 타입 �
 큐비컬 / HoTT 계층을 위한 **타입 지정 프리미티브 인벤토리** — 즉 경로 귀납,
 수송(transport), 접착(glue) 또는 단일가성(univalence)이 필요할 때 커널이
 검사하고 증명이 인용하는 구성 블록들을 다룹니다.
+
+## 빠른 시작 {#quick-start}
+
+실행 가능한 모듈에서 `core.math.hott`의 `HottPath<T>(x, x)` 타입을 가지는
+반사성 증거 `refl(x)`를 구성하세요:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
 
 ## 개념 모델 {#mental-model}
 

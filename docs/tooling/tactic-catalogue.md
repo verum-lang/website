@@ -29,6 +29,27 @@ If you've never written a proof, start here.
 
 ---
 
+## Quick Start {#quick-start}
+
+Discharge two algebraic identity theorems with `proof by auto` in the same
+module as a runnable `fn main()`:
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
+
 ## What is a tactic?
 
 A **theorem** is a claim: "for every integer `x`, if `x > 0` then

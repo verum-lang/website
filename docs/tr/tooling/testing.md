@@ -4,7 +4,7 @@ title: Test Etme
 description: "Verum belgeleri: Test Etme."
 locale: "tr"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/tr/docs/tooling/testing"
 ---
 
@@ -28,6 +28,25 @@ verum test --interp           # aynısı, ancak Katman 0 yorumlayıcısı üzeri
 verum test --list             # çalıştırma, yalnızca keşfedilenleri yazdır
 verum test --format junit     # CI için JUnit XML çıktısı üret
 verum bench                   # tüm @bench ögelerini zaman bütçeli örnekleme ile çalıştır
+```
+
+## Hızlı başlangıç {#quick-start}
+
+Durumları `@test` altında düzenlemeden önce Verum'un yerleşik `assert_eq` ve
+`assert_ne` işlevleriyle (`!` makro soneki olmadan) sınır davranışını denetleyin:
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## Test veya doğrulama stili seçimi {#choosing-a-testing-style}

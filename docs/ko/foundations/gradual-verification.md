@@ -4,7 +4,7 @@ title: 점진적 검증
 description: "런타임 단언문부터 교차 검증된 증명 인증서 및 일관성 검사까지 이어지는 13가지 전략 사다리를 설명합니다."
 locale: "ko"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "a4dab0a845208391"
+canonicalSha256: "7693f9452c43b29f"
 slug: "/ko/docs/foundations/gradual-verification"
 ---
 
@@ -13,6 +13,34 @@ slug: "/ko/docs/foundations/gradual-verification"
 Verum에서 검증은 단일 모드가 아니라 **스펙트럼**입니다. 하나의 프로그램 안에서도 대개 13가지 전략이 함께 쓰입니다. 프로토타입에는 `runtime`을, 비즈니스 로직에는 `formal`을, 틀리면 로켓이 추락하는 단 한 페이지의 코드에는 `certified`를 적용합니다.
 
 이 문서는 이 사다리의 구조, 의미론, 비용, 그리고 언제 다음 단계로 올라가야 하는지를 설명합니다.
+
+## 빠른 시작 {#quick-start}
+
+정제 타입, 검사되는 함수 사후 조건, SMT로 해소되는 정리를 하나의 실행 가능한 모듈에서 함께 사용해 보십시오:
+
+```verum
+/// Gradual verification: combine ordinary runtime checks with an SMT-discharged contract in one file.
+type BoundedIndex is Int{>= 0 && < 1024};
+
+fn next_slot(idx: BoundedIndex) -> Int
+    ensures result >= 1 && result <= 1024
+{
+    idx + 1
+}
+
+theorem slot_stays_positive(idx: Int)
+    requires idx >= 0 && idx < 1024
+    ensures idx + 1 >= 1 && idx + 1 <= 1024
+{
+    proof by auto
+}
+
+fn main() {
+    let n = next_slot(9);
+    assert_eq(n, 10);
+    print(f"gradual verification ok: next_slot(9) = {n}");
+}
+```
 
 ## 원칙: 백엔드가 아닌 의도 {#principle-intent-not-backend}
 

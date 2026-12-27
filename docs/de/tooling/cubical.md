@@ -4,7 +4,7 @@ title: "Cubical- / HoTT-Katalog"
 description: "Verum-Dokumentation: Cubical- / HoTT-Katalog."
 locale: "de"
 canonicalId: "tooling/cubical"
-canonicalSha256: "a765628ddd6fb777"
+canonicalSha256: "cd155daaf509088e"
 slug: "/de/docs/tooling/cubical"
 ---
 
@@ -15,6 +15,25 @@ HoTT koexistieren allesamt unter korpusspezifischen Schaltern. Diese Seite behan
 das **typisierte Primitiv-Inventar** für die Cubical- / HoTT-Schicht —
 die Bausteine, die der Kernel prüft und die Beweise zitieren,
 wenn sie Pfadinduktion, Transport, Glue oder Univalenz benötigen.
+
+## Schnellstart {#quick-start}
+
+Konstruieren Sie einen Reflexivitätszeugen `refl(x)` vom Typ `HottPath<T>(x, x)` aus
+`core.math.hott` in einem ausführbaren Modul:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
 
 ## Mentales Modell {#mental-model}
 

@@ -4,7 +4,7 @@ title: LLM 策略協定
 description: "Verum 文件：LLM 策略協定。"
 locale: "zh-tw"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "68942a2bfccb69ee"
+canonicalSha256: "a0f791f7cf0f8395"
 slug: "/zh-tw/docs/tooling/llm-tactic"
 ---
 
@@ -17,6 +17,30 @@ Verum 是第一個在**建構上即保證（by construction）**LLM 輔助正確
 
 LLM 永遠無法繞過核心。這正是通用化後的 LCF 原則：無論誰／什麼提出了項（term），
 每一個項都必須經由核心檢查。
+
+## 快速入門 {#quick-start}
+
+一個已驗證的算術目標，其證明紀錄可透過 `verum llm-tactic` 進行提議、稽核與重播：
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

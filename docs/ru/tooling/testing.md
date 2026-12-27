@@ -4,7 +4,7 @@ title: "Тестирование"
 description: "Документация Verum: тестирование."
 locale: "ru"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/ru/docs/tooling/testing"
 ---
 
@@ -20,6 +20,26 @@ verum test --interp           # то же самое, но через интер
 verum test --list             # не запускать, просто вывести обнаруженные тесты
 verum test --format junit     # вывести JUnit XML для CI
 verum bench                   # запустить все @bench с семплированием по бюджету времени
+```
+
+## Быстрый старт {#quick-start}
+
+Проверьте граничное поведение с помощью встроенных функций Verum `assert_eq` и
+`assert_ne` (без макросуффикса `!`), прежде чем организовывать тестовые случаи
+под `@test`:
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## Выбор стиля тестирования или верификации {#choosing-a-testing-style}

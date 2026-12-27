@@ -4,7 +4,7 @@ title: Tiện ích mở rộng VS Code
 description: "Verum cho VS Code — tô sáng cú pháp, LSP, gợi ý nội dòng, trình gỡ lỗi, bảng điều khiển hồ sơ hiệu năng."
 locale: "vi"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/vi/docs/tooling/vscode-extension"
 ---
 
@@ -17,6 +17,30 @@ tích CBGR, kiểm chứng hậu thuẫn bởi SMT) đều diễn ra trong tệp
 `verum`. Tiện ích mở rộng cung cấp bề mặt trình soạn thảo: tô sáng cú pháp,
 đoạn mã mẫu (snippet), lệnh, gợi ý nội dòng, hành động mã, bảng điều khiển hồ
 sơ hiệu năng và tích hợp gỡ lỗi.
+
+## Bắt đầu nhanh {#quick-start}
+
+Tạo một tệp `.vr` duy nhất trong workspace VS Code của bạn để xác nhận tô sáng cú pháp, kiểu khi di chuột, gợi ý nội dòng và gỡ lỗi `verum run` / `verum dap` xuyên suốt từ đầu đến cuối:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## Cài đặt {#install}
 

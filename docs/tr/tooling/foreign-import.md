@@ -4,7 +4,7 @@ title: Dış sistem içe aktarımı
 description: "Verum dokümantasyonu: Dış sistem içe aktarımı."
 locale: "tr"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/tr/docs/tooling/foreign-import"
 ---
 
@@ -22,6 +22,29 @@ bir Verum kanıtı koyarsınız — ya da bildirimi kabul edilmiş olarak bırak
 dış sistemi güven sınırı olarak ele alırsınız. Her iki durumda da
 **atıf zinciri korunur**: `verum audit --framework-axioms` derlemdeki
 her dış atıflı bildirimi ortaya çıkarır.
+
+## Hızlı başlangıç {#quick-start}
+
+Sabit genişlikli işaretsiz alanlara (`UInt32`) sahip C-ABI uyumlu bir `@repr(C)`
+başlık yapısı tanımlayın ve yerleşim değerlerini doğrudan Verum içinde doğrulayın:
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## Zihinsel model {#mental-model}
 

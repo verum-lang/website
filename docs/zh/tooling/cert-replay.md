@@ -4,7 +4,7 @@ title: SMT 证书检查
 description: "Verum 文档：SMT 证书检查 —— 格式、结构化回放流水线、后端、JSON 模式与权威边界。"
 locale: "zh"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "1a63a43a1107a7dc"
+canonicalSha256: "0fb3e89e3555fa2e"
 slug: "/zh/docs/tooling/cert-replay"
 ---
 
@@ -17,6 +17,43 @@ slug: "/zh/docs/tooling/cert-replay"
 一份证书完全可能包含一个错误的结论以及一个刚刚重新计算出来且完全匹配的 BLAKE3 哈希。同样地，识别出规则名 `refl` 也并不意味着该步骤结论中的两个项必然相等。完整性检查和规则名覆盖率固然是有用的诊断信息，可用于捕获损坏或格式错误的求解器输出，但二者都无法将 SMT 求解器移出可信计算基。
 
 对于由 Verum 可信原生检查器对照精确陈述进行校验的原生证明项，请使用[原生证明回放](./native-proof-replay.md)。
+
+## 快速开始 {#quick-start}
+
+在调用外部回放后端之前，对 `verum cert-replay` 返回的 `StructuralOnly` 与 `Rejected` 信封裁决结果进行建模：
+
+```verum
+type ReplayStatus is StructuralOnly | Accepted | Rejected(Text);
+
+type CertificateEnvelope is {
+    format: Text,
+    theory: Text,
+    conclusion: Text,
+    body_hash_hex: Text,
+};
+
+fn inspect_structural(env: &CertificateEnvelope) -> ReplayStatus {
+    if env.body_hash_hex.len() != 64 {
+        return ReplayStatus.Rejected("invalid BLAKE3 hex digest length");
+    }
+    if env.conclusion.is_empty() {
+        return ReplayStatus.Rejected("empty conclusion");
+    }
+    ReplayStatus.StructuralOnly
+}
+
+fn main() {
+    let env = CertificateEnvelope {
+        format: "alethe",
+        theory: "QF_LIA",
+        conclusion: "(= (+ x 0) x)",
+        body_hash_hex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    };
+    let status = inspect_structural(&env);
+    assert(status is ReplayStatus.StructuralOnly);
+    print(f"cert-replay format={env.format} theory={env.theory} status=StructuralOnly");
+}
+```
 
 ## 子命令参考 {#subcommand-reference}
 

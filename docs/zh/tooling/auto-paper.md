@@ -4,13 +4,42 @@ title: 自动论文生成器
 description: "Verum 文档：自动论文生成器。"
 locale: "zh"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "f701dc7fbabbc1d5"
+canonicalSha256: "f516c0e3439fd1b5"
 slug: "/zh/docs/tooling/auto-paper"
 ---
 
 # `verum doc-render` — 自动论文文档生成器 {#verum-doc-render-auto-paper-documentation-generator}
 
 Verum 语料库同时充当形式化证明与论文草稿。**`verum doc-render` 让 `.vr` 语料库成为唯一的事实来源**：它会遍历项目中的每一条 `theorem`、`lemma`、`corollary` 和 `axiom` 声明（使用 `--public` 时仅包含 `public` 声明），将每个条目投影为带类型的 `DocItem`，并直接从 `.vr` 文件生成 Markdown、LaTeX 或 HTML。
+
+## 快速开始 {#quick-start}
+
+这是一个包含自包含定理与可执行辅助函数的 `.vr` 文件，`verum doc-render` 可将其直接投影为 LaTeX、Markdown、HTML 或引用图：
+
+```verum
+/// Additivity of nonnegative sums — a theorem declaration projected by `verum doc-render`.
+theorem add_zero_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn sum_range(limit: Int) -> Int {
+    let mut acc = 0;
+    let mut i = 1;
+    while i <= limit {
+        acc = acc + i;
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let total = sum_range(5);
+    assert_eq(total, 15);
+    print(f"auto-paper corpus item verified: sum(1..=5) = {total}");
+}
+```
 
 ## 生成内容 {#what-you-get}
 

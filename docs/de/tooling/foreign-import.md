@@ -4,7 +4,7 @@ title: Import aus Fremdsystemen
 description: "Verum-Dokumentation: Import aus Fremdsystemen."
 locale: "de"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/de/docs/tooling/foreign-import"
 ---
 
@@ -22,6 +22,29 @@ durch einen Verum-Beweis — oder belassen die Deklaration als zugelassen
 (admitted) und behandeln das Fremdsystem als Vertrauensgrenze. In beiden Fällen
 bleibt die **Zitationskette erhalten**: `verum audit --framework-axioms` weist
 jede fremdattributierte Deklaration im Korpus aus.
+
+## Schnellstart {#quick-start}
+
+Definieren Sie eine C-ABI-kompatible `@repr(C)`-Header-Struktur mit vorzeichenlosen
+Feldern fester Breite (`UInt32`) und validieren Sie deren Layout-Werte direkt in Verum:
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## Mentales Modell {#mental-model}
 

@@ -4,7 +4,7 @@ title: REPL dowodowy
 description: "Dokumentacja Verum: REPL dowodowy."
 locale: "pl"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/pl/docs/tooling/proof-repl"
 ---
 
@@ -24,6 +24,30 @@ Został zaprojektowany z myślą o trzech grupach odbiorców:
   które osadzają tę samą maszynę stanów i udostępniają ją jako panel.
 - **Skryptach CI**, które utrwalają transkrypty dowodów jako testy
   regresyjne.
+
+## Szybki start {#quick-start}
+
+Mały lemat arytmetyczny i wykonywalne sprawdzenie gotowe do prześledzenia krok po kroku w `verum proof-repl`:
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## Model pojęciowy {#mental-model}
 

@@ -4,7 +4,7 @@ title: 工程原则
 description: 塑造 Verum 每一项决策的工程原则——按需付费、语义诚实、三轴闭合、无隐藏运行时，以及让同一份源码横跨微控制器固件到已验证定理语料库的十大法则。
 locale: "zh"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/zh/docs/foundations/principles"
 ---
 
@@ -13,6 +13,36 @@ slug: "/zh/docs/foundations/principles"
 Verum 是一门追求极致表达力的通用系统编程语言。它的原则以**工程约束**的形式确立——每一条都划出清晰红线，并在语法、类型系统、内存模型、运行时和工具链中产生明确后果。它们并非审美偏好，而是让同一份源代码能够从嵌入式固件平滑延伸至应用开发、高可靠软件工程与纯数学形式化的根本保障。
 
 十大原则相互配合。拿掉任何一条都会改变语言本身，削弱任何一条都会偏移适用边界。下文按照开发者编写代码时依次触及的顺序逐条展开。
+
+## 快速开始 {#quick-start}
+
+运行下面这个简短模块，同屏对比 Verum 的核心工程原则——语义化类型、精化不变量与无隐式魔法的借用机制：
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. 只为你用到的特性付费 {#1-pay-only-for-what-you-use}
 

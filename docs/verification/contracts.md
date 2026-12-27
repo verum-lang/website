@@ -63,6 +63,26 @@ $ verum verify src/clamp.vr
     counterexample: x = 1, hi = 0  →  result = 1
 ```
 
+### Runnable contract check {#runnable-contract-check}
+
+Run a function guarded by `requires` and `ensures` clauses that the verifier checks before execution:
+
+```verum
+/// Function contracts with `requires`, `ensures`, and a verified integer bound.
+fn withdraw(balance: Int, amount: Int) -> Int
+    requires balance >= 0 && amount >= 0 && amount <= balance
+    ensures result >= 0 && result == balance - amount
+{
+    balance - amount
+}
+
+fn main() {
+    let left = withdraw(500, 125);
+    assert_eq(left, 375);
+    print(f"contract verified: remaining balance = {left}");
+}
+```
+
 ## Clause syntax at a glance
 
 Verum accepts contract clauses in two equivalent shapes.

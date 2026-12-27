@@ -4,7 +4,7 @@ title: Інженерні принципи
 description: Інженерні принципи, що визначають кожне рішення у Verum — плати лише за те, чим користуєшся, семантична чесність, тривісне замикання, відсутність прихованого рантайму та принципи, які дозволяють одному коду охоплювати від прошивок мікроконтролерів до верифікованих корпусів теорем.
 locale: "uk"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/uk/docs/foundations/principles"
 ---
 
@@ -21,6 +21,36 @@ Verum — максимально виразна багатоцільова си�
 Принципи взаємодоповнюють один одного. Приберіть будь-який — зміниться
 мова; послабте будь-який — зміститься аудиторія. Вони наведені в тому
 порядку, у якому читач стикається з ними під час написання коду.
+
+## Швидкий старт {#quick-start}
+
+Запустіть невеликий модуль, який демонструє базові принципи Verum — семантичні типи, інваріанти уточнення та запозичення без жодної прихованої магії — поруч один з одним:
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. Плати лише за те, чим користуєшся {#1-pay-only-for-what-you-use}
 

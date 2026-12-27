@@ -4,13 +4,36 @@ title: "REPL"
 description: "基于完整类型检查器、标准库、脚本预导入和 VBC 解释器的 Verum 交互式终端会话。"
 locale: "zh"
 canonicalId: "tooling/repl"
-canonicalSha256: "ee0fbedc8fa10176"
+canonicalSha256: "703157d07efc84f1"
 slug: "/zh/docs/tooling/repl"
 ---
 
 # REPL {#repl}
 
 `verum repl` 提供由完整 Verum 编译管线、内置标准库、按需脚本预导入和 VBC 解释器驱动的交互式终端会话。如需包含项目导航、编辑器诊断和记录结果的图形工作区，请使用 [Studio](/zh/docs/tooling/studio)。
+
+## 快速开始 {#quick-start}
+
+在文件中运行此独立函数，或将 `fib` 直接粘贴到 `verum repl` 中以交互式求值表达式：
+
+```verum
+fn fib(n: Int) -> Int {
+    let mut a = 0;
+    let mut b = 1;
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+
+fn main() {
+    assert_eq(fib(0), 0);
+    assert_eq(fib(10), 55);
+    print(f"repl ok: fib(10)={fib(10)}");
+}
+```
 
 ## 启动 {#launching}
 

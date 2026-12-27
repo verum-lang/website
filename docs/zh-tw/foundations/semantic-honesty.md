@@ -4,7 +4,7 @@ title: 語意誠實
 description: "型別名稱表達值的語意，而非其儲存方式。"
 locale: "zh-tw"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "be0ba5d51e0132ea"
+canonicalSha256: "c849f957e6863772"
 slug: "/zh-tw/docs/foundations/semantic-honesty"
 ---
 
@@ -13,6 +13,33 @@ slug: "/zh-tw/docs/foundations/semantic-honesty"
 > 型別名稱是一項關於**值代表什麼意義**的承諾，而不是**它如何被儲存**的說明。
 
 這項貫徹始終的單一規則，正是 Verum 讀起來呈現出如今樣貌的原因——它也是本語言的[工程原則](/zh-tw/docs/foundations/principles)第二條。本頁說明它的含義、成本與禁止事項。
+
+## 快速入門 {#quick-start}
+
+透過可執行的程式片段直接體驗 Verum 的語意詞彙（`Text`、`List`、`Map`、`Maybe`）：
+
+```verum
+/// Semantic names (`Text`, `List`, `Map`, `Maybe`) describe intent rather than memory representation.
+fn index_items(names: &List<Text>) -> Map<Text, Int> {
+    let mut table: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < names.len() {
+        table.insert(names[i].clone(), i);
+        i = i + 1;
+    }
+    table
+}
+
+fn main() {
+    let items: List<Text> = ["alpha", "beta", "gamma"];
+    let table = index_items(&items);
+    let k = "beta";
+    let pos = table.get(&k);
+    assert(pos is Maybe.Some(_));
+    assert_eq(*pos.unwrap(), 1);
+    print(f"semantic-honesty index(beta) = {*pos.unwrap()}");
+}
+```
 
 ## 操作性命名的問題 {#the-problem-with-operational-names}
 

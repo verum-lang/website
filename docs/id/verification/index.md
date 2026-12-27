@@ -5,7 +5,7 @@ slug: "/id/docs/category/verification"
 description: "Dokumentasi Verum: Verifikasi."
 locale: "id"
 canonicalId: "verification/index"
-canonicalSha256: "a9c7e34f83028011"
+canonicalSha256: "2765276722ad24da"
 ---
 
 # Verifikasi di Verum {#verification-in-verum}
@@ -31,6 +31,35 @@ menambahkan klausa `requires`/`ensures` dan melanjutkan pekerjaan, mulailah dari
 :::
 
 ---
+
+## Mulai cepat {#quick-start}
+
+Jalankan satu modul Verum yang menyatukan tipe penyempurnaan, kontrak fungsi, teorema yang diselesaikan Z3, dan `main` yang dapat dieksekusi:
+
+```verum
+/// Executable code, refinement type, contract, and linear arithmetic theorem in one module.
+type NonNegInt is Int{>= 0};
+
+fn apply_discount(price: NonNegInt, discount: NonNegInt) -> Int
+    requires discount <= price
+    ensures result >= 0 && result <= price
+{
+    price - discount
+}
+
+theorem discount_preserves_bounds(price: Int, discount: Int)
+    requires price >= 0 && discount >= 0 && discount <= price
+    ensures price - discount >= 0 && price - discount <= price
+{
+    proof by auto
+}
+
+fn main() {
+    let final_price = apply_discount(200, 30);
+    assert_eq(final_price, 170);
+    print(f"verified discount: 200 - 30 = {final_price}");
+}
+```
 
 ## 1. Tesis inti {#1-the-core-thesis}
 

@@ -4,7 +4,7 @@ title: CLI
 description: "Tài liệu Verum: CLI."
 locale: "vi"
 canonicalId: "tooling/cli"
-canonicalSha256: "a2a21bbf5b234a24"
+canonicalSha256: "6665dbaa0b73ba60"
 slug: "/vi/docs/tooling/cli"
 ---
 
@@ -24,6 +24,24 @@ Tệp thực thi `verum` hoàn toàn độc lập: tích hợp trình biên dị
 | Dựng tệp nhị phân AOT gốc được tối ưu hóa (Tầng 1) | `verum build --release` |
 | Định dạng và kiểm tra lint mã nguồn trong CI | `verum fmt --check && verum lint --deny-warnings` |
 | Khởi chạy IDE trực quan Studio | `verum studio` |
+
+### Mục tiêu CLI chạy được {#runnable-cli-target}
+
+Lưu tệp này thành `src/main.vr` (hoặc truyền trực tiếp vào `verum run --interp`) để kiểm tra nhanh `verum check`, `verum run --interp`, `verum build` và `verum test`:
+
+```verum
+/// Minimal runnable target for `verum check`, `verum run --interp`, `verum build`, and `verum test`.
+fn greeting(tool: &Text, tier: Int) -> Text {
+    f"{tool} ready on tier {tier}"
+}
+
+fn main() {
+    let tool = "verum";
+    let msg = greeting(&tool, 0);
+    assert_eq(msg, "verum ready on tier 0");
+    print(msg);
+}
+```
 
 ## Vòng đời dự án {#project-lifecycle}
 

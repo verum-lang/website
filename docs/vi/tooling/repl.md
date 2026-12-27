@@ -4,13 +4,37 @@ title: REPL
 description: "Phiên terminal Verum tương tác được hỗ trợ bởi trình kiểm tra kiểu đầy đủ, thư viện chuẩn, prelude kịch bản và trình thông dịch VBC."
 locale: "vi"
 canonicalId: "tooling/repl"
-canonicalSha256: "ee0fbedc8fa10176"
+canonicalSha256: "703157d07efc84f1"
 slug: "/vi/docs/tooling/repl"
 ---
 
 # REPL {#repl}
 
 `verum repl` cung cấp một phiên terminal tương tác được hỗ trợ bởi toàn bộ đường ống biên dịch Verum, thư viện chuẩn nhúng sẵn, prelude kịch bản nạp theo nhu cầu và trình thông dịch VBC (mã byte Verum). Hãy sử dụng [Studio](/vi/docs/tooling/studio) khi bạn muốn một không gian làm việc đồ họa với khả năng điều hướng dự án, chẩn đoán trình soạn thảo và các kết quả được ghi lại.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chạy hàm độc lập này trong một tệp hoặc dán trực tiếp `fib` vào `verum repl`
+để ước lượng các biểu thức tương tác:
+
+```verum
+fn fib(n: Int) -> Int {
+    let mut a = 0;
+    let mut b = 1;
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+
+fn main() {
+    assert_eq(fib(0), 0);
+    assert_eq(fib(10), 55);
+    print(f"repl ok: fib(10)={fib(10)}");
+}
+```
 
 ## Khởi chạy {#launching}
 

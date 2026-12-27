@@ -4,7 +4,7 @@ title: Dari Rust
 description: "Pemetaan konsep demi konsep bagi pengembang Rust yang beralih ke Verum."
 locale: "id"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1570cb93ad9a78ac"
+canonicalSha256: "084cb591e405f3c5"
 slug: "/id/docs/migrating/from-rust"
 ---
 
@@ -21,6 +21,39 @@ di bawah ini membantu Anda menulis kode dengan cepat; detail-detail halusnya dit
 4. **Jalur menggunakan `.` bukan `::`:** tulis `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (jangan pernah gunakan `::` dalam sumber Verum).
 5. **Kontrak tidak gagal di bawah `verum check`:** `verum check` hanya memeriksa tipe; jalankan `verum verify` untuk memanggil pemecah SMT pada `requires`/`ensures`/penyempurnaan.
 :::
+
+## Mulai cepat {#quick-start}
+
+Jalankan contoh ringkas ini untuk merasakan padanan langsung Verum bagi `struct`, `impl`, `Vec`, `String`, dan `Option` di Rust:
+
+```verum
+/// Idiomatic Verum side-by-side with Rust habits: `type ... is`, `List`, `Text`, `Maybe`, `implement`.
+type Metric is {
+    name: Text,
+    samples: List<Int>,
+};
+
+implement Metric {
+    fn total(&self) -> Int {
+        let mut acc = 0;
+        for v in &self.samples {
+            acc = acc + *v;
+        }
+        acc
+    }
+
+    fn first(&self) -> Maybe<Int> {
+        if self.samples.is_empty() { Maybe.None } else { Maybe.Some(self.samples[0]) }
+    }
+}
+
+fn main() {
+    let m = Metric { name: "latency_ms", samples: [12, 18, 15] };
+    assert_eq(m.total(), 45);
+    assert_eq(m.first(), Maybe.Some(12));
+    print(f"{m.name}: total={m.total()}");
+}
+```
 
 ## Referensi cepat {#quick-reference}
 

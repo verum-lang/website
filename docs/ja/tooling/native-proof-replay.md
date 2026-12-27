@@ -4,7 +4,7 @@ title: "ネイティブ証明リプレイ"
 description: "Verum ドキュメント: ネイティブ証明リプレイ。"
 locale: "ja"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "682d21aacda0d8c9"
+canonicalSha256: "ef1fabdbd9761853"
 slug: "/ja/docs/tooling/native-proof-replay"
 ---
 
@@ -13,6 +13,30 @@ slug: "/ja/docs/tooling/native-proof-replay"
 `verum_proof` は、Verum のネイティブ項チェッカーのポータブル実装です。
 コンパイラカーネルはこの実装を再エクスポートしているため、組み込み統合とコンパイラの利用側は同じ規則を使用します。
 このパッケージはコンパイラ、LLVM、または SMT ソルバーを必要としません。
+
+## クイックスタート {#quick-start}
+
+`verum-native/1` のもとで `verum_proof` が検査する多相恒等関数の判断に対応する、実行可能な Verum コードを実行します。
+
+```verum
+/// Polymorphic identity — the executable counterpart to the `verum-native/1`
+/// judgment `Pi(Type_0, Pi(x: Var 0, Var 1))`.
+fn identity<A>(x: A) -> A {
+    x
+}
+
+theorem additive_identity_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(identity(42), 42);
+    assert_eq(identity("verum-native/1"), "verum-native/1");
+    print(f"native proof term identity(42) = {identity(42)}");
+}
+```
 
 ## 厳密な判断 {#exact-judgment}
 

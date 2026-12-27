@@ -4,7 +4,7 @@ title: 工程原則
 description: "塑造 Verum 每項決策的工程原則——按使用量付費、語意誠實、三軸閉合、無隱藏執行期機制，以及讓單一原始碼能橫跨微控制器韌體至已驗證定理語料庫的核心原則。"
 locale: "zh-tw"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/zh-tw/docs/foundations/principles"
 ---
 
@@ -18,6 +18,36 @@ Verum 是一門追求極致表達力的多用途系統程式語言。
 這些原則彼此組合。
 抽掉任何一條都會改變語言的本質；削弱任何一條都會改變受眾族群。
 以下依照讀者在撰寫程式碼時會接觸到的順序逐一說明。
+
+## 快速入門 {#quick-start}
+
+執行這個小型模組，並列展示 Verum 的核心原則——語意型別、精化不變量與零魔術借用：
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. 按使用量付費 {#1-pay-only-for-what-you-use}
 

@@ -4,13 +4,37 @@ title: Natives Beweis-Replay
 description: "Verum-Dokumentation: Natives Beweis-Replay."
 locale: "de"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "682d21aacda0d8c9"
+canonicalSha256: "ef1fabdbd9761853"
 slug: "/de/docs/tooling/native-proof-replay"
 ---
 
 # Natives Beweis-Replay {#native-proof-replay}
 
 `verum_proof` ist die portable Implementierung von Verums nativem Term-Checker. Der Compiler-Kernel reexportiert diese Implementierung, sodass eingebettete Integrationen und Compiler-Konsumenten dieselben Regeln verwenden. Das Paket benötigt weder den Compiler noch LLVM oder einen SMT-Solver.
+
+## Schnellstart {#quick-start}
+
+Führen Sie das ausführbare Verum-Gegenstück zum polymorphen Identitätsurteil aus, das von `verum_proof` unter `verum-native/1` geprüft wird:
+
+```verum
+/// Polymorphic identity — the executable counterpart to the `verum-native/1`
+/// judgment `Pi(Type_0, Pi(x: Var 0, Var 1))`.
+fn identity<A>(x: A) -> A {
+    x
+}
+
+theorem additive_identity_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(identity(42), 42);
+    assert_eq(identity("verum-native/1"), "verum-native/1");
+    print(f"native proof term identity(42) = {identity(42)}");
+}
+```
 
 ## Exaktes Urteil {#exact-judgment}
 

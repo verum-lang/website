@@ -12,6 +12,30 @@ and VBC interpreter. Use [Studio](/docs/tooling/studio) when you want a
 graphical workspace with project navigation, editor diagnostics, and recorded
 results.
 
+## Quick Start {#quick-start}
+
+Run this standalone function in a file or paste `fib` directly into `verum repl`
+to evaluate interactive expressions:
+
+```verum
+fn fib(n: Int) -> Int {
+    let mut a = 0;
+    let mut b = 1;
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+
+fn main() {
+    assert_eq(fib(0), 0);
+    assert_eq(fib(10), 55);
+    print(f"repl ok: fib(10)={fib(10)}");
+}
+```
+
 ## Launching
 
 ```bash

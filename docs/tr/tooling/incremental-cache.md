@@ -4,7 +4,7 @@ title: Artımlı doğrulama önbelleği
 description: "Verum dokümantasyonu: Artımlı doğrulama önbelleği."
 locale: "tr"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/tr/docs/tooling/incremental-cache"
 ---
 
@@ -16,6 +16,26 @@ Verum'un **kapanış-özeti (closure-hash) artımlı önbelleği**, disk üzerin
 teorem bazlı `(fingerprint → verdict)` kayıtları saklar; bir doğrulama
 çalıştırması `Ok` kararı için parmak izi eşleşmesi gördüğünde çekirdek / SMT
 yeniden denetimini tamamen atlar.
+
+## Hızlı başlangıç {#quick-start}
+
+`@const fn` aracılığıyla deterministik bir derleme zamanı parmak izi sabiti
+hesaplayın ve çalışma zamanında özdeş sonuçları doğrulayın:
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## Zihinsel model {#mental-model}
 

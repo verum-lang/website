@@ -4,7 +4,7 @@ title: "Cog-Pakete"
 description: "Verum-Dokumentation: Cog-Pakete."
 locale: "de"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/de/docs/tooling/cog-packages"
 ---
 
@@ -42,6 +42,23 @@ nach einem unsauberen Neustart. Der neu gebaute Verum-Adapter sowie der vollstä
 HTTP-Workflow von der Veröffentlichung bis zur Installation erfordern weiterhin eine
 End-to-End-Validierung. Siehe die
 [Registry-Konfiguration und Testbefehle](https://github.com/verum-lang/registry/blob/main/README.md).
+
+## Schnellstart {#quick-start}
+
+Analysieren und prüfen Sie semantische Paketversionen mit `core.base.semver.SemVer`,
+entsprechend den in `Verum.toml` deklarierten Versionszeichenketten:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## Registry konfigurieren {#configure-a-registry}
 

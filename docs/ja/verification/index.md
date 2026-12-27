@@ -5,7 +5,7 @@ slug: "/ja/docs/category/verification"
 description: "Verum ドキュメント: 検証"
 locale: "ja"
 canonicalId: "verification/index"
-canonicalSha256: "a9c7e34f83028011"
+canonicalSha256: "2765276722ad24da"
 ---
 
 # Verum における検証 {#verification-in-verum}
@@ -32,6 +32,35 @@ Verum は実行可能プログラム、契約、そして明示的な証明を�
 :::
 
 ---
+
+## クイックスタート {#quick-start}
+
+篩型、関数コントラクト、Z3 によって解決（discharge）される定理、および実行可能な `main` を 1 つにまとめた単一の Verum モジュールを実行します。
+
+```verum
+/// Executable code, refinement type, contract, and linear arithmetic theorem in one module.
+type NonNegInt is Int{>= 0};
+
+fn apply_discount(price: NonNegInt, discount: NonNegInt) -> Int
+    requires discount <= price
+    ensures result >= 0 && result <= price
+{
+    price - discount
+}
+
+theorem discount_preserves_bounds(price: Int, discount: Int)
+    requires price >= 0 && discount >= 0 && discount <= price
+    ensures price - discount >= 0 && price - discount <= price
+{
+    proof by auto
+}
+
+fn main() {
+    let final_price = apply_discount(200, 30);
+    assert_eq(final_price, 170);
+    print(f"verified discount: 200 - 30 = {final_price}");
+}
+```
 
 ## 1. 核心となるテーゼ {#1-the-core-thesis}
 

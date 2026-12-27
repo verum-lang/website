@@ -4,7 +4,7 @@ title: "REPL для доказательств"
 description: "Документация Verum: REPL для доказательств."
 locale: "ru"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/ru/docs/tooling/proof-repl"
 ---
 
@@ -17,6 +17,30 @@ slug: "/ru/docs/tooling/proof-repl"
 - **Математики**, прорабатывающие доказательство шаг за шагом в файле сценария и детерминированно воспроизводящие его.
 - **Интеграции с IDE / TUI** (естественный продакшен-потребитель), встраивающие тот же конечный автомат и отображающие его в виде панели.
 - **CI-сценарии**, фиксирующие протоколы доказательств в качестве регрессионных тестов.
+
+## Быстрый старт {#quick-start}
+
+Небольшая арифметическая лемма и исполняемая проверка, готовые к пошаговому разбору в `verum proof-repl`:
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## Ментальная модель {#mental-model}
 

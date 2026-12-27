@@ -4,7 +4,7 @@ title: Trình tạo bài báo tự động
 description: "Tài liệu Verum: Trình tạo bài báo tự động."
 locale: "vi"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "f701dc7fbabbc1d5"
+canonicalSha256: "f516c0e3439fd1b5"
 slug: "/vi/docs/tooling/auto-paper"
 ---
 
@@ -16,6 +16,35 @@ công cụ duyệt qua mọi khai báo `theorem`, `lemma`, `corollary`, và `axi
 trong dự án (hoặc chỉ các khai báo `public` với `--public`), ánh xạ
 từng mục thành một `DocItem` có kiểu, và xuất ra Markdown, LaTeX, hoặc HTML
 trực tiếp từ các tệp `.vr` của bạn.
+
+## Bắt đầu nhanh {#quick-start}
+
+Một định lý tự khép kín và hàm trợ giúp thực thi được trong một tệp `.vr` mà `verum doc-render` ánh xạ trực tiếp sang LaTeX, Markdown, HTML hoặc đồ thị trích dẫn:
+
+```verum
+/// Additivity of nonnegative sums — a theorem declaration projected by `verum doc-render`.
+theorem add_zero_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn sum_range(limit: Int) -> Int {
+    let mut acc = 0;
+    let mut i = 1;
+    while i <= limit {
+        acc = acc + i;
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let total = sum_range(5);
+    assert_eq(total, 15);
+    print(f"auto-paper corpus item verified: sum(1..=5) = {total}");
+}
+```
 
 ## Những gì bạn nhận được {#what-you-get}
 

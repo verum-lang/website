@@ -4,7 +4,7 @@ title: Локальний реєстр маніфестів cog
 description: "Документація Verum: Локальний реєстр маніфестів cog."
 locale: "uk"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/uk/docs/tooling/cog-registry"
 ---
 
@@ -13,6 +13,22 @@ slug: "/uk/docs/tooling/cog-registry"
 `verum cog-registry` зберігає та шукає JSON-маніфести для вмісту верифікованої математики в локальних каталогах. Кожен маніфест описує cog, його оголошені залежності, конверт відтворюваності, атестації та теги пошуку.
 
 Для публікації пакетів вихідного коду в мережевий реєстр і керування залежностями проєкту використовуйте [команди пакетів cog](/uk/docs/tooling/cog-packages). Локальний каталог маніфестів має власний формат JSON і власне сховище. Він не завантажує архіви вихідного коду, не встановлює залежності та не перевіряє замикання залежностей.
+
+## Швидкий старт {#quick-start}
+
+Порівняйте опубліковані версії cog за впорядкуванням `core.base.semver.SemVer`, щоб перевірити сумісність між мінорними оновленнями:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## Що перевіряють команди {#what-the-commands-verify}
 

@@ -4,13 +4,32 @@ title: Каталог кубической теории типов и HoTT
 description: "Документация Verum: каталог кубической теории типов и HoTT."
 locale: "ru"
 canonicalId: "tooling/cubical"
-canonicalSha256: "a765628ddd6fb777"
+canonicalSha256: "cd155daaf509088e"
 slug: "/ru/docs/tooling/cubical"
 ---
 
 # `verum cubical` — Каталог примитивов кубической теории типов + HoTT {#verum-cubical-cubical-type-theory-hott-primitive-catalogue}
 
 Verum нейтрален к основаниям: классическая логика, кубическая теория типов и гомотопическая теория типов (HoTT) сосуществуют при помощи переключателей на уровне корпуса. На этой странице описан **типизированный перечень примитивов** для слоя кубической теории типов / HoTT — строительных блоков, которые проверяет ядро и на которые ссылаются доказательства, когда им нужны индукция по путям, транспорт, склейка (`Glue`) или унивалентность.
+
+## Быстрый старт {#quick-start}
+
+Постройте свидетельство рефлексивности `refl(x)` типа `HottPath<T>(x, x)` из
+`core.math.hott` в исполняемом модуле:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
 
 ## Ментальная модель {#mental-model}
 

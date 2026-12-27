@@ -4,7 +4,7 @@ title: Протокол LLM-тактик
 description: "Документация Verum: Протокол LLM-тактик."
 locale: "ru"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "68942a2bfccb69ee"
+canonicalSha256: "a0f791f7cf0f8395"
 slug: "/ru/docs/tooling/llm-tactic"
 ---
 
@@ -19,6 +19,30 @@ Verum — первый ассистент доказательств, где п�
 LLM никогда не обходит ядро. Это обобщённый принцип
 LCF: каждый терм проверяется ядром независимо от
 того, кто или что его предложило.
+
+## Быстрый старт {#quick-start}
+
+Верифицируемая арифметическая цель, транскрипт доказательства которой можно предложить, проверить в аудите и воспроизвести через `verum llm-tactic`:
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
 
 ## Ментальная модель {#mental-model}
 

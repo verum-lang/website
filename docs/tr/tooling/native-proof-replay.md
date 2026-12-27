@@ -4,7 +4,7 @@ title: Yerel kanıt yeniden oynatma
 description: "Verum belgeleri: Yerel kanıt yeniden oynatma."
 locale: "tr"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "682d21aacda0d8c9"
+canonicalSha256: "ef1fabdbd9761853"
 slug: "/tr/docs/tooling/native-proof-replay"
 ---
 
@@ -14,6 +14,30 @@ slug: "/tr/docs/tooling/native-proof-replay"
 çekirdeği bu uygulamayı yeniden dışa aktarır; böylece gömülü tümleştirmeler ve derleyici
 tüketicileri aynı kuralları kullanır. Paket derleyiciye, LLVM'ye veya bir SMT çözücüye
 gereksinim duymaz.
+
+## Hızlı başlangıç {#quick-start}
+
+`verum-native/1` altında `verum_proof` tarafından denetlenen çok biçimli özdeşlik yargısının yürütülebilir Verum karşılığını çalıştırın:
+
+```verum
+/// Polymorphic identity — the executable counterpart to the `verum-native/1`
+/// judgment `Pi(Type_0, Pi(x: Var 0, Var 1))`.
+fn identity<A>(x: A) -> A {
+    x
+}
+
+theorem additive_identity_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(identity(42), 42);
+    assert_eq(identity("verum-native/1"), "verum-native/1");
+    print(f"native proof term identity(42) = {identity(42)}");
+}
+```
 
 ## Kesin yargı {#exact-judgment}
 

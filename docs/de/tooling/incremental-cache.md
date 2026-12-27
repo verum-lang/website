@@ -4,7 +4,7 @@ title: Inkrementeller Verifikationscache
 description: "Verum-Dokumentation: Inkrementeller Verifikationscache."
 locale: "de"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/de/docs/tooling/incremental-cache"
 ---
 
@@ -16,6 +16,26 @@ Speichern unzumutbar. Verums **inkrementeller Closure-Hash-Cache** speichert
 Einträge der Form `(fingerprint → verdict)` pro Theorem auf der Festplatte;
 stellt ein Verifikationslauf für ein Urteil `Ok` eine Fingerabdruck-Übereinstimmung
 fest, überspringt er die erneute Kernel-/SMT-Prüfung vollständig.
+
+## Schnellstart {#quick-start}
+
+Berechnen Sie eine deterministische Compilezeit-Fingerabdruck-Konstante über `@const fn`
+und bestätigen Sie identische Ergebnisse zur Laufzeit:
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## Mentales Modell {#mental-model}
 

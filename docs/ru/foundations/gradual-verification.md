@@ -4,7 +4,7 @@ title: "Постепенная верификация"
 description: "Лестница из тринадцати стратегий: от утверждений во время выполнения до перекрёстно проверяемых сертификатов доказательств и проверок согласованности."
 locale: "ru"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "a4dab0a845208391"
+canonicalSha256: "7693f9452c43b29f"
 slug: "/ru/docs/foundations/gradual-verification"
 ---
 
@@ -17,6 +17,34 @@ slug: "/ru/docs/foundations/gradual-verification"
 
 На этой странице объясняются сама лестница, её семантика, стоимость каждого шага и
 момент, когда стоит подняться на ступень выше.
+
+## Быстрый старт {#quick-start}
+
+Объедините тип-уточнение, проверяемое постусловие функции и доказываемую через SMT теорему в одном исполняемом модуле:
+
+```verum
+/// Gradual verification: combine ordinary runtime checks with an SMT-discharged contract in one file.
+type BoundedIndex is Int{>= 0 && < 1024};
+
+fn next_slot(idx: BoundedIndex) -> Int
+    ensures result >= 1 && result <= 1024
+{
+    idx + 1
+}
+
+theorem slot_stays_positive(idx: Int)
+    requires idx >= 0 && idx < 1024
+    ensures idx + 1 >= 1 && idx + 1 <= 1024
+{
+    proof by auto
+}
+
+fn main() {
+    let n = next_slot(9);
+    assert_eq(n, 10);
+    print(f"gradual verification ok: next_slot(9) = {n}");
+}
+```
 
 ## Принцип: намерение, а не бэкенд {#principle-intent-not-backend}
 

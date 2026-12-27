@@ -4,7 +4,7 @@ title: 로컬 cog 매니페스트 레지스트리
 description: "Verum 문서: 로컬 cog 매니페스트 레지스트리."
 locale: "ko"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/ko/docs/tooling/cog-registry"
 ---
 
@@ -18,6 +18,23 @@ slug: "/ko/docs/tooling/cog-registry"
 [cog 패키지 명령어](/ko/docs/tooling/cog-packages)를 사용하십시오.
 로컬 매니페스트 카탈로그는 자체 JSON 형식과 저장소를 사용합니다. 소스 아카이브를
 업로드하거나 의존성을 설치하거나 의존성 클로저를 검증하지는 않습니다.
+
+## 빠른 시작 {#quick-start}
+
+`core.base.semver.SemVer` 순서를 사용해 배포된 cog 버전을 비교하여
+마이너 업그레이드 간 호환성을 검증하세요:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## 명령어가 검증하는 대상 {#what-the-commands-verify}
 

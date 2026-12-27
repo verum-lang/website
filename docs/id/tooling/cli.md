@@ -4,7 +4,7 @@ title: CLI
 description: "Dokumentasi Verum: CLI."
 locale: "id"
 canonicalId: "tooling/cli"
-canonicalSha256: "a2a21bbf5b234a24"
+canonicalSha256: "6665dbaa0b73ba60"
 slug: "/id/docs/tooling/cli"
 ---
 
@@ -26,6 +26,24 @@ ini menyediakan subperintah berikut.
 | Membangun biner AOT native yang teroptimasi (Tingkat 1) | `verum build --release` |
 | Memformat dan melakukan lint kode di CI | `verum fmt --check && verum lint --deny-warnings` |
 | Meluncurkan Studio IDE visual | `verum studio` |
+
+### Target CLI yang dapat dijalankan {#runnable-cli-target}
+
+Simpan berkas ini sebagai `src/main.vr` (atau kirimkan langsung ke `verum run --interp`) untuk uji cepat `verum check`, `verum run --interp`, `verum build`, dan `verum test`:
+
+```verum
+/// Minimal runnable target for `verum check`, `verum run --interp`, `verum build`, and `verum test`.
+fn greeting(tool: &Text, tier: Int) -> Text {
+    f"{tool} ready on tier {tier}"
+}
+
+fn main() {
+    let tool = "verum";
+    let msg = greeting(&tool, 0);
+    assert_eq(msg, "verum ready on tier 0");
+    print(msg);
+}
+```
 
 ## Siklus hidup proyek {#project-lifecycle}
 

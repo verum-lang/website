@@ -4,7 +4,7 @@ title: Naprawa dowodów
 description: "Dokumentacja Verum: Naprawa dowodów."
 locale: "pl"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/pl/docs/tooling/proof-repair"
 ---
 
@@ -18,6 +18,27 @@ powiązanych twierdzeń, bezpośrednimi linkami do dokumentacji oraz
 ustrukturyzowanymi polami odpowiednimi dla akcji kodu w IDE.
 
 `verum proof-repair` to interfejs CLI dla tego silnika.
+
+## Szybki start {#quick-start}
+
+Zweryfikowana funkcja pokazująca wzmocniony warunek wstępny, który `verum proof-repair` sugeruje, gdy kontrakt odejmowania nie przechodzi weryfikacji:
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## Model pojęciowy {#mental-model}
 

@@ -4,7 +4,7 @@ title: Testen
 description: "Verum-Dokumentation: Testen."
 locale: "de"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/de/docs/tooling/testing"
 ---
 
@@ -20,6 +20,25 @@ verum test --interp           # dasselbe, jedoch über den Stufe-0-Interpreter
 verum test --list             # nicht ausführen, nur Gefundenes ausgeben
 verum test --format junit     # JUnit-XML für die CI ausgeben
 verum bench                   # jeden @bench mit Zeitbudget-Sampling ausführen
+```
+
+## Schnellstart {#quick-start}
+
+Prüfen Sie Grenzverhalten mit Verums eingebauten Funktionen `assert_eq` und `assert_ne`
+(ohne `!`-Makro-Suffix), bevor Sie Testfälle unter `@test` organisieren:
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## Auswahl eines Test- oder Verifikationsstils {#choosing-a-testing-style}

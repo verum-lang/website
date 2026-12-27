@@ -4,13 +4,44 @@ title: 证明草拟
 description: "Verum 文档：证明草拟。"
 locale: "zh"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "6b9891f7941457c5"
+canonicalSha256: "5c97ea1bd813ebdb"
 slug: "/zh/docs/tooling/proof-drafting"
 ---
 
 # `verum proof-draft` — 零摩擦证明草拟 {#verum-proof-draft-zero-friction-proof-drafting}
 
 `verum proof-draft` 是 Verum **排序策略建议引擎**的 IDE / REPL / CI 接口。给定定理名称 + 聚焦目标描述 + 可用引理列表，它会输出带理由、评分与分类的排序下一步策略建议 —— 这正是你在 IDE 中将鼠标悬停于未决证明目标上方时看到的数据。
+
+## 快速开始 {#quick-start}
+
+一个包含有界引理与定理的可运行文件，其未决目标可直接传入 `verum proof-draft`：
+
+```verum
+lemma succ_strictly_greater(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + 1 > n
+{
+    proof by auto
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + n >= 0
+{
+    proof by auto
+}
+
+fn clamp_nonneg(x: Int) -> Int {
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    let v = clamp_nonneg(7);
+    assert(v + 1 > v);
+    assert(v + v >= 0);
+    print(f"proof-draft goal checked: v={v}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

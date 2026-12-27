@@ -4,7 +4,7 @@ title: 엔지니어링 원칙
 description: "사용한 만큼만 비용 지불, 의미론적 정직성, 3축 폐쇄, 숨겨진 런타임 배제 등 마이크로컨트롤러 펌웨어부터 검증된 정리 코퍼스까지 단일 소스로 아우르게 하는 Verum의 모든 결정을 이끄는 엔지니어링 원칙을 설명합니다."
 locale: "ko"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/ko/docs/foundations/principles"
 ---
 
@@ -20,6 +20,36 @@ Verum은 표현력을 극대화한 범용 시스템 언어입니다. Verum의 �
 이 원칙들은 서로 결합됩니다. 어느 하나를 제거하면 언어 자체가
 달라지고, 어느 하나를 약화시키면 대상 사용자층이 바뀝니다. 여기서는
 독자가 코드를 작성하며 마주치는 순서대로 원칙들을 제시합니다.
+
+## 빠른 시작 {#quick-start}
+
+의미론적 타입, 정제 불변식, 마법 없는 대여라는 Verum의 핵심 원칙을 한데 모은 작은 모듈을 실행해 보십시오:
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. 사용한 만큼만 비용을 지불합니다 {#1-pay-only-for-what-you-use}
 

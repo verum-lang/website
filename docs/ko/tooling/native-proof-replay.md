@@ -4,7 +4,7 @@ title: 네이티브 증명 리플레이
 description: "Verum 문서: 네이티브 증명 리플레이."
 locale: "ko"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "682d21aacda0d8c9"
+canonicalSha256: "ef1fabdbd9761853"
 slug: "/ko/docs/tooling/native-proof-replay"
 ---
 
@@ -14,6 +14,30 @@ slug: "/ko/docs/tooling/native-proof-replay"
 구현입니다. 컴파일러 커널이 이 구현을 재내보내기(re-export)하므로 임베디드 통합과
 컴파일러 소비자는 동일한 규칙을 사용합니다. 이 패키지는 컴파일러, LLVM 또는 SMT
 솔버를 필요로 하지 않습니다.
+
+## 빠른 시작 {#quick-start}
+
+`verum-native/1` 아래에서 `verum_proof`가 검사하는 다형적 항등 판단에 대응하는 실행 가능한 Verum 코드를 실행해 보십시오:
+
+```verum
+/// Polymorphic identity — the executable counterpart to the `verum-native/1`
+/// judgment `Pi(Type_0, Pi(x: Var 0, Var 1))`.
+fn identity<A>(x: A) -> A {
+    x
+}
+
+theorem additive_identity_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(identity(42), 42);
+    assert_eq(identity("verum-native/1"), "verum-native/1");
+    print(f"native proof term identity(42) = {identity(42)}");
+}
+```
 
 ## 정확한 판단 {#exact-judgment}
 

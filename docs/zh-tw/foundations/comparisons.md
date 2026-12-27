@@ -4,13 +4,44 @@ title: 語言比較
 description: "Verum 與 Rust、OCaml、Swift、Idris、Dafny 及 F* 的定位比較。"
 locale: "zh-tw"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "a9bf16962eae2af8"
+canonicalSha256: "eee2e59237530fc8"
 slug: "/zh-tw/docs/foundations/comparisons"
 ---
 
 # Verum 與其他語言的比較 {#how-verum-compares}
 
 這份文件說明 Verum 相對於其借鏡理念的語言，以及最有可能被 Verum 吸引的開發者族群之間的定位。我們的立場保持誠實：當某項任務更適合使用其他競爭語言時，本頁會直接指出。
+
+## 快速入門 {#quick-start}
+
+在一段精簡的程式中體驗 Verum 的獨特組合——語意型別、精化約束以及明確的 `using [...]` 相依性注入：
+
+```verum
+/// Verum's distinct combination in one compact program: semantic types, refinement, and explicit context DI.
+context Ticker {
+    fn now_ms(&self) -> Int;
+}
+
+type FixedTicker is { ms: Int };
+
+implement FixedTicker {
+    fn now_ms(&self) -> Int { self.ms }
+}
+
+type PositiveBudget is Int{> 0};
+
+fn remaining_ms(deadline: Int, budget: PositiveBudget) -> Int using [Ticker] {
+    let elapsed = Ticker.now_ms();
+    if deadline > elapsed { deadline - elapsed } else { budget }
+}
+
+fn main() {
+    provide Ticker = FixedTicker { ms: 100 };
+    let rem = remaining_ms(250, 50);
+    assert_eq(rem, 150);
+    print(f"remaining_ms={rem}");
+}
+```
 
 ## 快速選型：不同工作負載適合哪種語言 {#which-language-for-which-workload}
 

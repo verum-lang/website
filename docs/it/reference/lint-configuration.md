@@ -4,7 +4,7 @@ title: Configurazione di lint
 description: "Documentazione Verum: Configurazione di lint."
 locale: "it"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "574fc8375c19eaf0"
+canonicalSha256: "4485597efed66d56"
 slug: "/it/docs/reference/lint-configuration"
 ---
 
@@ -60,6 +60,27 @@ exempt-types         = ["UserId", "Hash"]
 ```
 
 Tutto qui. Le sezioni rimanenti mostrano ogni opzione disponibile.
+
+### Esempio eseguibile conforme al lint {#runnable-lint-clean-example}
+
+Salva il seguente file ed esegui `verum lint` insieme a `verum run` per confermare che i tipi raffinati, i parametri presi in prestito e le asserzioni esplicite superino senza errori i preset `recommended` e `strict`:
+
+```verum
+/// Clean refined code that passes the `recommended` and `strict` `[lint]` profiles
+/// without redundant refinements, unused bindings, or unchecked borrows.
+type NonEmptyPort is Int{>= 1 && <= 65535};
+
+fn format_bind(host: &Text, port: NonEmptyPort) -> Text {
+    f"{host}:{port}"
+}
+
+fn main() {
+    let host = "127.0.0.1";
+    let endpoint = format_bind(&host, 8080);
+    assert_eq(endpoint, "127.0.0.1:8080");
+    print(f"lint-clean endpoint: {endpoint}");
+}
+```
 
 ## Sezione principale `[lint]` {#top-level-lint}
 

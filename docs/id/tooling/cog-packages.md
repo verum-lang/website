@@ -4,7 +4,7 @@ title: Paket Cog
 description: "Dokumentasi Verum: Paket Cog."
 locale: "id"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/id/docs/tooling/cog-packages"
 ---
 
@@ -38,6 +38,23 @@ menguji penulisan bersamaan, *rollback*, dan pemulihan setelah mulai ulang yang 
 Adaptor Verum yang dibangun ulang serta alur kerja lengkap dari penerbitan HTTP hingga pemasangan
 masih memerlukan validasi ujung-ke-ujung. Lihat
 [konfigurasi registri dan perintah pengujian](https://github.com/verum-lang/registry/blob/main/README.md).
+
+## Mulai cepat {#quick-start}
+
+Urai dan periksa versi paket semantik menggunakan `core.base.semver.SemVer`
+yang sesuai dengan string versi yang dideklarasikan di `Verum.toml`:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## Mengonfigurasi registri {#configure-a-registry}
 

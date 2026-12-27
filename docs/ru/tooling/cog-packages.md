@@ -4,7 +4,7 @@ title: Пакеты cog
 description: "Документация Verum: пакеты cog."
 locale: "ru"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/ru/docs/tooling/cog-packages"
 ---
 
@@ -41,6 +41,24 @@ slug: "/ru/docs/tooling/cog-packages"
 Verum и полный рабочий процесс от публикации по HTTP до установки по-прежнему
 требуют сквозной валидации. См.
 [конфигурацию реестра и тестовые команды](https://github.com/verum-lang/registry/blob/main/README.md).
+
+## Быстрый старт {#quick-start}
+
+Разберите и проверьте семантические версии пакетов с помощью
+`core.base.semver.SemVer`, соответствующие строкам версий, объявленным в
+`Verum.toml`:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## Настройка реестра {#configure-a-registry}
 

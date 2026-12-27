@@ -4,7 +4,7 @@ title: Нативный реплей доказательств
 description: "Документация Verum: Нативный реплей доказательств."
 locale: "ru"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "682d21aacda0d8c9"
+canonicalSha256: "ef1fabdbd9761853"
 slug: "/ru/docs/tooling/native-proof-replay"
 ---
 
@@ -14,6 +14,30 @@ slug: "/ru/docs/tooling/native-proof-replay"
 компилятора реэкспортирует эту реализацию, поэтому встроенные интеграции и потребители
 компилятора используют одни и те же правила. Пакету не требуются компилятор, LLVM или
 SMT-решатель.
+
+## Быстрый старт {#quick-start}
+
+Запустите исполняемый аналог на Verum для полиморфного суждения тождества, проверяемого `verum_proof` в профиле `verum-native/1`:
+
+```verum
+/// Polymorphic identity — the executable counterpart to the `verum-native/1`
+/// judgment `Pi(Type_0, Pi(x: Var 0, Var 1))`.
+fn identity<A>(x: A) -> A {
+    x
+}
+
+theorem additive_identity_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(identity(42), 42);
+    assert_eq(identity("verum-native/1"), "verum-native/1");
+    print(f"native proof term identity(42) = {identity(42)}");
+}
+```
 
 ## Точное суждение {#exact-judgment}
 

@@ -4,7 +4,7 @@ title: 证明修复
 description: "Verum 文档：证明修复。"
 locale: "zh"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/zh/docs/tooling/proof-repair"
 ---
 
@@ -13,6 +13,27 @@ slug: "/zh/docs/tooling/proof-repair"
 当内核拒绝某个项或类型检查器在某个证明义务上失败时，下游工具链（IDE / REPL / CLI）需要的不仅仅是一条错误消息——它需要按可能性排序的**可操作修复建议**、相关定理提示、深度链接文档，以及适用于 IDE 代码操作（code-action）的结构化字段。
 
 `verum proof-repair` 即是该引擎的 CLI 接口。
+
+## 快速开始 {#quick-start}
+
+一个经过验证的函数，展示了当减法契约验证失败时 `verum proof-repair` 所建议的强化前置条件：
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

@@ -4,7 +4,7 @@ title: Pengujian
 description: "Dokumentasi Verum: Pengujian."
 locale: "id"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/id/docs/tooling/testing"
 ---
 
@@ -26,6 +26,25 @@ verum test --interp           # sama, tetapi melalui interpreter Tingkat 0
 verum test --list             # jangan jalankan, cukup cetak apa yang ditemukan
 verum test --format junit     # keluarkan JUnit XML untuk CI
 verum bench                   # jalankan setiap @bench dengan pengambilan sampel anggaran waktu
+```
+
+## Mulai cepat {#quick-start}
+
+Periksa perilaku batas dengan fungsi bawaan Verum `assert_eq` dan `assert_ne`
+(tanpa sufiks makro `!`) sebelum mengorganisasi kasus di bawah `@test`:
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## Memilih gaya pengujian atau verifikasi {#choosing-a-testing-style}

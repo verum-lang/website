@@ -4,13 +4,44 @@ title: 證明草擬
 description: "Verum 文件：證明草擬。"
 locale: "zh-tw"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "6b9891f7941457c5"
+canonicalSha256: "5c97ea1bd813ebdb"
 slug: "/zh-tw/docs/tooling/proof-drafting"
 ---
 
 # `verum proof-draft` — 零阻力證明草擬 {#verum-proof-draft-zero-friction-proof-drafting}
 
 `verum proof-draft` 是 Verum **排序策略建議引擎（ranked tactic-suggestion engine）**的 IDE / REPL / CI 介面。只要提供定理名稱、聚焦目標（focused-goal）描述以及可用引理清單，它就會輸出附帶理由、評分與分類的下一步策略建議排序清單——這正是您將游標懸停在未完成證明目標上時，IDE 所顯示的完整資料。
+
+## 快速開始 {#quick-start}
+
+這份可執行檔案包含一個有界引理與定理，其未結案目標可直接送入 `verum proof-draft`：
+
+```verum
+lemma succ_strictly_greater(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + 1 > n
+{
+    proof by auto
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + n >= 0
+{
+    proof by auto
+}
+
+fn clamp_nonneg(x: Int) -> Int {
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    let v = clamp_nonneg(7);
+    assert(v + 1 > v);
+    assert(v + v >= 0);
+    print(f"proof-draft goal checked: v={v}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

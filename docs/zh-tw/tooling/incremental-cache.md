@@ -4,7 +4,7 @@ title: 增量驗證快取
 description: "Verum 文件：增量驗證快取。"
 locale: "zh-tw"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/zh-tw/docs/tooling/incremental-cache"
 ---
 
@@ -15,6 +15,25 @@ slug: "/zh-tw/docs/tooling/incremental-cache"
 （closure-hash incremental cache）** 會在磁碟上儲存逐定理的
 `(fingerprint → verdict)` 紀錄；當驗證執行在某筆 `Ok` 判定中看到指紋相符時，
 便會完全略過核心／SMT 的重新檢查。
+
+## 快速開始 {#quick-start}
+
+透過 `@const fn` 計算具決定性的編譯期指紋常數，並在執行期確認結果完全一致：
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

@@ -15,6 +15,30 @@ Version 3.0 — Formal Grammar Specification.
 All parsers, IDE tooling, and proof tooling conform to `grammar/verum.ebnf`.
 :::
 
+## Quick Start {#quick-start}
+
+See Verum's core EBNF productions (`type ... is` sum type, `match` expression,
+format literal `f"..."`, and `fn main()`) working together in one file:
+
+```verum
+type TokenKind is Ident(Text) | Number(Int);
+
+fn format_tok(tok: &TokenKind) -> Text {
+    match tok {
+        TokenKind.Ident(name) => f"ident:{name}",
+        TokenKind.Number(n) => f"num:{n}",
+    }
+}
+
+fn main() {
+    let a = TokenKind.Ident("main");
+    let b = TokenKind.Number(42);
+    assert_eq(format_tok(&a), "ident:main");
+    assert_eq(format_tok(&b), "num:42");
+    print(f"grammar-ebnf ok: {format_tok(&a)}, {format_tok(&b)}");
+}
+```
+
 ## Reading conventions
 
 The grammar uses **ISO-style EBNF** with these meta-symbols:

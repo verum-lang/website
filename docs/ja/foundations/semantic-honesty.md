@@ -4,7 +4,7 @@ title: 意味的誠実さ
 description: 型名は値の格納方法ではなく、値が何を意味するかを名乗ります。
 locale: "ja"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "be0ba5d51e0132ea"
+canonicalSha256: "c849f957e6863772"
 slug: "/ja/docs/foundations/semantic-honesty"
 ---
 
@@ -13,6 +13,33 @@ slug: "/ja/docs/foundations/semantic-honesty"
 > 型名とは**値がどのように格納されているか**ではなく、**値が何を意味するか**についての約束です。
 
 この単一の原則を一貫して適用していることが、Verum のコードが現在の姿で読める理由であり、言語の[設計原則](/ja/docs/foundations/principles)の 2 番目にあたります。このページでは、それが何を意味し、どのようなコストを伴い、何を禁じているのかを説明します。
+
+## クイックスタート {#quick-start}
+
+実行可能なスニペットで Verum の意味的な語彙（`Text`、`List`、`Map`、`Maybe`）を直接体験してみましょう。
+
+```verum
+/// Semantic names (`Text`, `List`, `Map`, `Maybe`) describe intent rather than memory representation.
+fn index_items(names: &List<Text>) -> Map<Text, Int> {
+    let mut table: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < names.len() {
+        table.insert(names[i].clone(), i);
+        i = i + 1;
+    }
+    table
+}
+
+fn main() {
+    let items: List<Text> = ["alpha", "beta", "gamma"];
+    let table = index_items(&items);
+    let k = "beta";
+    let pos = table.get(&k);
+    assert(pos is Maybe.Some(_));
+    assert_eq(*pos.unwrap(), 1);
+    print(f"semantic-honesty index(beta) = {*pos.unwrap()}");
+}
+```
 
 ## 実装寄りの名前がもたらす問題 {#the-problem-with-operational-names}
 

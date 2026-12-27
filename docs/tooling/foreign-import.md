@@ -19,6 +19,29 @@ admitted and treat the foreign system as the trust boundary. Either
 way, the **citation chain is preserved**: `verum audit --framework-axioms`
 surfaces every foreign-attributed declaration in the corpus.
 
+## Quick Start {#quick-start}
+
+Define a C-ABI-compatible `@repr(C)` header struct with fixed-width unsigned
+fields (`UInt32`) and validate its layout values directly in Verum:
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
+
 ## Mental model
 
 A Verum corpus and a foreign corpus describe the same theorems from

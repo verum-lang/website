@@ -4,7 +4,7 @@ title: Extension VS Code
 description: Support du langage Verum pour Visual Studio Code — syntaxe, LSP, indicateurs contextuels (inlay hints), débogueur, tableau de bord de profilage.
 locale: "fr"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/fr/docs/tooling/vscode-extension"
 ---
 
@@ -17,6 +17,30 @@ raffinements, analyse CBGR (références générationnelles à capacités), vér
 binaire `verum`. L’extension fournit la surface d’édition :
 coloration syntaxique, extraits de code (snippets), commandes, indicateurs contextuels (inlay hints), actions de code,
 tableau de bord de profilage et intégration du débogage.
+
+## Démarrage rapide {#quick-start}
+
+Créez un unique fichier `.vr` dans votre espace de travail VS Code pour confirmer de bout en bout la coloration syntaxique, les types au survol, les indicateurs contextuels et le débogage avec `verum run` / `verum dap` :
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## Installation {#install}
 

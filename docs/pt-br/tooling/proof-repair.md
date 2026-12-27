@@ -4,7 +4,7 @@ title: Reparo de provas
 description: "Documentação do Verum: Reparo de provas."
 locale: "pt-br"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/pt-br/docs/tooling/proof-repair"
 ---
 
@@ -18,6 +18,27 @@ relacionados, documentação via deep-link e campos estruturados adequados
 para ações de código na IDE.
 
 `verum proof-repair` é a interface de CLI para esse mecanismo.
+
+## Início rápido {#quick-start}
+
+Uma função verificada mostrando a pré-condição fortalecida que `verum proof-repair` sugere quando um contrato de subtração falha na verificação:
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## Modelo mental {#mental-model}
 

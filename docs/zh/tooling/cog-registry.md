@@ -4,7 +4,7 @@ title: 本地 Cog 清单注册表
 description: "Verum 文档：本地 Cog 清单注册表。"
 locale: "zh"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/zh/docs/tooling/cog-registry"
 ---
 
@@ -13,6 +13,22 @@ slug: "/zh/docs/tooling/cog-registry"
 `verum cog-registry` 在本地目录中存储和检索面向已验证数学内容的 JSON 清单。每份清单描述一个 cog、其声明的依赖项、可复现性信封、证明声明（attestations）以及发现标签。
 
 如需向网络注册表发布源码包并管理项目依赖，请使用 [Cog 包命令](/zh/docs/tooling/cog-packages)。本地清单目录拥有独立的 JSON 格式与存储结构，它不会上传源码归档、安装依赖或校验依赖闭包。
+
+## 快速开始 {#quick-start}
+
+使用 `core.base.semver.SemVer` 的序关系比较已发布的 cog 版本，以验证次版本升级间的兼容性：
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## 命令校验范围 {#what-the-commands-verify}
 

@@ -4,7 +4,7 @@ title: Przyrostowa pamięć podręczna weryfikacji
 description: "Dokumentacja Verum: Przyrostowa pamięć podręczna weryfikacji."
 locale: "pl"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/pl/docs/tooling/incremental-cache"
 ---
 
@@ -16,6 +16,26 @@ nieakceptowalne. **Przyrostowa pamięć podręczna oparta na skrócie domknięci
 (closure-hash)** w Verum przechowuje na dysku rekordy `(odcisk → werdykt)` dla
 poszczególnych twierdzeń; gdy przebieg `verify` napotka zgodność odcisku dla
 werdyktu `Ok`, całkowicie pomija ponowne sprawdzenie przez jądro / SMT.
+
+## Szybki start {#quick-start}
+
+Oblicz deterministyczną stałą odcisku w czasie kompilacji za pomocą `@const fn` i
+potwierdź identyczne wyniki w czasie wykonania:
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## Model mentalny {#mental-model}
 

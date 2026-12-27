@@ -4,7 +4,7 @@ title: 証明修復
 description: "Verum ドキュメント: 証明修復。"
 locale: "ja"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/ja/docs/tooling/proof-repair"
 ---
 
@@ -13,6 +13,27 @@ slug: "/ja/docs/tooling/proof-repair"
 カーネルが項を拒否したとき、または型チェッカーが証明責務（obligation）で失敗したとき、下流ツール（IDE / REPL / CLI）には単なるエラーメッセージ以上のものが必要です。可能性順にランク付けされ、関連定理のヒント、詳細ドキュメントへのディープリンク、および IDE のコードアクションに適した構造化フィールドを備えた**実行可能な修復提案**が求められます。
 
 `verum proof-repair` は、そのエンジンの CLI サーフェスです。
+
+## クイックスタート {#quick-start}
+
+減算コントラクトの検証が失敗したときに `verum proof-repair` が提案する、強化された事前条件を示す検証済み関数です。
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## メンタルモデル {#mental-model}
 

@@ -5,7 +5,7 @@ slug: "/ko/docs/category/verification"
 description: "Verum 문서: 검증."
 locale: "ko"
 canonicalId: "verification/index"
-canonicalSha256: "a9c7e34f83028011"
+canonicalSha256: "2765276722ad24da"
 ---
 
 # Verum의 검증 {#verification-in-verum}
@@ -30,6 +30,35 @@ Verum은 실행 가능한 프로그램, 계약(contract), 그리고 명시적 �
 :::
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+정제 타입, 함수 계약, Z3가 증명하는 정리, 실행 가능한 `main`을 하나로 묶은 단일 Verum 모듈을 실행해 보십시오:
+
+```verum
+/// Executable code, refinement type, contract, and linear arithmetic theorem in one module.
+type NonNegInt is Int{>= 0};
+
+fn apply_discount(price: NonNegInt, discount: NonNegInt) -> Int
+    requires discount <= price
+    ensures result >= 0 && result <= price
+{
+    price - discount
+}
+
+theorem discount_preserves_bounds(price: Int, discount: Int)
+    requires price >= 0 && discount >= 0 && discount <= price
+    ensures price - discount >= 0 && price - discount <= price
+{
+    proof by auto
+}
+
+fn main() {
+    let final_price = apply_discount(200, 30);
+    assert_eq(final_price, 170);
+    print(f"verified discount: 200 - 30 = {final_price}");
+}
+```
 
 ## 1. 핵심 명제 {#1-the-core-thesis}
 

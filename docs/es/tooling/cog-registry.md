@@ -4,7 +4,7 @@ title: Registro local de manifiestos cog
 description: "Documentación de Verum: Registro local de manifiestos cog."
 locale: "es"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/es/docs/tooling/cog-registry"
 ---
 
@@ -18,6 +18,23 @@ Para publicar paquetes fuente en un registro de red y gestionar dependencias de
 proyecto, utilice los [comandos de paquetes cog](/es/docs/tooling/cog-packages).
 El catálogo local de manifiestos tiene su propio formato JSON y almacenamiento. No
 sube archivos fuente, no instala dependencias ni verifica una clausura de dependencias.
+
+## Inicio rápido {#quick-start}
+
+Compara versiones publicadas de cogs usando el ordenamiento de `core.base.semver.SemVer` para
+verificar la compatibilidad entre actualizaciones menores:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## Qué verifican los comandos {#what-the-commands-verify}
 

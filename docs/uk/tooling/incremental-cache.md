@@ -4,7 +4,7 @@ title: Інкрементальний кеш верифікації
 description: "Документація Verum: інкрементальний кеш верифікації."
 locale: "uk"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/uk/docs/tooling/incremental-cache"
 ---
 
@@ -16,6 +16,26 @@ slug: "/uk/docs/tooling/incremental-cache"
 зберігає на диску записи `(відбиток → вердикт)` для кожної теореми; коли запуск
 верифікації знаходить збіг відбитка для вердикту `Ok`, він повністю пропускає
 повторну перевірку ядром / SMT.
+
+## Швидкий старт {#quick-start}
+
+Обчисліть детерміновану константу відбитка на етапі компіляції за допомогою
+`@const fn` і підтвердьте ідентичні результати під час виконання:
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## Ментальна модель {#mental-model}
 

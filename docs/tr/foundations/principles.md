@@ -4,7 +4,7 @@ title: Mühendislik İlkeleri
 description: "Verum'daki her kararı şekillendiren mühendislik ilkeleri — kullandığın kadar öde, anlamsal dürüstlük, üç eksenli kapanış, gizli çalışma zamanı olmaması ve tek bir kaynağın mikrodenetleyici belleniminden doğrulanmış teorem derlemelerine kadar uzanmasını sağlayan ilkeler."
 locale: "tr"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/tr/docs/foundations/principles"
 ---
 
@@ -21,6 +21,36 @@ kadar — hepsi aynı kaynaktan — ölçeklenmesini sağlayan şeydir.
 İlkeler birleşir. Bunlardan herhangi birini çıkarmak dili değiştirir;
 herhangi birini zayıflatmak hedef kitleyi kaydırır. Burada, bir
 okuyucunun kod yazarken onlarla karşılaştığı sırayla sunulmaktadırlar.
+
+## Hızlı başlangıç {#quick-start}
+
+Verum'un temel ilkelerini — anlamsal türler, iyileştirme değişmezleri ve sihirsiz ödünç alma — yan yana koyan küçük bir modülü çalıştırın:
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. Yalnızca kullandığınız kadar ödeyin {#1-pay-only-for-what-you-use}
 

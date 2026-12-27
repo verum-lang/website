@@ -4,7 +4,7 @@ title: REPL de provas
 description: "Documentação do Verum: REPL de provas."
 locale: "pt-br"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/pt-br/docs/tooling/proof-repl"
 ---
 
@@ -24,6 +24,30 @@ Ele foi projetado para três públicos:
   incorporam a mesma máquina de estados e a expõem como um painel.
 - **Scripts de CI** que fixam transcrições de provas como testes de
   regressão.
+
+## Início rápido {#quick-start}
+
+Um pequeno lema aritmético e uma verificação executável prontos para execução passo a passo no `verum proof-repl`:
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## Modelo mental {#mental-model}
 

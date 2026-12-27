@@ -4,7 +4,7 @@ title: Impor sistem eksternal
 description: "Dokumentasi Verum: Impor sistem eksternal."
 locale: "id"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/id/docs/tooling/foreign-import"
 ---
 
@@ -22,6 +22,29 @@ Kerangka teorema, lema, dan korolari dipancarkan dengan badan placeholder
 dan memperlakukan sistem eksternal sebagai batas kepercayaan. Bagaimanapun juga,
 **rantai sitasi tetap terjaga**: `verum audit --framework-axioms` memunculkan
 setiap deklarasi yang diatribusikan ke sistem eksternal di dalam korpus.
+
+## Mulai cepat {#quick-start}
+
+Definisikan struktur header `@repr(C)` yang kompatibel dengan ABI C dengan
+bidang tak bertanda berlebar tetap (`UInt32`) dan validasi nilai tata letaknya langsung di Verum:
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## Model mental {#mental-model}
 

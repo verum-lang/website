@@ -4,7 +4,7 @@ title: REPL chứng minh
 description: "Tài liệu Verum: REPL chứng minh."
 locale: "vi"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/vi/docs/tooling/proof-repl"
 ---
 
@@ -17,6 +17,30 @@ Công cụ được thiết kế cho ba nhóm đối tượng:
 - **Các nhà toán học** xây dựng chứng minh từng bước trong một tệp kịch bản và phát lại một cách tất định.
 - **Các tích hợp IDE / TUI** (bên tiêu thụ sản xuất tự nhiên) nhúng cùng máy trạng thái đó và hiển thị dưới dạng một khung cửa sổ.
 - **Các kịch bản CI** ghim bản ghi phiên chứng minh làm bài kiểm thử hồi quy.
+
+## Bắt đầu nhanh {#quick-start}
+
+Một bổ đề số học nhỏ và phép kiểm tra thực thi được sẵn sàng để chạy từng bước trong `verum proof-repl`:
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## Mô hình tư duy {#mental-model}
 

@@ -4,7 +4,7 @@ title: CLI
 description: "Verum-Dokumentation: CLI."
 locale: "de"
 canonicalId: "tooling/cli"
-canonicalSha256: "a2a21bbf5b234a24"
+canonicalSha256: "6665dbaa0b73ba60"
 slug: "/de/docs/tooling/cli"
 ---
 
@@ -26,6 +26,24 @@ stellt folgende Unterbefehle bereit.
 | Optimierte native AOT-Binärdatei bauen (Tier 1) | `verum build --release` |
 | Code in CI formatieren und linten | `verum fmt --check && verum lint --deny-warnings` |
 | Die visuelle Studio-IDE starten | `verum studio` |
+
+### Ausführbares CLI-Ziel {#runnable-cli-target}
+
+Speichern Sie diese Datei als `src/main.vr` (oder übergeben Sie sie direkt an `verum run --interp`), um `verum check`, `verum run --interp`, `verum build` und `verum test` mit einem Smoke-Test zu prüfen:
+
+```verum
+/// Minimal runnable target for `verum check`, `verum run --interp`, `verum build`, and `verum test`.
+fn greeting(tool: &Text, tier: Int) -> Text {
+    f"{tool} ready on tier {tier}"
+}
+
+fn main() {
+    let tool = "verum";
+    let msg = greeting(&tool, 0);
+    assert_eq(msg, "verum ready on tier 0");
+    print(msg);
+}
+```
 
 ## Projektlebenszyklus {#project-lifecycle}
 

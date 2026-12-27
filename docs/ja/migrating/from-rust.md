@@ -4,7 +4,7 @@ title: Rust からの移行
 description: "Rust から Verum へ移行する開発者のための概念別マッピング。"
 locale: "ja"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1570cb93ad9a78ac"
+canonicalSha256: "084cb591e405f3c5"
 slug: "/ja/docs/migrating/from-rust"
 ---
 
@@ -20,6 +20,39 @@ Verum は Rust 開発者にとって馴染み深く感じられるはずです�
 4. **パス区切りは `::` ではなく `.`:** `Maybe.Some(x)`、`Result.Ok(v)`、`mount core.base.env;` のように記述します（Verum ソースコード内で `::` は使用しません）。
 5. **`verum check` で契約が失敗しない:** `verum check` は型検査のみを行います。`requires`/`ensures`/篩型に対して SMT ソルバを起動するには `verum verify` を実行してください。
 :::
+
+## クイックスタート {#quick-start}
+
+このコンパクトな例を実行して、Rust の `struct`、`impl`、`Vec`、`String`、`Option` に直接対応する Verum の表現を体感してみましょう。
+
+```verum
+/// Idiomatic Verum side-by-side with Rust habits: `type ... is`, `List`, `Text`, `Maybe`, `implement`.
+type Metric is {
+    name: Text,
+    samples: List<Int>,
+};
+
+implement Metric {
+    fn total(&self) -> Int {
+        let mut acc = 0;
+        for v in &self.samples {
+            acc = acc + *v;
+        }
+        acc
+    }
+
+    fn first(&self) -> Maybe<Int> {
+        if self.samples.is_empty() { Maybe.None } else { Maybe.Some(self.samples[0]) }
+    }
+}
+
+fn main() {
+    let m = Metric { name: "latency_ms", samples: [12, 18, 15] };
+    assert_eq(m.total(), 45);
+    assert_eq(m.first(), Maybe.Some(12));
+    print(f"{m.name}: total={m.total()}");
+}
+```
 
 ## クイックリファレンス {#quick-reference}
 

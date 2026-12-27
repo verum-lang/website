@@ -56,6 +56,27 @@ exempt-types         = ["UserId", "Hash"]
 
 That's it. The remaining sections show every available knob.
 
+### Runnable lint-clean example {#runnable-lint-clean-example}
+
+Save the following file and run `verum lint` alongside `verum run` to confirm that refined types, borrowed parameters, and explicit assertions pass the `recommended` and `strict` presets cleanly:
+
+```verum
+/// Clean refined code that passes the `recommended` and `strict` `[lint]` profiles
+/// without redundant refinements, unused bindings, or unchecked borrows.
+type NonEmptyPort is Int{>= 1 && <= 65535};
+
+fn format_bind(host: &Text, port: NonEmptyPort) -> Text {
+    f"{host}:{port}"
+}
+
+fn main() {
+    let host = "127.0.0.1";
+    let endpoint = format_bind(&host, 8080);
+    assert_eq(endpoint, "127.0.0.1:8080");
+    print(f"lint-clean endpoint: {endpoint}");
+}
+```
+
 ## Top-level `[lint]`
 
 ```toml

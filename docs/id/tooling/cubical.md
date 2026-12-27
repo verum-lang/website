@@ -4,7 +4,7 @@ title: Katalog Kubikal / HoTT
 description: "Dokumentasi Verum: Katalog Kubikal / HoTT."
 locale: "id"
 canonicalId: "tooling/cubical"
-canonicalSha256: "a765628ddd6fb777"
+canonicalSha256: "cd155daaf509088e"
 slug: "/id/docs/tooling/cubical"
 ---
 
@@ -15,6 +15,25 @@ dan HoTT semuanya hidup berdampingan di bawah pengaturan per korpus. Halaman ini
 **inventaris primitif bertipe** untuk lapisan kubikal / HoTT —
 blok penyusun yang diperiksa oleh kernel dan dirujuk oleh pembuktian
 ketika memerlukan induksi lintasan (*path induction*), transpor, penempelan (*glue*), atau univalensi.
+
+## Mulai cepat {#quick-start}
+
+Konstruksi saksi refleksivitas `refl(x)` bertipe `HottPath<T>(x, x)` dari
+`core.math.hott` dalam modul yang dapat dijalankan:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
 
 ## Model mental {#mental-model}
 

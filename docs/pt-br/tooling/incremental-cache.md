@@ -4,7 +4,7 @@ title: Cache de verificação incremental
 description: "Documentação do Verum: Cache de verificação incremental."
 locale: "pt-br"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/pt-br/docs/tooling/incremental-cache"
 ---
 
@@ -17,6 +17,26 @@ do Verum armazena registros por teorema `(fingerprint → veredito)` em
 disco; quando uma execução de `verify` encontra uma correspondência de
 impressão digital (fingerprint) para um veredito `Ok`, ela ignora
 completamente a reverificação pelo núcleo / SMT.
+
+## Início rápido {#quick-start}
+
+Calcule uma constante determinística de impressão digital em tempo de compilação via `@const fn` e
+confirme resultados idênticos em tempo de execução:
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## Modelo mental {#mental-model}
 

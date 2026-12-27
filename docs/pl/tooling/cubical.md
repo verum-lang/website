@@ -4,7 +4,7 @@ title: Katalog Cubical / HoTT
 description: "Dokumentacja Verum: Katalog Cubical / HoTT."
 locale: "pl"
 canonicalId: "tooling/cubical"
-canonicalSha256: "a765628ddd6fb777"
+canonicalSha256: "cd155daaf509088e"
 slug: "/pl/docs/tooling/cubical"
 ---
 
@@ -16,6 +16,25 @@ poszczególnych korpusów. Niniejsza strona omawia **typowany inwentarz prymityw
 dla warstwy kubicznej / HoTT — klocki konstrukcyjne sprawdzane przez jądro i
 cytowane przez dowody, gdy potrzebują indukcji po ścieżkach, transportu,
 sklejania (`Glue`) lub uniwalencji.
+
+## Szybki start {#quick-start}
+
+Skonstruuj świadectwo zwrotności `refl(x)` typu `HottPath<T>(x, x)` z
+`core.math.hott` w uruchamialnym module:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
 
 ## Model pojęciowy {#mental-model}
 

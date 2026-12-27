@@ -4,7 +4,7 @@ title: "Yerel cog bildirim kayıt defteri"
 description: "Verum dokümantasyonu: Yerel cog bildirim kayıt defteri."
 locale: "tr"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/tr/docs/tooling/cog-registry"
 ---
 
@@ -20,6 +20,23 @@ yönetmek için [cog paket komutlarını](/tr/docs/tooling/cog-packages) kullan�
 Yerel bildirim kataloğunun kendi JSON biçimi ve depolaması vardır. Kaynak
 arşivleri yüklemez, bağımlılıkları kurmaz veya bir bağımlılık kapanışını
 doğrulamaz.
+
+## Hızlı başlangıç {#quick-start}
+
+Küçük sürüm yükseltmeleri arasında uyumluluğu doğrulamak için yayımlanmış cog
+sürümlerini `core.base.semver.SemVer` sıralamasını kullanarak karşılaştırın:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## Komutların doğruladıkları {#what-the-commands-verify}
 

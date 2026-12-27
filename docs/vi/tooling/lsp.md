@@ -4,7 +4,7 @@ title: LSP
 description: Giao thức Máy chủ Ngôn ngữ 3.17 — chẩn đoán, hoàn thành mã, hiển thị thông tin khi di chuột, phản ví dụ kiểu tinh chỉnh, gợi ý CBGR.
 locale: "vi"
 canonicalId: "tooling/lsp"
-canonicalSha256: "c3e1ab915d29a4f2"
+canonicalSha256: "0954b911e8920d91"
 slug: "/vi/docs/tooling/lsp"
 ---
 
@@ -16,6 +16,36 @@ stdin/stdout theo mặc định, đồng thời hỗ trợ `--transport socket -
 `/tmp/verum-lsp.sock` hoặc Windows named pipe `\\.\pipe\verum-lsp`). Mọi trình soạn thảo
 lớn đều có thể kết nối. Máy chủ chia sẻ hạ tầng lập chỉ mục với
 [Studio](/vi/docs/tooling/studio) và REPL.
+
+## Bắt đầu nhanh {#quick-start}
+
+Mở tệp tự khép kín này trong bất kỳ trình soạn thảo nào hỗ trợ LSP để kiểm tra chữ ký tinh chỉnh khi di chuột, tầng mượn CBGR và chẩn đoán trực tiếp từ `verum lsp`:
+
+```verum
+/// A refined function whose signature, CBGR tier, and contract `verum lsp` surfaces on hover.
+type PositiveInt is Int{> 0};
+
+fn divide_positive(numerator: Int, divisor: PositiveInt) -> Int {
+    numerator / divisor
+}
+
+fn borrow_first(items: &List<Int>) -> Maybe<Int> {
+    if items.is_empty() {
+        Maybe.None
+    } else {
+        Maybe.Some(items[0])
+    }
+}
+
+fn main() {
+    let q = divide_positive(42, 6);
+    let data = [10, 20, 30];
+    let first = borrow_first(&data);
+    assert_eq(q, 7);
+    assert_eq(first, Maybe.Some(10));
+    print(f"lsp check ok: q={q}, first={first.unwrap()}");
+}
+```
 
 ## Xác minh thiết lập LSP trong 60 giây {#verify-lsp-in-60-seconds}
 

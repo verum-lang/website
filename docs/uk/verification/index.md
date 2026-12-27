@@ -5,7 +5,7 @@ slug: "/uk/docs/category/verification"
 description: "Документація Verum: Верифікація."
 locale: "uk"
 canonicalId: "verification/index"
-canonicalSha256: "a9c7e34f83028011"
+canonicalSha256: "2765276722ad24da"
 ---
 
 # Верифікація у Verum {#verification-in-verum}
@@ -31,6 +31,35 @@ Verum поєднує виконувані програми, контракти �
 :::
 
 ---
+
+## Швидкий старт {#quick-start}
+
+Запустіть один модуль Verum, що поєднує тип-уточнення, контракт функції, теорему, доведену за допомогою Z3, та виконувану функцію `main`:
+
+```verum
+/// Executable code, refinement type, contract, and linear arithmetic theorem in one module.
+type NonNegInt is Int{>= 0};
+
+fn apply_discount(price: NonNegInt, discount: NonNegInt) -> Int
+    requires discount <= price
+    ensures result >= 0 && result <= price
+{
+    price - discount
+}
+
+theorem discount_preserves_bounds(price: Int, discount: Int)
+    requires price >= 0 && discount >= 0 && discount <= price
+    ensures price - discount >= 0 && price - discount <= price
+{
+    proof by auto
+}
+
+fn main() {
+    let final_price = apply_discount(200, 30);
+    assert_eq(final_price, 170);
+    print(f"verified discount: 200 - 30 = {final_price}");
+}
+```
 
 ## 1. Основна теза {#1-the-core-thesis}
 

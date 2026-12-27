@@ -4,13 +4,33 @@ title: インクリメンタル検証キャッシュ
 description: "Verum ドキュメント：インクリメンタル検証キャッシュ。"
 locale: "ja"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/ja/docs/tooling/incremental-cache"
 ---
 
 # `verum cache-closure` — 定理単位のインクリメンタル検証キャッシュ {#verum-cache-closure-per-theorem-incremental-verification-cache}
 
 数百の定理を含むコーパス（典型的な研究用コーパスは 30 から 1000 以上に及びます）では、保存のたびに全体を再チェックすることは現実的ではありません。Verum の**クロージャハッシュ・インクリメンタルキャッシュ**は定理ごとの `(fingerprint → verdict)` レコードをディスクに保存し、検証実行時に `Ok` 判定のフィンガープリントと一致した場合、カーネルおよび SMT の再チェックを完全にスキップします。
+
+## クイックスタート {#quick-start}
+
+`@const fn` を用いて決定的なコンパイル時フィンガープリント定数を計算し、
+実行時にも同一の結果が得られることを確認します：
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## メンタルモデル {#mental-model}
 

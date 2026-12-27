@@ -4,7 +4,7 @@ title: "Inspection de certificats SMT"
 description: "Documentation Verum : inspection de certificats SMT — formats, pipeline de rejeu structurel, backends, schéma JSON et frontières d'autorité."
 locale: "fr"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "1a63a43a1107a7dc"
+canonicalSha256: "0fb3e89e3555fa2e"
 slug: "/fr/docs/tooling/cert-replay"
 ---
 
@@ -33,6 +33,43 @@ base de confiance.
 Pour les termes de preuve natifs vérifiés par rapport à des énoncés exacts
 par les vérificateurs natifs de confiance de Verum, utilisez
 [le rejeu de preuves natives](./native-proof-replay.md).
+
+## Démarrage rapide {#quick-start}
+
+Modélisez le verdict d’enveloppe `StructuralOnly` contre `Rejected` renvoyé par `verum cert-replay` avant d’invoquer des backends de rejeu externes :
+
+```verum
+type ReplayStatus is StructuralOnly | Accepted | Rejected(Text);
+
+type CertificateEnvelope is {
+    format: Text,
+    theory: Text,
+    conclusion: Text,
+    body_hash_hex: Text,
+};
+
+fn inspect_structural(env: &CertificateEnvelope) -> ReplayStatus {
+    if env.body_hash_hex.len() != 64 {
+        return ReplayStatus.Rejected("invalid BLAKE3 hex digest length");
+    }
+    if env.conclusion.is_empty() {
+        return ReplayStatus.Rejected("empty conclusion");
+    }
+    ReplayStatus.StructuralOnly
+}
+
+fn main() {
+    let env = CertificateEnvelope {
+        format: "alethe",
+        theory: "QF_LIA",
+        conclusion: "(= (+ x 0) x)",
+        body_hash_hex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    };
+    let status = inspect_structural(&env);
+    assert(status is ReplayStatus.StructuralOnly);
+    print(f"cert-replay format={env.format} theory={env.theory} status=StructuralOnly");
+}
+```
 
 ## Référence des sous-commandes {#subcommand-reference}
 

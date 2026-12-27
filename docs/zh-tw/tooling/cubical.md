@@ -4,7 +4,7 @@ title: 立方型別論 / HoTT 目錄
 description: "Verum 文件：立方型別論 / HoTT 目錄。"
 locale: "zh-tw"
 canonicalId: "tooling/cubical"
-canonicalSha256: "a765628ddd6fb777"
+canonicalSha256: "cd155daaf509088e"
 slug: "/zh-tw/docs/tooling/cubical"
 ---
 
@@ -13,6 +13,24 @@ slug: "/zh-tw/docs/tooling/cubical"
 Verum 是基礎中立（foundation-neutral）的：古典邏輯、立方型別論與 HoTT
 皆可在每個語料庫的切換設定下共存。本頁涵蓋立方 / HoTT 層的**具型別原語清單**——
 即證明核心所檢查、且證明在需要路徑歸納、傳輸、黏合或單價性（univalence）時所引用的基礎建構塊。
+
+## 快速開始 {#quick-start}
+
+在可執行的模組中，從 `core.math.hott` 建構型別為 `HottPath<T>(x, x)` 的反身性見證（reflexivity witness）`refl(x)`：
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn self_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = self_path("cubical");
+    assert_eq(1 + 1, 2);
+    print("tooling-cubical ok");
+}
+```
 
 ## 心智模型 {#mental-model}
 

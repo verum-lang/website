@@ -4,7 +4,7 @@ title: Rust에서 전환하기
 description: Verum으로 전환하는 Rust 개발자를 위한 개념별 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1570cb93ad9a78ac"
+canonicalSha256: "084cb591e405f3c5"
 slug: "/ko/docs/migrating/from-rust"
 ---
 
@@ -19,6 +19,39 @@ Rust 개발자에게 Verum은 금방 친숙하게 느껴질 것입니다. 아래
 4. **경로는 `::`가 아니라 `.`을 사용:** `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;`로 작성하십시오(Verum 소스에서는 `::`를 절대 사용하지 않습니다).
 5. **`verum check`에서 계약이 실패하지 않는 문제:** `verum check`는 타입 검사만 수행합니다. `requires`/`ensures`/정제 조건에 대해 SMT 솔버를 호출하려면 `verum verify`를 실행하십시오.
 :::
+
+## 빠른 시작 {#quick-start}
+
+이 간결한 예제를 실행하여 Rust의 `struct`, `impl`, `Vec`, `String`, `Option`에 직접 대응하는 Verum 문법을 익혀 보십시오:
+
+```verum
+/// Idiomatic Verum side-by-side with Rust habits: `type ... is`, `List`, `Text`, `Maybe`, `implement`.
+type Metric is {
+    name: Text,
+    samples: List<Int>,
+};
+
+implement Metric {
+    fn total(&self) -> Int {
+        let mut acc = 0;
+        for v in &self.samples {
+            acc = acc + *v;
+        }
+        acc
+    }
+
+    fn first(&self) -> Maybe<Int> {
+        if self.samples.is_empty() { Maybe.None } else { Maybe.Some(self.samples[0]) }
+    }
+}
+
+fn main() {
+    let m = Metric { name: "latency_ms", samples: [12, 18, 15] };
+    assert_eq(m.total(), 45);
+    assert_eq(m.first(), Maybe.Some(12));
+    print(f"{m.name}: total={m.total()}");
+}
+```
 
 ## 빠른 참조 {#quick-reference}
 

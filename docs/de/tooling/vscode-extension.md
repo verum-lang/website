@@ -4,7 +4,7 @@ title: VS-Code-Erweiterung
 description: Verum-Sprachunterstützung für Visual Studio Code — Syntax, LSP, Inlay-Hinweise, Debugger, Profil-Dashboard.
 locale: "de"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/de/docs/tooling/vscode-extension"
 ---
 
@@ -17,6 +17,30 @@ Verfeinerungstypen, CBGR-Analyse, SMT-gestützte Verifikation) erfolgt im
 `verum`-Binary. Die Erweiterung stellt die Editor-Oberfläche bereit:
 Syntaxhervorhebung, Snippets, Befehle, Inlay-Hinweise, Code-Aktionen, das
 Profil-Dashboard und die Debugger-Integration.
+
+## Schnellstart {#quick-start}
+
+Erstellen Sie eine einzelne `.vr`-Datei in Ihrem VS-Code-Workspace, um Syntaxhervorhebung, Hover-Typen, Inlay-Hinweise sowie das Debugging mit `verum run` / `verum dap` durchgängig zu bestätigen:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## Installation {#install}
 

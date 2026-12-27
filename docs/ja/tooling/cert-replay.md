@@ -4,7 +4,7 @@ title: SMT 証明書の検査
 description: "Verum ドキュメント: SMT 証明書の検査 — フォーマット、構造的リプレイパイプライン、バックエンド、JSON スキーマ、および権威境界。"
 locale: "ja"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "1a63a43a1107a7dc"
+canonicalSha256: "0fb3e89e3555fa2e"
 slug: "/ja/docs/tooling/cert-replay"
 ---
 
@@ -17,6 +17,43 @@ slug: "/ja/docs/tooling/cert-replay"
 証明書には、偽の結論と、新しく計算されて一致する BLAKE3 ハッシュの両方を含めることが可能です。同様に、`refl` のような規則名を認識したとしても、そのステップの結論にある 2 つの項が等しいことを確立するわけではありません。整合性と規則名のカバレッジは、破損した出力や不正な形式のソルバ出力を検出するための有用な診断情報ですが、どちらも SMT ソルバを信頼計算基盤（TCB）から排除するものではありません。
 
 Verum の信頼できるネイティブチェッカによって厳密な命題に対して検証されるネイティブ証明項については、[ネイティブ証明リプレイ](./native-proof-replay.md)を使用してください。
+
+## クイックスタート {#quick-start}
+
+外部のリプレイバックエンドを呼び出す前に、`verum cert-replay` が返す `StructuralOnly` と `Rejected` のエンベロープ判定をモデル化します。
+
+```verum
+type ReplayStatus is StructuralOnly | Accepted | Rejected(Text);
+
+type CertificateEnvelope is {
+    format: Text,
+    theory: Text,
+    conclusion: Text,
+    body_hash_hex: Text,
+};
+
+fn inspect_structural(env: &CertificateEnvelope) -> ReplayStatus {
+    if env.body_hash_hex.len() != 64 {
+        return ReplayStatus.Rejected("invalid BLAKE3 hex digest length");
+    }
+    if env.conclusion.is_empty() {
+        return ReplayStatus.Rejected("empty conclusion");
+    }
+    ReplayStatus.StructuralOnly
+}
+
+fn main() {
+    let env = CertificateEnvelope {
+        format: "alethe",
+        theory: "QF_LIA",
+        conclusion: "(= (+ x 0) x)",
+        body_hash_hex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    };
+    let status = inspect_structural(&env);
+    assert(status is ReplayStatus.StructuralOnly);
+    print(f"cert-replay format={env.format} theory={env.theory} status=StructuralOnly");
+}
+```
 
 ## サブコマンドリファレンス {#subcommand-reference}
 

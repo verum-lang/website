@@ -4,7 +4,7 @@ title: Registro local de manifestos cog
 description: "Documentação do Verum: Registro local de manifestos cog."
 locale: "pt-br"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/pt-br/docs/tooling/cog-registry"
 ---
 
@@ -18,6 +18,23 @@ Para publicar pacotes de código-fonte em um registro em rede e gerenciar depend
 de projeto, use os [comandos de pacote cog](/pt-br/docs/tooling/cog-packages).
 O catálogo local de manifestos possui seu próprio formato JSON e armazenamento. Ele não
 envia arquivos de código-fonte, não instala dependências nem verifica um fechamento de dependências.
+
+## Início rápido {#quick-start}
+
+Compare versões publicadas de cogs usando a ordenação de `core.base.semver.SemVer` para
+verificar a compatibilidade entre atualizações menores:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## O que os comandos verificam {#what-the-commands-verify}
 

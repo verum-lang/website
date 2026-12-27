@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — 診斷、自動完成、懸停資訊、精化型別反例、CBGR 提示。
 locale: "zh-tw"
 canonicalId: "tooling/lsp"
-canonicalSha256: "c3e1ab915d29a4f2"
+canonicalSha256: "0954b911e8920d91"
 slug: "/zh-tw/docs/tooling/lsp"
 ---
 
@@ -15,6 +15,36 @@ slug: "/zh-tw/docs/tooling/lsp"
 `--transport pipe`（Unix 網域通訊端 `/tmp/verum-lsp.sock` 或 Windows 具名管道
 `\\.\pipe\verum-lsp`）。所有主流編輯器皆可連線。此伺服器與
 [Studio](/zh-tw/docs/tooling/studio) 及 REPL 共用同一套索引基礎設施。
+
+## 快速開始 {#quick-start}
+
+在任何支援 LSP 的編輯器中開啟這個獨立檔案，即可檢視 `verum lsp` 提供的精化懸停簽章、CBGR 借用層級與即時診斷資訊：
+
+```verum
+/// A refined function whose signature, CBGR tier, and contract `verum lsp` surfaces on hover.
+type PositiveInt is Int{> 0};
+
+fn divide_positive(numerator: Int, divisor: PositiveInt) -> Int {
+    numerator / divisor
+}
+
+fn borrow_first(items: &List<Int>) -> Maybe<Int> {
+    if items.is_empty() {
+        Maybe.None
+    } else {
+        Maybe.Some(items[0])
+    }
+}
+
+fn main() {
+    let q = divide_positive(42, 6);
+    let data = [10, 20, 30];
+    let first = borrow_first(&data);
+    assert_eq(q, 7);
+    assert_eq(first, Maybe.Some(10));
+    print(f"lsp check ok: q={q}, first={first.unwrap()}");
+}
+```
 
 ## 在 60 秒內驗證您的 LSP 設定 {#verify-lsp-in-60-seconds}
 

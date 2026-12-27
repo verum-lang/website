@@ -4,7 +4,7 @@ title: テスト
 description: "Verum ドキュメント: テスト。"
 locale: "ja"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/ja/docs/tooling/testing"
 ---
 
@@ -20,6 +20,25 @@ verum test --interp           # 同じだが Tier 0 インタプリタ経由で�
 verum test --list             # 実行せず、検出されたテストのみを表示
 verum test --format junit     # CI 向けに JUnit XML を出力
 verum bench                   # 時間予算サンプリングで @bench を実行
+```
+
+## クイックスタート {#quick-start}
+
+`@test` 配下にテストケースを整理する前に、Verum 組み込みの `assert_eq` および
+`assert_ne` 関数（`!` マクロ接尾辞なし）を使って境界の振る舞いを確認します：
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## テスト・検証スタイルの選択 {#choosing-a-testing-style}

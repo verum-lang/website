@@ -4,7 +4,7 @@ title: 语义诚实
 description: 类型名表达值的语义，而非其存储布局。
 locale: "zh"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "be0ba5d51e0132ea"
+canonicalSha256: "c849f957e6863772"
 slug: "/zh/docs/foundations/semantic-honesty"
 ---
 
@@ -13,6 +13,33 @@ slug: "/zh/docs/foundations/semantic-honesty"
 > 类型名承诺的是**值代表什么意义**，而非**它如何存储**。
 
 将这一条规则贯彻到底，正是 Verum 代码呈现如今面貌的原因——也是语言[工程原则](/zh/docs/foundations/principles)中的第二条。本页阐明它的含义、代价与禁忌。
+
+## 快速开始 {#quick-start}
+
+通过一段可直接运行的代码片段，直观体验 Verum 的语义化词表（`Text`、`List`、`Map`、`Maybe`）：
+
+```verum
+/// Semantic names (`Text`, `List`, `Map`, `Maybe`) describe intent rather than memory representation.
+fn index_items(names: &List<Text>) -> Map<Text, Int> {
+    let mut table: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < names.len() {
+        table.insert(names[i].clone(), i);
+        i = i + 1;
+    }
+    table
+}
+
+fn main() {
+    let items: List<Text> = ["alpha", "beta", "gamma"];
+    let table = index_items(&items);
+    let k = "beta";
+    let pos = table.get(&k);
+    assert(pos is Maybe.Some(_));
+    assert_eq(*pos.unwrap(), 1);
+    print(f"semantic-honesty index(beta) = {*pos.unwrap()}");
+}
+```
 
 ## 操作性命名的问题 {#the-problem-with-operational-names}
 

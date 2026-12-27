@@ -14,6 +14,30 @@ validation, CBGR analysis, SMT-backed verification) happens in the
 highlighting, snippets, commands, inlay hints, code actions, the
 profile dashboard, and the debug integration.
 
+## Quick start {#quick-start}
+
+Create a single `.vr` file in your VS Code workspace to confirm highlighting, hover types, inlay hints, and `verum run` / `verum dap` debugging end-to-end:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
+
 ## Install
 
 ### From the Marketplace

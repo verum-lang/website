@@ -4,7 +4,7 @@ title: Desde Go
 description: Para desarrolladores de Go — mapeo de modismos a Verum.
 locale: "es"
 canonicalId: "migrating/from-go"
-canonicalSha256: "e5e27fb57a0c4cc2"
+canonicalSha256: "db85ac330a147445"
 slug: "/es/docs/migrating/from-go"
 ---
 
@@ -21,6 +21,38 @@ los tipos suma son reales, los errores son valores pero mejores).
 4. **Firmas explícitas de error y dependencia:** propaga errores con `?` sobre `Result<T, E>` y declara dependencias en tiempo de ejecución mediante `using [Logger, Database]` en lugar de globales ocultos.
 5. **Pruebas y verificación:** coloca funciones `@test` en `tests/*.vr` (`verum test`) y ejecuta `verum verify` para demostrar cláusulas de refinamiento y contrato.
 :::
+
+## Inicio rápido {#quick-start}
+
+Ejecuta este ejemplo para comparar los tipos suma de Verum, `Result<T, E>` y el `match` exhaustivo frente a los retornos `(T, error)` de Go:
+
+```verum
+/// Sum types, `Result`, and pattern matching replacing Go's `(T, error)` pairs and sentinel errors.
+type ParseErr is Empty | OutOfRange(Int);
+
+fn validate_port(port: Int) -> Result<Int, ParseErr> {
+    if port == 0 {
+        return Result.Err(ParseErr.Empty);
+    }
+    if port < 1 || port > 65535 {
+        return Result.Err(ParseErr.OutOfRange(port));
+    }
+    Result.Ok(port)
+}
+
+fn main() {
+    let ok = validate_port(8080);
+    let bad = validate_port(70000);
+    assert(bad is Result.Err(ParseErr.OutOfRange(70000)));
+    match ok {
+        Result.Ok(port) => {
+            assert_eq(port, 8080);
+            print(f"validated port={port}");
+        }
+        Result.Err(_) => panic("unexpected error"),
+    }
+}
+```
 
 ## Referencia rápida {#quick-reference}
 

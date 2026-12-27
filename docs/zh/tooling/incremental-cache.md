@@ -4,13 +4,32 @@ title: 增量验证缓存
 description: "Verum 文档：增量验证缓存。"
 locale: "zh"
 canonicalId: "tooling/incremental-cache"
-canonicalSha256: "ce480252f48fc8d5"
+canonicalSha256: "d1d98445c791b085"
 slug: "/zh/docs/tooling/incremental-cache"
 ---
 
 # `verum cache-closure` — 按定理粒度的增量验证缓存 {#verum-cache-closure-per-theorem-incremental-verification-cache}
 
 对于包含数百条定理的语料库（典型研究语料库的规模在 30 到 1000+ 条定理之间），每次保存都执行全量重新检查是不可接受的。Verum 的**闭包哈希增量缓存**会在磁盘上存储按定理粒度的 `(fingerprint → verdict)` 记录；当一次验证运行命中状态为 `Ok` 的指纹时，就会完全跳过内核 / SMT 重新检查。
+
+## 快速开始 {#quick-start}
+
+通过 `@const fn` 计算确定性的编译期指纹常量，并在运行时确认结果一致：
+
+```verum
+@const
+fn fingerprint_seed(a: Int, b: Int) -> Int {
+    a * 31 + b
+}
+
+const CACHE_TAG: Int = fingerprint_seed(17, 42);
+
+fn main() {
+    assert_eq(CACHE_TAG, 569);
+    assert_eq(fingerprint_seed(17, 42), CACHE_TAG);
+    print(f"incremental-cache ok: tag={CACHE_TAG}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

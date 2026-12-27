@@ -4,7 +4,7 @@ title: "증명 REPL"
 description: "Verum 문서: 증명 REPL."
 locale: "ko"
 canonicalId: "tooling/proof-repl"
-canonicalSha256: "995ac8463532cf4a"
+canonicalSha256: "008b0170a7937cc2"
 slug: "/ko/docs/tooling/proof-repl"
 ---
 
@@ -23,6 +23,30 @@ slug: "/ko/docs/tooling/proof-repl"
   실제 프로덕션 소비자.
 - **CI 스크립트**: 증명 트랜스크립트를 회귀 테스트로 고정해 검증하려는
   자동화 환경.
+
+## 빠른 시작 {#quick-start}
+
+`verum proof-repl`에서 단계별로 실행해 볼 수 있는 작은 산술 보조정리와 실행 가능한 검사 코드입니다:
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
 
 ## 멘탈 모델 {#mental-model}
 

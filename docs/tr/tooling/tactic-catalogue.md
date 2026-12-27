@@ -4,7 +4,7 @@ title: Taktik kataloğu
 description: "Verum belgeleri: Taktik kataloğu."
 locale: "tr"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "6f7441b3ee82b215"
+canonicalSha256: "ba2483b3f0e466ad"
 slug: "/tr/docs/tooling/tactic-catalogue"
 ---
 
@@ -36,6 +36,27 @@ bölümüne geçebilirsiniz. Daha önce hiç kanıt yazmadıysanız,
 buradan başlayın.
 
 ---
+
+## Hızlı başlangıç {#quick-start}
+
+Çalıştırılabilir bir `fn main()` ile aynı modülde iki cebirsel özdeşlik
+teoremini `proof by auto` ile kanıtlayın:
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
 
 ## Taktik nedir? {#what-is-a-tactic}
 

@@ -4,7 +4,7 @@ title: Pengujian properti
 description: "Dokumentasi Verum: Pengujian properti."
 locale: "id"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dbce1505c4e012fd"
+canonicalSha256: "2f7b9043da9ce408"
 slug: "/id/docs/tooling/property-testing"
 ---
 
@@ -32,6 +32,35 @@ langsung.
 @property
 fn addition_is_commutative(x: Int, y: Int) {
     assert_eq(x + y, y + x);
+}
+```
+
+## Mulai cepat {#quick-start}
+
+Verifikasi properti involusi (`reverse(reverse(xs)) == xs`) langsung di dalam
+`fn main()` sebelum menaikkannya menjadi pengujian `@property` teracak di bawah
+`verum test`:
+
+```verum
+fn reverse_list(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i -= 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    // Involution property: reverse(reverse(xs)) == xs
+    let xs = List.from([1, 2, 3, 4, 5]);
+    let twice = reverse_list(&reverse_list(&xs));
+    assert_eq(twice.len(), xs.len());
+    for i in 0..xs.len() {
+        assert_eq(twice[i], xs[i]);
+    }
+    print(f"property-testing ok: len={twice.len()}");
 }
 ```
 

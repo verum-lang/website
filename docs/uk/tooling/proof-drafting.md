@@ -4,7 +4,7 @@ title: Складання доведень
 description: "Документація Verum: складання доведень."
 locale: "uk"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "6b9891f7941457c5"
+canonicalSha256: "5c97ea1bd813ebdb"
 slug: "/uk/docs/tooling/proof-drafting"
 ---
 
@@ -16,6 +16,37 @@ slug: "/uk/docs/tooling/proof-drafting"
 ранжовані підказки наступного кроку тактики з обґрунтуваннями, оцінками та
 категоріями — саме ті дані, які IDE показує при наведенні курсора на
 відкриту ціль доведення.
+
+## Швидкий старт {#quick-start}
+
+Виконуваний файл з обмеженою лемою та теоремою, відкриті цілі яких можна передати безпосередньо до `verum proof-draft`:
+
+```verum
+lemma succ_strictly_greater(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + 1 > n
+{
+    proof by auto
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + n >= 0
+{
+    proof by auto
+}
+
+fn clamp_nonneg(x: Int) -> Int {
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    let v = clamp_nonneg(7);
+    assert(v + 1 > v);
+    assert(v + v >= 0);
+    print(f"proof-draft goal checked: v={v}");
+}
+```
 
 ## Ментальна модель {#mental-model}
 

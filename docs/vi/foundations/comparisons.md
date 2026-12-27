@@ -4,7 +4,7 @@ title: So sánh với các ngôn ngữ khác
 description: Vị thế của Verum khi đặt cạnh Rust, OCaml, Swift, Idris, Dafny và F*.
 locale: "vi"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "a9bf16962eae2af8"
+canonicalSha256: "eee2e59237530fc8"
 slug: "/vi/docs/foundations/comparisons"
 ---
 
@@ -14,6 +14,37 @@ Bản định vị Verum khi đặt cạnh những ngôn ngữ mà Verum kế th
 và thu hút nhiều người dùng nhất. Các đánh giá ở đây mang tính thẳng thắn:
 khi một ngôn ngữ khác là lựa chọn phù hợp hơn cho một bài toán cụ thể,
 trang này sẽ nói rõ điều đó.
+
+## Bắt đầu nhanh {#quick-start}
+
+Xem sự kết hợp đặc trưng của Verum — các kiểu ngữ nghĩa, ràng buộc tinh chỉnh, và cơ chế tiêm phụ thuộc tường minh `using [...]` — chạy trong một chương trình ngắn gọn:
+
+```verum
+/// Verum's distinct combination in one compact program: semantic types, refinement, and explicit context DI.
+context Ticker {
+    fn now_ms(&self) -> Int;
+}
+
+type FixedTicker is { ms: Int };
+
+implement FixedTicker {
+    fn now_ms(&self) -> Int { self.ms }
+}
+
+type PositiveBudget is Int{> 0};
+
+fn remaining_ms(deadline: Int, budget: PositiveBudget) -> Int using [Ticker] {
+    let elapsed = Ticker.now_ms();
+    if deadline > elapsed { deadline - elapsed } else { budget }
+}
+
+fn main() {
+    provide Ticker = FixedTicker { ms: 100 };
+    let rem = remaining_ms(250, 50);
+    assert_eq(rem, 150);
+    print(f"remaining_ms={rem}");
+}
+```
 
 ## Bộ chọn nhanh: ngôn ngữ nào cho khối lượng công việc nào {#which-language-for-which-workload}
 

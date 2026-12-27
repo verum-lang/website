@@ -4,7 +4,7 @@ title: 設計原則
 description: Verum のあらゆる判断を形作るエンジニアリング原則 — 使った分だけ支払う原則、意味的誠実さ、3 軸閉包、隠れたランタイムの排除、そして単一ソースでマイコンファームウェアから検証済み定理コーパスまで貫く原則群。
 locale: "ja"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/ja/docs/foundations/principles"
 ---
 
@@ -13,6 +13,36 @@ slug: "/ja/docs/foundations/principles"
 Verum は極めて高い表現力を備えた汎用システム言語です。その原則は単なる好みの指針ではなく、文法・型システム・メモリモデル・ランタイム・ツールチェーンに具体的な帰結をもたらす**制約**として定められています。いずれか 1 つでも欠ければ言語の性質が変わり、いずれか 1 つでも弱めれば対象領域がずれます。単一のソースコードから組み込みファームウェア、アプリケーション、高信頼ソフトウェア、純粋数学までスケールするのは、これら 10 の原則が噛み合っているからです。
 
 以下では、コードを書く読み手が順に出会う流れで各原則を述べます。
+
+## クイックスタート {#quick-start}
+
+Verum の中核となる原則 — 意味的な型、篩型不変条件、そしてマジックのない借用 — を並べて示す小さなモジュールを実行してみましょう。
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. 使った分だけ支払う {#1-pay-only-for-what-you-use}
 

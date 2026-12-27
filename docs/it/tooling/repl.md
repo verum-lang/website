@@ -4,7 +4,7 @@ title: REPL
 description: "Sessione interattiva da terminale per Verum supportata dal type checker completo, dalla libreria standard, dal preludio per gli script e dall'interprete VBC."
 locale: "it"
 canonicalId: "tooling/repl"
-canonicalSha256: "ee0fbedc8fa10176"
+canonicalSha256: "703157d07efc84f1"
 slug: "/it/docs/tooling/repl"
 ---
 
@@ -17,6 +17,30 @@ dall'interprete VBC (bytecode Verum). Usare
 [Studio](/it/docs/tooling/studio) quando si desidera un'area di lavoro
 grafica con navigazione del progetto, diagnostica nell'editor e
 risultati registrati.
+
+## Avvio rapido {#quick-start}
+
+Esegui questa funzione autonoma in un file oppure incolla `fib` direttamente in
+`verum repl` per valutare espressioni interattive:
+
+```verum
+fn fib(n: Int) -> Int {
+    let mut a = 0;
+    let mut b = 1;
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+
+fn main() {
+    assert_eq(fib(0), 0);
+    assert_eq(fib(10), 55);
+    print(f"repl ok: fib(10)={fib(10)}");
+}
+```
 
 ## Avvio {#launching}
 

@@ -23,6 +23,24 @@ exposes the following subcommands.
 | Format and lint code in CI | `verum fmt --check && verum lint --deny-warnings` |
 | Launch the visual Studio IDE | `verum studio` |
 
+### Runnable CLI target {#runnable-cli-target}
+
+Save this file as `src/main.vr` (or pass it directly to `verum run --interp`) to smoke-test `verum check`, `verum run --interp`, `verum build`, and `verum test`:
+
+```verum
+/// Minimal runnable target for `verum check`, `verum run --interp`, `verum build`, and `verum test`.
+fn greeting(tool: &Text, tier: Int) -> Text {
+    f"{tool} ready on tier {tier}"
+}
+
+fn main() {
+    let tool = "verum";
+    let msg = greeting(&tool, 0);
+    assert_eq(msg, "verum ready on tier 0");
+    print(msg);
+}
+```
+
 ## Project lifecycle
 
 ```bash

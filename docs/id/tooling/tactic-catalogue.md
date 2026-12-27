@@ -4,7 +4,7 @@ title: Katalog taktik
 description: "Dokumentasi Verum: Katalog taktik."
 locale: "id"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "6f7441b3ee82b215"
+canonicalSha256: "ba2483b3f0e466ad"
 slug: "/id/docs/tooling/tactic-catalogue"
 ---
 
@@ -33,6 +33,27 @@ Jika Anda sudah mengenal Coq / Lean / Isabelle, langsung saja lompat ke
 belum pernah menulis bukti, mulailah dari sini.
 
 ---
+
+## Mulai cepat {#quick-start}
+
+Tuntaskan dua teorema identitas aljabar dengan `proof by auto` di dalam modul
+yang sama dengan `fn main()` yang dapat dijalankan:
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
 
 ## Apa itu taktik? {#what-is-a-tactic}
 

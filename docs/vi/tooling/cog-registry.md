@@ -4,7 +4,7 @@ title: Sổ đăng ký tệp kê khai cog cục bộ
 description: "Tài liệu Verum: Sổ đăng ký tệp kê khai cog cục bộ."
 locale: "vi"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/vi/docs/tooling/cog-registry"
 ---
 
@@ -18,6 +18,23 @@ slug: "/vi/docs/tooling/cog-registry"
 dự án, hãy dùng [các lệnh gói cog](/vi/docs/tooling/cog-packages).
 Danh mục tệp kê khai cục bộ có định dạng JSON và lưu trữ riêng. Nó không
 tải lên kho lưu trữ mã nguồn, cài đặt phần phụ thuộc hay kiểm chứng một bao đóng phần phụ thuộc.
+
+## Bắt đầu nhanh {#quick-start}
+
+So sánh các phiên bản cog đã xuất bản bằng thứ tự của `core.base.semver.SemVer`
+để xác minh tính tương thích qua các bản nâng cấp thứ yếu (minor):
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## Những gì các lệnh kiểm chứng {#what-the-commands-verify}
 

@@ -4,7 +4,7 @@ title: CLI
 description: "Verum dokümantasyonu: CLI."
 locale: "tr"
 canonicalId: "tooling/cli"
-canonicalSha256: "a2a21bbf5b234a24"
+canonicalSha256: "6665dbaa0b73ba60"
 slug: "/tr/docs/tooling/cli"
 ---
 
@@ -26,6 +26,24 @@ dosyada bir aradadır. Aşağıdaki alt komutları sunar.
 | Eniyilenmiş yerel AOT ikili dosyası derleme (Katman 1) | `verum build --release` |
 | CI içinde kodu biçimlendirme ve lint denetimi yapma | `verum fmt --check && verum lint --deny-warnings` |
 | Görsel Studio IDE'yi başlatma | `verum studio` |
+
+### Çalıştırılabilir CLI hedefi {#runnable-cli-target}
+
+`verum check`, `verum run --interp`, `verum build` ve `verum test` komutlarını duman testinden geçirmek için bu dosyayı `src/main.vr` olarak kaydedin (veya doğrudan `verum run --interp` komutuna verin):
+
+```verum
+/// Minimal runnable target for `verum check`, `verum run --interp`, `verum build`, and `verum test`.
+fn greeting(tool: &Text, tier: Int) -> Text {
+    f"{tool} ready on tier {tier}"
+}
+
+fn main() {
+    let tool = "verum";
+    let msg = greeting(&tool, 0);
+    assert_eq(msg, "verum ready on tier 0");
+    print(msg);
+}
+```
 
 ## Proje yaşam döngüsü {#project-lifecycle}
 

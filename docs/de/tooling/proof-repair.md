@@ -4,7 +4,7 @@ title: Beweisreparatur
 description: "Verum-Dokumentation: Beweisreparatur."
 locale: "de"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/de/docs/tooling/proof-repair"
 ---
 
@@ -13,6 +13,27 @@ slug: "/de/docs/tooling/proof-repair"
 Wenn der Kernel einen Term ablehnt oder der Typprüfer bei einer Verifikationsverpflichtung fehlschlägt, benötigen nachgelagerte Werkzeuge (IDE / REPL / CLI) mehr als nur eine Fehlermeldung — sie benötigen **umsetzbare Reparaturvorschläge**, geordnet nach Wahrscheinlichkeit, mit Hinweisen auf verwandte Theoreme, Deep-Link-Dokumentation und strukturierten Feldern, die sich für IDE-Code-Actions eignen.
 
 `verum proof-repair` ist die CLI-Schnittstelle für diese Engine.
+
+## Schnellstart {#quick-start}
+
+Eine verifizierte Funktion, die die verschärfte Vorbedingung zeigt, welche `verum proof-repair` vorschlägt, wenn ein Subtraktionsvertrag bei der Verifikation fehlschlägt:
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## Denkmodell {#mental-model}
 

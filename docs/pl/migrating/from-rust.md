@@ -4,7 +4,7 @@ title: Z Rusta
 description: "Mapowanie pojęcie po pojęciu dla programistów Rusta przechodzących na Verum."
 locale: "pl"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1570cb93ad9a78ac"
+canonicalSha256: "084cb591e405f3c5"
 slug: "/pl/docs/migrating/from-rust"
 ---
 
@@ -21,6 +21,39 @@ poniżej pozwala szybko zacząć pisać kod; niuanse oznaczono jako
 4. **Ścieżki używają `.`, a nie `::`:** pisz `Maybe.Some(x)`, `Result.Ok(v)`, `mount core.base.env;` (nigdy `::` w kodzie źródłowym Verum).
 5. **Kontrakty nie zawodzą przy `verum check`:** `verum check` sprawdza wyłącznie typy; uruchom `verum verify`, aby wywołać solwer SMT dla `requires`/`ensures`/uściśleń.
 :::
+
+## Szybki start {#quick-start}
+
+Uruchom ten zwięzły przykład, aby zobaczyć bezpośrednie odpowiedniki konstrukcji z Rusta (`struct`, `impl`, `Vec`, `String` i `Option`) w Verum:
+
+```verum
+/// Idiomatic Verum side-by-side with Rust habits: `type ... is`, `List`, `Text`, `Maybe`, `implement`.
+type Metric is {
+    name: Text,
+    samples: List<Int>,
+};
+
+implement Metric {
+    fn total(&self) -> Int {
+        let mut acc = 0;
+        for v in &self.samples {
+            acc = acc + *v;
+        }
+        acc
+    }
+
+    fn first(&self) -> Maybe<Int> {
+        if self.samples.is_empty() { Maybe.None } else { Maybe.Some(self.samples[0]) }
+    }
+}
+
+fn main() {
+    let m = Metric { name: "latency_ms", samples: [12, 18, 15] };
+    assert_eq(m.total(), 45);
+    assert_eq(m.first(), Maybe.Some(12));
+    print(f"{m.name}: total={m.total()}");
+}
+```
 
 ## Szybkie zestawienie {#quick-reference}
 

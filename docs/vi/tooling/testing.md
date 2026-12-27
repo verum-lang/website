@@ -4,7 +4,7 @@ title: Kiểm thử
 description: "Tài liệu Verum: Kiểm thử."
 locale: "vi"
 canonicalId: "tooling/testing"
-canonicalSha256: "9aef045ed74492c2"
+canonicalSha256: "cd544ac95470a88f"
 slug: "/vi/docs/tooling/testing"
 ---
 
@@ -26,6 +26,25 @@ verum test --interp           # tương tự, nhưng qua trình thông dịch T�
 verum test --list             # không chạy, chỉ in những gì đã khám phá được
 verum test --format junit     # xuất JUnit XML cho CI
 verum bench                   # chạy mọi @bench với lấy mẫu theo ngân sách thời gian
+```
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm tra hành vi biên bằng các hàm dựng sẵn `assert_eq` và `assert_ne` của Verum
+(không có hậu tố macro `!`) trước khi tổ chức các trường hợp dưới `@test`:
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
 ```
 
 ## Chọn phong cách kiểm thử hoặc kiểm chứng {#choosing-a-testing-style}

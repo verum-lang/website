@@ -24,6 +24,25 @@ verum test --format junit     # emit JUnit XML for CI
 verum bench                   # run every @bench with time-budget sampling
 ```
 
+## Quick Start {#quick-start}
+
+Check boundary behaviour with Verum's built-in `assert_eq` and `assert_ne`
+functions (no `!` macro suffix) before organizing cases under `@test`:
+
+```verum
+fn clamp_unit(x: Float) -> Float {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+fn main() {
+    assert_eq(clamp_unit(-0.5), 0.0);
+    assert_eq(clamp_unit(0.4), 0.4);
+    assert_eq(clamp_unit(1.8), 1.0);
+    assert_ne(clamp_unit(0.4), 0.5);
+    print(f"tooling-testing ok: {clamp_unit(0.4)}");
+}
+```
+
 ## Choosing a testing or verification style {#choosing-a-testing-style}
 
 | Mechanism | Scope | When to use |

@@ -4,7 +4,7 @@ title: "Perbandingan"
 description: "Bagaimana posisi Verum dibandingkan dengan Rust, OCaml, Swift, Idris, Dafny, dan F*."
 locale: "id"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "a9bf16962eae2af8"
+canonicalSha256: "eee2e59237530fc8"
 slug: "/id/docs/foundations/comparisons"
 ---
 
@@ -14,6 +14,37 @@ Pemosisian terhadap bahasa-bahasa yang idenya diadopsi oleh Verum dan
 yang penggunanya paling mungkin tertarik pada Verum. Posisi ini disusun secara jujur:
 ketika bahasa pesaing merupakan pilihan yang tepat untuk suatu tugas, halaman ini
 menyatakan hal tersebut secara terbuka.
+
+## Mulai cepat {#quick-start}
+
+Lihat kombinasi khas Verum — tipe semantik, batasan penyempurnaan, dan injeksi dependensi eksplisit `using [...]` — berjalan dalam satu program singkat:
+
+```verum
+/// Verum's distinct combination in one compact program: semantic types, refinement, and explicit context DI.
+context Ticker {
+    fn now_ms(&self) -> Int;
+}
+
+type FixedTicker is { ms: Int };
+
+implement FixedTicker {
+    fn now_ms(&self) -> Int { self.ms }
+}
+
+type PositiveBudget is Int{> 0};
+
+fn remaining_ms(deadline: Int, budget: PositiveBudget) -> Int using [Ticker] {
+    let elapsed = Ticker.now_ms();
+    if deadline > elapsed { deadline - elapsed } else { budget }
+}
+
+fn main() {
+    provide Ticker = FixedTicker { ms: 100 };
+    let rem = remaining_ms(250, 50);
+    assert_eq(rem, 150);
+    print(f"remaining_ms={rem}");
+}
+```
 
 ## Pemilih cepat: bahasa mana untuk beban kerja mana {#which-language-for-which-workload}
 

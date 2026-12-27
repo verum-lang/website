@@ -4,7 +4,7 @@ title: REPL
 description: Sesi terminal Verum interaktif yang didukung oleh pemeriksa tipe penuh, pustaka standar, pendahuluan skrip, dan penerjemah VBC.
 locale: "id"
 canonicalId: "tooling/repl"
-canonicalSha256: "ee0fbedc8fa10176"
+canonicalSha256: "703157d07efc84f1"
 slug: "/id/docs/tooling/repl"
 ---
 
@@ -16,6 +16,30 @@ berbasis permintaan, dan penerjemah VBC (bytecode Verum). Gunakan
 [Studio](/id/docs/tooling/studio) ketika Anda menginginkan ruang kerja
 grafis dengan navigasi proyek, diagnostik editor, dan hasil yang
 terekam.
+
+## Mulai cepat {#quick-start}
+
+Jalankan fungsi mandiri ini di dalam berkas atau tempel `fib` langsung ke
+`verum repl` untuk mengevaluasi ekspresi secara interaktif:
+
+```verum
+fn fib(n: Int) -> Int {
+    let mut a = 0;
+    let mut b = 1;
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+
+fn main() {
+    assert_eq(fib(0), 0);
+    assert_eq(fib(10), 55);
+    print(f"repl ok: fib(10)={fib(10)}");
+}
+```
 
 ## Peluncuran {#launching}
 

@@ -4,7 +4,7 @@ title: Semantische Ehrlichkeit
 description: Typen benennen, was Werte bedeuten, nicht wie sie gespeichert sind.
 locale: "de"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "be0ba5d51e0132ea"
+canonicalSha256: "c849f957e6863772"
 slug: "/de/docs/foundations/semantic-honesty"
 ---
 
@@ -18,6 +18,33 @@ liest, wie es sich liest — und sie ist das zweite der
 [Konstruktionsprinzipien](/de/docs/foundations/principles) der Sprache.
 Diese Seite erklärt, was sie bedeutet, was sie kostet und was sie
 verbietet.
+
+## Schnellstart {#quick-start}
+
+Erleben Sie Verums semantisches Vokabular (`Text`, `List`, `Map`, `Maybe`) direkt in einem ausführbaren Codebeispiel:
+
+```verum
+/// Semantic names (`Text`, `List`, `Map`, `Maybe`) describe intent rather than memory representation.
+fn index_items(names: &List<Text>) -> Map<Text, Int> {
+    let mut table: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < names.len() {
+        table.insert(names[i].clone(), i);
+        i = i + 1;
+    }
+    table
+}
+
+fn main() {
+    let items: List<Text> = ["alpha", "beta", "gamma"];
+    let table = index_items(&items);
+    let k = "beta";
+    let pos = table.get(&k);
+    assert(pos is Maybe.Some(_));
+    assert_eq(*pos.unwrap(), 1);
+    print(f"semantic-honesty index(beta) = {*pos.unwrap()}");
+}
+```
 
 ## Das Problem mit operationalen Namen {#the-problem-with-operational-names}
 

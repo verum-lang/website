@@ -20,6 +20,30 @@ It's designed for three audiences:
   embed the same state machine and surface it as a pane.
 - **CI scripts** that pin proof transcripts as regression tests.
 
+## Quick start {#quick-start}
+
+A small arithmetic lemma and executable check ready to step through in `verum proof-repl`:
+
+```verum
+/// A small arithmetic lemma suitable for stepwise replay in `verum proof-repl`.
+lemma add_comm_int(a: Int, b: Int)
+    ensures a + b == b + a
+{
+    proof by auto
+}
+
+fn sum_pair(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let lhs = sum_pair(13, 29);
+    let rhs = sum_pair(29, 13);
+    assert_eq(lhs, rhs);
+    print(f"proof-repl lemma checked: {lhs} == {rhs}");
+}
+```
+
 ## Mental model
 
 A REPL session has three things:

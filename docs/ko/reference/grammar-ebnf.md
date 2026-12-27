@@ -4,7 +4,7 @@ title: "문법 (EBNF)"
 description: "Verum의 전체 어휘 및 구문 문법 — 공식 규범 명세입니다."
 locale: "ko"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "fd7dd244a03e82ab"
+canonicalSha256: "2f0b79fcfd34ce80"
 slug: "/ko/docs/reference/grammar-ebnf"
 ---
 
@@ -16,6 +16,30 @@ slug: "/ko/docs/reference/grammar-ebnf"
 버전 3.0 — 형식 문법 명세(Formal Grammar Specification).
 모든 파서, IDE 도구 및 증명 도구는 `grammar/verum.ebnf`를 준수합니다.
 :::
+
+## 빠른 시작 {#quick-start}
+
+Verum의 핵심 EBNF 생성 규칙(`type ... is` 합 타입, `match` 표현식,
+포맷 리터럴 `f"..."`, `fn main()`)이 하나의 파일에서 함께 동작하는 모습을 확인하세요:
+
+```verum
+type TokenKind is Ident(Text) | Number(Int);
+
+fn format_tok(tok: &TokenKind) -> Text {
+    match tok {
+        TokenKind.Ident(name) => f"ident:{name}",
+        TokenKind.Number(n) => f"num:{n}",
+    }
+}
+
+fn main() {
+    let a = TokenKind.Ident("main");
+    let b = TokenKind.Number(42);
+    assert_eq(format_tok(&a), "ident:main");
+    assert_eq(format_tok(&b), "num:42");
+    print(f"grammar-ebnf ok: {format_tok(&a)}, {format_tok(&b)}");
+}
+```
 
 ## 표기 규약 {#reading-conventions}
 

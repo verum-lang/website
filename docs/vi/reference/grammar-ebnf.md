@@ -4,7 +4,7 @@ title: "Ngữ pháp (EBNF)"
 description: "Ngữ pháp từ vựng và cú pháp đầy đủ của Verum — đặc tả chính thức có hiệu lực chuẩn mực."
 locale: "vi"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "fd7dd244a03e82ab"
+canonicalSha256: "2f0b79fcfd34ce80"
 slug: "/vi/docs/reference/grammar-ebnf"
 ---
 
@@ -18,6 +18,30 @@ dự án đều tuân thủ đặc tả này.
 Phiên bản 3.0 — Đặc tả Ngữ pháp Hình thức.
 Mọi bộ phân tích cú pháp, công cụ IDE và công cụ chứng minh đều tuân thủ `grammar/verum.ebnf`.
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Xem các quy tắc sản xuất EBNF cốt lõi của Verum (kiểu tổng `type ... is`, biểu thức `match`,
+chuỗi định dạng `f"..."`, và `fn main()`) hoạt động cùng nhau trong một tệp:
+
+```verum
+type TokenKind is Ident(Text) | Number(Int);
+
+fn format_tok(tok: &TokenKind) -> Text {
+    match tok {
+        TokenKind.Ident(name) => f"ident:{name}",
+        TokenKind.Number(n) => f"num:{n}",
+    }
+}
+
+fn main() {
+    let a = TokenKind.Ident("main");
+    let b = TokenKind.Number(42);
+    assert_eq(format_tok(&a), "ident:main");
+    assert_eq(format_tok(&b), "num:42");
+    print(f"grammar-ebnf ok: {format_tok(&a)}, {format_tok(&b)}");
+}
+```
 
 ## Quy ước đọc {#reading-conventions}
 

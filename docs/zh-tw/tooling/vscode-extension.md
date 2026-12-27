@@ -4,13 +4,37 @@ title: VS Code 擴充功能
 description: "Verum for VS Code —— 語法突顯、LSP、內嵌提示、偵錯工具、效能剖析儀表板。"
 locale: "zh-tw"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/zh-tw/docs/tooling/vscode-extension"
 ---
 
 # VS Code 擴充功能 {#vs-code-extension}
 
 **Verum for VS Code** 擴充功能是 Verum 的主要 IDE 整合套件。它是圍繞 `verum lsp` 與 `verum dap` 所建構的輕量級 VS Code 包裝層 —— 所有繁重的工作（解析、型別檢查、精化驗證、CBGR（基於權能與世代的參考）分析、由 SMT 支援的驗證）均在 `verum` 二進位檔內完成。擴充功能則負責編輯器介面層：語法突顯、程式碼片段、命令、內嵌提示（inlay hints）、程式碼動作（code actions）、效能剖析儀表板與偵錯整合。
+
+## 快速開始 {#quick-start}
+
+在您的 VS Code 工作區中建立單一 `.vr` 檔案，即可端對端確認語法突顯、懸停型別、內嵌提示以及 `verum run` / `verum dap` 除錯功能：
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## 安裝 {#install}
 

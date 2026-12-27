@@ -4,7 +4,7 @@ title: タクティックカタログ
 description: "Verum ドキュメント: タクティックカタログ。"
 locale: "ja"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "6f7441b3ee82b215"
+canonicalSha256: "ba2483b3f0e466ad"
 slug: "/ja/docs/tooling/tactic-catalogue"
 ---
 
@@ -23,6 +23,27 @@ slug: "/ja/docs/tooling/tactic-catalogue"
 すでに Coq / Lean / Isabelle をご存じの場合は、**[15 の標準コンビネータ](#the-15-canonical-combinators)** へ直接読み飛ばして構いません。証明を書くのが初めての方は、ここから始めてください。
 
 ---
+
+## クイックスタート {#quick-start}
+
+実行可能な `fn main()` と同じモジュール内で、2 つの代数的恒等式の定理を
+`proof by auto` によって証明（discharge）します：
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
 
 ## タクティックとは何か {#what-is-a-tactic}
 

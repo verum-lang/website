@@ -4,7 +4,7 @@ title: Protokół taktyk LLM
 description: "Dokumentacja Verum: Protokół taktyk LLM."
 locale: "pl"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "68942a2bfccb69ee"
+canonicalSha256: "a0f791f7cf0f8395"
 slug: "/pl/docs/tooling/llm-tactic"
 ---
 
@@ -19,6 +19,30 @@ odrzucenie.
 
 LLM nigdy nie omija jądra. Jest to uogólniona zasada LCF: każdy term jest
 sprawdzany przez jądro niezależnie od tego, kto albo co go zaproponowało.
+
+## Szybki start {#quick-start}
+
+Zweryfikowany cel arytmetyczny, którego transkrypt dowodu można zaproponować, poddać audytowi i odtworzyć za pomocą `verum llm-tactic`:
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
 
 ## Model mentalny {#mental-model}
 

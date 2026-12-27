@@ -4,7 +4,7 @@ title: Конфігурація лінтера
 description: "Документація Verum: конфігурація лінтера."
 locale: "uk"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "574fc8375c19eaf0"
+canonicalSha256: "4485597efed66d56"
 slug: "/uk/docs/reference/lint-configuration"
 ---
 
@@ -60,6 +60,27 @@ exempt-types         = ["UserId", "Hash"]
 ```
 
 Ось і все. У наступних розділах описано кожен доступний параметр.
+
+### Виконуваний приклад без зауважень лінтера {#runnable-lint-clean-example}
+
+Збережіть наведений нижче файл і запустіть `verum lint` разом із `verum run`, щоб переконатися, що типи-уточнення, запозичені параметри та явні твердження бездоганно проходять пресети `recommended` і `strict`:
+
+```verum
+/// Clean refined code that passes the `recommended` and `strict` `[lint]` profiles
+/// without redundant refinements, unused bindings, or unchecked borrows.
+type NonEmptyPort is Int{>= 1 && <= 65535};
+
+fn format_bind(host: &Text, port: NonEmptyPort) -> Text {
+    f"{host}:{port}"
+}
+
+fn main() {
+    let host = "127.0.0.1";
+    let endpoint = format_bind(&host, 8080);
+    assert_eq(endpoint, "127.0.0.1:8080");
+    print(f"lint-clean endpoint: {endpoint}");
+}
+```
 
 ## Верхній рівень `[lint]` {#top-level-lint}
 

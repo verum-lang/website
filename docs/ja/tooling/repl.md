@@ -4,13 +4,37 @@ title: "REPL"
 description: "完全な型検査器、標準ライブラリ、スクリプトプレリュード、VBC インタプリタを備えた対話型 Verum ターミナルセッション。"
 locale: "ja"
 canonicalId: "tooling/repl"
-canonicalSha256: "ee0fbedc8fa10176"
+canonicalSha256: "703157d07efc84f1"
 slug: "/ja/docs/tooling/repl"
 ---
 
 # REPL {#repl}
 
 `verum repl` は、Verum の完全なコンパイルパイプライン、組み込み標準ライブラリ、オンデマンドのスクリプトプレリュード、VBC インタプリタを基盤とする対話型ターミナルセッションを提供します。プロジェクトナビゲーション、エディタ診断、記録済み結果を伴うグラフィカル環境が必要な場合は [Studio](/ja/docs/tooling/studio) を利用してください。
+
+## クイックスタート {#quick-start}
+
+この独立した関数をファイルとして実行するか、`fib` を `verum repl` に直接貼り付けて
+対話的に式を評価します：
+
+```verum
+fn fib(n: Int) -> Int {
+    let mut a = 0;
+    let mut b = 1;
+    for _ in 0..n {
+        let next = a + b;
+        a = b;
+        b = next;
+    }
+    a
+}
+
+fn main() {
+    assert_eq(fib(0), 0);
+    assert_eq(fib(10), 55);
+    print(f"repl ok: fib(10)={fib(10)}");
+}
+```
 
 ## 起動 {#launching}
 

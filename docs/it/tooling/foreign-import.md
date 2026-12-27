@@ -4,7 +4,7 @@ title: Importazione da sistemi esterni
 description: "Documentazione di Verum: Importazione da sistemi esterni."
 locale: "it"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/it/docs/tooling/foreign-import"
 ---
 
@@ -23,6 +23,30 @@ ammessa trattando il sistema esterno come confine di fiducia. In entrambi i
 casi, la **catena di citazioni viene preservata**:
 `verum audit --framework-axioms` evidenzia ogni dichiarazione attribuita a
 un sistema esterno nel corpus.
+
+## Avvio rapido {#quick-start}
+
+Definisci una struct di intestazione `@repr(C)` compatibile con l'ABI C con
+campi senza segno a larghezza fissa (`UInt32`) e validane i valori di layout
+direttamente in Verum:
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## Modello mentale {#mental-model}
 

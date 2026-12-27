@@ -4,7 +4,7 @@ title: 段階的検証
 description: 実行時アサーションから相互検証された証明証明書および一貫性チェックに至る 13 の戦略ラダー。
 locale: "ja"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "a4dab0a845208391"
+canonicalSha256: "7693f9452c43b29f"
 slug: "/ja/docs/foundations/gradual-verification"
 ---
 
@@ -13,6 +13,34 @@ slug: "/ja/docs/foundations/gradual-verification"
 Verum における検証は、単一のモードではなく**スペクトラム**です。1 つのプログラムが 13 の戦略にまたがることは珍しくありません — プロトタイプには `runtime`、ビジネスロジックには `formal`、そして「ここが間違っていればロケットが墜落する」という 1 ページのコードには `certified` を適用するといった具合です。
 
 このページでは、このラダーの構成、その意味論、コスト、そしてどのタイミングで次の段へ登るべきかを説明します。
+
+## クイックスタート {#quick-start}
+
+1 つの実行可能モジュール内で、篩型、チェック付きの関数事後条件、および SMT で解消される定理を組み合わせてみましょう。
+
+```verum
+/// Gradual verification: combine ordinary runtime checks with an SMT-discharged contract in one file.
+type BoundedIndex is Int{>= 0 && < 1024};
+
+fn next_slot(idx: BoundedIndex) -> Int
+    ensures result >= 1 && result <= 1024
+{
+    idx + 1
+}
+
+theorem slot_stays_positive(idx: Int)
+    requires idx >= 0 && idx < 1024
+    ensures idx + 1 >= 1 && idx + 1 <= 1024
+{
+    proof by auto
+}
+
+fn main() {
+    let n = next_slot(9);
+    assert_eq(n, 10);
+    print(f"gradual verification ok: next_slot(9) = {n}");
+}
+```
 
 ## 原則: バックエンドではなく意図を指定する {#principle-intent-not-backend}
 

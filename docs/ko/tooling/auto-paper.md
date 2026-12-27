@@ -4,7 +4,7 @@ title: 자동 논문 생성기
 description: "Verum 문서: 자동 논문 생성기."
 locale: "ko"
 canonicalId: "tooling/auto-paper"
-canonicalSha256: "f701dc7fbabbc1d5"
+canonicalSha256: "f516c0e3439fd1b5"
 slug: "/ko/docs/tooling/auto-paper"
 ---
 
@@ -15,6 +15,35 @@ Verum 코퍼스는 형식 증명인 동시에 논문 초안의 역할도 수행�
 프로젝트의 모든 `theorem`, `lemma`, `corollary`, `axiom` 선언을 순회하고
 (`--public` 사용 시 `public` 선언만 대상), 각 항목을 타입이 지정된
 `DocItem`으로 투영하여 `.vr` 파일에서 직접 Markdown, LaTeX 또는 HTML을 출력합니다.
+
+## 빠른 시작 {#quick-start}
+
+`verum doc-render`가 LaTeX, Markdown, HTML 또는 인용 그래프로 직접 투영할 수 있는 `.vr` 파일 내의 자체 완결적 정리 및 실행 가능 도우미 함수입니다:
+
+```verum
+/// Additivity of nonnegative sums — a theorem declaration projected by `verum doc-render`.
+theorem add_zero_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn sum_range(limit: Int) -> Int {
+    let mut acc = 0;
+    let mut i = 1;
+    while i <= limit {
+        acc = acc + i;
+        i = i + 1;
+    }
+    acc
+}
+
+fn main() {
+    let total = sum_range(5);
+    assert_eq(total, 15);
+    print(f"auto-paper corpus item verified: sum(1..=5) = {total}");
+}
+```
 
 ## 제공 기능 {#what-you-get}
 

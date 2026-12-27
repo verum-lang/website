@@ -4,7 +4,7 @@ title: Verificación gradual
 description: La escalera de trece estrategias desde aserciones en tiempo de ejecución hasta certificados de prueba con validación cruzada y comprobaciones de coherencia.
 locale: "es"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "a4dab0a845208391"
+canonicalSha256: "7693f9452c43b29f"
 slug: "/es/docs/foundations/gradual-verification"
 ---
 
@@ -17,6 +17,34 @@ debe ser correcta o el cohete cae del cielo.
 
 Esta página explica la escalera, su semántica, sus costos y cuándo
 subir un peldaño.
+
+## Inicio rápido {#quick-start}
+
+Combina un tipo de refinamiento, una postcondición de función comprobada y un teorema descargado mediante SMT en un único módulo ejecutable:
+
+```verum
+/// Gradual verification: combine ordinary runtime checks with an SMT-discharged contract in one file.
+type BoundedIndex is Int{>= 0 && < 1024};
+
+fn next_slot(idx: BoundedIndex) -> Int
+    ensures result >= 1 && result <= 1024
+{
+    idx + 1
+}
+
+theorem slot_stays_positive(idx: Int)
+    requires idx >= 0 && idx < 1024
+    ensures idx + 1 >= 1 && idx + 1 <= 1024
+{
+    proof by auto
+}
+
+fn main() {
+    let n = next_slot(9);
+    assert_eq(n, 10);
+    print(f"gradual verification ok: next_slot(9) = {n}");
+}
+```
 
 ## Principio: intención, no backend {#principle-intent-not-backend}
 

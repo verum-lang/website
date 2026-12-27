@@ -4,7 +4,7 @@ title: Cog 套件
 description: "Verum 文件：Cog 套件。"
 locale: "zh-tw"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/zh-tw/docs/tooling/cog-packages"
 ---
 
@@ -36,6 +36,22 @@ slug: "/zh-tw/docs/tooling/cog-packages"
 非正常重新啟動後的復原。重建後的 Verum 配接器與完整的「HTTP 發佈至安裝」工作流程
 仍需進行端對端驗證。請參閱
 [登錄庫設定與測試命令](https://github.com/verum-lang/registry/blob/main/README.md)。
+
+## 快速開始 {#quick-start}
+
+使用 `core.base.semver.SemVer` 剖析並檢視符合 `Verum.toml` 所宣告版本字串的語意化套件版本：
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## 設定登錄庫 {#configure-a-registry}
 

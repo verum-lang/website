@@ -4,7 +4,7 @@ title: Граматика (EBNF)
 description: Повна лексична та синтаксична граматика Verum — авторитетна специфікація.
 locale: "uk"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "fd7dd244a03e82ab"
+canonicalSha256: "2f0b79fcfd34ce80"
 slug: "/uk/docs/reference/grammar-ebnf"
 ---
 
@@ -18,6 +18,30 @@ Verum; кожен парсер, інтеграція з IDE та інструм�
 Версія 3.0 — Формальна специфікація граматики.
 Усі парсери, інструментарій IDE та інструменти доведення відповідають `grammar/verum.ebnf`.
 :::
+
+## Швидкий старт {#quick-start}
+
+Подивіться, як базові продукції EBNF у Verum (тип-сума `type ... is`, вираз `match`,
+літерал форматування `f"..."` та `fn main()`) працюють разом в одному файлі:
+
+```verum
+type TokenKind is Ident(Text) | Number(Int);
+
+fn format_tok(tok: &TokenKind) -> Text {
+    match tok {
+        TokenKind.Ident(name) => f"ident:{name}",
+        TokenKind.Number(n) => f"num:{n}",
+    }
+}
+
+fn main() {
+    let a = TokenKind.Ident("main");
+    let b = TokenKind.Number(42);
+    assert_eq(format_tok(&a), "ident:main");
+    assert_eq(format_tok(&b), "num:42");
+    print(f"grammar-ebnf ok: {format_tok(&a)}, {format_tok(&b)}");
+}
+```
 
 ## Умовні позначення {#reading-conventions}
 

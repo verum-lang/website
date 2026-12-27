@@ -4,7 +4,7 @@ title: "증명 초안 작성"
 description: "Verum 문서: 증명 초안 작성."
 locale: "ko"
 canonicalId: "tooling/proof-drafting"
-canonicalSha256: "6b9891f7941457c5"
+canonicalSha256: "5c97ea1bd813ebdb"
 slug: "/ko/docs/tooling/proof-drafting"
 ---
 
@@ -15,6 +15,37 @@ IDE / REPL / CI 인터페이스입니다. 정리 이름, 포커스된 목표(goa
 사용 가능한 보조정리(lemma) 목록을 입력하면 근거, 점수, 범주가 포함된
 순위별 다음 단계 전술 제안을 출력합니다. 이는 IDE에서 미해결 증명 목표
 위에 마우스를 올렸을 때 표시되는 것과 정확히 동일한 데이터입니다.
+
+## 빠른 시작 {#quick-start}
+
+미해결 목표를 `verum proof-draft`에 직접 전달할 수 있는 유계(bounded) 보조정리와 정리를 담은 실행 가능한 파일입니다:
+
+```verum
+lemma succ_strictly_greater(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + 1 > n
+{
+    proof by auto
+}
+
+theorem double_nonneg(n: Int)
+    requires n >= 0 && n < 1000000
+    ensures n + n >= 0
+{
+    proof by auto
+}
+
+fn clamp_nonneg(x: Int) -> Int {
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    let v = clamp_nonneg(7);
+    assert(v + 1 > v);
+    assert(v + v >= 0);
+    print(f"proof-draft goal checked: v={v}");
+}
+```
 
 ## 멘탈 모델 {#mental-model}
 

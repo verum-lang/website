@@ -4,7 +4,7 @@ title: Kiểm chứng tiệm tiến
 description: Thang mười ba chiến lược từ khẳng định lúc chạy đến chứng chỉ chứng minh được kiểm chứng chéo và kiểm tra tính nhất quán.
 locale: "vi"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "a4dab0a845208391"
+canonicalSha256: "7693f9452c43b29f"
 slug: "/vi/docs/foundations/gradual-verification"
 ---
 
@@ -17,6 +17,34 @@ một trang mã bắt buộc phải đúng tuyệt đối nếu không tên lử
 
 Trang này giải thích các nấc thang, ngữ nghĩa, chi phí của từng bậc và khi nào
 nên bước lên một nấc cao hơn.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kết hợp một kiểu tinh chỉnh, một hậu điều kiện hàm được kiểm tra, và một định lý được giải trừ bằng SMT trong cùng một mô-đun thực thi được:
+
+```verum
+/// Gradual verification: combine ordinary runtime checks with an SMT-discharged contract in one file.
+type BoundedIndex is Int{>= 0 && < 1024};
+
+fn next_slot(idx: BoundedIndex) -> Int
+    ensures result >= 1 && result <= 1024
+{
+    idx + 1
+}
+
+theorem slot_stays_positive(idx: Int)
+    requires idx >= 0 && idx < 1024
+    ensures idx + 1 >= 1 && idx + 1 <= 1024
+{
+    proof by auto
+}
+
+fn main() {
+    let n = next_slot(9);
+    assert_eq(n, 10);
+    print(f"gradual verification ok: next_slot(9) = {n}");
+}
+```
 
 ## Nguyên lý: ý định, không phải backend {#principle-intent-not-backend}
 

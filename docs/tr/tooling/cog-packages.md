@@ -4,7 +4,7 @@ title: "Cog Paketleri"
 description: "Verum dokümantasyonu: Cog Paketleri."
 locale: "tr"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/tr/docs/tooling/cog-packages"
 ---
 
@@ -41,6 +41,23 @@ yeniden başlatma sonrası kurtarmayı sınar. Yeniden derlenen Verum bağdaşt�
 ve tam HTTP yayınlamadan yüklemeye iş akışı hâlâ uçtan uca doğrulama
 gerektirir. Bkz.
 [kayıt defteri yapılandırması ve test komutları](https://github.com/verum-lang/registry/blob/main/README.md).
+
+## Hızlı başlangıç {#quick-start}
+
+`Verum.toml` içinde bildirilen sürüm dizeleriyle eşleşen anlamsal paket
+sürümlerini `core.base.semver.SemVer` kullanarak ayrıştırın ve inceleyin:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## Kayıt defteri yapılandırma {#configure-a-registry}
 

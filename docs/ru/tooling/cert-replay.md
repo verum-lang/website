@@ -4,7 +4,7 @@ title: Инспекция SMT-сертификатов
 description: "Документация Verum: инспекция SMT-сертификатов — форматы, конвейер структурного воспроизведения, бэкенды, схема JSON и границы полномочий."
 locale: "ru"
 canonicalId: "tooling/cert-replay"
-canonicalSha256: "1a63a43a1107a7dc"
+canonicalSha256: "0fb3e89e3555fa2e"
 slug: "/ru/docs/tooling/cert-replay"
 ---
 
@@ -32,6 +32,43 @@ BLAKE3), принадлежность к теории SMT-LIB, разложен�
 Для нативных термов доказательств, проверяемых относительно точных утверждений
 доверенными нативными проверщиками Verum, используйте
 [воспроизведение нативных суждений](./native-proof-replay.md).
+
+## Быстрый старт {#quick-start}
+
+Смоделируйте вердикт конверта `StructuralOnly` против `Rejected`, возвращаемый `verum cert-replay`, перед вызовом внешних бэкендов воспроизведения:
+
+```verum
+type ReplayStatus is StructuralOnly | Accepted | Rejected(Text);
+
+type CertificateEnvelope is {
+    format: Text,
+    theory: Text,
+    conclusion: Text,
+    body_hash_hex: Text,
+};
+
+fn inspect_structural(env: &CertificateEnvelope) -> ReplayStatus {
+    if env.body_hash_hex.len() != 64 {
+        return ReplayStatus.Rejected("invalid BLAKE3 hex digest length");
+    }
+    if env.conclusion.is_empty() {
+        return ReplayStatus.Rejected("empty conclusion");
+    }
+    ReplayStatus.StructuralOnly
+}
+
+fn main() {
+    let env = CertificateEnvelope {
+        format: "alethe",
+        theory: "QF_LIA",
+        conclusion: "(= (+ x 0) x)",
+        body_hash_hex: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    };
+    let status = inspect_structural(&env);
+    assert(status is ReplayStatus.StructuralOnly);
+    print(f"cert-replay format={env.format} theory={env.theory} status=StructuralOnly");
+}
+```
 
 ## Справочник подкоманд {#subcommand-reference}
 

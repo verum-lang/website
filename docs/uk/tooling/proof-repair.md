@@ -4,7 +4,7 @@ title: Виправлення доведень
 description: "Документація Verum: виправлення доведень."
 locale: "uk"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/uk/docs/tooling/proof-repair"
 ---
 
@@ -18,6 +18,27 @@ slug: "/uk/docs/tooling/proof-repair"
 дій із кодом в IDE.
 
 `verum proof-repair` — це CLI-інтерфейс для цього рушія.
+
+## Швидкий старт {#quick-start}
+
+Верифікована функція, що демонструє посилену передумову, яку пропонує `verum proof-repair`, коли контракт віднімання не проходить верифікацію:
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## Ментальна модель {#mental-model}
 

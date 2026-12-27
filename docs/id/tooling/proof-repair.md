@@ -4,7 +4,7 @@ title: Perbaikan bukti
 description: "Dokumentasi Verum: Perbaikan bukti."
 locale: "id"
 canonicalId: "tooling/proof-repair"
-canonicalSha256: "05bac4102a575fbf"
+canonicalSha256: "b8a03c61c26099a3"
 slug: "/id/docs/tooling/proof-repair"
 ---
 
@@ -18,6 +18,27 @@ dilengkapi petunjuk teorema terkait, tautan dokumentasi mendalam, dan
 bidang terstruktur yang cocok untuk tindakan kode (*code-action*) IDE.
 
 `verum proof-repair` adalah antarmuka CLI untuk mesin tersebut.
+
+## Mulai cepat {#quick-start}
+
+Fungsi terverifikasi yang memperlihatkan prakondisi yang diperkuat yang disarankan oleh `verum proof-repair` ketika kontrak pengurangan gagal diverifikasi:
+
+```verum
+/// A bounded counter illustrating a contract obligation that `verum proof-repair`
+/// diagnoses when a guard is missing and verifies once strengthened.
+fn safe_decrement(n: Int) -> Int
+    requires n > 0
+    ensures result >= 0
+{
+    n - 1
+}
+
+fn main() {
+    let after = safe_decrement(5);
+    assert_eq(after, 4);
+    print(f"repaired contract holds: safe_decrement(5) = {after}");
+}
+```
 
 ## Model mental {#mental-model}
 

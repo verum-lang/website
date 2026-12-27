@@ -4,7 +4,7 @@ title: Розширення для VS Code
 description: Підтримка мови Verum у Visual Studio Code — синтаксис, LSP, вбудовані підказки (inlay hints), налагоджувач, панель профілювання.
 locale: "uk"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "254ca5c16c4a1e46"
+canonicalSha256: "ff9f68511901eb6f"
 slug: "/uk/docs/tooling/vscode-extension"
 ---
 
@@ -17,6 +17,30 @@ slug: "/uk/docs/tooling/vscode-extension"
 файл `verum`. Розширення забезпечує інтерфейс редактора:
 підсвічування, сніпети, команди, вбудовані підказки (inlay hints), дії з кодом (code actions),
 панель профілювання та інтеграцію з налагоджувачем.
+
+## Швидкий старт {#quick-start}
+
+Створіть один `.vr`-файл у робочому просторі VS Code, щоб наскрізно перевірити підсвічування, типи при наведенні, вбудовані підказки (inlay hints) та зневадження через `verum run` / `verum dap`:
+
+```verum
+/// Minimal file for verifying syntax highlighting, hover types, inlay hints,
+/// and `verum run` / `verum dap` debugging in Verum for VS Code.
+type BuildTarget is {
+    name: Text,
+    tier: Int,
+};
+
+fn describe(target: &BuildTarget) -> Text {
+    f"{target.name} (tier {target.tier})"
+}
+
+fn main() {
+    let target = BuildTarget { name: "api-service", tier: 1 };
+    let label = describe(&target);
+    assert_eq(label, "api-service (tier 1)");
+    print(f"vscode workspace ready: {label}");
+}
+```
 
 ## Встановлення {#install}
 

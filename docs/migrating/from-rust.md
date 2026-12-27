@@ -18,6 +18,39 @@ below gets you writing code quickly; subtleties are flagged with
 5. **Contracts not failing under `verum check`:** `verum check` type-checks only; run `verum verify` to invoke the SMT solver on `requires`/`ensures`/refinements.
 :::
 
+## Quick start {#quick-start}
+
+Run this compact example to feel Verum's direct equivalents for Rust `struct`, `impl`, `Vec`, `String`, and `Option`:
+
+```verum
+/// Idiomatic Verum side-by-side with Rust habits: `type ... is`, `List`, `Text`, `Maybe`, `implement`.
+type Metric is {
+    name: Text,
+    samples: List<Int>,
+};
+
+implement Metric {
+    fn total(&self) -> Int {
+        let mut acc = 0;
+        for v in &self.samples {
+            acc = acc + *v;
+        }
+        acc
+    }
+
+    fn first(&self) -> Maybe<Int> {
+        if self.samples.is_empty() { Maybe.None } else { Maybe.Some(self.samples[0]) }
+    }
+}
+
+fn main() {
+    let m = Metric { name: "latency_ms", samples: [12, 18, 15] };
+    assert_eq(m.total(), 45);
+    assert_eq(m.first(), Maybe.Some(12));
+    print(f"{m.name}: total={m.total()}");
+}
+```
+
 ## Quick reference
 
 | Rust | Verum |

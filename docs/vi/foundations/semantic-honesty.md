@@ -4,7 +4,7 @@ title: Tính trung thực ngữ nghĩa
 description: Tên kiểu gọi tên ý nghĩa của giá trị, không gọi tên cách lưu trữ nó.
 locale: "vi"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "be0ba5d51e0132ea"
+canonicalSha256: "c849f957e6863772"
 slug: "/vi/docs/foundations/semantic-honesty"
 ---
 
@@ -17,6 +17,33 @@ Quy tắc duy nhất này, khi được áp dụng nhất quán, là lý do khi�
 có dáng vẻ như hiện tại — và đó là nguyên lý thứ hai trong
 [các nguyên lý kỹ thuật](/vi/docs/foundations/principles) của ngôn ngữ. Trang này
 giải thích ý nghĩa của nó, chi phí của nó và những gì nó nghiêm cấm.
+
+## Bắt đầu nhanh {#quick-start}
+
+Trải nghiệm trực tiếp từ vựng ngữ nghĩa của Verum (`Text`, `List`, `Map`, `Maybe`) trong một đoạn mã chạy được:
+
+```verum
+/// Semantic names (`Text`, `List`, `Map`, `Maybe`) describe intent rather than memory representation.
+fn index_items(names: &List<Text>) -> Map<Text, Int> {
+    let mut table: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < names.len() {
+        table.insert(names[i].clone(), i);
+        i = i + 1;
+    }
+    table
+}
+
+fn main() {
+    let items: List<Text> = ["alpha", "beta", "gamma"];
+    let table = index_items(&items);
+    let k = "beta";
+    let pos = table.get(&k);
+    assert(pos is Maybe.Some(_));
+    assert_eq(*pos.unwrap(), 1);
+    print(f"semantic-honesty index(beta) = {*pos.unwrap()}");
+}
+```
 
 ## Vấn đề của các tên gọi thiên về vận hành {#the-problem-with-operational-names}
 

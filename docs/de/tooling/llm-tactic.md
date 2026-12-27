@@ -4,7 +4,7 @@ title: LLM-Taktik-Protokoll
 description: "Verum-Dokumentation: LLM-Taktik-Protokoll."
 locale: "de"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "68942a2bfccb69ee"
+canonicalSha256: "a0f791f7cf0f8395"
 slug: "/de/docs/tooling/llm-tactic"
 ---
 
@@ -20,6 +20,30 @@ Ablehnung.
 Das LLM umgeht den Kernel niemals. Dies ist das LCF-Prinzip in
 verallgemeinerter Form: Jeder Term wird vom Kernel geprüft, unabhängig davon,
 wer oder was ihn vorgeschlagen hat.
+
+## Schnellstart {#quick-start}
+
+Ein verifiziertes Arithmetikziel, dessen Beweisprotokoll über `verum llm-tactic` vorgeschlagen, auditiert und erneut abgespielt werden kann:
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
 
 ## Mentales Modell {#mental-model}
 

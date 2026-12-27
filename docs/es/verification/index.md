@@ -5,7 +5,7 @@ slug: "/es/docs/category/verification"
 description: "Documentación de Verum: Verificación."
 locale: "es"
 canonicalId: "verification/index"
-canonicalSha256: "a9c7e34f83028011"
+canonicalSha256: "2765276722ad24da"
 ---
 
 # Verificación en Verum {#verification-in-verum}
@@ -32,6 +32,35 @@ cláusula `requires`/`ensures` y seguir adelante, empieza mejor por
 :::
 
 ---
+
+## Inicio rápido {#quick-start}
+
+Ejecuta un único módulo de Verum que reúne un tipo de refinamiento, un contrato de función, un teorema descargado por Z3 y una función ejecutable `main`:
+
+```verum
+/// Executable code, refinement type, contract, and linear arithmetic theorem in one module.
+type NonNegInt is Int{>= 0};
+
+fn apply_discount(price: NonNegInt, discount: NonNegInt) -> Int
+    requires discount <= price
+    ensures result >= 0 && result <= price
+{
+    price - discount
+}
+
+theorem discount_preserves_bounds(price: Int, discount: Int)
+    requires price >= 0 && discount >= 0 && discount <= price
+    ensures price - discount >= 0 && price - discount <= price
+{
+    proof by auto
+}
+
+fn main() {
+    let final_price = apply_discount(200, 30);
+    assert_eq(final_price, 170);
+    print(f"verified discount: 200 - 30 = {final_price}");
+}
+```
 
 ## 1. La tesis central {#1-the-core-thesis}
 

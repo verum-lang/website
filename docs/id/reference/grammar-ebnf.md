@@ -4,7 +4,7 @@ title: Tata Bahasa (EBNF)
 description: Tata bahasa leksikal dan sintaktis lengkap Verum — spesifikasi otoritatif.
 locale: "id"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "fd7dd244a03e82ab"
+canonicalSha256: "2f0b79fcfd34ce80"
 slug: "/id/docs/reference/grammar-ebnf"
 ---
 
@@ -18,6 +18,30 @@ dalam proyek ini mematuhinya.
 Versi 3.0 — Spesifikasi Tata Bahasa Formal.
 Semua pengurai, perkakas IDE, dan perkakas bukti mematuhi `grammar/verum.ebnf`.
 :::
+
+## Mulai cepat {#quick-start}
+
+Lihat produksi EBNF inti Verum (tipe jumlah `type ... is`, ekspresi `match`,
+literal format `f"..."`, dan `fn main()`) bekerja bersama dalam satu berkas:
+
+```verum
+type TokenKind is Ident(Text) | Number(Int);
+
+fn format_tok(tok: &TokenKind) -> Text {
+    match tok {
+        TokenKind.Ident(name) => f"ident:{name}",
+        TokenKind.Number(n) => f"num:{n}",
+    }
+}
+
+fn main() {
+    let a = TokenKind.Ident("main");
+    let b = TokenKind.Number(42);
+    assert_eq(format_tok(&a), "ident:main");
+    assert_eq(format_tok(&b), "num:42");
+    print(f"grammar-ebnf ok: {format_tok(&a)}, {format_tok(&b)}");
+}
+```
 
 ## Konvensi pembacaan {#reading-conventions}
 

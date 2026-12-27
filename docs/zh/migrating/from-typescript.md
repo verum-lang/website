@@ -4,7 +4,7 @@ title: 从 TypeScript 迁移
 description: 面向 Web 开发者 —— TS 概念到 Verum 的高层映射指南。
 locale: "zh"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "1c6d08fdd11a9a7d"
+canonicalSha256: "d6c2d05b10002493"
 slug: "/zh/docs/migrating/from-typescript"
 ---
 
@@ -19,6 +19,39 @@ Verum 与 TypeScript 一样崇尚借助静态类型来保障工程质量，但�
 4. **OS / 环境辅助函数需显式导入：** `List`、`Map`、`Set`、`Text`、`Maybe` 与 `Result` 位于 prelude 中，而 CLI 参数位于 `mount core.base.env;`。
 5. **运行 SMT 验证：** `verum check` 仅做类型检查；请运行 `verum verify` 证明精化类型与契约。
 :::
+
+## 快速开始 {#quick-start}
+
+运行以下示例，了解 Verum 如何用名义和类型与 `Maybe<T>` 取代 TypeScript 的可辨识联合类型及 `T | null | undefined`：
+
+```verum
+/// Nominal discriminated unions (`type ... is A | B`) and `Maybe<T>` replacing `T | null | undefined`.
+type AuthState is Anonymous | SignedIn { user: Text, role: Text };
+
+fn describe_session(state: &AuthState) -> Text {
+    match state {
+        AuthState.Anonymous => "guest",
+        AuthState.SignedIn { user, role } => f"{user} ({role})",
+    }
+}
+
+fn lookup_header(headers: &Map<Text, Text>, key: &Text) -> Maybe<Text> {
+    match headers.get(key) {
+        Maybe.Some(v) => Maybe.Some(v.clone()),
+        Maybe.None => Maybe.None,
+    }
+}
+
+fn main() {
+    let s = AuthState.SignedIn { user: "ada", role: "admin" };
+    let mut headers: Map<Text, Text> = Map.new();
+    headers.insert("x-env", "prod");
+    let key = "x-env";
+    assert_eq(describe_session(&s), "ada (admin)");
+    assert_eq(lookup_header(&headers, &key), Maybe.Some("prod"));
+    print(f"session={describe_session(&s)}");
+}
+```
 
 ## 速查表 {#quick-reference}
 

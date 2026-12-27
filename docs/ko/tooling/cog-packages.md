@@ -4,7 +4,7 @@ title: Cog 패키지
 description: "Verum 문서: Cog 패키지."
 locale: "ko"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/ko/docs/tooling/cog-packages"
 ---
 
@@ -37,6 +37,23 @@ PostgreSQL을 사용하는 경우 두 레지스트리 스키마 마이그레이�
 비정상 재시작 후 복구를 테스트합니다. 재구축된 Verum 어댑터와 배포에서 설치까지의
 전체 HTTP 워크플로는 여전히 엔드투엔드 검증이 필요합니다. 자세한 내용은
 [레지스트리 구성 및 테스트 명령](https://github.com/verum-lang/registry/blob/main/README.md)을 참조하십시오.
+
+## 빠른 시작 {#quick-start}
+
+`Verum.toml`에 선언된 버전 문자열과 일치하는 `core.base.semver.SemVer`를 사용하여
+시맨틱 패키지 버전을 파싱하고 검사하세요:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## 레지스트리 구성 {#configure-a-registry}
 

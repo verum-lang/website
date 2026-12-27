@@ -4,7 +4,7 @@ title: 合約
 description: "Verum 文件：合約。"
 locale: "zh-tw"
 canonicalId: "verification/contracts"
-canonicalSha256: "dece2e71185d6078"
+canonicalSha256: "f74da47fe95194d4"
 slug: "/zh-tw/docs/verification/contracts"
 ---
 
@@ -53,6 +53,26 @@ $ verum verify src/clamp.vr
 $ verum verify src/clamp.vr
   ✗ clamp_nonneg — postcondition `result <= hi` falsified
     counterexample: x = 1, hi = 0  →  result = 1
+```
+
+### 可執行的合約檢查 {#runnable-contract-check}
+
+執行一個由 `requires` 與 `ensures` 子句守護的函式，驗證器會在執行前檢查這些條件：
+
+```verum
+/// Function contracts with `requires`, `ensures`, and a verified integer bound.
+fn withdraw(balance: Int, amount: Int) -> Int
+    requires balance >= 0 && amount >= 0 && amount <= balance
+    ensures result >= 0 && result == balance - amount
+{
+    balance - amount
+}
+
+fn main() {
+    let left = withdraw(500, 125);
+    assert_eq(left, 375);
+    print(f"contract verified: remaining balance = {left}");
+}
 ```
 
 ## 子句語法一覽 {#clause-syntax-at-a-glance}

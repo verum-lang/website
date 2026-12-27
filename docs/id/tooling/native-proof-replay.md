@@ -4,13 +4,37 @@ title: Pemutaran ulang bukti asli
 description: "Dokumentasi Verum: Pemutaran ulang bukti asli."
 locale: "id"
 canonicalId: "tooling/native-proof-replay"
-canonicalSha256: "682d21aacda0d8c9"
+canonicalSha256: "ef1fabdbd9761853"
 slug: "/id/docs/tooling/native-proof-replay"
 ---
 
 # Pemutaran ulang bukti asli {#native-proof-replay}
 
 `verum_proof` adalah implementasi portabel dari pemeriksa term asli Verum. Kernel kompilator mengekspor ulang implementasi ini, sehingga integrasi tertanam dan konsumen kompilator menggunakan aturan yang sama. Paket ini tidak memerlukan kompilator, LLVM, atau pemecah SMT.
+
+## Mulai cepat {#quick-start}
+
+Jalankan padanan Verum yang dapat dieksekusi untuk penilaian identitas polimorfik yang diperiksa oleh `verum_proof` di bawah `verum-native/1`:
+
+```verum
+/// Polymorphic identity — the executable counterpart to the `verum-native/1`
+/// judgment `Pi(Type_0, Pi(x: Var 0, Var 1))`.
+fn identity<A>(x: A) -> A {
+    x
+}
+
+theorem additive_identity_right(n: Int)
+    ensures n + 0 == n
+{
+    proof by auto
+}
+
+fn main() {
+    assert_eq(identity(42), 42);
+    assert_eq(identity("verum-native/1"), "verum-native/1");
+    print(f"native proof term identity(42) = {identity(42)}");
+}
+```
 
 ## Penilaian eksak {#exact-judgment}
 

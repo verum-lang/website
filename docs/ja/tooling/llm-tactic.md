@@ -4,7 +4,7 @@ title: LLM タクティックプロトコル
 description: "Verum ドキュメント：LLM タクティックプロトコル。"
 locale: "ja"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "68942a2bfccb69ee"
+canonicalSha256: "a0f791f7cf0f8395"
 slug: "/ja/docs/tooling/llm-tactic"
 ---
 
@@ -13,6 +13,30 @@ slug: "/ja/docs/tooling/llm-tactic"
 Verum は、LLM による支援が*設計上*健全であることを保証する最初の証明支援系です。LLM は任意のゴールに対してタクティック列を提案できますが、その提案は確定される前に**必ずカーネルによって再チェック**されます。カーネルがいずれかのステップを拒否した場合、提案は破棄され、監査証跡（audit trail）にその拒否が記録されます。
 
 LLM がカーネルをバイパスすることは決してありません。これは LCF 原則を一般化したものです。誰が、あるいは何が提案したかにかかわらず、すべての項はカーネルによってチェックされます。
+
+## クイックスタート {#quick-start}
+
+`verum llm-tactic` を通じて証明トランスクリプトの提案、監査、リプレイが可能な、検証済みの算術ゴールです。
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
 
 ## メンタルモデル {#mental-model}
 

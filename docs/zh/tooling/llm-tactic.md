@@ -4,7 +4,7 @@ title: LLM 策略协议
 description: "Verum 文档：LLM 策略协议。"
 locale: "zh"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "68942a2bfccb69ee"
+canonicalSha256: "a0f791f7cf0f8395"
 slug: "/zh/docs/tooling/llm-tactic"
 ---
 
@@ -13,6 +13,30 @@ slug: "/zh/docs/tooling/llm-tactic"
 Verum 是首个**通过构造保证** LLM 辅助可靠性的证明助手。LLM 可以为任何目标提议策略序列，但该提议在提交前**始终会由内核重新检查**。只要内核拒绝了其中任意一步，整个提议就会被丢弃，审计追踪也会记录该次拒绝。
 
 LLM 绝不会绕过内核。这正是推广后的 LCF 原则：无论由谁或由什么工具提议，每一个项都必须经过内核检查。
+
+## 快速开始 {#quick-start}
+
+下面是一个已验证的算术证明目标，可通过 `verum llm-tactic` 提议、审计并重放其证明记录：
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

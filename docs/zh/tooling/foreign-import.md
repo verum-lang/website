@@ -4,7 +4,7 @@ title: 外部系统导入
 description: "Verum 文档：外部系统导入。"
 locale: "zh"
 canonicalId: "tooling/foreign-import"
-canonicalSha256: "76e6fba28f6bb8f5"
+canonicalSha256: "cccf185145a6061b"
 slug: "/zh/docs/tooling/foreign-import"
 ---
 
@@ -13,6 +13,28 @@ slug: "/zh/docs/tooling/foreign-import"
 `verum foreign-import` 读取 Coq、Lean 4、Mizar 或 Isabelle 源文件，并为每条提取出的命题生成一份 Verum `.vr` 声明骨架，通过 `@framework(<tag>, "<source>:<line>")` 溯源至原始文件与行号。
 
 定理（`theorem`）、引理（`lemma`）与推论（`corollary`）骨架会附带占位符 `proof by axiom;` 证明体。随后你可以将每条外部命题（已作为注释保留）翻译为 Verum 命题，并将 `proof by axiom;` 替换为 Verum 证明——或者保留该声明处于接纳状态，并将外部系统作为信任边界。无论采用哪种方式，**引用链都会完整保留**：`verum audit --framework-axioms` 会列出语料库中所有归属于外部框架的声明。
+
+## 快速开始 {#quick-start}
+
+使用定宽无符号字段（`UInt32`）定义一个兼容 C ABI 的 `@repr(C)` 头部结构体，并直接在 Verum 中校验其布局字段值：
+
+```verum
+@repr(C)
+type CHeader is {
+    magic: UInt32,
+    length: UInt32,
+};
+
+fn is_valid_header(h: &CHeader) -> Bool {
+    h.magic == 0x56455255_u32 && h.length > 0_u32
+}
+
+fn main() {
+    let hdr = CHeader { magic: 0x56455255_u32, length: 64_u32 };
+    assert(is_valid_header(&hdr));
+    print(f"foreign-import ok: len={hdr.length}");
+}
+```
 
 ## 心智模型 {#mental-model}
 

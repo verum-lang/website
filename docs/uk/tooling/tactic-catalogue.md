@@ -4,7 +4,7 @@ title: Каталог тактик
 description: "Документація Verum: каталог тактик."
 locale: "uk"
 canonicalId: "tooling/tactic-catalogue"
-canonicalSha256: "6f7441b3ee82b215"
+canonicalSha256: "ba2483b3f0e466ad"
 slug: "/uk/docs/tooling/tactic-catalogue"
 ---
 
@@ -30,6 +30,27 @@ slug: "/uk/docs/tooling/tactic-catalogue"
 Якщо ви ніколи не писали доведень, почніть звідси.
 
 ---
+
+## Швидкий старт {#quick-start}
+
+Закрийте дві теореми алгебраїчної тотожності за допомогою `proof by auto` в
+тому самому модулі, що й виконувана `fn main()`:
+
+```verum
+theorem add_zero_left(x: Int): 0 + x == x {
+    proof by auto
+}
+
+theorem mul_one_right(x: Int): x * 1 == x {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(0 + 19, 19);
+    assert_eq(19 * 1, 19);
+    print("tactic-catalogue ok");
+}
+```
 
 ## Що таке тактика? {#what-is-a-tactic}
 

@@ -4,7 +4,7 @@ title: Z Go
 description: "Dla programistów Go — mapowanie idiomów na Verum."
 locale: "pl"
 canonicalId: "migrating/from-go"
-canonicalSha256: "e5e27fb57a0c4cc2"
+canonicalSha256: "db85ac330a147445"
 slug: "/pl/docs/migrating/from-go"
 ---
 
@@ -21,6 +21,38 @@ typy sumaryczne są prawdziwe, a błędy są wartościami — tylko lepiej).
 4. **Jawne sygnatury błędów i zależności:** propaguj błędy operatorem `?` na `Result<T, E>` i deklaruj zależności czasu wykonania przez `using [Logger, Database]` zamiast ukrytych zmiennych globalnych.
 5. **Testowanie i weryfikacja:** umieszczaj funkcje `@test` w `tests/*.vr` (`verum test`) i uruchamiaj `verum verify`, aby dowodzić klauzul uściśleń i kontraktów.
 :::
+
+## Szybki start {#quick-start}
+
+Uruchom ten przykład, aby porównać typy sumaryczne, `Result<T, E>` i wyczerpujące dopasowanie `match` w Verum z parami zwracanymi `(T, error)` w Go:
+
+```verum
+/// Sum types, `Result`, and pattern matching replacing Go's `(T, error)` pairs and sentinel errors.
+type ParseErr is Empty | OutOfRange(Int);
+
+fn validate_port(port: Int) -> Result<Int, ParseErr> {
+    if port == 0 {
+        return Result.Err(ParseErr.Empty);
+    }
+    if port < 1 || port > 65535 {
+        return Result.Err(ParseErr.OutOfRange(port));
+    }
+    Result.Ok(port)
+}
+
+fn main() {
+    let ok = validate_port(8080);
+    let bad = validate_port(70000);
+    assert(bad is Result.Err(ParseErr.OutOfRange(70000)));
+    match ok {
+        Result.Ok(port) => {
+            assert_eq(port, 8080);
+            print(f"validated port={port}");
+        }
+        Result.Err(_) => panic("unexpected error"),
+    }
+}
+```
 
 ## Szybkie zestawienie {#quick-reference}
 

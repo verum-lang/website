@@ -4,7 +4,7 @@ title: "Lokale Cog-Manifest-Registry"
 description: "Verum-Dokumentation: Lokale Cog-Manifest-Registry."
 locale: "de"
 canonicalId: "tooling/cog-registry"
-canonicalSha256: "29eab14c593812a7"
+canonicalSha256: "3cb99af0238db98d"
 slug: "/de/docs/tooling/cog-registry"
 ---
 
@@ -20,6 +20,23 @@ von Projektabhängigkeiten verwenden Sie die [Cog-Paketbefehle](/de/docs/tooling
 Der lokale Manifestkatalog besitzt ein eigenes JSON-Format und einen eigenen Speicher.
 Er lädt keine Quellarchive hoch, installiert keine Abhängigkeiten und verifiziert keinen
 Abhängigkeitsabschluss.
+
+## Schnellstart {#quick-start}
+
+Vergleichen Sie veröffentlichte Cog-Versionen mithilfe der Ordnung von
+`core.base.semver.SemVer`, um die Kompatibilität über Minor-Upgrades hinweg zu prüfen:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let min_v = SemVer.parse(&"1.2.0").unwrap();
+    let cur_v = SemVer.parse(&"1.5.0").unwrap();
+    assert(cur_v >= min_v);
+    assert_eq(cur_v.major, min_v.major);
+    print(f"cog-registry ok: {cur_v} >= {min_v}");
+}
+```
 
 ## Was die Befehle verifizieren {#what-the-commands-verify}
 

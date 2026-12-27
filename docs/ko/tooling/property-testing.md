@@ -4,7 +4,7 @@ title: "속성 테스팅"
 description: "Verum 문서: 속성 테스팅."
 locale: "ko"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dbce1505c4e012fd"
+canonicalSha256: "2f7b9043da9ce408"
 slug: "/ko/docs/tooling/property-testing"
 ---
 
@@ -29,6 +29,34 @@ Verum은 속성 기반 테스팅(property-based testing)을 일급 기능으로
 @property
 fn addition_is_commutative(x: Int, y: Int) {
     assert_eq(x + y, y + x);
+}
+```
+
+## 빠른 시작 {#quick-start}
+
+`verum test` 아래에서 무작위 `@property` 테스트로 승격하기 전에 `fn main()`에서
+직접 대합 속성(`reverse(reverse(xs)) == xs`)을 검증하세요:
+
+```verum
+fn reverse_list(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i -= 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    // Involution property: reverse(reverse(xs)) == xs
+    let xs = List.from([1, 2, 3, 4, 5]);
+    let twice = reverse_list(&reverse_list(&xs));
+    assert_eq(twice.len(), xs.len());
+    for i in 0..xs.len() {
+        assert_eq(twice[i], xs[i]);
+    }
+    print(f"property-testing ok: len={twice.len()}");
 }
 ```
 

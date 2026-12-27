@@ -4,7 +4,7 @@ title: Testowanie własnościowe
 description: "Dokumentacja Verum: Testowanie własnościowe."
 locale: "pl"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dbce1505c4e012fd"
+canonicalSha256: "2f7b9043da9ce408"
 slug: "/pl/docs/tooling/property-testing"
 ---
 
@@ -32,6 +32,35 @@ go bezpośrednio.
 @property
 fn addition_is_commutative(x: Int, y: Int) {
     assert_eq(x + y, y + x);
+}
+```
+
+## Szybki start {#quick-start}
+
+Zweryfikuj własność inwolucji (`reverse(reverse(xs)) == xs`) bezpośrednio w
+`fn main()`, zanim przekształcisz ją w losowy test `@property` uruchamiany przez
+`verum test`:
+
+```verum
+fn reverse_list(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i -= 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    // Involution property: reverse(reverse(xs)) == xs
+    let xs = List.from([1, 2, 3, 4, 5]);
+    let twice = reverse_list(&reverse_list(&xs));
+    assert_eq(twice.len(), xs.len());
+    for i in 0..xs.len() {
+        assert_eq(twice[i], xs[i]);
+    }
+    print(f"property-testing ok: len={twice.len()}");
 }
 ```
 

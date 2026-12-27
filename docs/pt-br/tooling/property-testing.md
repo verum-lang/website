@@ -4,7 +4,7 @@ title: Testes baseados em propriedades
 description: "Documentação do Verum: Testes baseados em propriedades."
 locale: "pt-br"
 canonicalId: "tooling/property-testing"
-canonicalSha256: "dbce1505c4e012fd"
+canonicalSha256: "2f7b9043da9ce408"
 slug: "/pt-br/docs/tooling/property-testing"
 ---
 
@@ -31,6 +31,35 @@ Copie qualquer um deles para `tests/*.vr` para executá-los diretamente.
 @property
 fn addition_is_commutative(x: Int, y: Int) {
     assert_eq(x + y, y + x);
+}
+```
+
+## Início rápido {#quick-start}
+
+Verifique uma propriedade de involução (`reverse(reverse(xs)) == xs`) diretamente em
+`fn main()` antes de promovê-la para um teste aleatorizado `@property` sob
+`verum test`:
+
+```verum
+fn reverse_list(xs: &List<Int>) -> List<Int> {
+    let mut out: List<Int> = List.new();
+    let mut i = xs.len();
+    while i > 0 {
+        i -= 1;
+        out.push(xs[i]);
+    }
+    out
+}
+
+fn main() {
+    // Involution property: reverse(reverse(xs)) == xs
+    let xs = List.from([1, 2, 3, 4, 5]);
+    let twice = reverse_list(&reverse_list(&xs));
+    assert_eq(twice.len(), xs.len());
+    for i in 0..xs.len() {
+        assert_eq(twice[i], xs[i]);
+    }
+    print(f"property-testing ok: len={twice.len()}");
 }
 ```
 

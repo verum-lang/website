@@ -4,7 +4,7 @@ title: Protocolo de tácticas con LLM
 description: "Documentación de Verum: Protocolo de tácticas con LLM."
 locale: "es"
 canonicalId: "tooling/llm-tactic"
-canonicalSha256: "68942a2bfccb69ee"
+canonicalSha256: "a0f791f7cf0f8395"
 slug: "/es/docs/tooling/llm-tactic"
 ---
 
@@ -20,6 +20,30 @@ rechazo.
 El LLM nunca elude al núcleo. Este es el principio LCF,
 generalizado: cada término es comprobado por el núcleo sin importar
 quién o qué lo propuso.
+
+## Inicio rápido {#quick-start}
+
+Un objetivo aritmético verificado cuya transcripción de prueba puede proponerse, auditarse y reproducirse mediante `verum llm-tactic`:
+
+```verum
+/// A verified arithmetic goal whose proof transcript can be proposed and audited via `verum llm-tactic`.
+theorem sum_nonneg_pair(a: Int, b: Int)
+    requires a >= 0 && a < 1_000_000 && b >= 0 && b < 1_000_000
+    ensures a + b >= 0
+{
+    proof by auto
+}
+
+fn combine_scores(a: Int, b: Int) -> Int {
+    a + b
+}
+
+fn main() {
+    let total = combine_scores(42, 58);
+    assert_eq(total, 100);
+    print(f"llm-tactic verified score: {total}");
+}
+```
 
 ## Modelo mental {#mental-model}
 

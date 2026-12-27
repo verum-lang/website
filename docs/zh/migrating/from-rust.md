@@ -4,7 +4,7 @@ title: 从 Rust 迁移
 description: 面向从 Rust 迁移至 Verum 开发者的逐概念对照指南。
 locale: "zh"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "1570cb93ad9a78ac"
+canonicalSha256: "084cb591e405f3c5"
 slug: "/zh/docs/migrating/from-rust"
 ---
 
@@ -19,6 +19,39 @@ Rust 开发者会对 Verum 倍感亲切。下方的宏观对照表可以帮助�
 4. **路径分隔符使用 `.` 而非 `::`：** 请编写 `Maybe.Some(x)`、`Result.Ok(v)`、`mount core.base.env;`（Verum 源码中绝不使用 `::`）。
 5. **契约在 `verum check` 下未报错：** `verum check` 仅执行类型检查；请运行 `verum verify` 调用 SMT 求解器验证 `requires`/`ensures`/精化类型。
 :::
+
+## 快速开始 {#quick-start}
+
+运行下面这个精炼示例，直观感受 Verum 中与 Rust 的 `struct`、`impl`、`Vec`、`String` 及 `Option` 直接对应的写法：
+
+```verum
+/// Idiomatic Verum side-by-side with Rust habits: `type ... is`, `List`, `Text`, `Maybe`, `implement`.
+type Metric is {
+    name: Text,
+    samples: List<Int>,
+};
+
+implement Metric {
+    fn total(&self) -> Int {
+        let mut acc = 0;
+        for v in &self.samples {
+            acc = acc + *v;
+        }
+        acc
+    }
+
+    fn first(&self) -> Maybe<Int> {
+        if self.samples.is_empty() { Maybe.None } else { Maybe.Some(self.samples[0]) }
+    }
+}
+
+fn main() {
+    let m = Metric { name: "latency_ms", samples: [12, 18, 15] };
+    assert_eq(m.total(), 45);
+    assert_eq(m.first(), Maybe.Some(12));
+    print(f"{m.name}: total={m.total()}");
+}
+```
 
 ## 速查表 {#quick-reference}
 

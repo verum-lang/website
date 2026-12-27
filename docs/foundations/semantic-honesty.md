@@ -14,6 +14,33 @@ does — and it is the second of the language's
 [engineering principles](/docs/foundations/principles). This page explains
 what it means, what it costs, and what it forbids.
 
+## Quick start {#quick-start}
+
+Experience Verum's semantic vocabulary (`Text`, `List`, `Map`, `Maybe`) directly in a runnable snippet:
+
+```verum
+/// Semantic names (`Text`, `List`, `Map`, `Maybe`) describe intent rather than memory representation.
+fn index_items(names: &List<Text>) -> Map<Text, Int> {
+    let mut table: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < names.len() {
+        table.insert(names[i].clone(), i);
+        i = i + 1;
+    }
+    table
+}
+
+fn main() {
+    let items: List<Text> = ["alpha", "beta", "gamma"];
+    let table = index_items(&items);
+    let k = "beta";
+    let pos = table.get(&k);
+    assert(pos is Maybe.Some(_));
+    assert_eq(*pos.unwrap(), 1);
+    print(f"semantic-honesty index(beta) = {*pos.unwrap()}");
+}
+```
+
 ## The problem with operational names
 
 In most systems languages, the default collection is called `Vec<T>`

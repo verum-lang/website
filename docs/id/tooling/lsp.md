@@ -4,7 +4,7 @@ title: LSP
 description: Language Server Protocol 3.17 — diagnostik, pelengkapan, hover, contoh penyangkal penyempurnaan, petunjuk CBGR.
 locale: "id"
 canonicalId: "tooling/lsp"
-canonicalSha256: "c3e1ab915d29a4f2"
+canonicalSha256: "0954b911e8920d91"
 slug: "/id/docs/tooling/lsp"
 ---
 
@@ -16,6 +16,36 @@ stdin/stdout secara bawaan, dan juga mendukung `--transport socket --port <PORT>
 `/tmp/verum-lsp.sock` atau pipa bernama Windows `\\.\pipe\verum-lsp`). Setiap editor
 utama dapat terhubung. Server berbagi infrastruktur pengindeksannya dengan
 [Studio](/id/docs/tooling/studio) dan REPL.
+
+## Mulai cepat {#quick-start}
+
+Buka berkas mandiri ini di editor mana pun yang mendukung LSP untuk memeriksa tanda tangan hover penyempurnaan, tingkat pinjaman CBGR, dan diagnostik langsung dari `verum lsp`:
+
+```verum
+/// A refined function whose signature, CBGR tier, and contract `verum lsp` surfaces on hover.
+type PositiveInt is Int{> 0};
+
+fn divide_positive(numerator: Int, divisor: PositiveInt) -> Int {
+    numerator / divisor
+}
+
+fn borrow_first(items: &List<Int>) -> Maybe<Int> {
+    if items.is_empty() {
+        Maybe.None
+    } else {
+        Maybe.Some(items[0])
+    }
+}
+
+fn main() {
+    let q = divide_positive(42, 6);
+    let data = [10, 20, 30];
+    let first = borrow_first(&data);
+    assert_eq(q, 7);
+    assert_eq(first, Maybe.Some(10));
+    print(f"lsp check ok: q={q}, first={first.unwrap()}");
+}
+```
 
 ## Verifikasi pengaturan LSP Anda dalam 60 detik {#verify-lsp-in-60-seconds}
 

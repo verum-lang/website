@@ -4,7 +4,7 @@ title: "Prinsip Rekayasa"
 description: "Prinsip rekayasa yang membentuk setiap keputusan di Verum — bayar sesuai pemakaian, kejujuran semantik, ketertutupan tiga sumbu, tanpa runtime tersembunyi, dan prinsip yang memungkinkan satu sumber tunggal menjangkau firmware mikrokontroler hingga korpus teorema terverifikasi."
 locale: "id"
 canonicalId: "foundations/principles"
-canonicalSha256: "450770dbc6c9bdd2"
+canonicalSha256: "8c6ffb0b42eb41fc"
 slug: "/id/docs/foundations/principles"
 ---
 
@@ -23,6 +23,36 @@ Prinsip-prinsip ini saling berkomposisi. Menghapus salah satunya mengubah
 bahasa ini; melemahkan salah satunya menggeser audiensnya. Prinsip-prinsip tersebut
 dinyatakan di sini sesuai urutan saat pembaca menemuinya ketika
 menulis kode.
+
+## Mulai cepat {#quick-start}
+
+Jalankan modul kecil yang menempatkan prinsip inti Verum — tipe semantik, invarian penyempurnaan, dan peminjaman tanpa keajaiban — secara berdampingan:
+
+```verum
+/// Semantic types (`List`, `Text`), refinement invariants, and explicit borrowing together.
+type Port is Int{>= 1 && <= 65535};
+
+type ServiceSpec is {
+    name: Text,
+    port: Port,
+    tags: List<Text>,
+};
+
+fn format_spec(spec: &ServiceSpec) -> Text {
+    f"{spec.name}:{spec.port} ({spec.tags.len()} tags)"
+}
+
+fn main() {
+    let spec = ServiceSpec {
+        name: "ledger",
+        port: 9090,
+        tags: ["core", "verified"],
+    };
+    let summary = format_spec(&spec);
+    assert_eq(summary, "ledger:9090 (2 tags)");
+    print(summary);
+}
+```
 
 ## 1. Bayar hanya untuk apa yang Anda gunakan {#1-pay-only-for-what-you-use}
 

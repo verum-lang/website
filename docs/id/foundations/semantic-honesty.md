@@ -4,7 +4,7 @@ title: "Kejujuran Semantik"
 description: "Tipe menamai apa arti nilai, bukan bagaimana nilai tersebut disimpan."
 locale: "id"
 canonicalId: "foundations/semantic-honesty"
-canonicalSha256: "be0ba5d51e0132ea"
+canonicalSha256: "c849f957e6863772"
 slug: "/id/docs/foundations/semantic-honesty"
 ---
 
@@ -17,6 +17,33 @@ Aturan tunggal ini, ketika diterapkan secara konsisten, adalah alasan mengapa Ve
 adanya — dan ini merupakan prinsip kedua dari
 [prinsip rekayasa](/id/docs/foundations/principles) bahasa ini. Halaman ini menjelaskan
 apa artinya, apa biayanya, dan apa yang dilarangnya.
+
+## Mulai cepat {#quick-start}
+
+Rasakan kosakata semantik Verum (`Text`, `List`, `Map`, `Maybe`) secara langsung dalam cuplikan yang dapat dijalankan:
+
+```verum
+/// Semantic names (`Text`, `List`, `Map`, `Maybe`) describe intent rather than memory representation.
+fn index_items(names: &List<Text>) -> Map<Text, Int> {
+    let mut table: Map<Text, Int> = Map.new();
+    let mut i = 0;
+    while i < names.len() {
+        table.insert(names[i].clone(), i);
+        i = i + 1;
+    }
+    table
+}
+
+fn main() {
+    let items: List<Text> = ["alpha", "beta", "gamma"];
+    let table = index_items(&items);
+    let k = "beta";
+    let pos = table.get(&k);
+    assert(pos is Maybe.Some(_));
+    assert_eq(*pos.unwrap(), 1);
+    print(f"semantic-honesty index(beta) = {*pos.unwrap()}");
+}
+```
 
 ## Masalah dengan nama operasional {#the-problem-with-operational-names}
 

@@ -4,13 +4,44 @@ title: 비교
 description: "Verum이 Rust, OCaml, Swift, Idris, Dafny, F*와 비교해 어떤 위치에 있는지 설명합니다."
 locale: "ko"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "a9bf16962eae2af8"
+canonicalSha256: "eee2e59237530fc8"
 slug: "/ko/docs/foundations/comparisons"
 ---
 
 # Verum과 다른 언어의 비교 {#how-verum-compares}
 
 Verum이 아이디어를 차용했거나 사용자를 끌어들일 가능성이 가장 높은 언어들과의 포지셔닝을 비교합니다. 각 비교는 솔직하게 서술합니다. 특정 작업에 경쟁 언어가 더 적합한 선택이라면 이 문서에서 그 사실을 분명히 밝힙니다.
+
+## 빠른 시작 {#quick-start}
+
+의미론적 타입, 정제 제약 조건, 명시적인 `using [...]` 의존성 주입이라는 Verum만의 고유한 조합이 하나의 짧은 프로그램에서 동작하는 모습을 확인해 보십시오:
+
+```verum
+/// Verum's distinct combination in one compact program: semantic types, refinement, and explicit context DI.
+context Ticker {
+    fn now_ms(&self) -> Int;
+}
+
+type FixedTicker is { ms: Int };
+
+implement FixedTicker {
+    fn now_ms(&self) -> Int { self.ms }
+}
+
+type PositiveBudget is Int{> 0};
+
+fn remaining_ms(deadline: Int, budget: PositiveBudget) -> Int using [Ticker] {
+    let elapsed = Ticker.now_ms();
+    if deadline > elapsed { deadline - elapsed } else { budget }
+}
+
+fn main() {
+    provide Ticker = FixedTicker { ms: 100 };
+    let rem = remaining_ms(250, 50);
+    assert_eq(rem, 150);
+    print(f"remaining_ms={rem}");
+}
+```
 
 ## 빠른 선택 가이드: 작업 유형별 적합한 언어 {#which-language-for-which-workload}
 

@@ -4,7 +4,7 @@ title: Kademeli Doğrulama
 description: Çalışma zamanı savlarından çapraz doğrulanmış kanıt sertifikalarına ve tutarlılık denetimlerine uzanan on üç stratejilik merdiven.
 locale: "tr"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "a4dab0a845208391"
+canonicalSha256: "7693f9452c43b29f"
 slug: "/tr/docs/foundations/gradual-verification"
 ---
 
@@ -17,6 +17,34 @@ düşeceği o tek sayfa kodda ise `certified`.
 
 Bu sayfa merdiveni, anlambilimini, maliyetlerini ve ne zaman bir
 basamak yukarı çıkılacağını açıklar.
+
+## Hızlı başlangıç {#quick-start}
+
+İyileştirilmiş bir türü, denetlenmiş bir işlev son koşulunu ve SMT ile kanıtlanmış bir teoremi tek bir çalıştırılabilir modülde birleştirin:
+
+```verum
+/// Gradual verification: combine ordinary runtime checks with an SMT-discharged contract in one file.
+type BoundedIndex is Int{>= 0 && < 1024};
+
+fn next_slot(idx: BoundedIndex) -> Int
+    ensures result >= 1 && result <= 1024
+{
+    idx + 1
+}
+
+theorem slot_stays_positive(idx: Int)
+    requires idx >= 0 && idx < 1024
+    ensures idx + 1 >= 1 && idx + 1 <= 1024
+{
+    proof by auto
+}
+
+fn main() {
+    let n = next_slot(9);
+    assert_eq(n, 10);
+    print(f"gradual verification ok: next_slot(9) = {n}");
+}
+```
 
 ## İlke: arka uç değil, niyet {#principle-intent-not-backend}
 

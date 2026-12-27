@@ -4,13 +4,43 @@ title: LSP
 description: Language Server Protocol 3.17 — 診断、補完、ホバー、篩型の反例、CBGR ヒント。
 locale: "ja"
 canonicalId: "tooling/lsp"
-canonicalSha256: "c3e1ab915d29a4f2"
+canonicalSha256: "0954b911e8920d91"
 slug: "/ja/docs/tooling/lsp"
 ---
 
 # 言語サーバー {#language-server}
 
 `verum lsp` はデフォルトで標準入出力上で **Language Server Protocol 3.17** サーバーを実行し、`--transport socket --port <PORT>`（`127.0.0.1` 上の TCP）および `--transport pipe`（Unix ドメインソケット `/tmp/verum-lsp.sock` または Windows 名前付きパイプ `\\.\pipe\verum-lsp`）もサポートしています。すべての主要なエディタから接続でき、サーバーはインデクシング基盤を [Studio](/ja/docs/tooling/studio) および REPL と共有しています。
+
+## クイックスタート {#quick-start}
+
+この自己完結したファイルを LSP 対応エディタで開くと、`verum lsp` による篩型のホバーシグネチャ、CBGR 借用ティア、およびライブ診断を確認できます。
+
+```verum
+/// A refined function whose signature, CBGR tier, and contract `verum lsp` surfaces on hover.
+type PositiveInt is Int{> 0};
+
+fn divide_positive(numerator: Int, divisor: PositiveInt) -> Int {
+    numerator / divisor
+}
+
+fn borrow_first(items: &List<Int>) -> Maybe<Int> {
+    if items.is_empty() {
+        Maybe.None
+    } else {
+        Maybe.Some(items[0])
+    }
+}
+
+fn main() {
+    let q = divide_positive(42, 6);
+    let data = [10, 20, 30];
+    let first = borrow_first(&data);
+    assert_eq(q, 7);
+    assert_eq(first, Maybe.Some(10));
+    print(f"lsp check ok: q={q}, first={first.unwrap()}");
+}
+```
 
 ## 60 秒で LSP セットアップを検証する {#verify-lsp-in-60-seconds}
 

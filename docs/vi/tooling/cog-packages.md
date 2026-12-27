@@ -4,7 +4,7 @@ title: Gói Cog
 description: "Tài liệu Verum: Gói Cog."
 locale: "vi"
 canonicalId: "tooling/cog-packages"
-canonicalSha256: "c6057fc1b1ee3427"
+canonicalSha256: "c1f8985cd603dcea"
 slug: "/vi/docs/tooling/cog-packages"
 ---
 
@@ -38,6 +38,23 @@ thử nghiệm ghi đồng thời, khôi phục (rollback) và phục hồi sau 
 Bộ điều hợp Verum được dựng lại và toàn bộ quy trình HTTP từ xuất bản đến cài đặt
 vẫn cần xác thực đầu-cuối. Xem
 [cấu hình sổ đăng ký và các lệnh kiểm thử](https://github.com/verum-lang/registry/blob/main/README.md).
+
+## Bắt đầu nhanh {#quick-start}
+
+Phân tích cú pháp và kiểm tra các phiên bản gói ngữ nghĩa bằng `core.base.semver.SemVer`
+khớp với các chuỗi phiên bản được khai báo trong `Verum.toml`:
+
+```verum
+mount core.base.semver.{SemVer};
+
+fn main() {
+    let v = SemVer.parse(&"1.4.2").unwrap();
+    assert_eq(v.major, 1);
+    assert_eq(v.minor, 4);
+    assert_eq(v.patch, 2);
+    print(f"cog-packages ok: {v}");
+}
+```
 
 ## Cấu hình sổ đăng ký {#configure-a-registry}
 
