@@ -4,7 +4,7 @@ title: "Hàm dựng sẵn"
 description: "Danh mục chuẩn mực về các hàm dựng sẵn do trình biên dịch cung cấp, các kiểu nguyên thủy và các cấu trúc ngôn ngữ không dùng macro của Verum."
 locale: "vi"
 canonicalId: "reference/builtins"
-canonicalSha256: "4bc485b5129f36be"
+canonicalSha256: "ea8a8f12d93ac697"
 slug: "/vi/docs/reference/builtins"
 ---
 
@@ -252,7 +252,15 @@ async fn try_join<A, B, E,
 Giống như `join`, nhưng ngắn mạch ngay tại `Result.Err` đầu tiên. `core.async.select` cũng cung cấp `try_join3` và `try_join_all`.
 
 ```verum
-let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+type QueryHandle is protocol {
+    async fn rows(&self) -> Result<Int, Text>;
+    async fn meta(&self) -> Result<Text, Text>;
+};
+
+async fn load_summary(db: &QueryHandle) -> Result<(Int, Text), Text> {
+    let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+    Result.Ok((rows, meta))
+}
 ```
 
 ### `join_all` {#joinall}

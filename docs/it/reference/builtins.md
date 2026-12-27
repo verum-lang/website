@@ -4,7 +4,7 @@ title: Funzioni built-in
 description: "Registro autorevole delle funzioni built-in fornite dal compilatore Verum, dei tipi primitivi e dei costrutti linguistici privi di macro."
 locale: "it"
 canonicalId: "reference/builtins"
-canonicalSha256: "4bc485b5129f36be"
+canonicalSha256: "ea8a8f12d93ac697"
 slug: "/it/docs/reference/builtins"
 ---
 
@@ -299,7 +299,15 @@ Come `join`, ma cortocircuita al primo `Result.Err`. `core.async.select`
 fornisce anche `try_join3` e `try_join_all`.
 
 ```verum
-let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+type QueryHandle is protocol {
+    async fn rows(&self) -> Result<Int, Text>;
+    async fn meta(&self) -> Result<Text, Text>;
+};
+
+async fn load_summary(db: &QueryHandle) -> Result<(Int, Text), Text> {
+    let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+    Result.Ok((rows, meta))
+}
 ```
 
 ### `join_all` {#joinall}

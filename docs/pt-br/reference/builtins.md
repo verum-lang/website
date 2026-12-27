@@ -4,7 +4,7 @@ title: Funções Integradas
 description: Registro oficial das funções integradas fornecidas pelo compilador do Verum, tipos primitivos e construções da linguagem sem macros.
 locale: "pt-br"
 canonicalId: "reference/builtins"
-canonicalSha256: "4bc485b5129f36be"
+canonicalSha256: "ea8a8f12d93ac697"
 slug: "/pt-br/docs/reference/builtins"
 ---
 
@@ -298,7 +298,15 @@ Como `join`, mas interrompe em curto-circuito no primeiro `Result.Err`.
 `core.async.select` também fornece `try_join3` e `try_join_all`.
 
 ```verum
-let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+type QueryHandle is protocol {
+    async fn rows(&self) -> Result<Int, Text>;
+    async fn meta(&self) -> Result<Text, Text>;
+};
+
+async fn load_summary(db: &QueryHandle) -> Result<(Int, Text), Text> {
+    let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+    Result.Ok((rows, meta))
+}
 ```
 
 ### `join_all` {#joinall}

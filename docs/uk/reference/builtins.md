@@ -4,7 +4,7 @@ title: "Вбудовані функції"
 description: "Авторитетний реєстр вбудованих функцій, наданих компілятором Verum, примітивних типів і мовних конструкцій без макросів."
 locale: "uk"
 canonicalId: "reference/builtins"
-canonicalSha256: "4bc485b5129f36be"
+canonicalSha256: "ea8a8f12d93ac697"
 slug: "/uk/docs/reference/builtins"
 ---
 
@@ -296,7 +296,15 @@ async fn try_join<A, B, E,
 `core.async.select` також надає `try_join3` і `try_join_all`.
 
 ```verum
-let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+type QueryHandle is protocol {
+    async fn rows(&self) -> Result<Int, Text>;
+    async fn meta(&self) -> Result<Text, Text>;
+};
+
+async fn load_summary(db: &QueryHandle) -> Result<(Int, Text), Text> {
+    let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+    Result.Ok((rows, meta))
+}
 ```
 
 ### `join_all` {#joinall}

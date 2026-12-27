@@ -4,7 +4,7 @@ title: "內建函式"
 description: "Verum 編譯器提供的內建函式、基本型別與無巨集語言建構的權威登錄表。"
 locale: "zh-tw"
 canonicalId: "reference/builtins"
-canonicalSha256: "4bc485b5129f36be"
+canonicalSha256: "ea8a8f12d93ac697"
 slug: "/zh-tw/docs/reference/builtins"
 ---
 
@@ -245,7 +245,15 @@ async fn try_join<A, B, E,
 與 `join` 類似，但在遇到第一個 `Result.Err` 時立即短路（short-circuit）。`core.async.select` 亦提供 `try_join3` 與 `try_join_all`。
 
 ```verum
-let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+type QueryHandle is protocol {
+    async fn rows(&self) -> Result<Int, Text>;
+    async fn meta(&self) -> Result<Text, Text>;
+};
+
+async fn load_summary(db: &QueryHandle) -> Result<(Int, Text), Text> {
+    let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+    Result.Ok((rows, meta))
+}
 ```
 
 ### `join_all` {#joinall}

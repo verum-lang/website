@@ -4,7 +4,7 @@ title: 内置函数
 description: Verum 编译器提供的内置函数、基础类型与无宏语言构造的权威注册表。
 locale: "zh"
 canonicalId: "reference/builtins"
-canonicalSha256: "4bc485b5129f36be"
+canonicalSha256: "ea8a8f12d93ac697"
 slug: "/zh/docs/reference/builtins"
 ---
 
@@ -245,7 +245,15 @@ async fn try_join<A, B, E,
 与 `join` 类似，但在遇到第一个 `Result.Err` 时立即短路返回。`core.async.select` 还提供了 `try_join3` 和 `try_join_all`。
 
 ```verum
-let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+type QueryHandle is protocol {
+    async fn rows(&self) -> Result<Int, Text>;
+    async fn meta(&self) -> Result<Text, Text>;
+};
+
+async fn load_summary(db: &QueryHandle) -> Result<(Int, Text), Text> {
+    let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+    Result.Ok((rows, meta))
+}
 ```
 
 ### `join_all` {#joinall}

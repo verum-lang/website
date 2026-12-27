@@ -4,7 +4,7 @@ title: "내장 함수"
 description: "Verum의 컴파일러 제공 내장 함수, 원시 타입 및 매크로 없는 언어 구문에 대한 공식 레지스트리입니다."
 locale: "ko"
 canonicalId: "reference/builtins"
-canonicalSha256: "4bc485b5129f36be"
+canonicalSha256: "ea8a8f12d93ac697"
 slug: "/ko/docs/reference/builtins"
 ---
 
@@ -287,7 +287,15 @@ async fn try_join<A, B, E,
 `core.async.select`는 `try_join3`와 `try_join_all`도 제공합니다.
 
 ```verum
-let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+type QueryHandle is protocol {
+    async fn rows(&self) -> Result<Int, Text>;
+    async fn meta(&self) -> Result<Text, Text>;
+};
+
+async fn load_summary(db: &QueryHandle) -> Result<(Int, Text), Text> {
+    let (rows, meta) = try_join(db.rows(), db.meta()).await?;
+    Result.Ok((rows, meta))
+}
 ```
 
 ### `join_all` {#joinall}
