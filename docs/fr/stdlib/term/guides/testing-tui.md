@@ -4,7 +4,7 @@ title: Tester les applications TUI
 description: "Tests unitaires pour update, tests par instantané pour view et tests d’intégration avec un terminal virtuel."
 locale: "fr"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "c2bc5bf391a6e0d3"
+canonicalSha256: "550c9486bc1b638d"
 slug: "/fr/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Guide pour tester les modèles core.term et les instantanés Buffer ; core-tests/term/app/command est stable et core-tests/term/app/accessibility est complete, tandis que les suites Layer 3 rendu et boucle d'application complète restent non vérifiées dans INVENTORY.md."
@@ -15,6 +15,34 @@ status_detail: "Guide pour tester les modèles core.term et les instantanés Buf
 Parce que l’architecture Elm réifie les actions d’exécution à effets de bord sous forme de valeurs `Command` et que
 `view` est une fonction pure, les applications TUI Verum se prêtent remarquablement bien aux
 tests. Trois couches de tests couvrent l’ensemble de la pile :
+
+## Démarrage rapide {#quick-start}
+
+Exécutez une transition déterministe de modèle directement dans `main()` sans démarrer de backend de terminal :
+
+```verum
+mount core.term.app.command.{Command, none};
+
+type Msg is Increment | Decrement;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+        }
+    }
+}
+
+fn main() {
+    let mut m = Counter { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+    print(f"term testing ok: count={m.count}");
+}
+```
 
 ## 1. Tester unitairement `update` {#1-unit-test-update}
 

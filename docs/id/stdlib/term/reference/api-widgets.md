@@ -4,7 +4,7 @@ title: "Referensi API — widget"
 description: "Referensi tanda tangan lengkap untuk setiap widget dalam core.term.widget."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/id/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Seluruh 19 widget bawaan telah diimplementasikan di core.term.widget; suite pengujian widget di bawah core-tests/term/widget/ saat ini belum terverifikasi di INVENTORY.md."
@@ -20,6 +20,35 @@ dan `TermSplit` (`Split`). `core.term.app` mengekspor kerangka kerja aplikasi
 (`Model`, `Command`, `Subscription`, prompt, aksesibilitas) dan bukan
 widget. Halaman ini merupakan referensi padat; untuk penjelasan terpandu lihat
 [katalog widget](../widgets/overview.md).
+
+## Mulai cepat {#quick-start}
+
+Hitung persegi panjang dalam `Block` dan render `Paragraph` berbingkai ke dalam `Buffer` di luar layar:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## Protokol {#protocols}
 

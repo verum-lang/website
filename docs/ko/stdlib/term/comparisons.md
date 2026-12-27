@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term 아키텍처에 대한 비교 개요이며, 하위 모듈별 적합성은 core.term 레퍼런스 페이지에서 추적합니다."
 locale: "ko"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "cd4dcad59f4095b7"
+canonicalSha256: "a62be09ac93c1a44"
 slug: "/ko/docs/stdlib/term/comparisons"
 ---
 
@@ -14,6 +14,38 @@ slug: "/ko/docs/stdlib/term/comparisons"
 
 Verum의 TUI 스택은 기존의 검증된 터미널 프레임워크에서 영감을 얻으면서도 Verum의
 비동기 런타임, CBGR 메모리 모델 및 프로토콜 시스템과 직접 통합됩니다.
+
+## 빠른 시작 {#quick-start}
+
+실제 TTY를 연결하지 않고 최소 TEA `update` 전이와 헤드리스 `Buffer` 스냅샷을 함께 실행해 봅니다:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+
+type Msg is Inc | Quit;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Inc => { self.count += 1; none() }
+            Msg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { count: 0 };
+    assert(app.update(Msg.Inc).is_noop());
+    assert(!app.update(Msg.Quit).is_noop());
+    let buf = Buffer.from_rect(Rect.new(0, 0, 24, 6));
+    assert_eq(app.count, 1);
+    assert_eq(buf.width(), 24);
+    print(f"term comparisons ok: count={app.count}");
+}
+```
 
 ## 한눈에 보기 {#at-a-glance}
 

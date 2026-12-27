@@ -4,7 +4,7 @@ title: "API 參考 — 元件"
 description: "core.term.widget 中每個元件的完整簽章參考。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/zh-tw/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "所有 19 個內建元件均已於 core.term.widget 實作；core-tests/term/widget/ 下的元件測試套件目前於 INVENTORY.md 中尚未驗證。"
@@ -13,6 +13,35 @@ status_detail: "所有 19 個內建元件均已於 core.term.widget 實作；cor
 # API 參考 — 元件 {#api-reference-widgets}
 
 所有元件都位於 `core.term.widget`，並同時從 `core.term.widget.*` 與根模組 `core.term.*` 重新匯出。有四個元件在這些重新匯出中使用較短的別名，同時在其子模組中保留完整名稱：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）與 `TermSplit`（`Split`）。`core.term.app` 匯出的是應用程式框架（`Model`、`Command`、`Subscription`、提示與無障礙功能），而非元件。本頁為精簡的參考手冊；若需引導式說明，請參閱[元件目錄](../widgets/overview.md)。
+
+## 快速開始 {#quick-start}
+
+計算 `Block` 的內部矩形，並將帶外框的 `Paragraph` 算繪至離屏 `Buffer`：
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## 協定 {#protocols}
 

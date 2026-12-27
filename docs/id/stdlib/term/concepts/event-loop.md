@@ -4,7 +4,7 @@ title: Loop event
 description: "Bagaimana event mengalir dari termios hingga update, dan bagaimana perintah asinkron kembali memutar."
 locale: "id"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/id/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Panduan konseptual untuk event loop core.term; suite konformans event dan app masih belum terverifikasi di INVENTORY.md."
@@ -15,6 +15,25 @@ status_detail: "Panduan konseptual untuk event loop core.term; suite konformans 
 Memahami loop runtime adalah kunci untuk menalar performa, pengurutan, dan
 konkurensi dalam aplikasi TUI. Halaman ini menelusuri satu tik dari loop secara
 ujung ke ujung.
+
+## Mulai cepat {#quick-start}
+
+Bangun masukan `Event.Key` dan `Event.Resize` lalu periksa pembantu klasifikasinya:
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## Tik {#the-tick}
 

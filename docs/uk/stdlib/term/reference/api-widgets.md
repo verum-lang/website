@@ -4,7 +4,7 @@ sidebar_position: 1
 title: "Довідник API — віджети"
 description: "Повний довідник сигнатур для кожного віджета в core.term.widget."
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/uk/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Усі 19 вбудованих віджетів реалізовані в core.term.widget; набори тестів віджетів у core-tests/term/widget/ наразі неперевірені в INVENTORY.md."
@@ -20,6 +20,35 @@ status_detail: "Усі 19 вбудованих віджетів реалізов
 (`Model`, `Command`, `Subscription`, запити введення, засоби доступності), а не
 віджети. Ця сторінка є стислим довідником; докладніші пояснення наведено в
 [каталозі віджетів](../widgets/overview.md).
+
+## Швидкий старт {#quick-start}
+
+Обчисліть внутрішній прямокутник `Block` і відрендерьте `Paragraph` у рамці в позаекранний буфер `Buffer`:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## Протоколи {#protocols}
 

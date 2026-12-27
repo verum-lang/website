@@ -4,7 +4,7 @@ title: "TUI-Apps testen"
 description: "Unit-Tests für update, Snapshot-Tests für view und Integrationstests mit einem virtuellen Terminal."
 locale: "de"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "c2bc5bf391a6e0d3"
+canonicalSha256: "550c9486bc1b638d"
 slug: "/de/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Leitfaden zum Testen von Modellen aus core.term und Buffer-Snapshots; core-tests/term/app/command ist stable und core-tests/term/app/accessibility ist complete, während die Layer-3-Rendering- und vollständigen App-Loop-Suiten in INVENTORY.md weiterhin unverified sind."
@@ -15,6 +15,34 @@ status_detail: "Leitfaden zum Testen von Modellen aus core.term und Buffer-Snaps
 Da die Elm-Architektur seiteneffektbehaftete Laufzeitaktionen als `Command`-Werte verdinglicht und
 `view` eine reine Funktion ist, lassen sich Verum-TUI-Apps außergewöhnlich gut
 testen. Drei Testschichten decken den gesamten Stack ab:
+
+## Schnellstart {#quick-start}
+
+Führen Sie einen deterministischen Modellübergang direkt in `main()` aus, ohne ein Terminal-Backend zu starten:
+
+```verum
+mount core.term.app.command.{Command, none};
+
+type Msg is Increment | Decrement;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+        }
+    }
+}
+
+fn main() {
+    let mut m = Counter { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+    print(f"term testing ok: count={m.count}");
+}
+```
 
 ## 1. `update` per Unit-Test prüfen {#1-unit-test-update}
 

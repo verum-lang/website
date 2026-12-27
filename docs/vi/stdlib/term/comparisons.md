@@ -6,13 +6,45 @@ status: unverified
 status_detail: "Tổng quan so sánh về kiến trúc core.term; mức độ tuân thủ từng mô-đun con được theo dõi trên các trang tham chiếu của core.term."
 locale: "vi"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "cd4dcad59f4095b7"
+canonicalSha256: "a62be09ac93c1a44"
 slug: "/vi/docs/stdlib/term/comparisons"
 ---
 
 # So sánh với các khung TUI khác {#comparison-with-other-tui-frameworks}
 
 Ngăn xếp TUI của Verum kế thừa từ các khung giao diện terminal đã được kiểm chứng, đồng thời tích hợp trực tiếp với runtime bất đồng bộ, mô hình bộ nhớ CBGR và hệ thống giao thức của Verum.
+
+## Khởi động nhanh {#quick-start}
+
+Thực thi một chuyển trạng thái TEA `update` tối giản cùng với ảnh chụp `Buffer` không đầu (headless) mà không cần gắn TTY trực tiếp:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+
+type Msg is Inc | Quit;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Inc => { self.count += 1; none() }
+            Msg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { count: 0 };
+    assert(app.update(Msg.Inc).is_noop());
+    assert(!app.update(Msg.Quit).is_noop());
+    let buf = Buffer.from_rect(Rect.new(0, 0, 24, 6));
+    assert_eq(app.count, 1);
+    assert_eq(buf.width(), 24);
+    print(f"term comparisons ok: count={app.count}");
+}
+```
 
 ## Tổng quan nhanh {#at-a-glance}
 

@@ -4,7 +4,7 @@ title: Pętla zdarzeń
 description: "Jak zdarzenia przepływają z termios do update i jak wracają polecenia asynchroniczne."
 locale: "pl"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/pl/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Przewodnik koncepcyjny po pętli zdarzeń core.term; zestawy testów zgodności modułów event i app pozostają niezweryfikowane w INVENTORY.md."
@@ -15,6 +15,25 @@ status_detail: "Przewodnik koncepcyjny po pętli zdarzeń core.term; zestawy tes
 Zrozumienie pętli środowiska uruchomieniowego jest kluczem do wnioskowania o wydajności,
 kolejności zdarzeń i współbieżności w aplikacji TUI. Ta strona przeprowadza przez jeden pełny krok (tick)
 pętli od początku do końca.
+
+## Szybki start {#quick-start}
+
+Utwórz zdarzenia wejściowe `Event.Key` oraz `Event.Resize` i sprawdź ich funkcje pomocnicze do klasyfikacji:
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## Pojedyncze tyknięcie {#the-tick}
 

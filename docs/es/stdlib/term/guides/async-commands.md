@@ -4,7 +4,7 @@ title: Comandos asíncronos y suscripciones
 description: Operación asíncrona al estilo Verum — reificada, cancelable, asíncrona.
 locale: "es"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "23992e840bdb5442"
+canonicalSha256: "a720950992c0081d"
 slug: "/es/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Guía sobre Command y Subscription en core.term.app; core-tests/term/app/command es stable, mientras que las suscripciones y la ejecución completa del bucle de eventos siguen unverified en INVENTORY.md."
@@ -15,6 +15,27 @@ status_detail: "Guía sobre Command y Subscription en core.term.app; core-tests/
 La dualidad `Command` / `Subscription` es la forma en que una aplicación TUI mantiene puro a `update`
 mientras realiza trabajo real: red, disco, temporizadores, flujos (*streams*). Esta página es
 una guía práctica; para consultar los tipos en sí, vea [el patrón Elm](../concepts/elm-pattern.md).
+
+## Inicio rápido {#quick-start}
+
+Componga comandos en paralelo (`batch`) y en serie (`sequence`) junto con una `Subscription` inactiva:
+
+```verum
+mount core.term.app.command.{Command, batch, none, quit, sequence};
+mount core.term.app.subscription.{Subscription, none as sub_none};
+
+type Msg is Loaded | Done;
+
+fn main() {
+    let par: Command<Msg> = batch([none(), quit()]);
+    let seq: Command<Msg> = sequence([none(), none()]);
+    let sub: Subscription<Msg> = sub_none();
+    assert(!par.is_noop());
+    assert(!seq.is_noop());
+    assert(sub is Subscription.None);
+    print("term async commands ok");
+}
+```
 
 ## En resumen {#tl-dr}
 

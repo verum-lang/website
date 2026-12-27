@@ -4,7 +4,7 @@ title: "样式与主题"
 description: "颜色、修饰符、主题，以及面向 16 色终端的感知降采样。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/zh/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style 使用指南；core-tests/term/style/color 仅具有回归测试覆盖，而 modifier、theme 和 profile 测试套件仍处于未验证状态。"
@@ -25,6 +25,24 @@ public type Style is {
 ```
 
 `None` 表示“沿用周围单元格的样式”。这使得小部件能够自然继承外层样式，也让 `Block` 的边框可以使用一种样式，而内部区域使用另一种样式。
+
+## 快速开始 {#quick-start}
+
+使用 `Rgb.from_hex` 解析 24 位十六进制颜色，并构建带修饰属性的样式值：
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## 颜色 {#colors}
 

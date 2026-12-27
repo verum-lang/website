@@ -4,7 +4,7 @@ title: "Catalogue des widgets"
 description: "Tous les widgets intégrés en un coup d'œil, accompagnés d'un exemple minimal pour chacun."
 locale: "fr"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/fr/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Catalogue des 19 widgets intégrés dans core.term.widget ; les suites de tests des widgets sous core-tests/term/widget/ sont actuellement non vérifiées dans INVENTORY.md."
@@ -13,6 +13,32 @@ status_detail: "Catalogue des 19 widgets intégrés dans core.term.widget ; les 
 # Catalogue des widgets {#widget-catalogue}
 
 `core.term.widget` fournit dix-neuf widgets composables. Dix-huit implémentent `Widget` (sans état) ou `StatefulWidget` (avec un type associé `State`) ; `TermSplit` calcule les rectangles des panneaux via `layout` et dessine son séparateur via `render_divider`. Quatre types disposent également d’alias courts réexportés dans `core.term.widget` et `core.term` : `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) et `TermSplit` (`Split`).
+
+## Démarrage rapide {#quick-start}
+
+Combinez un cadre `Block` arrondi et un `Paragraph` stylé et effectuez leur rendu dans un `Buffer` sans tête :
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## Conteneurs et encadrement {#containers-framing}
 

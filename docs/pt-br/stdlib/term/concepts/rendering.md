@@ -4,7 +4,7 @@ title: Renderização
 description: Células, buffers, diff, saída sincronizada — como um frame se torna bytes de terminal.
 locale: "pt-br"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "06ceef18858f04e0"
+canonicalSha256: "aa0b1009b24bd247"
 slug: "/pt-br/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Guia conceitual de core.term.render; core-tests/term/render/{diff, graphics, viewport} permanecem não verificadas em INVENTORY.md."
@@ -23,6 +23,24 @@ public type RenderCell is {
     style:    Style,
     skip:     Bool,    // segunda célula de um grafema largo
 };
+```
+
+## Início rápido {#quick-start}
+
+Aloque um `Buffer` headless, escreva texto estilizado nas coordenadas das células e verifique os limites:
+
+```verum
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+
+fn main() {
+    let mut buf = Buffer.new(20, 4);
+    buf.set_string(2, 1, &"Verum TUI", Style.new());
+    assert_eq(buf.width(), 20);
+    assert_eq(buf.height(), 4);
+    assert(buf.in_bounds(2, 1));
+    print(f"term render ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Buffer duplo {#double-buffering}

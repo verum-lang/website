@@ -4,7 +4,7 @@ title: "스타일링 및 테마"
 description: "16색 터미널을 위한 색상, 수정자(modifier), 테마 및 지각적 다운샘플링을 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/ko/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style 가이드이며, core-tests/term/style/color는 회귀 테스트 전용 커버리지만 갖추고 있고 modifier, theme, profile 스위트는 미검증 상태입니다."
@@ -25,6 +25,24 @@ public type Style is {
 ```
 
 `None`은 "주변 셀의 스타일을 사용함"을 의미합니다. 이를 통해 위젯이 자연스럽게 스타일을 상속하고, `Block` 테두리에는 한 스타일을, 내부 영역에는 다른 스타일을 사용할 수 있습니다.
+
+## 빠른 시작 {#quick-start}
+
+`Rgb.from_hex`로 24비트 16진수 색상을 파싱하고 스타일 속성이 적용된 값을 생성합니다:
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## 색상 {#colors}
 

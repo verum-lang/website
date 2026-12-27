@@ -4,7 +4,7 @@ title: "Стилізація та теми"
 description: "Кольори, модифікатори, теми та перцептивне зменшення палітри для 16-колірних терміналів."
 locale: "uk"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/uk/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Посібник із core.term.style; core-tests/term/style/color має лише регресійне покриття, тоді як набори тестів modifier, theme та profile залишаються неперевіреними."
@@ -25,6 +25,24 @@ public type Style is {
 ```
 
 `None` означає «використати стиль навколишньої клітинки». Це дає віджетам змогу коректно успадковувати оформлення, а рамкам `Block` — використовувати один стиль, тоді як внутрішня область використовує інший.
+
+## Швидкий старт {#quick-start}
+
+Розберіть 24-бітний шістнадцятковий колір через `Rgb.from_hex` і побудуйте значення стилізованого атрибута:
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## Кольори {#colors}
 

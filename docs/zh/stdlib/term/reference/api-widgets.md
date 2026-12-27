@@ -4,7 +4,7 @@ title: "API 参考 — 组件"
 description: "core.term.widget 中全部组件的完整签名参考。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/zh/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "core.term.widget 中已实现全部 19 个内置组件；core-tests/term/widget/ 下的组件测试套件在 INVENTORY.md 中当前处于未验证状态。"
@@ -13,6 +13,35 @@ status_detail: "core.term.widget 中已实现全部 19 个内置组件；core-te
 # API 参考 — 组件 {#api-reference-widgets}
 
 所有组件均位于 `core.term.widget` 中，并同时从 `core.term.widget.*` 与根模块 `core.term.*` 重新导出。其中四个组件在重新导出时提供了更简短的别名，同时在其各自子模块中保留完整名称：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）以及 `TermSplit`（`Split`）。`core.term.app` 导出的是应用框架（`Model`、`Command`、`Subscription`、交互提示与无障碍支持），而非组件本身。本页为紧凑型 API 参考；如需循序渐进的讲解，请参阅[组件目录](../widgets/overview.md)。
+
+## 快速开始 {#quick-start}
+
+计算 `Block` 的内部矩形区域，并将带边框的 `Paragraph` 渲染到离屏 `Buffer` 中：
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## 协议 {#protocols}
 

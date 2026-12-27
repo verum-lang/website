@@ -4,7 +4,7 @@ title: "Katalog widget"
 description: "Sekilas tentang setiap widget bawaan, disertai contoh minimal untuk masing-masing."
 locale: "id"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/id/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Katalog 19 widget bawaan di core.term.widget; suite pengujian widget di bawah core-tests/term/widget/ saat ini belum terverifikasi di INVENTORY.md."
@@ -18,6 +18,32 @@ status_detail: "Katalog 19 widget bawaan di core.term.widget; suite pengujian wi
 `render_divider`. Empat tipe juga memiliki alias ekspor ulang yang lebih pendek dalam
 `core.term.widget` dan `core.term`: `TextSpan` (`Span`), `TableRow` (`Row`),
 `TermGauge` (`Gauge`), dan `TermSplit` (`Split`).
+
+## Mulai cepat {#quick-start}
+
+Gabungkan bingkai `Block` membulat dan `Paragraph` bergaya lalu render keduanya ke dalam `Buffer` headless:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## Kontainer & pembingkaian {#containers-framing}
 

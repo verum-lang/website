@@ -4,7 +4,7 @@ title: Rendu
 description: "Cellules, tampons, calcul de différences, sortie synchronisée — comment une trame devient des octets pour le terminal."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "06ceef18858f04e0"
+canonicalSha256: "aa0b1009b24bd247"
 slug: "/fr/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Guide conceptuel de core.term.render ; core-tests/term/render/{diff, graphics, viewport} restent non vérifiés dans INVENTORY.md."
@@ -23,6 +23,24 @@ public type RenderCell is {
     style:    Style,
     skip:     Bool,    // seconde cellule d'un cluster large
 };
+```
+
+## Démarrage rapide {#quick-start}
+
+Allouez un `Buffer` sans tête, écrivez du texte stylé aux coordonnées des cellules et vérifiez les bornes :
+
+```verum
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+
+fn main() {
+    let mut buf = Buffer.new(20, 4);
+    buf.set_string(2, 1, &"Verum TUI", Style.new());
+    assert_eq(buf.width(), 20);
+    assert_eq(buf.height(), 4);
+    assert(buf.in_bounds(2, 1));
+    print(f"term render ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Double tampon {#double-buffering}

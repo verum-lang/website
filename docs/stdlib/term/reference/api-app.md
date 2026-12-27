@@ -10,6 +10,25 @@ status_detail: "core-tests/term/app/accessibility is complete and core-tests/ter
 
 All Layer 6 types and functions live in `core.term.app` (implemented across `core.term.app.{app, command, subscription, prompt, accessibility}`).
 
+## Quick start {#quick-start}
+
+Build and combine typed `Command<Msg>` values with `none()`, `quit()`, and `.and(...)`:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
+
 ## `Model` protocol
 
 ```verum

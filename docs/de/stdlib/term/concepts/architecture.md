@@ -4,7 +4,7 @@ title: Architektur
 description: "Die siebenschichtige Architektur des Verum-TUI-Frameworks und warum sie so aufgebaut ist."
 locale: "de"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "714d219b8c5506b7"
+canonicalSha256: "73d53827e4a3b908"
 slug: "/de/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Architektur-Konzeptleitfaden für core.term; die Konformität pro Modul wird auf den Referenzseiten zu core.term nachverfolgt."
@@ -49,6 +49,26 @@ flowchart TB
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## Schnellstart {#quick-start}
+
+Komponieren Sie die Schichten 2, 3 und 4 (`Style`, `Buffer` und `Rect`) direkt, ohne die Event-Loop der Schicht 6 zu starten:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+
+fn main() {
+    let area = Rect.new(0, 0, 40, 10);
+    let inner = area.centered(20, 4);
+    let mut buf = Buffer.from_rect(area);
+    buf.set_style(inner, Style.new().fg(Color.Cyan));
+    assert_eq(buf.width(), 40);
+    assert_eq(inner.width(), 20);
+    print(f"term arch ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Entwurfsprinzipien {#design-principles}

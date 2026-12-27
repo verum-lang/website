@@ -6,13 +6,32 @@ status: partial
 status_detail: "인터프리터에서 core-tests/term/app/accessibility는 complete 상태이고 core-tests/term/app/command는 stable 상태이며, core-tests/term/app/prompt와 전체 이벤트 루프는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/ko/docs/stdlib/term/reference/api-app"
 ---
 
 # API 레퍼런스 — 애플리케이션 프레임워크 {#api-reference-application-framework}
 
 모든 Layer 6 타입과 함수는 `core.term.app`(`core.term.app.{app, command, subscription, prompt, accessibility}` 전반에 걸쳐 구현됨)에 있습니다.
+
+## 빠른 시작 {#quick-start}
+
+`none()`, `quit()`, `.and(...)`를 사용해 타입이 지정된 `Command<Msg>` 값을 생성하고 결합합니다:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## `Model` 프로토콜 {#model-protocol}
 

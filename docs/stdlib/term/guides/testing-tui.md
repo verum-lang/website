@@ -12,6 +12,34 @@ Because the Elm architecture reifies side-effecting runtime actions as `Command`
 `view` is a pure function, Verum TUI apps are unusually amenable to
 testing. Three layers of tests cover the whole stack:
 
+## Quick start {#quick-start}
+
+Run a deterministic model transition directly in `main()` without starting a terminal backend:
+
+```verum
+mount core.term.app.command.{Command, none};
+
+type Msg is Increment | Decrement;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+        }
+    }
+}
+
+fn main() {
+    let mut m = Counter { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+    print(f"term testing ok: count={m.count}");
+}
+```
+
 ## 1. Unit-test `update`
 
 The two models below are YOURS, not the library's — a TUI model is

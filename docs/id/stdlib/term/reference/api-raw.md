@@ -4,7 +4,7 @@ title: "Referensi API — terminal mentah"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, papan klip."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "296e6478c3be895c"
+canonicalSha256: "9845156a162bca9d"
 slug: "/id/docs/stdlib/term/reference/api-raw"
 status: partial
 status_detail: "core-tests/term/raw/capabilities berstatus complete dan core-tests/term/raw/escape memiliki cakupan partial di bawah interpreter; suite backend dan clipboard masih unverified."
@@ -15,6 +15,30 @@ status_detail: "core-tests/term/raw/capabilities berstatus complete dan core-tes
 Semua tipe berada di `core.term.raw`. Ini adalah lapisan terendah: jika Anda
 membutuhkan jaminan kerangka kerja (pulihkan saat keluar, Mode 2026, deteksi
 kapabilitas) tetapi tidak memerlukan loop Elm-nya, ini adalah tingkat Anda.
+
+## Mulai cepat {#quick-start}
+
+Bangun nilai `TerminalSize`, `CursorShape`, dan `ClearMode` dari `core.term.raw`:
+
+```verum
+mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+
+fn main() {
+    let size = TerminalSize {
+        columns: 120,
+        rows: 40,
+        pixel_width: Maybe.None,
+        pixel_height: Maybe.None,
+    };
+    let shape = CursorShape.SteadyBar;
+    let mode = ClearMode.All;
+    assert_eq(size.columns, 120);
+    assert_eq(size.rows, 40);
+    assert(shape is CursorShape.SteadyBar);
+    assert(mode is ClearMode.All);
+    print(f"term raw ok: {size.columns}x{size.rows}");
+}
+```
 
 ## `RawTerminal` {#rawterminal}
 

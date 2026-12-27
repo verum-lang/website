@@ -4,7 +4,7 @@ title: 아키텍처
 description: Verum TUI 프레임워크의 7계층 아키텍처와 이러한 구조로 설계된 이유를 설명합니다.
 locale: "ko"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "714d219b8c5506b7"
+canonicalSha256: "73d53827e4a3b908"
 slug: "/ko/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term의 아키텍처 개념 가이드이며, 모듈별 적합성은 core.term 레퍼런스 페이지에서 추적됩니다."
@@ -48,6 +48,26 @@ flowchart TB
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## 빠른 시작 {#quick-start}
+
+계층 6 이벤트 루프를 시작하지 않고 계층 2, 3, 4(`Style`, `Buffer`, `Rect`)를 직접 조합합니다:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+
+fn main() {
+    let area = Rect.new(0, 0, 40, 10);
+    let inner = area.centered(20, 4);
+    let mut buf = Buffer.from_rect(area);
+    buf.set_style(inner, Style.new().fg(Color.Cyan));
+    assert_eq(buf.width(), 40);
+    assert_eq(inner.width(), 20);
+    print(f"term arch ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## 설계 원칙 {#design-principles}

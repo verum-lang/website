@@ -6,13 +6,32 @@ status: partial
 status_detail: "core-tests/term/app/accessibility має статус complete, а core-tests/term/app/command має статус stable під інтерпретатором; core-tests/term/app/prompt та повний цикл подій залишаються зі статусом unverified в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/uk/docs/stdlib/term/reference/api-app"
 ---
 
 # Довідник API — фреймворк застосунків {#api-reference-application-framework}
 
 Усі типи й функції Рівня 6 містяться в `core.term.app` (реалізовані у `core.term.app.{app, command, subscription, prompt, accessibility}`).
+
+## Швидкий старт {#quick-start}
+
+Створюйте та поєднуйте типізовані значення `Command<Msg>` за допомогою `none()`, `quit()` і `.and(...)`:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## Протокол `Model` {#model-protocol}
 

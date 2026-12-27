@@ -4,7 +4,7 @@ title: "事件迴圈"
 description: "事件如何從 termios 一路傳遞至 update，以及非同步命令如何往返傳回。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/zh-tw/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term 事件迴圈的概念指南；event 與 app 一致性測試套件於 INVENTORY.md 中仍未驗證。"
@@ -13,6 +13,25 @@ status_detail: "core.term 事件迴圈的概念指南；event 與 app 一致性�
 # 事件迴圈 {#the-event-loop}
 
 理解執行時期的迴圈，是推論 TUI 應用程式效能、順序性與並行行為的關鍵。本頁將端對端走過一次迴圈 tick 的完整流程。
+
+## 快速開始 {#quick-start}
+
+建構 `Event.Key` 與 `Event.Resize` 輸入，並檢查其分類輔助方法：
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## 單次 Tick {#the-tick}
 

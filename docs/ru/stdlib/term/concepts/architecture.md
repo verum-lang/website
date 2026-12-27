@@ -4,7 +4,7 @@ title: Архитектура
 description: Семиуровневая архитектура TUI-фреймворка Verum и причины такой организации.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "714d219b8c5506b7"
+canonicalSha256: "73d53827e4a3b908"
 slug: "/ru/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Архитектурное концептуальное руководство по core.term; соответствие по отдельным модулям отслеживается на справочных страницах core.term."
@@ -48,6 +48,26 @@ flowchart TB
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## Быстрый старт {#quick-start}
+
+Скомпонуйте уровни 2, 3 и 4 (`Style`, `Buffer` и `Rect`) напрямую, не запуская цикл событий уровня 6:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+
+fn main() {
+    let area = Rect.new(0, 0, 40, 10);
+    let inner = area.centered(20, 4);
+    let mut buf = Buffer.from_rect(area);
+    buf.set_style(inner, Style.new().fg(Color.Cyan));
+    assert_eq(buf.width(), 40);
+    assert_eq(inner.width(), 20);
+    print(f"term arch ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Принципы проектирования {#design-principles}

@@ -4,7 +4,7 @@ title: Стилизация и темы
 description: Цвета, модификаторы, темы и перцептивное понижение палитры для 16-цветных терминалов.
 locale: "ru"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/ru/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Руководство по core.term.style; core-tests/term/style/color покрыт только регрессионными тестами, тогда как наборы тестов modifier, theme и profile остаются непроверенными."
@@ -25,6 +25,24 @@ public type Style is {
 ```
 
 `None` означает «использовать стиль окружающей ячейки». Это позволяет виджетам аккуратно наследовать стили, а рамкам `Block` — использовать один стиль, тогда как внутренняя область использует другой.
+
+## Быстрый старт {#quick-start}
+
+Разберите 24-битный hex-цвет с помощью `Rgb.from_hex` и соберите значение стиля с атрибутами:
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## Цвета {#colors}
 

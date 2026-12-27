@@ -4,7 +4,7 @@ title: Wzorzec Elm
 description: Model / update / view / subscriptions w języku Verum z pełną integracją asynchroniczności.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "4cc1b862fcafc1c4"
+canonicalSha256: "cf672666cc106a4d"
 slug: "/pl/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Przewodnik koncepcyjny po architekturze Model / Command / Subscription modułu core.term.app; core-tests/term/app/command ma status stable, a core-tests/term/app/accessibility ma status complete, natomiast pełna pętla zdarzeń i monity pozostają niezweryfikowane w INVENTORY.md."
@@ -34,6 +34,37 @@ flowchart LR
       V --> F[(Frame)]
       F --> R["Renderowanie"]
     end
+```
+
+## Szybki start {#quick-start}
+
+Uruchom bezpośrednio w `main()` czystą maszynę stanów `update` architektury TEA i zweryfikuj wyemitowane wartości `Command`:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type CounterMsg is Inc | Dec | Quit;
+type Counter is { value: Int };
+
+implement Counter {
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.value += 1; none() }
+            CounterMsg.Dec => { self.value -= 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { value: 0 };
+    assert(app.update(CounterMsg.Inc).is_noop());
+    assert(app.update(CounterMsg.Inc).is_noop());
+    assert(app.update(CounterMsg.Dec).is_noop());
+    assert(!app.update(CounterMsg.Quit).is_noop());
+    assert_eq(app.value, 1);
+    print(f"term elm ok: value={app.value}");
+}
 ```
 
 ## Protokół `Model` {#the-model-protocol}

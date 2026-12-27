@@ -4,13 +4,35 @@ title: Клавиатура и мышь
 description: Обработка ввода на всех уровнях — от сопоставления KeyCode до событий мыши SGR.
 locale: "ru"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "18ee3b7d2337a064"
+canonicalSha256: "0a00be3cff252a5b"
 slug: "/ru/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Руководство по обработке клавиатуры и SGR-событий мыши в core.term.event; core-tests/term/event/{keys, types} остаются непроверенными в INVENTORY.md."
 ---
 
 # Клавиатура и мышь {#keyboard-mouse}
+
+## Быстрый старт {#quick-start}
+
+Создайте значения `KeyEvent` и `ResizeEvent` и проверьте вспомогательные методы модификаторов, имён клавиш и типов событий:
+
+```verum
+mount core.term.event.keys.{KeyCode, Modifiers};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let quit_key = KeyEvent.with_mods(KeyCode.Char('q'), Modifiers.CTRL);
+    let enter_key = KeyEvent.press(KeyCode.Enter);
+    let ev = Event.Key(enter_key);
+    let resize = ResizeEvent.new(120, 40);
+    assert(ev.is_key());
+    assert(enter_key.is_enter());
+    assert_eq(resize.columns(), 120);
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    let _q = quit_key;
+    print(f"term keys ok: {resize.columns()}x{resize.rows()}");
+}
+```
 
 ## События клавиатуры {#key-events}
 

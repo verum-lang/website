@@ -6,13 +6,45 @@ status: unverified
 status_detail: "Visión comparativa de la arquitectura de core.term; la conformidad por submódulo se rastrea en las páginas de referencia de core.term."
 locale: "es"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "cd4dcad59f4095b7"
+canonicalSha256: "a62be09ac93c1a44"
 slug: "/es/docs/stdlib/term/comparisons"
 ---
 
 # Comparación con otros frameworks TUI {#comparison-with-other-tui-frameworks}
 
 La pila TUI de Verum parte de los marcos de terminal consolidados integrándose directamente con el entorno de ejecución asíncrono de Verum, el modelo de memoria CBGR y el sistema de protocolos.
+
+## Inicio rápido {#quick-start}
+
+Ejercite una transición mínima `update` de TEA junto con una instantánea de `Buffer` sin terminal sin conectar un TTY activo:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+
+type Msg is Inc | Quit;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Inc => { self.count += 1; none() }
+            Msg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { count: 0 };
+    assert(app.update(Msg.Inc).is_noop());
+    assert(!app.update(Msg.Quit).is_noop());
+    let buf = Buffer.from_rect(Rect.new(0, 0, 24, 6));
+    assert_eq(app.count, 1);
+    assert_eq(buf.width(), 24);
+    print(f"term comparisons ok: count={app.count}");
+}
+```
 
 ## De un vistazo {#at-a-glance}
 

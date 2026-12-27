@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility berstatus complete dan core-tests/term/app/command berstatus stable di bawah interpreter; core-tests/term/app/prompt dan loop event penuh masih unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/id/docs/stdlib/term/reference/api-app"
 ---
 
@@ -14,6 +14,25 @@ slug: "/id/docs/stdlib/term/reference/api-app"
 
 Semua tipe dan fungsi Lapisan 6 berada di `core.term.app` (diimplementasikan di
 seluruh `core.term.app.{app, command, subscription, prompt, accessibility}`).
+
+## Mulai cepat {#quick-start}
+
+Bangun dan gabungkan nilai `Command<Msg>` bertipe dengan `none()`, `quit()`, dan `.and(...)`:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## Protokol `Model` {#model-protocol}
 

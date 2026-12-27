@@ -4,7 +4,7 @@ title: "API 参考 —— 原始终端"
 description: "RawTerminal、EscapeWriter、TermCapabilities、CursorShape、剪贴板。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "296e6478c3be895c"
+canonicalSha256: "9845156a162bca9d"
 slug: "/zh/docs/stdlib/term/reference/api-raw"
 status: partial
 status_detail: "在解释器下，core-tests/term/raw/capabilities 为 complete 且 core-tests/term/raw/escape 具备 partial 覆盖；backend 与 clipboard 测试套件仍处于 unverified 状态。"
@@ -13,6 +13,30 @@ status_detail: "在解释器下，core-tests/term/raw/capabilities 为 complete 
 # API 参考 —— 原始终端 {#api-reference-raw-terminal}
 
 所有类型均位于 `core.term.raw`。这是最底层接口：如果你需要框架提供的保证（退出时恢复终端状态、Mode 2026、能力检测），但不需要其 Elm 循环，这一层正是为你准备的。
+
+## 快速开始 {#quick-start}
+
+从 `core.term.raw` 构造 `TerminalSize`、`CursorShape` 与 `ClearMode` 值：
+
+```verum
+mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+
+fn main() {
+    let size = TerminalSize {
+        columns: 120,
+        rows: 40,
+        pixel_width: Maybe.None,
+        pixel_height: Maybe.None,
+    };
+    let shape = CursorShape.SteadyBar;
+    let mode = ClearMode.All;
+    assert_eq(size.columns, 120);
+    assert_eq(size.rows, 40);
+    assert(shape is CursorShape.SteadyBar);
+    assert(mode is ClearMode.All);
+    print(f"term raw ok: {size.columns}x{size.rows}");
+}
+```
 
 ## `RawTerminal` {#rawterminal}
 

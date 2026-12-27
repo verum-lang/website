@@ -4,7 +4,7 @@ title: Architektura
 description: Siedmiowarstwowa architektura szkieletu TUI w języku Verum i powody takiego podziału.
 locale: "pl"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "714d219b8c5506b7"
+canonicalSha256: "73d53827e4a3b908"
 slug: "/pl/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Przewodnik po koncepcjach architektonicznych core.term; zgodność poszczególnych modułów jest śledzona na stronach referencyjnych core.term."
@@ -48,6 +48,26 @@ flowchart TB
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## Szybki start {#quick-start}
+
+Skomponuj bezpośrednio warstwy 2, 3 i 4 (`Style`, `Buffer` i `Rect`) bez uruchamiania pętli zdarzeń warstwy 6:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+
+fn main() {
+    let area = Rect.new(0, 0, 40, 10);
+    let inner = area.centered(20, 4);
+    let mut buf = Buffer.from_rect(area);
+    buf.set_style(inner, Style.new().fg(Color.Cyan));
+    assert_eq(buf.width(), 40);
+    assert_eq(inner.width(), 20);
+    print(f"term arch ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Zasady projektowe {#design-principles}

@@ -4,7 +4,7 @@ title: Styling & Themes
 description: "Farben, Modifikatoren, Themes und wahrnehmungsgerechtes Downsampling für 16-Farben-Terminals."
 locale: "de"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/de/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Leitfaden zu core.term.style; core-tests/term/style/color besitzt nur eine Regressionsabdeckung, während die Suiten modifier, theme und profile weiterhin unverifiziert sind."
@@ -27,6 +27,24 @@ public type Style is {
 `None` bedeutet „den Stil der umgebenden Zelle übernehmen“. Dadurch erben
 Widgets sauber und `Block`-Rahmen können einen anderen Stil verwenden als der
 Innenbereich.
+
+## Schnellstart {#quick-start}
+
+Parsen Sie eine 24-Bit-Hex-Farbe mit `Rgb.from_hex` und erstellen Sie einen gestalteten Attributwert:
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## Farben {#colors}
 

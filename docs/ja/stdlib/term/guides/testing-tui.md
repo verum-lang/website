@@ -4,7 +4,7 @@ title: "TUI アプリケーションのテスト"
 description: "update の単体テスト、view のスナップショットテスト、および仮想ターミナルを用いた結合テスト。"
 locale: "ja"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "c2bc5bf391a6e0d3"
+canonicalSha256: "550c9486bc1b638d"
 slug: "/ja/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "core.term のモデルおよび Buffer スナップショットのテストガイドです。INVENTORY.md では core-tests/term/app/command は stable、core-tests/term/app/accessibility は complete である一方、Layer 3 レンダリングと完全なアプリループスイートは未検証のままとなっています。"
@@ -13,6 +13,34 @@ status_detail: "core.term のモデルおよび Buffer スナップショット�
 # TUI アプリケーションのテスト {#testing-tui-applications}
 
 Elm アーキテクチャでは副作用を伴うランタイムアクションが `Command` 値として具象化され、`view` は純粋関数であるため、Verum の TUI アプリは極めてテストしやすい設計になっています。次の 3 つのテスト層によってスタック全体をカバーできます。
+
+## クイックスタート {#quick-start}
+
+端末バックエンドを起動せずに、`main()` から決定論的なモデル遷移を直接実行します：
+
+```verum
+mount core.term.app.command.{Command, none};
+
+type Msg is Increment | Decrement;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+        }
+    }
+}
+
+fn main() {
+    let mut m = Counter { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+    print(f"term testing ok: count={m.count}");
+}
+```
 
 ## 1. `update` の単体テスト {#1-unit-test-update}
 

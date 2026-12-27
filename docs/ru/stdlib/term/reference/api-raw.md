@@ -4,7 +4,7 @@ title: "Справочник API — низкоуровневый термина
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, буфер обмена."
 locale: "ru"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "296e6478c3be895c"
+canonicalSha256: "9845156a162bca9d"
 slug: "/ru/docs/stdlib/term/reference/api-raw"
 status: partial
 status_detail: "core-tests/term/raw/capabilities имеет полный охват, а core-tests/term/raw/escape имеет частичное покрытие в интерпретаторе; наборы тестов backend и clipboard остаются непроверенными."
@@ -15,6 +15,30 @@ status_detail: "core-tests/term/raw/capabilities имеет полный охв�
 Все типы находятся в `core.term.raw`. Это самый нижний уровень: если вам нужны
 гарантии фреймворка (восстановление при выходе, Mode 2026, определение
 возможностей), но без цикла Elm, работайте на этом уровне.
+
+## Быстрый старт {#quick-start}
+
+Создайте значения `TerminalSize`, `CursorShape` и `ClearMode` из `core.term.raw`:
+
+```verum
+mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+
+fn main() {
+    let size = TerminalSize {
+        columns: 120,
+        rows: 40,
+        pixel_width: Maybe.None,
+        pixel_height: Maybe.None,
+    };
+    let shape = CursorShape.SteadyBar;
+    let mode = ClearMode.All;
+    assert_eq(size.columns, 120);
+    assert_eq(size.rows, 40);
+    assert(shape is CursorShape.SteadyBar);
+    assert(mode is ClearMode.All);
+    print(f"term raw ok: {size.columns}x{size.rows}");
+}
+```
 
 ## `RawTerminal` {#rawterminal}
 

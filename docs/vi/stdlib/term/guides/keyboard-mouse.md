@@ -4,13 +4,35 @@ title: Bàn phím & chuột
 description: "Xử lý đầu vào ở mọi cấp độ — từ khớp mẫu KeyCode đến chuột SGR."
 locale: "vi"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "18ee3b7d2337a064"
+canonicalSha256: "0a00be3cff252a5b"
 slug: "/vi/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Hướng dẫn xử lý bàn phím và chuột SGR trong core.term.event; core-tests/term/event/{keys, types} vẫn chưa được xác minh trong INVENTORY.md."
 ---
 
 # Bàn phím & chuột {#keyboard-mouse}
+
+## Khởi động nhanh {#quick-start}
+
+Khởi tạo các giá trị `KeyEvent` và `ResizeEvent` và kiểm tra các hàm trợ giúp về phím bổ trợ, tên phím và loại sự kiện:
+
+```verum
+mount core.term.event.keys.{KeyCode, Modifiers};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let quit_key = KeyEvent.with_mods(KeyCode.Char('q'), Modifiers.CTRL);
+    let enter_key = KeyEvent.press(KeyCode.Enter);
+    let ev = Event.Key(enter_key);
+    let resize = ResizeEvent.new(120, 40);
+    assert(ev.is_key());
+    assert(enter_key.is_enter());
+    assert_eq(resize.columns(), 120);
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    let _q = quit_key;
+    print(f"term keys ok: {resize.columns()}x{resize.rows()}");
+}
+```
 
 ## Sự kiện phím {#key-events}
 

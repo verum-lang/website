@@ -6,13 +6,32 @@ status: partial
 status_detail: "core-tests/term/app/accessibility ma status complete i core-tests/term/app/command ma status stable w interpreterze; core-tests/term/app/prompt oraz pełna pętla zdarzeń pozostają niezweryfikowane w INVENTORY.md."
 locale: "pl"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/pl/docs/stdlib/term/reference/api-app"
 ---
 
 # Dokumentacja API — framework aplikacji {#api-reference-application-framework}
 
 Wszystkie typy i funkcje warstwy 6 znajdują się w `core.term.app` (zaimplementowane w podmodułach `core.term.app.{app, command, subscription, prompt, accessibility}`).
+
+## Szybki start {#quick-start}
+
+Zbuduj i połącz typowane wartości `Command<Msg>` za pomocą `none()`, `quit()` oraz `.and(...)`:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## Protokół `Model` {#model-protocol}
 

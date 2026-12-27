@@ -4,7 +4,7 @@ title: "Цикл подій"
 description: "Як події проходять від termios до update і як асинхронні команди повертаються назад."
 locale: "uk"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/uk/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Концептуальний посібник із циклу подій core.term; набори тестів відповідності для event та app залишаються неперевіреними в INVENTORY.md."
@@ -13,6 +13,25 @@ status_detail: "Концептуальний посібник із циклу п
 # Цикл подій {#the-event-loop}
 
 Розуміння циклу середовища виконання — ключ до аналізу продуктивності, впорядкування та конкурентності в TUI-застосунку. На цій сторінці покроково розглянуто один тік циклу від початку до кінця.
+
+## Швидкий старт {#quick-start}
+
+Створіть вхідні події `Event.Key` і `Event.Resize` та перевірте їхні допоміжні методи класифікації:
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## Тік {#the-tick}
 

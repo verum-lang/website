@@ -4,7 +4,7 @@ title: Menguji aplikasi TUI
 description: "Uji unit untuk update, uji snapshot untuk view, dan uji integrasi dengan terminal virtual."
 locale: "id"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "c2bc5bf391a6e0d3"
+canonicalSha256: "550c9486bc1b638d"
 slug: "/id/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Panduan pengujian model core.term dan snapshot Buffer; core-tests/term/app/command berstatus stable dan core-tests/term/app/accessibility berstatus complete, sementara suite perenderan Layer 3 dan suite app-loop penuh masih unverified di INVENTORY.md."
@@ -15,6 +15,34 @@ status_detail: "Panduan pengujian model core.term dan snapshot Buffer; core-test
 Karena arsitektur Elm mereifikasi tindakan runtime berefek samping sebagai nilai `Command` dan
 `view` adalah fungsi murni, aplikasi TUI Verum sangat mudah untuk diuji.
 Tiga lapisan pengujian mencakup seluruh tumpukan:
+
+## Mulai cepat {#quick-start}
+
+Jalankan transisi model deterministik secara langsung di `main()` tanpa memulai backend terminal:
+
+```verum
+mount core.term.app.command.{Command, none};
+
+type Msg is Increment | Decrement;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+        }
+    }
+}
+
+fn main() {
+    let mut m = Counter { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+    print(f"term testing ok: count={m.count}");
+}
+```
 
 ## 1. Uji unit `update` {#1-unit-test-update}
 

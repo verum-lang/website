@@ -4,7 +4,7 @@ title: "Kiểu dáng & chủ đề"
 description: "Màu sắc, thuộc tính bổ trợ, chủ đề và giảm mẫu theo nhận thức thị giác cho terminal 16 màu."
 locale: "vi"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/vi/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Hướng dẫn về core.term.style; core-tests/term/style/color chỉ có độ bao phủ hồi quy, trong khi các bộ kiểm thử modifier, theme và profile vẫn chưa được xác minh."
@@ -27,6 +27,24 @@ public type Style is {
 `None` có nghĩa là "sử dụng kiểu dáng của ô xung quanh". Điều này giúp các
 widget kế thừa một cách tự nhiên và cho phép đường viền `Block` dùng một kiểu
 dáng trong khi vùng bên trong dùng một kiểu dáng khác.
+
+## Khởi động nhanh {#quick-start}
+
+Phân tích một mã màu hex 24-bit với `Rgb.from_hex` và xây dựng một giá trị thuộc tính kiểu dáng:
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## Màu sắc {#colors}
 

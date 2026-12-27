@@ -4,7 +4,7 @@ title: "Elm 模式"
 description: "Verum 中的 Model / update / view / subscriptions，具备完整的异步集成。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "4cc1b862fcafc1c4"
+canonicalSha256: "cf672666cc106a4d"
 slug: "/zh/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app 中 Model / Command / Subscription 架构的概念指南；core-tests/term/app/command 为 stable 且 core-tests/term/app/accessibility 为 complete，而完整事件循环与提示框在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -29,6 +29,37 @@ flowchart LR
       V --> F[(Frame)]
       F --> R["渲染"]
     end
+```
+
+## 快速开始 {#quick-start}
+
+直接在 `main()` 中驱动一个纯 TEA `update` 状态机，并验证返回的 `Command` 值：
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type CounterMsg is Inc | Dec | Quit;
+type Counter is { value: Int };
+
+implement Counter {
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.value += 1; none() }
+            CounterMsg.Dec => { self.value -= 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { value: 0 };
+    assert(app.update(CounterMsg.Inc).is_noop());
+    assert(app.update(CounterMsg.Inc).is_noop());
+    assert(app.update(CounterMsg.Dec).is_noop());
+    assert(!app.update(CounterMsg.Quit).is_noop());
+    assert_eq(app.value, 1);
+    print(f"term elm ok: value={app.value}");
+}
 ```
 
 ## `Model` 协议 {#the-model-protocol}

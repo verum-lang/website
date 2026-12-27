@@ -4,7 +4,7 @@ title: "非同步命令與訂閱"
 description: "以 Verum 方式處理副作用 — 具象化、可取消、非同步。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "23992e840bdb5442"
+canonicalSha256: "a720950992c0081d"
 slug: "/zh-tw/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app 中 Command 與 Subscription 的使用指南；core-tests/term/app/command 為 stable，而訂閱與完整事件迴圈執行於 INVENTORY.md 中仍為 unverified。"
@@ -13,6 +13,27 @@ status_detail: "core.term.app 中 Command 與 Subscription 的使用指南；cor
 # 非同步命令與訂閱 {#async-commands-subscriptions}
 
 `Command` / `Subscription` 的對偶設計，讓 TUI 應用程式在維持 `update` 純粹的同時，仍能執行實際工作——網路、磁碟、計時器與串流。本頁為實作指南；關於型別本身的完整定義，請參閱[Elm 模式](../concepts/elm-pattern.md)。
+
+## 快速開始 {#quick-start}
+
+將平行（`batch`）與循序（`sequence`）命令與閒置的 `Subscription` 組合在一起：
+
+```verum
+mount core.term.app.command.{Command, batch, none, quit, sequence};
+mount core.term.app.subscription.{Subscription, none as sub_none};
+
+type Msg is Loaded | Done;
+
+fn main() {
+    let par: Command<Msg> = batch([none(), quit()]);
+    let seq: Command<Msg> = sequence([none(), none()]);
+    let sub: Subscription<Msg> = sub_none();
+    assert(!par.is_noop());
+    assert(!seq.is_noop());
+    assert(sub is Subscription.None);
+    print("term async commands ok");
+}
+```
 
 ## 重點摘要 {#tl-dr}
 

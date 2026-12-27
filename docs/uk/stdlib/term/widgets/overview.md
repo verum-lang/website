@@ -4,7 +4,7 @@ title: Каталог віджетів
 description: "Усі вбудовані віджети з першого погляду з мінімальним прикладом для кожного."
 locale: "uk"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/uk/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Каталог 19 вбудованих віджетів у core.term.widget; набори тестів віджетів у core-tests/term/widget/ наразі неперевірені в INVENTORY.md."
@@ -13,6 +13,32 @@ status_detail: "Каталог 19 вбудованих віджетів у core.
 # Каталог віджетів {#widget-catalogue}
 
 `core.term.widget` містить дев’ятнадцять компонованих віджетів. Вісімнадцять реалізують `Widget` (без стану) або `StatefulWidget` (із пов’язаним типом `State`); `TermSplit` обчислює прямокутники панелей через `layout` і малює роздільник через `render_divider`. Чотири типи також мають коротші псевдоніми реекспорту в `core.term.widget` і `core.term`: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) і `TermSplit` (`Split`).
+
+## Швидкий старт {#quick-start}
+
+Поєднайте рамку `Block` із закругленими кутами та стилізований `Paragraph` і відрендерьте їх в автономний `Buffer`:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## Контейнери та рамки {#containers-framing}
 

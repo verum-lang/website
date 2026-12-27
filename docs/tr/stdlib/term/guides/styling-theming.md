@@ -4,7 +4,7 @@ title: Stil ve temalar
 description: "16 renkli terminaller için renkler, niteleyiciler, temalar ve algısal alt örnekleme."
 locale: "tr"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/tr/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style kılavuzu; core-tests/term/style/color yalnızca regresyon kapsamı taşırken modifier, theme ve profile paketleri doğrulanmamış durumdadır."
@@ -27,6 +27,24 @@ public type Style is {
 `None`, "çevreleyen hücrenin stilini kullan" anlamına gelir. Bu sayede
 bileşenler stili sorunsuzca miras alabilir ve `Block` kenarlıkları bir stil
 kullanırken iç alan başka bir stil kullanabilir.
+
+## Hızlı başlangıç {#quick-start}
+
+`Rgb.from_hex` ile 24 bit onaltılık (hex) bir rengi ayrıştırın ve stilli bir öznitelik değeri oluşturun:
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## Renkler {#colors}
 

@@ -4,7 +4,7 @@ title: "事件循环"
 description: "事件如何从 termios 向上传递至 update，以及异步命令如何往返传回。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/zh/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term 事件循环的概念指南；event 与 app 一致性测试套件在 INVENTORY.md 中仍处于未验证状态。"
@@ -13,6 +13,25 @@ status_detail: "core.term 事件循环的概念指南；event 与 app 一致性�
 # 事件循环 {#the-event-loop}
 
 理解运行时的事件循环是推理 TUI 应用性能、事件顺序与并发行为的关键。本页将端到端地带你走过单次循环 tick 的完整流程。
+
+## 快速开始 {#quick-start}
+
+构造 `Event.Key` 与 `Event.Resize` 输入，并检查它们的事件分类辅助方法：
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## 单次 tick 流程 {#the-tick}
 

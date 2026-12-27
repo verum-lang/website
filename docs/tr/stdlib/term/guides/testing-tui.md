@@ -4,7 +4,7 @@ title: TUI uygulamalarını test etme
 description: "update için birim testleri, view için anlık görüntü testleri ve sanal terminal ile entegrasyon testleri."
 locale: "tr"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "c2bc5bf391a6e0d3"
+canonicalSha256: "550c9486bc1b638d"
 slug: "/tr/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "core.term modellerini ve Buffer anlık görüntülerini test etme kılavuzu; core-tests/term/app/command stable ve core-tests/term/app/accessibility complete durumdadır, Layer 3 işleme ve tam uygulama döngüsü paketleri ise INVENTORY.md'de doğrulanmamış durumdadır."
@@ -15,6 +15,34 @@ status_detail: "core.term modellerini ve Buffer anlık görüntülerini test etm
 Elm mimarisi yan etkili çalışma zamanı eylemlerini `Command` değerleri olarak somutlaştırdığı ve
 `view` saf bir işlev olduğu için Verum TUI uygulamaları test edilmeye
 olağanüstü derecede uygundur. Üç test katmanı tüm yığını kapsar:
+
+## Hızlı başlangıç {#quick-start}
+
+Bir terminal arka ucu başlatmadan doğrudan `main()` içinde belirlenimci (deterministic) bir model geçişi çalıştırın:
+
+```verum
+mount core.term.app.command.{Command, none};
+
+type Msg is Increment | Decrement;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+        }
+    }
+}
+
+fn main() {
+    let mut m = Counter { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+    print(f"term testing ok: count={m.count}");
+}
+```
 
 ## 1. `update` için birim testi {#1-unit-test-update}
 

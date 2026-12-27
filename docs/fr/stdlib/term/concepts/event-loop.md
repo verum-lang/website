@@ -4,7 +4,7 @@ title: La boucle d'événements
 description: "Comment les événements circulent depuis termios jusqu'à update, et comment les commandes asynchrones effectuent le trajet retour."
 locale: "fr"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/fr/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Guide conceptuel de la boucle d'événements de core.term ; les suites de conformité event et app restent non vérifiées dans INVENTORY.md."
@@ -15,6 +15,25 @@ status_detail: "Guide conceptuel de la boucle d'événements de core.term ; les 
 Comprendre la boucle du moteur d'exécution est la clé pour raisonner sur les performances,
 l'ordonnancement et la concurrence dans une application TUI. Cette page parcourt un tick de
 la boucle de bout en bout.
+
+## Démarrage rapide {#quick-start}
+
+Construisez des entrées `Event.Key` et `Event.Resize` et inspectez leurs méthodes de classification :
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## Le tick {#the-tick}
 

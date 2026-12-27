@@ -4,7 +4,7 @@ title: Layout-Rezepte
 description: "Häufige Layout-Muster gelöst mit TermLayout, FlexLayout und GridLayout."
 locale: "de"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "8259931366f80c6f"
+canonicalSha256: "99c83a38c24ec791"
 slug: "/de/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "Leitfaden zu Layout-Rezepten für core.term.layout; core-tests/term/layout/constraint weist eine Teilabdeckung auf, während die Suiten rect, flex und grid weiterhin unverifiziert sind."
@@ -13,6 +13,30 @@ status_detail: "Leitfaden zu Layout-Rezepten für core.term.layout; core-tests/t
 # Layout-Rezepte {#layout-recipes}
 
 Zehn Layouts, zu denen Sie immer wieder greifen werden.
+
+## Schnellstart {#quick-start}
+
+Teilen Sie ein 80×24-Terminal-Rechteck mit `TermLayout` in eine feste Kopfzeile, einen flexiblen Hauptbereich und eine einzeilige Fußzeile auf:
+
+```verum
+mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+
+fn main() {
+    let area = Rect.new(0, 0, 80, 24);
+    let chunks = TermLayout.vertical()
+        .constraints([
+            LayoutConstraint.Length(3),
+            LayoutConstraint.Fill(1),
+            LayoutConstraint.Length(1),
+        ])
+        .split(area);
+    assert_eq(chunks.len(), 3);
+    assert_eq(chunks[0].height(), 3);
+    assert_eq(chunks[1].height(), 20);
+    assert_eq(chunks[2].height(), 1);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+}
+```
 
 ## Kopfzeile / Hauptbereich / Fußzeile {#header-body-footer}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "core.term mimarisine karşılaştırmalı genel bakış; alt modül bazındaki uyumluluk core.term başvuru sayfalarında izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "cd4dcad59f4095b7"
+canonicalSha256: "a62be09ac93c1a44"
 slug: "/tr/docs/stdlib/term/comparisons"
 ---
 
@@ -15,6 +15,38 @@ slug: "/tr/docs/stdlib/term/comparisons"
 Verum'un TUI yığını, Verum'un eşzamansız çalışma zamanı, CBGR bellek modeli
 ve protokol sistemiyle doğrudan tümleşirken yerleşik uçbirim çatılarından
 yararlanır.
+
+## Hızlı başlangıç {#quick-start}
+
+Canlı bir TTY bağlamadan başsız bir `Buffer` anlık görüntüsüyle birlikte en küçük TEA `update` geçişini deneyin:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+
+type Msg is Inc | Quit;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Inc => { self.count += 1; none() }
+            Msg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { count: 0 };
+    assert(app.update(Msg.Inc).is_noop());
+    assert(!app.update(Msg.Quit).is_noop());
+    let buf = Buffer.from_rect(Rect.new(0, 0, 24, 6));
+    assert_eq(app.count, 1);
+    assert_eq(buf.width(), 24);
+    print(f"term comparisons ok: count={app.count}");
+}
+```
 
 ## Bir bakışta {#at-a-glance}
 

@@ -4,7 +4,7 @@ title: Công thức bố cục
 description: "Các mẫu bố cục phổ biến được giải quyết với TermLayout, FlexLayout và GridLayout."
 locale: "vi"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "8259931366f80c6f"
+canonicalSha256: "99c83a38c24ec791"
 slug: "/vi/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "Hướng dẫn các mẫu bố cục của core.term.layout; core-tests/term/layout/constraint có độ bao phủ một phần, trong khi các bộ kiểm thử rect, flex và grid vẫn chưa được xác minh."
@@ -13,6 +13,30 @@ status_detail: "Hướng dẫn các mẫu bố cục của core.term.layout; cor
 # Công thức bố cục {#layout-recipes}
 
 Mười mẫu bố cục bạn sẽ sử dụng lặp đi lặp lại.
+
+## Khởi động nhanh {#quick-start}
+
+Chia một hình chữ nhật terminal 80×24 thành phần đầu trang cố định, phần thân linh hoạt và phần chân trang 1 hàng bằng `TermLayout`:
+
+```verum
+mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+
+fn main() {
+    let area = Rect.new(0, 0, 80, 24);
+    let chunks = TermLayout.vertical()
+        .constraints([
+            LayoutConstraint.Length(3),
+            LayoutConstraint.Fill(1),
+            LayoutConstraint.Length(1),
+        ])
+        .split(area);
+    assert_eq(chunks.len(), 3);
+    assert_eq(chunks[0].height(), 3);
+    assert_eq(chunks[1].height(), 20);
+    assert_eq(chunks[2].height(), 1);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+}
+```
 
 ## Đầu trang / thân / chân trang {#header-body-footer}
 

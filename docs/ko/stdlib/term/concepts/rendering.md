@@ -4,7 +4,7 @@ title: 렌더링
 description: "셀, 버퍼, diff, 동기화 출력 — 프레임이 터미널 바이트로 변환되는 과정입니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "06ceef18858f04e0"
+canonicalSha256: "aa0b1009b24bd247"
 slug: "/ko/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render 개념 가이드이며, core-tests/term/render/{diff, graphics, viewport}는 INVENTORY.md에서 미검증 상태입니다."
@@ -23,6 +23,24 @@ public type RenderCell is {
     style:    Style,
     skip:     Bool,    // 넓은 클러스터의 두 번째 셀
 };
+```
+
+## 빠른 시작 {#quick-start}
+
+헤드리스 `Buffer`를 할당하고, 셀 좌표에 스타일이 적용된 텍스트를 쓴 뒤, 경계를 검증합니다:
+
+```verum
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+
+fn main() {
+    let mut buf = Buffer.new(20, 4);
+    buf.set_string(2, 1, &"Verum TUI", Style.new());
+    assert_eq(buf.width(), 20);
+    assert_eq(buf.height(), 4);
+    assert(buf.in_bounds(2, 1));
+    print(f"term render ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## 이중 버퍼링 {#double-buffering}

@@ -4,7 +4,7 @@ title: 元件目錄
 description: 所有內建元件一覽，並為每個元件提供最小範例。
 locale: "zh-tw"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/zh-tw/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget 中 19 個內建元件的目錄總覽；core-tests/term/widget/ 下的元件測試套件目前於 INVENTORY.md 中尚未驗證。"
@@ -13,6 +13,32 @@ status_detail: "core.term.widget 中 19 個內建元件的目錄總覽；core-te
 # 元件目錄 {#widget-catalogue}
 
 `core.term.widget` 隨附 19 個可組合元件。其中 18 個實作 `Widget`（無狀態）或 `StatefulWidget`（帶有關聯的 `State` 型別）；`TermSplit` 透過 `layout` 計算窗格矩形並透過 `render_divider` 繪製分隔線。另有四個型別在 `core.term.widget` 與 `core.term` 中帶有較短的重新匯出別名：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）與 `TermSplit`（`Split`）。
+
+## 快速開始 {#quick-start}
+
+組合圓角 `Block` 外框與帶樣式的 `Paragraph`，並將其算繪至無頭模式 `Buffer`：
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## 容器與邊框 {#containers-framing}
 

@@ -4,13 +4,35 @@ title: Papan ketik & tetikus
 description: Menangani masukan di setiap lapisan — dari pencocokan pola KeyCode hingga tetikus SGR.
 locale: "id"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "18ee3b7d2337a064"
+canonicalSha256: "0a00be3cff252a5b"
 slug: "/id/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Panduan penanganan keyboard dan mouse SGR di core.term.event; core-tests/term/event/{keys, types} masih belum terverifikasi di INVENTORY.md."
 ---
 
 # Papan ketik & tetikus {#keyboard-mouse}
+
+## Mulai cepat {#quick-start}
+
+Bangun nilai `KeyEvent` dan `ResizeEvent` lalu periksa pembantu pengubah (modifier), nama tombol, dan jenis peristiwanya:
+
+```verum
+mount core.term.event.keys.{KeyCode, Modifiers};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let quit_key = KeyEvent.with_mods(KeyCode.Char('q'), Modifiers.CTRL);
+    let enter_key = KeyEvent.press(KeyCode.Enter);
+    let ev = Event.Key(enter_key);
+    let resize = ResizeEvent.new(120, 40);
+    assert(ev.is_key());
+    assert(enter_key.is_enter());
+    assert_eq(resize.columns(), 120);
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    let _q = quit_key;
+    print(f"term keys ok: {resize.columns()}x{resize.rows()}");
+}
+```
 
 ## Peristiwa tombol {#key-events}
 

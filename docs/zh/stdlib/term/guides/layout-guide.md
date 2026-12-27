@@ -4,7 +4,7 @@ title: 布局食谱
 description: 使用 TermLayout、FlexLayout 与 GridLayout 解决常见布局模式。
 locale: "zh"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "8259931366f80c6f"
+canonicalSha256: "99c83a38c24ec791"
 slug: "/zh/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "core.term.layout 常用布局方案指南；core-tests/term/layout/constraint 已有部分覆盖，而 rect、flex 和 grid 测试套件仍处于未验证状态。"
@@ -13,6 +13,30 @@ status_detail: "core.term.layout 常用布局方案指南；core-tests/term/layo
 # 布局食谱 {#layout-recipes}
 
 十种你会反复用到的经典布局。
+
+## 快速开始 {#quick-start}
+
+使用 `TermLayout` 将一个 80×24 的终端矩形拆分为固定高度页眉、自适应主体与 1 行页脚：
+
+```verum
+mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+
+fn main() {
+    let area = Rect.new(0, 0, 80, 24);
+    let chunks = TermLayout.vertical()
+        .constraints([
+            LayoutConstraint.Length(3),
+            LayoutConstraint.Fill(1),
+            LayoutConstraint.Length(1),
+        ])
+        .split(area);
+    assert_eq(chunks.len(), 3);
+    assert_eq(chunks[0].height(), 3);
+    assert_eq(chunks[1].height(), 20);
+    assert_eq(chunks[2].height(), 1);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+}
+```
 
 ## 页眉 / 主体 / 页脚 {#header-body-footer}
 

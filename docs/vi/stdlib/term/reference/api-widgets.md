@@ -4,7 +4,7 @@ title: Tham chiếu API — widget
 description: "Tham chiếu đầy đủ chữ ký cho mọi widget trong core.term.widget."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/vi/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Toàn bộ 19 widget tích hợp sẵn đã được triển khai trong core.term.widget; các bộ kiểm thử widget dưới core-tests/term/widget/ hiện chưa được xác minh trong INVENTORY.md."
@@ -20,6 +20,35 @@ và `TermSplit` (`Split`). `core.term.app` xuất khung ứng dụng
 (`Model`, `Command`, `Subscription`, hộp thoại nhắc lệnh, khả năng truy cập) thay vì
 widget. Trang này là tài liệu tham chiếu cô đọng; để xem phần giải thích có hướng dẫn, hãy xem
 [danh mục widget](../widgets/overview.md).
+
+## Khởi động nhanh {#quick-start}
+
+Tính toán hình chữ nhật bên trong của một `Block` và kết xuất một `Paragraph` có khung viền vào một `Buffer` ngoài màn hình:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## Các giao thức {#protocols}
 

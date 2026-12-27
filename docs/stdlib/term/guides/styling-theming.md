@@ -24,6 +24,24 @@ public type Style is {
 gracefully and lets `Block` borders use one style while the inner area
 uses another.
 
+## Quick start {#quick-start}
+
+Parse a 24-bit hex colour with `Rgb.from_hex` and build a styled attribute value:
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
+
 ## Colors
 
 ```verum

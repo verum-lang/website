@@ -4,13 +4,35 @@ title: 鍵盤與滑鼠
 description: 處理各層級的輸入——從 KeyCode 模式比對到 SGR 滑鼠事件。
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "18ee3b7d2337a064"
+canonicalSha256: "0a00be3cff252a5b"
 slug: "/zh-tw/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "core.term.event 鍵盤與 SGR 滑鼠事件處理指南；core-tests/term/event/{keys, types} 於 INVENTORY.md 中仍未驗證。"
 ---
 
 # 鍵盤與滑鼠 {#keyboard-mouse}
+
+## 快速開始 {#quick-start}
+
+建立 `KeyEvent` 與 `ResizeEvent` 值，並檢查修飾鍵、按鍵名稱與事件類型輔助方法：
+
+```verum
+mount core.term.event.keys.{KeyCode, Modifiers};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let quit_key = KeyEvent.with_mods(KeyCode.Char('q'), Modifiers.CTRL);
+    let enter_key = KeyEvent.press(KeyCode.Enter);
+    let ev = Event.Key(enter_key);
+    let resize = ResizeEvent.new(120, 40);
+    assert(ev.is_key());
+    assert(enter_key.is_enter());
+    assert_eq(resize.columns(), 120);
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    let _q = quit_key;
+    print(f"term keys ok: {resize.columns()}x{resize.rows()}");
+}
+```
 
 ## 按鍵事件 {#key-events}
 

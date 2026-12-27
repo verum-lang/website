@@ -4,13 +4,35 @@ title: Tastiera e mouse
 description: "Gestione dell'input a ogni livello — dal pattern matching su KeyCode al mouse SGR."
 locale: "it"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "18ee3b7d2337a064"
+canonicalSha256: "0a00be3cff252a5b"
 slug: "/it/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Guida alla gestione di tastiera e mouse SGR in core.term.event; core-tests/term/event/{keys, types} rimangono non verificati in INVENTORY.md."
 ---
 
 # Tastiera e mouse {#keyboard-mouse}
+
+## Avvio rapido {#quick-start}
+
+Costruisci valori `KeyEvent` e `ResizeEvent` e ispeziona gli helper per modificatori, nomi dei tasti e tipo di evento:
+
+```verum
+mount core.term.event.keys.{KeyCode, Modifiers};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let quit_key = KeyEvent.with_mods(KeyCode.Char('q'), Modifiers.CTRL);
+    let enter_key = KeyEvent.press(KeyCode.Enter);
+    let ev = Event.Key(enter_key);
+    let resize = ResizeEvent.new(120, 40);
+    assert(ev.is_key());
+    assert(enter_key.is_enter());
+    assert_eq(resize.columns(), 120);
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    let _q = quit_key;
+    print(f"term keys ok: {resize.columns()}x{resize.rows()}");
+}
+```
 
 ## Eventi da tastiera {#key-events}
 

@@ -12,6 +12,30 @@ All types live in `core.term.raw`. This is the lowest layer: if you need the
 framework's guarantees (restore-on-exit, Mode 2026, capability detection) but
 not its Elm loop, this is your level.
 
+## Quick start {#quick-start}
+
+Construct `TerminalSize`, `CursorShape`, and `ClearMode` values from `core.term.raw`:
+
+```verum
+mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+
+fn main() {
+    let size = TerminalSize {
+        columns: 120,
+        rows: 40,
+        pixel_width: Maybe.None,
+        pixel_height: Maybe.None,
+    };
+    let shape = CursorShape.SteadyBar;
+    let mode = ClearMode.All;
+    assert_eq(size.columns, 120);
+    assert_eq(size.rows, 40);
+    assert(shape is CursorShape.SteadyBar);
+    assert(mode is ClearMode.All);
+    print(f"term raw ok: {size.columns}x{size.rows}");
+}
+```
+
 ## `RawTerminal`
 
 `TerminalMode` holds the saved mode used by the raw terminal backends. Its

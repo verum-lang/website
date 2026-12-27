@@ -12,6 +12,27 @@ The `Command` / `Subscription` duality is how a TUI app keeps `update` pure
 while still doing real work — network, disk, timers, streams. This page is
 a working guide; for the types themselves see [the Elm pattern](../concepts/elm-pattern.md).
 
+## Quick start {#quick-start}
+
+Compose parallel (`batch`) and serial (`sequence`) commands alongside an idle `Subscription`:
+
+```verum
+mount core.term.app.command.{Command, batch, none, quit, sequence};
+mount core.term.app.subscription.{Subscription, none as sub_none};
+
+type Msg is Loaded | Done;
+
+fn main() {
+    let par: Command<Msg> = batch([none(), quit()]);
+    let seq: Command<Msg> = sequence([none(), none()]);
+    let sub: Subscription<Msg> = sub_none();
+    assert(!par.is_noop());
+    assert(!seq.is_noop());
+    assert(sub is Subscription.None);
+    print("term async commands ok");
+}
+```
+
 ## TL;DR
 
 | You want… | Use this |

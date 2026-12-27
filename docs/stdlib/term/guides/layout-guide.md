@@ -10,6 +10,30 @@ status_detail: "Guide to core.term.layout recipes; core-tests/term/layout/constr
 
 Ten layouts you'll reach for again and again.
 
+## Quick start {#quick-start}
+
+Split an 80×24 terminal rectangle into a fixed header, flexible body, and 1-row footer using `TermLayout`:
+
+```verum
+mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+
+fn main() {
+    let area = Rect.new(0, 0, 80, 24);
+    let chunks = TermLayout.vertical()
+        .constraints([
+            LayoutConstraint.Length(3),
+            LayoutConstraint.Fill(1),
+            LayoutConstraint.Length(1),
+        ])
+        .split(area);
+    assert_eq(chunks.len(), 3);
+    assert_eq(chunks[0].height(), 3);
+    assert_eq(chunks[1].height(), 20);
+    assert_eq(chunks[2].height(), 1);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+}
+```
+
 ## Header / body / footer
 
 ```verum

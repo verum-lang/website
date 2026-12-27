@@ -4,7 +4,7 @@ title: イベントループ
 description: termios から update へのイベントの流れと、非同期コマンドの往復処理の仕組み。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/ja/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term イベントループの概念ガイドです。INVENTORY.md では event および app の適合性スイートが未検証のままとなっています。"
@@ -13,6 +13,25 @@ status_detail: "core.term イベントループの概念ガイドです。INVENT
 # イベントループ {#the-event-loop}
 
 ランタイムのループを理解することは、TUI アプリのパフォーマンス、実行順序、並行性を推論する鍵となります。このページでは、ループの 1 ティックを端から端まで追っていきます。
+
+## クイックスタート {#quick-start}
+
+入力イベント `Event.Key` と `Event.Resize` を構築し、それらの分類ヘルパーを確認します：
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## ティック {#the-tick}
 

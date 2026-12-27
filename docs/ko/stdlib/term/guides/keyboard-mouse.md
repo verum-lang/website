@@ -4,13 +4,35 @@ title: "키보드 및 마우스"
 description: "KeyCode 패턴 매칭부터 SGR 마우스까지 모든 계층의 입력을 처리하는 방법을 설명합니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "18ee3b7d2337a064"
+canonicalSha256: "0a00be3cff252a5b"
 slug: "/ko/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "core.term.event 키보드 및 SGR 마우스 처리 가이드이며, core-tests/term/event/{keys, types}는 INVENTORY.md에서 미검증 상태입니다."
 ---
 
 # 키보드 및 마우스 {#keyboard-mouse}
+
+## 빠른 시작 {#quick-start}
+
+`KeyEvent`와 `ResizeEvent` 값을 생성하고 보조 키, 키 이름, 이벤트 종류 헬퍼를 확인합니다:
+
+```verum
+mount core.term.event.keys.{KeyCode, Modifiers};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let quit_key = KeyEvent.with_mods(KeyCode.Char('q'), Modifiers.CTRL);
+    let enter_key = KeyEvent.press(KeyCode.Enter);
+    let ev = Event.Key(enter_key);
+    let resize = ResizeEvent.new(120, 40);
+    assert(ev.is_key());
+    assert(enter_key.is_enter());
+    assert_eq(resize.columns(), 120);
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    let _q = quit_key;
+    print(f"term keys ok: {resize.columns()}x{resize.rows()}");
+}
+```
 
 ## 키 이벤트 {#key-events}
 

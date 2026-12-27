@@ -4,7 +4,7 @@ title: Kết xuất
 description: "Ô (cell), bộ đệm, diff, xuất đồng bộ — cách một khung hình trở thành byte trên terminal."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "06ceef18858f04e0"
+canonicalSha256: "aa0b1009b24bd247"
 slug: "/vi/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Hướng dẫn khái niệm về core.term.render; core-tests/term/render/{diff, graphics, viewport} vẫn chưa được xác minh trong INVENTORY.md."
@@ -20,6 +20,24 @@ public type RenderCell is {
     style:    Style,
     skip:     Bool,    // second cell of a wide cluster
 };
+```
+
+## Khởi động nhanh {#quick-start}
+
+Cấp phát một `Buffer` không đầu (headless), ghi văn bản có kiểu dáng tại tọa độ ô và kiểm chứng giới hạn biên:
+
+```verum
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+
+fn main() {
+    let mut buf = Buffer.new(20, 4);
+    buf.set_string(2, 1, &"Verum TUI", Style.new());
+    assert_eq(buf.width(), 20);
+    assert_eq(buf.height(), 4);
+    assert(buf.in_bounds(2, 1));
+    print(f"term render ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Bộ đệm kép {#double-buffering}

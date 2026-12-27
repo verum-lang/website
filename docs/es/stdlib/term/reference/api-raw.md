@@ -4,7 +4,7 @@ title: Referencia de API — terminal en bruto
 description: RawTerminal, EscapeWriter, TermCapabilities, CursorShape, portapapeles.
 locale: "es"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "296e6478c3be895c"
+canonicalSha256: "9845156a162bca9d"
 slug: "/es/docs/stdlib/term/reference/api-raw"
 status: partial
 status_detail: "core-tests/term/raw/capabilities es complete y core-tests/term/raw/escape tiene cobertura partial bajo el intérprete; las suites de backend y clipboard siguen unverified."
@@ -15,6 +15,30 @@ status_detail: "core-tests/term/raw/capabilities es complete y core-tests/term/r
 Todos los tipos residen en `core.term.raw`. Esta es la capa más baja: si
 necesita las garantías del framework (restauración al salir, Modo 2026,
 detección de capacidades) pero no su bucle Elm, este es su nivel.
+
+## Inicio rápido {#quick-start}
+
+Construya valores `TerminalSize`, `CursorShape` y `ClearMode` desde `core.term.raw`:
+
+```verum
+mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+
+fn main() {
+    let size = TerminalSize {
+        columns: 120,
+        rows: 40,
+        pixel_width: Maybe.None,
+        pixel_height: Maybe.None,
+    };
+    let shape = CursorShape.SteadyBar;
+    let mode = ClearMode.All;
+    assert_eq(size.columns, 120);
+    assert_eq(size.rows, 40);
+    assert(shape is CursorShape.SteadyBar);
+    assert(mode is ClearMode.All);
+    print(f"term raw ok: {size.columns}x{size.rows}");
+}
+```
 
 ## `RawTerminal` {#rawterminal}
 

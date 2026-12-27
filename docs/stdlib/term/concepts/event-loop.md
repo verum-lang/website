@@ -12,6 +12,25 @@ Understanding the runtime's loop is the key to reasoning about performance,
 ordering, and concurrency in a TUI app. This page walks through one tick of
 the loop end-to-end.
 
+## Quick start {#quick-start}
+
+Construct `Event.Key` and `Event.Resize` inputs and inspect their classification helpers:
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
+
 ## The tick
 
 ```mermaid

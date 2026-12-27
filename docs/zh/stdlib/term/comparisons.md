@@ -6,13 +6,45 @@ status: unverified
 status_detail: "core.term 架构的横向对比概览；逐子模块一致性状态记录于 core.term 参考页面。"
 locale: "zh"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "cd4dcad59f4095b7"
+canonicalSha256: "a62be09ac93c1a44"
 slug: "/zh/docs/stdlib/term/comparisons"
 ---
 
 # 与其他 TUI 框架的对比 {#comparison-with-other-tui-frameworks}
 
 Verum 的 TUI 技术栈借鉴了成熟的终端框架，同时直接与 Verum 的异步运行时、CBGR 内存模型和协议系统深度集成。
+
+## 快速开始 {#quick-start}
+
+无需连接真实 TTY，即可演练一个最小的 TEA `update` 状态转移并创建无头 `Buffer` 快照：
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+
+type Msg is Inc | Quit;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Inc => { self.count += 1; none() }
+            Msg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { count: 0 };
+    assert(app.update(Msg.Inc).is_noop());
+    assert(!app.update(Msg.Quit).is_noop());
+    let buf = Buffer.from_rect(Rect.new(0, 0, 24, 6));
+    assert_eq(app.count, 1);
+    assert_eq(buf.width(), 24);
+    print(f"term comparisons ok: count={app.count}");
+}
+```
 
 ## 概览 {#at-a-glance}
 

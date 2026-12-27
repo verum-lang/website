@@ -4,7 +4,7 @@ title: "위젯 카탈로그"
 description: "모든 내장 위젯의 한눈에 보기와 최소 사용 예제입니다."
 locale: "ko"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/ko/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget의 19개 내장 위젯 카탈로그이며, core-tests/term/widget/ 하위의 위젯 테스트 스위트는 현재 INVENTORY.md에서 미검증 상태입니다."
@@ -18,6 +18,32 @@ status_detail: "core.term.widget의 19개 내장 위젯 카탈로그이며, core
 그립니다. 또한 4개의 타입은 `core.term.widget`과 `core.term`에서 더 짧은
 재내보내기 별칭을 가집니다: `TextSpan` (`Span`), `TableRow` (`Row`),
 `TermGauge` (`Gauge`), `TermSplit` (`Split`).
+
+## 빠른 시작 {#quick-start}
+
+둥근 모서리의 `Block` 프레임과 스타일이 적용된 `Paragraph`를 조합해 헤드리스 `Buffer`에 렌더링합니다:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## 컨테이너 및 프레이밍 {#containers-framing}
 

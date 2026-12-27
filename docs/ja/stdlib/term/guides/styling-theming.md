@@ -4,7 +4,7 @@ title: スタイリングとテーマ
 description: カラー、修飾子、テーマ、および 16 色端末向けの知覚的ダウンサンプリング。
 locale: "ja"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/ja/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style のガイドです。core-tests/term/style/color はリグレッションテストのみがカバーされており、modifier、theme、profile スイートは未検証のままとなっています。"
@@ -25,6 +25,24 @@ public type Style is {
 ```
 
 `None` は「周囲のセルのスタイルを使用する」ことを意味します。これによりウィジェットは自然にスタイルを継承でき、`Block` の枠線に 1 つのスタイルを使い、内部領域に別のスタイルを使うことができます。
+
+## クイックスタート {#quick-start}
+
+`Rgb.from_hex` で 24 ビット 16 進数カラーをパースし、スタイル属性の値を構築します：
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## カラー {#colors}
 

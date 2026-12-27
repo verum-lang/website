@@ -4,7 +4,7 @@ title: "Bileşen kataloğu"
 description: "Her yerleşik bileşene (widget) tek bakışta genel görünüm ve her biri için en küçük örnek."
 locale: "tr"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/tr/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget içindeki 19 yerleşik widget'ın kataloğu; core-tests/term/widget/ altındaki widget test paketleri şu anda INVENTORY.md'de doğrulanmamış durumdadır."
@@ -19,6 +19,32 @@ dikdörtgenlerini hesaplar ve `render_divider` aracılığıyla ayırıcısını
 Dört tür ayrıca `core.term.widget` ve `core.term` içinde daha kısa yeniden dışa
 aktarım takma adları taşır: `TextSpan` (`Span`), `TableRow` (`Row`),
 `TermGauge` (`Gauge`) ve `TermSplit` (`Split`).
+
+## Hızlı başlangıç {#quick-start}
+
+Yuvarlatılmış bir `Block` çerçevesi ile stilli bir `Paragraph` bileşenini birleştirin ve bunları başsız bir `Buffer` içine çizin:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## Kapsayıcılar ve çerçeveleme {#containers-framing}
 

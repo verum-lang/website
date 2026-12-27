@@ -4,7 +4,7 @@ title: Estilização e temas
 description: Cores, modificadores, temas e redução perceptual para terminais de 16 cores.
 locale: "pt-br"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/pt-br/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Guia para core.term.style; core-tests/term/style/color conta apenas com cobertura de regressão, enquanto as suítes modifier, theme e profile permanecem não verificadas."
@@ -27,6 +27,24 @@ public type Style is {
 `None` significa "usar o estilo da célula ao redor". Isso permite que widgets herdem
 estilos de forma elegante e que bordas de `Block` usem um estilo enquanto a área interna
 usa outro.
+
+## Início rápido {#quick-start}
+
+Faça o parsing de uma cor hexadecimal de 24 bits com `Rgb.from_hex` e construa um valor de atributo estilizado:
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## Cores {#colors}
 

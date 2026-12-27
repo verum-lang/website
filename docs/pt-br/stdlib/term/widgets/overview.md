@@ -4,7 +4,7 @@ title: Catálogo de widgets
 description: Visão geral de cada widget integrado, com um exemplo mínimo para cada um.
 locale: "pt-br"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/pt-br/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Catálogo dos 19 widgets integrados em core.term.widget; as suítes de teste de widgets em core-tests/term/widget/ estão atualmente não verificadas em INVENTORY.md."
@@ -18,6 +18,32 @@ status_detail: "Catálogo dos 19 widgets integrados em core.term.widget; as suí
 `render_divider`. Quatro tipos também possuem aliases de reexportação mais curtos em
 `core.term.widget` e `core.term`: `TextSpan` (`Span`), `TableRow` (`Row`),
 `TermGauge` (`Gauge`) e `TermSplit` (`Split`).
+
+## Início rápido {#quick-start}
+
+Combine uma moldura `Block` arredondada e um `Paragraph` estilizado e renderize-os em um `Buffer` headless:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## Contêineres e molduras {#containers-framing}
 

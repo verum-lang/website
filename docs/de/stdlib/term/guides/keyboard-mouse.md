@@ -4,13 +4,35 @@ title: Tastatur & Maus
 description: "Eingaben auf jeder Ebene verarbeiten — vom KeyCode-Pattern-Match bis zur SGR-Maus."
 locale: "de"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "18ee3b7d2337a064"
+canonicalSha256: "0a00be3cff252a5b"
 slug: "/de/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Leitfaden zur Tastatur- und SGR-Mausbehandlung in core.term.event; core-tests/term/event/{keys, types} sind in INVENTORY.md weiterhin unverifiziert."
 ---
 
 # Tastatur & Maus {#keyboard-mouse}
+
+## Schnellstart {#quick-start}
+
+Erstellen Sie `KeyEvent`- und `ResizeEvent`-Werte und inspizieren Sie die Hilfsmethoden für Modifikatortasten, Tastennamen und Ereignisarten:
+
+```verum
+mount core.term.event.keys.{KeyCode, Modifiers};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let quit_key = KeyEvent.with_mods(KeyCode.Char('q'), Modifiers.CTRL);
+    let enter_key = KeyEvent.press(KeyCode.Enter);
+    let ev = Event.Key(enter_key);
+    let resize = ResizeEvent.new(120, 40);
+    assert(ev.is_key());
+    assert(enter_key.is_enter());
+    assert_eq(resize.columns(), 120);
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    let _q = quit_key;
+    print(f"term keys ok: {resize.columns()}x{resize.rows()}");
+}
+```
 
 ## Tastenereignisse {#key-events}
 

@@ -6,13 +6,32 @@ status: partial
 status_detail: "core-tests/term/app/accessibility es complete y core-tests/term/app/command es stable bajo el intérprete; core-tests/term/app/prompt y el bucle de eventos completo siguen unverified en INVENTORY.md."
 locale: "es"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/es/docs/stdlib/term/reference/api-app"
 ---
 
 # Referencia de API — marco de aplicaciones {#api-reference-application-framework}
 
 Todos los tipos y funciones de la Capa 6 residen en `core.term.app` (implementados a lo largo de `core.term.app.{app, command, subscription, prompt, accessibility}`).
+
+## Inicio rápido {#quick-start}
+
+Construya y combine valores tipados `Command<Msg>` con `none()`, `quit()` y `.and(...)`:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## Protocolo `Model` {#model-protocol}
 

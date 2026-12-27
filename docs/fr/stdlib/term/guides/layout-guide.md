@@ -4,7 +4,7 @@ title: Recettes de mise en page
 description: Motifs de mise en page courants résolus avec TermLayout, FlexLayout et GridLayout.
 locale: "fr"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "8259931366f80c6f"
+canonicalSha256: "99c83a38c24ec791"
 slug: "/fr/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "Guide des recettes de mise en page de core.term.layout ; core-tests/term/layout/constraint dispose d'une couverture partielle tandis que les suites rect, flex et grid restent non vérifiées."
@@ -13,6 +13,30 @@ status_detail: "Guide des recettes de mise en page de core.term.layout ; core-te
 # Recettes de mise en page {#layout-recipes}
 
 Dix mises en page dont vous vous servirez sans cesse.
+
+## Démarrage rapide {#quick-start}
+
+Découpez un rectangle de terminal 80×24 en un en-tête fixe, un corps flexible et un pied de page d’une ligne à l’aide de `TermLayout` :
+
+```verum
+mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+
+fn main() {
+    let area = Rect.new(0, 0, 80, 24);
+    let chunks = TermLayout.vertical()
+        .constraints([
+            LayoutConstraint.Length(3),
+            LayoutConstraint.Fill(1),
+            LayoutConstraint.Length(1),
+        ])
+        .split(area);
+    assert_eq(chunks.len(), 3);
+    assert_eq(chunks[0].height(), 3);
+    assert_eq(chunks[1].height(), 20);
+    assert_eq(chunks[2].height(), 1);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+}
+```
 
 ## En-tête / corps / pied de page {#header-body-footer}
 

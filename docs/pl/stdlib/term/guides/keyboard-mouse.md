@@ -4,13 +4,35 @@ title: Klawiatura i mysz
 description: "Obsługa danych wejściowych na każdym poziomie — od dopasowania wzorców KeyCode po mysz SGR."
 locale: "pl"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "18ee3b7d2337a064"
+canonicalSha256: "0a00be3cff252a5b"
 slug: "/pl/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "Przewodnik po obsłudze klawiatury i myszy SGR w core.term.event; core-tests/term/event/{keys, types} pozostają niezweryfikowane w INVENTORY.md."
 ---
 
 # Klawiatura i mysz {#keyboard-mouse}
+
+## Szybki start {#quick-start}
+
+Utwórz wartości `KeyEvent` oraz `ResizeEvent` i sprawdź funkcje pomocnicze modyfikatorów, nazw klawiszy oraz typów zdarzeń:
+
+```verum
+mount core.term.event.keys.{KeyCode, Modifiers};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let quit_key = KeyEvent.with_mods(KeyCode.Char('q'), Modifiers.CTRL);
+    let enter_key = KeyEvent.press(KeyCode.Enter);
+    let ev = Event.Key(enter_key);
+    let resize = ResizeEvent.new(120, 40);
+    assert(ev.is_key());
+    assert(enter_key.is_enter());
+    assert_eq(resize.columns(), 120);
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    let _q = quit_key;
+    print(f"term keys ok: {resize.columns()}x{resize.rows()}");
+}
+```
 
 ## Zdarzenia klawiatury {#key-events}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility complete durumdadır ve core-tests/term/app/command yorumlayıcı altında stable durumdadır; core-tests/term/app/prompt ve tam olay döngüsü INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/tr/docs/stdlib/term/reference/api-app"
 ---
 
@@ -15,6 +15,25 @@ slug: "/tr/docs/stdlib/term/reference/api-app"
 Tüm Katman 6 türleri ve işlevleri `core.term.app` içinde yer alır
 (`core.term.app.{app, command, subscription, prompt, accessibility}`
 genelinde uygulanmıştır).
+
+## Hızlı başlangıç {#quick-start}
+
+Tipli `Command<Msg>` değerlerini `none()`, `quit()` ve `.and(...)` ile oluşturup birleştirin:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## `Model` protokolü {#model-protocol}
 

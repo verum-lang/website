@@ -6,13 +6,32 @@ status: partial
 status_detail: "在直譯器下，core-tests/term/app/accessibility 為 complete 且 core-tests/term/app/command 為 stable；core-tests/term/app/prompt 與完整事件迴圈在 INVENTORY.md 中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/zh-tw/docs/stdlib/term/reference/api-app"
 ---
 
 # API 參考 — 應用程式框架 {#api-reference-application-framework}
 
 所有第 6 層型別與函式皆位於 `core.term.app`（實作於 `core.term.app.{app, command, subscription, prompt, accessibility}`）。
+
+## 快速開始 {#quick-start}
+
+使用 `none()`、`quit()` 與 `.and(...)` 建立並組合具型別的 `Command<Msg>` 值：
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## `Model` 協定 {#model-protocol}
 

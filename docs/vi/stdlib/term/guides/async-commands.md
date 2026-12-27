@@ -4,7 +4,7 @@ title: Lệnh bất đồng bộ & đăng ký
 description: Tác dụng phụ theo cách của Verum — vật thể hóa, hủy được, bất đồng bộ.
 locale: "vi"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "23992e840bdb5442"
+canonicalSha256: "a720950992c0081d"
 slug: "/vi/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Hướng dẫn sử dụng Command và Subscription trong core.term.app; core-tests/term/app/command ở mức stable, trong khi các subscription và việc thực thi vòng lặp sự kiện đầy đủ vẫn ở trạng thái unverified trong INVENTORY.md."
@@ -13,6 +13,27 @@ status_detail: "Hướng dẫn sử dụng Command và Subscription trong core.t
 # Lệnh bất đồng bộ & đăng ký {#async-commands-subscriptions}
 
 Cặp đối ngẫu `Command` / `Subscription` là cách một ứng dụng TUI giữ cho `update` thuần túy trong khi vẫn thực hiện được công việc thực tế — mạng, đĩa, bộ hẹn giờ, luồng dữ liệu. Trang này là hướng dẫn thực hành; để xem chi tiết các kiểu dữ liệu, hãy tham khảo [mẫu kiến trúc Elm](../concepts/elm-pattern.md).
+
+## Khởi động nhanh {#quick-start}
+
+Kết hợp các lệnh song song (`batch`) và tuần tự (`sequence`) cùng với một `Subscription` nhàn rỗi:
+
+```verum
+mount core.term.app.command.{Command, batch, none, quit, sequence};
+mount core.term.app.subscription.{Subscription, none as sub_none};
+
+type Msg is Loaded | Done;
+
+fn main() {
+    let par: Command<Msg> = batch([none(), quit()]);
+    let seq: Command<Msg> = sequence([none(), none()]);
+    let sub: Subscription<Msg> = sub_none();
+    assert(!par.is_noop());
+    assert(!seq.is_noop());
+    assert(sub is Subscription.None);
+    print("term async commands ok");
+}
+```
 
 ## Tóm tắt nhanh {#tl-dr}
 

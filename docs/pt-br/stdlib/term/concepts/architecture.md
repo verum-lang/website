@@ -4,7 +4,7 @@ title: Arquitetura
 description: A arquitetura em sete camadas do framework TUI do Verum e por que ela é organizada dessa forma.
 locale: "pt-br"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "714d219b8c5506b7"
+canonicalSha256: "73d53827e4a3b908"
 slug: "/pt-br/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Guia conceitual de arquitetura para core.term; a conformidade por módulo é acompanhada nas páginas de referência de core.term."
@@ -48,6 +48,26 @@ flowchart TB
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## Início rápido {#quick-start}
+
+Componha as Camadas 2, 3 e 4 (`Style`, `Buffer` e `Rect`) diretamente sem iniciar o loop de eventos da Camada 6:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+
+fn main() {
+    let area = Rect.new(0, 0, 40, 10);
+    let inner = area.centered(20, 4);
+    let mut buf = Buffer.from_rect(area);
+    buf.set_style(inner, Style.new().fg(Color.Cyan));
+    assert_eq(buf.width(), 40);
+    assert_eq(inner.width(), 20);
+    print(f"term arch ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Princípios de design {#design-principles}

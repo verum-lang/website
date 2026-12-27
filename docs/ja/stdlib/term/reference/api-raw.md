@@ -4,7 +4,7 @@ title: "API リファレンス — raw ターミナル"
 description: "RawTerminal、EscapeWriter、TermCapabilities、CursorShape、クリップボード。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "296e6478c3be895c"
+canonicalSha256: "9845156a162bca9d"
 slug: "/ja/docs/stdlib/term/reference/api-raw"
 status: partial
 status_detail: "インタプリタ環境下で core-tests/term/raw/capabilities は complete、core-tests/term/raw/escape は partial カバレッジを持ちますが、backend および clipboard スイートは未検証のままとなっています。"
@@ -13,6 +13,30 @@ status_detail: "インタプリタ環境下で core-tests/term/raw/capabilities 
 # API リファレンス — raw ターミナル {#api-reference-raw-terminal}
 
 すべての型は `core.term.raw` にあります。これは最下層であり、フレームワークの保証（終了時復元、Mode 2026、機能検出）は必要だが Elm ループは不要な場合に選択するレベルです。
+
+## クイックスタート {#quick-start}
+
+`core.term.raw` から `TerminalSize`、`CursorShape`、`ClearMode` の値を構築します：
+
+```verum
+mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+
+fn main() {
+    let size = TerminalSize {
+        columns: 120,
+        rows: 40,
+        pixel_width: Maybe.None,
+        pixel_height: Maybe.None,
+    };
+    let shape = CursorShape.SteadyBar;
+    let mode = ClearMode.All;
+    assert_eq(size.columns, 120);
+    assert_eq(size.rows, 40);
+    assert(shape is CursorShape.SteadyBar);
+    assert(mode is ClearMode.All);
+    print(f"term raw ok: {size.columns}x{size.rows}");
+}
+```
 
 ## `RawTerminal` {#rawterminal}
 

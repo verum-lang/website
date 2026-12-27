@@ -4,7 +4,7 @@ title: Тестування TUI-застосунків
 description: Модульні тести для update, знімкові тести для view та інтеграційні тести з віртуальним терміналом.
 locale: "uk"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "c2bc5bf391a6e0d3"
+canonicalSha256: "550c9486bc1b638d"
 slug: "/uk/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Посібник із тестування моделей core.term та знімків стану Buffer; core-tests/term/app/command має статус stable, а core-tests/term/app/accessibility має статус complete, тоді як набори рендерингу Layer 3 та повного циклу застосунків залишаються зі статусом unverified в INVENTORY.md."
@@ -15,6 +15,34 @@ status_detail: "Посібник із тестування моделей core.t
 Оскільки архітектура Elm уречевлює дії середовища виконання з побічними ефектами як значення `Command`, а
 `view` є чистою функцією, TUI-застосунки на Verum надзвичайно зручні для
 тестування. Увесь стек охоплюють три рівні тестів:
+
+## Швидкий старт {#quick-start}
+
+Виконайте детермінований перехід моделі безпосередньо в `main()` без запуску термінального бекенда:
+
+```verum
+mount core.term.app.command.{Command, none};
+
+type Msg is Increment | Decrement;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+        }
+    }
+}
+
+fn main() {
+    let mut m = Counter { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+    print(f"term testing ok: count={m.count}");
+}
+```
 
 ## 1. Модульне тестування `update` {#1-unit-test-update}
 

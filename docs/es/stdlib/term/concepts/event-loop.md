@@ -4,7 +4,7 @@ title: El bucle de eventos
 description: Cómo fluyen los eventos desde termios hasta update, y cómo regresan los comandos asíncronos.
 locale: "es"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/es/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Guía conceptual del bucle de eventos de core.term; las suites de conformidad de event y app siguen sin verificar en INVENTORY.md."
@@ -15,6 +15,25 @@ status_detail: "Guía conceptual del bucle de eventos de core.term; las suites d
 Comprender el bucle del runtime es la clave para razonar sobre el rendimiento,
 el orden de ejecución y la concurrencia en una aplicación TUI. Esta página recorre un tick
 del bucle de principio a fin.
+
+## Inicio rápido {#quick-start}
+
+Construya entradas `Event.Key` y `Event.Resize` e inspeccione sus funciones auxiliares de clasificación:
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## El tick {#the-tick}
 

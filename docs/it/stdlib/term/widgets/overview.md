@@ -4,7 +4,7 @@ title: Catalogo dei widget
 description: Ogni widget integrato a colpo d'occhio, con un esempio minimale per ciascuno.
 locale: "it"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/it/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Catalogo dei 19 widget integrati in core.term.widget; le suite di test dei widget in core-tests/term/widget/ risultano attualmente non verificate in INVENTORY.md."
@@ -18,6 +18,32 @@ status_detail: "Catalogo dei 19 widget integrati in core.term.widget; le suite d
 proprio divisore tramite `render_divider`. Quattro tipi possiedono anche alias di
 riesportazione più brevi in `core.term.widget` e `core.term`: `TextSpan`
 (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) e `TermSplit` (`Split`).
+
+## Avvio rapido {#quick-start}
+
+Combina una cornice `Block` arrotondata e un `Paragraph` con stile e renderizzali in un `Buffer` headless:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## Contenitori e cornici {#containers-framing}
 

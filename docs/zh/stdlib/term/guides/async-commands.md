@@ -4,7 +4,7 @@ title: "异步命令与订阅"
 description: "以 Verum 的方式处理副作用——具象化、可取消、全异步。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "23992e840bdb5442"
+canonicalSha256: "a720950992c0081d"
 slug: "/zh/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app 中 Command 与 Subscription 的使用指南；core-tests/term/app/command 为 stable，而订阅与完整事件循环执行在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -13,6 +13,27 @@ status_detail: "core.term.app 中 Command 与 Subscription 的使用指南；cor
 # 异步命令与订阅 {#async-commands-subscriptions}
 
 `Command` / `Subscription` 的对偶设计使 TUI 应用既能保持 `update` 的纯函数特性，又能执行真实的外部任务——网络请求、磁盘读写、定时器、数据流。本页是一份实用操作指南；关于这些类型本身的详细定义，请参阅 [Elm 模式](../concepts/elm-pattern.md)。
+
+## 快速开始 {#quick-start}
+
+将并行命令（`batch`）、串行命令（`sequence`）以及空闲 `Subscription` 组合在一起：
+
+```verum
+mount core.term.app.command.{Command, batch, none, quit, sequence};
+mount core.term.app.subscription.{Subscription, none as sub_none};
+
+type Msg is Loaded | Done;
+
+fn main() {
+    let par: Command<Msg> = batch([none(), quit()]);
+    let seq: Command<Msg> = sequence([none(), none()]);
+    let sub: Subscription<Msg> = sub_none();
+    assert(!par.is_noop());
+    assert(!seq.is_noop());
+    assert(sub is Subscription.None);
+    print("term async commands ok");
+}
+```
 
 ## 速览 {#tl-dr}
 

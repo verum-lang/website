@@ -4,7 +4,7 @@ title: 组件目录
 description: "一览所有内置终端组件，并附带每个组件的最小示例。"
 locale: "zh"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/zh/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget 中 19 个内置组件的目录概览；core-tests/term/widget/ 下的组件测试套件在 INVENTORY.md 中当前处于未验证状态。"
@@ -13,6 +13,32 @@ status_detail: "core.term.widget 中 19 个内置组件的目录概览；core-te
 # 组件目录 {#widget-catalogue}
 
 `core.term.widget` 提供十九个可组合的终端组件。其中十八个实现了 `Widget`（无状态）或 `StatefulWidget`（带有对应的 `State` 类型）；`TermSplit` 通过 `layout` 计算窗格矩形，并通过 `render_divider` 绘制分隔条。其中四个类型在 `core.term.widget` 与 `core.term` 中还提供了简短的重导出别名：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）和 `TermSplit`（`Split`）。
+
+## 快速开始 {#quick-start}
+
+将圆角 `Block` 外框与带样式的 `Paragraph` 组合起来，并渲染到无头 `Buffer` 中：
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## 容器与边框 {#containers-framing}
 

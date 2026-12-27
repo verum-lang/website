@@ -6,13 +6,32 @@ status: partial
 status_detail: "core-tests/term/app/accessibility está complete e core-tests/term/app/command está stable sob o interpretador; core-tests/term/app/prompt e o loop completo de eventos permanecem não verificados em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/pt-br/docs/stdlib/term/reference/api-app"
 ---
 
 # Referência da API — framework de aplicação {#api-reference-application-framework}
 
 Todos os tipos e funções da Camada 6 residem em `core.term.app` (implementados em `core.term.app.{app, command, subscription, prompt, accessibility}`).
+
+## Início rápido {#quick-start}
+
+Construa e combine valores tipados `Command<Msg>` com `none()`, `quit()` e `.and(...)`:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## Protocolo `Model` {#model-protocol}
 

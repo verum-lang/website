@@ -4,7 +4,7 @@ title: Stylowanie i motywy
 description: Kolory, modyfikatory, motywy oraz percepcyjne próbkowanie w dół dla terminali 16-kolorowych.
 locale: "pl"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/pl/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Przewodnik po core.term.style; core-tests/term/style/color ma wyłącznie pokrycie regresyjne, podczas gdy zestawy modifier, theme i profile pozostają niezweryfikowane."
@@ -27,6 +27,24 @@ public type Style is {
 `None` oznacza „użyj stylu otaczającej komórki”. Pozwala to widżetom elegancko
 dziedziczyć styl, a obramowaniom `Block` korzystać z jednego stylu, podczas gdy obszar wewnętrzny
 używa innego.
+
+## Szybki start {#quick-start}
+
+Przeanalizuj 24-bitowy kolor szesnastkowy za pomocą `Rgb.from_hex` i zbuduj wartość atrybutu stylu:
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## Kolory {#colors}
 

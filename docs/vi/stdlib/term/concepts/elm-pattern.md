@@ -4,7 +4,7 @@ title: Mẫu kiến trúc Elm
 description: "Model / update / view / subscriptions trong Verum, với tích hợp bất đồng bộ đầy đủ."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "4cc1b862fcafc1c4"
+canonicalSha256: "cf672666cc106a4d"
 slug: "/vi/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Hướng dẫn khái niệm về kiến trúc Model / Command / Subscription của core.term.app; core-tests/term/app/command ở mức stable và core-tests/term/app/accessibility đã complete, trong khi vòng lặp sự kiện đầy đủ và prompts vẫn ở trạng thái unverified trong INVENTORY.md."
@@ -30,6 +30,37 @@ flowchart LR
       V --> F[(Frame)]
       F --> R[Kết xuất]
     end
+```
+
+## Khởi động nhanh {#quick-start}
+
+Điều khiển trực tiếp một máy trạng thái TEA `update` thuần túy trong `main()` và kiểm chứng các giá trị `Command` phát ra:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type CounterMsg is Inc | Dec | Quit;
+type Counter is { value: Int };
+
+implement Counter {
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.value += 1; none() }
+            CounterMsg.Dec => { self.value -= 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { value: 0 };
+    assert(app.update(CounterMsg.Inc).is_noop());
+    assert(app.update(CounterMsg.Inc).is_noop());
+    assert(app.update(CounterMsg.Dec).is_noop());
+    assert(!app.update(CounterMsg.Quit).is_noop());
+    assert_eq(app.value, 1);
+    print(f"term elm ok: value={app.value}");
+}
 ```
 
 ## Giao thức `Model` {#the-model-protocol}

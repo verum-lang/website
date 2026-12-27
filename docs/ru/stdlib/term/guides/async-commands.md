@@ -4,7 +4,7 @@ title: Асинхронные команды и подписки
 description: Побочные эффекты в стиле Verum — овеществлённые, отменяемые, асинхронные.
 locale: "ru"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "23992e840bdb5442"
+canonicalSha256: "a720950992c0081d"
 slug: "/ru/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "Руководство по Command и Subscription в core.term.app; core-tests/term/app/command стабилен, тогда как подписки и полное выполнение цикла событий остаются непроверенными в INVENTORY.md."
@@ -13,6 +13,27 @@ status_detail: "Руководство по Command и Subscription в core.term
 # Асинхронные команды и подписки {#async-commands-subscriptions}
 
 Дуальность `Command` / `Subscription` позволяет TUI-приложению сохранять `update` чистым и при этом выполнять реальную работу — сеть, диск, таймеры, потоки. Эта страница является практическим руководством; описание самих типов см. в разделе [паттерн Elm](../concepts/elm-pattern.md).
+
+## Быстрый старт {#quick-start}
+
+Объедините параллельные (`batch`) и последовательные (`sequence`) команды вместе с неактивной подпиской `Subscription`:
+
+```verum
+mount core.term.app.command.{Command, batch, none, quit, sequence};
+mount core.term.app.subscription.{Subscription, none as sub_none};
+
+type Msg is Loaded | Done;
+
+fn main() {
+    let par: Command<Msg> = batch([none(), quit()]);
+    let seq: Command<Msg> = sequence([none(), none()]);
+    let sub: Subscription<Msg> = sub_none();
+    assert(!par.is_noop());
+    assert(!seq.is_noop());
+    assert(sub is Subscription.None);
+    print("term async commands ok");
+}
+```
 
 ## Краткая сводка {#tl-dr}
 

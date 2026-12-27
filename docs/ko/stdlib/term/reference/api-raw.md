@@ -4,7 +4,7 @@ title: "API 레퍼런스 — 원시 터미널"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, clipboard 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "296e6478c3be895c"
+canonicalSha256: "9845156a162bca9d"
 slug: "/ko/docs/stdlib/term/reference/api-raw"
 status: partial
 status_detail: "인터프리터 환경에서 core-tests/term/raw/capabilities는 complete 상태이고 core-tests/term/raw/escape는 partial 커버리지를 갖추고 있으며, backend 및 clipboard 스위트는 미검증 상태입니다."
@@ -13,6 +13,30 @@ status_detail: "인터프리터 환경에서 core-tests/term/raw/capabilities는
 # API 레퍼런스 — 원시 터미널 {#api-reference-raw-terminal}
 
 모든 타입은 `core.term.raw`에 정의되어 있습니다. 가장 하위 계층으로, Elm 루프 없이 프레임워크의 보장 기능(종료 시 복원, Mode 2026, 기능 감지)만 필요할 때 이 계층을 사용합니다.
+
+## 빠른 시작 {#quick-start}
+
+`core.term.raw`에서 `TerminalSize`, `CursorShape`, `ClearMode` 값을 생성합니다:
+
+```verum
+mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+
+fn main() {
+    let size = TerminalSize {
+        columns: 120,
+        rows: 40,
+        pixel_width: Maybe.None,
+        pixel_height: Maybe.None,
+    };
+    let shape = CursorShape.SteadyBar;
+    let mode = ClearMode.All;
+    assert_eq(size.columns, 120);
+    assert_eq(size.rows, 40);
+    assert(shape is CursorShape.SteadyBar);
+    assert(mode is ClearMode.All);
+    print(f"term raw ok: {size.columns}x{size.rows}");
+}
+```
 
 ## `RawTerminal` {#rawterminal}
 

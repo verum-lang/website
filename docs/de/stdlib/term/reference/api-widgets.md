@@ -2,7 +2,7 @@
 sidebar_position: 1
 locale: "de"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/de/docs/stdlib/term/reference/api-widgets"
 title: "API-Referenz — Widgets"
 description: "Vollständige Signaturreferenz für jedes Widget in core.term.widget."
@@ -21,6 +21,35 @@ vollständigen Namen in ihren jeweiligen Untermodulen: `TextSpan` (`Span`),
 `Subscription`, Eingabeaufforderungen, Barrierefreiheit) anstelle von Widgets.
 Diese Seite ist eine kompakte Referenz; geführte Erläuterungen finden Sie im
 [Widget-Katalog](../widgets/overview.md).
+
+## Schnellstart {#quick-start}
+
+Berechnen Sie das innere Rechteck eines `Block` und rendern Sie einen umrahmten `Paragraph` in einen Offscreen-`Buffer`:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## Protokolle {#protocols}
 

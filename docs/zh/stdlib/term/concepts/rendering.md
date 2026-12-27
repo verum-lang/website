@@ -4,7 +4,7 @@ title: "渲染"
 description: "单元格、缓冲区、差分算法、同步输出——一帧如何变成终端字节流。"
 locale: "zh"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "06ceef18858f04e0"
+canonicalSha256: "aa0b1009b24bd247"
 slug: "/zh/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render 的概念指南；core-tests/term/render/{diff, graphics, viewport} 在 INVENTORY.md 中仍处于未验证状态。"
@@ -20,6 +20,24 @@ public type RenderCell is {
     style:    Style,
     skip:     Bool,    // 宽字符簇的第二个占位单元格
 };
+```
+
+## 快速开始 {#quick-start}
+
+分配一个无头 `Buffer`，在指定单元格坐标写入带样式文本，并验证边界范围：
+
+```verum
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+
+fn main() {
+    let mut buf = Buffer.new(20, 4);
+    buf.set_string(2, 1, &"Verum TUI", Style.new());
+    assert_eq(buf.width(), 20);
+    assert_eq(buf.height(), 4);
+    assert(buf.in_bounds(2, 1));
+    print(f"term render ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## 双缓冲 {#double-buffering}

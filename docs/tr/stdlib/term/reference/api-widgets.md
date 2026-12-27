@@ -4,7 +4,7 @@ title: "API referansı — bileşenler"
 description: "core.term.widget içindeki her bileşen (widget) için eksiksiz imza referansı."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/tr/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "19 yerleşik widget'ın tamamı core.term.widget içinde uygulanmıştır; core-tests/term/widget/ altındaki widget test paketleri şu anda INVENTORY.md'de doğrulanmamış durumdadır."
@@ -21,6 +21,35 @@ yeniden dışa aktarımlarda daha kısa takma adlar kullanır: `TextSpan` (`Span
 `Subscription`, istemler, erişilebilirlik) dışa aktarır. Bu sayfa yoğun bir
 başvuru kaynağıdır; rehberli açıklamalar için [bileşen kataloğuna](../widgets/overview.md)
 bakın.
+
+## Hızlı başlangıç {#quick-start}
+
+Bir `Block` iç dikdörtgenini hesaplayın ve çerçeveli bir `Paragraph` bileşenini ekran dışı bir `Buffer` içine çizin:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## Protokoller {#protocols}
 

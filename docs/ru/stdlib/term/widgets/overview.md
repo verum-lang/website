@@ -4,7 +4,7 @@ title: Каталог виджетов
 description: "Все встроенные виджеты в одном обзоре с минимальным примером для каждого."
 locale: "ru"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/ru/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "Каталог 19 встроенных виджетов в core.term.widget; наборы тестов виджетов в core-tests/term/widget/ в настоящее время не проверены в INVENTORY.md."
@@ -13,6 +13,32 @@ status_detail: "Каталог 19 встроенных виджетов в core.
 # Каталог виджетов {#widget-catalogue}
 
 `core.term.widget` включает девятнадцать компонуемых виджетов. Восемнадцать из них реализуют `Widget` (без состояния) или `StatefulWidget` (со связанным типом `State`); `TermSplit` вычисляет прямоугольники панелей через `layout` и отрисовывает разделитель через `render_divider`. Четыре типа также реэкспортируются под короткими псевдонимами в `core.term.widget` и `core.term`: `TextSpan` (`Span`), `TableRow` (`Row`), `TermGauge` (`Gauge`) и `TermSplit` (`Split`).
+
+## Быстрый старт {#quick-start}
+
+Объедините рамку `Block` со скруглёнными углами и стилизованный `Paragraph` и отрисуйте их в автономный `Buffer`:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## Контейнеры и рамки {#containers-framing}
 

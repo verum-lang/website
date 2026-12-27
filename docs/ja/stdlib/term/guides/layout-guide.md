@@ -4,7 +4,7 @@ title: レイアウトレシピ
 description: TermLayout、FlexLayout、GridLayout で解く定番レイアウトパターン。
 locale: "ja"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "8259931366f80c6f"
+canonicalSha256: "99c83a38c24ec791"
 slug: "/ja/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "core.term.layout レシピのガイドです。core-tests/term/layout/constraint は部分的にカバーされていますが、rect、flex、grid スイートは未検証のままとなっています。"
@@ -13,6 +13,30 @@ status_detail: "core.term.layout レシピのガイドです。core-tests/term/l
 # レイアウトレシピ {#layout-recipes}
 
 繰り返し使うことになる 10 の定番レイアウトです。
+
+## クイックスタート {#quick-start}
+
+`TermLayout` を使い、80×24 の端末矩形を固定ヘッダー、可変ボディ、および 1 行フッターに分割します：
+
+```verum
+mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+
+fn main() {
+    let area = Rect.new(0, 0, 80, 24);
+    let chunks = TermLayout.vertical()
+        .constraints([
+            LayoutConstraint.Length(3),
+            LayoutConstraint.Fill(1),
+            LayoutConstraint.Length(1),
+        ])
+        .split(area);
+    assert_eq(chunks.len(), 3);
+    assert_eq(chunks[0].height(), 3);
+    assert_eq(chunks[1].height(), 20);
+    assert_eq(chunks[2].height(), 1);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+}
+```
 
 ## ヘッダー / ボディ / フッター {#header-body-footer}
 

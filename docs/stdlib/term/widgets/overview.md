@@ -15,6 +15,32 @@ status_detail: "Catalogue of the 19 built-in widgets in core.term.widget; widget
 `core.term.widget` and `core.term`: `TextSpan` (`Span`), `TableRow` (`Row`),
 `TermGauge` (`Gauge`), and `TermSplit` (`Split`).
 
+## Quick start {#quick-start}
+
+Combine a rounded `Block` frame and a styled `Paragraph` and render them into a headless `Buffer`:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
+
 ## Containers & framing
 
 ### `Block`

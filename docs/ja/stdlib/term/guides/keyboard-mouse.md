@@ -4,13 +4,35 @@ title: キーボードとマウス
 description: あらゆるレベルでの入力処理 — KeyCode のパターンマッチから SGR マウスまで。
 locale: "ja"
 canonicalId: "stdlib/term/guides/keyboard-mouse"
-canonicalSha256: "18ee3b7d2337a064"
+canonicalSha256: "0a00be3cff252a5b"
 slug: "/ja/docs/stdlib/term/guides/keyboard-mouse"
 status: unverified
 status_detail: "core.term.event におけるキーボードおよび SGR マウス処理のガイドです。INVENTORY.md では core-tests/term/event/{keys, types} が未検証のままとなっています。"
 ---
 
 # キーボードとマウス {#keyboard-mouse}
+
+## クイックスタート {#quick-start}
+
+`KeyEvent` と `ResizeEvent` の値を構築し、修飾キー、キー名、およびイベント種別ヘルパーを確認します：
+
+```verum
+mount core.term.event.keys.{KeyCode, Modifiers};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let quit_key = KeyEvent.with_mods(KeyCode.Char('q'), Modifiers.CTRL);
+    let enter_key = KeyEvent.press(KeyCode.Enter);
+    let ev = Event.Key(enter_key);
+    let resize = ResizeEvent.new(120, 40);
+    assert(ev.is_key());
+    assert(enter_key.is_enter());
+    assert_eq(resize.columns(), 120);
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    let _q = quit_key;
+    print(f"term keys ok: {resize.columns()}x{resize.rows()}");
+}
+```
 
 ## キーイベント {#key-events}
 

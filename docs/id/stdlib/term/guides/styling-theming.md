@@ -4,7 +4,7 @@ title: Penggayaan & tema
 description: Warna, pengubah (modifier), tema, dan penurunan sampel perseptual untuk terminal 16 warna.
 locale: "id"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/id/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "Panduan core.term.style; core-tests/term/style/color hanya memiliki cakupan regresi, sedangkan suite modifier, theme, dan profile masih belum terverifikasi."
@@ -27,6 +27,24 @@ public type Style is {
 `None` berarti "gunakan gaya sel di sekitarnya". Ini memungkinkan widget
 mewarisi gaya dengan luwes dan memungkinkan bingkai `Block` menggunakan satu
 gaya sementara area dalamnya menggunakan gaya lain.
+
+## Mulai cepat {#quick-start}
+
+Urai warna heksadesimal 24-bit dengan `Rgb.from_hex` dan bangun nilai atribut bergaya:
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## Warna {#colors}
 

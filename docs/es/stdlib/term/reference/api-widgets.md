@@ -4,7 +4,7 @@ locale: "es"
 title: "Referencia de API — widgets"
 description: "Referencia completa de firmas para cada widget de core.term.widget."
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/es/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Los 19 widgets integrados están implementados en core.term.widget; las suites de pruebas de widgets en core-tests/term/widget/ figuran actualmente sin verificar en INVENTORY.md."
@@ -20,6 +20,35 @@ completos en sus submódulos: `TextSpan` (`Span`), `TableRow` (`Row`),
 de aplicación (`Model`, `Command`, `Subscription`, prompts, accesibilidad) en
 lugar de widgets. Esta página es una referencia densa; para explicaciones
 guiadas, consulta el [catálogo de widgets](../widgets/overview.md).
+
+## Inicio rápido {#quick-start}
+
+Calcula el rectángulo interior de un `Block` y renderiza un `Paragraph` enmarcado en un `Buffer` fuera de pantalla:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## Protocolos {#protocols}
 

@@ -21,6 +21,24 @@ public type RenderCell is {
 };
 ```
 
+## Quick start {#quick-start}
+
+Allocate a headless `Buffer`, write styled text at cell coordinates, and verify bounds:
+
+```verum
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+
+fn main() {
+    let mut buf = Buffer.new(20, 4);
+    buf.set_string(2, 1, &"Verum TUI", Style.new());
+    assert_eq(buf.width(), 20);
+    assert_eq(buf.height(), 4);
+    assert(buf.in_bounds(2, 1));
+    print(f"term render ok: {buf.width()}x{buf.height()}");
+}
+```
+
 ## Double buffering
 
 The `Terminal` owns two buffers:

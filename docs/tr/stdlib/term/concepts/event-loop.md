@@ -4,7 +4,7 @@ title: Olay döngüsü
 description: "Olayların termios'tan update'e akışı ve async komutların gidiş-dönüş yolu."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/tr/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term olay döngüsüne yönelik kavramsal kılavuz; event ve app uyumluluk paketleri INVENTORY.md'de doğrulanmamış durumdadır."
@@ -15,6 +15,25 @@ status_detail: "core.term olay döngüsüne yönelik kavramsal kılavuz; event v
 Çalışma zamanının döngüsünü anlamak, bir TUI uygulamasında başarım, sıralama ve
 eşzamanlılık hakkında akıl yürütmenin anahtarıdır. Bu sayfa döngünün tek bir
 tikini uçtan uca inceler.
+
+## Hızlı başlangıç {#quick-start}
+
+`Event.Key` ve `Event.Resize` girdilerini oluşturun ve sınıflandırma yardımcılarını inceleyin:
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## Tik {#the-tick}
 

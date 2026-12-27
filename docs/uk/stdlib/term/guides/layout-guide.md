@@ -4,7 +4,7 @@ title: Рецепти компонування
 description: Поширені шаблони компонування за допомогою TermLayout, FlexLayout і GridLayout.
 locale: "uk"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "8259931366f80c6f"
+canonicalSha256: "99c83a38c24ec791"
 slug: "/uk/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "Посібник із рецептів компонування в core.term.layout; core-tests/term/layout/constraint має часткове покриття, тоді як набори тестів rect, flex та grid залишаються неперевіреними."
@@ -13,6 +13,30 @@ status_detail: "Посібник із рецептів компонування 
 # Рецепти компонування {#layout-recipes}
 
 Десять розкладок, до яких ви звертатиметеся знову і знову.
+
+## Швидкий старт {#quick-start}
+
+Розділіть прямокутник термінала розміром 80×24 на фіксовану шапку, гнучку основну частину та підвал висотою 1 рядок за допомогою `TermLayout`:
+
+```verum
+mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+
+fn main() {
+    let area = Rect.new(0, 0, 80, 24);
+    let chunks = TermLayout.vertical()
+        .constraints([
+            LayoutConstraint.Length(3),
+            LayoutConstraint.Fill(1),
+            LayoutConstraint.Length(1),
+        ])
+        .split(area);
+    assert_eq(chunks.len(), 3);
+    assert_eq(chunks[0].height(), 3);
+    assert_eq(chunks[1].height(), 20);
+    assert_eq(chunks[2].height(), 1);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+}
+```
 
 ## Шапка / основна частина / підвал {#header-body-footer}
 

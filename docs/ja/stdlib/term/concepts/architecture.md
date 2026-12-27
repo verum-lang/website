@@ -4,7 +4,7 @@ title: "アーキテクチャ"
 description: "Verum TUI フレームワークの 7 層アーキテクチャと、その構成理由。"
 locale: "ja"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "714d219b8c5506b7"
+canonicalSha256: "73d53827e4a3b908"
 slug: "/ja/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term のアーキテクチャ概念ガイドです。モジュールごとの適合性は core.term リファレンスページで追跡されています。"
@@ -46,6 +46,26 @@ flowchart TB
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## クイックスタート {#quick-start}
+
+レイヤー 6 のイベントループを起動せずに、レイヤー 2・3・4（`Style`、`Buffer`、`Rect`）を直接組み合わせます：
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+
+fn main() {
+    let area = Rect.new(0, 0, 40, 10);
+    let inner = area.centered(20, 4);
+    let mut buf = Buffer.from_rect(area);
+    buf.set_style(inner, Style.new().fg(Color.Cyan));
+    assert_eq(buf.width(), 40);
+    assert_eq(inner.width(), 20);
+    print(f"term arch ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## 設計原則 {#design-principles}

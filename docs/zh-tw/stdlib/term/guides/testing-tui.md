@@ -4,7 +4,7 @@ title: 測試 TUI 應用程式
 description: "針對 update 的單元測試、針對 view 的快照測試，以及使用虛擬終端機的整合測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "c2bc5bf391a6e0d3"
+canonicalSha256: "550c9486bc1b638d"
 slug: "/zh-tw/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "測試 core.term 模型與 Buffer 快照的指南；core-tests/term/app/command 為 stable 且 core-tests/term/app/accessibility 為 complete，而 Layer 3 渲染與完整應用程式迴圈測試套件於 INVENTORY.md 中仍為 unverified。"
@@ -13,6 +13,34 @@ status_detail: "測試 core.term 模型與 Buffer 快照的指南；core-tests/t
 # 測試 TUI 應用程式 {#testing-tui-applications}
 
 由於 Elm 架構將具有副作用的執行期動作具象化為 `Command` 值，且 `view` 是一個純函式，Verum TUI 應用程式非常容易進行測試。以下三個測試層級涵蓋了整個技術堆疊：
+
+## 快速開始 {#quick-start}
+
+不需啟動終端機後端，即可直接在 `main()` 中執行具確定性的模型狀態轉換：
+
+```verum
+mount core.term.app.command.{Command, none};
+
+type Msg is Increment | Decrement;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+        }
+    }
+}
+
+fn main() {
+    let mut m = Counter { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+    print(f"term testing ok: count={m.count}");
+}
+```
 
 ## 1. 單元測試 `update` {#1-unit-test-update}
 

@@ -4,7 +4,7 @@ title: "架構"
 description: "Verum TUI 框架的七層架構與其設計考量。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "714d219b8c5506b7"
+canonicalSha256: "73d53827e4a3b908"
 slug: "/zh-tw/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term 的架構概念指南；各模組的一致性狀態追蹤於 core.term 參考頁面。"
@@ -46,6 +46,26 @@ flowchart TB
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## 快速開始 {#quick-start}
+
+不需啟動第 6 層事件迴圈，即可直接組合第 2、3、4 層（`Style`、`Buffer` 與 `Rect`）：
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+
+fn main() {
+    let area = Rect.new(0, 0, 40, 10);
+    let inner = area.centered(20, 4);
+    let mut buf = Buffer.from_rect(area);
+    buf.set_style(inner, Style.new().fg(Color.Cyan));
+    assert_eq(buf.width(), 40);
+    assert_eq(inner.width(), 20);
+    print(f"term arch ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## 設計原則 {#design-principles}

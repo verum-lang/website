@@ -4,7 +4,7 @@ title: Kiến trúc
 description: Kiến trúc bảy tầng của khung TUI Verum và lý do thiết kế theo cấu trúc đó.
 locale: "vi"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "714d219b8c5506b7"
+canonicalSha256: "73d53827e4a3b908"
 slug: "/vi/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "Hướng dẫn khái niệm kiến trúc cho core.term; mức độ tuân thủ theo từng mô-đun được theo dõi trên các trang tham chiếu của core.term."
@@ -46,6 +46,26 @@ flowchart TB
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## Khởi động nhanh {#quick-start}
+
+Kết hợp trực tiếp các Tầng 2, 3 và 4 (`Style`, `Buffer` và `Rect`) mà không cần khởi chạy vòng lặp sự kiện Tầng 6:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+
+fn main() {
+    let area = Rect.new(0, 0, 40, 10);
+    let inner = area.centered(20, 4);
+    let mut buf = Buffer.from_rect(area);
+    buf.set_style(inner, Style.new().fg(Color.Cyan));
+    assert_eq(buf.width(), 40);
+    assert_eq(inner.width(), 20);
+    print(f"term arch ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Nguyên tắc thiết kế {#design-principles}

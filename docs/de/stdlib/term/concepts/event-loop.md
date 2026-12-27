@@ -4,7 +4,7 @@ title: Die Event-Loop
 description: "Wie Ereignisse von termios bis zu update fließen und wie asynchrone Commands wieder zurückkehren."
 locale: "de"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/de/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Konzeptleitfaden zur Ereignisschleife von core.term; die Konformitätssuiten für event und app sind in INVENTORY.md weiterhin unverifiziert."
@@ -15,6 +15,25 @@ status_detail: "Konzeptleitfaden zur Ereignisschleife von core.term; die Konform
 Das Verständnis der Laufzeitschleife ist der Schlüssel, um Performance,
 Reihenfolge und Nebenläufigkeit in einer TUI-App sicher einzuschätzen. Diese
 Seite begleitet einen Tick der Schleife von Anfang bis Ende.
+
+## Schnellstart {#quick-start}
+
+Erzeugen Sie `Event.Key`- und `Event.Resize`-Eingaben und inspizieren Sie deren Klassifikations-Hilfsmethoden:
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## Der Tick {#the-tick}
 

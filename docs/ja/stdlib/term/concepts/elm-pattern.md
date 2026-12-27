@@ -4,7 +4,7 @@ title: Elm パターン
 description: 完全な非同期統合を備えた、Verum における Model / update / view / subscriptions。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "4cc1b862fcafc1c4"
+canonicalSha256: "cf672666cc106a4d"
 slug: "/ja/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "core.term.app の Model / Command / Subscription アーキテクチャの概念ガイドです。INVENTORY.md において core-tests/term/app/command は stable、core-tests/term/app/accessibility は complete である一方、完全なイベントループとプロンプトは未検証のままとなっています。"
@@ -29,6 +29,37 @@ flowchart LR
       V --> F[(Frame)]
       F --> R["描画"]
     end
+```
+
+## クイックスタート {#quick-start}
+
+純粋な TEA の `update` ステートマシンを `main()` から直接駆動し、返される `Command` の値を検証します：
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type CounterMsg is Inc | Dec | Quit;
+type Counter is { value: Int };
+
+implement Counter {
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.value += 1; none() }
+            CounterMsg.Dec => { self.value -= 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { value: 0 };
+    assert(app.update(CounterMsg.Inc).is_noop());
+    assert(app.update(CounterMsg.Inc).is_noop());
+    assert(app.update(CounterMsg.Dec).is_noop());
+    assert(!app.update(CounterMsg.Quit).is_noop());
+    assert_eq(app.value, 1);
+    print(f"term elm ok: value={app.value}");
+}
 ```
 
 ## `Model` プロトコル {#the-model-protocol}

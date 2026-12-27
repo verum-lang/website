@@ -4,7 +4,7 @@ title: 描画
 description: セル、バッファ、差分計算、同期出力 — 1 つのフレームが端末バイト列になるまで。
 locale: "ja"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "06ceef18858f04e0"
+canonicalSha256: "aa0b1009b24bd247"
 slug: "/ja/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render の概念ガイドです。INVENTORY.md では core-tests/term/render/{diff, graphics, viewport} が未検証のままとなっています。"
@@ -20,6 +20,24 @@ public type RenderCell is {
     style:    Style,
     skip:     Bool,    // 全角クラスタの 2 番目のセル
 };
+```
+
+## クイックスタート {#quick-start}
+
+ヘッドレスの `Buffer` を確保し、セル座標にスタイル付きテキストを書き込んで境界を検証します：
+
+```verum
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+
+fn main() {
+    let mut buf = Buffer.new(20, 4);
+    buf.set_string(2, 1, &"Verum TUI", Style.new());
+    assert_eq(buf.width(), 20);
+    assert_eq(buf.height(), 4);
+    assert(buf.in_bounds(2, 1));
+    print(f"term render ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## ダブルバッファリング {#double-buffering}

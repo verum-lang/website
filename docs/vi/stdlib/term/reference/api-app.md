@@ -6,13 +6,32 @@ status: partial
 status_detail: "core-tests/term/app/accessibility đã complete và core-tests/term/app/command ở mức stable dưới trình thông dịch; core-tests/term/app/prompt và vòng lặp sự kiện đầy đủ vẫn ở trạng thái unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/vi/docs/stdlib/term/reference/api-app"
 ---
 
 # Tham chiếu API — khung làm việc ứng dụng {#api-reference-application-framework}
 
 Mọi kiểu và hàm của Tầng 6 đều nằm trong `core.term.app` (được cài đặt xuyên suốt `core.term.app.{app, command, subscription, prompt, accessibility}`).
+
+## Khởi động nhanh {#quick-start}
+
+Khởi tạo và kết hợp các giá trị `Command<Msg>` định kiểu bằng `none()`, `quit()` và `.and(...)`:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## Giao thức `Model` {#model-protocol}
 

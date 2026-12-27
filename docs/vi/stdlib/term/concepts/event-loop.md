@@ -4,7 +4,7 @@ title: Vòng lặp sự kiện
 description: "Cách sự kiện đi từ termios lên update, và cách các lệnh bất đồng bộ quay vòng trở lại."
 locale: "vi"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/vi/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Hướng dẫn khái niệm về vòng lặp sự kiện của core.term; các bộ kiểm thử tuân thủ event và app vẫn chưa được xác minh trong INVENTORY.md."
@@ -13,6 +13,25 @@ status_detail: "Hướng dẫn khái niệm về vòng lặp sự kiện của c
 # Vòng lặp sự kiện {#the-event-loop}
 
 Hiểu rõ vòng lặp của runtime là chìa khóa để suy luận về hiệu năng, thứ tự xử lý và tính đồng thời trong một ứng dụng TUI. Trang này lần lượt đi qua toàn bộ một nhịp của vòng lặp từ đầu đến cuối.
+
+## Khởi động nhanh {#quick-start}
+
+Khởi tạo các đầu vào `Event.Key` và `Event.Resize` và kiểm tra các hàm trợ giúp phân loại của chúng:
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## Nhịp vòng lặp {#the-tick}
 

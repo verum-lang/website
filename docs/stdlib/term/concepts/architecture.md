@@ -46,6 +46,26 @@ flowchart TB
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
 ```
 
+## Quick start {#quick-start}
+
+Compose Layers 2, 3, and 4 (`Style`, `Buffer`, and `Rect`) directly without starting the Layer 6 event loop:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+
+fn main() {
+    let area = Rect.new(0, 0, 40, 10);
+    let inner = area.centered(20, 4);
+    let mut buf = Buffer.from_rect(area);
+    buf.set_style(inner, Style.new().fg(Color.Cyan));
+    assert_eq(buf.width(), 40);
+    assert_eq(inner.width(), 20);
+    print(f"term arch ok: {buf.width()}x{buf.height()}");
+}
+```
+
 ## Design principles
 
 1. **Reification over magic.** Side effects are values (`Command`, `Subscription`) interpreted by the runtime — `update` stays pure.

@@ -6,13 +6,45 @@ status: unverified
 status_detail: "core.term アーキテクチャの比較概要。サブモジュールごとの適合性は core.term のリファレンスページで追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "cd4dcad59f4095b7"
+canonicalSha256: "a62be09ac93c1a44"
 slug: "/ja/docs/stdlib/term/comparisons"
 ---
 
 # 他の TUI フレームワークとの比較 {#comparison-with-other-tui-frameworks}
 
 Verum の TUI スタックは実績ある端末フレームワークの設計を取り入れつつ、Verum の非同期ランタイム、CBGR メモリモデル、およびプロトコルシステムと直接統合されています。
+
+## クイックスタート {#quick-start}
+
+ライブ TTY を接続せずに、最小限の TEA の `update` 遷移とヘッドレスの `Buffer` スナップショットを試してみます：
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+
+type Msg is Inc | Quit;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Inc => { self.count += 1; none() }
+            Msg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { count: 0 };
+    assert(app.update(Msg.Inc).is_noop());
+    assert(!app.update(Msg.Quit).is_noop());
+    let buf = Buffer.from_rect(Rect.new(0, 0, 24, 6));
+    assert_eq(app.count, 1);
+    assert_eq(buf.width(), 24);
+    print(f"term comparisons ok: count={app.count}");
+}
+```
 
 ## 一覧 {#at-a-glance}
 

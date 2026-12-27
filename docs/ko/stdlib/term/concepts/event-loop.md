@@ -4,7 +4,7 @@ title: 이벤트 루프
 description: "termios에서 update까지 이벤트가 전달되는 과정과 비동기 명령이 왕복하는 방식을 설명합니다."
 locale: "ko"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/ko/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "core.term 이벤트 루프 개념 가이드이며, event 및 app 적합성 스위트는 INVENTORY.md에서 미검증 상태입니다."
@@ -14,6 +14,25 @@ status_detail: "core.term 이벤트 루프 개념 가이드이며, event 및 app
 
 런타임 루프를 이해하는 것은 TUI 앱의 성능, 순서 보장, 동시성을 추론하는 핵심입니다.
 이 페이지에서는 루프의 한 틱(tick)이 처음부터 끝까지 어떻게 동작하는지 살펴봅니다.
+
+## 빠른 시작 {#quick-start}
+
+`Event.Key` 및 `Event.Resize` 입력을 생성하고 해당 분류 헬퍼를 확인합니다:
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## 틱 {#the-tick}
 

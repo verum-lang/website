@@ -4,7 +4,7 @@ title: O loop de eventos
 description: "Como os eventos fluem do termios até update, e como comandos assíncronos completam o ciclo de retorno."
 locale: "pt-br"
 canonicalId: "stdlib/term/concepts/event-loop"
-canonicalSha256: "bff424782abc9b14"
+canonicalSha256: "047eedb65ede4685"
 slug: "/pt-br/docs/stdlib/term/concepts/event-loop"
 status: unverified
 status_detail: "Guia conceitual do loop de eventos de core.term; as suítes de conformidade de event e app permanecem não verificadas em INVENTORY.md."
@@ -15,6 +15,25 @@ status_detail: "Guia conceitual do loop de eventos de core.term; as suítes de c
 Compreender o loop do runtime é a chave para raciocinar sobre desempenho,
 ordenação e concorrência em uma aplicação TUI. Esta página percorre um tick do
 loop de ponta a ponta.
+
+## Início rápido {#quick-start}
+
+Construa entradas `Event.Key` e `Event.Resize` e inspecione seus auxiliares de classificação:
+
+```verum
+mount core.term.event.keys.{KeyCode};
+mount core.term.event.types.{Event, KeyEvent, ResizeEvent};
+
+fn main() {
+    let esc = KeyEvent.press(KeyCode.Escape);
+    let key_ev = Event.Key(esc);
+    let resize_ev = Event.Resize(ResizeEvent.new(100, 30));
+    assert(esc.is_escape());
+    assert(key_ev.is_key());
+    assert(resize_ev.is_resize());
+    print(f"term event loop ok: {resize_ev.is_resize()}");
+}
+```
 
 ## O tick {#the-tick}
 

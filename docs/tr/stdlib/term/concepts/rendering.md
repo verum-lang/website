@@ -4,7 +4,7 @@ title: Çizim (Rendering)
 description: "Hücreler, arabellekler, fark (diff), senkronize çıktı — bir çerçevenin terminal baytlarına dönüşümü."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "06ceef18858f04e0"
+canonicalSha256: "aa0b1009b24bd247"
 slug: "/tr/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "core.term.render için kavramsal kılavuz; core-tests/term/render/{diff, graphics, viewport} INVENTORY.md'de doğrulanmamış durumdadır."
@@ -24,6 +24,24 @@ public type RenderCell is {
     style:    Style,
     skip:     Bool,    // geniş bir kümenin ikinci hücresi
 };
+```
+
+## Hızlı başlangıç {#quick-start}
+
+Başsız bir `Buffer` ayırın, hücre koordinatlarına stilli metin yazın ve sınırları doğrulayın:
+
+```verum
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+
+fn main() {
+    let mut buf = Buffer.new(20, 4);
+    buf.set_string(2, 1, &"Verum TUI", Style.new());
+    assert_eq(buf.width(), 20);
+    assert_eq(buf.height(), 4);
+    assert(buf.in_bounds(2, 1));
+    print(f"term render ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Çift arabellekleme {#double-buffering}

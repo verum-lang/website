@@ -4,7 +4,7 @@ title: "API başvurusu — ham terminal"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, pano."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "296e6478c3be895c"
+canonicalSha256: "9845156a162bca9d"
 slug: "/tr/docs/stdlib/term/reference/api-raw"
 status: partial
 status_detail: "core-tests/term/raw/capabilities complete durumdadır ve core-tests/term/raw/escape yorumlayıcı altında kısmi kapsama sahiptir; backend ve clipboard paketleri doğrulanmamış durumdadır."
@@ -15,6 +15,30 @@ status_detail: "core-tests/term/raw/capabilities complete durumdadır ve core-te
 Tüm türler `core.term.raw` içinde bulunur. Bu en alt katmandır: çerçevenin
 güvencelerine (çıkışta geri yükleme, Mode 2026, yetenek algılama) ihtiyacınız
 var ancak Elm döngüsüne ihtiyacınız yoksa, düzeyiniz burasıdır.
+
+## Hızlı başlangıç {#quick-start}
+
+`core.term.raw` modülünden `TerminalSize`, `CursorShape` ve `ClearMode` değerleri oluşturun:
+
+```verum
+mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+
+fn main() {
+    let size = TerminalSize {
+        columns: 120,
+        rows: 40,
+        pixel_width: Maybe.None,
+        pixel_height: Maybe.None,
+    };
+    let shape = CursorShape.SteadyBar;
+    let mode = ClearMode.All;
+    assert_eq(size.columns, 120);
+    assert_eq(size.rows, 40);
+    assert(shape is CursorShape.SteadyBar);
+    assert(mode is ClearMode.All);
+    print(f"term raw ok: {size.columns}x{size.rows}");
+}
+```
 
 ## `RawTerminal` {#rawterminal}
 

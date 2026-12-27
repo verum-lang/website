@@ -4,7 +4,7 @@ title: Kiểm thử ứng dụng TUI
 description: "Kiểm thử đơn vị cho update, kiểm thử ảnh chụp cho view, và kiểm thử tích hợp với terminal ảo."
 locale: "vi"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "c2bc5bf391a6e0d3"
+canonicalSha256: "550c9486bc1b638d"
 slug: "/vi/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Hướng dẫn kiểm thử các mô hình core.term và ảnh chụp nhanh Buffer; core-tests/term/app/command ở mức stable và core-tests/term/app/accessibility đã complete, trong khi các bộ kiểm thử kết xuất Layer 3 và vòng lặp ứng dụng đầy đủ vẫn ở trạng thái unverified trong INVENTORY.md."
@@ -15,6 +15,34 @@ status_detail: "Hướng dẫn kiểm thử các mô hình core.term và ảnh c
 Vì kiến trúc Elm cụ thể hóa các hành động runtime có tác dụng phụ thành các giá trị `Command` và
 `view` là một hàm thuần túy, các ứng dụng TUI Verum đặc biệt dễ kiểm thử. Ba
 tầng kiểm thử bao phủ toàn bộ ngăn xếp:
+
+## Khởi động nhanh {#quick-start}
+
+Chạy một phép chuyển đổi mô hình tất định trực tiếp trong `main()` mà không cần khởi chạy backend terminal:
+
+```verum
+mount core.term.app.command.{Command, none};
+
+type Msg is Increment | Decrement;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+        }
+    }
+}
+
+fn main() {
+    let mut m = Counter { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+    print(f"term testing ok: count={m.count}");
+}
+```
 
 ## 1. Kiểm thử đơn vị `update` {#1-unit-test-update}
 

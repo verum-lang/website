@@ -4,7 +4,7 @@ title: "TUI 앱 테스트"
 description: "update 단위 테스트, view 스냅샷 테스트, 가상 터미널을 활용한 통합 테스트를 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "c2bc5bf391a6e0d3"
+canonicalSha256: "550c9486bc1b638d"
 slug: "/ko/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "core.term 모델 및 Buffer 스냅샷 테스트 가이드입니다. core-tests/term/app/command는 stable 상태이고 core-tests/term/app/accessibility는 complete 상태이지만, Layer 3 렌더링 및 전체 앱 루프 스위트는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
@@ -13,6 +13,34 @@ status_detail: "core.term 모델 및 Buffer 스냅샷 테스트 가이드입니�
 # TUI 애플리케이션 테스트 {#testing-tui-applications}
 
 Elm 아키텍처는 부수 효과를 일으키는 런타임 액션을 `Command` 값으로 구체화하고 `view`를 순수 함수로 유지하므로, Verum TUI 앱은 테스트하기에 매우 적합합니다. 전체 스택은 세 계층의 테스트로 검증할 수 있습니다:
+
+## 빠른 시작 {#quick-start}
+
+터미널 백엔드를 시작하지 않고 `main()`에서 결정론적 모델 상태 전이를 직접 실행합니다:
+
+```verum
+mount core.term.app.command.{Command, none};
+
+type Msg is Increment | Decrement;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; none() }
+            Msg.Decrement => { self.count -= 1; none() }
+        }
+    }
+}
+
+fn main() {
+    let mut m = Counter { count: 0 };
+    let cmd = m.update(Msg.Increment);
+    assert_eq(m.count, 1);
+    assert(cmd.is_noop());
+    print(f"term testing ok: count={m.count}");
+}
+```
 
 ## 1. `update` 단위 테스트 {#1-unit-test-update}
 

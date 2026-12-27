@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/app/accessibility ist complete und core-tests/term/app/command ist unter dem Interpreter stable; core-tests/term/app/prompt und die vollständige Event-Loop sind in INVENTORY.md weiterhin unverified."
 locale: "de"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/de/docs/stdlib/term/reference/api-app"
 ---
 
@@ -14,6 +14,25 @@ slug: "/de/docs/stdlib/term/reference/api-app"
 
 Alle Schicht-6-Typen und -Funktionen befinden sich in `core.term.app`
 (implementiert über `core.term.app.{app, command, subscription, prompt, accessibility}`).
+
+## Schnellstart {#quick-start}
+
+Erstellen und kombinieren Sie typisierte `Command<Msg>`-Werte mit `none()`, `quit()` und `.and(...)`:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## `Model`-Protokoll {#model-protocol}
 

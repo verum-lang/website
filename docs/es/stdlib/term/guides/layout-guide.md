@@ -4,7 +4,7 @@ title: Recetas de disposición
 description: Patrones comunes de disposición resueltos con TermLayout, FlexLayout y GridLayout.
 locale: "es"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "8259931366f80c6f"
+canonicalSha256: "99c83a38c24ec791"
 slug: "/es/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "Guía de recetas de core.term.layout; core-tests/term/layout/constraint tiene cobertura parcial, mientras que las suites de rect, flex y grid siguen sin verificar."
@@ -13,6 +13,30 @@ status_detail: "Guía de recetas de core.term.layout; core-tests/term/layout/con
 # Recetas de disposición {#layout-recipes}
 
 Diez diseños a los que volverás una y otra vez.
+
+## Inicio rápido {#quick-start}
+
+Divide un rectángulo de terminal de 80×24 en una cabecera fija, un cuerpo flexible y un pie de 1 fila usando `TermLayout`:
+
+```verum
+mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+
+fn main() {
+    let area = Rect.new(0, 0, 80, 24);
+    let chunks = TermLayout.vertical()
+        .constraints([
+            LayoutConstraint.Length(3),
+            LayoutConstraint.Fill(1),
+            LayoutConstraint.Length(1),
+        ])
+        .split(area);
+    assert_eq(chunks.len(), 3);
+    assert_eq(chunks[0].height(), 3);
+    assert_eq(chunks[1].height(), 20);
+    assert_eq(chunks[2].height(), 1);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+}
+```
 
 ## Cabecera / cuerpo / pie {#header-body-footer}
 

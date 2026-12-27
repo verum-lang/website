@@ -4,7 +4,7 @@ title: 樣式與佈景主題
 description: 色彩、修飾符、佈景主題，以及針對 16 色終端機的感知降採樣。
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/styling-theming"
-canonicalSha256: "1c5d817e981540d1"
+canonicalSha256: "631153b8df14e792"
 slug: "/zh-tw/docs/stdlib/term/guides/styling-theming"
 status: unverified
 status_detail: "core.term.style 的使用指南；core-tests/term/style/color 僅具迴歸測試涵蓋率，而 modifier、theme 與 profile 測試套件仍未驗證。"
@@ -25,6 +25,24 @@ public type Style is {
 ```
 
 `None` 代表「使用周圍儲存格的樣式」。這讓小工具可以優雅地繼承樣式，並允許 `Block` 邊框使用一種樣式，而內部區域使用另一種樣式。
+
+## 快速開始 {#quick-start}
+
+使用 `Rgb.from_hex` 解析 24 位元十六進位色碼，並建立帶樣式的屬性值：
+
+```verum
+mount core.term.style.{Color, Rgb, Style};
+
+fn main() {
+    let rgb = Rgb.from_hex(&"#1e90ff").unwrap();
+    let style = Style.new().bold().italic().fg(Color.TrueColor(rgb));
+    assert_eq(rgb.r, 30);
+    assert_eq(rgb.g, 144);
+    assert_eq(rgb.b, 255);
+    let _s = style;
+    print(f"term style ok: rgb({rgb.r},{rgb.g},{rgb.b})");
+}
+```
 
 ## 色彩 {#colors}
 

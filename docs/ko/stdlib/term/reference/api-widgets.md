@@ -4,7 +4,7 @@ title: "API 레퍼런스 — 위젯"
 description: "core.term.widget에 포함된 모든 위젯의 전체 시그니처 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/ko/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "19개의 내장 위젯이 모두 core.term.widget에 구현되어 있으며, core-tests/term/widget/ 하위의 위젯 테스트 스위트는 현재 INVENTORY.md에서 미검증 상태입니다."
@@ -20,6 +20,35 @@ status_detail: "19개의 내장 위젯이 모두 core.term.widget에 구현되�
 (`Model`, `Command`, `Subscription`, 프롬프트, 접근성)를 내보냅니다. 이 문서는
 고밀도 레퍼런스이며, 단계별 안내 설명은
 [위젯 카탈로그](../widgets/overview.md)를 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+`Block`의 내부 사각형을 계산하고 프레임이 있는 `Paragraph`를 오프스크린 `Buffer`에 렌더링합니다:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## 프로토콜 {#protocols}
 

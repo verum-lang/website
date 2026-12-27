@@ -6,13 +6,32 @@ status: partial
 status_detail: "インタプリタ環境下で core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable です。INVENTORY.md において core-tests/term/app/prompt と完全なイベントループは unverified のままとなっています。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-app"
-canonicalSha256: "adc7b442b7a502e7"
+canonicalSha256: "2738ca3b51d35860"
 slug: "/ja/docs/stdlib/term/reference/api-app"
 ---
 
 # API リファレンス — アプリケーションフレームワーク {#api-reference-application-framework}
 
 すべてのレイヤー 6 型および関数は `core.term.app` に配置されています（`core.term.app.{app, command, subscription, prompt, accessibility}` 全体にわたって実装されています）。
+
+## クイックスタート {#quick-start}
+
+型付きの `Command<Msg>` 値を `none()`、`quit()`、および `.and(...)` で構築・合成します：
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type Msg is Inc | Stop;
+
+fn main() {
+    let c0: Command<Msg> = none();
+    let c1: Command<Msg> = quit();
+    let combined = c0.and(c1);
+    assert(none<Msg>().is_noop());
+    assert(!combined.is_noop());
+    print("term app command ok");
+}
+```
 
 ## `Model` プロトコル {#model-protocol}
 

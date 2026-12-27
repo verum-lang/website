@@ -4,7 +4,7 @@ title: 비동기 명령과 구독
 description: "Verum 방식의 부수 효과 처리 — 구체화되고, 취소 가능하며, 비동기로 동작합니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "23992e840bdb5442"
+canonicalSha256: "a720950992c0081d"
 slug: "/ko/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app의 Command 및 Subscription 가이드입니다. core-tests/term/app/command는 stable 상태이지만, 구독과 전체 이벤트 루프 실행은 INVENTORY.md에서 미검증 상태로 남아 있습니다."
@@ -15,6 +15,27 @@ status_detail: "core.term.app의 Command 및 Subscription 가이드입니다. co
 `Command` / `Subscription` 이중 구조는 TUI 앱이 네트워크, 디스크, 타이머, 스트림과
 같은 실제 작업을 수행하면서도 `update`를 순수하게 유지하는 방법입니다. 이 페이지는
 실전 가이드이며, 타입 자체에 대한 설명은 [Elm 패턴](../concepts/elm-pattern.md)을 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+유휴 `Subscription`과 함께 병렬(`batch`) 및 순차(`sequence`) 명령을 조합합니다:
+
+```verum
+mount core.term.app.command.{Command, batch, none, quit, sequence};
+mount core.term.app.subscription.{Subscription, none as sub_none};
+
+type Msg is Loaded | Done;
+
+fn main() {
+    let par: Command<Msg> = batch([none(), quit()]);
+    let seq: Command<Msg> = sequence([none(), none()]);
+    let sub: Subscription<Msg> = sub_none();
+    assert(!par.is_noop());
+    assert(!seq.is_noop());
+    assert(sub is Subscription.None);
+    print("term async commands ok");
+}
+```
 
 ## 요약 {#tl-dr}
 

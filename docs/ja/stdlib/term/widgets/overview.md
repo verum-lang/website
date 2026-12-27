@@ -4,7 +4,7 @@ title: "ウィジェットカタログ"
 description: "すべての組み込みウィジェットの概要と最小使用例の一覧。"
 locale: "ja"
 canonicalId: "stdlib/term/widgets/overview"
-canonicalSha256: "a6181d483dfd4c78"
+canonicalSha256: "ccc1cd52a1557756"
 slug: "/ja/docs/stdlib/term/widgets/overview"
 status: unverified
 status_detail: "core.term.widget にある 19 種類の組み込みウィジェットのカタログです。INVENTORY.md では core-tests/term/widget/ 配下のウィジェットテストスイートは現在未検証となっています。"
@@ -13,6 +13,32 @@ status_detail: "core.term.widget にある 19 種類の組み込みウィジェ�
 # ウィジェットカタログ {#widget-catalogue}
 
 `core.term.widget` には 19 種類の合成可能なウィジェットが含まれています。そのうち 18 種類は `Widget`（ステートレス）または `StatefulWidget`（関連する `State` 型を持つ）を実装しています。`TermSplit` は `layout` でペイン矩形を計算し、`render_divider` で境界線を描画します。また、`core.term.widget` および `core.term` では 4 つの型に短い再エクスポート別名が用意されています：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）、`TermSplit`（`Split`）。
+
+## クイックスタート {#quick-start}
+
+角丸の `Block` 枠とスタイル付き `Paragraph` を組み合わせ、ヘッドレスの `Buffer` に描画します：
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+mount core.term.widget.{Block, BorderType, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let panel = Block.new()
+        .title(" Logs ")
+        .borders(Borders.ALL)
+        .border_type(BorderType.Rounded)
+        .style(Style.new().fg(Color.Cyan));
+    let para = Paragraph.new()
+        .text([Line.raw("First line"), Line.styled("Second", Style.new().bold())])
+        .block(panel);
+    let mut buf = Buffer.new(30, 6);
+    para.render(Rect.new(0, 0, 30, 6), &mut buf);
+    assert_eq(buf.height(), 6);
+    print("term widget overview ok");
+}
+```
 
 ## コンテナと枠線 {#containers-framing}
 

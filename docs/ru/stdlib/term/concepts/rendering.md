@@ -4,7 +4,7 @@ title: Рендеринг
 description: Ячейки, буферы, вычисление различий, синхронизированный вывод — как кадр превращается в байты терминала.
 locale: "ru"
 canonicalId: "stdlib/term/concepts/rendering"
-canonicalSha256: "06ceef18858f04e0"
+canonicalSha256: "aa0b1009b24bd247"
 slug: "/ru/docs/stdlib/term/concepts/rendering"
 status: unverified
 status_detail: "Концептуальное руководство по core.term.render; core-tests/term/render/{diff, graphics, viewport} остаются непроверенными в INVENTORY.md."
@@ -20,6 +20,24 @@ public type RenderCell is {
     style:    Style,
     skip:     Bool,    // вторая ячейка широкого кластера
 };
+```
+
+## Быстрый старт {#quick-start}
+
+Создайте автономный `Buffer`, запишите стилизованный текст по координатам ячеек и проверьте границы:
+
+```verum
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+
+fn main() {
+    let mut buf = Buffer.new(20, 4);
+    buf.set_string(2, 1, &"Verum TUI", Style.new());
+    assert_eq(buf.width(), 20);
+    assert_eq(buf.height(), 4);
+    assert(buf.in_bounds(2, 1));
+    print(f"term render ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Двойная буферизация {#double-buffering}

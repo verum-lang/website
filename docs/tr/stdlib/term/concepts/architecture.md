@@ -4,7 +4,7 @@ title: Mimari
 description: "Verum TUI çatısının yedi katmanlı mimarisi ve bu şekilde düzenlenmesinin nedenleri."
 locale: "tr"
 canonicalId: "stdlib/term/concepts/architecture"
-canonicalSha256: "714d219b8c5506b7"
+canonicalSha256: "73d53827e4a3b908"
 slug: "/tr/docs/stdlib/term/concepts/architecture"
 status: unverified
 status_detail: "core.term için mimari kavram kılavuzu; modül başına uyumluluk core.term başvuru sayfalarında takip edilmektedir."
@@ -48,6 +48,26 @@ flowchart TB
       Escape --> Caps["TermCapabilities"]
     end
     L6 --> L5 --> L4 --> L3 --> L2 --> L1 --> L0
+```
+
+## Hızlı başlangıç {#quick-start}
+
+Katman 6 olay döngüsünü başlatmadan Katman 2, 3 ve 4'ü (`Style`, `Buffer` ve `Rect`) doğrudan birleştirin:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Color, Style};
+
+fn main() {
+    let area = Rect.new(0, 0, 40, 10);
+    let inner = area.centered(20, 4);
+    let mut buf = Buffer.from_rect(area);
+    buf.set_style(inner, Style.new().fg(Color.Cyan));
+    assert_eq(buf.width(), 40);
+    assert_eq(inner.width(), 20);
+    print(f"term arch ok: {buf.width()}x{buf.height()}");
+}
 ```
 
 ## Tasarım ilkeleri {#design-principles}

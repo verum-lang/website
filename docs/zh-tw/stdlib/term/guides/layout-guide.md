@@ -4,7 +4,7 @@ title: 版面配置範本
 description: 使用 TermLayout、FlexLayout 與 GridLayout 解決常見的版面配置模式。
 locale: "zh-tw"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "8259931366f80c6f"
+canonicalSha256: "99c83a38c24ec791"
 slug: "/zh-tw/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "core.term.layout 實用配置指南；core-tests/term/layout/constraint 具部分涵蓋率，而 rect、flex 與 grid 測試套件仍未驗證。"
@@ -13,6 +13,30 @@ status_detail: "core.term.layout 實用配置指南；core-tests/term/layout/con
 # 版面配置範本 {#layout-recipes}
 
 十個您會一再使用的常見版面配置。
+
+## 快速開始 {#quick-start}
+
+使用 `TermLayout` 將 80×24 的終端機矩形切分為固定高度的頁首、彈性主體與 1 列頁尾：
+
+```verum
+mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+
+fn main() {
+    let area = Rect.new(0, 0, 80, 24);
+    let chunks = TermLayout.vertical()
+        .constraints([
+            LayoutConstraint.Length(3),
+            LayoutConstraint.Fill(1),
+            LayoutConstraint.Length(1),
+        ])
+        .split(area);
+    assert_eq(chunks.len(), 3);
+    assert_eq(chunks[0].height(), 3);
+    assert_eq(chunks[1].height(), 20);
+    assert_eq(chunks[2].height(), 1);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+}
+```
 
 ## 頁首 / 主體 / 頁尾 {#header-body-footer}
 

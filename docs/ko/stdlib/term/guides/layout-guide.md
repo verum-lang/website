@@ -4,7 +4,7 @@ title: "레이아웃 레시피"
 description: "TermLayout, FlexLayout, GridLayout으로 해결하는 대표적인 레이아웃 패턴을 소개합니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/layout-guide"
-canonicalSha256: "8259931366f80c6f"
+canonicalSha256: "99c83a38c24ec791"
 slug: "/ko/docs/stdlib/term/guides/layout-guide"
 status: unverified
 status_detail: "core.term.layout 레시피 가이드이며, core-tests/term/layout/constraint는 부분 커버리지를 갖추고 있으나 rect, flex, grid 스위트는 미검증 상태입니다."
@@ -13,6 +13,30 @@ status_detail: "core.term.layout 레시피 가이드이며, core-tests/term/layo
 # 레이아웃 레시피 {#layout-recipes}
 
 반복해서 사용하게 되는 10가지 핵심 레이아웃 패턴입니다.
+
+## 빠른 시작 {#quick-start}
+
+`TermLayout`을 사용해 80×24 터미널 사각형을 고정 헤더, 가변 본문, 1행 푸터로 분할합니다:
+
+```verum
+mount core.term.layout.{LayoutConstraint, Rect, TermLayout};
+
+fn main() {
+    let area = Rect.new(0, 0, 80, 24);
+    let chunks = TermLayout.vertical()
+        .constraints([
+            LayoutConstraint.Length(3),
+            LayoutConstraint.Fill(1),
+            LayoutConstraint.Length(1),
+        ])
+        .split(area);
+    assert_eq(chunks.len(), 3);
+    assert_eq(chunks[0].height(), 3);
+    assert_eq(chunks[1].height(), 20);
+    assert_eq(chunks[2].height(), 1);
+    print(f"term layout ok: {chunks[0].height()}+{chunks[1].height()}+{chunks[2].height()}");
+}
+```
 
 ## 헤더 / 본문 / 푸터 {#header-body-footer}
 

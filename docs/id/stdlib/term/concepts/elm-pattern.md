@@ -4,7 +4,7 @@ title: Pola Elm
 description: Model / update / view / subscriptions di Verum, dengan integrasi asinkron penuh.
 locale: "id"
 canonicalId: "stdlib/term/concepts/elm-pattern"
-canonicalSha256: "4cc1b862fcafc1c4"
+canonicalSha256: "cf672666cc106a4d"
 slug: "/id/docs/stdlib/term/concepts/elm-pattern"
 status: partial
 status_detail: "Panduan konseptual untuk arsitektur Model / Command / Subscription pada core.term.app; core-tests/term/app/command berstatus stable dan core-tests/term/app/accessibility berstatus complete, sementara loop event penuh dan prompt masih unverified di INVENTORY.md."
@@ -34,6 +34,37 @@ flowchart LR
       V --> F[(Frame)]
       F --> R[Render]
     end
+```
+
+## Mulai cepat {#quick-start}
+
+Jalankan mesin status `update` TEA murni secara langsung di `main()` dan verifikasi nilai `Command` yang dipancarkan:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+
+type CounterMsg is Inc | Dec | Quit;
+type Counter is { value: Int };
+
+implement Counter {
+    fn update(&mut self, msg: CounterMsg) -> Command<CounterMsg> {
+        match msg {
+            CounterMsg.Inc => { self.value += 1; none() }
+            CounterMsg.Dec => { self.value -= 1; none() }
+            CounterMsg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { value: 0 };
+    assert(app.update(CounterMsg.Inc).is_noop());
+    assert(app.update(CounterMsg.Inc).is_noop());
+    assert(app.update(CounterMsg.Dec).is_noop());
+    assert(!app.update(CounterMsg.Quit).is_noop());
+    assert_eq(app.value, 1);
+    print(f"term elm ok: value={app.value}");
+}
 ```
 
 ## Protokol `Model` {#the-model-protocol}

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vergleichender Überblick über die core.term-Architektur; die Konformität pro Submodul wird auf den Referenzseiten von core.term verfolgt."
 locale: "de"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "cd4dcad59f4095b7"
+canonicalSha256: "a62be09ac93c1a44"
 slug: "/de/docs/stdlib/term/comparisons"
 ---
 
@@ -15,6 +15,38 @@ slug: "/de/docs/stdlib/term/comparisons"
 Verums TUI-Stack baut auf etablierten Terminal-Frameworks auf und integriert
 sich zugleich direkt in Verums asynchrone Laufzeit, das CBGR-Speichermodell und
 das Protokollsystem.
+
+## Schnellstart {#quick-start}
+
+Führen Sie einen minimalen TEA-`update`-Übergang zusammen mit einem Headless-`Buffer`-Snapshot aus, ohne ein aktives TTY anzubinden:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+
+type Msg is Inc | Quit;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Inc => { self.count += 1; none() }
+            Msg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { count: 0 };
+    assert(app.update(Msg.Inc).is_noop());
+    assert(!app.update(Msg.Quit).is_noop());
+    let buf = Buffer.from_rect(Rect.new(0, 0, 24, 6));
+    assert_eq(app.count, 1);
+    assert_eq(buf.width(), 24);
+    print(f"term comparisons ok: count={app.count}");
+}
+```
 
 ## Auf einen Blick {#at-a-glance}
 

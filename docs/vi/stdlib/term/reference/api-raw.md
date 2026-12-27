@@ -4,7 +4,7 @@ title: "Tham chiếu API — terminal thô"
 description: "RawTerminal, EscapeWriter, TermCapabilities, CursorShape, bảng tạm."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-raw"
-canonicalSha256: "296e6478c3be895c"
+canonicalSha256: "9845156a162bca9d"
 slug: "/vi/docs/stdlib/term/reference/api-raw"
 status: partial
 status_detail: "core-tests/term/raw/capabilities đã complete và core-tests/term/raw/escape có độ bao phủ partial dưới trình thông dịch; các bộ kiểm thử backend và clipboard vẫn ở trạng thái unverified."
@@ -16,6 +16,30 @@ Tất cả các kiểu đều nằm trong `core.term.raw`. Đây là tầng th�
 cần các bảo đảm của khung làm việc (khôi phục khi thoát, Mode 2026, phát hiện
 khả năng hỗ trợ) nhưng không cần vòng lặp Elm của nó, đây chính là cấp độ
 dành cho bạn.
+
+## Khởi động nhanh {#quick-start}
+
+Khởi tạo các giá trị `TerminalSize`, `CursorShape` và `ClearMode` từ `core.term.raw`:
+
+```verum
+mount core.term.raw.{ClearMode, CursorShape, TerminalSize};
+
+fn main() {
+    let size = TerminalSize {
+        columns: 120,
+        rows: 40,
+        pixel_width: Maybe.None,
+        pixel_height: Maybe.None,
+    };
+    let shape = CursorShape.SteadyBar;
+    let mode = ClearMode.All;
+    assert_eq(size.columns, 120);
+    assert_eq(size.rows, 40);
+    assert(shape is CursorShape.SteadyBar);
+    assert(mode is ClearMode.All);
+    print(f"term raw ok: {size.columns}x{size.rows}");
+}
+```
 
 ## `RawTerminal` {#rawterminal}
 

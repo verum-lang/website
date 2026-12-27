@@ -4,7 +4,7 @@ title: 非同期コマンドとサブスクリプション
 description: Verum 流の副作用 — 具象化され、キャンセル可能な非同期処理。
 locale: "ja"
 canonicalId: "stdlib/term/guides/async-commands"
-canonicalSha256: "23992e840bdb5442"
+canonicalSha256: "a720950992c0081d"
 slug: "/ja/docs/stdlib/term/guides/async-commands"
 status: partial
 status_detail: "core.term.app における Command と Subscription のガイドです。INVENTORY.md では core-tests/term/app/command は stable である一方、サブスクリプションと完全なイベントループ実行は未検証のままとなっています。"
@@ -13,6 +13,27 @@ status_detail: "core.term.app における Command と Subscription のガイド
 # 非同期コマンドとサブスクリプション {#async-commands-subscriptions}
 
 `Command` と `Subscription` の双対性は、ネットワーク、ディスク、タイマー、ストリームといった実際の処理を行いつつ `update` を純粋に保つための TUI アプリの仕組みです。このページは実践ガイドです。型自体の詳細については [Elm パターン](../concepts/elm-pattern.md) を参照してください。
+
+## クイックスタート {#quick-start}
+
+並列コマンド（`batch`）および直列コマンド（`sequence`）と、アイドル状態の `Subscription` を組み合わせます：
+
+```verum
+mount core.term.app.command.{Command, batch, none, quit, sequence};
+mount core.term.app.subscription.{Subscription, none as sub_none};
+
+type Msg is Loaded | Done;
+
+fn main() {
+    let par: Command<Msg> = batch([none(), quit()]);
+    let seq: Command<Msg> = sequence([none(), none()]);
+    let sub: Subscription<Msg> = sub_none();
+    assert(!par.is_noop());
+    assert(!seq.is_noop());
+    assert(sub is Subscription.None);
+    print("term async commands ok");
+}
+```
 
 ## 要約（TL;DR） {#tl-dr}
 

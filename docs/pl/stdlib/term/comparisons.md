@@ -6,13 +6,45 @@ status: unverified
 status_detail: "Przegląd porównawczy architektury core.term; zgodność poszczególnych podmodułów jest śledzona na stronach referencyjnych core.term."
 locale: "pl"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "cd4dcad59f4095b7"
+canonicalSha256: "a62be09ac93c1a44"
 slug: "/pl/docs/stdlib/term/comparisons"
 ---
 
 # Porównanie z innymi szkieletami TUI {#comparison-with-other-tui-frameworks}
 
 Stos TUI języka Verum czerpie z uznanych szkieletów terminalowych, integrując się jednocześnie bezpośrednio z asynchronicznym środowiskiem uruchomieniowym Verum, modelem pamięci CBGR oraz systemem protokołów.
+
+## Szybki start {#quick-start}
+
+Przetestuj minimalne przejście `update` w architekturze TEA wraz z bezekranową migawką `Buffer` bez podłączania aktywnego terminala TTY:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+
+type Msg is Inc | Quit;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Inc => { self.count += 1; none() }
+            Msg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { count: 0 };
+    assert(app.update(Msg.Inc).is_noop());
+    assert(!app.update(Msg.Quit).is_noop());
+    let buf = Buffer.from_rect(Rect.new(0, 0, 24, 6));
+    assert_eq(app.count, 1);
+    assert_eq(buf.width(), 24);
+    print(f"term comparisons ok: count={app.count}");
+}
+```
 
 ## Zestawienie zbiorcze {#at-a-glance}
 

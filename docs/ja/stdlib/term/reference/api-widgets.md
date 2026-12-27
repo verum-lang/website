@@ -4,7 +4,7 @@ title: "API リファレンス — ウィジェット"
 description: "core.term.widget に含まれる全ウィジェットの完全なシグネチャリファレンス。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/ja/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "全 19 種類の組み込みウィジェットは core.term.widget に実装されています。INVENTORY.md では core-tests/term/widget/ 配下のウィジェットテストスイートは現在未検証となっています。"
@@ -13,6 +13,35 @@ status_detail: "全 19 種類の組み込みウィジェットは core.term.widg
 # API リファレンス — ウィジェット {#api-reference-widgets}
 
 すべてのウィジェットは `core.term.widget` に定義されており、`core.term.widget.*` とルートモジュール `core.term.*` の両方から再エクスポートされています。以下の 4 つのウィジェットは、それぞれのサブモジュールでは正式名を維持しつつ、これらの再エクスポートでは短縮エイリアスを使用しています：`TextSpan`（`Span`）、`TableRow`（`Row`）、`TermGauge`（`Gauge`）、`TermSplit`（`Split`）。`core.term.app` はウィジェットではなくアプリケーションフレームワーク（`Model`、`Command`、`Subscription`、プロンプト、アクセシビリティ）をエクスポートします。このページは簡潔なリファレンスです。順を追った解説については[ウィジェットカタログ](../widgets/overview.md)を参照してください。
+
+## クイックスタート {#quick-start}
+
+`Block` の内側矩形を計算し、枠付き `Paragraph` をオフスクリーンの `Buffer` に描画します：
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## プロトコル {#protocols}
 

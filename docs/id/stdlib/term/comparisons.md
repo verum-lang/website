@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ikhtisar perbandingan arsitektur core.term; kesesuaian per-submodul dilacak pada halaman referensi core.term."
 locale: "id"
 canonicalId: "stdlib/term/comparisons"
-canonicalSha256: "cd4dcad59f4095b7"
+canonicalSha256: "a62be09ac93c1a44"
 slug: "/id/docs/stdlib/term/comparisons"
 ---
 
@@ -15,6 +15,38 @@ slug: "/id/docs/stdlib/term/comparisons"
 Tumpukan TUI Verum mengambil inspirasi dari kerangka kerja terminal yang sudah
 mapan sembari terintegrasi langsung dengan runtime asinkron Verum, model
 memori CBGR, dan sistem protokolnya.
+
+## Mulai cepat {#quick-start}
+
+Jalankan transisi `update` TEA minimal bersama cuplikan `Buffer` headless tanpa melampirkan TTY langsung:
+
+```verum
+mount core.term.app.command.{Command, none, quit};
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+
+type Msg is Inc | Quit;
+type Counter is { count: Int };
+
+implement Counter {
+    fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Inc => { self.count += 1; none() }
+            Msg.Quit => quit(),
+        }
+    }
+}
+
+fn main() {
+    let mut app = Counter { count: 0 };
+    assert(app.update(Msg.Inc).is_noop());
+    assert(!app.update(Msg.Quit).is_noop());
+    let buf = Buffer.from_rect(Rect.new(0, 0, 24, 6));
+    assert_eq(app.count, 1);
+    assert_eq(buf.width(), 24);
+    print(f"term comparisons ok: count={app.count}");
+}
+```
 
 ## Sekilas pandang {#at-a-glance}
 

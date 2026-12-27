@@ -4,7 +4,7 @@ title: Referência da API — widgets
 description: "Referência completa de assinaturas para cada widget em core.term.widget."
 locale: "pt-br"
 canonicalId: "stdlib/term/reference/api-widgets"
-canonicalSha256: "c36502d790216189"
+canonicalSha256: "c9791d96a319f9e4"
 slug: "/pt-br/docs/stdlib/term/reference/api-widgets"
 status: unverified
 status_detail: "Todos os 19 widgets integrados estão implementados em core.term.widget; as suítes de teste de widgets em core-tests/term/widget/ estão atualmente não verificadas em INVENTORY.md."
@@ -20,6 +20,35 @@ e `TermSplit` (`Split`). `core.term.app` exporta o framework de aplicação
 (`Model`, `Command`, `Subscription`, prompts, acessibilidade) em vez de
 widgets. Esta página é uma referência densa; para explicações guiadas, veja o
 [catálogo de widgets](../widgets/overview.md).
+
+## Início rápido {#quick-start}
+
+Calcule o retângulo interno de um `Block` e renderize um `Paragraph` emoldurado em um `Buffer` fora da tela:
+
+```verum
+mount core.term.layout.{Rect};
+mount core.term.render.{Buffer};
+mount core.term.style.{Style};
+mount core.term.widget.{Alignment, Block, Borders, Line, Paragraph, Widget};
+
+fn main() {
+    let block = Block.new()
+        .title("Status")
+        .title_alignment(Alignment.Center)
+        .borders(Borders.ALL);
+    let inner = block.inner(Rect.new(0, 0, 20, 5));
+    assert_eq(inner.width(), 18);
+    assert_eq(inner.height(), 3);
+    let para = Paragraph.new()
+        .text([Line.raw("Ready")])
+        .block(block)
+        .style(Style.new());
+    let mut buf = Buffer.new(20, 5);
+    para.render(Rect.new(0, 0, 20, 5), &mut buf);
+    assert_eq(buf.width(), 20);
+    print(f"term widgets ok: inner={inner.width()}x{inner.height()}");
+}
+```
 
 ## Protocolos {#protocols}
 
