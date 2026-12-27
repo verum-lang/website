@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` là mô-đun yếu nhất trong cây mã nguồn — phép phủ định dấu trên một receiver kiểu số nguyên không điều phối (dispatch) được, và các lỗi phía sau đều bắt nguồn từ đó. `bigint` đã hoàn chỉnh."
 locale: "vi"
 canonicalId: "stdlib/text"
-canonicalSha256: "d5aa294fe9d57961"
+canonicalSha256: "1a3f413f49cb0055"
 slug: "/vi/docs/stdlib/text"
 ---
 
@@ -901,7 +901,7 @@ mount core.text.case_fold.{
 // Gập chữ hoa/thường
 let lower: Char = fold_char_ascii('A'.into());          // 'a'
 let lb: Byte    = fold_byte_ascii(0x41 as Byte);        // 0x61
-let ls: Text    = fold_text_ascii(&"Hello".into());     // "hello"
+let ls: Text    = fold_text_ascii(&"Hello");     // "hello"
 
 // So sánh — không cấp phát; không phân biệt hoa thường theo từng byte
 let cmp: Ordering = compare_ascii_nocase(&a, &b);

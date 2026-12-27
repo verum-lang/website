@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain)。共通エラー／型／マイグレーションおよび一部の MySQL／PostgreSQL ワイヤ／認証モジュールは core-tests/database でインタープリタカバレッジを持ちます。ネイティブ SQLite エンジンおよびライブなマルチバックエンド経路は部分的または未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "748aba804a02e88c"
+canonicalSha256: "8cbfafed220b8b9f"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -125,8 +125,8 @@ fn example() -> Result<(), SqliteApiDbError> {
     // DDL（`CREATE TABLE`）には `open_admin()`（`ConnectionMode.CmAdmin`）が必要です。
     let mut db: Database = open_admin()?;
 
-    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
-    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
+    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")?;
+    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')")?;
 
     let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {

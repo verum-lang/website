@@ -5,7 +5,7 @@ status: partial
 status_detail: "Halka 5 (domain). SCRAM-SHA-256, core-tests/database/postgres/auth/scram içinde gerileme kapsamına sahiptir; iletim, havuz, çoğaltma ve geçiş paketleri envanterde doğrulanmamış (unverified) kalırken düz metin yorumlayıcı sorgu/kimlik doğrulama akışları ayrı olarak doğrulanmıştır."
 locale: "tr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/tr/docs/stdlib/database-postgres"
 ---
 
@@ -36,7 +36,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -91,7 +91,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 Sahiplenilmiş bir `PgConfig`, `Send` protokolünü gerçekleştirir ve bağlantıyı
@@ -160,8 +160,8 @@ mount core.database.postgres.{
 
 // Önerilen — geri çağırma birleştiricisi.
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -196,7 +196,7 @@ ikilisini yakalar ve iki giriş noktası sunar:
 
 ```verum
 // Kullanışlı yol — bağlantının saklanan backend_key değerini kullanır.
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // Bağımsız — demeti PgConnection dışında tutan çağırıcılar için
 // (havuz ayırmaları, gözetmen bekçileri, denetim günlüğü yeniden oynatma).
@@ -220,10 +220,10 @@ bağlantı noktası ayırır.
 
 ```verum
 // Abone ol.
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // Yayımla (SQL standardı uyarınca yükü tek tırnakla kaçışlar).
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // Bekleyen tüm bildirimleri boşalt.
 let pending = conn.take_notifications();
@@ -251,13 +251,13 @@ alımı amacıyla ardışık düzene sokulmuş `INSERT`ten bile 5–10× daha h�
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // Toplu veri alımı — List<Text> girdisi başına bir satır, sekmeyle ayrılmış.
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // Toplu dışa aktarım.
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -580,7 +580,7 @@ let conn = pool.acquire().await?;
 
 // Sıradan bir sorgu hatasının serbest bırakmayı atlamaması için sonucu yakalayın.
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

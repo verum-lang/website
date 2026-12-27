@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (miền ứng dụng). caching_sha2_password và khung/kiểu truyền dẫn có độ bao phủ trình thông dịch trong core-tests/database/mysql; pool bất đồng bộ, JSON nhị phân, câu lệnh chuẩn bị định kiểu và các đường dẫn mạng trực tiếp vẫn ở trạng thái chưa xác minh trong bảng kiểm kê."
 locale: "vi"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "a52471c2138e4013"
+canonicalSha256: "4869f338890d1fc9"
 slug: "/vi/docs/stdlib/database-mysql"
 ---
 
@@ -35,7 +35,7 @@ fn ping_mysql() -> Result<(), DbError> {
         .with_connect_timeout_ms(5000)
         .with_character_set(255);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -78,7 +78,7 @@ let cfg = cfg.with_character_set(255);
 let cfg = MysqlConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 Một `MysqlConfig` thuộc quyền sở hữu triển khai `Send` và có thể di chuyển sang luồng mở kết nối.

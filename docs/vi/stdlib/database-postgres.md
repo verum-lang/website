@@ -5,7 +5,7 @@ status: partial
 status_detail: "Vành 5 (domain). SCRAM-SHA-256 có độ phủ hồi quy trong core-tests/database/postgres/auth/scram; các bộ kiểm thử wire, pool, replication và migration vẫn chưa được xác minh trong danh mục tuân thủ, trong khi các luồng truy vấn/xác thực văn bản thuần trên trình thông dịch được kiểm định riêng."
 locale: "vi"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/vi/docs/stdlib/database-postgres"
 ---
 
@@ -28,7 +28,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -72,7 +72,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 Một `PgConfig` thuộc quyền sở hữu triển khai `Send` và có thể di chuyển sang luồng mở kết nối.
@@ -107,8 +107,8 @@ mount core.database.postgres.{
 
 // Khuyến nghị — bộ kết hợp gọi lại (callback combinator).
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -131,7 +131,7 @@ Giao thức Postgres §6.1.7: thao tác hủy phải đi trên một kết nối
 
 ```verum
 // Tiện lợi — dùng backend_key được lưu trữ của kết nối.
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // Độc lập — cho người gọi giữ bộ giá trị bên ngoài một PgConnection
 // (đặt trước trong pool, watchdog giám sát, phát lại nhật ký kiểm toán).
@@ -147,10 +147,10 @@ Truyền `Maybe.Some(local_addr)` để gắn kết socket hủy vào một đi�
 
 ```verum
 // Đăng ký nhận thông báo.
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // Phát thông báo (thoát dấu nháy đơn trong phần tải theo chuẩn SQL).
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // Rút toàn bộ thông báo đang chờ.
 let pending = conn.take_notifications();
@@ -174,13 +174,13 @@ Nhanh hơn 5–10× so với ngay cả `INSERT` dạng pipeline khi nạp hàng 
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // Nạp hàng loạt — mỗi hàng là một mục List<Text>, phân tách bằng tab.
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // Xuất hàng loạt.
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -364,7 +364,7 @@ let conn = pool.acquire().await?;
 
 // Thu nhận kết quả để lỗi truy vấn thông thường không bỏ qua bước giải phóng.
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Cincin 5 (domain). SCRAM-SHA-256 memiliki cakupan regresi di core-tests/database/postgres/auth/scram; rangkaian wire, pool, replikasi, dan migrasi masih belum terverifikasi dalam inventaris, dengan alur kueri/autentikasi teks biasa interpreter divalidasi secara terpisah."
 locale: "id"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/id/docs/stdlib/database-postgres"
 ---
 
@@ -36,7 +36,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -89,7 +89,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 `PgConfig` yang dimiliki mengimplementasikan `Send` dan dapat dipindahkan ke thread yang membuka koneksi.
@@ -147,8 +147,8 @@ mount core.database.postgres.{
 
 // Direkomendasikan — kombinator callback.
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -183,7 +183,7 @@ dua titik masuk:
 
 ```verum
 // Praktis — menggunakan backend_key yang tersimpan di koneksi.
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // Mandiri — untuk pemanggil yang menyimpan tupel di luar PgConnection
 // (reservasi pool, watchdog supervisor, pemutaran ulang log audit).
@@ -206,10 +206,10 @@ tetap terhubung.
 
 ```verum
 // Berlangganan.
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // Terbitkan (meloloskan tanda kutip tunggal pada payload sesuai standar SQL).
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // Kuras semua notifikasi yang tertunda.
 let pending = conn.take_notifications();
@@ -237,13 +237,13 @@ server melewati perjalanan bolak-balik Parse+Bind per baris:
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // Pemasukan massal — satu baris per entri List<Text>, dipisahkan tab.
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // Ekspor massal.
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -488,7 +488,7 @@ let conn = pool.acquire().await?;
 
 // Tangkap hasilnya agar galat kueri biasa tidak melewati pelepasan.
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

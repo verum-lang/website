@@ -154,7 +154,7 @@ public fn migrate(db: &mut DatabaseFull)
     using [MigrationLog]
 {
     with_transaction(db, |c| {
-        c.execute(&"ALTER TABLE ...".into())?;
+        c.execute(&"ALTER TABLE ...")?;
         Result.Ok(())
     })?;
 }

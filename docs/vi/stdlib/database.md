@@ -5,7 +5,7 @@ status: partial
 status_detail: "Vòng 5 (domain). Các mô-đun lỗi/kiểu/di trú dùng chung cùng một số mô-đun giao thức dây và xác thực MySQL/PostgreSQL có độ bao phủ trên trình thông dịch trong core-tests/database; engine SQLite thuần Verum và các đường dẫn đa backend trực tiếp vẫn ở mức một phần hoặc chưa kiểm chứng."
 locale: "vi"
 canonicalId: "stdlib/database"
-canonicalSha256: "748aba804a02e88c"
+canonicalSha256: "8cbfafed220b8b9f"
 slug: "/vi/docs/stdlib/database"
 ---
 
@@ -153,8 +153,8 @@ fn example() -> Result<(), SqliteApiDbError> {
     // DDL (`CREATE TABLE`) yêu cầu `open_admin()` (`ConnectionMode.CmAdmin`).
     let mut db: Database = open_admin()?;
 
-    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
-    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
+    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")?;
+    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')")?;
 
     let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {

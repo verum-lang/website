@@ -3,7 +3,7 @@ title: Shell-Scripting
 description: Produktionsreife Shell-Skripte mit typsicherem Escaping, strukturierter Nebenläufigkeit, typisierten Befehls-DSLs und Verifikation.
 locale: "de"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "e09730620b2aa082"
+canonicalSha256: "d9c8c9af565e2df6"
 slug: "/de/docs/cookbook/shell-scripting"
 ---
 
@@ -63,7 +63,7 @@ verwenden Sie `$unsafe{...}` innerhalb eines `unsafe`-Blocks:
 
 ```verum
 async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
-    let raw_pipeline: Text = "grep error | head -10".into();
+    let raw_pipeline: Text = "grep error | head -10";
     unsafe {
         sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
     }
@@ -156,7 +156,7 @@ async fn ci() using [ShellContext] {
 
 ```verum
 async fn tail_logs() using [ShellContext] {
-    for await line in stream_lines(&"journalctl -u myservice -f".into()) {
+    for await line in stream_lines(&"journalctl -u myservice -f") {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
@@ -168,7 +168,7 @@ expliziter Überlaufrichtlinie:
 
 ```verum
 let mut stream = stream_lines_bounded(
-    &"vmstat 1".into(),
+    &"vmstat 1",
     StreamConfig.lossy(16),
 ).await?;
 stream.for_each(|line| {
@@ -181,7 +181,7 @@ stream.for_each(|line| {
 
 ```verum
 let token = CancellationToken.with_timeout(dur#"30s");
-match sh_with_cancel(&"./long-task.sh".into(), &token, dur#"5s").await {
+match sh_with_cancel(&"./long-task.sh", &token, dur#"5s").await {
     Result.Ok(r)  => print(r.text()),
     Result.Err(ShellError.Cancelled { reason, .. }) => print(f"stopped: {reason}"),
     Result.Err(e) => die(&f"{e}", 1),
@@ -198,7 +198,7 @@ Unix-Shutdown-Konventionen.
 let exec = Executor.new()
     .with_retry(ShellRetryPolicy.simple(5))
     .with_timeout(dur#"30s");
-let result = exec.run_idempotent(&"./flaky-deploy.sh".into(), []).await?;
+let result = exec.run_idempotent(&"./flaky-deploy.sh", []).await?;
 ```
 
 ## Typisierte Befehls-DSLs {#typed-command-dsls}
@@ -210,10 +210,10 @@ Verfeinerungstypen und eine `render()`-Methode.
 ### Git {#git}
 
 ```verum
-let url = GitUrl.parse("https://github.com/user/repo.git".into())?;
+let url = GitUrl.parse("https://github.com/user/repo.git")?;
 git(GitCmd.Clone {
     url, dest: Maybe.Some(PathBuf.from("/tmp/work")),
-    depth: Maybe.Some(1), branch: Maybe.Some(GitBranch.parse("main".into())?),
+    depth: Maybe.Some(1), branch: Maybe.Some(GitBranch.parse("main")?),
     recurse_submodules: false,
 }).await?;
 ```
@@ -221,19 +221,19 @@ git(GitCmd.Clone {
 Ungültige URLs und Refspecs werden bereits bei der Konstruktion abgewiesen:
 
 ```verum
-GitUrl.parse("'; rm -rf /".into())?;     // Err — Verfeinerung verletzt
+GitUrl.parse("'; rm -rf /")?;     // Err — Verfeinerung verletzt
 ```
 
 ### Docker {#docker}
 
 ```verum
-let image = DockerImage.parse("myorg/api:1.2.3".into())?;
+let image = DockerImage.parse("myorg/api:1.2.3")?;
 docker(DockerCmd.Run {
-    image, cmd: ["serve".into()],
-    env: [("PORT".into(), "8080".into())],
+    image, cmd: ["serve"],
+    env: [("PORT", "8080")],
     volumes: [VolumeMount.rw(PathBuf.from("/data"), PathBuf.from("/app/data"))],
     ports: [PortMapping.tcp(8080, 8080)],
-    rm: true, detach: true, name: Maybe.Some("api".into()),
+    rm: true, detach: true, name: Maybe.Some("api"),
 }).await?;
 ```
 
@@ -246,8 +246,8 @@ parametrisiert, der das Ressourcen-Substantiv und die Fähigkeits-Flags
 
 ```verum
 let cmd: KubectlCmd<Pod> = KubectlCmd.Logs {
-    pod: KubeName.parse("api-7d9f-xyz".into())?,
-    namespace: Maybe.Some(KubeNamespace.parse("default".into())?),
+    pod: KubeName.parse("api-7d9f-xyz")?,
+    namespace: Maybe.Some(KubeNamespace.parse("default")?),
     container: Maybe.None, follow: true, tail: Maybe.Some(100), since: Maybe.None,
 };
 kubectl(cmd).await?;
@@ -295,24 +295,24 @@ Manifest-Dateiendung und Timeout.
 ## Interaktive Eingabeaufforderungen {#interactive-prompts}
 
 ```verum
-let name = input_required(&"Project name: ".into());
-let template = select(&"Template:".into(), &[
-    ("CLI App".into(), "cli"),
-    ("Web Service".into(), "web"),
+let name = input_required(&"Project name: ");
+let template = select(&"Template:", &[
+    ("CLI App", "cli"),
+    ("Web Service", "web"),
 ]);
 if !confirm(&f"Create {name} ({template})?") { exit(0); }
-let token = password(&"GitHub token: ".into());
+let token = password(&"GitHub token: ");
 ```
 
 ## Fortschrittsanzeigen {#progress-indicators}
 
 ```verum
 async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
-    let mut progress = Progress.new("Building".into(), 3);
+    let mut progress = Progress.new("Building", 3);
     sh#"cargo build --release".run_check().await?;        progress.advance();
     sh#"docker build -t app:latest .".run_check().await?; progress.advance();
     sh#"docker push app:latest".run_check().await?;       progress.advance();
-    progress.done("✓ released".into());
+    progress.done("✓ released");
     Result.Ok(())
 }
 ```
@@ -406,8 +406,8 @@ Shell-Logik hermetisch zu testen, ohne echte Prozesse zu starten:
 @test
 async fn mock_context_intercepts_commands() {
     let ctx = ShellContext.mock([
-        MockResponse.success("kubectl apply -f deploy.yaml".into(), "created".into()),
-        MockResponse.success("kubectl rollout status".into(), "rolled out".into()),
+        MockResponse.success("kubectl apply -f deploy.yaml", "created"),
+        MockResponse.success("kubectl rollout status", "rolled out"),
     ]);
 
     // 1. Bereichsgebundener Umgebungskontext über RAII-Guard (fängt sh#"..." / sh_check ab):

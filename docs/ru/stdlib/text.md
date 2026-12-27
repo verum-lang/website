@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` — наиболее слабый модуль в дереве: отрицание на целочисленном получателе не диспетчеризуется, из чего следуют остальные сбои ниже по цепочке. Модуль `bigint` завершён."
 locale: "ru"
 canonicalId: "stdlib/text"
-canonicalSha256: "d5aa294fe9d57961"
+canonicalSha256: "1a3f413f49cb0055"
 slug: "/ru/docs/stdlib/text"
 ---
 
@@ -891,7 +891,7 @@ mount core.text.case_fold.{
 // Свёртывание
 let lower: Char = fold_char_ascii('A'.into());          // 'a'
 let lb: Byte    = fold_byte_ascii(0x41 as Byte);        // 0x61
-let ls: Text    = fold_text_ascii(&"Hello".into());     // "hello"
+let ls: Text    = fold_text_ascii(&"Hello");     // "hello"
 
 // Сравнение — не выделяет память; побайтовое, без учёта регистра
 let cmp: Ordering = compare_ascii_nocase(&a, &b);

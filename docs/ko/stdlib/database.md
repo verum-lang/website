@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (도메인). 공통 오류/타입/마이그레이션 및 일부 MySQL/PostgreSQL 와이어·인증 모듈은 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 네이티브 SQLite 엔진과 라이브 다중 백엔드 경로는 부분적이거나 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "748aba804a02e88c"
+canonicalSha256: "8cbfafed220b8b9f"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -125,8 +125,8 @@ fn example() -> Result<(), SqliteApiDbError> {
     // DDL(`CREATE TABLE`)에는 `open_admin()`(`ConnectionMode.CmAdmin`)이 필요합니다.
     let mut db: Database = open_admin()?;
 
-    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
-    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
+    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")?;
+    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')")?;
 
     let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {

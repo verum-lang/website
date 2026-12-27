@@ -32,7 +32,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -85,7 +85,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 An owned `PgConfig` implements `Send` and can move to the thread that opens the connection.
@@ -143,8 +143,8 @@ mount core.database.postgres.{
 
 // Recommended — callback combinator.
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -179,7 +179,7 @@ startup `BackendKeyData` frame and offers two entry points:
 
 ```verum
 // Convenience — uses the connection's stored backend_key.
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // Standalone — for callers that hold the tuple outside a PgConnection
 // (pool reservations, supervisor watchdogs, audit-log replay).
@@ -202,10 +202,10 @@ remain connected.
 
 ```verum
 // Subscribe.
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // Publish (single-quote-escapes the payload per SQL standard).
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // Drain all pending notifications.
 let pending = conn.take_notifications();
@@ -233,13 +233,13 @@ the server skips per-row Parse+Bind round-trips:
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // Bulk ingest — one row per List<Text> entry, tab-separated.
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // Bulk export.
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -486,7 +486,7 @@ let conn = pool.acquire().await?;
 
 // Capture the result so an ordinary query error does not skip release.
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

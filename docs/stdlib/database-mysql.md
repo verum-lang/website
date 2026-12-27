@@ -31,7 +31,7 @@ fn ping_mysql() -> Result<(), DbError> {
         .with_connect_timeout_ms(5000)
         .with_character_set(255);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -74,7 +74,7 @@ let cfg = cfg.with_character_set(255);
 let cfg = MysqlConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 An owned `MysqlConfig` implements `Send` and can move to the thread that opens the connection.

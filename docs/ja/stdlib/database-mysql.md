@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5（domain）。caching_sha2_password とワイヤフレーム／型は core-tests/database/mysql にインタープリタカバレッジがありますが、非同期プール、バイナリ JSON、型付きプリペアド、およびライブネットワーク経路はインベントリにおいて unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "a52471c2138e4013"
+canonicalSha256: "4869f338890d1fc9"
 slug: "/ja/docs/stdlib/database-mysql"
 ---
 
@@ -28,7 +28,7 @@ fn ping_mysql() -> Result<(), DbError> {
         .with_connect_timeout_ms(5000)
         .with_character_set(255);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -71,7 +71,7 @@ let cfg = cfg.with_character_set(255);
 let cfg = MysqlConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 所有された `MysqlConfig` は `Send` を実装しており、接続を開くスレッドへムーブできます。

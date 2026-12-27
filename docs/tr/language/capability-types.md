@@ -4,7 +4,7 @@ title: Yetki Türleri
 description: "`T with [Read, Write, ...]` ile tür güvenli yetki daraltma."
 locale: "tr"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ef6a6d838dcb945"
+canonicalSha256: "4c7abcda4320fb10"
 slug: "/tr/docs/language/capability-types"
 ---
 
@@ -157,7 +157,7 @@ public fn migrate(db: &mut DatabaseFull)
     using [MigrationLog]
 {
     with_transaction(db, |c| {
-        c.execute(&"ALTER TABLE ...".into())?;
+        c.execute(&"ALTER TABLE ...")?;
         Result.Ok(())
     })?;
 }

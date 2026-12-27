@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` é o módulo mais frágil da árvore — a negação em um receptor inteiro não é despachada, e as falhas subsequentes decorrem disso. `bigint` está completo."
 locale: "pt-br"
 canonicalId: "stdlib/text"
-canonicalSha256: "d5aa294fe9d57961"
+canonicalSha256: "1a3f413f49cb0055"
 slug: "/pt-br/docs/stdlib/text"
 ---
 
@@ -902,7 +902,7 @@ mount core.text.case_fold.{
 // Dobramento
 let lower: Char = fold_char_ascii('A'.into());          // 'a'
 let lb: Byte    = fold_byte_ascii(0x41 as Byte);        // 0x61
-let ls: Text    = fold_text_ascii(&"Hello".into());     // "hello"
+let ls: Text    = fold_text_ascii(&"Hello");     // "hello"
 
 // Comparação — não aloca; byte a byte sem distinção de caixa
 let cmp: Ordering = compare_ascii_nocase(&a, &b);

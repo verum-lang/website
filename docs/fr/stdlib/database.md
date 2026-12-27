@@ -5,7 +5,7 @@ status: partial
 status_detail: "Anneau 5 (domaine). Les modules communs d'erreur, de types et de migrations ainsi que certains modules de protocole filaire et d'authentification MySQL/PostgreSQL disposent d'une couverture sous l'interpréteur dans core-tests/database ; le moteur SQLite natif et les chemins multi-backends en direct restent partiels ou non vérifiés."
 locale: "fr"
 canonicalId: "stdlib/database"
-canonicalSha256: "748aba804a02e88c"
+canonicalSha256: "8cbfafed220b8b9f"
 slug: "/fr/docs/stdlib/database"
 ---
 
@@ -155,8 +155,8 @@ fn example() -> Result<(), SqliteApiDbError> {
     // Le DDL (`CREATE TABLE`) requiert `open_admin()` (`ConnectionMode.CmAdmin`).
     let mut db: Database = open_admin()?;
 
-    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
-    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
+    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")?;
+    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')")?;
 
     let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {

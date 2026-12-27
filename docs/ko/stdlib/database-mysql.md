@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5(도메인). caching_sha2_password와 와이어 프레임/타입은 core-tests/database/mysql에서 인터프리터 커버리지를 보유하며, 비동기 풀, 바이너리 JSON, 타입 지정 프리페어드 및 실제 네트워크 경로는 인벤토리에서 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "a52471c2138e4013"
+canonicalSha256: "4869f338890d1fc9"
 slug: "/ko/docs/stdlib/database-mysql"
 ---
 
@@ -34,7 +34,7 @@ fn ping_mysql() -> Result<(), DbError> {
         .with_connect_timeout_ms(5000)
         .with_character_set(255);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -77,7 +77,7 @@ let cfg = cfg.with_character_set(255);
 let cfg = MysqlConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 소유된 `MysqlConfig`는 `Send`를 구현하며 연결을 여는 스레드로 이동할 수 있습니다.

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5（領域層）。SCRAM-SHA-256 在 core-tests/database/postgres/auth/scram 中具備迴歸覆蓋測試；連線、連線池、複寫與遷移套件在清單中仍未驗證，明文直譯器查詢與驗證流程已另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/zh-tw/docs/stdlib/database-postgres"
 ---
 
@@ -28,7 +28,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -72,7 +72,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 擁有所有權的 `PgConfig` 實作了 `Send`，可移動至開啟連線的執行緒中。
@@ -107,8 +107,8 @@ mount core.database.postgres.{
 
 // 建議做法 — 回呼組合子。
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -131,7 +131,7 @@ Postgres 協定 §6.1.7：取消請求必須透過*獨立的* TCP 連線傳送�
 
 ```verum
 // 便利函式 — 使用連線儲存的 backend_key。
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // 獨立函式 — 適用於在 PgConnection 之外持有該元組的呼叫端
 // （連線池保留項目、監督看門狗、稽核記錄重播）。
@@ -147,10 +147,10 @@ cancel_running_query_at(&"localhost", 5432, pid, secret_key, Maybe.None)?;
 
 ```verum
 // 訂閱。
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // 發佈（依 SQL 標準對酬載進行單引號跳脫）。
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // 排空所有待處理的通知。
 let pending = conn.take_notifications();
@@ -174,13 +174,13 @@ let batch = conn.wait_for_notification()?;
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // 批次匯入 — 每個 List<Text> 項目為一列，以 Tab 分隔。
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // 批次匯出。
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -364,7 +364,7 @@ let conn = pool.acquire().await?;
 
 // 擷取結果，確保一般查詢錯誤不會跳過釋放動作。
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

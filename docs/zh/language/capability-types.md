@@ -4,7 +4,7 @@ title: 能力类型
 description: "使用 `T with [Read, Write, ...]` 实现类型安全的能力衰减。"
 locale: "zh"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ef6a6d838dcb945"
+canonicalSha256: "4c7abcda4320fb10"
 slug: "/zh/docs/language/capability-types"
 ---
 
@@ -132,7 +132,7 @@ public fn migrate(db: &mut DatabaseFull)
     using [MigrationLog]
 {
     with_transaction(db, |c| {
-        c.execute(&"ALTER TABLE ...".into())?;
+        c.execute(&"ALTER TABLE ...")?;
         Result.Ok(())
     })?;
 }

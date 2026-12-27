@@ -5,7 +5,7 @@ status: partial
 status_detail: "Katman 5 (alan). caching_sha2_password ve wire frame/types core-tests/database/mysql içinde yorumlayıcı kapsamına sahiptir; asenkron havuz, ikili JSON, türlenmiş hazırlıklı deyimler ve canlı ağ yolları envanterde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "a52471c2138e4013"
+canonicalSha256: "4869f338890d1fc9"
 slug: "/tr/docs/stdlib/database-mysql"
 ---
 
@@ -35,7 +35,7 @@ fn ping_mysql() -> Result<(), DbError> {
         .with_connect_timeout_ms(5000)
         .with_character_set(255);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -78,7 +78,7 @@ let cfg = cfg.with_character_set(255);
 let cfg = MysqlConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 Sahiplenilmiş bir `MysqlConfig`, `Send` protokolünü gerçekleştirir ve bağlantıyı

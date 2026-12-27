@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5（領域層）。caching_sha2_password 與線路訊框／型別在 core-tests/database/mysql 中具有直譯器測試涵蓋率；非同步連線池、二進位 JSON、具型別預備陳述式與即時網路路徑在清單中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "a52471c2138e4013"
+canonicalSha256: "4869f338890d1fc9"
 slug: "/zh-tw/docs/stdlib/database-mysql"
 ---
 
@@ -28,7 +28,7 @@ fn ping_mysql() -> Result<(), DbError> {
         .with_connect_timeout_ms(5000)
         .with_character_set(255);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -71,7 +71,7 @@ let cfg = cfg.with_character_set(255);
 let cfg = MysqlConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 擁有所有權的 `MysqlConfig` 實作了 `Send`，可移動至開啟連線的執行緒中。

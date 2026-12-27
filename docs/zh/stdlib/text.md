@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` 是代码树中最薄弱的模块——整数接收器上的取反（negation）未能分派，其下游的失败均由此引发。`bigint` 已完整实现。"
 locale: "zh"
 canonicalId: "stdlib/text"
-canonicalSha256: "d5aa294fe9d57961"
+canonicalSha256: "1a3f413f49cb0055"
 slug: "/zh/docs/stdlib/text"
 ---
 
@@ -869,7 +869,7 @@ mount core.text.case_fold.{
 // 折叠
 let lower: Char = fold_char_ascii('A'.into());          // 'a'
 let lb: Byte    = fold_byte_ascii(0x41 as Byte);        // 0x61
-let ls: Text    = fold_text_ascii(&"Hello".into());     // "hello"
+let ls: Text    = fold_text_ascii(&"Hello");     // "hello"
 
 // 比较 —— 零分配；按字节不区分大小写
 let cmp: Ordering = compare_ascii_nocase(&a, &b);

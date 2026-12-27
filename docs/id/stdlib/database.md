@@ -5,7 +5,7 @@ status: partial
 status_detail: "Cincin 5 (domain). Modul error/types/migrations umum serta sejumlah modul wire dan autentikasi MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; mesin SQLite natif dan jalur multi-backend langsung masih bersifat parsial atau belum terverifikasi."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "748aba804a02e88c"
+canonicalSha256: "8cbfafed220b8b9f"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -151,8 +151,8 @@ fn example() -> Result<(), SqliteApiDbError> {
     // DDL (`CREATE TABLE`) memerlukan `open_admin()` (`ConnectionMode.CmAdmin`).
     let mut db: Database = open_admin()?;
 
-    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)".into())?;
-    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')".into())?;
+    db.execute(&"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT NOT NULL)")?;
+    db.execute(&"INSERT INTO users (id, name) VALUES (1, 'alice'), (2, 'bob')")?;
 
     let rows = db.query_all(&"SELECT id, name FROM users ORDER BY id")?;
     for row in rows.iter() {

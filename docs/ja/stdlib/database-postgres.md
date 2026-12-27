@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5（domain）。SCRAM-SHA-256 は core-tests/database/postgres/auth/scram でリグレッションカバレッジを持っています。wire、pool、replication、および migration スイートはインベントリ上で未検証のままであり、平文インタプリタでのクエリ／認証フローは別途検証済みです。"
 locale: "ja"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/ja/docs/stdlib/database-postgres"
 ---
 
@@ -28,7 +28,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -72,7 +72,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 所有権を持つ `PgConfig` は `Send` を実装しており、接続を開くスレッドへムーブできます。
@@ -107,8 +107,8 @@ mount core.database.postgres.{
 
 // 推奨 — コールバックコンビネータ。
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -131,7 +131,7 @@ Postgres プロトコル §6.1.7：キャンセルは*別個*の TCP 接続で�
 
 ```verum
 // 簡易版 — 接続に保存された backend_key を使用します。
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // スタンドアロン版 — PgConnection の外でタプルを保持する呼び出し側向け
 // （プール予約、スーパーバイザウォッチドッグ、監査ログリプレイなど）。
@@ -147,10 +147,10 @@ cancel_running_query_at(&"localhost", 5432, pid, secret_key, Maybe.None)?;
 
 ```verum
 // 購読します。
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // 発行します（SQL 標準に従いペイロードをシングルクォートでエスケープします）。
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // 保留中のすべての通知を取り出します。
 let pending = conn.take_notifications();
@@ -174,13 +174,13 @@ let batch = conn.wait_for_notification()?;
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // バルク取り込み — List<Text> の各エントリが 1 行、タブ区切り。
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // バルクエクスポート。
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -364,7 +364,7 @@ let conn = pool.acquire().await?;
 
 // 通常のクエリエラーで解放がスキップされないよう、結果を一旦受け取ります。
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

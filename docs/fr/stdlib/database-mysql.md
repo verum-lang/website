@@ -5,7 +5,7 @@ status: partial
 status_detail: "Anneau 5 (domaine). caching_sha2_password et trames/types réseau disposent d’une couverture dans l’interpréteur via core-tests/database/mysql ; le pool asynchrone, le JSON binaire, les requêtes préparées typées et les chemins réseau en direct restent non vérifiés dans l’inventaire."
 locale: "fr"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "a52471c2138e4013"
+canonicalSha256: "4869f338890d1fc9"
 slug: "/fr/docs/stdlib/database-mysql"
 ---
 
@@ -35,7 +35,7 @@ fn ping_mysql() -> Result<(), DbError> {
         .with_connect_timeout_ms(5000)
         .with_character_set(255);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -78,7 +78,7 @@ let cfg = cfg.with_character_set(255);
 let cfg = MysqlConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 Un `MysqlConfig` détenu en propre implémente `Send` et peut être déplacé vers

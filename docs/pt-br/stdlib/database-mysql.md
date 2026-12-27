@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain). caching_sha2_password e quadros/tipos de rede contam com cobertura no interpretador em core-tests/database/mysql; pool assíncrono, JSON binário, preparadas tipadas e caminhos de rede ao vivo permanecem não verificados no inventário."
 locale: "pt-br"
 canonicalId: "stdlib/database-mysql"
-canonicalSha256: "a52471c2138e4013"
+canonicalSha256: "4869f338890d1fc9"
 slug: "/pt-br/docs/stdlib/database-mysql"
 ---
 
@@ -35,7 +35,7 @@ fn ping_mysql() -> Result<(), DbError> {
         .with_connect_timeout_ms(5000)
         .with_character_set(255);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -78,7 +78,7 @@ let cfg = cfg.with_character_set(255);
 let cfg = MysqlConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 Um `MysqlConfig` com posse implementa `Send` e pode ser movido para a thread que abre a conexão.

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Pierścień 5 (domain). SCRAM-SHA-256 ma pokrycie regresyjne w core-tests/database/postgres/auth/scram; zestawy wire, pool, replication oraz migration pozostają niezweryfikowane w inwentarzu, natomiast nieszyfrowane przepływy zapytań i uwierzytelniania w interpreterze są walidowane osobno."
 locale: "pl"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/pl/docs/stdlib/database-postgres"
 ---
 
@@ -36,7 +36,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -91,7 +91,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 Posiadany `PgConfig` implementuje `Send` i może zostać przeniesiony do wątku, który otwiera połączenie.
@@ -149,8 +149,8 @@ mount core.database.postgres.{
 
 // Zalecane — kombinator z wywołaniem zwrotnym.
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -185,7 +185,7 @@ początkowej ramki `BackendKeyData` i udostępnia dwa punkty wejścia:
 
 ```verum
 // Wygodne — używa zapamiętanego backend_key połączenia.
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // Samodzielne — dla wywołujących trzymających krotkę poza PgConnection
 // (rezerwacje w puli, watchdogi nadzorujące, odtwarzanie dziennika audytu).
@@ -208,10 +208,10 @@ mogła pozostać połączona.
 
 ```verum
 // Subskrypcja.
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // Publikacja (zabezpiecza apostrofy w ładunku zgodnie ze standardem SQL).
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // Pobranie wszystkich oczekujących powiadomień.
 let pending = conn.take_notifications();
@@ -240,13 +240,13 @@ serwer pomija cykle Parse+Bind dla każdego wiersza:
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // Ładowanie zbiorcze — jeden wiersz na wpis List<Text>, rozdzielane tabulatorami.
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // Eksport zbiorczy.
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -494,7 +494,7 @@ let conn = pool.acquire().await?;
 
 // Przechwyć wynik, aby zwykły błąd zapytania nie pominął zwolnienia.
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

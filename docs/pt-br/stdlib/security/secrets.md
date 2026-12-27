@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5.5 (integration-client); o tipo compartilhado AwsCredentials reside em core.security.aws_credentials (Ring 5). core-tests/security/secrets/core_protocol permanece não verificado no inventário, e os clientes Vault/AWS/GCP exigem acesso assíncrono de rede a um endpoint ao vivo ou local."
 locale: "pt-br"
 canonicalId: "stdlib/security/secrets"
-canonicalSha256: "0e7289376060e3f5"
+canonicalSha256: "456927a1fbf8d382"
 slug: "/pt-br/docs/stdlib/security/secrets"
 ---
 
@@ -225,16 +225,16 @@ mount core.security.secrets.core_protocol.{SecretReference};
 
 async fn load_db_password() -> Result<Text, Error> {
     let config = VaultConfig.new(
-        "https://vault.prod.internal:8200".into(),
+        "https://vault.prod.internal:8200",
         VaultAuth.Kubernetes {
-            role: "billing-api".into(),
-            jwt_path: "/var/run/secrets/kubernetes.io/serviceaccount/token".into(),
-            mount_path: "kubernetes".into(),
+            role: "billing-api",
+            jwt_path: "/var/run/secrets/kubernetes.io/serviceaccount/token",
+            mount_path: "kubernetes",
         },
     );
     let client = VaultClient.connect(config).await?;
 
-    let secret = client.kv_read(&"db/prod/password".into(), SecretVersion.Latest).await?;
+    let secret = client.kv_read(&"db/prod/password", SecretVersion.Latest).await?;
     secret.as_text().map_err(|e| e.into())
 }
 ```
@@ -352,7 +352,7 @@ async fn load_prod_credentials() -> Result<Secret, SecretError> {
     ).await?;
 
     client.get_secret_value(
-        &SecretReference.latest("prod/api/oauth".into()),
+        &SecretReference.latest("prod/api/oauth"),
     ).await
 }
 ```
@@ -427,13 +427,13 @@ mount core.security.secrets.core_protocol.{SecretReference};
 
 async fn load_stripe_key() -> Result<Text, SecretError> {
     let client = GcpSecretsClient.connect(
-        "my-project-123".into(),
+        "my-project-123",
         GcpAuth.ApplicationDefault,
     ).await?;
 
     let secret = client.access_secret_version(
         &SecretReference.latest(
-            "projects/my-project-123/secrets/stripe-key".into(),
+            "projects/my-project-123/secrets/stripe-key",
         ),
     ).await?;
     secret.as_text()
@@ -451,7 +451,7 @@ código de conexão (wiring):
 async fn load_database_password<S: SecretStore>(
     store: &S,
 ) -> Result<Text, Error> {
-    let secret = store.get(&SecretReference.latest("db/password".into())).await?;
+    let secret = store.get(&SecretReference.latest("db/password")).await?;
     secret.as_text().map_err(|e| e.into())
 }
 

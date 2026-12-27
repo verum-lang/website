@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` はツリー内で最も脆弱なモジュールです — 整数レシーバに対する負符号（negation）がディスパッチされず、それに起因して下流の失敗が連鎖しています。`bigint` は完全です。"
 locale: "ja"
 canonicalId: "stdlib/text"
-canonicalSha256: "d5aa294fe9d57961"
+canonicalSha256: "1a3f413f49cb0055"
 slug: "/ja/docs/stdlib/text"
 ---
 
@@ -836,7 +836,7 @@ mount core.text.case_fold.{
 // フォールディング
 let lower: Char = fold_char_ascii('A'.into());          // 'a'
 let lb: Byte    = fold_byte_ascii(0x41 as Byte);        // 0x61
-let ls: Text    = fold_text_ascii(&"Hello".into());     // "hello"
+let ls: Text    = fold_text_ascii(&"Hello");     // "hello"
 
 // 比較 — メモリ割り当てなし; バイト単位で大文字・小文字を区別しない
 let cmp: Ordering = compare_ascii_nocase(&a, &b);

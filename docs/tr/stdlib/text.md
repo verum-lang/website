@@ -13,7 +13,7 @@ status_defects:
     summary: "`decimal` ağaçtaki en zayıf modüldür — bir tam sayı alıcısı üzerindeki negasyon dağıtılmaz ve bunun ardından gelen hatalar bundan kaynaklanır. `bigint` tamdır."
 locale: "tr"
 canonicalId: "stdlib/text"
-canonicalSha256: "d5aa294fe9d57961"
+canonicalSha256: "1a3f413f49cb0055"
 slug: "/tr/docs/stdlib/text"
 ---
 
@@ -907,7 +907,7 @@ mount core.text.case_fold.{
 // Katlama
 let lower: Char = fold_char_ascii('A'.into());          // 'a'
 let lb: Byte    = fold_byte_ascii(0x41 as Byte);        // 0x61
-let ls: Text    = fold_text_ascii(&"Hello".into());     // "hello"
+let ls: Text    = fold_text_ascii(&"Hello");     // "hello"
 
 // Karşılaştırma — bellek ayırmaz; bayt bazlı büyük/küçük harfe duyarsız
 let cmp: Ordering = compare_ascii_nocase(&a, &b);

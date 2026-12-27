@@ -4,7 +4,7 @@ title: "Tipe Kapabilitas"
 description: "Atenuasi kapabilitas yang aman terhadap tipe dengan `T with [Read, Write, ...]`."
 locale: "id"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ef6a6d838dcb945"
+canonicalSha256: "4c7abcda4320fb10"
 slug: "/id/docs/language/capability-types"
 ---
 
@@ -158,7 +158,7 @@ public fn migrate(db: &mut DatabaseFull)
     using [MigrationLog]
 {
     with_transaction(db, |c| {
-        c.execute(&"ALTER TABLE ...".into())?;
+        c.execute(&"ALTER TABLE ...")?;
         Result.Ok(())
     })?;
 }

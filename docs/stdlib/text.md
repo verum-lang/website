@@ -897,7 +897,7 @@ mount core.text.case_fold.{
 // Folding
 let lower: Char = fold_char_ascii('A'.into());          // 'a'
 let lb: Byte    = fold_byte_ascii(0x41 as Byte);        // 0x61
-let ls: Text    = fold_text_ascii(&"Hello".into());     // "hello"
+let ls: Text    = fold_text_ascii(&"Hello");     // "hello"
 
 // Comparison — does not allocate; byte-wise case-insensitive
 let cmp: Ordering = compare_ascii_nocase(&a, &b);

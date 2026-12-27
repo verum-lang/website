@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain). SCRAM-SHA-256 cuenta con cobertura de regresión en core-tests/database/postgres/auth/scram; las suites de protocolo de cable, pool, replicación y migración siguen sin verificarse en el inventario, mientras que los flujos de consulta y autenticación en texto plano del intérprete se validan por separado."
 locale: "es"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/es/docs/stdlib/database-postgres"
 ---
 
@@ -36,7 +36,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -90,7 +90,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 Un `PgConfig` en propiedad implementa `Send` y puede moverse al hilo que abre la conexión.
@@ -153,8 +153,8 @@ mount core.database.postgres.{
 
 // Recomendado: combinador con callback.
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -189,7 +189,7 @@ de entrada:
 
 ```verum
 // Conveniencia: usa el backend_key almacenado en la conexión.
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // Independiente: para llamadores que conservan la tupla fuera de PgConnection
 // (reservas de pool, perros guardianes de supervisión, reproducción de registros de auditoría).
@@ -212,10 +212,10 @@ permanecer conectada.
 
 ```verum
 // Suscribirse.
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // Publicar (escapa comillas simples en la carga útil conforme al estándar SQL).
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // Vaciar todas las notificaciones pendientes.
 let pending = conn.take_notifications();
@@ -243,13 +243,13 @@ masivas, porque el servidor omite los viajes de ida y vuelta Parse+Bind por fila
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // Ingesta masiva: una fila por cada entrada List<Text>, separada por tabuladores.
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // Exportación masiva.
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -555,7 +555,7 @@ let conn = pool.acquire().await?;
 
 // Capture el resultado para que un error ordinario de consulta no omita release.
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

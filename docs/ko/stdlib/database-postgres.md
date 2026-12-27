@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain). SCRAM-SHA-256은 core-tests/database/postgres/auth/scram에서 회귀 테스트로 다루어집니다. 와이어, 풀, 복제 및 마이그레이션 스위트는 적합성 인벤토리에서 미검증 상태이며, 평문 인터프리터 쿼리/인증 흐름은 별도로 검증되었습니다."
 locale: "ko"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/ko/docs/stdlib/database-postgres"
 ---
 
@@ -34,7 +34,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -86,7 +86,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 소유된 `PgConfig`는 `Send`를 구현하며 연결을 여는 스레드로 이동할 수 있습니다.
@@ -146,8 +146,8 @@ mount core.database.postgres.{
 
 // 권장 방식 — 콜백 콤비네이터.
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -180,7 +180,7 @@ Postgres 프로토콜 §6.1.7: 취소 요청은 반드시 *별도의* TCP 연결
 
 ```verum
 // 편의 메서드 — 연결에 저장된 backend_key를 사용합니다.
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // 독립 실행형 — PgConnection 외부에서 튜플을 보유한 호출자용
 // (풀 예약, 슈퍼바이저 워치독, 감사 로그 리플레이 등).
@@ -202,10 +202,10 @@ cancel_running_query_at(&"localhost", 5432, pid, secret_key, Maybe.None)?;
 
 ```verum
 // 구독.
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // 게시 (SQL 표준에 따라 페이로드의 작은따옴표를 이스케이프합니다).
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // 대기 중인 모든 알림 비우기.
 let pending = conn.take_notifications();
@@ -232,13 +232,13 @@ let batch = conn.wait_for_notification()?;
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // 대량 수집 — List<Text> 항목당 한 행, 탭으로 구분됨.
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // 대량 내보내기.
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -497,7 +497,7 @@ let conn = pool.acquire().await?;
 
 // 일반 쿼리 오류로 인해 해제가 건너뛰어지지 않도록 결과를 먼저 포착합니다.
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

@@ -5,7 +5,7 @@ status: partial
 status_detail: "Anneau 5 (domaine). SCRAM-SHA-256 dispose d'une couverture de régression dans core-tests/database/postgres/auth/scram ; les suites filaire, pool, réplication et migration restent non vérifiées dans l'inventaire, tandis que les flux de requêtes et d'authentification en clair sous l'interpréteur sont validés séparément."
 locale: "fr"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/fr/docs/stdlib/database-postgres"
 ---
 
@@ -36,7 +36,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -92,7 +92,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 Un `PgConfig` possédé implémente `Send` et peut être déplacé vers le thread qui ouvre la connexion.
@@ -162,8 +162,8 @@ mount core.database.postgres.{
 
 // Recommandé — combinateur à rappel.
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -199,7 +199,7 @@ Le pilote capture `(process_id, secret_key)` depuis la trame de démarrage
 
 ```verum
 // Pratique — utilise le backend_key stocké sur la connexion.
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // Autonome — pour les appelants qui détiennent le tuple hors d'une PgConnection
 // (réservations de pool, chiens de garde superviseurs, rejeu de journaux d'audit).
@@ -223,10 +223,10 @@ le socket d'annulation afin que la session primaire puisse rester connectée.
 
 ```verum
 // S'abonner.
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // Publier (échappe les apostrophes simples de la charge utile selon le standard SQL).
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // Vider toutes les notifications en attente.
 let pending = conn.take_notifications();
@@ -255,13 +255,13 @@ masse, car le serveur évite les allers-retours Parse+Bind par ligne :
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // Ingestion en masse — une ligne par entrée List<Text>, séparée par des tabulations.
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // Exportation en masse.
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -594,7 +594,7 @@ let conn = pool.acquire().await?;
 
 // Capturez le résultat afin qu'une erreur de requête ordinaire n'omette pas la libération.
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

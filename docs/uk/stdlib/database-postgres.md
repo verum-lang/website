@@ -5,7 +5,7 @@ status: partial
 status_detail: "Кільце 5 (domain). SCRAM-SHA-256 має регресійне покриття в core-tests/database/postgres/auth/scram; набори wire, pool, replication та migration залишаються неперевіреними в інвентарі, а потоки запитів і автентифікації відкритим текстом в інтерпретаторі перевірено окремо."
 locale: "uk"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/uk/docs/stdlib/database-postgres"
 ---
 
@@ -36,7 +36,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -91,7 +91,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 Власний `PgConfig` реалізує `Send` і може бути переміщений у потік, що відкриває з'єднання.
@@ -151,8 +151,8 @@ mount core.database.postgres.{
 
 // Рекомендовано — комбінатор зі зворотним викликом.
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -187,7 +187,7 @@ TCP-з'єднання (початковий сокет зайнятий акти
 
 ```verum
 // Зручний спосіб — використовує збережений backend_key з'єднання.
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // Автономний спосіб — для викликувачів, що зберігають кортеж поза PgConnection
 // (резервування в пулі, сторожові таймери супервізора, відтворення журналу аудиту).
@@ -210,10 +210,10 @@ cancel_running_query_at(&"localhost", 5432, pid, secret_key, Maybe.None)?;
 
 ```verum
 // Підписка.
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // Публікація (екранує одинарні лапки в навантаженні за стандартом SQL).
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // Отримати всі очікувані сповіщення.
 let pending = conn.take_notifications();
@@ -241,13 +241,13 @@ let batch = conn.wait_for_notification()?;
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // Масове завантаження — один рядок на елемент List<Text>, розділений табуляцією.
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // Масовий експорт.
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -497,7 +497,7 @@ let conn = pool.acquire().await?;
 
 // Збережіть результат, щоб звичайна помилка запиту не пропустила звільнення.
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

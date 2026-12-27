@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5（domain）。SCRAM-SHA-256 在 core-tests/database/postgres/auth/scram 中具有回归覆盖；线协议、连接池、复制与迁移套件在清单中尚未验证，明文解释器查询与认证流程已单独验证。"
 locale: "zh"
 canonicalId: "stdlib/database-postgres"
-canonicalSha256: "325ac90b04b8faae"
+canonicalSha256: "1565ceffe6cc0701"
 slug: "/zh/docs/stdlib/database-postgres"
 ---
 
@@ -28,7 +28,7 @@ fn ping_postgres() -> Result<(), DbError> {
         .with_application_name("verum-app")
         .with_connect_timeout_ms(5000);
     let mut conn = connect(&cfg)?;
-    let _ = conn.simple_query(&"SELECT 1".into())?;
+    let _ = conn.simple_query(&"SELECT 1")?;
     Result.Ok(())
 }
 ```
@@ -72,7 +72,7 @@ let cfg = PgConfig.new("localhost", 5432, "alice", "secret", "prod")
 let cfg = PgConfig.local_dev();
 
 let mut conn = connect(&cfg)?;
-let result = conn.simple_query(&"SELECT 1".into())?;
+let result = conn.simple_query(&"SELECT 1")?;
 ```
 
 拥有所有权的 `PgConfig` 实现了 `Send`，可以移动到用于建立连接的线程中。
@@ -107,8 +107,8 @@ mount core.database.postgres.{
 
 // 推荐 —— 回调组合子。
 with_transaction(&mut conn, |c| {
-    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)".into())?;
-    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1".into())?;
+    c.execute(&"INSERT INTO orders (id, total) VALUES (1, 100)")?;
+    c.execute(&"UPDATE accounts SET balance = balance - 100 WHERE id = 1")?;
     Result.Ok(())
 })?;
 ```
@@ -131,7 +131,7 @@ Postgres 协议 §6.1.7：取消请求必须通过*独立的* TCP 连接发送�
 
 ```verum
 // 便捷形式 —— 使用连接中保存的 backend_key。
-conn.cancel_running_query(&"localhost".into(), 5432)?;
+conn.cancel_running_query(&"localhost", 5432)?;
 
 // 独立形式 —— 适用于在 PgConnection 之外持有该元组的调用方
 // （连接池预留、监管看门狗、审计日志回放）。
@@ -147,10 +147,10 @@ cancel_running_query_at(&"localhost", 5432, pid, secret_key, Maybe.None)?;
 
 ```verum
 // 订阅。
-conn.listen(&"orders_channel".into())?;
+conn.listen(&"orders_channel")?;
 
 // 发布（按 SQL 标准对载荷进行单引号转义）。
-conn.notify(&"orders_channel".into(), &"order_id=42".into())?;
+conn.notify(&"orders_channel", &"order_id=42")?;
 
 // 排空所有待处理通知。
 let pending = conn.take_notifications();
@@ -174,13 +174,13 @@ let batch = conn.wait_for_notification()?;
 mount core.database.postgres.copy.{copy_in, copy_out};
 
 // 批量导入 —— 每个 List<Text> 条目代表一行，以制表符分隔。
-let n_rows = copy_in(&"events".into())
-    .with_columns(["ts".into(), "user_id".into(), "kind".into()])
+let n_rows = copy_in(&"events")
+    .with_columns(["ts", "user_id", "kind"])
     .run(&mut conn, &rows)?;
 
 // 批量导出。
-let chunks = copy_out(&"users".into())
-    .with_columns(["id".into(), "email".into()])
+let chunks = copy_out(&"users")
+    .with_columns(["id", "email"])
     .run(&mut conn)?;
 ```
 
@@ -364,7 +364,7 @@ let conn = pool.acquire().await?;
 
 // 捕获结果，以免普通的查询错误跳过释放步骤。
 let query_result = conn.query(
-    &"SELECT * FROM users WHERE active = $1".into(),
+    &"SELECT * FROM users WHERE active = $1",
     [Maybe.Some(TvBool(true))],
 ).await;
 conn.release().await;

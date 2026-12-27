@@ -4,7 +4,7 @@ title: Kiểu quyền năng
 description: "Thu hẹp quyền năng an toàn kiểu với `T with [Read, Write, ...]`."
 locale: "vi"
 canonicalId: "language/capability-types"
-canonicalSha256: "2ef6a6d838dcb945"
+canonicalSha256: "4c7abcda4320fb10"
 slug: "/vi/docs/language/capability-types"
 ---
 
@@ -132,7 +132,7 @@ public fn migrate(db: &mut DatabaseFull)
     using [MigrationLog]
 {
     with_transaction(db, |c| {
-        c.execute(&"ALTER TABLE ...".into())?;
+        c.execute(&"ALTER TABLE ...")?;
         Result.Ok(())
     })?;
 }
