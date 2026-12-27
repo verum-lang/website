@@ -8,6 +8,17 @@ description: Walk a plain function up the verification ladder.
 Existing code already gets `@verify(static)` — dataflow + CBGR +
 basic refinements. Here's how to graduate one function up to SMT.
 
+## Verification levels and loop clauses {#verification-levels-summary}
+
+| Annotation / clause | What it checks | Typical cost | When to reach for it |
+|---|---|---|---|
+| `@verify(runtime)` | Emits runtime assertions only (no SMT call) | 0 ms compile | Early prototyping and dynamic boundaries |
+| `@verify(static)` | Dataflow, CBGR, and structural type checks | &lt; 1 ms | Everyday functions (default fast path) |
+| `@verify(fast)` | Capability-routed SMT with short timeout (unknowns do not block) | ~1–10 ms | Fast iterative editing with feedback |
+| `@verify(formal)` | Full SMT proof of `requires`, `ensures`, and refinements | ~5–100 ms | Production invariants and business logic |
+| `@verify(thorough)` / `reliable` / `certified` | Portfolio race, cross-solver agreement, and kernel-checked certificates | 50 ms – seconds | Security-critical parsers, crypto, and allocators |
+| `invariant <pred>` / `decreases <expr>` | Loop inductive invariant + strict termination measure | Proven alongside `@verify(formal)`+ | Every loop inside a formally verified function |
+
 ### Starting point
 
 ```verum

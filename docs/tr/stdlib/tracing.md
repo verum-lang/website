@@ -5,7 +5,7 @@ status: partial
 status_detail: "Tanımlayıcılar, öznitelikler, bağlam, kaynak, span, örnekleyici, dışa aktarıcı, işlemci ve uçtan uca teslimat iş hattı için yorumlayıcı uyumluluk paketleri geçmektedir. Özel protokol nesnesi aşamaları, toplu iş çalışanı çalışma zamanı yolları ve tam yerel AOT eşdeğerliği kısmi kalır."
 locale: "tr"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/tr/docs/stdlib/tracing"
 ---
 
@@ -92,6 +92,15 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 Başlangıçta bir kez sağlayıcı kurun ve bileşen başına bir kez izleyici çözümleyin:
 
 - Yerine yenisini kurmak önceki sağlayıcıyı ve önceden verilmiş tüm izleyicileri kullanılabilir bırakır; arabelleğe alınmış span'ler tutuyorsa önce önceki sağlayıcı üzerinde `shutdown(timeout)` çağırın.
+
+### Dışa aktarıcı seçme {#choosing-an-exporter}
+
+| Dışa aktarıcı | Tutamaç kurucusu | En uygun kullanım |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | En düşük ek yükle üretim kıyaslamaları veya devre dışı bırakılmış telemetri |
+| `StdoutExporter` | `ExporterHandle.stdout()` | Yerel CLI geliştirme ve kapsayıcı günlük toplayıcıları |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Dışa aktarılan kesin `SpanData` değerlerini doğrulayan birim ve entegrasyon testleri |
+| `FileExporter` | `ExporterHandle.file(exporter)` | Yerel JSONL/günlük dosyalarına çevrimdışı iz yakalama |
 - Herhangi bir sağlayıcı kurulmadan önce `global_tracer_provider()` yeni bir etkisiz (no-op) sağlayıcı döndürür. Sıfır işlemcili bir sağlayıcı, geçerli üst bağlamları yine de yayan `NoopTracer` tutamaçları oluşturur.
 - `ProcessorHandle.batch(...)` ve `ProcessorHandle.batch_with(...)`, `spawn_detached` ile bir arka plan çalışanı başlatır ve bu nedenle etkin bir asenkron çalışma zamanı gerektirir. `ProcessorHandle.simple(...)` eşzamanlıdır.
 

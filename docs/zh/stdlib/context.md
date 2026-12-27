@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试覆盖 core.context.{scope,error,provider,standard,mod}（部分 provider 与 mod 用例已通过双层验证）；层组合由编译器降级并在语言一致性套件中测试。"
 locale: "zh"
 canonicalId: "stdlib/context"
-canonicalSha256: "ce7791c09da360f9"
+canonicalSha256: "7dcb4bb19e90cc46"
 slug: "/zh/docs/stdlib/context"
 ---
 
@@ -59,6 +59,12 @@ fn main() {
 |---|---|---|---|
 | **静态**（`@injectable` / `inject`） | 编译期 | 0 ns | 单例、已知后端 |
 | **动态**（`context Name` / `provide` / `using`） | 任务局部槽位（task-local slots） | ~2–30 ns | 请求作用域、晚绑定、测试替身 |
+
+### 选择静态还是动态依赖注入 {#choosing-di-mode}
+
+- 每当测试需要替换成假实现/Mock、状态作用域绑定于单个请求/任务，或库代码应与具体实现保持解耦时，请选择**动态 `context` + `using [...]` + `provide`**。
+- 对于进程级单例（连接池、配置快照、指标注册表），当编译期解析和 0 ns 开销比按请求替换更重要时，请选择**静态 `@injectable` + `inject`**。
+- 关于 `using [...]` 底层线程局部/任务槽位机制的详情，请参阅 [`core.runtime.ctx_bridge`](./runtime.md)。
 
 ### 静态 — `@injectable` / `inject` {#static-injectable-inject}
 

@@ -26,6 +26,14 @@ description: Three reference tiers, one decision.
 `&T`. At **1.2–1.7 ns** (well within the 15 ns target), the check is
 invisible in almost all code.
 
+## Three-tier comparison {#three-tier-comparison}
+
+| Tier | Syntax | Per-deref cost | Safety authority | Typical triggers / use cases |
+|---|---|---|---|---|
+| **Tier 0** | `&T` / `&mut T` | ~1.2–1.7 ns (target &lt; 15 ns) | Runtime CBGR generation + epoch check | Default for 90%+ of code; references stored in collections, returned, or crossing opaque boundaries |
+| **Tier 1** | `&checked T` / `&checked mut T` | 0 ns | Compile-time escape analysis | Hot inner loops and numeric kernels where you want a compile error if a borrow accidentally escapes |
+| **Tier 2** | `&unsafe T` / `&unsafe mut T` | 0 ns | Caller-documented `// SAFETY:` proof | FFI boundaries, custom allocators in `core.mem`, and verified lock-free data structures |
+
 ---
 
 ## Default case

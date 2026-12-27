@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll による非同期 I/O ポーリングはプラットフォーム間で引き続き部分的"
 locale: "ja"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/ja/docs/stdlib/io"
 ---
 
@@ -66,6 +66,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## よくある I/O レシピ {#common-io-recipes}
+
+| 作業内容 | API | モジュール |
+|---|---|---|
+| ファイル全体を読み書きする | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| 繰り返される小さな読み書きをバッファリングする | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| シーク可能なインメモリバイトバッファ | `BufferCursor<T>`（エイリアス `Cursor<T>`） | `core.io.buffer` |
+| ファイルシステムパスの構築と検査 | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| ディレクトリの走査とメタデータの検査 | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| 子プロセスを起動する | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| ノンブロッキング非同期ストリーム I/O | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## サブモジュールのステータス {#submodule-status}
 

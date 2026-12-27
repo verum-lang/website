@@ -3,7 +3,7 @@ title: Shell-Scripting
 description: Produktionsreife Shell-Skripte mit typsicherem Escaping, strukturierter Nebenläufigkeit, typisierten Befehls-DSLs und Verifikation.
 locale: "de"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/de/docs/cookbook/shell-scripting"
 ---
 
@@ -28,6 +28,16 @@ Konfigurationshelfer in den Gültigkeitsbereich.
 
 Die vollständige API-Referenz finden Sie unter
 [stdlib → shell](../stdlib/shell.md).
+
+## Die passende Shell-Ausführungs-API wählen {#choosing-a-shell-api}
+
+| Anwendungsfall | API | Auto-Escaping? | Hinweise |
+|---|---|---|---|
+| Schneller Befehl mit interpolierten Variablen | `sh#"cmd ${arg}".run_check().await?` | Ja (`ShellEscape`) | Standardwahl; schlägt bei Exit-Code ungleich null fehl |
+| Exit-Code prüfen, ohne bei ungleich null abzubrechen | `sh#"cmd ${arg}".run().await?` | Ja (`ShellEscape`) | Liefert `CommandOutput` mit `status`, `text()`, `stderr_text()` |
+| Große Stdout-Ausgabe zeilenweise streamen | `stream_lines(cmd)` | Ja | Konstanter Speicherbedarf für Log-Tailing oder große Pipes |
+| Programmatische Argumente, Env-Variablen, Timeouts, Retries | `Executor` / `Pipeline` | Ja (`argv`-Liste) | Ideal für wiederverwendbare Bibliotheken und strukturierte Pipelines |
+| Typisierte Unterbefehls-Builder | `core.shell.dsl.{git, docker, kubectl}` | Ja | Typisierte Flags und strukturierte Ausgaben für gängige CLI-Tools |
 
 ## Tagged-Literal-Dispatch mit Auto-Escape {#tagged-literal-dispatch-with-auto-escape}
 

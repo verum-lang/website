@@ -3,7 +3,7 @@ title: Ragionamento OWL 2 — classificazione, coerenza, sussunzione
 description: Una piccola ontologia in stile Pizza in Verum. Classificare la gerarchia, verificare la coerenza, interrogare la sussunzione — tutto dalla stessa sorgente riverificata dal kernel fidato.
 locale: "it"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/it/docs/cookbook/owl2-reasoning"
 ---
 
@@ -20,6 +20,16 @@ Per il framework sottostante consulta
 **[Verifica → Integrazione OWL 2](/it/docs/verification/owl2)**;
 per la famiglia completa degli attributi consulta
 **[stdlib → interoperabilità tra teorie](/it/docs/stdlib/theory-interop)**.
+
+## Riepilogo degli attributi OWL 2 {#owl2-attribute-summary}
+
+| Attributo | Target | Significato |
+|---|---|---|
+| `@owl2_class` | Dichiarazione `type` | Dichiara una classe nominata OWL 2 nell'ontologia |
+| `@owl2_subclass_of(Parent)` | Dichiarazione `type` | Afferma la sussunzione di classe (`SubClassOf(Child, Parent)`) |
+| `@owl2_disjoint_with([Other, ...])` | Dichiarazione `type` | Afferma la disgiunzione reciproca (`DisjointClasses`) |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | Dichiarazione `fn` | Dichiara una proprietà oggetto/dati con dominio, codominio e caratteristiche algebriche (`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …) |
+| `@owl2_has_key([...])` | Dichiarazione `type` | Dichiara un assioma chiave OWL 2 che identifica le istanze mediante i valori delle proprietà |
 
 ## 1. L'ontologia {#1-the-ontology}
 

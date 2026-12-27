@@ -3,7 +3,7 @@ title: "何时使用 &checked T、&T 与 &unsafe T"
 description: 三层引用，一套决策流程。
 locale: "zh"
 canonicalId: "cookbook/references"
-canonicalSha256: "30efc9124dea6071"
+canonicalSha256: "409301005e4a7641"
 slug: "/zh/docs/cookbook/references"
 ---
 
@@ -25,6 +25,14 @@ slug: "/zh/docs/cookbook/references"
 ### 3. 其他情况 {#3-otherwise}
 
 使用 `&T`。以 **1.2–1.7 ns** 的开销（远低于 15 ns 的目标）而言，这种检查在几乎所有代码中都微不足道。
+
+## 三层引用对比 {#three-tier-comparison}
+
+| 层级 | 语法 | 每次解引用开销 | 安全保证来源 | 典型触发场景 / 用例 |
+|---|---|---|---|---|
+| **Tier 0** | `&T` / `&mut T` | ~1.2–1.7 ns（目标 &lt; 15 ns） | 运行时 CBGR 代际 + 纪元检查 | 90% 以上代码的默认选择；存入集合、作为返回值或跨越不透明边界的引用 |
+| **Tier 1** | `&checked T` / `&checked mut T` | 0 ns | 编译期逃逸分析 | 热点内层循环与数值计算内核，希望在借用意外逃逸时直接触发编译错误 |
+| **Tier 2** | `&unsafe T` / `&unsafe mut T` | 0 ns | 调用方标注的 `// SAFETY:` 证明 | FFI 边界、`core.mem` 中的自定义分配器以及经验证的无锁数据结构 |
 
 ---
 

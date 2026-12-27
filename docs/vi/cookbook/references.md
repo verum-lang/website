@@ -3,7 +3,7 @@ title: "Khi nào nên dùng &checked T so với &T so với &unsafe T"
 description: "Ba tầng tham chiếu, một quyết định."
 locale: "vi"
 canonicalId: "cookbook/references"
-canonicalSha256: "30efc9124dea6071"
+canonicalSha256: "409301005e4a7641"
 slug: "/vi/docs/cookbook/references"
 ---
 
@@ -29,6 +29,14 @@ slug: "/vi/docs/cookbook/references"
 
 `&T`. Ở mức **1.2–1.7 ns** (nằm gọn trong mục tiêu 15 ns), bước kiểm tra này
 hầu như vô hình trong gần như toàn bộ mã nguồn.
+
+## So sánh ba tầng tham chiếu {#three-tier-comparison}
+
+| Tầng | Cú pháp | Chi phí mỗi lần giải tham chiếu | Căn cứ đảm bảo an toàn | Tình huống kích hoạt / trường hợp sử dụng điển hình |
+|---|---|---|---|---|
+| **Tầng 0** | `&T` / `&mut T` | ~1.2–1.7 ns (mục tiêu &lt; 15 ns) | Kiểm tra thế hệ + kỷ nguyên CBGR tại thời điểm chạy | Mặc định cho hơn 90% mã nguồn; tham chiếu lưu trong bộ sưu tập, trả về từ hàm hoặc đi qua ranh giới mờ |
+| **Tầng 1** | `&checked T` / `&checked mut T` | 0 ns | Phân tích thoát tại thời điểm biên dịch | Vòng lặp nóng bên trong và nhân tính toán số học nơi bạn muốn báo lỗi biên dịch nếu lượt mượn vô tình thoát phạm vi |
+| **Tầng 2** | `&unsafe T` / `&unsafe mut T` | 0 ns | Chứng minh `// SAFETY:` do bên gọi ghi chú | Ranh giới FFI, bộ cấp phát tùy chỉnh trong `core.mem` và các cấu trúc dữ liệu không khóa đã được kiểm chứng |
 
 ---
 

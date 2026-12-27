@@ -3,7 +3,7 @@ title: "Ajouter @verify(formal) à une fonction existante"
 description: "Faire monter une fonction ordinaire le long de l'échelle de vérification."
 locale: "fr"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/fr/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,17 @@ slug: "/fr/docs/cookbook/adding-verification"
 
 Le code existant bénéficie déjà de `@verify(static)` — analyse de flux de données + CBGR +
 types de raffinement de base. Voici comment faire passer une fonction au niveau SMT.
+
+## Niveaux de vérification et clauses de boucle {#verification-levels-summary}
+
+| Annotation / clause | Ce qu’elle vérifie | Coût typique | Quand l’utiliser |
+|---|---|---|---|
+| `@verify(runtime)` | Émet uniquement des assertions à l’exécution (aucun appel SMT) | 0 ms à la compilation | Prototypage initial et frontières dynamiques |
+| `@verify(static)` | Flux de données, CBGR et vérifications structurelles de types | &lt; 1 ms | Fonctions courantes (chemin rapide par défaut) |
+| `@verify(fast)` | SMT routé par capacités avec délai court (les inconnus ne bloquent pas) | ~1–10 ms | Édition itérative rapide avec retour d’information |
+| `@verify(formal)` | Preuve SMT complète de `requires`, `ensures` et des raffinements | ~5–100 ms | Invariants de production et logique métier |
+| `@verify(thorough)` / `reliable` / `certified` | Compétition de portefeuille, accord inter-solveurs et certificats vérifiés par le noyau | 50 ms – quelques secondes | Parseurs critiques pour la sécurité, cryptographie et allocateurs |
+| `invariant <pred>` / `decreases <expr>` | Invariant inductif de boucle + mesure de terminaison stricte | Prouvé conjointement avec `@verify(formal)`+ | Chaque boucle à l’intérieur d’une fonction vérifiée formellement |
 
 ### Point de départ {#starting-point}
 

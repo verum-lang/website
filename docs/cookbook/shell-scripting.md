@@ -24,6 +24,16 @@ refinement-typed config helpers into scope.
 For the full API reference see
 [stdlib → shell](../stdlib/shell.md).
 
+## Choosing a shell-execution API {#choosing-a-shell-api}
+
+| Need | API | Auto-escaped? | Notes |
+|---|---|---|---|
+| Quick command with interpolated variables | `sh#"cmd ${arg}".run_check().await?` | Yes (`ShellEscape`) | Default choice; fails on non-zero exit |
+| Inspect exit code without failing on non-zero | `sh#"cmd ${arg}".run().await?` | Yes (`ShellEscape`) | Returns `CommandOutput` with `status`, `text()`, `stderr_text()` |
+| Stream large stdout line by line | `stream_lines(cmd)` | Yes | Constant memory for log tailing or large pipes |
+| Programmatic args, env vars, timeouts, retries | `Executor` / `Pipeline` | Yes (argv list) | Best for reusable libraries and structured pipelines |
+| Typed subcommand builders | `core.shell.dsl.{git, docker, kubectl}` | Yes | Typed flags and structured outputs for common CLI tools |
+
 ## Tagged-literal dispatch with auto-escape
 
 The fundamental primitive is the `sh#"..."` tagged literal. Every `${expr}`

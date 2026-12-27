@@ -4,7 +4,7 @@ title: Sintaxe
 description: A superfície léxica e sintática completa de Verum.
 locale: "pt-br"
 canonicalId: "language/syntax"
-canonicalSha256: "df27f9ddb35f0ae8"
+canonicalSha256: "4a486258e0f74b73"
 slug: "/pt-br/docs/language/syntax"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     print(f"norm^2 = {norm_sq(&origin)}");
 }
 ```
+
+## Tabela de referência rápida de sintaxe {#syntax-quick-reference}
+
+| Construção | Sintaxe Verum | Observação |
+|---|---|---|
+| Registro (struct) | `type Point is { x: Float, y: Float };` | Ponto e vírgula encerra declarações `type` |
+| Tipo soma (enum) | `type Result<T, E> is Ok(T) \| Err(E);` | Qualificado com `.` (`Result.Ok(v)`) |
+| Protocolo (trait) | `type Show is protocol { fn show(&self) -> Text; };` | Implementado via `implement Show for T { ... }` |
+| Newtype e refinamento | `type Port is Int { 1 <= self && self <= 65535 };` | Verificado estaticamente ou via SMT |
+| Importação | `mount core.collections.{List, Map};` | Pontos em todo lugar — nunca `::` |
+| String de formato | `f"x={x}, y={y:.2}"` | Sem macro `format!` |
+| Embutidas e macros | `print("hi")`, `assert(ok)`, `@derive(Clone)` | `@` para tempo de compilação; nunca `!` |
+| Teste de padrão | `val is Maybe.Some(x)` | Substitui `matches!` |
 
 ## Estrutura léxica {#lexical-structure}
 

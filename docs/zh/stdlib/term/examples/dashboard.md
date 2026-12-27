@@ -4,7 +4,7 @@ title: "仪表盘"
 description: "包含图表、异步订阅流和分割窗格的实时指标仪表盘。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/zh/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "使用 core.term 布局、组件与订阅的分步示例；core-tests/term/app/command 为 stable，而 Layer 5 组件与 Layer 6 订阅/事件循环测试套件在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -120,6 +120,9 @@ implement Model for Dashboard {
         // `TermSplit` 为纯组件配置，比例保存在 `SplitState` 中。
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // 将可交互的窗格分隔线直接绘制到帧缓冲区中。
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // 侧边栏 —— 在带边框的面板中显示进程列表
         let mut rows: List<Line> = List.new();

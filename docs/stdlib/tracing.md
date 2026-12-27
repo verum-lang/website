@@ -88,6 +88,15 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 Install a provider once at startup and resolve a tracer once per component:
 
 - Installing a replacement leaves the previous provider and any tracers already handed out usable; call `shutdown(timeout)` on the previous provider first if it holds buffered spans.
+
+### Choosing an exporter {#choosing-an-exporter}
+
+| Exporter | Handle constructor | Best for |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | Production benchmarks or disabled telemetry with minimal overhead |
+| `StdoutExporter` | `ExporterHandle.stdout()` | Local CLI development and container log collectors |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Unit and integration tests asserting exact exported `SpanData` |
+| `FileExporter` | `ExporterHandle.file(exporter)` | Offline trace capture to local JSONL/log files |
 - Before any provider is installed, `global_tracer_provider()` returns a fresh no-op provider. A provider with zero processors creates `NoopTracer` handles that still propagate valid parent contexts.
 - `ProcessorHandle.batch(...)` and `ProcessorHandle.batch_with(...)` spawn a background worker with `spawn_detached` and therefore require an active async runtime. `ProcessorHandle.simple(...)` is synchronous.
 

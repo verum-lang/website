@@ -4,7 +4,7 @@ title: 빌드 시스템
 description: "Verum 문서: 빌드 시스템."
 locale: "ko"
 canonicalId: "tooling/build-system"
-canonicalSha256: "fe8f6b13aefdc589"
+canonicalSha256: "8d34d96ad81ea800"
 slug: "/ko/docs/tooling/build-system"
 ---
 
@@ -20,6 +20,16 @@ slug: "/ko/docs/tooling/build-system"
 - **`dev`** (기본값) — 빠른 컴파일, 디버그 정보, CBGR(권한 기반 세대 참조) 활성화, `@verify(runtime)`.
 - **`release`** — LLVM `-O3`, LTO, 공격적인 CBGR 승격(`cbgr_checks = "optimized"`).
 - **`bench`** — 프로파일링을 위해 디버그 심볼을 유지하는 릴리스 최적화.
+
+### 프로파일 비교 {#profile-comparison}
+
+| 프로파일 | 호출 명령 | 최적화 | 디버그 정보 | CBGR 및 검증 기본값 |
+|---|---|---|---|---|
+| `dev` | `verum build` | 빠른 컴파일 (`opt_level = 0`) | 활성화 | 전체 CBGR 검사, `@verify(runtime)` |
+| `release` | `verum build --release` | `-O3` + LTO | 비활성화 | 이스케이프 승격된 CBGR (`optimized`) |
+| `bench` | `verum bench` | `-O3` | 활성화 (프로파일러용) | 심볼 테이블이 포함된 릴리스 최적화 |
+
+전체 매니페스트 스키마(`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`)는 **[`verum.toml` 레퍼런스](/ko/docs/reference/verum-toml)**를 참조하십시오.
 
 `verum.toml`에서 사용자 지정 설정을 구성할 수 있습니다(`Profile`의 `[profile.<name>]` 필드):
 

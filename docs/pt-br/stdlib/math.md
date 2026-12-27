@@ -6,7 +6,7 @@ status: partial
 status_detail: "Testes de conformidade do interpretador passam para core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed e autodiff possuem cobertura partial; simple, checked e category_finite são regression-only; as subárvores matemáticas restantes possuem suítes unverified em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/pt-br/docs/stdlib/math"
 ---
 
@@ -35,6 +35,16 @@ intrínsecos de CPU.
   para blocos explícitos (tiling), buffers e kernels de CPU personalizados,
   `core.simd` para pistas SIMD portáveis brutas e `core.random` para geração
   escalar pseudoaleatória ou criptograficamente segura.
+
+## Escolhendo um domínio de `core.math` {#choosing-a-math-domain}
+
+| Carga de trabalho | Comece por | Anel | Pontos de entrada típicos |
+|---|---|---|---|
+| Matemática escalar, aritmética inteira, inteiros grandes, vetores de bits | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Anel 2 | `f64_decompose`, `BigUint`, divisão euclidiana/piso/teto |
+| Vetores, matrizes, decomposições, cálculo numérico | `linalg`, `calculus`, `complex` | Anel 2 | Operações matriciais, transposição, integração/diferenciação numérica |
+| Tensores, diferenciação automática, redes neurais, SSMs | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Anel 2 | `DynTensor`, autodiff direta/reversa, camadas |
+| Coletivas distribuídas e PRNG vetorial | `distributed`, `random_vec` | Anel 3 | Metadados de coletivas, RNG vetorial divisível |
+| Matemática pura, HoTT/cúbica, ∞-topos e axiomas de frameworks | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Anel 2 / Anel 5 | Caminhos, fibrações, teorias epistêmicas, OWL 2 FS |
 
 ## Status dos módulos {#module-status}
 

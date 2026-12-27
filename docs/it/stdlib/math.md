@@ -6,7 +6,7 @@ status: partial
 status_detail: "I test di conformità dell'interprete passano per core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed e autodiff dispongono di copertura partial; simple, checked e category_finite sono regression-only; i restanti sottoalberi matematici contengono suite unverified in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/it/docs/stdlib/math"
 ---
 
@@ -35,6 +35,16 @@ CPU.
   tiling esplicito, buffer e kernel CPU personalizzati, `core.simd` per corsie
   SIMD portabili grezze e `core.random` per la generazione pseudocasuale scalare
   o crittograficamente sicura.
+
+## Scegliere un dominio di `core.math` {#choosing-a-math-domain}
+
+| Carico di lavoro | Inizia con | Ring | Punti di ingresso tipici |
+|---|---|---|---|
+| Matematica scalare, aritmetica intera, interi grandi, vettori di bit | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Ring 2 | `f64_decompose`, `BigUint`, divisione euclidea/floor/ceil |
+| Vettori, matrici, decomposizioni, calcolo numerico | `linalg`, `calculus`, `complex` | Ring 2 | Operazioni su matrici, trasposta, integrazione/derivazione numerica |
+| Tensori, differenziazione automatica, reti neurali, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, autodiff forward/reverse, layer |
+| Operazioni collettive distribuite e PRNG vettoriale | `distributed`, `random_vec` | Ring 3 | Metadati collettivi, RNG vettoriale divisibile |
+| Matematica pura, HoTT/cubical, ∞-topos e assiomi di framework | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Cammini, fibrazioni, teorie epistemiche, OWL 2 FS |
 
 ## Stato dei moduli {#module-status}
 

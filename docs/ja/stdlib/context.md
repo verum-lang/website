@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性は core.context.{scope,error,provider,standard,mod} をカバーしています（選択された provider および mod のケースはデュアルティア検証済み）。レイヤー合成はコンパイラによってローワリングされ、言語適合性スイートでテストされています。"
 locale: "ja"
 canonicalId: "stdlib/context"
-canonicalSha256: "ce7791c09da360f9"
+canonicalSha256: "7dcb4bb19e90cc46"
 slug: "/ja/docs/stdlib/context"
 ---
 
@@ -59,6 +59,12 @@ fn main() {
 |---|---|---|---|
 | **静的**（`@injectable` / `inject`） | コンパイル時 | 0 ns | シングルトン、既知のバックエンド |
 | **動的**（`context Name` / `provide` / `using`） | タスクローカルスロット | 約 2–30 ns | リクエストスコープ、遅延バインディング、テストでのモック化 |
+
+### 静的 DI と動的 DI の選び方 {#choosing-di-mode}
+
+- テストでフェイクやモックに差し替える場合、状態がリクエストやタスク単位でスコープされる場合、またはライブラリコードを具象実装から疎結合に保ちたい場合は、**動的な `context` + `using [...]` + `provide`** を選択してください。
+- リクエストごとの差し替えよりもコンパイル時解決と 0 ns のオーバーヘッドが重要となるプロセス全体のシングルトン（コネクションプール、設定スナップショット、メトリクスレジストリ）には、**静的な `@injectable` + `inject`** を選択してください。
+- `using [...]` の背後にあるスレッドローカル／タスクスロットの仕組みについては、[`core.runtime.ctx_bridge`](./runtime.md) を参照してください。
 
 ### 静的 — `@injectable` / `inject` {#static-injectable-inject}
 

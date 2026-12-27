@@ -4,7 +4,7 @@ title: Sintaks
 description: Permukaan leksikal dan sintaksis lengkap dari Verum.
 locale: "id"
 canonicalId: "language/syntax"
-canonicalSha256: "df27f9ddb35f0ae8"
+canonicalSha256: "4a486258e0f74b73"
 slug: "/id/docs/language/syntax"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     print(f"norm^2 = {norm_sq(&origin)}");
 }
 ```
+
+## Tabel referensi cepat sintaks {#syntax-quick-reference}
+
+| Konstruksi | Sintaks Verum | Catatan |
+|---|---|---|
+| Rekaman (struct) | `type Point is { x: Float, y: Float };` | Titik koma mengakhiri deklarasi `type` |
+| Tipe jumlah (enum) | `type Result<T, E> is Ok(T) \| Err(E);` | Dikualifikasikan dengan `.` (`Result.Ok(v)`) |
+| Protokol (trait) | `type Show is protocol { fn show(&self) -> Text; };` | Diimplementasikan melalui `implement Show for T { ... }` |
+| Newtype & penyempurnaan | `type Port is Int { 1 <= self && self <= 65535 };` | Diperiksa secara statis atau melalui SMT |
+| Impor | `mount core.collections.{List, Map};` | Titik di mana-mana — jangan pernah `::` |
+| String format | `f"x={x}, y={y:.2}"` | Tanpa makro `format!` |
+| Bawaan & makro | `print("hi")`, `assert(ok)`, `@derive(Clone)` | `@` untuk waktu kompilasi; jangan pernah `!` |
+| Uji pola | `val is Maybe.Some(x)` | Menggantikan `matches!` |
 
 ## Struktur leksikal {#lexical-structure}
 

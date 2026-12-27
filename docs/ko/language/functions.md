@@ -4,7 +4,7 @@ title: 함수
 description: "Verum 문서: 함수."
 locale: "ko"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/ko/docs/language/functions"
 ---
 
@@ -46,6 +46,24 @@ public async fn invoke(callback: async fn(&mut Int) -> Int,
 | `unsafe` | 검증되지 않은 연산을 수행할 수 있음 | 호출자에게 `unsafe { ... }` 블록이 필요 |
 
 수식어와 컨텍스트 요구사항은 서로 다른 계약을 표현합니다. 특히 `async`는 순수성을 요청하지 않으며, `using [...]`은 계산 속성 집합이 아니라 런타임 의존성을 선언합니다.
+
+### 시그니처 순서 템플릿 {#signature-order-template}
+
+모든 Verum 함수 시그니처는 하나의 정규 절 순서(`grammar/verum.ebnf`)를 따릅니다:
+
+```verum
+@verify(formal)                                 // 1. attributes
+public                                          // 2. visibility (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. modifiers (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. runtime DI contexts
+    where T: Display                            // 6. generic bounds
+    requires items.len() > 0                    // 7. preconditions
+    ensures result >= 0                         // 8. postconditions
+{
+    items.len()
+}
+```
 
 ### 순수성과 계산 속성 {#purity-and-computational-properties}
 

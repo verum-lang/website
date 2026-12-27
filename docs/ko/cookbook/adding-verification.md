@@ -3,13 +3,24 @@ title: "기존 함수에 @verify(formal) 추가하기"
 description: "일반 함수를 검증 사다리 위로 단계적으로 끌어올립니다."
 locale: "ko"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/ko/docs/cookbook/adding-verification"
 ---
 
 # `@verify(formal)` 추가하기 {#adding-verify-formal}
 
 기존 코드에는 이미 `@verify(static)` — 데이터플로우 + CBGR(권한 기반 세대 참조) + 기본 정제 타입 검증 — 이 적용되어 있습니다. 이제 함수 하나를 SMT 단계까지 끌어올리는 방법을 살펴봅니다.
+
+## 검증 수준 및 루프 절 {#verification-levels-summary}
+
+| 어노테이션 / 절 | 검사 대상 | 일반적 비용 | 사용 시점 |
+|---|---|---|---|
+| `@verify(runtime)` | 런타임 어설션만 생성 (SMT 호출 없음) | 컴파일 0 ms | 초기 프로토타이핑 및 동적 경계 |
+| `@verify(static)` | 데이터플로우, CBGR 및 구조적 타입 검사 | &lt; 1 ms | 일상적인 함수 (기본 고속 경로) |
+| `@verify(fast)` | 짧은 제한 시간을 둔 기능 라우팅 SMT (unknown은 차단하지 않음) | ~1–10 ms | 즉각적 피드백이 필요한 빠른 반복 편집 |
+| `@verify(formal)` | `requires`, `ensures` 및 정제에 대한 전체 SMT 증명 | ~5–100 ms | 프로덕션 불변식 및 비즈니스 로직 |
+| `@verify(thorough)` / `reliable` / `certified` | 포트폴리오 경합, 교차 솔버 합의 및 커널 검증 인증서 | 50 ms – 수 초 | 보안 핵심 파서, 암호화 및 할당자 |
+| `invariant <pred>` / `decreases <expr>` | 루프 귀납적 불변식 + 엄격한 종료 측도 | `@verify(formal)` 이상과 함께 증명 | 형식 검증되는 함수 내부의 모든 루프 |
 
 ### 시작 지점 {#starting-point}
 

@@ -4,7 +4,7 @@ title: 語法
 description: Verum 的完整詞法與語法表層結構。
 locale: "zh-tw"
 canonicalId: "language/syntax"
-canonicalSha256: "df27f9ddb35f0ae8"
+canonicalSha256: "4a486258e0f74b73"
 slug: "/zh-tw/docs/language/syntax"
 ---
 
@@ -35,6 +35,19 @@ fn main() {
     print(f"norm^2 = {norm_sq(&origin)}");
 }
 ```
+
+## 語法快速參考表 {#syntax-quick-reference}
+
+| 語法結構 | Verum 語法 | 備註 |
+|---|---|---|
+| 記錄（struct） | `type Point is { x: Float, y: Float };` | 以分號結束 `type` 宣告 |
+| 和型別（enum） | `type Result<T, E> is Ok(T) \| Err(E);` | 使用 `.` 限定（`Result.Ok(v)`） |
+| 協定（trait） | `type Show is protocol { fn show(&self) -> Text; };` | 透過 `implement Show for T { ... }` 實作 |
+| 新型別與精化型別 | `type Port is Int { 1 <= self && self <= 65535 };` | 靜態或透過 SMT 檢查 |
+| 匯入 | `mount core.collections.{List, Map};` | 全面使用點號 —— 絕不使用 `::` |
+| 格式化字串 | `f"x={x}, y={y:.2}"` | 沒有 `format!` 巨集 |
+| 內建函式與巨集 | `print("hi")`, `assert(ok)`, `@derive(Clone)` | 編譯時期使用 `@`；絕不使用 `!` |
+| 模式測試 | `val is Maybe.Some(x)` | 取代 `matches!` |
 
 ## 詞法結構 {#lexical-structure}
 

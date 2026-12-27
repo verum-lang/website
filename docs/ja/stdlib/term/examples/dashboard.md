@@ -4,7 +4,7 @@ title: ダッシュボード
 description: チャート、非同期サブスクリプションストリーム、分割ペインを備えたライブメトリクスダッシュボード。
 locale: "ja"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/ja/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "core.term のレイアウト、ウィジェット、サブスクリプションを使用したウォークスルー例です。INVENTORY.md では core-tests/term/app/command は stable である一方、Layer 5 ウィジェットおよび Layer 6 サブスクリプション／イベントループスイートは未検証のままとなっています。"
@@ -120,6 +120,9 @@ implement Model for Dashboard {
         // `TermSplit` は純粋なウィジェット設定で、比率は `SplitState` に保持されます。
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // インタラクティブなペイン区切り線をフレームのバッファへ直接描画する。
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // サイドバー — 枠付きペイン内にプロセス一覧を表示
         let mut rows: List<Line> = List.new();

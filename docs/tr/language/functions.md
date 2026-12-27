@@ -4,7 +4,7 @@ title: Fonksiyonlar
 description: "Verum dokümantasyonu: Fonksiyonlar."
 locale: "tr"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/tr/docs/language/functions"
 ---
 
@@ -60,6 +60,24 @@ biçimleri `public` (veya kısaltması `pub`), `public(cog)`, `public(super)`,
 Değiştiriciler ve bağlam gereksinimleri farklı sözleşmeleri ifade eder.
 Özellikle `async` saflık istemez ve `using [...]` bir hesaplama özellikleri
 kümesi yerine çalışma zamanı bağımlılıklarını bildirir.
+
+### İmza sırası şablonu {#signature-order-template}
+
+Her Verum fonksiyon imzası tek bir kanonik tümcecik sırasını izler (`grammar/verum.ebnf`):
+
+```verum
+@verify(formal)                                 // 1. öznitelikler
+public                                          // 2. görünürlük (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. değiştiriciler (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. çalışma zamanı DI bağlamları
+    where T: Display                            // 6. jenerik sınırlar
+    requires items.len() > 0                    // 7. önkoşullar
+    ensures result >= 0                         // 8. sonkoşullar
+{
+    items.len()
+}
+```
 
 ### Saflık ve Hesaplama Özellikleri {#purity-and-computational-properties}
 

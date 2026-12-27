@@ -5,7 +5,7 @@ status: partial
 status_detail: "Bộ kiểm thử tuân thủ trên trình thông dịch đạt yêu cầu đối với định danh, thuộc tính, ngữ cảnh, tài nguyên, span, bộ lấy mẫu, bộ xuất, bộ xử lý và đường ống phân phối đầu-cuối. Các giai đoạn đối tượng giao thức tùy chỉnh, đường dẫn runtime của batch-worker và tương đương AOT mã gốc đầy đủ vẫn ở mức một phần."
 locale: "vi"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/vi/docs/stdlib/tracing"
 ---
 
@@ -92,6 +92,15 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 Cài đặt một nhà cung cấp một lần lúc khởi động và phân giải một tracer một lần cho mỗi thành phần:
 
 - Cài đặt một nhà cung cấp thay thế vẫn giữ cho nhà cung cấp trước đó và mọi tracer đã cấp phát khả dụng; hãy gọi `shutdown(timeout)` trên nhà cung cấp trước đó trước tiên nếu nó đang giữ các span trong bộ đệm.
+
+### Chọn bộ xuất dữ liệu (exporter) {#choosing-an-exporter}
+
+| Bộ xuất | Hàm tạo tay cầm | Phù hợp nhất cho |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | Đo hiệu năng sản xuất hoặc tắt đo từ xa với chi phí phụ trội tối thiểu |
+| `StdoutExporter` | `ExporterHandle.stdout()` | Phát triển CLI cục bộ và các bộ thu thập log trong container |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Kiểm thử đơn vị và tích hợp kiểm chứng chính xác `SpanData` được xuất |
+| `FileExporter` | `ExporterHandle.file(exporter)` | Thu vết ngoại tuyến ra tệp JSONL/log cục bộ |
 - Trước khi bất kỳ nhà cung cấp nào được cài đặt, `global_tracer_provider()` trả về một nhà cung cấp rỗng (no-op) mới. Một nhà cung cấp không có bộ xử lý tạo ra các tay cầm `NoopTracer` vẫn truyền lan các ngữ cảnh cha hợp lệ.
 - `ProcessorHandle.batch(...)` và `ProcessorHandle.batch_with(...)` khởi chạy một worker nền bằng `spawn_detached` và do đó đòi hỏi một runtime bất đồng bộ đang hoạt động. `ProcessorHandle.simple(...)` là đồng bộ.
 

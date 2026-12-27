@@ -4,7 +4,7 @@ title: Panel monitorowania
 description: Panel metryk na żywo z wykresami, asynchronicznymi strumieniami subskrypcji i dzielonymi panelami.
 locale: "pl"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/pl/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "Szczegółowy przykład wykorzystujący układ, widżety i subskrypcje core.term; core-tests/term/app/command ma status stable, natomiast zestawy widżetów Layer 5 oraz subskrypcji i pętli zdarzeń Layer 6 pozostają niezweryfikowane w INVENTORY.md."
@@ -121,6 +121,9 @@ implement Model for Dashboard {
         // `TermSplit` holds pure widget config; the ratio lives in `SplitState`.
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Draw the interactive pane divider directly into the frame's buffer.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // Sidebar — processes rendered as styled lines inside a bordered pane
         let mut rows: List<Line> = List.new();

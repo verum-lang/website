@@ -3,7 +3,7 @@ title: "Suy luận OWL 2 — phân loại, nhất quán, bao hàm"
 description: "Một bản thể học kiểu Pizza nhỏ bằng Verum. Phân loại hệ thống phân cấp, kiểm tra tính nhất quán, truy vấn quan hệ bao hàm — tất cả từ cùng một nguồn mã mà nhân tin cậy kiểm tra lại."
 locale: "vi"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/vi/docs/cookbook/owl2-reasoning"
 ---
 
@@ -19,6 +19,16 @@ tạo ra hệ thống phân cấp lớp, và được `@verify(formal)` tiêu th
 **[Kiểm chứng → Tích hợp OWL 2](/vi/docs/verification/owl2)**;
 để xem đầy đủ họ thuộc tính, hãy tham khảo
 **[stdlib → tương tác lý thuyết](/vi/docs/stdlib/theory-interop)**.
+
+## Tóm tắt thuộc tính OWL 2 {#owl2-attribute-summary}
+
+| Thuộc tính | Đối tượng áp dụng | Ý nghĩa |
+|---|---|---|
+| `@owl2_class` | Khai báo `type` | Khai báo một lớp có tên OWL 2 trong bản thể học |
+| `@owl2_subclass_of(Parent)` | Khai báo `type` | Khẳng định quan hệ bao hàm lớp (`SubClassOf(Child, Parent)`) |
+| `@owl2_disjoint_with([Other, ...])` | Khai báo `type` | Khẳng định tính rời nhau tương hỗ (`DisjointClasses`) |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | Khai báo `fn` | Khai báo thuộc tính đối tượng/dữ liệu kèm miền xác định, miền giá trị và đặc trưng đại số (`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …) |
+| `@owl2_has_key([...])` | Khai báo `type` | Khai báo tiên đề khóa OWL 2 định danh các thực thể theo giá trị thuộc tính |
 
 ## 1. Bản thể học {#1-the-ontology}
 

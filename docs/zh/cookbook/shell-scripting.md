@@ -3,7 +3,7 @@ title: Shell 脚本编程
 description: 具备类型安全转义、结构化并发、类型化命令 DSL 与形式化验证的生产级 Shell 脚本。
 locale: "zh"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/zh/docs/cookbook/shell-scripting"
 ---
 
@@ -18,6 +18,16 @@ mount core.shell.*;
 该语句会将执行器（`run`、`sh`、`Executor`）、结构化并发辅助函数（`background`、`parallel`、`parallel_bounded`、`fail_fast`、`fanout`）、流式读取（`stream_lines`）、类型化命令 DSL（`git`、`docker`、`kubectl`）、内置命令（`cp`、`which`、`mkdir_p`）、交互式提示（`input`、`confirm`、`password`）、进度指示器（`Progress`、`Spinner`）以及基于精化类型的配置辅助工具引入作用域。
 
 完整 API 参考请见 [stdlib → shell](../stdlib/shell.md)。
+
+## 选择 Shell 执行 API {#choosing-a-shell-api}
+
+| 需求 | API | 是否自动转义 | 说明 |
+|---|---|---|---|
+| 带插值变量的快捷命令 | `sh#"cmd ${arg}".run_check().await?` | 是（`ShellEscape`） | 默认首选；非零退出码时返回错误 |
+| 检查退出码而不因非零状态失败 | `sh#"cmd ${arg}".run().await?` | 是（`ShellEscape`） | 返回包含 `status`、`text()`、`stderr_text()` 的 `CommandOutput` |
+| 按行流式读取大型标准输出 | `stream_lines(cmd)` | 是 | 恒定内存占用，适合日志跟踪或大型管道 |
+| 编程式参数、环境变量、超时与重试 | `Executor` / `Pipeline` | 是（argv 列表） | 最适合可复用库与结构化流水线 |
+| 类型化子命令构建器 | `core.shell.dsl.{git, docker, kubectl}` | 是 | 为常见 CLI 工具提供类型化标志与结构化输出 |
 
 ## 带自动转义的标签字面量分发 {#tagged-literal-dispatch-with-auto-escape}
 

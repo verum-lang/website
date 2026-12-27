@@ -3,7 +3,7 @@ title: 셸 스크립팅
 description: 타입 안전 이스케이프, 구조적 동시성, 타입 지정 명령 DSL 및 검증을 갖춘 프로덕션 품질 셸 스크립트.
 locale: "ko"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/ko/docs/cookbook/shell-scripting"
 ---
 
@@ -18,6 +18,16 @@ mount core.shell.*;
 이 임포트는 실행기(`run`, `sh`, `Executor`), 구조적 동시성 도우미(`background`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout`), 스트리밍(`stream_lines`), 타입 지정 명령 DSL(`git`, `docker`, `kubectl`), 내장 함수(`cp`, `which`, `mkdir_p`), 대화형 프롬프트(`input`, `confirm`, `password`), 진행률 표시기(`Progress`, `Spinner`), 그리고 정제 타입이 적용된 구성 도우미를 스코프로 가져옵니다.
 
 전체 API 레퍼런스는 [stdlib → shell](../stdlib/shell.md)을 참고하시기 바랍니다.
+
+## 셸 실행 API 선택하기 {#choosing-a-shell-api}
+
+| 요구사항 | API | 자동 이스케이프 여부 | 비고 |
+|---|---|---|---|
+| 보간 변수를 포함한 빠른 명령 실행 | `sh#"cmd ${arg}".run_check().await?` | 예 (`ShellEscape`) | 기본 선택; 0이 아닌 종료 코드에서 실패 |
+| 0이 아닌 종료 시 실패하지 않고 종료 코드 검사 | `sh#"cmd ${arg}".run().await?` | 예 (`ShellEscape`) | `status`, `text()`, `stderr_text()`를 포함한 `CommandOutput` 반환 |
+| 대용량 stdout을 한 줄씩 스트리밍 | `stream_lines(cmd)` | 예 | 로그 테일링이나 대규모 파이프에서 상수 메모리 사용 |
+| 프로그래밍 방식 인자, 환경 변수, 타임아웃, 재시도 | `Executor` / `Pipeline` | 예 (argv 리스트) | 재사용 가능한 라이브러리와 구조화된 파이프라인에 최적 |
+| 타입 지정 하위 명령 빌더 | `core.shell.dsl.{git, docker, kubectl}` | 예 | 주요 CLI 도구를 위한 타입 지정 플래그 및 구조화된 출력 |
 
 ## 자동 이스케이프가 적용된 태그 리터럴 디스패치 {#tagged-literal-dispatch-with-auto-escape}
 

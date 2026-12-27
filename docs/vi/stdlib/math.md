@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua cho core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed và autodiff có độ bao phủ partial; simple, checked và category_finite ở mức regression-only; các cây con toán học còn lại mang các bộ kiểm thử unverified trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/vi/docs/stdlib/math"
 ---
 
@@ -35,6 +35,16 @@ tại của CPU.
   việc chia ô tường minh, bộ đệm và nhân CPU tùy chỉnh, `core.simd` cho các làn
   SIMD khả chuyển thô, và `core.random` cho bộ sinh giả ngẫu nhiên vô hướng hoặc
   ngẫu nhiên an toàn mật mã.
+
+## Chọn miền `core.math` phù hợp {#choosing-a-math-domain}
+
+| Khối lượng công việc | Bắt đầu với | Ring | Điểm đầu vào điển hình |
+|---|---|---|---|
+| Toán học vô hướng, số học nguyên, số nguyên lớn, vectơ bit | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Ring 2 | `f64_decompose`, `BigUint`, phép chia Euclid/sàn/trần |
+| Vectơ, ma trận, phân rã ma trận, giải tích số | `linalg`, `calculus`, `complex` | Ring 2 | Phép toán ma trận, chuyển vị, tích phân/vi phân số |
+| Tensor, đạo hàm tự động, mạng nơ-ron, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, đạo hàm tự động xuôi/ngược, các tầng (layer) |
+| Giao tiếp tập thể phân tán & PRNG vectơ | `distributed`, `random_vec` | Ring 3 | Siêu dữ liệu tập thể, RNG vectơ có thể tách |
+| Toán học thuần túy, HoTT/cubical, ∞-topos & các tiên đề khung | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Đường đi, thớ (fibration), lý thuyết nhận thức, OWL 2 FS |
 
 ## Trạng thái mô-đun {#module-status}
 

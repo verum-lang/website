@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}에 대한 인터프리터 적합성 테스트가 통과(complete)했고, tensor, ieee754_deterministic, distributed 및 autodiff는 partial 커버리지를 가지며, simple, checked 및 category_finite는 regression-only이고, 나머지 수학 하위 트리는 INVENTORY.md에서 unverified 스위트를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/ko/docs/stdlib/math"
 ---
 
@@ -34,6 +34,16 @@ CPU 인트린직 위에서 순수 Verum으로 구현됩니다.
   `core.math.advanced`를, 원시 이식 가능 SIMD 레인이 필요하면 `core.simd`를,
   스칼라 의사난수 또는 암호학적으로 안전한 난수 생성이 필요하면
   `core.random`을 사용하세요.
+
+## `core.math` 도메인 선택하기 {#choosing-a-math-domain}
+
+| 워크로드 | 시작 모듈 | 링 | 대표 진입점 |
+|---|---|---|---|
+| 스칼라 수학, 정수 산술, 큰 정수, 비트벡터 | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Ring 2 | `f64_decompose`, `BigUint`, 유클리드/내림/올림 나눗셈 |
+| 벡터, 행렬, 분해, 수치 미적분 | `linalg`, `calculus`, `complex` | Ring 2 | 행렬 연산, 전치, 수치 적분/미분 |
+| 텐서, 자동 미분, 신경망, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, 정방향/역방향 자동 미분, 레이어 |
+| 분산 집합 통신 및 벡터 PRNG | `distributed`, `random_vec` | Ring 3 | 집합 통신 메타데이터, 분할 가능 벡터 RNG |
+| 순수 수학, HoTT/입방(cubical), ∞-토포스 및 프레임워크 공리 | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | 경로(path), 올뭉치(fibration), 인식론적 이론, OWL 2 FS |
 
 ## 모듈 상태 {#module-status}
 

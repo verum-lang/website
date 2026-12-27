@@ -17,7 +17,7 @@ status_defects:
     summary: "Asynchroniczne odpytywanie wejścia/wyjścia przez IoEngine.poll pozostaje częściowe na poszczególnych platformach"
 locale: "pl"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/pl/docs/stdlib/io"
 ---
 
@@ -73,6 +73,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## Typowe receptury I/O {#common-io-recipes}
+
+| Zadanie | API | Moduł |
+|---|---|---|
+| Odczyt lub zapis całego pliku | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| Buforowanie powtarzanych małych odczytów/zapisów | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| Bufor bajtowy w pamięci z pozycjonowaniem | `BufferCursor<T>` (alias `Cursor<T>`) | `core.io.buffer` |
+| Budowanie i inspekcja ścieżek systemu plików | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| Przechodzenie katalogów i inspekcja metadanych | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| Uruchamianie procesu potomnego | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| Nieblokujące asynchroniczne strumienie I/O | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## Status podmodułów {#submodule-status}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluğu core.context.{scope,error,provider,standard,mod} modüllerini kapsar (seçili provider ve mod durumları çift katmanlı olarak doğrulanmıştır); katman birleştirme derleyici tarafından indirgenir ve dil uyumluluk paketinde test edilir."
 locale: "tr"
 canonicalId: "stdlib/context"
-canonicalSha256: "ce7791c09da360f9"
+canonicalSha256: "7dcb4bb19e90cc46"
 slug: "/tr/docs/stdlib/context"
 ---
 
@@ -73,6 +73,12 @@ fn main() {
 |---|---|---|---|
 | **Statik** (`@injectable` / `inject`) | derleme zamanı | 0 ns | tekiller (singleton), iyi bilinen arka uçlar |
 | **Dinamik** (`context Name` / `provide` / `using`) | görev-yerel yuvalar | ~2–30 ns | istek kapsamlı, geç bağlanan, testte taklit edilebilir |
+
+### Statik ve dinamik DI seçimi {#choosing-di-mode}
+
+- Testler sahte/taklit (fake/mock) nesneler taktığında, durum istek/görev başına kapsamlandığında veya kütüphane kodunun somut gerçeklemelerden bağımsız kalması gerektiğinde **dinamik `context` + `using [...]` + `provide`** kullanın.
+- Derleme zamanı çözümlemesinin ve 0 ns ek yükün istek başına değiştirme esnekliğinden daha önemli olduğu süreç çapındaki tekiller (bağlantı havuzları, yapılandırma anlık görüntüleri, metrik kayıt defterleri) için **statik `@injectable` + `inject`** kullanın.
+- `using [...]` altındaki iş parçacığı-yerel / görev-yuvası mekanizmaları için bkz. [`core.runtime.ctx_bridge`](./runtime.md).
 
 ### Statik — `@injectable` / `inject` {#static-injectable-inject}
 

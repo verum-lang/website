@@ -4,7 +4,7 @@ title: Dashboard
 description: "Live-Metrik-Dashboard mit Diagrammen, asynchronen Subscription-Streams und geteilten Bereichen."
 locale: "de"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/de/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "Praxisbeispiel mit Layout, Widgets und Subscriptions aus core.term; core-tests/term/app/command ist stable, während die Layer-5-Widget- und Layer-6-Subscription-/Event-Loop-Suiten in INVENTORY.md weiterhin unverified sind."
@@ -121,6 +121,9 @@ implement Model for Dashboard {
         // `TermSplit` ist reine Widget-Konfiguration; das Verhältnis liegt in `SplitState`.
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Den interaktiven Trennbalken direkt in den Puffer des Frames zeichnen.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // Seitenleiste — Prozesse als Zeilen in einem gerahmten Bereich
         let mut rows: List<Line> = List.new();

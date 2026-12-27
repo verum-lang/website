@@ -5,7 +5,7 @@ status: partial
 status_detail: "識別碼、屬性、上下文、資源、span、取樣器、匯出器、處理器與端對端傳遞管線的直譯器一致性測試套件均已通過。自訂協定物件階段、批次背景工作執行期路徑與完整原生 AOT 對等性仍為部分涵蓋。"
 locale: "zh-tw"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/zh-tw/docs/stdlib/tracing"
 ---
 
@@ -92,6 +92,15 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 在啟動時安裝一次提供者，並為每個元件解析一次追蹤器：
 
 - 安裝替代提供者時，先前的提供者與任何已發出的追蹤器仍可繼續使用；若先前的提供者尚有緩衝中的 span，請先對其呼叫 `shutdown(timeout)`。
+
+### 選擇匯出器 {#choosing-an-exporter}
+
+| 匯出器 | 控制代碼建構函式 | 最適用於 |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | 正式環境效能基準測試，或以最低開銷停用遙測 |
+| `StdoutExporter` | `ExporterHandle.stdout()` | 本機 CLI 開發與容器日誌收集器 |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | 斷言確切匯出 `SpanData` 的單元與整合測試 |
+| `FileExporter` | `ExporterHandle.file(exporter)` | 將追蹤離線擷取至本機 JSONL／日誌檔案 |
 - 在尚未安裝任何提供者之前，`global_tracer_provider()` 會回傳一個全新的無操作提供者。未設定任何處理器的提供者會建立 `NoopTracer` 控制代碼，該控制代碼仍會傳播有效的上層上下文。
 - `ProcessorHandle.batch(...)` 與 `ProcessorHandle.batch_with(...)` 會以 `spawn_detached` 啟動背景工作任務，因此需要作用中的非同步執行期。`ProcessorHandle.simple(...)` 則為同步運作。
 

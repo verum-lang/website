@@ -4,7 +4,7 @@ title: 函式
 description: "Verum 文件：函式。"
 locale: "zh-tw"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/zh-tw/docs/language/functions"
 ---
 
@@ -46,6 +46,24 @@ public async fn invoke(callback: async fn(&mut Int) -> Int,
 | `unsafe` | 可執行未檢查的操作 | 呼叫端需要 `unsafe { ... }` 區塊 |
 
 修飾符與上下文需求表達不同的合約。特別要注意的是，`async` 並不要求純粹性，而 `using [...]` 宣告的是執行時期相依性，而非一組計算屬性。
+
+### 簽章順序範本 {#signature-order-template}
+
+每個 Verum 函式簽章皆遵循單一規範子句順序（`grammar/verum.ebnf`）：
+
+```verum
+@verify(formal)                                 // 1. attributes
+public                                          // 2. visibility (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. modifiers (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. runtime DI contexts
+    where T: Display                            // 6. generic bounds
+    requires items.len() > 0                    // 7. preconditions
+    ensures result >= 0                         // 8. postconditions
+{
+    items.len()
+}
+```
 
 ### 純粹性與計算屬性 {#purity-and-computational-properties}
 

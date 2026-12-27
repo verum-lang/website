@@ -4,7 +4,7 @@ title: Painel
 description: Painel de métricas em tempo real com gráficos, streams de assinatura assíncronos e painéis divididos.
 locale: "pt-br"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/pt-br/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "Exemplo guiado usando layout, widgets e subscriptions de core.term; core-tests/term/app/command está stable enquanto as suítes de widgets da Camada 5 e de assinaturas/loop de eventos da Camada 6 permanecem não verificadas em INVENTORY.md."
@@ -121,6 +121,9 @@ implement Model for Dashboard {
         // `TermSplit` guarda apenas a configuração pura do widget; a proporção fica em `SplitState`.
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Desenha o divisor interativo de painéis diretamente no buffer do frame.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // Barra lateral — processos renderizados como linhas estilizadas dentro de um painel com bordas
         let mut rows: List<Line> = List.new();

@@ -4,7 +4,7 @@ title: Dashboard
 description: Dashboard delle metriche in tempo reale con grafici, flussi di sottoscrizione asincroni e pannelli divisi.
 locale: "it"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/it/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "Esempio guidato con layout, widget e subscription di core.term; core-tests/term/app/command è stable mentre le suite Layer 5 per i widget e Layer 6 per subscription e ciclo degli eventi rimangono non verificate in INVENTORY.md."
@@ -121,6 +121,9 @@ implement Model for Dashboard {
         // `TermSplit` contiene solo la configurazione del widget; il rapporto risiede in `SplitState`.
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Disegna il separatore interattivo dei pannelli direttamente nel buffer del frame.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // Barra laterale — processi renderizzati come righe stilizzate in un pannello con bordo
         let mut rows: List<Line> = List.new();

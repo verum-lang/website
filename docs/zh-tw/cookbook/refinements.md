@@ -3,7 +3,7 @@ title: 實用的精化型別模式
 description: 使用精化型別進行領域建模 — 常見慣用寫法與其權衡取捨。
 locale: "zh-tw"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/zh-tw/docs/cookbook/refinements"
 ---
 
@@ -12,6 +12,16 @@ slug: "/zh-tw/docs/cookbook/refinements"
 精化型別（Refinement types）會將述詞（predicate）附加到型別上：該精化型別的每一個值都必須滿足該述詞。形式化驗證引擎會在編譯期進行檢查；除非精化約束是在動態邊界（例如反序列化、FFI）進行驗證，否則不會產生任何執行期成本。
 
 關於語法與形式化細節，請參閱 [language/refinement-types](/zh-tw/docs/language/refinement-types)。本頁則是實務配方清單。
+
+## 選擇精化形式 {#choosing-a-refinement-form}
+
+| 形式 | 語法 | 作用域 | 最適用於 |
+|---|---|---|---|
+| 行內型別精化 | `Int { self > 0 }` | 單一值或別名 | 可重複使用的領域純量型別（`Port`、`Percentage`、`NonEmpty<T>`） |
+| 整體記錄 `where` | `type R is { ... } where self.head < self.capacity;` | 跨欄位不變量 | 欄位彼此相互約束的結構（環形緩衝區、區間） |
+| 函式 `requires` | `fn f(a: Int, b: Int) where requires b != 0` | 跨參數前置條件 | 兩個或多個引數之間的關係 |
+| 函式 `ensures` | `where ensures result >= lo && result <= hi` | 針對 `result` 的後置條件 | 向呼叫端保證輸出性質 |
+| 相依 `meta` 參數 | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | 編譯時期大小參數 | 不需固定陣列即可參數化長度／維度邊界 |
 
 ## 數值邊界 {#numeric-bounds}
 

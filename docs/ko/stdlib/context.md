@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성은 core.context.{scope,error,provider,standard,mod}를 포괄하며(선택된 provider 및 mod 사례는 이중 티어로 검증됨), 레이어 합성은 컴파일러에서 로어링되어 언어 적합성 스위트에서 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/context"
-canonicalSha256: "ce7791c09da360f9"
+canonicalSha256: "7dcb4bb19e90cc46"
 slug: "/ko/docs/stdlib/context"
 ---
 
@@ -59,6 +59,12 @@ fn main() {
 |---|---|---|---|
 | **정적** (`@injectable` / `inject`) | 컴파일 타임 | 0 ns | 싱글턴, 잘 알려진 백엔드 |
 | **동적** (`context Name` / `provide` / `using`) | 태스크 로컬 슬롯 | ~2–30 ns | 요청 스코프, 지연 바인딩, 테스트 모킹 가능 |
+
+### 정적 DI 대 동적 DI 선택하기 {#choosing-di-mode}
+
+- 테스트에서 페이크/목(fake/mock)으로 교체하거나, 상태가 요청/태스크 단위로 스코프가 지정되거나, 라이브러리 코드가 구체적 구현과 분리되어 있어야 할 때는 **동적 `context` + `using [...]` + `provide`**를 사용하십시오.
+- 요청별 대체보다 컴파일 타임 해석과 0 ns 오버헤드가 더 중요한 프로세스 전역 싱글턴(연결 풀, 설정 스냅샷, 메트릭 레지스트리)에는 **정적 `@injectable` + `inject`**를 사용하십시오.
+- `using [...]` 하부의 스레드 로컬 / 태스크 슬롯 메커니즘은 [`core.runtime.ctx_bridge`](./runtime.md)를 참조하십시오.
 
 ### 정적 — `@injectable` / `inject` {#static-injectable-inject}
 

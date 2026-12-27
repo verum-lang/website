@@ -3,7 +3,7 @@ title: Shell 指令碼撰寫
 description: "具備型別安全跳脫、結構化並行、具型別命令 DSL 與驗證機制的生產級 Shell 指令碼。"
 locale: "zh-tw"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/zh-tw/docs/cookbook/shell-scripting"
 ---
 
@@ -19,6 +19,16 @@ mount core.shell.*;
 
 完整 API 參考請參閱
 [stdlib → shell](../stdlib/shell.md)。
+
+## 選擇 Shell 執行 API {#choosing-a-shell-api}
+
+| 需求 | API | 是否自動跳脫？ | 備註 |
+|---|---|---|---|
+| 帶插值變數的快速命令 | `sh#"cmd ${arg}".run_check().await?` | 是（`ShellEscape`） | 預設首選；結束碼非零時失敗 |
+| 檢視結束碼且不在非零時失敗 | `sh#"cmd ${arg}".run().await?` | 是（`ShellEscape`） | 回傳包含 `status`、`text()`、`stderr_text()` 的 `CommandOutput` |
+| 逐行串流處理大型標準輸出 | `stream_lines(cmd)` | 是 | 適用於日誌追蹤或大型管線的常數記憶體串流 |
+| 以程式控制引數、環境變數、逾時與重試 | `Executor` / `Pipeline` | 是（argv 串列） | 最適合可重複使用的程式庫與結構化管線 |
+| 具型別子命令建構器 | `core.shell.dsl.{git, docker, kubectl}` | 是 | 針對常見 CLI 工具提供具型別旗標與結構化輸出 |
 
 ## 具自動跳脫的標籤字面值派發 {#tagged-literal-dispatch-with-auto-escape}
 

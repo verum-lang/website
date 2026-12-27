@@ -4,7 +4,7 @@ title: Fungsi
 description: "Dokumentasi Verum: Fungsi."
 locale: "id"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/id/docs/language/functions"
 ---
 
@@ -58,6 +58,24 @@ Urutan penting untuk `function_modifiers`:
 Pengubah dan kebutuhan konteks menyatakan kontrak yang berbeda. Secara khusus,
 `async` tidak meminta kemurnian, dan `using [...]` mendeklarasikan dependensi waktu eksekusi
 alih-alih sekumpulan properti komputasional.
+
+### Templat urutan tanda tangan {#signature-order-template}
+
+Setiap tanda tangan fungsi Verum mengikuti satu urutan klausa kanonik (`grammar/verum.ebnf`):
+
+```verum
+@verify(formal)                                 // 1. atribut
+public                                          // 2. visibilitas (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. pengubah (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. konteks DI runtime
+    where T: Display                            // 6. batas generik
+    requires items.len() > 0                    // 7. prakondisi
+    ensures result >= 0                         // 8. pascakondisi
+{
+    items.len()
+}
+```
 
 ### Kemurnian dan properti komputasional {#purity-and-computational-properties}
 

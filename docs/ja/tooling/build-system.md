@@ -4,7 +4,7 @@ title: ビルドシステム
 description: "Verum ドキュメント：ビルドシステム。"
 locale: "ja"
 canonicalId: "tooling/build-system"
-canonicalSha256: "fe8f6b13aefdc589"
+canonicalSha256: "8d34d96ad81ea800"
 slug: "/ja/docs/tooling/build-system"
 ---
 
@@ -20,6 +20,16 @@ slug: "/ja/docs/tooling/build-system"
 - **`dev`**（デフォルト） — 高速なコンパイル、デバッグ情報あり、CBGR（ケイパビリティ付き世代参照）有効、`@verify(runtime)`。
 - **`release`** — LLVM `-O3`、LTO、積極的な CBGR 昇格（`cbgr_checks = "optimized"`）。
 - **`bench`** — プロファイリング用にデバッグシンボルを保持した release 最適化。
+
+### プロファイルの比較 {#profile-comparison}
+
+| プロファイル | 呼び出しコマンド | 最適化 | デバッグ情報 | CBGR と検証のデフォルト |
+|---|---|---|---|---|
+| `dev` | `verum build` | 高速コンパイル（`opt_level = 0`） | 有効 | 完全な CBGR チェック、`@verify(runtime)` |
+| `release` | `verum build --release` | `-O3` + LTO | 無効 | エスケープ昇格済み CBGR（`optimized`） |
+| `bench` | `verum bench` | `-O3` | 有効（プロファイラ向け） | シンボルテーブル付きの release 最適化 |
+
+マニフェストの完全なスキーマ（`[profile.*]`、`[linker]`、`[runtime]`、`[verify]`）については、**[`verum.toml` リファレンス](/ja/docs/reference/verum-toml)** を参照してください。
 
 `verum.toml` でカスタマイズできます（`Profile` からの `[profile.<name>]` フィールド）：
 

@@ -3,7 +3,7 @@ title: "シェルスクリプト"
 description: "型安全なエスケープ、構造化並行性、型付きコマンド DSL、および検証を備えたプロダクション品質のシェルスクリプト。"
 locale: "ja"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/ja/docs/cookbook/shell-scripting"
 ---
 
@@ -18,6 +18,16 @@ mount core.shell.*;
 これにより、エグゼキュータ（`run`、`sh`、`Executor`）、構造化並行性ヘルパー（`background`、`parallel`、`parallel_bounded`、`fail_fast`、`fanout`）、ストリーミング（`stream_lines`）、型付きコマンド DSL（`git`、`docker`、`kubectl`）、組み込み関数（`cp`、`which`、`mkdir_p`）、対話プロンプト（`input`、`confirm`、`password`）、進捗インジケータ（`Progress`、`Spinner`）、および篩型付き設定ヘルパーがスコープに導入されます。
 
 完全な API リファレンスについては [stdlib → shell](../stdlib/shell.md) を参照してください。
+
+## シェル実行 API の選び方 {#choosing-a-shell-api}
+
+| 用途 | API | 自動エスケープ | 備考 |
+|---|---|---|---|
+| 変数を埋め込んだ簡単なコマンド実行 | `sh#"cmd ${arg}".run_check().await?` | あり（`ShellEscape`） | デフォルトの選択肢。終了コードが非ゼロの場合は失敗 |
+| 非ゼロ終了でも失敗させずに終了コードを検査 | `sh#"cmd ${arg}".run().await?` | あり（`ShellEscape`） | `status`、`text()`、`stderr_text()` を持つ `CommandOutput` を返す |
+| 大きな標準出力を 1 行ずつストリーミング | `stream_lines(cmd)` | あり | ログの末尾監視や大きなパイプでも定数メモリで動作 |
+| プログラム的な引数、環境変数、タイムアウト、リトライ | `Executor` / `Pipeline` | あり（argv リスト） | 再利用可能なライブラリや構造化されたパイプラインに最適 |
+| 型付きサブコマンドビルダー | `core.shell.dsl.{git, docker, kubectl}` | あり | 一般的な CLI ツール向けの型付きフラグと構造化出力 |
 
 ## 自動エスケープ付きタグ付きリテラルによるディスパッチ {#tagged-literal-dispatch-with-auto-escape}
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "식별자, 속성, 컨텍스트, 리소스, 스팬, 샘플러, 익스포터, 프로세서 및 종단 간 전달 파이프라인에 대한 인터프리터 적합성 스위트가 통과합니다. 사용자 정의 프로토콜 객체 단계, 배치 워커 런타임 경로 및 전체 네이티브 AOT 동등성은 부분적입니다."
 locale: "ko"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/ko/docs/stdlib/tracing"
 ---
 
@@ -92,6 +92,15 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 시작 시 프로바이더를 한 번 설치하고 컴포넌트마다 트레이서를 한 번씩 얻으십시오:
 
 - 교체용 프로바이더를 설치하더라도 이전 프로바이더와 이미 발급된 트레이서는 계속 사용할 수 있습니다. 이전 프로바이더가 버퍼링된 스팬을 보유하고 있다면 먼저 `shutdown(timeout)`을 호출하십시오.
+
+### 익스포터 선택하기 {#choosing-an-exporter}
+
+| 익스포터 | 핸들 생성자 | 가장 적합한 용도 |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | 최소 오버헤드가 필요한 프로덕션 벤치마크 또는 텔레메트리 비활성화 |
+| `StdoutExporter` | `ExporterHandle.stdout()` | 로컬 CLI 개발 및 컨테이너 로그 수집기 |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | 내보낸 `SpanData`를 정확히 단언하는 단위 및 통합 테스트 |
+| `FileExporter` | `ExporterHandle.file(exporter)` | 로컬 JSONL/로그 파일로의 오프라인 트레이스 캡처 |
 - 어떤 프로바이더도 설치되기 전에 `global_tracer_provider()`는 새 no-op 프로바이더를 반환합니다. 프로세서가 0개인 프로바이더는 유효한 부모 컨텍스트를 계속 전파하는 `NoopTracer` 핸들을 생성합니다.
 - `ProcessorHandle.batch(...)`와 `ProcessorHandle.batch_with(...)`는 `spawn_detached`로 백그라운드 워커를 생성하므로 활성 비동기 런타임이 필요합니다. `ProcessorHandle.simple(...)`은 동기식입니다.
 

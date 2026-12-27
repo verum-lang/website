@@ -4,7 +4,7 @@ title: "儀表板"
 description: "包含圖表、非同步訂閱串流與分割窗格的即時指標儀表板。"
 locale: "zh-tw"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/zh-tw/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "使用 core.term 版面配置、元件與訂閱機制的步驟教學範例；core-tests/term/app/command 為 stable，而 Layer 5 小工具與 Layer 6 訂閱／事件迴圈測試套件於 INVENTORY.md 中仍為 unverified。"
@@ -120,6 +120,9 @@ implement Model for Dashboard {
         // `TermSplit` 保存純元件設定；比例則存於 `SplitState`。
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Draw the interactive pane divider directly into the frame's buffer.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // 側邊欄 — 將處理程序作為帶樣式的文字行繪製於帶邊框的窗格內
         let mut rows: List<Line> = List.new();

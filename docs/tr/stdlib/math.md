@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluk testleri core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete) için geçer; tensor, ieee754_deterministic, distributed ve autodiff partial kapsama sahiptir; simple, checked ve category_finite regression-only durumundadır; kalan matematik alt ağaçları INVENTORY.md içinde unverified paketler taşır."
 locale: "tr"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/tr/docs/stdlib/math"
 ---
 
@@ -36,6 +36,16 @@ gerçeklenmiştir.
   CPU çekirdekleri için `core.math.advanced`, ham taşınabilir SIMD şeritleri
   için `core.simd` ve skaler sözde rastgele veya kriptografik olarak güvenli
   rastgele sayı üretimi için `core.random` kullanın.
+
+## `core.math` alanı seçme {#choosing-a-math-domain}
+
+| İş yükü | Başlangıç noktası | Halka | Tipik giriş noktaları |
+|---|---|---|---|
+| Skaler matematik, tamsayı aritmetiği, büyük tamsayılar, bit vektörleri | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Ring 2 | `f64_decompose`, `BigUint`, Öklid/taban/tavan bölme |
+| Vektörler, matrisler, ayrıştırmalar, sayısal kalkülüs | `linalg`, `calculus`, `complex` | Ring 2 | Matris işlemleri, devrik, sayısal integral/türev |
+| Tensörler, otomatik türevlendirme, sinir ağları, SSM'ler | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, ileri/geri autodiff, katmanlar |
+| Dağıtık toplu işlemler ve vektör PRNG | `distributed`, `random_vec` | Ring 3 | Toplu işlem üstverisi, bölünebilir vektör RNG |
+| Saf matematik, HoTT/küpsel, ∞-topos ve çerçeve aksiyomları | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Yollar, fibrasyonlar, epistemik kuramlar, OWL 2 FS |
 
 ## Modül durumu {#module-status}
 

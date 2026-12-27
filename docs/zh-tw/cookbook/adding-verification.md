@@ -3,13 +3,24 @@ title: "為現有函式加上 @verify(formal)"
 description: "逐步將一般函式提升至更高的驗證層級。"
 locale: "zh-tw"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/zh-tw/docs/cookbook/adding-verification"
 ---
 
 # 加上 `@verify(formal)` {#adding-verify-formal}
 
 現有程式碼預設已經享有 `@verify(static)` —— 包含資料流分析、CBGR（基於權能與世代的參考）以及基本的精化型別檢查。以下說明如何將單一函式進一步提升至 SMT 形式驗證層級。
+
+## 驗證層級與迴圈子句 {#verification-levels-summary}
+
+| 標註／子句 | 檢查內容 | 典型耗時 | 適用時機 |
+|---|---|---|---|
+| `@verify(runtime)` | 僅產生執行時期斷言（不呼叫 SMT） | 0 ms 編譯 | 早期原型開發與動態邊界 |
+| `@verify(static)` | 資料流、CBGR 與結構型別檢查 | &lt; 1 ms | 日常函式（預設快速路徑） |
+| `@verify(fast)` | 具短逾時的能力路由 SMT（unknown 結果不會阻斷） | ~1–10 ms | 需即時回饋的快速疊代編輯 |
+| `@verify(formal)` | `requires`、`ensures` 與精化約束的完整 SMT 證明 | ~5–100 ms | 正式環境不變式與商業邏輯 |
+| `@verify(thorough)` / `reliable` / `certified` | 組合求解器競速、跨求解器一致性驗證，以及核心檢查的憑證 | 50 ms – 數秒 | 安全關鍵剖析器、密碼學與配置器 |
+| `invariant <pred>` / `decreases <expr>` | 迴圈歸納不變式＋嚴格終止性度量 | 與 `@verify(formal)`+ 一併證明 | 經形式驗證函式內的每個迴圈 |
 
 ### 起點 {#starting-point}
 

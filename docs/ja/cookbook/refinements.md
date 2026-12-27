@@ -3,7 +3,7 @@ title: "実際に使える篩型パターン"
 description: "篩型によるドメインモデリング — よく使われるイディオムとそのトレードオフ。"
 locale: "ja"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/ja/docs/cookbook/refinements"
 ---
 
@@ -12,6 +12,16 @@ slug: "/ja/docs/cookbook/refinements"
 篩型は型に述語を付与し、その篩型のすべての値が述語を満たさなければならないようにします。形式検証エンジンがコンパイル時にこれを検査するため、動的境界（デシリアライズ、FFI）で篩が検証されない限り、実行時コストはかかりません。
 
 文法および形式的な詳細については、[language/refinement-types](/ja/docs/language/refinement-types) を参照してください。このページはレシピ集です。
+
+## 篩型形式の選び方 {#choosing-a-refinement-form}
+
+| 形式 | 構文 | スコープ | 適した用途 |
+|---|---|---|---|
+| インライン型篩 | `Int { self > 0 }` | 単一の値またはエイリアス | 再利用可能なドメインスカラー型（`Port`、`Percentage`、`NonEmpty<T>`） |
+| レコード全体の `where` | `type R is { ... } where self.head < self.capacity;` | フィールド間の不変条件 | フィールド同士が互いに制約し合う構造体（リングバッファ、区間） |
+| 関数の `requires` | `fn f(a: Int, b: Int) where requires b != 0` | 引数間の事前条件 | 2 つ以上の引数間の関係 |
+| 関数の `ensures` | `where ensures result >= lo && result <= hi` | `result` に対する事後条件 | 下流の呼び出し元に対して出力の性質を保証する場合 |
+| 依存 `meta` パラメータ | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | コンパイル時サイズパラメータ | 固定長配列を使わずに長さ・次元の境界をパラメータ化する場合 |
 
 ## 数値境界 {#numeric-bounds}
 

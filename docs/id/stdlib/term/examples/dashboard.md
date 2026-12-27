@@ -4,7 +4,7 @@ title: Dasbor
 description: Dasbor metrik langsung dengan bagan, aliran langganan asinkron, dan panel terpisah.
 locale: "id"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/id/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "Contoh langkah demi langkah yang menggunakan layout, widget, dan subscription pada core.term; core-tests/term/app/command berstatus stable sementara suite widget Layer 5 dan suite subscription/event-loop Layer 6 masih unverified di INVENTORY.md."
@@ -121,6 +121,9 @@ implement Model for Dashboard {
         // `TermSplit` menyimpan konfigurasi widget murni; rasionya berada di `SplitState`.
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Gambar pemisah panel interaktif langsung ke dalam penyangga frame.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // Bilah sisi — proses dirender sebagai baris bergaya di dalam panel berbingkai
         let mut rows: List<Line> = List.new();

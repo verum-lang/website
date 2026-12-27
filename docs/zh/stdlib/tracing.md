@@ -5,7 +5,7 @@ status: partial
 status_detail: "标识符、属性、上下文、资源、Span、采样器、导出器、处理器以及端到端投递流水线均已通过解释器一致性测试套件。自定义协议对象阶段、批量工作线程运行时路径以及完整的原生 AOT 对等性仍为部分支持。"
 locale: "zh"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/zh/docs/stdlib/tracing"
 ---
 
@@ -92,6 +92,15 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 在启动时安装一次提供程序，并为每个组件解析一次追踪器（tracer）：
 
 - 安装新的替代提供程序时，先前的提供程序以及已分发出去的任何追踪器仍可继续使用；如果先前的提供程序持有尚未刷出的 Span，请先对其调用 `shutdown(timeout)`。
+
+### 选择导出器 {#choosing-an-exporter}
+
+| 导出器 | 句柄构造函数 | 最适合 |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | 生产环境基准测试或以极低开销禁用遥测 |
+| `StdoutExporter` | `ExporterHandle.stdout()` | 本地 CLI 开发与容器日志采集器 |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | 断言精确导出 `SpanData` 的单元测试与集成测试 |
+| `FileExporter` | `ExporterHandle.file(exporter)` | 将追踪数据离线捕获到本地 JSONL/日志文件 |
 - 在安装任何提供程序之前，`global_tracer_provider()` 返回一个新的空操作（no-op）提供程序。不含任何处理器的提供程序会创建 `NoopTracer` 句柄，它仍会传播有效的父上下文。
 - `ProcessorHandle.batch(...)` 与 `ProcessorHandle.batch_with(...)` 使用 `spawn_detached` 派生后台工作线程，因此需要处于活动状态的异步运行时。`ProcessorHandle.simple(...)` 则是同步的。
 

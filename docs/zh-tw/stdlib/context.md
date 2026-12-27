@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試涵蓋 core.context.{scope,error,provider,standard,mod}（其中精選的 provider 與 mod 案例已通過雙執行層驗證）；層（layer）的組合由編譯器降階並於語言一致性測試套件中測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/context"
-canonicalSha256: "ce7791c09da360f9"
+canonicalSha256: "7dcb4bb19e90cc46"
 slug: "/zh-tw/docs/stdlib/context"
 ---
 
@@ -59,6 +59,12 @@ fn main() {
 |---|---|---|---|
 | **靜態**（`@injectable` / `inject`） | 編譯時期 | 0 ns | 單例（singleton）、已知的固定後端 |
 | **動態**（`context Name` / `provide` / `using`） | 工作區域插槽（task-local slots） | ~2–30 ns | 請求作用域、晚期繫結、測試模擬（mock） |
+
+### 選擇靜態或動態 DI {#choosing-di-mode}
+
+- 每當測試需要替換假物件／模擬物件（mock）、狀態以請求或工作為作用域，或希望程式庫程式碼與具體實作保持解耦時，請選用**動態 `context` + `using [...]` + `provide`**。
+- 對於行程層級的單例（例如連線池、組態快照、指標登錄表），若編譯時期解析與 0 ns 開銷比逐請求替換更重要，請選用**靜態 `@injectable` + `inject`**。
+- 關於 `using [...]` 底層的執行緒區域／工作插槽運作機制，請參閱 [`core.runtime.ctx_bridge`](./runtime.md)。
 
 ### 靜態 — `@injectable` / `inject` {#static-injectable-inject}
 

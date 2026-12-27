@@ -5,7 +5,7 @@ status: partial
 status_detail: "Rangkaian kesesuaian interpreter lulus untuk pengenal, atribut, konteks, sumber daya, span, sampler, pengekspor, pemroses, dan jalur pipa pengiriman ujung-ke-ujung. Tahap objek-protokol kustom, jalur runtime pekerja-batch, dan paritas AOT natif penuh masih bersifat parsial."
 locale: "id"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/id/docs/stdlib/tracing"
 ---
 
@@ -92,6 +92,16 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 Pasang penyedia satu kali saat permulaan dan selesaikan tracer satu kali per komponen:
 
 - Memasang pengganti membiarkan penyedia sebelumnya dan tracer yang sudah dibagikan tetap dapat digunakan; panggil `shutdown(timeout)` pada penyedia sebelumnya terlebih dahulu jika masih menahan span ter-buffer.
+
+### Memilih pengekspor {#choosing-an-exporter}
+
+| Pengekspor | Konstruktor handle | Paling cocok untuk |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | Tolok ukur produksi atau telemetri nonaktif dengan overhead minimal |
+| `StdoutExporter` | `ExporterHandle.stdout()` | Pengembangan CLI lokal dan pengumpul log kontainer |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Pengujian unit dan integrasi yang memverifikasi `SpanData` terekspor secara persis |
+| `FileExporter` | `ExporterHandle.file(exporter)` | Perekaman trace luring ke berkas JSONL/log lokal |
+
 - Sebelum penyedia apa pun dipasang, `global_tracer_provider()` mengembalikan penyedia no-op baru. Penyedia dengan nol pemroses membuat handle `NoopTracer` yang tetap mempropagasi konteks induk yang valid.
 - `ProcessorHandle.batch(...)` dan `ProcessorHandle.batch_with(...)` memicu pekerja latar belakang dengan `spawn_detached` dan oleh karena itu memerlukan runtime asinkron yang aktif. `ProcessorHandle.simple(...)` bersifat sinkron.
 

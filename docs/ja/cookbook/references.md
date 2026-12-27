@@ -3,7 +3,7 @@ title: "&checked T・&T・&unsafe T の使い分け"
 description: "3 つの参照ティア、1 つの判断基準。"
 locale: "ja"
 canonicalId: "cookbook/references"
-canonicalSha256: "30efc9124dea6071"
+canonicalSha256: "409301005e4a7641"
 slug: "/ja/docs/cookbook/references"
 ---
 
@@ -25,6 +25,14 @@ slug: "/ja/docs/cookbook/references"
 ### 3. それ以外の場合 {#3-otherwise}
 
 `&T` を使います。**1.2–1.7 ns**（15 ns の目標を大きく下回る水準）であれば、ほぼすべてのコードでチェックのコストは見えません。
+
+## 3 ティアの比較 {#three-tier-comparison}
+
+| ティア | 構文 | 参照外し 1 回あたりのコスト | 安全性の根拠 | 典型的なトリガー / ユースケース |
+|---|---|---|---|---|
+| **Tier 0** | `&T` / `&mut T` | 約 1.2–1.7 ns（目標 &lt; 15 ns） | 実行時の CBGR 世代 + エポックチェック | コードの 90% 以上におけるデフォルト。コレクションへの格納、関数からの返却、不透明な境界を越える参照 |
+| **Tier 1** | `&checked T` / `&checked mut T` | 0 ns | コンパイル時のエスケープ解析 | 借用が誤ってエスケープした際にコンパイルエラーとしたいホットな内側ループや数値演算カーネル |
+| **Tier 2** | `&unsafe T` / `&unsafe mut T` | 0 ns | 呼び出し側が文書化する `// SAFETY:` 証明 | FFI 境界、`core.mem` 内のカスタムアロケータ、検証済みロックフリーデータ構造 |
 
 ---
 

@@ -3,7 +3,7 @@ title: "Des motifs de raffinement que vous utiliserez vraiment"
 description: "Modélisation métier avec les types de raffinement — les idiomes courants et leurs compromis."
 locale: "fr"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/fr/docs/cookbook/refinements"
 ---
 
@@ -17,6 +17,16 @@ raffinement ne soit validé à une frontière dynamique (désérialisation, FFI)
 Pour la grammaire et les détails formels, consultez
 [language/refinement-types](/fr/docs/language/refinement-types). Cette page est
 le catalogue des recettes.
+
+## Choisir une forme de raffinement {#choosing-a-refinement-form}
+
+| Forme | Syntaxe | Portée | Idéal pour |
+|---|---|---|---|
+| Raffinement de type en ligne | `Int { self > 0 }` | Valeur unique ou alias | Scalaires métier réutilisables (`Port`, `Percentage`, `NonEmpty<T>`) |
+| `where` sur l’ensemble de l’enregistrement | `type R is { ... } where self.head < self.capacity;` | Invariant inter-champs | Enregistrements dont les champs se contraignent mutuellement (tampons circulaires, intervalles) |
+| `requires` de fonction | `fn f(a: Int, b: Int) where requires b != 0` | Précondition inter-paramètres | Relations entre deux arguments ou plus |
+| `ensures` de fonction | `where ensures result >= lo && result <= hi` | Postcondition sur `result` | Garantir des propriétés de sortie pour les appelants en aval |
+| Paramètre `meta` dépendant | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Paramètre de taille à la compilation | Bornes de longueur/dimension paramétrées sans tableaux de taille fixe |
 
 ## Bornes numériques {#numeric-bounds}
 

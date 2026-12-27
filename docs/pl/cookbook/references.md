@@ -3,7 +3,7 @@ title: "Kiedy używać &checked T, &T i &unsafe T"
 description: "Trzy poziomy referencji, jedna decyzja."
 locale: "pl"
 canonicalId: "cookbook/references"
-canonicalSha256: "30efc9124dea6071"
+canonicalSha256: "409301005e4a7641"
 slug: "/pl/docs/cookbook/references"
 ---
 
@@ -29,6 +29,14 @@ slug: "/pl/docs/cookbook/references"
 
 `&T`. Przy koszcie **1,2–1,7 ns** (znacznie poniżej celu 15 ns) sprawdzenie
 jest praktycznie niezauważalne w niemal całym kodzie.
+
+## Porównanie trzech poziomów {#three-tier-comparison}
+
+| Poziom | Składnia | Koszt dereferencji | Autorytet bezpieczeństwa | Typowe wyzwalacze / zastosowania |
+|---|---|---|---|---|
+| **Poziom 0** | `&T` / `&mut T` | ~1,2–1,7 ns (cel &lt; 15 ns) | Sprawdzanie generacji + epoki CBGR w czasie wykonania | Domyślny dla ponad 90% kodu; referencje przechowywane w kolekcjach, zwracane lub przekraczające nieprzezroczyste granice |
+| **Poziom 1** | `&checked T` / `&checked mut T` | 0 ns | Analiza ucieczki w czasie kompilacji | Gorące pętle wewnętrzne i jądra numeryczne, gdzie chcesz błędu kompilacji przy przypadkowej ucieczce wypożyczenia |
+| **Poziom 2** | `&unsafe T` / `&unsafe mut T` | 0 ns | Dowód `// SAFETY:` udokumentowany przez wywołującego | Granice FFI, własne alokatory w `core.mem` oraz zweryfikowane struktury danych bez blokad |
 
 ---
 

@@ -4,7 +4,7 @@ title: "Синтаксис"
 description: "Полная лексическая и синтаксическая поверхность языка Verum."
 locale: "ru"
 canonicalId: "language/syntax"
-canonicalSha256: "df27f9ddb35f0ae8"
+canonicalSha256: "4a486258e0f74b73"
 slug: "/ru/docs/language/syntax"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     print(f"norm^2 = {norm_sq(&origin)}");
 }
 ```
+
+## Краткая таблица синтаксиса {#syntax-quick-reference}
+
+| Конструкция | Синтаксис Verum | Примечание |
+|---|---|---|
+| Запись (struct) | `type Point is { x: Float, y: Float };` | Точка с запятой завершает объявления `type` |
+| Сумма типов (enum) | `type Result<T, E> is Ok(T) \| Err(E);` | Уточняется через `.` (`Result.Ok(v)`) |
+| Протокол (trait) | `type Show is protocol { fn show(&self) -> Text; };` | Реализуется через `implement Show for T { ... }` |
+| Ньютайп и уточнение | `type Port is Int { 1 <= self && self <= 65535 };` | Проверяется статически или через SMT |
+| Импорт | `mount core.collections.{List, Map};` | Всюду точки — никогда `::` |
+| Форматная строка | `f"x={x}, y={y:.2}"` | Без макроса `format!` |
+| Встроенные функции и макросы | `print("hi")`, `assert(ok)`, `@derive(Clone)` | `@` для этапа компиляции; никогда `!` |
+| Проверка по образцу | `val is Maybe.Some(x)` | Заменяет `matches!` |
 
 ## Лексическая структура {#lexical-structure}
 

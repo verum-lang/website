@@ -70,6 +70,12 @@ fn main() {
 | **Static** (`@injectable` / `inject`) | compile time | 0 ns | singletons, well-known backends |
 | **Dynamic** (`context Name` / `provide` / `using`) | task-local slots | ~2–30 ns | request-scoped, late-bound, test-mockable |
 
+### Choosing static vs dynamic DI {#choosing-di-mode}
+
+- Reach for **dynamic `context` + `using [...]` + `provide`** whenever tests swap in fakes/mocks, when state is scoped per request/task, or when library code should remain decoupled from concrete implementations.
+- Reach for **static `@injectable` + `inject`** for process-wide singletons (connection pools, configuration snapshots, metrics registries) where compile-time resolution and 0 ns overhead matter more than per-request substitution.
+- For thread-local / task-slot mechanics underneath `using [...]`, see [`core.runtime.ctx_bridge`](./runtime.md).
+
 ### Static — `@injectable` / `inject`
 
 ```verum

@@ -17,7 +17,7 @@ status_defects:
     summary: "Polling de E/S assíncrona via IoEngine.poll permanece parcial entre plataformas"
 locale: "pt-br"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/pt-br/docs/stdlib/io"
 ---
 
@@ -72,6 +72,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## Receitas comuns de E/S {#common-io-recipes}
+
+| Tarefa | API | Módulo |
+|---|---|---|
+| Ler ou escrever um arquivo inteiro | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| Usar buffer em leituras/escritas pequenas repetidas | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| Buffer de bytes em memória com posicionamento (seek) | `BufferCursor<T>` (alias `Cursor<T>`) | `core.io.buffer` |
+| Construir e inspecionar caminhos do sistema de arquivos | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| Percorrer diretórios e inspecionar metadados | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| Iniciar um processo filho | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| E/S de fluxo assíncrona não bloqueante | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## Status dos submódulos {#submodule-status}
 

@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll을 통한 비동기 I/O 폴링은 여러 플랫폼에서 여전히 부분적으로만 지원됩니다"
 locale: "ko"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/ko/docs/stdlib/io"
 ---
 
@@ -72,6 +72,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## 자주 쓰는 I/O 레시피 {#common-io-recipes}
+
+| 작업 | API | 모듈 |
+|---|---|---|
+| 파일 전체 읽기 또는 쓰기 | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| 반복적인 작은 읽기/쓰기 버퍼링 | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| 탐색(seek) 가능한 인메모리 바이트 버퍼 | `BufferCursor<T>` (별칭 `Cursor<T>`) | `core.io.buffer` |
+| 파일시스템 경로 생성 및 검사 | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| 디렉터리 순회 및 메타데이터 검사 | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| 자식 프로세스 생성 | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| 논블로킹 비동기 스트림 I/O | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## 하위 모듈 상태 {#submodule-status}
 

@@ -5,7 +5,7 @@ status: partial
 status_detail: "識別子、属性、コンテキスト、リソース、スパン、サンプラー、エクスポーター、プロセッサ、およびエンドツーエンド配信パイプラインについてインタプリタ適合性スイートがパスしています。カスタムプロトコルオブジェクトステージ、バッチワーカー実行時パス、および完全なネイティブ AOT パリティは引き続き部分的です。"
 locale: "ja"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/ja/docs/stdlib/tracing"
 ---
 
@@ -92,6 +92,15 @@ let _ = global_tracer_provider().shutdown(Duration.from_secs(5));
 プロバイダは起動時に一度インストールし、トレーサーはコンポーネントごとに一度解決します：
 
 - 別のプロバイダで置き換えても、以前のプロバイダと既に配布されたトレーサーは引き続き利用可能です。バッファリングされたスパンを保持している場合は、先に以前のプロバイダ上で `shutdown(timeout)` を呼び出してください。
+
+### エクスポータの選び方 {#choosing-an-exporter}
+
+| エクスポータ | ハンドルコンストラクタ | 適した用途 |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | 最小限のオーバーヘッドが求められる本番ベンチマークやテレメトリ無効化時 |
+| `StdoutExporter` | `ExporterHandle.stdout()` | ローカル CLI 開発およびコンテナのログ収集 |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | エクスポートされた `SpanData` の厳密なアサーションを行う単体・結合テスト |
+| `FileExporter` | `ExporterHandle.file(exporter)` | ローカルの JSONL／ログファイルへのオフラインのトレース記録 |
 - プロバイダがインストールされる前は、`global_tracer_provider()` は新しいノーオペレーションプロバイダを返します。プロセッサがゼロ個のプロバイダは、有効な親コンテキストを伝播し続ける `NoopTracer` ハンドルを作成します。
 - `ProcessorHandle.batch(...)` および `ProcessorHandle.batch_with(...)` は `spawn_detached` でバックグラウンドワーカーを起動するため、アクティブな非同期ランタイムを必要とします。`ProcessorHandle.simple(...)` は同期的です。
 

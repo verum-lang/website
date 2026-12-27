@@ -3,7 +3,7 @@ title: "Kapan menggunakan &checked T vs &T vs &unsafe T"
 description: Tiga tingkat referensi, satu keputusan.
 locale: "id"
 canonicalId: "cookbook/references"
-canonicalSha256: "30efc9124dea6071"
+canonicalSha256: "409301005e4a7641"
 slug: "/id/docs/cookbook/references"
 ---
 
@@ -30,6 +30,14 @@ slug: "/id/docs/cookbook/references"
 
 `&T`. Pada **1,2–1,7 ns** (jauh di bawah target 15 ns), pemeriksaan tersebut
 tak terasa di hampir seluruh kode.
+
+## Perbandingan tiga tingkat {#three-tier-comparison}
+
+| Tingkat | Sintaks | Biaya per deref | Otoritas keselamatan | Pemicu / kasus penggunaan umum |
+|---|---|---|---|---|
+| **Tingkat 0** | `&T` / `&mut T` | ~1,2–1,7 ns (target &lt; 15 ns) | Pemeriksaan generasi + epoch CBGR runtime | Bawaan untuk 90%+ kode; referensi yang disimpan di koleksi, dikembalikan, atau melintasi batas buram |
+| **Tingkat 1** | `&checked T` / `&checked mut T` | 0 ns | Analisis pelolosan waktu kompilasi | Perulangan dalam yang panas dan kernel numerik saat Anda menginginkan galat kompilasi jika peminjaman lolos secara tidak sengaja |
+| **Tingkat 2** | `&unsafe T` / `&unsafe mut T` | 0 ns | Bukti `// SAFETY:` yang didokumentasikan pemanggil | Batas FFI, alokator kustom di `core.mem`, dan struktur data bebas-kunci yang terverifikasi |
 
 ---
 

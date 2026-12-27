@@ -4,7 +4,7 @@ title: "Système de construction"
 description: "Documentation Verum : système de construction."
 locale: "fr"
 canonicalId: "tooling/build-system"
-canonicalSha256: "fe8f6b13aefdc589"
+canonicalSha256: "8d34d96ad81ea800"
 slug: "/fr/docs/tooling/build-system"
 ---
 
@@ -21,6 +21,16 @@ Trois profils intégrés :
 - **`dev`** (par défaut) — compilation rapide, informations de débogage, CBGR activé, `@verify(runtime)`.
 - **`release`** — LLVM `-O3`, LTO, promotion CBGR agressive (`cbgr_checks = "optimized"`).
 - **`bench`** — optimisations `release` avec conservation des symboles de débogage pour le profilage.
+
+### Comparaison des profils {#profile-comparison}
+
+| Profil | Invocation | Optimisations | Informations de débogage | CBGR et vérification par défaut |
+|---|---|---|---|---|
+| `dev` | `verum build` | Compilation rapide (`opt_level = 0`) | Activées | Vérifications CBGR complètes, `@verify(runtime)` |
+| `release` | `verum build --release` | `-O3` + LTO | Désactivées | CBGR promu par analyse d’échappement (`optimized`) |
+| `bench` | `verum bench` | `-O3` | Activées (pour les profileurs) | Optimisations `release` avec tables de symboles |
+
+Pour le schéma complet du manifeste (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), consultez la **[référence `verum.toml`](/fr/docs/reference/verum-toml)**.
 
 Personnalisez dans `verum.toml` (champs `[profile.<name>]` issus de `Profile`) :
 

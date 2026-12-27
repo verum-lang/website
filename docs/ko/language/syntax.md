@@ -4,7 +4,7 @@ title: 구문
 description: "Verum의 전체 어휘 및 구문 표면 사양."
 locale: "ko"
 canonicalId: "language/syntax"
-canonicalSha256: "df27f9ddb35f0ae8"
+canonicalSha256: "4a486258e0f74b73"
 slug: "/ko/docs/language/syntax"
 ---
 
@@ -35,6 +35,19 @@ fn main() {
     print(f"norm^2 = {norm_sq(&origin)}");
 }
 ```
+
+## 구문 빠른 참조 표 {#syntax-quick-reference}
+
+| 구문 요소 | Verum 구문 | 비고 |
+|---|---|---|
+| 레코드 (struct) | `type Point is { x: Float, y: Float };` | 세미콜론으로 `type` 선언을 종료 |
+| 합 타입 (enum) | `type Result<T, E> is Ok(T) \| Err(E);` | `.`으로 한정 (`Result.Ok(v)`) |
+| 프로토콜 (trait) | `type Show is protocol { fn show(&self) -> Text; };` | `implement Show for T { ... }`로 구현 |
+| 뉴타입 및 정제 | `type Port is Int { 1 <= self && self <= 65535 };` | 정적 검사 또는 SMT로 검증 |
+| 임포트 | `mount core.collections.{List, Map};` | 어디서나 점(`.`) 사용 — `::` 사용 안 함 |
+| 포맷 문자열 | `f"x={x}, y={y:.2}"` | `format!` 매크로 없음 |
+| 내장 함수 및 매크로 | `print("hi")`, `assert(ok)`, `@derive(Clone)` | 컴파일 타임에는 `@` 사용; `!` 사용 안 함 |
+| 패턴 검사 | `val is Maybe.Some(x)` | `matches!` 대체 |
 
 ## 어휘 구조 {#lexical-structure}
 

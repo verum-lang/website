@@ -17,7 +17,7 @@ status_defects:
     summary: "Polling I/O asinkron melalui IoEngine.poll masih bersifat parsial di berbagai platform"
 locale: "id"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/id/docs/stdlib/io"
 ---
 
@@ -71,6 +71,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## Resep I/O umum {#common-io-recipes}
+
+| Tugas | API | Modul |
+|---|---|---|
+| Membaca atau menulis seluruh berkas | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| Menyangga pembacaan/penulisan kecil berulang | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| Penyangga bita dalam-memori dengan *seek* | `BufferCursor<T>` (alias `Cursor<T>`) | `core.io.buffer` |
+| Membangun dan memeriksa jalur sistem berkas | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| Menelusuri direktori dan memeriksa metadata | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| Meluncurkan proses anak | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| I/O aliran asinkron non-pemblokiran | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## Status submodul {#submodule-status}
 

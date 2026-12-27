@@ -5,7 +5,7 @@ status: partial
 status_detail: "Les suites de conformité sous l'interpréteur réussissent pour les identifiants, attributs, contextes, ressources, spans, échantillonneurs, exportateurs, processeurs et le pipeline de livraison de bout en bout. Les étapes personnalisées par objets de protocole, les chemins d'exécution des travailleurs par lots et la parité AOT native complète restent partiels."
 locale: "fr"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/fr/docs/stdlib/tracing"
 ---
 
@@ -112,6 +112,15 @@ par composant :
 - Installer un remplacement laisse utilisables le fournisseur précédent et tous
   les traceurs déjà distribués ; appelez d’abord `shutdown(timeout)` sur le
   fournisseur précédent s’il retient des spans en tampon.
+
+### Choisir un exportateur {#choosing-an-exporter}
+
+| Exportateur | Constructeur de poignée | Idéal pour |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | Benchmarks de production ou télémétrie désactivée avec surcoût minimal |
+| `StdoutExporter` | `ExporterHandle.stdout()` | Développement CLI local et collecteurs de journaux en conteneur |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Tests unitaires et d’intégration vérifiant les `SpanData` exacts exportés |
+| `FileExporter` | `ExporterHandle.file(exporter)` | Capture de traces hors ligne vers des fichiers JSONL/journaux locaux |
 - Avant qu’un fournisseur ne soit installé, `global_tracer_provider()` retourne un
   nouveau fournisseur sans effet. Un fournisseur sans processeur crée des
   poignées `NoopTracer` qui continuent de propager des contextes parents

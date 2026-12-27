@@ -4,7 +4,7 @@ title: Bảng điều khiển
 description: Bảng điều khiển số liệu trực tiếp với biểu đồ, luồng đăng ký bất đồng bộ và khung chia.
 locale: "vi"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/vi/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "Ví dụ hướng dẫn từng bước sử dụng bố cục, widget và subscription của core.term; core-tests/term/app/command ở mức stable trong khi các bộ kiểm thử widget Layer 5 và subscription/vòng lặp sự kiện Layer 6 vẫn ở trạng thái unverified trong INVENTORY.md."
@@ -120,6 +120,9 @@ implement Model for Dashboard {
         // `TermSplit` holds pure widget config; the ratio lives in `SplitState`.
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Draw the interactive pane divider directly into the frame's buffer.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // Sidebar — processes rendered as styled lines inside a bordered pane
         let mut rows: List<Line> = List.new();

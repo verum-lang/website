@@ -3,7 +3,7 @@ title: Gerçekten kullanacağınız iyileştirme örüntüleri
 description: "İyileştirme türleriyle alan modelleme — yaygın deyimler ve ödünleşimleri."
 locale: "tr"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/tr/docs/cookbook/refinements"
 ---
 
@@ -18,6 +18,16 @@ zamanı maliyeti yoktur.
 Dilbilgisi ve biçimsel ayrıntılar için
 [language/refinement-types](/tr/docs/language/refinement-types)
 sayfasına bakın. Bu sayfa tariflerin menüsüdür.
+
+## İyileştirme biçimi seçme {#choosing-a-refinement-form}
+
+| Biçim | Sözdizimi | Kapsam | En uygun kullanım |
+|---|---|---|---|
+| Satır içi tür iyileştirmesi | `Int { self > 0 }` | Tek değer veya takma ad | Yeniden kullanılabilir alan skalerleri (`Port`, `Percentage`, `NonEmpty<T>`) |
+| Tüm kayıt `where` | `type R is { ... } where self.head < self.capacity;` | Alanlar arası değişmez | Alanları birbirini kısıtlayan kayıtlar (halka arabellekler, aralıklar) |
+| Fonksiyon `requires` | `fn f(a: Int, b: Int) where requires b != 0` | Parametreler arası önkoşul | İki veya daha fazla argüman arasındaki ilişkiler |
+| Fonksiyon `ensures` | `where ensures result >= lo && result <= hi` | `result` üzerinde sonkoşul | Aşağı akış çağıranları için çıktı özelliklerini garanti etme |
+| Bağımlı `meta` parametresi | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Derleme zamanı boyut parametresi | Sabit diziler olmadan parametreleştirilmiş uzunluk/boyut sınırları |
 
 ## Sayısal sınırlar {#numeric-bounds}
 

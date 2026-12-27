@@ -4,7 +4,7 @@ title: Składnia
 description: Kompletna powierzchnia leksykalna i składniowa języka Verum.
 locale: "pl"
 canonicalId: "language/syntax"
-canonicalSha256: "df27f9ddb35f0ae8"
+canonicalSha256: "4a486258e0f74b73"
 slug: "/pl/docs/language/syntax"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     print(f"norm^2 = {norm_sq(&origin)}");
 }
 ```
+
+## Tabela szybkiego przeglądu składni {#syntax-quick-reference}
+
+| Konstrukcja | Składnia Verum | Uwaga |
+|---|---|---|
+| Rekord (struct) | `type Point is { x: Float, y: Float };` | Średnik kończy deklaracje `type` |
+| Typ sumaryczny (enum) | `type Result<T, E> is Ok(T) \| Err(E);` | Kwalifikowane kropką `.` (`Result.Ok(v)`) |
+| Protokół (trait) | `type Show is protocol { fn show(&self) -> Text; };` | Implementowane przez `implement Show for T { ... }` |
+| Nowy typ (newtype) i uściślenie | `type Port is Int { 1 <= self && self <= 65535 };` | Sprawdzane statycznie lub przez SMT |
+| Import | `mount core.collections.{List, Map};` | Wszędzie kropki — nigdy `::` |
+| Ciąg formatujący | `f"x={x}, y={y:.2}"` | Brak makra `format!` |
+| Funkcje wbudowane i makra | `print("hi")`, `assert(ok)`, `@derive(Clone)` | `@` dla czasu kompilacji; nigdy `!` |
+| Test wzorca | `val is Maybe.Some(x)` | Zastępuje `matches!` |
 
 ## Struktura leksykalna {#lexical-structure}
 

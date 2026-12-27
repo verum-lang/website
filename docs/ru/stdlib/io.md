@@ -17,7 +17,7 @@ status_defects:
     summary: "Асинхронный опрос ввода-вывода через IoEngine.poll остаётся частичным на разных платформах"
 locale: "ru"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/ru/docs/stdlib/io"
 ---
 
@@ -73,6 +73,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## Частые рецепты ввода-вывода {#common-io-recipes}
+
+| Задача | API | Модуль |
+|---|---|---|
+| Прочитать или записать файл целиком | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| Буферизовать повторяющиеся мелкие чтения/записи | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| Байтовый буфер в памяти с позиционированием | `BufferCursor<T>` (псевдоним `Cursor<T>`) | `core.io.buffer` |
+| Конструировать и разбирать пути файловой системы | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| Обходить каталоги и проверять метаданные | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| Запустить дочерний процесс | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| Неблокирующий асинхронный потоковый ввод-вывод | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## Статус подмодулей {#submodule-status}
 

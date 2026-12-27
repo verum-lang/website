@@ -18,6 +18,16 @@ Three built-in profiles:
 - **`release`** — LLVM `-O3`, LTO, aggressive CBGR promotion (`cbgr_checks = "optimized"`).
 - **`bench`** — release optimisations with debug symbols kept for profiling.
 
+### Profile comparison {#profile-comparison}
+
+| Profile | Invocation | Optimisations | Debug info | CBGR & verification default |
+|---|---|---|---|---|
+| `dev` | `verum build` | Fast compile (`opt_level = 0`) | Enabled | Full CBGR checks, `@verify(runtime)` |
+| `release` | `verum build --release` | `-O3` + LTO | Disabled | Escape-promoted CBGR (`optimized`) |
+| `bench` | `verum bench` | `-O3` | Enabled (for profilers) | Release optimisations with symbol tables |
+
+For the complete manifest schema (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), see the **[`verum.toml` reference](/docs/reference/verum-toml)**.
+
 Customise in `verum.toml` (`[profile.<name>]` fields from `Profile`):
 
 ```toml

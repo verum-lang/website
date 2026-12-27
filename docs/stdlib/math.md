@@ -32,6 +32,16 @@ top of CPU intrinsics.
   portable SIMD lanes, and `core.random` for scalar pseudorandom or
   cryptographically secure random generation.
 
+## Choosing a `core.math` domain {#choosing-a-math-domain}
+
+| Workload | Start with | Ring | Typical entry points |
+|---|---|---|---|
+| Scalar math, integer arithmetic, big integers, bitvectors | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Ring 2 | `f64_decompose`, `BigUint`, Euclidean/floor/ceil division |
+| Vectors, matrices, decompositions, numerical calculus | `linalg`, `calculus`, `complex` | Ring 2 | Matrix ops, transpose, numerical integration/differentiation |
+| Tensors, automatic differentiation, neural nets, SSMs | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, forward/reverse autodiff, layers |
+| Distributed collectives & vector PRNG | `distributed`, `random_vec` | Ring 3 | Collective metadata, splittable vector RNG |
+| Pure math, HoTT/cubical, ∞-topos & framework axioms | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Paths, fibrations, epistemic theories, OWL 2 FS |
+
 ## Module status {#module-status}
 
 Each audited `core.math.*` module tracks conformance in `core-tests/math/`

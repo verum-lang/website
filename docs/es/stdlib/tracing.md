@@ -5,7 +5,7 @@ status: partial
 status_detail: "Las suites de conformidad en el intérprete pasan para identificadores, atributos, contexto, recurso, span, muestreador, exportador, procesador y canalización de entrega de extremo a extremo. Las etapas de objetos de protocolo personalizados, las rutas de ejecución con trabajador por lotes y la paridad nativa AOT completa siguen siendo parciales."
 locale: "es"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/es/docs/stdlib/tracing"
 ---
 
@@ -110,6 +110,15 @@ Instale un proveedor una vez al arrancar y resuelva un rastreador una vez por
 componente:
 
 - Instalar un reemplazo deja utilizables el proveedor anterior y cualquier rastreador ya entregado; llame primero a `shutdown(timeout)` en el proveedor anterior si contiene spans en búfer.
+
+### Cómo elegir un exportador {#choosing-an-exporter}
+
+| Exportador | Constructor del manejador | Ideal para |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | Pruebas de rendimiento en producción o telemetría desactivada con sobrecarga mínima |
+| `StdoutExporter` | `ExporterHandle.stdout()` | Desarrollo local en CLI y recolectores de registros (*logs*) en contenedores |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Pruebas unitarias y de integración que verifican los `SpanData` exportados exactos |
+| `FileExporter` | `ExporterHandle.file(exporter)` | Captura de trazas sin conexión en archivos locales JSONL o de registro |
 - Antes de instalar ningún proveedor, `global_tracer_provider()` devuelve un nuevo proveedor *no-op*. Un proveedor sin procesadores crea manejadores `NoopTracer` que aun así propagan contextos padre válidos.
 - `ProcessorHandle.batch(...)` y `ProcessorHandle.batch_with(...)` generan un trabajador en segundo plano con `spawn_detached` y, por tanto, requieren un entorno de ejecución asíncrono activo. `ProcessorHandle.simple(...)` es síncrono.
 

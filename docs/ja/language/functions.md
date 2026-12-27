@@ -4,7 +4,7 @@ title: 関数
 description: "Verum ドキュメント: 関数。"
 locale: "ja"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/ja/docs/language/functions"
 ---
 
@@ -46,6 +46,24 @@ public async fn invoke(callback: async fn(&mut Int) -> Int,
 | `unsafe` | 未検査の操作を実行する可能性がある | 呼び出し側に `unsafe { ... }` ブロックが必要 |
 
 修飾子とコンテキスト要件は異なるコントラクトを表します。特に、`async` は純粋性を要求せず、`using [...]` は計算特性の集合ではなくランタイム依存性を宣言します。
+
+### シグネチャの記述順テンプレート {#signature-order-template}
+
+すべての Verum 関数シグネチャは、次の正規の節順序（`grammar/verum.ebnf`）に従います：
+
+```verum
+@verify(formal)                                 // 1. attributes
+public                                          // 2. visibility (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. modifiers (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. runtime DI contexts
+    where T: Display                            // 6. generic bounds
+    requires items.len() > 0                    // 7. preconditions
+    ensures result >= 0                         // 8. postconditions
+{
+    items.len()
+}
+```
 
 ### 純粋性と計算特性 {#purity-and-computational-properties}
 

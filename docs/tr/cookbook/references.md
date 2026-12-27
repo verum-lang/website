@@ -3,7 +3,7 @@ title: "&checked T, &T ve &unsafe T ne zaman kullanılır"
 description: "Üç referans katmanı, tek karar."
 locale: "tr"
 canonicalId: "cookbook/references"
-canonicalSha256: "30efc9124dea6071"
+canonicalSha256: "409301005e4a7641"
 slug: "/tr/docs/cookbook/references"
 ---
 
@@ -29,6 +29,14 @@ slug: "/tr/docs/cookbook/references"
 
 `&T`. **1.2–1.7 ns** düzeyinde (15 ns hedefinin oldukça altında) denetim,
 neredeyse tüm kodlarda görünmezdir.
+
+## Üç katman karşılaştırması {#three-tier-comparison}
+
+| Katman | Sözdizimi | Dereferans başı maliyet | Güvenlik yetkisi | Tipik tetikleyiciler / kullanım alanları |
+|---|---|---|---|---|
+| **Katman 0** | `&T` / `&mut T` | ~1.2–1.7 ns (hedef &lt; 15 ns) | Çalışma zamanı CBGR nesil + dönem denetimi | Kodun %90+'ı için varsayılan; koleksiyonlarda saklanan, döndürülen veya opak sınırları geçen referanslar |
+| **Katman 1** | `&checked T` / `&checked mut T` | 0 ns | Derleme zamanı kaçış analizi | Ödünç alma kazara kaçtığında derleme hatası istediğiniz sıcak iç döngüler ve sayısal çekirdekler |
+| **Katman 2** | `&unsafe T` / `&unsafe mut T` | 0 ns | Çağıran tarafından belgelenmiş `// SAFETY:` kanıtı | FFI sınırları, `core.mem` içindeki özel ayırıcılar ve doğrulanmış kilitsiz veri yapıları |
 
 ---
 

@@ -4,7 +4,7 @@ title: "Hàm"
 description: "Tài liệu Verum: Hàm."
 locale: "vi"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/vi/docs/language/functions"
 ---
 
@@ -58,6 +58,24 @@ Thứ tự rất quan trọng đối với `function_modifiers`:
 Các bổ từ và yêu cầu ngữ cảnh diễn đạt những khế ước khác nhau. Cụ thể,
 `async` không yêu cầu tính thuần túy, và `using [...]` khai báo các phụ thuộc
 thời điểm chạy thay vì một tập các thuộc tính tính toán.
+
+### Mẫu thứ tự chữ ký hàm {#signature-order-template}
+
+Mọi chữ ký hàm trong Verum đều tuân theo một thứ tự mệnh đề chuẩn (`grammar/verum.ebnf`):
+
+```verum
+@verify(formal)                                 // 1. attributes
+public                                          // 2. visibility (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. modifiers (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. runtime DI contexts
+    where T: Display                            // 6. generic bounds
+    requires items.len() > 0                    // 7. preconditions
+    ensures result >= 0                         // 8. postconditions
+{
+    items.len()
+}
+```
 
 ### Tính thuần túy và thuộc tính tính toán {#purity-and-computational-properties}
 

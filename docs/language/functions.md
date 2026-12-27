@@ -55,6 +55,24 @@ Modifiers and context requirements express different contracts. In particular,
 `async` does not request purity, and `using [...]` declares runtime dependencies
 rather than a set of computational properties.
 
+### Signature order template {#signature-order-template}
+
+Every Verum function signature follows one canonical clause order (`grammar/verum.ebnf`):
+
+```verum
+@verify(formal)                                 // 1. attributes
+public                                          // 2. visibility (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. modifiers (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. runtime DI contexts
+    where T: Display                            // 6. generic bounds
+    requires items.len() > 0                    // 7. preconditions
+    ensures result >= 0                         // 8. postconditions
+{
+    items.len()
+}
+```
+
 ### Purity and computational properties
 
 `pure fn` checks the computational requirements of its body and the

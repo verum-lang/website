@@ -3,7 +3,7 @@ title: "Рассуждения на OWL 2 — классификация, неп
 description: "Небольшая онтология в стиле Pizza на Verum. Классифицируйте иерархию, проверьте непротиворечивость, выполните запрос поглощения — всё из того же исходного кода, который повторно проверяет доверенное ядро."
 locale: "ru"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/ru/docs/cookbook/owl2-reasoning"
 ---
 
@@ -19,6 +19,16 @@ Protégé / Pellet / HermiT по учебным материалам. Онтол
 **[Верификация → Интеграция OWL 2](/ru/docs/verification/owl2)**;
 полное семейство атрибутов — в
 **[stdlib → взаимодействие теорий](/ru/docs/stdlib/theory-interop)**.
+
+## Сводка атрибутов OWL 2 {#owl2-attribute-summary}
+
+| Атрибут | Цель | Значение |
+|---|---|---|
+| `@owl2_class` | объявление `type` | Объявляет именованный класс OWL 2 в онтологии |
+| `@owl2_subclass_of(Parent)` | объявление `type` | Утверждает отношение подкласса (`SubClassOf(Child, Parent)`) |
+| `@owl2_disjoint_with([Other, ...])` | объявление `type` | Утверждает взаимную непересекаемость (`DisjointClasses`) |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | объявление `fn` | Объявляет объектное свойство или свойство данных с доменом, областью значений и алгебраическими характеристиками (`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …) |
+| `@owl2_has_key([...])` | объявление `type` | Объявляет аксиому ключа OWL 2, идентифицирующую экземпляры по значениям свойств |
 
 ## 1. Онтология {#1-the-ontology}
 

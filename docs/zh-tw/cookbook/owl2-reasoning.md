@@ -3,7 +3,7 @@ title: "OWL 2 推理 — 分類、一致性、包含關係"
 description: "在 Verum 中建構一個小型 Pizza 風格本體論。對階層進行分類、檢查一致性、查詢包含關係 — 全數源自可信核心會重新驗證的同一份原始碼。"
 locale: "zh-tw"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/zh-tw/docs/cookbook/owl2-reasoning"
 ---
 
@@ -12,6 +12,16 @@ slug: "/zh-tw/docs/cookbook/owl2-reasoning"
 本實戰範例將以一個具體的小型本體論展示完整的 OWL 2 堆疊 — 它是 Protégé / Pellet / HermiT 使用者從訓練教材中熟知的 Manchester Pizza Ontology 在 Verum 中的對應版本。整個本體論可放進單一檔案中，透過 `verum audit --owl2-classify` 執行後可產出類別階層，並由 `@verify(formal)` 用於下游推理。
 
 關於底層框架請參閱 **[驗證 → OWL 2 整合](/zh-tw/docs/verification/owl2)**；關於完整的屬性家族請參閱 **[stdlib → 理論互通](/zh-tw/docs/stdlib/theory-interop)**。
+
+## OWL 2 屬性摘要 {#owl2-attribute-summary}
+
+| 屬性 | 目標 | 意義 |
+|---|---|---|
+| `@owl2_class` | `type` 宣告 | 在本體論中宣告具名 OWL 2 類別 |
+| `@owl2_subclass_of(Parent)` | `type` 宣告 | 斷言類別包含關係（`SubClassOf(Child, Parent)`） |
+| `@owl2_disjoint_with([Other, ...])` | `type` 宣告 | 斷言彼此互斥不相交（`DisjointClasses`） |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | `fn` 宣告 | 宣告具定義域、值域及代數特徵（`Functional`、`InverseFunctional`、`Transitive`、`Symmetric` 等）的物件／資料屬性 |
+| `@owl2_has_key([...])` | `type` 宣告 | 宣告依據屬性值識別執行個體的 OWL 2 鍵值公理 |
 
 ## 1. 本體論定義 {#1-the-ontology}
 

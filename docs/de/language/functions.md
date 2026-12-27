@@ -4,7 +4,7 @@ title: Funktionen
 description: "Verum-Dokumentation: Funktionen."
 locale: "de"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/de/docs/language/functions"
 ---
 
@@ -63,6 +63,24 @@ Modifikatoren und Kontextanforderungen drücken unterschiedliche
 Verträge aus. Insbesondere verlangt `async` keine Reinheit, und
 `using [...]` deklariert Laufzeitabhängigkeiten statt einer Menge von
 Berechnungseigenschaften.
+
+### Vorlage für die Signaturreihenfolge {#signature-order-template}
+
+Jede Verum-Funktionssignatur folgt einer einheitlichen kanonischen Klauselreihenfolge (`grammar/verum.ebnf`):
+
+```verum
+@verify(formal)                                 // 1. attributes
+public                                          // 2. visibility (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. modifiers (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. runtime DI contexts
+    where T: Display                            // 6. generic bounds
+    requires items.len() > 0                    // 7. preconditions
+    ensures result >= 0                         // 8. postconditions
+{
+    items.len()
+}
+```
 
 ### Reinheit und Berechnungseigenschaften {#purity-and-computational-properties}
 

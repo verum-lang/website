@@ -3,13 +3,24 @@ title: "既存関数への @verify(formal) の追加"
 description: 通常の関数を検証ラダーの上位段階へ引き上げる手順を解説します。
 locale: "ja"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/ja/docs/cookbook/adding-verification"
 ---
 
 # `@verify(formal)` の追加 {#adding-verify-formal}
 
 既存のコードには、すでに `@verify(static)`（データフロー解析 + CBGR（ケイパビリティ付き世代参照）+ 基本的な篩型検査）が適用されています。ここでは、1 つの関数を SMT 検証の段階へ引き上げる方法を説明します。
+
+## 検証レベルとループ節 {#verification-levels-summary}
+
+| アノテーション / 節 | 検査内容 | 典型的なコスト | 使いどころ |
+|---|---|---|---|
+| `@verify(runtime)` | 実行時アサーションのみを出力（SMT 呼び出しなし） | コンパイル 0 ms | 初期プロトタイピングと動的境界 |
+| `@verify(static)` | データフロー、CBGR、構造的型チェック | &lt; 1 ms | 日常的な関数（デフォルトの高速パス） |
+| `@verify(fast)` | 短いタイムアウト付きのケイパビリティルーティング SMT（unknown はブロックしない） | 約 1–10 ms | フィードバックを得ながらの高速な反復編集 |
+| `@verify(formal)` | `requires`、`ensures`、および篩型の完全な SMT 証明 | 約 5–100 ms | 本番環境の不変条件とビジネスロジック |
+| `@verify(thorough)` / `reliable` / `certified` | ポートフォリオ競合、クロスソルバー合意、およびカーネル検査済み証明書 | 50 ms – 数秒 | セキュリティ上重要なパーサー、暗号処理、アロケータ |
+| `invariant <pred>` / `decreases <expr>` | ループの帰納的不変条件 + 厳密な停止性尺度 | `@verify(formal)` 以上と併せて証明 | 形式検証された関数内のすべてのループ |
 
 ### 出発点 {#starting-point}
 

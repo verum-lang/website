@@ -4,7 +4,7 @@ title: Система збирання
 description: "Документація Verum: Система збирання."
 locale: "uk"
 canonicalId: "tooling/build-system"
-canonicalSha256: "fe8f6b13aefdc589"
+canonicalSha256: "8d34d96ad81ea800"
 slug: "/uk/docs/tooling/build-system"
 ---
 
@@ -19,6 +19,16 @@ slug: "/uk/docs/tooling/build-system"
 - **`dev`** (за замовчуванням) — швидка компіляція, налагоджувальна інформація, CBGR увімкнено, `@verify(runtime)`.
 - **`release`** — LLVM `-O3`, LTO, агресивне підвищення рівня CBGR (`cbgr_checks = "optimized"`).
 - **`bench`** — оптимізації release зі збереженням налагоджувальних символів для профілювання.
+
+### Порівняння профілів {#profile-comparison}
+
+| Профіль | Виклик | Оптимізації | Налагоджувальна інформація | CBGR і верифікація за замовчуванням |
+|---|---|---|---|---|
+| `dev` | `verum build` | Швидка компіляція (`opt_level = 0`) | Увімкнено | Повні перевірки CBGR, `@verify(runtime)` |
+| `release` | `verum build --release` | `-O3` + LTO | Вимкнено | CBGR із підвищенням за аналізом втечі (`optimized`) |
+| `bench` | `verum bench` | `-O3` | Увімкнено (для профілювальників) | Оптимізації release із таблицями символів |
+
+Повну схему маніфесту (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) див. у **[довіднику `verum.toml`](/uk/docs/reference/verum-toml)**.
 
 Налаштування у `verum.toml` (поля `[profile.<name>]` із `Profile`):
 

@@ -3,7 +3,7 @@ title: "Verfeinerungsmuster für die Praxis"
 description: "Domänenmodellierung mit Verfeinerungstypen – gängige Idiome und ihre Kompromisse."
 locale: "de"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/de/docs/cookbook/refinements"
 ---
 
@@ -18,6 +18,16 @@ Verfeinerung nicht an einer dynamischen Grenze validiert wird
 Für Grammatik und formale Details siehe
 [language/refinement-types](/de/docs/language/refinement-types). Diese
 Seite ist die Rezeptsammlung.
+
+## Die passende Verfeinerungsform wählen {#choosing-a-refinement-form}
+
+| Form | Syntax | Geltungsbereich | Am besten geeignet für |
+|---|---|---|---|
+| Inline-Typverfeinerung | `Int { self > 0 }` | Einzelwert oder Alias | Wiederverwendbare Domänenskalare (`Port`, `Percentage`, `NonEmpty<T>`) |
+| Record-weites `where` | `type R is { ... } where self.head < self.capacity;` | Feldübergreifende Invariante | Records, deren Felder einander einschränken (Ringpuffer, Intervalle) |
+| Funktions-`requires` | `fn f(a: Int, b: Int) where requires b != 0` | Parameterübergreifende Vorbedingung | Beziehungen zwischen zwei oder mehr Argumenten |
+| Funktions-`ensures` | `where ensures result >= lo && result <= hi` | Nachbedingung auf `result` | Zusicherung von Ausgabeeigenschaften für nachgelagerte Aufrufer |
+| Abhängiger `meta`-Parameter | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Größenparameter zur Kompilierzeit | Parametrisierte Längen-/Dimensionsgrenzen ohne feste Arrays |
 
 ## Numerische Grenzen {#numeric-bounds}
 

@@ -3,13 +3,24 @@ title: "Dodawanie @verify(formal) do istniejącej funkcji"
 description: "Przeprowadź zwykłą funkcję przez kolejne szczeble drabiny weryfikacji."
 locale: "pl"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/pl/docs/cookbook/adding-verification"
 ---
 
 # Dodawanie `@verify(formal)` {#adding-verify-formal}
 
 Istniejący kod już na starcie otrzymuje `@verify(static)` — analizę przepływu danych, CBGR oraz podstawowe typy uściślające. Oto jak przenieść pojedynczą funkcję na poziom SMT.
+
+## Poziomy weryfikacji i klauzule pętli {#verification-levels-summary}
+
+| Adnotacja / klauzula | Co sprawdza | Typowy koszt | Kiedy stosować |
+|---|---|---|---|
+| `@verify(runtime)` | Emituje wyłącznie asercje czasu wykonania (bez wywołania SMT) | 0 ms kompilacji | Wczesne prototypowanie i dynamiczne granice |
+| `@verify(static)` | Analiza przepływu danych, CBGR oraz sprawdzanie typów strukturalnych | &lt; 1 ms | Zwykłe funkcje (domyślna szybka ścieżka) |
+| `@verify(fast)` | SMT kierowane przez router możliwości z krótkim limitem czasu (wyniki unknown nie blokują) | ~1–10 ms | Szybka edycja iteracyjna z informacją zwrotną |
+| `@verify(formal)` | Pełny dowód SMT dla `requires`, `ensures` i typów uściślających | ~5–100 ms | Produkcyjne niezmienniki i logika biznesowa |
+| `@verify(thorough)` / `reliable` / `certified` | Wyścig portfela solwerów, zgodność krzyżowa między solwerami i certyfikaty sprawdzane przez jądro | 50 ms – sekundy | Krytyczne pod względem bezpieczeństwa parsery, kryptografia i alokatory |
+| `invariant <pred>` / `decreases <expr>` | Indukcyjny niezmiennik pętli + ścisła miara terminacji | Dowodzone wraz z `@verify(formal)`+ | Każda pętla wewnątrz funkcji weryfikowanej formalnie |
 
 ### Punkt wyjścia {#starting-point}
 

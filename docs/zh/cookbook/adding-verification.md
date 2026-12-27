@@ -3,13 +3,24 @@ title: "为现有函数添加 @verify(formal)"
 description: 逐步将普通函数沿着验证阶梯向上提升。
 locale: "zh"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/zh/docs/cookbook/adding-verification"
 ---
 
 # 添加 `@verify(formal)` {#adding-verify-formal}
 
 现有代码默认已经具备 `@verify(static)`——包含数据流分析、CBGR（基于能力与代际的引用）检查以及基础精化类型检查。下面介绍如何将一个函数逐步提升至 SMT 验证级别。
+
+## 验证级别与循环子句 {#verification-levels-summary}
+
+| 标注 / 子句 | 检查内容 | 典型开销 | 适用场景 |
+|---|---|---|---|
+| `@verify(runtime)` | 仅生成运行时断言（不调用 SMT） | 编译耗时 0 ms | 早期原型开发与动态边界 |
+| `@verify(static)` | 数据流分析、CBGR 与结构类型检查 | &lt; 1 ms | 日常函数（默认快速路径） |
+| `@verify(fast)` | 带短超时的能力路由 SMT（未知结果不阻塞） | ~1–10 ms | 需要即时反馈的快速迭代编辑 |
+| `@verify(formal)` | 对 `requires`、`ensures` 与精化约束进行完整 SMT 证明 | ~5–100 ms | 生产级不变量与核心业务逻辑 |
+| `@verify(thorough)` / `reliable` / `certified` | 组合求解器竞速、跨求解器一致性验证与内核校验的证明证书 | 50 ms – 数秒 | 安全性关键的解析器、密码学与内存分配器 |
+| `invariant <pred>` / `decreases <expr>` | 循环归纳不变量 + 严格终止性度量 | 随 `@verify(formal)`+ 一并证明 | 形式化验证函数中的每一个循环 |
 
 ### 起点 {#starting-point}
 

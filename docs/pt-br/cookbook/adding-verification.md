@@ -3,7 +3,7 @@ title: "Adicionando @verify(formal) a uma função existente"
 description: "Leve uma função comum pela escada de verificação."
 locale: "pt-br"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/pt-br/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,17 @@ slug: "/pt-br/docs/cookbook/adding-verification"
 
 O código existente já recebe `@verify(static)` — fluxo de dados + CBGR +
 refinamentos básicos. Veja como promover uma função até a verificação SMT.
+
+## Níveis de verificação e cláusulas de laço {#verification-levels-summary}
+
+| Anotação / cláusula | O que verifica | Custo típico | Quando usar |
+|---|---|---|---|
+| `@verify(runtime)` | Emite apenas asserções em tempo de execução (sem chamada ao SMT) | 0 ms na compilação | Prototipagem inicial e fronteiras dinâmicas |
+| `@verify(static)` | Fluxo de dados, CBGR e verificações estruturais de tipos | &lt; 1 ms | Funções do dia a dia (caminho rápido padrão) |
+| `@verify(fast)` | SMT roteado por capacidade com tempo limite curto (incógnitas não bloqueiam) | ~1–10 ms | Edição iterativa rápida com feedback |
+| `@verify(formal)` | Prova SMT completa de `requires`, `ensures` e refinamentos | ~5–100 ms | Invariantes de produção e lógica de negócio |
+| `@verify(thorough)` / `reliable` / `certified` | Corrida de portfólio, concordância entre solucionadores e certificados verificados pelo núcleo | 50 ms – segundos | Analisadores críticos de segurança, criptografia e alocadores |
+| `invariant <pred>` / `decreases <expr>` | Invariante indutiva de laço + medida estrita de terminação | Provado em conjunto com `@verify(formal)`+ | Todo laço dentro de uma função formalmente verificada |
 
 ### Ponto de partida {#starting-point}
 

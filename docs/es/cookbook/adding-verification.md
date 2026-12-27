@@ -3,7 +3,7 @@ title: "Cómo añadir @verify(formal) a una función existente"
 description: Lleva una función normal a lo largo de la escalera de verificación.
 locale: "es"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/es/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,17 @@ slug: "/es/docs/cookbook/adding-verification"
 
 El código existente ya recibe `@verify(static)`: flujo de datos, CBGR (referencias generacionales basadas en capacidades) y
 tipos de refinamiento básicos. A continuación se muestra cómo llevar una función hasta SMT.
+
+## Niveles de verificación y cláusulas de bucle {#verification-levels-summary}
+
+| Anotación / cláusula | Qué comprueba | Coste típico | Cuándo recurrir a ella |
+|---|---|---|---|
+| `@verify(runtime)` | Emite solo aserciones en tiempo de ejecución (sin llamada a SMT) | 0 ms de compilación | Prototipado inicial y fronteras dinámicas |
+| `@verify(static)` | Flujo de datos, CBGR y comprobaciones estructurales de tipos | &lt; 1 ms | Funciones cotidianas (ruta rápida predeterminada) |
+| `@verify(fast)` | SMT enrutado por capacidades con tiempo límite corto (los casos desconocidos no bloquean) | ~1–10 ms | Edición iterativa rápida con retroalimentación |
+| `@verify(formal)` | Demostración SMT completa de `requires`, `ensures` y refinamientos | ~5–100 ms | Invariantes de producción y lógica de negocio |
+| `@verify(thorough)` / `reliable` / `certified` | Carrera de portafolio, consenso entre solucionadores y certificados verificados por el núcleo | 50 ms – segundos | Analizadores críticos de seguridad, criptografía y asignadores |
+| `invariant <pred>` / `decreases <expr>` | Invariante inductivo de bucle + medida estricta de terminación | Demostrado junto con `@verify(formal)`+ | Cada bucle dentro de una función verificada formalmente |
 
 ### Punto de partida {#starting-point}
 

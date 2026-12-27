@@ -3,7 +3,7 @@ title: "@verify(formal) zu einer bestehenden Funktion hinzufügen"
 description: Eine einfache Funktion schrittweise auf der Verifikationsleiter nach oben führen.
 locale: "de"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/de/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,17 @@ slug: "/de/docs/cookbook/adding-verification"
 
 Bestehender Code erhält bereits `@verify(static)` — Datenflussanalyse + CBGR (Capability-basierte Generationenreferenzen) +
 grundlegende Verfeinerungen. So stufen Sie eine einzelne Funktion bis zur SMT-Verifikation hoch.
+
+## Verifikationsstufen und Schleifenklauseln {#verification-levels-summary}
+
+| Annotation / Klausel | Was geprüft wird | Typische Kosten | Wann sinnvoll |
+|---|---|---|---|
+| `@verify(runtime)` | Erzeugt nur Laufzeit-Assertions (kein SMT-Aufruf) | 0 ms Kompilierzeit | Frühes Prototyping und dynamische Grenzen |
+| `@verify(static)` | Datenfluss-, CBGR- und strukturelle Typprüfungen | &lt; 1 ms | Alltägliche Funktionen (Standard-Schnellpfad) |
+| `@verify(fast)` | Capability-geroutetes SMT mit kurzem Timeout (`unknown` blockiert nicht) | ~1–10 ms | Schnelles iteratives Editieren mit direktem Feedback |
+| `@verify(formal)` | Vollständiger SMT-Beweis für `requires`, `ensures` und Verfeinerungen | ~5–100 ms | Produktive Invarianten und Geschäftslogik |
+| `@verify(thorough)` / `reliable` / `certified` | Portfolio-Rennen, solverübergreifende Übereinstimmung und kernelgeprüfte Zertifikate | 50 ms – Sekunden | Sicherheitskritische Parser, Krypto und Allokatoren |
+| `invariant <pred>` / `decreases <expr>` | Induktive Schleifeninvariante + striktes Terminierungsmaß | Mit `@verify(formal)`+ bewiesen | Jede Schleife innerhalb einer formal verifizierten Funktion |
 
 ### Ausgangspunkt {#starting-point}
 

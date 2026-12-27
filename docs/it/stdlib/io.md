@@ -17,7 +17,7 @@ status_defects:
     summary: "Il polling di I/O asincrono tramite IoEngine.poll rimane parziale tra le piattaforme"
 locale: "it"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/it/docs/stdlib/io"
 ---
 
@@ -72,6 +72,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## Ricette I/O comuni {#common-io-recipes}
+
+| Attività | API | Modulo |
+|---|---|---|
+| Leggere o scrivere un intero file | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| Bufferizzare letture/scritture brevi ripetute | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| Buffer di byte in memoria con seek | `BufferCursor<T>` (alias `Cursor<T>`) | `core.io.buffer` |
+| Costruire e ispezionare percorsi del filesystem | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| Scorrere directory e ispezionare metadati | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| Avviare un processo figlio | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| I/O asincrono non bloccante su stream | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## Stato dei sottomoduli {#submodule-status}
 

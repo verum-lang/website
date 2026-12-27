@@ -4,7 +4,7 @@ title: Panel de métricas
 description: Panel de métricas en vivo con gráficos, flujos de suscripción asíncronos y paneles divididos.
 locale: "es"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/es/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "Ejemplo guiado con layout, widgets y suscripciones de core.term; core-tests/term/app/command es stable mientras que las suites de widgets de Capa 5 y de suscripciones/bucle de eventos de Capa 6 siguen unverified en INVENTORY.md."
@@ -121,6 +121,9 @@ implement Model for Dashboard {
         // `TermSplit` es configuración pura; la proporción reside en `SplitState`.
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Dibuja el divisor interactivo de paneles directamente en el búfer del fotograma.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // Barra lateral — procesos como líneas dentro de un panel con borde
         let mut rows: List<Line> = List.new();

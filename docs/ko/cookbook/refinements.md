@@ -3,7 +3,7 @@ title: 실제로 활용하는 정제 패턴
 description: 정제 타입을 활용한 도메인 모델링 — 주요 관용구와 트레이드오프.
 locale: "ko"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/ko/docs/cookbook/refinements"
 ---
 
@@ -12,6 +12,16 @@ slug: "/ko/docs/cookbook/refinements"
 정제 타입(refinement type)은 타입에 술어(predicate)를 부착하여, 해당 정제 타입의 모든 값이 그 술어를 만족하도록 합니다. 형식 검증 엔진이 컴파일 시점에 이를 검사하므로, 동적 경계(역직렬화, FFI)에서 정제를 검증하지 않는 한 런타임 비용이 전혀 없습니다.
 
 문법과 형식적 세부 사항은 [language/refinement-types](/ko/docs/language/refinement-types)를 참고하시기 바랍니다. 이 페이지는 실전 레시피 모음입니다.
+
+## 정제 형식 선택하기 {#choosing-a-refinement-form}
+
+| 형식 | 구문 | 범위 | 가장 적합한 용도 |
+|---|---|---|---|
+| 인라인 타입 정제 | `Int { self > 0 }` | 단일 값 또는 별칭 | 재사용 가능한 도메인 스칼라 (`Port`, `Percentage`, `NonEmpty<T>`) |
+| 레코드 전체 `where` | `type R is { ... } where self.head < self.capacity;` | 필드 간 불변식 | 필드들이 서로를 제약하는 구조체 (링 버퍼, 구간) |
+| 함수 `requires` | `fn f(a: Int, b: Int) where requires b != 0` | 매개변수 간 선행 조건 | 두 개 이상의 인자 간 관계 |
+| 함수 `ensures` | `where ensures result >= lo && result <= hi` | `result`에 대한 사후 조건 | 하위 호출자를 위한 출력 속성 보장 |
+| 의존 `meta` 매개변수 | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | 컴파일 타임 크기 매개변수 | 고정 배열 없이 매개변수화된 길이/차원 경계 표현 |
 
 ## 수치 경계 {#numeric-bounds}
 

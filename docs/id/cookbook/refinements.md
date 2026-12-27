@@ -3,7 +3,7 @@ title: Pola penyempurnaan yang benar-benar akan Anda gunakan
 description: Pemodelan domain dengan tipe penyempurnaan — idiom umum dan pertukarannya.
 locale: "id"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/id/docs/cookbook/refinements"
 ---
 
@@ -17,6 +17,16 @@ penyempurnaan divalidasi pada batas dinamis (deserialisasi, FFI).
 Untuk tata bahasa dan detail formalnya, lihat
 [language/refinement-types](/id/docs/language/refinement-types). Halaman ini
 adalah daftar resepnya.
+
+## Memilih bentuk penyempurnaan {#choosing-a-refinement-form}
+
+| Bentuk | Sintaks | Cakupan | Paling cocok untuk |
+|---|---|---|---|
+| Penyempurnaan tipe sebaris | `Int { self > 0 }` | Nilai tunggal atau alias | Skalar domain yang dapat digunakan kembali (`Port`, `Percentage`, `NonEmpty<T>`) |
+| `where` seluruh rekaman | `type R is { ... } where self.head < self.capacity;` | Invarian lintas bidang | Struktur yang bidang-bidangnya saling membatasi (ring buffer, interval) |
+| `requires` fungsi | `fn f(a: Int, b: Int) where requires b != 0` | Prakondisi lintas parameter | Hubungan antara dua atau lebih argumen |
+| `ensures` fungsi | `where ensures result >= lo && result <= hi` | Pascakondisi pada `result` | Menjamin properti keluaran bagi pemanggil hilir |
+| Parameter `meta` dependen | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Parameter ukuran waktu kompilasi | Batas panjang/dimensi berparameter tanpa larik tetap |
 
 ## Batas numerik {#numeric-bounds}
 

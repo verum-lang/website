@@ -118,6 +118,9 @@ implement Model for Dashboard {
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
 
+        // Draw the interactive pane divider directly into the frame's buffer.
+        split.render_divider(div, f.buffer_mut(), &self.split);
+
         // Sidebar — processes rendered as styled lines inside a bordered pane
         let mut rows: List<Line> = List.new();
         for p in &self.procs { rows.push(Line.raw(p.clone())); }

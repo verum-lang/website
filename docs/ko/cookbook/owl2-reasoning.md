@@ -3,7 +3,7 @@ title: "OWL 2 추론 — 분류, 일관성, 포섭"
 description: Verum으로 작성한 작은 피자 스타일 온톨로지입니다. 계층을 분류하고, 일관성을 검사하며, 포섭을 질의하는 모든 과정을 신뢰 커널이 재검사하는 동일한 소스에서 수행합니다.
 locale: "ko"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/ko/docs/cookbook/owl2-reasoning"
 ---
 
@@ -12,6 +12,16 @@ slug: "/ko/docs/cookbook/owl2-reasoning"
 이 레시피는 작은 구체적 온톨로지를 대상으로 전체 OWL 2 스택을 보여줍니다. 이는 Protégé / Pellet / HermiT 사용자가 학습 자료로 잘 알고 있는 Manchester Pizza Ontology의 Verum 버전입니다. 이 온톨로지는 한 파일에 담길 만큼 간결하며, `verum audit --owl2-classify`를 실행해 클래스 계층을 생성하고, 이후 추론을 위해 `@verify(formal)`에서 소비됩니다.
 
 기반 프레임워크는 **[검증 → OWL 2 통합](/ko/docs/verification/owl2)**을, 전체 속성 계열은 **[stdlib → 이론 상호운용](/ko/docs/stdlib/theory-interop)**을 참고하십시오.
+
+## OWL 2 어트리뷰트 요약 {#owl2-attribute-summary}
+
+| 어트리뷰트 | 대상 | 의미 |
+|---|---|---|
+| `@owl2_class` | `type` 선언 | 온톨로지에 OWL 2 명명 클래스를 선언합니다 |
+| `@owl2_subclass_of(Parent)` | `type` 선언 | 클래스 포섭(`SubClassOf(Child, Parent)`)을 단언합니다 |
+| `@owl2_disjoint_with([Other, ...])` | `type` 선언 | 상호 서로소성(`DisjointClasses`)을 단언합니다 |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | `fn` 선언 | 도메인, 치역 및 대수적 특성(`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …)을 가진 객체/데이터 속성을 선언합니다 |
+| `@owl2_has_key([...])` | `type` 선언 | 속성 값으로 인스턴스를 식별하는 OWL 2 키 공리를 선언합니다 |
 
 ## 1. 온톨로지 {#1-the-ontology}
 

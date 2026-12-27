@@ -3,7 +3,7 @@ title: "OWL-2-Reasoning – Klassifikation, Konsistenz, Subsumtion"
 description: "Eine kleine Pizza-Ontologie in Verum. Hierarchie klassifizieren, Konsistenz prüfen, Subsumtion abfragen – alles aus derselben Quelle, die der vertrauenswürdige Kernel erneut prüft."
 locale: "de"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/de/docs/cookbook/owl2-reasoning"
 ---
 
@@ -20,6 +20,16 @@ Für das zugrunde liegende Framework siehe
 **[Verifikation → OWL-2-Integration](/de/docs/verification/owl2)**;
 für die vollständige Attributfamilie siehe
 **[stdlib → Theorie-Interop](/de/docs/stdlib/theory-interop)**.
+
+## Überblick über OWL-2-Attribute {#owl2-attribute-summary}
+
+| Attribut | Ziel | Bedeutung |
+|---|---|---|
+| `@owl2_class` | `type`-Deklaration | Deklariert eine benannte OWL-2-Klasse in der Ontologie |
+| `@owl2_subclass_of(Parent)` | `type`-Deklaration | Sichert Klassensubsumtion zu (`SubClassOf(Child, Parent)`) |
+| `@owl2_disjoint_with([Other, ...])` | `type`-Deklaration | Sichert gegenseitige Disjunktheit zu (`DisjointClasses`) |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | `fn`-Deklaration | Deklariert eine Objekt-/Daten-Property mit Domain, Range und algebraischen Eigenschaften (`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …) |
+| `@owl2_has_key([...])` | `type`-Deklaration | Deklariert ein OWL-2-Schlüsselaxiom zur Identifikation von Instanzen über Property-Werte |
 
 ## 1. Die Ontologie {#1-the-ontology}
 

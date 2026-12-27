@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тесты соответствия в интерпретаторе проходят для core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed и autodiff имеют статус partial; simple, checked и category_finite имеют статус regression-only; остальные поддеревья math содержат наборы тестов со статусом unverified в INVENTORY.md."
 locale: "ru"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/ru/docs/stdlib/math"
 ---
 
@@ -36,6 +36,16 @@ slug: "/ru/docs/stdlib/math"
   пользовательских ядер CPU, `core.simd` — для низкоуровневых переносимых
   дорожек SIMD, и `core.random` — для скалярной генерации псевдослучайных или
   криптографически стойких случайных чисел.
+
+## Выбор области `core.math` {#choosing-a-math-domain}
+
+| Задача | С чего начать | Кольцо | Типичные точки входа |
+|---|---|---|---|
+| Скалярная математика, целочисленная арифметика, большие целые, битовые векторы | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Ring 2 | `f64_decompose`, `BigUint`, деление по Евклиду/с округлением вниз/вверх |
+| Векторы, матрицы, разложения, численный анализ | `linalg`, `calculus`, `complex` | Ring 2 | Матричные операции, транспонирование, численное интегрирование и дифференцирование |
+| Тензоры, автодифференцирование, нейросети, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, прямое/обратное автодифференцирование, слои |
+| Распределённые коллективные операции и векторный ГПСЧ | `distributed`, `random_vec` | Ring 3 | Метаданные коллективных операций, разделяемый векторный ГСЧ |
+| Чистая математика, HoTT/кубическая теория, ∞-топосы и аксиомы фреймворков | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | Пути, расслоения, эпистемические теории, OWL 2 FS |
 
 ## Статус модулей {#module-status}
 

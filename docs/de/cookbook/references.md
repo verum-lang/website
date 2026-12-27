@@ -3,7 +3,7 @@ title: "Wann &checked T vs. &T vs. &unsafe T verwenden"
 description: "Drei Referenzstufen, eine Entscheidung."
 locale: "de"
 canonicalId: "cookbook/references"
-canonicalSha256: "30efc9124dea6071"
+canonicalSha256: "409301005e4a7641"
 slug: "/de/docs/cookbook/references"
 ---
 
@@ -30,6 +30,14 @@ slug: "/de/docs/cookbook/references"
 
 `&T`. Bei **1,2–1,7 ns** (deutlich unterhalb des 15-ns-Ziels) ist die
 Prüfung in nahezu jedem Code unsichtbar.
+
+## Vergleich der drei Stufen {#three-tier-comparison}
+
+| Tier | Syntax | Kosten pro Dereferenzierung | Sicherheitsautorität | Typische Auslöser / Anwendungsfälle |
+|---|---|---|---|---|
+| **Tier 0** | `&T` / `&mut T` | ~1,2–1,7 ns (Ziel &lt; 15 ns) | CBGR-Generations- + Epochenprüfung zur Laufzeit | Standard für über 90 % des Codes; Referenzen in Kollektionen, Rückgaben oder über opake Grenzen hinweg |
+| **Tier 1** | `&checked T` / `&checked mut T` | 0 ns | Escape-Analyse zur Kompilierzeit | Heiße innere Schleifen und numerische Kernel, bei denen ein versehentliches Entkommen einer Ausleihe einen Kompilierfehler auslösen soll |
+| **Tier 2** | `&unsafe T` / `&unsafe mut T` | 0 ns | Vom Aufrufer dokumentierter `// SAFETY:`-Nachweis | FFI-Grenzen, eigene Allokatoren in `core.mem` und verifizierte sperrfreie Datenstrukturen |
 
 ---
 

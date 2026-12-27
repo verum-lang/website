@@ -3,7 +3,7 @@ title: Patrones de refinamiento que realmente usarás
 description: Modelado de dominio con tipos de refinamiento — los modismos habituales y sus compromisos.
 locale: "es"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/es/docs/cookbook/refinements"
 ---
 
@@ -18,6 +18,16 @@ ejecución salvo que el refinamiento se valide en una frontera dinámica
 Para la gramática y los detalles formales, véase
 [language/refinement-types](/es/docs/language/refinement-types). Esta
 página es el menú de recetas.
+
+## Cómo elegir una forma de refinamiento {#choosing-a-refinement-form}
+
+| Forma | Sintaxis | Ámbito | Ideal para |
+|---|---|---|---|
+| Refinamiento de tipo en línea | `Int { self > 0 }` | Valor único o alias | Escalares de dominio reutilizables (`Port`, `Percentage`, `NonEmpty<T>`) |
+| `where` de registro completo | `type R is { ... } where self.head < self.capacity;` | Invariante entre campos | Registros cuyos campos se restringen entre sí (búferes circulares, intervalos) |
+| `requires` de función | `fn f(a: Int, b: Int) where requires b != 0` | Precondición entre parámetros | Relaciones entre dos o más argumentos |
+| `ensures` de función | `where ensures result >= lo && result <= hi` | Poscondición sobre `result` | Garantizar propiedades de salida para los invocadores aguas abajo |
+| Parámetro `meta` dependiente | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Parámetro de tamaño en tiempo de compilación | Cotas parametrizadas de longitud o dimensión sin arreglos fijos |
 
 ## Cotas numéricas {#numeric-bounds}
 

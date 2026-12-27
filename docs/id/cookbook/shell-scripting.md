@@ -3,7 +3,7 @@ title: Pembuatan skrip shell
 description: "Skrip shell bermutu produksi dengan escape aman-tipe, konkurensi terstruktur, DSL perintah bertipe, dan verifikasi."
 locale: "id"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/id/docs/cookbook/shell-scripting"
 ---
 
@@ -27,6 +27,16 @@ serta pembantu konfigurasi bertipe penyempurnaan ke dalam cakupan.
 
 Untuk referensi API lengkap, lihat
 [stdlib → shell](../stdlib/shell.md).
+
+## Memilih API eksekusi shell {#choosing-a-shell-api}
+
+| Kebutuhan | API | Di-escape otomatis? | Catatan |
+|---|---|---|---|
+| Perintah cepat dengan variabel terinterpolasi | `sh#"cmd ${arg}".run_check().await?` | Ya (`ShellEscape`) | Pilihan bawaan; gagal pada kode keluar bukan nol |
+| Memeriksa kode keluar tanpa gagal pada nilai bukan nol | `sh#"cmd ${arg}".run().await?` | Ya (`ShellEscape`) | Mengembalikan `CommandOutput` dengan `status`, `text()`, `stderr_text()` |
+| Mengalirkan stdout besar baris demi baris | `stream_lines(cmd)` | Ya | Memori konstan untuk memantau log atau pipa besar |
+| Argumen terprogram, variabel lingkungan, batas waktu, percobaan ulang | `Executor` / `Pipeline` | Ya (daftar argv) | Terbaik untuk pustaka yang dapat digunakan kembali dan alur pipa terstruktur |
+| Pembangun subperintah bertipe | `core.shell.dsl.{git, docker, kubectl}` | Ya | Flag bertipe dan keluaran terstruktur untuk perkakas CLI umum |
 
 ## Pengiriman literal bertanda dengan auto-escape {#tagged-literal-dispatch-with-auto-escape}
 

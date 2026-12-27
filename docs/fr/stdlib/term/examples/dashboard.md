@@ -4,7 +4,7 @@ title: Tableau de bord
 description: "Tableau de bord de métriques en direct avec graphiques, flux d'abonnements asynchrones et panneaux divisés."
 locale: "fr"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/fr/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "Exemple détaillé utilisant la mise en page, les widgets et les abonnements de core.term ; core-tests/term/app/command est stable tandis que les suites Layer 5 widget et Layer 6 abonnements/boucle d'événements restent non vérifiées dans INVENTORY.md."
@@ -121,6 +121,9 @@ implement Model for Dashboard {
         // `TermSplit` est une configuration pure ; le ratio vit dans `SplitState`.
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Dessine directement le séparateur de panneaux interactif dans le tampon de la trame.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // Barre latérale — processus affichés dans un panneau encadré
         let mut rows: List<Line> = List.new();

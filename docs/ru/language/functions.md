@@ -4,7 +4,7 @@ title: Функции
 description: "Документация Verum: Функции."
 locale: "ru"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/ru/docs/language/functions"
 ---
 
@@ -61,6 +61,24 @@ public async fn invoke(callback: async fn(&mut Int) -> Int,
 Модификаторы и требования контекстов выражают разные контракты. В
 частности, `async` не запрашивает чистоту, а `using [...]` объявляет
 зависимости времени выполнения, а не набор вычислительных свойств.
+
+### Шаблон порядка элементов сигнатуры {#signature-order-template}
+
+Каждая сигнатура функции в Verum следует единому каноническому порядку конструкций (`grammar/verum.ebnf`):
+
+```verum
+@verify(formal)                                 // 1. attributes
+public                                          // 2. visibility (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. modifiers (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. runtime DI contexts
+    where T: Display                            // 6. generic bounds
+    requires items.len() > 0                    // 7. preconditions
+    ensures result >= 0                         // 8. postconditions
+{
+    items.len()
+}
+```
 
 ### Чистота и вычислительные свойства {#purity-and-computational-properties}
 

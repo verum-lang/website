@@ -3,7 +3,7 @@ title: "何時使用 &checked T、&T 與 &unsafe T"
 description: "三種參考層級，一個決策。"
 locale: "zh-tw"
 canonicalId: "cookbook/references"
-canonicalSha256: "30efc9124dea6071"
+canonicalSha256: "409301005e4a7641"
 slug: "/zh-tw/docs/cookbook/references"
 ---
 
@@ -27,6 +27,14 @@ slug: "/zh-tw/docs/cookbook/references"
 ### 3. 其他情況 {#3-otherwise}
 
 使用 `&T`。在 **1.2–1.7 ns**（遠低於 15 ns 目標）的成本下，這個檢查在幾乎所有程式碼中都是無感的。
+
+## 三種層級比較 {#three-tier-comparison}
+
+| 層級 | 語法 | 每次解參考成本 | 安全權威機制 | 典型觸發條件／使用情境 |
+|---|---|---|---|---|
+| **Tier 0** | `&T` / `&mut T` | ~1.2–1.7 ns（目標 &lt; 15 ns） | 執行時期 CBGR 世代＋紀元檢查 | 90% 以上程式碼的預設選擇；存入集合、回傳或跨越不透明邊界的參考 |
+| **Tier 1** | `&checked T` / `&checked mut T` | 0 ns | 編譯時期逃逸分析 | 熱點內層迴圈與數值運算核心，期望借用意外逃逸時產生編譯錯誤 |
+| **Tier 2** | `&unsafe T` / `&unsafe mut T` | 0 ns | 呼叫端撰寫的 `// SAFETY:` 證明 | FFI 邊界、`core.mem` 中的自訂配置器，以及經驗證的無鎖資料結構 |
 
 ---
 

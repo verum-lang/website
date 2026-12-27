@@ -3,7 +3,7 @@ title: "Menambahkan @verify(formal) ke fungsi yang sudah ada"
 description: Naikkan sebuah fungsi biasa secara bertahap melalui tangga verifikasi.
 locale: "id"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/id/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,17 @@ slug: "/id/docs/cookbook/adding-verification"
 
 Kode yang sudah ada telah mendapatkan `@verify(static)` — aliran data + CBGR (referensi generasional berbasis kapabilitas) +
 tipe penyempurnaan dasar. Berikut cara menaikkan satu fungsi ke tahap SMT.
+
+## Tingkat verifikasi dan klausa perulangan {#verification-levels-summary}
+
+| Anotasi / klausa | Yang diperiksa | Biaya tipikal | Kapan menggunakannya |
+|---|---|---|---|
+| `@verify(runtime)` | Hanya memancarkan asersi runtime (tanpa panggilan SMT) | 0 ms kompilasi | Pembuatan prototipe awal dan batas dinamis |
+| `@verify(static)` | Pemeriksaan aliran data, CBGR, dan tipe struktural | &lt; 1 ms | Fungsi sehari-hari (jalur cepat bawaan) |
+| `@verify(fast)` | SMT yang dirutekan berdasarkan kapabilitas dengan batas waktu singkat (unknown tidak memblokir) | ~1–10 ms | Penyuntingan iteratif cepat dengan umpan balik |
+| `@verify(formal)` | Pembuktian SMT penuh untuk `requires`, `ensures`, dan tipe penyempurnaan | ~5–100 ms | Invarian produksi dan logika bisnis |
+| `@verify(thorough)` / `reliable` / `certified` | Lomba portofolio, kesepakatan lintas-pemecah, dan sertifikat yang diperiksa kernel | 50 ms – beberapa detik | Pengurai kritis-keamanan, kriptografi, dan alokator |
+| `invariant <pred>` / `decreases <expr>` | Invarian induktif perulangan + ukuran terminasi ketat | Dibuktikan bersama `@verify(formal)`+ | Setiap perulangan di dalam fungsi yang diverifikasi secara formal |
 
 ### Titik awal {#starting-point}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試在 core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete）下通過；tensor、ieee754_deterministic、distributed 與 autodiff 具 partial 涵蓋率；simple、checked 與 category_finite 為 regression-only；其餘數學子樹在 INVENTORY.md 中載有 unverified 測試套件。"
 locale: "zh-tw"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/zh-tw/docs/stdlib/math"
 ---
 
@@ -20,6 +20,16 @@ slug: "/zh-tw/docs/stdlib/math"
   - **Ring 5 (`domain`)**：外部框架公理目錄與自我識別（`core.math.frameworks`、`core.math.foundations`）。
 - **掛載路徑：** `core.math` 會重新匯出第 0–7 層的常用項目，您也可以直接匯入個別子模組（例如 `core.math.linalg`、`core.math.calculus`、`core.math.big_uint`、`core.math.coding`、`core.math.hott` 或 `core.math.frameworks`）。
 - **何時選擇 `core.math` 與其他替代方案：** 需要便利的張量／訓練輔助函式時請用 `core.math.simple`；需要顯式分塊（tiling）、緩衝區與自訂 CPU 核心時請用 `core.math.advanced`；需要原始可攜式 SIMD 通道請用 `core.simd`；需要純量偽隨機或密碼學安全亂數產生器則請用 `core.random`。
+
+## 選擇 `core.math` 領域 {#choosing-a-math-domain}
+
+| 工作負載 | 建議起步模組 | 環層級 | 典型進入點 |
+|---|---|---|---|
+| 純量數學、整數算術、大整數、位元向量 | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Ring 2 | `f64_decompose`, `BigUint`, 歐幾里得／向下／向上取整除法 |
+| 向量、矩陣、分解、數值微積分 | `linalg`, `calculus`, `complex` | Ring 2 | 矩陣運算、轉置、數值積分／微分 |
+| 張量、自動微分、神經網路、狀態空間模型（SSM） | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, 前向／反向自動微分、網路層 |
+| 分散式集合通訊與向量 PRNG | `distributed`, `random_vec` | Ring 3 | 集合通訊中繼資料、可分裂向量 RNG |
+| 純數學、HoTT/立方型別論、∞-拓樸斯與框架公理 | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | 路徑、纖維化、認識論理論、OWL 2 FS |
 
 ## 模組狀態 {#module-status}
 

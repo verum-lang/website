@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试已通过 core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete）；tensor、ieee754_deterministic、distributed 与 autodiff 具有 partial 覆盖率；simple、checked 与 category_finite 为 regression-only；其余数学子树在 INVENTORY.md 中具有 unverified 测试套件。"
 locale: "zh"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/zh/docs/stdlib/math"
 ---
 
@@ -20,6 +20,16 @@ slug: "/zh/docs/stdlib/math"
   - **Ring 5（`domain`）**：外部框架公理目录与自识别模块（`core.math.frameworks`、`core.math.foundations`）。
 - **挂载路径：** `core.math` 重新导出了第 0–7 层的常用条目，也可直接导入各子模块（例如 `core.math.linalg`、`core.math.calculus`、`core.math.big_uint`、`core.math.coding`、`core.math.hott` 或 `core.math.frameworks`）。
 - **`core.math` 与替代方案的选择：** 使用 `core.math.simple` 获取便捷的张量与训练辅助函数，使用 `core.math.advanced` 进行显式分块、缓冲区管理和自定义 CPU 内核编写，使用 `core.simd` 操作原始可移植 SIMD 通道，使用 `core.random` 生成标量伪随机数或密码学安全随机数。
+
+## 选择 `core.math` 领域 {#choosing-a-math-domain}
+
+| 工作负载 | 推荐起点 | 环层级 | 典型入口 |
+|---|---|---|---|
+| 标量数学、整数算术、大整数、位向量 | `constants`、`elementary`、`integers`、`ieee754`、`big_uint`、`bitvec` | Ring 2 | `f64_decompose`、`BigUint`、欧几里得/向下/向上取整除法 |
+| 向量、矩阵、分解、数值微积分 | `linalg`、`calculus`、`complex` | Ring 2 | 矩阵运算、转置、数值积分/微分 |
+| 张量、自动微分、神经网络、状态空间模型（SSM） | `tensor`、`autodiff`、`differentiable`、`nn`、`ssm`、`gpu` | Ring 2 | `DynTensor`、前向/反向自动微分、网络层 |
+| 分布式集合通信与向量 PRNG | `distributed`、`random_vec` | Ring 3 | 集合通信元数据、可分裂向量随机数生成器 |
+| 纯数学、HoTT/立方类型论、∞-拓扑斯与框架公理 | `algebra`、`category`、`hott`、`cubical`、`infinity_topos`、`frameworks/*` | Ring 2 / Ring 5 | 路径、纤维化、认知理论、OWL 2 FS |
 
 ## 模块状态 {#module-status}
 

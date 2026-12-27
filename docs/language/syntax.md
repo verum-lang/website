@@ -37,6 +37,19 @@ fn main() {
 }
 ```
 
+## Syntax quick-reference table {#syntax-quick-reference}
+
+| Construct | Verum syntax | Note |
+|---|---|---|
+| Record (struct) | `type Point is { x: Float, y: Float };` | Semicolon terminates `type` declarations |
+| Sum type (enum) | `type Result<T, E> is Ok(T) \| Err(E);` | Qualified with `.` (`Result.Ok(v)`) |
+| Protocol (trait) | `type Show is protocol { fn show(&self) -> Text; };` | Implemented via `implement Show for T { ... }` |
+| Newtype & refinement | `type Port is Int { 1 <= self && self <= 65535 };` | Checked statically or via SMT |
+| Import | `mount core.collections.{List, Map};` | Dots everywhere — never `::` |
+| Format string | `f"x={x}, y={y:.2}"` | No `format!` macro |
+| Built-ins & macros | `print("hi")`, `assert(ok)`, `@derive(Clone)` | `@` for compile time; never `!` |
+| Pattern test | `val is Maybe.Some(x)` | Replaces `matches!` |
+
 ## Lexical structure
 
 ### Keywords

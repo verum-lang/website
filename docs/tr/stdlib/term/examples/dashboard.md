@@ -4,7 +4,7 @@ title: Gösterge Paneli
 description: "Grafikler, async abonelik akışları ve bölünmüş panellerle canlı metrik gösterge paneli."
 locale: "tr"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/tr/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "core.term düzen, widget ve aboneliklerini kullanan adım adım örnek; core-tests/term/app/command stable durumdadır, Layer 5 bileşen ve Layer 6 abonelik/olay döngüsü paketleri ise INVENTORY.md'de doğrulanmamış durumdadır."
@@ -120,6 +120,9 @@ implement Model for Dashboard {
         // `TermSplit` saf bileşen yapılandırmasını tutar; oran `SplitState` içinde yaşar.
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Etkileşimli bölme ayırıcısını doğrudan çerçevenin arabelleğine çizin.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // Kenar çubuğu — kenarlıklı bir bölme içinde stillendirilmiş satırlar olarak çizilen işlemler
         let mut rows: List<Line> = List.new();

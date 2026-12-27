@@ -4,7 +4,7 @@ title: Funkcje
 description: "Dokumentacja Verum: Funkcje."
 locale: "pl"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/pl/docs/language/functions"
 ---
 
@@ -58,6 +58,24 @@ Kolejność ma znaczenie dla `function_modifiers`:
 Modyfikatory i wymagania kontekstowe wyrażają różne kontrakty. W szczególności
 `async` nie wymaga czystości, a `using [...]` deklaruje zależności czasu wykonania,
 a nie zbiór własności obliczeniowych.
+
+### Szablon kolejności elementów sygnatury {#signature-order-template}
+
+Każda sygnatura funkcji w języku Verum zachowuje jedną kanoniczną kolejność klauzul (`grammar/verum.ebnf`):
+
+```verum
+@verify(formal)                                 // 1. attributes
+public                                          // 2. visibility (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. modifiers (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. runtime DI contexts
+    where T: Display                            // 6. generic bounds
+    requires items.len() > 0                    // 7. preconditions
+    ensures result >= 0                         // 8. postconditions
+{
+    items.len()
+}
+```
 
 ### Czystość i własności obliczeniowe {#purity-and-computational-properties}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kiểm thử tuân thủ trên trình thông dịch bao phủ core.context.{scope,error,provider,standard,mod} (với các trường hợp provider và mod được chọn đã xác minh hai tầng); việc kết hợp tầng kết nối (layer) được hạ bậc bởi trình biên dịch và kiểm thử trong bộ kiểm thử tuân thủ ngôn ngữ."
 locale: "vi"
 canonicalId: "stdlib/context"
-canonicalSha256: "ce7791c09da360f9"
+canonicalSha256: "7dcb4bb19e90cc46"
 slug: "/vi/docs/stdlib/context"
 ---
 
@@ -72,6 +72,12 @@ fn main() {
 |---|---|---|---|
 | **Tĩnh** (`@injectable` / `inject`) | thời điểm biên dịch | 0 ns | singleton, các backend đã biết rõ |
 | **Động** (`context Name` / `provide` / `using`) | khe cục bộ tác vụ | ~2–30 ns | theo phạm vi yêu cầu, gắn kết muộn, giả lập kiểm thử |
+
+### Chọn DI tĩnh hay động {#choosing-di-mode}
+
+- Hãy chọn **`context` + `using [...]` + `provide` động** bất cứ khi nào bài kiểm thử cần thay bằng bản giả/mock, khi trạng thái gắn theo phạm vi yêu cầu/tác vụ, hoặc khi mã thư viện cần tách rời khỏi các cài đặt cụ thể.
+- Hãy chọn **`@injectable` + `inject` tĩnh** cho các singleton toàn tiến trình (nhóm kết nối, bản chụp cấu hình, sổ đăng ký chỉ số đo) nơi việc phân giải tại thời điểm biên dịch và chi phí phụ trội 0 ns quan trọng hơn khả năng thay thế theo từng yêu cầu.
+- Để biết cơ chế cục bộ luồng / khe tác vụ bên dưới `using [...]`, hãy xem [`core.runtime.ctx_bridge`](./runtime.md).
 
 ### Tĩnh — `@injectable` / `inject` {#static-injectable-inject}
 

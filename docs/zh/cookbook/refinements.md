@@ -3,7 +3,7 @@ title: 真正实用的精化模式
 description: 使用精化类型进行领域建模——常见习惯用法及其权衡。
 locale: "zh"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/zh/docs/cookbook/refinements"
 ---
 
@@ -12,6 +12,16 @@ slug: "/zh/docs/cookbook/refinements"
 精化类型（refinement type）为类型附加一个谓词：该精化类型的每一个值都必须满足这个谓词。形式化验证引擎会在编译期进行检查；除非精化跨越了动态边界（如反序列化、FFI），否则不会产生任何运行时开销。
 
 有关语法和形式化细节，请参阅 [language/refinement-types](/zh/docs/language/refinement-types)。本页提供常用配方的清单。
+
+## 选择精化形式 {#choosing-a-refinement-form}
+
+| 形式 | 语法 | 作用域 | 最适合 |
+|---|---|---|---|
+| 内联类型精化 | `Int { self > 0 }` | 单个值或类型别名 | 可复用的领域标量（`Port`、`Percentage`、`NonEmpty<T>`） |
+| 整条记录 `where` | `type R is { ... } where self.head < self.capacity;` | 跨字段不变量 | 字段之间互相约束的结构体（环形缓冲区、区间） |
+| 函数 `requires` | `fn f(a: Int, b: Int) where requires b != 0` | 跨参数前置条件 | 两个或多个实参之间的约束关系 |
+| 函数 `ensures` | `where ensures result >= lo && result <= hi` | 对 `result` 的后置条件 | 为下游调用方保证输出满足的性质 |
+| 依赖 `meta` 参数 | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | 编译期大小参数 | 无需定长数组的参数化长度/维度边界 |
 
 ## 数值边界 {#numeric-bounds}
 

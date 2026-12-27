@@ -3,7 +3,7 @@ title: "OWL 2 推論 — 分類・整合性・包摂"
 description: "Verum で記述する小規模な Pizza 風オントロジ。階層の分類、整合性チェック、包摂クエリまでを、信頼カーネルが再検証する同一のソースから実行します。"
 locale: "ja"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/ja/docs/cookbook/owl2-reasoning"
 ---
 
@@ -14,6 +14,16 @@ slug: "/ja/docs/cookbook/owl2-reasoning"
 基盤となるフレームワークについては
 **[検証 → OWL 2 統合](/ja/docs/verification/owl2)** を、属性ファミリー全体については
 **[stdlib → 理論間相互運用](/ja/docs/stdlib/theory-interop)** を参照してください。
+
+## OWL 2 属性の概要 {#owl2-attribute-summary}
+
+| 属性 | 対象 | 意味 |
+|---|---|---|
+| `@owl2_class` | `type` 宣言 | オントロジ内で OWL 2 の名前付きクラスを宣言します |
+| `@owl2_subclass_of(Parent)` | `type` 宣言 | クラスの包摂関係（`SubClassOf(Child, Parent)`）を表明します |
+| `@owl2_disjoint_with([Other, ...])` | `type` 宣言 | 相互に素であること（`DisjointClasses`）を表明します |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | `fn` 宣言 | 定義域（domain）、値域（range）、および代数的特性（`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …）を持つオブジェクト／データプロパティを宣言します |
+| `@owl2_has_key([...])` | `type` 宣言 | プロパティ値によってインスタンスを識別する OWL 2 キー公理を宣言します |
 
 ## 1. オントロジ {#1-the-ontology}
 

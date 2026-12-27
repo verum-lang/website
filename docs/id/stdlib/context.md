@@ -6,7 +6,7 @@ status: partial
 status_detail: "Uji kesesuaian interpreter mencakup core.context.{scope,error,provider,standard,mod} (dengan kasus provider dan mod terpilih terverifikasi dua-tingkat); komposisi lapisan diturunkan oleh kompilator dan diuji dalam rangkaian kesesuaian bahasa."
 locale: "id"
 canonicalId: "stdlib/context"
-canonicalSha256: "ce7791c09da360f9"
+canonicalSha256: "7dcb4bb19e90cc46"
 slug: "/id/docs/stdlib/context"
 ---
 
@@ -74,6 +74,12 @@ fn main() {
 |---|---|---|---|
 | **Statis** (`@injectable` / `inject`) | waktu kompilasi | 0 ns | singleton, backend yang sudah dikenal |
 | **Dinamis** (`context Name` / `provide` / `using`) | slot lokal tugas | ~2–30 ns | tercakup permintaan, pengikatan lambat, dapat di-*mock* saat pengujian |
+
+### Memilih DI statis vs dinamis {#choosing-di-mode}
+
+- Gunakan **`context` + `using [...]` + `provide` dinamis** setiap kali pengujian mengganti dengan tiruan/*mock*, ketika status terlingkup per permintaan/tugas, atau ketika kode pustaka harus tetap terpisah dari implementasi konkret.
+- Gunakan **`@injectable` + `inject` statis** untuk *singleton* seluruh proses (kolam koneksi, cuplikan konfigurasi, registri metrik) saat resolusi waktu kompilasi dan *overhead* 0 ns lebih penting daripada substitusi per permintaan.
+- Untuk mekanisme *thread-local* / slot tugas di balik `using [...]`, lihat [`core.runtime.ctx_bridge`](./runtime.md).
 
 ### Statis — `@injectable` / `inject` {#static-injectable-inject}
 

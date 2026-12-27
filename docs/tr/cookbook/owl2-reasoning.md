@@ -3,7 +3,7 @@ title: "OWL 2 akıl yürütme — sınıflandırma, tutarlılık, kapsama"
 description: "Verum'da küçük bir Pizza tarzı ontoloji. Hiyerarşiyi sınıflandırın, tutarlılığı denetleyin, kapsamayı sorgulayın — tümü güvenilir çekirdeğin yeniden denetlediği aynı kaynaktan."
 locale: "tr"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/tr/docs/cookbook/owl2-reasoning"
 ---
 
@@ -20,6 +20,16 @@ Altta yatan çerçeve için bkz.
 **[Doğrulama → OWL 2 entegrasyonu](/tr/docs/verification/owl2)**;
 tüm öznitelik ailesi için bkz.
 **[stdlib → teori birlikte çalışabilirliği](/tr/docs/stdlib/theory-interop)**.
+
+## OWL 2 öznitelik özeti {#owl2-attribute-summary}
+
+| Öznitelik | Hedef | Anlamı |
+|---|---|---|
+| `@owl2_class` | `type` bildirimi | Ontolojide adlandırılmış bir OWL 2 sınıfı bildirir |
+| `@owl2_subclass_of(Parent)` | `type` bildirimi | Sınıf kapsamasını (`SubClassOf(Child, Parent)`) öne sürer |
+| `@owl2_disjoint_with([Other, ...])` | `type` bildirimi | Karşılıklı ayrıklığı (`DisjointClasses`) öne sürer |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | `fn` bildirimi | Alan (domain), değer kümesi (range) ve cebirsel özelliklerle (`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …) bir nesne/veri özelliği bildirir |
+| `@owl2_has_key([...])` | `type` bildirimi | Örnekleri özellik değerleriyle tanımlayan bir OWL 2 anahtar aksiyomu bildirir |
 
 ## 1. Ontoloji {#1-the-ontology}
 

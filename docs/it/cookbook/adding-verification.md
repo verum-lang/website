@@ -3,7 +3,7 @@ title: "Aggiungere @verify(formal) a una funzione esistente"
 description: "Portare una funzione ordinaria lungo la scala di verifica."
 locale: "it"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/it/docs/cookbook/adding-verification"
 ---
 
@@ -12,6 +12,17 @@ slug: "/it/docs/cookbook/adding-verification"
 Il codice esistente riceve già `@verify(static)` — analisi del flusso di
 dati, CBGR e raffinamenti di base. Ecco come promuovere una funzione fino
 alla verifica SMT.
+
+## Livelli di verifica e clausole di ciclo {#verification-levels-summary}
+
+| Annotazione / clausola | Cosa verifica | Costo tipico | Quando sceglierla |
+|---|---|---|---|
+| `@verify(runtime)` | Emette solo asserzioni a runtime (nessuna chiamata SMT) | 0 ms in compilazione | Prototipazione iniziale e confini dinamici |
+| `@verify(static)` | Flusso di dati, CBGR e controlli strutturali dei tipi | &lt; 1 ms | Funzioni ordinarie (percorso rapido predefinito) |
+| `@verify(fast)` | SMT instradato per capability con timeout breve (i casi `unknown` non bloccano) | ~1–10 ms | Modifica iterativa rapida con feedback |
+| `@verify(formal)` | Dimostrazione SMT completa di `requires`, `ensures` e raffinamenti | ~5–100 ms | Invarianti di produzione e logica di business |
+| `@verify(thorough)` / `reliable` / `certified` | Gara di portfolio, accordo tra più solver e certificati controllati dal kernel | 50 ms – secondi | Parser critici per la sicurezza, crittografia e allocatori |
+| `invariant <pred>` / `decreases <expr>` | Invariante induttivo di ciclo + misura stretta di terminazione | Dimostrato insieme a `@verify(formal)`+ | Ogni ciclo all'interno di una funzione verificata formalmente |
 
 ### Punto di partenza {#starting-point}
 

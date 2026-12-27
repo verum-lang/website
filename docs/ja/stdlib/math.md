@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタープリタ適合性テストは core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata}（complete）で通過しています。tensor、ieee754_deterministic、distributed、および autodiff は partial カバレッジを持ち、simple、checked、および category_finite は regression-only です。残りの math サブツリーは INVENTORY.md において unverified のスイートを持ちます。"
 locale: "ja"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/ja/docs/stdlib/math"
 ---
 
@@ -20,6 +20,16 @@ slug: "/ja/docs/stdlib/math"
   - **Ring 5（`domain`）**: 外部フレームワーク公理カタログおよび自己認識（`core.math.frameworks`、`core.math.foundations`）。
 - **マウントパス:** `core.math` は Layer 0–7 でよく使われる項目を再エクスポートしています。また、`core.math.linalg`、`core.math.calculus`、`core.math.big_uint`、`core.math.coding`、`core.math.hott`、`core.math.frameworks` など個別のサブモジュールを直接インポートすることもできます。
 - **`core.math` と代替手段の使い分け:** 便利なテンソル・学習ヘルパーには `core.math.simple` を、明示的なタイリング・バッファ・カスタム CPU カーネルには `core.math.advanced` を、生のポータブル SIMD レーンには `core.simd` を、スカラー擬似乱数または暗号論的に安全な乱数生成には `core.random` を使用してください。
+
+## `core.math` ドメインの選び方 {#choosing-a-math-domain}
+
+| ワークロード | 最初に参照するモジュール | リング | 主なエントリポイント |
+|---|---|---|---|
+| スカラー数学、整数算術、多倍長整数、ビットベクトル | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Ring 2 | `f64_decompose`, `BigUint`, ユークリッド／フロア／天井除算 |
+| ベクトル、行列、行列分解、数値微積分 | `linalg`, `calculus`, `complex` | Ring 2 | 行列演算、転置、数値積分／数値微分 |
+| テンソル、自動微分、ニューラルネットワーク、SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Ring 2 | `DynTensor`, フォワード／リバース自動微分, レイヤー |
+| 分散集合通信およびベクトル PRNG | `distributed`, `random_vec` | Ring 3 | 集合通信メタデータ, 分割可能ベクトル RNG |
+| 純粋数学、HoTT／キュービカル、∞-トポスおよびフレームワーク公理 | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Ring 2 / Ring 5 | パス, ファイブレーション, 認識論理（epistemic theories）, OWL 2 FS |
 
 ## モジュールのステータス {#module-status}
 

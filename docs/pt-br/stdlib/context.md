@@ -6,7 +6,7 @@ status: partial
 status_detail: "A conformidade do interpretador cobre core.context.{scope,error,provider,standard,mod} (com casos selecionados de provider e mod verificados em dois níveis); a composição de camadas é rebaixada pelo compilador e testada na suíte de conformidade da linguagem."
 locale: "pt-br"
 canonicalId: "stdlib/context"
-canonicalSha256: "ce7791c09da360f9"
+canonicalSha256: "7dcb4bb19e90cc46"
 slug: "/pt-br/docs/stdlib/context"
 ---
 
@@ -75,6 +75,12 @@ fn main() {
 |---|---|---|---|
 | **Estático** (`@injectable` / `inject`) | tempo de compilação | 0 ns | singletons, backends conhecidos |
 | **Dinâmico** (`context Name` / `provide` / `using`) | slots locais à tarefa | ~2–30 ns | escopo de requisição, vinculação tardia, mockável em testes |
+
+### Escolhendo DI estática vs dinâmica {#choosing-di-mode}
+
+- Recorra a **`context` + `using [...]` + `provide` dinâmicos** sempre que testes substituírem dependências por fakes/mocks, quando o estado tiver escopo por requisição/tarefa ou quando o código de biblioteca precisar permanecer desacoplado de implementações concretas.
+- Recorra a **`@injectable` + `inject` estáticos** para singletons em todo o processo (pools de conexão, snapshots de configuração, registros de métricas) em que a resolução em tempo de compilação e a sobrecarga de 0 ns importam mais do que a substituição por requisição.
+- Para a mecânica de slots locais à thread / tarefa por baixo de `using [...]`, consulte [`core.runtime.ctx_bridge`](./runtime.md).
 
 ### Estático — `@injectable` / `inject` {#static-injectable-inject}
 

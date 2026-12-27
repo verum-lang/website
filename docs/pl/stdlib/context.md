@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zgodność w interpreterze obejmuje core.context.{scope,error,provider,standard,mod} (przy czym wybrane przypadki provider i mod są zweryfikowane na obu poziomach); kompozycja warstw jest obniżana przez kompilator i testowana w zestawie zgodności języka."
 locale: "pl"
 canonicalId: "stdlib/context"
-canonicalSha256: "ce7791c09da360f9"
+canonicalSha256: "7dcb4bb19e90cc46"
 slug: "/pl/docs/stdlib/context"
 ---
 
@@ -74,6 +74,12 @@ fn main() {
 |---|---|---|---|
 | **Statyczny** (`@injectable` / `inject`) | czas kompilacji | 0 ns | singletony, dobrze znane backendy |
 | **Dynamiczny** (`context Name` / `provide` / `using`) | gniazda lokalne dla zadania | ~2–30 ns | powiązane z żądaniem, późne wiązanie, łatwe do mockowania w testach |
+
+### Wybór między statycznym a dynamicznym DI {#choosing-di-mode}
+
+- Wybierz **dynamiczne `context` + `using [...]` + `provide`**, gdy testy podmieniają atrapy/mocki, gdy stan ma zakres na żądanie/zadanie lub gdy kod biblioteczny powinien pozostać oddzielony od konkretnych implementacji.
+- Wybierz **statyczne `@injectable` + `inject`** dla singletonów w skali procesu (pule połączeń, migawki konfiguracji, rejestry metryk), gdzie rozstrzyganie w czasie kompilacji i zerowy narzut (0 ns) są ważniejsze niż podmiana dla pojedynczego żądania.
+- Mechanikę gniazd lokalnych dla wątku/zadania pod spodem `using [...]` opisuje [`core.runtime.ctx_bridge`](./runtime.md).
 
 ### Statyczny — `@injectable` / `inject` {#static-injectable-inject}
 

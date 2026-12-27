@@ -4,7 +4,7 @@ title: "Cú pháp"
 description: "Toàn bộ bề mặt từ vựng và cú pháp của Verum."
 locale: "vi"
 canonicalId: "language/syntax"
-canonicalSha256: "df27f9ddb35f0ae8"
+canonicalSha256: "4a486258e0f74b73"
 slug: "/vi/docs/language/syntax"
 ---
 
@@ -35,6 +35,19 @@ fn main() {
     print(f"norm^2 = {norm_sq(&origin)}");
 }
 ```
+
+## Bảng tra cứu nhanh cú pháp {#syntax-quick-reference}
+
+| Cấu trúc | Cú pháp Verum | Ghi chú |
+|---|---|---|
+| Bản ghi (struct) | `type Point is { x: Float, y: Float };` | Dấu chấm phẩy kết thúc khai báo `type` |
+| Kiểu tổng (enum) | `type Result<T, E> is Ok(T) \| Err(E);` | Định danh bằng dấu `.` (`Result.Ok(v)`) |
+| Giao thức (trait) | `type Show is protocol { fn show(&self) -> Text; };` | Triển khai qua `implement Show for T { ... }` |
+| Kiểu mới & tinh chỉnh | `type Port is Int { 1 <= self && self <= 65535 };` | Kiểm tra tĩnh hoặc qua SMT |
+| Nhập mô-đun | `mount core.collections.{List, Map};` | Dùng dấu chấm ở mọi nơi — không bao giờ dùng `::` |
+| Chuỗi định dạng | `f"x={x}, y={y:.2}"` | Không có macro `format!` |
+| Hàm tích hợp & macro | `print("hi")`, `assert(ok)`, `@derive(Clone)` | `@` cho thời điểm biên dịch; không bao giờ dùng `!` |
+| Kiểm tra mẫu | `val is Maybe.Some(x)` | Thay thế `matches!` |
 
 ## Cấu trúc từ vựng {#lexical-structure}
 

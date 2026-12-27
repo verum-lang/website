@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformité dans l’interpréteur couvre core.context.{scope,error,provider,standard,mod} (avec certains cas de provider et mod vérifiés sur les deux niveaux) ; la composition de couches est abaissée par le compilateur et testée dans la suite de conformité du langage."
 locale: "fr"
 canonicalId: "stdlib/context"
-canonicalSha256: "ce7791c09da360f9"
+canonicalSha256: "7dcb4bb19e90cc46"
 slug: "/fr/docs/stdlib/context"
 ---
 
@@ -72,6 +72,12 @@ fn main() {
 |---|---|---|---|
 | **Statique** (`@injectable` / `inject`) | à la compilation | 0 ns | singletons, backends bien connus |
 | **Dynamique** (`context Name` / `provide` / `using`) | emplacements locaux à la tâche | ~2–30 ns | à portée de requête, liaison tardive, simulable en test |
+
+### Choisir l’injection de dépendances statique ou dynamique {#choosing-di-mode}
+
+- Optez pour **`context` dynamique + `using [...]` + `provide`** dès que les tests remplacent l’implémentation par des simulacres (*fakes*/*mocks*), lorsque l’état est rattaché à une requête ou une tâche, ou lorsque le code de bibliothèque doit rester découplé des implémentations concrètes.
+- Optez pour **`@injectable` statique + `inject`** pour les singletons à l’échelle du processus (pools de connexions, instantanés de configuration, registres de métriques) où la résolution à la compilation et un surcoût de 0 ns comptent davantage que la substitution par requête.
+- Pour les mécanismes d’emplacements locaux au thread et à la tâche sous-jacents à `using [...]`, voir [`core.runtime.ctx_bridge`](./runtime.md).
 
 ### Statique — `@injectable` / `inject` {#static-injectable-inject}
 

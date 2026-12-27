@@ -4,7 +4,7 @@ title: Sözdizimi
 description: Verum'un eksiksiz sözcüksel ve sözdizimsel yüzeyi.
 locale: "tr"
 canonicalId: "language/syntax"
-canonicalSha256: "df27f9ddb35f0ae8"
+canonicalSha256: "4a486258e0f74b73"
 slug: "/tr/docs/language/syntax"
 ---
 
@@ -41,6 +41,19 @@ fn main() {
     print(f"norm^2 = {norm_sq(&origin)}");
 }
 ```
+
+## Sözdizimi hızlı başvuru tablosu {#syntax-quick-reference}
+
+| Yapı | Verum sözdizimi | Not |
+|---|---|---|
+| Kayıt (struct) | `type Point is { x: Float, y: Float };` | Noktalı virgül `type` bildirimlerini sonlandırır |
+| Toplam türü (enum) | `type Result<T, E> is Ok(T) \| Err(E);` | `.` ile nitelenir (`Result.Ok(v)`) |
+| Protokol (trait) | `type Show is protocol { fn show(&self) -> Text; };` | `implement Show for T { ... }` ile uygulanır |
+| Yeni tür ve iyileştirme | `type Port is Int { 1 <= self && self <= 65535 };` | Statik olarak veya SMT ile denetlenir |
+| İçe aktarma | `mount core.collections.{List, Map};` | Her yerde nokta — asla `::` değil |
+| Biçim dizgisi | `f"x={x}, y={y:.2}"` | `format!` makrosu yok |
+| Yerleşikler ve makrolar | `print("hi")`, `assert(ok)`, `@derive(Clone)` | Derleme zamanı için `@`; asla `!` değil |
+| Örüntü testi | `val is Maybe.Some(x)` | `matches!` yerine geçer |
 
 ## Sözcüksel yapı {#lexical-structure}
 

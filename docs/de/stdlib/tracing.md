@@ -5,7 +5,7 @@ status: partial
 status_detail: "Interpreter-Konformitätssuites bestehen für Identifikatoren, Attribute, Kontext, Ressource, Span, Sampler, Exporter, Prozessor und die Ende-zu-Ende-Auslieferungspipeline. Benutzerdefinierte Protokollobjekt-Stufen, Laufzeitpfade des Batch-Workers und vollständige native AOT-Parität bleiben partiell."
 locale: "de"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/de/docs/stdlib/tracing"
 ---
 
@@ -111,6 +111,15 @@ einen Tracer auf:
 - Das Installieren eines Ersatz-Providers belässt den vorherigen Provider und
   bereits ausgegebene Tracer nutzbar; rufen Sie auf dem vorherigen Provider
   zuerst `shutdown(timeout)` auf, falls er gepufferte Spans hält.
+
+### Einen Exporter wählen {#choosing-an-exporter}
+
+| Exporter | Handle-Konstruktor | Am besten geeignet für |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | Produktions-Benchmarks oder deaktivierte Telemetrie mit minimalem Overhead |
+| `StdoutExporter` | `ExporterHandle.stdout()` | Lokale CLI-Entwicklung und Container-Log-Sammler |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Unit- und Integrationstests, die exakte exportierte `SpanData` prüfen |
+| `FileExporter` | `ExporterHandle.file(exporter)` | Offline-Trace-Erfassung in lokale JSONL-/Log-Dateien |
 - Bevor ein Provider installiert wird, liefert `global_tracer_provider()` einen
   frischen No-Op-Provider. Ein Provider ohne Prozessoren erzeugt
   `NoopTracer`-Handles, die dennoch gültige Elternkontexte propagieren.

@@ -4,7 +4,7 @@ title: "Дашборд"
 description: "Живий дашборд метрик із графіками, асинхронними потоками підписок та розділеними панелями."
 locale: "uk"
 canonicalId: "stdlib/term/examples/dashboard"
-canonicalSha256: "e2279153e965326b"
+canonicalSha256: "3f8c1241edcb73ae"
 slug: "/uk/docs/stdlib/term/examples/dashboard"
 status: unverified
 status_detail: "Покроковий приклад використання компонування, віджетів та підписок у core.term; core-tests/term/app/command має статус stable, тоді як набори тестів віджетів Layer 5 та підписок/циклу подій Layer 6 залишаються зі статусом unverified в INVENTORY.md."
@@ -121,6 +121,9 @@ implement Model for Dashboard {
         // `TermSplit` зберігає чисту конфігурацію; пропорція зберігається у `SplitState`.
         let split = TermSplit.horizontal().min_first(20);
         let (left, div, right) = split.layout(f.size(), &self.split);
+
+        // Малюємо інтерактивний роздільник панелей безпосередньо в буфер кадру.
+        split.render_divider(div, f.buffer_mut(), &self.split);
 
         // Бічна панель — список процесів у рамці
         let mut rows: List<Line> = List.new();

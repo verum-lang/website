@@ -4,7 +4,7 @@ title: Синтаксис
 description: Повна лексична та синтаксична поверхня Verum.
 locale: "uk"
 canonicalId: "language/syntax"
-canonicalSha256: "df27f9ddb35f0ae8"
+canonicalSha256: "4a486258e0f74b73"
 slug: "/uk/docs/language/syntax"
 ---
 
@@ -40,6 +40,19 @@ fn main() {
     print(f"norm^2 = {norm_sq(&origin)}");
 }
 ```
+
+## Швидкий довідник синтаксису {#syntax-quick-reference}
+
+| Конструкція | Синтаксис Verum | Примітка |
+|---|---|---|
+| Запис (`struct`) | `type Point is { x: Float, y: Float };` | Крапка з комою завершує оголошення `type` |
+| Сумарний тип (`enum`) | `type Result<T, E> is Ok(T) \| Err(E);` | Кваліфікується через `.` (`Result.Ok(v)`) |
+| Протокол (`trait`) | `type Show is protocol { fn show(&self) -> Text; };` | Реалізується через `implement Show for T { ... }` |
+| Новий тип та уточнення | `type Port is Int { 1 <= self && self <= 65535 };` | Перевіряється статично або через SMT |
+| Імпорт | `mount core.collections.{List, Map};` | Крапки всюди — ніколи не `::` |
+| Форматний рядок | `f"x={x}, y={y:.2}"` | Без макросу `format!` |
+| Вбудовані функції та макроси | `print("hi")`, `assert(ok)`, `@derive(Clone)` | `@` для часу компіляції; ніколи не `!` |
+| Перевірка зразка | `val is Maybe.Some(x)` | Замінює `matches!` |
 
 ## Лексична структура {#lexical-structure}
 

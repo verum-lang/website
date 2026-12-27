@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності в інтерпретаторі проходять для core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed та autodiff мають часткове покриття (partial); simple, checked і category_finite мають статус regression-only; решта піддерев math мають неверифіковані (unverified) набори в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/uk/docs/stdlib/math"
 ---
 
@@ -20,6 +20,16 @@ slug: "/uk/docs/stdlib/math"
   - **Кільце 5 (`domain`)**: зовнішні каталоги аксіом фреймворків і саморозпізнавання (`core.math.frameworks`, `core.math.foundations`).
 - **Шляхи підключення:** `core.math` реекспортує найуживаніші сутності з шарів 0–7, або підключайте окремі підмодулі безпосередньо (такі як `core.math.linalg`, `core.math.calculus`, `core.math.big_uint`, `core.math.coding`, `core.math.hott` чи `core.math.frameworks`).
 - **Коли обирати `core.math` замість альтернатив:** використовуйте `core.math.simple` для зручних допоміжних засобів тензорів і навчання, `core.math.advanced` для явного тайлінгу, буферів і власних ядер CPU, `core.simd` для сирих переносимих ліній SIMD, а `core.random` для скалярної псевдовипадкової або криптографічно стійкої генерації випадкових чисел.
+
+## Вибір домену `core.math` {#choosing-a-math-domain}
+
+| Робоче навантаження | З чого почати | Кільце | Типові точки входу |
+|---|---|---|---|
+| Скалярна математика, цілочисельна арифметика, довгі цілі, бітові вектори | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Кільце 2 | `f64_decompose`, `BigUint`, ділення Евкліда / з округленням вниз / вгору |
+| Вектори, матриці, розклади, чисельне обчислення | `linalg`, `calculus`, `complex` | Кільце 2 | Матричні операції, транспонування, чисельне інтегрування/диференціювання |
+| Тензори, автодиференціювання, нейронні мережі, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Кільце 2 | `DynTensor`, пряме/зворотне автодиференціювання, шари |
+| Розподілені колективні операції та векторний ГПВЧ | `distributed`, `random_vec` | Кільце 3 | Метадані колективних операцій, розщеплюваний векторний ГПВЧ |
+| Чиста математика, HoTT/кубічна теорія, ∞-топоси та аксіоми фреймворків | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Кільце 2 / Кільце 5 | Шляхи, розшарування, епістемічні теорії, OWL 2 FS |
 
 ## Статус модулів {#module-status}
 

@@ -3,7 +3,7 @@ title: "Penalaran OWL 2 — klasifikasi, konsistensi, subsumpsi"
 description: "Ontologi kecil bergaya Pizza di Verum. Klasifikasikan hierarki, periksa konsistensi, kueri subsumpsi — semuanya dari sumber yang sama yang diperiksa ulang oleh kernel tepercaya."
 locale: "id"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/id/docs/cookbook/owl2-reasoning"
 ---
 
@@ -20,6 +20,16 @@ Untuk kerangka kerja dasarnya lihat
 **[Verifikasi → Integrasi OWL 2](/id/docs/verification/owl2)**;
 untuk keluarga atribut lengkapnya lihat
 **[stdlib → interoperabilitas teori](/id/docs/stdlib/theory-interop)**.
+
+## Ringkasan atribut OWL 2 {#owl2-attribute-summary}
+
+| Atribut | Target | Arti |
+|---|---|---|
+| `@owl2_class` | Deklarasi `type` | Mendeklarasikan kelas bernama OWL 2 dalam ontologi |
+| `@owl2_subclass_of(Parent)` | Deklarasi `type` | Menegaskan subsumpsi kelas (`SubClassOf(Child, Parent)`) |
+| `@owl2_disjoint_with([Other, ...])` | Deklarasi `type` | Menegaskan ketakterhubungan timbal balik (`DisjointClasses`) |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | Deklarasi `fn` | Mendeklarasikan properti objek/data dengan domain, rentang, dan karakteristik aljabar (`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …) |
+| `@owl2_has_key([...])` | Deklarasi `type` | Mendeklarasikan aksioma kunci OWL 2 yang mengidentifikasi instans melalui nilai properti |
 
 ## 1. Ontologi {#1-the-ontology}
 

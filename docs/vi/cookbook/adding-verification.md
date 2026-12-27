@@ -3,7 +3,7 @@ title: "Thêm @verify(formal) vào một hàm hiện có"
 description: "Đưa một hàm thông thường lên các bậc kiểm chứng cao hơn."
 locale: "vi"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/vi/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,17 @@ slug: "/vi/docs/cookbook/adding-verification"
 
 Mã nguồn hiện có đã tự động nhận `@verify(static)` — phân tích luồng dữ liệu + CBGR +
 các kiểu tinh chỉnh cơ bản. Dưới đây là cách nâng cấp một hàm lên mức kiểm chứng SMT.
+
+## Các cấp độ kiểm chứng và mệnh đề vòng lặp {#verification-levels-summary}
+
+| Chú thích / mệnh đề | Nội dung kiểm tra | Chi phí điển hình | Khi nào nên dùng |
+|---|---|---|---|
+| `@verify(runtime)` | Chỉ phát sinh khẳng định tại thời điểm chạy (không gọi SMT) | 0 ms biên dịch | Dựng nguyên mẫu sớm và các ranh giới động |
+| `@verify(static)` | Phân tích luồng dữ liệu, CBGR và kiểm tra kiểu cấu trúc | &lt; 1 ms | Các hàm thường ngày (luồng nhanh mặc định) |
+| `@verify(fast)` | SMT định tuyến theo năng lực với thời gian chờ ngắn (trường hợp chưa biết không gây chặn) | ~1–10 ms | Chỉnh sửa lặp nhanh có phản hồi tức thì |
+| `@verify(formal)` | Chứng minh SMT đầy đủ cho `requires`, `ensures` và các kiểu tinh chỉnh | ~5–100 ms | Các bất biến sản xuất và logic nghiệp vụ |
+| `@verify(thorough)` / `reliable` / `certified` | Chạy đua nhiều bộ giải, đối chiếu chéo kết quả và chứng chỉ được nhân kiểm tra | 50 ms – vài giây | Bộ phân tích nhạy cảm bảo mật, mật mã học và bộ cấp phát bộ nhớ |
+| `invariant <pred>` / `decreases <expr>` | Bất biến quy nạp vòng lặp + đại lượng dừng nghiêm ngặt | Được chứng minh cùng `@verify(formal)` trở lên | Mọi vòng lặp bên trong một hàm được kiểm chứng hình thức |
 
 ### Điểm xuất phát {#starting-point}
 

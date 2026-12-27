@@ -3,7 +3,7 @@ title: Pattern di raffinamento che userai davvero
 description: Modellazione del dominio con i tipi di raffinamento — gli idiomi più comuni e i relativi compromessi.
 locale: "it"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/it/docs/cookbook/refinements"
 ---
 
@@ -18,6 +18,16 @@ che il raffinamento non venga validato a un confine dinamico
 Per la grammatica e i dettagli formali, vedi
 [language/refinement-types](/it/docs/language/refinement-types). Questa
 pagina è il catalogo delle ricette.
+
+## Scegliere la forma di raffinamento {#choosing-a-refinement-form}
+
+| Forma | Sintassi | Ambito | Ideale per |
+|---|---|---|---|
+| Raffinamento di tipo inline | `Int { self > 0 }` | Singolo valore o alias | Scalari di dominio riutilizzabili (`Port`, `Percentage`, `NonEmpty<T>`) |
+| Clausola `where` sull'intero record | `type R is { ... } where self.head < self.capacity;` | Invariante tra campi | Struct i cui campi si vincolano a vicenda (ring buffer, intervalli) |
+| Clausola `requires` di funzione | `fn f(a: Int, b: Int) where requires b != 0` | Precondizione tra parametri | Relazioni tra due o più argomenti |
+| Clausola `ensures` di funzione | `where ensures result >= lo && result <= hi` | Postcondizione su `result` | Garantire proprietà sull'output per i chiamanti a valle |
+| Parametro dipendente `meta` | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Parametro di dimensione a tempo di compilazione | Limiti parametrici di lunghezza/dimensione senza array fissi |
 
 ## Limiti numerici {#numeric-bounds}
 

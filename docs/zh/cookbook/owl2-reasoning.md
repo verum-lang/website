@@ -3,7 +3,7 @@ title: OWL 2 推理 —— 分类、一致性与包含关系
 description: Verum 中的小型 Pizza 风格本体。对层次结构进行分类、检查一致性、查询包含关系——全部来自可信内核重新校验的同一份源码。
 locale: "zh"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/zh/docs/cookbook/owl2-reasoning"
 ---
 
@@ -15,6 +15,16 @@ slug: "/zh/docs/cookbook/owl2-reasoning"
 **[验证 → OWL 2 集成](/zh/docs/verification/owl2)**；
 关于完整的属性族，请参阅
 **[stdlib → 理论互操作](/zh/docs/stdlib/theory-interop)**。
+
+## OWL 2 属性摘要 {#owl2-attribute-summary}
+
+| 属性 | 目标 | 含义 |
+|---|---|---|
+| `@owl2_class` | `type` 声明 | 在本体中声明一个 OWL 2 具名类 |
+| `@owl2_subclass_of(Parent)` | `type` 声明 | 断言类包含关系（`SubClassOf(Child, Parent)`） |
+| `@owl2_disjoint_with([Other, ...])` | `type` 声明 | 断言相互不相交（`DisjointClasses`） |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | `fn` 声明 | 声明具有定义域、值域及代数特征（`Functional`、`InverseFunctional`、`Transitive`、`Symmetric` 等）的对象/数据属性 |
+| `@owl2_has_key([...])` | `type` 声明 | 声明一条通过属性值标识实例的 OWL 2 键公理 |
 
 ## 1. 本体定义 {#1-the-ontology}
 

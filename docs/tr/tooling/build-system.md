@@ -4,7 +4,7 @@ title: "Derleme Sistemi"
 description: "Verum dokümantasyonu: Derleme Sistemi."
 locale: "tr"
 canonicalId: "tooling/build-system"
-canonicalSha256: "fe8f6b13aefdc589"
+canonicalSha256: "8d34d96ad81ea800"
 slug: "/tr/docs/tooling/build-system"
 ---
 
@@ -21,6 +21,16 @@ yürütmeyle çalıştırır.
 - **`dev`** (varsayılan) — hızlı derleme, hata ayıklama bilgisi, CBGR etkin, `@verify(runtime)`.
 - **`release`** — LLVM `-O3`, LTO, agresif CBGR yükseltme (`cbgr_checks = "optimized"`).
 - **`bench`** — profilleme için hata ayıklama sembolleri korunan release eniyilemeleri.
+
+### Profil karşılaştırması {#profile-comparison}
+
+| Profil | Çağrı | Eniyilemeler | Hata ayıklama bilgisi | CBGR ve doğrulama varsayılanı |
+|---|---|---|---|---|
+| `dev` | `verum build` | Hızlı derleme (`opt_level = 0`) | Etkin | Tam CBGR denetimleri, `@verify(runtime)` |
+| `release` | `verum build --release` | `-O3` + LTO | Devre dışı | Kaçışla yükseltilmiş CBGR (`optimized`) |
+| `bench` | `verum bench` | `-O3` | Etkin (profilleyiciler için) | Sembol tablolu release eniyilemeleri |
+
+Eksiksiz bildirim şeması (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) için **[`verum.toml` referansı](/tr/docs/reference/verum-toml)** sayfasına bakın.
 
 `verum.toml` içinde özelleştirin (`Profile` içindeki `[profile.<name>]` alanları):
 

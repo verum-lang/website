@@ -3,7 +3,7 @@ title: "Raisonnement OWL 2 — classification, cohérence, subsomption"
 description: "Une petite ontologie de style Pizza en Verum. Classifiez la hiérarchie, vérifiez la cohérence, interrogez la subsomption — le tout depuis la même source que le noyau de confiance revérifie."
 locale: "fr"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/fr/docs/cookbook/owl2-reasoning"
 ---
 
@@ -20,6 +20,16 @@ Pour le cadre sous-jacent, consultez
 **[Vérification → Intégration OWL 2](/fr/docs/verification/owl2)** ;
 pour la famille complète d’attributs, consultez
 **[stdlib → interopérabilité théorique](/fr/docs/stdlib/theory-interop)**.
+
+## Résumé des attributs OWL 2 {#owl2-attribute-summary}
+
+| Attribut | Cible | Signification |
+|---|---|---|
+| `@owl2_class` | Déclaration `type` | Déclare une classe nommée OWL 2 dans l’ontologie |
+| `@owl2_subclass_of(Parent)` | Déclaration `type` | Affirme une subsomption de classe (`SubClassOf(Child, Parent)`) |
+| `@owl2_disjoint_with([Other, ...])` | Déclaration `type` | Affirme une disjonction mutuelle (`DisjointClasses`) |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | Déclaration `fn` | Déclare une propriété d’objet/de données avec domaine, image et caractéristiques algébriques (`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …) |
+| `@owl2_has_key([...])` | Déclaration `type` | Déclare un axiome de clé OWL 2 identifiant les instances par valeurs de propriété |
 
 ## 1. L’ontologie {#1-the-ontology}
 

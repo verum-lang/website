@@ -4,7 +4,7 @@ title: Система сборки
 description: "Документация Verum: система сборки."
 locale: "ru"
 canonicalId: "tooling/build-system"
-canonicalSha256: "fe8f6b13aefdc589"
+canonicalSha256: "8d34d96ad81ea800"
 slug: "/ru/docs/tooling/build-system"
 ---
 
@@ -19,6 +19,16 @@ slug: "/ru/docs/tooling/build-system"
 - **`dev`** (по умолчанию) — быстрая компиляция, отладочная информация, CBGR (ссылки с поколениями и возможностями) включён, `@verify(runtime)`.
 - **`release`** — LLVM `-O3`, LTO, агрессивное продвижение ссылок CBGR (`cbgr_checks = "optimized"`).
 - **`bench`** — оптимизации `release` с сохранением отладочных символов для профилирования.
+
+### Сравнение профилей {#profile-comparison}
+
+| Профиль | Вызов | Оптимизации | Отладочная информация | CBGR и верификация по умолчанию |
+|---|---|---|---|---|
+| `dev` | `verum build` | Быстрая компиляция (`opt_level = 0`) | Включена | Полные проверки CBGR, `@verify(runtime)` |
+| `release` | `verum build --release` | `-O3` + LTO | Отключена | CBGR с повышением по анализу ускользания (`optimized`) |
+| `bench` | `verum bench` | `-O3` | Включена (для профилировщиков) | Оптимизации `release` с таблицами символов |
+
+Полную схему манифеста (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) см. в **[справочнике `verum.toml`](/ru/docs/reference/verum-toml)**.
 
 Настройка в `verum.toml` (поля `[profile.<name>]` из `Profile`):
 

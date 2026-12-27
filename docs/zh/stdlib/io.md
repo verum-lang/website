@@ -17,7 +17,7 @@ status_defects:
     summary: "通过 IoEngine.poll 进行的异步 I/O 轮询在各平台上仍为部分支持"
 locale: "zh"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/zh/docs/stdlib/io"
 ---
 
@@ -66,6 +66,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## 常见 I/O 配方 {#common-io-recipes}
+
+| 任务 | API | 所属模块 |
+|---|---|---|
+| 读取或写入整个文件 | `read_to_string`、`write`、`File.options()` | `core.io.file` / `core.io.prelude` |
+| 为频繁的小规模读写提供缓冲 | `BufReader<R>`、`BufWriter<W>`、`LineWriter<W>` | `core.io.buffer` |
+| 支持定位（seek）的内存字节缓冲区 | `BufferCursor<T>`（别名 `Cursor<T>`） | `core.io.buffer` |
+| 构造与检查文件系统路径 | `Path`、`PathBuf`、`.push()`、`.file_name()`、`.extension()` | `core.io.path` |
+| 遍历目录并检查元数据 | `read_dir`、`walk_dir`、`metadata`、`exists` | `core.io.fs` |
+| 派生子进程 | `Command`、`Stdio`、`ExitStatus`、`Output` | `core.io.process` |
+| 非阻塞异步流 I/O | `AsyncRead`、`AsyncWrite`、`AsyncBufRead` | `core.async.io_protocols` |
 
 ## 子模块状态 {#submodule-status}
 

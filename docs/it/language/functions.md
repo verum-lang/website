@@ -4,7 +4,7 @@ title: Funzioni
 description: "Documentazione di Verum: Funzioni."
 locale: "it"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/it/docs/language/functions"
 ---
 
@@ -59,6 +59,24 @@ L'ordine è significativo per `function_modifiers`:
 I modificatori e i requisiti di contesto esprimono contratti diversi. In
 particolare, `async` non richiede la purezza e `using [...]` dichiara
 dipendenze a runtime piuttosto che un insieme di proprietà computazionali.
+
+### Modello d'ordine della firma {#signature-order-template}
+
+Ogni firma di funzione in Verum segue un unico ordine canonico delle clausole (`grammar/verum.ebnf`):
+
+```verum
+@verify(formal)                                 // 1. attributi
+public                                          // 2. visibilità (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. modificatori (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. contesti DI a runtime
+    where T: Display                            // 6. vincoli generici
+    requires items.len() > 0                    // 7. precondizioni
+    ensures result >= 0                         // 8. postcondizioni
+{
+    items.len()
+}
+```
 
 ### Purezza e proprietà computazionali {#purity-and-computational-properties}
 

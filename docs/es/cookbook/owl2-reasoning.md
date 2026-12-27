@@ -3,7 +3,7 @@ title: "Razonamiento OWL 2 — clasificación, consistencia y subsunción"
 description: "Una pequeña ontología estilo Pizza en Verum. Clasifica la jerarquía, comprueba la consistencia y consulta la subsunción: todo desde el mismo código fuente que el núcleo confiable vuelve a verificar."
 locale: "es"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/es/docs/cookbook/owl2-reasoning"
 ---
 
@@ -21,6 +21,16 @@ Para el marco subyacente, véase
 **[Verificación → Integración OWL 2](/es/docs/verification/owl2)**;
 para la familia completa de atributos, véase
 **[stdlib → interoperabilidad de teorías](/es/docs/stdlib/theory-interop)**.
+
+## Resumen de atributos OWL 2 {#owl2-attribute-summary}
+
+| Atributo | Objetivo | Significado |
+|---|---|---|
+| `@owl2_class` | Declaración `type` | Declara una clase con nombre OWL 2 en la ontología |
+| `@owl2_subclass_of(Parent)` | Declaración `type` | Afirma la subsunción de clases (`SubClassOf(Child, Parent)`) |
+| `@owl2_disjoint_with([Other, ...])` | Declaración `type` | Afirma la disyunción mutua (`DisjointClasses`) |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | Declaración `fn` | Declara una propiedad de objeto o de datos con dominio, rango y características algebraicas (`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …) |
+| `@owl2_has_key([...])` | Declaración `type` | Declara un axioma de clave OWL 2 que identifica instancias por valores de propiedades |
 
 ## 1. La ontología {#1-the-ontology}
 

@@ -69,6 +69,18 @@ fn main() {
 }
 ```
 
+## Common I/O recipes {#common-io-recipes}
+
+| Task | API | Module |
+|---|---|---|
+| Read or write a whole file | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| Buffer repeated small reads/writes | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| In-memory byte buffer with seek | `BufferCursor<T>` (alias `Cursor<T>`) | `core.io.buffer` |
+| Build and inspect filesystem paths | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| Walk directories and inspect metadata | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| Spawn a child process | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| Non-blocking async stream I/O | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
+
 ## Submodule status
 
 | Module | Status | Conformance suite |

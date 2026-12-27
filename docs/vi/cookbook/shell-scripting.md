@@ -3,7 +3,7 @@ title: "Viết kịch bản shell"
 description: "Kịch bản shell chuẩn sản xuất với cơ chế thoát chuỗi an toàn kiểu, đồng thời có cấu trúc, DSL lệnh định kiểu và kiểm chứng."
 locale: "vi"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/vi/docs/cookbook/shell-scripting"
 ---
 
@@ -29,6 +29,16 @@ kiểu tinh chỉnh.
 
 Để xem đầy đủ tài liệu tham khảo API, hãy xem
 [stdlib → shell](../stdlib/shell.md).
+
+## Chọn API thực thi shell {#choosing-a-shell-api}
+
+| Nhu cầu | API | Tự động thoát chuỗi? | Ghi chú |
+|---|---|---|---|
+| Lệnh nhanh có nội suy biến | `sh#"cmd ${arg}".run_check().await?` | Có (`ShellEscape`) | Lựa chọn mặc định; báo lỗi khi mã thoát khác 0 |
+| Kiểm tra mã thoát mà không thất bại khi khác 0 | `sh#"cmd ${arg}".run().await?` | Có (`ShellEscape`) | Trả về `CommandOutput` gồm `status`, `text()`, `stderr_text()` |
+| Truyền luồng stdout lớn theo từng dòng | `stream_lines(cmd)` | Có | Bộ nhớ hằng số khi theo dõi log hoặc đường ống dữ liệu lớn |
+| Đối số lập trình, biến môi trường, thời gian chờ, thử lại | `Executor` / `Pipeline` | Có (danh sách argv) | Tốt nhất cho thư viện tái sử dụng và pipeline có cấu trúc |
+| Trình dựng lệnh con định kiểu | `core.shell.dsl.{git, docker, kubectl}` | Có | Cờ lệnh định kiểu và đầu ra có cấu trúc cho các công cụ CLI phổ biến |
 
 ## Điều phối hằng có nhãn với tự động thoát chuỗi {#tagged-literal-dispatch-with-auto-escape}
 

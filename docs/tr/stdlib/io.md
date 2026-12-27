@@ -17,7 +17,7 @@ status_defects:
     summary: "IoEngine.poll aracılığıyla eşzamansız G/Ç yoklaması platformlar genelinde kısmi kalmaktadır"
 locale: "tr"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/tr/docs/stdlib/io"
 ---
 
@@ -72,6 +72,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## Yaygın G/Ç tarifleri {#common-io-recipes}
+
+| Görev | API | Modül |
+|---|---|---|
+| Bir dosyanın tamamını okuma veya yazma | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| Yinelenen küçük okuma/yazmaları arabelleğe alma | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| Konumlandırmalı (seek) bellek içi bayt arabelleği | `BufferCursor<T>` (takma ad `Cursor<T>`) | `core.io.buffer` |
+| Dosya sistemi yolları oluşturma ve inceleme | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| Dizinleri gezme ve üstveriyi inceleme | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| Alt süreç başlatma | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| Engelleyici olmayan eşzamansız akış G/Ç | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## Alt modül durumu {#submodule-status}
 

@@ -17,7 +17,7 @@ status_defects:
     summary: "Thăm dò I/O bất đồng bộ qua IoEngine.poll vẫn mới hoàn thiện một phần trên các nền tảng"
 locale: "vi"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/vi/docs/stdlib/io"
 ---
 
@@ -71,6 +71,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## Các công thức I/O phổ biến {#common-io-recipes}
+
+| Tác vụ | API | Mô-đun |
+|---|---|---|
+| Đọc hoặc ghi toàn bộ tệp | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| Đệm các lần đọc/ghi nhỏ lặp lại | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| Bộ đệm byte trong bộ nhớ có hỗ trợ tìm vị trí | `BufferCursor<T>` (bí danh `Cursor<T>`) | `core.io.buffer` |
+| Tạo dựng và kiểm tra đường dẫn hệ thống tệp | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| Duyệt thư mục và kiểm tra siêu dữ liệu | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| Khởi chạy tiến trình con | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| I/O luồng bất đồng bộ không chặn | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## Trạng thái mô-đun con {#submodule-status}
 

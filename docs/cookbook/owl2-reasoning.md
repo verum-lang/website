@@ -17,6 +17,16 @@ For the underlying framework see
 for the full attribute family see
 **[stdlib → theory interop](/docs/stdlib/theory-interop)**.
 
+## OWL 2 attribute summary {#owl2-attribute-summary}
+
+| Attribute | Target | Meaning |
+|---|---|---|
+| `@owl2_class` | `type` declaration | Declares an OWL 2 named class in the ontology |
+| `@owl2_subclass_of(Parent)` | `type` declaration | Asserts class subsumption (`SubClassOf(Child, Parent)`) |
+| `@owl2_disjoint_with([Other, ...])` | `type` declaration | Asserts mutual disjointness (`DisjointClasses`) |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | `fn` declaration | Declares an object/data property with domain, range, and algebraic characteristics (`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …) |
+| `@owl2_has_key([...])` | `type` declaration | Declares an OWL 2 key axiom identifying instances by property values |
+
 ## 1. The ontology
 
 ```verum

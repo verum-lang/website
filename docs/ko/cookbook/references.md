@@ -3,7 +3,7 @@ title: "&checked T vs &T vs &unsafe T 사용 시점"
 description: 세 가지 참조 티어, 하나의 결정 기준입니다.
 locale: "ko"
 canonicalId: "cookbook/references"
-canonicalSha256: "30efc9124dea6071"
+canonicalSha256: "409301005e4a7641"
 slug: "/ko/docs/cookbook/references"
 ---
 
@@ -25,6 +25,14 @@ slug: "/ko/docs/cookbook/references"
 ### 3. 그 외의 경우 {#3-otherwise}
 
 `&T`. **1.2–1.7 ns**(15 ns 목표치 이내) 수준에서는 거의 모든 코드에서 검사 비용이 드러나지 않습니다.
+
+## 3단계 티어 비교 {#three-tier-comparison}
+
+| 티어 | 구문 | 역참조당 비용 | 안전성 보장 주체 | 일반적 트리거 / 사용 사례 |
+|---|---|---|---|---|
+| **Tier 0** | `&T` / `&mut T` | ~1.2–1.7 ns (목표 &lt; 15 ns) | 런타임 CBGR 세대 + 에포크 검사 | 코드의 90% 이상에 대한 기본값; 컬렉션에 저장되거나, 반환되거나, 불투명한 경계를 넘는 참조 |
+| **Tier 1** | `&checked T` / `&checked mut T` | 0 ns | 컴파일 타임 이스케이프 분석 | 대여가 실수로 탈출할 때 컴파일 오류를 받고 싶은 핫 내부 루프 및 수치 커널 |
+| **Tier 2** | `&unsafe T` / `&unsafe mut T` | 0 ns | 호출자가 문서화한 `// SAFETY:` 증명 | FFI 경계, `core.mem`의 사용자 정의 할당자 및 검증된 락프리(lock-free) 자료구조 |
 
 ---
 

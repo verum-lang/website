@@ -3,7 +3,7 @@ title: "Mevcut bir işleve @verify(formal) ekleme"
 description: "Düz bir işlevi doğrulama basamaklarında yukarı taşıyın."
 locale: "tr"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "af1368222bbaf967"
+canonicalSha256: "a14f65a1ebc55fd3"
 slug: "/tr/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,17 @@ slug: "/tr/docs/cookbook/adding-verification"
 
 Mevcut kod halihazırda `@verify(static)` alır — veri akışı + CBGR (yetki tabanlı nesil referansları) +
 temel iyileştirmeler. Bir işlevi SMT düzeyine nasıl yükselteceğiniz aşağıda açıklanmıştır.
+
+## Doğrulama düzeyleri ve döngü tümcecikleri {#verification-levels-summary}
+
+| Ek açıklama / tümcecik | Neyi denetler | Tipik maliyet | Ne zaman tercih edilmeli |
+|---|---|---|---|
+| `@verify(runtime)` | Yalnızca çalışma zamanı doğrulamaları üretir (SMT çağrısı yok) | 0 ms derleme | Erken prototipleme ve dinamik sınırlar |
+| `@verify(static)` | Veri akışı, CBGR ve yapısal tür denetimleri | &lt; 1 ms | Günlük işlevler (varsayılan hızlı yol) |
+| `@verify(fast)` | Kısa zaman aşımıyla yetenek yönlendirmeli SMT (bilinmeyenler engellemez) | ~1–10 ms | Geri bildirimli hızlı yinelemeli düzenleme |
+| `@verify(formal)` | `requires`, `ensures` ve iyileştirmelerin tam SMT kanıtı | ~5–100 ms | Üretim değişmezleri ve iş mantığı |
+| `@verify(thorough)` / `reliable` / `certified` | Portföy yarışı, çapraz çözücü uzlaşması ve çekirdek onaylı sertifikalar | 50 ms – saniyeler | Güvenlik kritik ayrıştırıcılar, kripto ve ayırıcılar |
+| `invariant <pred>` / `decreases <expr>` | Döngü tümevarımsal değişmezi + kesin sonlanma ölçütü | `@verify(formal)`+ ile birlikte kanıtlanır | Biçimsel olarak doğrulanan bir işlevdeki her döngü |
 
 ### Başlangıç noktası {#starting-point}
 

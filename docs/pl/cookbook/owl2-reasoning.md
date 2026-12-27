@@ -3,7 +3,7 @@ title: "Wnioskowanie OWL 2 — klasyfikacja, spójność, subsumcja"
 description: "Mała ontologia w stylu Pizza w języku Verum. Klasyfikuj hierarchię, sprawdzaj spójność, badaj subsumcję — wszystko z tego samego źródła, które ponownie weryfikuje zaufane jądro."
 locale: "pl"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "edc1273da1f5e60a"
+canonicalSha256: "0bf8765792148160"
 slug: "/pl/docs/cookbook/owl2-reasoning"
 ---
 
@@ -20,6 +20,16 @@ Opis leżącego u podstaw szkieletu znajdziesz w
 **[Weryfikacja → Integracja OWL 2](/pl/docs/verification/owl2)**;
 pełną rodzinę atrybutów przedstawia
 **[stdlib → interoperacyjność teorii](/pl/docs/stdlib/theory-interop)**.
+
+## Podsumowanie atrybutów OWL 2 {#owl2-attribute-summary}
+
+| Atrybut | Cel | Znaczenie |
+|---|---|---|
+| `@owl2_class` | deklaracja `type` | Deklaruje nazwaną klasę OWL 2 w ontologii |
+| `@owl2_subclass_of(Parent)` | deklaracja `type` | Stwierdza subsumcję klas (`SubClassOf(Child, Parent)`) |
+| `@owl2_disjoint_with([Other, ...])` | deklaracja `type` | Stwierdza wzajemną rozłączność (`DisjointClasses`) |
+| `@owl2_property(domain = D, range = R, characteristic = [...])` | deklaracja `fn` | Deklaruje własność obiektową/danych z dziedziną, zakresem i charakterystykami algebraicznymi (`Functional`, `InverseFunctional`, `Transitive`, `Symmetric`, …) |
+| `@owl2_has_key([...])` | deklaracja `type` | Deklaruje aksjomat klucza OWL 2 identyfikujący instancje po wartościach własności |
 
 ## 1. Ontologia {#1-the-ontology}
 

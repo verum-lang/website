@@ -4,7 +4,7 @@ title: 构建系统
 description: "Verum 文档：构建系统。"
 locale: "zh"
 canonicalId: "tooling/build-system"
-canonicalSha256: "fe8f6b13aefdc589"
+canonicalSha256: "8d34d96ad81ea800"
 slug: "/zh/docs/tooling/build-system"
 ---
 
@@ -19,6 +19,16 @@ slug: "/zh/docs/tooling/build-system"
 - **`dev`**（默认）—— 快速编译、包含调试信息、启用 CBGR（基于能力与代际的引用）、`@verify(runtime)`。
 - **`release`** —— LLVM `-O3`、LTO、激进的 CBGR 提升优化（`cbgr_checks = "optimized"`）。
 - **`bench`** —— 开启 release 优化并保留调试符号以便性能剖析。
+
+### 配置对比 {#profile-comparison}
+
+| 构建配置 | 调用方式 | 优化级别 | 调试信息 | CBGR 与验证默认行为 |
+|---|---|---|---|---|
+| `dev` | `verum build` | 快速编译（`opt_level = 0`） | 启用 | 完整 CBGR 检查、`@verify(runtime)` |
+| `release` | `verum build --release` | `-O3` + LTO | 禁用 | 逃逸分析提升后的 CBGR（`optimized`） |
+| `bench` | `verum bench` | `-O3` | 启用（供性能剖析器使用） | Release 优化并保留符号表 |
+
+完整的清单文件模式（`[profile.*]`、`[linker]`、`[runtime]`、`[verify]`）请参阅 **[`verum.toml` 参考](/zh/docs/reference/verum-toml)**。
 
 可在 `verum.toml` 中自定义（`[profile.<name>]` 字段来自 `Profile`）：
 

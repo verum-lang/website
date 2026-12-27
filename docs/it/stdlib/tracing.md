@@ -5,7 +5,7 @@ status: partial
 status_detail: "Le suite di conformità sotto interprete superano i test per identificatori, attributi, contesto, risorsa, span, campionatore, esportatore, processore e pipeline di consegna end-to-end. Gli stadi personalizzati tramite protocol-object, i percorsi a runtime del worker batch e la piena parità nativa AOT restano parziali."
 locale: "it"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/it/docs/stdlib/tracing"
 ---
 
@@ -112,6 +112,15 @@ componente:
 - L'installazione di un provider sostitutivo lascia utilizzabili il provider
   precedente e gli eventuali tracer già distribuiti; chiama prima
   `shutdown(timeout)` sul provider precedente se detiene span in buffer.
+
+### Scegliere un exporter {#choosing-an-exporter}
+
+| Exporter | Costruttore dell'handle | Ideale per |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | Benchmark di produzione o telemetria disabilitata con overhead minimo |
+| `StdoutExporter` | `ExporterHandle.stdout()` | Sviluppo CLI locale e raccoglitori di log per container |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Test unitari e di integrazione che verificano gli esatti `SpanData` esportati |
+| `FileExporter` | `ExporterHandle.file(exporter)` | Acquisizione offline delle tracce in file JSONL o di log locali |
 - Prima che qualsiasi provider venga installato, `global_tracer_provider()`
   restituisce un nuovo provider no-op. Un provider con zero processori crea
   handle `NoopTracer` che propagano comunque contesti padre validi.

@@ -6,7 +6,7 @@ status: partial
 status_detail: "Pengujian kesesuaian interpreter lulus untuk core-tests/math/{integers,random,agent,big_uint,bitvec,linalg,observational,strata} (complete); tensor, ieee754_deterministic, distributed, dan autodiff memiliki cakupan partial; simple, checked, dan category_finite berstatus regression-only; subpohon matematika lainnya memiliki rangkaian berstatus unverified dalam INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/math"
-canonicalSha256: "17cfed763ada2be2"
+canonicalSha256: "6162765e272a349c"
 slug: "/id/docs/stdlib/math"
 ---
 
@@ -36,6 +36,16 @@ intrinsik CPU.
   *tiling* eksplisit, penyangga (*buffer*), dan kernel CPU kustom, `core.simd`
   untuk jalur SIMD portabel mentah, serta `core.random` untuk generator acak
   semu skalar atau acak yang aman secara kriptografis.
+
+## Memilih domain `core.math` {#choosing-a-math-domain}
+
+| Beban kerja | Mulai dengan | Cincin | Titik masuk tipikal |
+|---|---|---|---|
+| Matematika skalar, aritmetika bilangan bulat, bilangan bulat besar, bitvektor | `constants`, `elementary`, `integers`, `ieee754`, `big_uint`, `bitvec` | Cincin 2 | `f64_decompose`, `BigUint`, pembagian Euclidean/floor/ceil |
+| Vektor, matriks, dekomposisi, kalkulus numerik | `linalg`, `calculus`, `complex` | Cincin 2 | Operasi matriks, transpos, integrasi/diferensiasi numerik |
+| Tensor, diferensiasi otomatis, jaringan saraf, SSM | `tensor`, `autodiff`, `differentiable`, `nn`, `ssm`, `gpu` | Cincin 2 | `DynTensor`, autodiff maju/mundur, lapisan (*layers*) |
+| Kolektif terdistribusi & PRNG vektor | `distributed`, `random_vec` | Cincin 3 | Metadata kolektif, RNG vektor yang dapat dipisah |
+| Matematika murni, HoTT/kubikal, ∞-topos & aksioma kerangka kerja | `algebra`, `category`, `hott`, `cubical`, `infinity_topos`, `frameworks/*` | Cincin 2 / Cincin 5 | Lintasan (*paths*), fibrasi, teori epistemik, OWL 2 FS |
 
 ## Status modul {#module-status}
 

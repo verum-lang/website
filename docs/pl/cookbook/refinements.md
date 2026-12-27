@@ -3,7 +3,7 @@ title: Wzorce typów uściślających, których naprawdę użyjesz
 description: Modelowanie dziedziny za pomocą typów uściślających — typowe idiomy i ich kompromisy.
 locale: "pl"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b48cefbca543d6d3"
+canonicalSha256: "b9feb4212c481c71"
 slug: "/pl/docs/cookbook/refinements"
 ---
 
@@ -18,6 +18,16 @@ chyba że uściślenie jest walidowane na dynamicznej granicy systemu
 Składnię i szczegóły formalne opisano w
 [language/refinement-types](/pl/docs/language/refinement-types). Niniejsza
 strona to przegląd praktycznych receptur.
+
+## Wybór formy uściślenia {#choosing-a-refinement-form}
+
+| Forma | Składnia | Zakres | Najlepsze do |
+|---|---|---|---|
+| Uściślenie typu w miejscu | `Int { self > 0 }` | Pojedyncza wartość lub alias | Wielokrotnego użytku skalary domenowe (`Port`, `Percentage`, `NonEmpty<T>`) |
+| `where` dla całego rekordu | `type R is { ... } where self.head < self.capacity;` | Niezmiennik między polami | Struktury, których pola wzajemnie się ograniczają (bufory kołowe, przedziały) |
+| `requires` funkcji | `fn f(a: Int, b: Int) where requires b != 0` | Warunek wstępny między parametrami | Zależności między dwoma lub większą liczbą argumentów |
+| `ensures` funkcji | `where ensures result >= lo && result <= hi` | Warunek końcowy na `result` | Gwarantowanie własności wyniku dla wywołujących |
+| Parametr zależny `meta` | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Parametr rozmiaru w czasie kompilacji | Parametryzowane ograniczenia długości/wymiarów bez tablic o stałym rozmiarze |
 
 ## Ograniczenia liczbowe {#numeric-bounds}
 

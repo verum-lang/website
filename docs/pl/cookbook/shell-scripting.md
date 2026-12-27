@@ -3,7 +3,7 @@ title: Pisanie skryptów powłoki
 description: Produkcyjne skrypty powłoki z bezpiecznym pod względem typów escapowaniem, ustrukturyzowaną współbieżnością, typowanymi DSL-ami poleceń i weryfikacją.
 locale: "pl"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/pl/docs/cookbook/shell-scripting"
 ---
 
@@ -28,6 +28,16 @@ uściślającymi.
 
 Pełną dokumentację API znajdziesz w
 [stdlib → shell](../stdlib/shell.md).
+
+## Wybór API do uruchamiania powłoki {#choosing-a-shell-api}
+
+| Potrzeba | API | Automatyczne escapowanie? | Uwagi |
+|---|---|---|---|
+| Szybkie polecenie z interpolowanymi zmiennymi | `sh#"cmd ${arg}".run_check().await?` | Tak (`ShellEscape`) | Wybór domyślny; kończy się błędem przy niezerowym kodzie wyjścia |
+| Sprawdzenie kodu wyjścia bez błędu przy niezerowym statusie | `sh#"cmd ${arg}".run().await?` | Tak (`ShellEscape`) | Zwraca `CommandOutput` ze `status`, `text()`, `stderr_text()` |
+| Strumieniowanie dużego wyjścia stdout wiersz po wierszu | `stream_lines(cmd)` | Tak | Stałe zużycie pamięci przy śledzeniu logów lub dużych potokach |
+| Programistyczne argumenty, zmienne środowiskowe, limity czasu, ponowienia | `Executor` / `Pipeline` | Tak (lista argv) | Najlepsze dla wielokrotnie używanych bibliotek i ustrukturyzowanych potoków |
+| Typowane konstruktory podpoleceń | `core.shell.dsl.{git, docker, kubectl}` | Tak | Typowane flagi i ustrukturyzowane wyjścia dla popularnych narzędzi CLI |
 
 ## Wywołanie przez otagowany literał z automatycznym escapowaniem {#tagged-literal-dispatch-with-auto-escape}
 

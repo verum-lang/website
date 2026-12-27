@@ -3,7 +3,7 @@ title: Scripts de shell
 description: Scripts de shell com qualidade de produção, escape com segurança de tipos, concorrência estruturada, DSLs tipadas de comandos e verificação.
 locale: "pt-br"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/pt-br/docs/cookbook/shell-scripting"
 ---
 
@@ -27,6 +27,16 @@ configuração com tipos de refinamento.
 
 Para a referência completa da API, consulte
 [stdlib → shell](../stdlib/shell.md).
+
+## Escolhendo uma API de execução de shell {#choosing-a-shell-api}
+
+| Necessidade | API | Escape automático? | Observações |
+|---|---|---|---|
+| Comando rápido com variáveis interpoladas | `sh#"cmd ${arg}".run_check().await?` | Sim (`ShellEscape`) | Escolha padrão; falha em código de saída diferente de zero |
+| Inspecionar código de saída sem falhar em não zero | `sh#"cmd ${arg}".run().await?` | Sim (`ShellEscape`) | Retorna `CommandOutput` com `status`, `text()`, `stderr_text()` |
+| Transmitir stdout grande linha a linha | `stream_lines(cmd)` | Sim | Memória constante para acompanhamento de logs ou pipes grandes |
+| Argumentos programáticos, variáveis de ambiente, timeouts, retentativas | `Executor` / `Pipeline` | Sim (lista argv) | Melhor para bibliotecas reutilizáveis e pipelines estruturados |
+| Construtores tipados de subcomandos | `core.shell.dsl.{git, docker, kubectl}` | Sim | Flags tipadas e saídas estruturadas para ferramentas CLI comuns |
 
 ## Despacho por literal etiquetado com escape automático {#tagged-literal-dispatch-with-auto-escape}
 

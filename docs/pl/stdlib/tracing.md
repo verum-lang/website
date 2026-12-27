@@ -5,7 +5,7 @@ status: partial
 status_detail: "Zestawy zgodności w interpreterze przechodzą dla identyfikatorów, atrybutów, kontekstu, zasobu, spana, próbnika, eksportera, procesora oraz potoku dostarczania od końca do końca. Niestandardowe etapy oparte na obiektach protokołów, ścieżki uruchomieniowe zadań wsadowych oraz pełna natywna równoważność AOT pozostają częściowe."
 locale: "pl"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/pl/docs/stdlib/tracing"
 ---
 
@@ -111,6 +111,15 @@ Zainstaluj dostawcę raz podczas rozruchu i rozwiąż trasera raz na komponent:
 - Zainstalowanie zamiennika pozostawia poprzedniego dostawcę i wszelkie wydane
   już trasery zdatnymi do użytku; wywołaj najpierw `shutdown(timeout)` na
   poprzednim dostawcy, jeśli przechowuje buforowane spany.
+
+### Wybór eksportera {#choosing-an-exporter}
+
+| Eksporter | Konstruktor uchwytu | Najlepszy do |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | Benchmarki produkcyjne lub wyłączona telemetria z minimalnym narzutem |
+| `StdoutExporter` | `ExporterHandle.stdout()` | Lokalny rozwój aplikacji CLI i kolektory logów kontenerowych |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Testy jednostkowe i integracyjne sprawdzające dokładne wyeksportowane `SpanData` |
+| `FileExporter` | `ExporterHandle.file(exporter)` | Zapis śladów offline do lokalnych plików JSONL/logów |
 - Przed zainstalowaniem jakiegokolwiek dostawcy `global_tracer_provider()` zwraca
   świeżego dostawcę bezoperacyjnego (no-op). Dostawca z zerową liczbą
   procesorów tworzy uchwyty `NoopTracer`, które nadal propagują poprawne

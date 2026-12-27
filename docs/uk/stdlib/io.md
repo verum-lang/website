@@ -17,7 +17,7 @@ status_defects:
     summary: "Асинхронне опитування введення-виведення через IoEngine.poll залишається частковим на різних платформах"
 locale: "uk"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/uk/docs/stdlib/io"
 ---
 
@@ -66,6 +66,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## Поширені рецепти введення-виведення {#common-io-recipes}
+
+| Задача | API | Модуль |
+|---|---|---|
+| Прочитати або записати весь файл | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| Буферизувати повторювані дрібні читання/записи | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| Буфер байтів у пам’яті з позиціюванням (`seek`) | `BufferCursor<T>` (псевдонім `Cursor<T>`) | `core.io.buffer` |
+| Побудова та інспекція шляхів файлової системи | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| Обхід каталогів і перегляд метаданих | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| Запуск дочірнього процесу | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| Неблокувальне асинхронне потокове I/O | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## Стан підмодулів {#submodule-status}
 

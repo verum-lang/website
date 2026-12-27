@@ -4,7 +4,7 @@ title: 函数
 description: "Verum 文档：函数。"
 locale: "zh"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/zh/docs/language/functions"
 ---
 
@@ -46,6 +46,24 @@ public async fn invoke(callback: async fn(&mut Int) -> Int,
 | `unsafe` | 可执行未经检查的操作 | 调用方需要 `unsafe { ... }` 块 |
 
 修饰符与上下文要求表达的是不同的契约。特别是，`async` 并不请求纯度，而 `using [...]` 声明的是运行时依赖，而非一组计算属性。
+
+### 签名顺序模板 {#signature-order-template}
+
+每个 Verum 函数签名都遵循统一且规范的子句顺序（见 `grammar/verum.ebnf`）：
+
+```verum
+@verify(formal)                                 // 1. 属性（attributes）
+public                                          // 2. 可见性（public | pub | public(cog) | ...）
+pure async unsafe                               // 3. 修饰符（pure -> meta -> async -> cofix -> unsafe）
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. 运行时 DI 上下文
+    where T: Display                            // 6. 泛型约束
+    requires items.len() > 0                    // 7. 前置条件
+    ensures result >= 0                         // 8. 后置条件
+{
+    items.len()
+}
+```
 
 ### 纯度与计算属性 {#purity-and-computational-properties}
 

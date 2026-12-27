@@ -4,7 +4,7 @@ title: Funções
 description: "Documentação do Verum: Funções."
 locale: "pt-br"
 canonicalId: "language/functions"
-canonicalSha256: "387560e6d70810a1"
+canonicalSha256: "820a99d1647a0b76"
 slug: "/pt-br/docs/language/functions"
 ---
 
@@ -58,6 +58,24 @@ A ordem importa para `function_modifiers`:
 Modificadores e requisitos de contexto expressam contratos diferentes. Em
 particular, `async` não solicita pureza, e `using [...]` declara dependências
 em tempo de execução em vez de um conjunto de propriedades computacionais.
+
+### Modelo de ordem da assinatura {#signature-order-template}
+
+Toda assinatura de função em Verum segue uma ordem canônica de cláusulas (`grammar/verum.ebnf`):
+
+```verum
+@verify(formal)                                 // 1. atributos
+public                                          // 2. visibilidade (public | pub | public(cog) | ...)
+pure async unsafe                               // 3. modificadores (pure -> meta -> async -> cofix -> unsafe)
+fn process<T: Ord>(items: &List<T>) -> Int      // 4. fn name<generics>(params) -> ReturnType
+    using [Logger, Database]                    // 5. contextos de DI em tempo de execução
+    where T: Display                            // 6. restrições genéricas
+    requires items.len() > 0                    // 7. pré-condições
+    ensures result >= 0                         // 8. pós-condições
+{
+    items.len()
+}
+```
 
 ### Pureza e propriedades computacionais {#purity-and-computational-properties}
 

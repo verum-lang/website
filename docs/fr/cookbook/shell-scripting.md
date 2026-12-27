@@ -3,7 +3,7 @@ title: Scripts shell
 description: "Scripts shell de qualité production avec échappement sûr vis-à-vis des types, concurrence structurée, DSL de commandes typés et vérification."
 locale: "fr"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/fr/docs/cookbook/shell-scripting"
 ---
 
@@ -26,6 +26,16 @@ progression (`Progress`, `Spinner`), ainsi que les aides de configuration à typ
 
 Pour la référence complète de l'API, voir
 [stdlib → shell](../stdlib/shell.md).
+
+## Choisir une API d’exécution shell {#choosing-a-shell-api}
+
+| Besoin | API | Échappé automatiquement ? | Notes |
+|---|---|---|---|
+| Commande rapide avec variables interpolées | `sh#"cmd ${arg}".run_check().await?` | Oui (`ShellEscape`) | Choix par défaut ; échoue si le code de sortie est non nul |
+| Inspecter le code de sortie sans échouer s’il est non nul | `sh#"cmd ${arg}".run().await?` | Oui (`ShellEscape`) | Retourne `CommandOutput` avec `status`, `text()`, `stderr_text()` |
+| Lire une grande sortie stdout ligne par ligne en flux | `stream_lines(cmd)` | Oui | Mémoire constante pour suivre des journaux ou de grands tubes |
+| Arguments programmatiques, variables d’env, délais, tentatives | `Executor` / `Pipeline` | Oui (liste argv) | Idéal pour les bibliothèques réutilisables et les pipelines structurés |
+| Constructeurs de sous-commandes typés | `core.shell.dsl.{git, docker, kubectl}` | Oui | Drapeaux typés et sorties structurées pour les outils CLI courants |
 
 ## Distribution par littéral étiqueté avec échappement automatique {#tagged-literal-dispatch-with-auto-escape}
 

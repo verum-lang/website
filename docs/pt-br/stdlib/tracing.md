@@ -5,7 +5,7 @@ status: partial
 status_detail: "As suítes de conformidade no interpretador passam para identificadores, atributos, contexto, recurso, span, amostrador, exportador, processador e pipeline de entrega de ponta a ponta. Estágios personalizados de objeto de protocolo, caminhos de runtime do worker em lote e paridade completa em AOT nativo permanecem parciais."
 locale: "pt-br"
 canonicalId: "stdlib/tracing"
-canonicalSha256: "b12b722c065be23c"
+canonicalSha256: "a1280cac3934a1b9"
 slug: "/pt-br/docs/stdlib/tracing"
 ---
 
@@ -112,6 +112,16 @@ componente:
 - Instalar um substituto mantém utilizáveis o provedor anterior e quaisquer
   tracers já entregues; chame `shutdown(timeout)` no provedor anterior antes,
   caso ele retenha spans em buffer.
+
+### Escolhendo um exportador {#choosing-an-exporter}
+
+| Exportador | Construtor de handle | Melhor para |
+|---|---|---|
+| `NoopExporter` | `ExporterHandle.noop()` | Benchmarks de produção ou telemetria desativada com sobrecarga mínima |
+| `StdoutExporter` | `ExporterHandle.stdout()` | Desenvolvimento local de CLI e coletores de log em contêineres |
+| `InMemoryExporter` | `ExporterHandle.in_memory(exporter)` | Testes unitários e de integração que verificam `SpanData` exportados exatos |
+| `FileExporter` | `ExporterHandle.file(exporter)` | Captura offline de traces para arquivos JSONL/log locais |
+
 - Antes de qualquer provedor ser instalado, `global_tracer_provider()` retorna
   um novo provedor no-op. Um provedor com zero processadores cria handles
   `NoopTracer` que ainda propagam contextos-pai válidos.

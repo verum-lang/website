@@ -17,7 +17,7 @@ status_defects:
     summary: "透過 IoEngine.poll 進行的非同步 I/O 輪詢在各平台上仍屬部分支援"
 locale: "zh-tw"
 canonicalId: "stdlib/io"
-canonicalSha256: "8c3869ed27070bf7"
+canonicalSha256: "c662a9f561ca60b4"
 slug: "/zh-tw/docs/stdlib/io"
 ---
 
@@ -66,6 +66,18 @@ fn main() {
     assert_eq(DEFAULT_BUF_CAPACITY, 8192);
 }
 ```
+
+## 常見 I/O 配方 {#common-io-recipes}
+
+| 任務 | API | 模組 |
+|---|---|---|
+| 讀取或寫入整個檔案 | `read_to_string`, `write`, `File.options()` | `core.io.file` / `core.io.prelude` |
+| 緩衝重複的小型讀寫操作 | `BufReader<R>`, `BufWriter<W>`, `LineWriter<W>` | `core.io.buffer` |
+| 支援定位的記憶體位元組緩衝區 | `BufferCursor<T>`（別名 `Cursor<T>`） | `core.io.buffer` |
+| 建構與檢視檔案系統路徑 | `Path`, `PathBuf`, `.push()`, `.file_name()`, `.extension()` | `core.io.path` |
+| 走訪目錄與檢視中繼資料 | `read_dir`, `walk_dir`, `metadata`, `exists` | `core.io.fs` |
+| 啟動子程序 | `Command`, `Stdio`, `ExitStatus`, `Output` | `core.io.process` |
+| 非阻塞非同步串流 I/O | `AsyncRead`, `AsyncWrite`, `AsyncBufRead` | `core.async.io_protocols` |
 
 ## 子模組狀態 {#submodule-status}
 

@@ -4,7 +4,7 @@ title: "構文"
 description: "Verum の字句構造および構文の全体像。"
 locale: "ja"
 canonicalId: "language/syntax"
-canonicalSha256: "df27f9ddb35f0ae8"
+canonicalSha256: "4a486258e0f74b73"
 slug: "/ja/docs/language/syntax"
 ---
 
@@ -35,6 +35,19 @@ fn main() {
     print(f"norm^2 = {norm_sq(&origin)}");
 }
 ```
+
+## 構文クイックリファレンス表 {#syntax-quick-reference}
+
+| 構成要素 | Verum の構文 | 備考 |
+|---|---|---|
+| レコード（struct） | `type Point is { x: Float, y: Float };` | `type` 宣言はセミコロンで終端します |
+| 直和型（enum） | `type Result<T, E> is Ok(T) \| Err(E);` | `.` で修飾します（`Result.Ok(v)`） |
+| プロトコル（trait） | `type Show is protocol { fn show(&self) -> Text; };` | `implement Show for T { ... }` で実装します |
+| ニュータイプと篩型 | `type Port is Int { 1 <= self && self <= 65535 };` | 静的解析または SMT により検査されます |
+| インポート | `mount core.collections.{List, Map};` | すべてドット区切り — `::` は使いません |
+| フォーマット文字列 | `f"x={x}, y={y:.2}"` | `format!` マクロはありません |
+| 組み込み関数とマクロ | `print("hi")`, `assert(ok)`, `@derive(Clone)` | コンパイル時は `@` を使用し、`!` は使いません |
+| パターンテスト | `val is Maybe.Some(x)` | `matches!` に代わる構文です |
 
 ## 字句構造 {#lexical-structure}
 

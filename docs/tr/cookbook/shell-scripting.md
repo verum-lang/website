@@ -3,7 +3,7 @@ title: Kabuk betikleme
 description: Tür güvenli kaçış, yapılandırılmış eşzamanlılık, tipli komut DSL’leri ve doğrulama ile üretim kalitesinde kabuk betikleri.
 locale: "tr"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c3f0c2151e21b6e9"
+canonicalSha256: "e09730620b2aa082"
 slug: "/tr/docs/cookbook/shell-scripting"
 ---
 
@@ -29,6 +29,16 @@ yardımcılarını kapsama getirir.
 
 Tam API referansı için [stdlib → shell](../stdlib/shell.md) sayfasına
 bakın.
+
+## Kabuk yürütme API'si seçme {#choosing-a-shell-api}
+
+| Gereksinim | API | Otomatik kaçışlı mı? | Notlar |
+|---|---|---|---|
+| Değer yerleştirilmiş değişkenlerle hızlı komut | `sh#"cmd ${arg}".run_check().await?` | Evet (`ShellEscape`) | Varsayılan seçim; sıfır olmayan çıkışta hata verir |
+| Sıfır olmayan çıkışta hata vermeden çıkış kodunu inceleme | `sh#"cmd ${arg}".run().await?` | Evet (`ShellEscape`) | `status`, `text()`, `stderr_text()` içeren `CommandOutput` döndürür |
+| Büyük stdout çıktısını satır satır akışla okuma | `stream_lines(cmd)` | Evet | Günlük takibi veya büyük boru hatları için sabit bellek |
+| Programatik argümanlar, ortam değişkenleri, zaman aşımları, yeniden denemeler | `Executor` / `Pipeline` | Evet (argv listesi) | Yeniden kullanılabilir kütüphaneler ve yapılandırılmış boru hatları için en iyisi |
+| Tipli alt komut oluşturucuları | `core.shell.dsl.{git, docker, kubectl}` | Evet | Yaygın CLI araçları için tipli bayraklar ve yapılandırılmış çıktılar |
 
 ## Otomatik kaçışlı etiketli değişmez yönlendirmesi {#tagged-literal-dispatch-with-auto-escape}
 
