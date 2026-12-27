@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кольцо 5 (domain). Движки Halo2 + KZG10 и STARK + FRI на чистом Verum; наборы соответствия в core-tests/security/zk/* остаются в статусе unverified в реестре соответствия."
 locale: "ru"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/ru/docs/stdlib/security/zk"
 ---
 
@@ -145,7 +145,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — дружественно к SIMD, семейство M31
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — дружественно к NTT, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### Поверхность API {#api-surface}
@@ -185,7 +185,7 @@ fn relation() -> Result<Air, AirError> {
   сред разработки и доказательств с низкими ставками.
 * `production()` — 128-битная надёжность, более медленный prover, более крупные доказательства.
 
-Либо передайте явные `(blowup_factor, num_queries, grinding_factor)`.
+Либо сконструируйте литерал записи напрямую (`ProofParams { blowup_factor, num_queries, grinding_factor }`; все три поля имеют видимость `public`).
 
 ### Построение и верификация доказательств {#proof-generation-and-verification}
 

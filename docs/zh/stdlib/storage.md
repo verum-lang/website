@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types 针对 StorageError 与 PresignMethod 具备 regression-only 解释器覆盖；S3 客户端与 SigV4 签名测试套件在 INVENTORY.md 中仍处于 unverified 状态。"
 locale: "zh"
 canonicalId: "stdlib/storage"
-canonicalSha256: "f7cc599ca2e99d9c"
+canonicalSha256: "89f8cc708fe09139"
 slug: "/zh/docs/stdlib/storage"
 ---
 
@@ -251,7 +251,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 | 文件 | 状态 | 说明 |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) —— 带检查构造、大小写不敏感元数据、分页、`PresignMethod` 与 `StorageError` 格式化。 |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) —— `StorageError` 构造/互斥性/`Display` 与 `PresignMethod` 变体。 |
 | `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) —— SigV4 请求头、预签名 GET、STS 会话 PUT 与无效输入向量。 |
 | `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) —— S3 目标寻址、键编码、请求签名与 `ObjectStore` 适配器行为。 |
 

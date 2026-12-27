@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "인터프리터 회귀 테스트는 core.verify.level(12개 VerificationLevel 배리언트 전체, 정식 파싱, 서수 투영 및 기능 술어)을 검증합니다. coherence, kernel_v0, kernel_soundness는 적합성 인벤토리에서 미검증 상태이며, attempt, certificate, kernel_self_soundness, codegen_soundness, separation_soundness는 미감사 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/verify"
-canonicalSha256: "f83f4e6fa0d36515"
+canonicalSha256: "33f148d36c5c6608"
 slug: "/ko/docs/stdlib/verify"
 ---
 
@@ -35,6 +35,7 @@ slug: "/ko/docs/stdlib/verify"
 | `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (기본값) | 정제 조건과 계약의 표준 SMT 검증 |
 | `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | 연장된 타임아웃, 포트폴리오 경합, 종료성 및 불변식 |
 | `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | 교차 검증된 의무 + 커널 재검증 증명 인증서 |
+| `@verify(coherent_static)` / `@verify(coherent_runtime)` / `@verify(coherent)` | `CoherentStatic` / `CoherentRuntime` / `Coherent` | `proof` | AC/OC 연산 정합성 (α-cert ⟺ ε-cert 기호적/런타임/양방향) |
 | `@verify(synthesize)` | `Synthesize` | `proof` | 증인 합성 (양상적으로 직교하는 상한) |
 
 :::note{title="런타임 솔버가 아닌 정책 및 증명 표면"}
@@ -346,20 +347,20 @@ public type LemmaStatus is
 
 | 모듈 / 재내보내기 | 심볼 |
 |---|---|
-| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
-| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm`, `CoreType`, `core_term_head`, `CORE_TERM_VARIANT_COUNT` (`31`), `CORE_TYPE_VARIANT_COUNT` (`8`) *(레코드/배리언트 필드는 비공개)* |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` *(레코드/배리언트 필드는 비공개)* |
 | `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
 | `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
 | `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
 
 ### 부트스트랩 CoC 모델 (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
 
-`core.verify.kernel_v0`는 최소한의 5-생성자 드 브루인(de Bruijn) Calculus of Constructions 항 언어와 10-규칙 도출 모델을 정의합니다:
+`core.verify.kernel_v0`는 최소한의 5-생성자 드 브루인(de Bruijn) Calculus of Constructions 항 언어와 10-규칙 도출 모델을 정의합니다. `kernel_v0`, `kernel_v0/lemmas`, `kernel_self_soundness`, `codegen_soundness` 및 `separation_soundness` 아래의 엄브렐러 `mod.vr` 파일들은 하위 모듈을 공개적으로 재내보내지 않으므로, 리프(leaf) 하위 모듈을 직접 마운트하십시오(예: `core.verify.kernel_v0.soundness.soundness_roster`). `kernel_v0`의 모든 레코드 및 배리언트 필드는 현재 모듈 비공개입니다(제공된 생성자와 접근자를 사용하십시오):
 
-- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`, `Lam { domain, body }`, `App { function, argument }`와 생성자 `variable`, `universe`, `type_universe`, `product`, `abstraction`, `application`, 그리고 `same_term`, `substitute`, `is_strictly_positive`, `occurs_in`.
-- **`Context` 및 `Judgment`**: 드 브루인 타입 스택(`empty`, `depth`, `extend_context`)과 타이핑 판단 `Judgment { context, term, expected }`.
-- **`Derivation` 및 `DefinitionalEquality`**: 10-케이스 `Derivation`(`Var`, `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`, `EtaConv`, `Sub`), `DefinitionalEquality`(`Refl`, `Beta`, `Eta`, `Trans`), `term_of`, `type_of`, 그리고 `core.verify.kernel_v0.rules.*` 아래의 규칙 생성자.
-- **감사 명부 (`soundness_roster()`)**: `LemmaStatus.{Proved, Admitted, DischargedByFramework}`를 가지는 10개의 `RuleSoundnessRecord` 항목을 반환합니다 — 4개의 규칙(`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`)은 `Proved`로 표시되고, 6개의 규칙(`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`)은 `core.verify.kernel_v0.lemmas`의 5개 `@framework` 보조정리 선언(`subst_preserves_typing`, `cartesian_closure_for_pi`, `church_rosser_confluence`, `function_extensionality`, `cumulative_universe_inclusion`)을 가리킵니다.
+- **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`, `Lam`, `App`와 생성자 `variable`, `universe`, `type_universe`, `product`, `abstraction`, `application`, 그리고 `same_term`, `substitute`, `is_strictly_positive`, `occurs_in`.
+- **`Context` 및 `Judgment`** (`core.verify.kernel_v0.{context, judgment}`): 드 브루인 타입 스택(`empty`, `depth`, `extend_context`, `lookup`, `lookup_shifted`), `ForwardAxiomWitness` 및 타이핑 판단 `Judgment`.
+- **`Derivation` 및 `DefinitionalEquality`**: 10-케이스 `Derivation`(`Var`, `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`, `EtaConv`, `Sub`), `DefinitionalEquality`(`Refl`, `Beta`, `Eta`, `Trans`, 생성자 `reflexivity`, `beta_step`, `eta_step`, `then_step` 포함), `term_of`, `type_of`, 그리고 `core.verify.kernel_v0.rules.*` 아래의 규칙 생성자.
+- **감사 명부 (`core.verify.kernel_v0.soundness.soundness_roster()`)**: `LemmaStatus.{Proved, Admitted, DischargedByFramework}`를 가지는 10개의 `RuleSoundnessRecord` 항목을 반환합니다 — 4개의 규칙(`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`)은 `Proved`로 표시되고, 6개의 규칙(`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`)은 `core.verify.kernel_v0.lemmas.*` 아래의 리프 파일에 있는 5개 `@framework` 보조정리 선언(`subst_preserves_typing`, `cartesian_closure_for_pi`, `church_rosser_confluence`, `function_extensionality`, `cumulative_universe_inclusion`)을 가리킵니다.
 
 :::warning{title="부트스트랩 모델 대 프로덕션 네이티브 커널"}
 `core.verify.kernel_v0`는 Verum 측 부트스트랩 모델이며 `crates/verum_kernel/`의 **프로덕션 네이티브 검사기와 별개**입니다. `core.verify.kernel_v0.lemmas/`의 5개 선언은 독립적인 기계 검증 Verum 증명이 아니라 외부 문헌(`mathlib4` / `zfc`)을 인용하는 `@framework` 공리입니다. `kernel_v0`를 실행 가능한 검사기의 독립적인 건전성 증명으로 간주하지 마십시오.

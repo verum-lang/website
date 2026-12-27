@@ -6,7 +6,7 @@ status: partial
 status_detail: "Các bộ kiểm thử umbrella, load-balancer, rate-limiter và upstream-pool chỉ ở mức regression-only dưới trình thông dịch; các bộ kiểm thử circuit-breaker, health-check và retry có độ phủ bán phần trong khi chờ đồng hồ trực tiếp và hạ tầng vận chuyển thượng nguồn."
 locale: "vi"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/vi/docs/stdlib/proxy"
 ---
 
@@ -116,8 +116,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -151,7 +151,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (đã lưu; HalfOpen hiện đóng sau 1 lượt thăm dò thành công)
 );
 ```
 
@@ -281,7 +281,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -313,7 +312,7 @@ Các ranh giới kiến trúc chính khi kết hợp lớp:
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Đơn chủ sở hữu `&mut self` (không dùng atomic) | Số học nguyên + `Instant` do bên gọi cung cấp |
 | `KeyedRateLimiter.try_admit` | Đơn chủ sở hữu `&mut self` (bọc trong `Shared<Mutex<...>>` để chia sẻ) | Truy cập `LruCache.get_mut` trung bình O(1) + đẩy ra theo LRU O(1) khi tràn dung lượng |
 | `RateLimitLayer` (`weft.backpressure`) | Vòng lặp CAS nguyên tử không khóa (`AcqRel` / `Acquire`) | Nạp lại nguyên tử sub-token + rút bằng CAS |
-| `CircuitBreakerLayer` | Biến nguyên tử dùng chung (`Acquire` / `Release` / `AcqRel`) | Một lần nạp trạng thái nguyên tử khi `Closed` |
+| `CircuitBreakerLayer` | Biến nguyên tử dùng chung (`Acquire` / `Release` / `AcqRel`) | Đọc `SystemTime.now()` + nạp trạng thái nguyên tử khi `Closed` |
 | `RetryBudget.try_consume` | `AtomicInt` dùng chung (`AcqRel` fetch-sub, khôi phục khi tràn dưới) | Một phép RMW nguyên tử cho mỗi lần thử lại |
 | `UpstreamPool.acquire` (trúng) | `Mutex<IdlePool>` + pop ngăn xếp | Chiếm/nhả khóa + kiểm tra tuổi đơn điệu |
 | `UpstreamPool.acquire` (trượt) | Quay số chạy bên ngoài mutex | Giới hạn bởi kết nối TCP của HĐH |

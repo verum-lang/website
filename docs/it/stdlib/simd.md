@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes è stable sotto l'interprete e core-tests/simd/gpu dispone di copertura regression-only per i tipi di metadati; l'abbassamento vettoriale hardware e le prove native di archiviazione per valori di ritorno di array restano tracciati."
 locale: "it"
 canonicalId: "stdlib/simd"
-canonicalSha256: "120107bc8894c527"
+canonicalSha256: "28110d1d5b0a3ebd"
 slug: "/it/docs/stdlib/simd"
 ---
 
@@ -85,9 +85,11 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // trasmette lo scalare
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // allineato
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>
+    where meta ptr.is_aligned_to(N * T.size)
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
+    where meta ptr.is_aligned_to(N * T.size)
 v.store_unaligned(ptr: *mut T)
 ```
 
@@ -111,6 +113,8 @@ fn main() {
 
 ### Aritmetica {#arithmetic}
 
+Richiede `T: SimdElement + Numeric`:
+
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
 v.fma(b, c)                             // (self * b) + c, singolo arrotondamento
@@ -119,6 +123,8 @@ v.min(other)     v.max(other)
 ```
 
 ### Riduzione {#reduction}
+
+Richiede `T: SimdElement + Numeric`:
 
 ```verum
 v.reduce_add() -> T        v.reduce_mul() -> T
@@ -139,7 +145,9 @@ dei vettori può arrestarsi durante l'abbassamento nativo con
 `UnprovenArrayStorage`.
 :::
 
-### Confronto → `Mask<N>` {#comparison-mask}
+### Confronto → `Mask<N>` {#comparison-maskn}
+
+Richiede `T: SimdElement + Ord`:
 
 ```verum
 v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
@@ -209,19 +217,20 @@ type Mask16 is Mask<16>;
 | `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
 Proteggi i percorsi specifici dell'architettura con `@cfg(target_feature = "...")`
-(oppure ispeziona le costanti booleane a runtime/compile time), e passa
-puntatori grezzi `*const T` a `load_aligned`:
+(oppure ispeziona le costanti booleane a runtime/compile time), e usa
+`load_unaligned` su slice arbitrarie (usa `load_aligned` solo quando il
+puntatore soddisfa `ptr.is_aligned_to(N * T.size)`):
 
 ```verum
 mount core.simd.Vec8f;
 
 @cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
+    let mut acc = Vec8f.splat(0.0f32);
     let mut i = 0;
     while i + 8 <= a.len() && i + 8 <= b.len() {
-        let va = Vec8f.load_aligned(&a[i] as *const Float32);
-        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
+        let va = Vec8f.load_unaligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_unaligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
         i = i + 8;
     }
@@ -278,9 +287,11 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid     is { x: Int, y: Int, z: Int };
-type GpuBlock is { x: Int, y: Int, z: Int };
+type Grid     is { public x: Int, public y: Int, public z: Int };
+type GpuBlock is { public x: Int, public y: Int, public z: Int };
 ```
+
+`Grid` e `GpuBlock` espongono campi di coordinate `public`; `GpuDevice`, `GpuConfig` e `GpuBuffer<T>` mantengono i propri campi privati (costruisci `GpuConfig` tramite i suoi metodi factory di seguito).
 
 ### Helper di `Grid` e `GpuBlock` {#grid-gpublock-helpers}
 
@@ -350,7 +361,7 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
 
 fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let block = GpuBlock.d1(cfg.default_block_size);
+    let block = GpuBlock.d1(256);
     let blocks = (len + block.total_threads() - 1) / block.total_threads();
     (cfg, Grid.d1(blocks), block)
 }
@@ -391,7 +402,7 @@ find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
 // Terminatore di intestazione HTTP (\r\n\r\n o \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Sottostringa — two-way + scansione a blocchi SIMD
+// Sottostringa — ricerca scalare su find_byte
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // Validazione UTF-8

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types có độ bao phủ trình thông dịch chỉ hồi quy trên StorageError và PresignMethod; các bộ kiểm thử máy khách S3 và ký SigV4 vẫn chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/storage"
-canonicalSha256: "f7cc599ca2e99d9c"
+canonicalSha256: "89f8cc708fe09139"
 slug: "/vi/docs/stdlib/storage"
 ---
 
@@ -251,7 +251,7 @@ Siêu dữ liệu phản hồi bảo toàn các giá trị chính thức từ d�
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — khởi tạo có kiểm tra, siêu dữ liệu không phân biệt hoa thường, phân trang, `PresignMethod`, và định dạng `StorageError`. |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — khởi tạo/tính rời rạc/`Display` của `StorageError` và các biến thể `PresignMethod`. |
 | `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — các vector tiêu đề SigV4, presigned GET, phiên STS PUT, và đầu vào không hợp lệ. |
 | `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — định địa chỉ đích S3, mã hóa khóa, ký yêu cầu, và hành vi bộ điều hợp `ObjectStore`. |
 

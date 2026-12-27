@@ -6,7 +6,7 @@ status: partial
 status_detail: "Dach-, Load-Balancer-, Rate-Limiter- und Upstream-Pool-Suiten sind unter dem Interpreter regression-only; Circuit-Breaker-, Health-Check- und Retry-Suiten besitzen partielle Abdeckung bis Live-Uhr- und Upstream-Transport-Fixtures vorliegen."
 locale: "de"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/de/docs/stdlib/proxy"
 ---
 
@@ -157,8 +157,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -199,7 +199,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (gespeichert; HalfOpen schließt derzeit nach 1 erfolgreichen Probe)
 );
 ```
 
@@ -356,7 +356,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -394,7 +393,7 @@ Wichtige Architekturgrenzen beim Komponieren von Layern:
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Single-Owner `&mut self` (keine Atomics) | Ganzzahlarithmetik + vom Aufrufer geliefertes `Instant` |
 | `KeyedRateLimiter.try_admit` | Single-Owner `&mut self` (zum Teilen in `Shared<Mutex<...>>` kapseln) | O(1) im Mittel für `LruCache.get_mut`-Zugriff + O(1) LRU-Verdrängung bei Kapazitätsüberschreitung |
 | `RateLimitLayer` (`weft.backpressure`) | Lock-freie atomare CAS-Schleife (`AcqRel` / `Acquire`) | Sub-Token atomares Nachfüllen + CAS-Entnahme |
-| `CircuitBreakerLayer` | Geteilte Atomics (`Acquire` / `Release` / `AcqRel`) | Ein atomares Laden des Zustands bei `Closed` |
+| `CircuitBreakerLayer` | Geteilte Atomics (`Acquire` / `Release` / `AcqRel`) | `SystemTime.now()`-Abruf + atomares Laden des Zustands bei `Closed` |
 | `RetryBudget.try_consume` | Geteiltes `AtomicInt` (`AcqRel` fetch-sub, Wiederherstellung bei Unterlauf) | Ein atomares RMW pro Wiederholungsversuch |
 | `UpstreamPool.acquire` (Treffer) | `Mutex<IdlePool>` + Stack-Pop | Lock-Erwerb/-Freigabe + monotone Altersprüfung |
 | `UpstreamPool.acquire` (Fehlschlag) | Verbindungsaufbau läuft außerhalb des Mutex | Begrenzt durch OS-TCP-Connect |

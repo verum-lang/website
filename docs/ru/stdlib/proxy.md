@@ -6,7 +6,7 @@ status: partial
 status_detail: "Наборы тестов зонтичного модуля, балансировщика нагрузки, ограничителя скорости и пула апстримов имеют только регрессионное покрытие в интерпретаторе (regression-only); наборы предохранителя, проверок работоспособности и повторных попыток имеют частичное покрытие в ожидании фикстур живых часов и апстрим-транспорта."
 locale: "ru"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/ru/docs/stdlib/proxy"
 ---
 
@@ -155,8 +155,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -197,7 +197,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (сохраняется; HalfOpen сейчас закрывается после 1 успешной пробы)
 );
 ```
 
@@ -355,7 +355,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -395,7 +394,7 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Единоличное владение `&mut self` (без атомиков) | Целочисленная арифметика + переданный `Instant` |
 | `KeyedRateLimiter.try_admit` | Единоличное владение `&mut self` (для совместного использования оборачивайте в `Shared<Mutex<...>>`) | В среднем O(1) обращение `LruCache.get_mut` + O(1) вытеснение LRU при переполнении ёмкости |
 | `RateLimitLayer` (`weft.backpressure`) | Неблокирующий атомарный цикл CAS (`AcqRel` / `Acquire`) | Субтокеновое атомарное пополнение + списание через CAS |
-| `CircuitBreakerLayer` | Разделяемые атомики (`Acquire` / `Release` / `AcqRel`) | Одна атомарная загрузка состояния в `Closed` |
+| `CircuitBreakerLayer` | Разделяемые атомики (`Acquire` / `Release` / `AcqRel`) | Чтение `SystemTime.now()` + атомарная загрузка состояния в `Closed` |
 | `RetryBudget.try_consume` | Разделяемый `AtomicInt` (`AcqRel` fetch-sub, откат при уходе в минус) | Один атомарный RMW на попытку повтора |
 | `UpstreamPool.acquire` (попадание) | `Mutex<IdlePool>` + извлечение со стека | Захват/освобождение блокировки + проверка монотонного возраста |
 | `UpstreamPool.acquire` (промах) | Установка соединения выполняется вне мьютекса | Ограничена TCP-подключением ОС |

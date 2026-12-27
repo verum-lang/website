@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "インタプリタのリグレッションカバレッジは core.verify.level（12 個すべての VerificationLevel バリアント、正規パース、順序数射影、およびケイパビリティ述語）をテストしています。coherence、kernel_v0、および kernel_soundness は適合性インベントリ上で未検証（unverified）であり、attempt、certificate、kernel_self_soundness、codegen_soundness、および separation_soundness は未監査（unaudited）です。"
 locale: "ja"
 canonicalId: "stdlib/verify"
-canonicalSha256: "f83f4e6fa0d36515"
+canonicalSha256: "33f148d36c5c6608"
 slug: "/ja/docs/stdlib/verify"
 ---
 
@@ -35,6 +35,7 @@ slug: "/ja/docs/stdlib/verify"
 | `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof`（デフォルト） | 篩型および契約の標準的な SMT 検証 |
 | `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | タイムアウト延長、ポートフォリオ競争、停止性および不変条件 |
 | `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | 交差検証済み証明責務＋カーネル再検証済み証明証明書 |
+| `@verify(coherent_static)` / `@verify(coherent_runtime)` / `@verify(coherent)` | `CoherentStatic` / `CoherentRuntime` / `Coherent` | `proof` | AC/OC 操作的一貫性（α-cert ⟺ ε-cert の記号的／実行時／双方向） |
 | `@verify(synthesize)` | `Synthesize` | `proof` | ウィットネス合成（様相的に直交する上界） |
 
 :::note{title="ポリシーと証明（attestation）のサーフェスであり、実行時ソルバではありません"}
@@ -346,20 +347,20 @@ public type LemmaStatus is
 
 | モジュール / 再エクスポート | シンボル |
 |---|---|
-| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
-| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm`, `CoreType`, `core_term_head`, `CORE_TERM_VARIANT_COUNT` (`31`), `CORE_TYPE_VARIANT_COUNT` (`8`) *(レコード／バリアントのフィールドは非公開)* |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` *(レコード／バリアントのフィールドは非公開)* |
 | `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
 | `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
 | `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
 
 ### ブートストラップ CoC モデル（`core.verify.kernel_v0`） {#bootstrap-coc-model-core-verify-kernelv0}
 
-`core.verify.kernel_v0` は、最小限の 5 コンストラクタ de Bruijn Calculus of Constructions 項言語と 10 規則の導出モデルを定義します。
+`core.verify.kernel_v0` は、最小限の 5 コンストラクタ de Bruijn Calculus of Constructions 項言語と 10 規則の導出モデルを定義します。なお、`kernel_v0`、`kernel_v0/lemmas`、`kernel_self_soundness`、`codegen_soundness`、および `separation_soundness` 配下のアンブレラ `mod.vr` ファイルはサブモジュールを公開再エクスポートしないため、リーフのサブモジュールを直接マウントしてください（例：`core.verify.kernel_v0.soundness.soundness_roster`）。`kernel_v0` 内のすべてのレコードおよびバリアントのフィールドは現在モジュール非公開です（提供されているコンストラクタおよびアクセサを使用してください）。
 
-- **`CoreTerm`**: `Var { index }`、`Universe { level }`、`Pi { domain, body }`、`Lam { domain, body }`、`App { function, argument }`、およびコンストラクタ `variable`、`universe`、`type_universe`、`product`、`abstraction`、`application`、さらに `same_term`、`substitute`、`is_strictly_positive`、`occurs_in`。
-- **`Context` と `Judgment`**: de Bruijn 型スタック（`empty`、`depth`、`extend_context`）および型付け判定 `Judgment { context, term, expected }`。
-- **`Derivation` と `DefinitionalEquality`**: 10 ケースの `Derivation`（`Var`、`Univ`、`FwAx`、`Pos`、`PiForm`、`LamIntro`、`AppElim`、`BetaConv`、`EtaConv`、`Sub`）、`DefinitionalEquality`（`Refl`、`Beta`、`Eta`、`Trans`）、`term_of`、`type_of`、および `core.verify.kernel_v0.rules.*` 配下の規則コンストラクタ。
-- **監査名簿（`soundness_roster()`）**: `LemmaStatus.{Proved, Admitted, DischargedByFramework}` を伴う 10 個の `RuleSoundnessRecord` エントリを返します。4 つの規則（`T-Var`、`T-Univ`、`T-FwAx`、`T-Pos`）が `Proved` とマークされ、6 つの規則（`T-Pi-Form`、`T-Lam-Intro`、`T-App-Elim`、`T-Beta`、`T-Eta`、`T-Sub`）は `core.verify.kernel_v0.lemmas` 内の 5 つの `@framework` 補題宣言（`subst_preserves_typing`、`cartesian_closure_for_pi`、`church_rosser_confluence`、`function_extensionality`、`cumulative_universe_inclusion`）を指しています。
+- **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`、`Universe`、`Pi`、`Lam`、`App`、およびコンストラクタ `variable`、`universe`、`type_universe`、`product`、`abstraction`、`application`、さらに `same_term`、`substitute`、`is_strictly_positive`、`occurs_in`。
+- **`Context` と `Judgment`** (`core.verify.kernel_v0.{context, judgment}`): de Bruijn 型スタック（`empty`、`depth`、`extend_context`、`lookup`、`lookup_shifted`）、`ForwardAxiomWitness`、および型付け判定 `Judgment`。
+- **`Derivation` と `DefinitionalEquality`**: 10 ケースの `Derivation`（`Var`、`Univ`、`FwAx`、`Pos`、`PiForm`、`LamIntro`、`AppElim`、`BetaConv`、`EtaConv`、`Sub`）、`DefinitionalEquality`（`Refl`、`Beta`、`Eta`、`Trans`、コンストラクタ `reflexivity`、`beta_step`、`eta_step`、`then_step` を含む）、`term_of`、`type_of`、および `core.verify.kernel_v0.rules.*` 配下の規則コンストラクタ。
+- **監査名簿（`core.verify.kernel_v0.soundness.soundness_roster()`）**: `LemmaStatus.{Proved, Admitted, DischargedByFramework}` を伴う 10 個の `RuleSoundnessRecord` エントリを返します。4 つの規則（`T-Var`、`T-Univ`、`T-FwAx`、`T-Pos`）が `Proved` とマークされ、6 つの規則（`T-Pi-Form`、`T-Lam-Intro`、`T-App-Elim`、`T-Beta`、`T-Eta`、`T-Sub`）は `core.verify.kernel_v0.lemmas.*` 配下のリーフファイル内の 5 つの `@framework` 補題宣言（`subst_preserves_typing`、`cartesian_closure_for_pi`、`church_rosser_confluence`、`function_extensionality`、`cumulative_universe_inclusion`）を指しています。
 
 :::warning{title="ブートストラップモデル vs 本番ネイティブカーネル"}
 `core.verify.kernel_v0` は Verum 側のブートストラップモデルであり、`crates/verum_kernel/` にある**本番ネイティブチェッカとは別個**のものです。`core.verify.kernel_v0.lemmas/` の 5 つの宣言は外部文献（`mathlib4` / `zfc`）を引用する `@framework` 公理であり、独立した機械検証済みの Verum 証明ではありません。`kernel_v0` を実行可能チェッカの独立した健全性証明として扱わないでください。

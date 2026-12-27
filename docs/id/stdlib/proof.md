@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc stabil di bawah interpreter; core.proof.reflection belum terverifikasi dalam inventaris kesesuaian; contracts_old, tactics, dan kernel_bridge belum diaudit. Kontainer bukti runtime menyimpan artefak dan tidak dengan sendirinya menetapkan penerimaan logis."
 locale: "id"
 canonicalId: "stdlib/proof"
-canonicalSha256: "98c5e12e20616af0"
+canonicalSha256: "7447eccaa79f7f24"
 slug: "/id/docs/stdlib/proof"
 ---
 
@@ -55,7 +55,7 @@ fn main() {
     );
     bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
+    assert(bundle_lookup(&bundle, "sha256:sum_nonneg").is_some());
 }
 ```
 
@@ -67,7 +67,7 @@ fn main() {
 | `core.proof.reflection` | Refleksi fungsi murni ke deklarasi dan aksioma SMT-LIB | `ReflectedFunction`, `ReflectabilityVerdict`, `reflected_fn`, `try_reflected_fn`, `is_smtlib_simple_symbol`, `is_smtlib_sort_safe`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` |
 | `core.proof.contracts_old` | Cuplikan kontrak `old(...)` pra-keadaan dan analisis bingkai | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `ContractsFrame`, `FrameAnalysis`, `compute_frame_obligations`, `analysis_is_clean` |
 | `core.proof.tactics` | Pustaka taktik standar (8 submodul diekspor ulang via `mount core.proof.tactics.*;`) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` |
-| `core.proof.kernel_bridge` | Alias prakondisi K-Refine dan jembatan `@framework` ke intrinsik kernel | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 jembatan berparameter ketat, 19 jembatan tanpa argumen |
+| `core.proof.kernel_bridge` | Alias prakondisi K-Refine dan jembatan `@framework` ke intrinsik kernel | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 jembatan berparameter ketat, 20 jembatan tanpa argumen |
 
 ---
 
@@ -81,7 +81,7 @@ luring tanpa memanggil kompilator penuh.
 ### `GoalHash` {#goalhash}
 
 ```verum
-public type GoalHash is { digest: Text };   // hash deterministik dari sasaran SMT-LIB
+public type GoalHash is { public digest: Text };   // hash deterministik dari sasaran SMT-LIB
 
 public fn goal_hash(digest: Text) -> GoalHash;
 ```
@@ -90,11 +90,11 @@ public fn goal_hash(digest: Text) -> GoalHash;
 
 ```verum
 public type ProofCertificate is {
-    goal_text: Text,                     // sasaran SMT-LIB yang dirender
-    solver: Text,                        // mis. "verum-native", "z3", "portfolio", "manual"
-    proof_object: Text,                  // suku bukti native solver (base64)
-    duration_ms: Int{>= 0},
-    timestamp: Text,                     // ISO-8601
+    public goal_text: Text,              // sasaran SMT-LIB yang dirender
+    public solver: Text,                 // mis. "verum-native", "z3", "portfolio", "manual"
+    public proof_object: Text,           // suku bukti native solver (base64)
+    public duration_ms: Int{>= 0},
+    public timestamp: Text,              // ISO-8601
 };
 
 public fn proof_certificate(
@@ -110,15 +110,15 @@ public fn proof_certificate(
 
 ```verum
 public type BundleMetadata is {
-    compiler_version: Text,
-    source_path: Text,
-    certificate_count: Int{>= 0},
-    total_duration_ms: Int{>= 0},
+    public compiler_version: Text,
+    public source_path: Text,
+    public certificate_count: Int{>= 0},
+    public total_duration_ms: Int{>= 0},
 };
 
 public type ProofBundle is {
-    certificates: Map<Text, ProofCertificate>,
-    metadata: BundleMetadata,
+    public certificates: Map<Text, ProofCertificate>,
+    public metadata: BundleMetadata,
 };
 
 public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
@@ -245,7 +245,7 @@ injeksi klausa:
 ```verum
 public type ReflectabilityVerdict is
     | Reflectable
-    | NotReflectable { reason: Text };
+    | NotReflectable { public reason: Text };
 
 public fn is_reflectable(
     name: Text,
@@ -360,7 +360,6 @@ fn check_increment_contract() {
     let wide_frame = frame_with(frame, "self.dirty");
     let report = compute_frame_obligations(&post, &wide_frame);
     assert(!analysis_is_clean(&report));
-    assert_eq(report.unconstrained_modifications.len(), 1);
 }
 ```
 
@@ -565,7 +564,7 @@ konstruksi tipe di bawah aturan `K-Refine` kernel sebelum mencapai pengirim:
 | Submodul | Status | Suite kesesuaian & catatan |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — penambahan/pencarian/penghapusan/pembersihan/idempotensi `GoalHash`, `ProofCertificate`, `ProofBundle` |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectedFunction`, validasi dan perenderan SMT-LIB |
+| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` dan `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Cuplikan pra-keadaan dan analisis kewajiban bingkai |
 | `core.proof.tactics` | **undocumented** | Delapan submodul taktik standar |
 | `core.proof.kernel_bridge` | **undocumented** | Alias K-Refine dan aksioma jembatan kernel `@framework` |

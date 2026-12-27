@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types 在 StorageError 與 PresignMethod 上具備僅限迴歸的直譯器涵蓋率；S3 用戶端與 SigV4 簽署測試套件在 INVENTORY.md 中仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/storage"
-canonicalSha256: "f7cc599ca2e99d9c"
+canonicalSha256: "89f8cc708fe09139"
 slug: "/zh-tw/docs/stdlib/storage"
 ---
 
@@ -251,7 +251,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — 已檢查建構、不分大小寫中繼資料、分頁、`PresignMethod` 與 `StorageError` 格式化。 |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError` 建構／互斥性（disjointness）／`Display` 與 `PresignMethod` 變體。 |
 | `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 標頭、預簽章 GET、STS 工作階段 PUT 與無效輸入向量。 |
 | `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 目標定址、索引鍵編碼、請求簽署與 `ObjectStore` 轉接器行為。 |
 

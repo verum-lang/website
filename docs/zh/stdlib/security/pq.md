@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（领域层）。纯 Verum 实现的 FIPS 203 ML-KEM、FIPS 204 ML-DSA 与 FIPS 205 SLH-DSA；core-tests/security/pq/* 下的一致性测试套件在一致性清单中仍处于未验证（unverified）状态。"
 locale: "zh"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "2a9630f19e0db42a"
+canonicalSha256: "caa3fbf6e7d5ec1f"
 slug: "/zh/docs/stdlib/security/pq"
 ---
 
@@ -68,7 +68,7 @@ Verum 提供了 NIST 于 2024 年 8 月最终确定的全部三项 PQ 标准：
 
 ## 什么时候需要 PQ 密码学？ {#when-do-i-need-pq-crypto}
 
-当前在生产环境的 TLS 1.3 和 QUIC 中：请使用**混合模式** `X25519MLKEM768` 进行密钥交换，`core.net.tls` 与经典 ECDHE 并行直接支持该方案。
+当前对于需要抵御“先截获，后解密（harvest-now-decrypt-later）”攻击的协议：请使用 `core.security.ecc.x25519`、`core.security.pq.ml_kem` 与 `core.security.kdf.hkdf` 手动组合**混合模式**的 `X25519 + ML-KEM-768` 密钥交换（注：`core.net.tls` / `core.net.tls13` 当前协商经典的 `X25519` 与 `Secp256r1`，尚未将 `X25519MLKEM768` 接入 TLS 1.3 握手流程）。
 
 混合模式意味着：同时运行 X25519 与 ML-KEM-768，并通过 HKDF 组合两个共享密钥。只要其中**任一**方案依然安全，整体就是安全的 —— 针对以下两种威胁提供双重保险：
 
@@ -143,20 +143,23 @@ mount core.security.pq.ml_kem.{
 };
 
 public type MlKemKeyPair is {
-    variant: MlKemVariant,
-    public_key: List<Byte>,    // length = variant.public_key_len()
-    secret_key: List<Byte>,    // length = variant.secret_key_len()
+    public variant: MlKemVariant,
+    public public_key: List<Byte>,    // length = variant.public_key_len()
+    public secret_key: List<Byte>,    // length = variant.secret_key_len()
 };
 
 public type MlKemEncapsulation is {
-    variant: MlKemVariant,
-    ciphertext: List<Byte>,    // length = variant.ciphertext_len()
-    shared_secret: List<Byte>, // length = 32 always
+    public variant: MlKemVariant,
+    public ciphertext: List<Byte>,    // length = variant.ciphertext_len()
+    public shared_secret: List<Byte>, // length = 32 always
 };
 
 public fn ml_kem_keygen(variant: MlKemVariant) -> Result<MlKemKeyPair, PqError>;
 public fn ml_kem_encapsulate(variant: MlKemVariant, public_key: &[Byte]) -> Result<MlKemEncapsulation, PqError>;
 public fn ml_kem_decapsulate(variant: MlKemVariant, secret_key: &[Byte], ciphertext: &[Byte]) -> Result<List<Byte>, PqError>;
+// 确定性 FIPS 203 内部入口（用于已知答案测试）：
+public fn ml_kem_keygen_internal(variant: MlKemVariant, d: &[Byte; 32], z: &[Byte; 32]) -> Result<MlKemKeyPair, PqError>;
+public fn ml_kem_encapsulate_internal(variant: MlKemVariant, public_key: &[Byte], m: &[Byte; 32]) -> Result<MlKemEncapsulation, PqError>;
 ```
 
 变体上的辅助方法：
@@ -174,8 +177,8 @@ implement MlKemVariant {
 
 ```verum
 public type PqError is
-    | InvalidKeyLength { expected: Int, actual: Int }
-    | InvalidCiphertextLength { expected: Int, actual: Int }
+    | InvalidKeyLength { public expected: Int, public actual: Int }
+    | InvalidCiphertextLength { public expected: Int, public actual: Int }
     | RngFailed
     | BackendUnavailable
     | DecapsulationFailure;     // 罕见 —— 仅针对格式错误的输入
@@ -187,10 +190,10 @@ public type PqError is
 
 ```verum
 mount core.security.pq.ml_kem.{
-    MlKemVariant, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
+    MlKemVariant, PqError, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
 };
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlKemVariant.MlKem768;
 
     // 1. Alice 生成密钥对。
@@ -236,14 +239,14 @@ let pq_enc  = ml_kem_encapsulate(MlKemVariant.MlKem768, &pq_kp.public_key)?;
 
 // 组合：“混合”共享密钥为 ecdh_ss || pq_ss，随后执行 HKDF。
 let mut combined: List<Byte> = List.with_capacity(64);
-for b in ecdh_ss.as_slice() { combined.push(*b); }
+for b in &ecdh_ss[..] { combined.push(*b); }
 for b in pq_enc.shared_secret.as_slice() { combined.push(*b); }
 
 let mut session_key: List<Byte> = List.with_capacity(32);
 hkdf_sha256(b"x25519mlkem768", combined.as_slice(), b"session", 32, &mut session_key)?;
 ```
 
-当协商为 `X25519MLKEM768` 时，`core.net.tls` 会自动执行完全相同的模式。
+需要混合后量子密钥协商的应用可以直接基于 `X25519`、`ml_kem` 与 `hkdf_sha256` 接入上述组合方式（`core.net.tls` 中内置的 TLS 1.3 握手当前协商 `X25519` 与 `Secp256r1`）。
 
 ---
 
@@ -286,14 +289,14 @@ mount core.security.pq.ml_dsa.{
 };
 
 public type MlDsaKeyPair is {
-    variant: MlDsaVariant,
-    public_key: List<Byte>,
-    secret_key: List<Byte>,
+    public variant: MlDsaVariant,
+    public public_key: List<Byte>,
+    public secret_key: List<Byte>,
 };
 
 public type MlDsaSignature is {
-    variant: MlDsaVariant,
-    bytes: List<Byte>,
+    public variant: MlDsaVariant,
+    public bytes: List<Byte>,
 };
 
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
@@ -302,21 +305,21 @@ public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byt
 public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_sign_with_context(
-    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], ctx: &[Byte],
 ) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
 public fn ml_dsa_verify_with_context(
     variant: MlDsaVariant, public_key: &[Byte],
-    message: &[Byte], context: &[Byte], signature: &[Byte],
+    message: &[Byte], ctx: &[Byte], signature: &[Byte],
 ) -> Result<Bool, PqError>;
 ```
 
 注意 `ml_dsa_verify` 返回 `Result<Bool, PqError>`：
 
 - `Result.Ok(true)` —— 签名有效。
-- `Result.Ok(false)` —— 签名明确无效。
-- `Result.Err(…)` —— 输入格式错误（密钥或签名长度错误）。
+- `Result.Ok(false)` —— 签名无效（包括签名长度错误或上下文长度超过 255 字节）。
+- `Result.Err(PqError.InvalidKeyLength { ... })` —— 公钥长度错误。
 
 ### 快速示例 {#quick-example}
 
@@ -412,7 +415,7 @@ assert(ok);
 
 ### 对冲签名（默认） {#hedged-signing-default}
 
-`slh_dsa_sign` 默认使用对冲签名：每次签名的随机性从运行时 CSPRNG 中抽取，并与由私钥和消息派生的确定性 Nonce 进行异或（严格遵循 FIPS 205 §10.2）。如果运行时 CSPRNG 失败，函数会回退到确定性签名 —— 签名依然有效；唯一损失的是抗故障注入能力。
+`slh_dsa_sign` 遵循 FIPS 205 Alg. 19/22 采用对冲签名：从 `core.random.secure.secure_random_bytes(n)` 中抽取新鲜的 `n` 字节随机性（`opt_rand`），并直接输入 `PRF_msg(SK.prf, opt_rand, M')`。如果 CSPRNG 返回的字节数少于 `n` 字节，则回退到 `PK.seed`（确定性模式）—— 签名依然有效；唯一损失的是抗故障注入能力。同时还导出了确定性签名（`slh_dsa_sign_deterministic`）与上下文绑定签名/验证（`slh_dsa_sign_with_context` / `slh_dsa_verify_with_context`）入口。
 
 ### 何时选择哪种变体 {#when-to-choose-which-variant}
 
@@ -443,7 +446,7 @@ assert(ok);
 
 ### 侧信道 {#side-channels}
 
-- 两种方案在运行时中均按恒定时间规范实现。格运算不会根据秘密比特产生分支。
+- 全部三种方案均在纯 Verum 中按恒定时间规范实现；格运算与哈希树运算避免根据秘密比特产生分支。
 - 多项式乘法（热路径）采用原生恒定时间的数论变换（NTT）。
 - 不存在以秘密比特索引的查找表。
 
@@ -451,7 +454,7 @@ assert(ok);
 
 没有任何一种 PQ 方案经历过像 RSA / ECC 那样长达数十年的密码分析检验。社区共识（NIST、IETF、Chrome、Cloudflare 等）是在可预见的未来部署**混合模式**。即使发现了针对 ML-KEM 的破解方法，经典的 X25519 分支仍能保障握手安全。
 
-`core.net.tls` 默认协商混合模式。除非您明确知道自己不需要它，否则请勿禁用。
+当协议需要混合密钥交换时，请组合使用 `X25519` + `ml_kem` + `hkdf_sha256`（`core.net.tls` 当前协商经典的 `X25519` 与 `Secp256r1`）。
 
 ### 签名重放 {#signature-replay}
 
@@ -486,7 +489,7 @@ ML-DSA 提供消息签名者身份的*不可否认性*，但**不**提供防重�
 
 - [`core.security.ecc.x25519`](/zh/docs/stdlib/security/ecc) —— 与 ML-KEM 配对用于 PQ 混合密钥交换。
 - [`core.security.kdf.hkdf`](/zh/docs/stdlib/security/kdf) —— 通过 HKDF 组合混合共享密钥。
-- [`core.net.tls`](/zh/docs/stdlib/net/tls/) —— 默认协商 `X25519MLKEM768`。
+- [`core.net.tls`](/zh/docs/stdlib/net/tls/) —— TLS 1.3 传输层（当前协商 `X25519` 与 `Secp256r1`）。
 
 ## 参考文献 {#references}
 

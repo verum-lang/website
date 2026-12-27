@@ -6,13 +6,13 @@ status: partial
 status_detail: "Các bộ giải mã/mã hóa đường truyền và máy trạng thái TLS 1.3, QUIC v1 và HTTP/3/QPACK bằng Verum thuần túy được hiện thực xuyên suốt core.net.{tls13, quic, h3, http3}; mức độ tuân thủ trải dài từ các mô-đun con hằng số/codec đường truyền ổn định qua trạng thái regression-only đến độ bao phủ runtime một phần."
 locale: "vi"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/vi/docs/stdlib/quic-http3"
 ---
 
 # Ngăn xếp QUIC, HTTP/3 & TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
-Verum cung cấp một ngăn xếp giao vận hiện đại hoàn chỉnh bằng Verum thuần túy tại **Ring 5 — domain** (`core/rings.toml`), được xây dựng trên các nguyên thủy mật mã Ring 1.5 (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`) và các socket UDP/TCP V-LLSI mà không cần thư viện C TLS hay QUIC bên ngoài.
+Verum cung cấp một ngăn xếp giao vận hiện đại hoàn chỉnh bằng Verum thuần túy tại **Ring 5 — domain** (`core/rings.toml`), được xây dựng trên các nguyên thủy mật mã Ring 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) và các socket UDP/TCP V-LLSI mà không cần thư viện C TLS hay QUIC bên ngoài.
 
 ## Phân tầng giao thức {#protocol-layering}
 

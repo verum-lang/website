@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Độ phủ hồi quy trên trình thông dịch thực thi core.verify.level (cả mười hai biến thể VerificationLevel, phân tích cú pháp chuẩn tắc, phép chiếu thứ tự và các vị từ năng lực). coherence, kernel_v0 và kernel_soundness chưa được xác minh trong danh mục tuân thủ; attempt, certificate, kernel_self_soundness, codegen_soundness và separation_soundness chưa được kiểm toán."
 locale: "vi"
 canonicalId: "stdlib/verify"
-canonicalSha256: "f83f4e6fa0d36515"
+canonicalSha256: "33f148d36c5c6608"
 slug: "/vi/docs/stdlib/verify"
 ---
 
@@ -48,6 +48,7 @@ sở hữu. Mô-đun này tách rạch ròi thành hai bề mặt:
 | `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (mặc định) | Kiểm chứng SMT tiêu chuẩn cho kiểu tinh chỉnh và hợp đồng |
 | `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Thời gian chờ mở rộng, chạy đua portfolio, kiểm chứng dừng & bất biến |
 | `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Nghĩa vụ kiểm chứng chéo + chứng chỉ chứng minh được nhân kiểm tra lại |
+| `@verify(coherent_static)` / `@verify(coherent_runtime)` / `@verify(coherent)` | `CoherentStatic` / `CoherentRuntime` / `Coherent` | `proof` | Tính nhất quán vận hành AC/OC (α-cert ⟺ ε-cert ký hiệu/thời gian chạy/hai chiều) |
 | `@verify(synthesize)` | `Synthesize` | `proof` | Tổng hợp chứng nhân (cận trên trực giao theo phương thức) |
 
 :::note{title="Bề mặt chính sách và chứng thực, không phải bộ giải thời gian chạy"}
@@ -395,8 +396,8 @@ thiếu mô hình, từ chối thực thi và trích dẫn framework bên ngoài
 
 | Mô-đun / tái xuất | Ký hiệu |
 |---|---|
-| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
-| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm`, `CoreType`, `core_term_head`, `CORE_TERM_VARIANT_COUNT` (`31`), `CORE_TYPE_VARIANT_COUNT` (`8`) *(các trường bản ghi/biến thể là riêng tư)* |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` *(các trường bản ghi/biến thể là riêng tư)* |
 | `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
 | `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
 | `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
@@ -404,27 +405,35 @@ thiếu mô hình, từ chối thực thi và trích dẫn framework bên ngoài
 ### Mô hình CoC khởi thủy (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
 
 `core.verify.kernel_v0` định nghĩa một ngôn ngữ hạng từ Calculus of Constructions
-theo de Bruijn tối giản 5 hàm tạo và mô hình dẫn xuất 10 quy tắc:
+theo de Bruijn tối giản 5 hàm tạo và mô hình dẫn xuất 10 quy tắc. Lưu ý rằng
+các tệp bao `mod.vr` dưới `kernel_v0`, `kernel_v0/lemmas`,
+`kernel_self_soundness`, `codegen_soundness` và `separation_soundness` không tái
+xuất công khai các mô-đun con của chúng; hãy `mount` trực tiếp các mô-đun con
+lá (ví dụ `core.verify.kernel_v0.soundness.soundness_roster`). Tất cả các trường
+bản ghi và biến thể trong `kernel_v0` hiện là riêng tư theo mô-đun (hãy dùng
+các hàm tạo và hàm truy cập được cung cấp):
 
-- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`,
-  `Lam { domain, body }`, `App { function, argument }`, với các hàm tạo
-  `variable`, `universe`, `type_universe`, `product`, `abstraction`,
-  `application`, cộng với `same_term`, `substitute`, `is_strictly_positive` và
-  `occurs_in`.
-- **`Context` và `Judgment`**: ngăn xếp kiểu de Bruijn (`empty`, `depth`,
-  `extend_context`) và phán quyết định kiểu `Judgment { context, term, expected }`.
+- **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
+  `Lam`, `App`, với các hàm tạo `variable`, `universe`, `type_universe`,
+  `product`, `abstraction`, `application`, cộng với `same_term`, `substitute`,
+  `is_strictly_positive` và `occurs_in`.
+- **`Context` và `Judgment`** (`core.verify.kernel_v0.{context, judgment}`):
+  ngăn xếp kiểu de Bruijn (`empty`, `depth`, `extend_context`, `lookup`,
+  `lookup_shifted`), `ForwardAxiomWitness` và phán quyết định kiểu `Judgment`.
 - **`Derivation` và `DefinitionalEquality`**: `Derivation` 10 nhánh (`Var`,
   `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`,
-  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`),
+  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`, với
+  các hàm tạo `reflexivity`, `beta_step`, `eta_step`, `then_step`),
   `term_of`, `type_of` và các hàm tạo quy tắc dưới `core.verify.kernel_v0.rules.*`.
-- **Bảng kiểm toán (`soundness_roster()`)**: trả về 10 mục `RuleSoundnessRecord`
-  với `LemmaStatus.{Proved, Admitted, DischargedByFramework}` — 4 quy tắc
+- **Bảng kiểm toán (`core.verify.kernel_v0.soundness.soundness_roster()`)**:
+  trả về 10 mục `RuleSoundnessRecord` với
+  `LemmaStatus.{Proved, Admitted, DischargedByFramework}` — 4 quy tắc
   (`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`) được đánh dấu `Proved`, còn 6 quy tắc
   (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`) trỏ tới
-  năm khai báo bổ đề `@framework` trong `core.verify.kernel_v0.lemmas`
-  (`subst_preserves_typing`, `cartesian_closure_for_pi`,
-  `church_rosser_confluence`, `function_extensionality`,
-  `cumulative_universe_inclusion`).
+  năm khai báo bổ đề `@framework` trong các tệp lá dưới
+  `core.verify.kernel_v0.lemmas.*` (`subst_preserves_typing`,
+  `cartesian_closure_for_pi`, `church_rosser_confluence`,
+  `function_extensionality`, `cumulative_universe_inclusion`).
 
 :::warning{title="Mô hình khởi thủy so với nhân gốc sản xuất"}
 `core.verify.kernel_v0` là một mô hình khởi thủy phía Verum và **tách biệt với

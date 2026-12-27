@@ -6,7 +6,7 @@ status: partial
 status_detail: "우산 모듈, 로드 밸런서, 속도 제한기 및 업스트림 풀 스위트는 인터프리터에서 회귀 전용(regression-only)으로 실행되며, 서킷 브레이커, 헬스 체크 및 재시도 스위트는 실시간 시계 및 업스트림 전송 픽스처 대기 중으로 부분(partial) 커버리지를 가집니다."
 locale: "ko"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/ko/docs/stdlib/proxy"
 ---
 
@@ -116,8 +116,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -151,7 +151,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (저장됨; 현재 HalfOpen은 프로브 1회 성공 후 닫힘)
 );
 ```
 
@@ -281,7 +281,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -313,7 +312,7 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | 단일 소유자 `&mut self` (원자적 연산 없음) | 정수 산술 + 호출자가 제공한 `Instant` |
 | `KeyedRateLimiter.try_admit` | 단일 소유자 `&mut self` (공유 시 `Shared<Mutex<...>>`로 감쌈) | 평균 O(1) `LruCache.get_mut` 갱신 + 용량 초과 시 O(1) LRU 축출 |
 | `RateLimitLayer` (`weft.backpressure`) | 잠금 없는 원자적 CAS 루프 (`AcqRel` / `Acquire`) | 서브 토큰 원자적 리필 + CAS 인출 |
-| `CircuitBreakerLayer` | 공유 원자적 변수 (`Acquire` / `Release` / `AcqRel`) | `Closed`일 때 원자적 상태 로드 1회 |
+| `CircuitBreakerLayer` | 공유 원자적 변수 (`Acquire` / `Release` / `AcqRel`) | `Closed`일 때 `SystemTime.now()` 읽기 + 원자적 상태 로드 |
 | `RetryBudget.try_consume` | 공유 `AtomicInt` (`AcqRel` fetch-sub, 언더플로 시 복원) | 재시도 시도당 원자적 RMW 1회 |
 | `UpstreamPool.acquire` (적중) | `Mutex<IdlePool>` + 스택 팝 | 잠금 획득/해제 + 단조 경과 시간 검사 |
 | `UpstreamPool.acquire` (미스) | 연결(dial)은 뮤텍스 바깥에서 실행됨 | OS TCP 연결에 의해 제한됨 |

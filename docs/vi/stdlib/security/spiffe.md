@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id và spiffe.svid nằm ở Vành 5 (domain); spiffe.workload_api nằm ở Vành 5.5 (integration-client). core-tests/security/spiffe/id vẫn ở trạng thái chưa xác minh trong danh mục tuân thủ, và các lời gọi Workload API đòi hỏi một socket tác nhân SPIRE đang hoạt động."
 locale: "vi"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "c6e8af12a328b302"
+canonicalSha256: "05014d06db019b4b"
 slug: "/vi/docs/stdlib/security/spiffe"
 ---
 
@@ -152,18 +152,15 @@ implement SpiffeId {
 Miền tin cậy (trust domain):
 
 - 1–255 byte.
-- Chỉ gồm `a-z`, `0-9`, `-`, `.`, `_`.
-- Không phân biệt hoa thường nhưng dạng chuẩn là chữ thường.
-- Không có dấu chấm ở đầu / cuối; không có hai dấu chấm liên tiếp.
+- Chỉ gồm chữ thường `a-z`, `0-9`, `-`, `.`, `_` (các chữ cái hoa bị từ chối với lỗi `InvalidCharacters`; chỉ tiền tố lược đồ `spiffe://` được khớp không phân biệt hoa thường).
 
 Đường dẫn (path):
 
 - Bắt đầu bằng `/` (hoặc rỗng đối với ID chỉ có miền tin cậy).
-- Mỗi phân đoạn an toàn cho URL: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`,
-  sub-delims, `:`, `@`, `%`.
-- Tổng độ dài ≤ 2048 byte.
+- Các ký tự được `validate_path` cho phép: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`, `/`, `:`, `@`, `%` (không chấp nhận sub-delims của RFC 3986).
+- Tổng độ dài URI ≤ 2048 byte.
 
-Đầu vào không hợp lệ trả về một lỗi định kiểu:
+Đầu vào không hợp lệ trả về một lỗi định kiểu (`SpiffeId.parse` báo lỗi lược đồ sai là `MissingScheme`; `InvalidScheme` được giữ chỗ trong enum):
 
 ```verum
 public type SpiffeIdError is
@@ -304,6 +301,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -329,19 +334,23 @@ Trường hợp sử dụng — **HTTP `Authorization: Bearer ...` để xác th
 dịch vụ** ở nơi mTLS không thuận tiện (một proxy tước bỏ chứng chỉ máy khách,
 một trình khách trình duyệt, v.v.). JWT mang SPIFFE ID trong trường `sub` của nó.
 
-### Tập hợp bó tin cậy {#bundle-sets}
+### Tập hợp bó tin cậy và các phản hồi {#bundle-sets}
 
 `X509BundleSet` và `JwtBundleSet` lưu giữ một bó tin cậy cho mỗi miền tin cậy
-— các tác vụ thường cần xác minh các bên ngang hàng từ chính miền tin cậy của
-chúng VÀ mọi miền liên kết mà chúng tương tác cùng.
+(`empty()`, `insert(bundle)`, `get(trust_domain)`, `all()`) — các tác vụ
+thường cần xác minh các bên ngang hàng từ chính miền tin cậy của chúng VÀ mọi
+miền liên kết mà chúng tương tác cùng. Workload API gói các lô trong
+`X509SvidResponse` (`public svids`, `public bundles`, `new(...)`),
+`JwtSvidResponse` (`public svids`, `new(...)`) và `JwtBundlesResponse`
+(`public bundles`, `new(...)`).
 
 ---
 
 ## Máy khách Workload API — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
 SPIRE workload API chạy như một tác nhân cục bộ, lắng nghe trên một Unix
-domain socket (mặc định `unix:/tmp/spire-agent/public/api.sock` hoặc
-`unix:/run/spire/sockets/agent.sock`). Các tiến trình kết nối vào và nhận
+domain socket (mặc định `unix:///tmp/spire-agent/public/api.sock` hoặc
+`unix:///run/spire/sockets/agent.sock`). Các tiến trình kết nối vào và nhận
 SVID + bó tin cậy được xoay vòng tự động.
 
 ### Khám phá socket {#socket-discovery}
@@ -355,11 +364,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-Phân giải đường dẫn socket theo đặc tả SPIFFE:
+Phân giải đường dẫn socket:
 
-1. Biến môi trường `SPIFFE_ENDPOINT_SOCKET` (ưu tiên cao nhất).
-2. Đường dẫn mặc định của hệ điều hành (`/tmp/spire-agent/public/api.sock`).
-3. Trả về lỗi nếu không có cả hai.
+1. Biến môi trường `SPIFFE_ENDPOINT_SOCKET` (loại bỏ tiền tố `"unix://"` ở đầu; trả về `NoEndpointConfigured` nếu được đặt thành `""` hoặc `"unix://"`).
+2. Ngược lại, lùi về `DEFAULT_SOCKET` (`"/tmp/spire-agent/public/api.sock"`).
 
 ### Máy khách {#client}
 
@@ -423,10 +431,10 @@ hoặc `for await item in stream { ... }`.
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET chưa đặt/rỗng + không có mặc định
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET đặt thành "" / "unix://" hoặc connect_to("")
     | ConnectFailed(UnixError)          // kết nối socket thất bại
     | HandshakeFailed(Text)             // lỗi bắt tay gRPC / TLS
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // SPIFFE ID không hợp lệ trong SVID trả về
     | NoIdentityAvailable               // tác nhân không có SVID nào cho tác vụ này
@@ -437,9 +445,9 @@ public type WorkloadApiError is
 ### Ví dụ nhanh — lấy SVID một lần {#quick-example-fetch-an-svid-once}
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect() tự động phân giải biến môi trường SPIFFE_ENDPOINT_SOCKET
     // hoặc lùi về đường dẫn mặc định.
     let client = WorkloadApiClient.connect().await?;
@@ -457,6 +465,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

@@ -3,10 +3,10 @@ sidebar_position: 9
 title: random — seguro vs determinístico
 description: "Entropia criptograficamente segura do SO (core.random.secure) separada pelo caminho de mount de PRNGs funcionais e com estado reproduzíveis e distribuições de probabilidade (core.random.deterministic)."
 status: partial
-status_detail: "As suítes de PRNG determinístico e distribuições possuem cobertura parcial no interpretador em core-tests/math/random e nas suítes random; a paridade do CSPRNG do SO entre plataformas permanece acompanhada."
+status_detail: "core-tests/math/random possui cobertura no interpretador para RandomKey, XorShift128 e construção de PCG; distribuições, embaralhamento e a paridade do CSPRNG do SO entre plataformas permanecem acompanhados."
 locale: "pt-br"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/pt-br/docs/stdlib/random"
 ---
 
@@ -217,8 +217,8 @@ fn imperative_sampling() {
 
 | Arquivo | Status | Observações |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | Auxiliares de preenchimento de bytes do CSPRNG do SO sobre `@intrinsic("random_u64")`. |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — cobre `RandomKey`, `XorShift128`, `PCG`, `Rng`, distribuições e embaralhamento. |
+| `secure.vr` | **unverified** | Auxiliares de preenchimento de bytes do CSPRNG do SO sobre `@intrinsic("random_u64")` (sem suíte `core-tests/` autônoma ainda). |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — cobre `RandomKey`, `XorShift128` e construção de `PCG`; `Rng`, distribuições e embaralhamento ainda precisam ser roteados. |
 
 ## Veja também {#see-also}
 

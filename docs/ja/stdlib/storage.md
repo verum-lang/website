@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types は StorageError および PresignMethod に対するリグレッション専用のインタプリタカバレッジを持ちます。S3 クライアントおよび SigV4 署名スイートは INVENTORY.md 上では未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/storage"
-canonicalSha256: "f7cc599ca2e99d9c"
+canonicalSha256: "89f8cc708fe09139"
 slug: "/ja/docs/stdlib/storage"
 ---
 
@@ -251,7 +251,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 | ファイル | ステータス | 注記 |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — チェック付き構築、大文字・小文字を区別しないメタデータ、ページネーション、`PresignMethod`、および `StorageError` フォーマット。 |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError` の構築・非重複性（disjointness）・`Display` および `PresignMethod` バリアント。 |
 | `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 ヘッダ、署名付き GET、STS セッション PUT、および不正入力ベクトル。 |
 | `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 ターゲットアドレッシング、キーエンコーディング、リクエスト署名、および `ObjectStore` アダプタの振る舞い。 |
 

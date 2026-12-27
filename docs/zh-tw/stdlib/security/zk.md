@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain)。純 Verum 實作的 Halo2 + KZG10 與 STARK + FRI 引擎；core-tests/security/zk/* 下的一致性測試套件在一致性清單中仍為未驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/zh-tw/docs/stdlib/security/zk"
 ---
 
@@ -122,7 +122,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — SIMD 友善，M31 家族
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — NTT 友善，Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### API 介面 {#api-surface}
@@ -156,7 +156,7 @@ fn relation() -> Result<Air, AirError> {
 * `fast()` — 100 位元健全性，證明速度較快。適用於測試網、開發環境與低風險證明。
 * `production()` — 128 位元健全性，證明時間較長、證明體積較大。
 
-亦可明確提供 `(blowup_factor, num_queries, grinding_factor)`。
+亦可直接建構記錄字面值（`ProofParams { blowup_factor, num_queries, grinding_factor }`；三個欄位皆為 `public`）。
 
 ### 證明生成與驗證 {#proof-generation-and-verification}
 

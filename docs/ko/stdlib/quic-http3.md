@@ -6,13 +6,13 @@ status: partial
 status_detail: "순수 Verum TLS 1.3, QUIC v1 및 HTTP/3/QPACK 와이어 코덱과 상태 머신이 core.net.{tls13, quic, h3, http3} 전반에 구현되어 있으며, 적합성은 stable 와이어 상수/코덱 하위 모듈부터 regression-only 및 partial 런타임 커버리지까지 걸쳐 있습니다."
 locale: "ko"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/ko/docs/stdlib/quic-http3"
 ---
 
 # QUIC, HTTP/3 & TLS 1.3 스택 {#quic-http-3-tls-1-3-stack}
 
-Verum은 외부 C TLS 또는 QUIC 라이브러리 없이 Ring 1.5 암호화 프리미티브(`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`)와 V-LLSI UDP/TCP 소켓 위에 구축된 완전한 순수 Verum 현대 전송 스택을 **Ring 5 — domain**(`core/rings.toml`)에서 제공합니다.
+Verum은 외부 C TLS 또는 QUIC 라이브러리 없이 Ring 1.5 암호화 프리미티브(`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`)와 V-LLSI UDP/TCP 소켓 위에 구축된 완전한 순수 Verum 현대 전송 스택을 **Ring 5 — domain**(`core/rings.toml`)에서 제공합니다.
 
 ## 프로토콜 계층화 {#protocol-layering}
 

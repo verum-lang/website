@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types, StorageError ve PresignMethod üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; S3 istemcisi ve SigV4 imzalama paketleri INVENTORY.md içinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/storage"
-canonicalSha256: "f7cc599ca2e99d9c"
+canonicalSha256: "89f8cc708fe09139"
 slug: "/tr/docs/stdlib/storage"
 ---
 
@@ -251,7 +251,7 @@ Yanıt üst verileri yetkili hizmet değerlerini korur: `Last-Modified` başlık
 
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
-| `types.vr` | **yalnızca gerileme** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — denetimli oluşturma, büyük/küçük harfe duyarsız üst veri, sayfalama, `PresignMethod` ve `StorageError` biçimlendirme. |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError` oluşturma/ayrıklık/`Display` ve `PresignMethod` varyantları. |
 | `s3/signing.vr` | **doğrulanmamış** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 başlığı, ön imzalı GET, STS oturumu PUT ve geçersiz girdi vektörleri. |
 | `s3/client.vr` | **doğrulanmamış** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 hedef adresleme, anahtar kodlama, istek imzalama ve `ObjectStore` bağdaştırıcı davranışı. |
 

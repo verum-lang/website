@@ -6,13 +6,13 @@ status: partial
 status_detail: "Kodek wire dan mesin status Verum murni untuk TLS 1.3, QUIC v1, dan HTTP/3/QPACK diimplementasikan di seluruh core.net.{tls13, quic, h3, http3}; kesesuaiannya membentang dari submodul konstanta/kodek wire berstatus stable hingga cakupan runtime regression-only dan partial."
 locale: "id"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/id/docs/stdlib/quic-http3"
 ---
 
 # Tumpukan QUIC, HTTP/3 & TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
-Verum menyertakan tumpukan transpor modern Verum murni yang lengkap pada **Ring 5 — domain** (`core/rings.toml`), dibangun di atas primitif kriptografi Ring 1.5 (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`) dan soket UDP/TCP V-LLSI tanpa pustaka TLS atau QUIC C eksternal.
+Verum menyertakan tumpukan transpor modern Verum murni yang lengkap pada **Ring 5 — domain** (`core/rings.toml`), dibangun di atas primitif kriptografi Ring 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) dan soket UDP/TCP V-LLSI tanpa pustaka TLS atau QUIC C eksternal.
 
 ## Pelapisan protokol {#protocol-layering}
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "橫跨 Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（領域安全）與 Ring 5.5（整合客戶端）。sig/rsa 具備雙層部分涵蓋；labels 與 jwt 僅為 regression-only；其餘密碼學、PKI、供應鏈與客戶端子樹在一致性清冊中仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "9966ec94ded7c1f2"
+canonicalSha256: "eedd45fed45191d6"
 slug: "/zh-tw/docs/stdlib/security/overview"
 ---
 
@@ -183,7 +183,8 @@ QUIC 所協商的每個 TLS 1.3 密碼套件皆直接由 Ring 1.5 原語組合�
 | `TLS_AES_128_GCM_SHA256` | [`sha256`](/zh-tw/docs/stdlib/hash) | [`hkdf_sha256`](/zh-tw/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/zh-tw/docs/stdlib/security/aead) | [`x25519`](/zh-tw/docs/stdlib/security/ecc) |
 | `TLS_AES_256_GCM_SHA384` | [`sha384`](/zh-tw/docs/stdlib/hash) | [`hkdf_sha384`](/zh-tw/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/zh-tw/docs/stdlib/security/aead) | [`x25519`](/zh-tw/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/zh-tw/docs/stdlib/hash) | [`hkdf_sha256`](/zh-tw/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/zh-tw/docs/stdlib/security/aead) | [`x25519`](/zh-tw/docs/stdlib/security/ecc) |
-| `X25519MLKEM768`（PQ 混合） | — | — | — | [`x25519`](/zh-tw/docs/stdlib/security/ecc) + [`ml_kem` (768)](/zh-tw/docs/stdlib/security/pq) |
+
+*(NIST P-256 ECDHE 亦可透過 `NamedGroup.Secp256r1` 進行協商；後量子混合式 `X25519MLKEM768` 可使用 Ring 5 的 [`ml_kem`](/zh-tw/docs/stdlib/security/pq) + `x25519` + `hkdf_sha256` 手動組合，目前尚未接線至 `core.net.tls13` 的協商流程中。)*
 
 ## 威脅模型與邊界 {#threat-model-and-boundaries}
 
@@ -205,7 +206,7 @@ QUIC 所協商的每個 TLS 1.3 密碼套件皆直接由 Ring 1.5 原語組合�
 | AES-128 / AES-256（區塊密碼） | 雙層支援 | 純 Verum 參考實作在直譯器與 AOT 上皆通過 FIPS 197 C.1 / C.3 向量驗證。 |
 | AES-GCM | 直譯器 | 12 位元組 nonce 路徑在直譯器下通過驗證；原生 AOT 目前受限於緊密打包位元組陣列欄位的降階限制。 |
 | ChaCha20 / Poly1305 / ChaCha20-Poly1305 | 直譯器 | 純 Verum RFC 8439 實作在直譯器下通過驗證；原生 AOT 共有緊密打包陣列的降階限制。 |
-| Ed25519 / P-256 / X25519 / ECVRF | 純 Verum | 位於 `core/security/ecc/` 的純 Verum 曲線實作；X25519 在直譯器上重現 RFC 7748 向量。 |
+| Ed25519 / P-256 / ECVRF / X25519 | 純 Verum + X25519 內建原語 | Ed25519、P-256 與 ECVRF 為位於 `core/security/ecc/` 的純 Verum 實作；X25519 將純量乘法委派給 `@intrinsic("verum.x25519.scalar_mult")`，並在直譯器上重現 RFC 7748 向量。 |
 | BLS12-381 | 純 Verum | 純 Verum CIOS Montgomery 算術、`F_{p^2} → F_{p^6} → F_{p^12}` 擴張體塔、最佳 Ate 配對、RFC 9380 SSWU 雜湊至曲線、聚合與 Shamir 門檻重建（`core/security/ecc/bls12_381.vr`）。 |
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | 部分支援（Partial） | 驗證（`core/security/sig/rsa.vr`）具備部分雙層覆蓋；OAEP 加密位於 `core/security/encrypt/rsa_oaep.vr`。 |
 | ML-KEM / ML-DSA / SLH-DSA | 純 Verum | 位於 `core/security/pq/` 下的 FIPS 203、FIPS 204 與 FIPS 205 純 Verum 實作。 |

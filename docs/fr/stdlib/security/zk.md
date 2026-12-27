@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anneau 5 (domain). Moteurs Halo2 + KZG10 et STARK + FRI en pur Verum ; les suites de conformité sous core-tests/security/zk/* restent non vérifiées dans l’inventaire de conformité."
 locale: "fr"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/fr/docs/stdlib/security/zk"
 ---
 
@@ -105,7 +105,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — adapté SIMD, famille M31
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — adapté NTT, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### Surface d’API {#api-surface}
@@ -136,7 +136,7 @@ fn relation() -> Result<Air, AirError> {
 * `fast()` — solidité 100 bits, prouveur rapide. Adapté aux réseaux de test, aux environnements de développement et aux preuves à faible enjeu.
 * `production()` — solidité 128 bits, prouveur plus lent, preuves plus volumineuses.
 
-Ou fournissez explicitement `(blowup_factor, num_queries, grinding_factor)`.
+Ou construisez directement un littéral d’enregistrement (`ProofParams { blowup_factor, num_queries, grinding_factor }` ; les trois champs sont `public`).
 
 ### Génération et vérification de preuves {#proof-generation-and-verification}
 

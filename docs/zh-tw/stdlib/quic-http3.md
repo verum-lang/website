@@ -6,13 +6,13 @@ status: partial
 status_detail: "純 Verum 的 TLS 1.3、QUIC v1 與 HTTP/3/QPACK 線路編解碼器與狀態機已實作於 core.net.{tls13, quic, h3, http3}；一致性涵蓋範圍橫跨 stable 的線路常數／編解碼器子模組，至 regression-only 與 partial 的執行期涵蓋率。"
 locale: "zh-tw"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/zh-tw/docs/stdlib/quic-http3"
 ---
 
 # QUIC、HTTP/3 與 TLS 1.3 堆疊 {#quic-http-3-tls-1-3-stack}
 
-Verum 在 **Ring 5 — domain**（`core/rings.toml`）提供了完整的純 Verum 現代傳輸堆疊，建構於 Ring 1.5 密碼學原語（`core.security.{aead, cipher, ecc, kdf}`、`core.hash`、`core.mac`）與 V-LLSI UDP/TCP Socket 之上，完全不需要任何外部 C TLS 或 QUIC 程式庫。
+Verum 在 **Ring 5 — domain**（`core/rings.toml`）提供了完整的純 Verum 現代傳輸堆疊，建構於 Ring 1.5 密碼學原語（`core.security.{aead, cipher, ecc}`、`core.security.kdf.{hkdf, pbkdf2}`、`core.hash`、`core.mac`）與 V-LLSI UDP/TCP Socket 之上，完全不需要任何外部 C TLS 或 QUIC 程式庫。
 
 ## 協定分層 {#protocol-layering}
 

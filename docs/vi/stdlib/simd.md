@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes ở trạng thái stable dưới trình thông dịch và core-tests/simd/gpu có độ bao phủ regression-only cho các kiểu siêu dữ liệu; việc hạ bậc vector phần cứng và các chứng minh lưu trữ giá trị trả về mảng trên native vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/simd"
-canonicalSha256: "120107bc8894c527"
+canonicalSha256: "28110d1d5b0a3ebd"
 slug: "/vi/docs/stdlib/simd"
 ---
 
@@ -85,9 +85,11 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // phát tán giá tr�
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // căn lề
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>
+    where meta ptr.is_aligned_to(N * T.size)
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
+    where meta ptr.is_aligned_to(N * T.size)
 v.store_unaligned(ptr: *mut T)
 ```
 
@@ -110,6 +112,8 @@ fn main() {
 
 ### Số học {#arithmetic}
 
+Yêu cầu `T: SimdElement + Numeric`:
+
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
 v.fma(b, c)                             // (self * b) + c, làm tròn một lần
@@ -118,6 +122,8 @@ v.min(other)     v.max(other)
 ```
 
 ### Rút gọn {#reduction}
+
+Yêu cầu `T: SimdElement + Numeric`:
 
 ```verum
 v.reduce_add() -> T        v.reduce_mul() -> T
@@ -137,7 +143,9 @@ Một chương trình sau đó đọc mảng trả về thông qua API vector c�
 dừng lại trong quá trình hạ thấp mã gốc với lỗi `UnprovenArrayStorage`.
 :::
 
-### So sánh → `Mask<N>` {#comparison-mask}
+### So sánh → `Mask<N>` {#comparison-maskn}
+
+Yêu cầu `T: SimdElement + Ord`:
 
 ```verum
 v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
@@ -206,18 +214,18 @@ type Mask16 is Mask<16>;
 | `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
 | `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-Kiểm soát các nhánh theo kiến trúc bằng `@cfg(target_feature = "...")` (hoặc kiểm tra các hằng số boolean lúc chạy/lúc biên dịch), và truyền con trỏ thô `*const T` vào `load_aligned`:
+Kiểm soát các nhánh theo kiến trúc bằng `@cfg(target_feature = "...")` (hoặc kiểm tra các hằng số boolean lúc chạy/lúc biên dịch), và sử dụng `load_unaligned` trên các lát cắt tùy ý (chỉ dùng `load_aligned` khi con trỏ thỏa mãn `ptr.is_aligned_to(N * T.size)`):
 
 ```verum
 mount core.simd.Vec8f;
 
 @cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
+    let mut acc = Vec8f.splat(0.0f32);
     let mut i = 0;
     while i + 8 <= a.len() && i + 8 <= b.len() {
-        let va = Vec8f.load_aligned(&a[i] as *const Float32);
-        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
+        let va = Vec8f.load_unaligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_unaligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
         i = i + 8;
     }
@@ -274,9 +282,11 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid     is { x: Int, y: Int, z: Int };
-type GpuBlock is { x: Int, y: Int, z: Int };
+type Grid     is { public x: Int, public y: Int, public z: Int };
+type GpuBlock is { public x: Int, public y: Int, public z: Int };
 ```
+
+`Grid` và `GpuBlock` phơi bày các trường tọa độ `public`; `GpuDevice`, `GpuConfig` và `GpuBuffer<T>` giữ các trường ở trạng thái riêng tư (khởi tạo `GpuConfig` thông qua các phương thức tạo bên dưới).
 
 ### Các hàm hỗ trợ Grid & GpuBlock {#grid-gpublock-helpers}
 
@@ -346,7 +356,7 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
 
 fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let block = GpuBlock.d1(cfg.default_block_size);
+    let block = GpuBlock.d1(256);
     let blocks = (len + block.total_threads() - 1) / block.total_threads();
     (cfg, Grid.d1(blocks), block)
 }
@@ -387,7 +397,7 @@ find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
 // Dấu kết thúc tiêu đề HTTP (\r\n\r\n hoặc \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Chuỗi con — hai chiều + quét khối SIMD
+// Chuỗi con — tìm kiếm vô hướng dựa trên find_byte
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // Xác thực UTF-8

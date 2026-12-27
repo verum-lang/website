@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кільце 5 (domain). Рушії Halo2 + KZG10 та STARK + FRI чистою мовою Verum; набори відповідності у core-tests/security/zk/* залишаються неверифікованими в реєстрі відповідності."
 locale: "uk"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/uk/docs/stdlib/security/zk"
 ---
 
@@ -143,7 +143,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — дружнє до SIMD, сімейство M31
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — дружнє до NTT, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### Програмний інтерфейс {#api-surface}
@@ -181,7 +181,7 @@ fn relation() -> Result<Air, AirError> {
   середовищ розробки, доведень із низькими ставками.
 * `production()` — 128-бітна надійність, повільніший прувер, більші доведення.
 
-Або передайте явно `(blowup_factor, num_queries, grinding_factor)`.
+Або сконструюйте літерал запису безпосередньо (`ProofParams { blowup_factor, num_queries, grinding_factor }`; усі три поля мають видимість `public`).
 
 ### Побудова та верифікація доведень {#proof-generation-and-verification}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id et spiffe.svid résident dans l’anneau 5 (domain) ; spiffe.workload_api réside dans l’anneau 5.5 (integration-client). core-tests/security/spiffe/id reste non vérifié dans l’inventaire, et les appels à l’API Workload nécessitent un socket d’agent SPIRE actif."
 locale: "fr"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "c6e8af12a328b302"
+canonicalSha256: "05014d06db019b4b"
 slug: "/fr/docs/stdlib/security/spiffe"
 ---
 
@@ -156,19 +156,17 @@ implement SpiffeId {
 Domaine de confiance :
 
 - 1 à 255 octets.
-- Uniquement `a-z`, `0-9`, `-`, `.`, `_`.
-- Insensible à la casse, mais canoniquement en minuscules.
-- Aucun point en début ou en fin ; jamais deux points consécutifs.
+- Uniquement des minuscules `a-z`, `0-9`, `-`, `.`, `_` (les lettres majuscules sont rejetées avec `InvalidCharacters` ; seul le préfixe de schéma `spiffe://` est comparé sans tenir compte de la casse).
 
 Chemin :
 
 - Commence par `/` (ou est vide pour les identifiants de domaine de confiance
   uniquement).
-- Chaque segment est sûr pour les URL : `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`,
-  sous-délimiteurs, `:`, `@`, `%`.
-- Longueur totale ≤ 2048 octets.
+- Caractères autorisés par `validate_path` : `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`,
+  `~`, `/`, `:`, `@`, `%` (les sous-délimiteurs RFC 3986 ne sont pas acceptés).
+- Longueur totale de l’URI ≤ 2048 octets.
 
-Une entrée invalide renvoie une erreur typée :
+Une entrée invalide renvoie une erreur typée (`SpiffeId.parse` signale un schéma erroné par `MissingScheme` ; `InvalidScheme` est réservé dans l’énumération) :
 
 ```verum
 public type SpiffeIdError is
@@ -310,6 +308,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -336,20 +342,24 @@ service à service** lorsque mTLS est peu pratique (un proxy retire les
 certificats clients, client navigateur, etc.). Le JWT transporte le SPIFFE ID
 dans sa revendication `sub`.
 
-### Ensembles de paquets {#bundle-sets}
+### Ensembles de paquets et réponses {#bundle-sets}
 
 `X509BundleSet` et `JwtBundleSet` contiennent un paquet par domaine de
-confiance — les charges de travail ont généralement besoin de vérifier les pairs
-de leur propre domaine de confiance ET de tous les domaines fédérés avec
-lesquels elles interagissent.
+confiance (`empty()`, `insert(bundle)`, `get(trust_domain)`, `all()`) — les
+charges de travail ont généralement besoin de vérifier les pairs de leur propre
+domaine de confiance ET de tous les domaines fédérés avec lesquels elles
+interagissent. L’API Workload encapsule les lots dans `X509SvidResponse`
+(`public svids`, `public bundles`, `new(...)`), `JwtSvidResponse`
+(`public svids`, `new(...)`) et `JwtBundlesResponse` (`public bundles`,
+`new(...)`).
 
 ---
 
 ## Client de l’API Workload — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
 L’API SPIRE Workload s’exécute comme un agent local, à l’écoute sur un socket de
-domaine Unix (par défaut `unix:/tmp/spire-agent/public/api.sock` ou
-`unix:/run/spire/sockets/agent.sock`). Les processus s’y connectent et
+domaine Unix (par défaut `unix:///tmp/spire-agent/public/api.sock` ou
+`unix:///run/spire/sockets/agent.sock`). Les processus s’y connectent et
 reçoivent les SVID et paquets de confiance, renouvelés automatiquement.
 
 ### Découverte du socket {#socket-discovery}
@@ -363,11 +373,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-Résout le chemin du socket conformément à la spécification SPIFFE :
+Résout le chemin du socket :
 
-1. Variable d’environnement `SPIFFE_ENDPOINT_SOCKET` (priorité la plus élevée).
-2. Chemin par défaut du système d’exploitation (`/tmp/spire-agent/public/api.sock`).
-3. Erreur si aucun des deux n’est disponible.
+1. Variable d’environnement `SPIFFE_ENDPOINT_SOCKET` (supprime un préfixe `"unix://"` en tête ; renvoie `NoEndpointConfigured` si elle vaut `""` ou `"unix://"`).
+2. Sinon, se rabat sur `DEFAULT_SOCKET` (`"/tmp/spire-agent/public/api.sock"`).
 
 ### Client {#client}
 
@@ -432,10 +441,10 @@ implement WorkloadApiClient {
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET absent/vide + pas de valeur par défaut
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET vaut "" / "unix://" ou connect_to("")
     | ConnectFailed(UnixError)          // échec de connexion au socket
     | HandshakeFailed(Text)             // erreur de poignée de main gRPC / TLS
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // SPIFFE ID invalide dans un SVID renvoyé
     | NoIdentityAvailable               // l’agent n’a aucun SVID pour cette charge de travail
@@ -446,9 +455,9 @@ public type WorkloadApiError is
 ### Exemple rapide — récupérer un SVID une fois {#quick-example-fetch-an-svid-once}
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect() résout automatiquement la variable d’environnement SPIFFE_ENDPOINT_SOCKET
     // ou se rabat sur le chemin par défaut.
     let client = WorkloadApiClient.connect().await?;
@@ -466,6 +475,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

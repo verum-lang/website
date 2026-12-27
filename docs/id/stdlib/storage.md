@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types memiliki cakupan interpreter khusus regresi atas StorageError dan PresignMethod; rangkaian klien S3 dan penandatanganan SigV4 masih berstatus unverified di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/storage"
-canonicalSha256: "f7cc599ca2e99d9c"
+canonicalSha256: "89f8cc708fe09139"
 slug: "/id/docs/stdlib/storage"
 ---
 
@@ -273,7 +273,7 @@ AWS):
 
 | Berkas | Status | Catatan |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — konstruksi terperiksa, metadata tak-peka huruf besar-kecil, paginasi, `PresignMethod`, dan pemformatan `StorageError`. |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — konstruksi/keterpisahan/`Display` dari `StorageError` dan varian `PresignMethod`. |
 | `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — tajuk SigV4, GET ter-presign, PUT sesi STS, dan vektor masukan tak valid. |
 | `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — pengalamatan target S3, pengkodean kunci, penandatanganan permintaan, dan perilaku adaptor `ObjectStore`. |
 

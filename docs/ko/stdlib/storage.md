@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types는 StorageError 및 PresignMethod에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, S3 클라이언트 및 SigV4 서명 스위트는 INVENTORY.md에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/storage"
-canonicalSha256: "f7cc599ca2e99d9c"
+canonicalSha256: "89f8cc708fe09139"
 slug: "/ko/docs/stdlib/storage"
 ---
 
@@ -251,7 +251,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — 검사된 생성, 대소문자 무시 메타데이터, 페이지네이션, `PresignMethod` 및 `StorageError` 포매팅. |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError` 생성/상호 배타성/`Display` 및 `PresignMethod` 배리언트. |
 | `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 헤더, 사전 서명 GET, STS 세션 PUT 및 잘못된 입력 벡터. |
 | `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 대상 주소 지정, 키 인코딩, 요청 서명 및 `ObjectStore` 어댑터 동작. |
 

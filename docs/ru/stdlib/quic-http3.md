@@ -6,13 +6,13 @@ status: partial
 status_detail: "Сетевые кодеки и конечные автоматы TLS 1.3, QUIC v1 и HTTP/3/QPACK на чистом Verum реализованы в core.net.{tls13, quic, h3, http3}; покрытие соответствия простирается от подмодулей констант и кодеков со статусом stable до покрытия уровня regression-only и partial."
 locale: "ru"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/ru/docs/stdlib/quic-http3"
 ---
 
 # Стек QUIC, HTTP/3 и TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
-Verum поставляет полноценный современный транспортный стек на чистом Verum на уровне **Ring 5 — domain** (`core/rings.toml`), построенный поверх криптографических примитивов Ring 1.5 (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`) и сокетов UDP/TCP V-LLSI без внешних библиотек TLS или QUIC на C.
+Verum поставляет полноценный современный транспортный стек на чистом Verum на уровне **Ring 5 — domain** (`core/rings.toml`), построенный поверх криптографических примитивов Ring 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) и сокетов UDP/TCP V-LLSI без внешних библиотек TLS или QUIC на C.
 
 ## Уровни протоколов {#protocol-layering}
 

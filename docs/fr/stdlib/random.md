@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — aléatoire sécurisé vs déterministe"
 description: "Entropie cryptographiquement sûre du système d'exploitation (core.random.secure) séparée dès la ligne mount des PRNG reproductibles fonctionnels ou à état et des lois de probabilité (core.random.deterministic)."
 status: partial
-status_detail: "Les suites de PRNG déterministes et de lois de probabilité disposent d'une couverture partielle dans l'interpréteur via core-tests/math/random et les suites random ; la parité du CSPRNG du SE entre plateformes reste suivie."
+status_detail: "core-tests/math/random offre une couverture dans l'interpréteur sur RandomKey, XorShift128 et la construction de PCG ; les lois de probabilité, le mélange et la parité du CSPRNG du SE entre plateformes restent suivis."
 locale: "fr"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/fr/docs/stdlib/random"
 ---
 
@@ -217,8 +217,8 @@ fn imperative_sampling() {
 
 | Fichier | Statut | Remarques |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | Fonctions auxiliaires de remplissage d’octets depuis le CSPRNG du SE via `@intrinsic("random_u64")`. |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — couvre `RandomKey`, `XorShift128`, `PCG`, `Rng`, les lois et le mélange. |
+| `secure.vr` | **unverified** | Fonctions auxiliaires de remplissage d’octets depuis le CSPRNG du SE via `@intrinsic("random_u64")` (pas encore de suite `core-tests/` autonome). |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — couvre `RandomKey`, `XorShift128` et la construction de `PCG` ; `Rng`, les lois et le mélange restent à router. |
 
 ## Voir aussi {#see-also}
 

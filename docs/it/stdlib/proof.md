@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc è stabile sotto l'interprete; core.proof.reflection non è verificato nell'inventario di conformità; contracts_old, tactics e kernel_bridge non sono stati sottoposti ad audit. I contenitori di prova a runtime conservano artefatti e non stabiliscono di per sé l'accettazione logica."
 locale: "it"
 canonicalId: "stdlib/proof"
-canonicalSha256: "98c5e12e20616af0"
+canonicalSha256: "7447eccaa79f7f24"
 slug: "/it/docs/stdlib/proof"
 ---
 
@@ -58,7 +58,7 @@ fn main() {
     );
     bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
+    assert(bundle_lookup(&bundle, "sha256:sum_nonneg").is_some());
 }
 ```
 
@@ -70,7 +70,7 @@ fn main() {
 | `core.proof.reflection` | Riflessione di funzioni pure verso dichiarazioni e assiomi SMT-LIB | `ReflectedFunction`, `ReflectabilityVerdict`, `reflected_fn`, `try_reflected_fn`, `is_smtlib_simple_symbol`, `is_smtlib_sort_safe`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` |
 | `core.proof.contracts_old` | Snapshot di contratto pre-stato `old(...)` e analisi del frame | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `ContractsFrame`, `FrameAnalysis`, `compute_frame_obligations`, `analysis_is_clean` |
 | `core.proof.tactics` | Libreria standard di tattiche (8 sottomoduli riesportati tramite `mount core.proof.tactics.*;`) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` |
-| `core.proof.kernel_bridge` | Alias di precondizione K-Refine e ponti `@framework` verso gli intrinseci del kernel | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 ponti rigorosi parametrizzati, 19 ponti a zero argomenti |
+| `core.proof.kernel_bridge` | Alias di precondizione K-Refine e ponti `@framework` verso gli intrinseci del kernel | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 ponti rigorosi parametrizzati, 20 ponti a zero argomenti |
 
 ---
 
@@ -84,7 +84,7 @@ senza invocare l'intero compilatore.
 ### `GoalHash` {#goalhash}
 
 ```verum
-public type GoalHash is { digest: Text };   // hash deterministico dell'obiettivo SMT-LIB
+public type GoalHash is { public digest: Text };   // hash deterministico dell'obiettivo SMT-LIB
 
 public fn goal_hash(digest: Text) -> GoalHash;
 ```
@@ -93,11 +93,11 @@ public fn goal_hash(digest: Text) -> GoalHash;
 
 ```verum
 public type ProofCertificate is {
-    goal_text: Text,                     // obiettivo SMT-LIB renderizzato
-    solver: Text,                        // es. "verum-native", "z3", "portfolio", "manual"
-    proof_object: Text,                  // termine di prova nativo del solver (base64)
-    duration_ms: Int{>= 0},
-    timestamp: Text,                     // ISO-8601
+    public goal_text: Text,              // obiettivo SMT-LIB renderizzato
+    public solver: Text,                 // es. "verum-native", "z3", "portfolio", "manual"
+    public proof_object: Text,           // termine di prova nativo del solver (base64)
+    public duration_ms: Int{>= 0},
+    public timestamp: Text,              // ISO-8601
 };
 
 public fn proof_certificate(
@@ -113,15 +113,15 @@ public fn proof_certificate(
 
 ```verum
 public type BundleMetadata is {
-    compiler_version: Text,
-    source_path: Text,
-    certificate_count: Int{>= 0},
-    total_duration_ms: Int{>= 0},
+    public compiler_version: Text,
+    public source_path: Text,
+    public certificate_count: Int{>= 0},
+    public total_duration_ms: Int{>= 0},
 };
 
 public type ProofBundle is {
-    certificates: Map<Text, ProofCertificate>,
-    metadata: BundleMetadata,
+    public certificates: Map<Text, ProofCertificate>,
+    public metadata: BundleMetadata,
 };
 
 public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
@@ -246,7 +246,7 @@ l'injection di clausole:
 ```verum
 public type ReflectabilityVerdict is
     | Reflectable
-    | NotReflectable { reason: Text };
+    | NotReflectable { public reason: Text };
 
 public fn is_reflectable(
     name: Text,
@@ -361,7 +361,6 @@ fn check_increment_contract() {
     let wide_frame = frame_with(frame, "self.dirty");
     let report = compute_frame_obligations(&post, &wide_frame);
     assert(!analysis_is_clean(&report));
-    assert_eq(report.unconstrained_modifications.len(), 1);
 }
 ```
 
@@ -567,7 +566,7 @@ kernel prima di raggiungere il dispatcher:
 | Sottomodulo | Stato | Suite di conformità e note |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — aggiunta/ricerca/rimozione/azzeramento/idempotenza di `GoalHash`, `ProofCertificate`, `ProofBundle` |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectedFunction`, convalida e rendering SMT-LIB |
+| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` e `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Snapshot pre-stato e analisi degli obblighi di frame |
 | `core.proof.tactics` | **undocumented** | Otto sottomoduli standard di tattiche |
 | `core.proof.kernel_bridge` | **undocumented** | Alias K-Refine e assiomi `@framework` di ponte verso il kernel |

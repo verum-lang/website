@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id および spiffe.svid は Ring 5（domain）に、spiffe.workload_api は Ring 5.5（integration-client）に位置します。core-tests/security/spiffe/id はインベントリ上で未検証（unverified）のままであり、Workload API 呼び出しには稼働中の SPIRE エージェントソケットが必要です。"
 locale: "ja"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "c6e8af12a328b302"
+canonicalSha256: "05014d06db019b4b"
 slug: "/ja/docs/stdlib/security/spiffe"
 ---
 
@@ -125,17 +125,15 @@ implement SpiffeId {
 トラストドメイン:
 
 - 1〜255 バイト。
-- `a-z`、`0-9`、`-`、`.`、`_` のみ。
-- 大文字・小文字は区別しないが、正規形式は小文字。
-- 先頭・末尾のドット、および連続する 2 つのドットは不可。
+- 小文字の `a-z`、`0-9`、`-`、`.`、`_` のみ（大文字は `InvalidCharacters` として拒否されます。大文字・小文字を区別せずに照合されるのは `spiffe://` スキームプレフィックスのみです）。
 
 パス:
 
 - `/` で始まる（またはトラストドメインのみの ID の場合は空）。
-- 各セグメントは URL セーフ: `a-z`、`A-Z`、`0-9`、`-`、`.`、`_`、`~`、sub-delims、`:`、`@`、`%`。
-- 全長 ≤ 2048 バイト。
+- `validate_path` によって許可される文字：`a-z`、`A-Z`、`0-9`、`-`、`.`、`_`、`~`、`/`、`:`、`@`、`%`（RFC 3986 の sub-delims は受け付けられません）。
+- URI 全長 ≤ 2048 バイト。
 
-不正な入力は型付きエラーを返します。
+不正な入力は型付きエラーを返します（`SpiffeId.parse` は誤ったスキームを `MissingScheme` として報告し、`InvalidScheme` は列挙型内で予約されています）：
 
 ```verum
 public type SpiffeIdError is
@@ -268,6 +266,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -291,15 +297,15 @@ implement JwtBundle {
 
 ユースケース — mTLS が不便な場合（プロキシがクライアント証明書を除去する、ブラウザクライアントなど）における**サービス間認証のための HTTP `Authorization: Bearer ...`**。JWT は `sub` クレームに SPIFFE ID を保持します。
 
-### バンドルセット {#bundle-sets}
+### バンドルセットとレスポンス {#bundle-sets}
 
-`X509BundleSet` および `JwtBundleSet` はトラストドメインごとに 1 つのバンドルを保持します — ワークロードは通常、自身のトラストドメインのピアだけでなく、相互運用するすべてのフェデレーション済みドメインのピアも検証する必要があるためです。
+`X509BundleSet` および `JwtBundleSet` はトラストドメインごとに 1 つのバンドルを保持します（`empty()`、`insert(bundle)`、`get(trust_domain)`、`all()`） — ワークロードは通常、自身のトラストドメインのピアだけでなく、相互運用するすべてのフェデレーション済みドメインのピアも検証する必要があるためです。Workload API はバッチを `X509SvidResponse`（`public svids`、`public bundles`、`new(...)`）、`JwtSvidResponse`（`public svids`、`new(...)`）、および `JwtBundlesResponse`（`public bundles`、`new(...)`）にラップします。
 
 ---
 
 ## Workload API クライアント — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
-SPIRE Workload API はローカルエージェントとして動作し、Unix ドメインソケット（デフォルトは `unix:/tmp/spire-agent/public/api.sock` または `unix:/run/spire/sockets/agent.sock`）で待ち受けます。プロセスが接続すると SVID とバンドルを受け取り、自動的にローテーションされます。
+SPIRE Workload API はローカルエージェントとして動作し、Unix ドメインソケット（デフォルトは `unix:///tmp/spire-agent/public/api.sock` または `unix:///run/spire/sockets/agent.sock`）で待ち受けます。プロセスが接続すると SVID とバンドルを受け取り、自動的にローテーションされます。
 
 ### ソケット検出 {#socket-discovery}
 
@@ -312,11 +318,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-SPIFFE 仕様に従ってソケットパスを解決します。
+ソケットパスを解決します。
 
-1. 環境変数 `SPIFFE_ENDPOINT_SOCKET`（最優先）。
-2. デフォルトの OS パス（`/tmp/spire-agent/public/api.sock`）。
-3. いずれもない場合はエラー。
+1. 環境変数 `SPIFFE_ENDPOINT_SOCKET`（先頭の `"unix://"` プレフィックスを除去し、`""` または `"unix://"` が設定されている場合は `NoEndpointConfigured` を返します）。
+2. それ以外の場合は `DEFAULT_SOCKET`（`"/tmp/spire-agent/public/api.sock"`）にフォールバックします。
 
 ### クライアント {#client}
 
@@ -377,10 +382,10 @@ implement WorkloadApiClient {
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET が未設定または空であり、デフォルトもない
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET が "" / "unix://" に設定されたか、connect_to("") が呼ばれた
     | ConnectFailed(UnixError)          // ソケット接続に失敗
     | HandshakeFailed(Text)             // gRPC ハンドシェイク / TLS エラー
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // 返された SVID 内の不正な SPIFFE ID
     | NoIdentityAvailable               // エージェントにこのワークロード用の SVID がない
@@ -391,9 +396,9 @@ public type WorkloadApiError is
 ### クイック例 — SVID を 1 回取得する {#quick-example-fetch-an-svid-once}
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect() は環境変数 SPIFFE_ENDPOINT_SOCKET を自動解決するか、
     // デフォルトパスにフォールバックします。
     let client = WorkloadApiClient.connect().await?;
@@ -411,6 +416,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

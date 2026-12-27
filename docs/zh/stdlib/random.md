@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — 安全与确定性随机数"
 description: "通过挂载路径严格隔离的加密安全 OS 熵源（core.random.secure）与可复现的函数式/有状态 PRNG 及概率分布采样器（core.random.deterministic）。"
 status: partial
-status_detail: "确定性 PRNG 与概率分布测试套件在 core-tests/math/random 及 random 测试套件中具备 partial 解释器覆盖；跨平台 OS CSPRNG 一致性仍在持续跟进中。"
+status_detail: "core-tests/math/random 具备对 RandomKey、XorShift128 与 PCG 构造的解释器覆盖；概率分布、洗牌与跨平台 OS CSPRNG 一致性仍在持续跟进中。"
 locale: "zh"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/zh/docs/stdlib/random"
 ---
 
@@ -217,8 +217,8 @@ fn imperative_sampling() {
 
 | 文件 | 状态 | 说明 |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | 基于 `@intrinsic("random_u64")` 的 OS CSPRNG 字节填充辅助函数。 |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — 覆盖 `RandomKey`、`XorShift128`、`PCG`、`Rng`、概率分布与洗牌。 |
+| `secure.vr` | **unverified** | 基于 `@intrinsic("random_u64")` 的 OS CSPRNG 字节填充辅助函数（尚无独立的 `core-tests/` 测试套件）。 |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — 覆盖 `RandomKey`、`XorShift128` 与 `PCG` 构造；`Rng`、概率分布与洗牌尚待接入测试路由。 |
 
 ## 另见 {#see-also}
 

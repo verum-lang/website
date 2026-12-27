@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id y spiffe.svid residen en Ring 5 (domain); spiffe.workload_api reside en Ring 5.5 (integration-client). core-tests/security/spiffe/id sigue sin verificarse en el inventario, y las llamadas a la Workload API requieren un socket de agente SPIRE en ejecución."
 locale: "es"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "c6e8af12a328b302"
+canonicalSha256: "05014d06db019b4b"
 slug: "/es/docs/stdlib/security/spiffe"
 ---
 
@@ -158,18 +158,15 @@ implement SpiffeId {
 Dominio de confianza:
 
 - 1–255 bytes.
-- Solo `a-z`, `0-9`, `-`, `.`, `_`.
-- Insensible a mayúsculas y minúsculas, pero canónicamente en minúsculas.
-- Sin puntos iniciales ni finales; sin dos puntos consecutivos.
+- Solo minúsculas `a-z`, `0-9`, `-`, `.`, `_` (las letras mayúsculas se rechazan con `InvalidCharacters`; solo el prefijo de esquema `spiffe://` se compara sin distinguir mayúsculas de minúsculas).
 
 Ruta:
 
 - Comienza con `/` (o está vacía para ID de solo dominio de confianza).
-- Cada segmento es seguro para URL: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`,
-  subdelimitadores, `:`, `@`, `%`.
-- Longitud total ≤ 2048 bytes.
+- Caracteres permitidos por `validate_path`: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`, `/`, `:`, `@`, `%` (no se aceptan subdelimitadores de RFC 3986).
+- Longitud total del URI ≤ 2048 bytes.
 
-Una entrada inválida devuelve un error tipado:
+Una entrada inválida devuelve un error tipado (`SpiffeId.parse` informa de un esquema incorrecto como `MissingScheme`; `InvalidScheme` está reservado en la enumeración):
 
 ```verum
 public type SpiffeIdError is
@@ -305,6 +302,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -331,20 +336,23 @@ servicios** cuando mTLS resulta inconveniente (un proxy elimina certificados
 de cliente, un cliente de navegador, etc.). El JWT transporta el SPIFFE ID en
 su reclamo `sub`.
 
-### Conjuntos de paquetes {#bundle-sets}
+### Conjuntos de paquetes y respuestas {#bundle-sets}
 
 `X509BundleSet` y `JwtBundleSet` mantienen un paquete por dominio de
-confianza: las cargas de trabajo normalmente necesitan verificar pares de su
-propio dominio de confianza Y de cualquier dominio federado con el que
-interoperen.
+confianza (`empty()`, `insert(bundle)`, `get(trust_domain)`, `all()`): las
+cargas de trabajo normalmente necesitan verificar pares de su propio dominio
+de confianza Y de cualquier dominio federado con el que interoperen. La
+Workload API envuelve los lotes en `X509SvidResponse` (`public svids`,
+`public bundles`, `new(...)`), `JwtSvidResponse` (`public svids`,
+`new(...)`) y `JwtBundlesResponse` (`public bundles`, `new(...)`).
 
 ---
 
 ## Cliente de la Workload API — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
 La Workload API de SPIRE se ejecuta como un agente local que escucha en un
-socket de dominio Unix (por defecto `unix:/tmp/spire-agent/public/api.sock` o
-`unix:/run/spire/sockets/agent.sock`). Los procesos se conectan y reciben
+socket de dominio Unix (por defecto `unix:///tmp/spire-agent/public/api.sock` o
+`unix:///run/spire/sockets/agent.sock`). Los procesos se conectan y reciben
 SVID + paquetes, rotados automáticamente.
 
 ### Descubrimiento del socket {#socket-discovery}
@@ -358,11 +366,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-Resuelve la ruta del socket según la especificación SPIFFE:
+Resuelve la ruta del socket:
 
-1. Variable de entorno `SPIFFE_ENDPOINT_SOCKET` (máxima prioridad).
-2. Ruta predeterminada del SO (`/tmp/spire-agent/public/api.sock`).
-3. Error si ninguna está disponible.
+1. Variable de entorno `SPIFFE_ENDPOINT_SOCKET` (elimina un prefijo inicial `"unix://"`; devuelve `NoEndpointConfigured` si tiene el valor `""` o `"unix://"`).
+2. En caso contrario, recurre a `DEFAULT_SOCKET` (`"/tmp/spire-agent/public/api.sock"`).
 
 
 ### Cliente {#client}
@@ -427,10 +434,10 @@ Tanto `X509SvidStream` como `JwtBundlesStream` implementan
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET no definido/vacío + sin valor predeterminado
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET definido como "" / "unix://" o connect_to("")
     | ConnectFailed(UnixError)          // falló la conexión al socket
     | HandshakeFailed(Text)             // error de apretón de manos gRPC / TLS
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // SPIFFE ID inválido en un SVID devuelto
     | NoIdentityAvailable               // el agente no tiene ningún SVID para esta carga de trabajo
@@ -441,9 +448,9 @@ public type WorkloadApiError is
 ### Ejemplo rápido — obtener un SVID una vez {#quick-example-fetch-an-svid-once}
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect() resuelve automáticamente la variable de entorno SPIFFE_ENDPOINT_SOCKET
     // o recurre a la ruta predeterminada.
     let client = WorkloadApiClient.connect().await?;
@@ -461,6 +468,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

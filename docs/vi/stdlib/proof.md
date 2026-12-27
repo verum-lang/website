@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc ổn định dưới trình thông dịch; core.proof.reflection chưa được xác minh trong bảng kiểm kê tuân thủ; contracts_old, tactics và kernel_bridge chưa được kiểm toán. Các vật chứa chứng minh tại thời gian chạy lưu giữ tạo phẩm và tự thân chúng không thiết lập sự chấp nhận về mặt logic."
 locale: "vi"
 canonicalId: "stdlib/proof"
-canonicalSha256: "98c5e12e20616af0"
+canonicalSha256: "7447eccaa79f7f24"
 slug: "/vi/docs/stdlib/proof"
 ---
 
@@ -56,7 +56,7 @@ fn main() {
     );
     bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
+    assert(bundle_lookup(&bundle, "sha256:sum_nonneg").is_some());
 }
 ```
 
@@ -68,7 +68,7 @@ fn main() {
 | `core.proof.reflection` | Phản chiếu hàm thuần túy sang khai báo và tiên đề SMT-LIB | `ReflectedFunction`, `ReflectabilityVerdict`, `reflected_fn`, `try_reflected_fn`, `is_smtlib_simple_symbol`, `is_smtlib_sort_safe`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` |
 | `core.proof.contracts_old` | Ảnh chụp hợp đồng tiền trạng thái `old(...)` và phân tích khung | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `ContractsFrame`, `FrameAnalysis`, `compute_frame_obligations`, `analysis_is_clean` |
 | `core.proof.tactics` | Thư viện chiến thuật chuẩn (8 mô-đun con được tái xuất qua `mount core.proof.tactics.*;`) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` |
-| `core.proof.kernel_bridge` | Bí danh tiền điều kiện K-Refine và cầu nối `@framework` tới hàm nội tại nhân | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 cầu nối tham số hóa nghiêm ngặt, 19 cầu nối không đối số |
+| `core.proof.kernel_bridge` | Bí danh tiền điều kiện K-Refine và cầu nối `@framework` tới hàm nội tại nhân | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 cầu nối tham số hóa nghiêm ngặt, 20 cầu nối không đối số |
 
 ---
 
@@ -82,7 +82,7 @@ tuyến mà không cần gọi toàn bộ trình biên dịch.
 ### `GoalHash` {#goalhash}
 
 ```verum
-public type GoalHash is { digest: Text };   // băm tất định của mục tiêu SMT-LIB
+public type GoalHash is { public digest: Text };   // băm tất định của mục tiêu SMT-LIB
 
 public fn goal_hash(digest: Text) -> GoalHash;
 ```
@@ -91,11 +91,11 @@ public fn goal_hash(digest: Text) -> GoalHash;
 
 ```verum
 public type ProofCertificate is {
-    goal_text: Text,                     // mục tiêu SMT-LIB đã kết xuất
-    solver: Text,                        // ví dụ: "verum-native", "z3", "portfolio", "manual"
-    proof_object: Text,                  // hạng tử chứng minh gốc của bộ giải (base64)
-    duration_ms: Int{>= 0},
-    timestamp: Text,                     // ISO-8601
+    public goal_text: Text,              // mục tiêu SMT-LIB đã kết xuất
+    public solver: Text,                 // ví dụ: "verum-native", "z3", "portfolio", "manual"
+    public proof_object: Text,           // hạng tử chứng minh gốc của bộ giải (base64)
+    public duration_ms: Int{>= 0},
+    public timestamp: Text,              // ISO-8601
 };
 
 public fn proof_certificate(
@@ -111,15 +111,15 @@ public fn proof_certificate(
 
 ```verum
 public type BundleMetadata is {
-    compiler_version: Text,
-    source_path: Text,
-    certificate_count: Int{>= 0},
-    total_duration_ms: Int{>= 0},
+    public compiler_version: Text,
+    public source_path: Text,
+    public certificate_count: Int{>= 0},
+    public total_duration_ms: Int{>= 0},
 };
 
 public type ProofBundle is {
-    certificates: Map<Text, ProofCertificate>,
-    metadata: BundleMetadata,
+    public certificates: Map<Text, ProofCertificate>,
+    public metadata: BundleMetadata,
 };
 
 public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
@@ -243,7 +243,7 @@ mệnh đề (clause injection):
 ```verum
 public type ReflectabilityVerdict is
     | Reflectable
-    | NotReflectable { reason: Text };
+    | NotReflectable { public reason: Text };
 
 public fn is_reflectable(
     name: Text,
@@ -358,7 +358,6 @@ fn check_increment_contract() {
     let wide_frame = frame_with(frame, "self.dirty");
     let report = compute_frame_obligations(&post, &wide_frame);
     assert(!analysis_is_clean(&report));
-    assert_eq(report.unconstrained_modifications.len(), 1);
 }
 ```
 
@@ -563,7 +562,7 @@ khởi tạo kiểu theo quy tắc `K-Refine` của nhân trước khi chạm t�
 | Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ & ghi chú |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, thêm/tra cứu/xóa/làm rỗng/tính lũy đẳng của `ProofBundle` |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectedFunction`, xác thực và kết xuất SMT-LIB |
+| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` và `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Ảnh chụp tiền trạng thái và phân tích nghĩa vụ khung |
 | `core.proof.tactics` | **undocumented** | Tám mô-đun con chiến thuật chuẩn |
 | `core.proof.kernel_bridge` | **undocumented** | Các bí danh K-Refine và tiên đề cầu nối nhân `@framework` |

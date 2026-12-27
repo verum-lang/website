@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). Halo2 + KZG10- und STARK + FRI-Engines in reinem Verum; Konformitätssuiten unter core-tests/security/zk/* sind im Konformitätsinventar weiterhin unverifiziert."
 locale: "de"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/de/docs/stdlib/security/zk"
 ---
 
@@ -143,7 +143,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — SIMD-freundlich, M31-Familie
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — NTT-freundlich, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### API-Oberfläche {#api-surface}
@@ -182,7 +182,7 @@ Kompromiss zwischen Soundness und Größe:
   Entwicklungsumgebungen und Beweise mit geringem Risiko.
 * `production()` — 128-Bit-Soundness, langsamerer Prover, größere Beweise.
 
-Alternativ können explizit `(blowup_factor, num_queries, grinding_factor)` übergeben werden.
+Oder konstruieren Sie direkt ein Record-Literal (`ProofParams { blowup_factor, num_queries, grinding_factor }`; alle drei Felder sind `public`).
 
 ### Beweiserzeugung und Verifikation {#proof-generation-and-verification}
 

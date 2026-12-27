@@ -6,7 +6,7 @@ status: partial
 status_detail: "Rangkaian payung, load-balancer, rate-limiter, dan upstream-pool bersifat regression-only di bawah interpreter; rangkaian circuit-breaker, health-check, dan retry memiliki cakupan parsial sambil menunggu jam langsung dan fikstur transpor upstream."
 locale: "id"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/id/docs/stdlib/proxy"
 ---
 
@@ -135,8 +135,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -176,7 +176,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (disimpan; HalfOpen saat ini menutup setelah 1 probe berhasil)
 );
 ```
 
@@ -320,7 +320,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -352,7 +351,7 @@ Batas arsitektural utama saat menyusun lapisan:
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Pemilik tunggal `&mut self` (tanpa atomik) | Aritmetika bilangan bulat + `Instant` pasokan pemanggil |
 | `KeyedRateLimiter.try_admit` | Pemilik tunggal `&mut self` (bungkus dalam `Shared<Mutex<...>>` untuk berbagi) | Rata-rata O(1) sentuhan `LruCache.get_mut` + penggusuran LRU O(1) saat kapasitas penuh |
 | `RateLimitLayer` (`weft.backpressure`) | Perulangan CAS atomik bebas kunci (`AcqRel` / `Acquire`) | Isi ulang atomik sub-token + penarikan CAS |
-| `CircuitBreakerLayer` | Atomik bersama (`Acquire` / `Release` / `AcqRel`) | Satu pemuatan status atomik saat `Closed` |
+| `CircuitBreakerLayer` | Atomik bersama (`Acquire` / `Release` / `AcqRel`) | Pembacaan `SystemTime.now()` + pemuatan status atomik saat `Closed` |
 | `RetryBudget.try_consume` | `AtomicInt` bersama (`AcqRel` fetch-sub, pulihkan saat underflow) | Satu RMW atomik per percobaan coba ulang |
 | `UpstreamPool.acquire` (hit) | `Mutex<IdlePool>` + pop tumpukan | Perolehan/pelepasan kunci + pemeriksaan usia monotonik |
 | `UpstreamPool.acquire` (miss) | Dial berjalan di luar mutex | Dibatasi oleh penyambungan TCP OS |

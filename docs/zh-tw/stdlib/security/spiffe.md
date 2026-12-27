@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id 與 spiffe.svid 位於 Ring 5（領域層）；spiffe.workload_api 位於 Ring 5.5（整合用戶端）。core-tests/security/spiffe/id 在清單中仍未驗證，且 Workload API 呼叫需要運作中的 SPIRE 代理程式通訊端。"
 locale: "zh-tw"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "c6e8af12a328b302"
+canonicalSha256: "05014d06db019b4b"
 slug: "/zh-tw/docs/stdlib/security/spiffe"
 ---
 
@@ -139,18 +139,15 @@ implement SpiffeId {
 信任網域（Trust domain）：
 
 - 長度為 1–255 位元組。
-- 僅允許 `a-z`、`0-9`、`-`、`.`、`_`。
-- 不區分大小寫，但標準化格式為小寫。
-- 不可有前導或結尾的點號；不可有連續兩個點號。
+- 僅允許小寫 `a-z`、`0-9`、`-`、`.`、`_`（大寫字母會以 `InvalidCharacters` 拒絕；僅 `spiffe://` 配置前綴採不區分大小寫比對）。
 
 路徑（Path）：
 
 - 以 `/` 開頭（若為僅含信任網域的 ID 則為空字串）。
-- 每個區段皆為 URL 安全字元：`a-z`、`A-Z`、`0-9`、`-`、`.`、`_`、`~`、
-  sub-delims、`:`、`@`、`%`。
-- 總長度 ≤ 2048 位元組。
+- `validate_path` 允許的字元：`a-z`、`A-Z`、`0-9`、`-`、`.`、`_`、`~`、`/`、`:`、`@`、`%`（不接受 RFC 3986 的 sub-delims）。
+- URI 總長度 ≤ 2048 位元組。
 
-無效輸入會傳回具型別的錯誤：
+無效輸入會傳回具型別的錯誤（`SpiffeId.parse` 會將錯誤的 scheme 回報為 `MissingScheme`；`InvalidScheme` 為列舉中保留之變體）：
 
 ```verum
 public type SpiffeIdError is
@@ -285,6 +282,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -309,17 +314,21 @@ implement JwtBundle {
 使用情境 — 在 mTLS 不便使用的場景（例如代理伺服器剝除了用戶端憑證、瀏覽器用戶端等），
 用於**服務對服務驗證的 HTTP `Authorization: Bearer ...`**。該 JWT 會在 `sub` 宣告中攜帶 SPIFFE ID。
 
-### 套件集（Bundle sets） {#bundle-sets}
+### 套件集與回應型別 {#bundle-sets}
 
-`X509BundleSet` 與 `JwtBundleSet` 針對每個信任網域保存一個套件——工作負載通常需要驗證來自自身信任網域
-**以及**任何與之互通的聯邦網域的同儕。
+`X509BundleSet` 與 `JwtBundleSet` 針對每個信任網域保存一個套件
+（`empty()`、`insert(bundle)`、`get(trust_domain)`、`all()`）——工作負載通常需要驗證來自自身信任網域
+**以及**任何與之互通的聯邦網域的同儕。Workload API 會將批次結果包裝於
+`X509SvidResponse`（`public svids`、`public bundles`、`new(...)`）、
+`JwtSvidResponse`（`public svids`、`new(...)`）與 `JwtBundlesResponse`
+（`public bundles`、`new(...)`）之中。
 
 ---
 
 ## 工作負載 API 用戶端 — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
 SPIRE Workload API 作為本機代理程式執行，並監聽 Unix 網域通訊端
-（預設為 `unix:/tmp/spire-agent/public/api.sock` 或 `unix:/run/spire/sockets/agent.sock`）。
+（預設為 `unix:///tmp/spire-agent/public/api.sock` 或 `unix:///run/spire/sockets/agent.sock`）。
 程序連線後即可取得 SVID 與信任套件，並自動進行輪替。
 
 ### Socket 探索 {#socket-discovery}
@@ -333,11 +342,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-依據 SPIFFE 規格解析通訊端路徑：
+解析通訊端路徑：
 
-1. `SPIFFE_ENDPOINT_SOCKET` 環境變數（最高優先權）。
-2. 預設作業系統路徑（`/tmp/spire-agent/public/api.sock`）。
-3. 若兩者皆無，則傳回錯誤。
+1. `SPIFFE_ENDPOINT_SOCKET` 環境變數（會剝除開頭的 `"unix://"` 前綴；若設為 `""` 或 `"unix://"` 則傳回 `NoEndpointConfigured`）。
+2. 否則退回至 `DEFAULT_SOCKET`（`"/tmp/spire-agent/public/api.sock"`）。
 
 ### 用戶端 {#client}
 
@@ -400,10 +408,10 @@ implement WorkloadApiClient {
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET 未設定或為空，且無預設路徑
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET 設為 "" / "unix://" 或 connect_to("")
     | ConnectFailed(UnixError)          // 通訊端連線失敗
     | HandshakeFailed(Text)             // gRPC 交握 / TLS 錯誤
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // 回傳的 SVID 中包含錯誤的 SPIFFE ID
     | NoIdentityAvailable               // 代理程式沒有對應此工作負載的 SVID
@@ -414,9 +422,9 @@ public type WorkloadApiError is
 ### 快速範例 — 單次取得 SVID {#quick-example-fetch-an-svid-once}
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect() 會自動解析 SPIFFE_ENDPOINT_SOCKET 環境變數，或退回至預設路徑。
     let client = WorkloadApiClient.connect().await?;
     let resp = client.fetch_x509_svid().await?;
@@ -433,6 +441,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

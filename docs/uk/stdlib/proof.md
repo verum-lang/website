@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc стабільний в інтерпретаторі; core.proof.reflection залишається неверифікованим в інвентарі відповідності; contracts_old, tactics і kernel_bridge не пройшли аудит. Контейнери доведень часу виконання зберігають артефакти й самі по собі не встановлюють логічного прийняття."
 locale: "uk"
 canonicalId: "stdlib/proof"
-canonicalSha256: "98c5e12e20616af0"
+canonicalSha256: "7447eccaa79f7f24"
 slug: "/uk/docs/stdlib/proof"
 ---
 
@@ -55,7 +55,7 @@ fn main() {
     );
     bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
+    assert(bundle_lookup(&bundle, "sha256:sum_nonneg").is_some());
 }
 ```
 
@@ -67,7 +67,7 @@ fn main() {
 | `core.proof.reflection` | Рефлексія чистих функцій в оголошення та аксіоми SMT-LIB | `ReflectedFunction`, `ReflectabilityVerdict`, `reflected_fn`, `try_reflected_fn`, `is_smtlib_simple_symbol`, `is_smtlib_sort_safe`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` |
 | `core.proof.contracts_old` | Знімки контрактів передстану `old(...)` та аналіз фреймів | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `ContractsFrame`, `FrameAnalysis`, `compute_frame_obligations`, `analysis_is_clean` |
 | `core.proof.tactics` | Стандартна бібліотека тактик (8 підмодулів реекспортуються через `mount core.proof.tactics.*;`) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` |
-| `core.proof.kernel_bridge` | Псевдоніми передумов K-Refine і мости `@framework` до інтринсиків ядра | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 строгих параметризованих мостів, 19 безаргументних мостів |
+| `core.proof.kernel_bridge` | Псевдоніми передумов K-Refine і мости `@framework` до інтринсиків ядра | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 строгих параметризованих мостів, 20 безаргументних мостів |
 
 ---
 
@@ -81,7 +81,7 @@ fn main() {
 ### `GoalHash` {#goalhash}
 
 ```verum
-public type GoalHash is { digest: Text };   // детермінований хеш цілі SMT-LIB
+public type GoalHash is { public digest: Text };   // детермінований хеш цілі SMT-LIB
 
 public fn goal_hash(digest: Text) -> GoalHash;
 ```
@@ -90,11 +90,11 @@ public fn goal_hash(digest: Text) -> GoalHash;
 
 ```verum
 public type ProofCertificate is {
-    goal_text: Text,                     // відрендерена ціль SMT-LIB
-    solver: Text,                        // напр. "verum-native", "z3", "portfolio", "manual"
-    proof_object: Text,                  // нативний терм доведення розв’язувача (base64)
-    duration_ms: Int{>= 0},
-    timestamp: Text,                     // ISO-8601
+    public goal_text: Text,              // відрендерена ціль SMT-LIB
+    public solver: Text,                 // напр. "verum-native", "z3", "portfolio", "manual"
+    public proof_object: Text,           // нативний терм доведення розв’язувача (base64)
+    public duration_ms: Int{>= 0},
+    public timestamp: Text,              // ISO-8601
 };
 
 public fn proof_certificate(
@@ -110,15 +110,15 @@ public fn proof_certificate(
 
 ```verum
 public type BundleMetadata is {
-    compiler_version: Text,
-    source_path: Text,
-    certificate_count: Int{>= 0},
-    total_duration_ms: Int{>= 0},
+    public compiler_version: Text,
+    public source_path: Text,
+    public certificate_count: Int{>= 0},
+    public total_duration_ms: Int{>= 0},
 };
 
 public type ProofBundle is {
-    certificates: Map<Text, ProofCertificate>,
-    metadata: BundleMetadata,
+    public certificates: Map<Text, ProofCertificate>,
+    public metadata: BundleMetadata,
 };
 
 public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
@@ -242,7 +242,7 @@ public fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```verum
 public type ReflectabilityVerdict is
     | Reflectable
-    | NotReflectable { reason: Text };
+    | NotReflectable { public reason: Text };
 
 public fn is_reflectable(
     name: Text,
@@ -355,7 +355,6 @@ fn check_increment_contract() {
     let wide_frame = frame_with(frame, "self.dirty");
     let report = compute_frame_obligations(&post, &wide_frame);
     assert(!analysis_is_clean(&report));
-    assert_eq(report.unconstrained_modifications.len(), 1);
 }
 ```
 
@@ -558,7 +557,7 @@ theorem sum_positive(a: Int, b: Int)
 | Підмодуль | Статус | Набір тестів відповідності та примітки |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, додавання/пошук/видалення/очищення/ідемпотентність `ProofBundle` |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectedFunction`, валідація та рендеринг SMT-LIB |
+| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` та `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | Знімки передстану та аналіз зобов’язань фрейму |
 | `core.proof.tactics` | **undocumented** | Вісім стандартних підмодулів тактик |
 | `core.proof.kernel_bridge` | **undocumented** | Псевдоніми K-Refine та аксіоми моста до ядра `@framework` |

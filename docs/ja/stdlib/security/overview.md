@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 1.5（aead、cipher、ecc、kdf.hkdf、kdf.pbkdf2）、Ring 5（ドメインセキュリティ）、および Ring 5.5（統合クライアント）にまたがります。sig/rsa は部分的な両 Tier カバレッジを持ち、labels と jwt は regression-only であり、残りの暗号、PKI、サプライチェーン、およびクライアントサブツリーは適合性インベントリ上では未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "9966ec94ded7c1f2"
+canonicalSha256: "eedd45fed45191d6"
 slug: "/ja/docs/stdlib/security/overview"
 ---
 
@@ -183,7 +183,8 @@ QUIC によってネゴシエートされるすべての TLS 1.3 暗号スイー
 | `TLS_AES_128_GCM_SHA256` | [`sha256`](/ja/docs/stdlib/hash) | [`hkdf_sha256`](/ja/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/ja/docs/stdlib/security/aead) | [`x25519`](/ja/docs/stdlib/security/ecc) |
 | `TLS_AES_256_GCM_SHA384` | [`sha384`](/ja/docs/stdlib/hash) | [`hkdf_sha384`](/ja/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/ja/docs/stdlib/security/aead) | [`x25519`](/ja/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/ja/docs/stdlib/hash) | [`hkdf_sha256`](/ja/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/ja/docs/stdlib/security/aead) | [`x25519`](/ja/docs/stdlib/security/ecc) |
-| `X25519MLKEM768`（PQ ハイブリッド） | — | — | — | [`x25519`](/ja/docs/stdlib/security/ecc) + [`ml_kem` (768)](/ja/docs/stdlib/security/pq) |
+
+*(NIST P-256 ECDHE も `NamedGroup.Secp256r1` 経由でネゴシエートされます。耐量子ハイブリッド `X25519MLKEM768` は Ring 5 の [`ml_kem`](/ja/docs/stdlib/security/pq) + `x25519` + `hkdf_sha256` を用いて手動で構成できますが、`core.net.tls13` のネゴシエーションにはまだ組み込まれていません。)*
 
 ## 脅威モデルと境界 {#threat-model-and-boundaries}
 
@@ -205,7 +206,7 @@ QUIC によってネゴシエートされるすべての TLS 1.3 暗号スイー
 | AES-128 / AES-256（ブロック暗号） | Both tiers | インタプリタおよび AOT 上で FIPS 197 C.1 / C.3 ベクトルに対して検証された純粋 Verum リファレンス。 |
 | AES-GCM | Interpreter | 12 バイトナンスパスがインタプリタ下で検証済み；ネイティブ AOT は現在パック済みバイト配列フィールドのローワリング制限に当たります。 |
 | ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Interpreter | インタプリタ下で検証された純粋 Verum RFC 8439 実装；ネイティブ AOT はパック済み配列ローワリング制限を共有。 |
-| Ed25519 / P-256 / X25519 / ECVRF | Pure Verum | `core/security/ecc/` 内の純粋 Verum 曲線実装；X25519 はインタプリタ上で RFC 7748 ベクトルを再現。 |
+| Ed25519 / P-256 / ECVRF / X25519 | Pure Verum + X25519 intrinsic | Ed25519、P-256、および ECVRF は `core/security/ecc/` 内の純粋 Verum 実装；X25519 はスカラー乗算を `@intrinsic("verum.x25519.scalar_mult")` に委譲し、インタプリタ上で RFC 7748 ベクトルを再現。 |
 | BLS12-381 | Pure Verum | 純粋 Verum CIOS モンゴメリ算術、拡大体タワー `F_{p^2} → F_{p^6} → F_{p^12}`、最適 Ate ペアリング、RFC 9380 SSWU hash-to-curve、集約、および Shamir しきい値復元（`core/security/ecc/bls12_381.vr`）。 |
 | RSA（PKCS#1 v1.5 / PSS / OAEP） | Partial | 検証（`core/security/sig/rsa.vr`）は部分的な両 Tier カバレッジを持ち、OAEP 暗号化は `core/security/encrypt/rsa_oaep.vr` に配置。 |
 | ML-KEM / ML-DSA / SLH-DSA | Pure Verum | `core/security/pq/` 配下の FIPS 203、FIPS 204、および FIPS 205 純粋 Verum 実装。 |

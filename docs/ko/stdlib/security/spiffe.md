@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id와 spiffe.svid는 Ring 5(domain)에, spiffe.workload_api는 Ring 5.5(integration-client)에 위치합니다. core-tests/security/spiffe/id는 적합성 인벤토리에서 아직 미검증 상태이며, Workload API 호출에는 실행 중인 SPIRE 에이전트 소켓이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "c6e8af12a328b302"
+canonicalSha256: "05014d06db019b4b"
 slug: "/ko/docs/stdlib/security/spiffe"
 ---
 
@@ -125,17 +125,15 @@ implement SpiffeId {
 신뢰 도메인(Trust domain):
 
 - 1–255바이트.
-- `a-z`, `0-9`, `-`, `.`, `_`만 허용.
-- 대소문자를 구분하지 않으나 정규화(canonical)된 소문자 형태.
-- 선행/후행 점(`.`) 불가, 연속된 두 개의 점 불가.
+- 소문자 `a-z`, `0-9`, `-`, `.`, `_`만 허용(대문자는 `InvalidCharacters`로 거부되며, `spiffe://` 스킴 접두사만 대소문자를 구분하지 않고 일치시킵니다).
 
 경로(Path):
 
 - `/`로 시작(또는 신뢰 도메인 전용 ID인 경우 비어 있음).
-- 각 세그먼트는 URL 안전 문자: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`, sub-delims, `:`, `@`, `%`.
-- 전체 길이 ≤ 2048바이트.
+- `validate_path`가 허용하는 문자: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`, `/`, `:`, `@`, `%`(RFC 3986 sub-delims는 허용되지 않습니다).
+- 전체 URI 길이 ≤ 2048바이트.
 
-유효하지 않은 입력은 타입 지정 오류를 반환합니다:
+유효하지 않은 입력은 타입 지정 오류를 반환합니다(`SpiffeId.parse`는 잘못된 스킴을 `MissingScheme`으로 보고하며, `InvalidScheme`은 열거형에 예약되어 있습니다):
 
 ```verum
 public type SpiffeIdError is
@@ -269,6 +267,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -292,15 +298,15 @@ implement JwtBundle {
 
 사용 사례 — 프록시가 클라이언트 인증서를 제거하거나 브라우저 클라이언트를 사용하는 등 mTLS가 불편한 환경에서 **서비스 간 인증을 위한 HTTP `Authorization: Bearer ...`**. JWT는 `sub` 클레임에 SPIFFE ID를 담습니다.
 
-### 번들 집합 {#bundle-sets}
+### 번들 집합 및 응답 {#bundle-sets}
 
-`X509BundleSet`과 `JwtBundleSet`은 신뢰 도메인별 번들을 보유합니다 — 워크로드는 일반적으로 자체 신뢰 도메인뿐만 아니라 상호 운용하는 모든 연합 도메인의 피어도 검증해야 합니다.
+`X509BundleSet`과 `JwtBundleSet`은 신뢰 도메인별 번들을 보유합니다(`empty()`, `insert(bundle)`, `get(trust_domain)`, `all()`) — 워크로드는 일반적으로 자체 신뢰 도메인뿐만 아니라 상호 운용하는 모든 연합 도메인의 피어도 검증해야 합니다. Workload API는 배치를 `X509SvidResponse`(`public svids`, `public bundles`, `new(...)`), `JwtSvidResponse`(`public svids`, `new(...)`) 및 `JwtBundlesResponse`(`public bundles`, `new(...)`)로 감쌉니다.
 
 ---
 
 ## Workload API 클라이언트 — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
-SPIRE 워크로드 API는 Unix 도메인 소켓(기본값 `unix:/tmp/spire-agent/public/api.sock` 또는 `unix:/run/spire/sockets/agent.sock`)에서 수신 대기하는 로컬 에이전트로 실행됩니다. 프로세스는 이 소켓에 연결하여 자동으로 교체되는 SVID와 번들을 수신합니다.
+SPIRE 워크로드 API는 Unix 도메인 소켓(기본값 `unix:///tmp/spire-agent/public/api.sock` 또는 `unix:///run/spire/sockets/agent.sock`)에서 수신 대기하는 로컬 에이전트로 실행됩니다. 프로세스는 이 소켓에 연결하여 자동으로 교체되는 SVID와 번들을 수신합니다.
 
 ### 소켓 탐색 {#socket-discovery}
 
@@ -313,11 +319,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-SPIFFE 명세에 따라 소켓 경로를 해석합니다:
+소켓 경로를 해석합니다:
 
-1. `SPIFFE_ENDPOINT_SOCKET` 환경 변수(최우선 순위).
-2. 기본 OS 경로(`/tmp/spire-agent/public/api.sock`).
-3. 둘 다 없으면 오류 반환.
+1. `SPIFFE_ENDPOINT_SOCKET` 환경 변수(선행 `"unix://"` 접두사를 제거하며, `""` 또는 `"unix://"`로 설정된 경우 `NoEndpointConfigured`를 반환합니다).
+2. 그 외의 경우 `DEFAULT_SOCKET`(`"/tmp/spire-agent/public/api.sock"`)으로 폴백합니다.
 
 ### 클라이언트 {#client}
 
@@ -379,10 +384,10 @@ implement WorkloadApiClient {
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET unset/empty + no default
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET set to "" / "unix://" or connect_to("")
     | ConnectFailed(UnixError)          // socket connect failed
     | HandshakeFailed(Text)             // gRPC handshake / TLS error
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // bad SPIFFE ID in a returned SVID
     | NoIdentityAvailable               // agent has no SVID for this workload
@@ -393,9 +398,9 @@ public type WorkloadApiError is
 ### 빠른 예제 — SVID 한 번 가져오기 {#quick-example-fetch-an-svid-once}
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect() automatically resolves the SPIFFE_ENDPOINT_SOCKET
     // env var or falls back to the default path.
     let client = WorkloadApiClient.connect().await?;
@@ -413,6 +418,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — захищена та детермінована"
 description: "Криптографічно стійка ентропія ОС (core.random.secure), відокремлена за шляхом підключення від відтворюваних функційних і станових ГПВЧ та розподілів імовірностей (core.random.deterministic)."
 status: partial
-status_detail: "Набори детермінованих ГПВЧ і розподілів мають часткове покриття в інтерпретаторі в межах core-tests/math/random і наборів random; паритет CSPRNG ОС між платформами залишається на відстеженні."
+status_detail: "core-tests/math/random має покриття в інтерпретаторі для конструювання RandomKey, XorShift128 і PCG; розподіли, перемішування та паритет CSPRNG ОС між платформами залишаються на відстеженні."
 locale: "uk"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/uk/docs/stdlib/random"
 ---
 
@@ -217,8 +217,8 @@ fn imperative_sampling() {
 
 | Файл | Статус | Примітки |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | Помічники заповнення байтів CSPRNG ОС поверх `@intrinsic("random_u64")`. |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — охоплює `RandomKey`, `XorShift128`, `PCG`, `Rng`, розподіли та перемішування. |
+| `secure.vr` | **unverified** | Помічники заповнення байтів CSPRNG ОС поверх `@intrinsic("random_u64")` (окремого набору `core-tests/` ще немає). |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — охоплює конструювання `RandomKey`, `XorShift128` і `PCG`; `Rng`, розподіли та перемішування ще потребують маршрутизації. |
 
 ## Див. також {#see-also}
 

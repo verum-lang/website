@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc yorumlayıcı altında kararlıdır; core.proof.reflection uyumluluk envanterinde doğrulanmamıştır; contracts_old, tactics ve kernel_bridge denetlenmemiştir. Çalışma zamanı kanıt kapsayıcıları yapıtları tutar ve kendi başlarına mantıksal kabul sağlamaz."
 locale: "tr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "98c5e12e20616af0"
+canonicalSha256: "7447eccaa79f7f24"
 slug: "/tr/docs/stdlib/proof"
 ---
 
@@ -56,7 +56,7 @@ fn main() {
     );
     bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
+    assert(bundle_lookup(&bundle, "sha256:sum_nonneg").is_some());
 }
 ```
 
@@ -68,7 +68,7 @@ fn main() {
 | `core.proof.reflection` | Saf fonksiyonların SMT-LIB bildirimlerine ve aksiyomlarına yansıtılması | `ReflectedFunction`, `ReflectabilityVerdict`, `reflected_fn`, `try_reflected_fn`, `is_smtlib_simple_symbol`, `is_smtlib_sort_safe`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` |
 | `core.proof.contracts_old` | Ön-durum `old(...)` sözleşme anlık görüntüleri ve çerçeve analizi | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `ContractsFrame`, `FrameAnalysis`, `compute_frame_obligations`, `analysis_is_clean` |
 | `core.proof.tactics` | Standart taktik kütüphanesi (`mount core.proof.tactics.*;` ile yeniden dışa aktarılan 8 alt modül) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` |
-| `core.proof.kernel_bridge` | Çekirdek yerleşik işlevlerine K-Refine ön koşul takma adları ve `@framework` köprüleri | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 katı parametreli köprü, 19 sıfır argümanlı köprü |
+| `core.proof.kernel_bridge` | Çekirdek yerleşik işlevlerine K-Refine ön koşul takma adları ve `@framework` köprüleri | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 9 katı parametreli köprü, 20 sıfır argümanlı köprü |
 
 ---
 
@@ -82,7 +82,7 @@ yeniden doğrulayabilir.
 ### `GoalHash` {#goalhash}
 
 ```verum
-public type GoalHash is { digest: Text };   // deterministic hash of the SMT-LIB goal
+public type GoalHash is { public digest: Text };   // deterministic hash of the SMT-LIB goal
 
 public fn goal_hash(digest: Text) -> GoalHash;
 ```
@@ -91,11 +91,11 @@ public fn goal_hash(digest: Text) -> GoalHash;
 
 ```verum
 public type ProofCertificate is {
-    goal_text: Text,                     // rendered SMT-LIB goal
-    solver: Text,                        // e.g. "verum-native", "z3", "portfolio", "manual"
-    proof_object: Text,                  // solver-native proof term (base64)
-    duration_ms: Int{>= 0},
-    timestamp: Text,                     // ISO-8601
+    public goal_text: Text,              // rendered SMT-LIB goal
+    public solver: Text,                 // e.g. "verum-native", "z3", "portfolio", "manual"
+    public proof_object: Text,           // solver-native proof term (base64)
+    public duration_ms: Int{>= 0},
+    public timestamp: Text,              // ISO-8601
 };
 
 public fn proof_certificate(
@@ -111,15 +111,15 @@ public fn proof_certificate(
 
 ```verum
 public type BundleMetadata is {
-    compiler_version: Text,
-    source_path: Text,
-    certificate_count: Int{>= 0},
-    total_duration_ms: Int{>= 0},
+    public compiler_version: Text,
+    public source_path: Text,
+    public certificate_count: Int{>= 0},
+    public total_duration_ms: Int{>= 0},
 };
 
 public type ProofBundle is {
-    certificates: Map<Text, ProofCertificate>,
-    metadata: BundleMetadata,
+    public certificates: Map<Text, ProofCertificate>,
+    public metadata: BundleMetadata,
 };
 
 public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
@@ -246,7 +246,7 @@ doğrulaması uygular:
 ```verum
 public type ReflectabilityVerdict is
     | Reflectable
-    | NotReflectable { reason: Text };
+    | NotReflectable { public reason: Text };
 
 public fn is_reflectable(
     name: Text,
@@ -362,7 +362,6 @@ fn check_increment_contract() {
     let wide_frame = frame_with(frame, "self.dirty");
     let report = compute_frame_obligations(&post, &wide_frame);
     assert(!analysis_is_clean(&report));
-    assert_eq(report.unconstrained_modifications.len(), 1);
 }
 ```
 
@@ -567,7 +566,7 @@ argüman türlerine yükseltir; böylece geçersiz çağrılar dağıtıcıya ul
 | Alt modül | Durum | Uyumluluk paketi ve notlar |
 |---|---|---|
 | `core.proof.pcc` | **kararlı** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle` add/lookup/remove/clear/eşgüçlülük |
-| `core.proof.reflection` | **doğrulanmamış** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectedFunction`, SMT-LIB doğrulama ve işleme |
+| `core.proof.reflection` | **doğrulanmamış** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` ve `is_reflectable` |
 | `core.proof.contracts_old` | **belgelenmemiş** | Ön-durum anlık görüntüsü ve çerçeve yükümlülüğü analizi |
 | `core.proof.tactics` | **belgelenmemiş** | Sekiz standart taktik alt modülü |
 | `core.proof.kernel_bridge` | **belgelenmemiş** | K-Refine takma adları ve `@framework` çekirdek köprüsü aksiyomları |

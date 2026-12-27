@@ -44,6 +44,7 @@ cleanly into two surfaces:
 | `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (default) | Standard SMT verification of refinements and contracts |
 | `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Extended timeout, portfolio race, termination & invariants |
 | `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Cross-validated obligations + kernel-rechecked proof certificates |
+| `@verify(coherent_static)` / `@verify(coherent_runtime)` / `@verify(coherent)` | `CoherentStatic` / `CoherentRuntime` / `Coherent` | `proof` | AC/OC operational coherence (α-cert ⟺ ε-cert symbolic/runtime/bidirectional) |
 | `@verify(synthesize)` | `Synthesize` | `proof` | Witness synthesis (modally orthogonal upper bound) |
 
 :::note{title="Policy and attestation surface, not a runtime solver"}
@@ -391,8 +392,8 @@ model judgments, executable refusals, and external framework citations:
 
 | Module / re-export | Symbols |
 |---|---|
-| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
-| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm`, `CoreType`, `core_term_head`, `CORE_TERM_VARIANT_COUNT` (`31`), `CORE_TYPE_VARIANT_COUNT` (`8`) *(record/variant fields are private)* |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` *(record/variant fields are private)* |
 | `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
 | `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
 | `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
@@ -400,27 +401,35 @@ model judgments, executable refusals, and external framework citations:
 ### Bootstrap CoC model (`core.verify.kernel_v0`)
 
 `core.verify.kernel_v0` defines a minimal 5-constructor de Bruijn Calculus of
-Constructions term language and 10-rule derivation model:
+Constructions term language and 10-rule derivation model. Note that the umbrella
+`mod.vr` files under `kernel_v0`, `kernel_v0/lemmas`, `kernel_self_soundness`,
+`codegen_soundness`, and `separation_soundness` do not publicly re-export their
+submodules; mount the leaf submodules directly (for example
+`core.verify.kernel_v0.soundness.soundness_roster`). All record and variant
+fields in `kernel_v0` are currently module-private (use the provided
+constructors and accessors):
 
-- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`,
-  `Lam { domain, body }`, `App { function, argument }`, with constructors
-  `variable`, `universe`, `type_universe`, `product`, `abstraction`,
-  `application`, plus `same_term`, `substitute`, `is_strictly_positive`, and
-  `occurs_in`.
-- **`Context` and `Judgment`**: de Bruijn type stack (`empty`, `depth`,
-  `extend_context`) and typing judgment `Judgment { context, term, expected }`.
+- **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
+  `Lam`, `App`, with constructors `variable`, `universe`, `type_universe`,
+  `product`, `abstraction`, `application`, plus `same_term`, `substitute`,
+  `is_strictly_positive`, and `occurs_in`.
+- **`Context` and `Judgment`** (`core.verify.kernel_v0.{context, judgment}`):
+  de Bruijn type stack (`empty`, `depth`, `extend_context`, `lookup`,
+  `lookup_shifted`), `ForwardAxiomWitness`, and typing judgment `Judgment`.
 - **`Derivation` and `DefinitionalEquality`**: 10-case `Derivation` (`Var`,
   `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`,
-  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`),
+  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`,
+  with constructors `reflexivity`, `beta_step`, `eta_step`, `then_step`),
   `term_of`, `type_of`, and rule constructors under `core.verify.kernel_v0.rules.*`.
-- **Audit roster (`soundness_roster()`)**: returns 10 `RuleSoundnessRecord`
-  entries with `LemmaStatus.{Proved, Admitted, DischargedByFramework}` — 4 rules
+- **Audit roster (`core.verify.kernel_v0.soundness.soundness_roster()`)**:
+  returns 10 `RuleSoundnessRecord` entries with
+  `LemmaStatus.{Proved, Admitted, DischargedByFramework}` — 4 rules
   (`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`) are marked `Proved`, and 6 rules
   (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`) point
-  to five `@framework` lemma declarations in `core.verify.kernel_v0.lemmas`
-  (`subst_preserves_typing`, `cartesian_closure_for_pi`,
-  `church_rosser_confluence`, `function_extensionality`,
-  `cumulative_universe_inclusion`).
+  to five `@framework` lemma declarations in leaf files under
+  `core.verify.kernel_v0.lemmas.*` (`subst_preserves_typing`,
+  `cartesian_closure_for_pi`, `church_rosser_confluence`,
+  `function_extensionality`, `cumulative_universe_inclusion`).
 
 :::warning{title="Bootstrap model vs production native kernel"}
 `core.verify.kernel_v0` is a Verum-side bootstrap model and is **distinct from

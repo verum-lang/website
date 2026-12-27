@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes 在解释器下为 stable，core-tests/simd/gpu 对元数据类型具有 regression-only 覆盖率；硬件向量降级与原生数组返回存储证明仍在跟进中。"
 locale: "zh"
 canonicalId: "stdlib/simd"
-canonicalSha256: "120107bc8894c527"
+canonicalSha256: "28110d1d5b0a3ebd"
 slug: "/zh/docs/stdlib/simd"
 ---
 
@@ -81,9 +81,11 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // 广播标量
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // 对齐加载
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>
+    where meta ptr.is_aligned_to(N * T.size)
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
+    where meta ptr.is_aligned_to(N * T.size)
 v.store_unaligned(ptr: *mut T)
 ```
 
@@ -103,6 +105,8 @@ fn main() {
 
 ### 算术运算 {#arithmetic}
 
+要求 `T: SimdElement + Numeric`：
+
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
 v.fma(b, c)                             // (self * b) + c，单次舍入
@@ -111,6 +115,8 @@ v.min(other)     v.max(other)
 ```
 
 ### 归约 {#reduction}
+
+要求 `T: SimdElement + Numeric`：
 
 ```verum
 v.reduce_add() -> T        v.reduce_mul() -> T
@@ -123,7 +129,9 @@ v.reduce_min() -> T        v.reduce_max() -> T
 在 macOS 上，原生后端可以降级定长数组广播操作；但若程序随后通过公共向量 API 读取返回的数组，则在原生降级阶段可能会因 `UnprovenArrayStorage` 而中止。
 :::
 
-### 比较 → `Mask<N>` {#comparison-mask}
+### 比较 → `Mask<N>` {#comparison-maskn}
+
+要求 `T: SimdElement + Ord`：
 
 ```verum
 v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
@@ -192,18 +200,18 @@ type Mask16 is Mask<16>;
 | `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
 | `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-使用 `@cfg(target_feature = "...")` 门控特定架构路径（或在运行时/编译期检查这些布尔常量），并将原始 `*const T` 指针传给 `load_aligned`：
+使用 `@cfg(target_feature = "...")` 门控特定架构路径（或在运行时/编译期检查这些布尔常量），并在任意切片上使用 `load_unaligned`（仅当指针满足 `ptr.is_aligned_to(N * T.size)` 时才使用 `load_aligned`）：
 
 ```verum
 mount core.simd.Vec8f;
 
 @cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
+    let mut acc = Vec8f.splat(0.0f32);
     let mut i = 0;
     while i + 8 <= a.len() && i + 8 <= b.len() {
-        let va = Vec8f.load_aligned(&a[i] as *const Float32);
-        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
+        let va = Vec8f.load_unaligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_unaligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
         i = i + 8;
     }
@@ -250,9 +258,11 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid     is { x: Int, y: Int, z: Int };
-type GpuBlock is { x: Int, y: Int, z: Int };
+type Grid     is { public x: Int, public y: Int, public z: Int };
+type GpuBlock is { public x: Int, public y: Int, public z: Int };
 ```
+
+`Grid` 与 `GpuBlock` 公开暴露 `public` 坐标字段；`GpuDevice`、`GpuConfig` 与 `GpuBuffer<T>` 则保持其字段私有（请通过下文的工厂方法构造 `GpuConfig`）。
 
 ### Grid 与 GpuBlock 辅助方法 {#grid-gpublock-helpers}
 
@@ -322,7 +332,7 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
 
 fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let block = GpuBlock.d1(cfg.default_block_size);
+    let block = GpuBlock.d1(256);
     let blocks = (len + block.total_threads() - 1) / block.total_threads();
     (cfg, Grid.d1(blocks), block)
 }
@@ -351,7 +361,7 @@ find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
 // HTTP 标头终止符（\r\n\r\n 或 \n\n）
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// 子串 — 双向搜索 + SIMD 块扫描
+// 子串 — 基于 find_byte 的标量搜索
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // UTF-8 校验

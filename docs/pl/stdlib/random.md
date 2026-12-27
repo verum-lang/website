@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — losowość bezpieczna a deterministyczna"
 description: "Kryptograficznie bezpieczna entropia systemu operacyjnego (core.random.secure) oddzielona ścieżką mount od odtwarzalnych funkcjonalnych i stanowych generatorów PRNG oraz rozkładów prawdopodobieństwa (core.random.deterministic)."
 status: partial
-status_detail: "Zestawy deterministycznych generatorów PRNG i rozkładów mają częściowe pokrycie w interpreterze w core-tests/math/random oraz zestawach random; parytet CSPRNG systemu operacyjnego między platformami pozostaje śledzony."
+status_detail: "core-tests/math/random ma pokrycie w interpreterze dla RandomKey, XorShift128 oraz konstruowania PCG; rozkłady, tasowanie i parytet CSPRNG systemu operacyjnego między platformami pozostają śledzone."
 locale: "pl"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/pl/docs/stdlib/random"
 ---
 
@@ -229,8 +229,8 @@ fn imperative_sampling() {
 
 | Plik | Status | Uwagi |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | Systemowe funkcje pomocnicze wypełniające bajty CSPRNG nad `@intrinsic("random_u64")`. |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — obejmuje `RandomKey`, `XorShift128`, `PCG`, `Rng`, rozkłady oraz tasowanie. |
+| `secure.vr` | **unverified** | Systemowe funkcje pomocnicze wypełniające bajty CSPRNG nad `@intrinsic("random_u64")` (brak jeszcze samodzielnego zestawu `core-tests/`). |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — obejmuje `RandomKey`, `XorShift128` oraz konstruowanie `PCG`; `Rng`, rozkłady i tasowanie pozostają do podłączenia. |
 
 ## Zobacz także {#see-also}
 

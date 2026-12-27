@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types verfügt über reine Regressions-Interpreter-Abdeckung für StorageError und PresignMethod; S3-Client- und SigV4-Signatur-Suiten bleiben in INVENTORY.md unverifiziert."
 locale: "de"
 canonicalId: "stdlib/storage"
-canonicalSha256: "f7cc599ca2e99d9c"
+canonicalSha256: "89f8cc708fe09139"
 slug: "/de/docs/stdlib/storage"
 ---
 
@@ -282,7 +282,7 @@ und [Query-Authentifizierung](https://docs.aws.amazon.com/AmazonS3/latest/develo
 
 | Datei | Status | Hinweise |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — geprüfte Konstruktion, groß-/kleinschreibungsunabhängige Metadaten, Paginierung, `PresignMethod` und `StorageError`-Formatierung. |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — Konstruktion/Disjunktheit/`Display` von `StorageError` sowie `PresignMethod`-Varianten. |
 | `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — Vektoren für SigV4-Header, vorzeichensigniertes GET, STS-Session-PUT und ungültige Eingaben. |
 | `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3-Zieladressierung, Schlüsselkodierung, Anfragesignierung und `ObjectStore`-Adapterverhalten. |
 

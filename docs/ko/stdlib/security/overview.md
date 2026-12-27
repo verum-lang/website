@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 1.5(aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5(도메인 보안) 및 Ring 5.5(통합 클라이언트)를 아우릅니다. sig/rsa는 부분 이중 계층 커버리지를 보유하며, labels와 jwt는 regression-only 상태입니다. 나머지 암호화, PKI, 공급망 및 클라이언트 하위 트리는 적합성 인벤토리에서 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "9966ec94ded7c1f2"
+canonicalSha256: "eedd45fed45191d6"
 slug: "/ko/docs/stdlib/security/overview"
 ---
 
@@ -210,7 +210,8 @@ QUIC이 협상하는 모든 TLS 1.3 암호 스위트는 Ring 1.5 프리미티브
 | `TLS_AES_128_GCM_SHA256` | [`sha256`](/ko/docs/stdlib/hash) | [`hkdf_sha256`](/ko/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/ko/docs/stdlib/security/aead) | [`x25519`](/ko/docs/stdlib/security/ecc) |
 | `TLS_AES_256_GCM_SHA384` | [`sha384`](/ko/docs/stdlib/hash) | [`hkdf_sha384`](/ko/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/ko/docs/stdlib/security/aead) | [`x25519`](/ko/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/ko/docs/stdlib/hash) | [`hkdf_sha256`](/ko/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/ko/docs/stdlib/security/aead) | [`x25519`](/ko/docs/stdlib/security/ecc) |
-| `X25519MLKEM768` (PQ 하이브리드) | — | — | — | [`x25519`](/ko/docs/stdlib/security/ecc) + [`ml_kem` (768)](/ko/docs/stdlib/security/pq) |
+
+*(NIST P-256 ECDHE 역시 `NamedGroup.Secp256r1`을 통해 협상됩니다. 양자 내성 하이브리드 `X25519MLKEM768`은 Ring 5 [`ml_kem`](/ko/docs/stdlib/security/pq) + `x25519` + `hkdf_sha256`을 사용하여 수동으로 구성할 수 있으며, 아직 `core.net.tls13` 협상에는 연결되어 있지 않습니다.)*
 
 ## 위협 모델 및 경계 {#threat-model-and-boundaries}
 
@@ -236,7 +237,7 @@ QUIC이 협상하는 모든 TLS 1.3 암호 스위트는 Ring 1.5 프리미티브
 | AES-128 / AES-256 (블록 암호) | Both tiers | 인터프리터와 AOT에서 FIPS 197 C.1 / C.3 벡터에 대해 검증된 순수 Verum 참조 구현. |
 | AES-GCM | Interpreter | 12바이트 논스 경로가 인터프리터에서 검증됨. 네이티브 AOT는 현재 패킹된 바이트 배열 필드 로어링 제한에 걸립니다. |
 | ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Interpreter | 인터프리터에서 검증된 순수 Verum RFC 8439 구현. 네이티브 AOT는 패킹 배열 로어링 제한을 공유합니다. |
-| Ed25519 / P-256 / X25519 / ECVRF | Pure Verum | `core/security/ecc/`의 순수 Verum 곡선 구현; X25519는 인터프리터에서 RFC 7748 벡터를 재현합니다. |
+| Ed25519 / P-256 / ECVRF / X25519 | Pure Verum + X25519 intrinsic | Ed25519, P-256 및 ECVRF는 `core/security/ecc/`의 순수 Verum 구현이며, X25519는 스칼라 곱셈을 `@intrinsic("verum.x25519.scalar_mult")`에 위임하고 인터프리터에서 RFC 7748 벡터를 재현합니다. |
 | BLS12-381 | Pure Verum | 순수 Verum CIOS 몽고메리 산술, 타워 `F_{p^2} → F_{p^6} → F_{p^12}`, 최적 Ate 페어링, RFC 9380 SSWU hash-to-curve, 집계 및 Shamir 임계값 결합 (`core/security/ecc/bls12_381.vr`). |
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Partial | 검증(`core/security/sig/rsa.vr`)은 부분 이중 계층 커버리지를 보유하며, OAEP 암호화는 `core/security/encrypt/rsa_oaep.vr`에 있습니다. |
 | ML-KEM / ML-DSA / SLH-DSA | Pure Verum | `core/security/pq/` 아래의 FIPS 203, FIPS 204, FIPS 205 순수 Verum 구현. |

@@ -3,10 +3,10 @@ sidebar_position: 9
 title: random — криптостойкая (secure) и детерминированная (deterministic) случайность
 description: "Криптографически стойкая системная энтропия (core.random.secure), отделённая по пути монтирования от воспроизводимых функциональных и императивных ГПСЧ и распределений вероятностей (core.random.deterministic)."
 status: partial
-status_detail: "Наборы тестов детерминированных ГПСЧ и распределений имеют частичное покрытие в интерпретаторе в core-tests/math/random и наборах random; паритет системного CSPRNG между платформами продолжает отслеживаться."
+status_detail: "Набор core-tests/math/random обеспечивает покрытие в интерпретаторе для конструирования RandomKey, XorShift128 и PCG; распределения, перемешивание и паритет системного CSPRNG между платформами продолжают отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/ru/docs/stdlib/random"
 ---
 
@@ -217,8 +217,8 @@ fn imperative_sampling() {
 
 | Файл | Статус | Примечания |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | Помощники заполнения байтов из системного CSPRNG поверх `@intrinsic("random_u64")`. |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — покрывает `RandomKey`, `XorShift128`, `PCG`, `Rng`, распределения и перемешивание. |
+| `secure.vr` | **unverified** | Помощники заполнения байтов из системного CSPRNG поверх `@intrinsic("random_u64")` (отдельный набор `core-tests/` пока отсутствует). |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — покрывает конструирование `RandomKey`, `XorShift128` и `PCG`; `Rng`, распределения и перемешивание ещё предстоит подключить. |
 
 ## См. также {#see-also}
 

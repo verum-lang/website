@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/theory_interop/bridges é complete no interpretador; coord e coord_ordinal possuem suítes unverified, e core/protocol/congruence_closure aguardam suítes independentes."
 locale: "pt-br"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "989964aa629c4c97"
+canonicalSha256: "8aa25a5a393818ca"
 slug: "/pt-br/docs/stdlib/theory-interop"
 ---
 
@@ -182,13 +182,13 @@ public type AuditResult is {
 };
 ```
 
-Métodos acessores em `AuditResult`: `name(&self) -> Text`,
+Métodos acessores em `AuditResult` (cujos campos são privados ao módulo): `name(&self) -> Text`,
 `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`,
 `status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`,
 `dangling_count(&self) -> Int` e `health(&self) -> Float`.
 
-Teoremas formais provados (`@verify(formal)`, `proof by auto`) em
-`core.theory_interop.core`: `yoneda_fully_faithful`,
+Teoremas formais internos provados (`@verify(formal)`, `proof by auto`,
+privados ao módulo em `core.theory_interop.core`): `yoneda_fully_faithful`,
 `translation_quality_bounded`, `coherent_translations_compose`,
 `meta_audit_succeeds` e `zero_obstruction_exact`.
 
@@ -198,9 +198,9 @@ Teoremas formais provados (`@verify(formal)`, `proof by auto`) em
 
 | Tipo / Função | Assinatura / Campos | Semântica |
 | --- | --- | --- |
-| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | Construtor `JsonRpcRequest.new(id, method, params)`; `id = -1` marca notificações |
-| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | Acessores `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; exatamente um entre `result` ou `error` é preenchido |
-| `JsonRpcError` | `{ code: Int, message: Text }` | Implementa `Display`, `Debug`, `PartialEq`, `Eq` |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` *(campos privados)* | Construtor `JsonRpcRequest.new(id, method, params)`; `id = -1` marca notificações |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` *(campos privados)* | Acessores `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; exatamente um entre `result` ou `error` é preenchido |
+| `JsonRpcError` | `{ code: Int, message: Text }` *(campos privados)* | Implementa `Display`, `Debug`, `PartialEq`, `Eq` |
 | `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | Construtor de conveniência que atribui `id = 1` |
 | `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` sse `resp.result` é `Maybe.Some(_)` |
 | `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` sse `resp.error` é `Maybe.Some(_)` |
@@ -217,10 +217,10 @@ string codificada em JSON.
 
 | Registro | Campos | Função de parsing |
 | --- | --- | --- |
-| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — espera `name` e `body` (`claims` e/ou `dependencies`) |
-| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — espera `source`, `target` e `map` opcional |
-| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — espera `theory` |
-| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — espera `pairs` |
+| `LoadParams` | `{ theory: Theory }` *(campo privado)* | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — espera `name` e `body` (`claims` e/ou `dependencies`) |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` *(campos privados)* | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — espera `source`, `target` e `map` opcional |
+| `AuditParams` | `{ theory_name: Text }` *(campo privado)* | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — espera `theory` |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` *(campo privado)* | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — espera `pairs` |
 
 Cada objeto de afirmação em `body.claims` deve conter exatamente quatro campos:
 `id`, `claim_type` (um nome de variante `ClaimType`), `content` e `status` (um
@@ -229,14 +229,15 @@ nome de variante `EpistemicStatus`).
 ### Servidor e catálogo de métodos {#server-and-method-catalogue}
 
 `new_server()` retorna um `TheoryInteropServer` vazio.
-`handle_request(&mut server, req)` (reexportado na raiz do módulo como
-`serve_request`) despacha uma requisição e retorna sua resposta.
+`handle_request(&mut server, req)` (envolvido por `serve_request`, que é
+reexportado na raiz guarda-chuva `core.theory_interop`) despacha uma
+requisição e retorna sua resposta.
 
 | Método | Parâmetros | Resultado JSON bem-sucedido |
 | --- | --- | --- |
 | `theory/list` | Objeto JSON (`{}`) | Arranjo de nomes de teorias registradas na ordem de carregamento |
 | `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
-| `theory/audit` | `theory` | Contagens (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) e `health` (audita um snapshot próprio) |
+| `theory/audit` | `theory` | `theory`, contagens (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) e `health` (audita um snapshot próprio) |
 | `claim/translate` | `source`, `target`, `map` opcional | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
 | `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` ou `{ "coherent": false, "severity": ..., "violation_count": ... }` |
 | `meta/audit` | Objeto JSON (`{}`) | Resultado da auditoria da `T_meta` integrada |
@@ -264,7 +265,7 @@ tradução como entradas unificadas `MoritaBridgePair` auditadas por
 
 | Item | Assinatura / Valor | Semântica |
 | --- | --- | --- |
-| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | Registro de metadados para um par de pontes bidirecional |
+| `MoritaBridgePair` | `{ public forward_framework, public inverse_framework, public verdict: TranslationVerdict, public forward_markers: Int, public inverse_markers: Int }` | Registro de metadados para um par de pontes bidirecional |
 | `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `true` sse `pair.verdict` é `TranslationVerdict.Morita` |
 | `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | Delega para `verdict_admits(pair.verdict)` |
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` sse `pair.forward_markers == pair.inverse_markers` |
@@ -318,7 +319,7 @@ Opera sobre `Articulation` e `Enactment` de `core.action`:
 ### `Ordinal` {#ordinal}
 
 `Ordinal` codifica ordinais enumeráveis da forma `ω · n + k` abaixo de `ε_0`
-usando `{ omega_coefficient: Int, finite_offset: Int }`, ordenados
+usando `{ public omega_coefficient: Int, public finite_offset: Int }`, ordenados
 lexicograficamente. Ambos os componentes devem ser não negativos; os construtores
 preservam entradas `Int` brutas para diagnósticos, enquanto pares negativos
 inválidos não possuem ordem ordinal nem rótulo válido.
@@ -419,15 +420,15 @@ constantes `"symbol|c0,c1,..."` em
 
 | Tipo / Função | Assinatura / Campos | Semântica |
 | --- | --- | --- |
-| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | Nó em um DAG de termos básicos indexado por inteiros (`0..n`) |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` *(campos privados)* | Nó em um DAG de termos básicos indexado por inteiros (`0..n`) |
 | `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | Constrói um termo e armazena `arity` em cache |
 | `term_is_constant` | `fn(t: Term) -> Bool` | `true` sse `t.arity == 0` |
 | `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | Igualdade sintática pré-fechamento em `symbol`, `arity` e `args` |
-| `Equation` | `{ lhs: Int, rhs: Int }` | Igualdade de entrada `lhs ≡ rhs` sobre IDs de termos |
+| `Equation` | `{ lhs: Int, rhs: Int }` *(campos privados)* | Igualdade de entrada `lhs ≡ rhs` sobre IDs de termos |
 | `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | Constrói uma equação |
-| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | Universo completo finito de termos e equações a fechar |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` *(campos privados)* | Universo completo finito de termos e equações a fechar |
 | `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | Constrói um conjunto de equações |
-| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | Classes de equivalência finais e contagem de iterações até a convergência |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` *(campos privados)* | Classes de equivalência finais e contagem de iterações até a convergência |
 | `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | Semeia `UnionFindInt` com `eqs.equations` e itera fusões na tabela de assinaturas até o ponto fixo |
 | `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | ID representante canônico da classe de equivalência de `t_id` |
 | `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `true` sse `t1_id` e `t2_id` compartilham um representante |
@@ -467,7 +468,7 @@ fn main() {
 | `core.vr` | **unverified** | Registro, tradução, despacho de oráculo, coerência de descida e auditoria — sem suíte em `core-tests/` |
 | `protocol.vr` | **unverified** | Seis métodos JSON-RPC e parsers de parâmetros tipados — sem suíte em `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Fechamento de congruência por tabela de assinaturas — sem suíte em `core-tests/` |
-| `coord.vr` | **unverified** | Álgebra ordinal, coordenadas MSFS e vereditos — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) e [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `coord.vr` | **unverified** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) e `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)); as suítes `MsfsCoord` / `MsfsTheoremCoord` ainda não estão roteadas |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) cobre `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` e `registered_morita_pairs()`; `htt_to_owl2` é fiel no fragmento decidível de DL com 31 marcadores inversos parametrizados por testemunha pareados 1-para-1 com `owl2_to_htt` |
 
 ## Veja também {#see-also}

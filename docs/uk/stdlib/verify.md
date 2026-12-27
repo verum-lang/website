@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Регресійне покриття інтерпретатора перевіряє core.verify.level (усі дванадцять варіантів VerificationLevel, канонічний розбір, порядкову проєкцію та предикати можливостей). coherence, kernel_v0 та kernel_soundness залишаються неперевіреними в інвентарі відповідності; attempt, certificate, kernel_self_soundness, codegen_soundness та separation_soundness не пройшли аудит."
 locale: "uk"
 canonicalId: "stdlib/verify"
-canonicalSha256: "f83f4e6fa0d36515"
+canonicalSha256: "33f148d36c5c6608"
 slug: "/uk/docs/stdlib/verify"
 ---
 
@@ -45,6 +45,7 @@ slug: "/uk/docs/stdlib/verify"
 | `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (типово) | Стандартна SMT-верифікація уточнень та контрактів |
 | `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Розширений таймаут, портфельні перегони, завершуваність та інваріанти |
 | `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Перехресно перевірені зобов’язання + повторно перевірені ядром сертифікати доведень |
+| `@verify(coherent_static)` / `@verify(coherent_runtime)` / `@verify(coherent)` | `CoherentStatic` / `CoherentRuntime` / `Coherent` | `proof` | Операційна узгодженість AC/OC (α-cert ⟺ ε-cert символьна/часу виконання/двонапрямна) |
 | `@verify(synthesize)` | `Synthesize` | `proof` | Синтез свідчень (модально ортогональна верхня межа) |
 
 :::note{title="Поверхня політик і засвідчення, а не розв'язувач часу виконання"}
@@ -390,8 +391,8 @@ public type LemmaStatus is
 
 | Модуль / реекспорт | Символи |
 |---|---|
-| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
-| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm`, `CoreType`, `core_term_head`, `CORE_TERM_VARIANT_COUNT` (`31`), `CORE_TYPE_VARIANT_COUNT` (`8`) *(поля записів/варіантів приватні)* |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` *(поля записів/варіантів приватні)* |
 | `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
 | `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
 | `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
@@ -399,27 +400,35 @@ public type LemmaStatus is
 ### Початкова модель CoC (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
 
 `core.verify.kernel_v0` визначає мінімальну 5-конструкторну мову термів
-числення конструкцій де Брейна та 10-правильну модель виведення:
+числення конструкцій де Брейна та 10-правильну модель виведення. Зауважте, що
+парасолькові файли `mod.vr` у `kernel_v0`, `kernel_v0/lemmas`,
+`kernel_self_soundness`, `codegen_soundness` і `separation_soundness` не
+реекспортують свої підмодулі публічно; монтуйте листові підмодулі напряму
+(наприклад, `core.verify.kernel_v0.soundness.soundness_roster`). Усі поля
+записів і варіантів у `kernel_v0` наразі приватні для модуля (використовуйте
+надані конструктори та методи доступу):
 
-- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`,
-  `Lam { domain, body }`, `App { function, argument }`, із конструкторами
-  `variable`, `universe`, `type_universe`, `product`, `abstraction`,
-  `application`, а також `same_term`, `substitute`, `is_strictly_positive` і
-  `occurs_in`.
-- **`Context` і `Judgment`**: стек типів де Брейна (`empty`, `depth`,
-  `extend_context`) та судження типізації `Judgment { context, term, expected }`.
+- **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
+  `Lam`, `App`, із конструкторами `variable`, `universe`, `type_universe`,
+  `product`, `abstraction`, `application`, а також `same_term`, `substitute`,
+  `is_strictly_positive` і `occurs_in`.
+- **`Context` і `Judgment`** (`core.verify.kernel_v0.{context, judgment}`):
+  стек типів де Брейна (`empty`, `depth`, `extend_context`, `lookup`,
+  `lookup_shifted`), `ForwardAxiomWitness` і судження типізації `Judgment`.
 - **`Derivation` і `DefinitionalEquality`**: 10-варіантний `Derivation` (`Var`,
   `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`,
-  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`),
+  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`,
+  із конструкторами `reflexivity`, `beta_step`, `eta_step`, `then_step`),
   `term_of`, `type_of` і конструктори правил у `core.verify.kernel_v0.rules.*`.
-- **Реєстр аудиту (`soundness_roster()`)**: повертає 10 записів
-  `RuleSoundnessRecord` зі статусом `LemmaStatus.{Proved, Admitted, DischargedByFramework}` —
-  4 правила (`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`) позначені як `Proved`, а 6 правил
+- **Реєстр аудиту (`core.verify.kernel_v0.soundness.soundness_roster()`)**:
+  повертає 10 записів `RuleSoundnessRecord` зі статусом
+  `LemmaStatus.{Proved, Admitted, DischargedByFramework}` — 4 правила
+  (`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`) позначені як `Proved`, а 6 правил
   (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`) вказують
-  на п'ять оголошень лем `@framework` у `core.verify.kernel_v0.lemmas`
-  (`subst_preserves_typing`, `cartesian_closure_for_pi`,
-  `church_rosser_confluence`, `function_extensionality`,
-  `cumulative_universe_inclusion`).
+  на п'ять оголошень лем `@framework` у листових файлах під
+  `core.verify.kernel_v0.lemmas.*` (`subst_preserves_typing`,
+  `cartesian_closure_for_pi`, `church_rosser_confluence`,
+  `function_extensionality`, `cumulative_universe_inclusion`).
 
 :::warning{title="Початкова модель проти продуктивного нативного ядра"}
 `core.verify.kernel_v0` є початковою моделлю на боці Verum і **відрізняється від

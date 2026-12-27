@@ -6,7 +6,7 @@ status: partial
 status_detail: "在解释器下，伞状模块、负载均衡器、限流器与上游连接池套件为 regression-only；熔断器、健康检查与重试套件具有部分覆盖，尚待实时时钟与上游传输测试夹具。"
 locale: "zh"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/zh/docs/stdlib/proxy"
 ---
 
@@ -116,8 +116,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -151,7 +151,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold（已存储；HalfOpen 当前在 1 次探测成功后即闭合）
 );
 ```
 
@@ -281,7 +281,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -313,7 +312,7 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | 单所有者 `&mut self`（无原子操作） | 整数算术 + 调用方提供的 `Instant` |
 | `KeyedRateLimiter.try_admit` | 单所有者 `&mut self`（共享时包装在 `Shared<Mutex<...>>` 中） | 平均 O(1) 的 `LruCache.get_mut` 访问 + 容量溢出时的 O(1) LRU 逐出 |
 | `RateLimitLayer`（`weft.backpressure`） | 无锁原子 CAS 循环（`AcqRel` / `Acquire`） | 亚令牌级原子补充 + CAS 扣减 |
-| `CircuitBreakerLayer` | 共享原子操作（`Acquire` / `Release` / `AcqRel`） | `Closed` 状态下仅一次原子状态读取 |
+| `CircuitBreakerLayer` | 共享原子操作（`Acquire` / `Release` / `AcqRel`） | `Closed` 状态下读取 `SystemTime.now()` + 一次原子状态读取 |
 | `RetryBudget.try_consume` | 共享 `AtomicInt`（`AcqRel` fetch-sub，下溢时恢复） | 每次重试尝试一次原子 RMW |
 | `UpstreamPool.acquire`（命中） | `Mutex<IdlePool>` + 栈弹出 | 加锁/解锁 + 单调存活时间检查 |
 | `UpstreamPool.acquire`（未命中） | 拨号在互斥锁外执行 | 受限于操作系统 TCP 连接耗时 |

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Pierścień 5 (domena). Implementacje NIST FIPS 203 ML-KEM, FIPS 204 ML-DSA oraz FIPS 205 SLH-DSA w czystym języku Verum; zestawy zgodności w core-tests/security/pq/* pozostają niezweryfikowane w inwentarzu zgodności."
 locale: "pl"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "2a9630f19e0db42a"
+canonicalSha256: "caa3fbf6e7d5ec1f"
 slug: "/pl/docs/stdlib/security/pq"
 ---
 
@@ -80,9 +80,12 @@ Verum dostarcza wszystkie trzy standardy PQ sfinalizowane przez NIST w sierpniu 
 
 ## Kiedy potrzebujesz kryptografii PQ? {#when-do-i-need-pq-crypto}
 
-Już teraz dla produkcyjnego TLS 1.3 i QUIC: używaj **hybrydowego**
-`X25519MLKEM768` do wymiany kluczy, który `core.net.tls` obsługuje
-bezpośrednio obok klasycznego ECDHE.
+Już teraz dla protokołów wymagających ochrony przed atakiem „zbieraj teraz, odszyfruj później”:
+złóż **hybrydową** wymianę kluczy `X25519 + ML-KEM-768`, używając
+`core.security.ecc.x25519`, `core.security.pq.ml_kem` oraz
+`core.security.kdf.hkdf` (uwaga: `core.net.tls` / `core.net.tls13`
+obecnie negocjuje klasyczne `X25519` i `Secp256r1` i nie podpina jeszcze
+`X25519MLKEM768` do uzgodnień TLS 1.3).
 
 Tryb hybrydowy oznacza: jednoczesne uruchomienie X25519 ORAZ ML-KEM-768 i połączenie
 obu wspólnych sekretów poprzez HKDF. Rozwiązanie pozostaje bezpieczne tak długo, jak długo
@@ -168,20 +171,23 @@ mount core.security.pq.ml_kem.{
 };
 
 public type MlKemKeyPair is {
-    variant: MlKemVariant,
-    public_key: List<Byte>,    // length = variant.public_key_len()
-    secret_key: List<Byte>,    // length = variant.secret_key_len()
+    public variant: MlKemVariant,
+    public public_key: List<Byte>,    // length = variant.public_key_len()
+    public secret_key: List<Byte>,    // length = variant.secret_key_len()
 };
 
 public type MlKemEncapsulation is {
-    variant: MlKemVariant,
-    ciphertext: List<Byte>,    // length = variant.ciphertext_len()
-    shared_secret: List<Byte>, // length = 32 zawsze
+    public variant: MlKemVariant,
+    public ciphertext: List<Byte>,    // length = variant.ciphertext_len()
+    public shared_secret: List<Byte>, // length = 32 zawsze
 };
 
 public fn ml_kem_keygen(variant: MlKemVariant) -> Result<MlKemKeyPair, PqError>;
 public fn ml_kem_encapsulate(variant: MlKemVariant, public_key: &[Byte]) -> Result<MlKemEncapsulation, PqError>;
 public fn ml_kem_decapsulate(variant: MlKemVariant, secret_key: &[Byte], ciphertext: &[Byte]) -> Result<List<Byte>, PqError>;
+// Deterministyczne wewnętrzne punkty wejścia FIPS 203 (do testów znanych odpowiedzi):
+public fn ml_kem_keygen_internal(variant: MlKemVariant, d: &[Byte; 32], z: &[Byte; 32]) -> Result<MlKemKeyPair, PqError>;
+public fn ml_kem_encapsulate_internal(variant: MlKemVariant, public_key: &[Byte], m: &[Byte; 32]) -> Result<MlKemEncapsulation, PqError>;
 ```
 
 Metody pomocnicze na wariancie:
@@ -199,8 +205,8 @@ implement MlKemVariant {
 
 ```verum
 public type PqError is
-    | InvalidKeyLength { expected: Int, actual: Int }
-    | InvalidCiphertextLength { expected: Int, actual: Int }
+    | InvalidKeyLength { public expected: Int, public actual: Int }
+    | InvalidCiphertextLength { public expected: Int, public actual: Int }
     | RngFailed
     | BackendUnavailable
     | DecapsulationFailure;     // rzadkie — tylko dla zniekształconych danych wejściowych
@@ -217,10 +223,10 @@ obserwowalnego błędu. Chroni to przed wyroczniami wybranego szyfrogramu (chose
 
 ```verum
 mount core.security.pq.ml_kem.{
-    MlKemVariant, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
+    MlKemVariant, PqError, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
 };
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlKemVariant.MlKem768;
 
     // 1. Alicja generuje parę kluczy.
@@ -266,15 +272,17 @@ let pq_enc  = ml_kem_encapsulate(MlKemVariant.MlKem768, &pq_kp.public_key)?;
 
 // Połączenie: „hybrydowy" wspólny sekret to ecdh_ss || pq_ss, następnie przetworzony przez HKDF.
 let mut combined: List<Byte> = List.with_capacity(64);
-for b in ecdh_ss.as_slice() { combined.push(*b); }
+for b in &ecdh_ss[..] { combined.push(*b); }
 for b in pq_enc.shared_secret.as_slice() { combined.push(*b); }
 
 let mut session_key: List<Byte> = List.with_capacity(32);
 hkdf_sha256(b"x25519mlkem768", combined.as_slice(), b"session", 32, &mut session_key)?;
 ```
 
-`core.net.tls` realizuje dokładnie ten wzorzec automatycznie, gdy
-negocjowany jest `X25519MLKEM768`.
+Aplikacje wymagające hybrydowego postkwantowego uzgadniania kluczy mogą
+podłączyć tę kompozycję bezpośrednio na bazie `X25519`, `ml_kem` oraz
+`hkdf_sha256` (wbudowane uzgodnienia TLS 1.3 w `core.net.tls` obecnie
+negocjują `X25519` oraz `Secp256r1`).
 
 ---
 
@@ -322,14 +330,14 @@ mount core.security.pq.ml_dsa.{
 };
 
 public type MlDsaKeyPair is {
-    variant: MlDsaVariant,
-    public_key: List<Byte>,
-    secret_key: List<Byte>,
+    public variant: MlDsaVariant,
+    public public_key: List<Byte>,
+    public secret_key: List<Byte>,
 };
 
 public type MlDsaSignature is {
-    variant: MlDsaVariant,
-    bytes: List<Byte>,
+    public variant: MlDsaVariant,
+    public bytes: List<Byte>,
 };
 
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
@@ -338,21 +346,21 @@ public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byt
 public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_sign_with_context(
-    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], ctx: &[Byte],
 ) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
 public fn ml_dsa_verify_with_context(
     variant: MlDsaVariant, public_key: &[Byte],
-    message: &[Byte], context: &[Byte], signature: &[Byte],
+    message: &[Byte], ctx: &[Byte], signature: &[Byte],
 ) -> Result<Bool, PqError>;
 ```
 
 Zauważ, że `ml_dsa_verify` zwraca `Result<Bool, PqError>`:
 
 - `Result.Ok(true)` — podpis poprawny.
-- `Result.Ok(false)` — podpis jednoznacznie niepoprawny.
-- `Result.Err(…)` — zniekształcone dane wejściowe (niewłaściwa długość klucza/podpisu).
+- `Result.Ok(false)` — podpis niepoprawny (w tym niewłaściwa długość podpisu lub kontekst dłuższy niż 255 bajtów).
+- `Result.Err(PqError.InvalidKeyLength { ... })` — niewłaściwa długość klucza publicznego.
 
 ### Szybki przykład {#quick-example}
 
@@ -464,12 +472,14 @@ assert(ok);
 
 ### Podpisywanie z losowym zabezpieczeniem (domyślnie) {#hedged-signing-default}
 
-`slh_dsa_sign` stosuje tryb hedged: losowość dla każdego podpisu jest pobierana z
-generatora CSPRNG środowiska uruchomieniowego i łączona operacją XOR z deterministyczną wartością nonce wyprowadzoną
-z klucza tajnego oraz wiadomości (ściśle według FIPS 205 §10.2). Jeśli
-generator CSPRNG zawiedzie, funkcja przełącza się na podpisywanie deterministyczne —
-podpis pozostaje poprawny, a jedyną stratą jest odporność na wstrzykiwanie
-błędów.
+`slh_dsa_sign` działa w trybie hedged zgodnie z FIPS 205 Alg. 19/22: świeża `n`-bajtowa
+losowość (`opt_rand`) jest pobierana z `core.random.secure.secure_random_bytes(n)`
+i przekazywana bezpośrednio do `PRF_msg(SK.prf, opt_rand, M')`. Jeśli CSPRNG
+zwróci mniej niż `n` bajtów, funkcja przełącza się na `PK.seed` (tryb
+deterministyczny) — podpis pozostaje poprawny, a jedyną stratą jest odporność na
+wstrzykiwanie błędów. Eksportowane są również punkty wejścia dla podpisywania
+deterministycznego (`slh_dsa_sign_deterministic`) oraz z kontekstem
+(`slh_dsa_sign_with_context` / `slh_dsa_verify_with_context`).
 
 ### Kiedy wybrać który wariant {#when-to-choose-which-variant}
 
@@ -512,8 +522,8 @@ informacji.
 
 ### Kanały boczne {#side-channels}
 
-- Oba schematy są zaimplementowane w środowisku uruchomieniowym z zachowaniem dyscypliny
-  czasu stałego. Operacje kratowe nie wykonują skoków warunkowych zależnych od tajnych bitów.
+- Wszystkie trzy schematy są zaimplementowane w czystym Verum z zachowaniem dyscypliny
+  czasu stałego; operacje kratowe i operacje na drzewach skrótów unikają skoków warunkowych zależnych od tajnych bitów.
 - Mnożenie wielomianów (gorąca ścieżka) wykorzystuje przekształcenia
   liczbowo-teoretyczne (NTT), które z natury działają w czasie stałym.
 - Zero tablic indeksowanych tajnymi bitami.
@@ -526,8 +536,9 @@ Cloudflare, …) zakłada wdrażanie **hybryd** w przewidywalnej przyszłości.
 Nawet jeśli odkryte zostanie złamanie ML-KEM, klasyczna noga X25519
 utrzyma bezpieczeństwo uzgodnienia kluczy.
 
-`core.net.tls` domyślnie negocjuje tryb hybrydowy. Nie wyłączaj go,
-chyba że masz pewność, iż nie jest Ci potrzebny.
+Złóż `X25519` + `ml_kem` + `hkdf_sha256`, zawsze gdy protokół wymaga
+hybrydowej wymiany kluczy (`core.net.tls` obecnie negocjuje klasyczne
+`X25519` oraz `Secp256r1`).
 
 ### Powtórzenie podpisu (replay) {#signature-replay}
 
@@ -575,8 +586,7 @@ zgodności).
   z ML-KEM dla hybrydowej wymiany kluczy PQ KEX.
 - [`core.security.kdf.hkdf`](/pl/docs/stdlib/security/kdf) — łącz
   hybrydowe wspólne sekrety za pomocą HKDF.
-- [`core.net.tls`](/pl/docs/stdlib/net/tls/) — domyślnie negocjuje
-  `X25519MLKEM768`.
+- [`core.net.tls`](/pl/docs/stdlib/net/tls/) — transport TLS 1.3 (obecnie negocjuje `X25519` oraz `Secp256r1`).
 
 ## Bibliografia {#references}
 

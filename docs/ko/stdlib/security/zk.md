@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). 순수 Verum Halo2 + KZG10 및 STARK + FRI 엔진입니다. core-tests/security/zk/* 하위 적합성 스위트는 적합성 인벤토리에서 unverified 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/ko/docs/stdlib/security/zk"
 ---
 
@@ -105,7 +105,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — SIMD-friendly, M31 family
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — NTT-friendly, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### API 표면 {#api-surface}
@@ -136,7 +136,7 @@ fn relation() -> Result<Air, AirError> {
 * `fast()` — 100비트 건전성, 빠른 증명기. 테스트넷, 개발 환경, 저위험 증명에 적합합니다.
 * `production()` — 128비트 건전성, 더 느린 증명기, 더 큰 증명 크기.
 
-또는 `(blowup_factor, num_queries, grinding_factor)`를 직접 지정할 수 있습니다.
+또는 레코드 리터럴을 직접 생성할 수 있습니다(`ProofParams { blowup_factor, num_queries, grinding_factor }`; 세 필드 모두 `public`입니다).
 
 ### 증명 생성 및 검증 {#proof-generation-and-verification}
 

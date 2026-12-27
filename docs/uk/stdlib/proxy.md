@@ -6,7 +6,7 @@ status: partial
 status_detail: "Набори umbrella, load-balancer, rate-limiter і upstream-pool мають статус regression-only під інтерпретатором; набори circuit-breaker, health-check і retry мають часткове покриття в очікуванні фікстур живого годинника та upstream-транспорту."
 locale: "uk"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/uk/docs/stdlib/proxy"
 ---
 
@@ -116,8 +116,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -151,7 +151,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (зберігається; HalfOpen наразі замикається після 1 успішної проби)
 );
 ```
 
@@ -281,7 +281,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -313,7 +312,7 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Один власник `&mut self` (без атомарних операцій) | Цілочисельна арифметика + наданий викликачем `Instant` |
 | `KeyedRateLimiter.try_admit` | Один власник `&mut self` (для спільного доступу обгорніть у `Shared<Mutex<...>>`) | Звернення `LruCache.get_mut` за O(1) у середньому + витіснення LRU за O(1) при переповненні ємності |
 | `RateLimitLayer` (`weft.backpressure`) | Неблокувальний атомарний цикл CAS (`AcqRel` / `Acquire`) | Атомарне поповнення підтокенів + зняття через CAS |
-| `CircuitBreakerLayer` | Спільні атомарні змінні (`Acquire` / `Release` / `AcqRel`) | Одне атомарне завантаження стану, коли `Closed` |
+| `CircuitBreakerLayer` | Спільні атомарні змінні (`Acquire` / `Release` / `AcqRel`) | Зчитування `SystemTime.now()` + атомарне завантаження стану, коли `Closed` |
 | `RetryBudget.try_consume` | Спільний `AtomicInt` (`AcqRel` fetch-sub, відновлення при вичерпанні) | Одна атомарна операція RMW на повторну спробу |
 | `UpstreamPool.acquire` (влучання) | `Mutex<IdlePool>` + зняття зі стека | Захоплення/звільнення блокування + перевірка монотонного віку |
 | `UpstreamPool.acquire` (промах) | Встановлення з'єднання виконується поза м'ютексом | Обмежується TCP connect ОС |

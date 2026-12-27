@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id ve spiffe.svid Halka 5 (domain) içinde yer alır; spiffe.workload_api Halka 5.5 (integration-client) içindedir. core-tests/security/spiffe/id envanterde doğrulanmamış (unverified) durumdadır ve Workload API çağrıları çalışan bir SPIRE aracı soketi gerektirir."
 locale: "tr"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "c6e8af12a328b302"
+canonicalSha256: "05014d06db019b4b"
 slug: "/tr/docs/stdlib/security/spiffe"
 ---
 
@@ -155,18 +155,15 @@ implement SpiffeId {
 Güven alanı:
 
 - 1–255 bayt.
-- Yalnızca `a-z`, `0-9`, `-`, `.`, `_`.
-- Büyük/küçük harfe duyarsızdır ancak kanonik olarak küçük harftir.
-- Başta / sonda nokta bulunamaz; art arda iki nokta olamaz.
+- Yalnızca küçük harf `a-z`, `0-9`, `-`, `.`, `_` (büyük harfler `InvalidCharacters` ile reddedilir; yalnızca `spiffe://` şema ön eki büyük/küçük harfe duyarsız olarak eşleştirilir).
 
 Yol:
 
 - `/` ile başlar (veya yalnızca güven alanı içeren ID'ler için boştur).
-- Her parça URL güvenlidir: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`,
-  alt ayırıcılar (`sub-delims`), `:`, `@`, `%`.
-- Toplam uzunluk ≤ 2048 bayt.
+- `validate_path` tarafından izin verilen karakterler: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`, `/`, `:`, `@`, `%` (RFC 3986 `sub-delims` karakterleri kabul edilmez).
+- Toplam URI uzunluğu ≤ 2048 bayt.
 
-Geçersiz girdi türlendirilmiş bir hata döndürür:
+Geçersiz girdi türlendirilmiş bir hata döndürür (`SpiffeId.parse` yanlış şemayı `MissingScheme` olarak bildirir; `InvalidScheme` enum içinde ayrılmıştır):
 
 ```verum
 public type SpiffeIdError is
@@ -302,6 +299,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -328,19 +333,23 @@ istemci sertifikalarını sıyırdığı, tarayıcı istemcisinin kullanıldığ
 durumlarda **hizmetten hizmete kimlik doğrulama için HTTP `Authorization: Bearer ...`**.
 JWT, `sub` talebinde SPIFFE ID'sini taşır.
 
-### Demet kümeleri {#bundle-sets}
+### Demet kümeleri ve yanıtlar {#bundle-sets}
 
-`X509BundleSet` ve `JwtBundleSet` her güven alanı için bir demet tutar —
-iş yüklerinin genellikle hem kendi güven alanlarından hem de birlikte
-çalıştıkları federe alanlardan gelen eşleri doğrulaması gerekir.
+`X509BundleSet` ve `JwtBundleSet` her güven alanı için bir demet tutar
+(`empty()`, `insert(bundle)`, `get(trust_domain)`, `all()`) — iş yüklerinin
+genellikle hem kendi güven alanlarından hem de birlikte çalıştıkları federe
+alanlardan gelen eşleri doğrulaması gerekir. İş Yükü API'si yığınları
+`X509SvidResponse` (`public svids`, `public bundles`, `new(...)`),
+`JwtSvidResponse` (`public svids`, `new(...)`) ve `JwtBundlesResponse`
+(`public bundles`, `new(...)`) içinde sarmalar.
 
 ---
 
 ## İş Yükü API istemcisi — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
 SPIRE iş yükü API'si yerel bir aracı olarak çalışır ve bir Unix etki alanı
-soketini dinler (varsayılan `unix:/tmp/spire-agent/public/api.sock` veya
-`unix:/run/spire/sockets/agent.sock`). Süreçler bağlanır ve otomatik olarak
+soketini dinler (varsayılan `unix:///tmp/spire-agent/public/api.sock` veya
+`unix:///run/spire/sockets/agent.sock`). Süreçler bağlanır ve otomatik olarak
 döndürülen SVID'leri ve demetleri alır.
 
 ### Soket keşfi {#socket-discovery}
@@ -354,11 +363,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-Soket yolunu SPIFFE belirtimine göre çözümler:
+Soket yolunu çözümler:
 
-1. `SPIFFE_ENDPOINT_SOCKET` ortam değişkeni (en yüksek öncelik).
-2. Varsayılan işletim sistemi yolu (`/tmp/spire-agent/public/api.sock`).
-3. İkisi de yoksa hata.
+1. `SPIFFE_ENDPOINT_SOCKET` ortam değişkeni (baştaki `"unix://"` ön ekini kaldırır; `""` veya `"unix://"` olarak ayarlanmışsa `NoEndpointConfigured` döndürür).
+2. Aksi halde `DEFAULT_SOCKET` (`"/tmp/spire-agent/public/api.sock"`) yoluna geri döner.
 
 ### İstemci {#client}
 
@@ -423,10 +431,10 @@ ya `.poll_next(cx)` ya da `for await item in stream { ... }` kullanın.
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET ayarlanmamış/boş + varsayılan yok
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET "" / "unix://" olarak ayarlı veya connect_to("")
     | ConnectFailed(UnixError)          // soket bağlantısı başarısız
     | HandshakeFailed(Text)             // gRPC el sıkışma / TLS hatası
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // döndürülen SVID içinde hatalı SPIFFE ID
     | NoIdentityAvailable               // aracının bu iş yükü için SVID'i yok
@@ -437,9 +445,9 @@ public type WorkloadApiError is
 ### Hızlı örnek — bir SVID'i tek seferde alma {#quick-example-fetch-an-svid-once}
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect(), SPIFFE_ENDPOINT_SOCKET ortam değişkenini otomatik olarak
     // çözümler veya varsayılan yola geri döner.
     let client = WorkloadApiClient.connect().await?;
@@ -457,6 +465,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

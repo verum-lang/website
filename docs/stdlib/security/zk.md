@@ -137,7 +137,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — SIMD-friendly, M31 family
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — NTT-friendly, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### API surface
@@ -175,7 +175,7 @@ size trade-off:
   dev environments, low-stakes proofs.
 * `production()` — 128-bit soundness, slower prover, larger proofs.
 
-Or supply explicit `(blowup_factor, num_queries, grinding_factor)`.
+Or construct a record literal directly (`ProofParams { blowup_factor, num_queries, grinding_factor }`; all three fields are `public`).
 
 ### Proof generation and verification
 

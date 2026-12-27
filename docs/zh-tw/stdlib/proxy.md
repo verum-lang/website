@@ -6,7 +6,7 @@ status: partial
 status_detail: "傘狀模組、負載平衡器、限流器與上游連線池套件在直譯器下屬於 regression-only；斷路器、健康檢查與重試套件則具部分覆蓋測試，尚待即時時鐘與上游傳輸測試夾具。"
 locale: "zh-tw"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/zh-tw/docs/stdlib/proxy"
 ---
 
@@ -116,8 +116,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -151,7 +151,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold（已儲存；HalfOpen 目前在 1 次探測成功後即關閉）
 );
 ```
 
@@ -281,7 +281,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -313,7 +312,7 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | 單一擁有者 `&mut self`（無不可分割操作） | 整數算術 + 呼叫端提供的 `Instant` |
 | `KeyedRateLimiter.try_admit` | 單一擁有者 `&mut self`（共用時請以 `Shared<Mutex<...>>` 包裝） | O(1) 平均 `LruCache.get_mut` 觸碰 + 容量溢位時 O(1) LRU 逐出 |
 | `RateLimitLayer`（`weft.backpressure`） | 無鎖不可分割 CAS 迴圈（`AcqRel` / `Acquire`） | 次權杖不可分割補充 + CAS 提取 |
-| `CircuitBreakerLayer` | 共用不可分割變數（`Acquire` / `Release` / `AcqRel`） | `Closed` 狀態下一次不可分割狀態載入 |
+| `CircuitBreakerLayer` | 共用不可分割變數（`Acquire` / `Release` / `AcqRel`） | `Closed` 狀態下讀取 `SystemTime.now()` 加上不可分割狀態載入 |
 | `RetryBudget.try_consume` | 共用 `AtomicInt`（`AcqRel` fetch-sub，下溢時還原） | 每次重試嘗試一次不可分割 RMW |
 | `UpstreamPool.acquire`（命中） | `Mutex<IdlePool>` + 堆疊彈出 | 鎖取得／釋放 + 單調存活期檢查 |
 | `UpstreamPool.acquire`（未命中） | 撥號在互斥鎖之外執行 | 受限於作業系統 TCP 連線 |

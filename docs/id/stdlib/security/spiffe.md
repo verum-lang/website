@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id dan spiffe.svid berada di Cincin 5 (domain); spiffe.workload_api berada di Cincin 5.5 (integration-client). core-tests/security/spiffe/id masih belum terverifikasi dalam inventaris, dan pemanggilan Workload API memerlukan soket agen SPIRE yang aktif."
 locale: "id"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "c6e8af12a328b302"
+canonicalSha256: "05014d06db019b4b"
 slug: "/id/docs/stdlib/security/spiffe"
 ---
 
@@ -153,18 +153,15 @@ implement SpiffeId {
 Trust domain:
 
 - 1–255 byte.
-- Hanya `a-z`, `0-9`, `-`, `.`, `_`.
-- Tidak peka huruf besar/kecil tetapi secara kanonik huruf kecil.
-- Tidak boleh ada titik di awal/akhir; tidak boleh ada dua titik berurutan.
+- Hanya huruf kecil `a-z`, `0-9`, `-`, `.`, `_` (huruf besar ditolak dengan `InvalidCharacters`; hanya prefiks skema `spiffe://` yang dicocokkan tanpa peka huruf besar/kecil).
 
 Jalur (path):
 
 - Dimulai dengan `/` (atau kosong untuk ID khusus trust-domain).
-- Setiap segmen aman untuk URL: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`,
-  sub-delim, `:`, `@`, `%`.
-- Panjang total ≤ 2048 byte.
+- Karakter yang diizinkan oleh `validate_path`: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`, `/`, `:`, `@`, `%` (sub-delim RFC 3986 tidak diterima).
+- Panjang total URI ≤ 2048 byte.
 
-Masukan yang tidak valid mengembalikan galat bertipe:
+Masukan yang tidak valid mengembalikan galat bertipe (`SpiffeId.parse` melaporkan skema yang salah sebagai `MissingScheme`; `InvalidScheme` dicadangkan di dalam enum):
 
 ```verum
 public type SpiffeIdError is
@@ -300,6 +297,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -325,19 +330,23 @@ Kasus penggunaan — **HTTP `Authorization: Bearer ...` untuk autentikasi
 antar-layanan** ketika mTLS tidak praktis (proksi menghapus sertifikat klien,
 klien peramban, dll.). JWT membawa SPIFFE ID di dalam klaim `sub`-nya.
 
-### Himpunan bundle {#bundle-sets}
+### Himpunan bundle dan respons {#bundle-sets}
 
 `X509BundleSet` dan `JwtBundleSet` menyimpan satu bundle per trust domain
-— beban kerja umumnya perlu memverifikasi mitra dari trust domain-nya sendiri
-DAN domain berfederasi mana pun yang berinteroperasi dengannya.
+(`empty()`, `insert(bundle)`, `get(trust_domain)`, `all()`) — beban kerja
+umumnya perlu memverifikasi mitra dari trust domain-nya sendiri DAN
+domain berfederasi mana pun yang berinteroperasi dengannya. Workload API
+membungkus batch dalam `X509SvidResponse` (`public svids`, `public bundles`, `new(...)`),
+`JwtSvidResponse` (`public svids`, `new(...)`), dan `JwtBundlesResponse`
+(`public bundles`, `new(...)`).
 
 ---
 
 ## Klien Workload API — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
 SPIRE Workload API berjalan sebagai agen lokal yang mendengarkan pada soket
-domain Unix (bawaan `unix:/tmp/spire-agent/public/api.sock` atau
-`unix:/run/spire/sockets/agent.sock`). Proses terhubung dan menerima
+domain Unix (bawaan `unix:///tmp/spire-agent/public/api.sock` atau
+`unix:///run/spire/sockets/agent.sock`). Proses terhubung dan menerima
 SVID + bundle, yang dirotasi secara otomatis.
 
 ### Penemuan soket {#socket-discovery}
@@ -351,11 +360,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-Menentukan jalur soket sesuai spesifikasi SPIFFE:
+Menentukan jalur soket:
 
-1. Variabel lingkungan `SPIFFE_ENDPOINT_SOCKET` (prioritas tertinggi).
-2. Jalur OS bawaan (`/tmp/spire-agent/public/api.sock`).
-3. Galat jika keduanya tidak tersedia.
+1. Variabel lingkungan `SPIFFE_ENDPOINT_SOCKET` (menghapus prefiks awal `"unix://"`; mengembalikan `NoEndpointConfigured` jika disetel ke `""` atau `"unix://"`).
+2. Jika tidak, mundur ke `DEFAULT_SOCKET` (`"/tmp/spire-agent/public/api.sock"`).
 
 ### Klien {#client}
 
@@ -420,10 +428,10 @@ implement WorkloadApiClient {
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET tidak disetel/kosong + tanpa bawaan
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET disetel ke "" / "unix://" atau connect_to("")
     | ConnectFailed(UnixError)          // koneksi soket gagal
     | HandshakeFailed(Text)             // jabat tangan gRPC / galat TLS
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // SPIFFE ID buruk pada SVID yang dikembalikan
     | NoIdentityAvailable               // agen tidak punya SVID untuk beban kerja ini
@@ -434,9 +442,9 @@ public type WorkloadApiError is
 ### Contoh singkat — mengambil SVID satu kali {#quick-example-fetch-an-svid-once}
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect() otomatis menyelesaikan variabel lingkungan SPIFFE_ENDPOINT_SOCKET
     // atau mundur ke jalur bawaan.
     let client = WorkloadApiClient.connect().await?;
@@ -454,6 +462,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

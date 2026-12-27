@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (miền ứng dụng). Các triển khai bằng Verum thuần túy cho FIPS 203 ML-KEM, FIPS 204 ML-DSA và FIPS 205 SLH-DSA; các bộ kiểm thử tuân thủ dưới core-tests/security/pq/* vẫn ở trạng thái chưa xác minh trong bảng kiểm kê tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "2a9630f19e0db42a"
+canonicalSha256: "caa3fbf6e7d5ec1f"
 slug: "/vi/docs/stdlib/security/pq"
 ---
 
@@ -80,9 +80,12 @@ Verum cung cấp sẵn cả ba chuẩn PQ của NIST được hoàn thiện vào
 
 ## Khi nào tôi cần mật mã PQ? {#when-do-i-need-pq-crypto}
 
-Ngay bây giờ, đối với TLS 1.3 và QUIC trong sản xuất: hãy dùng chế độ **lai** (hybrid)
-`X25519MLKEM768` để trao đổi khóa, được `core.net.tls` hỗ trợ
-trực tiếp song song với ECDHE cổ điển.
+Ngay bây giờ, đối với các giao thức cần bảo vệ trước tấn công ghi lại ngay,
+giải mã sau: hãy lắp ghép một trao đổi khóa **lai** `X25519 + ML-KEM-768`
+bằng `core.security.ecc.x25519`, `core.security.pq.ml_kem` và
+`core.security.kdf.hkdf` (lưu ý: `core.net.tls` / `core.net.tls13`
+hiện thương lượng `X25519` và `Secp256r1` cổ điển và chưa nối
+`X25519MLKEM768` vào quá trình bắt tay TLS 1.3).
 
 Lai có nghĩa là: chạy đồng thời X25519 VÀ ML-KEM-768, kết hợp
 hai bí mật chia sẻ thông qua HKDF. An toàn miễn là MỘT TRONG HAI lược đồ còn đứng vững —
@@ -168,20 +171,23 @@ mount core.security.pq.ml_kem.{
 };
 
 public type MlKemKeyPair is {
-    variant: MlKemVariant,
-    public_key: List<Byte>,    // độ dài = variant.public_key_len()
-    secret_key: List<Byte>,    // độ dài = variant.secret_key_len()
+    public variant: MlKemVariant,
+    public public_key: List<Byte>,    // độ dài = variant.public_key_len()
+    public secret_key: List<Byte>,    // độ dài = variant.secret_key_len()
 };
 
 public type MlKemEncapsulation is {
-    variant: MlKemVariant,
-    ciphertext: List<Byte>,    // độ dài = variant.ciphertext_len()
-    shared_secret: List<Byte>, // độ dài luôn bằng 32
+    public variant: MlKemVariant,
+    public ciphertext: List<Byte>,    // độ dài = variant.ciphertext_len()
+    public shared_secret: List<Byte>, // độ dài luôn bằng 32
 };
 
 public fn ml_kem_keygen(variant: MlKemVariant) -> Result<MlKemKeyPair, PqError>;
 public fn ml_kem_encapsulate(variant: MlKemVariant, public_key: &[Byte]) -> Result<MlKemEncapsulation, PqError>;
 public fn ml_kem_decapsulate(variant: MlKemVariant, secret_key: &[Byte], ciphertext: &[Byte]) -> Result<List<Byte>, PqError>;
+// Các điểm vào nội bộ FIPS 203 tất định (cho kiểm thử đáp án biết trước):
+public fn ml_kem_keygen_internal(variant: MlKemVariant, d: &[Byte; 32], z: &[Byte; 32]) -> Result<MlKemKeyPair, PqError>;
+public fn ml_kem_encapsulate_internal(variant: MlKemVariant, public_key: &[Byte], m: &[Byte; 32]) -> Result<MlKemEncapsulation, PqError>;
 ```
 
 Các phương thức trợ giúp trên biến thể:
@@ -199,8 +205,8 @@ implement MlKemVariant {
 
 ```verum
 public type PqError is
-    | InvalidKeyLength { expected: Int, actual: Int }
-    | InvalidCiphertextLength { expected: Int, actual: Int }
+    | InvalidKeyLength { public expected: Int, public actual: Int }
+    | InvalidCiphertextLength { public expected: Int, public actual: Int }
     | RngFailed
     | BackendUnavailable
     | DecapsulationFailure;     // hiếm gặp — chỉ dành cho đầu vào sai định dạng
@@ -217,10 +223,10 @@ một lỗi có thể quan sát được. Điều này bảo vệ chống lại 
 
 ```verum
 mount core.security.pq.ml_kem.{
-    MlKemVariant, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
+    MlKemVariant, PqError, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
 };
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlKemVariant.MlKem768;
 
     // 1. Alice tạo một cặp khóa.
@@ -266,15 +272,17 @@ let pq_enc  = ml_kem_encapsulate(MlKemVariant.MlKem768, &pq_kp.public_key)?;
 
 // Kết hợp: bí mật chia sẻ "lai" là ecdh_ss || pq_ss, sau đó chạy qua HKDF.
 let mut combined: List<Byte> = List.with_capacity(64);
-for b in ecdh_ss.as_slice() { combined.push(*b); }
+for b in &ecdh_ss[..] { combined.push(*b); }
 for b in pq_enc.shared_secret.as_slice() { combined.push(*b); }
 
 let mut session_key: List<Byte> = List.with_capacity(32);
 hkdf_sha256(b"x25519mlkem768", combined.as_slice(), b"session", 32, &mut session_key)?;
 ```
 
-`core.net.tls` tự động thực hiện chính xác mẫu này khi
-`X25519MLKEM768` được thương lượng.
+Các ứng dụng cần thỏa thuận khóa hậu lượng tử lai có thể nối trực tiếp
+cấu trúc lắp ghép này qua `X25519`, `ml_kem` và `hkdf_sha256` (các
+phiên bắt tay TLS 1.3 tích hợp trong `core.net.tls` hiện thương lượng
+`X25519` và `Secp256r1`).
 
 ---
 
@@ -322,14 +330,14 @@ mount core.security.pq.ml_dsa.{
 };
 
 public type MlDsaKeyPair is {
-    variant: MlDsaVariant,
-    public_key: List<Byte>,
-    secret_key: List<Byte>,
+    public variant: MlDsaVariant,
+    public public_key: List<Byte>,
+    public secret_key: List<Byte>,
 };
 
 public type MlDsaSignature is {
-    variant: MlDsaVariant,
-    bytes: List<Byte>,
+    public variant: MlDsaVariant,
+    public bytes: List<Byte>,
 };
 
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
@@ -338,21 +346,21 @@ public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byt
 public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_sign_with_context(
-    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], ctx: &[Byte],
 ) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
 public fn ml_dsa_verify_with_context(
     variant: MlDsaVariant, public_key: &[Byte],
-    message: &[Byte], context: &[Byte], signature: &[Byte],
+    message: &[Byte], ctx: &[Byte], signature: &[Byte],
 ) -> Result<Bool, PqError>;
 ```
 
 Lưu ý `ml_dsa_verify` trả về `Result<Bool, PqError>`:
 
 - `Result.Ok(true)` — chữ ký hợp lệ.
-- `Result.Ok(false)` — chữ ký không hợp lệ rõ ràng.
-- `Result.Err(…)` — đầu vào sai định dạng (sai độ dài khóa/chữ ký).
+- `Result.Ok(false)` — chữ ký không hợp lệ (bao gồm sai độ dài chữ ký hoặc ngữ cảnh dài quá 255 byte).
+- `Result.Err(PqError.InvalidKeyLength { ... })` — sai độ dài khóa công khai.
 
 ### Ví dụ nhanh {#quick-example}
 
@@ -464,12 +472,14 @@ assert(ok);
 
 ### Ký có trộn ngẫu nhiên (mặc định) {#hedged-signing-default}
 
-`slh_dsa_sign` là ký có trộn ngẫu nhiên: tính ngẫu nhiên theo từng chữ ký được lấy từ
-CSPRNG thời gian chạy và XOR với một nonce tất định dẫn xuất
-từ khóa bí mật + thông điệp (tuân thủ nghiêm ngặt FIPS 205 §10.2). Nếu
-CSPRNG thời gian chạy thất bại, hàm sẽ lùi về ký tất định
-— chữ ký vẫn hợp lệ; tổn thất duy nhất là khả năng
-chống chèn lỗi.
+`slh_dsa_sign` là ký có trộn ngẫu nhiên theo FIPS 205 Alg. 19/22: tính
+ngẫu nhiên `n`-byte mới (`opt_rand`) được lấy từ `core.random.secure.secure_random_bytes(n)`
+và đưa trực tiếp vào `PRF_msg(SK.prf, opt_rand, M')`. Nếu CSPRNG trả về
+ít hơn `n` byte, hàm sẽ lùi về `PK.seed` (chế độ tất định) — chữ ký
+vẫn hợp lệ; tổn thất duy nhất là khả năng chống chèn lỗi. Các điểm vào
+tất định (`slh_dsa_sign_deterministic`) và gắn ngữ cảnh
+(`slh_dsa_sign_with_context` / `slh_dsa_verify_with_context`) cũng được
+xuất ra.
 
 ### Khi nào chọn biến thể nào {#when-to-choose-which-variant}
 
@@ -511,8 +521,8 @@ thông tin.
 
 ### Kênh kề {#side-channels}
 
-- Cả hai lược đồ đều được hiện thực trong thời gian chạy với kỷ luật thời gian
-  hằng số. Các phép toán dàn không rẽ nhánh dựa trên bit bí mật.
+- Cả ba lược đồ đều được hiện thực bằng Verum thuần túy với kỷ luật thời gian
+  hằng số; các phép toán dàn và cây băm tránh rẽ nhánh dựa trên bit bí mật.
 - Phép nhân đa thức (đường nóng) dùng biến đổi lý thuyết số
   (NTT) vốn có tính thời gian hằng số tự nhiên.
 - Không dùng bảng tra cứu được đánh chỉ mục bởi các bit bí mật.
@@ -525,8 +535,9 @@ Cloudflare, …) là triển khai **lược đồ lai** trong tương lai gần.
 Ngay cả khi một lỗ hổng của ML-KEM bị phát hiện, nhánh X25519 cổ điển
 vẫn giữ cho phiên bắt tay an toàn.
 
-`core.net.tls` thương lượng chế độ lai theo mặc định. Đừng tắt nó
-trừ khi bạn biết chắc chắn mình không cần nó.
+Hãy lắp ghép `X25519` + `ml_kem` + `hkdf_sha256` bất cứ khi nào một giao
+thức yêu cầu trao đổi khóa lai (`core.net.tls` hiện thương lượng `X25519`
+và `Secp256r1` cổ điển).
 
 ### Phát lại chữ ký {#signature-replay}
 
@@ -575,8 +586,7 @@ bảng kiểm kê tuân thủ).
   với ML-KEM cho KEX lai PQ.
 - [`core.security.kdf.hkdf`](/vi/docs/stdlib/security/kdf) — kết hợp
   các bí mật chia sẻ lai thông qua HKDF.
-- [`core.net.tls`](/vi/docs/stdlib/net/tls/) — thương lượng
-  `X25519MLKEM768` theo mặc định.
+- [`core.net.tls`](/vi/docs/stdlib/net/tls/) — giao vận TLS 1.3 (hiện thương lượng `X25519` và `Secp256r1`).
 
 ## Tài liệu tham khảo {#references}
 

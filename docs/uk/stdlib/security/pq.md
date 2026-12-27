@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Рівень 5 (доменний). Реалізації NIST FIPS 203 ML-KEM, FIPS 204 ML-DSA та FIPS 205 SLH-DSA на чистому Verum; набори тестів відповідності в core-tests/security/pq/* залишаються неперевіреними в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "2a9630f19e0db42a"
+canonicalSha256: "caa3fbf6e7d5ec1f"
 slug: "/uk/docs/stdlib/security/pq"
 ---
 
@@ -80,9 +80,12 @@ Verum постачає всі три PQ-стандарти NIST, фіналіз�
 
 ## Коли потрібна PQ-криптографія? {#when-do-i-need-pq-crypto}
 
-Прямо зараз, для продакшн-TLS 1.3 і QUIC: використовуйте **гібридний**
-`X25519MLKEM768` для обміну ключами, який `core.net.tls` підтримує
-безпосередньо поряд із класичним ECDHE.
+Прямо зараз, для протоколів, що потребують захисту від загрози «записуй зараз, розшифруй потім»:
+скомпонуйте **гібридний** обмін ключами `X25519 + ML-KEM-768` за допомогою
+`core.security.ecc.x25519`, `core.security.pq.ml_kem` та
+`core.security.kdf.hkdf` (примітка: `core.net.tls` / `core.net.tls13`
+наразі узгоджує класичні `X25519` і `Secp256r1` та ще не включає
+`X25519MLKEM768` у рукостискання TLS 1.3).
 
 Гібрид означає: виконувати X25519 І ML-KEM-768 одночасно, об’єднати два
 спільні секрети через HKDF. Захист зберігається, доки тримається ХОЧА Б ОДНА
@@ -169,20 +172,23 @@ mount core.security.pq.ml_kem.{
 };
 
 public type MlKemKeyPair is {
-    variant: MlKemVariant,
-    public_key: List<Byte>,    // довжина = variant.public_key_len()
-    secret_key: List<Byte>,    // довжина = variant.secret_key_len()
+    public variant: MlKemVariant,
+    public public_key: List<Byte>,    // довжина = variant.public_key_len()
+    public secret_key: List<Byte>,    // довжина = variant.secret_key_len()
 };
 
 public type MlKemEncapsulation is {
-    variant: MlKemVariant,
-    ciphertext: List<Byte>,    // довжина = variant.ciphertext_len()
-    shared_secret: List<Byte>, // довжина = завжди 32
+    public variant: MlKemVariant,
+    public ciphertext: List<Byte>,    // довжина = variant.ciphertext_len()
+    public shared_secret: List<Byte>, // довжина = завжди 32
 };
 
 public fn ml_kem_keygen(variant: MlKemVariant) -> Result<MlKemKeyPair, PqError>;
 public fn ml_kem_encapsulate(variant: MlKemVariant, public_key: &[Byte]) -> Result<MlKemEncapsulation, PqError>;
 public fn ml_kem_decapsulate(variant: MlKemVariant, secret_key: &[Byte], ciphertext: &[Byte]) -> Result<List<Byte>, PqError>;
+// Детерміновані внутрішні точки входу FIPS 203 (для тестів із відомими відповідями):
+public fn ml_kem_keygen_internal(variant: MlKemVariant, d: &[Byte; 32], z: &[Byte; 32]) -> Result<MlKemKeyPair, PqError>;
+public fn ml_kem_encapsulate_internal(variant: MlKemVariant, public_key: &[Byte], m: &[Byte; 32]) -> Result<MlKemEncapsulation, PqError>;
 ```
 
 Допоміжні методи для варіанта:
@@ -200,8 +206,8 @@ implement MlKemVariant {
 
 ```verum
 public type PqError is
-    | InvalidKeyLength { expected: Int, actual: Int }
-    | InvalidCiphertextLength { expected: Int, actual: Int }
+    | InvalidKeyLength { public expected: Int, public actual: Int }
+    | InvalidCiphertextLength { public expected: Int, public actual: Int }
     | RngFailed
     | BackendUnavailable
     | DecapsulationFailure;     // рідкісна — лише для некоректно сформованих вхідних даних
@@ -218,10 +224,10 @@ public type PqError is
 
 ```verum
 mount core.security.pq.ml_kem.{
-    MlKemVariant, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
+    MlKemVariant, PqError, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
 };
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlKemVariant.MlKem768;
 
     // 1. Аліса генерує пару ключів.
@@ -267,15 +273,17 @@ let pq_enc  = ml_kem_encapsulate(MlKemVariant.MlKem768, &pq_kp.public_key)?;
 
 // Об’єднання: «гібридний» спільний секрет — це ecdh_ss || pq_ss, далі пропускається через HKDF.
 let mut combined: List<Byte> = List.with_capacity(64);
-for b in ecdh_ss.as_slice() { combined.push(*b); }
+for b in &ecdh_ss[..] { combined.push(*b); }
 for b in pq_enc.shared_secret.as_slice() { combined.push(*b); }
 
 let mut session_key: List<Byte> = List.with_capacity(32);
 hkdf_sha256(b"x25519mlkem768", combined.as_slice(), b"session", 32, &mut session_key)?;
 ```
 
-`core.net.tls` виконує саме цей патерн автоматично, коли узгоджено
-`X25519MLKEM768`.
+Застосунки, яким потрібне гібридне постквантове узгодження ключів, можуть
+підключити цю композицію безпосередньо поверх `X25519`, `ml_kem` та
+`hkdf_sha256` (вбудовані рукостискання TLS 1.3 у `core.net.tls` наразі
+узгоджують `X25519` і `Secp256r1`).
 
 ---
 
@@ -323,14 +331,14 @@ mount core.security.pq.ml_dsa.{
 };
 
 public type MlDsaKeyPair is {
-    variant: MlDsaVariant,
-    public_key: List<Byte>,
-    secret_key: List<Byte>,
+    public variant: MlDsaVariant,
+    public public_key: List<Byte>,
+    public secret_key: List<Byte>,
 };
 
 public type MlDsaSignature is {
-    variant: MlDsaVariant,
-    bytes: List<Byte>,
+    public variant: MlDsaVariant,
+    public bytes: List<Byte>,
 };
 
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
@@ -339,21 +347,21 @@ public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byt
 public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_sign_with_context(
-    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], ctx: &[Byte],
 ) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
 public fn ml_dsa_verify_with_context(
     variant: MlDsaVariant, public_key: &[Byte],
-    message: &[Byte], context: &[Byte], signature: &[Byte],
+    message: &[Byte], ctx: &[Byte], signature: &[Byte],
 ) -> Result<Bool, PqError>;
 ```
 
 Зверніть увагу, що `ml_dsa_verify` повертає `Result<Bool, PqError>`:
 
 - `Result.Ok(true)` — підпис дійсний.
-- `Result.Ok(false)` — підпис коректно визнано недійсним.
-- `Result.Err(…)` — некоректно сформовані вхідні дані (неправильна довжина ключа/підпису).
+- `Result.Ok(false)` — підпис недійсний (зокрема неправильна довжина підпису або контекст довший за 255 байтів).
+- `Result.Err(PqError.InvalidKeyLength { ... })` — неправильна довжина відкритого ключа.
 
 ### Швидкий приклад {#quick-example}
 
@@ -465,12 +473,15 @@ assert(ok);
 
 ### Підпис із підмішуванням випадковості (за замовчуванням) {#hedged-signing-default}
 
-`slh_dsa_sign` використовує підмішування випадковості (hedged): випадковість
-для кожного підпису береться з CSPRNG часу виконання та XOR’иться з
-детермінованим nonce, виведеним із секретного ключа та повідомлення
-(суворо за FIPS 205 §10.2). Якщо CSPRNG часу виконання дає збій, функція
-переходить на детерміноване підписання — підпис залишається дійсним;
-втрачається лише стійкість до атак із впровадженням помилок.
+`slh_dsa_sign` використовує підмішування випадковості (hedged) згідно з
+FIPS 205 Alg. 19/22: свіжа `n`-байтова випадковість (`opt_rand`)
+відбирається з `core.random.secure.secure_random_bytes(n)` і подається
+безпосередньо до `PRF_msg(SK.prf, opt_rand, M')`. Якщо CSPRNG повертає
+менше ніж `n` байтів, відбувається перехід до `PK.seed` (детермінований
+режим) — підпис залишається дійсним; втрачається лише стійкість до атак
+із впровадженням помилок. Також експортуються детермінована точка входу
+(`slh_dsa_sign_deterministic`) та точки входу з прив’язкою до контексту
+(`slh_dsa_sign_with_context` / `slh_dsa_verify_with_context`).
 
 ### Коли який варіант обирати {#when-to-choose-which-variant}
 
@@ -513,8 +524,9 @@ assert(ok);
 
 ### Сторонні канали {#side-channels}
 
-- Обидві схеми реалізовано в середовищі виконання з дотриманням дисципліни
-  константного часу. Операції на ґратках не розгалужуються за секретними бітами.
+- Усі три схеми реалізовано чистою мовою Verum із дотриманням дисципліни
+  константного часу; операції на ґратках і геш-деревах уникають
+  розгалужень за секретними бітами.
 - Множення поліномів (гарячий шлях) використовує теоретико-числові
   перетворення (NTT), які за своєю природою працюють за константний час.
 - Нуль таблиць, індексованих секретними бітами.
@@ -526,8 +538,9 @@ RSA / ECC. Консенсус спільноти (NIST, IETF, Chrome, Cloudflare
 тому, щоб розгортати **гібриди** у найближчому майбутньому. Навіть якщо буде
 знайдено злам ML-KEM, класична гілка X25519 збереже безпеку рукостискання.
 
-`core.net.tls` узгоджує гібрид за замовчуванням. Не вимикайте його, якщо не
-знаєте напевно, що він вам не потрібен.
+Компонуйте `X25519` + `ml_kem` + `hkdf_sha256` щоразу, коли протокол
+потребує гібридного обміну ключами (`core.net.tls` наразі узгоджує
+класичні `X25519` і `Secp256r1`).
 
 ### Повторне відтворення підпису {#signature-replay}
 
@@ -575,8 +588,7 @@ ECDH); підписання ML-DSA має змінну затримку чере
   з ML-KEM для гібридного PQ KEX.
 - [`core.security.kdf.hkdf`](/uk/docs/stdlib/security/kdf) — об’єднуйте
   гібридні спільні секрети через HKDF.
-- [`core.net.tls`](/uk/docs/stdlib/net/tls/) — узгоджує
-  `X25519MLKEM768` за замовчуванням.
+- [`core.net.tls`](/uk/docs/stdlib/net/tls/) — транспорт TLS 1.3 (наразі узгоджує `X25519` і `Secp256r1`).
 
 ## Джерела {#references}
 

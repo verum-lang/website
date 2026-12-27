@@ -6,7 +6,7 @@ status: partial
 status_detail: "Le suite ombrello, load-balancer, rate-limiter e upstream-pool dispongono solo di copertura di regressione nell'interprete; le suite circuit-breaker, health-check e retry dispongono di copertura parziale in attesa di orologio reale e fixture di trasporto upstream."
 locale: "it"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/it/docs/stdlib/proxy"
 ---
 
@@ -136,8 +136,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -177,7 +177,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (memorizzato; HalfOpen attualmente si chiude dopo 1 sonda riuscita)
 );
 ```
 
@@ -316,7 +316,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -348,7 +347,7 @@ Confini architetturali chiave nella composizione dei layer:
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Singolo proprietario `&mut self` (nessun atomico) | Aritmetica intera + `Instant` fornito dal chiamante |
 | `KeyedRateLimiter.try_admit` | Singolo proprietario `&mut self` (avvolgere in `Shared<Mutex<...>>` per la condivisione) | Accesso O(1) medio con `LruCache.get_mut` + sfratto LRU O(1) in caso di superamento della capacità |
 | `RateLimitLayer` (`weft.backpressure`) | Ciclo CAS atomico lock-free (`AcqRel` / `Acquire`) | Ricarica atomica sub-token + prelievo CAS |
-| `CircuitBreakerLayer` | Atomici condivisi (`Acquire` / `Release` / `AcqRel`) | Un caricamento atomico dello stato quando `Closed` |
+| `CircuitBreakerLayer` | Atomici condivisi (`Acquire` / `Release` / `AcqRel`) | Lettura di `SystemTime.now()` + caricamento atomico dello stato quando `Closed` |
 | `RetryBudget.try_consume` | `AtomicInt` condiviso (`AcqRel` fetch-sub, ripristino su underflow) | Un'operazione RMW atomica per tentativo di retry |
 | `UpstreamPool.acquire` (hit) | `Mutex<IdlePool>` + pop dallo stack | Acquisizione/rilascio del lock + controllo monotonico dell'età |
 | `UpstreamPool.acquire` (miss) | Il dial viene eseguito fuori dal mutex | Limitato dalla connessione TCP del sistema operativo |

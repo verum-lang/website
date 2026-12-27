@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc 在直譯器下穩定；core.proof.reflection 在一致性清冊中為 unverified；contracts_old、tactics 與 kernel_bridge 為 unaudited。執行期證明容器僅保留產物，本身並不構成邏輯上的採信。"
 locale: "zh-tw"
 canonicalId: "stdlib/proof"
-canonicalSha256: "98c5e12e20616af0"
+canonicalSha256: "7447eccaa79f7f24"
 slug: "/zh-tw/docs/stdlib/proof"
 ---
 
@@ -44,7 +44,7 @@ fn main() {
     );
     bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
+    assert(bundle_lookup(&bundle, "sha256:sum_nonneg").is_some());
 }
 ```
 
@@ -56,7 +56,7 @@ fn main() {
 | `core.proof.reflection` | 純函式反射至 SMT-LIB 宣告與公理 | `ReflectedFunction`、`ReflectabilityVerdict`、`reflected_fn`、`try_reflected_fn`、`is_smtlib_simple_symbol`、`is_smtlib_sort_safe`、`is_reflectable`、`to_smtlib_decl`、`to_smtlib_axiom` |
 | `core.proof.contracts_old` | 前態 `old(...)` 契約快照與框架分析 | `ContractsSnapshot`、`OldExpr`、`Postcondition`、`ContractsFrame`、`FrameAnalysis`、`compute_frame_obligations`、`analysis_is_clean` |
 | `core.proof.tactics` | 標準策略程式庫（透過 `mount core.proof.tactics.*;` 重新匯出 8 個子模組） | `basic`、`arithmetic`、`logical`、`structural`、`rewrite`、`combinators`、`forward`、`meta` |
-| `core.proof.kernel_bridge` | K-Refine 前置條件別名與對核心內建原語的 `@framework` 橋接 | `StrictPos`、`NonNegInt`、`CatLevelGte1`、`True`、9 個嚴格參數化橋接、19 個零引數橋接 |
+| `core.proof.kernel_bridge` | K-Refine 前置條件別名與對核心內建原語的 `@framework` 橋接 | `StrictPos`、`NonNegInt`、`CatLevelGte1`、`True`、9 個嚴格參數化橋接、20 個零引數橋接 |
 
 ---
 
@@ -67,7 +67,7 @@ fn main() {
 ### `GoalHash` {#goalhash}
 
 ```verum
-public type GoalHash is { digest: Text };   // SMT-LIB 目標的確定性雜湊
+public type GoalHash is { public digest: Text };   // SMT-LIB 目標的確定性雜湊
 
 public fn goal_hash(digest: Text) -> GoalHash;
 ```
@@ -76,11 +76,11 @@ public fn goal_hash(digest: Text) -> GoalHash;
 
 ```verum
 public type ProofCertificate is {
-    goal_text: Text,                     // 轉譯後的 SMT-LIB 目標
-    solver: Text,                        // 例如 "verum-native"、"z3"、"portfolio"、"manual"
-    proof_object: Text,                  // 求解器原生證明項（base64）
-    duration_ms: Int{>= 0},
-    timestamp: Text,                     // ISO-8601
+    public goal_text: Text,              // 轉譯後的 SMT-LIB 目標
+    public solver: Text,                        // 例如 "verum-native"、"z3"、"portfolio"、"manual"
+    public proof_object: Text,           // 求解器原生證明項（base64）
+    public duration_ms: Int{>= 0},
+    public timestamp: Text,              // ISO-8601
 };
 
 public fn proof_certificate(
@@ -96,15 +96,15 @@ public fn proof_certificate(
 
 ```verum
 public type BundleMetadata is {
-    compiler_version: Text,
-    source_path: Text,
-    certificate_count: Int{>= 0},
-    total_duration_ms: Int{>= 0},
+    public compiler_version: Text,
+    public source_path: Text,
+    public certificate_count: Int{>= 0},
+    public total_duration_ms: Int{>= 0},
 };
 
 public type ProofBundle is {
-    certificates: Map<Text, ProofCertificate>,
-    metadata: BundleMetadata,
+    public certificates: Map<Text, ProofCertificate>,
+    public metadata: BundleMetadata,
 };
 
 public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
@@ -205,7 +205,7 @@ public fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```verum
 public type ReflectabilityVerdict is
     | Reflectable
-    | NotReflectable { reason: Text };
+    | NotReflectable { public reason: Text };
 
 public fn is_reflectable(
     name: Text,
@@ -304,7 +304,6 @@ fn check_increment_contract() {
     let wide_frame = frame_with(frame, "self.dirty");
     let report = compute_frame_obligations(&post, &wide_frame);
     assert(!analysis_is_clean(&report));
-    assert_eq(report.unconstrained_modifications.len(), 1);
 }
 ```
 
@@ -494,7 +493,7 @@ theorem sum_positive(a: Int, b: Int)
 | 子模組 | 狀態 | 一致性測試套件與備註 |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`、`ProofCertificate`、`ProofBundle` 新增／查找／移除／清除／冪等性 |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectedFunction`、SMT-LIB 驗證與轉譯 |
+| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` 與 `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | 前態快照與框架義務分析 |
 | `core.proof.tactics` | **undocumented** | 八個標準策略子模組 |
 | `core.proof.kernel_bridge` | **undocumented** | K-Refine 別名與 `@framework` 核心橋接公理 |

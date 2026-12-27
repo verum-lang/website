@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id та spiffe.svid розташовані в Кільці 5 (domain); spiffe.workload_api — у Кільці 5.5 (integration-client). Набір core-tests/security/spiffe/id залишається неперевіреним в інвентарі, а виклики Workload API вимагають запущеного сокета агента SPIRE."
 locale: "uk"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "c6e8af12a328b302"
+canonicalSha256: "05014d06db019b4b"
 slug: "/uk/docs/stdlib/security/spiffe"
 ---
 
@@ -157,18 +157,15 @@ implement SpiffeId {
 Домен довіри:
 
 - 1–255 байтів.
-- Лише `a-z`, `0-9`, `-`, `.`, `_`.
-- Регістронезалежний, але канонічно в нижньому регістрі.
-- Без початкових / кінцевих крапок; без двох крапок поспіль.
+- Лише малі `a-z`, `0-9`, `-`, `.`, `_` (великі літери відхиляються з `InvalidCharacters`; без урахування регістру зіставляється лише префікс схеми `spiffe://`).
 
 Шлях:
 
 - Починається з `/` (або порожній для ID лише з доменом довіри).
-- Кожен сегмент безпечний для URL: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`,
-  підрозділювачі (sub-delims), `:`, `@`, `%`.
-- Загальна довжина ≤ 2048 байтів.
+- Символи, дозволені у `validate_path`: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`, `/`, `:`, `@`, `%` (sub-delims із RFC 3986 не приймаються).
+- Загальна довжина URI ≤ 2048 байтів.
 
-Некоректне введення повертає типізовану помилку:
+Некоректне введення повертає типізовану помилку (`SpiffeId.parse` повідомляє про неправильну схему як `MissingScheme`; `InvalidScheme` зарезервовано в enum):
 
 ```verum
 public type SpiffeIdError is
@@ -309,6 +306,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -334,12 +339,16 @@ implement JwtBundle {
 автентифікації**, де mTLS незручний (проксі знімає клієнтські сертифікати,
 браузерний клієнт тощо). JWT переносить SPIFFE ID у своєму твердженні `sub`.
 
-### Набори пакетів довіри {#bundle-sets}
+### Набори пакетів довіри та відповіді {#bundle-sets}
 
 `X509BundleSet` і `JwtBundleSet` зберігають по одному пакету довіри на
-домен довіри — робочим навантаженням зазвичай потрібно верифікувати вузли
-зі свого власного домену довіри ТА з будь-яких федеративних доменів, із
-якими вони взаємодіють.
+домен довіри (`empty()`, `insert(bundle)`, `get(trust_domain)`, `all()`) —
+робочим навантаженням зазвичай потрібно верифікувати вузли зі свого власного
+домену довіри ТА з будь-яких федеративних доменів, із якими вони
+взаємодіють. Workload API загортає пакети в `X509SvidResponse`
+(`public svids`, `public bundles`, `new(...)`), `JwtSvidResponse`
+(`public svids`, `new(...)`) та `JwtBundlesResponse`
+(`public bundles`, `new(...)`).
 
 ---
 
@@ -347,8 +356,8 @@ implement JwtBundle {
 ## Клієнт Workload API — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
 SPIRE Workload API працює як локальний агент, що слухає на сокеті
-домену Unix (типово `unix:/tmp/spire-agent/public/api.sock` або
-`unix:/run/spire/sockets/agent.sock`). Процеси підключаються й отримують
+домену Unix (типово `unix:///tmp/spire-agent/public/api.sock` або
+`unix:///run/spire/sockets/agent.sock`). Процеси підключаються й отримують
 SVID + пакети довіри, які автоматично ротуються.
 
 ### Виявлення сокета {#socket-discovery}
@@ -362,11 +371,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-Визначає шлях до сокета відповідно до специфікації SPIFFE:
+Визначає шлях до сокета:
 
-1. Змінна середовища `SPIFFE_ENDPOINT_SOCKET` (найвищий пріоритет).
-2. Типовий шлях ОС (`/tmp/spire-agent/public/api.sock`).
-3. Помилка, якщо немає жодного.
+1. Змінна середовища `SPIFFE_ENDPOINT_SOCKET` (відкидає початковий префікс `"unix://"`; повертає `NoEndpointConfigured`, якщо встановлено `""` або `"unix://"`).
+2. Інакше відступає до `DEFAULT_SOCKET` (`"/tmp/spire-agent/public/api.sock"`).
 
 ### Клієнт {#client}
 
@@ -430,10 +438,10 @@ implement WorkloadApiClient {
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET не задано/порожня + немає типового
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET задано як "" / "unix://" або connect_to("")
     | ConnectFailed(UnixError)          // не вдалося підключитися до сокета
     | HandshakeFailed(Text)             // помилка рукостискання gRPC / TLS
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // некоректний SPIFFE ID у поверненому SVID
     | NoIdentityAvailable               // агент не має SVID для цього робочого навантаження
@@ -444,9 +452,9 @@ public type WorkloadApiError is
 ### Швидкий приклад — одноразове отримання SVID {#quick-example-fetch-an-svid-once}
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect() автоматично визначає змінну середовища SPIFFE_ENDPOINT_SOCKET
     // або відступає до типового шляху.
     let client = WorkloadApiClient.connect().await?;
@@ -464,6 +472,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

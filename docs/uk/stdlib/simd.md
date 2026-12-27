@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes має статус stable в інтерпретаторі, а core-tests/simd/gpu має покриття regression-only для типів метаданих; апаратне зниження векторів і доведення розміщення масивів, що повертаються у нативному виконанні, відстежуються окремо."
 locale: "uk"
 canonicalId: "stdlib/simd"
-canonicalSha256: "120107bc8894c527"
+canonicalSha256: "28110d1d5b0a3ebd"
 slug: "/uk/docs/stdlib/simd"
 ---
 
@@ -85,9 +85,11 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // розмноженн
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // вирівняне завантаження
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>
+    where meta ptr.is_aligned_to(N * T.size)
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
+    where meta ptr.is_aligned_to(N * T.size)
 v.store_unaligned(ptr: *mut T)
 ```
 
@@ -110,6 +112,8 @@ fn main() {
 
 ### Арифметика {#arithmetic}
 
+Вимагає `T: SimdElement + Numeric`:
+
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
 v.fma(b, c)                             // (self * b) + c, одне округлення
@@ -118,6 +122,8 @@ v.min(other)     v.max(other)
 ```
 
 ### Редукція {#reduction}
+
+Вимагає `T: SimdElement + Numeric`:
 
 ```verum
 v.reduce_add() -> T        v.reduce_mul() -> T
@@ -137,7 +143,9 @@ v.reduce_min() -> T        v.reduce_max() -> T
 зупинитися під час нативного пониження з помилкою `UnprovenArrayStorage`.
 :::
 
-### Порівняння → `Mask<N>` {#comparison-mask}
+### Порівняння → `Mask<N>` {#comparison-maskn}
+
+Вимагає `T: SimdElement + Ord`:
 
 ```verum
 v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
@@ -206,18 +214,18 @@ type Mask16 is Mask<16>;
 | `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
 | `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-Обмежуйте архітектурно-специфічні шляхи за допомогою `@cfg(target_feature = "...")` (або перевіряйте булеві константи під час виконання/компіляції) і передавайте сирі вказівники `*const T` до `load_aligned`:
+Обмежуйте архітектурно-специфічні шляхи за допомогою `@cfg(target_feature = "...")` (або перевіряйте булеві константи під час виконання/компіляції) і використовуйте `load_unaligned` для довільних зрізів (використовуйте `load_aligned` лише тоді, коли вказівник задовольняє `ptr.is_aligned_to(N * T.size)`):
 
 ```verum
 mount core.simd.Vec8f;
 
 @cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
+    let mut acc = Vec8f.splat(0.0f32);
     let mut i = 0;
     while i + 8 <= a.len() && i + 8 <= b.len() {
-        let va = Vec8f.load_aligned(&a[i] as *const Float32);
-        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
+        let va = Vec8f.load_unaligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_unaligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
         i = i + 8;
     }
@@ -274,9 +282,11 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid     is { x: Int, y: Int, z: Int };
-type GpuBlock is { x: Int, y: Int, z: Int };
+type Grid     is { public x: Int, public y: Int, public z: Int };
+type GpuBlock is { public x: Int, public y: Int, public z: Int };
 ```
+
+`Grid` і `GpuBlock` відкривають `public`-поля координат; `GpuDevice`, `GpuConfig` і `GpuBuffer<T>` залишають свої поля приватними (конструюйте `GpuConfig` за допомогою його фабричних методів нижче).
 
 ### Допоміжні методи `Grid` і `GpuBlock` {#grid-gpublock-helpers}
 
@@ -346,7 +356,7 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
 
 fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let block = GpuBlock.d1(cfg.default_block_size);
+    let block = GpuBlock.d1(256);
     let blocks = (len + block.total_threads() - 1) / block.total_threads();
     (cfg, Grid.d1(blocks), block)
 }
@@ -387,7 +397,7 @@ find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
 // Термінатор заголовків HTTP (\r\n\r\n або \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Підрядок — двонапрямний пошук + блочне сканування SIMD
+// Підрядок — скалярний пошук поверх find_byte
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // Валідація UTF-8

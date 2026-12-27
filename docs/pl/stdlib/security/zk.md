@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). Silniki Halo2 + KZG10 oraz STARK + FRI w czystym Verum; zestawy testów zgodności w core-tests/security/zk/* pozostają niezweryfikowane w inwentarzu zgodności."
 locale: "pl"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/pl/docs/stdlib/security/zk"
 ---
 
@@ -141,7 +141,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — przyjazne dla SIMD, rodzina M31
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — przyjazne dla NTT, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### Powierzchnia API {#api-surface}
@@ -179,7 +179,7 @@ a rozmiarem:
   środowisk deweloperskich i dowodów o niskiej stawce.
 * `production()` — 128-bitowa solidność, wolniejszy dowodzący, większe dowody.
 
-Można też podać jawne parametry `(blowup_factor, num_queries, grinding_factor)`.
+Można też bezpośrednio skonstruować literał rekordu (`ProofParams { blowup_factor, num_queries, grinding_factor }`; wszystkie trzy pola mają widoczność `public`).
 
 ### Generowanie dowodu i weryfikacja {#proof-generation-and-verification}
 

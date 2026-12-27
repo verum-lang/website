@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/theory_interop/bridges має статус complete в інтерпретаторі; coord і coord_ordinal мають неверифіковані (unverified) набори, а core/protocol/congruence_closure очікують на окремі набори тестів."
 locale: "uk"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "989964aa629c4c97"
+canonicalSha256: "8aa25a5a393818ca"
 slug: "/uk/docs/stdlib/theory-interop"
 ---
 
@@ -181,13 +181,13 @@ public type AuditResult is {
 };
 ```
 
-Методи доступу в `AuditResult`: `name(&self) -> Text`,
+Методи доступу в `AuditResult` (чиї поля приватні для модуля): `name(&self) -> Text`,
 `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`,
 `status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`,
 `dangling_count(&self) -> Int` та `health(&self) -> Float`.
 
-Доведені формальні теореми (`@verify(formal)`, `proof by auto`) у
-`core.theory_interop.core`: `yoneda_fully_faithful`,
+Внутрішні доведені формальні теореми (`@verify(formal)`, `proof by auto`,
+приватні для модуля у `core.theory_interop.core`): `yoneda_fully_faithful`,
 `translation_quality_bounded`, `coherent_translations_compose`,
 `meta_audit_succeeds` і `zero_obstruction_exact`.
 
@@ -197,9 +197,9 @@ public type AuditResult is {
 
 | Тип / Функція | Сигнатура / Поля | Семантика |
 | --- | --- | --- |
-| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | Конструктор `JsonRpcRequest.new(id, method, params)`; `id = -1` позначає сповіщення |
-| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | Методи доступу `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; заповнено рівно одне з `result` або `error` |
-| `JsonRpcError` | `{ code: Int, message: Text }` | Реалізує `Display`, `Debug`, `PartialEq`, `Eq` |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` *(приватні поля)* | Конструктор `JsonRpcRequest.new(id, method, params)`; `id = -1` позначає сповіщення |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` *(приватні поля)* | Методи доступу `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; заповнено рівно одне з `result` або `error` |
+| `JsonRpcError` | `{ code: Int, message: Text }` *(приватні поля)* | Реалізує `Display`, `Debug`, `PartialEq`, `Eq` |
 | `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | Зручний конструктор, що призначає `id = 1` |
 | `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` тоді й лише тоді, коли `resp.result` є `Maybe.Some(_)` |
 | `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` тоді й лише тоді, коли `resp.error` є `Maybe.Some(_)` |
@@ -215,10 +215,10 @@ JSON (`core.encoding.json.parse_strict`) і відхиляють дубльов�
 
 | Запис | Поля | Функція розбору |
 | --- | --- | --- |
-| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — очікує `name` і `body` (`claims` та/або `dependencies`) |
-| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — очікує `source`, `target` і необов’язкове `map` |
-| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — очікує `theory` |
-| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — очікує `pairs` |
+| `LoadParams` | `{ theory: Theory }` *(приватне поле)* | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — очікує `name` і `body` (`claims` та/або `dependencies`) |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` *(приватні поля)* | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — очікує `source`, `target` і необов’язкове `map` |
+| `AuditParams` | `{ theory_name: Text }` *(приватне поле)* | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — очікує `theory` |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` *(приватне поле)* | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — очікує `pairs` |
 
 Кожен об’єкт твердження в `body.claims` має нести рівно чотири поля: `id`,
 `claim_type` (назва варіанта `ClaimType`), `content` і `status` (назва варіанта
@@ -227,14 +227,15 @@ JSON (`core.encoding.json.parse_strict`) і відхиляють дубльов�
 ### Сервер і каталог методів {#server-and-method-catalogue}
 
 `new_server()` повертає порожній `TheoryInteropServer`.
-`handle_request(&mut server, req)` (реекспортується в корені парасольки як
-`serve_request`) диспетчеризує один запит і повертає відповідь.
+`handle_request(&mut server, req)` (обгорнута функцією `serve_request`, яка
+реекспортується в парасольковому корені `core.theory_interop`) диспетчеризує
+один запит і повертає відповідь.
 
 | Метод | Параметри | Успішний результат JSON |
 | --- | --- | --- |
 | `theory/list` | Об’єкт JSON (`{}`) | Масив зареєстрованих назв теорій у порядку завантаження |
 | `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
-| `theory/audit` | `theory` | Лічильники (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) і `health` (аудитує власний знімок) |
+| `theory/audit` | `theory` | `theory`, лічильники (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) і `health` (аудитує власний знімок) |
 | `claim/translate` | `source`, `target`, необов’язково `map` | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
 | `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` або `{ "coherent": false, "severity": ..., "violation_count": ... }` |
 | `meta/audit` | Об’єкт JSON (`{}`) | Результат аудиту вбудованої `T_meta` |
@@ -262,7 +263,7 @@ JSON (`core.encoding.json.parse_strict`) і відхиляють дубльов�
 
 | Елемент | Сигнатура / Значення | Семантика |
 | --- | --- | --- |
-| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | Запис метаданих для двонаправленої пари мостів |
+| `MoritaBridgePair` | `{ public forward_framework, public inverse_framework, public verdict: TranslationVerdict, public forward_markers: Int, public inverse_markers: Int }` | Запис метаданих для двонаправленої пари мостів |
 | `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `true` тоді й лише тоді, коли `pair.verdict` є `TranslationVerdict.Morita` |
 | `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | Делегує до `verdict_admits(pair.verdict)` |
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` тоді й лише тоді, коли `pair.forward_markers == pair.inverse_markers` |
@@ -315,7 +316,7 @@ OWL 2 для розв’язного фрагмента DL. Обидва мос�
 ### `Ordinal` {#ordinal}
 
 `Ordinal` кодує зліченні ординальні числа вигляду `ω · n + k` нижче `ε_0`
-за допомогою `{ omega_coefficient: Int, finite_offset: Int }`, упорядкованих
+за допомогою `{ public omega_coefficient: Int, public finite_offset: Int }`, упорядкованих
 лексикографічно. Обидві компоненти мають бути невід’ємними; конструктори
 зберігають сирі вхідні значення `Int` для діагностики, тоді як некоректні
 від’ємні пари не мають ординального порядку або дійсної мітки.
@@ -415,15 +416,15 @@ OWL 2 для розв’язного фрагмента DL. Обидва мос�
 
 | Тип / Функція | Сигнатура / Поля | Семантика |
 | --- | --- | --- |
-| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | Вузол у цілочислово індексованому DAG основних термів (`0..n`) |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` *(приватні поля)* | Вузол у цілочислово індексованому DAG основних термів (`0..n`) |
 | `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | Сконструювати терм і закешувати `arity` |
 | `term_is_constant` | `fn(t: Term) -> Bool` | `true` тоді й лише тоді, коли `t.arity == 0` |
 | `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | Синтаксична рівність до замикання за `symbol`, `arity` та `args` |
-| `Equation` | `{ lhs: Int, rhs: Int }` | Вхідна рівність `lhs ≡ rhs` над ідентифікаторами термів |
+| `Equation` | `{ lhs: Int, rhs: Int }` *(приватні поля)* | Вхідна рівність `lhs ≡ rhs` над ідентифікаторами термів |
 | `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | Сконструювати рівність |
-| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | Повний скінченний універсум термів і рівності для замикання |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` *(приватні поля)* | Повний скінченний універсум термів і рівності для замикання |
 | `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | Сконструювати набір рівностей |
-| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | Кінцеві класи еквівалентності та кількість ітерацій збіжності |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` *(приватні поля)* | Кінцеві класи еквівалентності та кількість ітерацій збіжності |
 | `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | Ініціалізує `UnionFindInt` рівностями `eqs.equations` та ітеративно виконує злиття в таблиці сигнатур до нерухомої точки |
 | `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | Канонічний ідентифікатор представника класу еквівалентності `t_id` |
 | `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `true` тоді й лише тоді, коли `t1_id` і `t2_id` мають спільного представника |
@@ -462,7 +463,7 @@ fn main() {
 | `core.vr` | **unverified** | Реєстр, переклад, диспетчеризація оракула, когерентність спуску та аудит — немає набору `core-tests/` |
 | `protocol.vr` | **unverified** | Шість методів JSON-RPC і типізовані парсери параметрів — немає набору `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Замикання конгруенції з таблицею сигнатур — немає набору `core-tests/` |
-| `coord.vr` | **unverified** | Ординальна алгебра, координати MSFS і вердикти — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) і [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `coord.vr` | **unverified** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) і `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)); набори `MsfsCoord` / `MsfsTheoremCoord` ще не маршрутизовані |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) покриває `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` і `registered_morita_pairs()`; `htt_to_owl2` є точним на розв’язному фрагменті DL із 31 параметризованим свідками зворотним маркером у взаємно однозначній парі з `owl2_to_htt` |
 
 ## Див. також {#see-also}

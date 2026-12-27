@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — an toàn so với tất định"
 description: "Entropy hệ điều hành an toàn mật mã (core.random.secure) được tách biệt theo đường dẫn mount khỏi các bộ sinh số giả ngẫu nhiên có thể tái lập và các phân phối xác suất (core.random.deterministic)."
 status: partial
-status_detail: "Các bộ kiểm thử PRNG tất định và phân phối có độ bao phủ trình thông dịch một phần trên core-tests/math/random và các bộ kiểm thử random; tính tương đương của CSPRNG hệ điều hành qua các nền tảng vẫn đang được theo dõi."
+status_detail: "core-tests/math/random có độ bao phủ trình thông dịch cho việc khởi tạo RandomKey, XorShift128 và PCG; phân phối, xáo trộn và tính tương đương của CSPRNG hệ điều hành qua các nền tảng vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/vi/docs/stdlib/random"
 ---
 
@@ -217,8 +217,8 @@ fn imperative_sampling() {
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | Các hàm trợ giúp điền byte CSPRNG hệ điều hành trên `@intrinsic("random_u64")`. |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — bao phủ `RandomKey`, `XorShift128`, `PCG`, `Rng`, các phân phối và xáo trộn. |
+| `secure.vr` | **unverified** | Các hàm trợ giúp điền byte CSPRNG hệ điều hành trên `@intrinsic("random_u64")` (chưa có bộ kiểm thử `core-tests/` độc lập). |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — bao phủ việc khởi tạo `RandomKey`, `XorShift128` và `PCG`; `Rng`, các phân phối và xáo trộn vẫn cần được định tuyến. |
 
 ## Xem thêm {#see-also}
 

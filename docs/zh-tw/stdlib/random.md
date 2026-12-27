@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — 安全隨機與決定性隨機"
 description: "由掛載路徑區隔密碼學安全的作業系統熵（core.random.secure）與可重現的函式式／具狀態 PRNG 及機率分布（core.random.deterministic）。"
 status: partial
-status_detail: "決定性 PRNG 與機率分布測試套件在 core-tests/math/random 與 random 測試套件上具備部分直譯器涵蓋率；跨平台作業系統 CSPRNG 對等性仍在追蹤中。"
+status_detail: "core-tests/math/random 具備對 RandomKey、XorShift128 與 PCG 建構的直譯器涵蓋率；機率分布、洗牌與跨平台作業系統 CSPRNG 對等性仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/zh-tw/docs/stdlib/random"
 ---
 
@@ -217,8 +217,8 @@ fn imperative_sampling() {
 
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | 基於 `@intrinsic("random_u64")` 的作業系統 CSPRNG 位元組填充輔助函式。 |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — 涵蓋 `RandomKey`、`XorShift128`、`PCG`、`Rng`、機率分布與洗牌。 |
+| `secure.vr` | **unverified** | 基於 `@intrinsic("random_u64")` 的作業系統 CSPRNG 位元組填充輔助函式（尚無獨立的 `core-tests/` 測試套件）。 |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — 涵蓋 `RandomKey`、`XorShift128` 與 `PCG` 建構；`Rng`、機率分布與洗牌尚待納入測試。 |
 
 ## 另請參閱 {#see-also}
 

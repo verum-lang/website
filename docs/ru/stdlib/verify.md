@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Регрессионные тесты интерпретатора покрывают core.verify.level (все двенадцать вариантов VerificationLevel, канонический разбор, проекцию на ординалы и предикаты возможностей). Модули coherence, kernel_v0 и kernel_soundness не подтверждены в инвентаре соответствия; attempt, certificate, kernel_self_soundness, codegen_soundness и separation_soundness не прошли аудит."
 locale: "ru"
 canonicalId: "stdlib/verify"
-canonicalSha256: "f83f4e6fa0d36515"
+canonicalSha256: "33f148d36c5c6608"
 slug: "/ru/docs/stdlib/verify"
 ---
 
@@ -51,6 +51,7 @@ slug: "/ru/docs/stdlib/verify"
 | `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (по умолчанию) | Стандартная SMT-верификация уточнений и контрактов |
 | `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Увеличенный таймаут, портфель решателей, завершаемость и инварианты |
 | `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Перекрёстно проверенные обязательства + перепроверенные ядром сертификаты доказательств |
+| `@verify(coherent_static)` / `@verify(coherent_runtime)` / `@verify(coherent)` | `CoherentStatic` / `CoherentRuntime` / `Coherent` | `proof` | Операционная согласованность AC/OC (α-cert ⟺ ε-cert символьная / времени выполнения / двунаправленная) |
 | `@verify(synthesize)` | `Synthesize` | `proof` | Синтез свидетелей (модально ортогональная верхняя граница) |
 
 :::note{title="Поверхность политик и аттестации, а не решатель времени выполнения"}
@@ -403,8 +404,8 @@ public type LemmaStatus is
 
 | Модуль / реэкспорт | Символы |
 |---|---|
-| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
-| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm`, `CoreType`, `core_term_head`, `CORE_TERM_VARIANT_COUNT` (`31`), `CORE_TYPE_VARIANT_COUNT` (`8`) *(поля записей и вариантов приватны)* |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` *(поля записей и вариантов приватны)* |
 | `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
 | `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
 | `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
@@ -413,28 +414,35 @@ public type LemmaStatus is
 
 `core.verify.kernel_v0` определяет минимальный язык термов исчисления
 конструкций в индексах де Брёйна с 5 конструкторами и модель вывода из 10
-правил:
+правил. Обратите внимание, что зонтичные файлы `mod.vr` в каталогах
+`kernel_v0`, `kernel_v0/lemmas`, `kernel_self_soundness`, `codegen_soundness`
+и `separation_soundness` публично не реэкспортируют свои подмодули;
+подключайте листовые подмодули напрямую (например,
+`core.verify.kernel_v0.soundness.soundness_roster`). Все поля записей и
+вариантов в `kernel_v0` в настоящее время приватны для модуля (используйте
+предоставленные конструкторы и методы доступа):
 
-- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`,
-  `Lam { domain, body }`, `App { function, argument }`, с конструкторами
-  `variable`, `universe`, `type_universe`, `product`, `abstraction`,
-  `application`, а также `same_term`, `substitute`, `is_strictly_positive` и
-  `occurs_in`.
-- **`Context` и `Judgment`**: стек типов де Брёйна (`empty`, `depth`,
-  `extend_context`) и суждение типизации
-  `Judgment { context, term, expected }`.
+- **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
+  `Lam`, `App`, с конструкторами `variable`, `universe`, `type_universe`,
+  `product`, `abstraction`, `application`, а также `same_term`, `substitute`,
+  `is_strictly_positive` и `occurs_in`.
+- **`Context` и `Judgment`** (`core.verify.kernel_v0.{context, judgment}`):
+  стек типов де Брёйна (`empty`, `depth`, `extend_context`, `lookup`,
+  `lookup_shifted`), `ForwardAxiomWitness` и суждение типизации `Judgment`.
 - **`Derivation` и `DefinitionalEquality`**: 10-вариантный `Derivation` (`Var`,
   `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`,
-  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`),
+  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`,
+  с конструкторами `reflexivity`, `beta_step`, `eta_step`, `then_step`),
   `term_of`, `type_of` и конструкторы правил в `core.verify.kernel_v0.rules.*`.
-- **Список аудита (`soundness_roster()`)**: возвращает 10 записей
-  `RuleSoundnessRecord` со статусами `LemmaStatus.{Proved, Admitted, DischargedByFramework}`
-  — 4 правила (`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`) помечены `Proved`, а 6
-  правил (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`)
-  указывают на пять объявлений лемм `@framework` в `core.verify.kernel_v0.lemmas`
-  (`subst_preserves_typing`, `cartesian_closure_for_pi`,
-  `church_rosser_confluence`, `function_extensionality`,
-  `cumulative_universe_inclusion`).
+- **Список аудита (`core.verify.kernel_v0.soundness.soundness_roster()`)**:
+  возвращает 10 записей `RuleSoundnessRecord` со статусами
+  `LemmaStatus.{Proved, Admitted, DischargedByFramework}` — 4 правила
+  (`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`) помечены `Proved`, а 6 правил
+  (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`)
+  указывают на пять объявлений лемм `@framework` в листовых файлах в
+  `core.verify.kernel_v0.lemmas.*` (`subst_preserves_typing`,
+  `cartesian_closure_for_pi`, `church_rosser_confluence`,
+  `function_extensionality`, `cumulative_universe_inclusion`).
 
 :::warning{title="Начальная модель и промышленное нативное ядро"}
 `core.verify.kernel_v0` является начальной моделью со стороны Verum и

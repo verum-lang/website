@@ -6,7 +6,7 @@ status: partial
 status_detail: "Obejmuje Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bezpieczeństwo domenowe) oraz Ring 5.5 (klienci integracyjni). sig/rsa posiada częściowe pokrycie dwupoziomowe; labels i jwt są w trybie regression-only; pozostałe poddrzewa kryptograficzne, PKI, łańcucha dostaw i klientów pozostają niezweryfikowane w inwentarzu zgodności."
 locale: "pl"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "9966ec94ded7c1f2"
+canonicalSha256: "eedd45fed45191d6"
 slug: "/pl/docs/stdlib/security/overview"
 ---
 
@@ -216,7 +216,8 @@ prymitywów Ring 1.5:
 | `TLS_AES_128_GCM_SHA256` | [`sha256`](/pl/docs/stdlib/hash) | [`hkdf_sha256`](/pl/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/pl/docs/stdlib/security/aead) | [`x25519`](/pl/docs/stdlib/security/ecc) |
 | `TLS_AES_256_GCM_SHA384` | [`sha384`](/pl/docs/stdlib/hash) | [`hkdf_sha384`](/pl/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/pl/docs/stdlib/security/aead) | [`x25519`](/pl/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/pl/docs/stdlib/hash) | [`hkdf_sha256`](/pl/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/pl/docs/stdlib/security/aead) | [`x25519`](/pl/docs/stdlib/security/ecc) |
-| `X25519MLKEM768` (hybryda PQ) | — | — | — | [`x25519`](/pl/docs/stdlib/security/ecc) + [`ml_kem` (768)](/pl/docs/stdlib/security/pq) |
+
+*(NIST P-256 ECDHE jest również negocjowane poprzez `NamedGroup.Secp256r1`; postkwantową hybrydę `X25519MLKEM768` można złożyć ręcznie przy użyciu [`ml_kem`](/pl/docs/stdlib/security/pq) z Ring 5 + `x25519` + `hkdf_sha256`, i nie jest ona jeszcze podłączona do negocjacji w `core.net.tls13`.)*
 
 ## Model zagrożeń i granice {#threat-model-and-boundaries}
 
@@ -245,7 +246,7 @@ prymitywów Ring 1.5:
 | AES-128 / AES-256 (szyfr blokowy) | Both tiers | Implementacja referencyjna w czystym Verum zweryfikowana względem wektorów FIPS 197 C.1 / C.3 w interpreterze i AOT. |
 | AES-GCM | Interpreter | Ścieżka 12-bajtowego nonce zweryfikowana w interpreterze; natywne AOT napotyka obecnie ograniczenia obniżania pól spakowanych tablic bajtów. |
 | ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Interpreter | Implementacje RFC 8439 w czystym Verum zweryfikowane w interpreterze; natywne AOT współdzieli ograniczenia obniżania spakowanych tablic. |
-| Ed25519 / P-256 / X25519 / ECVRF | Pure Verum | Implementacje krzywych w czystym Verum w `core/security/ecc/`; X25519 odtwarza wektory RFC 7748 w interpreterze. |
+| Ed25519 / P-256 / ECVRF / X25519 | Pure Verum + X25519 intrinsic | Ed25519, P-256 i ECVRF są zaimplementowane w czystym Verum w `core/security/ecc/`; X25519 deleguje mnożenie skalarne do `@intrinsic("verum.x25519.scalar_mult")` i odtwarza wektory RFC 7748 w interpreterze. |
 | BLS12-381 | Pure Verum | Arytmetyka Montgomery'ego CIOS w czystym Verum, wieża `F_{p^2} → F_{p^6} → F_{p^12}`, optymalne parowanie Ate, hash-to-curve SSWU RFC 9380, agregacja oraz progowe łączenie Shamira (`core/security/ecc/bls12_381.vr`). |
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Partial | Weryfikacja (`core/security/sig/rsa.vr`) posiada częściowe pokrycie dwupoziomowe; szyfrowanie OAEP znajduje się w `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Pure Verum | Implementacje FIPS 203, FIPS 204 i FIPS 205 w czystym Verum w `core/security/pq/`. |

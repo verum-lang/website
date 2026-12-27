@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/theory_interop/bridges yorumlayıcı altında complete durumundadır; coord ve coord_ordinal unverified paketler taşır ve core/protocol/congruence_closure bağımsız paketleri beklemektedir."
 locale: "tr"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "989964aa629c4c97"
+canonicalSha256: "8aa25a5a393818ca"
 slug: "/tr/docs/stdlib/theory-interop"
 ---
 
@@ -179,13 +179,13 @@ public type AuditResult is {
 };
 ```
 
-`AuditResult` üzerindeki erişimci yöntemler: `name(&self) -> Text`,
-`claim_count(&self) -> Int`, `dependency_count(&self) -> Int`,
+`AuditResult` (alanları modüle özeldir) üzerindeki erişimci yöntemler:
+`name(&self) -> Text`, `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`,
 `status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`,
 `dangling_count(&self) -> Int` ve `health(&self) -> Float`.
 
-`core.theory_interop.core` içindeki kanıtlanmış biçimsel teoremler
-(`@verify(formal)`, `proof by auto`): `yoneda_fully_faithful`,
+`core.theory_interop.core` içindeki modüle özel dahili kanıtlanmış biçimsel
+teoremler (`@verify(formal)`, `proof by auto`): `yoneda_fully_faithful`,
 `translation_quality_bounded`, `coherent_translations_compose`,
 `meta_audit_succeeds` ve `zero_obstruction_exact`.
 
@@ -195,9 +195,9 @@ public type AuditResult is {
 
 | Tür / İşlev | İmza / Alanlar | Anlambilim |
 | --- | --- | --- |
-| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | Kurucu `JsonRpcRequest.new(id, method, params)`; `id = -1` bildirimleri işaretler |
-| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | Erişimciler `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; `result` veya `error` alanlarından tam olarak biri doludur |
-| `JsonRpcError` | `{ code: Int, message: Text }` | `Display`, `Debug`, `PartialEq`, `Eq` uygular |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` *(gizli alanlar)* | Kurucu `JsonRpcRequest.new(id, method, params)`; `id = -1` bildirimleri işaretler |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` *(gizli alanlar)* | Erişimciler `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; `result` veya `error` alanlarından tam olarak biri doludur |
+| `JsonRpcError` | `{ code: Int, message: Text }` *(gizli alanlar)* | `Display`, `Debug`, `PartialEq`, `Eq` uygular |
 | `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | `id = 1` atayan kolaylık kurucusu |
 | `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.result` `Maybe.Some(_)` ise `true` |
 | `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.error` `Maybe.Some(_)` ise `true` |
@@ -213,10 +213,10 @@ olarak ya da JSON kodlu bir dizge içinde iç içe geçirilerek geçirilebilir.
 
 | Kayıt | Alanlar | Ayrıştırıcı işlevi |
 | --- | --- | --- |
-| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — `name` ve `body` (`claims` ve/veya `dependencies`) bekler |
-| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — `source`, `target` ve isteğe bağlı `map` bekler |
-| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — `theory` bekler |
-| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — `pairs` bekler |
+| `LoadParams` | `{ theory: Theory }` *(gizli alan)* | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — `name` ve `body` (`claims` ve/veya `dependencies`) bekler |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` *(gizli alanlar)* | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — `source`, `target` ve isteğe bağlı `map` bekler |
+| `AuditParams` | `{ theory_name: Text }` *(gizli alan)* | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — `theory` bekler |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` *(gizli alan)* | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — `pairs` bekler |
 
 `body.claims` içindeki her iddia nesnesi tam olarak dört alan taşımalıdır:
 `id`, `claim_type` (bir `ClaimType` varyant adı), `content` ve `status`
@@ -225,14 +225,15 @@ olarak ya da JSON kodlu bir dizge içinde iç içe geçirilerek geçirilebilir.
 ### Sunucu ve yöntem kataloğu {#server-and-method-catalogue}
 
 `new_server()` boş bir `TheoryInteropServer` döndürür.
-`handle_request(&mut server, req)` (şemsiye kökünde `serve_request` olarak
-yeniden dışa aktarılır) bir isteği dağıtır ve yanıtını döndürür.
+`handle_request(&mut server, req)` (şemsiye kök `core.theory_interop`
+üzerinde yeniden dışa aktarılan `serve_request` ile sarmalanır) bir isteği
+dağıtır ve yanıtını döndürür.
 
 | Yöntem | Parametreler | Başarılı JSON sonucu |
 | --- | --- | --- |
 | `theory/list` | JSON nesnesi (`{}`) | Yükleme sırasına göre kayıtlı teori adları dizisi |
 | `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
-| `theory/audit` | `theory` | Sayımlar (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) ve `health` (sahiplenilmiş bir anlık görüntüyü denetler) |
+| `theory/audit` | `theory` | `theory`, sayımlar (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) ve `health` (sahiplenilmiş bir anlık görüntüyü denetler) |
 | `claim/translate` | `source`, `target`, isteğe bağlı `map` | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
 | `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` veya `{ "coherent": false, "severity": ..., "violation_count": ... }` |
 | `meta/audit` | JSON nesnesi (`{}`) | Yerleşik `T_meta` denetim sonucu |
@@ -260,7 +261,7 @@ yeniden dışa aktarılır) bir isteği dağıtır ve yanıtını döndürür.
 
 | Öğe | İmza / Değer | Anlambilim |
 | --- | --- | --- |
-| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | Çift yönlü bir köprü çifti için üst veri kaydı |
+| `MoritaBridgePair` | `{ public forward_framework, public inverse_framework, public verdict: TranslationVerdict, public forward_markers: Int, public inverse_markers: Int }` | Çift yönlü bir köprü çifti için üst veri kaydı |
 | `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.verdict` `TranslationVerdict.Morita` ise `true` |
 | `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | `verdict_admits(pair.verdict)` işlevine devreder |
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.forward_markers == pair.inverse_markers` ise `true` |
@@ -313,7 +314,7 @@ dışındaki daha yüksek HTT nesneleri yalnızca yaklaşıklanır.
 
 ### `Ordinal` {#ordinal}
 
-`Ordinal`, `{ omega_coefficient: Int, finite_offset: Int }` kullanarak
+`Ordinal`, `{ public omega_coefficient: Int, public finite_offset: Int }` kullanarak
 `ε_0` altındaki `ω · n + k` biçimindeki sayılabilir sıra sayılarını sözlük
 sırasıyla kodlar. Her iki bileşen de negatif olmamalıdır; kurucular
 tanılama için ham `Int` girdilerini korurken geçersiz negatif çiftlerin
@@ -415,15 +416,15 @@ sürede özetler).
 
 | Tür / İşlev | İmza / Alanlar | Anlambilim |
 | --- | --- | --- |
-| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | Tamsayı dizinli temel-terim DAG'ında (`0..n`) düğüm |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` *(gizli alanlar)* | Tamsayı dizinli temel-terim DAG'ında (`0..n`) düğüm |
 | `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | Bir terim oluşturur ve `arity` değerini önbellekler |
 | `term_is_constant` | `fn(t: Term) -> Bool` | `t.arity == 0` ise `true` |
 | `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | `symbol`, `arity` ve `args` üzerinde kapanış öncesi sözdizimsel eşitlik |
-| `Equation` | `{ lhs: Int, rhs: Int }` | Terim kimlikleri üzerinde girdi eşitliği `lhs ≡ rhs` |
+| `Equation` | `{ lhs: Int, rhs: Int }` *(gizli alanlar)* | Terim kimlikleri üzerinde girdi eşitliği `lhs ≡ rhs` |
 | `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | Bir denklem oluşturur |
-| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | Kapatılacak eksiksiz sonlu terim evreni ve denklemler |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` *(gizli alanlar)* | Kapatılacak eksiksiz sonlu terim evreni ve denklemler |
 | `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | Bir denklem kümesi oluşturur |
-| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | Son denklik sınıfları ve yakınsama yineleme sayısı |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` *(gizli alanlar)* | Son denklik sınıfları ve yakınsama yineleme sayısı |
 | `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | `UnionFindInt` yapısını `eqs.equations` ile tohumlar ve imza tablosu birleştirmelerini sabit noktaya dek yineler |
 | `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | `t_id` teriminin denklik sınıfının kanonik temsilci kimliği |
 | `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `t1_id` ve `t2_id` aynı temsilciyi paylaşıyorsa `true` |
@@ -462,7 +463,7 @@ fn main() {
 | `core.vr` | **unverified** | Kayıt defteri, çeviri, kâhin dağıtımı, iniş tutarlılığı ve denetim — `core-tests/` paketi yok |
 | `protocol.vr` | **unverified** | Altı JSON-RPC yöntemi ve türlendirilmiş parametre ayrıştırıcıları — `core-tests/` paketi yok |
 | `congruence_closure.vr` | **unverified** | İmza tablosu denklik kapanışı — `core-tests/` paketi yok |
-| `coord.vr` | **unverified** | Sıra sayısı cebiri, MSFS koordinatları ve hükümler — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) ve [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `coord.vr` | **unverified** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) ve `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)); `MsfsCoord` / `MsfsTheoremCoord` paketleri henüz yönlendirilmemiştir |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges), `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` ve `registered_morita_pairs()` öğelerini kapsar; `htt_to_owl2`, `owl2_to_htt` ile 1'e 1 eşlenmiş 31 tanık-parametreli ters işaretçiyle DL-karar verilebilir parça üzerinde sadıktır |
 
 ## Ayrıca bkz. {#see-also}

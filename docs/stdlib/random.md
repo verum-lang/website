@@ -3,7 +3,7 @@ sidebar_position: 9
 title: random — secure vs deterministic
 description: Cryptographically secure OS entropy (core.random.secure) separated by mount path from reproducible functional and stateful PRNGs and probability distributions (core.random.deterministic).
 status: partial
-status_detail: "Deterministic PRNG and distribution suites carry partial interpreter coverage across core-tests/math/random and random suites; OS CSPRNG parity across platforms remains tracked."
+status_detail: "core-tests/math/random carries interpreter coverage over RandomKey, XorShift128, and PCG construction; distribution, shuffling, and OS CSPRNG parity across platforms remain tracked."
 ---
 
 # `core.random` — Cryptographic and deterministic randomness
@@ -213,8 +213,8 @@ fn imperative_sampling() {
 
 | File | Status | Notes |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | OS CSPRNG byte-filling helpers over `@intrinsic("random_u64")`. |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — covers `RandomKey`, `XorShift128`, `PCG`, `Rng`, distributions, and shuffling. |
+| `secure.vr` | **unverified** | OS CSPRNG byte-filling helpers over `@intrinsic("random_u64")` (no standalone `core-tests/` suite yet). |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — covers `RandomKey`, `XorShift128`, and `PCG` construction; `Rng`, distributions, and shuffling remain to be routed. |
 
 ## See also
 

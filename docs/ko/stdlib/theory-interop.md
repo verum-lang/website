@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/theory_interop/bridges는 인터프리터에서 complete 상태이며, coord 및 coord_ordinal은 unverified 스위트를 보유하고, core/protocol/congruence_closure는 독립 스위트 추가를 기다리고 있습니다."
 locale: "ko"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "989964aa629c4c97"
+canonicalSha256: "8aa25a5a393818ca"
 slug: "/ko/docs/stdlib/theory-interop"
 ---
 
@@ -139,9 +139,9 @@ public type AuditResult is {
 };
 ```
 
-`AuditResult`의 접근자 메서드: `name(&self) -> Text`, `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`, `status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`, `dangling_count(&self) -> Int`, `health(&self) -> Float`.
+`AuditResult`(필드는 모듈 비공개)의 접근자 메서드: `name(&self) -> Text`, `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`, `status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`, `dangling_count(&self) -> Int`, `health(&self) -> Float`.
 
-`core.theory_interop.core`에서 증명된 형식 정리(`@verify(formal)`, `proof by auto`): `yoneda_fully_faithful`, `translation_quality_bounded`, `coherent_translations_compose`, `meta_audit_succeeds`, `zero_obstruction_exact`.
+내부에서 증명된 형식 정리(`@verify(formal)`, `proof by auto`, `core.theory_interop.core`에서 모듈 비공개): `yoneda_fully_faithful`, `translation_quality_bounded`, `coherent_translations_compose`, `meta_audit_succeeds`, `zero_obstruction_exact`.
 
 ## JSON-RPC 와이어 프로토콜 (`core.theory_interop.protocol`) {#json-rpc-wire-protocol-core-theoryinterop-protocol}
 
@@ -149,9 +149,9 @@ public type AuditResult is {
 
 | 타입 / 함수 | 시그니처 / 필드 | 의미 |
 | --- | --- | --- |
-| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | 생성자 `JsonRpcRequest.new(id, method, params)`; `id = -1`은 알림(notification) 표시 |
-| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | 접근자 `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; `result`와 `error` 중 정확히 하나만 채워짐 |
-| `JsonRpcError` | `{ code: Int, message: Text }` | `Display`, `Debug`, `PartialEq`, `Eq` 구현 |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` *(비공개 필드)* | 생성자 `JsonRpcRequest.new(id, method, params)`; `id = -1`은 알림(notification) 표시 |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` *(비공개 필드)* | 접근자 `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; `result`와 `error` 중 정확히 하나만 채워짐 |
+| `JsonRpcError` | `{ code: Int, message: Text }` *(비공개 필드)* | `Display`, `Debug`, `PartialEq`, `Eq` 구현 |
 | `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | `id = 1`을 할당하는 편의 생성자 |
 | `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.result`가 `Maybe.Some(_)`일 때만 `true` |
 | `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.error`가 `Maybe.Some(_)`일 때만 `true` |
@@ -163,22 +163,22 @@ public type AuditResult is {
 
 | 레코드 | 필드 | 파서 함수 |
 | --- | --- | --- |
-| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — `name` 및 `body` (`claims` 및/또는 `dependencies`) 기대 |
-| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — `source`, `target` 및 선택적 `map` 기대 |
-| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — `theory` 기대 |
-| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — `pairs` 기대 |
+| `LoadParams` | `{ theory: Theory }` *(비공개 필드)* | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — `name` 및 `body` (`claims` 및/또는 `dependencies`) 기대 |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` *(비공개 필드)* | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — `source`, `target` 및 선택적 `map` 기대 |
+| `AuditParams` | `{ theory_name: Text }` *(비공개 필드)* | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — `theory` 기대 |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` *(비공개 필드)* | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — `pairs` 기대 |
 
 `body.claims`의 각 명제 객체는 정확히 네 개의 필드를 가져야 합니다: `id`, `claim_type`(`ClaimType` 배리언트 이름), `content`, `status`(`EpistemicStatus` 배리언트 이름).
 
 ### 서버 및 메서드 카탈로그 {#server-and-method-catalogue}
 
-`new_server()`는 빈 `TheoryInteropServer`를 반환합니다. `handle_request(&mut server, req)`(엄브렐러 루트에서 `serve_request`로 재내보내기됨)는 하나의 요청을 디스패치하고 그 응답을 반환합니다.
+`new_server()`는 빈 `TheoryInteropServer`를 반환합니다. `handle_request(&mut server, req)`(엄브렐러 루트 `core.theory_interop`에서 재내보내기되는 `serve_request`로 래핑됨)는 하나의 요청을 디스패치하고 그 응답을 반환합니다.
 
 | 메서드 | 매개변수 | 성공 시 JSON 결과 |
 | --- | --- | --- |
 | `theory/list` | JSON 객체 (`{}`) | 로드 순서대로 등록된 이론 이름 배열 |
 | `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
-| `theory/audit` | `theory` | 개수(`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) 및 `health` (소유된 스냅샷을 감사) |
+| `theory/audit` | `theory` | `theory`, 개수(`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) 및 `health` (소유된 스냅샷을 감사) |
 | `claim/translate` | `source`, `target`, 선택적 `map` | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
 | `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` 또는 `{ "coherent": false, "severity": ..., "violation_count": ... }` |
 | `meta/audit` | JSON 객체 (`{}`) | 내장 `T_meta` 감사 결과 |
@@ -204,7 +204,7 @@ public type AuditResult is {
 
 | 항목 | 시그니처 / 값 | 의미 |
 | --- | --- | --- |
-| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | 양방향 브리지 쌍을 위한 메타데이터 레코드 |
+| `MoritaBridgePair` | `{ public forward_framework, public inverse_framework, public verdict: TranslationVerdict, public forward_markers: Int, public inverse_markers: Int }` | 양방향 브리지 쌍을 위한 메타데이터 레코드 |
 | `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.verdict`가 `TranslationVerdict.Morita`일 때만 `true` |
 | `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | `verdict_admits(pair.verdict)`에 위임 |
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.forward_markers == pair.inverse_markers`일 때만 `true` |
@@ -242,7 +242,7 @@ public type AuditResult is {
 
 ### `Ordinal` {#ordinal}
 
-`Ordinal`은 사전순으로 정렬된 `{ omega_coefficient: Int, finite_offset: Int }`를 사용하여 `ε_0` 미만의 `ω · n + k` 형식의 가산 순서수를 인코딩합니다. 두 성분은 모두 음수가 아니어야 하며, 생성자는 진단을 위해 원시 `Int` 입력을 보존하는 반면 유효하지 않은 음수 쌍에는 순서수 순서나 유효한 레이블이 없습니다.
+`Ordinal`은 사전순으로 정렬된 `{ public omega_coefficient: Int, public finite_offset: Int }`를 사용하여 `ε_0` 미만의 `ω · n + k` 형식의 가산 순서수를 인코딩합니다. 두 성분은 모두 음수가 아니어야 하며, 생성자는 진단을 위해 원시 `Int` 입력을 보존하는 반면 유효하지 않은 음수 쌍에는 순서수 순서나 유효한 레이블이 없습니다.
 
 | 함수 | 시그니처 | 의미 |
 | --- | --- | --- |
@@ -308,15 +308,15 @@ public type AuditResult is {
 
 | 타입 / 함수 | 시그니처 / 필드 | 의미 |
 | --- | --- | --- |
-| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | 정수 인덱스 기저 항 DAG (`0..n`)의 노드 |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` *(비공개 필드)* | 정수 인덱스 기저 항 DAG (`0..n`)의 노드 |
 | `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | 항 생성 및 `arity` 캐싱 |
 | `term_is_constant` | `fn(t: Term) -> Bool` | `t.arity == 0`일 때만 `true` |
 | `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | `symbol`, `arity` 및 `args`에 대한 폐포 전 구문적 동등성 |
-| `Equation` | `{ lhs: Int, rhs: Int }` | 항 ID 간의 입력 등식 `lhs ≡ rhs` |
+| `Equation` | `{ lhs: Int, rhs: Int }` *(비공개 필드)* | 항 ID 간의 입력 등식 `lhs ≡ rhs` |
 | `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | 등식 생성 |
-| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | 닫을 전체 유한 항 우주와 등식 집합 |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` *(비공개 필드)* | 닫을 전체 유한 항 우주와 등식 집합 |
 | `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | 등식 집합 생성 |
-| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | 최종 동치류 및 수렴 반복 횟수 |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` *(비공개 필드)* | 최종 동치류 및 수렴 반복 횟수 |
 | `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | `eqs.equations`로 `UnionFindInt`를 초기화하고 고정점에 도달할 때까지 시그니처 테이블 병합을 반복 |
 | `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | `t_id`의 동치류에 대한 정규 대표원 ID |
 | `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `t1_id`와 `t2_id`가 같은 대표원을 공유할 때만 `true` |
@@ -353,7 +353,7 @@ fn main() {
 | `core.vr` | **unverified** | 레지스트리, 번역, 오라클 디스패치, 하강 일관성 및 감사 — `core-tests/` 스위트 없음 |
 | `protocol.vr` | **unverified** | 6개 JSON-RPC 메서드 및 타입 지정 매개변수 파서 — `core-tests/` 스위트 없음 |
 | `congruence_closure.vr` | **unverified** | 시그니처 테이블 합동 폐포 — `core-tests/` 스위트 없음 |
-| `coord.vr` | **unverified** | 순서수 대수, MSFS 좌표 및 판정 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) 및 [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `coord.vr` | **unverified** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) 및 `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)); `MsfsCoord` / `MsfsTheoremCoord` 스위트는 아직 라우팅되지 않음 |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges)가 `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT` 및 `registered_morita_pairs()`를 커버; `htt_to_owl2`는 `owl2_to_htt`와 1대1로 쌍을 이루는 31개의 증거 매개변수화 역방향 마커를 갖추고 DL-결정 가능 단편에서 충실하게 동작함 |
 
 ## 함께 보기 {#see-also}

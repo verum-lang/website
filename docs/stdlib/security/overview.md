@@ -210,7 +210,8 @@ Ring 1.5 primitives:
 | `TLS_AES_128_GCM_SHA256` | [`sha256`](/docs/stdlib/hash) | [`hkdf_sha256`](/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/docs/stdlib/security/aead) | [`x25519`](/docs/stdlib/security/ecc) |
 | `TLS_AES_256_GCM_SHA384` | [`sha384`](/docs/stdlib/hash) | [`hkdf_sha384`](/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/docs/stdlib/security/aead) | [`x25519`](/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/docs/stdlib/hash) | [`hkdf_sha256`](/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/docs/stdlib/security/aead) | [`x25519`](/docs/stdlib/security/ecc) |
-| `X25519MLKEM768` (PQ hybrid) | — | — | — | [`x25519`](/docs/stdlib/security/ecc) + [`ml_kem` (768)](/docs/stdlib/security/pq) |
+
+*(NIST P-256 ECDHE is also negotiated via `NamedGroup.Secp256r1`; post-quantum hybrid `X25519MLKEM768` can be composed manually using Ring 5 [`ml_kem`](/docs/stdlib/security/pq) + `x25519` + `hkdf_sha256`, and is not yet wired into `core.net.tls13` negotiation.)*
 
 ## Threat model and boundaries
 
@@ -238,7 +239,7 @@ Ring 1.5 primitives:
 | AES-128 / AES-256 (block cipher) | Both tiers | Pure-Verum reference verified against FIPS 197 C.1 / C.3 vectors on interpreter and AOT. |
 | AES-GCM | Interpreter | 12-byte nonce path verified under the interpreter; native AOT currently hits packed byte-array field lowering limits. |
 | ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Interpreter | Pure-Verum RFC 8439 implementations verified under the interpreter; native AOT shares packed-array lowering limits. |
-| Ed25519 / P-256 / X25519 / ECVRF | Pure Verum | Pure-Verum curve implementations in `core/security/ecc/`; X25519 reproduces RFC 7748 vectors on the interpreter. |
+| Ed25519 / P-256 / ECVRF / X25519 | Pure Verum + X25519 intrinsic | Ed25519, P-256, and ECVRF are pure Verum in `core/security/ecc/`; X25519 delegates scalar multiplication to `@intrinsic("verum.x25519.scalar_mult")` and reproduces RFC 7748 vectors on the interpreter. |
 | BLS12-381 | Pure Verum | Pure-Verum CIOS Montgomery arithmetic, tower `F_{p^2} → F_{p^6} → F_{p^12}`, optimal Ate pairing, RFC 9380 SSWU hash-to-curve, aggregation, and Shamir threshold combine (`core/security/ecc/bls12_381.vr`). |
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Partial | Verification (`core/security/sig/rsa.vr`) carries partial dual-tier coverage; OAEP encryption lives in `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Pure Verum | FIPS 203, FIPS 204, and FIPS 205 pure-Verum implementations under `core/security/pq/`. |

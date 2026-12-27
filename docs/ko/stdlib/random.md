@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — 보안 난수 vs 결정적 난수"
 description: "암호학적으로 안전한 OS 엔트로피(core.random.secure)를 재현 가능한 함수형 및 상태 유지 PRNG와 확률 분포(core.random.deterministic)로부터 마운트 경로로 분리합니다."
 status: partial
-status_detail: "결정적 PRNG 및 분포 스위트는 core-tests/math/random 및 random 스위트 전반에서 부분적인 인터프리터 커버리지를 갖추고 있으며, 플랫폼 간 OS CSPRNG 동등성은 계속 추적 중입니다."
+status_detail: "core-tests/math/random은 RandomKey, XorShift128 및 PCG 생성에 대한 인터프리터 커버리지를 갖추고 있으며, 분포, 셔플링 및 플랫폼 간 OS CSPRNG 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/ko/docs/stdlib/random"
 ---
 
@@ -226,8 +226,8 @@ fn imperative_sampling() {
 
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | `@intrinsic("random_u64")` 기반 OS CSPRNG 바이트 채우기 헬퍼. |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey`, `XorShift128`, `PCG`, `Rng`, 분포 및 셔플링을 다룹니다. |
+| `secure.vr` | **unverified** | `@intrinsic("random_u64")` 기반 OS CSPRNG 바이트 채우기 헬퍼 (아직 독립 `core-tests/` 스위트 없음). |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey`, `XorShift128` 및 `PCG` 생성을 다루며, `Rng`, 분포 및 셔플링은 라우팅이 남아 있습니다. |
 
 ## 참고 항목 {#see-also}
 

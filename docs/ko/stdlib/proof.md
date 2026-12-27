@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc는 인터프리터에서 안정적입니다. core.proof.reflection은 적합성 인벤토리에서 아직 미검증 상태이며, contracts_old, tactics, kernel_bridge는 감사 전(unaudited) 상태입니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
 locale: "ko"
 canonicalId: "stdlib/proof"
-canonicalSha256: "98c5e12e20616af0"
+canonicalSha256: "7447eccaa79f7f24"
 slug: "/ko/docs/stdlib/proof"
 ---
 
@@ -54,7 +54,7 @@ fn main() {
     );
     bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
+    assert(bundle_lookup(&bundle, "sha256:sum_nonneg").is_some());
 }
 ```
 
@@ -66,7 +66,7 @@ fn main() {
 | `core.proof.reflection` | 순수 함수를 SMT-LIB 선언 및 공리로 반영 | `ReflectedFunction`, `ReflectabilityVerdict`, `reflected_fn`, `try_reflected_fn`, `is_smtlib_simple_symbol`, `is_smtlib_sort_safe`, `is_reflectable`, `to_smtlib_decl`, `to_smtlib_axiom` |
 | `core.proof.contracts_old` | 사전 상태 `old(...)` 계약 스냅샷 및 프레임 분석 | `ContractsSnapshot`, `OldExpr`, `Postcondition`, `ContractsFrame`, `FrameAnalysis`, `compute_frame_obligations`, `analysis_is_clean` |
 | `core.proof.tactics` | 표준 전술 라이브러리 (`mount core.proof.tactics.*;`로 재내보내지는 8개 하위 모듈) | `basic`, `arithmetic`, `logical`, `structural`, `rewrite`, `combinators`, `forward`, `meta` |
-| `core.proof.kernel_bridge` | K-Refine 선행 조건 별칭 및 커널 인트린직으로의 `@framework` 브리지 | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 엄격한 매개변수화 브리지 9종, 무인자 브리지 19종 |
+| `core.proof.kernel_bridge` | K-Refine 선행 조건 별칭 및 커널 인트린직으로의 `@framework` 브리지 | `StrictPos`, `NonNegInt`, `CatLevelGte1`, `True`, 엄격한 매개변수화 브리지 9종, 무인자 브리지 20종 |
 
 ---
 
@@ -80,7 +80,7 @@ fn main() {
 ### `GoalHash` {#goalhash}
 
 ```verum
-public type GoalHash is { digest: Text };   // SMT-LIB 목표의 결정론적 해시
+public type GoalHash is { public digest: Text };   // SMT-LIB 목표의 결정론적 해시
 
 public fn goal_hash(digest: Text) -> GoalHash;
 ```
@@ -89,11 +89,11 @@ public fn goal_hash(digest: Text) -> GoalHash;
 
 ```verum
 public type ProofCertificate is {
-    goal_text: Text,                     // 렌더링된 SMT-LIB 목표
-    solver: Text,                        // 예: "verum-native", "z3", "portfolio", "manual"
-    proof_object: Text,                  // 솔버 네이티브 증명 항 (base64)
-    duration_ms: Int{>= 0},
-    timestamp: Text,                     // ISO-8601
+    public goal_text: Text,              // 렌더링된 SMT-LIB 목표
+    public solver: Text,                 // 예: "verum-native", "z3", "portfolio", "manual"
+    public proof_object: Text,           // 솔버 네이티브 증명 항 (base64)
+    public duration_ms: Int{>= 0},
+    public timestamp: Text,              // ISO-8601
 };
 
 public fn proof_certificate(
@@ -109,15 +109,15 @@ public fn proof_certificate(
 
 ```verum
 public type BundleMetadata is {
-    compiler_version: Text,
-    source_path: Text,
-    certificate_count: Int{>= 0},
-    total_duration_ms: Int{>= 0},
+    public compiler_version: Text,
+    public source_path: Text,
+    public certificate_count: Int{>= 0},
+    public total_duration_ms: Int{>= 0},
 };
 
 public type ProofBundle is {
-    certificates: Map<Text, ProofCertificate>,
-    metadata: BundleMetadata,
+    public certificates: Map<Text, ProofCertificate>,
+    public metadata: BundleMetadata,
 };
 
 public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
@@ -238,7 +238,7 @@ public fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```verum
 public type ReflectabilityVerdict is
     | Reflectable
-    | NotReflectable { reason: Text };
+    | NotReflectable { public reason: Text };
 
 public fn is_reflectable(
     name: Text,
@@ -349,7 +349,6 @@ fn check_increment_contract() {
     let wide_frame = frame_with(frame, "self.dirty");
     let report = compute_frame_obligations(&post, &wide_frame);
     assert(!analysis_is_clean(&report));
-    assert_eq(report.unconstrained_modifications.len(), 1);
 }
 ```
 
@@ -551,7 +550,7 @@ theorem sum_positive(a: Int, b: Int)
 | 하위 모듈 | 상태 | 적합성 스위트 및 비고 |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`, `ProofCertificate`, `ProofBundle` add/lookup/remove/clear/idempotence |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectedFunction`, SMT-LIB 검증 및 렌더링 |
+| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` 및 `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | 사전 상태 스냅샷 및 프레임 의무 분석 |
 | `core.proof.tactics` | **undocumented** | 8개 표준 전술 하위 모듈 |
 | `core.proof.kernel_bridge` | **undocumented** | K-Refine 별칭 및 `@framework` 커널 브리지 공리 |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/theory_interop/bridges ở trạng thái complete dưới trình thông dịch; coord và coord_ordinal mang các bộ kiểm thử unverified, còn core/protocol/congruence_closure đang chờ các bộ kiểm thử độc lập."
 locale: "vi"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "989964aa629c4c97"
+canonicalSha256: "8aa25a5a393818ca"
 slug: "/vi/docs/stdlib/theory-interop"
 ---
 
@@ -139,9 +139,9 @@ public type AuditResult is {
 };
 ```
 
-Các phương thức truy cập trên `AuditResult`: `name(&self) -> Text`, `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`, `status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`, `dangling_count(&self) -> Int` và `health(&self) -> Float`.
+Các phương thức truy cập trên `AuditResult` (có các trường riêng tư theo mô-đun): `name(&self) -> Text`, `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`, `status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`, `dangling_count(&self) -> Int` và `health(&self) -> Float`.
 
-Các định lý hình thức đã chứng minh (`@verify(formal)`, `proof by auto`) trong `core.theory_interop.core`: `yoneda_fully_faithful`, `translation_quality_bounded`, `coherent_translations_compose`, `meta_audit_succeeds` và `zero_obstruction_exact`.
+Các định lý hình thức đã chứng minh nội bộ (`@verify(formal)`, `proof by auto`, riêng tư theo mô-đun trong `core.theory_interop.core`): `yoneda_fully_faithful`, `translation_quality_bounded`, `coherent_translations_compose`, `meta_audit_succeeds` và `zero_obstruction_exact`.
 
 ## Giao thức dây JSON-RPC (`core.theory_interop.protocol`) {#json-rpc-wire-protocol-core-theoryinterop-protocol}
 
@@ -149,9 +149,9 @@ Các định lý hình thức đã chứng minh (`@verify(formal)`, `proof by au
 
 | Kiểu / Hàm | Chữ ký / Trường | Ngữ nghĩa |
 | --- | --- | --- |
-| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | Hàm tạo `JsonRpcRequest.new(id, method, params)`; `id = -1` đánh dấu thông báo |
-| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | Bộ truy cập `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; đúng một trong hai trường `result` hoặc `error` được điền |
-| `JsonRpcError` | `{ code: Int, message: Text }` | Triển khai `Display`, `Debug`, `PartialEq`, `Eq` |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` *(các trường riêng tư)* | Hàm tạo `JsonRpcRequest.new(id, method, params)`; `id = -1` đánh dấu thông báo |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` *(các trường riêng tư)* | Bộ truy cập `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; đúng một trong hai trường `result` hoặc `error` được điền |
+| `JsonRpcError` | `{ code: Int, message: Text }` *(các trường riêng tư)* | Triển khai `Display`, `Debug`, `PartialEq`, `Eq` |
 | `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | Hàm tạo tiện lợi gán `id = 1` |
 | `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` khi và chỉ khi `resp.result` là `Maybe.Some(_)` |
 | `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` khi và chỉ khi `resp.error` là `Maybe.Some(_)` |
@@ -163,22 +163,22 @@ Các bộ giải mã tham số phân tích một tài liệu JSON hoàn chỉnh 
 
 | Bản ghi | Trường | Hàm phân tích |
 | --- | --- | --- |
-| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — kỳ vọng `name` và `body` (`claims` và/hoặc `dependencies`) |
-| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — kỳ vọng `source`, `target`, và `map` tùy chọn |
-| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — kỳ vọng `theory` |
-| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — kỳ vọng `pairs` |
+| `LoadParams` | `{ theory: Theory }` *(trường riêng tư)* | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — kỳ vọng `name` và `body` (`claims` và/hoặc `dependencies`) |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` *(các trường riêng tư)* | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — kỳ vọng `source`, `target`, và `map` tùy chọn |
+| `AuditParams` | `{ theory_name: Text }` *(trường riêng tư)* | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — kỳ vọng `theory` |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` *(trường riêng tư)* | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — kỳ vọng `pairs` |
 
 Mỗi đối tượng khẳng định trong `body.claims` phải mang chính xác bốn trường: `id`, `claim_type` (tên biến thể của `ClaimType`), `content` và `status` (tên biến thể của `EpistemicStatus`).
 
 ### Máy chủ và danh mục phương thức {#server-and-method-catalogue}
 
-`new_server()` trả về một `TheoryInteropServer` rỗng. `handle_request(&mut server, req)` (được tái xuất tại gốc bao quát với tên `serve_request`) điều phối một yêu cầu và trả về phản hồi của nó.
+`new_server()` trả về một `TheoryInteropServer` rỗng. `handle_request(&mut server, req)` (được bọc bởi `serve_request`, hàm này được tái xuất tại gốc bao quát `core.theory_interop`) điều phối một yêu cầu và trả về phản hồi của nó.
 
 | Phương thức | Tham số | Kết quả JSON thành công |
 | --- | --- | --- |
 | `theory/list` | Đối tượng JSON (`{}`) | Mảng các tên lý thuyết đã đăng ký theo thứ tự nạp |
 | `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
-| `theory/audit` | `theory` | Các số đếm (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) và `health` (kiểm toán một bản chụp thuộc sở hữu) |
+| `theory/audit` | `theory` | `theory`, các số đếm (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) và `health` (kiểm toán một bản chụp thuộc sở hữu) |
 | `claim/translate` | `source`, `target`, `map` tùy chọn | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
 | `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` hoặc `{ "coherent": false, "severity": ..., "violation_count": ... }` |
 | `meta/audit` | Đối tượng JSON (`{}`) | Kết quả kiểm toán `T_meta` dựng sẵn |
@@ -204,7 +204,7 @@ Ví dụ payload tham số cho `theory/load`:
 
 | Thành phần | Chữ ký / Giá trị | Ngữ nghĩa |
 | --- | --- | --- |
-| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | Bản ghi siêu dữ liệu cho một cặp cầu nối hai chiều |
+| `MoritaBridgePair` | `{ public forward_framework, public inverse_framework, public verdict: TranslationVerdict, public forward_markers: Int, public inverse_markers: Int }` | Bản ghi siêu dữ liệu cho một cặp cầu nối hai chiều |
 | `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `true` khi và chỉ khi `pair.verdict` là `TranslationVerdict.Morita` |
 | `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | Ủy quyền cho `verdict_admits(pair.verdict)` |
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` khi và chỉ khi `pair.forward_markers == pair.inverse_markers` |
@@ -242,7 +242,7 @@ Thao tác trên `Articulation` và `Enactment` từ `core.action`:
 
 ### `Ordinal` {#ordinal}
 
-`Ordinal` mã hóa các số thứ tự đếm được dạng `ω · n + k` nhỏ hơn `ε_0` bằng `{ omega_coefficient: Int, finite_offset: Int }`, được sắp xếp theo thứ tự từ điển. Cả hai thành phần đều phải không âm; các hàm tạo bảo toàn đầu vào `Int` thô cho mục đích chẩn đoán, trong khi các cặp âm không hợp lệ không có thứ tự số thứ tự hay nhãn hợp lệ.
+`Ordinal` mã hóa các số thứ tự đếm được dạng `ω · n + k` nhỏ hơn `ε_0` bằng `{ public omega_coefficient: Int, public finite_offset: Int }`, được sắp xếp theo thứ tự từ điển. Cả hai thành phần đều phải không âm; các hàm tạo bảo toàn đầu vào `Int` thô cho mục đích chẩn đoán, trong khi các cặp âm không hợp lệ không có thứ tự số thứ tự hay nhãn hợp lệ.
 
 | Hàm | Chữ ký | Ngữ nghĩa |
 | --- | --- | --- |
@@ -315,15 +315,15 @@ tổng hợp các phụ thuộc đa khung của một định lý thông qua
 
 | Kiểu / Hàm | Chữ ký / Trường | Ngữ nghĩa |
 | --- | --- | --- |
-| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | Nút trong DAG hạng nền đánh chỉ mục bằng số nguyên (`0..n`) |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` *(các trường riêng tư)* | Nút trong DAG hạng nền đánh chỉ mục bằng số nguyên (`0..n`) |
 | `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | Khởi tạo một hạng và lưu đệm `arity` |
 | `term_is_constant` | `fn(t: Term) -> Bool` | `true` khi và chỉ khi `t.arity == 0` |
 | `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | Bằng nhau cú pháp trước bao đóng trên `symbol`, `arity` và `args` |
-| `Equation` | `{ lhs: Int, rhs: Int }` | Đẳng thức đầu vào `lhs ≡ rhs` trên các ID hạng |
+| `Equation` | `{ lhs: Int, rhs: Int }` *(các trường riêng tư)* | Đẳng thức đầu vào `lhs ≡ rhs` trên các ID hạng |
 | `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | Khởi tạo một đẳng thức |
-| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | Vũ trụ hạng hữu hạn hoàn chỉnh và các đẳng thức cần đóng |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` *(các trường riêng tư)* | Vũ trụ hạng hữu hạn hoàn chỉnh và các đẳng thức cần đóng |
 | `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | Khởi tạo một tập đẳng thức |
-| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | Các lớp tương đương cuối cùng và số lần lặp hội tụ |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` *(các trường riêng tư)* | Các lớp tương đương cuối cùng và số lần lặp hội tụ |
 | `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | Khởi gieo `UnionFindInt` bằng `eqs.equations` và lặp các phép hợp nhất bảng chữ ký tới điểm bất động |
 | `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | ID đại diện chuẩn tắc của lớp tương đương chứa `t_id` |
 | `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `true` khi và chỉ khi `t1_id` và `t2_id` dùng chung một đại diện |
@@ -360,7 +360,7 @@ fn main() {
 | `core.vr` | **unverified** | Sổ đăng ký, chuyển dịch, điều phối oracle, tính nhất quán hạ tầng và kiểm toán — chưa có bộ kiểm thử `core-tests/` |
 | `protocol.vr` | **unverified** | Sáu phương thức JSON-RPC và bộ phân tích tham số định kiểu — chưa có bộ kiểm thử `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Bao đóng tương đẳng bảng chữ ký — chưa có bộ kiểm thử `core-tests/` |
-| `coord.vr` | **unverified** | Đại số thứ tự, tọa độ MSFS và phán quyết — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) và [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `coord.vr` | **unverified** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) và `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)); các bộ kiểm thử `MsfsCoord` / `MsfsTheoremCoord` chưa được định tuyến |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) bao phủ `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, và `registered_morita_pairs()`; `htt_to_owl2` trung thực trên phân mảnh DL khả quyết với 31 dấu hiệu nghịch đảo tham số hóa theo nhân chứng ghép cặp 1-1 với `owl2_to_htt` |
 
 ## Xem thêm {#see-also}

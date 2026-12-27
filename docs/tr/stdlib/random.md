@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — güvenli ve deterministik"
 description: "Kriptografik olarak güvenli işletim sistemi entropisi (core.random.secure), bağlama (mount) yoluyla yeniden üretilebilir işlevsel ve durumlu PRNG'ler ile olasılık dağılımlarından (core.random.deterministic) ayrılır."
 status: partial
-status_detail: "Deterministik PRNG ve dağılım paketleri core-tests/math/random ve random paketleri genelinde kısmi yorumlayıcı kapsamına sahiptir; platformlar arası İS CSPRNG denkliği izlenmeye devam etmektedir."
+status_detail: "core-tests/math/random paketi RandomKey, XorShift128 ve PCG oluşturma üzerinde yorumlayıcı kapsamına sahiptir; dağılım, karıştırma ve platformlar arası İS CSPRNG denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/tr/docs/stdlib/random"
 ---
 
@@ -217,8 +217,8 @@ fn imperative_sampling() {
 
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | `@intrinsic("random_u64")` üzerinde İS CSPRNG bayt doldurma yardımcıları. |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey`, `XorShift128`, `PCG`, `Rng`, dağılımlar ve karıştırmayı kapsar. |
+| `secure.vr` | **unverified** | `@intrinsic("random_u64")` üzerinde İS CSPRNG bayt doldurma yardımcıları (henüz bağımsız `core-tests/` paketi yok). |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey`, `XorShift128` ve `PCG` oluşturmayı kapsar; `Rng`, dağılımlar ve karıştırma henüz yönlendirilmeyi beklemektedir. |
 
 ## Ayrıca bakınız {#see-also}
 

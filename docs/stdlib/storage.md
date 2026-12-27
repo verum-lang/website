@@ -247,7 +247,7 @@ For custom AWS REST requests outside `ObjectStore`, call the SigV4 helpers direc
 
 | File | Status | Notes |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — checked construction, case-insensitive metadata, pagination, `PresignMethod`, and `StorageError` formatting. |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError` construction/disjointness/`Display` and `PresignMethod` variants. |
 | `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 header, presigned GET, STS session PUT, and invalid-input vectors. |
 | `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 target addressing, key encoding, request signing, and `ObjectStore` adapter behavior. |
 

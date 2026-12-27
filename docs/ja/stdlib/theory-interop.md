@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/theory_interop/bridges はインタープリタ下で complete です。coord および coord_ordinal は unverified のスイートを持ち、core/protocol/congruence_closure は独立したスイートが未整備です。"
 locale: "ja"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "989964aa629c4c97"
+canonicalSha256: "8aa25a5a393818ca"
 slug: "/ja/docs/stdlib/theory-interop"
 ---
 
@@ -139,9 +139,9 @@ public type AuditResult is {
 };
 ```
 
-`AuditResult` のアクセサメソッド：`name(&self) -> Text`、`claim_count(&self) -> Int`、`dependency_count(&self) -> Int`、`status_change_count(&self) -> Int`、`cycle_count(&self) -> Int`、`dangling_count(&self) -> Int`、および `health(&self) -> Float`。
+`AuditResult`（フィールドはモジュール非公開）のアクセサメソッド：`name(&self) -> Text`、`claim_count(&self) -> Int`、`dependency_count(&self) -> Int`、`status_change_count(&self) -> Int`、`cycle_count(&self) -> Int`、`dangling_count(&self) -> Int`、および `health(&self) -> Float`。
 
-`core.theory_interop.core` で証明済みの形式定理（`@verify(formal)`、`proof by auto`）：`yoneda_fully_faithful`、`translation_quality_bounded`、`coherent_translations_compose`、`meta_audit_succeeds`、および `zero_obstruction_exact`。
+`core.theory_interop.core` でモジュール非公開の内部証明済み形式定理（`@verify(formal)`、`proof by auto`）：`yoneda_fully_faithful`、`translation_quality_bounded`、`coherent_translations_compose`、`meta_audit_succeeds`、および `zero_obstruction_exact`。
 
 ## JSON-RPC ワイヤプロトコル (`core.theory_interop.protocol`) {#json-rpc-wire-protocol-core-theoryinterop-protocol}
 
@@ -149,9 +149,9 @@ public type AuditResult is {
 
 | 型 / 関数 | シグネチャ / フィールド | セマンティクス |
 | --- | --- | --- |
-| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | コンストラクタ `JsonRpcRequest.new(id, method, params)`；`id = -1` は通知を表す |
-| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | アクセサ `id(&self) -> Int`、`result(&self) -> Maybe<Text>`；`result` と `error` のちょうど一方のみが設定される |
-| `JsonRpcError` | `{ code: Int, message: Text }` | `Display`、`Debug`、`PartialEq`、`Eq` を実装 |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` *(非公開フィールド)* | コンストラクタ `JsonRpcRequest.new(id, method, params)`；`id = -1` は通知を表す |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` *(非公開フィールド)* | アクセサ `id(&self) -> Int`、`result(&self) -> Maybe<Text>`；`result` と `error` のちょうど一方のみが設定される |
+| `JsonRpcError` | `{ code: Int, message: Text }` *(非公開フィールド)* | `Display`、`Debug`、`PartialEq`、`Eq` を実装 |
 | `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | `id = 1` を割り当てる簡易コンストラクタ |
 | `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.result` が `Maybe.Some(_)` の場合に限り `true` |
 | `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `resp.error` が `Maybe.Some(_)` の場合に限り `true` |
@@ -163,22 +163,22 @@ public type AuditResult is {
 
 | レコード | フィールド | パーサー関数 |
 | --- | --- | --- |
-| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — `name` および `body`（`claims` および／または `dependencies`）を期待 |
-| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — `source`、`target`、および任意の `map` を期待 |
-| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — `theory` を期待 |
-| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — `pairs` を期待 |
+| `LoadParams` | `{ theory: Theory }` *(非公開フィールド)* | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — `name` および `body`（`claims` および／または `dependencies`）を期待 |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` *(非公開フィールド)* | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — `source`、`target`、および任意の `map` を期待 |
+| `AuditParams` | `{ theory_name: Text }` *(非公開フィールド)* | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — `theory` を期待 |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` *(非公開フィールド)* | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — `pairs` を期待 |
 
 `body.claims` 内の各主張オブジェクトは、ちょうど 4 つのフィールド `id`、`claim_type`（`ClaimType` バリアント名）、`content`、および `status`（`EpistemicStatus` バリアント名）を持つ必要があります。
 
 ### サーバーとメソッドカタログ {#server-and-method-catalogue}
 
-`new_server()` は空の `TheoryInteropServer` を返します。`handle_request(&mut server, req)`（アンブレラルートでは `serve_request` として再エクスポート）は 1 件のリクエストをディスパッチし、そのレスポンスを返します。
+`new_server()` は空の `TheoryInteropServer` を返します。`handle_request(&mut server, req)`（アンブレラルート `core.theory_interop` で再エクスポートされる `serve_request` によってラップ）は 1 件のリクエストをディスパッチし、そのレスポンスを返します。
 
 | メソッド | パラメータ | 成功時の JSON 結果 |
 | --- | --- | --- |
 | `theory/list` | JSON オブジェクト (`{}`) | ロード順の登録済み理論名の配列 |
 | `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
-| `theory/audit` | `theory` | カウント（`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`）および `health`（所有されたスナップショットを監査） |
+| `theory/audit` | `theory` | `theory`、カウント（`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`）、および `health`（所有されたスナップショットを監査） |
 | `claim/translate` | `source`, `target`, 任意の `map` | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
 | `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` または `{ "coherent": false, "severity": ..., "violation_count": ... }` |
 | `meta/audit` | JSON オブジェクト (`{}`) | 組み込み `T_meta` の監査結果 |
@@ -204,7 +204,7 @@ public type AuditResult is {
 
 | 項目 | シグネチャ / 値 | セマンティクス |
 | --- | --- | --- |
-| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | 双方向ブリッジペアのメタデータレコード |
+| `MoritaBridgePair` | `{ public forward_framework, public inverse_framework, public verdict: TranslationVerdict, public forward_markers: Int, public inverse_markers: Int }` | 双方向ブリッジペアのメタデータレコード |
 | `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.verdict` が `TranslationVerdict.Morita` の場合に限り `true` |
 | `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | `verdict_admits(pair.verdict)` へ委譲 |
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `pair.forward_markers == pair.inverse_markers` の場合に限り `true` |
@@ -242,7 +242,7 @@ Morita 同値は閉世界仮定を注入することなく OWL 2 DL Direct Seman
 
 ### `Ordinal` {#ordinal}
 
-`Ordinal` は `{ omega_coefficient: Int, finite_offset: Int }` を用いて $\varepsilon_0$ 未満の `ω · n + k` 形式の可算順序数をエンコードし、辞書式順序で比較します。両成分とも非負でなければなりません。コンストラクタは診断用に生の `Int` 入力をそのまま保持する一方、無効な負のペアは順序数上の順序や有効なラベルを持ちません。
+`Ordinal` は `{ public omega_coefficient: Int, public finite_offset: Int }` を用いて $\varepsilon_0$ 未満の `ω · n + k` 形式の可算順序数をエンコードし、辞書式順序で比較します。両成分とも非負でなければなりません。コンストラクタは診断用に生の `Int` 入力をそのまま保持する一方、無効な負のペアは順序数上の順序や有効なラベルを持ちません。
 
 | 関数 | シグネチャ | セマンティクス |
 | --- | --- | --- |
@@ -308,15 +308,15 @@ Morita 同値は閉世界仮定を注入することなく OWL 2 DL Direct Seman
 
 | 型 / 関数 | シグネチャ / フィールド | セマンティクス |
 | --- | --- | --- |
-| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | 整数インデックス付き基底項 DAG（`0..n`）内のノード |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` *(非公開フィールド)* | 整数インデックス付き基底項 DAG（`0..n`）内のノード |
 | `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | 項を構築し `arity` をキャッシュ |
 | `term_is_constant` | `fn(t: Term) -> Bool` | `t.arity == 0` の場合に限り `true` |
 | `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | `symbol`、`arity`、および `args` 上の閉包前構文的等価性 |
-| `Equation` | `{ lhs: Int, rhs: Int }` | 項 ID 上の入力等式 `lhs ≡ rhs` |
+| `Equation` | `{ lhs: Int, rhs: Int }` *(非公開フィールド)* | 項 ID 上の入力等式 `lhs ≡ rhs` |
 | `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | 等式を構築 |
-| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | 閉包対象となる完全な有限項宇宙および等式群 |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` *(非公開フィールド)* | 閉包対象となる完全な有限項宇宙および等式群 |
 | `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | 等式集合を構築 |
-| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | 最終的な同値類と収束反復回数 |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` *(非公開フィールド)* | 最終的な同値類と収束反復回数 |
 | `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | `eqs.equations` で `UnionFindInt` を初期化し、不動点までシグネチャテーブルのマージを反復 |
 | `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | `t_id` が属する同値類の正規代表元 ID |
 | `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `t1_id` と `t2_id` が代表元を共有している場合に限り `true` |
@@ -353,7 +353,7 @@ fn main() {
 | `core.vr` | **unverified** | レジストリ、翻訳、オラクルディスパッチ、降下整合性、および監査 — `core-tests/` スイートなし |
 | `protocol.vr` | **unverified** | 6 つの JSON-RPC メソッドおよび型付きパラメータパーサー — `core-tests/` スイートなし |
 | `congruence_closure.vr` | **unverified** | シグネチャテーブル一致閉包 — `core-tests/` スイートなし |
-| `coord.vr` | **unverified** | 順序数代数、MSFS 座標、および判定 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) および [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `coord.vr` | **unverified** | `TranslationVerdict`（[core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)）および `Ordinal`（[core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)）；`MsfsCoord` / `MsfsTheoremCoord` スイートはまだルーティングされていません |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) が `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT`、および `registered_morita_pairs()` をカバー；`htt_to_owl2` は DL 決定可能フラグメントに対して忠実であり、`owl2_to_htt` と 1 対 1 で対になる 31 個の証人パラメータ化済み逆方向マーカーを備えています |
 
 ## 関連項目 {#see-also}

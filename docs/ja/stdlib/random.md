@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — 暗号学的安全 vs 決定論的"
 description: "暗号学的に安全な OS エントロピー（core.random.secure）と、再現可能な関数的・状態付き PRNG および確率分布（core.random.deterministic）をマウントパスで明確に分離します。"
 status: partial
-status_detail: "決定論的 PRNG および確率分布スイートは core-tests/math/random と random スイートにわたって部分的なインタプリタカバレッジを持ちます。プラットフォーム間の OS CSPRNG パリティは引き続き追跡対象です。"
+status_detail: "core-tests/math/random は RandomKey、XorShift128、および PCG の構築に対するインタプリタカバレッジを持ちます。確率分布、シャッフル、およびプラットフォーム間の OS CSPRNG パリティは引き続き追跡対象です。"
 locale: "ja"
 canonicalId: "stdlib/random"
-canonicalSha256: "86a37a5c82a21fa3"
+canonicalSha256: "b0cf274e884b72b6"
 slug: "/ja/docs/stdlib/random"
 ---
 
@@ -217,8 +217,8 @@ fn imperative_sampling() {
 
 | ファイル | ステータス | 備考 |
 | --- | --- | --- |
-| `secure.vr` | **undocumented** | `@intrinsic("random_u64")` 上の OS CSPRNG バイト充填ヘルパー。 |
-| `deterministic.vr` | **complete** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey`、`XorShift128`、`PCG`、`Rng`、確率分布、およびシャッフルをカバー。 |
+| `secure.vr` | **unverified** | `@intrinsic("random_u64")` 上の OS CSPRNG バイト充填ヘルパー（独立した `core-tests/` スイートは未作成）。 |
+| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey`、`XorShift128`、および `PCG` の構築をカバー。`Rng`、確率分布、およびシャッフルはルーティング待ち。 |
 
 ## 関連項目 {#see-also}
 

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "La cobertura de regresión del intérprete ejercita core.verify.level (las doce variantes de VerificationLevel, análisis canónico, proyección ordinal y predicados de capacidad). coherence, kernel_v0 y kernel_soundness siguen sin verificarse en el inventario de conformidad; attempt, certificate, kernel_self_soundness, codegen_soundness y separation_soundness no están auditados."
 locale: "es"
 canonicalId: "stdlib/verify"
-canonicalSha256: "f83f4e6fa0d36515"
+canonicalSha256: "33f148d36c5c6608"
 slug: "/es/docs/stdlib/verify"
 ---
 
@@ -35,6 +35,7 @@ slug: "/es/docs/stdlib/verify"
 | `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (por defecto) | Verificación SMT estándar de refinamientos y contratos |
 | `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Tiempo de espera extendido, carrera de portafolio, terminación e invariantes |
 | `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Obligaciones con validación cruzada + certificados de prueba recomprobados por el núcleo |
+| `@verify(coherent_static)` / `@verify(coherent_runtime)` / `@verify(coherent)` | `CoherentStatic` / `CoherentRuntime` / `Coherent` | `proof` | Coherencia operativa AC/OC (α-cert ⟺ ε-cert simbólico/en tiempo de ejecución/bidireccional) |
 | `@verify(synthesize)` | `Synthesize` | `proof` | Síntesis de testigos (cota superior modalmente ortogonal) |
 
 :::note{title="Superficie de política y atestación, no un solucionador en tiempo de ejecución"}
@@ -346,20 +347,20 @@ El inventario distingue deliberadamente entre clasificación de esquema abstract
 
 | Módulo / reexportación | Símbolos |
 |---|---|
-| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
-| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm`, `CoreType`, `core_term_head`, `CORE_TERM_VARIANT_COUNT` (`31`), `CORE_TYPE_VARIANT_COUNT` (`8`) *(los campos de registros y variantes son privados)* |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` *(los campos de registros y variantes son privados)* |
 | `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
 | `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
 | `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
 
 ### Modelo CoC inicial (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
 
-`core.verify.kernel_v0` define un lenguaje de términos mínimo del Cálculo de Construcciones de Bruijn de 5 constructores y un modelo de derivación de 10 reglas:
+`core.verify.kernel_v0` define un lenguaje de términos mínimo del Cálculo de Construcciones de Bruijn de 5 constructores y un modelo de derivación de 10 reglas. Ten en cuenta que los archivos paraguas `mod.vr` bajo `kernel_v0`, `kernel_v0/lemmas`, `kernel_self_soundness`, `codegen_soundness` y `separation_soundness` no reexportan públicamente sus submódulos; monta directamente los submódulos hoja (por ejemplo, `core.verify.kernel_v0.soundness.soundness_roster`). Todos los campos de registros y variantes en `kernel_v0` son actualmente privados al módulo (usa los constructores y descriptores de acceso proporcionados):
 
-- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`, `Lam { domain, body }`, `App { function, argument }`, con constructores `variable`, `universe`, `type_universe`, `product`, `abstraction`, `application`, además de `same_term`, `substitute`, `is_strictly_positive` y `occurs_in`.
-- **`Context` y `Judgment`**: pila de tipos de Bruijn (`empty`, `depth`, `extend_context`) y juicio de tipado `Judgment { context, term, expected }`.
-- **`Derivation` y `DefinitionalEquality`**: `Derivation` de 10 casos (`Var`, `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`, `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`), `term_of`, `type_of` y constructores de reglas bajo `core.verify.kernel_v0.rules.*`.
-- **Lista de auditoría (`soundness_roster()`)**: devuelve 10 entradas `RuleSoundnessRecord` con `LemmaStatus.{Proved, Admitted, DischargedByFramework}` — 4 reglas (`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`) están marcadas como `Proved`, y 6 reglas (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`) apuntan a cinco declaraciones de lemas `@framework` en `core.verify.kernel_v0.lemmas` (`subst_preserves_typing`, `cartesian_closure_for_pi`, `church_rosser_confluence`, `function_extensionality`, `cumulative_universe_inclusion`).
+- **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`, `Lam`, `App`, con constructores `variable`, `universe`, `type_universe`, `product`, `abstraction`, `application`, además de `same_term`, `substitute`, `is_strictly_positive` y `occurs_in`.
+- **`Context` y `Judgment`** (`core.verify.kernel_v0.{context, judgment}`): pila de tipos de Bruijn (`empty`, `depth`, `extend_context`, `lookup`, `lookup_shifted`), `ForwardAxiomWitness` y juicio de tipado `Judgment`.
+- **`Derivation` y `DefinitionalEquality`**: `Derivation` de 10 casos (`Var`, `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`, `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`, con constructores `reflexivity`, `beta_step`, `eta_step`, `then_step`), `term_of`, `type_of` y constructores de reglas bajo `core.verify.kernel_v0.rules.*`.
+- **Lista de auditoría (`core.verify.kernel_v0.soundness.soundness_roster()`)**: devuelve 10 entradas `RuleSoundnessRecord` con `LemmaStatus.{Proved, Admitted, DischargedByFramework}` — 4 reglas (`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`) están marcadas como `Proved`, y 6 reglas (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`) apuntan a cinco declaraciones de lemas `@framework` en archivos hoja bajo `core.verify.kernel_v0.lemmas.*` (`subst_preserves_typing`, `cartesian_closure_for_pi`, `church_rosser_confluence`, `function_extensionality`, `cumulative_universe_inclusion`).
 
 :::warning{title="Modelo inicial frente a núcleo nativo de producción"}
 `core.verify.kernel_v0` es un modelo inicial en el lado de Verum y es **distinto del comprobador nativo de producción** en `crates/verum_kernel/`. Las cinco declaraciones en `core.verify.kernel_v0.lemmas/` son axiomas `@framework` que citan bibliografía externa (`mathlib4` / `zfc`), no pruebas independientes de Verum comprobadas por máquina. No trates `kernel_v0` como una prueba independiente de solidez del comprobador ejecutable.

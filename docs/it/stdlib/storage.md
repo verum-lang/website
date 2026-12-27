@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types offre una copertura per l'interprete di sola regressione su StorageError e PresignMethod; le suite del client S3 e della firma SigV4 restano non verificate in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/storage"
-canonicalSha256: "f7cc599ca2e99d9c"
+canonicalSha256: "89f8cc708fe09139"
 slug: "/it/docs/stdlib/storage"
 ---
 
@@ -251,7 +251,7 @@ Per richieste REST AWS personalizzate al di fuori di `ObjectStore`, chiama diret
 
 | File | Stato | Note |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — costruzione verificata, metadati insensibili alle maiuscole, paginazione, `PresignMethod` e formattazione di `StorageError`. |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — costruzione/disgiunzione/`Display` di `StorageError` e varianti di `PresignMethod`. |
 | `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — vettori per header SigV4, GET prefirmati, PUT di sessione STS e input non validi. |
 | `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — indirizzamento dei target S3, codifica delle chiavi, firma delle richieste e comportamento dell'adattatore `ObjectStore`. |
 

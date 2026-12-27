@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). Motori Halo2 + KZG10 e STARK + FRI in puro Verum; le suite di conformità in core-tests/security/zk/* restano non verificate nell'inventario di conformità."
 locale: "it"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/it/docs/stdlib/security/zk"
 ---
 
@@ -142,7 +142,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — adatto a SIMD, famiglia M31
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — adatto a NTT, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### Superficie API {#api-surface}
@@ -182,7 +182,7 @@ tra solidità (soundness) e dimensione:
   di sviluppo e prove a basso impatto.
 * `production()` — solidità a 128 bit, prover più lento, prove più grandi.
 
-In alternativa, fornire valori espliciti `(blowup_factor, num_queries, grinding_factor)`.
+In alternativa, costruire direttamente un letterale record (`ProofParams { blowup_factor, num_queries, grinding_factor }`; tutti e tre i campi sono `public`).
 
 ### Generazione e verifica delle prove {#proof-generation-and-verification}
 

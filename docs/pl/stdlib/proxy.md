@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zestawy modułu zbiorczego, modułu równoważenia obciążenia, ogranicznika przepustowości oraz puli upstream są na etapie regression-only w interpreterze; zestawy wyłącznika automatycznego, kontroli kondycji oraz ponowień mają pokrycie częściowe do czasu dostarczenia aktywnych mechanizmów zegara i transportu upstream."
 locale: "pl"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/pl/docs/stdlib/proxy"
 ---
 
@@ -155,8 +155,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -196,7 +196,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (przechowywane; HalfOpen zamyka się obecnie po 1 udanej próbie)
 );
 ```
 
@@ -355,7 +355,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -393,7 +392,7 @@ Kluczowe granice architektoniczne przy komponowaniu warstw:
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Jeden właściciel `&mut self` (bez operacji atomowych) | Arytmetyka całkowita + `Instant` podany przez wywołującego |
 | `KeyedRateLimiter.try_admit` | Jeden właściciel `&mut self` (opakuj w `Shared<Mutex<...>>` do współdzielenia) | Średnio O(1) dotknięcie `LruCache.get_mut` + O(1) wywłaszczenie LRU przy przepełnieniu pojemności |
 | `RateLimitLayer` (`weft.backpressure`) | Bezblokadowa pętla atomowa CAS (`AcqRel` / `Acquire`) | Atomowe uzupełnianie sub-tokenów + pobranie CAS |
-| `CircuitBreakerLayer` | Współdzielone operacje atomowe (`Acquire` / `Release` / `AcqRel`) | Jeden atomowy odczyt stanu, gdy `Closed` |
+| `CircuitBreakerLayer` | Współdzielone operacje atomowe (`Acquire` / `Release` / `AcqRel`) | Odczyt `SystemTime.now()` + atomowy odczyt stanu, gdy `Closed` |
 | `RetryBudget.try_consume` | Współdzielony `AtomicInt` (`AcqRel` fetch-sub, przywrócenie przy niedomiarze) | Jedno atomowe RMW na próbę ponowienia |
 | `UpstreamPool.acquire` (trafienie) | `Mutex<IdlePool>` + zdjęcie ze stosu | Pozyskanie/zwolnienie blokady + sprawdzenie wieku monotonicznego |
 | `UpstreamPool.acquire` (chybienie) | Nawiązanie połączenia poza muteksem | Ograniczone przez TCP connect systemu operacyjnego |

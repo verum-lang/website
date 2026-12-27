@@ -112,8 +112,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -147,7 +147,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (stored; HalfOpen currently closes after 1 probe success)
 );
 ```
 
@@ -277,7 +277,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -309,7 +308,7 @@ Key architectural boundaries when composing layers:
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Single-owner `&mut self` (no atomics) | Integer arithmetic + caller-supplied `Instant` |
 | `KeyedRateLimiter.try_admit` | Single-owner `&mut self` (wrap in `Shared<Mutex<...>>` for sharing) | O(1) avg `LruCache.get_mut` touch + O(1) LRU eviction on capacity overflow |
 | `RateLimitLayer` (`weft.backpressure`) | Lock-free atomic CAS loop (`AcqRel` / `Acquire`) | Sub-token atomic refill + CAS withdrawal |
-| `CircuitBreakerLayer` | Shared atomics (`Acquire` / `Release` / `AcqRel`) | One atomic state load when `Closed` |
+| `CircuitBreakerLayer` | Shared atomics (`Acquire` / `Release` / `AcqRel`) | `SystemTime.now()` read + atomic state load when `Closed` |
 | `RetryBudget.try_consume` | Shared `AtomicInt` (`AcqRel` fetch-sub, restore on underflow) | One atomic RMW per retry attempt |
 | `UpstreamPool.acquire` (hit) | `Mutex<IdlePool>` + stack pop | Lock acquire/release + monotonic age check |
 | `UpstreamPool.acquire` (miss) | Dial runs outside the mutex | Bounded by OS TCP connect |

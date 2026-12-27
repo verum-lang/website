@@ -149,18 +149,15 @@ implement SpiffeId {
 Trust domain:
 
 - 1–255 bytes.
-- Only `a-z`, `0-9`, `-`, `.`, `_`.
-- Case-insensitive but canonically lowercase.
-- No leading / trailing dots; no two consecutive dots.
+- Only lowercase `a-z`, `0-9`, `-`, `.`, `_` (uppercase letters are rejected with `InvalidCharacters`; only the `spiffe://` scheme prefix is matched case-insensitively).
 
 Path:
 
 - Begins with `/` (or is empty for trust-domain-only IDs).
-- Each segment is URL-safe: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`,
-  sub-delims, `:`, `@`, `%`.
-- Total length ≤ 2048 bytes.
+- Characters permitted by `validate_path`: `a-z`, `A-Z`, `0-9`, `-`, `.`, `_`, `~`, `/`, `:`, `@`, `%` (RFC 3986 sub-delims are not accepted).
+- Total URI length ≤ 2048 bytes.
 
-Invalid input returns a typed error:
+Invalid input returns a typed error (`SpiffeId.parse` reports a wrong scheme as `MissingScheme`; `InvalidScheme` is reserved in the enum):
 
 ```verum
 public type SpiffeIdError is
@@ -296,6 +293,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -322,19 +327,23 @@ auth** where mTLS is inconvenient (a proxy strips client certs, a
 browser client, etc.). The JWT carries the SPIFFE ID in its `sub`
 claim.
 
-### Bundle sets
+### Bundle sets and responses {#bundle-sets}
 
 `X509BundleSet` and `JwtBundleSet` hold a bundle per trust domain
-— workloads typically need to verify peers from their own trust
-domain AND any federated domains they interoperate with.
+(`empty()`, `insert(bundle)`, `get(trust_domain)`, `all()`) — workloads
+typically need to verify peers from their own trust domain AND any
+federated domains they interoperate with. The Workload API wraps batches
+in `X509SvidResponse` (`public svids`, `public bundles`, `new(...)`),
+`JwtSvidResponse` (`public svids`, `new(...)`), and `JwtBundlesResponse`
+(`public bundles`, `new(...)`).
 
 ---
 
 ## Workload API client — `core.security.spiffe.workload_api`
 
 The SPIRE workload API runs as a local agent, listening on a Unix
-domain socket (default `unix:/tmp/spire-agent/public/api.sock` or
-`unix:/run/spire/sockets/agent.sock`). Processes attach and receive
+domain socket (default `unix:///tmp/spire-agent/public/api.sock` or
+`unix:///run/spire/sockets/agent.sock`). Processes attach and receive
 SVIDs + bundles, automatically rotated.
 
 ### Socket discovery
@@ -348,11 +357,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-Resolves the socket path per the SPIFFE spec:
+Resolves the socket path:
 
-1. `SPIFFE_ENDPOINT_SOCKET` env var (highest priority).
-2. Default OS path (`/tmp/spire-agent/public/api.sock`).
-3. Error if neither.
+1. `SPIFFE_ENDPOINT_SOCKET` env var (strips a leading `"unix://"` prefix; returns `NoEndpointConfigured` if set to `""` or `"unix://"`).
+2. Otherwise falls back to `DEFAULT_SOCKET` (`"/tmp/spire-agent/public/api.sock"`).
 
 ### Client
 
@@ -417,10 +425,10 @@ implement WorkloadApiClient {
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET unset/empty + no default
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET set to "" / "unix://" or connect_to("")
     | ConnectFailed(UnixError)          // socket connect failed
     | HandshakeFailed(Text)             // gRPC handshake / TLS error
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // bad SPIFFE ID in a returned SVID
     | NoIdentityAvailable               // agent has no SVID for this workload
@@ -431,9 +439,9 @@ public type WorkloadApiError is
 ### Quick example — fetch an SVID once
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect() automatically resolves the SPIFFE_ENDPOINT_SOCKET
     // env var or falls back to the default path.
     let client = WorkloadApiClient.connect().await?;
@@ -451,6 +459,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

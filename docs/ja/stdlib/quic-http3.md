@@ -6,13 +6,13 @@ status: partial
 status_detail: "純粋 Verum による TLS 1.3、QUIC v1、および HTTP/3/QPACK のワイヤコーデックおよびステートマシンは core.net.{tls13, quic, h3, http3} にわたって実装されています。適合性は stable なワイヤ定数／コーデックサブモジュールから regression-only および partial なランタイムカバレッジにまたがります。"
 locale: "ja"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/ja/docs/stdlib/quic-http3"
 ---
 
 # QUIC、HTTP/3、および TLS 1.3 スタック {#quic-http-3-tls-1-3-stack}
 
-Verum は外部の C 製 TLS または QUIC ライブラリを使わず、Ring 1.5 の暗号プリミティブ（`core.security.{aead, cipher, ecc, kdf}`、`core.hash`、`core.mac`）および V-LLSI の UDP/TCP ソケット上に構築された完全な純粋 Verum 製モダントランスポートスタックを **Ring 5 — domain**（`core/rings.toml`）で提供しています。
+Verum は外部の C 製 TLS または QUIC ライブラリを使わず、Ring 1.5 の暗号プリミティブ（`core.security.{aead, cipher, ecc}`、`core.security.kdf.{hkdf, pbkdf2}`、`core.hash`、`core.mac`）および V-LLSI の UDP/TCP ソケット上に構築された完全な純粋 Verum 製モダントランスポートスタックを **Ring 5 — domain**（`core/rings.toml`）で提供しています。
 
 ## プロトコル階層 {#protocol-layering}
 

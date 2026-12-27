@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Halka 5 (alan). Saf Verum Halo2 + KZG10 ve STARK + FRI motorları; core-tests/security/zk/* altındaki uyumluluk paketleri uyumluluk envanterinde unverified olarak kalmaktadır."
 locale: "tr"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/tr/docs/stdlib/security/zk"
 ---
 
@@ -142,7 +142,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — SIMD dostu, M31 ailesi
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — NTT dostu, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### API yüzeyi {#api-surface}
@@ -181,7 +181,7 @@ tanımlanmış bütçelerdir:
   ortamları ve düşük riskli kanıtlar için uygundur.
 * `production()` — 128 bit sağlamlık, daha yavaş kanıtlayıcı, daha büyük kanıtlar.
 
-Alternatif olarak açık biçimde `(blowup_factor, num_queries, grinding_factor)` değerlerini verin.
+Alternatif olarak doğrudan bir kayıt sabiti oluşturun (`ProofParams { blowup_factor, num_queries, grinding_factor }`; üç alanın tamamı `public` durumundadır).
 
 ### Kanıt üretimi ve doğrulama {#proof-generation-and-verification}
 

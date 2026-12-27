@@ -6,13 +6,13 @@ status: partial
 status_detail: "纯 Verum 的 TLS 1.3、QUIC v1 与 HTTP/3/QPACK 线协议编解码器和状态机已实现于 core.net.{tls13, quic, h3, http3}；一致性覆盖范围从稳定的线协议常量/编解码器子模块延伸至仅回归测试及部分运行时覆盖。"
 locale: "zh"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/zh/docs/stdlib/quic-http3"
 ---
 
 # QUIC、HTTP/3 与 TLS 1.3 协议栈 {#quic-http-3-tls-1-3-stack}
 
-Verum 在 **Ring 5 — domain**（`core/rings.toml`）提供了完整的纯 Verum 现代传输协议栈，构建于 Ring 1.5 密码学原语（`core.security.{aead, cipher, ecc, kdf}`、`core.hash`、`core.mac`）与 V-LLSI UDP/TCP 套接字之上，无需任何外部 C TLS 或 QUIC 库。
+Verum 在 **Ring 5 — domain**（`core/rings.toml`）提供了完整的纯 Verum 现代传输协议栈，构建于 Ring 1.5 密码学原语（`core.security.{aead, cipher, ecc}`、`core.security.kdf.{hkdf, pbkdf2}`、`core.hash`、`core.mac`）与 V-LLSI UDP/TCP 套接字之上，无需任何外部 C TLS 或 QUIC 库。
 
 ## 协议分层 {#protocol-layering}
 

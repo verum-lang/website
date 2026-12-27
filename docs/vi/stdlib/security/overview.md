@@ -6,7 +6,7 @@ status: partial
 status_detail: "Trải dài từ Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (bảo mật miền), đến Ring 5.5 (máy khách tích hợp). sig/rsa có mức bao phủ hai tầng một phần; labels và jwt ở mức regression-only; các cây con mật mã, PKI, chuỗi cung ứng và máy khách còn lại vẫn chưa được xác minh trong bảng kiểm kê tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "9966ec94ded7c1f2"
+canonicalSha256: "eedd45fed45191d6"
 slug: "/vi/docs/stdlib/security/overview"
 ---
 
@@ -213,7 +213,8 @@ thủy ở Ring 1.5:
 | `TLS_AES_128_GCM_SHA256` | [`sha256`](/vi/docs/stdlib/hash) | [`hkdf_sha256`](/vi/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/vi/docs/stdlib/security/aead) | [`x25519`](/vi/docs/stdlib/security/ecc) |
 | `TLS_AES_256_GCM_SHA384` | [`sha384`](/vi/docs/stdlib/hash) | [`hkdf_sha384`](/vi/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/vi/docs/stdlib/security/aead) | [`x25519`](/vi/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/vi/docs/stdlib/hash) | [`hkdf_sha256`](/vi/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/vi/docs/stdlib/security/aead) | [`x25519`](/vi/docs/stdlib/security/ecc) |
-| `X25519MLKEM768` (lai PQ) | — | — | — | [`x25519`](/vi/docs/stdlib/security/ecc) + [`ml_kem` (768)](/vi/docs/stdlib/security/pq) |
+
+*(NIST P-256 ECDHE cũng được thương lượng qua `NamedGroup.Secp256r1`; lược đồ lai hậu lượng tử `X25519MLKEM768` có thể được lắp ghép thủ công bằng Ring 5 [`ml_kem`](/vi/docs/stdlib/security/pq) + `x25519` + `hkdf_sha256`, và hiện chưa được nối vào quá trình thương lượng của `core.net.tls13`.)*
 
 ## Mô hình đe dọa và ranh giới {#threat-model-and-boundaries}
 
@@ -241,7 +242,7 @@ thủy ở Ring 1.5:
 | AES-128 / AES-256 (mã khối) | Cả hai tầng | Bản tham chiếu thuần Verum được xác minh theo các vector FIPS 197 C.1 / C.3 trên trình thông dịch và AOT. |
 | AES-GCM | Trình thông dịch | Đường dẫn nonce 12 byte được xác minh dưới trình thông dịch; AOT gốc hiện chạm giới hạn hạ bậc trường mảng byte đóng gói. |
 | ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Trình thông dịch | Các cài đặt RFC 8439 thuần Verum được xác minh dưới trình thông dịch; AOT gốc dùng chung giới hạn hạ bậc mảng đóng gói. |
-| Ed25519 / P-256 / X25519 / ECVRF | Thuần Verum | Các cài đặt đường cong thuần Verum trong `core/security/ecc/`; X25519 tái tạo lại các vector RFC 7748 trên trình thông dịch. |
+| Ed25519 / P-256 / ECVRF / X25519 | Thuần Verum + intrinsic X25519 | Ed25519, P-256 và ECVRF là thuần Verum trong `core/security/ecc/`; X25519 ủy quyền phép nhân vô hướng cho `@intrinsic("verum.x25519.scalar_mult")` và tái tạo lại các vector RFC 7748 trên trình thông dịch. |
 | BLS12-381 | Thuần Verum | Số học Montgomery CIOS thuần Verum, tháp `F_{p^2} → F_{p^6} → F_{p^12}`, ghép cặp optimal Ate, băm lên đường cong RFC 9380 SSWU, tổng hợp và kết hợp ngưỡng Shamir (`core/security/ecc/bls12_381.vr`). |
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Một phần | Phần xác minh (`core/security/sig/rsa.vr`) có mức bao phủ hai tầng một phần; mã hóa OAEP nằm trong `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Thuần Verum | Các cài đặt thuần Verum theo FIPS 203, FIPS 204 và FIPS 205 dưới `core/security/pq/`. |

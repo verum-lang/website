@@ -6,13 +6,13 @@ status: partial
 status_detail: "Saf Verum TLS 1.3, QUIC v1 ve HTTP/3/QPACK tel kodekleri ile durum makineleri core.net.{tls13, quic, h3, http3} genelinde uygulanmıştır; uyumluluk, kararlı tel-sabiti/kodek alt modüllerinden regression-only ve kısmi çalışma zamanı kapsamına kadar uzanmaktadır."
 locale: "tr"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/tr/docs/stdlib/quic-http3"
 ---
 
 # QUIC, HTTP/3 ve TLS 1.3 Yığını {#quic-http-3-tls-1-3-stack}
 
-Verum, **Katman 5 — domain** (`core/rings.toml`) düzeyinde, Katman 1.5 kriptografik ilkelleri (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`) ve harici C TLS veya QUIC kütüphaneleri olmaksızın V-LLSI UDP/TCP soketleri üzerine inşa edilmiş eksiksiz, saf Verum modern bir aktarım yığını sunar.
+Verum, **Katman 5 — domain** (`core/rings.toml`) düzeyinde, Katman 1.5 kriptografik ilkelleri (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) ve harici C TLS veya QUIC kütüphaneleri olmaksızın V-LLSI UDP/TCP soketleri üzerine inşa edilmiş eksiksiz, saf Verum modern bir aktarım yığını sunar.
 
 ## Protokol katmanlaması {#protocol-layering}
 

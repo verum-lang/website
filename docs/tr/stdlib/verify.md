@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Yorumlayıcı gerileme kapsamı core.verify.level modülünü çalıştırır (on iki VerificationLevel varyantının tamamı, kurallı ayrıştırma, sıra izdüşümü ve yetenek yüklemleri). coherence, kernel_v0 ve kernel_soundness uyumluluk envanterinde doğrulanmamış (unverified) durumdadır; attempt, certificate, kernel_self_soundness, codegen_soundness ve separation_soundness ise denetlenmemiş (unaudited) durumdadır."
 locale: "tr"
 canonicalId: "stdlib/verify"
-canonicalSha256: "f83f4e6fa0d36515"
+canonicalSha256: "33f148d36c5c6608"
 slug: "/tr/docs/stdlib/verify"
 ---
 
@@ -49,6 +49,7 @@ tamamlayıcısıdır. İki yüzeye net biçimde ayrılır:
 | `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (varsayılan) | İyileştirmelerin ve sözleşmelerin standart SMT doğrulaması |
 | `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Genişletilmiş zaman aşımı, portföy yarışı, sonlanma ve değişmezler |
 | `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Çapraz doğrulanan yükümlülükler + çekirdekçe yeniden denetlenen kanıt sertifikaları |
+| `@verify(coherent_static)` / `@verify(coherent_runtime)` / `@verify(coherent)` | `CoherentStatic` / `CoherentRuntime` / `Coherent` | `proof` | AC/OC işlemsel tutarlılığı (α-sertifika ⟺ ε-sertifika sembolik/çalışma zamanı/çift yönlü) |
 | `@verify(synthesize)` | `Synthesize` | `proof` | Tanık sentezi (kipli olarak dikgen üst sınır) |
 
 :::note{title="Çalışma zamanı çözücüsü değil, ilke ve doğrulama yüzeyi"}
@@ -405,8 +406,8 @@ Envanter; soyut şema sınıflandırmasını, eksik model yargılarını,
 
 | Modül / yeniden dışa aktarım | Semboller |
 |---|---|
-| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
-| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm`, `CoreType`, `core_term_head`, `CORE_TERM_VARIANT_COUNT` (`31`), `CORE_TYPE_VARIANT_COUNT` (`8`) *(kayıt/varyant alanları gizlidir)* |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` *(kayıt/varyant alanları gizlidir)* |
 | `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
 | `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
 | `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
@@ -414,26 +415,34 @@ Envanter; soyut şema sınıflandırmasını, eksik model yargılarını,
 ### Önyükleme CoC modeli (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
 
 `core.verify.kernel_v0`, en küçük 5 kuruculu bir de Bruijn Calculus of
-Constructions terim dili ve 10 kurallı bir türetim modeli tanımlar:
+Constructions terim dili ve 10 kurallı bir türetim modeli tanımlar. `kernel_v0`,
+`kernel_v0/lemmas`, `kernel_self_soundness`, `codegen_soundness` ve
+`separation_soundness` altındaki şemsiye `mod.vr` dosyalarının alt modüllerini
+genel olarak yeniden dışa aktarmadığına dikkat edin; yaprak alt modülleri
+doğrudan bağlayın (örneğin `core.verify.kernel_v0.soundness.soundness_roster`).
+`kernel_v0` içindeki tüm kayıt ve varyant alanları şu anda modüle özeldir
+(sağlanan kurucuları ve erişimcileri kullanın):
 
-- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`,
-  `Lam { domain, body }`, `App { function, argument }`, kurucular
-  `variable`, `universe`, `type_universe`, `product`, `abstraction`,
-  `application`, artı `same_term`, `substitute`, `is_strictly_positive` ve
-  `occurs_in`.
-- **`Context` ve `Judgment`**: de Bruijn tür yığını (`empty`, `depth`,
-  `extend_context`) ve türleme yargısı `Judgment { context, term, expected }`.
+- **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
+  `Lam`, `App`, kurucular `variable`, `universe`, `type_universe`, `product`,
+  `abstraction`, `application`, artı `same_term`, `substitute`,
+  `is_strictly_positive` ve `occurs_in`.
+- **`Context` ve `Judgment`** (`core.verify.kernel_v0.{context, judgment}`):
+  de Bruijn tür yığını (`empty`, `depth`, `extend_context`, `lookup`,
+  `lookup_shifted`), `ForwardAxiomWitness` ve türleme yargısı `Judgment`.
 - **`Derivation` ve `DefinitionalEquality`**: 10 durumlu `Derivation` (`Var`,
   `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`,
-  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`),
+  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`,
+  kurucular `reflexivity`, `beta_step`, `eta_step`, `then_step` ile birlikte),
   `term_of`, `type_of` ve `core.verify.kernel_v0.rules.*` altındaki kural
   kurucuları.
-- **Denetim listesi (`soundness_roster()`)**: `LemmaStatus.{Proved, Admitted, DischargedByFramework}`
-  ile 10 `RuleSoundnessRecord` girdisi döndürür — 4 kural (`T-Var`,
-  `T-Univ`, `T-FwAx`, `T-Pos`) `Proved` olarak işaretlidir ve 6 kural
-  (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`)
-  `core.verify.kernel_v0.lemmas` içindeki beş `@framework` yardımcı sav
-  bildirimine işaret eder (`subst_preserves_typing`,
+- **Denetim listesi (`core.verify.kernel_v0.soundness.soundness_roster()`)**:
+  `LemmaStatus.{Proved, Admitted, DischargedByFramework}` ile 10
+  `RuleSoundnessRecord` girdisi döndürür — 4 kural (`T-Var`, `T-Univ`,
+  `T-FwAx`, `T-Pos`) `Proved` olarak işaretlidir ve 6 kural (`T-Pi-Form`,
+  `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`)
+  `core.verify.kernel_v0.lemmas.*` altındaki yaprak dosyalarda yer alan beş
+  `@framework` yardımcı sav bildirimine işaret eder (`subst_preserves_typing`,
   `cartesian_closure_for_pi`, `church_rosser_confluence`,
   `function_extensionality`, `cumulative_universe_inclusion`).
 

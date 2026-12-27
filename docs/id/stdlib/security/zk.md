@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). Mesin Halo2 + KZG10 dan STARK + FRI murni-Verum; rangkaian kesesuaian di bawah core-tests/security/zk/* tetap berstatus unverified dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/id/docs/stdlib/security/zk"
 ---
 
@@ -141,7 +141,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — ramah SIMD, keluarga M31
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — ramah NTT, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### Permukaan API {#api-surface}
@@ -179,7 +179,7 @@ dan ukuran:
   lingkungan pengembangan, dan bukti berisiko rendah.
 * `production()` — soundness 128-bit, pembukti lebih lambat, bukti lebih besar.
 
-Atau berikan `(blowup_factor, num_queries, grinding_factor)` secara eksplisit.
+Atau bangun literal rekaman secara langsung (`ProofParams { blowup_factor, num_queries, grinding_factor }`; ketiga field bersifat `public`).
 
 ### Pembuatan dan verifikasi bukti {#proof-generation-and-verification}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（domain）。純粋 Verum による Halo2 + KZG10 および STARK + FRI エンジン。core-tests/security/zk/* 配下の適合性スイートは適合性インベントリ上で unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/ja/docs/stdlib/security/zk"
 ---
 
@@ -105,7 +105,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — SIMD 向け、M31 ファミリ
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — NTT 向け、Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### API サーフェス {#api-surface}
@@ -135,7 +135,7 @@ fn relation() -> Result<Air, AirError> {
 * `fast()` — 100 ビット健全性、高速な証明器。テストネット、開発環境、低リスクの証明に適しています。
 * `production()` — 128 ビット健全性、低速な証明器、大きめの証明。
 
-または明示的に `(blowup_factor, num_queries, grinding_factor)` を指定します。
+またはレコードリテラルを直接構築します（`ProofParams { blowup_factor, num_queries, grinding_factor }`。3 つのフィールドはすべて `public` です）。
 
 ### 証明の生成と検証 {#proof-generation-and-verification}
 

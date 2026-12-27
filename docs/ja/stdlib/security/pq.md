@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5（domain）。純粋 Verum による FIPS 203 ML-KEM、FIPS 204 ML-DSA、および FIPS 205 SLH-DSA の実装。core-tests/security/pq/* 配下の適合性スイートは適合性インベントリにおいて unverified のままです。"
 locale: "ja"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "2a9630f19e0db42a"
+canonicalSha256: "caa3fbf6e7d5ec1f"
 slug: "/ja/docs/stdlib/security/pq"
 ---
 
@@ -68,7 +68,7 @@ Verum は 2024 年 8 月に最終化された 3 つの NIST PQ 標準すべて�
 
 ## PQ 暗号が必要になるのはいつか？ {#when-do-i-need-pq-crypto}
 
-現在、本番環境の TLS 1.3 および QUIC 向けには、鍵交換に**ハイブリッド**の `X25519MLKEM768` を使用してください。これは `core.net.tls` が古典的な ECDHE と並べて直接サポートしている方式です。
+現在、「今収集して後で復号する（harvest-now-decrypt-later）」攻撃への防御を必要とするプロトコル向けには、`core.security.ecc.x25519`、`core.security.pq.ml_kem`、および `core.security.kdf.hkdf` を用いて**ハイブリッド** `X25519 + ML-KEM-768` 鍵交換を構成してください（注記：`core.net.tls` / `core.net.tls13` は現在、古典的な `X25519` および `Secp256r1` をネゴシエートしており、TLS 1.3 ハンドシェイクへの `X25519MLKEM768` の組み込みはまだ行われていません）。
 
 ハイブリッドとは、X25519 と ML-KEM-768 を同時に実行し、2 つの共有秘密を HKDF で結合することを意味します。どちらか一方のスキームが安全である限り安全であり、次の両方に対する二重の備えとなります。
 
@@ -143,20 +143,23 @@ mount core.security.pq.ml_kem.{
 };
 
 public type MlKemKeyPair is {
-    variant: MlKemVariant,
-    public_key: List<Byte>,    // 長さ = variant.public_key_len()
-    secret_key: List<Byte>,    // 長さ = variant.secret_key_len()
+    public variant: MlKemVariant,
+    public public_key: List<Byte>,    // 長さ = variant.public_key_len()
+    public secret_key: List<Byte>,    // 長さ = variant.secret_key_len()
 };
 
 public type MlKemEncapsulation is {
-    variant: MlKemVariant,
-    ciphertext: List<Byte>,    // 長さ = variant.ciphertext_len()
-    shared_secret: List<Byte>, // 長さ = 常に 32
+    public variant: MlKemVariant,
+    public ciphertext: List<Byte>,    // 長さ = variant.ciphertext_len()
+    public shared_secret: List<Byte>, // 長さ = 常に 32
 };
 
 public fn ml_kem_keygen(variant: MlKemVariant) -> Result<MlKemKeyPair, PqError>;
 public fn ml_kem_encapsulate(variant: MlKemVariant, public_key: &[Byte]) -> Result<MlKemEncapsulation, PqError>;
 public fn ml_kem_decapsulate(variant: MlKemVariant, secret_key: &[Byte], ciphertext: &[Byte]) -> Result<List<Byte>, PqError>;
+// 決定論的 FIPS 203 内部エントリポイント（既知回答テスト用）：
+public fn ml_kem_keygen_internal(variant: MlKemVariant, d: &[Byte; 32], z: &[Byte; 32]) -> Result<MlKemKeyPair, PqError>;
+public fn ml_kem_encapsulate_internal(variant: MlKemVariant, public_key: &[Byte], m: &[Byte; 32]) -> Result<MlKemEncapsulation, PqError>;
 ```
 
 バリアントのヘルパーメソッドは次のとおりです。
@@ -174,8 +177,8 @@ implement MlKemVariant {
 
 ```verum
 public type PqError is
-    | InvalidKeyLength { expected: Int, actual: Int }
-    | InvalidCiphertextLength { expected: Int, actual: Int }
+    | InvalidKeyLength { public expected: Int, public actual: Int }
+    | InvalidCiphertextLength { public expected: Int, public actual: Int }
     | RngFailed
     | BackendUnavailable
     | DecapsulationFailure;     // まれ — 不正な形式の入力の場合のみ
@@ -187,10 +190,10 @@ public type PqError is
 
 ```verum
 mount core.security.pq.ml_kem.{
-    MlKemVariant, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
+    MlKemVariant, PqError, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
 };
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlKemVariant.MlKem768;
 
     // 1. Alice が鍵ペアを生成します。
@@ -236,14 +239,14 @@ let pq_enc  = ml_kem_encapsulate(MlKemVariant.MlKem768, &pq_kp.public_key)?;
 
 // 結合：「ハイブリッド」共有秘密は ecdh_ss || pq_ss で、その後 HKDF を適用します。
 let mut combined: List<Byte> = List.with_capacity(64);
-for b in ecdh_ss.as_slice() { combined.push(*b); }
+for b in &ecdh_ss[..] { combined.push(*b); }
 for b in pq_enc.shared_secret.as_slice() { combined.push(*b); }
 
 let mut session_key: List<Byte> = List.with_capacity(32);
 hkdf_sha256(b"x25519mlkem768", combined.as_slice(), b"session", 32, &mut session_key)?;
 ```
 
-`core.net.tls` は、`X25519MLKEM768` がネゴシエートされたときにこのパターンを自動的に実行します。
+ハイブリッド耐量子鍵合意を必要とするアプリケーションは、`X25519`、`ml_kem`、および `hkdf_sha256` 上にこの組み合わせを直接組み込むことができます（`core.net.tls` の組み込み TLS 1.3 ハンドシェイクは現在 `X25519` および `Secp256r1` をネゴシエートします）。
 
 ---
 
@@ -286,14 +289,14 @@ mount core.security.pq.ml_dsa.{
 };
 
 public type MlDsaKeyPair is {
-    variant: MlDsaVariant,
-    public_key: List<Byte>,
-    secret_key: List<Byte>,
+    public variant: MlDsaVariant,
+    public public_key: List<Byte>,
+    public secret_key: List<Byte>,
 };
 
 public type MlDsaSignature is {
-    variant: MlDsaVariant,
-    bytes: List<Byte>,
+    public variant: MlDsaVariant,
+    public bytes: List<Byte>,
 };
 
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
@@ -302,21 +305,21 @@ public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byt
 public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_sign_with_context(
-    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], ctx: &[Byte],
 ) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
 public fn ml_dsa_verify_with_context(
     variant: MlDsaVariant, public_key: &[Byte],
-    message: &[Byte], context: &[Byte], signature: &[Byte],
+    message: &[Byte], ctx: &[Byte], signature: &[Byte],
 ) -> Result<Bool, PqError>;
 ```
 
 `ml_dsa_verify` は `Result<Bool, PqError>` を返す点に注意してください。
 
 - `Result.Ok(true)` — 署名は有効です。
-- `Result.Ok(false)` — 署名は明確に無効です。
-- `Result.Err(…)` — 不正な形式の入力（鍵長・署名長の誤り）。
+- `Result.Ok(false)` — 署名は無効です（署名長の誤りや 255 バイトを超えるコンテキストを含みます）。
+- `Result.Err(PqError.InvalidKeyLength { ... })` — 公開鍵長の誤りです。
 
 ### クイック例 {#quick-example}
 
@@ -412,7 +415,7 @@ assert(ok);
 
 ### ヘッジ付き署名（デフォルト） {#hedged-signing-default}
 
-`slh_dsa_sign` はヘッジ付きです。署名ごとの乱数がランタイム CSPRNG から取得され、秘密鍵 + メッセージから導出された決定論的ナンスと XOR されます（FIPS 205 §10.2 厳密準拠）。ランタイム CSPRNG が失敗した場合、関数は決定論的署名にフォールバックします。署名は引き続き有効であり、失われるのはフォールトインジェクション耐性のみです。
+`slh_dsa_sign` は FIPS 205 Alg. 19/22 に準拠したヘッジ付き署名です。`core.random.secure.secure_random_bytes(n)` から新しい `n` バイトの乱数（`opt_rand`）を取得し、`PRF_msg(SK.prf, opt_rand, M')` に直接渡します。CSPRNG が `n` バイト未満しか返さない場合は `PK.seed`（決定論的モード）にフォールバックします。署名は引き続き有効であり、失われるのはフォールトインジェクション耐性のみです。決定論的エントリポイント（`slh_dsa_sign_deterministic`）およびコンテキスト付きエントリポイント（`slh_dsa_sign_with_context` / `slh_dsa_verify_with_context`）もエクスポートされています。
 
 ### どのバリアントをいつ選ぶべきか {#when-to-choose-which-variant}
 
@@ -443,7 +446,7 @@ ML-KEM の `decapsulate` は、正しい長さの適切な形式の入力に対�
 
 ### サイドチャネル {#side-channels}
 
-- 両スキームはランタイム内で定数時間規律に従って実装されています。格子演算は秘密ビットで分岐しません。
+- 3 つのスキームはすべて純粋 Verum で定数時間規律に従って実装されており、格子演算およびハッシュ木演算は秘密ビットによる分岐を回避します。
 - 多項式乗算（ホットパス）には、本質的に定数時間実行である数論変換（NTT）を使用しています。
 - 秘密ビットでインデックス付けされるテーブルはゼロです。
 
@@ -451,7 +454,7 @@ ML-KEM の `decapsulate` は、正しい長さの適切な形式の入力に対�
 
 どちらの PQ スキームも、RSA や ECC のような数十年にわたる暗号解読の精査を受けていません。コミュニティの合意（NIST、IETF、Chrome、Cloudflare など）は、当面の間は**ハイブリッド**をデプロイすることです。たとえ ML-KEM の破綻が発見されたとしても、古典的な X25519 レッグがハンドシェイクの安全性を保ちます。
 
-`core.net.tls` はデフォルトでハイブリッドをネゴシエートします。不要であることが明確にわかっている場合を除き、無効にしないでください。
+プロトコルがハイブリッド鍵交換を必要とする場合は常に `X25519` + `ml_kem` + `hkdf_sha256` を組み合わせて構成してください（`core.net.tls` は現在、古典的な `X25519` および `Secp256r1` をネゴシエートします）。
 
 ### 署名のリプレイ {#signature-replay}
 
@@ -486,7 +489,7 @@ ML-DSA は誰がメッセージに署名したかの*否認防止*を提供し�
 
 - [`core.security.ecc.x25519`](/ja/docs/stdlib/security/ecc) — PQ ハイブリッド KEX のために ML-KEM とペアで使用します。
 - [`core.security.kdf.hkdf`](/ja/docs/stdlib/security/kdf) — HKDF 経由でハイブリッド共有秘密を結合します。
-- [`core.net.tls`](/ja/docs/stdlib/net/tls/) — デフォルトで `X25519MLKEM768` をネゴシエートします。
+- [`core.net.tls`](/ja/docs/stdlib/net/tls/) — TLS 1.3 トランスポート（現在 `X25519` および `Secp256r1` をネゴシエートします）。
 
 ## 参考文献 {#references}
 

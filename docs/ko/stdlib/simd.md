@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes는 인터프리터에서 stable 상태이며 core-tests/simd/gpu는 메타데이터 타입에 대한 regression-only 커버리지를 가집니다. 하드웨어 벡터 로어링 및 네이티브 배열 반환 저장소 증명은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/simd"
-canonicalSha256: "120107bc8894c527"
+canonicalSha256: "28110d1d5b0a3ebd"
 slug: "/ko/docs/stdlib/simd"
 ---
 
@@ -81,9 +81,11 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // 스칼라 브로드�
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // 정렬된 로드
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>
+    where meta ptr.is_aligned_to(N * T.size)
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
+    where meta ptr.is_aligned_to(N * T.size)
 v.store_unaligned(ptr: *mut T)
 ```
 
@@ -103,6 +105,8 @@ fn main() {
 
 ### 산술 연산 {#arithmetic}
 
+`T: SimdElement + Numeric` 필요:
+
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
 v.fma(b, c)                             // (self * b) + c, 단일 반올림
@@ -111,6 +115,8 @@ v.min(other)     v.max(other)
 ```
 
 ### 리덕션 {#reduction}
+
+`T: SimdElement + Numeric` 필요:
 
 ```verum
 v.reduce_add() -> T        v.reduce_mul() -> T
@@ -123,7 +129,9 @@ v.reduce_min() -> T        v.reduce_max() -> T
 macOS에서 네이티브 백엔드는 고정 배열 브로드캐스트 연산을 로어링할 수 있습니다. 그런 다음 공개 벡터 API를 통해 반환된 배열을 읽는 프로그램은 네이티브 로어링 중 `UnprovenArrayStorage`로 중단될 수 있습니다.
 :::
 
-### 비교 → `Mask<N>` {#comparison-mask}
+### 비교 → `Mask<N>` {#comparison-maskn}
+
+`T: SimdElement + Ord` 필요:
 
 ```verum
 v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
@@ -192,18 +200,18 @@ type Mask16 is Mask<16>;
 | `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
 | `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-아키텍처별 경로를 `@cfg(target_feature = "...")`로 게이팅하고(또는 런타임/컴파일 타임에 불리언 상수를 검사하고), `load_aligned`에 원시 `*const T` 포인터를 전달하십시오:
+아키텍처별 경로를 `@cfg(target_feature = "...")`로 게이팅하고(또는 런타임/컴파일 타임에 불리언 상수를 검사하고), 임의의 슬라이스에서는 `load_unaligned`를 사용하십시오(`load_aligned`는 포인터가 `ptr.is_aligned_to(N * T.size)`를 만족할 때만 사용하십시오):
 
 ```verum
 mount core.simd.Vec8f;
 
 @cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
+    let mut acc = Vec8f.splat(0.0f32);
     let mut i = 0;
     while i + 8 <= a.len() && i + 8 <= b.len() {
-        let va = Vec8f.load_aligned(&a[i] as *const Float32);
-        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
+        let va = Vec8f.load_unaligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_unaligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
         i = i + 8;
     }
@@ -250,9 +258,11 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid     is { x: Int, y: Int, z: Int };
-type GpuBlock is { x: Int, y: Int, z: Int };
+type Grid     is { public x: Int, public y: Int, public z: Int };
+type GpuBlock is { public x: Int, public y: Int, public z: Int };
 ```
+
+`Grid`와 `GpuBlock`은 `public` 좌표 필드를 노출하며, `GpuDevice`, `GpuConfig` 및 `GpuBuffer<T>`는 필드를 비공개로 유지합니다(`GpuConfig`는 아래의 팩토리 메서드를 통해 생성하십시오).
 
 ### Grid & GpuBlock 헬퍼 {#grid-gpublock-helpers}
 
@@ -322,7 +332,7 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
 
 fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let block = GpuBlock.d1(cfg.default_block_size);
+    let block = GpuBlock.d1(256);
     let blocks = (len + block.total_threads() - 1) / block.total_threads();
     (cfg, Grid.d1(blocks), block)
 }
@@ -351,7 +361,7 @@ find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
 // HTTP 헤더 종결자 (\r\n\r\n 또는 \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// 부분 문자열 — 양방향 + SIMD 블록 스캔
+// 부분 문자열 — find_byte 기반 스칼라 검색
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // UTF-8 유효성 검사

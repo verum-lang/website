@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/storage/types має регресійне покриття в інтерпретаторі над StorageError і PresignMethod; набори клієнта S3 та підписання SigV4 залишаються неперевіреними в INVENTORY.md."
 locale: "uk"
 canonicalId: "stdlib/storage"
-canonicalSha256: "f7cc599ca2e99d9c"
+canonicalSha256: "89f8cc708fe09139"
 slug: "/uk/docs/stdlib/storage"
 ---
 
@@ -251,7 +251,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 | Файл | Статус | Примітки |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — перевірене конструювання, нечутливі до регістру метадані, пагінація, `PresignMethod` і форматування `StorageError`. |
+| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — конструювання/неперетинність/`Display` для `StorageError` та варіанти `PresignMethod`. |
 | `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — заголовок SigV4, попередньо підписаний GET, STS-сесійний PUT та вектори невалідного вводу. |
 | `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — цільова адресація S3, кодування ключів, підписання запитів та поведінка адаптера `ObjectStore`. |
 

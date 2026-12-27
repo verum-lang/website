@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes est stable sous l’interpréteur et core-tests/simd/gpu dispose d’une couverture regression-only pour les types de métadonnées ; l’abaissement vers les vecteurs matériels et les preuves de stockage des retours de tableaux natifs restent suivis."
 locale: "fr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "120107bc8894c527"
+canonicalSha256: "28110d1d5b0a3ebd"
 slug: "/fr/docs/stdlib/simd"
 ---
 
@@ -81,9 +81,11 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // diffuse un scalaire
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // aligné
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>
+    where meta ptr.is_aligned_to(N * T.size)
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
+    where meta ptr.is_aligned_to(N * T.size)
 v.store_unaligned(ptr: *mut T)
 ```
 
@@ -103,6 +105,8 @@ fn main() {
 
 ### Arithmétique {#arithmetic}
 
+Requiert `T: SimdElement + Numeric` :
+
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
 v.fma(b, c)                             // (self * b) + c, arrondi unique
@@ -111,6 +115,8 @@ v.min(other)     v.max(other)
 ```
 
 ### Réduction {#reduction}
+
+Requiert `T: SimdElement + Numeric` :
 
 ```verum
 v.reduce_add() -> T        v.reduce_mul() -> T
@@ -123,7 +129,9 @@ La réduction scalaire d’un vecteur à quatre voies contenant `10.0f32`, `20.0
 Sous macOS, le backend natif peut abaisser l’opération de diffusion sur tableau fixe. Un programme qui lit ensuite un tableau renvoyé via l’API publique de vecteurs peut s’interrompre lors de l’abaissement natif avec `UnprovenArrayStorage`.
 :::
 
-### Comparaison → `Mask<N>` {#comparison-mask}
+### Comparaison → `Mask<N>` {#comparison-maskn}
+
+Requiert `T: SimdElement + Ord` :
 
 ```verum
 v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
@@ -192,18 +200,18 @@ type Mask16 is Mask<16>;
 | `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
 | `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-Conditionnez les chemins spécifiques à une architecture avec `@cfg(target_feature = "...")` (ou inspectez les constantes booléennes à l’exécution ou à la compilation), et passez des pointeurs bruts `*const T` à `load_aligned` :
+Conditionnez les chemins spécifiques à une architecture avec `@cfg(target_feature = "...")` (ou inspectez les constantes booléennes à l’exécution ou à la compilation), et utilisez `load_unaligned` sur des tranches arbitraires (n’utilisez `load_aligned` que lorsque le pointeur satisfait `ptr.is_aligned_to(N * T.size)`) :
 
 ```verum
 mount core.simd.Vec8f;
 
 @cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
+    let mut acc = Vec8f.splat(0.0f32);
     let mut i = 0;
     while i + 8 <= a.len() && i + 8 <= b.len() {
-        let va = Vec8f.load_aligned(&a[i] as *const Float32);
-        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
+        let va = Vec8f.load_unaligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_unaligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
         i = i + 8;
     }
@@ -250,9 +258,11 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid     is { x: Int, y: Int, z: Int };
-type GpuBlock is { x: Int, y: Int, z: Int };
+type Grid     is { public x: Int, public y: Int, public z: Int };
+type GpuBlock is { public x: Int, public y: Int, public z: Int };
 ```
+
+`Grid` et `GpuBlock` exposent des champs de coordonnées `public` ; `GpuDevice`, `GpuConfig` et `GpuBuffer<T>` gardent leurs champs privés (construisez `GpuConfig` via ses méthodes fabriques ci-dessous).
 
 ### Utilitaires `Grid` & `GpuBlock` {#grid-gpublock-helpers}
 
@@ -322,7 +332,7 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
 
 fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let block = GpuBlock.d1(cfg.default_block_size);
+    let block = GpuBlock.d1(256);
     let blocks = (len + block.total_threads() - 1) / block.total_threads();
     (cfg, Grid.d1(blocks), block)
 }
@@ -351,7 +361,7 @@ find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
 // Terminateur d'en-tête HTTP (\r\n\r\n ou \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Sous-chaîne — algorithme à deux voies + balayage par blocs SIMD
+// Sous-chaîne — recherche scalaire au-dessus de find_byte
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // Validation UTF-8

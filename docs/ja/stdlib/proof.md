@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc はインタプリタ下で安定しています。core.proof.reflection は適合性インベントリ上では未検証であり、contracts_old、tactics、および kernel_bridge は未監査です。実行時証明コンテナは成果物を保持するものであり、それ自体は論理的受容を確立するものではありません。"
 locale: "ja"
 canonicalId: "stdlib/proof"
-canonicalSha256: "98c5e12e20616af0"
+canonicalSha256: "7447eccaa79f7f24"
 slug: "/ja/docs/stdlib/proof"
 ---
 
@@ -44,7 +44,7 @@ fn main() {
     );
     bundle = bundle_add(bundle, key, cert);
     assert_eq(bundle_size(&bundle), 1);
-    assert(bundle_lookup(&bundle, &"sha256:sum_nonneg").is_some());
+    assert(bundle_lookup(&bundle, "sha256:sum_nonneg").is_some());
 }
 ```
 
@@ -56,7 +56,7 @@ fn main() {
 | `core.proof.reflection` | SMT-LIB 宣言および公理への純粋関数リフレクション | `ReflectedFunction`、`ReflectabilityVerdict`、`reflected_fn`、`try_reflected_fn`、`is_smtlib_simple_symbol`、`is_smtlib_sort_safe`、`is_reflectable`、`to_smtlib_decl`、`to_smtlib_axiom` |
 | `core.proof.contracts_old` | 事前状態 `old(...)` 契約スナップショットとフレーム解析 | `ContractsSnapshot`、`OldExpr`、`Postcondition`、`ContractsFrame`、`FrameAnalysis`、`compute_frame_obligations`、`analysis_is_clean` |
 | `core.proof.tactics` | 標準タクティックライブラリ（`mount core.proof.tactics.*;` 経由で再エクスポートされる 8 つのサブモジュール） | `basic`、`arithmetic`、`logical`、`structural`、`rewrite`、`combinators`、`forward`、`meta` |
-| `core.proof.kernel_bridge` | K-Refine 事前条件エイリアスおよびカーネル組み込み関数への `@framework` ブリッジ | `StrictPos`、`NonNegInt`、`CatLevelGte1`、`True`、9 個の厳格パラメータ化ブリッジ、19 個のゼロ引数ブリッジ |
+| `core.proof.kernel_bridge` | K-Refine 事前条件エイリアスおよびカーネル組み込み関数への `@framework` ブリッジ | `StrictPos`、`NonNegInt`、`CatLevelGte1`、`True`、9 個の厳格パラメータ化ブリッジ、20 個のゼロ引数ブリッジ |
 
 ---
 
@@ -67,7 +67,7 @@ fn main() {
 ### `GoalHash` {#goalhash}
 
 ```verum
-public type GoalHash is { digest: Text };   // SMT-LIB ゴールの決定論的ハッシュ
+public type GoalHash is { public digest: Text };   // SMT-LIB ゴールの決定論的ハッシュ
 
 public fn goal_hash(digest: Text) -> GoalHash;
 ```
@@ -76,11 +76,11 @@ public fn goal_hash(digest: Text) -> GoalHash;
 
 ```verum
 public type ProofCertificate is {
-    goal_text: Text,                     // レンダリングされた SMT-LIB ゴール
-    solver: Text,                        // 例: "verum-native", "z3", "portfolio", "manual"
-    proof_object: Text,                  // ソルバ固有の証明項 (base64)
-    duration_ms: Int{>= 0},
-    timestamp: Text,                     // ISO-8601
+    public goal_text: Text,              // レンダリングされた SMT-LIB ゴール
+    public solver: Text,                 // 例: "verum-native", "z3", "portfolio", "manual"
+    public proof_object: Text,           // ソルバ固有の証明項 (base64)
+    public duration_ms: Int{>= 0},
+    public timestamp: Text,              // ISO-8601
 };
 
 public fn proof_certificate(
@@ -96,15 +96,15 @@ public fn proof_certificate(
 
 ```verum
 public type BundleMetadata is {
-    compiler_version: Text,
-    source_path: Text,
-    certificate_count: Int{>= 0},
-    total_duration_ms: Int{>= 0},
+    public compiler_version: Text,
+    public source_path: Text,
+    public certificate_count: Int{>= 0},
+    public total_duration_ms: Int{>= 0},
 };
 
 public type ProofBundle is {
-    certificates: Map<Text, ProofCertificate>,
-    metadata: BundleMetadata,
+    public certificates: Map<Text, ProofCertificate>,
+    public metadata: BundleMetadata,
 };
 
 public fn empty_bundle(compiler: Text, source: Text) -> ProofBundle;
@@ -205,7 +205,7 @@ public fn is_smtlib_sort_safe(s: &Text) -> Bool;
 ```verum
 public type ReflectabilityVerdict is
     | Reflectable
-    | NotReflectable { reason: Text };
+    | NotReflectable { public reason: Text };
 
 public fn is_reflectable(
     name: Text,
@@ -304,7 +304,6 @@ fn check_increment_contract() {
     let wide_frame = frame_with(frame, "self.dirty");
     let report = compute_frame_obligations(&post, &wide_frame);
     assert(!analysis_is_clean(&report));
-    assert_eq(report.unconstrained_modifications.len(), 1);
 }
 ```
 
@@ -494,7 +493,7 @@ theorem sum_positive(a: Int, b: Int)
 | サブモジュール | ステータス | 適合性スイートと注記 |
 |---|---|---|
 | `core.proof.pcc` | **stable** | [core-tests/proof/pcc](https://github.com/verum-lang/verum/tree/main/core-tests/proof/pcc) — `GoalHash`、`ProofCertificate`、`ProofBundle` の追加・検索・削除・クリア・べき等性 |
-| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectedFunction`、SMT-LIB 検証およびレンダリング |
+| `core.proof.reflection` | **unverified** | [core-tests/proof/reflection](https://github.com/verum-lang/verum/tree/main/core-tests/proof/reflection) — `ReflectabilityVerdict` および `is_reflectable` |
 | `core.proof.contracts_old` | **undocumented** | 事前状態スナップショットおよびフレーム責務解析 |
 | `core.proof.tactics` | **undocumented** | 8 つの標準タクティックサブモジュール |
 | `core.proof.kernel_bridge` | **undocumented** | K-Refine エイリアスおよび `@framework` カーネルブリッジ公理 |

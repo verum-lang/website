@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes yorumlayıcı altında stable durumundadır ve core-tests/simd/gpu üstveri türleri için regression-only kapsama sahiptir; donanım vektör indirmesi ve yerel dizi-dönüş depolama kanıtları izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/simd"
-canonicalSha256: "120107bc8894c527"
+canonicalSha256: "28110d1d5b0a3ebd"
 slug: "/tr/docs/stdlib/simd"
 ---
 
@@ -86,9 +86,11 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // broadcast scalar
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // aligned
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>
+    where meta ptr.is_aligned_to(N * T.size)
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
+    where meta ptr.is_aligned_to(N * T.size)
 v.store_unaligned(ptr: *mut T)
 ```
 
@@ -111,6 +113,8 @@ fn main() {
 
 ### Aritmetik {#arithmetic}
 
+`T: SimdElement + Numeric` gerektirir:
+
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
 v.fma(b, c)                             // (self * b) + c, single rounding
@@ -119,6 +123,8 @@ v.min(other)     v.max(other)
 ```
 
 ### İndirgeme {#reduction}
+
+`T: SimdElement + Numeric` gerektirir:
 
 ```verum
 v.reduce_add() -> T        v.reduce_mul() -> T
@@ -138,7 +144,9 @@ Ardından döndürülen bir diziyi genel vektör API'si üzerinden okuyan bir
 program, yerel alçaltma sırasında `UnprovenArrayStorage` ile durabilir.
 :::
 
-### Karşılaştırma → `Mask<N>` {#comparison-mask}
+### Karşılaştırma → `Mask<N>` {#comparison-maskn}
+
+`T: SimdElement + Ord` gerektirir:
 
 ```verum
 v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
@@ -209,18 +217,20 @@ type Mask16 is Mask<16>;
 
 Mimariye özgü yolları `@cfg(target_feature = "...")` ile kapılayın (veya
 çalışma zamanında/derleme zamanında boole sabitlerini inceleyin) ve
-`load_aligned` işlevine ham `*const T` işaretçileri geçirin:
+rastgele dilimlerde `load_unaligned` kullanın (`load_aligned` işlevini
+yalnızca işaretçi `ptr.is_aligned_to(N * T.size)` koşulunu sağladığında
+kullanın):
 
 ```verum
 mount core.simd.Vec8f;
 
 @cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
+    let mut acc = Vec8f.splat(0.0f32);
     let mut i = 0;
     while i + 8 <= a.len() && i + 8 <= b.len() {
-        let va = Vec8f.load_aligned(&a[i] as *const Float32);
-        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
+        let va = Vec8f.load_unaligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_unaligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
         i = i + 8;
     }
@@ -278,9 +288,11 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid     is { x: Int, y: Int, z: Int };
-type GpuBlock is { x: Int, y: Int, z: Int };
+type Grid     is { public x: Int, public y: Int, public z: Int };
+type GpuBlock is { public x: Int, public y: Int, public z: Int };
 ```
+
+`Grid` ve `GpuBlock` türleri `public` koordinat alanlarını dışa açar; `GpuDevice`, `GpuConfig` ve `GpuBuffer<T>` alanlarını gizli tutar (`GpuConfig` değerini aşağıdaki fabrika yöntemleri aracılığıyla oluşturun).
 
 ### Grid ve GpuBlock yardımcıları {#grid-gpublock-helpers}
 
@@ -350,7 +362,7 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
 
 fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let block = GpuBlock.d1(cfg.default_block_size);
+    let block = GpuBlock.d1(256);
     let blocks = (len + block.total_threads() - 1) / block.total_threads();
     (cfg, Grid.d1(blocks), block)
 }
@@ -392,7 +404,7 @@ find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
 // HTTP header terminator (\r\n\r\n or \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Substring — two-way + SIMD block-scan
+// Substring — scalar search over find_byte
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // UTF-8 validation

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes ist unter dem Interpreter stable und core-tests/simd/gpu trägt regression-only-Abdeckung für Metadatentypen; Hardware-Vektor-Lowering und native Speicherbeweise für Array-Rückgaben werden weiterhin verfolgt."
 locale: "de"
 canonicalId: "stdlib/simd"
-canonicalSha256: "120107bc8894c527"
+canonicalSha256: "28110d1d5b0a3ebd"
 slug: "/de/docs/stdlib/simd"
 ---
 
@@ -86,9 +86,11 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // Skalar auf alle Lane
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // ausgerichtet
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>
+    where meta ptr.is_aligned_to(N * T.size)
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
+    where meta ptr.is_aligned_to(N * T.size)
 v.store_unaligned(ptr: *mut T)
 ```
 
@@ -111,6 +113,8 @@ fn main() {
 
 ### Arithmetik {#arithmetic}
 
+Erfordert `T: SimdElement + Numeric`:
+
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
 v.fma(b, c)                             // (self * b) + c, einfache Rundung
@@ -119,6 +123,8 @@ v.min(other)     v.max(other)
 ```
 
 ### Reduktion {#reduction}
+
+Erfordert `T: SimdElement + Numeric`:
 
 ```verum
 v.reduce_add() -> T        v.reduce_mul() -> T
@@ -139,7 +145,9 @@ absenken. Ein Programm, das anschließend ein zurückgegebenes Array über die
 `UnprovenArrayStorage` anhalten.
 :::
 
-### Vergleich → `Mask<N>` {#comparison-mask}
+### Vergleich → `Mask<N>` {#comparison-maskn}
+
+Erfordert `T: SimdElement + Ord`:
 
 ```verum
 v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
@@ -210,18 +218,19 @@ type Mask16 is Mask<16>;
 
 Schützen Sie architekturspezifische Pfade mit `@cfg(target_feature = "...")`
 (oder werten Sie die booleschen Konstanten zur Laufzeit/Kompilierzeit aus) und
-übergeben Sie rohe `*const T`-Zeiger an `load_aligned`:
+verwenden Sie `load_unaligned` für beliebige Slices (verwenden Sie
+`load_aligned` nur, wenn der Zeiger `ptr.is_aligned_to(N * T.size)` erfüllt):
 
 ```verum
 mount core.simd.Vec8f;
 
 @cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
+    let mut acc = Vec8f.splat(0.0f32);
     let mut i = 0;
     while i + 8 <= a.len() && i + 8 <= b.len() {
-        let va = Vec8f.load_aligned(&a[i] as *const Float32);
-        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
+        let va = Vec8f.load_unaligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_unaligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
         i = i + 8;
     }
@@ -278,9 +287,13 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid     is { x: Int, y: Int, z: Int };
-type GpuBlock is { x: Int, y: Int, z: Int };
+type Grid     is { public x: Int, public y: Int, public z: Int };
+type GpuBlock is { public x: Int, public y: Int, public z: Int };
 ```
+
+`Grid` und `GpuBlock` stellen `public`-Koordinatenfelder bereit; `GpuDevice`,
+`GpuConfig` und `GpuBuffer<T>` halten ihre Felder privat (konstruieren Sie
+`GpuConfig` über die untenstehenden Fabriken).
 
 ### `Grid`- & `GpuBlock`-Helfer {#grid-gpublock-helpers}
 
@@ -350,7 +363,7 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
 
 fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let block = GpuBlock.d1(cfg.default_block_size);
+    let block = GpuBlock.d1(256);
     let blocks = (len + block.total_threads() - 1) / block.total_threads();
     (cfg, Grid.d1(blocks), block)
 }
@@ -391,7 +404,7 @@ find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
 // HTTP-Header-Abschluss (\r\n\r\n oder \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Teilslice — Two-Way + SIMD-Block-Scan
+// Teilslice — skalare Suche über find_byte
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // UTF-8-Validierung

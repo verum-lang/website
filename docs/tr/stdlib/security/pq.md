@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Katman 5 (alan). Saf Verum FIPS 203 ML-KEM, FIPS 204 ML-DSA ve FIPS 205 SLH-DSA gerçekleştirimleri; core-tests/security/pq/* altındaki uyumluluk paketleri uyumluluk envanterinde doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "2a9630f19e0db42a"
+canonicalSha256: "caa3fbf6e7d5ec1f"
 slug: "/tr/docs/stdlib/security/pq"
 ---
 
@@ -79,9 +79,12 @@ Verum, Ağustos 2024'te kesinleştirilen üç NIST PQ standardının tamamını 
 
 ## PQ kriptoya ne zaman ihtiyacım var? {#when-do-i-need-pq-crypto}
 
-Şu anda, üretim TLS 1.3 ve QUIC için: anahtar değişimi için **hibrit**
-`X25519MLKEM768` kullanın; `core.net.tls` bunu klasik ECDHE ile birlikte
-doğrudan destekler.
+Şu anda, "şimdi kaydet, sonra çöz" koruması gerektiren protokoller için:
+`core.security.ecc.x25519`, `core.security.pq.ml_kem` ve
+`core.security.kdf.hkdf` kullanarak **hibrit** bir `X25519 + ML-KEM-768`
+anahtar değişimi oluşturun (not: `core.net.tls` / `core.net.tls13` şu anda
+klasik `X25519` ve `Secp256r1` müzakere eder ve `X25519MLKEM768`'i henüz
+TLS 1.3 el sıkışmalarına bağlamaz).
 
 Hibrit şu anlama gelir: X25519 VE ML-KEM-768'i aynı anda çalıştırın, iki
 paylaşılan sırrı HKDF üzerinden birleştirin. İKİ şemadan BİRİ sağlam kaldığı
@@ -167,20 +170,23 @@ mount core.security.pq.ml_kem.{
 };
 
 public type MlKemKeyPair is {
-    variant: MlKemVariant,
-    public_key: List<Byte>,    // uzunluk = variant.public_key_len()
-    secret_key: List<Byte>,    // uzunluk = variant.secret_key_len()
+    public variant: MlKemVariant,
+    public public_key: List<Byte>,    // uzunluk = variant.public_key_len()
+    public secret_key: List<Byte>,    // uzunluk = variant.secret_key_len()
 };
 
 public type MlKemEncapsulation is {
-    variant: MlKemVariant,
-    ciphertext: List<Byte>,    // uzunluk = variant.ciphertext_len()
-    shared_secret: List<Byte>, // uzunluk = her zaman 32
+    public variant: MlKemVariant,
+    public ciphertext: List<Byte>,    // uzunluk = variant.ciphertext_len()
+    public shared_secret: List<Byte>, // uzunluk = her zaman 32
 };
 
 public fn ml_kem_keygen(variant: MlKemVariant) -> Result<MlKemKeyPair, PqError>;
 public fn ml_kem_encapsulate(variant: MlKemVariant, public_key: &[Byte]) -> Result<MlKemEncapsulation, PqError>;
 public fn ml_kem_decapsulate(variant: MlKemVariant, secret_key: &[Byte], ciphertext: &[Byte]) -> Result<List<Byte>, PqError>;
+// Deterministik FIPS 203 dahili giriş noktaları (bilinen yanıt testleri için):
+public fn ml_kem_keygen_internal(variant: MlKemVariant, d: &[Byte; 32], z: &[Byte; 32]) -> Result<MlKemKeyPair, PqError>;
+public fn ml_kem_encapsulate_internal(variant: MlKemVariant, public_key: &[Byte], m: &[Byte; 32]) -> Result<MlKemEncapsulation, PqError>;
 ```
 
 Varyant üzerindeki yardımcı yöntemler:
@@ -198,8 +204,8 @@ implement MlKemVariant {
 
 ```verum
 public type PqError is
-    | InvalidKeyLength { expected: Int, actual: Int }
-    | InvalidCiphertextLength { expected: Int, actual: Int }
+    | InvalidKeyLength { public expected: Int, public actual: Int }
+    | InvalidCiphertextLength { public expected: Int, public actual: Int }
     | RngFailed
     | BackendUnavailable
     | DecapsulationFailure;     // nadir — yalnızca bozuk biçimli girdiler için
@@ -216,10 +222,10 @@ yol açar. Bu, seçilmiş şifreli metin kâhinlerine (chosen-ciphertext oracle)
 
 ```verum
 mount core.security.pq.ml_kem.{
-    MlKemVariant, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
+    MlKemVariant, PqError, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
 };
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlKemVariant.MlKem768;
 
     // 1. Alice bir anahtar çifti üretir.
@@ -265,15 +271,17 @@ let pq_enc  = ml_kem_encapsulate(MlKemVariant.MlKem768, &pq_kp.public_key)?;
 
 // Birleştir: "hibrit" paylaşılan sır ecdh_ss || pq_ss'dir, ardından HKDF uygulanır.
 let mut combined: List<Byte> = List.with_capacity(64);
-for b in ecdh_ss.as_slice() { combined.push(*b); }
+for b in &ecdh_ss[..] { combined.push(*b); }
 for b in pq_enc.shared_secret.as_slice() { combined.push(*b); }
 
 let mut session_key: List<Byte> = List.with_capacity(32);
 hkdf_sha256(b"x25519mlkem768", combined.as_slice(), b"session", 32, &mut session_key)?;
 ```
 
-`core.net.tls`, `X25519MLKEM768` müzakere edildiğinde tam olarak bu örüntüyü
-otomatik olarak gerçekleştirir.
+Hibrit kuantum sonrası anahtar anlaşmasına ihtiyaç duyan uygulamalar bu
+bileşimi doğrudan `X25519`, `ml_kem` ve `hkdf_sha256` üzerine kurabilir
+(`core.net.tls` içindeki yerleşik TLS 1.3 el sıkışmaları şu anda `X25519`
+ve `Secp256r1` müzakere etmektedir).
 
 ---
 
@@ -320,14 +328,14 @@ mount core.security.pq.ml_dsa.{
 };
 
 public type MlDsaKeyPair is {
-    variant: MlDsaVariant,
-    public_key: List<Byte>,
-    secret_key: List<Byte>,
+    public variant: MlDsaVariant,
+    public public_key: List<Byte>,
+    public secret_key: List<Byte>,
 };
 
 public type MlDsaSignature is {
-    variant: MlDsaVariant,
-    bytes: List<Byte>,
+    public variant: MlDsaVariant,
+    public bytes: List<Byte>,
 };
 
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
@@ -336,21 +344,21 @@ public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byt
 public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_sign_with_context(
-    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], ctx: &[Byte],
 ) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
 public fn ml_dsa_verify_with_context(
     variant: MlDsaVariant, public_key: &[Byte],
-    message: &[Byte], context: &[Byte], signature: &[Byte],
+    message: &[Byte], ctx: &[Byte], signature: &[Byte],
 ) -> Result<Bool, PqError>;
 ```
 
 `ml_dsa_verify` işlevinin `Result<Bool, PqError>` döndürdüğüne dikkat edin:
 
 - `Result.Ok(true)` — imza geçerli.
-- `Result.Ok(false)` — imza temiz biçimde geçersiz.
-- `Result.Err(…)` — bozuk biçimli girdi (yanlış anahtar/imza uzunluğu).
+- `Result.Ok(false)` — imza geçersiz (yanlış imza uzunluğu veya 255 bayttan uzun bağlam dahil).
+- `Result.Err(PqError.InvalidKeyLength { ... })` — yanlış açık anahtar uzunluğu.
 
 ### Hızlı örnek {#quick-example}
 
@@ -460,11 +468,14 @@ assert(ok);
 
 ### Korumalı imzalama (varsayılan) {#hedged-signing-default}
 
-`slh_dsa_sign` korumalıdır (hedged): imza başına rastgelelik çalışma zamanı
-CSPRNG'sinden çekilir ve gizli anahtar + iletiden türetilen deterministik bir
-nonce ile XOR'lanır (katı FIPS 205 §10.2). Çalışma zamanı CSPRNG'si başarısız
-olursa, işlev deterministik imzalamaya geri döner — imza geçerli kalır; tek
-kayıp hata enjeksiyonu direncidir.
+`slh_dsa_sign`, FIPS 205 Alg. 19/22 uyarınca korumalıdır (hedged):
+`core.random.secure.secure_random_bytes(n)` üzerinden taze `n` baytlık
+rastgelelik (`opt_rand`) çekilir ve doğrudan `PRF_msg(SK.prf, opt_rand, M')`
+işlevine beslenir. CSPRNG `n` bayttan az döndürürse `PK.seed` değerine
+(deterministik kip) geri döner — imza geçerli kalır; tek kayıp hata
+enjeksiyonu direncidir. Deterministik (`slh_dsa_sign_deterministic`) ve
+bağlam-bağlı (`slh_dsa_sign_with_context` / `slh_dsa_verify_with_context`)
+giriş noktaları da dışa aktarılır.
 
 ### Hangi varyant ne zaman seçilmeli {#when-to-choose-which-variant}
 
@@ -505,8 +516,8 @@ bir şifreli metni erken reddederek özel durum **oluşturmayın** — bu bilgi 
 
 ### Yan kanallar {#side-channels}
 
-- Her iki şema da çalışma zamanında sabit zamanlı disiplinle gerçekleştirilmiştir.
-  Kafes işlemleri gizli bitler üzerinde dallanma yapmaz.
+- Üç şemanın tamamı saf Verum ile sabit zamanlı disiplinle gerçekleştirilmiştir;
+  kafes ve özet ağacı işlemleri gizli bitler üzerinde dallanmaktan kaçınır.
 - Polinom çarpımı (sıcak yol), doğal olarak sabit zamanlı olan sayı teorisi
   dönüşümlerini (NTT) kullanır.
 - Gizli bitlerle indekslenen sıfır tablo vardır.
@@ -518,8 +529,9 @@ incelemeye henüz sahip değildir. Topluluk mutabakatı (NIST, IETF, Chrome,
 Cloudflare, …), öngörülebilir gelecek için **hibritler** dağıtmaktır.
 ML-KEM'in kırıldığı keşfedilse bile, klasik X25519 ayağı el sıkışmayı güvenli tutar.
 
-`core.net.tls` hibriti varsayılan olarak müzakere eder. İhtiyacınız olmadığını
-özellikle bilmediğiniz sürece devre dışı bırakmayın.
+Bir protokol hibrit anahtar değişimi gerektirdiğinde `X25519` + `ml_kem` +
+`hkdf_sha256` bileşimini kurun (`core.net.tls` şu anda klasik `X25519` ve
+`Secp256r1` müzakere etmektedir).
 
 ### İmza tekrar oynatma {#signature-replay}
 
@@ -567,8 +579,7 @@ envanterinde `unverified` durumundadır).
   için ML-KEM ile eşleştirin.
 - [`core.security.kdf.hkdf`](/tr/docs/stdlib/security/kdf) — hibrit paylaşılan
   sırları HKDF üzerinden birleştirin.
-- [`core.net.tls`](/tr/docs/stdlib/net/tls/) — varsayılan olarak
-  `X25519MLKEM768` müzakere eder.
+- [`core.net.tls`](/tr/docs/stdlib/net/tls/) — TLS 1.3 taşıması (şu anda `X25519` ve `Secp256r1` müzakere eder).
 
 ## Kaynakça {#references}
 

@@ -6,13 +6,13 @@ status: partial
 status_detail: "Los códecs de red y las máquinas de estados de TLS 1.3, QUIC v1 y HTTP/3/QPACK en Verum puro están implementados en core.net.{tls13, quic, h3, http3}; la conformidad abarca desde submódulos estables de constantes/códecs de red hasta cobertura regression-only y parcial en tiempo de ejecución."
 locale: "es"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/es/docs/stdlib/quic-http3"
 ---
 
 # Pila de QUIC, HTTP/3 y TLS 1.3 {#quic-http-3-tls-1-3-stack}
 
-Verum incluye una pila de transporte moderna y completa en Verum puro en el **Anillo 5 — domain** (`core/rings.toml`), construida sobre primitivas criptográficas del Anillo 1.5 (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`) y sockets UDP/TCP V-LLSI sin bibliotecas externas en C para TLS ni QUIC.
+Verum incluye una pila de transporte moderna y completa en Verum puro en el **Anillo 5 — domain** (`core/rings.toml`), construida sobre primitivas criptográficas del Anillo 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) y sockets UDP/TCP V-LLSI sin bibliotecas externas en C para TLS ni QUIC.
 
 ## Capas de protocolo {#protocol-layering}
 

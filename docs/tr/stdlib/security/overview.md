@@ -6,7 +6,7 @@ status: partial
 status_detail: "Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (alan güvenliği) ve Ring 5.5 (entegrasyon istemcileri) katmanlarını kapsar. sig/rsa kısmi çift katmanlı kapsama sahiptir; labels ve jwt yalnızca gerileme (regression-only) kapsamındadır; kalan kriptografik, PKI, tedarik zinciri ve istemci alt ağaçları uyumluluk envanterinde henüz doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "9966ec94ded7c1f2"
+canonicalSha256: "eedd45fed45191d6"
 slug: "/tr/docs/stdlib/security/overview"
 ---
 
@@ -213,7 +213,8 @@ ilkelerinden oluşur:
 | `TLS_AES_128_GCM_SHA256` | [`sha256`](/tr/docs/stdlib/hash) | [`hkdf_sha256`](/tr/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/tr/docs/stdlib/security/aead) | [`x25519`](/tr/docs/stdlib/security/ecc) |
 | `TLS_AES_256_GCM_SHA384` | [`sha384`](/tr/docs/stdlib/hash) | [`hkdf_sha384`](/tr/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/tr/docs/stdlib/security/aead) | [`x25519`](/tr/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/tr/docs/stdlib/hash) | [`hkdf_sha256`](/tr/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/tr/docs/stdlib/security/aead) | [`x25519`](/tr/docs/stdlib/security/ecc) |
-| `X25519MLKEM768` (PQ hibrit) | — | — | — | [`x25519`](/tr/docs/stdlib/security/ecc) + [`ml_kem` (768)](/tr/docs/stdlib/security/pq) |
+
+*(NIST P-256 ECDHE ayrıca `NamedGroup.Secp256r1` üzerinden müzakere edilir; kuantum sonrası hibrit `X25519MLKEM768`, Ring 5 [`ml_kem`](/tr/docs/stdlib/security/pq) + `x25519` + `hkdf_sha256` kullanılarak elle oluşturulabilir ve henüz `core.net.tls13` müzakeresine bağlanmamıştır.)*
 
 ## Tehdit modeli ve sınırlar {#threat-model-and-boundaries}
 
@@ -242,7 +243,7 @@ ilkelerinden oluşur:
 | AES-128 / AES-256 (blok şifresi) | Her iki katman | Yorumlayıcı ve AOT üzerinde FIPS 197 C.1 / C.3 vektörlerine karşı doğrulanan saf Verum referans uygulaması. |
 | AES-GCM | Yorumlayıcı | 12 baytlık nonce yolu yorumlayıcı altında doğrulanmıştır; yerel AOT şu anda paketlenmiş bayt dizisi alanı indirme sınırlarına takılmaktadır. |
 | ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Yorumlayıcı | Yorumlayıcı altında doğrulanan saf Verum RFC 8439 uygulamaları; yerel AOT paketlenmiş dizi indirme sınırlarını paylaşır. |
-| Ed25519 / P-256 / X25519 / ECVRF | Saf Verum | `core/security/ecc/` içinde saf Verum eğri uygulamaları; X25519 yorumlayıcıda RFC 7748 vektörlerini yeniden üretir. |
+| Ed25519 / P-256 / ECVRF / X25519 | Saf Verum + X25519 içsel işlevi | Ed25519, P-256 ve ECVRF, `core/security/ecc/` içinde saf Verum'dur; X25519 skaler çarpımı `@intrinsic("verum.x25519.scalar_mult")` işlevine devreder ve yorumlayıcıda RFC 7748 vektörlerini yeniden üretir. |
 | BLS12-381 | Saf Verum | Saf Verum CIOS Montgomery aritmetiği, `F_{p^2} → F_{p^6} → F_{p^12}` kulesi, optimal Ate eşlemesi, RFC 9380 SSWU eğriye özetleme, toplama ve Shamir eşik birleştirme (`core/security/ecc/bls12_381.vr`). |
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Kısmi | Doğrulama (`core/security/sig/rsa.vr`) kısmi çift katmanlı kapsama sahiptir; OAEP şifreleme `core/security/encrypt/rsa_oaep.vr` içinde yer alır. |
 | ML-KEM / ML-DSA / SLH-DSA | Saf Verum | `core/security/pq/` altında FIPS 203, FIPS 204 ve FIPS 205 saf Verum uygulamaları. |

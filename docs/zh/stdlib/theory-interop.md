@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/theory_interop/bridges 在解释器下为 complete；coord 与 coord_ordinal 具有 unverified 测试套件，而 core/protocol/congruence_closure 尚待补充独立测试套件。"
 locale: "zh"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "989964aa629c4c97"
+canonicalSha256: "8aa25a5a393818ca"
 slug: "/zh/docs/stdlib/theory-interop"
 ---
 
@@ -139,9 +139,9 @@ public type AuditResult is {
 };
 ```
 
-`AuditResult` 上的访问器方法：`name(&self) -> Text`、`claim_count(&self) -> Int`、`dependency_count(&self) -> Int`、`status_change_count(&self) -> Int`、`cycle_count(&self) -> Int`、`dangling_count(&self) -> Int` 与 `health(&self) -> Float`。
+`AuditResult` 上的访问器方法（其字段为模块私有）：`name(&self) -> Text`、`claim_count(&self) -> Int`、`dependency_count(&self) -> Int`、`status_change_count(&self) -> Int`、`cycle_count(&self) -> Int`、`dangling_count(&self) -> Int` 与 `health(&self) -> Float`。
 
-`core.theory_interop.core` 中已证形式化定理（`@verify(formal)`，`proof by auto`）：`yoneda_fully_faithful`、`translation_quality_bounded`、`coherent_translations_compose`、`meta_audit_succeeds` 与 `zero_obstruction_exact`。
+内部已证形式化定理（`@verify(formal)`，`proof by auto`，在 `core.theory_interop.core` 中为模块私有）：`yoneda_fully_faithful`、`translation_quality_bounded`、`coherent_translations_compose`、`meta_audit_succeeds` 与 `zero_obstruction_exact`。
 
 ## JSON-RPC 线协议（`core.theory_interop.protocol`） {#json-rpc-wire-protocol-core-theoryinterop-protocol}
 
@@ -149,9 +149,9 @@ public type AuditResult is {
 
 | 类型 / 函数 | 签名 / 字段 | 语义 |
 | --- | --- | --- |
-| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | 构造器 `JsonRpcRequest.new(id, method, params)`；`id = -1` 表示通知 |
-| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | 访问器 `id(&self) -> Int`、`result(&self) -> Maybe<Text>`；`result` 与 `error` 恰好填充其中之一 |
-| `JsonRpcError` | `{ code: Int, message: Text }` | 实现 `Display`、`Debug`、`PartialEq`、`Eq` |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` *（私有字段）* | 构造器 `JsonRpcRequest.new(id, method, params)`；`id = -1` 表示通知 |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` *（私有字段）* | 访问器 `id(&self) -> Int`、`result(&self) -> Maybe<Text>`；`result` 与 `error` 恰好填充其中之一 |
+| `JsonRpcError` | `{ code: Int, message: Text }` *（私有字段）* | 实现 `Display`、`Debug`、`PartialEq`、`Eq` |
 | `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | 分配 `id = 1` 的便捷构造器 |
 | `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | 当且仅当 `resp.result` 为 `Maybe.Some(_)` 时为 `true` |
 | `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | 当且仅当 `resp.error` 为 `Maybe.Some(_)` 时为 `true` |
@@ -163,22 +163,22 @@ public type AuditResult is {
 
 | 记录 | 字段 | 解析函数 |
 | --- | --- | --- |
-| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — 预期包含 `name` 与 `body`（`claims` 及/或 `dependencies`） |
-| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — 预期包含 `source`、`target` 与可选的 `map` |
-| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — 预期包含 `theory` |
-| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — 预期包含 `pairs` |
+| `LoadParams` | `{ theory: Theory }` *（私有字段）* | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — 预期包含 `name` 与 `body`（`claims` 及/或 `dependencies`） |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` *（私有字段）* | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — 预期包含 `source`、`target` 与可选的 `map` |
+| `AuditParams` | `{ theory_name: Text }` *（私有字段）* | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — 预期包含 `theory` |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` *（私有字段）* | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — 预期包含 `pairs` |
 
 `body.claims` 中的每个断言对象必须恰好携带四个字段：`id`、`claim_type`（`ClaimType` 变体名）、`content` 与 `status`（`EpistemicStatus` 变体名）。
 
 ### 服务端与方法目录 {#server-and-method-catalogue}
 
-`new_server()` 返回一个空的 `TheoryInteropServer`。`handle_request(&mut server, req)`（在伞形模块根部重导出为 `serve_request`）分发单个请求并返回其响应。
+`new_server()` 返回一个空的 `TheoryInteropServer`。`handle_request(&mut server, req)`（由在伞形模块根部 `core.theory_interop` 重导出的 `serve_request` 包装）分发单个请求并返回其响应。
 
 | 方法 | 参数 | 成功时的 JSON 结果 |
 | --- | --- | --- |
 | `theory/list` | JSON 对象（`{}`） | 按加载顺序排列的已注册理论名称数组 |
 | `theory/load` | `name`、`body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
-| `theory/audit` | `theory` | 各项计数（`claims`、`dependencies`、`status_changes`、`circular_dependencies`、`dangling_references`）与 `health`（审计拥有所有权的快照） |
+| `theory/audit` | `theory` | `theory`、各项计数（`claims`、`dependencies`、`status_changes`、`circular_dependencies`、`dangling_references`）与 `health`（审计拥有所有权的快照） |
 | `claim/translate` | `source`、`target`、可选的 `map` | `optimistic_count`、`conservative_count`、`obstruction_avg`、`obstruction_max`、`quality` |
 | `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` 或 `{ "coherent": false, "severity": ..., "violation_count": ... }` |
 | `meta/audit` | JSON 对象（`{}`） | 内置 `T_meta` 审计结果 |
@@ -204,7 +204,7 @@ public type AuditResult is {
 
 | 项 | 签名 / 值 | 语义 |
 | --- | --- | --- |
-| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | 双向桥接对的元数据记录 |
+| `MoritaBridgePair` | `{ public forward_framework, public inverse_framework, public verdict: TranslationVerdict, public forward_markers: Int, public inverse_markers: Int }` | 双向桥接对的元数据记录 |
 | `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | 当且仅当 `pair.verdict` 为 `TranslationVerdict.Morita` 时为 `true` |
 | `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | 委托给 `verdict_admits(pair.verdict)` |
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | 当且仅当 `pair.forward_markers == pair.inverse_markers` 时为 `true` |
@@ -242,7 +242,7 @@ Morita 等价性在不注入闭世界假设的前提下对 OWL 2 DL 直接语义
 
 ### `Ordinal` {#ordinal}
 
-`Ordinal` 使用 `{ omega_coefficient: Int, finite_offset: Int }` 编码低于 `ε_0` 的形如 `ω · n + k` 的可数序数，并按字典序排列。两个分量均必须为非负数；构造器会保留原始 `Int` 输入以便诊断，而无效的负值对既没有序数顺序也没有有效标签。
+`Ordinal` 使用 `{ public omega_coefficient: Int, public finite_offset: Int }` 编码低于 `ε_0` 的形如 `ω · n + k` 的可数序数，并按字典序排列。两个分量均必须为非负数；构造器会保留原始 `Int` 输入以便诊断，而无效的负值对既没有序数顺序也没有有效标签。
 
 | 函数 | 签名 | 语义 |
 | --- | --- | --- |
@@ -308,15 +308,15 @@ Morita 等价性在不注入闭世界假设的前提下对 OWL 2 DL 直接语义
 
 | 类型 / 函数 | 签名 / 字段 | 语义 |
 | --- | --- | --- |
-| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | 整数索引基项 DAG（`0..n`）中的节点 |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` *（私有字段）* | 整数索引基项 DAG（`0..n`）中的节点 |
 | `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | 构造项并缓存 `arity` |
 | `term_is_constant` | `fn(t: Term) -> Bool` | 当且仅当 `t.arity == 0` 时为 `true` |
 | `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | 闭包前基于 `symbol`、`arity` 与 `args` 的语法相等性 |
-| `Equation` | `{ lhs: Int, rhs: Int }` | 项 ID 上的输入等式 `lhs ≡ rhs` |
+| `Equation` | `{ lhs: Int, rhs: Int }` *（私有字段）* | 项 ID 上的输入等式 `lhs ≡ rhs` |
 | `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | 构造等式 |
-| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | 完整的有限项全集与待闭合等式 |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` *（私有字段）* | 完整的有限项全集与待闭合等式 |
 | `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | 构造等式集 |
-| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | 最终等价类与收敛迭代次数 |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` *（私有字段）* | 最终等价类与收敛迭代次数 |
 | `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | 使用 `eqs.equations` 为 `UnionFindInt` 播种并迭代签名表合并直至不动点 |
 | `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | `t_id` 所属等价类的规范代表元 ID |
 | `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | 当且仅当 `t1_id` 与 `t2_id` 共享同一代表元时为 `true` |
@@ -353,7 +353,7 @@ fn main() {
 | `core.vr` | **unverified** | 注册表、翻译、预言机分发、下降一致性与审计 — 尚无 `core-tests/` 套件 |
 | `protocol.vr` | **unverified** | 六个 JSON-RPC 方法与类型化参数解析器 — 尚无 `core-tests/` 套件 |
 | `congruence_closure.vr` | **unverified** | 签名表同余闭包 — 尚无 `core-tests/` 套件 |
-| `coord.vr` | **unverified** | 序数代数、MSFS 坐标与裁决 — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) 与 [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `coord.vr` | **unverified** | `TranslationVerdict`（[core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)）与 `Ordinal`（[core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)）；`MsfsCoord` / `MsfsTheoremCoord` 测试套件尚未接入路由 |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) 覆盖 `MORITA_PAIR_OC_DC`、`MORITA_PAIR_OWL2_HTT` 与 `registered_morita_pairs()`；`htt_to_owl2` 在 DL 可判定片段上保持忠实，包含 31 个与 `owl2_to_htt` 一一配对的见证参数化逆向标记 |
 
 ## 另请参阅 {#see-also}

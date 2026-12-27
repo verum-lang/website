@@ -6,7 +6,7 @@ status: unverified
 status_detail: "spiffe.id 与 spiffe.svid 位于 Ring 5（domain）；spiffe.workload_api 位于 Ring 5.5（integration-client）。core-tests/security/spiffe/id 在清单中尚未验证，且 Workload API 调用需要运行中的 SPIRE Agent 套接字。"
 locale: "zh"
 canonicalId: "stdlib/security/spiffe"
-canonicalSha256: "c6e8af12a328b302"
+canonicalSha256: "05014d06db019b4b"
 slug: "/zh/docs/stdlib/security/spiffe"
 ---
 
@@ -125,17 +125,15 @@ implement SpiffeId {
 信任域（Trust domain）：
 
 - 1–255 字节。
-- 仅允许 `a-z`、`0-9`、`-`、`.`、`_`。
-- 不区分大小写，但规范形式为小写。
-- 不能有前导/尾随点号；不能有两个连续点号。
+- 仅允许小写 `a-z`、`0-9`、`-`、`.`、`_`（大写字母会以 `InvalidCharacters` 被拒绝；仅 `spiffe://` 协议前缀按不区分大小写匹配）。
 
 路径（Path）：
 
 - 以 `/` 开头（对于仅含信任域的 ID 则为空）。
-- 每个分段均为 URL 安全字符：`a-z`、`A-Z`、`0-9`、`-`、`.`、`_`、`~`、sub-delims、`:`、`@`、`%`。
-- 总长度 ≤ 2048 字节。
+- `validate_path` 允许的字符：`a-z`、`A-Z`、`0-9`、`-`、`.`、`_`、`~`、`/`、`:`、`@`、`%`（不接受 RFC 3986 sub-delims）。
+- 总 URI 长度 ≤ 2048 字节。
 
-无效输入会返回带类型的错误：
+无效输入会返回带类型的错误（`SpiffeId.parse` 会将错误的协议前缀报告为 `MissingScheme`；`InvalidScheme` 为枚举中的保留变体）：
 
 ```verum
 public type SpiffeIdError is
@@ -268,6 +266,14 @@ public type JwtSvid is {
 };
 
 implement JwtSvid {
+    public fn new(
+        id: SpiffeId,
+        audiences: List<Text>,
+        token: Text,
+        expires_at: Instant,
+        issued_at: Maybe<Instant>,
+        extra_claims: Text,
+    ) -> JwtSvid;
     public fn id(&self) -> &SpiffeId;
     public fn token(&self) -> &Text;
     public fn audiences(&self) -> &List<Text>;
@@ -291,15 +297,15 @@ implement JwtBundle {
 
 使用场景 — **用于服务间认证的 HTTP `Authorization: Bearer ...`**，适用于 mTLS 不便使用的场景（例如代理剥离了客户端证书、浏览器客户端等）。JWT 在其 `sub` 声明中携带 SPIFFE ID。
 
-### 信任束集合 {#bundle-sets}
+### 信任束集合与响应 {#bundle-sets}
 
-`X509BundleSet` 和 `JwtBundleSet` 为每个信任域保存一个信任束 — 工作负载通常既需要验证来自自身信任域的对等方，也需要验证与其互操作的任何联邦信任域的对等方。
+`X509BundleSet` 和 `JwtBundleSet` 为每个信任域保存一个信任束（`empty()`、`insert(bundle)`、`get(trust_domain)`、`all()`）— 工作负载通常既需要验证来自自身信任域的对等方，也需要验证与其互操作的任何联邦信任域的对等方。Workload API 将批量结果封装在 `X509SvidResponse`（`public svids`、`public bundles`、`new(...)`）、`JwtSvidResponse`（`public svids`、`new(...)`）和 `JwtBundlesResponse`（`public bundles`、`new(...)`）中。
 
 ---
 
 ## Workload API 客户端 — `core.security.spiffe.workload_api` {#workload-api-client-core-security-spiffe-workloadapi}
 
-SPIRE Workload API 作为本地代理运行，监听 Unix 域套接字（默认路径为 `unix:/tmp/spire-agent/public/api.sock` 或 `unix:/run/spire/sockets/agent.sock`）。进程连接后即可接收 SVID 与信任束，并自动获得轮换更新。
+SPIRE Workload API 作为本地代理运行，监听 Unix 域套接字（默认路径为 `unix:///tmp/spire-agent/public/api.sock` 或 `unix:///run/spire/sockets/agent.sock`）。进程连接后即可接收 SVID 与信任束，并自动获得轮换更新。
 
 ### 套接字发现 {#socket-discovery}
 
@@ -312,11 +318,10 @@ mount core.security.spiffe.workload_api.{
 public fn endpoint_socket() -> Result<Text, WorkloadApiError>;
 ```
 
-按照 SPIFFE 规范解析套接字路径：
+解析套接字路径：
 
-1. `SPIFFE_ENDPOINT_SOCKET` 环境变量（最高优先级）。
-2. 默认操作系统路径（`/tmp/spire-agent/public/api.sock`）。
-3. 若两者均不存在则返回错误。
+1. `SPIFFE_ENDPOINT_SOCKET` 环境变量（会剥离前导 `"unix://"` 前缀；若设为 `""` 或 `"unix://"` 则返回 `NoEndpointConfigured`）。
+2. 否则回退到 `DEFAULT_SOCKET`（`"/tmp/spire-agent/public/api.sock"`）。
 
 ### 客户端 {#client}
 
@@ -376,10 +381,10 @@ implement WorkloadApiClient {
 
 ```verum
 public type WorkloadApiError is
-    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET 未设置/为空且无默认路径
+    | NoEndpointConfigured              // SPIFFE_ENDPOINT_SOCKET 设为 "" / "unix://" 或 connect_to("")
     | ConnectFailed(UnixError)          // 套接字连接失败
     | HandshakeFailed(Text)             // gRPC 握手 / TLS 错误
-    | RpcError { code: Int, message: Text }
+    | RpcError { public code: Int, public message: Text }
     | ResponseMalformed(Text)
     | SvidParseError(SpiffeIdError)     // 返回的 SVID 中包含无效 SPIFFE ID
     | NoIdentityAvailable               // 代理没有为此工作负载分配 SVID
@@ -390,9 +395,9 @@ public type WorkloadApiError is
 ### 快速示例 — 单次获取 SVID {#quick-example-fetch-an-svid-once}
 
 ```verum
-mount core.security.spiffe.workload_api.{WorkloadApiClient};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
-async fn get_my_identity() -> Result<(), Error> {
+async fn get_my_identity() -> Result<(), WorkloadApiError> {
     // connect() 会自动解析 SPIFFE_ENDPOINT_SOCKET
     // 环境变量，或回退到默认路径。
     let client = WorkloadApiClient.connect().await?;
@@ -410,6 +415,7 @@ async fn get_my_identity() -> Result<(), Error> {
 ```verum
 mount core.async.task;
 mount core.async.cancellation.{CancellationToken};
+mount core.security.spiffe.workload_api.{WorkloadApiClient, WorkloadApiError};
 
 async fn run_with_rotation(mut app_tls_config: TlsConfig) -> Result<(), WorkloadApiError> {
     let token = CancellationToken.new();

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes es stable bajo el intérprete y core-tests/simd/gpu cuenta con cobertura regression-only para tipos de metadatos; el descenso a vectores de hardware y las pruebas nativas de almacenamiento de retorno de arreglos siguen bajo seguimiento."
 locale: "es"
 canonicalId: "stdlib/simd"
-canonicalSha256: "120107bc8894c527"
+canonicalSha256: "28110d1d5b0a3ebd"
 slug: "/es/docs/stdlib/simd"
 ---
 
@@ -84,9 +84,11 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // difunde un escalar
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // alineada
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>
+    where meta ptr.is_aligned_to(N * T.size)
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
+    where meta ptr.is_aligned_to(N * T.size)
 v.store_unaligned(ptr: *mut T)
 ```
 
@@ -109,6 +111,8 @@ fn main() {
 
 ### Aritmética {#arithmetic}
 
+Requiere `T: SimdElement + Numeric`:
+
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
 v.fma(b, c)                             // (self * b) + c, un único redondeo
@@ -117,6 +121,8 @@ v.min(other)     v.max(other)
 ```
 
 ### Reducción {#reduction}
+
+Requiere `T: SimdElement + Numeric`:
 
 ```verum
 v.reduce_add() -> T        v.reduce_mul() -> T
@@ -136,7 +142,9 @@ Un programa que luego lea un arreglo devuelto a través de la API pública de ve
 detenerse durante el descenso nativo con `UnprovenArrayStorage`.
 :::
 
-### Comparación → `Mask<N>` {#comparison-mask}
+### Comparación → `Mask<N>` {#comparison-maskn}
+
+Requiere `T: SimdElement + Ord`:
 
 ```verum
 v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
@@ -205,18 +213,18 @@ type Mask16 is Mask<16>;
 | `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
 | `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-Protege las rutas específicas de arquitectura con `@cfg(target_feature = "...")` (o inspecciona las constantes booleanas en tiempo de ejecución o compilación), y pasa punteros sin procesar `*const T` a `load_aligned`:
+Protege las rutas específicas de arquitectura con `@cfg(target_feature = "...")` (o inspecciona las constantes booleanas en tiempo de ejecución o compilación), y usa `load_unaligned` sobre rebanadas arbitrarias (usa `load_aligned` únicamente cuando el puntero satisfaga `ptr.is_aligned_to(N * T.size)`):
 
 ```verum
 mount core.simd.Vec8f;
 
 @cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
+    let mut acc = Vec8f.splat(0.0f32);
     let mut i = 0;
     while i + 8 <= a.len() && i + 8 <= b.len() {
-        let va = Vec8f.load_aligned(&a[i] as *const Float32);
-        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
+        let va = Vec8f.load_unaligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_unaligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
         i = i + 8;
     }
@@ -273,9 +281,11 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid     is { x: Int, y: Int, z: Int };
-type GpuBlock is { x: Int, y: Int, z: Int };
+type Grid     is { public x: Int, public y: Int, public z: Int };
+type GpuBlock is { public x: Int, public y: Int, public z: Int };
 ```
+
+`Grid` y `GpuBlock` exponen campos de coordenadas `public`; `GpuDevice`, `GpuConfig` y `GpuBuffer<T>` mantienen sus campos privados (construye `GpuConfig` mediante sus métodos factoría más abajo).
 
 ### Auxiliares de `Grid` y `GpuBlock` {#grid-gpublock-helpers}
 
@@ -345,7 +355,7 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
 
 fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let block = GpuBlock.d1(cfg.default_block_size);
+    let block = GpuBlock.d1(256);
     let blocks = (len + block.total_threads() - 1) / block.total_threads();
     (cfg, Grid.d1(blocks), block)
 }
@@ -384,7 +394,7 @@ find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
 // Terminador de cabecera HTTP (\r\n\r\n o \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// Subcadena — two-way + escaneo por bloques SIMD
+// Subcadena — búsqueda escalar sobre find_byte
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // Validación UTF-8

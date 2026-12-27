@@ -6,7 +6,7 @@ status: partial
 status_detail: "Mencakup Ring 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Ring 5 (keamanan domain), dan Ring 5.5 (klien integrasi). sig/rsa memiliki cakupan dual-tier parsial; labels dan jwt bersifat regression-only; subpohon kriptografi, PKI, rantai pasok, dan klien lainnya tetap belum terverifikasi dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "9966ec94ded7c1f2"
+canonicalSha256: "eedd45fed45191d6"
 slug: "/id/docs/stdlib/security/overview"
 ---
 
@@ -214,7 +214,8 @@ langsung dari primitif Ring 1.5:
 | `TLS_AES_128_GCM_SHA256` | [`sha256`](/id/docs/stdlib/hash) | [`hkdf_sha256`](/id/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/id/docs/stdlib/security/aead) | [`x25519`](/id/docs/stdlib/security/ecc) |
 | `TLS_AES_256_GCM_SHA384` | [`sha384`](/id/docs/stdlib/hash) | [`hkdf_sha384`](/id/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/id/docs/stdlib/security/aead) | [`x25519`](/id/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/id/docs/stdlib/hash) | [`hkdf_sha256`](/id/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/id/docs/stdlib/security/aead) | [`x25519`](/id/docs/stdlib/security/ecc) |
-| `X25519MLKEM768` (hibrid PQ) | — | — | — | [`x25519`](/id/docs/stdlib/security/ecc) + [`ml_kem` (768)](/id/docs/stdlib/security/pq) |
+
+*(NIST P-256 ECDHE juga dinegosiasikan melalui `NamedGroup.Secp256r1`; hibrida pasca-kuantum `X25519MLKEM768` dapat dikomposisikan secara manual menggunakan [`ml_kem`](/id/docs/stdlib/security/pq) Ring 5 + `x25519` + `hkdf_sha256`, dan belum terhubung ke dalam negosiasi `core.net.tls13`.)*
 
 ## Model ancaman dan batas {#threat-model-and-boundaries}
 
@@ -242,7 +243,7 @@ langsung dari primitif Ring 1.5:
 | AES-128 / AES-256 (sandi blok) | Kedua tingkat | Referensi pure-Verum terverifikasi terhadap vektor FIPS 197 C.1 / C.3 pada interpreter dan AOT. |
 | AES-GCM | Interpreter | Jalur nonce 12-byte terverifikasi di bawah interpreter; AOT native saat ini terbentur batas penurunan field larik-byte terkemas. |
 | ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Interpreter | Implementasi RFC 8439 pure-Verum terverifikasi di bawah interpreter; AOT native berbagi batas penurunan larik-terkemas. |
-| Ed25519 / P-256 / X25519 / ECVRF | Pure-Verum | Implementasi kurva pure-Verum di `core/security/ecc/`; X25519 mereproduksi vektor RFC 7748 di interpreter. |
+| Ed25519 / P-256 / ECVRF / X25519 | Pure-Verum + intrinsik X25519 | Ed25519, P-256, dan ECVRF merupakan pure-Verum di `core/security/ecc/`; X25519 mendelegasikan perkalian skalar ke `@intrinsic("verum.x25519.scalar_mult")` dan mereproduksi vektor RFC 7748 di interpreter. |
 | BLS12-381 | Pure-Verum | Aritmetika Montgomery CIOS pure-Verum, menara `F_{p^2} → F_{p^6} → F_{p^12}`, pairing Ate optimal, hash-to-curve SSWU RFC 9380, agregasi, dan penggabungan ambang Shamir (`core/security/ecc/bls12_381.vr`). |
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Parsial | Verifikasi (`core/security/sig/rsa.vr`) memiliki cakupan dual-tier parsial; enkripsi OAEP berada di `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Pure-Verum | Implementasi pure-Verum FIPS 203, FIPS 204, dan FIPS 205 di bawah `core/security/pq/`. |

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/theory_interop/bridges berstatus complete di bawah interpreter; coord dan coord_ordinal memiliki suite berstatus unverified, serta core/protocol/congruence_closure menunggu suite mandiri."
 locale: "id"
 canonicalId: "stdlib/theory-interop"
-canonicalSha256: "989964aa629c4c97"
+canonicalSha256: "8aa25a5a393818ca"
 slug: "/id/docs/stdlib/theory-interop"
 ---
 
@@ -181,13 +181,13 @@ public type AuditResult is {
 };
 ```
 
-Metode pengakses pada `AuditResult`: `name(&self) -> Text`,
+Metode pengakses pada `AuditResult` (yang field-nya bersifat privat-modul): `name(&self) -> Text`,
 `claim_count(&self) -> Int`, `dependency_count(&self) -> Int`,
 `status_change_count(&self) -> Int`, `cycle_count(&self) -> Int`,
 `dangling_count(&self) -> Int`, dan `health(&self) -> Float`.
 
-Teorema formal terbuktikan (`@verify(formal)`, `proof by auto`) di
-`core.theory_interop.core`: `yoneda_fully_faithful`,
+Teorema formal terbuktikan internal (`@verify(formal)`, `proof by auto`,
+privat-modul di `core.theory_interop.core`): `yoneda_fully_faithful`,
 `translation_quality_bounded`, `coherent_translations_compose`,
 `meta_audit_succeeds`, dan `zero_obstruction_exact`.
 
@@ -197,9 +197,9 @@ Teorema formal terbuktikan (`@verify(formal)`, `proof by auto`) di
 
 | Tipe / Fungsi | Tanda tangan / Field | Semantik |
 | --- | --- | --- |
-| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` | Konstruktor `JsonRpcRequest.new(id, method, params)`; `id = -1` menandai notifikasi |
-| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` | Pengakses `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; tepat satu dari `result` atau `error` terisi |
-| `JsonRpcError` | `{ code: Int, message: Text }` | Mengimplementasikan `Display`, `Debug`, `PartialEq`, `Eq` |
+| `JsonRpcRequest` | `{ id: Int, method: Text, params: Text }` *(field privat)* | Konstruktor `JsonRpcRequest.new(id, method, params)`; `id = -1` menandai notifikasi |
+| `JsonRpcResponse` | `{ id: Int, result: Maybe<Text>, error: Maybe<JsonRpcError> }` *(field privat)* | Pengakses `id(&self) -> Int`, `result(&self) -> Maybe<Text>`; tepat satu dari `result` atau `error` terisi |
+| `JsonRpcError` | `{ code: Int, message: Text }` *(field privat)* | Mengimplementasikan `Display`, `Debug`, `PartialEq`, `Eq` |
 | `make_request` | `fn(method: Text, params: Text) -> JsonRpcRequest` | Konstruktor praktis yang menetapkan `id = 1` |
 | `is_ok` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` jhj `resp.result` adalah `Maybe.Some(_)` |
 | `is_err` | `fn(resp: &JsonRpcResponse) -> Bool` | `true` jhj `resp.error` adalah `Maybe.Some(_)` |
@@ -215,10 +215,10 @@ maupun bersarang sebagai string terkode-JSON.
 
 | Rekaman | Field | Fungsi pengurai |
 | --- | --- | --- |
-| `LoadParams` | `{ theory: Theory }` | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — mengharapkan `name` dan `body` (`claims` dan/atau `dependencies`) |
-| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — mengharapkan `source`, `target`, dan `map` opsional |
-| `AuditParams` | `{ theory_name: Text }` | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — mengharapkan `theory` |
-| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — mengharapkan `pairs` |
+| `LoadParams` | `{ theory: Theory }` *(field privat)* | `parse_load_params(params: &Text) -> Maybe<LoadParams>` — mengharapkan `name` dan `body` (`claims` dan/atau `dependencies`) |
+| `TranslateParams` | `{ source: Text, target: Text, mapping: List<(Int, Int)> }` *(field privat)* | `parse_translate_params(params: &Text) -> Maybe<TranslateParams>` — mengharapkan `source`, `target`, dan `map` opsional |
+| `AuditParams` | `{ theory_name: Text }` *(field privat)* | `parse_audit_params(params: &Text) -> Maybe<AuditParams>` — mengharapkan `theory` |
+| `CoherenceParams` | `{ pairs: List<(Text, Text)> }` *(field privat)* | `parse_coherence_params(params: &Text) -> Maybe<CoherenceParams>` — mengharapkan `pairs` |
 
 Setiap objek klaim dalam `body.claims` harus membawa tepat empat field:
 `id`, `claim_type` (nama varian `ClaimType`), `content`, dan `status`
@@ -227,14 +227,15 @@ Setiap objek klaim dalam `body.claims` harus membawa tepat empat field:
 ### Server dan katalog metode {#server-and-method-catalogue}
 
 `new_server()` mengembalikan `TheoryInteropServer` kosong.
-`handle_request(&mut server, req)` (diekspor ulang di akar payung sebagai
-`serve_request`) menyalurkan satu permintaan dan mengembalikan responsnya.
+`handle_request(&mut server, req)` (dibungkus oleh `serve_request`, yang
+diekspor ulang di akar payung `core.theory_interop`) menyalurkan satu
+permintaan dan mengembalikan responsnya.
 
 | Metode | Parameter | Hasil JSON berhasil |
 | --- | --- | --- |
 | `theory/list` | Objek JSON (`{}`) | Array nama teori terdaftar dalam urutan pemuatan |
 | `theory/load` | `name`, `body` | `{ "loaded": true, "name": "...", "handle": <Int> }` |
-| `theory/audit` | `theory` | Hitungan (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`) dan `health` (mengaudit cuplikan dimiliki) |
+| `theory/audit` | `theory` | `theory`, hitungan (`claims`, `dependencies`, `status_changes`, `circular_dependencies`, `dangling_references`), dan `health` (mengaudit cuplikan dimiliki) |
 | `claim/translate` | `source`, `target`, `map` opsional | `optimistic_count`, `conservative_count`, `obstruction_avg`, `obstruction_max`, `quality` |
 | `theory/coherence` | `pairs` | `{ "coherent": true, "global_quality": ..., "violations": [] }` atau `{ "coherent": false, "severity": ..., "violation_count": ... }` |
 | `meta/audit` | Objek JSON (`{}`) | Hasil audit `T_meta` bawaan |
@@ -262,7 +263,7 @@ sebagai entri `MoritaBridgePair` terpadu yang diaudit oleh
 
 | Item | Tanda tangan / Nilai | Semantik |
 | --- | --- | --- |
-| `MoritaBridgePair` | `{ forward_framework, inverse_framework, verdict: TranslationVerdict, forward_markers: Int, inverse_markers: Int }` | Rekaman metadata untuk pasangan jembatan dua arah |
+| `MoritaBridgePair` | `{ public forward_framework, public inverse_framework, public verdict: TranslationVerdict, public forward_markers: Int, public inverse_markers: Int }` | Rekaman metadata untuk pasangan jembatan dua arah |
 | `is_morita_equivalent` | `fn(pair: MoritaBridgePair) -> Bool` | `true` jhj `pair.verdict` adalah `TranslationVerdict.Morita` |
 | `bridge_admits_round_trip` | `fn(pair: MoritaBridgePair) -> Bool` | Mendelegasikan ke `verdict_admits(pair.verdict)` |
 | `marker_pairing_balanced` | `fn(pair: MoritaBridgePair) -> Bool` | `true` jhj `pair.forward_markers == pair.inverse_markers` |
@@ -314,7 +315,7 @@ Beroperasi pada `Articulation` dan `Enactment` dari `core.action`:
 ### `Ordinal` {#ordinal}
 
 `Ordinal` mengodekan ordinal terhitung berbentuk `ω · n + k` di bawah `ε_0`
-menggunakan `{ omega_coefficient: Int, finite_offset: Int }`, diurutkan secara
+menggunakan `{ public omega_coefficient: Int, public finite_offset: Int }`, diurutkan secara
 leksikografis. Kedua komponen harus non-negatif; konstruktor mempertahankan
 masukan `Int` mentah untuk diagnostik, sementara pasangan negatif yang tidak
 valid tidak memiliki urutan ordinal ataupun label yang valid.
@@ -415,15 +416,15 @@ dalam `O(|terms| · α(|terms|) · arity_avg · log|terms|)`).
 
 | Tipe / Fungsi | Tanda tangan / Field | Semantik |
 | --- | --- | --- |
-| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` | Simpul dalam DAG term dasar berindeks bilangan bulat (`0..n`) |
+| `Term` | `{ id: Int, symbol: Text, args: List<Int>, arity: Int }` *(field privat)* | Simpul dalam DAG term dasar berindeks bilangan bulat (`0..n`) |
 | `term_new` | `fn(id: Int, symbol: Text, args: List<Int>) -> Term` | Mengonstruksi term dan menyimpan tembolok `arity` |
 | `term_is_constant` | `fn(t: Term) -> Bool` | `true` jhj `t.arity == 0` |
 | `term_syntactic_eq` | `fn(a: Term, b: Term) -> Bool` | Kesetaraan sintaktis pra-penutupan pada `symbol`, `arity`, dan `args` |
-| `Equation` | `{ lhs: Int, rhs: Int }` | Kesamaan masukan `lhs ≡ rhs` atas ID term |
+| `Equation` | `{ lhs: Int, rhs: Int }` *(field privat)* | Kesamaan masukan `lhs ≡ rhs` atas ID term |
 | `equation_new` | `fn(lhs: Int, rhs: Int) -> Equation` | Mengonstruksi persamaan |
-| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` | Semesta term berhingga lengkap dan persamaan yang akan ditutup |
+| `EquationSet` | `{ terms: List<Term>, equations: List<Equation> }` *(field privat)* | Semesta term berhingga lengkap dan persamaan yang akan ditutup |
 | `equation_set_new` | `fn(terms: List<Term>, equations: List<Equation>) -> EquationSet` | Mengonstruksi himpunan persamaan |
-| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` | Kelas ekuivalensi akhir dan jumlah iterasi konvergensi |
+| `CongruenceClosure` | `{ uf: UnionFindInt, iterations_to_fixpoint: Int }` *(field privat)* | Kelas ekuivalensi akhir dan jumlah iterasi konvergensi |
 | `congruence_close` | `fn(eqs: EquationSet) -> CongruenceClosure` | Menyemai `UnionFindInt` dengan `eqs.equations` dan mengiterasi penggabungan tabel-tanda-tangan hingga titik tetap |
 | `closure_representative` | `fn(c: &CongruenceClosure, t_id: Int) -> Int` | ID wakil kanonik dari kelas ekuivalensi `t_id` |
 | `closure_merged` | `fn(c: &CongruenceClosure, t1_id: Int, t2_id: Int) -> Bool` | `true` jhj `t1_id` dan `t2_id` berbagi wakil yang sama |
@@ -462,7 +463,7 @@ fn main() {
 | `core.vr` | **unverified** | Registri, translasi, penyaluran orakel, koherensi descent, dan audit — belum ada rangkaian `core-tests/` |
 | `protocol.vr` | **unverified** | Enam metode JSON-RPC dan pengurai parameter bertipe — belum ada rangkaian `core-tests/` |
 | `congruence_closure.vr` | **unverified** | Penutupan kongruensi tabel-tanda-tangan — belum ada rangkaian `core-tests/` |
-| `coord.vr` | **unverified** | Aljabar ordinal, koordinat MSFS, dan putusan — [core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord) dan [core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal) |
+| `coord.vr` | **unverified** | `TranslationVerdict` ([core-tests/theory_interop/coord](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord)) dan `Ordinal` ([core-tests/theory_interop/coord_ordinal](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/coord_ordinal)); rangkaian `MsfsCoord` / `MsfsTheoremCoord` belum dirutekan |
 | `bridges/` | **complete** | [core-tests/theory_interop/bridges](https://github.com/verum-lang/verum/tree/main/core-tests/theory_interop/bridges) mencakup `MORITA_PAIR_OC_DC`, `MORITA_PAIR_OWL2_HTT`, dan `registered_morita_pairs()`; `htt_to_owl2` bersifat setia pada fragmen yang dapat diputuskan DL dengan 31 penanda invers berparameter saksi yang dipasangkan 1-ke-1 dengan `owl2_to_htt` |
 
 ## Lihat juga {#see-also}

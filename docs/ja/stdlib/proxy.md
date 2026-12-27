@@ -6,7 +6,7 @@ status: partial
 status_detail: "アンブレラ、ロードバランサ、レートリミッタ、および上流プールの各スイートはインタプリタ下で regression-only です。サーキットブレーカ、ヘルスチェック、およびリトライの各スイートは、ライブクロックおよび上流トランスポートのフィクスチャ待ちのため部分的なカバレッジ（partial）となっています。"
 locale: "ja"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/ja/docs/stdlib/proxy"
 ---
 
@@ -116,8 +116,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -151,7 +151,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold（格納されるが、HalfOpen は現在 1 回のプローブ成功後にクローズする）
 );
 ```
 
@@ -281,7 +281,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -313,7 +312,7 @@ fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | 単一所有者 `&mut self`（アトミックなし） | 整数演算 + 呼び出し側供給の `Instant` |
 | `KeyedRateLimiter.try_admit` | 単一所有者 `&mut self`（共有する場合は `Shared<Mutex<...>>` でラップ） | 平均 O(1) の `LruCache.get_mut` 更新 + 容量超過時の O(1) LRU エビクション |
 | `RateLimitLayer` (`weft.backpressure`) | ロックフリーなアトミック CAS ループ（`AcqRel` / `Acquire`） | サブトークン単位のアトミック補充 + CAS 引き落とし |
-| `CircuitBreakerLayer` | 共有アトミック（`Acquire` / `Release` / `AcqRel`） | `Closed` 時の 1 回のステートアトミックロード |
+| `CircuitBreakerLayer` | 共有アトミック（`Acquire` / `Release` / `AcqRel`） | `Closed` 時の `SystemTime.now()` 読み取り + ステートのアトミックロード |
 | `RetryBudget.try_consume` | 共有 `AtomicInt`（`AcqRel` fetch-sub、アンダーフロー時復元） | リトライ試行あたり 1 回の RMW アトミック操作 |
 | `UpstreamPool.acquire`（ヒット時） | `Mutex<IdlePool>` + スタックポップ | ロック取得／解放 + 単調経過時間チェック |
 | `UpstreamPool.acquire`（ミス時） | ミューテックスの外側でダイヤルを実行 | OS の TCP 接続時間に依存 |

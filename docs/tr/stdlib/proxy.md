@@ -6,7 +6,7 @@ status: partial
 status_detail: "Şemsiye, yük dengeleyici, hız sınırlayıcı ve yukarı akış havuzu paketleri yorumlayıcı altında regression-only durumundadır; devre kesici, sağlık denetimi ve yeniden deneme paketleri canlı saat ve yukarı akış aktarım fikstürlerini bekleyen kısmi kapsama sahiptir."
 locale: "tr"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/tr/docs/stdlib/proxy"
 ---
 
@@ -156,8 +156,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -198,7 +198,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (stored; HalfOpen currently closes after 1 probe success)
 );
 ```
 
@@ -352,7 +352,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -390,7 +389,7 @@ Katmanları birleştirirken temel mimari sınırlar:
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Tek sahipli `&mut self` (atomik yok) | Tamsayı aritmetiği + çağıran tarafından sağlanan `Instant` |
 | `KeyedRateLimiter.try_admit` | Tek sahipli `&mut self` (paylaşım için `Shared<Mutex<...>>` içine sarın) | Ortalama O(1) `LruCache.get_mut` dokunuşu + kapasite aşımında O(1) LRU tahliyesi |
 | `RateLimitLayer` (`weft.backpressure`) | Kilitsiz atomik CAS döngüsü (`AcqRel` / `Acquire`) | Alt jeton atomik dolumu + CAS çekimi |
-| `CircuitBreakerLayer` | Paylaşılan atomikler (`Acquire` / `Release` / `AcqRel`) | `Closed` durumunda tek atomik durum yüklemesi |
+| `CircuitBreakerLayer` | Paylaşılan atomikler (`Acquire` / `Release` / `AcqRel`) | `Closed` durumunda `SystemTime.now()` okuması + atomik durum yüklemesi |
 | `RetryBudget.try_consume` | Paylaşılan `AtomicInt` (`AcqRel` fetch-sub, altı taşmada geri yükle) | Yeniden deneme girişimi başına tek atomik RMW |
 | `UpstreamPool.acquire` (isabet) | `Mutex<IdlePool>` + yığın çıkarma | Kilit alma/bırakma + monotonik yaş denetimi |
 | `UpstreamPool.acquire` (ıskalama) | Bağlanma (dial) mutex dışında çalışır | İşletim sistemi TCP bağlantısıyla sınırlı |

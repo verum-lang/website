@@ -6,7 +6,7 @@ status: partial
 status_detail: "Wire-Codecs und Zustandsmaschinen für TLS 1.3, QUIC v1 und HTTP/3/QPACK in reinem Verum sind über core.net.{tls13, quic, h3, http3} hinweg implementiert; die Konformität reicht von stabilen Wire-Konstanten-/Codec-Submodulen bis zu regression-only und partieller Laufzeitabdeckung."
 locale: "de"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/de/docs/stdlib/quic-http3"
 ---
 
@@ -14,7 +14,7 @@ slug: "/de/docs/stdlib/quic-http3"
 
 Verum liefert einen vollständigen, modernen Transportstack in reinem Verum auf
 **Ring 5 — domain** (`core/rings.toml`), aufgebaut auf kryptografischen
-Primitiven aus Ring 1.5 (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`,
+Primitiven aus Ring 1.5 (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`,
 `core.mac`) und V-LLSI-UDP/TCP-Sockets ohne externe C-TLS- oder
 QUIC-Bibliotheken.
 

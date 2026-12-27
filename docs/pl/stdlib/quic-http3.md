@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kodeki sieciowe i maszyny stanowe TLS 1.3, QUIC v1 oraz HTTP/3/QPACK w czystym Verum są zaimplementowane w core.net.{tls13, quic, h3, http3}; zgodność obejmuje od stabilnych podmodułów stałych sieciowych/kodeków po pokrycie regression-only i częściowe w czasie wykonania."
 locale: "pl"
 canonicalId: "stdlib/quic-http3"
-canonicalSha256: "7eecaee77d7bfda5"
+canonicalSha256: "e30f883e9e421aa1"
 slug: "/pl/docs/stdlib/quic-http3"
 ---
 
@@ -14,9 +14,9 @@ slug: "/pl/docs/stdlib/quic-http3"
 
 Verum dostarcza kompletny, nowoczesny stos transportowy w czystym Verum w
 **Pierścieniu 5 — domena** (`core/rings.toml`), zbudowany na prymitywach
-kryptograficznych Pierścienia 1.5 (`core.security.{aead, cipher, ecc, kdf}`,
-`core.hash`, `core.mac`) oraz gniazdach UDP/TCP V-LLSI bez zewnętrznych
-bibliotek TLS ani QUIC w języku C.
+kryptograficznych Pierścienia 1.5 (`core.security.{aead, cipher, ecc}`,
+`core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) oraz gniazdach
+UDP/TCP V-LLSI bez zewnętrznych bibliotek TLS ani QUIC w języku C.
 
 ## Warstwy protokołów {#protocol-layering}
 

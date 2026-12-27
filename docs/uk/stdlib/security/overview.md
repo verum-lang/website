@@ -6,7 +6,7 @@ status: partial
 status_detail: "Охоплює Кільце 1.5 (aead, cipher, ecc, kdf.hkdf, kdf.pbkdf2), Кільце 5 (доменна безпека) та Кільце 5.5 (інтеграційні клієнти). sig/rsa має часткове покриття на обох рівнях; labels і jwt є regression-only; решта криптографічних піддерев, PKI, ланцюга постачання та клієнтів залишаються неверифікованими в інвентарі відповідності."
 locale: "uk"
 canonicalId: "stdlib/security/overview"
-canonicalSha256: "9966ec94ded7c1f2"
+canonicalSha256: "eedd45fed45191d6"
 slug: "/uk/docs/stdlib/security/overview"
 ---
 
@@ -213,7 +213,8 @@ fn main() {
 | `TLS_AES_128_GCM_SHA256` | [`sha256`](/uk/docs/stdlib/hash) | [`hkdf_sha256`](/uk/docs/stdlib/security/kdf) | [`aes_gcm` (128)](/uk/docs/stdlib/security/aead) | [`x25519`](/uk/docs/stdlib/security/ecc) |
 | `TLS_AES_256_GCM_SHA384` | [`sha384`](/uk/docs/stdlib/hash) | [`hkdf_sha384`](/uk/docs/stdlib/security/kdf) | [`aes_gcm` (256)](/uk/docs/stdlib/security/aead) | [`x25519`](/uk/docs/stdlib/security/ecc) |
 | `TLS_CHACHA20_POLY1305_SHA256` | [`sha256`](/uk/docs/stdlib/hash) | [`hkdf_sha256`](/uk/docs/stdlib/security/kdf) | [`chacha20_poly1305`](/uk/docs/stdlib/security/aead) | [`x25519`](/uk/docs/stdlib/security/ecc) |
-| `X25519MLKEM768` (PQ-гібрид) | — | — | — | [`x25519`](/uk/docs/stdlib/security/ecc) + [`ml_kem` (768)](/uk/docs/stdlib/security/pq) |
+
+*(NIST P-256 ECDHE також узгоджується через `NamedGroup.Secp256r1`; постквантовий гібрид `X25519MLKEM768` можна скомпонувати вручну за допомогою [`ml_kem`](/uk/docs/stdlib/security/pq) Кільця 5 + `x25519` + `hkdf_sha256`, і він ще не підключений до узгодження в `core.net.tls13`.)*
 
 ## Модель загроз і межі {#threat-model-and-boundaries}
 
@@ -242,7 +243,7 @@ fn main() {
 | AES-128 / AES-256 (блоковий шифр) | Обидва рівні | Еталон чистою мовою Verum, перевірений за векторами FIPS 197 C.1 / C.3 в інтерпретаторі та AOT. |
 | AES-GCM | Інтерпретатор | Шлях із 12-байтовим nonce верифіковано під інтерпретатором; нативний AOT наразі стикається з обмеженнями пониження полів упакованих масивів байтів. |
 | ChaCha20 / Poly1305 / ChaCha20-Poly1305 | Інтерпретатор | Реалізації RFC 8439 чистою мовою Verum, верифіковані під інтерпретатором; нативний AOT поділяє обмеження пониження упакованих масивів. |
-| Ed25519 / P-256 / X25519 / ECVRF | Чистий Verum | Реалізації кривих чистою мовою Verum у `core/security/ecc/`; X25519 відтворює вектори RFC 7748 в інтерпретаторі. |
+| Ed25519 / P-256 / ECVRF / X25519 | Чистий Verum + інтринсик X25519 | Ed25519, P-256 та ECVRF реалізовані чистою мовою Verum у `core/security/ecc/`; X25519 делегує скалярне множення до `@intrinsic("verum.x25519.scalar_mult")` і відтворює вектори RFC 7748 в інтерпретаторі. |
 | BLS12-381 | Чистий Verum | Арифметика Монтгомері CIOS чистою мовою Verum, вежа `F_{p^2} → F_{p^6} → F_{p^12}`, оптимальне парування Ате, hash-to-curve SSWU за RFC 9380, агрегація та порогове об’єднання Шаміра (`core/security/ecc/bls12_381.vr`). |
 | RSA (PKCS#1 v1.5 / PSS / OAEP) | Частково | Перевірка (`core/security/sig/rsa.vr`) має часткове дворіневе покриття; шифрування OAEP міститься в `core/security/encrypt/rsa_oaep.vr`. |
 | ML-KEM / ML-DSA / SLH-DSA | Чистий Verum | Реалізації FIPS 203, FIPS 204 і FIPS 205 чистою мовою Verum у `core/security/pq/`. |

@@ -8,7 +8,7 @@ status_detail: "Pure-Verum TLS 1.3, QUIC v1, and HTTP/3/QPACK wire codecs and st
 
 # QUIC, HTTP/3 & TLS 1.3 Stack
 
-Verum ships a complete, pure-Verum modern transport stack at **Ring 5 — domain** (`core/rings.toml`), built on Ring 1.5 cryptographic primitives (`core.security.{aead, cipher, ecc, kdf}`, `core.hash`, `core.mac`) and V-LLSI UDP/TCP sockets without external C TLS or QUIC libraries.
+Verum ships a complete, pure-Verum modern transport stack at **Ring 5 — domain** (`core/rings.toml`), built on Ring 1.5 cryptographic primitives (`core.security.{aead, cipher, ecc}`, `core.security.kdf.{hkdf, pbkdf2}`, `core.hash`, `core.mac`) and V-LLSI UDP/TCP sockets without external C TLS or QUIC libraries.
 
 ## Protocol layering
 

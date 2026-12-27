@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/simd/bytes はインタープリタ下で stable であり、core-tests/simd/gpu はメタデータ型に対する regression-only カバレッジを持ちます。ハードウェアベクトルローワリングおよびネイティブの配列戻り値ストレージ証明は引き続き追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/simd"
-canonicalSha256: "120107bc8894c527"
+canonicalSha256: "28110d1d5b0a3ebd"
 slug: "/ja/docs/stdlib/simd"
 ---
 
@@ -81,9 +81,11 @@ Vec<T, N>.splat(value: T) -> Vec<T, N>                   // スカラーのブ�
 Vec<T, N>.from_array(arr: [T; N]) -> Vec<T, N>
 v.to_array() -> [T; N]
 
-Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>       // アラインメント済みロード
+Vec<T, N>.load_aligned(ptr: *const T) -> Vec<T, N>
+    where meta ptr.is_aligned_to(N * T.size)
 Vec<T, N>.load_unaligned(ptr: *const T) -> Vec<T, N>
 v.store_aligned(ptr: *mut T)
+    where meta ptr.is_aligned_to(N * T.size)
 v.store_unaligned(ptr: *mut T)
 ```
 
@@ -103,6 +105,8 @@ fn main() {
 
 ### 算術演算 {#arithmetic}
 
+`T: SimdElement + Numeric` が必要です:
+
 ```verum
 v.add(other)     v.sub(other)     v.mul(other)     v.div(other)
 v.fma(b, c)                             // (self * b) + c、単一の丸め
@@ -111,6 +115,8 @@ v.min(other)     v.max(other)
 ```
 
 ### リダクション {#reduction}
+
+`T: SimdElement + Numeric` が必要です:
 
 ```verum
 v.reduce_add() -> T        v.reduce_mul() -> T
@@ -123,7 +129,9 @@ v.reduce_min() -> T        v.reduce_max() -> T
 macOS では、ネイティブバックエンドは固定配列のブロードキャスト操作をローワリング（lower）できます。しかし、その後公開ベクトル API を通じて返された配列を読み取るプログラムは、ネイティブのローワリング中に `UnprovenArrayStorage` で停止する場合があります。
 :::
 
-### 比較 → `Mask<N>` {#comparison-mask}
+### 比較 → `Mask<N>` {#comparison-maskn}
+
+`T: SimdElement + Ord` が必要です:
 
 ```verum
 v.cmp_lt(other) -> Mask<N>          v.cmp_le(other) -> Mask<N>
@@ -192,18 +200,18 @@ type Mask16 is Mask<16>;
 | `HAS_AVX512` | `Bool` | `@cfg(target_feature = "avx512f")` |
 | `HAS_NEON` | `Bool` | `@cfg(target_arch = "aarch64")` |
 
-アーキテクチャ固有のパスは `@cfg(target_feature = "...")` でゲート制御し（あるいは実行時／コンパイル時に真偽値定数を参照し）、生の `*const T` ポインタを `load_aligned` に渡します。
+アーキテクチャ固有のパスは `@cfg(target_feature = "...")` でゲート制御し（あるいは実行時／コンパイル時に真偽値定数を参照し）、任意のスライスには `load_unaligned` を使用します（`load_aligned` はポインタが `ptr.is_aligned_to(N * T.size)` を満たす場合にのみ使用してください）：
 
 ```verum
 mount core.simd.Vec8f;
 
 @cfg(target_feature = "avx2")
 fn fast_dot(a: &[Float32], b: &[Float32]) -> Float32 {
-    let mut acc = Vec8f.splat(0.0);
+    let mut acc = Vec8f.splat(0.0f32);
     let mut i = 0;
     while i + 8 <= a.len() && i + 8 <= b.len() {
-        let va = Vec8f.load_aligned(&a[i] as *const Float32);
-        let vb = Vec8f.load_aligned(&b[i] as *const Float32);
+        let va = Vec8f.load_unaligned(&a[i] as *const Float32);
+        let vb = Vec8f.load_unaligned(&b[i] as *const Float32);
         acc = va.fma(vb, acc);
         i = i + 8;
     }
@@ -250,9 +258,11 @@ type GpuBuffer<T> is { ptr: Int, len: Int, size_bytes: Int, device_id: Int };
 
 type TransferKind is HostToDevice | DeviceToHost | DeviceToDevice;
 
-type Grid     is { x: Int, y: Int, z: Int };
-type GpuBlock is { x: Int, y: Int, z: Int };
+type Grid     is { public x: Int, public y: Int, public z: Int };
+type GpuBlock is { public x: Int, public y: Int, public z: Int };
 ```
+
+`Grid` と `GpuBlock` は `public` な座標フィールドを公開します。`GpuDevice`、`GpuConfig`、および `GpuBuffer<T>` はフィールドを非公開のまま維持します（`GpuConfig` は下記のファクトリメソッドを通じて構築してください）。
 
 ### Grid & GpuBlock ヘルパー {#grid-gpublock-helpers}
 
@@ -322,7 +332,7 @@ fn vec_add(a: &[Float], b: &[Float], c: &mut [Float], n: Int) {
 
 fn plan_launch(len: Int) -> (GpuConfig, Grid, GpuBlock) {
     let cfg = GpuConfig.auto();
-    let block = GpuBlock.d1(cfg.default_block_size);
+    let block = GpuBlock.d1(256);
     let blocks = (len + block.total_threads() - 1) / block.total_threads();
     (cfg, Grid.d1(blocks), block)
 }
@@ -351,7 +361,7 @@ find_any_of(haystack: &[Byte], needles: &[Byte]) -> Maybe<(Int, Int)>
 // HTTP ヘッダ終端 (\r\n\r\n または \n\n)
 find_header_terminator(haystack: &[Byte]) -> Maybe<Int>
 
-// 部分文字列 — two-way + SIMD ブロックスキャン
+// 部分文字列 — find_byte を用いたスカラー探索
 find_subslice(haystack: &[Byte], needle: &[Byte]) -> Maybe<Int>
 
 // UTF-8 検証

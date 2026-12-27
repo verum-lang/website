@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Ring 5 (domain). Implementasi Verum murni FIPS 203 ML-KEM, FIPS 204 ML-DSA, dan FIPS 205 SLH-DSA; rangkaian kesesuaian di bawah core-tests/security/pq/* masih berstatus unverified dalam inventaris kesesuaian."
 locale: "id"
 canonicalId: "stdlib/security/pq"
-canonicalSha256: "2a9630f19e0db42a"
+canonicalSha256: "caa3fbf6e7d5ec1f"
 slug: "/id/docs/stdlib/security/pq"
 ---
 
@@ -80,9 +80,12 @@ Verum menyertakan ketiga standar PQ NIST yang difinalisasi pada Agustus 2024:
 
 ## Kapan saya membutuhkan kripto PQ? {#when-do-i-need-pq-crypto}
 
-Saat ini, untuk TLS 1.3 dan QUIC produksi: gunakan **hibrida**
-`X25519MLKEM768` untuk pertukaran kunci, yang didukung langsung oleh
-`core.net.tls` bersama ECDHE klasik.
+Saat ini, untuk protokol yang memerlukan perlindungan rekam-sekarang-dekripsi-nanti (*harvest-now-decrypt-later*):
+komposisikan pertukaran kunci **hibrida** `X25519 + ML-KEM-768` menggunakan
+`core.security.ecc.x25519`, `core.security.pq.ml_kem`, dan
+`core.security.kdf.hkdf` (catatan: `core.net.tls` / `core.net.tls13`
+saat ini menegosiasikan `X25519` dan `Secp256r1` klasik dan belum
+menghubungkan `X25519MLKEM768` ke dalam jabat tangan TLS 1.3).
 
 Hibrida berarti: jalankan X25519 DAN ML-KEM-768 secara bersamaan, gabungkan
 kedua rahasia bersama melalui HKDF. Tetap aman selama SALAH SATU skema bertahan —
@@ -168,20 +171,23 @@ mount core.security.pq.ml_kem.{
 };
 
 public type MlKemKeyPair is {
-    variant: MlKemVariant,
-    public_key: List<Byte>,    // panjang = variant.public_key_len()
-    secret_key: List<Byte>,    // panjang = variant.secret_key_len()
+    public variant: MlKemVariant,
+    public public_key: List<Byte>,    // panjang = variant.public_key_len()
+    public secret_key: List<Byte>,    // panjang = variant.secret_key_len()
 };
 
 public type MlKemEncapsulation is {
-    variant: MlKemVariant,
-    ciphertext: List<Byte>,    // panjang = variant.ciphertext_len()
-    shared_secret: List<Byte>, // panjang = selalu 32
+    public variant: MlKemVariant,
+    public ciphertext: List<Byte>,    // panjang = variant.ciphertext_len()
+    public shared_secret: List<Byte>, // panjang = selalu 32
 };
 
 public fn ml_kem_keygen(variant: MlKemVariant) -> Result<MlKemKeyPair, PqError>;
 public fn ml_kem_encapsulate(variant: MlKemVariant, public_key: &[Byte]) -> Result<MlKemEncapsulation, PqError>;
 public fn ml_kem_decapsulate(variant: MlKemVariant, secret_key: &[Byte], ciphertext: &[Byte]) -> Result<List<Byte>, PqError>;
+// Titik masuk internal FIPS 203 deterministik (untuk uji jawaban-diketahui):
+public fn ml_kem_keygen_internal(variant: MlKemVariant, d: &[Byte; 32], z: &[Byte; 32]) -> Result<MlKemKeyPair, PqError>;
+public fn ml_kem_encapsulate_internal(variant: MlKemVariant, public_key: &[Byte], m: &[Byte; 32]) -> Result<MlKemEncapsulation, PqError>;
 ```
 
 Metode pembantu pada varian:
@@ -199,8 +205,8 @@ implement MlKemVariant {
 
 ```verum
 public type PqError is
-    | InvalidKeyLength { expected: Int, actual: Int }
-    | InvalidCiphertextLength { expected: Int, actual: Int }
+    | InvalidKeyLength { public expected: Int, public actual: Int }
+    | InvalidCiphertextLength { public expected: Int, public actual: Int }
     | RngFailed
     | BackendUnavailable
     | DecapsulationFailure;     // jarang — hanya untuk masukan cacat bentuk
@@ -217,10 +223,10 @@ galat yang dapat diamati. Ini melindungi dari oracle chosen-ciphertext.
 
 ```verum
 mount core.security.pq.ml_kem.{
-    MlKemVariant, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
+    MlKemVariant, PqError, ml_kem_keygen, ml_kem_encapsulate, ml_kem_decapsulate,
 };
 
-fn example() -> Result<(), Heap<Error>> {
+fn example() -> Result<(), PqError> {
     let v = MlKemVariant.MlKem768;
 
     // 1. Alice membuat pasangan kunci.
@@ -266,15 +272,17 @@ let pq_enc  = ml_kem_encapsulate(MlKemVariant.MlKem768, &pq_kp.public_key)?;
 
 // Gabungkan: rahasia bersama "hibrida" adalah ecdh_ss || pq_ss, lalu diproses HKDF.
 let mut combined: List<Byte> = List.with_capacity(64);
-for b in ecdh_ss.as_slice() { combined.push(*b); }
+for b in &ecdh_ss[..] { combined.push(*b); }
 for b in pq_enc.shared_secret.as_slice() { combined.push(*b); }
 
 let mut session_key: List<Byte> = List.with_capacity(32);
 hkdf_sha256(b"x25519mlkem768", combined.as_slice(), b"session", 32, &mut session_key)?;
 ```
 
-`core.net.tls` menjalankan pola ini secara persis dan otomatis saat
-`X25519MLKEM768` dinegosiasikan.
+Aplikasi yang membutuhkan kesepakatan kunci pasca-kuantum hibrida dapat
+menghubungkan komposisi ini secara langsung di atas `X25519`, `ml_kem`,
+dan `hkdf_sha256` (jabat tangan TLS 1.3 bawaan di `core.net.tls` saat ini
+menegosiasikan `X25519` dan `Secp256r1`).
 
 ---
 
@@ -322,14 +330,14 @@ mount core.security.pq.ml_dsa.{
 };
 
 public type MlDsaKeyPair is {
-    variant: MlDsaVariant,
-    public_key: List<Byte>,
-    secret_key: List<Byte>,
+    public variant: MlDsaVariant,
+    public public_key: List<Byte>,
+    public secret_key: List<Byte>,
 };
 
 public type MlDsaSignature is {
-    variant: MlDsaVariant,
-    bytes: List<Byte>,
+    public variant: MlDsaVariant,
+    public bytes: List<Byte>,
 };
 
 public fn ml_dsa_keygen(variant: MlDsaVariant) -> Result<MlDsaKeyPair, PqError>;
@@ -338,21 +346,21 @@ public fn ml_dsa_sign(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byt
 public fn ml_dsa_sign_deterministic(variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte])
     -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_sign_with_context(
-    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], context: &[Byte],
+    variant: MlDsaVariant, secret_key: &[Byte], message: &[Byte], ctx: &[Byte],
 ) -> Result<MlDsaSignature, PqError>;
 public fn ml_dsa_verify(variant: MlDsaVariant, public_key: &[Byte],
                      message: &[Byte], signature: &[Byte]) -> Result<Bool, PqError>;
 public fn ml_dsa_verify_with_context(
     variant: MlDsaVariant, public_key: &[Byte],
-    message: &[Byte], context: &[Byte], signature: &[Byte],
+    message: &[Byte], ctx: &[Byte], signature: &[Byte],
 ) -> Result<Bool, PqError>;
 ```
 
 Perhatikan bahwa `ml_dsa_verify` mengembalikan `Result<Bool, PqError>`:
 
 - `Result.Ok(true)` — tanda tangan valid.
-- `Result.Ok(false)` — tanda tangan tidak valid secara bersih.
-- `Result.Err(…)` — masukan cacat bentuk (panjang kunci/tanda tangan salah).
+- `Result.Ok(false)` — tanda tangan tidak valid (termasuk panjang tanda tangan salah atau konteks lebih panjang dari 255 bita).
+- `Result.Err(PqError.InvalidKeyLength { ... })` — panjang kunci publik salah.
 
 ### Contoh cepat {#quick-example}
 
@@ -464,12 +472,14 @@ assert(ok);
 
 ### Penandatanganan berpagar (bawaan) {#hedged-signing-default}
 
-`slh_dsa_sign` bersifat berpagar (hedged): keacakan per tanda tangan diambil dari
-CSPRNG runtime dan di-XOR dengan nonce deterministik yang diturunkan
-dari kunci rahasia + pesan (ketat sesuai FIPS 205 §10.2). Jika
-CSPRNG runtime gagal, fungsi ini beralih ke penandatanganan
-deterministik — tanda tangan tetap valid; satu-satunya yang hilang adalah ketahanan
-terhadap injeksi kesalahan.
+`slh_dsa_sign` bersifat berpagar (hedged) sesuai FIPS 205 Alg. 19/22: keacakan
+`n`-bita baru (`opt_rand`) diambil dari `core.random.secure.secure_random_bytes(n)`
+dan dimasukkan langsung ke `PRF_msg(SK.prf, opt_rand, M')`. Jika CSPRNG
+mengembalikan kurang dari `n` bita, fungsi ini beralih ke `PK.seed` (mode
+deterministik) — tanda tangan tetap valid; satu-satunya yang hilang adalah ketahanan
+terhadap injeksi kesalahan. Titik masuk deterministik (`slh_dsa_sign_deterministic`)
+serta terikat-konteks (`slh_dsa_sign_with_context` / `slh_dsa_verify_with_context`)
+juga diekspor.
 
 ### Kapan memilih varian yang mana {#when-to-choose-which-variant}
 
@@ -512,8 +522,9 @@ informasi.
 
 ### Saluran samping {#side-channels}
 
-- Kedua skema diimplementasikan di runtime dengan disiplin
-  constant-time. Operasi kisi tidak bercabang berdasarkan bit rahasia.
+- Ketiga skema diimplementasikan dalam Verum murni dengan disiplin
+  constant-time; operasi kisi dan pohon hash menghindari percabangan berdasarkan bit
+  rahasia.
 - Perkalian polinomial (jalur panas) menggunakan transformasi teoretis
   bilangan (NTT) yang secara bawaan bersifat constant-time.
 - Nol tabel yang diindeks oleh bit rahasia.
@@ -526,8 +537,9 @@ Cloudflare, …) adalah menerapkan **hibrida** untuk masa mendatang yang dapat d
 Bahkan jika terobosan terhadap ML-KEM ditemukan, kaki X25519 klasik
 tetap menjaga jabat tangan tetap aman.
 
-`core.net.tls` menegosiasikan hibrida secara bawaan. Jangan menonaktifkannya
-kecuali Anda tahu persis bahwa Anda tidak membutuhkannya.
+Komposisikan `X25519` + `ml_kem` + `hkdf_sha256` setiap kali protokol memerlukan
+pertukaran kunci hibrida (`core.net.tls` saat ini menegosiasikan `X25519` dan
+`Secp256r1` klasik).
 
 ### Pemutaran ulang tanda tangan {#signature-replay}
 
@@ -576,8 +588,7 @@ inventaris kesesuaian).
   dengan ML-KEM untuk KEX hibrida PQ.
 - [`core.security.kdf.hkdf`](/id/docs/stdlib/security/kdf) — gabungkan
   rahasia bersama hibrida melalui HKDF.
-- [`core.net.tls`](/id/docs/stdlib/net/tls/) — menegosiasikan
-  `X25519MLKEM768` secara bawaan.
+- [`core.net.tls`](/id/docs/stdlib/net/tls/) — transpor TLS 1.3 (saat ini menegosiasikan `X25519` dan `Secp256r1`).
 
 ## Referensi {#references}
 

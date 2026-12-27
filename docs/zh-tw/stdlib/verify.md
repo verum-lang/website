@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "直譯器迴歸覆蓋測試涵蓋 core.verify.level（全部十二個 VerificationLevel 變體、標準剖析、序數投影與能力述詞）。coherence、kernel_v0 與 kernel_soundness 在一致性清單中仍未驗證；attempt、certificate、kernel_self_soundness、codegen_soundness 與 separation_soundness 尚未經稽核。"
 locale: "zh-tw"
 canonicalId: "stdlib/verify"
-canonicalSha256: "f83f4e6fa0d36515"
+canonicalSha256: "33f148d36c5c6608"
 slug: "/zh-tw/docs/stdlib/verify"
 ---
 
@@ -35,6 +35,7 @@ slug: "/zh-tw/docs/stdlib/verify"
 | `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof`（預設） | 針對精化型別與契約的標準 SMT 驗證 |
 | `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | 延長逾時、多策略並行競爭（portfolio race）、終止性與不變量 |
 | `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | 交叉驗證義務 + 核心重檢的證明憑證 |
+| `@verify(coherent_static)` / `@verify(coherent_runtime)` / `@verify(coherent)` | `CoherentStatic` / `CoherentRuntime` / `Coherent` | `proof` | AC/OC 操作性一致性（α-cert ⟺ ε-cert 符號／執行期／雙向） |
 | `@verify(synthesize)` | `Synthesize` | `proof` | 見證合成（模態正交上界） |
 
 :::note{title="策略與認證介面，而非執行期求解器"}
@@ -346,20 +347,20 @@ public type LemmaStatus is
 
 | 模組／重新匯出 | 符號 |
 |---|---|
-| `core.verify.kernel_soundness.model` | `UniverseLevel`（`Concrete`、`Variable`、`Succ`、`Max`、`Prop`）、`universe_is_prop`、`universe_concrete_level`、`FrameworkId`、`SmtCertificateRef`、`CoreTerm` |
-| `core.verify.kernel_soundness.judgment` | `Context`（`new`、`bind`）、`context_lookup`、`context_length`、`Judgment`、`SideCondition`、`Derivation`、`KernelRule`、`kernel_rule_name`、`KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.model` | `UniverseLevel`（`Concrete`、`Variable`、`Succ`、`Max`、`Prop`）、`universe_is_prop`、`universe_concrete_level`、`FrameworkId`、`SmtCertificateRef`、`CoreTerm`、`CoreType`、`core_term_head`、`CORE_TERM_VARIANT_COUNT`（`31`）、`CORE_TYPE_VARIANT_COUNT`（`8`）*（記錄／變體欄位為私有）* |
+| `core.verify.kernel_soundness.judgment` | `Context`（`new`、`bind`）、`context_lookup`、`context_length`、`Judgment`、`SideCondition`、`Derivation`、`KernelRule`、`kernel_rule_name`、`KERNEL_RULE_COUNT` *（記錄／變體欄位為私有）* |
 | `core.verify.kernel_soundness.rules` | `RuleCategory`、`rule_category(r: KernelRule) -> RuleCategory` |
 | `core.verify.kernel_soundness.theorems` | `LemmaStatus`、`lemma_status`、`lemma_is_proved`、`lemma_admit_reason`、`lemma_unsupported_reason`、`lemma_framework_reference`、`lemma_model_unavailable_reason`、`lemma_name` |
 | `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`、`CorpusRow`、`corpus_row`、`corpus_rows`、`proved_rule_count`、`admitted_rule_count`、`admitted_lemma_iou_list`、`unverified_framework_rule_count`、`unsupported_rule_count`、`unsupported_lemma_list`、`model_unavailable_rule_count`、`corpus_has_only_structural_lemmas`、`corpus_admit_count` |
 
 ### 引導式 CoC 模型（`core.verify.kernel_v0`） {#bootstrap-coc-model-core-verify-kernelv0}
 
-`core.verify.kernel_v0` 定義了一個極簡的 5 建構子 de Bruijn 建構演算（Calculus of Constructions）項語言與 10 規則推導模型：
+`core.verify.kernel_v0` 定義了一個極簡的 5 建構子 de Bruijn 建構演算（Calculus of Constructions）項語言與 10 規則推導模型。請注意，`kernel_v0`、`kernel_v0/lemmas`、`kernel_self_soundness`、`codegen_soundness` 與 `separation_soundness` 下的傘狀 `mod.vr` 檔案不會公開重新匯出其子模組；請直接掛載葉子子模組（例如 `core.verify.kernel_v0.soundness.soundness_roster`）。`kernel_v0` 中的所有記錄與變體欄位目前皆為模組私有（請使用提供的建構子與存取子）：
 
-- **`CoreTerm`**：`Var { index }`、`Universe { level }`、`Pi { domain, body }`、`Lam { domain, body }`、`App { function, argument }`，搭配建構子 `variable`、`universe`、`type_universe`、`product`、`abstraction`、`application`，以及 `same_term`、`substitute`、`is_strictly_positive` 與 `occurs_in`。
-- **`Context` 與 `Judgment`**：de Bruijn 型別堆疊（`empty`、`depth`、`extend_context`）與型別判斷 `Judgment { context, term, expected }`。
-- **`Derivation` 與 `DefinitionalEquality`**：10 種情況的 `Derivation`（`Var`、`Univ`、`FwAx`、`Pos`、`PiForm`、`LamIntro`、`AppElim`、`BetaConv`、`EtaConv`、`Sub`）、`DefinitionalEquality`（`Refl`、`Beta`、`Eta`、`Trans`）、`term_of`、`type_of`，以及 `core.verify.kernel_v0.rules.*` 下的規則建構子。
-- **稽核名冊（`soundness_roster()`）**：回傳 10 筆帶有 `LemmaStatus.{Proved, Admitted, DischargedByFramework}` 的 `RuleSoundnessRecord` 項目 —— 4 條規則（`T-Var`、`T-Univ`、`T-FwAx`、`T-Pos`）標記為 `Proved`，而 6 條規則（`T-Pi-Form`、`T-Lam-Intro`、`T-App-Elim`、`T-Beta`、`T-Eta`、`T-Sub`）指向 `core.verify.kernel_v0.lemmas` 中的五個 `@framework` 引理宣告（`subst_preserves_typing`、`cartesian_closure_for_pi`、`church_rosser_confluence`、`function_extensionality`、`cumulative_universe_inclusion`）。
+- **`CoreTerm`**（`core.verify.kernel_v0.core_term`）：`Var`、`Universe`、`Pi`、`Lam`、`App`，搭配建構子 `variable`、`universe`、`type_universe`、`product`、`abstraction`、`application`，以及 `same_term`、`substitute`、`is_strictly_positive` 與 `occurs_in`。
+- **`Context` 與 `Judgment`**（`core.verify.kernel_v0.{context, judgment}`）：de Bruijn 型別堆疊（`empty`、`depth`、`extend_context`、`lookup`、`lookup_shifted`）、`ForwardAxiomWitness` 與型別判斷 `Judgment`。
+- **`Derivation` 與 `DefinitionalEquality`**：10 種情況的 `Derivation`（`Var`、`Univ`、`FwAx`、`Pos`、`PiForm`、`LamIntro`、`AppElim`、`BetaConv`、`EtaConv`、`Sub`）、`DefinitionalEquality`（`Refl`、`Beta`、`Eta`、`Trans`，搭配建構子 `reflexivity`、`beta_step`、`eta_step`、`then_step`）、`term_of`、`type_of`，以及 `core.verify.kernel_v0.rules.*` 下的規則建構子。
+- **稽核名冊（`core.verify.kernel_v0.soundness.soundness_roster()`）**：回傳 10 筆帶有 `LemmaStatus.{Proved, Admitted, DischargedByFramework}` 的 `RuleSoundnessRecord` 項目 —— 4 條規則（`T-Var`、`T-Univ`、`T-FwAx`、`T-Pos`）標記為 `Proved`，而 6 條規則（`T-Pi-Form`、`T-Lam-Intro`、`T-App-Elim`、`T-Beta`、`T-Eta`、`T-Sub`）指向 `core.verify.kernel_v0.lemmas.*` 下葉子檔案中的五個 `@framework` 引理宣告（`subst_preserves_typing`、`cartesian_closure_for_pi`、`church_rosser_confluence`、`function_extensionality`、`cumulative_universe_inclusion`）。
 
 :::warning{title="引導式模型與正式環境原生核心之區別"}
 `core.verify.kernel_v0` 是 Verum 側的引導式模型，**不同於** `crates/verum_kernel/` 中的正式環境原生檢查器。`core.verify.kernel_v0.lemmas/` 中的五個宣告是引用外部文獻（`mathlib4` / `zfc`）的 `@framework` 公理，而非獨立經過機器檢查的 Verum 證明。切勿將 `kernel_v0` 視為可執行檢查器的獨立健全性證明。

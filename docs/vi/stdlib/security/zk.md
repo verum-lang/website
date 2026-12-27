@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Vòng 5 (domain). Bộ xử lý Halo2 + KZG10 và STARK + FRI thuần Verum; các bộ kiểm thử tuân thủ trong core-tests/security/zk/* vẫn chưa được xác minh trong danh mục tuân thủ."
 locale: "vi"
 canonicalId: "stdlib/security/zk"
-canonicalSha256: "8cc4f4e560db77a2"
+canonicalSha256: "08b8d3055326212d"
 slug: "/vi/docs/stdlib/security/zk"
 ---
 
@@ -138,7 +138,7 @@ public type FieldChoice is
     | Goldilocks    // 𝔽_p, p = 2^64 − 2^32 + 1 — Plonky2 / RISC Zero
     | Mersenne31    // 𝔽_p, p = 2^31 − 1 — thân thiện SIMD, họ M31
     | BabyBear      // 𝔽_p, p = 2^31 − 2^27 + 1 — thân thiện NTT, Plonky3
-    | Custom { modulus: List<Byte> };
+    | Custom { public modulus: List<Byte> };
 ```
 
 ### Bề mặt API {#api-surface}
@@ -177,7 +177,7 @@ cần thiết trên mỗi hàng.
   môi trường phát triển, các bằng chứng rủi ro thấp.
 * `production()` — độ vững chắc 128-bit, tạo bằng chứng chậm hơn, bằng chứng lớn hơn.
 
-Hoặc cung cấp tường minh `(blowup_factor, num_queries, grinding_factor)`.
+Hoặc khởi tạo trực tiếp một bản ghi nguyên văn (`ProofParams { blowup_factor, num_queries, grinding_factor }`; cả ba trường đều là `public`).
 
 ### Sinh bằng chứng và xác minh {#proof-generation-and-verification}
 

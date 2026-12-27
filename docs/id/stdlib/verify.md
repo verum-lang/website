@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Cakupan regresi interpreter menguji core.verify.level (seluruh dua belas varian VerificationLevel, penguraian kanonik, proyeksi ordinal, dan predikat kapabilitas). coherence, kernel_v0, dan kernel_soundness belum terverifikasi dalam inventaris kesesuaian; attempt, certificate, kernel_self_soundness, codegen_soundness, dan separation_soundness belum diaudit."
 locale: "id"
 canonicalId: "stdlib/verify"
-canonicalSha256: "f83f4e6fa0d36515"
+canonicalSha256: "33f148d36c5c6608"
 slug: "/id/docs/stdlib/verify"
 ---
 
@@ -48,6 +48,7 @@ terbagi secara rapi menjadi dua permukaan:
 | `@verify(fast)` / `@verify(formal)` | `Fast` / `Formal` | `proof` (bawaan) | Verifikasi SMT standar untuk penyempurnaan dan kontrak |
 | `@verify(proof)` / `@verify(thorough)` | `Proof` / `Thorough` | `proof` / `thorough` | Batas waktu diperpanjang, balapan portofolio, terminasi & invarian |
 | `@verify(reliable)` / `@verify(certified)` | `Reliable` / `Certified` | `certified` | Kewajiban tervalidasi silang + sertifikat bukti yang diperiksa ulang kernel |
+| `@verify(coherent_static)` / `@verify(coherent_runtime)` / `@verify(coherent)` | `CoherentStatic` / `CoherentRuntime` / `Coherent` | `proof` | Koherensi operasional AC/OC (α-cert ⟺ ε-cert simbolis/runtime/dua arah) |
 | `@verify(synthesize)` | `Synthesize` | `proof` | Sintesis saksi (batas atas ortogonal secara modal) |
 
 :::note{title="Permukaan kebijakan dan atestasi, bukan solver runtime"}
@@ -395,8 +396,8 @@ model yang hilang, penolakan yang dapat dieksekusi, dan sitasi kerangka kerja ek
 
 | Modul / ekspor ulang | Simbol |
 |---|---|
-| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm` |
-| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` |
+| `core.verify.kernel_soundness.model` | `UniverseLevel` (`Concrete`, `Variable`, `Succ`, `Max`, `Prop`), `universe_is_prop`, `universe_concrete_level`, `FrameworkId`, `SmtCertificateRef`, `CoreTerm`, `CoreType`, `core_term_head`, `CORE_TERM_VARIANT_COUNT` (`31`), `CORE_TYPE_VARIANT_COUNT` (`8`) *(bidang rekaman/varian bersifat privat)* |
+| `core.verify.kernel_soundness.judgment` | `Context` (`new`, `bind`), `context_lookup`, `context_length`, `Judgment`, `SideCondition`, `Derivation`, `KernelRule`, `kernel_rule_name`, `KERNEL_RULE_COUNT` *(bidang rekaman/varian bersifat privat)* |
 | `core.verify.kernel_soundness.rules` | `RuleCategory`, `rule_category(r: KernelRule) -> RuleCategory` |
 | `core.verify.kernel_soundness.theorems` | `LemmaStatus`, `lemma_status`, `lemma_is_proved`, `lemma_admit_reason`, `lemma_unsupported_reason`, `lemma_framework_reference`, `lemma_model_unavailable_reason`, `lemma_name` |
 | `core.verify.kernel_soundness.theorem` | `Tuple2<A, B>`, `CorpusRow`, `corpus_row`, `corpus_rows`, `proved_rule_count`, `admitted_rule_count`, `admitted_lemma_iou_list`, `unverified_framework_rule_count`, `unsupported_rule_count`, `unsupported_lemma_list`, `model_unavailable_rule_count`, `corpus_has_only_structural_lemmas`, `corpus_admit_count` |
@@ -404,27 +405,35 @@ model yang hilang, penolakan yang dapat dieksekusi, dan sitasi kerangka kerja ek
 ### Model CoC bootstrap (`core.verify.kernel_v0`) {#bootstrap-coc-model-core-verify-kernelv0}
 
 `core.verify.kernel_v0` mendefinisikan bahasa suku Calculus of Constructions
-de Bruijn 5-konstruktor minimal dan model derivasi 10-aturan:
+de Bruijn 5-konstruktor minimal dan model derivasi 10-aturan. Perhatikan bahwa
+berkas payung `mod.vr` di bawah `kernel_v0`, `kernel_v0/lemmas`,
+`kernel_self_soundness`, `codegen_soundness`, dan `separation_soundness` tidak
+mengekspor ulang submodulnya secara publik; mount submodul daun secara langsung
+(misalnya `core.verify.kernel_v0.soundness.soundness_roster`). Seluruh bidang
+rekaman dan varian dalam `kernel_v0` saat ini bersifat privat-modul (gunakan
+konstruktor dan pengakses yang disediakan):
 
-- **`CoreTerm`**: `Var { index }`, `Universe { level }`, `Pi { domain, body }`,
-  `Lam { domain, body }`, `App { function, argument }`, dengan konstruktor
-  `variable`, `universe`, `type_universe`, `product`, `abstraction`,
-  `application`, serta `same_term`, `substitute`, `is_strictly_positive`, dan
-  `occurs_in`.
-- **`Context` dan `Judgment`**: tumpukan tipe de Bruijn (`empty`, `depth`,
-  `extend_context`) dan penilaian pengetikan `Judgment { context, term, expected }`.
+- **`CoreTerm`** (`core.verify.kernel_v0.core_term`): `Var`, `Universe`, `Pi`,
+  `Lam`, `App`, dengan konstruktor `variable`, `universe`, `type_universe`,
+  `product`, `abstraction`, `application`, serta `same_term`, `substitute`,
+  `is_strictly_positive`, dan `occurs_in`.
+- **`Context` dan `Judgment`** (`core.verify.kernel_v0.{context, judgment}`):
+  tumpukan tipe de Bruijn (`empty`, `depth`, `extend_context`, `lookup`,
+  `lookup_shifted`), `ForwardAxiomWitness`, dan penilaian pengetikan `Judgment`.
 - **`Derivation` dan `DefinitionalEquality`**: `Derivation` 10-kasus (`Var`,
   `Univ`, `FwAx`, `Pos`, `PiForm`, `LamIntro`, `AppElim`, `BetaConv`,
-  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`),
+  `EtaConv`, `Sub`), `DefinitionalEquality` (`Refl`, `Beta`, `Eta`, `Trans`,
+  dengan konstruktor `reflexivity`, `beta_step`, `eta_step`, `then_step`),
   `term_of`, `type_of`, dan konstruktor aturan di bawah `core.verify.kernel_v0.rules.*`.
-- **Daftar audit (`soundness_roster()`)**: mengembalikan 10 entri `RuleSoundnessRecord`
-  dengan `LemmaStatus.{Proved, Admitted, DischargedByFramework}` — 4 aturan
+- **Daftar audit (`core.verify.kernel_v0.soundness.soundness_roster()`)**:
+  mengembalikan 10 entri `RuleSoundnessRecord` dengan
+  `LemmaStatus.{Proved, Admitted, DischargedByFramework}` — 4 aturan
   (`T-Var`, `T-Univ`, `T-FwAx`, `T-Pos`) ditandai `Proved`, dan 6 aturan
   (`T-Pi-Form`, `T-Lam-Intro`, `T-App-Elim`, `T-Beta`, `T-Eta`, `T-Sub`) merujuk
-  pada lima deklarasi lema `@framework` di `core.verify.kernel_v0.lemmas`
-  (`subst_preserves_typing`, `cartesian_closure_for_pi`,
-  `church_rosser_confluence`, `function_extensionality`,
-  `cumulative_universe_inclusion`).
+  pada lima deklarasi lema `@framework` dalam berkas daun di bawah
+  `core.verify.kernel_v0.lemmas.*` (`subst_preserves_typing`,
+  `cartesian_closure_for_pi`, `church_rosser_confluence`,
+  `function_extensionality`, `cumulative_universe_inclusion`).
 
 :::warning{title="Model bootstrap vs kernel native produksi"}
 `core.verify.kernel_v0` adalah model bootstrap sisi Verum dan **berbeda dari

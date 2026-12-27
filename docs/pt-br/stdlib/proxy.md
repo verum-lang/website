@@ -6,7 +6,7 @@ status: partial
 status_detail: "As suítes guarda-chuva, load-balancer, rate-limiter e upstream-pool são regression-only no interpretador; as suítes circuit-breaker, health-check e retry possuem cobertura parcial aguardando relógio ao vivo e fixtures de transporte upstream."
 locale: "pt-br"
 canonicalId: "stdlib/proxy"
-canonicalSha256: "b0fa7b2bda95fde3"
+canonicalSha256: "fb05e24a798c9380"
 slug: "/pt-br/docs/stdlib/proxy"
 ---
 
@@ -116,8 +116,8 @@ public type LoadBalancer is
     | WeightedLeastConn;
 
 public type UpstreamEntry is {
-    upstream: Upstream,
-    health: ProxyHealthStatus,
+    public upstream: Upstream,
+    public health: ProxyHealthStatus,
     in_flight: Shared<AtomicInt>,
 };
 ```
@@ -151,7 +151,7 @@ mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer};
 let breaker = CircuitBreakerLayer.new(
     5,       // failure_threshold
     10_000,  // reset_timeout_ms
-    3,       // success_threshold
+    3,       // success_threshold (armazenado; HalfOpen atualmente fecha após 1 sonda bem-sucedida)
 );
 ```
 
@@ -281,7 +281,6 @@ mount core.net.weft.handler.{Handler};
 mount core.net.weft.backpressure.{RateLimitLayer, RateLimitHandler};
 mount core.net.proxy.circuit_breaker.{CircuitBreakerLayer, CircuitBreakerHandler};
 mount core.net.proxy.retry.{RetryLayer, RetryHandler, RetryBudget};
-mount core.net.proxy.upstream_pool.{UpstreamPool};
 
 fn build_proxy<H: Handler<Error = core.net.weft.error.WeftError>>(
     inner: H,
@@ -313,7 +312,7 @@ Fronteiras arquiteturais principais ao compor camadas:
 | `TokenBucket` / `LeakyBucket` / `SlidingWindow` | Proprietário único `&mut self` (sem atômicos) | Aritmética inteira + `Instant` fornecido pelo chamador |
 | `KeyedRateLimiter.try_admit` | Proprietário único `&mut self` (envolva em `Shared<Mutex<...>>` para compartilhar) | Toque médio O(1) em `LruCache.get_mut` + despejo LRU O(1) no estouro de capacidade |
 | `RateLimitLayer` (`weft.backpressure`) | Laço CAS atômico sem travas (`AcqRel` / `Acquire`) | Reabastecimento atômico de subfichas + retirada por CAS |
-| `CircuitBreakerLayer` | Atômicos compartilhados (`Acquire` / `Release` / `AcqRel`) | Uma carga atômica de estado quando `Closed` |
+| `CircuitBreakerLayer` | Atômicos compartilhados (`Acquire` / `Release` / `AcqRel`) | Leitura de `SystemTime.now()` + carga atômica de estado quando `Closed` |
 | `RetryBudget.try_consume` | `AtomicInt` compartilhado (`AcqRel` fetch-sub, restaura em underflow) | Um RMW atômico por tentativa de retentativa |
 | `UpstreamPool.acquire` (acerto) | `Mutex<IdlePool>` + pop de pilha | Aquisição/liberação de trava + verificação de idade monotônica |
 | `UpstreamPool.acquire` (erro) | Discagem executa fora do mutex | Limitado pelo TCP connect do SO |
