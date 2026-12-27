@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Anahtar takvimi ilkelleri ve aşamalı gizli anahtar türleri core.net.tls13.keyschedule içinde gerçekleştirilmiştir; INVENTORY.md içinde henüz adanmış core-tests kapsamı kaydedilmemiştir."
 locale: "tr"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0a59cf7da11443fb"
+canonicalSha256: "20241c4cbe7af27c"
 slug: "/tr/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -67,6 +67,19 @@ fn derive_client_hs(
         transcript_hash.as_slice(),
         32,
     )
+}
+
+fn main() {
+    let secret: [Byte; 32] = [0x11 as Byte; 32];
+    let mut hash: List<Byte> = [];
+    let mut i = 0;
+    while i < 32 {
+        hash.push(0x22 as Byte);
+        i = i + 1;
+    }
+    let key = derive_client_hs(&secret, &hash).unwrap();
+    assert_eq(key.len(), 32);
+    print(f"tls13 keyschedule ok: {key.len()}B\n");
 }
 ```
 

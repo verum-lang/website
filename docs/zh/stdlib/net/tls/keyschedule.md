@@ -6,7 +6,7 @@ status: unverified
 status_detail: "密钥调度原语与分阶段密钥类型已在 core.net.tls13.keyschedule 中实现；专用 core-tests 覆盖尚未记录在 INVENTORY.md 中。"
 locale: "zh"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0a59cf7da11443fb"
+canonicalSha256: "20241c4cbe7af27c"
 slug: "/zh/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -57,6 +57,19 @@ fn derive_client_hs(
         transcript_hash.as_slice(),
         32,
     )
+}
+
+fn main() {
+    let secret: [Byte; 32] = [0x11 as Byte; 32];
+    let mut hash: List<Byte> = [];
+    let mut i = 0;
+    while i < 32 {
+        hash.push(0x22 as Byte);
+        i = i + 1;
+    }
+    let key = derive_client_hs(&secret, &hash).unwrap();
+    assert_eq(key.len(), 32);
+    print(f"tls13 keyschedule ok: {key.len()}B\n");
 }
 ```
 

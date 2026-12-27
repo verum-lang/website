@@ -4,7 +4,7 @@ title: "Справочник API — стили"
 description: "Типы стилей и цветов: Color, Rgb, Hsl, Style, Modifier, Theme, ColorProfile."
 locale: "ru"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "b1e777acfb277ea2"
+canonicalSha256: "9824f7cfec25dee3"
 slug: "/ru/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color покрыт только регрессионными тестами в интерпретаторе; наборы тестов modifier, theme и profile остаются непроверенными."
@@ -14,6 +14,25 @@ status_detail: "core-tests/term/style/color покрыт только регре
 
 Все типы находятся в модуле `core.term.style`. Подробное руководство: [стили и
 темы](../guides/styling-theming.md).
+
+## Быстрый старт {#quick-start}
+
+Разбирайте шестнадцатеричные цвета, преобразуйте их между RGB и HSL, вычисляйте перцептивную яркость и стройте цветовой градиент:
+
+```verum
+mount core.term.style.{Color, Hsl, Rgb};
+
+fn main() {
+    let brand = Rgb.from_hex(&"#1e88e5").unwrap();
+    let hsl: Hsl = brand.to_hsl();
+    let back = hsl.to_rgb();
+    let grad = Rgb.gradient(brand, Rgb.new(255_u8, 255_u8, 255_u8), 4);
+    let _c = Color.TrueColor(back);
+    assert_eq(grad.len(), 4);
+    assert(brand.luminance() > 0.0);
+    print(f"term style ok: ansi256={brand.to_ansi256()}, steps={grad.len()}\n");
+}
+```
 
 ## `Color` {#color}
 

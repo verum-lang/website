@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Les codecs d’extensions et les fonctions auxiliaires GREASE sont implémentés dans core.net.tls13.handshake.{extension, grease, psk} et core.net.tls13.cert_compress ; les suites de points de code named_group, sig_scheme et version sont stables tandis que les suites d’extensions restent non vérifiées."
 locale: "fr"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "526f118be9c89fa5"
+canonicalSha256: "7971f1aebf839107"
 slug: "/fr/docs/stdlib/net/tls/extensions"
 ---
 
@@ -18,6 +18,26 @@ Chaque extension enveloppe son corps dans un identifiant de type grand-boutiste 
 
 ```text
 [ExtensionType u16] [outer_len u16] [body ...]
+```
+
+## Démarrage rapide {#quick-start}
+
+Générez une extension GREASE RFC 8701 et validez les groupes nommés ainsi que les schémas de signature TLS 1.3 pris en charge sans ouvrir de socket :
+
+```verum
+mount core.net.tls13.handshake.grease.{grease_extension};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let ext = grease_extension(2_u64);
+    assert(NamedGroup.X25519.is_supported());
+    assert(NamedGroup.Secp256r1.is_supported());
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    assert(!SignatureScheme.RsaPkcs1Sha256.is_valid_for_certificate_verify());
+    let _e = ext;
+    print("tls13 extensions ok\n");
+}
 ```
 
 ## Catalogue des extensions {#extension-catalogue}

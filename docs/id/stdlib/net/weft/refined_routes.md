@@ -6,13 +6,34 @@ status: unverified
 status_detail: "PathRefinement<T>, pabrik aturan, dan refined_path_int/refined_path_text diimplementasikan di core.net.weft.refined_routes; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "45993a57caf8b91a"
+canonicalSha256: "410390ccd4816bc9"
 slug: "/id/docs/stdlib/net/weft/refined_routes"
 ---
 
 # `core.net.weft.refined_routes` {#core-net-weft-refinedroutes}
 
 `core.net.weft.refined_routes` memvalidasi segmen jalur URL yang ditangkap dari `WeftRequest` terhadap predikat bertipe sebelum kode domain berjalan. Semua item publik diekspor ulang dari payung `core.net.weft`.
+
+## Mulai cepat {#quick-start}
+
+Susun aturan jalur bilangan bulat, daftar izin, slug, dan predikat kustom yang dapat digunakan kembali dengan `PathRefinement<T>`:
+
+```verum
+mount core.net.weft.refined_routes.{PathRefinement, int_between, slug, text_one_of};
+
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
+
+fn main() {
+    let version_rule = int_between("version", 1, 5);
+    let env_rule = text_one_of("env", ["dev", "staging", "prod"]);
+    let slug_rule = slug("post");
+    let bucket_rule = PathRefinement.new("bucket", "positive even integer", is_even_positive);
+    let _ = (version_rule, env_rule, slug_rule, bucket_rule);
+    print("weft refined_routes rules ok\n");
+}
+```
 
 ## Pabrik aturan bawaan {#built-in-rule-factories}
 

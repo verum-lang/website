@@ -4,7 +4,7 @@ title: "API 参考 —— 事件"
 description: "Event、KeyEvent、MouseEvent、ResizeEvent、EventStream、AsyncEventStream、InputParser 与 Modifiers。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "684093b61640e366"
+canonicalSha256: "aac59e775db29994"
 slug: "/zh/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "core.term.event 中已实现事件类型、ANSI InputParser 以及同步/异步事件流；core-tests/term/event/{keys, types} 在 INVENTORY.md 中仍处于未验证状态。"
@@ -13,6 +13,26 @@ status_detail: "core.term.event 中已实现事件类型、ANSI InputParser 以�
 # API 参考 —— 事件 {#api-reference-events}
 
 所有类型均位于 `core.term.event`。
+
+## 快速开始 {#quick-start}
+
+构造带修饰键的键盘事件，将其封装为 `Event`，并检查按键谓词与名称：
+
+```verum
+mount core.term.event.{Event, KeyEvent};
+mount core.term.event.keys.{KeyCode, Modifiers};
+
+fn main() {
+    let ctrl_c = KeyEvent.with_mods(KeyCode.Char('c'), Modifiers.CTRL);
+    assert(ctrl_c.is_ctrl_c());
+    let ev = Event.Key(ctrl_c);
+    assert(ev.is_key());
+    let esc = KeyEvent.press(KeyCode.Escape);
+    assert(esc.is_escape());
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    print(f"term event ok: key={KeyCode.Enter.name()}, ctrl_c={ctrl_c.is_ctrl_c()}\n");
+}
+```
 
 ## `Event` {#event}
 

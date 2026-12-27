@@ -4,7 +4,7 @@ title: "Tham chiếu API — sự kiện"
 description: "Các kiểu Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser và Modifiers."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "684093b61640e366"
+canonicalSha256: "aac59e775db29994"
 slug: "/vi/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Các kiểu sự kiện, ANSI InputParser và luồng sự kiện đồng bộ/bất đồng bộ đã được triển khai trong core.term.event; core-tests/term/event/{keys, types} vẫn chưa được xác minh trong INVENTORY.md."
@@ -13,6 +13,26 @@ status_detail: "Các kiểu sự kiện, ANSI InputParser và luồng sự kiệ
 # Tham chiếu API — sự kiện {#api-reference-events}
 
 Tất cả các kiểu đều nằm trong `core.term.event`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Khởi tạo sự kiện bàn phím kèm phím bổ trợ, bọc chúng trong `Event`, đồng thời kiểm tra các vị từ và tên phím:
+
+```verum
+mount core.term.event.{Event, KeyEvent};
+mount core.term.event.keys.{KeyCode, Modifiers};
+
+fn main() {
+    let ctrl_c = KeyEvent.with_mods(KeyCode.Char('c'), Modifiers.CTRL);
+    assert(ctrl_c.is_ctrl_c());
+    let ev = Event.Key(ctrl_c);
+    assert(ev.is_key());
+    let esc = KeyEvent.press(KeyCode.Escape);
+    assert(esc.is_escape());
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    print(f"term event ok: key={KeyCode.Enter.name()}, ctrl_c={ctrl_c.is_ctrl_c()}\n");
+}
+```
 
 ## `Event` {#event}
 

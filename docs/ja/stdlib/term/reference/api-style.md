@@ -4,7 +4,7 @@ title: "API リファレンス — スタイル"
 description: "Color、Rgb、Hsl、Style、Modifier、Theme、ColorProfile のスタイル API リファレンス。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "b1e777acfb277ea2"
+canonicalSha256: "9824f7cfec25dee3"
 slug: "/ja/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "インタプリタ環境下で core-tests/term/style/color はリグレッションテストのみがカバーされており、modifier、theme、profile スイートは未検証のままとなっています。"
@@ -13,6 +13,25 @@ status_detail: "インタプリタ環境下で core-tests/term/style/color は�
 # API リファレンス — スタイルとカラー {#api-reference-style-color}
 
 すべての型は `core.term.style` に定義されています。ガイド付きの説明は[スタイリングとテーマ](../guides/styling-theming.md)を参照してください。
+
+## クイックスタート {#quick-start}
+
+16 進カラーをパースし、RGB と HSL を相互変換し、知覚的輝度を計算して、カラーグラデーションを構築します：
+
+```verum
+mount core.term.style.{Color, Hsl, Rgb};
+
+fn main() {
+    let brand = Rgb.from_hex(&"#1e88e5").unwrap();
+    let hsl: Hsl = brand.to_hsl();
+    let back = hsl.to_rgb();
+    let grad = Rgb.gradient(brand, Rgb.new(255_u8, 255_u8, 255_u8), 4);
+    let _c = Color.TrueColor(back);
+    assert_eq(grad.len(), 4);
+    assert(brand.luminance() > 0.0);
+    print(f"term style ok: ansi256={brand.to_ansi256()}, steps={grad.len()}\n");
+}
+```
 
 ## `Color` {#color}
 

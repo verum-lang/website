@@ -82,6 +82,19 @@ fn protect_header(
     let mask: HpMask = compute_hp_mask(hp_key, sample);
     apply_hp_mask(wire, true, pn_offset, pn_len, &mask);
 }
+
+fn main() {
+    let key = HpKey.AesEcb128([0x1f as Byte; 16]);
+    let sample: [Byte; 16] = [0xaa as Byte; 16];
+    let mut wire: List<Byte> = [0xc3_u8, 0x00_u8, 0x00_u8, 0x00_u8, 0x01_u8, 0x00_u8, 0x00_u8, 0x02_u8];
+    let orig_first = wire[0];
+    protect_header(&key, &sample, &mut wire, 4, 2);
+    assert(wire[0] != orig_first || wire[4] != 0x01_u8);
+    // Applying the XOR mask a second time restores the header
+    protect_header(&key, &sample, &mut wire, 4, 2);
+    assert_eq(wire[0], orig_first);
+    print("quic hp round-trip ok\n");
+}
 ```
 
 ## Retry integrity tag (§5.8)

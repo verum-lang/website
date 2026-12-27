@@ -4,7 +4,7 @@ title: "Referensi API — gaya"
 description: "Tipe Color, Rgb, Hsl, Style, Modifier, Theme, dan ColorProfile."
 locale: "id"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "b1e777acfb277ea2"
+canonicalSha256: "9824f7cfec25dee3"
 slug: "/id/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color hanya memiliki cakupan regresi pada interpreter; suite modifier, theme, dan profile masih belum terverifikasi."
@@ -14,6 +14,25 @@ status_detail: "core-tests/term/style/color hanya memiliki cakupan regresi pada 
 
 Semua tipe berada di `core.term.style`. Pembahasan terpandu: [penggayaan &
 tema](../guides/styling-theming.md).
+
+## Mulai cepat {#quick-start}
+
+Urai warna heksadesimal, konversi antara RGB dan HSL, hitung luminans perseptual, dan bangun gradien warna:
+
+```verum
+mount core.term.style.{Color, Hsl, Rgb};
+
+fn main() {
+    let brand = Rgb.from_hex(&"#1e88e5").unwrap();
+    let hsl: Hsl = brand.to_hsl();
+    let back = hsl.to_rgb();
+    let grad = Rgb.gradient(brand, Rgb.new(255_u8, 255_u8, 255_u8), 4);
+    let _c = Color.TrueColor(back);
+    assert_eq(grad.len(), 4);
+    assert(brand.luminance() > 0.0);
+    print(f"term style ok: ansi256={brand.to_ansi256()}, steps={grad.len()}\n");
+}
+```
 
 ## `Color` {#color}
 

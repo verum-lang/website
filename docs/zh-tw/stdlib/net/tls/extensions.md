@@ -6,7 +6,7 @@ status: unverified
 status_detail: "擴充功能編解碼器與 GREASE 輔助函式實作於 core.net.tls13.handshake.{extension, grease, psk} 與 core.net.tls13.cert_compress；named_group、sig_scheme 與 version 代碼點套件為 stable，而擴充功能套件仍為 unverified。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "526f118be9c89fa5"
+canonicalSha256: "7971f1aebf839107"
 slug: "/zh-tw/docs/stdlib/net/tls/extensions"
 ---
 
@@ -18,6 +18,26 @@ slug: "/zh-tw/docs/stdlib/net/tls/extensions"
 
 ```text
 [ExtensionType u16] [outer_len u16] [body ...]
+```
+
+## 快速開始 {#quick-start}
+
+無須開啟通訊端，即可產生 RFC 8701 GREASE 擴充功能並驗證支援的 TLS 1.3 具名群組與簽章方案：
+
+```verum
+mount core.net.tls13.handshake.grease.{grease_extension};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let ext = grease_extension(2_u64);
+    assert(NamedGroup.X25519.is_supported());
+    assert(NamedGroup.Secp256r1.is_supported());
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    assert(!SignatureScheme.RsaPkcs1Sha256.is_valid_for_certificate_verify());
+    let _e = ext;
+    print("tls13 extensions ok\n");
+}
 ```
 
 ## 擴充功能目錄 {#extension-catalogue}

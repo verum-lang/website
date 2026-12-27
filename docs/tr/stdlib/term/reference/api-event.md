@@ -4,7 +4,7 @@ title: "API başvurusu — olaylar"
 description: "Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser ve Modifiers olay türleri ile akışları."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "684093b61640e366"
+canonicalSha256: "aac59e775db29994"
 slug: "/tr/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Olay türleri, ANSI InputParser ve senkron/asenkron olay akışları core.term.event içinde uygulanmıştır; core-tests/term/event/{keys, types} INVENTORY.md'de doğrulanmamış durumdadır."
@@ -13,6 +13,26 @@ status_detail: "Olay türleri, ANSI InputParser ve senkron/asenkron olay akışl
 # API başvurusu — olaylar {#api-reference-events}
 
 Tüm türler `core.term.event` içinde bulunur.
+
+## Hızlı başlangıç {#quick-start}
+
+Niteleyicilerle klavye olayları oluşturun, bunları `Event` içine sarın ve tuş yüklemleri ile adlarını inceleyin:
+
+```verum
+mount core.term.event.{Event, KeyEvent};
+mount core.term.event.keys.{KeyCode, Modifiers};
+
+fn main() {
+    let ctrl_c = KeyEvent.with_mods(KeyCode.Char('c'), Modifiers.CTRL);
+    assert(ctrl_c.is_ctrl_c());
+    let ev = Event.Key(ctrl_c);
+    assert(ev.is_key());
+    let esc = KeyEvent.press(KeyCode.Escape);
+    assert(esc.is_escape());
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    print(f"term event ok: key={KeyCode.Enter.name()}, ctrl_c={ctrl_c.is_ctrl_c()}\n");
+}
+```
 
 ## `Event` {#event}
 

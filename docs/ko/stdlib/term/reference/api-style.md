@@ -4,7 +4,7 @@ title: "API 레퍼런스 — 스타일"
 description: "Color, Rgb, Hsl, Style, Modifier, Theme, ColorProfile 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "b1e777acfb277ea2"
+canonicalSha256: "9824f7cfec25dee3"
 slug: "/ko/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "인터프리터 환경에서 core-tests/term/style/color는 회귀 테스트 전용 커버리지를 갖추고 있으며, modifier, theme, profile 스위트는 미검증 상태입니다."
@@ -13,6 +13,25 @@ status_detail: "인터프리터 환경에서 core-tests/term/style/color는 회�
 # API 레퍼런스 — 스타일 및 색상 {#api-reference-style-color}
 
 모든 타입은 `core.term.style`에 정의되어 있습니다. 단계별 안내는 [스타일링 및 테마](../guides/styling-theming.md)를 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+16진수(hex) 색상을 파싱하고, RGB와 HSL 간 변환을 수행하며, 지각적 휘도(perceptual luminance)를 계산하고 색상 그라데이션을 생성합니다:
+
+```verum
+mount core.term.style.{Color, Hsl, Rgb};
+
+fn main() {
+    let brand = Rgb.from_hex(&"#1e88e5").unwrap();
+    let hsl: Hsl = brand.to_hsl();
+    let back = hsl.to_rgb();
+    let grad = Rgb.gradient(brand, Rgb.new(255_u8, 255_u8, 255_u8), 4);
+    let _c = Color.TrueColor(back);
+    assert_eq(grad.len(), 4);
+    assert(brand.luminance() > 0.0);
+    print(f"term style ok: ansi256={brand.to_ansi256()}, steps={grad.len()}\n");
+}
+```
 
 ## `Color` {#color}
 

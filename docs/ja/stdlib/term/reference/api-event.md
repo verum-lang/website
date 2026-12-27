@@ -4,7 +4,7 @@ title: "API リファレンス — イベント"
 description: "Event、KeyEvent、MouseEvent、ResizeEvent、EventStream、AsyncEventStream、InputParser、Modifiers。"
 locale: "ja"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "684093b61640e366"
+canonicalSha256: "aac59e775db29994"
 slug: "/ja/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Event 型、ANSI InputParser、および同期／非同期イベントストリームは core.term.event に実装されています。INVENTORY.md では core-tests/term/event/{keys, types} が未検証のままとなっています。"
@@ -13,6 +13,26 @@ status_detail: "Event 型、ANSI InputParser、および同期／非同期イベ
 # API リファレンス — イベント {#api-reference-events}
 
 すべての型は `core.term.event` にあります。
+
+## クイックスタート {#quick-start}
+
+修飾子付きのキーボードイベントを構築し、`Event` にラップして、キーの述語と名前を検査します：
+
+```verum
+mount core.term.event.{Event, KeyEvent};
+mount core.term.event.keys.{KeyCode, Modifiers};
+
+fn main() {
+    let ctrl_c = KeyEvent.with_mods(KeyCode.Char('c'), Modifiers.CTRL);
+    assert(ctrl_c.is_ctrl_c());
+    let ev = Event.Key(ctrl_c);
+    assert(ev.is_key());
+    let esc = KeyEvent.press(KeyCode.Escape);
+    assert(esc.is_escape());
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    print(f"term event ok: key={KeyCode.Enter.name()}, ctrl_c={ctrl_c.is_ctrl_c()}\n");
+}
+```
 
 ## `Event` {#event}
 

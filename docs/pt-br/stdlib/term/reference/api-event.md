@@ -4,7 +4,7 @@ title: Referência da API — eventos
 description: "Referência de tipos e fluxos de eventos: Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser e Modifiers."
 locale: "pt-br"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "684093b61640e366"
+canonicalSha256: "aac59e775db29994"
 slug: "/pt-br/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Tipos de evento, InputParser ANSI e fluxos de eventos síncronos e assíncronos estão implementados em core.term.event; core-tests/term/event/{keys, types} permanecem não verificadas em INVENTORY.md."
@@ -13,6 +13,26 @@ status_detail: "Tipos de evento, InputParser ANSI e fluxos de eventos síncronos
 # Referência da API — eventos {#api-reference-events}
 
 Todos os tipos residem em `core.term.event`.
+
+## Início rápido {#quick-start}
+
+Construa eventos de teclado com modificadores, envolva-os em `Event` e inspecione predicados e nomes de teclas:
+
+```verum
+mount core.term.event.{Event, KeyEvent};
+mount core.term.event.keys.{KeyCode, Modifiers};
+
+fn main() {
+    let ctrl_c = KeyEvent.with_mods(KeyCode.Char('c'), Modifiers.CTRL);
+    assert(ctrl_c.is_ctrl_c());
+    let ev = Event.Key(ctrl_c);
+    assert(ev.is_key());
+    let esc = KeyEvent.press(KeyCode.Escape);
+    assert(esc.is_escape());
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    print(f"term event ok: key={KeyCode.Enter.name()}, ctrl_c={ctrl_c.is_ctrl_c()}\n");
+}
+```
 
 ## `Event` {#event}
 

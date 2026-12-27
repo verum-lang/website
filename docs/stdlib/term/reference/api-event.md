@@ -10,6 +10,26 @@ status_detail: "Event types, ANSI InputParser, and sync/async event streams are 
 
 All types live in `core.term.event`.
 
+## Quick start {#quick-start}
+
+Construct keyboard events with modifiers, wrap them in `Event`, and inspect key predicates and names:
+
+```verum
+mount core.term.event.{Event, KeyEvent};
+mount core.term.event.keys.{KeyCode, Modifiers};
+
+fn main() {
+    let ctrl_c = KeyEvent.with_mods(KeyCode.Char('c'), Modifiers.CTRL);
+    assert(ctrl_c.is_ctrl_c());
+    let ev = Event.Key(ctrl_c);
+    assert(ev.is_key());
+    let esc = KeyEvent.press(KeyCode.Escape);
+    assert(esc.is_escape());
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    print(f"term event ok: key={KeyCode.Enter.name()}, ctrl_c={ctrl_c.is_ctrl_c()}\n");
+}
+```
+
 ## `Event`
 
 ```verum

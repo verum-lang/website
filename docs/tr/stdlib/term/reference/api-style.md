@@ -4,7 +4,7 @@ title: "API başvurusu — stil"
 description: "Color, Rgb, Hsl, Style, Modifier, Theme ve ColorProfile türleri."
 locale: "tr"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "b1e777acfb277ea2"
+canonicalSha256: "9824f7cfec25dee3"
 slug: "/tr/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color yorumlayıcı altında yalnızca regresyon kapsamı taşımaktadır; modifier, theme ve profile paketleri doğrulanmamış durumdadır."
@@ -14,6 +14,25 @@ status_detail: "core-tests/term/style/color yorumlayıcı altında yalnızca reg
 
 Tüm türler `core.term.style` içinde bulunur. Kılavuzlu anlatım: [stil ve
 temalar](../guides/styling-theming.md).
+
+## Hızlı başlangıç {#quick-start}
+
+Onaltılık renkleri ayrıştırın, RGB ile HSL arasında dönüşüm yapın, algısal parlaklığı hesaplayın ve bir renk gradyanı oluşturun:
+
+```verum
+mount core.term.style.{Color, Hsl, Rgb};
+
+fn main() {
+    let brand = Rgb.from_hex(&"#1e88e5").unwrap();
+    let hsl: Hsl = brand.to_hsl();
+    let back = hsl.to_rgb();
+    let grad = Rgb.gradient(brand, Rgb.new(255_u8, 255_u8, 255_u8), 4);
+    let _c = Color.TrueColor(back);
+    assert_eq(grad.len(), 4);
+    assert(brand.luminance() > 0.0);
+    print(f"term style ok: ansi256={brand.to_ansi256()}, steps={grad.len()}\n");
+}
+```
 
 ## `Color` {#color}
 

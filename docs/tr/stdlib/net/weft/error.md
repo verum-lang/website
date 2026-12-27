@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory ve ExtractRejection core.net.weft.error içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "257b77fb08ebd3d9"
+canonicalSha256: "a9ba570756024e6a"
 slug: "/tr/docs/stdlib/net/weft/error"
 ---
 
@@ -16,6 +16,27 @@ Weft'in hata modeli, "her hata bir HTTP yanıtına dönüştürülür" ilkesini
 `IntoResponse` üzerinden derleme zamanında zorlanan türlendirilmiş bir
 sözleşme hâline getirir ve bunu dayanıklılık katmanlarının hataları tutarlı
 biçimde sınıflandırması için `WeftErrorCategory` ile eşleştirir.
+
+## Hızlı başlangıç {#quick-start}
+
+`WeftError` varyantlarını ilke kategorisine, HTTP durumuna, yeniden denenebilirliğe ve sansürlenmiş genel iletiye göre sınıflandırın:
+
+```verum
+mount core.net.weft.error.{WeftError, WeftErrorCategory};
+
+fn main() {
+    let timeout = WeftError.Timeout;
+    assert_eq(timeout.category(), WeftErrorCategory.ErrTransient);
+    assert(timeout.category().is_retryable());
+    assert_eq(timeout.status().code(), 504);
+
+    let internal = WeftError.Internal("db password leak");
+    assert_eq(internal.category(), WeftErrorCategory.ErrPermanent);
+    assert(!internal.category().is_retryable());
+    assert(!internal.public_message().contains("password"));
+    print(f"weft error ok: timeout={timeout.status().code()}, internal={internal.status().code()}\n");
+}
+```
 
 ## `IntoResponse` — her hata yanıta dönüşür {#intoresponse-every-error-renders}
 

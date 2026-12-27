@@ -6,13 +6,34 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory, dan ExtractRejection diimplementasikan di core.net.weft.error; belum ada baris kesesuaian per-submodul khusus di INVENTORY.md."
 locale: "id"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "257b77fb08ebd3d9"
+canonicalSha256: "a9ba570756024e6a"
 slug: "/id/docs/stdlib/net/weft/error"
 ---
 
 # `core.net.weft.error` {#core-net-weft-error}
 
 Model galat Weft menjadikan "setiap galat dirender menjadi respons HTTP" sebagai kontrak bertipe yang ditegakkan pada waktu kompilasi melalui `IntoResponse`, dipasangkan dengan `WeftErrorCategory` agar lapisan ketahanan mengklasifikasikan kegagalan secara konsisten.
+
+## Mulai cepat {#quick-start}
+
+Klasifikasikan varian `WeftError` berdasarkan kategori kebijakan, status HTTP, kelayakan coba ulang, dan pesan publik yang disensor:
+
+```verum
+mount core.net.weft.error.{WeftError, WeftErrorCategory};
+
+fn main() {
+    let timeout = WeftError.Timeout;
+    assert_eq(timeout.category(), WeftErrorCategory.ErrTransient);
+    assert(timeout.category().is_retryable());
+    assert_eq(timeout.status().code(), 504);
+
+    let internal = WeftError.Internal("db password leak");
+    assert_eq(internal.category(), WeftErrorCategory.ErrPermanent);
+    assert(!internal.category().is_retryable());
+    assert(!internal.public_message().contains("password"));
+    print(f"weft error ok: timeout={timeout.status().code()}, internal={internal.status().code()}\n");
+}
+```
 
 ## `IntoResponse` — setiap galat dirender {#intoresponse-every-error-renders}
 

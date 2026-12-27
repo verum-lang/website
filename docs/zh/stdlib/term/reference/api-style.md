@@ -4,7 +4,7 @@ title: "API 参考 —— 样式"
 description: "涵盖 Color、Rgb、Hsl、Style、Modifier、Theme 与 ColorProfile。"
 locale: "zh"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "b1e777acfb277ea2"
+canonicalSha256: "9824f7cfec25dee3"
 slug: "/zh/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "在解释器下，core-tests/term/style/color 仅具有回归测试覆盖；modifier、theme 和 profile 测试套件仍处于未验证状态。"
@@ -13,6 +13,25 @@ status_detail: "在解释器下，core-tests/term/style/color 仅具有回归测
 # API 参考 —— 样式与颜色 {#api-reference-style-color}
 
 所有类型均位于 `core.term.style`。引导式详解请参阅 [样式与主题](../guides/styling-theming.md)。
+
+## 快速开始 {#quick-start}
+
+解析十六进制颜色、在 RGB 与 HSL 之间转换、计算感知亮度并构建颜色渐变：
+
+```verum
+mount core.term.style.{Color, Hsl, Rgb};
+
+fn main() {
+    let brand = Rgb.from_hex(&"#1e88e5").unwrap();
+    let hsl: Hsl = brand.to_hsl();
+    let back = hsl.to_rgb();
+    let grad = Rgb.gradient(brand, Rgb.new(255_u8, 255_u8, 255_u8), 4);
+    let _c = Color.TrueColor(back);
+    assert_eq(grad.len(), 4);
+    assert(brand.luminance() > 0.0);
+    print(f"term style ok: ansi256={brand.to_ansi256()}, steps={grad.len()}\n");
+}
+```
 
 ## `Color` {#color}
 

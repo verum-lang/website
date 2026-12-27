@@ -61,6 +61,12 @@ fn emit_push_promise() -> Result<List<Byte>, PushError> {
     encode_frame(&promise, &mut wire);
     Result.Ok(wire)
 }
+
+fn main() {
+    let wire = emit_push_promise().unwrap();
+    assert(wire.len() > 0);
+    print(f"h3 push ok: {wire.len()}B\n");
+}
 ```
 
 - Record client cancellations with `mark_cancelled(push_id)` and test with `is_cancelled(push_id)` before opening a push stream.

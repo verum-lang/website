@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation ve itme çerçeve kodekleri core.net.h3.{push, frame} içinde uygulanmıştır; core-tests/net/h3/push şu anda INVENTORY.md içinde doğrulanmamıştır."
 locale: "tr"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "53741e79823bc9e1"
+canonicalSha256: "4a2f3bf13a99be67"
 slug: "/tr/docs/stdlib/net/http3/server-push"
 ---
 
@@ -64,6 +64,12 @@ fn emit_push_promise() -> Result<List<Byte>, PushError> {
     let mut wire: List<Byte> = List.new();
     encode_frame(&promise, &mut wire);
     Result.Ok(wire)
+}
+
+fn main() {
+    let wire = emit_push_promise().unwrap();
+    assert(wire.len() > 0);
+    print(f"h3 push ok: {wire.len()}B\n");
 }
 ```
 

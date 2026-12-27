@@ -6,13 +6,34 @@ status: unverified
 status_detail: "PathRefinement<T>, фабрики правил і refined_path_int/refined_path_text реалізовано в core.net.weft.refined_routes; окремого рядка відповідності для підмодуля в INVENTORY.md наразі немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "45993a57caf8b91a"
+canonicalSha256: "410390ccd4816bc9"
 slug: "/uk/docs/stdlib/net/weft/refined_routes"
 ---
 
 # `core.net.weft.refined_routes` {#core-net-weft-refinedroutes}
 
 `core.net.weft.refined_routes` перевіряє захоплені сегменти URL-шляху з `WeftRequest` за типізованими предикатами до того, як виконається доменний код. Усі публічні елементи реекспортуються з парасолькового модуля `core.net.weft`.
+
+## Швидкий старт {#quick-start}
+
+Створюйте багаторазові цілочисельні, спискові, slug-правила та правила шляху з власними предикатами за допомогою `PathRefinement<T>`:
+
+```verum
+mount core.net.weft.refined_routes.{PathRefinement, int_between, slug, text_one_of};
+
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
+
+fn main() {
+    let version_rule = int_between("version", 1, 5);
+    let env_rule = text_one_of("env", ["dev", "staging", "prod"]);
+    let slug_rule = slug("post");
+    let bucket_rule = PathRefinement.new("bucket", "positive even integer", is_even_positive);
+    let _ = (version_rule, env_rule, slug_rule, bucket_rule);
+    print("weft refined_routes rules ok\n");
+}
+```
 
 ## Вбудовані фабрики правил {#built-in-rule-factories}
 

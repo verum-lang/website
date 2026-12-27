@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Kodek ekstensi dan pembantu GREASE diimplementasikan di core.net.tls13.handshake.{extension, grease, psk} dan core.net.tls13.cert_compress; rangkaian codepoint named_group, sig_scheme, dan version berstatus stable sementara rangkaian ekstensi masih unverified."
 locale: "id"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "526f118be9c89fa5"
+canonicalSha256: "7971f1aebf839107"
 slug: "/id/docs/stdlib/net/tls/extensions"
 ---
 
@@ -18,6 +18,26 @@ Setiap ekstensi membungkus badannya dalam ID tipe 16-bit big-endian dan panjang 
 
 ```text
 [ExtensionType u16] [outer_len u16] [body ...]
+```
+
+## Mulai cepat {#quick-start}
+
+Hasilkan ekstensi GREASE RFC 8701 dan validasi grup bernama serta skema tanda tangan TLS 1.3 yang didukung tanpa membuka soket:
+
+```verum
+mount core.net.tls13.handshake.grease.{grease_extension};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let ext = grease_extension(2_u64);
+    assert(NamedGroup.X25519.is_supported());
+    assert(NamedGroup.Secp256r1.is_supported());
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    assert(!SignatureScheme.RsaPkcs1Sha256.is_valid_for_certificate_verify());
+    let _e = ext;
+    print("tls13 extensions ok\n");
+}
 ```
 
 ## Katalog ekstensi {#extension-catalogue}

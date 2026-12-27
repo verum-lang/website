@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer 및 AdaptiveConcurrencyLayer가 core.net.weft.{backpressure, adaptive}에 구현되어 있으며, INVENTORY.md에 하위 모듈별 전용 적합성 행은 아직 없습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "f0d88d91b712ee5f"
+canonicalSha256: "fe308c46cf5161e2"
 slug: "/ko/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -24,6 +24,28 @@ Weft는 세 가지 축 전반에 걸쳐 명시적이고 타입이 지정된 백�
 `H: Handler` (`H.Error: From<WeftError>`)에 대해 `Layer<H>`를 구현합니다. 거부는
 `WeftErrorCategory.ErrTransient`를 지니고 HTTP `503 Service Unavailable`로 렌더링되는
 `WeftError.Overloaded`로 표면화됩니다.
+
+## 빠른 시작 {#quick-start}
+
+메모리에서 직접 `RateLimitLayer`, `LoadShedLayer`, 그리고 Vegas `AdaptiveConcurrencyLayer` 수락 제어를 실행합니다:
+
+```verum
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(100, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    assert_eq(vegas.current_inflight(), 0);
+    print(f"weft backpressure ok: limit={vegas.current_limit()}, inflight={vegas.current_inflight()}\n");
+}
+```
 
 ## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 

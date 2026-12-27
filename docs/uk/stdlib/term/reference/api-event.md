@@ -4,7 +4,7 @@ title: "Довідник API — події"
 description: "Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser та Modifiers."
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "684093b61640e366"
+canonicalSha256: "aac59e775db29994"
 slug: "/uk/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "Типи подій, ANSI InputParser та синхронні/асинхронні потоки подій реалізовані в core.term.event; набори тестів core-tests/term/event/{keys, types} залишаються неперевіреними в INVENTORY.md."
@@ -13,6 +13,26 @@ status_detail: "Типи подій, ANSI InputParser та синхронні/а
 # Довідник API — події {#api-reference-events}
 
 Усі типи містяться в `core.term.event`.
+
+## Швидкий старт {#quick-start}
+
+Створюйте події клавіатури з модифікаторами, загортайте їх у `Event` та перевіряйте предикати й назви клавіш:
+
+```verum
+mount core.term.event.{Event, KeyEvent};
+mount core.term.event.keys.{KeyCode, Modifiers};
+
+fn main() {
+    let ctrl_c = KeyEvent.with_mods(KeyCode.Char('c'), Modifiers.CTRL);
+    assert(ctrl_c.is_ctrl_c());
+    let ev = Event.Key(ctrl_c);
+    assert(ev.is_key());
+    let esc = KeyEvent.press(KeyCode.Escape);
+    assert(esc.is_escape());
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    print(f"term event ok: key={KeyCode.Enter.name()}, ctrl_c={ctrl_c.is_ctrl_c()}\n");
+}
+```
 
 ## `Event` {#event}
 

@@ -6,13 +6,34 @@ status: unverified
 status_detail: "PathRefinement<T>, các hàm tạo quy tắc và refined_path_int/refined_path_text đã được triển khai trong core.net.weft.refined_routes; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "45993a57caf8b91a"
+canonicalSha256: "410390ccd4816bc9"
 slug: "/vi/docs/stdlib/net/weft/refined_routes"
 ---
 
 # `core.net.weft.refined_routes` {#core-net-weft-refinedroutes}
 
 `core.net.weft.refined_routes` kiểm tra các phân đoạn đường dẫn URL được bắt từ `WeftRequest` đối chiếu với các vị từ định kiểu trước khi mã miền thực thi. Mọi mục công khai đều được tái xuất từ mô-đun bao quát `core.net.weft`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Khởi tạo các quy tắc đường dẫn có thể tái sử dụng cho số nguyên, danh sách cho phép, slug và vị từ tùy chỉnh bằng `PathRefinement<T>`:
+
+```verum
+mount core.net.weft.refined_routes.{PathRefinement, int_between, slug, text_one_of};
+
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
+
+fn main() {
+    let version_rule = int_between("version", 1, 5);
+    let env_rule = text_one_of("env", ["dev", "staging", "prod"]);
+    let slug_rule = slug("post");
+    let bucket_rule = PathRefinement.new("bucket", "positive even integer", is_even_positive);
+    let _ = (version_rule, env_rule, slug_rule, bucket_rule);
+    print("weft refined_routes rules ok\n");
+}
+```
 
 ## Các hàm tạo quy tắc dựng sẵn {#built-in-rule-factories}
 

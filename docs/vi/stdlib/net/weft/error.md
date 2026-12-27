@@ -6,13 +6,34 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory và ExtractRejection đã được triển khai trong core.net.weft.error; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "257b77fb08ebd3d9"
+canonicalSha256: "a9ba570756024e6a"
 slug: "/vi/docs/stdlib/net/weft/error"
 ---
 
 # `core.net.weft.error` {#core-net-weft-error}
 
 Mô hình lỗi của Weft biến nguyên tắc "mọi lỗi đều kết xuất thành một phản hồi HTTP" thành một hợp đồng định kiểu được cưỡng chế tại thời điểm biên dịch thông qua `IntoResponse`, kết hợp với `WeftErrorCategory` để các tầng phục hồi phân loại lỗi một cách nhất quán.
+
+## Bắt đầu nhanh {#quick-start}
+
+Phân loại các biến thể `WeftError` theo danh mục chính sách, mã trạng thái HTTP, khả năng thử lại và thông điệp công khai đã được ẩn thông tin nhạy cảm:
+
+```verum
+mount core.net.weft.error.{WeftError, WeftErrorCategory};
+
+fn main() {
+    let timeout = WeftError.Timeout;
+    assert_eq(timeout.category(), WeftErrorCategory.ErrTransient);
+    assert(timeout.category().is_retryable());
+    assert_eq(timeout.status().code(), 504);
+
+    let internal = WeftError.Internal("db password leak");
+    assert_eq(internal.category(), WeftErrorCategory.ErrPermanent);
+    assert(!internal.category().is_retryable());
+    assert(!internal.public_message().contains("password"));
+    print(f"weft error ok: timeout={timeout.status().code()}, internal={internal.status().code()}\n");
+}
+```
 
 ## `IntoResponse` — mọi lỗi đều kết xuất {#intoresponse-every-error-renders}
 

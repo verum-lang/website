@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer та AdaptiveConcurrencyLayer реалізовані в core.net.weft.{backpressure, adaptive}; окремого рядка відповідності для цього підмодуля в INVENTORY.md немає."
 locale: "uk"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "f0d88d91b712ee5f"
+canonicalSha256: "fe308c46cf5161e2"
 slug: "/uk/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -21,6 +21,28 @@ Weft забезпечує явний, типізований зворотний 
 | 3. Керування потоком транспорту | `core.net.{tcp, http2, quic}` | Вікна приймання TCP, `WINDOW_UPDATE` в HTTP/2, кредити потоків і з'єднання QUIC |
 
 Усі шари в `core.net.weft.backpressure` і `core.net.weft.adaptive` реалізують `Layer<H>` для `H: Handler` (де `H.Error: From<WeftError>`). Відмови проявляються як `WeftError.Overloaded`, що має категорію `WeftErrorCategory.ErrTransient` і формує відповідь HTTP `503 Service Unavailable`.
+
+## Швидкий старт {#quick-start}
+
+Випробуйте механізми контролю допуску `RateLimitLayer`, `LoadShedLayer` та Vegas `AdaptiveConcurrencyLayer` безпосередньо в пам’яті:
+
+```verum
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(100, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    assert_eq(vegas.current_inflight(), 0);
+    print(f"weft backpressure ok: limit={vegas.current_limit()}, inflight={vegas.current_inflight()}\n");
+}
+```
 
 ## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 

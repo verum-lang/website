@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer и AdaptiveConcurrencyLayer реализованы в core.net.weft.{backpressure, adaptive}; отдельная строка соответствия подмодуля в INVENTORY.md отсутствует."
 locale: "ru"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "f0d88d91b712ee5f"
+canonicalSha256: "fe308c46cf5161e2"
 slug: "/ru/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -24,6 +24,28 @@ Weft обеспечивает явное типизированное обрат
 `Layer<H>` для `H: Handler` (где `H.Error: From<WeftError>`). Отклонения
 проявляются как `WeftError.Overloaded`, который несёт категорию
 `WeftErrorCategory.ErrTransient` и отрисовывается как HTTP `503 Service Unavailable`.
+
+## Быстрый старт {#quick-start}
+
+Проверьте механизмы контроля допуска `RateLimitLayer`, `LoadShedLayer` и Vegas `AdaptiveConcurrencyLayer` непосредственно в памяти:
+
+```verum
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(100, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    assert_eq(vegas.current_inflight(), 0);
+    print(f"weft backpressure ok: limit={vegas.current_limit()}, inflight={vegas.current_inflight()}\n");
+}
+```
 
 ## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 

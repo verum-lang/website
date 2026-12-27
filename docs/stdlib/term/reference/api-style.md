@@ -11,6 +11,25 @@ status_detail: "core-tests/term/style/color carries regression-only coverage und
 All types live in `core.term.style`. Guided treatment: [styling &
 themes](../guides/styling-theming.md).
 
+## Quick start {#quick-start}
+
+Parse hex colors, convert between RGB and HSL, compute perceptual luminance, and build a color gradient:
+
+```verum
+mount core.term.style.{Color, Hsl, Rgb};
+
+fn main() {
+    let brand = Rgb.from_hex(&"#1e88e5").unwrap();
+    let hsl: Hsl = brand.to_hsl();
+    let back = hsl.to_rgb();
+    let grad = Rgb.gradient(brand, Rgb.new(255_u8, 255_u8, 255_u8), 4);
+    let _c = Color.TrueColor(back);
+    assert_eq(grad.len(), 4);
+    assert(brand.luminance() > 0.0);
+    print(f"term style ok: ansi256={brand.to_ansi256()}, steps={grad.len()}\n");
+}
+```
+
 ## `Color`
 
 ```verum

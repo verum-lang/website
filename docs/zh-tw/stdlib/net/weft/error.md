@@ -6,13 +6,34 @@ status: unverified
 status_detail: "IntoResponse、WeftError、WeftErrorCategory 與 ExtractRejection 已實作於 core.net.weft.error；INVENTORY.md 中尚未設有個別子模組的一致性列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "257b77fb08ebd3d9"
+canonicalSha256: "a9ba570756024e6a"
 slug: "/zh-tw/docs/stdlib/net/weft/error"
 ---
 
 # `core.net.weft.error` {#core-net-weft-error}
 
 Weft 的錯誤模型透過 `IntoResponse` 將「每個錯誤都會轉譯為 HTTP 回應」確立為編譯時期強制執行的具型別合約，並搭配 `WeftErrorCategory`，使韌性層能以一致的方式分類失敗。
+
+## 快速開始 {#quick-start}
+
+依據策略分類、HTTP 狀態碼、可重試性與經遮罩處理的公開訊息來分類 `WeftError` 變體：
+
+```verum
+mount core.net.weft.error.{WeftError, WeftErrorCategory};
+
+fn main() {
+    let timeout = WeftError.Timeout;
+    assert_eq(timeout.category(), WeftErrorCategory.ErrTransient);
+    assert(timeout.category().is_retryable());
+    assert_eq(timeout.status().code(), 504);
+
+    let internal = WeftError.Internal("db password leak");
+    assert_eq(internal.category(), WeftErrorCategory.ErrPermanent);
+    assert(!internal.category().is_retryable());
+    assert(!internal.public_message().contains("password"));
+    print(f"weft error ok: timeout={timeout.status().code()}, internal={internal.status().code()}\n");
+}
+```
 
 ## `IntoResponse` — 所有錯誤皆可轉譯為回應 {#intoresponse-every-error-renders}
 

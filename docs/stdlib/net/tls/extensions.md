@@ -16,6 +16,26 @@ Every extension wraps its body in a 16-bit big-endian type ID and 16-bit byte le
 [ExtensionType u16] [outer_len u16] [body ...]
 ```
 
+## Quick start {#quick-start}
+
+Generate an RFC 8701 GREASE extension and validate supported TLS 1.3 named groups and signature schemes without opening a socket:
+
+```verum
+mount core.net.tls13.handshake.grease.{grease_extension};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let ext = grease_extension(2_u64);
+    assert(NamedGroup.X25519.is_supported());
+    assert(NamedGroup.Secp256r1.is_supported());
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    assert(!SignatureScheme.RsaPkcs1Sha256.is_valid_for_certificate_verify());
+    let _e = ext;
+    print("tls13 extensions ok\n");
+}
+```
+
 ## Extension catalogue
 
 | ID | Name | Carriers | Codec / representation |

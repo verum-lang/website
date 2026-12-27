@@ -6,13 +6,34 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory 및 ExtractRejection이 core.net.weft.error에 구현되어 있습니다. INVENTORY.md에 하위 모듈별 전용 적합성 행은 존재하지 않습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "257b77fb08ebd3d9"
+canonicalSha256: "a9ba570756024e6a"
 slug: "/ko/docs/stdlib/net/weft/error"
 ---
 
 # `core.net.weft.error` {#core-net-weft-error}
 
 Weft의 오류 모델은 "모든 오류는 HTTP 응답으로 렌더링된다"는 원칙을 `IntoResponse`를 통해 컴파일 타임에 강제되는 타입 지정 계약으로 만들고, 회복 탄력성 계층이 장애를 일관되게 분류할 수 있도록 `WeftErrorCategory`와 짝을 이룹니다.
+
+## 빠른 시작 {#quick-start}
+
+정책 분류, HTTP 상태, 재시도 가능 여부 및 민감 정보가 제거된 공개 메시지별로 `WeftError` 배리언트를 분류합니다:
+
+```verum
+mount core.net.weft.error.{WeftError, WeftErrorCategory};
+
+fn main() {
+    let timeout = WeftError.Timeout;
+    assert_eq(timeout.category(), WeftErrorCategory.ErrTransient);
+    assert(timeout.category().is_retryable());
+    assert_eq(timeout.status().code(), 504);
+
+    let internal = WeftError.Internal("db password leak");
+    assert_eq(internal.category(), WeftErrorCategory.ErrPermanent);
+    assert(!internal.category().is_retryable());
+    assert(!internal.public_message().contains("password"));
+    print(f"weft error ok: timeout={timeout.status().code()}, internal={internal.status().code()}\n");
+}
+```
 
 ## `IntoResponse` — 모든 오류의 렌더링 {#intoresponse-every-error-renders}
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PathRefinement<T>, le factory delle regole e refined_path_int/refined_path_text sono implementati in core.net.weft.refined_routes; in INVENTORY.md non esiste una riga di conformità dedicata per sottomodulo."
 locale: "it"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "45993a57caf8b91a"
+canonicalSha256: "410390ccd4816bc9"
 slug: "/it/docs/stdlib/net/weft/refined_routes"
 ---
 
@@ -16,6 +16,27 @@ slug: "/it/docs/stdlib/net/weft/refined_routes"
 da `WeftRequest` rispetto a predicati tipizzati prima che il codice di dominio
 venga eseguito. Tutti gli elementi pubblici sono riesportati dall'ombrello
 `core.net.weft`.
+
+## Avvio rapido {#quick-start}
+
+Costruisci regole di percorso riutilizzabili per interi, liste consentite, slug e predicati personalizzati con `PathRefinement<T>`:
+
+```verum
+mount core.net.weft.refined_routes.{PathRefinement, int_between, slug, text_one_of};
+
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
+
+fn main() {
+    let version_rule = int_between("version", 1, 5);
+    let env_rule = text_one_of("env", ["dev", "staging", "prod"]);
+    let slug_rule = slug("post");
+    let bucket_rule = PathRefinement.new("bucket", "positive even integer", is_even_positive);
+    let _ = (version_rule, env_rule, slug_rule, bucket_rule);
+    print("weft refined_routes rules ok\n");
+}
+```
 
 ## Factory di regole integrate {#built-in-rule-factories}
 

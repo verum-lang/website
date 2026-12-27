@@ -6,13 +6,34 @@ status: unverified
 status_detail: "PathRefinement<T>、規則工廠函式與 refined_path_int/refined_path_text 已實作於 core.net.weft.refined_routes；INVENTORY.md 中尚未設有個別子模組的一致性列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "45993a57caf8b91a"
+canonicalSha256: "410390ccd4816bc9"
 slug: "/zh-tw/docs/stdlib/net/weft/refined_routes"
 ---
 
 # `core.net.weft.refined_routes` {#core-net-weft-refinedroutes}
 
 `core.net.weft.refined_routes` 會在領域程式碼執行前，依據具型別述詞驗證從 `WeftRequest` 擷取的 URL 路徑區段。所有公開項目皆由 `core.net.weft` 傘狀模組重新匯出。
+
+## 快速開始 {#quick-start}
+
+使用 `PathRefinement<T>` 建構可重複使用的整數、允許清單、slug 與自訂述詞路徑規則：
+
+```verum
+mount core.net.weft.refined_routes.{PathRefinement, int_between, slug, text_one_of};
+
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
+
+fn main() {
+    let version_rule = int_between("version", 1, 5);
+    let env_rule = text_one_of("env", ["dev", "staging", "prod"]);
+    let slug_rule = slug("post");
+    let bucket_rule = PathRefinement.new("bucket", "positive even integer", is_even_positive);
+    let _ = (version_rule, env_rule, slug_rule, bucket_rule);
+    print("weft refined_routes rules ok\n");
+}
+```
 
 ## 內建規則工廠函式 {#built-in-rule-factories}
 

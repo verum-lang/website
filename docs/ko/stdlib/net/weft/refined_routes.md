@@ -6,13 +6,34 @@ status: unverified
 status_detail: "PathRefinement<T>, 규칙 팩토리 및 refined_path_int/refined_path_text가 core.net.weft.refined_routes에 구현되어 있습니다. INVENTORY.md에 하위 모듈별 전용 적합성 행은 존재하지 않습니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "45993a57caf8b91a"
+canonicalSha256: "410390ccd4816bc9"
 slug: "/ko/docs/stdlib/net/weft/refined_routes"
 ---
 
 # `core.net.weft.refined_routes` {#core-net-weft-refinedroutes}
 
 `core.net.weft.refined_routes`는 도메인 코드가 실행되기 전에 `WeftRequest`에서 캡처된 URL 경로 세그먼트를 타입이 지정된 술어에 대조하여 검증합니다. 모든 공개 항목은 `core.net.weft` 엄브렐러 모듈에서도 재내보내집니다.
+
+## 빠른 시작 {#quick-start}
+
+`PathRefinement<T>`를 사용하여 재사용 가능한 정수, 허용 목록(allow-list), 슬러그(slug) 및 사용자 정의 술어 경로 규칙을 구성합니다:
+
+```verum
+mount core.net.weft.refined_routes.{PathRefinement, int_between, slug, text_one_of};
+
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
+
+fn main() {
+    let version_rule = int_between("version", 1, 5);
+    let env_rule = text_one_of("env", ["dev", "staging", "prod"]);
+    let slug_rule = slug("post");
+    let bucket_rule = PathRefinement.new("bucket", "positive even integer", is_even_positive);
+    let _ = (version_rule, env_rule, slug_rule, bucket_rule);
+    print("weft refined_routes rules ok\n");
+}
+```
 
 ## 내장 규칙 팩토리 {#built-in-rule-factories}
 

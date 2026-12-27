@@ -6,7 +6,7 @@ status: unverified
 status_detail: "IntoResponse, WeftError, WeftErrorCategory et ExtractRejection sont implémentés dans core.net.weft.error ; aucune ligne de conformité dédiée par sous-module n'existe dans INVENTORY.md."
 locale: "fr"
 canonicalId: "stdlib/net/weft/error"
-canonicalSha256: "257b77fb08ebd3d9"
+canonicalSha256: "a9ba570756024e6a"
 slug: "/fr/docs/stdlib/net/weft/error"
 ---
 
@@ -16,6 +16,27 @@ Le modèle d’erreurs de Weft fait de « toute erreur produit une réponse HTTP
 un contrat typé vérifié à la compilation via `IntoResponse`, associé à
 `WeftErrorCategory` afin que les couches de résilience classent les
 défaillances de manière cohérente.
+
+## Démarrage rapide {#quick-start}
+
+Classez les variantes de `WeftError` selon leur catégorie de politique, leur statut HTTP, leur capacité à être réessayées et leur message public expurgé :
+
+```verum
+mount core.net.weft.error.{WeftError, WeftErrorCategory};
+
+fn main() {
+    let timeout = WeftError.Timeout;
+    assert_eq(timeout.category(), WeftErrorCategory.ErrTransient);
+    assert(timeout.category().is_retryable());
+    assert_eq(timeout.status().code(), 504);
+
+    let internal = WeftError.Internal("db password leak");
+    assert_eq(internal.category(), WeftErrorCategory.ErrPermanent);
+    assert(!internal.category().is_retryable());
+    assert(!internal.public_message().contains("password"));
+    print(f"weft error ok: timeout={timeout.status().code()}, internal={internal.status().code()}\n");
+}
+```
 
 ## `IntoResponse` — toute erreur produit une réponse {#intoresponse-every-error-renders}
 

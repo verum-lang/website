@@ -18,6 +18,28 @@ Weft enforces explicit, typed backpressure across three axes:
 
 All layers in `core.net.weft.backpressure` and `core.net.weft.adaptive` implement `Layer<H>` for `H: Handler` (where `H.Error: From<WeftError>`). Rejections surface as `WeftError.Overloaded`, which carries `WeftErrorCategory.ErrTransient` and renders as HTTP `503 Service Unavailable`.
 
+## Quick start {#quick-start}
+
+Exercise `RateLimitLayer`, `LoadShedLayer`, and Vegas `AdaptiveConcurrencyLayer` admission controls directly in memory:
+
+```verum
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(100, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    assert_eq(vegas.current_inflight(), 0);
+    print(f"weft backpressure ok: limit={vegas.current_limit()}, inflight={vegas.current_inflight()}\n");
+}
+```
+
 ## `ConcurrencyLimitLayer`
 
 Enforces a hard cap on simultaneous in-flight `handle` calls using a `core.sync.Semaphore`:

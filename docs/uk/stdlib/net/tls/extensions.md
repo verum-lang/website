@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Кодеки розширень і помічники GREASE реалізовані в core.net.tls13.handshake.{extension, grease, psk} та core.net.tls13.cert_compress; набори кодових точок named_group, sig_scheme і version стабільні, тоді як набори для розширень залишаються неперевіреними."
 locale: "uk"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "526f118be9c89fa5"
+canonicalSha256: "7971f1aebf839107"
 slug: "/uk/docs/stdlib/net/tls/extensions"
 ---
 
@@ -18,6 +18,26 @@ slug: "/uk/docs/stdlib/net/tls/extensions"
 
 ```text
 [ExtensionType u16] [outer_len u16] [body ...]
+```
+
+## Швидкий старт {#quick-start}
+
+Згенеруйте розширення GREASE згідно з RFC 8701 і перевірте підтримувані іменовані групи та схеми підпису TLS 1.3 без відкриття сокета:
+
+```verum
+mount core.net.tls13.handshake.grease.{grease_extension};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let ext = grease_extension(2_u64);
+    assert(NamedGroup.X25519.is_supported());
+    assert(NamedGroup.Secp256r1.is_supported());
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    assert(!SignatureScheme.RsaPkcs1Sha256.is_valid_for_certificate_verify());
+    let _e = ext;
+    print("tls13 extensions ok\n");
+}
 ```
 
 ## Каталог розширень {#extension-catalogue}

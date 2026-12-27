@@ -6,7 +6,7 @@ status: unverified
 status_detail: "키 스케줄 프리미티브와 단계별 비밀 타입은 core.net.tls13.keyschedule에 구현되어 있습니다. 전용 core-tests 커버리지는 아직 INVENTORY.md에 기록되지 않았습니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0a59cf7da11443fb"
+canonicalSha256: "20241c4cbe7af27c"
 slug: "/ko/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -57,6 +57,19 @@ fn derive_client_hs(
         transcript_hash.as_slice(),
         32,
     )
+}
+
+fn main() {
+    let secret: [Byte; 32] = [0x11 as Byte; 32];
+    let mut hash: List<Byte> = [];
+    let mut i = 0;
+    while i < 32 {
+        hash.push(0x22 as Byte);
+        i = i + 1;
+    }
+    let key = derive_client_hs(&secret, &hash).unwrap();
+    assert_eq(key.len(), 32);
+    print(f"tls13 keyschedule ok: {key.len()}B\n");
 }
 ```
 

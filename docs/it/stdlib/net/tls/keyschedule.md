@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Le primitive del key schedule e i tipi di segreti a fasi sono implementati in core.net.tls13.keyschedule; una copertura dedicata in core-tests non è ancora stata registrata in INVENTORY.md."
 locale: "it"
 canonicalId: "stdlib/net/tls/keyschedule"
-canonicalSha256: "0a59cf7da11443fb"
+canonicalSha256: "20241c4cbe7af27c"
 slug: "/it/docs/stdlib/net/tls/keyschedule"
 ---
 
@@ -66,6 +66,19 @@ fn derive_client_hs(
         transcript_hash.as_slice(),
         32,
     )
+}
+
+fn main() {
+    let secret: [Byte; 32] = [0x11 as Byte; 32];
+    let mut hash: List<Byte> = [];
+    let mut i = 0;
+    while i < 32 {
+        hash.push(0x22 as Byte);
+        i = i + 1;
+    }
+    let key = derive_client_hs(&secret, &hash).unwrap();
+    assert_eq(key.len(), 32);
+    print(f"tls13 keyschedule ok: {key.len()}B\n");
 }
 ```
 

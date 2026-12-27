@@ -10,6 +10,27 @@ status_detail: "IntoResponse, WeftError, WeftErrorCategory, and ExtractRejection
 
 Weft's error model makes "every error renders to an HTTP response" a typed contract enforced at compile time via `IntoResponse`, paired with `WeftErrorCategory` so resilience layers classify failures consistently.
 
+## Quick start {#quick-start}
+
+Classify `WeftError` variants by policy category, HTTP status, retryability, and redacted public message:
+
+```verum
+mount core.net.weft.error.{WeftError, WeftErrorCategory};
+
+fn main() {
+    let timeout = WeftError.Timeout;
+    assert_eq(timeout.category(), WeftErrorCategory.ErrTransient);
+    assert(timeout.category().is_retryable());
+    assert_eq(timeout.status().code(), 504);
+
+    let internal = WeftError.Internal("db password leak");
+    assert_eq(internal.category(), WeftErrorCategory.ErrPermanent);
+    assert(!internal.category().is_retryable());
+    assert(!internal.public_message().contains("password"));
+    print(f"weft error ok: timeout={timeout.status().code()}, internal={internal.status().code()}\n");
+}
+```
+
 ## `IntoResponse` — every error renders
 
 ```verum

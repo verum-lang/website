@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Record-Framing, AeadState und HandshakeReassembler sind in core.net.tls13.record implementiert; core-tests/net/tls13/record/content_type ist in INVENTORY.md derzeit unverifiziert."
 locale: "de"
 canonicalId: "stdlib/net/tls/record-layer"
-canonicalSha256: "517b77cb07d2653f"
+canonicalSha256: "006cdc5450c270ab"
 slug: "/de/docs/stdlib/net/tls/record-layer"
 ---
 
@@ -84,7 +84,7 @@ mount core.net.tls13.record.plaintext.{
     build_inner_plaintext, parse_inner_plaintext, RecordDecodeError,
 };
 
-fn roundtrip_inner() -> Result<(), RecordDecodeError> {
+fn roundtrip_inner() -> Result<Int, RecordDecodeError> {
     let inner = build_inner_plaintext(
         &[0x41_u8, 0x42_u8],
         ContentType.ApplicationData,
@@ -93,7 +93,12 @@ fn roundtrip_inner() -> Result<(), RecordDecodeError> {
     let (content_type, payload) = parse_inner_plaintext(inner.as_slice())?;
     assert(content_type is ContentType.ApplicationData);
     assert_eq(payload.len(), 2);
-    Result.Ok(())
+    Result.Ok(payload.len())
+}
+
+fn main() {
+    let n = roundtrip_inner().unwrap();
+    print(f"tls13 record inner ok: {n}B\n");
 }
 ```
 

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PushEmitter, PushReservation 및 푸시 프레임 코덱이 core.net.h3.{push, frame}에 구현되어 있습니다. core-tests/net/h3/push는 현재 INVENTORY.md에서 미검증(unverified) 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "53741e79823bc9e1"
+canonicalSha256: "4a2f3bf13a99be67"
 slug: "/ko/docs/stdlib/net/http3/server-push"
 ---
 
@@ -68,6 +68,12 @@ fn emit_push_promise() -> Result<List<Byte>, PushError> {
     let mut wire: List<Byte> = List.new();
     encode_frame(&promise, &mut wire);
     Result.Ok(wire)
+}
+
+fn main() {
+    let wire = emit_push_promise().unwrap();
+    assert(wire.len() > 0);
+    print(f"h3 push ok: {wire.len()}B\n");
 }
 ```
 

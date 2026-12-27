@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Eklenti kodekleri ve GREASE yardımcıları core.net.tls13.handshake.{extension, grease, psk} ve core.net.tls13.cert_compress içinde uygulanmıştır; named_group, sig_scheme ve version kod noktası paketleri kararlıyken eklenti paketleri doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "526f118be9c89fa5"
+canonicalSha256: "7971f1aebf839107"
 slug: "/tr/docs/stdlib/net/tls/extensions"
 ---
 
@@ -18,6 +18,26 @@ Her eklenti gövdesini 16 bit büyük-endian tür kimliği ve 16 bit bayt uzunlu
 
 ```text
 [ExtensionType u16] [outer_len u16] [body ...]
+```
+
+## Hızlı başlangıç {#quick-start}
+
+Bir soket açmadan RFC 8701 GREASE eklentisi üretin ve desteklenen TLS 1.3 adlandırılmış grupları ile imza şemalarını doğrulayın:
+
+```verum
+mount core.net.tls13.handshake.grease.{grease_extension};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let ext = grease_extension(2_u64);
+    assert(NamedGroup.X25519.is_supported());
+    assert(NamedGroup.Secp256r1.is_supported());
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    assert(!SignatureScheme.RsaPkcs1Sha256.is_valid_for_certificate_verify());
+    let _e = ext;
+    print("tls13 extensions ok\n");
+}
 ```
 
 ## Eklenti kataloğu {#extension-catalogue}

@@ -6,7 +6,7 @@ status: unverified
 status_detail: "PathRefinement<T>, kural fabrikaları ve refined_path_int/refined_path_text core.net.weft.refined_routes içinde uygulanmıştır; INVENTORY.md içinde alt modüle özel ayrı bir uyumluluk satırı bulunmamaktadır."
 locale: "tr"
 canonicalId: "stdlib/net/weft/refined_routes"
-canonicalSha256: "45993a57caf8b91a"
+canonicalSha256: "410390ccd4816bc9"
 slug: "/tr/docs/stdlib/net/weft/refined_routes"
 ---
 
@@ -16,6 +16,27 @@ slug: "/tr/docs/stdlib/net/weft/refined_routes"
 içinden yakalanan URL yol kesimlerini türlendirilmiş yüklemlere karşı
 doğrular. Tüm genel öğeler `core.net.weft` şemsiyesinden yeniden dışa
 aktarılır.
+
+## Hızlı başlangıç {#quick-start}
+
+`PathRefinement<T>` ile yeniden kullanılabilir tamsayı, izin listesi, slug ve özel yüklem yol kuralları oluşturun:
+
+```verum
+mount core.net.weft.refined_routes.{PathRefinement, int_between, slug, text_one_of};
+
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
+
+fn main() {
+    let version_rule = int_between("version", 1, 5);
+    let env_rule = text_one_of("env", ["dev", "staging", "prod"]);
+    let slug_rule = slug("post");
+    let bucket_rule = PathRefinement.new("bucket", "positive even integer", is_even_positive);
+    let _ = (version_rule, env_rule, slug_rule, bucket_rule);
+    print("weft refined_routes rules ok\n");
+}
+```
 
 ## Yerleşik kural fabrikaları {#built-in-rule-factories}
 

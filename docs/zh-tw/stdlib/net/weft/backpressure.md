@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、CoDelLayer、WfqLayer 與 AdaptiveConcurrencyLayer 皆已實作於 core.net.weft.{backpressure, adaptive}；INVENTORY.md 中尚無專用的逐子模組一致性列。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "f0d88d91b712ee5f"
+canonicalSha256: "fe308c46cf5161e2"
 slug: "/zh-tw/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -21,6 +21,28 @@ Weft 橫跨三個軸線強制執行明確且具型別的背壓機制：
 | 3. 傳輸流量控制 | `core.net.{tcp, http2, quic}` | TCP 接收視窗、HTTP/2 `WINDOW_UPDATE`、QUIC 串流／連線額度 |
 
 `core.net.weft.backpressure` 與 `core.net.weft.adaptive` 中的所有層級皆針對 `H: Handler`（其中 `H.Error: From<WeftError>`）實作 `Layer<H>`。拒絕請求會以 `WeftError.Overloaded` 呈現，該變體攜帶 `WeftErrorCategory.ErrTransient` 並渲染為 HTTP `503 Service Unavailable`。
+
+## 快速開始 {#quick-start}
+
+直接在記憶體中測試 `RateLimitLayer`、`LoadShedLayer` 與 Vegas `AdaptiveConcurrencyLayer` 准入控制：
+
+```verum
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(100, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    assert_eq(vegas.current_inflight(), 0);
+    print(f"weft backpressure ok: limit={vegas.current_limit()}, inflight={vegas.current_inflight()}\n");
+}
+```
 
 ## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 

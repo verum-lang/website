@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer、RateLimitLayer、LoadShedLayer、CoDelLayer、WfqLayer、および AdaptiveConcurrencyLayer は core.net.weft.{backpressure, adaptive} に実装されていますが、INVENTORY.md に専用のサブモジュール別適合性行はまだ存在しません。"
 locale: "ja"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "f0d88d91b712ee5f"
+canonicalSha256: "fe308c46cf5161e2"
 slug: "/ja/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -21,6 +21,28 @@ Weft は 3 つの軸にわたって明示的で型付きのバックプレッシ
 | 3. トランスポートフロー制御 | `core.net.{tcp, http2, quic}` | TCP 受信ウィンドウ、HTTP/2 `WINDOW_UPDATE`、QUIC ストリーム/コネクションクレジット |
 
 `core.net.weft.backpressure` と `core.net.weft.adaptive` のすべてのレイヤーは、`H: Handler`（`H.Error: From<WeftError>`）に対して `Layer<H>` を実装します。拒否は `WeftError.Overloaded` として表面化し、これは `WeftErrorCategory.ErrTransient` を持ち、HTTP `503 Service Unavailable` として描画されます。
+
+## クイックスタート {#quick-start}
+
+`RateLimitLayer`、`LoadShedLayer`、および Vegas `AdaptiveConcurrencyLayer` のアドミッション制御をメモリ上で直接実行します：
+
+```verum
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(100, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    assert_eq(vegas.current_inflight(), 0);
+    print(f"weft backpressure ok: limit={vegas.current_limit()}, inflight={vegas.current_inflight()}\n");
+}
+```
 
 ## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 

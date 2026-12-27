@@ -4,7 +4,7 @@ title: "Tham chiếu API — kiểu dáng"
 description: "Các kiểu màu sắc và kiểu dáng: Color, Rgb, Hsl, Style, Modifier, Theme và ColorProfile."
 locale: "vi"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "b1e777acfb277ea2"
+canonicalSha256: "9824f7cfec25dee3"
 slug: "/vi/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color chỉ có độ bao phủ hồi quy dưới trình thông dịch; các bộ kiểm thử modifier, theme và profile vẫn chưa được xác minh."
@@ -14,6 +14,25 @@ status_detail: "core-tests/term/style/color chỉ có độ bao phủ hồi quy 
 
 Tất cả các kiểu đều nằm trong `core.term.style`. Tài liệu hướng dẫn chi tiết:
 [kiểu dáng & chủ đề](../guides/styling-theming.md).
+
+## Bắt đầu nhanh {#quick-start}
+
+Phân tích mã màu hex, chuyển đổi qua lại giữa RGB và HSL, tính độ chói cảm nhận và tạo dải chuyển sắc:
+
+```verum
+mount core.term.style.{Color, Hsl, Rgb};
+
+fn main() {
+    let brand = Rgb.from_hex(&"#1e88e5").unwrap();
+    let hsl: Hsl = brand.to_hsl();
+    let back = hsl.to_rgb();
+    let grad = Rgb.gradient(brand, Rgb.new(255_u8, 255_u8, 255_u8), 4);
+    let _c = Color.TrueColor(back);
+    assert_eq(grad.len(), 4);
+    assert(brand.luminance() > 0.0);
+    print(f"term style ok: ansi256={brand.to_ansi256()}, steps={grad.len()}\n");
+}
+```
 
 ## `Color` {#color}
 

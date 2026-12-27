@@ -54,6 +54,19 @@ fn derive_client_hs(
         32,
     )
 }
+
+fn main() {
+    let secret: [Byte; 32] = [0x11 as Byte; 32];
+    let mut hash: List<Byte> = [];
+    let mut i = 0;
+    while i < 32 {
+        hash.push(0x22 as Byte);
+        i = i + 1;
+    }
+    let key = derive_client_hs(&secret, &hash).unwrap();
+    assert_eq(key.len(), 32);
+    print(f"tls13 keyschedule ok: {key.len()}B\n");
+}
 ```
 
 Wire encoding of `HkdfLabel` for `"c hs traffic"` with a 32-byte SHA-256 transcript digest:

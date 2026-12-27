@@ -4,7 +4,7 @@ title: "API 레퍼런스 — 이벤트"
 description: "Event, KeyEvent, MouseEvent, ResizeEvent, EventStream, AsyncEventStream, InputParser, Modifiers 레퍼런스입니다."
 locale: "ko"
 canonicalId: "stdlib/term/reference/api-event"
-canonicalSha256: "684093b61640e366"
+canonicalSha256: "aac59e775db29994"
 slug: "/ko/docs/stdlib/term/reference/api-event"
 status: unverified
 status_detail: "이벤트 타입, ANSI InputParser 및 동기/비동기 이벤트 스트림은 core.term.event에 구현되어 있으며, core-tests/term/event/{keys, types}는 INVENTORY.md에서 미검증 상태입니다."
@@ -13,6 +13,26 @@ status_detail: "이벤트 타입, ANSI InputParser 및 동기/비동기 이벤�
 # API 레퍼런스 — 이벤트 {#api-reference-events}
 
 모든 타입은 `core.term.event`에 정의되어 있습니다.
+
+## 빠른 시작 {#quick-start}
+
+수정자 키(modifier)가 포함된 키보드 이벤트를 생성하고 `Event`로 감싼 뒤 키 술어와 이름을 검사합니다:
+
+```verum
+mount core.term.event.{Event, KeyEvent};
+mount core.term.event.keys.{KeyCode, Modifiers};
+
+fn main() {
+    let ctrl_c = KeyEvent.with_mods(KeyCode.Char('c'), Modifiers.CTRL);
+    assert(ctrl_c.is_ctrl_c());
+    let ev = Event.Key(ctrl_c);
+    assert(ev.is_key());
+    let esc = KeyEvent.press(KeyCode.Escape);
+    assert(esc.is_escape());
+    assert_eq(KeyCode.Enter.name(), "Enter");
+    print(f"term event ok: key={KeyCode.Enter.name()}, ctrl_c={ctrl_c.is_ctrl_c()}\n");
+}
+```
 
 ## `Event` {#event}
 

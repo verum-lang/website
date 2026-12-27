@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer e AdaptiveConcurrencyLayer estão implementados em core.net.weft.{backpressure, adaptive}; não existe nenhuma linha de conformidade dedicada por submódulo em INVENTORY.md."
 locale: "pt-br"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "f0d88d91b712ee5f"
+canonicalSha256: "fe308c46cf5161e2"
 slug: "/pt-br/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -21,6 +21,28 @@ O Weft impõe contrapressão explícita e tipada em três eixos:
 | 3. Controle de fluxo de transporte | `core.net.{tcp, http2, quic}` | Janelas de recepção TCP, `WINDOW_UPDATE` HTTP/2, créditos de stream/conexão QUIC |
 
 Todas as camadas em `core.net.weft.backpressure` e `core.net.weft.adaptive` implementam `Layer<H>` para `H: Handler` (onde `H.Error: From<WeftError>`). Rejeições aparecem como `WeftError.Overloaded`, que carrega `WeftErrorCategory.ErrTransient` e é renderizado como HTTP `503 Service Unavailable`.
+
+## Início rápido {#quick-start}
+
+Exercite os controles de admissão de `RateLimitLayer`, `LoadShedLayer` e `AdaptiveConcurrencyLayer` (Vegas) diretamente em memória:
+
+```verum
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(100, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    assert_eq(vegas.current_inflight(), 0);
+    print(f"weft backpressure ok: limit={vegas.current_limit()}, inflight={vegas.current_inflight()}\n");
+}
+```
 
 ## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 

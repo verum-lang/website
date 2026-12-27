@@ -6,7 +6,7 @@ status: unverified
 status_detail: "확장 코덱과 GREASE 헬퍼는 core.net.tls13.handshake.{extension, grease, psk} 및 core.net.tls13.cert_compress에 구현되어 있으며, named_group, sig_scheme 및 version 코드포인트 스위트는 stable 상태인 반면 확장 스위트는 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/net/tls/extensions"
-canonicalSha256: "526f118be9c89fa5"
+canonicalSha256: "7971f1aebf839107"
 slug: "/ko/docs/stdlib/net/tls/extensions"
 ---
 
@@ -24,6 +24,26 @@ slug: "/ko/docs/stdlib/net/tls/extensions"
 
 ```text
 [ExtensionType u16] [outer_len u16] [body ...]
+```
+
+## 빠른 시작 {#quick-start}
+
+소켓을 열지 않고 RFC 8701 GREASE 확장을 생성하며 지원되는 TLS 1.3 명명된 그룹(named group)과 서명 스킴(signature scheme)을 검증합니다:
+
+```verum
+mount core.net.tls13.handshake.grease.{grease_extension};
+mount core.net.tls13.named_group.{NamedGroup};
+mount core.net.tls13.sig_scheme.{SignatureScheme};
+
+fn main() {
+    let ext = grease_extension(2_u64);
+    assert(NamedGroup.X25519.is_supported());
+    assert(NamedGroup.Secp256r1.is_supported());
+    assert(SignatureScheme.Ed25519Scheme.is_valid_for_certificate_verify());
+    assert(!SignatureScheme.RsaPkcs1Sha256.is_valid_for_certificate_verify());
+    let _e = ext;
+    print("tls13 extensions ok\n");
+}
 ```
 
 ## 확장 카탈로그 {#extension-catalogue}

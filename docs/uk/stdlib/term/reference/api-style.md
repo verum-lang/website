@@ -4,7 +4,7 @@ title: "Довідник API — стиль"
 description: "Типи Color, Rgb, Hsl, Style, Modifier, Theme та ColorProfile."
 locale: "uk"
 canonicalId: "stdlib/term/reference/api-style"
-canonicalSha256: "b1e777acfb277ea2"
+canonicalSha256: "9824f7cfec25dee3"
 slug: "/uk/docs/stdlib/term/reference/api-style"
 status: regression-only
 status_detail: "core-tests/term/style/color має лише регресійне покриття під інтерпретатором; набори тестів modifier, theme та profile залишаються неперевіреними."
@@ -14,6 +14,25 @@ status_detail: "core-tests/term/style/color має лише регресійне
 
 Усі типи містяться в `core.term.style`. Покроковий розбір див. у посібнику
 [стилізація та теми](../guides/styling-theming.md).
+
+## Швидкий старт {#quick-start}
+
+Розбирайте шістнадцяткові кольори, конвертуйте між RGB та HSL, обчислюйте перцептивну яскравість і будуйте градієнт кольорів:
+
+```verum
+mount core.term.style.{Color, Hsl, Rgb};
+
+fn main() {
+    let brand = Rgb.from_hex(&"#1e88e5").unwrap();
+    let hsl: Hsl = brand.to_hsl();
+    let back = hsl.to_rgb();
+    let grad = Rgb.gradient(brand, Rgb.new(255_u8, 255_u8, 255_u8), 4);
+    let _c = Color.TrueColor(back);
+    assert_eq(grad.len(), 4);
+    assert(brand.luminance() > 0.0);
+    print(f"term style ok: ansi256={brand.to_ansi256()}, steps={grad.len()}\n");
+}
+```
 
 ## `Color` {#color}
 

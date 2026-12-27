@@ -6,7 +6,7 @@ status: unverified
 status_detail: "ConcurrencyLimitLayer, RateLimitLayer, LoadShedLayer, CoDelLayer, WfqLayer và AdaptiveConcurrencyLayer được cài đặt trong core.net.weft.{backpressure, adaptive}; chưa có hàng tuân thủ riêng cho mô-đun con này trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/net/weft/backpressure"
-canonicalSha256: "f0d88d91b712ee5f"
+canonicalSha256: "fe308c46cf5161e2"
 slug: "/vi/docs/stdlib/net/weft/backpressure"
 ---
 
@@ -21,6 +21,28 @@ Weft áp đặt áp lực ngược định kiểu, tường minh xuyên suốt b
 | 3. Điều khiển luồng tầng vận chuyển | `core.net.{tcp, http2, quic}` | Cửa sổ nhận TCP, `WINDOW_UPDATE` của HTTP/2, tín dụng luồng/kết nối QUIC |
 
 Mọi tầng trong `core.net.weft.backpressure` và `core.net.weft.adaptive` đều cài đặt `Layer<H>` cho `H: Handler` (với `H.Error: From<WeftError>`). Các lời từ chối nổi lên dưới dạng `WeftError.Overloaded`, mang `WeftErrorCategory.ErrTransient` và kết xuất thành HTTP `503 Service Unavailable`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm thử trực tiếp trong bộ nhớ các cơ chế kiểm soát tiếp nhận của `RateLimitLayer`, `LoadShedLayer` và `AdaptiveConcurrencyLayer` (Vegas):
+
+```verum
+mount core.net.weft.backpressure.{LoadShedLayer, RateLimitLayer};
+mount core.net.weft.adaptive.{AdaptiveConcurrencyLayer};
+
+fn main() {
+    let limiter = RateLimitLayer.new(100, 2);
+    assert(limiter.try_consume());
+    assert(limiter.try_consume());
+    assert(!limiter.try_consume());
+
+    let _shed = LoadShedLayer.with_retry_after(5);
+    let vegas = AdaptiveConcurrencyLayer.vegas(16, 4, 64);
+    assert_eq(vegas.current_limit(), 16);
+    assert_eq(vegas.current_inflight(), 0);
+    print(f"weft backpressure ok: limit={vegas.current_limit()}, inflight={vegas.current_inflight()}\n");
+}
+```
 
 ## `ConcurrencyLimitLayer` {#concurrencylimitlayer}
 

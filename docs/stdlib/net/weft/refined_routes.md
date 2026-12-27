@@ -10,6 +10,27 @@ status_detail: "PathRefinement<T>, rule factories, and refined_path_int/refined_
 
 `core.net.weft.refined_routes` validates captured URL path segments from `WeftRequest` against typed predicates before domain code runs. All public items are re-exported from the `core.net.weft` umbrella.
 
+## Quick start {#quick-start}
+
+Construct reusable integer, allow-list, slug, and custom predicate path rules with `PathRefinement<T>`:
+
+```verum
+mount core.net.weft.refined_routes.{PathRefinement, int_between, slug, text_one_of};
+
+fn is_even_positive(n: Int) -> Bool {
+    n > 0 && (n % 2 == 0)
+}
+
+fn main() {
+    let version_rule = int_between("version", 1, 5);
+    let env_rule = text_one_of("env", ["dev", "staging", "prod"]);
+    let slug_rule = slug("post");
+    let bucket_rule = PathRefinement.new("bucket", "positive even integer", is_even_positive);
+    let _ = (version_rule, env_rule, slug_rule, bucket_rule);
+    print("weft refined_routes rules ok\n");
+}
+```
+
 ## Built-in rule factories
 
 | Factory | Signature | Accepted values |
