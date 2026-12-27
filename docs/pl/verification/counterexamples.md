@@ -4,7 +4,7 @@ title: Kontrprzykłady
 description: "Dokumentacja języka Verum: Kontrprzykłady."
 locale: "pl"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "4495b3ac34eb2716"
+canonicalSha256: "1a6ee1f7b5cc4d6c"
 slug: "/pl/docs/verification/counterexamples"
 ---
 
@@ -22,6 +22,28 @@ różnicę między szybką poprawką a porankiem spędzonym na analizowaniu
 surowych zrzutów modeli solvera.
 
 ---
+
+## Szybki start {#quick-start}
+
+Zweryfikuj całkowitą funkcję nieujemnej różnicy (`non_negative_diff`) za
+pomocą `@verify(formal)`, aby dla warunku `ensures result >= 0` nie istniał
+żaden kontrprzykład:
+
+```verum
+@verify(formal)
+fn non_negative_diff(a: Int, b: Int) -> Int
+    where ensures result >= 0
+{
+    if a >= b { a - b } else { b - a }
+}
+
+fn main() {
+    assert_eq(non_negative_diff(10, 3), 7);
+    assert_eq(non_negative_diff(3, 10), 7);
+    assert_eq(non_negative_diff(5, 5), 0);
+    print(f"counterexamples ok: diff={non_negative_diff(3, 10)}");
+}
+```
 
 ## 1. Kiedy emitowany jest kontrprzykład {#1-when-a-counterexample-is-emitted}
 

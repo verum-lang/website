@@ -4,7 +4,7 @@ title: "證明"
 description: "Verum 文件：證明。"
 locale: "zh-tw"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/zh-tw/docs/verification/proofs"
 ---
 
@@ -13,6 +13,22 @@ slug: "/zh-tw/docs/verification/proofs"
 當 SMT 無法解除一項驗證義務時——例如該理論屬於不可判定、量詞結構過於困難，或是不變量需要歸納法——你就需要撰寫**證明項（proof term）**。
 
 Verum 的證明 DSL 靈感來自 Coq 的策略（tactic）與 Lean 的項模式（term-mode）證明，並直接整合至語言本身。
+
+## 快速開始 {#quick-start}
+
+在同一個檔案中以 `proof by auto` 宣告並解除一項 `theorem`，同時搭配可執行的 `fn main()`：
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## 定理、引理與公理 {#theorem-lemma-axiom}
 

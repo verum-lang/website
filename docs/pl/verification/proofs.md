@@ -4,7 +4,7 @@ title: Dowody
 description: "Dokumentacja Verum: Dowody."
 locale: "pl"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/pl/docs/verification/proofs"
 ---
 
@@ -16,6 +16,23 @@ wymaga indukcji — należy zapisać **term dowodu**.
 
 DSL dowodzenia w Verum jest inspirowany taktykami Coqa oraz dowodami w trybie
 termów z Leana, ale jest bezpośrednio zintegrowany z językiem.
+
+## Szybki start {#quick-start}
+
+Zadeklaruj i zamknij `theorem` za pomocą `proof by auto` w tym samym pliku co
+uruchamialna funkcja `fn main()`:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## Twierdzenie, lemat, aksjomat {#theorem-lemma-axiom}
 

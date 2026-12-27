@@ -4,7 +4,7 @@ title: Semesta dan pemeriksaan level
 description: "Hierarki Type(n), semesta proposisi, kendala level, dan batas polimorfisme semesta."
 locale: "id"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/id/docs/language/universes"
 ---
 
@@ -23,6 +23,27 @@ fn identity<A>(value: A) -> A { value }
 Level semesta menjadi relevan ketika suatu API menerima tipe atau ketika sebuah bukti
 mengkuantifikasi atas tipe. Mereka membedakan suatu tipe dari semesta yang
 memuatnya; suatu semesta bukanlah penghuni dirinya sendiri.
+
+## Mulai cepat {#quick-start}
+
+Parametrisasikan rekaman tingkat-`Type` (`Identity<T>`) dan konstruktor generik
+(`wrap<T>`) atas nilai `Type 0` biasa dalam sebuah program yang dapat dijalankan:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## Hierarki {#the-hierarchy}
 

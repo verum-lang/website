@@ -4,7 +4,7 @@ title: "代數資料型別"
 description: "Verum 說明文件：代數資料型別。"
 locale: "zh-tw"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "af1665157e7c3cd4"
+canonicalSha256: "75d218b70e3c9e18"
 slug: "/zh-tw/docs/verification/adt-encoding"
 ---
 
@@ -18,6 +18,29 @@ ADT 資料型別，即可為 SMT 層提供關於該變體類（sort）居留元�
 後端能夠良好處理的理論組合中。
 
 本頁說明此編碼方式、其所支援的斷言，以及驗證器為您發出的公理。
+
+## 快速開始 {#quick-start}
+
+定義一個和型別（`Shape`）與純窮舉比對函式（`shape_weight`），其建構子與投影可簡潔地轉譯為 SMT 代數資料型別：
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
 
 ## 編碼契約 {#the-encoding-contract}
 

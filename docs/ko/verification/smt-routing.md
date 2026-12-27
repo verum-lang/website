@@ -4,7 +4,7 @@ title: "SMT 라우팅"
 description: "Verum 문서: SMT 라우팅."
 locale: "ko"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/ko/docs/verification/smt-routing"
 ---
 
@@ -15,6 +15,27 @@ Verum의 검증 계층은 각 검증 의무를 이론별로 분류하고 적합�
 :::note{title="구현 세부 사항과 언어 계약"}
 언어 자체는 **특정 검증 백엔드에 대해 어떠한 약속도 하지 않습니다**. 현재 릴리스에서는 여러 SMT 백엔드를 라우터 뒤에 함께 묶어 두었는데, 그 조합이 Verum의 검증 계층에 필요한 이론들을 포괄하기 때문입니다. 아래에서 특정 백엔드 프로필이 언급되더라도 이는 현재 구현에 대한 참고 사항으로 받아들이십시오. 실제로 하중을 지탱하는 것은 라우터의 계약입니다. 향후 개정에서는 하부 솔버를 Verum 네이티브 검증기로 완전히 대체할 수도 있으며, 이 페이지 상위의 계약은 변하지 않습니다.
 :::
+
+## 빠른 시작 {#quick-start}
+
+SMT 백엔드로 자동 라우팅되는 선형 정수 산술을 사용하여 `@verify(formal)` 아래에서
+오버플로우 안전 중간값 계산(`bounded_mid`)을 증명합니다:
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## 여러 백엔드를 사용하는 이유 {#why-more-than-one-backend}
 

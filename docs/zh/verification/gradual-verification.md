@@ -4,7 +4,7 @@ title: 渐进式验证
 description: "Verum 文档：渐进式验证。"
 locale: "zh"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "bb12a24f5e0010f3"
+canonicalSha256: "6ba85f22212d1d1f"
 slug: "/zh/docs/verification/gradual-verification"
 ---
 
@@ -17,6 +17,31 @@ slug: "/zh/docs/verification/gradual-verification"
 Verum 中的验证是**面向语义而非绑定特定后端的**。你选择自己希望证明多少内容（*意图*）；
 编译器选择所使用的技术（*实现*）。这使得自研求解器可以持续演进而不必修改用户代码，
 同时也让单一项目能够按文件粒度混合使用多种策略。
+
+## 快速开始 {#quick-start}
+
+将用于普通辅助函数的 `@verify(static)` 与需要通过 SMT 证明后置条件（`ensures result >= 0`）的 `@verify(formal)` 混合使用：
+
+```verum
+@verify(static)
+fn double_fast(n: Int) -> Int {
+    n * 2
+}
+
+@verify(formal)
+fn clamped_step(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    assert_eq(double_fast(21), 42);
+    assert_eq(clamped_step(-5), 0);
+    assert_eq(clamped_step(11), 11);
+    print(f"gradual ok: {clamped_step(11)}");
+}
+```
 
 ## 选择起始策略 {#choosing-a-starting-strategy}
 

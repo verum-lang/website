@@ -4,7 +4,7 @@ title: Kiểm chứng tiệm tiến
 description: "Tài liệu Verum: Kiểm chứng tiệm tiến."
 locale: "vi"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "bb12a24f5e0010f3"
+canonicalSha256: "6ba85f22212d1d1f"
 slug: "/vi/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,32 @@ mức độ bạn muốn được chứng minh (*ý định*); trình biên dị
 kỹ thuật thực hiện (*hiện thực hóa*). Điều này cho phép bộ giải nội bộ
 được cải thiện mà không làm thay đổi mã người dùng, đồng thời cho phép một dự án duy nhất
 pha trộn các chiến lược theo từng tệp.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kết hợp `@verify(static)` cho các hàm trợ giúp thông thường với `@verify(formal)` tại nơi
+một hàm phải chứng minh hậu điều kiện (`ensures result >= 0`) qua SMT:
+
+```verum
+@verify(static)
+fn double_fast(n: Int) -> Int {
+    n * 2
+}
+
+@verify(formal)
+fn clamped_step(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    assert_eq(double_fast(21), 42);
+    assert_eq(clamped_step(-5), 0);
+    assert_eq(clamped_step(11), 11);
+    print(f"gradual ok: {clamped_step(11)}");
+}
+```
 
 ## Chọn chiến lược khởi đầu {#choosing-a-starting-strategy}
 

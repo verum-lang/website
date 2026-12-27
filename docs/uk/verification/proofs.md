@@ -4,7 +4,7 @@ title: "Доведення"
 description: "Документація Verum: Доведення."
 locale: "uk"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/uk/docs/verification/proofs"
 ---
 
@@ -16,6 +16,23 @@ slug: "/uk/docs/verification/proofs"
 
 DSL доведень у Verum натхненний тактиками Coq і терм-режимом
 доведень Lean, але інтегрований безпосередньо в мову.
+
+## Швидкий старт {#quick-start}
+
+Оголосіть і доведіть `theorem` за допомогою `proof by auto` в одному файлі з
+виконуваною функцією `fn main()`:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## Теорема, лема, аксіома {#theorem-lemma-axiom}
 

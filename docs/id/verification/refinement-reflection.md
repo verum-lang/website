@@ -4,7 +4,7 @@ title: Refleksi Penyempurnaan
 description: "Fungsi murni menjadi definisi SMT, sehingga penyempurnaan dan teorema dapat berbicara dengan kosakata yang sudah digunakan oleh program Anda."
 locale: "id"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a4dfa314563660a3"
+canonicalSha256: "a1d0957597ec9ee6"
 slug: "/id/docs/verification/refinement-reflection"
 ---
 
@@ -17,6 +17,31 @@ kosakata penyempurnaan dengan predikat yang sudah didefinisikan oleh program.
 
 Halaman ini menjelaskan apa yang direfleksikan, menjadi apa sebuah fungsi yang
 direfleksikan, dan di mana batas refleksi berada.
+
+## Mulai cepat {#quick-start}
+
+Definisikan predikat murni yang bebas konteks (`is_even`) dan gunakan secara langsung di dalam
+pascakondisi `@verify(formal)` (`where ensures is_even(result)`):
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
 
 ## Permasalahan {#the-problem}
 

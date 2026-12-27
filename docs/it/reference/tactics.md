@@ -4,7 +4,7 @@ title: Catalogo delle tattiche
 description: "Tutte le tattiche integrate — firme, semantica e quando usare ciascuna."
 locale: "it"
 canonicalId: "reference/tactics"
-canonicalSha256: "b6cfb21008c3e11c"
+canonicalSha256: "c46d9655aec120cf"
 slug: "/it/docs/reference/tactics"
 ---
 
@@ -41,6 +41,28 @@ tactic_name  = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
              | 'rewrite' | 'unfold' | 'apply' | 'exact' | 'intro' | 'intros'
              | 'cubical' | 'category_simp' | 'category_law' | 'descent_check'
              | identifier ;
+```
+
+## Avvio rapido {#quick-start}
+
+Chiudi automaticamente identità aritmetiche usando `proof by auto`
+all'interno di dichiarazioni `theorem` insieme a una `fn main()`
+eseguibile:
+
+```verum
+theorem id_add(x: Int): x + 0 == x {
+    proof by auto
+}
+
+theorem double_eq(a: Int, b: Int): (a + b) + 0 == b + a {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(12 + 0, 12);
+    assert_eq((4 + 9) + 0, 9 + 4);
+    print("tactics ok");
+}
 ```
 
 ## Tattiche banali {#trivial-tactics}

@@ -4,7 +4,7 @@ title: 反例
 description: "Verum 文件：反例。"
 locale: "zh-tw"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "4495b3ac34eb2716"
+canonicalSha256: "1a6ee1f7b5cc4d6c"
 slug: "/zh-tw/docs/verification/counterexamples"
 ---
 
@@ -15,6 +15,26 @@ slug: "/zh-tw/docs/verification/counterexamples"
 反例在證明系統中相當於附帶已記錄輸入的測試失敗。了解反例包含哪些內容、如何萃取以及如何最小化，決定了您是能快速修正問題，還是整個早上都在費力解讀求解器的原始模型傾印。
 
 ---
+
+## 快速開始 {#quick-start}
+
+使用 `@verify(formal)` 驗證全體（total）非負差值函式（`non_negative_diff`），使 `ensures result >= 0` 不存在反例：
+
+```verum
+@verify(formal)
+fn non_negative_diff(a: Int, b: Int) -> Int
+    where ensures result >= 0
+{
+    if a >= b { a - b } else { b - a }
+}
+
+fn main() {
+    assert_eq(non_negative_diff(10, 3), 7);
+    assert_eq(non_negative_diff(3, 10), 7);
+    assert_eq(non_negative_diff(5, 5), 0);
+    print(f"counterexamples ok: diff={non_negative_diff(3, 10)}");
+}
+```
 
 ## 1. 何時發出反例 {#1-when-a-counterexample-is-emitted}
 

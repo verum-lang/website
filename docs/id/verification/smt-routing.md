@@ -4,7 +4,7 @@ title: Perutean SMT
 description: "Dokumentasi Verum: Perutean SMT."
 locale: "id"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/id/docs/verification/smt-routing"
 ---
 
@@ -26,6 +26,27 @@ menjadi penopang utama. Revisi di masa mendatang dapat mengganti
 solver yang mendasarinya sepenuhnya dengan pemverifikasi asli Verum;
 kontrak di atas halaman ini tidak berubah.
 :::
+
+## Mulai cepat {#quick-start}
+
+Buktikan perhitungan titik tengah yang aman dari luapan (`bounded_mid`) di bawah `@verify(formal)`
+menggunakan aritmetika bilangan bulat linear yang dirutekan secara otomatis ke backend SMT:
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## Mengapa lebih dari satu backend {#why-more-than-one-backend}
 

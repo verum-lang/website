@@ -4,7 +4,7 @@ title: Kademeli Doğrulama
 description: "Verum dokümantasyonu: Kademeli Doğrulama."
 locale: "tr"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "bb12a24f5e0010f3"
+canonicalSha256: "6ba85f22212d1d1f"
 slug: "/tr/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,33 @@ kanıtlanmasını istediğinizi (yani *amacı*) siz seçersiniz; tekniği (yani
 *uygulamayı*) derleyici seçer. Bu sayede yerleşik çözücü kullanıcı kodunu
 değiştirmeden gelişebilir ve tek bir proje dosya dosya stratejileri
 harmanlayabilir.
+
+## Hızlı başlangıç {#quick-start}
+
+Sıradan yardımcılar için `@verify(static)` ile bir işlevin SMT aracılığıyla
+bir son koşulu (`ensures result >= 0`) kanıtlaması gereken yerlerde
+`@verify(formal)` özniteliğini bir arada kullanın:
+
+```verum
+@verify(static)
+fn double_fast(n: Int) -> Int {
+    n * 2
+}
+
+@verify(formal)
+fn clamped_step(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    assert_eq(double_fast(21), 42);
+    assert_eq(clamped_step(-5), 0);
+    assert_eq(clamped_step(11), 11);
+    print(f"gradual ok: {clamped_step(11)}");
+}
+```
 
 ## Başlangıç stratejisi seçimi {#choosing-a-starting-strategy}
 

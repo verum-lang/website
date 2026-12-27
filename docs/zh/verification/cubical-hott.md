@@ -4,7 +4,7 @@ title: 立方类型论与 HoTT
 description: "Verum 文档：立方类型论与 HoTT。"
 locale: "zh"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/zh/docs/verification/cubical-hott"
 ---
 
@@ -34,6 +34,24 @@ public fn probe_scalar_point() -> Int {
 函数 `core.math.hott.happly<A: Copy, B>(f, g, p, x)` 接收两条函数之间的路径并在类型为 `A` 的点 `x` 处对其进行应用。对路径求值可能会反复使用该点。`Copy` 约束防止独占引用通过结果被复制。
 
 `core.math.cubical.Square<A>` 的参数以四个角点 `a00, a01, a10, a11` 起始。顶边从 `a00` 到 `a01`，底边从 `a10` 到 `a11`，左边从 `a00` 到 `a10`，右边从 `a01` 到 `a11`。源码检查器在此边界上会接受反向边。
+
+## 快速开始 {#quick-start}
+
+使用来自 `core.math.hott` 的自反路径构造器（`refl(x)`）构造见证 `HottPath<T>(x, x)` 的路径：
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## 为何采用立方类型论 {#why-cubical}
 

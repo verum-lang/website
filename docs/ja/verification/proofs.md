@@ -4,7 +4,7 @@ title: 証明
 description: "Verum ドキュメント: 証明。"
 locale: "ja"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/ja/docs/verification/proofs"
 ---
 
@@ -13,6 +13,22 @@ slug: "/ja/docs/verification/proofs"
 理論が決定不能である、量化子構造が難しい、あるいは不変条件に帰納法が必要であるといった理由で SMT が証明義務を解消できない場合、**証明項（proof term）** を記述します。
 
 Verum の証明 DSL は Coq のタクティクと Lean の項モード証明に着想を得ていますが、言語に直接統合されています。
+
+## クイックスタート {#quick-start}
+
+実行可能な `fn main()` と同じファイル内で、`theorem` を宣言して `proof by auto` で証明します。
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## 定理・補題・公理 {#theorem-lemma-axiom}
 

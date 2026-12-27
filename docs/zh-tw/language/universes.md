@@ -4,7 +4,7 @@ title: 宇宙與層級檢查
 description: "Type(n) 階層架構、命題宇宙、層級約束與宇宙多型的邊界。"
 locale: "zh-tw"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/zh-tw/docs/language/universes"
 ---
 
@@ -19,6 +19,26 @@ fn identity<A>(value: A) -> A { value }
 ```
 
 當 API 接受型別作為參數，或當證明對型別進行量化時，宇宙層級（universe level）就會派上用場。它能區分型別與容納該型別的宇宙；一個宇宙本身不會是自己的居民（inhabitant）。
+
+## 快速開始 {#quick-start}
+
+在可執行的程式中，以一般 `Type 0` 值將 `Type` 層級的記錄型別（`Identity<T>`）與泛型建構函式（`wrap<T>`）參數化：
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## 階層架構 {#the-hierarchy}
 

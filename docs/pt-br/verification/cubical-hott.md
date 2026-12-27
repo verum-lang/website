@@ -4,7 +4,7 @@ title: Cubical e HoTT
 description: "Documentação do Verum: Cubical e HoTT."
 locale: "pt-br"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/pt-br/docs/verification/cubical-hott"
 ---
 
@@ -51,6 +51,25 @@ Os argumentos de `core.math.cubical.Square<A>` começam com os quatro cantos
 `a00, a01, a10, a11`. A aresta superior vai de `a00` a `a01`, a inferior
 de `a10` a `a11`, a esquerda de `a00` a `a10` e a direita de
 `a01` a `a11`. O verificador de código-fonte aceita uma aresta revertida nessa fronteira.
+
+## Início rápido {#quick-start}
+
+Construa um caminho de reflexividade (`refl(x)`) que testemunha `HottPath<T>(x, x)` de
+`core.math.hott`:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## Por que cubical {#why-cubical}
 

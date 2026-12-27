@@ -4,7 +4,7 @@ title: Vérification graduelle
 description: "Documentation Verum : Vérification graduelle."
 locale: "fr"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "bb12a24f5e0010f3"
+canonicalSha256: "6ba85f22212d1d1f"
 slug: "/fr/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,33 @@ ce que vous voulez démontrer (l’*intention*) ; le compilateur choisit la
 technique (l’*implémentation*). Cela permet au solveur interne de
 progresser sans modifier le code utilisateur, et cela permet à un même projet de combiner
 des stratégies fichier par fichier.
+
+## Démarrage rapide {#quick-start}
+
+Combinez `@verify(static)` pour les fonctions auxiliaires ordinaires et
+`@verify(formal)` lorsqu’une fonction doit prouver une postcondition
+(`ensures result >= 0`) via SMT :
+
+```verum
+@verify(static)
+fn double_fast(n: Int) -> Int {
+    n * 2
+}
+
+@verify(formal)
+fn clamped_step(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    assert_eq(double_fast(21), 42);
+    assert_eq(clamped_step(-5), 0);
+    assert_eq(clamped_step(11), 11);
+    print(f"gradual ok: {clamped_step(11)}");
+}
+```
 
 ## Choisir une stratégie de départ {#choosing-a-starting-strategy}
 

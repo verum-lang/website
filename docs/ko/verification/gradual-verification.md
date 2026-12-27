@@ -4,7 +4,7 @@ title: 점진적 검증
 description: "Verum 문서: 점진적 검증."
 locale: "ko"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "bb12a24f5e0010f3"
+canonicalSha256: "6ba85f22212d1d1f"
 slug: "/ko/docs/verification/gradual-verification"
 ---
 
@@ -18,6 +18,32 @@ Verum의 검증은 **특정 백엔드에 종속되지 않고 의미론적(semant
 사용자가 얼마나 증명하기를 원하는지(*의도*)를 선택하면, 컴파일러가 그 기법
 (*구현*)을 선택합니다. 덕분에 사용자 코드를 바꾸지 않고도 내장 솔버를
 개선할 수 있으며, 단일 프로젝트 내에서 파일별로 전략을 혼합할 수 있습니다.
+
+## 빠른 시작 {#quick-start}
+
+일반 헬퍼에는 `@verify(static)`을 사용하고, 함수가 SMT를 통해 사후 조건(`ensures result >= 0`)을
+증명해야 하는 곳에는 `@verify(formal)`을 함께 사용합니다:
+
+```verum
+@verify(static)
+fn double_fast(n: Int) -> Int {
+    n * 2
+}
+
+@verify(formal)
+fn clamped_step(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    assert_eq(double_fast(21), 42);
+    assert_eq(clamped_step(-5), 0);
+    assert_eq(clamped_step(11), 11);
+    print(f"gradual ok: {clamped_step(11)}");
+}
+```
 
 ## 시작 전략 선택하기 {#choosing-a-starting-strategy}
 

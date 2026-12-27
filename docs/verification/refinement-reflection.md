@@ -14,6 +14,31 @@ the refinement vocabulary with the predicates a program already defines.
 This page explains what gets reflected, what a reflected function turns
 into, and where the reflection boundary sits.
 
+## Quick Start {#quick-start}
+
+Define a pure, context-free predicate (`is_even`) and use it directly inside a
+`@verify(formal)` postcondition (`where ensures is_even(result)`):
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
+
 ## The problem
 
 The refinement language is decidable on purpose: arithmetic, booleans,

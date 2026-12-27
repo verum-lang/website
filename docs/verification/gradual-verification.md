@@ -17,6 +17,32 @@ technique (the *implementation*). This lets the in-house solver
 improve without changing user code, and it lets a single project mix
 strategies file by file.
 
+## Quick Start {#quick-start}
+
+Mix `@verify(static)` for ordinary helpers with `@verify(formal)` where a
+function must prove a postcondition (`ensures result >= 0`) via SMT:
+
+```verum
+@verify(static)
+fn double_fast(n: Int) -> Int {
+    n * 2
+}
+
+@verify(formal)
+fn clamped_step(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    assert_eq(double_fast(21), 42);
+    assert_eq(clamped_step(-5), 0);
+    assert_eq(clamped_step(11), 11);
+    print(f"gradual ok: {clamped_step(11)}");
+}
+```
+
 ## Choosing a starting strategy {#choosing-a-starting-strategy}
 
 Most projects climb four rungs of the ladder as code matures:

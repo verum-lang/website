@@ -4,7 +4,7 @@ title: Weryfikacja stopniowalna
 description: "Dokumentacja Verum: Weryfikacja stopniowalna."
 locale: "pl"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "bb12a24f5e0010f3"
+canonicalSha256: "6ba85f22212d1d1f"
 slug: "/pl/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,33 @@ Wybierasz, jak wiele ma zostać udowodnione (*intencja*); kompilator
 wybiera technikę (*implementacja*). Pozwala to ulepszać wewnętrzny
 solver bez zmiany kodu użytkownika oraz łączyć różne strategie w ramach
 jednego projektu, plik po pliku.
+
+## Szybki start {#quick-start}
+
+Łącz `@verify(static)` dla zwykłych funkcji pomocniczych z `@verify(formal)`
+tam, gdzie funkcja musi dowieść warunku końcowego (`ensures result >= 0`) za
+pomocą SMT:
+
+```verum
+@verify(static)
+fn double_fast(n: Int) -> Int {
+    n * 2
+}
+
+@verify(formal)
+fn clamped_step(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    assert_eq(double_fast(21), 42);
+    assert_eq(clamped_step(-5), 0);
+    assert_eq(clamped_step(11), 11);
+    print(f"gradual ok: {clamped_step(11)}");
+}
+```
 
 ## Wybór strategii startowej {#choosing-a-starting-strategy}
 

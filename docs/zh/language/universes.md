@@ -4,7 +4,7 @@ title: 宇宙与层级检查
 description: "Type(n) 层级结构、命题宇宙、层级约束以及宇宙多态的边界。"
 locale: "zh"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/zh/docs/language/universes"
 ---
 
@@ -22,6 +22,26 @@ fn identity<A>(value: A) -> A { value }
 
 当 API 接受类型作为参数，或证明需要对类型进行量化时，宇宙层级就会派上用场。
 它们将类型与包含它的宇宙区分开来；宇宙本身不是其自身的成员。
+
+## 快速开始 {#quick-start}
+
+在可运行程序中针对普通 `Type 0` 值参数化 `Type` 层级记录（`Identity<T>`）和泛型构造器（`wrap<T>`）：
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## 层级体系 {#the-hierarchy}
 

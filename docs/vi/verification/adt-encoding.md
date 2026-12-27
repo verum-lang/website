@@ -4,7 +4,7 @@ title: "Kiểu dữ liệu đại số"
 description: "Tài liệu Verum: Kiểu dữ liệu đại số."
 locale: "vi"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "af1665157e7c3cd4"
+canonicalSha256: "75d218b70e3c9e18"
 slug: "/vi/docs/verification/adt-encoding"
 ---
 
@@ -22,6 +22,30 @@ mà các backend xử lý tốt.
 
 Trang này mô tả phép mã hóa, các mệnh đề mà nó hỗ trợ, và các tiên đề mà
 trình kiểm chứng phát ra thay cho bạn.
+
+## Bắt đầu nhanh {#quick-start}
+
+Định nghĩa một kiểu tổng (`Shape`) và một hàm khớp mẫu đầy đủ thuần túy (`shape_weight`)
+có các hàm tạo và phép chiếu dịch gọn sang kiểu dữ liệu đại số SMT:
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
 
 ## Hợp đồng mã hóa {#the-encoding-contract}
 

@@ -4,7 +4,7 @@ title: Каталог тактик
 description: Усі вбудовані тактики — сигнатури, семантика та коли яку застосовувати.
 locale: "uk"
 canonicalId: "reference/tactics"
-canonicalSha256: "b6cfb21008c3e11c"
+canonicalSha256: "c46d9655aec120cf"
 slug: "/uk/docs/reference/tactics"
 ---
 
@@ -41,6 +41,27 @@ tactic_name  = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
              | 'rewrite' | 'unfold' | 'apply' | 'exact' | 'intro' | 'intros'
              | 'cubical' | 'category_simp' | 'category_law' | 'descent_check'
              | identifier ;
+```
+
+## Швидкий старт {#quick-start}
+
+Автоматично доводьте арифметичні тотожності за допомогою `proof by auto`
+всередині оголошень `theorem` поряд із виконуваною функцією `fn main()`:
+
+```verum
+theorem id_add(x: Int): x + 0 == x {
+    proof by auto
+}
+
+theorem double_eq(a: Int, b: Int): (a + b) + 0 == b + a {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(12 + 0, 12);
+    assert_eq((4 + 9) + 0, 9 + 4);
+    print("tactics ok");
+}
 ```
 
 ## Тривіальні тактики {#trivial-tactics}

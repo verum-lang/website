@@ -18,6 +18,30 @@ the backends handle well.
 This page describes the encoding, the claims it supports, and the
 axioms the verifier emits on your behalf.
 
+## Quick Start {#quick-start}
+
+Define a sum type (`Shape`) and a pure exhaustive matcher (`shape_weight`) whose
+constructors and projections translate cleanly into SMT algebraic datatypes:
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
+
 ## The encoding contract
 
 For every module-scope variant declaration

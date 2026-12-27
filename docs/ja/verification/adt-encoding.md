@@ -4,7 +4,7 @@ title: "代数的データ型"
 description: "Verum ドキュメント: 代数的データ型。"
 locale: "ja"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "af1665157e7c3cd4"
+canonicalSha256: "75d218b70e3c9e18"
 slug: "/ja/docs/verification/adt-encoding"
 ---
 
@@ -13,6 +13,29 @@ slug: "/ja/docs/verification/adt-encoding"
 Verum の検証レイヤーは、宣言されたバリアント型（`type T is A | B | C;`）を **ペアワイズ非交性（pairwise disjointness）** と **網羅性（exhaustiveness）** という 2 つの相補的な SMT 公理族でエンコードします。これらを組み合わせることで、ソルバーコンテキストに専用の ADT データ型を導入することなく、バリアントソートの要素に関する完全な情報を SMT レイヤーに提供します。このエンコーディングは完全に未解釈整数定数上で行われるため、すべての SMT クエリがバックエンドで適切に処理できる理論の組み合わせに収まります。
 
 このページでは、そのエンコーディング、サポートされる主張、および検証器がユーザーに代わって出力する公理について説明します。
+
+## クイックスタート {#quick-start}
+
+コンストラクタと射影が SMT 代数的データ型へ素直に変換される直和型（`Shape`）と、純粋で網羅的なマッチャー（`shape_weight`）を定義します。
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
 
 ## エンコーディング規約 {#the-encoding-contract}
 

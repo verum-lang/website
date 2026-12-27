@@ -4,7 +4,7 @@ title: "반례"
 description: "Verum 문서: 반례."
 locale: "ko"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "4495b3ac34eb2716"
+canonicalSha256: "1a6ee1f7b5cc4d6c"
 slug: "/ko/docs/verification/counterexamples"
 ---
 
@@ -21,6 +21,27 @@ slug: "/ko/docs/verification/counterexamples"
 해결할 수 있습니다.
 
 ---
+
+## 빠른 시작 {#quick-start}
+
+`@verify(formal)`로 음이 아닌 차이 함수(`non_negative_diff`)를 검증하여
+`ensures result >= 0`에 대한 반례가 존재하지 않음을 보입니다:
+
+```verum
+@verify(formal)
+fn non_negative_diff(a: Int, b: Int) -> Int
+    where ensures result >= 0
+{
+    if a >= b { a - b } else { b - a }
+}
+
+fn main() {
+    assert_eq(non_negative_diff(10, 3), 7);
+    assert_eq(non_negative_diff(3, 10), 7);
+    assert_eq(non_negative_diff(5, 5), 0);
+    print(f"counterexamples ok: diff={non_negative_diff(3, 10)}");
+}
+```
 
 ## 1. 반례가 출력되는 시점 {#1-when-a-counterexample-is-emitted}
 

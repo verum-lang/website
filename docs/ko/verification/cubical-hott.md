@@ -4,7 +4,7 @@ title: "큐비컬과 HoTT"
 description: "Verum 문서: 큐비컬과 HoTT."
 locale: "ko"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/ko/docs/verification/cubical-hott"
 ---
 
@@ -51,6 +51,24 @@ public fn probe_scalar_point() -> Int {
 시작합니다. 위쪽 변은 `a00`에서 `a01`로, 아래쪽 변은 `a10`에서 `a11`로,
 왼쪽 변은 `a00`에서 `a10`으로, 오른쪽 변은 `a01`에서 `a11`로 향합니다.
 소스 검사기는 이 경계에서 뒤집힌 변을 허용합니다.
+
+## 빠른 시작 {#quick-start}
+
+`core.math.hott`에서 `HottPath<T>(x, x)`를 증명(witness)하는 반사 경로(`refl(x)`)를 구성합니다:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## 왜 큐비컬인가 {#why-cubical}
 

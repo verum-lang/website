@@ -4,7 +4,7 @@ title: SMT 路由
 description: "Verum 文档：SMT 路由。"
 locale: "zh"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/zh/docs/verification/smt-routing"
 ---
 
@@ -15,6 +15,26 @@ Verum 的验证层通过**能力路由器（capability router）**分发每一�
 :::note{title="实现细节与语言契约"}
 语言本身**不对任何特定验证后端做出承诺**。当前发行版在路由器背后捆绑了多个 SMT 后端，因为这一组合覆盖了 Verum 验证层所需的各种理论。下文提及任何具体后端配置文件时，请仅将其视为对当前实现的说明——真正具有支撑作用的是路由器的契约。未来版本可能会用 Verum 原生验证器完全替换底层求解器；但本页之上的语言契约不会改变。
 :::
+
+## 快速开始 {#quick-start}
+
+在 `@verify(formal)` 下使用自动路由到 SMT 后端的线性整数算术证明一个防溢出的中点计算（`bounded_mid`）：
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## 为什么需要多个后端 {#why-more-than-one-backend}
 

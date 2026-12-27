@@ -4,7 +4,7 @@ title: Доказательства
 description: "Документация Verum: Доказательства."
 locale: "ru"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/ru/docs/verification/proofs"
 ---
 
@@ -13,6 +13,23 @@ slug: "/ru/docs/verification/proofs"
 Когда SMT не может закрыть обязательство — потому что теория неразрешима, структура кванторов сложна или инвариант требует индукции — вы пишете **терм доказательства**.
 
 DSL доказательств Verum вдохновлён тактиками Coq и доказательствами в режиме термов Lean, но встроен непосредственно в язык.
+
+## Быстрый старт {#quick-start}
+
+Объявите и докажите `theorem` с помощью `proof by auto` в одном файле с
+исполняемой функцией `fn main()`:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## Теорема, лемма, аксиома {#theorem-lemma-axiom}
 

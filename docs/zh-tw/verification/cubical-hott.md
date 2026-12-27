@@ -4,7 +4,7 @@ title: 立方型別論與 HoTT
 description: "Verum 文件：立方型別論與 HoTT。"
 locale: "zh-tw"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/zh-tw/docs/verification/cubical-hott"
 ---
 
@@ -34,6 +34,24 @@ public fn probe_scalar_point() -> Int {
 函式 `core.math.hott.happly<A: Copy, B>(f, g, p, x)` 接收兩個函式之間的路徑，並將其套用於型別為 `A` 的點 `x`。求值該路徑可能會重複使用該點。`Copy` 約束可防止獨佔參考透過結果遭到複製。
 
 `core.math.cubical.Square<A>` 的引數以四個頂點 `a00, a01, a10, a11` 開頭。頂邊從 `a00` 到 `a01`，底邊從 `a10` 到 `a11`，左邊從 `a00` 到 `a10`，右邊從 `a01` 到 `a11`。原始碼檢查器在此邊界上可接受反轉的邊。
+
+## 快速開始 {#quick-start}
+
+使用 `core.math.hott` 中的反身路徑（`refl(x)`）構造見證 `HottPath<T>(x, x)` 的路徑：
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## 為何採用立方型別論 {#why-cubical}
 

@@ -4,7 +4,7 @@ title: Постепенная верификация
 description: "Документация Verum: Постепенная верификация."
 locale: "ru"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "bb12a24f5e0010f3"
+canonicalSha256: "6ba85f22212d1d1f"
 slug: "/ru/docs/verification/gradual-verification"
 ---
 
@@ -20,6 +20,33 @@ slug: "/ru/docs/verification/gradual-verification"
 компилятор выбирает технику (*реализацию*). Это позволяет совершенствовать
 встроенный солвер без изменения пользовательского кода и позволяет одному
 проекту комбинировать стратегии файл за файлом.
+
+## Быстрый старт {#quick-start}
+
+Сочетайте `@verify(static)` для обычных вспомогательных функций с
+`@verify(formal)` там, где функция должна доказывать постусловие
+(`ensures result >= 0`) средствами SMT:
+
+```verum
+@verify(static)
+fn double_fast(n: Int) -> Int {
+    n * 2
+}
+
+@verify(formal)
+fn clamped_step(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    assert_eq(double_fast(21), 42);
+    assert_eq(clamped_step(-5), 0);
+    assert_eq(clamped_step(11), 11);
+    print(f"gradual ok: {clamped_step(11)}");
+}
+```
 
 ## Выбор начальной стратегии {#choosing-a-starting-strategy}
 

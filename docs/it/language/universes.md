@@ -4,7 +4,7 @@ title: Universi e controllo dei livelli
 description: "La gerarchia Type(n), gli universi delle proposizioni, i vincoli di livello e i confini del polimorfismo di universo."
 locale: "it"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/it/docs/language/universes"
 ---
 
@@ -23,6 +23,27 @@ fn identity<A>(value: A) -> A { value }
 I livelli di universo diventano rilevanti quando un'API accetta tipi oppure
 quando una prova quantifica sui tipi. Essi distinguono un tipo dall'universo
 che lo contiene; un universo non è abitante di se stesso.
+
+## Avvio rapido {#quick-start}
+
+Parametrizza un record a livello `Type` (`Identity<T>`) e un costruttore
+generico (`wrap<T>`) su comuni valori `Type 0` in un programma eseguibile:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## La gerarchia {#the-hierarchy}
 

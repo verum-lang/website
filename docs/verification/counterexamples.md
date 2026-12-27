@@ -18,6 +18,27 @@ a quick fix and a morning spent squinting at raw solver model dumps.
 
 ---
 
+## Quick Start {#quick-start}
+
+Verify a total non-negative difference function (`non_negative_diff`) with
+`@verify(formal)` so no counterexample exists for `ensures result >= 0`:
+
+```verum
+@verify(formal)
+fn non_negative_diff(a: Int, b: Int) -> Int
+    where ensures result >= 0
+{
+    if a >= b { a - b } else { b - a }
+}
+
+fn main() {
+    assert_eq(non_negative_diff(10, 3), 7);
+    assert_eq(non_negative_diff(3, 10), 7);
+    assert_eq(non_negative_diff(5, 5), 0);
+    print(f"counterexamples ok: diff={non_negative_diff(3, 10)}");
+}
+```
+
 ## 1. When a counterexample is emitted
 
 | Strategy | On failure emits a solver counterexample? |

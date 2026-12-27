@@ -13,6 +13,23 @@ requires induction — you write a **proof term**.
 Verum's proof DSL is inspired by Coq's tactics and Lean's term-mode
 proofs, but integrated directly into the language.
 
+## Quick Start {#quick-start}
+
+Declare and discharge a `theorem` with `proof by auto` in the same file as a
+runnable `fn main()`:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
+
 ## Theorem, lemma, axiom
 
 ```verum

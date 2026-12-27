@@ -4,7 +4,7 @@ title: Kubikal & HoTT
 description: "Dokumentasi Verum: Kubikal & HoTT."
 locale: "id"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/id/docs/verification/cubical-hott"
 ---
 
@@ -51,6 +51,25 @@ Argumen `core.math.cubical.Square<A>` dimulai dengan keempat sudut
 `a00, a01, a10, a11`. Tepi atas bergerak dari `a00` ke `a01`, bawah dari
 `a10` ke `a11`, kiri dari `a00` ke `a10`, dan kanan dari `a01` ke `a11`.
 Pemeriksa sumber menerima tepi terbalik pada batas ini.
+
+## Mulai cepat {#quick-start}
+
+Konstruksikan jalur refleksivitas (`refl(x)`) yang menyaksikan `HottPath<T>(x, x)` dari
+`core.math.hott`:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## Mengapa kubikal {#why-cubical}
 

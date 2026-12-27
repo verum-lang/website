@@ -4,7 +4,7 @@ title: "Preuves"
 description: "Documentation Verum : Preuves."
 locale: "fr"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/fr/docs/verification/proofs"
 ---
 
@@ -16,6 +16,23 @@ exige une induction — vous écrivez un **terme de preuve**.
 
 Le DSL de preuve de Verum s’inspire des tactiques de Coq et des preuves en mode
 terme de Lean, mais il est intégré directement dans le langage.
+
+## Démarrage rapide {#quick-start}
+
+Déclarez et déchargez un `theorem` avec `proof by auto` dans le même
+fichier qu’une fonction `fn main()` exécutable :
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## Théorème, lemme, axiome {#theorem-lemma-axiom}
 

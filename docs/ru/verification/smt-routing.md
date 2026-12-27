@@ -4,7 +4,7 @@ title: Маршрутизация SMT
 description: "Документация Verum: Маршрутизация SMT."
 locale: "ru"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/ru/docs/verification/smt-routing"
 ---
 
@@ -25,6 +25,28 @@ slug: "/ru/docs/verification/smt-routing"
 Будущая ревизия может полностью заменить базовые решатели на нативный
 верификатор Verum; контракт уровнем выше этой страницы не изменится.
 :::
+
+## Быстрый старт {#quick-start}
+
+Докажите защищённое от переполнения вычисление середины отрезка
+(`bounded_mid`) в режиме `@verify(formal)` с использованием линейной
+целочисленной арифметики, автоматически направляемой в бэкенд SMT:
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## Зачем нужно более одного бэкенда {#why-more-than-one-backend}
 

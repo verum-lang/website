@@ -4,7 +4,7 @@ title: 전술 카탈로그
 description: 모든 내장 전술 — 시그니처, 의미론, 상황별 선택 기준.
 locale: "ko"
 canonicalId: "reference/tactics"
-canonicalSha256: "b6cfb21008c3e11c"
+canonicalSha256: "c46d9655aec120cf"
 slug: "/ko/docs/reference/tactics"
 ---
 
@@ -37,6 +37,26 @@ tactic_name  = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
              | 'rewrite' | 'unfold' | 'apply' | 'exact' | 'intro' | 'intros'
              | 'cubical' | 'category_simp' | 'category_law' | 'descent_check'
              | identifier ;
+```
+
+## 빠른 시작 {#quick-start}
+
+실행 가능한 `fn main()`과 함께 `theorem` 선언 내부에서 `proof by auto`를 사용하여 산술 항등식을 자동으로 증명합니다:
+
+```verum
+theorem id_add(x: Int): x + 0 == x {
+    proof by auto
+}
+
+theorem double_eq(a: Int, b: Int): (a + b) + 0 == b + a {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(12 + 0, 12);
+    assert_eq((4 + 9) + 0, 9 + 4);
+    print("tactics ok");
+}
 ```
 
 ## 자명한 전술 {#trivial-tactics}

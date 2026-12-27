@@ -4,7 +4,7 @@ title: "Uniwersa i sprawdzanie poziomów"
 description: "Hierarchia Type(n), uniwersa zdań, ograniczenia poziomów oraz granice polimorfizmu uniwersów."
 locale: "pl"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/pl/docs/language/universes"
 ---
 
@@ -24,6 +24,27 @@ fn identity<A>(value: A) -> A { value }
 Poziomy uniwersów stają się istotne, gdy API przyjmuje typy lub gdy
 dowód kwantyfikuje po typach. Pozwalają one odróżnić typ od zawierającego
 go uniwersum; uniwersum nie jest swoim własnym elementem.
+
+## Szybki start {#quick-start}
+
+Parametryzuj rekord na poziomie `Type` (`Identity<T>`) oraz konstruktor
+generyczny (`wrap<T>`) zwykłymi wartościami `Type 0` w uruchamialnym programie:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## Hierarchia {#the-hierarchy}
 

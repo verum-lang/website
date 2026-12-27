@@ -4,7 +4,7 @@ title: Lý thuyết kiểu lập phương & HoTT
 description: "Tài liệu Verum: Lý thuyết kiểu lập phương & HoTT."
 locale: "vi"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/vi/docs/verification/cubical-hott"
 ---
 
@@ -57,6 +57,25 @@ Các đối số của `core.math.cubical.Square<A>` bắt đầu bằng bốn g
 `a10` đến `a11`, cạnh trái đi từ `a00` đến `a10`, và cạnh phải đi từ
 `a01` đến `a11`. Trình kiểm tra mã nguồn chấp nhận một cạnh bị đảo
 ngược tại ranh giới này.
+
+## Bắt đầu nhanh {#quick-start}
+
+Xây dựng một đường dẫn phản xạ (`refl(x)`) làm chứng cho `HottPath<T>(x, x)` từ
+`core.math.hott`:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## Tại sao dùng lập phương {#why-cubical}
 

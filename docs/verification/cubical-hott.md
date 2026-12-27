@@ -48,6 +48,25 @@ The arguments of `core.math.cubical.Square<A>` start with the four corners
 from `a10` to `a11`, the left from `a00` to `a10`, and the right from
 `a01` to `a11`. The source checker accepts a reversed edge at this boundary.
 
+## Quick Start {#quick-start}
+
+Construct a reflexivity path (`refl(x)`) witnessing `HottPath<T>(x, x)` from
+`core.math.hott`:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
+
 ## Why cubical
 
 Traditional equality is either:

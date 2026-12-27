@@ -4,7 +4,7 @@ title: "Instradamento SMT"
 description: "Documentazione Verum: Instradamento SMT."
 locale: "it"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/it/docs/verification/smt-routing"
 ---
 
@@ -26,6 +26,28 @@ router. Una revisione futura potrà sostituire interamente i solver
 sottostanti con un verificatore nativo di Verum; il contratto al di sopra
 di questa pagina non cambia.
 :::
+
+## Avvio rapido {#quick-start}
+
+Dimostra un calcolo del punto medio sicuro rispetto all'overflow
+(`bounded_mid`) sotto `@verify(formal)` usando l'aritmetica intera
+lineare instradata automaticamente al backend SMT:
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## Perché più di un backend {#why-more-than-one-backend}
 

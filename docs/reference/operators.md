@@ -9,6 +9,32 @@ description: Complete operator table — precedence, associativity, overload pro
 Every operator in Verum, by category, with precedence, associativity,
 and the protocol you overload to change its behaviour.
 
+## Quick Start {#quick-start}
+
+Exercise arithmetic precedence, bitwise masks, null-coalescing (`??`), and
+inclusive ranges (`..=`) in one runnable example:
+
+```verum
+fn main() {
+    // Arithmetic, bitwise, range, pipe, and null-coalescing operators
+    let sum = (3 + 4) * 6;
+    assert_eq(sum, 42);
+    assert_eq((0x0F & 0x33) | 0x40, 0x43);
+
+    let fallback = Maybe.None ?? 99;
+    let present = Maybe.Some(7) ?? 99;
+    assert_eq(fallback, 99);
+    assert_eq(present, 7);
+
+    let mut total = 0;
+    for i in 1..=5 {
+        total += i;
+    }
+    assert_eq(total, 15);
+    print(f"operators ok: sum={sum}, total={total}");
+}
+```
+
 ## Precedence table
 
 From **tightest** (evaluated first) to **loosest**.

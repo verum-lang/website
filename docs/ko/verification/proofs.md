@@ -4,7 +4,7 @@ title: "증명"
 description: "Verum 문서: 증명."
 locale: "ko"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/ko/docs/verification/proofs"
 ---
 
@@ -13,6 +13,22 @@ slug: "/ko/docs/verification/proofs"
 이론이 결정 불가능하거나, 한정자 구조가 복잡하거나, 불변식이 귀납법을 필요로 하여 SMT가 검증 의무를 해소할 수 없을 때는 **증명 항(proof term)**을 직접 작성합니다.
 
 Verum의 증명 DSL은 Coq의 전술(tactic)과 Lean의 항 모드(term-mode) 증명에서 영감을 받았지만, 언어 자체에 직접 통합되어 있습니다.
+
+## 빠른 시작 {#quick-start}
+
+실행 가능한 `fn main()`과 같은 파일에서 `proof by auto`로 `theorem`을 선언하고 증명합니다:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## 정리, 보조정리, 공리 {#theorem-lemma-axiom}
 

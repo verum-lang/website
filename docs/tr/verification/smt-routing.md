@@ -4,7 +4,7 @@ title: "SMT Yönlendirmesi"
 description: "Verum dokümantasyonu: SMT Yönlendirmesi."
 locale: "tr"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/tr/docs/verification/smt-routing"
 ---
 
@@ -25,6 +25,28 @@ yönlendiricinin sözleşmesidir. Gelecekteki bir sürüm altta yatan çözücü
 tamamen Verum’a özgü bir doğrulayıcıyla değiştirebilir; bu sayfanın
 üzerindeki sözleşme değişmez.
 :::
+
+## Hızlı başlangıç {#quick-start}
+
+SMT arka ucuna otomatik olarak yönlendirilen doğrusal tam sayı aritmetiğini
+kullanarak `@verify(formal)` altında taşmaya karşı güvenli bir orta nokta
+hesaplamasını (`bounded_mid`) kanıtlayın:
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## Neden birden fazla arka uç {#why-more-than-one-backend}
 

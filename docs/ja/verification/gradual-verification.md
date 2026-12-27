@@ -4,7 +4,7 @@ title: "段階的検証"
 description: "Verum ドキュメント: 段階的検証"
 locale: "ja"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "bb12a24f5e0010f3"
+canonicalSha256: "6ba85f22212d1d1f"
 slug: "/ja/docs/verification/gradual-verification"
 ---
 
@@ -13,6 +13,31 @@ slug: "/ja/docs/verification/gradual-verification"
 > 単一のプログラムが検証スペクトル全体を横断します — プロトタイプには実行時チェック、通常コードには静的解析、重要な不変条件には形式証明、カーネルにはクロス検証済みの保証付き証明を適用できます。
 
 Verum における検証は**意味論的であり、バックエンド固有ではありません**。利用者は何をどこまで証明したいか（*意図*）を選び、コンパイラがその手法（*実装*）を選びます。これにより、ユーザーコードを変更せずに内蔵ソルバを改善でき、単一のプロジェクト内でファイルごとに戦略を混在させることもできます。
+
+## クイックスタート {#quick-start}
+
+通常のヘルパー関数には `@verify(static)` を、SMT を通じて事後条件（`ensures result >= 0`）を証明する必要がある関数には `@verify(formal)` を混在させます。
+
+```verum
+@verify(static)
+fn double_fast(n: Int) -> Int {
+    n * 2
+}
+
+@verify(formal)
+fn clamped_step(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    assert_eq(double_fast(21), 42);
+    assert_eq(clamped_step(-5), 0);
+    assert_eq(clamped_step(11), 11);
+    print(f"gradual ok: {clamped_step(11)}");
+}
+```
 
 ## 初期戦略の選び方 {#choosing-a-starting-strategy}
 

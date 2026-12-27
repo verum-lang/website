@@ -4,7 +4,7 @@ title: Універсуми та перевірка рівнів
 description: Ієрархія Type(n), універсуми тверджень, обмеження рівнів та межі поліморфізму універсумів.
 locale: "uk"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/uk/docs/language/universes"
 ---
 
@@ -24,6 +24,27 @@ fn identity<A>(value: A) -> A { value }
 Рівні універсумів стають актуальними, коли API приймає типи або коли
 доведення квантифікується за типами. Вони розрізняють тип та універсум,
 який його містить; універсум не є власним мешканцем.
+
+## Швидкий старт {#quick-start}
+
+Параметризуйте запис рівня `Type` (`Identity<T>`) та узагальнений конструктор
+(`wrap<T>`) над звичайними значеннями `Type 0` у виконуваній програмі:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## Ієрархія {#the-hierarchy}
 

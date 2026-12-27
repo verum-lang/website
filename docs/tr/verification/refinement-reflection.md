@@ -4,7 +4,7 @@ title: "İyileştirme Yansıtması"
 description: "Saf işlevler SMT tanımlarına dönüşür; böylece iyileştirmeler ve teoremler programınızın zaten kullandığı söz dağarcığıyla konuşabilir."
 locale: "tr"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a4dfa314563660a3"
+canonicalSha256: "a1d0957597ec9ee6"
 slug: "/tr/docs/verification/refinement-reflection"
 ---
 
@@ -17,6 +17,32 @@ söz dağarcığını bir programın zaten tanımladığı yüklemlerle genişle
 
 Bu sayfa nelerin yansıtıldığını, yansıtılan bir işlevin neye dönüştüğünü
 ve yansıtma sınırının nerede durduğunu açıklar.
+
+## Hızlı başlangıç {#quick-start}
+
+Saf, bağlamsız bir yüklem (`is_even`) tanımlayın ve bunu doğrudan bir
+`@verify(formal)` son koşulunun (`where ensures is_even(result)`) içinde
+kullanın:
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
 
 ## Sorun {#the-problem}
 

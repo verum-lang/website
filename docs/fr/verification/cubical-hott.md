@@ -4,7 +4,7 @@ title: Cubical et HoTT
 description: "Documentation Verum : Cubical et HoTT."
 locale: "fr"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/fr/docs/verification/cubical-hott"
 ---
 
@@ -58,6 +58,25 @@ coins `a00, a01, a10, a11`. Le bord supérieur va de `a00` à `a01`,
 l’inférieur de `a10` à `a11`, le gauche de `a00` à `a10` et le droit de
 `a01` à `a11`. Le vérificateur au source accepte un bord inversé à cette
 frontière.
+
+## Démarrage rapide {#quick-start}
+
+Construisez un chemin de réflexivité (`refl(x)`) attestant
+`HottPath<T>(x, x)` à partir de `core.math.hott` :
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## Pourquoi la théorie cubique {#why-cubical}
 

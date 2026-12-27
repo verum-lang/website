@@ -39,6 +39,27 @@ tactic_name  = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
              | identifier ;
 ```
 
+## Quick Start {#quick-start}
+
+Discharge arithmetic identities automatically using `proof by auto` inside
+`theorem` declarations alongside a runnable `fn main()`:
+
+```verum
+theorem id_add(x: Int): x + 0 == x {
+    proof by auto
+}
+
+theorem double_eq(a: Int, b: Int): (a + b) + 0 == b + a {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(12 + 0, 12);
+    assert_eq((4 + 9) + 0, 9 + 4);
+    print("tactics ok");
+}
+```
+
 ## Trivial tactics
 
 ### `trivial`

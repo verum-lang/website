@@ -4,13 +4,38 @@ title: 演算子
 description: 完全な演算子一覧 — 優先順位、結合性、オーバーロードプロトコル。
 locale: "ja"
 canonicalId: "reference/operators"
-canonicalSha256: "907d1288d617d208"
+canonicalSha256: "7c67fb2a56d1a0dc"
 slug: "/ja/docs/reference/operators"
 ---
 
 # 演算子 {#operators}
 
 Verum のすべての演算子をカテゴリ別に整理し、優先順位、結合性、および動作を変更するためにオーバーロードするプロトコルを示します。
+
+## クイックスタート {#quick-start}
+
+1 つの実行可能な例で、算術の優先順位、ビットマスク、Null 合体（`??`）、および閉区間範囲（`..=`）を動かしてみます。
+
+```verum
+fn main() {
+    // Arithmetic, bitwise, range, pipe, and null-coalescing operators
+    let sum = (3 + 4) * 6;
+    assert_eq(sum, 42);
+    assert_eq((0x0F & 0x33) | 0x40, 0x43);
+
+    let fallback = Maybe.None ?? 99;
+    let present = Maybe.Some(7) ?? 99;
+    assert_eq(fallback, 99);
+    assert_eq(present, 7);
+
+    let mut total = 0;
+    for i in 1..=5 {
+        total += i;
+    }
+    assert_eq(total, 15);
+    print(f"operators ok: sum={sum}, total={total}");
+}
+```
 
 ## 優先順位表 {#precedence-table}
 

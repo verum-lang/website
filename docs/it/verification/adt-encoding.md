@@ -4,7 +4,7 @@ title: "Tipi di dati algebrici"
 description: "Documentazione di Verum: tipi di dati algebrici."
 locale: "it"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "af1665157e7c3cd4"
+canonicalSha256: "75d218b70e3c9e18"
 slug: "/it/docs/verification/adt-encoding"
 ---
 
@@ -21,6 +21,31 @@ combinazione di teorie che i backend gestiscono bene.
 
 Questa pagina descrive la codifica, le asserzioni che supporta e gli
 assiomi che il verificatore emette per vostro conto.
+
+## Avvio rapido {#quick-start}
+
+Definisci un tipo somma (`Shape`) e una funzione pura con match esaustivo
+(`shape_weight`) i cui costruttori e le cui proiezioni si traducono in
+modo pulito in tipi di dati algebrici SMT:
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
 
 ## Il contratto di codifica {#the-encoding-contract}
 

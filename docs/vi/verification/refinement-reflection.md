@@ -4,7 +4,7 @@ title: "Phản chiếu tinh chỉnh"
 description: "Các hàm thuần túy trở thành định nghĩa SMT, giúp kiểu tinh chỉnh và định lý có thể diễn đạt bằng chính từ vựng mà chương trình của bạn đang dùng."
 locale: "vi"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a4dfa314563660a3"
+canonicalSha256: "a1d0957597ec9ee6"
 slug: "/vi/docs/verification/refinement-reflection"
 ---
 
@@ -18,6 +18,31 @@ cách Verum mở rộng từ vựng tinh chỉnh bằng những vị từ mà ch
 
 Trang này giải thích những gì được phản chiếu, một hàm được phản chiếu biến
 thành gì, và ranh giới phản chiếu nằm ở đâu.
+
+## Bắt đầu nhanh {#quick-start}
+
+Định nghĩa một vị từ thuần túy, không dùng ngữ cảnh (`is_even`) và sử dụng nó trực tiếp
+bên trong hậu điều kiện `@verify(formal)` (`where ensures is_even(result)`):
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
 
 ## Vấn đề {#the-problem}
 

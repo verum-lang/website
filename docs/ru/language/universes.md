@@ -4,7 +4,7 @@ title: Универсумы и проверка уровней
 description: "Иерархия Type(n), универсумы высказываний, ограничения на уровни и границы полиморфизма универсумов."
 locale: "ru"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/ru/docs/language/universes"
 ---
 
@@ -23,6 +23,27 @@ fn identity<A>(value: A) -> A { value }
 Уровни универсумов становятся актуальными, когда API принимает типы или когда
 доказательство квантифицируется по типам. Они различают тип и содержащий его
 универсум; универсум не является элементом самого себя.
+
+## Быстрый старт {#quick-start}
+
+Параметризуйте запись уровня `Type` (`Identity<T>`) и обобщённый конструктор
+(`wrap<T>`) по обычным значениям `Type 0` в исполняемой программе:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## Иерархия {#the-hierarchy}
 

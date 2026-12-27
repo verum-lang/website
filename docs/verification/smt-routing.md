@@ -23,6 +23,27 @@ underlying solvers entirely with a Verum-native verifier; the
 contract above this page does not change.
 :::
 
+## Quick Start {#quick-start}
+
+Prove an overflow-safe midpoint calculation (`bounded_mid`) under `@verify(formal)`
+using linear integer arithmetic routed automatically to the SMT backend:
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
+
 ## Why more than one backend
 
 No single decision procedure is best at every theory.

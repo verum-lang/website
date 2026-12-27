@@ -4,7 +4,7 @@ title: "Prove"
 description: "Documentazione Verum: Prove."
 locale: "it"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/it/docs/verification/proofs"
 ---
 
@@ -18,6 +18,23 @@ l'invariante richiede induzione — si scrive un **termine di prova**
 Il DSL per le prove di Verum si ispira alle tattiche di Coq e alle
 prove in modalità termine di Lean, ma è integrato direttamente nel
 linguaggio.
+
+## Avvio rapido {#quick-start}
+
+Dichiara e chiudi un `theorem` con `proof by auto` nello stesso file di
+una `fn main()` eseguibile:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## Teorema, lemma, assioma {#theorem-lemma-axiom}
 

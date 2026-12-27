@@ -4,7 +4,7 @@ title: Gegenbeispiele
 description: "Verum-Dokumentation: Gegenbeispiele."
 locale: "de"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "4495b3ac34eb2716"
+canonicalSha256: "1a6ee1f7b5cc4d6c"
 slug: "/de/docs/verification/counterexamples"
 ---
 
@@ -22,6 +22,28 @@ schnellen Korrektur und einem Vormittag voller Rätseln über rohe
 Solver-Modellausschriften.
 
 ---
+
+## Schnellstart {#quick-start}
+
+Verifizieren Sie eine totale, nicht-negative Differenzfunktion (`non_negative_diff`)
+mit `@verify(formal)`, sodass kein Gegenbeispiel für `ensures result >= 0`
+existiert:
+
+```verum
+@verify(formal)
+fn non_negative_diff(a: Int, b: Int) -> Int
+    where ensures result >= 0
+{
+    if a >= b { a - b } else { b - a }
+}
+
+fn main() {
+    assert_eq(non_negative_diff(10, 3), 7);
+    assert_eq(non_negative_diff(3, 10), 7);
+    assert_eq(non_negative_diff(5, 5), 0);
+    print(f"counterexamples ok: diff={non_negative_diff(3, 10)}");
+}
+```
 
 ## 1. Wann ein Gegenbeispiel ausgegeben wird {#1-when-a-counterexample-is-emitted}
 

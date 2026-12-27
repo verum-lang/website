@@ -4,7 +4,7 @@ title: Contoh Penyangkal
 description: "Dokumentasi Verum: Contoh Penyangkal."
 locale: "id"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "4495b3ac34eb2716"
+canonicalSha256: "1a6ee1f7b5cc4d6c"
 slug: "/id/docs/verification/counterexamples"
 ---
 
@@ -22,6 +22,27 @@ ia diekstrak, dan bagaimana ia diminimalkan adalah pembeda antara perbaikan
 cepat dan menghabiskan pagi hari menatap dump model solver mentah.
 
 ---
+
+## Mulai cepat {#quick-start}
+
+Verifikasi fungsi selisih tak-negatif total (`non_negative_diff`) dengan
+`@verify(formal)` sehingga tidak ada contoh penyangkal untuk `ensures result >= 0`:
+
+```verum
+@verify(formal)
+fn non_negative_diff(a: Int, b: Int) -> Int
+    where ensures result >= 0
+{
+    if a >= b { a - b } else { b - a }
+}
+
+fn main() {
+    assert_eq(non_negative_diff(10, 3), 7);
+    assert_eq(non_negative_diff(3, 10), 7);
+    assert_eq(non_negative_diff(5, 5), 0);
+    print(f"counterexamples ok: diff={non_negative_diff(3, 10)}");
+}
+```
 
 ## 1. Kapan contoh penyangkal dipancarkan {#1-when-a-counterexample-is-emitted}
 

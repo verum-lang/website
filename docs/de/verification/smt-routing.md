@@ -4,7 +4,7 @@ title: SMT-Routing
 description: "Verum-Dokumentation: SMT-Routing."
 locale: "de"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/de/docs/verification/smt-routing"
 ---
 
@@ -24,6 +24,28 @@ tragend ist. Eine künftige Revision kann die zugrunde liegenden Solver vollstä
 durch einen Verum-nativen Verifizierer ersetzen; der Vertrag oberhalb dieser
 Seite ändert sich nicht.
 :::
+
+## Schnellstart {#quick-start}
+
+Beweisen Sie eine überlaufsichere Mittelpunktberechnung (`bounded_mid`) unter
+`@verify(formal)` mithilfe linearer Ganzzahlarithmetik, die automatisch an das
+SMT-Backend geroutet wird:
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## Warum mehr als ein Backend {#why-more-than-one-backend}
 

@@ -4,7 +4,7 @@ title: Отражение уточнений
 description: "Чистые функции становятся определениями SMT, чтобы типы-уточнения и теоремы могли использовать словарь, уже заданный в вашей программе."
 locale: "ru"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a4dfa314563660a3"
+canonicalSha256: "a1d0957597ec9ee6"
 slug: "/ru/docs/verification/refinement-reflection"
 ---
 
@@ -13,6 +13,32 @@ slug: "/ru/docs/verification/refinement-reflection"
 Предикаты уточнений и цели теорем могут вызывать ваши собственные функции — но движок верификации знает, что *означает* вызов, только если функция была **отражена** в логику SMT. Отражение (reflection) — это способ, которым Verum расширяет словарь уточнений предикатами, уже определёнными в программе.
 
 На этой странице объясняется, что именно отражается, во что превращается отражённая функция и где проходит граница отражения.
+
+## Быстрый старт {#quick-start}
+
+Определите чистый, не зависящий от контекстов предикат (`is_even`) и
+используйте его напрямую внутри постусловия `@verify(formal)`
+(`where ensures is_even(result)`):
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
 
 ## Постановка задачи {#the-problem}
 

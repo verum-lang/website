@@ -4,7 +4,7 @@ title: Cúbica y HoTT
 description: "Documentación de Verum: Cúbica y HoTT."
 locale: "es"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/es/docs/verification/cubical-hott"
 ---
 
@@ -52,6 +52,25 @@ Los argumentos de `core.math.cubical.Square<A>` comienzan con las cuatro esquina
 de `a10` a `a11`, el izquierdo de `a00` a `a10` y el derecho de
 `a01` a `a11`. El comprobador de código fuente acepta un borde invertido
 en esta frontera.
+
+## Inicio rápido {#quick-start}
+
+Construya un camino de reflexividad (`refl(x)`) que atestigüe `HottPath<T>(x, x)`
+desde `core.math.hott`:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## Por qué cúbica {#why-cubical}
 

@@ -4,7 +4,7 @@ title: 篩リフレクション
 description: "純粋関数が SMT 定義になることで、篩型や定理がプログラムですでに使われている語彙を使って記述できるようになります。"
 locale: "ja"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a4dfa314563660a3"
+canonicalSha256: "a1d0957597ec9ee6"
 slug: "/ja/docs/verification/refinement-reflection"
 ---
 
@@ -13,6 +13,30 @@ slug: "/ja/docs/verification/refinement-reflection"
 篩型の述語や定理のゴールでは、ユーザー自身が定義した関数を呼び出すことができます — しかし、検証エンジンが呼び出しの*意味*を理解するには、その関数が SMT 論理へ**リフレクション（reflection）**されていなければなりません。リフレクションは、プログラムがすでに定義している述語によって Verum が篩型の語彙を拡張するための仕組みです。
 
 このページでは、何がリフレクションの対象になるのか、リフレクションされた関数が何に変換されるのか、そしてリフレクションの境界がどこにあるのかを説明します。
+
+## クイックスタート {#quick-start}
+
+純粋でコンテキストフリーな述語（`is_even`）を定義し、`@verify(formal)` の事後条件（`where ensures is_even(result)`）内で直接使用します。
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
 
 ## 課題 {#the-problem}
 

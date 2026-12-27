@@ -4,7 +4,7 @@ title: "代数数据类型"
 description: "Verum 文档：代数数据类型。"
 locale: "zh"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "af1665157e7c3cd4"
+canonicalSha256: "75d218b70e3c9e18"
 slug: "/zh/docs/verification/adt-encoding"
 ---
 
@@ -13,6 +13,29 @@ slug: "/zh/docs/verification/adt-encoding"
 Verum 的验证层使用两组互补的 SMT 公理对已声明的变体类型（`type T is A | B | C;`）进行编码：**成对不相交性（pairwise disjointness）**和**穷尽性（exhaustiveness）**。两者结合，无需向求解器上下文引入专用的 ADT 数据类型，即可为 SMT 层提供关于变体类（sort）居民的完整信息——该编码完全基于未解释整型常量，从而将每条 SMT 查询保持在求解器后端能够高效处理的理论组合之中。
 
 本页介绍该编码方式、它所支持的断言以及验证器代您发出的公理。
+
+## 快速开始 {#quick-start}
+
+定义一个和类型（`Shape`）和一个纯穷尽匹配函数（`shape_weight`），其构造器与投影可直接翻译为 SMT 代数数据类型：
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
 
 ## 编码契约 {#the-encoding-contract}
 

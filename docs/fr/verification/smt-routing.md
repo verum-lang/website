@@ -4,7 +4,7 @@ title: "Routage SMT"
 description: "Documentation Verum : Routage SMT."
 locale: "fr"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/fr/docs/verification/smt-routing"
 ---
 
@@ -24,6 +24,28 @@ l’implémentation actuelle — c’est le contrat du routeur qui est porteur. 
 révision future pourra remplacer entièrement les solveurs sous-jacents par un
 vérificateur natif Verum ; le contrat au-dessus de cette page ne change pas.
 :::
+
+## Démarrage rapide {#quick-start}
+
+Prouvez un calcul de point milieu sans débordement (`bounded_mid`) sous
+`@verify(formal)` à l’aide de l’arithmétique linéaire entière acheminée
+automatiquement vers le dorsal SMT :
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## Pourquoi plus d’un dorsal {#why-more-than-one-backend}
 

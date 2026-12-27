@@ -4,13 +4,38 @@ title: 연산자
 description: 전체 연산자 표 — 우선순위, 결합 방향, 오버로드 프로토콜.
 locale: "ko"
 canonicalId: "reference/operators"
-canonicalSha256: "907d1288d617d208"
+canonicalSha256: "7c67fb2a56d1a0dc"
 slug: "/ko/docs/reference/operators"
 ---
 
 # 연산자 {#operators}
 
 Verum의 모든 연산자를 범주별로 정리하여 우선순위, 결합 방향, 그리고 동작을 재정의할 때 구현해야 하는 프로토콜을 함께 제시합니다.
+
+## 빠른 시작 {#quick-start}
+
+하나의 실행 가능한 예제에서 산술 우선순위, 비트 마스크, 널 병합(`??`), 그리고 포함 범위(`..=`)를 확인합니다:
+
+```verum
+fn main() {
+    // Arithmetic, bitwise, range, pipe, and null-coalescing operators
+    let sum = (3 + 4) * 6;
+    assert_eq(sum, 42);
+    assert_eq((0x0F & 0x33) | 0x40, 0x43);
+
+    let fallback = Maybe.None ?? 99;
+    let present = Maybe.Some(7) ?? 99;
+    assert_eq(fallback, 99);
+    assert_eq(present, 7);
+
+    let mut total = 0;
+    for i in 1..=5 {
+        total += i;
+    }
+    assert_eq(total, 15);
+    print(f"operators ok: sum={sum}, total={total}");
+}
+```
 
 ## 우선순위 표 {#precedence-table}
 

@@ -4,7 +4,7 @@ title: Teoria dei tipi cubica e HoTT
 description: "Documentazione Verum: Teoria dei tipi cubica e HoTT."
 locale: "it"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/it/docs/verification/cubical-hott"
 ---
 
@@ -57,6 +57,25 @@ vertici `a00, a01, a10, a11`. Il lato superiore va da `a00` a `a01`,
 quello inferiore da `a10` a `a11`, il sinistro da `a00` a `a10` e il
 destro da `a01` a `a11`. Il verificatore sul sorgente accetta un lato
 invertito su questo bordo.
+
+## Avvio rapido {#quick-start}
+
+Costruisci un cammino di riflessività (`refl(x)`) che attesti
+`HottPath<T>(x, x)` da `core.math.hott`:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## Perché la teoria cubica {#why-cubical}
 

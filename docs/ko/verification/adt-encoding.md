@@ -4,7 +4,7 @@ title: 대수적 데이터 타입
 description: "Verum 문서: 대수적 데이터 타입."
 locale: "ko"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "af1665157e7c3cd4"
+canonicalSha256: "75d218b70e3c9e18"
 slug: "/ko/docs/verification/adt-encoding"
 ---
 
@@ -20,6 +20,30 @@ ADT 데이터 타입을 도입하지 않고도 배리언트 정렬(sort)의 원�
 
 이 페이지에서는 인코딩 방식, 인코딩이 지원하는 명제, 그리고 검증기가
 사용자를 대신해 생성하는 공리를 설명합니다.
+
+## 빠른 시작 {#quick-start}
+
+생성자와 투영(projection)이 SMT 대수적 데이터 타입으로 깔끔하게 변환되는 합 타입(`Shape`)과
+순수 완전 매처(`shape_weight`)를 정의합니다:
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
 
 ## 인코딩 계약 {#the-encoding-contract}
 

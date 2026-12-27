@@ -4,7 +4,7 @@ title: "Алгебраические типы данных"
 description: "Документация Verum: алгебраические типы данных."
 locale: "ru"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "af1665157e7c3cd4"
+canonicalSha256: "75d218b70e3c9e18"
 slug: "/ru/docs/verification/adt-encoding"
 ---
 
@@ -20,6 +20,31 @@ SMT-слою полную информацию о жителях (inhabitants) �
 
 Эта страница описывает кодирование, поддерживаемые им утверждения и
 аксиомы, которые верификатор порождает от вашего имени.
+
+## Быстрый старт {#quick-start}
+
+Определите тип-сумму (`Shape`) и чистую исчерпывающую функцию сопоставления
+(`shape_weight`), конструкторы и проекции которых однозначно транслируются в
+алгебраические типы данных SMT:
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
 
 ## Контракт кодирования {#the-encoding-contract}
 

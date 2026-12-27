@@ -4,7 +4,7 @@ title: Taktik Kataloğu
 description: "Tüm yerleşik taktikler — imzalar, anlam bilimi ve hangisinin ne zaman kullanılacağı."
 locale: "tr"
 canonicalId: "reference/tactics"
-canonicalSha256: "b6cfb21008c3e11c"
+canonicalSha256: "c46d9655aec120cf"
 slug: "/tr/docs/reference/tactics"
 ---
 
@@ -41,6 +41,27 @@ tactic_name  = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
              | 'rewrite' | 'unfold' | 'apply' | 'exact' | 'intro' | 'intros'
              | 'cubical' | 'category_simp' | 'category_law' | 'descent_check'
              | identifier ;
+```
+
+## Hızlı başlangıç {#quick-start}
+
+Çalıştırılabilir bir `fn main()` ile birlikte `theorem` bildirimlerinin içinde
+`proof by auto` kullanarak aritmetik özdeşlikleri otomatik olarak çözün:
+
+```verum
+theorem id_add(x: Int): x + 0 == x {
+    proof by auto
+}
+
+theorem double_eq(a: Int, b: Int): (a + b) + 0 == b + a {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(12 + 0, 12);
+    assert_eq((4 + 9) + 0, 9 + 4);
+    print("tactics ok");
+}
 ```
 
 ## Önemsiz (trivial) taktikler {#trivial-tactics}

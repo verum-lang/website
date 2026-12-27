@@ -4,7 +4,7 @@ title: Evrenler ve seviye denetimi
 description: "Type(n) hiyerarşisi, önerme evrenleri, seviye kısıtları ve evren çok biçimliliğinin sınırları."
 locale: "tr"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/tr/docs/language/universes"
 ---
 
@@ -24,6 +24,27 @@ fn identity<A>(value: A) -> A { value }
 Evren seviyeleri, bir API türleri kabul ettiğinde veya bir kanıt türler
 üzerinden niceleme yaptığında anlam kazanır. Bir türü onu içeren evrenden
 ayırt ederler; bir evren kendisinin elemanı değildir.
+
+## Hızlı başlangıç {#quick-start}
+
+Çalıştırılabilir bir programda `Type` düzeyindeki bir kaydı (`Identity<T>`) ve
+genel yapıcıyı (`wrap<T>`) sıradan `Type 0` değerleri üzerinden parametreleştirin:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## Hiyerarşi {#the-hierarchy}
 

@@ -4,7 +4,7 @@ title: Universen und Stufenprüfung
 description: "Die Type(n)-Hierarchie, Propositions-Universen, Stufenbedingungen und die Grenzen des Universen-Polymorphismus."
 locale: "de"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/de/docs/language/universes"
 ---
 
@@ -23,6 +23,28 @@ fn identity<A>(value: A) -> A { value }
 Universenstufen werden relevant, wenn eine API Typen entgegennimmt oder wenn ein
 Beweis über Typen quantifiziert. Sie unterscheiden einen Typ von dem Universum,
 das ihn enthält; ein Universum ist nicht sein eigenes Element.
+
+## Schnellstart {#quick-start}
+
+Parametrisieren Sie einen Record auf `Type`-Ebene (`Identity<T>`) und einen
+generischen Konstruktor (`wrap<T>`) über gewöhnliche `Type 0`-Werte in einem
+ausführbaren Programm:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## Die Hierarchie {#the-hierarchy}
 

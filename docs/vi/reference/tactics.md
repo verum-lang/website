@@ -4,7 +4,7 @@ title: "Danh mục chiến thuật"
 description: "Mọi chiến thuật tích hợp sẵn — chữ ký, ngữ nghĩa và khi nào nên dùng chiến thuật nào."
 locale: "vi"
 canonicalId: "reference/tactics"
-canonicalSha256: "b6cfb21008c3e11c"
+canonicalSha256: "c46d9655aec120cf"
 slug: "/vi/docs/reference/tactics"
 ---
 
@@ -41,6 +41,27 @@ tactic_name  = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
              | 'rewrite' | 'unfold' | 'apply' | 'exact' | 'intro' | 'intros'
              | 'cubical' | 'category_simp' | 'category_law' | 'descent_check'
              | identifier ;
+```
+
+## Bắt đầu nhanh {#quick-start}
+
+Giải trừ tự động các đồng nhất thức số học bằng `proof by auto` bên trong
+các khai báo `theorem` cùng với một hàm `fn main()` chạy được:
+
+```verum
+theorem id_add(x: Int): x + 0 == x {
+    proof by auto
+}
+
+theorem double_eq(a: Int, b: Int): (a + b) + 0 == b + a {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(12 + 0, 12);
+    assert_eq((4 + 9) + 0, 9 + 4);
+    print("tactics ok");
+}
 ```
 
 ## Các chiến thuật tầm thường {#trivial-tactics}

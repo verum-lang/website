@@ -4,7 +4,7 @@ title: "キュービカル型理論と HoTT"
 description: "Verum ドキュメント: キュービカル型理論と HoTT。"
 locale: "ja"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/ja/docs/verification/cubical-hott"
 ---
 
@@ -34,6 +34,24 @@ public fn probe_scalar_point() -> Int {
 関数 `core.math.hott.happly<A: Copy, B>(f, g, p, x)` は、2 つの関数間のパスを受け取り、`A` 型の点 `x` で適用します。パスの評価ではその点を繰り返し使用することがあります。`Copy` 境界は、排他参照が結果を通じて複製されるのを防ぎます。
 
 `core.math.cubical.Square<A>` の引数は、4 つの角 `a00, a01, a10, a11` から始まります。上辺は `a00` から `a01` へ、下辺は `a10` から `a11` へ、左辺は `a00` から `a10` へ、右辺は `a01` から `a11` へ向かいます。ソースチェッカーはこの境界で反転した辺を受け入れます。
+
+## クイックスタート {#quick-start}
+
+`core.math.hott` の `refl(x)` を使って、`HottPath<T>(x, x)` を証言する反射パスを構築します。
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## なぜキュービカルなのか {#why-cubical}
 

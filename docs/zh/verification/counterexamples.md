@@ -4,7 +4,7 @@ title: 反例
 description: "Verum 文档：反例。"
 locale: "zh"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "4495b3ac34eb2716"
+canonicalSha256: "1a6ee1f7b5cc4d6c"
 slug: "/zh/docs/verification/counterexamples"
 ---
 
@@ -15,6 +15,26 @@ slug: "/zh/docs/verification/counterexamples"
 反例在证明系统中的地位，相当于附带了复现输入的测试失败。理解反例包含哪些信息、如何提取以及如何最小化，决定了你是能迅速定位修复，还是要在原始求解器模型输出前耗费整个上午。
 
 ---
+
+## 快速开始 {#quick-start}
+
+使用 `@verify(formal)` 验证一个全定义的非负差值函数（`non_negative_diff`），确保对于 `ensures result >= 0` 不存在任何反例：
+
+```verum
+@verify(formal)
+fn non_negative_diff(a: Int, b: Int) -> Int
+    where ensures result >= 0
+{
+    if a >= b { a - b } else { b - a }
+}
+
+fn main() {
+    assert_eq(non_negative_diff(10, 3), 7);
+    assert_eq(non_negative_diff(3, 10), 7);
+    assert_eq(non_negative_diff(5, 5), 0);
+    print(f"counterexamples ok: diff={non_negative_diff(3, 10)}");
+}
+```
 
 ## 1. 何时生成反例 {#1-when-a-counterexample-is-emitted}
 

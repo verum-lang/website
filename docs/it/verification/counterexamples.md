@@ -4,7 +4,7 @@ title: Controesempi
 description: "Documentazione Verum: Controesempi."
 locale: "it"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "4495b3ac34eb2716"
+canonicalSha256: "1a6ee1f7b5cc4d6c"
 slug: "/it/docs/verification/counterexamples"
 ---
 
@@ -23,6 +23,28 @@ rapida e una mattinata passata a decifrare dump grezzi del modello del
 risolutore.
 
 ---
+
+## Avvio rapido {#quick-start}
+
+Verifica una funzione totale di differenza non negativa
+(`non_negative_diff`) con `@verify(formal)` in modo che non esista alcun
+controesempio per `ensures result >= 0`:
+
+```verum
+@verify(formal)
+fn non_negative_diff(a: Int, b: Int) -> Int
+    where ensures result >= 0
+{
+    if a >= b { a - b } else { b - a }
+}
+
+fn main() {
+    assert_eq(non_negative_diff(10, 3), 7);
+    assert_eq(non_negative_diff(3, 10), 7);
+    assert_eq(non_negative_diff(5, 5), 0);
+    print(f"counterexamples ok: diff={non_negative_diff(3, 10)}");
+}
+```
 
 ## 1. Quando viene emesso un controesempio {#1-when-a-counterexample-is-emitted}
 

@@ -4,7 +4,7 @@ title: "정제 리플렉션"
 description: "순수 함수가 SMT 정의로 변환되어 정제 타입과 정리가 프로그램에서 이미 사용하는 어휘를 그대로 다룰 수 있게 합니다."
 locale: "ko"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a4dfa314563660a3"
+canonicalSha256: "a1d0957597ec9ee6"
 slug: "/ko/docs/verification/refinement-reflection"
 ---
 
@@ -13,6 +13,31 @@ slug: "/ko/docs/verification/refinement-reflection"
 정제 술어와 정리 목표는 사용자가 직접 작성한 함수를 호출할 수 있습니다. 하지만 검증 엔진이 호출의 *의미*를 이해하려면 해당 함수가 SMT 논리로 **리플렉션(reflection)**되어야 합니다. 리플렉션은 Verum이 프로그램에 이미 정의된 술어로 정제 어휘를 확장하는 방식입니다.
 
 이 페이지에서는 무엇이 리플렉션되는지, 리플렉션된 함수가 무엇으로 변환되는지, 그리고 리플렉션의 경계가 어디에 놓여 있는지 설명합니다.
+
+## 빠른 시작 {#quick-start}
+
+순수하고 컨텍스트에 의존하지 않는 술어(`is_even`)를 정의하고, 이를 `@verify(formal)`
+사후 조건(`where ensures is_even(result)`) 내부에서 직접 사용합니다:
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
 
 ## 해결하려는 문제 {#the-problem}
 

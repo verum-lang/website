@@ -4,7 +4,7 @@ title: 策略目录
 description: 所有内置策略——签名、语义以及各自适用场景。
 locale: "zh"
 canonicalId: "reference/tactics"
-canonicalSha256: "b6cfb21008c3e11c"
+canonicalSha256: "c46d9655aec120cf"
 slug: "/zh/docs/reference/tactics"
 ---
 
@@ -37,6 +37,26 @@ tactic_name  = 'auto' | 'simp' | 'ring' | 'field' | 'omega' | 'blast' | 'smt'
              | 'rewrite' | 'unfold' | 'apply' | 'exact' | 'intro' | 'intros'
              | 'cubical' | 'category_simp' | 'category_law' | 'descent_check'
              | identifier ;
+```
+
+## 快速开始 {#quick-start}
+
+在 `theorem` 声明中使用 `proof by auto` 自动消解算术恒等式，并搭配可运行的 `fn main()`：
+
+```verum
+theorem id_add(x: Int): x + 0 == x {
+    proof by auto
+}
+
+theorem double_eq(a: Int, b: Int): (a + b) + 0 == b + a {
+    proof by auto
+}
+
+fn main() {
+    assert_eq(12 + 0, 12);
+    assert_eq((4 + 9) + 0, 9 + 4);
+    print("tactics ok");
+}
 ```
 
 ## 平凡策略 {#trivial-tactics}

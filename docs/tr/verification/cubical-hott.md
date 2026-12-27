@@ -4,7 +4,7 @@ title: "Kübik ve HoTT"
 description: "Verum belgeleri: Kübik ve HoTT."
 locale: "tr"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/tr/docs/verification/cubical-hott"
 ---
 
@@ -54,6 +54,25 @@ dışlayıcı (exclusive) bir başvurunun sonuçlar aracılığıyla çoğaltıl
 `a00, a01, a10, a11`. Üst kenar `a00`'dan `a01`'e, alt kenar `a10`'dan
 `a11`'e, sol kenar `a00`'dan `a10`'a ve sağ kenar `a01`'den `a11`'e gider.
 Kaynak denetleyicisi bu sınırda ters çevrilmiş bir kenarı kabul eder.
+
+## Hızlı başlangıç {#quick-start}
+
+`core.math.hott` modülünden `HottPath<T>(x, x)` türüne tanıklık eden bir
+dönüşlülük yolu (`refl(x)`) oluşturun:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## Neden kübik {#why-cubical}
 

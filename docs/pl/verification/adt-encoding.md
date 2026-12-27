@@ -4,7 +4,7 @@ title: "Algebraiczne typy danych"
 description: "Dokumentacja Verum: Algebraiczne typy danych."
 locale: "pl"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "af1665157e7c3cd4"
+canonicalSha256: "75d218b70e3c9e18"
 slug: "/pl/docs/verification/adt-encoding"
 ---
 
@@ -21,6 +21,31 @@ kombinacji teorii dobrze obsługiwanej przez backendy.
 
 Niniejsza strona opisuje to kodowanie, wspierane twierdzenia oraz
 aksjomaty emitowane przez weryfikator w imieniu użytkownika.
+
+## Szybki start {#quick-start}
+
+Zdefiniuj typ sumy (`Shape`) oraz czystą funkcję wyczerpującego dopasowania
+(`shape_weight`), której konstruktory i projekcje tłumaczą się czysto na
+algebraiczne typy danych SMT:
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
 
 ## Kontrakt kodowania {#the-encoding-contract}
 

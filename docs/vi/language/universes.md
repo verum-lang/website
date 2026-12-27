@@ -4,7 +4,7 @@ title: "Vũ trụ kiểu và kiểm tra cấp bậc"
 description: "Hệ thống phân cấp Type(n), vũ trụ mệnh đề, các ràng buộc cấp bậc và giới hạn của đa hình vũ trụ."
 locale: "vi"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/vi/docs/language/universes"
 ---
 
@@ -24,6 +24,28 @@ fn identity<A>(value: A) -> A { value }
 Các cấp bậc vũ trụ trở nên quan trọng khi một API nhận vào các kiểu hoặc khi
 một chứng minh định lượng trên các kiểu. Chúng phân biệt giữa một kiểu với vũ
 trụ chứa nó; một vũ trụ không phải là phần tử cư ngụ của chính nó.
+
+## Bắt đầu nhanh {#quick-start}
+
+Tham số hóa một bản ghi ở mức `Type` (`Identity<T>`) và hàm tạo tổng quát
+(`wrap<T>`) trên các giá trị `Type 0` thông thường trong một chương trình
+chạy được:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## Hệ thống phân cấp {#the-hierarchy}
 

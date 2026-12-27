@@ -4,7 +4,7 @@ title: Контрпримеры
 description: "Документация Verum: контрпримеры."
 locale: "ru"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "4495b3ac34eb2716"
+canonicalSha256: "1a6ee1f7b5cc4d6c"
 slug: "/ru/docs/verification/counterexamples"
 ---
 
@@ -21,6 +21,28 @@ slug: "/ru/docs/verification/counterexamples"
 проведённого за разглядыванием сырых дампов модели решателя.
 
 ---
+
+## Быстрый старт {#quick-start}
+
+Верифицируйте тотальную функцию неотрицательной разности (`non_negative_diff`)
+с помощью `@verify(formal)`, чтобы для `ensures result >= 0` не существовало
+контрпримера:
+
+```verum
+@verify(formal)
+fn non_negative_diff(a: Int, b: Int) -> Int
+    where ensures result >= 0
+{
+    if a >= b { a - b } else { b - a }
+}
+
+fn main() {
+    assert_eq(non_negative_diff(10, 3), 7);
+    assert_eq(non_negative_diff(3, 10), 7);
+    assert_eq(non_negative_diff(5, 5), 0);
+    print(f"counterexamples ok: diff={non_negative_diff(3, 10)}");
+}
+```
 
 ## 1. Когда формируется контрпример {#1-when-a-counterexample-is-emitted}
 

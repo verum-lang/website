@@ -4,7 +4,7 @@ title: SMT ルーティング
 description: "Verum ドキュメント: SMT ルーティング。"
 locale: "ja"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/ja/docs/verification/smt-routing"
 ---
 
@@ -15,6 +15,26 @@ Verum の検証レイヤーは、各証明義務を理論ごとに分類して�
 :::note{title="実装詳細と言語契約の違い"}
 言語自体は、**特定の検証バックエンドに対する約束を一切行いません**。現在のリリースでは、その組み合わせが Verum の検証レイヤーが必要とする理論をカバーしているため、ルーターの背後に複数の SMT バックエンドを同梱しています。以下で特定のバックエンドプロファイル名が挙げられている箇所は、現在の実装に関する注記として扱ってください — 根幹をなすのはルーターの契約です。将来のリビジョンでは基盤ソルバーを完全に Verum ネイティブの検証器へ置き換える可能性がありますが、このページより上位の契約は変わりません。
 :::
+
+## クイックスタート {#quick-start}
+
+SMT バックエンドへ自動的にルーティングされる線形整数算術を用いて、`@verify(formal)` の下でオーバーフロー安全な中点計算（`bounded_mid`）を証明します。
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## 複数のバックエンドを用意する理由 {#why-more-than-one-backend}
 

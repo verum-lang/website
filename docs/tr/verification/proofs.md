@@ -4,7 +4,7 @@ title: "Kanıtlar"
 description: "Verum dokümantasyonu: Kanıtlar."
 locale: "tr"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/tr/docs/verification/proofs"
 ---
 
@@ -16,6 +16,23 @@ bir **kanıt terimi (proof term)** yazarsınız.
 
 Verum’un kanıt DSL’i Coq’un taktiklerinden ve Lean’in terim kipindeki
 kanıtlarından esinlenmiştir, ancak doğrudan dilin içine tümleştirilmiştir.
+
+## Hızlı başlangıç {#quick-start}
+
+Çalıştırılabilir bir `fn main()` ile aynı dosyada `proof by auto` kullanarak
+bir `theorem` bildirin ve kanıtlayın:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## Teorem, lemma, aksiyom {#theorem-lemma-axiom}
 

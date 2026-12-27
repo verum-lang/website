@@ -4,7 +4,7 @@ title: "Chứng minh"
 description: "Tài liệu Verum: Chứng minh."
 locale: "vi"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/vi/docs/verification/proofs"
 ---
 
@@ -17,6 +17,23 @@ không quyết định được, cấu trúc lượng từ quá phức tạp, ho
 DSL chứng minh của Verum lấy cảm hứng từ các chiến thuật của Coq và
 chứng minh dạng hạng tử của Lean, nhưng được tích hợp trực tiếp vào
 ngôn ngữ.
+
+## Bắt đầu nhanh {#quick-start}
+
+Khai báo và giải trừ một `theorem` với `proof by auto` trong cùng tệp với
+một hàm `fn main()` chạy được:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## Định lý, bổ đề, tiên đề {#theorem-lemma-axiom}
 

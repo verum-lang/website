@@ -4,7 +4,7 @@ title: 证明
 description: "Verum 文档：证明。"
 locale: "zh"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/zh/docs/verification/proofs"
 ---
 
@@ -13,6 +13,22 @@ slug: "/zh/docs/verification/proofs"
 当 SMT 无法消解某项验证义务时——因为所在理论不可判定、量词结构过于复杂，或者不变式需要归纳法——就需要编写**证明项（proof term）**。
 
 Verum 的证明 DSL 受到 Coq 策略（tactics）和 Lean 项模式证明（term-mode proofs）的启发，但被直接集成到了语言之中。
+
+## 快速开始 {#quick-start}
+
+在与可运行 `fn main()` 相同的文件中声明并用 `proof by auto` 消解一条 `theorem`：
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## 定理、引理与公理 {#theorem-lemma-axiom}
 

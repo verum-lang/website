@@ -4,7 +4,7 @@ title: Refleksja uściśleń
 description: "Czyste funkcje stają się definicjami SMT, dzięki czemu uściślenia i twierdzenia mogą posługiwać się słownikiem, którego Twój program już używa."
 locale: "pl"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a4dfa314563660a3"
+canonicalSha256: "a1d0957597ec9ee6"
 slug: "/pl/docs/verification/refinement-reflection"
 ---
 
@@ -17,6 +17,31 @@ rozszerza słownik uściśleń o predykaty, które program już definiuje.
 
 Ta strona wyjaśnia, co podlega refleksji, w co zamienia się funkcja po
 refleksji oraz gdzie przebiega granica refleksji.
+
+## Szybki start {#quick-start}
+
+Zdefiniuj czysty, bezkontekstowy predykat (`is_even`) i użyj go bezpośrednio
+w warunku końcowym `@verify(formal)` (`where ensures is_even(result)`):
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
 
 ## Problem {#the-problem}
 

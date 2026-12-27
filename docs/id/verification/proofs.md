@@ -4,7 +4,7 @@ title: Bukti
 description: "Dokumentasi Verum: Bukti."
 locale: "id"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/id/docs/verification/proofs"
 ---
 
@@ -16,6 +16,23 @@ invarian memerlukan induksi — Anda menulis sebuah **term bukti** (*proof term*
 
 DSL bukti Verum terinspirasi oleh taktik Coq dan bukti mode-term (*term-mode*)
 Lean, tetapi terintegrasi langsung ke dalam bahasa.
+
+## Mulai cepat {#quick-start}
+
+Deklarasikan dan selesaikan sebuah `theorem` dengan `proof by auto` di dalam berkas yang
+sama dengan `fn main()` yang dapat dijalankan:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## Teorema, lema, aksioma {#theorem-lemma-axiom}
 

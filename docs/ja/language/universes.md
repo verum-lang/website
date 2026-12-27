@@ -4,7 +4,7 @@ title: ユニバースとレベル検査
 description: "Type(n) の階層構造、命題ユニバース、レベル制約、およびユニバース多相の境界。"
 locale: "ja"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/ja/docs/language/universes"
 ---
 
@@ -21,6 +21,26 @@ fn identity<A>(value: A) -> A { value }
 
 ユニバースレベルが重要になるのは、API
 が型を受け取る場合や、証明が型にわたって量化を行う場合です。ユニバースレベルは型とそれを含むユニバースを区別します。ユニバースはそれ自身の要素にはなりません。
+
+## クイックスタート {#quick-start}
+
+実行可能なプログラムで、通常の `Type 0` 値に対して `Type` レベルのレコード（`Identity<T>`）およびジェネリックコンストラクタ（`wrap<T>`）をパラメータ化します。
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## 階層構造 {#the-hierarchy}
 

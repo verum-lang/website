@@ -20,6 +20,27 @@ Universe levels become relevant when an API accepts types or when a proof
 quantifies over types. They distinguish a type from the universe that
 contains it; a universe is not its own inhabitant.
 
+## Quick Start {#quick-start}
+
+Parameterize a `Type`-level record (`Identity<T>`) and generic constructor
+(`wrap<T>`) over ordinary `Type 0` values in a runnable program:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
+
 ## The hierarchy
 
 | Expression | Universe that contains it |

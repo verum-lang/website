@@ -4,7 +4,7 @@ title: "Réflexion des raffinements"
 description: "Les fonctions pures deviennent des définitions SMT, afin que les raffinements et les théorèmes puissent parler le vocabulaire que votre programme utilise déjà."
 locale: "fr"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a4dfa314563660a3"
+canonicalSha256: "a1d0957597ec9ee6"
 slug: "/fr/docs/verification/refinement-reflection"
 ---
 
@@ -18,6 +18,32 @@ qu’un programme définit déjà.
 
 Cette page explique ce qui est réfléchi, en quoi une fonction réfléchie se
 transforme et où se situe la frontière de la réflexion.
+
+## Démarrage rapide {#quick-start}
+
+Définissez un prédicat pur sans contexte (`is_even`) et utilisez-le
+directement dans une postcondition `@verify(formal)`
+(`where ensures is_even(result)`) :
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
 
 ## Le problème {#the-problem}
 

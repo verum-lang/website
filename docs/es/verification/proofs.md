@@ -4,7 +4,7 @@ title: Pruebas
 description: "Documentación de Verum: Pruebas."
 locale: "es"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/es/docs/verification/proofs"
 ---
 
@@ -16,6 +16,23 @@ requiere inducción—, se escribe un **término de prueba**.
 
 El DSL de pruebas de Verum está inspirado en las tácticas de Coq y las pruebas
 en modo término de Lean, pero integrado directamente en el lenguaje.
+
+## Inicio rápido {#quick-start}
+
+Declara y descarga un `theorem` con `proof by auto` en el mismo archivo que una
+función ejecutable `fn main()`:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## Teorema, lema, axioma {#theorem-lemma-axiom}
 

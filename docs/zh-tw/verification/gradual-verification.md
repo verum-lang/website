@@ -4,7 +4,7 @@ title: "漸進式驗證"
 description: "Verum 文件：漸進式驗證。"
 locale: "zh-tw"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "bb12a24f5e0010f3"
+canonicalSha256: "6ba85f22212d1d1f"
 slug: "/zh-tw/docs/verification/gradual-verification"
 ---
 
@@ -13,6 +13,31 @@ slug: "/zh-tw/docs/verification/gradual-verification"
 > 單一程式即可橫跨整個驗證光譜——原型開發使用執行期檢查，一般程式碼使用靜態分析，關鍵不變量使用形式化證明，核心則使用經過交叉驗證的認證證明。
 
 Verum 中的驗證是**語意導向，而非綁定特定後端**。您選擇想要證明到什麼程度（*意圖*）；編譯器則選擇採用的技術（*實作*）。這讓內部求解器得以持續演進而不需修改使用者程式碼，也讓單一專案能依檔案混合使用不同策略。
+
+## 快速開始 {#quick-start}
+
+將一般輔助函式的 `@verify(static)` 與必須透過 SMT 證明後置條件（`ensures result >= 0`）的 `@verify(formal)` 混合使用：
+
+```verum
+@verify(static)
+fn double_fast(n: Int) -> Int {
+    n * 2
+}
+
+@verify(formal)
+fn clamped_step(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { 0 } else { x }
+}
+
+fn main() {
+    assert_eq(double_fast(21), 42);
+    assert_eq(clamped_step(-5), 0);
+    assert_eq(clamped_step(11), 11);
+    print(f"gradual ok: {clamped_step(11)}");
+}
+```
 
 ## 選擇起始策略 {#choosing-a-starting-strategy}
 

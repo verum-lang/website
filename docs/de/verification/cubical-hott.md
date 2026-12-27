@@ -4,7 +4,7 @@ title: "Kubische Typentheorie & HoTT"
 description: "Verum-Dokumentation: Kubische Typentheorie & HoTT."
 locale: "de"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/de/docs/verification/cubical-hott"
 ---
 
@@ -53,6 +53,25 @@ Die Argumente von `core.math.cubical.Square<A>` beginnen mit den vier Ecken
 `a00, a01, a10, a11`. Die obere Kante verläuft von `a00` nach `a01`, die untere
 von `a10` nach `a11`, die linke von `a00` nach `a10` und die rechte von `a01`
 nach `a11`. Der Quellprüfer akzeptiert an dieser Grenze eine umgekehrte Kante.
+
+## Schnellstart {#quick-start}
+
+Konstruieren Sie einen Reflexivitätspfad (`refl(x)`), der `HottPath<T>(x, x)`
+aus `core.math.hott` bezeugt:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## Warum kubisch {#why-cubical}
 

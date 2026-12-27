@@ -4,7 +4,7 @@ title: "Cebirsel Veri Türleri"
 description: "Verum belgeleri: Cebirsel Veri Türleri."
 locale: "tr"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "af1665157e7c3cd4"
+canonicalSha256: "75d218b70e3c9e18"
 slug: "/tr/docs/verification/adt-encoding"
 ---
 
@@ -21,6 +21,31 @@ içinde tutar.
 
 Bu sayfa kodlamayı, desteklediği iddiaları ve doğrulayıcının sizin
 adınıza ürettiği aksiyomları açıklar.
+
+## Hızlı başlangıç {#quick-start}
+
+Yapıcıları ve izdüşümleri SMT cebirsel veri türlerine temiz bir biçimde çevrilen
+bir toplam türü (`Shape`) ve saf bir kapsayıcı eşleyici (`shape_weight`)
+tanımlayın:
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
 
 ## Kodlama sözleşmesi {#the-encoding-contract}
 

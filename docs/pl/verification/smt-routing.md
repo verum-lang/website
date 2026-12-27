@@ -4,7 +4,7 @@ title: Trasowanie SMT
 description: "Dokumentacja Verum: Trasowanie SMT."
 locale: "pl"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/pl/docs/verification/smt-routing"
 ---
 
@@ -23,6 +23,28 @@ bieżącej implementacji — to kontrakt routera jest konstrukcyjnie nośny.
 Przyszła wersja może całkowicie zastąpić leżące u podstaw solwery natywnym
 weryfikatorem Verum; kontrakt powyżej tej strony nie ulega zmianie.
 :::
+
+## Szybki start {#quick-start}
+
+Udowodnij bezpieczne pod względem przepełnienia obliczanie punktu środkowego
+(`bounded_mid`) w trybie `@verify(formal)` przy użyciu liniowej arytmetyki
+całkowitoliczbowej, kierowanej automatycznie do backendu SMT:
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## Dlaczego więcej niż jeden backend {#why-more-than-one-backend}
 

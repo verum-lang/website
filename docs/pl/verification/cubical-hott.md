@@ -4,7 +4,7 @@ title: "Teoria kubiczna i HoTT"
 description: "Dokumentacja języka Verum: Teoria kubiczna i HoTT."
 locale: "pl"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/pl/docs/verification/cubical-hott"
 ---
 
@@ -53,6 +53,25 @@ wierzchołków `a00, a01, a10, a11`. Górna krawędź biegnie od `a00` do
 `a01`, dolna od `a10` do `a11`, lewa od `a00` do `a10`, a prawa od `a01`
 do `a11`. Sprawdzacz kodu źródłowego akceptuje odwróconą krawędź na tej
 granicy.
+
+## Szybki start {#quick-start}
+
+Skonstruuj ścieżkę zwrotności (`refl(x)`) poświadczającą `HottPath<T>(x, x)`
+z modułu `core.math.hott`:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## Dlaczego teoria kubiczna {#why-cubical}
 

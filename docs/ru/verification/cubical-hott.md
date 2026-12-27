@@ -4,7 +4,7 @@ title: Кубическая теория типов и HoTT
 description: "Документация Verum: кубическая теория типов и HoTT."
 locale: "ru"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "98b6e00b6648cb8b"
+canonicalSha256: "dc594bcf37bce4af"
 slug: "/ru/docs/verification/cubical-hott"
 ---
 
@@ -51,6 +51,25 @@ public fn probe_scalar_point() -> Int {
 `a00, a01, a10, a11`. Верхнее ребро идёт от `a00` к `a01`, нижнее —
 от `a10` к `a11`, левое — от `a00` к `a10`, а правое — от
 `a01` к `a11`. Проверщик исходного кода принимает перевёрнутое ребро на этой границе.
+
+## Быстрый старт {#quick-start}
+
+Постройте путь рефлексивности (`refl(x)`), свидетельствующий `HottPath<T>(x, x)`
+из `core.math.hott`:
+
+```verum
+mount core.math.hott.{HottPath, refl};
+
+fn identity_path<T>(x: T) -> HottPath<T>(x, x) {
+    refl(x)
+}
+
+fn main() {
+    let _p = identity_path(42);
+    assert_eq(42, 42);
+    print("cubical ok");
+}
+```
 
 ## Зачем нужна кубическая теория {#why-cubical}
 

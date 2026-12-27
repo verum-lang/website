@@ -4,7 +4,7 @@ title: "Tipe Data Aljabar"
 description: "Dokumentasi Verum: Tipe Data Aljabar."
 locale: "id"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "af1665157e7c3cd4"
+canonicalSha256: "75d218b70e3c9e18"
 slug: "/id/docs/verification/adt-encoding"
 ---
 
@@ -21,6 +21,30 @@ yang ditangani dengan baik oleh backend.
 
 Halaman ini menjelaskan pengodean tersebut, klaim yang didukungnya, dan
 aksioma yang dikeluarkan oleh pemverifikasi atas nama Anda.
+
+## Mulai cepat {#quick-start}
+
+Definisikan tipe jumlah (`Shape`) dan pencocok murni yang menyeluruh (`shape_weight`) yang
+konstruktor dan proyeksinya diterjemahkan dengan bersih ke dalam tipe data aljabar SMT:
+
+```verum
+type Shape is Circle(Int) | Rect(Int, Int);
+
+pure fn shape_weight(s: &Shape) -> Int {
+    match s {
+        Shape.Circle(r) => r * r,
+        Shape.Rect(w, h) => w * h,
+    }
+}
+
+fn main() {
+    let c = Shape.Circle(5);
+    let r = Shape.Rect(4, 6);
+    assert_eq(shape_weight(&c), 25);
+    assert_eq(shape_weight(&r), 24);
+    print(f"adt-encoding ok: c={shape_weight(&c)}, r={shape_weight(&r)}");
+}
+```
 
 ## Kontrak pengodean {#the-encoding-contract}
 

@@ -4,7 +4,7 @@ title: "Roteamento SMT"
 description: "Documentação do Verum: Roteamento SMT."
 locale: "pt-br"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "f473721e2774ee5c"
+canonicalSha256: "164567f6c6210e10"
 slug: "/pt-br/docs/verification/smt-routing"
 ---
 
@@ -25,6 +25,27 @@ atual — o contrato do roteador é o que sustenta a garantia. Uma revisão
 futura pode substituir inteiramente os solucionadores subjacentes por um
 verificador nativo do Verum; o contrato acima desta página não muda.
 :::
+
+## Início rápido {#quick-start}
+
+Prove um cálculo de ponto médio seguro contra overflow (`bounded_mid`) sob `@verify(formal)`
+usando aritmética inteira linear roteada automaticamente para o backend SMT:
+
+```verum
+@verify(formal)
+fn bounded_mid(lo: Int, hi: Int { self >= lo }) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    lo + (hi - lo) / 2
+}
+
+fn main() {
+    assert_eq(bounded_mid(10, 20), 15);
+    assert_eq(bounded_mid(5, 5), 5);
+    print(f"smt-routing ok: mid={bounded_mid(10, 20)}");
+}
+```
 
 ## Por que mais de um backend {#why-more-than-one-backend}
 

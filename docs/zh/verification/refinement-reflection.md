@@ -4,7 +4,7 @@ title: 精化反射
 description: "纯函数成为 SMT 定义，使精化类型与定理能够使用你的程序既有的词汇进行表达。"
 locale: "zh"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a4dfa314563660a3"
+canonicalSha256: "a1d0957597ec9ee6"
 slug: "/zh/docs/verification/refinement-reflection"
 ---
 
@@ -13,6 +13,30 @@ slug: "/zh/docs/verification/refinement-reflection"
 精化谓词和定理目标可以调用你自己编写的函数——但只有当函数被**反射（reflected）**进 SMT 逻辑后，验证引擎才知道该调用*意味着什么*。反射正是 Verum 用程序已经定义的谓词来扩展精化词汇表的方式。
 
 本页说明哪些函数会被反射、被反射的函数会转化为什么，以及反射边界位于何处。
+
+## 快速开始 {#quick-start}
+
+定义一个纯的、无上下文的谓词（`is_even`），并直接在 `@verify(formal)` 后置条件（`where ensures is_even(result)`）中使用它：
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
 
 ## 问题所在 {#the-problem}
 

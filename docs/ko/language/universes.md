@@ -4,7 +4,7 @@ title: 우주와 레벨 검사
 description: "Type(n) 계층, 명제 우주, 레벨 제약, 그리고 우주 다형성의 경계."
 locale: "ko"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/ko/docs/language/universes"
 ---
 
@@ -24,6 +24,27 @@ fn identity<A>(value: A) -> A { value }
 우주 레벨은 API가 타입을 인자로 받거나 증명이 타입에 대해 양화할 때
 중요해집니다. 우주 레벨은 타입과 그 타입을 포함하는 우주를 구분하며,
 우주는 자기 자신의 원소(inhabitant)가 아닙니다.
+
+## 빠른 시작 {#quick-start}
+
+실행 가능한 프로그램에서 일반 `Type 0` 값에 대해 `Type` 수준 레코드(`Identity<T>`)와
+제네릭 생성자(`wrap<T>`)를 매개변수화합니다:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## 계층 구조 {#the-hierarchy}
 

@@ -4,7 +4,7 @@ title: Beweise
 description: "Verum-Dokumentation: Beweise."
 locale: "de"
 canonicalId: "verification/proofs"
-canonicalSha256: "93f0664f805729cb"
+canonicalSha256: "ad149925a5481270"
 slug: "/de/docs/verification/proofs"
 ---
 
@@ -16,6 +16,23 @@ Induktion erfordert — schreiben Sie einen **Beweisterm**.
 
 Verums Beweis-DSL ist von Coqs Taktiken und Leans Term-Modus-Beweisen
 inspiriert, jedoch direkt in die Sprache integriert.
+
+## Schnellstart {#quick-start}
+
+Deklarieren und entlasten Sie ein `theorem` mit `proof by auto` in derselben
+Datei wie eine ausführbare `fn main()`:
+
+```verum
+theorem zero_left(n: Int): 0 + n == n {
+    proof by auto
+}
+
+fn main() {
+    let n = 42;
+    assert_eq(0 + n, n);
+    print(f"proofs ok: {0 + n}");
+}
+```
 
 ## Theorem, Lemma, Axiom {#theorem-lemma-axiom}
 

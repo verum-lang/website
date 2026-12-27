@@ -4,7 +4,7 @@ title: "精化反射"
 description: "純函式會成為 SMT 定義，讓精化與定理能夠使用程式既有的詞彙來表達。"
 locale: "zh-tw"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a4dfa314563660a3"
+canonicalSha256: "a1d0957597ec9ee6"
 slug: "/zh-tw/docs/verification/refinement-reflection"
 ---
 
@@ -13,6 +13,30 @@ slug: "/zh-tw/docs/verification/refinement-reflection"
 精化述詞與定理目標可以呼叫你自己的函式——但唯有當該函式已被**反射（reflected）**進 SMT 邏輯中，驗證引擎才知道該呼叫*代表什麼意義*。反射正是 Verum 用程式已定義的述詞來擴展精化詞彙的機制。
 
 本頁說明哪些函式會被反射、反射後的函式會轉變成什麼形式，以及目前的反射邊界位於何處。
+
+## 快速開始 {#quick-start}
+
+定義一個純且無上下文的述詞（`is_even`），並直接將其用於 `@verify(formal)` 的後置條件（`where ensures is_even(result)`）：
+
+```verum
+public pure fn is_even(n: Int) -> Bool {
+    n % 2 == 0
+}
+
+@verify(formal)
+fn make_even(n: Int) -> Int
+    where ensures is_even(result)
+{
+    if is_even(n) { n } else { n + 1 }
+}
+
+fn main() {
+    assert(is_even(make_even(7)));
+    assert_eq(make_even(7), 8);
+    assert_eq(make_even(10), 10);
+    print(f"reflection ok: {make_even(7)}");
+}
+```
 
 ## 問題背景 {#the-problem}
 

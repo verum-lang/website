@@ -4,7 +4,7 @@ title: Universos e verificação de níveis
 description: "A hierarquia Type(n), universos de proposições, restrições de nível e os limites do polimorfismo de universos."
 locale: "pt-br"
 canonicalId: "language/universes"
-canonicalSha256: "dc2cf3683b4b964c"
+canonicalSha256: "e3ce05a8f5b5b090"
 slug: "/pt-br/docs/language/universes"
 ---
 
@@ -23,6 +23,27 @@ fn identity<A>(value: A) -> A { value }
 Níveis de universo tornam-se relevantes quando uma API aceita tipos ou
 quando uma prova quantifica sobre tipos. Eles distinguem um tipo do
 universo que o contém; um universo não é seu próprio habitante.
+
+## Início rápido {#quick-start}
+
+Parametrize um registro no nível `Type` (`Identity<T>`) e um construtor
+genérico (`wrap<T>`) sobre valores comuns de `Type 0` em um programa executável:
+
+```verum
+type Identity<T> is { value: T };
+
+fn wrap<T>(x: T) -> Identity<T> {
+    Identity { value: x }
+}
+
+fn main() {
+    let a = wrap(42);
+    let b = wrap("Type0");
+    assert_eq(a.value, 42);
+    assert_eq(b.value, "Type0");
+    print(f"universes ok: {a.value}, {b.value}");
+}
+```
 
 ## A hierarquia {#the-hierarchy}
 
