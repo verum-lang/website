@@ -4,7 +4,7 @@ title: 策略 DSL
 description: "Verum 文档：策略 DSL。"
 locale: "zh"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/zh/docs/verification/tactic-dsl"
 ---
 
@@ -16,6 +16,40 @@ slug: "/zh/docs/verification/tactic-dsl"
 
 :::note{title="表层形式与信任边界"}
 自定义策略使用 `tactic` 关键字（`tactic name(...) { ... }`）声明，而非使用属性标注。所有策略——无论是内置策略、标准库策略还是用户编写的策略——均位于 Verum 可信计算基（TCB）之外：策略构造的任何证明项都会由 `verum_kernel` 重新检验，而基于 SMT 的策略仍受求解器信任边界的约束（`replay_smt_cert` 返回 `Err(KernelError.UnsupportedSmtCertificate)`，而不会将不透明的求解器轨迹采纳为内核推导）。
+:::
+
+---
+
+## 快速开始——自定义策略与已验证定理 {#quick-start}
+
+使用 `tactic` 关键字声明可复用的策略组合子，并配合由内置策略（`auto`、`omega`、`cases`、`refl`、`apply`）消解的 `@verify(formal)` 定理：
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+运行 `verum verify` 以对策略声明进行类型检查，并通过求解器与证明内核消解该定理：
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="当前策略展开边界"}
+用户自定义的 `tactic` 声明会经由 `compile_tactic` / `tactic_laws::normalize()` 完成解析、类型检查与编译。从 `proof by custom_tactic()` 直接向自定义命名策略分派证明搜索的功能仍在接入 `verum verify` 中；目前请使用内置策略（`auto`、`omega`、`cases`、`refl`、`apply`）端到端消解验证义务。
 :::
 
 ---

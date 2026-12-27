@@ -4,18 +4,38 @@ title: Tur Bahasa
 description: Tur sepuluh menit tentang Verum — tipe, protokol, tipe penyempurnaan, referensi, konteks, konkurensi, verifikasi, dan pemrograman meta.
 locale: "id"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/id/docs/getting-started/tour"
 ---
 
 # Tur Bahasa {#language-tour}
 
 Sepuluh menit. Sebelas fitur inti. Tanpa basa-basi. Sebuah tinjauan sintaks
-yang cepat — setiap cuplikan adalah kode Verum asli, bukan pseudokode, namun
-beberapa di antaranya sengaja diringkas agar fitur yang dibahas tetap menjadi
-fokus utama (misalnya, contoh asinkron yang mengabaikan tipe pembantunya
-sendiri). Perlakukan halaman ini sebagai peta, bukan sumber salin-tempel;
-ikuti bab yang ditautkan di bawah setiap bagian untuk versi lengkap dan utuh.
+yang cepat — setiap cuplikan adalah kode Verum asli, bukan pseudokode, meski
+beberapa bagian selanjutnya sengaja diringkas agar satu fitur tetap menjadi
+fokus utama.
+
+## Coba dalam 30 detik {#try-it-in-30-seconds}
+
+Salin program mandiri ini ke dalam `tour.vr` dan jalankan `verum run --interp tour.vr`:
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+Perlakukan sebelas bagian di bawah ini sebagai peta; ikuti bab yang ditautkan
+di akhir halaman untuk versi lengkap dan utuh dari setiap fitur.
 
 ## 1. Tipe dan fungsi {#1-types-and-functions}
 

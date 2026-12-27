@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error verfügt über reine Regressions-Interpreter-Abdeckung für Format-IDs und ConfigError-Routing; die Suiten format, json, toml, registry und convert bleiben in INVENTORY.md unverifiziert."
 locale: "de"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "477e54ad2e9120f6"
+canonicalSha256: "0041b8c4c86d8c68"
 slug: "/de/docs/stdlib/configuration"
 ---
 
@@ -35,22 +35,27 @@ dieselbe `FormatRegistry` ein.
 
 ```verum
 mount core.configuration.{
-    ConfigError, LossPolicy, convert, format_id_json, format_id_toml, load_text_for_path,
+    ConfigError, format_id_json, load_text_for_path, dump_text,
 };
 mount core.configuration.value.{as_int, as_string, as_table};
 
 fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     // Format automatisch aus der Dateierweiterung über builtin_registry() erkennen.
-    let doc = load_text_for_path(toml_source, &"Verum.toml")?;
+    let filename = "Verum.toml";
+    let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let name = as_string(root.get(&"name").unwrap()).unwrap();
-    let port = as_int(root.get(&"port").unwrap()).unwrap();
+    let k_name = "name";
+    let k_port = "port";
+    let name_val = root.get(&k_name).unwrap();
+    let port_val = root.get(&k_port).unwrap();
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
-    // TOML -> JSON konvertieren und jede verlustbehaftete Umwandlung ablehnen.
-    let converted = convert(toml_source, &format_id_toml(), &format_id_json(), LossPolicy.Reject)?;
-    Result.Ok(converted.text)
+    // Den geparsten ConfigValue über builtin_registry() als JSON serialisieren.
+    let dst_fmt = format_id_json();
+    dump_text(&doc, &dst_fmt)
 }
 ```
 

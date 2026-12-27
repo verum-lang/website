@@ -4,18 +4,38 @@ title: Dil Turu
 description: "Verum'da on dakikalık bir tur — türler, protokoller, iyileştirme türleri, referanslar, bağlamlar, eşzamanlılık, doğrulama ve metaprogramlama."
 locale: "tr"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/tr/docs/getting-started/tour"
 ---
 
 # Dil Turu {#language-tour}
 
 On dakika. On bir temel özellik. Gereksiz söz yok. Hızlı bir sözdizimi
-incelemesi — her kod parçacığı sahte kod değil gerçek Verum kodudur; ancak
-odaktaki özelliği ön planda tutmak için birçoğu kasıtlı olarak kısaltılmıştır
-(örneğin kendi yardımcı türlerini atlayan bir asenkron örnek gibi). Bu sayfayı
-bir kopyala-yapıştır kaynağı olarak değil, bir harita olarak değerlendirin; tam
-ve işlenmiş sürüm için her bölümün altındaki bağlantılı bölümü izleyin.
+incelemesi — her kod parçacığı sahte kod değil gerçek Verum kodudur,
+ancak sonraki birkaç bölüm tek bir özelliği odakta tutmak için
+kısaltılmıştır.
+
+## 30 saniyede deneyin {#try-it-in-30-seconds}
+
+Bu kendi kendine yeten programı `tour.vr` dosyasına kopyalayın ve `verum run --interp tour.vr` komutunu çalıştırın:
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+Aşağıdaki on bir bölümü bir harita olarak değerlendirin; her özelliğin
+tam ve işlenmiş sürümü için sayfanın sonundaki bağlantılı bölümü izleyin.
 
 ## 1. Türler ve fonksiyonlar {#1-types-and-functions}
 

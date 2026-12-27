@@ -4,7 +4,7 @@ title: 合約
 description: "Verum 文件：合約。"
 locale: "zh-tw"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/zh-tw/docs/verification/contracts"
 ---
 
@@ -25,6 +25,35 @@ slug: "/zh-tw/docs/verification/contracts"
 | `ensures` | 函式簽章 | 針對 `result` 及與輸入之間關係的後置條件 |
 | `old(expr)` | `ensures` 內部 | 將已變更的呼叫後狀態關聯至呼叫前狀態（例如 `self.len == old(self.len) + 1`） |
 | `invariant` / `decreases` | `while` / `for` 迴圈與遞迴 | 歸納迴圈性質與良基終止度量（well-founded termination measure） |
+
+## 快速入門 — 通過與反例 {#quick-start}
+
+撰寫一個帶有前置條件與後置條件的函式，接著執行 `verum verify`，讓 SMT 求解器證明（或反駁）該義務：
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+執行 `verum verify` 會在所有滿足 `hi >= 0` 的輸入上消解該後置條件：
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+如果您破壞了 `else if` 分支（`if x < 0 { 0 } else { x }`），求解器會產生一個具體的反例，而非靜默的執行期錯誤：
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## 子句語法一覽 {#clause-syntax-at-a-glance}
 

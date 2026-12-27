@@ -4,7 +4,7 @@ title: "DSL Taktik"
 description: "Dokumentasi Verum: DSL Taktik."
 locale: "id"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/id/docs/verification/tactic-dsl"
 ---
 
@@ -31,6 +31,48 @@ oleh taktik akan diperiksa ulang oleh `verum_kernel`, dan taktik yang didukung
 SMT tetap tunduk pada batas kepercayaan solver (`replay_smt_cert` mengembalikan
 `Err(KernelError.UnsupportedSmtCertificate)` alih-alih menerima jejak solver
 yang buram sebagai derivasi kernel).
+:::
+
+---
+
+## Mulai cepat — taktik kustom dan teorema terverifikasi {#quick-start}
+
+Deklarasikan kombinator taktik yang dapat digunakan ulang dengan kata kunci
+`tactic` bersama teorema `@verify(formal)` yang dituntaskan oleh taktik
+bawaan (`auto`, `omega`, `cases`, `refl`, `apply`):
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+Jalankan `verum verify` untuk memeriksa tipe deklarasi taktik dan menuntaskan
+teorema melalui solver serta kernel pembuktian:
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="Batasan ekspansi taktik saat ini"}
+Deklarasi `tactic` buatan pengguna dapat diurai, diperiksa tipenya, dan
+dikompilasi melalui `compile_tactic` / `tactic_laws::normalize()`. Pengiriman
+pencarian bukti langsung atas taktik bernama kustom dari `proof by custom_tactic()`
+masih sedang disambungkan ke dalam `verum verify`; gunakan taktik bawaan
+(`auto`, `omega`, `cases`, `refl`, `apply`) untuk menuntaskan kewajiban secara
+menyeluruh saat ini.
 :::
 
 ---

@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformità dell'interprete copre le superfici dati pure attraverso core.meta (partial su attribute, quote, span, token e contexts; regression-only su mod, reflection, tactic, oracle, diakrisis_attrs e framework_hygiene). I dispatcher dei contesti forniti dal compilatore vengono eseguiti all'interno del valutatore meta a tempo di compilazione del compilatore anziché in librerie runtime autonome."
 locale: "it"
 canonicalId: "stdlib/meta"
-canonicalSha256: "eda488b4008ee964"
+canonicalSha256: "32ba52fda549f986"
 slug: "/it/docs/stdlib/meta"
 ---
 
@@ -110,8 +110,12 @@ sono riesportati alla radice dell'ombrello. Montali esplicitamente da
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+I gruppi di contesti come `using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`
+sono dichiarati in `core.meta.contexts`; elenca esplicitamente i contesti costitutivi
+nelle clausole `mount` e `using [...]` quando scrivi funzioni meta cross-modulo.
 
 I sottomoduli specializzati (`core.meta.quote`, `core.meta.tactic`,
 `core.meta.diakrisis_attrs`, `core.meta.oracle`) vengono montati tramite
@@ -123,10 +127,10 @@ percorso qualificato.
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

@@ -4,7 +4,7 @@ title: "Huấn luyện một mạng nơ-ron nhỏ"
 description: "Bộ phân loại MNIST với math.nn, autodiff và các tensor động."
 locale: "vi"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "0de94673369b1eff"
+canonicalSha256: "c6a045a055647025"
 slug: "/vi/docs/tutorials/small-nn"
 ---
 
@@ -446,6 +446,25 @@ fn output_layer_produces_finite_gradients() {
 ```
 
 ## 7. Chạy chương trình {#7-run}
+
+### Chạy thử nhanh không cần tải xuống (dữ liệu tổng hợp) {#zero-download-smoke-run}
+
+Để chạy thử mô hình, hàm mất mát, băng ghi autodiff và vòng lặp cập nhật
+AdamW trước khi tải bộ lưu trữ MNIST, hãy xác minh trực tiếp hai bài kiểm
+thử đơn vị tổng hợp trong `tests/mnist_test.vr`:
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+Bạn cũng có thể thay thế bằng một `Dataset` tổng hợp (`DynTensor<Float>.randn(&[64, 784])`
+và các nhãn ngẫu nhiên trong `0..10`) bên trong `src/main.vr` để đo thông
+lượng đầu cuối mà không cần truy cập mạng.
+
+### Chạy huấn luyện MNIST đầy đủ {#full-mnist-training-run}
 
 Tải bộ dữ liệu MNIST trước (kinh điển):
 

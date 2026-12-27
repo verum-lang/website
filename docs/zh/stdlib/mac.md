@@ -6,7 +6,7 @@ status: unverified
 status_detail: "纯 Verum 实现的 HMAC 与 Poly1305。Poly1305 与 HMAC 测试套件在一致性清单中仍处于未验证状态；解释器已知答案检查已覆盖 HMAC-SHA-256 与 PreparedHmacSha256。"
 locale: "zh"
 canonicalId: "stdlib/mac"
-canonicalSha256: "913bd3e4f1152e80"
+canonicalSha256: "9add09faf403b01e"
 slug: "/zh/docs/stdlib/mac"
 ---
 
@@ -79,10 +79,12 @@ fn verify_cookie(cookie_key: &[Byte; 32], payload: &[Byte], tag: &[Byte; 32]) ->
     constant_time_eq(&expected, tag)
 }
 
-fn handle_cookie(payload: &[Byte]) -> Bool {
-    let cookie_key: [Byte; 32] = load_secret("cookie_key");
-    let (_, tag) = sign_cookie(&cookie_key, payload);
-    verify_cookie(&cookie_key, payload, &tag)
+fn main() {
+    // 在生产环境中请从密钥管理器加载 32 字节密钥。
+    let cookie_key: [Byte; 32] = [0x42_u8; 32];
+    let payload: [Byte; 11] = [115, 101, 115, 115, 105, 111, 110, 61, 52, 50, 59];
+    let (_, tag) = sign_cookie(&cookie_key, &payload);
+    assert(verify_cookie(&cookie_key, &payload, &tag));
 }
 ```
 

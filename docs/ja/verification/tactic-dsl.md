@@ -4,7 +4,7 @@ title: タクティク DSL
 description: "Verum ドキュメント: タクティク DSL。"
 locale: "ja"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/ja/docs/verification/tactic-dsl"
 ---
 
@@ -16,6 +16,40 @@ slug: "/ja/docs/verification/tactic-dsl"
 
 :::note{title="表層構文と信頼境界"}
 カスタムタクティクは属性としてではなく、`tactic` キーワード（`tactic name(...) { ... }`）で宣言します。組み込み、標準ライブラリ、ユーザー作成を問わず、すべてのタクティクは Verum の信頼計算基盤（TCB）の外部に位置します。タクティクが構築した証明項はいずれも `verum_kernel` によって再検査され、SMT バックエンドのタクティクも引き続きソルバの信頼境界に従います（`replay_smt_cert` は不透明なソルバトレースをカーネル導出として受理するのではなく、`Err(KernelError.UnsupportedSmtCertificate)` を返します）。
+:::
+
+---
+
+## クイックスタート — カスタムタクティクと検証済み定理 {#quick-start}
+
+`tactic` キーワードで再利用可能なタクティクコンビネータを宣言するとともに、組み込みタクティク（`auto`、`omega`、`cases`、`refl`、`apply`）で解決される `@verify(formal)` 定理を記述します。
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+`verum verify` を実行してタクティク宣言を型チェックし、ソルバおよび証明カーネルを通じて定理を証明します。
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="現在のタクティク展開の境界"}
+ユーザー定義の `tactic` 宣言は、`compile_tactic` / `tactic_laws::normalize()` を通じてパース、型チェック、およびコンパイルされます。`proof by custom_tactic()` からカスタムの名前付きタクティクを直接証明探索へディスパッチする処理は現在 `verum verify` へ組み込み中です。現時点で証明義務をエンドツーエンドで解決するには、組み込みタクティク（`auto`、`omega`、`cases`、`refl`、`apply`）を使用してください。
 :::
 
 ---

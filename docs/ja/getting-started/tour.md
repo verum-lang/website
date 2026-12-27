@@ -4,13 +4,34 @@ title: "言語ツアー"
 description: "10 分で巡る Verum ツアー — 型、プロトコル、篩型、参照、コンテキスト、並行処理、検証、メタプログラミング。"
 locale: "ja"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/ja/docs/getting-started/tour"
 ---
 
 # 言語ツアー {#language-tour}
 
-10 分間。11 個のコア機能。無駄を省いた、スピーディな構文の概観です — すべてのスニペットは擬似コードではなく実際の Verum コードですが、各機能に焦点を絞るために意図的に省略している箇所がいくつかあります（たとえば非同期の例では独自のヘルパー型を省略しています）。このページはコピー＆ペースト用のソースではなく案内図として読み、完全で動作するコードについては各セクション下のリンク先の章へ進んでください。
+10 分間。11 個のコア機能。無駄を省いた、スピーディな構文の概観です — すべてのスニペットは擬似コードではなく実際の Verum コードですが、後半のセクションのいくつかでは 1 つの機能に焦点を絞るために一部を省略しています。
+
+## 30 秒で試す {#try-it-in-30-seconds}
+
+この自己完結したプログラムを `tour.vr` にコピーし、`verum run --interp tour.vr` を実行してください。
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+以下の 11 個のセクションは案内図として読み、各機能の完全で動作するコードについてはページ末尾のリンク先の章へ進んでください。
 
 ## 1. 型と関数 {#1-types-and-functions}
 

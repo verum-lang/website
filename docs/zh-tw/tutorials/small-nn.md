@@ -4,7 +4,7 @@ title: 訓練小型神經網路
 description: 使用 math.nn、自動微分與動態張量實作 MNIST 分類器。
 locale: "zh-tw"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "0de94673369b1eff"
+canonicalSha256: "c6a045a055647025"
 slug: "/zh-tw/docs/tutorials/small-nn"
 ---
 
@@ -434,6 +434,21 @@ fn output_layer_produces_finite_gradients() {
 ```
 
 ## 7. 執行 {#7-run}
+
+### 零下載冒煙測試（合成資料） {#zero-download-smoke-run}
+
+若要在下載 MNIST 封存檔之前驗證模型、損失函式、自動微分膠帶（autodiff tape）與 AdamW 更新迴圈，請直接驗證 `tests/mnist_test.vr` 中的兩個合成單元測試：
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+您也可以在 `src/main.vr` 中替換為合成的 `Dataset`（`DynTensor<Float>.randn(&[64, 784])` 與 `0..10` 的隨機標籤），以在無需網路連線的情況下進行端對端吞吐量基準測試。
+
+### 完整 MNIST 訓練執行 {#full-mnist-training-run}
 
 先下載 MNIST（經典資料集）：
 

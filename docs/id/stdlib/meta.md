@@ -6,7 +6,7 @@ status: partial
 status_detail: "Kesesuaian interpreter mencakup permukaan data murni di seluruh core.meta (parsial pada attribute, quote, span, token, dan contexts; hanya regresi pada mod, reflection, tactic, oracle, diakrisis_attrs, dan framework_hygiene). Dispatcher konteks yang disediakan kompilator dieksekusi di dalam evaluator meta waktu-kompilasi milik kompilator, bukan pustaka runtime mandiri."
 locale: "id"
 canonicalId: "stdlib/meta"
-canonicalSha256: "eda488b4008ee964"
+canonicalSha256: "32ba52fda549f986"
 slug: "/id/docs/stdlib/meta"
 ---
 
@@ -109,8 +109,13 @@ diekspor ulang di akar payung. Mount secara eksplisit dari
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+Grup konteks seperti `using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`
+dideklarasikan di `core.meta.contexts`; cantumkan konteks penyusunnya secara
+eksplisit di dalam klausa `mount` dan `using [...]` saat menulis fungsi meta
+lintas modul.
 
 Submodul khusus (`core.meta.quote`, `core.meta.tactic`,
 `core.meta.diakrisis_attrs`, `core.meta.oracle`) di-mount melalui jalur
@@ -122,10 +127,10 @@ terkualifikasi.
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

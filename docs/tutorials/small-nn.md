@@ -444,6 +444,25 @@ fn output_layer_produces_finite_gradients() {
 
 ## 7. Run
 
+### Zero-download smoke run (synthetic data) {#zero-download-smoke-run}
+
+To exercise the model, loss, autodiff tape, and AdamW update loop before
+downloading the MNIST archive, verify the two synthetic unit tests in
+`tests/mnist_test.vr` directly:
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+You can also substitute a synthetic `Dataset` (`DynTensor<Float>.randn(&[64, 784])`
+and random labels in `0..10`) inside `src/main.vr` to benchmark throughput
+end to end without network access.
+
+### Full MNIST training run {#full-mnist-training-run}
+
 Download MNIST first (classic):
 
 ```bash

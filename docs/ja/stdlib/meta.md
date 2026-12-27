@@ -6,7 +6,7 @@ status: partial
 status_detail: "インタプリタ適合性テストでは core.meta 全体の純粋データサーフェスをカバーしています（attribute、quote、span、token、contexts は partial、mod、reflection、tactic、oracle、diakrisis_attrs、framework_hygiene は regression-only）。コンパイラ提供のコンテキストディスパッチャは、独立したランタイムライブラリではなくコンパイラのコンパイル時メタ評価器内で実行されます。"
 locale: "ja"
 canonicalId: "stdlib/meta"
-canonicalSha256: "eda488b4008ee964"
+canonicalSha256: "32ba52fda549f986"
 slug: "/ja/docs/stdlib/meta"
 ---
 
@@ -80,8 +80,10 @@ slug: "/ja/docs/stdlib/meta"
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+`using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]` のようなコンテキストグループは `core.meta.contexts` で宣言されています。モジュールを跨ぐメタ関数を記述する際は、`mount` 句と `using [...]` 句に構成コンテキストを明示的に列挙してください。
 
 特化型サブモジュール（`core.meta.quote`、`core.meta.tactic`、`core.meta.diakrisis_attrs`、`core.meta.oracle`）は修飾パスでマウントします。
 :::
@@ -91,10 +93,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

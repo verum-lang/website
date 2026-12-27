@@ -4,7 +4,7 @@ title: "작은 신경망 학습하기"
 description: "math.nn, 자동 미분(autodiff), 동적 텐서를 활용한 MNIST 분류기입니다."
 locale: "ko"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "0de94673369b1eff"
+canonicalSha256: "c6a045a055647025"
 slug: "/ko/docs/tutorials/small-nn"
 ---
 
@@ -446,6 +446,23 @@ fn output_layer_produces_finite_gradients() {
 ```
 
 ## 7. 실행 {#7-run}
+
+### 다운로드 없는 스모크 실행 (합성 데이터) {#zero-download-smoke-run}
+
+MNIST 아카이브를 다운로드하기 전에 모델, 손실 함수, 자동 미분 테이프, AdamW 업데이트 루프를
+미리 점검하려면 `tests/mnist_test.vr`에 있는 두 개의 합성 단위 테스트를 바로 검증해 보십시오:
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+네트워크 접근 없이 종단 간 처리량을 벤치마크하려면 `src/main.vr` 내부에서 합성 `Dataset`
+(`DynTensor<Float>.randn(&[64, 784])` 및 `0..10` 범위의 무작위 레이블)으로 대체할 수도 있습니다.
+
+### 전체 MNIST 학습 실행 {#full-mnist-training-run}
 
 먼저 MNIST 데이터를 다운로드합니다(전통적인 방식):
 

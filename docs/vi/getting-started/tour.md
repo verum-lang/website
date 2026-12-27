@@ -4,18 +4,37 @@ title: Tham quan ngôn ngữ
 description: "Chuyến tham quan Verum trong mười phút — kiểu dữ liệu, giao thức, kiểu tinh chỉnh, tham chiếu, ngữ cảnh, đồng thời, kiểm chứng và siêu lập trình."
 locale: "vi"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/vi/docs/getting-started/tour"
 ---
 
 # Tham quan ngôn ngữ {#language-tour}
 
 Mười phút. Mười một tính năng cốt lõi. Không rườm rà. Một bản khảo sát cú pháp nhanh —
-mọi đoạn mã đều là mã Verum thực thụ, không phải mã giả, nhưng một số đoạn được
-rút gọn có chủ đích để giữ trọng tâm vào tính năng đang xét (chẳng hạn, một ví dụ
-bất đồng bộ lược bỏ các kiểu trợ giúp riêng của nó). Hãy xem trang này như một tấm bản đồ,
-không phải nguồn sao chép-dán; hãy theo liên kết chương tương ứng dưới mỗi mục để xem phiên bản
-đầy đủ và hoàn chỉnh.
+mọi đoạn mã đều là mã Verum thực thụ, không phải mã giả, dù một số mục sau được
+rút gọn để giữ trọng tâm vào từng tính năng.
+
+## Thử ngay trong 30 giây {#try-it-in-30-seconds}
+
+Sao chép chương trình độc lập này vào `tour.vr` và chạy `verum run --interp tour.vr`:
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+Hãy xem mười một mục bên dưới như một tấm bản đồ; hãy theo liên kết chương tương ứng
+ở cuối trang để xem phiên bản đầy đủ và hoàn chỉnh của từng tính năng.
 
 ## 1. Kiểu dữ liệu và hàm {#1-types-and-functions}
 

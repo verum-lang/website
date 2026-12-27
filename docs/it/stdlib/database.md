@@ -5,7 +5,7 @@ status: partial
 status_detail: "Anello 5 (domain). I moduli comuni per errori/tipi/migrazioni e alcuni moduli wire e di autenticazione di MySQL/PostgreSQL dispongono di copertura sotto interprete in core-tests/database; il motore SQLite nativo e i percorsi live multi-backend restano parziali o non verificati."
 locale: "it"
 canonicalId: "stdlib/database"
-canonicalSha256: "e5e1b57e6de4f768"
+canonicalSha256: "748aba804a02e88c"
 slug: "/it/docs/stdlib/database"
 ---
 
@@ -42,14 +42,25 @@ tra fornitori) sia l'API del motore embedded **loom** (`core.database.sqlite.nat
 Apri un database SQLite embedded in-memory ("loom") con permessi DDL, crea una tabella, inserisci una riga e rileggila tramite query:
 
 ```verum
-mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+mount core.database.common.error.DbError;
+mount core.database.sqlite.connection.{SqliteConnection, SqliteValue};
 
-fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
-    let mut db: Database = open_admin()?;
-    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
-    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
-    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+const DDL: Text = "CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)";
+const INS: Text = "INSERT INTO items (id, title) VALUES (1, 'spindle')";
+const SEL: Text = "SELECT id, title FROM items ORDER BY id";
+
+fn run_queries(db: &mut SqliteConnection) -> Result<Int, DbError> {
+    db.execute(&DDL)?;
+    db.execute(&INS)?;
+    let rows: List<List<SqliteValue>> = db.query_all(&SEL)?;
     Result.Ok(rows.len())
+}
+
+fn main() {
+    let mut db = SqliteConnection.open_in_memory_admin().unwrap();
+    let count = run_queries(&mut db).unwrap();
+    assert_eq(count, 1);
+    print(f"sqlite rows = {count}\n");
 }
 ```
 

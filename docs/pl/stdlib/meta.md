@@ -6,7 +6,7 @@ status: partial
 status_detail: "Zgodność w interpreterze pokrywa czyste powierzchnie danych w całym core.meta (partial dla attribute, quote, span, token i contexts; regression-only dla mod, reflection, tactic, oracle, diakrisis_attrs i framework_hygiene). Dyspozytory kontekstów dostarczanych przez kompilator działają wewnątrz ewaluatora meta czasu kompilacji zamiast samodzielnych bibliotek uruchomieniowych."
 locale: "pl"
 canonicalId: "stdlib/meta"
-canonicalSha256: "eda488b4008ee964"
+canonicalSha256: "32ba52fda549f986"
 slug: "/pl/docs/stdlib/meta"
 ---
 
@@ -104,8 +104,12 @@ reeksportowane w głównym module parasola. Montuj je jawnie z `core.meta.contex
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+Grupy kontekstów takie jak `using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`
+są zadeklarowane w `core.meta.contexts`; podczas pisania meta-funkcji między
+modułami wymieniaj ich konteksty składowe jawnie w klauzulach `mount` oraz `using [...]`.
 
 Wyspecjalizowane podmoduły (`core.meta.quote`, `core.meta.tactic`,
 `core.meta.diakrisis_attrs`, `core.meta.oracle`) montuje się przez pełną ścieżkę kwalifikowaną.
@@ -116,10 +120,10 @@ Wyspecjalizowane podmoduły (`core.meta.quote`, `core.meta.tactic`,
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

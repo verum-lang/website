@@ -4,7 +4,7 @@ title: Contrats
 description: "Documentation Verum : Contrats."
 locale: "fr"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/fr/docs/verification/contracts"
 ---
 
@@ -34,6 +34,38 @@ sur celles-ci. Si vous essayez d’observer une violation de contrat et que
 | `ensures` | Signature de fonction | Postconditions sur `result` et relations avec les entrées |
 | `old(expr)` | À l’intérieur d’`ensures` | Relier l’état modifié après appel à l’état avant appel (par ex. `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | Boucles `while` / `for` et récursion | Propriétés inductives de boucle et mesures de terminaison bien fondées |
+
+## Démarrage rapide — succès vs contre-exemple {#quick-start}
+
+Écrivez une fonction dotée d’une précondition et d’une postcondition, puis
+exécutez `verum verify` pour que le solveur SMT prouve (ou réfute) l’obligation :
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+L’exécution de `verum verify` décharge la postcondition pour toutes les entrées
+satisfaisant `hi >= 0` :
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+Si vous cassez la branche `else if` (`if x < 0 { 0 } else { x }`), le solveur
+produit un contre-exemple concret au lieu d’un bogue silencieux à l’exécution :
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## Syntaxe des clauses en un coup d’œil {#clause-syntax-at-a-glance}
 

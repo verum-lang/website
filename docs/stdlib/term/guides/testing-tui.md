@@ -15,11 +15,46 @@ testing. Three layers of tests cover the whole stack:
 ## 1. Unit-test `update`
 
 The two models below are YOURS, not the library's — a TUI model is
-whatever record your `update` is implemented on. `CounterModel` is
-introduced on the model page; `DataModel` is the second one this file
-uses, and it is spelled out here so the block stands alone:
+whatever record your `update` is implemented on. Both `CounterModel`
+and `DataModel` are spelled out here so every test block on this page
+stands alone:
 
 ```verum
+mount core.term.app.command.Command;
+mount core.term.event.{Event, KeyCode};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.style.Style;
+mount core.term.widget.{Block, Borders, Line, Paragraph, Widget};
+
+type Msg is Increment | Decrement | Load;
+
+type CounterModel is { count: Int };
+
+implement CounterModel {
+    public fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; Command.none() }
+            Msg.Decrement => { self.count -= 1; Command.none() }
+            Msg.Load      => Command.none(),
+        }
+    }
+
+    public fn handle_event(&self, ev: Event) -> Maybe<Msg> {
+        match ev {
+            Event.Key(k) if k.code is KeyCode.Up   => Maybe.Some(Msg.Increment),
+            Event.Key(k) if k.code is KeyCode.Down => Maybe.Some(Msg.Decrement),
+            _ => Maybe.None,
+        }
+    }
+
+    public fn widget(&self) -> Paragraph {
+        Paragraph.new().text([Line.raw(" ↑ increment · ↓ decrement ")])
+            .block(Block.new().borders(Borders.ALL).title(f" Counter: {self.count} "))
+            .style(Style.new())
+    }
+}
+
 type DataModel is { rows: List<Text>, loading: Bool };
 
 implement DataModel {

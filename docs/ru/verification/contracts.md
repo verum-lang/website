@@ -4,7 +4,7 @@ title: Контракты
 description: "Документация Verum: контракты."
 locale: "ru"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/ru/docs/verification/contracts"
 ---
 
@@ -33,6 +33,38 @@ slug: "/ru/docs/verification/contracts"
 | `ensures` | Сигнатура функции | Постусловий на `result` и связей с входными аргументами |
 | `old(expr)` | Внутри `ensures` | Связывания изменённого состояния после вызова с состоянием до вызова (например, `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | Циклы `while` / `for` и рекурсия | Индуктивных свойств циклов и фундированных мер завершения |
+
+## Быстрый старт — прохождение проверки и контрпример {#quick-start}
+
+Напишите функцию с предусловием и постусловием, затем запустите
+`verum verify`, чтобы SMT-решатель доказал (или опроверг) обязательство:
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+Запуск `verum verify` доказывает постусловие для всех входных значений,
+удовлетворяющих `hi >= 0`:
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+Если сломать ветку `else if` (`if x < 0 { 0 } else { x }`), решатель
+построит конкретный контрпример вместо скрытой ошибки во время выполнения:
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## Краткий обзор синтаксиса секций {#clause-syntax-at-a-glance}
 

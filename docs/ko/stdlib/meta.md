@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성 테스트는 core.meta 전반의 순수 데이터 표면을 다룹니다(attribute, quote, span, token, contexts는 partial; mod, reflection, tactic, oracle, diakrisis_attrs, framework_hygiene는 regression-only). 컴파일러가 제공하는 컨텍스트 디스패처는 독립 실행형 런타임 라이브러리가 아니라 컴파일러의 컴파일 타임 메타 평가기 내부에서 실행됩니다."
 locale: "ko"
 canonicalId: "stdlib/meta"
-canonicalSha256: "eda488b4008ee964"
+canonicalSha256: "32ba52fda549f986"
 slug: "/ko/docs/stdlib/meta"
 ---
 
@@ -91,8 +91,12 @@ slug: "/ko/docs/stdlib/meta"
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+`using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`와 같은
+컨텍스트 그룹은 `core.meta.contexts`에 선언되어 있습니다. 모듈 간 메타 함수를 작성할 때는
+`mount` 및 `using [...]` 절에 구성 컨텍스트를 명시적으로 나열하십시오.
 
 특수 하위 모듈(`core.meta.quote`, `core.meta.tactic`,
 `core.meta.diakrisis_attrs`, `core.meta.oracle`)은 정규화된 경로로 마운트합니다.
@@ -103,10 +107,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

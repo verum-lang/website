@@ -4,18 +4,37 @@ title: Tour d'horizon du langage
 description: "Un tour d'horizon de Verum en dix minutes — types, protocoles, raffinements, références, contextes, concurrence, vérification et métaprogrammation."
 locale: "fr"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/fr/docs/getting-started/tour"
 ---
 
 # Tour d'horizon du langage {#language-tour}
 
 Dix minutes. Onze fonctionnalités fondamentales. Sans fioritures. Un aperçu rapide de la syntaxe —
-chaque extrait est du véritable code Verum, pas du pseudocode, mais plusieurs sont
-volontairement abrégés pour garder la fonctionnalité ciblée au premier plan (un exemple
-asynchrone qui élide ses propres types auxiliaires, par exemple). Considérez cette
-page comme une carte, et non comme une source à copier-coller ; suivez le chapitre
-lié sous chaque section pour obtenir la version complète et détaillée.
+chaque extrait est du véritable code Verum, pas du pseudocode, bien que plusieurs
+sections ultérieures soient abrégées pour garder une fonctionnalité au premier plan.
+
+## Essayez en 30 secondes {#try-it-in-30-seconds}
+
+Copiez ce programme autonome dans `tour.vr` et exécutez `verum run --interp tour.vr` :
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+Considérez les onze sections ci-dessous comme une carte ; suivez le chapitre lié
+à la fin de la page pour obtenir la version complète et détaillée de chaque fonctionnalité.
 
 ## 1. Types et fonctions {#1-types-and-functions}
 

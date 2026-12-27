@@ -4,7 +4,7 @@ title: 契约
 description: "Verum 文档：契约。"
 locale: "zh"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/zh/docs/verification/contracts"
 ---
 
@@ -25,6 +25,35 @@ slug: "/zh/docs/verification/contracts"
 | `ensures` | 函数签名 | 对 `result` 的后置条件及与输入之间的关系 |
 | `old(expr)` | `ensures` 内部 | 将发生变更后的状态关联到调用前状态（例如 `self.len == old(self.len) + 1`） |
 | `invariant` / `decreases` | `while` / `for` 循环与递归 | 归纳循环性质与良基终止度量 |
+
+## 快速开始——通过与反例 {#quick-start}
+
+编写一个带有前置条件和后置条件的函数，然后运行 `verum verify`，让 SMT 求解器证明（或反驳）该验证义务：
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+运行 `verum verify` 可针对所有满足 `hi >= 0` 的输入消解该后置条件：
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+如果你破坏了 `else if` 分支（`if x < 0 { 0 } else { x }`），求解器会给出具体反例，而不是留下静默的运行时缺陷：
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## 子句语法概览 {#clause-syntax-at-a-glance}
 

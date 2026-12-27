@@ -4,7 +4,7 @@ title: "DSL de Táticas"
 description: "Documentação do Verum: DSL de Táticas."
 locale: "pt-br"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/pt-br/docs/verification/tactic-dsl"
 ---
 
@@ -34,6 +34,47 @@ SMT permanecem sujeitas à fronteira de confiança do solucionador
 (`replay_smt_cert` retorna `Err(KernelError.UnsupportedSmtCertificate)` em
 vez de admitir rastros opacos de solucionadores como derivações do
 núcleo).
+:::
+
+---
+
+## Início rápido — táticas personalizadas e teoremas verificados {#quick-start}
+
+Declare combinadores de tática reutilizáveis com a palavra-chave `tactic` ao lado
+de teoremas `@verify(formal)` descarregados por táticas embutidas (`auto`,
+`omega`, `cases`, `refl`, `apply`):
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+Execute `verum verify` para verificar os tipos da declaração de tática e descarregar
+o teorema por meio do solucionador e do núcleo de prova:
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="Limite atual de expansão de táticas"}
+Declarações `tactic` definidas pelo usuário são analisadas sintaticamente, verificadas quanto aos tipos e compiladas por
+`compile_tactic` / `tactic_laws::normalize()`. O despacho direto na busca de provas
+de táticas nomeadas personalizadas a partir de `proof by custom_tactic()` ainda está
+sendo conectado ao `verum verify`; use táticas embutidas (`auto`, `omega`,
+`cases`, `refl`, `apply`) para descarregar obrigações de ponta a ponta hoje.
 :::
 
 ---

@@ -4,7 +4,7 @@ title: Taktik-DSL
 description: "Verum-Dokumentation: Taktik-DSL."
 locale: "de"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/de/docs/verification/tactic-dsl"
 ---
 
@@ -32,6 +32,48 @@ konstruiert, wird von `verum_kernel` erneut geprüft, und SMT-gestützte
 Taktiken unterliegen weiterhin der Solver-Vertrauensgrenze (`replay_smt_cert`
 gibt `Err(KernelError.UnsupportedSmtCertificate)` zurück, statt opake
 Solver-Traces als Kernel-Herleitungen zuzulassen).
+:::
+
+---
+
+## Schnellstart — benutzerdefinierte Taktiken und verifizierte Theoreme {#quick-start}
+
+Deklarieren Sie wiederverwendbare Taktik-Kombinatoren mit dem Schlüsselwort
+`tactic` neben `@verify(formal)`-Theoremen, die durch eingebaute Taktiken
+(`auto`, `omega`, `cases`, `refl`, `apply`) entladen werden:
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+Führen Sie `verum verify` aus, um die Taktik-Deklaration zu typprüfen und das
+Theorem über Solver und Beweiskernel zu entladen:
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="Aktuelle Grenze der Taktik-Expansion"}
+Benutzerdefinierte `tactic`-Deklarationen werden über `compile_tactic` /
+`tactic_laws::normalize()` geparst, typgeprüft und kompiliert. Der direkte
+Beweissuch-Dispatch benutzerdefinierter benannter Taktiken aus
+`proof by custom_tactic()` wird derzeit noch in `verum verify` verdrahtet;
+verwenden Sie heute eingebaute Taktiken (`auto`, `omega`, `cases`, `refl`,
+`apply`), um Verpflichtungen Ende-zu-Ende zu entladen.
 :::
 
 ---

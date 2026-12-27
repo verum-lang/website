@@ -4,7 +4,7 @@ title: Kontrak
 description: "Dokumentasi Verum: Kontrak."
 locale: "id"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/id/docs/verification/contracts"
 ---
 
@@ -34,6 +34,39 @@ pada kewajiban tersebut. Jika Anda mencoba melihat pelanggaran kontrak dan
 | `ensures` | Tanda tangan fungsi | Pascasyarat pada `result` dan hubungannya dengan masukan |
 | `old(expr)` | Di dalam `ensures` | Menghubungkan keadaan pasca-mutasi dengan keadaan pra-panggilan (misalnya `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | Perulangan `while` / `for` & rekursi | Properti perulangan induktif dan ukuran terminasi berdasar baik (*well-founded*) |
+
+## Mulai cepat — lolos vs contoh penyangkal {#quick-start}
+
+Tulis fungsi dengan prasyarat dan pascasyarat, lalu jalankan
+`verum verify` agar solver SMT membuktikan (atau menyangkal) kewajibannya:
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+Menjalankan `verum verify` menuntaskan pascasyarat di seluruh masukan yang
+memenuhi `hi >= 0`:
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+Jika Anda merusak cabang `else if` (`if x < 0 { 0 } else { x }`), solver
+akan menghasilkan contoh penyangkal konkret alih-alih bug waktu jalan yang
+tersembunyi:
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## Sekilas tentang sintaks klausa {#clause-syntax-at-a-glance}
 

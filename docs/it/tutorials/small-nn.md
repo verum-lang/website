@@ -4,7 +4,7 @@ title: Addestrare una piccola rete neurale
 description: Classificatore MNIST con math.nn, autodiff e tensori dinamici.
 locale: "it"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "0de94673369b1eff"
+canonicalSha256: "c6a045a055647025"
 slug: "/it/docs/tutorials/small-nn"
 ---
 
@@ -445,6 +445,25 @@ fn output_layer_produces_finite_gradients() {
 ```
 
 ## 7. Esecuzione {#7-run}
+
+### Esecuzione smoke senza download (dati sintetici) {#zero-download-smoke-run}
+
+Per esercitare il modello, la loss, il tape di autodiff e il ciclo di aggiornamento
+AdamW prima di scaricare l'archivio MNIST, verifica direttamente i due test unitari
+sintetici in `tests/mnist_test.vr`:
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+Puoi anche sostituire un `Dataset` sintetico (`DynTensor<Float>.randn(&[64, 784])`
+ed etichette casuali in `0..10`) all'interno di `src/main.vr` per misurare il
+throughput end-to-end senza accesso alla rete.
+
+### Esecuzione completa di addestramento MNIST {#full-mnist-training-run}
 
 Scarica prima MNIST (classico):
 

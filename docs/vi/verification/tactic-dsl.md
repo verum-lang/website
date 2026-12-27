@@ -4,7 +4,7 @@ title: "DSL chiến thuật"
 description: "Tài liệu Verum: DSL chiến thuật."
 locale: "vi"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/vi/docs/verification/tactic-dsl"
 ---
 
@@ -31,6 +31,49 @@ tạo ra đều được `verum_kernel` kiểm tra lại, và các chiến thu�
 chịu ranh giới tin cậy của bộ giải (`replay_smt_cert` trả về
 `Err(KernelError.UnsupportedSmtCertificate)` thay vì chấp nhận các vết bộ giải
 mờ đục như dẫn xuất của nhân).
+:::
+
+---
+
+## Bắt đầu nhanh — chiến thuật tùy chỉnh và định lý được kiểm chứng {#quick-start}
+
+Khai báo các bộ tổ hợp chiến thuật tái sử dụng được bằng từ khóa `tactic`
+cùng với các định lý `@verify(formal)` được giải phóng bởi các chiến thuật
+tích hợp sẵn (`auto`, `omega`, `cases`, `refl`, `apply`):
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+Chạy `verum verify` để kiểm tra kiểu cho khai báo chiến thuật và giải phóng
+định lý thông qua bộ giải cùng nhân chứng minh:
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="Ranh giới mở rộng chiến thuật hiện tại"}
+Các khai báo `tactic` do người dùng định nghĩa đã phân tích cú pháp, kiểm
+tra kiểu và biên dịch qua `compile_tactic` / `tactic_laws::normalize()`.
+Việc điều phối tìm kiếm chứng minh trực tiếp các chiến thuật đặt tên tùy
+chỉnh từ `proof by custom_tactic()` hiện vẫn đang được kết nối vào
+`verum verify`; hãy dùng các chiến thuật tích hợp sẵn (`auto`, `omega`,
+`cases`, `refl`, `apply`) để giải phóng nghĩa vụ đầu cuối ở thời điểm
+hiện tại.
 :::
 
 ---

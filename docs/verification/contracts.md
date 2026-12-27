@@ -30,6 +30,39 @@ check` reports nothing, that's expected — reach for `verum verify`.
 | `old(expr)` | Inside `ensures` | Relating mutated post-state to pre-call state (e.g. `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | `while` / `for` loops & recursion | Inductive loop properties and well-founded termination measures |
 
+## Quick start — pass vs counterexample {#quick-start}
+
+Write a function with a precondition and postcondition, then run
+`verum verify` so the SMT solver proves (or refutes) the obligation:
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+Running `verum verify` discharges the postcondition across all inputs
+satisfying `hi >= 0`:
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+If you break the `else if` branch (`if x < 0 { 0 } else { x }`), the
+solver produces a concrete counterexample instead of a silent runtime
+bug:
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
+
 ## Clause syntax at a glance
 
 Verum accepts contract clauses in two equivalent shapes.

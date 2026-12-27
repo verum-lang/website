@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (domain)。共通エラー／型／マイグレーションおよび一部の MySQL／PostgreSQL ワイヤ／認証モジュールは core-tests/database でインタープリタカバレッジを持ちます。ネイティブ SQLite エンジンおよびライブなマルチバックエンド経路は部分的または未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/database"
-canonicalSha256: "e5e1b57e6de4f768"
+canonicalSha256: "748aba804a02e88c"
 slug: "/ja/docs/stdlib/database"
 ---
 
@@ -38,14 +38,25 @@ slug: "/ja/docs/stdlib/database"
 DDL 権限付きでインメモリの組み込み SQLite（「loom」）データベースを開き、テーブルを作成して行を挿入し、クエリで取得し直します。
 
 ```verum
-mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+mount core.database.common.error.DbError;
+mount core.database.sqlite.connection.{SqliteConnection, SqliteValue};
 
-fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
-    let mut db: Database = open_admin()?;
-    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
-    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
-    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+const DDL: Text = "CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)";
+const INS: Text = "INSERT INTO items (id, title) VALUES (1, 'spindle')";
+const SEL: Text = "SELECT id, title FROM items ORDER BY id";
+
+fn run_queries(db: &mut SqliteConnection) -> Result<Int, DbError> {
+    db.execute(&DDL)?;
+    db.execute(&INS)?;
+    let rows: List<List<SqliteValue>> = db.query_all(&SEL)?;
     Result.Ok(rows.len())
+}
+
+fn main() {
+    let mut db = SqliteConnection.open_in_memory_admin().unwrap();
+    let count = run_queries(&mut db).unwrap();
+    assert_eq(count, 1);
+    print(f"sqlite rows = {count}\n");
 }
 ```
 

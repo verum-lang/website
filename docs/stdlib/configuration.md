@@ -19,22 +19,27 @@ status_detail: "core-tests/configuration/error carries regression-only interpret
 
 ```verum
 mount core.configuration.{
-    ConfigError, LossPolicy, convert, format_id_json, format_id_toml, load_text_for_path,
+    ConfigError, format_id_json, load_text_for_path, dump_text,
 };
 mount core.configuration.value.{as_int, as_string, as_table};
 
 fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     // Auto-detect format from filename extension via builtin_registry().
-    let doc = load_text_for_path(toml_source, &"Verum.toml")?;
+    let filename = "Verum.toml";
+    let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let name = as_string(root.get(&"name").unwrap()).unwrap();
-    let port = as_int(root.get(&"port").unwrap()).unwrap();
+    let k_name = "name";
+    let k_port = "port";
+    let name_val = root.get(&k_name).unwrap();
+    let port_val = root.get(&k_port).unwrap();
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
-    // Convert TOML -> JSON, rejecting any lossy coercion.
-    let converted = convert(toml_source, &format_id_toml(), &format_id_json(), LossPolicy.Reject)?;
-    Result.Ok(converted.text)
+    // Serialize the parsed ConfigValue as JSON via builtin_registry().
+    let dst_fmt = format_id_json();
+    dump_text(&doc, &dst_fmt)
 }
 ```
 

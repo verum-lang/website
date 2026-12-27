@@ -4,7 +4,7 @@ title: Przewodnik po języku
 description: "Dziesięciominutowy przegląd języka Verum — typy, protokoły, typy uściślające, referencje, konteksty, współbieżność, weryfikacja i metaprogramowanie."
 locale: "pl"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/pl/docs/getting-started/tour"
 ---
 
@@ -12,10 +12,29 @@ slug: "/pl/docs/getting-started/tour"
 
 Dziesięć minut. Jedenaście kluczowych cech. Bez lania wody. Szybki przegląd
 składni — każdy fragment to prawdziwy kod Verum, a nie pseudokod, choć kilka
-z nich jest celowo skróconych, aby utrzymać uwagę na danej cesze (na przykład
-przykład asynchroniczny pomija własne typy pomocnicze). Traktuj tę stronę jak
-mapę, a nie źródło do bezmyślnego kopiowania; pod każdą sekcją znajdziesz odnośnik
-do rozdziału z pełną, działającą wersją.
+późniejszych sekcji jest skróconych, aby skupić uwagę na jednej cesze.
+
+## Wypróbuj w 30 sekund {#try-it-in-30-seconds}
+
+Skopiuj ten samodzielny program do pliku `tour.vr` i uruchom `verum run --interp tour.vr`:
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+Traktuj poniższe jedenaście sekcji jak mapę; podążaj za odnośnikiem do rozdziału na
+końcu strony, aby zobaczyć pełną, działającą wersję każdej cechy.
 
 ## 1. Typy i funkcje {#1-types-and-functions}
 

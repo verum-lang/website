@@ -4,7 +4,7 @@ title: "小さなニューラルネットを訓練する"
 description: "math.nn、自動微分、動的テンソルを用いた MNIST 分類器。"
 locale: "ja"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "0de94673369b1eff"
+canonicalSha256: "c6a045a055647025"
 slug: "/ja/docs/tutorials/small-nn"
 ---
 
@@ -434,6 +434,21 @@ fn output_layer_produces_finite_gradients() {
 ```
 
 ## 7. 実行 {#7-run}
+
+### ゼロダウンロード・スモーク実行（合成データ） {#zero-download-smoke-run}
+
+MNIST アーカイブをダウンロードする前に、モデル、損失関数、自動微分テープ、および AdamW 更新ループの動作を確認するには、`tests/mnist_test.vr` 内の 2 つの合成単体テストを直接検証してください。
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+また、ネットワークアクセスなしでエンドツーエンドのスループットをベンチマークするために、`src/main.vr` 内で合成 `Dataset`（`DynTensor<Float>.randn(&[64, 784])` および `0..10` のランダムラベル）に置き換えることもできます。
+
+### 完全な MNIST 訓練実行 {#full-mnist-training-run}
 
 まず MNIST データをダウンロードします（定番の公開データセットです）：
 

@@ -4,18 +4,37 @@ title: Sprachtour
 description: Eine zehnminütige Tour durch Verum – Typen, Protokolle, Verfeinerungen, Referenzen, Kontexte, Nebenläufigkeit, Verifikation und Metaprogrammierung.
 locale: "de"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/de/docs/getting-started/tour"
 ---
 
 # Sprachtour {#language-tour}
 
 Zehn Minuten. Elf Kernfunktionen. Ohne Umschweife. Ein schneller Syntax-Überblick –
-jedes Codebeispiel ist echtes Verum, kein Pseudocode, doch einige sind
-bewusst gekürzt, um das jeweilige Feature im Fokus zu behalten (zum Beispiel ein Async-Beispiel,
-das seine eigenen Hilfstypen auslässt). Betrachten Sie diese
-Seite als Landkarte, nicht als Copy-Paste-Quelle; folgen Sie dem verlinkten Kapitel
-unter jedem Abschnitt für die vollständige, ausgearbeitete Version.
+jedes Codebeispiel ist echtes Verum, kein Pseudocode, doch einige spätere
+Abschnitte sind gekürzt, um ein einzelnes Feature im Fokus zu behalten.
+
+## In 30 Sekunden ausprobieren {#try-it-in-30-seconds}
+
+Kopieren Sie dieses eigenständige Programm in `tour.vr` und führen Sie `verum run --interp tour.vr` aus:
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+Betrachten Sie die elf folgenden Abschnitte als Landkarte; folgen Sie dem
+verlinkten Kapitel am Ende der Seite für die vollständige, ausgearbeitete Version jedes Features.
 
 ## 1. Typen und Funktionen {#1-types-and-functions}
 

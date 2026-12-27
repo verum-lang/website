@@ -6,7 +6,7 @@ status: partial
 status_detail: "Die Interpreter-Konformität deckt die reinen Datenoberflächen in core.meta ab (partial bei attribute, quote, span, token und contexts; regression-only bei mod, reflection, tactic, oracle, diakrisis_attrs und framework_hygiene). Compiler-bereitgestellte Kontext-Dispatcher werden im Kompilierzeit-Meta-Evaluator des Compilers statt in eigenständigen Laufzeitbibliotheken ausgeführt."
 locale: "de"
 canonicalId: "stdlib/meta"
-canonicalSha256: "eda488b4008ee964"
+canonicalSha256: "32ba52fda549f986"
 slug: "/de/docs/stdlib/meta"
 ---
 
@@ -109,8 +109,12 @@ an der Dachwurzel re-exportiert. Binden Sie sie explizit aus
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+Kontextgruppen wie `using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`
+sind in `core.meta.contexts` deklariert; führen Sie die einzelnen Kontexte bei
+modulübergreifenden Meta-Funktionen explizit in `mount`- und `using [...]`-Klauseln auf.
 
 Spezialisierte Submodule (`core.meta.quote`, `core.meta.tactic`,
 `core.meta.diakrisis_attrs`, `core.meta.oracle`) werden über ihren
@@ -122,10 +126,10 @@ qualifizierten Pfad eingebunden.
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

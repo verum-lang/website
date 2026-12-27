@@ -4,7 +4,7 @@ title: Ein kleines neuronales Netz trainieren
 description: "MNIST-Klassifikator mit math.nn, Autodiff und dynamischen Tensoren."
 locale: "de"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "0de94673369b1eff"
+canonicalSha256: "c6a045a055647025"
 slug: "/de/docs/tutorials/small-nn"
 ---
 
@@ -447,6 +447,25 @@ fn output_layer_produces_finite_gradients() {
 ```
 
 ## 7. Ausführen {#7-run}
+
+### Rauchtest ohne Download (synthetische Daten) {#zero-download-smoke-run}
+
+Um Modell, Verlustfunktion, Autodiff-Tape und AdamW-Update-Schleife bereits vor
+dem Herunterladen des MNIST-Archivs zu prüfen, führen Sie die beiden
+synthetischen Unit-Tests in `tests/mnist_test.vr` direkt aus:
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+Sie können in `src/main.vr` auch ein synthetisches `Dataset`
+(`DynTensor<Float>.randn(&[64, 784])` und zufällige Labels aus `0..10`)
+einsetzen, um den Durchsatz Ende-zu-Ende ohne Netzwerkzugriff zu benchmarken.
+
+### Vollständiger MNIST-Trainingslauf {#full-mnist-training-run}
 
 Laden Sie zunächst MNIST herunter (klassisch):
 

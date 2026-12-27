@@ -4,7 +4,7 @@ title: "전술 DSL"
 description: "Verum 문서: 전술 DSL."
 locale: "ko"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/ko/docs/verification/tactic-dsl"
 ---
 
@@ -16,6 +16,44 @@ slug: "/ko/docs/verification/tactic-dsl"
 
 :::note{title="표면 형식과 신뢰 경계"}
 커스텀 전술은 어트리뷰트가 아니라 `tactic` 키워드(`tactic name(...) { ... }`)로 선언합니다. 내장 전술, 표준 라이브러리 전술, 사용자 작성 전술 모두 Verum의 신뢰 컴퓨팅 기반(TCB) 밖에 위치합니다. 전술이 구성하는 모든 증명 항은 `verum_kernel`에 의해 다시 검사되며, SMT 기반 전술은 계속해서 솔버 신뢰 경계의 적용을 받습니다(`replay_smt_cert`는 불투명한 솔버 추적(trace)을 커널 도출로 허용하는 대신 `Err(KernelError.UnsupportedSmtCertificate)`를 반환합니다).
+:::
+
+---
+
+## 빠른 시작 — 커스텀 전술과 검증된 정리 {#quick-start}
+
+내장 전술(`auto`, `omega`, `cases`, `refl`, `apply`)로 해소되는 `@verify(formal)`
+정리와 함께 `tactic` 키워드로 재사용 가능한 전술 콤비네이터를 선언합니다:
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+`verum verify`를 실행하여 전술 선언을 타입 검사하고 솔버와 증명 커널을 통해 정리를 해소합니다:
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="현재 전술 확장 경계"}
+사용자 정의 `tactic` 선언은 파싱, 타입 검사 및 `compile_tactic` /
+`tactic_laws::normalize()`를 통한 컴파일을 지원합니다. `proof by custom_tactic()`에서
+커스텀 명명 전술을 직접 증명 탐색으로 디스패치하는 기능은 아직 `verum verify`에 연결 중이므로,
+현재는 종단 간 의무 해소에 내장 전술(`auto`, `omega`, `cases`, `refl`, `apply`)을 사용하십시오.
 :::
 
 ---

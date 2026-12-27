@@ -4,7 +4,7 @@ title: Kontrakty
 description: "Dokumentacja języka Verum: Kontrakty."
 locale: "pl"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/pl/docs/verification/contracts"
 ---
 
@@ -34,6 +34,38 @@ raportuje, jest to zachowanie oczekiwane — użyj `verum verify`.
 | `ensures` | Sygnatura funkcji | Warunki końcowe na `result` oraz zależności od danych wejściowych |
 | `old(expr)` | Wewnątrz `ensures` | Powiązanie zmodyfikowanego stanu końcowego ze stanem sprzed wywołania (np. `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | Pętle `while` / `for` i rekurencja | Indukcyjne własności pętli oraz dobrze ufundowane miary terminacji |
+
+## Szybki start — zaliczenie a kontrprzykład {#quick-start}
+
+Napisz funkcję z warunkiem wstępnym i warunkiem końcowym, a następnie uruchom
+`verum verify`, aby solver SMT udowodnił (lub obalił) zobowiązanie:
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+Uruchomienie `verum verify` rozstrzyga warunek końcowy dla wszystkich danych wejściowych
+spełniających `hi >= 0`:
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+Jeśli zepsujesz gałąź `else if` (`if x < 0 { 0 } else { x }`), solver
+wytworzy konkretny kontrprzykład zamiast cichego błędu w czasie wykonania:
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## Składnia klauzul w skrócie {#clause-syntax-at-a-glance}
 

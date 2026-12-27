@@ -4,7 +4,7 @@ title: "Küçük bir sinir ağı eğitin"
 description: "math.nn, autodiff ve dinamik tensörlerle MNIST sınıflandırıcısı."
 locale: "tr"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "0de94673369b1eff"
+canonicalSha256: "c6a045a055647025"
 slug: "/tr/docs/tutorials/small-nn"
 ---
 
@@ -448,6 +448,25 @@ fn output_layer_produces_finite_gradients() {
 ```
 
 ## 7. Çalıştırın {#7-run}
+
+### İndirme gerektirmeyen duman testi (sentetik veri) {#zero-download-smoke-run}
+
+MNIST arşivini indirmeden önce modeli, kayıp işlevini, otomatik türev
+şeridini ve AdamW güncelleme döngüsünü çalıştırmak için `tests/mnist_test.vr`
+içindeki iki sentetik birim testini doğrudan doğrulayın:
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+Ağ erişimi olmadan uçtan uca iş hacmini ölçmek için `src/main.vr`
+içinde sentetik bir `Dataset` (`DynTensor<Float>.randn(&[64, 784])` ve
+`0..10` aralığında rastgele etiketler) de kullanabilirsiniz.
+
+### Tam MNIST eğitim çalıştırması {#full-mnist-training-run}
 
 Önce MNIST veri kümesini indirin (klasik):
 

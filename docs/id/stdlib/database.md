@@ -5,7 +5,7 @@ status: partial
 status_detail: "Cincin 5 (domain). Modul error/types/migrations umum serta sejumlah modul wire dan autentikasi MySQL/PostgreSQL memiliki cakupan interpreter di core-tests/database; mesin SQLite natif dan jalur multi-backend langsung masih bersifat parsial atau belum terverifikasi."
 locale: "id"
 canonicalId: "stdlib/database"
-canonicalSha256: "e5e1b57e6de4f768"
+canonicalSha256: "748aba804a02e88c"
 slug: "/id/docs/stdlib/database"
 ---
 
@@ -42,14 +42,25 @@ lintas-vendor) maupun API mesin tertanam **loom** (`core.database.sqlite.native`
 Buka basis data SQLite tertanam ("loom") dalam-memori dengan izin DDL, buat tabel, sisipkan satu baris, lalu kueri kembali:
 
 ```verum
-mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+mount core.database.common.error.DbError;
+mount core.database.sqlite.connection.{SqliteConnection, SqliteValue};
 
-fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
-    let mut db: Database = open_admin()?;
-    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
-    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
-    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+const DDL: Text = "CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)";
+const INS: Text = "INSERT INTO items (id, title) VALUES (1, 'spindle')";
+const SEL: Text = "SELECT id, title FROM items ORDER BY id";
+
+fn run_queries(db: &mut SqliteConnection) -> Result<Int, DbError> {
+    db.execute(&DDL)?;
+    db.execute(&INS)?;
+    let rows: List<List<SqliteValue>> = db.query_all(&SEL)?;
     Result.Ok(rows.len())
+}
+
+fn main() {
+    let mut db = SqliteConnection.open_in_memory_admin().unwrap();
+    let count = run_queries(&mut db).unwrap();
+    assert_eq(count, 1);
+    print(f"sqlite rows = {count}\n");
 }
 ```
 

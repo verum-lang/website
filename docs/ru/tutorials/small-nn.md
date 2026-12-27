@@ -4,7 +4,7 @@ title: "Обучение небольшой нейросети"
 description: "Классификатор MNIST с math.nn, autodiff и динамическими тензорами."
 locale: "ru"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "0de94673369b1eff"
+canonicalSha256: "c6a045a055647025"
 slug: "/ru/docs/tutorials/small-nn"
 ---
 
@@ -446,6 +446,25 @@ fn output_layer_produces_finite_gradients() {
 ```
 
 ## 7. Запуск {#7-run}
+
+### Дымовой прогон без загрузки данных (синтетические данные) {#zero-download-smoke-run}
+
+Чтобы проверить модель, функцию потерь, ленту автодифференцирования и цикл
+обновления AdamW ещё до загрузки архива MNIST, запустите два синтетических
+модульных теста в `tests/mnist_test.vr`:
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+Вы также можете подставить синтетический `Dataset` (`DynTensor<Float>.randn(&[64, 784])`
+и случайные метки из `0..10`) в `src/main.vr`, чтобы замерить сквозную
+пропускную способность без доступа к сети.
+
+### Полное обучение на MNIST {#full-mnist-training-run}
 
 Сначала загрузите MNIST (классический набор):
 

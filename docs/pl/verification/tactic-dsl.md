@@ -4,7 +4,7 @@ title: "DSL taktyk"
 description: "Dokumentacja Verum: DSL taktyk."
 locale: "pl"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/pl/docs/verification/tactic-dsl"
 ---
 
@@ -32,6 +32,47 @@ przez taktykę jest ponownie sprawdzany przez `verum_kernel`, a taktyki
 wspierane przez SMT podlegają granicy zaufania solvera (`replay_smt_cert`
 zwraca `Err(KernelError.UnsupportedSmtCertificate)` zamiast dopuszczać
 nieprzejrzyste ślady solvera jako wyprowadzenia jądra).
+:::
+
+---
+
+## Szybki start — własne taktyki i zweryfikowane twierdzenia {#quick-start}
+
+Deklaruj wielokrotnego użytku kombinatory taktyk za pomocą słowa kluczowego `tactic` obok
+twierdzeń `@verify(formal)` rozstrzyganych przez wbudowane taktyki (`auto`,
+`omega`, `cases`, `refl`, `apply`):
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+Uruchom `verum verify`, aby sprawdzić typy deklaracji taktyki oraz rozstrzygnąć
+twierdzenie przez solver i jądro dowodowe:
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="Obecna granica rozwijania taktyk"}
+Deklaracje własnych `tactic` parsują się, przechodzą kontrolę typów i kompilują przez
+`compile_tactic` / `tactic_laws::normalize()`. Bezpośrednie przekazywanie do przeszukiwania
+dowodu własnych nazwanych taktyk z `proof by custom_tactic()` jest wciąż
+podłączane do `verum verify`; używaj wbudowanych taktyk (`auto`, `omega`,
+`cases`, `refl`, `apply`), aby już dziś rozstrzygać zobowiązania od końca do końca.
 :::
 
 ---

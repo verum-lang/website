@@ -6,7 +6,7 @@ status: partial
 status_detail: "解释器一致性测试覆盖 core.meta 的纯数据接口（attribute、quote、span、token 和 contexts 为 partial；mod、reflection、tactic、oracle、diakrisis_attrs 和 framework_hygiene 为 regression-only）。编译器提供的上下文分派器在编译器的编译期元求值器内部执行，而非作为独立运行时库。"
 locale: "zh"
 canonicalId: "stdlib/meta"
-canonicalSha256: "eda488b4008ee964"
+canonicalSha256: "32ba52fda549f986"
 slug: "/zh/docs/stdlib/meta"
 ---
 
@@ -80,8 +80,10 @@ slug: "/zh/docs/stdlib/meta"
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+诸如 `using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]` 等上下文组声明在 `core.meta.contexts` 中；跨模块编写元函数时，请在 `mount` 与 `using [...]` 子句中显式列出各个组成上下文。
 
 专用子模块（`core.meta.quote`、`core.meta.tactic`、`core.meta.diakrisis_attrs`、`core.meta.oracle`）需按限定路径挂载。
 :::
@@ -91,10 +93,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

@@ -4,7 +4,7 @@ title: "TUI-Apps testen"
 description: "Unit-Tests für `update`, Snapshot-Tests für `view` und Integrationstests mit einem virtuellen Terminal."
 locale: "de"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "61d550f39f88fbd9"
+canonicalSha256: "fe7141e2ac1b7043"
 slug: "/de/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "Leitfaden zum Testen von Modellen aus core.term und Buffer-Snapshots; core-tests/term/app/command ist stable und core-tests/term/app/accessibility ist complete, während die Layer-3-Rendering- und vollständigen App-Loop-Suiten in INVENTORY.md weiterhin unverified sind."
@@ -20,11 +20,45 @@ testen. Drei Testschichten decken den gesamten Stack ab:
 
 Die beiden folgenden Modelle gehören IHNEN, nicht der Bibliothek – ein
 TUI-Modell ist ein beliebiger Record, auf dem Ihr `update` implementiert ist.
-`CounterModel` wird auf der Modell-Seite eingeführt; `DataModel` ist das zweite
-Modell, das diese Datei verwendet, und wird hier ausgeschrieben, sodass der
-Codeblock für sich allein steht:
+Sowohl `CounterModel` als auch `DataModel` sind hier ausgeschrieben, sodass jeder
+Testblock auf dieser Seite für sich allein steht:
 
 ```verum
+mount core.term.app.command.Command;
+mount core.term.event.{Event, KeyCode};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.style.Style;
+mount core.term.widget.{Block, Borders, Line, Paragraph, Widget};
+
+type Msg is Increment | Decrement | Load;
+
+type CounterModel is { count: Int };
+
+implement CounterModel {
+    public fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; Command.none() }
+            Msg.Decrement => { self.count -= 1; Command.none() }
+            Msg.Load      => Command.none(),
+        }
+    }
+
+    public fn handle_event(&self, ev: Event) -> Maybe<Msg> {
+        match ev {
+            Event.Key(k) if k.code is KeyCode.Up   => Maybe.Some(Msg.Increment),
+            Event.Key(k) if k.code is KeyCode.Down => Maybe.Some(Msg.Decrement),
+            _ => Maybe.None,
+        }
+    }
+
+    public fn widget(&self) -> Paragraph {
+        Paragraph.new().text([Line.raw(" ↑ increment · ↓ decrement ")])
+            .block(Block.new().borders(Borders.ALL).title(f" Counter: {self.count} "))
+            .style(Style.new())
+    }
+}
+
 type DataModel is { rows: List<Text>, loading: Bool };
 
 implement DataModel {

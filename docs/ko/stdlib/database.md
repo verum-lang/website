@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5 (도메인). 공통 오류/타입/마이그레이션 및 일부 MySQL/PostgreSQL 와이어·인증 모듈은 core-tests/database에서 인터프리터 커버리지를 갖추고 있으며, 네이티브 SQLite 엔진과 라이브 다중 백엔드 경로는 부분적이거나 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/database"
-canonicalSha256: "e5e1b57e6de4f768"
+canonicalSha256: "748aba804a02e88c"
 slug: "/ko/docs/stdlib/database"
 ---
 
@@ -38,14 +38,25 @@ slug: "/ko/docs/stdlib/database"
 DDL 권한이 있는 인메모리 임베디드 SQLite("loom") 데이터베이스를 열고, 테이블을 생성한 뒤 행을 삽입하고 다시 조회합니다:
 
 ```verum
-mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+mount core.database.common.error.DbError;
+mount core.database.sqlite.connection.{SqliteConnection, SqliteValue};
 
-fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
-    let mut db: Database = open_admin()?;
-    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
-    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
-    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+const DDL: Text = "CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)";
+const INS: Text = "INSERT INTO items (id, title) VALUES (1, 'spindle')";
+const SEL: Text = "SELECT id, title FROM items ORDER BY id";
+
+fn run_queries(db: &mut SqliteConnection) -> Result<Int, DbError> {
+    db.execute(&DDL)?;
+    db.execute(&INS)?;
+    let rows: List<List<SqliteValue>> = db.query_all(&SEL)?;
     Result.Ok(rows.len())
+}
+
+fn main() {
+    let mut db = SqliteConnection.open_in_memory_admin().unwrap();
+    let count = run_queries(&mut db).unwrap();
+    assert_eq(count, 1);
+    print(f"sqlite rows = {count}\n");
 }
 ```
 

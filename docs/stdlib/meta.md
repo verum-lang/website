@@ -102,8 +102,12 @@ re-exported at the umbrella root. Mount them explicitly from
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+Context groups such as `using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`
+are declared in `core.meta.contexts`; list the constituent contexts explicitly in
+`mount` and `using [...]` clauses when writing cross-module meta functions.
 
 Specialized submodules (`core.meta.quote`, `core.meta.tactic`,
 `core.meta.diakrisis_attrs`, `core.meta.oracle`) are mounted by qualified path.
@@ -114,10 +118,10 @@ Specialized submodules (`core.meta.quote`, `core.meta.tactic`,
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

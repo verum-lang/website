@@ -4,7 +4,7 @@ title: Sicurezza della memoria (CBGR)
 description: Costruire una lista doppiamente concatenata in tre modi per comprendere i riferimenti di Livello 0, Livello 1 e Livello 2.
 locale: "it"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "b79f47103863ad0a"
+canonicalSha256: "8d849438572045a0"
 slug: "/it/docs/tutorials/memory-safety"
 ---
 
@@ -327,6 +327,53 @@ Il compilatore stampa i motivi di promozione o rifiuto tramite
 `verum analyze --escape`.
 
 ## Passo 6 — Compilazione e benchmark {#step-6-build-and-benchmark}
+
+Collega tutti e tre i livelli in `src/main.vr` insieme a un test unitario e
+un benchmark in modo che `verum run`, `verum test` e `verum bench`
+esercitino il Livello 0, il Livello 1 (`sum_t1`) e il Livello 2 (`RawDll`):
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+mount cog.t1.sum_t1;
+mount cog.t2.RawDll;
+
+fn sum_t0(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() { total += *v; }
+    total
+}
+
+fn main() {
+    let mut managed: DllT0<Int> = DllT0.new();
+    managed.push_front(10);
+    managed.push_front(20);
+    managed.push_front(30);
+
+    let mut raw: RawDll<Int> = RawDll.new();
+    // SAFETY: `raw` è posseduto esclusivamente da `main`; i nodi vengono rilasciati da `Drop`.
+    unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
+
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+}
+
+@test
+fn all_three_tiers_agree() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(7);
+    list.push_front(35);
+    assert_eq(sum_t0(&list), 42);
+    assert_eq(sum_t1(&checked list), 42);
+}
+
+@bench
+fn bench_sum_dll() {
+    let mut list: DllT0<Int> = DllT0.new();
+    for i in 0..1_000 { list.push_front(i); }
+    let _ = sum_t0(&list);
+}
+```
 
 Configura la politica CBGR del progetto in `verum.toml` sotto `[runtime]`,
 oppure sovrascrivila da riga di comando con `--refs` / `--cbgr`:

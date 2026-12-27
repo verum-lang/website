@@ -4,7 +4,7 @@ title: "Taktik DSL"
 description: "Verum belgeleri: Taktik DSL."
 locale: "tr"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/tr/docs/verification/tactic-dsl"
 ---
 
@@ -33,6 +33,48 @@ kanıt terimi `verum_kernel` tarafından yeniden denetlenir ve SMT destekli
 taktikler çözücü güven sınırına tabi kalır (`replay_smt_cert`, opak
 çözücü izlerini çekirdek türetimleri olarak kabul etmek yerine
 `Err(KernelError.UnsupportedSmtCertificate)` döndürür).
+:::
+
+---
+
+## Hızlı başlangıç — özel taktikler ve doğrulanmış teoremler {#quick-start}
+
+Yerleşik taktikler (`auto`, `omega`, `cases`, `refl`, `apply`) ile
+kapatılan `@verify(formal)` teoremlerinin yanında `tactic` anahtar
+sözcüğüyle yeniden kullanılabilir taktik birleştiricileri bildirin:
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+Taktik bildirimini tür denetiminden geçirmek ve teoremi çözücü ile kanıt
+çekirdeği aracılığıyla kapatmak için `verum verify` çalıştırın:
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="Mevcut taktik genişletme sınırı"}
+Kullanıcı tanımlı `tactic` bildirimleri ayrıştırılır, tür denetiminden
+geçer ve `compile_tactic` / `tactic_laws::normalize()` aracılığıyla
+derlenir. `proof by custom_tactic()` biçimindeki özel adlandırılmış
+taktiklerin doğrudan kanıt arama dağıtımı `verum verify` içine halen
+bağlanmaktadır; bugün yükümlülükleri uçtan uca kapatmak için yerleşik
+taktikleri (`auto`, `omega`, `cases`, `refl`, `apply`) kullanın.
 :::
 
 ---

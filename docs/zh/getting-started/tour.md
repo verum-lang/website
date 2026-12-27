@@ -4,13 +4,34 @@ title: "语言导览"
 description: "十分钟速览 Verum —— 类型、协议、精化类型、引用、上下文、并发、验证与元编程。"
 locale: "zh"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/zh/docs/getting-started/tour"
 ---
 
 # 语言导览 {#language-tour}
 
-十分钟，十一项核心特性，直击重点。这是一次快速的语法概览 —— 每段代码都是真实的 Verum 语法，而非伪代码，但为了聚焦特性本身，有几段示例特意做了精简（例如某个异步示例省略了自身的辅助类型）。请将本页视为导览地图，而非直接复制粘贴的源码库；如需完整可运行的详尽版本，请点击每节下方链接的对应章节。
+十分钟，十一项核心特性，直击重点。这是一次快速的语法概览 —— 每段代码都是真实的 Verum 语法，而非伪代码，不过后面几节为了聚焦单一特性做了精简。
+
+## 30 秒快速上手 {#try-it-in-30-seconds}
+
+将这段独立程序复制到 `tour.vr` 中并运行 `verum run --interp tour.vr`：
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+请将下方十一节视为导览地图；点击页面末尾链接的对应章节，即可查看每项特性的完整可运行版本。
 
 ## 1. 类型与函数 {#1-types-and-functions}
 

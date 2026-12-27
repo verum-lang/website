@@ -4,7 +4,7 @@ title: "메모리 안전성(CBGR)"
 description: Tier 0, Tier 1, Tier 2 참조를 이해하기 위해 이중 연결 리스트를 세 가지 방식으로 구현합니다.
 locale: "ko"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "b79f47103863ad0a"
+canonicalSha256: "8d849438572045a0"
 slug: "/ko/docs/tutorials/memory-safety"
 ---
 
@@ -316,6 +316,52 @@ fn escapes_via_ref(out: &mut &Int) {
 컴파일러는 `verum analyze --escape`를 통해 승격/거부 사유를 출력합니다.
 
 ## 6단계 — 빌드 및 벤치마크 {#step-6-build-and-benchmark}
+
+`verum run`, `verum test`, `verum bench`가 Tier 0, Tier 1(`sum_t1`), Tier 2(`RawDll`)를
+모두 실행할 수 있도록 단위 테스트와 벤치마크를 함께 `src/main.vr`에 연결합니다:
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+mount cog.t1.sum_t1;
+mount cog.t2.RawDll;
+
+fn sum_t0(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() { total += *v; }
+    total
+}
+
+fn main() {
+    let mut managed: DllT0<Int> = DllT0.new();
+    managed.push_front(10);
+    managed.push_front(20);
+    managed.push_front(30);
+
+    let mut raw: RawDll<Int> = RawDll.new();
+    // SAFETY: `raw`는 `main`이 배타적으로 소유하며, 노드는 `Drop`에서 회수됩니다.
+    unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
+
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+}
+
+@test
+fn all_three_tiers_agree() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(7);
+    list.push_front(35);
+    assert_eq(sum_t0(&list), 42);
+    assert_eq(sum_t1(&checked list), 42);
+}
+
+@bench
+fn bench_sum_dll() {
+    let mut list: DllT0<Int> = DllT0.new();
+    for i in 0..1_000 { list.push_front(i); }
+    let _ = sum_t0(&list);
+}
+```
 
 `verum.toml`의 `[runtime]` 아래에서 프로젝트의 CBGR 정책을 구성하거나,
 CLI에서 `--refs` / `--cbgr`로 재정의하십시오.

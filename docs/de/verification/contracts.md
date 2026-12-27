@@ -4,7 +4,7 @@ title: Verträge
 description: "Verum-Dokumentation: Verträge."
 locale: "de"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/de/docs/verification/contracts"
 ---
 
@@ -33,6 +33,38 @@ erwarten — greifen Sie zu `verum verify`.
 | `ensures` | Funktionssignatur | Nachbedingungen über `result` und Beziehungen zu den Eingaben |
 | `old(expr)` | Innerhalb von `ensures` | Mutierten Nachzustand in Beziehung zum Zustand vor dem Aufruf setzen (z. B. `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | `while`- / `for`-Schleifen & Rekursion | Induktive Schleifeneigenschaften und wohlfundierte Terminierungsmaße |
+
+## Schnellstart — Erfolg vs. Gegenbeispiel {#quick-start}
+
+Schreiben Sie eine Funktion mit Vor- und Nachbedingung und führen Sie dann
+`verum verify` aus, sodass der SMT-Solver die Verpflichtung beweist (oder widerlegt):
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+Ein Aufruf von `verum verify` entlädt die Nachbedingung für alle Eingaben, die
+`hi >= 0` erfüllen:
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+Wenn Sie den `else if`-Zweig beschädigen (`if x < 0 { 0 } else { x }`), liefert
+der Solver ein konkretes Gegenbeispiel statt eines stillen Laufzeitfehlers:
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## Klauselsyntax auf einen Blick {#clause-syntax-at-a-glance}
 

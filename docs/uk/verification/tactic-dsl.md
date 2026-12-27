@@ -4,7 +4,7 @@ title: DSL тактик
 description: "Документація Verum: DSL тактик."
 locale: "uk"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/uk/docs/verification/tactic-dsl"
 ---
 
@@ -31,6 +31,48 @@ slug: "/uk/docs/verification/tactic-dsl"
 SMT залишаються підпорядкованими межі довіри розв'язувача
 (`replay_smt_cert` повертає `Err(KernelError.UnsupportedSmtCertificate)`,
 замість того щоб допускати непрозорі траси розв'язувача як виведення ядра).
+:::
+
+---
+
+## Швидкий старт — власні тактики та верифіковані теореми {#quick-start}
+
+Оголошуйте багаторазові комбінатори тактик за допомогою ключового слова
+`tactic` поряд із теоремами `@verify(formal)`, які закриваються вбудованими
+тактиками (`auto`, `omega`, `cases`, `refl`, `apply`):
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+Запустіть `verum verify`, щоб перевірити типи в оголошенні тактики та
+довести теорему через розв'язувач і ядро доведення:
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="Поточна межа розгортання тактик"}
+Користувацькі оголошення `tactic` розбираються, проходять перевірку типів і
+компілюються через `compile_tactic` / `tactic_laws::normalize()`. Пряме
+диспетчерування пошуку доведення для власних іменованих тактик із
+`proof by custom_tactic()` усе ще підключається до `verum verify`; наразі
+використовуйте вбудовані тактики (`auto`, `omega`, `cases`, `refl`, `apply`),
+щоб закривати зобов'язання наскрізно.
 :::
 
 ---

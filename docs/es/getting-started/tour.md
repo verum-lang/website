@@ -4,18 +4,37 @@ title: Recorrido por el lenguaje
 description: "Un recorrido de diez minutos por Verum: tipos, protocolos, refinamientos, referencias, contextos, concurrencia, verificación y metaprogramación."
 locale: "es"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/es/docs/getting-started/tour"
 ---
 
 # Recorrido por el lenguaje {#language-tour}
 
 Diez minutos. Once características fundamentales. Sin relleno. Un repaso rápido de sintaxis —
-cada fragmento es Verum real, no pseudocódigo, aunque varios están
-deliberadamente abreviados para mantener el foco en la característica (un ejemplo
-asíncrono que omite sus propios tipos auxiliares, por ejemplo). Tome esta
-página como un mapa, no como una fuente para copiar y pegar; siga el capítulo enlazado
-bajo cada sección para ver la versión completa y funcional.
+cada fragmento es Verum real, no pseudocódigo, aunque varias secciones
+posteriores están abreviadas para mantener el foco en una sola característica.
+
+## Pruébelo en 30 segundos {#try-it-in-30-seconds}
+
+Copie este programa autocontenido en `tour.vr` y ejecute `verum run --interp tour.vr`:
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+Tome las once secciones siguientes como un mapa; siga el capítulo enlazado
+al final de la página para ver la versión completa y funcional de cada característica.
 
 ## 1. Tipos y funciones {#1-types-and-functions}
 

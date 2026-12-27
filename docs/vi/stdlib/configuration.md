@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error có độ bao phủ trình thông dịch chỉ hồi quy trên các ID định dạng và định tuyến ConfigError; các bộ kiểm thử format, json, toml, registry và convert vẫn chưa được xác minh trong INVENTORY.md."
 locale: "vi"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "477e54ad2e9120f6"
+canonicalSha256: "0041b8c4c86d8c68"
 slug: "/vi/docs/stdlib/configuration"
 ---
 
@@ -23,22 +23,27 @@ slug: "/vi/docs/stdlib/configuration"
 
 ```verum
 mount core.configuration.{
-    ConfigError, LossPolicy, convert, format_id_json, format_id_toml, load_text_for_path,
+    ConfigError, format_id_json, load_text_for_path, dump_text,
 };
 mount core.configuration.value.{as_int, as_string, as_table};
 
 fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
     // Tự động nhận diện định dạng từ phần mở rộng tên tệp qua builtin_registry().
-    let doc = load_text_for_path(toml_source, &"Verum.toml")?;
+    let filename = "Verum.toml";
+    let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let name = as_string(root.get(&"name").unwrap()).unwrap();
-    let port = as_int(root.get(&"port").unwrap()).unwrap();
+    let k_name = "name";
+    let k_port = "port";
+    let name_val = root.get(&k_name).unwrap();
+    let port_val = root.get(&k_port).unwrap();
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
-    // Chuyển đổi TOML -> JSON, từ chối mọi ép kiểu gây mất mát dữ liệu.
-    let converted = convert(toml_source, &format_id_toml(), &format_id_json(), LossPolicy.Reject)?;
-    Result.Ok(converted.text)
+    // Tuần tự hóa ConfigValue đã phân tích dưới dạng JSON qua builtin_registry().
+    let dst_fmt = format_id_json();
+    dump_text(&doc, &dst_fmt)
 }
 ```
 

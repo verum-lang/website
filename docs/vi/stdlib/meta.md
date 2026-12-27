@@ -6,7 +6,7 @@ status: partial
 status_detail: "Tuân thủ trên trình thông dịch bao phủ các bề mặt dữ liệu thuần trên core.meta (một phần trên attribute, quote, span, token và contexts; chỉ hồi quy trên mod, reflection, tactic, oracle, diakrisis_attrs và framework_hygiene). Các bộ điều phối ngữ cảnh do trình biên dịch cung cấp thực thi bên trong bộ đánh giá meta tại thời điểm biên dịch của trình biên dịch thay vì thư viện runtime độc lập."
 locale: "vi"
 canonicalId: "stdlib/meta"
-canonicalSha256: "eda488b4008ee964"
+canonicalSha256: "32ba52fda549f986"
 slug: "/vi/docs/stdlib/meta"
 ---
 
@@ -102,8 +102,12 @@ tại gốc mô-đun tổng. Hãy mount chúng tường minh từ `core.meta.con
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+Các nhóm ngữ cảnh như `using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`
+được khai báo trong `core.meta.contexts`; hãy liệt kê tường minh các ngữ cảnh thành phần
+trong mệnh đề `mount` và `using [...]` khi viết các hàm meta liên mô-đun.
 
 Các mô-đun con chuyên biệt (`core.meta.quote`, `core.meta.tactic`,
 `core.meta.diakrisis_attrs`, `core.meta.oracle`) được mount theo đường dẫn đầy đủ.
@@ -114,10 +118,10 @@ Các mô-đun con chuyên biệt (`core.meta.quote`, `core.meta.tactic`,
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

@@ -4,7 +4,7 @@ title: 训练小型神经网络
 description: "使用 math.nn、autodiff 与动态张量构建 MNIST 分类器。"
 locale: "zh"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "0de94673369b1eff"
+canonicalSha256: "c6a045a055647025"
 slug: "/zh/docs/tutorials/small-nn"
 ---
 
@@ -434,6 +434,21 @@ fn output_layer_produces_finite_gradients() {
 ```
 
 ## 7. 运行 {#7-run}
+
+### 零下载冒烟测试（合成数据） {#zero-download-smoke-run}
+
+在下载 MNIST 压缩包之前，如需先验证模型、损失函数、自动微分磁带与 AdamW 更新循环，可直接运行 `tests/mnist_test.vr` 中的两项合成单元测试：
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+你也可以在 `src/main.vr` 中替换为合成 `Dataset`（`DynTensor<Float>.randn(&[64, 784])` 与 `0..10` 范围内的随机标签），从而在无需联网的情况下完成端到端吞吐量基准测试。
+
+### 完整 MNIST 训练运行 {#full-mnist-training-run}
 
 首先下载 MNIST 数据集（经典数据集）：
 

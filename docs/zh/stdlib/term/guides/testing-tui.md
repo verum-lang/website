@@ -4,7 +4,7 @@ title: 测试 TUI 应用
 description: "针对 `update` 的单元测试、针对 `view` 的快照测试以及基于虚拟终端的集成测试。"
 locale: "zh"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "61d550f39f88fbd9"
+canonicalSha256: "fe7141e2ac1b7043"
 slug: "/zh/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "core.term 模型与 Buffer 快照测试指南；core-tests/term/app/command 为 stable 且 core-tests/term/app/accessibility 为 complete，而 Layer 3 渲染与完整应用循环测试套件在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -16,9 +16,44 @@ status_detail: "core.term 模型与 Buffer 快照测试指南；core-tests/term/
 
 ## 1. 对 `update` 进行单元测试 {#1-unit-test-update}
 
-下面的两个模型属于**你自己的代码**，而非标准库——TUI 模型可以是任何你在其上实现了 `update` 的记录类型。`CounterModel` 已在模型页面中介绍；`DataModel` 是本文件使用的第二个模型，此处将其完整写出以便代码块独立运行：
+下面的两个模型属于**你自己的代码**，而非标准库——TUI 模型可以是任何你在其上实现了 `update` 的记录类型。`CounterModel` 与 `DataModel` 均在此完整写出，以便本页中的每个测试代码块都能独立运行：
 
 ```verum
+mount core.term.app.command.Command;
+mount core.term.event.{Event, KeyCode};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.style.Style;
+mount core.term.widget.{Block, Borders, Line, Paragraph, Widget};
+
+type Msg is Increment | Decrement | Load;
+
+type CounterModel is { count: Int };
+
+implement CounterModel {
+    public fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; Command.none() }
+            Msg.Decrement => { self.count -= 1; Command.none() }
+            Msg.Load      => Command.none(),
+        }
+    }
+
+    public fn handle_event(&self, ev: Event) -> Maybe<Msg> {
+        match ev {
+            Event.Key(k) if k.code is KeyCode.Up   => Maybe.Some(Msg.Increment),
+            Event.Key(k) if k.code is KeyCode.Down => Maybe.Some(Msg.Decrement),
+            _ => Maybe.None,
+        }
+    }
+
+    public fn widget(&self) -> Paragraph {
+        Paragraph.new().text([Line.raw(" ↑ increment · ↓ decrement ")])
+            .block(Block.new().borders(Borders.ALL).title(f" Counter: {self.count} "))
+            .style(Style.new())
+    }
+}
+
 type DataModel is { rows: List<Text>, loading: Bool };
 
 implement DataModel {

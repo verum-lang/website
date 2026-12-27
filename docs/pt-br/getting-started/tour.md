@@ -4,18 +4,37 @@ title: "Tour pela Linguagem"
 description: "Um tour de dez minutos por Verum — tipos, protocolos, refinamentos, referências, contextos, concorrência, verificação e metaprogramação."
 locale: "pt-br"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/pt-br/docs/getting-started/tour"
 ---
 
 # Tour pela Linguagem {#language-tour}
 
 Dez minutos. Onze recursos centrais. Sem enrolação. Um panorama rápido da
-sintaxe — cada trecho é Verum real, não pseudocódigo, embora vários sejam
-deliberadamente abreviados para manter o recurso em foco (um exemplo assíncrono
-que omite seus próprios tipos auxiliares, por exemplo). Trate esta página como
-um mapa, não como uma fonte para copiar e colar; siga o capítulo vinculado sob
-cada seção para ver a versão completa e executável.
+sintaxe — cada trecho é Verum real, não pseudocódigo, embora várias seções
+posteriores sejam abreviadas para manter um recurso em foco.
+
+## Experimente em 30 segundos {#try-it-in-30-seconds}
+
+Copie este programa autossuficiente para `tour.vr` e execute `verum run --interp tour.vr`:
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+Trate as onze seções abaixo como um mapa; siga o capítulo vinculado no
+final da página para ver a versão completa e executável de cada recurso.
 
 ## 1. Tipos e funções {#1-types-and-functions}
 

@@ -4,15 +4,35 @@ title: 語言導覽
 description: 十分鐘快速瀏覽 Verum — 型別、協定、精化型別、參考、上下文、並行、驗證與後設程式設計。
 locale: "zh-tw"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/zh-tw/docs/getting-started/tour"
 ---
 
 # 語言導覽 {#language-tour}
 
 十分鐘、十一項核心特性、毫無贅言。這是一趟快速的語法巡禮——每個程式碼片段都是真實的 Verum 程式碼，
-而非虛擬碼，但其中數個範例為了聚焦於該項特性而刻意精簡（例如省去輔助型別的非同步範例）。
-請將本頁視為地圖而非複製貼上的範本；遵循各節下方連結的章節，即可查看完整且可執行的版本。
+而非虛擬碼，不過後方數個章節為了聚焦於單一特性而有所精簡。
+
+## 30 秒立即試用 {#try-it-in-30-seconds}
+
+將這段獨立的程式複製到 `tour.vr` 並執行 `verum run --interp tour.vr`：
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+請將下方十一個章節視為地圖；欲查看每項特性的完整可執行版本，請參閱頁面末尾連結的章節。
 
 ## 1. 型別與函式 {#1-types-and-functions}
 

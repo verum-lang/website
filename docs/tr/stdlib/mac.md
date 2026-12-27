@@ -6,7 +6,7 @@ status: unverified
 status_detail: "Saf Verum HMAC ve Poly1305 uygulamaları. Poly1305 ve HMAC paketleri uyumluluk envanterinde unverified olarak kalmaktadır; yorumlayıcı bilinen-yanıt denetimleri HMAC-SHA-256 ve PreparedHmacSha256'yı kapsar."
 locale: "tr"
 canonicalId: "stdlib/mac"
-canonicalSha256: "913bd3e4f1152e80"
+canonicalSha256: "9add09faf403b01e"
 slug: "/tr/docs/stdlib/mac"
 ---
 
@@ -94,10 +94,12 @@ fn verify_cookie(cookie_key: &[Byte; 32], payload: &[Byte], tag: &[Byte; 32]) ->
     constant_time_eq(&expected, tag)
 }
 
-fn handle_cookie(payload: &[Byte]) -> Bool {
-    let cookie_key: [Byte; 32] = load_secret("cookie_key");
-    let (_, tag) = sign_cookie(&cookie_key, payload);
-    verify_cookie(&cookie_key, payload, &tag)
+fn main() {
+    // Üretimde 32 baytlık anahtarı gizli anahtar yöneticinizden yükleyin.
+    let cookie_key: [Byte; 32] = [0x42_u8; 32];
+    let payload: [Byte; 11] = [115, 101, 115, 115, 105, 111, 110, 61, 52, 50, 59];
+    let (_, tag) = sign_cookie(&cookie_key, &payload);
+    assert(verify_cookie(&cookie_key, &payload, &tag));
 }
 ```
 

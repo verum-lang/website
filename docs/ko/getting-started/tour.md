@@ -4,17 +4,37 @@ title: 언어 둘러보기
 description: "10분 만에 살펴보는 Verum — 타입, 프로토콜, 정제 타입, 참조, 컨텍스트, 동시성, 검증, 메타프로그래밍을 소개합니다."
 locale: "ko"
 canonicalId: "getting-started/tour"
-canonicalSha256: "5be32d59afa88216"
+canonicalSha256: "75e9e73fb11b47dc"
 slug: "/ko/docs/getting-started/tour"
 ---
 
 # 언어 둘러보기 {#language-tour}
 
 10분. 11가지 핵심 기능. 군더더기 없는 빠른 문법 개관입니다.
-모든 코드 스니펫은 의사코드가 아닌 실제 Verum 코드이지만, 각 기능에
-초점을 맞추기 위해 일부는 의도적으로 축약되어 있습니다(예를 들어 비동기 예제에서는
-자체 보조 타입이 생략되어 있습니다). 이 페이지를 복사해서 붙여넣기 위한 소스로 보지 마시고
-하나의 지도로 활용하십시오. 완전하고 실행 가능한 버전은 각 절 아래에 연결된 장을 따라가면 확인할 수 있습니다.
+모든 코드 스니펫은 의사코드가 아닌 실제 Verum 코드이지만, 뒤쪽의 여러 절에서는
+한 가지 기능에 초점을 맞추기 위해 일부를 축약했습니다.
+
+## 30초 만에 체험하기 {#try-it-in-30-seconds}
+
+이 독립 실행형 프로그램을 `tour.vr`에 복사하고 `verum run --interp tour.vr`을 실행해 보십시오:
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+아래의 11개 절은 하나의 지도로 삼고, 각 기능의 완전하고 실행 가능한 버전은
+페이지 끝부분에 연결된 장을 따라가며 확인하시기 바랍니다.
 
 ## 1. 타입과 함수 {#1-types-and-functions}
 

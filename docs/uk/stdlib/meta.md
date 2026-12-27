@@ -6,7 +6,7 @@ status: partial
 status_detail: "Тести відповідності інтерпретатора охоплюють чисті інтерфейси даних у core.meta (partial для attribute, quote, span, token і contexts; regression-only для mod, reflection, tactic, oracle, diakrisis_attrs та framework_hygiene). Диспетчери контекстів, що надаються компілятором, виконуються всередині компіляторного мета-обчислювача часу компіляції, а не в окремих бібліотеках часу виконання."
 locale: "uk"
 canonicalId: "stdlib/meta"
-canonicalSha256: "eda488b4008ee964"
+canonicalSha256: "32ba52fda549f986"
 slug: "/uk/docs/stdlib/meta"
 ---
 
@@ -107,8 +107,12 @@ N-рівневе багатоетапне метапрограмування а�
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+Групи контекстів, як-от `using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`,
+оголошені в `core.meta.contexts`; під час написання міжмодульних мета-функцій
+перелічуйте складові контексти явно у виразах `mount` та `using [...]`.
 
 Спеціалізовані підмодулі (`core.meta.quote`, `core.meta.tactic`,
 `core.meta.diakrisis_attrs`, `core.meta.oracle`) монтуються за кваліфікованим шляхом.
@@ -119,10 +123,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

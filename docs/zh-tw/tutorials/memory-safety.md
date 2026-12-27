@@ -4,7 +4,7 @@ title: 記憶體安全（CBGR）
 description: 以三種方式實作雙向鏈結串列，深入理解 Tier 0、Tier 1 與 Tier 2 參考。
 locale: "zh-tw"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "b79f47103863ad0a"
+canonicalSha256: "8d849438572045a0"
 slug: "/zh-tw/docs/tutorials/memory-safety"
 ---
 
@@ -296,6 +296,51 @@ fn escapes_via_ref(out: &mut &Int) {
 編譯器會透過 `verum analyze --escape` 印出提升或拒絕的原因。
 
 ## 步驟 6 —— 建置與基準測試 {#step-6-build-and-benchmark}
+
+將三個層級全部接進 `src/main.vr`，並搭配一個單元測試與基準測試，讓 `verum run`、`verum test` 與 `verum bench` 能同時演練 Tier 0、Tier 1（`sum_t1`）與 Tier 2（`RawDll`）：
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+mount cog.t1.sum_t1;
+mount cog.t2.RawDll;
+
+fn sum_t0(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() { total += *v; }
+    total
+}
+
+fn main() {
+    let mut managed: DllT0<Int> = DllT0.new();
+    managed.push_front(10);
+    managed.push_front(20);
+    managed.push_front(30);
+
+    let mut raw: RawDll<Int> = RawDll.new();
+    // SAFETY: `raw` 由 `main` 獨佔擁有；節點由 `Drop` 回收。
+    unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
+
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+}
+
+@test
+fn all_three_tiers_agree() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(7);
+    list.push_front(35);
+    assert_eq(sum_t0(&list), 42);
+    assert_eq(sum_t1(&checked list), 42);
+}
+
+@bench
+fn bench_sum_dll() {
+    let mut list: DllT0<Int> = DllT0.new();
+    for i in 0..1_000 { list.push_front(i); }
+    let _ = sum_t0(&list);
+}
+```
 
 在 `verum.toml` 的 `[runtime]` 底下設定專案的 CBGR 原則，或從命令列使用 `--refs` / `--cbgr` 覆寫：
 

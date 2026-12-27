@@ -4,7 +4,7 @@ title: DSL тактик
 description: "Документация Verum: DSL тактик."
 locale: "ru"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "081103b049038bc8"
+canonicalSha256: "1fa84ee4e1c4b2ea"
 slug: "/ru/docs/verification/tactic-dsl"
 ---
 
@@ -33,6 +33,48 @@ slug: "/ru/docs/verification/tactic-dsl"
 на SMT остаются в рамках границы доверия решателя (`replay_smt_cert`
 возвращает `Err(KernelError.UnsupportedSmtCertificate)` вместо того, чтобы
 принимать непрозрачные трассы решателя как выводы ядра).
+:::
+
+---
+
+## Быстрый старт — пользовательские тактики и верифицированные теоремы {#quick-start}
+
+Объявляйте переиспользуемые комбинаторы тактик с помощью ключевого слова `tactic`
+наряду с теоремами `@verify(formal)`, доказываемыми встроенными тактиками (`auto`,
+`omega`, `cases`, `refl`, `apply`):
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+Запустите `verum verify`, чтобы выполнить проверку типов объявления тактики и
+доказать теорему через решатель и ядро доказательств:
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="Текущая граница раскрытия тактик"}
+Пользовательские объявления `tactic` разбираются, проходят проверку типов и
+компилируются через `compile_tactic` / `tactic_laws::normalize()`. Прямая
+диспетчеризация пользовательских именованных тактик на этапе поиска
+доказательства из `proof by custom_tactic()` ещё подключается в `verum verify`;
+на сегодняшний день для сквозного закрытия обязательств используйте встроенные
+тактики (`auto`, `omega`, `cases`, `refl`, `apply`).
 :::
 
 ---

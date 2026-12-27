@@ -4,7 +4,7 @@ title: Contratos
 description: "Documentação do Verum: Contratos."
 locale: "pt-br"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/pt-br/docs/verification/contracts"
 ---
 
@@ -33,6 +33,39 @@ check` não relata nada, isso é o esperado — recorra a `verum verify`.
 | `ensures` | Assinatura de função | Pós-condições sobre `result` e relações com as entradas |
 | `old(expr)` | Dentro de `ensures` | Relacionar pós-estado mutado ao estado anterior à chamada (ex.: `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | Laços `while` / `for` e recursão | Propriedades indutivas de laço e medidas de terminação bem-fundadas |
+
+## Início rápido — aprovação vs. contraexemplo {#quick-start}
+
+Escreva uma função com uma pré-condição e uma pós-condição e execute
+`verum verify` para que o solucionador SMT prove (ou refute) a obrigação:
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+Executar `verum verify` descarrega a pós-condição para todas as entradas
+que satisfazem `hi >= 0`:
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+Se você quebrar o ramo `else if` (`if x < 0 { 0 } else { x }`), o
+solucionador produz um contraexemplo concreto em vez de um bug silencioso
+em tempo de execução:
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## Sintaxe de cláusulas em resumo {#clause-syntax-at-a-glance}
 

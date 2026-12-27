@@ -4,7 +4,7 @@ title: Melatih jaringan saraf kecil
 description: Klasifier MNIST dengan math.nn, autodiff, dan tensor dinamis.
 locale: "id"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "0de94673369b1eff"
+canonicalSha256: "c6a045a055647025"
 slug: "/id/docs/tutorials/small-nn"
 ---
 
@@ -447,6 +447,25 @@ fn output_layer_produces_finite_gradients() {
 ```
 
 ## 7. Jalankan {#7-run}
+
+### Uji cepat tanpa unduhan (data sintetis) {#zero-download-smoke-run}
+
+Untuk menguji model, kerugian (*loss*), pita autodiff, dan perulangan pembaruan
+AdamW sebelum mengunduh arsip MNIST, verifikasi dua uji unit sintetis di
+`tests/mnist_test.vr` secara langsung:
+
+```bash
+$ verum test
+   test mnist_test::forward_shape                             ... ok
+   test mnist_test::output_layer_produces_finite_gradients    ... ok
+   all 2 tests passed
+```
+
+Anda juga dapat mengganti `Dataset` dengan data sintetis (`DynTensor<Float>.randn(&[64, 784])`
+dan label acak dalam `0..10`) di dalam `src/main.vr` untuk menguji tolok ukur
+throughput secara menyeluruh tanpa akses jaringan.
+
+### Jalankan pelatihan MNIST penuh {#full-mnist-training-run}
 
 Unduh MNIST terlebih dahulu (klasik):
 

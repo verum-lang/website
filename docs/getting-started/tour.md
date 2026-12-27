@@ -7,11 +7,30 @@ description: A ten-minute tour of Verum — types, protocols, refinements, refer
 # Language Tour
 
 Ten minutes. Eleven core features. No fluff. A fast syntax survey —
-every snippet is real Verum, not pseudocode, but several are
-deliberately abbreviated to keep the feature in focus (an async
-example that elides its own helper types, for instance). Treat this
-page as a map, not a copy-paste source; follow the linked chapter
-under each section for the complete, worked version.
+every snippet is real Verum, not pseudocode, though several later
+sections are abbreviated to keep one feature in focus.
+
+## Try it in 30 seconds {#try-it-in-30-seconds}
+
+Copy this self-contained program into `tour.vr` and run `verum run --interp tour.vr`:
+
+```verum
+type Vec2 is { x: Float, y: Float };
+
+fn dot(a: Vec2, b: Vec2) -> Float {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let a = Vec2 { x: 3.0, y: 4.0 };
+    let b = Vec2 { x: 2.0, y: -1.0 };
+    assert_eq(dot(a, b), 2.0);
+    print(f"dot = {dot(a, b)}\n");
+}
+```
+
+Treat the eleven sections below as a map; follow the linked chapter at
+the end of the page for the complete, worked version of each feature.
 
 ## 1. Types and functions
 

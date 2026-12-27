@@ -6,7 +6,7 @@ status: partial
 status_detail: "Yorumlayıcı uyumluluğu core.meta genelindeki saf veri yüzeylerini kapsar (attribute, quote, span, token ve contexts üzerinde partial; mod, reflection, tactic, oracle, diakrisis_attrs ve framework_hygiene üzerinde regression-only). Derleyici tarafından sağlanan bağlam dağıtıcıları bağımsız çalışma zamanı kütüphaneleri yerine derleyicinin derleme zamanı meta değerlendiricisi içinde yürütülür."
 locale: "tr"
 canonicalId: "stdlib/meta"
-canonicalSha256: "eda488b4008ee964"
+canonicalSha256: "32ba52fda549f986"
 slug: "/tr/docs/stdlib/meta"
 ---
 
@@ -107,8 +107,13 @@ dışa **aktarılmaz**. Bunları açıkça `core.meta.contexts` üzerinden bağl
 
 ```verum
 mount core.meta.{TokenStream, TypeKind, MetaSpan};
-mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 ```
+
+`using MetaDerive = [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene]`
+gibi bağlam grupları `core.meta.contexts` içinde bildirilir; modüller arası
+meta işlevler yazarken bileşen bağlamları `mount` ve `using [...]`
+tümceciklerinde açıkça listeleyin.
 
 Özelleşmiş alt modüller (`core.meta.quote`, `core.meta.tactic`,
 `core.meta.diakrisis_attrs`, `core.meta.oracle`) nitelikli yolla bağlanır.
@@ -119,10 +124,10 @@ mount core.meta.contexts.{TypeInfo, CompileDiag, MetaDerive};
 ```verum
 mount core.meta.{TokenStream, TypeKind};
 mount core.meta.token.Token;
-mount core.meta.contexts.{TypeInfo, CompileDiag, Hygiene, MetaDerive};
+mount core.meta.contexts.{TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene};
 
 @derive_macro("Debug")
-meta fn derive_debug<T>() -> TokenStream using MetaDerive {
+meta fn derive_debug<T>() -> TokenStream using [TypeInfo, AstAccess, CompileDiag, MacroState, Hygiene] {
     let kind = TypeInfo.kind_of<T>();
     if !(kind is TypeKind.Struct) {
         CompileDiag.emit_error(

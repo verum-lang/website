@@ -31,6 +31,47 @@ opaque solver traces as kernel derivations).
 
 ---
 
+## Quick start — custom tactics and verified theorems {#quick-start}
+
+Declare reusable tactic combinators with the `tactic` keyword alongside
+`@verify(formal)` theorems discharged by built-in tactics (`auto`,
+`omega`, `cases`, `refl`, `apply`):
+
+```verum
+tactic arith_close() {
+    first {
+        refl;
+        ring;
+        omega;
+        auto
+    }
+}
+
+@verify(formal)
+theorem conjunction_product(n: Int)
+    requires n == 7
+    ensures n * 6 == 42 && n - 1 == 6
+    proof by auto;
+```
+
+Run `verum verify` to type-check the tactic declaration and discharge
+the theorem through the solver and proof kernel:
+
+```bash
+$ verum verify src/identities.vr
+  Finished Verification complete
+```
+
+:::note{title="Current tactic-expansion boundary"}
+User-defined `tactic` declarations parse, type-check, and compile through
+`compile_tactic` / `tactic_laws::normalize()`. Direct proof-search
+dispatch of custom named tactics from `proof by custom_tactic()` is still
+being wired into `verum verify`; use built-in tactics (`auto`, `omega`,
+`cases`, `refl`, `apply`) to discharge obligations end to end today.
+:::
+
+---
+
 ## 1. The execution model
 
 A tactic runs during the proof-search phase of `verum verify`, after

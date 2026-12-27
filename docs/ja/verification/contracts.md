@@ -4,7 +4,7 @@ title: "契約"
 description: "Verum ドキュメント: 契約。"
 locale: "ja"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/ja/docs/verification/contracts"
 ---
 
@@ -25,6 +25,35 @@ slug: "/ja/docs/verification/contracts"
 | `ensures` | 関数シグネチャ | `result` に対する事後条件および入力との関係性 |
 | `old(expr)` | `ensures` の内部 | 変更後の事後状態と呼び出し前の事前状態の関係付け（例：`self.len == old(self.len) + 1`） |
 | `invariant` / `decreases` | `while` / `for` ループおよび再帰 | 帰納的ループ不変条件および整礎停止性尺度 |
+
+## クイックスタート — 合格例と反例 {#quick-start}
+
+事前条件と事後条件を持つ関数を記述し、`verum verify` を実行して SMT ソルバに証明義務を証明（または反証）させます。
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+`verum verify` を実行すると、`hi >= 0` を満たすすべての入力に対して事後条件が証明されます。
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+もし `else if` 分岐を壊してしまうと（`if x < 0 { 0 } else { x }`）、ソルバはサイレントな実行時バグの代わりに具体的な反例を生成します。
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## 契約節の構文一覧 {#clause-syntax-at-a-glance}
 

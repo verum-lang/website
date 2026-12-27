@@ -5,7 +5,7 @@ status: partial
 status_detail: "Ring 5（領域層）。一般錯誤、型別與遷移模組，以及選定的 MySQL／PostgreSQL 線路與驗證模組在 core-tests/database 中具備直譯器涵蓋；原生 SQLite 引擎與即時多後端路徑仍為部分或未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/database"
-canonicalSha256: "e5e1b57e6de4f768"
+canonicalSha256: "748aba804a02e88c"
 slug: "/zh-tw/docs/stdlib/database"
 ---
 
@@ -38,14 +38,25 @@ slug: "/zh-tw/docs/stdlib/database"
 開啟具備 DDL 權限的記憶體內嵌式 SQLite（"loom"）資料庫，建立資料表、插入一筆資料列，並將其查詢出來：
 
 ```verum
-mount core.database.sqlite.native.l7_api.{Database, SqliteApiDbError, open_admin};
+mount core.database.common.error.DbError;
+mount core.database.sqlite.connection.{SqliteConnection, SqliteValue};
 
-fn quick_sqlite() -> Result<Int, SqliteApiDbError> {
-    let mut db: Database = open_admin()?;
-    db.execute(&"CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)".into())?;
-    db.execute(&"INSERT INTO items (id, title) VALUES (1, 'spindle')".into())?;
-    let rows = db.query_all(&"SELECT id, title FROM items ORDER BY id")?;
+const DDL: Text = "CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT NOT NULL)";
+const INS: Text = "INSERT INTO items (id, title) VALUES (1, 'spindle')";
+const SEL: Text = "SELECT id, title FROM items ORDER BY id";
+
+fn run_queries(db: &mut SqliteConnection) -> Result<Int, DbError> {
+    db.execute(&DDL)?;
+    db.execute(&INS)?;
+    let rows: List<List<SqliteValue>> = db.query_all(&SEL)?;
     Result.Ok(rows.len())
+}
+
+fn main() {
+    let mut db = SqliteConnection.open_in_memory_admin().unwrap();
+    let count = run_queries(&mut db).unwrap();
+    assert_eq(count, 1);
+    print(f"sqlite rows = {count}\n");
 }
 ```
 

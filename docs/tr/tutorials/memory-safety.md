@@ -4,7 +4,7 @@ title: Bellek Güvenliği (CBGR)
 description: Katman 0, Katman 1 ve Katman 2 referanslarını anlamak için üç farklı yoldan çift yönlü bağlı liste oluşturun.
 locale: "tr"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "b79f47103863ad0a"
+canonicalSha256: "8d849438572045a0"
 slug: "/tr/docs/tutorials/memory-safety"
 ---
 
@@ -332,6 +332,54 @@ Derleyici, yükseltme/ret nedenlerini `verum analyze --escape` aracılığıyla
 yazdırır.
 
 ## Adım 6 — Derleme ve performans ölçümü {#step-6-build-and-benchmark}
+
+`verum run`, `verum test` ve `verum bench` komutlarının Katman 0, Katman 1
+(`sum_t1`) ve Katman 2 (`RawDll`) yapılarını çalıştırması için üç katmanın
+tamamını bir birim testi ve performans testiyle birlikte `src/main.vr`
+dosyasına bağlayın:
+
+```verum
+// src/main.vr
+mount cog.lib.DllT0;
+mount cog.t0.*;
+mount cog.t1.sum_t1;
+mount cog.t2.RawDll;
+
+fn sum_t0(list: &DllT0<Int>) -> Int {
+    let mut total = 0;
+    for v in list.iter() { total += *v; }
+    total
+}
+
+fn main() {
+    let mut managed: DllT0<Int> = DllT0.new();
+    managed.push_front(10);
+    managed.push_front(20);
+    managed.push_front(30);
+
+    let mut raw: RawDll<Int> = RawDll.new();
+    // SAFETY: `raw` münhasıran `main` tarafından sahiplenilir; düğümler `Drop` ile geri kazanılır.
+    unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
+
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+}
+
+@test
+fn all_three_tiers_agree() {
+    let mut list: DllT0<Int> = DllT0.new();
+    list.push_front(7);
+    list.push_front(35);
+    assert_eq(sum_t0(&list), 42);
+    assert_eq(sum_t1(&checked list), 42);
+}
+
+@bench
+fn bench_sum_dll() {
+    let mut list: DllT0<Int> = DllT0.new();
+    for i in 0..1_000 { list.push_front(i); }
+    let _ = sum_t0(&list);
+}
+```
 
 Projenin CBGR ilkesini `verum.toml` dosyasında `[runtime]` altında
 yapılandırın veya CLI üzerinden `--refs` / `--cbgr` ile geçersiz kılın:

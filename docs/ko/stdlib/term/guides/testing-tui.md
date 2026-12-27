@@ -4,7 +4,7 @@ title: "TUI 앱 테스트"
 description: "`update` 단위 테스트, `view` 스냅샷 테스트, 가상 터미널을 활용한 통합 테스트를 다룹니다."
 locale: "ko"
 canonicalId: "stdlib/term/guides/testing-tui"
-canonicalSha256: "61d550f39f88fbd9"
+canonicalSha256: "fe7141e2ac1b7043"
 slug: "/ko/docs/stdlib/term/guides/testing-tui"
 status: partial
 status_detail: "core.term 모델 및 Buffer 스냅샷 테스트 가이드입니다. core-tests/term/app/command는 stable 상태이고 core-tests/term/app/accessibility는 complete 상태이지만, Layer 3 렌더링 및 전체 앱 루프 스위트는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
@@ -16,9 +16,44 @@ Elm 아키텍처는 부수 효과를 일으키는 런타임 액션을 `Command` 
 
 ## 1. `update` 단위 테스트 {#1-unit-test-update}
 
-아래의 두 모델은 라이브러리가 아니라 **사용자 코드**입니다. TUI 모델이란 `update`가 구현된 임의의 레코드 타입을 말합니다. `CounterModel`은 모델 문서에서 소개되었으며, `DataModel`은 이 문서에서 사용하는 두 번째 모델로 코드 블록이 독립적으로 동작할 수 있도록 여기에 함께 정의합니다:
+아래의 두 모델은 라이브러리가 아니라 **사용자 코드**입니다. TUI 모델이란 `update`가 구현된 임의의 레코드 타입을 말합니다. `CounterModel`과 `DataModel`을 모두 여기에 함께 정의하므로 이 페이지의 모든 테스트 블록이 독립적으로 동작합니다:
 
 ```verum
+mount core.term.app.command.Command;
+mount core.term.event.{Event, KeyCode};
+mount core.term.layout.Rect;
+mount core.term.render.Buffer;
+mount core.term.style.Style;
+mount core.term.widget.{Block, Borders, Line, Paragraph, Widget};
+
+type Msg is Increment | Decrement | Load;
+
+type CounterModel is { count: Int };
+
+implement CounterModel {
+    public fn update(&mut self, msg: Msg) -> Command<Msg> {
+        match msg {
+            Msg.Increment => { self.count += 1; Command.none() }
+            Msg.Decrement => { self.count -= 1; Command.none() }
+            Msg.Load      => Command.none(),
+        }
+    }
+
+    public fn handle_event(&self, ev: Event) -> Maybe<Msg> {
+        match ev {
+            Event.Key(k) if k.code is KeyCode.Up   => Maybe.Some(Msg.Increment),
+            Event.Key(k) if k.code is KeyCode.Down => Maybe.Some(Msg.Decrement),
+            _ => Maybe.None,
+        }
+    }
+
+    public fn widget(&self) -> Paragraph {
+        Paragraph.new().text([Line.raw(" ↑ increment · ↓ decrement ")])
+            .block(Block.new().borders(Borders.ALL).title(f" Counter: {self.count} "))
+            .style(Style.new())
+    }
+}
+
 type DataModel is { rows: List<Text>, loading: Bool };
 
 implement DataModel {

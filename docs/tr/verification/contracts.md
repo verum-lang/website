@@ -4,7 +4,7 @@ title: Sözleşmeler
 description: "Verum belgeleri: Sözleşmeler."
 locale: "tr"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/tr/docs/verification/contracts"
 ---
 
@@ -25,6 +25,38 @@ Sözleşmeler, işlevlere ve döngülere ön koşullar, son koşullar ve değiş
 | `ensures` | İşlev imzası | `result` üzerindeki son koşullar ve girdilerle ilişkiler |
 | `old(expr)` | `ensures` içinde | Değiştirilmiş çağrı sonrası durumu çağrı öncesi durumla ilişkilendirme (ör. `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | `while` / `for` döngüleri ve özyineleme | Tümevarımlı döngü özellikleri ve iyi-kurulu sonlanma ölçüleri |
+
+## Hızlı başlangıç — geçiş ve karşı örnek {#quick-start}
+
+Bir ön koşul ve son koşulla bir işlev yazın, ardından SMT çözücünün
+yükümlülüğü kanıtlaması (veya çürütmesi) için `verum verify` çalıştırın:
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+`verum verify` çalıştırmak, `hi >= 0` koşulunu sağlayan tüm girdiler
+üzerinde son koşulu kapatır:
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+`else if` dalını bozarsanız (`if x < 0 { 0 } else { x }`), çözücü
+sessiz bir çalışma zamanı hatası yerine somut bir karşı örnek üretir:
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## Bir bakışta tümcecik sözdizimi {#clause-syntax-at-a-glance}
 

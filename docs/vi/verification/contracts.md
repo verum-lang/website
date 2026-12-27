@@ -4,7 +4,7 @@ title: Hợp đồng
 description: "Tài liệu Verum: Hợp đồng."
 locale: "vi"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/vi/docs/verification/contracts"
 ---
 
@@ -34,6 +34,38 @@ các nghĩa vụ đó. Nếu bạn đang cố gắng xem một vi phạm hợp �
 | `ensures` | Chữ ký hàm | Các hậu điều kiện trên `result` và mối quan hệ với đầu vào |
 | `old(expr)` | Bên trong `ensures` | Liên hệ trạng thái sau khi biến đổi với trạng thái trước lời gọi (ví dụ `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | Vòng lặp `while` / `for` & đệ quy | Các thuộc tính quy nạp của vòng lặp và thước đo dừng có cơ sở tốt |
+
+## Bắt đầu nhanh — đạt chứng minh so với phản ví dụ {#quick-start}
+
+Viết một hàm kèm tiền điều kiện và hậu điều kiện, sau đó chạy
+`verum verify` để bộ giải SMT chứng minh (hoặc bác bỏ) nghĩa vụ:
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+Chạy `verum verify` sẽ giải phóng hậu điều kiện trên mọi đầu vào
+thỏa mãn `hi >= 0`:
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+Nếu bạn làm sai nhánh `else if` (`if x < 0 { 0 } else { x }`), bộ giải
+sẽ tạo ra một phản ví dụ cụ thể thay vì một lỗi âm thầm lúc chạy:
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## Cú pháp mệnh đề tổng quan {#clause-syntax-at-a-glance}
 

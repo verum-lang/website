@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "core-tests/configuration/error 在格式 ID 與 ConfigError 路由上具備僅限迴歸的直譯器涵蓋率；format、json、toml、registry 與 convert 測試套件在 INVENTORY.md 中仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "477e54ad2e9120f6"
+canonicalSha256: "0041b8c4c86d8c68"
 slug: "/zh-tw/docs/stdlib/configuration"
 ---
 
@@ -23,22 +23,27 @@ slug: "/zh-tw/docs/stdlib/configuration"
 
 ```verum
 mount core.configuration.{
-    ConfigError, LossPolicy, convert, format_id_json, format_id_toml, load_text_for_path,
+    ConfigError, format_id_json, load_text_for_path, dump_text,
 };
 mount core.configuration.value.{as_int, as_string, as_table};
 
 fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
-    // 透過 builtin_registry() 依副檔名自動偵測格式。
-    let doc = load_text_for_path(toml_source, &"Verum.toml")?;
+    // 透過 builtin_registry() 依檔名副檔名自動偵測格式。
+    let filename = "Verum.toml";
+    let doc = load_text_for_path(toml_source, &filename)?;
     let root = as_table(&doc).unwrap();
-    let name = as_string(root.get(&"name").unwrap()).unwrap();
-    let port = as_int(root.get(&"port").unwrap()).unwrap();
+    let k_name = "name";
+    let k_port = "port";
+    let name_val = root.get(&k_name).unwrap();
+    let port_val = root.get(&k_port).unwrap();
+    let name = as_string(name_val).unwrap();
+    let port = as_int(port_val).unwrap();
     assert(!name.is_empty());
     assert(port > 0);
 
-    // 將 TOML 轉換為 JSON，拒絕任何有損的強制轉型。
-    let converted = convert(toml_source, &format_id_toml(), &format_id_json(), LossPolicy.Reject)?;
-    Result.Ok(converted.text)
+    // 透過 builtin_registry() 將已剖析的 ConfigValue 序列化為 JSON。
+    let dst_fmt = format_id_json();
+    dump_text(&doc, &dst_fmt)
 }
 ```
 

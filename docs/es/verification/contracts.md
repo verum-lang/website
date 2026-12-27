@@ -4,7 +4,7 @@ title: Contratos
 description: "Documentación de Verum: Contratos."
 locale: "es"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/es/docs/verification/contracts"
 ---
 
@@ -33,6 +33,39 @@ check` no informa nada, es el comportamiento esperado — usa `verum verify`.
 | `ensures` | Firma de función | Postcondiciones sobre `result` y relaciones con las entradas |
 | `old(expr)` | Dentro de `ensures` | Relacionar el estado posterior mutado con el estado previo a la llamada (p. ej. `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | Bucles `while` / `for` y recursión | Propiedades inductivas de bucle y medidas de terminación bien fundadas |
+
+## Inicio rápido — verificación superada frente a contraejemplo {#quick-start}
+
+Escribe una función con una precondición y una postcondición, y luego ejecuta
+`verum verify` para que el solucionador SMT demuestre (o refute) la obligación:
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+Al ejecutar `verum verify` se descarga la postcondición para todas las entradas
+que satisfacen `hi >= 0`:
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+Si rompes la rama `else if` (`if x < 0 { 0 } else { x }`), el
+solucionador produce un contraejemplo concreto en lugar de un error silencioso
+en tiempo de ejecución:
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## Sintaxis de cláusulas de un vistazo {#clause-syntax-at-a-glance}
 

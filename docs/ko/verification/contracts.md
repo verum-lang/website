@@ -4,7 +4,7 @@ title: "계약"
 description: "Verum 문서: 계약."
 locale: "ko"
 canonicalId: "verification/contracts"
-canonicalSha256: "e573be844c212409"
+canonicalSha256: "30751f1fcc5a96af"
 slug: "/ko/docs/verification/contracts"
 ---
 
@@ -32,6 +32,37 @@ SMT를 통해 해소하고 실패를 보고할 수 있는 전용 진입점입니
 | `ensures` | 함수 시그니처 | `result`에 대한 사후 조건 및 입력과의 관계 |
 | `old(expr)` | `ensures` 내부 | 변경된 호출 후 상태를 호출 전 상태와 관련지을 때 (예: `self.len == old(self.len) + 1`) |
 | `invariant` / `decreases` | `while` / `for` 루프 및 재귀 | 귀납적 루프 속성 및 정초(well-founded) 종료 척도 |
+
+## 빠른 시작 — 통과 vs 반례 {#quick-start}
+
+사전 조건과 사후 조건이 있는 함수를 작성한 뒤 `verum verify`를 실행하여
+SMT 솔버가 의무를 증명(또는 반증)하도록 합니다:
+
+```verum
+@verify(formal)
+fn clamp_nonneg(x: Int, hi: Int) -> Int
+    requires hi >= 0
+    ensures  result >= 0 && result <= hi
+{
+    if x < 0 { 0 } else if x > hi { hi } else { x }
+}
+```
+
+`verum verify`를 실행하면 `hi >= 0`을 만족하는 모든 입력에 대해 사후 조건을 해소합니다:
+
+```bash
+$ verum verify src/clamp.vr
+  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+```
+
+만약 `else if` 분기를 망가뜨리면(`if x < 0 { 0 } else { x }`), 솔버는 런타임에
+조용히 버그로 남는 대신 구체적인 반례를 생성합니다:
+
+```bash
+$ verum verify src/clamp.vr
+  ✗ clamp_nonneg — postcondition `result <= hi` falsified
+    counterexample: x = 1, hi = 0  →  result = 1
+```
 
 ## 절 문법 한눈에 보기 {#clause-syntax-at-a-glance}
 
