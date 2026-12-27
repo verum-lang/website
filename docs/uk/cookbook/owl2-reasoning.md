@@ -3,7 +3,7 @@ title: "Міркування в OWL 2 — класифікація, узгодж
 description: "Невелика онтологія в стилі Pizza на Verum. Класифікуйте ієрархію, перевіряйте узгодженість, виконуйте запити підпорядкування — усе з одного джерела, яке повторно перевіряє довірене ядро."
 locale: "uk"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "0bf8765792148160"
+canonicalSha256: "e7390145d212c4f0"
 slug: "/uk/docs/cookbook/owl2-reasoning"
 ---
 
@@ -20,6 +20,39 @@ Pellet / HermiT знають із навчальних матеріалів. О�
 **[Верифікація → Інтеграція OWL 2](/uk/docs/verification/owl2)**;
 повне сімейство атрибутів — у розділі
 **[stdlib → взаємодія теорій](/uk/docs/stdlib/theory-interop)**.
+
+## Швидкий старт {#quick-start}
+
+Оголосіть доменні класи з анотаціями OWL 2 (`@owl2_class`, `@owl2_subclass_of`)
+і виконайте доменний предикат над конкретними екземплярами в `fn main()`:
+
+```verum
+@owl2_class
+type FoodItem is { name: Text };
+
+@owl2_class
+@owl2_subclass_of(FoodItem)
+type PizzaItem is { base: Text, toppings: List<Text> };
+
+@owl2_class
+type ToppingItem is { name: Text };
+
+fn has_topping(p: &PizzaItem, t: &ToppingItem) -> Bool {
+    p.toppings.contains(&t.name)
+}
+
+fn main() {
+    let margherita = PizzaItem {
+        base: "thin",
+        toppings: List.from(["tomato", "mozzarella", "basil"]),
+    };
+    let basil = ToppingItem { name: "basil" };
+    let anchovy = ToppingItem { name: "anchovy" };
+    assert(has_topping(&margherita, &basil));
+    assert(!has_topping(&margherita, &anchovy));
+    print(f"owl2 ok: base={margherita.base}");
+}
+```
 
 ## Огляд атрибутів OWL 2 {#owl2-attribute-summary}
 

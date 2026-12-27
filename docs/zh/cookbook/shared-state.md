@@ -3,7 +3,7 @@ title: 在任务间共享状态
 description: Mutex、RwLock、Actor 与通道——如何选择合适的原语。
 locale: "zh"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "4c02897b59d2567e"
+canonicalSha256: "c8491e457eaa496e"
 slug: "/zh/docs/cookbook/shared-state"
 ---
 
@@ -17,6 +17,28 @@ slug: "/zh/docs/cookbook/shared-state"
 
 在解释器与原生 AOT 之间，Mutex 守卫的所有权与清理行为仍存在差异：锁可能会过早释放，或在离开作用域后仍保持持有状态。在完整的生命周期行为得到验证之前，请将基于 Mutex 的示例仅视作 API 指导。参见[同步机制限制](/zh/docs/stdlib/sync)。
 :::
+
+## 快速开始 {#quick-start}
+
+使用 `Shared<T>` 共享只读配置，并使用 `Shared<AtomicInt>` 在多个克隆之间共享无锁可变计数器：
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
+fn main() {
+    let frozen: Shared<Int> = Shared.new(8080);
+    let frozen_copy = frozen.clone();
+    assert_eq(*frozen_copy, 8080);
+
+    let hits = Shared.new(AtomicInt.new(0));
+    let worker = hits.clone();
+    hits.fetch_add(1, MemoryOrdering.SeqCst);
+    worker.fetch_add(4, MemoryOrdering.SeqCst);
+    assert_eq(hits.load(MemoryOrdering.SeqCst), 5);
+    assert_eq(worker.load(MemoryOrdering.SeqCst), 5);
+    print(f"shared-state ok: port={*frozen}, hits={hits.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## 决策矩阵 {#the-decision-matrix}
 

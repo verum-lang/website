@@ -3,7 +3,7 @@ title: "Máy chủ HTTP/3"
 description: "Gắn kết điểm cuối UDP, kết hợp bộ định tuyến và middleware Weft, truyền luồng phản hồi, quản lý đẩy từ máy chủ và xuất số liệu qua HTTP/3."
 locale: "vi"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "51b89fc4aa2d14a7"
+canonicalSha256: "ff6038617e2bbde5"
 slug: "/vi/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,29 @@ Verum cung cấp các tầng máy chủ HTTP/3 ở ba mức độ trừu tượn
 - **`core.net.http3.server.Http3Server`** — API tay cầm yêu cầu (`Http3RequestHandle`) để truyền luồng tăng dần các tiêu đề, khung `DATA` và phần đuôi (trailers) qua `QuicListener`.
 
 Các hằng số khung đường truyền và định danh `SETTINGS` nằm trong `core.net.h3.frame`, còn `core.net.http3.error.Http3ErrorCode` là bản tái xuất trực tiếp của `core.net.h3.error.H3ErrorCode`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Khởi tạo một gợi ý `H3Priority` theo RFC 9218 và một `H3Response`, tuần tự hóa các
+trường tiêu đề của nó và khứ hồi (round-trip) bằng `parse_response_from_fields`:
+
+```verum
+mount core.net.h3.priority.{H3Priority};
+mount core.net.h3.request.{H3Response, parse_response_from_fields};
+
+fn main() {
+    let prio = H3Priority.new(3_u8, true);
+    assert_eq(prio.urgency(), 3_u8);
+    assert(prio.is_incremental());
+
+    let resp = H3Response.status(200_u16)
+        .with_header("content-type", "application/json");
+    let fields = resp.to_field_list();
+    let parsed = parse_response_from_fields(&fields, List.new()).unwrap();
+    assert_eq(parsed.status, 200_u16);
+    print(f"h3-server ok: status={parsed.status}, urgency={prio.urgency()}");
+}
+```
 
 ## Chọn máy chủ HTTP/3 {#choosing-an-http3-server}
 

@@ -3,7 +3,7 @@ title: "DNS çözümleme"
 description: "Ana bilgisayar adlarını çözümleyin — A, AAAA, MX, TXT, SRV, CNAME, PTR — eşzamansız sorgular ve özel çözümleyicilerle."
 locale: "tr"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/tr/docs/cookbook/dns"
 ---
 
@@ -15,6 +15,28 @@ Alttaki konak yorumlayıcı soket yolu libc kullanabilir; üretilen AOT
 aktarımı [katı hedef sınırına](/tr/docs/architecture/no-libc-architecture)
 uymalıdır. Eşzamansız serbest işlevler async çalışma zamanına katılır ve
 zaman aşımları ile yapılandırılmış eşzamanlılığa saygı duyar.
+
+## Hızlı Başlangıç {#quick-start}
+
+Harici ağ bağımlılıkları olmadan çevrimdışı olarak özel bir saf Verum `Resolver`
+yapılandırın ve türlendirilmiş bir `DnsRecord` değerini inceleyin:
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## İleri yönlü çözümleme {#forward-resolution}
 

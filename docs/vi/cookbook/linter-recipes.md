@@ -4,7 +4,7 @@ title: "Các công thức sử dụng linter"
 description: "Tài liệu Verum: Các công thức sử dụng linter."
 locale: "vi"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "5d1d6eeb430899fd"
+canonicalSha256: "c1523b5c42326b27"
 slug: "/vi/docs/cookbook/linter-recipes"
 ---
 
@@ -15,6 +15,33 @@ quy trình làm việc hằng ngày của lập trình viên. Để xem lược 
 **[Tham chiếu → Cấu hình lint](/vi/docs/reference/lint-configuration)**;
 để xem ngữ nghĩa từng quy tắc riêng lẻ, hãy tham khảo
 **[Tham chiếu → Các quy tắc lint](/vi/docs/reference/lint-rules)**.
+
+## Bắt đầu nhanh {#quick-start}
+
+Bắt đầu từ một mô-đun Verum sạch lỗi lint sử dụng các tinh chỉnh tường minh, nhánh
+rẽ vét cạn và không có biến ràng buộc thừa trước khi chạy `verum lint`:
+
+```verum
+type LintScore is Int { 0 <= self && self <= 100 };
+
+fn grade(score: LintScore) -> Text {
+    if score >= 90 {
+        "pass"
+    } else if score >= 70 {
+        "warn"
+    } else {
+        "fail"
+    }
+}
+
+fn main() {
+    let clean: LintScore = 98;
+    let borderline: LintScore = 75;
+    assert_eq(grade(clean), "pass");
+    assert_eq(grade(borderline), "warn");
+    print(f"linter ok: {grade(clean)}");
+}
+```
 
 ## Kiểm tra nhanh "cái gì đang hỏng ngay lúc này" tại máy cục bộ {#local-what-s-broken-right-now}
 

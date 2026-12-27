@@ -3,7 +3,7 @@ title: "채널 (MPSC, 브로드캐스트, 원샷)"
 description: "태스크 간 메시지 전달 — 유계(bounded), 무계(unbounded), 브로드캐스트, 원샷 채널과 각각에 맞는 패턴을 다룹니다."
 locale: "ko"
 canonicalId: "cookbook/channels"
-canonicalSha256: "c9ed9aeca800e303"
+canonicalSha256: "bea84069617bdc03"
 slug: "/ko/docs/cookbook/channels"
 ---
 
@@ -19,6 +19,26 @@ slug: "/ko/docs/cookbook/channels"
 | `oneshot<T>()`              | 단일    | 단일      | 단일 값; 전달되거나 폐기됨.                             |
 
 `bounded_channel<T>(n)`과 `unbounded_channel<T>()`는 처음 두 행의 별칭으로, 다른 언어에서 넘어온 사용자가 기대하는 이름 아래 제공되는 동일한 함수 쌍입니다. 모든 생성자는 용량을 위치 인자로 받습니다. Verum에서 호출 인자는 항상 표현식이며, `name: value` 형식이 아닙니다.
+
+## 빠른 시작 {#quick-start}
+
+`bounded<Int>(2)`로 유계(bounded) MPSC 채널을 생성하고, `try_send`로 배압(backpressure)이 걸릴 때까지 항목을 넣은 뒤, `try_recv`로 FIFO 순서대로 꺼냅니다:
+
+```verum
+mount core.async.channel.{bounded};
+
+fn main() {
+    let (tx, mut rx) = bounded<Int>(2);
+    assert(tx.try_send(10).is_ok());
+    assert(tx.try_send(20).is_ok());
+    assert(tx.try_send(30).is_err());
+
+    assert_eq(rx.try_recv().unwrap(), 10);
+    assert_eq(rx.try_recv().unwrap(), 20);
+    assert(rx.try_recv().is_err());
+    print("channels ok");
+}
+```
 
 ## MPSC — 기본 작업용 채널 {#mpsc-the-workhorse}
 

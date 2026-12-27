@@ -3,7 +3,7 @@ title: "리플렉션 친화적 술어"
 description: "솔버가 펼칠 수 있는 순수 함수 작성법과 술어가 해당 단편을 벗어날 때의 대처 방법을 다룹니다."
 locale: "ko"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/ko/docs/cookbook/logic-functions"
 ---
 
@@ -12,6 +12,28 @@ slug: "/ko/docs/cookbook/logic-functions"
 정제 타입과 정리 목표(theorem goal)가 프로그램에 이미 정의된 술어를 호출할 수 있다면 훨씬 유용해집니다. 술어가 **리플렉션(reflected)**되어 솔버가 펼칠 수 있는 SMT 정의로 변환될 때 이 기능이 동작합니다. 리플렉션은 자동으로 수행되므로 별도의 속성을 붙일 필요가 없습니다. 사용자가 제어하는 것은 함수가 *자격 요건을 충족하는지* 여부입니다.
 
 리플렉션 메커니즘, 변환되는 정확한 단편, 그리고 생성되는 SMT-LIB는 **[검증 → 정제 리플렉션](/ko/docs/verification/refinement-reflection)**에 문서화되어 있습니다. 이 페이지는 리플렉션이 가능한 코드를 작성하는 방법을 다룹니다.
+
+## 빠른 시작 {#quick-start}
+
+SMT 정제 리플렉션 자격을 충족하는 순수(pure) 무컨텍스트 술어를 정의하고 런타임에 직접 평가합니다:
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## 자격을 갖추는 형태 {#the-shape-that-qualifies}
 

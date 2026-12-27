@@ -3,7 +3,7 @@ title: Налагодження збою SMT
 description: "Коли розв'язувач не може довести ваше зобов'язання — покроковий посібник із діагностики."
 locale: "uk"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/uk/docs/cookbook/smt-debug"
 ---
 
@@ -12,6 +12,27 @@ slug: "/uk/docs/cookbook/smt-debug"
 Ви додали `@verify(formal)` до функції, компілятор каже, що
 розв'язувач не може довести післяумову, і ви не знаєте чому. Ця
 сторінка — покроковий посібник.
+
+## Швидкий старт {#quick-start}
+
+Порівняйте контрприклад зі збоєм із виправленою післяумовою
+`@verify(formal)` (`result >= 0`), яка успішно доводиться засобами SMT:
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### Чотири стани {#the-four-states}
 

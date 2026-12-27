@@ -3,7 +3,7 @@ title: 셸 스크립팅
 description: 타입 안전 이스케이프, 구조적 동시성, 타입 지정 명령 DSL 및 검증을 갖춘 프로덕션 품질 셸 스크립트.
 locale: "ko"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/ko/docs/cookbook/shell-scripting"
 ---
 
@@ -18,6 +18,25 @@ mount core.shell.*;
 이 임포트는 실행기(`run`, `sh`, `Executor`), 구조적 동시성 도우미(`background`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout`), 스트리밍(`stream_lines`), 타입 지정 명령 DSL(`git`, `docker`, `kubectl`), 내장 함수(`cp`, `which`, `mkdir_p`), 대화형 프롬프트(`input`, `confirm`, `password`), 진행률 표시기(`Progress`, `Spinner`), 그리고 정제 타입이 적용된 구성 도우미를 스코프로 가져옵니다.
 
 전체 API 레퍼런스는 [stdlib → shell](../stdlib/shell.md)을 참고하시기 바랍니다.
+
+## 빠른 시작 {#quick-start}
+
+`Escaper.posix`로 신뢰할 수 없는 인자를 POSIX 셸에 맞게 안전하게 이스케이프하고 `validate_sh`로 명령 구문을 검증합니다:
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## 셸 실행 API 선택하기 {#choosing-a-shell-api}
 

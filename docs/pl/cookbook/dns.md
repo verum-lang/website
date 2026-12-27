@@ -3,13 +3,35 @@ title: "Wyszukiwanie DNS"
 description: "Rozwiązywanie nazw hostów — A, AAAA, MX, TXT, SRV, CNAME, PTR — z asynchronicznym wyszukiwaniem i własnymi resolverami."
 locale: "pl"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/pl/docs/cookbook/dns"
 ---
 
 # Wyszukiwanie DNS {#dns-lookup}
 
 Verum dostarcza klienta DNS napisanego w czystym Verum (RFC 1035 przez UDP z awaryjnym przełączeniem na TCP), którego implementacja protokołu nie wymaga `getaddrinfo` z libc. Warstwa gniazd interpretera hosta może używać libc; generowany transport AOT musi przestrzegać [ścisłej granicy celu](/pl/docs/architecture/no-libc-architecture). Asynchroniczne wolne funkcje uczestniczą w środowisku uruchomieniowym async i respektują limity czasu oraz współbieżność strukturalną.
+
+## Szybki start {#quick-start}
+
+Skonfiguruj własny `Resolver` napisany w czystym Verum i sprawdź typowaną
+wartość `DnsRecord` w trybie offline bez zewnętrznych zależności sieciowych:
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## Rozwiązywanie w przód {#forward-resolution}
 

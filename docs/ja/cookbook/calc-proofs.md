@@ -3,13 +3,36 @@ title: "calc を使った小規模な証明の記述"
 description: 代数計算のようにステップごとに読める等式証明。
 locale: "ja"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/ja/docs/cookbook/calc-proofs"
 ---
 
 # `calc` 証明 {#calc-proofs}
 
 `calc` ブロックは、タクティクや補題によって正当化された一連の変形ステップを並べることで、等式や順序関係を証明します。代数の計算過程のように読むことができます。
+
+## クイックスタート {#quick-start}
+
+`calc` 定理ブロックで二項展開をステップごとに証明し、`fn main()` 内で具体的な整数に対して恒等式を検証します：
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### 最も単純な連鎖 {#the-simplest-chain}
 

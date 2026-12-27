@@ -3,7 +3,7 @@ title: "Menambahkan @verify(formal) ke fungsi yang sudah ada"
 description: Naikkan sebuah fungsi biasa secara bertahap melalui tangga verifikasi.
 locale: "id"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "a14f65a1ebc55fd3"
+canonicalSha256: "1c9664a2e31ac869"
 slug: "/id/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,30 @@ slug: "/id/docs/cookbook/adding-verification"
 
 Kode yang sudah ada telah mendapatkan `@verify(static)` — aliran data + CBGR (referensi generasional berbasis kapabilitas) +
 tipe penyempurnaan dasar. Berikut cara menaikkan satu fungsi ke tahap SMT.
+
+## Mulai cepat {#quick-start}
+
+Naikkan fungsi pembantu `clamp` ke `@verify(formal)` dengan penyempurnaan parameter
+(`hi: Int { self >= lo }`) dan klausa pascakondisi (`where ensures ...`):
+
+```verum
+@verify(formal)
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+
+fn main() {
+    assert_eq(clamp(0, 100, -5), 0);
+    assert_eq(clamp(0, 100, 42), 42);
+    assert_eq(clamp(0, 100, 250), 100);
+    print(f"verify ok: {clamp(0, 100, 42)}");
+}
+```
 
 ## Tingkat verifikasi dan klausa perulangan {#verification-levels-summary}
 

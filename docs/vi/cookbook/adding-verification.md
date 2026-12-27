@@ -3,7 +3,7 @@ title: "Thêm @verify(formal) vào một hàm hiện có"
 description: "Đưa một hàm thông thường lên các bậc kiểm chứng cao hơn."
 locale: "vi"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "a14f65a1ebc55fd3"
+canonicalSha256: "1c9664a2e31ac869"
 slug: "/vi/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,30 @@ slug: "/vi/docs/cookbook/adding-verification"
 
 Mã nguồn hiện có đã tự động nhận `@verify(static)` — phân tích luồng dữ liệu + CBGR +
 các kiểu tinh chỉnh cơ bản. Dưới đây là cách nâng cấp một hàm lên mức kiểm chứng SMT.
+
+## Bắt đầu nhanh {#quick-start}
+
+Nâng cấp hàm trợ giúp `clamp` lên `@verify(formal)` với điều kiện tinh chỉnh tham số
+(`hi: Int { self >= lo }`) và các mệnh đề hậu điều kiện (`where ensures ...`):
+
+```verum
+@verify(formal)
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+
+fn main() {
+    assert_eq(clamp(0, 100, -5), 0);
+    assert_eq(clamp(0, 100, 42), 42);
+    assert_eq(clamp(0, 100, 250), 100);
+    print(f"verify ok: {clamp(0, 100, 42)}");
+}
+```
 
 ## Các cấp độ kiểm chứng và mệnh đề vòng lặp {#verification-levels-summary}
 

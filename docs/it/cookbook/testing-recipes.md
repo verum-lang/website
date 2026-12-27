@@ -4,7 +4,7 @@ title: Ricette di test
 description: "Documentazione di Verum: Ricette di test."
 locale: "it"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "591f9d538025484e"
+canonicalSha256: "a1ab717970ce4a0a"
 slug: "/it/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,38 @@ slug: "/it/docs/cookbook/testing-recipes"
 Frammenti brevi, pronti per il copia-e-incolla, per i pattern di test più
 frequenti. Per la trattazione estesa consulta **[Guide → Buone pratiche per i
 test](/it/docs/guides/testing-best-practices)**.
+
+## Avvio rapido {#quick-start}
+
+Verifica un invariante di round-trip encode/decode usando le funzioni integrate
+`assert`, `assert_eq` e `assert_ne` di Verum (senza suffisso `!` da macro):
+
+```verum
+fn encode_pair(a: Int, b: Int) -> Text {
+    f"{a}:{b}"
+}
+
+fn decode_pair(s: &Text) -> Maybe<(Int, Int)> {
+    let parts = s.split(":");
+    if parts.len() != 2 {
+        return Maybe.None;
+    }
+    let a = parts[0].parse_int().ok()?;
+    let b = parts[1].parse_int().ok()?;
+    Maybe.Some((a, b))
+}
+
+fn main() {
+    let encoded = encode_pair(7, 42);
+    assert_eq(encoded, "7:42");
+    assert_ne(encoded, "42:7");
+    let decoded = decode_pair(&encoded).unwrap();
+    assert_eq(decoded.0, 7);
+    assert_eq(decoded.1, 42);
+    assert(decode_pair(&"invalid").is_none());
+    print(f"testing ok: {encoded}");
+}
+```
 
 ## Tabella rapida di attributi e asserzioni {#testing-cheat-sheet}
 

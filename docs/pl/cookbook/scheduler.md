@@ -3,7 +3,7 @@ title: "Planowanie pracy za pomocą interwałów i wyrażeń cron"
 description: "Timery okresowe (TimerInterval, Interval, AsyncInterval), harmonogramy cron, rozrzut losowy (jitter) oraz kopce terminów granicznych."
 locale: "pl"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "58754de4db4095da"
+canonicalSha256: "644b5b45cfca39fd"
 slug: "/pl/docs/cookbook/scheduler"
 ---
 
@@ -19,6 +19,25 @@ harmonogramy kalendarzowe — opiera się na trzech prymitywach timerów w
 | `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (blokujący) | Dedykowane wątki lub pętle blokujące sprawdzające pominięte okresy. |
 | `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Potoki strumieniowe (kombinatory `StreamExt`). |
 | `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Powtarzalne harmonogramy czasu zegarowego. |
+
+## Szybki start {#quick-start}
+
+Sparsuj 5-polowe wyrażenie cron POSIX za pomocą `CronExpr.parse` i oblicz
+kolejne zaplanowane znaczniki czasu za pomocą `next_after_unix`:
+
+```verum
+mount core.time.cron.{CronExpr};
+
+fn main() {
+    let expr = CronExpr.parse(&"*/5 * * * *").unwrap();
+    let t0 = 1700000000;
+    let next1 = expr.next_after_unix(t0).unwrap();
+    let next2 = expr.next_after_unix(next1).unwrap();
+    assert(next1 > t0);
+    assert_eq(next2 - next1, 300);
+    print(f"scheduler ok: next1={next1}, delta={next2 - next1}s");
+}
+```
 
 ### Podstawowa asynchroniczna pętla tyknięć {#basic-async-tick-loop}
 

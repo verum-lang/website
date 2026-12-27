@@ -3,13 +3,34 @@ title: "DNS 조회"
 description: "비동기 조회와 커스텀 리졸버를 사용하여 호스트 이름(A, AAAA, MX, TXT, SRV, CNAME, PTR)을 해석합니다."
 locale: "ko"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/ko/docs/cookbook/dns"
 ---
 
 # DNS 조회 {#dns-lookup}
 
 Verum은 순수 Verum DNS 클라이언트(TCP 폴백을 지원하는 UDP 기반 RFC 1035)를 기본 제공하며, 그 프로토콜 구현에는 libc `getaddrinfo`가 필요하지 않습니다. 기저 호스트 인터프리터의 소켓 경로는 libc를 사용할 수 있으나, 생성되는 AOT 전송 계층은 [엄격한 타겟 경계](/ko/docs/architecture/no-libc-architecture)를 준수해야 합니다. 비동기 자유 함수들은 비동기 런타임에 참여하며 타임아웃과 구조적 동시성을 따릅니다.
+
+## 빠른 시작 {#quick-start}
+
+외부 네트워크 의존성 없이 오프라인으로 커스텀 순수 Verum `Resolver`를 구성하고 타입이 지정된 `DnsRecord` 값을 검사합니다:
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## 정방향 해석 {#forward-resolution}
 

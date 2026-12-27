@@ -3,7 +3,7 @@ title: 형상 안전 의존 타입 배열
 description: "컴파일 시점 형상 검사를 갖춘 고정 차원 벡터 및 행렬과 런타임 형상 DynTensor<T>."
 locale: "ko"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "f16b87c036adcb38"
+canonicalSha256: "bf8f1f3229e05fc3"
 slug: "/ko/docs/cookbook/shape-safe"
 ---
 
@@ -12,6 +12,51 @@ slug: "/ko/docs/cookbook/shape-safe"
 의존 타입(dependent type)과 컴파일 시점 차원 매개변수는 배열과 행렬의 형상(shape)을 타입 자체에 인코딩합니다. `2 × 3` 행렬을 또 다른 `2 × 3` 행렬과 곱하는 것과 같은 호환되지 않는 차원은 런타임에 실패하는 대신 컴파일 시점에 거부됩니다.
 
 표준 라이브러리에서 컴파일 시점 차원은 고정 크기 배열(`[T; N]`)과 `core.math.linalg`의 `StaticVector<T, N>` / `StaticMatrix<T, M, N>`에 존재합니다. `core.math.tensor`의 N차원 텐서(`DynTensor<T>`, 별칭 `Tensor<T>` 및 `RuntimeShapedTensor<T>`)는 런타임에 형상을 보유합니다.
+
+## 빠른 시작 {#quick-start}
+
+`from_rows`로 컴파일 시점 차원을 가진 `StaticMatrix<Float, 2, 3>` 및 `StaticMatrix<Float, 3, 2>` 값을 생성해 `StaticMatrix<Float, 2, 2>`로 곱한 뒤 `into_rows()`로 행을 꺼냅니다:
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+fn matmul_2x3_3x2(
+    a: StaticMatrix<Float, 2, 3>,
+    b: StaticMatrix<Float, 3, 2>,
+) -> StaticMatrix<Float, 2, 2> {
+    let ar = a.into_rows();
+    let br = b.into_rows();
+    let mut out = [[0.0; 2]; 2];
+    for i in 0..2 {
+        for j in 0..2 {
+            let mut sum = 0.0;
+            for k in 0..3 {
+                sum += ar[i][k] * br[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+
+fn main() {
+    let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+        [1.0, 2.0, 3.0],
+        [4.0, 5.0, 6.0],
+    ]);
+    let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+        [7.0, 8.0],
+        [9.0, 10.0],
+        [11.0, 12.0],
+    ]);
+    let c = matmul_2x3_3x2(a, b).into_rows();
+    assert_eq(c[0][0], 58.0);
+    assert_eq(c[0][1], 64.0);
+    assert_eq(c[1][0], 139.0);
+    assert_eq(c[1][1], 154.0);
+    print(f"shape-safe ok: c00={c[0][0]}, c11={c[1][1]}");
+}
+```
 
 ### 정적 행렬 타입 {#static-matrix-type}
 

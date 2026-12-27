@@ -3,7 +3,7 @@ title: "Arreglos con tipos dependientes seguros por forma"
 description: "Vectores y matrices de dimensiones fijas con comprobación de formas en tiempo de compilación junto a DynTensor<T> con forma en tiempo de ejecución."
 locale: "es"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "f16b87c036adcb38"
+canonicalSha256: "bf8f1f3229e05fc3"
 slug: "/es/docs/cookbook/shape-safe"
 ---
 
@@ -20,6 +20,53 @@ en los arreglos de tamaño fijo (`[T; N]`) y en `StaticVector<T, N>` /
 `StaticMatrix<T, M, N>` de `core.math.linalg`. Los tensores N-dimensionales
 en `core.math.tensor` (`DynTensor<T>`, con alias `Tensor<T>` y
 `RuntimeShapedTensor<T>`) llevan su forma en tiempo de ejecución.
+
+## Inicio rápido {#quick-start}
+
+Construye valores `StaticMatrix<Float, 2, 3>` y `StaticMatrix<Float, 3, 2>` dimensionados
+en tiempo de compilación mediante `from_rows`, multiplícalos en una `StaticMatrix<Float, 2, 2>`
+y extrae las filas con `into_rows()`:
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+fn matmul_2x3_3x2(
+    a: StaticMatrix<Float, 2, 3>,
+    b: StaticMatrix<Float, 3, 2>,
+) -> StaticMatrix<Float, 2, 2> {
+    let ar = a.into_rows();
+    let br = b.into_rows();
+    let mut out = [[0.0; 2]; 2];
+    for i in 0..2 {
+        for j in 0..2 {
+            let mut sum = 0.0;
+            for k in 0..3 {
+                sum += ar[i][k] * br[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+
+fn main() {
+    let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+        [1.0, 2.0, 3.0],
+        [4.0, 5.0, 6.0],
+    ]);
+    let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+        [7.0, 8.0],
+        [9.0, 10.0],
+        [11.0, 12.0],
+    ]);
+    let c = matmul_2x3_3x2(a, b).into_rows();
+    assert_eq(c[0][0], 58.0);
+    assert_eq(c[0][1], 64.0);
+    assert_eq(c[1][0], 139.0);
+    assert_eq(c[1][1], 154.0);
+    print(f"shape-safe ok: c00={c[0][0]}, c11={c[1][1]}");
+}
+```
 
 ### Tipo matriz estático {#static-matrix-type}
 

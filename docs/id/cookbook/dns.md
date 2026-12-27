@@ -3,7 +3,7 @@ title: Pencarian DNS
 description: Resolusi nama host — A, AAAA, MX, TXT, SRV, CNAME, PTR — dengan pencarian async dan resolver kustom.
 locale: "id"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/id/docs/cookbook/dns"
 ---
 
@@ -15,6 +15,28 @@ Jalur soket interpreter host di bawahnya dapat menggunakan libc; transpor AOT
 yang dihasilkan harus mematuhi [batas target yang ketat](/id/docs/architecture/no-libc-architecture).
 Fungsi bebas async berpartisipasi dalam runtime async serta menghormati
 batas waktu dan konkurensi terstruktur.
+
+## Mulai cepat {#quick-start}
+
+Konfigurasikan `Resolver` murni-Verum kustom dan periksa nilai `DnsRecord` bertipe
+secara luring tanpa ketergantungan jaringan eksternal:
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## Resolusi maju {#forward-resolution}
 

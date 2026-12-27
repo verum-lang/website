@@ -3,7 +3,7 @@ title: Partage d'état entre tâches
 description: "Mutex, RwLock, acteurs, canaux — choisir le bon mécanisme."
 locale: "fr"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "4c02897b59d2567e"
+canonicalSha256: "c8491e457eaa496e"
 slug: "/fr/docs/cookbook/shared-state"
 ---
 
@@ -23,6 +23,29 @@ et le mode natif AOT : un verrou peut être libéré trop tôt ou rester détenu
 sortie de portée. Considérez les exemples basés sur les mutex comme des indications d'API tant que leur comportement complet
 de durée de vie n'est pas vérifié. Voir [limitations de la synchronisation](/fr/docs/stdlib/sync).
 :::
+
+## Démarrage rapide {#quick-start}
+
+Partagez une configuration en lecture seule avec `Shared<T>` et des compteurs mutables sans verrou
+entre clones avec `Shared<AtomicInt>` :
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
+fn main() {
+    let frozen: Shared<Int> = Shared.new(8080);
+    let frozen_copy = frozen.clone();
+    assert_eq(*frozen_copy, 8080);
+
+    let hits = Shared.new(AtomicInt.new(0));
+    let worker = hits.clone();
+    hits.fetch_add(1, MemoryOrdering.SeqCst);
+    worker.fetch_add(4, MemoryOrdering.SeqCst);
+    assert_eq(hits.load(MemoryOrdering.SeqCst), 5);
+    assert_eq(worker.load(MemoryOrdering.SeqCst), 5);
+    print(f"shared-state ok: port={*frozen}, hits={hits.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## La matrice de décision {#the-decision-matrix}
 

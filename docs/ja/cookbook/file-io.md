@@ -3,7 +3,7 @@ title: ファイル I/O
 description: 同期および非同期によるファイルの読み取り、書き込み、ストリーム処理、メタデータ検査、および走査。
 locale: "ja"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/ja/docs/cookbook/file-io"
 ---
 
@@ -15,6 +15,29 @@ Verum では、ファイル操作を `core.io` 配下の 2 つの対になるモ
 - `core.io.fs`（`read`、`read_to_string`、`write`、`write_str`、`copy`、`rename`、`remove_file`、`remove_dir`、`remove_dir_all`、`read_dir`、`walk_dir`、`metadata`、`symlink`、`symlink_metadata`、`read_link`、`set_permissions`）は、パスを `&Path` として受け取ります。
 
 完全な API リファレンスについては [`stdlib/io`](/ja/docs/stdlib/io) を参照してください。
+
+## クイックスタート {#quick-start}
+
+`core.io.file.write` で UTF-8 テキストを書き込み、`read_to_string` で読み戻して内容を検証したあと、`core.io.fs.remove_file` で一時ファイルを削除します：
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## ファイルを 1 行ずつ読み取る {#read-a-file-line-by-line}
 

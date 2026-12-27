@@ -3,7 +3,7 @@ title: I/O su file
 description: Leggere, scrivere, eseguire streaming, ispezionare metadati e attraversare file — in modo sincrono e asincrono.
 locale: "it"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/it/docs/cookbook/file-io"
 ---
 
@@ -21,6 +21,30 @@ Verum suddivide le operazioni sui file tra due moduli complementari sotto `core.
   `read_link`, `set_permissions`) accetta percorsi come `&Path`.
 
 Vedi [`stdlib/io`](/it/docs/stdlib/io) per il riferimento completo delle API.
+
+## Avvio rapido {#quick-start}
+
+Scrivi testo UTF-8 con `core.io.file.write`, rileggilo con `read_to_string`,
+verifica il contenuto e rimuovi il file temporaneo tramite `core.io.fs.remove_file`:
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## Leggere un file riga per riga {#read-a-file-line-by-line}
 

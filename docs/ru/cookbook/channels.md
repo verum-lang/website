@@ -3,7 +3,7 @@ title: Каналы (MPSC, broadcast, one-shot)
 description: Передача сообщений между задачами — ограниченные, неограниченные, широковещательные, одноразовые каналы и связанные с ними паттерны.
 locale: "ru"
 canonicalId: "cookbook/channels"
-canonicalSha256: "c9ed9aeca800e303"
+canonicalSha256: "bea84069617bdc03"
 slug: "/ru/docs/cookbook/channels"
 ---
 
@@ -23,6 +23,28 @@ slug: "/ru/docs/cookbook/channels"
 первых двух строк: те же функции под именами, привычными читателю,
 пришедшему из другого языка. Каждый конструктор принимает ёмкость
 позиционно: аргумент вызова в Verum — это выражение, а не `name: value`.
+
+## Быстрый старт {#quick-start}
+
+Создайте ограниченный MPSC-канал через `bounded<Int>(2)`, отправьте элементы
+с помощью `try_send`, пока не сработает противодавление, и извлеките их в
+порядке FIFO через `try_recv`:
+
+```verum
+mount core.async.channel.{bounded};
+
+fn main() {
+    let (tx, mut rx) = bounded<Int>(2);
+    assert(tx.try_send(10).is_ok());
+    assert(tx.try_send(20).is_ok());
+    assert(tx.try_send(30).is_err());
+
+    assert_eq(rx.try_recv().unwrap(), 10);
+    assert_eq(rx.try_recv().unwrap(), 20);
+    assert(rx.try_recv().is_err());
+    print("channels ok");
+}
+```
 
 ## MPSC — основная рабочая лошадка {#mpsc-the-workhorse}
 

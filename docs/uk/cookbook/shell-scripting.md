@@ -3,7 +3,7 @@ title: Скрипти оболонки
 description: Скрипти оболонки промислової якості з типобезпечним екрануванням, структурованою конкурентністю, типізованими DSL команд і верифікацією.
 locale: "uk"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/uk/docs/cookbook/shell-scripting"
 ---
 
@@ -26,6 +26,26 @@ mount core.shell.*;
 
 Повний довідник API див. у
 [stdlib → shell](../stdlib/shell.md).
+
+## Швидкий старт {#quick-start}
+
+Безпечно екрануйте недовірені аргументи для оболонок POSIX за допомогою
+`Escaper.posix` і перевіряйте синтаксис команд через `validate_sh`:
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## Вибір API для виконання команд оболонки {#choosing-a-shell-api}
 

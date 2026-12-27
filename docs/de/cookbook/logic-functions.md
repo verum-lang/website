@@ -3,7 +3,7 @@ title: "Reflexionsfreundliche Prädikate"
 description: "Reine Funktionen schreiben, die der Solver entfalten kann – und was zu tun ist, wenn ein Prädikat aus dem Fragment fällt."
 locale: "de"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/de/docs/cookbook/logic-functions"
 ---
 
@@ -21,6 +21,29 @@ SMT-LIB sind in
 **[Verifikation → Verfeinerungsreflexion](/de/docs/verification/refinement-reflection)**
 dokumentiert. Auf dieser Seite geht es darum, Code zu schreiben, der auf
 der richtigen Seite dieser Grenze landet.
+
+## Schnellstart {#quick-start}
+
+Definieren Sie reine, kontextfreie Prädikate, die sich für die SMT-Verfeinerungsreflexion
+qualifizieren, und werten Sie sie direkt zur Laufzeit aus:
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## Die Form, die sich qualifiziert {#the-shape-that-qualifies}
 

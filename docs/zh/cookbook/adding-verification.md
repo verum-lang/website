@@ -3,13 +3,36 @@ title: "为现有函数添加 @verify(formal)"
 description: 逐步将普通函数沿着验证阶梯向上提升。
 locale: "zh"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "a14f65a1ebc55fd3"
+canonicalSha256: "1c9664a2e31ac869"
 slug: "/zh/docs/cookbook/adding-verification"
 ---
 
 # 添加 `@verify(formal)` {#adding-verify-formal}
 
 现有代码默认已经具备 `@verify(static)`——包含数据流分析、CBGR（基于能力与代际的引用）检查以及基础精化类型检查。下面介绍如何将一个函数逐步提升至 SMT 验证级别。
+
+## 快速开始 {#quick-start}
+
+通过参数精化约束（`hi: Int { self >= lo }`）与后置条件子句（`where ensures ...`），将 `clamp` 辅助函数提升至 `@verify(formal)`：
+
+```verum
+@verify(formal)
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+
+fn main() {
+    assert_eq(clamp(0, 100, -5), 0);
+    assert_eq(clamp(0, 100, 42), 42);
+    assert_eq(clamp(0, 100, 250), 100);
+    print(f"verify ok: {clamp(0, 100, 42)}");
+}
+```
 
 ## 验证级别与循环子句 {#verification-levels-summary}
 

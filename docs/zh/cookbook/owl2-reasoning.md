@@ -3,7 +3,7 @@ title: OWL 2 推理 —— 分类、一致性与包含关系
 description: Verum 中的小型 Pizza 风格本体。对层次结构进行分类、检查一致性、查询包含关系——全部来自可信内核重新校验的同一份源码。
 locale: "zh"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "0bf8765792148160"
+canonicalSha256: "e7390145d212c4f0"
 slug: "/zh/docs/cookbook/owl2-reasoning"
 ---
 
@@ -15,6 +15,38 @@ slug: "/zh/docs/cookbook/owl2-reasoning"
 **[验证 → OWL 2 集成](/zh/docs/verification/owl2)**；
 关于完整的属性族，请参阅
 **[stdlib → 理论互操作](/zh/docs/stdlib/theory-interop)**。
+
+## 快速开始 {#quick-start}
+
+声明带有 OWL 2 注解的领域类（`@owl2_class`、`@owl2_subclass_of`），并在 `fn main()` 中对具体实例运行领域谓词：
+
+```verum
+@owl2_class
+type FoodItem is { name: Text };
+
+@owl2_class
+@owl2_subclass_of(FoodItem)
+type PizzaItem is { base: Text, toppings: List<Text> };
+
+@owl2_class
+type ToppingItem is { name: Text };
+
+fn has_topping(p: &PizzaItem, t: &ToppingItem) -> Bool {
+    p.toppings.contains(&t.name)
+}
+
+fn main() {
+    let margherita = PizzaItem {
+        base: "thin",
+        toppings: List.from(["tomato", "mozzarella", "basil"]),
+    };
+    let basil = ToppingItem { name: "basil" };
+    let anchovy = ToppingItem { name: "anchovy" };
+    assert(has_topping(&margherita, &basil));
+    assert(!has_topping(&margherita, &anchovy));
+    print(f"owl2 ok: base={margherita.base}");
+}
+```
 
 ## OWL 2 属性摘要 {#owl2-attribute-summary}
 

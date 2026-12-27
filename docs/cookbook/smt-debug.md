@@ -9,6 +9,27 @@ You added `@verify(formal)` to a function, the compiler says the
 solver can't prove the postcondition, and you don't know why. This
 page is the playbook.
 
+## Quick Start {#quick-start}
+
+Compare a failing counter-example against a corrected `@verify(formal)`
+postcondition (`result >= 0`) that discharges cleanly under SMT:
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
+
 ### The four states
 
 | Solver says | Meaning | Your move |

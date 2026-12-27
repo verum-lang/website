@@ -4,7 +4,7 @@ title: "Рецепти для лінтера"
 description: "Документація Verum: рецепти для лінтера."
 locale: "uk"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "5d1d6eeb430899fd"
+canonicalSha256: "c1523b5c42326b27"
 slug: "/uk/docs/cookbook/linter-recipes"
 ---
 
@@ -15,6 +15,33 @@ slug: "/uk/docs/cookbook/linter-recipes"
 **[Довідник → Конфігурація лінтера](/uk/docs/reference/lint-configuration)**;
 семантику окремих правил дивіться в розділі
 **[Довідник → Правила лінтера](/uk/docs/reference/lint-rules)**.
+
+## Швидкий старт {#quick-start}
+
+Почніть із чистого щодо лінтера модуля Verum, який використовує явні уточнення,
+вичерпні гілки та не містить невикористаних прив'язок, перш ніж запускати `verum lint`:
+
+```verum
+type LintScore is Int { 0 <= self && self <= 100 };
+
+fn grade(score: LintScore) -> Text {
+    if score >= 90 {
+        "pass"
+    } else if score >= 70 {
+        "warn"
+    } else {
+        "fail"
+    }
+}
+
+fn main() {
+    let clean: LintScore = 98;
+    let borderline: LintScore = 75;
+    assert_eq(grade(clean), "pass");
+    assert_eq(grade(borderline), "warn");
+    print(f"linter ok: {grade(clean)}");
+}
+```
 
 ## Локальна перевірка «що зламано просто зараз» {#local-what-s-broken-right-now}
 

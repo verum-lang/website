@@ -3,13 +3,37 @@ title: Wywołania bibliotek C
 description: 'Bloki extern "C", kontrakty graniczne, marshalling typów.'
 locale: "pl"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/pl/docs/cookbook/ffi"
 ---
 
 # Wywołania bibliotek C {#calling-into-a-c-library}
 
 Verum rozumie C. Bez generatorów wiązań (bindgen) i bez automatycznie generowanych wrapperów — kontrakt graniczny piszesz raz, a kompilator egzekwuje jego przestrzeganie.
+
+## Szybki start {#quick-start}
+
+Zdefiniuj zgodny z ABI języka C rekord `@repr(C)` (`CPoint`), gotowy do
+przekroczenia granicy `extern "C"`, i przetestuj go bezpośrednio w Verum:
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### Granica FFI {#the-boundary}
 

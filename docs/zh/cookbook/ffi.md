@@ -3,13 +3,36 @@ title: 调用 C 语言库
 description: 'extern "C" 块、边界契约与类型封送（marshalling）。'
 locale: "zh"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/zh/docs/cookbook/ffi"
 ---
 
 # 调用 C 语言库 {#calling-into-a-c-library}
 
 Verum 可以直接与 C 交互。无需 bindgen，也无需自动生成的包装代码——只需编写一次边界契约，编译器便会自动强制执行。
+
+## 快速开始 {#quick-start}
+
+定义一个兼容 C ABI 的 `@repr(C)` 记录类型（`CPoint`），使其能够跨越 `extern "C"` 边界并直接在 Verum 中调用：
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### 边界定义 {#the-boundary}
 

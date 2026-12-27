@@ -12,6 +12,33 @@ day-to-day developer flow. For the `[lint]` schema see
 for individual rule semantics see
 **[Reference → Lint rules](/docs/reference/lint-rules)**.
 
+## Quick Start {#quick-start}
+
+Start from a lint-clean Verum module that uses explicit refinements, exhaustive
+branches, and zero unused bindings before running `verum lint`:
+
+```verum
+type LintScore is Int { 0 <= self && self <= 100 };
+
+fn grade(score: LintScore) -> Text {
+    if score >= 90 {
+        "pass"
+    } else if score >= 70 {
+        "warn"
+    } else {
+        "fail"
+    }
+}
+
+fn main() {
+    let clean: LintScore = 98;
+    let borderline: LintScore = 75;
+    assert_eq(grade(clean), "pass");
+    assert_eq(grade(borderline), "warn");
+    print(f"linter ok: {grade(clean)}");
+}
+```
+
 ## Local "what's broken right now"
 
 ```bash

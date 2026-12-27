@@ -3,7 +3,7 @@ title: "Скриптинг оболочки"
 description: "Shell-скрипты промышленного качества с типобезопасным экранированием, структурированным параллелизмом, типизированными DSL команд и верификацией."
 locale: "ru"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/ru/docs/cookbook/shell-scripting"
 ---
 
@@ -18,6 +18,26 @@ mount core.shell.*;
 Он добавляет в область видимости исполнитель (`run`, `sh`, `Executor`), вспомогательные средства структурированного параллелизма (`background`, `parallel`, `parallel_bounded`, `fail_fast`, `fanout`), потоковую обработку (`stream_lines`), типизированные DSL команд (`git`, `docker`, `kubectl`), встроенные команды (`cp`, `which`, `mkdir_p`), интерактивные запросы (`input`, `confirm`, `password`), индикаторы прогресса (`Progress`, `Spinner`) и конфигурационные помощники с типами-уточнениями.
 
 Полный справочник API см. в [stdlib → shell](../stdlib/shell.md).
+
+## Быстрый старт {#quick-start}
+
+Безопасно экранируйте недоверенные аргументы для POSIX-оболочек с помощью
+`Escaper.posix` и проверяйте синтаксис команд через `validate_sh`:
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## Выбор API для выполнения команд оболочки {#choosing-a-shell-api}
 

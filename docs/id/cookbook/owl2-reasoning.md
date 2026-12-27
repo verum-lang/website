@@ -3,7 +3,7 @@ title: "Penalaran OWL 2 — klasifikasi, konsistensi, subsumpsi"
 description: "Ontologi kecil bergaya Pizza di Verum. Klasifikasikan hierarki, periksa konsistensi, kueri subsumpsi — semuanya dari sumber yang sama yang diperiksa ulang oleh kernel tepercaya."
 locale: "id"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "0bf8765792148160"
+canonicalSha256: "e7390145d212c4f0"
 slug: "/id/docs/cookbook/owl2-reasoning"
 ---
 
@@ -20,6 +20,39 @@ Untuk kerangka kerja dasarnya lihat
 **[Verifikasi → Integrasi OWL 2](/id/docs/verification/owl2)**;
 untuk keluarga atribut lengkapnya lihat
 **[stdlib → interoperabilitas teori](/id/docs/stdlib/theory-interop)**.
+
+## Mulai cepat {#quick-start}
+
+Deklarasikan kelas domain beranotasi OWL 2 (`@owl2_class`, `@owl2_subclass_of`)
+dan jalankan predikat domain terhadap instans konkret di dalam `fn main()`:
+
+```verum
+@owl2_class
+type FoodItem is { name: Text };
+
+@owl2_class
+@owl2_subclass_of(FoodItem)
+type PizzaItem is { base: Text, toppings: List<Text> };
+
+@owl2_class
+type ToppingItem is { name: Text };
+
+fn has_topping(p: &PizzaItem, t: &ToppingItem) -> Bool {
+    p.toppings.contains(&t.name)
+}
+
+fn main() {
+    let margherita = PizzaItem {
+        base: "thin",
+        toppings: List.from(["tomato", "mozzarella", "basil"]),
+    };
+    let basil = ToppingItem { name: "basil" };
+    let anchovy = ToppingItem { name: "anchovy" };
+    assert(has_topping(&margherita, &basil));
+    assert(!has_topping(&margherita, &anchovy));
+    print(f"owl2 ok: base={margherita.base}");
+}
+```
 
 ## Ringkasan atribut OWL 2 {#owl2-attribute-summary}
 

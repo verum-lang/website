@@ -3,7 +3,7 @@ title: "Viết chứng minh ngắn với calc"
 description: "Chứng minh đẳng thức dễ đọc như đại số — từng bước một."
 locale: "vi"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/vi/docs/cookbook/calc-proofs"
 ---
 
@@ -12,6 +12,30 @@ slug: "/vi/docs/cookbook/calc-proofs"
 Một khối `calc` chứng minh một đẳng thức hoặc quan hệ thứ tự bằng cách trình bày một chuỗi
 các bước, mỗi bước được chứng giải bởi một chiến thuật (tactic) hoặc bổ đề (lemma). Cách viết
 đọc tự nhiên như bài tập đại số.
+
+## Bắt đầu nhanh {#quick-start}
+
+Chứng minh hằng đẳng thức khai triển nhị thức từng bước trong một khối định lý `calc` và kiểm tra
+đẳng thức đó trên các số nguyên cụ thể trong `fn main()`:
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### Chuỗi đơn giản nhất {#the-simplest-chain}
 

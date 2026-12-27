@@ -4,13 +4,45 @@ title: "Рецепты тестирования"
 description: "Документация Verum: Рецепты тестирования."
 locale: "ru"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "591f9d538025484e"
+canonicalSha256: "a1ab717970ce4a0a"
 slug: "/ru/docs/cookbook/testing-recipes"
 ---
 
 # Рецепты тестирования {#testing-recipes}
 
 Короткие, готовые к копированию фрагменты для самых частых паттернов тестирования. Более подробное изложение см. в разделе **[Руководства → Лучшие практики тестирования](/ru/docs/guides/testing-best-practices)**.
+
+## Быстрый старт {#quick-start}
+
+Проверьте инвариант обратимости кодирования и декодирования с помощью
+встроенных функций Verum `assert`, `assert_eq` и `assert_ne` (без макросуффикса `!`):
+
+```verum
+fn encode_pair(a: Int, b: Int) -> Text {
+    f"{a}:{b}"
+}
+
+fn decode_pair(s: &Text) -> Maybe<(Int, Int)> {
+    let parts = s.split(":");
+    if parts.len() != 2 {
+        return Maybe.None;
+    }
+    let a = parts[0].parse_int().ok()?;
+    let b = parts[1].parse_int().ok()?;
+    Maybe.Some((a, b))
+}
+
+fn main() {
+    let encoded = encode_pair(7, 42);
+    assert_eq(encoded, "7:42");
+    assert_ne(encoded, "42:7");
+    let decoded = decode_pair(&encoded).unwrap();
+    assert_eq(decoded.0, 7);
+    assert_eq(decoded.1, 42);
+    assert(decode_pair(&"invalid").is_none());
+    print(f"testing ok: {encoded}");
+}
+```
 
 ## Шпаргалка по атрибутам и утверждениям {#testing-cheat-sheet}
 

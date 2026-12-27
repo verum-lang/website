@@ -8,6 +8,30 @@ description: 'extern "C" blocks, boundary contracts, type marshalling.'
 Verum speaks C. No bindgen, no auto-generated wrappers — you write
 the boundary contract once, the compiler enforces it.
 
+## Quick Start {#quick-start}
+
+Define a C-ABI-compatible `@repr(C)` record (`CPoint`) ready to cross an
+`extern "C"` boundary and exercise it directly in Verum:
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
+
 ### The boundary
 
 Given a C library `libfoo.so` exposing:

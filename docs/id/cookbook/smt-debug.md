@@ -3,7 +3,7 @@ title: Men-debug kegagalan SMT
 description: "Saat solver tidak dapat membuktikan kewajiban Anda — panduan diagnostik."
 locale: "id"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/id/docs/cookbook/smt-debug"
 ---
 
@@ -12,6 +12,27 @@ slug: "/id/docs/cookbook/smt-debug"
 Anda menambahkan `@verify(formal)` ke sebuah fungsi, kompilator mengatakan bahwa
 solver tidak dapat membuktikan pascakondisi, dan Anda tidak tahu alasannya. Halaman
 ini adalah panduan penanganannya.
+
+## Mulai cepat {#quick-start}
+
+Bandingkan contoh penyangkal yang gagal dengan pascakondisi `@verify(formal)`
+yang diperbaiki (`result >= 0`) dan terselesaikan dengan bersih di bawah SMT:
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### Empat status {#the-four-states}
 

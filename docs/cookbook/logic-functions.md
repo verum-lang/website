@@ -16,6 +16,29 @@ are documented in
 **[Verification → Refinement reflection](/docs/verification/refinement-reflection)**.
 This page is about writing code that lands on the right side of it.
 
+## Quick Start {#quick-start}
+
+Define pure, context-free predicates that qualify for SMT refinement reflection
+and evaluate them directly at runtime:
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
+
 ## The shape that qualifies
 
 ```verum

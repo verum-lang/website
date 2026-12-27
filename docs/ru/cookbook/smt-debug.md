@@ -3,13 +3,34 @@ title: "Отладка сбоев SMT"
 description: "Когда солвер не может доказать ваше обязательство — руководство по диагностике."
 locale: "ru"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/ru/docs/cookbook/smt-debug"
 ---
 
 # Отладка сбоев SMT {#debugging-smt-failures}
 
 Вы добавили `@verify(formal)` к функции, компилятор сообщает, что солвер не может доказать постусловие, и вы не понимаете почему. Эта страница — пошаговое руководство по диагностике.
+
+## Быстрый старт {#quick-start}
+
+Сравните падающий контрпример с исправленным постусловием `@verify(formal)`
+(`result >= 0`), которое без труда доказывается в SMT:
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### Четыре состояния {#the-four-states}
 

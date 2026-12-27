@@ -3,7 +3,7 @@ title: "Programación de tareas con intervalos y cron"
 description: "Temporizadores periódicos (TimerInterval, Interval, AsyncInterval), planificaciones cron, jitter y montículos de plazos."
 locale: "es"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "58754de4db4095da"
+canonicalSha256: "644b5b45cfca39fd"
 slug: "/es/docs/cookbook/scheduler"
 ---
 
@@ -19,6 +19,25 @@ planificaciones de calendario— se apoya en tres primitivas de temporizador en
 | `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (bloqueante) | Hilos dedicados o bucles bloqueantes que inspeccionan períodos perdidos. |
 | `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Canalizaciones de flujos (combinadores `StreamExt`). |
 | `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Planificaciones recurrentes por hora de reloj de pared. |
+
+## Inicio rápido {#quick-start}
+
+Analiza una expresión cron POSIX de 5 campos con `CronExpr.parse` y calcula
+marcas de tiempo programadas consecutivas con `next_after_unix`:
+
+```verum
+mount core.time.cron.{CronExpr};
+
+fn main() {
+    let expr = CronExpr.parse(&"*/5 * * * *").unwrap();
+    let t0 = 1700000000;
+    let next1 = expr.next_after_unix(t0).unwrap();
+    let next2 = expr.next_after_unix(next1).unwrap();
+    assert(next1 > t0);
+    assert_eq(next2 - next1, 300);
+    print(f"scheduler ok: next1={next1}, delta={next2 - next1}s");
+}
+```
 
 ### Bucle básico de ticks asíncrono {#basic-async-tick-loop}
 

@@ -3,7 +3,7 @@ title: 跨任務共享狀態
 description: Mutex、RwLock、Actor、通道 — 選擇合適的工具。
 locale: "zh-tw"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "4c02897b59d2567e"
+canonicalSha256: "c8491e457eaa496e"
 slug: "/zh-tw/docs/cookbook/shared-state"
 ---
 
@@ -17,6 +17,28 @@ slug: "/zh-tw/docs/cookbook/shared-state"
 
 Mutex 守衛的所有權與清理行為在直譯器與原生 AOT 之間仍有差異：鎖定可能會過早釋放，或在離開作用域後仍未釋放。在完整的生命週期行為獲得驗證前，請將基於 mutex 的範例視為 API 使用參考。請參閱 [同步限制](/zh-tw/docs/stdlib/sync)。
 :::
+
+## 快速入門 {#quick-start}
+
+使用 `Shared<T>` 共享唯讀組態，並透過 `Shared<AtomicInt>` 在多個複本之間共享無鎖定（lock-free）的可變計數器：
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
+fn main() {
+    let frozen: Shared<Int> = Shared.new(8080);
+    let frozen_copy = frozen.clone();
+    assert_eq(*frozen_copy, 8080);
+
+    let hits = Shared.new(AtomicInt.new(0));
+    let worker = hits.clone();
+    hits.fetch_add(1, MemoryOrdering.SeqCst);
+    worker.fetch_add(4, MemoryOrdering.SeqCst);
+    assert_eq(hits.load(MemoryOrdering.SeqCst), 5);
+    assert_eq(worker.load(MemoryOrdering.SeqCst), 5);
+    print(f"shared-state ok: port={*frozen}, hits={hits.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## 決策矩陣 {#the-decision-matrix}
 

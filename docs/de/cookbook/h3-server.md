@@ -3,7 +3,7 @@ title: HTTP/3-Server
 description: Einen UDP-Endpunkt binden, Weft-Router und -Middleware komponieren, Antworten streamen, Server-Push verwalten und Metriken über HTTP/3 exportieren.
 locale: "de"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "51b89fc4aa2d14a7"
+canonicalSha256: "ff6038617e2bbde5"
 slug: "/de/docs/cookbook/h3-server"
 ---
 
@@ -18,6 +18,30 @@ Verum stellt HTTP/3-Server-Schichten auf drei Abstraktionsebenen bereit:
 Wire-Frame-Konstanten und `SETTINGS`-Bezeichner liegen in `core.net.h3.frame`,
 und `core.net.http3.error.Http3ErrorCode` ist ein direkter Re-Export von
 `core.net.h3.error.H3ErrorCode`.
+
+## Schnellstart {#quick-start}
+
+Erstellen Sie einen RFC-9218-`H3Priority`-Hinweis und eine `H3Response`,
+serialisieren Sie deren Header-Felder und führen Sie ein Round-Trip-Parsing mit
+`parse_response_from_fields` durch:
+
+```verum
+mount core.net.h3.priority.{H3Priority};
+mount core.net.h3.request.{H3Response, parse_response_from_fields};
+
+fn main() {
+    let prio = H3Priority.new(3_u8, true);
+    assert_eq(prio.urgency(), 3_u8);
+    assert(prio.is_incremental());
+
+    let resp = H3Response.status(200_u16)
+        .with_header("content-type", "application/json");
+    let fields = resp.to_field_list();
+    let parsed = parse_response_from_fields(&fields, List.new()).unwrap();
+    assert_eq(parsed.status, 200_u16);
+    print(f"h3-server ok: status={parsed.status}, urgency={prio.urgency()}");
+}
+```
 
 ## Einen HTTP/3-Server wählen {#choosing-an-http3-server}
 

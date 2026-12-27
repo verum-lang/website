@@ -3,7 +3,7 @@ title: "HTTP sunucusu"
 description: "Weft yönlendirmesi, bağlam bağımlılık enjeksiyonu (DI), JSON çıkarma, zarif kapanma, geri basınç, ara katman ve TLS ile tür güvenli bir HTTP sunucusu oluşturun."
 locale: "tr"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "add40e6bd8ba2114"
+canonicalSha256: "ddc87f8dd81d3ebf"
 slug: "/tr/docs/cookbook/http-server"
 ---
 
@@ -26,6 +26,35 @@ eksiktir. Bkz. [Listener](/tr/docs/stdlib/net/weft/listener) ve
 [asenkron arka uç kapsamı](/tr/docs/stdlib/async).
 
 :::
+
+## Hızlı Başlangıç {#quick-start}
+
+Canlı bir TCP portu bağlamadan saf bir HTTP işleyici işlevini doğrudan
+`core.net.http.{Request, Response, StatusCode}` üzerinden test edin:
+
+```verum
+mount core.net.http.{Method, Request, Response, StatusCode};
+
+fn health_handler(req: Request) -> Response {
+    let (_, url, _, _, _) = req.into_parts();
+    if url == "/health" {
+        Response.new(StatusCode.ok())
+    } else {
+        Response.new(StatusCode.not_found())
+    }
+}
+
+fn main() {
+    let ok_resp = health_handler(Request.new(Method.Get, "/health"));
+    assert_eq(ok_resp.status_code(), StatusCode.ok());
+    assert(ok_resp.status_code().is_success());
+
+    let miss_resp = health_handler(Request.new(Method.Get, "/missing"));
+    assert_eq(miss_resp.status_code(), StatusCode.not_found());
+    assert(miss_resp.status_code().is_client_error());
+    print(f"http-server ok: {ok_resp.status_code().code()} / {miss_resp.status_code().code()}");
+}
+```
 
 ## Minimal çalışan örnek {#minimum-working-example}
 

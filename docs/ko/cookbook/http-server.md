@@ -3,7 +3,7 @@ title: HTTP 서버
 description: "Weft 라우팅, 컨텍스트 DI, JSON 추출, 우아한 종료, 역압, 미들웨어, TLS를 갖춘 타입 안전 HTTP 서버를 구축합니다."
 locale: "ko"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "add40e6bd8ba2114"
+canonicalSha256: "ddc87f8dd81d3ebf"
 slug: "/ko/docs/cookbook/http-server"
 ---
 
@@ -16,6 +16,34 @@ Weft(`core.net.weft`)로 타입 안전 HTTP 서버를 구축합니다: 기수 �
 공유 원자적 드레인(drain) 플래그는 인터프리터 및 네이티브 수신기 검사에서 다루어집니다. 이것이 서버 생명주기 전체를 보장하지는 않습니다. 요청 처리, 타임아웃, 취소 및 리소스 정리는 선택한 백엔드를 통해 확인해야 하며, 네이티브 가드 정리는 아직 완전하지 않습니다. [Listener](/ko/docs/stdlib/net/weft/listener) 및 [비동기 백엔드 지원 범위](/ko/docs/stdlib/async)를 참고하십시오.
 
 :::
+
+## 빠른 시작 {#quick-start}
+
+실제 TCP 포트를 바인딩하지 않고 `core.net.http.{Request, Response, StatusCode}` 위에서 순수 HTTP 핸들러 함수를 직접 테스트합니다:
+
+```verum
+mount core.net.http.{Method, Request, Response, StatusCode};
+
+fn health_handler(req: Request) -> Response {
+    let (_, url, _, _, _) = req.into_parts();
+    if url == "/health" {
+        Response.new(StatusCode.ok())
+    } else {
+        Response.new(StatusCode.not_found())
+    }
+}
+
+fn main() {
+    let ok_resp = health_handler(Request.new(Method.Get, "/health"));
+    assert_eq(ok_resp.status_code(), StatusCode.ok());
+    assert(ok_resp.status_code().is_success());
+
+    let miss_resp = health_handler(Request.new(Method.Get, "/missing"));
+    assert_eq(miss_resp.status_code(), StatusCode.not_found());
+    assert(miss_resp.status_code().is_client_error());
+    print(f"http-server ok: {ok_resp.status_code().code()} / {miss_resp.status_code().code()}");
+}
+```
 
 ## 최소 동작 예제 {#minimum-working-example}
 

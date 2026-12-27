@@ -3,7 +3,7 @@ title: "인터벌과 cron을 사용한 작업 스케줄링"
 description: "주기적 타이머(TimerInterval, Interval, AsyncInterval), cron 스케줄, 지터, 그리고 마감 시간 힙."
 locale: "ko"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "58754de4db4095da"
+canonicalSha256: "644b5b45cfca39fd"
 slug: "/ko/docs/cookbook/scheduler"
 ---
 
@@ -19,6 +19,24 @@ slug: "/ko/docs/cookbook/scheduler"
 | `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (블로킹) | 전용 스레드 또는 누락된 주기를 검사해야 하는 블로킹 루프. |
 | `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | 스트림 파이프라인 (`StreamExt` 조합기). |
 | `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | 실제 시각(wall-clock) 반복 스케줄. |
+
+## 빠른 시작 {#quick-start}
+
+`CronExpr.parse`로 5필드 POSIX cron 표현식을 파싱하고 `next_after_unix`로 연속된 예약 타임스탬프를 계산합니다:
+
+```verum
+mount core.time.cron.{CronExpr};
+
+fn main() {
+    let expr = CronExpr.parse(&"*/5 * * * *").unwrap();
+    let t0 = 1700000000;
+    let next1 = expr.next_after_unix(t0).unwrap();
+    let next2 = expr.next_after_unix(next1).unwrap();
+    assert(next1 > t0);
+    assert_eq(next2 - next1, 300);
+    print(f"scheduler ok: next1={next1}, delta={next2 - next1}s");
+}
+```
 
 ### 기본 비동기 틱 루프 {#basic-async-tick-loop}
 

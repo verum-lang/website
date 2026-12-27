@@ -3,13 +3,33 @@ title: "SMT 検証失敗のデバッグ"
 description: "ソルバが検証義務を証明できないときの診断プレイブック。"
 locale: "ja"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/ja/docs/cookbook/smt-debug"
 ---
 
 # SMT 検証失敗のデバッグ {#debugging-smt-failures}
 
 関数に `@verify(formal)` を付けたところ、コンパイラからソルバが事後条件を証明できないと報告され、原因が分からないとします。このページはそのためのプレイブックです。
+
+## クイックスタート {#quick-start}
+
+失敗する反例と、SMT によって問題なく証明される修正後の `@verify(formal)` 事後条件（`result >= 0`）を比較します：
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### 4 つの状態 {#the-four-states}
 

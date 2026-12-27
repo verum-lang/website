@@ -3,13 +3,36 @@ title: "既存関数への @verify(formal) の追加"
 description: 通常の関数を検証ラダーの上位段階へ引き上げる手順を解説します。
 locale: "ja"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "a14f65a1ebc55fd3"
+canonicalSha256: "1c9664a2e31ac869"
 slug: "/ja/docs/cookbook/adding-verification"
 ---
 
 # `@verify(formal)` の追加 {#adding-verify-formal}
 
 既存のコードには、すでに `@verify(static)`（データフロー解析 + CBGR（ケイパビリティ付き世代参照）+ 基本的な篩型検査）が適用されています。ここでは、1 つの関数を SMT 検証の段階へ引き上げる方法を説明します。
+
+## クイックスタート {#quick-start}
+
+`clamp` ヘルパー関数に引数の篩型（`hi: Int { self >= lo }`）と事後条件節（`where ensures ...`）を追加し、`@verify(formal)` へ引き上げます：
+
+```verum
+@verify(formal)
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+
+fn main() {
+    assert_eq(clamp(0, 100, -5), 0);
+    assert_eq(clamp(0, 100, 42), 42);
+    assert_eq(clamp(0, 100, 250), 100);
+    print(f"verify ok: {clamp(0, 100, 42)}");
+}
+```
 
 ## 検証レベルとループ節 {#verification-levels-summary}
 

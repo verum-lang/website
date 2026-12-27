@@ -3,7 +3,7 @@ title: "Résolution DNS"
 description: "Résoudre des noms d'hôtes — A, AAAA, MX, TXT, SRV, CNAME, PTR — avec résolutions asynchrones et résolveurs personnalisés."
 locale: "fr"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/fr/docs/cookbook/dns"
 ---
 
@@ -16,6 +16,28 @@ le transport AOT généré doit respecter la
 [frontière cible stricte](/fr/docs/architecture/no-libc-architecture).
 Les fonctions libres asynchrones participent au runtime asynchrone et respectent
 les délais d'expiration et la concurrence structurée.
+
+## Démarrage rapide {#quick-start}
+
+Configurez un `Resolver` personnalisé en pur Verum et inspectez une valeur typée
+`DnsRecord` hors ligne sans dépendance réseau externe :
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## Résolution directe {#forward-resolution}
 

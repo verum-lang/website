@@ -3,7 +3,7 @@ title: HTTP/3 伺服器
 description: 繫結 UDP 端點、組合 Weft 路由器與中介軟體、串流回應、管理伺服器推送，以及透過 HTTP/3 匯出指標。
 locale: "zh-tw"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "51b89fc4aa2d14a7"
+canonicalSha256: "ff6038617e2bbde5"
 slug: "/zh-tw/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,28 @@ Verum 在三個抽象層級公開 HTTP/3 伺服器介面：
 - **`core.net.http3.server.Http3Server`** — 請求控制代碼 API（`Http3RequestHandle`），用於在 `QuicListener` 之上增量串流傳送標頭、DATA 訊框與尾部標頭（trailers）。
 
 線路訊框常數與 `SETTINGS` 識別碼位於 `core.net.h3.frame`，而 `core.net.http3.error.Http3ErrorCode` 則是 `core.net.h3.error.H3ErrorCode` 的直接重新匯出。
+
+## 快速入門 {#quick-start}
+
+建構符合 RFC 9218 的 `H3Priority` 提示與 `H3Response`、序列化其標頭欄位，並使用 `parse_response_from_fields` 進行往返剖析：
+
+```verum
+mount core.net.h3.priority.{H3Priority};
+mount core.net.h3.request.{H3Response, parse_response_from_fields};
+
+fn main() {
+    let prio = H3Priority.new(3_u8, true);
+    assert_eq(prio.urgency(), 3_u8);
+    assert(prio.is_incremental());
+
+    let resp = H3Response.status(200_u16)
+        .with_header("content-type", "application/json");
+    let fields = resp.to_field_list();
+    let parsed = parse_response_from_fields(&fields, List.new()).unwrap();
+    assert_eq(parsed.status, 200_u16);
+    print(f"h3-server ok: status={parsed.status}, urgency={prio.urgency()}");
+}
+```
 
 ## 選擇 HTTP/3 伺服器 {#choosing-an-http3-server}
 

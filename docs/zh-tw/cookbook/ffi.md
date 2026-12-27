@@ -3,13 +3,36 @@ title: 呼叫 C 程式庫
 description: 'extern "C" 區塊、邊界合約與型別封送處理。'
 locale: "zh-tw"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/zh-tw/docs/cookbook/ffi"
 ---
 
 # 呼叫 C 程式庫 {#calling-into-a-c-library}
 
 Verum 能直接與 C 語言互通。無需 bindgen，也不需要自動產生的包裝程式——您只需撰寫一次邊界合約，編譯器便會強制執行。
+
+## 快速入門 {#quick-start}
+
+定義一個與 C ABI 相容、可跨越 `extern "C"` 邊界的 `@repr(C)` 紀錄型別（`CPoint`），並直接在 Verum 中測試使用：
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### 邊界合約 {#the-boundary}
 

@@ -3,7 +3,7 @@ title: "Raciocínio OWL 2 — classificação, consistência, subsunção"
 description: "Uma pequena ontologia no estilo Pizza em Verum. Classifique a hierarquia, verifique consistência e consulte subsunção — tudo a partir do mesmo código-fonte que o núcleo confiável reverifica."
 locale: "pt-br"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "0bf8765792148160"
+canonicalSha256: "e7390145d212c4f0"
 slug: "/pt-br/docs/cookbook/owl2-reasoning"
 ---
 
@@ -20,6 +20,39 @@ Para o arcabouço subjacente, consulte
 **[Verificação → Integração OWL 2](/pt-br/docs/verification/owl2)**;
 para a família completa de atributos, consulte
 **[stdlib → interoperabilidade de teorias](/pt-br/docs/stdlib/theory-interop)**.
+
+## Início rápido {#quick-start}
+
+Declare classes de domínio anotadas em OWL 2 (`@owl2_class`, `@owl2_subclass_of`) e
+execute um predicado de domínio sobre instâncias concretas em `fn main()`:
+
+```verum
+@owl2_class
+type FoodItem is { name: Text };
+
+@owl2_class
+@owl2_subclass_of(FoodItem)
+type PizzaItem is { base: Text, toppings: List<Text> };
+
+@owl2_class
+type ToppingItem is { name: Text };
+
+fn has_topping(p: &PizzaItem, t: &ToppingItem) -> Bool {
+    p.toppings.contains(&t.name)
+}
+
+fn main() {
+    let margherita = PizzaItem {
+        base: "thin",
+        toppings: List.from(["tomato", "mozzarella", "basil"]),
+    };
+    let basil = ToppingItem { name: "basil" };
+    let anchovy = ToppingItem { name: "anchovy" };
+    assert(has_topping(&margherita, &basil));
+    assert(!has_topping(&margherita, &anchovy));
+    print(f"owl2 ok: base={margherita.base}");
+}
+```
 
 ## Resumo de atributos OWL 2 {#owl2-attribute-summary}
 

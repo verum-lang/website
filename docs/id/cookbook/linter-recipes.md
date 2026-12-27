@@ -4,7 +4,7 @@ title: Resep linter
 description: "Dokumentasi Verum: Resep linter."
 locale: "id"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "5d1d6eeb430899fd"
+canonicalSha256: "c1523b5c42326b27"
 slug: "/id/docs/cookbook/linter-recipes"
 ---
 
@@ -15,6 +15,34 @@ pengembang sehari-hari. Untuk skema `[lint]` lihat
 **[Referensi → Konfigurasi lint](/id/docs/reference/lint-configuration)**;
 untuk semantik aturan individual lihat
 **[Referensi → Aturan lint](/id/docs/reference/lint-rules)**.
+
+## Mulai cepat {#quick-start}
+
+Mulai dari modul Verum yang bersih dari peringatan lint yang menggunakan
+penghalusan (*refinement*) eksplisit, pencabangan menyeluruh, serta nol ikatan
+yang tidak terpakai sebelum menjalankan `verum lint`:
+
+```verum
+type LintScore is Int { 0 <= self && self <= 100 };
+
+fn grade(score: LintScore) -> Text {
+    if score >= 90 {
+        "pass"
+    } else if score >= 70 {
+        "warn"
+    } else {
+        "fail"
+    }
+}
+
+fn main() {
+    let clean: LintScore = 98;
+    let borderline: LintScore = 75;
+    assert_eq(grade(clean), "pass");
+    assert_eq(grade(borderline), "warn");
+    print(f"linter ok: {grade(clean)}");
+}
+```
 
 ## Pemeriksaan lokal "apa yang bermasalah saat ini" {#local-what-s-broken-right-now}
 

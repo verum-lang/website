@@ -3,7 +3,7 @@ title: DNS-Auflösung
 description: Hostnamen auflösen — A, AAAA, MX, TXT, SRV, CNAME, PTR — mit asynchronen Lookups und eigenen Resolvern.
 locale: "de"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/de/docs/cookbook/dns"
 ---
 
@@ -16,6 +16,29 @@ Host-Interpreters kann libc nutzen; generierter AOT-Transport muss die
 [strikte Target-Grenze](/de/docs/architecture/no-libc-architecture)
 einhalten. Die freien Async-Funktionen nehmen an der Async-Laufzeit teil
 und respektieren Timeouts und strukturierte Nebenläufigkeit.
+
+## Schnellstart {#quick-start}
+
+Konfigurieren Sie einen benutzerdefinierten reinen Verum-`Resolver` und prüfen
+Sie einen typisierten `DnsRecord`-Wert offline ohne externe
+Netzwerkabhängigkeiten:
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## Vorwärtsauflösung {#forward-resolution}
 

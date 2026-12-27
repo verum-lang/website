@@ -3,7 +3,7 @@ title: "Cliente HTTP/3"
 description: "Envie requisições HTTP/3 sobre QUIC com core.net.http3.Http3Client e configure definições, enquadramento e requisições HTTP/3 de baixo nível com core.net.h3."
 locale: "pt-br"
 canonicalId: "cookbook/h3-client"
-canonicalSha256: "cde6222a74d44e29"
+canonicalSha256: "41be3db62a011dfb"
 slug: "/pt-br/docs/cookbook/h3-client"
 ---
 
@@ -17,6 +17,32 @@ Verum oferece ferramental de cliente HTTP/3 em duas camadas:
 `core.net.http3.error.Http3ErrorCode` é uma reexportação direta de
 `core.net.h3.error.H3ErrorCode`, e as constantes de rede de quadro / `SETTINGS`
 residem em `core.net.h3.frame`.
+
+## Início rápido {#quick-start}
+
+Configure `H3Settings` da RFC 9114, construa um `H3Request`, codifique-o em
+campos de cabeçalho QPACK e faça o parse de volta com `parse_request_from_fields`:
+
+```verum
+mount core.net.h3.request.{H3Request, parse_request_from_fields};
+mount core.net.h3.settings.{H3Settings};
+
+fn main() {
+    let settings = H3Settings.defaults()
+        .with_field_section_limit(16384_u64)
+        .unwrap();
+    assert_eq(settings.field_section_limit(), Maybe.Some(16384_u64));
+
+    let req = H3Request.get("api.verum-lang.org", "/v1/health")
+        .with_header("accept", "application/json");
+    let fields = req.to_field_list();
+    let parsed = parse_request_from_fields(&fields, List.new()).unwrap();
+    let (_, _, authority, path, _, _) = parsed.into_parts();
+    assert_eq(authority, "api.verum-lang.org");
+    assert_eq(path, "/v1/health");
+    print(f"h3-client ok: {authority}{path}");
+}
+```
 
 ## Requisições HTTP/3 de ponta a ponta com `Http3Client` {#end-to-end-http-3-requests-with-http3client}
 

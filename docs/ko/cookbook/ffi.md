@@ -3,13 +3,36 @@ title: C 라이브러리 호출하기
 description: 'extern "C" 블록, 경계 계약, 타입 마샬링.'
 locale: "ko"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/ko/docs/cookbook/ffi"
 ---
 
 # C 라이브러리 호출하기 {#calling-into-a-c-library}
 
 Verum은 C와 직접 통신합니다. bindgen도, 자동 생성 래퍼도 필요 없습니다. 경계 계약을 한 번 작성하면 컴파일러가 이를 강제합니다.
+
+## 빠른 시작 {#quick-start}
+
+`extern "C"` 경계를 넘나들 수 있는 C-ABI 호환 `@repr(C)` 레코드(`CPoint`)를 정의하고 Verum에서 직접 실행합니다:
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### 경계 정의 {#the-boundary}
 

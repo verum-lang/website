@@ -3,7 +3,7 @@ title: "OWL 2 akıl yürütme — sınıflandırma, tutarlılık, kapsama"
 description: "Verum'da küçük bir Pizza tarzı ontoloji. Hiyerarşiyi sınıflandırın, tutarlılığı denetleyin, kapsamayı sorgulayın — tümü güvenilir çekirdeğin yeniden denetlediği aynı kaynaktan."
 locale: "tr"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "0bf8765792148160"
+canonicalSha256: "e7390145d212c4f0"
 slug: "/tr/docs/cookbook/owl2-reasoning"
 ---
 
@@ -20,6 +20,39 @@ Altta yatan çerçeve için bkz.
 **[Doğrulama → OWL 2 entegrasyonu](/tr/docs/verification/owl2)**;
 tüm öznitelik ailesi için bkz.
 **[stdlib → teori birlikte çalışabilirliği](/tr/docs/stdlib/theory-interop)**.
+
+## Hızlı Başlangıç {#quick-start}
+
+OWL 2 ek açıklamalı alan sınıfları (`@owl2_class`, `@owl2_subclass_of`) bildirin ve
+`fn main()` içinde somut örnekler üzerinde bir alan yüklemi çalıştırın:
+
+```verum
+@owl2_class
+type FoodItem is { name: Text };
+
+@owl2_class
+@owl2_subclass_of(FoodItem)
+type PizzaItem is { base: Text, toppings: List<Text> };
+
+@owl2_class
+type ToppingItem is { name: Text };
+
+fn has_topping(p: &PizzaItem, t: &ToppingItem) -> Bool {
+    p.toppings.contains(&t.name)
+}
+
+fn main() {
+    let margherita = PizzaItem {
+        base: "thin",
+        toppings: List.from(["tomato", "mozzarella", "basil"]),
+    };
+    let basil = ToppingItem { name: "basil" };
+    let anchovy = ToppingItem { name: "anchovy" };
+    assert(has_topping(&margherita, &basil));
+    assert(!has_topping(&margherita, &anchovy));
+    print(f"owl2 ok: base={margherita.base}");
+}
+```
 
 ## OWL 2 öznitelik özeti {#owl2-attribute-summary}
 

@@ -3,7 +3,7 @@ title: Máy khách HTTP/3
 description: Gửi yêu cầu HTTP/3 qua QUIC với core.net.http3.Http3Client và cấu hình các thiết lập HTTP/3 cấp thấp, khung truyền tải và yêu cầu với core.net.h3.
 locale: "vi"
 canonicalId: "cookbook/h3-client"
-canonicalSha256: "cde6222a74d44e29"
+canonicalSha256: "41be3db62a011dfb"
 slug: "/vi/docs/cookbook/h3-client"
 ---
 
@@ -17,6 +17,32 @@ Verum cung cấp bộ công cụ máy khách HTTP/3 ở hai tầng:
 `core.net.http3.error.Http3ErrorCode` là bản tái xuất trực tiếp của
 `core.net.h3.error.H3ErrorCode`, còn các hằng số đường truyền khung / `SETTINGS` nằm trong
 `core.net.h3.frame`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Cấu hình `H3Settings` theo RFC 9114, dựng một `H3Request`, mã hóa nó thành các trường
+tiêu đề QPACK và phân tích ngược lại bằng `parse_request_from_fields`:
+
+```verum
+mount core.net.h3.request.{H3Request, parse_request_from_fields};
+mount core.net.h3.settings.{H3Settings};
+
+fn main() {
+    let settings = H3Settings.defaults()
+        .with_field_section_limit(16384_u64)
+        .unwrap();
+    assert_eq(settings.field_section_limit(), Maybe.Some(16384_u64));
+
+    let req = H3Request.get("api.verum-lang.org", "/v1/health")
+        .with_header("accept", "application/json");
+    let fields = req.to_field_list();
+    let parsed = parse_request_from_fields(&fields, List.new()).unwrap();
+    let (_, _, authority, path, _, _) = parsed.into_parts();
+    assert_eq(authority, "api.verum-lang.org");
+    assert_eq(path, "/v1/health");
+    print(f"h3-client ok: {authority}{path}");
+}
+```
 
 ## Yêu cầu HTTP/3 đầu-cuối với `Http3Client` {#end-to-end-http-3-requests-with-http3client}
 

@@ -18,6 +18,30 @@ Verum splits file operations across two companion modules under `core.io`:
 
 See [`stdlib/io`](/docs/stdlib/io) for the full API reference.
 
+## Quick Start {#quick-start}
+
+Write UTF-8 text with `core.io.file.write`, read it back with `read_to_string`,
+verify the contents, and remove the temporary file via `core.io.fs.remove_file`:
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
+
 ## Read a file line by line
 
 ```verum

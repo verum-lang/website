@@ -3,7 +3,7 @@ title: "Добавление @verify(formal) к существующей фун�
 description: Пошаговое повышение уровня верификации обычной функции.
 locale: "ru"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "a14f65a1ebc55fd3"
+canonicalSha256: "1c9664a2e31ac869"
 slug: "/ru/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,30 @@ slug: "/ru/docs/cookbook/adding-verification"
 
 Существующий код уже получает `@verify(static)` — анализ потока данных, CBGR (ссылки с поколениями и возможностями) и
 базовые типы-уточнения. Ниже показано, как перевести одну функцию на уровень SMT.
+
+## Быстрый старт {#quick-start}
+
+Переведите вспомогательную функцию `clamp` на уровень `@verify(formal)` с
+уточнением параметра (`hi: Int { self >= lo }`) и постусловиями (`where ensures ...`):
+
+```verum
+@verify(formal)
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+
+fn main() {
+    assert_eq(clamp(0, 100, -5), 0);
+    assert_eq(clamp(0, 100, 42), 42);
+    assert_eq(clamp(0, 100, 250), 100);
+    print(f"verify ok: {clamp(0, 100, 42)}");
+}
+```
 
 ## Уровни верификации и конструкции циклов {#verification-levels-summary}
 

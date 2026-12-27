@@ -3,7 +3,7 @@ title: "OWL 2 추론 — 분류, 일관성, 포섭"
 description: Verum으로 작성한 작은 피자 스타일 온톨로지입니다. 계층을 분류하고, 일관성을 검사하며, 포섭을 질의하는 모든 과정을 신뢰 커널이 재검사하는 동일한 소스에서 수행합니다.
 locale: "ko"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "0bf8765792148160"
+canonicalSha256: "e7390145d212c4f0"
 slug: "/ko/docs/cookbook/owl2-reasoning"
 ---
 
@@ -12,6 +12,38 @@ slug: "/ko/docs/cookbook/owl2-reasoning"
 이 레시피는 작은 구체적 온톨로지를 대상으로 전체 OWL 2 스택을 보여줍니다. 이는 Protégé / Pellet / HermiT 사용자가 학습 자료로 잘 알고 있는 Manchester Pizza Ontology의 Verum 버전입니다. 이 온톨로지는 한 파일에 담길 만큼 간결하며, `verum audit --owl2-classify`를 실행해 클래스 계층을 생성하고, 이후 추론을 위해 `@verify(formal)`에서 소비됩니다.
 
 기반 프레임워크는 **[검증 → OWL 2 통합](/ko/docs/verification/owl2)**을, 전체 속성 계열은 **[stdlib → 이론 상호운용](/ko/docs/stdlib/theory-interop)**을 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+OWL 2 어노테이션이 적용된 도메인 클래스(`@owl2_class`, `@owl2_subclass_of`)를 선언하고 `fn main()`에서 구체적인 인스턴스에 대해 도메인 술어를 실행합니다:
+
+```verum
+@owl2_class
+type FoodItem is { name: Text };
+
+@owl2_class
+@owl2_subclass_of(FoodItem)
+type PizzaItem is { base: Text, toppings: List<Text> };
+
+@owl2_class
+type ToppingItem is { name: Text };
+
+fn has_topping(p: &PizzaItem, t: &ToppingItem) -> Bool {
+    p.toppings.contains(&t.name)
+}
+
+fn main() {
+    let margherita = PizzaItem {
+        base: "thin",
+        toppings: List.from(["tomato", "mozzarella", "basil"]),
+    };
+    let basil = ToppingItem { name: "basil" };
+    let anchovy = ToppingItem { name: "anchovy" };
+    assert(has_topping(&margherita, &basil));
+    assert(!has_topping(&margherita, &anchovy));
+    print(f"owl2 ok: base={margherita.base}");
+}
+```
 
 ## OWL 2 어트리뷰트 요약 {#owl2-attribute-summary}
 

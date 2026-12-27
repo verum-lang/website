@@ -3,7 +3,7 @@ title: チャネル（MPSC、ブロードキャスト、ワンショット）
 description: タスク間のメッセージパッシング — 有界、無界、ブロードキャスト、ワンショット、およびそれぞれに適したパターン。
 locale: "ja"
 canonicalId: "cookbook/channels"
-canonicalSha256: "c9ed9aeca800e303"
+canonicalSha256: "bea84069617bdc03"
 slug: "/ja/docs/cookbook/channels"
 ---
 
@@ -19,6 +19,26 @@ slug: "/ja/docs/cookbook/channels"
 | `oneshot<T>()`              | 単一     | 単一       | 単一の値。配信されるか破棄されるかのいずれか。 |
 
 `bounded_channel<T>(n)` と `unbounded_channel<T>()` は最初の 2 行のエイリアスであり、他言語から来た読者が期待する名前で同じ関数ペアを提供するものです。いずれも容量は位置引数として受け取ります（Verum の呼び出し引数は式であり、`name: value` 形式ではありません）。
+
+## クイックスタート {#quick-start}
+
+`bounded<Int>(2)` で有界 MPSC チャネルを作成し、`try_send` によってバックプレッシャーが働くまで要素を送信してから、`try_recv` で FIFO 順にすべて取り出します：
+
+```verum
+mount core.async.channel.{bounded};
+
+fn main() {
+    let (tx, mut rx) = bounded<Int>(2);
+    assert(tx.try_send(10).is_ok());
+    assert(tx.try_send(20).is_ok());
+    assert(tx.try_send(30).is_err());
+
+    assert_eq(rx.try_recv().unwrap(), 10);
+    assert_eq(rx.try_recv().unwrap(), 20);
+    assert(rx.try_recv().is_err());
+    print("channels ok");
+}
+```
 
 ## MPSC — 基本の主力チャネル {#mpsc-the-workhorse}
 

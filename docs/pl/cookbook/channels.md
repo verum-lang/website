@@ -3,7 +3,7 @@ title: "Kanały (MPSC, broadcast, one-shot)"
 description: "Przekazywanie komunikatów między zadaniami — ograniczone, nieograniczone, rozgłoszeniowe, jednorazowe oraz towarzyszące im wzorce."
 locale: "pl"
 canonicalId: "cookbook/channels"
-canonicalSha256: "c9ed9aeca800e303"
+canonicalSha256: "bea84069617bdc03"
 slug: "/pl/docs/cookbook/channels"
 ---
 
@@ -19,6 +19,27 @@ Kanał to typowana kolejka komunikatów między zadaniami. `core.async` dostarcz
 | `oneshot<T>()`              | jeden   | jeden    | Pojedyncza wartość; dostarczona albo porzucona. |
 
 `bounded_channel<T>(n)` oraz `unbounded_channel<T>()` to aliasy dwóch pierwszych wierszy — ta sama para funkcji pod nazwami, których oczekuje czytelnik przychodzący z innego języka. Każda z nich przyjmuje pojemność pozycyjnie: argument wywołania w Verum jest wyrażeniem, nigdy `name: value`.
+
+## Szybki start {#quick-start}
+
+Utwórz ograniczony kanał MPSC za pomocą `bounded<Int>(2)`, wstawiaj elementy przez
+`try_send`, aż zadziała przeciwciśnienie, a następnie odbierz je w kolejności FIFO za pomocą `try_recv`:
+
+```verum
+mount core.async.channel.{bounded};
+
+fn main() {
+    let (tx, mut rx) = bounded<Int>(2);
+    assert(tx.try_send(10).is_ok());
+    assert(tx.try_send(20).is_ok());
+    assert(tx.try_send(30).is_err());
+
+    assert_eq(rx.try_recv().unwrap(), 10);
+    assert_eq(rx.try_recv().unwrap(), 20);
+    assert(rx.try_recv().is_err());
+    print("channels ok");
+}
+```
 
 ## MPSC — koń roboczy {#mpsc-the-workhorse}
 

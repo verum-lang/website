@@ -3,7 +3,7 @@ title: "Viết kịch bản shell"
 description: "Kịch bản shell chuẩn sản xuất với cơ chế thoát chuỗi an toàn kiểu, đồng thời có cấu trúc, DSL lệnh định kiểu và kiểm chứng."
 locale: "vi"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/vi/docs/cookbook/shell-scripting"
 ---
 
@@ -29,6 +29,26 @@ kiểu tinh chỉnh.
 
 Để xem đầy đủ tài liệu tham khảo API, hãy xem
 [stdlib → shell](../stdlib/shell.md).
+
+## Bắt đầu nhanh {#quick-start}
+
+Thoát chuỗi an toàn cho các đối số chưa được tin cậy trong shell POSIX bằng `Escaper.posix` và
+kiểm tra cú pháp lệnh bằng `validate_sh`:
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## Chọn API thực thi shell {#choosing-a-shell-api}
 

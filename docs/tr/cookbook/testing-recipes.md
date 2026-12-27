@@ -4,7 +4,7 @@ title: Test tarifleri
 description: "Verum belgeleri: Test tarifleri."
 locale: "tr"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "591f9d538025484e"
+canonicalSha256: "a1ab717970ce4a0a"
 slug: "/tr/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,38 @@ slug: "/tr/docs/cookbook/testing-recipes"
 En sık karşılaşılan test örüntüleri için kopyala-yapıştır kullanıma hazır
 kısa kod parçaları. Daha uzun anlatım için bkz. **[Kılavuzlar → En iyi test
 uygulamaları](/tr/docs/guides/testing-best-practices)**.
+
+## Hızlı Başlangıç {#quick-start}
+
+Verum'un yerleşik `assert`, `assert_eq` ve `assert_ne` işlevlerini (`!` makro
+soneki olmadan) kullanarak bir kodlama/çözme gidiş-dönüş değişmezini doğrulayın:
+
+```verum
+fn encode_pair(a: Int, b: Int) -> Text {
+    f"{a}:{b}"
+}
+
+fn decode_pair(s: &Text) -> Maybe<(Int, Int)> {
+    let parts = s.split(":");
+    if parts.len() != 2 {
+        return Maybe.None;
+    }
+    let a = parts[0].parse_int().ok()?;
+    let b = parts[1].parse_int().ok()?;
+    Maybe.Some((a, b))
+}
+
+fn main() {
+    let encoded = encode_pair(7, 42);
+    assert_eq(encoded, "7:42");
+    assert_ne(encoded, "42:7");
+    let decoded = decode_pair(&encoded).unwrap();
+    assert_eq(decoded.0, 7);
+    assert_eq(decoded.1, 42);
+    assert(decode_pair(&"invalid").is_none());
+    print(f"testing ok: {encoded}");
+}
+```
 
 ## Öznitelikler ve doğrulamalar hızlı başvuru tablosu {#testing-cheat-sheet}
 

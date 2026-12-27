@@ -3,7 +3,7 @@ title: Server HTTP
 description: Costruisci un server HTTP tipizzato con routing Weft, dependency injection tramite context, estrazione JSON, arresto controllato, backpressure, middleware e TLS.
 locale: "it"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "add40e6bd8ba2114"
+canonicalSha256: "ddc87f8dd81d3ebf"
 slug: "/it/docs/cookbook/http-server"
 ---
 
@@ -25,6 +25,35 @@ rimane incompleta. Vedi [Listener](/it/docs/stdlib/net/weft/listener) e
 [copertura dei backend asincroni](/it/docs/stdlib/async).
 
 :::
+
+## Avvio rapido {#quick-start}
+
+Testa una funzione handler HTTP pura direttamente su
+`core.net.http.{Request, Response, StatusCode}` senza associare una porta TCP attiva:
+
+```verum
+mount core.net.http.{Method, Request, Response, StatusCode};
+
+fn health_handler(req: Request) -> Response {
+    let (_, url, _, _, _) = req.into_parts();
+    if url == "/health" {
+        Response.new(StatusCode.ok())
+    } else {
+        Response.new(StatusCode.not_found())
+    }
+}
+
+fn main() {
+    let ok_resp = health_handler(Request.new(Method.Get, "/health"));
+    assert_eq(ok_resp.status_code(), StatusCode.ok());
+    assert(ok_resp.status_code().is_success());
+
+    let miss_resp = health_handler(Request.new(Method.Get, "/missing"));
+    assert_eq(miss_resp.status_code(), StatusCode.not_found());
+    assert(miss_resp.status_code().is_client_error());
+    print(f"http-server ok: {ok_resp.status_code().code()} / {miss_resp.status_code().code()}");
+}
+```
 
 ## Esempio minimo funzionante {#minimum-working-example}
 

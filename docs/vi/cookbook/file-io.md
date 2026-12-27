@@ -3,7 +3,7 @@ title: Vào/ra tệp (File I/O)
 description: Đọc, ghi, truyền luồng, kiểm tra siêu dữ liệu và duyệt tệp — đồng bộ và bất đồng bộ.
 locale: "vi"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/vi/docs/cookbook/file-io"
 ---
 
@@ -15,6 +15,30 @@ Verum tách các thao tác tệp qua hai mô-đun song hành dưới `core.io`:
 - `core.io.fs` (`read`, `read_to_string`, `write`, `write_str`, `copy`, `rename`, `remove_file`, `remove_dir`, `remove_dir_all`, `read_dir`, `walk_dir`, `metadata`, `symlink`, `symlink_metadata`, `read_link`, `set_permissions`) nhận đường dẫn kiểu `&Path`.
 
 Xem [`stdlib/io`](/vi/docs/stdlib/io) để biết tài liệu tham chiếu API đầy đủ.
+
+## Bắt đầu nhanh {#quick-start}
+
+Ghi văn bản UTF-8 bằng `core.io.file.write`, đọc lại bằng `read_to_string`,
+kiểm chứng nội dung và xóa tệp tạm qua `core.io.fs.remove_file`:
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## Đọc tệp theo từng dòng {#read-a-file-line-by-line}
 

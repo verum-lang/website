@@ -3,7 +3,7 @@ title: "適合反射的述詞"
 description: "撰寫可由求解器展開的純函式，以及當述詞超出片段範圍時的處理方式。"
 locale: "zh-tw"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/zh-tw/docs/cookbook/logic-functions"
 ---
 
@@ -12,6 +12,28 @@ slug: "/zh-tw/docs/cookbook/logic-functions"
 當精化型別與定理目標能直接呼叫程式中已經定義的述詞時，它們的實用性會大幅提升。這仰賴述詞被**反射（reflected）**— 也就是轉換成求解器能夠展開的 SMT 定義。反射是自動進行的，無須撰寫任何屬性；你能控制的，是讓函式*符合資格*。
 
 關於背後的機制、確切轉譯的片段以及輸出的 SMT-LIB 內容，已記錄於 **[驗證 → 精化反射](/zh-tw/docs/verification/refinement-reflection)**。本頁聚焦於如何撰寫能順利落入該支援片段的程式碼。
+
+## 快速入門 {#quick-start}
+
+定義符合 SMT 精化反射資格且無上下文相依（context-free）的純述詞，並直接於執行期進行求值：
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## 符合條件的形式 {#the-shape-that-qualifies}
 

@@ -3,7 +3,7 @@ title: Déboguer un échec SMT
 description: "Lorsque le solveur ne parvient pas à prouver votre obligation — un guide de diagnostic."
 locale: "fr"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/fr/docs/cookbook/smt-debug"
 ---
 
@@ -12,6 +12,27 @@ slug: "/fr/docs/cookbook/smt-debug"
 Vous avez ajouté `@verify(formal)` à une fonction, le compilateur indique que le
 solveur ne parvient pas à prouver la postcondition, et vous ne savez pas pourquoi. Cette
 page est votre guide d'intervention.
+
+## Démarrage rapide {#quick-start}
+
+Comparez un contre-exemple en échec à une postcondition `@verify(formal)` corrigée
+(`result >= 0`) qui se décharge proprement sous SMT :
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### Les quatre états {#the-four-states}
 

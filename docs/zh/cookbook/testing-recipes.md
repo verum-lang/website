@@ -4,13 +4,44 @@ title: 测试实战配方
 description: "Verum 文档：测试实战配方。"
 locale: "zh"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "591f9d538025484e"
+canonicalSha256: "a1ab717970ce4a0a"
 slug: "/zh/docs/cookbook/testing-recipes"
 ---
 
 # 测试实战配方 {#testing-recipes}
 
 针对最常见测试模式的简短、可复制粘贴代码片段。更详尽的阐述请参见**[指南 → 测试最佳实践](/zh/docs/guides/testing-best-practices)**。
+
+## 快速开始 {#quick-start}
+
+使用 Verum 内置的 `assert`、`assert_eq` 和 `assert_ne` 函数（无 `!` 宏后缀）验证编码/解码往返不变量：
+
+```verum
+fn encode_pair(a: Int, b: Int) -> Text {
+    f"{a}:{b}"
+}
+
+fn decode_pair(s: &Text) -> Maybe<(Int, Int)> {
+    let parts = s.split(":");
+    if parts.len() != 2 {
+        return Maybe.None;
+    }
+    let a = parts[0].parse_int().ok()?;
+    let b = parts[1].parse_int().ok()?;
+    Maybe.Some((a, b))
+}
+
+fn main() {
+    let encoded = encode_pair(7, 42);
+    assert_eq(encoded, "7:42");
+    assert_ne(encoded, "42:7");
+    let decoded = decode_pair(&encoded).unwrap();
+    assert_eq(decoded.0, 7);
+    assert_eq(decoded.1, 42);
+    assert(decode_pair(&"invalid").is_none());
+    print(f"testing ok: {encoded}");
+}
+```
 
 ## 属性与断言速查表 {#testing-cheat-sheet}
 

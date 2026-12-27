@@ -3,7 +3,7 @@ title: Написание небольшого доказательства с �
 description: Доказательства через цепочки равенств, которые читаются как алгебра — шаг за шагом.
 locale: "ru"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/ru/docs/cookbook/calc-proofs"
 ---
 
@@ -12,6 +12,30 @@ slug: "/ru/docs/cookbook/calc-proofs"
 Блок `calc` доказывает равенство или отношение порядка, демонстрируя цепочку
 шагов, каждый из которых обоснован тактикой или леммой. Это читается как
 алгебраическая выкладка.
+
+## Быстрый старт {#quick-start}
+
+Докажите разложение квадрата суммы шаг за шагом в блоке теоремы `calc` и
+проверьте тождество на конкретных целых числах в `fn main()`:
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### Простейшая цепочка {#the-simplest-chain}
 

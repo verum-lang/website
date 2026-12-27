@@ -3,7 +3,7 @@ title: "Разделение состояния между задачами"
 description: "Mutex, RwLock, акторы, каналы — выбираем правильный инструмент."
 locale: "ru"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "4c02897b59d2567e"
+canonicalSha256: "c8491e457eaa496e"
 slug: "/ru/docs/cookbook/shared-state"
 ---
 
@@ -17,6 +17,29 @@ slug: "/ru/docs/cookbook/shared-state"
 
 Владение стражем мьютекса (`Mutex guard`) и его очистка всё ещё различаются между интерпретатором и нативным AOT: блокировка может освободиться слишком рано или остаться захваченной после выхода из области видимости. Рассматривайте примеры на основе мьютексов как ориентир по API, пока их полное поведение времени жизни не будет верифицировано. См. [ограничения синхронизации](/ru/docs/stdlib/sync).
 :::
+
+## Быстрый старт {#quick-start}
+
+Разделяйте доступную только для чтения конфигурацию через `Shared<T>` и
+неблокирующие изменяемые счётчики между клонами через `Shared<AtomicInt>`:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
+fn main() {
+    let frozen: Shared<Int> = Shared.new(8080);
+    let frozen_copy = frozen.clone();
+    assert_eq(*frozen_copy, 8080);
+
+    let hits = Shared.new(AtomicInt.new(0));
+    let worker = hits.clone();
+    hits.fetch_add(1, MemoryOrdering.SeqCst);
+    worker.fetch_add(4, MemoryOrdering.SeqCst);
+    assert_eq(hits.load(MemoryOrdering.SeqCst), 5);
+    assert_eq(worker.load(MemoryOrdering.SeqCst), 5);
+    print(f"shared-state ok: port={*frozen}, hits={hits.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Матрица выбора {#the-decision-matrix}
 

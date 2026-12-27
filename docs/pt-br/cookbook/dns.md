@@ -3,7 +3,7 @@ title: "Consulta DNS"
 description: "Resolva nomes de host — A, AAAA, MX, TXT, SRV, CNAME, PTR — com consultas assíncronas e resolvedores personalizados."
 locale: "pt-br"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/pt-br/docs/cookbook/dns"
 ---
 
@@ -15,6 +15,28 @@ O caminho de soquete do interpretador de host subjacente pode usar libc; o
 transporte AOT gerado deve obedecer ao [limite estrito de alvo](/pt-br/docs/architecture/no-libc-architecture).
 As funções livres assíncronas participam do *runtime* assíncrono e respeitam
 *timeouts* e concorrência estruturada.
+
+## Início rápido {#quick-start}
+
+Configure um `Resolver` personalizado em Verum puro e inspecione um valor
+`DnsRecord` tipado offline sem dependências externas de rede:
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## Resolução direta {#forward-resolution}
 

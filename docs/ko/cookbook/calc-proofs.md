@@ -3,13 +3,36 @@ title: "calc로 작은 증명 작성하기"
 description: "대수학처럼 읽히는 등식 증명 — 단계별로 작성합니다."
 locale: "ko"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/ko/docs/cookbook/calc-proofs"
 ---
 
 # `calc` 증명 {#calc-proofs}
 
 `calc` 블록은 단계별 연쇄를 보여주고 각 단계를 전술(tactic)이나 보조정리(lemma)로 정당화함으로써 등식 또는 순서 관계를 증명합니다. 대수학 과제 풀이처럼 자연스럽게 읽힙니다.
+
+## 빠른 시작 {#quick-start}
+
+`calc` 정리(theorem) 블록에서 이항 전개를 단계별로 증명하고 `fn main()`에서 구체적인 정수로 항등식을 확인합니다:
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### 가장 단순한 연쇄 {#the-simplest-chain}
 

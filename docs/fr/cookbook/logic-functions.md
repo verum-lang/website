@@ -3,7 +3,7 @@ title: "Prédicats adaptés à la réflexion"
 description: "Écrire des fonctions pures que le solveur peut déplier, et quoi faire lorsqu’un prédicat sort du fragment."
 locale: "fr"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/fr/docs/cookbook/logic-functions"
 ---
 
@@ -18,6 +18,29 @@ c’est si une fonction *remplit les conditions*.
 Le mécanisme, le fragment exact traduit et le SMT-LIB émis sont documentés dans
 **[Vérification → Réflexion de raffinements](/fr/docs/verification/refinement-reflection)**.
 Cette page explique comment écrire du code qui se place du bon côté de cette limite.
+
+## Démarrage rapide {#quick-start}
+
+Définissez des prédicats purs et sans contexte éligibles à la réflexion de raffinements SMT
+et évaluez-les directement à l’exécution :
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## La forme qui remplit les conditions {#the-shape-that-qualifies}
 

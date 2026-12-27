@@ -3,7 +3,7 @@ title: 파일 I/O
 description: 동기 및 비동기 방식으로 파일을 읽고 쓰고 스트리밍하며 메타데이터를 검사하고 순회합니다.
 locale: "ko"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/ko/docs/cookbook/file-io"
 ---
 
@@ -15,6 +15,29 @@ Verum은 파일 연산을 `core.io` 아래의 두 보완 모듈로 나누어 제
 - `core.io.fs` (`read`, `read_to_string`, `write`, `write_str`, `copy`, `rename`, `remove_file`, `remove_dir`, `remove_dir_all`, `read_dir`, `walk_dir`, `metadata`, `symlink`, `symlink_metadata`, `read_link`, `set_permissions`)는 경로를 `&Path`로 받습니다.
 
 전체 API 레퍼런스는 [`stdlib/io`](/ko/docs/stdlib/io)를 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+`core.io.file.write`로 UTF-8 텍스트를 기록하고 `read_to_string`으로 다시 읽어 내용을 검증한 다음 `core.io.fs.remove_file`로 임시 파일을 삭제합니다:
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## 파일을 줄 단위로 읽기 {#read-a-file-line-by-line}
 

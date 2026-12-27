@@ -4,13 +4,45 @@ title: Công thức kiểm thử
 description: "Tài liệu Verum: Công thức kiểm thử."
 locale: "vi"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "591f9d538025484e"
+canonicalSha256: "a1ab717970ce4a0a"
 slug: "/vi/docs/cookbook/testing-recipes"
 ---
 
 # Công thức kiểm thử {#testing-recipes}
 
 Các đoạn mã ngắn gọn, sẵn sàng sao chép và dán cho những mẫu kiểm thử thường gặp nhất. Để xem phần trình bày chi tiết hơn, hãy xem **[Hướng dẫn → Thực hành kiểm thử tốt nhất](/vi/docs/guides/testing-best-practices)**.
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm chứng bất biến khứ hồi mã hóa/giải mã bằng các hàm tích hợp sẵn `assert`,
+`assert_eq` và `assert_ne` của Verum (không dùng hậu tố macro `!`):
+
+```verum
+fn encode_pair(a: Int, b: Int) -> Text {
+    f"{a}:{b}"
+}
+
+fn decode_pair(s: &Text) -> Maybe<(Int, Int)> {
+    let parts = s.split(":");
+    if parts.len() != 2 {
+        return Maybe.None;
+    }
+    let a = parts[0].parse_int().ok()?;
+    let b = parts[1].parse_int().ok()?;
+    Maybe.Some((a, b))
+}
+
+fn main() {
+    let encoded = encode_pair(7, 42);
+    assert_eq(encoded, "7:42");
+    assert_ne(encoded, "42:7");
+    let decoded = decode_pair(&encoded).unwrap();
+    assert_eq(decoded.0, 7);
+    assert_eq(decoded.1, 42);
+    assert(decode_pair(&"invalid").is_none());
+    print(f"testing ok: {encoded}");
+}
+```
 
 ## Bảng tra nhanh thuộc tính và khẳng định {#testing-cheat-sheet}
 

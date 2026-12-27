@@ -3,7 +3,7 @@ title: "Entrées/sorties de fichiers"
 description: "Lire, écrire, diffuser en flux, inspecter les métadonnées et parcourir des fichiers — en mode synchrone et asynchrone."
 locale: "fr"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/fr/docs/cookbook/file-io"
 ---
 
@@ -22,6 +22,30 @@ sous `core.io` :
   `set_permissions`) accepte des chemins sous forme de `&Path`.
 
 Consultez [`stdlib/io`](/fr/docs/stdlib/io) pour la référence complète de l'API.
+
+## Démarrage rapide {#quick-start}
+
+Écrivez du texte UTF-8 avec `core.io.file.write`, relisez-le avec `read_to_string`,
+vérifiez le contenu et supprimez le fichier temporaire via `core.io.fs.remove_file` :
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## Lire un fichier ligne par ligne {#read-a-file-line-by-line}
 

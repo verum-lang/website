@@ -3,7 +3,7 @@ title: "Написання невеликого доведення за допо
 description: "Екваціональні доведення, що читаються як алгебра — крок за кроком."
 locale: "uk"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/uk/docs/cookbook/calc-proofs"
 ---
 
@@ -12,6 +12,30 @@ slug: "/uk/docs/cookbook/calc-proofs"
 Блок `calc` доводить рівність або відношення порядку, показуючи ланцюжок
 кроків, кожен із яких обґрунтований тактикою або лемою. Він читається як
 домашнє завдання з алгебри.
+
+## Швидкий старт {#quick-start}
+
+Доведіть розклад бінома крок за кроком у блоці теореми `calc` і перевірте
+тотожність на конкретних цілих числах у `fn main()`:
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### Найпростіший ланцюжок {#the-simplest-chain}
 

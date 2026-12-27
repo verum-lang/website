@@ -3,7 +3,7 @@ title: "Планування роботи з інтервалами та cron"
 description: "Періодичні таймери (TimerInterval, Interval, AsyncInterval), розклади cron, джитер і купи дедлайнів."
 locale: "uk"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "58754de4db4095da"
+canonicalSha256: "644b5b45cfca39fd"
 slug: "/uk/docs/cookbook/scheduler"
 ---
 
@@ -19,6 +19,25 @@ slug: "/uk/docs/cookbook/scheduler"
 | `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (блокуючий) | Виділені потоки або блокуючі цикли, що відстежують пропущені періоди. |
 | `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Конвеєри потоків (комбінатори `StreamExt`). |
 | `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Повторювані розклади за реальним настінним часом. |
+
+## Швидкий старт {#quick-start}
+
+Розберіть 5-польовий вираз POSIX cron за допомогою `CronExpr.parse` і обчисліть
+послідовні заплановані часові мітки через `next_after_unix`:
+
+```verum
+mount core.time.cron.{CronExpr};
+
+fn main() {
+    let expr = CronExpr.parse(&"*/5 * * * *").unwrap();
+    let t0 = 1700000000;
+    let next1 = expr.next_after_unix(t0).unwrap();
+    let next2 = expr.next_after_unix(next1).unwrap();
+    assert(next1 > t0);
+    assert_eq(next2 - next1, 300);
+    print(f"scheduler ok: next1={next1}, delta={next2 - next1}s");
+}
+```
 
 ### Базовий асинхронний цикл тиків {#basic-async-tick-loop}
 

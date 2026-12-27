@@ -3,7 +3,7 @@ title: HTTP/3-сервер
 description: "Привязка UDP-конечной точки, композиция маршрутизаторов и промежуточного ПО Weft, потоковая передача ответов, управление server push и экспорт метрик по HTTP/3."
 locale: "ru"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "51b89fc4aa2d14a7"
+canonicalSha256: "ff6038617e2bbde5"
 slug: "/ru/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,30 @@ Verum предоставляет серверные слои HTTP/3 на трё�
 - **`core.net.http3.server.Http3Server`** — API дескриптора запроса (`Http3RequestHandle`) для инкрементальной потоковой передачи заголовков, фреймов `DATA` и трейлеров поверх `QuicListener`.
 
 Константы сетевых фреймов и идентификаторы `SETTINGS` находятся в `core.net.h3.frame`, а `core.net.http3.error.Http3ErrorCode` является прямым реэкспортом `core.net.h3.error.H3ErrorCode`.
+
+## Быстрый старт {#quick-start}
+
+Создайте подсказку приоритета RFC 9218 `H3Priority` и ответ `H3Response`,
+сериализуйте его поля заголовков и проверьте обратный цикл разбора через
+`parse_response_from_fields`:
+
+```verum
+mount core.net.h3.priority.{H3Priority};
+mount core.net.h3.request.{H3Response, parse_response_from_fields};
+
+fn main() {
+    let prio = H3Priority.new(3_u8, true);
+    assert_eq(prio.urgency(), 3_u8);
+    assert(prio.is_incremental());
+
+    let resp = H3Response.status(200_u16)
+        .with_header("content-type", "application/json");
+    let fields = resp.to_field_list();
+    let parsed = parse_response_from_fields(&fields, List.new()).unwrap();
+    assert_eq(parsed.status, 200_u16);
+    print(f"h3-server ok: status={parsed.status}, urgency={prio.urgency()}");
+}
+```
 
 ## Выбор HTTP/3-сервера {#choosing-an-http3-server}
 

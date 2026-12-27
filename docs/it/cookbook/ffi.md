@@ -3,7 +3,7 @@ title: Chiamare una libreria C
 description: 'Blocchi extern "C", contratti di confine, marshalling dei tipi.'
 locale: "it"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/it/docs/cookbook/ffi"
 ---
 
@@ -11,6 +11,30 @@ slug: "/it/docs/cookbook/ffi"
 
 Verum parla C. Nessun bindgen, nessun wrapper generato automaticamente:
 scrivi il contratto di confine una sola volta e il compilatore lo fa rispettare.
+
+## Avvio rapido {#quick-start}
+
+Definisci un record `@repr(C)` compatibile con l'ABI C (`CPoint`), pronto ad
+attraversare un confine `extern "C"`, ed eseguilo direttamente in Verum:
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### Il confine {#the-boundary}
 

@@ -3,7 +3,7 @@ title: Pisanie skryptów powłoki
 description: Produkcyjne skrypty powłoki z bezpiecznym pod względem typów escapowaniem, ustrukturyzowaną współbieżnością, typowanymi DSL-ami poleceń i weryfikacją.
 locale: "pl"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/pl/docs/cookbook/shell-scripting"
 ---
 
@@ -28,6 +28,26 @@ uściślającymi.
 
 Pełną dokumentację API znajdziesz w
 [stdlib → shell](../stdlib/shell.md).
+
+## Szybki start {#quick-start}
+
+Bezpiecznie escapuj niezaufane argumenty dla powłok POSIX za pomocą `Escaper.posix`
+i weryfikuj składnię poleceń przez `validate_sh`:
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## Wybór API do uruchamiania powłoki {#choosing-a-shell-api}
 

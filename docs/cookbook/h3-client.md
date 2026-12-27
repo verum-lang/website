@@ -14,6 +14,32 @@ Verum provides HTTP/3 client tooling at two layers:
 `core.net.h3.error.H3ErrorCode`, and frame / `SETTINGS` wire constants live in
 `core.net.h3.frame`.
 
+## Quick Start {#quick-start}
+
+Configure RFC 9114 `H3Settings`, build an `H3Request`, encode it into QPACK
+header fields, and parse it back with `parse_request_from_fields`:
+
+```verum
+mount core.net.h3.request.{H3Request, parse_request_from_fields};
+mount core.net.h3.settings.{H3Settings};
+
+fn main() {
+    let settings = H3Settings.defaults()
+        .with_field_section_limit(16384_u64)
+        .unwrap();
+    assert_eq(settings.field_section_limit(), Maybe.Some(16384_u64));
+
+    let req = H3Request.get("api.verum-lang.org", "/v1/health")
+        .with_header("accept", "application/json");
+    let fields = req.to_field_list();
+    let parsed = parse_request_from_fields(&fields, List.new()).unwrap();
+    let (_, _, authority, path, _, _) = parsed.into_parts();
+    assert_eq(authority, "api.verum-lang.org");
+    assert_eq(path, "/v1/health");
+    print(f"h3-client ok: {authority}{path}");
+}
+```
+
 ## End-to-end HTTP/3 requests with `Http3Client`
 
 `Http3Client.connect(&peer, config).await?` establishes a QUIC connection

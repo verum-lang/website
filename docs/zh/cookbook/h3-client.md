@@ -3,7 +3,7 @@ title: "HTTP/3 客户端"
 description: "使用 core.net.http3.Http3Client 通过 QUIC 发送 HTTP/3 请求，并使用 core.net.h3 配置底层 HTTP/3 设置、帧格式与请求。"
 locale: "zh"
 canonicalId: "cookbook/h3-client"
-canonicalSha256: "cde6222a74d44e29"
+canonicalSha256: "41be3db62a011dfb"
 slug: "/zh/docs/cookbook/h3-client"
 ---
 
@@ -15,6 +15,31 @@ Verum 在两个层级上提供 HTTP/3 客户端工具：
 - **`core.net.h3`** —— 规范的线缆级 HTTP/3 成帧（`core.net.h3.frame`）、`SETTINGS`（`H3Settings`）、`H3Request` / `H3Response`、`H3Connection` 以及内存态的 `core.net.h3.client.H3Client` 外观。
 
 `core.net.http3.error.Http3ErrorCode` 是 `core.net.h3.error.H3ErrorCode` 的直接重导出，帧与 `SETTINGS` 线缆常量位于 `core.net.h3.frame`。
+
+## 快速开始 {#quick-start}
+
+配置 RFC 9114 `H3Settings`，构建一个 `H3Request`，将其编码为 QPACK 头部字段列表，并使用 `parse_request_from_fields` 解析还原：
+
+```verum
+mount core.net.h3.request.{H3Request, parse_request_from_fields};
+mount core.net.h3.settings.{H3Settings};
+
+fn main() {
+    let settings = H3Settings.defaults()
+        .with_field_section_limit(16384_u64)
+        .unwrap();
+    assert_eq(settings.field_section_limit(), Maybe.Some(16384_u64));
+
+    let req = H3Request.get("api.verum-lang.org", "/v1/health")
+        .with_header("accept", "application/json");
+    let fields = req.to_field_list();
+    let parsed = parse_request_from_fields(&fields, List.new()).unwrap();
+    let (_, _, authority, path, _, _) = parsed.into_parts();
+    assert_eq(authority, "api.verum-lang.org");
+    assert_eq(path, "/v1/health");
+    print(f"h3-client ok: {authority}{path}");
+}
+```
 
 ## 使用 `Http3Client` 发送端到端 HTTP/3 请求 {#end-to-end-http-3-requests-with-http3client}
 

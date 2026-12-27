@@ -3,7 +3,7 @@ title: Şekil güvenli bağımlı tipli diziler
 description: "Çalışma zamanı şekilli DynTensor<T> ile birlikte derleme zamanı şekil denetimlerine sahip sabit boyutlu vektörler ve matrisler."
 locale: "tr"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "f16b87c036adcb38"
+canonicalSha256: "bf8f1f3229e05fc3"
 slug: "/tr/docs/cookbook/shape-safe"
 ---
 
@@ -20,6 +20,53 @@ Standart kütüphanede derleme zamanı boyutları sabit boyutlu dizilerde
 `StaticMatrix<T, M, N>` türlerinde yaşar. `core.math.tensor` içindeki
 N-boyutlu tensörler (`DynTensor<T>`, takma adlarıyla `Tensor<T>` ve
 `RuntimeShapedTensor<T>`) ise şekillerini çalışma zamanında taşır.
+
+## Hızlı Başlangıç {#quick-start}
+
+`from_rows` aracılığıyla derleme zamanı boyutlu `StaticMatrix<Float, 2, 3>` ve
+`StaticMatrix<Float, 3, 2>` değerleri oluşturun, bunları çarparak bir
+`StaticMatrix<Float, 2, 2>` elde edin ve satırları `into_rows()` ile açın:
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+fn matmul_2x3_3x2(
+    a: StaticMatrix<Float, 2, 3>,
+    b: StaticMatrix<Float, 3, 2>,
+) -> StaticMatrix<Float, 2, 2> {
+    let ar = a.into_rows();
+    let br = b.into_rows();
+    let mut out = [[0.0; 2]; 2];
+    for i in 0..2 {
+        for j in 0..2 {
+            let mut sum = 0.0;
+            for k in 0..3 {
+                sum += ar[i][k] * br[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+
+fn main() {
+    let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+        [1.0, 2.0, 3.0],
+        [4.0, 5.0, 6.0],
+    ]);
+    let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+        [7.0, 8.0],
+        [9.0, 10.0],
+        [11.0, 12.0],
+    ]);
+    let c = matmul_2x3_3x2(a, b).into_rows();
+    assert_eq(c[0][0], 58.0);
+    assert_eq(c[0][1], 64.0);
+    assert_eq(c[1][0], 139.0);
+    assert_eq(c[1][1], 154.0);
+    print(f"shape-safe ok: c00={c[0][0]}, c11={c[1][1]}");
+}
+```
 
 ### Statik matris türü {#static-matrix-type}
 

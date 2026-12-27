@@ -3,7 +3,7 @@ title: "Aralıklar ve cron ile iş zamanlama"
 description: "Periyodik zamanlayıcılar (TimerInterval, Interval, AsyncInterval), cron zamanlamaları, jitter ve son tarih yığınları."
 locale: "tr"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "58754de4db4095da"
+canonicalSha256: "644b5b45cfca39fd"
 slug: "/tr/docs/cookbook/scheduler"
 ---
 
@@ -20,6 +20,25 @@ ifadelerinin üzerine kurulur:
 | `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (engelleyici) | Kaçırılan periyotları inceleyen adanmış iş parçacıkları veya engelleyici döngüler. |
 | `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Akış boru hatları (`StreamExt` birleştiricileri). |
 | `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Duvar saati yinelenen zamanlamaları. |
+
+## Hızlı Başlangıç {#quick-start}
+
+`CronExpr.parse` ile 5 alanlı bir POSIX cron ifadesini ayrıştırın ve
+`next_after_unix` ile ardışık zamanlanmış zaman damgalarını hesaplayın:
+
+```verum
+mount core.time.cron.{CronExpr};
+
+fn main() {
+    let expr = CronExpr.parse(&"*/5 * * * *").unwrap();
+    let t0 = 1700000000;
+    let next1 = expr.next_after_unix(t0).unwrap();
+    let next2 = expr.next_after_unix(next1).unwrap();
+    assert(next1 > t0);
+    assert_eq(next2 - next1, 300);
+    print(f"scheduler ok: next1={next1}, delta={next2 - next1}s");
+}
+```
 
 ### Temel eşzamansız tik döngüsü {#basic-async-tick-loop}
 

@@ -4,7 +4,7 @@ title: 테스팅 레시피
 description: "Verum 문서: 테스팅 레시피."
 locale: "ko"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "591f9d538025484e"
+canonicalSha256: "a1ab717970ce4a0a"
 slug: "/ko/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,37 @@ slug: "/ko/docs/cookbook/testing-recipes"
 가장 자주 등장하는 테스트 패턴들을 바로 복사해 붙여넣을 수 있도록 짧게
 정리한 스니펫입니다. 더 긴 설명은 **[가이드 → 테스팅 모범
 사례](/ko/docs/guides/testing-best-practices)**를 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+`!` 매크로 접미사 없이 Verum의 내장 `assert`, `assert_eq`, `assert_ne` 함수를 사용해 인코딩/디코딩 왕복 불변식을 검증합니다:
+
+```verum
+fn encode_pair(a: Int, b: Int) -> Text {
+    f"{a}:{b}"
+}
+
+fn decode_pair(s: &Text) -> Maybe<(Int, Int)> {
+    let parts = s.split(":");
+    if parts.len() != 2 {
+        return Maybe.None;
+    }
+    let a = parts[0].parse_int().ok()?;
+    let b = parts[1].parse_int().ok()?;
+    Maybe.Some((a, b))
+}
+
+fn main() {
+    let encoded = encode_pair(7, 42);
+    assert_eq(encoded, "7:42");
+    assert_ne(encoded, "42:7");
+    let decoded = decode_pair(&encoded).unwrap();
+    assert_eq(decoded.0, 7);
+    assert_eq(decoded.1, 42);
+    assert(decode_pair(&"invalid").is_none());
+    print(f"testing ok: {encoded}");
+}
+```
 
 ## 어트리뷰트 및 단언 치트 시트 {#testing-cheat-sheet}
 

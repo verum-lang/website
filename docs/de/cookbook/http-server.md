@@ -3,7 +3,7 @@ title: HTTP-Server
 description: "Einen typisierten HTTP-Server mit Weft-Routing, Kontext-DI, JSON-Extraktion, geordnetem Herunterfahren (Graceful Shutdown), Backpressure, Middleware und TLS erstellen."
 locale: "de"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "add40e6bd8ba2114"
+canonicalSha256: "ddc87f8dd81d3ebf"
 slug: "/de/docs/cookbook/http-server"
 ---
 
@@ -27,6 +27,36 @@ native Guard-Bereinigung ist weiterhin unvollständig. Siehe
 [Abdeckung asynchroner Backends](/de/docs/stdlib/async).
 
 :::
+
+## Schnellstart {#quick-start}
+
+Testen Sie eine reine HTTP-Handler-Funktion direkt über
+`core.net.http.{Request, Response, StatusCode}`, ohne einen Live-TCP-Port zu
+binden:
+
+```verum
+mount core.net.http.{Method, Request, Response, StatusCode};
+
+fn health_handler(req: Request) -> Response {
+    let (_, url, _, _, _) = req.into_parts();
+    if url == "/health" {
+        Response.new(StatusCode.ok())
+    } else {
+        Response.new(StatusCode.not_found())
+    }
+}
+
+fn main() {
+    let ok_resp = health_handler(Request.new(Method.Get, "/health"));
+    assert_eq(ok_resp.status_code(), StatusCode.ok());
+    assert(ok_resp.status_code().is_success());
+
+    let miss_resp = health_handler(Request.new(Method.Get, "/missing"));
+    assert_eq(miss_resp.status_code(), StatusCode.not_found());
+    assert(miss_resp.status_code().is_client_error());
+    print(f"http-server ok: {ok_resp.status_code().code()} / {miss_resp.status_code().code()}");
+}
+```
 
 ## Minimales funktionsfähiges Beispiel {#minimum-working-example}
 

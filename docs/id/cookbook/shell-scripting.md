@@ -3,7 +3,7 @@ title: Pembuatan skrip shell
 description: "Skrip shell bermutu produksi dengan escape aman-tipe, konkurensi terstruktur, DSL perintah bertipe, dan verifikasi."
 locale: "id"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/id/docs/cookbook/shell-scripting"
 ---
 
@@ -27,6 +27,26 @@ serta pembantu konfigurasi bertipe penyempurnaan ke dalam cakupan.
 
 Untuk referensi API lengkap, lihat
 [stdlib → shell](../stdlib/shell.md).
+
+## Mulai cepat {#quick-start}
+
+Escape argumen tak terpercaya dengan aman untuk shell POSIX menggunakan `Escaper.posix`
+dan validasi sintaks perintah dengan `validate_sh`:
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## Memilih API eksekusi shell {#choosing-a-shell-api}
 

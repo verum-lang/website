@@ -3,7 +3,7 @@ title: Kanäle (MPSC, Broadcast, One-Shot)
 description: Nachrichtenübermittlung zwischen Tasks — begrenzt, unbegrenzt, Broadcast, One-Shot und die zugehörigen Muster.
 locale: "de"
 canonicalId: "cookbook/channels"
-canonicalSha256: "c9ed9aeca800e303"
+canonicalSha256: "bea84069617bdc03"
 slug: "/de/docs/cookbook/channels"
 ---
 
@@ -24,6 +24,27 @@ ersten beiden Zeilen — dasselbe Funktionspaar unter den Namen, die Leserinnen 
 aus anderen Sprachen erwarten. Jede dieser Funktionen nimmt ihre Kapazität
 positional entgegen: Ein Aufrufargument ist in Verum immer ein Ausdruck, niemals
 `name: value`.
+
+## Schnellstart {#quick-start}
+
+Erstellen Sie einen begrenzten MPSC-Kanal mit `bounded<Int>(2)`, senden Sie Elemente
+über `try_send`, bis der Gegendruck greift, und leeren Sie ihn in FIFO-Reihenfolge mit `try_recv`:
+
+```verum
+mount core.async.channel.{bounded};
+
+fn main() {
+    let (tx, mut rx) = bounded<Int>(2);
+    assert(tx.try_send(10).is_ok());
+    assert(tx.try_send(20).is_ok());
+    assert(tx.try_send(30).is_err());
+
+    assert_eq(rx.try_recv().unwrap(), 10);
+    assert_eq(rx.try_recv().unwrap(), 20);
+    assert(rx.try_recv().is_err());
+    print("channels ok");
+}
+```
 
 ## MPSC — das Arbeitstier {#mpsc-the-workhorse}
 

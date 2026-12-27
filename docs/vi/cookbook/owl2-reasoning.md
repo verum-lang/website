@@ -3,7 +3,7 @@ title: "Suy luận OWL 2 — phân loại, nhất quán, bao hàm"
 description: "Một bản thể học kiểu Pizza nhỏ bằng Verum. Phân loại hệ thống phân cấp, kiểm tra tính nhất quán, truy vấn quan hệ bao hàm — tất cả từ cùng một nguồn mã mà nhân tin cậy kiểm tra lại."
 locale: "vi"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "0bf8765792148160"
+canonicalSha256: "e7390145d212c4f0"
 slug: "/vi/docs/cookbook/owl2-reasoning"
 ---
 
@@ -19,6 +19,39 @@ tạo ra hệ thống phân cấp lớp, và được `@verify(formal)` tiêu th
 **[Kiểm chứng → Tích hợp OWL 2](/vi/docs/verification/owl2)**;
 để xem đầy đủ họ thuộc tính, hãy tham khảo
 **[stdlib → tương tác lý thuyết](/vi/docs/stdlib/theory-interop)**.
+
+## Bắt đầu nhanh {#quick-start}
+
+Khai báo các lớp miền được chú thích OWL 2 (`@owl2_class`, `@owl2_subclass_of`) và
+chạy một vị từ miền trên các thực thể cụ thể trong `fn main()`:
+
+```verum
+@owl2_class
+type FoodItem is { name: Text };
+
+@owl2_class
+@owl2_subclass_of(FoodItem)
+type PizzaItem is { base: Text, toppings: List<Text> };
+
+@owl2_class
+type ToppingItem is { name: Text };
+
+fn has_topping(p: &PizzaItem, t: &ToppingItem) -> Bool {
+    p.toppings.contains(&t.name)
+}
+
+fn main() {
+    let margherita = PizzaItem {
+        base: "thin",
+        toppings: List.from(["tomato", "mozzarella", "basil"]),
+    };
+    let basil = ToppingItem { name: "basil" };
+    let anchovy = ToppingItem { name: "anchovy" };
+    assert(has_topping(&margherita, &basil));
+    assert(!has_topping(&margherita, &anchovy));
+    print(f"owl2 ok: base={margherita.base}");
+}
+```
 
 ## Tóm tắt thuộc tính OWL 2 {#owl2-attribute-summary}
 

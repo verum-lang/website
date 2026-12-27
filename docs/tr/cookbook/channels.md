@@ -3,7 +3,7 @@ title: "Kanallar (MPSC, broadcast, one-shot)"
 description: "Görevler arası ileti aktarımı — sınırlı, sınırsız, yayın (broadcast), tek seferlik (one-shot) ve her biriyle uyumlu örüntüler."
 locale: "tr"
 canonicalId: "cookbook/channels"
-canonicalSha256: "c9ed9aeca800e303"
+canonicalSha256: "bea84069617bdc03"
 slug: "/tr/docs/cookbook/channels"
 ---
 
@@ -23,6 +23,28 @@ Bir kanal, görevler arasında tipli bir ileti kuyruğudur. `core.async` dört
 adlarıdır — başka bir dilden gelen okuyucuların beklediği adlar altında aynı
 işlev çiftidir. Bunların her biri kapasitesini konumsal olarak alır: Verum'da
 bir çağrı argümanı her zaman bir ifadedir, asla `name: value` değildir.
+
+## Hızlı Başlangıç {#quick-start}
+
+`bounded<Int>(2)` ile sınırlı bir MPSC kanalı oluşturun, `try_send` aracılığıyla
+geri basınç devreye girene kadar öğe gönderin ve bunları `try_recv` ile FIFO
+sırasında boşaltın:
+
+```verum
+mount core.async.channel.{bounded};
+
+fn main() {
+    let (tx, mut rx) = bounded<Int>(2);
+    assert(tx.try_send(10).is_ok());
+    assert(tx.try_send(20).is_ok());
+    assert(tx.try_send(30).is_err());
+
+    assert_eq(rx.try_recv().unwrap(), 10);
+    assert_eq(rx.try_recv().unwrap(), 20);
+    assert(rx.try_recv().is_err());
+    print("channels ok");
+}
+```
 
 ## MPSC — temel iş yükü aracı {#mpsc-the-workhorse}
 

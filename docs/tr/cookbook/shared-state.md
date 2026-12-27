@@ -3,7 +3,7 @@ title: Görevler arasında durum paylaşımı
 description: "Mutex, RwLock, aktörler, kanallar — doğru olanı seçin."
 locale: "tr"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "4c02897b59d2567e"
+canonicalSha256: "c8491e457eaa496e"
 slug: "/tr/docs/cookbook/shared-state"
 ---
 
@@ -24,6 +24,29 @@ veya kapsam çıkışından sonra tutulmaya devam edebilir. Tam yaşam süresi
 davranışı doğrulanana kadar mutex tabanlı örnekleri API kılavuzu olarak
 değerlendirin. Bkz. [eşzamanlama sınırlamaları](/tr/docs/stdlib/sync).
 :::
+
+## Hızlı Başlangıç {#quick-start}
+
+Salt okunur yapılandırmayı `Shared<T>` ile, kilit gerektirmeyen değiştirilebilir
+sayaçları ise `Shared<AtomicInt>` kullanarak klonlar arasında paylaşın:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
+fn main() {
+    let frozen: Shared<Int> = Shared.new(8080);
+    let frozen_copy = frozen.clone();
+    assert_eq(*frozen_copy, 8080);
+
+    let hits = Shared.new(AtomicInt.new(0));
+    let worker = hits.clone();
+    hits.fetch_add(1, MemoryOrdering.SeqCst);
+    worker.fetch_add(4, MemoryOrdering.SeqCst);
+    assert_eq(hits.load(MemoryOrdering.SeqCst), 5);
+    assert_eq(worker.load(MemoryOrdering.SeqCst), 5);
+    print(f"shared-state ok: port={*frozen}, hits={hits.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Karar matrisi {#the-decision-matrix}
 

@@ -3,7 +3,7 @@ title: SMT 실패 디버깅
 description: "솔버가 검증 의무를 증명할 수 없을 때 참고하는 진단 플레이북입니다."
 locale: "ko"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/ko/docs/cookbook/smt-debug"
 ---
 
@@ -12,6 +12,26 @@ slug: "/ko/docs/cookbook/smt-debug"
 함수에 `@verify(formal)`을 추가했는데 컴파일러가 솔버에서 사후 조건을
 증명할 수 없다고 보고하며 그 이유를 알 수 없을 때가 있습니다. 이 문서는
 그럴 때 참고하는 플레이북입니다.
+
+## 빠른 시작 {#quick-start}
+
+실패하는 반례와 달리 SMT에서 깔끔하게 증명(discharge)되는 수정된 `@verify(formal)` 사후 조건(`result >= 0`)을 비교해 봅니다:
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### 네 가지 상태 {#the-four-states}
 

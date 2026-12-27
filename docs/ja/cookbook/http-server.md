@@ -3,7 +3,7 @@ title: "HTTP サーバー"
 description: "Weft ルーティング、コンテキスト DI、JSON 抽出、グレースフルシャットダウン、バックプレッシャー、ミドルウェア、TLS を備えた型付き HTTP サーバーを構築します。"
 locale: "ja"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "add40e6bd8ba2114"
+canonicalSha256: "ddc87f8dd81d3ebf"
 slug: "/ja/docs/cookbook/http-server"
 ---
 
@@ -16,6 +16,34 @@ Weft（`core.net.weft`）を用いて型付き HTTP サーバーを構築しま�
 共有アトミックドレインフラグは、インタープリタおよびネイティブの受信側チェックによってカバーされています。ただし、これによってサーバーのライフサイクル全体が保証されるわけではありません。リクエスト処理、タイムアウト、キャンセル、リソースクリーンアップについては選択したバックエンドを通じて検証する必要があり、ネイティブガードのクリーンアップはまだ不完全です。[Listener](/ja/docs/stdlib/net/weft/listener) および [非同期バックエンドの対応状況](/ja/docs/stdlib/async) を参照してください。
 
 :::
+
+## クイックスタート {#quick-start}
+
+実際の TCP ポートをバインドせずに、`core.net.http.{Request, Response, StatusCode}` 上で純粋な HTTP ハンドラ関数を直接テストします：
+
+```verum
+mount core.net.http.{Method, Request, Response, StatusCode};
+
+fn health_handler(req: Request) -> Response {
+    let (_, url, _, _, _) = req.into_parts();
+    if url == "/health" {
+        Response.new(StatusCode.ok())
+    } else {
+        Response.new(StatusCode.not_found())
+    }
+}
+
+fn main() {
+    let ok_resp = health_handler(Request.new(Method.Get, "/health"));
+    assert_eq(ok_resp.status_code(), StatusCode.ok());
+    assert(ok_resp.status_code().is_success());
+
+    let miss_resp = health_handler(Request.new(Method.Get, "/missing"));
+    assert_eq(miss_resp.status_code(), StatusCode.not_found());
+    assert(miss_resp.status_code().is_client_error());
+    print(f"http-server ok: {ok_resp.status_code().code()} / {miss_resp.status_code().code()}");
+}
+```
 
 ## 最小限の動作例 {#minimum-working-example}
 

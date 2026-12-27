@@ -4,7 +4,7 @@ title: Receitas do linter
 description: "Documentação do Verum: Receitas do linter."
 locale: "pt-br"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "5d1d6eeb430899fd"
+canonicalSha256: "c1523b5c42326b27"
 slug: "/pt-br/docs/cookbook/linter-recipes"
 ---
 
@@ -15,6 +15,33 @@ trabalho diário de desenvolvimento. Para o esquema `[lint]`, consulte
 **[Referência → Configuração do lint](/pt-br/docs/reference/lint-configuration)**;
 para a semântica individual das regras, consulte
 **[Referência → Regras de lint](/pt-br/docs/reference/lint-rules)**.
+
+## Início rápido {#quick-start}
+
+Comece a partir de um módulo Verum limpo para o lint que usa refinamentos explícitos,
+ramificações exaustivas e zero vinculações não utilizadas antes de executar `verum lint`:
+
+```verum
+type LintScore is Int { 0 <= self && self <= 100 };
+
+fn grade(score: LintScore) -> Text {
+    if score >= 90 {
+        "pass"
+    } else if score >= 70 {
+        "warn"
+    } else {
+        "fail"
+    }
+}
+
+fn main() {
+    let clean: LintScore = 98;
+    let borderline: LintScore = 75;
+    assert_eq(grade(clean), "pass");
+    assert_eq(grade(borderline), "warn");
+    print(f"linter ok: {grade(clean)}");
+}
+```
 
 ## Diagnóstico local "o que está quebrado agora" {#local-what-s-broken-right-now}
 

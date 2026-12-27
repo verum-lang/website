@@ -8,6 +8,30 @@ description: Walk a plain function up the verification ladder.
 Existing code already gets `@verify(static)` — dataflow + CBGR +
 basic refinements. Here's how to graduate one function up to SMT.
 
+## Quick Start {#quick-start}
+
+Graduate a `clamp` helper to `@verify(formal)` with a parameter refinement
+(`hi: Int { self >= lo }`) and postcondition clauses (`where ensures ...`):
+
+```verum
+@verify(formal)
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+
+fn main() {
+    assert_eq(clamp(0, 100, -5), 0);
+    assert_eq(clamp(0, 100, 42), 42);
+    assert_eq(clamp(0, 100, 250), 100);
+    print(f"verify ok: {clamp(0, 100, 42)}");
+}
+```
+
 ## Verification levels and loop clauses {#verification-levels-summary}
 
 | Annotation / clause | What it checks | Typical cost | When to reach for it |

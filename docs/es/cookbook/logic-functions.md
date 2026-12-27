@@ -3,7 +3,7 @@ title: "Predicados aptos para reflexión"
 description: "Cómo escribir funciones puras que el solucionador pueda desplegar, y qué hacer cuando un predicado queda fuera del fragmento."
 locale: "es"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/es/docs/cookbook/logic-functions"
 ---
 
@@ -21,6 +21,29 @@ documentados en
 **[Verificación → Reflexión de refinamientos](/es/docs/verification/refinement-reflection)**.
 Esta página trata sobre cómo escribir código que caiga del lado correcto
 de esa frontera.
+
+## Inicio rápido {#quick-start}
+
+Define predicados puros y sin contextos que califiquen para la reflexión de refinamientos SMT
+y evalúalos directamente en tiempo de ejecución:
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## La forma que califica {#the-shape-that-qualifies}
 

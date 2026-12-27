@@ -4,7 +4,7 @@ title: "リンターレシピ"
 description: "Verum ドキュメント: リンターレシピ。"
 locale: "ja"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "5d1d6eeb430899fd"
+canonicalSha256: "c1523b5c42326b27"
 slug: "/ja/docs/cookbook/linter-recipes"
 ---
 
@@ -13,6 +13,32 @@ slug: "/ja/docs/cookbook/linter-recipes"
 `verum lint` を日常の開発フローに組み込むための、そのままコピー＆ペーストして使えるスニペット集です。`[lint]` スキーマについては
 **[リファレンス → Lint 設定](/ja/docs/reference/lint-configuration)** を、各ルールのセマンティクスについては
 **[リファレンス → Lint ルール](/ja/docs/reference/lint-rules)** を参照してください。
+
+## クイックスタート {#quick-start}
+
+`verum lint` を実行する前に、明示的な篩型（refinement）、網羅的な分岐、未使用バインディングなしで構成された Lint クリーンな Verum モジュールから始めます：
+
+```verum
+type LintScore is Int { 0 <= self && self <= 100 };
+
+fn grade(score: LintScore) -> Text {
+    if score >= 90 {
+        "pass"
+    } else if score >= 70 {
+        "warn"
+    } else {
+        "fail"
+    }
+}
+
+fn main() {
+    let clean: LintScore = 98;
+    let borderline: LintScore = 75;
+    assert_eq(grade(clean), "pass");
+    assert_eq(grade(borderline), "warn");
+    print(f"linter ok: {grade(clean)}");
+}
+```
 
 ## ローカルで「いま何が壊れているか」を確認する {#local-what-s-broken-right-now}
 

@@ -3,7 +3,7 @@ title: E/S de arquivos
 description: Leia, escreva, faça streaming, inspecione metadados e percorra arquivos — de forma síncrona e assíncrona.
 locale: "pt-br"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/pt-br/docs/cookbook/file-io"
 ---
 
@@ -21,6 +21,31 @@ Verum divide as operações de arquivo entre dois módulos complementares em `co
   `read_link`, `set_permissions`) aceita caminhos como `&Path`.
 
 Consulte [`stdlib/io`](/pt-br/docs/stdlib/io) para obter a referência completa da API.
+
+## Início rápido {#quick-start}
+
+Escreva texto UTF-8 com `core.io.file.write`, leia-o de volta com
+`read_to_string`, verifique o conteúdo e remova o arquivo temporário via
+`core.io.fs.remove_file`:
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## Ler um arquivo linha por linha {#read-a-file-line-by-line}
 

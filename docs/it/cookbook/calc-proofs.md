@@ -3,7 +3,7 @@ title: "Scrivere una breve dimostrazione con calc"
 description: "Dimostrazioni equazionali che si leggono come algebra — passo dopo passo."
 locale: "it"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/it/docs/cookbook/calc-proofs"
 ---
 
@@ -12,6 +12,30 @@ slug: "/it/docs/cookbook/calc-proofs"
 Un blocco `calc` dimostra un'uguaglianza o una relazione d'ordine mostrando
 una catena di passaggi, ciascuno giustificato da una tattica o da un lemma.
 Si legge come un esercizio di algebra.
+
+## Avvio rapido {#quick-start}
+
+Dimostra passo dopo passo lo sviluppo del binomio in un blocco di teorema `calc`
+e verifica l'identità su interi concreti in `fn main()`:
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### La catena più semplice {#the-simplest-chain}
 

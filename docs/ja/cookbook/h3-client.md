@@ -3,7 +3,7 @@ title: "HTTP/3 クライアント"
 description: "core.net.http3.Http3Client を使って QUIC 上で HTTP/3 リクエストを送信し、core.net.h3 で低レベルの HTTP/3 設定・フレーミング・リクエストを構成する方法。"
 locale: "ja"
 canonicalId: "cookbook/h3-client"
-canonicalSha256: "cde6222a74d44e29"
+canonicalSha256: "41be3db62a011dfb"
 slug: "/ja/docs/cookbook/h3-client"
 ---
 
@@ -15,6 +15,31 @@ Verum は 2 つのレイヤで HTTP/3 クライアントツールを提供して
 - **`core.net.h3`** — 正規のワイヤレベル HTTP/3 フレーミング（`core.net.h3.frame`）、`SETTINGS`（`H3Settings`）、`H3Request` / `H3Response`、`H3Connection`、およびインメモリの `core.net.h3.client.H3Client` ファサード。
 
 `core.net.http3.error.Http3ErrorCode` は `core.net.h3.error.H3ErrorCode` の直接の再エクスポートであり、フレームおよび `SETTINGS` のワイヤ定数は `core.net.h3.frame` に定義されています。
+
+## クイックスタート {#quick-start}
+
+RFC 9114 の `H3Settings` を構成し、`H3Request` を構築して QPACK ヘッダフィールドへエンコードし、`parse_request_from_fields` でパースし直します：
+
+```verum
+mount core.net.h3.request.{H3Request, parse_request_from_fields};
+mount core.net.h3.settings.{H3Settings};
+
+fn main() {
+    let settings = H3Settings.defaults()
+        .with_field_section_limit(16384_u64)
+        .unwrap();
+    assert_eq(settings.field_section_limit(), Maybe.Some(16384_u64));
+
+    let req = H3Request.get("api.verum-lang.org", "/v1/health")
+        .with_header("accept", "application/json");
+    let fields = req.to_field_list();
+    let parsed = parse_request_from_fields(&fields, List.new()).unwrap();
+    let (_, _, authority, path, _, _) = parsed.into_parts();
+    assert_eq(authority, "api.verum-lang.org");
+    assert_eq(path, "/v1/health");
+    print(f"h3-client ok: {authority}{path}");
+}
+```
 
 ## `Http3Client` を使ったエンドツーエンドの HTTP/3 リクエスト {#end-to-end-http-3-requests-with-http3client}
 

@@ -3,7 +3,7 @@ title: Debugowanie błędów SMT
 description: "Gdy solver nie potrafi udowodnić zobowiązania — podręcznik diagnostyczny."
 locale: "pl"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/pl/docs/cookbook/smt-debug"
 ---
 
@@ -12,6 +12,27 @@ slug: "/pl/docs/cookbook/smt-debug"
 Dodano `@verify(formal)` do funkcji, kompilator informuje, że solver
 nie potrafi udowodnić warunku końcowego, i nie wiadomo dlaczego. Ta
 strona to praktyczny podręcznik diagnostyczny.
+
+## Szybki start {#quick-start}
+
+Porównaj błędny kontrprzykład z poprawionym warunkiem końcowym `@verify(formal)`
+(`result >= 0`), który solver SMT dowodzi bez błędu:
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### Cztery stany {#the-four-states}
 

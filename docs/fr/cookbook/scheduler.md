@@ -3,7 +3,7 @@ title: "Planifier des tâches avec des intervalles et cron"
 description: "Temporisateurs périodiques (TimerInterval, Interval, AsyncInterval), planifications cron, gigue et tas d'échéances."
 locale: "fr"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "58754de4db4095da"
+canonicalSha256: "644b5b45cfca39fd"
 slug: "/fr/docs/cookbook/scheduler"
 ---
 
@@ -20,6 +20,25 @@ planifications calendaires — s'appuie sur trois primitives de temporisation da
 | `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (bloquant) | Threads dédiés ou boucles bloquantes inspectant les périodes manquées. |
 | `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Pipelines de flux (combinateurs `StreamExt`). |
 | `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Planifications récurrentes à l'heure murale. |
+
+## Démarrage rapide {#quick-start}
+
+Analysez une expression cron POSIX à 5 champs avec `CronExpr.parse` et calculez
+les horodatages planifiés consécutifs avec `next_after_unix` :
+
+```verum
+mount core.time.cron.{CronExpr};
+
+fn main() {
+    let expr = CronExpr.parse(&"*/5 * * * *").unwrap();
+    let t0 = 1700000000;
+    let next1 = expr.next_after_unix(t0).unwrap();
+    let next2 = expr.next_after_unix(next1).unwrap();
+    assert(next1 > t0);
+    assert_eq(next2 - next1, 300);
+    print(f"scheduler ok: next1={next1}, delta={next2 - next1}s");
+}
+```
 
 ### Boucle de battements asynchrone de base {#basic-async-tick-loop}
 

@@ -3,7 +3,7 @@ title: "Depuración de un fallo SMT"
 description: "Cuando el solucionador no puede demostrar tu obligación: una guía de diagnóstico."
 locale: "es"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/es/docs/cookbook/smt-debug"
 ---
 
@@ -12,6 +12,27 @@ slug: "/es/docs/cookbook/smt-debug"
 Añadiste `@verify(formal)` a una función, el compilador dice que el
 solucionador no puede demostrar la postcondición y no sabes por qué. Esta página
 es tu guía de diagnóstico.
+
+## Inicio rápido {#quick-start}
+
+Compara un contraejemplo fallido frente a una postcondición `@verify(formal)` corregida
+(`result >= 0`) que se descarga limpiamente bajo SMT:
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### Los cuatro estados {#the-four-states}
 

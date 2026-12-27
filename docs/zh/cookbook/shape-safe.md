@@ -3,7 +3,7 @@ title: 形状安全的依赖类型数组
 description: 具备编译期形状检查的固定维度向量与矩阵，以及运行时确定形状的 DynTensor<T>。
 locale: "zh"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "f16b87c036adcb38"
+canonicalSha256: "bf8f1f3229e05fc3"
 slug: "/zh/docs/cookbook/shape-safe"
 ---
 
@@ -12,6 +12,51 @@ slug: "/zh/docs/cookbook/shape-safe"
 依赖类型与编译期维度参数可以将数组和矩阵的形状直接编码进类型本身。维度不兼容的操作——例如将 `2 × 3` 矩阵与另一个 `2 × 3` 矩阵相乘——会在编译期被直接拒绝，而不会留到运行时才失败。
 
 在标准库中，编译期维度承载于定长数组（`[T; N]`）以及 `core.math.linalg` 中的 `StaticVector<T, N>` / `StaticMatrix<T, M, N>`。而 `core.math.tensor` 中的 N 维张量（`DynTensor<T>`，别名 `Tensor<T>` 和 `RuntimeShapedTensor<T>`）则在运行时携带形状信息。
+
+## 快速开始 {#quick-start}
+
+通过 `from_rows` 构造具备编译期维度的 `StaticMatrix<Float, 2, 3>` 与 `StaticMatrix<Float, 3, 2>` 值，将其相乘得到 `StaticMatrix<Float, 2, 2>`，并使用 `into_rows()` 解包行数据：
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+fn matmul_2x3_3x2(
+    a: StaticMatrix<Float, 2, 3>,
+    b: StaticMatrix<Float, 3, 2>,
+) -> StaticMatrix<Float, 2, 2> {
+    let ar = a.into_rows();
+    let br = b.into_rows();
+    let mut out = [[0.0; 2]; 2];
+    for i in 0..2 {
+        for j in 0..2 {
+            let mut sum = 0.0;
+            for k in 0..3 {
+                sum += ar[i][k] * br[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+
+fn main() {
+    let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+        [1.0, 2.0, 3.0],
+        [4.0, 5.0, 6.0],
+    ]);
+    let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+        [7.0, 8.0],
+        [9.0, 10.0],
+        [11.0, 12.0],
+    ]);
+    let c = matmul_2x3_3x2(a, b).into_rows();
+    assert_eq(c[0][0], 58.0);
+    assert_eq(c[0][1], 64.0);
+    assert_eq(c[1][0], 139.0);
+    assert_eq(c[1][1], 154.0);
+    print(f"shape-safe ok: c00={c[0][0]}, c11={c[1][1]}");
+}
+```
 
 ### 静态矩阵类型 {#static-matrix-type}
 

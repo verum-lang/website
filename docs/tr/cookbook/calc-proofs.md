@@ -3,7 +3,7 @@ title: "calc ile küçük bir kanıt yazma"
 description: "Cebir gibi okunan eşitlik ve sıralama kanıtları — adım adım."
 locale: "tr"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/tr/docs/cookbook/calc-proofs"
 ---
 
@@ -12,6 +12,30 @@ slug: "/tr/docs/cookbook/calc-proofs"
 Bir `calc` bloğu, her biri bir taktik veya yardımcı teorem (lemma) ile
 gerekçelendirilmiş bir adımlar zinciri göstererek bir eşitlik veya sıralama
 ilişkisini kanıtlar. Cebir ödevi gibi okunur.
+
+## Hızlı Başlangıç {#quick-start}
+
+İkili açılımı (binom açılımını) bir `calc` teorem bloğunda adım adım kanıtlayın
+ve özdeşliği `fn main()` içinde somut tam sayılar üzerinde doğrulayın:
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### En basit zincir {#the-simplest-chain}
 

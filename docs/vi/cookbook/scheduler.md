@@ -3,7 +3,7 @@ title: "Lập lịch công việc với chu kỳ và cron"
 description: "Bộ định thời định kỳ (TimerInterval, Interval, AsyncInterval), lịch cron, jitter và heap hạn chót."
 locale: "vi"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "58754de4db4095da"
+canonicalSha256: "644b5b45cfca39fd"
 slug: "/vi/docs/cookbook/scheduler"
 ---
 
@@ -20,6 +20,25 @@ trong `core.async` kết hợp với biểu thức cron 5 trường chuẩn POSI
 | `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (chặn) | Các luồng chuyên dụng hoặc vòng lặp chặn cần kiểm tra số chu kỳ bị trễ. |
 | `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Các đường ống luồng (bộ tổ hợp `StreamExt`). |
 | `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Các lịch lặp lại theo đồng hồ thực tế. |
+
+## Bắt đầu nhanh {#quick-start}
+
+Phân tích một biểu thức cron 5 trường chuẩn POSIX bằng `CronExpr.parse` và tính
+các dấu thời gian được lập lịch liên tiếp bằng `next_after_unix`:
+
+```verum
+mount core.time.cron.{CronExpr};
+
+fn main() {
+    let expr = CronExpr.parse(&"*/5 * * * *").unwrap();
+    let t0 = 1700000000;
+    let next1 = expr.next_after_unix(t0).unwrap();
+    let next2 = expr.next_after_unix(next1).unwrap();
+    assert(next1 > t0);
+    assert_eq(next2 - next1, 300);
+    print(f"scheduler ok: next1={next1}, delta={next2 - next1}s");
+}
+```
 
 ### Vòng lặp nhịp bất đồng bộ cơ bản {#basic-async-tick-loop}
 

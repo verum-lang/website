@@ -3,7 +3,7 @@ title: "タスク間での状態の共有"
 description: "Mutex、RwLock、アクター、チャネル — 適切な手段の選び方。"
 locale: "ja"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "4c02897b59d2567e"
+canonicalSha256: "c8491e457eaa496e"
 slug: "/ja/docs/cookbook/shared-state"
 ---
 
@@ -17,6 +17,28 @@ slug: "/ja/docs/cookbook/shared-state"
 
 Mutex ガードの所有権とクリーンアップは、インタープリタとネイティブ AOT の間で依然として挙動が異なります。ロックが早すぎるタイミングで解放されたり、スコープを抜けた後も保持されたままになったりする場合があります。完全なライフタイム挙動が検証されるまでは、Mutex ベースのコード例は API の指針として扱ってください。[同期の制限事項](/ja/docs/stdlib/sync)も参照してください。
 :::
+
+## クイックスタート {#quick-start}
+
+読み取り専用の設定を `Shared<T>` で共有し、ロックフリーな可変カウンタを `Shared<AtomicInt>` でクローン間にわたって共有します：
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
+fn main() {
+    let frozen: Shared<Int> = Shared.new(8080);
+    let frozen_copy = frozen.clone();
+    assert_eq(*frozen_copy, 8080);
+
+    let hits = Shared.new(AtomicInt.new(0));
+    let worker = hits.clone();
+    hits.fetch_add(1, MemoryOrdering.SeqCst);
+    worker.fetch_add(4, MemoryOrdering.SeqCst);
+    assert_eq(hits.load(MemoryOrdering.SeqCst), 5);
+    assert_eq(worker.load(MemoryOrdering.SeqCst), 5);
+    print(f"shared-state ok: port={*frozen}, hits={hits.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## 判断マトリクス {#the-decision-matrix}
 

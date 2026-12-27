@@ -3,7 +3,7 @@ title: Файловый ввод-вывод
 description: Чтение, запись, потоковая обработка, проверка метаданных и обход файлов — синхронно и асинхронно.
 locale: "ru"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/ru/docs/cookbook/file-io"
 ---
 
@@ -21,6 +21,31 @@ Verum разделяет файловые операции между двумя
   `read_link`, `set_permissions`) принимает пути как `&Path`.
 
 Полный справочник API смотрите в разделе [`stdlib/io`](/ru/docs/stdlib/io).
+
+## Быстрый старт {#quick-start}
+
+Запишите текст UTF-8 с помощью `core.io.file.write`, прочитайте его обратно
+через `read_to_string`, проверьте содержимое и удалите временный файл с
+помощью `core.io.fs.remove_file`:
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## Построчное чтение файла {#read-a-file-line-by-line}
 

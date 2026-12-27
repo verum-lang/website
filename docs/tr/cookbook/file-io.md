@@ -3,7 +3,7 @@ title: Dosya G/Ç
 description: Senkron ve asenkron olarak dosya okuma, yazma, akışla işleme, üst verileri inceleme ve dizinlerde gezinme.
 locale: "tr"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/tr/docs/cookbook/file-io"
 ---
 
@@ -21,6 +21,30 @@ Verum dosya işlemlerini `core.io` altında iki eşlikçi modüle ayırır:
   `read_link`, `set_permissions`) yolları `&Path` olarak kabul eder.
 
 Tam API başvurusu için [`stdlib/io`](/tr/docs/stdlib/io) sayfasına bakın.
+
+## Hızlı Başlangıç {#quick-start}
+
+`core.io.file.write` ile UTF-8 metin yazın, `read_to_string` ile geri okuyun,
+içeriği doğrulayın ve geçici dosyayı `core.io.fs.remove_file` ile silin:
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## Bir dosyayı satır satır okuma {#read-a-file-line-by-line}
 

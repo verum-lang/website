@@ -3,7 +3,7 @@ title: Resolución DNS
 description: Resuelve nombres de host — A, AAAA, MX, TXT, SRV, CNAME, PTR — con consultas asíncronas y resolutores personalizados.
 locale: "es"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/es/docs/cookbook/dns"
 ---
 
@@ -16,6 +16,28 @@ transporte AOT generado debe obedecer la
 [frontera estricta de destino](/es/docs/architecture/no-libc-architecture).
 Las funciones libres asíncronas participan en el entorno de ejecución asíncrono
 y respetan los tiempos límite y la concurrencia estructurada.
+
+## Inicio rápido {#quick-start}
+
+Configura un `Resolver` personalizado en Verum puro e inspecciona un valor tipado
+`DnsRecord` sin conexión ni dependencias de red externas:
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## Resolución directa {#forward-resolution}
 

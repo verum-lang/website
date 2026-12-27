@@ -3,7 +3,7 @@ title: Kabuk betikleme
 description: Tür güvenli kaçış, yapılandırılmış eşzamanlılık, tipli komut DSL’leri ve doğrulama ile üretim kalitesinde kabuk betikleri.
 locale: "tr"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/tr/docs/cookbook/shell-scripting"
 ---
 
@@ -29,6 +29,26 @@ yardımcılarını kapsama getirir.
 
 Tam API referansı için [stdlib → shell](../stdlib/shell.md) sayfasına
 bakın.
+
+## Hızlı Başlangıç {#quick-start}
+
+Güvenilmeyen argümanları `Escaper.posix` ile POSIX kabukları için güvenli bir
+şekilde kaçışlayın ve komut sözdizimini `validate_sh` ile doğrulayın:
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## Kabuk yürütme API'si seçme {#choosing-a-shell-api}
 

@@ -4,7 +4,7 @@ title: Test-Rezepte
 description: "Verum-Dokumentation: Test-Rezepte."
 locale: "de"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "591f9d538025484e"
+canonicalSha256: "a1ab717970ce4a0a"
 slug: "/de/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,38 @@ slug: "/de/docs/cookbook/testing-recipes"
 Kurze, direkt kopierbare Snippets für die am häufigsten vorkommenden
 Testmuster. Eine ausführlichere Darstellung finden Sie unter
 **[Leitfäden → Best Practices für Tests](/de/docs/guides/testing-best-practices)**.
+
+## Schnellstart {#quick-start}
+
+Überprüfen Sie eine Encode/Decode-Round-Trip-Invariante mit den in Verum eingebauten
+Funktionen `assert`, `assert_eq` und `assert_ne` (ohne `!`-Makrosuffix):
+
+```verum
+fn encode_pair(a: Int, b: Int) -> Text {
+    f"{a}:{b}"
+}
+
+fn decode_pair(s: &Text) -> Maybe<(Int, Int)> {
+    let parts = s.split(":");
+    if parts.len() != 2 {
+        return Maybe.None;
+    }
+    let a = parts[0].parse_int().ok()?;
+    let b = parts[1].parse_int().ok()?;
+    Maybe.Some((a, b))
+}
+
+fn main() {
+    let encoded = encode_pair(7, 42);
+    assert_eq(encoded, "7:42");
+    assert_ne(encoded, "42:7");
+    let decoded = decode_pair(&encoded).unwrap();
+    assert_eq(decoded.0, 7);
+    assert_eq(decoded.1, 42);
+    assert(decode_pair(&"invalid").is_none());
+    print(f"testing ok: {encoded}");
+}
+```
 
 ## Spickzettel für Attribute und Assertions {#testing-cheat-sheet}
 

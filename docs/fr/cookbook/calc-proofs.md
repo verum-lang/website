@@ -3,7 +3,7 @@ title: "Écrire une petite preuve avec calc"
 description: "Des preuves équationnelles qui se lisent comme de l'algèbre — étape par étape."
 locale: "fr"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/fr/docs/cookbook/calc-proofs"
 ---
 
@@ -12,6 +12,30 @@ slug: "/fr/docs/cookbook/calc-proofs"
 Un bloc `calc` prouve une égalité ou une relation d'ordre en présentant une
 chaîne d'étapes, chacune justifiée par une tactique ou un lemme. Cela se lit
 comme un exercice d'algèbre.
+
+## Démarrage rapide {#quick-start}
+
+Prouvez le développement binomial étape par étape dans un bloc de théorème `calc` et vérifiez
+l'identité sur des entiers concrets dans `fn main()` :
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### La chaîne la plus simple {#the-simplest-chain}
 

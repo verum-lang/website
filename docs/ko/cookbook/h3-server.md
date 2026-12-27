@@ -3,7 +3,7 @@ title: "HTTP/3 서버"
 description: "UDP 엔드포인트를 바인딩하고, Weft 라우터와 미들웨어를 합성하며, 응답을 스트리밍하고, 서버 푸시를 관리하며, HTTP/3 메트릭을 내보냅니다."
 locale: "ko"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "51b89fc4aa2d14a7"
+canonicalSha256: "ff6038617e2bbde5"
 slug: "/ko/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,28 @@ Verum은 세 가지 추상화 수준에서 HTTP/3 서버 계층을 제공합니�
 - **`core.net.http3.server.Http3Server`** — `QuicListener` 위에서 헤더, `DATA` 프레임, 트레일러를 점진적으로 스트리밍하기 위한 요청 핸들 API(`Http3RequestHandle`).
 
 와이어 프레임 상수와 `SETTINGS` 식별자는 `core.net.h3.frame`에 있으며, `core.net.http3.error.Http3ErrorCode`는 `core.net.h3.error.H3ErrorCode`의 직접 재내보내기입니다.
+
+## 빠른 시작 {#quick-start}
+
+RFC 9218 `H3Priority` 힌트와 `H3Response`를 생성하고, 헤더 필드를 직렬화한 뒤 `parse_response_from_fields`로 왕복 변환합니다:
+
+```verum
+mount core.net.h3.priority.{H3Priority};
+mount core.net.h3.request.{H3Response, parse_response_from_fields};
+
+fn main() {
+    let prio = H3Priority.new(3_u8, true);
+    assert_eq(prio.urgency(), 3_u8);
+    assert(prio.is_incremental());
+
+    let resp = H3Response.status(200_u16)
+        .with_header("content-type", "application/json");
+    let fields = resp.to_field_list();
+    let parsed = parse_response_from_fields(&fields, List.new()).unwrap();
+    assert_eq(parsed.status, 200_u16);
+    print(f"h3-server ok: status={parsed.status}, urgency={prio.urgency()}");
+}
+```
 
 ## HTTP/3 서버 선택하기 {#choosing-an-http3-server}
 

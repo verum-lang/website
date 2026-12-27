@@ -3,7 +3,7 @@ title: Cómo llamar a una biblioteca C
 description: 'Bloques extern "C", contratos de frontera y serialización de tipos.'
 locale: "es"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/es/docs/cookbook/ffi"
 ---
 
@@ -11,6 +11,30 @@ slug: "/es/docs/cookbook/ffi"
 
 Verum habla C. Sin bindgen ni envoltorios autogenerados: escribes
 el contrato de frontera una vez y el compilador lo hace cumplir.
+
+## Inicio rápido {#quick-start}
+
+Define un registro `@repr(C)` compatible con la ABI de C (`CPoint`) listo para
+cruzar una frontera `extern "C"` y ejecútalo directamente en Verum:
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### La frontera {#the-boundary}
 

@@ -3,7 +3,7 @@ title: Einen kleinen Beweis mit calc schreiben
 description: Gleichungsbeweise, die sich wie Algebra lesen — Schritt für Schritt.
 locale: "de"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/de/docs/cookbook/calc-proofs"
 ---
 
@@ -11,6 +11,30 @@ slug: "/de/docs/cookbook/calc-proofs"
 
 Ein `calc`-Block beweist eine Gleichheit oder Ordnungsrelation, indem er eine Kette von
 Schritten zeigt, die jeweils durch eine Taktik oder ein Lemma begründet sind. Er liest sich wie eine Algebra-Aufgabe.
+
+## Schnellstart {#quick-start}
+
+Beweisen Sie die binomische Formel Schritt für Schritt in einem `calc`-Theoremblock
+und prüfen Sie die Identität an konkreten ganzen Zahlen in `fn main()`:
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### Die einfachste Kette {#the-simplest-chain}
 

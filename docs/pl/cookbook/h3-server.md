@@ -3,7 +3,7 @@ title: "Serwer HTTP/3"
 description: "Powiązanie punktu końcowego UDP, komponowanie routerów i middleware Weft, strumieniowe przesyłanie odpowiedzi, obsługa server push oraz eksport metryk przez HTTP/3."
 locale: "pl"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "51b89fc4aa2d14a7"
+canonicalSha256: "ff6038617e2bbde5"
 slug: "/pl/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,29 @@ Verum udostępnia warstwy serwera HTTP/3 na trzech poziomach abstrakcji:
 - **`core.net.http3.server.Http3Server`** — API uchwytów żądań (`Http3RequestHandle`) do przyrostowego strumieniowania nagłówków, ramek DATA oraz zwiastunów (trailers) przez `QuicListener`.
 
 Stałe ramek przewodowych i identyfikatory `SETTINGS` znajdują się w `core.net.h3.frame`, natomiast `core.net.http3.error.Http3ErrorCode` jest bezpośrednim reeksportem `core.net.h3.error.H3ErrorCode`.
+
+## Szybki start {#quick-start}
+
+Utwórz wskazówkę RFC 9218 `H3Priority` oraz odpowiedź `H3Response`, zserializuj
+jej pola nagłówków i wykonaj pełny cykl konwersji (round-trip) za pomocą `parse_response_from_fields`:
+
+```verum
+mount core.net.h3.priority.{H3Priority};
+mount core.net.h3.request.{H3Response, parse_response_from_fields};
+
+fn main() {
+    let prio = H3Priority.new(3_u8, true);
+    assert_eq(prio.urgency(), 3_u8);
+    assert(prio.is_incremental());
+
+    let resp = H3Response.status(200_u16)
+        .with_header("content-type", "application/json");
+    let fields = resp.to_field_list();
+    let parsed = parse_response_from_fields(&fields, List.new()).unwrap();
+    assert_eq(parsed.status, 200_u16);
+    print(f"h3-server ok: status={parsed.status}, urgency={prio.urgency()}");
+}
+```
 
 ## Wybór serwera HTTP/3 {#choosing-an-http3-server}
 

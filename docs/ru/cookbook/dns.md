@@ -3,7 +3,7 @@ title: DNS-запросы
 description: Разрешение имён хостов — A, AAAA, MX, TXT, SRV, CNAME, PTR — с асинхронными запросами и пользовательскими резолверами.
 locale: "ru"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/ru/docs/cookbook/dns"
 ---
 
@@ -15,6 +15,28 @@ Verum поставляется с DNS-клиентом на чистом Verum (
 должен соблюдать [строгую границу целевой платформы](/ru/docs/architecture/no-libc-architecture).
 Асинхронные свободные функции участвуют в асинхронной среде выполнения и учитывают
 таймауты и структурированную конкурентность.
+
+## Быстрый старт {#quick-start}
+
+Настройте пользовательский `Resolver` на чистом Verum и проверьте типизированное
+значение `DnsRecord` автономно без внешних сетевых зависимостей:
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## Прямое разрешение {#forward-resolution}
 

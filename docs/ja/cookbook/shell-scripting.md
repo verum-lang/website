@@ -3,7 +3,7 @@ title: "シェルスクリプト"
 description: "型安全なエスケープ、構造化並行性、型付きコマンド DSL、および検証を備えたプロダクション品質のシェルスクリプト。"
 locale: "ja"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/ja/docs/cookbook/shell-scripting"
 ---
 
@@ -18,6 +18,25 @@ mount core.shell.*;
 これにより、エグゼキュータ（`run`、`sh`、`Executor`）、構造化並行性ヘルパー（`background`、`parallel`、`parallel_bounded`、`fail_fast`、`fanout`）、ストリーミング（`stream_lines`）、型付きコマンド DSL（`git`、`docker`、`kubectl`）、組み込み関数（`cp`、`which`、`mkdir_p`）、対話プロンプト（`input`、`confirm`、`password`）、進捗インジケータ（`Progress`、`Spinner`）、および篩型付き設定ヘルパーがスコープに導入されます。
 
 完全な API リファレンスについては [stdlib → shell](../stdlib/shell.md) を参照してください。
+
+## クイックスタート {#quick-start}
+
+信頼できない引数を `Escaper.posix` で POSIX シェル向けに安全にエスケープし、`validate_sh` でコマンド構文を検証します：
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## シェル実行 API の選び方 {#choosing-a-shell-api}
 

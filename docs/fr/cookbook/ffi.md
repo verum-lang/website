@@ -3,7 +3,7 @@ title: "Appeler une bibliothèque C"
 description: "Blocs extern \"C\", contrats de frontière, conversion de types."
 locale: "fr"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/fr/docs/cookbook/ffi"
 ---
 
@@ -11,6 +11,30 @@ slug: "/fr/docs/cookbook/ffi"
 
 Verum parle C. Pas de bindgen, pas d'enveloppes générées automatiquement — vous écrivez
 le contrat de frontière une fois, le compilateur le fait respecter.
+
+## Démarrage rapide {#quick-start}
+
+Définissez un enregistrement `@repr(C)` compatible avec l'ABI C (`CPoint`), prêt à
+traverser une frontière `extern "C"`, et testez-le directement en Verum :
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### La frontière {#the-boundary}
 

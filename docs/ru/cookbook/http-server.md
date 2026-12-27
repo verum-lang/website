@@ -3,7 +3,7 @@ title: "HTTP-сервер"
 description: "Построение типизированного HTTP-сервера с маршрутизацией Weft, внедрением зависимостей через контекст, разбором JSON, корректным завершением работы, обратным давлением, промежуточными обработчиками (middleware) и TLS."
 locale: "ru"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "add40e6bd8ba2114"
+canonicalSha256: "ddc87f8dd81d3ebf"
 slug: "/ru/docs/cookbook/http-server"
 ---
 
@@ -28,6 +28,35 @@ slug: "/ru/docs/cookbook/http-server"
 [покрытие асинхронных бэкендов](/ru/docs/stdlib/async).
 
 :::
+
+## Быстрый старт {#quick-start}
+
+Протестируйте чистую функцию-обработчик HTTP напрямую поверх
+`core.net.http.{Request, Response, StatusCode}` без привязки реального TCP-порта:
+
+```verum
+mount core.net.http.{Method, Request, Response, StatusCode};
+
+fn health_handler(req: Request) -> Response {
+    let (_, url, _, _, _) = req.into_parts();
+    if url == "/health" {
+        Response.new(StatusCode.ok())
+    } else {
+        Response.new(StatusCode.not_found())
+    }
+}
+
+fn main() {
+    let ok_resp = health_handler(Request.new(Method.Get, "/health"));
+    assert_eq(ok_resp.status_code(), StatusCode.ok());
+    assert(ok_resp.status_code().is_success());
+
+    let miss_resp = health_handler(Request.new(Method.Get, "/missing"));
+    assert_eq(miss_resp.status_code(), StatusCode.not_found());
+    assert(miss_resp.status_code().is_client_error());
+    print(f"http-server ok: {ok_resp.status_code().code()} / {miss_resp.status_code().code()}");
+}
+```
 
 ## Минимальный рабочий пример {#minimum-working-example}
 

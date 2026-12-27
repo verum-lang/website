@@ -3,7 +3,7 @@ title: 檔案 I/O
 description: 讀取、寫入、串流、檢查中繼資料與走訪檔案——同步與非同步。
 locale: "zh-tw"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/zh-tw/docs/cookbook/file-io"
 ---
 
@@ -15,6 +15,29 @@ Verum 將檔案操作拆分在 `core.io` 底下的兩個相輔相成模組中：
 - `core.io.fs`（包含 `read`、`read_to_string`、`write`、`write_str`、`copy`、`rename`、`remove_file`、`remove_dir`、`remove_dir_all`、`read_dir`、`walk_dir`、`metadata`、`symlink`、`symlink_metadata`、`read_link`、`set_permissions`）接受 `&Path` 型別的路徑。
 
 完整的 API 參考請參閱 [`stdlib/io`](/zh-tw/docs/stdlib/io)。
+
+## 快速入門 {#quick-start}
+
+使用 `core.io.file.write` 寫入 UTF-8 文字、以 `read_to_string` 讀回並驗證內容，最後透過 `core.io.fs.remove_file` 移除暫存檔案：
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## 逐行讀取檔案 {#read-a-file-line-by-line}
 

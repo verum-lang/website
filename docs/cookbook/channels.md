@@ -21,6 +21,27 @@ coming from another language expects. Every one of them takes its
 capacity positionally: a call argument in Verum is an expression, never
 `name: value`.
 
+## Quick Start {#quick-start}
+
+Create a bounded MPSC channel with `bounded<Int>(2)`, push items until backpressure
+engages via `try_send`, and drain them in FIFO order with `try_recv`:
+
+```verum
+mount core.async.channel.{bounded};
+
+fn main() {
+    let (tx, mut rx) = bounded<Int>(2);
+    assert(tx.try_send(10).is_ok());
+    assert(tx.try_send(20).is_ok());
+    assert(tx.try_send(30).is_err());
+
+    assert_eq(rx.try_recv().unwrap(), 10);
+    assert_eq(rx.try_recv().unwrap(), 20);
+    assert(rx.try_recv().is_err());
+    print("channels ok");
+}
+```
+
 ## MPSC — the workhorse
 
 ```verum

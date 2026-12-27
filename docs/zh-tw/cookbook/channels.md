@@ -3,7 +3,7 @@ title: "通道（MPSC、廣播、單次）"
 description: "工作之間的訊息傳遞 —— 有界、無界、廣播、單次通道，以及各自對應的使用模式。"
 locale: "zh-tw"
 canonicalId: "cookbook/channels"
-canonicalSha256: "c9ed9aeca800e303"
+canonicalSha256: "bea84069617bdc03"
 slug: "/zh-tw/docs/cookbook/channels"
 ---
 
@@ -19,6 +19,26 @@ slug: "/zh-tw/docs/cookbook/channels"
 | `oneshot<T>()`              | 一對   | 一     | 單一值；要嘛成功送達，要嘛被捨棄。         |
 
 `bounded_channel<T>(n)` 與 `unbounded_channel<T>()` 是前兩列的別名 —— 為來自其他語言的開發者提供熟悉名稱的同一對函式。它們全都以位置參數接收容量：在 Verum 中，呼叫引數永遠是運算式，絕不會寫成 `name: value`。
+
+## 快速入門 {#quick-start}
+
+使用 `bounded<Int>(2)` 建立有界 MPSC 通道，透過 `try_send` 推入項目直到觸發背壓（backpressure），再以 `try_recv` 依 FIFO 順序取出所有項目：
+
+```verum
+mount core.async.channel.{bounded};
+
+fn main() {
+    let (tx, mut rx) = bounded<Int>(2);
+    assert(tx.try_send(10).is_ok());
+    assert(tx.try_send(20).is_ok());
+    assert(tx.try_send(30).is_err());
+
+    assert_eq(rx.try_recv().unwrap(), 10);
+    assert_eq(rx.try_recv().unwrap(), 20);
+    assert(rx.try_recv().is_err());
+    print("channels ok");
+}
+```
 
 ## MPSC —— 主力通道 {#mpsc-the-workhorse}
 

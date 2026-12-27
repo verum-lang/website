@@ -8,6 +8,30 @@ description: Equational proofs that read like algebra — step by step.
 A `calc` block proves an equality or ordering relation by showing a chain of
 steps, each justified by a tactic or lemma. It reads like algebra homework.
 
+## Quick Start {#quick-start}
+
+Prove the binomial expansion step by step in a `calc` theorem block and check
+the identity on concrete integers in `fn main()`:
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
+
 ### The simplest chain
 
 ```verum

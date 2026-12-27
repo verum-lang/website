@@ -3,7 +3,7 @@ title: "Predicati adatti alla reflection"
 description: "Scrivere funzioni pure che il risolutore può espandere e cosa fare quando un predicato esce dal frammento."
 locale: "it"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/it/docs/cookbook/logic-functions"
 ---
 
@@ -19,6 +19,29 @@ Il meccanismo, il frammento esatto tradotto e l'SMT-LIB emesso sono documentati 
 **[Verifica → Refinement reflection](/it/docs/verification/refinement-reflection)**.
 Questa pagina riguarda come scrivere codice che ricada sul lato giusto di tale
 meccanismo.
+
+## Avvio rapido {#quick-start}
+
+Definisci predicati puri e privi di contesti che si qualificano per la
+refinement reflection SMT e valutali direttamente a runtime:
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## La forma idonea {#the-shape-that-qualifies}
 

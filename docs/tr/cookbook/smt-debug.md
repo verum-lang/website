@@ -3,7 +3,7 @@ title: Bir SMT hatasını ayıklama
 description: "Çözücü yükümlülüğünüzü kanıtlayamadığında — tanı kılavuzu."
 locale: "tr"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/tr/docs/cookbook/smt-debug"
 ---
 
@@ -12,6 +12,27 @@ slug: "/tr/docs/cookbook/smt-debug"
 Bir fonksiyona `@verify(formal)` eklediniz, derleyici çözücünün
 son-koşulu (postcondition) kanıtlayamadığını söylüyor ve nedenini
 bilmiyorsunuz. Bu sayfa bunun için bir başvuru kılavuzudur.
+
+## Hızlı Başlangıç {#quick-start}
+
+Başarısız olan bir karşı-örneği, SMT altında sorunsuz biçimde kanıtlanan
+düzeltilmiş bir `@verify(formal)` son-koşulu (`result >= 0`) ile karşılaştırın:
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### Dört durum {#the-four-states}
 

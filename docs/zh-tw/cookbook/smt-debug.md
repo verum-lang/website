@@ -3,13 +3,33 @@ title: 除錯 SMT 驗證失敗
 description: "當求解器無法證明你的驗證義務時 — 一份診斷作戰手冊。"
 locale: "zh-tw"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/zh-tw/docs/cookbook/smt-debug"
 ---
 
 # 除錯 SMT 驗證失敗 {#debugging-smt-failures}
 
 你在函式上加上了 `@verify(formal)`，編譯器卻告訴你求解器無法證明後置條件，而你不知道原因為何。本頁就是你的作戰手冊。
+
+## 快速入門 {#quick-start}
+
+比較失敗的反例與修正後能在 SMT 下順利通過驗證的 `@verify(formal)` 後置條件（`result >= 0`）：
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### 四種狀態 {#the-four-states}
 

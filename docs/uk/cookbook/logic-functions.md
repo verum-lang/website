@@ -3,7 +3,7 @@ title: "Предикати, дружні до рефлексії"
 description: "Написання чистих функцій, які розв’язувач може розгортати, і що робити, коли предикат виходить за межі фрагмента."
 locale: "uk"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/uk/docs/cookbook/logic-functions"
 ---
 
@@ -20,6 +20,29 @@ slug: "/uk/docs/cookbook/logic-functions"
 **[Верифікація → Рефлексія уточнень](/uk/docs/verification/refinement-reflection)**.
 Ця сторінка присвячена написанню коду, який потрапляє на правильний бік
 цього механізму.
+
+## Швидкий старт {#quick-start}
+
+Визначте чисті предикати без контекстів, які підходять для рефлексії
+уточнень SMT, і обчисліть їх безпосередньо під час виконання:
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## Форма, що відповідає вимогам {#the-shape-that-qualifies}
 

@@ -3,13 +3,34 @@ title: DNS 查询
 description: 解析主机名——A、AAAA、MX、TXT、SRV、CNAME、PTR——支持异步查询与自定义解析器。
 locale: "zh"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/zh/docs/cookbook/dns"
 ---
 
 # DNS 查询 {#dns-lookup}
 
 Verum 内置了一个纯 Verum 实现的 DNS 客户端（基于 UDP + TCP 回退的 RFC 1035），其协议实现不依赖 libc 的 `getaddrinfo`。宿主解释器底层的套接字路径可能会使用 libc；而生成的 AOT 传输层则必须遵守[严格的目标边界](/zh/docs/architecture/no-libc-architecture)。异步自由函数参与异步运行时调度，并遵守超时与结构化并发规则。
+
+## 快速开始 {#quick-start}
+
+配置一个自定义的纯 Verum `Resolver`，并在无外部网络依赖的离线环境下检查类型化的 `DnsRecord` 值：
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## 正向解析 {#forward-resolution}
 

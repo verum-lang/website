@@ -3,7 +3,7 @@ title: "HTTP/3 sunucusu"
 description: "Bir UDP uç noktasını bağlama, Weft yönlendiricilerini ve ara katman yazılımlarını bileştirme, yanıtları akışla sunma, sunucu itmesini yönetme ve HTTP/3 üzerinden metrikleri dışa aktarma."
 locale: "tr"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "51b89fc4aa2d14a7"
+canonicalSha256: "ff6038617e2bbde5"
 slug: "/tr/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,29 @@ Verum, HTTP/3 sunucu katmanlarını üç soyutlama düzeyinde sunar:
 - **`core.net.http3.server.Http3Server`** — `QuicListener` üzerinden üstbilgilerin, `DATA` çerçevelerinin ve altbilgilerin (trailers) artımlı akışı için istek tutamacı API'si (`Http3RequestHandle`).
 
 Kablo çerçeve sabitleri ve `SETTINGS` tanımlayıcıları `core.net.h3.frame` içinde yer alır ve `core.net.http3.error.Http3ErrorCode`, `core.net.h3.error.H3ErrorCode` türünün doğrudan yeniden dışa aktarımıdır.
+
+## Hızlı Başlangıç {#quick-start}
+
+Bir RFC 9218 `H3Priority` ipucu ve bir `H3Response` oluşturun, üstbilgi
+alanlarını serileştirin ve `parse_response_from_fields` ile gidiş-dönüş (round-trip) yapın:
+
+```verum
+mount core.net.h3.priority.{H3Priority};
+mount core.net.h3.request.{H3Response, parse_response_from_fields};
+
+fn main() {
+    let prio = H3Priority.new(3_u8, true);
+    assert_eq(prio.urgency(), 3_u8);
+    assert(prio.is_incremental());
+
+    let resp = H3Response.status(200_u16)
+        .with_header("content-type", "application/json");
+    let fields = resp.to_field_list();
+    let parsed = parse_response_from_fields(&fields, List.new()).unwrap();
+    assert_eq(parsed.status, 200_u16);
+    print(f"h3-server ok: status={parsed.status}, urgency={prio.urgency()}");
+}
+```
 
 ## HTTP/3 sunucusu seçme {#choosing-an-http3-server}
 

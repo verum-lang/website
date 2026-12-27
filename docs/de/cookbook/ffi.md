@@ -3,7 +3,7 @@ title: Eine C-Bibliothek aufrufen
 description: 'extern "C"-Blöcke, Grenzverträge, Typ-Marshalling.'
 locale: "de"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/de/docs/cookbook/ffi"
 ---
 
@@ -11,6 +11,30 @@ slug: "/de/docs/cookbook/ffi"
 
 Verum spricht C. Kein bindgen, keine automatisch generierten Wrapper — Sie schreiben
 den Grenzvertrag einmal, der Compiler erzwingt ihn.
+
+## Schnellstart {#quick-start}
+
+Definieren Sie einen C-ABI-kompatiblen `@repr(C)`-Record (`CPoint`), der für
+eine `extern "C"`-Grenze bereit ist, und rufen Sie ihn direkt in Verum auf:
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### Die Grenze {#the-boundary}
 

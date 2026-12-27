@@ -3,7 +3,7 @@ title: "Predykaty przyjazne refleksji"
 description: "Pisanie czystych funkcji, które solver może rozwijać, oraz co zrobić, gdy predykat wykracza poza obsługiwany fragment."
 locale: "pl"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/pl/docs/cookbook/logic-functions"
 ---
 
@@ -19,6 +19,29 @@ Mechanizm, dokładny tłumaczony fragment oraz generowany kod SMT-LIB są
 udokumentowane w sekcji
 **[Weryfikacja → Refleksja uściśleń](/pl/docs/verification/refinement-reflection)**.
 Ta strona dotyczy pisania kodu, który trafia po właściwej stronie tej granicy.
+
+## Szybki start {#quick-start}
+
+Zdefiniuj czyste predykaty bez kontekstów, które kwalifikują się do refleksji
+uściśleń SMT, i wywołuj je bezpośrednio w czasie wykonania:
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## Kształt, który się kwalifikuje {#the-shape-that-qualifies}
 

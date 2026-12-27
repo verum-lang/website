@@ -3,7 +3,7 @@ title: "シェイプ安全な依存型付き配列"
 description: "コンパイル時の次元チェックを備えた固定次元ベクトル・行列と、実行時シェイプの DynTensor<T> の使い分け。"
 locale: "ja"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "f16b87c036adcb38"
+canonicalSha256: "bf8f1f3229e05fc3"
 slug: "/ja/docs/cookbook/shape-safe"
 ---
 
@@ -12,6 +12,51 @@ slug: "/ja/docs/cookbook/shape-safe"
 依存型とコンパイル時次元パラメータを用いると、配列や行列のシェイプ（次元・形状）を型そのものにエンコードできます。たとえば `2 × 3` 行列と別の `2 × 3` 行列の乗算のような非互換な次元は、実行時エラーになるのではなくコンパイル時に拒否されます。
 
 標準ライブラリでは、コンパイル時次元は固定長配列（`[T; N]`）および `core.math.linalg` の `StaticVector<T, N>` / `StaticMatrix<T, M, N>` に載っています。一方、`core.math.tensor` の N 次元テンソル（`DynTensor<T>`、エイリアスとして `Tensor<T>` および `RuntimeShapedTensor<T>`）は実行時にシェイプを保持します。
+
+## クイックスタート {#quick-start}
+
+コンパイル時に次元が決まる `StaticMatrix<Float, 2, 3>` と `StaticMatrix<Float, 3, 2>` の値を `from_rows` で構築し、それらを乗算して `StaticMatrix<Float, 2, 2>` を得たあと、`into_rows()` で行を取り出します：
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+fn matmul_2x3_3x2(
+    a: StaticMatrix<Float, 2, 3>,
+    b: StaticMatrix<Float, 3, 2>,
+) -> StaticMatrix<Float, 2, 2> {
+    let ar = a.into_rows();
+    let br = b.into_rows();
+    let mut out = [[0.0; 2]; 2];
+    for i in 0..2 {
+        for j in 0..2 {
+            let mut sum = 0.0;
+            for k in 0..3 {
+                sum += ar[i][k] * br[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+
+fn main() {
+    let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+        [1.0, 2.0, 3.0],
+        [4.0, 5.0, 6.0],
+    ]);
+    let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+        [7.0, 8.0],
+        [9.0, 10.0],
+        [11.0, 12.0],
+    ]);
+    let c = matmul_2x3_3x2(a, b).into_rows();
+    assert_eq(c[0][0], 58.0);
+    assert_eq(c[0][1], 64.0);
+    assert_eq(c[1][0], 139.0);
+    assert_eq(c[1][1], 154.0);
+    print(f"shape-safe ok: c00={c[0][0]}, c11={c[1][1]}");
+}
+```
 
 ### 静的行列型 {#static-matrix-type}
 

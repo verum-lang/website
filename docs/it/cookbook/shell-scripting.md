@@ -3,7 +3,7 @@ title: Scripting di shell
 description: Script di shell pronti per la produzione con escape type-safe, concorrenza strutturata, DSL di comando tipizzati e verifica.
 locale: "it"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/it/docs/cookbook/shell-scripting"
 ---
 
@@ -28,6 +28,26 @@ configurazione basati sui tipi di raffinamento.
 
 Per il riferimento completo delle API vedi
 [stdlib → shell](../stdlib/shell.md).
+
+## Avvio rapido {#quick-start}
+
+Esegui l'escape sicuro di argomenti non fidati per le shell POSIX con
+`Escaper.posix` e valida la sintassi del comando con `validate_sh`:
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## Scegliere un'API per l'esecuzione shell {#choosing-a-shell-api}
 

@@ -4,7 +4,7 @@ title: Receitas de testes
 description: "Documentação do Verum: Receitas de testes."
 locale: "pt-br"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "591f9d538025484e"
+canonicalSha256: "a1ab717970ce4a0a"
 slug: "/pt-br/docs/cookbook/testing-recipes"
 ---
 
@@ -13,6 +13,39 @@ slug: "/pt-br/docs/cookbook/testing-recipes"
 Trechos curtos, prontos para copiar e colar, para os padrões de teste que
 aparecem com mais frequência. Para uma explicação mais longa, consulte **[Guias → Boas
 práticas de testes](/pt-br/docs/guides/testing-best-practices)**.
+
+## Início rápido {#quick-start}
+
+Verifique uma invariante de ida e volta de codificação/decodificação usando as
+funções integradas `assert`, `assert_eq` e `assert_ne` do Verum (sem sufixo de
+macro `!`):
+
+```verum
+fn encode_pair(a: Int, b: Int) -> Text {
+    f"{a}:{b}"
+}
+
+fn decode_pair(s: &Text) -> Maybe<(Int, Int)> {
+    let parts = s.split(":");
+    if parts.len() != 2 {
+        return Maybe.None;
+    }
+    let a = parts[0].parse_int().ok()?;
+    let b = parts[1].parse_int().ok()?;
+    Maybe.Some((a, b))
+}
+
+fn main() {
+    let encoded = encode_pair(7, 42);
+    assert_eq(encoded, "7:42");
+    assert_ne(encoded, "42:7");
+    let decoded = decode_pair(&encoded).unwrap();
+    assert_eq(decoded.0, 7);
+    assert_eq(decoded.1, 42);
+    assert(decode_pair(&"invalid").is_none());
+    print(f"testing ok: {encoded}");
+}
+```
 
 ## Guia rápido de atributos e asserções {#testing-cheat-sheet}
 

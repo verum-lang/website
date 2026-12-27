@@ -3,7 +3,7 @@ title: 태스크 간 상태 공유
 description: Mutex, RwLock, 액터, 채널 — 상황에 맞는 도구 선택하기.
 locale: "ko"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "4c02897b59d2567e"
+canonicalSha256: "c8491e457eaa496e"
 slug: "/ko/docs/cookbook/shared-state"
 ---
 
@@ -17,6 +17,28 @@ slug: "/ko/docs/cookbook/shared-state"
 
 Mutex 가드 소유권 및 정리는 인터프리터와 네이티브 AOT 간에 아직 차이가 있습니다: 잠금이 너무 일찍 해제되거나 스코프를 벗어난 후에도 유지될 수 있습니다. 전체 수명 동작이 검증될 때까지 뮤텍스 기반 예제는 API 가이드로 참고하시기 바랍니다. [동기화 제한 사항](/ko/docs/stdlib/sync)을 보십시오.
 :::
+
+## 빠른 시작 {#quick-start}
+
+`Shared<T>`로 읽기 전용 구성을 공유하고, 복제본 간에는 `Shared<AtomicInt>`로 락 프리(lock-free) 가변 카운터를 공유합니다:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
+fn main() {
+    let frozen: Shared<Int> = Shared.new(8080);
+    let frozen_copy = frozen.clone();
+    assert_eq(*frozen_copy, 8080);
+
+    let hits = Shared.new(AtomicInt.new(0));
+    let worker = hits.clone();
+    hits.fetch_add(1, MemoryOrdering.SeqCst);
+    worker.fetch_add(4, MemoryOrdering.SeqCst);
+    assert_eq(hits.load(MemoryOrdering.SeqCst), 5);
+    assert_eq(worker.load(MemoryOrdering.SeqCst), 5);
+    print(f"shared-state ok: port={*frozen}, hits={hits.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## 선택 기준표 {#the-decision-matrix}
 

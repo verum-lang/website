@@ -3,7 +3,7 @@ title: "リフレクション対応の述語"
 description: "ソルバーが展開できる純粋関数の書き方と、述語が対象フラグメントから外れた場合の対処法。"
 locale: "ja"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/ja/docs/cookbook/logic-functions"
 ---
 
@@ -13,6 +13,28 @@ slug: "/ja/docs/cookbook/logic-functions"
 
 その仕組み、変換される正確なフラグメント、および出力される SMT-LIB については
 **[検証 → 篩リフレクション](/ja/docs/verification/refinement-reflection)** で説明しています。このページでは、その要件を満たすコードの書き方を扱います。
+
+## クイックスタート {#quick-start}
+
+SMT の篩リフレクションに適格な純粋でコンテキストを持たない述語を定義し、実行時に直接評価します：
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## 適格となる形状 {#the-shape-that-qualifies}
 

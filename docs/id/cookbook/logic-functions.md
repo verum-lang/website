@@ -3,7 +3,7 @@ title: "Predikat ramah refleksi"
 description: "Menulis fungsi murni yang dapat diuraikan oleh solver, dan apa yang harus dilakukan ketika suatu predikat berada di luar fragmen."
 locale: "id"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/id/docs/cookbook/logic-functions"
 ---
 
@@ -20,6 +20,29 @@ didokumentasikan di
 **[Verifikasi → Refleksi penyempurnaan](/id/docs/verification/refinement-reflection)**.
 Halaman ini membahas cara menulis kode yang berada di sisi yang tepat dari
 mekanisme tersebut.
+
+## Mulai cepat {#quick-start}
+
+Definisikan predikat murni bebas-konteks yang memenuhi syarat untuk refleksi
+penyempurnaan SMT dan evaluasi secara langsung pada waktu jalan:
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## Bentuk yang memenuhi syarat {#the-shape-that-qualifies}
 

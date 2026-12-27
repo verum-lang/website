@@ -3,13 +3,33 @@ title: 调试 SMT 验证失败
 description: "当求解器无法证明你的义务时——一份诊断排障手册。"
 locale: "zh"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/zh/docs/cookbook/smt-debug"
 ---
 
 # 调试 SMT 验证失败 {#debugging-smt-failures}
 
 你为函数添加了 `@verify(formal)`，编译器提示求解器无法证明后置条件，而你不知道原因。本页就是为此准备的排障手册。
+
+## 快速开始 {#quick-start}
+
+对比失败的反例与修正后可在 SMT 下顺利通过验证的 `@verify(formal)` 后置条件（`result >= 0`）：
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### 四种状态 {#the-four-states}
 

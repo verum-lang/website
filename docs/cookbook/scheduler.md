@@ -16,6 +16,25 @@ POSIX 5-field cron expressions in `core.time.cron`:
 | `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Stream pipelines (`StreamExt` combinators). |
 | `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Wall-clock recurring schedules. |
 
+## Quick Start {#quick-start}
+
+Parse a 5-field POSIX cron expression with `CronExpr.parse` and compute
+consecutive scheduled timestamps with `next_after_unix`:
+
+```verum
+mount core.time.cron.{CronExpr};
+
+fn main() {
+    let expr = CronExpr.parse(&"*/5 * * * *").unwrap();
+    let t0 = 1700000000;
+    let next1 = expr.next_after_unix(t0).unwrap();
+    let next2 = expr.next_after_unix(next1).unwrap();
+    assert(next1 > t0);
+    assert_eq(next2 - next1, 300);
+    print(f"scheduler ok: next1={next1}, delta={next2 - next1}s");
+}
+```
+
 ### Basic async tick loop
 
 Use `TimerInterval` (`core.async.timer`, also re-exported by

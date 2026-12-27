@@ -3,7 +3,7 @@ title: Berbagi status lintas tugas
 description: "Mutex, RwLock, aktor, kanal — pilih yang tepat."
 locale: "id"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "4c02897b59d2567e"
+canonicalSha256: "c8491e457eaa496e"
 slug: "/id/docs/cookbook/shared-state"
 ---
 
@@ -25,6 +25,29 @@ setelah keluar dari cakupan. Perlakukan contoh berbasis mutex sebagai panduan
 API hingga perilaku masa hidupnya yang lengkap terverifikasi. Lihat
 [keterbatasan sinkronisasi](/id/docs/stdlib/sync).
 :::
+
+## Mulai cepat {#quick-start}
+
+Bagikan konfigurasi baca-saja dengan `Shared<T>` dan pencacah mutabel bebas-kunci
+lintas klon dengan `Shared<AtomicInt>`:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
+fn main() {
+    let frozen: Shared<Int> = Shared.new(8080);
+    let frozen_copy = frozen.clone();
+    assert_eq(*frozen_copy, 8080);
+
+    let hits = Shared.new(AtomicInt.new(0));
+    let worker = hits.clone();
+    hits.fetch_add(1, MemoryOrdering.SeqCst);
+    worker.fetch_add(4, MemoryOrdering.SeqCst);
+    assert_eq(hits.load(MemoryOrdering.SeqCst), 5);
+    assert_eq(worker.load(MemoryOrdering.SeqCst), 5);
+    print(f"shared-state ok: port={*frozen}, hits={hits.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Matriks keputusan {#the-decision-matrix}
 

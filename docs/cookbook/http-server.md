@@ -22,6 +22,35 @@ backend; native guard cleanup remains incomplete. See
 
 :::
 
+## Quick Start {#quick-start}
+
+Test a pure HTTP handler function directly over `core.net.http.{Request, Response, StatusCode}`
+without binding a live TCP port:
+
+```verum
+mount core.net.http.{Method, Request, Response, StatusCode};
+
+fn health_handler(req: Request) -> Response {
+    let (_, url, _, _, _) = req.into_parts();
+    if url == "/health" {
+        Response.new(StatusCode.ok())
+    } else {
+        Response.new(StatusCode.not_found())
+    }
+}
+
+fn main() {
+    let ok_resp = health_handler(Request.new(Method.Get, "/health"));
+    assert_eq(ok_resp.status_code(), StatusCode.ok());
+    assert(ok_resp.status_code().is_success());
+
+    let miss_resp = health_handler(Request.new(Method.Get, "/missing"));
+    assert_eq(miss_resp.status_code(), StatusCode.not_found());
+    assert(miss_resp.status_code().is_client_error());
+    print(f"http-server ok: {ok_resp.status_code().code()} / {miss_resp.status_code().code()}");
+}
+```
+
 ## Minimum working example
 
 Weft's `Router` and `WeftApp` own the HTTP/1.1 connection loop, request

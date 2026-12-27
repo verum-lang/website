@@ -3,13 +3,36 @@ title: C ライブラリの呼び出し
 description: "extern \"C\" ブロック、境界契約、型マーシャリング。"
 locale: "ja"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/ja/docs/cookbook/ffi"
 ---
 
 # C ライブラリの呼び出し {#calling-into-a-c-library}
 
 Verum は C と直接やり取りできます。bindgen も自動生成ラッパーも不要で、境界契約を一度記述すればコンパイラがそれを強制します。
+
+## クイックスタート {#quick-start}
+
+`extern "C"` 境界をまたぐ準備ができた C-ABI 互換の `@repr(C)` レコード（`CPoint`）を定義し、Verum 内で直接動作を確認します：
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### 境界定義 {#the-boundary}
 

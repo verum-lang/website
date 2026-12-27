@@ -4,7 +4,7 @@ title: "Linter tarifleri"
 description: "Verum belgeleri: Linter tarifleri."
 locale: "tr"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "5d1d6eeb430899fd"
+canonicalSha256: "c1523b5c42326b27"
 slug: "/tr/docs/cookbook/linter-recipes"
 ---
 
@@ -15,6 +15,33 @@ kopyala-yapıştır kullanıma hazır parçacıklar. `[lint]` şeması için bkz
 **[Başvuru → Lint yapılandırması](/tr/docs/reference/lint-configuration)**;
 tekil kural anlambilimi için bkz.
 **[Başvuru → Lint kuralları](/tr/docs/reference/lint-rules)**.
+
+## Hızlı Başlangıç {#quick-start}
+
+`verum lint` çalıştırmadan önce açık arıtmalar (refinements), kapsayıcı dallar
+ve sıfır kullanılmayan bağlama kullanan lint açısından temiz bir Verum modülüyle başlayın:
+
+```verum
+type LintScore is Int { 0 <= self && self <= 100 };
+
+fn grade(score: LintScore) -> Text {
+    if score >= 90 {
+        "pass"
+    } else if score >= 70 {
+        "warn"
+    } else {
+        "fail"
+    }
+}
+
+fn main() {
+    let clean: LintScore = 98;
+    let borderline: LintScore = 75;
+    assert_eq(grade(clean), "pass");
+    assert_eq(grade(borderline), "warn");
+    print(f"linter ok: {grade(clean)}");
+}
+```
 
 ## Yerel «şu an ne bozuk?» denetimi {#local-what-s-broken-right-now}
 

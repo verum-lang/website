@@ -10,6 +10,38 @@ Short, copy-paste-ready snippets for the testing patterns that come
 up most often. For the longer exposition see **[Guides → Testing
 best practices](/docs/guides/testing-best-practices)**.
 
+## Quick Start {#quick-start}
+
+Verify an encode/decode round-trip invariant using Verum's built-in `assert`,
+`assert_eq`, and `assert_ne` functions (no `!` macro suffix):
+
+```verum
+fn encode_pair(a: Int, b: Int) -> Text {
+    f"{a}:{b}"
+}
+
+fn decode_pair(s: &Text) -> Maybe<(Int, Int)> {
+    let parts = s.split(":");
+    if parts.len() != 2 {
+        return Maybe.None;
+    }
+    let a = parts[0].parse_int().ok()?;
+    let b = parts[1].parse_int().ok()?;
+    Maybe.Some((a, b))
+}
+
+fn main() {
+    let encoded = encode_pair(7, 42);
+    assert_eq(encoded, "7:42");
+    assert_ne(encoded, "42:7");
+    let decoded = decode_pair(&encoded).unwrap();
+    assert_eq(decoded.0, 7);
+    assert_eq(decoded.1, 42);
+    assert(decode_pair(&"invalid").is_none());
+    print(f"testing ok: {encoded}");
+}
+```
+
 ## Attributes and assertions cheat sheet {#testing-cheat-sheet}
 
 | Construct | Purpose |

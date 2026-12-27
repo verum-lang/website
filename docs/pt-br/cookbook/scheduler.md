@@ -3,7 +3,7 @@ title: "Agendando tarefas com intervalos e cron"
 description: "Temporizadores periódicos (TimerInterval, Interval, AsyncInterval), agendamentos cron, jitter e heaps de prazos."
 locale: "pt-br"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "58754de4db4095da"
+canonicalSha256: "644b5b45cfca39fd"
 slug: "/pt-br/docs/cookbook/scheduler"
 ---
 
@@ -19,6 +19,25 @@ agendamentos no estilo calendário — baseia-se em três primitivas de temporiz
 | `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int` (bloqueante) | Threads dedicadas ou laços bloqueantes que inspecionam períodos perdidos. |
 | `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>` (`interval(period)`) | Pipelines de fluxo (combinadores `StreamExt`). |
 | `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | Agendamentos recorrentes baseados no relógio de parede. |
+
+## Início rápido {#quick-start}
+
+Analise uma expressão cron POSIX de 5 campos com `CronExpr.parse` e calcule
+timestamps agendados consecutivos com `next_after_unix`:
+
+```verum
+mount core.time.cron.{CronExpr};
+
+fn main() {
+    let expr = CronExpr.parse(&"*/5 * * * *").unwrap();
+    let t0 = 1700000000;
+    let next1 = expr.next_after_unix(t0).unwrap();
+    let next2 = expr.next_after_unix(next1).unwrap();
+    assert(next1 > t0);
+    assert_eq(next2 - next1, 300);
+    print(f"scheduler ok: next1={next1}, delta={next2 - next1}s");
+}
+```
 
 ### Laço assíncrono básico de ticks {#basic-async-tick-loop}
 

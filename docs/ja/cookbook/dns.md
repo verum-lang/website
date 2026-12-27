@@ -3,13 +3,34 @@ title: DNS ルックアップ
 description: 非同期ルックアップやカスタムリゾルバを使って、ホスト名（A、AAAA、MX、TXT、SRV、CNAME、PTR）を名前解決します。
 locale: "ja"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/ja/docs/cookbook/dns"
 ---
 
 # DNS ルックアップ {#dns-lookup}
 
 Verum には、プロトコル実装に libc の `getaddrinfo` を必要としないピュア Verum の DNS クライアント（UDP 上の RFC 1035 + TCP フォールバック）が同梱されています。ホストインタプリタのソケット経路は libc を使用する場合がありますが、生成される AOT トランスポートは[厳格なターゲット境界](/ja/docs/architecture/no-libc-architecture)に従う必要があります。非同期のフリー関数は非同期ランタイムに参加し、タイムアウトや構造化並行性（structured concurrency）に従います。
+
+## クイックスタート {#quick-start}
+
+外部ネットワークに依存せず、オフラインでカスタムのピュア Verum 製 `Resolver` を構成し、型付き `DnsRecord` 値を検査します：
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## 正引き解決 {#forward-resolution}
 

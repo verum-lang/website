@@ -3,7 +3,7 @@ title: "Vị từ thân thiện với phản ánh"
 description: "Viết các hàm thuần túy mà bộ giải có thể khai triển, và cách xử lý khi một vị từ nằm ngoài phân mảnh được hỗ trợ."
 locale: "vi"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/vi/docs/cookbook/logic-functions"
 ---
 
@@ -19,6 +19,29 @@ Cơ chế, phân mảnh chính xác được dịch và mã SMT-LIB phát ra
 được trình bày trong
 **[Kiểm chứng → Phản ánh tinh chỉnh](/vi/docs/verification/refinement-reflection)**.
 Trang này nói về cách viết mã để hàm của bạn nằm đúng về phía được hỗ trợ.
+
+## Bắt đầu nhanh {#quick-start}
+
+Định nghĩa các vị từ thuần túy, không phụ thuộc ngữ cảnh đạt chuẩn cho phản ánh tinh chỉnh SMT
+và đánh giá trực tiếp chúng tại thời điểm chạy:
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## Dạng hàm đạt chuẩn {#the-shape-that-qualifies}
 

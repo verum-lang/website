@@ -3,7 +3,7 @@ title: HTTP 伺服器
 description: 使用 Weft 路由、上下文依賴注入、JSON 提取、優雅關機、背壓、中介軟體與 TLS 建構型別化 HTTP 伺服器。
 locale: "zh-tw"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "add40e6bd8ba2114"
+canonicalSha256: "ddc87f8dd81d3ebf"
 slug: "/zh-tw/docs/cookbook/http-server"
 ---
 
@@ -16,6 +16,34 @@ slug: "/zh-tw/docs/cookbook/http-server"
 共用的原子排空旗標（atomic drain flag）已經過直譯器與原生接收端檢查的測試涵蓋。這並不代表已驗證整個伺服器的生命週期。請求處理、逾時、取消與資源清理仍需透過所選定的後端進行檢查；原生保護機制（native guard）的清理目前仍未完成。請參閱 [Listener](/zh-tw/docs/stdlib/net/weft/listener) 與[非同步後端涵蓋範圍](/zh-tw/docs/stdlib/async)。
 
 :::
+
+## 快速入門 {#quick-start}
+
+無需繫結實際的 TCP 連接埠，直接透過 `core.net.http.{Request, Response, StatusCode}` 測試純 HTTP 處理函式：
+
+```verum
+mount core.net.http.{Method, Request, Response, StatusCode};
+
+fn health_handler(req: Request) -> Response {
+    let (_, url, _, _, _) = req.into_parts();
+    if url == "/health" {
+        Response.new(StatusCode.ok())
+    } else {
+        Response.new(StatusCode.not_found())
+    }
+}
+
+fn main() {
+    let ok_resp = health_handler(Request.new(Method.Get, "/health"));
+    assert_eq(ok_resp.status_code(), StatusCode.ok());
+    assert(ok_resp.status_code().is_success());
+
+    let miss_resp = health_handler(Request.new(Method.Get, "/missing"));
+    assert_eq(miss_resp.status_code(), StatusCode.not_found());
+    assert(miss_resp.status_code().is_client_error());
+    print(f"http-server ok: {ok_resp.status_code().code()} / {miss_resp.status_code().code()}");
+}
+```
 
 ## 最小可運作範例 {#minimum-working-example}
 

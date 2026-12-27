@@ -3,7 +3,7 @@ title: Bir C kütüphanesine çağrı yapma
 description: 'extern "C" blokları, sınır sözleşmeleri, tür dönüştürme (marshalling).'
 locale: "tr"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/tr/docs/cookbook/ffi"
 ---
 
@@ -11,6 +11,30 @@ slug: "/tr/docs/cookbook/ffi"
 
 Verum, C ile doğrudan konuşur. Bindgen yok, otomatik üretilen sarmalayıcılar yok —
 sınır sözleşmesini bir kez yazarsınız, derleyici onu uygular.
+
+## Hızlı Başlangıç {#quick-start}
+
+Bir `extern "C"` sınırını geçmeye hazır, C-ABI uyumlu bir `@repr(C)` kaydı (`CPoint`)
+tanımlayın ve doğrudan Verum içinde çalıştırın:
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### Sınır {#the-boundary}
 

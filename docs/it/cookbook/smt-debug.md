@@ -3,7 +3,7 @@ title: Debug di un fallimento SMT
 description: "Quando il risolutore non riesce a dimostrare l'obbligo di prova — una guida diagnostica."
 locale: "it"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/it/docs/cookbook/smt-debug"
 ---
 
@@ -12,6 +12,27 @@ slug: "/it/docs/cookbook/smt-debug"
 Hai aggiunto `@verify(formal)` a una funzione, il compilatore segnala che il
 risolutore non riesce a dimostrare la postcondizione e non sai perché. Questa
 pagina è la tua guida operativa.
+
+## Avvio rapido {#quick-start}
+
+Confronta un controesempio di fallimento con una postcondizione `@verify(formal)`
+corretta (`result >= 0`) che viene dimostrata in modo pulito da SMT:
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### I quattro stati {#the-four-states}
 

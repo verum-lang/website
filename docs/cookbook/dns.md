@@ -12,6 +12,28 @@ transport must obey the [strict target boundary](/docs/architecture/no-libc-arch
 The async free functions participate in the async runtime and respect
 timeouts and structured concurrency.
 
+## Quick Start {#quick-start}
+
+Configure a custom pure-Verum `Resolver` and inspect a typed `DnsRecord` value
+offline without external network dependencies:
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
+
 ## Forward resolution
 
 ```verum

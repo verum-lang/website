@@ -3,13 +3,36 @@ title: "使用 calc 撰寫小型證明"
 description: "如同代數演算般易讀的等式證明——一步一步推導。"
 locale: "zh-tw"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/zh-tw/docs/cookbook/calc-proofs"
 ---
 
 # `calc` 證明 {#calc-proofs}
 
 `calc` 區塊透過展示一連串步驟來證明等式或序關係（ordering relation），每個步驟皆由一個策略（tactic）或引理（lemma）提供依據。讀起來就像代數作業一樣直觀。
+
+## 快速入門 {#quick-start}
+
+在 `calc` 定理區塊中逐步證明二項式展開，並在 `fn main()` 中以具體整數驗證該恆等式：
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### 最簡單的推導鏈 {#the-simplest-chain}
 

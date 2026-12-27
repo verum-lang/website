@@ -3,13 +3,36 @@ title: "為現有函式加上 @verify(formal)"
 description: "逐步將一般函式提升至更高的驗證層級。"
 locale: "zh-tw"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "a14f65a1ebc55fd3"
+canonicalSha256: "1c9664a2e31ac869"
 slug: "/zh-tw/docs/cookbook/adding-verification"
 ---
 
 # 加上 `@verify(formal)` {#adding-verify-formal}
 
 現有程式碼預設已經享有 `@verify(static)` —— 包含資料流分析、CBGR（基於權能與世代的參考）以及基本的精化型別檢查。以下說明如何將單一函式進一步提升至 SMT 形式驗證層級。
+
+## 快速入門 {#quick-start}
+
+透過參數精化（`hi: Int { self >= lo }`）與後置條件子句（`where ensures ...`），將輔助函式 `clamp` 提升至 `@verify(formal)` 驗證層級：
+
+```verum
+@verify(formal)
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+
+fn main() {
+    assert_eq(clamp(0, 100, -5), 0);
+    assert_eq(clamp(0, 100, 42), 42);
+    assert_eq(clamp(0, 100, 250), 100);
+    print(f"verify ok: {clamp(0, 100, 42)}");
+}
+```
 
 ## 驗證層級與迴圈子句 {#verification-levels-summary}
 

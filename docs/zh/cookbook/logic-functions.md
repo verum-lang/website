@@ -3,7 +3,7 @@ title: "反射友好的谓词"
 description: "编写求解器可展开的纯函数，以及当谓词超出可反射片段时的处理方法。"
 locale: "zh"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/zh/docs/cookbook/logic-functions"
 ---
 
@@ -14,6 +14,28 @@ slug: "/zh/docs/cookbook/logic-functions"
 该机制、精确的转换片段以及生成的 SMT-LIB 代码均记录在
 **[验证 → 精化反射](/zh/docs/verification/refinement-reflection)** 中。
 本页侧重于如何编写能够落在可反射范围内的代码。
+
+## 快速开始 {#quick-start}
+
+定义符合 SMT 精化反射条件的纯函数、无上下文谓词，并在运行时直接求值：
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## 符合资格的形式 {#the-shape-that-qualifies}
 

@@ -3,7 +3,7 @@ title: "Arrays com segurança de forma e tipos dependentes"
 description: "Vetores e matrizes de dimensão fixa com verificação de forma em tempo de compilação junto a DynTensor<T> com forma em tempo de execução."
 locale: "pt-br"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "f16b87c036adcb38"
+canonicalSha256: "bf8f1f3229e05fc3"
 slug: "/pt-br/docs/cookbook/shape-safe"
 ---
 
@@ -19,6 +19,53 @@ Na biblioteca padrão, dimensões em tempo de compilação vivem em arrays de ta
 `core.math.linalg`. Tensores N-dimensionais em `core.math.tensor`
 (`DynTensor<T>`, com os aliases `Tensor<T>` e `RuntimeShapedTensor<T>`) carregam
 sua forma em tempo de execução.
+
+## Início rápido {#quick-start}
+
+Construa valores `StaticMatrix<Float, 2, 3>` e `StaticMatrix<Float, 3, 2>` com
+dimensões em tempo de compilação via `from_rows`, multiplique-os em uma
+`StaticMatrix<Float, 2, 2>` e desempacote as linhas com `into_rows()`:
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+fn matmul_2x3_3x2(
+    a: StaticMatrix<Float, 2, 3>,
+    b: StaticMatrix<Float, 3, 2>,
+) -> StaticMatrix<Float, 2, 2> {
+    let ar = a.into_rows();
+    let br = b.into_rows();
+    let mut out = [[0.0; 2]; 2];
+    for i in 0..2 {
+        for j in 0..2 {
+            let mut sum = 0.0;
+            for k in 0..3 {
+                sum += ar[i][k] * br[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+
+fn main() {
+    let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+        [1.0, 2.0, 3.0],
+        [4.0, 5.0, 6.0],
+    ]);
+    let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+        [7.0, 8.0],
+        [9.0, 10.0],
+        [11.0, 12.0],
+    ]);
+    let c = matmul_2x3_3x2(a, b).into_rows();
+    assert_eq(c[0][0], 58.0);
+    assert_eq(c[0][1], 64.0);
+    assert_eq(c[1][0], 139.0);
+    assert_eq(c[1][1], 154.0);
+    print(f"shape-safe ok: c00={c[0][0]}, c11={c[1][1]}");
+}
+```
 
 ### Tipo de matriz estática {#static-matrix-type}
 

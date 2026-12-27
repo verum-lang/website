@@ -3,7 +3,7 @@ title: "Server HTTP/3"
 description: "Mengikat titik akhir UDP, menyusun router dan middleware Weft, mengalirkan respons secara streaming, mengelola server push, dan mengekspor metrik melalui HTTP/3."
 locale: "id"
 canonicalId: "cookbook/h3-server"
-canonicalSha256: "51b89fc4aa2d14a7"
+canonicalSha256: "ff6038617e2bbde5"
 slug: "/id/docs/cookbook/h3-server"
 ---
 
@@ -16,6 +16,30 @@ Verum menyediakan lapisan server HTTP/3 pada tiga tingkat abstraksi:
 - **`core.net.http3.server.Http3Server`** — API handle permintaan (`Http3RequestHandle`) untuk pengaliran inkremental header, bingkai DATA, dan trailer di atas `QuicListener`.
 
 Konstanta bingkai kawat (*wire frame*) dan pengidentifikasi `SETTINGS` berada di `core.net.h3.frame`, sedangkan `core.net.http3.error.Http3ErrorCode` adalah ekspor ulang langsung dari `core.net.h3.error.H3ErrorCode`.
+
+## Mulai cepat {#quick-start}
+
+Konstruksikan petunjuk prioritas `H3Priority` RFC 9218 dan `H3Response`,
+serialisasikan bidang headernya, lalu lakukan round-trip dengan
+`parse_response_from_fields`:
+
+```verum
+mount core.net.h3.priority.{H3Priority};
+mount core.net.h3.request.{H3Response, parse_response_from_fields};
+
+fn main() {
+    let prio = H3Priority.new(3_u8, true);
+    assert_eq(prio.urgency(), 3_u8);
+    assert(prio.is_incremental());
+
+    let resp = H3Response.status(200_u16)
+        .with_header("content-type", "application/json");
+    let fields = resp.to_field_list();
+    let parsed = parse_response_from_fields(&fields, List.new()).unwrap();
+    assert_eq(parsed.status, 200_u16);
+    print(f"h3-server ok: status={parsed.status}, urgency={prio.urgency()}");
+}
+```
 
 ## Memilih server HTTP/3 {#choosing-an-http3-server}
 

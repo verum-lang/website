@@ -3,7 +3,7 @@ title: Klien HTTP/3
 description: "Kirim permintaan HTTP/3 melalui QUIC dengan core.net.http3.Http3Client serta konfigurasikan pengaturan, pembingkaian, dan permintaan HTTP/3 tingkat rendah dengan core.net.h3."
 locale: "id"
 canonicalId: "cookbook/h3-client"
-canonicalSha256: "cde6222a74d44e29"
+canonicalSha256: "41be3db62a011dfb"
 slug: "/id/docs/cookbook/h3-client"
 ---
 
@@ -17,6 +17,32 @@ Verum menyediakan perkakas klien HTTP/3 pada dua lapisan:
 `core.net.http3.error.Http3ErrorCode` adalah ekspor ulang langsung dari
 `core.net.h3.error.H3ErrorCode`, sedangkan konstanta kawat bingkai /
 `SETTINGS` berada di `core.net.h3.frame`.
+
+## Mulai cepat {#quick-start}
+
+Konfigurasikan `H3Settings` RFC 9114, bangun `H3Request`, enkode ke dalam bidang
+header QPACK, lalu urai kembali dengan `parse_request_from_fields`:
+
+```verum
+mount core.net.h3.request.{H3Request, parse_request_from_fields};
+mount core.net.h3.settings.{H3Settings};
+
+fn main() {
+    let settings = H3Settings.defaults()
+        .with_field_section_limit(16384_u64)
+        .unwrap();
+    assert_eq(settings.field_section_limit(), Maybe.Some(16384_u64));
+
+    let req = H3Request.get("api.verum-lang.org", "/v1/health")
+        .with_header("accept", "application/json");
+    let fields = req.to_field_list();
+    let parsed = parse_request_from_fields(&fields, List.new()).unwrap();
+    let (_, _, authority, path, _, _) = parsed.into_parts();
+    assert_eq(authority, "api.verum-lang.org");
+    assert_eq(path, "/v1/health");
+    print(f"h3-client ok: {authority}{path}");
+}
+```
 
 ## Permintaan HTTP/3 ujung-ke-ujung dengan `Http3Client` {#end-to-end-http-3-requests-with-http3client}
 

@@ -3,7 +3,7 @@ title: Shell 指令碼撰寫
 description: "具備型別安全跳脫、結構化並行、具型別命令 DSL 與驗證機制的生產級 Shell 指令碼。"
 locale: "zh-tw"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/zh-tw/docs/cookbook/shell-scripting"
 ---
 
@@ -19,6 +19,25 @@ mount core.shell.*;
 
 完整 API 參考請參閱
 [stdlib → shell](../stdlib/shell.md)。
+
+## 快速入門 {#quick-start}
+
+使用 `Escaper.posix` 安全地針對 POSIX Shell 跳脫不受信任的引數，並透過 `validate_sh` 驗證命令語法：
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## 選擇 Shell 執行 API {#choosing-a-shell-api}
 

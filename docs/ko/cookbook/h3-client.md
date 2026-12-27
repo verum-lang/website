@@ -3,7 +3,7 @@ title: HTTP/3 클라이언트
 description: "core.net.http3.Http3Client로 QUIC 기반 HTTP/3 요청을 전송하고, core.net.h3로 저수준 HTTP/3 설정, 프레이밍 및 요청을 구성합니다."
 locale: "ko"
 canonicalId: "cookbook/h3-client"
-canonicalSha256: "cde6222a74d44e29"
+canonicalSha256: "41be3db62a011dfb"
 slug: "/ko/docs/cookbook/h3-client"
 ---
 
@@ -16,6 +16,31 @@ Verum은 두 계층에서 HTTP/3 클라이언트 도구를 제공합니다:
 
 `core.net.http3.error.Http3ErrorCode`는 `core.net.h3.error.H3ErrorCode`의 직접
 재내보내기이며, 프레임 및 `SETTINGS` 와이어 상수는 `core.net.h3.frame`에 있습니다.
+
+## 빠른 시작 {#quick-start}
+
+RFC 9114 `H3Settings`를 구성하고, `H3Request`를 생성하여 QPACK 헤더 필드로 인코딩한 뒤, `parse_request_from_fields`로 다시 파싱합니다:
+
+```verum
+mount core.net.h3.request.{H3Request, parse_request_from_fields};
+mount core.net.h3.settings.{H3Settings};
+
+fn main() {
+    let settings = H3Settings.defaults()
+        .with_field_section_limit(16384_u64)
+        .unwrap();
+    assert_eq(settings.field_section_limit(), Maybe.Some(16384_u64));
+
+    let req = H3Request.get("api.verum-lang.org", "/v1/health")
+        .with_header("accept", "application/json");
+    let fields = req.to_field_list();
+    let parsed = parse_request_from_fields(&fields, List.new()).unwrap();
+    let (_, _, authority, path, _, _) = parsed.into_parts();
+    assert_eq(authority, "api.verum-lang.org");
+    assert_eq(path, "/v1/health");
+    print(f"h3-client ok: {authority}{path}");
+}
+```
 
 ## `Http3Client`를 사용한 종단 간 HTTP/3 요청 {#end-to-end-http-3-requests-with-http3client}
 

@@ -3,7 +3,7 @@ title: "Kênh truyền (MPSC, broadcast, one-shot)"
 description: "Truyền thông điệp giữa các tác vụ — có giới hạn, không giới hạn, phát sóng, dùng một lần và các mẫu đi kèm."
 locale: "vi"
 canonicalId: "cookbook/channels"
-canonicalSha256: "c9ed9aeca800e303"
+canonicalSha256: "bea84069617bdc03"
 slug: "/vi/docs/cookbook/channels"
 ---
 
@@ -23,6 +23,27 @@ bốn loại chính:
 đầu tiên — cùng một cặp hàm dưới tên gọi quen thuộc với lập trình viên đến từ ngôn ngữ khác.
 Mỗi hàm đều nhận dung lượng theo vị trí tham số: đối số lời gọi trong Verum luôn là
 một biểu thức, không bao giờ viết dạng `name: value`.
+
+## Bắt đầu nhanh {#quick-start}
+
+Tạo một kênh MPSC có giới hạn bằng `bounded<Int>(2)`, đẩy các phần tử vào cho đến khi áp lực ngược
+được kích hoạt qua `try_send`, rồi rút hết chúng theo thứ tự FIFO với `try_recv`:
+
+```verum
+mount core.async.channel.{bounded};
+
+fn main() {
+    let (tx, mut rx) = bounded<Int>(2);
+    assert(tx.try_send(10).is_ok());
+    assert(tx.try_send(20).is_ok());
+    assert(tx.try_send(30).is_err());
+
+    assert_eq(rx.try_recv().unwrap(), 10);
+    assert_eq(rx.try_recv().unwrap(), 20);
+    assert(rx.try_recv().is_err());
+    print("channels ok");
+}
+```
 
 ## MPSC — công cụ chủ lực {#mpsc-the-workhorse}
 

@@ -3,7 +3,7 @@ title: "OWL 2 推理 — 分類、一致性、包含關係"
 description: "在 Verum 中建構一個小型 Pizza 風格本體論。對階層進行分類、檢查一致性、查詢包含關係 — 全數源自可信核心會重新驗證的同一份原始碼。"
 locale: "zh-tw"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "0bf8765792148160"
+canonicalSha256: "e7390145d212c4f0"
 slug: "/zh-tw/docs/cookbook/owl2-reasoning"
 ---
 
@@ -12,6 +12,38 @@ slug: "/zh-tw/docs/cookbook/owl2-reasoning"
 本實戰範例將以一個具體的小型本體論展示完整的 OWL 2 堆疊 — 它是 Protégé / Pellet / HermiT 使用者從訓練教材中熟知的 Manchester Pizza Ontology 在 Verum 中的對應版本。整個本體論可放進單一檔案中，透過 `verum audit --owl2-classify` 執行後可產出類別階層，並由 `@verify(formal)` 用於下游推理。
 
 關於底層框架請參閱 **[驗證 → OWL 2 整合](/zh-tw/docs/verification/owl2)**；關於完整的屬性家族請參閱 **[stdlib → 理論互通](/zh-tw/docs/stdlib/theory-interop)**。
+
+## 快速入門 {#quick-start}
+
+宣告帶有 OWL 2 註記的領域類別（`@owl2_class`、`@owl2_subclass_of`），並在 `fn main()` 中針對具體執行個體執行領域述詞：
+
+```verum
+@owl2_class
+type FoodItem is { name: Text };
+
+@owl2_class
+@owl2_subclass_of(FoodItem)
+type PizzaItem is { base: Text, toppings: List<Text> };
+
+@owl2_class
+type ToppingItem is { name: Text };
+
+fn has_topping(p: &PizzaItem, t: &ToppingItem) -> Bool {
+    p.toppings.contains(&t.name)
+}
+
+fn main() {
+    let margherita = PizzaItem {
+        base: "thin",
+        toppings: List.from(["tomato", "mozzarella", "basil"]),
+    };
+    let basil = ToppingItem { name: "basil" };
+    let anchovy = ToppingItem { name: "anchovy" };
+    assert(has_topping(&margherita, &basil));
+    assert(!has_topping(&margherita, &anchovy));
+    print(f"owl2 ok: base={margherita.base}");
+}
+```
 
 ## OWL 2 屬性摘要 {#owl2-attribute-summary}
 

@@ -3,7 +3,7 @@ title: "Chia sẻ trạng thái giữa các tác vụ"
 description: "Mutex, RwLock, actor, channel — chọn đúng công cụ."
 locale: "vi"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "4c02897b59d2567e"
+canonicalSha256: "c8491e457eaa496e"
 slug: "/vi/docs/cookbook/shared-state"
 ---
 
@@ -23,6 +23,29 @@ AOT gốc: một khóa có thể được giải phóng quá sớm hoặc vẫn 
 thoát phạm vi. Hãy xem các ví dụ dùng mutex như hướng dẫn API cho đến khi
 hành vi vòng đời đầy đủ của chúng được kiểm chứng. Xem [hạn chế đồng bộ hóa](/vi/docs/stdlib/sync).
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Chia sẻ cấu hình chỉ đọc với `Shared<T>` và bộ đếm có thể thay đổi không khóa
+giữa các bản sao với `Shared<AtomicInt>`:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
+fn main() {
+    let frozen: Shared<Int> = Shared.new(8080);
+    let frozen_copy = frozen.clone();
+    assert_eq(*frozen_copy, 8080);
+
+    let hits = Shared.new(AtomicInt.new(0));
+    let worker = hits.clone();
+    hits.fetch_add(1, MemoryOrdering.SeqCst);
+    worker.fetch_add(4, MemoryOrdering.SeqCst);
+    assert_eq(hits.load(MemoryOrdering.SeqCst), 5);
+    assert_eq(worker.load(MemoryOrdering.SeqCst), 5);
+    print(f"shared-state ok: port={*frozen}, hits={hits.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Ma trận quyết định {#the-decision-matrix}
 

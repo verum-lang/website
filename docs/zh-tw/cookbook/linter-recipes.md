@@ -4,13 +4,39 @@ title: "Linter 實戰範例"
 description: "Verum 文件：Linter 實戰範例。"
 locale: "zh-tw"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "5d1d6eeb430899fd"
+canonicalSha256: "c1523b5c42326b27"
 slug: "/zh-tw/docs/cookbook/linter-recipes"
 ---
 
 # Linter 實戰範例 {#linter-recipes}
 
 可直接複製貼上使用的片段，協助你將 `verum lint` 順暢整合進日常開發工作流。關於 `[lint]` 結構定義請參閱 **[參考手冊 → Lint 設定](/zh-tw/docs/reference/lint-configuration)**；關於個別規則語意請參閱 **[參考手冊 → Lint 規則](/zh-tw/docs/reference/lint-rules)**。
+
+## 快速入門 {#quick-start}
+
+在執行 `verum lint` 之前，先從一個符合 lint 規範的 Verum 模組開始——具備明確的細化型別（refinement）、窮盡分支，且不含任何未使用的繫結：
+
+```verum
+type LintScore is Int { 0 <= self && self <= 100 };
+
+fn grade(score: LintScore) -> Text {
+    if score >= 90 {
+        "pass"
+    } else if score >= 70 {
+        "warn"
+    } else {
+        "fail"
+    }
+}
+
+fn main() {
+    let clean: LintScore = 98;
+    let borderline: LintScore = 75;
+    assert_eq(grade(clean), "pass");
+    assert_eq(grade(borderline), "warn");
+    print(f"linter ok: {grade(clean)}");
+}
+```
 
 ## 本機「目前哪裡有問題」 {#local-what-s-broken-right-now}
 

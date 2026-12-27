@@ -3,7 +3,7 @@ title: Shell 脚本编程
 description: 具备类型安全转义、结构化并发、类型化命令 DSL 与形式化验证的生产级 Shell 脚本。
 locale: "zh"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "d9c8c9af565e2df6"
+canonicalSha256: "c7bcb31bab22e9c7"
 slug: "/zh/docs/cookbook/shell-scripting"
 ---
 
@@ -18,6 +18,25 @@ mount core.shell.*;
 该语句会将执行器（`run`、`sh`、`Executor`）、结构化并发辅助函数（`background`、`parallel`、`parallel_bounded`、`fail_fast`、`fanout`）、流式读取（`stream_lines`）、类型化命令 DSL（`git`、`docker`、`kubectl`）、内置命令（`cp`、`which`、`mkdir_p`）、交互式提示（`input`、`confirm`、`password`）、进度指示器（`Progress`、`Spinner`）以及基于精化类型的配置辅助工具引入作用域。
 
 完整 API 参考请见 [stdlib → shell](../stdlib/shell.md)。
+
+## 快速开始 {#quick-start}
+
+使用 `Escaper.posix` 为 POSIX Shell 安全转义不受信任的参数，并使用 `validate_sh` 校验命令语法：
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
 
 ## 选择 Shell 执行 API {#choosing-a-shell-api}
 

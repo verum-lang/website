@@ -3,7 +3,7 @@ title: I/O Berkas
 description: Baca, tulis, alirkan (stream), periksa metadata, dan telusuri berkas — secara sinkron dan asinkron.
 locale: "id"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/id/docs/cookbook/file-io"
 ---
 
@@ -15,6 +15,30 @@ Verum membagi operasi berkas ke dalam dua modul pendamping di bawah `core.io`:
 - `core.io.fs` (`read`, `read_to_string`, `write`, `write_str`, `copy`, `rename`, `remove_file`, `remove_dir`, `remove_dir_all`, `read_dir`, `walk_dir`, `metadata`, `symlink`, `symlink_metadata`, `read_link`, `set_permissions`) menerima jalur sebagai `&Path`.
 
 Lihat [`stdlib/io`](/id/docs/stdlib/io) untuk referensi API lengkap.
+
+## Mulai cepat {#quick-start}
+
+Tulis teks UTF-8 dengan `core.io.file.write`, baca kembali dengan `read_to_string`,
+verifikasi isinya, dan hapus berkas sementara melalui `core.io.fs.remove_file`:
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## Membaca berkas baris demi baris {#read-a-file-line-by-line}
 

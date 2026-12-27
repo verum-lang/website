@@ -3,7 +3,7 @@ title: "使用間隔計時器與 cron 排程工作"
 description: "週期性計時器（TimerInterval、Interval、AsyncInterval）、cron 排程、抖動（jitter）與期限堆積（deadline heap）。"
 locale: "zh-tw"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "58754de4db4095da"
+canonicalSha256: "644b5b45cfca39fd"
 slug: "/zh-tw/docs/cookbook/scheduler"
 ---
 
@@ -17,6 +17,24 @@ slug: "/zh-tw/docs/cookbook/scheduler"
 | `Interval` | `core.async.interval` | `fn tick(&mut self) -> Int`（阻塞式） | 需要檢查錯過週期的專用執行緒或阻塞式迴圈。 |
 | `AsyncInterval` | `core.async.interval` | `Stream<Item = ()>`（`interval(period)`） | 串流管線（`StreamExt` 組合子）。 |
 | `CronExpr` | `core.time.cron` | `parse(&Text)` + `next_after_unix(Int)` | 依系統牆上時間週期性觸發的排程。 |
+
+## 快速入門 {#quick-start}
+
+使用 `CronExpr.parse` 剖析五欄位的 POSIX cron 表達式，並透過 `next_after_unix` 計算連續的排程時間戳記：
+
+```verum
+mount core.time.cron.{CronExpr};
+
+fn main() {
+    let expr = CronExpr.parse(&"*/5 * * * *").unwrap();
+    let t0 = 1700000000;
+    let next1 = expr.next_after_unix(t0).unwrap();
+    let next2 = expr.next_after_unix(next1).unwrap();
+    assert(next1 > t0);
+    assert_eq(next2 - next1, 300);
+    print(f"scheduler ok: next1={next1}, delta={next2 - next1}s");
+}
+```
 
 ### 基本非同步滴答迴圈 {#basic-async-tick-loop}
 

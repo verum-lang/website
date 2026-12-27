@@ -3,13 +3,37 @@ title: Memanggil pustaka C
 description: 'Blok extern "C", kontrak batas, marshalling tipe.'
 locale: "id"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/id/docs/cookbook/ffi"
 ---
 
 # Memanggil pustaka C {#calling-into-a-c-library}
 
 Verum berkomunikasi langsung dengan C. Tanpa bindgen, tanpa pembungkus yang dibuat secara otomatis — Anda menulis kontrak batas sekali, dan kompiler menegakkannya.
+
+## Mulai cepat {#quick-start}
+
+Definisikan rekaman `@repr(C)` yang kompatibel dengan C-ABI (`CPoint`) siap
+melintasi batas `extern "C"` dan jalankan langsung di Verum:
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### Batasnya {#the-boundary}
 

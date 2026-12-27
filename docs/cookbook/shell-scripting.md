@@ -24,6 +24,26 @@ refinement-typed config helpers into scope.
 For the full API reference see
 [stdlib → shell](../stdlib/shell.md).
 
+## Quick Start {#quick-start}
+
+Escape untrusted arguments safely for POSIX shells with `Escaper.posix` and
+validate command syntax with `validate_sh`:
+
+```verum
+mount core.shell.escape.{Escaper, validate_sh};
+
+fn main() {
+    assert(Escaper.posix_safe_unquoted(&"plain-arg"));
+    assert(!Escaper.posix_safe_unquoted(&"hello world"));
+
+    let escaped = Escaper.posix(&"'; rm -rf /");
+    assert(escaped.starts_with(&"'"));
+    assert(escaped.ends_with(&"'"));
+    assert(validate_sh(&"echo hello"));
+    print(f"shell ok: {escaped}");
+}
+```
+
 ## Choosing a shell-execution API {#choosing-a-shell-api}
 
 | Need | API | Auto-escaped? | Notes |

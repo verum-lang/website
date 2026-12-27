@@ -3,7 +3,7 @@ title: "Предикаты, пригодные для отражения"
 description: "Написание чистых функций, которые решатель может развернуть, и что делать, если предикат выходит за пределы фрагмента."
 locale: "ru"
 canonicalId: "cookbook/logic-functions"
-canonicalSha256: "d504124d95a2cae4"
+canonicalSha256: "c402ad6b2a1f970e"
 slug: "/ru/docs/cookbook/logic-functions"
 ---
 
@@ -18,6 +18,29 @@ slug: "/ru/docs/cookbook/logic-functions"
 Механизм, точный транслируемый фрагмент и порождаемый SMT-LIB описаны в разделе
 **[Верификация → Отражение уточнений](/ru/docs/verification/refinement-reflection)**.
 Эта страница посвящена тому, как писать код, попадающий на правильную сторону этого механизма.
+
+## Быстрый старт {#quick-start}
+
+Определите чистые предикаты без контекстов, подходящие для SMT-отражения
+уточнений, и вычислите их напрямую во время выполнения:
+
+```verum
+public pure fn is_positive(n: Int) -> Bool {
+    n > 0
+}
+
+public pure fn in_bounds(lo: Int, hi: Int, x: Int) -> Bool {
+    lo <= x && x <= hi
+}
+
+fn main() {
+    assert(is_positive(42));
+    assert(!is_positive(0));
+    assert(in_bounds(1, 65535, 443));
+    assert(!in_bounds(1, 65535, 70000));
+    print("logic-functions ok");
+}
+```
 
 ## Форма, которая подходит для отражения {#the-shape-that-qualifies}
 

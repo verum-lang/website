@@ -3,7 +3,7 @@ title: 形狀安全的相依型別陣列
 description: "具備編譯期形狀檢查的固定維度向量與矩陣，以及執行期動態形狀的 DynTensor<T>。"
 locale: "zh-tw"
 canonicalId: "cookbook/shape-safe"
-canonicalSha256: "f16b87c036adcb38"
+canonicalSha256: "bf8f1f3229e05fc3"
 slug: "/zh-tw/docs/cookbook/shape-safe"
 ---
 
@@ -12,6 +12,51 @@ slug: "/zh-tw/docs/cookbook/shape-safe"
 相依型別（Dependent types）與編譯期維度參數會將陣列與矩陣的形狀直接編碼在型別本身之中。不相容的維度 — 例如將一個 `2 × 3` 矩陣與另一個 `2 × 3` 矩陣相乘 — 會在編譯期就遭到拒絕，而不會留到執行期才失敗。
 
 在標準程式庫中，編譯期維度位於固定大小陣列（`[T; N]`）以及 `core.math.linalg` 中的 `StaticVector<T, N>` / `StaticMatrix<T, M, N>`。而 `core.math.tensor` 中的 N 維張量（`DynTensor<T>`，亦別名為 `Tensor<T>` 與 `RuntimeShapedTensor<T>`）則是在執行期攜帶其形狀資訊。
+
+## 快速入門 {#quick-start}
+
+透過 `from_rows` 建構具備編譯期維度的 `StaticMatrix<Float, 2, 3>` 與 `StaticMatrix<Float, 3, 2>` 值，將兩者相乘為 `StaticMatrix<Float, 2, 2>`，並使用 `into_rows()` 解開各列資料：
+
+```verum
+mount core.math.linalg.{StaticMatrix};
+
+fn matmul_2x3_3x2(
+    a: StaticMatrix<Float, 2, 3>,
+    b: StaticMatrix<Float, 3, 2>,
+) -> StaticMatrix<Float, 2, 2> {
+    let ar = a.into_rows();
+    let br = b.into_rows();
+    let mut out = [[0.0; 2]; 2];
+    for i in 0..2 {
+        for j in 0..2 {
+            let mut sum = 0.0;
+            for k in 0..3 {
+                sum += ar[i][k] * br[k][j];
+            }
+            out[i][j] = sum;
+        }
+    }
+    StaticMatrix.from_rows(out)
+}
+
+fn main() {
+    let a: StaticMatrix<Float, 2, 3> = StaticMatrix.from_rows([
+        [1.0, 2.0, 3.0],
+        [4.0, 5.0, 6.0],
+    ]);
+    let b: StaticMatrix<Float, 3, 2> = StaticMatrix.from_rows([
+        [7.0, 8.0],
+        [9.0, 10.0],
+        [11.0, 12.0],
+    ]);
+    let c = matmul_2x3_3x2(a, b).into_rows();
+    assert_eq(c[0][0], 58.0);
+    assert_eq(c[0][1], 64.0);
+    assert_eq(c[1][0], 139.0);
+    assert_eq(c[1][1], 154.0);
+    print(f"shape-safe ok: c00={c[0][0]}, c11={c[1][1]}");
+}
+```
 
 ### 靜態矩陣型別 {#static-matrix-type}
 

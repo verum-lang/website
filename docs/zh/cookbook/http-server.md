@@ -3,7 +3,7 @@ title: HTTP 服务端
 description: "使用 Weft 路由、上下文依赖注入、JSON 提取、优雅停机、背压、中间件与 TLS 构建类型化 HTTP 服务端。"
 locale: "zh"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "add40e6bd8ba2114"
+canonicalSha256: "ddc87f8dd81d3ebf"
 slug: "/zh/docs/cookbook/http-server"
 ---
 
@@ -16,6 +16,34 @@ slug: "/zh/docs/cookbook/http-server"
 共享的原子排空标志已由解释器和原生接收端检查覆盖，但这并不代表整个服务端生命周期都已完备。请求处理、超时、取消以及资源清理仍需通过所选后端进行检查；原生守卫清理也尚不完善。请参阅 [Listener](/zh/docs/stdlib/net/weft/listener) 与 [异步后端覆盖情况](/zh/docs/stdlib/async)。
 
 :::
+
+## 快速开始 {#quick-start}
+
+无需绑定实时 TCP 端口，直接基于 `core.net.http.{Request, Response, StatusCode}` 测试纯 HTTP 处理器函数：
+
+```verum
+mount core.net.http.{Method, Request, Response, StatusCode};
+
+fn health_handler(req: Request) -> Response {
+    let (_, url, _, _, _) = req.into_parts();
+    if url == "/health" {
+        Response.new(StatusCode.ok())
+    } else {
+        Response.new(StatusCode.not_found())
+    }
+}
+
+fn main() {
+    let ok_resp = health_handler(Request.new(Method.Get, "/health"));
+    assert_eq(ok_resp.status_code(), StatusCode.ok());
+    assert(ok_resp.status_code().is_success());
+
+    let miss_resp = health_handler(Request.new(Method.Get, "/missing"));
+    assert_eq(miss_resp.status_code(), StatusCode.not_found());
+    assert(miss_resp.status_code().is_client_error());
+    print(f"http-server ok: {ok_resp.status_code().code()} / {miss_resp.status_code().code()}");
+}
+```
 
 ## 最小可运行示例 {#minimum-working-example}
 

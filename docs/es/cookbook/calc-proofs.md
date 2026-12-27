@@ -3,7 +3,7 @@ title: "Cómo escribir una prueba breve con calc"
 description: Demostraciones ecuacionales que se leen como álgebra, paso a paso.
 locale: "es"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/es/docs/cookbook/calc-proofs"
 ---
 
@@ -12,6 +12,30 @@ slug: "/es/docs/cookbook/calc-proofs"
 Un bloque `calc` demuestra una igualdad o una relación de orden mostrando una
 cadena de pasos, cada uno justificado por una táctica o un lema. Se lee como
 ejercicios de álgebra.
+
+## Inicio rápido {#quick-start}
+
+Demuestra el desarrollo del binomio paso a paso en un bloque de teorema `calc` y comprueba
+la identidad sobre enteros concretos en `fn main()`:
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### La cadena más simple {#the-simplest-chain}
 

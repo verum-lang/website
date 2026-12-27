@@ -4,7 +4,7 @@ title: Linter 使用指南
 description: "Verum 文档：Linter 使用指南。"
 locale: "zh"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "5d1d6eeb430899fd"
+canonicalSha256: "c1523b5c42326b27"
 slug: "/zh/docs/cookbook/linter-recipes"
 ---
 
@@ -14,6 +14,32 @@ slug: "/zh/docs/cookbook/linter-recipes"
 **[参考 → Lint 配置](/zh/docs/reference/lint-configuration)**；
 有关各条规则的语义，请参阅
 **[参考 → Lint 规则](/zh/docs/reference/lint-rules)**。
+
+## 快速开始 {#quick-start}
+
+在运行 `verum lint` 之前，从一个包含显式精化类型、完备分支且零未使用绑定的 lint 无警告 Verum 模块起步：
+
+```verum
+type LintScore is Int { 0 <= self && self <= 100 };
+
+fn grade(score: LintScore) -> Text {
+    if score >= 90 {
+        "pass"
+    } else if score >= 70 {
+        "warn"
+    } else {
+        "fail"
+    }
+}
+
+fn main() {
+    let clean: LintScore = 98;
+    let borderline: LintScore = 75;
+    assert_eq(grade(clean), "pass");
+    assert_eq(grade(borderline), "warn");
+    print(f"linter ok: {grade(clean)}");
+}
+```
 
 ## 本地查看“当前有哪些问题” {#local-what-s-broken-right-now}
 

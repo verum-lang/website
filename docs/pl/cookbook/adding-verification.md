@@ -3,13 +3,37 @@ title: "Dodawanie @verify(formal) do istniejącej funkcji"
 description: "Przeprowadź zwykłą funkcję przez kolejne szczeble drabiny weryfikacji."
 locale: "pl"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "a14f65a1ebc55fd3"
+canonicalSha256: "1c9664a2e31ac869"
 slug: "/pl/docs/cookbook/adding-verification"
 ---
 
 # Dodawanie `@verify(formal)` {#adding-verify-formal}
 
 Istniejący kod już na starcie otrzymuje `@verify(static)` — analizę przepływu danych, CBGR oraz podstawowe typy uściślające. Oto jak przenieść pojedynczą funkcję na poziom SMT.
+
+## Szybki start {#quick-start}
+
+Przenieś funkcję pomocniczą `clamp` na poziom `@verify(formal)`, dodając uściślenie
+parametru (`hi: Int { self >= lo }`) oraz klauzule warunku końcowego (`where ensures ...`):
+
+```verum
+@verify(formal)
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+
+fn main() {
+    assert_eq(clamp(0, 100, -5), 0);
+    assert_eq(clamp(0, 100, 42), 42);
+    assert_eq(clamp(0, 100, 250), 100);
+    print(f"verify ok: {clamp(0, 100, 42)}");
+}
+```
 
 ## Poziomy weryfikacji i klauzule pętli {#verification-levels-summary}
 

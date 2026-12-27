@@ -3,7 +3,7 @@ title: "@verify(formal) zu einer bestehenden Funktion hinzufügen"
 description: Eine einfache Funktion schrittweise auf der Verifikationsleiter nach oben führen.
 locale: "de"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "a14f65a1ebc55fd3"
+canonicalSha256: "1c9664a2e31ac869"
 slug: "/de/docs/cookbook/adding-verification"
 ---
 
@@ -11,6 +11,30 @@ slug: "/de/docs/cookbook/adding-verification"
 
 Bestehender Code erhält bereits `@verify(static)` — Datenflussanalyse + CBGR (Capability-basierte Generationenreferenzen) +
 grundlegende Verfeinerungen. So stufen Sie eine einzelne Funktion bis zur SMT-Verifikation hoch.
+
+## Schnellstart {#quick-start}
+
+Stufen Sie eine Hilfsfunktion `clamp` mit einer Parameter-Verfeinerung
+(`hi: Int { self >= lo }`) und Nachbedingungsklauseln (`where ensures ...`) auf `@verify(formal)` hoch:
+
+```verum
+@verify(formal)
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+
+fn main() {
+    assert_eq(clamp(0, 100, -5), 0);
+    assert_eq(clamp(0, 100, 42), 42);
+    assert_eq(clamp(0, 100, 250), 100);
+    print(f"verify ok: {clamp(0, 100, 42)}");
+}
+```
 
 ## Verifikationsstufen und Schleifenklauseln {#verification-levels-summary}
 

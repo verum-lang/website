@@ -3,7 +3,7 @@ title: "Tra cứu DNS"
 description: "Phân giải tên miền — A, AAAA, MX, TXT, SRV, CNAME, PTR — với tra cứu bất đồng bộ và bộ phân giải tùy chỉnh."
 locale: "vi"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/vi/docs/cookbook/dns"
 ---
 
@@ -15,6 +15,28 @@ mà phần triển khai giao thức của nó không yêu cầu `getaddrinfo` t�
 AOT được sinh ra phải tuân thủ [ranh giới mục tiêu nghiêm ngặt](/vi/docs/architecture/no-libc-architecture).
 Các hàm tự do bất đồng bộ tham gia vào môi trường chạy bất đồng bộ, tuân thủ thời gian chờ
 và tính đồng thời có cấu trúc.
+
+## Bắt đầu nhanh {#quick-start}
+
+Cấu hình một `Resolver` tùy chỉnh thuần Verum và kiểm tra một giá trị `DnsRecord`
+định kiểu ở chế độ ngoại tuyến mà không cần phụ thuộc mạng bên ngoài:
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## Phân giải thuận {#forward-resolution}
 

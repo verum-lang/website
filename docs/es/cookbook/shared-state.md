@@ -3,7 +3,7 @@ title: "Compartir estado entre tareas"
 description: "Mutex, RwLock, actores, canales: elige la herramienta adecuada."
 locale: "es"
 canonicalId: "cookbook/shared-state"
-canonicalSha256: "4c02897b59d2567e"
+canonicalSha256: "c8491e457eaa496e"
 slug: "/es/docs/cookbook/shared-state"
 ---
 
@@ -25,6 +25,29 @@ retenido tras salir del ámbito. Trata los ejemplos basados en mutex como guía
 de API hasta que se verifique su comportamiento completo de tiempo de vida.
 Consulta [limitaciones de sincronización](/es/docs/stdlib/sync).
 :::
+
+## Inicio rápido {#quick-start}
+
+Comparte configuración de solo lectura con `Shared<T>` y contadores mutables sin bloqueos
+entre clones con `Shared<AtomicInt>`:
+
+```verum
+mount core.sync.atomic.{AtomicInt, MemoryOrdering};
+
+fn main() {
+    let frozen: Shared<Int> = Shared.new(8080);
+    let frozen_copy = frozen.clone();
+    assert_eq(*frozen_copy, 8080);
+
+    let hits = Shared.new(AtomicInt.new(0));
+    let worker = hits.clone();
+    hits.fetch_add(1, MemoryOrdering.SeqCst);
+    worker.fetch_add(4, MemoryOrdering.SeqCst);
+    assert_eq(hits.load(MemoryOrdering.SeqCst), 5);
+    assert_eq(worker.load(MemoryOrdering.SeqCst), 5);
+    print(f"shared-state ok: port={*frozen}, hits={hits.load(MemoryOrdering.SeqCst)}");
+}
+```
 
 ## Matriz de decisión {#the-decision-matrix}
 

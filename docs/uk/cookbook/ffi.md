@@ -3,7 +3,7 @@ title: "Виклик бібліотеки C"
 description: 'Блоки extern "C", контракти межі, маршалінг типів.'
 locale: "uk"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "c4d59469b85ca44b"
+canonicalSha256: "99e3bc99f2303fc5"
 slug: "/uk/docs/cookbook/ffi"
 ---
 
@@ -11,6 +11,30 @@ slug: "/uk/docs/cookbook/ffi"
 
 Verum розмовляє мовою C. Жодного bindgen, жодних автогенерованих
 обгорток — ви пишете контракт межі один раз, а компілятор його забезпечує.
+
+## Швидкий старт {#quick-start}
+
+Визначте сумісний із C ABI запис `@repr(C)` (`CPoint`), готовий до перетину
+межі `extern "C"`, і випробуйте його безпосередньо у Verum:
+
+```verum
+@repr(C)
+type CPoint is {
+    x: Float64,
+    y: Float64,
+};
+
+fn dot_c(a: &CPoint, b: &CPoint) -> Float64 {
+    a.x * b.x + a.y * b.y
+}
+
+fn main() {
+    let p = CPoint { x: 3.0, y: 4.0 };
+    let q = CPoint { x: 2.0, y: 5.0 };
+    assert_eq(dot_c(&p, &q), 26.0);
+    print(f"ffi ok: dot={dot_c(&p, &q)}");
+}
+```
 
 ### Межа взаємодії {#the-boundary}
 

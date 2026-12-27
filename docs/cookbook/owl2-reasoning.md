@@ -17,6 +17,39 @@ For the underlying framework see
 for the full attribute family see
 **[stdlib → theory interop](/docs/stdlib/theory-interop)**.
 
+## Quick Start {#quick-start}
+
+Declare OWL 2 annotated domain classes (`@owl2_class`, `@owl2_subclass_of`) and
+run a domain predicate over concrete instances in `fn main()`:
+
+```verum
+@owl2_class
+type FoodItem is { name: Text };
+
+@owl2_class
+@owl2_subclass_of(FoodItem)
+type PizzaItem is { base: Text, toppings: List<Text> };
+
+@owl2_class
+type ToppingItem is { name: Text };
+
+fn has_topping(p: &PizzaItem, t: &ToppingItem) -> Bool {
+    p.toppings.contains(&t.name)
+}
+
+fn main() {
+    let margherita = PizzaItem {
+        base: "thin",
+        toppings: List.from(["tomato", "mozzarella", "basil"]),
+    };
+    let basil = ToppingItem { name: "basil" };
+    let anchovy = ToppingItem { name: "anchovy" };
+    assert(has_topping(&margherita, &basil));
+    assert(!has_topping(&margherita, &anchovy));
+    print(f"owl2 ok: base={margherita.base}");
+}
+```
+
 ## OWL 2 attribute summary {#owl2-attribute-summary}
 
 | Attribute | Target | Meaning |

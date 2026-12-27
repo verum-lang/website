@@ -3,13 +3,36 @@ title: "기존 함수에 @verify(formal) 추가하기"
 description: "일반 함수를 검증 사다리 위로 단계적으로 끌어올립니다."
 locale: "ko"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "a14f65a1ebc55fd3"
+canonicalSha256: "1c9664a2e31ac869"
 slug: "/ko/docs/cookbook/adding-verification"
 ---
 
 # `@verify(formal)` 추가하기 {#adding-verify-formal}
 
 기존 코드에는 이미 `@verify(static)` — 데이터플로우 + CBGR(권한 기반 세대 참조) + 기본 정제 타입 검증 — 이 적용되어 있습니다. 이제 함수 하나를 SMT 단계까지 끌어올리는 방법을 살펴봅니다.
+
+## 빠른 시작 {#quick-start}
+
+`clamp` 도우미 함수에 매개변수 정제 타입(`hi: Int { self >= lo }`)과 사후 조건 절(`where ensures ...`)을 추가해 `@verify(formal)` 단계로 끌어올립니다:
+
+```verum
+@verify(formal)
+fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
+    where ensures result >= lo,
+          ensures result <= hi
+{
+    if x < lo { lo }
+    else if x > hi { hi }
+    else { x }
+}
+
+fn main() {
+    assert_eq(clamp(0, 100, -5), 0);
+    assert_eq(clamp(0, 100, 42), 42);
+    assert_eq(clamp(0, 100, 250), 100);
+    print(f"verify ok: {clamp(0, 100, 42)}");
+}
+```
 
 ## 검증 수준 및 루프 절 {#verification-levels-summary}
 

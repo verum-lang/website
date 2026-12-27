@@ -4,13 +4,39 @@ title: 린터 레시피
 description: "Verum 문서: 린터 레시피."
 locale: "ko"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "5d1d6eeb430899fd"
+canonicalSha256: "c1523b5c42326b27"
 slug: "/ko/docs/cookbook/linter-recipes"
 ---
 
 # 린터 레시피 {#linter-recipes}
 
 일상적인 개발 워크플로에 `verum lint`를 바로 적용할 수 있도록 복사해 쓸 수 있는 스니펫 모음입니다. `[lint]` 스키마는 **[레퍼런스 → 린트 설정](/ko/docs/reference/lint-configuration)**을, 개별 규칙의 의미는 **[레퍼런스 → 린트 규칙](/ko/docs/reference/lint-rules)**을 참고하십시오.
+
+## 빠른 시작 {#quick-start}
+
+`verum lint`를 실행하기 전에 명시적 정제(refinement) 타입, 모든 경우를 다루는 분기, 미사용 바인딩이 없는 린트 클린 Verum 모듈부터 시작합니다:
+
+```verum
+type LintScore is Int { 0 <= self && self <= 100 };
+
+fn grade(score: LintScore) -> Text {
+    if score >= 90 {
+        "pass"
+    } else if score >= 70 {
+        "warn"
+    } else {
+        "fail"
+    }
+}
+
+fn main() {
+    let clean: LintScore = 98;
+    let borderline: LintScore = 75;
+    assert_eq(grade(clean), "pass");
+    assert_eq(grade(borderline), "warn");
+    print(f"linter ok: {grade(clean)}");
+}
+```
 
 ## 로컬에서 "지금 당장 깨진 부분" 확인하기 {#local-what-s-broken-right-now}
 

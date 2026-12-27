@@ -3,7 +3,7 @@ title: "Máy chủ HTTP"
 description: "Xây dựng máy chủ HTTP định kiểu với định tuyến Weft, tiêm phụ thuộc qua ngữ cảnh, trích xuất JSON, tắt máy êm ái, áp lực ngược, middleware và TLS."
 locale: "vi"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "add40e6bd8ba2114"
+canonicalSha256: "ddc87f8dd81d3ebf"
 slug: "/vi/docs/cookbook/http-server"
 ---
 
@@ -25,6 +25,35 @@ native hiện chưa hoàn chỉnh. Xem [Listener](/vi/docs/stdlib/net/weft/liste
 và [mức độ bao phủ backend bất đồng bộ](/vi/docs/stdlib/async).
 
 :::
+
+## Bắt đầu nhanh {#quick-start}
+
+Kiểm thử trực tiếp một hàm xử lý HTTP thuần trên `core.net.http.{Request, Response, StatusCode}`
+mà không cần gắn kết cổng TCP thực:
+
+```verum
+mount core.net.http.{Method, Request, Response, StatusCode};
+
+fn health_handler(req: Request) -> Response {
+    let (_, url, _, _, _) = req.into_parts();
+    if url == "/health" {
+        Response.new(StatusCode.ok())
+    } else {
+        Response.new(StatusCode.not_found())
+    }
+}
+
+fn main() {
+    let ok_resp = health_handler(Request.new(Method.Get, "/health"));
+    assert_eq(ok_resp.status_code(), StatusCode.ok());
+    assert(ok_resp.status_code().is_success());
+
+    let miss_resp = health_handler(Request.new(Method.Get, "/missing"));
+    assert_eq(miss_resp.status_code(), StatusCode.not_found());
+    assert(miss_resp.status_code().is_client_error());
+    print(f"http-server ok: {ok_resp.status_code().code()} / {miss_resp.status_code().code()}");
+}
+```
 
 ## Ví dụ tối thiểu chạy được {#minimum-working-example}
 

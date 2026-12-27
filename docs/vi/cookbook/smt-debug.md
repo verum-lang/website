@@ -3,13 +3,34 @@ title: Gỡ lỗi khi SMT thất bại
 description: "Khi bộ giải không chứng minh được nghĩa vụ của bạn — cẩm nang chẩn đoán."
 locale: "vi"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "37a6bc577dac9059"
+canonicalSha256: "e33e37ca7dfff4a0"
 slug: "/vi/docs/cookbook/smt-debug"
 ---
 
 # Gỡ lỗi các lỗi SMT {#debugging-smt-failures}
 
 Bạn đã thêm `@verify(formal)` vào một hàm, trình biên dịch báo rằng bộ giải không thể chứng minh hậu điều kiện (postcondition), và bạn chưa biết nguyên nhân. Trang này là cẩm nang xử lý.
+
+## Bắt đầu nhanh {#quick-start}
+
+So sánh một phản ví dụ thất bại với hậu điều kiện `@verify(formal)` đã được sửa lại
+(`result >= 0`) để bộ giải SMT chứng minh gọn gàng:
+
+```verum
+@verify(formal)
+fn safe_abs(x: Int) -> Int
+    where ensures result >= 0
+{
+    if x < 0 { -x } else { x }
+}
+
+fn main() {
+    assert_eq(safe_abs(-17), 17);
+    assert_eq(safe_abs(0), 0);
+    assert_eq(safe_abs(9), 9);
+    print(f"smt-debug ok: {safe_abs(-17)}");
+}
+```
 
 ### Bốn trạng thái {#the-four-states}
 

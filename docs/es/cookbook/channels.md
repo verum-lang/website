@@ -3,7 +3,7 @@ title: Canales (MPSC, difusión, un solo uso)
 description: Paso de mensajes entre tareas — acotado, no acotado, difusión, un solo uso y los patrones que acompañan a cada uno.
 locale: "es"
 canonicalId: "cookbook/channels"
-canonicalSha256: "c9ed9aeca800e303"
+canonicalSha256: "bea84069617bdc03"
 slug: "/es/docs/cookbook/channels"
 ---
 
@@ -24,6 +24,27 @@ dos primeras filas: el mismo par de funciones bajo los nombres que un lector
 proveniente de otro lenguaje espera. Cada una de ellas toma su
 capacidad posicionalmente: un argumento de llamada en Verum es una expresión, nunca
 `name: value`.
+
+## Inicio rápido {#quick-start}
+
+Crea un canal MPSC acotado con `bounded<Int>(2)`, inserta elementos hasta que se active la
+contrapresión mediante `try_send` y vacíalos en orden FIFO con `try_recv`:
+
+```verum
+mount core.async.channel.{bounded};
+
+fn main() {
+    let (tx, mut rx) = bounded<Int>(2);
+    assert(tx.try_send(10).is_ok());
+    assert(tx.try_send(20).is_ok());
+    assert(tx.try_send(30).is_err());
+
+    assert_eq(rx.try_recv().unwrap(), 10);
+    assert_eq(rx.try_recv().unwrap(), 20);
+    assert(rx.try_recv().is_err());
+    print("channels ok");
+}
+```
 
 ## MPSC: el caballo de batalla {#mpsc-the-workhorse}
 

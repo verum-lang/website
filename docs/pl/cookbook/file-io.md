@@ -3,7 +3,7 @@ title: Operacje wejścia/wyjścia na plikach
 description: Odczyt, zapis, strumieniowanie, inspekcja metadanych i przechodzenie drzewa katalogów — synchronicznie i asynchronicznie.
 locale: "pl"
 canonicalId: "cookbook/file-io"
-canonicalSha256: "db6f75411b47340f"
+canonicalSha256: "0b93d94d240b426c"
 slug: "/pl/docs/cookbook/file-io"
 ---
 
@@ -15,6 +15,30 @@ Verum dzieli operacje plikowe między dwa współpracujące moduły w przestrzen
 - `core.io.fs` (`read`, `read_to_string`, `write`, `write_str`, `copy`, `rename`, `remove_file`, `remove_dir`, `remove_dir_all`, `read_dir`, `walk_dir`, `metadata`, `symlink`, `symlink_metadata`, `read_link`, `set_permissions`) przyjmuje ścieżki jako `&Path`.
 
 Pełną dokumentację API znajdziesz w [`stdlib/io`](/pl/docs/stdlib/io).
+
+## Szybki start {#quick-start}
+
+Zapisz tekst UTF-8 za pomocą `core.io.file.write`, odczytaj go z powrotem przy użyciu
+`read_to_string`, zweryfikuj zawartość i usuń plik tymczasowy przez `core.io.fs.remove_file`:
+
+```verum
+mount core.io.file.{read_to_string, write};
+mount core.io.fs.{remove_file};
+mount core.io.path.{Path};
+
+fn main() {
+    let path = "/tmp/verum_cookbook_file_io_demo.txt";
+    let payload = "alpha\nbeta\ngamma\n";
+    write(&path, &payload).unwrap();
+
+    let loaded = read_to_string(&path).unwrap();
+    assert_eq(loaded, payload);
+    assert(loaded.contains(&"beta"));
+
+    let _ = remove_file(&Path.from_str(&path));
+    print("file-io ok");
+}
+```
 
 ## Odczyt pliku wiersz po wierszu {#read-a-file-line-by-line}
 

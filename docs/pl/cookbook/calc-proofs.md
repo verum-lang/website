@@ -3,13 +3,37 @@ title: "Pisanie małego dowodu za pomocą calc"
 description: "Dowody równościowe, które czyta się jak algebrę — krok po kroku."
 locale: "pl"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "00d8ad2b730f1345"
+canonicalSha256: "d1c1c88f7c11a8f8"
 slug: "/pl/docs/cookbook/calc-proofs"
 ---
 
 # Dowody `calc` {#calc-proofs}
 
 Blok `calc` dowodzi równości lub relacji porządku, przedstawiając łańcuch kroków, z których każdy jest uzasadniony taktyką albo lematem. Czyta się go jak zadanie z algebry.
+
+## Szybki start {#quick-start}
+
+Udowodnij rozwinięcie dwumianu krok po kroku w bloku twierdzenia `calc` i sprawdź
+tę tożsamość na konkretnych liczbach całkowitych w `fn main()`:
+
+```verum
+theorem squaring(a: Int, b: Int): (a + b) * (a + b) == a * a + 2 * a * b + b * b {
+    calc {
+        (a + b) * (a + b)
+      == { by distributivity } (a + b) * a + (a + b) * b
+      == { by distributivity } a * a + b * a + a * b + b * b
+      == { by commutativity }  a * a + a * b + a * b + b * b
+      == { by arithmetic }     a * a + 2 * a * b + b * b
+    }
+}
+
+fn main() {
+    let a = 3;
+    let b = 5;
+    assert_eq((a + b) * (a + b), a * a + 2 * a * b + b * b);
+    print(f"calc ok: {(a + b) * (a + b)}");
+}
+```
 
 ### Najprostszy łańcuch {#the-simplest-chain}
 

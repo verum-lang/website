@@ -3,13 +3,34 @@ title: "DNS 查詢"
 description: "解析主機名稱 —— A、AAAA、MX、TXT、SRV、CNAME、PTR —— 包含非同步查詢與自訂解析器。"
 locale: "zh-tw"
 canonicalId: "cookbook/dns"
-canonicalSha256: "2e3e4c9699697226"
+canonicalSha256: "5c9ee213fdf99b6e"
 slug: "/zh-tw/docs/cookbook/dns"
 ---
 
 # DNS 查詢 {#dns-lookup}
 
 Verum 內建一套純 Verum 實作的 DNS 用戶端（以 UDP 傳輸並支援 TCP 回退的 RFC 1035），其協定實作不需要依賴 libc 的 `getaddrinfo`。底層宿主直譯器的 socket 路徑可能會使用 libc；產生的 AOT 傳輸層則必須遵守[嚴格目標邊界](/zh-tw/docs/architecture/no-libc-architecture)。非同步自由函式會參與非同步執行期（async runtime），並遵守逾時設定與結構化並行（structured concurrency）。
+
+## 快速入門 {#quick-start}
+
+組態自訂的純 Verum `Resolver`，並在無需外部網路相依性的情況下離線檢查型別化的 `DnsRecord` 值：
+
+```verum
+mount core.net.addr.{Ipv4Addr};
+mount core.net.dns.{DnsRecord, Resolver};
+
+fn main() {
+    let _resolver = Resolver.new()
+        .nameserver(&"1.1.1.1")
+        .timeout_ms(2500)
+        .retries(2);
+
+    let rec = DnsRecord.A(Ipv4Addr.new(127, 0, 0, 1));
+    assert_eq(rec.record_type(), "A");
+    assert_eq(rec.value_string(), "127.0.0.1");
+    print(f"dns ok: {rec.record_type()} -> {rec.value_string()}");
+}
+```
 
 ## 正向解析 {#forward-resolution}
 
