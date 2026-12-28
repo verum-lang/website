@@ -3,7 +3,7 @@ title: "Aufgabenplanung mit Intervallen und Cron"
 description: "Periodische Timer (TimerInterval, Interval, AsyncInterval), Cron-Zeitpläne, Jitter und Deadline-Heaps."
 locale: "de"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/de/docs/cookbook/scheduler"
 ---
 
@@ -226,19 +226,38 @@ asynchronen Executors aus — sie hungert andere Tasks aus. Lagern Sie sie über
 
 Wenn ein einzelner Scheduler Hunderte oder Tausende unabhängiger Fristen
 verfolgt (wie Verbindungs-Timeouts oder Retry-Warteschlangen), speichern Sie
-`(deadline, id)`-Paare in einem Min-Heap über
-`core.collections.heap.{BinaryHeap, Reverse}` und aktivieren Sie einen einzigen
-`sleep_until` für den frühesten Eintrag:
+einen benannten Record, der `Ord` implementiert, in einem Min-Heap über
+`core.collections.heap.{BinaryHeap, Reverse}` (Tupel implementieren `Ord`
+nicht, und das innere Feld von `Reverse` ist privat — extrahieren Sie es mit
+`into_inner()`) und aktivieren Sie einen einzigen `sleep_until` für den
+frühesten Eintrag:
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

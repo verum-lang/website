@@ -3,7 +3,7 @@ title: "用於剖析樹的 Arena 配置器"
 description: "批次配置、批次釋放。針對請求生命週期的工作，略過逐物件的 CBGR 檢查。"
 locale: "zh-tw"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/zh-tw/docs/cookbook/arenas"
 ---
 
@@ -201,6 +201,6 @@ fn parse_expr(ctx: &mut ParseCtx, tokens: &mut List<Token>) -> Result<NodeId, Pa
 ## 延伸閱讀 {#see-also}
 
 - **[mem → arena](/zh-tw/docs/stdlib/mem#generationalarena)**
-- **[mem → 配置器協定](/zh-tw/docs/stdlib/mem#allocator-protocol)** —— `provide Allocator` 實際上的需求規格。
+- **[mem → 配置器協定](/zh-tw/docs/stdlib/mem#allocator-protocol)** —— `provide AllocationContext` 實際上的需求規格。
 - **[mem → 權能](/zh-tw/docs/stdlib/mem#capabilities)** —— 與世代編號一同寫入的權能位元。
 - **[效能指南](/zh-tw/docs/guides/performance)** —— 何時該選用 Arena。

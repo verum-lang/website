@@ -3,7 +3,7 @@ title: "Ayrıştırıcı ağaçları için arenalar"
 description: "Toplu ayırma, toplu serbest bırakma. İstek kapsamlı işler için nesne başına CBGR'yi atlayın."
 locale: "tr"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/tr/docs/cookbook/arenas"
 ---
 
@@ -271,7 +271,7 @@ hedef katmanınızda (`verum bench`) kıyaslayın.
 
 - **[mem → arena](/tr/docs/stdlib/mem#generationalarena)**
 - **[mem → allocator protokolü](/tr/docs/stdlib/mem#allocator-protocol)** —
-  `provide Allocator`'ın gerçekte ne gerektirdiği.
+  `provide AllocationContext`'in gerçekte ne gerektirdiği.
 - **[mem → yetenekler](/tr/docs/stdlib/mem#capabilities)** — nesille birlikte
   damgalanan yetenek (capability) bitleri.
 - **[Performans](/tr/docs/guides/performance)** — arenaların ne zaman kullanılacağı.

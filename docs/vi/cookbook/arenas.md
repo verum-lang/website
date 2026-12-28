@@ -3,7 +3,7 @@ title: "Arena cho cây phân tích cú pháp"
 description: "Cấp phát hàng loạt, giải phóng hàng loạt. Bỏ qua CBGR trên từng đối tượng cho tác vụ theo phạm vi yêu cầu."
 locale: "vi"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/vi/docs/cookbook/arenas"
 ---
 
@@ -263,7 +263,7 @@ trên tầng mục tiêu của bạn (`verum bench`) để đo lường mức c�
 
 - **[mem → arena](/vi/docs/stdlib/mem#generationalarena)**
 - **[mem → giao thức allocator](/vi/docs/stdlib/mem#allocator-protocol)** —
-  những gì `provide Allocator` thực sự yêu cầu.
+  những gì `provide AllocationContext` thực sự yêu cầu.
 - **[mem → quyền năng](/vi/docs/stdlib/mem#capabilities)** — các bit quyền năng
   được đóng dấu cùng thế hệ.
 - **[Hiệu năng](/vi/docs/guides/performance)** — khi nào nên dùng arena.

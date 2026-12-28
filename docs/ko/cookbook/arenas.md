@@ -3,7 +3,7 @@ title: "파서 트리를 위한 아레나"
 description: "일괄 할당하고 일괄 해제합니다. 요청 범위 작업에서 객체별 CBGR을 우회합니다."
 locale: "ko"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/ko/docs/cookbook/arenas"
 ---
 
@@ -201,6 +201,6 @@ fn parse_expr(ctx: &mut ParseCtx, tokens: &mut List<Token>) -> Result<NodeId, Pa
 ## 참고 {#see-also}
 
 - **[mem → arena](/ko/docs/stdlib/mem#generationalarena)**
-- **[mem → allocator 프로토콜](/ko/docs/stdlib/mem#allocator-protocol)** — `provide Allocator`가 실제로 요구하는 사항.
+- **[mem → allocator 프로토콜](/ko/docs/stdlib/mem#allocator-protocol)** — `provide AllocationContext`가 실제로 요구하는 사항.
 - **[mem → capabilities](/ko/docs/stdlib/mem#capabilities)** — 세대와 함께 기록되는 권한 비트.
 - **[성능](/ko/docs/guides/performance)** — 아레나를 사용해야 하는 시점.

@@ -3,7 +3,7 @@ title: "DNS çözümleme"
 description: "Ana bilgisayar adlarını çözümleyin — A, AAAA, MX, TXT, SRV, CNAME, PTR — eşzamansız sorgular ve özel çözümleyicilerle."
 locale: "tr"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/tr/docs/cookbook/dns"
 ---
 
@@ -142,8 +142,8 @@ mevcuttur.
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

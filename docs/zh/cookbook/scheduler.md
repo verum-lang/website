@@ -3,7 +3,7 @@ title: "使用间隔器与 cron 调度任务"
 description: "周期定时器（TimerInterval、Interval、AsyncInterval）、cron 调度、抖动与截止时间堆。"
 locale: "zh"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/zh/docs/cookbook/scheduler"
 ---
 
@@ -193,17 +193,34 @@ fn spin_until(deadline: Instant) {
 
 ### 管理大量独立截止时间 {#managing-many-independent-deadlines}
 
-当单个调度器需要跟踪数百或数千个独立截止时间（例如逐连接超时或重试队列）时，请使用 `core.collections.heap.{BinaryHeap, Reverse}` 将 `(deadline, id)` 序对存入最小堆，并仅为最早到期的条目挂载单个 `sleep_until`：
+当单个调度器需要跟踪数百或数千个独立截止时间（例如逐连接超时或重试队列）时，请使用 `core.collections.heap.{BinaryHeap, Reverse}` 将实现了 `Ord` 的具名记录存入最小堆（元组未实现 `Ord`，且 `Reverse` 的内部字段为私有——请通过 `into_inner()` 提取），并仅为最早到期的条目挂载单个 `sleep_until`：
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

@@ -3,7 +3,7 @@ title: 调试 SMT 验证失败
 description: "当求解器无法证明你的义务时——一份诊断排障手册。"
 locale: "zh"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/zh/docs/cookbook/smt-debug"
 ---
 
@@ -47,14 +47,14 @@ fn main() {
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 这里没有源码行号或脱字符指示——反例是 `Counterexample:` 下的一个扁平绑定列表，它是求解器通过符号化检查函数所找到的*最弱*违例输入，未必对应于某个特定调用点的值。对于 `push` 风格的义务，你会看到同样的格式，只是 `result`/`x` 会被替换为 `self` 的字段以及被压入的值。
@@ -73,15 +73,10 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
 
 使用 `verum verify --dump-smt <DIR>` 可将生成的 SMT-LIB 查询保存到磁盘以供离线检查，使用 `--check-smt-formula <FILE>` 可重放单条查询。
 
-统计每条义务的耗时：
+使用 `verum verify --profile-obligation` 统计每条义务的耗时（而 `verum analyze --refinement` 生成的是静态精化覆盖率摘要，不包含求解器耗时）：
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### 排障手册——“求解器无法证明本应为真的义务” {#playbook-solver-can-t-prove-a-true-obligation}
@@ -113,7 +108,7 @@ fn push_grows_len(s: Stack<Int>, x: Int) {
 
 #### 3. 缺少 `decreases` {#3-missing-decreases}
 
-对于复杂循环，循环终止性不会自动证明。请提供一个显式的 `decreases measure;` 子句。
+对于复杂循环，循环终止性不会自动证明。请提供一个显式的 `decreases measure` 子句（末尾不加分号）。
 
 #### 4. 量词问题 {#4-quantifier-trouble}
 

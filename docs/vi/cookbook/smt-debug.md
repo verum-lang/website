@@ -3,7 +3,7 @@ title: Gỡ lỗi khi SMT thất bại
 description: "Khi bộ giải không chứng minh được nghĩa vụ của bạn — cẩm nang chẩn đoán."
 locale: "vi"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/vi/docs/cookbook/smt-debug"
 ---
 
@@ -48,14 +48,14 @@ fn main() {
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Không có số dòng mã nguồn hay dấu mũ chỉ vị trí — phản ví dụ là một danh sách phẳng các phép gán dưới `Counterexample:`, và đó là đầu vào vi phạm *yếu nhất* mà bộ giải tìm thấy khi kiểm tra hàm theo phương pháp ký hiệu (symbolically), không nhất thiết là một giá trị gắn với điểm gọi cụ thể nào. Với nghĩa vụ kiểu `push`, bạn sẽ đọc dạng tương tự, với các trường của `self` và giá trị được đẩy vào thay cho `result`/`x`.
@@ -74,15 +74,12 @@ Mỗi dòng nêu tên chiến thuật (tactic), mục tiêu đối mặt và k�
 
 Dùng `verum verify --dump-smt <DIR>` để lưu các truy vấn SMT-LIB được sinh ra cho việc kiểm tra ngoại tuyến và `--check-smt-formula <FILE>` để phát lại một truy vấn đơn lẻ.
 
-Đo thời gian từng nghĩa vụ:
+Đo thời gian từng nghĩa vụ bằng `verum verify --profile-obligation` (trong khi đó
+`verum analyze --refinement` tạo ra một bản tóm tắt độ bao phủ tinh chỉnh tĩnh
+mà không có thời gian đo của bộ giải):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Cẩm nang — "bộ giải không chứng minh được một nghĩa vụ đúng" {#playbook-solver-can-t-prove-a-true-obligation}
@@ -114,7 +111,7 @@ Hãy viết trạng thái sau vòng lặp dưới dạng hội (conjunction); m�
 
 #### 3. Thiếu `decreases` {#3-missing-decreases}
 
-Tính dừng của vòng lặp không được chứng minh tự động cho các vòng lặp phức tạp. Hãy cung cấp mệnh đề `decreases measure;` tường minh.
+Tính dừng của vòng lặp không được chứng minh tự động cho các vòng lặp phức tạp. Hãy cung cấp mệnh đề `decreases measure` tường minh (không có dấu chấm phẩy ở cuối).
 
 #### 4. Vấn đề với lượng từ {#4-quantifier-trouble}
 

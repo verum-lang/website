@@ -3,7 +3,7 @@ title: "Arènes pour arbres syntaxiques"
 description: "Allouer en masse, libérer en masse. Contourner le CBGR par objet pour les traitements liés à une requête."
 locale: "fr"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/fr/docs/cookbook/arenas"
 ---
 
@@ -263,7 +263,7 @@ niveau cible (`verum bench`) pour mesurer le gain par rapport au stockage `Heap<
 
 - **[mem → arène](/fr/docs/stdlib/mem#generationalarena)**
 - **[mem → le protocole d'allocateur](/fr/docs/stdlib/mem#allocator-protocol)** —
-  ce qu'exige réellement `provide Allocator`.
+  ce qu'exige réellement `provide AllocationContext`.
 - **[mem → capacités](/fr/docs/stdlib/mem#capabilities)** — les
   bits de capacité estampillés aux côtés de la génération.
 - **[Performances](/fr/docs/guides/performance)** — quand utiliser des arènes.

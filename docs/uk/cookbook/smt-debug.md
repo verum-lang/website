@@ -3,7 +3,7 @@ title: Налагодження збою SMT
 description: "Коли розв'язувач не може довести ваше зобов'язання — покроковий посібник із діагностики."
 locale: "uk"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/uk/docs/cookbook/smt-debug"
 ---
 
@@ -52,14 +52,14 @@ fn main() {
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Немає ні номера рядка, ні каретки — контрприклад є плоским списком
@@ -90,15 +90,12 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
 запити SMT-LIB для офлайн-інспекції, та `--check-smt-formula <FILE>`, щоб
 відтворити окремий запит.
 
-Виміряйте час кожного зобов'язання:
+Виміряйте час кожного зобов'язання за допомогою `verum verify --profile-obligation`
+(тоді як `verum analyze --refinement` формує статичне зведення покриття
+уточнень без таймінгів розв'язувача):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← повільно
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← проблема
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Посібник — «розв'язувач не може довести істинне зобов'язання» {#playbook-solver-can-t-prove-a-true-obligation}
@@ -133,7 +130,7 @@ fn push_grows_len(s: Stack<Int>, x: Int) {
 #### 3. Відсутній `decreases` {#3-missing-decreases}
 
 Завершення циклу не доводиться автоматично для складних циклів.
-Надайте явний вираз `decreases measure;`.
+Надайте явний вираз `decreases measure` (без крапки з комою наприкінці).
 
 #### 4. Проблеми з кванторами {#4-quantifier-trouble}
 

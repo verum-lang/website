@@ -49,8 +49,8 @@ A Verum wrapper:
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -89,9 +89,9 @@ with a clause and no function does not parse. Their values are checked:
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -105,7 +105,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -132,7 +132,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (out-param) | `*mut T` |
 | `void *` | `*const Byte` or opaque type |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;` (explicit `= N` discriminants are parsed and discarded; use `Int32` constants for custom C enum values) |
 
 ### Strings
 
@@ -225,16 +225,11 @@ The first lookup returns a pointer to the element with value 41. The second retu
 
 ### Linking
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # relative to project
-cflags = ["-DVERSION=3"]
-```
-
-Or `[ffi.foo] kind = "system"` for libraries installed system-wide.
+Library names on `@ffi("libfoo.so")` and `@extern("libfoo.so")` identify the
+foreign library at the declaration site. `verum.toml` does not have an
+`[ffi.<name>]` table — pass extra native library search paths and linker
+arguments under `[linker]` in `verum.toml` (or through the platform linker
+environment during `verum build`).
 
 ### Opaque handles
 

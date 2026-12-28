@@ -3,7 +3,7 @@ title: "為現有函式加上 @verify(formal)"
 description: "逐步將一般函式提升至更高的驗證層級。"
 locale: "zh-tw"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/zh-tw/docs/cookbook/adding-verification"
 ---
 
@@ -94,10 +94,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-建置輸出：
+建置與驗證：
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 完成了 —— 能力路由器（capability router）已將任務分派至 SMT 層，且後置條件在每個分支上皆獲得證明。
@@ -148,7 +153,7 @@ fn critical_security_function(...) -> ... { ... }
 
 常見的失敗模式與修正方式：
 
-**「Timed out after 5000 ms」（逾時 5000 毫秒）**：無界量詞、高度非線性運算，或求解器無法拆解的述詞。
+**「Timeout after 10000ms (limit 10000ms)」**（預設逾時為 `10_000` ms）：無界量詞、高度非線性運算，或求解器無法拆解的述詞。
 
 - 加入中間斷言：`assert(helper_lemma());` —— 將證明拆分為較小步驟。
 - 將複雜的述詞移至具名的反映函式（reflected function），讓求解器能夠重複使用。
@@ -162,7 +167,7 @@ fn critical_security_function(...) -> ... { ... }
 
 **「Cannot prove termination」（無法證明終止性）**：缺少 `decreases` 或指定的量度不正確。
 
-- 任何良基量度（well-founded measure）皆可使用：`n - i`、`xs.len()`，或字典序配對 `(xs.len(), ys.len())`。
+- 任何良基量度（well-founded measure）皆可使用：`n - i`、`xs.len()`，或以逗號分隔的字典序量度（`decreases xs.len(), ys.len()`）。
 - 針對較特殊的遞迴形式，可提供 `decreases measure_fn(&inputs)`。
 
 ### 工作流程建議 {#workflow-tip}

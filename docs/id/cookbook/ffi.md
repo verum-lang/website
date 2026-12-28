@@ -3,7 +3,7 @@ title: Memanggil pustaka C
 description: 'Blok extern "C", kontrak batas, marshalling tipe.'
 locale: "id"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/id/docs/cookbook/ffi"
 ---
 
@@ -52,8 +52,8 @@ Pembungkus Verum:
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -83,9 +83,9 @@ Klausa-klausa tersebut menempel pada fungsi di atasnya, sehingga blok yang dibuk
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -99,7 +99,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -126,7 +126,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (parameter keluaran) | `*mut T` |
 | `void *` | `*const Byte` atau tipe buram (*opaque*) |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;` (diskriminan eksplisit `= N` diurai dan dibuang; gunakan konstanta `Int32` untuk nilai enum C kustom) |
 
 ### String {#strings}
 
@@ -218,16 +218,11 @@ Pencarian pertama mengembalikan pointer ke elemen dengan nilai 41. Pencarian ked
 
 ### Penautan {#linking}
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # relatif terhadap proyek
-cflags = ["-DVERSION=3"]
-```
-
-Atau `[ffi.foo] kind = "system"` untuk pustaka yang terpasang secara menyeluruh di sistem.
+Nama pustaka pada `@ffi("libfoo.so")` dan `@extern("libfoo.so")` mengidentifikasi
+pustaka asing pada lokasi deklarasi. `verum.toml` tidak memiliki tabel
+`[ffi.<name>]` — teruskan jalur pencarian pustaka natif tambahan dan argumen
+linker di bawah `[linker]` pada `verum.toml` (atau melalui lingkungan linker
+platform saat menjalankan `verum build`).
 
 ### Handle buram (opaque) {#opaque-handles}
 

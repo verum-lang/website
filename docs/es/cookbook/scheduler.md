@@ -3,7 +3,7 @@ title: "Programación de tareas con intervalos y cron"
 description: "Temporizadores periódicos (TimerInterval, Interval, AsyncInterval), planificaciones cron, jitter y montículos de plazos."
 locale: "es"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/es/docs/cookbook/scheduler"
 ---
 
@@ -225,20 +225,38 @@ asíncrono —mata de inanición a otras tareas. Descárgalo en un hilo dedicado
 ### Gestión de muchos plazos independientes {#managing-many-independent-deadlines}
 
 Cuando un único planificador rastrea cientos o miles de plazos independientes
-(como tiempos límite por conexión o colas de reintentos), almacena pares
-`(deadline, id)` en un montículo mínimo usando
-`core.collections.heap.{BinaryHeap, Reverse}` y arma un único `sleep_until`
-para la entrada más temprana:
+(como tiempos límite por conexión o colas de reintentos), almacena un registro
+con nombre que implemente `Ord` en un montículo mínimo usando
+`core.collections.heap.{BinaryHeap, Reverse}` (las tuplas no implementan `Ord`
+y el campo interno de `Reverse` es privado — extráelo con `into_inner()`) y
+arma un único `sleep_until` para la entrada más temprana:
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

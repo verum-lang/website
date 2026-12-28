@@ -3,7 +3,7 @@ title: "Арени для дерев розбору"
 description: "Масове виділення та масове звільнення пам'яті. Обхід пооб'єктного CBGR для задач у межах одного запиту."
 locale: "uk"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/uk/docs/cookbook/arenas"
 ---
 
@@ -267,7 +267,7 @@ fn parse_expr(ctx: &mut ParseCtx, tokens: &mut List<Token>) -> Result<NodeId, Pa
 
 - **[mem → arena](/uk/docs/stdlib/mem#generationalarena)**
 - **[mem → протокол алокатора](/uk/docs/stdlib/mem#allocator-protocol)** —
-  що насправді вимагає `provide Allocator`.
+  що насправді вимагає `provide AllocationContext`.
 - **[mem → повноваження](/uk/docs/stdlib/mem#capabilities)** — біти
   повноважень, що записуються поруч із поколінням.
 - **[Продуктивність](/uk/docs/guides/performance)** — коли доречно

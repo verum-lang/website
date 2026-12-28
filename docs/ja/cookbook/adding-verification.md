@@ -3,7 +3,7 @@ title: "既存関数への @verify(formal) の追加"
 description: 通常の関数を検証ラダーの上位段階へ引き上げる手順を解説します。
 locale: "ja"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/ja/docs/cookbook/adding-verification"
 ---
 
@@ -94,10 +94,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-ビルドを実行します。
+ビルドと検証を実行します。
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 これで完了です。ケイパビリティルーターが SMT レイヤーへディスパッチし、すべての分岐にわたって事後条件が証明されました。
@@ -148,7 +153,7 @@ fn critical_security_function(...) -> ... { ... }
 
 よくある失敗パターンと対処法は次のとおりです。
 
-**"Timed out after 5000 ms"**: 非有界な限量子、強い非線形性、またはソルバが分解できない述語が原因です。
+**"Timeout after 10000ms (limit 10000ms)"**（デフォルトのタイムアウトは `10_000` ms）: 非有界な限量子、強い非線形性、またはソルバが分解できない述語が原因です。
 
 - 中間アサーション `assert(helper_lemma());` を追加して、証明を分割します。
 - 複雑な述語を名前付きの反映（reflected）関数に切り出し、ソルバが再利用できるようにします。
@@ -162,7 +167,7 @@ fn critical_security_function(...) -> ... { ... }
 
 **"Cannot prove termination"**: `decreases` が欠けているか、指定が誤っています。
 
-- 整礎な測度（well-founded measure）であれば何でも使えます: `n - i`、`xs.len()`、辞書式順序のペア `(xs.len(), ys.len())` など。
+- 整礎な測度（well-founded measure）であれば何でも使えます: `n - i`、`xs.len()`、またはカンマ区切りの辞書式順序の測度（`decreases xs.len(), ys.len()`）。
 - 特殊な再帰には、`decreases measure_fn(&inputs)` を指定してください。
 
 ### ワークフローのヒント {#workflow-tip}

@@ -3,7 +3,7 @@ title: "Adicionando @verify(formal) a uma função existente"
 description: "Leve uma função comum pela escada de verificação."
 locale: "pt-br"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/pt-br/docs/cookbook/adding-verification"
 ---
 
@@ -97,10 +97,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-Compilação:
+Compile e verifique:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Pronto — o roteador de capacidades despachou para a camada SMT e a pós-condição
@@ -155,7 +160,7 @@ fn critical_security_function(...) -> ... { ... }
 
 Modos de falha comuns e correções:
 
-**"Timed out after 5000 ms"**: quantificador não limitado, não linearidade
+**"Timeout after 10000ms (limit 10000ms)"** (o timeout padrão é `10_000` ms): quantificador não limitado, não linearidade
 pesada ou um predicado que o solucionador não consegue decompor.
 
 - Adicione uma asserção intermediária: `assert(helper_lemma());` — divide
@@ -176,8 +181,8 @@ o contrato.
 
 **"Cannot prove termination"**: `decreases` ausente ou incorreto.
 
-- Toda medida bem-fundada funciona: `n - i`, `xs.len()`, ordem de pares
-  `(xs.len(), ys.len())` lexicográfica.
+- Toda medida bem-fundada funciona: `n - i`, `xs.len()`, ou medidas
+  lexicográficas separadas por vírgula (`decreases xs.len(), ys.len()`).
 - Para recursão incomum, forneça `decreases measure_fn(&inputs)`.
 
 ### Dica de fluxo de trabalho {#workflow-tip}

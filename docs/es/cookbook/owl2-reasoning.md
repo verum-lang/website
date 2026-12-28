@@ -3,7 +3,7 @@ title: "Razonamiento OWL 2 — clasificación, consistencia y subsunción"
 description: "Una pequeña ontología estilo Pizza en Verum. Clasifica la jerarquía, comprueba la consistencia y consulta la subsunción: todo desde el mismo código fuente que el núcleo confiable vuelve a verificar."
 locale: "es"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "e7390145d212c4f0"
+canonicalSha256: "0278f80774409dc2"
 slug: "/es/docs/cookbook/owl2-reasoning"
 ---
 
@@ -203,7 +203,7 @@ Dado que `x is Ident` en Verum es una coincidencia de patrones (por lo que un id
 
 ```verum
 pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
-    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+    !p.toppings.iter().any(|t| *t == "pepperoni" || *t == "ham")
 }
 
 @verify(formal)
@@ -225,6 +225,11 @@ tiempo de verificación:
 
 ```verum
 mount core.math.frameworks.owl2_fs.count.{count_o};
+mount core.math.frameworks.owl2_fs.types.{Individual};
+
+implement Individual for Pizza {
+    fn is_named(self) -> Bool { true }
+}
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 

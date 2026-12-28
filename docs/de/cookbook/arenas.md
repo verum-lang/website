@@ -3,7 +3,7 @@ title: Arenen für Parser-Bäume
 description: "In großen Blöcken allozieren, gesammelt freigeben. Objektweises CBGR für Request-gebundene Arbeit umgehen."
 locale: "de"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/de/docs/cookbook/arenas"
 ---
 
@@ -265,7 +265,7 @@ einzelne Generationserhöhung bei `reset()`. Messen Sie Ihre Arbeitslast auf Ihr
 
 - **[mem → arena](/de/docs/stdlib/mem#generationalarena)**
 - **[mem → das Allocator-Protokoll](/de/docs/stdlib/mem#allocator-protocol)** —
-  was `provide Allocator` tatsächlich voraussetzt.
+  was `provide AllocationContext` tatsächlich voraussetzt.
 - **[mem → Capabilities](/de/docs/stdlib/mem#capabilities)** — die
   Capability-Bits, die zusammen mit der Generation gestempelt werden.
 - **[Leistung](/de/docs/guides/performance)** — wann man Arenen einsetzt.

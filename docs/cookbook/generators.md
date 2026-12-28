@@ -30,7 +30,9 @@ fn* fibonacci() -> Int {
     let (mut a, mut b) = (0, 1);
     loop {
         yield a;
-        (a, b) = (b, a + b);
+        let next = a + b;
+        a = b;
+        b = next;
     }
 }
 
@@ -120,7 +122,13 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
 {
     // `AsyncFile.open` takes the path as `&Text`, not `&Path`.
     // `BufReader<R: Read>` wraps the underlying `File` via `into_inner()`.
-    let file = AsyncFile.open(&path.to_text()).await?;
+    let file = match AsyncFile.open(&path.to_text()).await {
+        Result.Ok(f)  => f,
+        Result.Err(e) => {
+            yield Result.Err(e);
+            return;
+        }
+    };
     let mut reader = BufReader.new(file.into_inner());
 
     loop {
@@ -139,7 +147,7 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
 ### Consume with `for await`
 
 ```verum
-async fn print_file(path: &Path) using [FileSystem, IO] {
+async fn print_file(path: &Path) using [FileSystem] {
     for await result in lines_from(path) {
         match result {
             Result.Ok(line) => print(line),
@@ -214,7 +222,13 @@ An `async fn*` that yields `Result<T, E>` is common. A helper:
 async fn* try_lines(path: &Path) throws(IoError) -> Text
     using [FileSystem]
 {
-    let file = AsyncFile.open(&path.to_text()).await?;
+    let file = match AsyncFile.open(&path.to_text()).await {
+        Result.Ok(f)  => f,
+        Result.Err(e) => {
+            yield Result.Err(e);
+            return;
+        }
+    };
     let mut reader = BufReader.new(file.into_inner());
     loop {
         match reader.next_line_async().await? {

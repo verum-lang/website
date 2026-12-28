@@ -3,7 +3,7 @@ title: OWL 2 推理 —— 分类、一致性与包含关系
 description: Verum 中的小型 Pizza 风格本体。对层次结构进行分类、检查一致性、查询包含关系——全部来自可信内核重新校验的同一份源码。
 locale: "zh"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "e7390145d212c4f0"
+canonicalSha256: "0278f80774409dc2"
 slug: "/zh/docs/cookbook/owl2-reasoning"
 ---
 
@@ -186,7 +186,7 @@ error: OWL 2 classification graph is inconsistent — 0 cycle(s), 1 disjoint/sub
 
 ```verum
 pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
-    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+    !p.toppings.iter().any(|t| *t == "pepperoni" || *t == "ham")
 }
 
 @verify(formal)
@@ -205,6 +205,11 @@ public fn is_vegetarian(p: Pizza) -> Bool
 
 ```verum
 mount core.math.frameworks.owl2_fs.count.{count_o};
+mount core.math.frameworks.owl2_fs.types.{Individual};
+
+implement Individual for Pizza {
+    fn is_named(self) -> Bool { true }
+}
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 

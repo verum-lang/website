@@ -3,7 +3,7 @@ title: Wywołania bibliotek C
 description: 'Bloki extern "C", kontrakty graniczne, marshalling typów.'
 locale: "pl"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/pl/docs/cookbook/ffi"
 ---
 
@@ -52,8 +52,8 @@ Wrapper w języku Verum:
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -83,9 +83,9 @@ Klauzule wiążą się z funkcją znajdującą się bezpośrednio powyżej, wię
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -99,7 +99,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -126,7 +126,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (parametr wyjściowy) | `*mut T` |
 | `void *` | `*const Byte` lub typ nieprzezroczysty (opaque) |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;` (jawne dyskryminatory `= N` są parsowane i odrzucane; dla niestandardowych wartości enum w C użyj stałych `Int32`) |
 
 ### Napisy {#strings}
 
@@ -218,16 +218,11 @@ Pierwsze wyszukiwanie zwraca wskaźnik na element o wartości 41. Drugie zwraca 
 
 ### Linkowanie {#linking}
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # ścieżka względna względem projektu
-cflags = ["-DVERSION=3"]
-```
-
-Albo `[ffi.foo] kind = "system"` dla bibliotek zainstalowanych systemowo.
+Nazwy bibliotek w `@ffi("libfoo.so")` i `@extern("libfoo.so")` identyfikują
+zewnętrzną bibliotekę w miejscu deklaracji. Plik `verum.toml` nie ma tabeli
+`[ffi.<name>]` — dodatkowe ścieżki wyszukiwania bibliotek natywnych i argumenty
+linkera przekaż w sekcji `[linker]` w `verum.toml` (lub przez środowisko
+linkera platformy podczas `verum build`).
 
 ### Uchwyty nieprzezroczyste (opaque handles) {#opaque-handles}
 

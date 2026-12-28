@@ -3,7 +3,7 @@ title: Menulis derive
 description: "Sebuah meta fn kecil yang menghasilkan implementasi protokol."
 locale: "id"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "afa32f51fe44136f"
+canonicalSha256: "65222e1531722c2c"
 slug: "/id/docs/cookbook/write-a-derive"
 ---
 
@@ -17,16 +17,19 @@ mencetak setiap bidang dari suatu rekaman.
 :::note{title="Status ekspansi saat ini untuk derive buatan pengguna"}
 Pendaftaran penangan derive kustom menggunakan `@derive_macro("Name")` pada `meta fn`.
 Pada jalur kompilasi biasa saat ini, `@derive(...)` mengirimkan ke derive bawaan
-(`Debug`, `Clone`, `PartialEq`, `Default`, `Serialize`, `Deserialize`,
-`Command`), sedangkan penangan `@derive_macro` buatan pengguna terdaftar di
-`MetaRegistry` dan menghasilkan `W0507` saat tidak diterapkan. Lihat
+(`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`,
+`Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`,
+`ShellRender`, `Command`), sedangkan penangan `@derive_macro` buatan pengguna
+terdaftar di `MetaRegistry` dan menghasilkan `W0507` saat tidak diterapkan. Lihat
 [Bahasa → Meta → Derive](/id/docs/language/meta/derives).
 :::
 
 `src/derives.vr`:
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -44,20 +47,27 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // Hitung pernyataan pemformatan per bidang dalam kode meta: `$[for ...]`
+    // melakukan iterasi atas pengidentifikasi polos yang terikat ke daftar/tupel,
+    // dan kondisional berjalan di kode meta sebelum disisipkan ke `quote { ... }`.
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -105,8 +115,7 @@ memiliki `.name`, `.index`, `.type_name`, `.type_kind`, `.visibility`,
 
 - `${expr}` — menyisipkan hasil `expr` (sebuah `TokenStream`).
 - `$var` — bentuk singkat dari `${var}`.
-- `$[for x in iter { … }]` — pengulangan.
-- `$[if cond { … }]` — kondisional.
+- `$[for x in list { … }]` — pengulangan atas pengidentifikasi polos yang terikat ke daftar, larik, atau tupel (hitung kondisional dan transformasi dalam kode meta sebelum menyisipkan).
 - `lift(v)` — mengonversi nilai waktu kompilasi (`Text`, `Int`, dll.)
   menjadi token yang dapat disisipkan.
 
@@ -120,6 +129,7 @@ yang dihasilkan dengan `verum check` dan `verum run`.
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

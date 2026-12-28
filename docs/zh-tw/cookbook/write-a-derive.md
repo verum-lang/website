@@ -3,7 +3,7 @@ title: 撰寫衍生巨集
 description: "一個能產生協定實作的小型 meta fn。"
 locale: "zh-tw"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "afa32f51fe44136f"
+canonicalSha256: "65222e1531722c2c"
 slug: "/zh-tw/docs/cookbook/write-a-derive"
 ---
 
@@ -15,13 +15,15 @@ slug: "/zh-tw/docs/cookbook/write-a-derive"
 
 :::note{title="使用者自訂衍生目前的展開狀態"}
 在 `meta fn` 上使用 `@derive_macro("Name")` 即可註冊自訂衍生處理器。
-在現今的一般編譯路徑上，`@derive(...)` 會分派至內建衍生（`Debug`、`Clone`、`PartialEq`、`Default`、`Serialize`、`Deserialize`、`Command`），而自訂的使用者定義 `@derive_macro` 處理器則會註冊於 `MetaRegistry` 並在未套用時產生 `W0507`。請參閱[語言 → 超編程 → 衍生協定實作](/zh-tw/docs/language/meta/derives)。
+在現今的一般編譯路徑上，`@derive(...)` 會分派至內建衍生（`Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow`、`MysqlTypedRow`、`Debug`、`Default`、`Serialize`、`Deserialize`、`Display`、`Error`、`Builder`、`ShellRender`、`Command`），而自訂的使用者定義 `@derive_macro` 處理器則會註冊於 `MetaRegistry` 並在未套用時產生 `W0507`。請參閱[語言 → 超編程 → 衍生協定實作](/zh-tw/docs/language/meta/derives)。
 :::
 
 `src/derives.vr`：
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -39,20 +41,27 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // 在 meta 程式碼中計算每個欄位的格式化陳述式：`$[for ...]`
+    // 會走訪繫結至清單／元組的裸識別字，而條件判斷會在拼接進
+    // `quote { ... }` 之前於 meta 程式碼中執行。
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -92,8 +101,7 @@ fn main() {
 
 - `${expr}` — 拼接 `expr`（一個 `TokenStream`）的結果。
 - `$var` — `${var}` 的簡寫形式。
-- `$[for x in iter { … }]` — 重複展開。
-- `$[if cond { … }]` — 條件展開。
+- `$[for x in list { … }]` — 對繫結至清單、陣列或元組的裸識別字進行重複展開（條件判斷與轉換請在拼接前於 meta 程式碼中計算）。
 - `lift(v)` — 將編譯時期值（`Text`、`Int` 等）轉換為可拼接的 token。
 
 ### 除錯巨集展開 {#debugging-the-expansion}
@@ -104,6 +112,7 @@ fn main() {
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

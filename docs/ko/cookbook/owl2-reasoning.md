@@ -3,7 +3,7 @@ title: "OWL 2 추론 — 분류, 일관성, 포섭"
 description: Verum으로 작성한 작은 피자 스타일 온톨로지입니다. 계층을 분류하고, 일관성을 검사하며, 포섭을 질의하는 모든 과정을 신뢰 커널이 재검사하는 동일한 소스에서 수행합니다.
 locale: "ko"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "e7390145d212c4f0"
+canonicalSha256: "0278f80774409dc2"
 slug: "/ko/docs/cookbook/owl2-reasoning"
 ---
 
@@ -183,7 +183,7 @@ Verum에서 `x is Ident`는 패턴 매칭이므로(따라서 레코드 타입에
 
 ```verum
 pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
-    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+    !p.toppings.iter().any(|t| *t == "pepperoni" || *t == "ham")
 }
 
 @verify(formal)
@@ -202,6 +202,11 @@ public fn is_vegetarian(p: Pizza) -> Bool
 
 ```verum
 mount core.math.frameworks.owl2_fs.count.{count_o};
+mount core.math.frameworks.owl2_fs.types.{Individual};
+
+implement Individual for Pizza {
+    fn is_named(self) -> Bool { true }
+}
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 

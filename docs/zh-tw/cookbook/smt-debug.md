@@ -3,7 +3,7 @@ title: 除錯 SMT 驗證失敗
 description: "當求解器無法證明你的驗證義務時 — 一份診斷作戰手冊。"
 locale: "zh-tw"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/zh-tw/docs/cookbook/smt-debug"
 ---
 
@@ -47,14 +47,14 @@ fn main() {
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 輸出中沒有原始碼行號或插入符號 — 反例是 `Counterexample:` 底下的一份平面繫結清單，而且它是求解器透過符號檢查該函式所找到的*最弱*違反輸入，未必對應到任何特定呼叫點的數值。對於 `push` 風格的義務，你會看到相同形狀的輸出，只是以 `self` 的欄位和推入的值取代 `result`/`x`。
@@ -73,15 +73,10 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
 
 使用 `verum verify --dump-smt <DIR>` 可儲存產生的 SMT-LIB 查詢以便離線檢視，並使用 `--check-smt-formula <FILE>` 重播單一查詢。
 
-測量每個義務的耗時：
+使用 `verum verify --profile-obligation` 測量每個義務的耗時（相對地，`verum analyze --refinement` 僅會產生靜態的精化覆蓋率摘要，而不包含求解器耗時）：
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### 作戰手冊 —「求解器無法證明為真的義務」 {#playbook-solver-can-t-prove-a-true-obligation}
@@ -113,7 +108,7 @@ fn push_grows_len(s: Stack<Int>, x: Int) {
 
 #### 3. 缺少 `decreases` {#3-missing-decreases}
 
-複雜迴圈的終止性不會自動獲得證明。請提供明確的 `decreases measure;` 子句。
+複雜迴圈的終止性不會自動獲得證明。請提供明確的 `decreases measure` 子句（結尾不加分號）。
 
 #### 4. 量詞問題 {#4-quantifier-trouble}
 

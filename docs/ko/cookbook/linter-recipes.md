@@ -4,7 +4,7 @@ title: 린터 레시피
 description: "Verum 문서: 린터 레시피."
 locale: "ko"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/ko/docs/cookbook/linter-recipes"
 ---
 
@@ -330,8 +330,8 @@ Rust 패스를 작성하지 않고 프로덕션 코드에서 `.unwrap()`을 금�
 name        = "no-unwrap-in-prod"
 description = "unwrap() 대신 `?` 또는 `expect(\"이유\")`를 사용하십시오"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -363,12 +363,18 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe는 런타임 / FFI 브리지 전용입니다"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
 
-AST 패턴 규칙은 정규표현식 규칙보다 훨씬 정밀합니다. `verum_ast::visitor::Visitor`를 통해 파싱된 모듈을 순회하므로 문자열 리터럴이나 주석 내부의 텍스트에 반응하지 않습니다. 또한 `[lint.severity]`, 파일별 오버라이드, `@allow(...)`에 내장 규칙과 동일하게 참여합니다.
+AST 패턴 규칙은 정규표현식 규칙보다 훨씬 정밀합니다 —
+`verum_ast::visitor::Visitor`를 통해 파싱된 모듈을 순회하므로 문자열
+리터럴이나 주석 내부의 텍스트에는 반응하지 않습니다. 글롭 패턴을 사용하는
+`[lint.per_file_overrides]`와 달리, `[[lint.custom]]`의 `paths`와
+`exclude`는 리터럴 경로 부분 문자열(`"src/"` 또는 `"src/legacy/"` 등)과
+일치한다는 점에 유의하십시오. 사용자 지정 규칙은 `[lint.severity]`, 파일별
+오버라이드, `@allow(...)`에 내장 규칙과 동일하게 참여합니다.
 
 ## 린트 출력을 프로그래밍 방식으로 읽기 {#reading-lint-output-programmatically}
 

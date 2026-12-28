@@ -4,7 +4,7 @@ title: "Рецепты для линтера"
 description: "Документация Verum: рецепты для линтера."
 locale: "ru"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/ru/docs/cookbook/linter-recipes"
 ---
 
@@ -382,8 +382,8 @@ type Empty  is Int{ it > 100 && it < 50 };   // ОШИБКА: empty-refinement-b
 name        = "no-unwrap-in-prod"
 description = "используйте `?` или `expect(\"причина\")` вместо unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -415,16 +415,19 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe зарезервирован для среды выполнения и мостов FFI"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
 
 Правила по шаблонам AST строго точнее регулярных выражений — они обходят
 разобранный модуль через `verum_ast::visitor::Visitor`, поэтому никогда не сработают
-на тексте внутри строковых литералов или комментариев. Они участвуют в
-`[lint.severity]`, переопределениях для файлов и `@allow(...)` точно так же,
-как встроенные правила.
+на тексте внутри строковых литералов или комментариев. Обратите внимание, что
+`paths` и `exclude` в `[[lint.custom]]` сопоставляются с буквальными
+подстроками пути (например, `"src/"` или `"src/legacy/"`), в отличие от
+`[lint.per_file_overrides]`, где используются glob-шаблоны. Пользовательские
+правила участвуют в `[lint.severity]`, переопределениях для файлов и `@allow(...)`
+точно так же, как встроенные правила.
 
 ## Программное чтение вывода линтера {#reading-lint-output-programmatically}
 

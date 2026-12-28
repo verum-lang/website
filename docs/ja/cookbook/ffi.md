@@ -3,7 +3,7 @@ title: C ライブラリの呼び出し
 description: "extern \"C\" ブロック、境界契約、型マーシャリング。"
 locale: "ja"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/ja/docs/cookbook/ffi"
 ---
 
@@ -51,8 +51,8 @@ Verum 側のラッパーは次のようになります。
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -82,9 +82,9 @@ ffi FooC {
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -98,7 +98,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -125,7 +125,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *`（出力引数） | `*mut T` |
 | `void *` | `*const Byte` または不透明型（opaque type） |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;`（明示的な `= N` 判別子はパース時に破棄されるため、カスタムの C enum 値には `Int32` 定数を使用） |
 
 ### 文字列 {#strings}
 
@@ -217,16 +217,7 @@ let absent = unsafe { bsearch(&missing as *const Byte, base, 4, 1, compare_bytes
 
 ### リンク設定 {#linking}
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # プロジェクトからの相対パス
-cflags = ["-DVERSION=3"]
-```
-
-システム全体にインストールされているライブラリの場合は `[ffi.foo] kind = "system"` とします。
+`@ffi("libfoo.so")` および `@extern("libfoo.so")` のライブラリ名によって、宣言箇所で外部ライブラリが識別されます。`verum.toml` には `[ffi.<name>]` テーブルはありません — 追加のネイティブライブラリ検索パスやリンカ引数は `verum.toml` の `[linker]` セクションで渡してください（または `verum build` 実行時のプラットフォームのリンカ環境を通じて指定してください）。
 
 ### 不透明ハンドル {#opaque-handles}
 

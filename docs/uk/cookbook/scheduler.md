@@ -3,7 +3,7 @@ title: "Планування роботи з інтервалами та cron"
 description: "Періодичні таймери (TimerInterval, Interval, AsyncInterval), розклади cron, джитер і купи дедлайнів."
 locale: "uk"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/uk/docs/cookbook/scheduler"
 ---
 
@@ -223,19 +223,37 @@ fn spin_until(deadline: Instant) {
 
 Коли один планувальник відстежує сотні або тисячі незалежних дедлайнів
 (наприклад, тайм-аути окремих з'єднань або черги повторних спроб), зберігайте
-пари `(deadline, id)` у мінімальній купі за допомогою
-`core.collections.heap.{BinaryHeap, Reverse}` і заводьте один `sleep_until` на
-найближчий запис:
+іменований запис, що реалізує `Ord`, у мінімальній купі за допомогою
+`core.collections.heap.{BinaryHeap, Reverse}` (кортежі не реалізують
+`Ord`, а внутрішнє поле `Reverse` є приватним — витягайте його за допомогою
+`into_inner()`) і заводьте один `sleep_until` на найближчий запис:
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

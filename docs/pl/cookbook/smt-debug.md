@@ -3,7 +3,7 @@ title: Debugowanie błędów SMT
 description: "Gdy solver nie potrafi udowodnić zobowiązania — podręcznik diagnostyczny."
 locale: "pl"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/pl/docs/cookbook/smt-debug"
 ---
 
@@ -52,14 +52,14 @@ zakotwiczonej w źródle. Na przykład weryfikacja
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Nie ma tu numeru wiersza ani wskaźnika — kontrprzykład to płaska lista
@@ -91,15 +91,12 @@ Użyj `verum verify --dump-smt <DIR>`, aby zapisać wygenerowane zapytania
 SMT-LIB do inspekcji offline, oraz `--check-smt-formula <FILE>`, aby
 odtworzyć pojedyncze zapytanie.
 
-Zmierz czas każdego zobowiązania:
+Zmierz czas każdego zobowiązania za pomocą `verum verify --profile-obligation`
+(natomiast `verum analyze --refinement` generuje statyczne podsumowanie
+pokrycia uściśleń bez czasów działania solvera):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← wolno
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Podręcznik — „solver nie potrafi udowodnić prawdziwego zobowiązania” {#playbook-solver-can-t-prove-a-true-obligation}
@@ -134,7 +131,7 @@ jawnego wsparcia ze strony niezmiennika.
 #### 3. Brakujące `decreases` {#3-missing-decreases}
 
 Zakończenie pętli nie jest dowodzone automatycznie dla złożonych pętli.
-Podaj jawną klauzulę `decreases measure;`.
+Podaj jawną klauzulę `decreases measure` (bez końcowego średnika).
 
 #### 4. Problemy z kwantyfikatorami {#4-quantifier-trouble}
 

@@ -4,7 +4,7 @@ title: "Рецепти для лінтера"
 description: "Документація Verum: рецепти для лінтера."
 locale: "uk"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/uk/docs/cookbook/linter-recipes"
 ---
 
@@ -385,8 +385,8 @@ Rust? `[lint.custom.ast_match]` описує форму AST декларатив
 name        = "no-unwrap-in-prod"
 description = "використовуйте `?` або `expect(\"why\")` замість unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -418,14 +418,17 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe зарезервовано для рантайму / FFI-мостів"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
 
 Правила на основі AST-патернів є суворо точнішими за regex-правила — вони
 обходять розібраний модуль через `verum_ast::visitor::Visitor`, тож не спрацюють на
-тексті всередині рядкових літералів чи коментарів. Вони беруть участь у
+тексті всередині рядкових літералів чи коментарів. Зауважте, що `paths` та
+`exclude` у `[[lint.custom]]` зіставляють буквальні підрядки шляху (як-от
+`"src/"` чи `"src/legacy/"`), на відміну від `[lint.per_file_overrides]`, де
+використовуються glob-патерни. Користувацькі правила беруть участь у
 `[lint.severity]`, пофайлових перевизначеннях і `@allow(...)` точно так
 само, як вбудовані правила.
 

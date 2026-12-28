@@ -3,7 +3,7 @@ title: Арены для деревьев разбора
 description: Пакетное выделение и пакетное освобождение памяти. Обход пообъектного CBGR для задач с временем жизни запроса.
 locale: "ru"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/ru/docs/cookbook/arenas"
 ---
 
@@ -270,7 +270,7 @@ fn parse_expr(ctx: &mut ParseCtx, tokens: &mut List<Token>) -> Result<NodeId, Pa
 
 - **[mem → арена](/ru/docs/stdlib/mem#generationalarena)**
 - **[mem → протокол аллокатора](/ru/docs/stdlib/mem#allocator-protocol)** —
-  что на самом деле требует `provide Allocator`.
+  что на самом деле требует `provide AllocationContext`.
 - **[mem → возможности (capabilities)](/ru/docs/stdlib/mem#capabilities)** — биты
   возможностей, записываемые рядом с поколением.
 - **[Производительность](/ru/docs/guides/performance)** — когда стоит использовать арены.

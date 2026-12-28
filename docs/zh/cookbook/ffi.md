@@ -3,7 +3,7 @@ title: 调用 C 语言库
 description: 'extern "C" 块、边界契约与类型封送（marshalling）。'
 locale: "zh"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/zh/docs/cookbook/ffi"
 ---
 
@@ -51,8 +51,8 @@ void foo_shutdown(void);
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -82,9 +82,9 @@ ffi FooC {
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -98,7 +98,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -125,7 +125,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *`（输出参数） | `*mut T` |
 | `void *` | `*const Byte` 或不透明类型 |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;`（显式的 `= N` 判别值在解析时会被丢弃；如需自定义 C 枚举值，请使用 `Int32` 常量） |
 
 ### 字符串 {#strings}
 
@@ -217,16 +217,7 @@ let absent = unsafe { bsearch(&missing as *const Byte, base, 4, 1, compare_bytes
 
 ### 链接 {#linking}
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # 相对于项目根目录的路径
-cflags = ["-DVERSION=3"]
-```
-
-对于系统全局安装的库，可以使用 `[ffi.foo] kind = "system"`。
+`@ffi("libfoo.so")` 和 `@extern("libfoo.so")` 上的库名称用于在声明处标识外部库。`verum.toml` 中并没有 `[ffi.<name>]` 配置表——请在 `verum.toml` 的 `[linker]` 下传入额外的原生库搜索路径和链接器参数（或在 `verum build` 期间通过平台链接器环境变量传递）。
 
 ### 不透明句柄 {#opaque-handles}
 

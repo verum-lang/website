@@ -3,7 +3,7 @@ title: "Raisonnement OWL 2 — classification, cohérence, subsomption"
 description: "Une petite ontologie de style Pizza en Verum. Classifiez la hiérarchie, vérifiez la cohérence, interrogez la subsomption — le tout depuis la même source que le noyau de confiance revérifie."
 locale: "fr"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "e7390145d212c4f0"
+canonicalSha256: "0278f80774409dc2"
 slug: "/fr/docs/cookbook/owl2-reasoning"
 ---
 
@@ -203,7 +203,7 @@ OWL 2 à l’aide de prédicats explicites ou de variantes de type somme :
 
 ```verum
 pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
-    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+    !p.toppings.iter().any(|t| *t == "pepperoni" || *t == "ham")
 }
 
 @verify(formal)
@@ -225,6 +225,11 @@ la vérification :
 
 ```verum
 mount core.math.frameworks.owl2_fs.count.{count_o};
+mount core.math.frameworks.owl2_fs.types.{Individual};
+
+implement Individual for Pizza {
+    fn is_named(self) -> Bool { true }
+}
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 

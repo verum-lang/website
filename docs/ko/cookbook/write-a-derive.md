@@ -3,7 +3,7 @@ title: derive 매크로 작성하기
 description: "프로토콜 구현을 생성하는 작은 meta fn입니다."
 locale: "ko"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "afa32f51fe44136f"
+canonicalSha256: "65222e1531722c2c"
 slug: "/ko/docs/cookbook/write-a-derive"
 ---
 
@@ -15,13 +15,15 @@ slug: "/ko/docs/cookbook/write-a-derive"
 ### 매크로 {#the-macro}
 
 :::note{title="사용자 정의 파생(derive)의 현재 확장 상태"}
-사용자 정의 파생 핸들러를 등록할 때는 `meta fn`에 `@derive_macro("Name")`을 사용합니다. 현재 일반 컴파일 경로에서 `@derive(...)`는 내장 파생(`Debug`, `Clone`, `PartialEq`, `Default`, `Serialize`, `Deserialize`, `Command`)으로 디스패치되며, 사용자 정의 `@derive_macro` 핸들러는 `MetaRegistry`에 등록되고 적용되지 않을 때 `W0507`을 발생시킵니다. [언어 → 메타 → 파생](/ko/docs/language/meta/derives)을 참고하십시오.
+사용자 정의 파생 핸들러를 등록할 때는 `meta fn`에 `@derive_macro("Name")`을 사용합니다. 현재 일반 컴파일 경로에서 `@derive(...)`는 내장 파생(`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`, `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender`, `Command`)으로 디스패치되며, 사용자 정의 `@derive_macro` 핸들러는 `MetaRegistry`에 등록되고 적용되지 않을 때 `W0507`을 발생시킵니다. [언어 → 메타 → 파생](/ko/docs/language/meta/derives)을 참고하십시오.
 :::
 
 `src/derives.vr`:
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -39,20 +41,27 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // 메타 코드에서 필드별 포맷팅 문을 계산합니다: `$[for ...]`는
+    // 리스트/튜플에 바인딩된 단순 식별자를 순회하며, 조건문은
+    // `quote { ... }`에 스플라이스하기 전에 메타 코드에서 실행됩니다.
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -98,8 +107,7 @@ fn main() {
 
 - `${expr}` — `expr`의 결과(`TokenStream`)를 삽입합니다.
 - `$var` — `${var}`의 축약형입니다.
-- `$[for x in iter { … }]` — 반복문입니다.
-- `$[if cond { … }]` — 조건문입니다.
+- `$[for x in list { … }]` — 리스트, 배열 또는 튜플에 바인딩된 단순 식별자에 대한 반복문입니다(조건문과 변환은 스플라이스하기 전에 메타 코드에서 계산하십시오).
 - `lift(v)` — 컴파일 타임 값(`Text`, `Int` 등)을 삽입 가능한 토큰으로 변환합니다.
 
 ### 확장 디버깅 {#debugging-the-expansion}
@@ -112,6 +120,7 @@ fn main() {
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

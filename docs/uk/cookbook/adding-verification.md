@@ -3,7 +3,7 @@ title: "Додавання @verify(formal) до наявної функції"
 description: "Поступове підняття звичайної функції щаблями верифікації."
 locale: "uk"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/uk/docs/cookbook/adding-verification"
 ---
 
@@ -97,10 +97,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-Збирання:
+Збирання та верифікація:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Готово — маршрутизатор можливостей передав задачу на рівень SMT, і післяумову
@@ -155,7 +160,7 @@ fn critical_security_function(...) -> ... { ... }
 
 Типові причини збоїв і способи виправлення:
 
-**"Timed out after 5000 ms"**: необмежений квантор, складна нелінійність
+**"Timeout after 10000ms (limit 10000ms)"** (типовий тайм-аут — `10_000` мс): необмежений квантор, складна нелінійність
 або предикат, який розв'язувач не може декомпозувати.
 
 - Додайте проміжне твердження: `assert(helper_lemma());` — це розбиває
@@ -177,8 +182,8 @@ fn critical_security_function(...) -> ... { ... }
 
 **"Cannot prove termination"**: відсутня або хибна клауза `decreases`.
 
-- Підійде будь-яка фундована міра: `n - i`, `xs.len()`, лексикографічний
-  порядок пар `(xs.len(), ys.len())`.
+- Підійде будь-яка фундована міра: `n - i`, `xs.len()`, або лексикографічні
+  міри, розділені комою (`decreases xs.len(), ys.len()`).
 - Для нестандартної рекурсії вкажіть `decreases measure_fn(&inputs)`.
 
 ### Порада щодо робочого процесу {#workflow-tip}

@@ -3,7 +3,7 @@ title: パーサー木のためのアリーナ
 description: 一括確保・一括解放により、リクエストスコープの処理でオブジェクト単位の CBGR をバイパスします。
 locale: "ja"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/ja/docs/cookbook/arenas"
 ---
 
@@ -201,6 +201,6 @@ fn parse_expr(ctx: &mut ParseCtx, tokens: &mut List<Token>) -> Result<NodeId, Pa
 ## 関連項目 {#see-also}
 
 - **[mem → arena](/ja/docs/stdlib/mem#generationalarena)**
-- **[mem → allocator プロトコル](/ja/docs/stdlib/mem#allocator-protocol)** — `provide Allocator` が実際に要求する仕様。
+- **[mem → allocator プロトコル](/ja/docs/stdlib/mem#allocator-protocol)** — `provide AllocationContext` が実際に要求する仕様。
 - **[mem → ケイパビリティ](/ja/docs/stdlib/mem#capabilities)** — 世代番号とともに刻印されるケイパビリティビット。
 - **[パフォーマンス](/ja/docs/guides/performance)** — アリーナを使うべきタイミング。

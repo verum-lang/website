@@ -3,7 +3,7 @@ title: Написання derive
 description: Невелика meta fn, що генерує реалізацію протоколу.
 locale: "uk"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "afa32f51fe44136f"
+canonicalSha256: "65222e1531722c2c"
 slug: "/uk/docs/cookbook/write-a-derive"
 ---
 
@@ -17,16 +17,19 @@ slug: "/uk/docs/cookbook/write-a-derive"
 :::note{title="Поточний стан розгортання для користувацьких виведень"}
 Реєстрація власного обробника виведення використовує `@derive_macro("Name")` на `meta fn`.
 На звичайному шляху компіляції сьогодні `@derive(...)` перенаправляється на вбудовані
-виведення (`Debug`, `Clone`, `PartialEq`, `Default`, `Serialize`, `Deserialize`,
-`Command`), тоді як користувацькі обробники `@derive_macro` реєструються
-в `MetaRegistry` і видають `W0507`, коли залишаються незастосованими. Див.
+виведення (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`,
+`Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`,
+`ShellRender`, `Command`), тоді як користувацькі обробники `@derive_macro`
+реєструються в `MetaRegistry` і видають `W0507`, коли залишаються незастосованими. Див.
 [Мова → Метапрограмування → Виведення](/uk/docs/language/meta/derives).
 :::
 
 `src/derives.vr`:
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -44,20 +47,27 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // Обчислюємо інструкції форматування для кожного поля в метакоді: `$[for ...]`
+    // ітерує по голому ідентифікатору, зв'язаному зі списком/кортежем, а умовні
+    // перевірки виконуються в метакоді перед підстановкою в `quote { ... }`.
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -105,8 +115,7 @@ fn main() {
 
 - `${expr}` — підставити результат `expr` (`TokenStream`).
 - `$var` — скорочений запис для `${var}`.
-- `$[for x in iter { … }]` — повторення.
-- `$[if cond { … }]` — умова.
+- `$[for x in list { … }]` — повторення по голому ідентифікатору, зв'язаному зі списком, масивом або кортежем (умовні перевірки й перетворення виконуйте в метакоді перед підстановкою).
 - `lift(v)` — перетворити значення етапу компіляції (`Text`, `Int` тощо) на
   токен, придатний для підстановки.
 
@@ -120,6 +129,7 @@ fn main() {
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

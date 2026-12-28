@@ -3,7 +3,7 @@ title: 呼叫 C 程式庫
 description: 'extern "C" 區塊、邊界合約與型別封送處理。'
 locale: "zh-tw"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/zh-tw/docs/cookbook/ffi"
 ---
 
@@ -51,8 +51,8 @@ void foo_shutdown(void);
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -82,9 +82,9 @@ ffi FooC {
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -98,7 +98,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -125,7 +125,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *`（輸出參數） | `*mut T` |
 | `void *` | `*const Byte` 或不透明型別 |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;`（明確指定的 `= N` 判別值會被剖析並捨棄；若需自訂 C 列舉數值，請改用 `Int32` 常數） |
 
 ### 字串 {#strings}
 
@@ -217,16 +217,7 @@ let absent = unsafe { bsearch(&missing as *const Byte, base, 4, 1, compare_bytes
 
 ### 連結 {#linking}
 
-`verum.toml`：
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # 相對於專案的路徑
-cflags = ["-DVERSION=3"]
-```
-
-或者對於系統全域安裝的程式庫，可設定 `[ffi.foo] kind = "system"`。
+`@ffi("libfoo.so")` 與 `@extern("libfoo.so")` 上的程式庫名稱會在宣告處識別外部程式庫。`verum.toml` 並沒有 `[ffi.<name>]` 資料表 —— 請在 `verum.toml` 的 `[linker]` 區段下傳入額外的原生程式庫搜尋路徑與連結器引數（或在執行 `verum build` 時透過平台連結器環境變數傳入）。
 
 ### 不透明控制代碼 {#opaque-handles}
 

@@ -3,7 +3,7 @@ title: Déboguer un échec SMT
 description: "Lorsque le solveur ne parvient pas à prouver votre obligation — un guide de diagnostic."
 locale: "fr"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/fr/docs/cookbook/smt-debug"
 ---
 
@@ -52,14 +52,14 @@ sur les sources. Par exemple, vérifier
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Il n'y a ni numéro de ligne ni curseur — le contre-exemple est une liste plate
@@ -89,15 +89,12 @@ réfléchi.
 
 Utilisez `verum verify --dump-smt <DIR>` pour enregistrer les requêtes SMT-LIB générées afin de les inspecter hors ligne, et `--check-smt-formula <FILE>` pour rejouer une requête individuelle.
 
-Mesurez le temps de chaque obligation :
+Mesurez le temps de chaque obligation avec `verum verify --profile-obligation`
+(tandis que `verum analyze --refinement` produit un résumé statique de
+couverture de raffinement sans les durées du solveur) :
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← lent
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problème
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Guide — « le solveur ne peut pas prouver une obligation vraie » {#playbook-solver-can-t-prove-a-true-obligation}
@@ -132,7 +129,7 @@ appui explicite provenant d'un invariant.
 #### 3. Clause `decreases` manquante {#3-missing-decreases}
 
 La terminaison des boucles n'est pas prouvée automatiquement pour les boucles complexes.
-Fournissez une clause explicite `decreases measure;`.
+Fournissez une clause explicite `decreases measure` (sans point-virgule final).
 
 #### 4. Problème de quantificateur {#4-quantifier-trouble}
 

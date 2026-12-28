@@ -3,7 +3,7 @@ title: 제너레이터 (동기 및 비동기)
 description: 'fn* 및 async fn* — yield를 사용한 지연 시퀀스, 콤비네이터, 오류 전파, 배압.'
 locale: "ko"
 canonicalId: "cookbook/generators"
-canonicalSha256: "c31320358f6ce561"
+canonicalSha256: "34add1fc59528001"
 slug: "/ko/docs/cookbook/generators"
 ---
 
@@ -25,7 +25,9 @@ fn* fibonacci() -> Int {
     let (mut a, mut b) = (0, 1);
     loop {
         yield a;
-        (a, b) = (b, a + b);
+        let next = a + b;
+        a = b;
+        b = next;
     }
 }
 
@@ -106,7 +108,13 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
 {
     // `AsyncFile.open`은 `&Path`가 아닌 `&Text`로 경로를 받습니다.
     // `BufReader<R: Read>`는 `into_inner()`를 통해 기반 `File`을 감쌉니다.
-    let file = AsyncFile.open(&path.to_text()).await?;
+    let file = match AsyncFile.open(&path.to_text()).await {
+        Result.Ok(f)  => f,
+        Result.Err(e) => {
+            yield Result.Err(e);
+            return;
+        }
+    };
     let mut reader = BufReader.new(file.into_inner());
 
     loop {
@@ -124,7 +132,7 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
 ### `for await`로 소비하기 {#consume-with-for-await}
 
 ```verum
-async fn print_file(path: &Path) using [FileSystem, IO] {
+async fn print_file(path: &Path) using [FileSystem] {
     for await result in lines_from(path) {
         match result {
             Result.Ok(line) => print(line),
@@ -192,7 +200,13 @@ assert(!g.has_next());
 async fn* try_lines(path: &Path) throws(IoError) -> Text
     using [FileSystem]
 {
-    let file = AsyncFile.open(&path.to_text()).await?;
+    let file = match AsyncFile.open(&path.to_text()).await {
+        Result.Ok(f)  => f,
+        Result.Err(e) => {
+            yield Result.Err(e);
+            return;
+        }
+    };
     let mut reader = BufReader.new(file.into_inner());
     loop {
         match reader.next_line_async().await? {

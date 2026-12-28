@@ -4,7 +4,7 @@ title: "リンターレシピ"
 description: "Verum ドキュメント: リンターレシピ。"
 locale: "ja"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/ja/docs/cookbook/linter-recipes"
 ---
 
@@ -333,8 +333,8 @@ Rust のパスを書かずに、本番コードでの `.unwrap()` を禁止し�
 name        = "no-unwrap-in-prod"
 description = "unwrap() の代わりに `?` または `expect(\"理由\")` を使用してください"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -366,12 +366,12 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe はランタイム / FFI ブリッジ専用です"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
 
-AST パターンルールは正規表現ルールよりもはるかに正確です。パースされたモジュールを `verum_ast::visitor::Visitor` で走査するため、文字列リテラルやコメント内のテキストには反応しません。組み込みルールとまったく同様に、`[lint.severity]`、ファイル別オーバーライド、および `@allow(...)` の対象になります。
+AST パターンルールは正規表現ルールよりもはるかに正確です。パースされたモジュールを `verum_ast::visitor::Visitor` で走査するため、文字列リテラルやコメント内のテキストには反応しません。なお、glob パターンを使用する `[lint.per_file_overrides]` とは異なり、`[[lint.custom]]` の `paths` および `exclude` はリテラルのパス部分文字列（`"src/"` や `"src/legacy/"` など）にマッチする点に注意してください。カスタムルールは、組み込みルールとまったく同様に、`[lint.severity]`、ファイル別オーバーライド、および `@allow(...)` の対象になります。
 
 ## Lint 出力をプログラムから読み取る {#reading-lint-output-programmatically}
 

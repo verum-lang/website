@@ -3,7 +3,7 @@ title: "OWL 2 推論 — 分類・整合性・包摂"
 description: "Verum で記述する小規模な Pizza 風オントロジ。階層の分類、整合性チェック、包摂クエリまでを、信頼カーネルが再検証する同一のソースから実行します。"
 locale: "ja"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "e7390145d212c4f0"
+canonicalSha256: "0278f80774409dc2"
 slug: "/ja/docs/cookbook/owl2-reasoning"
 ---
 
@@ -185,7 +185,7 @@ Verum では `x is Ident` がパターンマッチとして扱われるため（
 
 ```verum
 pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
-    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+    !p.toppings.iter().any(|t| *t == "pepperoni" || *t == "ham")
 }
 
 @verify(formal)
@@ -204,6 +204,11 @@ public fn is_vegetarian(p: Pizza) -> Bool
 
 ```verum
 mount core.math.frameworks.owl2_fs.count.{count_o};
+mount core.math.frameworks.owl2_fs.types.{Individual};
+
+implement Individual for Pizza {
+    fn is_named(self) -> Bool { true }
+}
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 

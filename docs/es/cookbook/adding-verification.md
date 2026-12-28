@@ -3,7 +3,7 @@ title: "Cómo añadir @verify(formal) a una función existente"
 description: Lleva una función normal a lo largo de la escalera de verificación.
 locale: "es"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/es/docs/cookbook/adding-verification"
 ---
 
@@ -96,10 +96,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-Compila:
+Compila y verifica:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Listo: el enrutador de capacidades despachó hacia la capa SMT y la poscondición
@@ -154,7 +159,7 @@ fn critical_security_function(...) -> ... { ... }
 
 Modos de fallo comunes y soluciones:
 
-**"Timed out after 5000 ms"**: cuantificador no acotado, no linealidad
+**"Timeout after 10000ms (limit 10000ms)"** (el tiempo límite predeterminado es de `10_000` ms): cuantificador no acotado, no linealidad
 pesada o un predicado que el solucionador no puede descomponer.
 
 - Añade una aserción intermedia: `assert(helper_lemma());` — divide
@@ -175,8 +180,8 @@ el contrato.
 
 **"Cannot prove termination"**: `decreases` ausente o incorrecto.
 
-- Cualquier medida bien fundada sirve: `n - i`, `xs.len()`, orden por pares
-  `(xs.len(), ys.len())` lexicográfico.
+- Cualquier medida bien fundada sirve: `n - i`, `xs.len()`, o medidas
+  lexicográficas separadas por comas (`decreases xs.len(), ys.len()`).
 - Para recursiones inusuales, proporciona `decreases measure_fn(&inputs)`.
 
 ### Consejo de flujo de trabajo {#workflow-tip}

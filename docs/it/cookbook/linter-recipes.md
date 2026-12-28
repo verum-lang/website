@@ -4,7 +4,7 @@ title: Ricette per il linter
 description: "Documentazione di Verum: Ricette per il linter."
 locale: "it"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/it/docs/cookbook/linter-recipes"
 ---
 
@@ -383,8 +383,8 @@ Rust? `[lint.custom.ast_match]` descrive la forma dell'AST in modo dichiarativo:
 name        = "no-unwrap-in-prod"
 description = "use `?` or `expect(\"why\")` instead of unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -416,16 +416,19 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe is reserved for the runtime / FFI bridges"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
 
 Le regole basate su pattern AST sono strettamente più precise delle regole
 regex — attraversano il modulo analizzato tramite `verum_ast::visitor::Visitor`,
-quindi non scattano su testo dentro letterali stringa o commenti. Partecipano a
-`[lint.severity]`, agli override per file e a `@allow(...)` esattamente come le
-regole integrate.
+quindi non scattano su testo dentro letterali stringa o commenti. Nota che
+`paths` ed `exclude` in `[[lint.custom]]` confrontano sottostringhe letterali
+del percorso (come `"src/"` o `"src/legacy/"`), a differenza di
+`[lint.per_file_overrides]` che utilizza pattern glob. Le regole personalizzate
+partecipano a `[lint.severity]`, agli override per file e a `@allow(...)`
+esattamente come le regole integrate.
 
 ## Leggere l'output del lint in modo programmatico {#reading-lint-output-programmatically}
 

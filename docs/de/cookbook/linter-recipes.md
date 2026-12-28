@@ -4,7 +4,7 @@ title: Linter-Rezepte
 description: "Verum-Dokumentation: Linter-Rezepte."
 locale: "de"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/de/docs/cookbook/linter-recipes"
 ---
 
@@ -397,8 +397,8 @@ AST-Form deklarativ:
 name        = "no-unwrap-in-prod"
 description = "use `?` or `expect(\"why\")` instead of unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -430,7 +430,7 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe is reserved for the runtime / FFI bridges"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
@@ -438,7 +438,10 @@ kind = "unsafe_block"
 AST-Musterregeln sind deutlich präziser als Regex-Regeln — sie
 durchlaufen das geparste Modul über `verum_ast::visitor::Visitor` und schlagen
 daher nicht auf Text innerhalb von Zeichenkettenliteralen oder
-Kommentaren an. Sie nehmen genau wie eingebaute Regeln an
+Kommentaren an. Beachten Sie, dass `paths` und `exclude` in `[[lint.custom]]`
+wörtliche Pfad-Teilzeichenketten (wie `"src/"` oder `"src/legacy/"`) abgleichen,
+im Gegensatz zu `[lint.per_file_overrides]`, das Glob-Muster verwendet.
+Benutzerdefinierte Regeln nehmen genau wie eingebaute Regeln an
 `[lint.severity]`, dateibezogenen Überschreibungen und `@allow(...)` teil.
 
 ## Lint-Ausgabe programmatisch auslesen {#reading-lint-output-programmatically}

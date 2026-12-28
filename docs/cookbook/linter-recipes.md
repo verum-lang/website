@@ -379,8 +379,8 @@ pass? `[lint.custom.ast_match]` describes the AST shape declaratively:
 name        = "no-unwrap-in-prod"
 description = "use `?` or `expect(\"why\")` instead of unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -412,16 +412,18 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe is reserved for the runtime / FFI bridges"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
 
 AST-pattern rules are strictly more precise than regex rules — they
 walk the parsed module via `verum_ast::visitor::Visitor`, so they will not
-fire on text inside string literals or comments. They participate
-in `[lint.severity]`, per-file overrides, and `@allow(...)` exactly
-like built-in rules.
+fire on text inside string literals or comments. Note that `[[lint.custom]]`
+`paths` and `exclude` match literal path substrings (such as `"src/"` or
+`"src/legacy/"`), unlike `[lint.per_file_overrides]` which uses glob
+patterns. Custom rules participate in `[lint.severity]`, per-file overrides,
+and `@allow(...)` exactly like built-in rules.
 
 ## Reading lint output programmatically
 

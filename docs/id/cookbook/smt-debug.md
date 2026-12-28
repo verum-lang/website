@@ -3,7 +3,7 @@ title: Men-debug kegagalan SMT
 description: "Saat solver tidak dapat membuktikan kewajiban Anda — panduan diagnostik."
 locale: "id"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/id/docs/cookbook/smt-debug"
 ---
 
@@ -52,14 +52,14 @@ tertambat pada baris sumber. Misalnya, memverifikasi
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Tidak ada baris sumber atau penanda panah — contoh penyangkal berupa daftar datar
@@ -89,15 +89,12 @@ tampak identik dari luar: target yang *sulit*, dan target yang
 Gunakan `verum verify --dump-smt <DIR>` untuk menyimpan kueri SMT-LIB yang dihasilkan guna
 inspeksi luring dan `--check-smt-formula <FILE>` untuk memutar ulang satu kueri.
 
-Ukur waktu tiap kewajiban:
+Ukur waktu tiap kewajiban dengan `verum verify --profile-obligation`
+(sedangkan `verum analyze --refinement` menghasilkan ringkasan cakupan
+penyempurnaan statis tanpa waktu solver):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Panduan — "solver tidak dapat membuktikan kewajiban yang benar" {#playbook-solver-can-t-prove-a-true-obligation}
@@ -132,7 +129,7 @@ dukungan eksplisit dari suatu invarian.
 #### 3. `decreases` hilang {#3-missing-decreases}
 
 Terminasi perulangan tidak dibuktikan secara otomatis untuk perulangan yang kompleks.
-Berikan klausa `decreases measure;` secara eksplisit.
+Berikan klausa `decreases measure` secara eksplisit (tanpa titik koma di akhir).
 
 #### 4. Masalah kuantor {#4-quantifier-trouble}
 

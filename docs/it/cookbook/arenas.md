@@ -3,7 +3,7 @@ title: "Arene per alberi sintattici del parser"
 description: "Allocazione in blocco, deallocazione in blocco. Aggira il CBGR per singolo oggetto nei lavori delimitati alla singola richiesta."
 locale: "it"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/it/docs/cookbook/arenas"
 ---
 
@@ -281,7 +281,7 @@ Esegui il benchmark del tuo carico di lavoro sul tuo livello di destinazione
 
 - **[mem → arena](/it/docs/stdlib/mem#generationalarena)**
 - **[mem → il protocollo dell'allocatore](/it/docs/stdlib/mem#allocator-protocol)** —
-  cosa richiede davvero `provide Allocator`.
+  cosa richiede davvero `provide AllocationContext`.
 - **[mem → capability](/it/docs/stdlib/mem#capabilities)** — i bit di
   capability impressi accanto alla generazione.
 - **[Prestazioni](/it/docs/guides/performance)** — quando usare le arene.

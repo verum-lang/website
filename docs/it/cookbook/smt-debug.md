@@ -3,7 +3,7 @@ title: Debug di un fallimento SMT
 description: "Quando il risolutore non riesce a dimostrare l'obbligo di prova — una guida diagnostica."
 locale: "it"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/it/docs/cookbook/smt-debug"
 ---
 
@@ -52,14 +52,14 @@ ancorata al sorgente. Ad esempio, la verifica di
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Non c'è alcuna riga sorgente né un cursore di posizione — il controesempio è
@@ -89,15 +89,12 @@ goal che è *non vincolato* perché il suo predicato non è mai stato riflesso.
 Usa `verum verify --dump-smt <DIR>` per salvare le query SMT-LIB generate per
 l'ispezione offline e `--check-smt-formula <FILE>` per rieseguire una singola query.
 
-Cronometra ciascun obbligo:
+Cronometra ciascun obbligo con `verum verify --profile-obligation` (mentre
+`verum analyze --refinement` produce un riepilogo statico della copertura dei
+raffinamenti senza tempi del risolutore):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Guida operativa — «il risolutore non riesce a dimostrare un obbligo vero» {#playbook-solver-can-t-prove-a-true-obligation}
@@ -132,7 +129,8 @@ necessita di un supporto esplicito da parte di un invariante.
 #### 3. `decreases` mancante {#3-missing-decreases}
 
 La terminazione dei cicli non viene dimostrata automaticamente per cicli
-complessi. Fornisci una clausola esplicita `decreases measure;`.
+complessi. Fornisci una clausola esplicita `decreases measure` (senza punto e
+virgola finale).
 
 #### 4. Problemi con i quantificatori {#4-quantifier-trouble}
 

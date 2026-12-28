@@ -3,7 +3,7 @@ title: "Виклик бібліотеки C"
 description: 'Блоки extern "C", контракти межі, маршалінг типів.'
 locale: "uk"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/uk/docs/cookbook/ffi"
 ---
 
@@ -53,8 +53,8 @@ void foo_shutdown(void);
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -92,9 +92,9 @@ ffi FooC {
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -108,7 +108,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -135,7 +135,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (вихідний параметр) | `*mut T` |
 | `void *` | `*const Byte` або непрозорий (opaque) тип |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;` (явні дискримінанти `= N` розбираються та відкидаються; для довільних значень `enum` у C використовуйте константи `Int32`) |
 
 ### Рядки {#strings}
 
@@ -228,16 +228,11 @@ let absent = unsafe { bsearch(&missing as *const Byte, base, 4, 1, compare_bytes
 
 ### Компонування (Linking) {#linking}
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # відносно проєкту
-cflags = ["-DVERSION=3"]
-```
-
-Або `[ffi.foo] kind = "system"` для бібліотек, установлених у системі глобально.
+Імена бібліотек у `@ffi("libfoo.so")` та `@extern("libfoo.so")` визначають
+зовнішню бібліотеку безпосередньо в місці оголошення. У `verum.toml` немає
+таблиці `[ffi.<name>]` — передавайте додаткові шляхи пошуку нативних бібліотек
+і аргументи компонувальника в розділі `[linker]` у `verum.toml` (або через
+середовище компонувальника платформи під час `verum build`).
 
 ### Непрозорі дескриптори {#opaque-handles}
 

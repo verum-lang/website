@@ -3,7 +3,7 @@ title: Gọi thư viện C
 description: 'Các khối extern "C", hợp đồng ranh giới, chuyển đổi kiểu dữ liệu.'
 locale: "vi"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/vi/docs/cookbook/ffi"
 ---
 
@@ -52,8 +52,8 @@ Một lớp bọc (wrapper) bằng Verum:
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -83,9 +83,9 @@ Các mệnh đề gắn vào hàm đứng ngay phía trên chúng, vì vậy m�
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -99,7 +99,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -126,7 +126,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (tham số đầu ra) | `*mut T` |
 | `void *` | `*const Byte` hoặc kiểu mờ (opaque type) |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;` (các giá trị phân biệt `= N` tường minh được phân tích cú pháp rồi loại bỏ; hãy dùng các hằng số `Int32` cho giá trị enum C tùy chỉnh) |
 
 ### Chuỗi {#strings}
 
@@ -218,16 +218,11 @@ Lần tra cứu thứ nhất trả về con trỏ tới phần tử có giá tr�
 
 ### Liên kết {#linking}
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # tương đối so với dự án
-cflags = ["-DVERSION=3"]
-```
-
-Hoặc `[ffi.foo] kind = "system"` cho các thư viện đã cài đặt ở cấp hệ thống.
+Tên thư viện trên `@ffi("libfoo.so")` và `@extern("libfoo.so")` xác định thư
+viện ngoại lai ngay tại vị trí khai báo. `verum.toml` không có bảng
+`[ffi.<name>]` — hãy truyền thêm đường dẫn tìm kiếm thư viện gốc và các tham
+số trình liên kết dưới mục `[linker]` trong `verum.toml` (hoặc thông qua môi
+trường trình liên kết của nền tảng trong quá trình `verum build`).
 
 ### Handle mờ (Opaque handles) {#opaque-handles}
 

@@ -3,7 +3,7 @@ title: "Thêm @verify(formal) vào một hàm hiện có"
 description: "Đưa một hàm thông thường lên các bậc kiểm chứng cao hơn."
 locale: "vi"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/vi/docs/cookbook/adding-verification"
 ---
 
@@ -96,10 +96,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-Biên dịch:
+Biên dịch và kiểm chứng:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Xong — bộ định tuyến năng lực đã điều phối tới lớp SMT và hậu điều kiện
@@ -154,7 +159,7 @@ fn critical_security_function(...) -> ... { ... }
 
 Các lỗi thường gặp và cách khắc phục:
 
-**"Timed out after 5000 ms"**: lượng từ không bị chặn, tính phi tuyến tính cao,
+**"Timeout after 10000ms (limit 10000ms)"** (thời gian chờ mặc định là `10_000` ms): lượng từ không bị chặn, tính phi tuyến tính cao,
 hoặc một vị từ mà bộ giải không thể phân tách.
 
 - Thêm khẳng định trung gian: `assert(helper_lemma());` — giúp chia nhỏ
@@ -175,8 +180,8 @@ hợp đồng.
 
 **"Cannot prove termination"**: thiếu hoặc sai biểu thức `decreases`.
 
-- Mọi độ đo có nền tảng tốt (well-founded measure) đều dùng được: `n - i`, `xs.len()`, thứ tự cặp từ điển
-  `(xs.len(), ys.len())`.
+- Mọi độ đo có nền tảng tốt (well-founded measure) đều dùng được: `n - i`, `xs.len()`, hoặc các độ đo theo thứ tự từ điển
+  phân cách bằng dấu phẩy (`decreases xs.len(), ys.len()`).
 - Với đệ quy bất thường, hãy cung cấp `decreases measure_fn(&inputs)`.
 
 ### Mẹo quy trình làm việc {#workflow-tip}

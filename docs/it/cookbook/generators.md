@@ -3,7 +3,7 @@ title: Generatori (sincroni e asincroni)
 description: 'fn* e async fn* — sequenze pigre con yield, combinatori, propagazione degli errori e contropressione.'
 locale: "it"
 canonicalId: "cookbook/generators"
-canonicalSha256: "c31320358f6ce561"
+canonicalSha256: "34add1fc59528001"
 slug: "/it/docs/cookbook/generators"
 ---
 
@@ -35,7 +35,9 @@ fn* fibonacci() -> Int {
     let (mut a, mut b) = (0, 1);
     loop {
         yield a;
-        (a, b) = (b, a + b);
+        let next = a + b;
+        a = b;
+        b = next;
     }
 }
 
@@ -125,7 +127,13 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
 {
     // `AsyncFile.open` accetta il percorso come `&Text`, non `&Path`.
     // `BufReader<R: Read>` avvolge il `File` sottostante tramite `into_inner()`.
-    let file = AsyncFile.open(&path.to_text()).await?;
+    let file = match AsyncFile.open(&path.to_text()).await {
+        Result.Ok(f)  => f,
+        Result.Err(e) => {
+            yield Result.Err(e);
+            return;
+        }
+    };
     let mut reader = BufReader.new(file.into_inner());
 
     loop {
@@ -144,7 +152,7 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
 ### Consumare con `for await` {#consume-with-for-await}
 
 ```verum
-async fn print_file(path: &Path) using [FileSystem, IO] {
+async fn print_file(path: &Path) using [FileSystem] {
     for await result in lines_from(path) {
         match result {
             Result.Ok(line) => print(line),
@@ -220,7 +228,13 @@ Un `async fn*` che produce `Result<T, E>` tramite yield è comune. Un helper:
 async fn* try_lines(path: &Path) throws(IoError) -> Text
     using [FileSystem]
 {
-    let file = AsyncFile.open(&path.to_text()).await?;
+    let file = match AsyncFile.open(&path.to_text()).await {
+        Result.Ok(f)  => f,
+        Result.Err(e) => {
+            yield Result.Err(e);
+            return;
+        }
+    };
     let mut reader = BufReader.new(file.into_inner());
     loop {
         match reader.next_line_async().await? {

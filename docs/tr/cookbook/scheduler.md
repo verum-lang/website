@@ -3,7 +3,7 @@ title: "Aralıklar ve cron ile iş zamanlama"
 description: "Periyodik zamanlayıcılar (TimerInterval, Interval, AsyncInterval), cron zamanlamaları, jitter ve son tarih yığınları."
 locale: "tr"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/tr/docs/cookbook/scheduler"
 ---
 
@@ -227,19 +227,37 @@ Paylaşılan bir asenkron yürütücü çalışanı üzerinde döndürme döngü
 
 Tek bir zamanlayıcı yüzlerce veya binlerce bağımsız son tarihi (örneğin
 bağlantı başına zaman aşımları veya yeniden deneme kuyrukları) izlerken,
-`(deadline, id)` çiftlerini `core.collections.heap.{BinaryHeap, Reverse}`
-kullanarak bir min-yığında saklayın ve en erken girdi için tek bir
-`sleep_until` kurun:
+`core.collections.heap.{BinaryHeap, Reverse}` kullanarak bir min-yığında
+`Ord` gerçekleyen adlandırılmış bir kayıt saklayın (demetler `Ord`
+gerçeklemez ve `Reverse` iç alanı özeldir — onu `into_inner()` ile
+çıkarın) ve en erken girdi için tek bir `sleep_until` kurun:
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

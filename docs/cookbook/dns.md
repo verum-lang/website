@@ -137,8 +137,8 @@ nor `HappyEyeballsOptions` exists in `core.net`.
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

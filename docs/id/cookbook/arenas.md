@@ -3,7 +3,7 @@ title: Arena untuk pohon pengurai
 description: Alokasi massal, pembebasan massal. Lewati CBGR per objek untuk pekerjaan berlingkup permintaan.
 locale: "id"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/id/docs/cookbook/arenas"
 ---
 
@@ -267,7 +267,7 @@ target Anda (`verum bench`) untuk mengukur keunggulannya terhadap penyimpanan `H
 
 - **[mem → arena](/id/docs/stdlib/mem#generationalarena)**
 - **[mem → protokol alokator](/id/docs/stdlib/mem#allocator-protocol)** —
-  apa yang sebenarnya diperlukan oleh `provide Allocator`.
+  apa yang sebenarnya diperlukan oleh `provide AllocationContext`.
 - **[mem → kapabilitas](/id/docs/stdlib/mem#capabilities)** — bit kapabilitas
   yang dicapkan bersama generasi.
 - **[Performa](/id/docs/guides/performance)** — kapan menggunakan arena.

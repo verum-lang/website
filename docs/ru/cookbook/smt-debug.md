@@ -3,7 +3,7 @@ title: "Отладка сбоев SMT"
 description: "Когда солвер не может доказать ваше обязательство — руководство по диагностике."
 locale: "ru"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/ru/docs/cookbook/smt-debug"
 ---
 
@@ -48,14 +48,14 @@ fn main() {
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Здесь нет номера строки или указателя кареткой — контрпример представляет собой плоский список привязок под `Counterexample:`, и это *наиболее слабое* нарушающее входное значение, найденное солвером при символьной проверке функции, а не обязательно значение из конкретного места вызова. Для обязательства уровня `push` вывод будет иметь ту же форму, но вместо `result`/`x` там будут поля `self` и передаваемое значение.
@@ -74,15 +74,12 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
 
 Используйте `verum verify --dump-smt <DIR>` для сохранения сгенерированных запросов SMT-LIB для офлайн-анализа и `--check-smt-formula <FILE>` для воспроизведения отдельного запроса.
 
-Измерьте время решения каждого обязательства:
+Измерьте время решения каждого обязательства с помощью
+`verum verify --profile-obligation` (тогда как `verum analyze --refinement`
+выдаёт статическую сводку по покрытию уточнениями без времени работы солвера):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Руководство — «солвер не может доказать истинное обязательство» {#playbook-solver-can-t-prove-a-true-obligation}
@@ -114,7 +111,7 @@ fn push_grows_len(s: Stack<Int>, x: Int) {
 
 #### 3. Отсутствует `decreases` {#3-missing-decreases}
 
-Завершимость сложных циклов не доказывается автоматически. Укажите явное условие `decreases measure;`.
+Завершимость сложных циклов не доказывается автоматически. Укажите явное условие `decreases measure` (без точки с запятой в конце).
 
 #### 4. Проблемы с кванторами {#4-quantifier-trouble}
 

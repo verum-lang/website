@@ -3,7 +3,7 @@ title: "Consulta DNS"
 description: "Resolva nomes de host — A, AAAA, MX, TXT, SRV, CNAME, PTR — com consultas assíncronas e resolvedores personalizados."
 locale: "pt-br"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/pt-br/docs/cookbook/dns"
 ---
 
@@ -141,8 +141,8 @@ nem `HappyEyeballsOptions` existe em `core.net`.
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

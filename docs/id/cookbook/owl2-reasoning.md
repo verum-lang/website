@@ -3,7 +3,7 @@ title: "Penalaran OWL 2 — klasifikasi, konsistensi, subsumpsi"
 description: "Ontologi kecil bergaya Pizza di Verum. Klasifikasikan hierarki, periksa konsistensi, kueri subsumpsi — semuanya dari sumber yang sama yang diperiksa ulang oleh kernel tepercaya."
 locale: "id"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "e7390145d212c4f0"
+canonicalSha256: "0278f80774409dc2"
 slug: "/id/docs/cookbook/owl2-reasoning"
 ---
 
@@ -204,7 +204,7 @@ eksplisit atau varian tipe-jumlah (*sum type*):
 
 ```verum
 pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
-    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+    !p.toppings.iter().any(|t| *t == "pepperoni" || *t == "ham")
 }
 
 @verify(formal)
@@ -226,6 +226,11 @@ verifikasi:
 
 ```verum
 mount core.math.frameworks.owl2_fs.count.{count_o};
+mount core.math.frameworks.owl2_fs.types.{Individual};
+
+implement Individual for Pizza {
+    fn is_named(self) -> Bool { true }
+}
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 

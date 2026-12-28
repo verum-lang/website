@@ -3,7 +3,7 @@ title: Написание derive-макроса
 description: "Небольшая meta fn, генерирующая реализацию протокола."
 locale: "ru"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "afa32f51fe44136f"
+canonicalSha256: "65222e1531722c2c"
 slug: "/ru/docs/cookbook/write-a-derive"
 ---
 
@@ -17,8 +17,10 @@ slug: "/ru/docs/cookbook/write-a-derive"
 :::note{title="Текущий статус раскрытия пользовательских derive-макросов"}
 Для регистрации пользовательского обработчика derive на `meta fn` используется
 атрибут `@derive_macro("Name")`. На обычном пути компиляции сегодня `@derive(...)`
-передаёт управление встроенным derive-макросам (`Debug`, `Clone`, `PartialEq`,
-`Default`, `Serialize`, `Deserialize`, `Command`), тогда как пользовательские
+передаёт управление встроенным derive-макросам (`Clone`, `PartialEq`, `Eq`,
+`Hash`, `TypedRow`, `MysqlTypedRow`, `Debug`, `Default`, `Serialize`,
+`Deserialize`, `Display`, `Error`, `Builder`, `ShellRender`, `Command`), тогда
+как пользовательские
 обработчики `@derive_macro` регистрируются в `MetaRegistry` и при неприменении
 выдают `W0507`. См.
 [Язык → Метапрограммирование → Выведенные реализации протоколов](/ru/docs/language/meta/derives).
@@ -27,7 +29,9 @@ slug: "/ru/docs/cookbook/write-a-derive"
 `src/derives.vr`:
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -45,20 +49,27 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // Вычисляем операторы форматирования для каждого поля в метакоде: `$[for ...]`
+    // перебирает простой идентификатор, привязанный к списку или кортежу, а условные
+    // выражения выполняются в метакоде перед подстановкой в `quote { ... }`.
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -107,8 +118,7 @@ derive времени компиляции по имени в `MetaRegistry` (п
 
 - `${expr}` — подстановка результата `expr` (`TokenStream`).
 - `$var` — сокращение для `${var}`.
-- `$[for x in iter { … }]` — повторение.
-- `$[if cond { … }]` — условие.
+- `$[for x in list { … }]` — повторение по простому идентификатору, привязанному к списку, массиву или кортежу (вычисляйте условия и преобразования в метакоде до подстановки).
 - `lift(v)` — преобразование значения времени компиляции (`Text`, `Int` и т. д.) в
   подставляемый токен.
 
@@ -122,6 +132,7 @@ derive времени компиляции по имени в `MetaRegistry` (п
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

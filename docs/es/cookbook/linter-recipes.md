@@ -4,7 +4,7 @@ title: Recetas del linter
 description: "Documentación de Verum: Recetas del linter."
 locale: "es"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/es/docs/cookbook/linter-recipes"
 ---
 
@@ -390,8 +390,8 @@ manera declarativa:
 name        = "no-unwrap-in-prod"
 description = "use `?` or `expect(\"why\")` instead of unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -423,7 +423,7 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe is reserved for the runtime / FFI bridges"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
@@ -431,7 +431,10 @@ kind = "unsafe_block"
 Las reglas de patrón AST son estrictamente más precisas que las reglas
 de expresiones regulares — recorren el módulo analizado mediante
 `verum_ast::visitor::Visitor`, de modo que no se disparan sobre texto dentro de
-literales de cadena o comentarios. Participan en `[lint.severity]`, en
+literales de cadena o comentarios. Ten en cuenta que `paths` y `exclude` en
+`[[lint.custom]]` coinciden con subcadenas literales de ruta (como `"src/"` o
+`"src/legacy/"`), a diferencia de `[lint.per_file_overrides]`, que usa
+patrones glob. Las reglas personalizadas participan en `[lint.severity]`, en
 las anulaciones por archivo y en `@allow(...)` exactamente igual que las
 reglas integradas.
 

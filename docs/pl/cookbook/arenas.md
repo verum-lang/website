@@ -3,7 +3,7 @@ title: "Areny dla drzew parsera"
 description: "Alokacja zbiorcza, zwalnianie zbiorcze. Omijaj narzut CBGR na pojedynczy obiekt przy pracy w zakresie żądania."
 locale: "pl"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/pl/docs/cookbook/arenas"
 ---
 
@@ -203,6 +203,6 @@ Arena przewyższa wydajnością alokację pojedynczych obiektów na stercie, gdy
 ## Zobacz też {#see-also}
 
 - **[mem → arena](/pl/docs/stdlib/mem#generationalarena)**
-- **[mem → protokół alokatora](/pl/docs/stdlib/mem#allocator-protocol)** — czego faktycznie wymaga `provide Allocator`.
+- **[mem → protokół alokatora](/pl/docs/stdlib/mem#allocator-protocol)** — czego faktycznie wymaga `provide AllocationContext`.
 - **[mem → uprawnienia](/pl/docs/stdlib/mem#capabilities)** — bity uprawnień zapisywane obok generacji.
 - **[Wydajność](/pl/docs/guides/performance)** — kiedy używać aren.

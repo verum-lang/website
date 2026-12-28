@@ -3,7 +3,7 @@ title: "Mevcut bir işleve @verify(formal) ekleme"
 description: "Düz bir işlevi doğrulama basamaklarında yukarı taşıyın."
 locale: "tr"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/tr/docs/cookbook/adding-verification"
 ---
 
@@ -97,10 +97,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-Derleyin:
+Derleyin ve doğrulayın:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Tamamlandı — yetenek yönlendiricisi (capability router) SMT katmanına yönlendirdi ve sonkoşul
@@ -155,7 +160,7 @@ fn critical_security_function(...) -> ... { ... }
 
 Yaygın başarısızlık biçimleri ve çözümleri:
 
-**"Timed out after 5000 ms"**: sınırsız niceleyici, yoğun
+**"Timeout after 10000ms (limit 10000ms)"** (varsayılan zaman aşımı `10_000` ms'dir): sınırsız niceleyici, yoğun
 doğrusalsızlık veya çözücünün ayrıştıramadığı bir yüklem (predicate).
 
 - Bir ara doğrulama ekleyin: `assert(helper_lemma());` — kanıtı
@@ -177,8 +182,8 @@ buldu.
 
 **"Cannot prove termination"**: eksik veya hatalı `decreases`.
 
-- Her iyi-temelli (well-founded) ölçüt çalışır: `n - i`, `xs.len()`, sözlük sırasıyla çift sıralama
-  `(xs.len(), ys.len())`.
+- Her iyi-temelli (well-founded) ölçüt çalışır: `n - i`, `xs.len()` veya sözlük sırasıyla
+  virgülle ayrılmış ölçütler (`decreases xs.len(), ys.len()`).
 - Alışılmadık özyinelemeler için bir `decreases measure_fn(&inputs)` sağlayın.
 
 ### İş akışı ipucu {#workflow-tip}

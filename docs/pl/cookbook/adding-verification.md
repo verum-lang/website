@@ -3,7 +3,7 @@ title: "Dodawanie @verify(formal) do istniejącej funkcji"
 description: "Przeprowadź zwykłą funkcję przez kolejne szczeble drabiny weryfikacji."
 locale: "pl"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/pl/docs/cookbook/adding-verification"
 ---
 
@@ -95,10 +95,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-Kompilacja:
+Kompilacja i weryfikacja:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Gotowe — router możliwości skierował cel do warstwy SMT i warunek końcowy został udowodniony dla każdej gałęzi.
@@ -152,7 +157,7 @@ fn critical_security_function(...) -> ... { ... }
 
 Typowe tryby niepowodzeń i rozwiązania:
 
-**"Timed out after 5000 ms"**: nieograniczony kwantyfikator, złożona nieliniowość albo predykat, którego solver nie potrafi rozłożyć.
+**"Timeout after 10000ms (limit 10000ms)"** (domyślny limit czasu to `10_000` ms): nieograniczony kwantyfikator, złożona nieliniowość albo predykat, którego solver nie potrafi rozłożyć.
 
 - Dodaj pośrednią asercję: `assert(helper_lemma());` — dzieli dowód.
 - Przenieś złożony predykat do nazwanej funkcji odzwierciedlonej, którą solver może ponownie wykorzystać.
@@ -168,7 +173,7 @@ Typowe tryby niepowodzeń i rozwiązania:
 
 **"Cannot prove termination"**: brakująca lub błędna klauzula `decreases`.
 
-- Działa każda miara dobrze ufundowana: `n - i`, `xs.len()`, porządek leksykograficzny par `(xs.len(), ys.len())`.
+- Działa każda miara dobrze ufundowana: `n - i`, `xs.len()` lub miary leksykograficzne rozdzielone przecinkami (`decreases xs.len(), ys.len()`).
 - Dla nietypowej rekurencji dostarcz `decreases measure_fn(&inputs)`.
 
 ### Wskazówka dotycząca przepływu pracy {#workflow-tip}

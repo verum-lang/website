@@ -3,7 +3,7 @@ title: Arenas para árboles de análisis sintáctico
 description: Asignación en bloque y liberación en bloque. Omite el CBGR por objeto en tareas delimitadas por petición.
 locale: "es"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/es/docs/cookbook/arenas"
 ---
 
@@ -275,7 +275,7 @@ Ejecuta pruebas de rendimiento de tu carga de trabajo en tu nivel objetivo
 
 - **[mem → arena](/es/docs/stdlib/mem#generationalarena)**
 - **[mem → el protocolo del asignador](/es/docs/stdlib/mem#allocator-protocol)** —
-  qué requiere realmente `provide Allocator`.
+  qué requiere realmente `provide AllocationContext`.
 - **[mem → capacidades](/es/docs/stdlib/mem#capabilities)** — los
   bits de capacidad sellados junto con la generación.
 - **[Rendimiento](/es/docs/guides/performance)** — cuándo usar arenas.

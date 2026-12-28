@@ -3,7 +3,7 @@ title: "Arenas para árvores de análise sintática"
 description: "Alocação e liberação em lote. Contorne o CBGR por objeto em trabalhos com escopo de requisição."
 locale: "pt-br"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/pt-br/docs/cookbook/arenas"
 ---
 
@@ -270,7 +270,7 @@ relação ao armazenamento em `Heap<T>` e `List<T>`.
 
 - **[mem → arena](/pt-br/docs/stdlib/mem#generationalarena)**
 - **[mem → o protocolo alocador](/pt-br/docs/stdlib/mem#allocator-protocol)** —
-  o que `provide Allocator` realmente exige.
+  o que `provide AllocationContext` realmente exige.
 - **[mem → capacidades](/pt-br/docs/stdlib/mem#capabilities)** — os
   bits de capacidade carimbados junto à geração.
 - **[Desempenho](/pt-br/docs/guides/performance)** — quando usar arenas.

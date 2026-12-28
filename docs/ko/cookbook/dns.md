@@ -3,7 +3,7 @@ title: "DNS 조회"
 description: "비동기 조회와 커스텀 리졸버를 사용하여 호스트 이름(A, AAAA, MX, TXT, SRV, CNAME, PTR)을 해석합니다."
 locale: "ko"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/ko/docs/cookbook/dns"
 ---
 
@@ -123,8 +123,8 @@ async fn connect_direct() -> Result<TcpStream, core.io.IoError> {
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

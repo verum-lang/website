@@ -3,7 +3,7 @@ title: Viết một derive
 description: "Một meta fn nhỏ sinh mã triển khai giao thức."
 locale: "vi"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "afa32f51fe44136f"
+canonicalSha256: "65222e1531722c2c"
 slug: "/vi/docs/cookbook/write-a-derive"
 ---
 
@@ -16,8 +16,9 @@ Chúng ta sẽ xây dựng `@derive(DisplayAll)` — một phần triển khai `
 :::note{title="Trạng thái mở rộng hiện tại cho derive do người dùng định nghĩa"}
 Việc đăng ký trình xử lý derive tùy chỉnh sử dụng `@derive_macro("Name")` trên một `meta fn`.
 Trên đường dẫn biên dịch thông thường hiện nay, `@derive(...)` điều phối tới các derive
-dựng sẵn (`Debug`, `Clone`, `PartialEq`, `Default`, `Serialize`, `Deserialize`,
-`Command`), trong khi các trình xử lý `@derive_macro` tùy chỉnh do người dùng định nghĩa được đăng ký
+dựng sẵn (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`,
+`Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`,
+`ShellRender`, `Command`), trong khi các trình xử lý `@derive_macro` tùy chỉnh do người dùng định nghĩa được đăng ký
 trong `MetaRegistry` và phát ra `W0507` khi chưa được áp dụng. Xem
 [Ngôn ngữ → Siêu lập trình → Derives](/vi/docs/language/meta/derives).
 :::
@@ -25,7 +26,9 @@ trong `MetaRegistry` và phát ra `W0507` khi chưa được áp dụng. Xem
 `src/derives.vr`:
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -43,20 +46,27 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // Tính các câu lệnh định dạng cho từng trường trong mã meta: `$[for ...]`
+    // lặp qua một định danh trần được gán với một danh sách/tuple, và các điều kiện
+    // chạy trong mã meta trước khi ghép vào `quote { ... }`.
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -101,8 +111,7 @@ vì literal chuỗi).
 
 - `${expr}` — ghép kết quả của `expr` (một `TokenStream`).
 - `$var` — viết tắt của `${var}`.
-- `$[for x in iter { … }]` — lặp.
-- `$[if cond { … }]` — điều kiện.
+- `$[for x in list { … }]` — lặp qua một định danh trần được gán với một danh sách, mảng hoặc tuple (tính toán các điều kiện và phép biến đổi trong mã meta trước khi ghép).
 - `lift(v)` — chuyển đổi một giá trị thời điểm biên dịch (`Text`, `Int`, v.v.) thành token có thể ghép được.
 
 ### Gỡ lỗi quá trình khai triển {#debugging-the-expansion}
@@ -113,6 +122,7 @@ Không có lệnh `verum expand-macros` hay công cụ xuất riêng quá trình
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

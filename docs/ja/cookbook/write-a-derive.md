@@ -3,7 +3,7 @@ title: derive を書く
 description: "プロトコル実装を生成する小さな meta fn です。"
 locale: "ja"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "afa32f51fe44136f"
+canonicalSha256: "65222e1531722c2c"
 slug: "/ja/docs/cookbook/write-a-derive"
 ---
 
@@ -14,13 +14,15 @@ slug: "/ja/docs/cookbook/write-a-derive"
 ### マクロ本体 {#the-macro}
 
 :::note{title="ユーザー定義 derive の現在の展開状況"}
-カスタム derive ハンドラを登録するには、`meta fn` に `@derive_macro("Name")` を付与します。現在の通常のコンパイルパスでは、`@derive(...)` は組み込みの derive（`Debug`、`Clone`、`PartialEq`、`Default`、`Serialize`、`Deserialize`、`Command`）にディスパッチされる一方、ユーザー定義の `@derive_macro` ハンドラは `MetaRegistry` に登録され、未適用の場合は `W0507` を出力します。[言語仕様 → Meta → Derive](/ja/docs/language/meta/derives) を参照してください。
+カスタム derive ハンドラを登録するには、`meta fn` に `@derive_macro("Name")` を付与します。現在の通常のコンパイルパスでは、`@derive(...)` は組み込みの derive（`Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow`、`MysqlTypedRow`、`Debug`、`Default`、`Serialize`、`Deserialize`、`Display`、`Error`、`Builder`、`ShellRender`、`Command`）にディスパッチされる一方、ユーザー定義の `@derive_macro` ハンドラは `MetaRegistry` に登録され、未適用の場合は `W0507` を出力します。[言語仕様 → Meta → Derive](/ja/docs/language/meta/derives) を参照してください。
 :::
 
 `src/derives.vr`:
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -38,20 +40,27 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // フィールドごとのフォーマット文をメタコード内で計算する: `$[for ...]` は
+    // リスト／タプルに束縛された裸の識別子を反復し、条件分岐は `quote { ... }` へ
+    // 展開する前にメタコード側で実行する。
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -91,8 +100,7 @@ fn main() {
 
 - `${expr}` — `expr` の評価結果（`TokenStream`）を埋め込みます。
 - `$var` — `${var}` の短縮形です。
-- `$[for x in iter { … }]` — 繰り返しを展開します。
-- `$[if cond { … }]` — 条件付きで展開します。
+- `$[for x in list { … }]` — リスト、配列、またはタプルに束縛された裸の識別子に対する繰り返しを展開します（条件分岐や変換処理は展開前にメタコード側で計算してください）。
 - `lift(v)` — コンパイル時の値（`Text`、`Int` など）を埋め込み可能なトークンに変換します。
 
 ### 展開結果のデバッグ {#debugging-the-expansion}
@@ -103,6 +111,7 @@ fn main() {
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

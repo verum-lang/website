@@ -3,7 +3,7 @@ title: "为现有函数添加 @verify(formal)"
 description: 逐步将普通函数沿着验证阶梯向上提升。
 locale: "zh"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/zh/docs/cookbook/adding-verification"
 ---
 
@@ -94,10 +94,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-构建：
+构建并验证：
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 完成——能力路由器已将任务分发给 SMT 层，且后置条件在所有分支上均已得证。
@@ -148,7 +153,7 @@ fn critical_security_function(...) -> ... { ... }
 
 常见失败模式与修复方法：
 
-**"Timed out after 5000 ms"（5000 ms 后超时）**：无界量词、重度非线性运算，或求解器无法自行拆解的谓词。
+**"Timeout after 10000ms (limit 10000ms)"**（默认超时时间为 `10_000` ms）：无界量词、重度非线性运算，或求解器无法自行拆解的谓词。
 
 - 添加中间断言：`assert(helper_lemma());`——拆分证明过程。
 - 将复杂谓词移入命名的反射函数（reflected function），以便求解器复用。
@@ -162,7 +167,7 @@ fn critical_security_function(...) -> ... { ... }
 
 **"Cannot prove termination"（无法证明终止性）**：缺少 `decreases` 子句或度量表达式有误。
 
-- 任何良基度量都适用：`n - i`、`xs.len()`，以及按字典序排列的序对 `(xs.len(), ys.len())`。
+- 任何良基度量都适用：`n - i`、`xs.len()`，或以逗号分隔的字典序度量（`decreases xs.len(), ys.len()`）。
 - 对于非常规递归，可提供自定义的 `decreases measure_fn(&inputs)`。
 
 ### 工作流提示 {#workflow-tip}

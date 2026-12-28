@@ -3,7 +3,7 @@ title: "Depuración de un fallo SMT"
 description: "Cuando el solucionador no puede demostrar tu obligación: una guía de diagnóstico."
 locale: "es"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/es/docs/cookbook/smt-debug"
 ---
 
@@ -52,14 +52,14 @@ al código fuente. Por ejemplo, verificar
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 No hay línea fuente ni cursor: el contraejemplo es una lista plana de
@@ -90,15 +90,12 @@ Usa `verum verify --dump-smt <DIR>` para guardar las consultas SMT-LIB generadas
 para su inspección fuera de línea y `--check-smt-formula <FILE>` para reproducir
 una única consulta.
 
-Mide el tiempo de cada obligación:
+Mide el tiempo de cada obligación con `verum verify --profile-obligation`
+(mientras que `verum analyze --refinement` produce un resumen estático de
+cobertura de refinamientos sin tiempos del solucionador):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Guía — «el solucionador no puede demostrar una obligación verdadera» {#playbook-solver-can-t-prove-a-true-obligation}
@@ -134,7 +131,8 @@ necesita respaldo explícito de un invariante.
 #### 3. Falta `decreases` {#3-missing-decreases}
 
 La terminación de bucles no se demuestra automáticamente para bucles
-complejos. Proporciona una cláusula explícita `decreases measure;`.
+complejos. Proporciona una cláusula explícita `decreases measure` (sin punto y
+coma al final).
 
 #### 4. Problemas con cuantificadores {#4-quantifier-trouble}
 

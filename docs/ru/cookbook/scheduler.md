@@ -3,7 +3,7 @@ title: "Планирование работы с интервалами и cron"
 description: "Периодические таймеры (TimerInterval, Interval, AsyncInterval), расписания cron, джиттер и кучи дедлайнов."
 locale: "ru"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/ru/docs/cookbook/scheduler"
 ---
 
@@ -222,20 +222,38 @@ fn spin_until(deadline: Instant) {
 ### Управление множеством независимых дедлайнов {#managing-many-independent-deadlines}
 
 Когда один планировщик отслеживает сотни или тысячи независимых дедлайнов
-(например, таймауты по соединениям или очереди повторов), храните пары
-`(deadline, id)` в мин-куче с помощью
-`core.collections.heap.{BinaryHeap, Reverse}` и взводите один `sleep_until`
-для ближайшей записи:
+(например, таймауты по соединениям или очереди повторов), храните именованную
+запись, реализующую `Ord`, в мин-куче с помощью
+`core.collections.heap.{BinaryHeap, Reverse}` (кортежи не реализуют `Ord`, а
+внутреннее поле `Reverse` является приватным — извлекайте его с помощью
+`into_inner()`) и взводите один `sleep_until` для ближайшей записи:
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

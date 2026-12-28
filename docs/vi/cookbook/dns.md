@@ -3,7 +3,7 @@ title: "Tra cứu DNS"
 description: "Phân giải tên miền — A, AAAA, MX, TXT, SRV, CNAME, PTR — với tra cứu bất đồng bộ và bộ phân giải tùy chỉnh."
 locale: "vi"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/vi/docs/cookbook/dns"
 ---
 
@@ -140,8 +140,8 @@ và thử tuần tự các địa chỉ trả về:
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

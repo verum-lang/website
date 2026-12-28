@@ -3,7 +3,7 @@ title: DNS ルックアップ
 description: 非同期ルックアップやカスタムリゾルバを使って、ホスト名（A、AAAA、MX、TXT、SRV、CNAME、PTR）を名前解決します。
 locale: "ja"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/ja/docs/cookbook/dns"
 ---
 
@@ -123,8 +123,8 @@ Happy-eyeballs（RFC 8305 — IPv6 に先行時間を与えつつ IPv4 と IPv6 
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

@@ -3,7 +3,7 @@ title: "Menambahkan @verify(formal) ke fungsi yang sudah ada"
 description: Naikkan sebuah fungsi biasa secara bertahap melalui tangga verifikasi.
 locale: "id"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/id/docs/cookbook/adding-verification"
 ---
 
@@ -96,10 +96,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-Bangun proyek:
+Bangun dan verifikasi:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Selesai — perute kapabilitas meneruskannya ke lapisan SMT dan pascakondisi
@@ -154,7 +159,7 @@ fn critical_security_function(...) -> ... { ... }
 
 Mode kegagalan umum dan solusinya:
 
-**"Timed out after 5000 ms"**: kuantor tak terbatas, nonlinearitas yang berat,
+**"Timeout after 10000ms (limit 10000ms)"** (batas waktu bawaan adalah `10_000` ms): kuantor tak terbatas, nonlinearitas yang berat,
 atau predikat yang tidak dapat diuraikan oleh solver.
 
 - Tambahkan asersi perantara: `assert(helper_lemma());` — memecah
@@ -175,8 +180,8 @@ kontrak.
 
 **"Cannot prove termination"**: `decreases` tidak ada atau keliru.
 
-- Setiap ukuran yang berdasar baik (well-founded) dapat dipakai: `n - i`, `xs.len()`, urutan pasangan
-  `(xs.len(), ys.len())` secara leksikografis.
+- Setiap ukuran yang berdasar baik (well-founded) dapat dipakai: `n - i`, `xs.len()`, atau ukuran
+  leksikografis yang dipisahkan koma (`decreases xs.len(), ys.len()`).
 - Untuk rekursi yang tidak biasa, berikan `decreases measure_fn(&inputs)`.
 
 ### Kiat alur kerja {#workflow-tip}

@@ -3,7 +3,7 @@ title: C 라이브러리 호출하기
 description: 'extern "C" 블록, 경계 계약, 타입 마샬링.'
 locale: "ko"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/ko/docs/cookbook/ffi"
 ---
 
@@ -51,8 +51,8 @@ Verum 래퍼는 다음과 같이 작성합니다:
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -82,9 +82,9 @@ ffi FooC {
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -98,7 +98,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -125,7 +125,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (출력 매개변수) | `*mut T` |
 | `void *` | `*const Byte` 또는 불투명(opaque) 타입 |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;` (명시적 `= N` 판별자(discriminant)는 파싱되지만 폐기됩니다; 사용자 지정 C 열거형 값에는 `Int32` 상수를 사용하십시오) |
 
 ### 문자열 {#strings}
 
@@ -217,16 +217,11 @@ let absent = unsafe { bsearch(&missing as *const Byte, base, 4, 1, compare_bytes
 
 ### 링크 {#linking}
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # relative to project
-cflags = ["-DVERSION=3"]
-```
-
-시스템 전역에 설치된 라이브러리의 경우 `[ffi.foo] kind = "system"`을 사용합니다.
+`@ffi("libfoo.so")`와 `@extern("libfoo.so")`에 지정한 라이브러리 이름이
+선언 위치에서 외래 라이브러리를 식별합니다. `verum.toml`에는
+`[ffi.<name>]` 테이블이 없습니다 — 추가 네이티브 라이브러리 검색 경로와 링커
+인자는 `verum.toml`의 `[linker]` 아래에 전달하십시오(또는 `verum build` 실행 중
+플랫폼 링커 환경을 통해 전달하십시오).
 
 ### 불투명 핸들 {#opaque-handles}
 

@@ -3,7 +3,7 @@ title: "インターバルと cron による処理のスケジューリング"
 description: "定期タイマー（TimerInterval、Interval、AsyncInterval）、cron スケジュール、ジッター、デッドラインヒープ。"
 locale: "ja"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/ja/docs/cookbook/scheduler"
 ---
 
@@ -193,17 +193,34 @@ fn spin_until(deadline: Instant) {
 
 ### 多くの独立したデッドラインの管理 {#managing-many-independent-deadlines}
 
-単一のスケジューラが数百〜数千の独立したデッドライン（接続ごとのタイムアウトやリトライキューなど）を追跡する場合は、`core.collections.heap.{BinaryHeap, Reverse}` を使って `(deadline, id)` のペアを最小ヒープに格納し、最も早いエントリに対して単一の `sleep_until` を設定してください：
+単一のスケジューラが数百〜数千の独立したデッドライン（接続ごとのタイムアウトやリトライキューなど）を追跡する場合は、`core.collections.heap.{BinaryHeap, Reverse}` を使って `Ord` を実装した名前付きレコードを最小ヒープに格納し（タプルは `Ord` を実装せず、`Reverse` の内部フィールドはプライベートであるため `into_inner()` で取り出します）、最も早いエントリに対して単一の `sleep_until` を設定してください：
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

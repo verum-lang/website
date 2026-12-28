@@ -3,7 +3,7 @@ title: DNS-запросы
 description: Разрешение имён хостов — A, AAAA, MX, TXT, SRV, CNAME, PTR — с асинхронными запросами и пользовательскими резолверами.
 locale: "ru"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/ru/docs/cookbook/dns"
 ---
 
@@ -140,8 +140,8 @@ Happy Eyeballs (RFC 8305 — гонка IPv4 и IPv6 с форой для IPv6) 
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

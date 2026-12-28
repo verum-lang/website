@@ -218,20 +218,38 @@ other tasks. Offload it to a dedicated thread with
 ### Managing many independent deadlines
 
 When a single scheduler tracks hundreds or thousands of independent
-deadlines (such as per-connection timeouts or retry queues), store
-`(deadline, id)` pairs in a min-heap using
-`core.collections.heap.{BinaryHeap, Reverse}` and arm a single
-`sleep_until` for the earliest entry:
+deadlines (such as per-connection timeouts or retry queues), store a
+named record implementing `Ord` in a min-heap using
+`core.collections.heap.{BinaryHeap, Reverse}` (tuples do not implement
+`Ord`, and `Reverse`'s inner field is private — extract it with
+`into_inner()`) and arm a single `sleep_until` for the earliest entry:
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

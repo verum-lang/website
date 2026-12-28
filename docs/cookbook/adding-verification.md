@@ -92,10 +92,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-Build:
+Build and verify:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Done — the capability router dispatched to the SMT layer and the postcondition
@@ -150,7 +155,7 @@ fn critical_security_function(...) -> ... { ... }
 
 Common failure modes and fixes:
 
-**"Timed out after 5000 ms"**: unbounded quantifier, heavy
+**"Timeout after 10000ms (limit 10000ms)"** (default timeout is `10_000` ms): unbounded quantifier, heavy
 nonlinearity, or a predicate the solver can't decompose.
 
 - Add an intermediate assertion: `assert(helper_lemma());` — splits
@@ -171,8 +176,8 @@ the contract.
 
 **"Cannot prove termination"**: missing or wrong `decreases`.
 
-- Every well-founded measure works: `n - i`, `xs.len()`, pair-order
-  `(xs.len(), ys.len())` lex.
+- Every well-founded measure works: `n - i`, `xs.len()`, or lexicographic
+  comma-separated measures (`decreases xs.len(), ys.len()`).
 - For unusual recursion, supply a `decreases measure_fn(&inputs)`.
 
 ### Workflow tip

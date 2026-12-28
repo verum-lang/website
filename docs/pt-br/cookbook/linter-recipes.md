@@ -4,7 +4,7 @@ title: Receitas do linter
 description: "Documentação do Verum: Receitas do linter."
 locale: "pt-br"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/pt-br/docs/cookbook/linter-recipes"
 ---
 
@@ -388,8 +388,8 @@ Rust? `[lint.custom.ast_match]` descreve o formato da AST declarativamente:
 name        = "no-unwrap-in-prod"
 description = "use `?` ou `expect(\"por quê\")` em vez de unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -421,7 +421,7 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe é reservado para o runtime / pontes FFI"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
@@ -429,7 +429,10 @@ kind = "unsafe_block"
 Regras de padrão AST são estritamente mais precisas do que regras regex —
 elas percorrem o módulo analisado via `verum_ast::visitor::Visitor`,
 portanto não disparam em texto dentro de literais de string ou comentários.
-Elas participam de `[lint.severity]`, substituições por arquivo e
+Observe que `paths` e `exclude` de `[[lint.custom]]` correspondem a
+substrings literais de caminho (como `"src/"` ou `"src/legacy/"`), ao
+contrário de `[lint.per_file_overrides]`, que usa padrões glob. Regras
+personalizadas participam de `[lint.severity]`, substituições por arquivo e
 `@allow(...)` exatamente como as regras integradas.
 
 ## Lendo a saída do lint programaticamente {#reading-lint-output-programmatically}

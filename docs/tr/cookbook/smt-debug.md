@@ -3,7 +3,7 @@ title: Bir SMT hatasını ayıklama
 description: "Çözücü yükümlülüğünüzü kanıtlayamadığında — tanı kılavuzu."
 locale: "tr"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/tr/docs/cookbook/smt-debug"
 ---
 
@@ -53,14 +53,14 @@ doğrulamak şu çıktıyı üretir:
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Kaynak satırı veya imleç yoktur — karşı-örnek, `Counterexample:` altında
@@ -91,15 +91,12 @@ yansıtılmadığı (reflect edilmediği) için *kısıtsız* kalan bir hedef.
 `verum verify --dump-smt <DIR>` ve tek bir sorguyu yeniden oynatmak için
 `--check-smt-formula <FILE>` kullanın.
 
-Her yükümlülüğün süresini ölçün:
+Her yükümlülüğün süresini `verum verify --profile-obligation` ile ölçün
+(`verum analyze --refinement` ise çözücü süreleri olmadan statik bir
+iyileştirme kapsamı özeti üretir):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Kılavuz — "çözücü doğru bir yükümlülüğü kanıtlayamıyor" {#playbook-solver-can-t-prove-a-true-obligation}
@@ -134,7 +131,7 @@ her bileşenin bir değişmezden açık destek alması gerekir.
 #### 3. Eksik `decreases` {#3-missing-decreases}
 
 Karmaşık döngüler için döngü sonlanması otomatik olarak kanıtlanmaz.
-Açık bir `decreases measure;` tümcesi sağlayın.
+Açık bir `decreases measure` tümcesi sağlayın (sonda noktalı virgül olmadan).
 
 #### 4. Niceleyici sorunu {#4-quantifier-trouble}
 

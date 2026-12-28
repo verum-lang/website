@@ -3,7 +3,7 @@ title: "Wyszukiwanie DNS"
 description: "Rozwiązywanie nazw hostów — A, AAAA, MX, TXT, SRV, CNAME, PTR — z asynchronicznym wyszukiwaniem i własnymi resolverami."
 locale: "pl"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/pl/docs/cookbook/dns"
 ---
 
@@ -124,8 +124,8 @@ Algorytm happy-eyeballs (RFC 8305 — wyścig IPv4 i IPv6 z wyprzedzeniem dla IP
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

@@ -3,7 +3,7 @@ title: Eine C-Bibliothek aufrufen
 description: 'extern "C"-Blöcke, Grenzverträge, Typ-Marshalling.'
 locale: "de"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/de/docs/cookbook/ffi"
 ---
 
@@ -53,8 +53,8 @@ Ein Verum-Wrapper:
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -92,9 +92,9 @@ ohne Funktion beginnt, parst daher nicht. Ihre Werte werden geprüft:
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -108,7 +108,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -135,7 +135,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (Out-Param) | `*mut T` |
 | `void *` | `*const Byte` oder opaker Typ |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;` (explizite `= N`-Diskriminanten werden geparst und verworfen; verwenden Sie `Int32`-Konstanten für benutzerdefinierte C-Enum-Werte) |
 
 ### Strings {#strings}
 
@@ -234,16 +234,11 @@ Aufrufs synchron.
 
 ### Linken {#linking}
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # relativ zum Projekt
-cflags = ["-DVERSION=3"]
-```
-
-Oder `[ffi.foo] kind = "system"` für systemweit installierte Bibliotheken.
+Bibliotheksnamen auf `@ffi("libfoo.so")` und `@extern("libfoo.so")` identifizieren die
+Fremdbibliothek am Deklarationsort. `verum.toml` besitzt keine
+`[ffi.<name>]`-Tabelle — übergeben Sie zusätzliche Suchpfade für native Bibliotheken und
+Linker-Argumente unter `[linker]` in `verum.toml` (oder über die Plattform-Linker-Umgebung
+während `verum build`).
 
 ### Opake Handles {#opaque-handles}
 

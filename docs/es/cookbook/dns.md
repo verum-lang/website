@@ -3,7 +3,7 @@ title: Resolución DNS
 description: Resuelve nombres de host — A, AAAA, MX, TXT, SRV, CNAME, PTR — con consultas asíncronas y resolutores personalizados.
 locale: "es"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/es/docs/cookbook/dns"
 ---
 
@@ -142,8 +142,8 @@ no está implementado. Ni `TcpStream.connect_happy_eyeballs_async` ni
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

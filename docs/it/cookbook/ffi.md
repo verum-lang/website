@@ -3,7 +3,7 @@ title: Chiamare una libreria C
 description: 'Blocchi extern "C", contratti di confine, marshalling dei tipi.'
 locale: "it"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/it/docs/cookbook/ffi"
 ---
 
@@ -53,8 +53,8 @@ Un wrapper Verum:
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -93,9 +93,9 @@ effect". Combina gli effetti con `+`, non con la virgola.
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -109,7 +109,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -136,7 +136,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (parametro out) | `*mut T` |
 | `void *` | `*const Byte` o tipo opaco |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;` (i discriminanti espliciti `= N` vengono analizzati e scartati; usa costanti `Int32` per valori enum C personalizzati) |
 
 ### Stringhe {#strings}
 
@@ -236,16 +236,11 @@ viene eseguito in modo sincrono durante ogni chiamata.
 
 ### Collegamento (linking) {#linking}
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # relative to project
-cflags = ["-DVERSION=3"]
-```
-
-Oppure `[ffi.foo] kind = "system"` per le librerie installate a livello di sistema.
+I nomi di libreria su `@ffi("libfoo.so")` e `@extern("libfoo.so")` identificano
+la libreria esterna nel punto di dichiarazione. `verum.toml` non dispone di una
+tabella `[ffi.<name>]` — passa percorsi di ricerca aggiuntivi per le librerie
+native e argomenti per il linker sotto `[linker]` in `verum.toml` (oppure
+tramite l'ambiente del linker della piattaforma durante `verum build`).
 
 ### Handle opachi {#opaque-handles}
 

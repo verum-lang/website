@@ -3,7 +3,7 @@ title: SMT 실패 디버깅
 description: "솔버가 검증 의무를 증명할 수 없을 때 참고하는 진단 플레이북입니다."
 locale: "ko"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/ko/docs/cookbook/smt-debug"
 ---
 
@@ -51,14 +51,14 @@ fn main() {
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 소스 줄 번호나 캐럿(`^`) 표시는 없으며, 반례는 `Counterexample:` 아래에
@@ -88,15 +88,12 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
 `verum verify --dump-smt <DIR>`을, 단일 쿼리를 리플레이하려면
 `--check-smt-formula <FILE>`을 사용합니다.
 
-각 검증 의무의 소요 시간을 측정할 수도 있습니다.
+`verum verify --profile-obligation`으로 각 검증 의무의 소요 시간을 측정할 수
+있습니다(반면 `verum analyze --refinement`는 솔버 소요 시간 없이 정적 정제(refinement)
+커버리지 요약만 생성합니다):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### 플레이북 — "솔버가 참인 검증 의무를 증명하지 못함" {#playbook-solver-can-t-prove-a-true-obligation}
@@ -132,7 +129,7 @@ fn push_grows_len(s: Stack<Int>, x: Int) {
 #### 3. 누락된 `decreases` {#3-missing-decreases}
 
 복잡한 루프의 경우 루프 종료가 자동으로 증명되지 않습니다.
-명시적인 `decreases measure;` 절을 제공하십시오.
+명시적인 `decreases measure` 절을 제공하십시오(끝에 세미콜론을 붙이지 마십시오).
 
 #### 4. 한정자(Quantifier) 문제 {#4-quantifier-trouble}
 

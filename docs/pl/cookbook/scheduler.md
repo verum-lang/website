@@ -3,7 +3,7 @@ title: "Planowanie pracy za pomocą interwałów i wyrażeń cron"
 description: "Timery okresowe (TimerInterval, Interval, AsyncInterval), harmonogramy cron, rozrzut losowy (jitter) oraz kopce terminów granicznych."
 locale: "pl"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/pl/docs/cookbook/scheduler"
 ---
 
@@ -225,19 +225,38 @@ dedykowany wątek za pomocą `core.async.task.spawn_blocking`.
 
 Gdy pojedynczy harmonogram śledzi setki lub tysiące niezależnych terminów
 granicznych (np. limity czasu dla połączeń lub kolejki ponowień), przechowuj
-pary `(deadline, id)` w kopcu minimum przy użyciu
-`core.collections.heap.{BinaryHeap, Reverse}` i uzbrajaj pojedyncze
-`sleep_until` dla najwcześniejszego wpisu:
+nazwany rekord implementujący `Ord` w kopcu minimum przy użyciu
+`core.collections.heap.{BinaryHeap, Reverse}` (krotki nie implementują
+`Ord`, a wewnętrzne pole `Reverse` jest prywatne — wyodrębnij je za pomocą
+`into_inner()`) i uzbrajaj pojedyncze `sleep_until` dla najwcześniejszego
+wpisu:
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

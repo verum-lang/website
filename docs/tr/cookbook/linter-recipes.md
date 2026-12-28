@@ -4,7 +4,7 @@ title: "Linter tarifleri"
 description: "Verum belgeleri: Linter tarifleri."
 locale: "tr"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/tr/docs/cookbook/linter-recipes"
 ---
 
@@ -380,8 +380,8 @@ istiyorsunuz? `[lint.custom.ast_match]` AST biçimini bildirimsel olarak tanıml
 name        = "no-unwrap-in-prod"
 description = "unwrap() yerine `?` veya `expect(\"neden\")` kullanın"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -413,7 +413,7 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe yalnızca çalışma zamanı / FFI köprüleri için ayrılmıştır"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
@@ -421,8 +421,11 @@ kind = "unsafe_block"
 AST kalıp kuralları düzenli ifade kurallarından kesinlikle daha duyarlıdır —
 ayrıştırılmış modülü `verum_ast::visitor::Visitor` üzerinden dolaşırlar, bu
 nedenle dize hazır değerleri veya yorumlar içindeki metinlerde tetiklenmezler.
-`[lint.severity]`, dosya bazlı geçersiz kılmalar ve `@allow(...)` mekanizmalarına
-tıpkı yerleşik kurallar gibi katılırlar.
+`[[lint.custom]]` içindeki `paths` ve `exclude` alanlarının, glob kalıpları
+kullanan `[lint.per_file_overrides]` bölümünün aksine düz yol alt dizgilerini
+(örneğin `"src/"` veya `"src/legacy/"`) eşleştirdiğini unutmayın. Özel kurallar
+`[lint.severity]`, dosya bazlı geçersiz kılmalar ve `@allow(...)`
+mekanizmalarına tıpkı yerleşik kurallar gibi katılır.
 
 ## Lint çıktısını programatik olarak okuma {#reading-lint-output-programmatically}
 

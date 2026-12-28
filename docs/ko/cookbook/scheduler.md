@@ -3,7 +3,7 @@ title: "인터벌과 cron을 사용한 작업 스케줄링"
 description: "주기적 타이머(TimerInterval, Interval, AsyncInterval), cron 스케줄, 지터, 그리고 마감 시간 힙."
 locale: "ko"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/ko/docs/cookbook/scheduler"
 ---
 
@@ -220,18 +220,36 @@ fn spin_until(deadline: Instant) {
 
 단일 스케줄러가 수백 또는 수천 개의 독립적인 마감 시간(예: 연결별 타임아웃이나
 재시도 큐)을 추적할 때는 `core.collections.heap.{BinaryHeap, Reverse}`를 사용해
-`(deadline, id)` 쌍을 최소 힙에 저장하고 가장 이른 항목에 대해서만 하나의
-`sleep_until`을 설정하십시오:
+`Ord`를 구현하는 명명된 레코드를 최소 힙에 저장하고(튜플은 `Ord`를 구현하지
+않으며 `Reverse`의 내부 필드는 비공개이므로 `into_inner()`로 추출하십시오),
+가장 이른 항목에 대해서만 하나의 `sleep_until`을 설정하십시오:
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

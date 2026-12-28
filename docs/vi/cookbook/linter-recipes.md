@@ -4,7 +4,7 @@ title: "Các công thức sử dụng linter"
 description: "Tài liệu Verum: Các công thức sử dụng linter."
 locale: "vi"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/vi/docs/cookbook/linter-recipes"
 ---
 
@@ -380,8 +380,8 @@ Bạn muốn cấm `.unwrap()` trong mã production mà không phải viết m�
 name        = "no-unwrap-in-prod"
 description = "use `?` or `expect(\"why\")` instead of unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -413,16 +413,18 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe is reserved for the runtime / FFI bridges"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
 
 Các quy tắc mẫu AST chính xác hơn hẳn quy tắc regex — chúng
 duyệt mô-đun đã phân tích cú pháp thông qua `verum_ast::visitor::Visitor`, nên sẽ không
-kích hoạt nhầm trên văn bản bên trong chuỗi ký tự hay chú thích. Chúng tham gia
-vào `[lint.severity]`, phần ghi đè theo từng tệp, và `@allow(...)` y hệt
-như các quy tắc tích hợp sẵn.
+kích hoạt nhầm trên văn bản bên trong chuỗi ký tự hay chú thích. Lưu ý rằng `paths` và
+`exclude` của `[[lint.custom]]` khớp theo chuỗi con đường dẫn nguyên văn (như `"src/"` hoặc
+`"src/legacy/"`), khác với `[lint.per_file_overrides]` vốn sử dụng mẫu glob.
+Các quy tắc tùy chỉnh tham gia vào `[lint.severity]`, phần ghi đè theo từng tệp,
+và `@allow(...)` y hệt như các quy tắc tích hợp sẵn.
 
 ## Đọc đầu ra lint bằng chương trình {#reading-lint-output-programmatically}
 

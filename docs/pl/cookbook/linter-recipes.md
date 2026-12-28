@@ -4,7 +4,7 @@ title: Przepisy dla lintera
 description: "Dokumentacja Verum: Przepisy dla lintera."
 locale: "pl"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/pl/docs/cookbook/linter-recipes"
 ---
 
@@ -383,8 +383,8 @@ Ruście? `[lint.custom.ast_match]` opisuje kształt AST deklaratywnie:
 name        = "no-unwrap-in-prod"
 description = "use `?` or `expect(\"why\")` instead of unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -416,7 +416,7 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe is reserved for the runtime / FFI bridges"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
@@ -424,7 +424,10 @@ kind = "unsafe_block"
 Reguły wzorców AST są znacznie bardziej precyzyjne niż reguły wyrażeń
 regularnych — przechodzą po sparsowanym module za pomocą
 `verum_ast::visitor::Visitor`, więc nie zadziałają na tekście wewnątrz
-literałów napisowych ani komentarzy. Uczestniczą w `[lint.severity]`,
+literałów napisowych ani komentarzy. Zauważ, że pola `paths` i `exclude`
+w `[[lint.custom]]` dopasowują dosłowne podciągi ścieżek (takie jak `"src/"`
+lub `"src/legacy/"`), w przeciwieństwie do `[lint.per_file_overrides]`, które
+używa wzorców glob. Reguły niestandardowe uczestniczą w `[lint.severity]`,
 nadpisaniach per plik oraz `@allow(...)` dokładnie tak samo jak reguły
 wbudowane.
 

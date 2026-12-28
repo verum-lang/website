@@ -48,14 +48,14 @@ diagnostic. For example, verifying
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 There's no source line or caret — the counter-example is a flat list
@@ -86,15 +86,12 @@ reflected.
 Use `verum verify --dump-smt <DIR>` to save generated SMT-LIB queries for
 offline inspection and `--check-smt-formula <FILE>` to replay a single query.
 
-Time each obligation:
+Time each obligation with `verum verify --profile-obligation` (whereas
+`verum analyze --refinement` produces a static refinement-coverage
+summary without solver timings):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Playbook — "solver can't prove a true obligation"
@@ -129,7 +126,7 @@ explicit support from an invariant.
 #### 3. Missing `decreases`
 
 Loop termination isn't proven automatically for complex loops.
-Supply an explicit `decreases measure;` clause.
+Supply an explicit `decreases measure` clause (with no trailing semicolon).
 
 #### 4. Quantifier trouble
 

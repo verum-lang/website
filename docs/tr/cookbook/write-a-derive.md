@@ -3,7 +3,7 @@ title: Bir derive yazma
 description: "Bir protokol gerçeklemesi üreten küçük bir meta fn."
 locale: "tr"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "afa32f51fe44136f"
+canonicalSha256: "65222e1531722c2c"
 slug: "/tr/docs/cookbook/write-a-derive"
 ---
 
@@ -17,8 +17,9 @@ Bir kaydın her alanını yazdıran bir `Display` gerçeklemesi —
 :::note{title="Kullanıcı tanımlı türetmeler için mevcut genişletme durumu"}
 Özel bir derive işleyicisi kaydetmek için bir `meta fn` üzerinde `@derive_macro("Name")`
 kullanılır. Bugün olağan derleme yolunda `@derive(...)` yerleşik türetmelere
-(`Debug`, `Clone`, `PartialEq`, `Default`, `Serialize`, `Deserialize`,
-`Command`) yönlendirilirken, kullanıcı tanımlı `@derive_macro` işleyicileri
+(`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`,
+`Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`,
+`ShellRender`, `Command`) yönlendirilirken, kullanıcı tanımlı `@derive_macro` işleyicileri
 `MetaRegistry` defterine kaydedilir ve uygulanmadığında `W0507` üretir. Bkz.
 [Dil → Meta → Türetmeler](/tr/docs/language/meta/derives).
 :::
@@ -26,7 +27,9 @@ kullanılır. Bugün olağan derleme yolunda `@derive(...)` yerleşik türetmele
 `src/derives.vr`:
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -44,20 +47,27 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // Alan başına biçimlendirme deyimlerini meta kodda hesaplayın: `$[for ...]`
+    // bir liste/demete bağlı çıplak bir tanımlayıcı üzerinde yineler ve koşullar
+    // `quote { ... }` içine eklenmeden önce meta kodda çalışır.
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -107,8 +117,7 @@ biçimleri:
 
 - `${expr}` — `expr` sonucunu (bir `TokenStream`) ekle.
 - `$var` — `${var}` için kısa gösterim.
-- `$[for x in iter { … }]` — yineleme.
-- `$[if cond { … }]` — koşullu.
+- `$[for x in list { … }]` — bir liste, dizi veya demete bağlı çıplak bir tanımlayıcı üzerinde yineleme (eklemeden önce koşulları ve dönüşümleri meta kodda hesaplayın).
 - `lift(v)` — bir derleme zamanı değerini (`Text`, `Int`, vb.)
   eklenebilir bir belirtece dönüştür.
 
@@ -122,6 +131,7 @@ bildirim davranışını `verum check` ve `verum run` ile denetleyin.
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

@@ -3,7 +3,7 @@ title: "DNS-пошук"
 description: "Розв'язання імен хостів — A, AAAA, MX, TXT, SRV, CNAME, PTR — за допомогою асинхронних запитів і власних резолверів."
 locale: "uk"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/uk/docs/cookbook/dns"
 ---
 
@@ -141,8 +141,8 @@ IPv6) не реалізовано. У `core.net` немає ані `TcpStream.co
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

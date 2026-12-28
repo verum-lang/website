@@ -3,7 +3,7 @@ title: 编写 derive
 description: 使用小型 meta fn 生成协议实现。
 locale: "zh"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "afa32f51fe44136f"
+canonicalSha256: "65222e1531722c2c"
 slug: "/zh/docs/cookbook/write-a-derive"
 ---
 
@@ -14,13 +14,15 @@ slug: "/zh/docs/cookbook/write-a-derive"
 ### 宏实现 {#the-macro}
 
 :::note{title="用户自定义派生的当前展开状态"}
-在 `meta fn` 上使用 `@derive_macro("Name")` 注册自定义派生处理器。在当今的常规编译路径上，`@derive(...)` 会分派至内置派生（`Debug`、`Clone`、`PartialEq`、`Default`、`Serialize`、`Deserialize`、`Command`），而用户自定义的 `@derive_macro` 处理器则注册在 `MetaRegistry` 中，并在未应用时产生 `W0507`。请参阅[语言特性 → 元编程 → 派生](/zh/docs/language/meta/derives)。
+在 `meta fn` 上使用 `@derive_macro("Name")` 注册自定义派生处理器。在当今的常规编译路径上，`@derive(...)` 会分派至内置派生（`Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow`、`MysqlTypedRow`、`Debug`、`Default`、`Serialize`、`Deserialize`、`Display`、`Error`、`Builder`、`ShellRender`、`Command`），而用户自定义的 `@derive_macro` 处理器则注册在 `MetaRegistry` 中，并在未应用时产生 `W0507`。请参阅[语言特性 → 元编程 → 派生](/zh/docs/language/meta/derives)。
 :::
 
 `src/derives.vr`：
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -38,20 +40,26 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // 在元代码中计算每个字段的格式化语句：`$[for ...]` 会遍历绑定到
+    // 列表/元组的裸标识符，而条件判断在拼接进 `quote { ... }` 之前于元代码中执行。
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -91,8 +99,7 @@ fn main() {
 
 - `${expr}`——拼接 `expr` 的求值结果（一个 `TokenStream`）。
 - `$var`——`${var}` 的简写形式。
-- `$[for x in iter { … }]`——重复展开。
-- `$[if cond { … }]`——条件展开。
+- `$[for x in list { … }]`——对绑定到列表、数组或元组的裸标识符进行重复展开（在拼接之前先在元代码中计算条件判断与转换）。
 - `lift(v)`——将编译期值（`Text`、`Int` 等）转换为可拼接的词法单元。
 
 ### 调试宏展开 {#debugging-the-expansion}
@@ -103,6 +110,7 @@ fn main() {
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

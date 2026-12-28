@@ -3,7 +3,7 @@ title: Depurando uma falha SMT
 description: "Quando o solver não consegue provar sua obrigação — um guia de diagnóstico."
 locale: "pt-br"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/pt-br/docs/cookbook/smt-debug"
 ---
 
@@ -52,14 +52,14 @@ ancorado no código-fonte. Por exemplo, verificar
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Não há linha de código-fonte nem cursor — o contraexemplo é uma lista plana
@@ -89,15 +89,12 @@ está *sem restrições* porque seu predicado nunca foi refletido.
 Use `verum verify --dump-smt <DIR>` para salvar as consultas SMT-LIB geradas
 para inspeção offline e `--check-smt-formula <FILE>` para reproduzir uma única consulta.
 
-Meça o tempo de cada obrigação:
+Meça o tempo de cada obrigação com `verum verify --profile-obligation`
+(enquanto `verum analyze --refinement` produz um resumo estático de
+cobertura de refinamentos sem tempos do solver):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← lento
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problema
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Guia — "o solver não consegue provar uma obrigação verdadeira" {#playbook-solver-can-t-prove-a-true-obligation}
@@ -132,7 +129,7 @@ de suporte explícito de um invariante.
 #### 3. `decreases` ausente {#3-missing-decreases}
 
 O término de laços não é provado automaticamente para laços complexos.
-Forneça uma cláusula explícita `decreases measure;`.
+Forneça uma cláusula explícita `decreases measure` (sem ponto e vírgula ao final).
 
 #### 4. Problemas com quantificadores {#4-quantifier-trouble}
 

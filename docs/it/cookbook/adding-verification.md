@@ -3,7 +3,7 @@ title: "Aggiungere @verify(formal) a una funzione esistente"
 description: "Portare una funzione ordinaria lungo la scala di verifica."
 locale: "it"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/it/docs/cookbook/adding-verification"
 ---
 
@@ -98,10 +98,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-Compilazione:
+Compilazione e verifica:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Fatto — il router delle capability ha instradato la verifica verso il livello
@@ -156,7 +161,7 @@ fn critical_security_function(...) -> ... { ... }
 
 Modalità di errore comuni e soluzioni:
 
-**"Timed out after 5000 ms"**: quantificatore non limitato, forte non
+**"Timeout after 10000ms (limit 10000ms)"** (il timeout predefinito è `10_000` ms): quantificatore non limitato, forte non
 linearità o un predicato che il solver non riesce a scomporre.
 
 - Aggiungi un'asserzione intermedia: `assert(helper_lemma());` — suddivide
@@ -178,8 +183,8 @@ contratto.
 
 **"Cannot prove termination"**: `decreases` mancante o errato.
 
-- Va bene qualsiasi misura ben fondata: `n - i`, `xs.len()`, ordine
-  lessicografico a coppie `(xs.len(), ys.len())`.
+- Va bene qualsiasi misura ben fondata: `n - i`, `xs.len()` oppure misure
+  lessicografiche separate da virgole (`decreases xs.len(), ys.len()`).
 - Per ricorsioni insolite, fornisci `decreases measure_fn(&inputs)`.
 
 ### Consiglio di workflow {#workflow-tip}

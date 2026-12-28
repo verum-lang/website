@@ -3,7 +3,7 @@ title: DNS-Auflösung
 description: Hostnamen auflösen — A, AAAA, MX, TXT, SRV, CNAME, PTR — mit asynchronen Lookups und eigenen Resolvern.
 locale: "de"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/de/docs/cookbook/dns"
 ---
 
@@ -147,8 +147,8 @@ sequenziell durch:
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

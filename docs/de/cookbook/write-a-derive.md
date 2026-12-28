@@ -3,7 +3,7 @@ title: Ein Derive schreiben
 description: Eine kleine meta fn, die eine Protokollimplementierung generiert.
 locale: "de"
 canonicalId: "cookbook/write-a-derive"
-canonicalSha256: "afa32f51fe44136f"
+canonicalSha256: "65222e1531722c2c"
 slug: "/de/docs/cookbook/write-a-derive"
 ---
 
@@ -16,14 +16,16 @@ Feld eines Records ausgibt.
 
 :::note{title="Aktueller Expansionsstatus für benutzerdefinierte Derives"}
 Die Registrierung eines benutzerdefinierten Derive-Handlers verwendet `@derive_macro("Name")` auf einer `meta fn`.
-Auf dem gewöhnlichen Kompilierungspfad delegiert `@derive(...)` heute an integrierte Derives (`Debug`, `Clone`, `PartialEq`, `Default`, `Serialize`, `Deserialize`, `Command`), während benutzerdefinierte `@derive_macro`-Handler in `MetaRegistry` registriert werden und `W0507` erzeugen, wenn sie nicht angewendet werden. Siehe
+Auf dem gewöhnlichen Kompilierungspfad delegiert `@derive(...)` heute an integrierte Derives (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`, `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender`, `Command`), während benutzerdefinierte `@derive_macro`-Handler in `MetaRegistry` registriert werden und `W0507` erzeugen, wenn sie nicht angewendet werden. Siehe
 [Sprache → Meta → Derives](/de/docs/language/meta/derives).
 :::
 
 `src/derives.vr`:
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -41,20 +43,27 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // Formatierungsanweisungen pro Feld im Meta-Code berechnen: `$[for ...]`
+    // iteriert über einen reinen Bezeichner, der an eine Liste/ein Tupel gebunden ist,
+    // und Bedingungen laufen vor dem Splicen in `quote { ... }` im Meta-Code.
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -103,8 +112,7 @@ Eintrag besitzt `.name`, `.index`, `.type_name`, `.type_kind`, `.visibility`,
 
 - `${expr}` — fügt das Ergebnis von `expr` (einen `TokenStream`) ein.
 - `$var` — Kurzform für `${var}`.
-- `$[for x in iter { … }]` — Wiederholung.
-- `$[if cond { … }]` — Bedingung.
+- `$[for x in list { … }]` — Wiederholung über einen reinen Bezeichner, der an eine Liste, ein Array oder ein Tupel gebunden ist (berechnen Sie Bedingungen und Transformationen vor dem Splicen im Meta-Code).
 - `lift(v)` — wandelt einen Kompilierzeit-Wert (`Text`, `Int` usw.) in ein
   einfügbares Token um.
 
@@ -119,6 +127,7 @@ der Makro-Expansion. Nutzen Sie stattdessen die Compiler-Diagnosen
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

@@ -3,7 +3,7 @@ title: "Wnioskowanie OWL 2 — klasyfikacja, spójność, subsumcja"
 description: "Mała ontologia w stylu Pizza w języku Verum. Klasyfikuj hierarchię, sprawdzaj spójność, badaj subsumcję — wszystko z tego samego źródła, które ponownie weryfikuje zaufane jądro."
 locale: "pl"
 canonicalId: "cookbook/owl2-reasoning"
-canonicalSha256: "e7390145d212c4f0"
+canonicalSha256: "0278f80774409dc2"
 slug: "/pl/docs/cookbook/owl2-reasoning"
 ---
 
@@ -204,7 +204,7 @@ wyrażać za pomocą jawnych predykatów lub wariantów typów sumarycznych:
 
 ```verum
 pure fn has_only_veg_toppings(p: &Pizza) -> Bool {
-    !p.toppings.iter().any(|t| *t is Topping.Pepperoni || *t is Topping.Ham)
+    !p.toppings.iter().any(|t| *t == "pepperoni" || *t == "ham")
 }
 
 @verify(formal)
@@ -225,6 +225,11 @@ Gdy uniwersum jest małe i jawne, `count_o` działa na etapie weryfikacji:
 
 ```verum
 mount core.math.frameworks.owl2_fs.count.{count_o};
+mount core.math.frameworks.owl2_fs.types.{Individual};
+
+implement Individual for Pizza {
+    fn is_named(self) -> Bool { true }
+}
 
 let pizzas: List<Pizza> = [margherita, four_cheese, pepperoni];
 

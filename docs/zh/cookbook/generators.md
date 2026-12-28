@@ -3,7 +3,7 @@ title: 生成器（同步与异步）
 description: "fn* 与 async fn* — 使用 yield 的惰性序列、组合子、错误传播与背压。"
 locale: "zh"
 canonicalId: "cookbook/generators"
-canonicalSha256: "c31320358f6ce561"
+canonicalSha256: "34add1fc59528001"
 slug: "/zh/docs/cookbook/generators"
 ---
 
@@ -25,7 +25,9 @@ fn* fibonacci() -> Int {
     let (mut a, mut b) = (0, 1);
     loop {
         yield a;
-        (a, b) = (b, a + b);
+        let next = a + b;
+        a = b;
+        b = next;
     }
 }
 
@@ -106,7 +108,13 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
 {
     // `AsyncFile.open` 接受 `&Text` 形式的路径，而非 `&Path`。
     // `BufReader<R: Read>` 通过 `into_inner()` 包装底层的 `File`。
-    let file = AsyncFile.open(&path.to_text()).await?;
+    let file = match AsyncFile.open(&path.to_text()).await {
+        Result.Ok(f)  => f,
+        Result.Err(e) => {
+            yield Result.Err(e);
+            return;
+        }
+    };
     let mut reader = BufReader.new(file.into_inner());
 
     loop {
@@ -124,7 +132,7 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
 ### 使用 `for await` 消费 {#consume-with-for-await}
 
 ```verum
-async fn print_file(path: &Path) using [FileSystem, IO] {
+async fn print_file(path: &Path) using [FileSystem] {
     for await result in lines_from(path) {
         match result {
             Result.Ok(line) => print(line),
@@ -192,7 +200,13 @@ assert(!g.has_next());
 async fn* try_lines(path: &Path) throws(IoError) -> Text
     using [FileSystem]
 {
-    let file = AsyncFile.open(&path.to_text()).await?;
+    let file = match AsyncFile.open(&path.to_text()).await {
+        Result.Ok(f)  => f,
+        Result.Err(e) => {
+            yield Result.Err(e);
+            return;
+        }
+    };
     let mut reader = BufReader.new(file.into_inner());
     loop {
         match reader.next_line_async().await? {

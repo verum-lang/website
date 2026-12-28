@@ -3,7 +3,7 @@ title: "@verify(formal) zu einer bestehenden Funktion hinzufügen"
 description: Eine einfache Funktion schrittweise auf der Verifikationsleiter nach oben führen.
 locale: "de"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/de/docs/cookbook/adding-verification"
 ---
 
@@ -96,10 +96,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-Build-Ausgabe:
+Kompilieren und verifizieren:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Fertig — der Capability-Router hat die Prüfung an die SMT-Schicht delegiert, und die Nachbedingung
@@ -154,7 +159,7 @@ fn critical_security_function(...) -> ... { ... }
 
 Häufige Fehlerbilder und Lösungen:
 
-**"Timed out after 5000 ms"**: unbeschränkter Quantor, starke
+**"Timeout after 10000ms (limit 10000ms)"** (Standard-Timeout ist `10_000` ms): unbeschränkter Quantor, starke
 Nichtlinearität oder ein Prädikat, das der Solver nicht zerlegen kann.
 
 - Fügen Sie eine Zwischenbehauptung hinzu: `assert(helper_lemma());` — das teilt
@@ -176,8 +181,8 @@ den Vertrag verletzt.
 
 **"Cannot prove termination"**: fehlendes oder falsches `decreases`.
 
-- Jedes wohlfundierte Maß funktioniert: `n - i`, `xs.len()`, lexikographische
-  Paarordnung `(xs.len(), ys.len())`.
+- Jedes wohlfundierte Maß funktioniert: `n - i`, `xs.len()` oder lexikographische,
+  kommagetrennte Maße (`decreases xs.len(), ys.len()`).
 - Geben Sie bei ungewöhnlicher Rekursion `decreases measure_fn(&inputs)` an.
 
 ### Workflow-Tipp {#workflow-tip}

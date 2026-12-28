@@ -3,7 +3,7 @@ title: "Résolution DNS"
 description: "Résoudre des noms d'hôtes — A, AAAA, MX, TXT, SRV, CNAME, PTR — avec résolutions asynchrones et résolveurs personnalisés."
 locale: "fr"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/fr/docs/cookbook/dns"
 ---
 
@@ -144,8 +144,8 @@ et essaient les adresses retournées séquentiellement :
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

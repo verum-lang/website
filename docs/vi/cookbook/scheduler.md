@@ -3,7 +3,7 @@ title: "Lập lịch công việc với chu kỳ và cron"
 description: "Bộ định thời định kỳ (TimerInterval, Interval, AsyncInterval), lịch cron, jitter và heap hạn chót."
 locale: "vi"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/vi/docs/cookbook/scheduler"
 ---
 
@@ -223,20 +223,38 @@ chuyên dụng bằng `core.async.task.spawn_blocking`.
 ### Quản lý nhiều hạn chót độc lập {#managing-many-independent-deadlines}
 
 Khi một bộ lập lịch đơn lẻ theo dõi hàng trăm hoặc hàng nghìn hạn chót độc lập
-(như thời gian chờ theo từng kết nối hoặc hàng đợi thử lại), hãy lưu các cặp
-`(deadline, id)` trong một min-heap bằng
-`core.collections.heap.{BinaryHeap, Reverse}` và chỉ đặt một `sleep_until` duy
-nhất cho mục sớm nhất:
+(như thời gian chờ theo từng kết nối hoặc hàng đợi thử lại), hãy lưu một bản ghi
+có tên triển khai `Ord` trong một min-heap bằng
+`core.collections.heap.{BinaryHeap, Reverse}` (tuple không triển khai `Ord`, và
+trường bên trong của `Reverse` là riêng tư — hãy trích xuất nó bằng
+`into_inner()`) và chỉ đặt một `sleep_until` duy nhất cho mục sớm nhất:
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

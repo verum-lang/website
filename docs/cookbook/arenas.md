@@ -266,7 +266,7 @@ target tier (`verum bench`) to measure the gain against `Heap<T>` and
 
 - **[mem → arena](/docs/stdlib/mem#generationalarena)**
 - **[mem → the allocator protocol](/docs/stdlib/mem#allocator-protocol)** —
-  what `provide Allocator` actually requires.
+  what `provide AllocationContext` actually requires.
 - **[mem → capabilities](/docs/stdlib/mem#capabilities)** — the
   capability bits stamped alongside the generation.
 - **[Performance](/docs/guides/performance)** — when to use arenas.

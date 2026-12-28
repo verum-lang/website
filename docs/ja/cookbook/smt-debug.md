@@ -3,7 +3,7 @@ title: "SMT 検証失敗のデバッグ"
 description: "ソルバが検証義務を証明できないときの診断プレイブック。"
 locale: "ja"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/ja/docs/cookbook/smt-debug"
 ---
 
@@ -47,14 +47,14 @@ fn main() {
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 ソース行やキャレットは表示されません。反例は `Counterexample:` の下に束縛のフラットなリストとして出力され、ソルバが関数をシンボリックに検査して見つけた *最も弱い* 違反入力であり、必ずしも特定の呼び出し箇所に紐づく値ではありません。`push` 形式の検証義務であれば、`result`/`x` の代わりに `self` のフィールドとプッシュされた値が同じ形式で並びます。
@@ -73,15 +73,10 @@ $ VERUM_TRACE_PROOFS=1 verum verify src/stack.vr
 
 生成された SMT-LIB クエリをオフライン検査用に保存するには `verum verify --dump-smt <DIR>` を、単一クエリを再実行するには `--check-smt-formula <FILE>` を使用してください。
 
-各検証義務の所要時間を計測します。
+各検証義務の所要時間を計測するには `verum verify --profile-obligation` を使用してください（一方で `verum analyze --refinement` は、ソルバのタイミング情報を含まない静的な篩カバレッジのサマリーを出力します）：
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### プレイブック — 「ソルバが真であるはずの義務を証明できない」 {#playbook-solver-can-t-prove-a-true-obligation}
@@ -113,7 +108,7 @@ fn push_grows_len(s: Stack<Int>, x: Int) {
 
 #### 3. `decreases` の欠如 {#3-missing-decreases}
 
-複雑なループでは停止性が自動的には証明されません。明示的に `decreases measure;` 句を指定してください。
+複雑なループでは停止性が自動的には証明されません。明示的に `decreases measure` 句（末尾のセミコロンなし）を指定してください。
 
 #### 4. 量化子の問題 {#4-quantifier-trouble}
 

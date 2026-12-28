@@ -3,7 +3,7 @@ title: Einen SMT-Fehlschlag debuggen
 description: "Wenn der Solver Ihre Beweispflicht nicht beweisen kann — ein Diagnose-Leitfaden."
 locale: "de"
 canonicalId: "cookbook/smt-debug"
-canonicalSha256: "e33e37ca7dfff4a0"
+canonicalSha256: "6e3095a5bcf82d8e"
 slug: "/de/docs/cookbook/smt-debug"
 ---
 
@@ -52,14 +52,14 @@ Diagnose aus. Beispielsweise erzeugt die Verifikation von
 ```
 Verification Report:
 ============================================================
-  ✗ abs_maybe: Failed in 0.01s
-      Counterexample: Counterexample:
-  result = 0
-  x = 0
+  ✗ abs_maybe: Failed in 10.000ms
+      Counterexample:
+        result = 0
+        x = 0
 
-Violates: postcondition violation
+      Violates: postcondition violation
 
-Summary: 1 proved, 1 failed, 0 timeout, 0 skipped
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 1 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 Es gibt keine Quellzeile und kein Caret — das Gegenbeispiel ist eine flache
@@ -92,15 +92,12 @@ Verwenden Sie `verum verify --dump-smt <DIR>`, um erzeugte SMT-LIB-Abfragen
 für die Offline-Inspektion zu speichern, und `--check-smt-formula <FILE>`,
 um eine einzelne Abfrage erneut abzuspielen.
 
-Laufzeit jeder Beweispflicht messen:
+Laufzeit jeder Beweispflicht mit `verum verify --profile-obligation` messen
+(während `verum analyze --refinement` eine statische Zusammenfassung der
+Verfeinerungsabdeckung ohne Solver-Zeitmessungen erzeugt):
 
 ```bash
-$ verum analyze --refinement
- obligation                          routed      ms   result
- stack.push/postcond#1              formal                8   unsat
- stack.push/postcond#2              formal              340   unsat   ← slow
- stack.merge/postcond#3             formal               72   unsat
- stack.balance/postcond#1           portfolio  800   unknown  ← problem
+$ verum verify --profile-obligation src/stack.vr
 ```
 
 ### Leitfaden — „Solver kann eine wahre Beweispflicht nicht beweisen“ {#playbook-solver-can-t-prove-a-true-obligation}
@@ -136,7 +133,8 @@ Konjunkt braucht explizite Unterstützung durch eine Invariante.
 #### 3. Fehlendes `decreases` {#3-missing-decreases}
 
 Schleifenterminierung wird bei komplexen Schleifen nicht automatisch
-bewiesen. Geben Sie eine explizite `decreases measure;`-Klausel an.
+bewiesen. Geben Sie eine explizite `decreases measure`-Klausel an (ohne
+abschließendes Semikolon).
 
 #### 4. Quantoren-Probleme {#4-quantifier-trouble}
 

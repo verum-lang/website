@@ -3,7 +3,7 @@ title: "Appeler une bibliothèque C"
 description: "Blocs extern \"C\", contrats de frontière, conversion de types."
 locale: "fr"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/fr/docs/cookbook/ffi"
 ---
 
@@ -53,8 +53,8 @@ Une enveloppe Verum :
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -93,9 +93,9 @@ sur une clause sans fonction ne s'analyse pas. Leurs valeurs sont vérifiées :
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -109,7 +109,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -136,7 +136,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (paramètre de sortie) | `*mut T` |
 | `void *` | `*const Byte` ou type opaque |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;` (les discriminants explicites `= N` sont analysés puis ignorés ; utilisez des constantes `Int32` pour les valeurs d'enum C personnalisées) |
 
 ### Chaînes de caractères {#strings}
 
@@ -229,16 +229,11 @@ La première recherche renvoie un pointeur vers l'élément de valeur 41. La sec
 
 ### Édition de liens {#linking}
 
-`verum.toml` :
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # relatif au projet
-cflags = ["-DVERSION=3"]
-```
-
-Ou `[ffi.foo] kind = "system"` pour les bibliothèques installées à l'échelle du système.
+Les noms de bibliothèque sur `@ffi("libfoo.so")` et `@extern("libfoo.so")` identifient la
+bibliothèque étrangère au site de déclaration. `verum.toml` ne dispose pas de
+table `[ffi.<name>]` — passez les chemins de recherche de bibliothèques natives
+supplémentaires et les arguments d'édition de liens sous `[linker]` dans `verum.toml`
+(ou via l'environnement de l'éditeur de liens de la plateforme lors de `verum build`).
 
 ### Handles opaques {#opaque-handles}
 

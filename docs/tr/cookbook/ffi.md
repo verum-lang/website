@@ -3,7 +3,7 @@ title: Bir C kütüphanesine çağrı yapma
 description: 'extern "C" blokları, sınır sözleşmeleri, tür dönüştürme (marshalling).'
 locale: "tr"
 canonicalId: "cookbook/ffi"
-canonicalSha256: "99e3bc99f2303fc5"
+canonicalSha256: "d606dae6148ff2d9"
 slug: "/tr/docs/cookbook/ffi"
 ---
 
@@ -53,8 +53,8 @@ Bir Verum sarmalayıcısı:
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_init() -> Int32;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
     fn foo_shutdown();
 }
 
@@ -92,9 +92,9 @@ ise "expected memory effect" ile reddedilir. Etkileri virgülle değil,
 ```verum
 @ffi("libfoo.so")
 extern "C" {
-    fn foo_init() -> Int;
+    fn foo_init() -> Int32;
     fn foo_shutdown();
-    fn foo_compute(xs: *const Float, len: Int, out: *mut Float) -> Int;
+    fn foo_compute(xs: *const Float, len: Int32, out: *mut Float) -> Int32;
 }
 
 public fn foo_init_safe() -> Result<(), Error> {
@@ -108,7 +108,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
     let rc = unsafe {
         foo_compute(
             xs.as_ptr() as *const Float,
-            xs.len() as Int,
+            xs.len() as Int32,
             &mut out as *mut Float,
         )
     };
@@ -135,7 +135,7 @@ public fn foo_compute_safe(xs: &[Float]) -> Result<Float, Error> {
 | `T *` (çıkış parametresi) | `*mut T` |
 | `void *` | `*const Byte` veya opak tür |
 | `struct Foo { ... }` | `@repr(C) type Foo is { ... };` |
-| `enum Foo { A = 0, B = 1 }` | `@repr(C) @repr(i32) type Foo is \| A = 0 \| B = 1;` |
+| `enum Foo { A = 0, B = 1 }` | `@repr(C)` / `@repr(Int32)` `type Foo is \| A \| B;` (açık `= N` ayırt edicileri ayrıştırılır ve atılır; özel C enum değerleri için `Int32` sabitleri kullanın) |
 
 ### Dizgeler {#strings}
 
@@ -228,16 +228,11 @@ let absent = unsafe { bsearch(&missing as *const Byte, base, 4, 1, compare_bytes
 
 ### Bağlama (Linking) {#linking}
 
-`verum.toml`:
-
-```toml
-[ffi.foo]
-kind = "dynamic"             # dynamic | static | system
-path = "libs/libfoo.so"      # projeye göre göreceli
-cflags = ["-DVERSION=3"]
-```
-
-Veya sistem genelinde kurulu kütüphaneler için `[ffi.foo] kind = "system"` kullanın.
+`@ffi("libfoo.so")` ve `@extern("libfoo.so")` üzerindeki kütüphane adları,
+yabancı kütüphaneyi bildirim yerinde tanımlar. `verum.toml` dosyasında
+`[ffi.<name>]` tablosu yoktur — ek yerel kütüphane arama yollarını ve
+bağlayıcı (linker) argümanlarını `verum.toml` içindeki `[linker]` altında
+(veya `verum build` sırasında platform bağlayıcı ortamı aracılığıyla) geçirin.
 
 ### Opak tanıtıcılar (Opaque handles) {#opaque-handles}
 

@@ -3,7 +3,7 @@ title: "Écrire une petite preuve avec calc"
 description: "Des preuves équationnelles qui se lisent comme de l'algèbre — étape par étape."
 locale: "fr"
 canonicalId: "cookbook/calc-proofs"
-canonicalSha256: "d1c1c88f7c11a8f8"
+canonicalSha256: "0671ece24e615450"
 slug: "/fr/docs/cookbook/calc-proofs"
 ---
 
@@ -82,16 +82,14 @@ pure fn rev<T>(xs: List<T>) -> List<T> {
 
 lemma rev_involutive<T>(xs: List<T>): rev(rev(xs)) == xs {
     proof by induction xs {
-        case [] => qed
+        case [] => auto
         case [head, ..tail] => {
             calc {
-                rev(rev([head, ..tail]))
+                rev(rev([head].concat(tail)))
               == { by unfold rev }           rev(rev(tail).concat([head]))
               == { by reverse_append_lemma } [head].concat(rev(rev(tail)))
               == { by IH }                   [head].concat(tail)
-              == { by unfold concat }        [head, ..tail]
-            };
-            qed
+            }
         }
     }
 }

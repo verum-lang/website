@@ -3,7 +3,7 @@ title: 用于解析树的 Arena 分配器
 description: 批量分配、批量释放。针对请求作用域的工作绕过逐对象的 CBGR 检查。
 locale: "zh"
 canonicalId: "cookbook/arenas"
-canonicalSha256: "1ade48fc13021d56"
+canonicalSha256: "c68e21ef3bd1bfe0"
 slug: "/zh/docs/cookbook/arenas"
 ---
 
@@ -201,6 +201,6 @@ fn parse_expr(ctx: &mut ParseCtx, tokens: &mut List<Token>) -> Result<NodeId, Pa
 ## 另见 {#see-also}
 
 - **[mem → arena](/zh/docs/stdlib/mem#generationalarena)**
-- **[mem → 分配器协议](/zh/docs/stdlib/mem#allocator-protocol)** — `provide Allocator` 的实际要求。
+- **[mem → 分配器协议](/zh/docs/stdlib/mem#allocator-protocol)** — `provide AllocationContext` 的实际要求。
 - **[mem → 能力](/zh/docs/stdlib/mem#capabilities)** — 与代际计数一同写入的能力位。
 - **[性能指南](/zh/docs/guides/performance)** — 何时使用 Arena。

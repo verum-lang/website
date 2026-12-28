@@ -3,7 +3,7 @@ title: Bộ sinh (đồng bộ và bất đồng bộ)
 description: 'fn* và async fn* — chuỗi lười biếng với yield, bộ tổ hợp, lan truyền lỗi, điều tiết ngược.'
 locale: "vi"
 canonicalId: "cookbook/generators"
-canonicalSha256: "c31320358f6ce561"
+canonicalSha256: "34add1fc59528001"
 slug: "/vi/docs/cookbook/generators"
 ---
 
@@ -25,7 +25,9 @@ fn* fibonacci() -> Int {
     let (mut a, mut b) = (0, 1);
     loop {
         yield a;
-        (a, b) = (b, a + b);
+        let next = a + b;
+        a = b;
+        b = next;
     }
 }
 
@@ -106,7 +108,13 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
 {
     // `AsyncFile.open` nhận đường dẫn dạng `&Text`, không phải `&Path`.
     // `BufReader<R: Read>` bọc đối tượng `File` bên dưới thông qua `into_inner()`.
-    let file = AsyncFile.open(&path.to_text()).await?;
+    let file = match AsyncFile.open(&path.to_text()).await {
+        Result.Ok(f)  => f,
+        Result.Err(e) => {
+            yield Result.Err(e);
+            return;
+        }
+    };
     let mut reader = BufReader.new(file.into_inner());
 
     loop {
@@ -125,7 +133,7 @@ async fn* lines_from(path: &Path) -> Result<Text, IoError>
 ### Tiêu thụ bằng `for await` {#consume-with-for-await}
 
 ```verum
-async fn print_file(path: &Path) using [FileSystem, IO] {
+async fn print_file(path: &Path) using [FileSystem] {
     for await result in lines_from(path) {
         match result {
             Result.Ok(line) => print(line),
@@ -193,7 +201,13 @@ Một hàm `async fn*` phát ra `Result<T, E>` là mẫu rất phổ biến. M�
 async fn* try_lines(path: &Path) throws(IoError) -> Text
     using [FileSystem]
 {
-    let file = AsyncFile.open(&path.to_text()).await?;
+    let file = match AsyncFile.open(&path.to_text()).await {
+        Result.Ok(f)  => f,
+        Result.Err(e) => {
+            yield Result.Err(e);
+            return;
+        }
+    };
     let mut reader = BufReader.new(file.into_inner());
     loop {
         match reader.next_line_async().await? {

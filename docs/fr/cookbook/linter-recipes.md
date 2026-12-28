@@ -4,7 +4,7 @@ title: Recettes pour le linter
 description: "Documentation Verum : Recettes pour le linter."
 locale: "fr"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/fr/docs/cookbook/linter-recipes"
 ---
 
@@ -385,8 +385,8 @@ Vous voulez interdire `.unwrap()` en code de production sans écrire de passe Ru
 name        = "no-unwrap-in-prod"
 description = "use `?` or `expect(\"why\")` instead of unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -418,16 +418,18 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe is reserved for the runtime / FFI bridges"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
 
 Les règles à motifs AST sont strictement plus précises que les règles par regex —
 elles parcourent le module analysé via `verum_ast::visitor::Visitor`, et ne se déclenchent
-donc pas sur du texte à l’intérieur de littéraux chaîne ou de commentaires. Elles
-participent à `[lint.severity]`, aux surcharges par fichier et à `@allow(...)`
-exactement comme les règles intégrées.
+donc pas sur du texte à l’intérieur de littéraux chaîne ou de commentaires. Notez que `paths`
+et `exclude` dans `[[lint.custom]]` font correspondre des sous-chaînes littérales de chemin
+(telles que `"src/"` ou `"src/legacy/"`), contrairement à `[lint.per_file_overrides]` qui
+utilise des motifs glob. Les règles personnalisées participent à `[lint.severity]`, aux
+surcharges par fichier et à `@allow(...)` exactement comme les règles intégrées.
 
 ## Lire la sortie du linter par programme {#reading-lint-output-programmatically}
 

@@ -3,7 +3,7 @@ title: "기존 함수에 @verify(formal) 추가하기"
 description: "일반 함수를 검증 사다리 위로 단계적으로 끌어올립니다."
 locale: "ko"
 canonicalId: "cookbook/adding-verification"
-canonicalSha256: "1c9664a2e31ac869"
+canonicalSha256: "83a7342bb064095a"
 slug: "/ko/docs/cookbook/adding-verification"
 ---
 
@@ -94,10 +94,15 @@ fn clamp(lo: Int, hi: Int { self >= lo }, x: Int) -> Int
 }
 ```
 
-빌드합니다:
+빌드하고 검증합니다:
 
-```
-[verify] clamp   ✓ (formal, 6 ms)
+```bash
+$ verum verify
+Verification Report:
+============================================================
+  ✓ clamp: Proved in 6.000ms
+
+Summary: 1 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 완료되었습니다. 기능 라우터(capability router)가 SMT 계층으로 디스패치했고 모든 분기에 걸쳐 사후 조건이 증명되었습니다.
@@ -150,7 +155,7 @@ fn critical_security_function(...) -> ... { ... }
 
 자주 발생하는 실패 유형과 해결 방법은 다음과 같습니다:
 
-**"Timed out after 5000 ms"**: 비유계(unbounded) 한정자, 복잡한 비선형성, 또는 솔버가 분해할 수 없는 술어가 원인입니다.
+**"Timeout after 10000ms (limit 10000ms)"** (기본 제한 시간은 `10_000` ms입니다): 비유계(unbounded) 한정자, 복잡한 비선형성, 또는 솔버가 분해할 수 없는 술어가 원인입니다.
 
 - 중간 단언문을 추가합니다: `assert(helper_lemma());` — 증명을 분할합니다.
 - 복잡한 술어는 솔버가 재사용할 수 있도록 이름이 있는 리플렉션(reflected) 함수로 분리합니다.
@@ -165,7 +170,7 @@ fn critical_security_function(...) -> ... { ... }
 
 **"Cannot prove termination"**: `decreases`가 누락되었거나 잘못되었습니다.
 
-- 정초(well-founded) 척도라면 무엇이든 사용할 수 있습니다: `n - i`, `xs.len()`, 사전식 쌍 순서 `(xs.len(), ys.len())`.
+- 정초(well-founded) 척도라면 무엇이든 사용할 수 있습니다: `n - i`, `xs.len()`, 또는 쉼표로 구분된 사전식 척도(`decreases xs.len(), ys.len()`).
 - 특이한 재귀의 경우에는 `decreases measure_fn(&inputs)`를 직접 제공합니다.
 
 ### 워크플로 팁 {#workflow-tip}

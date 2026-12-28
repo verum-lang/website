@@ -3,7 +3,7 @@ title: DNS 查询
 description: 解析主机名——A、AAAA、MX、TXT、SRV、CNAME、PTR——支持异步查询与自定义解析器。
 locale: "zh"
 canonicalId: "cookbook/dns"
-canonicalSha256: "5c9ee213fdf99b6e"
+canonicalSha256: "cbde6aa56a56f1e0"
 slug: "/zh/docs/cookbook/dns"
 ---
 
@@ -123,8 +123,8 @@ Happy-eyeballs（RFC 8305——给予 IPv6 领先优势并与 IPv4 竞速连接�
 mount core.net.TcpStream;
 
 async fn connect_examples() -> Result<(), core.io.IoError> {
-    let _sync_stream = TcpStream.connect(("example.com", 443))?;
-    let _async_stream = TcpStream.connect_async(("example.com", 443)).await?;
+    let _sync_stream = TcpStream.connect((&"example.com", 443))?;
+    let _async_stream = TcpStream.connect_async((&"example.com", 443)).await?;
     Result.Ok(())
 }
 ```

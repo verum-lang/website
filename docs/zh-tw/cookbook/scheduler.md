@@ -3,7 +3,7 @@ title: "使用間隔計時器與 cron 排程工作"
 description: "週期性計時器（TimerInterval、Interval、AsyncInterval）、cron 排程、抖動（jitter）與期限堆積（deadline heap）。"
 locale: "zh-tw"
 canonicalId: "cookbook/scheduler"
-canonicalSha256: "644b5b45cfca39fd"
+canonicalSha256: "4aee94645c31b278"
 slug: "/zh-tw/docs/cookbook/scheduler"
 ---
 
@@ -193,17 +193,34 @@ fn spin_until(deadline: Instant) {
 
 ### 管理大量獨立期限 {#managing-many-independent-deadlines}
 
-當單一排程器追蹤數百或數千個獨立期限（例如每條連線的逾時或重試佇列）時，請使用 `core.collections.heap.{BinaryHeap, Reverse}` 將 `(deadline, id)` 配對儲存在最小堆積（min-heap）中，並僅針對最早到期的項目設定單一 `sleep_until`：
+當單一排程器追蹤數百或數千個獨立期限（例如每條連線的逾時或重試佇列）時，請使用 `core.collections.heap.{BinaryHeap, Reverse}` 將實作 `Ord` 的具名記錄儲存在最小堆積（min-heap）中（元組未實作 `Ord`，且 `Reverse` 的內部欄位為私有 — 請使用 `into_inner()` 取出），並僅針對最早到期的項目設定單一 `sleep_until`：
 
 ```verum
 mount core.async.timer.sleep_until;
+mount core.base.ordering.Ordering;
 mount core.collections.heap.{BinaryHeap, Reverse};
 mount core.time.Instant;
 
-async fn drain_deadlines(mut queue: BinaryHeap<Reverse<(Instant, Int)>>) {
-    while let Maybe.Some(Reverse { value: (deadline, task_id) }) = queue.pop() {
-        sleep_until(deadline).await;
-        fire_timeout(task_id).await;
+@derive(PartialEq, Eq)
+type ScheduledTask is {
+    deadline: Instant,
+    task_id: Int,
+};
+
+implement Ord for ScheduledTask {
+    fn cmp(&self, other: &ScheduledTask) -> Ordering {
+        match self.deadline.cmp(&other.deadline) {
+            Ordering.Equal => self.task_id.cmp(&other.task_id),
+            ord            => ord,
+        }
+    }
+}
+
+async fn drain_deadlines(mut queue: BinaryHeap<Reverse<ScheduledTask>>) {
+    while let Maybe.Some(entry) = queue.pop() {
+        let task = entry.into_inner();
+        sleep_until(task.deadline).await;
+        fire_timeout(task.task_id).await;
     }
 }
 ```

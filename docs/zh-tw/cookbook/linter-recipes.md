@@ -4,7 +4,7 @@ title: "Linter 實戰範例"
 description: "Verum 文件：Linter 實戰範例。"
 locale: "zh-tw"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/zh-tw/docs/cookbook/linter-recipes"
 ---
 
@@ -330,8 +330,8 @@ type Empty  is Int{ it > 100 && it < 50 };   // 錯誤：empty-refinement-bound
 name        = "no-unwrap-in-prod"
 description = "use `?` or `expect(\"why\")` instead of unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -363,12 +363,12 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe is reserved for the runtime / FFI bridges"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
 
-AST 模式規則比正規表示式規則精確得多 — 它們透過 `verum_ast::visitor::Visitor` 走訪已解析的模組，因此不會誤判字串字面值或註解內的文字。它們與內建規則一樣，完全支援 `[lint.severity]`、個別檔案覆寫以及 `@allow(...)`。
+AST 模式規則比正規表示式規則精確得多 — 它們透過 `verum_ast::visitor::Visitor` 走訪已解析的模組，因此不會誤判字串字面值或註解內的文字。請注意，`[[lint.custom]]` 的 `paths` 與 `exclude` 是比對字面路徑子字串（例如 `"src/"` 或 `"src/legacy/"`），這與使用 glob 模式的 `[lint.per_file_overrides]` 不同。自訂規則與內建規則一樣，完全支援 `[lint.severity]`、個別檔案覆寫以及 `@allow(...)`。
 
 ## 以程式方式讀取 lint 輸出 {#reading-lint-output-programmatically}
 

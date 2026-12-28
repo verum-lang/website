@@ -13,16 +13,19 @@ prints every field of a record.
 :::note{title="Current expansion status for user-defined derives"}
 Registering a custom derive handler uses `@derive_macro("Name")` on a `meta fn`.
 On the ordinary compilation path today, `@derive(...)` dispatches to built-in
-derives (`Debug`, `Clone`, `PartialEq`, `Default`, `Serialize`, `Deserialize`,
-`Command`), while custom user-defined `@derive_macro` handlers are registered
-in `MetaRegistry` and produce `W0507` when unapplied. See
+derives (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`,
+`Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`,
+`ShellRender`, `Command`), while custom user-defined `@derive_macro` handlers
+are registered in `MetaRegistry` and produce `W0507` when unapplied. See
 [Language → Meta → Derives](/docs/language/meta/derives).
 :::
 
 `src/derives.vr`:
 
 ```verum
+mount core.base.fmt.{FormatError, Formatter};
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, CompileDiag, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("DisplayAll")
@@ -40,20 +43,27 @@ public meta fn derive_display_all<T>() -> TokenStream
         );
     }
 
+    // Compute per-field formatting statements in meta code: `$[for ...]`
+    // iterates a bare identifier bound to a list/tuple, and conditionals
+    // run in meta code before splicing into `quote { ... }`.
+    let mut field_stmts: List<TokenStream> = List.new();
+    let mut i = 0;
+    for field in fields.iter() {
+        let fname = Token.ident(field.name.clone());
+        let label = if i > 0 { f", {field.name}: " } else { f"{field.name}: " };
+        field_stmts.push(quote {
+            f.write_str(&${lift(label)})?;
+            self.$fname.fmt(f)?;
+        });
+        i += 1;
+    }
+
     quote {
         implement Display for $name_ident {
-            fn fmt(&self, f: &mut Formatter) -> FmtResult {
+            fn fmt(&self, f: &mut Formatter) -> Result<(), FormatError> {
                 f.write_str(&${lift(name_text.clone())})?;
                 f.write_str(&" {")?;
-                $[for (i, field) in fields.iter().enumerate() {
-                    let fname = Token.ident(field.name.clone());
-                    $[if i > 0 {
-                        f.write_str(&", ")?;
-                    }]
-                    f.write_str(&${lift(field.name.clone())})?;
-                    f.write_str(&": ")?;
-                    self.$fname.fmt(f)?;
-                }]
+                $[for stmt in field_stmts { ${stmt} }]
                 f.write_str(&"}")?;
                 Result.Ok(())
             }
@@ -101,8 +111,7 @@ has `.name`, `.index`, `.type_name`, `.type_kind`, `.visibility`,
 
 - `${expr}` — splice the result of `expr` (a `TokenStream`).
 - `$var` — shorthand for `${var}`.
-- `$[for x in iter { … }]` — repetition.
-- `$[if cond { … }]` — conditional.
+- `$[for x in list { … }]` — repetition over a bare identifier bound to a list, array, or tuple (compute conditionals and transformations in meta code before splicing).
 - `lift(v)` — convert a compile-time value (`Text`, `Int`, etc.) to a
   splice-able token.
 
@@ -116,6 +125,7 @@ declaration behavior with `verum check` and `verum run`.
 
 ```verum
 mount core.meta.*;
+mount core.meta.contexts.{AstAccess, TypeInfo};
 mount core.meta.token.Token;
 
 @derive_macro("Getters")

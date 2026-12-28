@@ -4,7 +4,7 @@ title: Resep linter
 description: "Dokumentasi Verum: Resep linter."
 locale: "id"
 canonicalId: "cookbook/linter-recipes"
-canonicalSha256: "c1523b5c42326b27"
+canonicalSha256: "4ebb9511484db5e5"
 slug: "/id/docs/cookbook/linter-recipes"
 ---
 
@@ -384,8 +384,8 @@ Ingin melarang `.unwrap()` di kode produksi tanpa menulis pass Rust?
 name        = "no-unwrap-in-prod"
 description = "use `?` or `expect(\"why\")` instead of unwrap()"
 severity    = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
 [lint.custom.ast_match]
 kind   = "method_call"
 method = "unwrap"
@@ -417,7 +417,7 @@ name = "deprecated"
 name        = "no-unsafe-blocks-in-app"
 severity    = "error"
 description = "unsafe is reserved for the runtime / FFI bridges"
-paths       = ["src/app/**"]
+paths       = ["src/app/"]
 [lint.custom.ast_match]
 kind = "unsafe_block"
 ```
@@ -425,8 +425,11 @@ kind = "unsafe_block"
 Aturan pola-AST jauh lebih presisi daripada aturan regex — aturan ini berjalan
 menelusuri modul yang sudah diurai melalui `verum_ast::visitor::Visitor`,
 sehingga tidak akan terpicu oleh teks di dalam literal string atau komentar.
-Aturan ini ikut serta dalam `[lint.severity]`, penggantian per berkas, dan
-`@allow(...)` persis seperti aturan bawaan.
+Perhatikan bahwa `paths` dan `exclude` pada `[[lint.custom]]` mencocokkan
+substring jalur secara literal (seperti `"src/"` atau `"src/legacy/"`), berbeda
+dengan `[lint.per_file_overrides]` yang menggunakan pola glob. Aturan kustom
+ikut serta dalam `[lint.severity]`, penggantian per berkas, dan `@allow(...)`
+persis seperti aturan bawaan.
 
 ## Membaca keluaran lint secara terprogram {#reading-lint-output-programmatically}
 
