@@ -4,7 +4,7 @@ title: Diagnostica dei crash
 description: Come la toolchain Verum cattura panic e segnali fatali e come ispezionare i report strutturati dei crash generati.
 locale: "it"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/it/docs/tooling/diagnostics"
 ---
 
@@ -268,27 +268,27 @@ verum diagnose clean --yes    # non interattivo
 
 ## Profilo con informazioni di debug {#debug-info-profile}
 
-Il profilo principale `[profile.release]` rimane privo di simboli di debug (stripped) per ridurre
-le dimensioni del binario e mantenere la stabilità a runtime (conservare DWARF in release reintroduce
-una race condition nella registrazione dei passaggi LLVM su macOS — si veda la nota sotto). Un profilo
-dedicato mantiene le tabelle delle righe in modo che i backtrace dei crash report si risolvano a
-`file:line`:
+Il profilo del workspace `[profile.release]` in `Cargo.toml` abilita le
+informazioni di debug a tabella di righe (`debug = "line-tables-only"`,
+`strip = "none"`, `split-debuginfo = "packed"`) in modo che i binari release
+producano backtrace di crash con nomi e risoluzione `file:line`, mantenendo i
+dati DWARF in un bundle esterno `.dSYM` (macOS) o `.dwp` (Linux) accanto al
+binario. Le build di distribuzione che privilegiano la dimensione del binario
+rimuovono i simboli in fase di impacchettamento.
+
+In `Cargo.toml` è inoltre definito un profilo esplicito corrispondente
+`[profile.release-debug-tables]` con le stesse impostazioni delle tabelle di
+righe:
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-Questo produce `target/release-debug-tables/verum` più un bundle esterno
-`.dSYM` (macOS) o `.dwp` (Linux) accanto al binario. La dimensione del binario
-principale rimane invariata; i dati aggiuntivi risiedono nel bundle, che
-il crate `backtrace` consulta automaticamente durante la risoluzione dei frame.
-
-Distribuire la build debug-tables agli utenti che stanno analizzando un bug
-segnalato; mantenere la build `release` principale sui percorsi di produzione. Non
-integrare `debug = "line-tables-only"` in `[profile.release]` — i passaggi
-aggiuntivi dell'emettitore DWARF ampliano la superficie di inizializzazione lazy
-che entra in race condition con i percorsi di risveglio dei worker rayon, reintroducendo
-un tasso di ~70 % di `SIGSEGV` nel passaggio di codegen `phase_generate_native`.
+Entrambi producono un bundle esterno `.dSYM` (macOS) o `.dwp` (Linux) accanto
+al binario, che il crate `backtrace` consulta automaticamente durante la
+risoluzione dei frame. Mantenere `debug = "line-tables-only"` anziché DWARF
+completo nei profili release riduce al minimo la superficie dell'emettitore
+DWARF sui percorsi di codegen multi-thread.
 
 ## Concatenare il proprio hook di panic {#chaining-your-own-panic-hook}
 

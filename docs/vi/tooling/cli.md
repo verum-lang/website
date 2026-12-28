@@ -4,7 +4,7 @@ title: CLI
 description: "Tài liệu Verum: CLI."
 locale: "vi"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/vi/docs/tooling/cli"
 ---
 
@@ -295,7 +295,7 @@ Các cờ này điều chỉnh một chế độ kiểm toán cụ thể thay v�
 |----|------------|----------|
 | `--no-coord` | `verum audit` trần | Bỏ qua lượt kiểm tra tọa độ theo từng định lý mặc định mà `verum audit` trần chạy song song với kiểm toán phụ thuộc; bị bỏ qua khi có bất kỳ cờ cổng kiểm toán cụ thể nào được đặt. |
 | `--docker` | `--cross-format-roundtrip` | Chạy các công cụ chứng minh ngoài bên trong ảnh container thay vì tệp thực thi trên `PATH` của máy chủ (tương đương với `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Chọn các backend bộ chứng minh cần gọi (có thể lặp lại; mặc định `all`). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | Chọn các backend bộ chứng minh cần gọi (có thể lặp lại; mặc định `all`). |
 | `--strict` | `--external-prover-replay` | Làm cổng kiểm tra thất bại khi bộ chứng minh không khả dụng cũng như khi gặp lỗi nghiêm trọng. |
 
 #### Nhóm thư viện chuẩn biên dịch trước + sổ đăng ký (4 cổng) {#precompiled-stdlib-registry-band-4-gates}
@@ -762,18 +762,24 @@ Các định dạng chứng minh ngoài `lean`, `coq`, `dedukti`, `agda` và `me
 ```
 VERUM_HOME=~/.verum               # thư mục gốc bộ công cụ
 VERUM_LOG=debug                   # mức độ ghi nhật ký
-VERUM_SMT_TELEMETRY=1             # xuất dữ liệu đo từ xa định tuyến SMT
-VERUM_TARGET_DIR=target           # thư mục đầu ra biên dịch
 VERUM_REGISTRY_TOKEN=...          # bearer token để xuất bản gói
 ```
+
+Thống kê định tuyến SMT được bật thông qua `verum build --smt-stats` hoặc
+`[verify].enable_telemetry` / `[verify].persist_stats` trong `verum.toml`
+(lưu trữ bền vững vào `.verum/state/smt-stats.json`), thay vì qua một biến
+môi trường.
 
 `verum package publish` đọc `VERUM_REGISTRY_TOKEN` trước tệp thông tin xác thực của nó. Xem [Các gói cog](/vi/docs/tooling/cog-packages#publishing) để biết yêu cầu xác thực và xuất bản.
 
 ## Tệp cấu hình {#configuration-files}
 
 - **`verum.toml`** — tệp kê khai dự án (xem [verum.toml](/vi/docs/reference/verum-toml)).
-- **`.verum/config.toml`** — cấu hình cấp người dùng.
-- **`target/.verum-cache/`** — bộ nhớ đệm biên dịch / VBC / chứng minh.
+- **`target/.verum-cache/core/`** — bộ nhớ đệm lõi stdlib biên dịch trước.
+- **`target/.verum-check-cache/v1.bin`** — bộ nhớ đệm kiểm tra kiểu tăng dần.
+- **`target/aot-object-cache/`** — bộ nhớ đệm tệp đối tượng AOT.
+- **`target/.verum_cache/closure-hashes/`** — bộ nhớ đệm kiểm chứng theo băm bao đóng.
+- **`.verum/verify-cache`** — bộ nhớ đệm kiểm chứng SMT bền vững.
 
 ## Xem thêm {#see-also}
 

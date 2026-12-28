@@ -4,7 +4,7 @@ title: "Середовище виконання (θ+)"
 description: "Як пам'ять, повноваження, відновлення після помилок і конкурентність об'єднуються в єдиній структурі часу виконання — внутрішня будова середовища виконання Verum, задокументована відповідно до реалізації."
 locale: "uk"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/uk/docs/architecture/execution-environment"
 ---
 
@@ -196,7 +196,7 @@ public type EnvInlineCircuitBreaker is {
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // використовується для пошуку за типом помилки
     max_attempts:       UInt16,
     current_attempt:    UInt16,

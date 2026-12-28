@@ -4,7 +4,7 @@ title: "驗證管線"
 description: "SMT 驗證子系統 — 驗證條件產生 (VCGen)、路由、組合模式執行、證明擷取與重播邊界、快取，以及可信核心檢查 API。"
 locale: "zh-tw"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/zh-tw/docs/architecture/verification-pipeline"
 ---
 
@@ -94,23 +94,30 @@ flowchart TD
 span），以及驗證模式（`runtime` / `static` / `smt` / `portfolio` /
 `certified`）。
 
-`ObligationKind` 列舉涵蓋了可能引發義務的每一種原因：
+兩個 `ObligationKind` 列舉模型化了在 `verum_verification` 中傳遞的驗證義務：
+
+- **`verum_verification::context::ObligationKind`**：`RefinementConstraint`、
+  `MemorySafety`、`DataRaceFreedom`、`Precondition`、`Postcondition`、
+  `LoopInvariant`、`Termination` 與 `Custom`。
+- **`verum_verification::proof_validator::ObligationKind`**（標準的遙測／診斷傳輸格式）：
+  `Precondition`、`Postcondition`、`InvariantEstablishment`、
+  `InvariantPreservation`、`Termination`、`Assertion`、`Refinement`、
+  `MemorySafety` 與 `UserGoal`。
 
 | 種類 | 來源 |
-|------|------|
-| `RefinementWellFormed` | 精化型別，例如 `Int { self > 0 }`。 |
-| `RefinementSubsumption` | 限縮（narrowing）／子型別化（subtyping）邊界。 |
+|---|---|
+| `RefinementConstraint` / `Refinement` | 精化型別，例如 `Int { self > 0 }`，或限縮（narrowing）邊界。 |
 | `Precondition` | `where requires` 子句。 |
 | `Postcondition` | `where ensures` 子句。 |
-| `LoopInvariant` | `invariant` 子句。 |
-| `LoopTermination` | `decreases` 子句。 |
-| `ArrayBounds` | 帶有非平凡索引的 `xs[i]` 存取。 |
-| `ContextCapability` | 權能包含性（capability-subsumption）檢查。 |
-| `ReferencePromotion` | 層級提升查詢（`&T → &checked T`）。 |
-| `PatternExhaustiveness` | `match` 窮舉性檢查。 |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | 迴圈上的 `invariant` 子句。 |
+| `Termination` | `decreases` 終止度量。 |
+| `MemorySafety` | CBGR／參考安全性檢查。 |
+| `DataRaceFreedom` | 並行安全性檢查。 |
+| `Assertion` / `UserGoal` / `Custom` | 明確斷言與使用者提供的證明目標。 |
 
-來源：`verum_compiler::phases::verification_phase::collect_obligations`
-以及在 `verum_types::infer` 中於資料流分析期間發出義務的掛鉤（hooks）。
+來源：`verum_verification::context`、`verum_verification::proof_validator`，
+以及在 `verum_compiler::phases::verification_phase` 與 `verum_types::infer`
+中於資料流分析期間發出義務的掛鉤（hooks）。
 
 ## 5.2 — SMT 編碼 {#5-2-smt-encoding}
 
@@ -163,7 +170,7 @@ span），以及驗證模式（`runtime` / `static` / `smt` / `portfolio` /
 | **Portfolio** | 平行執行兩個求解器加上證明搜尋；最先得出答案者勝出 | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate** | 組合模式加上一種正交技術；要求結果一致；不一致時報錯 | `@verify(certified)` |
 
-逾時：每個義務預設為 5 秒，可透過 `verum.toml [verify] solver_timeout_ms`
+逾時：每個義務預設為 10 秒（`10_000` ms），可透過 `verum.toml [verify] solver_timeout_ms`
 設定。逾時時，後備策略（預設為 `other-solver`）會改用非首選求解器重試。
 
 ## 5.5 — 證明擷取與認證 {#5-5-proof-extraction-certification}
@@ -195,13 +202,13 @@ cores），並將其正規化為結構化的診斷證明樹，以供檢查、快
 **鍵（Key）**：正規化後的 SMT-LIB 查詢文字加上求解器版本元組（version
 tuple）與組態雜湊的 SHA-256 雜湊值。
 
-**儲存位置**：`target/smt-cache/`，以每個義務的指紋為鍵，儲存驗證結果（`sat`
+**儲存位置**：`.verum/verify-cache`，以每個義務的指紋為鍵，儲存驗證結果（`sat`
 / `unsat` / `unknown` / `timeout`）及相關中繼資料。
 
 **失效機制**：
 - 義務文字變更 → 產生新雜湊，快取未命中。
 - 求解器升級或組態變更 → 版本元組／組態雜湊不符，失效。
-- 手動清除：刪除 `target/smt-cache/` 或執行 `verum clean --all`。
+- 手動清除：刪除 `.verum/verify-cache` 或執行 `verum clean --all`。
 
 接受快取會重複使用未變更義務的已儲存驗證判決；這不會將 SMT
 求解器的判決升級為經過核心檢查的原生證明。
@@ -214,8 +221,9 @@ tuple）與組態雜湊的 SHA-256 雜湊值。
 - **參考層級提升**：若逃逸分析與精化結果證明 `&T` 參考絕不會被儲存至超出其作用域之外，則會將其提升為 `&checked T` — 程式碼產生會發出 `RefChecked` 而非 `Ref`，達到零成本。
 - **權能省略（Capability elision）**：若 `Database with [Read]` 從未觸及需要 `Write` 的方法，則會略過權能檢查。
 
-子系統的輸出會攜帶一個 `HintTable`，供 VBC
-程式碼產生及後續具備精化感知能力的
+子系統的輸出會攜帶 `VerificationPhaseResults`
+（`BoundsEliminationResults`、`CBGROptimizationResults` 與
+`SmtVerificationResults`），供 VBC 程式碼產生及後續具備精化感知能力的
 pass（`passes/cbgr_integration.rs`）取用。
 
 ## 效能 {#performance}
@@ -229,19 +237,15 @@ pass（`passes/cbgr_integration.rs`）取用。
 | 非線性（`NIA`） | 路由至具備非線性處理能力的配接器或組合模式競速；成本明顯較高且對逾時預算更敏感。 |
 | 立方／路徑（Cubical / path） | 在將可判定子義務交給 SMT 層之前，先由立方策略（cubical tactic）進行分解。 |
 
-請使用 `verum build --smt-stats`、`verum smt-stats` 與
-`VERUM_SMT_TELEMETRY=1` 來測量特定程式碼庫的實際分布與耗時。
+請使用 `verum build --smt-stats`、`verum smt-stats`，或透過
+`[verify].enable_telemetry` / `[verify].persist_stats` 來測量特定程式碼庫的實際分布與耗時。
 
 ## 遙測 {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` 會將 JSONL 串流輸出至
-`.verum/telemetry/routing.jsonl`：
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+執行 `verum build --smt-stats`（或在 `verum.toml` 中啟用
+`[verify].persist_stats = true`）會將彙總後的路由統計資料與求解器耗時持久化至
+`.verum/state/smt-stats.json`，並可透過 `verum smt-stats [--json] [--reset]`
+進行檢視或重設。
 
 用於調校能力路由器，並偵測跨越求解器升級時的效能退化。
 

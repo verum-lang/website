@@ -4,7 +4,7 @@ title: CLI
 description: "Dokumentasi Verum: CLI."
 locale: "id"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/id/docs/tooling/cli"
 ---
 
@@ -398,7 +398,7 @@ Bendera-bendera ini memodifikasi mode audit tertentu alih-alih bertindak sebagai
 |---------|--------------|------|
 | `--no-coord` | `verum audit` polos | Melewati lintasan coord per teorema yang aktif secara bawaan yang dijalankan `verum audit` polos bersama pengauditan kebergantungan; diabaikan saat bendera gerbang audit spesifik mana pun disetel. |
 | `--docker` | `--cross-format-roundtrip` | Menjalankan perkakas bukti asing di dalam citra kontainer alih-alih biner `PATH` host (setara dengan `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Memilih backend pembukti mana yang dipanggil (dapat diulang; bawaan `all`). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | Memilih backend pembukti mana yang dipanggil (dapat diulang; bawaan `all`). |
 | `--strict` | `--external-prover-replay` | Menggagalkan gerbang pada pembukti yang tidak tersedia maupun galat keras. |
 
 #### Pita pustaka standar prakompilasi + registri (4 gerbang) {#precompiled-stdlib-registry-band-4-gates}
@@ -1075,10 +1075,13 @@ dan `-F` mengendalikan tingkat lint pada `verum build`.
 ```
 VERUM_HOME=~/.verum               # akar toolchain
 VERUM_LOG=debug                   # tingkat log
-VERUM_SMT_TELEMETRY=1             # pancarkan telemetri perutean SMT
-VERUM_TARGET_DIR=target           # direktori keluaran build
 VERUM_REGISTRY_TOKEN=...          # token bearer untuk penerbitan paket
 ```
+
+Statistik perutean SMT diaktifkan melalui `verum build --smt-stats` atau
+`[verify].enable_telemetry` / `[verify].persist_stats` di `verum.toml`
+(disimpan ke `.verum/state/smt-stats.json`), bukan melalui variabel
+lingkungan.
 
 `verum package publish` membaca `VERUM_REGISTRY_TOKEN` sebelum berkas
 kredensialnya. Lihat [Paket cog](/id/docs/tooling/cog-packages#publishing) untuk persyaratan
@@ -1087,8 +1090,11 @@ autentikasi dan penerbitan.
 ## Berkas konfigurasi {#configuration-files}
 
 - **`verum.toml`** — manifes proyek (lihat [verum.toml](/id/docs/reference/verum-toml)).
-- **`.verum/config.toml`** — konfigurasi tingkat pengguna.
-- **`target/.verum-cache/`** — tembolok build / VBC / bukti.
+- **`target/.verum-cache/core/`** — tembolok stdlib core prakompilasi.
+- **`target/.verum-check-cache/v1.bin`** — tembolok pemeriksaan tipe inkremental.
+- **`target/aot-object-cache/`** — tembolok berkas objek AOT.
+- **`target/.verum_cache/closure-hashes/`** — tembolok verifikasi closure-hash.
+- **`.verum/verify-cache`** — tembolok verifikasi SMT persisten.
 
 ## Lihat juga {#see-also}
 

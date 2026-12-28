@@ -4,7 +4,7 @@ title: "検証パイプライン"
 description: "SMT 検証サブシステム — VCGen（検証条件生成）、ルーティング、ポートフォリオ、証明抽出およびリプレイ境界、キャッシング、信頼カーネル検証 API について解説します。"
 locale: "ja"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/ja/docs/architecture/verification-pipeline"
 ---
 
@@ -87,22 +87,23 @@ flowchart TD
 
 各 `VerificationObligation` は、識別子、種別、コンテキストを構成するスコープ内の束縛、ゴール述語、生成元のソーススパン、および検証モード（`runtime` / `static` / `smt` / `portfolio` / `certified`）を保持します。
 
-`ObligationKind` 列挙型は、義務が発生するあらゆる理由を網羅しています。
+`verum_verification` を通じて伝播される義務は、2 つの `ObligationKind` 列挙型によってモデル化されています。
+
+- **`verum_verification::context::ObligationKind`**: `RefinementConstraint`、`MemorySafety`、`DataRaceFreedom`、`Precondition`、`Postcondition`、`LoopInvariant`、`Termination`、および `Custom`。
+- **`verum_verification::proof_validator::ObligationKind`**（標準のテレメトリ / 診断ワイヤ形式）: `Precondition`、`Postcondition`、`InvariantEstablishment`、`InvariantPreservation`、`Termination`、`Assertion`、`Refinement`、`MemorySafety`、および `UserGoal`。
 
 | 種別 | 発生源 |
 |---|---|
-| `RefinementWellFormed` | `Int { self > 0 }` のような篩型。 |
-| `RefinementSubsumption` | 絞り込み / 部分型付けの境界。 |
+| `RefinementConstraint` / `Refinement` | `Int { self > 0 }` のような篩型または絞り込みの境界。 |
 | `Precondition` | `where requires` 節。 |
 | `Postcondition` | `where ensures` 節。 |
-| `LoopInvariant` | `invariant` 節。 |
-| `LoopTermination` | `decreases` 節。 |
-| `ArrayBounds` | 非自明なインデックスを用いた `xs[i]` アクセス。 |
-| `ContextCapability` | ケイパビリティ包摂チェック。 |
-| `ReferencePromotion` | ティア昇格クエリ（`&T → &checked T`）。 |
-| `PatternExhaustiveness` | `match` の網羅性チェック。 |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | ループ上の `invariant` 節。 |
+| `Termination` | `decreases` 停止尺度。 |
+| `MemorySafety` | CBGR / 参照安全性チェック。 |
+| `DataRaceFreedom` | 並行性安全性チェック。 |
+| `Assertion` / `UserGoal` / `Custom` | 明示的なアサーションおよびユーザー指定の証明ゴール。 |
 
-ソース: `verum_compiler::phases::verification_phase::collect_obligations` およびフロー解析中に義務を生成する `verum_types::infer` 内のフック。
+ソース: `verum_verification::context`、`verum_verification::proof_validator`、およびフロー解析中に義務を生成する `verum_compiler::phases::verification_phase` と `verum_types::infer` 内のフック。
 
 ## 5.2 — SMT エンコーディング {#5-2-smt-encoding}
 
@@ -153,7 +154,7 @@ flowchart TD
 | **Portfolio** | 両ソルバと証明探索を並列実行し、最初の回答を採用 | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate** | ポートフォリオに加えて直交する手法を実行し、一致を要求。不一致ならエラー | `@verify(certified)` |
 
-タイムアウト: デフォルトは義務あたり 5 秒で、`verum.toml [verify] solver_timeout_ms` で設定可能です。
+タイムアウト: デフォルトは義務あたり 10 秒（`10_000` ms）で、`verum.toml [verify] solver_timeout_ms` で設定可能です。
 タイムアウト時はフォールバック戦略（デフォルトでは `other-solver`）により、優先されなかった側のソルバで再試行します。
 
 ## 5.5 — 証明抽出と認証 {#5-5-proof-extraction-certification}
@@ -175,13 +176,13 @@ flowchart TD
 
 **キー**: 正規化された SMT-LIB クエリテキスト、ソルバのバージョンタプル、および設定ハッシュの SHA-256。
 
-**ストレージ**: `target/smt-cache/`。
+**ストレージ**: `.verum/verify-cache`。
 義務のフィンガープリントをキーとして、検証結果（`sat` / `unsat` / `unknown` / `timeout`）および関連メタデータを保存します。
 
 **無効化**:
 - 義務テキストの変更 → 新しいハッシュ、キャッシュミス。
 - ソルバのアップグレードまたは設定変更 → バージョンタプル / 設定ハッシュの不一致、無効化。
-- 手動: `target/smt-cache/` を削除するか、`verum clean --all` を実行します。
+- 手動: `.verum/verify-cache` を削除するか、`verum clean --all` を実行します。
 
 キャッシュの受容は、変更されていない義務に対して保存済みの検証判定を再利用するものであり、SMT ソルバの判定をカーネル検証済みネイティブ証明へと格上げするものではありません。
 
@@ -193,7 +194,7 @@ flowchart TD
 - **参照ティアの昇格**: エスケープ解析と篩型の結果から `&T` 参照がそのスコープを超えて格納されないことが証明された場合、`&checked T` に昇格され、コード生成は `Ref` の代わりにゼロコストの `RefChecked` を出力します。
 - **ケイパビリティ省略**: `Write` を必要とするメソッドに決して到達しない `Database with [Read]` は、ケイパビリティチェックをスキップします。
 
-サブシステムの出力には `HintTable` が含まれ、VBC コード生成および後続の篩型対応パス（`passes/cbgr_integration.rs`）によって消費されます。
+サブシステムの出力には `VerificationPhaseResults`（`BoundsEliminationResults`、`CBGROptimizationResults`、および `SmtVerificationResults`）が含まれ、VBC コード生成および後続の篩型対応パス（`passes/cbgr_integration.rs`）によって消費されます。
 
 ## パフォーマンス {#performance}
 
@@ -206,17 +207,11 @@ flowchart TD
 | 非線形（`NIA`） | 非線形対応アダプタまたはポートフォリオ競合にルーティングされます。大幅に高コストであり、タイムアウト予算に敏感です。 |
 | キュービカル / パス | 決定可能な部分義務を SMT レイヤに渡す前に、キュービカルタクティクによって分解されます。 |
 
-特定のコードベースにおける実際の分布と所要時間は、`verum build --smt-stats`、`verum smt-stats`、および `VERUM_SMT_TELEMETRY=1` で計測できます。
+特定のコードベースにおける実際の分布と所要時間は、`verum build --smt-stats`、`verum smt-stats`、または `[verify].enable_telemetry` / `[verify].persist_stats` で計測できます。
 
 ## テレメトリ {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` を指定すると、`.verum/telemetry/routing.jsonl` に JSONL ストリームが出力されます。
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+`verum build --smt-stats` を実行する（または `verum.toml` で `[verify].persist_stats = true` を有効にする）と、集約されたルーティング統計とソルバの所要時間が `.verum/state/smt-stats.json` に永続化され、`verum smt-stats [--json] [--reset]` で確認またはリセットできます。
 
 これはケイパビリティルーターのチューニングや、ソルバのアップグレードに伴うリグレッションの検出に使用されます。
 

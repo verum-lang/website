@@ -4,7 +4,7 @@ title: "Ausführungsumgebung (θ+)"
 description: "Wie Speicher, Capabilities, Fehlerbehebung und Nebenläufigkeit in einer Laufzeitstruktur zusammenwirken — die Interna der Verum-Laufzeit, dokumentiert anhand der Implementierung."
 locale: "de"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/de/docs/architecture/execution-environment"
 ---
 
@@ -195,7 +195,7 @@ zurückgibt.
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // verwendet für Lookup pro Fehlertyp
     max_attempts:       UInt16,
     current_attempt:    UInt16,

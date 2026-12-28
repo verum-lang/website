@@ -4,7 +4,7 @@ title: Интеграция SMT
 description: Как verum_smt транслирует обязательства в SMT-LIB, маршрутизирует теории по адаптерам решателей, запускает портфели, кэширует результаты и обеспечивает границу доверия между решателем и ядром.
 locale: "ru"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/ru/docs/architecture/smt-integration"
 ---
 
@@ -73,8 +73,9 @@ flowchart TD
 
 Каждый блок выше `CACHE` находится в `verum_smt`. Границей с остальной
 частью компилятора служит типаж-адаптер `SmtBackend`
-(`solver_adapters.rs` + `solver_capability.rs`); конкретные адаптеры
-закрыты feature-флагами, поэтому один и тот же конвейер компиляции
+(`backend_trait.rs` + `solver.rs`), с `PortfolioSolver` в
+`solver_adapters.rs` и метаданными возможностей в `solver_capability.rs`;
+конкретные адаптеры закрыты feature-флагами, поэтому один и тот же конвейер компиляции
 можно слинковать с другим набором решателей, не затрагивая верификатор.
 
 ## Трансляция {#translation}
@@ -166,7 +167,7 @@ SMT:   (forall ((i Int))
 
 Каждое обязательство получает канонизированный отпечаток SMT-LIB
 (SHA-256). Результаты доказательств кэшируются по проектам в
-`target/smt-cache/`. Правила инвалидации:
+`.verum/verify-cache`. Правила инвалидации:
 
 - **Попадание в кэш**: повторная сверка сохранённого результата с текущим
   отпечатком обязательства; при совпадении обязательство пропускается,
@@ -268,9 +269,10 @@ verum smt-stats --reset      # очистить после вывода
 | Кубическое переписывание / переписывание путей | Декомпозируется модулем `cubical_tactic.rs` перед передачей разрешимых подобязательств в SMT. |
 
 Замеряйте фактический состав обязательств и время работы решателей на
-своём проекте с помощью `verum build --smt-stats`, `verum smt-stats` и
-`VERUM_SMT_TELEMETRY=1`, а неизменившиеся вердикты по обязательствам
-переиспользуйте между сборками через `target/smt-cache/`.
+своём проекте с помощью `verum build --smt-stats`, `verum smt-stats` или
+`[verify].enable_telemetry` / `[verify].persist_stats` в `verum.toml`, а
+неизменившиеся вердикты по обязательствам переиспользуйте между сборками
+через `.verum/verify-cache`.
 
 ## Параметры конфигурации {#configuration-knobs}
 
@@ -351,7 +353,7 @@ verum smt-stats --reset      # очистить после вывода
 | Поле             | По умолчанию | Действие |
 |------------------|-------------:|----------|
 | `cache_size`     |     `10 000` | Ограничение LRU-кэша результатов субсумпции. |
-| `timeout_ms`     |        `100` | Бюджет на один запрос; обновляется динамически при каждом изменении `[verify].solver_timeout_ms` или `RefinementConfig.timeout_ms`. |
+| `smt_timeout_ms` |        `100` | Бюджет на один запрос; обновляется динамически при каждом изменении `[verify].solver_timeout_ms` или `RefinementConfig.timeout_ms`. |
 
 ### `BisimulationConfig` — коиндуктивная бисимуляция {#bisimulationconfig-coinductive-bisimulation}
 

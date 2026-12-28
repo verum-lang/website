@@ -4,7 +4,7 @@ title: "Рушій лінтера"
 description: "Як verum lint поєднує стійкий до помилок розбору рушій текстового сканування та рушій проходів AST на основі verum_fast_parser із декларативними користувацькими правилами й пофайловим кешуванням дайджестів."
 locale: "uk"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/uk/docs/architecture/lint-engine"
 ---
 
@@ -219,8 +219,8 @@ warned → типовий рівень.
 
 Оскільки діагностика лінтера детермінована для заданої трійки `(source, LintConfig,
 verum_cli version)`, лінтер зберігає пофайлові результати у
-`target/lint-cache/<config-hash>/<source-hash>.json` разом із верхньорівневим
-`index.json` (реалізовано в `commands::lint_cache`). Будь-яка зміна в
+`target/lint-cache/<config-hash>/<source-hash>.json` (реалізовано в
+`commands::lint_cache`). Будь-яка зміна в
 налаштуваннях `[lint]`, пресетах, користувацьких правилах або версії `verum_cli`
 створює новий каталог `<config-hash>`; пофайлові ключі включають як шлях
 до файлу, так і байти вихідного коду, щоб чутливі до шляху правила інвалідувалися точно.

@@ -4,7 +4,7 @@ title: Diagnostik crash
 description: Bagaimana toolchain Verum menangkap panic dan sinyal fatal, serta cara memeriksa laporan crash terstruktur yang dihasilkannya.
 locale: "id"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/id/docs/tooling/diagnostics"
 ---
 
@@ -268,27 +268,26 @@ verum diagnose clean --yes    # tanpa pengawasan
 
 ## Profil info debug {#debug-info-profile}
 
-`[profile.release]` utama tetap di-strip demi ukuran biner dan
-stabilitas runtime (menyimpan DWARF dalam rilis memunculkan kembali race
-pendaftaran pass LLVM di macOS — lihat catatan di bawah). Profil khusus
-menyimpan tabel baris sehingga backtrace laporan crash dapat diresolusi ke
-`file:line`:
+`[profile.release]` ruang kerja di `Cargo.toml` mengaktifkan debuginfo
+tabel baris (`debug = "line-tables-only"`, `strip = "none"`,
+`split-debuginfo = "packed"`) sehingga biner rilis menghasilkan backtrace
+crash bernama dengan resolusi `file:line` sambil menjaga data DWARF di
+dalam bundel eksternal `.dSYM` (macOS) atau `.dwp` (Linux) di sebelah biner.
+Build distribusi yang memprioritaskan ukuran biner men-strip simbol pada
+waktu pemaketan.
+
+Profil `[profile.release-debug-tables]` eksplisit yang cocok juga
+didefinisikan di `Cargo.toml` dengan pengaturan tabel baris yang sama:
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-Ini menghasilkan `target/release-debug-tables/verum` ditambah bundel eksternal
-`.dSYM` (macOS) atau `.dwp` (Linux) di sebelah biner. Ukuran biner utama
-tidak berubah; data tambahan berada di dalam bundel, yang dikonsultasikan
-secara otomatis oleh crate `backtrace` saat meresolusi frame.
-
-Kirimkan build debug-tables kepada pengguna yang sedang melakukan triase bug
-yang dilaporkan; pertahankan build `release` utama pada jalur produksi. **Jangan**
-memasukkan `debug = "line-tables-only"` ke dalam `[profile.release]` —
-pass pemancar DWARF tambahan memperluas permukaan lazy-init yang berlomba
-dengan jalur bangun worker rayon, sehingga memunculkan kembali laju SIGSEGV ~70 %
-pada langkah codegen `phase_generate_native`.
+Keduanya menghasilkan bundel eksternal `.dSYM` (macOS) atau `.dwp` (Linux) di
+sebelah biner, yang dikonsultasikan secara otomatis oleh crate `backtrace` saat
+meresolusi frame. Pertahankan `debug = "line-tables-only"` alih-alih DWARF
+penuh pada profil rilis agar permukaan pemancar DWARF tetap minimal di jalur
+codegen multi-utas.
 
 ## Merangkai hook panic Anda sendiri {#chaining-your-own-panic-hook}
 

@@ -4,7 +4,7 @@ title: Lint-Engine
 description: "Wie verum lint eine parsertolerante Text-Scan-Engine und eine AST-Pass-Engine auf Basis von verum_fast_parser mit deklarativen benutzerdefinierten Regeln und pro-Datei-Digest-Caching kombiniert."
 locale: "de"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/de/docs/architecture/lint-engine"
 ---
 
@@ -219,8 +219,8 @@ Benutzerregeln nutzen kostenlos alle nachgelagerten Features mit:
 
 Da Lint-Diagnosen für ein gegebenes `(source, LintConfig, verum_cli version)` deterministisch sind,
 persistiert der Linter dateibezogene Ergebnisse in
-`target/lint-cache/<config-hash>/<source-hash>.json` zusammen mit einer übergeordneten
-`index.json` (implementiert in `commands::lint_cache`). Jede Änderung an
+`target/lint-cache/<config-hash>/<source-hash>.json` (implementiert in
+`commands::lint_cache`). Jede Änderung an
 `[lint]`-Einstellungen, Presets, benutzerdefinierten Regeln oder der `verum_cli`-Version
 erzeugt ein frisches `<config-hash>`-Verzeichnis; pro-Datei-Schlüssel falten sowohl den
 Dateipfad als auch die Quellbytes ein, sodass pfadabhängige Regeln exakt invalidiert werden.

@@ -4,7 +4,7 @@ title: Verum Studio
 description: "로컬 및 원격 노드 Verum 편집, 대화형 VBC(Verum 바이트코드) 디버깅, Proof Infoview, CBGR(권한 기반 세대 참조) 승격, 체크포인트 및 검토된 에이전트 협업을 위한 브라우저 기반 그래픽 워크스페이스입니다."
 locale: "ko"
 canonicalId: "tooling/studio"
-canonicalSha256: "abc758755e9ebd65"
+canonicalSha256: "87516fbf362d7ece"
 slug: "/ko/docs/tooling/studio"
 ---
 
@@ -860,7 +860,8 @@ Studio는 **우선순위 고속/저속 큐(priority fast/slow queues)**가 있�
 힌트(Inlay Hints)**(추론된 타입 및 매개변수 이름), **호출 계층 구조(Call
 Hierarchy)**(**Alt + Shift + H**), **타입 계층 구조(Type Hierarchy)**, **타입
 정의로 이동(Go to Type Definition)**, **구현으로 이동(Go to
-Implementation)**(**Alt + F12**), **문서 및 워크스페이스 심볼(Document and
+Implementation)**(**Alt + Shift + F12**; **Alt + F12**는 **Peek
+Definition**을 엽니다), **문서 및 워크스페이스 심볼(Document and
 Workspace Symbols)**(**Command/Ctrl + Shift + O** / **Alt + Shift + O**) 및
 **모든 참조 찾기(Find All References)**(**Shift + F12**)를 구동합니다.
 편집기 상태 표시줄에서 분석 표시기를 선택하면 **Diagnostics**가 열립니다.

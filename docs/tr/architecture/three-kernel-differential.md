@@ -4,7 +4,7 @@ title: Üç Çekirdekli Diferansiyel Doğrulama
 description: "Kanonik 24 sertifikalık batarya üzerinde N-yönlü uzlaşı kapısı: Yuva A (proof_checker iki yönlü + WHNF), Yuva B (proof_checker_nbe Değerlendirmeyle Normalleştirme), Yuva C (kernel_v0 bildirim tabanlı doğrulayıcı). İki terim denetleme algoritması ve doğrudan denetleyici ilke sarmalayıcısı sertifika bazında karşılaştırılır; uyuşmazlık denetimi başarısız kılar."
 locale: "tr"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/tr/docs/architecture/three-kernel-differential"
 ---
 
@@ -133,7 +133,7 @@ Kapının yakaladığı iki temsili vaka:
 2. **İşlev olmayan baş üzerinde uygulama.** NbE çekirdeği, `apply_value`
    geri dönüşü uygulamayı sessizce düşürdüğü için `App(Universe(MAX-1), x) ≡ Universe(MAX-1)`
    denkliğini kabul etti. Yuva A `NotAFunction` ile reddetti; Yuva B'nin
-   sessiz çöküşü sahte bir kabul verdi. `Neutral::NStuck(Box<Value>)`
+   sessiz çöküşü sahte bir kabul verdi. `Neutral::NStuck(Arc<Value>)`
    eklenerek düzeltildi: işlev olmayan başlar `NApp(NStuck(f), x)` olarak
    sarmalanır, böylece `def_eq` uygulamayı yapısal olarak görür ve
    `App(stuck, x)` ile yalın `stuck`'ı hiçbir zaman eşitlemez. Aynı kapı

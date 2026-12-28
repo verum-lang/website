@@ -4,7 +4,7 @@ title: Diferencial de tres núcleos
 description: "Puerta de concordancia de N vías sobre la batería canónica de 24 certificados: Ranura A (proof_checker bidireccional + WHNF), Ranura B (proof_checker_nbe, normalización por evaluación), Ranura C (verificador dirigido por manifiesto kernel_v0). Se comparan certificado por certificado dos algoritmos de comprobación de términos y un envoltorio de políticas del comprobador directo; cualquier discrepancia hace fallar la auditoría."
 locale: "es"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/es/docs/architecture/three-kernel-differential"
 ---
 
@@ -135,7 +135,7 @@ Dos casos representativos que la puerta detectó:
    `App(Universe(MAX-1), x) ≡ Universe(MAX-1)` porque la rama de respaldo de
    `apply_value` descartaba silenciosamente la aplicación. La Ranura A
    rechazaba mediante `NotAFunction`; el colapso silencioso de la Ranura B daba una
-   aceptación falsa. Se corrigió introduciendo `Neutral::NStuck(Box<Value>)`:
+   aceptación falsa. Se corrigió introduciendo `Neutral::NStuck(Arc<Value>)`:
    las cabezas que no son función se envuelven como `NApp(NStuck(f), x)` para
    que `def_eq` vea la aplicación estructuralmente y nunca iguale `App(stuck, x)`
    con `stuck` sin envolver. La misma puerta envuelve ahora `Fst`/`Snd` y

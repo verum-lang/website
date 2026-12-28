@@ -4,7 +4,7 @@ title: "命令列介面 (CLI)"
 description: "Verum 文件：命令列介面 (CLI)。"
 locale: "zh-tw"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/zh-tw/docs/tooling/cli"
 ---
 
@@ -295,7 +295,7 @@ verum fmt [--check]
 |------|----------|------|
 | `--no-coord` | 裸呼叫 `verum audit` | 略過裸呼叫 `verum audit` 預設與相依性稽核一併執行的逐定理座標傳遞；當指定任何特定稽核閘門旗標時會忽略此旗標。 |
 | `--docker` | `--cross-format-roundtrip` | 在容器映像檔中而非主機 `PATH` 二進位檔中執行外部證明工具（等效於 `VERUM_FOREIGN_TOOL_BACKEND=docker`）。 |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | 選取要呼叫的證明器後端（可重複指定；預設為 `all`）。 |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | 選取要呼叫的證明器後端（可重複指定；預設為 `all`）。 |
 | `--strict` | `--external-prover-replay` | 在證明器不可用以及發生嚴重錯誤時使閘門失敗。 |
 
 #### 預編譯標準程式庫與登錄區段（4 道閘門） {#precompiled-stdlib-registry-band-4-gates}
@@ -763,18 +763,23 @@ verum version [--verbose]
 ```
 VERUM_HOME=~/.verum               # 工具鏈根目錄
 VERUM_LOG=debug                   # 日誌等級
-VERUM_SMT_TELEMETRY=1             # 輸出 SMT 路由遙測資料
-VERUM_TARGET_DIR=target           # 建置輸出目錄
 VERUM_REGISTRY_TOKEN=...          # 套件發布用 Bearer 權杖
 ```
+
+SMT 路由統計資訊需透過 `verum build --smt-stats` 或 `verum.toml` 中的
+`[verify].enable_telemetry` / `[verify].persist_stats` 啟用（會將資料持久化至
+`.verum/state/smt-stats.json`），而非透過環境變數設定。
 
 `verum package publish` 會優先讀取 `VERUM_REGISTRY_TOKEN`，其次才讀取憑證檔案。驗證與發布需求請參閱 [Cog 套件](/zh-tw/docs/tooling/cog-packages#publishing)。
 
 ## 組態檔案 {#configuration-files}
 
 - **`verum.toml`** — 專案資訊清單（請參閱 [verum.toml](/zh-tw/docs/reference/verum-toml)）。
-- **`.verum/config.toml`** — 使用者層級組態。
-- **`target/.verum-cache/`** — 建置／VBC／證明快取。
+- **`target/.verum-cache/core/`** — 預編譯標準程式庫 core 快取。
+- **`target/.verum-check-cache/v1.bin`** — 增量型別檢查快取。
+- **`target/aot-object-cache/`** — AOT 目的檔快取。
+- **`target/.verum_cache/closure-hashes/`** — 閉包雜湊驗證快取。
+- **`.verum/verify-cache`** — 持久化 SMT 驗證快取。
 
 ## 延伸閱讀 {#see-also}
 

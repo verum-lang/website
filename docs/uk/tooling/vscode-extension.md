@@ -4,7 +4,7 @@ title: Розширення для VS Code
 description: Підтримка мови Verum у Visual Studio Code — синтаксис, LSP, вбудовані підказки (inlay hints), налагоджувач, панель профілювання.
 locale: "uk"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/uk/docs/tooling/vscode-extension"
 ---
 
@@ -275,7 +275,7 @@ VS Code ці серверні параметри залишаються на т�
 | `async-fn` / `spawn` / `nursery` / `select` | Асинхронність / структурована конкурентність |
 | `ref-checked` / `ref-unsafe` | Сигіли рівнів CBGR |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Конструкції доведень |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Шаблони тегованих літералів |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Шаблони тегованих літералів |
 | `fstring` / `fstring-multi` / `raw-string` | Форми рядкових літералів |
 
 ## Налагодження {#debugging}

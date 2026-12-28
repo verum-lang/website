@@ -4,7 +4,7 @@ title: 三内核差分检查
 description: "覆盖规范 24 证书测试集的 N 路一致性门控：槽位 A（proof_checker 双向检查 + WHNF）、槽位 B（proof_checker_nbe 求值规范化）、槽位 C（kernel_v0 清单驱动验证器）。两种项检查算法与一个直接检查器策略包装器逐证书比对；任何不一致都会导致审计失败。"
 locale: "zh"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/zh/docs/architecture/three-kernel-differential"
 ---
 
@@ -89,7 +89,7 @@ fn main() {
 
 1. **塔顶处的宇宙溢出。** NbE 内核（槽位 B）接受了 `Universe(u32::MAX) : Universe(0)`，因为其 `Term::Universe(n)` 分支使用了朴素的 `n + 1` 算术，在 release 构建中会回绕为 0——而双向内核（槽位 A）则正确地拒绝了它。现在两个内核都统一路由到 `Level::checked_succ`，当具体载体达到 `u32::MAX` 时返回 `None`（→ `UniverseOverflow`）。符号载体（`Var`/`Succ`/`Max`）则是无界的，因此按构造不可能溢出。
 
-2. **非函数头部上的应用（App）。** NbE 内核接受了 `App(Universe(MAX-1), x) ≡ Universe(MAX-1)`，因为 `apply_value` 的兜底分支静默丢弃了该应用。槽位 A 通过 `NotAFunction` 拒绝；槽位 B 的静默坍缩导致了错误接受。修复方案是引入 `Neutral::NStuck(Box<Value>)`：非函数头部被包装为 `NApp(NStuck(f), x)`，从而使 `def_eq` 在结构上能够看到该应用，绝不会将 `App(stuck, x)` 等同于裸 `stuck`。同一保护机制现在也包装了非规范审视对象（scrutinee）上的 `Fst`/`Snd` 和 `J(_, _, scrutinee)`。
+2. **非函数头部上的应用（App）。** NbE 内核接受了 `App(Universe(MAX-1), x) ≡ Universe(MAX-1)`，因为 `apply_value` 的兜底分支静默丢弃了该应用。槽位 A 通过 `NotAFunction` 拒绝；槽位 B 的静默坍缩导致了错误接受。修复方案是引入 `Neutral::NStuck(Arc<Value>)`：非函数头部被包装为 `NApp(NStuck(f), x)`，从而使 `def_eq` 在结构上能够看到该应用，绝不会将 `App(stuck, x)` 等同于裸 `stuck`。同一保护机制现在也包装了非规范审视对象（scrutinee）上的 `Fst`/`Snd` 和 `J(_, _, scrutinee)`。
 
 在这两个案例中，缺陷原本都会在 NbE 的 release 构建中静默上线。差分门控在首次对照规范测试集运行时就捕获了它们；这两个边界情况现已固定为回归测试 + 基于属性的模糊不变量。
 

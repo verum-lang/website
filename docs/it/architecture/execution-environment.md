@@ -4,7 +4,7 @@ title: "Ambiente di esecuzione (θ+)"
 description: "Come memoria, capability, ripristino dagli errori e concorrenza si unificano in un'unica struttura di runtime: i dettagli interni del runtime di Verum, documentati rispetto all'implementazione."
 locale: "it"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/it/docs/architecture/execution-environment"
 ---
 
@@ -204,7 +204,7 @@ registrato.
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // usato per la ricerca per tipo di errore
     max_attempts:       UInt16,
     current_attempt:    UInt16,

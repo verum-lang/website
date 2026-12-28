@@ -4,7 +4,7 @@ title: "実行環境 (θ+)"
 description: "メモリ、ケイパビリティ、エラー回復、並行性が 1 つのランタイム構造にどう統合されるか — 実装に照らし合わせて文書化した Verum ランタイムの内部構造。"
 locale: "ja"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/ja/docs/architecture/execution-environment"
 ---
 
@@ -158,7 +158,7 @@ public type EnvInlineCircuitBreaker is {
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // エラー型ごとのルックアップに使用
     max_attempts:       UInt16,
     current_attempt:    UInt16,

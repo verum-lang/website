@@ -4,7 +4,7 @@ title: "Moteur de lint"
 description: "Comment verum lint combine un moteur d’analyse textuelle tolérant aux erreurs de syntaxe et un moteur de passes AST basé sur verum_fast_parser avec des règles personnalisées déclaratives et un cache par empreinte de fichier."
 locale: "fr"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/fr/docs/architecture/lint-engine"
 ---
 
@@ -220,8 +220,8 @@ filtrage `--severity`, `--format sarif|tap|json|github-actions`.
 
 Parce que les diagnostics de lint sont déterministes pour un triplet `(source, LintConfig,
 verum_cli version)` donné, le linter persiste les résultats par fichier dans
-`target/lint-cache/<config-hash>/<source-hash>.json` aux côtés d’un fichier racine
-`index.json` (implémenté dans `commands::lint_cache`). Toute modification des
+`target/lint-cache/<config-hash>/<source-hash>.json` (implémenté dans
+`commands::lint_cache`). Toute modification des
 paramètres `[lint]`, des préréglages, des règles personnalisées ou de la version de `verum_cli`
 produit un nouveau répertoire `<config-hash>` ; les clés par fichier intègrent à la fois le
 chemin du fichier et les octets source afin d’invalider avec précision les règles sensibles au chemin.

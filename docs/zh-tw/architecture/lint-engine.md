@@ -4,7 +4,7 @@ title: Lint 引擎
 description: "說明 verum lint 如何結合具剖析容錯能力的文字掃描引擎與 verum_fast_parser AST 遍歷引擎，並搭配宣告式自訂規則與逐檔摘要快取。"
 locale: "zh-tw"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/zh-tw/docs/architecture/lint-engine"
 ---
 
@@ -147,7 +147,7 @@ Verum 的 span 是位元組區間。Lint 診斷需要提供 `(行, 欄)` 給編�
 
 ## 逐檔摘要快取 {#per-file-digest-cache}
 
-由於在給定的 `(source, LintConfig, verum_cli version)` 下 lint 診斷具有決定性，linter 會將逐檔結果持久化至 `target/lint-cache/<config-hash>/<source-hash>.json`，並搭配頂層 `index.json`（實作於 `commands::lint_cache`）。只要 `[lint]` 設定、預設組、自訂規則或 `verum_cli` 版本有所變更，就會產生新的 `<config-hash>` 目錄；逐檔鍵會同時納入檔案路徑與原始碼位元組，使對路徑敏感的規則能精準失效。
+由於在給定的 `(source, LintConfig, verum_cli version)` 下 lint 診斷具有決定性，linter 會將逐檔結果持久化至 `target/lint-cache/<config-hash>/<source-hash>.json`（實作於 `commands::lint_cache`）。只要 `[lint]` 設定、預設組、自訂規則或 `verum_cli` 版本有所變更，就會產生新的 `<config-hash>` 目錄；逐檔鍵會同時納入檔案路徑與原始碼位元組，使對路徑敏感的規則能精準失效。
 
 關於獨立的編譯與驗證快取目錄，請參閱**[增量編譯](/zh-tw/docs/architecture/incremental-compilation)**。
 

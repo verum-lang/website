@@ -4,7 +4,7 @@ title: "외부 증명기 검증"
 description: "내보낸 커널 규칙 스키마의 범위, 가정 및 백엔드 지원 범위입니다."
 locale: "ko"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/ko/docs/architecture/external-prover-verification"
 ---
 
@@ -79,7 +79,7 @@ verum audit --kernel-soundness --format json
 verum audit --trust-extension-report --format json
 ```
 
-`--external-prover-replay`는 `target/audit-reports/kernel-soundness/` 아래에 Lean(`KernelSoundness.lean`), Coq(`kernel_soundness.v`), Isabelle(`KernelSoundness.thy`) 파일을 재생성한 다음, `lake build`를 통해 Lean을, `coqc`를 통해 Coq을, `isabelle build`를 통해 Isabelle을 호출합니다. `--backend`는 `lean`, `coq`, `isabelle` 또는 `all`을 받으며, 기본값은 리플레이 가능한 세 백엔드 모두입니다. `--format json`과 함께 사용하면 드라이버가 `target/audit-reports/kernel-soundness/external-prover-replay.json`도 작성합니다. `verification/external/lean/lean-toolchain`에 지정된 Lean 버전을 설치하십시오. `verification/external/agda/KernelSoundness.agda`에 있는 Agda 인벤토리는 이 CLI 리플레이 범위 밖입니다.
+`--external-prover-replay`는 `target/audit-reports/kernel-soundness/` 아래에 Lean(`KernelSoundness.lean`), Coq(`kernel_soundness.v`), Isabelle(`KernelSoundness.thy`) 파일을 재생성한 다음, `lake build`를 통해 Lean을, `coqc`를 통해 Coq을, `isabelle build`를 통해 Isabelle을 호출합니다. `--backend`는 `lean`, `coq`, `isabelle` 또는 `all`을 받으며, 기본값은 리플레이 가능한 세 백엔드 모두입니다. `--format json`과 함께 사용하면 드라이버가 `target/audit-reports/external-prover-replay.json`도 작성합니다. `verification/external/lean/lean-toolchain`에 지정된 Lean 버전을 설치하십시오. `verification/external/agda/KernelSoundness.agda`에 있는 Agda 인벤토리는 이 CLI 리플레이 범위 밖입니다.
 
 ```bash
 verum audit --external-prover-replay --backend lean

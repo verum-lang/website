@@ -4,7 +4,7 @@ title: 验证管线
 description: "SMT 验证子系统 — VCGen（验证条件生成）、路由、组合求解、证明提取与回放边界、缓存以及可信内核检查 API。"
 locale: "zh"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/zh/docs/architecture/verification-pipeline"
 ---
 
@@ -96,23 +96,30 @@ flowchart TD
 内绑定、一个目标谓词、发出该义务的源码位置跨度（span），以及一种验证模式
 （`runtime` / `static` / `smt` / `portfolio` / `certified`）。
 
-`ObligationKind` 枚举涵盖可能触发验证义务的所有原因：
+两个 `ObligationKind` 枚举共同建模在 `verum_verification` 中传递的验证义务：
+
+- **`verum_verification::context::ObligationKind`**：`RefinementConstraint`、
+  `MemorySafety`、`DataRaceFreedom`、`Precondition`、`Postcondition`、
+  `LoopInvariant`、`Termination` 与 `Custom`。
+- **`verum_verification::proof_validator::ObligationKind`**（规范的遥测 / 诊断
+  传输形式）：`Precondition`、`Postcondition`、`InvariantEstablishment`、
+  `InvariantPreservation`、`Termination`、`Assertion`、`Refinement`、
+  `MemorySafety` 与 `UserGoal`。
 
 | 种类 | 来源 |
 |---|---|
-| `RefinementWellFormed` | 诸如 `Int { self > 0 }` 的精化类型。 |
-| `RefinementSubsumption` | 收窄 / 子类型化边界。 |
+| `RefinementConstraint` / `Refinement` | 诸如 `Int { self > 0 }` 的精化类型或收窄边界。 |
 | `Precondition` | `where requires` 子句。 |
 | `Postcondition` | `where ensures` 子句。 |
-| `LoopInvariant` | `invariant` 子句。 |
-| `LoopTermination` | `decreases` 子句。 |
-| `ArrayBounds` | 带有非平凡索引的 `xs[i]` 访问。 |
-| `ContextCapability` | 能力包容性（capability-subsumption）检查。 |
-| `ReferencePromotion` | 层级提升查询（`&T → &checked T`）。 |
-| `PatternExhaustiveness` | `match` 完备性检查。 |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | 循环上的 `invariant` 子句。 |
+| `Termination` | `decreases` 终止度量。 |
+| `MemorySafety` | CBGR / 引用安全性检查。 |
+| `DataRaceFreedom` | 并发安全性检查。 |
+| `Assertion` / `UserGoal` / `Custom` | 显式断言与用户提供的证明目标。 |
 
-源码位置：`verum_compiler::phases::verification_phase::collect_obligations`
-以及 `verum_types::infer` 中在流分析期间发出验证义务的挂钩。
+源码位置：`verum_verification::context`、`verum_verification::proof_validator`，
+以及 `verum_compiler::phases::verification_phase` 和 `verum_types::infer` 中在
+流分析期间发出验证义务的挂钩。
 
 ## 5.2 — SMT 编码 {#5-2-smt-encoding}
 
@@ -163,7 +170,7 @@ flowchart TD
 | **Portfolio（组合求解）** | 两个求解器加证明搜索并行运行；先返回者胜出 | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate（交叉验证）** | 组合求解加一项正交技术；要求结果一致；不一致则报错 | `@verify(certified)` |
 
-超时：每条验证义务默认 5 秒，可通过 `verum.toml [verify] solver_timeout_ms`
+超时：每条验证义务默认 10 秒（`10_000` ms），可通过 `verum.toml [verify] solver_timeout_ms`
 配置。超时后，回退策略（默认为 `other-solver`）会使用非首选求解器重试。
 
 ## 5.5 — 证明提取与认证 {#5-5-proof-extraction-certification}
@@ -194,13 +201,13 @@ flowchart TD
 
 **键**：规范化 SMT-LIB 查询文本的 SHA-256，加上求解器版本元组与配置哈希。
 
-**存储**：`target/smt-cache/`，按每条验证义务指纹索引，存储验证结果（`sat` /
+**存储**：`.verum/verify-cache`，按每条验证义务指纹索引，存储验证结果（`sat` /
 `unsat` / `unknown` / `timeout`）及相关元数据。
 
 **失效规则**：
 - 验证义务文本变更 → 产生新哈希，缓存未命中。
 - 求解器升级或配置变更 → 版本元组 / 配置哈希不匹配，缓存失效。
-- 手动清理：删除 `target/smt-cache/` 或运行 `verum clean --all`。
+- 手动清理：删除 `.verum/verify-cache` 或运行 `verum clean --all`。
 
 缓存接受机制仅为未变更的验证义务复用已存储的验证判决；它不会将 SMT 求解器判
 决升级为经内核检查的原生证明。
@@ -217,8 +224,9 @@ flowchart TD
 - **能力省略**：从未触及需要 `Write` 的方法的 `Database with [Read]` 将跳过
   能力检查。
 
-该子系统的输出携带一个 `HintTable`，由 VBC 代码生成及后续精化感知遍
-（`passes/cbgr_integration.rs`）消费。
+该子系统的输出携带 `VerificationPhaseResults`（`BoundsEliminationResults`、
+`CBGROptimizationResults` 与 `SmtVerificationResults`），由 VBC 代码生成及后续
+精化感知遍（`passes/cbgr_integration.rs`）消费。
 
 ## 性能 {#performance}
 
@@ -231,18 +239,15 @@ flowchart TD
 | 非线性（`NIA`） | 路由至支持非线性的适配器或组合竞速；开销显著更高且对超时预算敏感。 |
 | 立方 / 路径 | 在将可判定的子义务交给 SMT 层之前，先由立方策略（cubical tactic）进行分解。 |
 
-可使用 `verum build --smt-stats`、`verum smt-stats` 以及
-`VERUM_SMT_TELEMETRY=1` 测量特定代码库的实际分布与耗时。
+可使用 `verum build --smt-stats`、`verum smt-stats`，或者
+`[verify].enable_telemetry` / `[verify].persist_stats` 测量特定代码库的实际分布与耗时。
 
 ## 遥测 {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` 会向 `.verum/telemetry/routing.jsonl` 输出 JSONL 流：
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+运行 `verum build --smt-stats`（或在 `verum.toml` 中启用
+`[verify].persist_stats = true`）会将聚合后的路由统计信息与求解器耗时持久化至
+`.verum/state/smt-stats.json`，可使用 `verum smt-stats [--json] [--reset]`
+进行查看或重置。
 
 用于调优能力路由器，以及跨求解器升级检测回归。
 

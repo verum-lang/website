@@ -4,7 +4,7 @@ title: "Lingkungan Eksekusi (θ+)"
 description: "Bagaimana memori, kapabilitas, pemulihan kesalahan, dan konkurensi menyatu dalam satu struktur runtime — bagian dalam runtime Verum, didokumentasikan berdasarkan implementasi."
 locale: "id"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/id/docs/architecture/execution-environment"
 ---
 
@@ -198,7 +198,7 @@ nama yang tidak terdaftar.
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // used for per-error-type lookup
     max_attempts:       UInt16,
     current_attempt:    UInt16,

@@ -4,7 +4,7 @@ title: "執行環境 (θ+)"
 description: "記憶體、權能、錯誤復原與並行如何在單一執行期結構中統一——依據實作記錄 Verum 執行期的內部架構。"
 locale: "zh-tw"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/zh-tw/docs/architecture/execution-environment"
 ---
 
@@ -158,7 +158,7 @@ public type EnvInlineCircuitBreaker is {
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // used for per-error-type lookup
     max_attempts:       UInt16,
     current_attempt:    UInt16,

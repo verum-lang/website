@@ -4,7 +4,7 @@ title: "Środowisko wykonawcze (θ+)"
 description: "Jak pamięć, uprawnienia, odzyskiwanie po błędach i współbieżność łączą się w jedną strukturę uruchomieniową — wnętrze środowiska uruchomieniowego Verum, udokumentowane zgodnie z implementacją."
 locale: "pl"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/pl/docs/architecture/execution-environment"
 ---
 
@@ -200,7 +200,7 @@ rejestruje się przez `register_circuit_breaker` i odpytuje przez
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // used for per-error-type lookup
     max_attempts:       UInt16,
     current_attempt:    UInt16,

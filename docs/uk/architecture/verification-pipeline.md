@@ -4,7 +4,7 @@ title: Конвеєр верифікації
 description: Підсистема SMT-верифікації — VCGen, маршрутизація, портфельний режим, межа видобування й реплею доведень, кешування та API перевірки довіреним ядром.
 locale: "uk"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/uk/docs/architecture/verification-pipeline"
 ---
 
@@ -101,25 +101,31 @@ flowchart TD
 вихідного коду, з якої його було згенеровано, та режим верифікації (`runtime` /
 `static` / `smt` / `portfolio` / `certified`).
 
-Перелік `ObligationKind` охоплює всі причини, з яких може виникнути
-зобов'язання:
+Зобов'язання, які проходять через `verum_verification`, моделюються двома
+переліками `ObligationKind`:
 
-| Вид                        | Джерело |
-|----------------------------|---------|
-| `RefinementWellFormed`     | Тип-уточнення, наприклад `Int { self > 0 }`. |
-| `RefinementSubsumption`    | Межа звуження / підтипізації. |
-| `Precondition`             | Умова `where requires`. |
-| `Postcondition`            | Умова `where ensures`. |
-| `LoopInvariant`            | Умова `invariant`. |
-| `LoopTermination`          | Умова `decreases`. |
-| `ArrayBounds`              | Доступ `xs[i]` з нетривіальним індексом. |
-| `ContextCapability`        | Перевірка підпорядкування спроможності. |
-| `ReferencePromotion`       | Запит на підвищення рівня (`&T → &checked T`). |
-| `PatternExhaustiveness`    | Перевірка повноти `match`. |
+- **`verum_verification::context::ObligationKind`**: `RefinementConstraint`,
+  `MemorySafety`, `DataRaceFreedom`, `Precondition`, `Postcondition`,
+  `LoopInvariant`, `Termination` та `Custom`.
+- **`verum_verification::proof_validator::ObligationKind`** (канонічні
+  дротові форми телеметрії/діагностики): `Precondition`, `Postcondition`,
+  `InvariantEstablishment`, `InvariantPreservation`, `Termination`,
+  `Assertion`, `Refinement`, `MemorySafety` та `UserGoal`.
 
-Джерела: `verum_compiler::phases::verification_phase::collect_obligations`
-а також перехоплювачі в `verum_types::infer`, які генерують зобов'язання під час
-аналізу потоку.
+| Вид | Джерело |
+|---|---|
+| `RefinementConstraint` / `Refinement` | Тип-уточнення, наприклад `Int { self > 0 }`, або межа звуження. |
+| `Precondition` | Умова `where requires`. |
+| `Postcondition` | Умова `where ensures`. |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | Умова `invariant` у циклі. |
+| `Termination` | Міра завершення `decreases`. |
+| `MemorySafety` | Перевірка CBGR / безпеки посилань. |
+| `DataRaceFreedom` | Перевірка безпеки конкурентності. |
+| `Assertion` / `UserGoal` / `Custom` | Явні твердження та задані користувачем цілі доведення. |
+
+Джерела: `verum_verification::context`, `verum_verification::proof_validator`,
+а також перехоплювачі в `verum_compiler::phases::verification_phase` і
+`verum_types::infer`, які генерують зобов'язання під час аналізу потоку.
 
 ## 5.2 — SMT-кодування {#5-2-smt-encoding}
 
@@ -176,7 +182,7 @@ flowchart TD
 | **Portfolio** | Обидва розв'язувачі плюс пошук доведень паралельно; перемагає перша відповідь | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate** | Портфельний режим плюс ортогональна методика; вимагається згода; помилка при розбіжності | `@verify(certified)` |
 
-Таймаут: за замовчуванням 5 с на зобов'язання, налаштовується через
+Таймаут: за замовчуванням 10 с (`10_000` мс) на зобов'язання, налаштовується через
 `verum.toml [verify] solver_timeout_ms`. У разі таймауту резервна стратегія
 (за замовчуванням `other-solver`) повторює спробу з непріоритетним
 розв'язувачем.
@@ -215,7 +221,7 @@ flowchart TD
 **Ключ**: SHA-256 канонізованого тексту запиту SMT-LIB плюс кортеж версії
 розв'язувача та хеш конфігурації.
 
-**Сховище**: `target/smt-cache/`, індексоване за відбитком кожного зобов'язання,
+**Сховище**: `.verum/verify-cache`, індексоване за відбитком кожного зобов'язання,
 що зберігає підсумок верифікації (`sat` / `unsat` / `unknown` / `timeout`) і
 пов'язані метадані.
 
@@ -223,7 +229,7 @@ flowchart TD
 - Зміна тексту зобов'язання → новий хеш, промах кешу.
 - Оновлення розв'язувача або зміна конфігурації → невідповідність кортежу
   версії / хешу конфігурації, інвалідація.
-- Ручна: видаліть `target/smt-cache/` або виконайте `verum clean --all`.
+- Ручна: видаліть `.verum/verify-cache` або виконайте `verum clean --all`.
 
 Прийняття з кешу повторно використовує збережені вердикти верифікації для
 незмінених зобов'язань; воно не підвищує вердикт SMT-розв'язувача до
@@ -243,8 +249,10 @@ flowchart TD
 - **Елізія спроможностей**: `Database with [Read]`, яка ніколи не досягає
   методу, що вимагає `Write`, пропускає перевірку спроможності.
 
-Вихід підсистеми несе `HintTable`, яку споживають кодогенератор VBC і
-наступні проходи, обізнані з уточненнями (`passes/cbgr_integration.rs`).
+Вихід підсистеми несе `VerificationPhaseResults`
+(`BoundsEliminationResults`, `CBGROptimizationResults` та
+`SmtVerificationResults`), які споживають кодогенератор VBC і наступні
+проходи, обізнані з уточненнями (`passes/cbgr_integration.rs`).
 
 ## Продуктивність {#performance}
 
@@ -259,18 +267,16 @@ flowchart TD
 | Кубічні / шлях-типи | Декомпозуються кубічною тактикою перед передачею розв'язних підзобов'язань на рівень SMT. |
 
 Виміряти фактичний розподіл і таймінги для конкретної кодової бази можна за
-допомогою `verum build --smt-stats`, `verum smt-stats` і `VERUM_SMT_TELEMETRY=1`.
+допомогою `verum build --smt-stats`, `verum smt-stats` або
+`[verify].enable_telemetry` / `[verify].persist_stats`.
 
 ## Телеметрія {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` записує потік JSONL у
-`.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+Запуск `verum build --smt-stats` (або ввімкнення
+`[verify].persist_stats = true` у `verum.toml`) зберігає агреговану
+статистику маршрутизації та таймінги розв'язувачів у
+`.verum/state/smt-stats.json`, яку можна переглянути або скинути за
+допомогою `verum smt-stats [--json] [--reset]`.
 
 Використовується для налаштування маршрутизатора спроможностей та виявлення
 регресій між оновленнями розв'язувачів.

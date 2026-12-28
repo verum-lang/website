@@ -4,7 +4,7 @@ title: Extensión de VS Code
 description: "Soporte del lenguaje Verum para Visual Studio Code: sintaxis, LSP, sugerencias integradas, depurador y panel de perfilado."
 locale: "es"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/es/docs/tooling/vscode-extension"
 ---
 
@@ -281,7 +281,7 @@ Los prefijos más comunes:
 | `async-fn` / `spawn` / `nursery` / `select` | Asincronía / concurrencia estructurada |
 | `ref-checked` / `ref-unsafe` | Sigilos de nivel CBGR |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Construcciones de prueba |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Plantillas de literales etiquetados |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Plantillas de literales etiquetados |
 | `fstring` / `fstring-multi` / `raw-string` | Formas de literales de cadena |
 
 ## Depuración {#debugging}

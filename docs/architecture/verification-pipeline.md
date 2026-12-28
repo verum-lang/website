@@ -97,25 +97,31 @@ in-scope bindings that form its context, a goal predicate, the
 source span it was emitted from, and a verify mode (`runtime` /
 `static` / `smt` / `portfolio` / `certified`).
 
-The `ObligationKind` enumeration covers every reason an
-obligation can be raised:
+Two `ObligationKind` enumerations model the obligations carried through
+`verum_verification`:
 
-| Kind                       | Source |
-|----------------------------|--------|
-| `RefinementWellFormed`     | A refinement type such as `Int { self > 0 }`. |
-| `RefinementSubsumption`    | A narrowing / subtyping boundary. |
-| `Precondition`             | A `where requires` clause. |
-| `Postcondition`            | A `where ensures` clause. |
-| `LoopInvariant`            | An `invariant` clause. |
-| `LoopTermination`          | A `decreases` clause. |
-| `ArrayBounds`              | An `xs[i]` access with non-trivial index. |
-| `ContextCapability`        | A capability-subsumption check. |
-| `ReferencePromotion`       | Tier-promotion query (`&T → &checked T`). |
-| `PatternExhaustiveness`    | A `match` completeness check. |
+- **`verum_verification::context::ObligationKind`**: `RefinementConstraint`,
+  `MemorySafety`, `DataRaceFreedom`, `Precondition`, `Postcondition`,
+  `LoopInvariant`, `Termination`, and `Custom`.
+- **`verum_verification::proof_validator::ObligationKind`** (canonical
+  telemetry/diagnostic wire forms): `Precondition`, `Postcondition`,
+  `InvariantEstablishment`, `InvariantPreservation`, `Termination`,
+  `Assertion`, `Refinement`, `MemorySafety`, and `UserGoal`.
 
-Sources: `verum_compiler::phases::verification_phase::collect_obligations`
-plus hooks in `verum_types::infer` that emit obligations during flow
-analysis.
+| Kind | Source |
+|---|---|
+| `RefinementConstraint` / `Refinement` | A refinement type such as `Int { self > 0 }` or a narrowing boundary. |
+| `Precondition` | A `where requires` clause. |
+| `Postcondition` | A `where ensures` clause. |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | An `invariant` clause on a loop. |
+| `Termination` | A `decreases` termination measure. |
+| `MemorySafety` | A CBGR / reference-safety check. |
+| `DataRaceFreedom` | A concurrency safety check. |
+| `Assertion` / `UserGoal` / `Custom` | Explicit assertions and user-supplied proof goals. |
+
+Sources: `verum_verification::context`, `verum_verification::proof_validator`,
+and hooks in `verum_compiler::phases::verification_phase` and
+`verum_types::infer` that emit obligations during flow analysis.
 
 ## 5.2 — SMT encoding
 
@@ -174,7 +180,7 @@ Three execution strategies:
 | **Portfolio** | Both solvers plus proof search in parallel; first answer wins | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate** | Portfolio plus an orthogonal technique; require agreement; error on disagreement | `@verify(certified)` |
 
-Timeout: default 5 s per obligation, configurable via
+Timeout: default 10 s (`10_000` ms) per obligation, configurable via
 `verum.toml [verify] solver_timeout_ms`. On timeout, the fallback
 strategy (`other-solver` by default) retries with the non-preferred
 solver.
@@ -212,14 +218,14 @@ codegen so the compiled executable carries no runtime proof-checking cost.
 **Key**: SHA-256 of the canonicalised SMT-LIB query text plus the solver
 version tuple and configuration hash.
 
-**Storage**: `target/smt-cache/`, keyed per obligation fingerprint, storing
+**Storage**: `.verum/verify-cache`, keyed per obligation fingerprint, storing
 the verification outcome (`sat` / `unsat` / `unknown` / `timeout`) and
 associated metadata.
 
 **Invalidation**:
 - Obligation text change → new hash, cache miss.
 - Solver upgrade or config change → version-tuple / config-hash mismatch, invalidate.
-- Manual: delete `target/smt-cache/` or run `verum clean --all`.
+- Manual: delete `.verum/verify-cache` or run `verum clean --all`.
 
 Cache acceptance reuses stored verification verdicts for unchanged obligations;
 it does not upgrade an SMT solver verdict into a kernel-checked native proof.
@@ -238,8 +244,10 @@ monomorphization:
 - **Capability elision**: a `Database with [Read]` that never reaches
   a `Write`-requiring method skips the capability check.
 
-The subsystem's output carries a `HintTable` consumed by VBC codegen
-and by later refinement-aware passes (`passes/cbgr_integration.rs`).
+The subsystem's output carries `VerificationPhaseResults`
+(`BoundsEliminationResults`, `CBGROptimizationResults`, and
+`SmtVerificationResults`) consumed by VBC codegen and later refinement-aware
+passes (`passes/cbgr_integration.rs`).
 
 ## Performance
 
@@ -253,18 +261,15 @@ Verification latency varies sharply by theory fragment and obligation size:
 | Cubical / path | Decomposed by the cubical tactic before handing decidable sub-obligations to the SMT layer. |
 
 Measure the actual distribution and timings for a specific codebase with
-`verum build --smt-stats`, `verum smt-stats`, and `VERUM_SMT_TELEMETRY=1`.
+`verum build --smt-stats`, `verum smt-stats`, or `[verify].enable_telemetry` /
+`[verify].persist_stats`.
 
 ## Telemetry
 
-`VERUM_SMT_TELEMETRY=1` emits a JSONL stream to
-`.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+Running `verum build --smt-stats` (or enabling `[verify].persist_stats = true`
+in `verum.toml`) persists aggregated routing statistics and solver timings to
+`.verum/state/smt-stats.json`, which can be inspected or reset with
+`verum smt-stats [--json] [--reset]`.
 
 Used to tune the capability router and to detect regressions across
 solver upgrades.

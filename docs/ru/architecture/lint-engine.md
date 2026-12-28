@@ -4,7 +4,7 @@ title: "Движок линтинга"
 description: "Как verum lint объединяет устойчивый к ошибкам разбора движок текстового сканирования и движок проходов по AST на базе verum_fast_parser с декларативными пользовательскими правилами и кэшированием по дайджестам файлов."
 locale: "ru"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/ru/docs/architecture/lint-engine"
 ---
 
@@ -220,8 +220,8 @@ column)`, поэтому движок поставляется со вспомо
 
 Поскольку диагностики линтинга детерминированы для заданной тройки `(source, LintConfig,
 verum_cli version)`, линтер сохраняет пофайловые результаты в
-`target/lint-cache/<config-hash>/<source-hash>.json` вместе с корневым файлом
-`index.json` (реализовано в `commands::lint_cache`). Любое изменение
+`target/lint-cache/<config-hash>/<source-hash>.json` (реализовано в
+`commands::lint_cache`). Любое изменение
 настроек `[lint]`, пресетов, пользовательских правил или версии `verum_cli`
 создаёт новый каталог `<config-hash>`; пофайловые ключи сворачивают как
 путь файла, так и байты исходника, чтобы правила, зависящие от пути, корректно инвалидировались.

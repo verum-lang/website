@@ -4,7 +4,7 @@ title: "Potok weryfikacji"
 description: "Podsystem weryfikacji SMT — generator warunków weryfikacyjnych (VCGen), trasowanie, tryb portfelowy, granica ekstrakcji i odtwarzania dowodów, pamięć podręczna oraz API sprawdzające zaufanego jądra."
 locale: "pl"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/pl/docs/architecture/verification-pipeline"
 ---
 
@@ -104,25 +104,31 @@ w zasięgu i tworzące jego kontekst, predykat celu, rozpiętość źródłową
 (source span), z której zostało wyemitowane, oraz tryb weryfikacji (`runtime` /
 `static` / `smt` / `portfolio` / `certified`).
 
-Wyliczenie `ObligationKind` obejmuje każdą przyczynę, dla której może
-zostać zgłoszone zobowiązanie:
+Dwa wyliczenia `ObligationKind` modelują zobowiązania przenoszone przez
+`verum_verification`:
 
-| Rodzaj                     | Źródło |
-|----------------------------|--------|
-| `RefinementWellFormed`     | Typ uściślający, taki jak `Int { self > 0 }`. |
-| `RefinementSubsumption`    | Granica zawężenia / podtypowania. |
-| `Precondition`             | Klauzula `where requires`. |
-| `Postcondition`            | Klauzula `where ensures`. |
-| `LoopInvariant`            | Klauzula `invariant`. |
-| `LoopTermination`          | Klauzula `decreases`. |
-| `ArrayBounds`              | Dostęp `xs[i]` z nietrywialnym indeksem. |
-| `ContextCapability`        | Sprawdzenie podsumowania uprawnień (capability subsumption). |
-| `ReferencePromotion`       | Zapytanie o promocję poziomu (`&T → &checked T`). |
-| `PatternExhaustiveness`    | Sprawdzenie zupełności dopasowania `match`. |
+- **`verum_verification::context::ObligationKind`**: `RefinementConstraint`,
+  `MemorySafety`, `DataRaceFreedom`, `Precondition`, `Postcondition`,
+  `LoopInvariant`, `Termination` oraz `Custom`.
+- **`verum_verification::proof_validator::ObligationKind`** (kanoniczne
+  formy przesyłowe dla telemetrii i diagnostyki): `Precondition`, `Postcondition`,
+  `InvariantEstablishment`, `InvariantPreservation`, `Termination`,
+  `Assertion`, `Refinement`, `MemorySafety` oraz `UserGoal`.
 
-Źródła: `verum_compiler::phases::verification_phase::collect_obligations`
-oraz punkty zaczepienia w `verum_types::infer`, które emitują zobowiązania
-podczas analizy przepływu.
+| Rodzaj | Źródło |
+|---|---|
+| `RefinementConstraint` / `Refinement` | Typ uściślający, taki jak `Int { self > 0 }`, lub granica zawężenia. |
+| `Precondition` | Klauzula `where requires`. |
+| `Postcondition` | Klauzula `where ensures`. |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | Klauzula `invariant` dla pętli. |
+| `Termination` | Miara zakończenia `decreases`. |
+| `MemorySafety` | Sprawdzenie CBGR / bezpieczeństwa referencji. |
+| `DataRaceFreedom` | Sprawdzenie bezpieczeństwa współbieżności. |
+| `Assertion` / `UserGoal` / `Custom` | Jawne asercje oraz cele dowodowe dostarczone przez użytkownika. |
+
+Źródła: `verum_verification::context`, `verum_verification::proof_validator`
+oraz punkty zaczepienia w `verum_compiler::phases::verification_phase` i
+`verum_types::infer`, które emitują zobowiązania podczas analizy przepływu.
 
 ## 5.2 — Kodowanie SMT {#5-2-smt-encoding}
 
@@ -181,7 +187,7 @@ Trzy strategie wykonywania:
 | **Portfolio** | Oba solvery oraz wyszukiwanie dowodu równolegle; wygrywa pierwsza odpowiedź | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate** | Tryb portfelowy plus technika ortogonalna; wymagana zgodność; błąd przy rozbieżności | `@verify(certified)` |
 
-Limit czasu: domyślnie 5 s na zobowiązanie, konfigurowalny przez
+Limit czasu: domyślnie 10 s (`10_000` ms) na zobowiązanie, konfigurowalny przez
 `verum.toml [verify] solver_timeout_ms`. Po przekroczeniu limitu czasu strategia
 zapasowa (domyślnie `other-solver`) ponawia próbę z niepreferowanym solverem.
 
@@ -221,7 +227,7 @@ nie ponosi żadnego kosztu sprawdzania dowodów w czasie wykonania.
 **Klucz**: SHA-256 kanonizowanego tekstu zapytania SMT-LIB wraz z krotką wersji
 solvera i skrótem konfiguracji.
 
-**Przechowywanie**: `target/smt-cache/`, indeksowane według odcisku palca
+**Przechowywanie**: `.verum/verify-cache`, indeksowane według odcisku palca
 zobowiązania, przechowujące wynik weryfikacji (`sat` / `unsat` / `unknown` /
 `timeout`) oraz powiązane metadane.
 
@@ -229,7 +235,7 @@ zobowiązania, przechowujące wynik weryfikacji (`sat` / `unsat` / `unknown` /
 - Zmiana tekstu zobowiązania → nowy skrót, chybienie w pamięci podręcznej.
 - Aktualizacja solvera lub zmiana konfiguracji → niezgodność krotki wersji /
   skrótu konfiguracji, unieważnienie.
-- Ręczne: usunięcie `target/smt-cache/` lub uruchomienie `verum clean --all`.
+- Ręczne: usunięcie `.verum/verify-cache` lub uruchomienie `verum clean --all`.
 
 Akceptacja z pamięci podręcznej ponownie wykorzystuje zapisane werdykty
 weryfikacji dla niezmienionych zobowiązań; nie podnosi ona werdyktu solvera
@@ -250,9 +256,10 @@ oraz monomorfizacji w Fazie 6:
 - **Pominięcie sprawdzania uprawnień**: `Database with [Read]`, który nigdy nie
   dociera do metody wymagającej `Write`, pomija sprawdzenie uprawnień.
 
-Wyjście podsystemu przenosi tabelę `HintTable`, z której korzysta generator
-kodu VBC oraz późniejsze przebiegi uwzględniające uściślenia
-(`passes/cbgr_integration.rs`).
+Wyjście podsystemu przenosi `VerificationPhaseResults`
+(`BoundsEliminationResults`, `CBGROptimizationResults` oraz
+`SmtVerificationResults`), z których korzysta generator kodu VBC oraz
+późniejsze przebiegi uwzględniające uściślenia (`passes/cbgr_integration.rs`).
 
 ## Wydajność {#performance}
 
@@ -267,18 +274,15 @@ i rozmiaru zobowiązania:
 | Sześcienny / ścieżkowy | Dekomponowany przez taktykę sześcienną przed przekazaniem rozstrzygalnych podzobowiązań do warstwy SMT. |
 
 Rzeczywisty rozkład i czasy dla konkretnej bazy kodu należy mierzyć za pomocą
-`verum build --smt-stats`, `verum smt-stats` oraz `VERUM_SMT_TELEMETRY=1`.
+`verum build --smt-stats`, `verum smt-stats` lub `[verify].enable_telemetry` /
+`[verify].persist_stats`.
 
 ## Telemetria {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` emituje strumień JSONL do pliku
-`.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+Uruchomienie `verum build --smt-stats` (lub włączenie `[verify].persist_stats = true`
+w `verum.toml`) utrwala zagregowane statystyki trasowania i czasy solverów w pliku
+`.verum/state/smt-stats.json`, który można przeglądać lub zresetować za pomocą
+`verum smt-stats [--json] [--reset]`.
 
 Służy do strojenia routera możliwości oraz wykrywania regresji przy
 aktualizacjach solverów.

@@ -4,7 +4,7 @@ title: "실행 환경 (θ+)"
 description: "메모리, 기능(capability), 오류 복구 및 동시성이 하나의 런타임 구조로 통합되는 방식을 구현 기준으로 정리한 Verum 런타임 내부 구조입니다."
 locale: "ko"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/ko/docs/architecture/execution-environment"
 ---
 
@@ -158,7 +158,7 @@ public type EnvInlineCircuitBreaker is {
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // 오류 타입별 조회에 사용
     max_attempts:       UInt16,
     current_attempt:    UInt16,

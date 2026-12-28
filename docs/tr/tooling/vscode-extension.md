@@ -4,7 +4,7 @@ title: "VS Code Eklentisi"
 description: "VS Code için Verum — sözdizimi vurgulama, LSP, satır içi ipuçları, hata ayıklayıcı, profil panosu."
 locale: "tr"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/tr/docs/tooling/vscode-extension"
 ---
 
@@ -286,7 +286,7 @@ En yaygın ön ekler:
 | `async-fn` / `spawn` / `nursery` / `select` | Eşzamansız / yapılandırılmış eşzamanlılık |
 | `ref-checked` / `ref-unsafe` | CBGR katman simgeleri |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Kanıt yapıları |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Etiketli değişmez taslakları |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Etiketli değişmez taslakları |
 | `fstring` / `fstring-multi` / `raw-string` | Dize değişmezi biçimleri |
 
 ## Hata ayıklama {#debugging}

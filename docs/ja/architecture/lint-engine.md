@@ -4,7 +4,7 @@ title: Lint エンジン
 description: verum lint が、構文エラーに強いテキストスキャンエンジンと verum_fast_parser による AST パスエンジンを、宣言的なカスタムルールおよびファイルごとのダイジェストキャッシュとどのように組み合わせているかを解説します。
 locale: "ja"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/ja/docs/architecture/lint-engine"
 ---
 
@@ -147,7 +147,7 @@ Verum の span はバイト範囲です。Lint 診断ではエディタ向けに
 
 ## ファイルごとのダイジェストキャッシュ {#per-file-digest-cache}
 
-Lint 診断は与えられた `(source, LintConfig, verum_cli version)` に対して決定的であるため、リンターはファイルごとの結果をトップレベルの `index.json` とともに `target/lint-cache/<config-hash>/<source-hash>.json` に永続化します（`commands::lint_cache` に実装）。`[lint]` 設定、プリセット、カスタムルール、または `verum_cli` バージョンを変更すると新しい `<config-hash>` ディレクトリが生成され、ファイルごとのキーにはファイルパスとソースバイト列の両方が畳み込まれるため、パスに依存するルールも正確に無効化されます。
+Lint 診断は与えられた `(source, LintConfig, verum_cli version)` に対して決定的であるため、リンターはファイルごとの結果を `target/lint-cache/<config-hash>/<source-hash>.json` に永続化します（`commands::lint_cache` に実装）。`[lint]` 設定、プリセット、カスタムルール、または `verum_cli` バージョンを変更すると新しい `<config-hash>` ディレクトリが生成され、ファイルごとのキーにはファイルパスとソースバイト列の両方が畳み込まれるため、パスに依存するルールも正確に無効化されます。
 
 コンパイルおよび検証用の別キャッシュディレクトリについては、**[インクリメンタルコンパイル](/ja/docs/architecture/incremental-compilation)** を参照してください。
 

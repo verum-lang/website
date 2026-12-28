@@ -4,7 +4,7 @@ title: "Tích hợp SMT"
 description: "Cách verum_smt dịch các nghĩa vụ sang SMT-LIB, định tuyến lý thuyết qua các bộ thích ứng bộ giải, chạy danh mục song song, lưu đệm kết quả và thực thi ranh giới tin cậy từ bộ giải đến nhân."
 locale: "vi"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/vi/docs/architecture/smt-integration"
 ---
 
@@ -71,10 +71,11 @@ flowchart TD
 ```
 
 Mọi khối phía trước `CACHE` đều nằm trong `verum_smt`. Ranh giới với phần còn lại
-của trình biên dịch là trait bộ thích ứng `SmtBackend` (`solver_adapters.rs` +
-`solver_capability.rs`); các bộ thích ứng cụ thể nằm sau các cờ tính năng (feature flags)
-để cùng một đường ống biên dịch có thể liên kết với một tập bộ giải khác mà không cần
-chạm vào bộ kiểm chứng.
+của trình biên dịch là trait bộ thích ứng `SmtBackend` (`backend_trait.rs` +
+`solver.rs`), với `PortfolioSolver` trong `solver_adapters.rs` và siêu dữ liệu
+năng lực trong `solver_capability.rs`; các bộ thích ứng cụ thể nằm sau các cờ
+tính năng (feature flags) để cùng một đường ống biên dịch có thể liên kết với
+một tập bộ giải khác mà không cần chạm vào bộ kiểm chứng.
 
 ## Dịch nghĩa vụ {#translation}
 
@@ -156,7 +157,7 @@ xem là lỗi của lớp SMT chứ không phải phán quyết kiểm chứng �
 ## Lưu đệm {#caching}
 
 Mỗi nghĩa vụ có một dấu vân tay chuẩn hóa theo SMT-LIB (SHA-256). Kết quả chứng minh
-được lưu đệm theo từng dự án dưới `target/smt-cache/`. Quy tắc làm mất hiệu lực (invalidation):
+được lưu đệm theo từng dự án dưới `.verum/verify-cache`. Quy tắc làm mất hiệu lực (invalidation):
 
 - **Trúng bộ đệm (Cache hit)**: xác thực lại kết quả đã lưu đối chiếu với dấu vân tay
   nghĩa vụ hiện tại; nếu khớp, nghĩa vụ được rẽ tắt (short-circuit) và tái sử dụng kết quả.
@@ -249,9 +250,9 @@ các ngân sách thời gian chờ (timeout) và danh mục song song (portfolio
 | Viết lại hình khối / đường đi | Được phân rã bởi `cubical_tactic.rs` trước khi chuyển các nghĩa vụ con quyết định được sang SMT. |
 
 Hãy đo đạc tổ hợp nghĩa vụ và thời gian giải thực tế trên dự án của bạn bằng
-`verum build --smt-stats`, `verum smt-stats`, và `VERUM_SMT_TELEMETRY=1`,
-đồng thời tái sử dụng phán quyết của các nghĩa vụ không đổi giữa các lần build qua
-`target/smt-cache/`.
+`verum build --smt-stats`, `verum smt-stats`, hoặc `[verify].enable_telemetry` /
+`[verify].persist_stats` trong `verum.toml`, đồng thời tái sử dụng phán quyết của
+các nghĩa vụ không đổi giữa các lần build qua `.verum/verify-cache`.
 
 ## Các nút cấu hình {#configuration-knobs}
 
@@ -327,7 +328,7 @@ bất biến quy nạp.
 | Trường | Mặc định | Tác dụng |
 |--------|---------:|----------|
 | `cache_size` | `10 000` | Giới hạn LRU trên bộ đệm kết quả bao hàm. |
-| `timeout_ms` | `100` | Ngân sách mỗi truy vấn; tự động cập nhật bất cứ khi nào `[verify].solver_timeout_ms` hoặc `RefinementConfig.timeout_ms` thay đổi. |
+| `smt_timeout_ms` | `100` | Ngân sách mỗi truy vấn; tự động cập nhật bất cứ khi nào `[verify].solver_timeout_ms` hoặc `RefinementConfig.timeout_ms` thay đổi. |
 
 ### `BisimulationConfig` — song mô phỏng đồng quy nạp {#bisimulationconfig-coinductive-bisimulation}
 

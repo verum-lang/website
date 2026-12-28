@@ -4,7 +4,7 @@ title: Verificação por Provadores Externos
 description: "Escopo, suposições e cobertura de backends dos esquemas de regras do núcleo exportados."
 locale: "pt-br"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/pt-br/docs/architecture/external-prover-verification"
 ---
 
@@ -118,7 +118,7 @@ Coq (`kernel_soundness.v`) e Isabelle (`KernelSoundness.thy`) em
 o Coq via `coqc` e o Isabelle via `isabelle build`. `--backend` aceita `lean`, `coq`,
 `isabelle` ou `all`, e assume por padrão todos os três backends reproduzíveis. Com
 `--format json`, o driver também grava
-`target/audit-reports/kernel-soundness/external-prover-replay.json`.
+`target/audit-reports/external-prover-replay.json`.
 Instale a versão do Lean indicada em `verification/external/lean/lean-toolchain`.
 O inventário em Agda em `verification/external/agda/KernelSoundness.agda` fica fora
 dessa reprodução via CLI.

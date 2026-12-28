@@ -4,7 +4,7 @@ title: SMT Entegrasyonu
 description: "verum_smt bileşeninin yükümlülükleri SMT-LIB biçimine nasıl çevirdiğini, teorileri çözücü bağdaştırıcıları arasında nasıl yönlendirdiğini, portföyleri nasıl çalıştırdığını, sonuçları nasıl önbelleğe aldığını ve çözücüden çekirdeğe güven sınırını nasıl uyguladığını açıklar."
 locale: "tr"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/tr/docs/architecture/smt-integration"
 ---
 
@@ -73,10 +73,12 @@ flowchart TD
 ```
 
 `CACHE` öncesindeki her kutu `verum_smt` içinde yer alır. Derleyicinin geri
-kalanıyla sınır, `SmtBackend` bağdaştırıcı niteliğidir (`solver_adapters.rs`
-+ `solver_capability.rs`); somut bağdaştırıcılar özellik bayraklarının
-arkasında yaşar, böylece aynı derleme ardışık düzeni doğrulayıcıya
-dokunmadan farklı bir çözücü kümesine bağlanabilir.
+kalanıyla sınır, `SmtBackend` bağdaştırıcı niteliğidir (`backend_trait.rs`
++ `solver.rs`); `PortfolioSolver` `solver_adapters.rs` içinde, yetenek
+meta verileri ise `solver_capability.rs` içinde yer alır; somut
+bağdaştırıcılar özellik bayraklarının arkasında yaşar, böylece aynı
+derleme ardışık düzeni doğrulayıcıya dokunmadan farklı bir çözücü
+kümesine bağlanabilir.
 
 ## Çeviri {#translation}
 
@@ -165,7 +167,7 @@ bir doğrulama kararı olarak değil, bir SMT katmanı hatası olarak ele alın�
 ## Önbelleğe alma {#caching}
 
 Her yükümlülüğün SMT-LIB kanonikleştirilmiş bir parmak izi (SHA-256)
-vardır. Kanıt sonuçları proje başına `target/smt-cache/` altında önbelleğe
+vardır. Kanıt sonuçları proje başına `.verum/verify-cache` altında önbelleğe
 alınır. Geçersiz kılma kuralları:
 
 - **Önbellek isabeti**: kaydedilen sonucu geçerli yükümlülük parmak izine
@@ -266,9 +268,10 @@ yapılandırılan zaman aşımı ile portföy bütçelerine bağlıdır:
 | Kübik / yol yeniden yazımı | Karar verilebilir alt yükümlülükleri SMT'ye devretmeden önce `cubical_tactic.rs` tarafından ayrıştırılır. |
 
 Projenizdeki gerçek yükümlülük karışımını ve çözücü sürelerini
-`verum build --smt-stats`, `verum smt-stats` ve `VERUM_SMT_TELEMETRY=1`
-ile ölçün ve değişmeyen yükümlülük kararlarını `target/smt-cache/`
-aracılığıyla derlemeler arasında yeniden kullanın.
+`verum build --smt-stats`, `verum smt-stats` ya da `verum.toml` içinde
+`[verify].enable_telemetry` / `[verify].persist_stats` ile ölçün ve
+değişmeyen yükümlülük kararlarını `.verum/verify-cache` aracılığıyla
+derlemeler arasında yeniden kullanın.
 
 ## Yapılandırma düğmeleri {#configuration-knobs}
 
@@ -349,7 +352,7 @@ Bileşimsel doğrulama ve tümevarımlı değişmez sentezi için
 | Alan             | Varsayılan | Etki |
 |------------------|-----------:|------|
 | `cache_size`     |   `10 000` | Kapsama sonucu önbelleğinde LRU sınırı. |
-| `timeout_ms`     |      `100` | Sorgu başına bütçe; `[verify].solver_timeout_ms` veya `RefinementConfig.timeout_ms` değiştiğinde dinamik olarak güncellenir. |
+| `smt_timeout_ms` |      `100` | Sorgu başına bütçe; `[verify].solver_timeout_ms` veya `RefinementConfig.timeout_ms` değiştiğinde dinamik olarak güncellenir. |
 
 ### `BisimulationConfig` — eş-tümevarımlı çift-benzetim {#bisimulationconfig-coinductive-bisimulation}
 

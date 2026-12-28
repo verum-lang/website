@@ -4,7 +4,7 @@ title: Absturzdiagnose
 description: Wie die Verum-Toolchain Panics und fatale Signale erfasst und wie die erzeugten strukturierten Absturzberichte inspiziert werden.
 locale: "de"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/de/docs/tooling/diagnostics"
 ---
 
@@ -270,28 +270,26 @@ verum diagnose clean --yes    # ohne Rückfrage
 
 ## Debug-Info-Profil {#debug-info-profile}
 
-Das primäre `[profile.release]` bleibt zugunsten von Binary-Größe und
-Laufzeitstabilität gestrippt (das Beibehalten von DWARF im Release-Build löst
-unter macOS erneut ein LLVM-Pass-Registrierungs-Race aus — siehe den Hinweis
-unten). Ein eigenes Profil behält Zeilentabellen bei, sodass Backtraces in
-Absturzberichten auf `file:line` aufgelöst werden:
+Das Workspace-Profil `[profile.release]` in `Cargo.toml` aktiviert
+Zeilentabellen-Debug-Informationen (`debug = "line-tables-only"`,
+`strip = "none"`, `split-debuginfo = "packed"`), sodass Release-Binaries
+benannte Absturz-Backtraces mit `file:line`-Auflösung erzeugen und zugleich
+DWARF-Daten in einem externen `.dSYM`- (macOS) bzw. `.dwp`-Bundle (Linux)
+neben dem Binary ablegen. Distributions-Builds, bei denen die Binary-Größe im
+Vordergrund steht, strippen die Symbole beim Paketieren.
+
+Ein passendes explizites Profil `[profile.release-debug-tables]` ist in
+`Cargo.toml` ebenfalls mit denselben Zeilentabellen-Einstellungen definiert:
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-Dies erzeugt `target/release-debug-tables/verum` sowie ein externes
-`.dSYM`- (macOS) bzw. `.dwp`-Bundle (Linux) neben dem Binary. Die Größe des
-Haupt-Binarys bleibt unverändert; die zusätzlichen Daten liegen im Bundle, das
-die `backtrace`-Crate beim Auflösen von Frames automatisch heranzieht.
-
-Liefern Sie den `debug-tables`-Build an Benutzer aus, die einen gemeldeten
-Fehler eingrenzen; behalten Sie auf Produktionspfaden den primären
-`release`-Build bei. Übernehmen Sie `debug = "line-tables-only"` **nicht** in
-`[profile.release]` — die zusätzlichen DWARF-Emitter-Passes vergrößern die
-Lazy-Init-Fläche, die mit den Aufweckpfaden der Rayon-Worker im Wettlauf
-steht, und führen zu einer SIGSEGV-Rate von ca. 70 % im Codegen-Schritt
-`phase_generate_native`.
+Beide erzeugen ein externes `.dSYM`- (macOS) bzw. `.dwp`-Bundle (Linux) neben
+dem Binary, das die `backtrace`-Crate beim Auflösen von Frames automatisch
+heranzieht. Behalten Sie in Release-Profilen `debug = "line-tables-only"` statt
+vollständigem DWARF bei, damit die DWARF-Emitter-Fläche auf mehrfädigen
+Codegen-Pfaden minimal bleibt.
 
 ## Verkettung eines eigenen Panic-Hooks {#chaining-your-own-panic-hook}
 

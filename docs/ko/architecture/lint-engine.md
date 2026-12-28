@@ -4,7 +4,7 @@ title: "린트 엔진"
 description: "verum lint가 파싱 오류 허용 텍스트 스캔 엔진과 verum_fast_parser AST 패스 엔진을 선언적 사용자 정의 규칙 및 파일별 다이제스트 캐싱과 결합하는 방식입니다."
 locale: "ko"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/ko/docs/architecture/lint-engine"
 ---
 
@@ -210,7 +210,7 @@ Actions 포매터, severity-map / 프리셋 / `--validate-config` 연결이 모�
 ## 파일별 다이제스트 캐시 {#per-file-digest-cache}
 
 린트 진단은 주어진 `(source, LintConfig, verum_cli version)`에 대해
-결정론적이므로, 린터는 파일별 결과를 최상위 `index.json`과 함께
+결정론적이므로, 린터는 파일별 결과를
 `target/lint-cache/<config-hash>/<source-hash>.json`에 영구 저장합니다
 (`commands::lint_cache`에 구현됨). `[lint]` 설정, 프리셋, 사용자
 정의 규칙 또는 `verum_cli` 버전이 변경되면 새로운 `<config-hash>`

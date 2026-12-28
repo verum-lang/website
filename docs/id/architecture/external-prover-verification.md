@@ -4,7 +4,7 @@ title: "Verifikasi Pembukti Eksternal"
 description: "Cakupan, asumsi, dan cakupan backend dari skema aturan kernel yang diekspor."
 locale: "id"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/id/docs/architecture/external-prover-verification"
 ---
 
@@ -124,7 +124,7 @@ lalu memanggil Lean melalui `lake build`, Coq melalui `coqc`, dan Isabelle
 melalui `isabelle build`. `--backend` menerima `lean`, `coq`, `isabelle`, atau
 `all`, dan secara bawaan menggunakan ketiga backend yang dapat diputar ulang.
 Dengan `--format json`, penggerak juga menulis
-`target/audit-reports/kernel-soundness/external-prover-replay.json`. Pasang
+`target/audit-reports/external-prover-replay.json`. Pasang
 versi Lean yang disebutkan di `verification/external/lean/lean-toolchain`.
 Inventaris Agda di `verification/external/agda/KernelSoundness.agda` berada di
 luar pemutaran ulang CLI ini.

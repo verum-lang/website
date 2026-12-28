@@ -4,7 +4,7 @@ title: Chẩn đoán sự cố
 description: Cách bộ công cụ Verum ghi nhận các panic và tín hiệu nghiêm trọng, cũng như cách kiểm tra các báo cáo sự cố có cấu trúc mà nó tạo ra.
 locale: "vi"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/vi/docs/tooling/diagnostics"
 ---
 
@@ -267,27 +267,26 @@ verum diagnose clean --yes    # không hỏi xác nhận
 
 ## Hồ sơ thông tin gỡ lỗi {#debug-info-profile}
 
-Hồ sơ chính `[profile.release]` vẫn được strip để tối ưu kích thước tệp nhị phân và
-độ ổn định khi chạy (giữ DWARF trong bản release sẽ làm tái phát lỗi tranh chấp
-đăng ký pass LLVM trên macOS — xem lưu ý bên dưới). Một hồ sơ riêng biệt
-giữ lại bảng dòng (line tables) để dấu vết ngăn xếp trong báo cáo sự cố phân giải được thành
-`file:line`:
+Hồ sơ `[profile.release]` của không gian làm việc trong `Cargo.toml` bật
+thông tin gỡ lỗi dạng bảng dòng (`debug = "line-tables-only"`,
+`strip = "none"`, `split-debuginfo = "packed"`) để các tệp nhị phân release
+tạo ra dấu vết ngăn xếp sự cố có tên kèm độ phân giải `file:line`, trong khi
+vẫn giữ dữ liệu DWARF trong một gói ngoài `.dSYM` (macOS) hoặc `.dwp`
+(Linux) nằm cạnh tệp nhị phân. Các bản dựng phân phối ưu tiên kích thước tệp
+nhị phân sẽ strip ký hiệu ở thời điểm đóng gói.
+
+Một hồ sơ tường minh tương ứng `[profile.release-debug-tables]` cũng được
+định nghĩa trong `Cargo.toml` với cùng các thiết lập bảng dòng đó:
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-Lệnh này tạo ra `target/release-debug-tables/verum` cùng một gói ngoài
-`.dSYM` (macOS) hoặc `.dwp` (Linux) nằm cạnh tệp nhị phân. Kích thước tệp nhị phân chính
-không đổi; dữ liệu bổ sung nằm trong gói ngoài, và crate `backtrace`
-sẽ tự động tra cứu gói này khi phân giải khung ngăn xếp.
-
-Hãy cung cấp bản dựng `debug-tables` cho người dùng đang phân loại một lỗi
-được báo cáo; giữ bản dựng `release` chính trên các luồng chạy chính thức. **Không**
-gộp `debug = "line-tables-only"` vào `[profile.release]` — các pass phát sinh DWARF
-bổ sung sẽ mở rộng bề mặt khởi tạo lười (lazy-init) vốn tranh chấp với
-đường đánh thức worker rayon, làm tái phát tỷ lệ SIGSEGV ~70 % ở bước
-sinh mã `phase_generate_native`.
+Cả hai đều tạo ra một gói ngoài `.dSYM` (macOS) hoặc `.dwp` (Linux) nằm cạnh
+tệp nhị phân, mà crate `backtrace` tự động tra cứu khi phân giải các khung
+ngăn xếp. Hãy giữ `debug = "line-tables-only"` thay vì DWARF đầy đủ trong
+các hồ sơ release để bề mặt phát sinh DWARF luôn ở mức tối thiểu trên các
+luồng sinh mã đa luồng.
 
 ## Nối chuỗi panic hook của riêng bạn {#chaining-your-own-panic-hook}
 

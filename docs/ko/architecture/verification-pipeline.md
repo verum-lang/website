@@ -4,7 +4,7 @@ title: 검증 파이프라인
 description: "SMT 검증 서브시스템 — VCGen, 라우팅, 포트폴리오, 증명 추출 및 리플레이 경계, 캐싱, 신뢰 커널 검사 API."
 locale: "ko"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/ko/docs/architecture/verification-pipeline"
 ---
 
@@ -98,23 +98,31 @@ flowchart TD
 바인딩, 목표 술어, 의무가 생성된 소스 범위(span), 그리고 검증
 모드(`runtime` / `static` / `smt` / `portfolio` / `certified`)를 포함합니다.
 
-`ObligationKind` 열거형은 의무가 발생할 수 있는 모든 사유를 포괄합니다.
+두 개의 `ObligationKind` 열거형이 `verum_verification`을 통해 전달되는
+의무를 모델링합니다:
+
+- **`verum_verification::context::ObligationKind`**: `RefinementConstraint`,
+  `MemorySafety`, `DataRaceFreedom`, `Precondition`, `Postcondition`,
+  `LoopInvariant`, `Termination`, `Custom`.
+- **`verum_verification::proof_validator::ObligationKind`** (표준 원격
+  측정/진단 와이어 형식): `Precondition`, `Postcondition`,
+  `InvariantEstablishment`, `InvariantPreservation`, `Termination`,
+  `Assertion`, `Refinement`, `MemorySafety`, `UserGoal`.
 
 | 종류 | 출처 |
-|------|------|
-| `RefinementWellFormed` | `Int { self > 0 }`와 같은 정제 타입. |
-| `RefinementSubsumption` | 축소 / 서브타이핑 경계. |
+|---|---|
+| `RefinementConstraint` / `Refinement` | `Int { self > 0 }`와 같은 정제 타입 또는 축소 경계. |
 | `Precondition` | `where requires` 절. |
 | `Postcondition` | `where ensures` 절. |
-| `LoopInvariant` | `invariant` 절. |
-| `LoopTermination` | `decreases` 절. |
-| `ArrayBounds` | 비자명한 인덱스를 사용하는 `xs[i]` 접근. |
-| `ContextCapability` | 기능(capability) 포섭 검사. |
-| `ReferencePromotion` | 티어 승격 질의(`&T → &checked T`). |
-| `PatternExhaustiveness` | `match` 완전성 검사. |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | 루프의 `invariant` 절. |
+| `Termination` | `decreases` 종료 척도. |
+| `MemorySafety` | CBGR / 참조 안전성 검사. |
+| `DataRaceFreedom` | 동시성 안전성 검사. |
+| `Assertion` / `UserGoal` / `Custom` | 명시적 단언(assertion) 및 사용자 제공 증명 목표. |
 
-출처: `verum_compiler::phases::verification_phase::collect_obligations` 및
-흐름 분석 중 의무를 발생시키는 `verum_types::infer`의 훅.
+출처: `verum_verification::context`, `verum_verification::proof_validator`,
+그리고 흐름 분석 중 의무를 발생시키는
+`verum_compiler::phases::verification_phase` 및 `verum_types::infer`의 훅.
 
 ## 5.2 — SMT 인코딩 {#5-2-smt-encoding}
 
@@ -169,7 +177,7 @@ flowchart TD
 | **Portfolio** | 두 솔버와 증명 탐색을 병렬 실행하여 가장 먼저 나온 답을 채택 | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate** | 포트폴리오에 직교 기법을 추가하고 일치를 요구하며, 불일치 시 오류 반환 | `@verify(certified)` |
 
-타임아웃: 의무당 기본값은 5초이며 `verum.toml [verify] solver_timeout_ms`로
+타임아웃: 의무당 기본값은 10초(`10_000` ms)이며 `verum.toml [verify] solver_timeout_ms`로
 설정할 수 있습니다. 타임아웃이 발생하면 폴백 전략(기본값 `other-solver`)이
 비선호 솔버로 재시도합니다.
 
@@ -205,14 +213,14 @@ flowchart TD
 **키**: 정규화된 SMT-LIB 질의 텍스트의 SHA-256 해시와 솔버 버전 튜플 및
 설정 해시의 조합.
 
-**저장소**: `target/smt-cache/`에 의무 지문별로 키가 지정되어 검증
+**저장소**: `.verum/verify-cache`에 의무 지문별로 키가 지정되어 검증
 결과(`sat` / `unsat` / `unknown` / `timeout`)와 관련 메타데이터를
 저장합니다.
 
 **무효화**:
 - 의무 텍스트 변경 → 새 해시, 캐시 미스.
 - 솔버 업그레이드 또는 설정 변경 → 버전 튜플 / 설정 해시 불일치, 무효화.
-- 수동 무효화: `target/smt-cache/` 삭제 또는 `verum clean --all` 실행.
+- 수동 무효화: `.verum/verify-cache` 삭제 또는 `verum clean --all` 실행.
 
 캐시 수락은 변경되지 않은 의무에 대해 저장된 검증 판정을 재사용할 뿐이며,
 SMT 솔버 판정을 커널 검사된 네이티브 증명으로 승격시키지 않습니다.
@@ -231,7 +239,9 @@ SMT 솔버 판정을 커널 검사된 네이티브 증명으로 승격시키지 
   도달하지 않는 `Database with [Read]`는 기능 검사를 건너뜁니다.
 
 서브시스템의 출력에는 VBC 코드 생성기와 후속 정제 인식
-패스(`passes/cbgr_integration.rs`)가 소비하는 `HintTable`이 포함됩니다.
+패스(`passes/cbgr_integration.rs`)가 소비하는 `VerificationPhaseResults`
+(`BoundsEliminationResults`, `CBGROptimizationResults`,
+`SmtVerificationResults`)가 포함됩니다.
 
 ## 성능 {#performance}
 
@@ -245,20 +255,17 @@ SMT 솔버 판정을 커널 검사된 네이티브 증명으로 승격시키지 
 | 입방(Cubical) / 경로 | 결정 가능한 하위 의무를 SMT 계층으로 넘기기 전에 입방 전술(tactic)로 분해됩니다. |
 
 특정 코드베이스의 실제 분포와 소요 시간은 `verum build --smt-stats`,
-`verum smt-stats`, `VERUM_SMT_TELEMETRY=1`로 측정하십시오.
+`verum smt-stats`, 또는 `[verify].enable_telemetry` /
+`[verify].persist_stats`로 측정하십시오.
 
 ## 원격 측정 {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1`은 `.verum/telemetry/routing.jsonl`에 JSONL 스트림을
-기록합니다.
+`verum build --smt-stats`를 실행하거나(`verum.toml`에서
+`[verify].persist_stats = true`를 활성화하면) 집계된 라우팅 통계와 솔버
+소요 시간이 `.verum/state/smt-stats.json`에 영구 저장되며, 이는
+`verum smt-stats [--json] [--reset]`으로 검사하거나 초기화할 수 있습니다.
 
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
-
-이 스트림은 기능 라우터를 튜닝하고 솔버 업그레이드 전반의 회귀를 탐지하는 데
+이는 기능 라우터를 튜닝하고 솔버 업그레이드 전반의 회귀를 탐지하는 데
 사용됩니다.
 
 ## 신뢰 커널 {#trusted-kernel}

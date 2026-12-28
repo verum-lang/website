@@ -4,7 +4,7 @@ title: Верификация внешними пруверами
 description: Область действия, допущения и покрытие бэкендов для экспортируемых схем правил ядра.
 locale: "ru"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/ru/docs/architecture/external-prover-verification"
 ---
 
@@ -118,7 +118,7 @@ Coq (`kernel_soundness.v`) и Isabelle (`KernelSoundness.thy`)
 `lake build`, Coq через `coqc` и Isabelle через `isabelle build`.
 Параметр `--backend` принимает `lean`, `coq`, `isabelle` или `all` и по умолчанию
 выбирает все три воспроизводимых бэкенда. При указании `--format json` драйвер также записывает
-`target/audit-reports/kernel-soundness/external-prover-replay.json`.
+`target/audit-reports/external-prover-replay.json`.
 Установите версию Lean, указанную в `verification/external/lean/lean-toolchain`.
 Опись на Agda в `verification/external/agda/KernelSoundness.agda`
 находится вне этого реплея из CLI.

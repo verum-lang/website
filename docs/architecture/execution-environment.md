@@ -191,7 +191,7 @@ unregistered name.
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // used for per-error-type lookup
     max_attempts:       UInt16,
     current_attempt:    UInt16,

@@ -4,7 +4,7 @@ title: "Différentiel à trois noyaux"
 description: "Porte d’accord N-voies sur la batterie canonique de 24 certificats : Emplacement A (proof_checker bidirectionnel + WHNF), Emplacement B (proof_checker_nbe Normalisation par Évaluation), Emplacement C (vérificateur piloté par manifeste kernel_v0). Deux algorithmes de vérification de termes et un enrobeur de politique sur vérificateur direct sont comparés certificat par certificat ; tout désaccord fait échouer l’audit."
 locale: "fr"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/fr/docs/architecture/three-kernel-differential"
 ---
 
@@ -138,7 +138,7 @@ entrée. Deux cas représentatifs détectés par la porte :
    `apply_value` abandonnait silencieusement l’application. L’Emplacement A
    rejetait via `NotAFunction` ; l’effondrement silencieux de l’Emplacement B
    donnait une fausse acceptation. Corrigé en introduisant
-   `Neutral::NStuck(Box<Value>)` : les têtes non-fonctions sont enveloppées en
+   `Neutral::NStuck(Arc<Value>)` : les têtes non-fonctions sont enveloppées en
    `NApp(NStuck(f), x)` afin que `def_eq` voie l’application structurellement
    et n’égalise jamais `App(stuck, x)` avec `stuck` nu. Le même garde-fou
    enveloppe désormais `Fst`/`Snd` et `J(_, _, scrutinee)` sur les scrutandes

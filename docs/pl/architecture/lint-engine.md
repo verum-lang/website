@@ -4,7 +4,7 @@ title: "Silnik lintera"
 description: "Jak verum lint łączy silnik skanowania tekstu odporny na błędy parsowania oraz silnik przebiegów AST z verum_fast_parser z deklaratywnymi regułami użytkownika i buforowaniem skrótów per plik."
 locale: "pl"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/pl/docs/architecture/lint-engine"
 ---
 
@@ -220,8 +220,8 @@ filtrowaniu `--severity`, `--format sarif|tap|json|github-actions`.
 
 Ponieważ diagnostyka lintera jest deterministyczna dla danej trójki
 `(source, LintConfig, verum_cli version)`, linter utrwala wyniki per plik
-w `target/lint-cache/<config-hash>/<source-hash>.json` obok nadrzędnego pliku
-`index.json` (zaimplementowane w `commands::lint_cache`). Każda zmiana
+w `target/lint-cache/<config-hash>/<source-hash>.json` (zaimplementowane w
+`commands::lint_cache`). Każda zmiana
 ustawień `[lint]`, presetów, reguł użytkownika lub wersji `verum_cli` tworzy
 świeży katalog `<config-hash>`; klucze per plik włączają zarówno ścieżkę pliku,
 jak i bajty źródłowe, dzięki czemu reguły wrażliwe na ścieżkę unieważniają

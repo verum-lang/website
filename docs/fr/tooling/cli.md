@@ -4,7 +4,7 @@ title: CLI
 description: "Documentation Verum : CLI."
 locale: "fr"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/fr/docs/tooling/cli"
 ---
 
@@ -399,7 +399,7 @@ Ces indicateurs modifient un mode d'audit spécifique plutôt que d'agir comme d
 |------------|---------|-------|
 | `--no-coord` | `verum audit` nu | Ignore la passe par théorème `--coord` activée par défaut qu'exécute `verum audit` nu en parallèle de l'audit de dépendances ; ignoré lorsqu'un indicateur de garde-fou d'audit spécifique est défini. |
 | `--docker` | `--cross-format-roundtrip` | Exécute les outils de preuve externes dans des images de conteneur plutôt que via les binaires du `PATH` hôte (équivalent à `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Sélectionne les backends de prouveurs à invoquer (répétable ; `all` par défaut). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | Sélectionne les backends de prouveurs à invoquer (répétable ; `all` par défaut). |
 | `--strict` | `--external-prover-replay` | Fait échouer le garde-fou en cas de prouveurs indisponibles ainsi que sur les erreurs bloquantes. |
 
 #### Bande bibliothèque standard précompilée et registre (4 garde-fous) {#precompiled-stdlib-registry-band-4-gates}
@@ -1073,10 +1073,13 @@ et de configuration (`build`, `run`, `test`, `bench`, `check`, `fmt`, `lint`,
 ```
 VERUM_HOME=~/.verum               # racine de la chaîne d'outils
 VERUM_LOG=debug                   # niveau de journalisation
-VERUM_SMT_TELEMETRY=1             # émettre la télémétrie de routage SMT
-VERUM_TARGET_DIR=target           # répertoire de sortie de compilation
 VERUM_REGISTRY_TOKEN=...          # jeton porteur pour la publication de paquets
 ```
+
+Les statistiques de routage SMT sont activées via `verum build --smt-stats` ou
+`[verify].enable_telemetry` / `[verify].persist_stats` dans `verum.toml`
+(persistées dans `.verum/state/smt-stats.json`), plutôt que par une variable
+d'environnement.
 
 `verum package publish` lit `VERUM_REGISTRY_TOKEN` avant son fichier
 d'identifiants. Consultez [Paquets cog](/fr/docs/tooling/cog-packages#publishing) pour les exigences d'authentification
@@ -1085,8 +1088,11 @@ et de publication.
 ## Fichiers de configuration {#configuration-files}
 
 - **`verum.toml`** — manifeste du projet (voir [verum.toml](/fr/docs/reference/verum-toml)).
-- **`.verum/config.toml`** — configuration au niveau utilisateur.
-- **`target/.verum-cache/`** — cache de compilation / VBC / preuves.
+- **`target/.verum-cache/core/`** — cache de la bibliothèque standard `core` précompilée.
+- **`target/.verum-check-cache/v1.bin`** — cache de vérification de types incrémentale.
+- **`target/aot-object-cache/`** — cache de fichiers objets AOT.
+- **`target/.verum_cache/closure-hashes/`** — cache de vérification des hachages de clôture.
+- **`.verum/verify-cache`** — cache persistant de vérification SMT.
 
 ## Voir aussi {#see-also}
 

@@ -129,7 +129,7 @@ Two representative cases the gate caught:
    `App(Universe(MAX-1), x) ≡ Universe(MAX-1)` because
    `apply_value`'s fallback silently dropped the application. Slot A
    rejected via `NotAFunction`; Slot B's silent collapse gave a
-   false accept. Fixed by introducing `Neutral::NStuck(Box<Value>)`:
+   false accept. Fixed by introducing `Neutral::NStuck(Arc<Value>)`:
    non-function heads wrap as `NApp(NStuck(f), x)` so `def_eq` sees
    the application structurally and never equates `App(stuck, x)`
    with bare `stuck`. The same gate now wraps `Fst`/`Snd` and

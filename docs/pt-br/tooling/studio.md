@@ -4,7 +4,7 @@ title: Verum Studio
 description: Uma área de trabalho gráfica no navegador para edição Verum local e em nós remotos, depuração interativa de VBC, Proof Infoview, promoção de CBGR, checkpoints e colaboração com agentes sob revisão.
 locale: "pt-br"
 canonicalId: "tooling/studio"
-canonicalSha256: "abc758755e9ebd65"
+canonicalSha256: "87516fbf362d7ece"
 slug: "/pt-br/docs/tooling/studio"
 ---
 
@@ -900,7 +900,7 @@ No editor, o servidor de linguagem aciona **destaque de tokens semânticos**
 acompanhamento ao vivo de `activeParameter`, **Dicas embutidas** (tipos
 inferidos e nomes de parâmetros), **Hierarquia de chamadas** (**Alt + Shift + H**),
 **Hierarquia de tipos**, **Ir para definição de tipo**, **Ir para implementação**
-(**Alt + F12**), **Símbolos do documento e da área de trabalho** (**Command/Ctrl +
+(**Alt + Shift + F12**; **Alt + F12** abre **Espiar definição**), **Símbolos do documento e da área de trabalho** (**Command/Ctrl +
 Shift + O** / **Alt + Shift + O**) e **Encontrar todas as referências**
 (**Shift + F12**).
 Selecione o indicador de análise na barra de status do editor para abrir

@@ -831,7 +831,8 @@ In the editor, the language server drives **semantic token highlighting**
 symbols), **LSP code folding**, **Signature Help** with live `activeParameter`
 tracking, **Inlay Hints** (inferred types and parameter names), **Call
 Hierarchy** (**Alt + Shift + H**), **Type Hierarchy**, **Go to Type
-Definition**, **Go to Implementation** (**Alt + F12**), **Document and
+Definition**, **Go to Implementation** (**Alt + Shift + F12**; **Alt + F12**
+opens **Peek Definition**), **Document and
 Workspace Symbols** (**Command/Ctrl + Shift + O** / **Alt + Shift + O**), and
 **Find All References** (**Shift + F12**).
 Select the analysis indicator in the editor status bar to open **Diagnostics**.

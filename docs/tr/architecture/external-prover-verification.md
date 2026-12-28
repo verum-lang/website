@@ -4,7 +4,7 @@ title: "Dış Kanıtlayıcı Doğrulaması"
 description: "Dışa aktarılan çekirdek kuralı şemalarının kapsamı, varsayımları ve arka uç kapsama alanı."
 locale: "tr"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/tr/docs/architecture/external-prover-verification"
 ---
 
@@ -123,7 +123,7 @@ Lean (`KernelSoundness.lean`), Coq (`kernel_soundness.v`) ve Isabelle
 çağırır. `--backend` seçeneği `lean`, `coq`, `isabelle` veya `all` değerlerini
 kabul eder ve varsayılan olarak yeniden oynatılabilir her üç arka ucu da
 çalıştırır. `--format json` ile sürücü ayrıca
-`target/audit-reports/kernel-soundness/external-prover-replay.json` dosyasını
+`target/audit-reports/external-prover-replay.json` dosyasını
 yazar. `verification/external/lean/lean-toolchain` dosyasında adlandırılan Lean
 sürümünü kurun. `verification/external/agda/KernelSoundness.agda` içindeki Agda
 envanteri bu CLI yeniden oynatmasının dışındadır.

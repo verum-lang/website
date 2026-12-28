@@ -4,7 +4,7 @@ title: CLI
 description: "Документація Verum: CLI."
 locale: "uk"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/uk/docs/tooling/cli"
 ---
 
@@ -398,7 +398,7 @@ JSON закріплений за `schema_version` для архівного ви
 |------|----------|--------|
 | `--no-coord` | Звичайний `verum audit` | Пропускає увімкнений за замовчуванням прохід координат для кожної теореми, який звичайний `verum audit` запускає поряд з аудитом залежностей; ігнорується, якщо задано будь-який конкретний прапорець перевірки. |
 | `--docker` | `--cross-format-roundtrip` | Запускає зовнішні інструменти доведення в контейнерних образах замість бінарних файлів із `PATH` хоста (еквівалентно `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Обирає, які бекенди пруверів викликати (можна повторювати; типово `all`). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | Обирає, які бекенди пруверів викликати (можна повторювати; типово `all`). |
 | `--strict` | `--external-prover-replay` | Провалює перевірку не лише на жорстких помилках, а й у разі недоступності пруверів. |
 
 #### Група попередньо скомпільованої stdlib і реєстру (4 перевірки) {#precompiled-stdlib-registry-band-4-gates}
@@ -1070,10 +1070,13 @@ verum version [--verbose]
 ```
 VERUM_HOME=~/.verum               # корінь інструментарію
 VERUM_LOG=debug                   # рівень журналювання
-VERUM_SMT_TELEMETRY=1             # видавати телеметрію маршрутизації SMT
-VERUM_TARGET_DIR=target           # каталог виводу збирання
 VERUM_REGISTRY_TOKEN=...          # bearer-токен для публікації пакетів
 ```
+
+Статистика маршрутизації SMT вмикається через `verum build --smt-stats` або
+`[verify].enable_telemetry` / `[verify].persist_stats` у `verum.toml`
+(зі збереженням у `.verum/state/smt-stats.json`), а не через змінну
+середовища.
 
 `verum package publish` зчитує `VERUM_REGISTRY_TOKEN` перед файлом
 облікових даних. Див. [Пакети cog](/uk/docs/tooling/cog-packages#publishing) щодо вимог
@@ -1082,8 +1085,11 @@ VERUM_REGISTRY_TOKEN=...          # bearer-токен для публікаці�
 ## Файли конфігурації {#configuration-files}
 
 - **`verum.toml`** — маніфест проєкту (див. [verum.toml](/uk/docs/reference/verum-toml)).
-- **`.verum/config.toml`** — конфігурація рівня користувача.
-- **`target/.verum-cache/`** — кеш збирання / VBC / доведень.
+- **`target/.verum-cache/core/`** — кеш попередньо скомпільованої стандартної бібліотеки core.
+- **`target/.verum-check-cache/v1.bin`** — кеш інкрементальної перевірки типів.
+- **`target/aot-object-cache/`** — кеш об'єктних файлів AOT.
+- **`target/.verum_cache/closure-hashes/`** — кеш верифікації хешів замикань.
+- **`.verum/verify-cache`** — постійний кеш SMT-верифікації.
 
 ## Див. також {#see-also}
 

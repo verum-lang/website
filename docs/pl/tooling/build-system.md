@@ -4,7 +4,7 @@ title: System budowania
 description: "Dokumentacja Verum: System budowania."
 locale: "pl"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/pl/docs/tooling/build-system"
 ---
 
@@ -35,7 +35,7 @@ fn main() {
 Trzy wbudowane profile:
 
 - **`dev`** (domyślny) — szybka kompilacja, informacje debugowania, włączony CBGR, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO, agresywna promocja CBGR (`cbgr_checks = "optimized"`).
+- **`release`** — LLVM `-O3`, opcjonalne LTO (`--lto` / `[linker].lto`), CBGR promowane przez analizę ucieczki (`--cbgr` / `[cbgr]`).
 - **`bench`** — optymalizacje wydaniowe z zachowanymi symbolami debugowania do profilowania.
 
 ### Porównanie profili {#profile-comparison}
@@ -43,7 +43,7 @@ Trzy wbudowane profile:
 | Profil | Wywołanie | Optymalizacje | Informacje debugowania | Domyślne CBGR i weryfikacja |
 |---|---|---|---|---|
 | `dev` | `verum build` | Szybka kompilacja (`opt_level = 0`) | Włączone | Pełne sprawdzenia CBGR, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | Wyłączone | CBGR promowane przez analizę ucieczki (`optimized`) |
+| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Wyłączone | CBGR promowane przez analizę ucieczki |
 | `bench` | `verum bench` | `-O3` | Włączone (dla profilerów) | Optymalizacje wydaniowe z tablicami symboli |
 
 Pełny schemat manifestu (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) znajdziesz w **[dokumentacji `verum.toml`](/pl/docs/reference/verum-toml)**.
@@ -53,31 +53,41 @@ Konfiguracja w pliku `verum.toml` (pola `[profile.<name>]` z `Profile`):
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # mniej = lepsza optymalizacja, wolniejsza kompilacja
 debug         = false
 incremental   = false          # wymuś czyste budowanie po każdej zmianie
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat (aktywne sterowanie LTO)
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+Sekcja `[profile.<name>]` analizuje również `lto`, `codegen_units` oraz
+`cbgr_checks` dla zachowania zgodności manifestu, jednak te trzy klucze na
+poziomie profilu nie są jeszcze podłączone do `NewCompilerOptions` — LTO należy
+konfigurować przez `--lto` lub `[linker].lto` / `[profile.release.linker].lto`,
+a tryb CBGR przez `--cbgr` lub `[cbgr]`.
+
 ## Kompilacja przyrostowa {#incremental-compilation}
 
-Odciski palców (fingerprints) na poziomie funkcji oparte na skrótach kodu źródłowego + zależności. Edycja
-pliku `src/lib.vr` unieważnia wyłącznie faktycznie zmienione funkcje oraz
-ich przechodnich odbiorców. Dane są przechowywane w `target/.verum-cache/`.
+Pamięci podręczne kompilacji znajdują się w dedykowanych katalogach w `target/`
+oraz `.verum/`:
 
-Typowe ponowne budowanie po jednolinijkowej zmianie: ~200 ms dla projektu o rozmiarze 50 K-LOC.
+- `target/.verum-cache/core/` — pamięć podręczna prekompilowanego archiwum core biblioteki standardowej.
+- `target/.verum-check-cache/v1.bin` — przyrostowa pamięć podręczna sprawdzania
+  oparta na skrótach kodu źródłowego i zależności.
+- `target/aot-object-cache/` — zapisane w pamięci podręcznej pliki obiektowe AOT.
+- `.verum/verify-cache` — zapisane w pamięci podręcznej werdykty weryfikacji SMT.
+
+Dokładne zasady unieważniania znajdziesz w **[Architektura → kompilacja przyrostowa](/pl/docs/architecture/incremental-compilation)**.
 
 ## Równoległość {#parallelism}
 
 - **Wnioskowanie (inference)**: równoległe na poziomie modułów przez `rayon`.
-- **Optymalizacja MIR**: równoległa na poziomie funkcji.
-- **Generowanie kodu (codegen)**: równoległe na poziomie jednostek translacji, konfigurowalne przez
-  `codegen-units`.
+- **Generowanie kodu VBC i LLVM**: równoległe obniżanie oraz przebiegi
+  backendu LLVM w obrębie modułów/funkcji.
 - **Weryfikacja SMT**: równoległa na poziomie zobowiązań, współdzielona pamięć podręczna.
 
 `verum build -j 16` ustawia poziom równoległości jawnie.
@@ -272,17 +282,21 @@ degradację za akceptowalną w tym jednym przypadku.
 ```
 target/
 ├── debug/
-│   ├── myprog            # plik wykonywalny (lub myprog.cog dla biblioteki)
-│   ├── myprog.vbc        # kod bajtowy
-│   └── deps/             # artefakty zależności
+│   ├── myprog                     # plik wykonywalny
+│   └── deps/                      # artefakty zależności
 ├── release/
-│   └── myprog            # zoptymalizowany LTO, usunięte symbole
-├── bench/drivers/        # sterowniki syntetyzowane przez `verum bench --aot`
-├── test/                 # pliki binarne testów + pokrycie profraw
-│   ├── pbt-regressions.json  # baza regresji PBT
-│   └── coverage/
-└── .verum-cache/         # przyrostowe odciski palców
+│   └── myprog                     # zoptymalizowany natywny plik binarny
+├── bench/drivers/                 # sterowniki syntetyzowane przez `verum bench --aot`
+├── test/
+│   └── pbt-regressions.json       # baza regresji PBT
+├── aot-object-cache/              # pamięć podręczna plików obiektowych AOT
+├── .verum-cache/core/             # pamięć podręczna prekompilowanego modułu core biblioteki standardowej
+└── .verum-check-cache/v1.bin      # przyrostowa pamięć podręczna sprawdzania
 ```
+
+`verum test --coverage` zbiera liczniki gałęzi i wierszy w pamięci za pomocą
+`__verum_coverage_counters`, zamiast emitować pliki LLVM `.profraw` / `.profdata`
+w katalogu `target/test/coverage/`.
 
 ## Obszar roboczy w stylu `cargo` {#cargo-like-workspace}
 
@@ -290,13 +304,13 @@ target/
 # verum.toml w katalogu głównym obszaru roboczego
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-Członkowie obszaru roboczego współdzielą plik blokady (lockfile); wspólne zależności dzielą wersje.
+`WorkspaceConfig` (`verum workspace`) obecnie odczytuje `members` oraz `exclude`.
+Klucze takie jak `default-members` oraz `[workspace.dependencies]` nie są jeszcze
+podłączone do `Config::load`. Członkowie obszaru roboczego współdzielą plik
+blokady (lockfile).
 
 ## Zobacz także {#see-also}
 

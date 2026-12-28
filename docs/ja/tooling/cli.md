@@ -4,7 +4,7 @@ title: CLI
 description: "Verum ドキュメント: CLI。"
 locale: "ja"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/ja/docs/tooling/cli"
 ---
 
@@ -295,7 +295,7 @@ verum fmt [--check]
 |--------|----------|------|
 | `--no-coord` | 引数なしの `verum audit` | 引数なしの `verum audit` が依存関係監査と並行してデフォルトで実行する定理ごとの座標パスをスキップします。特定の監査ゲートフラグが設定されている場合は無視されます。 |
 | `--docker` | `--cross-format-roundtrip` | ホストの `PATH` バイナリではなくコンテナイメージ内で外部証明ツールを実行します（`VERUM_FOREIGN_TOOL_BACKEND=docker` と同等）。 |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | 呼び出す証明器バックエンドを選択します（複数回指定可能、デフォルトは `all`）。 |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | 呼び出す証明器バックエンドを選択します（複数回指定可能、デフォルトは `all`）。 |
 | `--strict` | `--external-prover-replay` | ハードエラーだけでなく利用できない証明器がある場合にもゲートを失敗させます。 |
 
 #### プリコンパイル済み標準ライブラリとレジストリバンド（4 ゲート） {#precompiled-stdlib-registry-band-4-gates}
@@ -763,18 +763,23 @@ verum version [--verbose]
 ```
 VERUM_HOME=~/.verum               # ツールチェーンルート
 VERUM_LOG=debug                   # ログレベル
-VERUM_SMT_TELEMETRY=1             # SMT ルーティングテレメトリを出力
-VERUM_TARGET_DIR=target           # ビルド出力ディレクトリ
 VERUM_REGISTRY_TOKEN=...          # パッケージ公開用のベアラートークン
 ```
+
+SMT ルーティング統計は、環境変数ではなく `verum build --smt-stats` または
+`verum.toml` の `[verify].enable_telemetry` / `[verify].persist_stats` で有効化します
+（`.verum/state/smt-stats.json` に永続化されます）。
 
 `verum package publish` は認証情報ファイルより先に `VERUM_REGISTRY_TOKEN` を読み込みます。認証と公開要件については [Cog パッケージ](/ja/docs/tooling/cog-packages#publishing) を参照してください。
 
 ## 設定ファイル {#configuration-files}
 
 - **`verum.toml`** — プロジェクトマニフェスト（[verum.toml](/ja/docs/reference/verum-toml) を参照）。
-- **`.verum/config.toml`** — ユーザーレベルの設定。
-- **`target/.verum-cache/`** — ビルド / VBC / 証明キャッシュ。
+- **`target/.verum-cache/core/`** — プリコンパイル済み標準ライブラリ（stdlib）コアキャッシュ。
+- **`target/.verum-check-cache/v1.bin`** — インクリメンタル型チェックキャッシュ。
+- **`target/aot-object-cache/`** — AOT オブジェクトファイルキャッシュ。
+- **`target/.verum_cache/closure-hashes/`** — クロージャハッシュ検証キャッシュ。
+- **`.verum/verify-cache`** — 永続的な SMT 検証キャッシュ。
 
 ## 関連項目 {#see-also}
 

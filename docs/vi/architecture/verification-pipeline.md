@@ -4,7 +4,7 @@ title: "Quy trình kiểm chứng"
 description: "Hệ thống con kiểm chứng SMT — VCGen, định tuyến, portfolio, trích xuất chứng minh và ranh giới phát lại, bộ nhớ đệm, cùng các API kiểm tra nhân tin cậy."
 locale: "vi"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/vi/docs/architecture/verification-pipeline"
 ---
 
@@ -98,25 +98,31 @@ Mỗi `VerificationObligation` mang một định danh, một loại, các ràng
 vùng mã nguồn (source span) nơi nó được phát ra, và một chế độ kiểm chứng
 (`runtime` / `static` / `smt` / `portfolio` / `certified`).
 
-Kiểu liệt kê `ObligationKind` bao phủ mọi lý do một nghĩa vụ có thể được
-nêu lên:
+Hai kiểu liệt kê `ObligationKind` mô hình hóa các nghĩa vụ được truyền qua
+`verum_verification`:
+
+- **`verum_verification::context::ObligationKind`**: `RefinementConstraint`,
+  `MemorySafety`, `DataRaceFreedom`, `Precondition`, `Postcondition`,
+  `LoopInvariant`, `Termination`, và `Custom`.
+- **`verum_verification::proof_validator::ObligationKind`** (các dạng truyền tải
+  đo lường từ xa / chẩn đoán chuẩn hóa): `Precondition`, `Postcondition`,
+  `InvariantEstablishment`, `InvariantPreservation`, `Termination`,
+  `Assertion`, `Refinement`, `MemorySafety`, và `UserGoal`.
 
 | Loại | Nguồn |
 |---|---|
-| `RefinementWellFormed` | Một kiểu tinh chỉnh chẳng hạn như `Int { self > 0 }`. |
-| `RefinementSubsumption` | Một ranh giới thu hẹp / bao hàm kiểu con (subtyping). |
+| `RefinementConstraint` / `Refinement` | Một kiểu tinh chỉnh chẳng hạn như `Int { self > 0 }` hoặc một ranh giới thu hẹp. |
 | `Precondition` | Một mệnh đề `where requires`. |
 | `Postcondition` | Một mệnh đề `where ensures`. |
-| `LoopInvariant` | Một mệnh đề `invariant`. |
-| `LoopTermination` | Một mệnh đề `decreases`. |
-| `ArrayBounds` | Một truy cập `xs[i]` với chỉ số không tầm thường. |
-| `ContextCapability` | Một phép kiểm tra bao hàm năng lực (capability-subsumption). |
-| `ReferencePromotion` | Truy vấn nâng tầng (`&T → &checked T`). |
-| `PatternExhaustiveness` | Một phép kiểm tra tính đầy đủ của `match`. |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | Một mệnh đề `invariant` trên vòng lặp. |
+| `Termination` | Một độ đo kết thúc `decreases`. |
+| `MemorySafety` | Một phép kiểm tra CBGR / an toàn tham chiếu. |
+| `DataRaceFreedom` | Một phép kiểm tra an toàn đồng thời. |
+| `Assertion` / `UserGoal` / `Custom` | Các khẳng định tường minh và mục tiêu chứng minh do người dùng cung cấp. |
 
-Nguồn: `verum_compiler::phases::verification_phase::collect_obligations`
-cùng với các hook trong `verum_types::infer` phát ra nghĩa vụ trong quá trình
-phân tích luồng (flow analysis).
+Nguồn: `verum_verification::context`, `verum_verification::proof_validator`,
+cùng với các hook trong `verum_compiler::phases::verification_phase` và
+`verum_types::infer` phát ra nghĩa vụ trong quá trình phân tích luồng (flow analysis).
 
 ## 5.2 — Mã hóa SMT {#5-2-smt-encoding}
 
@@ -172,7 +178,7 @@ Ba chiến lược thực thi:
 | **Portfolio** | Cả hai bộ giải cùng tìm kiếm chứng minh song song; câu trả lời đầu tiên thắng | `@verify(thorough)` / `@verify(reliable)` |
 | **Kiểm chứng chéo (Cross-validate)** | Portfolio cộng với một kỹ thuật trực giao; yêu cầu thống nhất; báo lỗi nếu bất đồng | `@verify(certified)` |
 
-Giới hạn thời gian: mặc định 5 giây cho mỗi nghĩa vụ, có thể cấu hình qua
+Giới hạn thời gian: mặc định 10 giây (`10_000` ms) cho mỗi nghĩa vụ, có thể cấu hình qua
 `verum.toml [verify] solver_timeout_ms`. Khi hết thời gian, chiến lược dự phòng
 (mặc định là `other-solver`) sẽ thử lại với bộ giải không được ưu tiên.
 
@@ -209,13 +215,13 @@ sinh mã VBC ở Giai đoạn 5 để tệp thực thi biên dịch ra không ph
 **Khóa**: SHA-256 của văn bản truy vấn SMT-LIB đã chuẩn hóa cộng với bộ
 phiên bản bộ giải và mã băm cấu hình.
 
-**Lưu trữ**: `target/smt-cache/`, lập chỉ mục theo dấu vân tay của từng nghĩa vụ,
+**Lưu trữ**: `.verum/verify-cache`, lập chỉ mục theo dấu vân tay của từng nghĩa vụ,
 lưu kết quả kiểm chứng (`sat` / `unsat` / `unknown` / `timeout`) và siêu dữ liệu liên quan.
 
 **Vô hiệu hóa**:
 - Văn bản nghĩa vụ thay đổi → mã băm mới, trượt bộ nhớ đệm (cache miss).
 - Nâng cấp bộ giải hoặc thay đổi cấu hình → lệch bộ phiên bản / mã băm cấu hình, vô hiệu hóa.
-- Thủ công: xóa `target/smt-cache/` hoặc chạy `verum clean --all`.
+- Thủ công: xóa `.verum/verify-cache` hoặc chạy `verum clean --all`.
 
 Chấp nhận từ bộ nhớ đệm tái sử dụng các phán quyết kiểm chứng đã lưu cho các nghĩa vụ
 không đổi; nó không nâng cấp một phán quyết của bộ giải SMT thành một chứng minh bản địa
@@ -235,8 +241,10 @@ Kết quả của bộ kiểm chứng được truyền tiếp sang sinh mã VBC
 - **Lược bỏ năng lực**: một `Database with [Read]` không bao giờ chạm tới
   phương thức yêu cầu `Write` sẽ bỏ qua phép kiểm tra năng lực.
 
-Đầu ra của hệ thống con mang một `HintTable` được tiêu thụ bởi bộ sinh mã VBC
-và bởi các lượt xử lý nhận biết tinh chỉnh về sau (`passes/cbgr_integration.rs`).
+Đầu ra của hệ thống con mang `VerificationPhaseResults`
+(`BoundsEliminationResults`, `CBGROptimizationResults`, và
+`SmtVerificationResults`) được tiêu thụ bởi bộ sinh mã VBC và các lượt xử lý
+nhận biết tinh chỉnh về sau (`passes/cbgr_integration.rs`).
 
 ## Hiệu năng {#performance}
 
@@ -250,18 +258,15 @@ và bởi các lượt xử lý nhận biết tinh chỉnh về sau (`passes/cbg
 | Khối / đường đi (Cubical / path) | Được phân rã bởi chiến thuật khối (cubical tactic) trước khi chuyển các nghĩa vụ con quyết định được xuống tầng SMT. |
 
 Đo phân bố và thời gian thực tế cho một cơ sở mã cụ thể bằng
-`verum build --smt-stats`, `verum smt-stats`, và `VERUM_SMT_TELEMETRY=1`.
+`verum build --smt-stats`, `verum smt-stats`, hoặc `[verify].enable_telemetry` /
+`[verify].persist_stats`.
 
 ## Đo lường từ xa {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` xuất ra một luồng JSONL tới
-`.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+Việc chạy `verum build --smt-stats` (hoặc bật `[verify].persist_stats = true`
+trong `verum.toml`) lưu bền vững thống kê định tuyến tổng hợp và thời gian giải
+tới `.verum/state/smt-stats.json`, tệp này có thể được kiểm tra hoặc đặt lại bằng
+`verum smt-stats [--json] [--reset]`.
 
 Được dùng để tinh chỉnh bộ định tuyến năng lực và phát hiện suy giảm hiệu năng
 qua các lần nâng cấp bộ giải.

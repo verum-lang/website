@@ -4,7 +4,7 @@ title: "Среда выполнения (θ+)"
 description: "Как память, полномочия, восстановление после ошибок и конкурентность объединяются в одной структуре среды выполнения — внутреннее устройство рантайма Verum, описанное по реализации."
 locale: "ru"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/ru/docs/architecture/execution-environment"
 ---
 
@@ -194,7 +194,7 @@ public type EnvInlineCircuitBreaker is {
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // используется для поиска по типу ошибки
     max_attempts:       UInt16,
     current_attempt:    UInt16,

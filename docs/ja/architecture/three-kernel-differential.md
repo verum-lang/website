@@ -4,7 +4,7 @@ title: "3 カーネル差分検証"
 description: "正規 24 証明書バッテリーに対する N ウェイ一致ゲート：スロット A（proof_checker 双方向型検査 + WHNF）、スロット B（proof_checker_nbe 正規化による評価）、スロット C（kernel_v0 マニフェスト駆動型検証器）。2 つの項検査アルゴリズムと直接チェッカのポリシーラッパーを証明書ごとに比較し、不一致があれば監査を失敗させます。"
 locale: "ja"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/ja/docs/architecture/three-kernel-differential"
 ---
 
@@ -89,7 +89,7 @@ fn main() {
 
 1. **タワー最上部での宇宙オーバーフロー。** NbE カーネル（スロット B）は、`Term::Universe(n)` の分岐で素朴な `n + 1` 算術を使用していたため、リリースビルドで 0 にラップアラウンドし、`Universe(u32::MAX) : Universe(0)` を受理してしまいました（一方、双方向カーネル（スロット A）は正しく拒否しました）。現在では両カーネルとも `Level::checked_succ` を経由し、具象キャリアが `u32::MAX` に達すると `None`（→ `UniverseOverflow`）を返します。シンボリックキャリア（`Var`/`Succ`/`Max`）は非有界であるため、構造上オーバーフローは起こり得ません。
 
-2. **非関数ヘッドへの適用。** NbE カーネルは、`apply_value` のフォールバックが適用を暗黙的に破棄していたため、`App(Universe(MAX-1), x) ≡ Universe(MAX-1)` を受理していました。スロット A は `NotAFunction` で拒否しましたが、スロット B の暗黙的な縮約が誤受理を引き起こしていました。この問題は `Neutral::NStuck(Box<Value>)` を導入することで修正され、非関数ヘッドは `NApp(NStuck(f), x)` としてラップされるようになり、`def_eq` が適用を構造的に認識して `App(stuck, x)` と裸の `stuck` を決して同一視しないようになりました。現在では、非正規スクルーティニー上の `Fst`/`Snd` および `J(_, _, scrutinee)` にも同じゲートが適用されています。
+2. **非関数ヘッドへの適用。** NbE カーネルは、`apply_value` のフォールバックが適用を暗黙的に破棄していたため、`App(Universe(MAX-1), x) ≡ Universe(MAX-1)` を受理していました。スロット A は `NotAFunction` で拒否しましたが、スロット B の暗黙的な縮約が誤受理を引き起こしていました。この問題は `Neutral::NStuck(Arc<Value>)` を導入することで修正され、非関数ヘッドは `NApp(NStuck(f), x)` としてラップされるようになり、`def_eq` が適用を構造的に認識して `App(stuck, x)` と裸の `stuck` を決して同一視しないようになりました。現在では、非正規スクルーティニー上の `Fst`/`Snd` および `J(_, _, scrutinee)` にも同じゲートが適用されています。
 
 いずれのケースでも、このバグは NbE のリリースビルドに静かに出荷されていたはずです。差分検証ゲートは正規バッテリーに対する初回実行時にこれらを捕捉し、両方のエッジケースは現在、回帰テストとプロパティファジング不変条件として固定されています。
 

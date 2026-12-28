@@ -4,7 +4,7 @@ title: "Kiểm chứng bằng bộ chứng minh ngoài"
 description: "Phạm vi, các giả định và mức độ bao phủ backend của các lược đồ quy tắc nhân được xuất."
 locale: "vi"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/vi/docs/architecture/external-prover-verification"
 ---
 
@@ -120,7 +120,7 @@ Coq (`kernel_soundness.v`), và Isabelle (`KernelSoundness.thy`) trong
 `lake build`, Coq thông qua `coqc`, và Isabelle thông qua `isabelle build`.
 `--backend` chấp nhận `lean`, `coq`, `isabelle`, hoặc `all`, và mặc định chạy
 cả ba backend có thể phát lại. Với `--format json`, trình điều khiển cũng ghi
-`target/audit-reports/kernel-soundness/external-prover-replay.json`. Hãy cài
+`target/audit-reports/external-prover-replay.json`. Hãy cài
 đặt phiên bản Lean được nêu trong `verification/external/lean/lean-toolchain`.
 Danh mục Agda tại `verification/external/agda/KernelSoundness.agda` nằm ngoài
 quy trình phát lại bằng CLI này.

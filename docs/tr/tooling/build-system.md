@@ -4,7 +4,7 @@ title: "Derleme Sistemi"
 description: "Verum dokümantasyonu: Derleme Sistemi."
 locale: "tr"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/tr/docs/tooling/build-system"
 ---
 
@@ -35,7 +35,7 @@ fn main() {
 Üç yerleşik profil vardır:
 
 - **`dev`** (varsayılan) — hızlı derleme, hata ayıklama bilgisi, CBGR etkin, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO, agresif CBGR yükseltme (`cbgr_checks = "optimized"`).
+- **`release`** — LLVM `-O3`, isteğe bağlı LTO (`--lto` / `[linker].lto`), kaçışla yükseltilmiş CBGR (`--cbgr` / `[cbgr]`).
 - **`bench`** — profilleme için hata ayıklama sembolleri korunan release eniyilemeleri.
 
 ### Profil karşılaştırması {#profile-comparison}
@@ -43,7 +43,7 @@ fn main() {
 | Profil | Çağrı | Eniyilemeler | Hata ayıklama bilgisi | CBGR ve doğrulama varsayılanı |
 |---|---|---|---|---|
 | `dev` | `verum build` | Hızlı derleme (`opt_level = 0`) | Etkin | Tam CBGR denetimleri, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | Devre dışı | Kaçışla yükseltilmiş CBGR (`optimized`) |
+| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Devre dışı | Kaçışla yükseltilmiş CBGR |
 | `bench` | `verum bench` | `-O3` | Etkin (profilleyiciler için) | Sembol tablolu release eniyilemeleri |
 
 Eksiksiz bildirim şeması (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) için **[`verum.toml` referansı](/tr/docs/reference/verum-toml)** sayfasına bakın.
@@ -53,32 +53,41 @@ Eksiksiz bildirim şeması (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) 
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # daha az = daha iyi eniyileme, daha yavaş derleme
 debug         = false
 incremental   = false          # her değişiklikte temiz derlemeye zorla
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat (etkin LTO denetimi)
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]` bildirim uyumluluğu için `lto`, `codegen_units` ve
+`cbgr_checks` anahtarlarını da ayrıştırır, ancak bu üç profil düzeyindeki
+anahtar henüz `NewCompilerOptions` içine bağlanmamıştır — LTO’yu `--lto` veya
+`[linker].lto` / `[profile.release.linker].lto` ile, CBGR kipini ise `--cbgr`
+veya `[cbgr]` ile yapılandırın.
+
 ## Artımlı derleme {#incremental-compilation}
 
-Kaynak + bağımlılık hash’leri üzerine anahtarlanan işlev başına parmak izleri.
-`src/lib.vr` dosyasında yapılan bir düzenleme yalnızca gerçekten değişen
-işlevleri ve onların geçişli alt bağımlılarını geçersiz kılar.
-`target/.verum-cache/` altında saklanır.
+Derleme önbellekleri `target/` ve `.verum/` altında özel dizinlerde tutulur:
 
-Tek satırlık bir düzenlemeden sonra tipik yeniden derleme süresi: 50 K-LOC’luk
-bir proje için ~200 ms.
+- `target/.verum-cache/core/` — ön derlemeli stdlib core arşiv önbelleği.
+- `target/.verum-check-cache/v1.bin` — kaynak ve bağımlılık özetlerine göre
+  anahtarlanan artımlı denetim önbelleği.
+- `target/aot-object-cache/` — önbelleğe alınmış AOT nesne dosyaları.
+- `.verum/verify-cache` — önbelleğe alınmış SMT doğrulama hükümleri.
+
+Kesin geçersiz kılma kuralları için **[Mimari → artımlı derleme](/tr/docs/architecture/incremental-compilation)**
+sayfasına bakın.
 
 ## Paralellik {#parallelism}
 
 - **Çıkarım**: `rayon` aracılığıyla modül başına paralel.
-- **MIR eniyilemesi**: işlev başına paralel.
-- **Kod üretimi**: `codegen-units` üzerinden yapılandırılabilen çeviri birimi başına paralel.
+- **VBC ve LLVM kod üretimi**: modüller/işlevler genelinde paralel indirme
+  (lowering) ve LLVM arka uç geçişleri.
 - **SMT doğrulaması**: yükümlülük başına paralel, paylaşımlı önbellek.
 
 `verum build -j 16`, paralellik düzeyini açıkça ayarlar.
@@ -274,17 +283,21 @@ bozulmanın kabul edilebilir olduğuna karar verdiğiniz durumlar için saklayı
 ```
 target/
 ├── debug/
-│   ├── myprog            # çalıştırılabilir dosya (veya kütüphane için myprog.cog)
-│   ├── myprog.vbc        # bayt kodu
-│   └── deps/             # bağımlılık yapıtları
+│   ├── myprog                     # çalıştırılabilir dosya
+│   └── deps/                      # bağımlılık yapıtları
 ├── release/
-│   └── myprog            # LTO uygulanmış, sıyrılmış
-├── bench/drivers/        # `verum bench --aot` sentezlenmiş sürücüler
-├── test/                 # test başına ikililer + kapsam profraw dosyaları
-│   ├── pbt-regressions.json  # PBT gerileme veritabanı
-│   └── coverage/
-└── .verum-cache/         # artımlı parmak izleri
+│   └── myprog                     # eniyilenmiş yerel ikili
+├── bench/drivers/                 # `verum bench --aot` sentezlenmiş sürücüler
+├── test/
+│   └── pbt-regressions.json       # PBT gerileme veritabanı
+├── aot-object-cache/              # AOT nesne dosyası önbelleği
+├── .verum-cache/core/             # ön derlemeli stdlib core önbelleği
+└── .verum-check-cache/v1.bin      # artımlı denetim önbelleği
 ```
+
+`verum test --coverage`, `target/test/coverage/` altında LLVM `.profraw` /
+`.profdata` dosyaları yaymak yerine dal ve satır sayaçlarını bellekte
+`__verum_coverage_counters` üzerinden toplar.
 
 ## `cargo` benzeri çalışma alanı {#cargo-like-workspace}
 
@@ -292,14 +305,13 @@ target/
 # çalışma alanı kökündeki verum.toml
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-Çalışma alanı üyeleri tek bir kilit dosyasını (`lockfile`) paylaşır; ortak
-bağımlılıklar sürümleri paylaşır.
+`WorkspaceConfig` (`verum workspace`) şu anda `members` ve `exclude`
+alanlarını okur. `default-members` ve `[workspace.dependencies]` gibi
+anahtarlar henüz `Config::load` içine bağlanmamıştır. Çalışma alanı üyeleri
+tek bir kilit dosyasını (`lockfile`) paylaşır.
 
 ## Ayrıca bakınız {#see-also}
 

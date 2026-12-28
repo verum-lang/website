@@ -4,7 +4,7 @@ title: Yürütme Ortamı (θ+)
 description: "Bellek, yetenekler, hata kurtarma ve eşzamanlılığın tek bir çalışma zamanı yapısında nasıl birleştiği — Verum çalışma zamanının gerçeklenime göre belgelenmiş iç yapısı."
 locale: "tr"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/tr/docs/architecture/execution-environment"
 ---
 
@@ -200,7 +200,7 @@ kaydedilir ve kayıtlı olmayan bir ad için `Maybe.None` döndüren
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // used for per-error-type lookup
     max_attempts:       UInt16,
     current_attempt:    UInt16,

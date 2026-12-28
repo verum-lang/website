@@ -4,7 +4,7 @@ title: Lint 引擎
 description: verum lint 如何将容错的文本扫描引擎与基于 verum_fast_parser 的 AST 遍历引擎结合起来，并支持声明式自定义规则与按文件摘要缓存。
 locale: "zh"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/zh/docs/architecture/lint-engine"
 ---
 
@@ -147,7 +147,7 @@ Verum 的 span 是字节范围。编辑器需要 `(line, column)` 形式的 Lint
 
 ## 按文件摘要缓存 {#per-file-digest-cache}
 
-由于 Lint 诊断结果对于给定的 `(source, LintConfig, verum_cli version)` 是确定性的，Linter 会将按文件的结果持久化到 `target/lint-cache/<config-hash>/<source-hash>.json` 以及顶层的 `index.json` 中（在 `commands::lint_cache` 中实现）。对 `[lint]` 设置、预设、自定义规则或 `verum_cli` 版本的任何更改都会生成新的 `<config-hash>` 目录；按文件缓存键同时折叠了文件路径与源码字节，从而使路径敏感的规则能够准确失效。
+由于 Lint 诊断结果对于给定的 `(source, LintConfig, verum_cli version)` 是确定性的，Linter 会将按文件的结果持久化到 `target/lint-cache/<config-hash>/<source-hash>.json`（在 `commands::lint_cache` 中实现）。对 `[lint]` 设置、预设、自定义规则或 `verum_cli` 版本的任何更改都会生成新的 `<config-hash>` 目录；按文件缓存键同时折叠了文件路径与源码字节，从而使路径敏感的规则能够准确失效。
 
 有关独立的编译和验证缓存目录，请参阅**[增量编译](/zh/docs/architecture/incremental-compilation)**。
 

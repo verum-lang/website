@@ -4,7 +4,7 @@ title: SMT-Integration
 description: Wie verum_smt Verpflichtungen nach SMT-LIB übersetzt, Theorien über Solver-Adapter routet, Portfolios ausführt, Ergebnisse zwischenspeichert und die Vertrauensgrenze zwischen Solver und Kernel durchsetzt.
 locale: "de"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/de/docs/architecture/smt-integration"
 ---
 
@@ -71,8 +71,9 @@ flowchart TD
 ```
 
 Jede Box vor `CACHE` lebt in `verum_smt`. Die Grenze zum Rest des Compilers
-ist der Adapter-Trait `SmtBackend` (`solver_adapters.rs` +
-`solver_capability.rs`); konkrete Adapter liegen hinter Feature-Flags, sodass
+ist der Adapter-Trait `SmtBackend` (`backend_trait.rs` + `solver.rs`), mit
+`PortfolioSolver` in `solver_adapters.rs` und Fähigkeitsmetadaten in
+`solver_capability.rs`; konkrete Adapter liegen hinter Feature-Flags, sodass
 dieselbe Kompilierungspipeline gegen einen anderen Solver-Satz gelinkt werden
 kann, ohne den Verifizierer zu berühren.
 
@@ -164,7 +165,7 @@ Verpflichtung schreitet nicht fort.
 ## Caching {#caching}
 
 Jede Verpflichtung besitzt einen nach SMT-LIB kanonisierten Fingerabdruck
-(SHA-256). Beweisergebnisse werden pro Projekt unter `target/smt-cache/`
+(SHA-256). Beweisergebnisse werden pro Projekt unter `.verum/verify-cache`
 zwischengespeichert. Invalidierungsregeln:
 
 - **Cache-Treffer**: das gespeicherte Ergebnis erneut gegen den aktuellen
@@ -265,9 +266,10 @@ berührt, sowie von den konfigurierten Timeout- und Portfolio-Budgets:
 | Kubische / Pfad-Umschreibung | Vor der Übergabe entscheidbarer Teilverpflichtungen an SMT durch `cubical_tactic.rs` zerlegt. |
 
 Messen Sie den tatsächlichen Verpflichtungsmix und die Solver-Zeiten in Ihrem
-Projekt mit `verum build --smt-stats`, `verum smt-stats` und
-`VERUM_SMT_TELEMETRY=1`, und verwenden Sie unveränderte Verpflichtungsurteile
-build-übergreifend über `target/smt-cache/` wieder.
+Projekt mit `verum build --smt-stats`, `verum smt-stats` oder
+`[verify].enable_telemetry` / `[verify].persist_stats` in `verum.toml`, und
+verwenden Sie unveränderte Verpflichtungsurteile build-übergreifend über
+`.verum/verify-cache` wieder.
 
 ## Konfigurationsparameter {#configuration-knobs}
 
@@ -348,7 +350,7 @@ Intern von `SubsumptionChecker` verwendet.
 | Feld             | Standard | Wirkung |
 |------------------|---------:|---------|
 | `cache_size`     | `10 000` | LRU-Obergrenze für den Subsumptionsergebnis-Cache. |
-| `timeout_ms`     |    `100` | Budget pro Anfrage; dynamisch aktualisiert, wann immer sich `[verify].solver_timeout_ms` oder `RefinementConfig.timeout_ms` ändert. |
+| `smt_timeout_ms` |    `100` | Budget pro Anfrage; dynamisch aktualisiert, wann immer sich `[verify].solver_timeout_ms` oder `RefinementConfig.timeout_ms` ändert. |
 
 ### `BisimulationConfig` — koinduktive Bisimulation {#bisimulationconfig-coinductive-bisimulation}
 

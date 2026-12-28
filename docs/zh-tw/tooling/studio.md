@@ -4,7 +4,7 @@ title: Verum Studio
 description: "以瀏覽器為基礎的圖形化工作區，用於本機與遠端節點的 Verum 編輯、互動式 VBC 除錯、Proof Infoview、CBGR 升級、檢查點，以及經審查的代理協作。"
 locale: "zh-tw"
 canonicalId: "tooling/studio"
-canonicalSha256: "abc758755e9ebd65"
+canonicalSha256: "87516fbf362d7ece"
 slug: "/zh-tw/docs/tooling/studio"
 ---
 
@@ -758,7 +758,8 @@ Studio 在專用的分析工作程序上執行與 `verum lsp` 相同的 LSP 服�
 **簽章說明（Signature Help）**、**行內提示（Inlay Hints）**（推導型別與參數
 名稱）、**呼叫階層（Call Hierarchy）**（**Alt + Shift + H**）、
 **型別階層（Type Hierarchy）**、**前往型別定義（Go to Type Definition）**、
-**前往實作（Go to Implementation）**（**Alt + F12**）、
+**前往實作（Go to Implementation）**（**Alt + Shift + F12**；**Alt + F12**
+會開啟**窺視定義（Peek Definition）**）、
 **文件與工作區符號（Document and Workspace Symbols）**
 （**Command/Ctrl + Shift + O** / **Alt + Shift + O**）以及
 **尋找所有參考（Find All References）**（**Shift + F12**）。選取編輯器狀態列

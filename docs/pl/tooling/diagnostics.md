@@ -4,7 +4,7 @@ title: Diagnostyka awarii
 description: Jak łańcuch narzędzi Verum przechwytuje paniki i sygnały krytyczne oraz jak analizować generowane ustrukturyzowane raporty awarii.
 locale: "pl"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/pl/docs/tooling/diagnostics"
 ---
 
@@ -274,30 +274,26 @@ verum diagnose clean --yes    # bez interakcji
 
 ## Profil z informacjami debugowania {#debug-info-profile}
 
-Główny profil `[profile.release]` pozostaje pozbawiony symboli debugowania ze
-względu na rozmiar pliku binarnego oraz stabilność w czasie wykonania
-(zachowanie DWARF w wersji release ponownie wprowadza wyścig rejestracji
-przebiegów LLVM w systemie macOS — zobacz uwagę poniżej). Dedykowany profil
-zachowuje tablice wierszy, dzięki czemu ślady stosu w raportach awarii
-rozwiązują się do postaci `plik:wiersz`:
+Profil obszaru roboczego `[profile.release]` w `Cargo.toml` włącza informacje
+debugowania w postaci tablic wierszy (`debug = "line-tables-only"`,
+`strip = "none"`, `split-debuginfo = "packed"`), dzięki czemu pliki binarne
+wydania generują nazwane ślady stosu awarii z rozwiązywaniem do `plik:wiersz`,
+zachowując jednocześnie dane DWARF w zewnętrznym pakiecie `.dSYM` (macOS) lub
+`.dwp` (Linux) obok pliku binarnego. Kompilacje dystrybucyjne stawiające na
+rozmiar pliku binarnego usuwają symbole na etapie pakowania.
+
+W `Cargo.toml` zdefiniowano również odpowiadający jawny profil
+`[profile.release-debug-tables]` z tymi samymi ustawieniami tablic wierszy:
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-Tworzy to plik `target/release-debug-tables/verum` wraz z zewnętrznym pakietem
-`.dSYM` (macOS) lub `.dwp` (Linux) obok pliku binarnego. Rozmiar głównego pliku
-binarnego pozostaje bez zmian; dodatkowe dane znajdują się w pakiecie, z
-którego skrzynia `backtrace` korzysta automatycznie podczas rozwiązywania
-ramek.
-
-Dostarczaj kompilację `debug-tables` użytkownikom prowadzącym triaż
-zgłoszonego błędu; na ścieżkach produkcyjnych zachowaj główną kompilację
-`release`. **Nie** włączaj opcji `debug = "line-tables-only"` do profilu
-`[profile.release]` — dodatkowe przebiegi emitera DWARF powiększają obszar
-leniwej inicjalizacji, który wchodzi w wyścig ze ścieżkami wybudzania wątków
-roboczych rayon, przywracając ~70% wskaźnik sygnałów SIGSEGV na etapie
-generowania kodu `phase_generate_native`.
+Oba profile tworzą zewnętrzny pakiet `.dSYM` (macOS) lub `.dwp` (Linux) obok
+pliku binarnego, z którego skrzynia `backtrace` korzysta automatycznie podczas
+rozwiązywania ramek. W profilach wydania należy zachować
+`debug = "line-tables-only"` zamiast pełnego DWARF, aby powierzchnia emitera
+DWARF pozostała minimalna na wielowątkowych ścieżkach generowania kodu.
 
 ## Łączenie własnego uchwytu paniki {#chaining-your-own-panic-hook}
 

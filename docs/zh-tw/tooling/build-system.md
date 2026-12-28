@@ -4,7 +4,7 @@ title: 建置系統
 description: "Verum 文件：建置系統。"
 locale: "zh-tw"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/zh-tw/docs/tooling/build-system"
 ---
 
@@ -32,7 +32,7 @@ fn main() {
 三個內建設定檔：
 
 - **`dev`**（預設）— 快速編譯、包含除錯資訊、啟用 CBGR（基於權能與世代的參考）、`@verify(runtime)`。
-- **`release`** — LLVM `-O3`、LTO、積極的 CBGR 提升（`cbgr_checks = "optimized"`）。
+- **`release`** — LLVM `-O3`、可選的 LTO（`--lto` / `[linker].lto`）、逃逸提升的 CBGR（`--cbgr` / `[cbgr]`）。
 - **`bench`** — release 最佳化，同時保留除錯符號以便效能剖析。
 
 ### 設定檔比較 {#profile-comparison}
@@ -40,7 +40,7 @@ fn main() {
 | 設定檔 | 呼叫方式 | 最佳化 | 除錯資訊 | CBGR 與驗證預設值 |
 |---|---|---|---|---|
 | `dev` | `verum build` | 快速編譯（`opt_level = 0`） | 啟用 | 完整 CBGR 檢查、`@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | 停用 | 逃逸提升 CBGR（`optimized`） |
+| `release` | `verum build --release` | `-O3`（+ `--lto` / `[linker].lto`） | 停用 | 逃逸提升 CBGR |
 | `bench` | `verum bench` | `-O3` | 啟用（供效能剖析器使用） | Release 最佳化並保留符號表 |
 
 關於完整的資訊清單結構描述（`[profile.*]`、`[linker]`、`[runtime]`、`[verify]`），請參閱 **[`verum.toml` 參考](/zh-tw/docs/reference/verum-toml)**。
@@ -50,29 +50,37 @@ fn main() {
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # fewer = better optimisation, slower compile
 debug         = false
 incremental   = false          # force clean build per change
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat (active LTO control)
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]` 為了資訊清單相容性也會剖析 `lto`、`codegen_units` 與
+`cbgr_checks`，不過這三個設定檔層級的鍵尚未接線至 `NewCompilerOptions` —
+請使用 `--lto` 或 `[linker].lto` / `[profile.release.linker].lto` 設定 LTO，
+並使用 `--cbgr` 或 `[cbgr]` 設定 CBGR 模式。
+
 ## 增量編譯 {#incremental-compilation}
 
-以來源與相依性雜湊為鍵的逐函式指紋。修改 `src/lib.vr` 時，
-只會使實際變更的函式及其遞移下游失效。儲存於 `target/.verum-cache/`。
+編譯快取分散存放在 `target/` 與 `.verum/` 下的專用目錄中：
 
-在 50 K-LOC 專案中修改一行後的典型重建時間：約 200 ms。
+- `target/.verum-cache/core/` — 預編譯標準程式庫 core 封存檔快取。
+- `target/.verum-check-cache/v1.bin` — 以原始碼與相依性摘要為鍵的增量檢查快取。
+- `target/aot-object-cache/` — 已快取的 AOT 目的檔。
+- `.verum/verify-cache` — 已快取的 SMT 驗證裁決結果。
+
+精確的失效規則請參閱 **[架構 → 增量編譯](/zh-tw/docs/architecture/incremental-compilation)**。
 
 ## 平行化 {#parallelism}
 
 - **推論**：透過 `rayon` 逐模組平行執行。
-- **MIR 最佳化**：逐函式平行執行。
-- **程式碼產生**：逐轉譯單元平行執行，可透過 `codegen-units` 設定。
+- **VBC 與 LLVM 程式碼產生**：跨模組／函式平行執行降階（lowering）與 LLVM 後端 pass。
 - **SMT 驗證**：逐驗證義務平行執行，共用快取。
 
 `verum build -j 16` 可明確設定平行度層級。
@@ -255,17 +263,21 @@ verum build --lenient          # degraded sites warn instead of failing
 ```
 target/
 ├── debug/
-│   ├── myprog            # executable (or myprog.cog for a library)
-│   ├── myprog.vbc        # bytecode
-│   └── deps/             # dependency artefacts
+│   ├── myprog                     # executable
+│   └── deps/                      # dependency artefacts
 ├── release/
-│   └── myprog            # LTO'd, stripped
-├── bench/drivers/        # `verum bench --aot` synthesised drivers
-├── test/                 # per-test binaries + coverage profraw
-│   ├── pbt-regressions.json  # PBT regression database
-│   └── coverage/
-└── .verum-cache/         # incremental fingerprints
+│   └── myprog                     # optimised native binary
+├── bench/drivers/                 # `verum bench --aot` synthesised drivers
+├── test/
+│   └── pbt-regressions.json       # PBT regression database
+├── aot-object-cache/              # AOT object-file cache
+├── .verum-cache/core/             # precompiled stdlib core cache
+└── .verum-check-cache/v1.bin      # incremental check cache
 ```
+
+`verum test --coverage` 會透過 `__verum_coverage_counters` 在記憶體中收集分支與
+行數計數器，而非在 `target/test/coverage/` 下產生 LLVM `.profraw` / `.profdata`
+檔案。
 
 ## `cargo` 風格的工作區 {#cargo-like-workspace}
 
@@ -273,13 +285,12 @@ target/
 # verum.toml at workspace root
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-工作區成員共用同一個鎖定檔案；共同的相依性共用版本。
+`WorkspaceConfig`（`verum workspace`）目前只會讀取 `members` 與 `exclude`。
+諸如 `default-members` 與 `[workspace.dependencies]` 等鍵尚未接線至 `Config::load`。
+工作區成員共用同一個鎖定檔案。
 
 ## 延伸閱讀 {#see-also}
 

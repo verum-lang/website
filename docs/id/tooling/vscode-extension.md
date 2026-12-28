@@ -4,7 +4,7 @@ title: Ekstensi VS Code
 description: Verum untuk VS Code — penyorotan sintaks, LSP, inlay hint, debugger, dasbor profil.
 locale: "id"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/id/docs/tooling/vscode-extension"
 ---
 
@@ -276,7 +276,7 @@ Prefiks yang paling umum:
 | `async-fn` / `spawn` / `nursery` / `select` | Async / konkurensi terstruktur |
 | `ref-checked` / `ref-unsafe` | Sigil tingkat CBGR |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Konstruk pembuktian |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Kerangka literal bertanda |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Kerangka literal bertanda |
 | `fstring` / `fstring-multi` / `raw-string` | Bentuk literal string |
 
 ## Debugging {#debugging}

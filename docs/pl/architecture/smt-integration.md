@@ -4,7 +4,7 @@ title: "Integracja SMT"
 description: "Jak verum_smt tłumaczy zobowiązania na SMT-LIB, trasuje teorie między adapterami solwerów, uruchamia portfele, buforuje wyniki i egzekwuje granicę zaufania między solwerem a jądrem."
 locale: "pl"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/pl/docs/architecture/smt-integration"
 ---
 
@@ -73,8 +73,9 @@ flowchart TD
 
 Każdy blok przed `CACHE` znajduje się w `verum_smt`. Granicą z
 resztą kompilatora jest cecha adaptera `SmtBackend`
-(`solver_adapters.rs` + `solver_capability.rs`); konkretne adaptery
-znajdują się za flagami funkcji (feature flags), dzięki czemu ten sam
+(`backend_trait.rs` + `solver.rs`), z `PortfolioSolver` w
+`solver_adapters.rs` oraz metadanymi możliwości w `solver_capability.rs`;
+konkretne adaptery znajdują się za flagami funkcji (feature flags), dzięki czemu ten sam
 potok kompilacji można zlinkować z innym zestawem solwerów bez
 dotykania weryfikatora.
 
@@ -169,7 +170,7 @@ weryfikacji — zobowiązanie nie przechodzi dalej.
 ## Buforowanie {#caching}
 
 Każde zobowiązanie ma kanonizowany w SMT-LIB odcisk palca (SHA-256).
-Wyniki dowodów są buforowane dla projektu w `target/smt-cache/`.
+Wyniki dowodów są buforowane dla projektu w `.verum/verify-cache`.
 Reguły unieważniania:
 
 - **Trafienie w pamięć podręczną**: ponowna walidacja zapisanego
@@ -275,9 +276,10 @@ czasu i budżetów portfela:
 | Przepisywanie kubiczne / ścieżek | Rozkładane przez `cubical_tactic.rs` przed przekazaniem rozstrzygalnych podzobowiązań do SMT. |
 
 Zmierz rzeczywisty miks zobowiązań i czasy solwerów w swoim
-projekcie za pomocą `verum build --smt-stats`, `verum smt-stats` oraz
-`VERUM_SMT_TELEMETRY=1`, a niezmienione werdykty zobowiązań
-wykorzystuj ponownie między kompilacjami poprzez `target/smt-cache/`.
+projekcie za pomocą `verum build --smt-stats`, `verum smt-stats` lub
+`[verify].enable_telemetry` / `[verify].persist_stats` w `verum.toml`, a
+niezmienione werdykty zobowiązań wykorzystuj ponownie między kompilacjami
+poprzez `.verum/verify-cache`.
 
 ## Pokrętła konfiguracji {#configuration-knobs}
 
@@ -355,10 +357,10 @@ wykonania podczas kompilacji.
 
 Używana wewnętrznie przez `SubsumptionChecker`.
 
-| Pole         | Domyślnie | Efekt |
-|--------------|----------:|-------|
-| `cache_size` | `10 000`  | Limit LRU pamięci podręcznej wyników subsumpcji. |
-| `timeout_ms` | `100`     | Budżet na zapytanie; aktualizowany dynamicznie przy każdej zmianie `[verify].solver_timeout_ms` lub `RefinementConfig.timeout_ms`. |
+| Pole             | Domyślnie | Efekt |
+|------------------|----------:|-------|
+| `cache_size`     | `10 000`  | Limit LRU pamięci podręcznej wyników subsumpcji. |
+| `smt_timeout_ms` | `100`     | Budżet na zapytanie; aktualizowany dynamicznie przy każdej zmianie `[verify].solver_timeout_ms` lub `RefinementConfig.timeout_ms`. |
 
 ### `BisimulationConfig` — bisymulacja koinduktywna {#bisimulationconfig-coinductive-bisimulation}
 

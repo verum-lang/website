@@ -4,7 +4,7 @@ title: CLI
 description: "Documentación de Verum: CLI."
 locale: "es"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/es/docs/tooling/cli"
 ---
 
@@ -427,7 +427,7 @@ Estos indicadores modifican un modo de auditoría específico en lugar de actuar
 |-----------|----------|--------|
 | `--no-coord` | `verum audit` sin argumentos | Omite la pasada por defecto de coordenadas por teorema que `verum audit` sin argumentos ejecuta junto con la auditoría de dependencias; se ignora cuando se establece cualquier indicador de compuerta específico. |
 | `--docker` | `--cross-format-roundtrip` | Ejecuta herramientas de prueba externas dentro de imágenes de contenedor en lugar de binarios del `PATH` del anfitrión (equivalente a `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Selecciona qué backends de demostrador invocar (repetible; predeterminado `all`). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | Selecciona qué backends de demostrador invocar (repetible; predeterminado `all`). |
 | `--strict` | `--external-prover-replay` | Hace fallar la compuerta ante demostradores no disponibles además de ante errores graves. |
 
 #### Banda de biblioteca estándar precompilada y registro (4 compuertas) {#precompiled-stdlib-registry-band-4-gates}
@@ -1132,10 +1132,13 @@ configuración (`build`, `run`, `test`, `bench`, `check`, `fmt`, `lint`,
 ```
 VERUM_HOME=~/.verum               # raíz de la cadena de herramientas
 VERUM_LOG=debug                   # nivel de registro
-VERUM_SMT_TELEMETRY=1             # emitir telemetría de enrutamiento SMT
-VERUM_TARGET_DIR=target           # directorio de salida de compilación
 VERUM_REGISTRY_TOKEN=...          # token portador para publicar paquetes
 ```
+
+Las estadísticas de enrutamiento SMT se habilitan mediante `verum build --smt-stats` o
+`[verify].enable_telemetry` / `[verify].persist_stats` en `verum.toml`
+(persistiendo en `.verum/state/smt-stats.json`), en lugar de mediante una variable
+de entorno.
 
 `verum package publish` lee `VERUM_REGISTRY_TOKEN` antes que su archivo de
 credenciales. Consulta [Paquetes de
@@ -1145,8 +1148,11 @@ requisitos de autenticación y publicación.
 ## Archivos de configuración {#configuration-files}
 
 - **`verum.toml`** — manifiesto del proyecto (consulta [verum.toml](/es/docs/reference/verum-toml)).
-- **`.verum/config.toml`** — configuración a nivel de usuario.
-- **`target/.verum-cache/`** — caché de compilación / VBC / pruebas.
+- **`target/.verum-cache/core/`** — caché precompilada del núcleo de la biblioteca estándar.
+- **`target/.verum-check-cache/v1.bin`** — caché incremental de comprobación de tipos.
+- **`target/aot-object-cache/`** — caché de archivos objeto AOT.
+- **`target/.verum_cache/closure-hashes/`** — caché de verificación de hashes de clausura.
+- **`.verum/verify-cache`** — caché persistente de verificación SMT.
 
 ## Véase también {#see-also}
 

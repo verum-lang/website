@@ -4,7 +4,7 @@ title: "Weryfikacja w zewnętrznych dowodzicielach"
 description: "Zakres, założenia oraz pokrycie backendów przez eksportowane schematy reguł jądra."
 locale: "pl"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/pl/docs/architecture/external-prover-verification"
 ---
 
@@ -121,7 +121,7 @@ Coq (`kernel_soundness.v`) oraz Isabelle (`KernelSoundness.thy`) w katalogu
 `--backend` akceptuje wartości `lean`, `coq`, `isabelle` lub `all` i domyślnie
 uruchamia wszystkie trzy backendy obsługujące odtwarzanie dowodów. Z opcją
 `--format json` sterownik zapisuje dodatkowo plik
-`target/audit-reports/kernel-soundness/external-prover-replay.json`.
+`target/audit-reports/external-prover-replay.json`.
 Zainstaluj wersję Lean wskazaną w `verification/external/lean/lean-toolchain`.
 Wykaz Agdy w `verification/external/agda/KernelSoundness.agda` pozostaje poza
 tym odtwarzaniem przez CLI.

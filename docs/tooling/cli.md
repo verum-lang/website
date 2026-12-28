@@ -394,7 +394,7 @@ These flags modify a specific audit mode rather than acting as standalone audit 
 |------|----------|--------|
 | `--no-coord` | Bare `verum audit` | Skips the default-on per-theorem coord pass that bare `verum audit` runs alongside dependency auditing; ignored when any specific audit gate flag is set. |
 | `--docker` | `--cross-format-roundtrip` | Runs foreign proof tools inside container images rather than host `PATH` binaries (equivalent to `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Selects which prover backends to invoke (repeatable; default `all`). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | Selects which prover backends to invoke (repeatable; default `all`). |
 | `--strict` | `--external-prover-replay` | Fails the gate on unavailable provers as well as hard errors. |
 
 #### Precompiled-stdlib + registry band (4 gates)
@@ -1070,10 +1070,13 @@ and `-F` control lint levels on `verum build`.
 ```
 VERUM_HOME=~/.verum               # toolchain root
 VERUM_LOG=debug                   # log level
-VERUM_SMT_TELEMETRY=1             # emit SMT routing telemetry
-VERUM_TARGET_DIR=target           # build-output directory
 VERUM_REGISTRY_TOKEN=...          # bearer token for package publish
 ```
+
+SMT routing statistics are enabled via `verum build --smt-stats` or
+`[verify].enable_telemetry` / `[verify].persist_stats` in `verum.toml`
+(persisting to `.verum/state/smt-stats.json`), rather than an environment
+variable.
 
 `verum package publish` reads `VERUM_REGISTRY_TOKEN` before its credentials
 file. See [Cog packages](/docs/tooling/cog-packages#publishing) for authentication
@@ -1082,8 +1085,11 @@ and publication requirements.
 ## Configuration files
 
 - **`verum.toml`** — project manifest (see [verum.toml](/docs/reference/verum-toml)).
-- **`.verum/config.toml`** — user-level config.
-- **`target/.verum-cache/`** — build / VBC / proof cache.
+- **`target/.verum-cache/core/`** — precompiled stdlib core cache.
+- **`target/.verum-check-cache/v1.bin`** — incremental type-check cache.
+- **`target/aot-object-cache/`** — AOT object-file cache.
+- **`target/.verum_cache/closure-hashes/`** — closure-hash verification cache.
+- **`.verum/verify-cache`** — persistent SMT verification cache.
 
 ## See also
 

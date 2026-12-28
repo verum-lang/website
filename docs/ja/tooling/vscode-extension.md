@@ -4,7 +4,7 @@ title: VS Code 拡張機能
 description: "Visual Studio Code 用 Verum 言語サポート — シンタックス、LSP、インレイヒント、デバッガー、プロファイルダッシュボード。"
 locale: "ja"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/ja/docs/tooling/vscode-extension"
 ---
 
@@ -212,7 +212,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 | `async-fn` / `spawn` / `nursery` / `select` | 非同期 / 構造化並行性 |
 | `ref-checked` / `ref-unsafe` | CBGR Tier シジル |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | 証明構文 |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | タグ付きリテラルスキャフォールド |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | タグ付きリテラルスキャフォールド |
 | `fstring` / `fstring-multi` / `raw-string` | 文字列リテラル形式 |
 
 ## デバッグ {#debugging}

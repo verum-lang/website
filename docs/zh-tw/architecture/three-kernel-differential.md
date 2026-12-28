@@ -4,7 +4,7 @@ title: "三核心差分驗證"
 description: "針對標準 24 份憑證測試集的 N 路一致性閘門：Slot A（proof_checker 雙向型別檢查 + WHNF）、Slot B（proof_checker_nbe 正規化求值）、Slot C（kernel_v0 清單驅動驗證器）。逐一比對兩種項檢查演算法與直接檢查器原則包裝器的憑證判決；一旦出現歧見即判定稽核失敗。"
 locale: "zh-tw"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/zh-tw/docs/architecture/three-kernel-differential"
 ---
 
@@ -89,7 +89,7 @@ Slot B 因求值演算法不同，能揭露 Slot A 中的項檢查（term-checki
 
 1. **宇宙塔頂端溢位。** NbE 核心（Slot B）接受了 `Universe(u32::MAX) : Universe(0)`，因為其 `Term::Universe(n)` 分支使用了樸素的 `n + 1` 算術，在 release 建置中溢位回繞為 0——而雙向核心（Slot A）則正確拒絕。兩個核心現已統一改道經由 `Level::checked_succ`，當具體載體觸及 `u32::MAX` 時回傳 `None`（→ `UniverseOverflow`）。符號載體（`Var`/`Succ`/`Max`）則是無界的，因此依建構即不可能溢位。
 
-2. **對非函式頭端（head）進行套用。** NbE 核心接受了 `App(Universe(MAX-1), x) ≡ Universe(MAX-1)`，因為 `apply_value` 的回退路徑靜默丟棄了該套用。Slot A 透過 `NotAFunction` 予以拒絕；Slot B 的靜默坍縮則造成了錯誤接受（false accept）。修復方式為引入 `Neutral::NStuck(Box<Value>)`：非函式頭端會包裝為 `NApp(NStuck(f), x)`，使 `def_eq` 能從結構上看見該套用，絕不將 `App(stuck, x)` 等同於裸 `stuck`。同一閘門現亦對非標準審視項（scrutinee）上的 `Fst`/`Snd` 與 `J(_, _, scrutinee)` 進行包裝。
+2. **對非函式頭端（head）進行套用。** NbE 核心接受了 `App(Universe(MAX-1), x) ≡ Universe(MAX-1)`，因為 `apply_value` 的回退路徑靜默丟棄了該套用。Slot A 透過 `NotAFunction` 予以拒絕；Slot B 的靜默坍縮則造成了錯誤接受（false accept）。修復方式為引入 `Neutral::NStuck(Arc<Value>)`：非函式頭端會包裝為 `NApp(NStuck(f), x)`，使 `def_eq` 能從結構上看見該套用，絕不將 `App(stuck, x)` 等同於裸 `stuck`。同一閘門現亦對非標準審視項（scrutinee）上的 `Fst`/`Snd` 與 `J(_, _, scrutinee)` 進行包裝。
 
 在這兩個案例中，錯誤若未經此閘門，都會在 NbE 的 release 建置中靜默流出。差分閘門在首次針對標準測試集執行時即捕捉到它們；這兩個邊界情況現皆已釘選為迴歸測試與屬性模糊測試（property-fuzz）不變量。
 

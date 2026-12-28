@@ -4,7 +4,7 @@ title: "SMT 통합"
 description: "verum_smt가 검증 의무를 SMT-LIB로 변환하고, 솔버 어댑터 간에 이론을 라우팅하며, 포트폴리오를 실행하고, 결과를 캐싱하며, 솔버-커널 신뢰 경계를 강제하는 방식을 설명합니다."
 locale: "ko"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/ko/docs/architecture/smt-integration"
 ---
 
@@ -70,10 +70,11 @@ flowchart TD
 ```
 
 `CACHE` 상류의 모든 상자는 `verum_smt`에 위치합니다. 컴파일러의 나머지
-부분과의 경계는 `SmtBackend` 어댑터 트레이트(`solver_adapters.rs` +
-`solver_capability.rs`)이며, 구체적인 어댑터들은 피처 플래그 뒤에 위치하므로
-검증기를 건드리지 않고도 동일한 컴파일 파이프라인을 다른 솔버 집합에 링크할 수
-있습니다.
+부분과의 경계는 `SmtBackend` 어댑터 트레이트(`backend_trait.rs` +
+`solver.rs`)이며, `PortfolioSolver`는 `solver_adapters.rs`에, 기능
+메타데이터는 `solver_capability.rs`에 위치합니다. 구체적인 어댑터들은 피처
+플래그 뒤에 위치하므로 검증기를 건드리지 않고도 동일한 컴파일 파이프라인을
+다른 솔버 집합에 링크할 수 있습니다.
 
 ## 변환 {#translation}
 
@@ -154,7 +155,7 @@ SMT:   (forall ((i Int))
 ## 캐싱 {#caching}
 
 모든 의무는 SMT-LIB으로 정규화된 지문(SHA-256)을 가집니다. 증명 결과는
-프로젝트별로 `target/smt-cache/` 아래에 캐싱됩니다. 무효화 규칙은 다음과
+프로젝트별로 `.verum/verify-cache` 아래에 캐싱됩니다. 무효화 규칙은 다음과
 같습니다.
 
 - **캐시 적중**: 저장된 결과를 현재 의무 지문과 다시 검증하고, 일치하면
@@ -246,9 +247,10 @@ unsat 코어를 요청하고, 이를 구조화된 진단 증명 로그로 파싱
 | 문자열 및 비선형 산술(`NIA`) | 탐색 비용이 훨씬 높으며, 특화된 어댑터나 포트폴리오 경주로 라우팅됩니다. |
 | 큐비컬 / 경로 재작성 | 결정 가능한 하위 의무를 SMT에 넘기기 전에 `cubical_tactic.rs`가 분해합니다. |
 
-`verum build --smt-stats`, `verum smt-stats`, `VERUM_SMT_TELEMETRY=1`을
-사용해 프로젝트의 실제 의무 구성과 솔버 타이밍을 측정하고, `target/smt-cache/`를
-통해 변경되지 않은 의무 판정을 빌드 간에 재사용하세요.
+`verum build --smt-stats`, `verum smt-stats`, 또는 `verum.toml`의
+`[verify].enable_telemetry` / `[verify].persist_stats`를 사용해 프로젝트의
+실제 의무 구성과 솔버 타이밍을 측정하고, `.verum/verify-cache`를 통해
+변경되지 않은 의무 판정을 빌드 간에 재사용하세요.
 
 ## 설정 옵션 {#configuration-knobs}
 
@@ -324,7 +326,7 @@ unsat 코어를 요청하고, 이를 구조화된 진단 증명 로그로 파싱
 | 필드 | 기본값 | 효과 |
 |------------------|---------:|--------|
 | `cache_size` | `10 000` | 포섭 결과 캐시의 LRU 상한. |
-| `timeout_ms` | `100` | 쿼리당 예산. `[verify].solver_timeout_ms` 또는 `RefinementConfig.timeout_ms`가 변경될 때마다 동적으로 갱신됩니다. |
+| `smt_timeout_ms` | `100` | 쿼리당 예산. `[verify].solver_timeout_ms` 또는 `RefinementConfig.timeout_ms`가 변경될 때마다 동적으로 갱신됩니다. |
 
 ### `BisimulationConfig` — 여귀납적 쌍모방 {#bisimulationconfig-coinductive-bisimulation}
 

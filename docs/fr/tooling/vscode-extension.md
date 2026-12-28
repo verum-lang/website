@@ -4,7 +4,7 @@ title: Extension VS Code
 description: Support du langage Verum pour Visual Studio Code — syntaxe, LSP, indicateurs contextuels (inlay hints), débogueur, tableau de bord de profilage.
 locale: "fr"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/fr/docs/tooling/vscode-extension"
 ---
 
@@ -276,7 +276,7 @@ Les préfixes les plus courants :
 | `async-fn` / `spawn` / `nursery` / `select` | Asynchrone / concurrence structurée |
 | `ref-checked` / `ref-unsafe` | Sigles de niveau CBGR |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Constructions de preuve |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Modèles de littéraux étiquetés |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Modèles de littéraux étiquetés |
 | `fstring` / `fstring-multi` / `raw-string` | Formes de littéraux de chaîne |
 
 ## Débogage {#debugging}

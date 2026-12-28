@@ -4,7 +4,7 @@ title: 外部證明器驗證
 description: "匯出核心規則結構描述的適用範圍、假設與後端涵蓋範圍。"
 locale: "zh-tw"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/zh-tw/docs/architecture/external-prover-verification"
 ---
 
@@ -80,7 +80,7 @@ verum audit --kernel-soundness --format json
 verum audit --trust-extension-report --format json
 ```
 
-`--external-prover-replay` 會在 `target/audit-reports/kernel-soundness/` 下重新產生 Lean（`KernelSoundness.lean`）、Coq（`kernel_soundness.v`）與 Isabelle（`KernelSoundness.thy`）檔案，接著分別透過 `lake build` 呼叫 Lean、透過 `coqc` 呼叫 Coq，以及透過 `isabelle build` 呼叫 Isabelle。`--backend` 接受 `lean`、`coq`、`isabelle` 或 `all`，預設會執行全部三個可重播的後端。搭配 `--format json` 時，驅動程式還會寫出 `target/audit-reports/kernel-soundness/external-prover-replay.json`。請安裝 `verification/external/lean/lean-toolchain` 中指定的 Lean 版本。位於 `verification/external/agda/KernelSoundness.agda` 的 Agda 清單不屬於此 CLI 重播流程的範圍。
+`--external-prover-replay` 會在 `target/audit-reports/kernel-soundness/` 下重新產生 Lean（`KernelSoundness.lean`）、Coq（`kernel_soundness.v`）與 Isabelle（`KernelSoundness.thy`）檔案，接著分別透過 `lake build` 呼叫 Lean、透過 `coqc` 呼叫 Coq，以及透過 `isabelle build` 呼叫 Isabelle。`--backend` 接受 `lean`、`coq`、`isabelle` 或 `all`，預設會執行全部三個可重播的後端。搭配 `--format json` 時，驅動程式還會寫出 `target/audit-reports/external-prover-replay.json`。請安裝 `verification/external/lean/lean-toolchain` 中指定的 Lean 版本。位於 `verification/external/agda/KernelSoundness.agda` 的 Agda 清單不屬於此 CLI 重播流程的範圍。
 
 ```bash
 verum audit --external-prover-replay --backend lean

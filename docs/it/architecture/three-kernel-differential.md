@@ -4,7 +4,7 @@ title: "Verifica differenziale a tre kernel"
 description: "Gate di concordanza a N vie sulla batteria canonica da 24 certificati: Slot A (proof_checker bidirezionale + WHNF), Slot B (proof_checker_nbe Normalisation by Evaluation), Slot C (verificatore guidato da manifest kernel_v0). Due algoritmi di controllo dei termini e un wrapper di policy sul verificatore diretto vengono confrontati certificato per certificato; qualsiasi disaccordo fa fallire l'audit."
 locale: "it"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/it/docs/architecture/three-kernel-differential"
 ---
 
@@ -133,7 +133,7 @@ Due casi rappresentativi individuati dal gate:
    `App(Universe(MAX-1), x) ≡ Universe(MAX-1)` perché il caso di fallback
    di `apply_value` scartava silenziosamente l'applicazione. Lo Slot A
    rifiutava tramite `NotAFunction`; il collasso silenzioso dello Slot B produceva
-   una falsa accettazione. Risolto introducendo `Neutral::NStuck(Box<Value>)`:
+   una falsa accettazione. Risolto introducendo `Neutral::NStuck(Arc<Value>)`:
    le teste non-funzione vengono incapsulate come `NApp(NStuck(f), x)` affinché `def_eq` veda
    l'applicazione strutturalmente e non equipari mai `App(stuck, x)`
    al semplice `stuck`. Lo stesso meccanismo ora incapsula `Fst`/`Snd` e

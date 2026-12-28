@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Ein browserbasierter grafischer Arbeitsbereich für lokales und Remote-Node-Editing von Verum, interaktives VBC-Debugging, Proof Infoview, CBGR-Heraufstufung, Checkpoints und geprüfte Agenten-Zusammenarbeit."
 locale: "de"
 canonicalId: "tooling/studio"
-canonicalSha256: "abc758755e9ebd65"
+canonicalSha256: "87516fbf362d7ece"
 slug: "/de/docs/tooling/studio"
 ---
 
@@ -955,7 +955,8 @@ Im Editor speist der Language Server die **semantische Token-Hervorhebung**
 unterscheidet), **LSP-Code-Faltung**, **Signaturhilfe** mit Live-Verfolgung
 von `activeParameter`, **Inlay-Hinweise** (inferierte Typen und Parameternamen),
 **Aufrufhierarchie** (**Alt + Umschalt + H**), **Typhierarchie**, **Gehe zu
-Typdefinition**, **Gehe zu Implementierung** (**Alt + F12**), **Dokument- und
+Typdefinition**, **Gehe zu Implementierung** (**Alt + Umschalt + F12**; **Alt + F12**
+öffnet **Definition vorschauen (Peek)**), **Dokument- und
 Arbeitsbereichssymbole** (**Command/Strg + Umschalt + O** / **Alt + Umschalt + O**)
 sowie **Alle Referenzen finden** (**Umschalt + F12**).
 Wählen Sie den Analyse-Indikator

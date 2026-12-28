@@ -4,7 +4,7 @@ title: Rozszerzenie VS Code
 description: "Verum dla VS Code — podświetlanie składni, LSP, podpowiedzi w treści, debugger, panel profilowania."
 locale: "pl"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/pl/docs/tooling/vscode-extension"
 ---
 
@@ -280,7 +280,7 @@ Najpopularniejsze prefiksy:
 | `async-fn` / `spawn` / `nursery` / `select` | Współbieżność asynchroniczna / strukturalna |
 | `ref-checked` / `ref-unsafe` | Symbole poziomów CBGR |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Konstrukcje dowodowe |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Szablony literałów z tagami |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Szablony literałów z tagami |
 | `fstring` / `fstring-multi` / `raw-string` | Kształty literałów napisowych |
 
 ## Debugowanie {#debugging}

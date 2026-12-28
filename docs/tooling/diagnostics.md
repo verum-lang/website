@@ -264,27 +264,26 @@ verum diagnose clean --yes    # unattended
 
 ## Debug-info profile
 
-The primary `[profile.release]` stays stripped for binary size and
-runtime stability (keeping DWARF in release re-introduces an LLVM
-pass-registration race on macOS — see the note below). A dedicated
-profile keeps line tables so crash-report backtraces resolve to
-`file:line`:
+The workspace `[profile.release]` in `Cargo.toml` enables line-table
+debuginfo (`debug = "line-tables-only"`, `strip = "none"`,
+`split-debuginfo = "packed"`) so release binaries produce named crash
+backtraces with `file:line` resolution while keeping DWARF data in an
+external `.dSYM` (macOS) or `.dwp` (Linux) bundle alongside the binary.
+Distribution builds that prioritise binary size strip symbols at package
+time.
+
+A matching explicit `[profile.release-debug-tables]` profile is also
+defined in `Cargo.toml` with the same line-table settings:
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-This produces `target/release-debug-tables/verum` plus an external
-`.dSYM` (macOS) or `.dwp` (Linux) bundle next to the binary. The main
-binary size is unchanged; the extra data lives in the bundle, which
-the `backtrace` crate consults automatically when resolving frames.
-
-Ship the debug-tables build to users who are triaging a reported
-bug; keep the primary `release` build on production paths. Do **not**
-fold `debug = "line-tables-only"` into `[profile.release]` — the
-extra DWARF-emitter passes expand the lazy-init surface that races
-rayon worker wake paths, re-introducing a ~70 % SIGSEGV rate in the
-`phase_generate_native` codegen step.
+Both produce an external `.dSYM` (macOS) or `.dwp` (Linux) bundle next to
+the binary, which the `backtrace` crate consults automatically when
+resolving frames. Keep `debug = "line-tables-only"` rather than full DWARF
+in release profiles so the DWARF-emitter surface stays minimal on
+multi-threaded codegen paths.
 
 ## Chaining your own panic hook
 

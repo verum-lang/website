@@ -4,7 +4,7 @@ title: "SMT 統合"
 description: "verum_smt がどのように証明義務を SMT-LIB へ変換し、ソルバアダプタ間で理論をルーティングし、ポートフォリオを実行し、結果をキャッシュし、ソルバからカーネルへの信頼境界を強制するかを解説します。"
 locale: "ja"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/ja/docs/architecture/smt-integration"
 ---
 
@@ -61,7 +61,7 @@ flowchart TD
     PF --> CACHE
 ```
 
-`CACHE` より上流のすべてのボックスは `verum_smt` 内にあります。コンパイラの他部分との境界は `SmtBackend` アダプタトレイト（`solver_adapters.rs` + `solver_capability.rs`）です。具象アダプタはフィーチャフラグの背後に配置されているため、検証器に一切手を加えることなく、同じコンパイルパイプラインを別のソルバセットとリンクすることができます。
+`CACHE` より上流のすべてのボックスは `verum_smt` 内にあります。コンパイラの他部分との境界は `SmtBackend` アダプタトレイト（`backend_trait.rs` + `solver.rs`）であり、`PortfolioSolver` は `solver_adapters.rs` に、ケイパビリティメタデータは `solver_capability.rs` にあります。具象アダプタはフィーチャフラグの背後に配置されているため、検証器に一切手を加えることなく、同じコンパイルパイプラインを別のソルバセットとリンクすることができます。
 
 ## 変換 {#translation}
 
@@ -126,7 +126,7 @@ SMT:   (forall ((i Int))
 
 ## キャッシュ {#caching}
 
-すべての証明義務は SMT-LIB 正規化済みフィンガープリント（SHA-256）を持ちます。証明結果はプロジェクトごとに `target/smt-cache/` 配下へキャッシュされます。無効化ルールは次のとおりです。
+すべての証明義務は SMT-LIB 正規化済みフィンガープリント（SHA-256）を持ちます。証明結果はプロジェクトごとに `.verum/verify-cache` 配下へキャッシュされます。無効化ルールは次のとおりです。
 
 - **キャッシュヒット**: 保存された結果を現在の証明義務のフィンガープリントに対して再検証します。一致すればその証明義務は短絡評価され、結果が再利用されます。
 - **アダプタのアップグレード**: フィンガープリントにはアダプタバージョンが含まれるため、アダプタのアップグレードは該当するエントリのみを部分的に無効化し、バージョンが上がっていないアダプタの証明義務は保持されます。
@@ -191,7 +191,7 @@ verum smt-stats --reset      # 表示後にクリア
 | 文字列および非線形算術 (`NIA`) | 探索コストが大幅に高い。専用のアダプタまたはポートフォリオ競走にルーティングされます。 |
 | Cubical / パス書き換え | 決定可能な部分証明義務を SMT に渡す前に `cubical_tactic.rs` によって分解されます。 |
 
-プロジェクトにおける実際の証明義務の内訳とソルバの所要時間は、`verum build --smt-stats`、`verum smt-stats`、および `VERUM_SMT_TELEMETRY=1` を用いて計測し、変更されていない証明義務の判定結果を `target/smt-cache/` 経由でビルド間再利用してください。
+プロジェクトにおける実際の証明義務の内訳とソルバの所要時間は、`verum build --smt-stats`、`verum smt-stats`、または `verum.toml` の `[verify].enable_telemetry` / `[verify].persist_stats` を用いて計測し、変更されていない証明義務の判定結果を `.verum/verify-cache` 経由でビルド間再利用してください。
 
 ## 設定ノブ {#configuration-knobs}
 
@@ -259,7 +259,7 @@ verum smt-stats --reset      # 表示後にクリア
 | フィールド | デフォルト | 効果 |
 |------------|-----------:|------|
 | `cache_size`     | `10 000` | 包摂結果キャッシュの LRU 上限。 |
-| `timeout_ms` | `100` | クエリごとの予算。`[verify].solver_timeout_ms` または `RefinementConfig.timeout_ms` が変更されるたびに即座に反映されるよう動的に更新されます。 |
+| `smt_timeout_ms` | `100` | クエリごとの予算。`[verify].solver_timeout_ms` または `RefinementConfig.timeout_ms` が変更されるたびに即座に反映されるよう動的に更新されます。 |
 
 ### `BisimulationConfig` — 余帰納的相互模倣 {#bisimulationconfig-coinductive-bisimulation}
 

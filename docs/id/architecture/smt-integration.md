@@ -4,7 +4,7 @@ title: Integrasi SMT
 description: "Bagaimana verum_smt menerjemahkan kewajiban ke SMT-LIB, merutekan teori ke berbagai adaptor pemecah (solver), menjalankan portofolio, menyinggahkan hasil, dan menegakkan batas kepercayaan pemecah-ke-kernel."
 locale: "id"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/id/docs/architecture/smt-integration"
 ---
 
@@ -73,8 +73,9 @@ flowchart TD
 
 Setiap kotak di hulu `CACHE` berada di dalam `verum_smt`. Batas
 dengan bagian kompiler lainnya adalah trait adaptor `SmtBackend`
-(`solver_adapters.rs` + `solver_capability.rs`); adaptor konkret
-berada di balik *feature flag* sehingga pipeline kompilasi yang sama
+(`backend_trait.rs` + `solver.rs`), dengan `PortfolioSolver` di
+`solver_adapters.rs` dan metadata kapabilitas di `solver_capability.rs`;
+adaptor konkret berada di balik *feature flag* sehingga pipeline kompilasi yang sama
 dapat ditautkan dengan himpunan pemecah yang berbeda tanpa
 menyentuh pemverifikasi.
 
@@ -165,7 +166,7 @@ verifikasi — kewajiban tidak melaju.
 
 Setiap kewajiban memiliki sidik jari yang dikanonikalisasi menurut SMT-LIB
 (SHA-256). Hasil pembuktian disinggahkan per proyek di bawah
-`target/smt-cache/`. Aturan invalidasi:
+`.verum/verify-cache`. Aturan invalidasi:
 
 - **Cache hit**: validasi ulang hasil tersimpan terhadap sidik jari
   kewajiban saat ini; jika cocok, kewajiban dipintas
@@ -263,8 +264,9 @@ serta anggaran batas waktu dan portofolio yang dikonfigurasi:
 | Penulisan ulang kubikal / jalur | Diuraikan oleh `cubical_tactic.rs` sebelum menyerahkan sub-kewajiban yang dapat diputuskan ke SMT. |
 
 Ukur campuran kewajiban dan pewaktuan pemecah aktual pada proyek Anda dengan
-`verum build --smt-stats`, `verum smt-stats`, dan `VERUM_SMT_TELEMETRY=1`,
-lalu gunakan kembali putusan kewajiban yang tidak berubah antar bangunan melalui `target/smt-cache/`.
+`verum build --smt-stats`, `verum smt-stats`, atau `[verify].enable_telemetry` /
+`[verify].persist_stats` di `verum.toml`, lalu gunakan kembali putusan
+kewajiban yang tidak berubah antar bangunan melalui `.verum/verify-cache`.
 
 ## Tombol konfigurasi {#configuration-knobs}
 
@@ -344,7 +346,7 @@ Digunakan secara internal oleh `SubsumptionChecker`.
 | Bidang           | Bawaan   | Efek |
 |------------------|---------:|------|
 | `cache_size`     | `10 000` | Batas LRU pada singgahan hasil subsumsi. |
-| `timeout_ms`     |    `100` | Anggaran per kueri; diperbarui secara dinamis setiap kali `[verify].solver_timeout_ms` atau `RefinementConfig.timeout_ms` berubah. |
+| `smt_timeout_ms` |    `100` | Anggaran per kueri; diperbarui secara dinamis setiap kali `[verify].solver_timeout_ms` atau `RefinementConfig.timeout_ms` berubah. |
 
 ### `BisimulationConfig` — bisimulasi koinduktif {#bisimulationconfig-coinductive-bisimulation}
 

@@ -4,7 +4,7 @@ title: 崩溃诊断
 description: Verum 工具链如何捕获 panic 与致命信号，以及如何检查它生成的结构化崩溃报告。
 locale: "zh"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/zh/docs/tooling/diagnostics"
 ---
 
@@ -226,15 +226,15 @@ verum diagnose clean --yes    # 无人值守模式
 
 ## 调试信息配置 {#debug-info-profile}
 
-主 `[profile.release]` 为兼顾二进制体积与运行时稳定性而保持剥离调试信息（在 release 中保留 DWARF 会在 macOS 上重新引入 LLVM pass 注册竞态 —— 详见下方说明）。一个专用的配置 profile 会保留行表，从而使崩溃报告的回溯能解析到 `file:line`：
+`Cargo.toml` 中的工作区 `[profile.release]` 启用了行表调试信息（`debug = "line-tables-only"`、`strip = "none"`、`split-debuginfo = "packed"`），以便 release 二进制文件能够生成可解析到 `file:line` 的具名崩溃回溯，同时将 DWARF 数据保留在二进制文件旁的外部 `.dSYM`（macOS）或 `.dwp`（Linux）调试包中。优先考虑二进制体积的发行构建会在打包阶段剥离符号。
+
+`Cargo.toml` 中还定义了一个与之匹配的显式 `[profile.release-debug-tables]` profile，采用相同的行表设置：
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-这会生成 `target/release-debug-tables/verum` 以及位于二进制文件旁的外部 `.dSYM`（macOS）或 `.dwp`（Linux）调试包。主二进制文件体积保持不变；额外数据存放在调试包中，`backtrace` crate 在解析栈帧时会自动查阅该调试包。
-
-请将 `debug-tables` 构建分发给正在排查已报告缺陷的用户；在生产路径上保持使用主 `release` 构建。**切勿**将 `debug = "line-tables-only"` 并入 `[profile.release]` —— 额外的 DWARF 发射器 pass 会扩大与 rayon 工作线程唤醒路径产生竞态的惰性初始化表面，从而在 `phase_generate_native` 代码生成步骤中重新引入约 70% 的 SIGSEGV 发生率。
+两者都会在二进制文件旁生成外部 `.dSYM`（macOS）或 `.dwp`（Linux）调试包，`backtrace` crate 在解析栈帧时会自动查阅该调试包。在 release 配置中应保持 `debug = "line-tables-only"` 而非完整 DWARF，从而使多线程代码生成路径上的 DWARF 发射器接触面保持最小。
 
 ## 链接自定义 panic hook {#chaining-your-own-panic-hook}
 

@@ -4,7 +4,7 @@ title: 崩潰診斷
 description: Verum 工具鏈如何擷取 panic 與致命訊號，以及如何檢查產生的結構化崩潰報告。
 locale: "zh-tw"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/zh-tw/docs/tooling/diagnostics"
 ---
 
@@ -257,24 +257,24 @@ verum diagnose clean --yes    # 無須確認直接執行
 
 ## 除錯資訊設定檔 {#debug-info-profile}
 
-主要的 `[profile.release]` 會維持 stripped 狀態以確保二進位檔大小與
-執行期穩定性（在 release 中保留 DWARF 會重新引入 macOS 上的 LLVM
-pass 註冊競爭問題 — 請見下方說明）。另有一個專屬設定檔會保留
-行號表，讓崩潰報告的回溯能解析至 `file:line`：
+`Cargo.toml` 中的工作區 `[profile.release]` 啟用了行號表除錯資訊
+（`debug = "line-tables-only"`、`strip = "none"`、
+`split-debuginfo = "packed"`），使 release 二進位檔能產生具名且可解析
+至 `file:line` 的崩潰回溯，同時將 DWARF 資料保存在二進位檔旁的外部
+`.dSYM`（macOS）或 `.dwp`（Linux）套件中。優先考量二進位檔大小的發行
+建置會在打包時移除（strip）符號。
+
+`Cargo.toml` 中亦定義了具備相同行號表設定的對應顯式設定檔
+`[profile.release-debug-tables]`：
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-這會產生 `target/release-debug-tables/verum`，以及位在二進位檔旁的
-外部 `.dSYM`（macOS）或 `.dwp`（Linux）套件。主二進位檔大小不變；
-額外資料存於套件中，`backtrace` crate 在解析堆疊框架時會自動查詢該套件。
-
-協助分類回報臭蟲的使用者可採用 debug-tables 建置版本；正式環境路徑則
-繼續使用主要的 `release` 建置版本。**切勿**將 `debug = "line-tables-only"`
-併入 `[profile.release]` — 額外的 DWARF 發射器 pass 會擴大延遲初始化
-接觸面，進而與 rayon 背景工作執行緒喚醒路徑產生競爭，使 `phase_generate_native`
-程式碼產生步驟重新出現約 70 % 的 SIGSEGV 發生率。
+兩者皆會在二進位檔旁產生外部 `.dSYM`（macOS）或 `.dwp`（Linux）套件，
+`backtrace` crate 在解析堆疊框架時會自動查詢該套件。請在 release 設定檔中
+維持使用 `debug = "line-tables-only"` 而非完整 DWARF，以確保多執行緒
+程式碼產生路徑上的 DWARF 發射器接觸面維持最小。
 
 ## 串接自訂的 panic 攔截函式 {#chaining-your-own-panic-hook}
 

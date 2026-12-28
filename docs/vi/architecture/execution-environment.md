@@ -4,7 +4,7 @@ title: "Môi trường thực thi (θ+)"
 description: "Cách bộ nhớ, quyền năng, khôi phục lỗi và đồng thời hợp nhất trong một cấu trúc runtime duy nhất — nội bộ runtime của Verum, được tài liệu hóa đối chiếu với phần cài đặt."
 locale: "vi"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/vi/docs/architecture/execution-environment"
 ---
 
@@ -158,7 +158,7 @@ Mỗi môi trường sở hữu tám khe `EnvInlineCircuitBreaker` gọn nhẹ v
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // used for per-error-type lookup
     max_attempts:       UInt16,
     current_attempt:    UInt16,

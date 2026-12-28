@@ -4,7 +4,7 @@ title: Weryfikacja różnicowa trzech jąder
 description: "Bramka N-kierunkowej zgodności nad kanonicznym zestawem 24 certyfikatów: Slot A (dwukierunkowy proof_checker + WHNF), Slot B (proof_checker_nbe — normalizacja przez ewaluację), Slot C (weryfikator sterowany manifestem kernel_v0). Dwa algorytmy sprawdzania termów oraz nakładka polityki bezpośredniego weryfikatora są porównywane certyfikat po certyfikacie; rozbieżność powoduje niepowodzenie audytu."
 locale: "pl"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/pl/docs/architecture/three-kernel-differential"
 ---
 
@@ -131,7 +131,7 @@ Dwa reprezentatywne przypadki wykryte przez tę bramkę:
    `App(Universe(MAX-1), x) ≡ Universe(MAX-1)`, ponieważ gałąź awaryjna
    `apply_value` po cichu gubiła aplikację. Slot A odrzucał to
    przez `NotAFunction`; ciche zapadnięcie w Slocie B dawało
-   fałszywą akceptację. Naprawiono to przez wprowadzenie `Neutral::NStuck(Box<Value>)`:
+   fałszywą akceptację. Naprawiono to przez wprowadzenie `Neutral::NStuck(Arc<Value>)`:
    głowy niebędące funkcjami są opakowywane jako `NApp(NStuck(f), x)`, dzięki czemu `def_eq` widzi
    aplikację strukturalnie i nigdy nie utożsamia `App(stuck, x)`
    z samym `stuck`. Ta sama bramka opakowuje teraz `Fst`/`Snd` oraz

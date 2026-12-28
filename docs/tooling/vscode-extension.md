@@ -273,7 +273,7 @@ The most common prefixes:
 | `async-fn` / `spawn` / `nursery` / `select` | Async / structured concurrency |
 | `ref-checked` / `ref-unsafe` | CBGR tier sigils |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Proof constructs |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Tagged literal scaffolds |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Tagged literal scaffolds |
 | `fstring` / `fstring-multi` / `raw-string` | String literal shapes |
 
 ## Debugging

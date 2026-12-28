@@ -4,7 +4,7 @@ title: 빌드 시스템
 description: "Verum 문서: 빌드 시스템."
 locale: "ko"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/ko/docs/tooling/build-system"
 ---
 
@@ -32,7 +32,7 @@ fn main() {
 세 가지 내장 프로파일:
 
 - **`dev`** (기본값) — 빠른 컴파일, 디버그 정보, CBGR(권한 기반 세대 참조) 활성화, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO, 공격적인 CBGR 승격(`cbgr_checks = "optimized"`).
+- **`release`** — LLVM `-O3`, 선택적 LTO(`--lto` / `[linker].lto`), 이스케이프 승격된 CBGR(`--cbgr` / `[cbgr]`).
 - **`bench`** — 프로파일링을 위해 디버그 심볼을 유지하는 릴리스 최적화.
 
 ### 프로파일 비교 {#profile-comparison}
@@ -40,7 +40,7 @@ fn main() {
 | 프로파일 | 호출 명령 | 최적화 | 디버그 정보 | CBGR 및 검증 기본값 |
 |---|---|---|---|---|
 | `dev` | `verum build` | 빠른 컴파일 (`opt_level = 0`) | 활성화 | 전체 CBGR 검사, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | 비활성화 | 이스케이프 승격된 CBGR (`optimized`) |
+| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | 비활성화 | 이스케이프 승격된 CBGR |
 | `bench` | `verum bench` | `-O3` | 활성화 (프로파일러용) | 심볼 테이블이 포함된 릴리스 최적화 |
 
 전체 매니페스트 스키마(`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`)는 **[`verum.toml` 레퍼런스](/ko/docs/reference/verum-toml)**를 참조하십시오.
@@ -50,30 +50,38 @@ fn main() {
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # fewer = better optimisation, slower compile
 debug         = false
 incremental   = false          # force clean build per change
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat (active LTO control)
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]`은 매니페스트 호환성을 위해 `lto`, `codegen_units`,
+`cbgr_checks`도 파싱하지만, 이 세 가지 프로파일 수준 키는 아직
+`NewCompilerOptions`에 연결되어 있지 않습니다 — LTO는 `--lto` 또는
+`[linker].lto` / `[profile.release.linker].lto`로, CBGR 모드는 `--cbgr` 또는
+`[cbgr]`로 구성하십시오.
+
 ## 증분 컴파일 {#incremental-compilation}
 
-소스 해시와 의존성 해시를 키로 사용하는 함수별 지문(fingerprint)을 유지합니다.
-`src/lib.vr`을 수정하면 실제로 변경된 함수와 그 전이적 하위 의존 대상만 무효화됩니다.
-캐시는 `target/.verum-cache/`에 저장됩니다.
+컴파일 캐시는 `target/` 및 `.verum/` 아래의 전용 디렉터리에 분산 저장됩니다:
 
-50 K-LOC 프로젝트에서 한 줄 수정 후 일반적인 재빌드 시간은 약 200 ms입니다.
+- `target/.verum-cache/core/` — 사전 컴파일된 표준 라이브러리 코어 아카이브 캐시.
+- `target/.verum-check-cache/v1.bin` — 소스 및 의존성 다이제스트를 키로 사용하는 증분 검사 캐시.
+- `target/aot-object-cache/` — 캐시된 AOT 오브젝트 파일.
+- `.verum/verify-cache` — 캐시된 SMT 검증 판정 결과.
+
+정확한 무효화 규칙은 **[아키텍처 → 증분 컴파일](/ko/docs/architecture/incremental-compilation)**을 참조하십시오.
 
 ## 병렬 처리 {#parallelism}
 
 - **추론**: `rayon`을 통한 모듈별 병렬 처리.
-- **MIR 최적화**: 함수별 병렬 처리.
-- **코드 생성**: 번역 단위별 병렬 처리(`codegen-units`로 구성 가능).
+- **VBC 및 LLVM 코드 생성**: 모듈 및 함수 전반에 걸친 병렬 로워링(lowering)과 LLVM 백엔드 패스.
 - **SMT 검증**: 증명 의무별 병렬 처리, 공유 캐시 사용.
 
 `verum build -j 16`은 병렬 수준을 명시적으로 지정합니다.
@@ -261,17 +269,21 @@ verum build --lenient          # degraded sites warn instead of failing
 ```
 target/
 ├── debug/
-│   ├── myprog            # executable (or myprog.cog for a library)
-│   ├── myprog.vbc        # bytecode
-│   └── deps/             # dependency artefacts
+│   ├── myprog                     # executable
+│   └── deps/                      # dependency artefacts
 ├── release/
-│   └── myprog            # LTO'd, stripped
-├── bench/drivers/        # `verum bench --aot` synthesised drivers
-├── test/                 # per-test binaries + coverage profraw
-│   ├── pbt-regressions.json  # PBT regression database
-│   └── coverage/
-└── .verum-cache/         # incremental fingerprints
+│   └── myprog                     # optimised native binary
+├── bench/drivers/                 # `verum bench --aot` synthesised drivers
+├── test/
+│   └── pbt-regressions.json       # PBT regression database
+├── aot-object-cache/              # AOT object-file cache
+├── .verum-cache/core/             # precompiled stdlib core cache
+└── .verum-check-cache/v1.bin      # incremental check cache
 ```
+
+`verum test --coverage`는 `target/test/coverage/` 아래에 LLVM `.profraw` /
+`.profdata` 파일을 방출하는 대신 `__verum_coverage_counters`를 통해 메모리에서
+분기(branch) 및 라인(line) 카운터를 수집합니다.
 
 ## `cargo` 스타일 워크스페이스 {#cargo-like-workspace}
 
@@ -279,13 +291,12 @@ target/
 # verum.toml at workspace root
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-워크스페이스 멤버들은 하나의 락파일을 공유하며, 공통 의존성은 버전을 공유합니다.
+`WorkspaceConfig`(`verum workspace`)는 현재 `members`와 `exclude`를 읽습니다.
+`default-members` 및 `[workspace.dependencies]` 같은 키는 아직 `Config::load`에
+연결되어 있지 않습니다. 워크스페이스 멤버들은 하나의 락파일을 공유합니다.
 
 ## 참고 {#see-also}
 

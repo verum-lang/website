@@ -4,7 +4,7 @@ title: "Mesin lint"
 description: "Bagaimana verum lint menggabungkan mesin pemindaian teks yang toleran terhadap penguraian dan mesin pass AST verum_fast_parser dengan aturan kustom deklaratif serta singgahan digest per berkas."
 locale: "id"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/id/docs/architecture/lint-engine"
 ---
 
@@ -221,8 +221,7 @@ Aturan pengguna berpartisipasi dalam setiap fitur hilir secara gratis:
 Karena diagnostik lint bersifat deterministik untuk suatu
 `(source, LintConfig, verum_cli version)`, linter menyimpan secara persisten
 hasil per berkas di `target/lint-cache/<config-hash>/<source-hash>.json`
-bersamaan dengan `index.json` tingkat atas (diimplementasikan di
-`commands::lint_cache`). Setiap perubahan pada pengaturan `[lint]`, prasetel,
+(diimplementasikan di `commands::lint_cache`). Setiap perubahan pada pengaturan `[lint]`, prasetel,
 aturan kustom, atau versi `verum_cli` menghasilkan direktori `<config-hash>`
 baru; kunci per berkas melipat jalur berkas maupun byte sumber sehingga aturan
 yang peka jalur mengalami invalidasi secara akurat.

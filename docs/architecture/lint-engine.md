@@ -216,8 +216,8 @@ User rules participate in every downstream feature for free:
 
 Because lint diagnostics are deterministic for a given `(source, LintConfig,
 verum_cli version)`, the linter persists per-file results in
-`target/lint-cache/<config-hash>/<source-hash>.json` alongside a top-level
-`index.json` (implemented in `commands::lint_cache`). Any change to
+`target/lint-cache/<config-hash>/<source-hash>.json` (implemented in
+`commands::lint_cache`). Any change to
 `[lint]` settings, presets, custom rules, or the `verum_cli` version
 produces a fresh `<config-hash>` directory; per-file keys fold both the
 file path and source bytes so path-sensitive rules invalidate accurately.

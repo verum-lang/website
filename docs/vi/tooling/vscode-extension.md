@@ -4,7 +4,7 @@ title: Tiện ích mở rộng VS Code
 description: "Verum cho VS Code — tô sáng cú pháp, LSP, gợi ý nội dòng, trình gỡ lỗi, bảng điều khiển hồ sơ hiệu năng."
 locale: "vi"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/vi/docs/tooling/vscode-extension"
 ---
 
@@ -277,7 +277,7 @@ Các tiền tố phổ biến nhất:
 | `async-fn` / `spawn` / `nursery` / `select` | Bất đồng bộ / đồng thời có cấu trúc |
 | `ref-checked` / `ref-unsafe` | Ký hiệu tầng CBGR |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Cấu trúc chứng minh |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Khung mã hằng gắn thẻ |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Khung mã hằng gắn thẻ |
 | `fstring` / `fstring-multi` / `raw-string` | Các dạng hằng chuỗi |
 
 ## Gỡ lỗi {#debugging}

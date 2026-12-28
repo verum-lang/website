@@ -4,7 +4,7 @@ title: "Entorno de ejecución (θ+)"
 description: "Cómo se unifican la memoria, las capacidades, la recuperación ante errores y la concurrencia en una sola estructura en tiempo de ejecución — los detalles internos del entorno de ejecución de Verum, documentados frente a la implementación."
 locale: "es"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/es/docs/architecture/execution-environment"
 ---
 
@@ -195,7 +195,7 @@ servicios se registran mediante `register_circuit_breaker` y se consultan con
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // usado para búsqueda por tipo de error
     max_attempts:       UInt16,
     current_attempt:    UInt16,

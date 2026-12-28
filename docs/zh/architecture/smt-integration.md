@@ -4,7 +4,7 @@ title: "SMT 集成"
 description: "verum_smt 如何将验证义务翻译为 SMT-LIB、跨求解器适配器路由理论、运行组合求解、缓存结果，并强制执行从求解器到内核的信任边界。"
 locale: "zh"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/zh/docs/architecture/smt-integration"
 ---
 
@@ -61,7 +61,7 @@ flowchart TD
     PF --> CACHE
 ```
 
-位于 `CACHE` 上游的每一个方框均处于 `verum_smt` 中。与编译器其余部分的边界是 `SmtBackend` 适配器 trait（`solver_adapters.rs` + `solver_capability.rs`）；具体适配器通过特性标志（feature flags）控制，因此同一套编译流水线无需修改验证器即可链接到不同的求解器集合。
+位于 `CACHE` 上游的每一个方框均处于 `verum_smt` 中。与编译器其余部分的边界是 `SmtBackend` 适配器 trait（`backend_trait.rs` + `solver.rs`），其中 `PortfolioSolver` 位于 `solver_adapters.rs`，能力元数据位于 `solver_capability.rs`；具体适配器通过特性标志（feature flags）控制，因此同一套编译流水线无需修改验证器即可链接到不同的求解器集合。
 
 ## 翻译 {#translation}
 
@@ -126,7 +126,7 @@ SMT:   (forall ((i Int))
 
 ## 缓存 {#caching}
 
-每个验证义务都拥有一个经 SMT-LIB 规范化后的指纹（SHA-256）。证明结果按项目缓存在 `target/smt-cache/` 下。失效规则如下：
+每个验证义务都拥有一个经 SMT-LIB 规范化后的指纹（SHA-256）。证明结果按项目缓存在 `.verum/verify-cache` 下。失效规则如下：
 
 - **缓存命中**：将已保存的结果与当前义务的指纹重新校验；若匹配，则短路跳过求解并复用该结果。
 - **适配器升级**：指纹中包含适配器版本号，因此升级某个适配器仅会使依赖该适配器的部分缓存条目失效，而保留适配器版本未发生变化的其余义务缓存。
@@ -191,7 +191,7 @@ verum smt-stats --reset      # 打印后清空统计信息
 | 字符串与非线性算术（`NIA`） | 搜索代价显著更高；会被路由至专用适配器或组合竞速求解。 |
 | 立方类型 / 路径重写 | 在将可判定子义务交给 SMT 之前，先由 `cubical_tactic.rs` 进行分解。 |
 
-你可以使用 `verum build --smt-stats`、`verum smt-stats` 和 `VERUM_SMT_TELEMETRY=1` 测量项目中的实际验证义务构成与求解器耗时，并通过 `target/smt-cache/` 在多次构建之间复用未变更义务的判定结果。
+你可以使用 `verum build --smt-stats`、`verum smt-stats`，或 `verum.toml` 中的 `[verify].enable_telemetry` / `[verify].persist_stats` 测量项目中的实际验证义务构成与求解器耗时，并通过 `.verum/verify-cache` 在多次构建之间复用未变更义务的判定结果。
 
 ## 配置旋钮 {#configuration-knobs}
 
@@ -259,7 +259,7 @@ verum smt-stats --reset      # 打印后清空统计信息
 | 字段             | 默认值   | 作用 |
 |------------------|---------:|--------|
 | `cache_size`     | `10 000` | 子类型包含关系结果缓存的 LRU 上限。 |
-| `timeout_ms`     |    `100` | 单次查询预算；每当修改 `[verify].solver_timeout_ms` 或 `RefinementConfig.timeout_ms` 时都会动态更新并立即生效。 |
+| `smt_timeout_ms` |    `100` | 单次查询预算；每当修改 `[verify].solver_timeout_ms` 或 `RefinementConfig.timeout_ms` 时都会动态更新并立即生效。 |
 
 ### `BisimulationConfig` —— 余归纳双模拟 {#bisimulationconfig-coinductive-bisimulation}
 

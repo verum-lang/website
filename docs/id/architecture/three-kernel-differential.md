@@ -4,7 +4,7 @@ title: Diferensial Tiga Kernel
 description: "Gerbang kesepakatan N-arah atas rangkaian kanonik 24-sertifikat: Slot A (proof_checker dua arah + WHNF), Slot B (Normalisation by Evaluation proof_checker_nbe), Slot C (pemverifikasi berbasis manifes kernel_v0). Dua algoritma pemeriksa term dan pembungkus kebijakan pemeriksa langsung dibandingkan sertifikat demi sertifikat; ketidaksepakatan menggagalkan audit."
 locale: "id"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/id/docs/architecture/three-kernel-differential"
 ---
 
@@ -133,7 +133,7 @@ Dua kasus representatif yang ditangkap gerbang ini:
    `App(Universe(MAX-1), x) ≡ Universe(MAX-1)` karena
    cadangan `apply_value` diam-diam membuang aplikasi tersebut. Slot A
    menolak melalui `NotAFunction`; keruntuhan senyap Slot B memberikan
-   penerimaan palsu. Diperbaiki dengan memperkenalkan `Neutral::NStuck(Box<Value>)`:
+   penerimaan palsu. Diperbaiki dengan memperkenalkan `Neutral::NStuck(Arc<Value>)`:
    kepala non-fungsi dibungkus sebagai `NApp(NStuck(f), x)` sehingga `def_eq` melihat
    aplikasi tersebut secara struktural dan tidak pernah menyamakan `App(stuck, x)`
    dengan `stuck` polos. Gerbang yang sama kini membungkus `Fst`/`Snd` dan

@@ -4,7 +4,7 @@ title: Sistema di build
 description: "Documentazione di Verum: Sistema di build."
 locale: "it"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/it/docs/tooling/build-system"
 ---
 
@@ -35,7 +35,7 @@ fn main() {
 Tre profili predefiniti:
 
 - **`dev`** (predefinito) — compilazione rapida, informazioni di debug, CBGR attivo, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO, promozione CBGR aggressiva (`cbgr_checks = "optimized"`).
+- **`release`** — LLVM `-O3`, LTO opzionale (`--lto` / `[linker].lto`), CBGR promosso tramite escape (`--cbgr` / `[cbgr]`).
 - **`bench`** — ottimizzazioni di release con i simboli di debug mantenuti per il profiling.
 
 ### Confronto tra profili {#profile-comparison}
@@ -43,7 +43,7 @@ Tre profili predefiniti:
 | Profilo | Invocazione | Ottimizzazioni | Info di debug | Impostazioni predefinite CBGR e verifica |
 |---|---|---|---|---|
 | `dev` | `verum build` | Compilazione rapida (`opt_level = 0`) | Abilitate | Controlli CBGR completi, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | Disabilitate | CBGR promosso tramite escape (`optimized`) |
+| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Disabilitate | CBGR promosso tramite escape |
 | `bench` | `verum bench` | `-O3` | Abilitate (per i profiler) | Ottimizzazioni di release con tabelle dei simboli |
 
 Per lo schema completo del manifest (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), consulta il **[riferimento a `verum.toml`](/it/docs/reference/verum-toml)**.
@@ -53,33 +53,42 @@ Personalizzazione in `verum.toml` (campi di `[profile.<name>]` da `Profile`):
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # fewer = better optimisation, slower compile
 debug         = false
 incremental   = false          # force clean build per change
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat (controllo LTO attivo)
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]` analizza inoltre `lto`, `codegen_units` e `cbgr_checks` per
+compatibilità con il manifest, sebbene queste tre chiavi a livello di profilo non
+siano ancora collegate a `NewCompilerOptions` — configura LTO con `--lto` oppure
+`[linker].lto` / `[profile.release.linker].lto`, e la modalità CBGR con `--cbgr`
+oppure `[cbgr]`.
+
 ## Compilazione incrementale {#incremental-compilation}
 
-Impronte per singola funzione indicizzate sugli hash del sorgente e delle
-dipendenze. Una modifica a `src/lib.vr` invalida soltanto le funzioni
-effettivamente cambiate e i relativi dipendenti transitivi. Memorizzato in
-`target/.verum-cache/`.
+Le cache di compilazione risiedono in directory dedicate sotto `target/` e
+`.verum/`:
 
-Ricostruzione tipica dopo la modifica di una sola riga: ~200 ms per un
-progetto da 50 K-LOC.
+- `target/.verum-cache/core/` — cache dell'archivio stdlib core precompilato.
+- `target/.verum-check-cache/v1.bin` — cache incrementale dei controlli indicizzata
+  sui digest del sorgente e delle dipendenze.
+- `target/aot-object-cache/` — file oggetto AOT memorizzati nella cache.
+- `.verum/verify-cache` — verdetti di verifica SMT memorizzati nella cache.
+
+Consulta **[Architettura → compilazione incrementale](/it/docs/architecture/incremental-compilation)**
+per le regole esatte di invalidazione.
 
 ## Parallelismo {#parallelism}
 
 - **Inferenza**: parallela per modulo tramite `rayon`.
-- **Ottimizzazione MIR**: parallela per funzione.
-- **Generazione del codice**: parallela per unità di traduzione,
-  configurabile tramite `codegen-units`.
+- **Generazione del codice VBC e LLVM**: lowering parallelo e passaggi del
+  backend LLVM tra moduli e funzioni.
 - **Verifica SMT**: parallela per obbligo, cache condivisa.
 
 `verum build -j 16` imposta esplicitamente il livello di parallelismo.
@@ -280,17 +289,21 @@ deciso che il degrado è accettabile per questa volta.
 ```
 target/
 ├── debug/
-│   ├── myprog            # eseguibile (oppure myprog.cog per una libreria)
-│   ├── myprog.vbc        # bytecode
-│   └── deps/             # artefatti delle dipendenze
+│   ├── myprog                     # eseguibile
+│   └── deps/                      # artefatti delle dipendenze
 ├── release/
-│   └── myprog            # ottimizzato con LTO, senza simboli
-├── bench/drivers/        # driver sintetizzati da `verum bench --aot`
-├── test/                 # binari per singolo test + coverage profraw
-│   ├── pbt-regressions.json  # database delle regressioni PBT
-│   └── coverage/
-└── .verum-cache/         # impronte incrementali
+│   └── myprog                     # binario nativo ottimizzato
+├── bench/drivers/                 # driver sintetizzati da `verum bench --aot`
+├── test/
+│   └── pbt-regressions.json       # database delle regressioni PBT
+├── aot-object-cache/              # cache dei file oggetto AOT
+├── .verum-cache/core/             # cache della stdlib core precompilata
+└── .verum-check-cache/v1.bin      # cache incrementale dei controlli
 ```
+
+`verum test --coverage` raccoglie i contatori di rami e righe in memoria tramite
+`__verum_coverage_counters` invece di emettere file LLVM `.profraw` / `.profdata`
+sotto `target/test/coverage/`.
 
 ## Workspace in stile \`cargo\` {#cargo-like-workspace}
 
@@ -298,14 +311,12 @@ target/
 # verum.toml nella radice del workspace
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-I membri del workspace condividono un lockfile; le dipendenze comuni
-condividono le versioni.
+`WorkspaceConfig` (`verum workspace`) legge attualmente `members` ed `exclude`.
+Chiavi come `default-members` e `[workspace.dependencies]` non sono ancora collegate
+a `Config::load`. I membri del workspace condividono un lockfile.
 
 ## Vedi anche {#see-also}
 

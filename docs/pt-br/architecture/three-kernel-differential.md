@@ -4,7 +4,7 @@ title: Diferencial de Três Núcleos
 description: "Porta de concordância de N vias sobre a bateria canônica de 24 certificados: Slot A (proof_checker bidirecional + WHNF), Slot B (proof_checker_nbe Normalização por Avaliação), Slot C (verificador orientado por manifesto kernel_v0). Dois algoritmos de verificação de termos e um invólucro de política de verificador direto são comparados certificado por certificado; qualquer discordância reprova a auditoria."
 locale: "pt-br"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/pt-br/docs/architecture/three-kernel-differential"
 ---
 
@@ -133,7 +133,7 @@ Dois casos representativos capturados pela porta:
    `App(Universe(MAX-1), x) ≡ Universe(MAX-1)` porque o fallback de
    `apply_value` descartava silenciosamente a aplicação. O Slot A
    rejeitava via `NotAFunction`; o colapso silencioso do Slot B gerava uma
-   aceitação falsa. Corrigido com a introdução de `Neutral::NStuck(Box<Value>)`:
+   aceitação falsa. Corrigido com a introdução de `Neutral::NStuck(Arc<Value>)`:
    cabeças não funcionais envolvem como `NApp(NStuck(f), x)` para que `def_eq` enxergue
    a aplicação estruturalmente e nunca iguale `App(stuck, x)`
    com `stuck` nu. A mesma proteção agora envolve `Fst`/`Snd` e

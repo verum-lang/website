@@ -4,7 +4,7 @@ title: Pipeline de vérification
 description: "Le sous-système de vérification SMT — VCGen, routage, portefeuille, extraction de preuves et frontière de rejeu, mise en cache et API de vérification du noyau de confiance."
 locale: "fr"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/fr/docs/architecture/verification-pipeline"
 ---
 
@@ -104,25 +104,32 @@ les liaisons visibles dans la portée qui constituent son contexte, un prédicat
 objectif, l’intervalle source dont elle provient et un mode de vérification
 (`runtime` / `static` / `smt` / `portfolio` / `certified`).
 
-L’énumération `ObligationKind` couvre chaque motif pouvant déclencher une
-obligation :
+Deux énumérations `ObligationKind` modélisent les obligations transportées
+dans `verum_verification` :
 
-| Catégorie                  | Source |
-|----------------------------|--------|
-| `RefinementWellFormed`     | Un type de raffinement tel que `Int { self > 0 }`. |
-| `RefinementSubsumption`    | Une frontière de rétrécissement / sous-typage. |
-| `Precondition`             | Une clause `where requires`. |
-| `Postcondition`            | Une clause `where ensures`. |
-| `LoopInvariant`            | Une clause `invariant`. |
-| `LoopTermination`          | Une clause `decreases`. |
-| `ArrayBounds`              | Un accès `xs[i]` avec un indice non trivial. |
-| `ContextCapability`        | Une vérification de subsomption de capacité. |
-| `ReferencePromotion`       | Une requête de promotion de niveau (`&T → &checked T`). |
-| `PatternExhaustiveness`    | Une vérification d’exhaustivité de `match`. |
+- **`verum_verification::context::ObligationKind`** : `RefinementConstraint`,
+  `MemorySafety`, `DataRaceFreedom`, `Precondition`, `Postcondition`,
+  `LoopInvariant`, `Termination` et `Custom`.
+- **`verum_verification::proof_validator::ObligationKind`** (formes canoniques
+  de télémétrie et de diagnostic) : `Precondition`, `Postcondition`,
+  `InvariantEstablishment`, `InvariantPreservation`, `Termination`,
+  `Assertion`, `Refinement`, `MemorySafety` et `UserGoal`.
 
-Sources : `verum_compiler::phases::verification_phase::collect_obligations`
-ainsi que des points d’ancrage dans `verum_types::infer` qui émettent des
-obligations lors de l’analyse de flux.
+| Catégorie | Source |
+|---|---|
+| `RefinementConstraint` / `Refinement` | Un type de raffinement tel que `Int { self > 0 }` ou une frontière de rétrécissement. |
+| `Precondition` | Une clause `where requires`. |
+| `Postcondition` | Une clause `where ensures`. |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | Une clause `invariant` sur une boucle. |
+| `Termination` | Une mesure de terminaison `decreases`. |
+| `MemorySafety` | Une vérification CBGR / de sûreté des références. |
+| `DataRaceFreedom` | Une vérification de sûreté concurrente. |
+| `Assertion` / `UserGoal` / `Custom` | Des assertions explicites et des objectifs de preuve fournis par l’utilisateur. |
+
+Sources : `verum_verification::context`, `verum_verification::proof_validator`,
+ainsi que des points d’ancrage dans
+`verum_compiler::phases::verification_phase` et `verum_types::infer` qui
+émettent des obligations lors de l’analyse de flux.
 
 ## 5.2 — Encodage SMT {#5-2-smt-encoding}
 
@@ -181,7 +188,7 @@ Trois stratégies d’exécution :
 | **Portfolio** | Les deux solveurs plus recherche de preuve en parallèle ; la première réponse l’emporte | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate** | Portefeuille plus une technique orthogonale ; exiger la concordance ; erreur en cas de désaccord | `@verify(certified)` |
 
-Délai d’expiration : 5 s par défaut par obligation, configurable via
+Délai d’expiration : 10 s (`10_000` ms) par défaut par obligation, configurable via
 `verum.toml [verify] solver_timeout_ms`. En cas d’expiration, la stratégie de
 repli (`other-solver` par défaut) réessaie avec l’autre solveur.
 
@@ -222,7 +229,7 @@ l’exécution.
 **Clé** : SHA-256 du texte de requête SMT-LIB canonicalisé, complété par le
 n-uplet de version du solveur et le hachage de configuration.
 
-**Stockage** : `target/smt-cache/`, indexé par empreinte d’obligation, stockant
+**Stockage** : `.verum/verify-cache`, indexé par empreinte d’obligation, stockant
 le résultat de la vérification (`sat` / `unsat` / `unknown` / `timeout`) ainsi
 que les métadonnées associées.
 
@@ -230,7 +237,7 @@ que les métadonnées associées.
 - Modification du texte de l’obligation → nouveau hachage, défaut de cache.
 - Mise à jour du solveur ou changement de configuration → discordance du n-uplet
   de version ou du hachage de configuration, invalidation.
-- Manuelle : supprimer `target/smt-cache/` ou exécuter `verum clean --all`.
+- Manuelle : supprimer `.verum/verify-cache` ou exécuter `verum clean --all`.
 
 L’acceptation par le cache réutilise les verdicts de vérification stockés pour
 des obligations inchangées ; elle ne promeut pas le verdict d’un solveur SMT en
@@ -251,9 +258,11 @@ VBC et la Phase 6 de monomorphisation :
 - **Élision de capacité** : un `Database with [Read]` qui n’atteint jamais de
   méthode exigeant `Write` omet la vérification de capacité.
 
-La sortie du sous-système transporte une `HintTable` consommée par la
-génération de code VBC et par des passes ultérieures tenant compte des
-raffinements (`passes/cbgr_integration.rs`).
+La sortie du sous-système transporte `VerificationPhaseResults`
+(`BoundsEliminationResults`, `CBGROptimizationResults` et
+`SmtVerificationResults`) consommés par la génération de code VBC et par des
+passes ultérieures tenant compte des raffinements
+(`passes/cbgr_integration.rs`).
 
 ## Performances {#performance}
 
@@ -268,19 +277,16 @@ taille de l’obligation :
 | Cubique / chemin | Décomposés par la tactique cubique avant de transmettre les sous-obligations décidables à la couche SMT. |
 
 Mesurez la distribution et les temps réels pour une base de code donnée à
-l’aide de `verum build --smt-stats`, `verum smt-stats` et
-`VERUM_SMT_TELEMETRY=1`.
+l’aide de `verum build --smt-stats`, `verum smt-stats`, ou
+`[verify].enable_telemetry` / `[verify].persist_stats`.
 
 ## Télémétrie {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` émet un flux JSONL vers
-`.verum/telemetry/routing.jsonl` :
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+L’exécution de `verum build --smt-stats` (ou l’activation de
+`[verify].persist_stats = true` dans `verum.toml`) persiste les statistiques
+de routage agrégées et les temps des solveurs dans
+`.verum/state/smt-stats.json`, qui peuvent être inspectés ou réinitialisés
+avec `verum smt-stats [--json] [--reset]`.
 
 Utilisé pour ajuster le routeur de capacités et détecter les régressions lors
 des mises à niveau des solveurs.

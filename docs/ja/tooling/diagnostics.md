@@ -4,7 +4,7 @@ title: クラッシュ診断
 description: Verum ツールチェーンがパニックや致命的シグナルを捕捉する仕組みと、生成される構造化クラッシュレポートの確認方法。
 locale: "ja"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/ja/docs/tooling/diagnostics"
 ---
 
@@ -226,15 +226,15 @@ verum diagnose clean --yes    # 確認なしで実行
 
 ## デバッグ情報プロファイル {#debug-info-profile}
 
-主要な `[profile.release]` は、バイナリサイズと実行時の安定性のためにストリップされた状態を維持します（リリースビルドに DWARF を残すと macOS で LLVM のパス登録競合が再発します — 下の注記を参照してください）。クラッシュレポートのバックトレースを `file:line` に解決できるよう、行テーブルを保持する専用プロファイルが用意されています。
+`Cargo.toml` 内のワークスペース `[profile.release]` では行テーブルのデバッグ情報（`debug = "line-tables-only"`、`strip = "none"`、`split-debuginfo = "packed"`）が有効になっており、DWARF データをバイナリ横の外部 `.dSYM`（macOS）または `.dwp`（Linux）バンドルに分離しつつ、リリースバイナリが `file:line` の解決を伴う名前付きクラッシュバックトレースを生成できるようになっています。バイナリサイズを優先する配布ビルドでは、パッケージング時にシンボルをストリップします。
+
+同じ行テーブル設定を持つ明示的な `[profile.release-debug-tables]` プロファイルも `Cargo.toml` に定義されています：
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-これにより `target/release-debug-tables/verum` と、バイナリの横に配置される外部の `.dSYM`（macOS）または `.dwp`（Linux）バンドルが生成されます。メインバイナリのサイズは変わりません。追加データはバンドルに格納され、フレーム解決時に `backtrace` クレートが自動的に参照します。
-
-報告されたバグのトリアージを行うユーザーには `debug-tables` ビルドを配布し、本番パスでは主要な `release` ビルドを維持してください。`[profile.release]` に `debug = "line-tables-only"` を統合して**はいけません**。追加の DWARF 出力パスによって rayon ワーカーの起床パスと競合する遅延初期化（lazy-init）の範囲が広がり、`phase_generate_native` コード生成ステップで 約 70% の SIGSEGV 発生率が再発します。
+どちらもバイナリの横に外部の `.dSYM`（macOS）または `.dwp`（Linux）バンドルを生成し、フレーム解決時に `backtrace` クレートが自動的に参照します。マルチスレッドのコード生成パス上で DWARF 出力サーフェスを最小限に保つため、リリースプロファイルでは完全な DWARF ではなく `debug = "line-tables-only"` を維持してください。
 
 ## 独自のパニックフックのチェーン {#chaining-your-own-panic-hook}
 

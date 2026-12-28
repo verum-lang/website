@@ -115,7 +115,7 @@ under `target/audit-reports/kernel-soundness/`, then invokes Lean through
 `lake build`, Coq through `coqc`, and Isabelle through `isabelle build`.
 `--backend` accepts `lean`, `coq`, `isabelle`, or `all`, and defaults to all
 three replayable backends. With `--format json`, the driver also writes
-`target/audit-reports/kernel-soundness/external-prover-replay.json`.
+`target/audit-reports/external-prover-replay.json`.
 Install the Lean version named in `verification/external/lean/lean-toolchain`.
 The Agda inventory in `verification/external/agda/KernelSoundness.agda`
 is outside this CLI replay.

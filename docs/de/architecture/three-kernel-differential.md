@@ -4,7 +4,7 @@ title: Drei-Kernel-Differenzialprüfung
 description: "N-Wege-Übereinstimmungs-Gate über die kanonische 24-Zertifikate-Batterie: Slot A (proof_checker bidirektional + WHNF), Slot B (proof_checker_nbe Normalisation by Evaluation), Slot C (kernel_v0 manifestgestützter Verifizierer). Zwei Term-Prüfalgorithmen und ein Direct-Checker-Policy-Wrapper werden Zertifikat für Zertifikat verglichen; jede Abweichung lässt das Audit fehlschlagen."
 locale: "de"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/de/docs/architecture/three-kernel-differential"
 ---
 
@@ -134,7 +134,7 @@ Zwei repräsentative Fälle, die das Gate aufgedeckt hat:
    `App(Universe(MAX-1), x) ≡ Universe(MAX-1)`, weil der Fallback von
    `apply_value` die Applikation stillschweigend verwarf. Slot A
    lehnte über `NotAFunction` ab; das stille Kollabieren von Slot B führte zu einer
-   fälschlichen Annahme. Behoben durch Einführung von `Neutral::NStuck(Box<Value>)`:
+   fälschlichen Annahme. Behoben durch Einführung von `Neutral::NStuck(Arc<Value>)`:
    Nicht-Funktions-Köpfe werden als `NApp(NStuck(f), x)` gekapselt, sodass `def_eq`
    die Applikation strukturell erkennt und `App(stuck, x)` niemals mit
    nacktem `stuck` gleichsetzt. Dasselbe Gate kapselt nun `Fst`/`Snd` sowie

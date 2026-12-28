@@ -4,7 +4,7 @@ title: VS Code 擴充功能
 description: "Verum for VS Code —— 語法突顯、LSP、內嵌提示、偵錯工具、效能剖析儀表板。"
 locale: "zh-tw"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/zh-tw/docs/tooling/vscode-extension"
 ---
 
@@ -212,7 +212,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 | `async-fn` / `spawn` / `nursery` / `select` | 非同步／結構化並行 |
 | `ref-checked` / `ref-unsafe` | CBGR 層級符號 |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | 證明建構 |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | 標籤字面值樣板 |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | 標籤字面值樣板 |
 | `fstring` / `fstring-multi` / `raw-string` | 字串字面值形態 |
 
 ## 偵錯 {#debugging}

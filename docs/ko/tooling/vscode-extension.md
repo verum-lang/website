@@ -4,7 +4,7 @@ title: VS Code 확장
 description: "Verum for VS Code — 구문 강조, LSP, 인레이 힌트, 디버거, 프로파일 대시보드."
 locale: "ko"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/ko/docs/tooling/vscode-extension"
 ---
 
@@ -266,7 +266,7 @@ SMT 계층은 전용 `verum-smt-worker` OS 스레드 뒤에 격리되어 핸들�
 | `async-fn` / `spawn` / `nursery` / `select` | 비동기 / 구조적 동시성 |
 | `ref-checked` / `ref-unsafe` | CBGR(권한 기반 세대 참조) 티어 기호 |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | 증명 구문 |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | 태그 리터럴 스캐폴드 |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | 태그 리터럴 스캐폴드 |
 | `fstring` / `fstring-multi` / `raw-string` | 문자열 리터럴 형태 |
 
 ## 디버깅 {#debugging}

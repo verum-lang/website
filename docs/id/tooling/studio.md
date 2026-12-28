@@ -4,7 +4,7 @@ title: Verum Studio
 description: Ruang kerja grafis berbasis peramban untuk penyuntingan Verum lokal dan simpul jarak jauh, penelusuran kesalahan VBC interaktif, Proof Infoview, promosi CBGR, titik pemeriksaan, dan kolaborasi agen yang ditinjau.
 locale: "id"
 canonicalId: "tooling/studio"
-canonicalSha256: "abc758755e9ebd65"
+canonicalSha256: "87516fbf362d7ece"
 slug: "/id/docs/tooling/studio"
 ---
 
@@ -834,7 +834,8 @@ Di editor, server bahasa menggerakkan **penyorotan token semantik**
 **pelipatan kode LSP**, **Signature Help** dengan pelacakan `activeParameter`
 langsung, **Inlay Hints** (tipe yang disimpulkan dan nama parameter), **Call
 Hierarchy** (**Alt + Shift + H**), **Type Hierarchy**, **Go to Type
-Definition**, **Go to Implementation** (**Alt + F12**), **Document and
+Definition**, **Go to Implementation** (**Alt + Shift + F12**; **Alt + F12**
+membuka **Peek Definition**), **Document and
 Workspace Symbols** (**Command/Ctrl + Shift + O** / **Alt + Shift + O**), dan
 **Find All References** (**Shift + F12**).
 Pilih indikator analisis di bilah status editor untuk membuka **Diagnostics**.

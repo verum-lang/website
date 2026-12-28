@@ -4,7 +4,7 @@ title: Hệ thống dựng
 description: "Tài liệu Verum: Hệ thống dựng."
 locale: "vi"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/vi/docs/tooling/build-system"
 ---
 
@@ -34,7 +34,7 @@ fn main() {
 Ba hồ sơ dựng (profile) tích hợp sẵn:
 
 - **`dev`** (mặc định) — biên dịch nhanh, kèm thông tin gỡ lỗi, bật CBGR, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO, thăng hạng CBGR tích cực (`cbgr_checks = "optimized"`).
+- **`release`** — LLVM `-O3`, LTO tùy chọn (`--lto` / `[linker].lto`), CBGR thăng hạng theo phân tích thoát (`--cbgr` / `[cbgr]`).
 - **`bench`** — tối ưu hóa bản release nhưng giữ lại ký hiệu gỡ lỗi phục vụ đo hiệu năng (profiling).
 
 ### So sánh các hồ sơ dựng {#profile-comparison}
@@ -42,7 +42,7 @@ Ba hồ sơ dựng (profile) tích hợp sẵn:
 | Hồ sơ | Lệnh gọi | Tối ưu hóa | Thông tin gỡ lỗi | Mặc định CBGR & kiểm chứng |
 |---|---|---|---|---|
 | `dev` | `verum build` | Biên dịch nhanh (`opt_level = 0`) | Bật | Kiểm tra CBGR đầy đủ, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | Tắt | CBGR được thăng hạng theo phân tích thoát (`optimized`) |
+| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Tắt | CBGR được thăng hạng theo phân tích thoát |
 | `bench` | `verum bench` | `-O3` | Bật (cho công cụ đo hiệu năng) | Tối ưu hóa bản release kèm bảng ký hiệu |
 
 Để xem đầy đủ lược đồ tệp kê khai (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), hãy xem **[tài liệu tham khảo `verum.toml`](/vi/docs/reference/verum-toml)**.
@@ -52,31 +52,41 @@ Tùy chỉnh trong `verum.toml` (các trường `[profile.<name>]` từ `Profile
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # ít hơn = tối ưu hóa tốt hơn, biên dịch chậm hơn
 debug         = false
 incremental   = false          # buộc dựng sạch sau mỗi thay đổi
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat (điều khiển LTO đang hoạt động)
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]` cũng phân tích cú pháp `lto`, `codegen_units` và `cbgr_checks` để
+tương thích tệp kê khai, tuy nhiên ba khóa cấp hồ sơ này chưa được đấu nối
+vào `NewCompilerOptions` — hãy cấu hình LTO bằng `--lto` hoặc `[linker].lto` /
+`[profile.release.linker].lto`, và chế độ CBGR bằng `--cbgr` hoặc `[cbgr]`.
+
 ## Biên dịch tăng dần {#incremental-compilation}
 
-Dấu vân tay theo từng hàm được đánh khóa theo hàm băm mã nguồn + phần phụ thuộc. Một chỉnh sửa
-trong `src/lib.vr` chỉ làm mất hiệu lực các hàm thực sự bị thay đổi và
-các hàm phụ thuộc bắc cầu xuôi dòng của chúng. Được lưu trong `target/.verum-cache/`.
+Các bộ nhớ đệm biên dịch nằm trong các thư mục chuyên biệt dưới `target/` và
+`.verum/`:
 
-Thời gian dựng lại điển hình sau một chỉnh sửa một dòng: ~200 ms cho một dự án 50 K-LOC.
+- `target/.verum-cache/core/` — bộ nhớ đệm kho lưu trữ lõi stdlib biên dịch trước.
+- `target/.verum-check-cache/v1.bin` — bộ nhớ đệm kiểm tra tăng dần được đánh khóa theo
+  bản tóm tắt (digest) mã nguồn và phần phụ thuộc.
+- `target/aot-object-cache/` — các tệp đối tượng AOT đã lưu đệm.
+- `.verum/verify-cache` — các phán quyết kiểm chứng SMT đã lưu đệm.
+
+Xem **[Kiến trúc → biên dịch tăng dần](/vi/docs/architecture/incremental-compilation)**
+để biết chính xác các quy tắc làm mất hiệu lực.
 
 ## Song song hóa {#parallelism}
 
 - **Suy diễn kiểu**: song song theo từng mô-đun thông qua `rayon`.
-- **Tối ưu hóa MIR**: song song theo từng hàm.
-- **Sinh mã (Codegen)**: song song theo từng đơn vị dịch, có thể cấu hình qua
-  `codegen-units`.
+- **Sinh mã VBC & LLVM**: hạ bậc song song và các pass backend LLVM trên
+  các mô-đun/hàm.
 - **Kiểm chứng SMT**: song song theo từng nghĩa vụ, dùng chung bộ nhớ đệm.
 
 `verum build -j 16` thiết lập mức độ song song một cách tường minh.
@@ -271,17 +281,21 @@ sự suy giảm là chấp nhận được trong lần này.
 ```
 target/
 ├── debug/
-│   ├── myprog            # tệp thực thi (hoặc myprog.cog cho thư viện)
-│   ├── myprog.vbc        # mã byte
-│   └── deps/             # tạo tác phần phụ thuộc
+│   ├── myprog                     # tệp thực thi
+│   └── deps/                      # tạo tác phần phụ thuộc
 ├── release/
-│   └── myprog            # đã LTO, đã lược bỏ ký hiệu
-├── bench/drivers/        # các trình điều khiển do `verum bench --aot` tổng hợp
-├── test/                 # các tệp nhị phân theo bài kiểm thử + dữ liệu bao phủ profraw
-│   ├── pbt-regressions.json  # cơ sở dữ liệu hồi quy PBT
-│   └── coverage/
-└── .verum-cache/         # dấu vân tay tăng dần
+│   └── myprog                     # tệp nhị phân gốc đã tối ưu hóa
+├── bench/drivers/                 # các trình điều khiển do `verum bench --aot` tổng hợp
+├── test/
+│   └── pbt-regressions.json       # cơ sở dữ liệu hồi quy PBT
+├── aot-object-cache/              # bộ nhớ đệm tệp đối tượng AOT
+├── .verum-cache/core/             # bộ nhớ đệm lõi stdlib biên dịch trước
+└── .verum-check-cache/v1.bin      # bộ nhớ đệm kiểm tra tăng dần
 ```
+
+`verum test --coverage` thu thập các bộ đếm nhánh và dòng trong bộ nhớ thông qua
+`__verum_coverage_counters` thay vì phát sinh các tệp `.profraw` / `.profdata`
+của LLVM trong `target/test/coverage/`.
 
 ## Không gian làm việc kiểu `cargo` {#cargo-like-workspace}
 
@@ -289,13 +303,12 @@ target/
 # verum.toml ở thư mục gốc không gian làm việc
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-Các thành viên không gian làm việc dùng chung một tệp khóa (lockfile); các phần phụ thuộc chung dùng chung phiên bản.
+`WorkspaceConfig` (`verum workspace`) hiện đọc `members` và `exclude`.
+Các khóa như `default-members` và `[workspace.dependencies]` chưa được đấu nối
+vào `Config::load`. Các thành viên không gian làm việc dùng chung một tệp khóa (lockfile).
 
 ## Xem thêm {#see-also}
 

@@ -69,8 +69,9 @@ flowchart TD
 
 Every box upstream of `CACHE` lives in `verum_smt`. The boundary
 with the rest of the compiler is the `SmtBackend` adapter trait
-(`solver_adapters.rs` + `solver_capability.rs`); concrete
-adapters live behind feature flags so the same compilation
+(`backend_trait.rs` + `solver.rs`), with `PortfolioSolver` in
+`solver_adapters.rs` and capability metadata in `solver_capability.rs`;
+concrete adapters live behind feature flags so the same compilation
 pipeline can be linked against a different solver set without
 touching the verifier.
 
@@ -161,7 +162,7 @@ verdict — the obligation does not advance.
 
 Every obligation has an SMT-LIB-canonicalised fingerprint
 (SHA-256). Proof results are cached per project under
-`target/smt-cache/`. Invalidation rules:
+`.verum/verify-cache`. Invalidation rules:
 
 - **Cache hit**: re-validate the saved result against the
   current obligation fingerprint; if it matches, the obligation
@@ -260,8 +261,9 @@ and the configured timeout and portfolio budgets:
 | Cubical / path rewriting | Decomposed by `cubical_tactic.rs` before handing decidable sub-obligations to SMT. |
 
 Measure the actual obligation mix and solver timings on your project with
-`verum build --smt-stats`, `verum smt-stats`, and `VERUM_SMT_TELEMETRY=1`,
-and reuse unchanged obligation verdicts across builds via `target/smt-cache/`.
+`verum build --smt-stats`, `verum smt-stats`, or `[verify].enable_telemetry` /
+`[verify].persist_stats` in `verum.toml`, and reuse unchanged obligation
+verdicts across builds via `.verum/verify-cache`.
 
 ## Configuration knobs
 
@@ -342,7 +344,7 @@ Used internally by `SubsumptionChecker`.
 | Field            | Default  | Effect |
 |------------------|---------:|--------|
 | `cache_size`     | `10 000` | LRU bound on the subsumption-result cache. |
-| `timeout_ms`     |    `100` | Per-query budget; updated dynamically whenever `[verify].solver_timeout_ms` or `RefinementConfig.timeout_ms` changes. |
+| `smt_timeout_ms` |    `100` | Per-query budget; updated dynamically whenever `[verify].solver_timeout_ms` or `RefinementConfig.timeout_ms` changes. |
 
 ### `BisimulationConfig` — coinductive bisimulation
 

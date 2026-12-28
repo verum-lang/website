@@ -4,7 +4,7 @@ title: Extensão do VS Code
 description: "Verum para VS Code — realce de sintaxe, LSP, dicas embutidas (inlay hints), depurador e painel de perfil."
 locale: "pt-br"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/pt-br/docs/tooling/vscode-extension"
 ---
 
@@ -277,7 +277,7 @@ Os prefixos mais comuns:
 | `async-fn` / `spawn` / `nursery` / `select` | Assincronia / concorrência estruturada |
 | `ref-checked` / `ref-unsafe` | Sigilos de nível CBGR |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Construções de prova |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Estruturas de literais etiquetados |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Estruturas de literais etiquetados |
 | `fstring` / `fstring-multi` / `raw-string` | Formas de literais de string |
 
 ## Depuração {#debugging}

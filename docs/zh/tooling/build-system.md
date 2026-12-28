@@ -4,7 +4,7 @@ title: 构建系统
 description: "Verum 文档：构建系统。"
 locale: "zh"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/zh/docs/tooling/build-system"
 ---
 
@@ -31,7 +31,7 @@ fn main() {
 三种内置配置：
 
 - **`dev`**（默认）—— 快速编译、包含调试信息、启用 CBGR（基于能力与代际的引用）、`@verify(runtime)`。
-- **`release`** —— LLVM `-O3`、LTO、激进的 CBGR 提升优化（`cbgr_checks = "optimized"`）。
+- **`release`** —— LLVM `-O3`、可选 LTO（`--lto` / `[linker].lto`）、逃逸分析提升的 CBGR（`--cbgr` / `[cbgr]`）。
 - **`bench`** —— 开启 release 优化并保留调试符号以便性能剖析。
 
 ### 配置对比 {#profile-comparison}
@@ -39,7 +39,7 @@ fn main() {
 | 构建配置 | 调用方式 | 优化级别 | 调试信息 | CBGR 与验证默认行为 |
 |---|---|---|---|---|
 | `dev` | `verum build` | 快速编译（`opt_level = 0`） | 启用 | 完整 CBGR 检查、`@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | 禁用 | 逃逸分析提升后的 CBGR（`optimized`） |
+| `release` | `verum build --release` | `-O3`（+ `--lto` / `[linker].lto`） | 禁用 | 逃逸分析提升后的 CBGR |
 | `bench` | `verum bench` | `-O3` | 启用（供性能剖析器使用） | Release 优化并保留符号表 |
 
 完整的清单文件模式（`[profile.*]`、`[linker]`、`[runtime]`、`[verify]`）请参阅 **[`verum.toml` 参考](/zh/docs/reference/verum-toml)**。
@@ -49,28 +49,34 @@ fn main() {
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # 越少则优化越好，但编译更慢
 debug         = false
 incremental   = false          # 每次变更强制全新构建
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat（实际生效的 LTO 控制）
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]` 同样会为了清单兼容性而解析 `lto`、`codegen_units` 和 `cbgr_checks`，不过这三个 profile 级别的配置键尚未接入 `NewCompilerOptions`——请使用 `--lto` 或 `[linker].lto` / `[profile.release.linker].lto` 配置 LTO，使用 `--cbgr` 或 `[cbgr]` 配置 CBGR 模式。
+
 ## 增量编译 {#incremental-compilation}
 
-按函数粒度记录指纹，以源码和依赖项哈希为键。修改 `src/lib.vr` 只会使实际发生变更的函数及其传递下游失效。缓存存放在 `target/.verum-cache/` 中。
+编译缓存分布在 `target/` 与 `.verum/` 下的专用目录中：
 
-对于 50 K-LOC 项目，改动一行代码后的典型重新构建耗时约为 ~200 ms。
+- `target/.verum-cache/core/` —— 预编译标准库核心归档缓存。
+- `target/.verum-check-cache/v1.bin` —— 以源码和依赖项摘要为键的增量检查缓存。
+- `target/aot-object-cache/` —— 已缓存的 AOT 目标文件。
+- `.verum/verify-cache` —— 已缓存的 SMT 验证裁决结果。
+
+具体的失效规则见 **[架构 → 增量编译](/zh/docs/architecture/incremental-compilation)**。
 
 ## 并行度 {#parallelism}
 
 - **类型推导**：通过 `rayon` 按模块并行。
-- **MIR 优化**：按函数并行。
-- **代码生成（Codegen）**：按翻译单元并行，可通过 `codegen-units` 配置。
+- **VBC 与 LLVM 代码生成**：跨模块/函数并行的降级与 LLVM 后端 pass。
 - **SMT 验证**：按验证义务并行，共享缓存。
 
 `verum build -j 16` 可显式设置并行度级别。
@@ -234,17 +240,19 @@ verum build --lenient          # 降级点改为发出警告而非失败
 ```
 target/
 ├── debug/
-│   ├── myprog            # 可执行文件（库项目则为 myprog.cog）
-│   ├── myprog.vbc        # 字节码
-│   └── deps/             # 依赖项产物
+│   ├── myprog                     # 可执行文件
+│   └── deps/                      # 依赖项产物
 ├── release/
-│   └── myprog            # 经 LTO 与符号剥离
-├── bench/drivers/        # `verum bench --aot` 合成的驱动器
-├── test/                 # 各测试二进制文件与覆盖率 profraw
-│   ├── pbt-regressions.json  # PBT 回归数据库
-│   └── coverage/
-└── .verum-cache/         # 增量指纹缓存
+│   └── myprog                     # 经优化的原生二进制文件
+├── bench/drivers/                 # `verum bench --aot` 合成的驱动器
+├── test/
+│   └── pbt-regressions.json       # PBT 回归数据库
+├── aot-object-cache/              # AOT 目标文件缓存
+├── .verum-cache/core/             # 预编译标准库核心缓存
+└── .verum-check-cache/v1.bin      # 增量检查缓存
 ```
+
+`verum test --coverage` 通过 `__verum_coverage_counters` 在内存中收集分支和行计数器，而非在 `target/test/coverage/` 下输出 LLVM `.profraw` / `.profdata` 文件。
 
 ## 类 `cargo` 工作区 {#cargo-like-workspace}
 
@@ -252,13 +260,10 @@ target/
 # 工作区根目录下的 verum.toml
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-工作区成员共享同一个锁文件；公共依赖项共享版本。
+`WorkspaceConfig`（`verum workspace`）目前仅读取 `members` 和 `exclude`。`default-members` 与 `[workspace.dependencies]` 等键尚未接入 `Config::load`。工作区成员共享同一个锁文件。
 
 ## 另请参阅 {#see-also}
 

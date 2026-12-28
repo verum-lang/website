@@ -4,7 +4,7 @@ title: Integrazione SMT
 description: "Come verum_smt traduce gli obblighi in SMT-LIB, instrada le teorie tra gli adattatori di solver, esegue portfolio, memorizza i risultati in cache e applica il confine di fiducia tra solver e kernel."
 locale: "it"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/it/docs/architecture/smt-integration"
 ---
 
@@ -73,8 +73,10 @@ flowchart TD
 ```
 
 Ogni blocco a monte di `CACHE` risiede in `verum_smt`. Il confine con il resto
-del compilatore è il trait di adattatore `SmtBackend` (`solver_adapters.rs` +
-`solver_capability.rs`); gli adattatori concreti risiedono dietro feature flag
+del compilatore è il trait di adattatore `SmtBackend` (`backend_trait.rs` +
+`solver.rs`), con `PortfolioSolver` in `solver_adapters.rs` e i metadati delle
+capability in `solver_capability.rs`; gli adattatori concreti risiedono dietro
+feature flag
 in modo che la stessa pipeline di compilazione possa essere collegata a un
 diverso insieme di solver senza toccare il verificatore.
 
@@ -164,7 +166,7 @@ l'obbligo non avanza.
 ## Caching {#caching}
 
 Ogni obbligo ha un'impronta canonizzata SMT-LIB (SHA-256). I risultati delle
-prove vengono memorizzati nella cache per progetto sotto `target/smt-cache/`.
+prove vengono memorizzati nella cache per progetto sotto `.verum/verify-cache`.
 Regole di invalidazione:
 
 - **Cache hit**: ri-valida il risultato salvato rispetto all'impronta corrente
@@ -264,9 +266,9 @@ ciascun obbligo e dai budget configurati di timeout e portfolio:
 | Riscrittura cubica / dei cammini | Decomposta da `cubical_tactic.rs` prima di consegnare i sotto-obblighi decidibili all'SMT. |
 
 Misura il mix effettivo degli obblighi e i tempi dei solver sul tuo progetto
-con `verum build --smt-stats`, `verum smt-stats` e `VERUM_SMT_TELEMETRY=1`, e
-riutilizza tra le build i verdetti degli obblighi invariati tramite
-`target/smt-cache/`.
+con `verum build --smt-stats`, `verum smt-stats`, oppure `[verify].enable_telemetry` /
+`[verify].persist_stats` in `verum.toml`, e riutilizza tra le build i verdetti
+degli obblighi invariati tramite `.verum/verify-cache`.
 
 ## Parametri di configurazione {#configuration-knobs}
 
@@ -347,7 +349,7 @@ Utilizzata internamente da `SubsumptionChecker`.
 | Campo            | Predefinito | Effetto |
 |------------------|------------:|---------|
 | `cache_size`     | `10 000`    | Limite LRU sulla cache dei risultati di sussunzione. |
-| `timeout_ms`     |    `100`    | Budget per singola query; aggiornato dinamicamente ogni volta che cambiano `[verify].solver_timeout_ms` o `RefinementConfig.timeout_ms`. |
+| `smt_timeout_ms` |    `100`    | Budget per singola query; aggiornato dinamicamente ogni volta che cambiano `[verify].solver_timeout_ms` o `RefinementConfig.timeout_ms`. |
 
 ### `BisimulationConfig` — bisimulazione coinduttiva {#bisimulationconfig-coinductive-bisimulation}
 

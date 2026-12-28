@@ -4,7 +4,7 @@ title: "Kiểm tra Đối chiếu Ba Nhân"
 description: "Cổng đồng thuận N chiều trên bộ kiểm thử chuẩn 24 chứng chỉ: Khe A (proof_checker hai chiều + WHNF), Khe B (proof_checker_nbe chuẩn hóa theo lượng giá), Khe C (bộ kiểm chứng dựa trên bản kê khai kernel_v0). Hai thuật toán kiểm tra hạng thức và một lớp bao chính sách kiểm tra trực tiếp được đối chiếu theo từng chứng chỉ; bất đồng sẽ làm cuộc kiểm toán thất bại."
 locale: "vi"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/vi/docs/architecture/three-kernel-differential"
 ---
 
@@ -135,7 +135,7 @@ Hai trường hợp tiêu biểu mà cổng đã bắt được:
    `App(Universe(MAX-1), x) ≡ Universe(MAX-1)` vì nhánh dự phòng của
    `apply_value` âm thầm bỏ qua phép áp dụng. Khe A từ chối qua
    `NotAFunction`; sự sụp đổ âm thầm của Khe B đã cho ra một kết quả
-   chấp nhận sai. Được sửa bằng cách đưa vào `Neutral::NStuck(Box<Value>)`:
+   chấp nhận sai. Được sửa bằng cách đưa vào `Neutral::NStuck(Arc<Value>)`:
    các đầu không phải hàm được bọc thành `NApp(NStuck(f), x)` để
    `def_eq` nhìn thấy phép áp dụng về mặt cấu trúc và không bao giờ
    đồng nhất `App(stuck, x)` với `stuck` trần. Cùng cổng kiểm tra đó

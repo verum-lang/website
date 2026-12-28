@@ -4,7 +4,7 @@ title: CLI
 description: "Verum dokümantasyonu: CLI."
 locale: "tr"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/tr/docs/tooling/cli"
 ---
 
@@ -410,7 +410,7 @@ bir denetim kipini değiştirir:
 |------|----------|--------|
 | `--no-coord` | Yalın `verum audit` | Yalın `verum audit` komutunun bağımlılık denetiminin yanında varsayılan olarak çalıştırdığı teorem başına koordinat geçişini atlar; herhangi bir belirli denetim kapısı bayrağı ayarlandığında yoksayılır. |
 | `--docker` | `--cross-format-roundtrip` | Dış kanıt araçlarını konak `PATH` ikili dosyaları yerine kapsayıcı görüntüleri içinde çalıştırır (`VERUM_FOREIGN_TOOL_BACKEND=docker` ile eşdeğerdir). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Hangi kanıtlayıcı arka uçlarının çağrılacağını seçer (yinelenebilir; varsayılan `all`). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | Hangi kanıtlayıcı arka uçlarının çağrılacağını seçer (yinelenebilir; varsayılan `all`). |
 | `--strict` | `--external-prover-replay` | Kapıyı sert hataların yanı sıra kullanılamayan kanıtlayıcılarda da başarısız kılar. |
 
 #### Ön derlemeli stdlib + kayıt defteri bandı (4 kapı) {#precompiled-stdlib-registry-band-4-gates}
@@ -1101,10 +1101,13 @@ ve `-F`, `verum build` üzerinde lint düzeylerini denetler.
 ```
 VERUM_HOME=~/.verum               # araç zinciri kökü
 VERUM_LOG=debug                   # günlük düzeyi
-VERUM_SMT_TELEMETRY=1             # SMT yönlendirme telemetrisini yay
-VERUM_TARGET_DIR=target           # derleme çıktısı dizini
 VERUM_REGISTRY_TOKEN=...          # paket yayımı için taşıyıcı belirteci
 ```
+
+SMT yönlendirme istatistikleri bir ortam değişkeni yerine `verum build --smt-stats`
+veya `verum.toml` içindeki `[verify].enable_telemetry` / `[verify].persist_stats`
+aracılığıyla etkinleştirilir (`.verum/state/smt-stats.json` dosyasına kalıcı
+olarak yazılır).
 
 `verum package publish`, kimlik bilgileri dosyasından önce `VERUM_REGISTRY_TOKEN`
 değişkenini okur. Kimlik doğrulama ve yayım gereksinimleri için
@@ -1113,8 +1116,11 @@ değişkenini okur. Kimlik doğrulama ve yayım gereksinimleri için
 ## Yapılandırma dosyaları {#configuration-files}
 
 - **`verum.toml`** — proje bildirimi (bkz. [verum.toml](/tr/docs/reference/verum-toml)).
-- **`.verum/config.toml`** — kullanıcı düzeyinde yapılandırma.
-- **`target/.verum-cache/`** — derleme / VBC / kanıt önbelleği.
+- **`target/.verum-cache/core/`** — ön derlemeli stdlib core önbelleği.
+- **`target/.verum-check-cache/v1.bin`** — artımlı tür denetimi önbelleği.
+- **`target/aot-object-cache/`** — AOT nesne dosyası önbelleği.
+- **`target/.verum_cache/closure-hashes/`** — kapanım karması (closure-hash) doğrulama önbelleği.
+- **`.verum/verify-cache`** — kalıcı SMT doğrulama önbelleği.
 
 ## Ayrıca bakınız {#see-also}
 

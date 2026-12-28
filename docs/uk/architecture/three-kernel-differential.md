@@ -4,7 +4,7 @@ title: Диференціальна перевірка трьох ядер
 description: "Шлюз N-стороннього узгодження над канонічною батареєю з 24 сертифікатів: Слот A (двонаправлена перевірка proof_checker + WHNF), Слот B (proof_checker_nbe, нормалізація через обчислення), Слот C (маніфестний верифікатор kernel_v0). Два алгоритми перевірки термів та обгортка політики прямого перевіряльника порівнюються посертифікатно; розбіжність провалює аудит."
 locale: "uk"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/uk/docs/architecture/three-kernel-differential"
 ---
 
@@ -134,7 +134,7 @@ Lean `ReferenceChecker`.
    `App(Universe(MAX-1), x) ≡ Universe(MAX-1)`, бо запасна гілка
    `apply_value` мовчки відкидала застосування. Слот A відхиляв через
    `NotAFunction`; мовчазне згортання у Слоті B давало хибне прийняття.
-   Виправлено введенням `Neutral::NStuck(Box<Value>)`: нефункціональні
+   Виправлено введенням `Neutral::NStuck(Arc<Value>)`: нефункціональні
    голови обгортаються як `NApp(NStuck(f), x)`, тому `def_eq` бачить
    застосування структурно й ніколи не прирівнює `App(stuck, x)` до
    голого `stuck`. Той самий бар’єр тепер обгортає `Fst`/`Snd` і

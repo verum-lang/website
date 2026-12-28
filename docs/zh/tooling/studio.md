@@ -4,7 +4,7 @@ title: Verum Studio
 description: 面向本地与远程节点 Verum 编辑、交互式 VBC 调试、Proof Infoview、CBGR 提升、检查点以及经审核智能体协作的浏览器图形化工作区。
 locale: "zh"
 canonicalId: "tooling/studio"
-canonicalSha256: "abc758755e9ebd65"
+canonicalSha256: "87516fbf362d7ece"
 slug: "/zh/docs/tooling/studio"
 ---
 
@@ -663,7 +663,7 @@ Studio 会将每次提交的源码与执行回执保存在工作区的 `.verum-s
 
 Studio 在专用的分析工作进程上运行与 `verum lsp` 相同的 LSP 服务，并采用**高/低优先级快慢队列**：交互式查询（悬停、补全、签名帮助、导航与语义标记）在快车道上保持即时响应，而全工作区检查与验证在慢车道上运行；文件系统监视器则通过 `didChangeWatchedFiles` 传播外部文件变更。诊断信息对应当前缓冲区，包括未保存的编辑。
 
-在编辑器中，语言服务器驱动**语义标记高亮**（在视觉上区分 `&checked`、`&unsafe`、`deprecated` 与 `async` 符号）、**LSP 代码折叠**、带有实时 `activeParameter` 追踪的**签名帮助**、**内嵌提示**（推导类型与参数名）、**调用层次结构**（**Alt + Shift + H**）、**类型层次结构**、**跳转到类型定义**、**跳转到实现**（**Alt + F12**）、**文档与工作区符号**（**Command/Ctrl + Shift + O** / **Alt + Shift + O**）以及**查找所有引用**（**Shift + F12**）。
+在编辑器中，语言服务器驱动**语义标记高亮**（在视觉上区分 `&checked`、`&unsafe`、`deprecated` 与 `async` 符号）、**LSP 代码折叠**、带有实时 `activeParameter` 追踪的**签名帮助**、**内嵌提示**（推导类型与参数名）、**调用层次结构**（**Alt + Shift + H**）、**类型层次结构**、**跳转到类型定义**、**跳转到实现**（**Alt + Shift + F12**；**Alt + F12** 会打开**查看定义（Peek Definition）**）、**文档与工作区符号**（**Command/Ctrl + Shift + O** / **Alt + Shift + O**）以及**查找所有引用**（**Shift + F12**）。
 点击编辑器状态栏中的分析指示器可打开 **Diagnostics（诊断）**。
 来自导入声明的诊断会显示依赖文件及其自身的源码范围，而不会在导入文件中添加下划线标记。
 选择一条依赖诊断会打开对应依赖文件，并在选中范围前校验其源码哈希与项目修订版本；源码变更后需要重新分析。

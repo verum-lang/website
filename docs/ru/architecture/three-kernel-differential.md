@@ -4,7 +4,7 @@ title: Дифференциальный барьер трёх ядер
 description: "Барьер N-стороннего согласования на канонической батарее из 24 сертификатов: Слот A (двунаправленный proof_checker + WHNF), Слот B (proof_checker_nbe — нормализация путём вычисления, NbE), Слот C (верификатор kernel_v0 на основе манифеста). Два алгоритма проверки термов и обёртка политик прямого проверяющего сравниваются посертификатно; расхождение проваливает аудит."
 locale: "ru"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/ru/docs/architecture/three-kernel-differential"
 ---
 
@@ -133,7 +133,7 @@ Lean ReferenceChecker.
    `App(Universe(MAX-1), x) ≡ Universe(MAX-1)`, потому что ветка отката
    в `apply_value` молча отбрасывала применение. Слот A
    отклонил его с ошибкой `NotAFunction`; молчаливое схлопывание в Слоте B дало
-   ложное принятие. Исправлено введением `Neutral::NStuck(Box<Value>)`:
+   ложное принятие. Исправлено введением `Neutral::NStuck(Arc<Value>)`:
    нефункциональные головы оборачиваются как `NApp(NStuck(f), x)`, чтобы `def_eq` видел
    применение структурно и никогда не приравнивал `App(stuck, x)`
    к голому `stuck`. Тот же барьер теперь оборачивает `Fst`/`Snd` и

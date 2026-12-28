@@ -4,7 +4,7 @@ title: "Lint motoru"
 description: "verum lint aracının ayrıştırmaya dayanıklı metin tarama motorunu ve verum_fast_parser AST geçiş motorunu bildirimsel özel kurallarla ve dosya başına özet önbelleklemeyle nasıl birleştirdiği."
 locale: "tr"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/tr/docs/architecture/lint-engine"
 ---
 
@@ -229,7 +229,6 @@ katılır: `[lint.severity]`, dosya başına geçersiz kılmalar,
 
 Lint tanıları belirli bir `(source, LintConfig, verum_cli version)`
 üçlüsü için deterministik olduğundan, linter dosya başına sonuçları
-üst düzey bir `index.json` ile birlikte
 `target/lint-cache/<config-hash>/<source-hash>.json` konumunda kalıcı
 hâle getirir (`commands::lint_cache` içinde gerçekleştirilmiştir).
 `[lint]` ayarlarında, ön ayarlarda, özel kurallarda veya `verum_cli`

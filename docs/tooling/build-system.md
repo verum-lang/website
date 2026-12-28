@@ -30,7 +30,7 @@ fn main() {
 Three built-in profiles:
 
 - **`dev`** (default) — fast compile, debug info, CBGR on, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO, aggressive CBGR promotion (`cbgr_checks = "optimized"`).
+- **`release`** — LLVM `-O3`, optional LTO (`--lto` / `[linker].lto`), escape-promoted CBGR (`--cbgr` / `[cbgr]`).
 - **`bench`** — release optimisations with debug symbols kept for profiling.
 
 ### Profile comparison {#profile-comparison}
@@ -38,7 +38,7 @@ Three built-in profiles:
 | Profile | Invocation | Optimisations | Debug info | CBGR & verification default |
 |---|---|---|---|---|
 | `dev` | `verum build` | Fast compile (`opt_level = 0`) | Enabled | Full CBGR checks, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | Disabled | Escape-promoted CBGR (`optimized`) |
+| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Disabled | Escape-promoted CBGR |
 | `bench` | `verum bench` | `-O3` | Enabled (for profilers) | Release optimisations with symbol tables |
 
 For the complete manifest schema (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), see the **[`verum.toml` reference](/docs/reference/verum-toml)**.
@@ -48,31 +48,41 @@ Customise in `verum.toml` (`[profile.<name>]` fields from `Profile`):
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # fewer = better optimisation, slower compile
 debug         = false
 incremental   = false          # force clean build per change
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat (active LTO control)
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]` also parses `lto`, `codegen_units`, and `cbgr_checks` for
+manifest compatibility, though those three profile-level keys are not yet wired
+into `NewCompilerOptions` — configure LTO with `--lto` or `[linker].lto` /
+`[profile.release.linker].lto`, and CBGR mode with `--cbgr` or `[cbgr]`.
+
 ## Incremental compilation
 
-Per-function fingerprints keyed on source + dependency hashes. An edit
-to `src/lib.vr` invalidates only the functions actually changed and
-their transitive downstream. Stored in `target/.verum-cache/`.
+Compilation caches live across dedicated directories under `target/` and
+`.verum/`:
 
-Typical re-build after a one-line edit: ~200 ms for a 50 K-LOC project.
+- `target/.verum-cache/core/` — precompiled stdlib core archive cache.
+- `target/.verum-check-cache/v1.bin` — incremental check cache keyed on
+  source and dependency digests.
+- `target/aot-object-cache/` — cached AOT object files.
+- `.verum/verify-cache` — cached SMT verification verdicts.
+
+See **[Architecture → incremental compilation](/docs/architecture/incremental-compilation)**
+for the exact invalidation rules.
 
 ## Parallelism
 
 - **Inference**: per-module parallel via `rayon`.
-- **MIR optimisation**: per-function parallel.
-- **Codegen**: per-translation-unit parallel, configurable via
-  `codegen-units`.
+- **VBC & LLVM codegen**: parallel lowering and LLVM backend passes across
+  modules/functions.
 - **SMT verification**: per-obligation parallel, shared cache.
 
 `verum build -j 16` sets the parallelism level explicitly.
@@ -267,17 +277,21 @@ degradation is acceptable this once.
 ```
 target/
 ├── debug/
-│   ├── myprog            # executable (or myprog.cog for a library)
-│   ├── myprog.vbc        # bytecode
-│   └── deps/             # dependency artefacts
+│   ├── myprog                     # executable
+│   └── deps/                      # dependency artefacts
 ├── release/
-│   └── myprog            # LTO'd, stripped
-├── bench/drivers/        # `verum bench --aot` synthesised drivers
-├── test/                 # per-test binaries + coverage profraw
-│   ├── pbt-regressions.json  # PBT regression database
-│   └── coverage/
-└── .verum-cache/         # incremental fingerprints
+│   └── myprog                     # optimised native binary
+├── bench/drivers/                 # `verum bench --aot` synthesised drivers
+├── test/
+│   └── pbt-regressions.json       # PBT regression database
+├── aot-object-cache/              # AOT object-file cache
+├── .verum-cache/core/             # precompiled stdlib core cache
+└── .verum-check-cache/v1.bin      # incremental check cache
 ```
+
+`verum test --coverage` collects branch and line counters in memory via
+`__verum_coverage_counters` rather than emitting LLVM `.profraw` / `.profdata`
+files under `target/test/coverage/`.
 
 ## `cargo`-like workspace
 
@@ -285,13 +299,12 @@ target/
 # verum.toml at workspace root
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-Workspace members share a lockfile; common dependencies share versions.
+`WorkspaceConfig` (`verum workspace`) currently reads `members` and `exclude`.
+Keys such as `default-members` and `[workspace.dependencies]` are not yet wired
+into `Config::load`. Workspace members share a lockfile.
 
 ## See also
 

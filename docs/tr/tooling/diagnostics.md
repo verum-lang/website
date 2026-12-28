@@ -4,7 +4,7 @@ title: Çökme tanılaması
 description: "Verum araç zincirinin panikleri ve ölümcül sinyalleri nasıl yakaladığı ve ürettiği yapılandırılmış çökme raporlarının nasıl inceleneceği."
 locale: "tr"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/tr/docs/tooling/diagnostics"
 ---
 
@@ -267,27 +267,26 @@ verum diagnose clean --yes    # etkileşimsiz
 
 ## Hata ayıklama bilgisi profili {#debug-info-profile}
 
-Ana `[profile.release]` profili, ikili boyutu ve çalışma zamanı kararlılığı
-için ayıklanmış (stripped) olarak kalır (release profilinde DWARF bilgisini
-tutmak macOS'ta bir LLVM geçiş kaydı (pass-registration) yarış durumunu yeniden
-tetikler — aşağıdaki nota bakın). Özel bir profil ise çökme raporu yığın
-izlerinin `file:line` olarak çözümlenebilmesi için satır tablolarını korur:
+`Cargo.toml` içindeki çalışma alanı `[profile.release]` profili, DWARF
+verilerini ikili dosyanın yanında harici bir `.dSYM` (macOS) ya da `.dwp`
+(Linux) paketinde tutarken release ikililerinin `file:line` çözümlemesine
+sahip adlandırılmış çökme yığın izleri üretmesi için satır tablosu hata
+ayıklama bilgisini etkinleştirir (`debug = "line-tables-only"`,
+`strip = "none"`, `split-debuginfo = "packed"`). İkili boyutuna öncelik veren
+dağıtım derlemeleri paketleme sırasında sembolleri ayıklar.
+
+`Cargo.toml` içinde aynı satır tablosu ayarlarına sahip eşleşen bir açık
+`[profile.release-debug-tables]` profili de tanımlıdır:
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-Bu komut `target/release-debug-tables/verum` dosyasını ve ikili dosyanın yanında
-harici bir `.dSYM` (macOS) ya da `.dwp` (Linux) paketi üretir. Ana ikili
-dosyanın boyutu değişmez; ek veriler paketin içinde yer alır ve `backtrace`
-kasası çerçeveleri çözümlerken bu pakete otomatik olarak başvurur.
-
-Bildirilen bir hatayı triyajlayan kullanıcılara `debug-tables` derlemesini
-gönderin; üretim yollarında ise ana `release` derlemesini tutun.
-`debug = "line-tables-only"` ayarını `[profile.release]` içine **katmayın** —
-ek DWARF yayıcı geçişleri rayon işçi uyandırma yollarıyla yarışan tembel
-başlatma (lazy-init) yüzeyini genişleterek `phase_generate_native` kod üretimi
-adımında yaklaşık %70 SIGSEGV oranını yeniden ortaya çıkarır.
+Her ikisi de ikili dosyanın yanında `backtrace` kasasının çerçeveleri
+çözümlerken otomatik olarak başvurduğu harici bir `.dSYM` (macOS) ya da
+`.dwp` (Linux) paketi üretir. Çok iş parçacıklı kod üretimi yollarında DWARF
+yayıcı yüzeyinin en küçük düzeyde kalması için release profillerinde tam
+DWARF yerine `debug = "line-tables-only"` ayarını koruyun.
 
 ## Kendi panik kancanızı zincirleme {#chaining-your-own-panic-hook}
 

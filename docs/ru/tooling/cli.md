@@ -4,7 +4,7 @@ title: CLI
 description: "Документация Verum: интерфейс командной строки (CLI)."
 locale: "ru"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/ru/docs/tooling/cli"
 ---
 
@@ -419,7 +419,7 @@ verum fmt [--check]
 |------|--------------|----------|
 | `--no-coord` | Обычный `verum audit` | Пропускает включённый по умолчанию проход по координатам каждой теоремы, который обычный `verum audit` запускает наряду с аудитом зависимостей; игнорируется при указании любого конкретного флага шлюза аудита. |
 | `--docker` | `--cross-format-roundtrip` | Запускает внешние инструменты доказательства внутри образов контейнеров вместо бинарных файлов из `PATH` хоста (эквивалентно `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Выбирает бэкенды пруверов для запуска (допускает повторное указание; по умолчанию `all`). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | Выбирает бэкенды пруверов для запуска (допускает повторное указание; по умолчанию `all`). |
 | `--strict` | `--external-prover-replay` | Проваливает шлюз при недоступности пруверов наряду с критическими ошибками. |
 
 #### Полоса предкомпилированной стандартной библиотеки и реестра (4 шлюза) {#precompiled-stdlib-registry-band-4-gates}
@@ -1106,10 +1106,13 @@ verum version [--verbose]
 ```
 VERUM_HOME=~/.verum               # корневой каталог инструментария
 VERUM_LOG=debug                   # уровень журналирования
-VERUM_SMT_TELEMETRY=1             # выводить телеметрию маршрутизации SMT
-VERUM_TARGET_DIR=target           # каталог результатов сборки
 VERUM_REGISTRY_TOKEN=...          # bearer-токен для публикации пакета
 ```
+
+Статистика маршрутизации SMT включается с помощью `verum build --smt-stats` или
+`[verify].enable_telemetry` / `[verify].persist_stats` в `verum.toml`
+(с сохранением в `.verum/state/smt-stats.json`), а не через переменную
+окружения.
 
 `verum package publish` считывает `VERUM_REGISTRY_TOKEN` раньше своего файла
 учётных данных. Требования к аутентификации и публикации см. в
@@ -1119,8 +1122,11 @@ VERUM_REGISTRY_TOKEN=...          # bearer-токен для публикаци�
 
 - **`verum.toml`** — манифест проекта (см.
   [verum.toml](/ru/docs/reference/verum-toml)).
-- **`.verum/config.toml`** — пользовательская конфигурация.
-- **`target/.verum-cache/`** — кэш сборки / VBC / доказательств.
+- **`target/.verum-cache/core/`** — кэш предкомпилированного ядра стандартной библиотеки.
+- **`target/.verum-check-cache/v1.bin`** — кэш инкрементальной проверки типов.
+- **`target/aot-object-cache/`** — кэш объектных файлов AOT.
+- **`target/.verum_cache/closure-hashes/`** — кэш верификации хешей замыканий.
+- **`.verum/verify-cache`** — постоянный кэш SMT-верификации.
 
 ## См. также {#see-also}
 

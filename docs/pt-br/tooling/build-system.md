@@ -4,7 +4,7 @@ title: Sistema de build
 description: "Documentação do Verum: Sistema de build."
 locale: "pt-br"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/pt-br/docs/tooling/build-system"
 ---
 
@@ -35,7 +35,7 @@ fn main() {
 Três perfis integrados:
 
 - **`dev`** (padrão) — compilação rápida, informações de depuração, CBGR ativo, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO, promoção agressiva de CBGR (`cbgr_checks = "optimized"`).
+- **`release`** — LLVM `-O3`, LTO opcional (`--lto` / `[linker].lto`), CBGR promovido por análise de escape (`--cbgr` / `[cbgr]`).
 - **`bench`** — otimizações de release com símbolos de depuração mantidos para profiling.
 
 ### Comparação de perfis {#profile-comparison}
@@ -43,7 +43,7 @@ Três perfis integrados:
 | Perfil | Invocação | Otimizações | Informações de depuração | Padrão de CBGR e verificação |
 |---|---|---|---|---|
 | `dev` | `verum build` | Compilação rápida (`opt_level = 0`) | Habilitadas | Verificações CBGR completas, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | Desabilitadas | CBGR promovido por análise de escape (`optimized`) |
+| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Desabilitadas | CBGR promovido por análise de escape |
 | `bench` | `verum bench` | `-O3` | Habilitadas (para profilers) | Otimizações de release com tabelas de símbolos |
 
 Para o esquema completo do manifesto (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), consulte a **[referência de `verum.toml`](/pt-br/docs/reference/verum-toml)**.
@@ -53,31 +53,42 @@ Personalize em `verum.toml` (campos de `[profile.<name>]` de `Profile`):
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # menos = melhor otimização, compilação mais lenta
 debug         = false
 incremental   = false          # força build limpo a cada alteração
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat (controle ativo de LTO)
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]` também analisa `lto`, `codegen_units` e `cbgr_checks` para
+compatibilidade de manifesto, embora essas três chaves em nível de perfil ainda
+não estejam conectadas em `NewCompilerOptions` — configure LTO com `--lto` ou
+`[linker].lto` / `[profile.release.linker].lto`, e o modo CBGR com `--cbgr` ou
+`[cbgr]`.
+
 ## Compilação incremental {#incremental-compilation}
 
-Impressões digitais por função indexadas por hashes do código-fonte e das dependências. Uma edição
-em `src/lib.vr` invalida apenas as funções realmente alteradas e
-seus dependentes transitivos. Armazenado em `target/.verum-cache/`.
+Os caches de compilação ficam distribuídos em diretórios dedicados sob `target/`
+e `.verum/`:
 
-Recompilação típica após uma edição de uma linha: ~200 ms para um projeto de 50 K-LOC.
+- `target/.verum-cache/core/` — cache do arquivo da stdlib core pré-compilada.
+- `target/.verum-check-cache/v1.bin` — cache incremental de verificação indexado
+  por digests do código-fonte e das dependências.
+- `target/aot-object-cache/` — arquivos-objeto AOT em cache.
+- `.verum/verify-cache` — veredictos de verificação SMT em cache.
+
+Consulte **[Arquitetura → compilação incremental](/pt-br/docs/architecture/incremental-compilation)**
+para as regras exatas de invalidação.
 
 ## Paralelismo {#parallelism}
 
 - **Inferência**: paralela por módulo via `rayon`.
-- **Otimização de MIR**: paralela por função.
-- **Codegen**: paralela por unidade de tradução, configurável via
-  `codegen-units`.
+- **Codegen VBC e LLVM**: lowering paralelo e passes de backend LLVM entre
+  módulos/funções.
 - **Verificação SMT**: paralela por obrigação, com cache compartilhado.
 
 `verum build -j 16` define explicitamente o nível de paralelismo.
@@ -272,17 +283,21 @@ degradação é aceitável desta vez.
 ```
 target/
 ├── debug/
-│   ├── myprog            # executável (ou myprog.cog para uma biblioteca)
-│   ├── myprog.vbc        # bytecode
-│   └── deps/             # artefatos de dependência
+│   ├── myprog                     # executável
+│   └── deps/                      # artefatos de dependência
 ├── release/
-│   └── myprog            # com LTO e símbolos removidos
-├── bench/drivers/        # drivers sintetizados por `verum bench --aot`
-├── test/                 # binários por teste + profraw de cobertura
-│   ├── pbt-regressions.json  # banco de regressões de PBT
-│   └── coverage/
-└── .verum-cache/         # impressões digitais incrementais
+│   └── myprog                     # binário nativo otimizado
+├── bench/drivers/                 # drivers sintetizados por `verum bench --aot`
+├── test/
+│   └── pbt-regressions.json       # banco de regressões de PBT
+├── aot-object-cache/              # cache de arquivos-objeto AOT
+├── .verum-cache/core/             # cache da stdlib core pré-compilada
+└── .verum-check-cache/v1.bin      # cache incremental de verificação
 ```
+
+`verum test --coverage` coleta contadores de ramos e linhas em memória via
+`__verum_coverage_counters` em vez de emitir arquivos LLVM `.profraw` /
+`.profdata` em `target/test/coverage/`.
 
 ## Workspace no estilo `cargo` {#cargo-like-workspace}
 
@@ -290,13 +305,12 @@ target/
 # verum.toml na raiz do workspace
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-Membros do workspace compartilham um lockfile; dependências comuns compartilham versões.
+`WorkspaceConfig` (`verum workspace`) atualmente lê `members` e `exclude`.
+Chaves como `default-members` e `[workspace.dependencies]` ainda não estão
+conectadas em `Config::load`. Membros do workspace compartilham um lockfile.
 
 ## Veja também {#see-also}
 

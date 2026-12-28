@@ -4,7 +4,7 @@ title: Sistem Build
 description: "Dokumentasi Verum: Sistem Build."
 locale: "id"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/id/docs/tooling/build-system"
 ---
 
@@ -34,7 +34,7 @@ fn main() {
 Tiga profil bawaan:
 
 - **`dev`** (bawaan) — kompilasi cepat, info debug, CBGR aktif, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO, promosi CBGR agresif (`cbgr_checks = "optimized"`).
+- **`release`** — LLVM `-O3`, LTO opsional (`--lto` / `[linker].lto`), CBGR yang dipromosikan pelolosan (`--cbgr` / `[cbgr]`).
 - **`bench`** — optimasi rilis dengan simbol debug dipertahankan untuk pemrofilan.
 
 ### Perbandingan profil {#profile-comparison}
@@ -42,7 +42,7 @@ Tiga profil bawaan:
 | Profil | Pemanggilan | Optimasi | Info debug | Default CBGR & verifikasi |
 |---|---|---|---|---|
 | `dev` | `verum build` | Kompilasi cepat (`opt_level = 0`) | Aktif | Pemeriksaan CBGR penuh, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | Nonaktif | CBGR yang dipromosikan pelolosan (`optimized`) |
+| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Nonaktif | CBGR yang dipromosikan pelolosan |
 | `bench` | `verum bench` | `-O3` | Aktif (untuk *profiler*) | Optimasi rilis dengan tabel simbol |
 
 Untuk skema manifes lengkap (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), lihat **[referensi `verum.toml`](/id/docs/reference/verum-toml)**.
@@ -52,31 +52,42 @@ Sesuaikan di `verum.toml` (bidang `[profile.<name>]` dari `Profile`):
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # lebih sedikit = optimasi lebih baik, kompilasi lebih lambat
 debug         = false
 incremental   = false          # paksa build bersih di setiap perubahan
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat (kontrol LTO aktif)
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]` juga mengurai `lto`, `codegen_units`, dan `cbgr_checks`
+untuk kompatibilitas manifes, meskipun ketiga kunci tingkat profil tersebut
+belum disambungkan ke `NewCompilerOptions` — konfigurasikan LTO dengan `--lto`
+atau `[linker].lto` / `[profile.release.linker].lto`, dan mode CBGR dengan
+`--cbgr` atau `[cbgr]`.
+
 ## Kompilasi inkremental {#incremental-compilation}
 
-Sidik jari per fungsi yang dikunci pada hash sumber + dependensi. Perubahan
-pada `src/lib.vr` hanya membatalkan validasi fungsi yang benar-benar berubah beserta
-dependensi hilir transitifnya. Disimpan di `target/.verum-cache/`.
+Singgahan kompilasi tersebar di beberapa direktori khusus di bawah `target/`
+dan `.verum/`:
 
-Build ulang tipikal setelah perubahan satu baris: ~200 ms untuk proyek 50 K-LOC.
+- `target/.verum-cache/core/` — singgahan arsip stdlib core prakompilasi.
+- `target/.verum-check-cache/v1.bin` — singgahan pemeriksaan inkremental yang
+  dikunci pada digest sumber dan dependensi.
+- `target/aot-object-cache/` — berkas objek AOT yang disinggahkan.
+- `.verum/verify-cache` — putusan verifikasi SMT yang disinggahkan.
+
+Lihat **[Arsitektur → kompilasi inkremental](/id/docs/architecture/incremental-compilation)**
+untuk aturan invalidasi tepatnya.
 
 ## Paralelisme {#parallelism}
 
 - **Inferensi**: paralel per modul melalui `rayon`.
-- **Optimisasi MIR**: paralel per fungsi.
-- **Codegen**: paralel per unit translasi, dapat dikonfigurasi melalui
-  `codegen-units`.
+- **Codegen VBC & LLVM**: penurunan (*lowering*) paralel dan pass backend LLVM
+  di seluruh modul/fungsi.
 - **Verifikasi SMT**: paralel per kewajiban, singgahan bersama.
 
 `verum build -j 16` menetapkan tingkat paralelisme secara eksplisit.
@@ -271,17 +282,21 @@ bahwa degradasi tersebut dapat diterima untuk kali ini.
 ```
 target/
 ├── debug/
-│   ├── myprog            # executable (or myprog.cog for a library)
-│   ├── myprog.vbc        # bytecode
-│   └── deps/             # dependency artefacts
+│   ├── myprog                     # executable
+│   └── deps/                      # dependency artefacts
 ├── release/
-│   └── myprog            # LTO'd, stripped
-├── bench/drivers/        # `verum bench --aot` synthesised drivers
-├── test/                 # per-test binaries + coverage profraw
-│   ├── pbt-regressions.json  # PBT regression database
-│   └── coverage/
-└── .verum-cache/         # incremental fingerprints
+│   └── myprog                     # optimised native binary
+├── bench/drivers/                 # `verum bench --aot` synthesised drivers
+├── test/
+│   └── pbt-regressions.json       # PBT regression database
+├── aot-object-cache/              # AOT object-file cache
+├── .verum-cache/core/             # precompiled stdlib core cache
+└── .verum-check-cache/v1.bin      # incremental check cache
 ```
+
+`verum test --coverage` mengumpulkan pencacah cabang dan baris di memori melalui
+`__verum_coverage_counters` alih-alih menghasilkan berkas `.profraw` / `.profdata`
+LLVM di bawah `target/test/coverage/`.
 
 ## Ruang kerja bergaya `cargo` {#cargo-like-workspace}
 
@@ -289,13 +304,12 @@ target/
 # verum.toml di akar ruang kerja
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-Anggota ruang kerja berbagi berkas kunci (*lockfile*); dependensi umum berbagi versi.
+`WorkspaceConfig` (`verum workspace`) saat ini membaca `members` dan `exclude`.
+Kunci seperti `default-members` dan `[workspace.dependencies]` belum disambungkan
+ke `Config::load`. Anggota ruang kerja berbagi berkas kunci (*lockfile*).
 
 ## Lihat juga {#see-also}
 

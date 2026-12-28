@@ -4,7 +4,7 @@ title: 执行环境（θ+）
 description: 内存、能力、错误恢复与并发如何在单一运行时结构中统一——对照实现记录 Verum 运行时的内部机制。
 locale: "zh"
 canonicalId: "architecture/execution-environment"
-canonicalSha256: "48c3fca1a676256a"
+canonicalSha256: "11a398be6479468f"
 slug: "/zh/docs/architecture/execution-environment"
 ---
 
@@ -158,7 +158,7 @@ public type EnvInlineCircuitBreaker is {
 
 ```verum
 @repr(C) @size(32)
-public type InlineRetryPolicy is {
+public type EnvInlineRetryPolicy is {
     type_id_hash:       UInt64,   // 用于按错误类型查找
     max_attempts:       UInt16,
     current_attempt:    UInt16,

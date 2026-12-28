@@ -4,7 +4,7 @@ title: "Bộ máy lint"
 description: "Cách verum lint kết hợp bộ máy quét văn bản chịu lỗi cú pháp và bộ máy duyệt AST verum_fast_parser với quy tắc tùy chỉnh khai báo và bộ nhớ đệm mã băm theo từng tệp."
 locale: "vi"
 canonicalId: "architecture/lint-engine"
-canonicalSha256: "fee8d297b37b46e9"
+canonicalSha256: "0331748e396439b1"
 slug: "/vi/docs/architecture/lint-engine"
 ---
 
@@ -211,8 +211,8 @@ Các quy tắc người dùng tham gia miễn phí vào mọi tính năng hạ l
 
 Vì các chẩn đoán lint mang tính tất định đối với một bộ ba `(source, LintConfig,
 verum_cli version)`, trình lint lưu bền vững kết quả theo từng tệp trong
-`target/lint-cache/<config-hash>/<source-hash>.json` cùng với tệp `index.json`
-ở cấp cao nhất (được triển khai trong `commands::lint_cache`). Bất kỳ thay đổi
+`target/lint-cache/<config-hash>/<source-hash>.json` (được triển khai trong
+`commands::lint_cache`). Bất kỳ thay đổi
 nào đối với thiết lập `[lint]`, bộ thiết lập sẵn, quy tắc tùy chỉnh hoặc phiên
 bản `verum_cli` đều tạo ra một thư mục `<config-hash>` mới; khóa theo tệp gộp
 cả đường dẫn tệp và các byte mã nguồn để các quy tắc nhạy theo đường dẫn được

@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Không gian làm việc đồ họa trên trình duyệt để chỉnh sửa mã Verum cục bộ và trên nút từ xa, gỡ lỗi VBC tương tác, Proof Infoview, thăng cấp CBGR, điểm kiểm tra và cộng tác tác nhân được xét duyệt."
 locale: "vi"
 canonicalId: "tooling/studio"
-canonicalSha256: "abc758755e9ebd65"
+canonicalSha256: "87516fbf362d7ece"
 slug: "/vi/docs/tooling/studio"
 ---
 
@@ -945,7 +945,8 @@ Trong trình soạn thảo, máy chủ ngôn ngữ điều khiển
 **Phân cấp lời gọi (Call Hierarchy)** (**Alt + Shift + H**),
 **Phân cấp kiểu (Type Hierarchy)**,
 **Đi tới định nghĩa kiểu (Go to Type Definition)**,
-**Đi tới triển khai (Go to Implementation)** (**Alt + F12**),
+**Đi tới triển khai (Go to Implementation)** (**Alt + Shift + F12**; **Alt + F12**
+mở **Xem nhanh định nghĩa (Peek Definition)**),
 **Ký hiệu tài liệu và không gian làm việc (Document and Workspace Symbols)**
 (**Command/Ctrl + Shift + O** / **Alt + Shift + O**), và
 **Tìm tất cả tham chiếu (Find All References)** (**Shift + F12**).

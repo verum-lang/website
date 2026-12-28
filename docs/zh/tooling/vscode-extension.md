@@ -4,7 +4,7 @@ title: VS Code 扩展
 description: "Visual Studio Code 的 Verum 语言支持——语法高亮、LSP、内联提示、调试器与性能剖析仪表盘。"
 locale: "zh"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/zh/docs/tooling/vscode-extension"
 ---
 
@@ -217,7 +217,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 | `async-fn` / `spawn` / `nursery` / `select` | 异步 / 结构化并发 |
 | `ref-checked` / `ref-unsafe` | CBGR 层级符号 |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | 证明构造 |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | 标签字面量脚手架 |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | 标签字面量脚手架 |
 | `fstring` / `fstring-multi` / `raw-string` | 字符串字面量形态 |
 
 ## 调试 {#debugging}

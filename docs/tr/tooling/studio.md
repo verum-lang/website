@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Yerel ve uzak düğümlerde Verum düzenleme, etkileşimli VBC hata ayıklama, Proof Infoview, CBGR yükseltmesi, kontrol noktaları ve denetimli ajan iş birliği için tarayıcı tabanlı grafik çalışma alanı."
 locale: "tr"
 canonicalId: "tooling/studio"
-canonicalSha256: "abc758755e9ebd65"
+canonicalSha256: "87516fbf362d7ece"
 slug: "/tr/docs/tooling/studio"
 ---
 
@@ -870,7 +870,8 @@ Düzenleyicide dil sunucusu **anlamsal belirteç vurgulama** (`&checked`,
 **LSP kod katlama**, canlı `activeParameter` izlemeli **İmza Yardımı**, **Satır
 İçi İpuçları** (çıkarılan türler ve parametre adları), **Çağrı Hiyerarşisi**
 (**Alt + Shift + H**), **Tür Hiyerarşisi**, **Tür Tanımına Git**, **Uygulamaya
-Git** (**Alt + F12**), **Belge ve Çalışma Alanı Sembolleri** (**Command/Ctrl + Shift + O** /
+Git** (**Alt + Shift + F12**; **Alt + F12** **Tanıma Göz At** penceresini açar),
+**Belge ve Çalışma Alanı Sembolleri** (**Command/Ctrl + Shift + O** /
 **Alt + Shift + O**) ve **Tüm Başvuruları Bul** (**Shift + F12**) özelliklerini
 yönetir. **Tanılar**'ı açmak için düzenleyici durum çubuğundaki analiz göstergesini
 seçin. İçe aktarılan bir bildirimden gelen tanılar bağımlılık dosyasını ve onun

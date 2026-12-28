@@ -4,7 +4,7 @@ title: ビルドシステム
 description: "Verum ドキュメント：ビルドシステム。"
 locale: "ja"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/ja/docs/tooling/build-system"
 ---
 
@@ -32,7 +32,7 @@ fn main() {
 3 つの組み込みプロファイルがあります：
 
 - **`dev`**（デフォルト） — 高速なコンパイル、デバッグ情報あり、CBGR（ケイパビリティ付き世代参照）有効、`@verify(runtime)`。
-- **`release`** — LLVM `-O3`、LTO、積極的な CBGR 昇格（`cbgr_checks = "optimized"`）。
+- **`release`** — LLVM `-O3`、オプションの LTO（`--lto` / `[linker].lto`）、エスケープ昇格済み CBGR（`--cbgr` / `[cbgr]`）。
 - **`bench`** — プロファイリング用にデバッグシンボルを保持した release 最適化。
 
 ### プロファイルの比較 {#profile-comparison}
@@ -40,7 +40,7 @@ fn main() {
 | プロファイル | 呼び出しコマンド | 最適化 | デバッグ情報 | CBGR と検証のデフォルト |
 |---|---|---|---|---|
 | `dev` | `verum build` | 高速コンパイル（`opt_level = 0`） | 有効 | 完全な CBGR チェック、`@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | 無効 | エスケープ昇格済み CBGR（`optimized`） |
+| `release` | `verum build --release` | `-O3`（+ `--lto` / `[linker].lto`） | 無効 | エスケープ昇格済み CBGR |
 | `bench` | `verum bench` | `-O3` | 有効（プロファイラ向け） | シンボルテーブル付きの release 最適化 |
 
 マニフェストの完全なスキーマ（`[profile.*]`、`[linker]`、`[runtime]`、`[verify]`）については、**[`verum.toml` リファレンス](/ja/docs/reference/verum-toml)** を参照してください。
@@ -50,29 +50,34 @@ fn main() {
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # 少ないほど最適化が効くがコンパイルは遅くなる
 debug         = false
 incremental   = false          # 変更ごとにクリーンビルドを強制
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat（有効な LTO 制御）
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]` はマニフェスト互換性のために `lto`、`codegen_units`、および `cbgr_checks` もパースしますが、これら 3 つのプロファイルレベルのキーはまだ `NewCompilerOptions` に接続されていません。LTO は `--lto` または `[linker].lto` / `[profile.release.linker].lto` で、CBGR モードは `--cbgr` または `[cbgr]` で設定してください。
+
 ## インクリメンタルコンパイル {#incremental-compilation}
 
-ソースと依存関係のハッシュをキーとする関数単位のフィンガープリントを使用します。`src/lib.vr` への
-編集は、実際に変更された関数とその推移的な下流のみを無効化します。キャッシュは `target/.verum-cache/` に保存されます。
+コンパイルキャッシュは `target/` および `.verum/` 配下の専用ディレクトリに分かれて保存されます：
 
-1 行編集後の典型的な再ビルド時間：50 K-LOC 規模のプロジェクトで約 200 ms。
+- `target/.verum-cache/core/` — プリコンパイル済み標準ライブラリ（stdlib）コアアーカイブキャッシュ。
+- `target/.verum-check-cache/v1.bin` — ソースおよび依存関係のダイジェストをキーとするインクリメンタルチェックキャッシュ。
+- `target/aot-object-cache/` — キャッシュされた AOT オブジェクトファイル。
+- `.verum/verify-cache` — キャッシュされた SMT 検証判定結果。
+
+正確な無効化ルールについては **[アーキテクチャ → インクリメンタルコンパイル](/ja/docs/architecture/incremental-compilation)** を参照してください。
 
 ## 並列実行 {#parallelism}
 
 - **型推論**：`rayon` によるモジュール単位の並列実行。
-- **MIR 最適化**：関数単位の並列実行。
-- **コード生成**：翻訳単位ごとの並列実行（`codegen-units` で設定可能）。
+- **VBC および LLVM コード生成**：モジュール／関数をまたいだ並列ローワリングおよび LLVM バックエンドパス。
 - **SMT 検証**：検証義務ごとの並列実行、共有キャッシュ使用。
 
 `verum build -j 16` で並列度を明示的に指定できます。
@@ -255,17 +260,19 @@ verum build --lenient          # 縮退箇所を失敗ではなく警告にす�
 ```
 target/
 ├── debug/
-│   ├── myprog            # 実行ファイル（ライブラリの場合は myprog.cog）
-│   ├── myprog.vbc        # バイトコード
-│   └── deps/             # 依存関係の成果物
+│   ├── myprog                     # 実行ファイル
+│   └── deps/                      # 依存関係の成果物
 ├── release/
-│   └── myprog            # LTO 適用・シンボル除去済み
-├── bench/drivers/        # `verum bench --aot` で合成されたドライバ
-├── test/                 # テストごとのバイナリ＋カバレッジ profraw
-│   ├── pbt-regressions.json  # PBT リグレッションデータベース
-│   └── coverage/
-└── .verum-cache/         # インクリメンタルフィンガープリント
+│   └── myprog                     # 最適化済みネイティブバイナリ
+├── bench/drivers/                 # `verum bench --aot` で合成されたドライバ
+├── test/
+│   └── pbt-regressions.json       # PBT リグレッションデータベース
+├── aot-object-cache/              # AOT オブジェクトファイルキャッシュ
+├── .verum-cache/core/             # プリコンパイル済み標準ライブラリコアキャッシュ
+└── .verum-check-cache/v1.bin      # インクリメンタルチェックキャッシュ
 ```
+
+`verum test --coverage` は、`target/test/coverage/` 配下に LLVM の `.profraw` / `.profdata` ファイルを出力するのではなく、`__verum_coverage_counters` を介してメモリ上に分岐および行カウンタを収集します。
 
 ## `cargo` 風ワークスペース {#cargo-like-workspace}
 
@@ -273,13 +280,10 @@ target/
 # ワークスペースルートの verum.toml
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-ワークスペースメンバーはロックファイルを共有し、共通の依存関係は同じバージョンを共有します。
+`WorkspaceConfig`（`verum workspace`）は現在 `members` と `exclude` を読み込みます。`default-members` や `[workspace.dependencies]` などのキーはまだ `Config::load` に接続されていません。ワークスペースメンバーはロックファイルを共有します。
 
 ## 関連項目 {#see-also}
 

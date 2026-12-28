@@ -4,7 +4,7 @@ title: CLI
 description: "Documentação do Verum: CLI."
 locale: "pt-br"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/pt-br/docs/tooling/cli"
 ---
 
@@ -398,7 +398,7 @@ Estas flags modificam um modo de auditoria específico em vez de atuarem como ga
 |------|----------|--------|
 | `--no-coord` | `verum audit` simples | Pula a passagem padrão de coordenadas por teorema que `verum audit` simples executa junto com a auditoria de dependências; ignorada quando qualquer flag de gate específica é definida. |
 | `--docker` | `--cross-format-roundtrip` | Executa ferramentas de prova externas dentro de imagens de contêiner em vez de binários no `PATH` do hospedeiro (equivalente a `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Seleciona quais backends de provador invocar (repetível; padrão `all`). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | Seleciona quais backends de provador invocar (repetível; padrão `all`). |
 | `--strict` | `--external-prover-replay` | Falha o gate em provadores indisponíveis, além de erros graves. |
 
 #### Faixa de stdlib pré-compilada e registro (4 gates) {#precompiled-stdlib-registry-band-4-gates}
@@ -1074,10 +1074,13 @@ e `-F` controlam os níveis de lint em `verum build`.
 ```
 VERUM_HOME=~/.verum               # raiz da toolchain
 VERUM_LOG=debug                   # nível de log
-VERUM_SMT_TELEMETRY=1             # emite telemetria de roteamento SMT
-VERUM_TARGET_DIR=target           # diretório de saída de compilação
 VERUM_REGISTRY_TOKEN=...          # token Bearer para publicação de pacote
 ```
+
+As estatísticas de roteamento SMT são habilitadas via `verum build --smt-stats` ou
+`[verify].enable_telemetry` / `[verify].persist_stats` em `verum.toml`
+(persistindo em `.verum/state/smt-stats.json`), em vez de uma variável de
+ambiente.
 
 `verum package publish` lê `VERUM_REGISTRY_TOKEN` antes de seu arquivo de
 credenciais. Consulte [Pacotes de cog](/pt-br/docs/tooling/cog-packages#publishing) para requisitos de autenticação
@@ -1086,8 +1089,11 @@ e publicação.
 ## Arquivos de configuração {#configuration-files}
 
 - **`verum.toml`** — manifesto do projeto (consulte [verum.toml](/pt-br/docs/reference/verum-toml)).
-- **`.verum/config.toml`** — configuração em nível de usuário.
-- **`target/.verum-cache/`** — cache de compilação / VBC / provas.
+- **`target/.verum-cache/core/`** — cache da stdlib core pré-compilada.
+- **`target/.verum-check-cache/v1.bin`** — cache incremental de verificação de tipos.
+- **`target/aot-object-cache/`** — cache de arquivos-objeto AOT.
+- **`target/.verum_cache/closure-hashes/`** — cache de verificação por hash de fechamento.
+- **`.verum/verify-cache`** — cache persistente de verificação SMT.
 
 ## Veja também {#see-also}
 

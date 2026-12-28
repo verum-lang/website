@@ -4,7 +4,7 @@ title: "3커널 차분 검증"
 description: "표준 24-인증서 배터리에 대한 N-방향 일치 게이트: Slot A(proof_checker 양방향 + WHNF), Slot B(proof_checker_nbe 평가에 의한 정규화), Slot C(kernel_v0 매니페스트 기반 검증기). 두 가지 항 검사 알고리즘과 직접 검사기 정책 래퍼를 인증서별로 비교하며, 불일치 시 감사가 실패합니다."
 locale: "ko"
 canonicalId: "architecture/three-kernel-differential"
-canonicalSha256: "de39b92c1c53c450"
+canonicalSha256: "a1dd892da0c354b9"
 slug: "/ko/docs/architecture/three-kernel-differential"
 ---
 
@@ -125,7 +125,7 @@ Slot C는 Slot A를 호출한 뒤 정책 검사를 추가하므로, 해당 호�
 2. **함수가 아닌 헤드에 대한 적용.** NbE 커널은 `apply_value`의 폴백이
    적용을 조용히 버렸기 때문에 `App(Universe(MAX-1), x) ≡ Universe(MAX-1)`을
    수락했습니다. Slot A는 `NotAFunction`으로 거부했지만, Slot B의 조용한 축약은
-   거짓 수락(false accept)을 초래했습니다. `Neutral::NStuck(Box<Value>)`를 도입하여
+   거짓 수락(false accept)을 초래했습니다. `Neutral::NStuck(Arc<Value>)`를 도입하여
    해결했습니다. 이제 함수가 아닌 헤드는 `NApp(NStuck(f), x)`로 감싸지므로 `def_eq`가
    적용을 구조적으로 인식하고 `App(stuck, x)`를 단순한 `stuck`과 절대 동일시하지 않습니다.
    동일한 게이트가 이제 비정규 스크루티니(scrutinee)에 대한 `Fst`/`Snd` 및

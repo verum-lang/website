@@ -4,7 +4,7 @@ title: CLI
 description: "Dokumentacja Verum: CLI."
 locale: "pl"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/pl/docs/tooling/cli"
 ---
 
@@ -395,7 +395,7 @@ Te flagi modyfikują określony tryb audytu zamiast działać jako samodzielne b
 |-------|------------|-------|
 | `--no-coord` | Gołe `verum audit` | Pomija domyślnie włączony przebieg współrzędnych dla poszczególnych twierdzeń uruchamiany przez gołe `verum audit` obok audytu zależności; ignorowana przy podaniu dowolnej konkretnej flagi bramki audytowej. |
 | `--docker` | `--cross-format-roundtrip` | Uruchamia obce narzędzia dowodowe wewnątrz obrazów kontenerów zamiast binariów ze ścieżki `PATH` hosta (odpowiednik `VERUM_FOREIGN_TOOL_BACKEND=docker`). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | Wybiera backendy dowodzicieli do wywołania (powtarzalna; domyślnie `all`). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | Wybiera backendy dowodzicieli do wywołania (powtarzalna; domyślnie `all`). |
 | `--strict` | `--external-prover-replay` | Powoduje niepowodzenie bramki przy niedostępnych dowodzicielach oraz przy twardych błędach. |
 
 #### Pasmo prekompilowanej biblioteki standardowej i rejestru (4 bramki) {#precompiled-stdlib-registry-band-4-gates}
@@ -1065,10 +1065,13 @@ oraz `-F` sterują poziomami lintów w `verum build`.
 ```
 VERUM_HOME=~/.verum               # katalog główny zestawu narzędzi
 VERUM_LOG=debug                   # poziom logowania
-VERUM_SMT_TELEMETRY=1             # emituj telemetrię routingu SMT
-VERUM_TARGET_DIR=target           # katalog wyjściowy budowania
 VERUM_REGISTRY_TOKEN=...          # token Bearer do publikacji pakietów
 ```
+
+Statystyki routingu SMT są włączane przez `verum build --smt-stats` lub
+`[verify].enable_telemetry` / `[verify].persist_stats` w `verum.toml`
+(zapisywane trwale w `.verum/state/smt-stats.json`), a nie przez zmienną
+środowiskową.
 
 `verum package publish` odczytuje `VERUM_REGISTRY_TOKEN` przed swoim plikiem
 poświadczeń. Zobacz [Pakiety cogów](/pl/docs/tooling/cog-packages#publishing), aby poznać
@@ -1077,8 +1080,11 @@ wymagania dotyczące uwierzytelniania i publikacji.
 ## Pliki konfiguracyjne {#configuration-files}
 
 - **`verum.toml`** — manifest projektu (zobacz [verum.toml](/pl/docs/reference/verum-toml)).
-- **`.verum/config.toml`** — konfiguracja użytkownika.
-- **`target/.verum-cache/`** — pamięć podręczna budowania / VBC / dowodów.
+- **`target/.verum-cache/core/`** — pamięć podręczna prekompilowanego modułu core biblioteki standardowej.
+- **`target/.verum-check-cache/v1.bin`** — przyrostowa pamięć podręczna sprawdzania typów.
+- **`target/aot-object-cache/`** — pamięć podręczna plików obiektowych AOT.
+- **`target/.verum_cache/closure-hashes/`** — pamięć podręczna weryfikacji skrótów domknięć.
+- **`.verum/verify-cache`** — trwała pamięć podręczna weryfikacji SMT.
 
 ## Zobacz też {#see-also}
 

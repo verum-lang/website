@@ -4,7 +4,7 @@ title: "命令行界面 (CLI)"
 description: "Verum 文档：命令行界面 (CLI)。"
 locale: "zh"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/zh/docs/tooling/cli"
 ---
 
@@ -295,7 +295,7 @@ verum fmt [--check]
 |------|----------|------|
 | `--no-coord` | 裸调用 `verum audit` | 跳过裸调用 `verum audit` 在依赖审计之外默认运行的按定理坐标检查；当指定任何具体审计门控标志时会被忽略。 |
 | `--docker` | `--cross-format-roundtrip` | 在容器镜像内部而非宿主机 `PATH` 二进制文件中运行外部证明工具（等价于 `VERUM_FOREIGN_TOOL_BACKEND=docker`）。 |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | 选择要调用的证明器后端（可重复指定；默认为 `all`）。 |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | 选择要调用的证明器后端（可重复指定；默认为 `all`）。 |
 | `--strict` | `--external-prover-replay` | 在证明器不可用以及硬错误时均使该门控失败。 |
 
 #### 预编译标准库与注册表分段（4 个门控） {#precompiled-stdlib-registry-band-4-gates}
@@ -763,18 +763,21 @@ verum version [--verbose]
 ```
 VERUM_HOME=~/.verum               # 工具链根目录
 VERUM_LOG=debug                   # 日志级别
-VERUM_SMT_TELEMETRY=1             # 输出 SMT 路由遥测数据
-VERUM_TARGET_DIR=target           # 构建输出目录
 VERUM_REGISTRY_TOKEN=...          # 包发布的 Bearer 令牌
 ```
+
+SMT 路由统计信息通过 `verum build --smt-stats` 或 `verum.toml` 中的 `[verify].enable_telemetry` / `[verify].persist_stats` 启用（持久化至 `.verum/state/smt-stats.json`），而非通过环境变量配置。
 
 `verum package publish` 会优先于其凭据文件读取 `VERUM_REGISTRY_TOKEN`。认证与发布要求见 [Cog 包](/zh/docs/tooling/cog-packages#publishing)。
 
 ## 配置文件 {#configuration-files}
 
 - **`verum.toml`** — 项目清单（见 [verum.toml](/zh/docs/reference/verum-toml)）。
-- **`.verum/config.toml`** — 用户级配置。
-- **`target/.verum-cache/`** — 构建 / VBC / 证明缓存。
+- **`target/.verum-cache/core/`** — 预编译标准库核心缓存。
+- **`target/.verum-check-cache/v1.bin`** — 增量类型检查缓存。
+- **`target/aot-object-cache/`** — AOT 目标文件缓存。
+- **`target/.verum_cache/closure-hashes/`** — 闭包哈希验证缓存。
+- **`.verum/verify-cache`** — 持久化 SMT 验证缓存。
 
 ## 另请参阅 {#see-also}
 

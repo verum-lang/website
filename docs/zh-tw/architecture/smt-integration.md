@@ -4,7 +4,7 @@ title: "SMT 整合"
 description: "說明 verum_smt 如何將驗證義務轉譯為 SMT-LIB、跨求解器配接器路由理論、執行投資組合（portfolio）策略、快取結果，並強制執行求解器至核心之間的信任邊界。"
 locale: "zh-tw"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "e5d620a564d45765"
+canonicalSha256: "0edb3e76b710d86b"
 slug: "/zh-tw/docs/architecture/smt-integration"
 ---
 
@@ -61,7 +61,7 @@ flowchart TD
     PF --> CACHE
 ```
 
-`CACHE` 上游的每個方塊皆位於 `verum_smt` 之中。與編譯器其餘部分的邊界是 `SmtBackend` 配接器特質（`solver_adapters.rs` + `solver_capability.rs`）；具體的配接器置於功能旗標（feature flags）之後，使同一條編譯管線無須更動驗證器即可連結不同的求解器集合。
+`CACHE` 上游的每個方塊皆位於 `verum_smt` 之中。與編譯器其餘部分的邊界是 `SmtBackend` 配接器特質（`backend_trait.rs` + `solver.rs`），其中 `PortfolioSolver` 位於 `solver_adapters.rs`，而能力中繼資料位於 `solver_capability.rs`；具體的配接器置於功能旗標（feature flags）之後，使同一條編譯管線無須更動驗證器即可連結不同的求解器集合。
 
 ## 轉譯 {#translation}
 
@@ -126,7 +126,7 @@ SMT:   (forall ((i Int))
 
 ## 快取機制 {#caching}
 
-每項驗證義務都具備一個經過 SMT-LIB 正規化後的指紋（SHA-256）。證明結果會依專案快取於 `target/smt-cache/` 底下。失效規則如下：
+每項驗證義務都具備一個經過 SMT-LIB 正規化後的指紋（SHA-256）。證明結果會依專案快取於 `.verum/verify-cache` 底下。失效規則如下：
 
 - **快取命中**：將儲存的結果對照目前的義務指紋重新驗證；若相符，則直接短路該義務並重複使用結果。
 - **配接器升級**：指紋中包含配接器版本，因此升級配接器僅會使部分項目失效，同時保留配接器未更動的義務快取。
@@ -191,7 +191,7 @@ verum smt-stats --reset      # 列印後清除
 | 字串與非線性算術 (`NIA`) | 搜尋成本顯著較高；路由至專用配接器或投資組合競速。 |
 | 立方 / 路徑重寫 | 先由 `cubical_tactic.rs` 拆解，再將可判定的子義務交給 SMT。 |
 
-請使用 `verum build --smt-stats`、`verum smt-stats` 與 `VERUM_SMT_TELEMETRY=1` 量測您專案上的實際義務分佈與求解器耗時，並透過 `target/smt-cache/` 在不同建置之間重複使用未變更義務的判決結果。
+請使用 `verum build --smt-stats`、`verum smt-stats`，或透過 `verum.toml` 中的 `[verify].enable_telemetry` / `[verify].persist_stats` 量測您專案上的實際義務分佈與求解器耗時，並透過 `.verum/verify-cache` 在不同建置之間重複使用未變更義務的判決結果。
 
 ## 組態參數旋鈕 {#configuration-knobs}
 
@@ -259,7 +259,7 @@ verum smt-stats --reset      # 列印後清除
 | 欄位             | 預設值   | 效果 |
 |------------------|---------:|------|
 | `cache_size`     | `10 000` | 子型別蘊涵結果快取的 LRU 上限。 |
-| `timeout_ms`     |    `100` | 單次查詢的時間預算；每當 `[verify].solver_timeout_ms` 或 `RefinementConfig.timeout_ms` 變更時動態更新。 |
+| `smt_timeout_ms` |    `100` | 單次查詢的時間預算；每當 `[verify].solver_timeout_ms` 或 `RefinementConfig.timeout_ms` 變更時動態更新。 |
 
 ### `BisimulationConfig` —— 餘歸納互模擬 {#bisimulationconfig-coinductive-bisimulation}
 

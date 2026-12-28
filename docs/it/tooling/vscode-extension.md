@@ -4,7 +4,7 @@ title: Estensione per VS Code
 description: "Verum per VS Code — evidenziazione della sintassi, LSP, suggerimenti inline, debugger, dashboard di profilazione."
 locale: "it"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/it/docs/tooling/vscode-extension"
 ---
 
@@ -281,7 +281,7 @@ I prefissi più comuni:
 | `async-fn` / `spawn` / `nursery` / `select` | Async / concorrenza strutturata |
 | `ref-checked` / `ref-unsafe` | Sigilli dei livelli CBGR |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Costrutti di prova |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Modelli per letterali con tag |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Modelli per letterali con tag |
 | `fstring` / `fstring-multi` / `raw-string` | Forme per letterali stringa |
 
 ## Debug {#debugging}

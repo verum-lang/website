@@ -4,7 +4,7 @@ title: Verum Studio
 description: "Un espace de travail graphique dans le navigateur pour l'édition Verum en local et sur nœud distant, le débogage VBC interactif, Proof Infoview, la promotion CBGR, les points de contrôle et la collaboration supervisée avec des agents."
 locale: "fr"
 canonicalId: "tooling/studio"
-canonicalSha256: "abc758755e9ebd65"
+canonicalSha256: "87516fbf362d7ece"
 slug: "/fr/docs/tooling/studio"
 ---
 
@@ -875,8 +875,8 @@ Dans l'éditeur, le serveur de langage pilote la **coloration par jetons sémant
 **pliage de code LSP**, l'**aide à la signature** avec suivi en direct de
 `activeParameter`, les **indications intégrées (Inlay Hints)** (types inférés et noms de
 paramètres), la **hiérarchie des appels** (**Alt + Maj + H**), la **hiérarchie des
-types**, **Aller à la définition de type**, **Aller à l'implémentation** (**Alt + F12**),
-les **symboles du document et de l'espace de travail** (**Command/Ctrl + Maj + O** /
+types**, **Aller à la définition de type**, **Aller à l'implémentation** (**Alt + Shift + F12** ; **Alt + F12**
+ouvre **Peek Definition**), les **symboles du document et de l'espace de travail** (**Command/Ctrl + Maj + O** /
 **Alt + Maj + O**), ainsi que **Rechercher toutes les références** (**Maj + F12**).
 Sélectionnez l'indicateur d'analyse dans la barre d'état de l'éditeur pour
 ouvrir **Diagnostics**. Les diagnostics provenant d'une déclaration importée affichent le

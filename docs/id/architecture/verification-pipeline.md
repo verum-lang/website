@@ -4,7 +4,7 @@ title: Alur Verifikasi
 description: "Subsistem verifikasi SMT — VCGen, perutean, portofolio, ekstraksi bukti dan batas pemutaran ulang, caching, serta API pemeriksaan kernel tepercaya."
 locale: "id"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/id/docs/architecture/verification-pipeline"
 ---
 
@@ -99,25 +99,31 @@ lingkup yang membentuk konteksnya, predikat tujuan, rentang sumber tempat
 ia dipancarkan, dan mode verifikasi (`runtime` / `static` / `smt` / `portfolio`
 / `certified`).
 
-Enumerasi `ObligationKind` mencakup setiap alasan sebuah kewajiban dapat
-dimunculkan:
+Dua enumerasi `ObligationKind` memodelkan kewajiban yang dibawa melalui
+`verum_verification`:
 
-| Jenis                      | Sumber |
-|----------------------------|--------|
-| `RefinementWellFormed`     | Tipe penyempurnaan seperti `Int { self > 0 }`. |
-| `RefinementSubsumption`    | Batas penyempitan / subtipe. |
-| `Precondition`             | Klausa `where requires`. |
-| `Postcondition`            | Klausa `where ensures`. |
-| `LoopInvariant`            | Klausa `invariant`. |
-| `LoopTermination`          | Klausa `decreases`. |
-| `ArrayBounds`              | Akses `xs[i]` dengan indeks non-trivial. |
-| `ContextCapability`        | Pemeriksaan subsumpsi kapabilitas. |
-| `ReferencePromotion`       | Kueri promosi tingkat (`&T → &checked T`). |
-| `PatternExhaustiveness`    | Pemeriksaan kelengkapan `match`. |
+- **`verum_verification::context::ObligationKind`**: `RefinementConstraint`,
+  `MemorySafety`, `DataRaceFreedom`, `Precondition`, `Postcondition`,
+  `LoopInvariant`, `Termination`, dan `Custom`.
+- **`verum_verification::proof_validator::ObligationKind`** (bentuk
+  *wire* telemetri/diagnostik kanonis): `Precondition`, `Postcondition`,
+  `InvariantEstablishment`, `InvariantPreservation`, `Termination`,
+  `Assertion`, `Refinement`, `MemorySafety`, dan `UserGoal`.
 
-Sumber: `verum_compiler::phases::verification_phase::collect_obligations`
-ditambah kait di `verum_types::infer` yang memancarkan kewajiban selama
-analisis aliran.
+| Jenis | Sumber |
+|---|---|
+| `RefinementConstraint` / `Refinement` | Tipe penyempurnaan seperti `Int { self > 0 }` atau batas penyempitan. |
+| `Precondition` | Klausa `where requires`. |
+| `Postcondition` | Klausa `where ensures`. |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | Klausa `invariant` pada sebuah perulangan. |
+| `Termination` | Ukuran terminasi `decreases`. |
+| `MemorySafety` | Pemeriksaan CBGR / keamanan referensi. |
+| `DataRaceFreedom` | Pemeriksaan keamanan konkurensi. |
+| `Assertion` / `UserGoal` / `Custom` | Asersi eksplisit dan tujuan pembuktian yang dipasok pengguna. |
+
+Sumber: `verum_verification::context`, `verum_verification::proof_validator`,
+serta kait di `verum_compiler::phases::verification_phase` dan
+`verum_types::infer` yang memancarkan kewajiban selama analisis aliran.
 
 ## 5.2 — Pengodean SMT {#5-2-smt-encoding}
 
@@ -176,7 +182,7 @@ Tiga strategi eksekusi:
 | **Portfolio** | Kedua solver ditambah pencarian bukti secara paralel; jawaban pertama menang | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate** | Portofolio ditambah teknik ortogonal; wajibkan kesepakatan; galat jika tidak sepakat | `@verify(certified)` |
 
-Batas waktu: bawaan 5 dtk per kewajiban, dapat dikonfigurasi melalui
+Batas waktu: bawaan 10 dtk (`10_000` ms) per kewajiban, dapat dikonfigurasi melalui
 `verum.toml [verify] solver_timeout_ms`. Saat batas waktu habis, strategi
 cadangan (`other-solver` secara bawaan) mencoba ulang dengan solver non-pilihan
 utama.
@@ -215,14 +221,14 @@ runtime.
 **Kunci**: SHA-256 dari teks kueri SMT-LIB terkanonisasi ditambah tupel versi
 solver dan hash konfigurasi.
 
-**Penyimpanan**: `target/smt-cache/`, dikunci per sidik jari kewajiban,
+**Penyimpanan**: `.verum/verify-cache`, dikunci per sidik jari kewajiban,
 menyimpan hasil verifikasi (`sat` / `unsat` / `unknown` / `timeout`) beserta
 metadata terkait.
 
 **Invalidasi**:
 - Perubahan teks kewajiban → hash baru, cache miss.
 - Pembaruan solver atau perubahan konfigurasi → ketidakcocokan tupel versi / hash konfigurasi, invalidasi.
-- Manual: hapus `target/smt-cache/` atau jalankan `verum clean --all`.
+- Manual: hapus `.verum/verify-cache` atau jalankan `verum clean --all`.
 
 Penerimaan cache menggunakan kembali putusan verifikasi tersimpan untuk
 kewajiban yang tidak berubah; ia tidak meningkatkan putusan solver SMT menjadi
@@ -241,8 +247,10 @@ Hasil pemverifikasi diteruskan ke kodegen VBC Fase 5 dan monomorfisasi Fase 6:
 - **Penghilangan kapabilitas**: `Database with [Read]` yang tidak pernah mencapai
   metode yang memerlukan `Write` melewati pemeriksaan kapabilitas.
 
-Keluaran subsistem membawa `HintTable` yang dikonsumsi oleh kodegen VBC dan oleh
-lintasan sadar-penyempurnaan berikutnya (`passes/cbgr_integration.rs`).
+Keluaran subsistem membawa `VerificationPhaseResults`
+(`BoundsEliminationResults`, `CBGROptimizationResults`, dan
+`SmtVerificationResults`) yang dikonsumsi oleh kodegen VBC dan lintasan
+sadar-penyempurnaan berikutnya (`passes/cbgr_integration.rs`).
 
 ## Performa {#performance}
 
@@ -256,18 +264,16 @@ Latensi verifikasi sangat bervariasi menurut fragmen teori dan ukuran kewajiban:
 | Kubikal / jalur | Didekomposisi oleh taktik kubikal sebelum menyerahkan subkewajiban yang dapat diputuskan ke lapisan SMT. |
 
 Ukur distribusi aktual dan waktu untuk basis kode tertentu dengan
-`verum build --smt-stats`, `verum smt-stats`, dan `VERUM_SMT_TELEMETRY=1`.
+`verum build --smt-stats`, `verum smt-stats`, atau `[verify].enable_telemetry` /
+`[verify].persist_stats`.
 
 ## Telemetri {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` memancarkan aliran JSONL ke
-`.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+Menjalankan `verum build --smt-stats` (atau mengaktifkan
+`[verify].persist_stats = true` di `verum.toml`) menyimpan secara persisten
+statistik perutean teragregasi dan pewaktuan solver ke
+`.verum/state/smt-stats.json`, yang dapat diperiksa atau disetel ulang dengan
+`verum smt-stats [--json] [--reset]`.
 
 Digunakan untuk menyetel perute kapabilitas dan mendeteksi regresi di seluruh
 pembaruan solver.

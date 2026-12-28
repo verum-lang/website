@@ -4,7 +4,7 @@ title: "Diagnostics de plantage"
 description: "Comment la chaîne d’outils Verum capture les paniques et les signaux fatals, et comment inspecter les rapports de plantage structurés qu’elle produit."
 locale: "fr"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/fr/docs/tooling/diagnostics"
 ---
 
@@ -279,31 +279,30 @@ verum diagnose clean --yes    # sans interaction
 
 ## Profil d’informations de débogage {#debug-info-profile}
 
-Le profil principal `[profile.release]` reste dépouillé des symboles
-pour la taille du binaire et la stabilité d’exécution (conserver DWARF
-en release réintroduit une situation de compétition lors de
-l’enregistrement des passes LLVM sur macOS — voir la note ci-dessous). Un
-profil dédié conserve les tables de lignes afin que les piles d’appels
-des rapports de plantage se résolvent en `fichier:ligne` :
+Le profil `[profile.release]` de l’espace de travail dans `Cargo.toml`
+active les informations de débogage par tables de lignes
+(`debug = "line-tables-only"`, `strip = "none"`,
+`split-debuginfo = "packed"`) afin que les binaires release produisent
+des traces d’appel nommées lors des plantages avec une résolution
+`file:line`, tout en conservant les données DWARF dans un paquet externe
+`.dSYM` (macOS) ou `.dwp` (Linux) à côté du binaire. Les compilations de
+distribution qui privilégient la taille du binaire dépouillent les
+symboles au moment de l’empaquetage.
+
+Un profil explicite correspondant `[profile.release-debug-tables]` est
+également défini dans `Cargo.toml` avec les mêmes paramètres de tables
+de lignes :
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-Cela produit `target/release-debug-tables/verum` ainsi qu’un paquet
-externe `.dSYM` (macOS) ou `.dwp` (Linux) à côté du binaire. La taille
-du binaire principal reste inchangée ; les données supplémentaires
-résident dans le paquet externe, que la crate `backtrace` consulte
-automatiquement lors de la résolution des cadres de pile.
-
-Distribuez la compilation `debug-tables` aux utilisateurs qui trient un
-bogue signalé ; conservez la compilation `release` principale pour la
-production. N’**intégrez pas** `debug = "line-tables-only"` dans
-`[profile.release]` — les passes d’émission DWARF supplémentaires
-élargissent la surface d’initialisation paresseuse qui entre en
-compétition avec les chemins de réveil des travailleurs rayon,
-réintroduisant un taux de SIGSEGV d’environ 70 % à l’étape de génération
-de code `phase_generate_native`.
+Les deux produisent un paquet externe `.dSYM` (macOS) ou `.dwp` (Linux)
+à côté du binaire, que la crate `backtrace` consulte automatiquement
+lors de la résolution des cadres de pile. Conservez
+`debug = "line-tables-only"` plutôt que le DWARF complet dans les profils
+release afin que la surface de l’émetteur DWARF reste minimale sur les
+chemins de génération de code multithreads.
 
 ## Chaîner votre propre hook de panique {#chaining-your-own-panic-hook}
 

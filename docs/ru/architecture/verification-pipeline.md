@@ -4,7 +4,7 @@ title: Конвейер верификации
 description: "Подсистема SMT-верификации — генерация условий верификации (VCGen), маршрутизация, портфельный режим, извлечение и граница реплея доказательств, кэширование и API проверки доверенным ядром."
 locale: "ru"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/ru/docs/architecture/verification-pipeline"
 ---
 
@@ -103,25 +103,31 @@ flowchart TD
 участок исходного кода, из которого оно было порождено, и режим верификации
 (`runtime` / `static` / `smt` / `portfolio` / `certified`).
 
-Перечисление `ObligationKind` охватывает все причины, по которым может
-быть выставлено обязательство:
+Два перечисления `ObligationKind` моделируют обязательства, проходящие через
+`verum_verification`:
 
-| Вид                        | Источник |
-|----------------------------|----------|
-| `RefinementWellFormed`     | Тип-уточнение, такой как `Int { self > 0 }`. |
-| `RefinementSubsumption`    | Граница сужения / подтипизации. |
-| `Precondition`             | Условие `where requires`. |
-| `Postcondition`            | Условие `where ensures`. |
-| `LoopInvariant`            | Условие `invariant`. |
-| `LoopTermination`          | Условие `decreases`. |
-| `ArrayBounds`              | Обращение `xs[i]` с нетривиальным индексом. |
-| `ContextCapability`        | Проверка поглощения возможностей (capability subsumption). |
-| `ReferencePromotion`       | Запрос на повышение уровня ссылки (`&T → &checked T`). |
-| `PatternExhaustiveness`    | Проверка полноты `match`. |
+- **`verum_verification::context::ObligationKind`**: `RefinementConstraint`,
+  `MemorySafety`, `DataRaceFreedom`, `Precondition`, `Postcondition`,
+  `LoopInvariant`, `Termination` и `Custom`.
+- **`verum_verification::proof_validator::ObligationKind`** (канонические
+  формы для телеметрии и диагностики): `Precondition`, `Postcondition`,
+  `InvariantEstablishment`, `InvariantPreservation`, `Termination`,
+  `Assertion`, `Refinement`, `MemorySafety` и `UserGoal`.
 
-Источники: `verum_compiler::phases::verification_phase::collect_obligations`,
-а также перехватчики в `verum_types::infer`, порождающие обязательства во время
-анализа потока данных.
+| Вид | Источник |
+|---|---|
+| `RefinementConstraint` / `Refinement` | Тип-уточнение, такой как `Int { self > 0 }`, или граница сужения. |
+| `Precondition` | Условие `where requires`. |
+| `Postcondition` | Условие `where ensures`. |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | Условие `invariant` на цикле. |
+| `Termination` | Мера завершения `decreases`. |
+| `MemorySafety` | Проверка CBGR / безопасности ссылок. |
+| `DataRaceFreedom` | Проверка безопасности конкурентного доступа. |
+| `Assertion` / `UserGoal` / `Custom` | Явные утверждения и пользовательские цели доказательства. |
+
+Источники: `verum_verification::context`, `verum_verification::proof_validator`,
+а также перехватчики в `verum_compiler::phases::verification_phase` и
+`verum_types::infer`, порождающие обязательства во время анализа потока данных.
 
 ## 5.2 — SMT-кодирование {#5-2-smt-encoding}
 
@@ -180,7 +186,7 @@ flowchart TD
 | **Portfolio (портфельный)** | Оба решателя плюс поиск доказательств параллельно; побеждает первый ответ | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate (перекрёстная проверка)** | Портфельный режим плюс ортогональный метод; требуется согласие; ошибка при расхождении | `@verify(certified)` |
 
-Таймаут: по умолчанию 5 с на обязательство, настраивается через
+Таймаут: по умолчанию 10 с (`10_000` мс) на обязательство, настраивается через
 `verum.toml [verify] solver_timeout_ms`. При таймауте резервная стратегия
 (по умолчанию `other-solver`) повторяет попытку с другим решателем.
 
@@ -219,7 +225,7 @@ flowchart TD
 **Ключ**: SHA-256 канонизированного текста запроса SMT-LIB плюс кортеж версий
 решателя и хэш конфигурации.
 
-**Хранилище**: `target/smt-cache/`, индексируемое по отпечатку каждого
+**Хранилище**: `.verum/verify-cache`, индексируемое по отпечатку каждого
 обязательства, с сохранением результата верификации (`sat` / `unsat` /
 `unknown` / `timeout`) и сопутствующих метаданных.
 
@@ -227,7 +233,7 @@ flowchart TD
 - Изменение текста обязательства → новый хэш, промах кэша.
 - Обновление решателя или изменение конфигурации → несовпадение кортежа
   версий / хэша конфигурации, инвалидация.
-- Вручную: удалить `target/smt-cache/` или выполнить `verum clean --all`.
+- Вручную: удалить `.verum/verify-cache` или выполнить `verum clean --all`.
 
 Принятие из кэша повторно использует сохранённые вердикты верификации для
 неизменившихся обязательств; оно не повышает вердикт SMT-решателя до
@@ -247,8 +253,10 @@ flowchart TD
 - **Исключение проверок возможностей**: `Database with [Read]`, который
   никогда не достигает метода, требующего `Write`, пропускает проверку возможности.
 
-Выход подсистемы содержит таблицу `HintTable`, потребляемую кодогенератором VBC
-и последующими проходами, учитывающими типы-уточнения (`passes/cbgr_integration.rs`).
+Выход подсистемы содержит `VerificationPhaseResults`
+(`BoundsEliminationResults`, `CBGROptimizationResults` и
+`SmtVerificationResults`), потребляемые кодогенератором VBC и последующими
+проходами, учитывающими типы-уточнения (`passes/cbgr_integration.rs`).
 
 ## Производительность {#performance}
 
@@ -263,17 +271,15 @@ flowchart TD
 | Кубическая / путевая | Декомпозируется кубической тактикой перед передачей разрешимых подобязательств на уровень SMT. |
 
 Измеряйте фактическое распределение и тайминги для конкретной кодовой базы
-с помощью `verum build --smt-stats`, `verum smt-stats` и `VERUM_SMT_TELEMETRY=1`.
+с помощью `verum build --smt-stats`, `verum smt-stats` или
+`[verify].enable_telemetry` / `[verify].persist_stats`.
 
 ## Телеметрия {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` выводит поток JSONL в `.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+Запуск `verum build --smt-stats` (или включение `[verify].persist_stats = true`
+в `verum.toml`) сохраняет агрегированную статистику маршрутизации и тайминги
+решателей в `.verum/state/smt-stats.json`, которые можно просмотреть или
+сбросить с помощью `verum smt-stats [--json] [--reset]`.
 
 Используется для настройки маршрутизатора возможностей и выявления регрессий
 при обновлениях решателей.

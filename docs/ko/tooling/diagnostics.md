@@ -4,7 +4,7 @@ title: 크래시 진단
 description: Verum 도구 체인이 패닉과 치명적 시그널을 포착하는 방법과 생성되는 구조화된 크래시 보고서를 검사하는 방법을 설명합니다.
 locale: "ko"
 canonicalId: "tooling/diagnostics"
-canonicalSha256: "7b05d54b226b97d9"
+canonicalSha256: "25bb9057101ad2d2"
 slug: "/ko/docs/tooling/diagnostics"
 ---
 
@@ -261,26 +261,25 @@ verum diagnose clean --yes    # 확인 없이 실행
 
 ## 디버그 정보 프로필 {#debug-info-profile}
 
-기본 `[profile.release]`는 바이너리 크기와 런타임 안정성을 위해 스트립(strip)된
-상태로 유지됩니다(릴리스 빌드에 DWARF를 유지하면 macOS에서 LLVM 패스 등록
-경합이 다시 발생합니다 — 아래 참고 참조). 별도의 전용 프로필은 크래시 보고서
-백트레이스가 `file:line`으로 해석되도록 라인 테이블을 유지합니다:
+`Cargo.toml`의 워크스페이스 `[profile.release]`는 라인 테이블 디버그 정보
+(`debug = "line-tables-only"`, `strip = "none"`,
+`split-debuginfo = "packed"`)를 활성화하여, DWARF 데이터를 바이너리 옆의
+외부 `.dSYM`(macOS) 또는 `.dwp`(Linux) 번들에 보관하면서도 릴리스 바이너리가
+`file:line` 해석이 포함된 명명된 크래시 백트레이스를 생성하도록 합니다.
+바이너리 크기를 우선시하는 배포 빌드는 패키징 시점에 심볼을 스트립합니다.
+
+동일한 라인 테이블 설정을 사용하는 일치하는 명시적
+`[profile.release-debug-tables]` 프로필도 `Cargo.toml`에 정의되어 있습니다:
 
 ```bash
 cargo build --profile release-debug-tables --bin verum
 ```
 
-이 명령은 `target/release-debug-tables/verum`과 함께 바이너리 옆에 외부
-`.dSYM`(macOS) 또는 `.dwp`(Linux) 번들을 생성합니다. 주 바이너리 크기는
-변하지 않으며, 추가 데이터는 번들에 저장되어 `backtrace` 크레이트가 프레임을
-해석할 때 자동으로 참조합니다.
-
-보고된 버그를 분류(triage)하는 사용자에게는 debug-tables 빌드를 배포하고,
-프로덕션 경로에서는 기본 `release` 빌드를 유지하십시오. `[profile.release]`에
-`debug = "line-tables-only"`를 **절대** 합치지 마십시오 — 추가된 DWARF 방출
-패스가 rayon 워커 웨이크 경로와 경합하는 지연 초기화(lazy-init) 표면을 넓혀
-`phase_generate_native` 코드 생성 단계에서 약 70%의 SIGSEGV 발생률이 다시
-나타납니다.
+두 프로필 모두 바이너리 옆에 외부 `.dSYM`(macOS) 또는 `.dwp`(Linux) 번들을
+생성하며, `backtrace` 크레이트는 프레임을 해석할 때 이를 자동으로
+참조합니다. 다중 스레드 코드 생성 경로에서 DWARF 방출 표면을 최소한으로
+유지하려면 릴리스 프로필에서 전체 DWARF 대신 `debug = "line-tables-only"`를
+유지하십시오.
 
 ## 자체 패닉 훅 체이닝 {#chaining-your-own-panic-hook}
 

@@ -4,7 +4,7 @@ title: "Расширение для VS Code"
 description: "Поддержка языка Verum для Visual Studio Code — подсветка синтаксиса, LSP, встроенные подсказки, отладчик и панель профилирования."
 locale: "ru"
 canonicalId: "tooling/vscode-extension"
-canonicalSha256: "ff9f68511901eb6f"
+canonicalSha256: "84d0cc4bd553493e"
 slug: "/ru/docs/tooling/vscode-extension"
 ---
 
@@ -281,7 +281,7 @@ ${verum.lsp.serverPath} lsp --transport stdio
 | `async-fn` / `spawn` / `nursery` / `select` | Асинхронность / структурированная конкурентность |
 | `ref-checked` / `ref-unsafe` | Сигилы уровней CBGR |
 | `theorem` / `lemma` / `proof` / `calc` / `forall` / `exists` | Конструкции доказательств |
-| `sql` / `rx` / `json` / `html` / `url` / `date` | Заготовки тегированных литералов |
+| `sql` / `regex` / `json` / `html` / `url` / `date` | Заготовки тегированных литералов |
 | `fstring` / `fstring-multi` / `raw-string` | Формы строковых литералов |
 
 ## Отладка {#debugging}

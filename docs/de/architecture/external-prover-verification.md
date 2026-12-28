@@ -4,7 +4,7 @@ title: Verifikation mit externen Beweisern
 description: "Umfang, Annahmen und Backend-Abdeckung der exportierten Kernel-Regelschemata."
 locale: "de"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/de/docs/architecture/external-prover-verification"
 ---
 
@@ -126,7 +126,7 @@ Lean über `lake build`, Coq über `coqc` und Isabelle über `isabelle build`
 auf. `--backend` akzeptiert `lean`, `coq`, `isabelle` oder `all` und wählt
 standardmäßig alle drei abspielbaren Backends. Mit `--format json` schreibt
 der Treiber zudem
-`target/audit-reports/kernel-soundness/external-prover-replay.json`.
+`target/audit-reports/external-prover-replay.json`.
 Installieren Sie die in `verification/external/lean/lean-toolchain` genannte
 Lean-Version. Das Agda-Inventar in
 `verification/external/agda/KernelSoundness.agda` liegt außerhalb dieses

@@ -4,7 +4,7 @@ title: CLI
 description: "Verum 문서: CLI."
 locale: "ko"
 canonicalId: "tooling/cli"
-canonicalSha256: "6665dbaa0b73ba60"
+canonicalSha256: "7910ba8d91afa6c3"
 slug: "/ko/docs/tooling/cli"
 ---
 
@@ -297,7 +297,7 @@ verum fmt [--check]
 |---|---|---|
 | `--no-coord` | 기본 `verum audit` | 기본 `verum audit`가 의존성 감사와 함께 기본적으로 실행하는 정리별 coord 패스를 건너뜀. 특정 감사 게이트 플래그가 지정되면 무시됨. |
 | `--docker` | `--cross-format-roundtrip` | 호스트 `PATH` 바이너리 대신 컨테이너 이미지 내부에서 외부 증명 도구를 실행 (`VERUM_FOREIGN_TOOL_BACKEND=docker`와 동일). |
-| `--backend <lean\|coq\|all>` | `--external-prover-replay` | 호출할 증명기 백엔드 선택 (반복 지정 가능, 기본값 `all`). |
+| `--backend <lean\|coq\|isabelle\|all>` | `--external-prover-replay` | 호출할 증명기 백엔드 선택 (반복 지정 가능, 기본값 `all`). |
 | `--strict` | `--external-prover-replay` | 치명적 오류뿐만 아니라 증명기를 사용할 수 없는 경우에도 게이트를 실패 처리. |
 
 #### 사전 컴파일된 표준 라이브러리 + 레지스트리 밴드 (4개 게이트) {#precompiled-stdlib-registry-band-4-gates}
@@ -764,18 +764,23 @@ verum version [--verbose]
 ```
 VERUM_HOME=~/.verum               # 도구 체인 루트
 VERUM_LOG=debug                   # 로그 수준
-VERUM_SMT_TELEMETRY=1             # SMT 라우팅 원격 측정 출력
-VERUM_TARGET_DIR=target           # 빌드 출력 디렉터리
 VERUM_REGISTRY_TOKEN=...          # 패키지 게시에 사용되는 베어러 토큰
 ```
+
+SMT 라우팅 통계는 환경 변수가 아니라 `verum build --smt-stats` 또는
+`verum.toml`의 `[verify].enable_telemetry` / `[verify].persist_stats`를
+통해 활성화됩니다(`.verum/state/smt-stats.json`에 영구 저장됨).
 
 `verum package publish`는 자격 증명 파일보다 먼저 `VERUM_REGISTRY_TOKEN`을 읽습니다. 인증 및 게시 요구 사항은 [Cog 패키지](/ko/docs/tooling/cog-packages#publishing)를 참조하십시오.
 
 ## 구성 파일 {#configuration-files}
 
 - **`verum.toml`** — 프로젝트 매니페스트([verum.toml](/ko/docs/reference/verum-toml) 참조).
-- **`.verum/config.toml`** — 사용자 수준 구성.
-- **`target/.verum-cache/`** — 빌드 / VBC / 증명 캐시.
+- **`target/.verum-cache/core/`** — 사전 컴파일된 표준 라이브러리 코어 캐시.
+- **`target/.verum-check-cache/v1.bin`** — 증분 타입 검사 캐시.
+- **`target/aot-object-cache/`** — AOT 오브젝트 파일 캐시.
+- **`target/.verum_cache/closure-hashes/`** — 폐포 해시 검증 캐시.
+- **`.verum/verify-cache`** — 영구 SMT 검증 캐시.
 
 ## 함께 보기 {#see-also}
 

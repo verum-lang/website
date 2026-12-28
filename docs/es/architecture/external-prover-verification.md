@@ -4,7 +4,7 @@ title: Verificación con demostradores externos
 description: "Alcance, supuestos y cobertura de backends de los esquemas de reglas exportados del núcleo."
 locale: "es"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/es/docs/architecture/external-prover-verification"
 ---
 
@@ -125,7 +125,7 @@ invoca a Lean mediante `lake build`, a Coq mediante `coqc` y a Isabelle mediante
 `isabelle build`. `--backend` acepta `lean`, `coq`, `isabelle` o `all`, y por
 defecto ejecuta los tres backends reproducibles. Con `--format json`, el
 controlador también escribe
-`target/audit-reports/kernel-soundness/external-prover-replay.json`. Instale la
+`target/audit-reports/external-prover-replay.json`. Instale la
 versión de Lean indicada en `verification/external/lean/lean-toolchain`. El
 inventario de Agda en `verification/external/agda/KernelSoundness.agda` queda
 fuera de esta reproducción por CLI.

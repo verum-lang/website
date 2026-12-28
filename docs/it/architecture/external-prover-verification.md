@@ -4,7 +4,7 @@ title: "Verifica con prover esterni"
 description: "Ambito, assunzioni e copertura dei backend degli schemi delle regole esportati dal kernel."
 locale: "it"
 canonicalId: "architecture/external-prover-verification"
-canonicalSha256: "b4573fe347d66857"
+canonicalSha256: "6432f699ec05999e"
 slug: "/it/docs/architecture/external-prover-verification"
 ---
 
@@ -119,7 +119,7 @@ in `target/audit-reports/kernel-soundness/`, quindi invoca Lean tramite
 `lake build`, Coq tramite `coqc` e Isabelle tramite `isabelle build`.
 `--backend` accetta `lean`, `coq`, `isabelle` o `all`, e per impostazione predefinita esegue il replay
 su tutti e tre i backend supportati. Con `--format json`, il driver scrive anche
-`target/audit-reports/kernel-soundness/external-prover-replay.json`.
+`target/audit-reports/external-prover-replay.json`.
 Installare la versione di Lean indicata in `verification/external/lean/lean-toolchain`.
 L'inventario Agda in `verification/external/agda/KernelSoundness.agda`
 è escluso da questo replay da CLI.

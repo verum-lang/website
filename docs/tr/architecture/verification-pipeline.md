@@ -4,7 +4,7 @@ title: Doğrulama Hattı
 description: SMT doğrulama alt sistemi — VCGen, yönlendirme, portföy, kanıt çıkarma ve yeniden oynatma sınırı, önbellekleme ve güvenilir çekirdek denetim API'leri.
 locale: "tr"
 canonicalId: "architecture/verification-pipeline"
-canonicalSha256: "ad9adf5195814a3d"
+canonicalSha256: "0f0cdf1f6012a593"
 slug: "/tr/docs/architecture/verification-pipeline"
 ---
 
@@ -103,25 +103,32 @@ oluşturan kapsam içi bağlamalar, bir hedef yüklem (`goal predicate`),
 üretildiği kaynak aralığı ve bir doğrulama kipi (`runtime` / `static` /
 `smt` / `portfolio` / `certified`) taşır.
 
-`ObligationKind` numaralandırması, bir yükümlülüğün oluşturulabileceği her
-nedeni kapsar:
+`verum_verification` boyunca taşınan yükümlülükleri iki `ObligationKind`
+numaralandırması modeller:
 
-| Tür                        | Kaynak |
-|----------------------------|--------|
-| `RefinementWellFormed`     | `Int { self > 0 }` gibi bir iyileştirme türü. |
-| `RefinementSubsumption`    | Bir daraltma / alt türleme sınırı. |
-| `Precondition`             | Bir `where requires` yan tümcesi. |
-| `Postcondition`            | Bir `where ensures` yan tümcesi. |
-| `LoopInvariant`            | Bir `invariant` yan tümcesi. |
-| `LoopTermination`          | Bir `decreases` yan tümcesi. |
-| `ArrayBounds`              | Sıradan olmayan dizinli bir `xs[i]` erişimi. |
-| `ContextCapability`        | Bir yetenek kapsama (subsumption) denetimi. |
-| `ReferencePromotion`       | Katman yükseltme sorgusu (`&T → &checked T`). |
-| `PatternExhaustiveness`    | Bir `match` bütünlük denetimi. |
+- **`verum_verification::context::ObligationKind`**: `RefinementConstraint`,
+  `MemorySafety`, `DataRaceFreedom`, `Precondition`, `Postcondition`,
+  `LoopInvariant`, `Termination` ve `Custom`.
+- **`verum_verification::proof_validator::ObligationKind`** (kurallı
+  telemetri/tanılama aktarım biçimleri): `Precondition`, `Postcondition`,
+  `InvariantEstablishment`, `InvariantPreservation`, `Termination`,
+  `Assertion`, `Refinement`, `MemorySafety` ve `UserGoal`.
 
-Kaynaklar: `verum_compiler::phases::verification_phase::collect_obligations`
-ve akış analizi sırasında yükümlülük üreten `verum_types::infer` içindeki
-kancalar.
+| Tür | Kaynak |
+|---|---|
+| `RefinementConstraint` / `Refinement` | `Int { self > 0 }` gibi bir iyileştirme türü veya daraltma sınırı. |
+| `Precondition` | Bir `where requires` yan tümcesi. |
+| `Postcondition` | Bir `where ensures` yan tümcesi. |
+| `LoopInvariant` / `InvariantEstablishment` / `InvariantPreservation` | Bir döngü üzerindeki `invariant` yan tümcesi. |
+| `Termination` | Bir `decreases` sonlandırma ölçütü. |
+| `MemorySafety` | Bir CBGR / referans güvenliği denetimi. |
+| `DataRaceFreedom` | Bir eşzamanlılık güvenliği denetimi. |
+| `Assertion` / `UserGoal` / `Custom` | Açık doğrulamalar ve kullanıcı tarafından sağlanan kanıt hedefleri. |
+
+Kaynaklar: `verum_verification::context`, `verum_verification::proof_validator`
+ile akış analizi sırasında yükümlülük üreten
+`verum_compiler::phases::verification_phase` ve `verum_types::infer`
+içindeki kancalar.
 
 ## 5.2 — SMT kodlaması {#5-2-smt-encoding}
 
@@ -180,7 +187,7 @@ yarışır.
 | **Portfolio** | Her iki çözücü artı kanıt aramasını paralel çalıştır; ilk yanıt kazanır | `@verify(thorough)` / `@verify(reliable)` |
 | **Cross-validate** | Portföy artı dikey bir teknik; mutabakat gerektir; uyuşmazlıkta hata ver | `@verify(certified)` |
 
-Zaman aşımı: yükümlülük başına varsayılan 5 sn, `verum.toml [verify] solver_timeout_ms`
+Zaman aşımı: yükümlülük başına varsayılan 10 sn (`10_000` ms), `verum.toml [verify] solver_timeout_ms`
 üzerinden yapılandırılabilir. Zaman aşımında yedek strateji (varsayılan
 olarak `other-solver`), tercih edilmeyen çözücüyle yeniden dener.
 
@@ -219,7 +226,7 @@ VBC kod üretiminden önce silinir.
 **Anahtar**: Kurallaştırılmış SMT-LIB sorgu metni ile çözücü sürüm demeti ve
 yapılandırma karma değerinin SHA-256 özeti.
 
-**Depolama**: `target/smt-cache/`, her yükümlülük parmak izine göre
+**Depolama**: `.verum/verify-cache`, her yükümlülük parmak izine göre
 anahtarlanır; doğrulama sonucunu (`sat` / `unsat` / `unknown` / `timeout`)
 ve ilişkili meta verileri saklar.
 
@@ -227,7 +234,7 @@ ve ilişkili meta verileri saklar.
 - Yükümlülük metni değişikliği → yeni karma değer, önbellek ıskalaması.
 - Çözücü yükseltmesi veya yapılandırma değişikliği → sürüm demeti /
   yapılandırma karma uyumsuzluğu, geçersiz kılma.
-- Elle: `target/smt-cache/` dizinini silin veya `verum clean --all` çalıştırın.
+- Elle: `.verum/verify-cache` dizinini silin veya `verum clean --all` çalıştırın.
 
 Önbellek kabulü, değişmemiş yükümlülükler için saklanan doğrulama
 hükümlerini yeniden kullanır; bir SMT çözücü hükmünü çekirdek tarafından
@@ -248,8 +255,9 @@ tek biçimlileştirmeye (monomorphization) ileri doğru beslenir:
   ulaşmayan bir `Database with [Read]`, yetenek denetimini atlar.
 
 Alt sistemin çıktısı, VBC kod üretimi ve sonraki iyileştirme farkındalıklı
-geçişler (`passes/cbgr_integration.rs`) tarafından tüketilen bir
-`HintTable` taşır.
+geçişler (`passes/cbgr_integration.rs`) tarafından tüketilen
+`VerificationPhaseResults` (`BoundsEliminationResults`,
+`CBGROptimizationResults` ve `SmtVerificationResults`) yapısını taşır.
 
 ## Performans {#performance}
 
@@ -264,19 +272,17 @@ biçimde değişir:
 | Kübik / yol | Karar verilebilir alt yükümlülükleri SMT katmanına teslim etmeden önce kübik taktik tarafından ayrıştırılır. |
 
 Belirli bir kod tabanı için gerçek dağılımı ve zamanlamaları
-`verum build --smt-stats`, `verum smt-stats` ve `VERUM_SMT_TELEMETRY=1`
-ile ölçün.
+`verum build --smt-stats`, `verum smt-stats` ya da
+`[verify].enable_telemetry` / `[verify].persist_stats` ile ölçün.
 
 ## Telemetri {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1`, `.verum/telemetry/routing.jsonl` dosyasına bir
-JSONL akışı yazar:
-
-```json
-{"obligation": "search/postcond#3", "theories": ["lia","array"], "routed": "primary", "ms": 8, "result": "unsat"}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "string-capable", "ms": 72, "result": "unsat"}
-{"obligation": "crypto/invariant#7", "theories": ["lia","bv"], "routed": "portfolio", "primary_ms": 20, "complementary_ms": 35, "agreed": true}
-```
+`verum build --smt-stats` çalıştırmak (veya `verum.toml` içinde
+`[verify].persist_stats = true` ayarını etkinleştirmek) toplulaştırılmış
+yönlendirme istatistiklerini ve çözücü zamanlamalarını
+`.verum/state/smt-stats.json` dosyasına kalıcı olarak yazar; bu dosya
+`verum smt-stats [--json] [--reset]` ile incelenebilir veya
+sıfırlanabilir.
 
 Yetenek yönlendiricisini ayarlamak ve çözücü yükseltmeleri arasında
 gerilemeleri tespit etmek için kullanılır.

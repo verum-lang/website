@@ -4,7 +4,7 @@ title: Система збирання
 description: "Документація Verum: Система збирання."
 locale: "uk"
 canonicalId: "tooling/build-system"
-canonicalSha256: "f5e0b6fc763e98c9"
+canonicalSha256: "8050bb71244123b1"
 slug: "/uk/docs/tooling/build-system"
 ---
 
@@ -32,7 +32,7 @@ fn main() {
 Три вбудовані профілі:
 
 - **`dev`** (за замовчуванням) — швидка компіляція, налагоджувальна інформація, CBGR увімкнено, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO, агресивне підвищення рівня CBGR (`cbgr_checks = "optimized"`).
+- **`release`** — LLVM `-O3`, опційне LTO (`--lto` / `[linker].lto`), CBGR із підвищенням за аналізом втечі (`--cbgr` / `[cbgr]`).
 - **`bench`** — оптимізації release зі збереженням налагоджувальних символів для профілювання.
 
 ### Порівняння профілів {#profile-comparison}
@@ -40,7 +40,7 @@ fn main() {
 | Профіль | Виклик | Оптимізації | Налагоджувальна інформація | CBGR і верифікація за замовчуванням |
 |---|---|---|---|---|
 | `dev` | `verum build` | Швидка компіляція (`opt_level = 0`) | Увімкнено | Повні перевірки CBGR, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` + LTO | Вимкнено | CBGR із підвищенням за аналізом втечі (`optimized`) |
+| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Вимкнено | CBGR із підвищенням за аналізом втечі |
 | `bench` | `verum bench` | `-O3` | Увімкнено (для профілювальників) | Оптимізації release із таблицями символів |
 
 Повну схему маніфесту (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) див. у **[довіднику `verum.toml`](/uk/docs/reference/verum-toml)**.
@@ -50,28 +50,39 @@ fn main() {
 ```toml
 [profile.release]
 opt_level     = 3              # 0 | 1 | 2 | 3
-lto           = true           # true | false
-codegen_units = 1              # менше = краща оптимізація, повільніша компіляція
 debug         = false
 incremental   = false          # примусове чисте збирання після кожної зміни
-cbgr_checks   = "optimized"    # all | optimized | proven | audit-points
+
+[profile.release.linker]
+lto           = "thin"         # none | thin | fat (активне керування LTO)
 
 [verify]
 default_strategy  = "formal"
 solver_timeout_ms = 10_000
 ```
 
+`[profile.<name>]` також розбирає `lto`, `codegen_units` і `cbgr_checks` для
+сумісності маніфесту, хоча ці три ключі рівня профілю ще не підключені
+до `NewCompilerOptions` — налаштовуйте LTO через `--lto` або `[linker].lto` /
+`[profile.release.linker].lto`, а режим CBGR — через `--cbgr` або `[cbgr]`.
+
 ## Інкрементальна компіляція {#incremental-compilation}
 
-Пофункційні відбитки (fingerprints), прив’язані до хешів вихідного коду та залежностей. Редагування `src/lib.vr` інвалідує лише ті функції, які справді змінилися, та їхні транзитивні залежні вузли. Дані зберігаються в `target/.verum-cache/`.
+Кеші компіляції розташовані в окремих каталогах у `target/` та `.verum/`:
 
-Типове перезбирання після редагування одного рядка: ~200 мс для проєкту обсягом 50 тис. рядків коду.
+- `target/.verum-cache/core/` — кеш попередньо скомпільованого архіву стандартної бібліотеки core.
+- `target/.verum-check-cache/v1.bin` — кеш інкрементальної перевірки, прив’язаний
+  до дайджестів вихідного коду та залежностей.
+- `target/aot-object-cache/` — кешовані об’єктні файли AOT.
+- `.verum/verify-cache` — кешовані вердикти SMT-верифікації.
+
+Точні правила інвалідації див. у розділі **[Архітектура → інкрементальна компіляція](/uk/docs/architecture/incremental-compilation)**.
 
 ## Паралелізм {#parallelism}
 
 - **Виведення типів**: паралельно по модулях через `rayon`.
-- **Оптимізація MIR**: паралельно по функціях.
-- **Генерація коду**: паралельно по одиницях трансляції, налаштовується через `codegen-units`.
+- **Кодогенерація VBC та LLVM**: паралельне пониження та проходи бекенду LLVM
+  по модулях і функціях.
 - **SMT-верифікація**: паралельно по зобов’язаннях зі спільним кешем.
 
 `verum build -j 16` задає рівень паралелізму явно.
@@ -236,17 +247,21 @@ verum build --lenient          # деградовані місця видают�
 ```
 target/
 ├── debug/
-│   ├── myprog            # виконуваний файл (або myprog.cog для бібліотеки)
-│   ├── myprog.vbc        # байткод
-│   └── deps/             # артефакти залежностей
+│   ├── myprog                     # виконуваний файл
+│   └── deps/                      # артефакти залежностей
 ├── release/
-│   └── myprog            # після LTO та strip
-├── bench/drivers/        # драйвери, синтезовані командою `verum bench --aot`
-├── test/                 # бінарники тестів + profraw-дані покриття
-│   ├── pbt-regressions.json  # база даних регресій PBT
-│   └── coverage/
-└── .verum-cache/         # інкрементальні відбитки
+│   └── myprog                     # оптимізований нативний бінарний файл
+├── bench/drivers/                 # драйвери, синтезовані командою `verum bench --aot`
+├── test/
+│   └── pbt-regressions.json       # база даних регресій PBT
+├── aot-object-cache/              # кеш об’єктних файлів AOT
+├── .verum-cache/core/             # кеш попередньо скомпільованої стандартної бібліотеки core
+└── .verum-check-cache/v1.bin      # кеш інкрементальної перевірки
 ```
+
+`verum test --coverage` збирає лічильники гілок і рядків у пам’яті через
+`__verum_coverage_counters`, а не записує файли LLVM `.profraw` / `.profdata`
+у каталог `target/test/coverage/`.
 
 ## Робочий простір у стилі `cargo` {#cargo-like-workspace}
 
@@ -254,13 +269,12 @@ target/
 # verum.toml у корені робочого простору
 [workspace]
 members = ["core", "api", "cli", "tools/*"]
-default-members = ["api", "cli"]
-
-[workspace.dependencies]
-serde = "1.4"
+exclude = ["scratch/*"]
 ```
 
-Учасники робочого простору спільно використовують файл блокування; спільні залежності мають єдині версії.
+`WorkspaceConfig` (`verum workspace`) наразі зчитує `members` і `exclude`.
+Такі ключі, як `default-members` і `[workspace.dependencies]`, ще не підключені
+до `Config::load`. Учасники робочого простору спільно використовують файл блокування.
 
 ## Див. також {#see-also}
 
