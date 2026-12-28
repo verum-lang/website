@@ -4,7 +4,7 @@ title: Tipos de refinamiento
 description: "Documentación de Verum: Tipos de refinamiento."
 locale: "es"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/es/docs/language/refinement-types"
 ---
 
@@ -502,11 +502,13 @@ del núcleo es:
 > contexto extendido ctx ∪ `binder : base`; el refinamiento habita también
 > en `Universe(u)`.
 
-Cuando el predicado no es sintácticamente trivial, la descarga SMT ocurre
-fuera de la TCB: `verum_smt` produce un `SmtCertificate` que
-`replay_smt_cert` del núcleo vuelve a derivar en un testigo `CoreTerm`
-comprobable. Un error en el solucionador no puede aceptar un refinamiento
-falso.
+Cuando el predicado no es sintácticamente trivial, la descarga SMT se ejecuta
+fuera de la TCB. `SmtCertificate` está definido en `verum_kernel::cert` (con un
+registro de certificado complementario en `verum_verification::cert_replay`);
+`replay_smt_cert` de `verum_kernel` actualmente falla de forma cerrada
+(`Err(KernelError::UnsupportedSmtCertificate)`) en lugar de confiar
+silenciosamente en la salida del solucionador o reconstruir un testigo
+`CoreTerm` a partir de una prueba SMT externa.
 
 Véase **[Arquitectura → núcleo confiable](/es/docs/architecture/trusted-kernel)**
 para la regla `Refine` y la historia de confianza que la rodea.

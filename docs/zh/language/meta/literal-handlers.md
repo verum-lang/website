@@ -4,7 +4,7 @@ title: 字面量处理器
 description: '带标签字面量（sql#"..."、rx#"..."、json#"..."、sh#"..."）、LiteralRegistry 解析器、带标签插值（${expr}）、@tagged_literal 与 @interpolation_handler。'
 locale: "zh"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/zh/docs/language/meta/literal-handlers"
 ---
 
@@ -106,9 +106,11 @@ let query = sql#"""
 | `xml#` | `Xml` | XML 文档解析器 |
 | `yaml#`、`yml#` | `Yaml` | YAML 文档解析器 |
 | `sql#`、`sql.postgres#`、`pg#`、`psql#`、`sql.sqlite#`、`sqlite#`、`sql.mysql#`、`mysql#` | `Sql` | SQL 解析器，附带方言标签、`${expr}` 参数槽位以及 64 位语句指纹 |
-| `sh#` | `ShellCmd` | Shell 命令模板；在 VBC 代码生成（`verum_vbc`）中直接降级为 `core.shell.command.ShellCommand.new(...)`，其中 `${expr}` 会通过 `core.shell.escape.Escaper.posix` 自动转义（`$unsafe{...}` 绕过转义） |
 
-此外，文法中还识别用于形式化验证契约注解的 `contract#"..."`。
+另有两个标签在 `LiteralRegistry::register_builtin_handlers()` 之外处理：
+
+- **`sh#`**：未预注册在 `LiteralRegistry` 的处理器表中（尽管存在 `ParsedLiteral::ShellCmd` 分支）；在 VBC 代码生成（`verum_vbc`）中直接降级为 `core.shell.command.ShellCommand.new(...)`，其中 `${expr}` 会通过 `core.shell.escape.Escaper.posix` 自动转义（`$unsafe{...}` 绕过转义）。
+- **`contract#"..."`**：在文法中识别，用于形式化验证契约注解。
 
 ### 注册自定义 `@tagged_literal` 处理器 {#registering-a-custom-taggedliteral-handler}
 

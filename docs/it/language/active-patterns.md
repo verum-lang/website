@@ -4,7 +4,7 @@ title: Pattern attivi
 description: Pattern definiti dall'utente in stile F# — totali, parziali e parametrizzati.
 locale: "it"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/it/docs/language/active-patterns"
 ---
 
@@ -72,7 +72,7 @@ non estrae sottovalori.
 ## Grammatica di dichiarazione {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -138,6 +138,17 @@ match temperature {
 Il **primo** gruppo tra parentesi contiene i parametri del pattern; il
 **secondo** è il soggetto del match. I pattern totali parametrizzati
 usano sempre le doppie parentesi nei rami di match: `InRange(0, 100)()`.
+
+:::caution{title="I parametri del pattern sono analizzati dal parser ma non ancora collegati al type checking"}
+
+Il parser accetta la sintassi parametrizzata a due gruppi (`pattern Name(p: T)(subject: U)`),
+ma attualmente scarta il primo gruppo di parametri durante la costruzione di `PatternDecl`,
+e `verum_types` registra soltanto i parametri del soggetto del match. Finché il binding
+dei parametri non sarà collegato attraverso la verifica dei tipi e il lowering, utilizza
+pattern attivi totali/parziali senza parametri oppure guardie `if` in `match` per predicati
+parametrizzati per valore.
+
+:::
 
 ## Pattern parziali {#partial-patterns}
 
@@ -303,7 +314,7 @@ funzione `@verify(formal)` — vedi
 ## Grammatica {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

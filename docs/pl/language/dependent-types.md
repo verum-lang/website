@@ -4,7 +4,7 @@ title: Typy zależne
 description: "Dokumentacja języka Verum: Typy zależne."
 locale: "pl"
 canonicalId: "language/dependent-types"
-canonicalSha256: "07b045478730d1ad"
+canonicalSha256: "071a8358f59f2084"
 slug: "/pl/docs/language/dependent-types"
 ---
 
@@ -33,11 +33,17 @@ fn main() {
 ## Typy sigma (pary zależne) {#sigma-types-dependent-pairs}
 
 ```verum
-// Wektor, którego długość jest częścią jego typu.
+// Wektor, którego długość jest przenoszona jako pierwszy składnik pary sigma.
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// Tablice o stałym rozmiarze `[Int; n]` nie mają metody `.push` działającej w miejscu;
+// operacje zmieniające długość zwracają nową parę sigma opartą na świeżej tablicy
+// albo korzystają z dynamicznej listy `List<Int>` z uściśleniem długości (`List<Int> { self.len() == n }`).
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -189,53 +195,46 @@ z błędem `error<E400>`.
 
 ## Typ przedziału {#interval-type}
 
-Wbudowany typ prymitywny `Interval` (aliasowany jako `I` w `core.math.hott`)
-jest dziedziną ścieżek: ma dwa punkty końcowe `i0` i `i1` oraz strukturę
-ciągłej algebry De Morgana.
+Wbudowany przedział kubiczny jest zadeklarowany w `core.math.hott` jako
+`public type I is @builtin_interval;` (dziedzina ścieżek o punktach końcowych
+`i0` i `i1` oraz strukturze ciągłej algebry De Morgana). Jego operacje
+przedziałowe znajdują się w `core.math.cubical`:
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // gdzie p(i0) = a oraz p(i1) = b
 ```
 
-Operacje prymitywne:
-- `i0, i1` — punkty końcowe.
-- `meet(i, j)` — minimum.
-- `join(i, j)` — maksimum.
-- `rev(i)` — odwrócenie (`1 - i`).
+Operacje prymitywne (`core.math.hott` / `core.math.cubical`):
+- `i0, i1` — punkty końcowe (`core.math.hott` / `core.math.cubical`).
+- `meet(i, j)` — minimum (`core.math.cubical`, opakowujące `@builtin_interval_meet`).
+- `join(i, j)` — maksimum (`core.math.cubical`, opakowujące `@builtin_interval_join`).
+- `rev(i)` — odwrócenie `1 - i` (`core.math.cubical`, opakowujące `@builtin_interval_rev`).
 
 ## Typy wyżej indukcyjne {#higher-inductive-types}
 
 HIT-y pozwalają deklarować **konstruktory ścieżek** — nie tylko wartości, lecz
 także równości między nimi.
 
-Verum akceptuje dwie równoważne pisownie metadanych punktów końcowych dla
-konstruktora ścieżki. Postać przedziałowa jest zwięzła:
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // ścieżka z Base do Base
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-**Postać z adnotacją typu** odzwierciedla matematyczną prezentację `Path<C>(a, b)`
-(i używa `HottPath<...>` w `core/math/hott.vr`, jak w `Pushout`):
+Plik `grammar/verum.ebnf` specyfikuje zwięzłą postać zakresu punktów końcowych (`= a..b`),
+używaną w `core/math/hott.vr` dla typów `S1` i `Susp`:
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // ścieżka z base do base
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+Działający parser (`verum_fast_parser`) akceptuje również **postać z adnotacją typu**,
+odzwierciedlającą `HottPath<C>(a, b)` (używaną dla typu `Pushout` w `core/math/hott.vr`):
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -352,6 +351,12 @@ rzędu N, sparametryzuj typ opakowujący kanoniczną składnią `name: meta Type
 i dołącz ograniczenia `where meta`:
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -361,7 +366,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

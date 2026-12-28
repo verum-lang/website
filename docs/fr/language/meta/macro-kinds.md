@@ -4,7 +4,7 @@ title: Les quatre sortes de macros
 description: "Macros derive, d’attribut, de type fonction et déclaratives en Verum — syntaxe, entrées, fragments grammaticaux et prise en charge par le compilateur."
 locale: "fr"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/fr/docs/language/meta/macro-kinds"
 ---
 
@@ -258,20 +258,23 @@ implémentée) ; utilisez une `fn` ordinaire lorsqu’une évaluation est requis
 
 ### Spécificateurs `meta_fragment` pris en charge {#supported-metafragment-specifiers}
 
-L’analyseur reconnaît exactement ces neuf spécificateurs de fragment sur les
-paramètres `meta` :
+`grammar/verum.ebnf` définit neuf spécificateurs de fragment sur les paramètres
+`meta` (remarque : `parse_meta_fragment` ne reconnaît actuellement que
+`TokenKind::Ident`, si bien que `type` et `pattern` — émis par l’analyseur
+lexical comme des jetons de mots-clés — sont rejetés aujourd’hui par
+l’analyseur syntaxique tandis que les sept autres s’analysent sans erreur) :
 
-| Spécificateur | Correspond à |
-|---------------|--------------|
-| `expr` | Une expression |
-| `stmt` | Une instruction |
-| `type` | Une expression de type |
-| `pattern` | Un motif de `match` ou de liaison |
-| `ident` | Un identifiant |
-| `path` | Un chemin pointé de module ou de type (p. ex. `core.io.print`) |
-| `tt` | Tout arbre de jetons équilibré |
-| `item` | Une déclaration d’élément de haut niveau |
-| `block` | Un bloc `{ ... }` |
+| Spécificateur | Correspond à | État dans l’analyseur |
+|---------------|--------------|-----------------------|
+| `expr` | Une expression | Accepté |
+| `stmt` | Une instruction | Accepté |
+| `type` | Une expression de type | Grammaire uniquement (analysé lexicalement comme mot-clé) |
+| `pattern` | Un motif de `match` ou de liaison | Grammaire uniquement (analysé lexicalement comme mot-clé) |
+| `ident` | Un identifiant | Accepté |
+| `path` | Un chemin pointé de module ou de type (p. ex. `core.io.print`) | Accepté |
+| `tt` | Tout arbre de jetons équilibré | Accepté |
+| `item` | Une déclaration d’élément de haut niveau | Accepté |
+| `block` | Un bloc `{ ... }` | Accepté |
 
 Les noms de fragments Rust (`ty`, `pat`, `literal`, `meta`) ne sont **pas** des
 spécificateurs de fragment Verum valides.

@@ -4,7 +4,7 @@ title: FFI
 description: "Verum-Dokumentation: FFI."
 locale: "de"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/de/docs/language/ffi"
 ---
 
@@ -151,8 +151,8 @@ Die Vertragsbestandteile:
 - **`memory_effects`** – was der Aufruf liest, schreibt, allokiert oder
   freigibt. Optionen:
   - `Pure` – keine Speicher-Nebeneffekte (weder Lese-, noch Schreibvorgänge, Allokationen oder Freigaben).
-  - `Reads(path)` – liest aus dem angegebenen Speicherbereich.
-  - `Writes(path)` – schreibt in den angegebenen Speicherbereich.
+  - `Reads(path, ...)` – liest aus dem bzw. den angegebenen Speicherbereich(en) (der aktuelle Parser akzeptiert kommagetrennte Pfade; `grammar/verum.ebnf` führt die Einzelpfad-Grundform auf).
+  - `Writes(path, ...)` – schreibt in den bzw. die angegebenen Speicherbereich(e).
   - `Allocates` – allokiert neuen Heap-Speicher (der Aufrufer übernimmt
     die Eigentümerschaft).
   - `Deallocates(path)` – gibt den Speicher bei `path` frei.
@@ -162,9 +162,7 @@ Die Vertragsbestandteile:
 - **`errors_via`** – wie Fehler gemeldet werden:
   - `None` – unfehlbar.
   - `Errno` – thread-lokales `errno`.
-  - `ReturnCode(pattern)` – Sentinel-Rückgabewert. Das Muster benennt,
-    was als Fehler gilt: `ReturnCode(result < 0)` bedeutet „negative
-    Rückgabewerte sind Fehler“.
+  - `ReturnCode(pattern)` – Sentinel-Rückgabewert. Der aktuelle Parser akzeptiert neben Musterformen aus `grammar/verum.ebnf` auch Vergleichsausdrücke wie `ReturnCode(result < 0)` („negative Rückgabewerte sind Fehler“).
   - `ReturnValue(expr)` – der Aufruf gibt einen ausgezeichneten Wert
     zurück; stimmt er mit `expr` überein, wurde ein Fehler signalisiert.
     Das optionale Suffix `with Errno` besagt, dass `errno` den Fehlercode
@@ -325,7 +323,7 @@ erfordern eine andere Schnittstelle.
 
 ## Integration in das Build-System {#build-system-integration}
 
-`verum.toml`:
+`Verum.toml` (kleingeschriebenes `verum.toml` wird als Legacy-Fallback akzeptiert):
 
 ```toml
 [linker]

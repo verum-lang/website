@@ -4,7 +4,7 @@ title: "精化类型"
 description: "Verum 文档：精化类型。"
 locale: "zh"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/zh/docs/language/refinement-types"
 ---
 
@@ -338,7 +338,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 > `base` 居于某个 `Universe(u)`；`predicate` 在扩展上下文 ctx ∪ `binder : base` 下良类型；该精化也居于 `Universe(u)`。
 
-当谓词在语法上非平凡时，SMT 消除发生在可信计算基（TCB）之外：`verum_smt` 生成一个 `SmtCertificate`，内核的 `replay_smt_cert` 将其重新推导为可检查的 `CoreTerm` 见证。求解器的缺陷不可能接受错误的精化。
+当谓词在语法上非平凡时，SMT 消除运行在可信计算基（TCB）之外。`SmtCertificate` 定义于 `verum_kernel::cert`（在 `verum_verification::cert_replay` 中有配套的证书记录）；`verum_kernel` 的 `replay_smt_cert` 目前采用失败关闭（fail-closed）策略（返回 `Err(KernelError::UnsupportedSmtCertificate)`），而不是静默信任求解器输出或从外部 SMT 证明重构 `CoreTerm` 见证。
 
 关于 `Refine` 规则及其周围的信任体系，请参阅 **[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)**。
 

@@ -63,9 +63,7 @@ Using the Pass-1 registries, `MacroExpansionPhase`
 (`crates/verum_compiler/src/phases/macro_expansion.rs`, wired into
 `verum_compiler::api::compile_with_config`) expands compile-time constructs:
 
-1. Built-in source derives (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`,
-   `MysqlTypedRow`, plus project `Ord` and `Default`) generate ordinary
-   `implement` blocks.
+1. Built-in derives generate ordinary `implement` blocks (`verum_compiler::api::compile_with_config` runs `expand_source_derives` for `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, and `MysqlTypedRow` before Pass 1; `MacroExpansionPhase` uses `DeriveRegistry::new()` covering `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender`, and `Command` alongside those six, while `Ord` is injected on the project parse path in `pipeline/derive_inject.rs`).
 2. Tagged literals (`LiteralKind::Tagged`) are parsed and validated through
    `LiteralRegistry`.
 3. `MetaLinter` analyses meta functions for unsafe patterns (`@safe`/`@unsafe`).

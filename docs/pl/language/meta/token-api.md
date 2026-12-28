@@ -4,7 +4,7 @@ title: API strumienia tokenów
 description: "Typy TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag i core.meta.reflection dostarczane w bibliotece standardowej Verum."
 locale: "pl"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/pl/docs/language/meta/token-api"
 ---
 
@@ -225,9 +225,7 @@ odzyskiwaniem po błędach (`parse_*_recovery`), odwiedzanie AST (`visit_expr`,
 `visit_type`, `visit_item`, `visit_all_exprs`) oraz czytelne formatowanie
 (`pretty_print`, `pretty_print_expr`, `pretty_print_type`).
 
-Wszystkie sześć typów uchwytów implementuje `ToTokens`
-(`meta fn to_tokens(&self) -> TokenStream using AstAccess`), zachowując
-oryginalną kolejność tokenów i zakresy.
+Cztery z tych typów uchwytów (`MetaExpr`, `core.meta.contexts.Type`, `Item` oraz `Pattern`, obok `TokenStream`) implementują `ToTokens` (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), zachowując oryginalną kolejność tokenów i zakresy (`Statement` oraz `MetaBlock` nie implementują `ToTokens`).
 
 ## Refleksja — `TypeInfo` i `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

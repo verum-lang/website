@@ -4,7 +4,7 @@ title: 四種巨集種類
 description: Verum 中的衍生、屬性、類函式與宣告式巨集 — 語法、輸入、文法片段與編譯器支援。
 locale: "zh-tw"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/zh-tw/docs/language/meta/macro-kinds"
 ---
 
@@ -220,19 +220,19 @@ public meta log_value(label: expr, value: expr) {
 
 ### 支援的 `meta_fragment` 指定子 {#supported-metafragment-specifiers}
 
-剖析器在 `meta` 參數上精確識別以下九種片段指定子（fragment specifier）：
+`grammar/verum.ebnf` 在 `meta` 參數上定義了九種片段指定子（fragment specifier）（注意：`parse_meta_fragment` 目前僅匹配 `TokenKind::Ident`，因此詞法分析器會發出為關鍵字語彙記號的 `type` 與 `pattern` 目前會被剖析器拒絕，其餘七種則可正常剖析）：
 
-| 指定子 | 匹配內容 |
-|-----------|---------|
-| `expr` | 運算式 |
-| `stmt` | 陳述式 |
-| `type` | 型別運算式 |
-| `pattern` | 匹配或繫結模式 |
-| `ident` | 識別符 |
-| `path` | 以點號分隔的模組或型別路徑（例如 `core.io.print`） |
-| `tt` | 任何平衡語彙記號樹（token tree） |
-| `item` | 頂層項目宣告 |
-| `block` | `{ ... }` 區塊 |
+| 指定子 | 匹配內容 | 剖析器狀態 |
+|-----------|---------|---------|
+| `expr` | 運算式 | 已接受 |
+| `stmt` | 陳述式 | 已接受 |
+| `type` | 型別運算式 | 僅限文法（詞法分析為關鍵字） |
+| `pattern` | 匹配或繫結模式 | 僅限文法（詞法分析為關鍵字） |
+| `ident` | 識別符 | 已接受 |
+| `path` | 以點號分隔的模組或型別路徑（例如 `core.io.print`） | 已接受 |
+| `tt` | 任何平衡語彙記號樹（token tree） | 已接受 |
+| `item` | 頂層項目宣告 | 已接受 |
+| `block` | `{ ... }` 區塊 | 已接受 |
 
 Rust 片段名稱（`ty`、`pat`、`literal`、`meta`）在 Verum 中**並非**有效的片段指定子。
 

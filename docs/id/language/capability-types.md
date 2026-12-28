@@ -4,7 +4,7 @@ title: "Tipe Kapabilitas"
 description: "Atenuasi kapabilitas yang aman terhadap tipe dengan T with [Read, Write, ...]."
 locale: "id"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/id/docs/language/capability-types"
 ---
 
@@ -96,8 +96,10 @@ Tipe kapabilitas dengan **superset** kapabilitas merupakan subtipe dari
 yang memiliki lebih sedikit kapabilitas:
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+Daftar kapabilitas harus berisi setidaknya satu kapabilitas — bentuk kosong `T with []` ditolak oleh pengurai dengan `error<E076>` (gunakan `T` biasa ketika tidak ada pengualifikasi kapabilitas yang diperlukan).
 
 Ini menjadi dasar **atenuasi otomatis** di situs pemanggilan. Anda tidak pernah
 menulis konversi — kompiler memeriksa bahwa kapabilitas apa pun yang diminta
@@ -194,21 +196,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## Interaksi dengan sistem konteks {#interaction-with-the-context-system}
 
-Konteks dan kapabilitas berkomposisi secara ortogonal:
+Konteks (`using [...]`) dan tipe yang diatenuasi kapabilitas (`T with [...]`) berkomposisi secara ortogonal: minta konteks di dalam `using [...]` (secara opsional mentransformasikannya melalui metode konteks seperti `Database.readonly()`), dan teruskan nilai berkualifikasi kapabilitas melalui parameter bertipe:
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database diinjeksikan melalui `using` (DI)
-    // Kapabilitas mempersempitnya (tingkat tipe)
-    // Analytics bersifat kondisional pada feature flag
+    // Logger dan Analytics kondisional diinjeksikan melalui `using` (DI)
+    // `db` dipersempit pada tingkat tipe melalui `with [Read]`
 }
 ```
 
-Klausa `using [...]` **selalu** menang untuk injeksi — kompiler
-menemukan implementasi paling umum yang sesuai dengan permintaan kapabilitas
-dan mengatenuasinya secara otomatis.
+Perhatikan bahwa `with [...]` adalah pengualifikasi ekspresi-tipe dan tidak dapat diurai secara langsung di dalam klausa `using [...]`; persempit konteks yang diinjeksikan baik melalui metode konteks yang ditransformasikan (misalnya `using [Database.readonly()]`) maupun dengan meneruskan parameter tipe berkualifikasi kapabilitas.
 
 ## Protokol stdlib yang menghormati kapabilitas {#stdlib-protocols-that-respect-capabilities}
 

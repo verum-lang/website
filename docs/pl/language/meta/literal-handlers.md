@@ -4,7 +4,7 @@ title: "Obsługa literałów"
 description: 'Literały ze znacznikiem (sql#"...", rx#"...", json#"...", sh#"..."), parsery LiteralRegistry, interpolacja ze znacznikiem (${expr}), @tagged_literal oraz @interpolation_handler.'
 locale: "pl"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/pl/docs/language/meta/literal-handlers"
 ---
 
@@ -135,10 +135,11 @@ rejestruje następujące wbudowane parsery literałów ze znacznikiem dla
 | `xml#` | `Xml` | Parser dokumentów XML |
 | `yaml#`, `yml#` | `Yaml` | Parser dokumentów YAML |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Parser SQL ze znacznikiem dialektu, gniazdami parametrów `${expr}` i 64-bitowym odciskiem zapytania |
-| `sh#` | `ShellCmd` | Szablon polecenia powłoki; w generowaniu kodu VBC (`verum_vbc`) obniżany bezpośrednio do `core.shell.command.ShellCommand.new(...)` z automatycznym escapowaniem `${expr}` przez `core.shell.escape.Escaper.posix` (`$unsafe{...}` omija escapowanie) |
 
-Ponadto gramatyka rozpoznaje `contract#"..."` na potrzeby adnotacji kontraktów
-weryfikacji formalnej.
+Dwa dodatkowe znaczniki są obsługiwane poza `LiteralRegistry::register_builtin_handlers()`:
+
+- **`sh#`**: nie jest wstępnie zarejestrowany w tabeli procedur obsługi `LiteralRegistry` (mimo posiadania wariantu `ParsedLiteral::ShellCmd`); w generowaniu kodu VBC (`verum_vbc`) obniża się bezpośrednio do `core.shell.command.ShellCommand.new(...)` z automatycznym escapowaniem `${expr}` przez `core.shell.escape.Escaper.posix` (`$unsafe{...}` omija escapowanie).
+- **`contract#"..."`**: rozpoznawany w gramatyce na potrzeby adnotacji kontraktów weryfikacji formalnej.
 
 ### Rejestrowanie własnej procedury obsługi `@tagged_literal` {#registering-a-custom-taggedliteral-handler}
 

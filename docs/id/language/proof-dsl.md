@@ -4,7 +4,7 @@ title: DSL Pembuktian
 description: "Teorema, lema, taktik, dan pembuktian kalkulatif dalam Verum."
 locale: "id"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/id/docs/language/proof-dsl"
 ---
 
@@ -258,11 +258,11 @@ dalam cakupan, memanggilnya dalam kode terperiksa langsung ditolak dengan
 alih-alih diberi tipe `Unit` atau diturunkan menjadi `nil` (pemanggilan ke
 deklarasi `meta` lokal yang belum diekspansi juga ditolak dengan `error<E0441>`).
 Di dalam badan `tactic`, pemeriksaan tipe tidak memasuki badan (sebagaimana dicatat
-di atas), sehingga hanya peringatan `E0410` dari parser yang berlaku di sana.
-Pustaka standar mereferensikan `@llm_oracle` di `core/math/tactics.vr` di balik
-gerbang `@cfg(feature = "llm_oracle")` yang nonaktif secara bawaan. Bacalah
-blok di atas sebagai bentuk yang dimaksudkan dari sebuah taktik oracle, bukan
-kode yang dapat dijalankan.
+di atas), sehingga hanya peringatan `E0410` dari parser yang berlaku di sana. Di
+`core/math/tactics.vr`, `tactic oracle` membawa `@verify(formal)` (bukan
+gerbang fitur `@cfg`) sebagai taktik templat. Bacalah blok di atas sebagai
+bentuk yang dimaksudkan dari sebuah taktik oracle, bukan kode yang dapat
+dijalankan.
 :::
 
 Lihat **[reference/tactics — Taktik yang didefinisikan pengguna](/id/docs/reference/tactics#user-defined-tactics)**
@@ -308,8 +308,9 @@ tidak dikenal ditolak. Badan metode atau term bersarang yang digunakan
 sebagai langkah pembuktian terstruktur individual, pengubah `using`, serta
 blok konfigurasi taktik yang tidak didukung juga ditolak. Gunakan
 parameter teorema bertipe biasa untuk hipotesis bernama dan nyatakan
-kesimpulan korolari secara eksplisit; klausa `given` dan `from` tidak
-didukung.
+kesimpulan korolari secara eksplisit; `verum_fast_parser` menolak klausa
+`given` dan `from` lawas (yang hanya tersisa di produksi `grammar/verum.ebnf`
+yang lebih lama) dan menerima `proof by cases on <expr> { case ... }`.
 
 Anotasi tipe pada pengikatan `let` pembuktian terstruktur dipertahankan
 dalam pohon sintaks. Penyimpanan ini terpisah dari verifikasi: backend

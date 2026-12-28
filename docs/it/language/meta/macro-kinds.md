@@ -4,7 +4,7 @@ title: I quattro tipi di macro
 description: "Macro derive, ad attributo, simili a funzione e dichiarative in Verum: sintassi, input, frammenti grammaticali e supporto del compilatore."
 locale: "it"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/it/docs/language/meta/macro-kinds"
 ---
 
@@ -255,20 +255,23 @@ valutazione.
 
 ### Specificatori `meta_fragment` supportati {#supported-metafragment-specifiers}
 
-Il parser riconosce esattamente questi nove specificatori di frammento sui parametri
-`meta`:
+`grammar/verum.ebnf` definisce nove specificatori di frammento sui parametri
+`meta` (nota: `parse_meta_fragment` attualmente confronta solo `TokenKind::Ident`,
+quindi `type` e `pattern` — che il lexer emette come token di parola chiave —
+vengono oggi rifiutati dal parser, mentre gli altri sette vengono analizzati
+senza errori):
 
-| Specificatore | Corrisponde a |
-|---------------|---------------|
-| `expr` | Un'espressione |
-| `stmt` | Un'istruzione |
-| `type` | Un'espressione di tipo |
-| `pattern` | Un pattern di match o di binding |
-| `ident` | Un identificatore |
-| `path` | Un percorso punteggiato di modulo o tipo (ad es. `core.io.print`) |
-| `tt` | Qualsiasi albero di token bilanciato |
-| `item` | Una dichiarazione di elemento di primo livello |
-| `block` | Un blocco `{ ... }` |
+| Specificatore | Corrisponde a | Stato del parser |
+|---------------|---------------|------------------|
+| `expr` | Un'espressione | Accettato |
+| `stmt` | Un'istruzione | Accettato |
+| `type` | Un'espressione di tipo | Solo grammatica (analizzato dal lexer come parola chiave) |
+| `pattern` | Un pattern di match o di binding | Solo grammatica (analizzato dal lexer come parola chiave) |
+| `ident` | Un identificatore | Accettato |
+| `path` | Un percorso punteggiato di modulo o tipo (ad es. `core.io.print`) | Accettato |
+| `tt` | Qualsiasi albero di token bilanciato | Accettato |
+| `item` | Una dichiarazione di elemento di primo livello | Accettato |
+| `block` | Un blocco `{ ... }` | Accettato |
 
 I nomi di frammento di Rust (`ty`, `pat`, `literal`, `meta`) **non** sono specificatori
 di frammento validi in Verum.

@@ -4,7 +4,7 @@ title: Kiểu phụ thuộc
 description: "Tài liệu Verum: Kiểu phụ thuộc."
 locale: "vi"
 canonicalId: "language/dependent-types"
-canonicalSha256: "07b045478730d1ad"
+canonicalSha256: "071a8358f59f2084"
 slug: "/vi/docs/language/dependent-types"
 ---
 
@@ -33,11 +33,17 @@ fn main() {
 ## Kiểu Sigma (cặp phụ thuộc) {#sigma-types-dependent-pairs}
 
 ```verum
-// Một vector có độ dài là một phần của kiểu dữ liệu.
+// Một vector có độ dài được mang theo như thành phần đầu tiên của một cặp Sigma.
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// Mảng kích thước cố định `[Int; n]` không có phương thức `.push` tại chỗ;
+// các thao tác thay đổi độ dài trả về một cặp Sigma mới dựa trên một mảng mới
+// hoặc dùng `List<Int>` động với tinh chỉnh độ dài (`List<Int> { self.len() == n }`).
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -188,53 +194,46 @@ kỳ vọng một kiểu không liên quan như `Int` sẽ bị từ chối vớ
 
 ## Kiểu khoảng {#interval-type}
 
-Kiểu nguyên thủy tích hợp sẵn `Interval` (được đặt bí danh là `I` trong `core.math.hott`)
-là miền xác định của các đường đi: nó có hai điểm đầu mút `i0` và `i1` cùng một
-cấu trúc đại số De Morgan liên tục.
+Khoảng lập phương tích hợp sẵn được khai báo trong `core.math.hott` là
+`public type I is @builtin_interval;` (miền xác định của các đường đi, với hai điểm đầu mút
+`i0` và `i1` cùng một cấu trúc đại số De Morgan liên tục). Các phép toán trên khoảng của nó
+nằm trong `core.math.cubical`:
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // với p(i0) = a và p(i1) = b
 ```
 
-Các phép toán nguyên thủy:
-- `i0, i1` — hai điểm đầu mút.
-- `meet(i, j)` — giá trị nhỏ nhất.
-- `join(i, j)` — giá trị lớn nhất.
-- `rev(i)` — phép đảo ngược (`1 - i`).
+Các phép toán nguyên thủy (`core.math.hott` / `core.math.cubical`):
+- `i0, i1` — hai điểm đầu mút (`core.math.hott` / `core.math.cubical`).
+- `meet(i, j)` — giá trị nhỏ nhất (`core.math.cubical`, bọc `@builtin_interval_meet`).
+- `join(i, j)` — giá trị lớn nhất (`core.math.cubical`, bọc `@builtin_interval_join`).
+- `rev(i)` — phép đảo ngược `1 - i` (`core.math.cubical`, bọc `@builtin_interval_rev`).
 
 ## Kiểu quy nạp bậc cao {#higher-inductive-types}
 
 HIT cho phép bạn khai báo các **hàm tạo đường đi (path constructors)** — không chỉ các giá trị, mà còn
 cả các đẳng thức giữa chúng.
 
-Verum chấp nhận hai cách viết tương đương cho siêu dữ liệu đầu mút trên một
-hàm tạo đường đi. Dạng dải rất súc tích:
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // đường đi từ Base tới Base
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-**Dạng chú thích kiểu** phản ánh cách trình bày toán học `Path<C>(a, b)`
-(và dùng `HottPath<...>` trong `core/math/hott.vr`, như trong `Pushout`):
+`grammar/verum.ebnf` quy định dạng dải đầu mút súc tích (`= a..b`),
+được dùng trong `core/math/hott.vr` cho `S1` và `Susp`:
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // đường đi từ base tới base
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+Bộ phân tích cú pháp hiện hành (`verum_fast_parser`) cũng chấp nhận **dạng chú thích kiểu**
+phản ánh `HottPath<C>(a, b)` (được dùng cho `Pushout` trong `core/math/hott.vr`):
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -349,6 +348,12 @@ tùy chỉnh, hãy tham số hóa kiểu lớp bọc bằng cú pháp chuẩn `n
 và gắn ràng buộc `where meta`:
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -358,7 +363,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

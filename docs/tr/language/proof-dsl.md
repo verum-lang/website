@@ -4,7 +4,7 @@ title: "Kanıt DSL'i"
 description: "Verum'da teoremler, lemmalar, taktikler ve hesaplamalı kanıtlar."
 locale: "tr"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/tr/docs/language/proof-dsl"
 ---
 
@@ -257,10 +257,10 @@ hatasıyla reddedilir (genişletilmemiş bir yerel `meta` bildirimine yapılan
 çağrılar da benzer şekilde `error<E0441>` ile reddedilir). Bir `tactic`
 gövdesinin içinde tür denetimi gövdeye girmez (yukarıda belirtildiği
 gibi); bu nedenle orada yalnızca ayrıştırıcının `E0410` uyarısı
-geçerlidir. Standart kütüphane `core/math/tactics.vr` içinde, varsayılan
-olarak kapalı olan `@cfg(feature = "llm_oracle")` geçidinin arkasında
-`@llm_oracle` çağrısına yer verir. Yukarıdaki bloğu çalıştırılabilir bir
-kod yerine bir oracle taktiğinin amaçlanan biçimi olarak okuyun.
+geçerlidir. `core/math/tactics.vr` içinde `tactic oracle`, bir şablon
+taktiği olarak `@verify(formal)` taşır (bir `@cfg` özellik geçidi değil).
+Yukarıdaki bloğu çalıştırılabilir bir kod yerine bir oracle taktiğinin
+amaçlanan biçimi olarak okuyun.
 :::
 
 Tam dilbilgisi, parametre türü tablosu ve birleştirici başvurusu için bkz.
@@ -305,8 +305,10 @@ yöntem adları reddedilir. Tekil yapılandırılmış kanıt adımları olarak
 kullanılan iç içe yöntem veya terim gövdeleri, `using` niteleyicileri ve
 desteklenmeyen taktik yapılandırma blokları da reddedilir. Adlandırılmış
 hipotezler için olağan türlü teorem parametrelerini kullanın ve bir
-çıkarımın sonucunu açıkça belirtin; `given` ve `from` yan tümceleri
-desteklenmez.
+çıkarımın sonucunu açıkça belirtin; `verum_fast_parser` eski `given` ve
+`from` yan tümcelerini (bunlar yalnızca daha eski `grammar/verum.ebnf`
+kurallarında kalmıştır) reddeder ve `proof by cases on <expr> { case ... }`
+yapısını kabul eder.
 
 Yapılandırılmış kanıt `let` bağlamalarındaki tür açıklamaları sözdizimi
 ağacında korunur. Koruma doğrulamadan ayrıdır: eski taktik arka ucu yerel

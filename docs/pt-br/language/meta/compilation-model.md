@@ -4,7 +4,7 @@ title: "Modelo de compilação"
 description: "Como o compilador de Verum agenda a metaprogramação — arquitetura multipassagem, sandbox meta, garantias de determinismo e limites de recursos."
 locale: "pt-br"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/pt-br/docs/language/meta/compilation-model"
 ---
 
@@ -54,7 +54,7 @@ Usando os registros da Passagem 1, `MacroExpansionPhase`
 (`crates/verum_compiler/src/phases/macro_expansion.rs`, conectada em
 `verum_compiler::api::compile_with_config`) expande construções em tempo de compilação:
 
-1. Derivações integradas de código-fonte (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`, além de `Ord` e `Default` em compilações de projeto) geram blocos `implement` comuns.
+1. Derivações integradas geram blocos `implement` comuns (`verum_compiler::api::compile_with_config` executa `expand_source_derives` para `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow` e `MysqlTypedRow` antes da Passagem 1; `MacroExpansionPhase` usa `DeriveRegistry::new()` cobrindo `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender` e `Command` ao lado dessas seis, enquanto `Ord` é injetado no caminho de análise sintática de projeto em `pipeline/derive_inject.rs`).
 2. Literais com tag (`LiteralKind::Tagged`) são analisados e validados por meio de `LiteralRegistry`.
 3. `MetaLinter` analisa funções meta em busca de padrões inseguros (`@safe`/`@unsafe`).
 4. Emendas (`splices`) de `quote` são expandidas sob o sistema de higiene, seguidas por uma verificação de higiene pós-emenda para capturar capturas acidentais.

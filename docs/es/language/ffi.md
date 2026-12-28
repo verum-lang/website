@@ -4,7 +4,7 @@ title: FFI
 description: "Documentación de Verum: FFI."
 locale: "es"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/es/docs/language/ffi"
 ---
 
@@ -148,8 +148,8 @@ Componentes del contrato:
 - **`memory_effects`** — qué lee, escribe, asigna o libera la llamada.
   Opciones:
   - `Pure` — sin efectos secundarios de memoria (lecturas, escrituras, asignaciones o liberaciones).
-  - `Reads(path)` — lee de la región de memoria indicada.
-  - `Writes(path)` — escribe en la región de memoria indicada.
+  - `Reads(path, ...)` — lee de las regiones de memoria indicadas (el analizador sintáctico actual acepta rutas separadas por comas; `grammar/verum.ebnf` recoge la forma base de una sola ruta).
+  - `Writes(path, ...)` — escribe en las regiones de memoria indicadas.
   - `Allocates` — asigna nueva memoria en el montículo (quien llama asume la propiedad).
   - `Deallocates(path)` — libera la memoria en `path`.
   - Combinado con `+`: `Reads(input) + Writes(out) + Allocates`.
@@ -158,9 +158,7 @@ Componentes del contrato:
 - **`errors_via`** — cómo se notifican los errores:
   - `None` — infalible.
   - `Errno` — `errno` local al hilo.
-  - `ReturnCode(pattern)` — valor de retorno centinela. El patrón indica
-    qué cuenta como error: `ReturnCode(result < 0)` significa «los valores
-    de retorno negativos son errores».
+  - `ReturnCode(pattern)` — valor de retorno centinela. El analizador sintáctico actual también acepta expresiones de comparación como `ReturnCode(result < 0)` («los valores de retorno negativos son errores») junto con las formas de patrón de `grammar/verum.ebnf`.
   - `ReturnValue(expr)` — la llamada devuelve un valor distinguido; si es
     igual a `expr`, se ha señalado un error. El sufijo opcional `with Errno`
     indica que `errno` contiene el código de error:
@@ -319,7 +317,7 @@ agregados pasados por valor requieren una interfaz diferente.
 
 ## Integración con el sistema de compilación {#build-system-integration}
 
-`verum.toml`:
+`Verum.toml` (`verum.toml` en minúsculas se acepta como respaldo heredado):
 
 ```toml
 [linker]

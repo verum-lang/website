@@ -4,7 +4,7 @@ title: Modèle de compilation
 description: Comment le compilateur Verum ordonnance la métaprogrammation — architecture multipasse, bac à sable méta, garanties de déterminisme et limites de ressources.
 locale: "fr"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/fr/docs/language/meta/compilation-model"
 ---
 
@@ -52,7 +52,7 @@ Les fichiers source du cog sont analysés en arbres syntaxiques abstraits (AST),
 
 À partir des registres de la passe 1, `MacroExpansionPhase` (`crates/verum_compiler/src/phases/macro_expansion.rs`, branchée dans `verum_compiler::api::compile_with_config`) déploie les constructions évaluées à la compilation :
 
-1. Les dérivations source intégrées (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`, ainsi que `Ord` et `Default` du projet) génèrent des blocs `implement` ordinaires.
+1. Les dérivations intégrées génèrent des blocs `implement` ordinaires (`verum_compiler::api::compile_with_config` exécute `expand_source_derives` pour `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow` et `MysqlTypedRow` avant la passe 1 ; `MacroExpansionPhase` utilise `DeriveRegistry::new()` qui couvre `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender` et `Command` en plus de ces six-là, tandis que `Ord` est injecté sur le chemin d’analyse du projet dans `pipeline/derive_inject.rs`).
 2. Les littéraux étiquetés (`LiteralKind::Tagged`) sont analysés et validés via `LiteralRegistry`.
 3. `MetaLinter` analyse les fonctions méta à la recherche de motifs non sûrs (`@safe`/`@unsafe`).
 4. Les épissures de citation (`quote`) sont expansées sous le contrôle du système d’hygiène, suivies d’une vérification d’hygiène post-épissure pour détecter toute capture accidentelle.

@@ -4,7 +4,7 @@ title: FFI
 description: "Documentazione di Verum: FFI."
 locale: "it"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/it/docs/language/ffi"
 ---
 
@@ -146,8 +146,8 @@ I componenti del contratto:
 - **`memory_effects`** — ciò che la chiamata legge, scrive, alloca o
   dealloca. Opzioni:
   - `Pure` — nessun effetto collaterale sulla memoria (letture, scritture, allocazioni o deallocazioni).
-  - `Reads(path)` — legge dalla regione di memoria indicata.
-  - `Writes(path)` — scrive nella regione di memoria indicata.
+  - `Reads(path, ...)` — legge dalla regione o dalle regioni di memoria indicate (il parser attivo accetta percorsi separati da virgola; `grammar/verum.ebnf` elenca la forma base a percorso singolo).
+  - `Writes(path, ...)` — scrive nella regione o nelle regioni di memoria indicate.
   - `Allocates` — alloca nuova memoria nello heap (il chiamante ne assume la proprietà).
   - `Deallocates(path)` — rilascia la memoria in `path`.
   - Combinabili con `+`: `Reads(input) + Writes(out) + Allocates`.
@@ -156,9 +156,7 @@ I componenti del contratto:
 - **`errors_via`** — come vengono segnalati gli errori:
   - `None` — infallibile.
   - `Errno` — `errno` locale al thread.
-  - `ReturnCode(pattern)` — valore di ritorno sentinella. Il pattern indica
-    cosa conta come errore: `ReturnCode(result < 0)` significa «i valori di
-    ritorno negativi sono errori».
+  - `ReturnCode(pattern)` — valore di ritorno sentinella. Il parser attivo accetta anche espressioni di confronto come `ReturnCode(result < 0)` («i valori di ritorno negativi sono errori») accanto alle forme di pattern di `grammar/verum.ebnf`.
   - `ReturnValue(expr)` — la chiamata restituisce un valore distinto; se
     equivale a `expr`, l'errore è stato segnalato. Il suffisso opzionale
     `with Errno` indica che `errno` trasporta il codice di errore:
@@ -317,7 +315,7 @@ diversa.
 
 ## Integrazione con il sistema di build {#build-system-integration}
 
-`verum.toml`:
+`Verum.toml` (la grafia minuscola `verum.toml` è accettata come fallback legacy):
 
 ```toml
 [linker]

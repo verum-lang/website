@@ -4,7 +4,7 @@ title: Derleme Modeli
 description: "Verum derleyicisinin metaprogramlamayı nasıl zamanladığı — çok geçişli mimari, meta korumalı alanı (sandbox), belirlenimlilik garantileri ve kaynak sınırları."
 locale: "tr"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/tr/docs/language/meta/compilation-model"
 ---
 
@@ -69,9 +69,13 @@ kayıtlı tüm işleyicilerin dosyalar arası bir görünümüne sahip olur.
 `verum_compiler::api::compile_with_config` içine bağlanmıştır),
 derleme zamanı yapılarını genişletir:
 
-1. Yerleşik kaynak türetmeleri (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`,
-   `MysqlTypedRow` ile proje `Ord` ve `Default` türetmeleri) sıradan
-   `implement` blokları üretir.
+1. Yerleşik türetmeler sıradan `implement` blokları üretir (`verum_compiler::api::compile_with_config`
+   işlevi 1. Geçişten önce `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow` ve `MysqlTypedRow`
+   için `expand_source_derives` işlevini çalıştırır; `MacroExpansionPhase` bu
+   altısının yanında `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`,
+   `Error`, `Builder`, `ShellRender` ve `Command` türetmelerini kapsayan
+   `DeriveRegistry::new()` yapısını kullanırken, `Ord` ise
+   `pipeline/derive_inject.rs` içindeki proje ayrıştırma yolunda enjekte edilir).
 2. Etiketli değişmezler (`LiteralKind::Tagged`) `LiteralRegistry` üzerinden
    ayrıştırılır ve doğrulanır.
 3. `MetaLinter`, meta fonksiyonları güvensiz örüntüler (`@safe`/`@unsafe`)

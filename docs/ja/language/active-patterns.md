@@ -4,7 +4,7 @@ title: アクティブパターン
 description: "F# スタイルのユーザー定義パターン — 全域・部分・パラメータ化パターン。"
 locale: "ja"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/ja/docs/language/active-patterns"
 ---
 
@@ -65,7 +65,7 @@ fn describe(n: Int) -> Text {
 ## 宣言の文法 {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -125,6 +125,12 @@ match temperature {
 ```
 
 **1 つ目**の丸括弧グループがパターンパラメータで、**2 つ目**がマッチ対象です。全域のパラメータ化パターンは、`match` アームで常に二重の括弧 `InRange(0, 100)()` を使います。
+
+:::caution{title="パターンパラメータはパースされますが、型検査にはまだ接続されていません"}
+
+パーサは 2 グループのパラメータ化構文（`pattern Name(p: T)(subject: U)`）を受け付けますが、現在は `PatternDecl` の構築時に 1 つ目のパラメータグループを破棄しており、`verum_types` はマッチ対象のパラメータのみを登録します。パラメータ束縛が型検査とローワリングを通して接続されるまでは、値でパラメータ化された述語にはパラメータなしの全域／部分アクティブパターンまたは `match` の `if` ガードを使用してください。
+
+:::
 
 ## 部分パターン {#partial-patterns}
 
@@ -270,7 +276,7 @@ match n {
 ## 文法 {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

@@ -4,7 +4,7 @@ title: Kiểu quyền năng
 description: "Thu hẹp quyền năng an toàn kiểu với T with [Read, Write, ...]."
 locale: "vi"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/vi/docs/language/capability-types"
 ---
 
@@ -88,8 +88,10 @@ Bất kỳ `identifier` nào cũng có thể đóng vai trò một quyền năng
 Một kiểu quyền năng có **tập cha** các quyền năng là kiểu con của một kiểu có ít quyền năng hơn:
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+Danh sách quyền năng phải chứa ít nhất một quyền năng — dạng rỗng `T with []` bị bộ phân tích cú pháp từ chối với `error<E076>` (hãy dùng `T` thuần túy khi không cần bổ nghĩa quyền năng).
 
 Đây là nền tảng cho cơ chế **thu hẹp tự động (automatic attenuation)** tại các vị trí gọi hàm. Bạn không bao giờ phải viết phép chuyển đổi — trình biên dịch kiểm tra rằng bất kỳ quyền năng nào hàm được gọi yêu cầu đều là tập con của những quyền năng mà hàm gọi cung cấp.
 
@@ -168,19 +170,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## Tương tác với hệ thống ngữ cảnh {#interaction-with-the-context-system}
 
-Các ngữ cảnh và quyền năng kết hợp trực giao với nhau:
+Các ngữ cảnh (`using [...]`) và kiểu được thu hẹp quyền năng (`T with [...]`) kết hợp trực giao với nhau: yêu cầu ngữ cảnh trong `using [...]` (tùy chọn biến đổi nó thông qua một phương thức ngữ cảnh như `Database.readonly()`), và truyền các giá trị được bổ nghĩa quyền năng qua các tham số có kiểu:
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database được tiêm qua `using` (DI)
-    // Quyền năng thu hẹp nó (cấp độ kiểu)
-    // Analytics phụ thuộc có điều kiện vào một cờ tính năng
+    // Logger và Analytics có điều kiện được tiêm qua `using` (DI)
+    // `db` được thu hẹp ở cấp độ kiểu qua `with [Read]`
 }
 ```
 
-Mệnh đề `using [...]` **luôn** chiếm ưu thế cho việc tiêm phụ thuộc — trình biên dịch tìm triển khai tổng quát nhất khớp với yêu cầu quyền năng và tự động thu hẹp nó.
+Lưu ý rằng `with [...]` là một thành phần bổ nghĩa biểu thức kiểu và không thể phân tích cú pháp trực tiếp bên trong mệnh đề `using [...]`; hãy thu hẹp các ngữ cảnh được tiêm thông qua một phương thức ngữ cảnh đã biến đổi (ví dụ `using [Database.readonly()]`) hoặc bằng cách truyền một tham số kiểu được bổ nghĩa quyền năng.
 
 ## Các giao thức thư viện chuẩn tôn trọng quyền năng {#stdlib-protocols-that-respect-capabilities}
 

@@ -4,7 +4,7 @@ title: FFI
 description: "Documentação do Verum: FFI."
 locale: "pt-br"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/pt-br/docs/language/ffi"
 ---
 
@@ -146,8 +146,8 @@ Os componentes do contrato:
 - **`memory_effects`** — o que a chamada lê, escreve, aloca e desaloca.
   Opções:
   - `Pure` — sem efeitos colaterais de memória (leituras, escritas, alocações ou desalocações).
-  - `Reads(path)` — lê da região de memória especificada.
-  - `Writes(path)` — escreve na região de memória especificada.
+  - `Reads(path, ...)` — lê da(s) região(ões) de memória especificada(s) (o analisador sintático ativo aceita caminhos separados por vírgula; `grammar/verum.ebnf` lista a forma base de caminho único).
+  - `Writes(path, ...)` — escreve na(s) região(ões) de memória especificada(s).
   - `Allocates` — aloca nova memória no heap (o chamador assume a posse).
   - `Deallocates(path)` — libera a memória em `path`.
   - Combinados com `+`: `Reads(input) + Writes(out) + Allocates`.
@@ -156,9 +156,7 @@ Os componentes do contrato:
 - **`errors_via`** — como os erros são relatados:
   - `None` — infalível.
   - `Errno` — `errno` local à thread.
-  - `ReturnCode(pattern)` — valor de retorno sentinela. O padrão indica o
-    que conta como erro: `ReturnCode(result < 0)` significa «valores de
-    retorno negativos são erros».
+  - `ReturnCode(pattern)` — valor de retorno sentinela. O analisador sintático ativo também aceita expressões de comparação como `ReturnCode(result < 0)` («valores de retorno negativos são erros») ao lado das formas de padrão de `grammar/verum.ebnf`.
   - `ReturnValue(expr)` — a chamada retorna um valor distinto; se for igual
     a `expr`, o erro foi sinalizado. O sufixo opcional `with Errno` indica que
     `errno` carrega o código de erro: `ReturnValue(0) with Errno` (ou verificando `result.is_null()` para retornos de ponteiro).
@@ -316,7 +314,7 @@ diferente.
 
 ## Integração com o sistema de compilação {#build-system-integration}
 
-`verum.toml`:
+`Verum.toml` (`verum.toml` em minúsculas é aceito como fallback legado):
 
 ```toml
 [linker]

@@ -4,7 +4,7 @@ title: Активные паттерны
 description: Пользовательские паттерны в стиле F# — тотальные, частичные и параметризованные.
 locale: "ru"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/ru/docs/language/active-patterns"
 ---
 
@@ -71,7 +71,7 @@ fn describe(n: Int) -> Text {
 ## Грамматика объявления {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -137,6 +137,17 @@ match temperature {
 **Первая** группа в скобках — это параметры паттерна;
 **вторая** — объект сопоставления. Тотальные параметризованные паттерны
 в ветвях сопоставления всегда используют двойные скобки: `InRange(0, 100)()`.
+
+:::caution{title="Параметры паттерна разбираются парсером, но ещё не подключены к проверке типов"}
+
+Парсер принимает параметризованный синтаксис с двумя группами скобок (`pattern Name(p: T)(subject: U)`),
+но в настоящее время отбрасывает первую группу параметров при построении `PatternDecl`,
+а `verum_types` регистрирует только параметры объекта сопоставления. Пока связывание
+параметров не подключено к проверке и понижению, для параметризованных по значению
+предикатов используйте непараметризованные тотальные/частичные активные паттерны
+или ограничители `if` в ветвях `match`.
+
+:::
 
 ## Частичные паттерны {#partial-patterns}
 
@@ -294,7 +305,7 @@ match n {
 ## Грамматика {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

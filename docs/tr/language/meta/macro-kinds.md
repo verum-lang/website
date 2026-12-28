@@ -4,7 +4,7 @@ title: Dört Makro Türü
 description: "Verum'da türetme, öznitelik, fonksiyon benzeri ve bildirimsel makrolar — sözdizimi, girdiler, dilbilgisi parçaları ve derleyici desteği."
 locale: "tr"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/tr/docs/language/meta/macro-kinds"
 ---
 
@@ -256,20 +256,23 @@ bir `fn` kullanın.
 
 ### Desteklenen `meta_fragment` belirleyicileri {#supported-metafragment-specifiers}
 
-Ayrıştırıcı, `meta` parametreleri üzerinde tam olarak şu dokuz parça
-belirleyicisini tanır:
+`grammar/verum.ebnf`, `meta` parametreleri üzerinde dokuz parça belirleyicisi
+tanımlar (not: `parse_meta_fragment` şu anda yalnızca `TokenKind::Ident` ile
+eşleşir; bu nedenle sözcük çözümleyicinin anahtar sözcük belirteci olarak ürettiği
+`type` ve `pattern` bugün ayrıştırıcı tarafından reddedilirken diğer yedisi
+sorunsuz ayrıştırılır):
 
-| Belirleyici | Eşleştiği öğe |
-|-------------|---------------|
-| `expr` | Bir ifade |
-| `stmt` | Bir deyim |
-| `type` | Bir tür ifadesi |
-| `pattern` | Bir eşleme veya bağlama örüntüsü |
-| `ident` | Bir tanıtıcı |
-| `path` | Noktalı bir modül veya tür yolu (ör. `core.io.print`) |
-| `tt` | Herhangi bir dengeli belirteç ağacı |
-| `item` | Üst düzey bir öğe bildirimi |
-| `block` | Bir `{ ... }` bloğu |
+| Belirleyici | Eşleştiği öğe | Ayrıştırıcı durumu |
+|-------------|---------------|--------------------|
+| `expr` | Bir ifade | Kabul edilir |
+| `stmt` | Bir deyim | Kabul edilir |
+| `type` | Bir tür ifadesi | Yalnızca dilbilgisinde (anahtar sözcük olarak çözümlenir) |
+| `pattern` | Bir eşleme veya bağlama örüntüsü | Yalnızca dilbilgisinde (anahtar sözcük olarak çözümlenir) |
+| `ident` | Bir tanıtıcı | Kabul edilir |
+| `path` | Noktalı bir modül veya tür yolu (ör. `core.io.print`) | Kabul edilir |
+| `tt` | Herhangi bir dengeli belirteç ağacı | Kabul edilir |
+| `item` | Üst düzey bir öğe bildirimi | Kabul edilir |
+| `block` | Bir `{ ... }` bloğu | Kabul edilir |
 
 Rust parça adları (`ty`, `pat`, `literal`, `meta`) geçerli Verum parça
 belirleyicileri **değildir**.

@@ -4,7 +4,7 @@ title: 外部函式介面（FFI）
 description: "Verum 文件：外部函式介面（FFI）。"
 locale: "zh-tw"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/zh-tw/docs/language/ffi"
 ---
 
@@ -125,8 +125,8 @@ ffi MyLib {
 - **`ensures`** —— 程式庫承諾的後置條件。
 - **`memory_effects`** —— 該呼叫會讀取、寫入、配置或釋放的對象。選項包含：
   - `Pure` —— 無記憶體副作用（不會進行讀取、寫入、配置或釋放）。
-  - `Reads(path)` —— 從指定的記憶體區域讀取。
-  - `Writes(path)` —— 寫入至指定的記憶體區域。
+  - `Reads(path, ...)` —— 從指定的記憶體區域讀取（即時剖析器接受逗號分隔的路徑；`grammar/verum.ebnf` 列出單一路徑的基礎形式）。
+  - `Writes(path, ...)` —— 寫入至指定的記憶體區域。
   - `Allocates` —— 配置新的堆積記憶體（由呼叫端取得所有權）。
   - `Deallocates(path)` —— 釋放位於 `path` 的記憶體。
   - 可使用 `+` 組合：`Reads(input) + Writes(out) + Allocates`。
@@ -134,7 +134,7 @@ ffi MyLib {
 - **`errors_via`** —— 錯誤的回報方式：
   - `None` —— 不會失敗。
   - `Errno` —— 執行緒區域的 `errno`。
-  - `ReturnCode(pattern)` —— 哨兵回傳值。該模式指定何種情況視為錯誤：`ReturnCode(result < 0)` 表示「負的回傳值為錯誤」。
+  - `ReturnCode(pattern)` —— 哨兵回傳值。除了來自 `grammar/verum.ebnf` 的模式形式之外，即時剖析器亦接受比較運算式，例如 `ReturnCode(result < 0)`（「負的回傳值為錯誤」）。
   - `ReturnValue(expr)` —— 呼叫會回傳特定區別值；若等於 `expr`，即代表發出錯誤訊號。選用的 `with Errno` 後綴表示由 errno 攜帶錯誤碼：`ReturnValue(0) with Errno`（或針對指標回傳檢查 `result.is_null()`）。
   - `Exception` —— FFI 錯誤協定文法中的外部展開／例外邊界（`extern "C++"` 本身不受支援；請將 C++ 程式庫包裝於 `extern "C"` 墊片中）。
 - **`@ownership(...)`** —— 為邊界宣告單一所有權模式：
@@ -228,7 +228,7 @@ fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
 
 ## 建置系統整合 {#build-system-integration}
 
-`verum.toml`：
+`Verum.toml`（小寫的 `verum.toml` 仍可作為舊版相容備援接受）：
 
 ```toml
 [linker]

@@ -4,7 +4,7 @@ title: Обробники літералів
 description: Теговані літерали (sql#"...", rx#"...", json#"...", sh#"..."), парсери LiteralRegistry, тегована інтерполяція (${expr}), @tagged_literal та @interpolation_handler.
 locale: "uk"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/uk/docs/language/meta/literal-handlers"
 ---
 
@@ -129,10 +129,11 @@ let query = sql#"""
 | `xml#` | `Xml` | Парсер документів XML |
 | `yaml#`, `yml#` | `Yaml` | Парсер документів YAML |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Парсер SQL із тегом діалекту, слотами параметрів `${expr}` та 64-бітним відбитком інструкції |
-| `sh#` | `ShellCmd` | Шаблон команди оболонки; у кодогенерації VBC (`verum_vbc`) знижується безпосередньо до `core.shell.command.ShellCommand.new(...)` з автоматичним екрануванням `${expr}` через `core.shell.escape.Escaper.posix` (`$unsafe{...}` обходить екранування) |
 
-Крім того, граматика розпізнає `contract#"..."` для анотацій контрактів
-формальної верифікації.
+Два додаткові теги обробляються поза `LiteralRegistry::register_builtin_handlers()`:
+
+- **`sh#`**: не реєструється попередньо в таблиці обробників `LiteralRegistry` (попри наявність варіанта `ParsedLiteral::ShellCmd`); у кодогенерації VBC (`verum_vbc`) знижується безпосередньо до `core.shell.command.ShellCommand.new(...)` з автоматичним екрануванням `${expr}` через `core.shell.escape.Escaper.posix` (`$unsafe{...}` обходить екранування).
+- **`contract#"..."`**: розпізнається в граматиці для анотацій контрактів формальної верифікації.
 
 ### Реєстрація користувацького обробника `@tagged_literal` {#registering-a-custom-taggedliteral-handler}
 

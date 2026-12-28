@@ -4,7 +4,7 @@ title: 精化型別
 description: "Verum 文件：精化型別。"
 locale: "zh-tw"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/zh-tw/docs/language/refinement-types"
 ---
 
@@ -340,7 +340,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 > `base` 居住於某個 `Universe(u)`；`predicate` 在擴展上下文 ctx ∪ `binder : base` 下型別良好；該精化同樣位於 `Universe(u)` 中。
 
-當述詞在語法上並非顯而易見時，SMT 消解會在 TCB 之外進行：`verum_smt` 會產生一個 `SmtCertificate`，由核心的 `replay_smt_cert` 將其重新推導為可檢查的 `CoreTerm` 見證。求解器的臭蟲無法使錯誤的精化獲得通過。
+當述詞在語法上並非顯而易見時，SMT 消解會在 TCB 之外執行。`SmtCertificate` 定義於 `verum_kernel::cert`（並在 `verum_verification::cert_replay` 中設有對應的憑證記錄）；`verum_kernel` 的 `replay_smt_cert` 目前會以失敗即關閉（fail-closed）的方式處理（`Err(KernelError::UnsupportedSmtCertificate)`），而不會靜默信任求解器輸出，或從外部 SMT 證明重建 `CoreTerm` 見證。
 
 有關 `Refine` 規則與相關信任架構，請參見 **[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)**。
 

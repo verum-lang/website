@@ -4,7 +4,7 @@ title: Model Kompilasi
 description: "Cara kompilator Verum menjadwalkan metaprogramming — arsitektur multi-lintasan, sandbox meta, jaminan determinisme, dan batas sumber daya."
 locale: "id"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/id/docs/language/meta/compilation-model"
 ---
 
@@ -69,9 +69,7 @@ Dengan menggunakan registri dari Lintasan 1, `MacroExpansionPhase`
 `verum_compiler::api::compile_with_config`) mengekspansi konstruksi
 waktu-kompilasi:
 
-1. Derive sumber bawaan (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`,
-   `MysqlTypedRow`, ditambah `Ord` dan `Default` proyek) menghasilkan blok
-   `implement` biasa.
+1. Derive bawaan menghasilkan blok `implement` biasa (`verum_compiler::api::compile_with_config` menjalankan `expand_source_derives` untuk `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, dan `MysqlTypedRow` sebelum Lintasan 1; `MacroExpansionPhase` menggunakan `DeriveRegistry::new()` yang mencakup `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender`, dan `Command` bersama keenam derive tersebut, sementara `Ord` disuntikkan pada jalur penguraian proyek di `pipeline/derive_inject.rs`).
 2. Literal berpenanda (`LiteralKind::Tagged`) diurai dan divalidasi melalui
    `LiteralRegistry`.
 3. `MetaLinter` menganalisis fungsi meta untuk pola tidak aman

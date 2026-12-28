@@ -126,10 +126,11 @@ pre-registers these built-in tagged literal parsers for `MacroExpansionPhase`
 | `xml#` | `Xml` | XML document parser |
 | `yaml#`, `yml#` | `Yaml` | YAML document parser |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | SQL parser with dialect tag, `${expr}` parameter slots, and 64-bit statement fingerprint |
-| `sh#` | `ShellCmd` | Shell command template; in VBC codegen (`verum_vbc`) lowers directly to `core.shell.command.ShellCommand.new(...)` with `${expr}` auto-escaped via `core.shell.escape.Escaper.posix` (`$unsafe{...}` bypasses escaping) |
 
-In addition, `contract#"..."` is recognised in the grammar for formal
-verification contract annotations.
+Two additional tags are handled outside `LiteralRegistry::register_builtin_handlers()`:
+
+- **`sh#`**: not pre-registered in `LiteralRegistry`'s handler table (despite having a `ParsedLiteral::ShellCmd` arm); in VBC codegen (`verum_vbc`) it lowers directly to `core.shell.command.ShellCommand.new(...)` with `${expr}` auto-escaped via `core.shell.escape.Escaper.posix` (`$unsafe{...}` bypasses escaping).
+- **`contract#"..."`**: recognised in the grammar for formal verification contract annotations.
 
 ### Registering a custom `@tagged_literal` handler
 

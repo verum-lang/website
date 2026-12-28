@@ -248,11 +248,10 @@ declaration in scope, calling it in checked code is refused outright with
 rather than typed as `Unit` or lowered to `nil` (calls to an unexpanded
 local `meta` declaration are similarly refused with `error<E0441>`).
 Inside a `tactic` body, type checking does not enter the body (as noted
-above), so only the parser's `E0410` warning applies there. The standard
-library references `@llm_oracle` in `core/math/tactics.vr` behind a
-`@cfg(feature = "llm_oracle")` gate that is off by default. Read the
-block above as the intended shape of an oracle tactic rather than
-runnable code.
+above), so only the parser's `E0410` warning applies there. In
+`core/math/tactics.vr`, `tactic oracle` carries `@verify(formal)` (not a
+`@cfg` feature gate) as a template tactic. Read the block above as the
+intended shape of an oracle tactic rather than runnable code.
 :::
 
 See **[reference/tactics — User-defined tactics](/docs/reference/tactics#user-defined-tactics)**
@@ -295,7 +294,9 @@ it does not substitute ordinary induction. Unknown method names are rejected.
 Nested method or term bodies used as individual structured proof steps,
 `using` modifiers and unsupported tactic configuration blocks are also rejected.
 Use ordinary typed theorem parameters for named hypotheses and state a
-corollary's conclusion explicitly; `given` and `from` clauses are not supported.
+corollary's conclusion explicitly; `verum_fast_parser` rejects legacy `given`
+and `from` clauses (which remain only in older `grammar/verum.ebnf` productions)
+and accepts `proof by cases on <expr> { case ... }`.
 
 Type annotations on structured proof `let` bindings are retained in the syntax
 tree. Retention is separate from verification: the legacy tactic backend

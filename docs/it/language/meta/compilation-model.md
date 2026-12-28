@@ -4,7 +4,7 @@ title: Modello di compilazione
 description: "Come il compilatore di Verum pianifica la metaprogrammazione: architettura multi-pass, sandbox meta, garanzie di determinismo e limiti di risorse."
 locale: "it"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/it/docs/language/meta/compilation-model"
 ---
 
@@ -70,9 +70,13 @@ Utilizzando i registri del Passaggio 1, `MacroExpansionPhase`
 `verum_compiler::api::compile_with_config`) espande i costrutti a tempo
 di compilazione:
 
-1. I derive integrati a livello di sorgente (`Clone`, `PartialEq`, `Eq`, `Hash`,
-   `TypedRow`, `MysqlTypedRow`, oltre a `Ord` e `Default` nei progetti) generano normali
-   blocchi `implement`.
+1. I derive integrati generano normali blocchi `implement`
+   (`verum_compiler::api::compile_with_config` esegue `expand_source_derives`
+   per `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow` e `MysqlTypedRow` prima del
+   Passaggio 1; `MacroExpansionPhase` utilizza `DeriveRegistry::new()` coprendo
+   `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`,
+   `ShellRender` e `Command` oltre a quei sei, mentre `Ord` viene iniettato sul
+   percorso di parsing del progetto in `pipeline/derive_inject.rs`).
 2. I letterali con tag (`LiteralKind::Tagged`) vengono analizzati e validati
    tramite `LiteralRegistry`.
 3. `MetaLinter` analizza le meta-funzioni per rilevare schemi non sicuri (`@safe`/`@unsafe`).

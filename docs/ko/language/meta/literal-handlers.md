@@ -4,7 +4,7 @@ title: "리터럴 핸들러"
 description: '태그 리터럴(sql#"...", rx#"...", json#"...", sh#"..."), LiteralRegistry 파서, 태그 보간(${expr}), @tagged_literal, @interpolation_handler를 설명합니다.'
 locale: "ko"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/ko/docs/language/meta/literal-handlers"
 ---
 
@@ -106,9 +106,11 @@ let query = sql#"""
 | `xml#` | `Xml` | XML 문서 파서 |
 | `yaml#`, `yml#` | `Yaml` | YAML 문서 파서 |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | 방언 태그, `${expr}` 매개변수 슬롯 및 64비트 구문 지문이 포함된 SQL 파서 |
-| `sh#` | `ShellCmd` | 셸 명령 템플릿; VBC 코드 생성(`verum_vbc`)에서 `core.shell.command.ShellCommand.new(...)`로 직접 낮추어지며 `${expr}`는 `core.shell.escape.Escaper.posix`를 통해 자동 이스케이프됨(`$unsafe{...}`는 이스케이프를 우회함) |
 
-또한 `contract#"..."`는 형식 검증 계약 어노테이션을 위해 문법에서 인식됩니다.
+두 개의 추가 태그는 `LiteralRegistry::register_builtin_handlers()` 외부에서 처리됩니다:
+
+- **`sh#`**: (`ParsedLiteral::ShellCmd` 분기를 가지고 있음에도) `LiteralRegistry`의 핸들러 테이블에 사전 등록되어 있지 않으며, VBC 코드 생성(`verum_vbc`)에서 `core.shell.command.ShellCommand.new(...)`로 직접 낮추어지고 `${expr}`은 `core.shell.escape.Escaper.posix`를 통해 자동 이스케이프됩니다(`$unsafe{...}`는 이스케이프를 우회함).
+- **`contract#"..."`**: 형식 검증 계약 어노테이션을 위해 문법에서 인식됩니다.
 
 ### 사용자 정의 `@tagged_literal` 핸들러 등록 {#registering-a-custom-taggedliteral-handler}
 

@@ -4,7 +4,7 @@ title: ケイパビリティ型
 description: "T with [Read, Write, ...] による型安全なケイパビリティ減衰。"
 locale: "ja"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/ja/docs/language/capability-types"
 ---
 
@@ -88,8 +88,10 @@ Logging | Metrics | Config | Cache | Auth
 より多くのケイパビリティ（**上位集合**）を持つケイパビリティ型は、より少ないケイパビリティを持つ型の部分型（subtype）です。
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+ケイパビリティリストには少なくとも 1 つのケイパビリティが含まれている必要があります — 空の `T with []` はパーサによって `error<E076>` で拒否されます（ケイパビリティ修飾子が不要な場合は通常の `T` を使用してください）。
 
 これが呼び出し箇所における**自動減衰（automatic attenuation）**の基盤となります。変換を明示的に書く必要は一切なく、呼び出し先が要求するケイパビリティが呼び出し元の供給するケイパビリティの部分集合であることをコンパイラが検査します。
 
@@ -168,19 +170,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## コンテキストシステムとの相互作用 {#interaction-with-the-context-system}
 
-コンテキストとケイパビリティは直交して合成されます。
+コンテキスト（`using [...]`）とケイパビリティで減衰された型（`T with [...]`）は直交して合成されます。コンテキストは `using [...]` で要求し（必要に応じて `Database.readonly()` のようなコンテキストメソッドを通じて変換します）、ケイパビリティ修飾された値は型付きパラメータ経由で渡します。
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database は `using` 経由で注入される（DI）
-    // ケイパビリティがそれを狭める（型レベル）
-    // Analytics はフィーチャーフラグに基づく条件付き
+    // Logger と条件付き Analytics は `using` 経由で注入される（DI）
+    // `db` は `with [Read]` によって型レベルで狭められる
 }
 ```
 
-注入においては `using [...]` 節が**常に**優先されます — コンパイラはケイパビリティ要求を満たす最も一般的な実装を見つけ出し、自動的に減衰させます。
+なお、`with [...]` は型式の修飾子であり、`using [...]` 節の内部で直接パースされることはありません。注入されたコンテキストを狭めるには、変換されたコンテキストメソッド（例：`using [Database.readonly()]`）を通すか、ケイパビリティ修飾された型パラメータを渡してください。
 
 ## ケイパビリティを尊重する標準ライブラリプロトコル {#stdlib-protocols-that-respect-capabilities}
 

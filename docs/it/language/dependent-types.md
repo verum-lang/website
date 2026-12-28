@@ -4,7 +4,7 @@ title: Tipi dipendenti
 description: "Documentazione di Verum: Tipi dipendenti."
 locale: "it"
 canonicalId: "language/dependent-types"
-canonicalSha256: "07b045478730d1ad"
+canonicalSha256: "071a8358f59f2084"
 slug: "/it/docs/language/dependent-types"
 ---
 
@@ -33,11 +33,17 @@ fn main() {
 ## Tipi Sigma (coppie dipendenti) {#sigma-types-dependent-pairs}
 
 ```verum
-// Un vettore la cui lunghezza fa parte del suo tipo.
+// Un vettore la cui lunghezza è portata come prima componente di una coppia Sigma.
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// Gli array a dimensione fissa `[Int; n]` non dispongono di un metodo `.push` in place;
+// le operazioni che modificano la lunghezza restituiscono una nuova coppia Sigma supportata da un nuovo array
+// oppure usano una `List<Int>` dinamica con un raffinamento sulla lunghezza (`List<Int> { self.len() == n }`).
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -190,53 +196,46 @@ viene rifiutato con `error<E400>`.
 
 ## Tipo intervallo {#interval-type}
 
-La primitiva integrata `Interval` (con alias `I` in `core.math.hott`) è
-il dominio dei cammini: ha due estremi `i0` e `i1` e una struttura
-continua di algebra di De Morgan.
+L'intervallo cubico integrato è dichiarato in `core.math.hott` come
+`public type I is @builtin_interval;` (il dominio dei cammini, con estremi
+`i0` e `i1` e una struttura continua di algebra di De Morgan). Le relative
+operazioni sull'intervallo risiedono in `core.math.cubical`:
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // dove p(i0) = a e p(i1) = b
 ```
 
-Operazioni primitive:
-- `i0, i1` — gli estremi.
-- `meet(i, j)` — minimo.
-- `join(i, j)` — massimo.
-- `rev(i)` — inversione (`1 - i`).
+Operazioni primitive (`core.math.hott` / `core.math.cubical`):
+- `i0, i1` — gli estremi (`core.math.hott` / `core.math.cubical`).
+- `meet(i, j)` — minimo (`core.math.cubical`, che incapsula `@builtin_interval_meet`).
+- `join(i, j)` — massimo (`core.math.cubical`, che incapsula `@builtin_interval_join`).
+- `rev(i)` — inversione `1 - i` (`core.math.cubical`, che incapsula `@builtin_interval_rev`).
 
 ## Tipi induttivi superiori {#higher-inductive-types}
 
 Gli HIT consentono di dichiarare **costruttori di cammino** — non solo valori, ma
 uguaglianze tra essi.
 
-Verum accetta due grafie equivalenti per i metadati degli estremi su un
-costruttore di cammino. La forma a intervallo è concisa:
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // cammino da Base a Base
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-La **forma con annotazione di tipo** rispecchia la presentazione matematica `Path<C>(a, b)`
-(e usa `HottPath<...>` in `core/math/hott.vr`, come in `Pushout`):
+`grammar/verum.ebnf` specifica la forma concisa a intervallo degli estremi (`= a..b`),
+usata in `core/math/hott.vr` per `S1` e `Susp`:
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // cammino da base a base
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+Il parser attivo (`verum_fast_parser`) accetta anche una **forma con annotazione di tipo**
+che rispecchia `HottPath<C>(a, b)` (usata per `Pushout` in `core/math/hott.vr`):
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -351,6 +350,12 @@ wrapper personalizzati di rango N, parametrizza un tipo wrapper con la sintassi
 canonica `name: meta Type` e aggiungi vincoli `where meta`:
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -360,7 +365,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

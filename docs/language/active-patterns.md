@@ -67,7 +67,7 @@ does not extract sub-values.
 ## Declaration grammar
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -133,6 +133,16 @@ match temperature {
 The **first** parenthesised group is the pattern parameters;
 the **second** is the match subject. Total parameterised patterns
 always use double parens in match arms: `InRange(0, 100)()`.
+
+:::caution{title="Pattern parameters are parsed but not wired through type checking yet"}
+
+The parser accepts the two-group parameterised syntax (`pattern Name(p: T)(subject: U)`),
+but currently drops the first parameter group when constructing `PatternDecl`,
+and `verum_types` registers only the match subject parameters. Until parameter
+binding is wired through checking and lowering, use unparameterised total/partial
+active patterns or `match` `if` guards for value-parameterised predicates.
+
+:::
 
 ## Partial patterns
 
@@ -294,7 +304,7 @@ arms are complete under an `@verify(formal)` function — see
 ## Grammar
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

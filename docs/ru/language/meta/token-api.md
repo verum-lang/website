@@ -4,7 +4,7 @@ title: "API потока токенов"
 description: "Типы TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag и core.meta.reflection в стандартной библиотеке Verum."
 locale: "ru"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/ru/docs/language/meta/token-api"
 ---
 
@@ -221,9 +221,10 @@ public type TokenGroup is {
 `visit_all_exprs`) и структурную печать (`pretty_print`, `pretty_print_expr`,
 `pretty_print_type`).
 
-Все шесть типов дескрипторов реализуют `ToTokens`
+Четыре из этих типов дескрипторов (`MetaExpr`, `core.meta.contexts.Type`, `Item`
+и `Pattern`, наряду с `TokenStream`) реализуют `ToTokens`
 (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), сохраняя исходный порядок
-токенов и их диапазоны.
+токенов и их диапазоны (`Statement` и `MetaBlock` не реализуют `ToTokens`).
 
 ## Рефлексия — `TypeInfo` и `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

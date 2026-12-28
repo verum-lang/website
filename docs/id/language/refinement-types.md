@@ -4,7 +4,7 @@ title: Tipe Penyempurnaan
 description: "Dokumentasi Verum: Tipe Penyempurnaan."
 locale: "id"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/id/docs/language/refinement-types"
 ---
 
@@ -473,10 +473,13 @@ predicate }` konstruktor di `verum_kernel::CoreTerm`. Aturan kernelnya adalah:
 > konteks diperluas ctx ∪ `binder : base`; penyempurnaan juga berada dalam
 > `Universe(u)`.
 
-Ketika predikat tidak sepele secara sintaktis, pelepasan SMT
-terjadi di luar TCB: `verum_smt` menghasilkan `SmtCertificate`
-yang diturunkan kembali oleh `replay_smt_cert` milik kernel menjadi saksi
-`CoreTerm` yang dapat diperiksa. Bug pada solver tidak dapat menerima penyempurnaan yang salah.
+Ketika predikat tidak sepele secara sintaktis, pelepasan SMT berjalan di luar
+TCB. `SmtCertificate` didefinisikan di `verum_kernel::cert` (dengan rekaman
+sertifikat pendamping di `verum_verification::cert_replay`); `replay_smt_cert`
+milik `verum_kernel` saat ini gagal secara tertutup
+(`Err(KernelError::UnsupportedSmtCertificate)`) alih-alih mempercayai keluaran
+solver secara diam-diam atau merekonstruksi saksi `CoreTerm` dari bukti SMT
+eksternal.
 
 Lihat **[Arsitektur → kernel tepercaya](/id/docs/architecture/trusted-kernel)**
 untuk aturan `Refine` dan kisah kepercayaan di sekitarnya.

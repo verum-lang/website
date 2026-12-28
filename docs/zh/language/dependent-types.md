@@ -4,7 +4,7 @@ title: 依赖类型
 description: "Verum 文档：依赖类型。"
 locale: "zh"
 canonicalId: "language/dependent-types"
-canonicalSha256: "07b045478730d1ad"
+canonicalSha256: "071a8358f59f2084"
 slug: "/zh/docs/language/dependent-types"
 ---
 
@@ -31,11 +31,17 @@ fn main() {
 ## Sigma 类型（依赖对） {#sigma-types-dependent-pairs}
 
 ```verum
-// 一个长度作为类型一部分的向量。
+// 一个长度作为 Sigma 对第一分量的向量。
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// 定长数组 `[Int; n]` 没有原地 `.push` 方法；
+// 改变长度的操作需要返回一个由新数组支撑的新 Sigma 对，
+// 或者使用带有长度精化的动态 `List<Int>`（`List<Int> { self.len() == n }`）。
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -151,48 +157,40 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 
 ## 区间类型 {#interval-type}
 
-内置基本类型 `Interval`（在 `core.math.hott` 中别名为 `I`）是路径的定义域：它具有两个端点 `i0` 和 `i1` 以及连续的德摩根代数（De Morgan algebra）结构。
+内置立方区间在 `core.math.hott` 中声明为 `public type I is @builtin_interval;`（即路径的定义域，具有端点 `i0` 和 `i1` 以及连续的德摩根代数（De Morgan algebra）结构）。其区间操作位于 `core.math.cubical` 中：
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // 其中 p(i0) = a 且 p(i1) = b
 ```
 
-原始操作：
-- `i0, i1` —— 两个端点。
-- `meet(i, j)` —— 最小值。
-- `join(i, j)` —— 最大值。
-- `rev(i)` —— 反转（`1 - i`）。
+原始操作（`core.math.hott` / `core.math.cubical`）：
+- `i0, i1` —— 两个端点（`core.math.hott` / `core.math.cubical`）。
+- `meet(i, j)` —— 最小值（`core.math.cubical`，封装了 `@builtin_interval_meet`）。
+- `join(i, j)` —— 最大值（`core.math.cubical`，封装了 `@builtin_interval_join`）。
+- `rev(i)` —— 反转 `1 - i`（`core.math.cubical`，封装了 `@builtin_interval_rev`）。
 
 ## 高阶归纳类型 {#higher-inductive-types}
 
 高阶归纳类型（HIT）允许你声明**路径构造器**——不仅是值，还有值之间的等式。
 
-Verum 为路径构造器上的端点元数据接受两种等价写法。区间范围形式简洁直观：
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // 从 Base 到 Base 的路径
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-**类型注解形式**则与数学上的 `Path<C>(a, b)` 记法一致（在 `core/math/hott.vr` 中使用 `HottPath<...>`，如 `Pushout` 所示）：
+`grammar/verum.ebnf` 规定了简洁的范围端点形式（`= a..b`），`core/math/hott.vr` 中的 `S1` 和 `Susp` 均采用此形式：
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // 从 base 到 base 的路径
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+实际运行的解析器（`verum_fast_parser`）还接受一种对应 `HottPath<C>(a, b)` 的**类型注解形式**（用于 `core/math/hott.vr` 中的 `Pushout`）：
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -275,6 +273,12 @@ fn attention(
 当希望跨自定义 N 阶包装器静态检查形状不变量时，可使用规范的 `name: meta Type` 语法对包装器类型进行参数化，并附加 `where meta` 约束：
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -284,7 +288,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

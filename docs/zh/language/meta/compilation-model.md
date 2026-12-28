@@ -4,7 +4,7 @@ title: 编译模型
 description: Verum 编译器如何调度元编程 —— 多遍架构、元沙箱、确定性保证以及资源限制。
 locale: "zh"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/zh/docs/language/meta/compilation-model"
 ---
 
@@ -52,7 +52,7 @@ cog 中的源文件首先被解析为 AST，随后元注册表阶段
 
 利用第一遍建立的注册表，`MacroExpansionPhase`（`crates/verum_compiler/src/phases/macro_expansion.rs`，接入于 `verum_compiler::api::compile_with_config`）会展开编译期构造：
 
-1. 内置源码派生（`Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow`、`MysqlTypedRow`，以及项目级的 `Ord` 和 `Default`）生成普通 `implement` 块。
+1. 内置派生生成普通 `implement` 块（`verum_compiler::api::compile_with_config` 在第一遍之前针对 `Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow` 与 `MysqlTypedRow` 运行 `expand_source_derives`；`MacroExpansionPhase` 使用 `DeriveRegistry::new()`，除上述六项外还覆盖 `Debug`、`Default`、`Serialize`、`Deserialize`、`Display`、`Error`、`Builder`、`ShellRender` 与 `Command`，而 `Ord` 则在项目解析路径的 `pipeline/derive_inject.rs` 中注入）。
 2. 带标签字面量（`LiteralKind::Tagged`）通过 `LiteralRegistry` 进行解析与校验。
 3. `MetaLinter` 分析元函数中的不安全模式（`@safe`/`@unsafe`）。
 4. 在卫生系统下展开引用拼接（quote splice），随后执行拼接后卫生检查以捕获意外的名称捕获。

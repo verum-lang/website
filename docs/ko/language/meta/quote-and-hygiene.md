@@ -4,7 +4,7 @@ title: "인용(Quote), 스플라이스 및 위생(Hygiene)"
 description: "quote { ... } 템플릿 언어, 스플라이스 형식, QuoteBuilder, 그리고 스코프 집합(sets-of-scopes) 위생 모델."
 locale: "ko"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "a5c95be5ceddd6ff"
+canonicalSha256: "a0e6f3358e8394db"
 slug: "/ko/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -86,7 +86,7 @@ meta fn answer() -> TokenStream {
 }
 ```
 
-컴파일러가 제공하는 AST 핸들(`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`)은 `ToTokens`를 구현합니다. `to_tokens()`를 호출하면 토큰 순서와 소스 스팬이 보존됩니다(참고: 단독 `Type`은 유니버스를 가리키므로 타입 구문 핸들은 `core.meta.contexts.Type`으로 표기하십시오):
+컴파일러가 제공하는 네 가지 AST 핸들(`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`과 함께 `TokenStream`)이 `ToTokens`를 구현합니다(`Statement`와 `MetaBlock`은 `ToTokens`를 구현하지 않습니다). `to_tokens()`를 호출하면 토큰 순서와 소스 스팬이 보존됩니다(참고: 단독 `Type`은 유니버스를 가리키므로 타입 구문 핸들은 `core.meta.contexts.Type`으로 표기하십시오):
 
 ```verum
 mount core.meta.contexts.{AstAccess, MetaExpr, ToTokens};
@@ -112,7 +112,7 @@ fn both_spellings(name: TokenStream) {
 
 ### `$[for pattern in iter { ... }]` — 반복 {#for-pattern-in-iter-repetition}
 
-모든 컴파일 타임 이터러블(iterable)에 대해 인용된 템플릿을 반복합니다:
+단독 식별자에 바인딩된 컴파일 타임 리스트에 대해 인용된 템플릿을 반복합니다(`iter`는 `fields.iter()` 같은 메서드 호출이 아니라 식별자여야 하며, `{ ... }` 본문은 스테이지 1 문장이 아니라 원시 인용 토큰 트리로 확장됩니다):
 
 ```verum
 mount core.meta.token.{Token, TokenStream};
@@ -121,16 +121,22 @@ mount core.meta.contexts.TypeInfo;
 meta fn derive_getters<T>() -> TokenStream using [TypeInfo] {
     let fields = TypeInfo.fields_of<T>();
     let type_tok = Token.ident(TypeInfo.name_of<T>());
+    let mut methods = List<TokenStream>.new();
+
+    for f in fields {
+        let getter = Token.ident(f"get_{f.name}");
+        let field_tok = Token.ident(f.name.clone());
+        let ty_tok = Token.ident(f.type_name.clone());
+        methods.push(quote {
+            public fn $getter(&self) -> $ty_tok {
+                self.$field_tok.clone()
+            }
+        });
+    }
+
     quote {
         implement $type_tok {
-            $[for f in fields.iter() {
-                let getter = Token.ident(f"get_{f.name}");
-                let field_tok = Token.ident(f.name.clone());
-                let ty_tok = Token.ident(f.type_name.clone());
-                public fn $getter(&self) -> $ty_tok {
-                    self.$field_tok.clone()
-                }
-            }]
+            $[for m in methods { $m }]
         }
     }
 }
@@ -301,24 +307,28 @@ public meta fn derive_accessors<T>() -> TokenStream
 {
     let type_tok = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
+    let mut accessors = List<TokenStream>.new();
+
+    for f in fields {
+        let getter = Token.ident(f"get_{f.name}");
+        let setter = Token.ident(f"set_{f.name}");
+        let field_tok = Token.ident(f.name.clone());
+        let ty_tok = Token.ident(f.type_name.clone());
+        let param = Token.ident(Hygiene.gensym("value"));
+        accessors.push(quote {
+            public fn $getter(&self) -> &$ty_tok {
+                &self.$field_tok
+            }
+
+            public fn $setter(&mut self, $param: $ty_tok) {
+                self.$field_tok = $param;
+            }
+        });
+    }
 
     quote {
         implement $type_tok {
-            $[for f in fields.iter() {
-                let getter = Token.ident(f"get_{f.name}");
-                let setter = Token.ident(f"set_{f.name}");
-                let field_tok = Token.ident(f.name.clone());
-                let ty_tok = Token.ident(f.type_name.clone());
-                let param = Token.ident(Hygiene.gensym("value"));
-
-                public fn $getter(&self) -> &$ty_tok {
-                    &self.$field_tok
-                }
-
-                public fn $setter(&mut self, $param: $ty_tok) {
-                    self.$field_tok = $param;
-                }
-            }]
+            $[for item in accessors { $item }]
         }
     }
 }

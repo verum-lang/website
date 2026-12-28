@@ -4,7 +4,7 @@ title: Gestionnaires de littéraux
 description: "Littéraux étiquetés (sql#\"...\", rx#\"...\", json#\"...\", sh#\"...\"), analyseurs LiteralRegistry, interpolation étiquetée (${expr}), @tagged_literal et @interpolation_handler."
 locale: "fr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/fr/docs/language/meta/literal-handlers"
 ---
 
@@ -133,10 +133,11 @@ préenregistre ces analyseurs de littéraux étiquetés intégrés pour
 | `xml#` | `Xml` | Analyseur de document XML |
 | `yaml#`, `yml#` | `Yaml` | Analyseur de document YAML |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Analyseur SQL avec étiquette de dialecte, emplacements de paramètres `${expr}` et empreinte d’instruction 64 bits |
-| `sh#` | `ShellCmd` | Gabarit de commande shell ; dans la génération de code VBC (`verum_vbc`), s’abaisse directement vers `core.shell.command.ShellCommand.new(...)` avec `${expr}` échappé automatiquement via `core.shell.escape.Escaper.posix` (`$unsafe{...}` contourne l’échappement) |
 
-De plus, `contract#"..."` est reconnu dans la grammaire pour les annotations de
-contrat de vérification formelle.
+Deux étiquettes supplémentaires sont gérées en dehors de `LiteralRegistry::register_builtin_handlers()` :
+
+- **`sh#`** : non préenregistrée dans la table de gestionnaires de `LiteralRegistry` (bien qu’elle dispose d’une branche `ParsedLiteral::ShellCmd`) ; dans la génération de code VBC (`verum_vbc`), elle s’abaisse directement vers `core.shell.command.ShellCommand.new(...)` avec `${expr}` échappé automatiquement via `core.shell.escape.Escaper.posix` (`$unsafe{...}` contourne l’échappement).
+- **`contract#"..."`** : reconnue dans la grammaire pour les annotations de contrat de vérification formelle.
 
 ### Enregistrer un gestionnaire `@tagged_literal` personnalisé {#registering-a-custom-taggedliteral-handler}
 

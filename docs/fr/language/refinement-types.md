@@ -4,7 +4,7 @@ title: Types de raffinement
 description: "Documentation Verum : Types de raffinement."
 locale: "fr"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/fr/docs/language/refinement-types"
 ---
 
@@ -476,9 +476,11 @@ predicate }` dans `verum_kernel::CoreTerm`. La règle du noyau est :
 > `Universe(u)` également.
 
 Lorsque le prédicat n’est pas syntaxiquement trivial, la décharge SMT
-s’effectue en dehors de la TCB : `verum_smt` produit un `SmtCertificate`
-que `replay_smt_cert` du noyau redérive en un témoin `CoreTerm`
-vérifiable. Un bogue du solveur ne peut pas faire accepter un faux raffinement.
+s’effectue en dehors de la TCB. `SmtCertificate` est défini dans `verum_kernel::cert`
+(avec un enregistrement de certificat compagnon dans `verum_verification::cert_replay`) ;
+`replay_smt_cert` de `verum_kernel` échoue actuellement de manière fermée (`Err(KernelError::UnsupportedSmtCertificate)`)
+plutôt que de faire confiance silencieusement à la sortie du solveur ou de reconstruire un témoin `CoreTerm`
+à partir d’une preuve SMT externe.
 
 Voir **[Architecture → noyau de confiance](/fr/docs/architecture/trusted-kernel)**
 pour la règle `Refine` et l’architecture de confiance associée.

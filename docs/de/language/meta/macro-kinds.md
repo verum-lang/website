@@ -4,7 +4,7 @@ title: "Die vier Makroarten"
 description: "Derive-, Attribut-, funktionsähnliche und deklarative Makros in Verum — Syntax, Eingaben, Grammatikfragmente und Compiler-Unterstützung."
 locale: "de"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/de/docs/language/meta/macro-kinds"
 ---
 
@@ -260,19 +260,23 @@ wo Auswertung erforderlich ist.
 
 ### Unterstützte `meta_fragment`-Spezifizierer {#supported-metafragment-specifiers}
 
-Der Parser erkennt genau diese neun Fragmentspezifizierer für `meta`-Parameter:
+`grammar/verum.ebnf` definiert neun Fragmentspezifizierer für `meta`-Parameter
+(Hinweis: `parse_meta_fragment` akzeptiert derzeit nur `TokenKind::Ident`,
+sodass `type` und `pattern` — die der Lexer als Schlüsselwort-Tokens ausgibt —
+heute vom Parser abgelehnt werden, während die anderen sieben sauber geparst
+werden):
 
-| Spezifizierer | Passt auf |
-|---------------|-----------|
-| `expr` | Einen Ausdruck |
-| `stmt` | Eine Anweisung |
-| `type` | Einen Typausdruck |
-| `pattern` | Ein Match- oder Bindungsmuster |
-| `ident` | Einen Bezeichner |
-| `path` | Einen gepunkteten Modul- oder Typpfad (z. B. `core.io.print`) |
-| `tt` | Einen beliebigen balancierten Token-Tree |
-| `item` | Eine Top-Level-Elementdeklaration |
-| `block` | Einen `{ ... }`-Block |
+| Spezifizierer | Passt auf | Parser-Status |
+|---------------|-----------|---------------|
+| `expr` | Einen Ausdruck | Akzeptiert |
+| `stmt` | Eine Anweisung | Akzeptiert |
+| `type` | Einen Typausdruck | Nur Grammatik (als Schlüsselwort gelext) |
+| `pattern` | Ein Match- oder Bindungsmuster | Nur Grammatik (als Schlüsselwort gelext) |
+| `ident` | Einen Bezeichner | Akzeptiert |
+| `path` | Einen gepunkteten Modul- oder Typpfad (z. B. `core.io.print`) | Akzeptiert |
+| `tt` | Einen beliebigen balancierten Token-Tree | Akzeptiert |
+| `item` | Eine Top-Level-Elementdeklaration | Akzeptiert |
+| `block` | Einen `{ ... }`-Block | Akzeptiert |
 
 Rust-Fragmentnamen (`ty`, `pat`, `literal`, `meta`) sind **keine** gültigen
 Verum-Fragmentspezifizierer.

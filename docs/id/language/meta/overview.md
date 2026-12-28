@@ -4,7 +4,7 @@ title: "Metaprogramming"
 description: "Sistem metaprogramming Verum — satu bahasa yang digunakan pada waktu kompilasi dan waktu eksekusi, menyatukan atribut, derive, makro, kuotasi, penangan literal, dan refleksi waktu kompilasi."
 locale: "id"
 canonicalId: "language/meta/overview"
-canonicalSha256: "431cd841884486af"
+canonicalSha256: "d162d14363ae37eb"
 slug: "/id/docs/language/meta/overview"
 ---
 
@@ -315,35 +315,40 @@ public meta fn derive_url_like<T>() -> TokenStream
     }
 
     let tmp = Token.ident(Hygiene.gensym("parts"));
+    let mut encode_stmts = List<TokenStream>.new();
+    let mut decode_fields = List<TokenStream>.new();
+
+    for f in fields {
+        let fname = Token.ident(f.name.clone());
+        let key_lit = lift(f.name.clone());
+        encode_stmts.push(quote {
+            let encoded = percent_encode(&self.$fname.to_text());
+            $tmp.push(f"{$key_lit}={encoded}");
+        });
+        decode_fields.push(quote {
+            $fname: match map.get($key_lit) {
+                Maybe.Some(v) => percent_decode(v)?,
+                Maybe.None => return Result.Err(UrlError {
+                    kind: UrlErrorKind.InvalidPercentEscape,
+                    position: 0,
+                    message: f"missing query key {$key_lit}",
+                }),
+            },
+        });
+    }
 
     quote {
         implement UrlLike for $type_tok {
             fn to_url_query(&self) -> Text {
                 let mut $tmp = List<Text>.new();
-                $[for f in fields.iter() {
-                    let fname = Token.ident(f.name.clone());
-                    let key_lit = lift(f.name.clone());
-                    let encoded = percent_encode(&self.$fname.to_text());
-                    $tmp.push(f"{$key_lit}={encoded}");
-                }]
+                $[for stmt in encode_stmts { $stmt }]
                 $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
                 let map = parse_query_map(q)?;
                 Result.Ok(Self {
-                    $[for f in fields.iter() {
-                        let fname = Token.ident(f.name.clone());
-                        let key_lit = lift(f.name.clone());
-                        $fname: match map.get($key_lit) {
-                            Maybe.Some(v) => percent_decode(v)?,
-                            Maybe.None => return Result.Err(UrlError {
-                                kind: UrlErrorKind.InvalidQuery,
-                                position: 0,
-                                message: f"missing query key {$key_lit}",
-                            }),
-                        },
-                    }]
+                    $[for init in decode_fields { $init }]
                 })
             }
         }
@@ -351,11 +356,14 @@ public meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode`, `percent_decode`, `UrlError`, dan `UrlErrorKind` berada
-dalam `core.net.url` (`parse_query_map` adalah pembantu lokal-aplikasi yang
-memisahkan pasangan `k=v&...` menjadi `Map<Text, Text>`). Perhatikan bahwa
-`$key_lit` diikat di luar string `f"..."` agar penyisipan quote berekspansi
-pada tingkat pohon-token, bukan di dalam literal string.
+`percent_encode`, `percent_decode`, `UrlError`, dan `UrlErrorKind` (`MissingScheme`,
+`InvalidScheme`, `InvalidAuthority`, `InvalidPort`, `InvalidPercentEscape`,
+`UrlTooLong`) berada dalam `core.net.url` (`parse_query_map` adalah pembantu
+lokal-aplikasi yang memisahkan pasangan `k=v&...` menjadi `Map<Text, Text>`).
+Perhatikan bahwa `$[for item in list { ... }]` mengambil pengidentifikasi
+daftar polos (bukan `list.iter()`) dan mengekspansi pohon-token yang dikutip
+mentah — hitung pengidentifikasi tahap-1 (`Token.ident`, `lift`) sebelum
+`quote` dan sisipkan aliran token yang dihasilkan ke dalam pengulangan tersebut.
 
 :::note{title="Status ekspansi saat ini untuk derive buatan pengguna"}
 

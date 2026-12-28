@@ -4,7 +4,7 @@ title: Abhängige Typen
 description: "Verum-Dokumentation: Abhängige Typen."
 locale: "de"
 canonicalId: "language/dependent-types"
-canonicalSha256: "07b045478730d1ad"
+canonicalSha256: "071a8358f59f2084"
 slug: "/de/docs/language/dependent-types"
 ---
 
@@ -31,11 +31,17 @@ fn main() {
 ## Sigma-Typen (abhängige Paare) {#sigma-types-dependent-pairs}
 
 ```verum
-// Ein Vektor, dessen Länge Teil seines Typs ist.
+// Ein Vektor, dessen Länge als erste Komponente eines Sigma-Paars mitgeführt wird.
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// Arrays fester Größe `[Int; n]` besitzen keine In-Place-Methode `.push`;
+// längenändernde Operationen geben ein neues Sigma-Paar auf Basis eines frischen Arrays zurück
+// oder verwenden ein dynamisches `List<Int>` mit Längenverfeinerung (`List<Int> { self.len() == n }`).
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -157,48 +163,40 @@ unabhängiger Typ wie `Int` erwartet wird, mit `error<E400>` abgewiesen wird.
 
 ## Intervalltyp {#interval-type}
 
-Das eingebaute Primitiv `Interval` (in `core.math.hott` als `I` aliast) ist der Definitionsbereich von Pfaden: Es besitzt zwei Endpunkte `i0` und `i1` sowie eine stetige De-Morgan-Algebra-Struktur.
+Das eingebaute kubische Intervall wird in `core.math.hott` als `public type I is @builtin_interval;` deklariert (der Definitionsbereich von Pfaden, mit den Endpunkten `i0` und `i1` sowie einer stetigen De-Morgan-Algebra-Struktur). Seine Intervalloperationen befinden sich in `core.math.cubical`:
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // wobei p(i0) = a und p(i1) = b
 ```
 
-Primitive Operationen:
-- `i0, i1` — die Endpunkte.
-- `meet(i, j)` — Minimum.
-- `join(i, j)` — Maximum.
-- `rev(i)` — Umkehrung (`1 - i`).
+Primitive Operationen (`core.math.hott` / `core.math.cubical`):
+- `i0, i1` — die Endpunkte (`core.math.hott` / `core.math.cubical`).
+- `meet(i, j)` — Minimum (`core.math.cubical`, kapselt `@builtin_interval_meet`).
+- `join(i, j)` — Maximum (`core.math.cubical`, kapselt `@builtin_interval_join`).
+- `rev(i)` — Umkehrung `1 - i` (`core.math.cubical`, kapselt `@builtin_interval_rev`).
 
 ## Höhere induktive Typen {#higher-inductive-types}
 
 HITs erlauben es, **Pfadkonstruktoren** zu deklarieren — nicht nur Werte, sondern auch Gleichheiten zwischen ihnen.
 
-Verum akzeptiert zwei äquivalente Schreibweisen für die Endpunkt-Metadaten an einem Pfadkonstruktor. Die Bereichsform ist prägnant:
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // Pfad von Base nach Base
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-Die **Typ-Annotationsform** spiegelt die mathematische Darstellung `Path<C>(a, b)` wider (und verwendet in `core/math/hott.vr` `HottPath<...>`, wie bei `Pushout`):
+`grammar/verum.ebnf` spezifiziert die prägnante Bereichsendpunkt-Form (`= a..b`), die in `core/math/hott.vr` für `S1` und `Susp` verwendet wird:
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // Pfad von base nach base
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+Der aktuelle Parser (`verum_fast_parser`) akzeptiert außerdem eine **Typ-Annotationsform**, die `HottPath<C>(a, b)` widerspiegelt (verwendet für `Pushout` in `core/math/hott.vr`):
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -281,6 +279,12 @@ fn attention(
 Wenn Forminvarianten über benutzerdefinierte Rang-N-Wrapper statisch geprüft werden sollen, parametrisieren Sie einen Wrapper-Typ mit der kanonischen Syntax `name: meta Type` und fügen `where meta`-Constraints hinzu:
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -290,7 +294,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

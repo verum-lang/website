@@ -4,7 +4,7 @@ title: FFI
 description: "Verum 문서: FFI."
 locale: "ko"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/ko/docs/language/ffi"
 ---
 
@@ -125,8 +125,8 @@ ffi MyLib {
 - **`ensures`** — 라이브러리가 약속하는 후행 조건(postcondition)입니다.
 - **`memory_effects`** — 호출이 읽고, 쓰고, 할당하고, 해제하는 대상입니다. 옵션:
   - `Pure` — 메모리 부수 효과 없음(읽기, 쓰기, 할당 또는 해제 없음).
-  - `Reads(path)` — 지정된 메모리 영역에서 읽음.
-  - `Writes(path)` — 지정된 메모리 영역에 씀.
+  - `Reads(path, ...)` — 지정된 메모리 영역에서 읽음(실제 파서는 쉼표로 구분된 경로들을 허용하며, `grammar/verum.ebnf`에는 단일 경로 기본 형태가 명시되어 있습니다).
+  - `Writes(path, ...)` — 지정된 메모리 영역에 씀.
   - `Allocates` — 새 힙 메모리를 할당함(호출자가 소유권을 가짐).
   - `Deallocates(path)` — `path`의 메모리를 해제함.
   - `+`로 조합 가능: `Reads(input) + Writes(out) + Allocates`.
@@ -134,7 +134,7 @@ ffi MyLib {
 - **`errors_via`** — 오류가 보고되는 방식:
   - `None` — 실패하지 않음.
   - `Errno` — 스레드 지역 `errno`.
-  - `ReturnCode(pattern)` — 센티널(sentinel) 반환값. 패턴은 오류로 간주되는 조건을 지정합니다: `ReturnCode(result < 0)`은 "음수 반환값이 오류"임을 뜻합니다.
+  - `ReturnCode(pattern)` — 센티널(sentinel) 반환값. 실제 파서는 `grammar/verum.ebnf`의 패턴 형태와 함께 `ReturnCode(result < 0)`("음수 반환값이 오류")과 같은 비교 표현식도 허용합니다.
   - `ReturnValue(expr)` — 호출이 구별되는 특정 값을 반환하며, `expr`과 같으면 오류가 신호된 것입니다. 선택적 `with Errno` 접미사는 `errno`가 오류 코드를 담고 있음을 나타냅니다: `ReturnValue(0) with Errno`(또는 포인터 반환의 경우 `result.is_null()` 확인).
   - `Exception` — FFI 오류 프로토콜 문법에서의 외부 언와인드(unwind)/예외 경계(`extern "C++"` 자체는 지원되지 않으므로 C++ 라이브러리는 `extern "C"` 심(shim)으로 감싸야 합니다).
 - **`@ownership(...)`** — 경계에 대한 단일 소유권 모드를 선언합니다:
@@ -228,7 +228,7 @@ fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
 
 ## 빌드 시스템 통합 {#build-system-integration}
 
-`verum.toml`:
+`Verum.toml` (소문자 `verum.toml`도 레거시 폴백으로 허용됩니다):
 
 ```toml
 [linker]

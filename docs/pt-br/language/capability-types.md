@@ -4,7 +4,7 @@ title: Tipos de Capacidade
 description: "Atenuação de capacidades com segurança de tipos via T with [Read, Write, ...]."
 locale: "pt-br"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/pt-br/docs/language/capability-types"
 ---
 
@@ -88,8 +88,10 @@ Qualquer `identifier` pode servir como uma capacidade personalizada, de modo que
 Um tipo de capacidade com um **superconjunto** de capacidades é subtipo de um com menos capacidades:
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+Listas de capacidades devem conter pelo menos uma capacidade — um `T with []` vazio é rejeitado pelo analisador sintático com `error<E076>` (use simplesmente `T` quando nenhum qualificador de capacidade for necessário).
 
 Essa é a base da **atenuação automática** nos locais de chamada. Você nunca escreve uma conversão — o compilador verifica que quaisquer capacidades exigidas pelo *callee* sejam um subconjunto daquelas fornecidas pelo chamador.
 
@@ -168,19 +170,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## Interação com o sistema de contextos {#interaction-with-the-context-system}
 
-Contextos e capacidades compõem-se ortogonalmente:
+Contextos (`using [...]`) e tipos com capacidades atenuadas (`T with [...]`) compõem-se ortogonalmente: requisite o contexto em `using [...]` (opcionalmente transformando-o por meio de um método de contexto como `Database.readonly()`) e passe valores qualificados por capacidades através de parâmetros tipados:
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database injetado via `using` (DI)
-    // Capacidades o restringem (nível de tipos)
-    // Analytics é condicional a uma flag de recurso
+    // Logger e Analytics condicional injetados via `using` (DI)
+    // `db` é restringido no nível de tipos via `with [Read]`
 }
 ```
 
-A cláusula `using [...]` **sempre** vence para injeção — o compilador encontra a implementação mais geral que atende à demanda de capacidade e atenua automaticamente.
+Observe que `with [...]` é um qualificador de expressão de tipo e não é analisado sintaticamente diretamente dentro de uma cláusula `using [...]`; restrinja contextos injetados por meio de um método de contexto transformado (por ex., `using [Database.readonly()]`) ou passando um parâmetro de tipo qualificado por capacidade.
 
 ## Protocolos da stdlib que respeitam capacidades {#stdlib-protocols-that-respect-capabilities}
 

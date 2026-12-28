@@ -4,7 +4,7 @@ title: "컴파일 모델"
 description: "Verum 컴파일러가 메타프로그래밍을 스케줄링하는 방식 — 다중 패스 아키텍처, 메타 샌드박스, 결정성 보장 및 리소스 제한을 설명합니다."
 locale: "ko"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/ko/docs/language/meta/compilation-model"
 ---
 
@@ -51,7 +51,7 @@ cog의 소스 파일이 AST로 파싱되고, 메타 레지스트리 단계(`crat
 
 패스 1 레지스트리를 사용하여 `MacroExpansionPhase`(`crates/verum_compiler/src/phases/macro_expansion.rs`, `verum_compiler::api::compile_with_config`에 연결됨)가 컴파일 타임 구문을 확장합니다:
 
-1. 내장 소스 파생(`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow` 및 프로젝트의 `Ord`와 `Default`)은 일반 `implement` 블록을 생성합니다.
+1. 내장 파생은 일반 `implement` 블록을 생성합니다(`verum_compiler::api::compile_with_config`는 패스 1 이전에 `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`에 대해 `expand_source_derives`를 실행하며, `MacroExpansionPhase`는 이 여섯 가지와 함께 `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender`, `Command`를 다루는 `DeriveRegistry::new()`를 사용하고, `Ord`는 `pipeline/derive_inject.rs`의 프로젝트 파스 경로에서 주입됩니다).
 2. 태그 리터럴(`LiteralKind::Tagged`)은 `LiteralRegistry`를 통해 파싱 및 검증됩니다.
 3. `MetaLinter`는 안전하지 않은 패턴(`@safe`/`@unsafe`)에 대해 메타 함수를 분석합니다.
 4. 인용 스플라이스(quote splice)는 위생(hygiene) 시스템 아래에서 확장되며, 이후 우발적인 캡처를 잡기 위한 스플라이스 후 위생 검사가 이어집니다.

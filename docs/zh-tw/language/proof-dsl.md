@@ -4,7 +4,7 @@ title: "證明 DSL"
 description: "Verum 中的定理、引理、策略（tactic）與計算式證明。"
 locale: "zh-tw"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/zh-tw/docs/language/proof-dsl"
 ---
 
@@ -209,7 +209,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 
     error<E0410>: unknown meta-function `@llm_oracle`
 
-而非型別化為 `Unit` 或降階為 `nil`（呼叫未展開的區域 `meta` 宣告同樣會以 `error<E0441>` 遭到拒絕）。在 `tactic` 主體內部，由於型別檢查不會進入該主體（如前所述），因此該處僅適用剖析器的 `E0410` 警告。標準程式庫曾在 `core/math/tactics.vr` 中參考過 `@llm_oracle`，並置於預設關閉的 `@cfg(feature = "llm_oracle")` 閘門後方。請將上方程式碼區塊視為神諭（oracle）策略的預期結構，而非可執行的程式碼。
+而非型別化為 `Unit` 或降階為 `nil`（呼叫未展開的區域 `meta` 宣告同樣會以 `error<E0441>` 遭到拒絕）。在 `tactic` 主體內部，由於型別檢查不會進入該主體（如前所述），因此該處僅適用剖析器的 `E0410` 警告。在 `core/math/tactics.vr` 中，`tactic oracle` 帶有 `@verify(formal)`（而非 `@cfg` 功能閘門）作為範本策略。請將上方程式碼區塊視為神諭（oracle）策略的預期結構，而非可執行的程式碼。
 :::
 
 完整的語法、參數種類表與組合子參考請參閱 **[reference/tactics — 使用者自訂策略](/zh-tw/docs/reference/tactics#user-defined-tactics)**。
@@ -237,7 +237,7 @@ theorem distributivity(a: Int, b: Int, c: Int)
 
 結構化的 `proof by induction`、`proof by cases` 或 `proof by contradiction` 方法擁有其自身的分支證明。在這類方法後方接續更多策略會被拒絕：不得丟棄任何尾隨策略。請將分支證據放入該方法內部。沒有 `case` 區塊的具名消去策略（例如 `induction path; exact(base)`）仍屬於一般策略序列；是否支援取決於所選用的證明後端。
 
-證明語法會在不丟棄所提供證據的情況下進行檢查。強歸納與良基歸納（well-founded induction）會保留各自獨特的方法識別；良基歸納要求提供 `ordered_by` 關係。舊版策略後端若缺乏受檢的消去子（eliminator）與良基性證據，會拒絕這兩種方法；它不會以一般歸納法取代。未知的方法名稱會被拒絕。作為個別結構化證明步驟的巢狀方法或項主體、`using` 修飾詞以及不支援的策略設定區塊也都會被拒絕。請使用一般的型別化定理參數來表示具名假設，並明確陳述推論的結論；不支援 `given` 與 `from` 子句。
+證明語法會在不丟棄所提供證據的情況下進行檢查。強歸納與良基歸納（well-founded induction）會保留各自獨特的方法識別；良基歸納要求提供 `ordered_by` 關係。舊版策略後端若缺乏受檢的消去子（eliminator）與良基性證據，會拒絕這兩種方法；它不會以一般歸納法取代。未知的方法名稱會被拒絕。作為個別結構化證明步驟的巢狀方法或項主體、`using` 修飾詞以及不支援的策略設定區塊也都會被拒絕。請使用一般的型別化定理參數來表示具名假設，並明確陳述推論的結論；`verum_fast_parser` 會拒絕舊版 `given` 與 `from` 子句（它們僅保留於較舊的 `grammar/verum.ebnf` 產生規則中），並接受 `proof by cases on <expr> { case ... }`。
 
 結構化證明 `let` 繫結上的型別標註會保留在語法樹中。保留與驗證是分開的：舊版策略後端會拒絕區域定義、存在見證提取與模式繫結操作，因為它不會檢查這些操作的作用域、型別與定義性（definedness）。它絕不可將計算得出的值轉化為假設的命題，或針對既有的自由名稱引入等式。
 [原始碼證明設定檔（source proof profiles）](../tooling/proof-repl.md) 規範了會產生受檢憑證的形式。

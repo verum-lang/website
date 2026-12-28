@@ -4,7 +4,7 @@ title: Типи-уточнення
 description: "Документація Verum: типи-уточнення."
 locale: "uk"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/uk/docs/language/refinement-types"
 ---
 
@@ -488,10 +488,12 @@ predicate }` у `verum_kernel::CoreTerm`. Правило ядра таке:
 > `Universe(u)`.
 
 Коли предикат не є синтаксично тривіальним, розв'язання в SMT
-відбувається за межами TCB: `verum_smt` формує `SmtCertificate`, який
-функція ядра `replay_smt_cert` повторно виводить у свідчення `CoreTerm`,
-придатне для перевірки. Помилка розв'язувача не може призвести до прийняття
-хибного уточнення.
+відбувається за межами TCB. `SmtCertificate` визначено в `verum_kernel::cert`
+(із супутнім записом сертифіката в `verum_verification::cert_replay`);
+функція `replay_smt_cert` у `verum_kernel` наразі завершується відмовою
+за принципом fail-closed (`Err(KernelError::UnsupportedSmtCertificate)`),
+а не мовчки довіряє виводу розв'язувача чи реконструює свідчення `CoreTerm`
+із зовнішнього SMT-доведення.
 
 Див. **[Архітектура → довірене ядро](/uk/docs/architecture/trusted-kernel)**,
 щоб дізнатися про правило `Refine` та пов'язану з ним модель довіри.

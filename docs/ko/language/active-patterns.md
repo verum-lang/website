@@ -4,7 +4,7 @@ title: 활성 패턴
 description: F# 스타일의 사용자 정의 패턴 — 전체 패턴, 부분 패턴, 매개변수화 패턴.
 locale: "ko"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/ko/docs/language/active-patterns"
 ---
 
@@ -69,7 +69,7 @@ fn describe(n: Int) -> Text {
 ## 선언 문법 {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -132,6 +132,16 @@ match temperature {
 
 **첫 번째** 괄호 그룹이 패턴 매개변수이고, **두 번째**가 매칭 대상입니다.
 전체 매개변수화 패턴은 `match` 분기에서 항상 이중 괄호를 사용합니다: `InRange(0, 100)()`.
+
+:::caution{title="패턴 매개변수는 파싱되지만 아직 타입 검사에 연결되어 있지 않습니다"}
+
+파서는 두 개의 괄호 그룹을 사용하는 매개변수화 문법(`pattern Name(p: T)(subject: U)`)을
+허용하지만, 현재 `PatternDecl`을 구성할 때 첫 번째 매개변수 그룹을 버리며,
+`verum_types`는 매칭 대상 매개변수만 등록합니다. 매개변수 바인딩이 검사 및
+로우어링 단계까지 연결될 때까지는 값으로 매개변수화되는 술어에 대해 매개변수
+없는 전체/부분 활성 패턴이나 `match` `if` 가드를 사용하십시오.
+
+:::
 
 ## 부분 패턴 {#partial-patterns}
 
@@ -289,7 +299,7 @@ match n {
 ## 문법 {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

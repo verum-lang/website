@@ -249,20 +249,22 @@ unimplemented); use an ordinary `fn` where evaluation is required.
 
 ### Supported `meta_fragment` specifiers
 
-The parser recognises exactly these nine fragment specifiers on `meta`
-parameters:
+`grammar/verum.ebnf` defines nine fragment specifiers on `meta` parameters
+(note: `parse_meta_fragment` currently matches `TokenKind::Ident` only, so
+`type` and `pattern` — which the lexer emits as keyword tokens — are rejected
+by the parser today while the other seven parse cleanly):
 
-| Specifier | Matches |
-|-----------|---------|
-| `expr` | An expression |
-| `stmt` | A statement |
-| `type` | A type expression |
-| `pattern` | A match or binding pattern |
-| `ident` | An identifier |
-| `path` | A dotted module or type path (e.g. `core.io.print`) |
-| `tt` | Any balanced token tree |
-| `item` | A top-level item declaration |
-| `block` | A `{ ... }` block |
+| Specifier | Matches | Parser status |
+|-----------|---------|---------------|
+| `expr` | An expression | Accepted |
+| `stmt` | A statement | Accepted |
+| `type` | A type expression | Grammar only (lexed as keyword) |
+| `pattern` | A match or binding pattern | Grammar only (lexed as keyword) |
+| `ident` | An identifier | Accepted |
+| `path` | A dotted module or type path (e.g. `core.io.print`) | Accepted |
+| `tt` | Any balanced token tree | Accepted |
+| `item` | A top-level item declaration | Accepted |
+| `block` | A `{ ... }` block | Accepted |
 
 Rust fragment names (`ty`, `pat`, `literal`, `meta`) are **not** valid Verum
 fragment specifiers.

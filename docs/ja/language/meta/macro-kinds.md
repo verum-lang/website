@@ -4,7 +4,7 @@ title: 4種類のマクロ
 description: "Verum における derive、属性、関数形式、および宣言的マクロ — 構文、入力、文法フラグメント、およびコンパイラサポート。"
 locale: "ja"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/ja/docs/language/meta/macro-kinds"
 ---
 
@@ -220,19 +220,19 @@ public meta log_value(label: expr, value: expr) {
 
 ### サポートされている `meta_fragment` 指定子 {#supported-metafragment-specifiers}
 
-パーサは `meta` パラメータ上で以下のちょうど 9 種類のフラグメント指定子を認識します：
+`grammar/verum.ebnf` は `meta` パラメータ上で 9 種類のフラグメント指定子を定義しています（注：`parse_meta_fragment` は現在 `TokenKind::Ident` のみに一致するため、字句解析器がキーワードトークンとして出力する `type` と `pattern` は現時点ではパーサによって拒否され、残りの 7 種類は問題なくパースされます）：
 
-| 指定子 | 一致対象 |
-|--------|----------|
-| `expr` | 式 |
-| `stmt` | 文 |
-| `type` | 型式 |
-| `pattern` | match または束縛パターン |
-| `ident` | 識別子 |
-| `path` | ドット区切りのモジュールまたは型パス（例：`core.io.print`） |
-| `tt` | 任意のバランスの取れたトークンツリー |
-| `item` | トップレベルのアイテム宣言 |
-| `block` | `{ ... }` ブロック |
+| 指定子 | 一致対象 | パーサの状況 |
+|--------|----------|--------------|
+| `expr` | 式 | 受理 |
+| `stmt` | 文 | 受理 |
+| `type` | 型式 | 文法のみ（キーワードとして字句解析） |
+| `pattern` | match または束縛パターン | 文法のみ（キーワードとして字句解析） |
+| `ident` | 識別子 | 受理 |
+| `path` | ドット区切りのモジュールまたは型パス（例：`core.io.print`） | 受理 |
+| `tt` | 任意のバランスの取れたトークンツリー | 受理 |
+| `item` | トップレベルのアイテム宣言 | 受理 |
+| `block` | `{ ... }` ブロック | 受理 |
 
 Rust のフラグメント名（`ty`、`pat`、`literal`、`meta`）は Verum のフラグメント指定子として**有効ではありません**。
 

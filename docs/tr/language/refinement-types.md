@@ -4,7 +4,7 @@ title: İyileştirme Türleri
 description: "Verum dokümantasyonu: İyileştirme Türleri."
 locale: "tr"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/tr/docs/language/refinement-types"
 ---
 
@@ -486,9 +486,12 @@ kuralı şudur:
 > `Universe(u)` içinde yaşar.
 
 Yüklem sözdizimsel olarak önemsiz olmadığında, SMT boşaltması TCB dışında
-gerçekleşir: `verum_smt` bir `SmtCertificate` üretir ve çekirdeğin
-`replay_smt_cert` işlevi bunu denetlenebilir bir `CoreTerm` tanığına
-yeniden türetir. Bir çözücü hatası yanlış bir iyileştirmeyi kabul edemez.
+çalışır. `SmtCertificate`, `verum_kernel::cert` içinde tanımlanır
+(`verum_verification::cert_replay` içinde eşlik eden bir sertifika kaydı
+ile birlikte); `verum_kernel` içindeki `replay_smt_cert`, çözücü
+çıktısına sessizce güvenmek veya harici bir SMT kanıtından bir `CoreTerm`
+tanığı yeniden kurmak yerine şu anda kapalı biçimde başarısız olur
+(`Err(KernelError::UnsupportedSmtCertificate)`).
 
 `Refine` kuralı ve çevresindeki güven öyküsü için
 **[Mimari → güvenilir çekirdek](/tr/docs/architecture/trusted-kernel)**

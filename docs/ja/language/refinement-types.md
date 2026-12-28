@@ -4,7 +4,7 @@ title: 篩型
 description: "Verum ドキュメント: 篩型。"
 locale: "ja"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/ja/docs/language/refinement-types"
 ---
 
@@ -334,7 +334,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 > `base` はある `Universe(u)` に属し、`predicate` は拡張されたコンテキスト `ctx ∪ binder : base` の下で正しく型付けされ、その篩自身も同じ `Universe(u)` に属する。
 
-述語が構文的に自明でない場合、SMT による証明は信頼できる計算基盤（TCB）の外側で行われます。`verum_smt` が `SmtCertificate` を生成し、カーネルの `replay_smt_cert` がそれを検証可能な `CoreTerm` 証拠（witness）へと再導出します。ソルバのバグによって偽の篩が受理されることはありません。
+述語が構文的に自明でない場合、SMT による証明は信頼できる計算基盤（TCB）の外側で実行されます。`SmtCertificate` は `verum_kernel::cert` で定義されており（`verum_verification::cert_replay` にも対になる証明書レコードがあります）、`verum_kernel` の `replay_smt_cert` は現在、ソルバ出力を暗黙的に信頼したり外部の SMT 証明から `CoreTerm` 証拠（witness）を再構築したりするのではなく、フェイルクローズ（`Err(KernelError::UnsupportedSmtCertificate)`）します。
 
 `Refine` 規則とそれを囲む信頼モデルの全体像については、**[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)**を参照してください。
 

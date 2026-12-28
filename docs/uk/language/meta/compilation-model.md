@@ -4,7 +4,7 @@ title: Модель компіляції
 description: Як компілятор Verum планує метапрограмування — багатопрохідна архітектура, метапісочниця, гарантії детермінованості та обмеження ресурсів.
 locale: "uk"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/uk/docs/language/meta/compilation-model"
 ---
 
@@ -54,7 +54,7 @@ Verum уникає цього конфлікту завдяки **багатоп
 (`crates/verum_compiler/src/phases/macro_expansion.rs`, підключена до
 `verum_compiler::api::compile_with_config`) розгортає конструкції часу компіляції:
 
-1. Вбудовані початкові виведення реалізацій (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, `MysqlTypedRow`, а також проєктні `Ord` і `Default`) генерують звичайні блоки `implement`.
+1. Вбудовані виведення реалізацій генерують звичайні блоки `implement` (`verum_compiler::api::compile_with_config` запускає `expand_source_derives` для `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow` і `MysqlTypedRow` перед Проходом 1; `MacroExpansionPhase` використовує `DeriveRegistry::new()`, що охоплює `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender` і `Command` разом із цими шістьма, тоді як `Ord` інжектується на шляху розбору проєкту в `pipeline/derive_inject.rs`).
 2. Теговані літерали (`LiteralKind::Tagged`) розбираються та валідуються через `LiteralRegistry`.
 3. `MetaLinter` аналізує метафункції на наявність небезпечних шаблонів (`@safe`/`@unsafe`).
 4. Вставки цитування (quote splices) розгортаються в системі гігієни, після чого виконується пост-вставкова перевірка гігієни для виявлення випадкового захоплення імен.

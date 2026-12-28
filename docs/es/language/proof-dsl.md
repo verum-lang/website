@@ -4,7 +4,7 @@ title: DSL de pruebas
 description: Teoremas, lemas, tácticas y pruebas calculacionales en Verum.
 locale: "es"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/es/docs/language/proof-dsl"
 ---
 
@@ -259,10 +259,10 @@ en lugar de tiparse como `Unit` o reducirse a `nil` (las llamadas a una
 declaración `meta` local no expandida se rechazan de forma similar con
 `error<E0441>`). Dentro de un cuerpo de `tactic`, la comprobación de tipos no
 entra en el cuerpo (como se señaló anteriormente), por lo que allí solo se aplica
-la advertencia `E0410` del analizador sintáctico. La biblioteca estándar hace
-referencia a `@llm_oracle` en `core/math/tactics.vr` detrás de una compuerta
-`@cfg(feature = "llm_oracle")` desactivada por defecto. Lea el bloque anterior
-como la forma prevista de una táctica oráculo y no como código ejecutable.
+la advertencia `E0410` del analizador sintáctico. En `core/math/tactics.vr`,
+`tactic oracle` lleva `@verify(formal)` (no una compuerta de característica
+`@cfg`) como táctica plantilla. Lea el bloque anterior como la forma prevista
+de una táctica oráculo y no como código ejecutable.
 :::
 
 Véase **[reference/tactics — Tácticas definidas por el usuario](/es/docs/reference/tactics#user-defined-tactics)**
@@ -309,7 +309,9 @@ los cuerpos de método o de término anidados usados como pasos de prueba
 estructurados individuales, los modificadores `using` y los bloques de
 configuración de tácticas no soportados. Use parámetros de teorema tipados
 ordinarios para hipótesis con nombre y enuncie explícitamente la conclusión de
-un corolario; las cláusulas `given` y `from` no están soportadas.
+un corolario; `verum_fast_parser` rechaza las cláusulas heredadas `given` y
+`from` (que solo permanecen en producciones más antiguas de `grammar/verum.ebnf`)
+y acepta `proof by cases on <expr> { case ... }`.
 
 Las anotaciones de tipo en enlaces `let` de pruebas estructuradas se conservan
 en el árbol sintáctico. La conservación es independiente de la verificación: el

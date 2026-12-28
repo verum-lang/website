@@ -4,7 +4,7 @@ title: Залежні типи
 description: "Документація Verum: Залежні типи."
 locale: "uk"
 canonicalId: "language/dependent-types"
-canonicalSha256: "07b045478730d1ad"
+canonicalSha256: "071a8358f59f2084"
 slug: "/uk/docs/language/dependent-types"
 ---
 
@@ -31,11 +31,17 @@ fn main() {
 ## Сигма-типи (залежні пари) {#sigma-types-dependent-pairs}
 
 ```verum
-// Вектор, довжина якого є частиною його типу.
+// Вектор, довжина якого передається як перший компонент сигма-пари.
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// Масиви фіксованого розміру `[Int; n]` не мають методу `.push` на місці;
+// операції, що змінюють довжину, повертають нову сигма-пару на основі нового масиву
+// або використовують динамічний `List<Int>` з уточненням довжини (`List<Int> { self.len() == n }`).
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -156,48 +162,45 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 
 ## Інтервальний тип {#interval-type}
 
-Вбудований примітив `Interval` (псевдонім `I` у `core.math.hott`) є областю визначення шляхів: він має два кінці `i0` та `i1` і неперервну структуру алгебри Де Моргана.
+Вбудований кубічний інтервал оголошено в `core.math.hott` як
+`public type I is @builtin_interval;` (область визначення шляхів із кінцевими точками
+`i0` та `i1` і неперервною структурою алгебри Де Моргана). Операції над
+інтервалом містяться в `core.math.cubical`:
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // де p(i0) = a та p(i1) = b
 ```
 
-Примітивні операції:
-- `i0, i1` — кінцеві точки.
-- `meet(i, j)` — мінімум.
-- `join(i, j)` — максимум.
-- `rev(i)` — розворот (`1 - i`).
+Примітивні операції (`core.math.hott` / `core.math.cubical`):
+- `i0, i1` — кінцеві точки (`core.math.hott` / `core.math.cubical`).
+- `meet(i, j)` — мінімум (`core.math.cubical`, обгортка над `@builtin_interval_meet`).
+- `join(i, j)` — максимум (`core.math.cubical`, обгортка над `@builtin_interval_join`).
+- `rev(i)` — розворот `1 - i` (`core.math.cubical`, обгортка над `@builtin_interval_rev`).
 
 ## Вищі індуктивні типи {#higher-inductive-types}
 
 HIT-типи дозволяють оголошувати **конструктори шляхів** — не лише значення, а й рівності між ними.
 
-Verum приймає два еквівалентні способи запису метаданих кінцевих точок на конструкторі шляху. Діапазонна форма є стислою:
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // шлях від Base до Base
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-**Форма з анотацією типу** віддзеркалює математичний запис `Path<C>(a, b)` (і в `core/math/hott.vr` використовує `HottPath<...>`, як у `Pushout`):
+`grammar/verum.ebnf` задає стислу форму з діапазоном кінцевих точок (`= a..b`),
+яка використовується в `core/math/hott.vr` для `S1` та `Susp`:
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // шлях від base до base
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+Чинний парсер (`verum_fast_parser`) також приймає **форму з анотацією типу**,
+що віддзеркалює `HottPath<C>(a, b)` (використовується для `Pushout` у `core/math/hott.vr`):
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -281,6 +284,12 @@ fn attention(
 Коли потрібно перевіряти інваріанти форм статично в користувацьких обгортках рангу N, параметризуйте тип-обгортку канонічним синтаксисом `name: meta Type` та додайте обмеження `where meta`:
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -290,7 +299,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

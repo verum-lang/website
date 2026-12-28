@@ -4,7 +4,7 @@ title: "語彙標記串流 API"
 description: "Verum 標準程式庫中內建的 TokenStream、Token、Literal、TokenGroup、MetaSpan、CompileDiag 與 core.meta.reflection 型別。"
 locale: "zh-tw"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/zh-tw/docs/language/meta/token-api"
 ---
 
@@ -186,7 +186,7 @@ public type TokenGroup is {
 
 `core.meta.contexts.AstAccess` 可將 `TokenStream` 值剖析為不透明的編譯器控制碼（`MetaExpr`、`core.meta.contexts.Type`、`Item`、`Pattern`、`Statement`、`MetaBlock`），支援錯誤復原剖析（`parse_*_recovery`）、AST 走訪（`visit_expr`、`visit_type`、`visit_item`、`visit_all_exprs`）與美觀列印（`pretty_print`、`pretty_print_expr`、`pretty_print_type`）。
 
-這六種控制碼型別皆實作 `ToTokens`（`meta fn to_tokens(&self) -> TokenStream using AstAccess`），並保留原始的語彙標記順序與跨距。
+其中四種控制碼型別（`MetaExpr`、`core.meta.contexts.Type`、`Item` 與 `Pattern`，連同 `TokenStream`）實作 `ToTokens`（`meta fn to_tokens(&self) -> TokenStream using AstAccess`），並保留原始的語彙標記順序與跨距（`Statement` 與 `MetaBlock` 未實作 `ToTokens`）。
 
 ## 反射——`TypeInfo` 與 `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

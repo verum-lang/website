@@ -4,7 +4,7 @@ title: 字面值處理器
 description: '標記字面值（sql#"..."、rx#"..."、json#"..."、sh#"..."）、LiteralRegistry 剖析器、標記插值（${expr}）、@tagged_literal 與 @interpolation_handler。'
 locale: "zh-tw"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/zh-tw/docs/language/meta/literal-handlers"
 ---
 
@@ -106,9 +106,11 @@ let query = sql#"""
 | `xml#` | `Xml` | XML 文件剖析器 |
 | `yaml#`、`yml#` | `Yaml` | YAML 文件剖析器 |
 | `sql#`、`sql.postgres#`、`pg#`、`psql#`、`sql.sqlite#`、`sqlite#`、`sql.mysql#`、`mysql#` | `Sql` | SQL 剖析器，附帶方言標記、`${expr}` 參數插槽與 64 位元陳述式指紋 |
-| `sh#` | `ShellCmd` | Shell 指令範本；在 VBC 程式碼產生（`verum_vbc`）中直接降階為 `core.shell.command.ShellCommand.new(...)`，並透過 `core.shell.escape.Escaper.posix` 自動跳脫 `${expr}`（`$unsafe{...}` 可繞過跳脫） |
 
-此外，文法中亦識別 `contract#"..."` 以用於形式化驗證契約註記。
+在 `LiteralRegistry::register_builtin_handlers()` 之外，另會處理兩個額外標記：
+
+- **`sh#`**：未預先登錄於 `LiteralRegistry` 的處理器表中（儘管存在 `ParsedLiteral::ShellCmd` 分支）；在 VBC 程式碼產生（`verum_vbc`）中會直接降階為 `core.shell.command.ShellCommand.new(...)`，並透過 `core.shell.escape.Escaper.posix` 自動跳脫 `${expr}`（`$unsafe{...}` 可繞過跳脫）。
+- **`contract#"..."`**：在文法中識別，用於形式化驗證契約註記。
 
 ### 登錄自訂 `@tagged_literal` 處理器 {#registering-a-custom-taggedliteral-handler}
 

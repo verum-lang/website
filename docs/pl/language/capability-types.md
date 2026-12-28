@@ -4,7 +4,7 @@ title: Typy uprawnień
 description: "Bezpieczne typowo osłabianie uprawnień za pomocą T with [Read, Write, ...]."
 locale: "pl"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/pl/docs/language/capability-types"
 ---
 
@@ -97,8 +97,10 @@ Typ uprawnień o **nadzbiorze** uprawnień jest podtypem typu mającego
 ich mniej:
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+Listy uprawnień muszą zawierać co najmniej jedno uprawnienie — puste `T with []` jest odrzucane przez parser z błędem `error<E076>` (użyj zwykłego `T`, gdy nie jest potrzebny żaden kwalifikator uprawnień).
 
 Jest to podstawa **automatycznego osłabiania** w miejscach wywołań.
 Nigdy nie piszesz konwersji — kompilator sprawdza, czy uprawnienia
@@ -196,21 +198,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## Interakcja z systemem kontekstów {#interaction-with-the-context-system}
 
-Konteksty i uprawnienia komponują się ortogonalnie:
+Konteksty (`using [...]`) i typy z osłabionymi uprawnieniami (`T with [...]`) komponują się ortogonalnie: zażądaj kontekstu w klauzuli `using [...]` (opcjonalnie przekształcając go przez metodę kontekstu taką jak `Database.readonly()`) i przekazuj wartości z kwalifikatorem uprawnień przez typowane parametry:
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database wstrzyknięte przez `using` (DI)
-    // Uprawnienia zawężają je (poziom typów)
-    // Analytics jest warunkowe względem flagi funkcji
+    // Logger oraz warunkowy Analytics wstrzykiwane przez `using` (DI)
+    // `db` jest zawężone na poziomie typów przez `with [Read]`
 }
 ```
 
-Klauzula `using [...]` **zawsze** ma pierwszeństwo przy wstrzykiwaniu —
-kompilator znajduje najbardziej ogólną implementację pasującą do
-zapotrzebowania na uprawnienia i automatycznie ją osłabia.
+Zauważ, że `with [...]` jest kwalifikatorem wyrażenia typu i nie parsuje się bezpośrednio wewnątrz klauzuli `using [...]`; wstrzyknięte konteksty zawęża się albo przez przekształconą metodę kontekstu (np. `using [Database.readonly()]`), albo przez przekazanie parametru o typie z kwalifikatorem uprawnień.
 
 ## Protokoły biblioteki standardowej respektujące uprawnienia {#stdlib-protocols-that-respect-capabilities}
 

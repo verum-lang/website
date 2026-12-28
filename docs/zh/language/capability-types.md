@@ -4,7 +4,7 @@ title: 能力类型
 description: "使用 T with [Read, Write, ...] 实现类型安全的能力衰减。"
 locale: "zh"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/zh/docs/language/capability-types"
 ---
 
@@ -88,8 +88,10 @@ Logging | Metrics | Config | Cache | Auth
 拥有能力**超集**的能力类型，是拥有较少能力类型的子类型：
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+能力列表必须至少包含一项能力——空的 `T with []` 会被解析器以 `error<E076>` 拒绝（当不需要能力限定符时，直接使用普通的 `T` 即可）。
 
 这是调用点实现**自动衰减**（automatic attenuation）的基础。你无需编写任何转换——编译器会检查被调用方所要求的能力是否是调用方所提供能力的子集。
 
@@ -168,19 +170,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## 与上下文系统的交互 {#interaction-with-the-context-system}
 
-上下文与能力以正交方式进行组合：
+上下文（`using [...]`）与能力衰减类型（`T with [...]`）以正交方式进行组合：在 `using [...]` 中请求上下文（可选地通过 `Database.readonly()` 等上下文方法对其进行转换），并通过带类型标注的参数传入经过能力限定的值：
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database 通过 `using` 注入（依赖注入）
-    // 能力将其窄化（类型层面）
-    // Analytics 受特性标志的条件控制
+    // Logger 与条件化的 Analytics 通过 `using` 注入（依赖注入）
+    // `db` 在类型层面上通过 `with [Read]` 收窄
 }
 ```
 
-`using [...]` 子句在注入方面**始终**具有最高优先级——编译器会找到满足能力要求的最通用实现，并自动完成能力衰减。
+请注意，`with [...]` 属于类型表达式限定符，无法直接在 `using [...]` 子句内部解析；若需收窄注入的上下文，请通过转换后的上下文方法（例如 `using [Database.readonly()]`）或传递带能力限定的类型参数来实现。
 
 ## 尊重能力的标准库协议 {#stdlib-protocols-that-respect-capabilities}
 

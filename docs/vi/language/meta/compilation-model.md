@@ -4,7 +4,7 @@ title: Mô hình biên dịch
 description: Cách trình biên dịch Verum lập lịch siêu lập trình — kiến trúc đa pha, hộp cát meta, đảm bảo tính tất định và giới hạn tài nguyên.
 locale: "vi"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/vi/docs/language/meta/compilation-model"
 ---
 
@@ -67,9 +67,7 @@ Sử dụng các sổ đăng ký của Pha 1, `MacroExpansionPhase`
 `verum_compiler::api::compile_with_config`) mở rộng các cấu trúc thời điểm
 biên dịch:
 
-1. Các derive mã nguồn tích hợp sẵn (`Clone`, `PartialEq`, `Eq`, `Hash`,
-   `TypedRow`, `MysqlTypedRow`, cùng với `Ord` và `Default` cấp dự án) sinh ra
-   các khối `implement` thông thường.
+1. Các derive tích hợp sẵn sinh ra các khối `implement` thông thường (`verum_compiler::api::compile_with_config` chạy `expand_source_derives` cho `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`, và `MysqlTypedRow` trước Pha 1; `MacroExpansionPhase` dùng `DeriveRegistry::new()` bao gồm `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender`, và `Command` bên cạnh sáu derive đó, trong khi `Ord` được chèn trên đường dẫn phân tích cú pháp của dự án trong `pipeline/derive_inject.rs`).
 2. Các literal gắn thẻ (`LiteralKind::Tagged`) được phân tích cú pháp và
    kiểm chứng thông qua `LiteralRegistry`.
 3. `MetaLinter` phân tích các hàm meta để tìm các mẫu không an toàn

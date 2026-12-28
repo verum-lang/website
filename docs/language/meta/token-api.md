@@ -216,7 +216,7 @@ handles (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`,
 visiting (`visit_expr`, `visit_type`, `visit_item`, `visit_all_exprs`), and
 pretty-printing (`pretty_print`, `pretty_print_expr`, `pretty_print_type`).
 
-All six handle types implement `ToTokens` (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), preserving original token order and spans.
+Four of these handle types (`MetaExpr`, `core.meta.contexts.Type`, `Item`, and `Pattern`, along with `TokenStream`) implement `ToTokens` (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), preserving original token order and spans (`Statement` and `MetaBlock` do not implement `ToTokens`).
 
 ## Reflection — `TypeInfo` and `core.meta.reflection`
 

@@ -4,7 +4,7 @@ title: 元编程
 description: "Verum 元编程系统——在编译期与运行期使用同一种语言，统一属性、派生、宏、引用模板、字面量处理器与编译期反射。"
 locale: "zh"
 canonicalId: "language/meta/overview"
-canonicalSha256: "431cd841884486af"
+canonicalSha256: "d162d14363ae37eb"
 slug: "/zh/docs/language/meta/overview"
 ---
 
@@ -237,35 +237,40 @@ public meta fn derive_url_like<T>() -> TokenStream
     }
 
     let tmp = Token.ident(Hygiene.gensym("parts"));
+    let mut encode_stmts = List<TokenStream>.new();
+    let mut decode_fields = List<TokenStream>.new();
+
+    for f in fields {
+        let fname = Token.ident(f.name.clone());
+        let key_lit = lift(f.name.clone());
+        encode_stmts.push(quote {
+            let encoded = percent_encode(&self.$fname.to_text());
+            $tmp.push(f"{$key_lit}={encoded}");
+        });
+        decode_fields.push(quote {
+            $fname: match map.get($key_lit) {
+                Maybe.Some(v) => percent_decode(v)?,
+                Maybe.None => return Result.Err(UrlError {
+                    kind: UrlErrorKind.InvalidPercentEscape,
+                    position: 0,
+                    message: f"missing query key {$key_lit}",
+                }),
+            },
+        });
+    }
 
     quote {
         implement UrlLike for $type_tok {
             fn to_url_query(&self) -> Text {
                 let mut $tmp = List<Text>.new();
-                $[for f in fields.iter() {
-                    let fname = Token.ident(f.name.clone());
-                    let key_lit = lift(f.name.clone());
-                    let encoded = percent_encode(&self.$fname.to_text());
-                    $tmp.push(f"{$key_lit}={encoded}");
-                }]
+                $[for stmt in encode_stmts { $stmt }]
                 $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
                 let map = parse_query_map(q)?;
                 Result.Ok(Self {
-                    $[for f in fields.iter() {
-                        let fname = Token.ident(f.name.clone());
-                        let key_lit = lift(f.name.clone());
-                        $fname: match map.get($key_lit) {
-                            Maybe.Some(v) => percent_decode(v)?,
-                            Maybe.None => return Result.Err(UrlError {
-                                kind: UrlErrorKind.InvalidQuery,
-                                position: 0,
-                                message: f"missing query key {$key_lit}",
-                            }),
-                        },
-                    }]
+                    $[for init in decode_fields { $init }]
                 })
             }
         }
@@ -273,7 +278,7 @@ public meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode`、`percent_decode`、`UrlError` 与 `UrlErrorKind` 位于 `core.net.url` 中（`parse_query_map` 是将 `k=v&...` 键值对拆分为 `Map<Text, Text>` 的应用本地辅助函数）。注意 `$key_lit` 绑定在 `f"..."` 字符串外部，这样引用模板拼接会在词法单元树（token-tree）层级展开，而不是在字符串字面量内部展开。
+`percent_encode`、`percent_decode`、`UrlError` 与 `UrlErrorKind`（`MissingScheme`、`InvalidScheme`、`InvalidAuthority`、`InvalidPort`、`InvalidPercentEscape`、`UrlTooLong`）位于 `core.net.url` 中（`parse_query_map` 是将 `k=v&...` 键值对拆分为 `Map<Text, Text>` 的应用本地辅助函数）。注意 `$[for item in list { ... }]` 接受裸列表标识符（而非 `list.iter()`）并展开原始引用的词法单元树（token tree）——请先在 `quote` 之前计算 stage-1 标识符（`Token.ident`、`lift`），再将得到的 Token 流拼接进重复展开中。
 
 :::note{title="用户自定义派生的当前展开状态"}
 

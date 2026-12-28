@@ -4,7 +4,7 @@ title: Wzorce aktywne
 description: "Wzorce definiowane przez użytkownika w stylu języka F# — całkowite, częściowe i parametryzowane."
 locale: "pl"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/pl/docs/language/active-patterns"
 ---
 
@@ -72,7 +72,7 @@ wartości składowych.
 ## Gramatyka deklaracji {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -138,6 +138,17 @@ match temperature {
 **Pierwsza** grupa nawiasów zawiera parametry wzorca; **druga** dotyczy
 obiektu dopasowania. Całkowite wzorce parametryzowane zawsze używają
 podwójnych nawiasów w gałęziach dopasowania: `InRange(0, 100)()`.
+
+:::caution{title="Parametry wzorca są parsowane, ale nie są jeszcze podpięte pod sprawdzanie typów"}
+
+Parser akceptuje składnię parametryzowaną z dwiema grupami nawiasów (`pattern Name(p: T)(subject: U)`),
+jednak obecnie odrzuca pierwszą grupę parametrów podczas budowania `PatternDecl`,
+a `verum_types` rejestruje wyłącznie parametry obiektu dopasowania. Do czasu
+podpięcia wiązania parametrów przez sprawdzanie typów i obniżanie używaj
+nieparametryzowanych całkowitych lub częściowych wzorców aktywnych albo strażników
+`if` w `match` dla predykatów parametryzowanych wartością.
+
+:::
 
 ## Wzorce częściowe {#partial-patterns}
 
@@ -300,7 +311,7 @@ kompletność gałęzi w funkcji oznaczonej `@verify(formal)` — zobacz
 ## Gramatyka {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

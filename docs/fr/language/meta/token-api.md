@@ -4,7 +4,7 @@ title: "API de flux de tokens"
 description: "Les types TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag et core.meta.reflection fournis dans la bibliothèque standard de Verum."
 locale: "fr"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/fr/docs/language/meta/token-api"
 ---
 
@@ -186,7 +186,7 @@ public type TokenGroup is {
 
 `core.meta.contexts.AstAccess` analyse des valeurs `TokenStream` en poignées opaques du compilateur (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`), prend en charge l’analyse avec récupération d’erreurs (`parse_*_recovery`), la visite d’AST (`visit_expr`, `visit_type`, `visit_item`, `visit_all_exprs`) et l’impression structurée (`pretty_print`, `pretty_print_expr`, `pretty_print_type`).
 
-Les six types de poignées implémentent `ToTokens` (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), en préservant l’ordre des tokens et les plages d’origine.
+Quatre de ces types de poignées (`MetaExpr`, `core.meta.contexts.Type`, `Item` et `Pattern`, ainsi que `TokenStream`) implémentent `ToTokens` (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), en préservant l’ordre des tokens et les plages d’origine (`Statement` et `MetaBlock` n’implémentent pas `ToTokens`).
 
 ## Réflexion — `TypeInfo` et `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

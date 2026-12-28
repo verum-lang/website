@@ -4,7 +4,7 @@ title: FFI
 description: "Dokumentacja Verum: FFI."
 locale: "pl"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/pl/docs/language/ffi"
 ---
 
@@ -145,8 +145,8 @@ Składniki kontraktu:
 - **`memory_effects`** — co wywołanie czyta, zapisuje, alokuje i zwalnia.
   Opcje:
   - `Pure` — brak skutków ubocznych w pamięci (odczytów, zapisów, alokacji ani zwalniania).
-  - `Reads(path)` — czyta z podanego obszaru pamięci.
-  - `Writes(path)` — zapisuje do podanego obszaru pamięci.
+  - `Reads(path, ...)` — czyta z podanego obszaru (lub obszarów) pamięci (działający parser akceptuje ścieżki rozdzielone przecinkami; `grammar/verum.ebnf` wymienia postać bazową z pojedynczą ścieżką).
+  - `Writes(path, ...)` — zapisuje do podanego obszaru (lub obszarów) pamięci.
   - `Allocates` — alokuje nową pamięć na stercie (wywołujący przejmuje własność).
   - `Deallocates(path)` — zwalnia pamięć pod `path`.
   - Łączone przez `+`: `Reads(input) + Writes(out) + Allocates`.
@@ -155,9 +155,7 @@ Składniki kontraktu:
 - **`errors_via`** — sposób raportowania błędów:
   - `None` — niezawodne.
   - `Errno` — lokalne dla wątku `errno`.
-  - `ReturnCode(pattern)` — wartość wartownicza zwracana przez funkcję. Wzorzec
-    określa, co uznaje się za błąd: `ReturnCode(result < 0)` oznacza „ujemne
-    wartości zwracane są błędami”.
+  - `ReturnCode(pattern)` — wartość wartownicza zwracana przez funkcję. Działający parser akceptuje również wyrażenia porównania takie jak `ReturnCode(result < 0)` („ujemne wartości zwracane są błędami”) obok form wzorców z `grammar/verum.ebnf`.
   - `ReturnValue(expr)` — wywołanie zwraca wyróżnioną wartość; jeśli jest
     równa `expr`, zasygnalizowano błąd. Opcjonalny przyrostek `with Errno`
     oznacza, że kod błędu przenosi zmienna errno:
@@ -304,7 +302,7 @@ Wywołanie zwrotne może przyjmować surowe wskaźniki i obsługiwane wartości 
 
 ## Integracja z systemem budowania {#build-system-integration}
 
-`verum.toml`:
+`Verum.toml` (pisownia małymi literami `verum.toml` jest akceptowana jako starsza postać rezerwowa):
 
 ```toml
 [linker]

@@ -4,7 +4,7 @@ title: Bağımlı Türler
 description: "Verum belgeleri: Bağımlı Türler."
 locale: "tr"
 canonicalId: "language/dependent-types"
-canonicalSha256: "07b045478730d1ad"
+canonicalSha256: "071a8358f59f2084"
 slug: "/tr/docs/language/dependent-types"
 ---
 
@@ -33,11 +33,17 @@ fn main() {
 ## Sigma türleri (bağımlı çiftler) {#sigma-types-dependent-pairs}
 
 ```verum
-// Uzunluğu türünün bir parçası olan bir vektör.
+// Uzunluğu bir Sigma çiftinin ilk bileşeni olarak taşınan bir vektör.
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// Sabit boyutlu `[Int; n]` dizilerinin yerinde `.push` yöntemi yoktur;
+// uzunluk değiştiren işlemler yeni bir diziyle desteklenen yeni bir Sigma çifti döndürür
+// veya uzunluk iyileştirmeli dinamik bir `List<Int>` (`List<Int> { self.len() == n }`) kullanır.
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -192,54 +198,47 @@ bağlamak `error<E400>` ile reddedilir.
 
 ## Aralık türü {#interval-type}
 
-Yerleşik ilkel `Interval` (`core.math.hott` içinde `I` olarak takma
-adlandırılır), yolların tanım kümesidir: `i0` ve `i1` uç noktalarına ve
-sürekli bir De Morgan cebiri yapısına sahiptir.
+Yerleşik kübik aralık `core.math.hott` içinde
+`public type I is @builtin_interval;` olarak bildirilir (yolların tanım
+kümesi; `i0` ve `i1` uç noktalarına ve sürekli bir De Morgan cebiri
+yapısına sahiptir). Aralık işlemleri `core.math.cubical` içinde yer alır:
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // burada p(i0) = a ve p(i1) = b
 ```
 
-İlkel işlemler:
-- `i0, i1` — uç noktalar.
-- `meet(i, j)` — minimum.
-- `join(i, j)` — maksimum.
-- `rev(i)` — ters çevirme (`1 - i`).
+İlkel işlemler (`core.math.hott` / `core.math.cubical`):
+- `i0, i1` — uç noktalar (`core.math.hott` / `core.math.cubical`).
+- `meet(i, j)` — minimum (`core.math.cubical`, `@builtin_interval_meet` sarmalayıcısı).
+- `join(i, j)` — maksimum (`core.math.cubical`, `@builtin_interval_join` sarmalayıcısı).
+- `rev(i)` — ters çevirme `1 - i` (`core.math.cubical`, `@builtin_interval_rev` sarmalayıcısı).
 
 ## Yüksek indüktif türler {#higher-inductive-types}
 
 HIT'ler **yol kurucuları** bildirmenize olanak tanır — yalnızca değerler
 değil, değerler arasındaki eşitlikler.
 
-Verum, bir yol kurucusundaki uç nokta üstverisi için iki eşdeğer
-yazımı kabul eder. Aralık biçimi özdür:
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // Base'den Base'e yol
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-**Tür açıklaması biçimi**, matematiksel `Path<C>(a, b)` sunumunu
-yansıtır (ve `Pushout` içinde olduğu gibi `core/math/hott.vr` içinde
-`HottPath<...>` kullanır):
+`grammar/verum.ebnf`, `core/math/hott.vr` içinde `S1` ve `Susp` için
+kullanılan öz aralık-uç nokta biçimini (`= a..b`) belirtir:
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // base'den base'e yol
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+Canlı ayrıştırıcı (`verum_fast_parser`) ayrıca `HottPath<C>(a, b)`
+biçimini yansıtan bir **tür açıklaması biçimini** de kabul eder
+(`core/math/hott.vr` içinde `Pushout` için kullanılır):
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -358,6 +357,12 @@ denetlenmesini istediğinizde, bir sarmalayıcı türü kurallı
 kısıtlamaları ekleyin:
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -367,7 +372,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

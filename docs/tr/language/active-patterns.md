@@ -4,7 +4,7 @@ title: Etkin Desenler
 description: "F# tarzı kullanıcı tanımlı desenler — tam, kısmi ve parametreli."
 locale: "tr"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/tr/docs/language/active-patterns"
 ---
 
@@ -70,7 +70,7 @@ zaman evet/hayır kararına ulaşır ve alt değerler çıkarmaz.
 ## Bildirim dilbilgisi {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -134,6 +134,17 @@ match temperature {
 **İlk** parantezli grup desen parametreleridir; **ikinci** grup ise eşleme
 öznesidir. Tam parametreli desenler eşleme kollarında her zaman çift parantez
 kullanır: `InRange(0, 100)()`.
+
+:::caution{title="Desen parametreleri ayrıştırılır ancak henüz tür denetimine bağlanmamıştır"}
+
+Ayrıştırıcı iki gruplu parametreli sözdizimini (`pattern Name(p: T)(subject: U)`)
+kabul eder, ancak `PatternDecl` oluştururken şu anda ilk parametre grubunu
+düşürür ve `verum_types` yalnızca eşleme öznesi parametrelerini kaydeder.
+Parametre bağlama denetim ve alçaltma (lowering) aşamalarına bağlanana kadar,
+değer parametreli yüklemler için parametresiz tam/kısmi etkin desenler veya
+`match` `if` muhafızları kullanın.
+
+:::
 
 ## Kısmi desenler {#partial-patterns}
 
@@ -295,7 +306,7 @@ match n {
 ## Dilbilgisi {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

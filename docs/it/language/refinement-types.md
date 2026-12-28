@@ -4,7 +4,7 @@ title: Tipi di raffinamento
 description: "Documentazione di Verum: Tipi di raffinamento."
 locale: "it"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/it/docs/language/refinement-types"
 ---
 
@@ -495,10 +495,13 @@ del kernel è:
 > il contesto esteso ctx ∪ `binder : base`; anche il raffinamento vive in
 > `Universe(u)`.
 
-Quando il predicato non è sintatticamente banale, la dimostrazione SMT
-avviene al di fuori della TCB: `verum_smt` produce un `SmtCertificate` che
-`replay_smt_cert` del kernel ri-deriva in un testimone `CoreTerm`
-verificabile. Un bug del solver non può far accettare un raffinamento falso.
+Quando il predicato non è sintatticamente banale, la verifica SMT viene eseguita
+al di fuori della TCB. `SmtCertificate` è definito in `verum_kernel::cert`
+(con un record di certificato complementare in `verum_verification::cert_replay`);
+`replay_smt_cert` di `verum_kernel` attualmente fallisce in modalità fail-closed
+(`Err(KernelError::UnsupportedSmtCertificate)`) anziché fidarsi silenziosamente
+dell'output del solver o ricostruire un testimone `CoreTerm` da una prova SMT
+esterna.
 
 Vedi **[Architettura → kernel fidato](/it/docs/architecture/trusted-kernel)**
 per la regola `Refine` e la relativa architettura della fiducia.

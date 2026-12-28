@@ -4,7 +4,7 @@ title: Los cuatro tipos de macros
 description: Macros derive, de atributo, de tipo función y declarativas en Verum — sintaxis, entradas, fragmentos gramaticales y soporte del compilador.
 locale: "es"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/es/docs/language/meta/macro-kinds"
 ---
 
@@ -221,19 +221,22 @@ El analizador acepta declaraciones `meta name(params) { pattern => expr }` y sup
 
 ### Especificadores `meta_fragment` soportados {#supported-metafragment-specifiers}
 
-El analizador reconoce exactamente estos nueve especificadores de fragmento en parámetros `meta`:
+`grammar/verum.ebnf` define nueve especificadores de fragmento en parámetros `meta`
+(nota: `parse_meta_fragment` actualmente solo hace coincidir `TokenKind::Ident`, por lo que
+`type` y `pattern` —que el analizador léxico emite como tokens de palabra clave— son rechazados
+por el analizador sintáctico hoy en día, mientras que los otros siete se analizan sin problemas):
 
-| Especificador | Coincide con |
-|---------------|--------------|
-| `expr` | Una expresión |
-| `stmt` | Una sentencia |
-| `type` | Una expresión de tipo |
-| `pattern` | Un patrón de coincidencia o enlace |
-| `ident` | Un identificador |
-| `path` | Una ruta de módulo o tipo separada por puntos (p. ej. `core.io.print`) |
-| `tt` | Cualquier árbol de tokens balanceado |
-| `item` | Una declaración de elemento de nivel superior |
-| `block` | Un bloque `{ ... }` |
+| Especificador | Coincide con | Estado del analizador |
+|---------------|--------------|-----------------------|
+| `expr` | Una expresión | Aceptado |
+| `stmt` | Una sentencia | Aceptado |
+| `type` | Una expresión de tipo | Solo gramática (analizado léxicamente como palabra clave) |
+| `pattern` | Un patrón de coincidencia o enlace | Solo gramática (analizado léxicamente como palabra clave) |
+| `ident` | Un identificador | Aceptado |
+| `path` | Una ruta de módulo o tipo separada por puntos (p. ej. `core.io.print`) | Aceptado |
+| `tt` | Cualquier árbol de tokens balanceado | Aceptado |
+| `item` | Una declaración de elemento de nivel superior | Aceptado |
+| `block` | Un bloque `{ ... }` | Aceptado |
 
 Los nombres de fragmento de Rust (`ty`, `pat`, `literal`, `meta`) **no** son especificadores de fragmento válidos en Verum.
 

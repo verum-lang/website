@@ -4,7 +4,7 @@ title: FFI
 description: "Verum dokümantasyonu: FFI."
 locale: "tr"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/tr/docs/language/ffi"
 ---
 
@@ -145,8 +145,8 @@ Sözleşme bileşenleri:
 - **`memory_effects`** — çağrının ne okuduğu, yazdığı, ayırdığı, serbest
   bıraktığı. Seçenekler:
   - `Pure` — bellek yan etkisi yok (okuma, yazma, ayırma veya serbest bırakma içermez).
-  - `Reads(path)` — verilen bellek bölgesinden okur.
-  - `Writes(path)` — verilen bellek bölgesine yazar.
+  - `Reads(path, ...)` — verilen bellek bölgelerinden okur (canlı ayrıştırıcı virgülle ayrılmış yolları kabul eder; `grammar/verum.ebnf` tek yollu temel biçimi listeler).
+  - `Writes(path, ...)` — verilen bellek bölgelerine yazar.
   - `Allocates` — yeni yığın belleği ayırır (sahipliği çağıran alır).
   - `Deallocates(path)` — `path` konumundaki belleği serbest bırakır.
   - `+` ile birleştirilir: `Reads(input) + Writes(out) + Allocates`.
@@ -155,9 +155,7 @@ Sözleşme bileşenleri:
 - **`errors_via`** — hataların nasıl bildirildiği:
   - `None` — hatasız.
   - `Errno` — iş parçacığı yerel `errno`.
-  - `ReturnCode(pattern)` — nöbetçi (sentinel) dönüş değeri. Örüntü neyin hata
-    sayılacağını adlandırır: `ReturnCode(result < 0)` "negatif dönüş değerleri
-    hatadır" anlamına gelir.
+  - `ReturnCode(pattern)` — nöbetçi (sentinel) dönüş değeri. Canlı ayrıştırıcı, `grammar/verum.ebnf` içindeki örüntü biçimlerinin yanında `ReturnCode(result < 0)` ("negatif dönüş değerleri hatadır") gibi karşılaştırma ifadelerini de kabul eder.
   - `ReturnValue(expr)` — çağrı ayırt edici bir değer döndürür; `expr` ile
     eşitse hata işaret edilmiştir. İsteğe bağlı `with Errno` son eki hata
     kodunu errno’nun taşıdığını belirtir: `ReturnValue(0) with Errno` (veya işaretçi dönüşleri için `result.is_null()` denetimi).
@@ -312,7 +310,7 @@ bileşikler (aggregates) farklı bir arayüz gerektirir.
 
 ## Derleme Sistemi Entegrasyonu {#build-system-integration}
 
-`verum.toml`:
+`Verum.toml` (küçük harfli `verum.toml` eski bir yedek biçim olarak kabul edilir):
 
 ```toml
 [linker]

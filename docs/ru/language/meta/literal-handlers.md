@@ -4,7 +4,7 @@ title: Обработчики литералов
 description: 'Тегированные литералы (sql#"...", rx#"...", json#"...", sh#"..."), парсеры LiteralRegistry, тегированная интерполяция (${expr}), @tagged_literal и @interpolation_handler.'
 locale: "ru"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/ru/docs/language/meta/literal-handlers"
 ---
 
@@ -133,10 +133,11 @@ let query = sql#"""
 | `xml#` | `Xml` | Парсер документов XML |
 | `yaml#`, `yml#` | `Yaml` | Парсер документов YAML |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Парсер SQL с тегом диалекта, слотами параметров `${expr}` и 64-битным отпечатком выражения |
-| `sh#` | `ShellCmd` | Шаблон команды оболочки; в кодогенерации VBC (`verum_vbc`) понижается напрямую в `core.shell.command.ShellCommand.new(...)` с автоматическим экранированием `${expr}` через `core.shell.escape.Escaper.posix` (`$unsafe{...}` обходит экранирование) |
 
-Кроме того, грамматика распознаёт `contract#"..."` для аннотаций контрактов
-формальной верификации.
+Два дополнительных тега обрабатываются вне `LiteralRegistry::register_builtin_handlers()`:
+
+- **`sh#`**: не регистрируется заранее в таблице обработчиков `LiteralRegistry` (несмотря на наличие варианта `ParsedLiteral::ShellCmd`); в кодогенерации VBC (`verum_vbc`) понижается напрямую в `core.shell.command.ShellCommand.new(...)` с автоматическим экранированием `${expr}` через `core.shell.escape.Escaper.posix` (`$unsafe{...}` обходит экранирование).
+- **`contract#"..."`**: распознаётся грамматикой для аннотаций контрактов формальной верификации.
 
 ### Регистрация пользовательского обработчика `@tagged_literal` {#registering-a-custom-taggedliteral-handler}
 

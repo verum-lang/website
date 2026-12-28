@@ -4,7 +4,7 @@ title: Tipi di capability
 description: "Attenuazione delle capability type-safe con T with [Read, Write, ...]."
 locale: "it"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/it/docs/language/capability-types"
 ---
 
@@ -98,8 +98,10 @@ Un tipo di capability con un **sovrainsieme** di capability è un
 sottotipo di uno con meno capability:
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+Le liste di capability devono contenere almeno una capability — una lista vuota `T with []` viene rifiutata dal parser con `error<E076>` (usa semplicemente `T` quando non è necessario alcun qualificatore di capability).
 
 Questa è la base dell'**attenuazione automatica** nei punti di chiamata.
 Non si scrive mai una conversione — il compilatore verifica che qualsiasi
@@ -200,21 +202,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## Interazione con il sistema di contesti {#interaction-with-the-context-system}
 
-Contesti e capability si compongono in modo ortogonale:
+I contesti (`using [...]`) e i tipi attenuati da capability (`T with [...]`) si compongono in modo ortogonale: richiedi il contesto in `using [...]` (trasformandolo facoltativamente tramite un metodo di contesto come `Database.readonly()`) e passa valori qualificati da capability attraverso parametri tipizzati:
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database iniettato tramite `using` (DI)
-    // Le capability lo restringono (a livello di tipo)
-    // Analytics è condizionato a un feature flag
+    // Logger e Analytics condizionale iniettati tramite `using` (DI)
+    // `db` è ristretto a livello di tipo tramite `with [Read]`
 }
 ```
 
-La clausola `using [...]` prevale **sempre** per l'iniezione — il
-compilatore trova l'implementazione più generale che soddisfa la
-richiesta di capability e attenua automaticamente.
+Nota che `with [...]` è un qualificatore di espressione di tipo e non viene analizzato direttamente all'interno di una clausola `using [...]`; restringi i contesti iniettati tramite un metodo di contesto trasformato (ad esempio `using [Database.readonly()]`) oppure passando un parametro di tipo qualificato da capability.
 
 ## Protocolli della stdlib che rispettano le capability {#stdlib-protocols-that-respect-capabilities}
 

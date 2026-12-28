@@ -4,7 +4,7 @@ title: DSL de preuve
 description: Théorèmes, lemmes, tactiques et preuves calculatoires en Verum.
 locale: "fr"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/fr/docs/language/proof-dsl"
 ---
 
@@ -249,7 +249,7 @@ Chaque `@name(...)` en position d’expression est vérifié par rapport à l’
 
     error<E0410>: unknown meta-function `@llm_oracle`
 
-plutôt que typé comme `Unit` ou abaissé en `nil` (les appels à une déclaration `meta` locale non expansée sont de même refusés avec `error<E0441>`). À l’intérieur d’un corps de `tactic`, la vérification des types n’entre pas dans le corps (comme indiqué ci-dessus), de sorte que seul l’avertissement `E0410` de l’analyseur s’y applique. La bibliothèque standard référence `@llm_oracle` dans `core/math/tactics.vr` derrière une porte `@cfg(feature = "llm_oracle")` désactivée par défaut. Lisez le bloc ci-dessus comme la forme visée d’une tactique d’oracle plutôt que comme du code exécutable.
+plutôt que typé comme `Unit` ou abaissé en `nil` (les appels à une déclaration `meta` locale non expansée sont de même refusés avec `error<E0441>`). À l’intérieur d’un corps de `tactic`, la vérification des types n’entre pas dans le corps (comme indiqué ci-dessus), de sorte que seul l’avertissement `E0410` de l’analyseur s’y applique. Dans `core/math/tactics.vr`, `tactic oracle` porte `@verify(formal)` (et non une porte de fonctionnalité `@cfg`) en tant que tactique modèle. Lisez le bloc ci-dessus comme la forme visée d’une tactique d’oracle plutôt que comme du code exécutable.
 :::
 
 Voir **[reference/tactics — Tactiques définies par l'utilisateur](/fr/docs/reference/tactics#user-defined-tactics)**
@@ -292,7 +292,9 @@ il ne leur substitue pas l'induction ordinaire. Les noms de méthodes inconnus s
 Les corps de méthodes ou de termes imbriqués utilisés comme étapes individuelles d'une preuve structurée,
 les modificateurs `using` et les blocs de configuration de tactiques non pris en charge sont également rejetés.
 Utilisez des paramètres de théorème typés ordinaires pour les hypothèses nommées et énoncez explicitement
-la conclusion d'un corollaire ; les clauses `given` et `from` ne sont pas prises en charge.
+la conclusion d'un corollaire ; `verum_fast_parser` rejette les anciennes clauses `given`
+et `from` (qui ne subsistent que dans d'anciennes productions de `grammar/verum.ebnf`)
+et accepte `proof by cases on <expr> { case ... }`.
 
 Les annotations de type sur les liaisons `let` d'une preuve structurée sont conservées dans l'arbre
 syntaxique. Cette conservation est distincte de la vérification : le backend de tactiques hérité

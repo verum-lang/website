@@ -4,7 +4,7 @@ title: "Pola Aktif"
 description: "Pola yang didefinisikan pengguna bergaya F# — total, parsial, dan berparameter."
 locale: "id"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/id/docs/language/active-patterns"
 ---
 
@@ -71,7 +71,7 @@ tidak mengekstrak sub-nilai.
 ## Tata bahasa deklarasi {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -137,6 +137,17 @@ match temperature {
 Kelompok tanda kurung **pertama** adalah parameter pola;
 yang **kedua** adalah subjek pencocokan. Pola berparameter total
 selalu menggunakan tanda kurung ganda di cabang pencocokan: `InRange(0, 100)()`.
+
+:::caution{title="Parameter pola sudah diurai tetapi belum disambungkan melalui pemeriksaan tipe"}
+
+Pengurai menerima sintaks berparameter dua kelompok (`pattern Name(p: T)(subject: U)`),
+tetapi saat ini membuang kelompok parameter pertama saat membangun `PatternDecl`,
+dan `verum_types` hanya mendaftarkan parameter subjek pencocokan. Hingga pengikatan
+parameter disambungkan melalui pemeriksaan dan penurunan (*lowering*), gunakan pola
+aktif total/parsial tanpa parameter atau penjaga `if` pada `match` untuk predikat
+yang diparameterisasi nilai.
+
+:::
 
 ## Pola parsial {#partial-patterns}
 
@@ -298,7 +309,7 @@ cabang-cabangnya lengkap di dalam fungsi `@verify(formal)` — lihat
 ## Tata bahasa {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

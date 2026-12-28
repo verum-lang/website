@@ -4,7 +4,7 @@ title: Trình xử lý literal
 description: 'Tagged literal (sql#"...", rx#"...", json#"...", sh#"..."), bộ phân tích LiteralRegistry, nội suy có gắn thẻ (${expr}), @tagged_literal và @interpolation_handler.'
 locale: "vi"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/vi/docs/language/meta/literal-handlers"
 ---
 
@@ -131,10 +131,11 @@ các bộ phân tích tagged literal tích hợp này cho `MacroExpansionPhase`
 | `xml#` | `Xml` | Bộ phân tích tài liệu XML |
 | `yaml#`, `yml#` | `Yaml` | Bộ phân tích tài liệu YAML |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Bộ phân tích SQL với thẻ phương ngữ, các khe tham số `${expr}` và dấu vân tay câu lệnh 64-bit |
-| `sh#` | `ShellCmd` | Mẫu lệnh shell; trong sinh mã VBC (`verum_vbc`) hạ bậc trực tiếp xuống `core.shell.command.ShellCommand.new(...)` với `${expr}` tự động thoát qua `core.shell.escape.Escaper.posix` (`$unsafe{...}` bỏ qua việc thoát) |
 
-Ngoài ra, `contract#"..."` được nhận diện trong văn phạm cho các chú thích
-hợp đồng kiểm chứng hình thức.
+Hai thẻ bổ sung được xử lý bên ngoài `LiteralRegistry::register_builtin_handlers()`:
+
+- **`sh#`**: không được đăng ký sẵn trong bảng trình xử lý của `LiteralRegistry` (mặc dù có nhánh `ParsedLiteral::ShellCmd`); trong sinh mã VBC (`verum_vbc`) nó hạ bậc trực tiếp xuống `core.shell.command.ShellCommand.new(...)` với `${expr}` tự động thoát qua `core.shell.escape.Escaper.posix` (`$unsafe{...}` bỏ qua việc thoát).
+- **`contract#"..."`**: được nhận diện trong văn phạm cho các chú thích hợp đồng kiểm chứng hình thức.
 
 ### Đăng ký trình xử lý `@tagged_literal` tùy chỉnh {#registering-a-custom-taggedliteral-handler}
 

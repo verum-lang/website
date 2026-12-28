@@ -4,7 +4,7 @@ title: "DSL delle prove"
 description: "Teoremi, lemmi, tattiche e prove calcolative in Verum."
 locale: "it"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/it/docs/language/proof-dsl"
 ---
 
@@ -260,10 +260,10 @@ anziché essere tipizzato come `Unit` o abbassato a `nil` (anche le chiamate
 a una dichiarazione `meta` locale non espansa vengono rifiutate con
 `error<E0441>`). All'interno di un corpo `tactic`, il controllo dei tipi non
 entra nel corpo (come indicato sopra), quindi lì si applica solo l'avviso
-`E0410` del parser. La libreria standard fa riferimento a `@llm_oracle` in
-`core/math/tactics.vr` dietro una guardia `@cfg(feature = "llm_oracle")`
-disattivata per impostazione predefinita. Leggi il blocco precedente come la
-forma prevista di una tattica oracolo anziché come codice eseguibile.
+`E0410` del parser. In `core/math/tactics.vr`, `tactic oracle` reca
+`@verify(formal)` (non una guardia feature `@cfg`) come tattica template. Leggi
+il blocco precedente come la forma prevista di una tattica oracolo anziché come
+codice eseguibile.
 :::
 
 Consulta **[reference/tactics — Tattiche definite dall'utente](/it/docs/reference/tactics#user-defined-tactics)**
@@ -310,7 +310,9 @@ Vengono inoltre rifiutati i corpi di metodo o di termine annidati usati come
 singoli passi di prova strutturata, i modificatori `using` e i blocchi di
 configurazione tattica non supportati. Usa normali parametri di teorema tipizzati
 per le ipotesi con nome ed enuncia esplicitamente la conclusione di un
-corollario; le clausole `given` e `from` non sono supportate.
+corollario; `verum_fast_parser` rifiuta le clausole legacy `given` e `from`
+(che rimangono solo nelle produzioni più vecchie di `grammar/verum.ebnf`) e
+accetta `proof by cases on <expr> { case ... }`.
 
 Le annotazioni di tipo sui binding `let` delle prove strutturate vengono
 conservate nell'albero sintattico. La conservazione è distinta dalla verifica: il

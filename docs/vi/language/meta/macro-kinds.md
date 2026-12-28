@@ -4,7 +4,7 @@ title: Bốn loại Macro
 description: Các macro derive, thuộc tính, giống hàm và khai báo trong Verum — cú pháp, đầu vào, phân mảnh văn phạm và mức hỗ trợ của trình biên dịch.
 locale: "vi"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/vi/docs/language/meta/macro-kinds"
 ---
 
@@ -254,20 +254,23 @@ giá.
 
 ### Các bộ đặc tả `meta_fragment` được hỗ trợ {#supported-metafragment-specifiers}
 
-Bộ phân tích cú pháp nhận diện chính xác chín bộ đặc tả phân mảnh này trên các
-tham số `meta`:
+`grammar/verum.ebnf` định nghĩa chín bộ đặc tả phân mảnh trên các tham số
+`meta` (lưu ý: `parse_meta_fragment` hiện chỉ khớp `TokenKind::Ident`, vì vậy
+`type` và `pattern` — những từ khóa mà bộ phân tích từ vựng phát ra dưới dạng
+token từ khóa — hiện bị bộ phân tích cú pháp từ chối trong khi bảy bộ đặc tả
+còn lại được phân tích bình thường):
 
-| Bộ đặc tả | Khớp với |
-|-----------|----------|
-| `expr` | Một biểu thức |
-| `stmt` | Một câu lệnh |
-| `type` | Một biểu thức kiểu |
-| `pattern` | Một mẫu khớp hoặc liên kết |
-| `ident` | Một định danh |
-| `path` | Một đường dẫn mô-đun hoặc kiểu ngăn cách bằng dấu chấm (ví dụ: `core.io.print`) |
-| `tt` | Bất kỳ cây token cân bằng nào |
-| `item` | Một khai báo mục cấp cao nhất |
-| `block` | Một khối `{ ... }` |
+| Bộ đặc tả | Khớp với | Trạng thái bộ phân tích cú pháp |
+|-----------|----------|----------------------------------|
+| `expr` | Một biểu thức | Được chấp nhận |
+| `stmt` | Một câu lệnh | Được chấp nhận |
+| `type` | Một biểu thức kiểu | Chỉ có trong văn phạm (được tách từ vựng thành từ khóa) |
+| `pattern` | Một mẫu khớp hoặc liên kết | Chỉ có trong văn phạm (được tách từ vựng thành từ khóa) |
+| `ident` | Một định danh | Được chấp nhận |
+| `path` | Một đường dẫn mô-đun hoặc kiểu ngăn cách bằng dấu chấm (ví dụ: `core.io.print`) | Được chấp nhận |
+| `tt` | Bất kỳ cây token cân bằng nào | Được chấp nhận |
+| `item` | Một khai báo mục cấp cao nhất | Được chấp nhận |
+| `block` | Một khối `{ ... }` | Được chấp nhận |
 
 Các tên phân mảnh của Rust (`ty`, `pat`, `literal`, `meta`) **không** phải là
 các bộ đặc tả phân mảnh hợp lệ của Verum.

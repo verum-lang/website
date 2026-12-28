@@ -4,7 +4,7 @@ title: Aktive Muster
 description: "Benutzerdefinierte Muster im F#-Stil — total, partiell und parametrisiert."
 locale: "de"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/de/docs/language/active-patterns"
 ---
 
@@ -65,7 +65,7 @@ Im Match-Zweig enthält `Even()` keine Klammerargumente, weil `n` selbst der Mat
 ## Deklarationsgrammatik {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -125,6 +125,12 @@ match temperature {
 ```
 
 Die **erste** geklammerte Gruppe enthält die Musterparameter; die **zweite** ist der Match-Gegenstand. Totale parametrisierte Muster verwenden in Match-Zweigen immer doppelte Klammern: `InRange(0, 100)()`.
+
+:::caution{title="Musterparameter werden geparst, sind aber noch nicht durch die Typprüfung verdrahtet"}
+
+Der Parser akzeptiert die parametrisierte Syntax mit zwei Gruppen (`pattern Name(p: T)(subject: U)`), verwirft derzeit jedoch die erste Parametergruppe beim Konstruieren von `PatternDecl`, und `verum_types` registriert nur die Parameter des Match-Gegenstands. Bis die Parameterbindung durch Prüfung und Lowering verdrahtet ist, verwenden Sie unparametrisierte totale oder partielle aktive Muster oder `match`-`if`-Guards für wertparametrisierte Prädikate.
+
+:::
 
 ## Partielle Muster {#partial-patterns}
 
@@ -270,7 +276,7 @@ Der `unreachable()`-Rumpf wird wegoptimiert, wenn der Solver innerhalb einer `@v
 ## Grammatik {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

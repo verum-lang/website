@@ -4,7 +4,7 @@ title: 권한 타입
 description: "T with [Read, Write, ...]를 사용한 타입 안전한 권한 감쇠."
 locale: "ko"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/ko/docs/language/capability-types"
 ---
 
@@ -95,8 +95,10 @@ Logging | Metrics | Config | Cache | Auth
 서브타입(subtype)입니다:
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+권한 목록에는 적어도 하나의 권한이 포함되어야 합니다 — 비어 있는 `T with []`는 파서에서 `error<E076>`으로 거부됩니다(권한 한정자가 필요하지 않을 때는 일반 `T`를 사용하십시오).
 
 이것이 호출 지점에서의 **자동 감쇠(automatic attenuation)**의 기반입니다. 변환
 코드를 직접 작성할 필요 없이, 컴파일러가 피호출자가 요구하는 권한이 호출자가
@@ -189,20 +191,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## 컨텍스트 시스템과의 상호작용 {#interaction-with-the-context-system}
 
-컨텍스트와 권한은 직교적으로 합성됩니다:
+컨텍스트(`using [...]`)와 권한 감쇠 타입(`T with [...]`)은 직교적으로 합성됩니다: `using [...]`에서 컨텍스트를 요청하고(선택적으로 `Database.readonly()` 같은 컨텍스트 메서드를 통해 변환할 수 있음), 타입이 지정된 매개변수를 통해 권한이 한정된 값을 전달하십시오:
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // `using`을 통해 Database 주입 (DI)
-    // 권한이 이를 좁힘 (타입 수준)
-    // Analytics는 기능 플래그에 조건부로 의존
+    // `using`을 통해 Logger 및 조건부 Analytics 주입 (DI)
+    // `db`는 `with [Read]`를 통해 타입 수준에서 좁혀짐
 }
 ```
 
-주입에 대해서는 `using [...]` 절이 **항상** 우선합니다 — 컴파일러는 권한 요구
-사항과 일치하는 가장 일반적인 구현을 찾아 자동으로 감쇠합니다.
+`with [...]`는 타입 표현식 한정자이므로 `using [...]` 절 내부에서 직접 파싱되지 않는다는 점에 유의하십시오. 주입된 컨텍스트를 좁히려면 변환된 컨텍스트 메서드를 사용하거나(예: `using [Database.readonly()]`) 권한이 한정된 타입 매개변수를 전달하십시오.
 
 ## 권한을 준수하는 표준 라이브러리 프로토콜 {#stdlib-protocols-that-respect-capabilities}
 

@@ -4,7 +4,7 @@ title: 四种宏的种类
 description: "Verum 中的派生宏、属性宏、类函数宏与声明式宏——语法、输入、文法片段及编译器支持。"
 locale: "zh"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/zh/docs/language/meta/macro-kinds"
 ---
 
@@ -220,19 +220,19 @@ public meta log_value(label: expr, value: expr) {
 
 ### 支持的 `meta_fragment` 说明符 {#supported-metafragment-specifiers}
 
-解析器在 `meta` 参数上仅识别以下九种片段说明符：
+`grammar/verum.ebnf` 为 `meta` 参数定义了九种片段说明符（注意：`parse_meta_fragment` 目前仅匹配 `TokenKind::Ident`，因此词法分析器将其作为关键字 token 发出的 `type` 和 `pattern` 目前会被解析器拒绝，而其余七种均可正常解析）：
 
-| 说明符 | 匹配内容 |
-|--------|----------|
-| `expr` | 表达式 |
-| `stmt` | 语句 |
-| `type` | 类型表达式 |
-| `pattern` | 匹配或绑定模式 |
-| `ident` | 标识符 |
-| `path` | 点分模块或类型路径（例如 `core.io.print`） |
-| `tt` | 任意平衡 token 树 |
-| `item` | 顶层声明项 |
-| `block` | `{ ... }` 代码块 |
+| 说明符 | 匹配内容 | 解析器状态 |
+|--------|----------|------------|
+| `expr` | 表达式 | 已接受 |
+| `stmt` | 语句 | 已接受 |
+| `type` | 类型表达式 | 仅文法定义（词法分析为关键字） |
+| `pattern` | 匹配或绑定模式 | 仅文法定义（词法分析为关键字） |
+| `ident` | 标识符 | 已接受 |
+| `path` | 点分模块或类型路径（例如 `core.io.print`） | 已接受 |
+| `tt` | 任意平衡 token 树 | 已接受 |
+| `item` | 顶层声明项 | 已接受 |
+| `block` | `{ ... }` 代码块 | 已接受 |
 
 Rust 风格的片段名称（`ty`、`pat`、`literal`、`meta`）**不是**有效的 Verum 片段说明符。
 

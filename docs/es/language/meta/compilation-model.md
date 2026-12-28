@@ -4,7 +4,7 @@ title: Modelo de compilación
 description: "Cómo planifica el compilador de Verum la metaprogramación: arquitectura multipasada, entorno aislado meta, garantías de determinismo y límites de recursos."
 locale: "es"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/es/docs/language/meta/compilation-model"
 ---
 
@@ -72,9 +72,13 @@ Usando los registros de la Pasada 1, `MacroExpansionPhase`
 `verum_compiler::api::compile_with_config`) expande las construcciones en
 tiempo de compilación:
 
-1. Las derivaciones de código fuente integradas (`Clone`, `PartialEq`, `Eq`,
-   `Hash`, `TypedRow`, `MysqlTypedRow`, además de `Ord` y `Default` de proyecto)
-   generan bloques `implement` ordinarios.
+1. Las derivaciones integradas generan bloques `implement` ordinarios
+   (`verum_compiler::api::compile_with_config` ejecuta `expand_source_derives`
+   para `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow` y `MysqlTypedRow` antes
+   de la Pasada 1; `MacroExpansionPhase` usa `DeriveRegistry::new()`, que cubre
+   `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`,
+   `ShellRender` y `Command` junto con esas seis, mientras que `Ord` se inyecta
+   en la ruta de análisis sintáctico del proyecto en `pipeline/derive_inject.rs`).
 2. Los literales etiquetados (`LiteralKind::Tagged`) se analizan y validan
    mediante `LiteralRegistry`.
 3. `MetaLinter` analiza las funciones meta en busca de patrones inseguros

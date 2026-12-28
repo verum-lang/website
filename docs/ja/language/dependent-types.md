@@ -4,7 +4,7 @@ title: 依存型
 description: "Verum ドキュメント: 依存型。"
 locale: "ja"
 canonicalId: "language/dependent-types"
-canonicalSha256: "07b045478730d1ad"
+canonicalSha256: "071a8358f59f2084"
 slug: "/ja/docs/language/dependent-types"
 ---
 
@@ -31,11 +31,17 @@ fn main() {
 ## シグマ型（依存対） {#sigma-types-dependent-pairs}
 
 ```verum
-// 長さが型の一部になっているベクタ。
+// 長さがシグマ対の第 1 成分として保持されるベクタ。
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// 固定長配列 `[Int; n]` にはインプレースの `.push` メソッドが存在しないため、
+// 長さを変更する操作では新しい配列を裏付けとした新たなシグマ対を返すか、
+// 長さの篩型を持つ動的な `List<Int>`（`List<Int> { self.len() == n }`）を使用します。
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -151,48 +157,40 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 
 ## 区間型 {#interval-type}
 
-組み込みプリミティブ `Interval`（`core.math.hott` では `I` としてエイリアスされています）はパスの定義域です。2 つの端点 `i0` と `i1` および連続的なド・モルガン代数（De Morgan algebra）構造を持ちます。
+組み込みのキュービカル区間は `core.math.hott` で `public type I is @builtin_interval;` として宣言されています（パスの定義域であり、端点 `i0` と `i1` および連続的なド・モルガン代数（De Morgan algebra）構造を持ちます）。その区間演算は `core.math.cubical` にあります。
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // ここで p(i0) = a かつ p(i1) = b
 ```
 
-プリミティブ演算:
-- `i0, i1` — 端点。
-- `meet(i, j)` — 最小値。
-- `join(i, j)` — 最大値。
-- `rev(i)` — 反転（`1 - i`）。
+プリミティブ演算（`core.math.hott` / `core.math.cubical`）:
+- `i0, i1` — 端点（`core.math.hott` / `core.math.cubical`）。
+- `meet(i, j)` — 最小値（`core.math.cubical`、`@builtin_interval_meet` をラップ）。
+- `join(i, j)` — 最大値（`core.math.cubical`、`@builtin_interval_join` をラップ）。
+- `rev(i)` — 反転 `1 - i`（`core.math.cubical`、`@builtin_interval_rev` をラップ）。
 
 ## 高次帰納的型 {#higher-inductive-types}
 
 高次帰納的型（HIT）を使うと、値だけでなく値の間の等価性である**パスコンストラクタ（path constructors）**を宣言できます。
 
-Verum では、パスコンストラクタの端点メタデータについて 2 つの等価な表記を受け付けます。範囲形式は簡潔です。
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // Base から Base へのパス
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-**型注釈形式**は数学的な `Path<C>(a, b)` の表現を反映しています（`core/math/hott.vr` では、`Pushout` のように `HottPath<...>` を使用します）。
+`grammar/verum.ebnf` では簡潔な範囲端点形式（`= a..b`）が規定されており、`core/math/hott.vr` の `S1` と `Susp` で使用されています。
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // base から base へのパス
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+現行のパーサ（`verum_fast_parser`）は `HottPath<C>(a, b)` を反映した**型注釈形式**も受け付けます（`core/math/hott.vr` の `Pushout` で使用されています）。
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -275,6 +273,12 @@ fn attention(
 カスタムのランク N ラッパーをまたいでシェイプ不変条件を静的に検査したい場合は、正規の `name: meta Type` 構文でラッパー型をパラメータ化し、`where meta` 制約を付与します。
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -284,7 +288,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

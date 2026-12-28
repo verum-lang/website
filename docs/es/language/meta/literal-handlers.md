@@ -4,7 +4,7 @@ title: Manejadores de literales
 description: Literales etiquetados (sql#"...", rx#"...", json#"...", sh#"..."), analizadores de LiteralRegistry, interpolación etiquetada (${expr}), @tagged_literal y @interpolation_handler.
 locale: "es"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/es/docs/language/meta/literal-handlers"
 ---
 
@@ -107,9 +107,11 @@ let query = sql#"""
 | `xml#` | `Xml` | Analizador de documentos XML |
 | `yaml#`, `yml#` | `Yaml` | Analizador de documentos YAML |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Analizador de SQL con etiqueta de dialecto, ranuras de parámetros `${expr}` y huella de sentencia de 64 bits |
-| `sh#` | `ShellCmd` | Plantilla de comando de shell; en generación de código VBC (`verum_vbc`) se reduce directamente a `core.shell.command.ShellCommand.new(...)` con `${expr}` escapado automáticamente mediante `core.shell.escape.Escaper.posix` (`$unsafe{...}` omite el escape) |
 
-Además, la gramática reconoce `contract#"..."` para anotaciones de contratos de verificación formal.
+Dos etiquetas adicionales se manejan fuera de `LiteralRegistry::register_builtin_handlers()`:
+
+- **`sh#`**: no está prerregistrada en la tabla de manejadores de `LiteralRegistry` (a pesar de tener una rama `ParsedLiteral::ShellCmd`); en la generación de código VBC (`verum_vbc`) se reduce directamente a `core.shell.command.ShellCommand.new(...)` con `${expr}` escapado automáticamente mediante `core.shell.escape.Escaper.posix` (`$unsafe{...}` omite el escape).
+- **`contract#"..."`**: reconocida en la gramática para anotaciones de contratos de verificación formal.
 
 ### Registro de un manejador `@tagged_literal` personalizado {#registering-a-custom-taggedliteral-handler}
 

@@ -4,7 +4,7 @@ title: "Token Akışı API'si"
 description: "Verum standart kütüphanesiyle birlikte sunulan TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag ve core.meta.reflection türleri."
 locale: "tr"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/tr/docs/language/meta/token-api"
 ---
 
@@ -224,9 +224,9 @@ tanıtıcılarına (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`,
 `visit_all_exprs`) ve düzenli yazdırmayı (`pretty_print`, `pretty_print_expr`,
 `pretty_print_type`) destekler.
 
-Altı tanıtıcı türünün tümü `ToTokens` (`meta fn to_tokens(&self) -> TokenStream
-using AstAccess`) protokolünü uygular ve özgün token sırası ile aralıklarını
-korur.
+Bu tanıtıcı türlerinden dördü (`MetaExpr`, `core.meta.contexts.Type`, `Item` ve
+`Pattern`, `TokenStream` ile birlikte) `ToTokens` (`meta fn to_tokens(&self) -> TokenStream using AstAccess`) protokolünü uygular ve özgün token sırası ile
+aralıklarını korur (`Statement` ve `MetaBlock`, `ToTokens` uygulamaz).
 
 ## Yansıma — `TypeInfo` ve `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

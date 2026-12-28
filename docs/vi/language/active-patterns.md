@@ -4,7 +4,7 @@ title: Mẫu chủ động
 description: "Các mẫu do người dùng định nghĩa theo phong cách F# — toàn phần, bán phần và tham số hóa."
 locale: "vi"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/vi/docs/language/active-patterns"
 ---
 
@@ -65,7 +65,7 @@ Trong nhánh khớp, `Even()` không mang đối số trong dấu ngoặc đơn 
 ## Văn phạm khai báo {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -125,6 +125,16 @@ match temperature {
 ```
 
 Nhóm ngoặc đơn **đầu tiên** là các tham số mẫu; nhóm **thứ hai** là đối tượng khớp. Các mẫu toàn phần có tham số luôn dùng hai cặp ngoặc đơn trong các nhánh khớp: `InRange(0, 100)()`.
+
+:::caution{title="Các tham số mẫu đã được phân tích cú pháp nhưng chưa được nối qua khâu kiểm tra kiểu"}
+
+Bộ phân tích cú pháp chấp nhận cú pháp tham số hóa hai nhóm (`pattern Name(p: T)(subject: U)`),
+nhưng hiện tại bỏ qua nhóm tham số đầu tiên khi dựng `PatternDecl`,
+và `verum_types` chỉ đăng ký các tham số của đối tượng khớp. Cho đến khi việc ràng buộc tham số
+được nối xuyên suốt khâu kiểm tra và hạ bậc, hãy dùng các mẫu chủ động toàn phần/bán phần không tham số
+hoặc các biểu thức canh gác `if` trong `match` cho các vị từ được tham số hóa theo giá trị.
+
+:::
 
 ## Mẫu bán phần {#partial-patterns}
 
@@ -270,7 +280,7 @@ Thân `unreachable()` sẽ được tối ưu hóa loại bỏ nếu bộ giải
 ## Văn phạm {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

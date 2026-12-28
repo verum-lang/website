@@ -4,7 +4,7 @@ title: Patrones activos
 description: Patrones definidos por el usuario al estilo de F# — totales, parciales y parametrizados.
 locale: "es"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/es/docs/language/active-patterns"
 ---
 
@@ -71,7 +71,7 @@ no extrae subvalores.
 ## Gramática de declaración {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -137,6 +137,16 @@ match temperature {
 El **primer** grupo entre paréntesis corresponde a los parámetros del patrón;
 el **segundo** es el sujeto de la coincidencia. Los patrones parametrizados totales
 siempre usan paréntesis dobles en las ramas de `match`: `InRange(0, 100)()`.
+
+:::caution{title="Los parámetros de patrón se analizan sintácticamente pero aún no están conectados a la verificación de tipos"}
+
+El analizador sintáctico acepta la sintaxis parametrizada de dos grupos (`pattern Name(p: T)(subject: U)`),
+pero actualmente descarta el primer grupo de parámetros al construir `PatternDecl`,
+y `verum_types` registra únicamente los parámetros del sujeto de la coincidencia. Hasta que la
+vinculación de parámetros se conecte en la verificación y la reducción (*lowering*), utiliza patrones
+activos totales/parciales sin parámetros o guardas `if` de `match` para predicados parametrizados por valor.
+
+:::
 
 ## Patrones parciales {#partial-patterns}
 
@@ -299,7 +309,7 @@ ramas son completas dentro de una función `@verify(formal)` — consulta
 ## Gramática {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

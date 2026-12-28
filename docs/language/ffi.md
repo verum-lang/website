@@ -141,8 +141,8 @@ The contract components:
 - **`memory_effects`** — what the call reads, writes, allocates,
   deallocates. Options:
   - `Pure` — no memory side effects (reads, writes, allocations, or deallocations).
-  - `Reads(path)` — reads from the given memory region.
-  - `Writes(path)` — writes to the given memory region.
+  - `Reads(path, ...)` — reads from the given memory region(s) (the live parser accepts comma-separated paths; `grammar/verum.ebnf` lists the single-path base form).
+  - `Writes(path, ...)` — writes to the given memory region(s).
   - `Allocates` — allocates new heap memory (caller takes ownership).
   - `Deallocates(path)` — releases the memory at `path`.
   - Combined with `+`: `Reads(input) + Writes(out) + Allocates`.
@@ -151,9 +151,7 @@ The contract components:
 - **`errors_via`** — how errors are reported:
   - `None` — infallible.
   - `Errno` — thread-local `errno`.
-  - `ReturnCode(pattern)` — sentinel return value. The pattern names
-    what counts as error: `ReturnCode(result < 0)` means "negative
-    return values are errors".
+  - `ReturnCode(pattern)` — sentinel return value. The live parser also accepts comparison expressions such as `ReturnCode(result < 0)` ("negative return values are errors") alongside pattern forms from `grammar/verum.ebnf`.
   - `ReturnValue(expr)` — the call returns a distinguished value; if
     it equals `expr`, the error was signalled. Optional `with Errno`
     suffix says errno carries the error code:
@@ -297,7 +295,7 @@ A callback can take raw pointers and supported scalar values. Its arguments and 
 
 ## Build-system integration
 
-`verum.toml`:
+`Verum.toml` (lowercase `verum.toml` is accepted as a legacy fallback):
 
 ```toml
 [linker]

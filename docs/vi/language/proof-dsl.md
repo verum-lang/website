@@ -4,7 +4,7 @@ title: "DSL chứng minh"
 description: "Định lý, bổ đề, chiến thuật và chứng minh tính toán trong Verum."
 locale: "vi"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/vi/docs/language/proof-dsl"
 ---
 
@@ -253,8 +253,8 @@ thay vì được gán kiểu `Unit` hay hạ bậc xuống `nil` (các lời g�
 `meta` cục bộ chưa được mở rộng cũng bị từ chối tương tự với `error<E0441>`).
 Bên trong thân `tactic`, bước kiểm tra kiểu không đi vào phần thân (như đã lưu ý
 ở trên), nên tại đó chỉ có cảnh báo `E0410` của bộ phân tích cú pháp được áp dụng.
-Thư viện chuẩn tham chiếu tới `@llm_oracle` trong `core/math/tactics.vr` phía sau
-cổng `@cfg(feature = "llm_oracle")` vốn tắt theo mặc định. Hãy đọc khối mã trên như
+Trong `core/math/tactics.vr`, `tactic oracle` mang `@verify(formal)` (không phải một
+cổng tính năng `@cfg`) như một chiến thuật mẫu. Hãy đọc khối mã trên như
 hình thức dự kiến của một chiến thuật oracle, chứ không phải mã có thể chạy được.
 :::
 
@@ -298,7 +298,9 @@ nó không tự thay thế bằng quy nạp thông thường. Tên phương phá
 Các thân phương pháp hoặc biểu thức lồng nhau được dùng làm từng bước chứng minh có cấu trúc riêng lẻ,
 các bổ trợ `using` và các khối cấu hình chiến thuật không được hỗ trợ cũng bị từ chối.
 Hãy dùng các tham số định lý có kiểu thông thường cho giả thiết có tên và phát biểu tường minh
-kết luận của hệ quả; các mệnh đề `given` và `from` không được hỗ trợ.
+kết luận của hệ quả; `verum_fast_parser` từ chối các mệnh đề `given` và `from` cũ
+(vốn chỉ còn tồn tại trong các quy tắc sinh cũ hơn của `grammar/verum.ebnf`)
+và chấp nhận `proof by cases on <expr> { case ... }`.
 
 Chú thích kiểu trên các ràng buộc `let` trong chứng minh có cấu trúc được giữ lại trong cây
 cú pháp. Việc giữ lại này tách biệt với kiểm chứng: backend chiến thuật cũ

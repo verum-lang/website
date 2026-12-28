@@ -4,7 +4,7 @@ title: "메타프로그래밍"
 description: "Verum 메타프로그래밍 시스템 — 어트리뷰트, 파생(derive), 매크로, 인용(quote), 리터럴 핸들러, 컴파일 타임 리플렉션을 하나로 통합하여 컴파일 타임과 런타임에 동일한 언어를 사용합니다."
 locale: "ko"
 canonicalId: "language/meta/overview"
-canonicalSha256: "431cd841884486af"
+canonicalSha256: "d162d14363ae37eb"
 slug: "/ko/docs/language/meta/overview"
 ---
 
@@ -247,35 +247,40 @@ public meta fn derive_url_like<T>() -> TokenStream
     }
 
     let tmp = Token.ident(Hygiene.gensym("parts"));
+    let mut encode_stmts = List<TokenStream>.new();
+    let mut decode_fields = List<TokenStream>.new();
+
+    for f in fields {
+        let fname = Token.ident(f.name.clone());
+        let key_lit = lift(f.name.clone());
+        encode_stmts.push(quote {
+            let encoded = percent_encode(&self.$fname.to_text());
+            $tmp.push(f"{$key_lit}={encoded}");
+        });
+        decode_fields.push(quote {
+            $fname: match map.get($key_lit) {
+                Maybe.Some(v) => percent_decode(v)?,
+                Maybe.None => return Result.Err(UrlError {
+                    kind: UrlErrorKind.InvalidPercentEscape,
+                    position: 0,
+                    message: f"missing query key {$key_lit}",
+                }),
+            },
+        });
+    }
 
     quote {
         implement UrlLike for $type_tok {
             fn to_url_query(&self) -> Text {
                 let mut $tmp = List<Text>.new();
-                $[for f in fields.iter() {
-                    let fname = Token.ident(f.name.clone());
-                    let key_lit = lift(f.name.clone());
-                    let encoded = percent_encode(&self.$fname.to_text());
-                    $tmp.push(f"{$key_lit}={encoded}");
-                }]
+                $[for stmt in encode_stmts { $stmt }]
                 $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
                 let map = parse_query_map(q)?;
                 Result.Ok(Self {
-                    $[for f in fields.iter() {
-                        let fname = Token.ident(f.name.clone());
-                        let key_lit = lift(f.name.clone());
-                        $fname: match map.get($key_lit) {
-                            Maybe.Some(v) => percent_decode(v)?,
-                            Maybe.None => return Result.Err(UrlError {
-                                kind: UrlErrorKind.InvalidQuery,
-                                position: 0,
-                                message: f"missing query key {$key_lit}",
-                            }),
-                        },
-                    }]
+                    $[for init in decode_fields { $init }]
                 })
             }
         }
@@ -283,11 +288,13 @@ public meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode`, `percent_decode`, `UrlError`, `UrlErrorKind`는
-`core.net.url`에 있습니다(`parse_query_map`은 `k=v&...` 쌍을 `Map<Text, Text>`로
-분할하는 애플리케이션 내부 헬퍼입니다). 인용 스플라이스가 문자열 리터럴 내부가
-아니라 토큰 트리 수준에서 확장되도록 `$key_lit`가 `f"..."` 문자열 바깥에서
-바인딩되어 있다는 점에 유의하십시오.
+`percent_encode`, `percent_decode`, `UrlError`, `UrlErrorKind`(`MissingScheme`,
+`InvalidScheme`, `InvalidAuthority`, `InvalidPort`, `InvalidPercentEscape`,
+`UrlTooLong`)는 `core.net.url`에 있습니다(`parse_query_map`은 `k=v&...` 쌍을
+`Map<Text, Text>`로 분할하는 애플리케이션 내부 헬퍼입니다). `$[for item in list { ... }]`는
+(`list.iter()`가 아닌) 순수 리스트 식별자만 받으며 원시 인용 토큰 트리를 확장한다는 점에
+유의하십시오 — `quote` 이전에 스테이지 1 식별자(`Token.ident`, `lift`)를 계산하고
+결과 토큰 스트림을 반복 구문 안으로 스플라이스하십시오.
 
 :::note{title="사용자 정의 파생(derive)의 현재 확장 상태"}
 

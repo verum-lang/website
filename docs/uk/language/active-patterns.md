@@ -4,7 +4,7 @@ title: Активні патерни
 description: "Користувацькі патерни у стилі F# — тотальні, часткові та параметризовані."
 locale: "uk"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/uk/docs/language/active-patterns"
 ---
 
@@ -71,7 +71,7 @@ fn describe(n: Int) -> Text {
 ## Граматика оголошення {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -137,6 +137,17 @@ match temperature {
 **Перша** група в дужках — це параметри патерна;
 **друга** — об'єкт зіставлення. Тотальні параметризовані патерни
 завжди використовують подвійні дужки в гілках зіставлення: `InRange(0, 100)()`.
+
+:::caution{title="Параметри патерна розбираються парсером, але ще не підключені до перевірки типів"}
+
+Парсер приймає двогруповий параметризований синтаксис (`pattern Name(p: T)(subject: U)`),
+але наразі відкидає першу групу параметрів під час побудови `PatternDecl`,
+а `verum_types` реєструє лише параметри об'єкта зіставлення. Доки зв'язування
+параметрів не буде проведене крізь перевірку та зниження, використовуйте непараметризовані
+тотальні або часткові активні патерни чи `if`-обмежувачі у `match` для предикатів,
+параметризованих значеннями.
+
+:::
 
 ## Часткові патерни {#partial-patterns}
 
@@ -299,7 +310,7 @@ match n {
 ## Граматика {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

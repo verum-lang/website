@@ -4,7 +4,7 @@ title: "네 가지 매크로 종류"
 description: "Verum의 파생, 속성, 함수형, 선언적 매크로 — 구문, 입력, 문법 프래그먼트 및 컴파일러 지원을 설명합니다."
 locale: "ko"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/ko/docs/language/meta/macro-kinds"
 ---
 
@@ -220,19 +220,19 @@ public meta log_value(label: expr, value: expr) {
 
 ### 지원되는 `meta_fragment` 지정자 {#supported-metafragment-specifiers}
 
-파서는 `meta` 매개변수에서 정확히 다음 아홉 개의 프래그먼트 지정자를 인식합니다:
+`grammar/verum.ebnf`는 `meta` 매개변수에 대해 아홉 개의 프래그먼트 지정자를 정의합니다(참고: `parse_meta_fragment`는 현재 `TokenKind::Ident`만 매칭하므로, 렉서가 키워드 토큰으로 방출하는 `type`과 `pattern`은 현재 파서에서 거부되고 나머지 일곱 개는 정상적으로 파싱됩니다):
 
-| 지정자 | 일치 대상 |
-|--------|-----------|
-| `expr` | 표현식 |
-| `stmt` | 문장 |
-| `type` | 타입 표현식 |
-| `pattern` | 매치 또는 바인딩 패턴 |
-| `ident` | 식별자 |
-| `path` | 점으로 구분된 모듈 또는 타입 경로 (예: `core.io.print`) |
-| `tt` | 균형 잡힌 임의의 토큰 트리 |
-| `item` | 최상위 항목 선언 |
-| `block` | `{ ... }` 블록 |
+| 지정자 | 일치 대상 | 파서 상태 |
+|--------|-----------|-----------|
+| `expr` | 표현식 | 허용됨 |
+| `stmt` | 문장 | 허용됨 |
+| `type` | 타입 표현식 | 문법 전용 (키워드로 렉싱됨) |
+| `pattern` | 매치 또는 바인딩 패턴 | 문법 전용 (키워드로 렉싱됨) |
+| `ident` | 식별자 | 허용됨 |
+| `path` | 점으로 구분된 모듈 또는 타입 경로 (예: `core.io.print`) | 허용됨 |
+| `tt` | 균형 잡힌 임의의 토큰 트리 | 허용됨 |
+| `item` | 최상위 항목 선언 | 허용됨 |
+| `block` | `{ ... }` 블록 | 허용됨 |
 
 Rust 프래그먼트 이름(`ty`, `pat`, `literal`, `meta`)은 유효한 Verum 프래그먼트 지정자가 **아닙니다**.
 

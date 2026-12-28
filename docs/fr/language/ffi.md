@@ -4,7 +4,7 @@ title: FFI
 description: "Documentation Verum : FFI."
 locale: "fr"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/fr/docs/language/ffi"
 ---
 
@@ -148,8 +148,8 @@ Les composants du contrat :
 - **`memory_effects`** — ce que l’appel lit, écrit, alloue ou désalloue.
   Options :
   - `Pure` — aucun effet de bord mémoire (aucune lecture, écriture, allocation ni désallocation).
-  - `Reads(path)` — lit dans la région mémoire donnée.
-  - `Writes(path)` — écrit dans la région mémoire donnée.
+  - `Reads(path, ...)` — lit dans la ou les régions mémoire données (l’analyseur syntaxique actif accepte des chemins séparés par des virgules ; `grammar/verum.ebnf` répertorie la forme de base à un seul chemin).
+  - `Writes(path, ...)` — écrit dans la ou les régions mémoire données.
   - `Allocates` — alloue de la nouvelle mémoire sur le tas (l’appelant en
     prend la propriété).
   - `Deallocates(path)` — libère la mémoire à l’adresse `path`.
@@ -159,9 +159,7 @@ Les composants du contrat :
 - **`errors_via`** — manière dont les erreurs sont signalées :
   - `None` — infaillible.
   - `Errno` — `errno` local au thread.
-  - `ReturnCode(pattern)` — valeur de retour sentinelle. Le motif indique ce
-    qui compte comme erreur : `ReturnCode(result < 0)` signifie « les valeurs
-    de retour négatives sont des erreurs ».
+  - `ReturnCode(pattern)` — valeur de retour sentinelle. L’analyseur syntaxique actif accepte également des expressions de comparaison telles que `ReturnCode(result < 0)` (« les valeurs de retour négatives sont des erreurs ») en plus des formes de motifs issues de `grammar/verum.ebnf`.
   - `ReturnValue(expr)` — l’appel renvoie une valeur distinguée ; si elle est
     égale à `expr`, l’erreur a été signalée. Le suffixe optionnel `with Errno`
     indique qu’`errno` porte le code d’erreur :
@@ -327,7 +325,7 @@ valeur nécessitent une interface différente.
 
 ## Intégration au système de compilation {#build-system-integration}
 
-`verum.toml` :
+`Verum.toml` (`verum.toml` en minuscules est accepté en repli hérité) :
 
 ```toml
 [linker]

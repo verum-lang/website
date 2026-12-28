@@ -470,10 +470,12 @@ rule is:
 > the extended context ctx ∪ `binder : base`; the refinement lives in
 > `Universe(u)` too.
 
-When the predicate is not syntactically trivial, the SMT discharge
-happens outside the TCB: `verum_smt` produces a `SmtCertificate`
-that the kernel's `replay_smt_cert` re-derives into a checkable
-`CoreTerm` witness. A solver bug cannot accept a false refinement.
+When the predicate is not syntactically trivial, SMT discharge runs outside
+the TCB. `SmtCertificate` is defined in `verum_kernel::cert` (with a companion
+certificate record in `verum_verification::cert_replay`); `verum_kernel`'s
+`replay_smt_cert` currently fails closed (`Err(KernelError::UnsupportedSmtCertificate)`)
+rather than silently trusting solver output or reconstructing a `CoreTerm`
+witness from an external SMT proof.
 
 See **[Architecture → trusted kernel](/docs/architecture/trusted-kernel)**
 for the `Refine` rule and the surrounding trust story.

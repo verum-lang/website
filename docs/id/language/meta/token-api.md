@@ -4,7 +4,7 @@ title: "API Aliran Token"
 description: "Tipe TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag, dan core.meta.reflection yang disertakan dalam pustaka standar Verum."
 locale: "id"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/id/docs/language/meta/token-api"
 ---
 
@@ -224,9 +224,11 @@ kompiler buram (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`,
 `visit_all_exprs`), dan pencetakan rapi (`pretty_print`, `pretty_print_expr`,
 `pretty_print_type`).
 
-Keenam tipe pegangan tersebut mengimplementasikan `ToTokens`
+Empat dari tipe pegangan tersebut (`MetaExpr`, `core.meta.contexts.Type`,
+`Item`, dan `Pattern`, bersama `TokenStream`) mengimplementasikan `ToTokens`
 (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), dengan
-mempertahankan urutan token asli dan rentangnya.
+mempertahankan urutan token asli dan rentangnya (`Statement` dan `MetaBlock`
+tidak mengimplementasikan `ToTokens`).
 
 ## Refleksi — `TypeInfo` dan `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

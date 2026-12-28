@@ -4,7 +4,7 @@ title: FFI
 description: "Dokumentasi Verum: FFI."
 locale: "id"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/id/docs/language/ffi"
 ---
 
@@ -145,8 +145,8 @@ Komponen kontrak:
 - **`memory_effects`** — apa yang dibaca, ditulis, dialokasikan, atau
   didealokasikan oleh pemanggilan. Opsi:
   - `Pure` — tanpa efek samping memori (pembacaan, penulisan, alokasi, atau dealokasi).
-  - `Reads(path)` — membaca dari wilayah memori yang diberikan.
-  - `Writes(path)` — menulis ke wilayah memori yang diberikan.
+  - `Reads(path, ...)` — membaca dari wilayah memori yang diberikan (pengurai aktif menerima jalur yang dipisahkan koma; `grammar/verum.ebnf` mencantumkan bentuk dasar satu jalur).
+  - `Writes(path, ...)` — menulis ke wilayah memori yang diberikan.
   - `Allocates` — mengalokasikan memori *heap* baru (pemanggil mengambil alih kepemilikan).
   - `Deallocates(path)` — membebaskan memori pada `path`.
   - Digabungkan dengan `+`: `Reads(input) + Writes(out) + Allocates`.
@@ -155,9 +155,7 @@ Komponen kontrak:
 - **`errors_via`** — bagaimana kesalahan dilaporkan:
   - `None` — tidak dapat gagal (*infallible*).
   - `Errno` — `errno` lokal-utas (*thread-local*).
-  - `ReturnCode(pattern)` — nilai kembalian sentinel. Pola menamai
-    apa yang dianggap sebagai kesalahan: `ReturnCode(result < 0)` berarti "nilai
-    kembalian negatif adalah kesalahan".
+  - `ReturnCode(pattern)` — nilai kembalian sentinel. Pengurai aktif juga menerima ekspresi perbandingan seperti `ReturnCode(result < 0)` ("nilai kembalian negatif adalah kesalahan") bersama bentuk pola dari `grammar/verum.ebnf`.
   - `ReturnValue(expr)` — pemanggilan mengembalikan nilai khusus; jika
     sama dengan `expr`, kesalahan telah disinyalkan. Akhiran opsional `with Errno`
     menyatakan `errno` membawa kode kesalahan:
@@ -301,7 +299,7 @@ Sebuah callback dapat menerima pointer mentah dan nilai skalar yang didukung. Ar
 
 ## Integrasi sistem build {#build-system-integration}
 
-`verum.toml`:
+`Verum.toml` (huruf kecil `verum.toml` diterima sebagai *fallback* lawas):
 
 ```toml
 [linker]

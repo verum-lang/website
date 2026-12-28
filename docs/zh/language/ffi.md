@@ -4,7 +4,7 @@ title: FFI（外部函数接口）
 description: "Verum 文档：外部函数接口（FFI）。"
 locale: "zh"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/zh/docs/language/ffi"
 ---
 
@@ -125,8 +125,8 @@ ffi MyLib {
 - **`ensures`**——库承诺的后置条件。
 - **`memory_effects`**——调用所进行的读取、写入、分配和释放操作。可选项包括：
   - `Pure`——无内存副作用（不进行读取、写入、分配或释放）。
-  - `Reads(path)`——从指定内存区域读取。
-  - `Writes(path)`——向指定内存区域写入。
+  - `Reads(path, ...)`——从指定的一个或多个内存区域读取（实际运行的解析器接受以逗号分隔的多个路径；`grammar/verum.ebnf` 仅列出了单路径的基础形式）。
+  - `Writes(path, ...)`——向指定的一个或多个内存区域写入。
   - `Allocates`——分配新的堆内存（由调用方取得所有权）。
   - `Deallocates(path)`——释放位于 `path` 的内存。
   - 使用 `+` 组合：`Reads(input) + Writes(out) + Allocates`。
@@ -134,7 +134,7 @@ ffi MyLib {
 - **`errors_via`**——错误报告方式：
   - `None`——不会失败。
   - `Errno`——线程局部的 `errno`。
-  - `ReturnCode(pattern)`——哨兵返回值。该模式指明何种返回值视为错误：`ReturnCode(result < 0)` 表示“负返回值代表错误”。
+  - `ReturnCode(pattern)`——哨兵返回值。除 `grammar/verum.ebnf` 中的模式形式外，实际运行的解析器还接受诸如 `ReturnCode(result < 0)`（“负返回值代表错误”）之类的比较表达式。
   - `ReturnValue(expr)`——调用返回一个特定区分值；若返回值等于 `expr`，则表示发生了错误。可选的 `with Errno` 后缀表示由 `errno` 携带错误码：`ReturnValue(0) with Errno`（或对指针返回值检查 `result.is_null()`）。
   - `Exception`——FFI 错误协议文法中的外部栈展开 / 异常边界（`extern "C++"` 本身不受支持；请将 C++ 库封装在 `extern "C"` 垫片中）。
 - **`@ownership(...)`**——为边界声明单一的所有权模式：
@@ -228,7 +228,7 @@ fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
 
 ## 构建系统集成 {#build-system-integration}
 
-`verum.toml`：
+`Verum.toml`（小写的 `verum.toml` 作为遗留兼容回退项仍被接受）：
 
 ```toml
 [linker]

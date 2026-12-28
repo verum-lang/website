@@ -4,7 +4,7 @@ title: "Quote, Ekleme ve Hijyen"
 description: "quote { ... } şablon dili, ekleme (splice) biçimleri, QuoteBuilder ve kapsam kümeleri (sets-of-scopes) hijyeni."
 locale: "tr"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "a5c95be5ceddd6ff"
+canonicalSha256: "a0e6f3358e8394db"
 slug: "/tr/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -102,11 +102,12 @@ meta fn answer() -> TokenStream {
 }
 ```
 
-Derleyici tarafından sağlanan AST tanıtıcıları (`MetaExpr`,
-`core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`),
-`ToTokens` protokolünü uygular. `to_tokens()` çağrısı token sırasını ve kaynak
-aralıklarını (spans) korur (not: yalın `Type` bir evreni adlandırdığı için tür
-sözdizimi tanıtıcısını `core.meta.contexts.Type` olarak yazın):
+Derleyici tarafından sağlanan dört AST tanıtıcısı (`MetaExpr`,
+`core.meta.contexts.Type`, `Item` ve `Pattern`, `TokenStream` ile birlikte),
+`ToTokens` protokolünü uygular (`Statement` ve `MetaBlock`, `ToTokens`
+uygulamaz). `to_tokens()` çağrısı token sırasını ve kaynak aralıklarını (spans)
+korur (not: yalın `Type` bir evreni adlandırdığı için tür sözdizimi tanıtıcısını
+`core.meta.contexts.Type` olarak yazın):
 
 ```verum
 mount core.meta.contexts.{AstAccess, MetaExpr, ToTokens};
@@ -133,8 +134,10 @@ Bileşik ifadeleri, alan erişimlerini veya metot çağrılarını eklerken her 
 
 ### `$[for pattern in iter { ... }]` — yineleme {#for-pattern-in-iter-repetition}
 
-Alıntılanmış bir şablonu herhangi bir derleme zamanı yinelenebilir yapısı
-üzerinde yineler:
+Alıntılanmış bir şablonu, yalın bir tanımlayıcıya bağlanmış bir derleme zamanı
+listesi üzerinde yineler (`iter`, `fields.iter()` gibi bir metot çağrısı değil
+bir tanımlayıcı olmalıdır ve `{ ... }` gövdesi 1. aşama deyimleri olarak değil
+ham alıntılanmış token ağaçları olarak genişler):
 
 ```verum
 mount core.meta.token.{Token, TokenStream};
@@ -143,16 +146,22 @@ mount core.meta.contexts.TypeInfo;
 meta fn derive_getters<T>() -> TokenStream using [TypeInfo] {
     let fields = TypeInfo.fields_of<T>();
     let type_tok = Token.ident(TypeInfo.name_of<T>());
+    let mut methods = List<TokenStream>.new();
+
+    for f in fields {
+        let getter = Token.ident(f"get_{f.name}");
+        let field_tok = Token.ident(f.name.clone());
+        let ty_tok = Token.ident(f.type_name.clone());
+        methods.push(quote {
+            public fn $getter(&self) -> $ty_tok {
+                self.$field_tok.clone()
+            }
+        });
+    }
+
     quote {
         implement $type_tok {
-            $[for f in fields.iter() {
-                let getter = Token.ident(f"get_{f.name}");
-                let field_tok = Token.ident(f.name.clone());
-                let ty_tok = Token.ident(f.type_name.clone());
-                public fn $getter(&self) -> $ty_tok {
-                    self.$field_tok.clone()
-                }
-            }]
+            $[for m in methods { $m }]
         }
     }
 }
@@ -369,24 +378,28 @@ public meta fn derive_accessors<T>() -> TokenStream
 {
     let type_tok = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
+    let mut accessors = List<TokenStream>.new();
+
+    for f in fields {
+        let getter = Token.ident(f"get_{f.name}");
+        let setter = Token.ident(f"set_{f.name}");
+        let field_tok = Token.ident(f.name.clone());
+        let ty_tok = Token.ident(f.type_name.clone());
+        let param = Token.ident(Hygiene.gensym("value"));
+        accessors.push(quote {
+            public fn $getter(&self) -> &$ty_tok {
+                &self.$field_tok
+            }
+
+            public fn $setter(&mut self, $param: $ty_tok) {
+                self.$field_tok = $param;
+            }
+        });
+    }
 
     quote {
         implement $type_tok {
-            $[for f in fields.iter() {
-                let getter = Token.ident(f"get_{f.name}");
-                let setter = Token.ident(f"set_{f.name}");
-                let field_tok = Token.ident(f.name.clone());
-                let ty_tok = Token.ident(f.type_name.clone());
-                let param = Token.ident(Hygiene.gensym("value"));
-
-                public fn $getter(&self) -> &$ty_tok {
-                    &self.$field_tok
-                }
-
-                public fn $setter(&mut self, $param: $ty_tok) {
-                    self.$field_tok = $param;
-                }
-            }]
+            $[for item in accessors { $item }]
         }
     }
 }

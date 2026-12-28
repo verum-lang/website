@@ -4,7 +4,7 @@ title: Types de capacités
 description: Atténuation de capacités sûre par les types avec T with [Read, Write, ...].
 locale: "fr"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/fr/docs/language/capability-types"
 ---
 
@@ -96,8 +96,10 @@ Un type de capacité doté d’un **sur-ensemble** de capacités est un sous-typ
 type qui en possède moins :
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+Les listes de capacités doivent contenir au moins une capacité — un `T with []` vide est rejeté par l’analyseur syntaxique avec `error<E076>` (utilisez simplement `T` lorsqu’aucun qualificateur de capacité n’est nécessaire).
 
 C’est le fondement de l’**atténuation automatique** sur les sites d’appel. Vous n’écrivez
 jamais de conversion — le compilateur vérifie que les capacités exigées par l’appelé
@@ -194,21 +196,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## Interaction avec le système de contextes {#interaction-with-the-context-system}
 
-Les contextes et les capacités se composent orthogonalement :
+Les contextes (`using [...]`) et les types atténués par capacités (`T with [...]`) se composent orthogonalement : demandez le contexte dans `using [...]` (en le transformant éventuellement via une méthode de contexte telle que `Database.readonly()`), et passez des valeurs qualifiées par capacités via des paramètres typés :
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database injecté via `using` (DI)
-    // Les capacités le restreignent (niveau types)
-    // Analytics est conditionnel à un drapeau de fonctionnalité
+    // Logger et Analytics conditionnel injectés via `using` (DI)
+    // `db` est restreint au niveau des types via `with [Read]`
 }
 ```
 
-La clause `using [...]` l’emporte **toujours** pour l’injection — le compilateur
-trouve l’implémentation la plus générale satisfaisant la demande de capacité
-et atténue automatiquement.
+Notez que `with [...]` est un qualificateur d’expression de type et ne s’analyse pas directement à l’intérieur d’une clause `using [...]` ; restreignez les contextes injectés soit via une méthode de contexte transformée (p. ex. `using [Database.readonly()]`), soit en passant un paramètre de type qualifié par capacités.
 
 ## Protocoles de la stdlib respectant les capacités {#stdlib-protocols-that-respect-capabilities}
 

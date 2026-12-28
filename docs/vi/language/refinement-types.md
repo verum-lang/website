@@ -4,7 +4,7 @@ title: "Kiểu tinh chỉnh"
 description: "Tài liệu Verum: Kiểu tinh chỉnh."
 locale: "vi"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/vi/docs/language/refinement-types"
 ---
 
@@ -354,7 +354,12 @@ Các kiểu tinh chỉnh đi tới nhân chứng minh dưới dạng hàm tạo 
 
 > `base` thuộc về một `Universe(u)` nào đó; `predicate` có kiểu đúng dưới ngữ cảnh mở rộng ctx ∪ `binder : base`; kiểu tinh chỉnh cũng sống trong `Universe(u)`.
 
-Khi vị từ không tầm thường về mặt cú pháp, việc giải quyết SMT diễn ra bên ngoài cơ sở tin cậy (TCB): `verum_smt` tạo ra một `SmtCertificate` để `replay_smt_cert` của nhân dẫn xuất lại thành một chứng nhân `CoreTerm` kiểm tra được. Một lỗi trong bộ giải không thể chấp nhận một tinh chỉnh sai.
+Khi vị từ không tầm thường về mặt cú pháp, việc giải quyết SMT diễn ra bên ngoài
+cơ sở tin cậy (TCB). `SmtCertificate` được định nghĩa trong `verum_kernel::cert` (cùng một
+bản ghi chứng chỉ đồng hành trong `verum_verification::cert_replay`); hàm `replay_smt_cert`
+của `verum_kernel` hiện thất bại theo hướng đóng (`Err(KernelError::UnsupportedSmtCertificate)`)
+thay vì âm thầm tin cậy đầu ra của bộ giải hoặc tái cấu trúc một chứng nhân `CoreTerm`
+từ một chứng minh SMT bên ngoài.
 
 Xem **[Kiến trúc → nhân tin cậy](/vi/docs/architecture/trusted-kernel)**
 để biết quy tắc `Refine` và bức tranh tin cậy xung quanh.

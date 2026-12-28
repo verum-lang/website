@@ -4,7 +4,7 @@ title: Handler Literal
 description: "Literal berpenanda (sql#\"...\", rx#\"...\", json#\"...\", sh#\"...\"), pengurai LiteralRegistry, interpolasi berpenanda (${expr}), @tagged_literal, dan @interpolation_handler."
 locale: "id"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/id/docs/language/meta/literal-handlers"
 ---
 
@@ -133,10 +133,11 @@ mendaftarkan terlebih dahulu pengurai literal berpenanda bawaan ini untuk
 | `xml#` | `Xml` | Pengurai dokumen XML |
 | `yaml#`, `yml#` | `Yaml` | Pengurai dokumen YAML |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Pengurai SQL dengan penanda dialek, slot parameter `${expr}`, dan sidik jari pernyataan 64-bit |
-| `sh#` | `ShellCmd` | Templat perintah shell; di codegen VBC (`verum_vbc`) diturunkan langsung ke `core.shell.command.ShellCommand.new(...)` dengan `${expr}` di-escape otomatis melalui `core.shell.escape.Escaper.posix` (`$unsafe{...}` melewati escaping) |
 
-Selain itu, `contract#"..."` dikenali dalam tata bahasa untuk anotasi kontrak
-verifikasi formal.
+Dua penanda tambahan ditangani di luar `LiteralRegistry::register_builtin_handlers()`:
+
+- **`sh#`**: tidak didaftarkan terlebih dahulu dalam tabel handler `LiteralRegistry` (meskipun memiliki cabang `ParsedLiteral::ShellCmd`); di codegen VBC (`verum_vbc`), penanda ini diturunkan langsung ke `core.shell.command.ShellCommand.new(...)` dengan `${expr}` di-escape otomatis melalui `core.shell.escape.Escaper.posix` (`$unsafe{...}` melewati escaping).
+- **`contract#"..."`**: dikenali dalam tata bahasa untuk anotasi kontrak verifikasi formal.
 
 ### Mendaftarkan handler `@tagged_literal` kustom {#registering-a-custom-taggedliteral-handler}
 

@@ -4,7 +4,7 @@ title: 정제 타입
 description: "Verum 문서: 정제 타입."
 locale: "ko"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/ko/docs/language/refinement-types"
 ---
 
@@ -340,7 +340,7 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 
 > `base`는 어떤 `Universe(u)`에 속하고, `predicate`는 확장된 컨텍스트 `ctx ∪ binder : base` 아래에서 타입이 올바르며, 정제 타입 역시 `Universe(u)`에 속합니다.
 
-술어가 문법적으로 자명하지 않은 경우 SMT 해소는 TCB(신뢰 컴퓨팅 기반) 외부에서 수행됩니다: `verum_smt`가 `SmtCertificate`를 생성하면 커널의 `replay_smt_cert`가 이를 검사 가능한 `CoreTerm` 증거(witness)로 다시 유도합니다. 솔버 버그가 거짓 정제를 통과시킬 수는 없습니다.
+술어가 문법적으로 자명하지 않은 경우 SMT 해소는 TCB(신뢰 컴퓨팅 기반) 외부에서 수행됩니다. `SmtCertificate`는 `verum_kernel::cert`에 정의되어 있으며(`verum_verification::cert_replay`에 대응 인증서 레코드가 있음), `verum_kernel`의 `replay_smt_cert`는 솔버 출력을 암묵적으로 신뢰하거나 외부 SMT 증명으로부터 `CoreTerm` 증거(witness)를 재구성하는 대신 현재 닫힌 실패(`Err(KernelError::UnsupportedSmtCertificate)`)로 처리합니다.
 
 `Refine` 규칙과 이를 둘러싼 신뢰 구조에 대해서는 **[아키텍처 → 신뢰 커널](/ko/docs/architecture/trusted-kernel)**을 참고하십시오.
 

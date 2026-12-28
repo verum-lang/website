@@ -4,7 +4,7 @@ title: Verfeinerungstypen
 description: "Verum-Dokumentation: Verfeinerungstypen."
 locale: "de"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/de/docs/language/refinement-types"
 ---
 
@@ -474,10 +474,13 @@ predicate }` als Konstruktor in `verum_kernel::CoreTerm`. Die Regel des Kernels 
 > Kontext ctx ∪ `binder : base` wohltypisiert; die Verfeinerung lebt ebenfalls in
 > `Universe(u)`.
 
-Wenn das Prädikat syntaktisch nicht trivial ist, findet die SMT-Entladung
-außerhalb der TCB statt: `verum_smt` erzeugt ein `SmtCertificate`,
-das `replay_smt_cert` des Kernels wieder zu einem prüfbaren
-`CoreTerm`-Zeugen ableitet. Ein Solver-Fehler kann keine falsche Verfeinerung akzeptieren.
+Wenn das Prädikat syntaktisch nicht trivial ist, läuft die SMT-Entladung
+außerhalb der TCB. `SmtCertificate` ist in `verum_kernel::cert` definiert
+(mit einem zugehörigen Zertifikatsdatensatz in
+`verum_verification::cert_replay`); `replay_smt_cert` in `verum_kernel`
+schlägt derzeit geschlossen fehl (`Err(KernelError::UnsupportedSmtCertificate)`),
+statt der Solver-Ausgabe stillschweigend zu vertrauen oder einen
+`CoreTerm`-Zeugen aus einem externen SMT-Beweis zu rekonstruieren.
 
 Siehe **[Architektur → Vertrauenswürdiger Kernel](/de/docs/architecture/trusted-kernel)**
 für die `Refine`-Regel und die zugehörige Vertrauensarchitektur.

@@ -4,7 +4,7 @@ title: 權能型別
 description: "透過 T with [Read, Write, ...] 實現型別安全的權能衰減。"
 locale: "zh-tw"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/zh-tw/docs/language/capability-types"
 ---
 
@@ -88,8 +88,10 @@ Logging | Metrics | Config | Cache | Auth
 擁有較大權能**超集（superset）**的權能型別，是擁有較少權能型別的子型別：
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+權能清單必須包含至少一項權能 — 空的 `T with []` 會被剖析器以 `error<E076>` 拒絕（不需要權能限定詞時請直接使用純粹的 `T`）。
 
 這是在呼叫點進行**自動衰減（automatic attenuation）**的基礎。你不需要撰寫任何轉換 — 編譯器會檢查被呼叫端所要求的權能，是否為呼叫端所提供權能的子集。
 
@@ -168,19 +170,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## 與上下文系統的互動 {#interaction-with-the-context-system}
 
-上下文與權能可以正交地組合：
+上下文（`using [...]`）與經權能衰減的型別（`T with [...]`）可以正交地組合：在 `using [...]` 中請求上下文（可選擇透過例如 `Database.readonly()` 等上下文方法進行轉換），並跨具型別參數傳遞具備權能限定的值：
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database 透過 `using` 注入（DI）
-    // 權能將其限縮（型別層級）
-    // Analytics 則視功能旗標而定
+    // Logger 與條件式的 Analytics 透過 `using` 注入（DI）
+    // `db` 透過 `with [Read]` 在型別層級加以限縮
 }
 ```
 
-`using [...]` 子句**一律**主導注入行為 — 編譯器會找出符合權能需求的最通用實作並自動進行衰減。
+請注意，`with [...]` 屬於型別運算式限定詞，無法直接在 `using [...]` 子句內部剖析；若要限縮注入的上下文，請透過轉換後的上下文方法（例如 `using [Database.readonly()]`），或改為傳遞具備權能限定的型別參數。
 
 ## 遵循權能的標準程式庫協定 {#stdlib-protocols-that-respect-capabilities}
 

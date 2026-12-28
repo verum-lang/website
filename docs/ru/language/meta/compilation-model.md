@@ -4,7 +4,7 @@ title: Модель компиляции
 description: "Как компилятор Verum планирует метапрограммирование: многопроходная архитектура, песочница метапрограммирования, гарантии детерминизма и ограничения ресурсов."
 locale: "ru"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/ru/docs/language/meta/compilation-model"
 ---
 
@@ -69,9 +69,7 @@ Verum избегает этого конфликта с помощью **мно�
 `verum_compiler::api::compile_with_config`) раскрывает конструкции времени
 компиляции:
 
-1. Встроенные реализации `@derive` в исходном коде (`Clone`, `PartialEq`, `Eq`,
-   `Hash`, `TypedRow`, `MysqlTypedRow`, а также проектные `Ord` и `Default`)
-   генерируют обычные блоки `implement`.
+1. Встроенные реализации `@derive` генерируют обычные блоки `implement` (`verum_compiler::api::compile_with_config` запускает `expand_source_derives` для `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow` и `MysqlTypedRow` до Прохода 1; `MacroExpansionPhase` использует `DeriveRegistry::new()`, охватывающий `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender` и `Command` наряду с этими шестью, тогда как `Ord` внедряется на проектном пути разбора в `pipeline/derive_inject.rs`).
 2. Тегированные литералы (`LiteralKind::Tagged`) разбираются и валидируются
    через `LiteralRegistry`.
 3. `MetaLinter` анализирует метафункции на наличие небезопасных паттернов

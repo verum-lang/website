@@ -4,7 +4,7 @@ title: Motifs actifs
 description: Motifs définis par l’utilisateur de style F# — totaux, partiels et paramétrés.
 locale: "fr"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/fr/docs/language/active-patterns"
 ---
 
@@ -71,7 +71,7 @@ n’extrait pas de sous-valeurs.
 ## Grammaire de déclaration {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -137,6 +137,16 @@ match temperature {
 Le **premier** groupe entre parenthèses correspond aux paramètres du motif ;
 le **second** correspond au sujet du filtrage. Les motifs paramétrés totaux
 utilisent toujours une double paire de parenthèses dans les branches `match` : `InRange(0, 100)()`.
+
+:::caution{title="Les paramètres de motif sont analysés mais pas encore raccordés au contrôle de types"}
+
+L’analyseur syntaxique accepte la syntaxe paramétrée à deux groupes (`pattern Name(p: T)(subject: U)`),
+mais ignore actuellement le premier groupe de paramètres lors de la construction de `PatternDecl`,
+et `verum_types` n’enregistre que les paramètres du sujet du filtrage. Tant que la liaison des
+paramètres n’est pas raccordée à la vérification et à l’abaissement, utilisez des motifs actifs
+totaux ou partiels sans paramètres ou des gardes `if` dans `match` pour les prédicats paramétrés par des valeurs.
+
+:::
 
 ## Motifs partiels {#partial-patterns}
 
@@ -294,7 +304,7 @@ branches sont complètes dans une fonction `@verify(formal)` — voir
 ## Grammaire {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

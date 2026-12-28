@@ -4,7 +4,7 @@ title: Değişmez İşleyicileri
 description: "Etiketli değişmezler (sql#\"...\", rx#\"...\", json#\"...\", sh#\"...\"), LiteralRegistry ayrıştırıcıları, etiketli ara yerleştirme (${expr}), @tagged_literal ve @interpolation_handler."
 locale: "tr"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/tr/docs/language/meta/literal-handlers"
 ---
 
@@ -135,10 +135,11 @@ yerleşik etiketli değişmez ayrıştırıcılarını `MacroExpansionPhase`
 | `xml#` | `Xml` | XML belgesi ayrıştırıcısı |
 | `yaml#`, `yml#` | `Yaml` | YAML belgesi ayrıştırıcısı |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Lehçe etiketi, `${expr}` parametre yuvaları ve 64 bit deyim parmak izi ile SQL ayrıştırıcısı |
-| `sh#` | `ShellCmd` | Kabuk komutu şablonu; VBC kod üretiminde (`verum_vbc`) doğrudan `core.shell.command.ShellCommand.new(...)` çağrısına indirgenir ve `${expr}` ifadeleri `core.shell.escape.Escaper.posix` üzerinden otomatik kaçışlanır (`$unsafe{...}` kaçışı atlar) |
 
-Ayrıca `contract#"..."`, biçimsel doğrulama sözleşme açıklamaları için
-dilbilgisinde tanınır.
+`LiteralRegistry::register_builtin_handlers()` dışında iki ek etiket ele alınır:
+
+- **`sh#`**: `LiteralRegistry` işleyici tablosunda önceden kayıtlı değildir (bir `ParsedLiteral::ShellCmd` kolu bulunmasına rağmen); VBC kod üretiminde (`verum_vbc`) doğrudan `core.shell.command.ShellCommand.new(...)` çağrısına indirgenir ve `${expr}` ifadeleri `core.shell.escape.Escaper.posix` üzerinden otomatik kaçışlanır (`$unsafe{...}` kaçışı atlar).
+- **`contract#"..."`**: biçimsel doğrulama sözleşme açıklamaları için dilbilgisinde tanınır.
 
 ### Özel bir `@tagged_literal` işleyicisi kaydetme {#registering-a-custom-taggedliteral-handler}
 

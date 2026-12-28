@@ -4,7 +4,7 @@ title: Gestori di letterali
 description: 'Letterali con tag (sql#"...", rx#"...", json#"...", sh#"..."), parser di LiteralRegistry, interpolazione con tag (${expr}), @tagged_literal e @interpolation_handler.'
 locale: "it"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/it/docs/language/meta/literal-handlers"
 ---
 
@@ -132,10 +132,11 @@ pre-registra questi parser integrati di letterali con tag per
 | `xml#` | `Xml` | Parser per documenti XML |
 | `yaml#`, `yml#` | `Yaml` | Parser per documenti YAML |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | Parser SQL con tag di dialetto, slot di parametro `${expr}` e impronta di istruzione a 64 bit |
-| `sh#` | `ShellCmd` | Modello di comando shell; nel codegen VBC (`verum_vbc`) abbassato direttamente a `core.shell.command.ShellCommand.new(...)` con `${expr}` sottoposto automaticamente a escape tramite `core.shell.escape.Escaper.posix` (`$unsafe{...}` aggira l'escape) |
 
-Inoltre, `contract#"..."` è riconosciuto nella grammatica per le annotazioni di
-contratto della verifica formale.
+Due tag aggiuntivi sono gestiti al di fuori di `LiteralRegistry::register_builtin_handlers()`:
+
+- **`sh#`**: non è pre-registrato nella tabella dei gestori di `LiteralRegistry` (pur avendo un ramo `ParsedLiteral::ShellCmd`); nel codegen VBC (`verum_vbc`) viene abbassato direttamente a `core.shell.command.ShellCommand.new(...)` con `${expr}` sottoposto automaticamente a escape tramite `core.shell.escape.Escaper.posix` (`$unsafe{...}` aggira l'escape).
+- **`contract#"..."`**: riconosciuto nella grammatica per le annotazioni di contratto della verifica formale.
 
 ### Registrazione di un gestore `@tagged_literal` personalizzato {#registering-a-custom-taggedliteral-handler}
 

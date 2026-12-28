@@ -4,7 +4,7 @@ title: Beweis-DSL
 description: Theoreme, Lemmata, Taktiken und Kalkulationsbeweise in Verum.
 locale: "de"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/de/docs/language/proof-dsl"
 ---
 
@@ -257,11 +257,10 @@ abgewiesen, statt als `Unit` typisiert oder zu `nil` abgesenkt zu werden
 (Aufrufe einer nicht expandierten lokalen `meta`-Deklaration werden ähnlich
 mit `error<E0441>` abgewiesen). Innerhalb eines `tactic`-Rumpfs dringt die
 Typprüfung nicht in den Rumpf vor (wie oben erwähnt), sodass dort nur die
-`E0410`-Warnung des Parsers greift. Die Standardbibliothek referenziert
-`@llm_oracle` in `core/math/tactics.vr` hinter einem
-`@cfg(feature = "llm_oracle")`-Gate, das standardmäßig deaktiviert ist.
-Lesen Sie den obigen Block als die beabsichtigte Form einer Orakel-Taktik
-und nicht als ausführbaren Code.
+`E0410`-Warnung des Parsers greift. In `core/math/tactics.vr` trägt
+`tactic oracle` `@verify(formal)` (kein `@cfg`-Feature-Gate) als
+Vorlagen-Taktik. Lesen Sie den obigen Block als die beabsichtigte Form
+einer Orakel-Taktik und nicht als ausführbaren Code.
 :::
 
 Siehe **[reference/tactics — Benutzerdefinierte Taktiken](/de/docs/reference/tactics#user-defined-tactics)**
@@ -306,8 +305,10 @@ werden abgewiesen. Verschachtelte Methoden- oder Termrümpfe als einzelne
 strukturierte Beweisschritte, `using`-Modifikatoren und nicht unterstützte
 Taktik-Konfigurationsblöcke werden ebenfalls abgewiesen. Verwenden Sie
 gewöhnliche typisierte Theoremparameter für benannte Hypothesen und formulieren
-Sie die Konklusion eines Korollars explizit; `given`- und `from`-Klauseln werden
-nicht unterstützt.
+Sie die Konklusion eines Korollars explizit; `verum_fast_parser` weist ältere
+`given`- und `from`-Klauseln ab (die nur noch in älteren Produktionen von
+`grammar/verum.ebnf` vorkommen) und akzeptiert
+`proof by cases on <expr> { case ... }`.
 
 Typannotationen an `let`-Bindungen in strukturierten Beweisen bleiben im
 Syntaxbaum erhalten. Diese Beibehaltung ist von der Verifikation getrennt: Das

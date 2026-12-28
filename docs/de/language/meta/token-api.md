@@ -4,7 +4,7 @@ title: Token-Stream-API
 description: "Die Typen TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag und core.meta.reflection der Verum-Standardbibliothek."
 locale: "de"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/de/docs/language/meta/token-api"
 ---
 
@@ -221,8 +221,11 @@ unterstützt Fehlerwiederherstellungs-Parsing (`parse_*_recovery`), AST-Traversi
 (`visit_expr`, `visit_type`, `visit_item`, `visit_all_exprs`) und Pretty-Printing
 (`pretty_print`, `pretty_print_expr`, `pretty_print_type`).
 
-Alle sechs Handle-Typen implementieren `ToTokens` (`meta fn to_tokens(&self) -> TokenStream using AstAccess`)
-und bewahren dabei die ursprüngliche Token-Reihenfolge und Spans.
+Vier dieser Handle-Typen (`MetaExpr`, `core.meta.contexts.Type`, `Item` und
+`Pattern`, zusammen mit `TokenStream`) implementieren `ToTokens`
+(`meta fn to_tokens(&self) -> TokenStream using AstAccess`) und bewahren dabei
+die ursprüngliche Token-Reihenfolge und Spans (`Statement` und `MetaBlock`
+implementieren `ToTokens` nicht).
 
 ## Reflection — `TypeInfo` und `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

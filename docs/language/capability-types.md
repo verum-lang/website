@@ -92,8 +92,10 @@ A capability type with a **superset** of capabilities is a subtype of
 one with fewer:
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+Capability lists must contain at least one capability — an empty `T with []` is rejected by the parser with `error<E076>` (use plain `T` when no capability qualifier is needed).
 
 This is the basis of **automatic attenuation** at call sites. You never
 write a conversion — the compiler checks that whatever capabilities the
@@ -190,21 +192,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## Interaction with the context system
 
-Contexts and capabilities compose orthogonally:
+Contexts (`using [...]`) and capability-attenuated types (`T with [...]`) compose orthogonally: request the context in `using [...]` (optionally transforming it through a context method such as `Database.readonly()`), and pass capability-qualified values across typed parameters:
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database injected via `using` (DI)
-    // Capabilities narrow it (type-level)
-    // Analytics is conditional on a feature flag
+    // Logger and conditional Analytics injected via `using` (DI)
+    // `db` is narrowed at the type level via `with [Read]`
 }
 ```
 
-The `using [...]` clause **always** wins for injection — the compiler
-finds the most general implementation matching the capability demand
-and automatically attenuates.
+Note that `with [...]` is a type-expression qualifier and does not parse directly inside a `using [...]` clause; narrow injected contexts either through a transformed context method (e.g. `using [Database.readonly()]`) or by passing a capability-qualified type parameter.
 
 ## Stdlib protocols that respect capabilities
 

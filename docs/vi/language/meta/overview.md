@@ -4,7 +4,7 @@ title: Siêu lập trình
 description: "Hệ thống siêu lập trình Verum — một ngôn ngữ duy nhất dùng cả lúc biên dịch và lúc chạy, hợp nhất thuộc tính (attribute), derive, macro, quote, trình xử lý literal và phản chiếu lúc biên dịch."
 locale: "vi"
 canonicalId: "language/meta/overview"
-canonicalSha256: "431cd841884486af"
+canonicalSha256: "d162d14363ae37eb"
 slug: "/vi/docs/language/meta/overview"
 ---
 
@@ -238,35 +238,40 @@ public meta fn derive_url_like<T>() -> TokenStream
     }
 
     let tmp = Token.ident(Hygiene.gensym("parts"));
+    let mut encode_stmts = List<TokenStream>.new();
+    let mut decode_fields = List<TokenStream>.new();
+
+    for f in fields {
+        let fname = Token.ident(f.name.clone());
+        let key_lit = lift(f.name.clone());
+        encode_stmts.push(quote {
+            let encoded = percent_encode(&self.$fname.to_text());
+            $tmp.push(f"{$key_lit}={encoded}");
+        });
+        decode_fields.push(quote {
+            $fname: match map.get($key_lit) {
+                Maybe.Some(v) => percent_decode(v)?,
+                Maybe.None => return Result.Err(UrlError {
+                    kind: UrlErrorKind.InvalidPercentEscape,
+                    position: 0,
+                    message: f"missing query key {$key_lit}",
+                }),
+            },
+        });
+    }
 
     quote {
         implement UrlLike for $type_tok {
             fn to_url_query(&self) -> Text {
                 let mut $tmp = List<Text>.new();
-                $[for f in fields.iter() {
-                    let fname = Token.ident(f.name.clone());
-                    let key_lit = lift(f.name.clone());
-                    let encoded = percent_encode(&self.$fname.to_text());
-                    $tmp.push(f"{$key_lit}={encoded}");
-                }]
+                $[for stmt in encode_stmts { $stmt }]
                 $tmp.join("&")
             }
 
             fn from_url_query(q: &Text) -> Result<Self, UrlError> {
                 let map = parse_query_map(q)?;
                 Result.Ok(Self {
-                    $[for f in fields.iter() {
-                        let fname = Token.ident(f.name.clone());
-                        let key_lit = lift(f.name.clone());
-                        $fname: match map.get($key_lit) {
-                            Maybe.Some(v) => percent_decode(v)?,
-                            Maybe.None => return Result.Err(UrlError {
-                                kind: UrlErrorKind.InvalidQuery,
-                                position: 0,
-                                message: f"missing query key {$key_lit}",
-                            }),
-                        },
-                    }]
+                    $[for init in decode_fields { $init }]
                 })
             }
         }
@@ -274,11 +279,13 @@ public meta fn derive_url_like<T>() -> TokenStream
 }
 ```
 
-`percent_encode`, `percent_decode`, `UrlError`, và `UrlErrorKind` nằm trong
-`core.net.url` (`parse_query_map` là một hàm hỗ trợ cục bộ của ứng dụng tách
-các cặp `k=v&...` thành `Map<Text, Text>`). Lưu ý rằng `$key_lit` được ràng buộc
-bên ngoài chuỗi `f"..."` để phép ghép quote mở rộng ở mức cây token
-thay vì bên trong một literal chuỗi.
+`percent_encode`, `percent_decode`, `UrlError`, và `UrlErrorKind` (`MissingScheme`,
+`InvalidScheme`, `InvalidAuthority`, `InvalidPort`, `InvalidPercentEscape`,
+`UrlTooLong`) nằm trong `core.net.url` (`parse_query_map` là một hàm hỗ trợ cục bộ
+của ứng dụng tách các cặp `k=v&...` thành `Map<Text, Text>`). Lưu ý rằng `$[for item in list { ... }]`
+nhận một định danh danh sách trần (không phải `list.iter()`) và mở rộng các cây token
+được quote thô — hãy tính các định danh tầng 1 (`Token.ident`, `lift`) trước `quote` và
+ghép các luồng token kết quả vào phần lặp.
 
 :::note{title="Trạng thái mở rộng hiện tại cho derive do người dùng định nghĩa"}
 

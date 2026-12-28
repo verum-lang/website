@@ -4,7 +4,7 @@ title: Capability-Typen
 description: "Typsichere Capability-Abschwächung mit T with [Read, Write, ...]."
 locale: "de"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/de/docs/language/capability-types"
 ---
 
@@ -88,8 +88,10 @@ Jeder `identifier` kann als benutzerdefinierte Capability dienen; Benutzercode i
 Ein Capability-Typ mit einer **Obermenge** an Capabilities ist ein Subtyp eines Typs mit weniger Capabilities:
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+Capability-Listen müssen mindestens eine Capability enthalten — ein leeres `T with []` wird vom Parser mit `error<E076>` abgewiesen (verwenden Sie schlicht `T`, wenn kein Capability-Qualifikator benötigt wird).
 
 Das bildet die Grundlage der **automatischen Abschwächung** (Attenuation) an Aufrufstellen. Sie schreiben niemals eine explizite Konvertierung — der Compiler prüft, ob alle von der aufgerufenen Funktion geforderten Capabilities eine Teilmenge der vom Aufrufer bereitgestellten Capabilities sind.
 
@@ -168,19 +170,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## Zusammenspiel mit dem Kontextsystem {#interaction-with-the-context-system}
 
-Kontexte und Capabilities lassen sich orthogonal kombinieren:
+Kontexte (`using [...]`) und capability-abgeschwächte Typen (`T with [...]`) lassen sich orthogonal kombinieren: Fordern Sie den Kontext in `using [...]` an (optional transformiert über eine Kontextmethode wie `Database.readonly()`), und übergeben Sie capability-qualifizierte Werte über typisierte Parameter:
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database wird über `using` injiziert (DI)
-    // Capabilities schränken sie ein (auf Typebene)
-    // Analytics hängt von einem Feature-Flag ab
+    // Logger und bedingtes Analytics werden über `using` injiziert (DI)
+    // `db` wird auf Typebene über `with [Read]` eingeschränkt
 }
 ```
 
-Die `using [...]`-Klausel hat bei der Injektion **immer** Vorrang — der Compiler sucht die allgemeinste Implementierung, die der Capability-Anforderung entspricht, und schwächt sie automatisch ab.
+Beachten Sie, dass `with [...]` ein Typausdrucks-Qualifikator ist und nicht direkt innerhalb einer `using [...]`-Klausel geparst wird; schränken Sie injizierte Kontexte entweder über eine transformierte Kontextmethode ein (z. B. `using [Database.readonly()]`) oder indem Sie einen capability-qualifizierten Typparameter übergeben.
 
 ## Standardbibliotheks-Protokolle mit Capability-Unterstützung {#stdlib-protocols-that-respect-capabilities}
 

@@ -4,7 +4,7 @@ title: Tipe Dependen
 description: "Dokumentasi Verum: Tipe Dependen."
 locale: "id"
 canonicalId: "language/dependent-types"
-canonicalSha256: "07b045478730d1ad"
+canonicalSha256: "071a8358f59f2084"
 slug: "/id/docs/language/dependent-types"
 ---
 
@@ -33,11 +33,17 @@ fn main() {
 ## Tipe Sigma (pasangan dependen) {#sigma-types-dependent-pairs}
 
 ```verum
-// Vektor yang panjangnya merupakan bagian dari tipenya.
+// Vektor yang panjangnya dibawa sebagai komponen pertama dari pasangan Sigma.
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// Array berukuran tetap `[Int; n]` tidak memiliki metode `.push` di tempat;
+// operasi yang mengubah panjang mengembalikan pasangan Sigma baru yang didukung array baru
+// atau menggunakan `List<Int>` dinamis dengan penyempurnaan panjang (`List<Int> { self.len() == n }`).
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -189,54 +195,46 @@ dengan `error<E400>`.
 
 ## Tipe interval {#interval-type}
 
-Primitif bawaan `Interval` (beralias `I` di `core.math.hott`) adalah
-ranah jalur: ia memiliki dua titik ujung `i0` dan `i1` serta struktur
-aljabar De Morgan kontinu.
+Interval kubikal bawaan dideklarasikan di `core.math.hott` sebagai
+`public type I is @builtin_interval;` (ranah jalur, dengan titik ujung
+`i0` dan `i1` serta struktur aljabar De Morgan kontinu). Operasi
+intervalnya berada di `core.math.cubical`:
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // dengan p(i0) = a dan p(i1) = b
 ```
 
-Operasi primitif:
-- `i0, i1` — titik-titik ujung.
-- `meet(i, j)` — minimum.
-- `join(i, j)` — maksimum.
-- `rev(i)` — pembalikan (`1 - i`).
+Operasi primitif (`core.math.hott` / `core.math.cubical`):
+- `i0, i1` — titik-titik ujung (`core.math.hott` / `core.math.cubical`).
+- `meet(i, j)` — minimum (`core.math.cubical`, membungkus `@builtin_interval_meet`).
+- `join(i, j)` — maksimum (`core.math.cubical`, membungkus `@builtin_interval_join`).
+- `rev(i)` — pembalikan `1 - i` (`core.math.cubical`, membungkus `@builtin_interval_rev`).
 
 ## Tipe induktif tingkat tinggi {#higher-inductive-types}
 
 HIT memungkinkan Anda mendeklarasikan **konstruktor jalur** — bukan sekadar nilai, melainkan
 kesamaan di antara mereka.
 
-Verum menerima dua penulisan yang setara untuk metadata titik ujung pada
-konstruktor jalur. Bentuk rentang bersifat ringkas:
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // jalur dari Base ke Base
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-**Bentuk anotasi tipe** mencerminkan penyajian matematis `Path<C>(a, b)`
-penyajiannya (dan menggunakan `HottPath<...>` di `core/math/hott.vr`, seperti pada
-`Pushout`):
+`grammar/verum.ebnf` menentukan bentuk rentang titik-ujung yang ringkas (`= a..b`),
+yang digunakan di `core/math/hott.vr` untuk `S1` dan `Susp`:
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // jalur dari base ke base
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+Parser aktif (`verum_fast_parser`) juga menerima **bentuk anotasi tipe**
+yang mencerminkan `HottPath<C>(a, b)` (digunakan untuk `Pushout` di `core/math/hott.vr`):
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -351,6 +349,12 @@ rank-N kustom, parameterisasi tipe pembungkus dengan sintaks kanonik
 `name: meta Type` dan lampirkan batasan `where meta`:
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -360,7 +364,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

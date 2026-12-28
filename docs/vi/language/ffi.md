@@ -4,7 +4,7 @@ title: "FFI"
 description: "Tài liệu Verum: FFI."
 locale: "vi"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/vi/docs/language/ffi"
 ---
 
@@ -144,8 +144,8 @@ Các thành phần của khế ước:
 - **`ensures`** — hậu điều kiện mà thư viện cam kết.
 - **`memory_effects`** — những gì lời gọi đọc, ghi, cấp phát, giải phóng. Các tùy chọn:
   - `Pure` — không có tác dụng phụ bộ nhớ (không đọc, ghi, cấp phát hoặc giải phóng).
-  - `Reads(path)` — đọc từ vùng nhớ đã cho.
-  - `Writes(path)` — ghi vào vùng nhớ đã cho.
+  - `Reads(path, ...)` — đọc từ (các) vùng nhớ đã cho (bộ phân tích cú pháp hiện hành chấp nhận các đường dẫn phân tách bằng dấu phẩy; `grammar/verum.ebnf` liệt kê dạng cơ sở một đường dẫn).
+  - `Writes(path, ...)` — ghi vào (các) vùng nhớ đã cho.
   - `Allocates` — cấp phát bộ nhớ heap mới (bên gọi nhận quyền sở hữu).
   - `Deallocates(path)` — giải phóng bộ nhớ tại `path`.
   - Kết hợp với `+`: `Reads(input) + Writes(out) + Allocates`.
@@ -154,9 +154,7 @@ Các thành phần của khế ước:
 - **`errors_via`** — cách lỗi được báo cáo:
   - `None` — không thể lỗi.
   - `Errno` — `errno` cục bộ theo luồng.
-  - `ReturnCode(pattern)` — giá trị trả về đánh dấu (sentinel). Mẫu đặt tên
-    cho điều gì được tính là lỗi: `ReturnCode(result < 0)` nghĩa là "giá trị
-    trả về âm là lỗi".
+  - `ReturnCode(pattern)` — giá trị trả về đánh dấu (sentinel). Bộ phân tích cú pháp hiện hành cũng chấp nhận các biểu thức so sánh như `ReturnCode(result < 0)` ("giá trị trả về âm là lỗi") bên cạnh các dạng mẫu từ `grammar/verum.ebnf`.
   - `ReturnValue(expr)` — lời gọi trả về một giá trị phân biệt; nếu nó bằng
     `expr`, lỗi đã được báo hiệu. Hậu tố tùy chọn `with Errno` cho biết errno
     mang mã lỗi: `ReturnValue(0) with Errno` (hoặc kiểm tra `result.is_null()` cho các giá trị trả về kiểu con trỏ).
@@ -308,7 +306,7 @@ truyền theo giá trị đòi hỏi một giao diện khác.
 
 ## Tích hợp hệ thống biên dịch {#build-system-integration}
 
-`verum.toml`:
+`Verum.toml` (tên viết thường `verum.toml` được chấp nhận như phương án dự phòng kế thừa):
 
 ```toml
 [linker]

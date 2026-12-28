@@ -4,7 +4,7 @@ title: 主動模式
 description: "F# 風格的使用者自訂模式 — 全模式、部分模式與參數化模式。"
 locale: "zh-tw"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/zh-tw/docs/language/active-patterns"
 ---
 
@@ -65,7 +65,7 @@ fn describe(n: Int) -> Text {
 ## 宣告語法 {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -125,6 +125,12 @@ match temperature {
 ```
 
 **第一組**括號是模式參數；**第二組**是匹配主體。參數化的全模式在匹配分支中總是使用雙重括號：`InRange(0, 100)()`。
+
+:::caution{title="模式參數目前可剖析但尚未接通型別檢查"}
+
+剖析器接受兩組括號的參數化語法（`pattern Name(p: T)(subject: U)`），但在建構 `PatternDecl` 時目前會捨棄第一組參數，且 `verum_types` 僅會登錄匹配主體參數。在參數繫結完成接通至檢查與降階流程之前，針對值參數化的謂詞，請使用無參數的全模式／部分模式，或在 `match` 中搭配 `if` 守衛條件。
+
+:::
 
 ## 部分模式 {#partial-patterns}
 
@@ -270,7 +276,7 @@ match n {
 ## 語法 {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

@@ -4,7 +4,7 @@ title: "Token 流 API"
 description: "Verum 标准库中提供的 TokenStream、Token、Literal、TokenGroup、MetaSpan、CompileDiag 与 core.meta.reflection 类型。"
 locale: "zh"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/zh/docs/language/meta/token-api"
 ---
 
@@ -186,7 +186,7 @@ public type TokenGroup is {
 
 `core.meta.contexts.AstAccess` 将 `TokenStream` 值解析为不透明的编译器句柄（`MetaExpr`、`core.meta.contexts.Type`、`Item`、`Pattern`、`Statement`、`MetaBlock`），支持错误恢复解析（`parse_*_recovery`）、AST 遍历（`visit_expr`、`visit_type`、`visit_item`、`visit_all_exprs`）以及美化打印（`pretty_print`、`pretty_print_expr`、`pretty_print_type`）。
 
-所有六种句柄类型均实现了 `ToTokens`（`meta fn to_tokens(&self) -> TokenStream using AstAccess`），保留原始 Token 顺序与 Span。
+其中四种句柄类型（`MetaExpr`、`core.meta.contexts.Type`、`Item` 与 `Pattern`，连同 `TokenStream`）实现了 `ToTokens`（`meta fn to_tokens(&self) -> TokenStream using AstAccess`），保留原始 Token 顺序与 Span（`Statement` 和 `MetaBlock` 未实现 `ToTokens`）。
 
 ## 反射 — `TypeInfo` 与 `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

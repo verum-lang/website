@@ -4,7 +4,7 @@ title: "DSL dowodowy"
 description: "Twierdzenia, lematy, taktyki i dowody rachunkowe w języku Verum."
 locale: "pl"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/pl/docs/language/proof-dsl"
 ---
 
@@ -219,10 +219,9 @@ zamiast otrzymania typu `Unit` czy obniżenia do `nil` (wywołania nierozwinięt
 lokalnej deklaracji `meta` są podobnie odrzucane z błędem `error<E0441>`).
 Wewnątrz ciała `tactic` sprawdzanie typów nie wchodzi do wnętrza ciała (jak
 wspomniano wyżej), więc obowiązuje tam jedynie ostrzeżenie parsera `E0410`.
-Biblioteka standardowa odwołuje się do `@llm_oracle` w `core/math/tactics.vr`
-za bramką `@cfg(feature = "llm_oracle")`, która jest domyślnie wyłączona.
-Powyższy blok należy traktować jako zamierzony kształt taktyki wyroczni, a nie
-kod gotowy do uruchomienia.
+W `core/math/tactics.vr` `tactic oracle` ma atrybut `@verify(formal)` (a nie
+bramkę cechy `@cfg`) jako taktyka szablonowa. Powyższy blok należy traktować
+jako zamierzony kształt taktyki wyroczni, a nie kod gotowy do uruchomienia.
 :::
 
 Pełną gramatykę, tabelę rodzajów parametrów oraz opis kombinatorów można znaleźć w **[reference/tactics — Taktyki definiowane przez użytkownika](/pl/docs/reference/tactics#user-defined-tactics)**.
@@ -250,7 +249,7 @@ theorem distributivity(a: Int, b: Int, c: Int)
 
 Strukturalna metoda `proof by induction`, `proof by cases` lub `proof by contradiction` jest właścicielem dowodów swoich gałęzi. Umieszczanie kolejnych taktyk po takiej metodzie jest odrzucane: żadna końcowa taktyka nie może zostać porzucona. Materiał dowodowy dla gałęzi należy umieścić wewnątrz metody. Nazwane taktyki eliminacji bez bloku przypadków, takie jak `induction path; exact(base)`, pozostają zwykłymi sekwencjami taktyk; ich obsługa zależy od wybranego backendu dowodzenia.
 
-Składnia dowodu jest sprawdzana bez odrzucania dostarczonego materiału dowodowego. Indukcja silna i dobrze ufundowana zachowują swoje odrębne tożsamości metod; indukcja dobrze ufundowana wymaga swojej relacji `ordered_by`. Starszy backend taktyk odmawia obu metod bez sprawdzonego eliminatora i dowodu dobrego ufundowania; nie podstawia w ich miejsce zwykłej indukcji. Nieznane nazwy metod są odrzucane. Odrzucane są również zagnieżdżone ciała metod lub termów użyte jako pojedyncze kroki dowodu strukturalnego, modyfikatory `using` oraz nieobsługiwane bloki konfiguracji taktyk. Dla nazwanych hipotez należy używać zwykłych typowanych parametrów twierdzenia, a konkluzję wniosku formułować jawnie; klauzule `given` i `from` nie są obsługiwane.
+Składnia dowodu jest sprawdzana bez odrzucania dostarczonego materiału dowodowego. Indukcja silna i dobrze ufundowana zachowują swoje odrębne tożsamości metod; indukcja dobrze ufundowana wymaga swojej relacji `ordered_by`. Starszy backend taktyk odmawia obu metod bez sprawdzonego eliminatora i dowodu dobrego ufundowania; nie podstawia w ich miejsce zwykłej indukcji. Nieznane nazwy metod są odrzucane. Odrzucane są również zagnieżdżone ciała metod lub termów użyte jako pojedyncze kroki dowodu strukturalnego, modyfikatory `using` oraz nieobsługiwane bloki konfiguracji taktyk. Dla nazwanych hipotez należy używać zwykłych typowanych parametrów twierdzenia, a konkluzję wniosku formułować jawnie; `verum_fast_parser` odrzuca starsze klauzule `given` i `from` (które pozostały jedynie w starszych produkcjach w `grammar/verum.ebnf`) i akceptuje `proof by cases on <expr> { case ... }`.
 
 Adnotacje typów przy wiązaniach `let` w dowodach strukturalnych są zachowywane w drzewie składniowym. Zachowanie w drzewie jest odrębne od weryfikacji: starszy backend taktyk odmawia lokalnych definicji, ekstrakcji świadków egzystencjalnych oraz operacji wiązania wzorców, ponieważ nie sprawdza ich zasięgu, typowania ani określoności. Nie wolno mu zamieniać obliczonej wartości w założoną propozycję ani wprowadzać równania dla istniejącej nazwy wolnej. [Profile dowodów źródłowych](../tooling/proof-repl.md) określają formy wytwarzające sprawdzone certyfikaty.
 

@@ -4,7 +4,7 @@ title: 证明 DSL
 description: "Verum 中的定理、引理、策略与演算式证明。"
 locale: "zh"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/zh/docs/language/proof-dsl"
 ---
 
@@ -232,7 +232,7 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 
     error<E0410>: unknown meta-function `@llm_oracle`
 
-而不会被定型为 `Unit` 或降级为 `nil`（调用未展开的局部 `meta` 声明同样会被拒绝并报错 `error<E0441>`）。在 `tactic` 函数体内部，如上所述类型检查不会进入函数体，因此此处仅适用解析器的 `E0410` 警告。标准库在 `core/math/tactics.vr` 中也引用了 `@llm_oracle`，但处于默认关闭的 `@cfg(feature = "llm_oracle")` 门控之后。请将上方的代码块视为神谕策略（oracle tactic）的预期形态，而非可运行代码。
+而不会被定型为 `Unit` 或降级为 `nil`（调用未展开的局部 `meta` 声明同样会被拒绝并报错 `error<E0441>`）。在 `tactic` 函数体内部，如上所述类型检查不会进入函数体，因此此处仅适用解析器的 `E0410` 警告。在 `core/math/tactics.vr` 中，`tactic oracle` 携带 `@verify(formal)`（而非 `@cfg` 特性门控）作为模板策略。请将上方的代码块视为神谕策略（oracle tactic）的预期形态，而非可运行代码。
 :::
 
 完整语法、参数种类表与组合子参考见
@@ -274,7 +274,7 @@ induction）与良基归纳（well-founded induction）保留各自的独立
 普通归纳加以替代。未知的方法名会被拒绝。将嵌套方法或证明项体用作
 单个结构化证明步骤、`using` 修饰符以及不受支持的策略配置块同样
 会被拒绝。请使用普通的类型化定理参数表示具名假设，并显式陈述推论
-的结论；不支持 `given` 与 `from` 子句。
+的结论；`verum_fast_parser` 会拒绝旧版 `given` 与 `from` 子句（它们仅保留在较旧的 `grammar/verum.ebnf` 产生式中），并接受 `proof by cases on <expr> { case ... }`。
 
 结构化证明 `let` 绑定上的类型注解会保留在语法树中。保留与验证
 相互独立：旧版策略后端会拒绝局部定义、存在见证提取以及模式绑定操作，

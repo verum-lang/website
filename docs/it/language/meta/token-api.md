@@ -4,7 +4,7 @@ title: API dei flussi di token
 description: "I tipi TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag e core.meta.reflection inclusi nella libreria standard di Verum."
 locale: "it"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/it/docs/language/meta/token-api"
 ---
 
@@ -225,9 +225,11 @@ compilatore (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`,
 `visit_item`, `visit_all_exprs`) e la formattazione leggibile (`pretty_print`,
 `pretty_print_expr`, `pretty_print_type`).
 
-Tutti e sei i tipi di handle implementano `ToTokens`
+Quattro di questi tipi di handle (`MetaExpr`, `core.meta.contexts.Type`, `Item` e
+`Pattern`, insieme a `TokenStream`) implementano `ToTokens`
 (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), preservando
-l'ordine originale dei token e gli span.
+l'ordine originale dei token e gli span (`Statement` e `MetaBlock` non
+implementano `ToTokens`).
 
 ## Riflessione — `TypeInfo` e `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

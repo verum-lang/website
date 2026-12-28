@@ -4,7 +4,7 @@ title: "Quote, nối ghép và tính vệ sinh"
 description: "Ngôn ngữ mẫu quote { ... }, các dạng nối ghép, QuoteBuilder và mô hình vệ sinh tập hợp phạm vi (sets-of-scopes hygiene)."
 locale: "vi"
 canonicalId: "language/meta/quote-and-hygiene"
-canonicalSha256: "a5c95be5ceddd6ff"
+canonicalSha256: "a0e6f3358e8394db"
 slug: "/vi/docs/language/meta/quote-and-hygiene"
 ---
 
@@ -87,7 +87,7 @@ meta fn answer() -> TokenStream {
 }
 ```
 
-Các handle AST do trình biên dịch cung cấp (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`) đều cài đặt `ToTokens`. Việc gọi `to_tokens()` bảo toàn thứ tự token và span mã nguồn (lưu ý: hãy viết đầy đủ tên handle cú pháp kiểu là `core.meta.contexts.Type`, vì `Type` đứng một mình chỉ một vũ trụ kiểu):
+Bốn handle AST do trình biên dịch cung cấp (`MetaExpr`, `core.meta.contexts.Type`, `Item`, và `Pattern`, cùng với `TokenStream`) cài đặt `ToTokens` (`Statement` và `MetaBlock` không cài đặt `ToTokens`). Việc gọi `to_tokens()` bảo toàn thứ tự token và span mã nguồn (lưu ý: hãy viết đầy đủ tên handle cú pháp kiểu là `core.meta.contexts.Type`, vì `Type` đứng một mình chỉ một vũ trụ kiểu):
 
 ```verum
 mount core.meta.contexts.{AstAccess, MetaExpr, ToTokens};
@@ -113,7 +113,7 @@ Hãy dùng `${expr}` bất cứ khi nào nối ghép biểu thức phức hợp,
 
 ### `$[for pattern in iter { ... }]` — lặp {#for-pattern-in-iter-repetition}
 
-Lặp lại một mẫu được quote trên bất kỳ đối tượng lặp được nào lúc biên dịch:
+Lặp lại một mẫu được quote trên một danh sách lúc biên dịch được ràng buộc vào một định danh trần (`iter` phải là một định danh, không phải một lời gọi phương thức như `fields.iter()`, và phần thân `{ ... }` mở rộng như các cây token được quote thô thay vì các câu lệnh ở tầng 1):
 
 ```verum
 mount core.meta.token.{Token, TokenStream};
@@ -122,16 +122,22 @@ mount core.meta.contexts.TypeInfo;
 meta fn derive_getters<T>() -> TokenStream using [TypeInfo] {
     let fields = TypeInfo.fields_of<T>();
     let type_tok = Token.ident(TypeInfo.name_of<T>());
+    let mut methods = List<TokenStream>.new();
+
+    for f in fields {
+        let getter = Token.ident(f"get_{f.name}");
+        let field_tok = Token.ident(f.name.clone());
+        let ty_tok = Token.ident(f.type_name.clone());
+        methods.push(quote {
+            public fn $getter(&self) -> $ty_tok {
+                self.$field_tok.clone()
+            }
+        });
+    }
+
     quote {
         implement $type_tok {
-            $[for f in fields.iter() {
-                let getter = Token.ident(f"get_{f.name}");
-                let field_tok = Token.ident(f.name.clone());
-                let ty_tok = Token.ident(f.type_name.clone());
-                public fn $getter(&self) -> $ty_tok {
-                    self.$field_tok.clone()
-                }
-            }]
+            $[for m in methods { $m }]
         }
     }
 }
@@ -302,24 +308,28 @@ public meta fn derive_accessors<T>() -> TokenStream
 {
     let type_tok = Token.ident(TypeInfo.name_of<T>());
     let fields = TypeInfo.fields_of<T>();
+    let mut accessors = List<TokenStream>.new();
+
+    for f in fields {
+        let getter = Token.ident(f"get_{f.name}");
+        let setter = Token.ident(f"set_{f.name}");
+        let field_tok = Token.ident(f.name.clone());
+        let ty_tok = Token.ident(f.type_name.clone());
+        let param = Token.ident(Hygiene.gensym("value"));
+        accessors.push(quote {
+            public fn $getter(&self) -> &$ty_tok {
+                &self.$field_tok
+            }
+
+            public fn $setter(&mut self, $param: $ty_tok) {
+                self.$field_tok = $param;
+            }
+        });
+    }
 
     quote {
         implement $type_tok {
-            $[for f in fields.iter() {
-                let getter = Token.ident(f"get_{f.name}");
-                let setter = Token.ident(f"set_{f.name}");
-                let field_tok = Token.ident(f.name.clone());
-                let ty_tok = Token.ident(f.type_name.clone());
-                let param = Token.ident(Hygiene.gensym("value"));
-
-                public fn $getter(&self) -> &$ty_tok {
-                    &self.$field_tok
-                }
-
-                public fn $setter(&mut self, $param: $ty_tok) {
-                    self.$field_tok = $param;
-                }
-            }]
+            $[for item in accessors { $item }]
         }
     }
 }

@@ -4,7 +4,7 @@ title: Typy uściślające
 description: "Dokumentacja języka Verum: Typy uściślające."
 locale: "pl"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/pl/docs/language/refinement-types"
 ---
 
@@ -498,10 +498,13 @@ jądra brzmi:
 > otypowany w rozszerzonym kontekście ctx ∪ `binder : base`; uściślenie
 > również należy do `Universe(u)`.
 
-Gdy predykat nie jest trywialny składniowo, rozstrzygnięcie SMT odbywa
-się poza TCB: `verum_smt` tworzy `SmtCertificate`, który funkcja
-`replay_smt_cert` jądra wyprowadza ponownie do sprawdzalnego świadka
-`CoreTerm`. Błąd solwera nie może zaakceptować fałszywego uściślenia.
+Gdy predykat nie jest trywialny składniowo, rozstrzygnięcie SMT przebiega
+poza TCB. `SmtCertificate` jest zdefiniowane w `verum_kernel::cert` (wraz
+z towarzyszącym rekordem certyfikatu w `verum_verification::cert_replay`);
+funkcja `replay_smt_cert` w `verum_kernel` obecnie kończy działanie
+bezpieczną odmową (`Err(KernelError::UnsupportedSmtCertificate)`), zamiast
+po cichu ufać wynikowi solwera lub rekonstruować świadka `CoreTerm` na
+podstawie zewnętrznego dowodu SMT.
 
 Zobacz **[Architektura → zaufane jądro](/pl/docs/architecture/trusted-kernel)**,
 aby poznać regułę `Refine` oraz otaczającą ją architekturę zaufania.

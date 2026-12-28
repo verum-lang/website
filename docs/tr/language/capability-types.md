@@ -4,7 +4,7 @@ title: Yetki Türleri
 description: "T with [Read, Write, ...] ile tür güvenli yetki daraltma."
 locale: "tr"
 canonicalId: "language/capability-types"
-canonicalSha256: "4046752ee1943a91"
+canonicalSha256: "52d226786bd59cd2"
 slug: "/tr/docs/language/capability-types"
 ---
 
@@ -96,8 +96,10 @@ Bir yetki **üst kümesine** sahip bir yetki türü, daha az yetkiye sahip olan�
 alt türüdür:
 
 ```
-T with [A, B, C]  <:  T with [A, B]  <:  T with [A]  <:  T with []
+T with [A, B, C]  <:  T with [A, B]  <:  T with [A]
 ```
+
+Yetki listeleri en az bir yetki içermelidir — boş bir `T with []` ayrıştırıcı tarafından `error<E076>` ile reddedilir (yetki niteleyicisi gerekmediğinde düz `T` kullanın).
 
 Bu, çağrı noktalarındaki **otomatik yetki daraltmanın** (automatic attenuation)
 temelidir. Hiçbir zaman dönüşüm yazmazsınız — derleyici, çağrılanın talep
@@ -193,20 +195,21 @@ public fn migrate(db: &mut DatabaseFull)
 
 ## Bağlam sistemi ile etkileşim {#interaction-with-the-context-system}
 
-Bağlamlar ve yetkiler ortogonal olarak bileşir:
+Bağlamlar (`using [...]`) ve yetkiyle daraltılmış türler (`T with [...]`) ortogonal olarak bileşir: bağlamı `using [...]` içinde isteyin (isteğe bağlı olarak `Database.readonly()` gibi bir bağlam yöntemi üzerinden dönüştürerek) ve yetki nitelemeli değerleri tipli parametreler üzerinden geçirin:
 
 ```verum
-fn page(req: Request) -> Response
-    using [Database with [Read], Logger, Analytics if cfg.feature_flag]
+fn page(
+    req: Request,
+    db: Database with [Read],
+) -> Response
+    using [Logger, Analytics if cfg.feature_flag]
 {
-    // Database `using` üzerinden enjekte edilir (DI)
-    // Yetkiler onu daraltır (tür düzeyinde)
-    // Analytics bir özellik bayrağına koşulludur
+    // Logger ve koşullu Analytics `using` üzerinden enjekte edilir (DI)
+    // `db`, `with [Read]` ile tür düzeyinde daraltılır
 }
 ```
 
-Enjeksiyon için `using [...]` tümcesi **her zaman** kazanır — derleyici yetki
-talebini karşılayan en genel uygulamayı bulur ve otomatik olarak daraltır.
+`with [...]` ifadesinin bir tür ifadesi niteleyicisi olduğunu ve doğrudan bir `using [...]` tümcesi içinde ayrıştırılmadığını unutmayın; enjekte edilen bağlamları ya dönüştürülmüş bir bağlam yöntemi (örneğin `using [Database.readonly()]`) aracılığıyla ya da yetki nitelemeli bir tür parametresi geçirerek daraltın.
 
 ## Yetkilere saygı duyan standart kütüphane protokolleri {#stdlib-protocols-that-respect-capabilities}
 

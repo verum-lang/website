@@ -29,11 +29,17 @@ fn main() {
 ## Sigma types (dependent pairs)
 
 ```verum
-// A vector whose length is part of its type.
+// A vector whose length is carried as the first component of a Sigma pair.
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// Fixed-size arrays `[Int; n]` do not have an in-place `.push` method;
+// length-changing operations return a new Sigma pair backed by a fresh array
+// or use a dynamic `List<Int>` with a length refinement (`List<Int> { self.len() == n }`).
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -185,54 +191,46 @@ type such as `Int` is expected is rejected with `error<E400>`.
 
 ## Interval type
 
-The built-in primitive `Interval` (aliased as `I` in `core.math.hott`) is
-the domain of paths: it has two endpoints `i0` and `i1` and a continuous
-De Morgan algebra structure.
+The built-in cubical interval is declared in `core.math.hott` as
+`public type I is @builtin_interval;` (the domain of paths, with endpoints
+`i0` and `i1` and a continuous De Morgan algebra structure). Its interval
+operations live in `core.math.cubical`:
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // where p(i0) = a and p(i1) = b
 ```
 
-Primitive operations:
-- `i0, i1` — the endpoints.
-- `meet(i, j)` — minimum.
-- `join(i, j)` — maximum.
-- `rev(i)` — reversal (`1 - i`).
+Primitive operations (`core.math.hott` / `core.math.cubical`):
+- `i0, i1` — the endpoints (`core.math.hott` / `core.math.cubical`).
+- `meet(i, j)` — minimum (`core.math.cubical`, wrapping `@builtin_interval_meet`).
+- `join(i, j)` — maximum (`core.math.cubical`, wrapping `@builtin_interval_join`).
+- `rev(i)` — reversal `1 - i` (`core.math.cubical`, wrapping `@builtin_interval_rev`).
 
 ## Higher-inductive types
 
 HITs allow you to declare **path constructors** — not just values, but
 equalities between them.
 
-Verum accepts two equivalent spellings for the endpoint metadata on a
-path constructor. The range form is concise:
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // path from Base to Base
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-The **type-annotation form** mirrors the mathematical `Path<C>(a, b)`
-presentation (and uses `HottPath<...>` in `core/math/hott.vr`, as in
-`Pushout`):
+`grammar/verum.ebnf` specifies the concise range-endpoint form (`= a..b`),
+used in `core/math/hott.vr` for `S1` and `Susp`:
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // path from base to base
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+The live parser (`verum_fast_parser`) also accepts a **type-annotation form**
+mirroring `HottPath<C>(a, b)` (used for `Pushout` in `core/math/hott.vr`):
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -347,6 +345,12 @@ wrappers, parameterise a wrapper type with canonical `name: meta Type`
 syntax and attach `where meta` constraints:
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -356,7 +360,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

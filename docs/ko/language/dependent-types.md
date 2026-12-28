@@ -4,7 +4,7 @@ title: 의존 타입
 description: "Verum 문서: 의존 타입."
 locale: "ko"
 canonicalId: "language/dependent-types"
-canonicalSha256: "07b045478730d1ad"
+canonicalSha256: "071a8358f59f2084"
 slug: "/ko/docs/language/dependent-types"
 ---
 
@@ -31,11 +31,17 @@ fn main() {
 ## 시그마 타입 (의존 쌍) {#sigma-types-dependent-pairs}
 
 ```verum
-// 길이가 타입의 일부인 벡터.
+// 길이가 시그마 쌍의 첫 번째 구성 요소로 전달되는 벡터.
 type Vec is n: Int, data: [Int; n];
 
-fn push(v: Vec, x: Int) -> Vec {
-    (v.n + 1, v.data.push(x))
+// 고정 크기 배열 `[Int; n]`에는 제자리(in-place) `.push` 메서드가 없습니다.
+// 길이를 변경하는 연산은 새 배열이 뒷받침하는 새로운 시그마 쌍을 반환하거나,
+// 길이 정제(`List<Int> { self.len() == n }`)가 적용된 동적 `List<Int>`를 사용합니다.
+type RefinedVec is n: Int, data: List<Int> { self.len() == n };
+
+fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
+    v.data.push(x);
+    (v.n + 1, v.data)
 }
 ```
 
@@ -153,48 +159,44 @@ fn transport<A, B>(p: Path<Type>(A, B), x: A) -> B {
 
 ## 구간 타입 {#interval-type}
 
-내장 원시 타입 `Interval`(`core.math.hott`에서는 `I`로 별칭 지정)은 경로의 정의역으로, 두 끝점 `i0`과 `i1` 및 연속적인 드 모르간(De Morgan) 대수 구조를 갖습니다.
+내장 큐비컬 구간은 `core.math.hott`에 `public type I is @builtin_interval;`로
+선언되어 있습니다(경로의 정의역으로, 두 끝점 `i0`과 `i1` 및 연속적인 드 모르간(De Morgan)
+대수 구조를 갖습니다). 구간 연산은 `core.math.cubical`에 정의되어 있습니다:
 
 ```verum
-type PathLike<A> is fn(i: Interval) -> A;
+mount core.math.hott.I;
+type PathLike<A> is fn(i: I) -> A;
 // 여기서 p(i0) = a 이고 p(i1) = b
 ```
 
-기본 연산:
-- `i0, i1` — 두 끝점.
-- `meet(i, j)` — 최솟값.
-- `join(i, j)` — 최댓값.
-- `rev(i)` — 반전 (`1 - i`).
+기본 연산 (`core.math.hott` / `core.math.cubical`):
+- `i0, i1` — 두 끝점 (`core.math.hott` / `core.math.cubical`).
+- `meet(i, j)` — 최솟값 (`core.math.cubical`, `@builtin_interval_meet` 래핑).
+- `join(i, j)` — 최댓값 (`core.math.cubical`, `@builtin_interval_join` 래핑).
+- `rev(i)` — 반전 `1 - i` (`core.math.cubical`, `@builtin_interval_rev` 래핑).
 
 ## 고차 귀납적 타입 {#higher-inductive-types}
 
 HIT(고차 귀납적 타입)를 사용하면 값뿐만 아니라 값들 사이의 동치성인 **경로 생성자(path constructors)**를 선언할 수 있습니다.
 
-Verum은 경로 생성자의 끝점 메타데이터에 대해 두 가지 동등한 표기법을 허용합니다. 범위 형태는 간결합니다.
-
-```verum
-type Circle is
-    | Base
-    | Loop() = Base..Base;   // Base에서 Base로 가는 경로
-
-type Interval is
-    | Zero
-    | One
-    | Seg()  = Zero..One;
-```
-
-**타입 주석 형태**는 수학적인 `Path<C>(a, b)` 표현을 그대로 반영합니다(`Pushout`에서처럼 `core/math/hott.vr`에서는 `HottPath<...>`를 사용합니다).
+`grammar/verum.ebnf`는 `core/math/hott.vr`에서 `S1`과 `Susp`에 사용되는
+간결한 범위-끝점 형태(`= a..b`)를 규정합니다:
 
 ```verum
 type S1 is
     | base
-    | loop: Path<S1>(base, base);
+    | loop_path() = base..base;          // base에서 base로 가는 경로
 
 type Susp<A> is
     | north
     | south
-    | merid(a: A): Path<Susp<A>>(north, south);
+    | merid(a: A) = north..south;
+```
 
+실제 파서(`verum_fast_parser`)는 `HottPath<C>(a, b)` 표현을 반영하는 **타입 주석 형태**도
+허용합니다(`core/math/hott.vr`의 `Pushout`에 사용됨):
+
+```verum
 type Pushout<A, B, C>(f: fn(C) -> A, g: fn(C) -> B) is
     | inl(a: A)
     | inr(b: B)
@@ -277,6 +279,12 @@ fn attention(
 사용자 정의 rank-N 래퍼 전반에서 형상 불변식을 정적으로 검사하려면 표준 `name: meta Type` 문법으로 래퍼 타입을 매개변수화하고 `where meta` 제약을 부착하십시오.
 
 ```verum
+meta fn shape_product(dims: &[USize]) -> USize {
+    let mut acc: USize = 1;
+    for d in dims { acc = acc * *d; }
+    acc
+}
+
 type ShapedTensor<T: Numeric, Shape: meta [USize]> is {
     inner: Tensor<T>,
 };
@@ -286,7 +294,7 @@ fn reshape_static<
     OldShape: meta [USize],
     NewShape: meta [USize],
 >(t: &ShapedTensor<T, OldShape>) -> ShapedTensor<T, NewShape>
-    where meta OldShape.product() == NewShape.product()
+    where meta shape_product(&OldShape) == shape_product(&NewShape)
 {
     ShapedTensor { inner: reshape(&t.inner, &NewShape) }
 }

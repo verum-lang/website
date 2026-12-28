@@ -4,7 +4,7 @@ title: Kompilierungsmodell
 description: Wie Verums Compiler Metaprogrammierung plant — Mehrpass-Architektur, Meta-Sandbox, Determinismus-Garantien und Ressourcenlimits.
 locale: "de"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/de/docs/language/meta/compilation-model"
 ---
 
@@ -69,9 +69,7 @@ Anhand der Registries aus Durchlauf 1 expandiert `MacroExpansionPhase`
 (`crates/verum_compiler/src/phases/macro_expansion.rs`, eingebunden in
 `verum_compiler::api::compile_with_config`) Compile-Time-Konstrukte:
 
-1. Eingebaute Quell-Derives (`Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow`,
-   `MysqlTypedRow` sowie projektweites `Ord` und `Default`) erzeugen reguläre
-   `implement`-Blöcke.
+1. Eingebaute Derives erzeugen reguläre `implement`-Blöcke (`verum_compiler::api::compile_with_config` führt `expand_source_derives` für `Clone`, `PartialEq`, `Eq`, `Hash`, `TypedRow` und `MysqlTypedRow` vor Durchlauf 1 aus; `MacroExpansionPhase` verwendet `DeriveRegistry::new()`, die neben diesen sechs auch `Debug`, `Default`, `Serialize`, `Deserialize`, `Display`, `Error`, `Builder`, `ShellRender` und `Command` abdeckt, während `Ord` auf dem Projekt-Parse-Pfad in `pipeline/derive_inject.rs` injiziert wird).
 2. Tagged Literals (`LiteralKind::Tagged`) werden über `LiteralRegistry`
    geparst und validiert.
 3. `MetaLinter` analysiert Meta-Funktionen auf unsichere Muster (`@safe`/`@unsafe`).

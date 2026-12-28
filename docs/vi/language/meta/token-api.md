@@ -4,7 +4,7 @@ title: "API luồng token"
 description: "Các kiểu TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag, và core.meta.reflection được cung cấp sẵn trong thư viện chuẩn Verum."
 locale: "vi"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/vi/docs/language/meta/token-api"
 ---
 
@@ -186,7 +186,7 @@ public type TokenGroup is {
 
 `core.meta.contexts.AstAccess` phân tích các giá trị `TokenStream` thành các handle mờ đục của trình biên dịch (`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`), hỗ trợ phân tích phục hồi lỗi (`parse_*_recovery`), duyệt AST (`visit_expr`, `visit_type`, `visit_item`, `visit_all_exprs`), và in đẹp (`pretty_print`, `pretty_print_expr`, `pretty_print_type`).
 
-Cả sáu kiểu handle đều cài đặt `ToTokens` (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), bảo toàn thứ tự token và span gốc.
+Bốn trong số các kiểu handle này (`MetaExpr`, `core.meta.contexts.Type`, `Item`, và `Pattern`, cùng với `TokenStream`) cài đặt `ToTokens` (`meta fn to_tokens(&self) -> TokenStream using AstAccess`), bảo toàn thứ tự token và span gốc (`Statement` và `MetaBlock` không cài đặt `ToTokens`).
 
 ## Phản chiếu — `TypeInfo` và `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

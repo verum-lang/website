@@ -4,7 +4,7 @@ title: "トークンストリーム API"
 description: "Verum 標準ライブラリに含まれる TokenStream、Token、Literal、TokenGroup、MetaSpan、CompileDiag、および core.meta.reflection の各型について解説します。"
 locale: "ja"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/ja/docs/language/meta/token-api"
 ---
 
@@ -186,7 +186,7 @@ public type TokenGroup is {
 
 `core.meta.contexts.AstAccess` は、`TokenStream` の値を不透明なコンパイラハンドル（`MetaExpr`、`core.meta.contexts.Type`、`Item`、`Pattern`、`Statement`、`MetaBlock`）へとパースし、エラー回復パース（`parse_*_recovery`）、AST 走査（`visit_expr`、`visit_type`、`visit_item`、`visit_all_exprs`）、およびプリティプリント（`pretty_print`、`pretty_print_expr`、`pretty_print_type`）をサポートします。
 
-6 種類のハンドル型はすべて `ToTokens`（`meta fn to_tokens(&self) -> TokenStream using AstAccess`）を実装しており、元のトークン順とスパンを保持します。
+これらのハンドル型のうち 4 種類（`MetaExpr`、`core.meta.contexts.Type`、`Item`、および `Pattern`、加えて `TokenStream`）が `ToTokens`（`meta fn to_tokens(&self) -> TokenStream using AstAccess`）を実装しており、元のトークン順とスパンを保持します（`Statement` と `MetaBlock` は `ToTokens` を実装していません）。
 
 ## リフレクション — `TypeInfo` と `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 

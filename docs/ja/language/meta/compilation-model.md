@@ -4,7 +4,7 @@ title: コンパイルモデル
 description: Verum のコンパイラがメタプログラミングをどのようにスケジュールするか — マルチパスアーキテクチャ、メタサンドボックス、決定性保証、およびリソース制限。
 locale: "ja"
 canonicalId: "language/meta/compilation-model"
-canonicalSha256: "ecc2a371813e92b4"
+canonicalSha256: "6a920236c2dfa04c"
 slug: "/ja/docs/language/meta/compilation-model"
 ---
 
@@ -51,7 +51,7 @@ cog 内のソースファイルが AST にパースされ、メタレジスト�
 
 パス 1 のレジストリを使用して、`MacroExpansionPhase`（`crates/verum_compiler/src/phases/macro_expansion.rs`。`verum_compiler::api::compile_with_config` に組み込まれています）がコンパイル時構文を展開します：
 
-1. 組み込みソース導出（`Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow`、`MysqlTypedRow`、およびプロジェクトの `Ord` と `Default`）が通常の `implement` ブロックを生成します。
+1. 組み込み導出が通常の `implement` ブロックを生成します（`verum_compiler::api::compile_with_config` はパス 1 の前に `Clone`、`PartialEq`、`Eq`、`Hash`、`TypedRow`、および `MysqlTypedRow` に対して `expand_source_derives` を実行します。`MacroExpansionPhase` はこれら 6 つに加えて `Debug`、`Default`、`Serialize`、`Deserialize`、`Display`、`Error`、`Builder`、`ShellRender`、および `Command` をカバーする `DeriveRegistry::new()` を使用し、`Ord` は `pipeline/derive_inject.rs` 内のプロジェクトパースパス上で注入されます）。
 2. タグ付きリテラル（`LiteralKind::Tagged`）が `LiteralRegistry` を通じてパースおよび検証されます。
 3. `MetaLinter` がメタ関数を安全でないパターン（`@safe`/`@unsafe`）について解析します。
 4. クォートのスプライスが健全性（hygiene）システムの下で展開され、続いて意図しない捕捉を検出するためのスプライス後健全性チェックが実行されます。

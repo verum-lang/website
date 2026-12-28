@@ -4,7 +4,7 @@ title: 主动模式
 description: F# 风格的用户自定义模式 —— 全模式、偏模式与参数化模式。
 locale: "zh"
 canonicalId: "language/active-patterns"
-canonicalSha256: "b88d6e71401caa6f"
+canonicalSha256: "fbf608ccaf50d61f"
 slug: "/zh/docs/language/active-patterns"
 ---
 
@@ -65,7 +65,7 @@ fn describe(n: Int) -> Text {
 ## 声明语法 {#declaration-grammar}
 
 ```ebnf
-pattern_def         = visibility , 'pattern' , identifier
+pattern_def         = visibility , 'pattern' , identifier , [ generics ]
                     , [ pattern_type_params ]
                     , '(' , pattern_params , ')'
                     , '->' , type_expr , '=' , expression , ';' ;
@@ -125,6 +125,12 @@ match temperature {
 ```
 
 **第一组**圆括号是模式参数；**第二组**是匹配目标。参数化的全模式在 `match` 分支中始终使用双括号：`InRange(0, 100)()`。
+
+:::caution{title="模式参数目前仅被解析，尚未接入类型检查"}
+
+解析器接受两组括号的参数化语法（`pattern Name(p: T)(subject: U)`），但目前在构造 `PatternDecl` 时会丢弃第一组参数，且 `verum_types` 仅注册匹配目标参数。在参数绑定接入类型检查和降级流程之前，对于值参数化谓词，请使用无参数的全主动模式/偏主动模式或 `match` `if` 守卫。
+
+:::
 
 ## 偏模式 {#partial-patterns}
 
@@ -270,7 +276,7 @@ match n {
 ## 语法 {#grammar}
 
 ```ebnf
-pattern_def     = visibility , 'pattern' , identifier , [ pattern_type_params ]
+pattern_def     = visibility , 'pattern' , identifier , [ generics ] , [ pattern_type_params ]
                 , '(' , pattern_params , ')' , '->' , type_expr , '=' , expression , ';' ;
 
 active_pattern  = identifier , active_pattern_tail ;

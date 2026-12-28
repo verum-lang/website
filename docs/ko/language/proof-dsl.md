@@ -4,7 +4,7 @@ title: 증명 DSL
 description: Verum에서의 정리, 보조정리, 전술(tactic), 계산적 증명.
 locale: "ko"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/ko/docs/language/proof-dsl"
 ---
 
@@ -232,9 +232,9 @@ tactic oracle(goal: Prop, confidence: Float = 0.9) {
 
 오류로 즉시 거부됩니다(확장되지 않은 지역 `meta` 선언에 대한 호출도 마찬가지로
 `error<E0441>`로 거부됩니다). `tactic` 본문 내부에서는 위에서 설명했듯이 타입 검사가
-본문으로 진입하지 않으므로 거기서는 파서의 `E0410` 경고만 적용됩니다. 표준 라이브러리는
-`core/math/tactics.vr`에서 기본값이 꺼져 있는 `@cfg(feature = "llm_oracle")` 게이트
-뒤에 `@llm_oracle`을 참조하고 있습니다. 위 블록은 실행 가능한 코드가 아니라 오라클
+본문으로 진입하지 않으므로 거기서는 파서의 `E0410` 경고만 적용됩니다.
+`core/math/tactics.vr`에서 `tactic oracle`은 템플릿 전술로서 (`@cfg` 기능 게이트가
+아니라) `@verify(formal)`을 지닙니다. 위 블록은 실행 가능한 코드가 아니라 오라클
 전술의 의도된 형태를 보여 주는 예시로 읽으십시오.
 :::
 
@@ -271,7 +271,7 @@ theorem distributivity(a: Int, b: Int, c: Int)
 서로 구별되는 방식 정체성을 유지하며, 정초 귀납법에는 `ordered_by` 관계가 필요합니다. 레거시 전술 백엔드는
 검사된 제거자(eliminator)와 정초성 근거가 없는 두 방식을 거부하며, 일반 귀납법으로 대체하지 않습니다.
 알 수 없는 방식 이름도 거부됩니다. 개별 구조화 증명 단계로 쓰인 중첩 방식이나 항 본문, `using` 수정자, 지원되지 않는 전술 설정 블록 역시 거부됩니다.
-이름 있는 가설에는 일반 타입 지정 정리 매개변수를 사용하고, 따름정리의 결론은 명시적으로 서술하십시오. `given` 및 `from` 절은 지원되지 않습니다.
+이름 있는 가설에는 일반 타입 지정 정리 매개변수를 사용하고, 따름정리의 결론은 명시적으로 서술하십시오. `verum_fast_parser`는 레거시 `given` 및 `from` 절(이전 `grammar/verum.ebnf` 생성 규칙에만 남아 있음)을 거부하고 `proof by cases on <expr> { case ... }`를 허용합니다.
 
 구조화된 증명 `let` 바인딩의 타입 어노테이션은 구문 트리에 보존됩니다. 보존은 검증과 별개입니다.
 레거시 전술 백엔드는 범위, 타입, 정의성(definedness)을 검사하지 않기 때문에 지역 정의, 존재 증인 추출, 패턴 바인딩 연산을 거부합니다.

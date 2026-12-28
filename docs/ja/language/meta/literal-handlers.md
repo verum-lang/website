@@ -4,7 +4,7 @@ title: リテラルハンドラ
 description: "タグ付きリテラル（sql#\"...\"、rx#\"...\"、json#\"...\"、sh#\"...\"）、LiteralRegistry パーサ、タグ付き補間（${expr}）、@tagged_literal、および @interpolation_handler。"
 locale: "ja"
 canonicalId: "language/meta/literal-handlers"
-canonicalSha256: "4321581ebbf83776"
+canonicalSha256: "58b7edf268cdd8ae"
 slug: "/ja/docs/language/meta/literal-handlers"
 ---
 
@@ -109,9 +109,11 @@ let query = sql#"""
 | `xml#` | `Xml` | XML ドキュメントパーサ |
 | `yaml#`, `yml#` | `Yaml` | YAML ドキュメントパーサ |
 | `sql#`, `sql.postgres#`, `pg#`, `psql#`, `sql.sqlite#`, `sqlite#`, `sql.mysql#`, `mysql#` | `Sql` | 方言タグ、`${expr}` パラメータスロット、および 64 ビットステートメントフィンガープリントを備えた SQL パーサ |
-| `sh#` | `ShellCmd` | シェルコマンドテンプレート。VBC コード生成（`verum_vbc`）では `core.shell.command.ShellCommand.new(...)` へ直接ローワリングされ、`${expr}` は `core.shell.escape.Escaper.posix` により自動エスケープされます（`$unsafe{...}` はエスケープをバイパスします） |
 
-さらに、形式検証の契約アノテーション向けに `contract#"..."` が文法上で認識されます。
+さらに 2 つのタグが `LiteralRegistry::register_builtin_handlers()` の外部で処理されます：
+
+- **`sh#`**: （`ParsedLiteral::ShellCmd` アームが存在するにもかかわらず）`LiteralRegistry` のハンドラテーブルには事前登録されていません。VBC コード生成（`verum_vbc`）では `core.shell.command.ShellCommand.new(...)` へ直接ローワリングされ、`${expr}` は `core.shell.escape.Escaper.posix` により自動エスケープされます（`$unsafe{...}` はエスケープをバイパスします）。
+- **`contract#"..."`**: 形式検証の契約アノテーション向けに文法上で認識されます。
 
 ### カスタム `@tagged_literal` ハンドラの登録 {#registering-a-custom-taggedliteral-handler}
 

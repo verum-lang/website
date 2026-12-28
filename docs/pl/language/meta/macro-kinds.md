@@ -4,7 +4,7 @@ title: "Cztery rodzaje makr"
 description: "Makra wyprowadzające, atrybutowe, funkcjopodobne i deklaratywne w Verum — składnia, dane wejściowe, fragmenty gramatyki oraz wsparcie kompilatora."
 locale: "pl"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/pl/docs/language/meta/macro-kinds"
 ---
 
@@ -257,20 +257,23 @@ użyj zwykłej funkcji `fn`.
 
 ### Obsługiwane specyfikatory `meta_fragment` {#supported-metafragment-specifiers}
 
-Parser rozpoznaje dokładnie dziewięć poniższych specyfikatorów fragmentów dla
-parametrów `meta`:
+`grammar/verum.ebnf` definiuje dziewięć specyfikatorów fragmentów dla parametrów
+`meta` (uwaga: `parse_meta_fragment` dopasowuje obecnie wyłącznie
+`TokenKind::Ident`, więc `type` oraz `pattern` — które lekser emituje jako
+tokeny słów kluczowych — są obecnie odrzucane przez parser, podczas gdy
+pozostałe siedem parsuje się poprawnie):
 
-| Specyfikator | Dopasowuje |
-|--------------|------------|
-| `expr` | Wyrażenie |
-| `stmt` | Instrukcję |
-| `type` | Wyrażenie typu |
-| `pattern` | Wzorzec dopasowania lub wiązania |
-| `ident` | Identyfikator |
-| `path` | Ścieżkę modułu lub typu rozdzielaną kropkami (np. `core.io.print`) |
-| `tt` | Dowolne zrównoważone drzewo tokenów |
-| `item` | Deklarację elementu najwyższego poziomu |
-| `block` | Blok `{ ... }` |
+| Specyfikator | Dopasowuje | Status parsera |
+|--------------|------------|----------------|
+| `expr` | Wyrażenie | Akceptowany |
+| `stmt` | Instrukcję | Akceptowany |
+| `type` | Wyrażenie typu | Tylko w gramatyce (leksowany jako słowo kluczowe) |
+| `pattern` | Wzorzec dopasowania lub wiązania | Tylko w gramatyce (leksowany jako słowo kluczowe) |
+| `ident` | Identyfikator | Akceptowany |
+| `path` | Ścieżkę modułu lub typu rozdzielaną kropkami (np. `core.io.print`) | Akceptowany |
+| `tt` | Dowolne zrównoważone drzewo tokenów | Akceptowany |
+| `item` | Deklarację elementu najwyższego poziomu | Akceptowany |
+| `block` | Blok `{ ... }` | Akceptowany |
 
 Nazwy fragmentów z języka Rust (`ty`, `pat`, `literal`, `meta`) **nie** są
 poprawnymi specyfikatorami fragmentów w Verum.

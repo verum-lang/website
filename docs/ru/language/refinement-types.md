@@ -4,7 +4,7 @@ title: Типы-уточнения
 description: "Документация Verum: Типы-уточнения."
 locale: "ru"
 canonicalId: "language/refinement-types"
-canonicalSha256: "e5e1fa91fad18b55"
+canonicalSha256: "028137b4615b80f1"
 slug: "/ru/docs/language/refinement-types"
 ---
 
@@ -477,10 +477,14 @@ fn insert<T: Ord>(xs: Sorted<T>, x: T) -> Sorted<T>
 > в расширенном контексте ctx ∪ `binder : base`; уточнение также принадлежит
 > `Universe(u)`.
 
-Когда предикат синтаксически нетривиален, разрешение в SMT происходит за пределами
-доверенной кодовой базы (TCB): `verum_smt` создаёт `SmtCertificate`, который
-функция ядра `replay_smt_cert` заново выводит в проверяемое свидетельство `CoreTerm`.
-Ошибка в решателе не может привести к принятию ложного уточнения.
+Когда предикат синтаксически нетривиален, разрешение в SMT выполняется за
+пределами доверенной кодовой базы (TCB). Тип `SmtCertificate` определён в
+`verum_kernel::cert` (с сопутствующей записью сертификата в
+`verum_verification::cert_replay`); функция `replay_smt_cert` из `verum_kernel`
+в настоящее время завершается с безопасным отказом
+(`Err(KernelError::UnsupportedSmtCertificate)`), не доверяя молча выводу
+решателя и не реконструируя свидетельство `CoreTerm` из внешнего
+SMT-доказательства.
 
 См. **[Архитектура → доверенное ядро](/ru/docs/architecture/trusted-kernel)**,
 где описано правило `Refine` и общая модель доверия.

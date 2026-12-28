@@ -4,7 +4,7 @@ title: FFI（外部関数インタフェース）
 description: "Verum ドキュメント: FFI（外部関数インタフェース）。"
 locale: "ja"
 canonicalId: "language/ffi"
-canonicalSha256: "aff3c97e709806c1"
+canonicalSha256: "6f0d9ad132fe5ddd"
 slug: "/ja/docs/language/ffi"
 ---
 
@@ -125,8 +125,8 @@ ffi MyLib {
 - **`ensures`** — ライブラリが約束する事後条件。
 - **`memory_effects`** — 呼び出しが何の読み取り、書き込み、割り当て、解放を行うか。選択肢は次のとおりです。
   - `Pure` — メモリ副作用（読み取り、書き込み、割り当て、解放）なし。
-  - `Reads(path)` — 指定されたメモリ領域から読み取る。
-  - `Writes(path)` — 指定されたメモリ領域に書き込む。
+  - `Reads(path, ...)` — 指定されたメモリ領域から読み取る（現行のパーサはカンマ区切りの複数パスを受け付け、`grammar/verum.ebnf` には単一パスの基本形式が記載されている）。
+  - `Writes(path, ...)` — 指定されたメモリ領域に書き込む。
   - `Allocates` — 新しいヒープメモリを割り当てる（呼び出し側が所有権を受け取る）。
   - `Deallocates(path)` — `path` のメモリを解放する。
   - `+` で結合可能：`Reads(input) + Writes(out) + Allocates`。
@@ -134,7 +134,7 @@ ffi MyLib {
 - **`errors_via`** — エラーの報告方法。
   - `None` — 失敗しない（infallible）。
   - `Errno` — スレッドローカルな `errno`。
-  - `ReturnCode(pattern)` — センチネル戻り値。パターンはエラーとみなす条件を表します。`ReturnCode(result < 0)` は「負の戻り値がエラー」を意味します。
+  - `ReturnCode(pattern)` — センチネル戻り値。現行のパーサは、`grammar/verum.ebnf` のパターン形式に加えて、`ReturnCode(result < 0)`（「負の戻り値がエラー」）のような比較式も受け付けます。
   - `ReturnValue(expr)` — 呼び出しが特定の識別値を返し、それが `expr` と等しい場合にエラーが通知されたことを示します。省略可能な `with Errno` 接尾辞は、`errno` がエラーコードを保持することを示します（例：`ReturnValue(0) with Errno`、またはポインタ戻り値に対する `result.is_null()` チェック）。
   - `Exception` — FFI エラープロトコル文法における外部アンワインド／例外境界（`extern "C++"` 自体は未サポートであるため、C++ ライブラリは `extern "C"` シムでラップしてください）。
 - **`@ownership(...)`** — 境界に対する単一の所有権モードを宣言します。モードは次のとおりです。
@@ -228,7 +228,7 @@ fn compare_bytes(left: *const Byte, right: *const Byte) -> Int32 {
 
 ## ビルドシステムとの統合 {#build-system-integration}
 
-`verum.toml`:
+`Verum.toml`（小文字の `verum.toml` はレガシーフォールバックとして受け付けられます）:
 
 ```toml
 [linker]

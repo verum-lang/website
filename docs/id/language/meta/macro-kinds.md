@@ -4,7 +4,7 @@ title: Empat Jenis Makro
 description: "Makro derive, atribut, mirip-fungsi, dan deklaratif di Verum — sintaks, masukan, fragmen tata bahasa, dan dukungan kompilator."
 locale: "id"
 canonicalId: "language/meta/macro-kinds"
-canonicalSha256: "ac9dc96e960ad0d6"
+canonicalSha256: "483e5c295592302f"
 slug: "/id/docs/language/meta/macro-kinds"
 ---
 
@@ -256,19 +256,23 @@ bila evaluasi diperlukan.
 
 ### Penentu `meta_fragment` yang didukung {#supported-metafragment-specifiers}
 
-Pengurai mengenali tepat sembilan penentu fragmen ini pada parameter `meta`:
+`grammar/verum.ebnf` mendefinisikan sembilan penentu fragmen pada parameter
+`meta` (catatan: `parse_meta_fragment` saat ini hanya mencocokkan
+`TokenKind::Ident`, sehingga `type` dan `pattern` — yang dipancarkan oleh lexer
+sebagai token kata kunci — saat ini ditolak oleh pengurai sementara ketujuh
+penentu lainnya diurai dengan bersih):
 
-| Penentu | Cocok dengan |
-|---------|--------------|
-| `expr` | Sebuah ekspresi |
-| `stmt` | Sebuah pernyataan |
-| `type` | Sebuah ekspresi tipe |
-| `pattern` | Pola pencocokan atau pengikatan |
-| `ident` | Sebuah pengidentifikasi |
-| `path` | Jalur modul atau tipe bertitik (mis. `core.io.print`) |
-| `tt` | Pohon token seimbang apa pun |
-| `item` | Deklarasi item tingkat atas |
-| `block` | Blok `{ ... }` |
+| Penentu | Cocok dengan | Status pengurai |
+|---------|--------------|-----------------|
+| `expr` | Sebuah ekspresi | Diterima |
+| `stmt` | Sebuah pernyataan | Diterima |
+| `type` | Sebuah ekspresi tipe | Tata bahasa saja (di-lex sebagai kata kunci) |
+| `pattern` | Pola pencocokan atau pengikatan | Tata bahasa saja (di-lex sebagai kata kunci) |
+| `ident` | Sebuah pengidentifikasi | Diterima |
+| `path` | Jalur modul atau tipe bertitik (mis. `core.io.print`) | Diterima |
+| `tt` | Pohon token seimbang apa pun | Diterima |
+| `item` | Deklarasi item tingkat atas | Diterima |
+| `block` | Blok `{ ... }` | Diterima |
 
 Nama fragmen Rust (`ty`, `pat`, `literal`, `meta`) **bukanlah** penentu
 fragmen Verum yang valid.

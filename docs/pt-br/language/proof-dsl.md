@@ -4,7 +4,7 @@ title: DSL de Provas
 description: "Teoremas, lemas, táticas e provas calculacionais em Verum."
 locale: "pt-br"
 canonicalId: "language/proof-dsl"
-canonicalSha256: "2fce00d45e3ceaf9"
+canonicalSha256: "cdc03b65601071d1"
 slug: "/pt-br/docs/language/proof-dsl"
 ---
 
@@ -253,10 +253,10 @@ em vez de ser tipado como `Unit` ou rebaixado para `nil` (chamadas a uma
 declaração `meta` local não expandida são similarmente recusadas com
 `error<E0441>`). Dentro de um corpo `tactic`, a verificação de tipos não entra
 no corpo (como observado acima), de modo que apenas o aviso `E0410` do parser
-se aplica ali. A biblioteca padrão referencia `@llm_oracle` em
-`core/math/tactics.vr` atrás de uma porta `@cfg(feature = "llm_oracle")` que
-vem desativada por padrão. Leia o bloco acima como a forma pretendida de uma
-tática oráculo, em vez de código executável.
+se aplica ali. Em `core/math/tactics.vr`, `tactic oracle` carrega
+`@verify(formal)` (não uma porta de recurso `@cfg`) como uma tática de modelo.
+Leia o bloco acima como a forma pretendida de uma tática oráculo, em vez de
+código executável.
 :::
 
 Veja **[reference/tactics — Táticas definidas pelo usuário](/pt-br/docs/reference/tactics#user-defined-tactics)**
@@ -299,7 +299,9 @@ ele não substitui por indução comum. Nomes de métodos desconhecidos são rej
 Corpos aninhados de método ou termo usados como passos individuais de prova estruturada,
 modificadores `using` e blocos de configuração de tática não suportados também são rejeitados.
 Use parâmetros de teorema tipados comuns para hipóteses nomeadas e enuncie a
-conclusão de um corolário explicitamente; cláusulas `given` e `from` não são suportadas.
+conclusão de um corolário explicitamente; `verum_fast_parser` rejeita cláusulas
+`given` e `from` legadas (que permanecem apenas em produções mais antigas de
+`grammar/verum.ebnf`) e aceita `proof by cases on <expr> { case ... }`.
 
 Anotações de tipo em vinculações `let` de provas estruturadas são retidas na árvore
 sintática. A retenção é separada da verificação: o backend legado de táticas

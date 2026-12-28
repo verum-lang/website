@@ -4,7 +4,7 @@ title: "토큰 스트림 API"
 description: "Verum 표준 라이브러리에 포함된 TokenStream, Token, Literal, TokenGroup, MetaSpan, CompileDiag, 그리고 core.meta.reflection 타입."
 locale: "ko"
 canonicalId: "language/meta/token-api"
-canonicalSha256: "2f518dc2cca89e71"
+canonicalSha256: "f5336af23ef842ee"
 slug: "/ko/docs/language/meta/token-api"
 ---
 
@@ -186,7 +186,7 @@ public type TokenGroup is {
 
 `core.meta.contexts.AstAccess`는 `TokenStream` 값을 불투명 컴파일러 핸들(`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`, `Statement`, `MetaBlock`)로 파싱하고, 오류 복구 파싱(`parse_*_recovery`), AST 순회(`visit_expr`, `visit_type`, `visit_item`, `visit_all_exprs`), 그리고 예쁜 출력(`pretty_print`, `pretty_print_expr`, `pretty_print_type`)을 지원합니다.
 
-여섯 가지 핸들 타입 모두 `ToTokens`(`meta fn to_tokens(&self) -> TokenStream using AstAccess`)를 구현하며, 원래의 토큰 순서와 스팬을 보존합니다.
+이 핸들 타입 중 네 가지(`MetaExpr`, `core.meta.contexts.Type`, `Item`, `Pattern`과 함께 `TokenStream`)가 `ToTokens`(`meta fn to_tokens(&self) -> TokenStream using AstAccess`)를 구현하며, 원래의 토큰 순서와 스팬을 보존합니다(`Statement`와 `MetaBlock`은 `ToTokens`를 구현하지 않습니다).
 
 ## 리플렉션 — `TypeInfo`와 `core.meta.reflection` {#reflection-typeinfo-and-core-meta-reflection}
 
