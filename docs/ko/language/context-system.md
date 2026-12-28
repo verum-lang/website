@@ -4,7 +4,7 @@ title: 컨텍스트 시스템
 description: "Verum 문서: 컨텍스트 시스템."
 locale: "ko"
 canonicalId: "language/context-system"
-canonicalSha256: "12110c4bad0de70c"
+canonicalSha256: "2059671be41b61af"
 slug: "/ko/docs/language/context-system"
 ---
 
@@ -181,7 +181,7 @@ extended_context_item = negative_context       (* !Context          *)
 using NoExternalIO = [!Network, !Database];
 
 pure fn sum(xs: &List<Int>) -> Int {
-    xs.iter().sum()
+    xs.iter().copied().sum()
 }
 
 fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
@@ -311,7 +311,7 @@ meta fn derive_eq<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag] { /* ... */ }
 ```
 
-언어에는 14개의 메타 전용 컨텍스트가 기본 포함되어 있습니다: `BuildAssets`, `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`. `MetaCore = [TypeInfo, AstAccess, CompileDiag]`와 같은 합성 그룹은 런타임 컨텍스트의 `using WebRequest = [...]` 패턴을 그대로 반영합니다. 전체 API 표면은 **[stdlib → meta](/ko/docs/stdlib/meta)**를 참조하십시오.
+언어에는 14개의 메타 전용 컨텍스트가 기본 포함되어 있습니다: `BuildAssets`, `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`. `MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]`와 같은 합성 그룹은 런타임 컨텍스트의 `using WebRequest = [...]` 패턴을 그대로 반영합니다. 전체 API 표면은 **[stdlib → meta](/ko/docs/stdlib/meta)**를 참조하십시오.
 
 ## 컨텍스트가 소거되는 경우 {#where-contexts-are-erased}
 
@@ -408,8 +408,8 @@ context Database {
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
-            Clock    = SystemClock.new(),
-            Database = PgAdapter.connect(&pg_config),
+            Clock    = system_clock(),
+            Database = PgAdapter.connect(&pg_config)?,
             Metrics  = PrometheusMetrics.new()
     {
         let mut server = HttpServer.bind(&":8080").await?;

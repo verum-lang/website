@@ -4,7 +4,7 @@ title: Patrones
 description: "Documentación de Verum: Patrones."
 locale: "es"
 canonicalId: "language/patterns"
-canonicalSha256: "78903bbcd81869e8"
+canonicalSha256: "f0e48fd72746ec25"
 slug: "/es/docs/language/patterns"
 ---
 
@@ -437,7 +437,7 @@ cualquiera de los dos comprobadores.
 | `warn_all_guarded`| `true`            | Cuando cada patrón de un `match` no vacío lleva una guarda, emite la advertencia W0603 `AllGuarded` en la lista `warnings` del resultado. |
 | `use_refinement`  | `true`            | Enruta tipos refinados (`Int{x: x > 0}`, etc.) a través del análisis consciente de refinamientos que elimina casos imposibles. |
 | `use_smt_guards`  | `false`           | Interruptor principal sobre la ruta de verificación de guardas respaldada por SMT. La ruta también requiere que `guard_verifier` sea `Some` (los invocadores inyectan desde `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `solver_timeout_ms` | `100`             | Reenviado a `SmtGuardConfig.timeout_ms` cuando se ejecuta la verificación formal de guardas. |
+| `smt_timeout_ms` | `100`             | Reenviado a `SmtGuardConfig.timeout_ms` cuando se ejecuta la verificación formal de guardas. |
 | `guard_verifier`  | `None`            | `&dyn GuardVerifier` inyectado opcional (rasgo de Rust interno del compilador en `verum_types`; las implementaciones de adaptador concretas residen en `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
@@ -466,6 +466,7 @@ cualquiera de los dos comprobadores.
 | `timeout_ms`         | `100`             | Tiempo límite por consulta reenviado al adaptador de solucionador activo. |
 | `max_guards`         | `10`              | Omite el análisis SMT cuando la cantidad de guardas supera este límite — recurre al veredicto puramente sintáctico con `skipped: true`. |
 | `extract_witnesses`  | `true`            | Indica si los contraejemplos SAT se exponen como entradas `SmtWitness`. |
+| `max_witnesses`      | `1`               | Limita el número de testigos contraejemplo de guardas SMT extraídos por cada `match`. |
 | `detect_redundancy`  | `true`            | Indica si la pasada de redundancia se ejecuta junto con la cobertura. |
 
 ## Generación de testigos {#witness-generation}

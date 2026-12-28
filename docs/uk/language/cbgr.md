@@ -4,7 +4,7 @@ title: "CBGR"
 description: "Документація Verum: CBGR."
 locale: "uk"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cc13f7a1ebb9248"
+canonicalSha256: "f46ad7be4a29bcd9"
 slug: "/uk/docs/language/cbgr"
 ---
 
@@ -13,8 +13,9 @@ slug: "/uk/docs/language/cbgr"
 **CBGR** (посилання з поколіннями та повноваженнями) — це типовий для Verum
 механізм безпеки пам'яті для посилань `&T`. Він виявляє звернення після
 звільнення (use-after-free) і подвійне звільнення (double-free) під час виконання
-з накладними витратами приблизно **15 наносекунд** на одне розіменування —
-швидше за `malloc`, повільніше за звернення до регістра.
+в межах **проєктного бюджету `< 15 нс`** на одне розіменування (виміряно на
+рівні **~1.2–1.7 нс** на теплих заголовках) — швидше за `malloc`, повільніше за
+звернення до регістра.
 
 Ця сторінка пояснює саму ідею. Подробиці структур даних див. у розділі
 **[Внутрішня будова CBGR](/uk/docs/architecture/cbgr-internals)**.
@@ -206,7 +207,7 @@ deref(r: ThinRef<T>) -> &T:
 було підвищено, командою:
 
 ```bash
-$ verum analyze --escape ./src/main.vr
+$ verum analyze --escape
 CBGR Escape Analysis Report
   Functions analyzed: 12
   Tier 1 (0ns):       47 references promoted (94.0%)

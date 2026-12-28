@@ -4,7 +4,7 @@ title: Sprachübersicht
 description: Die Übersicht über die Sprachoberfläche von Verum — lexikalische Struktur, Typen, Speicher, Kontexte, Berechnungseigenschaften, Metaprogrammierung und Beweise.
 locale: "de"
 canonicalId: "language/overview"
-canonicalSha256: "3a5cc3262e843e16"
+canonicalSha256: "326175437aeeda48"
 slug: "/de/docs/language/overview"
 ---
 
@@ -303,10 +303,10 @@ fn sum(xs: &List<Int>) -> Int {
 ### Schicht 4 hinzufügen — Kontexte und Capabilities {#add-layer-4-contexts-and-capabilities}
 
 ```verum
-fn read_config(path: &Path) throws(IoError) -> Config
+fn read_config(path: Text) throws(Text) -> Config
     using [FileSystem]
 {
-    let text = FileSystem.read_to_string(path)?;
+    let text = FileSystem.read_text(path)?;
     Config.parse(&text)
 }
 ```

@@ -4,7 +4,7 @@ title: 関数
 description: "Verum ドキュメント: 関数。"
 locale: "ja"
 canonicalId: "language/functions"
-canonicalSha256: "59f72f6eb206215e"
+canonicalSha256: "d0665aca3e97a2fb"
 slug: "/ja/docs/language/functions"
 ---
 
@@ -379,7 +379,7 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
 ```verum
 fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 {
-    let n = s.parse<Int>()?;
+    let n = s.parse_int()?;
     if n < 0 || n > 65535 {
         throw ParseError.OutOfRange(n);
     }

@@ -4,7 +4,7 @@ title: Literales etiquetados
 description: "Literales con tipo de dominio — sql#, json#, rx#, url#, d#, sh# y más."
 locale: "es"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/es/docs/language/tagged-literals"
 ---
 
@@ -189,7 +189,7 @@ simbólicos sin una declaración `type` concreta correspondiente en `core/`:
   HTTP, no un tipo de versión semántica).
 - **Solo nominales (sin declaración de tipo concreta en `core/`)**: `CsvData`,
   `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`,
-  `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`,
+  `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`, `Xml`,
   `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`,
   `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula` y
   `MusicNotation`.

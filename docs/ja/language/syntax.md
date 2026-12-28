@@ -4,7 +4,7 @@ title: "構文"
 description: "Verum の字句構造および構文の全体像。"
 locale: "ja"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/ja/docs/language/syntax"
 ---
 
@@ -412,7 +412,7 @@ counter += 1;                      // 代入
 (a, b) = (b, a);                   // 分配代入
 defer cleanup();                   // スコープ脱出時に常に実行
 errdefer log_error();              // エラー脱出時にのみ実行
-provide Clock = SystemClock.new(); // コンテキストの提供
+provide Clock = system_clock();    // コンテキストの提供
 foo();                             // 式文
 ```
 

@@ -4,7 +4,7 @@ title: Типи
 description: Уніфікована система типів Verum — примітиви, записи, сумарні типи, кортежі, масиви, зрізи, функції, узагальнення, типи-уточнення, залежні типи та типи з повноваженнями.
 locale: "uk"
 canonicalId: "language/types"
-canonicalSha256: "03f174d7567ca1c3"
+canonicalSha256: "0d8b8d47e8432671"
 slug: "/uk/docs/language/types"
 ---
 
@@ -512,8 +512,8 @@ fn send_to<T: Send + !Sync>(x: T) { ... }
 ## Типи-уточнення (огляд) {#refinement-types-preview}
 
 ```verum
-type Positive<T: Numeric> is T { self > T.zero() };
-type SortedList<T: Ord>   is List<T> { self.is_sorted() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type SortedList<T: Ord>                is List<T> { self.is_sorted() };
 ```
 
 Детально розглянуто в розділі **[Типи-уточнення](/uk/docs/language/refinement-types)**.

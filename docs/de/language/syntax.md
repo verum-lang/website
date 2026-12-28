@@ -4,7 +4,7 @@ title: Syntax
 description: Die vollständige lexikalische und syntaktische Oberfläche von Verum.
 locale: "de"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/de/docs/language/syntax"
 ---
 
@@ -493,7 +493,7 @@ counter += 1;                      // Zuweisung
 (a, b) = (b, a);                   // destrukturierende Zuweisung
 defer cleanup();                   // läuft immer beim Verlassen des Scopes
 errdefer log_error();              // läuft nur beim Verlassen mit Fehler
-provide Clock = SystemClock.new(); // Kontextbereitstellung
+provide Clock = system_clock();    // Kontextbereitstellung
 foo();                             // Ausdrucksanweisung
 ```
 

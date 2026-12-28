@@ -4,13 +4,13 @@ title: CBGR
 description: "Verum 文档：CBGR（基于能力与代际的引用）。"
 locale: "zh"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cc13f7a1ebb9248"
+canonicalSha256: "f46ad7be4a29bcd9"
 slug: "/zh/docs/language/cbgr"
 ---
 
 # CBGR —— 基于能力与代际的引用 {#cbgr-capability-based-generational-references}
 
-**CBGR（基于能力与代际的引用）**是 Verum 针对 `&T` 引用的默认内存安全机制。它能在运行时以每次解引用约 **15 纳秒**的开销检测释放后使用（use-after-free）与双重释放（double-free）——比 `malloc` 更快，比寄存器访问稍慢。
+**CBGR（基于能力与代际的引用）**是 Verum 针对 `&T` 引用的默认内存安全机制。它能在运行时在每次解引用 **`< 15 ns` 的设计预算**内（在热头部上实测为 **~1.2–1.7 ns**）检测释放后使用（use-after-free）与双重释放（double-free）——比 `malloc` 更快，比寄存器访问稍慢。
 
 本页阐述其核心思想。有关数据结构的细节，请参阅**[CBGR 内部原理](/zh/docs/architecture/cbgr-internals)**。
 
@@ -129,7 +129,7 @@ deref(r: ThinRef<T>) -> &T:
 编译器会为 `&T` 生成完整的 CBGR 检查（目标开销 `< 15 ns`）。而对于 `&checked T`，它**不会生成任何检查**——逃逸分析（`verum_cbgr` 中十一项编译期分析之一）已经证明该检查是不必要的。证明结果会记录在编译产物中；你可以通过以下命令查看哪些引用获得了提升：
 
 ```bash
-$ verum analyze --escape ./src/main.vr
+$ verum analyze --escape
 CBGR Escape Analysis Report
   Functions analyzed: 12
   Tier 1 (0ns):       47 references promoted (94.0%)

@@ -4,7 +4,7 @@ title: ジェネリクス
 description: "型パラメータ、境界、高階型（HKT）、存在型、カインド注釈、コンテキスト多相、ユニバース多相。"
 locale: "ja"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/ja/docs/language/generics"
 ---
 
@@ -137,18 +137,18 @@ implement<T: Display> Display for List<T> {
 
 ### インスタンス化ごとのディスパッチ {#per-instantiation-dispatch}
 
-固有の `implement` ブロックが 1 つ以上の型パラメータを具象型に固定すると、そこで定義されたメソッドは一致するインスタンス化に対して**のみ**到達可能になります。標準ライブラリは、このようにして `Register<T, MODE>` のようなアクセス・タグ付きの型をモデル化しています。
+固有の `implement` ブロックが 1 つ以上の型パラメータを具象型に固定すると、そこで定義されたメソッドは一致するインスタンス化に対して**のみ**到達可能になります。`core.sys.mmio` は、このようにして `MmioRegister<T, MODE>`（および `VerifiedRegister<T, MODE>`）のようなアクセス・タグ付きの型をモデル化しています。
 
 ```verum
 // `read` は MODE = ReadOnly / ReadWrite / WriteOneToClear のときのみ存在する。
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` は MODE = WriteOnly / ReadWrite / … のときのみ存在する。
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly には `read` がある
     status.write(0x0001);        // ✗ 型チェック時に E400 — ReadOnly には `write` がない
 }
@@ -246,7 +246,7 @@ fn legacy_call(cell: LegacyCell<7>) -> LegacyCell<7> { legacy_id<7>(cell) }
 
 `2 + 3` のような閉じた算術式は、値引数を検査する前に評価されます。既存のパラメータを渡すと、そのパラメータの同一性が保持されます。一般的なシンボリックインデックス算術は表現されません。結果が要求されたドメインを満たす場合であっても、`Extent<N + 1>` や `Extent<N - 1>` は拒否されます。これらを暗黙に `Extent<N>` として扱うことはできません。
 
-関連型ファミリー上の値パラメータはまだサポートされていません。そのローカル値束縛子には独自の同一性、キャリア、ドメインが必要であり、関連ファミリー上の通常の型パラメータはこの証拠を提供しません。
+関連型ファミリーは、宣言所有のキャリア同一性とドメイン検査を伴う値パラメータ（`meta Int`、`meta Bool`、篩付き値ドメイン、および型と値の混合テレスコープ）もサポートしています。**[プロトコル → ジェネリック関連型](/ja/docs/language/protocols#generic-associated-types-gats)**を参照してください。
 
 ### ランタイムとライブラリの境界 {#runtime-and-library-boundaries}
 
@@ -441,17 +441,17 @@ fn retain_at<u: Level>(value: Type(u)) -> Type(u) { value }
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-呼び出し側が型引数を省略するとデフォルト値が使われます。
+呼び出し側が型引数を省略するとデフォルト値が使われます（なお、`core.collections.Map<K, V>` 自体は 2 つの型パラメータを取り、`DefaultHasher` を使用します）。
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H はデフォルトで FxHasher
+let m: HashTable<Text, Int> = HashTable.new();
+// H はデフォルトで DefaultHasher
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H は明示的に SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H は明示的に CustomHasher
 ```
 
 後続のデフォルト値では先行する型引数を使用できます。たとえば `Packet<A, B = Boxed<A>, C = B>` において `Packet<Int>` と書くと、`B` と `C` の両方が `Boxed<Int>` 型になります。`Packet<Int, Bool>` と書くと `C` は `Bool` 型になります。

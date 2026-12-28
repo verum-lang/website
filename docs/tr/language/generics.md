@@ -4,7 +4,7 @@ title: Genel Türler
 description: "Tür parametreleri, sınırlar, yüksek mertebeli türler (HKT), varoluşsal türler, kind açıklamaları, bağlam çok biçimliliği ve evren çok biçimliliği."
 locale: "tr"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/tr/docs/language/generics"
 ---
 
@@ -137,18 +137,18 @@ implement<T: Display> Display for List<T> {
 
 ### Örnekleme başına dağıtım {#per-instantiation-dispatch}
 
-Doğal (inherent) bir `implement` bloğu bir veya daha fazla tür parametresini somut bir türe sabitlediğinde, orada tanımlanan yöntemlere **yalnızca** eşleşen örneklemelerde ulaşılabilir. Standart kütüphane `Register<T, MODE>` gibi erişim etiketli türleri bu şekilde modeller:
+Doğal (inherent) bir `implement` bloğu bir veya daha fazla tür parametresini somut bir türe sabitlediğinde, orada tanımlanan yöntemlere **yalnızca** eşleşen örneklemelerde ulaşılabilir. `core.sys.mmio`, `MmioRegister<T, MODE>` (ve `VerifiedRegister<T, MODE>`) gibi erişim etiketli türleri bu şekilde modeller:
 
 ```verum
 // `read` yalnızca MODE = ReadOnly / ReadWrite / WriteOneToClear olduğunda vardır.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` yalnızca MODE = WriteOnly / ReadWrite / … olduğunda vardır.
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly `read` yöntemine sahiptir
     status.write(0x0001);        // ✗ Tür denetiminde E400 — ReadOnly'nin `write` yöntemi yoktur
 }
@@ -253,7 +253,7 @@ fn legacy_call(cell: LegacyCell<7>) -> LegacyCell<7> { legacy_id<7>(cell) }
 
 `2 + 3` gibi kapalı aritmetik, bir değer argümanını denetlemeden önce değerlendirilir. Mevcut bir parametreyi geçirmek o parametrenin kimliğini korur. Genel sembolik dizin aritmetiği temsil edilmez: sonuçları gereken tanım kümesini sağladığında bile `Extent<N + 1>` ve `Extent<N - 1>` reddedilir. Bunlar sessizce `Extent<N>` olarak ele alınamaz.
 
-İlişkili tür aileleri üzerindeki değer parametreleri henüz desteklenmemektedir. Yerel değer bağlayıcıları kendi kimliklerini, taşıyıcılarını ve tanım kümelerini gerektirir; ilişkili aileler üzerindeki sıradan tür parametreleri bu kanıtı sağlamaz.
+İlişkili tür aileleri, bildirimin sahip olduğu taşıyıcı kimliği ve tanım kümesi denetimiyle değer parametrelerini (`meta Int`, `meta Bool`, iyileştirilmiş değer tanım kümeleri ve karma tür/değer teleskopları) de destekler; bkz. **[Protokoller → Jenerik İlişkili Türler](/tr/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Çalışma zamanı ve kütüphane sınırları {#runtime-and-library-boundaries}
 
@@ -449,17 +449,17 @@ Hiyerarşi, içe aktarılan imzalar, denetlenen düzey çıkarsaması ve sınır
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-Çağıran tür argümanını atladığında varsayılan kullanılır:
+Çağıran tür argümanını atladığında varsayılan kullanılır (`core.collections.Map<K, V>` türünün kendisinin iki tür parametresi aldığına ve `DefaultHasher` kullandığına dikkat edin):
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H varsayılan olarak FxHasher'dır
+let m: HashTable<Text, Int> = HashTable.new();
+// H varsayılan olarak DefaultHasher'dır
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H açıkça SipHasher'dır
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H açıkça CustomHasher'dır
 ```
 
 Sondaki bir varsayılan daha önceki tür argümanlarını kullanabilir. Örneğin `Packet<A, B = Boxed<A>, C = B>` ile `Packet<Int>` yazmak hem `B` hem de `C` parametrelerine `Boxed<Int>` türünü verir. `Packet<Int, Bool>` yazmak `C` parametresine `Bool` türünü verir.

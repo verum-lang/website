@@ -4,7 +4,7 @@ title: "Literały znakowane"
 description: "Literały typowane domenowo — sql#, json#, rx#, url#, d#, sh# i inne."
 locale: "pl"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/pl/docs/language/tagged-literals"
 ---
 
@@ -187,7 +187,7 @@ nazwy nominalne bez odpowiadającej konkretnej deklaracji `type` w `core/`:
   protokołu HTTP, a nie typem wersji semantycznej).
 - **Wyłącznie nominalne (brak konkretnej deklaracji typu w `core/`)**:
   `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`,
-  `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`,
+  `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`,
   `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`,
   `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`,
   `ChemicalFormula` oraz `MusicNotation`.

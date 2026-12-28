@@ -4,7 +4,7 @@ title: Sistem Konteks
 description: "Dokumentasi Verum: Sistem Konteks."
 locale: "id"
 canonicalId: "language/context-system"
-canonicalSha256: "12110c4bad0de70c"
+canonicalSha256: "2059671be41b61af"
 slug: "/id/docs/language/context-system"
 ---
 
@@ -239,7 +239,7 @@ Konteks negatif mengecualikan konteks *runtime* yang dideklarasikan (seperti `Ne
 using NoExternalIO = [!Network, !Database];
 
 pure fn sum(xs: &List<Int>) -> Int {
-    xs.iter().sum()
+    xs.iter().copied().sum()
 }
 
 fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
@@ -411,7 +411,7 @@ Empat belas konteks khusus meta disertakan bersama bahasa: `BuildAssets`,
 `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`, `MacroState`,
 `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`,
 `MetaBench`, `StageInfo`, `Hygiene`. Grup komposit seperti
-`MetaCore = [TypeInfo, AstAccess, CompileDiag]` mencerminkan pola
+`MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]` mencerminkan pola
 `using WebRequest = [...]` untuk konteks waktu jalan. Lihat
 **[stdlib → meta](/id/docs/stdlib/meta)** untuk permukaan API lengkapnya.
 
@@ -555,8 +555,8 @@ context Database {
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
-            Clock    = SystemClock.new(),
-            Database = PgAdapter.connect(&pg_config),
+            Clock    = system_clock(),
+            Database = PgAdapter.connect(&pg_config)?,
             Metrics  = PrometheusMetrics.new()
     {
         let mut server = HttpServer.bind(&":8080").await?;

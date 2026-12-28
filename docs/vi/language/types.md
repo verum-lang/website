@@ -4,7 +4,7 @@ title: "Kiểu dữ liệu"
 description: "Hệ thống kiểu thống nhất của Verum — kiểu nguyên thủy, bản ghi, kiểu tổng, bộ giá trị, mảng, lát cắt, hàm, kiểu tổng quát, kiểu tinh chỉnh, kiểu phụ thuộc và kiểu giới hạn quyền năng."
 locale: "vi"
 canonicalId: "language/types"
-canonicalSha256: "03f174d7567ca1c3"
+canonicalSha256: "0d8b8d47e8432671"
 slug: "/vi/docs/language/types"
 ---
 
@@ -379,8 +379,8 @@ Xem **[Kiểu tổng quát](/vi/docs/language/generics)** để biết đầy đ
 ## Kiểu tinh chỉnh (xem trước) {#refinement-types-preview}
 
 ```verum
-type Positive<T: Numeric> is T { self > T.zero() };
-type SortedList<T: Ord>   is List<T> { self.is_sorted() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type SortedList<T: Ord>                is List<T> { self.is_sorted() };
 ```
 
 Được trình bày chi tiết trong **[Kiểu tinh chỉnh](/vi/docs/language/refinement-types)**.

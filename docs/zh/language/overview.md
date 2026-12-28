@@ -4,7 +4,7 @@ title: "语言概览"
 description: "Verum 语言全貌图谱——词法结构、类型、内存、上下文、计算属性、元编程与证明。"
 locale: "zh"
 canonicalId: "language/overview"
-canonicalSha256: "3a5cc3262e843e16"
+canonicalSha256: "326175437aeeda48"
 slug: "/zh/docs/language/overview"
 ---
 
@@ -221,10 +221,10 @@ fn sum(xs: &List<Int>) -> Int {
 ### 添加第 4 层 — 上下文与能力 {#add-layer-4-contexts-and-capabilities}
 
 ```verum
-fn read_config(path: &Path) throws(IoError) -> Config
+fn read_config(path: Text) throws(Text) -> Config
     using [FileSystem]
 {
-    let text = FileSystem.read_to_string(path)?;
+    let text = FileSystem.read_text(path)?;
     Config.parse(&text)
 }
 ```

@@ -4,7 +4,7 @@ title: Generics
 description: "Typparameter, Schranken, HKT, Existenztypen, Kind-Annotationen, Kontextpolymorphie, Universumspolymorphie."
 locale: "de"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/de/docs/language/generics"
 ---
 
@@ -174,19 +174,19 @@ implement<T: Display> Display for List<T> {
 
 Wenn ein inhärenter `implement`-Block einen oder mehrere Typparameter an
 einen konkreten Typ bindet, sind die dort definierten Methoden **nur** auf
-passenden Instanziierungen erreichbar. So modelliert die Stdlib
-zugriffsmarkierte Typen wie `Register<T, MODE>`:
+passenden Instanziierungen erreichbar. So modelliert `core.sys.mmio`
+zugriffsmarkierte Typen wie `MmioRegister<T, MODE>` (und `VerifiedRegister<T, MODE>`):
 
 ```verum
 // `read` existiert nur, wenn MODE = ReadOnly / ReadWrite / WriteOneToClear.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` existiert nur, wenn MODE = WriteOnly / ReadWrite / …
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly hat `read`
     status.write(0x0001);        // ✗ E400 bei der Typprüfung — ReadOnly hat kein `write`
 }
@@ -343,10 +343,10 @@ nicht repräsentiert: `Extent<N + 1>` und `Extent<N - 1>` werden
 abgelehnt, auch wenn ihr Ergebnis die erforderliche Domäne erfüllen
 würde. Sie können nicht stillschweigend als `Extent<N>` behandelt werden.
 
-Wertparameter auf assoziierten Typfamilien werden noch nicht unterstützt.
-Ihre lokalen Wertbinder benötigen eine eigene Identität, einen eigenen
-Träger und eine eigene Domäne; gewöhnliche Typparameter auf
-assoziierten Familien liefern diesen Nachweis nicht.
+Assoziierte Typfamilien unterstützen ebenfalls Wertparameter (`meta Int`,
+`meta Bool`, verfeinerte Wertdomänen sowie gemischte Typ-/Wert-Teleskope)
+mit deklarationseigener Trägeridentität und Domänenprüfung; siehe
+**[Protokolle → Generische assoziierte Typen](/de/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Laufzeit- und Bibliotheksgrenzen {#runtime-and-library-boundaries}
 
@@ -612,18 +612,19 @@ importierte Signaturen, geprüfte Stufeninferenz und ihre Grenzen.
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
 Der Standardwert wird verwendet, wenn der Aufrufer das Typargument
-weglässt:
+weglässt (beachten Sie, dass `core.collections.Map<K, V>` selbst zwei
+Typparameter entgegennimmt und `DefaultHasher` verwendet):
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H ist standardmäßig FxHasher
+let m: HashTable<Text, Int> = HashTable.new();
+// H ist standardmäßig DefaultHasher
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H ist explizit SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H ist explizit CustomHasher
 ```
 
 Ein nachgestellter Standardwert kann frühere Typargumente verwenden.

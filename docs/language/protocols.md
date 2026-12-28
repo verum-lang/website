@@ -72,7 +72,7 @@ implement Display for User {
     }
 }
 
-implement<T: Numeric + Ord> Iterator for Range<T> {
+implement<T: Numeric + One + Ord> Iterator for Range<T> {
     type Item = T;
     fn next(&mut self) -> Maybe<T> {
         if self.current < self.end {

@@ -4,7 +4,7 @@ title: Genéricos
 description: "Parâmetros de tipo, restrições, HKT, tipos existenciais, anotações de kind, polimorfismo de contexto e polimorfismo de universo."
 locale: "pt-br"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/pt-br/docs/language/generics"
 ---
 
@@ -165,19 +165,19 @@ implement<T: Display> Display for List<T> {
 
 Quando um bloco `implement` inerente fixa um ou mais parâmetros de tipo em
 um tipo concreto, os métodos definidos ali são **apenas** acessíveis em
-instanciações correspondentes. É assim que a biblioteca padrão modela tipos marcados por acesso
-como `Register<T, MODE>`:
+instanciações correspondentes. É assim que `core.sys.mmio` modela tipos marcados por acesso
+como `MmioRegister<T, MODE>` (e `VerifiedRegister<T, MODE>`):
 
 ```verum
 // `read` só existe quando MODE = ReadOnly / ReadWrite / WriteOneToClear.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` só existe quando MODE = WriteOnly / ReadWrite / …
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly possui `read`
     status.write(0x0001);        // ✗ E400 na verificação de tipos — ReadOnly não possui `write`
 }
@@ -317,9 +317,10 @@ Aritmética simbólica geral de índices não é representada: `Extent<N + 1>` e
 `Extent<N - 1>` são rejeitados, inclusive quando seu resultado satisfaria o
 domínio exigido. Eles não podem ser tratados silenciosamente como `Extent<N>`.
 
-Parâmetros de valor em famílias de tipos associados ainda não têm suporte. Seus
-vinculadores de valor locais exigem identidade, portador e domínio próprios; parâmetros
-de tipo comuns em famílias associadas não fornecem essa evidência.
+Famílias de tipos associados também oferecem suporte a parâmetros de valor (`meta Int`,
+`meta Bool`, domínios de valor refinados e telescópios mistos de tipo/valor) com
+identidade de portador pertencente à declaração e verificação de domínio; consulte
+**[Protocolos → Tipos associados genéricos](/pt-br/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Limites de tempo de execução e de bibliotecas {#runtime-and-library-boundaries}
 
@@ -567,17 +568,19 @@ importadas, inferência de nível verificada e seus limites.
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-O padrão é usado quando o chamador omite o argumento de tipo:
+O padrão é usado quando o chamador omite o argumento de tipo (note que
+`core.collections.Map<K, V>` em si recebe dois parâmetros de tipo e usa
+`DefaultHasher`):
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H é FxHasher por padrão
+let m: HashTable<Text, Int> = HashTable.new();
+// H é DefaultHasher por padrão
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H explicitamente SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H explicitamente CustomHasher
 ```
 
 Um padrão à direita pode usar argumentos de tipo anteriores. Por exemplo, com `Packet<A, B = Boxed<A>, C = B>`, escrever `Packet<Int>` dá tanto a `B` quanto a `C` o tipo `Boxed<Int>`. Escrever `Packet<Int, Bool>` dá a `C` o tipo `Bool`.

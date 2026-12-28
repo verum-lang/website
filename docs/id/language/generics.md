@@ -4,7 +4,7 @@ title: Generik
 description: "Parameter tipe, batasan (bounds), HKT, tipe eksistensial, anotasi kind, polimorfisme konteks, polimorfisme semesta (universe)."
 locale: "id"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/id/docs/language/generics"
 ---
 
@@ -165,19 +165,19 @@ implement<T: Display> Display for List<T> {
 
 Ketika blok `implement` inheren mengunci satu atau lebih parameter tipe ke
 tipe konkret, metode yang didefinisikan di sana **hanya** dapat dijangkau pada
-instansiasi yang cocok. Beginilah pustaka standar memodelkan tipe bertanda-akses
-seperti `Register<T, MODE>`:
+instansiasi yang cocok. Beginilah `core.sys.mmio` memodelkan tipe bertanda-akses
+seperti `MmioRegister<T, MODE>` (dan `VerifiedRegister<T, MODE>`):
 
 ```verum
 // `read` only exists when MODE = ReadOnly / ReadWrite / WriteOneToClear.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` only exists when MODE = WriteOnly / ReadWrite / …
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly memiliki `read`
     status.write(0x0001);        // ✗ E400 pada pemeriksaan tipe — ReadOnly tidak memiliki `write`
 }
@@ -317,9 +317,10 @@ Aritmetika indeks simbolik umum tidak direpresentasikan: `Extent<N + 1>` dan
 `Extent<N - 1>` ditolak, termasuk ketika hasilnya akan memenuhi
 domain yang disyaratkan. Keduanya tidak dapat diam-diam diperlakukan sebagai `Extent<N>`.
 
-Parameter nilai pada keluarga tipe terasosiasi belum didukung. Pengikat
-nilai lokalnya membutuhkan identitas, pembawa, dan domainnya sendiri; parameter
-tipe biasa pada keluarga terasosiasi tidak menyediakan bukti ini.
+Keluarga tipe terasosiasi juga mendukung parameter nilai (`meta Int`, `meta Bool`,
+domain nilai dengan penyempurnaan, dan teleskop campuran tipe/nilai) dengan identitas
+pembawa milik deklarasi serta pemeriksaan domain; lihat
+**[Protokol → Tipe terkait generik (GAT)](/id/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Batas waktu-jalan dan pustaka {#runtime-and-library-boundaries}
 
@@ -567,17 +568,19 @@ yang diimpor, inferensi tingkat terperiksa, dan batasannya.
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-Nilai bawaan digunakan ketika pemanggil menghilangkan argumen tipe:
+Nilai bawaan digunakan ketika pemanggil menghilangkan argumen tipe (perhatikan bahwa
+`core.collections.Map<K, V>` sendiri menerima dua parameter tipe dan menggunakan
+`DefaultHasher`):
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H adalah FxHasher secara bawaan
+let m: HashTable<Text, Int> = HashTable.new();
+// H adalah DefaultHasher secara bawaan
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H secara eksplisit SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H secara eksplisit CustomHasher
 ```
 
 Nilai bawaan di akhir dapat menggunakan argumen tipe sebelumnya. Misalnya, dengan `Packet<A, B = Boxed<A>, C = B>`, menulis `Packet<Int>` memberikan baik `B` maupun `C` tipe `Boxed<Int>`. Menulis `Packet<Int, Bool>` memberikan `C` tipe `Bool`.

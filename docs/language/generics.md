@@ -161,19 +161,19 @@ implement<T: Display> Display for List<T> {
 
 When an inherent `implement` block pins one or more type parameters to
 a concrete type, the methods defined there are **only** reachable on
-matching instantiations. This is how the stdlib models access-tagged
-types like `Register<T, MODE>`:
+matching instantiations. This is how `core.sys.mmio` models access-tagged
+types like `MmioRegister<T, MODE>` (and `VerifiedRegister<T, MODE>`):
 
 ```verum
 // `read` only exists when MODE = ReadOnly / ReadWrite / WriteOneToClear.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` only exists when MODE = WriteOnly / ReadWrite / …
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly has `read`
     status.write(0x0001);        // ✗ E400 at type check — ReadOnly has no `write`
 }
@@ -313,9 +313,10 @@ General symbolic index arithmetic is not represented: `Extent<N + 1>` and
 `Extent<N - 1>` are rejected, including when their result would satisfy the
 required domain. They cannot be silently treated as `Extent<N>`.
 
-Value parameters on associated type families are not supported yet. Their
-local value binders require their own identity, carrier and domain; ordinary
-type parameters on associated families do not provide this evidence.
+Associated type families also support value parameters (`meta Int`, `meta Bool`,
+refined value domains, and mixed type/value telescopes) with declaration-owned
+carrier identity and domain checking; see
+**[Protocols → Generic Associated Types](/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Runtime and library boundaries
 
@@ -563,17 +564,19 @@ signatures, checked level inference and its limits.
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-The default is used when the caller omits the type argument:
+The default is used when the caller omits the type argument (note that
+`core.collections.Map<K, V>` itself takes two type parameters and uses
+`DefaultHasher`):
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H is FxHasher by default
+let m: HashTable<Text, Int> = HashTable.new();
+// H is DefaultHasher by default
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H explicitly SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H explicitly CustomHasher
 ```
 
 A trailing default can use earlier type arguments. For example, with `Packet<A, B = Boxed<A>, C = B>`, writing `Packet<Int>` gives both `B` and `C` the type `Boxed<Int>`. Writing `Packet<Int, Bool>` gives `C` the type `Bool`.

@@ -4,7 +4,7 @@ title: "Motifs"
 description: "Documentation Verum : Motifs."
 locale: "fr"
 canonicalId: "language/patterns"
-canonicalSha256: "78903bbcd81869e8"
+canonicalSha256: "f0e48fd72746ec25"
 slug: "/fr/docs/language/patterns"
 ---
 
@@ -444,7 +444,7 @@ vérificateur.
 | `warn_all_guarded` | `true`  | Lorsque chaque motif d’un `match` non vide porte une garde, émet l’avertissement W0603 `AllGuarded` dans la liste `warnings` du résultat. |
 | `use_refinement`   | `true`  | Achemine les types raffinés (`Int{x: x > 0}`, etc.) via l’analyse sensible aux raffinements qui élimine les cas impossibles. |
 | `use_smt_guards`   | `false` | Interrupteur principal du chemin de vérification des gardes adossé à SMT. Ce chemin exige également que `guard_verifier` soit `Some` (les appelants injectent depuis `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `solver_timeout_ms` | `100`   | Transmis à `SmtGuardConfig.timeout_ms` lors de la vérification formelle des gardes. |
+| `smt_timeout_ms`   | `100`   | Transmis à `SmtGuardConfig.timeout_ms` lors de la vérification formelle des gardes. |
 | `guard_verifier`   | `None`  | `&dyn GuardVerifier` injecté en option (trait Rust interne au compilateur dans `verum_types` ; les implémentations d’adaptateurs concrètes vivent dans `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
@@ -473,6 +473,7 @@ vérificateur.
 | `timeout_ms`         | `100`   | Délai maximal par requête transmis à l’adaptateur de solveur actif. |
 | `max_guards`         | `10`    | Ignore l’analyse SMT lorsque le nombre de gardes dépasse cette limite — se replie sur le verdict purement syntaxique avec `skipped: true`. |
 | `extract_witnesses`  | `true`  | Indique si les contre-exemples SAT sont exposés en tant qu’entrées `SmtWitness`. |
+| `max_witnesses`      | `1`     | Plafonne le nombre de témoins contre-exemples de gardes SMT extraits par `match`. |
 | `detect_redundancy`  | `true`  | Indique si la passe de redondance s’exécute conjointement avec la couverture. |
 
 ## Génération de témoins {#witness-generation}

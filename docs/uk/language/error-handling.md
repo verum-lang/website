@@ -4,7 +4,7 @@ title: Обробка помилок
 description: "Документація Verum: Обробка помилок."
 locale: "uk"
 canonicalId: "language/error-handling"
-canonicalSha256: "319eef3518946566"
+canonicalSha256: "58e2e159e63d4900"
 slug: "/uk/docs/language/error-handling"
 ---
 
@@ -32,7 +32,7 @@ type Result<T, E> is
 
 ```verum
 fn load_config() -> Result<Config, Error> {
-    let bytes = fs.read("config.toml")?;    // при Err — достроковий вихід
+    let bytes = fs.read(&Path.from_str("config.toml"))?;    // при Err — достроковий вихід
     let text  = Text.from_utf8(&bytes)?;
     toml.parse(&text)
 }
@@ -173,11 +173,9 @@ async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
 Для нестабільних зовнішніх залежностей:
 
 ```verum
-let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold:   5,
-    reset_timeout_ms:    30_000,
-    half_open_max_calls: 1,
-});
+let mut breaker = CircuitBreaker.new(
+    CircuitBreakerConfig.new(5, 30_000, 1),
+);
 
 // Вимикач не обгортає замикання напряму — перевіряйте готовність перед викликом.
 // Він відповідає, чи дозволено виклик, і отримує повідомлення про його результат.
@@ -251,10 +249,9 @@ type NonEmpty<T> is List<T> { self.len() > 0 };
 async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
     using [Http, Logger]
 {
-    let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-        failure_threshold: 3, reset_timeout_ms: 10_000,
-        half_open_max_calls: 1,
-    });
+    let mut breaker = CircuitBreaker.new(
+        CircuitBreakerConfig.new(3, 10_000, 1),
+    );
 
     for ev in events.iter() {
         // Повторна спроба — це ВІЛЬНА функція, що приймає конфігурацію, а не метод

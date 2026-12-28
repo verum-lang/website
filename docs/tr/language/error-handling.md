@@ -4,7 +4,7 @@ title: Hata Yönetimi
 description: "Verum dokümantasyonu: Hata Yönetimi."
 locale: "tr"
 canonicalId: "language/error-handling"
-canonicalSha256: "319eef3518946566"
+canonicalSha256: "58e2e159e63d4900"
 slug: "/tr/docs/language/error-handling"
 ---
 
@@ -32,7 +32,7 @@ type Result<T, E> is
 
 ```verum
 fn load_config() -> Result<Config, Error> {
-    let bytes = fs.read("config.toml")?;    // Err durumunda erken dön
+    let bytes = fs.read(&Path.from_str("config.toml"))?;    // Err durumunda erken dön
     let text  = Text.from_utf8(&bytes)?;
     toml.parse(&text)
 }
@@ -234,11 +234,9 @@ Gözetim stratejileri (`SupervisionStrategy`):
 Kararsız alt akış (downstream) bağımlılıkları için:
 
 ```verum
-let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold:   5,
-    reset_timeout_ms:    30_000,
-    half_open_max_calls: 1,
-});
+let mut breaker = CircuitBreaker.new(
+    CircuitBreakerConfig.new(5, 30_000, 1),
+);
 
 // Devre kesici kapanışları doğrudan sarmalamaz — çağrıdan önce hazır olma durumunu denetleyin.
 // Bir çağrıya izin verilip verilmediğini yanıtlar ve çağrının nasıl geçtiği kendisine bildirilir.
@@ -331,10 +329,9 @@ type NonEmpty<T> is List<T> { self.len() > 0 };
 async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
     using [Http, Logger]
 {
-    let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-        failure_threshold: 3, reset_timeout_ms: 10_000,
-        half_open_max_calls: 1,
-    });
+    let mut breaker = CircuitBreaker.new(
+        CircuitBreakerConfig.new(3, 10_000, 1),
+    );
 
     for ev in events.iter() {
         // Yeniden deneme bir `retry` nesnesi üzerindeki bir yöntem değil,

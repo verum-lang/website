@@ -4,7 +4,7 @@ title: Pola
 description: "Dokumentasi Verum: Pola."
 locale: "id"
 canonicalId: "language/patterns"
-canonicalSha256: "78903bbcd81869e8"
+canonicalSha256: "f0e48fd72746ec25"
 slug: "/id/docs/language/patterns"
 ---
 
@@ -430,7 +430,7 @@ perilaku teramati yang sama melalui pemeriksa mana pun.
 | `warn_all_guarded`  | `true`  | Ketika setiap pola dalam match non-kosong membawa penjaga, memancarkan peringatan W0603 `AllGuarded` ke daftar `warnings` hasil. |
 | `use_refinement`    | `true`  | Merutekan tipe penyempurnaan (`Int{x: x > 0}` dll.) melalui analisis sadar-penyempurnaan yang mengeliminasi kasus yang tidak mungkin. |
 | `use_smt_guards`    | `false` | Sakelar utama atas jalur verifikasi penjaga berbasis SMT. Jalur ini juga mensyaratkan `guard_verifier` bernilai `Some` (pemanggil menginjeksikan dari `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `solver_timeout_ms` | `100`   | Diteruskan ke `SmtGuardConfig.timeout_ms` ketika verifikasi penjaga formal berjalan. |
+| `smt_timeout_ms` | `100`   | Diteruskan ke `SmtGuardConfig.timeout_ms` ketika verifikasi penjaga formal berjalan. |
 | `guard_verifier`    | `None`  | `&dyn GuardVerifier` opsional yang diinjeksikan (trait Rust internal kompilator di `verum_types`; implementasi adaptor konkret berada di `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
@@ -459,6 +459,7 @@ perilaku teramati yang sama melalui pemeriksa mana pun.
 | `timeout_ms`        | `100`  | Batas waktu per kueri yang diteruskan ke adaptor solver aktif. |
 | `max_guards`        | `10`   | Melewati analisis SMT ketika jumlah penjaga melebihi nilai ini — kembali ke putusan sintaktis saja dengan `skipped: true`. |
 | `extract_witnesses` | `true` | Apakah contoh penyangkal SAT dimunculkan sebagai entri `SmtWitness`. |
+| `max_witnesses`     | `1`    | Membatasi jumlah saksi contoh penyangkal penjaga SMT yang diekstrak per match. |
 | `detect_redundancy` | `true` | Apakah pass redundansi berjalan bersamaan dengan cakupan. |
 
 ## Pembuatan saksi {#witness-generation}

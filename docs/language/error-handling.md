@@ -28,7 +28,7 @@ type Result<T, E> is
 
 ```verum
 fn load_config() -> Result<Config, Error> {
-    let bytes = fs.read("config.toml")?;    // on Err, return early
+    let bytes = fs.read(&Path.from_str("config.toml"))?;    // on Err, return early
     let text  = Text.from_utf8(&bytes)?;
     toml.parse(&text)
 }
@@ -223,11 +223,9 @@ Supervision strategies (`SupervisionStrategy`):
 For flaky downstream dependencies:
 
 ```verum
-let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold:   5,
-    reset_timeout_ms:    30_000,
-    half_open_max_calls: 1,
-});
+let mut breaker = CircuitBreaker.new(
+    CircuitBreakerConfig.new(5, 30_000, 1),
+);
 
 // The breaker does not wrap closures directly — check readiness before the call.
 // It answers whether a call is allowed and is told how the call went.
@@ -316,10 +314,9 @@ type NonEmpty<T> is List<T> { self.len() > 0 };
 async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
     using [Http, Logger]
 {
-    let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-        failure_threshold: 3, reset_timeout_ms: 10_000,
-        half_open_max_calls: 1,
-    });
+    let mut breaker = CircuitBreaker.new(
+        CircuitBreakerConfig.new(3, 10_000, 1),
+    );
 
     for ev in events.iter() {
         // Retry is a FREE function taking a config, not a method on a

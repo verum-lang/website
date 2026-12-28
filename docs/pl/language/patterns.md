@@ -4,7 +4,7 @@ title: "Wzorce"
 description: "Dokumentacja Verum: Wzorce."
 locale: "pl"
 canonicalId: "language/patterns"
-canonicalSha256: "78903bbcd81869e8"
+canonicalSha256: "f0e48fd72746ec25"
 slug: "/pl/docs/language/patterns"
 ---
 
@@ -430,7 +430,7 @@ takie samo obserwowalne zachowanie w obu mechanizmach sprawdzających.
 | `warn_all_guarded`| `true`           | Gdy każdy wzorzec w niepustym `match` ma strażnika, emituje ostrzeżenie W0603 `AllGuarded` do listy `warnings` wyniku. |
 | `use_refinement`  | `true`           | Kieruje typy uściślające (`Int{x: x > 0}` itd.) przez analizę świadomą uściśleń, która eliminuje przypadki niemożliwe. |
 | `use_smt_guards`  | `false`          | Główny przełącznik ścieżki weryfikacji strażników wspieranej przez SMT. Ścieżka wymaga również ustawienia `guard_verifier` na `Some` (wywołujący wstrzykują z `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `solver_timeout_ms` | `100`          | Przekazywane do `SmtGuardConfig.timeout_ms`, gdy uruchamiana jest formalna weryfikacja strażników. |
+| `smt_timeout_ms` | `100`          | Przekazywane do `SmtGuardConfig.timeout_ms`, gdy uruchamiana jest formalna weryfikacja strażników. |
 | `guard_verifier`  | `None`           | Opcjonalny wstrzykiwany `&dyn GuardVerifier` (wewnętrzna cecha (trait) kompilatora w języku Rust w `verum_types`; konkretne implementacje adapterów znajdują się w `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
@@ -459,6 +459,7 @@ takie samo obserwowalne zachowanie w obu mechanizmach sprawdzających.
 | `timeout_ms`         | `100`            | Limit czasu pojedynczego zapytania przekazywany do aktywnego adaptera solvera. |
 | `max_guards`         | `10`             | Pomija analizę SMT, gdy liczba strażników przekracza tę wartość — wraca do werdyktu czysto składniowego z `skipped: true`. |
 | `extract_witnesses`  | `true`           | Określa, czy kontrprzykłady SAT są prezentowane jako wpisy `SmtWitness`. |
+| `max_witnesses`      | `1`              | Ogranicza liczbę świadków kontrprzykładów strażników SMT wyodrębnianych na jedno dopasowanie. |
 | `detect_redundancy`  | `true`           | Określa, czy przebieg sprawdzania nadmiarowości działa równolegle z analizą pokrycia. |
 
 ## Generowanie świadków {#witness-generation}

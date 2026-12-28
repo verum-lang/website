@@ -4,7 +4,7 @@ title: Generici
 description: "Parametri di tipo, vincoli, HKT, esistenziali, annotazioni di kind, polimorfismo di contesto, polimorfismo di universo."
 locale: "it"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/it/docs/language/generics"
 ---
 
@@ -138,18 +138,18 @@ implement<T: Display> Display for List<T> {
 
 ### Dispatch per singola istanziazione {#per-instantiation-dispatch}
 
-Quando un blocco `implement` inerente fissa uno o più parametri di tipo a un tipo concreto, i metodi definiti lì dentro sono raggiungibili **solo** sulle istanziazioni corrispondenti. È così che la stdlib modella i tipi contrassegnati dall'accesso come `Register<T, MODE>`:
+Quando un blocco `implement` inerente fissa uno o più parametri di tipo a un tipo concreto, i metodi definiti lì dentro sono raggiungibili **solo** sulle istanziazioni corrispondenti. È così che `core.sys.mmio` modella i tipi contrassegnati dall'accesso come `MmioRegister<T, MODE>` (e `VerifiedRegister<T, MODE>`):
 
 ```verum
 // `read` esiste solo quando MODE = ReadOnly / ReadWrite / WriteOneToClear.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` esiste solo quando MODE = WriteOnly / ReadWrite / …
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly ha `read`
     status.write(0x0001);        // ✗ E400 al type check — ReadOnly non ha `write`
 }
@@ -247,7 +247,8 @@ fn legacy_call(cell: LegacyCell<7>) -> LegacyCell<7> { legacy_id<7>(cell) }
 
 L'aritmetica chiusa come `2 + 3` viene valutata prima di verificare un argomento di valore. Passare un parametro esistente preserva l'identità di quel parametro. L'aritmetica simbolica generale sugli indici non è rappresentata: `Extent<N + 1>` ed `Extent<N - 1>` vengono rifiutati, anche quando il loro risultato soddisferebbe il dominio richiesto. Non possono essere trattati silenziosamente come `Extent<N>`.
 
-I parametri di valore sulle famiglie di tipi associati non sono ancora supportati. I loro binder di valore locali richiedono identità, portatore e dominio propri; i normali parametri di tipo sulle famiglie associate non forniscono questa evidenza.
+Le famiglie di tipi associati supportano inoltre i parametri di valore (`meta Int`, `meta Bool`, domini di valori raffinati e telescopi misti di tipo/valore) con identità del portatore e verifica del dominio di proprietà della dichiarazione; vedi
+**[Protocolli → Tipi associati generici](/it/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Confini di runtime e libreria {#runtime-and-library-boundaries}
 
@@ -442,17 +443,19 @@ Vedi [universi](/it/docs/language/universes) per la gerarchia, le firme importat
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-Il valore predefinito viene usato quando il chiamante omette l'argomento di tipo:
+Il valore predefinito viene usato quando il chiamante omette l'argomento di tipo (nota che
+`core.collections.Map<K, V>` stesso accetta due parametri di tipo e usa
+`DefaultHasher`):
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H è FxHasher per impostazione predefinita
+let m: HashTable<Text, Int> = HashTable.new();
+// H è DefaultHasher per impostazione predefinita
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H esplicitamente SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H esplicitamente CustomHasher
 ```
 
 Un valore predefinito successivo può usare argomenti di tipo precedenti. Ad esempio, con `Packet<A, B = Boxed<A>, C = B>`, scrivere `Packet<Int>` assegna sia a `B` sia a `C` il tipo `Boxed<Int>`. Scrivere `Packet<Int, Bool>` assegna a `C` il tipo `Bool`.

@@ -4,7 +4,7 @@ title: "Literal gắn thẻ"
 description: "Literal định kiểu theo miền — sql#, json#, rx#, url#, d#, sh#, và nhiều loại khác."
 locale: "vi"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/vi/docs/language/tagged-literals"
 ---
 
@@ -188,7 +188,7 @@ không có khai báo `type` cụ thể tương ứng trong `core/`:
   giao thức HTTP chứ không phải kiểu phiên bản ngữ nghĩa).
 - **Chỉ danh nghĩa (không có khai báo kiểu cụ thể trong `core/`)**: `CsvData`,
   `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`,
-  `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`,
+  `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`,
   `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`,
   `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`,
   `GeoCoord`, `ChemicalFormula`, và `MusicNotation`.

@@ -4,7 +4,7 @@ title: Sözdizimi
 description: Verum'un eksiksiz sözcüksel ve sözdizimsel yüzeyi.
 locale: "tr"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/tr/docs/language/syntax"
 ---
 
@@ -493,7 +493,7 @@ counter += 1;                      // atama
 (a, b) = (b, a);                   // yapı bozumlu atama
 defer cleanup();                   // kapsam çıkışında her zaman çalışır
 errdefer log_error();              // yalnızca hata çıkışında çalışır
-provide Clock = SystemClock.new(); // bağlam sağlama
+provide Clock = system_clock();    // bağlam sağlama
 foo();                             // ifade deyimi
 ```
 

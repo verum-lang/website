@@ -4,7 +4,7 @@ title: 오류 처리
 description: "Verum 문서: 오류 처리."
 locale: "ko"
 canonicalId: "language/error-handling"
-canonicalSha256: "319eef3518946566"
+canonicalSha256: "58e2e159e63d4900"
 slug: "/ko/docs/language/error-handling"
 ---
 
@@ -32,7 +32,7 @@ type Result<T, E> is
 
 ```verum
 fn load_config() -> Result<Config, Error> {
-    let bytes = fs.read("config.toml")?;    // Err일 경우 조기 반환
+    let bytes = fs.read(&Path.from_str("config.toml"))?;    // Err일 경우 조기 반환
     let text  = Text.from_utf8(&bytes)?;
     toml.parse(&text)
 }
@@ -167,11 +167,9 @@ async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
 불안정한 다운스트림 의존성을 위한 기능입니다:
 
 ```verum
-let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold:   5,
-    reset_timeout_ms:    30_000,
-    half_open_max_calls: 1,
-});
+let mut breaker = CircuitBreaker.new(
+    CircuitBreakerConfig.new(5, 30_000, 1),
+);
 
 // 브레이커는 클로저를 직접 감싸지 않습니다 — 호출 전에 준비 상태를 확인하세요.
 // 호출이 허용되는지 답하고 호출 결과를 보고받습니다.
@@ -245,10 +243,9 @@ type NonEmpty<T> is List<T> { self.len() > 0 };
 async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
     using [Http, Logger]
 {
-    let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-        failure_threshold: 3, reset_timeout_ms: 10_000,
-        half_open_max_calls: 1,
-    });
+    let mut breaker = CircuitBreaker.new(
+        CircuitBreakerConfig.new(3, 10_000, 1),
+    );
 
     for ev in events.iter() {
         // 재시도는 `retry` 객체의 메서드가 아니라 설정을 받는 자유(free) 함수입니다:

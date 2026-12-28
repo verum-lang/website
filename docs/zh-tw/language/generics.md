@@ -4,7 +4,7 @@ title: 泛型
 description: "型別參數、約束邊界、高階型別 (HKT)、存在型別、kind 標註、上下文多型與宇宙多型。"
 locale: "zh-tw"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/zh-tw/docs/language/generics"
 ---
 
@@ -137,18 +137,18 @@ implement<T: Display> Display for List<T> {
 
 ### 依具現化分派 {#per-instantiation-dispatch}
 
-當固有 `implement` 區塊將一個或多個型別參數固定為具體型別時，該處定義的方法**僅**能在匹配的具現化上存取。標準程式庫正是以此方式為帶有存取權限標籤的型別（例如 `Register<T, MODE>`）建模：
+當固有 `implement` 區塊將一個或多個型別參數固定為具體型別時，該處定義的方法**僅**能在匹配的具現化上存取。`core.sys.mmio` 正是以此方式為帶有存取權限標籤的型別（例如 `MmioRegister<T, MODE>` 與 `VerifiedRegister<T, MODE>`）建模：
 
 ```verum
 // `read` 僅在 MODE = ReadOnly / ReadWrite / WriteOneToClear 時存在。
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` 僅在 MODE = WriteOnly / ReadWrite / … 時存在。
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly 具有 `read`
     status.write(0x0001);        // ✗ 型別檢查時發生 E400 — ReadOnly 沒有 `write`
 }
@@ -246,7 +246,7 @@ fn legacy_call(cell: LegacyCell<7>) -> LegacyCell<7> { legacy_id<7>(cell) }
 
 諸如 `2 + 3` 之類的封閉算術運算式會在檢查值引數之前先行求值。傳遞既有參數會保留該參數的同一性。一般符號索引算術目前不被表示：`Extent<N + 1>` 與 `Extent<N - 1>` 皆會被拒絕，即使其結果可滿足所需的值域亦然。它們不能被悄悄當作 `Extent<N>` 來處理。
 
-目前尚未支援相關型別族（associated type families）上的值參數。它們的區域值繫結器需要自身的同一性、載體與值域；相關型別族上的一般型別參數無法提供這項證據。
+相關型別族（associated type families）亦支援值參數（`meta Int`、`meta Bool`、精化值域，以及混合型別／值望遠鏡（telescopes）），並具備由宣告所擁有的載體同一性與值域檢查；請參閱 **[協定 → 泛型關聯型別（GAT）](/zh-tw/docs/language/protocols#generic-associated-types-gats)**。
 
 ### 執行期與程式庫邊界 {#runtime-and-library-boundaries}
 
@@ -441,17 +441,17 @@ fn retain_at<u: Level>(value: Type(u)) -> Type(u) { value }
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-當呼叫端省略該型別引數時，便會使用預設值：
+當呼叫端省略該型別引數時，便會使用預設值（請注意，`core.collections.Map<K, V>` 本身接受兩個型別參數，並使用 `DefaultHasher`）：
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H 預設為 FxHasher
+let m: HashTable<Text, Int> = HashTable.new();
+// H 預設為 DefaultHasher
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H 明確指定為 SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H 明確指定為 CustomHasher
 ```
 
 排在後方的預設值可以使用先前的型別引數。例如，在 `Packet<A, B = Boxed<A>, C = B>` 中，寫下 `Packet<Int>` 會讓 `B` 與 `C` 兩者皆獲得型別 `Boxed<Int>`。寫下 `Packet<Int, Bool>` 則會讓 `C` 獲得型別 `Bool`。

@@ -4,7 +4,7 @@ title: Typen
 description: Verums einheitliches Typsystem — Primitive, Records, Summentypen, Tupel, Arrays, Slices, Funktionen, Generics, Verfeinerungstypen, abhängige Typen und Capability-Typen.
 locale: "de"
 canonicalId: "language/types"
-canonicalSha256: "03f174d7567ca1c3"
+canonicalSha256: "0d8b8d47e8432671"
 slug: "/de/docs/language/types"
 ---
 
@@ -531,8 +531,8 @@ Die vollständige Syntax für Typparameter finden Sie unter
 ## Verfeinerungstypen (Vorschau) {#refinement-types-preview}
 
 ```verum
-type Positive<T: Numeric> is T { self > T.zero() };
-type SortedList<T: Ord>   is List<T> { self.is_sorted() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type SortedList<T: Ord>                is List<T> { self.is_sorted() };
 ```
 
 Behandelt unter **[Verfeinerungstypen](/de/docs/language/refinement-types)**.

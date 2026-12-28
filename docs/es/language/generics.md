@@ -4,7 +4,7 @@ title: Genéricos
 description: "Parámetros de tipo, restricciones, HKT, existenciales, anotaciones de kind, polimorfismo de contextos y polimorfismo de universos."
 locale: "es"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/es/docs/language/generics"
 ---
 
@@ -169,19 +169,19 @@ implement<T: Display> Display for List<T> {
 
 Cuando un bloque `implement` inherente fija uno o más parámetros de tipo a un
 tipo concreto, los métodos definidos allí **solo** son alcanzables en las
-instanciaciones coincidentes. Así es como la biblioteca estándar modela tipos
-etiquetados por acceso como `Register<T, MODE>`:
+instanciaciones coincidentes. Así es como `core.sys.mmio` modela tipos
+etiquetados por acceso como `MmioRegister<T, MODE>` (y `VerifiedRegister<T, MODE>`):
 
 ```verum
 // `read` solo existe cuando MODE = ReadOnly / ReadWrite / WriteOneToClear.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` solo existe cuando MODE = WriteOnly / ReadWrite / …
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly tiene `read`
     status.write(0x0001);        // ✗ E400 al comprobar tipos — ReadOnly no tiene `write`
 }
@@ -330,10 +330,10 @@ La aritmética simbólica general de índices no se representa: `Extent<N + 1>` 
 `Extent<N - 1>` se rechazan, incluso cuando su resultado satisfaría el dominio
 requerido. No pueden tratarse silenciosamente como `Extent<N>`.
 
-Los parámetros de valor en familias de tipos asociados aún no están admitidos.
-Sus ligadores de valor locales requieren su propia identidad, portador y
-dominio; los parámetros de tipo ordinarios en familias asociadas no aportan
-esta evidencia.
+Las familias de tipos asociados también admiten parámetros de valor (`meta Int`,
+`meta Bool`, dominios de valor refinados y telescopios mixtos de tipo/valor) con
+identidad de portador propia de la declaración y comprobación de dominios; véase
+**[Protocolos → Tipos asociados genéricos](/es/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Fronteras en tiempo de ejecución y bibliotecas {#runtime-and-library-boundaries}
 
@@ -588,17 +588,19 @@ importadas, la inferencia comprobada de niveles y sus límites.
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-El valor por defecto se usa cuando quien llama omite el argumento de tipo:
+El valor por defecto se usa cuando quien llama omite el argumento de tipo
+(tenga en cuenta que `core.collections.Map<K, V>` propiamente dicho toma dos
+parámetros de tipo y usa `DefaultHasher`):
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H es FxHasher por defecto
+let m: HashTable<Text, Int> = HashTable.new();
+// H es DefaultHasher por defecto
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H explícitamente SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H explícitamente CustomHasher
 ```
 
 Un valor por defecto posterior puede usar argumentos de tipo anteriores. Por

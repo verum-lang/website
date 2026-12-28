@@ -4,7 +4,7 @@ title: "Синтаксис"
 description: "Полная лексическая и синтаксическая поверхность языка Verum."
 locale: "ru"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/ru/docs/language/syntax"
 ---
 
@@ -488,7 +488,7 @@ counter += 1;                      // присваивание
 (a, b) = (b, a);                   // деструктурирующее присваивание
 defer cleanup();                   // выполняется всегда при выходе из области видимости
 errdefer log_error();              // выполняется только при выходе с ошибкой
-provide Clock = SystemClock.new(); // предоставление контекста
+provide Clock = system_clock();    // предоставление контекста
 foo();                             // выражение-инструкция
 ```
 

@@ -4,7 +4,7 @@ title: Sistema de contextos
 description: "Documentación de Verum: Sistema de contextos."
 locale: "es"
 canonicalId: "language/context-system"
-canonicalSha256: "12110c4bad0de70c"
+canonicalSha256: "2059671be41b61af"
 slug: "/es/docs/language/context-system"
 ---
 
@@ -242,7 +242,7 @@ Los contextos negativos excluyen contextos en tiempo de ejecución declarados (c
 using NoExternalIO = [!Network, !Database];
 
 pure fn sum(xs: &List<Int>) -> Int {
-    xs.iter().sum()
+    xs.iter().copied().sum()
 }
 
 fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
@@ -417,7 +417,7 @@ Catorce contextos específicos de metaprogramación vienen integrados en el
 lenguaje: `BuildAssets`, `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`,
 `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`,
 `MetaBench`, `StageInfo`, `Hygiene`. Grupos compuestos como
-`MetaCore = [TypeInfo, AstAccess, CompileDiag]` reflejan el patrón
+`MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]` reflejan el patrón
 `using WebRequest = [...]` para contextos de tiempo de ejecución. Consulta
 **[stdlib → meta](/es/docs/stdlib/meta)** para conocer toda la superficie de la API.
 
@@ -562,8 +562,8 @@ context Database {
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
-            Clock    = SystemClock.new(),
-            Database = PgAdapter.connect(&pg_config),
+            Clock    = system_clock(),
+            Database = PgAdapter.connect(&pg_config)?,
             Metrics  = PrometheusMetrics.new()
     {
         let mut server = HttpServer.bind(&":8080").await?;

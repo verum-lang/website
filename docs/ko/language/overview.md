@@ -4,7 +4,7 @@ title: 언어 개요
 description: "Verum 언어 표면의 전체 지도 — 어휘 구조, 타입, 메모리, 컨텍스트, 계산 속성, 메타프로그래밍 및 증명."
 locale: "ko"
 canonicalId: "language/overview"
-canonicalSha256: "3a5cc3262e843e16"
+canonicalSha256: "326175437aeeda48"
 slug: "/ko/docs/language/overview"
 ---
 
@@ -292,10 +292,10 @@ fn sum(xs: &List<Int>) -> Int {
 ### 계층 4 추가 — 컨텍스트와 역량 {#add-layer-4-contexts-and-capabilities}
 
 ```verum
-fn read_config(path: &Path) throws(IoError) -> Config
+fn read_config(path: Text) throws(Text) -> Config
     using [FileSystem]
 {
-    let text = FileSystem.read_to_string(path)?;
+    let text = FileSystem.read_text(path)?;
     Config.parse(&text)
 }
 ```

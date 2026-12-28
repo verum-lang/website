@@ -4,7 +4,7 @@ title: Mẫu
 description: "Tài liệu Verum: Mẫu."
 locale: "vi"
 canonicalId: "language/patterns"
-canonicalSha256: "78903bbcd81869e8"
+canonicalSha256: "f0e48fd72746ec25"
 slug: "/vi/docs/language/patterns"
 ---
 
@@ -425,7 +425,7 @@ Bộ kiểm tra tính vét cạn cung cấp bốn bề mặt cấu hình, mà m�
 | `warn_all_guarded` | `true` | Khi mọi mẫu trong một `match` không rỗng đều mang biểu thức bảo vệ, phát ra cảnh báo W0603 `AllGuarded` vào danh sách `warnings` của kết quả. |
 | `use_refinement` | `true` | Định tuyến các kiểu tinh chỉnh (`Int{x: x > 0}` v.v.) qua phân tích có nhận thức tinh chỉnh để loại bỏ các trường hợp bất khả thi. |
 | `use_smt_guards` | `false` | Công tắc chính cho nhánh kiểm chứng biểu thức bảo vệ dùng SMT. Nhánh này cũng yêu cầu `guard_verifier` là `Some` (bên gọi truyền vào từ `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `solver_timeout_ms` | `100` | Được chuyển tiếp vào `SmtGuardConfig.timeout_ms` khi chạy kiểm chứng biểu thức bảo vệ hình thức. |
+| `smt_timeout_ms` | `100` | Được chuyển tiếp vào `SmtGuardConfig.timeout_ms` khi chạy kiểm chứng biểu thức bảo vệ hình thức. |
 | `guard_verifier` | `None` | `&dyn GuardVerifier` tùy chọn được tiêm vào (trait Rust nội bộ của trình biên dịch nằm trong `verum_types`; các cài đặt bộ điều hợp cụ thể nằm trong `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
@@ -454,6 +454,7 @@ Bộ kiểm tra tính vét cạn cung cấp bốn bề mặt cấu hình, mà m�
 | `timeout_ms` | `100` | Thời gian chờ mỗi truy vấn được chuyển tiếp tới bộ điều hợp giải đang hoạt động. |
 | `max_guards` | `10` | Bỏ qua phân tích SMT khi số lượng biểu thức bảo vệ vượt quá ngưỡng này — quay về kết luận chỉ dựa trên cú pháp với `skipped: true`. |
 | `extract_witnesses` | `true` | Xác định có đưa các phản ví dụ SAT lên thành các mục `SmtWitness` hay không. |
+| `max_witnesses` | `1` | Giới hạn số lượng chứng nhân phản ví dụ biểu thức bảo vệ SMT được trích xuất cho mỗi phép match. |
 | `detect_redundancy` | `true` | Xác định có chạy lượt kiểm tra dư thừa song song với kiểm tra độ bao phủ hay không. |
 
 ## Sinh chứng nhân {#witness-generation}

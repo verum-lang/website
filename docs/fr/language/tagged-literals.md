@@ -4,7 +4,7 @@ title: Littéraux étiquetés
 description: "Littéraux typés par domaine — sql#, json#, rx#, url#, d#, sh#, et plus encore."
 locale: "fr"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/fr/docs/language/tagged-literals"
 ---
 
@@ -128,7 +128,7 @@ jpath#"..."    → JsonPath        // alias : jsonpath#
 Plusieurs types d’étiquettes attribués par `verum_types` sont des noms nominaux symboliques sans déclaration `type` concrète correspondante dans `core/` :
 
 - **Déclarés dans `core/`** : `Regex`, `GlobPattern`, `JsonPath`, `JsonValue`, `TomlValue`, `PathBuf`, `Url`, `IpAddr`, `Uuid`, `Time`, `Duration`, `Interval`, `Matrix`, `Vector`, `Tensor`, `SemVer` et `ShellCommand` (notez que `core.net.http.Version` est l’énumération de version du protocole HTTP plutôt qu’un type de version sémantique).
-- **Nominaux uniquement (sans déclaration de type concrète dans `core/`)** : `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula` et `MusicNotation`.
+- **Nominaux uniquement (sans déclaration de type concrète dans `core/`)** : `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula` et `MusicNotation`.
 
 De plus, le vérificateur de types maintient deux tables d’étiquettes distinctes : les littéraux source analysés comme `LiteralKind::Composite` (`crates/verum_types/src/infer/env.rs`) utilisent `Uri`, `Json`, `Yaml`, `Xml`, `HtmlTemplate`, `CssStyles`, `Hostname`, `ChemicalFormula`, `MusicNotation` et `GeoCoord`, tandis que `infer_tagged_literal_type` pour `LiteralKind::Tagged` (`crates/verum_types/src/infer/modules.rs`) associe ces étiquettes à `Url`, `JsonValue`, `YamlValue`, `XmlDocument`, `HtmlDocument`, `CssStylesheet`, `Host`, `Chemical`, `Musical` et `GeoPoint` (et associe également `json5#` à `JsonValue` et `ratio#` à `Ratio`). Comme le littéral source `url#"..."` emprunte le chemin `Composite`, il est typé `Uri` plutôt que `core.net.url.Url`.
 

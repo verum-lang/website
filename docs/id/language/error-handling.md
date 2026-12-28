@@ -4,7 +4,7 @@ title: Penanganan Kesalahan
 description: "Dokumentasi Verum: Penanganan Kesalahan."
 locale: "id"
 canonicalId: "language/error-handling"
-canonicalSha256: "319eef3518946566"
+canonicalSha256: "58e2e159e63d4900"
 slug: "/id/docs/language/error-handling"
 ---
 
@@ -32,7 +32,7 @@ type Result<T, E> is
 
 ```verum
 fn load_config() -> Result<Config, Error> {
-    let bytes = fs.read("config.toml")?;    // jika Err, kembali lebih awal
+    let bytes = fs.read(&Path.from_str("config.toml"))?;    // jika Err, kembali lebih awal
     let text  = Text.from_utf8(&bytes)?;
     toml.parse(&text)
 }
@@ -227,11 +227,9 @@ Strategi supervisi (`SupervisionStrategy`):
 Untuk dependensi hilir yang tidak stabil:
 
 ```verum
-let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold:   5,
-    reset_timeout_ms:    30_000,
-    half_open_max_calls: 1,
-});
+let mut breaker = CircuitBreaker.new(
+    CircuitBreakerConfig.new(5, 30_000, 1),
+);
 
 // Pemutus sirkuit tidak membungkus closure secara langsung — periksa kesiapan sebelum pemanggilan.
 // Ia menjawab apakah pemanggilan diizinkan dan diberi tahu bagaimana hasil pemanggilan tersebut.
@@ -320,10 +318,9 @@ type NonEmpty<T> is List<T> { self.len() > 0 };
 async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
     using [Http, Logger]
 {
-    let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-        failure_threshold: 3, reset_timeout_ms: 10_000,
-        half_open_max_calls: 1,
-    });
+    let mut breaker = CircuitBreaker.new(
+        CircuitBreakerConfig.new(3, 10_000, 1),
+    );
 
     for ev in events.iter() {
         // Percobaan ulang adalah fungsi BEBAS yang menerima konfigurasi, bukan metode pada

@@ -4,7 +4,7 @@ title: 型別
 description: "Verum 的統一型別系統 — 基本型別、記錄型別、和型別、元組、陣列、切片、函式、泛型、精化型別、相依型別與權能型別。"
 locale: "zh-tw"
 canonicalId: "language/types"
-canonicalSha256: "03f174d7567ca1c3"
+canonicalSha256: "0d8b8d47e8432671"
 slug: "/zh-tw/docs/language/types"
 ---
 
@@ -362,8 +362,8 @@ fn send_to<T: Send + !Sync>(x: T) { ... }
 ## 精化型別（預覽） {#refinement-types-preview}
 
 ```verum
-type Positive<T: Numeric> is T { self > T.zero() };
-type SortedList<T: Ord>   is List<T> { self.is_sorted() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type SortedList<T: Ord>                is List<T> { self.is_sorted() };
 ```
 
 詳情請參閱 **[精化型別](/zh-tw/docs/language/refinement-types)**。

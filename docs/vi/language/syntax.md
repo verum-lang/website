@@ -4,7 +4,7 @@ title: "Cú pháp"
 description: "Toàn bộ bề mặt từ vựng và cú pháp của Verum."
 locale: "vi"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/vi/docs/language/syntax"
 ---
 
@@ -417,7 +417,7 @@ counter += 1;                      // phép gán
 (a, b) = (b, a);                   // phép gán giải cấu trúc
 defer cleanup();                   // luôn chạy khi thoát phạm vi
 errdefer log_error();              // chỉ chạy khi thoát do lỗi
-provide Clock = SystemClock.new(); // cung cấp ngữ cảnh
+provide Clock = system_clock();    // cung cấp ngữ cảnh
 foo();                             // câu lệnh biểu thức
 ```
 

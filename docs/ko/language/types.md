@@ -4,7 +4,7 @@ title: 타입
 description: "Verum의 통합 타입 시스템 — 원시 타입, 레코드, 합 타입, 튜플, 배열, 슬라이스, 함수, 제네릭, 정제 타입, 의존 타입 및 역량 타입."
 locale: "ko"
 canonicalId: "language/types"
-canonicalSha256: "03f174d7567ca1c3"
+canonicalSha256: "0d8b8d47e8432671"
 slug: "/ko/docs/language/types"
 ---
 
@@ -509,8 +509,8 @@ fn send_to<T: Send + !Sync>(x: T) { ... }
 ## 정제 타입(미리 보기) {#refinement-types-preview}
 
 ```verum
-type Positive<T: Numeric> is T { self > T.zero() };
-type SortedList<T: Ord>   is List<T> { self.is_sorted() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type SortedList<T: Ord>                is List<T> { self.is_sorted() };
 ```
 
 자세한 내용은 **[정제 타입](/ko/docs/language/refinement-types)**에서

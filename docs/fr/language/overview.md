@@ -4,7 +4,7 @@ title: "Vue d’ensemble du langage"
 description: "La carte de la surface du langage Verum — structure lexicale, types, mémoire, contextes, propriétés computationnelles, métaprogrammation et preuves."
 locale: "fr"
 canonicalId: "language/overview"
-canonicalSha256: "3a5cc3262e843e16"
+canonicalSha256: "326175437aeeda48"
 slug: "/fr/docs/language/overview"
 ---
 
@@ -323,10 +323,10 @@ fn sum(xs: &List<Int>) -> Int {
 ### Ajouter la couche 4 — contextes et capacités {#add-layer-4-contexts-and-capabilities}
 
 ```verum
-fn read_config(path: &Path) throws(IoError) -> Config
+fn read_config(path: Text) throws(Text) -> Config
     using [FileSystem]
 {
-    let text = FileSystem.read_to_string(path)?;
+    let text = FileSystem.read_text(path)?;
     Config.parse(&text)
 }
 ```

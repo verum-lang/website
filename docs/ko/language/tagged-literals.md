@@ -4,7 +4,7 @@ title: 태그 리터럴
 description: "도메인 타입 리터럴 — sql#, json#, rx#, url#, d#, sh# 등."
 locale: "ko"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/ko/docs/language/tagged-literals"
 ---
 
@@ -128,7 +128,7 @@ jpath#"..."    → JsonPath        // alias: jsonpath#
 `verum_types`가 할당하는 여러 태그 타입은 `core/`에 대응하는 구체 `type` 선언이 없는 기호 명목 이름입니다:
 
 - **`core/`에 선언됨**: `Regex`, `GlobPattern`, `JsonPath`, `JsonValue`, `TomlValue`, `PathBuf`, `Url`, `IpAddr`, `Uuid`, `Time`, `Duration`, `Interval`, `Matrix`, `Vector`, `Tensor`, `SemVer`, 및 `ShellCommand`(`core.net.http.Version`은 유의적 버전 타입이 아니라 HTTP 프로토콜 버전 열거형임에 유의하십시오).
-- **명목 전용(구체 `core/` 타입 선언 없음)**: `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula`, 및 `MusicNotation`.
+- **명목 전용(구체 `core/` 타입 선언 없음)**: `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula`, 및 `MusicNotation`.
 
 또한 타입 검사기는 두 개의 별도 태그 테이블을 유지합니다. `LiteralKind::Composite`(`crates/verum_types/src/infer/env.rs`)로 파싱된 소스 리터럴은 `Uri`, `Json`, `Yaml`, `Xml`, `HtmlTemplate`, `CssStyles`, `Hostname`, `ChemicalFormula`, `MusicNotation`, `GeoCoord`를 사용하는 반면, `LiteralKind::Tagged`(`crates/verum_types/src/infer/modules.rs`)용 `infer_tagged_literal_type`은 해당 태그들을 `Url`, `JsonValue`, `YamlValue`, `XmlDocument`, `HtmlDocument`, `CssStylesheet`, `Host`, `Chemical`, `Musical`, `GeoPoint`로 매핑합니다(그리고 `json5#`를 `JsonValue`로, `ratio#`를 `Ratio`로도 매핑합니다). 소스의 `url#"..."`는 `Composite` 경로를 타므로 `core.net.url.Url`이 아니라 `Uri`로 타입이 지정됩니다.
 

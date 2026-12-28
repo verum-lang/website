@@ -4,7 +4,7 @@ title: 函式
 description: "Verum 文件：函式。"
 locale: "zh-tw"
 canonicalId: "language/functions"
-canonicalSha256: "59f72f6eb206215e"
+canonicalSha256: "d0665aca3e97a2fb"
 slug: "/zh-tw/docs/language/functions"
 ---
 
@@ -378,7 +378,7 @@ fn binary_search(xs: &List<Int>, key: Int) -> Maybe<Int>
 ```verum
 fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 {
-    let n = s.parse<Int>()?;
+    let n = s.parse_int()?;
     if n < 0 || n > 65535 {
         throw ParseError.OutOfRange(n);
     }

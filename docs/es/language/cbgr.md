@@ -4,16 +4,15 @@ title: CBGR
 description: "Documentación de Verum: CBGR."
 locale: "es"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cc13f7a1ebb9248"
+canonicalSha256: "f46ad7be4a29bcd9"
 slug: "/es/docs/language/cbgr"
 ---
 
 # CBGR — Referencias generacionales basadas en capacidades {#cbgr-capability-based-generational-references}
 
 **CBGR** (referencias generacionales basadas en capacidades) es el mecanismo predeterminado de seguridad de memoria de Verum para referencias `&T`.
-Detecta errores de uso después de liberar (*use-after-free*) y doble liberación (*double-free*) en tiempo de ejecución con aproximadamente **15
-nanosegundos** de sobrecarga por desreferencia — más rápido que un `malloc`, más lento
-que un acceso a registro.
+Detecta errores de uso después de liberar (*use-after-free*) y doble liberación (*double-free*) en tiempo de ejecución dentro de un **presupuesto de diseño de `< 15 ns`** por desreferencia (medido en **~1.2–1.7 ns** en encabezados cálidos) —
+más rápido que un `malloc`, más lento que un acceso a registro.
 
 Esta página explica la idea. Para detalles de estructuras de datos, consulta
 **[Aspectos internos de CBGR](/es/docs/architecture/cbgr-internals)**.
@@ -213,7 +212,7 @@ que la comprobación es innecesaria. La prueba queda atestiguada en los artefact
 compilación; puedes inspeccionar qué referencias fueron promovidas con:
 
 ```bash
-$ verum analyze --escape ./src/main.vr
+$ verum analyze --escape
 CBGR Escape Analysis Report
   Functions analyzed: 12
   Tier 1 (0ns):       47 references promoted (94.0%)

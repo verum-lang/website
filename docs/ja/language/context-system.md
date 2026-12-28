@@ -4,7 +4,7 @@ title: コンテキストシステム
 description: "Verum ドキュメント: コンテキストシステム。"
 locale: "ja"
 canonicalId: "language/context-system"
-canonicalSha256: "12110c4bad0de70c"
+canonicalSha256: "2059671be41b61af"
 slug: "/ja/docs/language/context-system"
 ---
 
@@ -181,7 +181,7 @@ extended_context_item = negative_context       (* !Context          *)
 using NoExternalIO = [!Network, !Database];
 
 pure fn sum(xs: &List<Int>) -> Int {
-    xs.iter().sum()
+    xs.iter().copied().sum()
 }
 
 fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
@@ -311,7 +311,7 @@ meta fn derive_eq<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag] { /* ... */ }
 ```
 
-14 個のメタ専用コンテキストが言語に同梱されています。`BuildAssets`、`TypeInfo`、`AstAccess`、`CompileDiag`、`MetaRuntime`、`MacroState`、`CodeSearch`、`ProjectInfo`、`SourceMap`、`Schema`、`DepGraph`、`MetaBench`、`StageInfo`、`Hygiene` です。`MetaCore = [TypeInfo, AstAccess, CompileDiag]` のような複合グループは、実行時コンテキストにおける `using WebRequest = [...]` パターンと対になるものです。API の全貌については **[標準ライブラリ → meta](/ja/docs/stdlib/meta)** を参照してください。
+14 個のメタ専用コンテキストが言語に同梱されています。`BuildAssets`、`TypeInfo`、`AstAccess`、`CompileDiag`、`MetaRuntime`、`MacroState`、`CodeSearch`、`ProjectInfo`、`SourceMap`、`Schema`、`DepGraph`、`MetaBench`、`StageInfo`、`Hygiene` です。`MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]` のような複合グループは、実行時コンテキストにおける `using WebRequest = [...]` パターンと対になるものです。API の全貌については **[標準ライブラリ → meta](/ja/docs/stdlib/meta)** を参照してください。
 
 ## コンテキストが消去される場所 {#where-contexts-are-erased}
 
@@ -408,8 +408,8 @@ context Database {
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
-            Clock    = SystemClock.new(),
-            Database = PgAdapter.connect(&pg_config),
+            Clock    = system_clock(),
+            Database = PgAdapter.connect(&pg_config)?,
             Metrics  = PrometheusMetrics.new()
     {
         let mut server = HttpServer.bind(&":8080").await?;

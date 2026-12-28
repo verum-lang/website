@@ -4,7 +4,7 @@ title: Dile Genel Bakış
 description: "Verum dil yüzeyinin haritası — sözlüksel yapı, türler, bellek, bağlamlar, hesaplama özellikleri, metaprogramlama ve kanıtlar."
 locale: "tr"
 canonicalId: "language/overview"
-canonicalSha256: "3a5cc3262e843e16"
+canonicalSha256: "326175437aeeda48"
 slug: "/tr/docs/language/overview"
 ---
 
@@ -305,10 +305,10 @@ fn sum(xs: &List<Int>) -> Int {
 ### Katman 4 ekleyin — bağlamlar ve yetkiler {#add-layer-4-contexts-and-capabilities}
 
 ```verum
-fn read_config(path: &Path) throws(IoError) -> Config
+fn read_config(path: Text) throws(Text) -> Config
     using [FileSystem]
 {
-    let text = FileSystem.read_to_string(path)?;
+    let text = FileSystem.read_text(path)?;
     Config.parse(&text)
 }
 ```

@@ -576,7 +576,7 @@ the full semantics and **[cookbook → adding verification](/docs/cookbook/addin
 ```verum
 fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 {
-    let n = s.parse<Int>()?;
+    let n = s.parse_int()?;
     if n < 0 || n > 65535 {
         throw ParseError.OutOfRange(n);
     }

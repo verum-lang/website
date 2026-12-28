@@ -4,7 +4,7 @@ title: 패턴
 description: "Verum 문서: 패턴."
 locale: "ko"
 canonicalId: "language/patterns"
-canonicalSha256: "78903bbcd81869e8"
+canonicalSha256: "f0e48fd72746ec25"
 slug: "/ko/docs/language/patterns"
 ---
 
@@ -424,7 +424,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `warn_all_guarded` | `true` | 비어 있지 않은 매치의 모든 패턴에 가드가 있는 경우, 결과의 `warnings` 목록에 W0603 `AllGuarded` 경고를 방출합니다. |
 | `use_refinement` | `true` | 정제 타입(`Int{x: x > 0}` 등)을 정제 인식 분석으로 라우팅하여 불가능한 경우를 제거합니다. |
 | `use_smt_guards` | `false` | SMT 기반 가드 검증 경로의 마스터 스위치입니다. 이 경로를 사용하려면 `guard_verifier`도 `Some`이어야 합니다(호출자는 `verum_smt::exhaustiveness_backend::SmtGuardVerifier`에서 주입함). |
-| `solver_timeout_ms` | `100` | 정형 가드 검증이 실행될 때 `SmtGuardConfig.timeout_ms`로 전달됩니다. |
+| `smt_timeout_ms` | `100` | 정형 가드 검증이 실행될 때 `SmtGuardConfig.timeout_ms`로 전달됩니다. |
 | `guard_verifier` | `None` | 선택적으로 주입되는 `&dyn GuardVerifier`입니다(`verum_types`의 컴파일러 내부 Rust 트레이트이며, 구체 어댑터 구현은 `verum_smt`에 있습니다). |
 
 #### `CacheConfig` {#cacheconfig}
@@ -453,6 +453,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `timeout_ms` | `100` | 활성 솔버 어댑터로 전달되는 쿼리당 타임아웃. |
 | `max_guards` | `10` | 가드 개수가 이 값을 초과하면 SMT 분석을 건너뛰고 `skipped: true`와 함께 구문 전용 판정으로 폴백합니다. |
 | `extract_witnesses` | `true` | SAT 반례를 `SmtWitness` 항목으로 표면화할지 여부. |
+| `max_witnesses` | `1` | 매치당 추출하는 SMT 가드 반례 개수의 상한을 제한합니다. |
 | `detect_redundancy` | `true` | 커버리지와 함께 중복성 패스를 실행할지 여부. |
 
 ## 반례 생성 {#witness-generation}

@@ -4,16 +4,16 @@ title: "CBGR"
 description: "Dokumentasi Verum: CBGR."
 locale: "id"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cc13f7a1ebb9248"
+canonicalSha256: "f46ad7be4a29bcd9"
 slug: "/id/docs/language/cbgr"
 ---
 
 # CBGR — Referensi Generasional Berbasis Kapabilitas {#cbgr-capability-based-generational-references}
 
 **CBGR** (referensi generasional berbasis kapabilitas) adalah mekanisme keamanan memori bawaan Verum untuk referensi `&T`.
-Mekanisme ini mendeteksi *use-after-free* dan *double-free* saat *runtime* dengan *overhead* sekitar **15
-nanodetik** per dereferensi — lebih cepat daripada *malloc*, lebih lambat
-daripada akses register.
+Mekanisme ini mendeteksi *use-after-free* dan *double-free* saat *runtime* dalam **anggaran
+desain `< 15 ns`** per dereferensi (terukur sebesar **~1.2–1.7 ns** pada tajuk hangat) —
+lebih cepat daripada *malloc*, lebih lambat daripada akses register.
 
 Halaman ini menjelaskan gagasannya. Untuk rincian struktur data, lihat
 **[Internal CBGR](/id/docs/architecture/cbgr-internals)**.
@@ -206,7 +206,7 @@ bahwa pemeriksaan tersebut tidak diperlukan. Bukti tersebut disaksikan dalam art
 kompilasi; Anda dapat memeriksa referensi mana yang dipromosikan dengan:
 
 ```bash
-$ verum analyze --escape ./src/main.vr
+$ verum analyze --escape
 CBGR Escape Analysis Report
   Functions analyzed: 12
   Tier 1 (0ns):       47 references promoted (94.0%)

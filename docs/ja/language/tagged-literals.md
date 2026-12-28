@@ -4,7 +4,7 @@ title: タグ付きリテラル
 description: "ドメイン型付きリテラル — sql#、json#、rx#、url#、d#、sh# など。"
 locale: "ja"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/ja/docs/language/tagged-literals"
 ---
 
@@ -128,7 +128,7 @@ jpath#"..."    → JsonPath        // 別名: jsonpath#
 `verum_types` が割り当てるいくつかのタグ型は、`core/` に対応する具象の `type` 宣言を持たない記号的な公称名です。
 
 - **`core/` で宣言されているもの**: `Regex`、`GlobPattern`、`JsonPath`、`JsonValue`、`TomlValue`、`PathBuf`、`Url`、`IpAddr`、`Uuid`、`Time`、`Duration`、`Interval`、`Matrix`、`Vector`、`Tensor`、`SemVer`、および `ShellCommand`（なお `core.net.http.Version` はセマンティックバージョンの型ではなく HTTP プロトコルバージョンの列挙型です）。
-- **公称名のみ（`core/` に具象型宣言がないもの）**: `CsvData`、`CypherQuery`、`DateTime`、`Email`、`GraphQLQuery`、`HtmlTemplate`、`MimeType`、`SparqlQuery`、`SqlQuery`、`Uri`、`Urn`、`XPathExpr`、`Xml`、`Yaml`、`CssStyles`、`CidrRange`、`MacAddr`、`Hostname`、`Base64`、`HexBytes`、`PercentEncoded`、`LuaScript`、`Assembly`、`GeoCoord`、`ChemicalFormula`、および `MusicNotation`。
+- **公称名のみ（`core/` に具象型宣言がないもの）**: `CsvData`、`CypherQuery`、`DateTime`、`Email`、`GraphQLQuery`、`HtmlTemplate`、`MimeType`、`SparqlQuery`、`SqlQuery`、`Timezone`、`Uri`、`Urn`、`XPathExpr`、`Xml`、`Yaml`、`CssStyles`、`CidrRange`、`MacAddr`、`Hostname`、`Base64`、`HexBytes`、`PercentEncoded`、`LuaScript`、`Assembly`、`GeoCoord`、`ChemicalFormula`、および `MusicNotation`。
 
 さらに、型チェッカは 2 つの別個のタグテーブルを保持しています。`LiteralKind::Composite` としてパースされるソースリテラル（`crates/verum_types/src/infer/env.rs`）は `Uri`、`Json`、`Yaml`、`Xml`、`HtmlTemplate`、`CssStyles`、`Hostname`、`ChemicalFormula`、`MusicNotation`、および `GeoCoord` を使用するのに対し、`LiteralKind::Tagged` 向けの `infer_tagged_literal_type`（`crates/verum_types/src/infer/modules.rs`）は同じタグをそれぞれ `Url`、`JsonValue`、`YamlValue`、`XmlDocument`、`HtmlDocument`、`CssStylesheet`、`Host`、`Chemical`、`Musical`、および `GeoPoint` にマッピングします（また `json5#` を `JsonValue` に、`ratio#` を `Ratio` にマッピングします）。ソース上の `url#"..."` は `Composite` パスを通るため、`core.net.url.Url` ではなく `Uri` として型付けされます。
 

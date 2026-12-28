@@ -4,7 +4,7 @@ title: 標籤字面值
 description: "領域型別化字面值 — sql#、json#、rx#、url#、d#、sh# 等。"
 locale: "zh-tw"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/zh-tw/docs/language/tagged-literals"
 ---
 
@@ -128,7 +128,7 @@ jpath#"..."    → JsonPath        // 別名：jsonpath#
 由 `verum_types` 指派的多個標籤型別為符號名義名稱，在 `core/` 中並無對應的具體 `type` 宣告：
 
 - **已宣告於 `core/`**：`Regex`、`GlobPattern`、`JsonPath`、`JsonValue`、`TomlValue`、`PathBuf`、`Url`、`IpAddr`、`Uuid`、`Time`、`Duration`、`Interval`、`Matrix`、`Vector`、`Tensor`、`SemVer` 與 `ShellCommand`（請注意，`core.net.http.Version` 是 HTTP 協定版本列舉，而非語意化版本型別）。
-- **僅名義存在（無具體 `core/` 型別宣告）**：`CsvData`、`CypherQuery`、`DateTime`、`Email`、`GraphQLQuery`、`HtmlTemplate`、`MimeType`、`SparqlQuery`、`SqlQuery`、`Uri`、`Urn`、`XPathExpr`、`Xml`、`Yaml`、`CssStyles`、`CidrRange`、`MacAddr`、`Hostname`、`Base64`、`HexBytes`、`PercentEncoded`、`LuaScript`、`Assembly`、`GeoCoord`、`ChemicalFormula` 與 `MusicNotation`。
+- **僅名義存在（無具體 `core/` 型別宣告）**：`CsvData`、`CypherQuery`、`DateTime`、`Email`、`GraphQLQuery`、`HtmlTemplate`、`MimeType`、`SparqlQuery`、`SqlQuery`、`Timezone`、`Uri`、`Urn`、`XPathExpr`、`Xml`、`Yaml`、`CssStyles`、`CidrRange`、`MacAddr`、`Hostname`、`Base64`、`HexBytes`、`PercentEncoded`、`LuaScript`、`Assembly`、`GeoCoord`、`ChemicalFormula` 與 `MusicNotation`。
 
 此外，型別檢查器中維護了兩份獨立的標籤表：被剖析為 `LiteralKind::Composite` 的原始碼字面值（`crates/verum_types/src/infer/env.rs`）使用 `Uri`、`Json`、`Yaml`、`Xml`、`HtmlTemplate`、`CssStyles`、`Hostname`、`ChemicalFormula`、`MusicNotation` 與 `GeoCoord`；而針對 `LiteralKind::Tagged` 的 `infer_tagged_literal_type`（`crates/verum_types/src/infer/modules.rs`）則將這些標籤對應至 `Url`、`JsonValue`、`YamlValue`、`XmlDocument`、`HtmlDocument`、`CssStylesheet`、`Host`、`Chemical`、`Musical` 與 `GeoPoint`（同時亦將 `json5#` 對應至 `JsonValue`、將 `ratio#` 對應至 `Ratio`）。由於原始碼中的 `url#"..."` 採用 `Composite` 路徑，其型別推斷結果為 `Uri` 而非 `core.net.url.Url`。
 

@@ -427,7 +427,7 @@ checker.
 | `warn_all_guarded`| `true`  | When every pattern in a non-empty match carries a guard, emits the W0603 `AllGuarded` warning into the result's `warnings` list. |
 | `use_refinement`  | `true`  | Routes refined types (`Int{x: x > 0}` etc.) through the refinement-aware analysis that eliminates impossible cases. |
 | `use_smt_guards`  | `false` | Master switch over the SMT-backed guard verification path. The path also requires `guard_verifier` to be `Some` (callers inject from `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `solver_timeout_ms` | `100`   | Forwarded into `SmtGuardConfig.timeout_ms` when formal guard verification runs. |
+| `smt_timeout_ms` | `100`   | Forwarded into `SmtGuardConfig.timeout_ms` when formal guard verification runs. |
 | `guard_verifier`  | `None`  | Optional injected `&dyn GuardVerifier` (compiler-internal Rust trait in `verum_types`; concrete adapter implementations live in `verum_smt`). |
 
 #### `CacheConfig`
@@ -456,6 +456,7 @@ checker.
 | `timeout_ms`         | `100`   | Per-query timeout forwarded to the active solver adapter. |
 | `max_guards`         | `10`    | Skips SMT analysis when guard count exceeds this — falls back to the syntactic-only verdict with `skipped: true`. |
 | `extract_witnesses`  | `true`  | Whether SAT counterexamples are surfaced as `SmtWitness` entries. |
+| `max_witnesses`      | `1`     | Caps the number of SMT guard counterexample witnesses extracted per match. |
 | `detect_redundancy`  | `true`  | Whether the redundancy pass runs alongside coverage. |
 
 ## Witness generation

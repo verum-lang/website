@@ -4,7 +4,7 @@ title: Składnia
 description: Kompletna powierzchnia leksykalna i składniowa języka Verum.
 locale: "pl"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/pl/docs/language/syntax"
 ---
 
@@ -493,7 +493,7 @@ counter += 1;                      // przypisanie
 (a, b) = (b, a);                   // przypisanie destrukturyzujące
 defer cleanup();                   // wykonuje się zawsze przy wyjściu z zakresu
 errdefer log_error();              // wykonuje się tylko przy wyjściu z błędem
-provide Clock = SystemClock.new(); // dostarczenie kontekstu
+provide Clock = system_clock();    // dostarczenie kontekstu
 foo();                             // instrukcja wyrażeniowa
 ```
 

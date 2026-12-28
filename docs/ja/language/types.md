@@ -4,7 +4,7 @@ title: 型
 description: Verum の統一型システム — プリミティブ型、レコード型、直和型、タプル、配列、スライス、関数型、ジェネリクス、篩型、依存型、ケイパビリティ型。
 locale: "ja"
 canonicalId: "language/types"
-canonicalSha256: "03f174d7567ca1c3"
+canonicalSha256: "0d8b8d47e8432671"
 slug: "/ja/docs/language/types"
 ---
 
@@ -361,8 +361,8 @@ fn send_to<T: Send + !Sync>(x: T) { ... }
 ## 篩型（プレビュー） {#refinement-types-preview}
 
 ```verum
-type Positive<T: Numeric> is T { self > T.zero() };
-type SortedList<T: Ord>   is List<T> { self.is_sorted() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type SortedList<T: Ord>                is List<T> { self.is_sorted() };
 ```
 
 **[篩型](/ja/docs/language/refinement-types)** で解説しています。

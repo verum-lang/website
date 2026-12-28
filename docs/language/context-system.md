@@ -235,7 +235,7 @@ Negative contexts exclude declared runtime contexts (such as `Network` or `Datab
 using NoExternalIO = [!Network, !Database];
 
 pure fn sum(xs: &List<Int>) -> Int {
-    xs.iter().sum()
+    xs.iter().copied().sum()
 }
 
 fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
@@ -406,7 +406,7 @@ Fourteen meta-specific contexts ship with the language: `BuildAssets`,
 `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`, `MacroState`,
 `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`,
 `MetaBench`, `StageInfo`, `Hygiene`. Composite groups like
-`MetaCore = [TypeInfo, AstAccess, CompileDiag]` mirror the
+`MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]` mirror the
 `using WebRequest = [...]` pattern for runtime contexts. See
 **[stdlib → meta](/docs/stdlib/meta)** for the full API surface.
 
@@ -551,8 +551,8 @@ context Database {
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
-            Clock    = SystemClock.new(),
-            Database = PgAdapter.connect(&pg_config),
+            Clock    = system_clock(),
+            Database = PgAdapter.connect(&pg_config)?,
             Metrics  = PrometheusMetrics.new()
     {
         let mut server = HttpServer.bind(&":8080").await?;

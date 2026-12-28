@@ -4,7 +4,7 @@ title: "Literal Bertag"
 description: "Literal bertipe domain — sql#, json#, rx#, url#, d#, sh#, dan lainnya."
 locale: "id"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/id/docs/language/tagged-literals"
 ---
 
@@ -184,7 +184,7 @@ simbolik tanpa deklarasi `type` konkret yang cocok di `core/`:
   protokol HTTP alih-alih tipe versi semantik).
 - **Khusus nominal (tanpa deklarasi tipe konkret di `core/`)**: `CsvData`,
   `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`,
-  `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`,
+  `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`,
   `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`,
   `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`,
   `GeoCoord`, `ChemicalFormula`, dan `MusicNotation`.

@@ -4,7 +4,7 @@ title: Bağlam Sistemi
 description: "Verum belgeleri: Bağlam Sistemi."
 locale: "tr"
 canonicalId: "language/context-system"
-canonicalSha256: "12110c4bad0de70c"
+canonicalSha256: "2059671be41b61af"
 slug: "/tr/docs/language/context-system"
 ---
 
@@ -247,7 +247,7 @@ Olumsuz bağlamlar bildirilmiş çalışma zamanı bağlamlarını (`Network` ve
 using NoExternalIO = [!Network, !Database];
 
 pure fn sum(xs: &List<Int>) -> Int {
-    xs.iter().sum()
+    xs.iter().copied().sum()
 }
 
 fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
@@ -421,7 +421,7 @@ meta fn derive_eq<T>() -> TokenStream
 Dille birlikte on dört meta-özgül bağlam gelir: `BuildAssets`,
 `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`, `MacroState`,
 `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`,
-`MetaBench`, `StageInfo`, `Hygiene`. `MetaCore = [TypeInfo, AstAccess, CompileDiag]`
+`MetaBench`, `StageInfo`, `Hygiene`. `MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]`
 gibi bileşik gruplar, çalışma zamanı bağlamları için `using WebRequest = [...]`
 örüntüsünü yansıtır. Tam API yüzeyi için **[stdlib → meta](/tr/docs/stdlib/meta)**
 sayfasına bakın.
@@ -561,8 +561,8 @@ context Database {
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
-            Clock    = SystemClock.new(),
-            Database = PgAdapter.connect(&pg_config),
+            Clock    = system_clock(),
+            Database = PgAdapter.connect(&pg_config)?,
             Metrics  = PrometheusMetrics.new()
     {
         let mut server = HttpServer.bind(&":8080").await?;

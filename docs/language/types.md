@@ -512,8 +512,8 @@ syntax.
 ## Refinement types (preview)
 
 ```verum
-type Positive<T: Numeric> is T { self > T.zero() };
-type SortedList<T: Ord>   is List<T> { self.is_sorted() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type SortedList<T: Ord>                is List<T> { self.is_sorted() };
 ```
 
 Covered in **[Refinement Types](/docs/language/refinement-types)**.

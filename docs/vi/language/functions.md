@@ -4,7 +4,7 @@ title: "Hàm"
 description: "Tài liệu Verum: Hàm."
 locale: "vi"
 canonicalId: "language/functions"
-canonicalSha256: "59f72f6eb206215e"
+canonicalSha256: "d0665aca3e97a2fb"
 slug: "/vi/docs/language/functions"
 ---
 
@@ -600,7 +600,7 @@ nghĩa đầy đủ và **[cookbook → thêm kiểm chứng](/vi/docs/cookbook/
 ```verum
 fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 {
-    let n = s.parse<Int>()?;
+    let n = s.parse_int()?;
     if n < 0 || n > 65535 {
         throw ParseError.OutOfRange(n);
     }

@@ -4,7 +4,7 @@ title: CBGR
 description: "Tài liệu Verum: CBGR."
 locale: "vi"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cc13f7a1ebb9248"
+canonicalSha256: "f46ad7be4a29bcd9"
 slug: "/vi/docs/language/cbgr"
 ---
 
@@ -13,9 +13,9 @@ slug: "/vi/docs/language/cbgr"
 **CBGR (tham chiếu thế hệ dựa trên quyền năng)** là cơ chế an toàn bộ
 nhớ mặc định của Verum cho các tham chiếu `&T`. Nó phát hiện lỗi
 dùng-sau-khi-giải-phóng (use-after-free) và giải-phóng-kép (double-free)
-tại thời điểm chạy với chi phí phụ trội khoảng **15 nano-giây** cho mỗi
-lần giải tham chiếu — nhanh hơn một lời gọi `malloc`, chậm hơn một truy
-cập thanh ghi.
+tại thời điểm chạy trong **ngân sách thiết kế `< 15 ns`** cho mỗi lần
+giải tham chiếu (đo được ở mức **~1.2–1.7 ns** trên các header nóng) —
+nhanh hơn một lời gọi `malloc`, chậm hơn một truy cập thanh ghi.
 
 Trang này giải thích ý tưởng cốt lõi. Để xem chi tiết cấu trúc dữ liệu,
 hãy xem **[Cấu trúc nội tại CBGR](/vi/docs/architecture/cbgr-internals)**.
@@ -221,7 +221,7 @@ Chứng minh đó được lưu lại trong các tạo tác biên dịch; bạn 
 tra xem những tham chiếu nào đã được thăng hạng bằng lệnh:
 
 ```bash
-$ verum analyze --escape ./src/main.vr
+$ verum analyze --escape
 CBGR Escape Analysis Report
   Functions analyzed: 12
   Tier 1 (0ns):       47 references promoted (94.0%)

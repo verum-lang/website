@@ -4,7 +4,7 @@ title: Manejo de errores
 description: "Documentación de Verum: Manejo de errores."
 locale: "es"
 canonicalId: "language/error-handling"
-canonicalSha256: "319eef3518946566"
+canonicalSha256: "58e2e159e63d4900"
 slug: "/es/docs/language/error-handling"
 ---
 
@@ -32,7 +32,7 @@ type Result<T, E> is
 
 ```verum
 fn load_config() -> Result<Config, Error> {
-    let bytes = fs.read("config.toml")?;    // en Err, retorno anticipado
+    let bytes = fs.read(&Path.from_str("config.toml"))?;    // en Err, retorno anticipado
     let text  = Text.from_utf8(&bytes)?;
     toml.parse(&text)
 }
@@ -231,11 +231,9 @@ Estrategias de supervisión (`SupervisionStrategy`):
 Para dependencias aguas abajo inestables:
 
 ```verum
-let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold:   5,
-    reset_timeout_ms:    30_000,
-    half_open_max_calls: 1,
-});
+let mut breaker = CircuitBreaker.new(
+    CircuitBreakerConfig.new(5, 30_000, 1),
+);
 
 // El interruptor no envuelve clausuras directamente: comprueba la disponibilidad antes de la llamada.
 // Responde si una llamada está permitida y se le informa cómo resultó la llamada.
@@ -326,10 +324,9 @@ type NonEmpty<T> is List<T> { self.len() > 0 };
 async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
     using [Http, Logger]
 {
-    let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-        failure_threshold: 3, reset_timeout_ms: 10_000,
-        half_open_max_calls: 1,
-    });
+    let mut breaker = CircuitBreaker.new(
+        CircuitBreakerConfig.new(3, 10_000, 1),
+    );
 
     for ev in events.iter() {
         // El reintento es una función LIBRE que recibe una configuración, no un

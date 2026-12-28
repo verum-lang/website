@@ -4,7 +4,7 @@ title: 語法
 description: Verum 的完整詞法與語法表層結構。
 locale: "zh-tw"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/zh-tw/docs/language/syntax"
 ---
 
@@ -412,7 +412,7 @@ counter += 1;                      // 指派
 (a, b) = (b, a);                   // 解構指派
 defer cleanup();                   // 一律在離開作用域時執行
 errdefer log_error();              // 僅在發生錯誤離開時執行
-provide Clock = SystemClock.new(); // 提供上下文
+provide Clock = system_clock();    // 提供上下文
 foo();                             // 運算式陳述式
 ```
 

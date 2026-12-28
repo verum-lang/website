@@ -180,7 +180,7 @@ without a matching concrete `type` declaration in `core/`:
   version enum rather than a semantic version type).
 - **Nominal-only (no concrete `core/` type declaration)**: `CsvData`,
   `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`,
-  `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`,
+  `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`,
   `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`,
   `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`,
   `GeoCoord`, `ChemicalFormula`, and `MusicNotation`.

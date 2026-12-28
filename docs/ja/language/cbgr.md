@@ -4,13 +4,13 @@ title: CBGR（ケイパビリティ付き世代参照）
 description: "Verum ドキュメント: CBGR（ケイパビリティ付き世代参照）。"
 locale: "ja"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cc13f7a1ebb9248"
+canonicalSha256: "f46ad7be4a29bcd9"
 slug: "/ja/docs/language/cbgr"
 ---
 
 # CBGR — ケイパビリティ付き世代参照 {#cbgr-capability-based-generational-references}
 
-**CBGR（ケイパビリティ付き世代参照）** は、`&T` 参照に対する Verum のデフォルトのメモリ安全性メカニズムです。これは、デリファレンスあたりおよそ **15 ナノ秒**のオーバーヘッドで、解放後使用（use-after-free）および二重解放（double-free）を実行時に検出します — malloc より高速で、レジスタアクセスよりは低速です。
+**CBGR（ケイパビリティ付き世代参照）** は、`&T` 参照に対する Verum のデフォルトのメモリ安全性メカニズムです。これは、デリファレンスあたり **`< 15 ns` の設計バジェット**内で（ウォームヘッダ上の実測値 **~1.2–1.7 ns**）、解放後使用（use-after-free）および二重解放（double-free）を実行時に検出します — malloc より高速で、レジスタアクセスよりは低速です。
 
 このページではその基本概念を説明します。データ構造の詳細は **[CBGR 内部構造](/ja/docs/architecture/cbgr-internals)** を参照してください。
 
@@ -129,7 +129,7 @@ Tier 1 ネイティブ AOT では、実行時検証（`verum_cbgr_validate_ref`�
 コンパイラは `&T` に対して完全な CBGR 検査（目標 `< 15 ns`）を出力します。一方、`&checked T` に対しては**何も出力しません** — エスケープ解析（`verum_cbgr` にある 11 個のコンパイル時解析の 1 つ）が検査不要であることを証明したためです。証明はコンパイル成果物に記録され、どの参照が昇格したかを次のコマンドで確認できます。
 
 ```bash
-$ verum analyze --escape ./src/main.vr
+$ verum analyze --escape
 CBGR Escape Analysis Report
   Functions analyzed: 12
   Tier 1 (0ns):       47 references promoted (94.0%)

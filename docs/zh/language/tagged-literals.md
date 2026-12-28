@@ -4,7 +4,7 @@ title: "标签字面量"
 description: "领域类型字面量 —— sql#、json#、rx#、url#、d#、sh# 等。"
 locale: "zh"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/zh/docs/language/tagged-literals"
 ---
 
@@ -128,7 +128,7 @@ jpath#"..."    → JsonPath        // 别名：jsonpath#
 由 `verum_types` 分配的多个标签类型属于符号名义名称，在 `core/` 中并没有与之对应的具体 `type` 声明：
 
 - **已在 `core/` 中声明**：`Regex`、`GlobPattern`、`JsonPath`、`JsonValue`、`TomlValue`、`PathBuf`、`Url`、`IpAddr`、`Uuid`、`Time`、`Duration`、`Interval`、`Matrix`、`Vector`、`Tensor`、`SemVer` 以及 `ShellCommand`（注意 `core.net.http.Version` 是 HTTP 协议版本枚举，而非语义化版本类型）。
-- **仅限名义类型（在 `core/` 中无具体 `type` 声明）**：`CsvData`、`CypherQuery`、`DateTime`、`Email`、`GraphQLQuery`、`HtmlTemplate`、`MimeType`、`SparqlQuery`、`SqlQuery`、`Uri`、`Urn`、`XPathExpr`、`Xml`、`Yaml`、`CssStyles`、`CidrRange`、`MacAddr`、`Hostname`、`Base64`、`HexBytes`、`PercentEncoded`、`LuaScript`、`Assembly`、`GeoCoord`、`ChemicalFormula` 以及 `MusicNotation`。
+- **仅限名义类型（在 `core/` 中无具体 `type` 声明）**：`CsvData`、`CypherQuery`、`DateTime`、`Email`、`GraphQLQuery`、`HtmlTemplate`、`MimeType`、`SparqlQuery`、`SqlQuery`、`Timezone`、`Uri`、`Urn`、`XPathExpr`、`Xml`、`Yaml`、`CssStyles`、`CidrRange`、`MacAddr`、`Hostname`、`Base64`、`HexBytes`、`PercentEncoded`、`LuaScript`、`Assembly`、`GeoCoord`、`ChemicalFormula` 以及 `MusicNotation`。
 
 此外，类型检查器还维护了两张独立的标签表：解析为 `LiteralKind::Composite` 的源码字面量（`crates/verum_types/src/infer/env.rs`）使用 `Uri`、`Json`、`Yaml`、`Xml`、`HtmlTemplate`、`CssStyles`、`Hostname`、`ChemicalFormula`、`MusicNotation` 与 `GeoCoord`；而面向 `LiteralKind::Tagged` 的 `infer_tagged_literal_type`（`crates/verum_types/src/infer/modules.rs`）则将这些标签映射为 `Url`、`JsonValue`、`YamlValue`、`XmlDocument`、`HtmlDocument`、`CssStylesheet`、`Host`、`Chemical`、`Musical` 与 `GeoPoint`（并将 `json5#` 映射为 `JsonValue`、将 `ratio#` 映射为 `Ratio`）。由于源码中的 `url#"..."` 走的是 `Composite` 路径，它的类型是 `Uri`，而非 `core.net.url.Url`。
 

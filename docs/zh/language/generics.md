@@ -4,7 +4,7 @@ title: 泛型
 description: 类型参数、约束边界、高阶类型（HKT）、存在类型、种类标注、上下文多态与宇宙多态。
 locale: "zh"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/zh/docs/language/generics"
 ---
 
@@ -137,18 +137,18 @@ implement<T: Display> Display for List<T> {
 
 ### 按实例化分发 {#per-instantiation-dispatch}
 
-当固有（inherent）`implement` 块将一个或多个类型参数固定为具体类型时，其中定义的方法**仅**在匹配的实例化上可达。标准库正是借此建模类似 `Register<T, MODE>` 的带访问标记类型：
+当固有（inherent）`implement` 块将一个或多个类型参数固定为具体类型时，其中定义的方法**仅**在匹配的实例化上可达。`core.sys.mmio` 正是借此建模类似 `MmioRegister<T, MODE>`（以及 `VerifiedRegister<T, MODE>`）的带访问标记类型：
 
 ```verum
 // `read` 仅在 MODE = ReadOnly / ReadWrite / WriteOneToClear 时存在。
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` 仅在 MODE = WriteOnly / ReadWrite / … 时存在。
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly 拥有 `read`
     status.write(0x0001);        // ✗ 类型检查时报错 E400 —— ReadOnly 没有 `write`
 }
@@ -246,7 +246,7 @@ fn legacy_call(cell: LegacyCell<7>) -> LegacyCell<7> { legacy_id<7>(cell) }
 
 封闭算术（例如 `2 + 3`）会在检查值实参之前求值。直接传递既有参数会保留该参数的身份。通用的符号索引算术目前不被表示：即使结果满足所需值域，`Extent<N + 1>` 和 `Extent<N - 1>` 也会被拒绝。它们不能被静默地当作 `Extent<N>` 处理。
 
-关联类型族上的值参数暂不支持。其局部值绑定器需要拥有独立的身份、载体和值域；关联类型族上的普通类型参数无法提供这种证据。
+关联类型族同样支持值参数（`meta Int`、`meta Bool`、精化值域以及混合类型/值望远镜），并带有归属声明的载体身份与值域检查；参见 **[协议 → 泛型关联类型](/zh/docs/language/protocols#generic-associated-types-gats)**。
 
 ### 运行时与库边界 {#runtime-and-library-boundaries}
 
@@ -441,17 +441,17 @@ fn retain_at<u: Level>(value: Type(u)) -> Type(u) { value }
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-当调用方省略类型实参时，将使用默认值：
+当调用方省略类型实参时，将使用默认值（注意 `core.collections.Map<K, V>` 本身接受两个类型参数并使用 `DefaultHasher`）：
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H 默认为 FxHasher
+let m: HashTable<Text, Int> = HashTable.new();
+// H 默认为 DefaultHasher
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// 显式指定 H 为 SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// 显式指定 H 为 CustomHasher
 ```
 
 靠后的默认参数可以引用前面出现过的类型参数。例如，对于 `Packet<A, B = Boxed<A>, C = B>`，写 `Packet<Int>` 会让 `B` 和 `C` 同时获得类型 `Boxed<Int>`；而写 `Packet<Int, Bool>` 会让 `C` 获得类型 `Bool`。

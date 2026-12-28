@@ -485,7 +485,7 @@ counter += 1;                      // assignment
 (a, b) = (b, a);                   // destructuring assignment
 defer cleanup();                   // always runs at scope exit
 errdefer log_error();              // runs only on error exit
-provide Clock = SystemClock.new(); // context provision
+provide Clock = system_clock();    // context provision
 foo();                             // expression statement
 ```
 

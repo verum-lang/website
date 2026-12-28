@@ -4,7 +4,7 @@ title: Tratamento de Erros
 description: "Documentação do Verum: Tratamento de Erros."
 locale: "pt-br"
 canonicalId: "language/error-handling"
-canonicalSha256: "319eef3518946566"
+canonicalSha256: "58e2e159e63d4900"
 slug: "/pt-br/docs/language/error-handling"
 ---
 
@@ -32,7 +32,7 @@ type Result<T, E> is
 
 ```verum
 fn load_config() -> Result<Config, Error> {
-    let bytes = fs.read("config.toml")?;    // em Err, retorna antecipadamente
+    let bytes = fs.read(&Path.from_str("config.toml"))?;    // em Err, retorna antecipadamente
     let text  = Text.from_utf8(&bytes)?;
     toml.parse(&text)
 }
@@ -230,11 +230,9 @@ Estratégias de supervisão (`SupervisionStrategy`):
 Para dependências downstream instáveis:
 
 ```verum
-let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold:   5,
-    reset_timeout_ms:    30_000,
-    half_open_max_calls: 1,
-});
+let mut breaker = CircuitBreaker.new(
+    CircuitBreakerConfig.new(5, 30_000, 1),
+);
 
 // O disjuntor não envolve closures diretamente — verifique a prontidão antes da chamada.
 // Ele informa se uma chamada é permitida e recebe o resultado de como a chamada se saiu.
@@ -325,10 +323,9 @@ type NonEmpty<T> is List<T> { self.len() > 0 };
 async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
     using [Http, Logger]
 {
-    let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-        failure_threshold: 3, reset_timeout_ms: 10_000,
-        half_open_max_calls: 1,
-    });
+    let mut breaker = CircuitBreaker.new(
+        CircuitBreakerConfig.new(3, 10_000, 1),
+    );
 
     for ev in events.iter() {
         // Retry é uma função LIVRE que recebe uma config, não um método em um

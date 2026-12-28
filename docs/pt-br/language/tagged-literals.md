@@ -4,7 +4,7 @@ title: Literais com tag
 description: "Literais tipados por domínio — sql#, json#, rx#, url#, d#, sh# e mais."
 locale: "pt-br"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/pt-br/docs/language/tagged-literals"
 ---
 
@@ -128,7 +128,7 @@ jpath#"..."    → JsonPath        // alias: jsonpath#
 Vários tipos de tag atribuídos por `verum_types` são nomes nominais simbólicos sem uma declaração `type` concreta correspondente em `core/`:
 
 - **Declarados em `core/`**: `Regex`, `GlobPattern`, `JsonPath`, `JsonValue`, `TomlValue`, `PathBuf`, `Url`, `IpAddr`, `Uuid`, `Time`, `Duration`, `Interval`, `Matrix`, `Vector`, `Tensor`, `SemVer` e `ShellCommand` (note que `core.net.http.Version` é a enumeração de versão do protocolo HTTP em vez de um tipo de versão semântica).
-- **Somente nominais (sem declaração de tipo concreta em `core/`)**: `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula` e `MusicNotation`.
+- **Somente nominais (sem declaração de tipo concreta em `core/`)**: `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula` e `MusicNotation`.
 
 Além disso, o verificador de tipos carrega duas tabelas de tags separadas: literais de código-fonte analisados como `LiteralKind::Composite` (`crates/verum_types/src/infer/env.rs`) usam `Uri`, `Json`, `Yaml`, `Xml`, `HtmlTemplate`, `CssStyles`, `Hostname`, `ChemicalFormula`, `MusicNotation` e `GeoCoord`, ao passo que `infer_tagged_literal_type` para `LiteralKind::Tagged` (`crates/verum_types/src/infer/modules.rs`) mapeia essas tags para `Url`, `JsonValue`, `YamlValue`, `XmlDocument`, `HtmlDocument`, `CssStylesheet`, `Host`, `Chemical`, `Musical` e `GeoPoint` (e também mapeia `json5#` para `JsonValue` e `ratio#` para `Ratio`). Como `url#"..."` no código-fonte segue o caminho `Composite`, ele é tipado como `Uri` em vez de `core.net.url.Url`.
 

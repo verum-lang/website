@@ -4,7 +4,7 @@ title: 제네릭
 description: "타입 매개변수, 바운드, 고계 타입(HKT), 존재 타입, 카인드 어노테이션, 컨텍스트 다형성, 우주 다형성."
 locale: "ko"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/ko/docs/language/generics"
 ---
 
@@ -137,18 +137,18 @@ implement<T: Display> Display for List<T> {
 
 ### 인스턴스화별 디스패치 {#per-instantiation-dispatch}
 
-고유(inherent) `implement` 블록이 하나 이상의 타입 매개변수를 구체적인 타입으로 고정하면, 그 안에 정의된 메서드는 일치하는 인스턴스화에서만 접근할 수 **있습니다**. 표준 라이브러리가 `Register<T, MODE>` 같은 접근 태그 타입을 모델링하는 방식이 바로 이것입니다.
+고유(inherent) `implement` 블록이 하나 이상의 타입 매개변수를 구체적인 타입으로 고정하면, 그 안에 정의된 메서드는 일치하는 인스턴스화에서만 접근할 수 **있습니다**. `core.sys.mmio`가 `MmioRegister<T, MODE>`(및 `VerifiedRegister<T, MODE>`) 같은 접근 태그 타입을 모델링하는 방식이 바로 이것입니다.
 
 ```verum
 // `read`는 MODE = ReadOnly / ReadWrite / WriteOneToClear일 때만 존재함.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write`는 MODE = WriteOnly / ReadWrite / …일 때만 존재함.
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly에는 `read`가 있음
     status.write(0x0001);        // ✗ 타입 검사 시 E400 — ReadOnly에는 `write`가 없음
 }
@@ -246,7 +246,7 @@ fn legacy_call(cell: LegacyCell<7>) -> LegacyCell<7> { legacy_id<7>(cell) }
 
 `2 + 3` 같은 닫힌 산술 식은 값 인자를 검사하기 전에 평가됩니다. 기존 매개변수를 그대로 전달하면 그 매개변수의 정체성이 보존됩니다. 일반 기호 인덱스 산술은 표현되지 않습니다. 즉, 결과가 요구 정의역을 충족하더라도 `Extent<N + 1>`과 `Extent<N - 1>`은 거부됩니다. 이들을 암묵적으로 `Extent<N>`처럼 취급할 수는 없습니다.
 
-연관 타입 패밀리에 대한 값 매개변수는 아직 지원되지 않습니다. 이들의 지역 값 바인더는 고유한 정체성, 운반체, 정의역을 요구하며, 연관 패밀리의 일반 타입 매개변수는 이러한 근거를 제공하지 못합니다.
+연관 타입 패밀리 역시 선언 소유의 운반체 정체성과 정의역 검사를 갖춘 값 매개변수(`meta Int`, `meta Bool`, 정제된 값 정의역, 그리고 타입/값 혼합 텔레스코프(telescope))를 지원합니다. 자세한 내용은 **[프로토콜 → 제네릭 연관 타입(GAT)](/ko/docs/language/protocols#generic-associated-types-gats)**를 참고하십시오.
 
 ### 런타임과 라이브러리 경계 {#runtime-and-library-boundaries}
 
@@ -441,17 +441,17 @@ fn retain_at<u: Level>(value: Type(u)) -> Type(u) { value }
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-호출자가 타입 인자를 생략하면 기본값이 사용됩니다.
+호출자가 타입 인자를 생략하면 기본값이 사용됩니다(`core.collections.Map<K, V>` 자체는 두 개의 타입 매개변수를 받으며 `DefaultHasher`를 사용한다는 점에 유의하십시오).
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H는 기본값으로 FxHasher
+let m: HashTable<Text, Int> = HashTable.new();
+// H는 기본값으로 DefaultHasher
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H는 명시적으로 SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H는 명시적으로 CustomHasher
 ```
 
 뒤쪽의 기본값은 앞선 타입 인자를 사용할 수 있습니다. 예를 들어 `Packet<A, B = Boxed<A>, C = B>`에서 `Packet<Int>`를 쓰면 `B`와 `C` 모두 `Boxed<Int>` 타입이 됩니다. `Packet<Int, Bool>`을 쓰면 `C`는 `Bool` 타입이 됩니다.

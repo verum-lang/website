@@ -300,10 +300,10 @@ fn sum(xs: &List<Int>) -> Int {
 ### Add Layer 4 — contexts and capabilities
 
 ```verum
-fn read_config(path: &Path) throws(IoError) -> Config
+fn read_config(path: Text) throws(Text) -> Config
     using [FileSystem]
 {
-    let text = FileSystem.read_to_string(path)?;
+    let text = FileSystem.read_text(path)?;
     Config.parse(&text)
 }
 ```

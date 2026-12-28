@@ -4,7 +4,7 @@ title: Система контекстов
 description: "Документация Verum: Система контекстов."
 locale: "ru"
 canonicalId: "language/context-system"
-canonicalSha256: "12110c4bad0de70c"
+canonicalSha256: "2059671be41b61af"
 slug: "/ru/docs/language/context-system"
 ---
 
@@ -181,7 +181,7 @@ extended_context_item = negative_context       (* !Context          *)
 using NoExternalIO = [!Network, !Database];
 
 pure fn sum(xs: &List<Int>) -> Int {
-    xs.iter().sum()
+    xs.iter().copied().sum()
 }
 
 fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
@@ -315,7 +315,7 @@ meta fn derive_eq<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag] { /* ... */ }
 ```
 
-Вместе с языком поставляются четырнадцать метаконтекстов: `BuildAssets`, `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`. Составные группы вроде `MetaCore = [TypeInfo, AstAccess, CompileDiag]` зеркально повторяют паттерн `using WebRequest = [...]` для контекстов времени выполнения. Полную поверхность API см. на странице **[stdlib → meta](/ru/docs/stdlib/meta)**.
+Вместе с языком поставляются четырнадцать метаконтекстов: `BuildAssets`, `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`, `MacroState`, `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`, `MetaBench`, `StageInfo`, `Hygiene`. Составные группы вроде `MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]` зеркально повторяют паттерн `using WebRequest = [...]` для контекстов времени выполнения. Полную поверхность API см. на странице **[stdlib → meta](/ru/docs/stdlib/meta)**.
 
 ## Где контексты стираются {#where-contexts-are-erased}
 
@@ -412,8 +412,8 @@ context Database {
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
-            Clock    = SystemClock.new(),
-            Database = PgAdapter.connect(&pg_config),
+            Clock    = system_clock(),
+            Database = PgAdapter.connect(&pg_config)?,
             Metrics  = PrometheusMetrics.new()
     {
         let mut server = HttpServer.bind(&":8080").await?;

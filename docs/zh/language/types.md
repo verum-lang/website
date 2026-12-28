@@ -4,7 +4,7 @@ title: 类型
 description: "Verum 的统一类型系统——基本类型、记录类型、和类型、元组、数组、切片、函数、泛型、精化类型、依赖类型与能力类型。"
 locale: "zh"
 canonicalId: "language/types"
-canonicalSha256: "03f174d7567ca1c3"
+canonicalSha256: "0d8b8d47e8432671"
 slug: "/zh/docs/language/types"
 ---
 
@@ -361,8 +361,8 @@ fn send_to<T: Send + !Sync>(x: T) { ... }
 ## 精化类型（预览） {#refinement-types-preview}
 
 ```verum
-type Positive<T: Numeric> is T { self > T.zero() };
-type SortedList<T: Ord>   is List<T> { self.is_sorted() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type SortedList<T: Ord>                is List<T> { self.is_sorted() };
 ```
 
 详情见 **[精化类型](/zh/docs/language/refinement-types)**。

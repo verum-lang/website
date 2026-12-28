@@ -4,7 +4,7 @@ title: CBGR
 description: "Verum belgelendirmesi: CBGR."
 locale: "tr"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cc13f7a1ebb9248"
+canonicalSha256: "f46ad7be4a29bcd9"
 slug: "/tr/docs/language/cbgr"
 ---
 
@@ -13,8 +13,9 @@ slug: "/tr/docs/language/cbgr"
 **CBGR** (yetki tabanlı nesil referansları), Verum'un `&T` referansları için
 varsayılan bellek güvenliği mekanizmasıdır. Serbest bırakma sonrası kullanımı
 (use-after-free) ve çift serbest bırakmayı (double-free) çalışma zamanında
-referans çözme başına kabaca **15 nanosaniye** ek yükle algılar — bir
-malloc'tan daha hızlı, bir yazmaç erişiminden daha yavaş.
+referans çözme başına **`< 15 ns` tasarım bütçesi** içinde (sıcak başlıklar
+üzerinde **~1.2–1.7 ns** olarak ölçülmüştür) algılar — bir malloc'tan daha hızlı,
+bir yazmaç erişiminden daha yavaş.
 
 Bu sayfa temel fikri açıklar. Veri yapısı ayrıntıları için bkz.
 **[CBGR iç yapısı](/tr/docs/architecture/cbgr-internals)**.
@@ -208,7 +209,7 @@ Kanıt derleme çıktılarında tanıklanır; hangi referansların terfi ettiği
 şununla inceleyebilirsiniz:
 
 ```bash
-$ verum analyze --escape ./src/main.vr
+$ verum analyze --escape
 CBGR Escape Analysis Report
   Functions analyzed: 12
   Tier 1 (0ns):       47 references promoted (94.0%)

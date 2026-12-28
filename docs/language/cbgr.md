@@ -7,9 +7,9 @@ description: "Verum documentation: CBGR."
 # CBGR — Capability-Based Generational References
 
 **CBGR** is Verum's default memory-safety mechanism for `&T` references.
-It detects use-after-free and double-free at runtime with roughly **15
-nanoseconds** of overhead per dereference — faster than a malloc, slower
-than a register access.
+It detects use-after-free and double-free at runtime within a **`< 15 ns`
+design budget** per dereference (measured at **~1.2–1.7 ns** on warm headers) —
+faster than a malloc, slower than a register access.
 
 This page explains the idea. For data-structure details, see
 **[CBGR internals](/docs/architecture/cbgr-internals)**.
@@ -202,7 +202,7 @@ the check unnecessary. The proof is witnessed in the compilation
 artefacts; you can inspect which references got promoted with:
 
 ```bash
-$ verum analyze --escape ./src/main.vr
+$ verum analyze --escape
 CBGR Escape Analysis Report
   Functions analyzed: 12
   Tier 1 (0ns):       47 references promoted (94.0%)

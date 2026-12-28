@@ -4,16 +4,16 @@ title: CBGR
 description: "Verum 문서: CBGR."
 locale: "ko"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cc13f7a1ebb9248"
+canonicalSha256: "f46ad7be4a29bcd9"
 slug: "/ko/docs/language/cbgr"
 ---
 
 # CBGR — 권한 기반 세대 참조 {#cbgr-capability-based-generational-references}
 
 **CBGR(권한 기반 세대 참조)**은 `&T` 참조에 대한 Verum의 기본 메모리 안전성
-메커니즘입니다. 역참조당 약 **15나노초** 수준의 오버헤드로 런타임에 해제 후
-사용(use-after-free) 및 이중 해제(double-free)를 탐지합니다 — `malloc`보다는
-빠르고 레지스터 접근보다는 느립니다.
+메커니즘입니다. 역참조당 **`< 15 ns` 설계 예산** 내에서 런타임에 해제 후
+사용(use-after-free) 및 이중 해제(double-free)를 탐지합니다(웜 헤더 기준
+**~1.2–1.7 ns**로 측정됨) — `malloc`보다는 빠르고 레지스터 접근보다는 느립니다.
 
 이 페이지에서는 핵심 개념을 설명합니다. 자료구조 세부 사항은
 **[CBGR 내부 구조](/ko/docs/architecture/cbgr-internals)**를 참고하십시오.
@@ -186,7 +186,7 @@ Tier 0 디스패치, Tier 1 로어링 단계에서 명시적으로 거부됩니�
 산출물에 기록되며, 어떤 참조가 승격되었는지 다음과 같이 확인할 수 있습니다:
 
 ```bash
-$ verum analyze --escape ./src/main.vr
+$ verum analyze --escape
 CBGR Escape Analysis Report
   Functions analyzed: 12
   Tier 1 (0ns):       47 references promoted (94.0%)

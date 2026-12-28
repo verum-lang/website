@@ -4,7 +4,7 @@ title: "Kiểu tổng quát (Generics)"
 description: "Tham số kiểu, ràng buộc, HKT, kiểu tồn tại, chú thích loại (kind), đa hình ngữ cảnh, đa hình vũ trụ."
 locale: "vi"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/vi/docs/language/generics"
 ---
 
@@ -138,18 +138,18 @@ implement<T: Display> Display for List<T> {
 
 ### Điều phối theo từng thể hiện hóa {#per-instantiation-dispatch}
 
-Khi một khối `implement` nội tại ghim một hoặc nhiều tham số kiểu vào một kiểu cụ thể, các phương thức định nghĩa trong đó **chỉ** khả dụng trên các thể hiện hóa khớp đúng. Đây là cách thư viện chuẩn mô hình hóa các kiểu có gắn thẻ quyền truy cập như `Register<T, MODE>`:
+Khi một khối `implement` nội tại ghim một hoặc nhiều tham số kiểu vào một kiểu cụ thể, các phương thức định nghĩa trong đó **chỉ** khả dụng trên các thể hiện hóa khớp đúng. Đây là cách `core.sys.mmio` mô hình hóa các kiểu có gắn thẻ quyền truy cập như `MmioRegister<T, MODE>` (và `VerifiedRegister<T, MODE>`):
 
 ```verum
 // `read` chỉ tồn tại khi MODE = ReadOnly / ReadWrite / WriteOneToClear.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` chỉ tồn tại khi MODE = WriteOnly / ReadWrite / …
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly có `read`
     status.write(0x0001);        // ✗ E400 khi kiểm tra kiểu — ReadOnly không có `write`
 }
@@ -247,7 +247,10 @@ fn legacy_call(cell: LegacyCell<7>) -> LegacyCell<7> { legacy_id<7>(cell) }
 
 Phép số học đóng như `2 + 3` được lượng giá trước khi kiểm tra một đối số giá trị. Việc truyền một tham số sẵn có bảo toàn danh tính của tham số đó. Phép số học chỉ số ký hiệu tổng quát không được biểu diễn: `Extent<N + 1>` và `Extent<N - 1>` bị từ chối, kể cả khi kết quả của chúng sẽ thỏa mãn miền yêu cầu. Chúng không thể bị âm thầm coi như `Extent<N>`.
 
-Tham số giá trị trên các họ kiểu liên kết hiện chưa được hỗ trợ. Các bộ ràng buộc giá trị cục bộ của chúng đòi hỏi danh tính, kiểu mang và miền riêng; các tham số kiểu thông thường trên các họ liên kết không cung cấp bằng chứng này.
+Các họ kiểu liên kết cũng hỗ trợ tham số giá trị (`meta Int`, `meta Bool`,
+miền giá trị tinh chỉnh, và telescope kiểu/giá trị hỗn hợp) với danh tính
+kiểu mang thuộc sở hữu khai báo và kiểm tra miền; xem
+**[Giao thức → Kiểu liên kết tổng quát](/vi/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Ranh giới thực thi và thư viện {#runtime-and-library-boundaries}
 
@@ -442,17 +445,19 @@ Xem [vũ trụ](/vi/docs/language/universes) để biết phân cấp vũ trụ,
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-Giá trị mặc định được dùng khi phía gọi bỏ qua đối số kiểu:
+Giá trị mặc định được dùng khi phía gọi bỏ qua đối số kiểu (lưu ý rằng
+bản thân `core.collections.Map<K, V>` nhận hai tham số kiểu và sử dụng
+`DefaultHasher`):
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H mặc định là FxHasher
+let m: HashTable<Text, Int> = HashTable.new();
+// H mặc định là DefaultHasher
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H được chỉ định tường minh là SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H được chỉ định tường minh là CustomHasher
 ```
 
 Một giá trị mặc định đứng sau có thể sử dụng các đối số kiểu đứng trước. Ví dụ, với `Packet<A, B = Boxed<A>, C = B>`, việc viết `Packet<Int>` gán cho cả `B` lẫn `C` kiểu `Boxed<Int>`. Viết `Packet<Int, Bool>` gán cho `C` kiểu `Bool`.

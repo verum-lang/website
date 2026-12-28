@@ -4,7 +4,7 @@ title: 구문
 description: "Verum의 전체 어휘 및 구문 표면 사양."
 locale: "ko"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/ko/docs/language/syntax"
 ---
 
@@ -414,7 +414,7 @@ counter += 1;                      // assignment
 (a, b) = (b, a);                   // destructuring assignment
 defer cleanup();                   // always runs at scope exit
 errdefer log_error();              // runs only on error exit
-provide Clock = SystemClock.new(); // context provision
+provide Clock = system_clock();    // context provision
 foo();                             // expression statement
 ```
 

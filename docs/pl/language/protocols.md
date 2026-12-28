@@ -4,7 +4,7 @@ title: "Protokoły"
 description: "Dokumentacja Verum: Protokoły."
 locale: "pl"
 canonicalId: "language/protocols"
-canonicalSha256: "7c65dcc54ffe6fda"
+canonicalSha256: "e097cbd2bddff74a"
 slug: "/pl/docs/language/protocols"
 ---
 
@@ -77,7 +77,7 @@ implement Display for User {
     }
 }
 
-implement<T: Numeric + Ord> Iterator for Range<T> {
+implement<T: Numeric + One + Ord> Iterator for Range<T> {
     type Item = T;
     fn next(&mut self) -> Maybe<T> {
         if self.current < self.end {

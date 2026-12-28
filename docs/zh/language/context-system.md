@@ -4,7 +4,7 @@ title: 上下文系统
 description: "Verum 文档：上下文系统。"
 locale: "zh"
 canonicalId: "language/context-system"
-canonicalSha256: "12110c4bad0de70c"
+canonicalSha256: "2059671be41b61af"
 slug: "/zh/docs/language/context-system"
 ---
 
@@ -181,7 +181,7 @@ extended_context_item = negative_context       (* !Context          *)
 using NoExternalIO = [!Network, !Database];
 
 pure fn sum(xs: &List<Int>) -> Int {
-    xs.iter().sum()
+    xs.iter().copied().sum()
 }
 
 fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
@@ -311,7 +311,7 @@ meta fn derive_eq<T>() -> TokenStream
     using [TypeInfo, AstAccess, CompileDiag] { /* ... */ }
 ```
 
-语言内置了十四个元编程专用上下文：`BuildAssets`、`TypeInfo`、`AstAccess`、`CompileDiag`、`MetaRuntime`、`MacroState`、`CodeSearch`、`ProjectInfo`、`SourceMap`、`Schema`、`DepGraph`、`MetaBench`、`StageInfo`、`Hygiene`。像 `MetaCore = [TypeInfo, AstAccess, CompileDiag]` 这样的复合组对应运行时上下文的 `using WebRequest = [...]` 模式。完整的 API 界面请参阅 **[标准库 → meta](/zh/docs/stdlib/meta)**。
+语言内置了十四个元编程专用上下文：`BuildAssets`、`TypeInfo`、`AstAccess`、`CompileDiag`、`MetaRuntime`、`MacroState`、`CodeSearch`、`ProjectInfo`、`SourceMap`、`Schema`、`DepGraph`、`MetaBench`、`StageInfo`、`Hygiene`。像 `MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]` 这样的复合组对应运行时上下文的 `using WebRequest = [...]` 模式。完整的 API 界面请参阅 **[标准库 → meta](/zh/docs/stdlib/meta)**。
 
 ## 上下文在何处被擦除 {#where-contexts-are-erased}
 
@@ -408,8 +408,8 @@ context Database {
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
-            Clock    = SystemClock.new(),
-            Database = PgAdapter.connect(&pg_config),
+            Clock    = system_clock(),
+            Database = PgAdapter.connect(&pg_config)?,
             Metrics  = PrometheusMetrics.new()
     {
         let mut server = HttpServer.bind(&":8080").await?;

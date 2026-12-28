@@ -4,7 +4,7 @@ title: 模式
 description: "Verum 文件：模式。"
 locale: "zh-tw"
 canonicalId: "language/patterns"
-canonicalSha256: "78903bbcd81869e8"
+canonicalSha256: "f0e48fd72746ec25"
 slug: "/zh-tw/docs/language/patterns"
 ---
 
@@ -371,7 +371,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `warn_all_guarded` | `true` | 當非空 `match` 中的每個模式都帶有守衛條件時，向結果的 `warnings` 清單發出 W0603 `AllGuarded` 警告。 |
 | `use_refinement` | `true` | 將精化型別（例如 `Int{x: x > 0}`）導向精化感知分析，以消除不可能出現的情況。 |
 | `use_smt_guards` | `false` | 支援 SMT 守衛條件驗證路徑的總開關。該路徑同時要求 `guard_verifier` 為 `Some`（呼叫端會從 `verum_smt::exhaustiveness_backend::SmtGuardVerifier` 注入）。 |
-| `solver_timeout_ms` | `100` | 當執行形式化守衛驗證時，轉發至 `SmtGuardConfig.timeout_ms`。 |
+| `smt_timeout_ms` | `100` | 當執行形式化守衛驗證時，轉發至 `SmtGuardConfig.timeout_ms`。 |
 | `guard_verifier` | `None` | 選用的注入 `&dyn GuardVerifier`（位於 `verum_types` 的編譯器內部 Rust trait；具體配接器實作則位於 `verum_smt`）。 |
 
 #### `CacheConfig` {#cacheconfig}
@@ -400,6 +400,7 @@ warning[W0606]: range patterns `1..=10` and `5..=15` overlap in `5..=10`
 | `timeout_ms` | `100` | 轉發至作用中求解器配接器的單次查詢逾時時間。 |
 | `max_guards` | `10` | 當守衛條件數量超過此上限時略過 SMT 分析——退回純語法判定並標記 `skipped: true`。 |
 | `extract_witnesses` | `true` | 是否將可滿足性（SAT）反例呈現為 `SmtWitness` 項目。 |
+| `max_witnesses` | `1` | 限制每個 `match` 所擷取的 SMT 守衛條件反例見證數量上限。 |
 | `detect_redundancy` | `true` | 是否在涵蓋度檢查的同時執行冗餘檢查通道。 |
 
 ## 反例見證產生 {#witness-generation}

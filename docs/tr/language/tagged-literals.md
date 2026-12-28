@@ -4,7 +4,7 @@ title: Etiketli Değişmezler
 description: "Alan tipli değişmezler — sql#, json#, rx#, url#, d#, sh# ve daha fazlası."
 locale: "tr"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/tr/docs/language/tagged-literals"
 ---
 
@@ -186,8 +186,8 @@ somut bir `type` bildirimi bulunmayan sembolik nominal adlardır:
   değil, HTTP protokol sürümü enumu olduğuna dikkat edin).
 - **Yalnızca nominal (somut `core/` tür bildirimi yok)**: `CsvData`,
   `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`,
-  `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`,
-  `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`,
+  `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`,
+  `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`,
   `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`,
   `ChemicalFormula` ve `MusicNotation`.
 

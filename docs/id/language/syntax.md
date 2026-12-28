@@ -4,7 +4,7 @@ title: Sintaks
 description: Permukaan leksikal dan sintaksis lengkap dari Verum.
 locale: "id"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/id/docs/language/syntax"
 ---
 
@@ -493,7 +493,7 @@ counter += 1;                      // penugasan
 (a, b) = (b, a);                   // penugasan destrukturisasi
 defer cleanup();                   // selalu berjalan saat keluar cakupan
 errdefer log_error();              // berjalan hanya saat keluar karena galat
-provide Clock = SystemClock.new(); // penyediaan konteks
+provide Clock = system_clock();    // penyediaan konteks
 foo();                             // pernyataan ekspresi
 ```
 

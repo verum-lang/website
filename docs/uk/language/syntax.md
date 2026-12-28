@@ -4,7 +4,7 @@ title: Синтаксис
 description: Повна лексична та синтаксична поверхня Verum.
 locale: "uk"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/uk/docs/language/syntax"
 ---
 
@@ -489,7 +489,7 @@ counter += 1;                      // присвоювання
 (a, b) = (b, a);                   // деструктуризувальне присвоювання
 defer cleanup();                   // завжди виконується при виході з області видимості
 errdefer log_error();              // виконується лише при виході з помилкою
-provide Clock = SystemClock.new(); // надання контексту
+provide Clock = system_clock();    // надання контексту
 foo();                             // інструкція-вираз
 ```
 

@@ -4,7 +4,7 @@ title: Тегированные литералы
 description: "Литералы с доменной типизацией — sql#, json#, rx#, url#, d#, sh# и другие."
 locale: "ru"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/ru/docs/language/tagged-literals"
 ---
 
@@ -128,7 +128,7 @@ jpath#"..."    → JsonPath        // псевдоним: jsonpath#
 Несколько типов тегов, назначаемых `verum_types`, являются символьными номинальными именами без соответствующего конкретного объявления `type` в `core/`:
 
 - **Объявлены в `core/`**: `Regex`, `GlobPattern`, `JsonPath`, `JsonValue`, `TomlValue`, `PathBuf`, `Url`, `IpAddr`, `Uuid`, `Time`, `Duration`, `Interval`, `Matrix`, `Vector`, `Tensor`, `SemVer` и `ShellCommand` (отметим, что `core.net.http.Version` — это перечисление версий протокола HTTP, а не тип семантического версионирования).
-- **Только номинальные (без конкретного объявления типа в `core/`)**: `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula` и `MusicNotation`.
+- **Только номинальные (без конкретного объявления типа в `core/`)**: `CsvData`, `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`, `ChemicalFormula` и `MusicNotation`.
 
 Кроме того, проверщик типов содержит две отдельные таблицы тегов: литералы исходного кода, разобранные как `LiteralKind::Composite` (`crates/verum_types/src/infer/env.rs`), используют `Uri`, `Json`, `Yaml`, `Xml`, `HtmlTemplate`, `CssStyles`, `Hostname`, `ChemicalFormula`, `MusicNotation` и `GeoCoord`, тогда как `infer_tagged_literal_type` для `LiteralKind::Tagged` (`crates/verum_types/src/infer/modules.rs`) отображает эти теги в `Url`, `JsonValue`, `YamlValue`, `XmlDocument`, `HtmlDocument`, `CssStylesheet`, `Host`, `Chemical`, `Musical` и `GeoPoint` (а также отображает `json5#` в `JsonValue` и `ratio#` в `Ratio`). Поскольку `url#"..."` из исходного кода идёт по пути `Composite`, он типизируется как `Uri`, а не как `core.net.url.Url`.
 

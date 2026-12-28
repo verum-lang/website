@@ -4,7 +4,7 @@ title: Örüntüler
 description: "Verum dokümantasyonu: Örüntüler."
 locale: "tr"
 canonicalId: "language/patterns"
-canonicalSha256: "78903bbcd81869e8"
+canonicalSha256: "f0e48fd72746ec25"
 slug: "/tr/docs/language/patterns"
 ---
 
@@ -434,7 +434,7 @@ denetleyicide de aynı gözlemlenebilir davranışı üretir.
 | `warn_all_guarded`| `true`     | Boş olmayan bir eşlemedeki her örüntü bir koruma taşıdığında, sonucun `warnings` listesine W0603 `AllGuarded` uyarısını yayar. |
 | `use_refinement`  | `true`     | İyileştirilmiş türleri (`Int{x: x > 0}` vb.), imkansız durumları eleyen iyileştirme-farkındalıklı analiz üzerinden yönlendirir. |
 | `use_smt_guards`  | `false`    | SMT destekli koruma doğrulama yolu üzerindeki ana anahtar. Bu yol ayrıca `guard_verifier` alanının `Some` olmasını gerektirir (çağıranlar `verum_smt::exhaustiveness_backend::SmtGuardVerifier` üzerinden enjekte eder). |
-| `solver_timeout_ms` | `100`    | Biçimsel koruma doğrulaması çalıştığında `SmtGuardConfig.timeout_ms` içine iletilir. |
+| `smt_timeout_ms` | `100`    | Biçimsel koruma doğrulaması çalıştığında `SmtGuardConfig.timeout_ms` içine iletilir. |
 | `guard_verifier`  | `None`     | İsteğe bağlı enjekte edilmiş `&dyn GuardVerifier` (`verum_types` içindeki derleyiciye özgü Rust niteliği; somut bağdaştırıcı gerçekleştirimleri `verum_smt` içinde yer alır). |
 
 #### `CacheConfig` {#cacheconfig}
@@ -463,6 +463,7 @@ denetleyicide de aynı gözlemlenebilir davranışı üretir.
 | `timeout_ms`         | `100`      | Etkin çözücü bağdaştırıcısına iletilen sorgu başına zaman aşımı. |
 | `max_guards`         | `10`       | Koruma sayısı bunu aştığında SMT analizini atlar — `skipped: true` ile yalnızca sözdizimsel karara geri döner. |
 | `extract_witnesses`  | `true`     | SAT karşı örneklerinin `SmtWitness` girdileri olarak sunulup sunulmayacağı. |
+| `max_witnesses`      | `1`        | Eşleme başına çıkarılan SMT koruma karşı örneği tanıklarının sayısını sınırlar. |
 | `detect_redundancy`  | `true`     | Gereksizlik geçişinin kapsamla birlikte çalışıp çalışmayacağı. |
 
 ## Tanık üretimi {#witness-generation}

@@ -4,7 +4,7 @@ title: Syntaxe
 description: "La surface lexicale et syntaxique complète de Verum."
 locale: "fr"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/fr/docs/language/syntax"
 ---
 
@@ -508,7 +508,7 @@ counter += 1;                      // affectation
 (a, b) = (b, a);                   // affectation avec déstructuration
 defer cleanup();                   // s’exécute toujours à la sortie de portée
 errdefer log_error();              // s’exécute uniquement en sortie sur erreur
-provide Clock = SystemClock.new(); // fourniture de contexte
+provide Clock = system_clock();    // fourniture de contexte
 foo();                             // instruction d’expression
 ```
 

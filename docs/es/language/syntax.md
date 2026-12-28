@@ -4,7 +4,7 @@ title: Sintaxis
 description: "La superficie léxica y sintáctica completa de Verum."
 locale: "es"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/es/docs/language/syntax"
 ---
 
@@ -502,7 +502,7 @@ counter += 1;                      // asignación
 (a, b) = (b, a);                   // asignación por desestructuración
 defer cleanup();                   // se ejecuta siempre al salir del ámbito
 errdefer log_error();              // se ejecuta solo al salir por error
-provide Clock = SystemClock.new(); // provisión de contexto
+provide Clock = system_clock();    // provisión de contexto
 foo();                             // sentencia de expresión
 ```
 

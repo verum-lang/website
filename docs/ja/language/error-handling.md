@@ -4,7 +4,7 @@ title: エラー処理
 description: "Verum ドキュメント: エラー処理。"
 locale: "ja"
 canonicalId: "language/error-handling"
-canonicalSha256: "319eef3518946566"
+canonicalSha256: "58e2e159e63d4900"
 slug: "/ja/docs/language/error-handling"
 ---
 
@@ -32,7 +32,7 @@ type Result<T, E> is
 
 ```verum
 fn load_config() -> Result<Config, Error> {
-    let bytes = fs.read("config.toml")?;    // Err の場合は早期リターン
+    let bytes = fs.read(&Path.from_str("config.toml"))?;    // Err の場合は早期リターン
     let text  = Text.from_utf8(&bytes)?;
     toml.parse(&text)
 }
@@ -167,11 +167,9 @@ async fn start_workers() -> Result<SupervisorHandle, SupervisorError> {
 不安定な下流の依存関係に対して使います。
 
 ```verum
-let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-    failure_threshold:   5,
-    reset_timeout_ms:    30_000,
-    half_open_max_calls: 1,
-});
+let mut breaker = CircuitBreaker.new(
+    CircuitBreakerConfig.new(5, 30_000, 1),
+);
 
 // ブレーカーはクロージャを直接ラップしない — 呼び出し前に実行可否を確認する。
 // 呼び出しが許可されるかを答え、呼び出し結果の報告を受け取る。
@@ -245,10 +243,9 @@ type NonEmpty<T> is List<T> { self.len() > 0 };
 async fn push_all(events: NonEmpty<Event>) -> Result<(), Error>
     using [Http, Logger]
 {
-    let mut breaker = CircuitBreaker.new(CircuitBreakerConfig {
-        failure_threshold: 3, reset_timeout_ms: 10_000,
-        half_open_max_calls: 1,
-    });
+    let mut breaker = CircuitBreaker.new(
+        CircuitBreakerConfig.new(3, 10_000, 1),
+    );
 
     for ev in events.iter() {
         // リトライは `retry` オブジェクトのメソッドではなく、設定を受け取る自由関数である:

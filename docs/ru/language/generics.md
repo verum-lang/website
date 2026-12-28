@@ -4,7 +4,7 @@ title: Обобщения
 description: "Параметры типов, ограничения, HKT, экзистенциальные типы, аннотации родов (kinds), полиморфизм по контекстам и полиморфизм по универсумам."
 locale: "ru"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/ru/docs/language/generics"
 ---
 
@@ -173,19 +173,19 @@ implement<T: Display> Display for List<T> {
 
 Когда собственный блок `implement` фиксирует один или несколько параметров
 типа на конкретном типе, определённые в нём методы доступны **только** для
-подходящих инстанциаций. Так стандартная библиотека моделирует типы с
-тегами доступа, такие как `Register<T, MODE>`:
+подходящих инстанциаций. Так `core.sys.mmio` моделирует типы с тегами доступа,
+такие как `MmioRegister<T, MODE>` (и `VerifiedRegister<T, MODE>`):
 
 ```verum
 // `read` существует только при MODE = ReadOnly / ReadWrite / WriteOneToClear.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` существует только при MODE = WriteOnly / ReadWrite / …
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ У ReadOnly есть `read`
     status.write(0x0001);        // ✗ E400 при проверке типов — у ReadOnly нет `write`
 }
@@ -334,10 +334,11 @@ fn legacy_call(cell: LegacyCell<7>) -> LegacyCell<7> { legacy_id<7>(cell) }
 `Extent<N - 1>` отклоняются, даже когда их результат удовлетворял бы
 требуемой области значений. Их нельзя молча трактовать как `Extent<N>`.
 
-Параметры-значения у семейств ассоциированных типов пока не поддерживаются.
-Их локальные связыватели значений требуют собственной идентичности,
-носителя и области значений; обычные параметры типов у ассоциированных
-семейств не предоставляют этих свидетельств.
+Семейства ассоциированных типов также поддерживают параметры-значения
+(`meta Int`, `meta Bool`, уточнённые области значений и смешанные телескопы
+типов и значений) с принадлежащей объявлению идентичностью носителя и
+проверкой области значений; см.
+**[Протоколы → Обобщённые ассоциированные типы](/ru/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Границы времени выполнения и библиотек {#runtime-and-library-boundaries}
 
@@ -594,18 +595,19 @@ fn retain_at<u: Level>(value: Type(u)) -> Type(u) { value }
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
 Значение по умолчанию используется, когда вызывающая сторона опускает
-аргумент типа:
+аргумент типа (обратите внимание, что сам `core.collections.Map<K, V>`
+принимает два параметра типа и использует `DefaultHasher`):
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H по умолчанию равен FxHasher
+let m: HashTable<Text, Int> = HashTable.new();
+// H по умолчанию равен DefaultHasher
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H явно задан как SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H явно задан как CustomHasher
 ```
 
 Последующее значение по умолчанию может использовать более ранние

@@ -4,7 +4,7 @@ title: Fonksiyonlar
 description: "Verum dokümantasyonu: Fonksiyonlar."
 locale: "tr"
 canonicalId: "language/functions"
-canonicalSha256: "59f72f6eb206215e"
+canonicalSha256: "d0665aca3e97a2fb"
 slug: "/tr/docs/language/functions"
 ---
 
@@ -592,7 +592,7 @@ sayfalarına bakın.
 ```verum
 fn parse_port(s: Text) throws(ParseError) -> Result<Int, Error>
 {
-    let n = s.parse<Int>()?;
+    let n = s.parse_int()?;
     if n < 0 || n > 65535 {
         throw ParseError.OutOfRange(n);
     }

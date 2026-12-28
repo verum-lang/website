@@ -4,7 +4,7 @@ title: Typy generyczne
 description: "Parametry typowe, ograniczenia, HKT, typy egzystencjalne, adnotacje rodzajów, polimorfizm kontekstów oraz polimorfizm uniwersów."
 locale: "pl"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/pl/docs/language/generics"
 ---
 
@@ -138,18 +138,18 @@ implement<T: Display> Display for List<T> {
 
 ### Dyspozycja zależna od instancjacji {#per-instantiation-dispatch}
 
-Gdy własny blok `implement` wiąże co najmniej jeden parametr typowy z konkretnym typem, zdefiniowane w nim metody są osiągalne **wyłącznie** dla pasujących instancjacji. W ten sposób biblioteka standardowa modeluje typy ze znacznikami dostępu, takie jak `Register<T, MODE>`:
+Gdy własny blok `implement` wiąże co najmniej jeden parametr typowy z konkretnym typem, zdefiniowane w nim metody są osiągalne **wyłącznie** dla pasujących instancjacji. W ten sposób `core.sys.mmio` modeluje typy ze znacznikami dostępu, takie jak `MmioRegister<T, MODE>` (oraz `VerifiedRegister<T, MODE>`):
 
 ```verum
 // `read` istnieje tylko wtedy, gdy MODE = ReadOnly / ReadWrite / WriteOneToClear.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` istnieje tylko wtedy, gdy MODE = WriteOnly / ReadWrite / …
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly posiada `read`
     status.write(0x0001);        // ✗ E400 podczas kontroli typów — ReadOnly nie ma `write`
 }
@@ -247,7 +247,10 @@ fn legacy_call(cell: LegacyCell<7>) -> LegacyCell<7> { legacy_id<7>(cell) }
 
 Zamknięta arytmetyka, taka jak `2 + 3`, jest obliczana przed sprawdzeniem argumentu wartościowego. Przekazanie istniejącego parametru zachowuje jego tożsamość. Ogólna symboliczna arytmetyka indeksów nie jest reprezentowana: wyrażenia `Extent<N + 1>` oraz `Extent<N - 1>` są odrzucane, nawet gdy ich wynik spełniałby wymaganą dziedzinę. Nie mogą one zostać po cichu potraktowane jako `Extent<N>`.
 
-Parametry wartościowe w rodzinach typów stowarzyszonych nie są jeszcze obsługiwane. Ich lokalne wiązania wartości wymagają własnej tożsamości, nośnika i dziedziny; zwykłe parametry typowe w rodzinach stowarzyszonych nie dostarczają takiego świadectwa.
+Rodziny typów stowarzyszonych obsługują również parametry wartościowe (`meta Int`,
+`meta Bool`, uściślone dziedziny wartości oraz mieszane teleskopy typowo-wartościowe)
+z tożsamością nośnika należącą do deklaracji i sprawdzaniem dziedzin; zobacz
+**[Protokoły → Generyczne typy stowarzyszone](/pl/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Granice czasu wykonania i bibliotek {#runtime-and-library-boundaries}
 
@@ -443,17 +446,19 @@ Zobacz [uniwersa](/pl/docs/language/universes), aby poznać hierarchię, importo
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-Wartość domyślna jest używana, gdy wywołujący pominie argument typowy:
+Wartość domyślna jest używana, gdy wywołujący pominie argument typowy (zauważ, że
+sam typ `core.collections.Map<K, V>` przyjmuje dwa parametry typowe i korzysta z
+`DefaultHasher`):
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H jest domyślnie FxHasher
+let m: HashTable<Text, Int> = HashTable.new();
+// H jest domyślnie DefaultHasher
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H jawnie jako SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H jawnie jako CustomHasher
 ```
 
 Końcowy parametr domyślny może korzystać z wcześniejszych argumentów typowych. Na przykład dla `Packet<A, B = Boxed<A>, C = B>` zapis `Packet<Int>` nadaje zarówno `B`, jak i `C` typ `Boxed<Int>`. Zapis `Packet<Int, Bool>` nadaje `C` typ `Bool`.

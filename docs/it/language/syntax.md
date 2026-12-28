@@ -4,7 +4,7 @@ title: "Sintassi"
 description: "La superficie lessicale e sintattica completa di Verum."
 locale: "it"
 canonicalId: "language/syntax"
-canonicalSha256: "e98fbb7901bdc773"
+canonicalSha256: "469b508c1563aed1"
 slug: "/it/docs/language/syntax"
 ---
 
@@ -491,7 +491,7 @@ counter += 1;                      // assegnamento
 (a, b) = (b, a);                   // assegnamento con destrutturazione
 defer cleanup();                   // eseguito sempre all'uscita dallo scope
 errdefer log_error();              // eseguito solo in caso di uscita con errore
-provide Clock = SystemClock.new(); // fornitura di contesto
+provide Clock = system_clock();    // fornitura di contesto
 foo();                             // istruzione espressione
 ```
 

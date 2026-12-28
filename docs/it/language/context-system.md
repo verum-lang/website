@@ -4,7 +4,7 @@ title: Sistema di contesti
 description: "Documentazione di Verum: Sistema di contesti."
 locale: "it"
 canonicalId: "language/context-system"
-canonicalSha256: "12110c4bad0de70c"
+canonicalSha256: "2059671be41b61af"
 slug: "/it/docs/language/context-system"
 ---
 
@@ -239,7 +239,7 @@ I contesti negativi escludono i contesti di runtime dichiarati (come `Network` o
 using NoExternalIO = [!Network, !Database];
 
 pure fn sum(xs: &List<Int>) -> Int {
-    xs.iter().sum()
+    xs.iter().copied().sum()
 }
 
 fn format_report(xs: &List<Int>) -> Text using NoExternalIO {
@@ -411,7 +411,7 @@ Quattordici contesti specifici per `meta` sono forniti dal linguaggio: `BuildAss
 `TypeInfo`, `AstAccess`, `CompileDiag`, `MetaRuntime`, `MacroState`,
 `CodeSearch`, `ProjectInfo`, `SourceMap`, `Schema`, `DepGraph`,
 `MetaBench`, `StageInfo`, `Hygiene`. Gruppi composti come
-`MetaCore = [TypeInfo, AstAccess, CompileDiag]` rispecchiano lo schema
+`MetaCore = [TypeInfo, AstAccess, CompileDiag, Hygiene]` rispecchiano lo schema
 `using WebRequest = [...]` dei contesti runtime. Vedi
 **[stdlib → meta](/it/docs/stdlib/meta)** per l'intera superficie delle API.
 
@@ -555,8 +555,8 @@ context Database {
 async fn main() -> Result<(), HttpError> {
     let pg_config = PgConfig.new("localhost", 5432, "app", "", "app");
     provide Logger   = ConsoleLogger.new(LogLevel.Info),
-            Clock    = SystemClock.new(),
-            Database = PgAdapter.connect(&pg_config),
+            Clock    = system_clock(),
+            Database = PgAdapter.connect(&pg_config)?,
             Metrics  = PrometheusMetrics.new()
     {
         let mut server = HttpServer.bind(&":8080").await?;

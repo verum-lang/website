@@ -4,7 +4,7 @@ title: Génériques
 description: Paramètres de type, bornes, HKT, types existentiels, annotations de sorte, polymorphisme de contexte, polymorphisme d’univers.
 locale: "fr"
 canonicalId: "language/generics"
-canonicalSha256: "73d5a676cdc0ba5d"
+canonicalSha256: "5fac9d5123e0dac9"
 slug: "/fr/docs/language/generics"
 ---
 
@@ -170,19 +170,19 @@ implement<T: Display> Display for List<T> {
 
 Lorsqu’un bloc `implement` inhérent fixe un ou plusieurs paramètres de type à
 un type concret, les méthodes qui y sont définies ne sont accessibles **que**
-sur les instanciations correspondantes. C’est ainsi que la stdlib modélise les
-types étiquetés par accès tels que `Register<T, MODE>` :
+sur les instanciations correspondantes. C’est ainsi que `core.sys.mmio` modélise les
+types étiquetés par accès tels que `MmioRegister<T, MODE>` (et `VerifiedRegister<T, MODE>`) :
 
 ```verum
 // `read` n’existe que lorsque MODE = ReadOnly / ReadWrite / WriteOneToClear.
-implement<T: Copy> Register<T, ReadOnly>  { fn read(&self) -> T { … } }
-implement<T: Copy> Register<T, ReadWrite> { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadOnly>  { fn read(&self) -> T { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite> { fn read(&self) -> T { … } }
 
 // `write` n’existe que lorsque MODE = WriteOnly / ReadWrite / …
-implement<T: Copy> Register<T, WriteOnly>  { fn write(&self, value: T) { … } }
-implement<T: Copy> Register<T, ReadWrite>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, WriteOnly>  { fn write(&self, value: T) { … } }
+implement<T: Copy> MmioRegister<T, ReadWrite>  { fn write(&self, value: T) { … } }
 
-fn drive(status: Register<UInt32, ReadOnly>) {
+fn drive(status: MmioRegister<UInt32, ReadOnly>) {
     let v = status.read();       // ✓ ReadOnly possède `read`
     status.write(0x0001);        // ✗ E400 au contrôle de types — ReadOnly n’a pas `write`
 }
@@ -332,10 +332,11 @@ paramètre. L’arithmétique d’index symbolique générale n’est pas repré
 résultat satisferait le domaine requis. Ils ne peuvent pas être traités
 silencieusement comme `Extent<N>`.
 
-Les paramètres de valeur sur les familles de types associés ne sont pas encore
-pris en charge. Leurs lieurs de valeur locaux requièrent leur propre identité,
-porteur et domaine ; les paramètres de type ordinaires sur les familles
-associées ne fournissent pas cette preuve.
+Les familles de types associés prennent également en charge les paramètres de
+valeur (`meta Int`, `meta Bool`, domaines de valeurs raffinés et télescopes
+mixtes type/valeur) avec une identité de porteur appartenant à la déclaration
+et une vérification de domaine ; voir
+**[Protocoles → Types associés génériques](/fr/docs/language/protocols#generic-associated-types-gats)**.
 
 ### Frontières d’exécution et de bibliothèque {#runtime-and-library-boundaries}
 
@@ -596,17 +597,19 @@ importées, l’inférence de niveau vérifiée et ses limites.
 
 ```verum
 type Config<T = DefaultConfig> is { ... };
-type Map<K, V, H: Hasher = FxHasher> is { ... };
+type HashTable<K, V, H: Hasher = DefaultHasher> is { ... };
 ```
 
-La valeur par défaut est utilisée lorsque l’appelant omet l’argument de type :
+La valeur par défaut est utilisée lorsque l’appelant omet l’argument de type
+(notez que `core.collections.Map<K, V>` lui-même prend deux paramètres de type
+et utilise `DefaultHasher`) :
 
 ```verum
-let m: Map<Text, Int> = Map.new();
-// H vaut FxHasher par défaut
+let m: HashTable<Text, Int> = HashTable.new();
+// H vaut DefaultHasher par défaut
 
-let m: Map<Text, Int, SipHasher> = Map.new();
-// H vaut explicitement SipHasher
+let m: HashTable<Text, Int, CustomHasher> = HashTable.new();
+// H vaut explicitement CustomHasher
 ```
 
 Une valeur par défaut finale peut utiliser des arguments de type précédents.

@@ -4,7 +4,7 @@ title: Tipos
 description: "Sistema de tipos unificado do Verum — primitivos, registros, tipos soma, tuplas, arrays, fatias, funções, genéricos, refinamentos, tipos dependentes e tipos de capacidade."
 locale: "pt-br"
 canonicalId: "language/types"
-canonicalSha256: "03f174d7567ca1c3"
+canonicalSha256: "0d8b8d47e8432671"
 slug: "/pt-br/docs/language/types"
 ---
 
@@ -525,8 +525,8 @@ de parâmetros de tipo.
 ## Tipos de refinamento (prévia) {#refinement-types-preview}
 
 ```verum
-type Positive<T: Numeric> is T { self > T.zero() };
-type SortedList<T: Ord>   is List<T> { self.is_sorted() };
+type Positive<T: Numeric + Zero + Ord> is T { self > T.zero() };
+type SortedList<T: Ord>                is List<T> { self.is_sorted() };
 ```
 
 Coberto em **[Tipos de Refinamento](/pt-br/docs/language/refinement-types)**.

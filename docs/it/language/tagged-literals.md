@@ -4,7 +4,7 @@ title: "Letterali etichettati"
 description: "Letterali tipizzati per dominio — sql#, json#, rx#, url#, d#, sh# e altri."
 locale: "it"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/it/docs/language/tagged-literals"
 ---
 
@@ -178,7 +178,7 @@ corrispondente dichiarazione concreta `type` in `core/`:
   versione del protocollo HTTP anziché un tipo di versione semantica).
 - **Solo nominali (nessuna dichiarazione concreta di tipo in `core/`)**: `CsvData`,
   `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`, `MimeType`,
-  `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`,
+  `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`, `Xml`, `Yaml`, `CssStyles`,
   `CidrRange`, `MacAddr`, `Hostname`, `Base64`, `HexBytes`, `PercentEncoded`, `LuaScript`,
   `Assembly`, `GeoCoord`, `ChemicalFormula` e `MusicNotation`.
 

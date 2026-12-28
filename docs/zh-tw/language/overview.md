@@ -4,7 +4,7 @@ title: 語言概覽
 description: "Verum 語言介面的完整地圖——詞彙結構、型別、記憶體、上下文、計算屬性、元程式設計與證明。"
 locale: "zh-tw"
 canonicalId: "language/overview"
-canonicalSha256: "3a5cc3262e843e16"
+canonicalSha256: "326175437aeeda48"
 slug: "/zh-tw/docs/language/overview"
 ---
 
@@ -221,10 +221,10 @@ fn sum(xs: &List<Int>) -> Int {
 ### 加入第 4 層 — 上下文與權能 {#add-layer-4-contexts-and-capabilities}
 
 ```verum
-fn read_config(path: &Path) throws(IoError) -> Config
+fn read_config(path: Text) throws(Text) -> Config
     using [FileSystem]
 {
-    let text = FileSystem.read_to_string(path)?;
+    let text = FileSystem.read_text(path)?;
     Config.parse(&text)
 }
 ```

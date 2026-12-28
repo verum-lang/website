@@ -4,14 +4,14 @@ title: CBGR
 description: "Документация Verum: CBGR (ссылки с поколениями и возможностями)."
 locale: "ru"
 canonicalId: "language/cbgr"
-canonicalSha256: "7cc13f7a1ebb9248"
+canonicalSha256: "f46ad7be4a29bcd9"
 slug: "/ru/docs/language/cbgr"
 ---
 
 # CBGR — ссылки с поколениями и возможностями {#cbgr-capability-based-generational-references}
 
 **CBGR** (ссылки с поколениями и возможностями) — это основной механизм обеспечения безопасности памяти в Verum для ссылок `&T`.
-Он обнаруживает обращение к освобождённой памяти (use-after-free) и повторное освобождение (double-free) во время выполнения с накладными расходами около **15 наносекунд** на разыменование — быстрее вызова `malloc`, но медленнее обращения к регистру.
+Он обнаруживает обращение к освобождённой памяти (use-after-free) и повторное освобождение (double-free) во время выполнения в рамках **проектного бюджета `< 15 ns`** на разыменование (измерено на уровне **~1.2–1.7 нс** на тёплых заголовках) — быстрее вызова `malloc`, но медленнее обращения к регистру.
 
 На этой странице изложена основная идея. Подробности о структурах данных приведены в разделе
 **[Внутреннее устройство CBGR](/ru/docs/architecture/cbgr-internals)**.
@@ -193,7 +193,7 @@ deref(r: ThinRef<T>) -> &T:
 компиляции; посмотреть, какие ссылки были повышены в уровне, можно командой:
 
 ```bash
-$ verum analyze --escape ./src/main.vr
+$ verum analyze --escape
 CBGR Escape Analysis Report
   Functions analyzed: 12
   Tier 1 (0ns):       47 references promoted (94.0%)

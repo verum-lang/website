@@ -4,7 +4,7 @@ title: Getaggte Literale
 description: "Domänentypisierte Literale — sql#, json#, rx#, url#, d#, sh# und mehr."
 locale: "de"
 canonicalId: "language/tagged-literals"
-canonicalSha256: "06397f6b7689603d"
+canonicalSha256: "2d34334a6606ca55"
 slug: "/de/docs/language/tagged-literals"
 ---
 
@@ -188,8 +188,8 @@ ohne passende konkrete `type`-Deklaration in `core/`:
   HTTP-Protokollversion ist und kein Semantic-Versioning-Typ).
 - **Nur nominal (keine konkrete `core/`-Typdeklaration)**: `CsvData`,
   `CypherQuery`, `DateTime`, `Email`, `GraphQLQuery`, `HtmlTemplate`,
-  `MimeType`, `SparqlQuery`, `SqlQuery`, `Uri`, `Urn`, `XPathExpr`, `Xml`,
-  `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`,
+  `MimeType`, `SparqlQuery`, `SqlQuery`, `Timezone`, `Uri`, `Urn`, `XPathExpr`,
+  `Xml`, `Yaml`, `CssStyles`, `CidrRange`, `MacAddr`, `Hostname`, `Base64`,
   `HexBytes`, `PercentEncoded`, `LuaScript`, `Assembly`, `GeoCoord`,
   `ChemicalFormula` und `MusicNotation`.
 

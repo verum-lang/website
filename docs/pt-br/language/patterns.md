@@ -4,7 +4,7 @@ title: Padrões
 description: "Documentação do Verum: Padrões."
 locale: "pt-br"
 canonicalId: "language/patterns"
-canonicalSha256: "78903bbcd81869e8"
+canonicalSha256: "f0e48fd72746ec25"
 slug: "/pt-br/docs/language/patterns"
 ---
 
@@ -431,7 +431,7 @@ verificadores.
 | `warn_all_guarded`  | `true`  | Quando todo padrão em um `match` não vazio possui uma guarda, emite o aviso W0603 `AllGuarded` na lista `warnings` do resultado. |
 | `use_refinement`    | `true`  | Roteia tipos refinados (`Int{x: x > 0}` etc.) pela análise sensível a refinamentos que elimina casos impossíveis. |
 | `use_smt_guards`    | `false` | Chave mestra sobre o caminho de verificação de guardas apoiado por SMT. O caminho também exige que `guard_verifier` seja `Some` (os chamadores injetam a partir de `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `solver_timeout_ms` | `100`   | Encaminhado para `SmtGuardConfig.timeout_ms` quando a verificação formal de guardas é executada. |
+| `smt_timeout_ms`    | `100`   | Encaminhado para `SmtGuardConfig.timeout_ms` quando a verificação formal de guardas é executada. |
 | `guard_verifier`    | `None`  | `&dyn GuardVerifier` injetado opcionalmente (trait Rust interno ao compilador em `verum_types`; implementações concretas de adaptadores residem em `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}
@@ -460,6 +460,7 @@ verificadores.
 | `timeout_ms`        | `100`  | Tempo limite por consulta encaminhado para o adaptador de solucionador ativo. |
 | `max_guards`        | `10`   | Pula a análise SMT quando a contagem de guardas excede este valor — recua para o veredito apenas sintático com `skipped: true`. |
 | `extract_witnesses` | `true` | Define se contraexemplos SAT são expostos como entradas `SmtWitness`. |
+| `max_witnesses`     | `1`    | Limita o número de testemunhas de contraexemplo de guardas SMT extraídas por `match`. |
 | `detect_redundancy` | `true` | Define se o passo de redundância é executado em paralelo com a cobertura. |
 
 ## Geração de testemunhas {#witness-generation}
