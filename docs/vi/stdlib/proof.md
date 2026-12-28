@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc ổn định dưới trình thông dịch; core.proof.reflection chưa được xác minh trong bảng kiểm kê tuân thủ; contracts_old, tactics và kernel_bridge chưa được kiểm toán. Các vật chứa chứng minh tại thời gian chạy lưu giữ tạo phẩm và tự thân chúng không thiết lập sự chấp nhận về mặt logic."
 locale: "vi"
 canonicalId: "stdlib/proof"
-canonicalSha256: "7447eccaa79f7f24"
+canonicalSha256: "6ccbc3d1cdca4d63"
 slug: "/vi/docs/stdlib/proof"
 ---
 
@@ -92,7 +92,7 @@ public fn goal_hash(digest: Text) -> GoalHash;
 ```verum
 public type ProofCertificate is {
     public goal_text: Text,              // mục tiêu SMT-LIB đã kết xuất
-    public solver: Text,                 // ví dụ: "verum-native", "z3", "portfolio", "manual"
+    public solver: Text,                 // ví dụ: "verum-native", "smt", "portfolio", "manual"
     public proof_object: Text,           // hạng tử chứng minh gốc của bộ giải (base64)
     public duration_ms: Int{>= 0},
     public timestamp: Text,              // ISO-8601

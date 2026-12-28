@@ -4,7 +4,7 @@ title: 기여 안내
 description: 변경 사항 제안, 이슈 등록 및 풀 리퀘스트 제출 방법을 안내합니다.
 locale: "ko"
 canonicalId: "community/contributing"
-canonicalSha256: "3b6f45d07563e925"
+canonicalSha256: "171cc659c9e83f17"
 slug: "/ko/docs/community/contributing"
 ---
 
@@ -65,15 +65,13 @@ RFC는 병합 전 **2주간의 의견 수렴 기간**을 거칩니다. 더 큰 �
 
 - **Rust 툴체인**: `rust-toolchain.toml`에 버전이 고정되어 있습니다(Rust 에디션 2024; `cargo`를 실행하면 `rustup`이 고정된 nightly 채널을 자동으로 설치합니다).
 - **LLVM 23.1.8**: `./llvm/build.sh`를 통해 `llvm/install/` 아래에 로컬로 빌드합니다(`verum_llvm_sys`와 `verum_codegen`이 이를 링크합니다).
-- 기본 빌드는 `vendor/z3`에서 Z3 5.5.0을 컴파일합니다. 선택적 cvc5 백엔드는 cvc5 1.5.0을 사용합니다.
+- **번들된 SMT 백엔드**: 표준 Cargo 빌드 중에 저장소의 git 서브모듈에서 빌드됩니다.
 - **호스트 OS**: macOS 또는 Linux 네이티브 지원; Windows는 MSVC 또는 WSL2를 통해 지원됩니다.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-git submodule update --init --depth 1 -- vendor/z3
-# 선택 사항: cvc5 백엔드에서 작업하는 경우 해당 서브모듈도 초기화하십시오:
-# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
+git submodule update --init --depth 1
 ./llvm/build.sh                  # llvm/install/ 아래에 로컬 LLVM 23.1.8 빌드
 cargo build --release -p verum_cli
 ./target/release/verum --version

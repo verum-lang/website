@@ -4,7 +4,7 @@ title: Ikhtisar Arsitektur
 description: "Arsitektur berlapis kompiler Verum — mengutamakan VBC (bytecode Verum), SMT dengan perutean kapabilitas, dan pembedaan dua makna \"tingkat\" (tier)."
 locale: "id"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/id/docs/architecture/overview"
 ---
 
@@ -144,8 +144,7 @@ Tabel di atas menyoroti komponen utama. Crate pendukung meliputi:
 - tujuh crate pengikatan LLVM / MLIR di dalam pohon kode pada `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — proyek ini tidak menggunakan `inkwell` maupun `melior`;
-- dua crate pengikatan pemecah SMT internal (`cvc5-sys`, `z3-src`) di balik
-  `verum_smt`;
+- dua crate pengikatan pemecah SMT internal di balik `verum_smt`;
 - lima crate pelari di bawah `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

@@ -4,7 +4,7 @@ title: 合約
 description: "Verum 文件：合約。"
 locale: "zh-tw"
 canonicalId: "verification/contracts"
-canonicalSha256: "f74da47fe95194d4"
+canonicalSha256: "a36631c539087c01"
 slug: "/zh-tw/docs/verification/contracts"
 ---
 
@@ -44,7 +44,7 @@ fn clamp_nonneg(x: Int, hi: Int) -> Int
 
 ```bash
 $ verum verify src/clamp.vr
-  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+  ✓ clamp_nonneg — 1 obligation proved (formal, 4 ms)
 ```
 
 如果您破壞了 `else if` 分支（`if x < 0 { 0 } else { x }`），求解器會產生一個具體的反例，而非靜默的執行期錯誤：

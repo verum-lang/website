@@ -4,7 +4,7 @@ title: Solver-Tuning
 description: "Vollständige Referenz zum Tuning der formalen Verifikations-Engine von Verum — solver-agnostische Budgets, Strategien, Profile, modulbezogene Überschreibungen, Subsystem-Parameter und Arbeitsablauf-Rezepte."
 locale: "de"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/de/docs/verification/solver-tuning"
 ---
 
@@ -41,7 +41,7 @@ Steuerelemente statt anbieterspezifischer Backend-Tabellen offen.
 
 ## Schnellstart {#quick-start}
 
-Halten Sie Beweisziele in entscheidbarer linearer Ganzzahlarithmetik (`QF_LIA`), damit Z3 sie unter dem Standard-Solver-Budget in Millisekunden entlädt:
+Halten Sie Beweisziele in entscheidbarer linearer Ganzzahlarithmetik (`QF_LIA`), damit der SMT-Solver sie unter dem Standard-Solver-Budget in Millisekunden entlädt:
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -365,7 +365,7 @@ Dies ist eine Rust-Solver-Integrations-API, keine Verum-Quelltextannotation.
 | Feld | Standard | Wirkung |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | LRU-Grenze für den Ergebnis-Cache. |
-| `smt_timeout_ms` | `100` | Verifikationsbudget pro Anfrage. Wird **dynamisch aktualisiert**, wann immer sich `RefinementConfig.timeout_ms` oder `[verify].solver_timeout_ms` ändert, sodass das neue Budget sofort wirksam wird. |
+| Zeitlimit pro Anfrage | `100` ms | Verifikationsbudget pro Anfrage in `SubsumptionConfig`. Wird **dynamisch aktualisiert**, wann immer sich `RefinementConfig.timeout_ms` oder `[verify].solver_timeout_ms` ändert, sodass das neue Budget sofort wirksam wird. |
 
 Dies ist eine interne Struktur; normalerweise konfigurieren Sie sie nicht
 direkt — `[verify].solver_timeout_ms` und `RefinementConfig.timeout_ms` werden

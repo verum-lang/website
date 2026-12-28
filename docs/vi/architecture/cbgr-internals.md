@@ -4,7 +4,7 @@ title: "Cơ chế bên trong CBGR"
 description: "Tài liệu Verum: Cơ chế bên trong CBGR."
 locale: "vi"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/vi/docs/architecture/cbgr-internals"
 ---
 
@@ -461,8 +461,8 @@ Các cấu hình chia sẻ một hình thái thống nhất:
 |--------|----------|------------------------|
 | `max_abstraction_level` | `4` | Giới hạn mức độ trừu tượng hóa được yêu cầu bởi `abstract_predicate`. Giá trị cao hơn → tích cực hơn (kém chính xác hơn). |
 | `path_threshold` | `50` | `merge_similar_paths` bỏ qua xử lý khi số lượng đường dẫn thấp hơn ngưỡng này. |
-| `use_z3_equivalence` | `true` | Kiểm soát `check_equivalence_z3`. Khi là `false`, phương thức trả về đáp án bảo thủ "không chứng minh được tương đương" mà không gọi tầng SMT (bộ đếm thống kê vẫn tăng). Được phơi bày qua `z3_equivalence_enabled()`. |
-| `use_subsumption` | `true` | Kiểm soát `check_subsumption_z3` một cách đối xứng. Được phơi bày qua `subsumption_enabled()`. |
+| Cổng tương đương SMT | `true` | Bật kiểm tra tương đương vị từ dựa trên SMT. Khi là `false`, bộ gộp trả về đáp án bảo thủ "không chứng minh được tương đương" mà không gọi tầng SMT (bộ đếm thống kê vẫn tăng). |
+| `use_subsumption` | `true` | Kiểm soát các phép kiểm tra bao hàm vị từ dựa trên SMT một cách đối xứng. Được phơi bày qua `subsumption_enabled()`. |
 | `use_widening` | `true` | Công tắc tổng cho `abstract_level3`. Khi là `false`, mức 3 lùi về mức 2 (không mở rộng) — giữ độ chính xác với chi phí hội tụ chậm hơn trên các vòng lặp lồng sâu. Được phơi bày qua `widening_enabled()`. |
 | `widening_threshold` | `3` | Khi bật mở rộng (widening): thực hiện mở rộng sau số lần lặp này trên cùng một mã băm vị từ. |
 | `max_cache_size` | `10000` | Giới hạn bộ nhớ đệm trừu tượng hóa / tương đương / bao hàm để kiềm chế tăng trưởng bộ nhớ trên các lần chạy dài. |

@@ -4,7 +4,7 @@ title: クレートマップ
 description: "Verum ドキュメンテーション：クレートマップ。"
 locale: "ja"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/ja/docs/architecture/crate-map"
 ---
 
@@ -118,7 +118,7 @@ fn main() {
 | `verum_mlir_macro`    | `verum_mlir` 用の手続き型マクロ。 |
 | `verum_tblgen`        | TableGen への安全な Rust バインディング。 |
 
-さらに 2 つのワークスペースメンバー（`crates/cvc5-sys` および `crates/z3-src`。上記の表に挙げた 41 クレートと合わせてワークスペース合計は 43 メンバーとなります）が、`verum_smt` によって専ら消費される内部 SMT ソルバーバインディングを提供します。公開検証レイヤーは引き続きソルバー非依存であり、言語仕様を特定の外部ソルバーベンダーに結び付けません。
+さらに 2 つの内部ワークスペースメンバー（上記の表に挙げた 41 クレートと合わせてワークスペース合計は 43 メンバーとなります）が、`verum_smt` によって専ら消費される内部 SMT ソルバーバインディングを提供します。公開検証レイヤーは引き続きソルバー非依存であり、言語仕様を特定の外部ソルバーベンダーに結び付けません。
 
 ## ビルド順序 {#build-order}
 

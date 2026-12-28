@@ -4,7 +4,7 @@ title: Crate 地图
 description: "Verum 文档：Crate 地图。"
 locale: "zh"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/zh/docs/architecture/crate-map"
 ---
 
@@ -118,7 +118,7 @@ fn main() {
 | `verum_mlir_macro`    | 用于 `verum_mlir` 的过程宏。 |
 | `verum_tblgen`        | 面向 TableGen 的安全 Rust 绑定。 |
 
-另外两个工作区成员（`crates/cvc5-sys` 与 `crates/z3-src`，连同上表列出的 41 个 crate 使工作区成员总数达到 43 个）提供专供 `verum_smt` 使用的内部 SMT 求解器绑定。公开的验证层依然与求解器无关，不会将语言语义绑定到任何外部求解器厂商。
+另外两个内部工作区成员（连同上表列出的 41 个 crate 使工作区成员总数达到 43 个）提供专供 `verum_smt` 使用的内部 SMT 求解器绑定。公开的验证层依然与求解器无关，不会将语言语义绑定到任何外部求解器厂商。
 
 ## 构建顺序 {#build-order}
 

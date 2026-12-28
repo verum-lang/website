@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc стабільний в інтерпретаторі; core.proof.reflection залишається неверифікованим в інвентарі відповідності; contracts_old, tactics і kernel_bridge не пройшли аудит. Контейнери доведень часу виконання зберігають артефакти й самі по собі не встановлюють логічного прийняття."
 locale: "uk"
 canonicalId: "stdlib/proof"
-canonicalSha256: "7447eccaa79f7f24"
+canonicalSha256: "6ccbc3d1cdca4d63"
 slug: "/uk/docs/stdlib/proof"
 ---
 
@@ -91,7 +91,7 @@ public fn goal_hash(digest: Text) -> GoalHash;
 ```verum
 public type ProofCertificate is {
     public goal_text: Text,              // відрендерена ціль SMT-LIB
-    public solver: Text,                 // напр. "verum-native", "z3", "portfolio", "manual"
+    public solver: Text,                 // напр. "verum-native", "smt", "portfolio", "manual"
     public proof_object: Text,           // нативний терм доведення розв’язувача (base64)
     public duration_ms: Int{>= 0},
     public timestamp: Text,              // ISO-8601

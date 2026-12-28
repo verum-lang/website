@@ -31,7 +31,7 @@ add a `requires`/`ensures` clause and move on, start at
 
 ## Quick start {#quick-start}
 
-Run a single Verum module that unites a refinement type, a function contract, a Z3-discharged theorem, and an executable `main`:
+Run a single Verum module that unites a refinement type, a function contract, an SMT-discharged theorem, and an executable `main`:
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.

@@ -4,7 +4,7 @@ title: "Dettagli interni di CBGR"
 description: "Documentazione Verum: dettagli interni di CBGR."
 locale: "it"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/it/docs/architecture/cbgr-internals"
 ---
 
@@ -462,8 +462,8 @@ Le configurazioni condividono una forma uniforme:
 |------------------------|-------------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`         | Limita il livello di astrazione richiesto da `abstract_predicate`. Più alto → più aggressivo (meno preciso). |
 | `path_threshold`       | `50`        | `merge_similar_paths` salta il lavoro quando il conteggio dei percorsi è inferiore a questo valore. |
-| `use_z3_equivalence`   | `true`      | Controlla `check_equivalence_z3`. Quando è `false`, il metodo restituisce la risposta conservativa «non provabilmente equivalente» senza invocare lo strato SMT (il contatore delle statistiche viene comunque incrementato). Esposto tramite `z3_equivalence_enabled()`. |
-| `use_subsumption`      | `true`      | Controlla simmetricamente `check_subsumption_z3`. Esposto tramite `subsumption_enabled()`. |
+| Gate di equivalenza SMT | `true`      | Abilita il controllo di equivalenza dei predicati supportato da SMT. Quando è `false`, il merger restituisce la risposta conservativa «non provabilmente equivalente» senza invocare lo strato SMT (il contatore delle statistiche viene comunque incrementato). |
+| `use_subsumption`      | `true`      | Controlla simmetricamente le verifiche di sussunzione dei predicati supportate da SMT. Esposto tramite `subsumption_enabled()`. |
 | `use_widening`         | `true`      | Interruttore principale su `abstract_level3`. Quando è `false`, il livello 3 ripiega al livello 2 (nessun widening) — preserva la precisione al costo di una convergenza più lenta su cicli profondamente annidati. Esposto tramite `widening_enabled()`. |
 | `widening_threshold`   | `3`         | Quando il widening è abilitato: applica il widening dopo questo numero di iterazioni sullo stesso hash di predicato. |
 | `max_cache_size`       | `10000`     | Limita le cache di astrazione / equivalenza / sussunzione per contenere la crescita della memoria nelle esecuzioni lunghe. |

@@ -4,7 +4,7 @@ title: "성능 튜닝"
 description: "Verum 문서: 성능 튜닝."
 locale: "ko"
 canonicalId: "verification/performance"
-canonicalSha256: "09508d6e998ca0de"
+canonicalSha256: "1b3b86450ed1dba0"
 slug: "/ko/docs/verification/performance"
 ---
 
@@ -354,9 +354,9 @@ CI 기본값(환경 변수 미설정)에서는 관측 가능한 오버헤드가 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
 # … 질의들이 /tmp/queries/<prefix>-<NNNNN>.smt2 형태로 덤프됨
-#   (접두사: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
+#   (접두사: solver-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/smtlib-check-00042.smt2
 # sat
 ```
 

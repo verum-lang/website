@@ -4,7 +4,7 @@ title: "アーキテクチャ概要"
 description: "Verum コンパイラの階層型アーキテクチャ — VBC ファースト、ケイパビリティルーティング対応 SMT、および 2 つの意味の「ティア」の厳密な区別。"
 locale: "ja"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/ja/docs/architecture/overview"
 ---
 
@@ -131,7 +131,7 @@ flowchart TD
 - `verum_parser` — `verum_lsp`、`vtest`、および統合テストで使用されるロスレスかつインクリメンタルな IDE パーサ（`verum_fast_parser` を直接通るコンパイルパス上にはありません）
 - `verum_test_support`、`verum_integration_tests`
 - `crates/llvm/` 配下の 7 つのインツリー LLVM / MLIR バインディングクレート（`verum_llvm{,_sys,_derive}`、`verum_mlir{,_sys,_macro}`、`verum_tblgen`）— 本プロジェクトは `inkwell` や `melior` を使用しません
-- `verum_smt` の背後に配置された 2 つの内部 SMT ソルババインディングクレート（`cvc5-sys`、`z3-src`）
+- `verum_smt` の背後に配置された 2 つの内部 SMT ソルババインディングクレート
 - `vcs/` 配下の 5 つのランナークレート：`vtest`、`vbench`、`verum_vfuzz`（`vfuzz`）、`isabelle_graph_import`、`meta_engines`
 
 ワークスペース全体の完全なクレートマップと主要ファイル・エントリポイントについては、**[クレートマップ](/ja/docs/architecture/crate-map)** を参照してください。

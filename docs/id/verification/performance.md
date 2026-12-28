@@ -4,7 +4,7 @@ title: "Penyetelan Kinerja"
 description: "Dokumentasi Verum: Penyetelan Kinerja."
 locale: "id"
 canonicalId: "verification/performance"
-canonicalSha256: "09508d6e998ca0de"
+canonicalSha256: "1b3b86450ed1dba0"
 slug: "/id/docs/verification/performance"
 ---
 
@@ -392,9 +392,9 @@ Keluaran `--dump-smt` dapat langsung diputar ulang:
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
 # … kueri dibuang sebagai /tmp/queries/<prefix>-<NNNNN>.smt2
-#   (prefiks: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
+#   (prefiks: solver-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/smtlib-check-00042.smt2
 # sat
 ```
 

@@ -4,7 +4,7 @@ title: Mimariye Genel Bakış
 description: "Verum derleyicisinin katmanlı mimarisi — VBC (Verum bayt kodu) öncelikli yapı, yetenek yönlendirmeli SMT ve «katman» sözcüğünün birbirinden ayrı tutulan iki anlamı."
 locale: "tr"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/tr/docs/architecture/overview"
 ---
 
@@ -164,8 +164,7 @@ Tablo birincil bileşenleri öne çıkarmaktadır. Destekleyici crate'ler şunla
 - `crates/llvm/` altındaki yedi ağaç-içi LLVM / MLIR bağlama crate'i
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — proje `inkwell` veya `melior` kullanmaz;
-- `verum_smt` arkasındaki iki iç SMT çözücü bağlama crate'i (`cvc5-sys`,
-  `z3-src`);
+- `verum_smt` arkasındaki iki iç SMT çözücü bağlama crate'i;
 - `vcs/` altındaki beş çalıştırıcı crate: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

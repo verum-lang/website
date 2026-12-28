@@ -4,7 +4,7 @@ title: Контракты
 description: "Документация Verum: контракты."
 locale: "ru"
 canonicalId: "verification/contracts"
-canonicalSha256: "f74da47fe95194d4"
+canonicalSha256: "a36631c539087c01"
 slug: "/ru/docs/verification/contracts"
 ---
 
@@ -54,7 +54,7 @@ fn clamp_nonneg(x: Int, hi: Int) -> Int
 
 ```bash
 $ verum verify src/clamp.vr
-  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+  ✓ clamp_nonneg — 1 obligation proved (formal, 4 ms)
 ```
 
 Если сломать ветку `else if` (`if x < 0 { 0 } else { x }`), решатель

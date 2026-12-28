@@ -4,7 +4,7 @@ title: Crate 對照表
 description: "Verum 技術文件：Crate 對照表。"
 locale: "zh-tw"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/zh-tw/docs/architecture/crate-map"
 ---
 
@@ -118,7 +118,7 @@ fn main() {
 | `verum_mlir_macro`    | 供 `verum_mlir` 使用的程序巨集。 |
 | `verum_tblgen`        | 針對 TableGen 的安全 Rust 繫結。 |
 
-另外兩個工作區成員（`crates/cvc5-sys` 與 `crates/z3-src`，加上上表列出的 41 個 crate，使工作區總計達 43 個成員）提供專供 `verum_smt` 使用的內部 SMT 求解器繫結。公開驗證層維持與求解器無關，且不會將語言語意綁定於任何外部求解器廠商。
+另外兩個內部工作區成員（加上上表列出的 41 個 crate，使工作區總計達 43 個成員）提供專供 `verum_smt` 使用的內部 SMT 求解器繫結。公開驗證層維持與求解器無關，且不會將語言語意綁定於任何外部求解器廠商。
 
 ## 建置順序 {#build-order}
 

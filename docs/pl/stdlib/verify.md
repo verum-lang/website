@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Pokrycie regresyjne w interpreterze obejmuje core.verify.level (wszystkie dwanaście wariantów VerificationLevel, kanoniczne parsowanie, rzutowanie porządkowe i predykaty możliwości). coherence, kernel_v0 oraz kernel_soundness są niezweryfikowane w inwentarzu zgodności; attempt, certificate, kernel_self_soundness, codegen_soundness oraz separation_soundness pozostają niezaudytowane."
 locale: "pl"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f148d36c5c6608"
+canonicalSha256: "30b68d7e167027e6"
 slug: "/pl/docs/stdlib/verify"
 ---
 
@@ -88,8 +88,8 @@ fn main() {
 
     let cert = CertificateSummary {
         schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
-        backend: "z3",
-        backend_version: "4.13",
+        backend: "verum-native",
+        backend_version: "1.0",
         obligation_hash: "sha256:goal-1",
         verum_version: "0.1.0",
         created_at: "2025-01-15T12:00:00Z",
@@ -275,8 +275,8 @@ mount core.verify.certificate.{
 fn read_strategy_tag() {
     let cert = CertificateSummary {
         schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
-        backend: "z3",
-        backend_version: "4.13",
+        backend: "verum-native",
+        backend_version: "1.0",
         obligation_hash: "sha256:goal-2",
         verum_version: "0.1.0",
         created_at: "2025-01-15T12:00:00Z",

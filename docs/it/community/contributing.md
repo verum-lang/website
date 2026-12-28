@@ -4,7 +4,7 @@ title: Contribuire
 description: Come proporre modifiche, aprire issue e inviare pull request.
 locale: "it"
 canonicalId: "community/contributing"
-canonicalSha256: "3b6f45d07563e925"
+canonicalSha256: "171cc659c9e83f17"
 slug: "/it/docs/community/contributing"
 ---
 
@@ -71,15 +71,13 @@ Prerequisiti:
 
 - **Toolchain Rust**: fissata da `rust-toolchain.toml` (Rust edition 2024; `rustup` installa automaticamente il canale nightly fissato quando esegui `cargo`).
 - **LLVM 23.1.8**: compilato localmente in `llvm/install/` tramite `./llvm/build.sh` (`verum_llvm_sys` e `verum_codegen` si collegano a questa installazione).
-- La build predefinita compila Z3 5.5.0 da `vendor/z3`. Il backend opzionale cvc5 utilizza cvc5 1.5.0.
+- **Backend SMT inclusi**: compilati dai sottomoduli git del repository durante la build Cargo standard.
 - **Sistema operativo host**: macOS o Linux nativamente; Windows è supportato tramite MSVC o WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-git submodule update --init --depth 1 -- vendor/z3
-# Opzionale: se lavori sul backend cvc5, inizializza anche il suo sottomodulo:
-# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
+git submodule update --init --depth 1
 ./llvm/build.sh                  # compila LLVM 23.1.8 locale in llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version

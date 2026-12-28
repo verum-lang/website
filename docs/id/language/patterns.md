@@ -4,7 +4,7 @@ title: Pola
 description: "Dokumentasi Verum: Pola."
 locale: "id"
 canonicalId: "language/patterns"
-canonicalSha256: "f0e48fd72746ec25"
+canonicalSha256: "a78a727750eca339"
 slug: "/id/docs/language/patterns"
 ---
 
@@ -430,7 +430,7 @@ perilaku teramati yang sama melalui pemeriksa mana pun.
 | `warn_all_guarded`  | `true`  | Ketika setiap pola dalam match non-kosong membawa penjaga, memancarkan peringatan W0603 `AllGuarded` ke daftar `warnings` hasil. |
 | `use_refinement`    | `true`  | Merutekan tipe penyempurnaan (`Int{x: x > 0}` dll.) melalui analisis sadar-penyempurnaan yang mengeliminasi kasus yang tidak mungkin. |
 | `use_smt_guards`    | `false` | Sakelar utama atas jalur verifikasi penjaga berbasis SMT. Jalur ini juga mensyaratkan `guard_verifier` bernilai `Some` (pemanggil menginjeksikan dari `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `smt_timeout_ms` | `100`   | Diteruskan ke `SmtGuardConfig.timeout_ms` ketika verifikasi penjaga formal berjalan. |
+| Batas waktu kueri penjaga | `100` ms | Diteruskan ke `SmtGuardConfig.timeout_ms` ketika verifikasi penjaga formal berjalan. |
 | `guard_verifier`    | `None`  | `&dyn GuardVerifier` opsional yang diinjeksikan (trait Rust internal kompilator di `verum_types`; implementasi adaptor konkret berada di `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}

@@ -4,7 +4,7 @@ title: Mapa de crates
 description: "Documentación de Verum: Mapa de crates."
 locale: "es"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/es/docs/architecture/crate-map"
 ---
 
@@ -127,12 +127,12 @@ de la que depende.
 | `verum_mlir_macro`    | Macros procedimentales para `verum_mlir`. |
 | `verum_tblgen`        | Enlaces seguros en Rust a TableGen. |
 
-Dos miembros adicionales del espacio de trabajo (`crates/cvc5-sys` y
-`crates/z3-src`, elevando el total del espacio de trabajo a 43 miembros junto
-con los 41 crates listados en las tablas anteriores) proporcionan enlaces internos
-a solucionadores SMT consumidos exclusivamente por `verum_smt`. La capa pública
-de verificación sigue siendo independiente del solucionador y no vincula la
-semántica del lenguaje a ningún proveedor externo de solucionadores.
+Dos miembros internos adicionales del espacio de trabajo (elevando el total del
+espacio de trabajo a 43 miembros junto con los 41 crates listados en las tablas
+anteriores) proporcionan enlaces internos a solucionadores SMT consumidos
+exclusivamente por `verum_smt`. La capa pública de verificación sigue siendo
+independiente del solucionador y no vincula la semántica del lenguaje a ningún
+proveedor externo de solucionadores.
 
 ## Orden de compilación {#build-order}
 

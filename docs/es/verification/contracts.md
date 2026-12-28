@@ -4,7 +4,7 @@ title: Contratos
 description: "Documentación de Verum: Contratos."
 locale: "es"
 canonicalId: "verification/contracts"
-canonicalSha256: "f74da47fe95194d4"
+canonicalSha256: "a36631c539087c01"
 slug: "/es/docs/verification/contracts"
 ---
 
@@ -54,7 +54,7 @@ que satisfacen `hi >= 0`:
 
 ```bash
 $ verum verify src/clamp.vr
-  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+  ✓ clamp_nonneg — 1 obligation proved (formal, 4 ms)
 ```
 
 Si rompes la rama `else if` (`if x < 0 { 0 } else { x }`), el

@@ -5,7 +5,7 @@ slug: "/ja/docs/category/verification"
 description: "Verum ドキュメント: 検証"
 locale: "ja"
 canonicalId: "verification/index"
-canonicalSha256: "2e168a92b84fdc60"
+canonicalSha256: "ce334e871e4131d7"
 ---
 
 # Verum における検証 {#verification-in-verum}
@@ -35,7 +35,7 @@ Verum は実行可能プログラム、契約、そして明示的な証明を�
 
 ## クイックスタート {#quick-start}
 
-篩型、関数コントラクト、Z3 によって解決（discharge）される定理、および実行可能な `main` を 1 つにまとめた単一の Verum モジュールを実行します。
+篩型、関数コントラクト、SMT によって解決（discharge）される定理、および実行可能な `main` を 1 つにまとめた単一の Verum モジュールを実行します。
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.

@@ -4,7 +4,7 @@ title: 參與貢獻
 description: 如何提出變更建議、回報 Issue 以及提交 Pull Request。
 locale: "zh-tw"
 canonicalId: "community/contributing"
-canonicalSha256: "3b6f45d07563e925"
+canonicalSha256: "171cc659c9e83f17"
 slug: "/zh-tw/docs/community/contributing"
 ---
 
@@ -54,15 +54,13 @@ RFC 在合併前會經過**兩週的意見徵詢期**。較大型的提案（如
 
 - **Rust 工具鏈**：由 `rust-toolchain.toml` 鎖定版本（Rust 2024 edition；執行 `cargo` 時，`rustup` 會自動安裝鎖定的 nightly 通道）。
 - **LLVM 23.1.8**：透過 `./llvm/build.sh` 在本機建置於 `llvm/install/`（`verum_llvm_sys` 與 `verum_codegen` 會連結至此版本）。
-- 預設建置會從 `vendor/z3` 編譯 Z3 5.5.0。選用的 cvc5 後端則使用 cvc5 1.5.0。
+- **內附的 SMT 後端**：在標準 Cargo 建置期間從儲存庫的 git 子模組建置。
 - **主機作業系統**：原生支援 macOS 或 Linux；Windows 透過 MSVC 或 WSL2 支援。
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-git submodule update --init --depth 1 -- vendor/z3
-# Optional: if working on the cvc5 backend, also initialize its submodule:
-# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
+git submodule update --init --depth 1
 ./llvm/build.sh                  # builds local LLVM 23.1.8 under llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version

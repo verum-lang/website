@@ -4,7 +4,7 @@ title: コントリビューション
 description: 変更の提案方法、Issue の起票手順、Pull Request の提出方法。
 locale: "ja"
 canonicalId: "community/contributing"
-canonicalSha256: "3b6f45d07563e925"
+canonicalSha256: "171cc659c9e83f17"
 slug: "/ja/docs/community/contributing"
 ---
 
@@ -54,15 +54,13 @@ RFC はマージ前に **2 週間のコメント期間**を経ます。大規模
 
 - **Rust ツールチェーン**：`rust-toolchain.toml` に固定されています（Rust edition 2024。`cargo` を実行すると `rustup` が固定された nightly チャネルを自動導入します）。
 - **LLVM 23.1.8**：`./llvm/build.sh` で `llvm/install/` 配下へローカルビルドします（`verum_llvm_sys` と `verum_codegen` がリンクします）。
-- 既定のビルドでは `vendor/z3` のソースから Z3 5.5.0 をコンパイルします。オプションの cvc5 バックエンドには cvc5 1.5.0 が必要です。
+- **同梱 SMT バックエンド**：標準の Cargo ビルド時にリポジトリの git サブモジュールからビルドされます。
 - **ホスト OS**：macOS または Linux にネイティブ対応。Windows は MSVC または WSL2 経由でサポート。
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-git submodule update --init --depth 1 -- vendor/z3
-# オプション：cvc5 バックエンドを開発する場合は、そのサブモジュールも初期化します：
-# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
+git submodule update --init --depth 1
 ./llvm/build.sh                  # llvm/install/ にローカル LLVM 23.1.8 をビルド
 cargo build --release -p verum_cli
 ./target/release/verum --version

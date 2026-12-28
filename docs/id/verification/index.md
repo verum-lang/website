@@ -5,7 +5,7 @@ slug: "/id/docs/category/verification"
 description: "Dokumentasi Verum: Verifikasi."
 locale: "id"
 canonicalId: "verification/index"
-canonicalSha256: "2e168a92b84fdc60"
+canonicalSha256: "ce334e871e4131d7"
 ---
 
 # Verifikasi di Verum {#verification-in-verum}
@@ -34,7 +34,7 @@ menambahkan klausa `requires`/`ensures` dan melanjutkan pekerjaan, mulailah dari
 
 ## Mulai cepat {#quick-start}
 
-Jalankan satu modul Verum yang menyatukan tipe penyempurnaan, kontrak fungsi, teorema yang diselesaikan Z3, dan `main` yang dapat dieksekusi:
+Jalankan satu modul Verum yang menyatukan tipe penyempurnaan, kontrak fungsi, teorema yang diselesaikan SMT, dan `main` yang dapat dieksekusi:
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.

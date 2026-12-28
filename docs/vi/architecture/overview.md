@@ -4,7 +4,7 @@ title: "Tổng quan kiến trúc"
 description: "Kiến trúc phân tầng của trình biên dịch Verum — ưu tiên VBC, SMT định tuyến theo năng lực và phân biệt rõ hai nghĩa của từ \"tầng\"."
 locale: "vi"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/vi/docs/architecture/overview"
 ---
 
@@ -142,8 +142,7 @@ Bảng trên nêu bật các thành phần chính. Các crate hỗ trợ bao g�
 - bảy crate gắn kết LLVM / MLIR nội bộ dưới `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — dự án không sử dụng `inkwell` hay `melior`;
-- hai crate gắn kết bộ giải SMT nội bộ (`cvc5-sys`, `z3-src`) đứng sau
-  `verum_smt`;
+- hai crate gắn kết bộ giải SMT nội bộ đứng sau `verum_smt`;
 - năm crate trình chạy (runner) dưới `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc stabil di bawah interpreter; core.proof.reflection belum terverifikasi dalam inventaris kesesuaian; contracts_old, tactics, dan kernel_bridge belum diaudit. Kontainer bukti runtime menyimpan artefak dan tidak dengan sendirinya menetapkan penerimaan logis."
 locale: "id"
 canonicalId: "stdlib/proof"
-canonicalSha256: "7447eccaa79f7f24"
+canonicalSha256: "6ccbc3d1cdca4d63"
 slug: "/id/docs/stdlib/proof"
 ---
 
@@ -91,7 +91,7 @@ public fn goal_hash(digest: Text) -> GoalHash;
 ```verum
 public type ProofCertificate is {
     public goal_text: Text,              // sasaran SMT-LIB yang dirender
-    public solver: Text,                 // mis. "verum-native", "z3", "portfolio", "manual"
+    public solver: Text,                 // mis. "verum-native", "smt", "portfolio", "manual"
     public proof_object: Text,           // suku bukti native solver (base64)
     public duration_ms: Int{>= 0},
     public timestamp: Text,              // ISO-8601

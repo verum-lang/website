@@ -4,7 +4,7 @@ title: Muster
 description: "Verum-Dokumentation: Muster."
 locale: "de"
 canonicalId: "language/patterns"
-canonicalSha256: "f0e48fd72746ec25"
+canonicalSha256: "a78a727750eca339"
 slug: "/de/docs/language/patterns"
 ---
 
@@ -431,7 +431,7 @@ teilen dieselbe Ausgabesemantik — das Umschalten von `warn_all_guarded` oder
 | `warn_all_guarded` | `true`   | Wenn jedes Muster in einem nicht-leeren `match` einen Guard trägt, gibt dies die `W0603`-Warnung `AllGuarded` in die `warnings`-Liste des Ergebnisses aus. |
 | `use_refinement`   | `true`   | Leitet verfeinerte Typen (`Int{x: x > 0}` usw.) durch die verfeinerungsbewusste Analyse, die unmögliche Fälle eliminiert. |
 | `use_smt_guards`   | `false`  | Hauptschalter für den SMT-gestützten Guard-Verifikationspfad. Der Pfad erfordert außerdem, dass `guard_verifier` `Some` ist (Aufrufer injizieren aus `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `smt_timeout_ms`    | `100`  | Wird in `SmtGuardConfig.timeout_ms` weitergeleitet, wenn die formale Guard-Verifikation läuft. |
+| Zeitlimit für Guard-Anfragen | `100` ms | Wird in `SmtGuardConfig.timeout_ms` weitergeleitet, wenn die formale Guard-Verifikation läuft. |
 | `guard_verifier`   | `None`   | Optional injiziertes `&dyn GuardVerifier` (compiler-internes Rust-Trait in `verum_types`; konkrete Adapter-Implementierungen liegen in `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}

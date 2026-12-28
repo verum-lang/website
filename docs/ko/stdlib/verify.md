@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "인터프리터 회귀 테스트는 core.verify.level(12개 VerificationLevel 배리언트 전체, 정식 파싱, 서수 투영 및 기능 술어)을 검증합니다. coherence, kernel_v0, kernel_soundness는 적합성 인벤토리에서 미검증 상태이며, attempt, certificate, kernel_self_soundness, codegen_soundness, separation_soundness는 미감사 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f148d36c5c6608"
+canonicalSha256: "30b68d7e167027e6"
 slug: "/ko/docs/stdlib/verify"
 ---
 
@@ -71,8 +71,8 @@ fn main() {
 
     let cert = CertificateSummary {
         schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
-        backend: "z3",
-        backend_version: "4.13",
+        backend: "verum-native",
+        backend_version: "1.0",
         obligation_hash: "sha256:goal-1",
         verum_version: "0.1.0",
         created_at: "2025-01-15T12:00:00Z",
@@ -237,8 +237,8 @@ mount core.verify.certificate.{
 fn read_strategy_tag() {
     let cert = CertificateSummary {
         schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
-        backend: "z3",
-        backend_version: "4.13",
+        backend: "verum-native",
+        backend_version: "1.0",
         obligation_hash: "sha256:goal-2",
         verum_version: "0.1.0",
         created_at: "2025-01-15T12:00:00Z",

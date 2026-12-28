@@ -5,7 +5,7 @@ slug: "/zh-tw/docs/category/verification"
 description: "Verum 文件：驗證。"
 locale: "zh-tw"
 canonicalId: "verification/index"
-canonicalSha256: "2e168a92b84fdc60"
+canonicalSha256: "ce334e871e4131d7"
 ---
 
 # Verum 中的驗證 {#verification-in-verum}
@@ -22,7 +22,7 @@ Verum 將可執行程式、合約與明確證明連結在一起。驗證介面�
 
 ## 快速開始 {#quick-start}
 
-執行單一 Verum 模組，將精化型別、函式合約、由 Z3 消解的定理與可執行的 `main` 結合在一起：
+執行單一 Verum 模組，將精化型別、函式合約、由 SMT 消解的定理與可執行的 `main` 結合在一起：
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.

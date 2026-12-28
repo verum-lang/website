@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc はインタプリタ下で安定しています。core.proof.reflection は適合性インベントリ上では未検証であり、contracts_old、tactics、および kernel_bridge は未監査です。実行時証明コンテナは成果物を保持するものであり、それ自体は論理的受容を確立するものではありません。"
 locale: "ja"
 canonicalId: "stdlib/proof"
-canonicalSha256: "7447eccaa79f7f24"
+canonicalSha256: "6ccbc3d1cdca4d63"
 slug: "/ja/docs/stdlib/proof"
 ---
 
@@ -77,7 +77,7 @@ public fn goal_hash(digest: Text) -> GoalHash;
 ```verum
 public type ProofCertificate is {
     public goal_text: Text,              // レンダリングされた SMT-LIB ゴール
-    public solver: Text,                 // 例: "verum-native", "z3", "portfolio", "manual"
+    public solver: Text,                 // 例: "verum-native", "smt", "portfolio", "manual"
     public proof_object: Text,           // ソルバ固有の証明項 (base64)
     public duration_ms: Int{>= 0},
     public timestamp: Text,              // ISO-8601

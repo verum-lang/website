@@ -4,7 +4,7 @@ title: Architekturübersicht
 description: Die geschichtete Architektur des Verum-Compilers — VBC-first, fähigkeitsgeroutetes SMT und die klare Trennung der beiden Bedeutungen von „Stufe“.
 locale: "de"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/de/docs/architecture/overview"
 ---
 
@@ -30,7 +30,7 @@ unter AOT) — und genau diese benennt `CbgrTier::Tier0/1/2` in `verum_vbc`. Der
 Compiler ist ein Rust-Workspace mit 43 Mitgliedern, der in fünf Schichten
 gegliedert ist, zuzüglich einer schlanken Schicht 1.5 gemeinsamer
 Protokolltyp-Definitionen, um eine andernfalls zirkuläre Abhängigkeit zwischen
-Typsystem und SMT-Backend aufzubrechen.
+Typsystem und SMT-Schicht aufzubrechen.
 
 ## Schnellstart {#quick-start}
 
@@ -162,8 +162,7 @@ Die Tabelle hebt die Hauptkomponenten hervor. Unterstützende Crates umfassen:
 - die sieben bauminternen LLVM-/MLIR-Binding-Crates unter `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — das Projekt verwendet weder `inkwell` noch `melior`;
-- zwei interne SMT-Solver-Binding-Crates (`cvc5-sys`, `z3-src`) hinter
-  `verum_smt`;
+- zwei interne SMT-Solver-Binding-Crates hinter `verum_smt`;
 - die fünf Runner-Crates unter `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

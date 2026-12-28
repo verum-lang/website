@@ -5,7 +5,7 @@ slug: "/it/docs/category/verification"
 description: "Documentazione di Verum: Verifica."
 locale: "it"
 canonicalId: "verification/index"
-canonicalSha256: "2e168a92b84fdc60"
+canonicalSha256: "ce334e871e4131d7"
 ---
 
 # La verifica in Verum {#verification-in-verum}
@@ -34,7 +34,7 @@ una clausola `requires`/`ensures` e proseguire, inizia invece da
 
 ## Avvio rapido {#quick-start}
 
-Esegui un singolo modulo Verum che riunisce un tipo raffinato, un contratto di funzione, un teorema risolto da Z3 e una `main` eseguibile:
+Esegui un singolo modulo Verum che riunisce un tipo raffinato, un contratto di funzione, un teorema risolto tramite SMT e una `main` eseguibile:
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.

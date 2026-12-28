@@ -4,7 +4,7 @@ title: "Đóng góp"
 description: "Cách đề xuất thay đổi, mở issue và gửi pull request."
 locale: "vi"
 canonicalId: "community/contributing"
-canonicalSha256: "3b6f45d07563e925"
+canonicalSha256: "171cc659c9e83f17"
 slug: "/vi/docs/community/contributing"
 ---
 
@@ -70,15 +70,13 @@ Yêu cầu tiên quyết:
 
 - **Bộ công cụ Rust**: được cố định bởi `rust-toolchain.toml` (Rust edition 2024; `rustup` tự động cài đặt kênh nightly đã cố định khi bạn chạy `cargo`).
 - **LLVM 23.1.8**: được biên dịch cục bộ tại `llvm/install/` thông qua `./llvm/build.sh` (`verum_llvm_sys` và `verum_codegen` liên kết tới bản này).
-- Bản dựng mặc định biên dịch Z3 5.5.0 từ `vendor/z3`. Backend cvc5 tùy chọn sử dụng cvc5 1.5.0.
+- **Các backend SMT đi kèm**: được biên dịch từ các git submodule của kho lưu trữ trong quá trình dựng Cargo tiêu chuẩn.
 - **Hệ điều hành máy chủ**: macOS hoặc Linux bản địa; Windows được hỗ trợ qua MSVC hoặc WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-git submodule update --init --depth 1 -- vendor/z3
-# Tùy chọn: nếu làm việc với backend cvc5, hãy khởi tạo thêm submodule của nó:
-# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
+git submodule update --init --depth 1
 ./llvm/build.sh                  # biên dịch LLVM 23.1.8 cục bộ tại llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version

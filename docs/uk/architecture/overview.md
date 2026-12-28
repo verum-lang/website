@@ -4,7 +4,7 @@ title: Огляд архітектури
 description: "Шарувата архітектура компілятора Verum — VBC-first підхід, маршрутизація SMT за можливостями та чітке розмежування двох значень терміна «рівень»."
 locale: "uk"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/uk/docs/architecture/overview"
 ---
 
@@ -144,8 +144,7 @@ flowchart TD
 - сім внутрішніх крейтів прив'язок до LLVM / MLIR у `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — проєкт не використовує `inkwell` або `melior`;
-- два внутрішні крейти прив'язок до SMT-розв'язувачів (`cvc5-sys`, `z3-src`)
-  за `verum_smt`;
+- два внутрішні крейти прив'язок до SMT-розв'язувачів за `verum_smt`;
 - п'ять крейтів-раннерів у `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

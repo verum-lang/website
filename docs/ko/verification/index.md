@@ -5,7 +5,7 @@ slug: "/ko/docs/category/verification"
 description: "Verum 문서: 검증."
 locale: "ko"
 canonicalId: "verification/index"
-canonicalSha256: "2e168a92b84fdc60"
+canonicalSha256: "ce334e871e4131d7"
 ---
 
 # Verum의 검증 {#verification-in-verum}
@@ -33,7 +33,7 @@ Verum은 실행 가능한 프로그램, 계약(contract), 그리고 명시적 �
 
 ## 빠른 시작 {#quick-start}
 
-정제 타입, 함수 계약, Z3가 증명하는 정리, 실행 가능한 `main`을 하나로 묶은 단일 Verum 모듈을 실행해 보십시오:
+정제 타입, 함수 계약, SMT가 증명하는 정리, 실행 가능한 `main`을 하나로 묶은 단일 Verum 모듈을 실행해 보십시오:
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.

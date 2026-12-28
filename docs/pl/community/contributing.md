@@ -4,7 +4,7 @@ title: Współtworzenie
 description: Jak proponować zmiany, zgłaszać problemy i przesyłać pull requesty.
 locale: "pl"
 canonicalId: "community/contributing"
-canonicalSha256: "3b6f45d07563e925"
+canonicalSha256: "171cc659c9e83f17"
 slug: "/pl/docs/community/contributing"
 ---
 
@@ -69,15 +69,13 @@ Wymagania wstępne:
 
 - **Zestaw narzędzi Rust**: przypięty w `rust-toolchain.toml` (Rust edition 2024; `rustup` automatycznie instaluje przypięty kanał nightly po uruchomieniu `cargo`).
 - **LLVM 23.1.8**: budowany lokalnie w `llvm/install/` za pomocą `./llvm/build.sh` (`verum_llvm_sys` i `verum_codegen` linkują się z nim).
-- Domyślna kompilacja buduje Z3 5.5.0 z `vendor/z3`. Opcjonalny backend cvc5 korzysta z cvc5 1.5.0.
+- **Dołączone backendy SMT**: budowane z podmodułów git repozytorium podczas standardowej kompilacji Cargo.
 - **System operacyjny hosta**: natywnie macOS lub Linux; Windows jest obsługiwany przez MSVC lub WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-git submodule update --init --depth 1 -- vendor/z3
-# Opcjonalnie: przy pracy nad backendem cvc5 zainicjalizuj również jego podmoduł:
-# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
+git submodule update --init --depth 1
 ./llvm/build.sh                  # buduje lokalny LLVM 23.1.8 w llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version

@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "直譯器迴歸覆蓋測試涵蓋 core.verify.level（全部十二個 VerificationLevel 變體、標準剖析、序數投影與能力述詞）。coherence、kernel_v0 與 kernel_soundness 在一致性清單中仍未驗證；attempt、certificate、kernel_self_soundness、codegen_soundness 與 separation_soundness 尚未經稽核。"
 locale: "zh-tw"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f148d36c5c6608"
+canonicalSha256: "30b68d7e167027e6"
 slug: "/zh-tw/docs/stdlib/verify"
 ---
 
@@ -71,8 +71,8 @@ fn main() {
 
     let cert = CertificateSummary {
         schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
-        backend: "z3",
-        backend_version: "4.13",
+        backend: "verum-native",
+        backend_version: "1.0",
         obligation_hash: "sha256:goal-1",
         verum_version: "0.1.0",
         created_at: "2025-01-15T12:00:00Z",
@@ -237,8 +237,8 @@ mount core.verify.certificate.{
 fn read_strategy_tag() {
     let cert = CertificateSummary {
         schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
-        backend: "z3",
-        backend_version: "4.13",
+        backend: "verum-native",
+        backend_version: "1.0",
         obligation_hash: "sha256:goal-2",
         verum_version: "0.1.0",
         created_at: "2025-01-15T12:00:00Z",

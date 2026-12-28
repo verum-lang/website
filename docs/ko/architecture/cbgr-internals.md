@@ -4,7 +4,7 @@ title: "CBGR 내부 구조"
 description: "Verum 문서: CBGR 내부 구조."
 locale: "ko"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/ko/docs/architecture/cbgr-internals"
 ---
 
@@ -330,8 +330,8 @@ CBGR은 모든 정적 분석 패스 전반에 걸쳐 일관된 설정 인터페�
 |------|--------|-------------|
 | `max_abstraction_level`| `4`     | `abstract_predicate`가 요청하는 추상화 수준에 상한을 둡니다. 높을수록 더 공격적(정밀도 낮음)입니다. |
 | `path_threshold`       | `50`    | 경로 수가 이 값 미만이면 `merge_similar_paths`가 작업을 건너뜁니다. |
-| `use_z3_equivalence`   | `true`  | `check_equivalence_z3`를 게이팅합니다. `false`이면 SMT 계층을 호출하지 않고 보수적인 "동치 증명 불가" 응답을 반환합니다(통계 카운터는 계속 증가). `z3_equivalence_enabled()`를 통해 노출됩니다. |
-| `use_subsumption`      | `true`  | 대칭적으로 `check_subsumption_z3`를 게이팅합니다. `subsumption_enabled()`를 통해 노출됩니다. |
+| SMT 동치 게이트       | `true`  | SMT 기반 술어 동치 검사를 활성화합니다. `false`이면 병합기가 SMT 계층을 호출하지 않고 보수적인 "동치 증명 불가" 응답을 반환합니다(통계 카운터는 계속 증가). |
+| `use_subsumption`      | `true`  | 대칭적으로 SMT 기반 술어 포함(subsumption) 검사를 게이팅합니다. `subsumption_enabled()`를 통해 노출됩니다. |
 | `use_widening`         | `true`  | `abstract_level3`에 대한 마스터 스위치입니다. `false`이면 레벨 3이 레벨 2(와이드닝 없음)로 폴백하여 깊게 중첩된 루프에서 수렴이 느려지는 대가로 정밀도를 보존합니다. `widening_enabled()`를 통해 노출됩니다. |
 | `widening_threshold`   | `3`     | 와이드닝이 활성화된 경우 동일한 술어 해시에 대해 이 횟수만큼 반복한 뒤 와이드닝을 수행합니다. |
 | `max_cache_size`       | `10000` | 장기 실행 시 메모리 증가를 제한하기 위해 추상화 / 동치 / 포함(subsumption) 캐시에 상한을 둡니다. |

@@ -4,7 +4,7 @@ title: Penyetelan Solver
 description: "Referensi lengkap untuk menyetel mesin verifikasi formal Verum — anggaran agnostik-solver, strategi, profil, penimpaan per modul, parameter subsistem, dan resep alur kerja."
 locale: "id"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/id/docs/verification/solver-tuning"
 ---
 
@@ -41,7 +41,7 @@ strategi dan tingkat subsistem alih-alih tabel backend khusus vendor.
 
 ## Mulai cepat {#quick-start}
 
-Jaga tujuan pembuktian tetap berada dalam aritmetika bilangan bulat linear yang dapat diputuskan (`QF_LIA`) agar Z3 menyelesaikannya dalam hitungan milidetik di bawah anggaran solver bawaan:
+Jaga tujuan pembuktian tetap berada dalam aritmetika bilangan bulat linear yang dapat diputuskan (`QF_LIA`) agar solver SMT menyelesaikannya dalam hitungan milidetik di bawah anggaran solver bawaan:
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -380,7 +380,7 @@ Ini adalah API integrasi solver Rust, bukan anotasi sumber Verum.
 | Bidang | Bawaan | Efek |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | Batas LRU pada cache hasil. |
-| `smt_timeout_ms` | `100` | Anggaran verifikasi per kueri. **Diperbarui secara dinamis** kapan pun `RefinementConfig.timeout_ms` atau `[verify].solver_timeout_ms` berubah sehingga anggaran baru segera berlaku. |
+| Batas waktu per kueri | `100` ms | Anggaran verifikasi per kueri pada `SubsumptionConfig`. **Diperbarui secara dinamis** kapan pun `RefinementConfig.timeout_ms` atau `[verify].solver_timeout_ms` berubah sehingga anggaran baru segera berlaku. |
 
 Ini adalah struct internal; Anda biasanya tidak mengonfigurasinya secara
 langsung — `[verify].solver_timeout_ms` dan `RefinementConfig.timeout_ms`

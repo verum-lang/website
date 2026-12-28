@@ -4,7 +4,7 @@ title: "Ottimizzazione delle prestazioni"
 description: "Documentazione di Verum: Ottimizzazione delle prestazioni."
 locale: "it"
 canonicalId: "verification/performance"
-canonicalSha256: "09508d6e998ca0de"
+canonicalSha256: "1b3b86450ed1dba0"
 slug: "/it/docs/verification/performance"
 ---
 
@@ -410,9 +410,9 @@ L'output di `--dump-smt` è direttamente rieseguibile:
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
 # … query salvate come /tmp/queries/<prefix>-<NNNNN>.smt2
-#   (prefissi: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
+#   (prefissi: solver-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/smtlib-check-00042.smt2
 # sat
 ```
 

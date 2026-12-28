@@ -4,7 +4,7 @@ title: Funcionamento Interno do CBGR
 description: "Documentação do Verum: Funcionamento Interno do CBGR."
 locale: "pt-br"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/pt-br/docs/architecture/cbgr-internals"
 ---
 
@@ -471,8 +471,8 @@ As configurações compartilham um formato uniforme:
 |------------------------|---------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`     | Limita o nível de abstração solicitado por `abstract_predicate`. Maior → mais agressivo (menos preciso). |
 | `path_threshold`       | `50`    | `merge_similar_paths` ignora o trabalho quando a contagem de caminhos está abaixo disso. |
-| `use_z3_equivalence`   | `true`  | Controla `check_equivalence_z3`. Quando `false`, o método retorna a resposta conservadora «não provadamente equivalente» sem invocar a camada SMT (o contador de estatísticas ainda é incrementado). Exposto via `z3_equivalence_enabled()`. |
-| `use_subsumption`      | `true`  | Controla `check_subsumption_z3` simetricamente. Exposto via `subsumption_enabled()`. |
+| Controle de equivalência SMT | `true`  | Habilita a verificação de equivalência de predicados apoiada por SMT. Quando `false`, o mesclador retorna a resposta conservadora «não provadamente equivalente» sem invocar a camada SMT (o contador de estatísticas ainda é incrementado). |
+| `use_subsumption`      | `true`  | Controla simetricamente as verificações de subsunção de predicados apoiadas por SMT. Exposto via `subsumption_enabled()`. |
 | `use_widening`         | `true`  | Chave mestra sobre `abstract_level3`. Quando `false`, o nível 3 recai para o nível 2 (sem alargamento / *widening*) — preserva a precisão ao custo de convergência mais lenta em laços profundamente aninhados. Exposto via `widening_enabled()`. |
 | `widening_threshold`   | `3`     | Quando o alargamento está habilitado: alarga após essa quantidade de iterações no mesmo hash de predicado. |
 | `max_cache_size`       | `10000` | Limita os caches de abstração / equivalência / subsunção para conter o crescimento de memória em execuções longas. |

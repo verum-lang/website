@@ -4,7 +4,7 @@ title: "Przegląd architektury"
 description: "Warstwowa architektura kompilatora Verum — podejście VBC-first, trasowanie SMT według możliwości oraz rozróżnienie dwóch znaczeń pojęcia «poziomu»."
 locale: "pl"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/pl/docs/architecture/overview"
 ---
 
@@ -165,8 +165,7 @@ Tabela wyróżnia główne komponenty. Do pakietów pomocniczych należą:
 - siedem wbudowanych pakietów wiązań LLVM / MLIR w `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — projekt nie korzysta z `inkwell` ani `melior`;
-- dwa wewnętrzne pakiety wiązań solwerów SMT (`cvc5-sys`, `z3-src`)
-  ukryte za `verum_smt`;
+- dwa wewnętrzne pakiety wiązań solwerów SMT ukryte za `verum_smt`;
 - pięć pakietów uruchomieniowych w `vcs/`: `vtest`, `vbench`,
   `verum_vfuzz` (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

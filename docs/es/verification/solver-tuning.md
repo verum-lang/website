@@ -4,7 +4,7 @@ title: "Ajuste del solucionador"
 description: "Referencia completa para ajustar el motor de verificación formal de Verum: presupuestos independientes del solucionador, estrategias, perfiles, anulaciones por módulo, parámetros de subsistemas y recetas de flujos de trabajo."
 locale: "es"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/es/docs/verification/solver-tuning"
 ---
 
@@ -42,7 +42,7 @@ cada proveedor.
 
 ## Inicio rápido {#quick-start}
 
-Mantén los objetivos de prueba en aritmética lineal de enteros decidible (`QF_LIA`) para que Z3 los descargue en milisegundos bajo el presupuesto predeterminado del solucionador:
+Mantén los objetivos de prueba en aritmética lineal de enteros decidible (`QF_LIA`) para que el solucionador SMT los descargue en milisegundos bajo el presupuesto predeterminado del solucionador:
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -368,7 +368,7 @@ Esta es una API de integración con el solucionador en Rust, no una anotación e
 | Campo | Predeterminado | Efecto |
 |-------|---------------:|--------|
 | `cache_size` | `10 000` | Límite LRU en la caché de resultados. |
-| `smt_timeout_ms` | `100` | Presupuesto de verificación por consulta. **Actualizado dinámicamente** siempre que cambie `RefinementConfig.timeout_ms` o `[verify].solver_timeout_ms` para que el nuevo presupuesto surta efecto de inmediato. |
+| Tiempo límite por consulta | `100` ms | Presupuesto de verificación por consulta en `SubsumptionConfig`. **Actualizado dinámicamente** siempre que cambie `RefinementConfig.timeout_ms` o `[verify].solver_timeout_ms` para que el nuevo presupuesto surta efecto de inmediato. |
 
 Esta es una estructura interna; normalmente no la configuras
 directamente — `[verify].solver_timeout_ms` y `RefinementConfig.timeout_ms` se propagan aquí.

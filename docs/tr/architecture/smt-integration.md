@@ -4,7 +4,7 @@ title: SMT Entegrasyonu
 description: "verum_smt bileşeninin yükümlülükleri SMT-LIB biçimine nasıl çevirdiğini, teorileri çözücü bağdaştırıcıları arasında nasıl yönlendirdiğini, portföyleri nasıl çalıştırdığını, sonuçları nasıl önbelleğe aldığını ve çözücüden çekirdeğe güven sınırını nasıl uyguladığını açıklar."
 locale: "tr"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0edb3e76b710d86b"
+canonicalSha256: "357fe33febb3c9a9"
 slug: "/tr/docs/architecture/smt-integration"
 ---
 
@@ -352,7 +352,7 @@ Bileşimsel doğrulama ve tümevarımlı değişmez sentezi için
 | Alan             | Varsayılan | Etki |
 |------------------|-----------:|------|
 | `cache_size`     |   `10 000` | Kapsama sonucu önbelleğinde LRU sınırı. |
-| `smt_timeout_ms` |      `100` | Sorgu başına bütçe; `[verify].solver_timeout_ms` veya `RefinementConfig.timeout_ms` değiştiğinde dinamik olarak güncellenir. |
+| Kapsama sorgu zaman aşımı | `100` ms | `SubsumptionConfig` üzerindeki sorgu başına bütçe; `[verify].solver_timeout_ms` veya `RefinementConfig.timeout_ms` değiştiğinde dinamik olarak güncellenir. |
 
 ### `BisimulationConfig` — eş-tümevarımlı çift-benzetim {#bisimulationconfig-coinductive-bisimulation}
 

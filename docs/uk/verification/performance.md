@@ -4,7 +4,7 @@ title: Налаштування продуктивності
 description: "Документація Verum: налаштування продуктивності."
 locale: "uk"
 canonicalId: "verification/performance"
-canonicalSha256: "09508d6e998ca0de"
+canonicalSha256: "1b3b86450ed1dba0"
 slug: "/uk/docs/verification/performance"
 ---
 
@@ -391,9 +391,9 @@ verum verify src/main.vr --profile-obligation --export report.json
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
 # … запити збережено як /tmp/queries/<prefix>-<NNNNN>.smt2
-#   (префікси: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
+#   (префікси: solver-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/smtlib-check-00042.smt2
 # sat
 ```
 

@@ -157,8 +157,7 @@ The table highlights the primary components. Supporting crates include:
 - the seven in-tree LLVM / MLIR binding crates under `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — the project does not use `inkwell` or `melior`;
-- two internal SMT solver binding crates (`cvc5-sys`, `z3-src`)
-  behind `verum_smt`;
+- two internal SMT solver binding crates behind `verum_smt`;
 - the five runner crates under `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

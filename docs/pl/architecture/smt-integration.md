@@ -4,7 +4,7 @@ title: "Integracja SMT"
 description: "Jak verum_smt tłumaczy zobowiązania na SMT-LIB, trasuje teorie między adapterami solwerów, uruchamia portfele, buforuje wyniki i egzekwuje granicę zaufania między solwerem a jądrem."
 locale: "pl"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0edb3e76b710d86b"
+canonicalSha256: "357fe33febb3c9a9"
 slug: "/pl/docs/architecture/smt-integration"
 ---
 
@@ -360,7 +360,7 @@ Używana wewnętrznie przez `SubsumptionChecker`.
 | Pole             | Domyślnie | Efekt |
 |------------------|----------:|-------|
 | `cache_size`     | `10 000`  | Limit LRU pamięci podręcznej wyników subsumpcji. |
-| `smt_timeout_ms` | `100`     | Budżet na zapytanie; aktualizowany dynamicznie przy każdej zmianie `[verify].solver_timeout_ms` lub `RefinementConfig.timeout_ms`. |
+| Limit czasu zapytania subsumpcji | `100` ms | Budżet na zapytanie w `SubsumptionConfig`; aktualizowany dynamicznie przy każdej zmianie `[verify].solver_timeout_ms` lub `RefinementConfig.timeout_ms`. |
 
 ### `BisimulationConfig` — bisymulacja koinduktywna {#bisimulationconfig-coinductive-bisimulation}
 

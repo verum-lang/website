@@ -86,7 +86,7 @@ public fn goal_hash(digest: Text) -> GoalHash;
 ```verum
 public type ProofCertificate is {
     public goal_text: Text,              // rendered SMT-LIB goal
-    public solver: Text,                 // e.g. "verum-native", "z3", "portfolio", "manual"
+    public solver: Text,                 // e.g. "verum-native", "smt", "portfolio", "manual"
     public proof_object: Text,           // solver-native proof term (base64)
     public duration_ms: Int{>= 0},
     public timestamp: Text,              // ISO-8601

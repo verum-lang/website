@@ -4,7 +4,7 @@ title: Örüntüler
 description: "Verum dokümantasyonu: Örüntüler."
 locale: "tr"
 canonicalId: "language/patterns"
-canonicalSha256: "f0e48fd72746ec25"
+canonicalSha256: "a78a727750eca339"
 slug: "/tr/docs/language/patterns"
 ---
 
@@ -434,7 +434,7 @@ denetleyicide de aynı gözlemlenebilir davranışı üretir.
 | `warn_all_guarded`| `true`     | Boş olmayan bir eşlemedeki her örüntü bir koruma taşıdığında, sonucun `warnings` listesine W0603 `AllGuarded` uyarısını yayar. |
 | `use_refinement`  | `true`     | İyileştirilmiş türleri (`Int{x: x > 0}` vb.), imkansız durumları eleyen iyileştirme-farkındalıklı analiz üzerinden yönlendirir. |
 | `use_smt_guards`  | `false`    | SMT destekli koruma doğrulama yolu üzerindeki ana anahtar. Bu yol ayrıca `guard_verifier` alanının `Some` olmasını gerektirir (çağıranlar `verum_smt::exhaustiveness_backend::SmtGuardVerifier` üzerinden enjekte eder). |
-| `smt_timeout_ms` | `100`    | Biçimsel koruma doğrulaması çalıştığında `SmtGuardConfig.timeout_ms` içine iletilir. |
+| Koruma sorgusu zaman aşımı | `100` ms | Biçimsel koruma doğrulaması çalıştığında `SmtGuardConfig.timeout_ms` içine iletilir. |
 | `guard_verifier`  | `None`     | İsteğe bağlı enjekte edilmiş `&dyn GuardVerifier` (`verum_types` içindeki derleyiciye özgü Rust niteliği; somut bağdaştırıcı gerçekleştirimleri `verum_smt` içinde yer alır). |
 
 #### `CacheConfig` {#cacheconfig}

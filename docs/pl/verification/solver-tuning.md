@@ -4,7 +4,7 @@ title: "Strojenie solvera"
 description: "Kompletna dokumentacja referencyjna strojenia niezależnego od solvera silnika weryfikacji formalnej Verum — budżety, strategie, profile, nadpisania dla poszczególnych modułów, parametry podsystemów oraz przepisy przepływów pracy."
 locale: "pl"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/pl/docs/verification/solver-tuning"
 ---
 
@@ -43,7 +43,7 @@ konkretnych dostawców backendu.
 
 ## Szybki start {#quick-start}
 
-Utrzymuj cele dowodowe w rozstrzygalnej liniowej arytmetyce całkowitoliczbowej (`QF_LIA`), aby Z3 rozstrzygał je w milisekundach przy domyślnym budżecie solvera:
+Utrzymuj cele dowodowe w rozstrzygalnej liniowej arytmetyce całkowitoliczbowej (`QF_LIA`), aby solver SMT rozstrzygał je w milisekundach przy domyślnym budżecie solvera:
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -384,7 +384,7 @@ Verum.
 | Pole | Domyślnie | Efekt |
 |------|----------:|-------|
 | `cache_size` | `10 000` | Limit LRU dla pamięci podręcznej wyników. |
-| `smt_timeout_ms` | `100` | Budżet weryfikacji na jedno zapytanie. **Aktualizowane dynamicznie** za każdym razem, gdy zmienia się `RefinementConfig.timeout_ms` lub `[verify].solver_timeout_ms`, dzięki czemu nowy budżet zaczyna obowiązywać natychmiast. |
+| Limit czasu na zapytanie | `100` ms | Budżet weryfikacji na jedno zapytanie w `SubsumptionConfig`. **Aktualizowane dynamicznie** za każdym razem, gdy zmienia się `RefinementConfig.timeout_ms` lub `[verify].solver_timeout_ms`, dzięki czemu nowy budżet zaczyna obowiązywać natychmiast. |
 
 Jest to struktura wewnętrzna; zazwyczaj nie konfiguruje się jej
 bezpośrednio — propagują tu wartości `[verify].solver_timeout_ms` oraz

@@ -4,7 +4,7 @@ title: "Bản đồ các crate"
 description: "Tài liệu Verum: Bản đồ các crate."
 locale: "vi"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/vi/docs/architecture/crate-map"
 ---
 
@@ -118,12 +118,11 @@ Không gian làm việc con `crates/llvm/` chứa các liên kết LLVM/MLIR n�
 | `verum_mlir_macro`    | Các macro thủ tục cho `verum_mlir`. |
 | `verum_tblgen`        | Liên kết Rust an toàn tới TableGen. |
 
-Hai thành viên bổ sung trong không gian làm việc (`crates/cvc5-sys` và
-`crates/z3-src`, nâng tổng số thành viên trong không gian làm việc lên 43 bên
-cạnh 41 crate được liệt kê trong các bảng trên) cung cấp các liên kết bộ giải
-SMT nội bộ chỉ được tiêu thụ riêng bởi `verum_smt`. Tầng kiểm chứng công khai
-vẫn độc lập với bộ giải và không ràng buộc ngữ nghĩa ngôn ngữ với bất kỳ nhà
-cung cấp bộ giải ngoài nào.
+Hai thành viên nội bộ bổ sung trong không gian làm việc (nâng tổng số thành
+viên trong không gian làm việc lên 43 bên cạnh 41 crate được liệt kê trong
+các bảng trên) cung cấp các liên kết bộ giải SMT nội bộ chỉ được tiêu thụ
+riêng bởi `verum_smt`. Tầng kiểm chứng công khai vẫn độc lập với bộ giải và
+không ràng buộc ngữ nghĩa ngôn ngữ với bất kỳ nhà cung cấp bộ giải ngoài nào.
 
 ## Thứ tự dựng {#build-order}
 

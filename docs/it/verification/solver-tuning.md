@@ -4,7 +4,7 @@ title: "Ottimizzazione del solver"
 description: "Riferimento completo per la configurazione del motore di verifica formale di Verum — budget indipendenti dal solver, strategie, profili, override per modulo, parametri dei sottosistemi e ricette operative."
 locale: "it"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/it/docs/verification/solver-tuning"
 ---
 
@@ -43,7 +43,7 @@ specifiche di un singolo fornitore.
 
 ## Avvio rapido {#quick-start}
 
-Mantieni gli obiettivi di prova nell'aritmetica lineare sugli interi decidibile (`QF_LIA`) affinché Z3 li scarichi in millisecondi entro il budget predefinito del solver:
+Mantieni gli obiettivi di prova nell'aritmetica lineare sugli interi decidibile (`QF_LIA`) affinché il risolutore SMT li scarichi in millisecondi entro il budget predefinito del solver:
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -392,7 +392,7 @@ sorgente di Verum.
 | Campo | Predefinito | Effetto |
 |-------|------------:|---------|
 | `cache_size` | `10 000` | Limite LRU sulla cache dei risultati. |
-| `smt_timeout_ms` | `100` | Budget di verifica per singola query. **Aggiornato dinamicamente** ogni volta che cambia `RefinementConfig.timeout_ms` o `[verify].solver_timeout_ms`, così il nuovo budget entra in vigore immediatamente. |
+| Timeout per singola query | `100` ms | Budget di verifica per singola query su `SubsumptionConfig`. **Aggiornato dinamicamente** ogni volta che cambia `RefinementConfig.timeout_ms` o `[verify].solver_timeout_ms`, così il nuovo budget entra in vigore immediatamente. |
 
 Si tratta di una struct interna; normalmente non la configuri
 direttamente — `[verify].solver_timeout_ms` e

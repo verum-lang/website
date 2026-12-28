@@ -4,7 +4,7 @@ title: "SMT 統合"
 description: "verum_smt がどのように証明義務を SMT-LIB へ変換し、ソルバアダプタ間で理論をルーティングし、ポートフォリオを実行し、結果をキャッシュし、ソルバからカーネルへの信頼境界を強制するかを解説します。"
 locale: "ja"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0edb3e76b710d86b"
+canonicalSha256: "357fe33febb3c9a9"
 slug: "/ja/docs/architecture/smt-integration"
 ---
 
@@ -259,7 +259,7 @@ verum smt-stats --reset      # 表示後にクリア
 | フィールド | デフォルト | 効果 |
 |------------|-----------:|------|
 | `cache_size`     | `10 000` | 包摂結果キャッシュの LRU 上限。 |
-| `smt_timeout_ms` | `100` | クエリごとの予算。`[verify].solver_timeout_ms` または `RefinementConfig.timeout_ms` が変更されるたびに即座に反映されるよう動的に更新されます。 |
+| 包摂クエリタイムアウト | `100` ms | `SubsumptionConfig` におけるクエリごとの予算。`[verify].solver_timeout_ms` または `RefinementConfig.timeout_ms` が変更されるたびに即座に反映されるよう動的に更新されます。 |
 
 ### `BisimulationConfig` — 余帰納的相互模倣 {#bisimulationconfig-coinductive-bisimulation}
 

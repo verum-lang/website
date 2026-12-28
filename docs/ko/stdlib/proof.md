@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc는 인터프리터에서 안정적입니다. core.proof.reflection은 적합성 인벤토리에서 아직 미검증 상태이며, contracts_old, tactics, kernel_bridge는 감사 전(unaudited) 상태입니다. 런타임 증명 컨테이너는 아티팩트를 보관할 뿐 그 자체로 논리적 수용을 확립하지는 않습니다."
 locale: "ko"
 canonicalId: "stdlib/proof"
-canonicalSha256: "7447eccaa79f7f24"
+canonicalSha256: "6ccbc3d1cdca4d63"
 slug: "/ko/docs/stdlib/proof"
 ---
 
@@ -90,7 +90,7 @@ public fn goal_hash(digest: Text) -> GoalHash;
 ```verum
 public type ProofCertificate is {
     public goal_text: Text,              // 렌더링된 SMT-LIB 목표
-    public solver: Text,                 // 예: "verum-native", "z3", "portfolio", "manual"
+    public solver: Text,                 // 예: "verum-native", "smt", "portfolio", "manual"
     public proof_object: Text,           // 솔버 네이티브 증명 항 (base64)
     public duration_ms: Int{>= 0},
     public timestamp: Text,              // ISO-8601

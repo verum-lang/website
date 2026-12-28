@@ -4,7 +4,7 @@ title: Обзор архитектуры
 description: "Многослойная архитектура компилятора Verum — приоритет VBC, маршрутизация SMT по возможностям (capability-routed SMT) и разграничение двух значений термина «уровень» (tier)."
 locale: "ru"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/ru/docs/architecture/overview"
 ---
 
@@ -164,8 +164,7 @@ flowchart TD
 - семь внутридеревных крейтов привязок LLVM / MLIR в каталоге `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — проект не использует `inkwell` или `melior`;
-- два внутренних крейта привязок к SMT-решателям (`cvc5-sys`, `z3-src`) за
-  `verum_smt`;
+- два внутренних крейта привязок к SMT-решателям за `verum_smt`;
 - пять крейтов-раннеров в `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

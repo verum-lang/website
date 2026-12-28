@@ -4,7 +4,7 @@ title: Verträge
 description: "Verum-Dokumentation: Verträge."
 locale: "de"
 canonicalId: "verification/contracts"
-canonicalSha256: "f74da47fe95194d4"
+canonicalSha256: "a36631c539087c01"
 slug: "/de/docs/verification/contracts"
 ---
 
@@ -54,7 +54,7 @@ Ein Aufruf von `verum verify` entlädt die Nachbedingung für alle Eingaben, die
 
 ```bash
 $ verum verify src/clamp.vr
-  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+  ✓ clamp_nonneg — 1 obligation proved (formal, 4 ms)
 ```
 
 Wenn Sie den `else if`-Zweig beschädigen (`if x < 0 { 0 } else { x }`), liefert

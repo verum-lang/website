@@ -4,7 +4,7 @@ title: "架構總覽"
 description: "Verum 編譯器的分層架構 —— VBC 優先（VBC-first）、基於能力路由的 SMT，以及釐清「層級（tier）」的兩種不同含義。"
 locale: "zh-tw"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/zh-tw/docs/architecture/overview"
 ---
 
@@ -131,7 +131,7 @@ flowchart TD
 - `verum_parser` —— 由 `verum_lsp`、`vtest` 與整合測試使用的無損增量式 IDE 剖析器（不在編譯路徑上，編譯路徑直接透過 `verum_fast_parser`）；
 - `verum_test_support`、`verum_integration_tests`；
 - `crates/llvm/` 底下的七個樹內 LLVM / MLIR 繫結 crate（`verum_llvm{,_sys,_derive}`、`verum_mlir{,_sys,_macro}`、`verum_tblgen`）—— 本專案不使用 `inkwell` 或 `melior`；
-- 位於 `verum_smt` 後方的兩個內部 SMT 求解器繫結 crate（`cvc5-sys`、`z3-src`）；
+- 位於 `verum_smt` 後方的兩個內部 SMT 求解器繫結 crate；
 - `vcs/` 底下的五個執行器 crate：`vtest`、`vbench`、`verum_vfuzz`（`vfuzz`）、`isabelle_graph_import`、`meta_engines`。
 
 完整的工作區 crate 地圖（含關鍵檔案與進入點），請參閱 **[Crate 地圖](/zh-tw/docs/architecture/crate-map)**。

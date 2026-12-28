@@ -4,7 +4,7 @@ title: Crate Haritası
 description: "Verum belgeleri: Crate Haritası."
 locale: "tr"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/tr/docs/architecture/crate-map"
 ---
 
@@ -126,12 +126,11 @@ ağaç içinde tutulur.
 | `verum_mlir_macro`    | `verum_mlir` için yordamsal makrolar. |
 | `verum_tblgen`        | TableGen için güvenli Rust bağlamaları. |
 
-İki ek çalışma alanı üyesi (`crates/cvc5-sys` ve `crates/z3-src`;
-yukarıdaki tablolarda listelenen 41 crate ile birlikte çalışma alanı
-toplamını 43 üyeye çıkarır) yalnızca `verum_smt` tarafından tüketilen iç
-SMT çözücü bağlamalarını sağlar. Genel doğrulama katmanı çözücüden
-bağımsız kalır ve dil semantiğini herhangi bir dış çözücü sağlayıcısına
-bağlamaz.
+İki ek iç çalışma alanı üyesi (yukarıdaki tablolarda listelenen 41 crate
+ile birlikte çalışma alanı toplamını 43 üyeye çıkarır) yalnızca
+`verum_smt` tarafından tüketilen iç SMT çözücü bağlamalarını sağlar. Genel
+doğrulama katmanı çözücüden bağımsız kalır ve dil semantiğini herhangi bir
+dış çözücü sağlayıcısına bağlamaz.
 
 ## Derleme sırası {#build-order}
 

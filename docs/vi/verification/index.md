@@ -5,7 +5,7 @@ slug: "/vi/docs/category/verification"
 description: "Tài liệu Verum: Kiểm chứng."
 locale: "vi"
 canonicalId: "verification/index"
-canonicalSha256: "2e168a92b84fdc60"
+canonicalSha256: "ce334e871e4131d7"
 ---
 
 # Kiểm chứng trong Verum {#verification-in-verum}
@@ -34,7 +34,7 @@ mệnh đề `requires`/`ensures` rồi tiếp tục công việc, hãy bắt đ
 
 ## Bắt đầu nhanh {#quick-start}
 
-Chạy một mô-đun Verum duy nhất kết hợp kiểu tinh chỉnh, hợp đồng hàm, định lý được giải tỏa bởi Z3 và hàm `main` thực thi được:
+Chạy một mô-đun Verum duy nhất kết hợp kiểu tinh chỉnh, hợp đồng hàm, định lý được giải tỏa bởi SMT và hàm `main` thực thi được:
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.

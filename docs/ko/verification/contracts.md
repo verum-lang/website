@@ -4,7 +4,7 @@ title: "계약"
 description: "Verum 문서: 계약."
 locale: "ko"
 canonicalId: "verification/contracts"
-canonicalSha256: "f74da47fe95194d4"
+canonicalSha256: "a36631c539087c01"
 slug: "/ko/docs/verification/contracts"
 ---
 
@@ -52,7 +52,7 @@ fn clamp_nonneg(x: Int, hi: Int) -> Int
 
 ```bash
 $ verum verify src/clamp.vr
-  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+  ✓ clamp_nonneg — 1 obligation proved (formal, 4 ms)
 ```
 
 만약 `else if` 분기를 망가뜨리면(`if x < 0 { 0 } else { x }`), 솔버는 런타임에

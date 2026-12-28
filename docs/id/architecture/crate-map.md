@@ -4,7 +4,7 @@ title: "Peta Crate"
 description: "Dokumentasi Verum: Peta Crate."
 locale: "id"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/id/docs/architecture/crate-map"
 ---
 
@@ -126,12 +126,11 @@ secara persis API LLVM 23.1.8 yang diandalkannya.
 | `verum_mlir_macro`    | Makro prosedural untuk `verum_mlir`. |
 | `verum_tblgen`        | Ikatan Rust yang aman ke TableGen. |
 
-Dua anggota ruang kerja tambahan (`crates/cvc5-sys` dan `crates/z3-src`,
-menjadikan total ruang kerja menjadi 43 anggota bersama 41 crate yang
-tercantum pada tabel-tabel di atas) menyediakan ikatan pemecah SMT internal
-yang dikonsumsi secara eksklusif oleh `verum_smt`. Lapisan verifikasi publik
-tetap agnostik terhadap pemecah dan tidak mengikat semantik bahasa pada
-vendor pemecah eksternal mana pun.
+Dua anggota ruang kerja internal tambahan (menjadikan total ruang kerja
+menjadi 43 anggota bersama 41 crate yang tercantum pada tabel-tabel di atas)
+menyediakan ikatan pemecah SMT internal yang dikonsumsi secara eksklusif oleh
+`verum_smt`. Lapisan verifikasi publik tetap agnostik terhadap pemecah dan
+tidak mengikat semantik bahasa pada vendor pemecah eksternal mana pun.
 
 ## Urutan pembangunan (build) {#build-order}
 

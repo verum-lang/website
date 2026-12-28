@@ -4,7 +4,7 @@ title: Интеграция SMT
 description: Как verum_smt транслирует обязательства в SMT-LIB, маршрутизирует теории по адаптерам решателей, запускает портфели, кэширует результаты и обеспечивает границу доверия между решателем и ядром.
 locale: "ru"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0edb3e76b710d86b"
+canonicalSha256: "357fe33febb3c9a9"
 slug: "/ru/docs/architecture/smt-integration"
 ---
 
@@ -353,7 +353,7 @@ verum smt-stats --reset      # очистить после вывода
 | Поле             | По умолчанию | Действие |
 |------------------|-------------:|----------|
 | `cache_size`     |     `10 000` | Ограничение LRU-кэша результатов субсумпции. |
-| `smt_timeout_ms` |        `100` | Бюджет на один запрос; обновляется динамически при каждом изменении `[verify].solver_timeout_ms` или `RefinementConfig.timeout_ms`. |
+| Таймаут запроса субсумпции | `100` мс | Бюджет на один запрос в `SubsumptionConfig`; обновляется динамически при каждом изменении `[verify].solver_timeout_ms` или `RefinementConfig.timeout_ms`. |
 
 ### `BisimulationConfig` — коиндуктивная бисимуляция {#bisimulationconfig-coinductive-bisimulation}
 

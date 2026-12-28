@@ -4,7 +4,7 @@ title: "Tích hợp SMT"
 description: "Cách verum_smt dịch các nghĩa vụ sang SMT-LIB, định tuyến lý thuyết qua các bộ thích ứng bộ giải, chạy danh mục song song, lưu đệm kết quả và thực thi ranh giới tin cậy từ bộ giải đến nhân."
 locale: "vi"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0edb3e76b710d86b"
+canonicalSha256: "357fe33febb3c9a9"
 slug: "/vi/docs/architecture/smt-integration"
 ---
 
@@ -328,7 +328,7 @@ bất biến quy nạp.
 | Trường | Mặc định | Tác dụng |
 |--------|---------:|----------|
 | `cache_size` | `10 000` | Giới hạn LRU trên bộ đệm kết quả bao hàm. |
-| `smt_timeout_ms` | `100` | Ngân sách mỗi truy vấn; tự động cập nhật bất cứ khi nào `[verify].solver_timeout_ms` hoặc `RefinementConfig.timeout_ms` thay đổi. |
+| Thời gian chờ truy vấn bao hàm | `100` ms | Ngân sách mỗi truy vấn trên `SubsumptionConfig`; tự động cập nhật bất cứ khi nào `[verify].solver_timeout_ms` hoặc `RefinementConfig.timeout_ms` thay đổi. |
 
 ### `BisimulationConfig` — song mô phỏng đồng quy nạp {#bisimulationconfig-coinductive-bisimulation}
 

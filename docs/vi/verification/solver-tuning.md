@@ -4,7 +4,7 @@ title: "Tinh chỉnh bộ giải"
 description: "Tài liệu tham chiếu đầy đủ về tinh chỉnh công cụ kiểm chứng hình thức của Verum — ngân sách độc lập bộ giải, chiến lược, hồ sơ cấu hình, ghi đè theo mô-đun, tham số hệ thống con và các công thức quy trình làm việc."
 locale: "vi"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/vi/docs/verification/solver-tuning"
 ---
 
@@ -39,7 +39,7 @@ và mức hệ thống con thay vì các bảng backend gắn với nhà cung c�
 
 ## Bắt đầu nhanh {#quick-start}
 
-Giữ các mục tiêu chứng minh trong phạm vi số học số nguyên tuyến tính có thể quyết định (`QF_LIA`) để Z3 giải phóng chúng trong vài mili-giây dưới ngân sách bộ giải mặc định:
+Giữ các mục tiêu chứng minh trong phạm vi số học số nguyên tuyến tính có thể quyết định (`QF_LIA`) để bộ giải SMT giải phóng chúng trong vài mili-giây dưới ngân sách bộ giải mặc định:
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -366,7 +366,7 @@ mã nguồn hay cung cấp chứng chỉ được kiểm tra bởi nhân.
 | Trường | Mặc định | Tác dụng |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | Giới hạn LRU trên bộ nhớ đệm kết quả. |
-| `smt_timeout_ms` | `100` | Ngân sách kiểm chứng cho mỗi truy vấn. **Được cập nhật động** bất cứ khi nào `RefinementConfig.timeout_ms` hoặc `[verify].solver_timeout_ms` thay đổi để ngân sách mới có hiệu lực ngay lập tức. |
+| Thời gian chờ mỗi truy vấn | `100` ms | Ngân sách kiểm chứng cho mỗi truy vấn trên `SubsumptionConfig`. **Được cập nhật động** bất cứ khi nào `RefinementConfig.timeout_ms` hoặc `[verify].solver_timeout_ms` thay đổi để ngân sách mới có hiệu lực ngay lập tức. |
 
 Đây là một struct nội bộ; thông thường bạn không cấu hình trực tiếp nó —
 `[verify].solver_timeout_ms` và `RefinementConfig.timeout_ms` sẽ lan truyền xuống đây.

@@ -4,7 +4,7 @@ title: "크레이트 맵"
 description: "Verum 문서: 크레이트 맵."
 locale: "ko"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/ko/docs/architecture/crate-map"
 ---
 
@@ -118,7 +118,7 @@ fn main() {
 | `verum_mlir_macro`    | `verum_mlir`용 절차적 매크로. |
 | `verum_tblgen`        | TableGen에 대한 안전한 Rust 바인딩. |
 
-두 개의 추가 워크스페이스 멤버(`crates/cvc5-sys`와 `crates/z3-src`, 위 표에 나열된 41개 크레이트와 함께 워크스페이스 전체 43개 멤버를 구성)는 `verum_smt`에서만 소비하는 내부 SMT 솔버 바인딩을 제공합니다. 공개 검증 계층은 여전히 솔버 비종속적이므로 언어 의미론을 특정 외부 솔버 벤더에 종속시키지 않습니다.
+두 개의 추가 내부 워크스페이스 멤버(위 표에 나열된 41개 크레이트와 함께 워크스페이스 전체 43개 멤버를 구성)는 `verum_smt`에서만 소비하는 내부 SMT 솔버 바인딩을 제공합니다. 공개 검증 계층은 여전히 솔버 비종속적이므로 언어 의미론을 특정 외부 솔버 벤더에 종속시키지 않습니다.
 
 ## 빌드 순서 {#build-order}
 

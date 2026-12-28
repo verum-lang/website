@@ -4,7 +4,7 @@ title: Szczegóły wewnętrzne CBGR
 description: "Dokumentacja Verum: Szczegóły wewnętrzne CBGR."
 locale: "pl"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/pl/docs/architecture/cbgr-internals"
 ---
 
@@ -456,8 +456,8 @@ Konfiguracje mają jednolitą budowę:
 |-------------------------|-----------|--------------------------------------------------------|
 | `max_abstraction_level` | `4`       | Ogranicza poziom abstrakcji żądany przez `abstract_predicate`. Wyższy → bardziej agresywny (mniej precyzyjny). |
 | `path_threshold`        | `50`      | `merge_similar_paths` pomija pracę, gdy liczba ścieżek jest poniżej tej wartości. |
-| `use_z3_equivalence`    | `true`    | Bramkuje `check_equivalence_z3`. Gdy `false`, metoda zwraca konserwatywną odpowiedź „brak dowodu równoważności” bez wywoływania warstwy SMT (licznik statystyk nadal rośnie). Udostępniane przez `z3_equivalence_enabled()`. |
-| `use_subsumption`       | `true`    | Bramkuje `check_subsumption_z3` symetrycznie. Udostępniane przez `subsumption_enabled()`. |
+| Bramka równoważności SMT | `true`    | Włącza sprawdzanie równoważności predykatów wspierane przez SMT. Gdy `false`, mechanizm scalania zwraca konserwatywną odpowiedź „brak dowodu równoważności” bez wywoływania warstwy SMT (licznik statystyk nadal rośnie). |
+| `use_subsumption`       | `true`    | Bramkuje symetrycznie sprawdzenia subsumpcji predykatów wspierane przez SMT. Udostępniane przez `subsumption_enabled()`. |
 | `use_widening`          | `true`    | Główny przełącznik nad `abstract_level3`. Gdy `false`, poziom 3 wraca do poziomu 2 (bez poszerzania *widening*) — zachowuje precyzję kosztem wolniejszej zbieżności w głęboko zagnieżdżonych pętlach. Udostępniane przez `widening_enabled()`. |
 | `widening_threshold`    | `3`       | Gdy poszerzanie jest włączone: wykonaj poszerzanie po tylu iteracjach na tym samym skrócie predykatu. |
 | `max_cache_size`        | `10000`   | Ogranicza pamięci podręczne abstrakcji / równoważności / subsumpcji w celu ograniczenia wzrostu zużycia pamięci przy długich uruchomieniach. |

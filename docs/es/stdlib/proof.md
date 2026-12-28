@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc es estable bajo el intérprete; core.proof.reflection no está verificado en el inventario de conformidad; contracts_old, tactics y kernel_bridge no están auditados. Los contenedores de pruebas en tiempo de ejecución conservan artefactos y no establecen por sí mismos la aceptación lógica."
 locale: "es"
 canonicalId: "stdlib/proof"
-canonicalSha256: "7447eccaa79f7f24"
+canonicalSha256: "6ccbc3d1cdca4d63"
 slug: "/es/docs/stdlib/proof"
 ---
 
@@ -93,7 +93,7 @@ public fn goal_hash(digest: Text) -> GoalHash;
 ```verum
 public type ProofCertificate is {
     public goal_text: Text,              // objetivo SMT-LIB renderizado
-    public solver: Text,                 // p. ej., "verum-native", "z3", "portfolio", "manual"
+    public solver: Text,                 // p. ej., "verum-native", "smt", "portfolio", "manual"
     public proof_object: Text,           // término de prueba nativo del solver (base64)
     public duration_ms: Int{>= 0},
     public timestamp: Text,              // ISO-8601

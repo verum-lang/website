@@ -4,7 +4,7 @@ title: "Strojenie wydajności"
 description: "Dokumentacja Verum: Strojenie wydajności."
 locale: "pl"
 canonicalId: "verification/performance"
-canonicalSha256: "09508d6e998ca0de"
+canonicalSha256: "1b3b86450ed1dba0"
 slug: "/pl/docs/verification/performance"
 ---
 
@@ -394,9 +394,9 @@ Wyjście z `--dump-smt` można bezpośrednio odtworzyć:
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
 # … zapytania zrzucone jako /tmp/queries/<prefix>-<NNNNN>.smt2
-#   (prefiksy: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
+#   (prefiksy: solver-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/smtlib-check-00042.smt2
 # sat
 ```
 

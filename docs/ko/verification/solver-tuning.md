@@ -4,7 +4,7 @@ title: "솔버 튜닝"
 description: "Verum 정형 검증 엔진 튜닝의 완전한 레퍼런스 — 솔버 비의존 예산, 전략, 프로파일, 모듈별 재정의, 하위 시스템 매개변수 및 워크플로 레시피를 다룹니다."
 locale: "ko"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/ko/docs/verification/solver-tuning"
 ---
 
@@ -31,7 +31,7 @@ slug: "/ko/docs/verification/solver-tuning"
 
 ## 빠른 시작 {#quick-start}
 
-Z3가 기본 솔버 예산 내에서 수 밀리초 만에 해소할 수 있도록 증명 목표를 결정 가능한 선형 정수 산술(`QF_LIA`)로 유지하십시오:
+SMT 솔버가 기본 솔버 예산 내에서 수 밀리초 만에 해소할 수 있도록 증명 목표를 결정 가능한 선형 정수 산술(`QF_LIA`)로 유지하십시오:
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -274,7 +274,7 @@ Rust 통합 API `verum_smt::fixedpoint::FixedPointEngine`은 컴파일러의 내
 | 필드 | 기본값 | 효과 |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | 결과 캐시의 LRU 상한입니다. |
-| `smt_timeout_ms` | `100` | 쿼리당 검증 예산입니다. `RefinementConfig.timeout_ms` 또는 `[verify].solver_timeout_ms`가 변경될 때마다 **동적으로 업데이트**되므로 새 예산이 즉시 적용됩니다. |
+| 쿼리당 타임아웃 | `100` ms | `SubsumptionConfig`의 쿼리당 검증 예산입니다. `RefinementConfig.timeout_ms` 또는 `[verify].solver_timeout_ms`가 변경될 때마다 **동적으로 업데이트**되므로 새 예산이 즉시 적용됩니다. |
 
 이것은 내부 구조체이므로 일반적으로 직접 구성하지 않습니다 — `[verify].solver_timeout_ms`와 `RefinementConfig.timeout_ms`가 여기로 전파됩니다.
 

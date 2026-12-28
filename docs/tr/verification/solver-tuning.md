@@ -4,7 +4,7 @@ title: Çözücü Ayarlaması
 description: "Verum'un biçimsel doğrulama motorunu ayarlamak için eksiksiz başvuru kılavuzu — çözücüden bağımsız bütçeler, stratejiler, profiller, modül bazlı geçersiz kılmalar, alt sistem parametreleri ve iş akışı tarifleri."
 locale: "tr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/tr/docs/verification/solver-tuning"
 ---
 
@@ -42,7 +42,7 @@ strateji düzeyinde ve alt sistem düzeyinde denetimler sunar.
 
 ## Hızlı başlangıç {#quick-start}
 
-Z3'ün varsayılan çözücü bütçesi altında milisaniyeler içinde sonuçlandırması için kanıt hedeflerini karar verilebilir doğrusal tam sayı aritmetiği (`QF_LIA`) içinde tutun:
+SMT çözücüsünün varsayılan çözücü bütçesi altında milisaniyeler içinde sonuçlandırması için kanıt hedeflerini karar verilebilir doğrusal tam sayı aritmetiği (`QF_LIA`) içinde tutun:
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -379,7 +379,7 @@ API'sidir.
 | Alan | Varsayılan | Etki |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | Sonuç önbelleği için LRU sınırı. |
-| `smt_timeout_ms` | `100` | Sorgu başına doğrulama bütçesi. `RefinementConfig.timeout_ms` veya `[verify].solver_timeout_ms` değiştiğinde yeni bütçenin hemen yürürlüğe girmesi için **dinamik olarak güncellenir**. |
+| Sorgu başına zaman aşımı | `100` ms | `SubsumptionConfig` üzerindeki sorgu başına doğrulama bütçesi. `RefinementConfig.timeout_ms` veya `[verify].solver_timeout_ms` değiştiğinde yeni bütçenin hemen yürürlüğe girmesi için **dinamik olarak güncellenir**. |
 
 Bu bir iç yapıdır; normalde doğrudan yapılandırmazsınız —
 `[verify].solver_timeout_ms` ve `RefinementConfig.timeout_ms` buraya

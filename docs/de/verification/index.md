@@ -5,7 +5,7 @@ slug: "/de/docs/category/verification"
 description: "Verum-Dokumentation: Verifikation."
 locale: "de"
 canonicalId: "verification/index"
-canonicalSha256: "2e168a92b84fdc60"
+canonicalSha256: "ce334e871e4131d7"
 ---
 
 # Verifikation in Verum {#verification-in-verum}
@@ -34,7 +34,7 @@ stattdessen bei [Verträge](./contracts.md).
 
 ## Schnellstart {#quick-start}
 
-Führen Sie ein einzelnes Verum-Modul aus, das einen Verfeinerungstyp, einen Funktionsvertrag, ein über Z3 bewiesenes Theorem und eine ausführbare `main`-Funktion vereint:
+Führen Sie ein einzelnes Verum-Modul aus, das einen Verfeinerungstyp, einen Funktionsvertrag, ein über SMT bewiesenes Theorem und eine ausführbare `main`-Funktion vereint:
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.

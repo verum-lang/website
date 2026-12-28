@@ -4,7 +4,7 @@ title: "Mapa pakietów (crate)"
 description: "Dokumentacja Verum: Mapa pakietów (crate)."
 locale: "pl"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/pl/docs/architecture/crate-map"
 ---
 
@@ -127,12 +127,12 @@ wersję API LLVM 23.1.8, na której polega.
 | `verum_mlir_macro`    | Makra proceduralne dla `verum_mlir`. |
 | `verum_tblgen`        | Bezpieczne powiązania w Rust do TableGen. |
 
-Dwa dodatkowe elementy przestrzeni roboczej (`crates/cvc5-sys` oraz
-`crates/z3-src`, zwiększające łączną liczbę elementów przestrzeni roboczej
-do 43 obok 41 pakietów wymienionych w powyższych tabelach) dostarczają
-wewnętrznych powiązań solwerów SMT konsumowanych wyłącznie przez `verum_smt`.
-Publiczna warstwa weryfikacji pozostaje niezależna od solwera i nie wiąże
-semantyki języka z żadnym zewnętrznym dostawcą solwerów.
+Dwa dodatkowe wewnętrzne elementy przestrzeni roboczej (zwiększające łączną
+liczbę elementów przestrzeni roboczej do 43 obok 41 pakietów wymienionych
+w powyższych tabelach) dostarczają wewnętrznych powiązań solwerów SMT
+konsumowanych wyłącznie przez `verum_smt`. Publiczna warstwa weryfikacji
+pozostaje niezależna od solwera i nie wiąże semantyki języka z żadnym
+zewnętrznym dostawcą solwerów.
 
 ## Kolejność budowania {#build-order}
 

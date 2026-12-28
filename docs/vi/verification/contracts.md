@@ -4,7 +4,7 @@ title: Hợp đồng
 description: "Tài liệu Verum: Hợp đồng."
 locale: "vi"
 canonicalId: "verification/contracts"
-canonicalSha256: "f74da47fe95194d4"
+canonicalSha256: "a36631c539087c01"
 slug: "/vi/docs/verification/contracts"
 ---
 
@@ -55,7 +55,7 @@ thỏa mãn `hi >= 0`:
 
 ```bash
 $ verum verify src/clamp.vr
-  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+  ✓ clamp_nonneg — 1 obligation proved (formal, 4 ms)
 ```
 
 Nếu bạn làm sai nhánh `else if` (`if x < 0 { 0 } else { x }`), bộ giải

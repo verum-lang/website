@@ -84,8 +84,8 @@ fn main() {
 
     let cert = CertificateSummary {
         schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
-        backend: "z3",
-        backend_version: "4.13",
+        backend: "verum-native",
+        backend_version: "1.0",
         obligation_hash: "sha256:goal-1",
         verum_version: "0.1.0",
         created_at: "2025-01-15T12:00:00Z",
@@ -271,8 +271,8 @@ mount core.verify.certificate.{
 fn read_strategy_tag() {
     let cert = CertificateSummary {
         schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
-        backend: "z3",
-        backend_version: "4.13",
+        backend: "verum-native",
+        backend_version: "1.0",
         obligation_hash: "sha256:goal-2",
         verum_version: "0.1.0",
         created_at: "2025-01-15T12:00:00Z",

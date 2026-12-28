@@ -4,7 +4,7 @@ title: "SMT 整合"
 description: "說明 verum_smt 如何將驗證義務轉譯為 SMT-LIB、跨求解器配接器路由理論、執行投資組合（portfolio）策略、快取結果，並強制執行求解器至核心之間的信任邊界。"
 locale: "zh-tw"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0edb3e76b710d86b"
+canonicalSha256: "357fe33febb3c9a9"
 slug: "/zh-tw/docs/architecture/smt-integration"
 ---
 
@@ -259,7 +259,7 @@ verum smt-stats --reset      # 列印後清除
 | 欄位             | 預設值   | 效果 |
 |------------------|---------:|------|
 | `cache_size`     | `10 000` | 子型別蘊涵結果快取的 LRU 上限。 |
-| `smt_timeout_ms` |    `100` | 單次查詢的時間預算；每當 `[verify].solver_timeout_ms` 或 `RefinementConfig.timeout_ms` 變更時動態更新。 |
+| 包含查詢逾時 | `100` ms | `SubsumptionConfig` 上的單次查詢時間預算；每當 `[verify].solver_timeout_ms` 或 `RefinementConfig.timeout_ms` 變更時動態更新。 |
 
 ### `BisimulationConfig` —— 餘歸納互模擬 {#bisimulationconfig-coinductive-bisimulation}
 

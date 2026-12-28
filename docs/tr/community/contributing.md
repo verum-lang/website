@@ -4,7 +4,7 @@ title: Katkıda Bulunma
 description: Değişiklik önerme, hata kaydı açma ve çekme isteği gönderme rehberi.
 locale: "tr"
 canonicalId: "community/contributing"
-canonicalSha256: "3b6f45d07563e925"
+canonicalSha256: "171cc659c9e83f17"
 slug: "/tr/docs/community/contributing"
 ---
 
@@ -70,15 +70,13 @@ uzun sürebilir.
 
 - **Rust araç zinciri**: `rust-toolchain.toml` ile sabitlenmiştir (Rust 2024 sürümü; `cargo` çalıştırdığınızda `rustup` sabitlenmiş nightly kanalını otomatik olarak kurar).
 - **LLVM 23.1.8**: `./llvm/build.sh` aracılığıyla yerel olarak `llvm/install/` altında derlenir (`verum_llvm_sys` ve `verum_codegen` buna bağlanır).
-- Varsayılan derleme, `vendor/z3` içinden Z3 5.5.0 derler. İsteğe bağlı cvc5 arka ucu cvc5 1.5.0 kullanır.
+- **Yerleşik SMT arka uçları**: standart Cargo derlemesi sırasında deponun git alt modüllerinden derlenir.
 - **Ana işletim sistemi**: macOS veya Linux doğal olarak; Windows ise MSVC veya WSL2 üzerinden desteklenir.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-git submodule update --init --depth 1 -- vendor/z3
-# İsteğe bağlı: cvc5 arka ucu üzerinde çalışıyorsanız alt modülünü de başlatın:
-# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
+git submodule update --init --depth 1
 ./llvm/build.sh                  # llvm/install/ altında yerel LLVM 23.1.8 derler
 cargo build --release -p verum_cli
 ./target/release/verum --version

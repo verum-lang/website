@@ -388,9 +388,9 @@ The `--dump-smt` output is directly replayable:
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
 # … queries dumped as /tmp/queries/<prefix>-<NNNNN>.smt2
-#   (prefixes: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
+#   (prefixes: solver-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/smtlib-check-00042.smt2
 # sat
 ```
 

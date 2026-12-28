@@ -4,7 +4,7 @@ title: Настройка решателя
 description: "Полный справочник по настройке движка формальной верификации Verum — не зависящие от решателя бюджеты, стратегии, профили, помодульные переопределения, параметры подсистем и рецепты рабочих процессов."
 locale: "ru"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/ru/docs/verification/solver-tuning"
 ---
 
@@ -40,7 +40,7 @@ slug: "/ru/docs/verification/solver-tuning"
 
 ## Быстрый старт {#quick-start}
 
-Удерживайте цели доказательств в разрешимой линейной целочисленной арифметике (`QF_LIA`), чтобы Z3 закрывал их за миллисекунды в рамках стандартного бюджета решателя:
+Удерживайте цели доказательств в разрешимой линейной целочисленной арифметике (`QF_LIA`), чтобы SMT-решатель закрывал их за миллисекунды в рамках стандартного бюджета решателя:
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -369,7 +369,7 @@ Rust API интеграции `verum_smt::fixedpoint::FixedPointEngine` реша
 | Поле | По умолчанию | Эффект |
 |------|-------------:|--------|
 | `cache_size` | `10 000` | Ограничение LRU для кэша результатов. |
-| `smt_timeout_ms` | `100` | Бюджет верификации на один запрос. **Динамически обновляется** при каждом изменении `RefinementConfig.timeout_ms` или `[verify].solver_timeout_ms`, поэтому новый бюджет вступает в силу немедленно. |
+| Таймаут на запрос | `100` мс | Бюджет верификации на один запрос в `SubsumptionConfig`. **Динамически обновляется** при каждом изменении `RefinementConfig.timeout_ms` или `[verify].solver_timeout_ms`, поэтому новый бюджет вступает в силу немедленно. |
 
 Это внутренняя структура; обычно её не настраивают напрямую — сюда
 передаются значения `[verify].solver_timeout_ms` и `RefinementConfig.timeout_ms`.

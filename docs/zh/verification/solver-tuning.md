@@ -4,7 +4,7 @@ title: 求解器调优
 description: "Verum 形式化验证引擎调优完整参考——涵盖求解器无关的预算、策略、配置档、按模块覆盖、子系统参数以及常见工作流配置方案。"
 locale: "zh"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/zh/docs/verification/solver-tuning"
 ---
 
@@ -31,7 +31,7 @@ slug: "/zh/docs/verification/solver-tuning"
 
 ## 快速开始 {#quick-start}
 
-将证明目标保持在可判定的线性整数算术（`QF_LIA`）范围内，使 Z3 能够在默认求解器预算下于数毫秒内完成消解：
+将证明目标保持在可判定的线性整数算术（`QF_LIA`）范围内，使 SMT 求解器能够在默认求解器预算下于数毫秒内完成消解：
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -274,7 +274,7 @@ Rust 集成 API `verum_smt::fixedpoint::FixedPointEngine` 在编译器内部的�
 | 字段 | 默认值 | 效果 |
 |------|-------:|------|
 | `cache_size` | `10 000` | 结果缓存的 LRU 上限。 |
-| `smt_timeout_ms` | `100` | 单次查询验证预算。每当 `RefinementConfig.timeout_ms` 或 `[verify].solver_timeout_ms` 变更时**动态更新**，使新预算立即生效。 |
+| 单次查询超时 | `100` ms | `SubsumptionConfig` 上的单次查询验证预算。每当 `RefinementConfig.timeout_ms` 或 `[verify].solver_timeout_ms` 变更时**动态更新**，使新预算立即生效。 |
 
 这是一个内部结构体；通常不需要直接配置它——`[verify].solver_timeout_ms` 与 `RefinementConfig.timeout_ms` 会自动传播至此。
 

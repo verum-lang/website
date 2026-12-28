@@ -4,7 +4,7 @@ title: Crate-Übersicht
 description: "Verum-Dokumentation: Crate-Übersicht."
 locale: "de"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/de/docs/architecture/crate-map"
 ---
 
@@ -127,12 +127,12 @@ genau auf die benötigte LLVM-23.1.8-API festgenagelt werden kann.
 | `verum_mlir_macro`    | Prozedurale Makros für `verum_mlir`. |
 | `verum_tblgen`        | Sichere Rust-Bindings an TableGen. |
 
-Zwei weitere Workspace-Mitglieder (`crates/cvc5-sys` und `crates/z3-src`,
-was neben den 41 oben tabellarisch aufgeführten Crates eine Gesamtzahl von
-43 Workspace-Mitgliedern ergibt) stellen interne SMT-Solver-Bindings bereit,
-die ausschließlich von `verum_smt` konsumiert werden. Die öffentliche
-Verifikationsschicht bleibt solver-agnostisch und bindet die Sprachsemantik
-an keinen externen Solver-Anbieter.
+Zwei weitere interne Workspace-Mitglieder (was neben den 41 oben
+tabellarisch aufgeführten Crates eine Gesamtzahl von 43 Workspace-Mitgliedern
+ergibt) stellen interne SMT-Solver-Bindings bereit, die ausschließlich von
+`verum_smt` konsumiert werden. Die öffentliche Verifikationsschicht bleibt
+solver-agnostisch und bindet die Sprachsemantik an keinen externen
+Solver-Anbieter.
 
 ## Build-Reihenfolge {#build-order}
 

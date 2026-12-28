@@ -4,7 +4,7 @@ title: CBGR 内部实现
 description: "Verum 文档：CBGR 内部实现。"
 locale: "zh"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/zh/docs/architecture/cbgr-internals"
 ---
 
@@ -330,8 +330,8 @@ CBGR 在每个静态分析遍之间提供统一的配置接口。**以下列出�
 |------|--------|--------------|
 | `max_abstraction_level` | `4` | 限制 `abstract_predicate` 请求的抽象级别。数值越高 → 越激进（精度越低）。 |
 | `path_threshold` | `50` | 当路径数量低于此值时，`merge_similar_paths` 会跳过合并工作。 |
-| `use_z3_equivalence` | `true` | 控制 `check_equivalence_z3`。当为 `false` 时，该方法不调用 SMT 层，直接返回保守的“无法证明等价”结果（统计计数器仍会递增）。通过 `z3_equivalence_enabled()` 暴露。 |
-| `use_subsumption` | `true` | 以对称方式控制 `check_subsumption_z3`。通过 `subsumption_enabled()` 暴露。 |
+| SMT 等价性门控 | `true` | 启用基于 SMT 的谓词等价性检查。当为 `false` 时，合并器不调用 SMT 层，直接返回保守的“无法证明等价”结果（统计计数器仍会递增）。 |
+| `use_subsumption` | `true` | 以对称方式控制基于 SMT 的谓词包含（subsumption）检查。通过 `subsumption_enabled()` 暴露。 |
 | `use_widening` | `true` | `abstract_level3` 的总开关。当为 `false` 时，第 3 级回退到第 2 级（不执行拓宽/widening）——以深层嵌套循环上较慢的收敛速度为代价保留精度。通过 `widening_enabled()` 暴露。 |
 | `widening_threshold` | `3` | 启用拓宽时：在相同谓词哈希上达到此次数的迭代后执行拓宽。 |
 | `max_cache_size` | `10000` | 限制抽象 / 等价 / 包含（subsumption）缓存的大小，以限制长时间运行时的内存增长。 |

@@ -4,7 +4,7 @@ title: "CBGR İç Yapısı"
 description: "Verum belgeleri: CBGR İç Yapısı."
 locale: "tr"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/tr/docs/architecture/cbgr-internals"
 ---
 
@@ -466,8 +466,8 @@ Yapılandırmalar ortak bir biçim paylaşır:
 |------------------------|------------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`     | `abstract_predicate` tarafından istenen soyutlama düzeyini sınırlar. Daha yüksek → daha agresif (daha az kesin). |
 | `path_threshold`       | `50`    | Yol sayısı bunun altındayken `merge_similar_paths` işi atlar. |
-| `use_z3_equivalence`   | `true`  | `check_equivalence_z3` işlevini denetler. `false` olduğunda yöntem SMT katmanını çağırmadan muhafazakâr "kanıtlanabilir biçimde eşdeğer değil" yanıtını döndürür (istatistik sayacı yine artar). `z3_equivalence_enabled()` üzerinden sunulur. |
-| `use_subsumption`      | `true`  | `check_subsumption_z3` işlevini simetrik olarak denetler. `subsumption_enabled()` üzerinden sunulur. |
+| SMT eşdeğerlik kapısı  | `true`  | SMT destekli yüklem eşdeğerliği denetimini etkinleştirir. `false` olduğunda birleştirici, SMT katmanını çağırmadan muhafazakâr "kanıtlanabilir biçimde eşdeğer değil" yanıtını döndürür (istatistik sayacı yine artar). |
+| `use_subsumption`      | `true`  | SMT destekli yüklem kapsama denetimlerini simetrik olarak denetler. `subsumption_enabled()` üzerinden sunulur. |
 | `use_widening`         | `true`  | `abstract_level3` üzerinde ana anahtar. `false` olduğunda düzey-3 düzey-2'ye (genişletme yok) geri düşer — derin iç içe döngülerde daha yavaş yakınsama pahasına kesinliği korur. `widening_enabled()` üzerinden sunulur. |
 | `widening_threshold`   | `3`     | Genişletme etkinken: aynı yüklem özeti (hash) üzerinde bu kadar yinelemeden sonra genişletir. |
 | `max_cache_size`       | `10000` | Uzun çalışmalarda bellek büyümesini sınırlamak için soyutlama / eşdeğerlik / kapsama önbelleklerini sınırlar. |

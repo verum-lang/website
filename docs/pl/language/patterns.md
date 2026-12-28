@@ -4,7 +4,7 @@ title: "Wzorce"
 description: "Dokumentacja Verum: Wzorce."
 locale: "pl"
 canonicalId: "language/patterns"
-canonicalSha256: "f0e48fd72746ec25"
+canonicalSha256: "a78a727750eca339"
 slug: "/pl/docs/language/patterns"
 ---
 
@@ -430,7 +430,7 @@ takie samo obserwowalne zachowanie w obu mechanizmach sprawdzających.
 | `warn_all_guarded`| `true`           | Gdy każdy wzorzec w niepustym `match` ma strażnika, emituje ostrzeżenie W0603 `AllGuarded` do listy `warnings` wyniku. |
 | `use_refinement`  | `true`           | Kieruje typy uściślające (`Int{x: x > 0}` itd.) przez analizę świadomą uściśleń, która eliminuje przypadki niemożliwe. |
 | `use_smt_guards`  | `false`          | Główny przełącznik ścieżki weryfikacji strażników wspieranej przez SMT. Ścieżka wymaga również ustawienia `guard_verifier` na `Some` (wywołujący wstrzykują z `verum_smt::exhaustiveness_backend::SmtGuardVerifier`). |
-| `smt_timeout_ms` | `100`          | Przekazywane do `SmtGuardConfig.timeout_ms`, gdy uruchamiana jest formalna weryfikacja strażników. |
+| Limit czasu zapytania strażnika | `100` ms | Przekazywane do `SmtGuardConfig.timeout_ms`, gdy uruchamiana jest formalna weryfikacja strażników. |
 | `guard_verifier`  | `None`           | Opcjonalny wstrzykiwany `&dyn GuardVerifier` (wewnętrzna cecha (trait) kompilatora w języku Rust w `verum_types`; konkretne implementacje adapterów znajdują się w `verum_smt`). |
 
 #### `CacheConfig` {#cacheconfig}

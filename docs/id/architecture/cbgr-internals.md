@@ -4,7 +4,7 @@ title: Internal CBGR
 description: "Dokumentasi Verum: Internal CBGR."
 locale: "id"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/id/docs/architecture/cbgr-internals"
 ---
 
@@ -462,8 +462,8 @@ Konfigurasi-konfigurasi ini berbagi bentuk yang seragam:
 |--------|--------|------------------------|
 | `max_abstraction_level` | `4` | Membatasi tingkat abstraksi yang diminta oleh `abstract_predicate`. Lebih tinggi → lebih agresif (kurang presisi). |
 | `path_threshold` | `50` | `merge_similar_paths` melewati pekerjaan saat jumlah jalur berada di bawah nilai ini. |
-| `use_z3_equivalence` | `true` | Menggerbangi `check_equivalence_z3`. Bila `false`, metode mengembalikan jawaban konservatif "tidak dapat dibuktikan ekuivalen" tanpa memanggil lapisan SMT (penghitung statistik tetap bertambah). Dimunculkan melalui `z3_equivalence_enabled()`. |
-| `use_subsumption` | `true` | Menggerbangi `check_subsumption_z3` secara simetris. Dimunculkan melalui `subsumption_enabled()`. |
+| Gerbang ekuivalensi SMT | `true` | Mengaktifkan pemeriksaan ekuivalensi predikat berbasis SMT. Bila `false`, penggabung mengembalikan jawaban konservatif "tidak dapat dibuktikan ekuivalen" tanpa memanggil lapisan SMT (penghitung statistik tetap bertambah). |
+| `use_subsumption` | `true` | Menggerbangi pemeriksaan subsumsi predikat berbasis SMT secara simetris. Dimunculkan melalui `subsumption_enabled()`. |
 | `use_widening` | `true` | Sakelar utama atas `abstract_level3`. Bila `false`, tingkat-3 kembali ke tingkat-2 (tanpa pelebaran/*widening*) — mempertahankan presisi dengan harga konvergensi lebih lambat pada perulangan bersarang dalam. Dimunculkan melalui `widening_enabled()`. |
 | `widening_threshold` | `3` | Saat pelebaran diaktifkan: lebarkan setelah sekian iterasi pada hash predikat yang sama. |
 | `max_cache_size` | `10000` | Membatasi cache abstraksi / ekuivalensi / subsumsi untuk membatasi pertumbuhan memori pada eksekusi panjang. |

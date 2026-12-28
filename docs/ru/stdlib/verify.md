@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "Регрессионные тесты интерпретатора покрывают core.verify.level (все двенадцать вариантов VerificationLevel, канонический разбор, проекцию на ординалы и предикаты возможностей). Модули coherence, kernel_v0 и kernel_soundness не подтверждены в инвентаре соответствия; attempt, certificate, kernel_self_soundness, codegen_soundness и separation_soundness не прошли аудит."
 locale: "ru"
 canonicalId: "stdlib/verify"
-canonicalSha256: "33f148d36c5c6608"
+canonicalSha256: "30b68d7e167027e6"
 slug: "/ru/docs/stdlib/verify"
 ---
 
@@ -92,8 +92,8 @@ fn main() {
 
     let cert = CertificateSummary {
         schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
-        backend: "z3",
-        backend_version: "4.13",
+        backend: "verum-native",
+        backend_version: "1.0",
         obligation_hash: "sha256:goal-1",
         verum_version: "0.1.0",
         created_at: "2025-01-15T12:00:00Z",
@@ -281,8 +281,8 @@ mount core.verify.certificate.{
 fn read_strategy_tag() {
     let cert = CertificateSummary {
         schema_version: CERTIFICATE_SCHEMA_VERSION_MAX,
-        backend: "z3",
-        backend_version: "4.13",
+        backend: "verum-native",
+        backend_version: "1.0",
         obligation_hash: "sha256:goal-2",
         verum_version: "0.1.0",
         created_at: "2025-01-15T12:00:00Z",

@@ -4,7 +4,7 @@ title: CBGR 内部構造
 description: "Verum ドキュメント: CBGR 内部構造。"
 locale: "ja"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/ja/docs/architecture/cbgr-internals"
 ---
 
@@ -330,8 +330,8 @@ CBGR はすべての静的解析パスにわたって統一された設定サー
 |------------------------|---------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`     | `abstract_predicate` によって要求される抽象化レベルに上限を設けます。高いほどより積極的（精度は低い）になります。 |
 | `path_threshold`       | `50`    | パス数がこの値を下回る場合、`merge_similar_paths` は処理をスキップします。 |
-| `use_z3_equivalence`    | `true`  | `check_equivalence_z3` を制御します。`false` の場合、このメソッドは SMT レイヤーを呼び出さずに保守的な「等価性が証明できない」という回答を返します（統計カウンタは引き続きインクリメントされます）。`z3_equivalence_enabled()` 経由で公開されます。 |
-| `use_subsumption`      | `true`  | `check_subsumption_z3` を対称的に制御します。`subsumption_enabled()` 経由で公開されます。 |
+| SMT 等価性ゲート        | `true`  | SMT ベースの述語等価性チェックを有効にします。`false` の場合、マージャは SMT レイヤーを呼び出さずに保守的な「等価性が証明できない」という回答を返します（統計カウンタは引き続きインクリメントされます）。 |
+| `use_subsumption`      | `true`  | SMT ベースの述語包摂チェックを対称的に制御します。`subsumption_enabled()` 経由で公開されます。 |
 | `use_widening`         | `true`  | `abstract_level3` のマスタースイッチ。`false` の場合、レベル 3 はレベル 2（ワイドニングなし）にフォールバックし、深くネストされたループでの収束が遅くなる代わりに精度を維持します。`widening_enabled()` 経由で公開されます。 |
 | `widening_threshold`   | `3`     | ワイドニング有効時：同一の述語ハッシュに対するこの回数の反復後にワイドニングを行います。 |
 | `max_cache_size`       | `10000` | 長時間実行時のメモリ増大を制限するため、抽象化／等価性／包摂キャッシュに上限を設けます。 |

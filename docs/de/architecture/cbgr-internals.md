@@ -4,7 +4,7 @@ title: "CBGR-Interna"
 description: "Verum-Dokumentation: CBGR-Interna."
 locale: "de"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/de/docs/architecture/cbgr-internals"
 ---
 
@@ -461,8 +461,8 @@ Die Konfigurationen teilen eine einheitliche Struktur:
 |------------------------|----------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`      | Begrenzt die von `abstract_predicate` angeforderte Abstraktionsebene. Höher → aggressiver (weniger präzise). |
 | `path_threshold`       | `50`     | `merge_similar_paths` überspringt Arbeit, wenn die Pfadanzahl unter diesem Wert liegt. |
-| `use_z3_equivalence`   | `true`   | Steuert `check_equivalence_z3`. Bei `false` liefert die Methode die konservative Antwort „nicht beweisbar äquivalent“, ohne die SMT-Schicht aufzurufen (Statistikzähler wird weiterhin erhöht). Bereitgestellt über `z3_equivalence_enabled()`. |
-| `use_subsumption`      | `true`   | Steuert `check_subsumption_z3` symmetrisch. Bereitgestellt über `subsumption_enabled()`. |
+| SMT-Äquivalenzschalter | `true`   | Aktiviert die SMT-gestützte Prädikat-Äquivalenzprüfung. Bei `false` liefert der Merger die konservative Antwort „nicht beweisbar äquivalent“, ohne die SMT-Schicht aufzurufen (Statistikzähler wird weiterhin erhöht). |
+| `use_subsumption`      | `true`   | Steuert SMT-gestützte Prädikat-Subsumptionsprüfungen symmetrisch. Bereitgestellt über `subsumption_enabled()`. |
 | `use_widening`         | `true`   | Hauptschalter über `abstract_level3`. Bei `false` fällt Ebene 3 auf Ebene 2 (kein Widening) zurück — bewahrt Präzision auf Kosten langsamerer Konvergenz bei tief verschachtelten Schleifen. Bereitgestellt über `widening_enabled()`. |
 | `widening_threshold`   | `3`      | Wenn Widening aktiviert ist: nach so vielen Iterationen auf demselben Prädikat-Hash ausweiten. |
 | `max_cache_size`       | `10000`  | Begrenzt die Abstraktions-, Äquivalenz- und Subsumptions-Caches, um das Speicherwachstum bei langen Läufen zu beschränken. |

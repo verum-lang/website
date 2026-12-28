@@ -4,7 +4,7 @@ title: Berkontribusi
 description: Cara mengusulkan perubahan, membuka isu, dan mengirimkan pull request.
 locale: "id"
 canonicalId: "community/contributing"
-canonicalSha256: "3b6f45d07563e925"
+canonicalSha256: "171cc659c9e83f17"
 slug: "/id/docs/community/contributing"
 ---
 
@@ -71,15 +71,13 @@ Prasyarat:
 
 - **Rust toolchain**: dipatok oleh `rust-toolchain.toml` (Rust edisi 2024; `rustup` memasang saluran nightly yang dipatok secara otomatis saat Anda menjalankan `cargo`).
 - **LLVM 23.1.8**: dibangun secara lokal di bawah `llvm/install/` melalui `./llvm/build.sh` (`verum_llvm_sys` dan `verum_codegen` ditautkan terhadapnya).
-- Build bawaan mengompilasi Z3 5.5.0 dari `vendor/z3`. Backend cvc5 opsional menggunakan cvc5 1.5.0.
+- **Backend SMT bawaan**: dibangun dari submodul git repositori selama proses build Cargo standar.
 - **Sistem operasi host**: macOS atau Linux secara asli; Windows didukung melalui MSVC atau WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-git submodule update --init --depth 1 -- vendor/z3
-# Opsional: jika mengerjakan backend cvc5, inisialisasi juga submodulnya:
-# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
+git submodule update --init --depth 1
 ./llvm/build.sh                  # membangun LLVM 23.1.8 lokal di bawah llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version

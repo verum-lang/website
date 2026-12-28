@@ -6,7 +6,7 @@ status: partial
 status_detail: "core.proof.pcc yorumlayıcı altında kararlıdır; core.proof.reflection uyumluluk envanterinde doğrulanmamıştır; contracts_old, tactics ve kernel_bridge denetlenmemiştir. Çalışma zamanı kanıt kapsayıcıları yapıtları tutar ve kendi başlarına mantıksal kabul sağlamaz."
 locale: "tr"
 canonicalId: "stdlib/proof"
-canonicalSha256: "7447eccaa79f7f24"
+canonicalSha256: "6ccbc3d1cdca4d63"
 slug: "/tr/docs/stdlib/proof"
 ---
 
@@ -92,7 +92,7 @@ public fn goal_hash(digest: Text) -> GoalHash;
 ```verum
 public type ProofCertificate is {
     public goal_text: Text,              // rendered SMT-LIB goal
-    public solver: Text,                 // e.g. "verum-native", "z3", "portfolio", "manual"
+    public solver: Text,                 // e.g. "verum-native", "smt", "portfolio", "manual"
     public proof_object: Text,           // solver-native proof term (base64)
     public duration_ms: Int{>= 0},
     public timestamp: Text,              // ISO-8601

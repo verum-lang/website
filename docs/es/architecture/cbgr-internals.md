@@ -4,7 +4,7 @@ title: Aspectos internos de CBGR
 description: "Documentación de Verum: Aspectos internos de CBGR."
 locale: "es"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/es/docs/architecture/cbgr-internals"
 ---
 
@@ -335,8 +335,8 @@ Las configuraciones comparten una forma uniforme:
 |------------------------|----------------|-------------------------------------------------------|
 | `max_abstraction_level`| `4`            | Limita el nivel de abstracción solicitado por `abstract_predicate`. Más alto → más agresivo (menos preciso). |
 | `path_threshold`       | `50`           | `merge_similar_paths` omite trabajo cuando el recuento de caminos está por debajo de este valor. |
-| `use_z3_equivalence`   | `true`         | Controla `check_equivalence_z3`. Cuando es `false`, el método devuelve la respuesta conservadora «no demostrablemente equivalente» sin invocar la capa SMT (el contador de estadísticas igualmente se incrementa). Expuesto mediante `z3_equivalence_enabled()`. |
-| `use_subsumption`      | `true`         | Controla `check_subsumption_z3` simétricamente. Expuesto mediante `subsumption_enabled()`. |
+| Puerta de equivalencia SMT | `true`         | Habilita la comprobación de equivalencia de predicados respaldada por SMT. Cuando es `false`, el fusionador devuelve la respuesta conservadora «no demostrablemente equivalente» sin invocar la capa SMT (el contador de estadísticas igualmente se incrementa). |
+| `use_subsumption`      | `true`         | Controla simétricamente las comprobaciones de subsunción de predicados respaldadas por SMT. Expuesto mediante `subsumption_enabled()`. |
 | `use_widening`         | `true`         | Interruptor principal sobre `abstract_level3`. Cuando es `false`, el nivel 3 recae en nivel 2 (sin ensanchamiento) — preserva precisión a costa de una convergencia más lenta en bucles profundamente anidados. Expuesto mediante `widening_enabled()`. |
 | `widening_threshold`   | `3`            | Cuando el ensanchamiento está habilitado: ensancha tras este número de iteraciones sobre el mismo hash de predicado. |
 | `max_cache_size`       | `10000`        | Limita las cachés de abstracción / equivalencia / subsunción para acotar el crecimiento de memoria en ejecuciones largas. |

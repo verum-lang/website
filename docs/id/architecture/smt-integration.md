@@ -4,7 +4,7 @@ title: Integrasi SMT
 description: "Bagaimana verum_smt menerjemahkan kewajiban ke SMT-LIB, merutekan teori ke berbagai adaptor pemecah (solver), menjalankan portofolio, menyinggahkan hasil, dan menegakkan batas kepercayaan pemecah-ke-kernel."
 locale: "id"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0edb3e76b710d86b"
+canonicalSha256: "357fe33febb3c9a9"
 slug: "/id/docs/architecture/smt-integration"
 ---
 
@@ -346,7 +346,7 @@ Digunakan secara internal oleh `SubsumptionChecker`.
 | Bidang           | Bawaan   | Efek |
 |------------------|---------:|------|
 | `cache_size`     | `10 000` | Batas LRU pada singgahan hasil subsumsi. |
-| `smt_timeout_ms` |    `100` | Anggaran per kueri; diperbarui secara dinamis setiap kali `[verify].solver_timeout_ms` atau `RefinementConfig.timeout_ms` berubah. |
+| Batas waktu kueri subsumsi | `100` ms | Anggaran per kueri pada `SubsumptionConfig`; diperbarui secara dinamis setiap kali `[verify].solver_timeout_ms` atau `RefinementConfig.timeout_ms` berubah. |
 
 ### `BisimulationConfig` — bisimulasi koinduktif {#bisimulationconfig-coinductive-bisimulation}
 

@@ -4,7 +4,7 @@ title: Visão geral da arquitetura
 description: "A arquitetura em camadas do compilador Verum — orientada a VBC (VBC-first), SMT com roteamento por capacidades e os dois sentidos de \"nível\" mantidos separados."
 locale: "pt-br"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/pt-br/docs/architecture/overview"
 ---
 
@@ -163,8 +163,7 @@ A tabela destaca os componentes principais. Os crates de suporte incluem:
 - os sete crates internos de binding para LLVM / MLIR sob `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — o projeto não utiliza `inkwell` nem `melior`;
-- dois crates internos de binding para resolvedores SMT (`cvc5-sys`, `z3-src`)
-  por trás de `verum_smt`;
+- dois crates internos de binding para resolvedores SMT por trás de `verum_smt`;
 - os cinco crates executores sob `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

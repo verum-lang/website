@@ -4,7 +4,7 @@ title: "SMT 통합"
 description: "verum_smt가 검증 의무를 SMT-LIB로 변환하고, 솔버 어댑터 간에 이론을 라우팅하며, 포트폴리오를 실행하고, 결과를 캐싱하며, 솔버-커널 신뢰 경계를 강제하는 방식을 설명합니다."
 locale: "ko"
 canonicalId: "architecture/smt-integration"
-canonicalSha256: "0edb3e76b710d86b"
+canonicalSha256: "357fe33febb3c9a9"
 slug: "/ko/docs/architecture/smt-integration"
 ---
 
@@ -326,7 +326,7 @@ unsat 코어를 요청하고, 이를 구조화된 진단 증명 로그로 파싱
 | 필드 | 기본값 | 효과 |
 |------------------|---------:|--------|
 | `cache_size` | `10 000` | 포섭 결과 캐시의 LRU 상한. |
-| `smt_timeout_ms` | `100` | 쿼리당 예산. `[verify].solver_timeout_ms` 또는 `RefinementConfig.timeout_ms`가 변경될 때마다 동적으로 갱신됩니다. |
+| 포섭 질의 타임아웃 | `100` ms | `SubsumptionConfig`의 쿼리당 예산. `[verify].solver_timeout_ms` 또는 `RefinementConfig.timeout_ms`가 변경될 때마다 동적으로 갱신됩니다. |
 
 ### `BisimulationConfig` — 여귀납적 쌍모방 {#bisimulationconfig-coinductive-bisimulation}
 

@@ -4,7 +4,7 @@ title: "Vue d’ensemble de l’architecture"
 description: "L’architecture en couches du compilateur Verum — VBC en premier, routage SMT par capacités et distinction des deux sens du terme « niveau »."
 locale: "fr"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/fr/docs/architecture/overview"
 ---
 
@@ -143,8 +143,7 @@ Le tableau met en avant les composants principaux. Les crates de support compren
 - les sept crates internes de liaisons LLVM / MLIR sous `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`) — le projet n’utilise ni `inkwell` ni `melior` ;
-- deux crates internes de liaisons vers des solveurs SMT (`cvc5-sys`,
-  `z3-src`) derrière `verum_smt` ;
+- deux crates internes de liaisons vers des solveurs SMT derrière `verum_smt` ;
 - les cinq crates d’exécution sous `vcs/` : `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

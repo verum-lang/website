@@ -4,7 +4,7 @@ title: Visión general de la arquitectura
 description: "La arquitectura por capas del compilador de Verum: VBC como representación principal, SMT enrutado por capacidades y la distinción entre los dos sentidos de «nivel»."
 locale: "es"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/es/docs/architecture/overview"
 ---
 
@@ -143,8 +143,7 @@ La tabla destaca los componentes principales. Los crates auxiliares incluyen:
 - los siete crates internos de enlaces LLVM / MLIR bajo `crates/llvm/`
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`,
   `verum_tblgen`): el proyecto no usa `inkwell` ni `melior`;
-- dos crates internos de enlaces a solucionadores SMT (`cvc5-sys`, `z3-src`)
-  detrás de `verum_smt`;
+- dos crates internos de enlaces a solucionadores SMT detrás de `verum_smt`;
 - los cinco crates ejecutores bajo `vcs/`: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

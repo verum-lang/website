@@ -50,7 +50,7 @@ satisfying `hi >= 0`:
 
 ```bash
 $ verum verify src/clamp.vr
-  ✓ clamp_nonneg — 1 obligation proved (Z3, 4 ms)
+  ✓ clamp_nonneg — 1 obligation proved (formal, 4 ms)
 ```
 
 If you break the `else if` branch (`if x < 0 { 0 } else { x }`), the

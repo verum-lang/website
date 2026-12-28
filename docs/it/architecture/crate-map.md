@@ -4,7 +4,7 @@ title: Mappa dei crate
 description: "Documentazione di Verum: Mappa dei crate."
 locale: "it"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "c923fea3cec4c274"
+canonicalSha256: "757b2f827a3b0a86"
 slug: "/it/docs/architecture/crate-map"
 ---
 
@@ -127,12 +127,11 @@ l'API LLVM 23.1.8 su cui si basa.
 | `verum_mlir_macro`    | Macro procedurali per `verum_mlir`. |
 | `verum_tblgen`        | Binding Rust sicuri per TableGen. |
 
-Due ulteriori membri del workspace (`crates/cvc5-sys` e `crates/z3-src`, che
-portano il totale del workspace a 43 membri insieme ai 41 crate elencati
-nelle tabelle sopra) forniscono binding interni per i risolutori SMT consumati
-esclusivamente da `verum_smt`. Il livello pubblico di verifica rimane agnostico
-rispetto al solver e non vincola la semantica del linguaggio ad alcun fornitore
-esterno di solver.
+Due ulteriori membri interni del workspace (che portano il totale del workspace
+a 43 membri insieme ai 41 crate elencati nelle tabelle sopra) forniscono
+binding interni per i risolutori SMT consumati esclusivamente da `verum_smt`.
+Il livello pubblico di verifica rimane agnostico rispetto al solver e non
+vincola la semantica del linguaggio ad alcun fornitore esterno di solver.
 
 ## Ordine di compilazione {#build-order}
 

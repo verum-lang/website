@@ -4,7 +4,7 @@ title: Mécanismes internes de CBGR
 description: "Documentation Verum : mécanismes internes de CBGR."
 locale: "fr"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "f143a7102b3349dc"
+canonicalSha256: "57fbb3b370d8b80d"
 slug: "/fr/docs/architecture/cbgr-internals"
 ---
 
@@ -467,8 +467,8 @@ Les configurations partagent une forme uniforme :
 |------------------------|---------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`     | Plafonne le niveau d’abstraction demandé par `abstract_predicate`. Plus élevé → plus agressif (moins précis). |
 | `path_threshold`       | `50`    | `merge_similar_paths` ignore le traitement lorsque le nombre de chemins est inférieur à cette valeur. |
-| `use_z3_equivalence`    | `true`  | Contrôle `check_equivalence_z3`. À `false`, la méthode renvoie la réponse conservatrice « non prouvablement équivalent » sans invoquer la couche SMT (le compteur de statistiques est tout de même incrémenté). Exposé via `z3_equivalence_enabled()`. |
-| `use_subsumption`      | `true`  | Contrôle `check_subsumption_z3` symétriquement. Exposé via `subsumption_enabled()`. |
+| Porte d’équivalence SMT | `true`  | Active la vérification d’équivalence de prédicats adossée à SMT. À `false`, le fusionneur renvoie la réponse conservatrice « non prouvablement équivalent » sans invoquer la couche SMT (le compteur de statistiques est tout de même incrémenté). |
+| `use_subsumption`      | `true`  | Contrôle symétriquement les vérifications de subsomption de prédicats adossées à SMT. Exposé via `subsumption_enabled()`. |
 | `use_widening`         | `true`  | Interrupteur principal sur `abstract_level3`. À `false`, le niveau 3 se replie sur le niveau 2 (pas d’élargissement) — préserve la précision au prix d’une convergence plus lente sur les boucles profondément imbriquées. Exposé via `widening_enabled()`. |
 | `widening_threshold`   | `3`     | Lorsque l’élargissement est activé : élargit après ce nombre d’itérations sur le même hachage de prédicat. |
 | `max_cache_size`       | `10000` | Plafonne les caches d’abstraction / d’équivalence / de subsomption afin de borner la croissance mémoire sur les longues exécutions. |

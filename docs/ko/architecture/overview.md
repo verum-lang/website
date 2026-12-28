@@ -4,7 +4,7 @@ title: "아키텍처 개요"
 description: "Verum 컴파일러의 계층형 아키텍처 — VBC(Verum 바이트코드) 우선 설계, 기능 기반 라우팅 SMT, 그리고 '티어'라는 용어의 두 가지 의미 구분."
 locale: "ko"
 canonicalId: "architecture/overview"
-canonicalSha256: "ab425ce41984bd90"
+canonicalSha256: "6fd167b0434cc593"
 slug: "/ko/docs/architecture/overview"
 ---
 
@@ -157,8 +157,7 @@ flowchart TD
 - `crates/llvm/` 아래의 트리 내장(in-tree) LLVM / MLIR 바인딩 크레이트 7개
   (`verum_llvm{,_sys,_derive}`, `verum_mlir{,_sys,_macro}`, `verum_tblgen`) —
   프로젝트는 `inkwell`이나 `melior`를 사용하지 않습니다.
-- `verum_smt` 뒤에 위치한 두 개의 내부 SMT 솔버 바인딩 크레이트(`cvc5-sys`,
-  `z3-src`);
+- `verum_smt` 뒤에 위치한 두 개의 내부 SMT 솔버 바인딩 크레이트;
 - `vcs/` 아래의 실행기 크레이트 5개: `vtest`, `vbench`, `verum_vfuzz`
   (`vfuzz`), `isabelle_graph_import`, `meta_engines`.
 

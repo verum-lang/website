@@ -122,12 +122,11 @@ exactly the LLVM 23.1.8 API it relies on.
 | `verum_mlir_macro`    | Procedural macros for `verum_mlir`. |
 | `verum_tblgen`        | Safe Rust bindings to TableGen. |
 
-Two additional workspace members (`crates/cvc5-sys` and
-`crates/z3-src`, bringing the workspace total to 43 members alongside
-the 41 crates listed in the tables above) provide internal SMT solver
-bindings consumed exclusively by `verum_smt`. The public verification
-layer remains solver-agnostic and does not bind language semantics to
-any external solver vendor.
+Two additional internal workspace members (bringing the workspace total to
+43 members alongside the 41 crates listed in the tables above) provide
+internal SMT solver bindings consumed exclusively by `verum_smt`. The public
+verification layer remains solver-agnostic and does not bind language
+semantics to any external solver vendor.
 
 ## Build order
 

@@ -4,7 +4,7 @@ title: Участие в разработке
 description: Как предлагать изменения, открывать issues и отправлять pull requests.
 locale: "ru"
 canonicalId: "community/contributing"
-canonicalSha256: "3b6f45d07563e925"
+canonicalSha256: "171cc659c9e83f17"
 slug: "/ru/docs/community/contributing"
 ---
 
@@ -68,15 +68,13 @@ RFC проходит **двухнедельный период обсужден�
 
 - **Инструментарий Rust**: закреплён в `rust-toolchain.toml` (редакция Rust 2024; `rustup` автоматически установит нужный nightly-канал при запуске `cargo`).
 - **LLVM 23.1.8**: собирается локально в `llvm/install/` скриптом `./llvm/build.sh` (с ним линкуются `verum_llvm_sys` и `verum_codegen`).
-- По умолчанию Z3 5.5.0 собирается из исходников в `vendor/z3`. Для дополнительного бэкенда cvc5 нужна версия 1.5.0.
+- **Встроенные SMT-бэкенды**: собираются из git-субмодулей репозитория в ходе стандартной сборки Cargo.
 - **ОС разработчика**: macOS или Linux нативно; Windows поддерживается через MSVC или WSL2.
 
 ```bash
 git clone https://github.com/verum-lang/verum.git
 cd verum
-git submodule update --init --depth 1 -- vendor/z3
-# Опционально: при работе над бэкендом cvc5 также инициализируйте его субмодуль:
-# git submodule update --init --depth 1 -- crates/cvc5-sys/cvc
+git submodule update --init --depth 1
 ./llvm/build.sh                  # собирает локальный LLVM 23.1.8 в llvm/install/
 cargo build --release -p verum_cli
 ./target/release/verum --version

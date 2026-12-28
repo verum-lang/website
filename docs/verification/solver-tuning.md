@@ -36,7 +36,7 @@ rather than vendor-specific backend tables.
 
 ## Quick start {#quick-start}
 
-Keep proof goals in decidable linear integer arithmetic (`QF_LIA`) so Z3 discharges them in milliseconds under the default solver budget:
+Keep proof goals in decidable linear integer arithmetic (`QF_LIA`) so the SMT solver discharges them in milliseconds under the default solver budget:
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -360,7 +360,7 @@ This is a Rust solver integration API, not a Verum source annotation.
 | Field | Default | Effect |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | LRU bound on result cache. |
-| `smt_timeout_ms` | `100` | Per-query verification budget. **Updated dynamically** whenever `RefinementConfig.timeout_ms` or `[verify].solver_timeout_ms` changes so the new budget takes effect immediately. |
+| Per-query timeout | `100` ms | Per-query verification budget on `SubsumptionConfig`. **Updated dynamically** whenever `RefinementConfig.timeout_ms` or `[verify].solver_timeout_ms` changes so the new budget takes effect immediately. |
 
 This is an internal struct; you don't normally configure it
 directly — `[verify].solver_timeout_ms` and `RefinementConfig.timeout_ms` propagate here.

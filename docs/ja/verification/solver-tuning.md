@@ -4,7 +4,7 @@ title: ソルバチューニング
 description: Verum の形式検証エンジンをチューニングするための完全リファレンス — ソルバ非依存の予算、戦略、プロファイル、モジュールごとのオーバーライド、サブシステムパラメータ、およびワークフローレシピ。
 locale: "ja"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "e7695ceb4f2fa006"
+canonicalSha256: "38ffdd2eb3b541f7"
 slug: "/ja/docs/verification/solver-tuning"
 ---
 
@@ -31,7 +31,7 @@ slug: "/ja/docs/verification/solver-tuning"
 
 ## クイックスタート {#quick-start}
 
-デフォルトのソルバ予算内で Z3 が数ミリ秒で証明を完了できるよう、証明ゴールを決定可能な線形整数算術（`QF_LIA`）に保ちます。
+デフォルトのソルバ予算内で SMT ソルバが数ミリ秒で証明を完了できるよう、証明ゴールを決定可能な線形整数算術（`QF_LIA`）に保ちます。
 
 ```verum
 /// Linear integer arithmetic (QF_LIA) discharges in milliseconds under default budgets.
@@ -274,7 +274,7 @@ Rust 統合 API `verum_smt::fixedpoint::FixedPointEngine` は、コンパイラ�
 | フィールド | デフォルト | 効果 |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | 結果キャッシュの LRU 上限。 |
-| `smt_timeout_ms` | `100` | クエリごとの検証予算。`RefinementConfig.timeout_ms` または `[verify].solver_timeout_ms` が変更されるたびに**動的に更新**され、新しい予算が即座に反映されます。 |
+| クエリ単位タイムアウト | `100` ms | `SubsumptionConfig` におけるクエリごとの検証予算。`RefinementConfig.timeout_ms` または `[verify].solver_timeout_ms` が変更されるたびに**動的に更新**され、新しい予算が即座に反映されます。 |
 
 これは内部構造体であり、通常は直接設定しません — `[verify].solver_timeout_ms` および `RefinementConfig.timeout_ms` がここに伝播します。
 

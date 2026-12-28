@@ -5,7 +5,7 @@ slug: "/pl/docs/category/verification"
 description: "Dokumentacja Verum: Weryfikacja."
 locale: "pl"
 canonicalId: "verification/index"
-canonicalSha256: "2e168a92b84fdc60"
+canonicalSha256: "ce334e871e4131d7"
 ---
 
 # Weryfikacja w Verum {#verification-in-verum}
@@ -34,7 +34,7 @@ tego od [Kontraktów](./contracts.md).
 
 ## Szybki start {#quick-start}
 
-Uruchom pojedynczy moduł Verum łączący typ uściślający, kontrakt funkcji, twierdzenie rozstrzygane przez Z3 oraz wykonywalną funkcję `main`:
+Uruchom pojedynczy moduł Verum łączący typ uściślający, kontrakt funkcji, twierdzenie rozstrzygane przez SMT oraz wykonywalną funkcję `main`:
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.

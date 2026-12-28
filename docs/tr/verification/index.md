@@ -5,7 +5,7 @@ slug: "/tr/docs/category/verification"
 description: "Verum dokümantasyonu: Doğrulama."
 locale: "tr"
 canonicalId: "verification/index"
-canonicalSha256: "2e168a92b84fdc60"
+canonicalSha256: "ce334e871e4131d7"
 ---
 
 # Verum'da Doğrulama {#verification-in-verum}
@@ -34,7 +34,7 @@ yerine [Sözleşmeler](./contracts.md) sayfasından başlayın.
 
 ## Hızlı başlangıç {#quick-start}
 
-Bir iyileştirme türünü, bir işlev sözleşmesini, Z3 ile çözümlenmiş bir teoremi ve yürütülebilir bir `main` işlevini tek bir modülde birleştiren Verum modülünü çalıştırın:
+Bir iyileştirme türünü, bir işlev sözleşmesini, SMT ile çözümlenmiş bir teoremi ve yürütülebilir bir `main` işlevini tek bir modülde birleştiren Verum modülünü çalıştırın:
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.

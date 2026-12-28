@@ -5,7 +5,7 @@ slug: "/uk/docs/category/verification"
 description: "Документація Verum: Верифікація."
 locale: "uk"
 canonicalId: "verification/index"
-canonicalSha256: "2e168a92b84fdc60"
+canonicalSha256: "ce334e871e4131d7"
 ---
 
 # Верифікація у Verum {#verification-in-verum}
@@ -34,7 +34,7 @@ Verum поєднує виконувані програми, контракти �
 
 ## Швидкий старт {#quick-start}
 
-Запустіть один модуль Verum, що поєднує тип-уточнення, контракт функції, теорему, доведену за допомогою Z3, та виконувану функцію `main`:
+Запустіть один модуль Verum, що поєднує тип-уточнення, контракт функції, теорему, доведену за допомогою SMT, та виконувану функцію `main`:
 
 ```verum
 /// Executable code, refinement type, contract, and linear arithmetic theorem in one module.
