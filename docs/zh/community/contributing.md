@@ -4,7 +4,7 @@ title: 参与贡献
 description: 如何提出变更、提交 Issue 与发起 Pull Request。
 locale: "zh"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/zh/docs/community/contributing"
 ---
 
@@ -174,7 +174,7 @@ the default refutation path.
 
 ## 许可协议 {#licensing}
 
-Verum 为开源项目（MIT / Apache-2.0 许可条款见仓库根目录 `LICENSE` 文件与工作区 `Cargo.toml`）。提交 PR 即表示你遵守 Developer Certificate of Origin，并同意按项目许可协议发布你的贡献。
+Verum 采用 **MIT OR Apache-2.0** 双重许可（详见 `LICENSE-MIT`、`LICENSE-APACHE` 与工作区 `Cargo.toml`）。提交 PR 即表示你遵守 Developer Certificate of Origin，并同意在不附加任何额外条款或条件的前提下同时以 MIT 与 Apache-2.0 双重许可发布你的贡献。
 
 ## 沟通渠道 {#communication}
 

@@ -4,7 +4,7 @@ title: Berkontribusi
 description: Cara mengusulkan perubahan, membuka isu, dan mengirimkan pull request.
 locale: "id"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/id/docs/community/contributing"
 ---
 
@@ -219,10 +219,11 @@ Sebelum meminta peninjauan:
 
 ## Lisensi {#licensing}
 
-Verum bersifat sumber terbuka (lihat berkas `LICENSE` repositori dan
-`Cargo.toml` *workspace* untuk ketentuan lisensi MIT / Apache-2.0). Dengan
-mengirimkan PR, Anda menyatakan kepatuhan terhadap Developer Certificate of
-Origin dan setuju untuk melisensikan kontribusi Anda di bawah lisensi proyek.
+Verum berlisensi ganda **MIT OR Apache-2.0** (lihat `LICENSE-MIT`,
+`LICENSE-APACHE`, dan `Cargo.toml` *workspace*). Dengan mengirimkan PR,
+Anda menyatakan kepatuhan terhadap Developer Certificate of Origin dan
+setuju untuk melisensikan kontribusi Anda secara ganda di bawah MIT dan
+Apache-2.0, tanpa syarat atau ketentuan tambahan.
 
 ## Komunikasi {#communication}
 

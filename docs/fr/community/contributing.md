@@ -4,7 +4,7 @@ title: Contribuer
 description: Comment proposer des changements, ouvrir des issues et soumettre des pull requests.
 locale: "fr"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/fr/docs/community/contributing"
 ---
 
@@ -219,11 +219,11 @@ Avant de demander une revue :
 
 ## Licence {#licensing}
 
-Verum est open source (consultez le fichier `LICENSE` du dépôt et le
-manifeste `Cargo.toml` de l'espace de travail pour les conditions
-MIT / Apache-2.0). En soumettant une PR, vous certifiez respecter le
-Developer Certificate of Origin et acceptez de publier votre
-contribution sous la licence du projet.
+Verum est distribué sous double licence **MIT OR Apache-2.0** (consultez
+`LICENSE-MIT`, `LICENSE-APACHE` et le manifeste `Cargo.toml` de l'espace
+de travail). En soumettant une PR, vous certifiez respecter le Developer
+Certificate of Origin et acceptez de placer votre contribution sous les
+deux licences MIT et Apache-2.0, sans conditions supplémentaires.
 
 ## Communication {#communication}
 

@@ -4,7 +4,7 @@ title: Współtworzenie
 description: Jak proponować zmiany, zgłaszać problemy i przesyłać pull requesty.
 locale: "pl"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/pl/docs/community/contributing"
 ---
 
@@ -217,10 +217,11 @@ Przed poproszeniem o przegląd:
 
 ## Licencjonowanie {#licensing}
 
-Verum jest oprogramowaniem open source (warunki licencji MIT / Apache-2.0 znajdują się w pliku `LICENSE` repozytorium oraz w głównym pliku
-`Cargo.toml` przestrzeni roboczej). Przesyłając
-PR, potwierdzasz zgodność z Developer Certificate of Origin (DCO) oraz
-wyrażasz zgodę na udostępnienie swojego wkładu na warunkach licencji projektu.
+Verum jest objęty podwójną licencją **MIT OR Apache-2.0** (zobacz
+`LICENSE-MIT`, `LICENSE-APACHE` oraz plik `Cargo.toml` przestrzeni
+roboczej). Przesyłając PR, potwierdzasz zgodność z Developer Certificate
+of Origin (DCO) oraz wyrażasz zgodę na podwójne licencjonowanie swojego
+wkładu na warunkach MIT i Apache-2.0, bez dodatkowych warunków.
 
 ## Komunikacja {#communication}
 

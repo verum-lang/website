@@ -4,7 +4,7 @@ title: Участие в разработке
 description: Как предлагать изменения, открывать issues и отправлять pull requests.
 locale: "ru"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/ru/docs/community/contributing"
 ---
 
@@ -219,11 +219,11 @@ the default refutation path.
 
 ## Лицензирование {#licensing}
 
-Verum — проект с открытым исходным кодом (условия MIT / Apache-2.0
-указаны в файле `LICENSE` репозитория и манифесте рабочего пространства
-`Cargo.toml`). Отправляя PR, вы подтверждаете соблюдение Developer
-Certificate of Origin и согласие распространять свой вклад под
-лицензией проекта.
+Verum распространяется по двойной лицензии **MIT OR Apache-2.0**
+(см. файлы `LICENSE-MIT`, `LICENSE-APACHE` и манифест рабочего
+пространства `Cargo.toml`). Отправляя PR, вы подтверждаете соблюдение
+Developer Certificate of Origin и согласие лицензировать свой вклад
+одновременно под MIT и Apache-2.0 без каких-либо дополнительных условий.
 
 ## Каналы связи {#communication}
 

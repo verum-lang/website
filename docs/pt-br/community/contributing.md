@@ -4,7 +4,7 @@ title: Como Contribuir
 description: Como propor mudanças, abrir issues e enviar pull requests.
 locale: "pt-br"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/pt-br/docs/community/contributing"
 ---
 
@@ -223,11 +223,11 @@ Antes de solicitar revisão:
 
 ## Licenciamento {#licensing}
 
-O Verum é código aberto (consulte o arquivo `LICENSE` do repositório e o
-`Cargo.toml` do workspace para ver os termos das licenças MIT / Apache-2.0).
-Ao enviar um PR, você certifica conformidade com o Developer Certificate
-of Origin (DCO) e concorda em licenciar sua contribuição sob a licença do
-projeto.
+O Verum possui licença dupla **MIT OR Apache-2.0** (consulte
+`LICENSE-MIT`, `LICENSE-APACHE` e o `Cargo.toml` do workspace). Ao enviar
+um PR, você certifica conformidade com o Developer Certificate of Origin
+(DCO) e concorda em licenciar sua contribuição sob ambas as licenças MIT e
+Apache-2.0, sem termos ou condições adicionais.
 
 ## Comunicação {#communication}
 

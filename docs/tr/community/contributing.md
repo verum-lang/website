@@ -4,7 +4,7 @@ title: Katkıda Bulunma
 description: Değişiklik önerme, hata kaydı açma ve çekme isteği gönderme rehberi.
 locale: "tr"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/tr/docs/community/contributing"
 ---
 
@@ -222,10 +222,11 @@ bağlamını kaybettirir.
 
 ## Lisanslama {#licensing}
 
-Verum açık kaynaklıdır (MIT / Apache-2.0 lisans koşulları için depodaki
-`LICENSE` dosyasına ve çalışma alanı `Cargo.toml` dosyasına bakın). Bir
-PR göndererek Developer Certificate of Origin ile uyumluluğu onaylar ve
-katkınızı projenin lisansı altında lisanslamayı kabul edersiniz.
+Verum, **MIT OR Apache-2.0** çift lisansıyla sunulur (`LICENSE-MIT`,
+`LICENSE-APACHE` ve çalışma alanı `Cargo.toml` dosyasına bakın). Bir PR
+göndererek Developer Certificate of Origin ile uyumluluğu onaylar ve
+katkınızı ek koşul olmaksızın hem MIT hem de Apache-2.0 altında çift
+lisanslamayı kabul edersiniz.
 
 ## İletişim {#communication}
 

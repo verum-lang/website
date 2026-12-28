@@ -4,7 +4,7 @@ title: Mitwirken
 description: Wie Sie Änderungen vorschlagen, Issues eröffnen und Pull Requests einreichen.
 locale: "de"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/de/docs/community/contributing"
 ---
 
@@ -221,11 +221,12 @@ Vor der Bitte um Review:
 
 ## Lizenzierung {#licensing}
 
-Verum ist Open Source (siehe die Datei `LICENSE` im Repository und das
-Workspace-Manifest `Cargo.toml` für die MIT- / Apache-2.0-Lizenzbedingungen).
+Verum steht unter der Doppellizenz **MIT OR Apache-2.0** (siehe
+`LICENSE-MIT`, `LICENSE-APACHE` und das Workspace-Manifest `Cargo.toml`).
 Mit dem Einreichen eines Pull Requests bestätigen Sie die Einhaltung des
-Developer Certificate of Origin und stimmen der Lizenzierung Ihres
-Beitrags unter der Projektlizenz zu.
+Developer Certificate of Origin und stimmen zu, Ihren Beitrag ohne
+zusätzliche Bedingungen unter beiden Lizenzen (MIT und Apache-2.0) zu
+lizenzieren.
 
 ## Kommunikation {#communication}
 

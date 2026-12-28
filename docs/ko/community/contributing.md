@@ -4,7 +4,7 @@ title: 기여 안내
 description: 변경 사항 제안, 이슈 등록 및 풀 리퀘스트 제출 방법을 안내합니다.
 locale: "ko"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/ko/docs/community/contributing"
 ---
 
@@ -196,10 +196,11 @@ the default refutation path.
 
 ## 라이선스 {#licensing}
 
-Verum은 오픈 소스입니다(MIT / Apache-2.0 라이선스 조건은 저장소의
-`LICENSE` 파일 및 워크스페이스 `Cargo.toml`을 참고하십시오). PR을
-제출함으로써 귀하는 Developer Certificate of Origin 준수를 인증하고,
-귀하의 기여를 프로젝트의 라이선스 아래 배포하는 데 동의하게 됩니다.
+Verum은 **MIT OR Apache-2.0** 이중 라이선스로 배포됩니다(`LICENSE-MIT`,
+`LICENSE-APACHE` 및 워크스페이스 `Cargo.toml` 참고). PR을 제출함으로써
+귀하는 Developer Certificate of Origin 준수를 인증하고, 추가 조건 없이
+MIT와 Apache-2.0 두 라이선스 모두 아래에서 기여를 배포하는 데 동의하게
+됩니다.
 
 ## 커뮤니케이션 {#communication}
 

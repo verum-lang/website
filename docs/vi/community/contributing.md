@@ -4,7 +4,7 @@ title: "Đóng góp"
 description: "Cách đề xuất thay đổi, mở issue và gửi pull request."
 locale: "vi"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/vi/docs/community/contributing"
 ---
 
@@ -218,10 +218,11 @@ Trước khi yêu cầu đánh giá:
 
 ## Giấy phép {#licensing}
 
-Verum là phần mềm mã nguồn mở (xem tệp `LICENSE` trong kho lưu trữ và
-`Cargo.toml` của workspace để biết các điều khoản cấp phép MIT / Apache-2.0).
-Khi gửi một PR, bạn xác nhận tuân thủ Developer Certificate of Origin và
-đồng ý cấp phép đóng góp của mình theo giấy phép của dự án.
+Verum được cấp phép kép theo **MIT OR Apache-2.0** (xem `LICENSE-MIT`,
+`LICENSE-APACHE` và `Cargo.toml` của workspace). Khi gửi một PR, bạn xác
+nhận tuân thủ Developer Certificate of Origin và đồng ý cấp phép kép đóng
+góp của mình theo cả MIT và Apache-2.0 mà không kèm thêm điều khoản hay
+điều kiện nào khác.
 
 ## Kênh trao đổi {#communication}
 

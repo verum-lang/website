@@ -4,7 +4,7 @@ title: コントリビューション
 description: 変更の提案方法、Issue の起票手順、Pull Request の提出方法。
 locale: "ja"
 canonicalId: "community/contributing"
-canonicalSha256: "171cc659c9e83f17"
+canonicalSha256: "5a4dc92b07859353"
 slug: "/ja/docs/community/contributing"
 ---
 
@@ -174,7 +174,7 @@ the default refutation path.
 
 ## ライセンス {#licensing}
 
-Verum はオープンソースです（MIT / Apache-2.0 の条件についてはリポジトリの `LICENSE` ファイルおよびワークスペースの `Cargo.toml` を参照してください）。PR を提出することで Developer Certificate of Origin の遵守を表明し、プロジェクトのライセンスの下で貢献を許諾することに同意したものとみなされます。
+Verum は **MIT OR Apache-2.0** のデュアルライセンスで提供されています（`LICENSE-MIT`、`LICENSE-APACHE`、およびワークスペースの `Cargo.toml` を参照してください）。PR を提出することで Developer Certificate of Origin の遵守を表明し、追加の条件なしに MIT および Apache-2.0 の両ライセンスの下で貢献を許諾することに同意したものとみなされます。
 
 ## コミュニケーション {#communication}
 

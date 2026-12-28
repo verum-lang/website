@@ -213,10 +213,11 @@ Before asking for review:
 
 ## Licensing
 
-Verum is open source (see the repository `LICENSE` file and workspace
-`Cargo.toml` for the MIT / Apache-2.0 licensing terms). By submitting a
-PR you certify compliance with the Developer Certificate of Origin and
-agree to license your contribution under the project's license.
+Verum is dual-licensed under **MIT OR Apache-2.0** (see `LICENSE-MIT`,
+`LICENSE-APACHE`, and the workspace `Cargo.toml`). By submitting a PR
+you certify compliance with the Developer Certificate of Origin and
+agree to dual-license your contribution under both MIT and Apache-2.0,
+without any additional terms or conditions.
 
 ## Communication
 
