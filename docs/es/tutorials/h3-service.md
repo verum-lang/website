@@ -4,7 +4,7 @@ title: Construir un servicio HTTP/3 verificado
 description: "Recorrido completo — configuración de certificados TLS 1.3, enlace del servidor QUIC, manejo de peticiones, streaming y observabilidad — sobre la pila Weft y HTTP/3 en Verum puro."
 locale: "es"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "7496e9b160b85dac"
+canonicalSha256: "f3ef006b417b5e59"
 slug: "/es/docs/tutorials/h3-service"
 ---
 
@@ -180,10 +180,10 @@ encadenable:
 mount core.net.h3.request.{H3Method, H3Request, H3Response};
 mount core.net.h3.server.H3Handler;
 mount core.net.weft.metrics.WeftMetricsRegistry;
-mount .self.domain.parse_topic;
+mount self.domain.parse_topic;
 
 public type TickrHandler is {
-    metrics: Shared<WeftMetricsRegistry>,
+    public metrics: Shared<WeftMetricsRegistry>,
 };
 
 implement H3Handler for TickrHandler {
@@ -246,11 +246,11 @@ contrapresión de control de flujo:
 ```verum
 mount core.net.h3.error.H3Error;
 mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
-mount .self.domain.TopicName;
+mount self.domain.TopicName;
 
 public type TopicEventWriter is {
-    topic:  TopicName,
-    events: List<Text>,
+    public topic:  TopicName,
+    public events: List<Text>,
 };
 
 implement H3StreamWriter for TopicEventWriter {

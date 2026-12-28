@@ -4,7 +4,7 @@ title: Pattern Matching
 description: "Bauen Sie einen kleinen Interpreter für eine Ausdruckssprache, um jede Musterform in Aktion zu sehen."
 locale: "de"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "7348813ce515106e"
+canonicalSha256: "873421f459b8e68b"
 slug: "/de/docs/tutorials/pattern-matching"
 ---
 
@@ -145,7 +145,7 @@ implement TokenCursor {
         Self { tokens, pos: 0 }
     }
 
-    fn peek(&self) -> Maybe<&Token> {
+    fn peek(&self) -> Maybe<Token> {
         self.tokens.get(self.pos)
     }
 
@@ -172,7 +172,7 @@ fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
 fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
     let mut items = List.new();
     while let Maybe.Some(t) = tokens.peek() {
-        if *t == Token.RParen { tokens.next(); break; }
+        if t == Token.RParen { tokens.next(); break; }
         items.push(Heap.new(parse(tokens)?));
     }
     Maybe.Some(Expr.List(items))
@@ -228,10 +228,7 @@ implement Env {
     }
 
     fn lookup(&self, name: &Text) -> Maybe<Value> {
-        match self.bindings.get(name) {
-            Maybe.Some(v) => Maybe.Some(v.clone()),
-            Maybe.None    => Maybe.None,
-        }
+        self.bindings.get(name.clone())
     }
 
     fn define(&mut self, name: Text, value: Value) {
@@ -375,20 +372,28 @@ Verums `is`-Operator prüft ein Muster kompakt ohne vollständiges `match`:
 
 ```verum
 fn is_special_form(e: &Expr) -> Bool {
-    e is Expr.List(items) && items.len() > 0 && {
-        if let Expr.Symbol(name) = &*items[0] {
-            name is "if" | "let" | "lambda" | "+"
-        } else { false }
+    if let Expr.List(items) = e {
+        if items.len() > 0 {
+            if let Expr.Symbol(name) = &*items[0] {
+                return name is "if" | "let" | "lambda" | "+";
+            }
+        }
     }
+    false
 }
 ```
+
+Verwenden Sie `is` für boolesche Musterprüfungen (Bindungen, die innerhalb
+eines `is`-Musters eingeführt werden, propagieren außerhalb von `if`/`while`-Bedingungen
+nicht über `&&` hinweg — verwenden Sie `if let` oder `match`, wenn Sie die
+destrukturierte Nutzlast benötigen).
 
 Und Typtest-Muster grenzen einen Wert anhand seines Kompilierzeit-Typs ein:
 
 ```verum
-fn describe_typed<T>(v: &T) -> Text {
+fn describe_typed<T>(v: T) -> Text {
     match v {
-        v is Int         => f"int {v}",       // v narrowed to &Int
+        v is Int         => f"int {v}",       // v narrowed to Int
         v is Text        => f"str {v:?}",
         v is List<Value> => f"list of {v.len()}",
         _                => "unknown",

@@ -4,7 +4,7 @@ title: Типы-уточнения
 description: Постройте верифицированный ограниченный кольцевой буфер и посмотрите, как SMT-решатель доказывает каждый инвариант.
 locale: "ru"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/ru/docs/tutorials/refinement-types"
 ---
 
@@ -271,12 +271,27 @@ implement RingBuffer {
 По умолчанию `verum check` выполняет проверку типов и откатывается к
 проверкам во время выполнения для обязательств, которые не удаётся доказать
 статически. Чтобы направить все обязательства в SMT-решатель, аннотируйте
-реализацию с помощью `@verify(formal)` и запустите `verum verify`:
+каждый метод (или сам тип `RingBuffer` — `@verify(formal)` прикрепляется к
+функциям, методам и типам, а не к блокам `implement`) и запустите
+`verum verify`:
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... все перечисленные выше методы
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... тело из шага 4
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... тело из шага 5
+    }
+
+    // Аннотируйте `pop` и `sum` с помощью `@verify(formal)` тем же способом.
 }
 ```
 
@@ -285,12 +300,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify` отчитывается по каждому верифицированному элементу и выводит

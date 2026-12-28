@@ -4,7 +4,7 @@ title: 記憶體安全（CBGR）
 description: 以三種方式實作雙向鏈結串列，深入理解 Tier 0、Tier 1 與 Tier 2 參考。
 locale: "zh-tw"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "8d849438572045a0"
+canonicalSha256: "01831f109dd367d0"
 slug: "/zh-tw/docs/tutorials/memory-safety"
 ---
 
@@ -39,15 +39,15 @@ $ cd dll
 
 ```verum
 public type Node<T> is {
-    value: T,
-    next:  Maybe<Int>,
-    prev:  Maybe<Int>,
+    public value: T,
+    public next:  Maybe<Int>,
+    public prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // Tier 0 —— 全程使用普通的 &T
-    nodes: List<Node<T>>,
-    head:  Maybe<Int>,
-    tail:  Maybe<Int>,
+    public(cog) nodes: List<Node<T>>,
+    public(cog) head:  Maybe<Int>,
+    public(cog) tail:  Maybe<Int>,
 };
 ```
 
@@ -212,6 +212,10 @@ implement<T> RawDll<T> {
         }
     }
 
+    public fn len(&self) -> Int {
+        self.len
+    }
+
     // SAFETY: 必須在擁有 `self` 獨占存取權時呼叫；沒有外部指標與
     //         `self.head` 產生別名（alias）；配置的節點於 `Drop` 中透過 `cbgr_dealloc` 回收。
     public unsafe fn push_front(&mut self, value: T) {
@@ -322,7 +326,7 @@ fn main() {
     // SAFETY: `raw` 由 `main` 獨佔擁有；節點由 `Drop` 回收。
     unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
 
-    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len()}");
 }
 
 @test

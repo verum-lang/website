@@ -110,8 +110,8 @@ mount core.math.nn.{Linear, Module, Parameter, Parameterized, relu};
 mount core.math.tensor.DynTensor;
 
 public type MNISTNet is {
-    fc1: Linear,
-    fc2: Linear,
+    public fc1: Linear,
+    public fc2: Linear,
 };
 
 implement MNISTNet {
@@ -133,13 +133,13 @@ implement Module<DynTensor<Float>, DynTensor<Float>> for MNISTNet {
 
     fn parameters(&self) -> List<&DynTensor<Float>> {
         let mut ps = self.fc1.parameters();
-        ps.extend(self.fc2.parameters());
+        ps.extend(self.fc2.parameters().into_iter());
         ps
     }
 
     fn parameters_mut(&mut self) -> List<&mut DynTensor<Float>> {
         let mut ps = self.fc1.parameters_mut();
-        ps.extend(self.fc2.parameters_mut());
+        ps.extend(self.fc2.parameters_mut().into_iter());
         ps
     }
 }
@@ -147,13 +147,13 @@ implement Module<DynTensor<Float>, DynTensor<Float>> for MNISTNet {
 implement Parameterized for MNISTNet {
     fn params(&self) -> List<&Parameter> {
         let mut ps = self.fc1.params();
-        ps.extend(self.fc2.params());
+        ps.extend(self.fc2.params().into_iter());
         ps
     }
 
     fn params_mut(&mut self) -> List<&mut Parameter> {
         let mut ps = self.fc1.params_mut();
-        ps.extend(self.fc2.params_mut());
+        ps.extend(self.fc2.params_mut().into_iter());
         ps
     }
 }
@@ -168,9 +168,11 @@ seeded `Random` implementation once at the entry point and the whole
 model is reproducible.
 
 `Linear.new` uses **Kaiming uniform** initialisation scaled by
-`in_features`. When a layer needs Xavier scaling instead, call
-`Parameter.xavier_uniform(&mut self, fan_in, fan_out)` on
-`layer.weight`.
+`in_features`. Because `Linear`'s `weight` and `bias` fields are
+private to `core.math.nn`, re-initialising a layer with Xavier scaling
+goes through `layer.params_mut()` (for example calling
+`params[0].xavier_uniform(fan_in, fan_out)` on the returned weight
+`Parameter`).
 :::
 
 ## 4. Training step
@@ -178,7 +180,7 @@ model is reproducible.
 `src/train.vr`:
 
 ```verum
-mount core.math.autodiff.value_and_grad;
+mount core.math.autodiff.vjp;
 mount core.math.nn.{
     AdamW, Module, Optimizer, Parameter, Parameterized,
     clip_grad_norm, relu,
@@ -187,7 +189,7 @@ mount core.math.tensor.{
     DynTensor, add, cross_entropy, matmul, one_hot,
     top_k_accuracy, transpose,
 };
-mount .self.model.MNISTNet;
+mount self.model.MNISTNet;
 
 fn forward_with_weights(
     images: &DynTensor<Float>,
@@ -208,40 +210,46 @@ public fn train_step(
 ) -> Float {
     let targets: DynTensor<Float> = one_hot<Float>(labels, 10);
 
-    let w1 = model.fc1.weight.data.clone();
-    let b1 = model.fc1.bias.as_ref().unwrap().data.clone();
-    let w2 = model.fc2.weight.data.clone();
-    let b2 = model.fc2.bias.as_ref().unwrap().data.clone();
+    // `Linear.weight`/`bias` and `Parameter.data` are private to `core.math`;
+    // `Module.parameters()` exposes read-only tensor views in `[w1, b1, w2, b2]` order.
+    let tensors = model.parameters();
+    let w1 = tensors[0].clone();
+    let b1 = tensors[1].clone();
+    let w2 = tensors[2].clone();
+    let b2 = tensors[3].clone();
 
-    // `value_and_grad` transforms a scalar-valued function `fn(In) -> Float`
-    // into `fn(In) -> (Float, In.Cotangent)`.
-    let (loss, d_w1) = value_and_grad(|w: DynTensor<Float>| {
+    // `vjp` requires only `In: Differentiable` (unlike `value_and_grad`, which
+    // additionally requires `In: Copy`, suited to scalar inputs rather than
+    // heap-backed `DynTensor<Float>`).
+    let r_w1 = vjp(|w: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w, &b1, &w2, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(w1.clone());
+    }, w1.clone());
+    let loss = *r_w1.primal();
+    let d_w1 = r_w1.pullback(1.0);
 
-    let (_, d_b1) = value_and_grad(|b: DynTensor<Float>| {
+    let d_b1 = vjp(|b: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b, &w2, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(b1.clone());
+    }, b1.clone()).pullback(1.0);
 
-    let (_, d_w2) = value_and_grad(|w: DynTensor<Float>| {
+    let d_w2 = vjp(|w: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b1, &w, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(w2.clone());
+    }, w2.clone()).pullback(1.0);
 
-    let (_, d_b2) = value_and_grad(|b: DynTensor<Float>| {
+    let d_b2 = vjp(|b: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b1, &w2, &b);
         cross_entropy(&logits, &targets, -1)
-    })(b2.clone());
+    }, b2.clone()).pullback(1.0);
 
-    // Record gradients onto each Parameter, clip global norm, then step.
-    model.fc1.weight.accumulate_grad(&d_w1);
-    model.fc1.bias.as_mut().unwrap().accumulate_grad(&d_b1);
-    model.fc2.weight.accumulate_grad(&d_w2);
-    model.fc2.bias.as_mut().unwrap().accumulate_grad(&d_b2);
-
+    // Record gradients onto each Parameter via `params_mut()`, clip global norm, then step.
     let mut params: List<&mut Parameter> = model.params_mut();
+    params[0].accumulate_grad(&d_w1);
+    params[1].accumulate_grad(&d_b1);
+    params[2].accumulate_grad(&d_w2);
+    params[3].accumulate_grad(&d_b2);
+
     let _norm = clip_grad_norm(&mut params, 5.0);
     optimiser.step(&mut params);
     optimiser.zero_grad(&mut params);
@@ -272,9 +280,9 @@ mount core.math.tensor.{DynTensor, index_select};
 mount core.random.deterministic.Rng;
 mount core.sync.Mutex;
 mount core.time.Instant;
-mount .self.data.{load_images, load_labels};
-mount .self.model.MNISTNet;
-mount .self.train.{accuracy, train_step};
+mount self.data.{load_images, load_labels};
+mount self.model.MNISTNet;
+mount self.train.{accuracy, train_step};
 
 const BATCH_SIZE: USize = 64;
 const EPOCHS: Int = 10;
@@ -398,7 +406,7 @@ files under `tests/`. Put model tests in `tests/mnist_test.vr`:
 
 ```verum
 mount core.context.random.Random;
-mount core.math.autodiff.value_and_grad;
+mount core.math.autodiff.vjp;
 mount core.math.gpu.{CPUDevice, ComputeDevice};
 mount core.math.nn.{Module, Parameterized};
 mount core.math.tensor.{DynTensor, add, cross_entropy, matmul, one_hot, sum, transpose};
@@ -428,11 +436,15 @@ fn output_layer_produces_finite_gradients() {
         let targets: DynTensor<Float> = one_hot<Float>(&y, 10);
 
         let h = relu(&m.fc1.forward(x));
-        let b2 = m.fc2.bias.as_ref().unwrap().data.clone();
-        let (loss, grad_w2) = value_and_grad(|w2: DynTensor<Float>| {
+        let fc2_tensors = m.fc2.parameters();
+        let w2 = fc2_tensors[0].clone();
+        let b2 = fc2_tensors[1].clone();
+        let res = vjp(|w2: DynTensor<Float>| {
             let logits = add(&matmul(&h, &transpose(&w2)), &b2);
             cross_entropy(&logits, &targets, -1)
-        })(m.fc2.weight.data.clone());
+        }, w2);
+        let loss = *res.primal();
+        let grad_w2 = res.pullback(1.0);
 
         assert(loss.is_finite());
         assert_eq(grad_w2.dim(0), 10);
@@ -498,17 +510,21 @@ final test accuracy: 97.82%
 ## How the autodiff plumbing works
 
 ```verum
-let evaluate = value_and_grad(|w: DynTensor<Float>| {
+let res = vjp(|w: DynTensor<Float>| {
     let logits = forward_with_weights(images, &w, &b1, &w2, &b2);
     cross_entropy(&logits, &targets, -1)
-});
-let (loss, grad_w) = evaluate(w1.clone());
+}, w1.clone());
+let loss = *res.primal();
+let grad_w = res.pullback(1.0);
 ```
 
-1. `value_and_grad` accepts one scalar-returning function `f: fn(In) -> Float`
-   and returns a differentiated function `fn(In) -> (Float, In.Cotangent)`.
-2. Evaluating that function records a **reverse-mode** tape for the
-   primal computation and seeds the backward pass with `1.0`.
+1. `vjp` accepts a differentiable function `f: fn(In) -> Out` and an input
+   `x: In` (`In: Differentiable`, without requiring `Copy`, whereas
+   `value_and_grad` requires `In: Differentiable + Copy` and is intended for
+   scalars or copyable records).
+2. Evaluating `vjp(f, x)` records a **reverse-mode** tape for the primal
+   computation and returns a `VJPResult` exposing `.primal()` and
+   `.pullback(1.0)`.
 3. Each parameter's gradient is accumulated onto its `Parameter` record
    via `Parameter.accumulate_grad`.
 4. `clip_grad_norm(&mut params, 5.0)` clips the global L2 norm across
@@ -535,8 +551,8 @@ let (loss, grad_w) = evaluate(w1.clone());
 - **Dynamic tensors and explicit shapes** via `DynTensor.zeros(&[n, 784])`,
   `DynTensor.from_slice`, and `DynTensor<USize>.from_indices`.
 - **`Module<In, Out>` and `Parameterized` protocols** from `core.math.nn`.
-- **`value_and_grad`, `cross_entropy`, and `clip_grad_norm`** for the
-  training loop.
+- **`vjp`, `cross_entropy`, and `clip_grad_norm`** for the
+  training loop (and `value_and_grad` for `Copy` / scalar functions).
 - **`AdamW` optimiser** with configurable betas and decoupled weight
   decay.
 - **Native SIMD vectorisation** via `[profile.release] opt_level = 3` and

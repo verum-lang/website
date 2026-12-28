@@ -4,7 +4,7 @@ title: 協定
 description: 建構小型 Serialize/Deserialize 框架，動手學習 Verum 的介面系統。
 locale: "zh-tw"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "177e7103f36e52d0"
+canonicalSha256: "33dc0835eb1dad6f"
 slug: "/zh-tw/docs/tutorials/protocols"
 ---
 
@@ -51,7 +51,7 @@ implement SerializeBuf {
 
 ```verum
 // src/impls.vr
-mount .self.serialize.*;
+mount self.serialize.*;
 
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
@@ -97,8 +97,8 @@ implement<A: Serialize, B: Serialize> Serialize for (A, B) {
 
 ```verum
 // src/main.vr
-mount .self.serialize.*;
-mount .self.impls.*;
+mount self.serialize.*;
+mount self.impls.*;
 
 fn main() {
     let mut out = SerializeBuf.new();
@@ -176,17 +176,17 @@ type ApiUser is {
 ```verum
 // 由內建 @derive(Serialize) 展開產生：
 implement StdSerialize for ApiUser {
-    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
-        state.serialize_field(&"id", &self.id)?;
-        state.serialize_field(&"name", &self.name)?;
-        state.serialize_field(&"admin", &self.admin)?;
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
         state.end()
     }
 }
 ```
 
-對於和型別（sum types），內建 `@derive(Serialize)` 會透過序列化器介面輸出變體標籤與酬載。由於它的目標是 `core.base.serde.Serialize`（而非自訂的 `write(&mut SerializeBuf)` 方法），若要衍生像步驟 1–5 那樣的*自訂*線路協定，則需使用使用者自訂的 `@meta_macro` 衍生巨集。
+對於和型別（sum types），內建 `@derive(Serialize)` 會透過序列化器介面輸出變體標籤與酬載。由於它的目標是 `core.base.serde.Serialize`（而非自訂的 `write(&mut SerializeBuf)` 方法），若要衍生像步驟 1–5 那樣的*自訂*線路協定，則需使用使用者自訂的 `@derive_macro("Name")` 處理器。
 
 請參閱 [cookbook/write-a-derive](/zh-tw/docs/cookbook/write-a-derive) 了解如何撰寫您自己的衍生巨集 — 它們使用的是同一套機制。
 
@@ -245,10 +245,11 @@ implement Deserialize for Int {
 使用 `extends` 結合多個協定：
 
 ```verum
-public type Serde is protocol extends Serialize + Deserialize {
-    // 任何同時實作 Serialize 與 Deserialize 的型別，
-    // 都會自動實作 Serde。
-};
+public type Serde is protocol extends Serialize + Deserialize {};
+
+// `extends` 宣告了向上的超協定（superprotocol）要求；這個覆蓋式實作（blanket
+// implementation）會為每個同時實作兩者的型別賦予 `Serde`。
+implement<T: Serialize + Deserialize> Serde for T {}
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -258,7 +259,7 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 }
 ```
 
-`Serde` 是一個**標記協定**（marker protocol）— 它沒有新增任何方法，但只要型別同時實作了 `Serialize` 與 `Deserialize` 就能免費獲得它。當您需要在邊界處要求完整往返能力時，這非常有用。
+`Serde` 是一個**標記協定**（marker protocol）— 它沒有新增任何方法，搭配上述的覆蓋式實作後，任何同時實作 `Serialize` 與 `Deserialize` 的型別皆可滿足 `T: Serde`。當您需要在邊界處要求完整往返能力時，這非常有用。
 
 ## 步驟 9 — 關聯型別 {#step-9-associated-types}
 
@@ -313,7 +314,7 @@ implement Serialize for List<Byte> {
 }
 ```
 
-泛型的 `implement<T: Serialize> for List<T>` 仍會處理 `List<Int>` 或 `List<Text>`；編譯器只會針對 `List<Byte>` 選用此特化版本。
+泛型的 `implement<T: Serialize> Serialize for List<T>` 仍會處理 `List<Int>` 或 `List<Text>`；編譯器只會針對 `List<Byte>` 選用此特化版本。
 
 ## 您建構了什麼 {#what-you-built}
 

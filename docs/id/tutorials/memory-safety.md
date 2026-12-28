@@ -4,7 +4,7 @@ title: Keamanan Memori (CBGR)
 description: Membangun senarai berantai ganda dengan tiga cara untuk memahami referensi Tingkat 0, Tingkat 1, dan Tingkat 2.
 locale: "id"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "8d849438572045a0"
+canonicalSha256: "01831f109dd367d0"
 slug: "/id/docs/tutorials/memory-safety"
 ---
 
@@ -48,15 +48,15 @@ Buat `src/lib.vr`:
 
 ```verum
 public type Node<T> is {
-    value: T,
-    next:  Maybe<Int>,
-    prev:  Maybe<Int>,
+    public value: T,
+    public next:  Maybe<Int>,
+    public prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // Tingkat 0 — menggunakan &T biasa di seluruh kode
-    nodes: List<Node<T>>,
-    head:  Maybe<Int>,
-    tail:  Maybe<Int>,
+    public(cog) nodes: List<Node<T>>,
+    public(cog) head:  Maybe<Int>,
+    public(cog) tail:  Maybe<Int>,
 };
 ```
 
@@ -240,6 +240,10 @@ implement<T> RawDll<T> {
         }
     }
 
+    public fn len(&self) -> Int {
+        self.len
+    }
+
     // SAFETY: dipanggil dengan akses eksklusif ke `self`; tidak ada pointer
     //         eksternal yang meng-alias `self.head`; simpul yang dialokasikan
     //         diklaim ulang di dalam `Drop` melalui `cbgr_dealloc`.
@@ -361,7 +365,7 @@ fn main() {
     // SAFETY: `raw` dimiliki secara eksklusif oleh `main`; simpul direklamasi oleh `Drop`.
     unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
 
-    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len()}");
 }
 
 @test

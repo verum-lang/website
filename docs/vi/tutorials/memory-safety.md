@@ -4,7 +4,7 @@ title: An toàn bộ nhớ (CBGR)
 description: Xây dựng danh sách liên kết đôi theo ba cách để hiểu rõ tham chiếu tầng 0, tầng 1 và tầng 2.
 locale: "vi"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "8d849438572045a0"
+canonicalSha256: "01831f109dd367d0"
 slug: "/vi/docs/tutorials/memory-safety"
 ---
 
@@ -39,15 +39,15 @@ Tạo `src/lib.vr`:
 
 ```verum
 public type Node<T> is {
-    value: T,
-    next:  Maybe<Int>,
-    prev:  Maybe<Int>,
+    public value: T,
+    public next:  Maybe<Int>,
+    public prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // Tầng 0 — sử dụng &T thuần túy xuyên suốt
-    nodes: List<Node<T>>,
-    head:  Maybe<Int>,
-    tail:  Maybe<Int>,
+    public(cog) nodes: List<Node<T>>,
+    public(cog) head:  Maybe<Int>,
+    public(cog) tail:  Maybe<Int>,
 };
 ```
 
@@ -212,6 +212,10 @@ implement<T> RawDll<T> {
         }
     }
 
+    public fn len(&self) -> Int {
+        self.len
+    }
+
     // SAFETY: được gọi với quyền truy cập độc quyền vào `self`; không có con trỏ
     //         bên ngoài nào trỏ trùng vào `self.head`; các nút được cấp phát sẽ được
     //         thu hồi trong `Drop` qua `cbgr_dealloc`.
@@ -326,7 +330,7 @@ fn main() {
     // SAFETY: `raw` thuộc quyền sở hữu độc quyền của `main`; các nút được thu hồi bởi `Drop`.
     unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
 
-    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len()}");
 }
 
 @test

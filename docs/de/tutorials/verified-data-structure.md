@@ -4,7 +4,7 @@ title: Eine verifizierte Datenstruktur
 description: "Implementieren Sie eine sortierte Liste — und beweisen Sie die Sortierinvariante mit SMT."
 locale: "de"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "93e9acd7ddeaf369"
+canonicalSha256: "94ef887a022cbe5e"
 slug: "/de/docs/tutorials/verified-data-structure"
 ---
 
@@ -118,7 +118,7 @@ Position die Sortiertheit erhält.
 
 ```verum
 @verify(formal)
-public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
+public fn insert<T: Ord + Clone>(xs: SortedList<T>, x: T) -> SortedList<T>
     where ensures is_sorted(&result),
           ensures result.len() == xs.len() + 1
 {
@@ -146,7 +146,7 @@ Das SMT-Backend erhält dies aus:
 
 ```verum
 @verify(formal)
-public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
+public fn remove_at<T: Ord + Clone>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
     where ensures is_sorted(&result.0),
           ensures result.0.len() == xs.len() - 1
@@ -287,11 +287,15 @@ Property-Tests mit `verum test` aus:
 
 ```bash
 $ verum verify
-   [verify] sorted_list.empty      ✓ (formal)
-   [verify] sorted_list.singleton  ✓ (formal)
-   [verify] sorted_list.insert     ✓ (formal)
-   [verify] sorted_list.remove_at  ✓ (formal)
-   [verify] sorted_list.merge      ✓ (formal)
+Verification Report:
+============================================================
+  ✓ empty: Proved in 4.200ms
+  ✓ singleton: Proved in 5.100ms
+  ✓ insert: Proved in 42.800ms
+  ✓ remove_at: Proved in 18.300ms
+  ✓ merge: Proved in 115.600ms
+
+Summary: 5 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 
 $ verum test
 running 3 tests (tier=aot, threads=2)

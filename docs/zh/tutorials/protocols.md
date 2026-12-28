@@ -4,7 +4,7 @@ title: 协议
 description: "构建一个小型 Serialize/Deserialize 框架，动手学习 Verum 的接口系统。"
 locale: "zh"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "177e7103f36e52d0"
+canonicalSha256: "33dc0835eb1dad6f"
 slug: "/zh/docs/tutorials/protocols"
 ---
 
@@ -51,7 +51,7 @@ implement SerializeBuf {
 
 ```verum
 // src/impls.vr
-mount .self.serialize.*;
+mount self.serialize.*;
 
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
@@ -97,8 +97,8 @@ implement<A: Serialize, B: Serialize> Serialize for (A, B) {
 
 ```verum
 // src/main.vr
-mount .self.serialize.*;
-mount .self.impls.*;
+mount self.serialize.*;
+mount self.impls.*;
 
 fn main() {
     let mut out = SerializeBuf.new();
@@ -176,17 +176,17 @@ type ApiUser is {
 ```verum
 // 由内置 @derive(Serialize) 展开：
 implement StdSerialize for ApiUser {
-    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
-        state.serialize_field(&"id", &self.id)?;
-        state.serialize_field(&"name", &self.name)?;
-        state.serialize_field(&"admin", &self.admin)?;
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
         state.end()
     }
 }
 ```
 
-对于和类型，内置 `@derive(Serialize)` 会通过序列化器接口输出变体标签及其载荷。由于它面向的是 `core.base.serde.Serialize`（而非自定义的 `write(&mut SerializeBuf)` 方法），若要为第 1–5 步中那样的*自定义*线协议派生实现，需要使用用户自定义的 `@meta_macro` 派生宏。
+对于和类型，内置 `@derive(Serialize)` 会通过序列化器接口输出变体标签及其载荷。由于它面向的是 `core.base.serde.Serialize`（而非自定义的 `write(&mut SerializeBuf)` 方法），若要为第 1–5 步中那样的*自定义*线协议派生实现，需要使用用户自定义的 `@derive_macro("Name")` 处理器。
 
 请参阅 [cookbook/write-a-derive](/zh/docs/cookbook/write-a-derive) 了解如何编写自己的派生宏——底层采用完全相同的机制。
 
@@ -245,10 +245,11 @@ implement Deserialize for Int {
 使用 `extends` 组合多个协议：
 
 ```verum
-public type Serde is protocol extends Serialize + Deserialize {
-    // 任何同时实现了 Serialize 和 Deserialize 的类型
-    // 都会自动实现 Serde。
-};
+public type Serde is protocol extends Serialize + Deserialize {};
+
+// `extends` 声明了向上的父协议约束；这条覆盖实现（blanket implementation）
+// 为所有同时实现两者的类型授予 `Serde`。
+implement<T: Serialize + Deserialize> Serde for T {}
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -258,7 +259,7 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 }
 ```
 
-`Serde` 是一个**标记协议**——它不新增任何方法，但任何同时实现了 `Serialize` 与 `Deserialize` 的类型都会自动获得它。当需要在边界处要求完整的序列化/反序列化往返能力时，它非常实用。
+`Serde` 是一个**标记协议**——它不新增任何方法，配合上面的覆盖实现（blanket implementation），任何同时实现了 `Serialize` 与 `Deserialize` 的类型都满足 `T: Serde`。当需要在边界处要求完整的序列化/反序列化往返能力时，它非常实用。
 
 ## 第 9 步 — 关联类型 {#step-9-associated-types}
 
@@ -313,7 +314,7 @@ implement Serialize for List<Byte> {
 }
 ```
 
-泛型的 `implement<T: Serialize> for List<T>` 对 `List<Int>` 或 `List<Text>` 依然有效；编译器仅对 `List<Byte>` 选用这个特化版本。
+泛型的 `implement<T: Serialize> Serialize for List<T>` 对 `List<Int>` 或 `List<Text>` 依然有效；编译器仅对 `List<Byte>` 选用这个特化版本。
 
 ## 你构建了什么 {#what-you-built}
 

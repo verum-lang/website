@@ -4,7 +4,7 @@ title: Створіть верифікований сервіс HTTP/3
 description: Наскрізний посібник — налаштування сертифіката TLS 1.3, прив'язка QUIC-сервера, обробка запитів, потокова передача та спостережуваність — на чистому стеку Verum Weft і HTTP/3.
 locale: "uk"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "7496e9b160b85dac"
+canonicalSha256: "f3ef006b417b5e59"
 slug: "/uk/docs/tutorials/h3-service"
 ---
 
@@ -187,10 +187,10 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 mount core.net.h3.request.{H3Method, H3Request, H3Response};
 mount core.net.h3.server.H3Handler;
 mount core.net.weft.metrics.WeftMetricsRegistry;
-mount .self.domain.parse_topic;
+mount self.domain.parse_topic;
 
 public type TickrHandler is {
-    metrics: Shared<WeftMetricsRegistry>,
+    public metrics: Shared<WeftMetricsRegistry>,
 };
 
 implement H3Handler for TickrHandler {
@@ -252,11 +252,11 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 ```verum
 mount core.net.h3.error.H3Error;
 mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
-mount .self.domain.TopicName;
+mount self.domain.TopicName;
 
 public type TopicEventWriter is {
-    topic:  TopicName,
-    events: List<Text>,
+    public topic:  TopicName,
+    public events: List<Text>,
 };
 
 implement H3StreamWriter for TopicEventWriter {

@@ -4,7 +4,7 @@ title: "篩型"
 description: "検証済みの有界リングバッファを構築し、SMT ソルバーがあらゆる不変条件を解消する様子を確認します。"
 locale: "ja"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/ja/docs/tutorials/refinement-types"
 ---
 
@@ -243,12 +243,25 @@ implement RingBuffer {
 
 ## ステップ 9 — `@verify(formal)` へ昇格する {#step-9-promote-to-verify-formal}
 
-デフォルトでは、`verum check` は型検査を実行し、静的に解消できない証明義務に対しては実行時チェックにフォールバックします。すべての証明義務を SMT ソルバーに通すには、実装に `@verify(formal)` を付与して `verum verify` を実行します。
+デフォルトでは、`verum check` は型検査を実行し、静的に解消できない証明義務に対しては実行時チェックにフォールバックします。すべての証明義務を SMT ソルバーに通すには、各メソッド（または `RingBuffer` 型自体 — `@verify(formal)` は `implement` ブロックではなく関数、メソッド、および型に付与されます）に `@verify(formal)` を付与して `verum verify` を実行します。
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... 上記のすべてのメソッド
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... ステップ 4 の本体
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... ステップ 5 の本体
+    }
+
+    // `pop` と `sum` にも同様に `@verify(formal)` を付与します。
 }
 ```
 
@@ -257,12 +270,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify` は検証された各項目を報告し、実行結果を要約します。

@@ -4,7 +4,7 @@ title: Kiểu tinh chỉnh
 description: Xây dựng một bộ đệm vòng có giới hạn đã được kiểm chứng và xem bộ giải SMT giải quyết mọi bất biến.
 locale: "vi"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/vi/docs/tutorials/refinement-types"
 ---
 
@@ -269,13 +269,27 @@ như đặc tả.
 
 Theo mặc định, `verum check` thực hiện kiểm tra kiểu và lùi về kiểm tra
 lúc chạy cho những nghĩa vụ không thể giải tỏa tĩnh. Để ép mọi nghĩa vụ
-đi qua bộ giải SMT, hãy chú thích phần triển khai bằng `@verify(formal)` và
-chạy `verum verify`:
+đi qua bộ giải SMT, hãy chú thích từng phương thức (hoặc chính kiểu
+`RingBuffer` — `@verify(formal)` gắn vào các hàm, phương thức và kiểu
+thay vì các khối `implement`) và chạy `verum verify`:
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... tất cả các phương thức ở trên
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... phần thân từ Bước 4
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... phần thân từ Bước 5
+    }
+
+    // Chú thích `pop` và `sum` với `@verify(formal)` theo cách tương tự.
 }
 ```
 
@@ -284,12 +298,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify` báo cáo từng mục đã kiểm chứng và tóm tắt lượt chạy.

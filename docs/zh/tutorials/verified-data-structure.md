@@ -4,7 +4,7 @@ title: 已验证的数据结构
 description: "实现一个有序列表——并使用 SMT 证明其排序不变量。"
 locale: "zh"
 canonicalId: "tutorials/verified-data-structure"
-canonicalSha256: "93e9acd7ddeaf369"
+canonicalSha256: "94ef887a022cbe5e"
 slug: "/zh/docs/tutorials/verified-data-structure"
 ---
 
@@ -112,7 +112,7 @@ public fn singleton<T: Ord>(x: T) -> SortedList<T>
 
 ```verum
 @verify(formal)
-public fn insert<T: Ord>(xs: SortedList<T>, x: T) -> SortedList<T>
+public fn insert<T: Ord + Clone>(xs: SortedList<T>, x: T) -> SortedList<T>
     where ensures is_sorted(&result),
           ensures result.len() == xs.len() + 1
 {
@@ -138,7 +138,7 @@ SMT 后端通过以下事实完成推导：
 
 ```verum
 @verify(formal)
-public fn remove_at<T: Ord>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
+public fn remove_at<T: Ord + Clone>(xs: SortedList<T>, index: Int { 0 <= self && self < xs.len() })
     -> (SortedList<T>, T)
     where ensures is_sorted(&result.0),
           ensures result.0.len() == xs.len() - 1
@@ -259,11 +259,15 @@ fn insert_preserves_sort_forall(raw: List<Int>, x: Int) {
 
 ```bash
 $ verum verify
-   [verify] sorted_list.empty      ✓ (formal)
-   [verify] sorted_list.singleton  ✓ (formal)
-   [verify] sorted_list.insert     ✓ (formal)
-   [verify] sorted_list.remove_at  ✓ (formal)
-   [verify] sorted_list.merge      ✓ (formal)
+Verification Report:
+============================================================
+  ✓ empty: Proved in 4.200ms
+  ✓ singleton: Proved in 5.100ms
+  ✓ insert: Proved in 42.800ms
+  ✓ remove_at: Proved in 18.300ms
+  ✓ merge: Proved in 115.600ms
+
+Summary: 5 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 
 $ verum test
 running 3 tests (tier=aot, threads=2)

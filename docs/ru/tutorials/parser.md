@@ -4,7 +4,7 @@ title: "Напишите парсер с нуля"
 description: "Комбинаторный разбор со срезами &Text и результатами с типами-уточнениями."
 locale: "ru"
 canonicalId: "tutorials/parser"
-canonicalSha256: "d234a0f13085572a"
+canonicalSha256: "169dbbd4546684e5"
 slug: "/ru/docs/tutorials/parser"
 ---
 
@@ -42,23 +42,23 @@ public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 /// Наш AST.
 public type Expr is
     | Num(Float)
-    | Add  { left: Heap<Expr>, right: Heap<Expr> }
-    | Sub  { left: Heap<Expr>, right: Heap<Expr> }
-    | Mul  { left: Heap<Expr>, right: Heap<Expr> }
-    | Div  { left: Heap<Expr>, right: Heap<Expr> };
+    | Add  { public left: Heap<Expr>, public right: Heap<Expr> }
+    | Sub  { public left: Heap<Expr>, public right: Heap<Expr> }
+    | Mul  { public left: Heap<Expr>, public right: Heap<Expr> }
+    | Div  { public left: Heap<Expr>, public right: Heap<Expr> };
 
 /// Ошибки разбора содержат байтовую позицию и описание ожидаемого элемента.
-public type ParseError is { pos: Int, expected: Text };
+public type ParseError is { public pos: Int, public expected: Text };
 ```
 
 `src/parser/mod.vr` реэкспортирует публичный интерфейс модуля `parser`:
 
 ```verum
-public mount .types.*;
-public mount .atoms.*;
-public mount .combinators.*;
-public mount .grammar.parse;
-public mount .eval.eval;
+public mount self.types.*;
+public mount self.atoms.*;
+public mount self.combinators.*;
+public mount self.grammar.parse;
+public mount self.eval.eval;
 ```
 
 ## 2. Атомарные комбинаторы {#2-atomic-combinators}
@@ -73,7 +73,7 @@ public mount .eval.eval;
 `src/parser/atoms.vr`:
 
 ```verum
-mount .super.types.Parser;
+mount super.types.Parser;
 
 /// Сопоставить один конкретный символ.
 public fn char(c: Char) -> Parser<Char> {
@@ -164,7 +164,7 @@ public fn number() -> Parser<Float> {
 `src/parser/combinators.vr`:
 
 ```verum
-mount .super.types.Parser;
+mount super.types.Parser;
 
 /// Преобразовать разобранное значение.
 public fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
@@ -221,7 +221,7 @@ public fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
         let (first, p1) = p(input, pos)?;
         let (rest, p2) = many(p)(input, p1)?;
         let mut out = [first];
-        out.extend(rest);
+        out.extend(rest.into_iter());
         Maybe.Some((out, p2))
     }
 }
@@ -246,7 +246,7 @@ public fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
         let rest_parser = many(right(sep, p));
         let (rest, p2) = rest_parser(input, p1)?;
         let mut out = [first];
-        out.extend(rest);
+        out.extend(rest.into_iter());
         Maybe.Some((out, p2))
     }
 }
@@ -257,9 +257,9 @@ public fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
 `src/parser/grammar.vr`:
 
 ```verum
-mount .super.types.{Expr, ParseError, Parser};
-mount .super.atoms.{char, number, whitespace};
-mount .super.combinators.{alt, left, map, right};
+mount super.types.{Expr, ParseError, Parser};
+mount super.atoms.{char, number, whitespace};
+mount super.combinators.{alt, left, map, right};
 
 /// Выражение: term ((+|-) term)*
 public fn expr() -> Parser<Expr> {
@@ -351,7 +351,7 @@ public fn parse(input: &Text) -> Result<Expr, ParseError> {
 `src/parser/eval.vr`:
 
 ```verum
-mount .super.types.Expr;
+mount super.types.Expr;
 
 public fn eval(e: &Expr) -> Float {
     match e {
@@ -368,7 +368,7 @@ public fn eval(e: &Expr) -> Float {
 
 ```verum
 mount core.io.stdio.{eprintln, print, println, stdin};
-mount .self.parser.{eval, parse};
+mount self.parser.{eval, parse};
 
 fn main() {
     let mut input = stdin();

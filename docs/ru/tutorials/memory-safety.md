@@ -4,7 +4,7 @@ title: Безопасность памяти (CBGR)
 description: Реализуйте двусвязный список тремя способами, чтобы разобраться в ссылках Уровня 0, Уровня 1 и Уровня 2.
 locale: "ru"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "8d849438572045a0"
+canonicalSha256: "01831f109dd367d0"
 slug: "/ru/docs/tutorials/memory-safety"
 ---
 
@@ -40,15 +40,15 @@ $ cd dll
 
 ```verum
 public type Node<T> is {
-    value: T,
-    next:  Maybe<Int>,
-    prev:  Maybe<Int>,
+    public value: T,
+    public next:  Maybe<Int>,
+    public prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // Уровень 0 — везде обычные &T
-    nodes: List<Node<T>>,
-    head:  Maybe<Int>,
-    tail:  Maybe<Int>,
+    public(cog) nodes: List<Node<T>>,
+    public(cog) head:  Maybe<Int>,
+    public(cog) tail:  Maybe<Int>,
 };
 ```
 
@@ -213,6 +213,10 @@ implement<T> RawDll<T> {
         }
     }
 
+    public fn len(&self) -> Int {
+        self.len
+    }
+
     // SAFETY: вызывается при исключительном доступе к `self`; ни один внешний указатель
     //         не алиасит `self.head`; выделенные узлы освобождаются в `Drop` через `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
@@ -326,7 +330,7 @@ fn main() {
     // SAFETY: `raw` находится в исключительном владении `main`; узлы освобождаются через `Drop`.
     unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
 
-    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len()}");
 }
 
 @test

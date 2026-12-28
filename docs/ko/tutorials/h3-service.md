@@ -4,7 +4,7 @@ title: 검증된 HTTP/3 서비스 만들기
 description: 순수 Verum Weft 및 HTTP/3 스택에서 TLS 1.3 인증서 설정, QUIC 서버 바인딩, 요청 처리, 스트리밍 및 관측 가능성까지 전 과정을 다룹니다.
 locale: "ko"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "7496e9b160b85dac"
+canonicalSha256: "f3ef006b417b5e59"
 slug: "/ko/docs/tutorials/h3-service"
 ---
 
@@ -176,10 +176,10 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 mount core.net.h3.request.{H3Method, H3Request, H3Response};
 mount core.net.h3.server.H3Handler;
 mount core.net.weft.metrics.WeftMetricsRegistry;
-mount .self.domain.parse_topic;
+mount self.domain.parse_topic;
 
 public type TickrHandler is {
-    metrics: Shared<WeftMetricsRegistry>,
+    public metrics: Shared<WeftMetricsRegistry>,
 };
 
 implement H3Handler for TickrHandler {
@@ -241,11 +241,11 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 ```verum
 mount core.net.h3.error.H3Error;
 mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
-mount .self.domain.TopicName;
+mount self.domain.TopicName;
 
 public type TopicEventWriter is {
-    topic:  TopicName,
-    events: List<Text>,
+    public topic:  TopicName,
+    public events: List<Text>,
 };
 
 implement H3StreamWriter for TopicEventWriter {

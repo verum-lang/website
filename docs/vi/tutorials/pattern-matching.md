@@ -4,7 +4,7 @@ title: Khớp mẫu
 description: Xây dựng một trình thông dịch ngôn ngữ biểu thức nhỏ để thấy mọi dạng khớp mẫu trong thực tế.
 locale: "vi"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "7348813ce515106e"
+canonicalSha256: "873421f459b8e68b"
 slug: "/vi/docs/tutorials/pattern-matching"
 ---
 
@@ -160,7 +160,7 @@ implement TokenCursor {
         Self { tokens, pos: 0 }
     }
 
-    fn peek(&self) -> Maybe<&Token> {
+    fn peek(&self) -> Maybe<Token> {
         self.tokens.get(self.pos)
     }
 
@@ -187,7 +187,7 @@ fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
 fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
     let mut items = List.new();
     while let Maybe.Some(t) = tokens.peek() {
-        if *t == Token.RParen { tokens.next(); break; }
+        if t == Token.RParen { tokens.next(); break; }
         items.push(Heap.new(parse(tokens)?));
     }
     Maybe.Some(Expr.List(items))
@@ -243,10 +243,7 @@ implement Env {
     }
 
     fn lookup(&self, name: &Text) -> Maybe<Value> {
-        match self.bindings.get(name) {
-            Maybe.Some(v) => Maybe.Some(v.clone()),
-            Maybe.None    => Maybe.None,
-        }
+        self.bindings.get(name.clone())
     }
 
     fn define(&mut self, name: Text, value: Value) {
@@ -395,20 +392,28 @@ cần cả khối `match`:
 
 ```verum
 fn is_special_form(e: &Expr) -> Bool {
-    e is Expr.List(items) && items.len() > 0 && {
-        if let Expr.Symbol(name) = &*items[0] {
-            name is "if" | "let" | "lambda" | "+"
-        } else { false }
+    if let Expr.List(items) = e {
+        if items.len() > 0 {
+            if let Expr.Symbol(name) = &*items[0] {
+                return name is "if" | "let" | "lambda" | "+";
+            }
+        }
     }
+    false
 }
 ```
+
+Sử dụng `is` cho các phép kiểm tra mẫu kiểu boolean (các gắn kết được giới
+thiệu bên trong mẫu `is` không lan truyền qua `&&` bên ngoài điều kiện
+`if`/`while` — hãy dùng `if let` hoặc `match` khi bạn cần phần dữ liệu
+đã giải cấu trúc).
 
 Và mẫu kiểm tra kiểu thu hẹp một giá trị theo kiểu tại thời điểm biên dịch của nó:
 
 ```verum
-fn describe_typed<T>(v: &T) -> Text {
+fn describe_typed<T>(v: T) -> Text {
     match v {
-        v is Int         => f"int {v}",       // v được thu hẹp kiểu thành &Int
+        v is Int         => f"int {v}",       // v được thu hẹp kiểu thành Int
         v is Text        => f"str {v:?}",
         v is List<Value> => f"list of {v.len()}",
         _                => "unknown",

@@ -4,7 +4,7 @@ title: İyileştirme Türleri
 description: Doğrulanmış sınırlı bir halka tampon oluşturun ve SMT çözücünün her değişmezi nasıl çözdüğünü görün.
 locale: "tr"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/tr/docs/tutorials/refinement-types"
 ---
 
@@ -272,13 +272,28 @@ Değişmezler ve `decreases` birlikte toplam doğruluk (total correctness)
 
 Varsayılan olarak `verum check` tür denetimi yapar ve durağan olarak
 çözemediği yükümlülükler için çalışma zamanı denetimlerine geri döner.
-Tüm yükümlülükleri SMT çözücüden geçmeye zorlamak için gerçeklemeyi
-`@verify(formal)` ile ek açıklayın ve `verum verify` çalıştırın:
+Tüm yükümlülükleri SMT çözücüden geçmeye zorlamak için her yöntemi
+(veya `RingBuffer` türünün kendisini — `@verify(formal)`, `implement`
+blokları yerine işlevlere, yöntemlere ve türlere eklenir) `@verify(formal)`
+ile ek açıklayın ve `verum verify` çalıştırın:
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... yukarıdaki tüm yöntemler
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... Adım 4'teki gövde
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... Adım 5'teki gövde
+    }
+
+    // `pop` ve `sum` yöntemlerini de aynı şekilde `@verify(formal)` ile ek açıklayın.
 }
 ```
 
@@ -287,12 +302,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify` doğrulanan her öğeyi raporlar ve çalıştırmayı özetler.

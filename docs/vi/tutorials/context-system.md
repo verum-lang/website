@@ -4,7 +4,7 @@ title: Hệ thống ngữ cảnh (DI)
 description: Tái cấu trúc một hàm lộn xộn dùng biến toàn cục thành mã nguồn sạch sẽ, dễ kiểm thử và hướng ngữ cảnh.
 locale: "vi"
 canonicalId: "tutorials/context-system"
-canonicalSha256: "14a76e5bba3724dd"
+canonicalSha256: "87c5a2b3cab778b5"
 slug: "/vi/docs/tutorials/context-system"
 ---
 
@@ -59,14 +59,14 @@ Bắt đầu với các bản ghi miền và lỗi dùng chung xuyên suốt ứ
 // src/lib.vr
 @derive(Clone, Debug)
 public type Item is {
-    price:    Float,
-    quantity: Int,
+    public price:    Float,
+    public quantity: Int,
 };
 
 @derive(Clone, Debug)
 public type Order is {
-    id:    Int,
-    items: List<Item>,
+    public id:    Int,
+    public items: List<Item>,
 };
 
 @derive(Debug)
@@ -121,7 +121,7 @@ Không còn biến toàn cục. Không còn `unsafe`. Không còn `.unwrap()`. C
 mount core.base.memory.Shared;
 mount core.sync.mutex.Mutex;
 
-public type ConsoleLogger is { prefix: Text };
+public type ConsoleLogger is { public prefix: Text };
 
 implement Logger for ConsoleLogger {
     fn info(&self, msg: Text) {
@@ -152,10 +152,7 @@ implement MemoryDatabase {
 implement Database for MemoryDatabase {
     fn find_order(&self, id: Int) -> Maybe<Order> {
         let guard = self.orders.get().lock().unwrap();
-        match (*guard).get(&id) {
-            Maybe.Some(order) => Maybe.Some(order.clone()),
-            Maybe.None => Maybe.None,
-        }
+        (*guard).get(id)
     }
     fn save(&self, order: &Order) -> Result<(), DbError> {
         let mut guard = self.orders.get().lock().unwrap();
@@ -195,7 +192,7 @@ Cú pháp đa ngữ cảnh `provide A = x, B = y { ... }` nhận các ràng bu�
 
 ```verum
 // tests/order_test.vr
-mount my_project.*;
+mount my_project.lib.*;
 mount core.base.memory.Shared;
 mount core.sync.mutex.Mutex;
 
@@ -289,13 +286,11 @@ fn fast_path(x: &Data) -> Value
            Cache if cfg.cache,
            Metrics if cfg.metrics]
 {
-    if cfg.cache {
-        if let Maybe.Some(v) = Cache.get(&x.key) { return v; }
-    }
+    @cfg(feature = "cache")
+    if let Maybe.Some(v) = Cache.get(&x.key) { return v; }
     let result = QueryStore.query(x);
-    if cfg.metrics {
-        Metrics.increment(&"db_hits");
-    }
+    @cfg(feature = "metrics")
+    Metrics.increment(&"db_hits");
     result
 }
 ```

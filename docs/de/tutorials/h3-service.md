@@ -4,7 +4,7 @@ title: Einen verifizierten HTTP/3-Dienst bauen
 description: "Durchgehender Praxisleitfaden — TLS-1.3-Zertifikatseinrichtung, QUIC-Server-Bindung, Anfrageverarbeitung, Streaming und Observability — auf dem reinen Verum-Weft- und HTTP/3-Stack."
 locale: "de"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "7496e9b160b85dac"
+canonicalSha256: "f3ef006b417b5e59"
 slug: "/de/docs/tutorials/h3-service"
 ---
 
@@ -184,10 +184,10 @@ Ein synchroner Callback `fn(H3Request) -> H3Response` lässt sich an
 mount core.net.h3.request.{H3Method, H3Request, H3Response};
 mount core.net.h3.server.H3Handler;
 mount core.net.weft.metrics.WeftMetricsRegistry;
-mount .self.domain.parse_topic;
+mount self.domain.parse_topic;
 
 public type TickrHandler is {
-    metrics: Shared<WeftMetricsRegistry>,
+    public metrics: Shared<WeftMetricsRegistry>,
 };
 
 implement H3Handler for TickrHandler {
@@ -250,11 +250,11 @@ Flusssteuerungs-Gegendruck in ein `H3DataSink` auszugeben:
 ```verum
 mount core.net.h3.error.H3Error;
 mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
-mount .self.domain.TopicName;
+mount self.domain.TopicName;
 
 public type TopicEventWriter is {
-    topic:  TopicName,
-    events: List<Text>,
+    public topic:  TopicName,
+    public events: List<Text>,
 };
 
 implement H3StreamWriter for TopicEventWriter {

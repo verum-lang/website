@@ -4,7 +4,7 @@ title: "처음부터 파서 작성하기"
 description: "&Text 슬라이스와 정제 타입 결과를 활용한 콤비네이터 스타일 파싱입니다."
 locale: "ko"
 canonicalId: "tutorials/parser"
-canonicalSha256: "d234a0f13085572a"
+canonicalSha256: "169dbbd4546684e5"
 slug: "/ko/docs/tutorials/parser"
 ---
 
@@ -41,23 +41,23 @@ public type Parser<T> is fn(input: &Text, pos: Int) -> Maybe<(T, Int)>;
 /// 우리의 AST.
 public type Expr is
     | Num(Float)
-    | Add  { left: Heap<Expr>, right: Heap<Expr> }
-    | Sub  { left: Heap<Expr>, right: Heap<Expr> }
-    | Mul  { left: Heap<Expr>, right: Heap<Expr> }
-    | Div  { left: Heap<Expr>, right: Heap<Expr> };
+    | Add  { public left: Heap<Expr>, public right: Heap<Expr> }
+    | Sub  { public left: Heap<Expr>, public right: Heap<Expr> }
+    | Mul  { public left: Heap<Expr>, public right: Heap<Expr> }
+    | Div  { public left: Heap<Expr>, public right: Heap<Expr> };
 
 /// 파싱 오류는 바이트 위치와 예상 설명을 담습니다.
-public type ParseError is { pos: Int, expected: Text };
+public type ParseError is { public pos: Int, public expected: Text };
 ```
 
 `src/parser/mod.vr`는 `parser` 모듈의 공개 인터페이스를 다시 내보냅니다:
 
 ```verum
-public mount .types.*;
-public mount .atoms.*;
-public mount .combinators.*;
-public mount .grammar.parse;
-public mount .eval.eval;
+public mount self.types.*;
+public mount self.atoms.*;
+public mount self.combinators.*;
+public mount self.grammar.parse;
+public mount self.eval.eval;
 ```
 
 ## 2. 원자적 콤비네이터 {#2-atomic-combinators}
@@ -67,7 +67,7 @@ public mount .eval.eval;
 `src/parser/atoms.vr`:
 
 ```verum
-mount .super.types.Parser;
+mount super.types.Parser;
 
 /// 단일 문자를 정확히 매칭합니다.
 public fn char(c: Char) -> Parser<Char> {
@@ -158,7 +158,7 @@ public fn number() -> Parser<Float> {
 `src/parser/combinators.vr`:
 
 ```verum
-mount .super.types.Parser;
+mount super.types.Parser;
 
 /// 파싱된 값을 변환합니다.
 public fn map<A, B>(p: Parser<A>, f: fn(A) -> B) -> Parser<B> {
@@ -215,7 +215,7 @@ public fn many1<T>(p: Parser<T>) -> Parser<List<T>> {
         let (first, p1) = p(input, pos)?;
         let (rest, p2) = many(p)(input, p1)?;
         let mut out = [first];
-        out.extend(rest);
+        out.extend(rest.into_iter());
         Maybe.Some((out, p2))
     }
 }
@@ -240,7 +240,7 @@ public fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
         let rest_parser = many(right(sep, p));
         let (rest, p2) = rest_parser(input, p1)?;
         let mut out = [first];
-        out.extend(rest);
+        out.extend(rest.into_iter());
         Maybe.Some((out, p2))
     }
 }
@@ -251,9 +251,9 @@ public fn sep_by1<T, S>(p: Parser<T>, sep: Parser<S>) -> Parser<List<T>> {
 `src/parser/grammar.vr`:
 
 ```verum
-mount .super.types.{Expr, ParseError, Parser};
-mount .super.atoms.{char, number, whitespace};
-mount .super.combinators.{alt, left, map, right};
+mount super.types.{Expr, ParseError, Parser};
+mount super.atoms.{char, number, whitespace};
+mount super.combinators.{alt, left, map, right};
 
 /// 표현식: term ((+|-) term)*
 public fn expr() -> Parser<Expr> {
@@ -345,7 +345,7 @@ public fn parse(input: &Text) -> Result<Expr, ParseError> {
 `src/parser/eval.vr`:
 
 ```verum
-mount .super.types.Expr;
+mount super.types.Expr;
 
 public fn eval(e: &Expr) -> Float {
     match e {
@@ -362,7 +362,7 @@ public fn eval(e: &Expr) -> Float {
 
 ```verum
 mount core.io.stdio.{eprintln, print, println, stdin};
-mount .self.parser.{eval, parse};
+mount self.parser.{eval, parse};
 
 fn main() {
     let mut input = stdin();

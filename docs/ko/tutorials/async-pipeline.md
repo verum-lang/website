@@ -4,7 +4,7 @@ title: 배압이 적용된 비동기 파이프라인
 description: 팬아웃, 팬인, 유한 채널, 재시도, 우아한 종료.
 locale: "ko"
 canonicalId: "tutorials/async-pipeline"
-canonicalSha256: "cdb2621d445d1453"
+canonicalSha256: "f332711468906ce7"
 slug: "/ko/docs/tutorials/async-pipeline"
 ---
 
@@ -39,15 +39,15 @@ flowchart LR
 mount core.time.Instant;
 
 public type RawRecord is {
-    line_no: Int,
-    text: Text,
+    public line_no: Int,
+    public text: Text,
 };
 
 public type ParsedRecord is {
-    line_no: Int,
-    timestamp: Instant,
-    severity: Severity,
-    message: Text,
+    public line_no: Int,
+    public timestamp: Instant,
+    public severity: Severity,
+    public message: Text,
 };
 
 public type Severity is Debug | Info | Warn | Error;
@@ -69,7 +69,7 @@ mount core.context.standard.Logger;
 mount core.io.buffer.BufReader;
 mount core.io.stdio.stdin;
 mount core.sync.atomic.{AtomicBool, MemoryOrdering};
-mount .self.types.RawRecord;
+mount self.types.RawRecord;
 
 public async fn read_from_stdin(
     worker_txs: List<Sender<RawRecord>>,
@@ -118,7 +118,7 @@ mount core.base.result.Error;
 mount core.context.standard.Logger;
 mount core.text.Text;
 mount core.time.Instant;
-mount .self.types.{ParsedRecord, RawRecord, Severity};
+mount self.types.{ParsedRecord, RawRecord, Severity};
 
 public async fn parse_loop(
     rx: Receiver<RawRecord>,
@@ -178,7 +178,7 @@ fn parse_timestamp(_s: &Text) -> Result<Instant, Error> {
 mount core.async.channel.{Receiver, Sender};
 mount core.base.result.Error;
 mount core.context.standard.Logger;
-mount .self.types.{ParsedRecord, ValidRecord};
+mount self.types.{ParsedRecord, ValidRecord};
 
 public async fn validate_loop(
     rx: Receiver<ParsedRecord>,
@@ -217,7 +217,7 @@ mount core.io.buffer.BufWriter;
 mount core.io.file.OpenOptions;
 mount core.io.path.Path;
 mount core.io.protocols.Write;
-mount .self.types.{Severity, ValidRecord};
+mount self.types.{Severity, ValidRecord};
 
 public async fn write_loop(
     rx: Receiver<ValidRecord>,
@@ -285,11 +285,11 @@ mount core.context.standard.{ContextLogLevel, ContextLogRecord, Logger};
 mount core.io.path.Path;
 mount core.signal.ctrl_c;
 mount core.sync.atomic.{AtomicBool, MemoryOrdering};
-mount .self.parser.parse_loop;
-mount .self.reader.read_from_stdin;
-mount .self.types.{ParsedRecord, RawRecord, ValidRecord};
-mount .self.validator.validate_loop;
-mount .self.writer.write_loop;
+mount self.parser.parse_loop;
+mount self.reader.read_from_stdin;
+mount self.types.{ParsedRecord, RawRecord, ValidRecord};
+mount self.validator.validate_loop;
+mount self.writer.write_loop;
 
 const PARSER_WORKERS: Int = 4;
 const CHANNEL_CAPACITY: Int = 1024;
@@ -370,7 +370,7 @@ async fn run_pipeline(output_path: &Path) -> Result<(), Error> using [Logger] {
 fn main() {
     let args = env.args();
     let out_path = match args.get(1) {
-        Maybe.Some(s) => Path.from_str(s),
+        Maybe.Some(s) => Path.from_str(&s),
         Maybe.None    => Path.from_str(&"ingest.log"),
     };
 
@@ -445,7 +445,7 @@ fn main() {
 mount core.async.channel.bounded;
 mount core.async.timer.sleep;
 mount core.context.standard.{Clock, ContextLogLevel, ContextLogRecord, Logger};
-mount core.time.{Duration, Instant, SystemTime};
+mount core.time.{Duration, Instant, SystemTime, Time};
 mount cog.parser.parse_loop;
 mount cog.types.{ParsedRecord, RawRecord, ValidRecord};
 mount cog.validator.validate_loop;
@@ -469,7 +469,7 @@ type TestWallClock is {};
 implement TestWallClock {
     public fn now(&self) -> Instant { Instant.now() }
     public fn system_time(&self) -> SystemTime { SystemTime.now() }
-    public fn sleep(&self, duration: Duration) { let _ = sleep(duration); }
+    public fn sleep(&self, duration: Duration) { Time.sleep(duration); }
 }
 
 @test

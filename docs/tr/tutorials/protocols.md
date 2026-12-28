@@ -4,7 +4,7 @@ title: Protokoller
 description: "Küçük bir Serialize/Deserialize çatısı oluşturun ve Verum'un arayüz sistemini uygulamalı olarak öğrenin."
 locale: "tr"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "177e7103f36e52d0"
+canonicalSha256: "33dc0835eb1dad6f"
 slug: "/tr/docs/tutorials/protocols"
 ---
 
@@ -58,7 +58,7 @@ gerçek bir çatı bir `Write` protokolü kullanırdı. Oraya geleceğiz.
 
 ```verum
 // src/impls.vr
-mount .self.serialize.*;
+mount self.serialize.*;
 
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
@@ -106,8 +106,8 @@ herhangi bir çift otomatik olarak çalışır.
 
 ```verum
 // src/main.vr
-mount .self.serialize.*;
-mount .self.impls.*;
+mount self.serialize.*;
+mount self.impls.*;
 
 fn main() {
     let mut out = SerializeBuf.new();
@@ -191,11 +191,11 @@ protokolünü hedefler — şunu üretir:
 ```verum
 // Yerleşik @derive(Serialize) tarafından genişletildi:
 implement StdSerialize for ApiUser {
-    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
-        state.serialize_field(&"id", &self.id)?;
-        state.serialize_field(&"name", &self.name)?;
-        state.serialize_field(&"admin", &self.admin)?;
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
         state.end()
     }
 }
@@ -205,7 +205,7 @@ Toplam türleri için yerleşik `@derive(Serialize)` varyant etiketini ve
 yükünü serileştirici arayüzü üzerinden yayar. `core.base.serde.Serialize`
 protokolünü hedeflediğinden (ve özel bir `write(&mut SerializeBuf)`
 yöntemini hedeflemediğinden), Adım 1–5'teki gibi *özel* bir kablo
-protokolünü türetmek kullanıcı tanımlı bir `@meta_macro` türetmesi
+protokolünü türetmek kullanıcı tanımlı bir `@derive_macro("Name")` işleyicisi
 kullanır.
 
 Kendi türetme makronuzu nasıl yazacağınızı görmek için
@@ -267,10 +267,11 @@ implement Deserialize for Int {
 Protokolleri `extends` ile birleştirin:
 
 ```verum
-public type Serde is protocol extends Serialize + Deserialize {
-    // Hem Serialize hem de Deserialize protokollerini gerçekleştiren
-    // her tür otomatik olarak Serde protokolünü de gerçekleştirir.
-};
+public type Serde is protocol extends Serialize + Deserialize {};
+
+// `extends` yukarı yönlü üst protokol gereksinimini bildirir; bu kapsayıcı
+// gerçekleştirim her ikisini de gerçekleştiren her türe `Serde` kazandırır.
+implement<T: Serialize + Deserialize> Serde for T {}
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -281,9 +282,10 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 ```
 
 `Serde` bir **işaretleyici protokoldür** (marker protocol) — yöntem
-eklemez, ancak hem `Serialize` hem de `Deserialize` protokollerini
-gerçekleştiren her tür onu kendiliğinden alır. Bir sınırda tüm
-gidiş-dönüşü talep etmek için kullanışlıdır.
+eklemez ve yukarıdaki kapsayıcı gerçekleştirimle birlikte hem `Serialize`
+hem de `Deserialize` protokollerini gerçekleştiren her tür `T: Serde`
+koşulunu sağlar. Bir sınırda tüm gidiş-dönüşü talep etmek için
+kullanışlıdır.
 
 ## Adım 9 — İlişkili türler {#step-9-associated-types}
 
@@ -348,7 +350,7 @@ implement Serialize for List<Byte> {
 }
 ```
 
-Soysal `implement<T: Serialize> for List<T>`, `List<Int>` veya
+Soysal `implement<T: Serialize> Serialize for List<T>`, `List<Int>` veya
 `List<Text>` için çalışmaya devam eder; derleyici özelleştirilmiş
 sürümü yalnızca `List<Byte>` için kullanır.
 

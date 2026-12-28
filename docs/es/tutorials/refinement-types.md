@@ -4,7 +4,7 @@ title: Tipos de refinamiento
 description: Construye un búfer circular acotado verificado y observa al solucionador SMT descargar cada invariante.
 locale: "es"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/es/docs/tutorials/refinement-types"
 ---
 
@@ -272,13 +272,27 @@ especificado.
 Por defecto, `verum check` realiza la comprobación de tipos y recurre a
 comprobaciones en tiempo de ejecución para las obligaciones que no pueden
 descargarse estáticamente. Para forzar todas las obligaciones a pasar por el
-solucionador SMT, anota la implementación con `@verify(formal)` y ejecuta
-`verum verify`:
+solucionador SMT, anota cada método (o el propio tipo `RingBuffer` —
+`@verify(formal)` se adjunta a funciones, métodos y tipos en lugar de a
+bloques `implement`) y ejecuta `verum verify`:
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... todos los métodos anteriores
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... cuerpo del Paso 4
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... cuerpo del Paso 5
+    }
+
+    // Anota `pop` y `sum` con `@verify(formal)` de la misma manera.
 }
 ```
 
@@ -287,12 +301,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify` informa cada elemento verificado y resume la ejecución.

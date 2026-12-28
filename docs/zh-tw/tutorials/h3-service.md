@@ -4,7 +4,7 @@ title: 建置經驗證的 HTTP/3 服務
 description: 端對端完整教學 —— 在純 Verum 的 Weft 與 HTTP/3 堆疊上進行 TLS 1.3 憑證設定、QUIC 伺服器繫結、請求處理、串流傳輸與可觀測性。
 locale: "zh-tw"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "7496e9b160b85dac"
+canonicalSha256: "f3ef006b417b5e59"
 slug: "/zh-tw/docs/tutorials/h3-service"
 ---
 
@@ -152,10 +152,10 @@ async fn bound_port(options: ServerOptions) -> Result<Int, H3ServerError> {
 mount core.net.h3.request.{H3Method, H3Request, H3Response};
 mount core.net.h3.server.H3Handler;
 mount core.net.weft.metrics.WeftMetricsRegistry;
-mount .self.domain.parse_topic;
+mount self.domain.parse_topic;
 
 public type TickrHandler is {
-    metrics: Shared<WeftMetricsRegistry>,
+    public metrics: Shared<WeftMetricsRegistry>,
 };
 
 implement H3Handler for TickrHandler {
@@ -211,11 +211,11 @@ async fn handle_subscribe(body: List<Byte>) -> H3Response {
 ```verum
 mount core.net.h3.error.H3Error;
 mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
-mount .self.domain.TopicName;
+mount self.domain.TopicName;
 
 public type TopicEventWriter is {
-    topic:  TopicName,
-    events: List<Text>,
+    public topic:  TopicName,
+    public events: List<Text>,
 };
 
 implement H3StreamWriter for TopicEventWriter {

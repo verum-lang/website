@@ -4,7 +4,7 @@ title: 精化型別
 description: 建構經過驗證的有界環形緩衝區，觀察 SMT 求解器如何消除每一項不變式。
 locale: "zh-tw"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/zh-tw/docs/tutorials/refinement-types"
 ---
 
@@ -243,12 +243,25 @@ implement RingBuffer {
 
 ## 步驟 9 — 提升至 `@verify(formal)` {#step-9-promote-to-verify-formal}
 
-預設情況下，`verum check` 會執行型別檢查，並對無法靜態消解的驗證義務退回使用執行期檢查。若要強制所有驗證義務都交由 SMT 求解器處理，請以 `@verify(formal)` 標註該實作並執行 `verum verify`：
+預設情況下，`verum check` 會執行型別檢查，並對無法靜態消解的驗證義務退回使用執行期檢查。若要強制所有驗證義務都交由 SMT 求解器處理，請標註每個方法（或標註 `RingBuffer` 型別本身——`@verify(formal)` 會附著於函式、方法與型別，而非 `implement` 區塊），並執行 `verum verify`：
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... 上述所有方法
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... 步驟 4 中的主體
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... 步驟 5 中的主體
+    }
+
+    // 以相同方式在 `pop` 與 `sum` 上標註 `@verify(formal)`。
 }
 ```
 
@@ -257,12 +270,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify` 會回報每個已驗證的項目並彙總本次執行結果。

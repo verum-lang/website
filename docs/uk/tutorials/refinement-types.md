@@ -4,7 +4,7 @@ title: Типи-уточнення
 description: Побудуйте верифікований обмежений кільцевий буфер і подивіться, як SMT-розв'язувач доводить кожен інваріант.
 locale: "uk"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/uk/docs/tutorials/refinement-types"
 ---
 
@@ -248,13 +248,27 @@ implement RingBuffer {
 
 За замовчуванням `verum check` виконує перевірку типів і переходить до
 перевірок під час виконання для зобов'язань, які неможливо закрити статично.
-Щоб спрямувати всі зобов'язання через SMT-розв'язувач, анотуйте
-реалізацію через `@verify(formal)` і запустіть `verum verify`:
+Щоб спрямувати всі зобов'язання через SMT-розв'язувач, анотуйте кожен метод
+(або сам тип `RingBuffer` — `@verify(formal)` приєднується до функцій,
+методів і типів, а не до блоків `implement`) і запустіть `verum verify`:
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... усі наведені вище методи
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... тіло з Кроку 4
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... тіло з Кроку 5
+    }
+
+    // Анотуйте `pop` і `sum` через `@verify(formal)` так само.
 }
 ```
 
@@ -263,12 +277,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify` звітує про кожен верифікований елемент і підсумовує запуск.

@@ -4,7 +4,7 @@ title: Xây dựng dịch vụ HTTP/3 đã kiểm chứng
 description: Hướng dẫn đầu-cuối — thiết lập chứng chỉ TLS 1.3, gắn kết máy chủ QUIC, xử lý yêu cầu, phát luồng và khả năng quan sát — trên ngăn xếp Weft và HTTP/3 thuần Verum.
 locale: "vi"
 canonicalId: "tutorials/h3-service"
-canonicalSha256: "7496e9b160b85dac"
+canonicalSha256: "f3ef006b417b5e59"
 slug: "/vi/docs/tutorials/h3-service"
 ---
 
@@ -182,10 +182,10 @@ truyền một `Heap<dyn H3Handler>` vào `server.run_with`.
 mount core.net.h3.request.{H3Method, H3Request, H3Response};
 mount core.net.h3.server.H3Handler;
 mount core.net.weft.metrics.WeftMetricsRegistry;
-mount .self.domain.parse_topic;
+mount self.domain.parse_topic;
 
 public type TickrHandler is {
-    metrics: Shared<WeftMetricsRegistry>,
+    public metrics: Shared<WeftMetricsRegistry>,
 };
 
 implement H3Handler for TickrHandler {
@@ -247,11 +247,11 @@ kiểm soát áp suất ngược điều khiển luồng:
 ```verum
 mount core.net.h3.error.H3Error;
 mount core.net.h3.streaming.{H3DataSink, H3StreamWriter, H3StreamingResponse};
-mount .self.domain.TopicName;
+mount self.domain.TopicName;
 
 public type TopicEventWriter is {
-    topic:  TopicName,
-    events: List<Text>,
+    public topic:  TopicName,
+    public events: List<Text>,
 };
 
 implement H3StreamWriter for TopicEventWriter {

@@ -4,7 +4,7 @@ title: Tipi di raffinamento
 description: Costruisci un ring buffer limitato verificato e osserva il risolutore SMT scaricare ogni invariante.
 locale: "it"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/it/docs/tutorials/refinement-types"
 ---
 
@@ -273,14 +273,27 @@ specificato.
 
 Per impostazione predefinita, `verum check` esegue il type checking e ripiega su
 controlli a runtime per gli obblighi che non possono essere scaricati
-staticamente. Per forzare il passaggio di tutti gli obblighi attraverso il
-risolutore SMT, annota l'implementazione con `@verify(formal)` ed esegui
-`verum verify`:
+staticamente. Per forzare il passaggio di tutti gli obblighi attraverso il risolutore SMT,
+annota ogni metodo (o il tipo `RingBuffer` stesso — `@verify(formal)` si applica
+a funzioni, metodi e tipi anziché ai blocchi `implement`) ed esegui `verum verify`:
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... tutti i metodi sopra
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... corpo dal Passo 4
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... corpo dal Passo 5
+    }
+
+    // Annota `pop` e `sum` con `@verify(formal)` allo stesso modo.
 }
 ```
 
@@ -289,12 +302,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify` segnala ogni elemento verificato e riepiloga l'esecuzione.

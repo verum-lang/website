@@ -4,7 +4,7 @@ title: Giao thức
 description: Xây dựng một framework tuần tự hóa/giải tuần tự hóa nhỏ và học trực tiếp hệ thống giao diện của Verum.
 locale: "vi"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "177e7103f36e52d0"
+canonicalSha256: "33dc0835eb1dad6f"
 slug: "/vi/docs/tutorials/protocols"
 ---
 
@@ -59,7 +59,7 @@ sẽ tiến tới đó.
 
 ```verum
 // src/impls.vr
-mount .self.serialize.*;
+mount self.serialize.*;
 
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
@@ -107,8 +107,8 @@ phần đều là `Serialize` sẽ hoạt động tự động.
 
 ```verum
 // src/main.vr
-mount .self.serialize.*;
-mount .self.impls.*;
+mount self.serialize.*;
+mount self.impls.*;
 
 fn main() {
     let mut out = SerializeBuf.new();
@@ -190,11 +190,11 @@ type ApiUser is {
 ```verum
 // Được khai triển bởi @derive(Serialize) tích hợp:
 implement StdSerialize for ApiUser {
-    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
-        state.serialize_field(&"id", &self.id)?;
-        state.serialize_field(&"name", &self.name)?;
-        state.serialize_field(&"admin", &self.admin)?;
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
         state.end()
     }
 }
@@ -203,7 +203,7 @@ implement StdSerialize for ApiUser {
 Đối với kiểu tổng, `@derive(Serialize)` tích hợp phát ra thẻ biến thể và tải trọng
 thông qua giao diện bộ tuần tự hóa. Vì nó nhắm tới `core.base.serde.Serialize`
 (chứ không phải một phương thức `write(&mut SerializeBuf)` tùy chỉnh), nên việc dẫn xuất
-một giao thức dây *tùy chỉnh* như ở các Bước 1–5 sẽ dùng một derive `@meta_macro`
+một giao thức dây *tùy chỉnh* như ở các Bước 1–5 sẽ dùng một trình xử lý `@derive_macro("Name")`
 do người dùng định nghĩa.
 
 Xem [cookbook/write-a-derive](/vi/docs/cookbook/write-a-derive) để biết
@@ -264,10 +264,11 @@ implement Deserialize for Int {
 Kết hợp các giao thức bằng `extends`:
 
 ```verum
-public type Serde is protocol extends Serialize + Deserialize {
-    // Bất kỳ kiểu nào triển khai cả Serialize và Deserialize
-    // đều tự động triển khai Serde.
-};
+public type Serde is protocol extends Serialize + Deserialize {};
+
+// `extends` khai báo ràng buộc giao thức cha hướng lên; triển khai phủ quát
+// (blanket implementation) này cấp `Serde` cho mọi kiểu triển khai cả hai.
+implement<T: Serialize + Deserialize> Serde for T {}
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -278,9 +279,10 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 ```
 
 `Serde` là một **giao thức đánh dấu (marker protocol)** — nó không thêm
-phương thức nào, nhưng bất kỳ kiểu nào triển khai cả `Serialize` và
-`Deserialize` đều tự động có nó. Rất hữu ích khi cần đòi hỏi toàn bộ
-quy trình khứ hồi tại một ranh giới API.
+phương thức nào, và khi kết hợp với triển khai phủ quát ở trên, bất kỳ
+kiểu nào triển khai cả `Serialize` và `Deserialize` đều thỏa mãn
+`T: Serde`. Rất hữu ích khi cần đòi hỏi toàn bộ quy trình khứ hồi tại
+một ranh giới API.
 
 ## Bước 9 — Kiểu liên kết (Associated types) {#step-9-associated-types}
 
@@ -344,7 +346,7 @@ implement Serialize for List<Byte> {
 }
 ```
 
-Triển khai tổng quát `implement<T: Serialize> for List<T>` vẫn hoạt động
+Triển khai tổng quát `implement<T: Serialize> Serialize for List<T>` vẫn hoạt động
 cho `List<Int>` hay `List<Text>`; trình biên dịch chỉ sử dụng phiên bản
 chuyên biệt hóa cho `List<Byte>`.
 

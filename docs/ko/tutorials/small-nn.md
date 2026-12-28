@@ -4,7 +4,7 @@ title: "작은 신경망 학습하기"
 description: "math.nn, 자동 미분(autodiff), 동적 텐서를 활용한 MNIST 분류기입니다."
 locale: "ko"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "c6a045a055647025"
+canonicalSha256: "5a0d0e6cff9c0f05"
 slug: "/ko/docs/tutorials/small-nn"
 ---
 
@@ -114,8 +114,8 @@ mount core.math.nn.{Linear, Module, Parameter, Parameterized, relu};
 mount core.math.tensor.DynTensor;
 
 public type MNISTNet is {
-    fc1: Linear,
-    fc2: Linear,
+    public fc1: Linear,
+    public fc2: Linear,
 };
 
 implement MNISTNet {
@@ -137,13 +137,13 @@ implement Module<DynTensor<Float>, DynTensor<Float>> for MNISTNet {
 
     fn parameters(&self) -> List<&DynTensor<Float>> {
         let mut ps = self.fc1.parameters();
-        ps.extend(self.fc2.parameters());
+        ps.extend(self.fc2.parameters().into_iter());
         ps
     }
 
     fn parameters_mut(&mut self) -> List<&mut DynTensor<Float>> {
         let mut ps = self.fc1.parameters_mut();
-        ps.extend(self.fc2.parameters_mut());
+        ps.extend(self.fc2.parameters_mut().into_iter());
         ps
     }
 }
@@ -151,13 +151,13 @@ implement Module<DynTensor<Float>, DynTensor<Float>> for MNISTNet {
 implement Parameterized for MNISTNet {
     fn params(&self) -> List<&Parameter> {
         let mut ps = self.fc1.params();
-        ps.extend(self.fc2.params());
+        ps.extend(self.fc2.params().into_iter());
         ps
     }
 
     fn params_mut(&mut self) -> List<&mut Parameter> {
         let mut ps = self.fc1.params_mut();
-        ps.extend(self.fc2.params_mut());
+        ps.extend(self.fc2.params_mut().into_iter());
         ps
     }
 }
@@ -171,9 +171,10 @@ implement Parameterized for MNISTNet {
 가능해집니다.
 
 `Linear.new`는 `in_features`로 스케일링된 **Kaiming 균등(Kaiming uniform)**
-초기화를 사용합니다. 레이어에 Xavier 스케일링이 필요할 때는
-`layer.weight`에 대해 `Parameter.xavier_uniform(&mut self, fan_in, fan_out)`을
-호출하십시오.
+초기화를 사용합니다. `Linear`의 `weight` 및 `bias` 필드는
+`core.math.nn` 내부 전용(private)이므로, Xavier 스케일링으로 레이어를
+재초기화할 때는 `layer.params_mut()`를 통해 수행합니다(예: 반환된
+가중치 `Parameter`에 대해 `params[0].xavier_uniform(fan_in, fan_out)` 호출).
 :::
 
 ## 4. 학습 단계 {#4-training-step}
@@ -181,7 +182,7 @@ implement Parameterized for MNISTNet {
 `src/train.vr`:
 
 ```verum
-mount core.math.autodiff.value_and_grad;
+mount core.math.autodiff.vjp;
 mount core.math.nn.{
     AdamW, Module, Optimizer, Parameter, Parameterized,
     clip_grad_norm, relu,
@@ -190,7 +191,7 @@ mount core.math.tensor.{
     DynTensor, add, cross_entropy, matmul, one_hot,
     top_k_accuracy, transpose,
 };
-mount .self.model.MNISTNet;
+mount self.model.MNISTNet;
 
 fn forward_with_weights(
     images: &DynTensor<Float>,
@@ -211,40 +212,44 @@ public fn train_step(
 ) -> Float {
     let targets: DynTensor<Float> = one_hot<Float>(labels, 10);
 
-    let w1 = model.fc1.weight.data.clone();
-    let b1 = model.fc1.bias.as_ref().unwrap().data.clone();
-    let w2 = model.fc2.weight.data.clone();
-    let b2 = model.fc2.bias.as_ref().unwrap().data.clone();
+    // `Linear.weight`/`bias`와 `Parameter.data`는 `core.math` 내부 전용입니다.
+    // `Module.parameters()`는 `[w1, b1, w2, b2]` 순서로 읽기 전용 텐서 뷰를 노출합니다.
+    let tensors = model.parameters();
+    let w1 = tensors[0].clone();
+    let b1 = tensors[1].clone();
+    let w2 = tensors[2].clone();
+    let b2 = tensors[3].clone();
 
-    // `value_and_grad`는 스칼라 반환 함수 `fn(In) -> Float`를
-    // `fn(In) -> (Float, In.Cotangent)`로 변환합니다.
-    let (loss, d_w1) = value_and_grad(|w: DynTensor<Float>| {
+    // `vjp`는 `In: Differentiable`만 요구합니다(반면 `value_and_grad`는
+    // `In: Copy`를 추가로 요구하므로 힙 기반 `DynTensor<Float>`보다는 스칼라 입력에 적합합니다).
+    let r_w1 = vjp(|w: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w, &b1, &w2, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(w1.clone());
+    }, w1.clone());
+    let loss = *r_w1.primal();
+    let d_w1 = r_w1.pullback(1.0);
 
-    let (_, d_b1) = value_and_grad(|b: DynTensor<Float>| {
+    let d_b1 = vjp(|b: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b, &w2, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(b1.clone());
+    }, b1.clone()).pullback(1.0);
 
-    let (_, d_w2) = value_and_grad(|w: DynTensor<Float>| {
+    let d_w2 = vjp(|w: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b1, &w, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(w2.clone());
+    }, w2.clone()).pullback(1.0);
 
-    let (_, d_b2) = value_and_grad(|b: DynTensor<Float>| {
+    let d_b2 = vjp(|b: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b1, &w2, &b);
         cross_entropy(&logits, &targets, -1)
-    })(b2.clone());
+    }, b2.clone()).pullback(1.0);
 
-    // 각 Parameter에 기울기를 누적하고, 전역 노름을 클리핑한 뒤, 스텝을 실행합니다.
-    model.fc1.weight.accumulate_grad(&d_w1);
-    model.fc1.bias.as_mut().unwrap().accumulate_grad(&d_b1);
-    model.fc2.weight.accumulate_grad(&d_w2);
-    model.fc2.bias.as_mut().unwrap().accumulate_grad(&d_b2);
-
+    // `params_mut()`를 통해 각 Parameter에 기울기를 누적하고, 전역 노름을 클리핑한 뒤, 스텝을 실행합니다.
     let mut params: List<&mut Parameter> = model.params_mut();
+    params[0].accumulate_grad(&d_w1);
+    params[1].accumulate_grad(&d_b1);
+    params[2].accumulate_grad(&d_w2);
+    params[3].accumulate_grad(&d_b2);
     let _norm = clip_grad_norm(&mut params, 5.0);
     optimiser.step(&mut params);
     optimiser.zero_grad(&mut params);
@@ -275,9 +280,9 @@ mount core.math.tensor.{DynTensor, index_select};
 mount core.random.deterministic.Rng;
 mount core.sync.Mutex;
 mount core.time.Instant;
-mount .self.data.{load_images, load_labels};
-mount .self.model.MNISTNet;
-mount .self.train.{accuracy, train_step};
+mount self.data.{load_images, load_labels};
+mount self.model.MNISTNet;
+mount self.train.{accuracy, train_step};
 
 const BATCH_SIZE: USize = 64;
 const EPOCHS: Int = 10;
@@ -401,7 +406,7 @@ fn run_training() using [Random, ComputeDevice] {
 
 ```verum
 mount core.context.random.Random;
-mount core.math.autodiff.value_and_grad;
+mount core.math.autodiff.vjp;
 mount core.math.gpu.{CPUDevice, ComputeDevice};
 mount core.math.nn.{Module, Parameterized};
 mount core.math.tensor.{DynTensor, add, cross_entropy, matmul, one_hot, sum, transpose};
@@ -431,11 +436,15 @@ fn output_layer_produces_finite_gradients() {
         let targets: DynTensor<Float> = one_hot<Float>(&y, 10);
 
         let h = relu(&m.fc1.forward(x));
-        let b2 = m.fc2.bias.as_ref().unwrap().data.clone();
-        let (loss, grad_w2) = value_and_grad(|w2: DynTensor<Float>| {
+        let fc2_tensors = m.fc2.parameters();
+        let w2 = fc2_tensors[0].clone();
+        let b2 = fc2_tensors[1].clone();
+        let res = vjp(|w2: DynTensor<Float>| {
             let logits = add(&matmul(&h, &transpose(&w2)), &b2);
             cross_entropy(&logits, &targets, -1)
-        })(m.fc2.weight.data.clone());
+        }, w2);
+        let loss = *res.primal();
+        let grad_w2 = res.pullback(1.0);
 
         assert(loss.is_finite());
         assert_eq(grad_w2.dim(0), 10);
@@ -499,17 +508,20 @@ final test accuracy: 97.82%
 ## 자동 미분(autodiff) 연결 동작 원리 {#how-the-autodiff-plumbing-works}
 
 ```verum
-let evaluate = value_and_grad(|w: DynTensor<Float>| {
+let res = vjp(|w: DynTensor<Float>| {
     let logits = forward_with_weights(images, &w, &b1, &w2, &b2);
     cross_entropy(&logits, &targets, -1)
-});
-let (loss, grad_w) = evaluate(w1.clone());
+}, w1.clone());
+let loss = *res.primal();
+let grad_w = res.pullback(1.0);
 ```
 
-1. `value_and_grad`는 하나의 스칼라 반환 함수 `f: fn(In) -> Float`를 받아
-   미분된 함수 `fn(In) -> (Float, In.Cotangent)`를 반환합니다.
-2. 이 함수를 평가하면 원시(primal) 계산을 위한 **역방향 모드(reverse-mode)** 테이프를
-   기록하고 `1.0`으로 역전파(backward pass)를 시작합니다.
+1. `vjp`는 미분 가능한 함수 `f: fn(In) -> Out`과 입력 `x: In`을 받습니다
+   (`In: Differentiable`이며 `Copy`는 요구하지 않는 반면, `value_and_grad`는
+   `In: Differentiable + Copy`를 요구하므로 스칼라나 복사 가능한 레코드용입니다).
+2. `vjp(f, x)`를 평가하면 원시(primal) 계산을 위한 **역방향 모드(reverse-mode)**
+   테이프를 기록하고 `.primal()`과 `.pullback(1.0)`을 노출하는 `VJPResult`를
+   반환합니다.
 3. 각 매개변수의 기울기는 `Parameter.accumulate_grad`를 통해 해당 `Parameter` 레코드에
    누적됩니다.
 4. `clip_grad_norm(&mut params, 5.0)`은 `model.params_mut()` 전반의 전역 L2 노름을
@@ -533,7 +545,8 @@ let (loss, grad_w) = evaluate(w1.clone());
 - `DynTensor.zeros(&[n, 784])`, `DynTensor.from_slice`, `DynTensor<USize>.from_indices`를 통한
   **동적 텐서와 명시적 형상(shape)**.
 - `core.math.nn`의 **`Module<In, Out>` 및 `Parameterized` 프로토콜**.
-- 학습 루프를 위한 **`value_and_grad`, `cross_entropy`, `clip_grad_norm`**.
+- 학습 루프를 위한 **`vjp`, `cross_entropy`, `clip_grad_norm`**
+  (그리고 `Copy` / 스칼라 함수용 `value_and_grad`).
 - 설정 가능한 베타 값과 분리된 가중치 감쇠를 지원하는 **`AdamW` 옵티마이저**.
 - `verum.toml`의 `[profile.release] opt_level = 3` 및 `[llvm] target_cpu = "native"`를 통한
   **네이티브 SIMD 벡터화**.

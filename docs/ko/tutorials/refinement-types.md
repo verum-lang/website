@@ -4,7 +4,7 @@ title: "정제 타입"
 description: "검증된 바운드 링 버퍼를 구현하며 SMT 솔버가 모든 불변식을 검증하는 과정을 살펴봅니다."
 locale: "ko"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/ko/docs/tutorials/refinement-types"
 ---
 
@@ -262,12 +262,25 @@ implement RingBuffer {
 
 ## 9단계 — `@verify(formal)`로 승격하기 {#step-9-promote-to-verify-formal}
 
-기본적으로 `verum check`는 타입 검사를 수행하고 정적으로 해소할 수 없는 의무는 런타임 검사로 폴백합니다. 모든 의무를 SMT 솔버로 처리하도록 강제하려면 구현에 `@verify(formal)` 어노테이션을 달고 `verum verify`를 실행하십시오:
+기본적으로 `verum check`는 타입 검사를 수행하고 정적으로 해소할 수 없는 의무는 런타임 검사로 폴백합니다. 모든 의무를 SMT 솔버로 처리하도록 강제하려면 각 메서드(또는 `RingBuffer` 타입 자체 — `@verify(formal)`은 `implement` 블록이 아니라 함수, 메서드, 타입에 부착됩니다)에 `@verify(formal)` 어노테이션을 달고 `verum verify`를 실행하십시오:
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... 위의 모든 메서드
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... 4단계의 본문
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... 5단계의 본문
+    }
+
+    // `pop`과 `sum`에도 동일한 방식으로 `@verify(formal)` 어노테이션을 답니다.
 }
 ```
 
@@ -276,12 +289,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify`는 검증된 각 항목을 보고하고 실행 결과를 요약합니다.

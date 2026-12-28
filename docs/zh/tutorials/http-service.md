@@ -4,7 +4,7 @@ title: 构建一个经验证的 HTTP 服务
 description: 使用精化类型、nursery 并发和注入式存储构建微型短链接服务。
 locale: "zh"
 canonicalId: "tutorials/http-service"
-canonicalSha256: "01485ea0f2c5cf29"
+canonicalSha256: "7f1eee4ed1e92c98"
 slug: "/zh/docs/tutorials/http-service"
 ---
 
@@ -79,10 +79,10 @@ public type TargetUrl is Text {
 /// 存储的映射记录。
 @derive(Clone)
 public type Link is {
-    code:    Code,
-    target:  TargetUrl,
-    created: Instant,
-    hits:    Int { self >= 0 },
+    public code:    Code,
+    public target:  TargetUrl,
+    public created: Instant,
+    public hits:    Int { self >= 0 },
 };
 
 public fn parse_code(raw: Text) -> Result<Code, Text> {
@@ -114,7 +114,7 @@ public fn parse_target_url(raw: Text) -> Result<TargetUrl, Text> {
 `src/store.vr`：
 
 ```verum
-mount .self.domain.{Code, Link};
+mount self.domain.{Code, Link};
 
 /// 短链接服务的存储抽象——使我们可以在不触碰服务层的情况下
 /// 切换实现（内存 / Postgres / Redis）。
@@ -126,7 +126,7 @@ public context protocol Store {
 }
 
 public type StoreError is
-    | Conflict { code: Code }
+    | Conflict { public code: Code }
     | Unavailable(Text)
     | Internal(Text);
 ```
@@ -138,7 +138,7 @@ public type StoreError is
 ```verum
 mount core.text.Text;
 mount core.text.regex.Regex;
-mount .self.domain.Code;
+mount self.domain.Code;
 
 const ALPHABET: &Text =
     &"abcdefghjkmnpqrstuvwxyz23456789";          // 排除 0/o/1/l
@@ -182,8 +182,8 @@ public fn generate(seed: UInt64, length: Int { 6 <= self && self <= 10 })
 ```verum
 mount core.collections.map.{Map, MapEntry};
 mount core.sync.rwlock.RwLock;
-mount .self.domain.{Code, Link};
-mount .self.store.{Store, StoreError};
+mount self.domain.{Code, Link};
+mount self.store.{Store, StoreError};
 
 public type MemoryStore is {
     inner: Shared<RwLock<Map<Code, Link>>>,
@@ -242,9 +242,9 @@ mount core.net.weft.error.WeftError;
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.text.Text;
 mount core.time.Instant;
-mount .self.codegen;
-mount .self.domain.{Link, parse_code, parse_target_url};
-mount .self.store.Store;
+mount self.codegen;
+mount self.domain.{Link, parse_code, parse_target_url};
+mount self.store.Store;
 
 fn extract_target(body: &[Byte]) -> Result<Text, Error> {
     let doc = decode_bytes(body)
@@ -364,26 +364,27 @@ implement Handler for ShortlHandler {
 
 ```verum
 mount core.async.executor.RuntimeBuilder;
-mount core.async.timer.sleep;
 mount core.base.result.Error;
 mount core.context.standard.{Clock, ContextLogLevel, ContextLogRecord, Logger};
 mount core.net.weft.app.WeftApp;
 mount core.signal.ctrl_c;
-mount core.time.{Duration, Instant, SystemTime};
-mount .self.http.ShortlHandler;
-mount .self.store.Store;
-mount .self.store_memory.MemoryStore;
+mount core.time.{Duration, Instant, SystemTime, Time};
+mount self.http.ShortlHandler;
+mount self.store.Store;
+mount self.store_memory.MemoryStore;
 
 const MAX_INFLIGHT: Int = 1024;     // 并发连接数上限
 
-/// 基于 `Instant` 和 `SystemTime` 的生产级 `Clock` 提供者。
+/// 基于 `Instant`、`SystemTime` 和 `Time.sleep` 的生产级 `Clock` 提供者。
 public type WallClock is {};
 
 implement WallClock {
     public fn now(&self) -> Instant { Instant.now() }
     public fn system_time(&self) -> SystemTime { SystemTime.now() }
     public fn sleep(&self, duration: Duration) {
-        let _ = sleep(duration);
+        // `Clock.sleep` 是同步方法；请使用 `Time.sleep`，而非惰性的
+        // `core.async.timer.sleep` future。
+        Time.sleep(duration);
     }
 }
 
@@ -499,7 +500,7 @@ fn codegen_produces_valid_code() {
 }
 
 @property
-fn codegen_is_always_valid(seed: UInt64, length: Int { 6 <= self && self <= 10 }) {
+fn codegen_is_always_valid(seed: UInt64, length: Int { 6 <= it && it <= 10 }) {
     let c = codegen.generate(seed, length);
     assert_eq(c.len(), length);
     assert(rx#"^[a-hj-km-np-z2-9]+$".is_match(c));

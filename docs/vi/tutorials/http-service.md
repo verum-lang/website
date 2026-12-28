@@ -4,7 +4,7 @@ title: Xây dựng dịch vụ HTTP đã kiểm chứng
 description: Trình rút gọn URL nhỏ gọn với kiểu tinh chỉnh, đồng thời hóa bằng nursery và lưu trữ được tiêm qua ngữ cảnh.
 locale: "vi"
 canonicalId: "tutorials/http-service"
-canonicalSha256: "01485ea0f2c5cf29"
+canonicalSha256: "7f1eee4ed1e92c98"
 slug: "/vi/docs/tutorials/http-service"
 ---
 
@@ -83,10 +83,10 @@ public type TargetUrl is Text {
 /// Bản ánh xạ được lưu trữ.
 @derive(Clone)
 public type Link is {
-    code:    Code,
-    target:  TargetUrl,
-    created: Instant,
-    hits:    Int { self >= 0 },
+    public code:    Code,
+    public target:  TargetUrl,
+    public created: Instant,
+    public hits:    Int { self >= 0 },
 };
 
 public fn parse_code(raw: Text) -> Result<Code, Text> {
@@ -122,7 +122,7 @@ chỉ diễn ra một lần tại ranh giới.
 `src/store.vr`:
 
 ```verum
-mount .self.domain.{Code, Link};
+mount self.domain.{Code, Link};
 
 /// Kho lưu trữ cho trình rút gọn URL — trừu tượng hóa để có thể hoán đổi
 /// cài đặt (trong bộ nhớ / Postgres / Redis) mà không cần chạm vào tầng dịch vụ.
@@ -134,7 +134,7 @@ public context protocol Store {
 }
 
 public type StoreError is
-    | Conflict { code: Code }
+    | Conflict { public code: Code }
     | Unavailable(Text)
     | Internal(Text);
 ```
@@ -146,7 +146,7 @@ public type StoreError is
 ```verum
 mount core.text.Text;
 mount core.text.regex.Regex;
-mount .self.domain.Code;
+mount self.domain.Code;
 
 const ALPHABET: &Text =
     &"abcdefghjkmnpqrstuvwxyz23456789";          // loại bỏ 0/o/1/l
@@ -193,8 +193,8 @@ và vị từ biểu thức chính quy.
 ```verum
 mount core.collections.map.{Map, MapEntry};
 mount core.sync.rwlock.RwLock;
-mount .self.domain.{Code, Link};
-mount .self.store.{Store, StoreError};
+mount self.domain.{Code, Link};
+mount self.store.{Store, StoreError};
 
 public type MemoryStore is {
     inner: Shared<RwLock<Map<Code, Link>>>,
@@ -253,9 +253,9 @@ mount core.net.weft.error.WeftError;
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.text.Text;
 mount core.time.Instant;
-mount .self.codegen;
-mount .self.domain.{Link, parse_code, parse_target_url};
-mount .self.store.Store;
+mount self.codegen;
+mount self.domain.{Link, parse_code, parse_target_url};
+mount self.store.Store;
 
 fn extract_target(body: &[Byte]) -> Result<Text, Error> {
     let doc = decode_bytes(body)
@@ -375,26 +375,27 @@ implement Handler for ShortlHandler {
 
 ```verum
 mount core.async.executor.RuntimeBuilder;
-mount core.async.timer.sleep;
 mount core.base.result.Error;
 mount core.context.standard.{Clock, ContextLogLevel, ContextLogRecord, Logger};
 mount core.net.weft.app.WeftApp;
 mount core.signal.ctrl_c;
-mount core.time.{Duration, Instant, SystemTime};
-mount .self.http.ShortlHandler;
-mount .self.store.Store;
-mount .self.store_memory.MemoryStore;
+mount core.time.{Duration, Instant, SystemTime, Time};
+mount self.http.ShortlHandler;
+mount self.store.Store;
+mount self.store_memory.MemoryStore;
 
 const MAX_INFLIGHT: Int = 1024;     // cận trên số kết nối đồng thời
 
-/// Trình cung cấp `Clock` cho môi trường thực tế dựa trên `Instant` và `SystemTime`.
+/// Trình cung cấp `Clock` cho môi trường thực tế dựa trên `Instant`, `SystemTime` và `Time.sleep`.
 public type WallClock is {};
 
 implement WallClock {
     public fn now(&self) -> Instant { Instant.now() }
     public fn system_time(&self) -> SystemTime { SystemTime.now() }
     public fn sleep(&self, duration: Duration) {
-        let _ = sleep(duration);
+        // `Clock.sleep` là đồng bộ; hãy dùng `Time.sleep` thay vì future lười
+        // `core.async.timer.sleep`.
+        Time.sleep(duration);
     }
 }
 
@@ -517,7 +518,7 @@ fn codegen_produces_valid_code() {
 }
 
 @property
-fn codegen_is_always_valid(seed: UInt64, length: Int { 6 <= self && self <= 10 }) {
+fn codegen_is_always_valid(seed: UInt64, length: Int { 6 <= it && it <= 10 }) {
     let c = codegen.generate(seed, length);
     assert_eq(c.len(), length);
     assert(rx#"^[a-hj-km-np-z2-9]+$".is_match(c));

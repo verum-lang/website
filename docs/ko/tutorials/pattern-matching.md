@@ -4,7 +4,7 @@ title: "패턴 매칭"
 description: "작은 표현식 언어 인터프리터를 구현하며 모든 패턴 형태를 실제로 살펴봅니다."
 locale: "ko"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "7348813ce515106e"
+canonicalSha256: "873421f459b8e68b"
 slug: "/ko/docs/tutorials/pattern-matching"
 ---
 
@@ -155,7 +155,7 @@ implement TokenCursor {
         Self { tokens, pos: 0 }
     }
 
-    fn peek(&self) -> Maybe<&Token> {
+    fn peek(&self) -> Maybe<Token> {
         self.tokens.get(self.pos)
     }
 
@@ -182,7 +182,7 @@ fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
 fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
     let mut items = List.new();
     while let Maybe.Some(t) = tokens.peek() {
-        if *t == Token.RParen { tokens.next(); break; }
+        if t == Token.RParen { tokens.next(); break; }
         items.push(Heap.new(parse(tokens)?));
     }
     Maybe.Some(Expr.List(items))
@@ -238,10 +238,7 @@ implement Env {
     }
 
     fn lookup(&self, name: &Text) -> Maybe<Value> {
-        match self.bindings.get(name) {
-            Maybe.Some(v) => Maybe.Some(v.clone()),
-            Maybe.None    => Maybe.None,
-        }
+        self.bindings.get(name.clone())
     }
 
     fn define(&mut self, name: Text, value: Value) {
@@ -390,20 +387,27 @@ Verum의 `is` 연산자는 전체 `match`를 작성하지 않고도 패턴을 �
 
 ```verum
 fn is_special_form(e: &Expr) -> Bool {
-    e is Expr.List(items) && items.len() > 0 && {
-        if let Expr.Symbol(name) = &*items[0] {
-            name is "if" | "let" | "lambda" | "+"
-        } else { false }
+    if let Expr.List(items) = e {
+        if items.len() > 0 {
+            if let Expr.Symbol(name) = &*items[0] {
+                return name is "if" | "let" | "lambda" | "+";
+            }
+        }
     }
+    false
 }
 ```
+
+불리언 패턴 검사에는 `is`를 사용하십시오(`is` 패턴 내부에서 도입된 바인딩은
+`if`/`while` 조건문 밖의 `&&`를 넘어 전파되지 않으므로, 구조 분해된 페이로드가
+필요할 때는 `if let` 또는 `match`를 사용하십시오).
 
 타입 테스트 패턴은 컴파일 타임 타입으로 값을 좁힙니다:
 
 ```verum
-fn describe_typed<T>(v: &T) -> Text {
+fn describe_typed<T>(v: T) -> Text {
     match v {
-        v is Int         => f"int {v}",       // v가 &Int로 좁혀짐
+        v is Int         => f"int {v}",       // v가 Int로 좁혀짐
         v is Text        => f"str {v:?}",
         v is List<Value> => f"list of {v.len()}",
         _                => "unknown",

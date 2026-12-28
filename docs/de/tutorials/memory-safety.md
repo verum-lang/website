@@ -4,7 +4,7 @@ title: "Speichersicherheit (CBGR)"
 description: "Eine doppelt verkettete Liste auf drei Arten implementieren, um Referenzen der Stufe 0, Stufe 1 und Stufe 2 zu verstehen."
 locale: "de"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "8d849438572045a0"
+canonicalSha256: "01831f109dd367d0"
 slug: "/de/docs/tutorials/memory-safety"
 ---
 
@@ -47,15 +47,15 @@ Erstellen Sie `src/lib.vr`:
 
 ```verum
 public type Node<T> is {
-    value: T,
-    next:  Maybe<Int>,
-    prev:  Maybe<Int>,
+    public value: T,
+    public next:  Maybe<Int>,
+    public prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // Stufe 0 — durchgängig einfaches &T
-    nodes: List<Node<T>>,
-    head:  Maybe<Int>,
-    tail:  Maybe<Int>,
+    public(cog) nodes: List<Node<T>>,
+    public(cog) head:  Maybe<Int>,
+    public(cog) tail:  Maybe<Int>,
 };
 ```
 
@@ -236,6 +236,10 @@ implement<T> RawDll<T> {
         }
     }
 
+    public fn len(&self) -> Int {
+        self.len
+    }
+
     // SAFETY: Aufruf mit exklusivem Zugriff auf `self`; keine externen Zeiger
     //         aliasieren `self.head`; allozierte Knoten werden in `Drop` über `cbgr_dealloc` freigegeben.
     public unsafe fn push_front(&mut self, value: T) {
@@ -356,7 +360,7 @@ fn main() {
     // SAFETY: `raw` gehört ausschließlich `main`; die Knoten werden durch `Drop` freigegeben.
     unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
 
-    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len()}");
 }
 
 @test

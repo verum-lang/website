@@ -4,7 +4,7 @@ title: Bellek Güvenliği (CBGR)
 description: Katman 0, Katman 1 ve Katman 2 referanslarını anlamak için üç farklı yoldan çift yönlü bağlı liste oluşturun.
 locale: "tr"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "8d849438572045a0"
+canonicalSha256: "01831f109dd367d0"
 slug: "/tr/docs/tutorials/memory-safety"
 ---
 
@@ -47,15 +47,15 @@ $ cd dll
 
 ```verum
 public type Node<T> is {
-    value: T,
-    next:  Maybe<Int>,
-    prev:  Maybe<Int>,
+    public value: T,
+    public next:  Maybe<Int>,
+    public prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // katman 0 — baştan sona yalın &T
-    nodes: List<Node<T>>,
-    head:  Maybe<Int>,
-    tail:  Maybe<Int>,
+    public(cog) nodes: List<Node<T>>,
+    public(cog) head:  Maybe<Int>,
+    public(cog) tail:  Maybe<Int>,
 };
 ```
 
@@ -237,6 +237,10 @@ implement<T> RawDll<T> {
         }
     }
 
+    public fn len(&self) -> Int {
+        self.len
+    }
+
     // SAFETY: `self` üzerinde münhasır erişimle çağrılır; hiçbir harici
     //         işaretçi `self.head` ile takma ad (alias) oluşturmaz; ayrılan
     //         düğümler `Drop` içinde `cbgr_dealloc` ile geri kazanılır.
@@ -361,7 +365,7 @@ fn main() {
     // SAFETY: `raw` münhasıran `main` tarafından sahiplenilir; düğümler `Drop` ile geri kazanılır.
     unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
 
-    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len()}");
 }
 
 @test

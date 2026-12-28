@@ -55,7 +55,7 @@ there.
 
 ```verum
 // src/impls.vr
-mount .self.serialize.*;
+mount self.serialize.*;
 
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
@@ -103,8 +103,8 @@ are themselves `Serialize` work automatically.
 
 ```verum
 // src/main.vr
-mount .self.serialize.*;
-mount .self.impls.*;
+mount self.serialize.*;
+mount self.impls.*;
 
 fn main() {
     let mut out = SerializeBuf.new();
@@ -187,11 +187,11 @@ generates:
 ```verum
 // Expanded by built-in @derive(Serialize):
 implement StdSerialize for ApiUser {
-    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
-        state.serialize_field(&"id", &self.id)?;
-        state.serialize_field(&"name", &self.name)?;
-        state.serialize_field(&"admin", &self.admin)?;
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
         state.end()
     }
 }
@@ -201,7 +201,7 @@ For sum types, built-in `@derive(Serialize)` emits the variant tag and
 payload via the serializer interface. Because it targets
 `core.base.serde.Serialize` (and not a custom `write(&mut SerializeBuf)`
 method), deriving a *custom* wire protocol like the one in Steps 1–5 uses
-a user-defined `@meta_macro` derive.
+a user-defined `@derive_macro("Name")` handler.
 
 See [cookbook/write-a-derive](/docs/cookbook/write-a-derive) for how
 to write your own derive macro — it's the same machinery.
@@ -261,10 +261,11 @@ implement Deserialize for Int {
 Combine protocols with `extends`:
 
 ```verum
-public type Serde is protocol extends Serialize + Deserialize {
-    // Any type that implements both Serialize and Deserialize
-    // automatically implements Serde.
-};
+public type Serde is protocol extends Serialize + Deserialize {};
+
+// `extends` declares the upward superprotocol requirement; this blanket
+// implementation grants `Serde` to every type implementing both.
+implement<T: Serialize + Deserialize> Serde for T {}
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -274,9 +275,10 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 }
 ```
 
-`Serde` is a **marker protocol** — it adds no methods, but any type
-implementing both `Serialize` and `Deserialize` gets it for free.
-Useful for demanding the whole round-trip at a boundary.
+`Serde` is a **marker protocol** — it adds no methods, and paired with
+the blanket implementation above, any type implementing both `Serialize`
+and `Deserialize` satisfies `T: Serde`. Useful for demanding the whole
+round-trip at a boundary.
 
 ## Step 9 — Associated types
 
@@ -340,7 +342,7 @@ implement Serialize for List<Byte> {
 }
 ```
 
-The generic `implement<T: Serialize> for List<T>` still works for
+The generic `implement<T: Serialize> Serialize for List<T>` still works for
 `List<Int>` or `List<Text>`; the compiler uses the specialised
 version only for `List<Byte>`.
 

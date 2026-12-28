@@ -4,7 +4,7 @@ title: Desen Eşleme
 description: Her desen biçimini iş başında görmek için küçük bir ifade dili yorumlayıcısı oluşturun.
 locale: "tr"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "7348813ce515106e"
+canonicalSha256: "873421f459b8e68b"
 slug: "/tr/docs/tutorials/pattern-matching"
 ---
 
@@ -160,7 +160,7 @@ implement TokenCursor {
         Self { tokens, pos: 0 }
     }
 
-    fn peek(&self) -> Maybe<&Token> {
+    fn peek(&self) -> Maybe<Token> {
         self.tokens.get(self.pos)
     }
 
@@ -187,7 +187,7 @@ fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
 fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
     let mut items = List.new();
     while let Maybe.Some(t) = tokens.peek() {
-        if *t == Token.RParen { tokens.next(); break; }
+        if t == Token.RParen { tokens.next(); break; }
         items.push(Heap.new(parse(tokens)?));
     }
     Maybe.Some(Expr.List(items))
@@ -243,10 +243,7 @@ implement Env {
     }
 
     fn lookup(&self, name: &Text) -> Maybe<Value> {
-        match self.bindings.get(name) {
-            Maybe.Some(v) => Maybe.Some(v.clone()),
-            Maybe.None    => Maybe.None,
-        }
+        self.bindings.get(name.clone())
     }
 
     fn define(&mut self, name: Text, value: Value) {
@@ -395,20 +392,28 @@ Verum'un `is` işleci, tam bir `match` yazmadan bir deseni sınamanın
 
 ```verum
 fn is_special_form(e: &Expr) -> Bool {
-    e is Expr.List(items) && items.len() > 0 && {
-        if let Expr.Symbol(name) = &*items[0] {
-            name is "if" | "let" | "lambda" | "+"
-        } else { false }
+    if let Expr.List(items) = e {
+        if items.len() > 0 {
+            if let Expr.Symbol(name) = &*items[0] {
+                return name is "if" | "let" | "lambda" | "+";
+            }
+        }
     }
+    false
 }
 ```
+
+Mantıksal desen denetimleri için `is` kullanın (bir `is` deseni içinde
+oluşturulan bağlamalar `if`/`while` koşulları dışında `&&` boyunca
+yayılmaz — ayrıştırılmış yüke ihtiyacınız olduğunda `if let` veya
+`match` kullanın).
 
 Ve tür sınama desenleri bir değeri derleme zamanı türüne göre daraltır:
 
 ```verum
-fn describe_typed<T>(v: &T) -> Text {
+fn describe_typed<T>(v: T) -> Text {
     match v {
-        v is Int         => f"int {v}",       // v, &Int olarak daraltıldı
+        v is Int         => f"int {v}",       // v, Int olarak daraltıldı
         v is Text        => f"str {v:?}",
         v is List<Value> => f"list of {v.len()}",
         _                => "unknown",

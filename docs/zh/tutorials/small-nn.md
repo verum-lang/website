@@ -4,7 +4,7 @@ title: 训练小型神经网络
 description: "使用 math.nn、autodiff 与动态张量构建 MNIST 分类器。"
 locale: "zh"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "c6a045a055647025"
+canonicalSha256: "5a0d0e6cff9c0f05"
 slug: "/zh/docs/tutorials/small-nn"
 ---
 
@@ -110,8 +110,8 @@ mount core.math.nn.{Linear, Module, Parameter, Parameterized, relu};
 mount core.math.tensor.DynTensor;
 
 public type MNISTNet is {
-    fc1: Linear,
-    fc2: Linear,
+    public fc1: Linear,
+    public fc2: Linear,
 };
 
 implement MNISTNet {
@@ -133,13 +133,13 @@ implement Module<DynTensor<Float>, DynTensor<Float>> for MNISTNet {
 
     fn parameters(&self) -> List<&DynTensor<Float>> {
         let mut ps = self.fc1.parameters();
-        ps.extend(self.fc2.parameters());
+        ps.extend(self.fc2.parameters().into_iter());
         ps
     }
 
     fn parameters_mut(&mut self) -> List<&mut DynTensor<Float>> {
         let mut ps = self.fc1.parameters_mut();
-        ps.extend(self.fc2.parameters_mut());
+        ps.extend(self.fc2.parameters_mut().into_iter());
         ps
     }
 }
@@ -147,13 +147,13 @@ implement Module<DynTensor<Float>, DynTensor<Float>> for MNISTNet {
 implement Parameterized for MNISTNet {
     fn params(&self) -> List<&Parameter> {
         let mut ps = self.fc1.params();
-        ps.extend(self.fc2.params());
+        ps.extend(self.fc2.params().into_iter());
         ps
     }
 
     fn params_mut(&mut self) -> List<&mut Parameter> {
         let mut ps = self.fc1.params_mut();
-        ps.extend(self.fc2.params_mut());
+        ps.extend(self.fc2.params_mut().into_iter());
         ps
     }
 }
@@ -162,7 +162,7 @@ implement Parameterized for MNISTNet {
 :::note{title="随机数的来源"}
 `Linear.new(in_features, out_features, use_bias)` 从 **`Random` 上下文**中抽取初始权重，并在 **`ComputeDevice`** 上分配内存——这也正是 `MNISTNet.new` 声明 `using [Random, ComputeDevice]` 且不接受 RNG 参数的原因。只需在程序入口处提供一次带种子的 `Random` 实现，整个模型即可完全复现。
 
-`Linear.new` 使用按 `in_features` 缩放的 **Kaiming 均匀（Kaiming uniform）**初始化。当某层需要改用 Xavier 缩放时，请对 `layer.weight` 调用 `Parameter.xavier_uniform(&mut self, fan_in, fan_out)`。
+`Linear.new` 使用按 `in_features` 缩放的 **Kaiming 均匀（Kaiming uniform）**初始化。由于 `Linear` 的 `weight` 与 `bias` 字段对 `core.math.nn` 外部私有，使用 Xavier 缩放重新初始化某一层需通过 `layer.params_mut()` 进行（例如对返回的权重 `Parameter` 调用 `params[0].xavier_uniform(fan_in, fan_out)`）。
 :::
 
 ## 4. 训练步 {#4-training-step}
@@ -170,7 +170,7 @@ implement Parameterized for MNISTNet {
 `src/train.vr`：
 
 ```verum
-mount core.math.autodiff.value_and_grad;
+mount core.math.autodiff.vjp;
 mount core.math.nn.{
     AdamW, Module, Optimizer, Parameter, Parameterized,
     clip_grad_norm, relu,
@@ -179,7 +179,7 @@ mount core.math.tensor.{
     DynTensor, add, cross_entropy, matmul, one_hot,
     top_k_accuracy, transpose,
 };
-mount .self.model.MNISTNet;
+mount self.model.MNISTNet;
 
 fn forward_with_weights(
     images: &DynTensor<Float>,
@@ -200,40 +200,45 @@ public fn train_step(
 ) -> Float {
     let targets: DynTensor<Float> = one_hot<Float>(labels, 10);
 
-    let w1 = model.fc1.weight.data.clone();
-    let b1 = model.fc1.bias.as_ref().unwrap().data.clone();
-    let w2 = model.fc2.weight.data.clone();
-    let b2 = model.fc2.bias.as_ref().unwrap().data.clone();
+    // `Linear.weight`/`bias` 与 `Parameter.data` 对 `core.math` 外部私有；
+    // `Module.parameters()` 按 `[w1, b1, w2, b2]` 顺序公开只读张量视图。
+    let tensors = model.parameters();
+    let w1 = tensors[0].clone();
+    let b1 = tensors[1].clone();
+    let w2 = tensors[2].clone();
+    let b2 = tensors[3].clone();
 
-    // `value_and_grad` 将标量值函数 `fn(In) -> Float`
-    // 转换为 `fn(In) -> (Float, In.Cotangent)`。
-    let (loss, d_w1) = value_and_grad(|w: DynTensor<Float>| {
+    // `vjp` 仅要求 `In: Differentiable`（不像 `value_and_grad` 那样额外要求
+    // `In: Copy`，后者更适合标量输入而非基于堆内存的 `DynTensor<Float>`）。
+    let r_w1 = vjp(|w: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w, &b1, &w2, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(w1.clone());
+    }, w1.clone());
+    let loss = *r_w1.primal();
+    let d_w1 = r_w1.pullback(1.0);
 
-    let (_, d_b1) = value_and_grad(|b: DynTensor<Float>| {
+    let d_b1 = vjp(|b: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b, &w2, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(b1.clone());
+    }, b1.clone()).pullback(1.0);
 
-    let (_, d_w2) = value_and_grad(|w: DynTensor<Float>| {
+    let d_w2 = vjp(|w: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b1, &w, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(w2.clone());
+    }, w2.clone()).pullback(1.0);
 
-    let (_, d_b2) = value_and_grad(|b: DynTensor<Float>| {
+    let d_b2 = vjp(|b: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b1, &w2, &b);
         cross_entropy(&logits, &targets, -1)
-    })(b2.clone());
+    }, b2.clone()).pullback(1.0);
 
-    // 将梯度累积到每个 Parameter 上，裁剪全局范数，然后执行更新步。
-    model.fc1.weight.accumulate_grad(&d_w1);
-    model.fc1.bias.as_mut().unwrap().accumulate_grad(&d_b1);
-    model.fc2.weight.accumulate_grad(&d_w2);
-    model.fc2.bias.as_mut().unwrap().accumulate_grad(&d_b2);
-
+    // 通过 `params_mut()` 将梯度累积到每个 Parameter 上，裁剪全局范数，然后执行更新步。
     let mut params: List<&mut Parameter> = model.params_mut();
+    params[0].accumulate_grad(&d_w1);
+    params[1].accumulate_grad(&d_b1);
+    params[2].accumulate_grad(&d_w2);
+    params[3].accumulate_grad(&d_b2);
+
     let _norm = clip_grad_norm(&mut params, 5.0);
     optimiser.step(&mut params);
     optimiser.zero_grad(&mut params);
@@ -264,9 +269,9 @@ mount core.math.tensor.{DynTensor, index_select};
 mount core.random.deterministic.Rng;
 mount core.sync.Mutex;
 mount core.time.Instant;
-mount .self.data.{load_images, load_labels};
-mount .self.model.MNISTNet;
-mount .self.train.{accuracy, train_step};
+mount self.data.{load_images, load_labels};
+mount self.model.MNISTNet;
+mount self.train.{accuracy, train_step};
 
 const BATCH_SIZE: USize = 64;
 const EPOCHS: Int = 10;
@@ -389,7 +394,7 @@ fn run_training() using [Random, ComputeDevice] {
 
 ```verum
 mount core.context.random.Random;
-mount core.math.autodiff.value_and_grad;
+mount core.math.autodiff.vjp;
 mount core.math.gpu.{CPUDevice, ComputeDevice};
 mount core.math.nn.{Module, Parameterized};
 mount core.math.tensor.{DynTensor, add, cross_entropy, matmul, one_hot, sum, transpose};
@@ -419,11 +424,15 @@ fn output_layer_produces_finite_gradients() {
         let targets: DynTensor<Float> = one_hot<Float>(&y, 10);
 
         let h = relu(&m.fc1.forward(x));
-        let b2 = m.fc2.bias.as_ref().unwrap().data.clone();
-        let (loss, grad_w2) = value_and_grad(|w2: DynTensor<Float>| {
+        let fc2_tensors = m.fc2.parameters();
+        let w2 = fc2_tensors[0].clone();
+        let b2 = fc2_tensors[1].clone();
+        let res = vjp(|w2: DynTensor<Float>| {
             let logits = add(&matmul(&h, &transpose(&w2)), &b2);
             cross_entropy(&logits, &targets, -1)
-        })(m.fc2.weight.data.clone());
+        }, w2);
+        let loss = *res.primal();
+        let grad_w2 = res.pullback(1.0);
 
         assert(loss.is_finite());
         assert_eq(grad_w2.dim(0), 10);
@@ -485,15 +494,16 @@ final test accuracy: 97.82%
 ## 自动微分管线的工作原理 {#how-the-autodiff-plumbing-works}
 
 ```verum
-let evaluate = value_and_grad(|w: DynTensor<Float>| {
+let res = vjp(|w: DynTensor<Float>| {
     let logits = forward_with_weights(images, &w, &b1, &w2, &b2);
     cross_entropy(&logits, &targets, -1)
-});
-let (loss, grad_w) = evaluate(w1.clone());
+}, w1.clone());
+let loss = *res.primal();
+let grad_w = res.pullback(1.0);
 ```
 
-1. `value_and_grad` 接收一个返回标量的函数 `f: fn(In) -> Float`，并返回一个求导后的函数 `fn(In) -> (Float, In.Cotangent)`。
-2. 对该函数求值时会为原初计算（primal computation）记录一条**反向模式（reverse-mode）**磁带，并以 `1.0` 作为反向传播的初始种子。
+1. `vjp` 接收一个可微函数 `f: fn(In) -> Out` 与输入 `x: In`（仅要求 `In: Differentiable`，不要求 `Copy`；而 `value_and_grad` 要求 `In: Differentiable + Copy`，适用于标量或可复制记录）。
+2. 对 `vjp(f, x)` 求值会为原初计算（primal computation）记录一条**反向模式（reverse-mode）**磁带，并返回一个公开了 `.primal()` 与 `.pullback(1.0)` 的 `VJPResult`。
 3. 每个参数的梯度通过 `Parameter.accumulate_grad` 累积到其 `Parameter` 记录上。
 4. `clip_grad_norm(&mut params, 5.0)` 对 `model.params_mut()` 中的梯度进行全局 L2 范数裁剪，`AdamW.step(&mut params)` 原地应用解耦权重衰减与矩估计更新，随后 `AdamW.zero_grad(&mut params)` 清零梯度以备下一批次使用。
 
@@ -508,7 +518,7 @@ let (loss, grad_w) = evaluate(w1.clone());
 
 - 通过 `DynTensor.zeros(&[n, 784])`、`DynTensor.from_slice` 与 `DynTensor<USize>.from_indices` 使用**动态张量与显式形状**。
 - 来自 `core.math.nn` 的 **`Module<In, Out>` 与 `Parameterized` 协议**。
-- 用于训练循环的 **`value_and_grad`、`cross_entropy` 与 `clip_grad_norm`**。
+- 用于训练循环的 **`vjp`、`cross_entropy` 与 `clip_grad_norm`**（以及适用于 `Copy` / 标量函数的 `value_and_grad`）。
 - 具有可配置 beta 参数与解耦权重衰减的 **`AdamW` 优化器**。
 - 通过 `verum.toml` 中的 `[profile.release] opt_level = 3` 与 `[llvm] target_cpu = "native"` 启用**原生 SIMD 向量化**。
 

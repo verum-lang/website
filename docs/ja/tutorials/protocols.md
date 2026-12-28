@@ -4,7 +4,7 @@ title: "プロトコル"
 description: "小さな Serialize/Deserialize フレームワークを構築し、Verum のインターフェースシステムを実践的に学びます。"
 locale: "ja"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "177e7103f36e52d0"
+canonicalSha256: "33dc0835eb1dad6f"
 slug: "/ja/docs/tutorials/protocols"
 ---
 
@@ -51,7 +51,7 @@ implement SerializeBuf {
 
 ```verum
 // src/impls.vr
-mount .self.serialize.*;
+mount self.serialize.*;
 
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
@@ -97,8 +97,8 @@ implement<A: Serialize, B: Serialize> Serialize for (A, B) {
 
 ```verum
 // src/main.vr
-mount .self.serialize.*;
-mount .self.impls.*;
+mount self.serialize.*;
+mount self.impls.*;
 
 fn main() {
     let mut out = SerializeBuf.new();
@@ -176,17 +176,17 @@ type ApiUser is {
 ```verum
 // 組み込みの @derive(Serialize) によって展開されるコード:
 implement StdSerialize for ApiUser {
-    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
-        state.serialize_field(&"id", &self.id)?;
-        state.serialize_field(&"name", &self.name)?;
-        state.serialize_field(&"admin", &self.admin)?;
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
         state.end()
     }
 }
 ```
 
-直和型に対しては、組み込みの `@derive(Serialize)` はシリアライザインターフェースを介してバリアントタグとペイロードを出力します。これは（独自の `write(&mut SerializeBuf)` メソッドではなく）`core.base.serde.Serialize` を対象としているため、ステップ 1〜5 のような*独自*のワイヤプロトコルを導出するには、ユーザー定義の `@meta_macro` derive を使用します。
+直和型に対しては、組み込みの `@derive(Serialize)` はシリアライザインターフェースを介してバリアントタグとペイロードを出力します。これは（独自の `write(&mut SerializeBuf)` メソッドではなく）`core.base.serde.Serialize` を対象としているため、ステップ 1〜5 のような*独自*のワイヤプロトコルを導出するには、ユーザー定義の `@derive_macro("Name")` ハンドラを使用します。
 
 独自の derive マクロの書き方については [cookbook/write-a-derive](/ja/docs/cookbook/write-a-derive) を参照してください。同じ仕組みが使われています。
 
@@ -245,10 +245,11 @@ implement Deserialize for Int {
 `extends` でプロトコルを組み合わせます。
 
 ```verum
-public type Serde is protocol extends Serialize + Deserialize {
-    // Serialize と Deserialize の両方を実装する型は、
-    // 自動的に Serde も実装します。
-};
+public type Serde is protocol extends Serialize + Deserialize {};
+
+// `extends` は上位スーパープロトコル要件を宣言します。このブランケット実装により、
+// 両方を実装するすべての型に `Serde` が付与されます。
+implement<T: Serialize + Deserialize> Serde for T {}
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -258,7 +259,7 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 }
 ```
 
-`Serde` は**マーカープロトコル**です。メソッドを 1 つも追加しませんが、`Serialize` と `Deserialize` の両方を実装する任意の型に対して無償で付与されます。境界でラウンドトリップ全体を要求したい場合に便利です。
+`Serde` は**マーカープロトコル**です。メソッドを 1 つも追加せず、上記のブランケット実装と組み合わせることで、`Serialize` と `Deserialize` の両方を実装する任意の型が `T: Serde` を満たします。境界でラウンドトリップ全体を要求したい場合に便利です。
 
 ## ステップ 9 — 関連型 {#step-9-associated-types}
 
@@ -313,7 +314,7 @@ implement Serialize for List<Byte> {
 }
 ```
 
-ジェネリックな `implement<T: Serialize> for List<T>` は引き続き `List<Int>` や `List<Text>` に対して機能し、コンパイラは `List<Byte>` に対してのみ特殊化版を使用します。
+ジェネリックな `implement<T: Serialize> Serialize for List<T>` は引き続き `List<Int>` や `List<Text>` に対して機能し、コンパイラは `List<Byte>` に対してのみ特殊化版を使用します。
 
 ## 構築したもの {#what-you-built}
 

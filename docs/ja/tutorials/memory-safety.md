@@ -4,7 +4,7 @@ title: メモリ安全性 (CBGR)
 description: Tier 0、Tier 1、Tier 2 参照を理解するために、双方向連結リストを 3 通りの方法で実装します。
 locale: "ja"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "8d849438572045a0"
+canonicalSha256: "01831f109dd367d0"
 slug: "/ja/docs/tutorials/memory-safety"
 ---
 
@@ -39,15 +39,15 @@ $ cd dll
 
 ```verum
 public type Node<T> is {
-    value: T,
-    next:  Maybe<Int>,
-    prev:  Maybe<Int>,
+    public value: T,
+    public next:  Maybe<Int>,
+    public prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // Tier 0 — 全体を通して通常の &T を使用
-    nodes: List<Node<T>>,
-    head:  Maybe<Int>,
-    tail:  Maybe<Int>,
+    public(cog) nodes: List<Node<T>>,
+    public(cog) head:  Maybe<Int>,
+    public(cog) tail:  Maybe<Int>,
 };
 ```
 
@@ -212,6 +212,10 @@ implement<T> RawDll<T> {
         }
     }
 
+    public fn len(&self) -> Int {
+        self.len
+    }
+
     // SAFETY: `self` への排他的アクセス下で呼び出され、`self.head` をエイリアスする外部ポインタは
     //         存在せず、確保されたノードは `Drop` 内で `cbgr_dealloc` により解放される。
     public unsafe fn push_front(&mut self, value: T) {
@@ -323,7 +327,7 @@ fn main() {
     // SAFETY: `raw` は `main` が排他的に所有しており、ノードは `Drop` によって回収される。
     unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
 
-    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len()}");
 }
 
 @test

@@ -4,7 +4,7 @@ title: "Huấn luyện một mạng nơ-ron nhỏ"
 description: "Bộ phân loại MNIST với math.nn, autodiff và các tensor động."
 locale: "vi"
 canonicalId: "tutorials/small-nn"
-canonicalSha256: "c6a045a055647025"
+canonicalSha256: "5a0d0e6cff9c0f05"
 slug: "/vi/docs/tutorials/small-nn"
 ---
 
@@ -114,8 +114,8 @@ mount core.math.nn.{Linear, Module, Parameter, Parameterized, relu};
 mount core.math.tensor.DynTensor;
 
 public type MNISTNet is {
-    fc1: Linear,
-    fc2: Linear,
+    public fc1: Linear,
+    public fc2: Linear,
 };
 
 implement MNISTNet {
@@ -137,13 +137,13 @@ implement Module<DynTensor<Float>, DynTensor<Float>> for MNISTNet {
 
     fn parameters(&self) -> List<&DynTensor<Float>> {
         let mut ps = self.fc1.parameters();
-        ps.extend(self.fc2.parameters());
+        ps.extend(self.fc2.parameters().into_iter());
         ps
     }
 
     fn parameters_mut(&mut self) -> List<&mut DynTensor<Float>> {
         let mut ps = self.fc1.parameters_mut();
-        ps.extend(self.fc2.parameters_mut());
+        ps.extend(self.fc2.parameters_mut().into_iter());
         ps
     }
 }
@@ -151,13 +151,13 @@ implement Module<DynTensor<Float>, DynTensor<Float>> for MNISTNet {
 implement Parameterized for MNISTNet {
     fn params(&self) -> List<&Parameter> {
         let mut ps = self.fc1.params();
-        ps.extend(self.fc2.params());
+        ps.extend(self.fc2.params().into_iter());
         ps
     }
 
     fn params_mut(&mut self) -> List<&mut Parameter> {
         let mut ps = self.fc1.params_mut();
-        ps.extend(self.fc2.params_mut());
+        ps.extend(self.fc2.params_mut().into_iter());
         ps
     }
 }
@@ -171,8 +171,10 @@ RNG nào. Chỉ cần cung cấp một bộ triển khai `Random` có hạt gi�
 lần tại điểm vào, toàn bộ mô hình sẽ có tính tái lập.
 
 `Linear.new` sử dụng phép khởi tạo **Kaiming uniform** được chia tỉ lệ theo
-`in_features`. Khi một lớp cần tỉ lệ Xavier thay thế, hãy gọi
-`Parameter.xavier_uniform(&mut self, fan_in, fan_out)` trên `layer.weight`.
+`in_features`. Vì các trường `weight` và `bias` của `Linear` là riêng tư
+đối với `core.math.nn`, việc khởi tạo lại một lớp với tỉ lệ Xavier sẽ đi qua
+`layer.params_mut()` (ví dụ: gọi `params[0].xavier_uniform(fan_in, fan_out)`
+trên `Parameter` trọng số được trả về).
 :::
 
 ## 4. Bước huấn luyện {#4-training-step}
@@ -180,7 +182,7 @@ lần tại điểm vào, toàn bộ mô hình sẽ có tính tái lập.
 `src/train.vr`:
 
 ```verum
-mount core.math.autodiff.value_and_grad;
+mount core.math.autodiff.vjp;
 mount core.math.nn.{
     AdamW, Module, Optimizer, Parameter, Parameterized,
     clip_grad_norm, relu,
@@ -189,7 +191,7 @@ mount core.math.tensor.{
     DynTensor, add, cross_entropy, matmul, one_hot,
     top_k_accuracy, transpose,
 };
-mount .self.model.MNISTNet;
+mount self.model.MNISTNet;
 
 fn forward_with_weights(
     images: &DynTensor<Float>,
@@ -210,40 +212,46 @@ public fn train_step(
 ) -> Float {
     let targets: DynTensor<Float> = one_hot<Float>(labels, 10);
 
-    let w1 = model.fc1.weight.data.clone();
-    let b1 = model.fc1.bias.as_ref().unwrap().data.clone();
-    let w2 = model.fc2.weight.data.clone();
-    let b2 = model.fc2.bias.as_ref().unwrap().data.clone();
+    // `Linear.weight`/`bias` và `Parameter.data` là riêng tư đối với `core.math`;
+    // `Module.parameters()` cung cấp các góc nhìn tensor chỉ đọc theo thứ tự `[w1, b1, w2, b2]`.
+    let tensors = model.parameters();
+    let w1 = tensors[0].clone();
+    let b1 = tensors[1].clone();
+    let w2 = tensors[2].clone();
+    let b2 = tensors[3].clone();
 
-    // `value_and_grad` biến đổi một hàm trả về vô hướng `fn(In) -> Float`
-    // thành `fn(In) -> (Float, In.Cotangent)`.
-    let (loss, d_w1) = value_and_grad(|w: DynTensor<Float>| {
+    // `vjp` chỉ yêu cầu `In: Differentiable` (khác với `value_and_grad`, vốn
+    // yêu cầu thêm `In: Copy`, phù hợp với đầu vào vô hướng hơn là
+    // `DynTensor<Float>` được cấp phát trên heap).
+    let r_w1 = vjp(|w: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w, &b1, &w2, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(w1.clone());
+    }, w1.clone());
+    let loss = *r_w1.primal();
+    let d_w1 = r_w1.pullback(1.0);
 
-    let (_, d_b1) = value_and_grad(|b: DynTensor<Float>| {
+    let d_b1 = vjp(|b: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b, &w2, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(b1.clone());
+    }, b1.clone()).pullback(1.0);
 
-    let (_, d_w2) = value_and_grad(|w: DynTensor<Float>| {
+    let d_w2 = vjp(|w: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b1, &w, &b2);
         cross_entropy(&logits, &targets, -1)
-    })(w2.clone());
+    }, w2.clone()).pullback(1.0);
 
-    let (_, d_b2) = value_and_grad(|b: DynTensor<Float>| {
+    let d_b2 = vjp(|b: DynTensor<Float>| {
         let logits = forward_with_weights(images, &w1, &b1, &w2, &b);
         cross_entropy(&logits, &targets, -1)
-    })(b2.clone());
+    }, b2.clone()).pullback(1.0);
 
-    // Ghi nhận gradient vào từng Parameter, cắt ngưỡng chuẩn toàn cục, rồi cập nhật.
-    model.fc1.weight.accumulate_grad(&d_w1);
-    model.fc1.bias.as_mut().unwrap().accumulate_grad(&d_b1);
-    model.fc2.weight.accumulate_grad(&d_w2);
-    model.fc2.bias.as_mut().unwrap().accumulate_grad(&d_b2);
-
+    // Ghi nhận gradient vào từng Parameter thông qua `params_mut()`, cắt ngưỡng chuẩn toàn cục, rồi cập nhật.
     let mut params: List<&mut Parameter> = model.params_mut();
+    params[0].accumulate_grad(&d_w1);
+    params[1].accumulate_grad(&d_b1);
+    params[2].accumulate_grad(&d_w2);
+    params[3].accumulate_grad(&d_b2);
+
     let _norm = clip_grad_norm(&mut params, 5.0);
     optimiser.step(&mut params);
     optimiser.zero_grad(&mut params);
@@ -274,9 +282,9 @@ mount core.math.tensor.{DynTensor, index_select};
 mount core.random.deterministic.Rng;
 mount core.sync.Mutex;
 mount core.time.Instant;
-mount .self.data.{load_images, load_labels};
-mount .self.model.MNISTNet;
-mount .self.train.{accuracy, train_step};
+mount self.data.{load_images, load_labels};
+mount self.model.MNISTNet;
+mount self.train.{accuracy, train_step};
 
 const BATCH_SIZE: USize = 64;
 const EPOCHS: Int = 10;
@@ -401,7 +409,7 @@ trong các tệp dưới thư mục `tests/`. Đặt các bài kiểm thử mô 
 
 ```verum
 mount core.context.random.Random;
-mount core.math.autodiff.value_and_grad;
+mount core.math.autodiff.vjp;
 mount core.math.gpu.{CPUDevice, ComputeDevice};
 mount core.math.nn.{Module, Parameterized};
 mount core.math.tensor.{DynTensor, add, cross_entropy, matmul, one_hot, sum, transpose};
@@ -431,11 +439,15 @@ fn output_layer_produces_finite_gradients() {
         let targets: DynTensor<Float> = one_hot<Float>(&y, 10);
 
         let h = relu(&m.fc1.forward(x));
-        let b2 = m.fc2.bias.as_ref().unwrap().data.clone();
-        let (loss, grad_w2) = value_and_grad(|w2: DynTensor<Float>| {
+        let fc2_tensors = m.fc2.parameters();
+        let w2 = fc2_tensors[0].clone();
+        let b2 = fc2_tensors[1].clone();
+        let res = vjp(|w2: DynTensor<Float>| {
             let logits = add(&matmul(&h, &transpose(&w2)), &b2);
             cross_entropy(&logits, &targets, -1)
-        })(m.fc2.weight.data.clone());
+        }, w2);
+        let loss = *res.primal();
+        let grad_w2 = res.pullback(1.0);
 
         assert(loss.is_finite());
         assert_eq(grad_w2.dim(0), 10);
@@ -501,17 +513,21 @@ final test accuracy: 97.82%
 ## Cơ chế kết nối autodiff hoạt động ra sao {#how-the-autodiff-plumbing-works}
 
 ```verum
-let evaluate = value_and_grad(|w: DynTensor<Float>| {
+let res = vjp(|w: DynTensor<Float>| {
     let logits = forward_with_weights(images, &w, &b1, &w2, &b2);
     cross_entropy(&logits, &targets, -1)
-});
-let (loss, grad_w) = evaluate(w1.clone());
+}, w1.clone());
+let loss = *res.primal();
+let grad_w = res.pullback(1.0);
 ```
 
-1. `value_and_grad` nhận một hàm trả về vô hướng `f: fn(In) -> Float`
-   và trả về một hàm đã lấy đạo hàm `fn(In) -> (Float, In.Cotangent)`.
-2. Đánh giá hàm đó sẽ ghi lại một băng ghi (tape) **chế độ ngược (reverse-mode)**
-   cho phép tính thuận và gieo hạt cho lượt truyền ngược với giá trị `1.0`.
+1. `vjp` nhận một hàm khả vi `f: fn(In) -> Out` và một đầu vào
+   `x: In` (`In: Differentiable`, không yêu cầu `Copy`, trong khi
+   `value_and_grad` yêu cầu `In: Differentiable + Copy` và được thiết kế
+   cho các đại lượng vô hướng hoặc bản ghi có thể sao chép).
+2. Đánh giá `vjp(f, x)` sẽ ghi lại một băng ghi (tape) **chế độ ngược (reverse-mode)**
+   cho phép tính thuận và trả về một `VJPResult` cung cấp `.primal()` và
+   `.pullback(1.0)`.
 3. Gradient của mỗi tham số được tích lũy vào bản ghi `Parameter` của nó
    thông qua `Parameter.accumulate_grad`.
 4. `clip_grad_norm(&mut params, 5.0)` cắt ngưỡng chuẩn L2 toàn cục trên toàn bộ
@@ -537,7 +553,8 @@ let (loss, grad_w) = evaluate(w1.clone());
 - **Tensor động và hình dạng tường minh** thông qua `DynTensor.zeros(&[n, 784])`,
   `DynTensor.from_slice` và `DynTensor<USize>.from_indices`.
 - **Giao thức `Module<In, Out>` và `Parameterized`** từ `core.math.nn`.
-- **`value_and_grad`, `cross_entropy` và `clip_grad_norm`** cho vòng lặp huấn luyện.
+- **`vjp`, `cross_entropy` và `clip_grad_norm`** cho vòng lặp huấn luyện
+  (cùng với `value_and_grad` cho các hàm `Copy` / vô hướng).
 - **Bộ tối ưu `AdamW`** với các tham số beta có thể cấu hình và suy giảm trọng
   số tách rời.
 - **Vector hóa SIMD gốc** thông qua `[profile.release] opt_level = 3` và

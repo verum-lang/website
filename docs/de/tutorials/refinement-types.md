@@ -4,7 +4,7 @@ title: Verfeinerungstypen
 description: "Bauen Sie einen verifizierten begrenzten Ringpuffer und beobachten Sie, wie der SMT-Solver jede Invariante nachweist."
 locale: "de"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/de/docs/tutorials/refinement-types"
 ---
 
@@ -271,12 +271,27 @@ spezifizierte Ergebnis liefert.
 Standardmäßig führt `verum check` eine Typprüfung durch und fällt für
 Verpflichtungen, die sich nicht statisch entlasten lassen, auf Laufzeitprüfungen
 zurück. Um alle Verpflichtungen durch den SMT-Solver zu erzwingen, annotieren
-Sie die Implementierung mit `@verify(formal)` und führen `verum verify` aus:
+Sie jede Methode (oder den Typ `RingBuffer` selbst — `@verify(formal)` heftet
+sich an Funktionen, Methoden und Typen statt an `implement`-Blöcke) und
+führen `verum verify` aus:
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... alle obigen Methoden
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... Rumpf aus Schritt 4
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... Rumpf aus Schritt 5
+    }
+
+    // Annotieren Sie `pop` und `sum` auf die gleiche Weise mit `@verify(formal)`.
 }
 ```
 
@@ -285,12 +300,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify` meldet jedes verifizierte Element und fasst den Lauf zusammen.

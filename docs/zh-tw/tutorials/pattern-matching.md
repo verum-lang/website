@@ -4,7 +4,7 @@ title: 模式比對
 description: 建構一個小型表示式語言直譯器，實際體驗各種模式形式。
 locale: "zh-tw"
 canonicalId: "tutorials/pattern-matching"
-canonicalSha256: "7348813ce515106e"
+canonicalSha256: "873421f459b8e68b"
 slug: "/zh-tw/docs/tutorials/pattern-matching"
 ---
 
@@ -148,7 +148,7 @@ implement TokenCursor {
         Self { tokens, pos: 0 }
     }
 
-    fn peek(&self) -> Maybe<&Token> {
+    fn peek(&self) -> Maybe<Token> {
         self.tokens.get(self.pos)
     }
 
@@ -175,7 +175,7 @@ fn parse(tokens: &mut TokenCursor) -> Maybe<Expr> {
 fn parse_list(tokens: &mut TokenCursor) -> Maybe<Expr> {
     let mut items = List.new();
     while let Maybe.Some(t) = tokens.peek() {
-        if *t == Token.RParen { tokens.next(); break; }
+        if t == Token.RParen { tokens.next(); break; }
         items.push(Heap.new(parse(tokens)?));
     }
     Maybe.Some(Expr.List(items))
@@ -231,10 +231,7 @@ implement Env {
     }
 
     fn lookup(&self, name: &Text) -> Maybe<Value> {
-        match self.bindings.get(name) {
-            Maybe.Some(v) => Maybe.Some(v.clone()),
-            Maybe.None    => Maybe.None,
-        }
+        self.bindings.get(name.clone())
     }
 
     fn define(&mut self, name: Text, value: Value) {
@@ -378,20 +375,25 @@ Verum 的 `is` 運算子是一種簡潔的方式，無需完整的 `match` 即�
 
 ```verum
 fn is_special_form(e: &Expr) -> Bool {
-    e is Expr.List(items) && items.len() > 0 && {
-        if let Expr.Symbol(name) = &*items[0] {
-            name is "if" | "let" | "lambda" | "+"
-        } else { false }
+    if let Expr.List(items) = e {
+        if items.len() > 0 {
+            if let Expr.Symbol(name) = &*items[0] {
+                return name is "if" | "let" | "lambda" | "+";
+            }
+        }
     }
+    false
 }
 ```
+
+請使用 `is` 進行布林模式檢查（在 `if`/`while` 條件以外，`is` 模式內導入的繫結不會跨越 `&&` 傳遞 — 當您需要解構後的負載內容時，請使用 `if let` 或 `match`）。
 
 型別測試模式則依編譯期型別來限縮值：
 
 ```verum
-fn describe_typed<T>(v: &T) -> Text {
+fn describe_typed<T>(v: T) -> Text {
     match v {
-        v is Int         => f"int {v}",       // v 已限縮為 &Int
+        v is Int         => f"int {v}",       // v 已限縮為 Int
         v is Text        => f"str {v:?}",
         v is List<Value> => f"list of {v.len()}",
         _                => "unknown",

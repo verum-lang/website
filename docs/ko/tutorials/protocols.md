@@ -4,7 +4,7 @@ title: "프로토콜"
 description: "작은 Serialize/Deserialize 프레임워크를 직접 구현하며 Verum의 인터페이스 시스템을 익힙니다."
 locale: "ko"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "177e7103f36e52d0"
+canonicalSha256: "33dc0835eb1dad6f"
 slug: "/ko/docs/tutorials/protocols"
 ---
 
@@ -58,7 +58,7 @@ implement SerializeBuf {
 
 ```verum
 // src/impls.vr
-mount .self.serialize.*;
+mount self.serialize.*;
 
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
@@ -106,8 +106,8 @@ implement<A: Serialize, B: Serialize> Serialize for (A, B) {
 
 ```verum
 // src/main.vr
-mount .self.serialize.*;
-mount .self.impls.*;
+mount self.serialize.*;
+mount self.impls.*;
 
 fn main() {
     let mut out = SerializeBuf.new();
@@ -186,17 +186,17 @@ type ApiUser is {
 ```verum
 // 내장 @derive(Serialize)에 의해 확장됨:
 implement StdSerialize for ApiUser {
-    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
-        state.serialize_field(&"id", &self.id)?;
-        state.serialize_field(&"name", &self.name)?;
-        state.serialize_field(&"admin", &self.admin)?;
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
         state.end()
     }
 }
 ```
 
-합 타입의 경우 내장 `@derive(Serialize)`는 직렬화기 인터페이스를 통해 배리언트 태그와 페이로드를 방출합니다. 이는 커스텀 `write(&mut SerializeBuf)` 메서드가 아니라 `core.base.serde.Serialize`를 대상으로 하므로, 1~5단계에서 작성한 것과 같은 *커스텀* 와이어 프로토콜을 파생하려면 사용자 정의 `@meta_macro` derive를 사용합니다.
+합 타입의 경우 내장 `@derive(Serialize)`는 직렬화기 인터페이스를 통해 배리언트 태그와 페이로드를 방출합니다. 이는 커스텀 `write(&mut SerializeBuf)` 메서드가 아니라 `core.base.serde.Serialize`를 대상으로 하므로, 1~5단계에서 작성한 것과 같은 *커스텀* 와이어 프로토콜을 파생하려면 사용자 정의 `@derive_macro("Name")` 핸들러를 사용합니다.
 
 직접 derive 매크로를 작성하는 방법은 [cookbook/write-a-derive](/ko/docs/cookbook/write-a-derive)를
 참고하십시오. 내부적으로 동일한 메커니즘을 사용합니다.
@@ -256,10 +256,11 @@ implement Deserialize for Int {
 `extends`로 여러 프로토콜을 결합합니다:
 
 ```verum
-public type Serde is protocol extends Serialize + Deserialize {
-    // Serialize와 Deserialize를 모두 구현하는 모든 타입은
-    // 자동으로 Serde를 구현합니다.
-};
+public type Serde is protocol extends Serialize + Deserialize {};
+
+// `extends`는 상위 슈퍼프로토콜 요구 사항을 선언하며, 이 포괄(blanket)
+// 구현은 두 프로토콜을 모두 구현하는 모든 타입에 `Serde`를 부여합니다.
+implement<T: Serialize + Deserialize> Serde for T {}
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -270,8 +271,8 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 ```
 
 `Serde`는 **마커 프로토콜(marker protocol)**입니다. 메서드를 새로 추가하지는
-않지만, `Serialize`와 `Deserialize`를 모두 구현한 타입은 별도 구현 없이
-자동으로 이 프로토콜을 얻습니다. 경계(boundary)에서 전체 왕복 능력을
+않지만, 위의 포괄 구현과 결합되어 `Serialize`와 `Deserialize`를 모두 구현한
+모든 타입이 `T: Serde`를 만족합니다. 경계(boundary)에서 전체 왕복 능력을
 요구할 때 유용합니다.
 
 ## 9단계 — 연관 타입 (Associated types) {#step-9-associated-types}
@@ -336,7 +337,7 @@ implement Serialize for List<Byte> {
 }
 ```
 
-제네릭 `implement<T: Serialize> for List<T>`는 `List<Int>`나 `List<Text>`에
+제네릭 `implement<T: Serialize> Serialize for List<T>`는 `List<Int>`나 `List<Text>`에
 대해서는 여전히 그대로 동작하며, 컴파일러는 `List<Byte>`에 대해서만
 특수화된 버전을 사용합니다.
 

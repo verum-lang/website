@@ -4,7 +4,7 @@ title: Protocoles
 description: "Construire un petit framework Serialize/Deserialize et découvrir par la pratique le système d'interfaces de Verum."
 locale: "fr"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "177e7103f36e52d0"
+canonicalSha256: "33dc0835eb1dad6f"
 slug: "/fr/docs/tutorials/protocols"
 ---
 
@@ -59,7 +59,7 @@ viendrons.
 
 ```verum
 // src/impls.vr
-mount .self.serialize.*;
+mount self.serialize.*;
 
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
@@ -107,8 +107,8 @@ sont elles-mêmes `Serialize` fonctionnent automatiquement.
 
 ```verum
 // src/main.vr
-mount .self.serialize.*;
-mount .self.impls.*;
+mount self.serialize.*;
+mount self.impls.*;
 
 fn main() {
     let mut out = SerializeBuf.new();
@@ -192,11 +192,11 @@ génère :
 ```verum
 // Développé par la macro intégrée @derive(Serialize) :
 implement StdSerialize for ApiUser {
-    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
-        state.serialize_field(&"id", &self.id)?;
-        state.serialize_field(&"name", &self.name)?;
-        state.serialize_field(&"admin", &self.admin)?;
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
         state.end()
     }
 }
@@ -206,7 +206,7 @@ Pour les types somme, la macro intégrée `@derive(Serialize)` émet l'étiquett
 variante et sa charge utile via l'interface du sérialiseur. Comme elle cible
 `core.base.serde.Serialize` (et non une méthode personnalisée
 `write(&mut SerializeBuf)`), dériver un protocole filaire *personnalisé* comme
-celui des étapes 1 à 5 passe par une dérivation `@meta_macro` définie par
+celui des étapes 1 à 5 passe par un gestionnaire `@derive_macro("Name")` défini par
 l'utilisateur.
 
 Voir [cookbook/write-a-derive](/fr/docs/cookbook/write-a-derive) pour apprendre
@@ -267,10 +267,11 @@ implement Deserialize for Int {
 Combinez des protocoles avec `extends` :
 
 ```verum
-public type Serde is protocol extends Serialize + Deserialize {
-    // Tout type qui implémente à la fois Serialize et Deserialize
-    // implémente automatiquement Serde.
-};
+public type Serde is protocol extends Serialize + Deserialize {};
+
+// `extends` déclare l'exigence de super-protocole ascendante ; cette
+// implémentation générique accorde `Serde` à tout type qui implémente les deux.
+implement<T: Serialize + Deserialize> Serde for T {}
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -280,9 +281,10 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 }
 ```
 
-`Serde` est un **protocole marqueur** — il n'ajoute aucune méthode, mais tout type
-qui implémente à la fois `Serialize` et `Deserialize` l'obtient gratuitement.
-Utile pour exiger l'aller-retour complet à une frontière.
+`Serde` est un **protocole marqueur** — il n'ajoute aucune méthode, et combiné à
+l'implémentation générique ci-dessus, tout type qui implémente à la fois
+`Serialize` et `Deserialize` satisfait `T: Serde`. Utile pour exiger
+l'aller-retour complet à une frontière.
 
 ## Étape 9 — Types associés {#step-9-associated-types}
 
@@ -346,7 +348,7 @@ implement Serialize for List<Byte> {
 }
 ```
 
-L'implémentation générique `implement<T: Serialize> for List<T>` continue de fonctionner pour
+L'implémentation générique `implement<T: Serialize> Serialize for List<T>` continue de fonctionner pour
 `List<Int>` ou `List<Text>` ; le compilateur n'utilise la version
 spécialisée que pour `List<Byte>`.
 

@@ -4,7 +4,7 @@ title: Seguridad de memoria (CBGR)
 description: Construir una lista doblemente enlazada de tres maneras para comprender las referencias de Nivel 0, Nivel 1 y Nivel 2.
 locale: "es"
 canonicalId: "tutorials/memory-safety"
-canonicalSha256: "8d849438572045a0"
+canonicalSha256: "01831f109dd367d0"
 slug: "/es/docs/tutorials/memory-safety"
 ---
 
@@ -47,15 +47,15 @@ Crea `src/lib.vr`:
 
 ```verum
 public type Node<T> is {
-    value: T,
-    next:  Maybe<Int>,
-    prev:  Maybe<Int>,
+    public value: T,
+    public next:  Maybe<Int>,
+    public prev:  Maybe<Int>,
 };
 
 public type DllT0<T> is {       // nivel 0 — &T estándar en todo el tipo
-    nodes: List<Node<T>>,
-    head:  Maybe<Int>,
-    tail:  Maybe<Int>,
+    public(cog) nodes: List<Node<T>>,
+    public(cog) head:  Maybe<Int>,
+    public(cog) tail:  Maybe<Int>,
 };
 ```
 
@@ -239,6 +239,10 @@ implement<T> RawDll<T> {
         }
     }
 
+    public fn len(&self) -> Int {
+        self.len
+    }
+
     // SAFETY: se invoca con acceso exclusivo a `self`; ningún puntero externo
     //         aliasa `self.head`; los nodos asignados se reclaman en `Drop` vía `cbgr_dealloc`.
     public unsafe fn push_front(&mut self, value: T) {
@@ -359,7 +363,7 @@ fn main() {
     // SAFETY: `raw` pertenece exclusivamente a `main`; `Drop` reclama los nodos.
     unsafe { raw.push_front(10); raw.push_front(20); raw.push_front(30); }
 
-    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len}");
+    print(f"t0={sum_t0(&managed)}, t1={sum_t1(&checked managed)}, t2_len={raw.len()}");
 }
 
 @test

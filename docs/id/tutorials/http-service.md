@@ -4,7 +4,7 @@ title: Membangun layanan HTTP terverifikasi
 description: Penyingkat URL sederhana dengan tipe penyempurnaan, konkurensi nursery, dan penyimpanan yang diinjeksi.
 locale: "id"
 canonicalId: "tutorials/http-service"
-canonicalSha256: "01485ea0f2c5cf29"
+canonicalSha256: "7f1eee4ed1e92c98"
 slug: "/id/docs/tutorials/http-service"
 ---
 
@@ -88,10 +88,10 @@ public type TargetUrl is Text {
 /// Pemetaan yang disimpan.
 @derive(Clone)
 public type Link is {
-    code:    Code,
-    target:  TargetUrl,
-    created: Instant,
-    hits:    Int { self >= 0 },
+    public code:    Code,
+    public target:  TargetUrl,
+    public created: Instant,
+    public hits:    Int { self >= 0 },
 };
 
 public fn parse_code(raw: Text) -> Result<Code, Text> {
@@ -127,7 +127,7 @@ yang belum diperiksa — validasi terjadi satu kali pada batas masuknya.
 `src/store.vr`:
 
 ```verum
-mount .self.domain.{Code, Link};
+mount self.domain.{Code, Link};
 
 /// Penyimpanan untuk penyingkat URL — abstrak agar kita dapat menukar
 /// implementasinya (dalam memori / Postgres / Redis) tanpa menyentuh
@@ -140,7 +140,7 @@ public context protocol Store {
 }
 
 public type StoreError is
-    | Conflict { code: Code }
+    | Conflict { public code: Code }
     | Unavailable(Text)
     | Internal(Text);
 ```
@@ -152,7 +152,7 @@ public type StoreError is
 ```verum
 mount core.text.Text;
 mount core.text.regex.Regex;
-mount .self.domain.Code;
+mount self.domain.Code;
 
 const ALPHABET: &Text =
     &"abcdefghjkmnpqrstuvwxyz23456789";          // mengecualikan 0/o/1/l
@@ -199,8 +199,8 @@ serta predikat *regex*-nya.
 ```verum
 mount core.collections.map.{Map, MapEntry};
 mount core.sync.rwlock.RwLock;
-mount .self.domain.{Code, Link};
-mount .self.store.{Store, StoreError};
+mount self.domain.{Code, Link};
+mount self.store.{Store, StoreError};
 
 public type MemoryStore is {
     inner: Shared<RwLock<Map<Code, Link>>>,
@@ -259,9 +259,9 @@ mount core.net.weft.error.WeftError;
 mount core.net.weft.handler.{Handler, WeftRequest};
 mount core.text.Text;
 mount core.time.Instant;
-mount .self.codegen;
-mount .self.domain.{Link, parse_code, parse_target_url};
-mount .self.store.Store;
+mount self.codegen;
+mount self.domain.{Link, parse_code, parse_target_url};
+mount self.store.Store;
 
 fn extract_target(body: &[Byte]) -> Result<Text, Error> {
     let doc = decode_bytes(body)
@@ -381,26 +381,27 @@ implement Handler for ShortlHandler {
 
 ```verum
 mount core.async.executor.RuntimeBuilder;
-mount core.async.timer.sleep;
 mount core.base.result.Error;
 mount core.context.standard.{Clock, ContextLogLevel, ContextLogRecord, Logger};
 mount core.net.weft.app.WeftApp;
 mount core.signal.ctrl_c;
-mount core.time.{Duration, Instant, SystemTime};
-mount .self.http.ShortlHandler;
-mount .self.store.Store;
-mount .self.store_memory.MemoryStore;
+mount core.time.{Duration, Instant, SystemTime, Time};
+mount self.http.ShortlHandler;
+mount self.store.Store;
+mount self.store_memory.MemoryStore;
 
 const MAX_INFLIGHT: Int = 1024;     // batas atas koneksi konkuren
 
-/// Penyedia `Clock` produksi yang didukung oleh `Instant` dan `SystemTime`.
+/// Penyedia `Clock` produksi yang didukung oleh `Instant`, `SystemTime`, dan `Time.sleep`.
 public type WallClock is {};
 
 implement WallClock {
     public fn now(&self) -> Instant { Instant.now() }
     public fn system_time(&self) -> SystemTime { SystemTime.now() }
     public fn sleep(&self, duration: Duration) {
-        let _ = sleep(duration);
+        // `Clock.sleep` bersifat sinkron; gunakan `Time.sleep` alih-alih future
+        // `core.async.timer.sleep` yang dievaluasi secara malas.
+        Time.sleep(duration);
     }
 }
 
@@ -524,7 +525,7 @@ fn codegen_produces_valid_code() {
 }
 
 @property
-fn codegen_is_always_valid(seed: UInt64, length: Int { 6 <= self && self <= 10 }) {
+fn codegen_is_always_valid(seed: UInt64, length: Int { 6 <= it && it <= 10 }) {
     let c = codegen.generate(seed, length);
     assert_eq(c.len(), length);
     assert(rx#"^[a-hj-km-np-z2-9]+$".is_match(c));

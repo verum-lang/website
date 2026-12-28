@@ -4,7 +4,7 @@ title: Протоколи
 description: Створіть невеликий фреймворк Serialize/Deserialize й опануйте систему інтерфейсів Verum на практиці.
 locale: "uk"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "177e7103f36e52d0"
+canonicalSha256: "33dc0835eb1dad6f"
 slug: "/uk/docs/tutorials/protocols"
 ---
 
@@ -51,7 +51,7 @@ implement SerializeBuf {
 
 ```verum
 // src/impls.vr
-mount .self.serialize.*;
+mount self.serialize.*;
 
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
@@ -97,8 +97,8 @@ implement<A: Serialize, B: Serialize> Serialize for (A, B) {
 
 ```verum
 // src/main.vr
-mount .self.serialize.*;
-mount .self.impls.*;
+mount self.serialize.*;
+mount self.impls.*;
 
 fn main() {
     let mut out = SerializeBuf.new();
@@ -180,11 +180,11 @@ type ApiUser is {
 ```verum
 // Розгорнуто вбудованим @derive(Serialize):
 implement StdSerialize for ApiUser {
-    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
-        state.serialize_field(&"id", &self.id)?;
-        state.serialize_field(&"name", &self.name)?;
-        state.serialize_field(&"admin", &self.admin)?;
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
         state.end()
     }
 }
@@ -195,7 +195,7 @@ implement StdSerialize for ApiUser {
 орієнтується на `core.base.serde.Serialize` (а не на власний метод
 `write(&mut SerializeBuf)`), виведення *користувацького* мережевого
 протоколу на кшталт того, що наведено в кроках 1–5, використовує
-визначений користувачем макрос виведення `@meta_macro`.
+визначений користувачем обробник `@derive_macro("Name")`.
 
 Дивіться [cookbook/write-a-derive](/uk/docs/cookbook/write-a-derive), щоб дізнатися, як написати власний макрос виведення — це той самий механізм.
 
@@ -254,10 +254,11 @@ implement Deserialize for Int {
 Об'єднуйте протоколи за допомогою `extends`:
 
 ```verum
-public type Serde is protocol extends Serialize + Deserialize {
-    // Будь-який тип, що реалізує і Serialize, і Deserialize,
-    // автоматично реалізує Serde.
-};
+public type Serde is protocol extends Serialize + Deserialize {};
+
+// `extends` оголошує висхідну вимогу суперпротоколу; ця суцільна
+// реалізація надає `Serde` кожному типу, що реалізує обидва.
+implement<T: Serialize + Deserialize> Serde for T {}
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -267,7 +268,7 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 }
 ```
 
-`Serde` — це **маркерний протокол**: він не додає жодних методів, але будь-який тип, що реалізує як `Serialize`, так і `Deserialize`, отримує його безкоштовно. Зручно, коли на межі інтерфейсу потрібно вимагати повне оборотне перетворення.
+`Serde` — це **маркерний протокол**: він не додає жодних методів, і в поєднанні з наведеною вище суцільною реалізацією будь-який тип, що реалізує як `Serialize`, так і `Deserialize`, задовольняє `T: Serde`. Зручно, коли на межі інтерфейсу потрібно вимагати повне оборотне перетворення.
 
 ## Крок 9 — Асоційовані типи {#step-9-associated-types}
 
@@ -322,7 +323,7 @@ implement Serialize for List<Byte> {
 }
 ```
 
-Узагальнена реалізація `implement<T: Serialize> for List<T>` і далі працює для `List<Int>` чи `List<Text>`; компілятор використовує спеціалізовану версію лише для `List<Byte>`.
+Узагальнена реалізація `implement<T: Serialize> Serialize for List<T>` і далі працює для `List<Int>` чи `List<Text>`; компілятор використовує спеціалізовану версію лише для `List<Byte>`.
 
 ## Що ви побудували {#what-you-built}
 

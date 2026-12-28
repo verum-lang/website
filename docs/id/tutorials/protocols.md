@@ -4,7 +4,7 @@ title: Protokol
 description: Bangun kerangka kerja Serialize/Deserialize kecil dan pelajari sistem antarmuka Verum secara langsung.
 locale: "id"
 canonicalId: "tutorials/protocols"
-canonicalSha256: "177e7103f36e52d0"
+canonicalSha256: "33dc0835eb1dad6f"
 slug: "/id/docs/tutorials/protocols"
 ---
 
@@ -51,7 +51,7 @@ Satu-satunya tugas implementasi `Serialize` adalah menuliskan byte-nya ke dalam 
 
 ```verum
 // src/impls.vr
-mount .self.serialize.*;
+mount self.serialize.*;
 
 implement Serialize for Int {
     fn write(&self, out: &mut SerializeBuf) {
@@ -97,8 +97,8 @@ Kini `(42, "hello")`, `(true, false)`, dan pasangan mana pun yang komponen-kompo
 
 ```verum
 // src/main.vr
-mount .self.serialize.*;
-mount .self.impls.*;
+mount self.serialize.*;
+mount self.impls.*;
 
 fn main() {
     let mut out = SerializeBuf.new();
@@ -180,11 +180,11 @@ menghasilkan:
 ```verum
 // Diperluas oleh @derive(Serialize) bawaan:
 implement StdSerialize for ApiUser {
-    fn serialize<S: Serializer>(&self, serializer: &mut S) -> Result<S.Ok, S.Error> {
-        let mut state = serializer.serialize_record(&"ApiUser", 3)?;
-        state.serialize_field(&"id", &self.id)?;
-        state.serialize_field(&"name", &self.name)?;
-        state.serialize_field(&"admin", &self.admin)?;
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S.Ok, S.Error> {
+        let mut state = serializer.serialize_struct("ApiUser", 3)?;
+        state.serialize_field("id", &self.id)?;
+        state.serialize_field("name", &self.name)?;
+        state.serialize_field("admin", &self.admin)?;
         state.end()
     }
 }
@@ -193,8 +193,8 @@ implement StdSerialize for ApiUser {
 Untuk tipe jumlah (*sum types*), `@derive(Serialize)` bawaan memancarkan tag
 varian dan muatannya melalui antarmuka serializer. Karena makro ini menargetkan
 `core.base.serde.Serialize` (dan bukan metode kustom `write(&mut SerializeBuf)`),
-menurunkan protokol kawat *kustom* seperti pada Langkah 1–5 menggunakan derive
-`@meta_macro` yang didefinisikan pengguna.
+menurunkan protokol kawat *kustom* seperti pada Langkah 1–5 menggunakan handler
+`@derive_macro("Name")` yang didefinisikan pengguna.
 
 Lihat [cookbook/write-a-derive](/id/docs/cookbook/write-a-derive) untuk cara menulis makro derive Anda sendiri — mekanismenya sama.
 
@@ -253,10 +253,11 @@ implement Deserialize for Int {
 Gabungkan protokol dengan `extends`:
 
 ```verum
-public type Serde is protocol extends Serialize + Deserialize {
-    // Tipe apa pun yang mengimplementasikan Serialize dan Deserialize
-    // secara otomatis mengimplementasikan Serde.
-};
+public type Serde is protocol extends Serialize + Deserialize {};
+
+// `extends` mendeklarasikan persyaratan superprotokol ke atas; implementasi
+// menyeluruh ini memberikan `Serde` ke setiap tipe yang mengimplementasikan keduanya.
+implement<T: Serialize + Deserialize> Serde for T {}
 
 fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
     let mut out = SerializeBuf.new();
@@ -266,7 +267,7 @@ fn roundtrip<T: Serde>(value: &T) -> Result<T, DeserializeError> {
 }
 ```
 
-`Serde` adalah **protokol penanda (marker protocol)** — ia tidak menambahkan metode apa pun, tetapi setiap tipe yang mengimplementasikan `Serialize` maupun `Deserialize` mendapatkannya secara otomatis. Berguna untuk mewajibkan keseluruhan proses bolak-balik di suatu batas antarmuka.
+`Serde` adalah **protokol penanda (*marker protocol*)** — ia tidak menambahkan metode apa pun, dan dipasangkan dengan implementasi menyeluruh di atas, setiap tipe yang mengimplementasikan `Serialize` maupun `Deserialize` memenuhi `T: Serde`. Berguna untuk mewajibkan keseluruhan proses bolak-balik di suatu batas antarmuka.
 
 ## Langkah 9 — Tipe terkait {#step-9-associated-types}
 
@@ -321,7 +322,7 @@ implement Serialize for List<Byte> {
 }
 ```
 
-Implementasi generik `implement<T: Serialize> for List<T>` tetap bekerja untuk `List<Int>` atau `List<Text>`; kompiler menggunakan versi terspesialisasi hanya untuk `List<Byte>`.
+Implementasi generik `implement<T: Serialize> Serialize for List<T>` tetap bekerja untuk `List<Int>` atau `List<Text>`; kompiler menggunakan versi terspesialisasi hanya untuk `List<Byte>`.
 
 ## Apa yang telah Anda bangun {#what-you-built}
 

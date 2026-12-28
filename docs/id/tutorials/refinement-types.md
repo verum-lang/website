@@ -4,7 +4,7 @@ title: Tipe Penyempurnaan
 description: Bangun ring buffer terbatas yang terverifikasi dan lihat pemecah SMT menuntaskan setiap invarian.
 locale: "id"
 canonicalId: "tutorials/refinement-types"
-canonicalSha256: "b077f70ab1841e58"
+canonicalSha256: "5b3b737100e6341d"
 slug: "/id/docs/tutorials/refinement-types"
 ---
 
@@ -243,12 +243,25 @@ Invarian dan `decreases` bersama-sama menutup celah menuju kebenaran total — f
 
 ## Langkah 9 — Promosikan ke `@verify(formal)` {#step-9-promote-to-verify-formal}
 
-Secara bawaan, `verum check` melakukan pemeriksaan tipe dan mundur ke pemeriksaan runtime untuk kewajiban yang tidak dapat dituntaskan secara statis. Untuk memaksa semua kewajiban melewati pemecah SMT, anotasikan implementasi dengan `@verify(formal)` dan jalankan `verum verify`:
+Secara bawaan, `verum check` melakukan pemeriksaan tipe dan mundur ke pemeriksaan runtime untuk kewajiban yang tidak dapat dituntaskan secara statis. Untuk memaksa semua kewajiban melewati pemecah SMT, anotasikan setiap metode (atau tipe `RingBuffer` itu sendiri — `@verify(formal)` menempel pada fungsi, metode, dan tipe, bukan blok `implement`) dan jalankan `verum verify`:
 
 ```verum
-@verify(formal)
 implement RingBuffer {
-    // ... semua metode di atas
+    @verify(formal)
+    public fn new(capacity: Int { self > 0 }) -> Self {
+        // ... isi dari Langkah 4
+    }
+
+    @verify(formal)
+    public fn push(&mut self, value: Int)
+        requires self.len < self.capacity
+        ensures  self.len == old(self.len) + 1
+        ensures  self.capacity == old(self.capacity)
+    {
+        // ... isi dari Langkah 5
+    }
+
+    // Anotasikan `pop` dan `sum` dengan `@verify(formal)` dengan cara yang sama.
 }
 ```
 
@@ -257,12 +270,12 @@ $ verum verify
 
 Verification Report:
 ============================================================
-  ✓ RingBuffer.new: Proved in 12.400ms
-  ✓ RingBuffer.push: Proved in 38.100ms
-  ✓ RingBuffer.pop: Proved in 24.700ms
-  ✓ RingBuffer.sum: Proved in 51.200ms
+  ✓ method RingBuffer.new: Proved in 12.400ms
+  ✓ method RingBuffer.push: Proved in 38.100ms
+  ✓ method RingBuffer.pop: Proved in 24.700ms
+  ✓ method RingBuffer.sum: Proved in 51.200ms
 
-Summary: 4 proved, 0 failed, 0 timeout, 0 skipped
+Summary: 4 proved, 0 tactic-checked, 0 assumed, 0 admitted, 0 failed, 0 timeout, 0 skipped, 0 without obligations
 ```
 
 `verum verify` melaporkan setiap item yang terverifikasi dan merangkum hasil eksekusinya.
