@@ -4,7 +4,7 @@ title: Dari Rust
 description: "Pemetaan konsep demi konsep bagi pengembang Rust yang beralih ke Verum."
 locale: "id"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/id/docs/migrating/from-rust"
 ---
 
@@ -205,7 +205,10 @@ dan protokol asing).
 - `Result<T, E>` — API identik (`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — API identik.
-- Tipe jumlah galat bergaya `thiserror`: gunakan `@derive(Debug, Display, Error)`.
+- Tipe jumlah galat bergaya `thiserror`: implementasikan `Display` (dan `Debug`)
+  secara eksplisit pada tipe jumlah Anda (pada jalur kompilasi biasa, derive
+  bawaan mengekspansi `Clone`, `Hash`, `PartialEq`, `Eq`, ditambah `Ord`/`Default`
+  pada rekaman; `@derive(Debug, Display, Error)` saat ini memancarkan `W0507`).
 - `anyhow::Error`: gunakan `core.base.result.Error` (juga diekspor sebagai
   `core.base.Error` — tipe penampung ringan yang membawa `message: Text`)
   ditambah galat bertipe milik Anda sendiri di bagian yang penting.
@@ -389,7 +392,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

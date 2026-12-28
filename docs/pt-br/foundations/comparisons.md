@@ -4,7 +4,7 @@ title: Comparações
 description: "Como o Verum se posiciona em relação a Rust, OCaml, Swift, Idris, Dafny e F*."
 locale: "pt-br"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/pt-br/docs/foundations/comparisons"
 ---
 
@@ -93,8 +93,9 @@ lugar, mas o analisador sintático rejeita 54 tokens de palavra-chave em posiç�
 de vinculação de variáveis. Veja
 [Referência de palavras-chave](/pt-br/docs/reference/keywords).
 
-§ O compilador analisa lexicamente 71 grafias de tags mapeando para 48 tipos de
-destino, dos quais 16 atualmente possuem declarações em `core/`; veja o aviso em
+§ A tabela ativa de literais compostos (`LiteralKind::Composite`) mapeia 70
+grafias de tags para 43 tipos de destino distintos, dos quais 16 atualmente
+possuem declarações em `core/`; veja o aviso em
 [Verum vs Rust](#verum-vs-rust).
 
 ---
@@ -165,21 +166,24 @@ por `proc-macro`, por crate.
 
 :::warning{title="A maioria deles ainda não produz um valor utilizável"}
 
-O compilador reconhece 71 grafias de tags mapeando para 48 tipos distintos,
-e **16 desses tipos existem em `core/` — 32 não existem**. `d#"2026-04-17"`
-tipa como `DateTime`, que `core/time/` não declara, portanto nada pode ser
-chamado nele; `sql#"..."` tipa como `SqlQuery`, igualmente ausente. Mesmo
-para os dezesseis que existem, o literal armazena uma string simples em
-tempo de execução, de modo que uma chamada de método despacha contra um
-`Text` — com consequências documentadas em
+No caminho ativo `LiteralKind::Composite`, o compilador reconhece 70 grafias
+de tags mapeando para 43 tipos distintos, e **16 desses tipos existem em
+`core/` — 27 não existem**. `d#"2026-04-17"` tipa como `DateTime` e
+`url#"..."` tipa como `Uri`, nenhum dos quais `core/` declara, portanto nada
+pode ser chamado neles; `sql#"..."` tipa como `SqlQuery`, igualmente ausente.
+Entre as tags com tipos de suporte, `sh#"..."` (`sh`/`shell`/`bash`) é
+convertida diretamente para `ShellCommand.new(...)` com escape de argumentos,
+enquanto a maioria das outras tags ainda armazena texto simples em tempo de
+execução — com consequências documentadas em
 [cookbook/regex](/pt-br/docs/cookbook/regex).
 
-Três das cinco formas nomeadas neste parágrafo estão nesse grupo. Confira
-qualquer uma delas da mesma maneira — a resposta é o teste completo:
+Três das cinco formas nomeadas neste parágrafo estão nesse grupo de tipos
+ausentes. Confira qualquer uma delas da mesma maneira — a resposta é o teste
+completo:
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 O primeiro não imprime nada e o segundo imprime uma declaração. A contagem

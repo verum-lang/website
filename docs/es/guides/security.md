@@ -4,7 +4,7 @@ title: Seguridad
 description: "Cómo construir programas seguros en Verum, y qué aspectos vigilar."
 locale: "es"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/es/docs/guides/security"
 ---
 
@@ -171,11 +171,13 @@ fn main() {
   `TrustStore.system()` con un respaldo determinista a un almacén vacío
   en los backends de macOS / Windows que fallen.
 - Fijación de certificados (*pinning*): construye un `TrustStore` a partir de tus cadenas
-  DER fijadas mediante `TrustStore.from_der(&[...])` y pásalo como
-  `opts.trust`.
-- Verificación de nombre de host — activada por defecto
-  (`opts.verify_hostname = true`) mediante coincidencia SAN de RFC 6125 §6.4.
-  El respaldo por CN **no está soportado** (obsoleto).
+  DER fijadas mediante `TrustStore.from_der(&[...])` y configúralo en tu
+  `ClientConfig` de negociación TLS 1.3 (ten en cuenta que `ClientOptions` y
+  `QuicClientOptions` mantienen hoy privados sus campos `trust` y `verify_hostname`
+  y exponen `with_system_trust()` como su constructor público de confianza).
+- Verificación de nombre de host — activada por defecto dentro de `ClientOptions` /
+  `QuicClientOptions` (`verify_hostname: true`) mediante coincidencia SAN de
+  RFC 6125 §6.4. El respaldo por CN **no está soportado** (obsoleto).
 - [QUIC](/es/docs/stdlib/net/quic/) limita la antiamplificación a
   3× los bytes recibidos (§21.1) antes de completar la validación de ruta; no requiere
   configuración — el límite se aplica directamente en `path.vr`.

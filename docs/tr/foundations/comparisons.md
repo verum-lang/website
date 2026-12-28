@@ -4,7 +4,7 @@ title: Karşılaştırmalar
 description: "Verum'un Rust, OCaml, Swift, Idris, Dafny ve F* karşısındaki konumu."
 locale: "tr"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/tr/docs/foundations/comparisons"
 ---
 
@@ -92,8 +92,9 @@ ayrılmıştır, ancak ayrıştırıcı değişken bağlama konumlarında 54 ana
 sözcük belirtecini reddeder. Bkz.
 [Anahtar sözcükler başvurusu](/tr/docs/reference/keywords).
 
-§ Derleyici 48 hedef türe eşlenen 71 etiket yazımını sözcükler ve
-bunların 16'sının şu anda `core/` içinde bildirimi vardır; bkz.
+§ Canlı bileşik sabit değer tablosu (`LiteralKind::Composite`), 70
+etiket yazımını 43 farklı hedef türe eşler ve bunların 16'sının şu
+anda `core/` içinde bildirimi vardır; bkz.
 [Verum vs Rust](#verum-vs-rust) altındaki uyarı.
 
 ---
@@ -165,23 +166,25 @@ doğrulamadır.
 
 :::warning{title="Çoğu henüz kullanılabilir bir değer üretmemektedir"}
 
-Derleyici 48 farklı türe eşlenen 71 etiket yazımını tanır ve **bu
-türlerden 16'sı `core/` içinde mevcuttur — 32'si mevcut değildir**.
-`d#"2026-04-17"` ifadesi `DateTime` olarak türlendirilir, ancak
-`core/time/` bunu bildirmez, dolayısıyla üzerinde hiçbir şey
-çağrılamaz; `sql#"..."` ifadesi `SqlQuery` olarak türlendirilir, o da
-aynı şekilde eksiktir. Mevcut olan on altı tür için bile sabit değer
-çalışma zamanında düz bir dize saklar, bu nedenle bir yöntem çağrısı
-bir `Text` üzerinde dağıtılır — bunun belgelenen sonuçları
+Canlı `LiteralKind::Composite` yolunda derleyici 43 farklı türe eşlenen
+70 etiket yazımını tanır ve **bu türlerden 16'sı `core/` içinde
+mevcuttur — 27'si mevcut değildir**. `d#"2026-04-17"` ifadesi
+`DateTime` ve `url#"..."` ifadesi `Uri` olarak türlendirilir; `core/`
+bunların ikisini de bildirmez, dolayısıyla üzerlerinde hiçbir şey
+çağrılamaz; `sql#"..."` ifadesi de aynı şekilde eksik olan `SqlQuery`
+olarak türlendirilir. Destekleyici türe sahip etiketler arasında
+`sh#"..."` (`sh`/`shell`/`bash`), argüman kaçışı ile doğrudan
+`ShellCommand.new(...)` çağrısına indirgenirken diğer etiketlerin çoğu
+hâlâ çalışma zamanında düz metin saklar — bunun belgelenen sonuçları
 [cookbook/regex](/tr/docs/cookbook/regex) sayfasında görülebilir.
 
-Bu paragrafta adlandırılan beş biçimden üçü bu gruptadır. Bunlardan
-herhangi birini aynı şekilde kontrol edebilirsiniz — yanıt testin
-tamamıdır:
+Bu paragrafta adlandırılan beş biçimden üçü bu eksik tür grubundadır.
+Bunlardan herhangi birini aynı şekilde kontrol edebilirsiniz — yanıt
+testin tamamıdır:
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 İlki hiçbir şey yazdırmazken ikincisi bir bildirim yazdırır. Yukarıdaki

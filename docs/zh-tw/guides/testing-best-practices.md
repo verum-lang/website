@@ -4,7 +4,7 @@ title: "測試最佳實務"
 description: "Verum 文件：測試最佳實務。"
 locale: "zh-tw"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0f7b1e0d195cf6d9"
+canonicalSha256: "adf314482f8984ee"
 slug: "/zh-tw/docs/guides/testing-best-practices"
 ---
 
@@ -46,7 +46,7 @@ fn main() {
 
 1. 只要函式接受帶型別的輸入，預設應優先使用 `@property` 而非 `@test`——由精化型別驅動的產生器提供免費的測試涵蓋率。
 2. 每個測試路徑使用一個斷言；讓測試框架的逐測試回報機制告訴你哪一條路徑失敗。
-3. 使用 `@ignore(reason = "…")` 標記慢速測試，而非將其註解掉——`--include-ignored` 可讓它們隨時維持可執行狀態。
+3. 使用 `@ignore("…")` 標記慢速測試，而非將其註解掉——`--include-ignored` 可讓它們隨時維持可執行狀態。
 4. 使用 `@test_case` 撰寫表格驅動測試；避免在單一測試中使用 `for` 迴圈——`[N]` 後綴能提供精確的失敗位址。
 5. 浮點數比較務必使用 `assert_approx_eq`。永遠如此。
 6. 將 `target/test/pbt-regressions.json` 提交至版本控制——它會將偶發失敗永久記錄下來，讓 CI 幫你防範每一次重演。
@@ -200,18 +200,11 @@ fn cache_grows_with_writes() {
 ### 選擇 `runs` 與 `seed` {#picking-runs-and-seed}
 
 ```verum
-// 預設值。開發期間提供快速回饋。
+// 預設值 — 執行 `[test].proptest_cases`（預設為 256）。
 @property fn fast(x: Int) { … }
-
-// 懷疑有罕見邊界情況？提高次數。在 CI 中幾乎沒有額外負擔。
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// CI 迴歸鎖定 — 每次皆產生完全相同的輸入，綁定至已知的歷史臭蟲。
-// 通常會搭配註解寫明該臭蟲編號。
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+在 `verum.toml` 中設定案例數量與決定性重播種子（`[test].proptest_cases` 與 `[test].property_seed = "0x..."`），或透過 CLI 覆寫（`-Z test.proptest_cases=10000`、`-Z test.property_seed=0xDEADBEEFCAFEBABE`）。（屬性引數處理器目前不會剖析 `@property(runs = ...)` 或 `@property(seed = ...)` 等逐測試具名引數，在執行期會被忽略。）
 
 ## `@test_case` — 正確編寫表格驅動測試 {#testcase-table-driven-tests-done-right}
 
@@ -259,7 +252,7 @@ fn char_counts() {
 
 ```verum
 @test
-@ignore(reason = "requires external platform fixture")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -334,16 +327,17 @@ verum test --test-threads 1    # 即使設定了 [test].parallel 仍序列執行
 
 ### 非同步測試 {#async-tests}
 
-在 `async fn` 上使用一般的 `@test` 即可運作——執行器會在測試執行緒上 await 回傳的 future：
+請注意，`verum test` 產生的測試框架包裝函式會以同步方式呼叫每個 `@test` 函式（`public fn {runner}() -> Int { {name}(); 0 }`），因此請透過同步測試包裝函式或本機執行期執行器明確驅動非同步邏輯，而不要預期 `@test` 會自動輪詢單純的 `async fn`；同時請明確斷言 `Result` 值（回傳 `()` 的 `@test` 無法使用 `?` 傳播錯誤）：
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -457,13 +451,10 @@ fn parse_tiny_json() {
 # 提交一份基準線，讓所有人都能與之比較差異
 verum bench --aot --save-baseline main
 
-# 修改完成後進行比較
-verum bench --aot --baseline main
-
-# CI：若任何基準測試效能退步超過 5%，則判定失敗
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# 修改完成後，與已儲存的基準線比較（人類可讀的差異輸出；
+# 請注意 `--format json` 會抑制基準線比較輸出，且 `BenchResult`
+# 不包含 `regressed` 欄位）
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 顯著性檢定：只有當 (a) 中位數變化超過雜訊閾值，**且** (b) 目前版本與基準線的 95% 信賴區間互不重疊時，才會將其標記為效能迴歸。兩項條件必須同時成立。
@@ -484,17 +475,31 @@ rm target/test/pbt-regressions.json   # 清除；將在下次失敗時重新產�
 Verum 的上下文系統直接處理相依性注入。只要定義一個上下文的替身實作，並在測試期間透過 `provide` 繫結即可：
 
 ```verum
-// 正式環境
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
+// 正式環境
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -541,7 +546,7 @@ fn bigsum() {
 
 ### 透過刪除來停用不穩定的測試 {#disabling-a-flaky-test-by-deletion}
 
-不穩定的測試正是系統的預警金絲雀，千萬不要將它刪除。使用 `@ignore(reason = "requires external platform fixture")` 可讓該失敗在 `--list` 與 `--include-ignored` 執行時依然保持可見，同時不致破壞 CI。接著，*真正去修復那個臭蟲*。
+不穩定的測試正是系統的預警金絲雀，千萬不要將它刪除。使用 `@ignore("requires external platform fixture")` 可讓該失敗在 `--list` 與 `--include-ignored` 執行時依然保持可見，同時不致破壞 CI。接著，*真正去修復那個臭蟲*。
 
 ### 將邏輯隱藏在測試輔助函式中 {#hiding-logic-in-a-test-helper}
 
@@ -560,7 +565,7 @@ fn make_request(...) { /* 60 行的前置設定 */ }
 - **僅限 `--release` 的斷言**應放在 `@cfg(debug_assertions)` 中，而非測試裡。讓開發期間的測試保持快速。
 - **大型測試夾具資料**應放在 `tests/fixtures/` 中，並以 `fs.read_to_string` 載入。切勿將長達一萬行的 JSON 常值直接貼進測試檔案——剖析器每次重新編譯都得為此付出代價。
 - **將相關測試分組**，讓檔案只保留少量的匯入項目。20 個測試共享同一個掛載模組，編譯速度會比 20 個各自掛載一份副本的檔案快上許多。
-- **逐測試設定 `@property(runs = …)`，而非全專案套用。** 僅為真正需要更多樣本的屬性提高執行次數；預設的 256 次案例（`[test].proptest_cases`）既快速，對大多數屬性也已足夠。
+- **適度設定 `[test].proptest_cases`。** 預設的 256 次案例對開發迴圈而言已經夠快；針對夜間 CI 可透過 `-Z test.proptest_cases=10000` 提高次數。
 
 ## 延伸閱讀 {#see-also}
 

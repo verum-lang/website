@@ -4,7 +4,7 @@ title: "Один сервіс — усі можливості"
 description: "Реєстр пакетів, побудований на можливостях, які має Verum і яких бракує більшості мов — кожна з них виправдовує своє місце на реальному правилі."
 locale: "uk"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/uk/docs/guides/one-service-every-feature"
 ---
 
@@ -185,7 +185,7 @@ fn main() {
 пакети ділять одну адресу.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

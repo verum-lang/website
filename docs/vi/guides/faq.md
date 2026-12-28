@@ -4,7 +4,7 @@ title: Câu hỏi thường gặp
 description: Giải đáp những câu hỏi bạn đặt ra trước khi cài đặt.
 locale: "vi"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/vi/docs/guides/faq"
 ---
 
@@ -109,9 +109,11 @@ Phần lớn mã nguồn sử dụng [kiểu tinh chỉnh](/vi/docs/language/ref
 ### Tôi có phải chứng minh mọi thứ không? {#do-i-have-to-prove-everything}
 
 Không. Kiểm chứng là một [phổ liên tục](/vi/docs/foundations/gradual-verification).
-Mặc định là `@verify(static)` — phân tích luồng dữ liệu, CBGR và kiểm tra tinh chỉnh
-không cần SMT. Bạn chỉ chủ động chọn `@verify(formal)` hoặc mạnh hơn
-ở những nơi thực sự quan trọng.
+Các hồ sơ `application` và `systems` mặc định là `runtime` (trong khi
+hồ sơ `research` mặc định là `formal` trong `dev`/`test` và `certified`
+trong `release`, còn `[verify].default_strategy` mặc định là `"formal"`). Bạn chỉ
+chủ động chọn `@verify(static)`, `@verify(formal)`, hoặc mạnh hơn ở những nơi
+thực sự quan trọng.
 
 ### Nó sử dụng bộ giải SMT nào? {#which-smt-solver-does-it-use}
 
@@ -126,7 +128,9 @@ Xem [định tuyến SMT](/vi/docs/verification/smt-routing).
 
 Mặc định 10 giây cho mỗi nghĩa vụ chứng minh (`solver_timeout_ms = 10000`). Khi quá thời gian, cơ chế dự phòng sẽ thử lại bằng một
 bộ giải khác. Có thể cấu hình trong `verum.toml [verify]` thông qua
-`solver_timeout_ms` và ghi đè theo từng mô-đun bằng `[verify.modules."my.module"]`.
+`solver_timeout_ms` và các hồ sơ đặt tên `[verify.profiles.<name>]`
+(được chọn bằng `--verify-profile <name>`; lưu ý rằng `[verify.modules.*]`
+được phân tích cú pháp theo hướng dự phòng tương lai và hiện chưa được nối vào bộ điều phối).
 
 ### Tôi có thể kiểm tra chứng minh của một thư viện ngoài mà không cần kiểm chứng lại không? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

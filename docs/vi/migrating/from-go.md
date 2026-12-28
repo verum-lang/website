@@ -4,7 +4,7 @@ title: "Từ Go"
 description: "Dành cho lập trình viên Go — ánh xạ các mẫu ngôn ngữ sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/vi/docs/migrating/from-go"
 ---
 
@@ -199,7 +199,7 @@ thao tác kênh Go chặn một goroutine; thay vào đó, `send_async(v).await`
 `recv_fut().await` là các dạng nhường quyền thực thi cho bộ điều phối (executor):
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

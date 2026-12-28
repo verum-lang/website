@@ -4,7 +4,7 @@ title: Styleguide
 description: Benennung, Formatierung, Importe, Idiome – die Konventionen, denen die Standardbibliothek folgt.
 locale: "de"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/de/docs/guides/style-guide"
 ---
 
@@ -179,7 +179,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Standardbibliothek (`mount core.*`).
 2. Externe Cogs.
-3. Aktuelles Cog (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Aktuelles Cog (`mount self.*`, `mount super.*`, `mount cog.*`, oder kindrelativ `mount .submod.*`).
 
 Eine Leerzeile zwischen den Gruppen. Innerhalb einer Gruppe alphabetisch.
 
@@ -192,8 +192,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Glob-Importe {#glob-imports}

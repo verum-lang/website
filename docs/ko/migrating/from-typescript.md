@@ -4,7 +4,7 @@ title: TypeScript에서 전환하기
 description: 웹 개발자를 위한 TypeScript 개념의 Verum 개괄적 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/ko/docs/migrating/from-typescript"
 ---
 
@@ -337,7 +337,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` 호출 후 `Result`가 `Result.Err`인지 단언합니다. (`assert_panics`가 더 비슷해 보이지만 현재는 동작하지 않습니다 — 테스팅 가이드를 참고하십시오.)
 - **`test.each(...)`** → `@test_case(...)` (행마다 어트리뷰트 하나씩 지정).
 - **`fc.assert(fc.property(...))`** → 타입이 지정된 함수에 `@property` 적용.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 CI 출력: `verum test --format junit > results.xml`은 `jest-junit`을 그대로 대체합니다. GitHub Code Scanning을 위한 SARIF도 내장되어 있습니다.

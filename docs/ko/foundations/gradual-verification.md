@@ -4,7 +4,7 @@ title: 점진적 검증
 description: "런타임 단언문부터 교차 검증된 증명 인증서 및 일관성 검사까지 이어지는 13가지 전략 사다리를 설명합니다."
 locale: "ko"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/ko/docs/foundations/gradual-verification"
 ---
 
@@ -222,7 +222,7 @@ coherence 계열은 두 아티팩트, 즉 정적 α-인증서와 ε-측면(`@ena
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // body synthesised by the compiler
 }

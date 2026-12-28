@@ -4,7 +4,7 @@ title: セキュリティ
 description: 安全な Verum プログラムの構築と、注意すべきポイント。
 locale: "ja"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/ja/docs/guides/security"
 ---
 
@@ -110,8 +110,8 @@ fn main() {
 
 - **TLS 1.3 専用。** [`core.net.tls13`](/ja/docs/stdlib/net/tls/) にある純粋 Verum 製 TLS スタックは設計上 1.3 専用であり、`tls12_fallback` フラグは存在しません。クライアントは `ServerHello.random` 内の RFC 8446 §4.1.3 ダウングレード番兵値（`"DOWNGRD\x01"` / `"DOWNGRD\x00"`）を検出し、`ProtocolVersion` で中断します。
 - システムトラストストアを明示的に読み込みます: `ClientOptions.with_system_trust()`（H3）または `QuicClientOptions.with_system_trust()` — いずれも `TrustStore.system()` をラップしており、macOS / Windows バックエンドが失敗した場合は決定的に空のストアへフォールバックします。
-- 証明書ピニング: ピニング対象の DER チェーンから `TrustStore.from_der(&[...])` で `TrustStore` を構築し、`opts.trust` として渡します。
-- ホスト名検証 — RFC 6125 §6.4 の SAN マッチングによりデフォルトで有効（`opts.verify_hostname = true`）です。CN フォールバックは**非対応**（廃止）です。
+- 証明書ピニング: ピニング対象の DER チェーンから `TrustStore.from_der(&[...])` で `TrustStore` を構築し、TLS 1.3 ハンドシェイクの `ClientConfig` に設定します（現在の `ClientOptions` および `QuicClientOptions` では `trust` と `verify_hostname` フィールドが非公開であり、公開トラストビルダーとして `with_system_trust()` を公開している点に注意してください）。
+- ホスト名検証 — `ClientOptions` / `QuicClientOptions` 内部でデフォルト有効（`verify_hostname: true`）となっており、RFC 6125 §6.4 の SAN マッチングを行います。CN フォールバックは**非対応**（廃止）です。
 - [QUIC](/ja/docs/stdlib/net/quic/) はパス検証が完了するまで受信バイト数の 3 倍までに増幅を制限（§21.1）します。設定は不要であり、制限は `path.vr` で直接強制されます。
 - インバウンドのレート制限: 同時接続数には `Semaphore`、IP ごとのスループットにはリーキーバケットを使用してください。
 

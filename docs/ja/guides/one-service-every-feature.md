@@ -4,7 +4,7 @@ title: 1つのサービスにすべての機能を
 description: ほとんどの言語にはなく Verum だけが備える機能群で構築したパッケージレジストリ — それぞれが現実のルールの上で存在意義を発揮します。
 locale: "ja"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/ja/docs/guides/one-service-every-feature"
 ---
 
@@ -145,7 +145,7 @@ fn main() {
 レジストリはダイジェストを保存します。完全なダイジェストは 32 バイト、表示用プレビューは 8 バイトであり、これらを取り違えるバグは 2 つのパッケージが同じアドレスを共有する事故につながります。
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

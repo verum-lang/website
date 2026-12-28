@@ -4,7 +4,7 @@ title: 하나의 서비스, 모든 기능
 description: 대부분의 언어에는 없지만 Verum에는 있는 기능들로 구축한 패키지 레지스트리입니다 — 각 기능은 실제 규칙 위에서 제 역할을 합니다.
 locale: "ko"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/ko/docs/guides/one-service-every-feature"
 ---
 
@@ -179,7 +179,7 @@ fn main() {
 공유하게 되는 치명적인 버그로 이어집니다.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

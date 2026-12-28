@@ -4,7 +4,7 @@ title: テストのベストプラクティス
 description: "Verum ドキュメント: テストのベストプラクティス。"
 locale: "ja"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0f7b1e0d195cf6d9"
+canonicalSha256: "adf314482f8984ee"
 slug: "/ja/docs/guides/testing-best-practices"
 ---
 
@@ -46,7 +46,7 @@ fn main() {
 
 1. 関数が型付きの入力を取る場合は、常に `@test` よりも `@property` をデフォルトにする — 篩に基づくジェネレータでカバレッジが無料で得られます。
 2. 1 つのテストパスにつき 1 つのアサーションにする — ハーネスのテスト単位レポートでどのパスが失敗したか判別できます。
-3. 遅いテストはコメントアウトするのではなく `@ignore(reason = "…")` で保留する — `--include-ignored` により実行可能な状態を保てます。
+3. 遅いテストはコメントアウトするのではなく `@ignore("…")` で保留する — `--include-ignored` により実行可能な状態を保てます。
 4. テーブル駆動テストには `@test_case` を使い、1 つのテスト内で `for` ループを回すのは避ける — `[N]` サフィックスで失敗行を正確に特定できます。
 5. 浮動小数点数の比較には必ず `assert_approx_eq` を使う。例外はありません。
 6. `target/test/pbt-regressions.json` をコミットする — 不安定な失敗（flake）を永続的な回帰テストに変え、CI が再発を防いでくれます。
@@ -201,18 +201,11 @@ fn cache_grows_with_writes() {
 ### `runs` と `seed` の選択 {#picking-runs-and-seed}
 
 ```verum
-// デフォルト。開発中の高速なフィードバック向け。
+// デフォルト — `[test].proptest_cases` を実行します（デフォルトは 256）。
 @property fn fast(x: Int) { … }
-
-// 稀なエッジケースを疑う場合？ 回数を増やす。CI では追加コストを気にせず回せる。
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// CI 回帰ロック — 毎回まったく同じ入力を生成し、既知の過去のバグに紐づける。
-// バグ番号を記したコメントと対にするのが定番。
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+テストケース数と決定的なリプレイ用シードは `verum.toml`（`[test].proptest_cases` および `[test].property_seed = "0x..."`）で設定するか、CLI オプション（`-Z test.proptest_cases=10000`、`-Z test.property_seed=0xDEADBEEFCAFEBABE`）で上書きします。（`@property(runs = ...)` や `@property(seed = ...)` のようなテスト単位の名前付き引数は現在属性引数ハンドラによってパースされず、実行時に無視されます。）
 
 ## `@test_case` — 正しいテーブル駆動テストの書き方 {#testcase-table-driven-tests-done-right}
 
@@ -260,7 +253,7 @@ fn char_counts() {
 
 ```verum
 @test
-@ignore(reason = "requires external platform fixture")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -335,16 +328,17 @@ verum test --test-threads 1    # [test].parallel の設定にかかわらず直�
 
 ### 非同期テスト {#async-tests}
 
-`async fn` に対する通常の `@test` はそのまま動作します — ランナーが返された Future をテストスレッド上で await します:
+`verum test` が生成するハーネスラッパーは各 `@test` 関数を同期的に呼び出す（`public fn {runner}() -> Int { {name}(); 0 }`）ため、`@test` が単体の `async fn` を自動でポーリングすることを期待するのではなく、同期テストラッパーやローカルのランタイムエグゼキュータを通じて非同期ロジックを明示的に駆動してください。また、`()` を返す `@test` は `?` でエラーを伝播できないため、`Result` 値は明示的にアサートしてください。
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -458,13 +452,10 @@ fn parse_tiny_json() {
 # 全員が比較対象にできるベースラインをコミットする
 verum bench --aot --save-baseline main
 
-# 変更後に比較する
-verum bench --aot --baseline main
-
-# CI: いずれかのベンチマークが 5 % 超悪化したら失敗させる
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# 変更後に保存済みベースラインと比較する（人間が読める差分出力;
+# `--format json` はベースライン比較出力を抑制し、`BenchResult` に
+# `regressed` フィールドは含まれない点に注意）
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 有意性検定: 回帰が報告されるのは、(a) 中央値がノイズ閾値を超えて変化し、かつ (b) 現在値とベースラインの 95 % 信頼区間が重複しない場合のみです。両方の条件を満たす必要があります。
@@ -485,17 +476,31 @@ rm target/test/pbt-regressions.json   # 一括削除し、次の失敗から再�
 Verum のコンテキストシステムは依存性注入（DI）を直接担います。コンテキストのフェイク実装を定義し、`provide` でテストのスコープ内に束縛してください。
 
 ```verum
-// 本番コード
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
+// 本番コード
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -543,7 +548,7 @@ fn bigsum() {
 
 ### 不安定（flaky）なテストを削除して無効化する {#disabling-a-flaky-test-by-deletion}
 
-テストは炭鉱のカナリアです。殺してはなりません。`@ignore(reason = "requires external platform fixture")` を使えば、CI を壊すことなく `--list` や `--include-ignored` 実行で失敗を可視化したまま保てます。そのうえで*バグを修正してください*。
+テストは炭鉱のカナリアです。殺してはなりません。`@ignore("requires external platform fixture")` を使えば、CI を壊すことなく `--list` や `--include-ignored` 実行で失敗を可視化したまま保てます。そのうえで*バグを修正してください*。
 
 ### テストヘルパーにロジックを隠す {#hiding-logic-in-a-test-helper}
 
@@ -562,7 +567,7 @@ fn make_request(...) { /* 60 行のセットアップ */ }
 - **`--release` 専用のアサーション** はテスト内ではなく `@cfg(debug_assertions)` に置きます。開発中はテストを高速に保ちましょう。
 - **大きなフィクスチャデータ** は `tests/fixtures/` に置き、`fs.read_to_string` で読み込みます。1 万行の JSON リテラルをテストファイルに直接貼り付けないでください — 再コンパイルのたびにパーサがコストを払うことになります。
 - **関連するテストをグループ化し**、1 ファイルあたりのインポート数を少なく抑えます。1 つのモジュールをマウントして 20 個のテストで共有する方が、20 個のファイルがそれぞれ個別にマウントするより高速にコンパイルできます。
-- **`@property(runs = …)` はプロジェクト全体ではなくテスト単位で指定する。** 恩恵のあるテストだけ回数を引き上げてください。デフォルトの 256 ケース（`[test].proptest_cases`）で十分高速かつ大半の性質に有効です。
+- **`[test].proptest_cases` を適切に設定する。** デフォルトの 256 ケースは開発ループでは十分に高速です。夜間 CI などでは `-Z test.proptest_cases=10000` で回数を引き上げてください。
 
 ## 関連項目 {#see-also}
 

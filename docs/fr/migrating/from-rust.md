@@ -4,7 +4,7 @@ title: Depuis Rust
 description: Correspondance concept par concept pour les développeurs Rust passant à Verum.
 locale: "fr"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/fr/docs/migrating/from-rust"
 ---
 
@@ -206,7 +206,11 @@ types et des protocoles étrangers).
 - `Result<T, E>` — API identique (`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — API identique.
-- Types somme d'erreurs façon `thiserror` : utilisez `@derive(Debug, Display, Error)`.
+- Types somme d'erreurs façon `thiserror` : implémentez `Display` (et `Debug`)
+  explicitement sur votre type somme (sur le chemin de compilation ordinaire,
+  les dérivations intégrées développent `Clone`, `Hash`, `PartialEq`, `Eq`,
+  ainsi que `Ord`/`Default` sur les enregistrements ;
+  `@derive(Debug, Display, Error)` émet actuellement `W0507`).
 - `anyhow::Error` : utilisez `core.base.result.Error` (également exporté sous
   `core.base.Error` — un fourre-tout léger portant `message: Text`)
   ainsi que vos propres erreurs typées là où cela compte.
@@ -392,7 +396,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

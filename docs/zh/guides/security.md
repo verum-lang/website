@@ -4,7 +4,7 @@ title: 安全性
 description: 构建安全的 Verum 程序——以及需要注意的事项。
 locale: "zh"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/zh/docs/guides/security"
 ---
 
@@ -109,8 +109,8 @@ fn main() {
 
 - **仅支持 TLS 1.3。** 位于 [`core.net.tls13`](/zh/docs/stdlib/net/tls/) 的纯 Verum TLS 协议栈在设计上仅支持 1.3；不存在 `tls12_fallback` 开关。客户端会检测 `ServerHello.random` 中的 RFC 8446 §4.1.3 降级哨兵值（`"DOWNGRD\x01"` / `"DOWNGRD\x00"`）并以 `ProtocolVersion` 错误中止连接。
 - 显式加载系统信任库：`ClientOptions.with_system_trust()`（H3）或 `QuicClientOptions.with_system_trust()`——两者均封装了 `TrustStore.system()`，并在 macOS / Windows 后端失败时确定性地回退为空信任库。
-- 证书固定（Pinning）：通过 `TrustStore.from_der(&[...])` 从固定的 DER 证书链构建 `TrustStore`，并将其传入 `opts.trust`。
-- 主机名校验 —— 默认开启（`opts.verify_hostname = true`），遵循 RFC 6125 §6.4 SAN 匹配规则。**不支持**（已废弃）回退到 CN 匹配。
+- 证书固定（Pinning）：通过 `TrustStore.from_der(&[...])` 从固定的 DER 证书链构建 `TrustStore`，并将其配置到你的 TLS 1.3 握手 `ClientConfig` 上（请注意，`ClientOptions` 和 `QuicClientOptions` 目前将其 `trust` 和 `verify_hostname` 字段保持为私有，仅对外暴露 `with_system_trust()` 作为其公共信任库构建器）。
+- 主机名校验 —— 在 `ClientOptions` / `QuicClientOptions` 内部默认启用（`verify_hostname: true`），遵循 RFC 6125 §6.4 SAN 匹配规则。**不支持**（已废弃）回退到 CN 匹配。
 - [QUIC](/zh/docs/stdlib/net/quic/) 在路径验证完成前受限于 3× 已接收字节数的防放大上限（§21.1）；无需额外配置——该限制直接在 `path.vr` 中强制执行。
 - 入站限流：使用 `Semaphore` 限制并发连接数，使用漏桶（leaky bucket）控制单 IP 吞吐量。
 

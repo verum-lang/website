@@ -4,7 +4,7 @@ title: 語言比較
 description: "Verum 與 Rust、OCaml、Swift、Idris、Dafny 及 F* 的定位比較。"
 locale: "zh-tw"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/zh-tw/docs/foundations/comparisons"
 ---
 
@@ -80,7 +80,7 @@ fn main() {
 
 ‡ 僅有 3 個關鍵字（`let`、`fn`、`is`）在所有地方皆為核心保留字，但剖析器會在變數繫結位置拒絕 54 個關鍵字詞符。請參閱[關鍵字參考](/zh-tw/docs/reference/keywords)。
 
-§ 編譯器可詞法分析對應至 48 個目標型別的 71 種標籤拼法，其中目前有 16 個在 `core/` 中有宣告；請見 [Verum vs Rust](#verum-vs-rust) 底下的警告。
+§ 現行的複合字面值表（`LiteralKind::Composite`）將 70 種標籤拼法對應至 43 個不同的目標型別，其中目前有 16 個在 `core/` 中有宣告；請見 [Verum vs Rust](#verum-vs-rust) 底下的警告。
 
 ---
 
@@ -112,13 +112,13 @@ fn main() {
 
 :::warning{title="大多數標籤字面值目前尚未產生可用值"}
 
-編譯器能辨識 71 種標籤拼法並對應至 48 個不同的型別，其中**有 16 個型別存在於 `core/` 中，另外 32 個並不存在**。`d#"2026-04-17"` 的型別為 `DateTime`，但 `core/time/` 並未宣告它，因此無法在其上呼叫任何方法；`sql#"..."` 的型別為 `SqlQuery`，同樣尚未宣告。即使是那 16 個已存在的型別，字面值在執行期儲存的仍是純字串，因此方法呼叫會直接派送至 `Text`——這在 [cookbook/regex](/zh-tw/docs/cookbook/regex) 上已有明確記錄的後果。
+在現行的 `LiteralKind::Composite` 路徑上，編譯器能辨識 70 種標籤拼法並對應至 43 個不同的型別，其中**有 16 個型別存在於 `core/` 中，另外 27 個並不存在**。`d#"2026-04-17"` 的型別為 `DateTime`，而 `url#"..."` 的型別為 `Uri`，兩者皆未在 `core/` 中宣告，因此無法在其上呼叫任何方法；`sql#"..."` 的型別為 `SqlQuery`，同樣尚未宣告。在具備底層型別的標籤中，`sh#"..."`（`sh`/`shell`/`bash`）會直接降階為帶有引數跳脫的 `ShellCommand.new(...)`，而大多數其他標籤在執行期仍儲存純文字——這在 [cookbook/regex](/zh-tw/docs/cookbook/regex) 上已有明確記錄的後果。
 
-本段提及的五種形式中有三種屬於該情況。你可以用同樣的方式檢查任何一種形式——這幾行指令就是完整的測試：
+本段提及的五種形式中有三種屬於該缺少型別的群組。你可以用同樣的方式檢查任何一種形式——這幾行指令就是完整的測試：
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 第一行不會印出任何結果，第二行則會印出一筆宣告。上述數量與詞法分析皆屬真實，但其背後對應的具型別值多半尚未實作完成。

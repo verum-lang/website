@@ -4,7 +4,7 @@ title: Go からの移行
 description: "Go 開発者向け — イディオムを Verum へマッピングします。"
 locale: "ja"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/ja/docs/migrating/from-go"
 ---
 
@@ -191,7 +191,7 @@ let val = rx.recv().unwrap();
 Go とは異なり、ブロッキング形式とサスペンド形式は**異なるメソッド**になっています — 暗黙的に非同期になるものは何もありません。`send` / `recv` は Go のチャネル操作がゴルーチンをブロックするのと同じようにスレッドをブロックします。代わりにエグゼキュータへ制御を譲る形式が `send_async(v).await` と `recv_fut().await` です。
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

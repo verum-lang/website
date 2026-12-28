@@ -4,7 +4,7 @@ title: 他言語との比較
 description: "Rust、OCaml、Swift、Idris、Dafny、F* に対する Verum の位置づけ。"
 locale: "ja"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/ja/docs/foundations/comparisons"
 ---
 
@@ -80,7 +80,7 @@ fn main() {
 
 ‡ どこでも予約されるコア予約語は 3 つ（`let`、`fn`、`is`）のみですが、パーサーは変数束縛位置で 54 個のキーワードトークンを拒否します。[キーワードリファレンス](/ja/docs/reference/keywords)を参照してください。
 
-§ コンパイラは 48 個のターゲット型に対応する 71 種類のタグ表記を字句解析し、そのうち現在 `core/` に宣言が存在するのは 16 個です。[Verum vs Rust](#verum-vs-rust) 内の警告を参照してください。
+§ 現在の複合リテラルテーブル（`LiteralKind::Composite`）は 70 種類のタグ表記を 43 個の異なるターゲット型にマッピングしており、そのうち現在 `core/` に宣言が存在するのは 16 個です。[Verum vs Rust](#verum-vs-rust) 内の警告を参照してください。
 
 ---
 
@@ -112,13 +112,13 @@ fn main() {
 
 :::warning{title="それらの多くはまだ使用可能な値を生成しません"}
 
-コンパイラは 48 個の異なる型にマッピングされる 71 種類のタグ表記を認識していますが、**それらの型のうち `core/` に存在するのは 16 個であり、32 個は存在しません**。`d#"2026-04-17"` は `DateTime` として型付けされますが、`core/time/` はそれを宣言していないため、何もメソッドを呼び出すことができません。`sql#"..."` も同様に存在しない `SqlQuery` として型付けされます。存在する 16 個の型であっても、実行時にはリテラルは単なる文字列を保持しているため、メソッド呼び出しは `Text` に対してディスパッチされます — その文書化された影響は [cookbook/regex](/ja/docs/cookbook/regex) に示されています。
+現在の `LiteralKind::Composite` パスにおいて、コンパイラは 43 個の異なる型にマッピングされる 70 種類のタグ表記を認識していますが、**それらの型のうち `core/` に存在するのは 16 個であり、27 個は存在しません**。`d#"2026-04-17"` は `DateTime` として型付けされ、`url#"..."` は `Uri` として型付けされますが、どちらも `core/` で宣言されていないため、何もメソッドを呼び出すことができません。`sql#"..."` も同様に存在しない `SqlQuery` として型付けされます。バックエンドの型が存在するタグの中では、`sh#"..."`（`sh`/`shell`/`bash`）は引数エスケープ付きで `ShellCommand.new(...)` へ直接ローワリングされる一方、その他のタグの多くは実行時に依然としてプレーンテキストを保持しています — その文書化された影響は [cookbook/regex](/ja/docs/cookbook/regex) に示されています。
 
-この段落で挙げた 5 つの形式のうち 3 つはそのグループに含まれます。同じ方法でどれでも確認してみてください — 次のコマンドの出力がすべてを物語っています。
+この段落で挙げた 5 つの形式のうち 3 つはその型欠落グループに含まれます。同じ方法でどれでも確認してみてください — 次のコマンドの出力がすべてを物語っています。
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 1 つ目は何も出力せず、2 つ目は宣言を出力します。上記の件数と字句解析は本物ですが、その先に型付きの値が得られるケースはほとんどありません。

@@ -4,7 +4,7 @@ title: Test yazma en iyi uygulamaları
 description: "Verum belgeleri: Test yazma en iyi uygulamaları."
 locale: "tr"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0f7b1e0d195cf6d9"
+canonicalSha256: "adf314482f8984ee"
 slug: "/tr/docs/guides/testing-best-practices"
 ---
 
@@ -61,7 +61,7 @@ fn main() {
 2. Test yolu başına bir doğrulama (assertion) yazın; hangi yolun
    başarısız olduğunu test altyapısının test başına raporlaması söylesin.
 3. Yavaş testleri yorum satırına almak yerine
-   `@ignore(reason = "…")` ile işaretleyin — `--include-ignored` bunları
+   `@ignore("…")` ile işaretleyin — `--include-ignored` bunları
    çalıştırılabilir tutar.
 4. Tablo tabanlı testler için `@test_case` kullanın; tek bir test içinde
    `for` döngüsü yazmaktan kaçının — `[N]` soneki kesin hata adresleri
@@ -240,18 +240,17 @@ biçimlendirilmiştir.
 ### `runs` ve `seed` seçimi {#picking-runs-and-seed}
 
 ```verum
-// Varsayılan. Geliştirme sırasında hızlı geri bildirim.
+// Varsayılan — `[test].proptest_cases` ayarını çalıştırır (varsayılan olarak 256).
 @property fn fast(x: Int) { … }
-
-// Nadir bir uç durumdan mı şüpheleniyorsunuz? Artırın. CI'da bedavaya gelir.
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// CI gerileme kilidi — her seferinde birebir aynı girdi, bilinen geçmiş
-// bir hataya bağlı. Genellikle hatayı adlandıran bir yorumla eşleştirilir.
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+Durum sayısını ve deterministik yeniden oynatma tohumunu `verum.toml`
+içinde (`[test].proptest_cases` ve `[test].property_seed = "0x..."`)
+veya CLI geçersiz kılmalarıyla (`-Z test.proptest_cases=10000`,
+`-Z test.property_seed=0xDEADBEEFCAFEBABE`) yapılandırın. (`@property(runs = ...)`
+veya `@property(seed = ...)` gibi test başına adlandırılmış argümanlar şu
+anda öznitelik argümanı işleyicisi tarafından ayrıştırılmaz ve çalışma
+zamanında yoksayılır.)
 
 ## `@test_case` — tablo tabanlı testleri doğru yazmak {#testcase-table-driven-tests-done-right}
 
@@ -303,7 +302,7 @@ hakkında bilgi alamazsınız. `@test_case` ile her satır bağımsız olarak
 
 ```verum
 @test
-@ignore(reason = "requires external platform fixture")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -387,17 +386,23 @@ eşzamanlılığın hemen elenebilmesi için nedenini belgeleyin.
 
 ### Eşzamansız (async) testler {#async-tests}
 
-Bir `async fn` üzerindeki normal bir `@test` çalışır — çalıştırıcı,
-döndürülen future'ı test iş parçacığı üzerinde bekler (`await`):
+`verum test`'in ürettiği test düzeneği sarmalayıcısının her `@test`
+işlevini eşzamanlı olarak çağırdığını (`public fn {runner}() -> Int { {name}(); 0 }`)
+unutmayın; bu nedenle `@test`'in çıplak bir `async fn`'i otomatik olarak
+yoklamasını (poll) beklemek yerine eşzamansız mantığı eşzamanlı bir test
+sarmalayıcısı veya yerel bir çalışma zamanı yürütücüsü üzerinden açıkça
+sürün ve `Result` değerlerini açıkça doğrulayın (`()` döndüren bir `@test`,
+`?` ile hata yayamaz):
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -536,13 +541,10 @@ tabanlı test](/tr/docs/tooling/property-testing#gotchas)**.
 # Herkesin karşılaştırma yapabileceği bir temel çizgiyi kaydedin
 verum bench --aot --save-baseline main
 
-# Değişikliğinizden sonra karşılaştırın
-verum bench --aot --baseline main
-
-# CI: herhangi bir kıyaslama %5'ten fazla gerilerse başarısız ol
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# Değişikliğinizden sonra kaydedilmiş temel çizgiyle karşılaştırın (insan tarafından
+# okunabilir fark; `--format json` seçeneğinin temel çizgi karşılaştırma çıktısını
+# bastırdığını ve `BenchResult` türünün `regressed` alanı içermediğini unutmayın)
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 Anlamlılık testi: bir gerileme yalnızca (a) medyan gürültü eşiğinden
@@ -575,17 +577,31 @@ bağlamın sahte uygulamasını tanımlayın ve bir test süresi boyunca
 `provide` ile bağlayın:
 
 ```verum
-// üretim
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
+// üretim
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -642,7 +658,7 @@ zaman aşımlı bir yoklama döngüsü, sahte bir saat) ve durumu denetleyin.
 ### Kararsız (flaky) bir testi silerek devre dışı bırakmak {#disabling-a-flaky-test-by-deletion}
 
 Test bir uyarı işaretidir (canary). Onu öldürmeyin.
-`@ignore(reason = "requires external platform fixture")` özniteliği,
+`@ignore("requires external platform fixture")` özniteliği,
 CI'ı kırmadan hatayı `--list` çıktısında ve `--include-ignored`
 çalıştırmalarında görünür tutar. Sonra *hatayı düzeltin.*
 
@@ -674,9 +690,9 @@ yukarıdaki testler sisteminizi değil, yardımcıyı test ediyor demektir.
 - **İlgili testleri gruplayın** ki dosyanın az sayıda içe aktarması
   olsun. Tek bir içe aktarılmış modülü paylaşan 20 test, her biri kendi
   kopyasını içe aktaran 20 dosyadan daha hızlı derlenir.
-- **`@property(runs = …)` proje geneli yerine test bazında kullanın.**
-  Yalnızca fayda sağlayanları artırın; varsayılan 256 durum
-  (`[test].proptest_cases`) hızlıdır ve çoğu özellik için yeterlidir.
+- **`[test].proptest_cases` değerini doğru boyutlandırın.** Varsayılan 256
+  durum geliştirme döngüleri için hızlıdır; gecelik CI için
+  `-Z test.proptest_cases=10000` ile artırın.
 
 ## Ayrıca bakınız {#see-also}
 

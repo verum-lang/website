@@ -4,7 +4,7 @@ title: Comparaciones
 description: "Cómo se posiciona Verum frente a Rust, OCaml, Swift, Idris, Dafny y F*."
 locale: "es"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/es/docs/foundations/comparisons"
 ---
 
@@ -90,8 +90,9 @@ cobertura de ejecución deben evaluarse por separado. Consulte la
 pero el analizador rechaza 54 tokens de palabras clave en posiciones de enlace de variables. Véase
 [Referencia de palabras clave](/es/docs/reference/keywords).
 
-§ El compilador analiza léxicamente 71 grafías de etiquetas que corresponden a 48 tipos de
-destino, de los cuales 16 tienen actualmente declaraciones en `core/`; véase la advertencia bajo
+§ La tabla viva de literales compuestos (`LiteralKind::Composite`) asigna 70 grafías de
+etiquetas a 43 tipos de destino distintos, de los cuales 16 tienen actualmente
+declaraciones en `core/`; véase la advertencia bajo
 [Verum frente a Rust](#verum-vs-rust).
 
 ---
@@ -157,21 +158,22 @@ son macros externas y validación impulsada por `proc-macro`, por crate.
 
 :::warning{title="La mayoría aún no produce un valor utilizable"}
 
-El compilador reconoce 71 grafías de etiquetas que corresponden a
-48 tipos distintos, y **16 de esos tipos existen en `core/` — 32 no**.
-`d#"2026-04-17"` se tipa como `DateTime`, que `core/time/` no
-declara, por lo que no se puede llamar nada sobre él; `sql#"..."` se tipa como
-`SqlQuery`, igualmente ausente. Incluso para los dieciséis que sí existen, el
-literal almacena una cadena simple en tiempo de ejecución, por lo que una llamada a método despacha
-contra un `Text` — con consecuencias documentadas en
-[cookbook/regex](/es/docs/cookbook/regex).
+En la ruta viva `LiteralKind::Composite`, el compilador reconoce 70
+grafías de etiquetas que corresponden a 43 tipos distintos, y **16 de esos tipos existen
+en `core/` — 27 no**. `d#"2026-04-17"` se tipa como `DateTime` y
+`url#"..."` se tipa como `Uri`, ninguno de los cuales declara `core/`, por lo que no
+se puede llamar nada sobre ellos; `sql#"..."` se tipa como `SqlQuery`, igualmente ausente.
+Entre las etiquetas con tipos de respaldo, `sh#"..."` (`sh`/`shell`/`bash`) se reduce
+directamente a `ShellCommand.new(...)` con escape de argumentos, mientras que la mayoría
+de las demás etiquetas aún almacenan texto simple en tiempo de ejecución — con consecuencias
+documentadas en [cookbook/regex](/es/docs/cookbook/regex).
 
-Tres de las cinco formas nombradas en este párrafo están en ese grupo.
-Compruebe cualquiera de ellas de la misma manera — la respuesta es toda la prueba:
+Tres de las cinco formas nombradas en este párrafo están en ese grupo
+de tipos ausentes. Compruebe cualquiera de ellas de la misma manera — la respuesta es toda la prueba:
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 El primero no imprime nada y el segundo imprime una declaración. El recuento

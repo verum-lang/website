@@ -4,7 +4,7 @@ title: Thực hành tốt nhất khi kiểm thử
 description: "Tài liệu Verum: Thực hành tốt nhất khi kiểm thử."
 locale: "vi"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0f7b1e0d195cf6d9"
+canonicalSha256: "adf314482f8984ee"
 slug: "/vi/docs/guides/testing-best-practices"
 ---
 
@@ -57,7 +57,7 @@ fn main() {
    tham số có kiểu — bộ sinh dữ liệu định hướng theo kiểu tinh chỉnh mang lại độ bao phủ miễn phí.
 2. Mỗi nhánh kiểm thử chỉ nên có một khẳng định; hãy để báo cáo theo từng kiểm thử của bộ khung
    cho bạn biết nhánh nào đã thất bại.
-3. Đánh dấu các kiểm thử chậm bằng `@ignore(reason = "…")` thay vì chú thích bỏ
+3. Đánh dấu các kiểm thử chậm bằng `@ignore("…")` thay vì chú thích bỏ
    chúng — cờ `--include-ignored` giúp bạn vẫn chạy được chúng khi cần.
 4. Dùng `@test_case` cho kiểm thử dựa trên bảng; tránh dùng vòng lặp `for`
    bên trong một kiểm thử duy nhất — hậu tố `[N]` cho địa chỉ lỗi chính xác.
@@ -228,18 +228,16 @@ cùng một giá trị tối thiểu, thuộc tính của bạn đã được th
 ### Chọn `runs` và `seed` {#picking-runs-and-seed}
 
 ```verum
-// Mặc định. Phản hồi nhanh trong quá trình phát triển.
+// Mặc định — chạy `[test].proptest_cases` (mặc định là 256).
 @property fn fast(x: Int) { … }
-
-// Nghi ngờ có trường hợp biên hiếm gặp? Tăng số lượt chạy. Chạy thoải mái trên CI.
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// Khóa hồi quy trên CI — luôn sinh đúng cùng một đầu vào mỗi lần chạy, gắn với một
-// lỗi lịch sử đã biết. Thường đi kèm chú thích nêu tên lỗi đó.
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+Cấu hình số lượng trường hợp kiểm thử và hạt giống phát lại tất định trong `verum.toml`
+(`[test].proptest_cases` và `[test].property_seed = "0x..."`) hoặc thông qua
+tùy chọn ghi đè trên CLI (`-Z test.proptest_cases=10000`, `-Z test.property_seed=0xDEADBEEFCAFEBABE`).
+(Các đối số đặt tên theo từng kiểm thử như `@property(runs = ...)` hay
+`@property(seed = ...)` hiện chưa được trình xử lý đối số thuộc tính
+phân tích và sẽ bị bỏ qua khi chạy.)
 
 ## `@test_case` — kiểm thử dựa trên bảng đúng cách {#testcase-table-driven-tests-done-right}
 
@@ -290,7 +288,7 @@ cho tới khi sửa xong dòng đầu. Với `@test_case`, mọi dòng đều ch
 
 ```verum
 @test
-@ignore(reason = "yêu cầu môi trường nền tảng bên ngoài")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -374,17 +372,22 @@ loại trừ yếu tố đồng thời ngay lập tức khi phân loại lỗi.
 
 ### Kiểm thử bất đồng bộ {#async-tests}
 
-Một `@test` thông thường đặt trên `async fn` hoạt động bình thường — trình chạy sẽ await
-future trả về trên luồng kiểm thử:
+Lưu ý rằng lớp bọc bộ khung (harness wrapper) do `verum test` sinh ra gọi mỗi hàm `@test`
+một cách đồng bộ (`public fn {runner}() -> Int { {name}(); 0 }`),
+vì vậy hãy điều phối logic bất đồng bộ một cách tường minh thông qua một hàm kiểm thử đồng bộ bọc ngoài hoặc
+bộ thực thi runtime cục bộ thay vì kỳ vọng `@test` tự động poll một `async fn` trần,
+và hãy khẳng định các giá trị `Result` một cách tường minh (một `@test` trả về `()`
+không thể lan truyền lỗi bằng `?`):
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -517,13 +520,10 @@ thuộc tính](/vi/docs/tooling/property-testing#gotchas)**.
 # Lưu một đường cơ sở để mọi người có thể so sánh đối chiếu
 verum bench --aot --save-baseline main
 
-# Sau khi bạn chỉnh sửa, so sánh lại
-verum bench --aot --baseline main
-
-# CI: thất bại nếu bất kỳ bài đo nào chậm đi quá 5 %
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# Sau khi bạn chỉnh sửa, so sánh với đường cơ sở đã lưu (bản so sánh dễ đọc cho người dùng;
+# lưu ý rằng `--format json` sẽ ẩn đầu ra so sánh đường cơ sở và `BenchResult`
+# không có trường `regressed`)
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 Kiểm định ý nghĩa thống kê: một sự suy giảm hiệu năng chỉ bị đánh dấu khi (a) trung vị
@@ -552,17 +552,31 @@ bản cài đặt giả cho một ngữ cảnh và gắn nó trong phạm vi c�
 bằng `provide`:
 
 ```verum
-// mã nguồn chính
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
+// mã nguồn chính
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -619,7 +633,7 @@ trạng thái đó.
 
 ### Vô hiệu hóa kiểm thử chập chờn bằng cách xóa bỏ {#disabling-a-flaky-test-by-deletion}
 
-Bài kiểm thử chính là con chim hoàng yến báo động. Đừng giết nó. `@ignore(reason = "requires external
+Bài kiểm thử chính là con chim hoàng yến báo động. Đừng giết nó. `@ignore("requires external
 platform fixture")` giữ cho lỗi vẫn hiển thị trong `--list` và trong các lần chạy
 `--include-ignored` mà không làm hỏng CI. Sau đó *hãy sửa lỗi đó.*
 
@@ -648,9 +662,9 @@ trên thực chất đang kiểm thử hàm trợ giúp, chứ không phải h�
 - **Nhóm các kiểm thử liên quan lại** để tệp có ít lệnh import hơn.
   20 kiểm thử dùng chung một mô-đun được mount biên dịch nhanh hơn 20 tệp riêng lẻ
   mà mỗi tệp tự mount bản sao của riêng mình.
-- **Đặt `@property(runs = …)` theo từng kiểm thử, không đặt cho toàn dự án.** Chỉ tăng số lượt chạy cho
-  những kiểm thử thực sự hưởng lợi; mặc định 256 trường hợp (`[test].proptest_cases`)
-  nhanh và đủ dùng cho đa số thuộc tính.
+- **Đặt kích thước hợp lý cho `[test].proptest_cases`.** Mặc định 256 trường hợp
+  chạy nhanh cho các vòng lặp phát triển; tăng giá trị này cho CI hàng đêm qua
+  `-Z test.proptest_cases=10000`.
 
 ## Xem thêm {#see-also}
 

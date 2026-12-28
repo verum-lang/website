@@ -4,7 +4,7 @@ title: Ein Dienst, jedes Feature
 description: Eine Paket-Registry, gebaut mit den Features, die Verum bietet und die meisten Sprachen nicht haben — jedes verdient sich seinen Platz anhand einer realen Regel.
 locale: "de"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/de/docs/guides/one-service-every-feature"
 ---
 
@@ -183,7 +183,7 @@ Eine Registry speichert Digests. Ein vollständiger Digest ist 32 Byte lang und 
 Pakete eine Adresse teilen.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

@@ -91,7 +91,7 @@ programmatic in-code timing harnesses outside `verum bench`,
 Never micro-optimise before profiling. In particular:
 
 - **CBGR overhead is often zero** (promoted to `&checked T`).
-- **LLVM inlines aggressively** at `[optimization] level = 3` (release builds).
+- **LLVM inlines aggressively** at `[profile.release].opt_level = 3` (release builds).
 - **`Iterator.fold` is generally as fast as a hand-written loop.**
 
 ## The top 5 wins
@@ -110,12 +110,9 @@ gain, always measure on release builds.
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # fewer translation units = better inlining
 
-[lto]
-enabled = true
-mode = "thin"          # or "full" for one more percent at much higher compile cost
+[profile.release.linker]
+lto = "thin"           # or "full" for one more percent at much higher compile cost
 ```
 
 `thin` LTO gives most of the benefit at ~2× the compile time of no
@@ -174,7 +171,7 @@ See [`simd`](/docs/stdlib/simd).
 ### Runtime CPU dispatch with `@multiversion`
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -207,15 +204,15 @@ for cases profiling shows mattering.
 ### Loop unrolling and vectorisation hints
 
 ```verum
-@unroll(4)                  // positional count N, or @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // loop-only attribute: positional count N or @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // or positional @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // loop-level vectorization hint: positional width, force, or never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -345,17 +342,14 @@ If `verum build` is slow on clean builds:
 
 ```toml
 [profile.dev]
-codegen_units = 256      # more parallelism
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` shows where the time goes. Typical hotspots:

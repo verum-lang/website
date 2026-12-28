@@ -4,7 +4,7 @@ title: Go에서 전환하기
 description: Go 개발자를 위한 Verum 관용 표현 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/ko/docs/migrating/from-go"
 ---
 
@@ -190,7 +190,7 @@ let val = rx.recv().unwrap();
 Go와 달리 블로킹 방식과 중단(suspending) 방식은 서로 다른 메서드입니다 — 암묵적으로 비동기 동작이 일어나지 않습니다. `send` / `recv`는 Go 채널 연산이 고루틴을 블로킹하는 것처럼 스레드를 블로킹하며, 대신 실행기(executor)에 제어권을 양보하는 형태는 `send_async(v).await`와 `recv_fut().await`입니다:
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

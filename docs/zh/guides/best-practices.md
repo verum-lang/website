@@ -4,7 +4,7 @@ title: 最佳实践
 description: 标准库与生产级 Verum 代码共同遵循的设计模式。
 locale: "zh"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/zh/docs/guides/best-practices"
 ---
 
@@ -93,7 +93,7 @@ fn process(user: AuthenticatedUser) { ... }
 
 ## 从 `@verify(static)` 起步，按需升级 {#start-with-verify-static-upgrade-where-it-pays}
 
-每个函数都会免费获得静态验证。对于契约真正涉及数值推演的函数，启用 `@verify(formal)`。对于安全攸关的代码（密码学、协议不变量、内核），则使用 `@verify(thorough)`。
+`application` 与 `systems` 配置文件默认采用 `@verify(runtime)`（而当你调用 `verum verify` 时，`[verify].default_strategy` 默认为 `"formal"`），因此在需要不依赖 SMT 的快速编译期数据流/CBGR 检查时，请显式启用 `@verify(static)`。对于契约真正涉及数值推演的函数，请使用 `@verify(formal)`；对于安全攸关的代码（密码学、协议不变量、内核），则使用 `@verify(thorough)`。
 
 ## 优先采用结构化并发 {#prefer-structured-concurrency}
 

@@ -294,7 +294,7 @@ spec".
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // body synthesised by the compiler
 }

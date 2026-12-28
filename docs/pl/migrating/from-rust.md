@@ -4,7 +4,7 @@ title: Z Rusta
 description: "Mapowanie pojęcie po pojęciu dla programistów Rusta przechodzących na Verum."
 locale: "pl"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/pl/docs/migrating/from-rust"
 ---
 
@@ -205,7 +205,10 @@ ostrzeżenie jako błąd, który należy rozwiązać (użyj opakowania newtype p
 - `Result<T, E>` — identyczne API (`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — identyczne API.
-- Typy sumaryczne błędów w stylu `thiserror`: użyj `@derive(Debug, Display, Error)`.
+- Typy sumaryczne błędów w stylu `thiserror`: zaimplementuj `Display` (oraz `Debug`)
+  jawnie na swoim typie sumarycznym (na zwykłej ścieżce kompilacji wbudowane
+  derywacje rozwijają `Clone`, `Hash`, `PartialEq`, `Eq` oraz `Ord`/`Default`
+  na rekordach; `@derive(Debug, Display, Error)` emituje obecnie `W0507`).
 - `anyhow::Error`: użyj `core.base.result.Error` (eksportowanego również jako
   `core.base.Error` — lekkiego typu ogólnego przechowującego `message: Text`)
   oraz własnych typowanych błędów tam, gdzie ma to znaczenie.
@@ -390,7 +393,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

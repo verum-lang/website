@@ -4,7 +4,7 @@ title: "Prinsip Rekayasa"
 description: "Prinsip rekayasa yang membentuk setiap keputusan di Verum — bayar sesuai pemakaian, kejujuran semantik, ketertutupan tiga sumbu, tanpa runtime tersembunyi, dan prinsip yang memungkinkan satu sumber tunggal menjangkau firmware mikrokontroler hingga korpus teorema terverifikasi."
 locale: "id"
 canonicalId: "foundations/principles"
-canonicalSha256: "8c6ffb0b42eb41fc"
+canonicalSha256: "5224eada0cdd48b2"
 slug: "/id/docs/foundations/principles"
 ---
 
@@ -79,9 +79,10 @@ biaya konstruksi ini ketika saya tidak menggunakannya?* Jawaban Verum adalah
 
 Disiplin ini **menopang penggunaan sistem tertanam**. Biner
 mikrokontroler yang dibangun dengan Verum tidak membawa runtime yang
-tidak ditulis oleh pengembang. Profil `no_std` (dipilih melalui
-konfigurasi profil target dan `@cfg(no_std)`) memangkas bahkan
-pustaka standar; yang tersisa hanyalah apa yang diimpor oleh
+tidak ditulis oleh pengembang. Build freestanding / `no_std` (dipilih melalui
+konfigurasi profil target dan `@cfg(feature = "no_std")`, atau
+`@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` di dalam `core/`)
+memangkas runtime host; yang tersisa hanyalah apa yang diimpor oleh
 pengembang. Disiplin yang sama menskala ke atas: aplikasi yang berjalan lama
 yang dibangun pada `@verify(formal)` menghasilkan biner yang tidak dapat
 dibedakan ukuran dan bentuknya dari aplikasi yang sama yang

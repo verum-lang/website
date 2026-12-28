@@ -164,11 +164,14 @@ fn main() {
   `TrustStore.system()` with a deterministic fallback to an empty
   store on macOS / Windows backends that fail.
 - Certificate pinning: construct a `TrustStore` from your pinned
-  DER chains via `TrustStore.from_der(&[...])` and pass it as
-  `opts.trust`.
-- Hostname verification — on by default
-  (`opts.verify_hostname = true`) via RFC 6125 §6.4 SAN matching.
-  CN fallback is **not supported** (deprecated).
+  DER chains via `TrustStore.from_der(&[...])` and configure it on your
+  TLS 1.3 handshake `ClientConfig` (note that `ClientOptions` and
+  `QuicClientOptions` keep their `trust` and `verify_hostname` fields
+  private today and expose `with_system_trust()` as their public trust
+  builder).
+- Hostname verification — enabled by default inside `ClientOptions` /
+  `QuicClientOptions` (`verify_hostname: true`) via RFC 6125 §6.4 SAN
+  matching. CN fallback is **not supported** (deprecated).
 - [QUIC](/docs/stdlib/net/quic/) is anti-amplification limited to
   3× received bytes (§21.1) before path validation completes; no
   configuration required — the limit is enforced directly in `path.vr`.

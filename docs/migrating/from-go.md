@@ -196,7 +196,7 @@ Go channel operation blocks a goroutine; `send_async(v).await` and
 `recv_fut().await` are the forms that yield to the executor instead:
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

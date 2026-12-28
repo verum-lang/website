@@ -4,7 +4,7 @@ title: Von Go
 description: "Für Go-Entwickler — Übertragung von Idiomen nach Verum."
 locale: "de"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/de/docs/migrating/from-go"
 ---
 
@@ -205,7 +205,7 @@ blockiert; `send_async(v).await` und `recv_fut().await` sind stattdessen
 die Formen, die an den Executor abgeben:
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

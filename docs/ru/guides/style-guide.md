@@ -4,7 +4,7 @@ title: Руководство по стилю
 description: Именование, форматирование, импорты, идиомы — соглашения, которым следует стандартная библиотека.
 locale: "ru"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/ru/docs/guides/style-guide"
 ---
 
@@ -179,7 +179,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Стандартная библиотека (`mount core.*`).
 2. Внешние коги.
-3. Текущий ког (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Текущий ког (`mount self.*`, `mount super.*`, `mount cog.*` или дочерний относительный `mount .submod.*`).
 
 Одна пустая строка между группами. Внутри группы — в алфавитном порядке.
 
@@ -192,8 +192,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Глобальные импорты (`*`) {#glob-imports}

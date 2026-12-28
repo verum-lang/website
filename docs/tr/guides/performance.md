@@ -4,7 +4,7 @@ title: "Performans"
 description: "Verum performansını ölçme, anlama ve iyileştirme."
 locale: "tr"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/tr/docs/guides/performance"
 ---
 
@@ -97,7 +97,7 @@ sağlar.)
 Profil çıkarmadan önce asla mikro optimizasyon yapmayın. Özellikle:
 
 - **CBGR ek yükü genellikle sıfırdır** (`&checked T`’ye yükseltilir).
-- **LLVM**, `[optimization] level = 3` (sürüm derlemeleri) altında **agresif satır içi yerleştirme yapar**.
+- **LLVM**, `[profile.release].opt_level = 3` (sürüm derlemeleri) altında **agresif satır içi yerleştirme yapar**.
 - **`Iterator.fold` genellikle elle yazılmış bir döngü kadar hızlıdır.**
 
 ## İlk 5 kazanım {#the-top-5-wins}
@@ -116,12 +116,9 @@ tekil kazanımdır; her zaman sürüm derlemelerinde ölçüm yapın.
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # daha az çeviri birimi = daha iyi satır içi yerleştirme
 
-[lto]
-enabled = true
-mode = "thin"          # veya çok daha yüksek derleme maliyetiyle yüzde bir daha fazlası için "full"
+[profile.release.linker]
+lto = "thin"           # veya çok daha yüksek derleme maliyetiyle yüzde bir daha fazlası için "full"
 ```
 
 `thin` LTO, LTO olmayan derlemeye göre ~2× derleme süresinde faydanın
@@ -181,7 +178,7 @@ Bkz. [`simd`](/tr/docs/stdlib/simd).
 ### `@multiversion` ile çalışma zamanı CPU dağıtımı {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -214,15 +211,15 @@ yalnızca profillemenin önemli olduğunu gösterdiği durumlar için ayırın.
 ### Döngü açma ve vektörleştirme ipuçları {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // konumsal sayı N veya @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // yalnızca döngü niteliği: konumsal sayı N veya @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // veya konumsal @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // döngü düzeyi vektörleştirme ipucu: konumsal genişlik, force veya never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -360,17 +357,14 @@ Temiz derlemelerde `verum build` yavaşsa:
 
 ```toml
 [profile.dev]
-codegen_units = 256      # daha fazla paralellik
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` zamanın nereye gittiğini gösterir. Tipik sıcak

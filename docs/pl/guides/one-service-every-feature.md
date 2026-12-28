@@ -4,7 +4,7 @@ title: Jedna usługa, każda funkcja
 description: Rejestr pakietów zbudowany z wykorzystaniem funkcji, które Verum posiada, a których brakuje większości języków — gdzie każda z nich uzasadnia swoje miejsce konkretną regułą.
 locale: "pl"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/pl/docs/guides/one-service-every-feature"
 ---
 
@@ -187,7 +187,7 @@ użytkownikowi ma 8 bajtów — pomylenie ich prowadzi do klasy błędów, w kt�
 dwa pakiety dzielą ten sam adres.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

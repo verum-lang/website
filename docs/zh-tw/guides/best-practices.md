@@ -4,7 +4,7 @@ title: 最佳實務
 description: 標準程式庫與生產環境 Verum 程式碼共同收斂出的慣用模式。
 locale: "zh-tw"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/zh-tw/docs/guides/best-practices"
 ---
 
@@ -93,7 +93,7 @@ fn process(user: AuthenticatedUser) { ... }
 
 ## 從 `@verify(static)` 起步，並在有價值處升級 {#start-with-verify-static-upgrade-where-it-pays}
 
-每個函式都能免費獲得靜態驗證。當契約真正對數值進行推論時，再使用 `@verify(formal)`。對於安全關鍵程式碼（如密碼學、協定不變量、核心），則使用 `@verify(thorough)`。
+`application` 與 `systems` 設定檔預設為 `@verify(runtime)`（而在你調用 `verum verify` 時，`[verify].default_strategy` 預設為 `"formal"`），因此若你希望在不啟用 SMT 的情況下進行快速的編譯期資料流／CBGR 檢查，請選擇性加入 `@verify(static)`。當契約真正對數值進行推論時，請使用 `@verify(formal)`；對於安全關鍵程式碼（密碼學、協定不變量與核心），則使用 `@verify(thorough)`。
 
 ## 優先採用結構化並行 {#prefer-structured-concurrency}
 

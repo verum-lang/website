@@ -4,7 +4,7 @@ title: З Go
 description: Для розробників на Go — зіставлення ідіом із Verum.
 locale: "uk"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/uk/docs/migrating/from-go"
 ---
 
@@ -200,7 +200,7 @@ let val = rx.recv().unwrap();
 `recv_fut().await` — це форми, які передають керування виконавцю (executor):
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

@@ -4,7 +4,7 @@ title: 문제 해결
 description: 자주 발생하는 오류와 해결 방법.
 locale: "ko"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "3ae344cde9971f0e"
+canonicalSha256: "7e73af98848b374d"
 slug: "/ko/docs/guides/troubleshooting"
 ---
 
@@ -186,17 +186,12 @@ verum build --timings
 ```toml
 [profile.release]
 opt_level = 3
-lto       = true
 
-[optimization]
-level    = 3
-size_opt = true
+[profile.release.linker]
+lto   = "full"
+strip = true
 
-[lto]
-enabled = true
-mode    = "full"
-
-[build]
+[runtime]
 panic = "abort"
 ```
 

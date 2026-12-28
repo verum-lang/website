@@ -4,7 +4,7 @@ title: Da TypeScript
 description: Per sviluppatori web — una mappatura ad alto livello dei concetti TS verso Verum.
 locale: "it"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/it/docs/migrating/from-typescript"
 ---
 
@@ -358,7 +358,7 @@ Mappature notevoli:
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` e verifica che il `Result` sia `Result.Err`. (`assert_panics` sembra la corrispondenza più vicina ma al momento non funziona — consulta la guida al testing.)
 - **`test.each(...)`** → `@test_case(...)` (un attributo per riga).
 - **`fc.assert(fc.property(...))`** → `@property` su una fn tipizzata.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 Output per la CI: `verum test --format junit > results.xml` è il sostituto

@@ -4,7 +4,7 @@ title: Bewährte Praktiken
 description: Muster, auf die sich die Standardbibliothek und produktiver Verum-Code einpendeln.
 locale: "de"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/de/docs/guides/best-practices"
 ---
 
@@ -101,10 +101,13 @@ reines Hilfsprädikat — das ermöglicht die Wiederverwendung von Beweisfragmen
 
 ## Mit `@verify(static)` starten und aufrüsten, wo es sich lohnt {#start-with-verify-static-upgrade-where-it-pays}
 
-Jede Funktion erhält statische Verifikation kostenlos. Greifen Sie zu
+Die Profile `application` und `systems` verwenden standardmäßig `@verify(runtime)`
+(und `[verify].default_strategy` ist beim Aufruf von `verum verify` standardmäßig
+auf `"formal"` gesetzt), aktivieren Sie also `@verify(static)` dort, wo Sie schnelle
+Datenfluss-/CBGR-Prüfungen zur Kompilierzeit ohne SMT wünschen. Greifen Sie zu
 `@verify(formal)` bei Funktionen, deren Verträge tatsächlich über Werte
-argumentieren. Nutzen Sie `@verify(thorough)` für Sicherheitskritisches: Kryptografie,
-Protokollinvarianten, Kernel.
+argumentieren, und nutzen Sie `@verify(thorough)` für sicherheitskritischen Code:
+Kryptografie, Protokollinvarianten und Kernel.
 
 ## Strukturierte Nebenläufigkeit bevorzugen {#prefer-structured-concurrency}
 

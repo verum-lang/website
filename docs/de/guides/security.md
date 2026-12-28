@@ -4,7 +4,7 @@ title: Sicherheit
 description: Sichere Verum-Programme entwickeln – und worauf Sie achten müssen.
 locale: "de"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/de/docs/guides/security"
 ---
 
@@ -170,11 +170,14 @@ fn main() {
   `TrustStore.system()` mit einem deterministischen Fallback auf einen leeren
   Store auf macOS-/Windows-Backends, die fehlschlagen.
 - Zertifikat-Pinning: Konstruieren Sie einen `TrustStore` aus Ihren gepinnten
-  DER-Ketten über `TrustStore.from_der(&[...])` und übergeben Sie ihn als
-  `opts.trust`.
-- Hostname-Verifikation — standardmäßig aktiviert
-  (`opts.verify_hostname = true`) über SAN-Abgleich nach RFC 6125 §6.4.
-  CN-Fallback wird **nicht unterstützt** (veraltet).
+  DER-Ketten über `TrustStore.from_der(&[...])` und konfigurieren Sie ihn in
+  Ihrer `ClientConfig` für den TLS-1.3-Handshake (beachten Sie, dass
+  `ClientOptions` und `QuicClientOptions` ihre Felder `trust` und
+  `verify_hostname` derzeit privat halten und `with_system_trust()` als
+  öffentlichen Trust-Builder bereitstellen).
+- Hostname-Verifikation — innerhalb von `ClientOptions` /
+  `QuicClientOptions` standardmäßig aktiviert (`verify_hostname: true`) über
+  SAN-Abgleich nach RFC 6125 §6.4. CN-Fallback wird **nicht unterstützt** (veraltet).
 - [QUIC](/de/docs/stdlib/net/quic/) ist zur Vermeidung von Verstärkungsangriffen (Anti-Amplification)
   auf das 3-Fache der empfangenen Bytes (§21.1) begrenzt, bevor die Pfadvalidierung abgeschlossen ist; keine
   Konfiguration erforderlich — das Limit wird direkt in `path.vr` erzwungen.

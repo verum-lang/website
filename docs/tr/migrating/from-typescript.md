@@ -4,7 +4,7 @@ title: "TypeScript'ten"
 description: "Web geliştiricileri için — TS kavramlarının Verum'a üst düzey eşleştirilmesi."
 locale: "tr"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/tr/docs/migrating/from-typescript"
 ---
 
@@ -359,7 +359,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` ve `Result` değerinin `Result.Err` olduğunu doğrulayın. (`assert_panics` daha yakın bir eşleşme gibi görünür ancak şu anda çalışmaz — test rehberine bakın.)
 - **`test.each(...)`** → `@test_case(...)` (satır başına bir öznitelik).
 - **`fc.assert(fc.property(...))`** → tipli bir fn üzerinde `@property`.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 CI çıktısı: `verum test --format junit > results.xml`, `jest-junit`

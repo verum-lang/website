@@ -4,7 +4,7 @@ title: Desde TypeScript
 description: Para desarrolladores web — un mapeo de alto nivel de los conceptos de TS a Verum.
 locale: "es"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/es/docs/migrating/from-typescript"
 ---
 
@@ -356,7 +356,7 @@ Equivalencias destacables:
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` y comprobar que el `Result` sea `Result.Err`. (`assert_panics` suena como la equivalencia más cercana y actualmente no funciona — consulta la guía de pruebas.)
 - **`test.each(...)`** → `@test_case(...)` (un atributo por fila).
 - **`fc.assert(fc.property(...))`** → `@property` sobre una `fn` tipada.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 Salida para CI: `verum test --format junit > results.xml` es el reemplazo directo

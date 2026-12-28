@@ -4,7 +4,7 @@ title: 스타일 가이드
 description: 명명 규칙, 포매팅, 임포트, 관용구 — 표준 라이브러리가 따르는 컨벤션입니다.
 locale: "ko"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/ko/docs/guides/style-guide"
 ---
 
@@ -178,7 +178,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. 표준 라이브러리 (`mount core.*`).
 2. 외부 cog.
-3. 현재 cog (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. 현재 cog (`mount self.*`, `mount super.*`, `mount cog.*`, 또는 하위 모듈 상대 경로 `mount .submod.*`).
 
 그룹 사이에는 빈 줄을 하나 둡니다. 그룹 내에서는 알파벳순으로 정렬합니다.
 
@@ -191,8 +191,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### 글롭 임포트 {#glob-imports}

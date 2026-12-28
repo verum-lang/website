@@ -4,7 +4,7 @@ title: З TypeScript
 description: Для веброзробників — високорівневе зіставлення концепцій TS із Verum.
 locale: "uk"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/uk/docs/migrating/from-typescript"
 ---
 
@@ -356,7 +356,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` і перевірка, що `Result` є `Result.Err`. (`assert_panics` виглядає як ближчий аналог, але наразі не працює — див. посібник із тестування.)
 - **`test.each(...)`** → `@test_case(...)` (по одному атрибуту на рядок).
 - **`fc.assert(fc.property(...))`** → `@property` на типізованій функції `fn`.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 Виведення для CI: `verum test --format junit > results.xml` — пряма заміна

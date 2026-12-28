@@ -4,7 +4,7 @@ title: スタイルガイド
 description: 命名、フォーマット、インポート、イディオム — 標準ライブラリが準拠する規約集。
 locale: "ja"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/ja/docs/guides/style-guide"
 ---
 
@@ -166,7 +166,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. 標準ライブラリ（`mount core.*`）。
 2. 外部 cog。
-3. 現在の cog（`mount .self.*`、`mount .super.*`、`mount cog.*`）。
+3. 現在の cog（`mount self.*`、`mount super.*`、`mount cog.*`、または子モジュール相対の `mount .submod.*`）。
 
 グループ間には 1 行の空行を入れ、各グループ内はアルファベット順に並べます。
 
@@ -179,8 +179,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### グロブインポート {#glob-imports}

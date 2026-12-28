@@ -4,7 +4,7 @@ title: Da Go
 description: Per sviluppatori Go — mappatura degli idiomi verso Verum.
 locale: "it"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/it/docs/migrating/from-go"
 ---
 
@@ -203,7 +203,7 @@ thread esattamente come un'operazione su un canale Go blocca una goroutine;
 il controllo all'esecutore:
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

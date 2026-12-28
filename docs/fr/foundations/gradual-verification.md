@@ -4,7 +4,7 @@ title: Vérification graduelle
 description: "L’échelle à treize stratégies, des assertions à l’exécution aux certificats de preuve contre-validés et aux contrôles de cohérence."
 locale: "fr"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/fr/docs/foundations/gradual-verification"
 ---
 
@@ -229,7 +229,7 @@ Appuyée par la machinerie de cohérence `verum_kernel::eps_mu` (voir [Dual acti
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // corps synthétisé par le compilateur
 }

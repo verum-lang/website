@@ -4,7 +4,7 @@ title: 故障排除
 description: 常见错误及其解决方法。
 locale: "zh"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "3ae344cde9971f0e"
+canonicalSha256: "7e73af98848b374d"
 slug: "/zh/docs/guides/troubleshooting"
 ---
 
@@ -202,17 +202,12 @@ verum build --timings
 ```toml
 [profile.release]
 opt_level = 3
-lto       = true
 
-[optimization]
-level    = 3
-size_opt = true
+[profile.release.linker]
+lto   = "full"
+strip = true
 
-[lto]
-enabled = true
-mode    = "full"
-
-[build]
+[runtime]
 panic = "abort"
 ```
 

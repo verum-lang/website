@@ -4,7 +4,7 @@ title: "從 TypeScript 遷移"
 description: "寫給網頁開發者的指南 —— TypeScript 概念與 Verum 的高階對照。"
 locale: "zh-tw"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/zh-tw/docs/migrating/from-typescript"
 ---
 
@@ -337,7 +337,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` 並斷言傳回的 `Result` 為 `Result.Err`。（`assert_panics` 看起來雖更接近，但目前無法正常運作 —— 請參閱測試指南。）
 - **`test.each(...)`** → `@test_case(...)`（每列資料一個屬性）。
 - **`fc.assert(fc.property(...))`** → 套用於具型別函式的 `@property`。
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`。
+- **`it.skip` / `xit`** → `@ignore("…")`。
 - **`it.only`** → `verum test --filter <name> --exact`。
 
 CI 輸出：`verum test --format junit > results.xml` 可直接取代 `jest-junit`。另內建 SARIF 格式供 GitHub Code Scanning 使用。

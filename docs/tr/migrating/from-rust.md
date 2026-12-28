@@ -4,7 +4,7 @@ title: "Rust'tan"
 description: "Rust'tan Verum'a geçen geliştiriciler için kavram kavram eşleştirme."
 locale: "tr"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/tr/docs/migrating/from-rust"
 ---
 
@@ -208,7 +208,11 @@ kurarken yeni tür sarmalayıcısı kullanın).
 - `Result<T, E>` — birebir aynı API (`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — birebir aynı API.
-- `thiserror` tarzı hata toplam türleri: `@derive(Debug, Display, Error)` kullanın.
+- `thiserror` tarzı hata toplam türleri: toplam türünüz üzerinde `Display`
+  (ve `Debug`) protokollerini açıkça uygulayın (olağan derleme yolunda
+  yerleşik türetmeler `Clone`, `Hash`, `PartialEq`, `Eq` ile kayıtlarda
+  `Ord`/`Default` protokollerini genişletir; `@derive(Debug, Display, Error)`
+  şu anda `W0507` yayar).
 - `anyhow::Error`: `core.base.result.Error` (`core.base.Error` olarak da
   dışa aktarılır — `message: Text` taşıyan hafif bir genel hata türü) ile
   birlikte gereken yerlerde kendi tipli hatalarınızı kullanın.
@@ -395,7 +399,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

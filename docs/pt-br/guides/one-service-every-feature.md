@@ -4,7 +4,7 @@ title: Um serviço, todos os recursos
 description: Um registro de pacotes construído com os recursos que Verum possui e a maioria das linguagens não — cada um justificando seu lugar em uma regra real.
 locale: "pt-br"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/pt-br/docs/guides/one-service-every-feature"
 ---
 
@@ -182,7 +182,7 @@ prévia de exibição tem 8, e misturá-los é a classe de bug que termina com d
 pacotes compartilhando um endereço.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

@@ -201,7 +201,10 @@ and protocols).
 - `Result<T, E>` — identical API (`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — identical API.
-- `thiserror`-style error sum types: use `@derive(Debug, Display, Error)`.
+- `thiserror`-style error sum types: implement `Display` (and `Debug`)
+  explicitly on your sum type (on the ordinary compile path, built-in
+  derives expand `Clone`, `Hash`, `PartialEq`, `Eq`, plus `Ord`/`Default`
+  on records; `@derive(Debug, Display, Error)` currently emits `W0507`).
 - `anyhow::Error`: use `core.base.result.Error` (also exported as
   `core.base.Error` — a lightweight catch-all carrying `message: Text`)
   plus your own typed errors where it matters.
@@ -386,7 +389,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

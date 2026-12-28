@@ -4,7 +4,7 @@ title: "Постепенная верификация"
 description: "Лестница из тринадцати стратегий: от утверждений во время выполнения до перекрёстно проверяемых сертификатов доказательств и проверок согласованности."
 locale: "ru"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/ru/docs/foundations/gradual-verification"
 ---
 
@@ -297,7 +297,7 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // тело синтезируется компилятором
 }

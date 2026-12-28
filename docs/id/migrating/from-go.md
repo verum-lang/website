@@ -4,7 +4,7 @@ title: Dari Go
 description: "Untuk pengembang Go — memetakan idiom ke Verum."
 locale: "id"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/id/docs/migrating/from-go"
 ---
 
@@ -200,7 +200,7 @@ operasi kanal Go memblokir goroutine; `send_async(v).await` dan
 `recv_fut().await` adalah bentuk yang menyerahkan kendali ke eksekutor:
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

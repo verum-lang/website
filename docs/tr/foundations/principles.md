@@ -4,7 +4,7 @@ title: Mühendislik İlkeleri
 description: "Verum'daki her kararı şekillendiren mühendislik ilkeleri — kullandığın kadar öde, anlamsal dürüstlük, üç eksenli kapanış, gizli çalışma zamanı olmaması ve tek bir kaynağın mikrodenetleyici belleniminden doğrulanmış teorem derlemelerine kadar uzanmasını sağlayan ilkeler."
 locale: "tr"
 canonicalId: "foundations/principles"
-canonicalSha256: "8c6ffb0b42eb41fc"
+canonicalSha256: "5224eada0cdd48b2"
 slug: "/tr/docs/foundations/principles"
 ---
 
@@ -77,9 +77,11 @@ katmanda, tasarım gereği sıfırdır**.
 
 Bu disiplin **gömülü kullanım için yük taşıyıcıdır**. Verum ile
 derlenen bir mikrodenetleyici ikili dosyası, geliştiricinin yazmadığı
-hiçbir çalışma zamanını taşımaz. `no_std` profili (hedef profil
-yapılandırması ve `@cfg(no_std)` ile seçilir) standart kütüphaneyi
-bile soyar; geriye yalnızca geliştiricinin içe aktardıkları kalır. Aynı
+hiçbir çalışma zamanını taşımaz. Bağımsız (freestanding) / `no_std`
+derlemeleri (hedef profil yapılandırması ve `@cfg(feature = "no_std")`
+veya `core/` içinde `@cfg(runtime = "embedded")` / `@cfg(runtime = "none")`
+ile seçilir) konak çalışma zamanını soyar; geriye yalnızca geliştiricinin
+içe aktardıkları kalır. Aynı
 disiplin yukarı doğru da ölçeklenir: `@verify(formal)` düzeyinde
 derlenen uzun ömürlü bir uygulama, boyut ve biçim bakımından
 `@verify(runtime)` düzeyinde derlenen aynı uygulamadan ayırt

@@ -4,7 +4,7 @@ title: Производительность
 description: Измерение, понимание и повышение производительности программ на Verum.
 locale: "ru"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/ru/docs/guides/performance"
 ---
 
@@ -95,7 +95,7 @@ fn bench_sort_10k() {
 Никогда не делайте микрооптимизации до профилирования. В частности:
 
 - **Накладные расходы CBGR часто равны нулю** (продвинуто до `&checked T`).
-- **LLVM агрессивно встраивает функции** при `[optimization] level = 3` (релизные сборки).
+- **LLVM агрессивно встраивает функции** при `[profile.release].opt_level = 3` (релизные сборки).
 - **`Iterator.fold` в целом так же быстр, как рукописный цикл.**
 
 ## Топ-5 способов ускорения {#the-top-5-wins}
@@ -114,12 +114,9 @@ verum build --release
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # меньше единиц трансляции = лучшее встраивание
 
-[lto]
-enabled = true
-mode = "thin"          # или "full" ради лишнего процента ценой гораздо более долгой компиляции
+[profile.release.linker]
+lto = "thin"           # или "full" ради лишнего процента ценой гораздо более долгой компиляции
 ```
 
 `thin` LTO даёт большую часть эффекта примерно при ~2× времени компиляции по сравнению
@@ -177,7 +174,7 @@ CPU платформы не имеет исполняемой реализаци
 ### Диспетчеризация CPU во время выполнения с `@multiversion` {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -210,15 +207,15 @@ fn handle_unlikely_error(e: Error) { ... }
 ### Подсказки развёртки и векторизации циклов {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // позиционное число N или @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // атрибут только для цикла: позиционное число N или @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // или позиционный @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // подсказка векторизации на уровне цикла: позиционная ширина, force или never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -348,17 +345,14 @@ verum smt-stats
 
 ```toml
 [profile.dev]
-codegen_units = 256      # больше параллелизма
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` показывает, куда уходит время. Типичные горячие точки:

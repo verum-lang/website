@@ -4,7 +4,7 @@ title: Praktik terbaik
 description: Pola yang menjadi konvergensi stdlib dan kode Verum produksi.
 locale: "id"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/id/docs/guides/best-practices"
 ---
 
@@ -102,10 +102,13 @@ kembali fragmen bukti dan mempercepat pemecah.
 
 ## Mulai dengan `@verify(static)`, tingkatkan jika sepadan {#start-with-verify-static-upgrade-where-it-pays}
 
-Setiap fungsi mendapatkan verifikasi statis secara gratis. Gunakan
-`@verify(formal)` pada fungsi-fungsi yang kontraknya benar-benar menalar
-tentang nilai. Gunakan `@verify(thorough)` untuk kode kritis-keselamatan:
-kriptografi, invarian protokol, kernel.
+Profil `application` dan `systems` secara bawaan menggunakan `@verify(runtime)`
+(dan `[verify].default_strategy` secara bawaan adalah `"formal"` saat Anda
+memanggil `verum verify`), jadi pilih masuk ke `@verify(static)` pada bagian
+yang Anda inginkan pemeriksaan aliran data/CBGR waktu kompilasi yang cepat
+tanpa SMT. Gunakan `@verify(formal)` pada fungsi-fungsi yang kontraknya
+benar-benar menalar tentang nilai, dan gunakan `@verify(thorough)` untuk kode
+kritis-keselamatan: kriptografi, invarian protokol, dan kernel.
 
 ## Utamakan konkurensi terstruktur {#prefer-structured-concurrency}
 

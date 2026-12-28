@@ -4,7 +4,7 @@ title: 效能
 description: 量測、理解並提升 Verum 的執行效能。
 locale: "zh-tw"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/zh-tw/docs/guides/performance"
 ---
 
@@ -83,7 +83,7 @@ fn bench_sort_10k() {
 在完成效能剖析之前，切勿進行微最佳化。特別要注意：
 
 - **CBGR 的額外負荷通常為零**（已自動提升為 `&checked T`）。
-- **LLVM 在 `[optimization] level = 3`（release 建置）時會積極進行內聯**。
+- **LLVM 在 `[profile.release].opt_level = 3`（release 建置）時會積極進行內聯**。
 - **`Iterator.fold` 通常與手寫迴圈一樣快。**
 
 ## 前 5 大效能提升手段 {#the-top-5-wins}
@@ -101,12 +101,9 @@ verum build --release
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # 較少的轉譯單元 = 更佳的內聯效果
 
-[lto]
-enabled = true
-mode = "thin"          # 或使用 "full" 以高出許多的編譯成本換取額外幾個百分點
+[profile.release.linker]
+lto = "thin"           # 或使用 "full" 以高出許多的編譯成本換取額外幾個百分點
 ```
 
 `thin` LTO 能以約 2× 的編譯時間（相較於關閉 LTO）換取絕大部分的效能收益。`full` LTO 則會以 5–10× 的編譯時間換取額外幾個百分點的提升。
@@ -149,7 +146,7 @@ target_cpu = "x86_64-v3"
 ### 使用 `@multiversion` 進行執行期 CPU 分派 {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -177,15 +174,15 @@ fn handle_unlikely_error(e: Error) { ... }
 ### 迴圈展開與向量化提示 {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // 位置計數 N，或 @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // 僅限迴圈使用的屬性：位置計數 N 或 @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // 或位置形式 @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // 迴圈層級的向量化提示：位置寬度、force 或 never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -298,17 +295,14 @@ verum smt-stats
 
 ```toml
 [profile.dev]
-codegen_units = 256      # 更高的平行度
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` 會顯示時間耗費在何處。常見熱點包含：

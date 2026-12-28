@@ -4,7 +4,7 @@ title: 성능
 description: Verum 성능을 측정하고 이해하며 개선하는 방법입니다.
 locale: "ko"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/ko/docs/guides/performance"
 ---
 
@@ -93,7 +93,7 @@ fn bench_sort_10k() {
 프로파일링하기 전에 절대 미세 최적화를 하지 마세요. 특히 다음을 유념하세요:
 
 - **CBGR 오버헤드는 종종 0입니다** (`&checked T`로 승격됨).
-- **LLVM은 `[optimization] level = 3`(릴리스 빌드)에서 공격적으로 인라이닝합니다.**
+- **LLVM은 `[profile.release].opt_level = 3`(릴리스 빌드)에서 공격적으로 인라이닝합니다.**
 - **`Iterator.fold`는 일반적으로 직접 작성한 루프만큼 빠릅니다.**
 
 ## 가장 효과적인 5가지 개선 방법 {#the-top-5-wins}
@@ -112,12 +112,9 @@ verum build --release
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # 번역 단위 수를 줄여 인라이닝 효율 향상
 
-[lto]
-enabled = true
-mode = "thin"          # 또는 컴파일 비용을 크게 높여 1% 정도 더 얻으려면 "full"
+[profile.release.linker]
+lto = "thin"           # 또는 컴파일 비용을 크게 높여 1% 정도 더 얻으려면 "full"
 ```
 
 `thin` LTO는 LTO를 껐을 때보다 약 2× 정도의 컴파일 시간으로 대부분의 이점을
@@ -174,7 +171,7 @@ AVX2를 지원하는지 판별할 수 없습니다. 배포 타깃이 해당 명�
 ### `@multiversion`을 이용한 런타임 CPU 디스패치 {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -206,15 +203,15 @@ fn handle_unlikely_error(e: Error) { ... }
 ### 루프 언롤링 및 벡터화 힌트 {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // 위치 지정 횟수 N, 또는 @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // 루프 전용 속성: 위치 지정 횟수 N 또는 @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // 또는 위치 지정 @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // 루프 수준 벡터화 힌트: 위치 지정 너비, force 또는 never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -347,17 +344,14 @@ verum smt-stats
 
 ```toml
 [profile.dev]
-codegen_units = 256      # 병렬성 증가
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings`는 시간이 어디에 쓰이는지 보여줍니다. 전형적인

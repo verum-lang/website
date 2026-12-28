@@ -4,7 +4,7 @@ title: З Rust
 description: Поконцептуальне зіставлення для розробників на Rust, які переходять на Verum.
 locale: "uk"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/uk/docs/migrating/from-rust"
 ---
 
@@ -205,7 +205,10 @@ type Ord is protocol extends Eq {
 - `Result<T, E>` — ідентичний API (`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — ідентичний API.
-- Сумарні типи помилок у стилі `thiserror`: використовуйте `@derive(Debug, Display, Error)`.
+- Сумарні типи помилок у стилі `thiserror`: реалізуйте `Display` (і `Debug`)
+  явно на своєму сумарному типі (на звичайному шляху компіляції вбудовані
+  виведення розгортають `Clone`, `Hash`, `PartialEq`, `Eq`, а також `Ord`/`Default`
+  для записів; `@derive(Debug, Display, Error)` наразі видає `W0507`).
 - `anyhow::Error`: використовуйте `core.base.result.Error` (також експортований як
   `core.base.Error` — легковаговий універсальний тип із полем `message: Text`)
   плюс власні типізовані помилки там, де це важливо.
@@ -389,7 +392,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

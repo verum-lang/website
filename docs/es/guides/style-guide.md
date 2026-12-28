@@ -4,7 +4,7 @@ title: Guía de estilo
 description: "Nomenclatura, formato, importaciones y modismos: las convenciones que sigue la biblioteca estándar."
 locale: "es"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/es/docs/guides/style-guide"
 ---
 
@@ -177,7 +177,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Biblioteca estándar (`mount core.*`).
 2. Cogs externos.
-3. Cog actual (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Cog actual (`mount self.*`, `mount super.*`, `mount cog.*`, o relativo a hijo `mount .submod.*`).
 
 Una línea en blanco entre grupos. Dentro de cada grupo, orden alfabético.
 
@@ -190,8 +190,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Importaciones globales (`*`) {#glob-imports}

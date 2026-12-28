@@ -4,7 +4,7 @@ title: "Посібник зі стилю"
 description: "Іменування, форматування, імпорти, ідіоми — конвенції, яких дотримується стандартна бібліотека."
 locale: "uk"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/uk/docs/guides/style-guide"
 ---
 
@@ -179,7 +179,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Стандартна бібліотека (`mount core.*`).
 2. Зовнішні cog-пакети.
-3. Поточний cog-пакет (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Поточний cog-пакет (`mount self.*`, `mount super.*`, `mount cog.*` або відносний дочірній `mount .submod.*`).
 
 Один порожній рядок між групами. Усередині групи — за алфавітом.
 
@@ -192,8 +192,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Глоб-імпорти {#glob-imports}

@@ -4,7 +4,7 @@ title: Principes d'ingénierie
 description: Les principes d'ingénierie qui façonnent chaque décision dans Verum — ne payer que ce que l'on utilise, honnêteté sémantique, clôture sur trois axes, zéro runtime caché et les principes permettant à une source unique d'aller du firmware embarqué aux corpus de théorèmes vérifiés.
 locale: "fr"
 canonicalId: "foundations/principles"
-canonicalSha256: "8c6ffb0b42eb41fc"
+canonicalSha256: "5224eada0cdd48b2"
 slug: "/fr/docs/foundations/principles"
 ---
 
@@ -77,9 +77,10 @@ est **zéro, par construction, à chaque couche**.
 
 Cette discipline est **essentielle pour l'embarqué**. Un binaire de
 microcontrôleur compilé en Verum n'emporte aucun runtime que le
-développeur n'ait pas choisi. Le profil `no_std` (sélectionné via la
-configuration de profil cible et `@cfg(no_std)`) retire même la
-bibliothèque standard ; il ne reste que ce que le développeur a importé.
+développeur n'ait pas choisi. Les compilations autonomes / `no_std` (sélectionnées via la
+configuration de profil cible et `@cfg(feature = "no_std")`, ou
+`@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` dans `core/`) retirent
+le runtime hôte ; il ne reste que ce que le développeur a importé.
 La même discipline s'applique vers le haut : une application compilée en
 `@verify(formal)` produit un binaire indiscernable en taille et en forme
 de celui compilé en `@verify(runtime)` — la vérification s'est déroulée

@@ -4,7 +4,7 @@ title: Weryfikacja stopniowa
 description: Drabina trzynastu strategii — od asercji w czasie wykonania po krzyżowo walidowane certyfikaty dowodowe i sprawdzenia spójności.
 locale: "pl"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/pl/docs/foundations/gradual-verification"
 ---
 
@@ -313,7 +313,7 @@ specyfikacji”.
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // ciało zsyntetyzowane przez kompilator
 }

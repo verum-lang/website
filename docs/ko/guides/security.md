@@ -4,7 +4,7 @@ title: 보안
 description: 안전한 Verum 프로그램 구축 방법과 주의해야 할 사항입니다.
 locale: "ko"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/ko/docs/guides/security"
 ---
 
@@ -163,9 +163,13 @@ fn main() {
   `QuicClientOptions.with_system_trust()` — 둘 다 실패하는 macOS / Windows
   백엔드에서 빈 저장소로 결정적 폴백하는 `TrustStore.system()`을 감쌉니다.
 - 인증서 피닝: `TrustStore.from_der(&[...])`로 고정된 DER 체인에서
-  `TrustStore`를 구성하고 `opts.trust`로 전달합니다.
-- 호스트 이름 검증 — RFC 6125 §6.4 SAN 매칭을 통해 기본적으로 켜져 있습니다
-  (`opts.verify_hostname = true`). CN 폴백은 **지원되지 않습니다**(폐기됨).
+  `TrustStore`를 구성하고 TLS 1.3 핸드셰이크 `ClientConfig`에 설정합니다
+  (`ClientOptions`와 `QuicClientOptions`는 현재 `trust` 및
+  `verify_hostname` 필드를 비공개로 유지하고 공개 신뢰 빌더로
+  `with_system_trust()`를 노출한다는 점에 유의하세요).
+- 호스트 이름 검증 — RFC 6125 §6.4 SAN 매칭을 통해 `ClientOptions` /
+  `QuicClientOptions` 내부에서 기본적으로 활성화됩니다(`verify_hostname: true`).
+  CN 폴백은 **지원되지 않습니다**(폐기됨).
 - [QUIC](/ko/docs/stdlib/net/quic/)은 경로 검증이 완료되기 전까지 증폭 방지(anti-amplification)를
   위해 수신 바이트의 3×로 제한됩니다(§21.1). 별도 설정이 필요 없으며
   이 제한은 `path.vr`에 직접 강제되어 있습니다.

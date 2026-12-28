@@ -4,7 +4,7 @@ title: 비교
 description: "Verum이 Rust, OCaml, Swift, Idris, Dafny, F*와 비교해 어떤 위치에 있는지 설명합니다."
 locale: "ko"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/ko/docs/foundations/comparisons"
 ---
 
@@ -80,7 +80,7 @@ fn main() {
 
 ‡ 오직 3개의 키워드(`let`, `fn`, `is`)만 모든 곳에서 핵심 예약어이지만, 파서는 변수 바인딩 위치에서 54개의 키워드 토큰을 거부합니다. [키워드 레퍼런스](/ko/docs/reference/keywords)를 참고하시기 바랍니다.
 
-§ 컴파일러는 48개의 대상 타입에 매핑되는 71개의 태그 철자를 렉싱하며, 그중 16개는 현재 `core/`에 선언이 있습니다. [Verum vs Rust](#verum-vs-rust) 아래의 경고를 참고하시기 바랍니다.
+§ 실제 복합 리터럴 테이블(`LiteralKind::Composite`)은 70개의 태그 철자를 43개의 고유한 대상 타입에 매핑하며, 그중 16개는 현재 `core/`에 선언이 있습니다. [Verum vs Rust](#verum-vs-rust) 아래의 경고를 참고하시기 바랍니다.
 
 ---
 
@@ -112,13 +112,13 @@ fn main() {
 
 :::warning{title="대부분은 아직 사용 가능한 값을 생성하지 않습니다"}
 
-컴파일러는 48개의 고유한 타입에 매핑되는 71개의 태그 철자를 인식하지만, **그중 16개 타입만 `core/`에 존재하고 32개는 존재하지 않습니다**. `d#"2026-04-17"`의 타입은 `DateTime`이지만 `core/time/`에 선언되어 있지 않아 아무 메서드도 호출할 수 없으며, `sql#"..."`의 타입인 `SqlQuery` 역시 마찬가지입니다. 실제로 존재하는 16개의 경우에도 리터럴은 런타임에 일반 문자열을 저장하므로 메서드 호출은 `Text`를 대상으로 디스패치됩니다 — 그 문서화된 결과는 [cookbook/regex](/ko/docs/cookbook/regex)에서 확인할 수 있습니다.
+실제 `LiteralKind::Composite` 경로에서 컴파일러는 43개의 고유한 타입에 매핑되는 70개의 태그 철자를 인식하지만, **그중 16개 타입만 `core/`에 존재하고 27개는 존재하지 않습니다**. `d#"2026-04-17"`의 타입은 `DateTime`이고 `url#"..."`의 타입은 `Uri`이지만 둘 다 `core/`에 선언되어 있지 않아 아무 메서드도 호출할 수 없으며, `sql#"..."`의 타입인 `SqlQuery` 역시 마찬가지입니다. 지원 타입이 있는 태그 중 `sh#"..."`(`sh`/`shell`/`bash`)는 인자 이스케이핑과 함께 `ShellCommand.new(...)`로 직접 로워링(lower)되지만, 다른 대부분의 태그는 여전히 런타임에 일반 텍스트를 저장합니다 — 그 문서화된 결과는 [cookbook/regex](/ko/docs/cookbook/regex)에서 확인할 수 있습니다.
 
-이 문단에서 언급한 다섯 가지 형태 중 세 가지가 이 그룹에 속합니다. 어느 것이든 동일한 방식으로 확인해 볼 수 있으며, 그 결과가 곧 전체 테스트입니다:
+이 문단에서 언급한 다섯 가지 형태 중 세 가지가 이 타입 미선언 그룹에 속합니다. 어느 것이든 동일한 방식으로 확인해 볼 수 있으며, 그 결과가 곧 전체 테스트입니다:
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 첫 번째 명령은 아무것도 출력하지 않고 두 번째 명령은 선언을 출력합니다. 위의 수치는 실제이며 렉싱 역시 실제이지만, 그 끝에 만들어지는 타입이 지정된 값은 대부분 아직 구현되지 않았습니다.

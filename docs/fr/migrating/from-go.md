@@ -4,7 +4,7 @@ title: Depuis Go
 description: Pour les développeurs Go — correspondance des idiomes vers Verum.
 locale: "fr"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/fr/docs/migrating/from-go"
 ---
 
@@ -200,7 +200,7 @@ opération sur un canal Go bloque une goroutine ; `send_async(v).await` et
 `recv_fut().await` sont les formes qui cèdent plutôt la main à l'exécuteur :
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

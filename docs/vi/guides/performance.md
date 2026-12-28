@@ -4,7 +4,7 @@ title: Hiệu năng
 description: Đo lường, hiểu rõ và cải thiện hiệu năng Verum.
 locale: "vi"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/vi/docs/guides/performance"
 ---
 
@@ -94,7 +94,7 @@ trong mã nguồn bên ngoài `verum bench`, `core.runtime.Bencher` cung cấp
 Đừng bao giờ vi tối ưu trước khi đo đạc. Cụ thể:
 
 - **Chi phí phụ trội của CBGR thường bằng 0** (được nâng cấp lên `&checked T`).
-- **LLVM nội tuyến (inline) rất mạnh** ở mức `[optimization] level = 3` (bản build release).
+- **LLVM nội tuyến (inline) rất mạnh** ở mức `[profile.release].opt_level = 3` (bản build release).
 - **`Iterator.fold` nhìn chung nhanh ngang một vòng lặp viết tay.**
 
 ## 5 cải thiện hàng đầu {#the-top-5-wins}
@@ -113,12 +113,9 @@ luôn đo lường trên bản build release.
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # ít đơn vị dịch hơn = nội tuyến tốt hơn
 
-[lto]
-enabled = true
-mode = "thin"          # hoặc "full" để thêm khoảng một phần trăm với chi phí biên dịch cao hơn nhiều
+[profile.release.linker]
+lto = "thin"           # hoặc "full" để thêm khoảng một phần trăm với chi phí biên dịch cao hơn nhiều
 ```
 
 `thin` LTO mang lại phần lớn lợi ích với thời gian biên dịch gấp ~2× so với không dùng
@@ -177,7 +174,7 @@ Xem [`simd`](/vi/docs/stdlib/simd).
 ### Điều phối CPU lúc chạy với `@multiversion` {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -210,15 +207,15 @@ cho những trường hợp mà việc đo đạc chỉ ra là thực sự quan 
 ### Gợi ý mở vòng lặp và vector hóa {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // số đếm theo vị trí N, hoặc @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // thuộc tính chỉ dành cho vòng lặp: số đếm theo vị trí N hoặc @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // hoặc theo vị trí @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // gợi ý vector hóa cấp vòng lặp: độ rộng theo vị trí, force, hoặc never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -348,17 +345,14 @@ Nếu `verum build` chậm ở các lần build sạch:
 
 ```toml
 [profile.dev]
-codegen_units = 256      # tăng tính song song
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` cho thấy thời gian đang tiêu tốn ở đâu. Các điểm nóng điển hình:

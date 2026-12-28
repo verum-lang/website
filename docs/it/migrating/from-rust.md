@@ -4,7 +4,7 @@ title: Da Rust
 description: Mappatura concetto per concetto per sviluppatori Rust che passano a Verum.
 locale: "it"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/it/docs/migrating/from-rust"
 ---
 
@@ -209,7 +209,11 @@ protocolli esterni).
 - `Result<T, E>` — API identica (`map`, `map_err`, `and_then`, `or_else`,
   `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — API identica.
-- Tipi somma di errore in stile `thiserror`: usa `@derive(Debug, Display, Error)`.
+- Tipi somma di errore in stile `thiserror`: implementa `Display` (e `Debug`)
+  esplicitamente sul tuo tipo somma (nel percorso di compilazione ordinario,
+  i derive integrati espandono `Clone`, `Hash`, `PartialEq`, `Eq`, oltre a
+  `Ord`/`Default` sui record; `@derive(Debug, Display, Error)` emette
+  attualmente `W0507`).
 - `anyhow::Error`: usa `core.base.result.Error` (esportato anche come
   `core.base.Error` — un tipo generico leggero che trasporta `message: Text`)
   oltre ai tuoi errori tipizzati dove conta.
@@ -394,7 +398,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

@@ -4,7 +4,7 @@ title: Rust からの移行
 description: "Rust から Verum へ移行する開発者のための概念別マッピング。"
 locale: "ja"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/ja/docs/migrating/from-rust"
 ---
 
@@ -184,7 +184,7 @@ type Ord is protocol extends Eq {
 - `Result<T, E>` — 同一の API（`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`）。
 - `Option<T>` → `Maybe<T>` — 同一の API。
-- `thiserror` 風のエラー直和型：`@derive(Debug, Display, Error)` を使用します。
+- `thiserror` 風のエラー直和型：直和型に `Display`（および `Debug`）を明示的に実装します（通常のコンパイルパスでは、組み込み derive は `Clone`、`Hash`、`PartialEq`、`Eq`、およびレコード上の `Ord`/`Default` を展開します。`@derive(Debug, Display, Error)` は現在 `W0507` を出力します）。
 - `anyhow::Error`：`core.base.result.Error`（`core.base.Error` としてもエクスポートされる、`message: Text` を保持する軽量な汎用エラー）を使用し、必要な箇所では独自の型付きエラーを併用します。
 
 **`throws(E)`**：特定のエラー型を送出できる関数向けです — Swift 6 に似ています。内部で `throw E` を使い、`?` で伝播します。
@@ -345,7 +345,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

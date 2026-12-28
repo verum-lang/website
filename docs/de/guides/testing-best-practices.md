@@ -4,7 +4,7 @@ title: Bewährte Testpraktiken
 description: "Verum-Dokumentation: Bewährte Testpraktiken."
 locale: "de"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0f7b1e0d195cf6d9"
+canonicalSha256: "adf314482f8984ee"
 slug: "/de/docs/guides/testing-best-practices"
 ---
 
@@ -58,7 +58,7 @@ fn main() {
    typisierte Eingaben entgegennimmt — verfeinerungsgesteuerte Generatoren sind kostenlose Abdeckung.
 2. Eine Assertion pro Testpfad; lassen Sie das Test-pro-Test-Reporting des Harness
    melden, welcher Pfad fehlgeschlagen ist.
-3. Markieren Sie langsame Tests mit `@ignore(reason = "…")`, statt sie
+3. Markieren Sie langsame Tests mit `@ignore("…")`, statt sie
    auszukommentieren — mit `--include-ignored` bleiben sie ausführbar.
 4. Nutzen Sie `@test_case` für tabellengetriebene Tests; widerstehen Sie einer `for`-Schleife
    innerhalb eines Tests — ein `[N]`-Suffix liefert präzise Fehleradressen.
@@ -229,18 +229,17 @@ Minimalwert zusammenschrumpfen, ist Ihre Eigenschaft wohlgeformt.
 ### `runs` und `seed` wählen {#picking-runs-and-seed}
 
 ```verum
-// Standard. Schnelles Feedback während der Entwicklung.
+// Standard — führt `[test].proptest_cases` aus (standardmäßig 256).
 @property fn fast(x: Int) { … }
-
-// Seltenen Grenzfall vermutet? Zahl hochdrehen. Kostet in der CI kaum etwas.
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// CI-Regressionssperre — jedes Mal exakt dieselbe Eingabe, verknüpft mit einem bekannten
-// historischen Fehler. Oft gepaart mit einem Kommentar, der den Bug benennt.
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+Konfigurieren Sie die Fallanzahl und den deterministischen Wiedergabe-Seed in
+`verum.toml` (`[test].proptest_cases` und `[test].property_seed = "0x..."`)
+oder über CLI-Überschreibungen (`-Z test.proptest_cases=10000`,
+`-Z test.property_seed=0xDEADBEEFCAFEBABE`).
+(Benannte Pro-Test-Argumente wie `@property(runs = ...)` oder
+`@property(seed = ...)` werden vom Attributargument-Handler derzeit nicht
+geparst und zur Laufzeit ignoriert.)
 
 ## `@test_case` — tabellengetriebene Tests richtig gemacht {#testcase-table-driven-tests-done-right}
 
@@ -291,7 +290,7 @@ unabhängig und Sie sehen die gesamte Fehlerfläche auf einen Schlag.
 
 ```verum
 @test
-@ignore(reason = "requires external platform fixture")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -376,17 +375,23 @@ werden kann.
 
 ### Asynchrone Tests {#async-tests}
 
-Ein reguläres `@test` auf einer `async fn` funktioniert — der Runner wartet mit `await`
-auf das zurückgegebene Future auf dem Test-Thread:
+Beachten Sie, dass der von `verum test` generierte Harness-Wrapper jede
+`@test`-Funktion synchron aufruft (`public fn {runner}() -> Int { {name}(); 0 }`).
+Treiben Sie asynchrone Logik daher explizit über einen synchronen Test-Wrapper
+oder einen lokalen Laufzeit-Executor an, statt zu erwarten, dass `@test` eine
+bloße `async fn` automatisch pollt, und prüfen Sie `Result`-Werte explizit mit
+Assertions (ein `@test`, das `()` zurückgibt, kann Fehler nicht mit `?`
+propagieren):
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -519,13 +524,10 @@ Limit von 100 Mio. VBC-Instruktionen — siehe **[Werkzeuge → Property-Testing
 # Eine Baseline committen, gegen die alle vergleichen können
 verum bench --aot --save-baseline main
 
-# Nach Ihrer Änderung vergleichen
-verum bench --aot --baseline main
-
-# CI: fehlschlagen, wenn ein Benchmark um mehr als 5 % nachgelassen hat
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# Nach Ihrer Änderung mit der gespeicherten Baseline vergleichen (menschenlesbarer Diff;
+# beachten Sie, dass `--format json` die Baseline-Vergleichsausgabe unterdrückt und
+# `BenchResult` kein Feld `regressed` enthält)
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 Signifikanztest: Eine Regression wird nur gemeldet, wenn (a) der Median
@@ -554,17 +556,31 @@ Fake-Implementierung eines Kontexts und binden Sie diese für die Dauer eines
 Tests mit `provide`:
 
 ```verum
-// Produktion
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
+// Produktion
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -621,7 +637,7 @@ Zustand.
 
 ### Einen instabilen Test durch Löschen deaktivieren {#disabling-a-flaky-test-by-deletion}
 
-Der Test ist der Kanarienvogel. Töten Sie ihn nicht. `@ignore(reason = "requires external
+Der Test ist der Kanarienvogel. Töten Sie ihn nicht. `@ignore("requires external
 platform fixture")` hält den Fehlschlag in `--list` und in
 `--include-ignored`-Läufen sichtbar, ohne die CI zu brechen. Und dann *beheben Sie den Bug.*
 
@@ -650,10 +666,9 @@ Tests oben den Helfer, nicht Ihr System.
 - **Verwandte Tests gruppieren**, sodass die Datei nur wenige Importe hat.
   20 Tests, die ein gemeinsam gemountetes Modul teilen, kompilieren schneller als 20 Dateien,
   von denen jede ihre eigene Kopie einbindet.
-- **`@property(runs = …)` pro Test, nicht projektweit.** Drehen Sie nur
-  die hoch, die davon profitieren; der Standardwert von 256 Fällen
-  (`[test].proptest_cases`) ist schnell und für die meisten Eigenschaften
-  ausreichend.
+- **Dimensionieren Sie `[test].proptest_cases` passend.** Der Standardwert von
+  256 Fällen ist für Entwicklungs-Loops schnell; für nächtliche CI-Läufe
+  können Sie ihn über `-Z test.proptest_cases=10000` hochdrehen.
 
 ## Siehe auch {#see-also}
 

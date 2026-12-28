@@ -4,7 +4,7 @@ title: Mejores prácticas
 description: Patrones en los que convergen la biblioteca estándar y el código Verum en producción.
 locale: "es"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/es/docs/guides/best-practices"
 ---
 
@@ -99,10 +99,13 @@ predicado auxiliar puro con nombre: reutiliza fragmentos de prueba y acelera el 
 
 ## Empieza con `@verify(static)` y sube de nivel donde valga la pena {#start-with-verify-static-upgrade-where-it-pays}
 
-Toda función obtiene verificación estática sin costo adicional. Recurre a
-`@verify(formal)` en funciones donde los contratos razonan realmente
-sobre valores. Usa `@verify(thorough)` para código crítico de seguridad: criptografía,
-invariantes de protocolo o núcleos.
+Los perfiles `application` y `systems` usan `@verify(runtime)` de forma
+predeterminada (y `[verify].default_strategy` toma `"formal"` como valor
+predeterminado al invocar `verum verify`), así que opta por `@verify(static)`
+donde quieras comprobaciones rápidas de flujo de datos y CBGR en tiempo de
+compilación sin SMT. Recurre a `@verify(formal)` en funciones donde los
+contratos razonan realmente sobre valores, y usa `@verify(thorough)` para
+código crítico de seguridad: criptografía, invariantes de protocolo y núcleos.
 
 ## Prefiere la concurrencia estructurada {#prefer-structured-concurrency}
 

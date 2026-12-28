@@ -4,7 +4,7 @@ title: ベストプラクティス
 description: 標準ライブラリと本番環境の Verum コードが収斂するパターン集。
 locale: "ja"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/ja/docs/guides/best-practices"
 ---
 
@@ -98,9 +98,7 @@ fn process(user: AuthenticatedUser) { ... }
 
 ## `@verify(static)` から始め、効果のある箇所だけ引き上げる {#start-with-verify-static-upgrade-where-it-pays}
 
-すべての関数には追加コストなしで静的検証が適用されます。
-契約が実際の値について推論する必要がある関数には `@verify(formal)` を使ってください。
-暗号処理、プロトコル不変条件、カーネルなど安全性が極めて重要な箇所には `@verify(thorough)` を使います。
+`application` および `systems` プロファイルのデフォルトは `@verify(runtime)` です（また、`verum verify` を実行した場合の `[verify].default_strategy` のデフォルトは `"formal"` です）。そのため、SMT を使わない高速なコンパイル時データフロー／CBGR チェックが必要な箇所には明示的に `@verify(static)` を選択してください。契約が実際の値について推論する必要がある関数には `@verify(formal)` を使い、暗号処理、プロトコル不変条件、カーネルなど安全性が極めて重要なコードには `@verify(thorough)` を使ってください。
 
 ## 構造化並行性を優先する {#prefer-structured-concurrency}
 

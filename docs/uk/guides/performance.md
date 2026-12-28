@@ -4,7 +4,7 @@ title: "Продуктивність"
 description: "Вимірювання, розуміння та підвищення продуктивності Verum."
 locale: "uk"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/uk/docs/guides/performance"
 ---
 
@@ -96,7 +96,7 @@ fn bench_sort_10k() {
 Ніколи не вдавайтеся до мікрооптимізацій до профілювання. Зокрема:
 
 - **Накладні витрати CBGR часто дорівнюють нулю** (посилання підвищується до `&checked T`).
-- **LLVM агресивно вбудовує функції (inlining)** при `[optimization] level = 3` (релізні збірки).
+- **LLVM агресивно вбудовує функції (inlining)** при `[profile.release].opt_level = 3` (релізні збірки).
 - **`Iterator.fold` зазвичай настільки ж швидкий, як і написаний вручну цикл.**
 
 ## Топ-5 способів прискорення {#the-top-5-wins}
@@ -115,12 +115,9 @@ verum build --release
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # менше одиниць трансляції = кращий інлайнінг
 
-[lto]
-enabled = true
-mode = "thin"          # або "full" для ще одного відсотка за значно вищої вартості компіляції
+[profile.release.linker]
+lto = "thin"           # або "full" для ще одного відсотка за значно вищої вартості компіляції
 ```
 
 `thin` LTO дає більшу частину виграшу приблизно за подвійний час компіляції
@@ -179,7 +176,7 @@ target_cpu = "x86_64-v3"
 ### Диспетчеризація CPU під час виконання з `@multiversion` {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -212,15 +209,15 @@ fn handle_unlikely_error(e: Error) { ... }
 ### Підказки для розгортання циклів і векторизації {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // позиційна кількість N або @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // атрибут лише для циклів: позиційна кількість N або @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // або позиційно @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // підказка векторизації на рівні циклу: позиційна ширина, force або never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -349,17 +346,14 @@ verum smt-stats
 
 ```toml
 [profile.dev]
-codegen_units = 256      # більше паралелізму
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` показує, куди витрачається час. Типові вузькі місця:

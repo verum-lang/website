@@ -4,7 +4,7 @@ title: Z TypeScriptu
 description: "Dla programistów webowych — wysokopoziomowe mapowanie pojęć z TS na Verum."
 locale: "pl"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/pl/docs/migrating/from-typescript"
 ---
 
@@ -355,7 +355,7 @@ Istotne mapowania:
 - **`expect(fn).toThrow()`** → `catch_unwind(\|\| f())` i sprawdzenie, czy `Result` to `Result.Err`. (`assert_panics` wygląda jak bliższy odpowiednik, lecz obecnie nie działa — zobacz przewodnik po testowaniu.)
 - **`test.each(...)`** → `@test_case(...)` (po jednym atrybucie na wiersz).
 - **`fc.assert(fc.property(...))`** → `@property` na funkcji z typami.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 Wyjście dla CI: `verum test --format junit > results.xml` jest gotowym

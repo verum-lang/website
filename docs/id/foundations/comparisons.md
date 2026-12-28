@@ -4,7 +4,7 @@ title: "Perbandingan"
 description: "Bagaimana posisi Verum dibandingkan dengan Rust, OCaml, Swift, Idris, Dafny, dan F*."
 locale: "id"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/id/docs/foundations/comparisons"
 ---
 
@@ -90,9 +90,9 @@ cakupan eksekusi harus dinilai secara terpisah. Lihat
 tetapi parser menolak 54 token kata kunci pada posisi pengikatan variabel. Lihat
 [Referensi kata kunci](/id/docs/reference/keywords).
 
-§ Kompilator melakukan lexing terhadap 71 ejaan tag yang dipetakan ke 48 tipe
-target, dengan 16 di antaranya saat ini memiliki deklarasi di `core/`; lihat
-peringatan di bawah [Verum vs Rust](#verum-vs-rust).
+§ Tabel literal komposit aktif (`LiteralKind::Composite`) memetakan 70 ejaan
+tag ke 43 tipe target yang berbeda, dengan 16 di antaranya saat ini memiliki
+deklarasi di `core/`; lihat peringatan di bawah [Verum vs Rust](#verum-vs-rust).
 
 ---
 
@@ -156,21 +156,23 @@ adalah makro eksternal dan validasi berbasis `proc-macro`, per crate.
 
 :::warning{title="Sebagian besar belum menghasilkan nilai yang dapat digunakan"}
 
-Kompilator mengenali 71 ejaan tag yang dipetakan ke
-48 tipe berbeda, dan **16 dari tipe tersebut ada di `core/` — 32 tidak
-ada**. `d#"2026-04-17"` bertipe `DateTime`, yang tidak dideklarasikan oleh
-`core/time/`, sehingga tidak ada yang dapat dipanggil padanya; `sql#"..."` bertipe
-`SqlQuery`, yang juga tidak ada. Bahkan untuk enam belas tipe yang ada,
-literal tersebut menyimpan string polos saat runtime, sehingga pemanggilan metode melakukan dispatch
-terhadap `Text` — dengan konsekuensi terdokumentasi pada
-[cookbook/regex](/id/docs/cookbook/regex).
+Pada jalur `LiteralKind::Composite` aktif, kompilator mengenali 70
+ejaan tag yang dipetakan ke 43 tipe berbeda, dan **16 dari tipe tersebut ada
+di `core/` — 27 tidak ada**. `d#"2026-04-17"` bertipe `DateTime` dan
+`url#"..."` bertipe `Uri`, keduanya tidak dideklarasikan oleh `core/`, sehingga tidak
+ada yang dapat dipanggil padanya; `sql#"..."` bertipe `SqlQuery`, yang juga tidak ada.
+Di antara tag yang memiliki tipe pendukung, `sh#"..."` (`sh`/`shell`/`bash`) diturunkan
+langsung menjadi `ShellCommand.new(...)` dengan escaping argumen, sementara sebagian
+besar tag lainnya masih menyimpan teks polos saat runtime — dengan konsekuensi
+terdokumentasi pada [cookbook/regex](/id/docs/cookbook/regex).
 
-Tiga dari lima bentuk yang disebutkan dalam paragraf ini berada di kelompok tersebut.
-Periksa salah satunya dengan cara yang sama — jawabannya mencakup seluruh pengujian:
+Tiga dari lima bentuk yang disebutkan dalam paragraf ini berada di kelompok tipe yang
+belum ada tersebut. Periksa salah satunya dengan cara yang sama — jawabannya mencakup
+seluruh pengujian:
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 Yang pertama tidak mencetak apa pun dan yang kedua mencetak sebuah deklarasi. Jumlah

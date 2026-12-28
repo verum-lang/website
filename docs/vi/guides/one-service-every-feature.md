@@ -4,7 +4,7 @@ title: Một dịch vụ, mọi tính năng
 description: Một registry gói được xây dựng bằng những tính năng mà Verum có còn hầu hết ngôn ngữ khác thì không — mỗi tính năng đều chứng tỏ giá trị trên một quy tắc thực tế.
 locale: "vi"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/vi/docs/guides/one-service-every-feature"
 ---
 
@@ -184,7 +184,7 @@ dài 8 byte, và việc trộn lẫn chúng là dạng lỗi dẫn đến cảnh
 gói dùng chung một địa chỉ.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

@@ -4,7 +4,7 @@ title: FAQ
 description: Respostas às perguntas que você fez antes de instalar.
 locale: "pt-br"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/pt-br/docs/guides/faq"
 ---
 
@@ -109,8 +109,10 @@ como "prova de teoremas".
 ### Preciso provar tudo? {#do-i-have-to-prove-everything}
 
 Não. A verificação é um [espectro](/pt-br/docs/foundations/gradual-verification).
-O padrão é `@verify(static)` — fluxo de dados, CBGR e verificação de
-refinamentos sem SMT. Você opta por `@verify(formal)` ou mais forte apenas
+Os perfis `application` e `systems` usam `runtime` por padrão (enquanto o
+perfil `research` usa `formal` por padrão em `dev`/`test` e `certified`
+em `release`, e `[verify].default_strategy` usa `"formal"` por padrão).
+Você opta por `@verify(static)`, `@verify(formal)` ou mais forte apenas
 onde importa.
 
 ### Qual resolvedor SMT ela utiliza? {#which-smt-solver-does-it-use}
@@ -127,7 +129,9 @@ Veja [roteamento SMT](/pt-br/docs/verification/smt-routing).
 O padrão é de 10 s por obrigação (`solver_timeout_ms = 10000`). Ao expirar o
 tempo limite, o mecanismo de fallback tenta novamente com outro resolvedor.
 Configurável em `verum.toml [verify]` por meio de `solver_timeout_ms` e
-sobrescritas por módulo em `[verify.modules."my.module"]`.
+perfis nomeados `[verify.profiles.<name>]` (selecionados com
+`--verify-profile <name>`; note que `[verify.modules.*]` é analisado como
+recurso futuro e ainda não está conectado ao despacho).
 
 ### Posso verificar provas de uma biblioteca externa sem re-verificar? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

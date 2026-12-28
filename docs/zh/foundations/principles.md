@@ -4,7 +4,7 @@ title: 工程原则
 description: 塑造 Verum 每一项决策的工程原则——按需付费、语义诚实、三轴闭合、无隐藏运行时，以及让同一份源码横跨微控制器固件到已验证定理语料库的十大法则。
 locale: "zh"
 canonicalId: "foundations/principles"
-canonicalSha256: "8c6ffb0b42eb41fc"
+canonicalSha256: "5224eada0cdd48b2"
 slug: "/zh/docs/foundations/principles"
 ---
 
@@ -54,7 +54,7 @@ fn main() {
 - `using [Logger]` 子句通过编译期依赖注入类型检查解析，运行时代价仅是一次纳秒级的提供者查找。
 - 证明证书是编译期产物，运行时从未见过它。从 `@verify(formal)` 升级到 `@verify(certified)` 改变的是构建耗时，而非产物二进制。
 
-这条纪律**对嵌入式场景至关重要**。用 Verum 构建的微控制器固件不夹带开发者未引入的任何运行时；通过目标配置与 `@cfg(no_std)` 选用的 `no_std` 配置甚至剥离标准库，仅保留显式导入的模块。同一纪律向上同样成立：以 `@verify(formal)` 构建的长期运行服务，其产物二进制在体积与形态上与 `@verify(runtime)` 构建版本毫无二致——验证工作在编译阶段完成并被擦除。
+这条纪律**对嵌入式场景至关重要**。用 Verum 构建的微控制器固件不夹带开发者未引入的任何运行时；独立运行（freestanding）/ `no_std` 构建（通过目标配置与 `@cfg(feature = "no_std")`，或在 `core/` 内部通过 `@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` 选用）会剥离宿主运行时，仅保留开发者导入的内容。同一纪律向上同样成立：以 `@verify(formal)` 构建的长期运行服务，其产物二进制在体积与形态上与 `@verify(runtime)` 构建版本毫无二致——验证工作在编译阶段完成并被擦除。
 
 **反模式：** 将运行时开销暗藏进“默认安全”的特性中。只要运行二进制时出现开销，“免费”特性就名不副实。Verum 拒绝一切无法在未显式调用时证明零开销的特性。
 

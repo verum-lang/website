@@ -4,7 +4,7 @@ title: Z Go
 description: "Dla programistów Go — mapowanie idiomów na Verum."
 locale: "pl"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/pl/docs/migrating/from-go"
 ---
 
@@ -200,7 +200,7 @@ operacja na kanale Go blokuje gorutynę; `send_async(v).await` oraz
 `recv_fut().await` to formy, które zamiast tego oddają sterowanie egzekutorowi:
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

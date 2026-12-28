@@ -4,7 +4,7 @@ title: "Từ TypeScript"
 description: "Dành cho lập trình viên web — ánh xạ tổng quan các khái niệm TS sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/vi/docs/migrating/from-typescript"
 ---
 
@@ -356,7 +356,7 @@ Các ánh xạ đáng chú ý:
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` và khẳng định `Result` là `Result.Err`. (`assert_panics` đọc có vẻ sát nghĩa hơn nhưng hiện chưa hoạt động — xem hướng dẫn kiểm thử.)
 - **`test.each(...)`** → `@test_case(...)` (mỗi dòng một thuộc tính).
 - **`fc.assert(fc.property(...))`** → `@property` trên một hàm `fn` có định kiểu.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 Đầu ra cho CI: `verum test --format junit > results.xml` là giải pháp thay thế trực tiếp

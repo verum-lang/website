@@ -97,10 +97,13 @@ pure helper predicate — it reuses proof fragments and speeds up the solver.
 
 ## Start with `@verify(static)`, upgrade where it pays
 
-Every function gets static verification for free. Reach for
-`@verify(formal)` on functions where the contracts actually reason
-about values. Use `@verify(thorough)` for safety-critical: crypto,
-protocol invariants, kernels.
+The `application` and `systems` profiles default to `@verify(runtime)`
+(and `[verify].default_strategy` defaults to `"formal"` when you invoke
+`verum verify`), so opt into `@verify(static)` where you want fast
+compile-time dataflow/CBGR checks without SMT. Reach for `@verify(formal)`
+on functions where the contracts actually reason about values, and use
+`@verify(thorough)` for safety-critical code: crypto, protocol invariants,
+and kernels.
 
 ## Prefer structured concurrency
 

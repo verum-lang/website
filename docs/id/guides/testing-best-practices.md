@@ -4,7 +4,7 @@ title: Praktik terbaik pengujian
 description: "Dokumentasi Verum: Praktik terbaik pengujian."
 locale: "id"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0f7b1e0d195cf6d9"
+canonicalSha256: "adf314482f8984ee"
 slug: "/id/docs/guides/testing-best-practices"
 ---
 
@@ -60,7 +60,7 @@ fn main() {
    cakupan secara gratis.
 2. Satu asersi per jalur pengujian; biarkan pelaporan per-pengujian dari
    harness memberi tahu Anda jalur mana yang gagal.
-3. Tandai pengujian yang lambat dengan `@ignore(reason = "…")` alih-alih
+3. Tandai pengujian yang lambat dengan `@ignore("…")` alih-alih
    mengomentarinya — `--include-ignored` membuatnya tetap dapat dijalankan.
 4. Gunakan `@test_case` untuk pengujian berbasis tabel; hindari perulangan `for`
    di dalam satu pengujian — akhiran `[N]` memberikan alamat kegagalan yang
@@ -237,18 +237,16 @@ yang sama, properti Anda sudah terstruktur dengan baik.
 ### Memilih `runs` dan `seed` {#picking-runs-and-seed}
 
 ```verum
-// Bawaan. Umpan balik cepat saat pengembangan.
+// Bawaan — menjalankan `[test].proptest_cases` (bawaan 256).
 @property fn fast(x: Int) { … }
-
-// Curiga ada kasus tepi yang langka? Tingkatkan jumlahnya. Gratis dijalankan di CI.
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// Penguncian regresi CI — input yang sama persis setiap saat, terikat pada
-// bug historis yang diketahui. Sering dipasangkan dengan komentar nama bug-nya.
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+Konfigurasikan jumlah kasus dan seed pemutaran ulang deterministik di `verum.toml`
+(`[test].proptest_cases` dan `[test].property_seed = "0x..."`) atau melalui
+pengesampingan CLI (`-Z test.proptest_cases=10000`, `-Z test.property_seed=0xDEADBEEFCAFEBABE`).
+(Argumen bernama per pengujian seperti `@property(runs = ...)` atau
+`@property(seed = ...)` saat ini tidak diurai oleh penangan argumen atribut
+dan diabaikan pada waktu jalan.)
 
 ## `@test_case` — pengujian berbasis tabel yang tepat {#testcase-table-driven-tests-done-right}
 
@@ -300,7 +298,7 @@ berjalan independen dan Anda melihat seluruh permukaan kegagalan sekaligus.
 
 ```verum
 @test
-@ignore(reason = "requires external platform fixture")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -386,17 +384,22 @@ dokumentasikan alasannya agar konkurensi dapat langsung disingkirkan saat triase
 
 ### Pengujian asinkron {#async-tests}
 
-`@test` biasa pada `async fn` berfungsi langsung — runner melakukan `await`
-pada future yang dikembalikan di thread pengujian:
+Perhatikan bahwa pembungkus harness yang dihasilkan `verum test` memanggil setiap
+fungsi `@test` secara sinkron (`public fn {runner}() -> Int { {name}(); 0 }`),
+jadi jalankan logika asinkron secara eksplisit melalui pembungkus pengujian sinkron
+atau eksekutor runtime lokal alih-alih mengharapkan `@test` melakukan polling pada
+`async fn` biasa secara otomatis, serta tegaskan nilai `Result` secara eksplisit
+(`@test` yang mengembalikan `()` tidak dapat merambatkan galat dengan `?`):
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -533,13 +536,10 @@ properti](/id/docs/tooling/property-testing#gotchas)**.
 # Komit garis dasar yang dapat dibandingkan oleh semua orang
 verum bench --aot --save-baseline main
 
-# Setelah perubahan Anda, bandingkan
-verum bench --aot --baseline main
-
-# CI: gagalkan jika ada tolok ukur yang mengalami regresi lebih dari 5 %
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# Setelah perubahan Anda, bandingkan dengan garis dasar yang tersimpan (diff yang
+# mudah dibaca manusia; perhatikan bahwa `--format json` menekan keluaran perbandingan
+# garis dasar dan `BenchResult` tidak menyertakan field `regressed`)
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 Uji signifikansi: regresi hanya ditandai ketika (a) median bergeser lebih
@@ -569,17 +569,31 @@ Definisikan implementasi tiruan (fake) dari sebuah konteks dan ikatkan selama
 durasi pengujian dengan `provide`:
 
 ```verum
-// produksi
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
+// produksi
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -638,7 +652,7 @@ tiruan) lalu periksa state tersebut.
 ### Menonaktifkan pengujian tidak stabil dengan menghapusnya {#disabling-a-flaky-test-by-deletion}
 
 Pengujian tersebut adalah alarm dini. Jangan mematikannya.
-`@ignore(reason = "requires external platform fixture")` menjaga kegagalan
+`@ignore("requires external platform fixture")` menjaga kegagalan
 tetap terlihat di `--list` dan pada eksekusi `--include-ignored` tanpa
 merusak CI. Kemudian *perbaiki bug-nya.*
 
@@ -670,10 +684,9 @@ bukan sistem Anda.
 - **Kelompokkan pengujian terkait** sehingga berkas memiliki sedikit impor.
   20 pengujian yang berbagi satu modul terpasang dikompilasi lebih cepat
   daripada 20 berkas yang masing-masing memasang salinannya sendiri.
-- **`@property(runs = …)` per pengujian, bukan di seluruh proyek.** Tingkatkan
-  hanya pada pengujian yang membutuhkannya; bawaan 256 kasus
-  (`[test].proptest_cases`) sudah cepat dan memadai untuk sebagian besar
-  properti.
+- **Sesuaikan ukuran `[test].proptest_cases`.** Bawaan 256 kasus
+  sudah cepat untuk loop pengembangan; tingkatkan untuk CI malam hari melalui
+  `-Z test.proptest_cases=10000`.
 
 ## Lihat juga {#see-also}
 

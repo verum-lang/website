@@ -4,7 +4,7 @@ title: 風格指南
 description: 命名、格式化、匯入、慣用法——標準程式庫所遵循的慣例。
 locale: "zh-tw"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/zh-tw/docs/guides/style-guide"
 ---
 
@@ -166,7 +166,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. 標準程式庫（`mount core.*`）。
 2. 外部 cog。
-3. 目前 cog（`mount .self.*`、`mount .super.*`、`mount cog.*`）。
+3. 目前 cog（`mount self.*`、`mount super.*`、`mount cog.*`，或子模組相對路徑 `mount .submod.*`）。
 
 各群組之間空一行。同一群組內依字母順序排列。
 
@@ -179,8 +179,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### 萬用字元匯入 {#glob-imports}

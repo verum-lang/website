@@ -4,7 +4,7 @@ title: "Từ Rust"
 description: "Ánh xạ từng khái niệm cho lập trình viên Rust chuyển sang Verum."
 locale: "vi"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/vi/docs/migrating/from-rust"
 ---
 
@@ -204,7 +204,10 @@ các kiểu và giao thức ngoại lai).
 - `Result<T, E>` — API giống hệt (`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — API giống hệt.
-- Kiểu tổng lỗi theo phong cách `thiserror`: dùng `@derive(Debug, Display, Error)`.
+- Kiểu tổng lỗi theo phong cách `thiserror`: hãy cài đặt tường minh `Display` (và `Debug`)
+  trên kiểu tổng của bạn (trên nhánh biên dịch thông thường, các derive tích hợp sẵn
+  mở rộng `Clone`, `Hash`, `PartialEq`, `Eq`, cộng thêm `Ord`/`Default`
+  trên kiểu bản ghi; `@derive(Debug, Display, Error)` hiện tại phát ra `W0507`).
 - `anyhow::Error`: dùng `core.base.result.Error` (cũng được xuất dưới tên
   `core.base.Error` — kiểu bao quát gọn nhẹ mang `message: Text`)
   cùng các kiểu lỗi định kiểu riêng của bạn ở những chỗ cần thiết.
@@ -388,7 +391,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

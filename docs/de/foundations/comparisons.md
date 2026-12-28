@@ -4,7 +4,7 @@ title: Vergleiche
 description: Wie sich Verum gegenüber Rust, OCaml, Swift, Idris, Dafny und F* positioniert.
 locale: "de"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/de/docs/foundations/comparisons"
 ---
 
@@ -93,9 +93,10 @@ reserviert, aber der Parser weist in Variablenbindungspositionen 54
 Schlüsselwort-Tokens zurück. Siehe
 [Schlüsselwort-Referenz](/de/docs/reference/keywords).
 
-§ Der Compiler lexikalisiert 71 Tag-Schreibweisen, die auf 48 Zieltypen
-abgebildet werden, von denen 16 derzeit Deklarationen in `core/` besitzen;
-siehe die Warnung unter [Verum vs. Rust](#verum-vs-rust).
+§ Die aktive Tabelle für zusammengesetzte Literale (`LiteralKind::Composite`)
+bildet 70 Tag-Schreibweisen auf 43 verschiedene Zieltypen ab, von denen 16
+derzeit Deklarationen in `core/` besitzen; siehe die Warnung unter
+[Verum vs. Rust](#verum-vs-rust).
 
 ---
 
@@ -166,22 +167,25 @@ Validierung pro Crate.
 
 :::warning{title="Die meisten davon liefern noch keinen nutzbaren Wert"}
 
-Der Compiler erkennt 71 Tag-Schreibweisen, die auf 48 verschiedene Typen
-abgebildet werden, und **16 dieser Typen existieren in `core/` — 32
-nicht**. `d#"2026-04-17"` hat den Typ `DateTime`, den `core/time/` nicht
-deklariert, sodass sich darauf nichts aufrufen lässt; `sql#"..."` hat den
-Typ `SqlQuery`, der ebenfalls fehlt. Selbst bei den sechzehn existierenden
-Typen speichert das Literal zur Laufzeit einen einfachen String, sodass
-ein Methodenaufruf gegen ein `Text` dispatcht — mit dokumentierten
-Konsequenzen unter [cookbook/regex](/de/docs/cookbook/regex).
+Auf dem aktiven `LiteralKind::Composite`-Pfad erkennt der Compiler 70
+Tag-Schreibweisen, die auf 43 verschiedene Typen abgebildet werden, und
+**16 dieser Typen existieren in `core/` — 27 nicht**. `d#"2026-04-17"` hat
+den Typ `DateTime` und `url#"..."` hat den Typ `Uri`, von denen `core/`
+keinen deklariert, sodass sich darauf nichts aufrufen lässt; `sql#"..."`
+hat den Typ `SqlQuery`, der ebenfalls fehlt. Bei Tags mit vorhandenen
+Trägertypen wird `sh#"..."` (`sh`/`shell`/`bash`) direkt mit
+Argument-Escaping zu `ShellCommand.new(...)` abgesenkt, während die
+meisten anderen Tags zur Laufzeit weiterhin einfachen Text speichern —
+mit dokumentierten Konsequenzen unter
+[cookbook/regex](/de/docs/cookbook/regex).
 
-Drei der fünf in diesem Absatz genannten Formen gehören zu dieser Gruppe.
-Jede davon lässt sich auf dieselbe Weise überprüfen — die Antwort ist der
-vollständige Test:
+Drei der fünf in diesem Absatz genannten Formen gehören zu dieser Gruppe
+ohne Typdeklaration. Jede davon lässt sich auf dieselbe Weise überprüfen
+— die Antwort ist der vollständige Test:
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 Der erste Aufruf gibt nichts aus, der zweite gibt eine Deklaration aus.

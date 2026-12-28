@@ -4,7 +4,7 @@ title: FAQ
 description: Odpowiedzi na pytania, które pojawiają się jeszcze przed instalacją.
 locale: "pl"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/pl/docs/guides/faq"
 ---
 
@@ -109,9 +109,11 @@ sprawdzanie typów”, a nie „dowodzenie twierdzeń”.
 ### Czy muszę udowodnić wszystko? {#do-i-have-to-prove-everything}
 
 Nie. Weryfikacja tworzy [spektrum](/pl/docs/foundations/gradual-verification).
-Domyślny poziom to `@verify(static)` — analiza przepływu danych, CBGR oraz
-sprawdzanie typów uściślających bez użycia SMT. Na `@verify(formal)` lub wyższy
-poziom decydujesz się tylko tam, gdzie ma to znaczenie.
+Profile `application` oraz `systems` przyjmują domyślnie `runtime` (podczas gdy
+profil `research` przyjmuje domyślnie `formal` w trybie `dev`/`test` oraz
+`certified` w trybie `release`, a `[verify].default_strategy` ma domyślnie
+wartość `"formal"`). Na `@verify(static)`, `@verify(formal)` lub wyższy poziom
+decydujesz się tylko tam, gdzie ma to znaczenie.
 
 ### Jakiego solvera SMT używa Verum? {#which-smt-solver-does-it-use}
 
@@ -126,9 +128,10 @@ Zobacz [trasowanie SMT](/pl/docs/verification/smt-routing).
 
 Domyślny limit to 10 s na zobowiązanie (`solver_timeout_ms = 10000`). Po
 przekroczeniu limitu czasu mechanizm awaryjny ponawia próbę z użyciem innego
-solvera. Limit można skonfigurować w sekcji `[verify]` pliku `verum.toml`
-przez `solver_timeout_ms` oraz nadpisać dla poszczególnych modułów w
-`[verify.modules."my.module"]`.
+solvera. Można to skonfigurować w sekcji `[verify]` pliku `verum.toml`
+przez `solver_timeout_ms` oraz nazwane profile `[verify.profiles.<name>]`
+(wybierane za pomocą `--verify-profile <name>`; uwaga: `[verify.modules.*]`
+jest parsowane przyszłościowo i nie jest jeszcze podpięte do dyspozycji).
 
 ### Czy mogę sprawdzić dowody zewnętrznej biblioteki bez ponownej weryfikacji? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

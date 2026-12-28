@@ -4,7 +4,7 @@ title: "SSS"
 description: "Kurulumdan önce sorduğunuz soruların yanıtları."
 locale: "tr"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/tr/docs/guides/faq"
 ---
 
@@ -110,9 +110,11 @@ güçlü tür denetimi" gibi hissedilir.
 ### Her şeyi kanıtlamak zorunda mıyım? {#do-i-have-to-prove-everything}
 
 Hayır. Doğrulama bir [yelpazedir](/tr/docs/foundations/gradual-verification).
-Varsayılan `@verify(static)` düzeyidir — SMT olmadan veri akışı, CBGR
-ve iyileştirme denetimi. Yalnızca önemli olduğu yerlerde
-`@verify(formal)` veya daha güçlü düzeyleri seçersiniz.
+`application` ve `systems` profilleri varsayılan olarak `runtime` kullanır
+(`research` profili ise `dev`/`test` içinde `formal`, `release` içinde
+`certified` varsayar ve `[verify].default_strategy` varsayılan olarak
+`"formal"` değerindedir). Yalnızca önemli olduğu yerlerde
+`@verify(static)`, `@verify(formal)` veya daha güçlü düzeyleri seçersiniz.
 
 ### Hangi SMT çözücüyü kullanıyor? {#which-smt-solver-does-it-use}
 
@@ -127,8 +129,11 @@ Bkz. [SMT yönlendirmesi](/tr/docs/verification/smt-routing).
 
 Yükümlülük başına varsayılan süre 10 sn’dir (`solver_timeout_ms = 10000`).
 Zaman aşımında yedekleme mekanizması farklı bir çözücüyle yeniden dener.
-`verum.toml [verify]` içinde `solver_timeout_ms` ve modül bazlı
-`[verify.modules."my.module"]` geçersiz kılmalarıyla yapılandırılabilir.
+`verum.toml [verify]` içinde `solver_timeout_ms` ve adlandırılmış
+`[verify.profiles.<name>]` profilleriyle yapılandırılabilir
+(`--verify-profile <name>` ile seçilir; `[verify.modules.*]` bölümünün
+ileriye dönük olarak ayrıştırıldığını ve henüz yönlendirmeye (dispatch)
+bağlanmadığını unutmayın).
 
 ### Harici bir kütüphanenin kanıtlarını yeniden doğrulamadan denetleyebilir miyim? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

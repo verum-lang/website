@@ -4,7 +4,7 @@ title: Porównania
 description: Jak Verum pozycjonuje się względem języków Rust, OCaml, Swift, Idris, Dafny i F*.
 locale: "pl"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/pl/docs/foundations/comparisons"
 ---
 
@@ -92,9 +92,10 @@ słowa rdzenia, ale parser odrzuca 54 tokeny słów kluczowych w pozycjach
 wiązania zmiennych. Zobacz
 [Dokumentacja słów kluczowych](/pl/docs/reference/keywords).
 
-§ Kompilator rozpoznaje leksykalnie 71 zapisów znaczników odwzorowujących się
-na 48 typów docelowych, z których 16 ma obecnie deklaracje w `core/`; zobacz
-ostrzeżenie w sekcji [Verum a Rust](#verum-vs-rust).
+§ Aktywna tabela literałów złożonych (`LiteralKind::Composite`) odwzorowuje
+70 zapisów znaczników na 43 różne typy docelowe, z których 16 ma obecnie
+deklaracje w `core/`; zobacz ostrzeżenie w sekcji
+[Verum a Rust](#verum-vs-rust).
 
 ---
 
@@ -163,21 +164,25 @@ odpowiedniki w Rust to makra zewnętrzne oraz walidacja oparta na
 
 :::warning{title="Większość z nich nie tworzy jeszcze użytecznej wartości"}
 
-Kompilator rozpoznaje 71 zapisów znaczników odwzorowujących się na
-48 różnych typów, przy czym **16 z tych typów istnieje w `core/` — 32
-nie**. `d#"2026-04-17"` ma typ `DateTime`, którego `core/time/` nie
-deklaruje, więc nie można na nim nic wywołać; `sql#"..."` ma typ
-`SqlQuery`, również nieobecny. Nawet dla szesnastu istniejących literał
-przechowuje w czasie wykonania zwykły łańcuch znaków, więc wywołanie metody
-kieruje się na `Text` — z udokumentowanymi konsekwencjami w
+Na aktywnej ścieżce `LiteralKind::Composite` kompilator rozpoznaje 70
+zapisów znaczników odwzorowujących się na 43 różne typy, przy czym **16 z
+tych typów istnieje w `core/` — 27 nie**. `d#"2026-04-17"` ma typ
+`DateTime`, a `url#"..."` ma typ `Uri` — żadnego z nich `core/` nie
+deklaruje, więc nie można na nich nic wywołać; `sql#"..."` ma typ
+`SqlQuery`, również nieobecny. Wśród znaczników mających typy bazowe
+`sh#"..."` (`sh`/`shell`/`bash`) obniża się bezpośrednio do
+`ShellCommand.new(...)` z zabezpieczaniem znaków specjalnych argumentów,
+podczas gdy większość pozostałych znaczników nadal przechowuje w czasie
+wykonania zwykły tekst — z udokumentowanymi konsekwencjami w
 [cookbook/regex](/pl/docs/cookbook/regex).
 
-Trzy z pięciu form wymienionych w tym akapicie należą do tej grupy.
-Sprawdź dowolną z nich w ten sam sposób — odpowiedź to cały test:
+Trzy z pięciu form wymienionych w tym akapicie należą do tej grupy
+brakujących typów. Sprawdź dowolną z nich w ten sam sposób — odpowiedź to
+cały test:
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 Pierwsze polecenie nie wypisuje nic, a drugie wypisuje deklarację. Powyższa

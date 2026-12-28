@@ -4,7 +4,7 @@ title: FAQ
 description: インストール前に気になる疑問への回答集。
 locale: "ja"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/ja/docs/guides/faq"
 ---
 
@@ -74,7 +74,7 @@ LLVM-AOT ビルドでは **ネイティブ C と同等の性能水準（1×）**
 ### すべてを証明しなければなりませんか？ {#do-i-have-to-prove-everything}
 
 いいえ。検証は段階的な [スペクトラム](/ja/docs/foundations/gradual-verification) になっています。
-デフォルトは `@verify(static)` であり、SMT を使わずにデータフロー、CBGR、篩チェックを行います。重要な箇所にだけ `@verify(formal)` やそれ以上の検証レベルを選択的に適用できます。
+`application` および `systems` プロファイルのデフォルトは `runtime` です（一方、`research` プロファイルでは `dev`/`test` で `formal`、`release` で `certified` がデフォルトになり、`[verify].default_strategy` のデフォルトは `"formal"` です）。重要な箇所にだけ `@verify(static)` や `@verify(formal)`、あるいはそれ以上の検証レベルを選択的に適用できます。
 
 ### どの SMT ソルバを使用していますか？ {#which-smt-solver-does-it-use}
 
@@ -83,7 +83,7 @@ LLVM-AOT ビルドでは **ネイティブ C と同等の性能水準（1×）**
 
 ### ソルバがタイムアウトした場合はどうなりますか？ {#what-happens-when-the-solver-times-out}
 
-デフォルトでは 1 つの証明義務あたり 10 秒（`solver_timeout_ms = 10000`）です。タイムアウト時はフォールバックとして別のソルバで再試行します。`verum.toml` の `[verify]` における `solver_timeout_ms` や、モジュール単位の `[verify.modules."my.module"]` オーバーライドで設定可能です。
+デフォルトでは 1 つの証明義務あたり 10 秒（`solver_timeout_ms = 10000`）です。タイムアウト時はフォールバックとして別のソルバで再試行します。`verum.toml` の `[verify]` における `solver_timeout_ms` や、名前付きプロファイル `[verify.profiles.<name>]`（`--verify-profile <name>` で選択。なお、`[verify.modules.*]` は将来の拡張を見据えてパースされますが、ディスパッチにはまだ接続されていません）で設定可能です。
 
 ### 外部ライブラリの証明を再検証せずに検査できますか？ {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

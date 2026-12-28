@@ -4,7 +4,7 @@ title: Один сервис — каждая возможность
 description: Реестр пакетов, построенный на возможностях, которые есть в Verum и отсутствуют в большинстве языков — каждая на службе реального правила.
 locale: "ru"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/ru/docs/guides/one-service-every-feature"
 ---
 
@@ -145,7 +145,7 @@ fn main() {
 Реестр хранит дайджесты. Полный дайджест занимает 32 байта, а превью для отображения — 8, и их перепутывание — классический источник ошибок, приводящих к тому, что два пакета получают один и тот же адрес.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

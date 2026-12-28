@@ -4,7 +4,7 @@ title: Guide de style
 description: Nommage, formatage, importations, idiomes — les conventions suivies par la bibliothèque standard.
 locale: "fr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/fr/docs/guides/style-guide"
 ---
 
@@ -180,7 +180,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Bibliothèque standard (`mount core.*`).
 2. Cogs externes.
-3. Cog courant (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Cog courant (`mount self.*`, `mount super.*`, `mount cog.*`, ou relatif à un enfant `mount .submod.*`).
 
 Une ligne vide entre chaque groupe. À l'intérieur d'un groupe, ordre alphabétique.
 
@@ -193,8 +193,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Importations globales (glob) {#glob-imports}

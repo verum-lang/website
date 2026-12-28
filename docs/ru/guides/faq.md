@@ -4,7 +4,7 @@ title: Часто задаваемые вопросы (FAQ)
 description: Ответы на вопросы, которые возникают ещё до установки.
 locale: "ru"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/ru/docs/guides/faq"
 ---
 
@@ -108,9 +108,11 @@ bare-metal-средства для встраиваемых целей. Проб
 ### Нужно ли доказывать всё? {#do-i-have-to-prove-everything}
 
 Нет. Верификация представляет собой [спектр](/ru/docs/foundations/gradual-verification).
-По умолчанию используется `@verify(static)` — анализ потока данных, CBGR и проверка
-уточнений без SMT. Вы включаете `@verify(formal)` или более строгие режимы только
-там, где это важно.
+Профили `application` и `systems` по умолчанию используют `runtime` (тогда как
+профиль `research` по умолчанию использует `formal` в режимах `dev`/`test` и
+`certified` в `release`, а `[verify].default_strategy` по умолчанию имеет значение
+`"formal"`). Вы включаете `@verify(static)`, `@verify(formal)` или более строгие
+режимы только там, где это важно.
 
 ### Какой SMT-решатель используется? {#which-smt-solver-does-it-use}
 
@@ -125,7 +127,9 @@ bare-metal-средства для встраиваемых целей. Проб
 
 По умолчанию 10 с на одно обязательство (`solver_timeout_ms = 10000`). При таймауте
 механизм отката повторяет попытку с другим решателем. Настраивается в `verum.toml [verify]`
-через `solver_timeout_ms` и переопределения для отдельных модулей `[verify.modules."my.module"]`.
+через `solver_timeout_ms` и именованные профили `[verify.profiles.<name>]`
+(выбираются с помощью `--verify-profile <name>`; учтите, что секция `[verify.modules.*]`
+разбирается на перспективу и пока не подключена к диспетчеризации).
 
 ### Можно ли проверять доказательства внешней библиотеки без повторной верификации? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

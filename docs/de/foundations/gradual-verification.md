@@ -4,7 +4,7 @@ title: Graduelle Verifikation
 description: Die dreizehnstufige Leiter von Laufzeitzusicherungen bis zu kreuzvalidierten Beweiszertifikaten und Kohärenzprüfungen.
 locale: "de"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/de/docs/foundations/gradual-verification"
 ---
 
@@ -225,7 +225,7 @@ Gestützt durch die Kohärenzmaschinerie `verum_kernel::eps_mu` (siehe [Aktische
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // Rumpf vom Compiler synthetisiert
 }

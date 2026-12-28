@@ -4,7 +4,7 @@ title: Bezpieczeństwo
 description: Tworzenie bezpiecznych programów w języku Verum — oraz na co należy zwracać uwagę.
 locale: "pl"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/pl/docs/guides/security"
 ---
 
@@ -171,10 +171,15 @@ fn main() {
   z deterministycznym powrotem do pustego magazynu, jeśli backend macOS lub
   Windows zawiedzie.
 - Przypinanie certyfikatów (pinning): zbuduj `TrustStore` ze swoich przypiętych
-  łańcuchów DER przez `TrustStore.from_der(&[...])` i przekaż jako `opts.trust`.
-- Weryfikacja nazwy hosta — domyślnie włączona (`opts.verify_hostname = true`)
-  poprzez dopasowanie SAN zgodnie z RFC 6125 §6.4. Cofnięcie do pola CN
-  **nie jest obsługiwane** (przestarzałe).
+  łańcuchów DER przez `TrustStore.from_der(&[...])` i skonfiguruj go w swoim
+  `ClientConfig` uzgadniania TLS 1.3 (zauważ, że `ClientOptions` oraz
+  `QuicClientOptions` utrzymują obecnie swoje pola `trust` i `verify_hostname`
+  jako prywatne oraz udostępniają `with_system_trust()` jako swój publiczny
+  kreator zaufania).
+- Weryfikacja nazwy hosta — domyślnie włączona wewnątrz `ClientOptions` /
+  `QuicClientOptions` (`verify_hostname: true`) poprzez dopasowanie SAN zgodnie
+  z RFC 6125 §6.4. Cofnięcie do pola CN **nie jest obsługiwane**
+  (przestarzałe).
 - [QUIC](/pl/docs/stdlib/net/quic/) ma ograniczenie antyamplifikacji do 3×
   odebranych bajtów (§21.1) przed zakończeniem walidacji ścieżki; nie wymaga
   konfiguracji — limit jest egzekwowany bezpośrednio w `path.vr`.

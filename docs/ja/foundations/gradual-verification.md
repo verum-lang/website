@@ -4,7 +4,7 @@ title: 段階的検証
 description: 実行時アサーションから相互検証された証明証明書および一貫性チェックに至る 13 の戦略ラダー。
 locale: "ja"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/ja/docs/foundations/gradual-verification"
 ---
 
@@ -221,7 +221,7 @@ coherent ファミリは、静的な α 証明書と ε 側（`@enact(epsilon = 
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // コンパイラによって合成される本体
 }

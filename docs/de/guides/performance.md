@@ -4,7 +4,7 @@ title: Performance
 description: Verum-Performance messen, verstehen und verbessern.
 locale: "de"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/de/docs/guides/performance"
 ---
 
@@ -97,7 +97,7 @@ bereit.)
 Mikro-optimieren Sie niemals vor dem Profiling. Insbesondere:
 
 - **Der CBGR-Overhead beträgt oft null** (auf `&checked T` hochgestuft).
-- **LLVM inlined aggressiv** bei `[optimization] level = 3` (Release-Builds).
+- **LLVM inlined aggressiv** bei `[profile.release].opt_level = 3` (Release-Builds).
 - **`Iterator.fold` ist in der Regel genauso schnell wie eine handgeschriebene Schleife.**
 
 ## Die Top-5-Gewinne {#the-top-5-wins}
@@ -116,12 +116,9 @@ Gewinn — messen Sie immer auf Release-Builds.
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # weniger Übersetzungseinheiten = besseres Inlining
 
-[lto]
-enabled = true
-mode = "thin"          # oder "full" für ein weiteres Prozent bei deutlich höheren Kompilierkosten
+[profile.release.linker]
+lto = "thin"           # oder "full" für ein weiteres Prozent bei deutlich höheren Kompilierkosten
 ```
 
 `thin` LTO liefert den Großteil des Nutzens bei ca. 2× Kompilierzeit im Vergleich zu
@@ -180,7 +177,7 @@ Siehe [`simd`](/de/docs/stdlib/simd).
 ### Laufzeit-CPU-Dispatch mit `@multiversion` {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -213,15 +210,15 @@ für Fälle, bei denen das Profiling zeigt, dass es darauf ankommt.
 ### Loop-Unrolling und Vektorisierungshinweise {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // positionelle Anzahl N oder @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // reines Schleifen-Attribut: positionelle Anzahl N oder @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // oder positionell @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // Vektorisierungshinweis auf Schleifenebene: positionelle Breite, force oder never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -351,17 +348,14 @@ Wenn `verum build` bei sauberen Builds langsam ist:
 
 ```toml
 [profile.dev]
-codegen_units = 256      # mehr Parallelität
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` zeigt, wohin die Zeit fließt. Typische Hotspots:

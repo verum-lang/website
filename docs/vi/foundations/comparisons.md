@@ -4,7 +4,7 @@ title: So sánh với các ngôn ngữ khác
 description: Vị thế của Verum khi đặt cạnh Rust, OCaml, Swift, Idris, Dafny và F*.
 locale: "vi"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/vi/docs/foundations/comparisons"
 ---
 
@@ -90,8 +90,9 @@ chứng minh và phạm vi thực thi phải được đánh giá riêng biệt.
 mọi nơi, nhưng bộ phân tích cú pháp từ chối 54 token từ khóa ở vị trí
 ràng buộc biến. Xem [Tham chiếu từ khóa](/vi/docs/reference/keywords).
 
-§ Trình biên dịch tách từ vựng 71 cách viết thẻ ánh xạ tới 48 kiểu đích,
-trong đó hiện có 16 kiểu có khai báo trong `core/`; xem cảnh báo ở mục
+§ Bảng hằng ghép hiện hành (`LiteralKind::Composite`) ánh xạ 70 cách
+viết thẻ tới 43 kiểu đích phân biệt, trong đó hiện có 16 kiểu có khai báo
+trong `core/`; xem cảnh báo ở mục
 [Verum so với Rust](#verum-vs-rust).
 
 ---
@@ -156,20 +157,24 @@ là các macro bên ngoài và xác thực bằng `proc-macro` theo từng crate
 
 :::warning{title="Phần lớn chúng chưa tạo ra giá trị sử dụng được ở thời điểm hiện tại"}
 
-Trình biên dịch nhận diện 71 cách viết thẻ ánh xạ tới 48 kiểu phân biệt,
-và **16 trong số các kiểu đó tồn tại trong `core/` — 32 kiểu thì không**.
-`d#"2026-04-17"` được định kiểu là `DateTime`, mà `core/time/` không khai báo,
-nên không thể gọi bất kỳ thao tác nào trên nó; `sql#"..."` được định kiểu là
-`SqlQuery`, cũng vắng mặt tương tự. Ngay cả với 16 kiểu có tồn tại, chuỗi hằng
-vẫn lưu dưới dạng chuỗi thuần lúc chạy, nên lời gọi phương thức sẽ điều phối trên `Text` — với các hệ quả đã được
-ghi nhận tại [cookbook/regex](/vi/docs/cookbook/regex).
+Trên nhánh `LiteralKind::Composite` hiện hành, trình biên dịch nhận diện 70
+cách viết thẻ ánh xạ tới 43 kiểu phân biệt, và **16 trong số các kiểu đó tồn
+tại trong `core/` — 27 kiểu thì không**. `d#"2026-04-17"` được định kiểu là
+`DateTime` và `url#"..."` được định kiểu là `Uri`, cả hai đều không được
+`core/` khai báo nên không thể gọi bất kỳ thao tác nào trên chúng; `sql#"..."`
+được định kiểu là `SqlQuery`, cũng vắng mặt tương tự. Trong số các thẻ có kiểu
+hậu thuẫn, `sh#"..."` (`sh`/`shell`/`bash`) hạ tầng trực tiếp thành
+`ShellCommand.new(...)` kèm thoát ký tự đối số, trong khi phần lớn các thẻ khác
+vẫn lưu văn bản thuần lúc chạy — với các hệ quả đã được ghi nhận tại
+[cookbook/regex](/vi/docs/cookbook/regex).
 
-Ba trong số năm dạng được nêu ở đoạn trên thuộc nhóm đó. Bạn có thể tự kiểm tra
-bất kỳ dạng nào theo cùng một cách — câu trả lời nằm trọn trong phép thử này:
+Ba trong số năm dạng được nêu ở đoạn trên thuộc nhóm thiếu kiểu đó. Bạn có thể
+tự kiểm tra bất kỳ dạng nào theo cùng một cách — câu trả lời nằm trọn trong
+phép thử này:
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 Lệnh đầu tiên không in ra gì và lệnh thứ hai in ra một khai báo. Số lượng

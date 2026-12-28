@@ -4,7 +4,7 @@ title: Przewodnik stylu
 description: Nazewnictwo, formatowanie, importy, idiomy — konwencje stosowane w bibliotece standardowej.
 locale: "pl"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/pl/docs/guides/style-guide"
 ---
 
@@ -178,7 +178,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Biblioteka standardowa (`mount core.*`).
 2. Zewnętrzne pakiety cog.
-3. Bieżący pakiet cog (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Bieżący pakiet cog (`mount self.*`, `mount super.*`, `mount cog.*`, lub względnie do modułu podrzędnego `mount .submod.*`).
 
 Jeden pusty wiersz między grupami. Wewnątrz grupy porządek alfabetyczny.
 
@@ -191,8 +191,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Importy wieloznaczne (glob) {#glob-imports}

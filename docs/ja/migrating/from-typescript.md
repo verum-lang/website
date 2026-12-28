@@ -4,7 +4,7 @@ title: TypeScript からの移行
 description: "Web 開発者向け — TypeScript の概念を Verum へ大まかにマッピングします。"
 locale: "ja"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/ja/docs/migrating/from-typescript"
 ---
 
@@ -339,7 +339,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` を呼び出し、`Result` が `Result.Err` であることをアサートします。（`assert_panics` はより近い名前に見えますが、現在動作しません — テストガイドを参照してください。）
 - **`test.each(...)`** → `@test_case(...)`（1 行につき 1 属性）。
 - **`fc.assert(fc.property(...))`** → 型付き関数上の `@property`。
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`。
+- **`it.skip` / `xit`** → `@ignore("…")`。
 - **`it.only`** → `verum test --filter <name> --exact`。
 
 CI 出力：`verum test --format junit > results.xml` は `jest-junit` のドロップイン代替になります。GitHub Code Scanning 用の SARIF も組み込まれています。

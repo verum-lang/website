@@ -4,7 +4,7 @@ title: Zasady inżynierskie
 description: "Zasady inżynierskie kształtujące każdą decyzję w Verum — płać tylko za to, czego używasz, uczciwość semantyczna, domknięcie trójosiowe, brak ukrytego środowiska wykonawczego oraz reguły sprawiające, że ten sam kod źródłowy obejmuje zarówno firmware mikrokontrolerów, jak i zweryfikowane korpusy twierdzeń."
 locale: "pl"
 canonicalId: "foundations/principles"
-canonicalSha256: "8c6ffb0b42eb41fc"
+canonicalSha256: "5224eada0cdd48b2"
 slug: "/pl/docs/foundations/principles"
 ---
 
@@ -80,9 +80,11 @@ brzmi: **zero, z samej konstrukcji, na każdej warstwie**.
 Ta dyscyplina ma charakter **nośny w zastosowaniach wbudowanych**.
 Binarny obraz dla mikrokontrolera zbudowany w Verum nie zawiera
 żadnego środowiska wykonawczego, którego programista sam nie dopisał.
-Profil `no_std` (wybierany w konfiguracji profilu docelowego oraz przez
-`@cfg(no_std)`) usuwa nawet bibliotekę standardową; pozostaje tylko
-to, co programista zaimportował. Ta sama dyscyplina skaluje się w górę:
+Kompilacje freestanding / `no_std` (wybierane w konfiguracji profilu
+docelowego oraz przez `@cfg(feature = "no_std")` lub
+`@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` wewnątrz `core/`)
+usuwają środowisko wykonawcze hosta; pozostaje tylko to, co programista
+zaimportował. Ta sama dyscyplina skaluje się w górę:
 długo działająca aplikacja zbudowana z `@verify(formal)` daje plik
 binarny nierozróżnialny pod względem rozmiaru i kształtu od tej samej
 aplikacji zbudowanej z `@verify(runtime)` — praca weryfikacyjna odbyła

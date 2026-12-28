@@ -175,7 +175,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Standard library (`mount core.*`).
 2. External cogs.
-3. Current cog (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Current cog (`mount self.*`, `mount super.*`, `mount cog.*`, or child-relative `mount .submod.*`).
 
 One blank line between groups. Within a group, alphabetical.
 
@@ -188,8 +188,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Glob imports

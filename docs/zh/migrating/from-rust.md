@@ -4,7 +4,7 @@ title: 从 Rust 迁移
 description: 面向从 Rust 迁移至 Verum 开发者的逐概念对照指南。
 locale: "zh"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/zh/docs/migrating/from-rust"
 ---
 
@@ -174,7 +174,7 @@ type Ord is protocol extends Eq {
 
 - `Result<T, E>` —— 完全相同的 API（`map`、`map_err`、`and_then`、`or_else`、`unwrap`、`unwrap_or_else`、`?`）。
 - `Option<T>` → `Maybe<T>` —— 完全相同的 API。
-- 类似 `thiserror` 的错误和类型：使用 `@derive(Debug, Display, Error)`。
+- 类似 `thiserror` 的错误和类型：在你的和类型上显式实现 `Display`（以及 `Debug`）（在常规编译路径中，内置派生会展开 `Clone`、`Hash`、`PartialEq`、`Eq`，以及记录类型上的 `Ord`/`Default`；`@derive(Debug, Display, Error)` 目前会发出 `W0507`）。
 - `anyhow::Error`：使用 `core.base.result.Error`（也导出为 `core.base.Error` —— 携带 `message: Text` 的轻量级兜底错误），并在需要精细区分的场景搭配自定义类型化错误。
 
 **`throws(E)`**：用于声明函数可能抛出特定类型的错误 —— 类似 Swift 6。函数体内使用 `throw E`，向上传播使用 `?`。
@@ -334,7 +334,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

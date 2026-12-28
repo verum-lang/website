@@ -86,8 +86,9 @@ execution coverage must be assessed separately. See the
 the parser rejects 54 keyword tokens in variable-binding positions. See
 [Keywords reference](/docs/reference/keywords).
 
-§ The compiler lexes 71 tag spellings mapping to 48 target types, of
-which 16 currently have declarations in `core/`; see the warning under
+§ The live composite-literal table (`LiteralKind::Composite`) maps 70 tag
+spellings to 43 distinct target types, of which 16 currently have
+declarations in `core/`; see the warning under
 [Verum vs Rust](#verum-vs-rust).
 
 ---
@@ -152,21 +153,22 @@ are external macros and `proc-macro`-driven validation, per crate.
 
 :::warning{title="Most of them do not produce a usable value yet"}
 
-The compiler recognises 71 tag spellings mapping to
-48 distinct types, and **16 of those types exist in `core/` — 32 do
-not**. `d#"2026-04-17"` types as `DateTime`, which `core/time/` does not
-declare, so nothing can be called on it; `sql#"..."` types as
-`SqlQuery`, likewise absent. Even for the sixteen that do exist, the
-literal stores a plain string at run time, so a method call dispatches
-against a `Text` — with documented consequences on
-[cookbook/regex](/docs/cookbook/regex).
+On the live `LiteralKind::Composite` path, the compiler recognises 70
+tag spellings mapping to 43 distinct types, and **16 of those types exist
+in `core/` — 27 do not**. `d#"2026-04-17"` types as `DateTime` and
+`url#"..."` types as `Uri`, neither of which `core/` declares, so nothing
+can be called on them; `sql#"..."` types as `SqlQuery`, likewise absent.
+Among tags with backing types, `sh#"..."` (`sh`/`shell`/`bash`) lowers
+directly to `ShellCommand.new(...)` with argument escaping, while most
+other tags still store plain text at run time — with documented
+consequences on [cookbook/regex](/docs/cookbook/regex).
 
-Three of the five forms named in this paragraph are in that group.
-Check any one of them the same way — the answer is the whole test:
+Three of the five forms named in this paragraph are in that missing-type
+group. Check any one of them the same way — the answer is the whole test:
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 The first prints nothing and the second prints a declaration. The count

@@ -4,7 +4,7 @@ title: "Go'dan"
 description: "Go geliştiricileri için — deyimlerin Verum'daki karşılıkları."
 locale: "tr"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/tr/docs/migrating/from-go"
 ---
 
@@ -205,7 +205,7 @@ iş parçacığını engeller; bunun yerine yürütücüye denetim devreden biç
 `send_async(v).await` ve `recv_fut().await` metotlarıdır:
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

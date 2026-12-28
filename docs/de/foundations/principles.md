@@ -4,7 +4,7 @@ title: Konstruktionsprinzipien
 description: Die Konstruktionsprinzipien, die jede Entscheidung in Verum prägen — Pay-for-what-you-use, semantische Ehrlichkeit, dreiachsiger Abschluss, keine versteckte Laufzeit und die Prinzipien, mit denen eine einzige Quelle von Mikrocontroller-Firmware bis zu verifizierten Theoremkorpora reicht.
 locale: "de"
 canonicalId: "foundations/principles"
-canonicalSha256: "8c6ffb0b42eb41fc"
+canonicalSha256: "5224eada0cdd48b2"
 slug: "/de/docs/foundations/principles"
 ---
 
@@ -79,9 +79,11 @@ dieses Konstrukt, wenn ich es nicht benutze?* Verums Antwort lautet:
 
 Diese Disziplin ist **tragend für den Embedded-Einsatz**. Eine mit Verum
 gebaute Mikrocontroller-Binärdatei enthält keine Laufzeit, die die
-Entwicklung nicht selbst eingebunden hat. Das `no_std`-Profil (gewählt
-über Zielprofil-Konfiguration und `@cfg(no_std)`) entfernt sogar die
-Standardbibliothek; übrig bleibt nur, was ausdrücklich importiert wurde.
+Entwicklung nicht selbst eingebunden hat. Freestanding- / `no_std`-Builds
+(gewählt über Zielprofil-Konfiguration und `@cfg(feature = "no_std")`
+oder `@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` innerhalb von
+`core/`) entfernen die Host-Laufzeit; übrig bleibt nur, was ausdrücklich
+importiert wurde.
 Dieselbe Disziplin skaliert nach oben: Eine langlaufende Anwendung mit
 `@verify(formal)` erzeugt eine Binärdatei, die sich in Größe und Form
 nicht von derselben Anwendung unter `@verify(runtime)` unterscheidet —

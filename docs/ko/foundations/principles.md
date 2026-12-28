@@ -4,7 +4,7 @@ title: 엔지니어링 원칙
 description: "사용한 만큼만 비용 지불, 의미론적 정직성, 3축 폐쇄, 숨겨진 런타임 배제 등 마이크로컨트롤러 펌웨어부터 검증된 정리 코퍼스까지 단일 소스로 아우르게 하는 Verum의 모든 결정을 이끄는 엔지니어링 원칙을 설명합니다."
 locale: "ko"
 canonicalId: "foundations/principles"
-canonicalSha256: "8c6ffb0b42eb41fc"
+canonicalSha256: "5224eada0cdd48b2"
 slug: "/ko/docs/foundations/principles"
 ---
 
@@ -73,8 +73,9 @@ fn main() {
 
 이 규율은 **임베디드 활용의 핵심 기반**입니다. Verum으로 빌드한
 마이크로컨트롤러 바이너리에는 개발자가 직접 작성하지 않은 런타임이
-전혀 포함되지 않습니다. `no_std` 프로파일(타깃 프로파일 설정과
-`@cfg(no_std)`로 선택)은 표준 라이브러리마저 제거하므로, 남는 것은
+전혀 포함되지 않습니다. 프리스탠딩(freestanding) / `no_std` 빌드(타깃 프로파일 설정과
+`@cfg(feature = "no_std")`, 또는 `core/` 내부의 `@cfg(runtime = "embedded")` /
+`@cfg(runtime = "none")`로 선택)는 호스트 런타임을 제거하므로, 남는 것은
 오직 개발자가 임포트한 것뿐입니다. 동일한 규율은 위쪽으로도
 확장됩니다. `@verify(formal)`로 빌드한 장기 실행 애플리케이션은
 `@verify(runtime)`으로 빌드한 동일한 애플리케이션과 크기와 형태 면에서

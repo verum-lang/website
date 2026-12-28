@@ -4,7 +4,7 @@ title: Performances
 description: Mesurer, comprendre et améliorer les performances en Verum.
 locale: "fr"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/fr/docs/guides/performance"
 ---
 
@@ -97,7 +97,7 @@ dans le code en dehors de `verum bench`, `core.runtime.Bencher` fournit
 Ne micro-optimisez jamais avant d'avoir profilé. En particulier :
 
 - **Le surcoût CBGR est souvent nul** (promu en `&checked T`).
-- **LLVM met en ligne (inline) agressivement** à `[optimization] level = 3` (compilations release).
+- **LLVM met en ligne (inline) agressivement** à `[profile.release].opt_level = 3` (compilations release).
 - **`Iterator.fold` est généralement aussi rapide qu'une boucle écrite à la main.**
 
 ## Les 5 gains majeurs {#the-top-5-wins}
@@ -116,12 +116,9 @@ mesurez toujours sur des compilations release.
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # moins d'unités de traduction = meilleur inlining
 
-[lto]
-enabled = true
-mode = "thin"          # ou "full" pour un pourcent de plus à un coût de compilation bien supérieur
+[profile.release.linker]
+lto = "thin"           # ou "full" pour un pourcent de plus à un coût de compilation bien supérieur
 ```
 
 Le LTO `thin` offre l'essentiel du bénéfice pour un temps de compilation environ 2× supérieur à l'absence
@@ -180,7 +177,7 @@ Voir [`simd`](/fr/docs/stdlib/simd).
 ### Dispatch CPU à l'exécution avec `@multiversion` {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -213,15 +210,15 @@ aux cas où le profilage montre qu'ils comptent.
 ### Indications de déroulage de boucles et de vectorisation {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // compteur positionnel N, ou @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // attribut uniquement sur boucle : compteur positionnel N ou @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // ou positionnel @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // indication de vectorisation au niveau de la boucle : largeur positionnelle, force ou never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -352,17 +349,14 @@ Si `verum build` est lent sur les compilations complètes :
 
 ```toml
 [profile.dev]
-codegen_units = 256      # plus de parallélisme
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` indique où passe le temps. Points chauds typiques :

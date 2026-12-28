@@ -54,7 +54,7 @@ fn main() {
    typed inputs — refinement-driven generators are free coverage.
 2. One assertion per test path; let the harness's per-test reporting
    tell you which path failed.
-3. Pin slow tests with `@ignore(reason = "…")` rather than commenting
+3. Pin slow tests with `@ignore("…")` rather than commenting
    them out — `--include-ignored` keeps them runnable.
 4. Use `@test_case` for table-driven tests; resist a `for` loop
    inside one test — an `[N]` suffix gives precise failure addresses.
@@ -225,18 +225,16 @@ same minimal value, your property is well-formed.
 ### Picking `runs` and `seed`
 
 ```verum
-// Default. Fast feedback during dev.
+// Default — runs `[test].proptest_cases` (256 by default).
 @property fn fast(x: Int) { … }
-
-// Suspect rare edge case? Crank it up. Comes free in CI.
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// CI regression-lock — exact same input every time, tied to a known
-// historical bug. Often paired with a comment naming the bug.
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+Configure the case count and deterministic replay seed in `verum.toml`
+(`[test].proptest_cases` and `[test].property_seed = "0x..."`) or via
+CLI overrides (`-Z test.proptest_cases=10000`, `-Z test.property_seed=0xDEADBEEFCAFEBABE`).
+(Per-test named arguments such as `@property(runs = ...)` or
+`@property(seed = ...)` are not currently parsed by the attribute
+argument handler and are ignored at runtime.)
 
 ## `@test_case` — table-driven tests done right
 
@@ -287,7 +285,7 @@ independently and you see the full failure surface in one go.
 
 ```verum
 @test
-@ignore(reason = "requires external platform fixture")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -370,17 +368,22 @@ document why so concurrency can be ruled out immediately during triage.
 
 ### Async tests
 
-A regular `@test` on an `async fn` works — the runner awaits the
-returned future on the test thread:
+Note that `verum test`'s generated harness wrapper invokes each `@test`
+function synchronously (`public fn {runner}() -> Int { {name}(); 0 }`),
+so drive async logic explicitly via a synchronous test wrapper or local
+runtime executor rather than expecting `@test` to poll a bare `async fn`
+automatically, and assert `Result` values explicitly (a `()`-returning
+`@test` cannot propagate errors with `?`):
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -513,13 +516,10 @@ testing](/docs/tooling/property-testing#gotchas)**.
 # Commit a baseline that everyone can diff against
 verum bench --aot --save-baseline main
 
-# After your change, compare
-verum bench --aot --baseline main
-
-# CI: fail if any bench regressed by more than 5 %
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# After your change, compare against the saved baseline (human-readable diff;
+# note that `--format json` suppresses baseline comparison output and `BenchResult`
+# does not include a `regressed` field)
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 Significance test: a regression is flagged only when (a) the median
@@ -548,17 +548,31 @@ fake implementation of a context and bind it for the duration of a test
 with `provide`:
 
 ```verum
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
 // production
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -615,7 +629,7 @@ state.
 
 ### Disabling a flaky test by deletion
 
-The test is the canary. Don't kill it. `@ignore(reason = "requires external
+The test is the canary. Don't kill it. `@ignore("requires external
 platform fixture")` keeps the failure visible in `--list` and in
 `--include-ignored` runs without breaking CI. Then *fix the bug.*
 
@@ -644,9 +658,9 @@ above test the helper, not your system.
 - **Group related tests** so the file has a small number of imports.
   20 tests sharing one mounted module compile faster than 20 files
   each mounting their own copy.
-- **`@property(runs = …)` per-test, not project-wide.** Crank up only
-  the ones that benefit; the default of 256 cases (`[test].proptest_cases`)
-  is fast and sufficient for most properties.
+- **Right-size `[test].proptest_cases`.** The default of 256 cases is
+  fast for dev loops; crank it up for nightly CI via
+  `-Z test.proptest_cases=10000`.
 
 ## See also
 

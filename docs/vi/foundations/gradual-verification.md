@@ -4,7 +4,7 @@ title: Kiểm chứng tiệm tiến
 description: Thang mười ba chiến lược từ khẳng định lúc chạy đến chứng chỉ chứng minh được kiểm chứng chéo và kiểm tra tính nhất quán.
 locale: "vi"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/vi/docs/foundations/gradual-verification"
 ---
 
@@ -293,7 +293,7 @@ bên cạnh nó.
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // thân hàm được trình biên dịch tổng hợp
 }

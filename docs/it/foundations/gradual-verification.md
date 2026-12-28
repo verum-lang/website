@@ -4,7 +4,7 @@ title: Verifica graduale
 description: "La scala a tredici strategie dalle asserzioni a runtime fino ai certificati di prova convalidati in modo incrociato e ai controlli di coerenza."
 locale: "it"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/it/docs/foundations/gradual-verification"
 ---
 
@@ -306,7 +306,7 @@ dalla specifica».
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // corpo sintetizzato dal compilatore
 }

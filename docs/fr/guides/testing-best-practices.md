@@ -4,7 +4,7 @@ title: Bonnes pratiques de test
 description: "Documentation Verum : Bonnes pratiques de test."
 locale: "fr"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0f7b1e0d195cf6d9"
+canonicalSha256: "adf314482f8984ee"
 slug: "/fr/docs/guides/testing-best-practices"
 ---
 
@@ -59,7 +59,7 @@ fn main() {
    entrées typées — les générateurs pilotés par raffinement offrent une couverture gratuite.
 2. Une assertion par chemin de test ; laissez le rapport par test du harnais
    vous indiquer quel chemin a échoué.
-3. Marquez les tests lents avec `@ignore(reason = "…")` plutôt que de les
+3. Marquez les tests lents avec `@ignore("…")` plutôt que de les
    commenter — `--include-ignored` permet de continuer à les exécuter.
 4. Utilisez `@test_case` pour les tests pilotés par table ; résistez à une boucle `for`
    à l'intérieur d'un seul test — un suffixe `[N]` donne des adresses d'échec précises.
@@ -230,18 +230,16 @@ même valeur minimale, votre propriété est bien formée.
 ### Choisir `runs` et `seed` {#picking-runs-and-seed}
 
 ```verum
-// Par défaut. Retour rapide en développement.
+// Par défaut — exécute `[test].proptest_cases` (256 par défaut).
 @property fn fast(x: Int) { … }
-
-// Vous suspectez un cas limite rare ? Augmentez le nombre d'exécutions. Gratuit en CI.
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// Verrou de régression en CI — exactement la même entrée à chaque fois, lié à un
-// bogue historique connu. Souvent associé à un commentaire nommant le bogue.
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+Configurez le nombre de cas et la graine de rejeu déterministe dans `verum.toml`
+(`[test].proptest_cases` et `[test].property_seed = "0x..."`) ou via
+des surcharges CLI (`-Z test.proptest_cases=10000`, `-Z test.property_seed=0xDEADBEEFCAFEBABE`).
+(Les arguments nommés par test tels que `@property(runs = ...)` ou
+`@property(seed = ...)` ne sont actuellement pas analysés par le gestionnaire
+d'arguments d'attributs et sont ignorés à l'exécution.)
 
 ## `@test_case` — tests pilotés par table dans les règles {#testcase-table-driven-tests-done-right}
 
@@ -292,7 +290,7 @@ indépendamment et vous voyez toute la surface d'échec en une seule passe.
 
 ```verum
 @test
-@ignore(reason = "requires external platform fixture")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -376,17 +374,22 @@ concurrence lors du tri des échecs.
 
 ### Tests asynchrones {#async-tests}
 
-Un `@test` classique sur une `async fn` fonctionne — le lanceur attend la
-future retournée sur le thread de test :
+Notez que l'enveloppe de harnais générée par `verum test` appelle chaque fonction
+`@test` de façon synchrone (`public fn {runner}() -> Int { {name}(); 0 }`) :
+pilotez donc la logique asynchrone explicitement via une enveloppe de test synchrone
+ou un exécuteur d'exécution local plutôt que d'attendre que `@test` scrute
+automatiquement une `async fn` nue, et vérifiez explicitement les valeurs
+`Result` (un `@test` retournant `()` ne peut pas propager d'erreurs avec `?`) :
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -521,13 +524,10 @@ propriétés](/fr/docs/tooling/property-testing#gotchas)**.
 # Versionner une référence de base que chacun peut comparer
 verum bench --aot --save-baseline main
 
-# Après votre modification, comparer
-verum bench --aot --baseline main
-
-# CI : échouer si un benchmark a régressé de plus de 5 %
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# Après votre modification, comparer à la référence enregistrée (diff lisible par
+# l'humain ; notez que `--format json` supprime la sortie de comparaison avec la
+# référence et que `BenchResult` n'inclut pas de champ `regressed`)
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 Test de significativité : une régression n'est signalée que lorsque (a) la médiane
@@ -556,17 +556,31 @@ Définissez une implémentation factice d'un contexte et liez-la pour la durée 
 test avec `provide` :
 
 ```verum
-// production
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
+// production
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -623,7 +637,7 @@ l'état.
 
 ### Désactiver un test instable en le supprimant {#disabling-a-flaky-test-by-deletion}
 
-Le test est la sentinelle. Ne le tuez pas. `@ignore(reason = "requires external
+Le test est la sentinelle. Ne le tuez pas. `@ignore("requires external
 platform fixture")` garde l'échec visible dans `--list` et dans les exécutions
 `--include-ignored` sans casser la CI. Ensuite, *corrigez le bogue.*
 
@@ -652,9 +666,9 @@ ci-dessus testent l'utilitaire, pas votre système.
 - **Regroupez les tests liés** afin que le fichier ait peu d'importations.
   20 tests partageant un même module importé compilent plus vite que 20 fichiers
   montant chacun leur propre copie.
-- **`@property(runs = …)` par test, pas à l'échelle du projet.** N'augmentez que
-  ceux qui en tirent parti ; la valeur par défaut de 256 cas
-  (`[test].proptest_cases`) est rapide et suffisante pour la plupart des propriétés.
+- **Ajustez `[test].proptest_cases` à la bonne taille.** La valeur par défaut de
+  256 cas est rapide pour les boucles de développement ; augmentez-la pour la CI
+  nocturne via `-Z test.proptest_cases=10000`.
 
 ## Voir aussi {#see-also}
 

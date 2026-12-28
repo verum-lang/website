@@ -4,7 +4,7 @@ title: Satu layanan, setiap fitur
 description: "Registri paket yang dibangun dengan fitur-fitur yang dimiliki Verum dan tidak dimiliki sebagian besar bahasa — masing-masing mendapatkan tempatnya berdasarkan aturan nyata."
 locale: "id"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/id/docs/guides/one-service-every-feature"
 ---
 
@@ -183,7 +183,7 @@ berukuran 8 byte, dan mencampurnya adalah kelas kutu yang berakhir dengan dua
 paket berbagi satu alamat yang sama.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

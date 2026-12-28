@@ -4,7 +4,7 @@ title: 性能指南
 description: 测量、理解并优化 Verum 程序的性能。
 locale: "zh"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/zh/docs/guides/performance"
 ---
 
@@ -83,7 +83,7 @@ fn bench_sort_10k() {
 切勿在性能剖析之前进行微优化。具体而言：
 
 - **CBGR 开销通常为零**（已被提升为 `&checked T`）。
-- **LLVM 会在 `[optimization] level = 3`（发布构建）时积极内联**。
+- **LLVM 会在 `[profile.release].opt_level = 3`（发布构建）时积极内联**。
 - **`Iterator.fold` 通常与手写循环一样快。**
 
 ## 五大立竿见影的优化 {#the-top-5-wins}
@@ -101,12 +101,9 @@ verum build --release
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # 更少的翻译单元 = 更好的内联效果
 
-[lto]
-enabled = true
-mode = "thin"          # 或设为 "full"，以高得多的编译代价换取额外约 1% 的提升
+[profile.release.linker]
+lto = "thin"           # 或设为 "full"，以高得多的编译代价换取额外约 1% 的提升
 ```
 
 `thin` LTO 以大约无 LTO 时 2× 的编译时间换取了绝大部分收益。`full` LTO 能再多挤出几个百分点，但编译时间会增加 5–10×。
@@ -149,7 +146,7 @@ target_cpu = "x86_64-v3"
 ### 使用 `@multiversion` 进行运行时 CPU 分发 {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -177,15 +174,15 @@ fn handle_unlikely_error(e: Error) { ... }
 ### 循环展开与向量化提示 {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // 位置计数 N，或 @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // 仅限循环的属性：位置计数 N 或 @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // 或位置写法 @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // 循环级向量化提示：位置宽度、force 或 never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -298,17 +295,14 @@ verum smt-stats
 
 ```toml
 [profile.dev]
-codegen_units = 256      # 更高的并行度
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` 可展示时间消耗分布。常见热点包括：

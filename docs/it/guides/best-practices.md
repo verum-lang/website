@@ -4,7 +4,7 @@ title: "Buone pratiche"
 description: "Pattern su cui convergono la stdlib e il codice Verum in produzione."
 locale: "it"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/it/docs/guides/best-practices"
 ---
 
@@ -102,10 +102,13 @@ velocizza il risolutore.
 
 ## Inizia con `@verify(static)`, passa a livelli superiori dove conviene {#start-with-verify-static-upgrade-where-it-pays}
 
-Ogni funzione ottiene gratuitamente la verifica statica. Passa a
-`@verify(formal)` sulle funzioni in cui i contratti ragionano effettivamente
-sui valori. Usa `@verify(thorough)` per il codice critico per la sicurezza:
-crittografia, invarianti di protocollo, kernel.
+I profili `application` e `systems` usano `@verify(runtime)` come valore
+predefinito (e `[verify].default_strategy` usa `"formal"` come predefinito
+quando invochi `verum verify`), quindi attiva `@verify(static)` dove
+desideri controlli rapidi di flusso dati/CBGR in fase di compilazione senza
+SMT. Passa a `@verify(formal)` sulle funzioni in cui i contratti ragionano
+effettivamente sui valori e usa `@verify(thorough)` per il codice critico
+per la sicurezza: crittografia, invarianti di protocollo e kernel.
 
 ## Preferisci la concorrenza strutturata {#prefer-structured-concurrency}
 

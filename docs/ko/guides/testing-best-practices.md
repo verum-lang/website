@@ -4,7 +4,7 @@ title: 테스트 모범 사례
 description: "Verum 문서: 테스트 모범 사례."
 locale: "ko"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0f7b1e0d195cf6d9"
+canonicalSha256: "adf314482f8984ee"
 slug: "/ko/docs/guides/testing-best-practices"
 ---
 
@@ -47,7 +47,7 @@ fn main() {
 
 1. 함수가 타입이 지정된 입력을 받는다면 기본적으로 `@test` 대신 `@property`를 사용하십시오. 정제 타입 기반 생성기를 통해 추가 비용 없이 테스트 커버리지를 확보할 수 있습니다.
 2. 테스트 경로당 하나의 단언만 두어, 테스트 하네스의 테스트별 보고가 어느 경로에서 실패했는지 명확히 알려 주도록 하십시오.
-3. 느린 테스트는 주석 처리하지 말고 `@ignore(reason = "…")`로 표시해 두십시오. `--include-ignored`를 통해 언제든 실행 가능한 상태로 유지할 수 있습니다.
+3. 느린 테스트는 주석 처리하지 말고 `@ignore("…")`로 표시해 두십시오. `--include-ignored`를 통해 언제든 실행 가능한 상태로 유지할 수 있습니다.
 4. 테이블 주도 테스트에는 `@test_case`를 사용하고, 하나의 테스트 안에 `for` 루프를 넣는 방식은 지양하십시오. `[N]` 접미사가 정확한 실패 위치를 알려 줍니다.
 5. 부동 소수점 비교에는 항상 `assert_approx_eq`를 사용하십시오. 예외는 없습니다.
 6. `target/test/pbt-regressions.json`을 커밋하십시오. 일시적인 실패(flake)를 영구 회귀 케이스로 고정하여 CI가 같은 버그를 다시 막아 줍니다.
@@ -202,18 +202,11 @@ fn cache_grows_with_writes() {
 ### `runs`와 `seed` 선택하기 {#picking-runs-and-seed}
 
 ```verum
-// 기본값. 개발 중 빠른 피드백을 제공합니다.
+// 기본값 — `[test].proptest_cases`(기본값 256)를 실행합니다.
 @property fn fast(x: Int) { … }
-
-// 드문 경계 사례가 의심된다면 횟수를 높이십시오. CI에서는 추가 부담 없이 실행됩니다.
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// CI 회귀 고정 — 매번 정확히 동일한 입력을 사용하며 알려진 과거 버그에 연결됩니다.
-// 주로 버그 번호를 적은 주석과 함께 사용합니다.
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+케이스 수와 결정론적 재현 시드는 `verum.toml`(`[test].proptest_cases` 및 `[test].property_seed = "0x..."`)에서 설정하거나 CLI 재정의 옵션(`-Z test.proptest_cases=10000`, `-Z test.property_seed=0xDEADBEEFCAFEBABE`)으로 지정하십시오. (참고로 `@property(runs = ...)`나 `@property(seed = ...)` 같은 테스트별 이름 지정 인수는 현재 속성 인수 핸들러에서 파싱되지 않으며 런타임에 무시됩니다.)
 
 ## `@test_case` — 올바른 테이블 주도 테스트 {#testcase-table-driven-tests-done-right}
 
@@ -261,7 +254,7 @@ fn char_counts() {
 
 ```verum
 @test
-@ignore(reason = "requires external platform fixture")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -337,16 +330,17 @@ verum test --test-threads 1    # [test].parallel 설정과 무관하게 직렬 �
 
 ### 비동기 테스트 {#async-tests}
 
-`async fn`에 일반 `@test`를 붙이면 그대로 동작합니다. 테스트 러너가 테스트 스레드에서 반환된 future를 await합니다:
+`verum test`가 생성하는 하네스 래퍼는 각 `@test` 함수를 동기적으로 호출하므로(`public fn {runner}() -> Int { {name}(); 0 }`), `@test`가 단독 `async fn`을 자동으로 폴링할 것으로 기대하지 말고 동기 테스트 래퍼나 로컬 런타임 실행기를 통해 비동기 로직을 명시적으로 구동하십시오. 또한 `Result` 값도 명시적으로 단언해야 합니다(`()`를 반환하는 `@test`는 `?`로 오류를 전파할 수 없습니다).
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -460,13 +454,10 @@ fn parse_tiny_json() {
 # 모두가 비교 기준으로 삼을 수 있도록 베이스라인을 커밋합니다
 verum bench --aot --save-baseline main
 
-# 변경 후 비교합니다
-verum bench --aot --baseline main
-
-# CI: 어떤 벤치마크라도 5% 초과 회귀 시 실패 처리
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# 변경 후 저장된 베이스라인과 비교합니다(사람이 읽기 좋은 diff 출력;
+# `--format json`은 베이스라인 비교 출력을 생략하며 `BenchResult`에는
+# `regressed` 필드가 포함되지 않는다는 점에 유의하십시오)
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 유의성 검정: 회귀는 (a) 중앙값(median)이 노이즈 임계값을 초과해 이동했고, (b) 현재 결과와 베이스라인의 95% 신뢰 구간(CI)이 겹치지 않을 때만 보고됩니다. 두 조건이 모두 충족되어야 합니다.
@@ -487,17 +478,31 @@ rm target/test/pbt-regressions.json   # 삭제 후 다음 실패부터 새로 �
 Verum의 컨텍스트 시스템은 의존성 주입을 직접 처리합니다. 컨텍스트의 페이크 구현을 정의하고 테스트 동안 `provide`로 바인딩하십시오:
 
 ```verum
-// 프로덕션 코드
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
+// 프로덕션 코드
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -545,7 +550,7 @@ fn bigsum() {
 
 ### 불안정한 테스트를 삭제로 비활성화하기 {#disabling-a-flaky-test-by-deletion}
 
-테스트는 위험을 알리는 탄광의 카나리아입니다. 없애지 마십시오. `@ignore(reason = "requires external platform fixture")`를 사용하면 CI를 깨뜨리지 않으면서도 `--list` 및 `--include-ignored` 실행에서 실패를 계속 드러낼 수 있습니다. 그런 다음 *버그를 수정하십시오.*
+테스트는 위험을 알리는 탄광의 카나리아입니다. 없애지 마십시오. `@ignore("requires external platform fixture")`를 사용하면 CI를 깨뜨리지 않으면서도 `--list` 및 `--include-ignored` 실행에서 실패를 계속 드러낼 수 있습니다. 그런 다음 *버그를 수정하십시오.*
 
 ### 테스트 헬퍼에 로직 숨기기 {#hiding-logic-in-a-test-helper}
 
@@ -564,7 +569,7 @@ fn make_request(...) { /* 60줄의 설정 코드 */ }
 - **`--release` 전용 단언은** 테스트가 아니라 `@cfg(debug_assertions)`에 두십시오. 개발 중에는 테스트를 빠르게 유지하십시오.
 - **대용량 픽스처 데이터**는 `tests/fixtures/`에 두고 `fs.read_to_string`으로 불러오십시오. 테스트 파일에 10,000줄짜리 JSON 리터럴을 붙여 넣으면 재컴파일할 때마다 파서가 그 비용을 치릅니다.
 - **관련 테스트들을 한 파일에 모아** 임포트 수를 줄이십시오. 하나의 마운트된 모듈을 공유하는 20개의 테스트가 각자 복사본을 마운트하는 20개 파일보다 훨씬 빠르게 컴파일됩니다.
-- **`@property(runs = …)`는 프로젝트 전체가 아니라 테스트별로 지정하십시오.** 효과가 있는 테스트에만 실행 횟수를 높이십시오. 기본값인 256개 케이스(`[test].proptest_cases`)는 빠르며 대부분의 속성에 충분합니다.
+- **`[test].proptest_cases`를 적정 크기로 설정하십시오.** 기본값인 256개 케이스는 개발 루프에서 빠르게 동작하며, 야간 CI에서는 `-Z test.proptest_cases=10000`으로 횟수를 높일 수 있습니다.
 
 ## 참고 항목 {#see-also}
 

@@ -4,7 +4,7 @@ title: Dari TypeScript
 description: "Untuk pengembang web — pemetaan tingkat tinggi konsep TS ke Verum."
 locale: "id"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/id/docs/migrating/from-typescript"
 ---
 
@@ -356,7 +356,7 @@ Pemetaan penting:
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` dan pastikan `Result`-nya adalah `Result.Err`. (`assert_panics` terbaca sebagai padanan yang lebih dekat tetapi saat ini tidak berfungsi — lihat panduan pengujian.)
 - **`test.each(...)`** → `@test_case(...)` (satu atribut per baris).
 - **`fc.assert(fc.property(...))`** → `@property` pada `fn` bertipe.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 Keluaran CI: `verum test --format junit > results.xml` merupakan pengganti langsung

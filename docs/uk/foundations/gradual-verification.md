@@ -4,7 +4,7 @@ title: "Поступова верифікація"
 description: "Драбина з тринадцяти стратегій — від перевірок під час виконання до перехресно валідованих сертифікатів доведення та перевірок когерентності."
 locale: "uk"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/uk/docs/foundations/gradual-verification"
 ---
 
@@ -299,7 +299,7 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // тіло синтезується компілятором
 }

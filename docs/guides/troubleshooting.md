@@ -232,17 +232,12 @@ Tune release optimization and LTO in `verum.toml`:
 ```toml
 [profile.release]
 opt_level = 3
-lto       = true
 
-[optimization]
-level    = 3
-size_opt = true
+[profile.release.linker]
+lto   = "full"
+strip = true
 
-[lto]
-enabled = true
-mode    = "full"
-
-[build]
+[runtime]
 panic = "abort"
 ```
 

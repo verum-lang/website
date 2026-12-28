@@ -4,7 +4,7 @@ title: 渐进式验证
 description: "从运行时断言到交叉验证的证明证书与一致性检查，构成十三级验证策略阶梯。"
 locale: "zh"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/zh/docs/foundations/gradual-verification"
 ---
 
@@ -221,7 +221,7 @@ fn balance_after_debit(balance: Money, debit: Money) -> Money
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // 函数体由编译器综合生成
 }

@@ -4,7 +4,7 @@ title: "Часті запитання (FAQ)"
 description: "Відповіді на запитання, які виникають ще до встановлення."
 locale: "uk"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/uk/docs/guides/faq"
 ---
 
@@ -108,9 +108,11 @@ Android поки не підтримуються.
 ### Чи потрібно доводити все? {#do-i-have-to-prove-everything}
 
 Ні. Верифікація — це [спектр](/uk/docs/foundations/gradual-verification).
-Рівень за замовчуванням — `@verify(static)`: аналіз потоку даних, CBGR та перевірка
-уточнень без SMT. Ви вмикаєте `@verify(formal)` чи суворіший рівень лише
-там, де це має значення.
+Профілі `application` та `systems` за замовчуванням використовують `runtime`
+(тоді як профіль `research` за замовчуванням використовує `formal` у `dev`/`test`
+і `certified` у `release`, а `[verify].default_strategy` за замовчуванням має
+значення `"formal"`). Ви вмикаєте `@verify(static)`, `@verify(formal)` чи
+суворіший рівень лише там, де це має значення.
 
 ### Який SMT-солвер використовується? {#which-smt-solver-does-it-use}
 
@@ -125,7 +127,9 @@ Android поки не підтримуються.
 
 За замовчуванням 10 с на одне зобов’язання (`solver_timeout_ms = 10000`). У разі тайм-ауту резервний механізм
 повторює спробу з іншим солвером. Це налаштовується у `verum.toml [verify]` через
-`solver_timeout_ms` та по-модульні перевизначення `[verify.modules."my.module"]`.
+`solver_timeout_ms` та іменовані профілі `[verify.profiles.<name>]`
+(обираються через `--verify-profile <name>`; зауважте, що `[verify.modules.*]`
+розбирається як перспективний синтаксис і ще не підключений до диспетчеризації).
 
 ### Чи можна перевіряти доведення зовнішньої бібліотеки без повторної верифікації? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

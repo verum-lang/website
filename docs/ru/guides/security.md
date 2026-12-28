@@ -4,7 +4,7 @@ title: Безопасность
 description: Создание защищённых программ на Verum — и на что обращать внимание.
 locale: "ru"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/ru/docs/guides/security"
 ---
 
@@ -167,10 +167,13 @@ fn main() {
   `TrustStore.system()` с детерминированным откатом к пустому хранилищу, если
   бэкенды macOS / Windows завершаются с ошибкой.
 - Закрепление сертификатов (pinning): создайте `TrustStore` из закреплённых
-  цепочек DER через `TrustStore.from_der(&[...])` и передайте его как `opts.trust`.
-- Проверка имени хоста включена по умолчанию
-  (`opts.verify_hostname = true`) через сопоставление SAN по RFC 6125 §6.4.
-  Откат к CN **не поддерживается** (устарел).
+  цепочек DER через `TrustStore.from_der(&[...])` и настройте его в `ClientConfig`
+  вашего рукопожатия TLS 1.3 (учтите, что в `ClientOptions` и `QuicClientOptions`
+  поля `trust` и `verify_hostname` сейчас приватны, а в качестве публичного
+  конструктора доверия предоставляется `with_system_trust()`).
+- Проверка имени хоста — включена по умолчанию внутри `ClientOptions` /
+  `QuicClientOptions` (`verify_hostname: true`) через сопоставление SAN по
+  RFC 6125 §6.4. Откат к CN **не поддерживается** (устарел).
 - [QUIC](/ru/docs/stdlib/net/quic/) ограничен защитой от усиления не более
   3× от полученных байтов (§21.1) до завершения валидации пути; настройка не
   требуется — ограничение принудительно соблюдается непосредственно в `path.vr`.

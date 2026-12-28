@@ -4,7 +4,7 @@ title: "Найкращі практики"
 description: "Патерни, до яких сходяться стандартна бібліотека та промисловий код на Verum."
 locale: "uk"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/uk/docs/guides/best-practices"
 ---
 
@@ -101,10 +101,13 @@ fn process(user: AuthenticatedUser) { ... }
 
 ## Починайте з `@verify(static)`, підвищуйте там, де це окупається {#start-with-verify-static-upgrade-where-it-pays}
 
-Кожна функція отримує статичну верифікацію безплатно. Застосовуйте
+Профілі `application` та `systems` за замовчуванням використовують `@verify(runtime)`
+(а `[verify].default_strategy` за замовчуванням має значення `"formal"` під час виклику
+`verum verify`), тож явно вмикайте `@verify(static)` там, де потрібні швидкі
+перевірки потоку даних / CBGR під час компіляції без SMT. Застосовуйте
 `@verify(formal)` до функцій, де контракти справді оперують
-значеннями. Використовуйте `@verify(thorough)` для критично важливих ділянок:
-криптографії, інваріантів протоколів, ядер.
+значеннями, і використовуйте `@verify(thorough)` для критично важливого коду:
+криптографії, інваріантів протоколів і ядер.
 
 ## Віддавайте перевагу структурованій конкурентності {#prefer-structured-concurrency}
 

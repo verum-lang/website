@@ -4,7 +4,7 @@ title: Depuis TypeScript
 description: Pour les développeurs web — vue d'ensemble de la correspondance des concepts TS vers Verum.
 locale: "fr"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/fr/docs/migrating/from-typescript"
 ---
 
@@ -356,7 +356,7 @@ Correspondances notables :
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` et vérifiez que le `Result` vaut `Result.Err`. (`assert_panics` semble plus proche mais ne fonctionne pas actuellement — consultez le guide des tests.)
 - **`test.each(...)`** → `@test_case(...)` (un attribut par ligne).
 - **`fc.assert(fc.property(...))`** → `@property` sur une fn typée.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 Sortie CI : `verum test --format junit > results.xml` remplace directement

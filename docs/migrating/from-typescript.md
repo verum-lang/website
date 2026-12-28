@@ -352,7 +352,7 @@ Notable mappings:
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` and assert the `Result` is `Result.Err`. (`assert_panics` reads as the closer match and does not currently work — see the testing guide.)
 - **`test.each(...)`** → `@test_case(...)` (one attribute per row).
 - **`fc.assert(fc.property(...))`** → `@property` on a typed fn.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 CI output: `verum test --format junit > results.xml` is the drop-in

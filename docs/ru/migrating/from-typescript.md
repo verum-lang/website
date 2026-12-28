@@ -4,7 +4,7 @@ title: Переход с TypeScript
 description: Для веб-разработчиков — обзорное сопоставление концепций TypeScript с Verum.
 locale: "ru"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/ru/docs/migrating/from-typescript"
 ---
 
@@ -352,7 +352,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` и проверка, что `Result` равен `Result.Err`. (`assert_panics` выглядит более близким соответствием, но сейчас не работает — см. руководство по тестированию.)
 - **`test.each(...)`** → `@test_case(...)` (по одному атрибуту на строку).
 - **`fc.assert(fc.property(...))`** → `@property` на типизированной функции `fn`.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 Вывод для CI: `verum test --format junit > results.xml` — прямая замена

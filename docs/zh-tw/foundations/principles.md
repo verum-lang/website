@@ -4,7 +4,7 @@ title: 工程原則
 description: "塑造 Verum 每項決策的工程原則——按使用量付費、語意誠實、三軸閉合、無隱藏執行期機制，以及讓單一原始碼能橫跨微控制器韌體至已驗證定理語料庫的核心原則。"
 locale: "zh-tw"
 canonicalId: "foundations/principles"
-canonicalSha256: "8c6ffb0b42eb41fc"
+canonicalSha256: "5224eada0cdd48b2"
 slug: "/zh-tw/docs/foundations/principles"
 ---
 
@@ -68,7 +68,7 @@ Verum 的答案是：**在每一層都由構造保證為零**。
 
 這項紀律是**嵌入式應用的關鍵支柱**。
 以 Verum 建置的微控制器二進位檔不會包含任何非開發者所撰寫的執行期程式碼。
-`no_std` 設定檔（透過目標設定檔組態與 `@cfg(no_std)` 選取）甚至會剝離標準程式庫；
+獨立（freestanding）／`no_std` 建置（透過目標設定檔組態與 `@cfg(feature = "no_std")`，或在 `core/` 內部使用 `@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` 選取）會剝離主機執行期；
 留下來的只有開發者自行匯入的內容。
 相同的紀律也能向上擴展：以 `@verify(formal)` 建置的長期運行應用程式，產生的二進位檔在大小與形狀上與以 `@verify(runtime)` 建置的完全無異——驗證工作已在建置期完成並被消除。
 

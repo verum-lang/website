@@ -4,7 +4,7 @@ title: "Güvenlik"
 description: "Güvenli Verum programları oluşturma — ve dikkat edilmesi gerekenler."
 locale: "tr"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/tr/docs/guides/security"
 ---
 
@@ -179,10 +179,14 @@ fn main() {
   uçlarında belirlenimci olarak boş bir depoya geri döner.
 - Sertifika sabitleme: sabitlenmiş DER zincirlerinizden
   `TrustStore.from_der(&[...])` üzerinden bir `TrustStore` oluşturun ve
-  `opts.trust` olarak geçirin.
+  bunu TLS 1.3 el sıkışma `ClientConfig` yapılandırmanızda ayarlayın
+  (`ClientOptions` ve `QuicClientOptions` türlerinin bugün `trust` ve
+  `verify_hostname` alanlarını özel tuttuğunu ve genel güven oluşturucusu
+  olarak `with_system_trust()` yöntemini sunduğunu unutmayın).
 - Ana bilgisayar adı doğrulaması — RFC 6125 §6.4 SAN eşleştirmesi
-  üzerinden varsayılan olarak açıktır (`opts.verify_hostname = true`).
-  CN geri dönüşü **desteklenmez** (kullanımdan kaldırılmıştır).
+  üzerinden `ClientOptions` / `QuicClientOptions` içinde varsayılan
+  olarak etkindir (`verify_hostname: true`). CN geri dönüşü
+  **desteklenmez** (kullanımdan kaldırılmıştır).
 - [QUIC](/tr/docs/stdlib/net/quic/), yol doğrulaması tamamlanmadan önce
   alınan baytların 3×’i ile anti-amplifikasyon sınırlandırılmıştır (§21.1);
   yapılandırma gerekmez — sınır doğrudan `path.vr` içinde uygulanır.

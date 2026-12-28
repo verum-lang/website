@@ -4,7 +4,7 @@ title: Solução de problemas
 description: Erros comuns e como resolvê-los.
 locale: "pt-br"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "3ae344cde9971f0e"
+canonicalSha256: "7e73af98848b374d"
 slug: "/pt-br/docs/guides/troubleshooting"
 ---
 
@@ -238,17 +238,12 @@ Ajuste a otimização de release e LTO em `verum.toml`:
 ```toml
 [profile.release]
 opt_level = 3
-lto       = true
 
-[optimization]
-level    = 3
-size_opt = true
+[profile.release.linker]
+lto   = "full"
+strip = true
 
-[lto]
-enabled = true
-mode    = "full"
-
-[build]
+[runtime]
 panic = "abort"
 ```
 

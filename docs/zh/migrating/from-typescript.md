@@ -4,7 +4,7 @@ title: 从 TypeScript 迁移
 description: 面向 Web 开发者 —— TS 概念到 Verum 的高层映射指南。
 locale: "zh"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/zh/docs/migrating/from-typescript"
 ---
 
@@ -337,7 +337,7 @@ fn add_table(a: Int, b: Int, expected: Int) {
 - **`expect(fn).toThrow()`** → 使用 `catch_unwind(|| f())` 并断言返回的 `Result` 为 `Result.Err`。（`assert_panics` 看上去更像直接对应，但目前尚未生效 —— 请参阅测试指南。）
 - **`test.each(...)`** → `@test_case(...)`（每行一个属性）。
 - **`fc.assert(fc.property(...))`** → 在带类型的函数上使用 `@property`。
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`。
+- **`it.skip` / `xit`** → `@ignore("…")`。
 - **`it.only`** → `verum test --filter <name> --exact`。
 
 CI 输出：`verum test --format junit > results.xml` 可直接替代 `jest-junit`。此外还内置了对 GitHub Code Scanning 的 SARIF 输出支持。

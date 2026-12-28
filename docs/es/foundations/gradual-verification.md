@@ -4,7 +4,7 @@ title: Verificación gradual
 description: La escalera de trece estrategias desde aserciones en tiempo de ejecución hasta certificados de prueba con validación cruzada y comprobaciones de coherencia.
 locale: "es"
 canonicalId: "foundations/gradual-verification"
-canonicalSha256: "7693f9452c43b29f"
+canonicalSha256: "71d51791d7047b02"
 slug: "/es/docs/foundations/gradual-verification"
 ---
 
@@ -299,7 +299,7 @@ especificación».
 fn maximum(xs: &List<Int>) -> Int
     requires xs.len() > 0
     where ensures  result == max_of(xs)
-    where ensures  xs.contains(result)
+    where ensures  xs.contains(&result)
 {
     // cuerpo sintetizado por el compilador
 }

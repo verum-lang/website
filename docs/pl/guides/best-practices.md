@@ -4,7 +4,7 @@ title: Dobre praktyki
 description: Wzorce, do których zmierzają biblioteka standardowa oraz produkcyjny kod w języku Verum.
 locale: "pl"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/pl/docs/guides/best-practices"
 ---
 
@@ -102,10 +102,14 @@ fragmentów dowodu i przyspiesza pracę solvera.
 
 ## Zacznij od `@verify(static)`, podnoś poziom tam, gdzie to się opłaca {#start-with-verify-static-upgrade-where-it-pays}
 
-Każda funkcja otrzymuje weryfikację statyczną automatycznie. Po `@verify(formal)`
-sięgaj w funkcjach, których kontrakty faktycznie rozumują o wartościach.
-Poziom `@verify(thorough)` stosuj w kodzie krytycznym dla bezpieczeństwa:
-kryptografii, niezmiennikach protokołów i jądrach systemowych.
+Profile `application` oraz `systems` przyjmują domyślnie `@verify(runtime)`
+(a `[verify].default_strategy` ma domyślnie wartość `"formal"` po wywołaniu
+`verum verify`), więc wybieraj jawnie `@verify(static)` tam, gdzie chcesz
+szybkich sprawdzeń przepływu danych / CBGR w czasie kompilacji bez SMT.
+Po `@verify(formal)` sięgaj w funkcjach, których kontrakty faktycznie
+rozumują o wartościach, a poziom `@verify(thorough)` stosuj w kodzie
+krytycznym dla bezpieczeństwa: kryptografii, niezmiennikach protokołów
+i jądrach systemowych.
 
 ## Preferuj współbieżność strukturalną {#prefer-structured-concurrency}
 

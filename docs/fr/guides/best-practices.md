@@ -4,7 +4,7 @@ title: Bonnes pratiques
 description: Les schémas de conception vers lesquels convergent la bibliothèque standard et le code Verum en production.
 locale: "fr"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/fr/docs/guides/best-practices"
 ---
 
@@ -101,10 +101,13 @@ un prédicat auxiliaire pur et nommé : il réutilise les fragments de preuve et
 
 ## Commencez par `@verify(static)`, montez en gamme là où c'est rentable {#start-with-verify-static-upgrade-where-it-pays}
 
-Chaque fonction bénéficie gratuitement de la vérification statique. Utilisez
+Les profils `application` et `systems` utilisent `@verify(runtime)` par défaut
+(et `[verify].default_strategy` vaut `"formal"` par défaut lorsque vous invoquez
+`verum verify`), activez donc `@verify(static)` là où vous souhaitez des
+vérifications rapides de flux de données/CBGR à la compilation sans SMT. Utilisez
 `@verify(formal)` sur les fonctions dont les contrats raisonnent véritablement
-sur les valeurs. Réservez `@verify(thorough)` au code critique pour la sûreté : cryptographie,
-invariants de protocole, noyaux.
+sur les valeurs, et réservez `@verify(thorough)` au code critique pour la sûreté :
+cryptographie, invariants de protocole et noyaux.
 
 ## Privilégiez la concurrence structurée {#prefer-structured-concurrency}
 

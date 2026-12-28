@@ -4,7 +4,7 @@ title: Nguyên lý kỹ thuật
 description: Các nguyên lý kỹ thuật định hình mọi quyết định trong Verum — chỉ trả chi phí cho những gì sử dụng, tính trung thực ngữ nghĩa, tính đóng ba trục, không có runtime ẩn, và các nguyên lý giúp một mã nguồn duy nhất trải dài từ vi chương trình vi điều khiển tới kho định lý đã kiểm chứng.
 locale: "vi"
 canonicalId: "foundations/principles"
-canonicalSha256: "8c6ffb0b42eb41fc"
+canonicalSha256: "5224eada0cdd48b2"
 slug: "/vi/docs/foundations/principles"
 ---
 
@@ -78,9 +78,11 @@ tốn chi phí bao nhiêu khi tôi không dùng tới nó?* Câu trả lời c�
 
 Kỷ luật này đóng vai trò **trụ cột cho lập trình nhúng**. Một tệp nhị phân cho
 vi điều khiển được dựng bằng Verum không mang theo phần thời gian chạy nào mà
-lập trình viên không tự viết. Hồ sơ `no_std` (được chọn qua cấu hình hồ sơ đích
-và `@cfg(no_std)`) loại bỏ cả thư viện chuẩn; phần còn lại chỉ đúng là những gì
-lập trình viên đã nhập vào. Cùng kỷ luật đó mở rộng lên quy mô lớn: một ứng dụng
+lập trình viên không tự viết. Các bản dựng độc lập (freestanding) / `no_std`
+(được chọn qua cấu hình hồ sơ đích và `@cfg(feature = "no_std")`, hoặc
+`@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` bên trong `core/`)
+loại bỏ phần thời gian chạy của máy chủ (host runtime); phần còn lại chỉ đúng
+là những gì lập trình viên đã nhập vào. Cùng kỷ luật đó mở rộng lên quy mô lớn: một ứng dụng
 chạy dài hạn được dựng ở mức `@verify(formal)` tạo ra tệp nhị phân có kích thước
 và hình dạng không thể phân biệt với chính ứng dụng đó dựng ở mức `@verify(runtime)` —
 công việc kiểm chứng đã diễn ra lúc biên dịch và được xóa sạch.

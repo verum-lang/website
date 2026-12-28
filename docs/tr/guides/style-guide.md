@@ -4,7 +4,7 @@ title: "Stil kılavuzu"
 description: "Adlandırma, biçimlendirme, içe aktarmalar, deyimler — standart kütüphanenin izlediği kurallar."
 locale: "tr"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/tr/docs/guides/style-guide"
 ---
 
@@ -183,7 +183,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Standart kütüphane (`mount core.*`).
 2. Harici cog’lar.
-3. Mevcut cog (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Mevcut cog (`mount self.*`, `mount super.*`, `mount cog.*` veya alt modüle göreli `mount .submod.*`).
 
 Gruplar arasında bir boş satır. Grup içinde alfabetik sıra.
 
@@ -196,8 +196,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Glob içe aktarmalar {#glob-imports}

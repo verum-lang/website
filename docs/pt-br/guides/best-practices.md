@@ -4,7 +4,7 @@ title: Boas práticas
 description: Padrões nos quais a biblioteca padrão e o código Verum em produção convergem.
 locale: "pt-br"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/pt-br/docs/guides/best-practices"
 ---
 
@@ -102,10 +102,13 @@ o resolvedor.
 
 ## Comece com `@verify(static)`, evolua onde compensar {#start-with-verify-static-upgrade-where-it-pays}
 
-Toda função recebe verificação estática gratuitamente. Recorra a
-`@verify(formal)` em funções onde os contratos realmente raciocinam
-sobre valores. Use `@verify(thorough)` para código crítico de segurança:
-criptografia, invariantes de protocolo, kernels.
+Os perfis `application` e `systems` usam `@verify(runtime)` por padrão
+(e `[verify].default_strategy` usa `"formal"` por padrão quando você
+invoca `verum verify`), portanto opte por `@verify(static)` onde quiser
+verificações rápidas de fluxo de dados e CBGR em tempo de compilação sem
+SMT. Recorra a `@verify(formal)` em funções onde os contratos realmente
+raciocinam sobre valores, e use `@verify(thorough)` para código crítico
+de segurança: criptografia, invariantes de protocolo e kernels.
 
 ## Prefira concorrência estruturada {#prefer-structured-concurrency}
 

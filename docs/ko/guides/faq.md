@@ -4,7 +4,7 @@ title: 자주 묻는 질문(FAQ)
 description: 설치하기 전에 궁금했던 질문에 대한 답변입니다.
 locale: "ko"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/ko/docs/guides/faq"
 ---
 
@@ -102,8 +102,11 @@ iOS와 Android 타깃은 아직 지원되지 않습니다.
 ### 모든 것을 다 증명해야 하나요? {#do-i-have-to-prove-everything}
 
 아니요. 검증은 [스펙트럼](/ko/docs/foundations/gradual-verification)입니다.
-기본값은 `@verify(static)`으로, SMT 없이 데이터플로우, CBGR, 정제 검사를
-수행합니다. 정말 중요한 곳에만 선택적으로 `@verify(formal)` 이상을 적용합니다.
+`application`과 `systems` 프로파일은 기본적으로 `runtime`을 사용합니다(반면
+`research` 프로파일은 `dev`/`test`에서 `formal`, `release`에서 `certified`를
+기본값으로 사용하며, `[verify].default_strategy`의 기본값은 `"formal"`입니다).
+정말 중요한 곳에만 선택적으로 `@verify(static)`, `@verify(formal)` 또는 그 이상을
+적용합니다.
 
 ### 어떤 SMT 솔버를 사용하나요? {#which-smt-solver-does-it-use}
 
@@ -117,7 +120,9 @@ iOS와 Android 타깃은 아직 지원되지 않습니다.
 
 검증 의무당 기본 타임아웃은 10초(`solver_timeout_ms = 10000`)입니다. 타임아웃 시 폴백 경로가 다른
 솔버로 재시도합니다. `verum.toml [verify]`의 `solver_timeout_ms` 및
-모듈별 `[verify.modules."my.module"]` 재정의를 통해 설정할 수 있습니다.
+이름이 지정된 `[verify.profiles.<name>]` 프로파일을 통해 설정할 수 있습니다
+(`--verify-profile <name>`으로 선택하며, `[verify.modules.*]`는 향후 확장을 위해
+파싱만 되고 아직 디스패치에는 연결되어 있지 않습니다).
 
 ### 외부 라이브러리의 증명을 재검증 없이 확인할 수 있나요? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

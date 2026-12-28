@@ -4,7 +4,7 @@ title: Comparaisons
 description: "Positionnement de Verum face à Rust, OCaml, Swift, Idris, Dafny et F*."
 locale: "fr"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/fr/docs/foundations/comparisons"
 ---
 
@@ -92,7 +92,7 @@ la couverture d’exécution doivent être évaluées séparément. Voir la
 l’analyseur syntaxique rejette 54 jetons mots-clés en position de liaison de variable. Voir la
 [Référence des mots-clés](/fr/docs/reference/keywords).
 
-§ Le compilateur reconnaît lexicalement 71 orthographes d’étiquettes correspondant à 48 types cibles, dont
+§ La table active des littéraux composites (`LiteralKind::Composite`) associe 70 orthographes d’étiquettes à 43 types cibles distincts, dont
 16 ont actuellement des déclarations dans `core/` ; voir l’avertissement sous
 [Verum vs Rust](#verum-vs-rust).
 
@@ -168,23 +168,23 @@ validation pilotée par `proc-macro`, crate par crate.
 
 :::warning{title="La plupart ne produisent pas encore de valeur utilisable"}
 
-Le compilateur reconnaît 71 orthographes d’étiquettes correspondant à 48
-types distincts, et **16 de ces types existent dans `core/` — 32
-n’existent pas**. `d#"2026-04-17"` se type en `DateTime`, que
-`core/time/` ne déclare pas, si bien qu’aucune méthode ne peut être
+Sur le chemin actif `LiteralKind::Composite`, le compilateur reconnaît 70
+orthographes d’étiquettes correspondant à 43 types distincts, et **16 de ces types existent dans `core/` — 27
+n’existent pas**. `d#"2026-04-17"` se type en `DateTime` et
+`url#"..."` se type en `Uri`, aucun des deux n’étant déclaré dans `core/`, si bien qu’aucune méthode ne peut être
 appelée dessus ; `sql#"..."` se type en `SqlQuery`, également absent.
-Même pour les seize qui existent, le littéral stocke une simple chaîne
-à l’exécution, de sorte qu’un appel de méthode s’aiguille vers un
-`Text` — avec des conséquences documentées dans
+Parmi les étiquettes dotées de types sous-jacents, `sh#"..."` (`sh`/`shell`/`bash`) s’abaisse
+directement vers `ShellCommand.new(...)` avec échappement des arguments, tandis que la plupart des
+autres étiquettes stockent encore du texte brut à l’exécution — avec des conséquences documentées dans
 [cookbook/regex](/fr/docs/cookbook/regex).
 
 Trois des cinq formes citées dans ce paragraphe appartiennent à ce
-groupe. Vérifiez n’importe laquelle de la même façon — la réponse tient
+groupe de types manquants. Vérifiez n’importe laquelle de la même façon — la réponse tient
 en entier dans ce test :
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 La première commande n’affiche rien et la seconde affiche une

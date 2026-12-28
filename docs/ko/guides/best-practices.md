@@ -4,7 +4,7 @@ title: 모범 사례
 description: 표준 라이브러리와 프로덕션 Verum 코드가 수렴하는 패턴입니다.
 locale: "ko"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/ko/docs/guides/best-practices"
 ---
 
@@ -100,9 +100,12 @@ fn process(user: AuthenticatedUser) { ... }
 
 ## `@verify(static)`으로 시작하고 효과가 있는 곳에 수준을 높입니다 {#start-with-verify-static-upgrade-where-it-pays}
 
-모든 함수는 기본적으로 정적 검증을 무료로 받습니다. 계약이 실제로 값에 대해
-추론해야 하는 함수에는 `@verify(formal)`을 사용합니다. 암호화, 프로토콜 불변식,
-커널처럼 안전성이 치명적인 영역에는 `@verify(thorough)`를 사용합니다.
+`application`과 `systems` 프로파일은 기본적으로 `@verify(runtime)`을 사용하며
+(`verum verify`를 호출할 때 `[verify].default_strategy`의 기본값은 `"formal"`입니다),
+SMT 없이 빠른 컴파일 타임 데이터플로우/CBGR 검사를 원한다면 `@verify(static)`을
+선택적으로 적용합니다. 계약이 실제로 값에 대해 추론해야 하는 함수에는 `@verify(formal)`을
+사용하고, 암호화, 프로토콜 불변식, 커널처럼 안전성이 중요한 코드에는
+`@verify(thorough)`를 사용합니다.
 
 ## 구조화된 동시성을 우선합니다 {#prefer-structured-concurrency}
 

@@ -4,7 +4,7 @@ title: 代码风格指南
 description: 命名、格式化、导入与惯用法——标准库所遵循的编码规范。
 locale: "zh"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/zh/docs/guides/style-guide"
 ---
 
@@ -166,7 +166,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. 标准库（`mount core.*`）。
 2. 外部 cog。
-3. 当前 cog（`mount .self.*`、`mount .super.*`、`mount cog.*`）。
+3. 当前 cog（`mount self.*`、`mount super.*`、`mount cog.*`，或子模块相对路径 `mount .submod.*`）。
 
 各组之间保留一个空行。每组内部按字母顺序排列。
 
@@ -179,8 +179,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### 通配符导入 {#glob-imports}

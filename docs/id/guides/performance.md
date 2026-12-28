@@ -4,7 +4,7 @@ title: Kinerja
 description: Mengukur, memahami, dan meningkatkan kinerja Verum.
 locale: "id"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/id/docs/guides/performance"
 ---
 
@@ -98,7 +98,7 @@ kepercayaan. (Untuk harness pewaktuan terprogram di dalam kode di luar
 Jangan pernah melakukan mikro-optimasi sebelum memrofilkan. Secara khusus:
 
 - **Overhead CBGR sering kali nol** (dipromosikan ke `&checked T`).
-- **LLVM melakukan inlining secara agresif** pada `[optimization] level = 3` (build rilis).
+- **LLVM melakukan inlining secara agresif** pada `[profile.release].opt_level = 3` (build rilis).
 - **`Iterator.fold` umumnya sama cepatnya dengan perulangan tulisan tangan.**
 
 ## 5 peningkatan terbesar {#the-top-5-wins}
@@ -117,12 +117,9 @@ selalu ukur pada build rilis.
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # unit translasi lebih sedikit = inlining lebih baik
 
-[lto]
-enabled = true
-mode = "thin"          # atau "full" untuk satu persen tambahan dengan biaya kompilasi jauh lebih tinggi
+[profile.release.linker]
+lto = "thin"           # atau "full" untuk satu persen tambahan dengan biaya kompilasi jauh lebih tinggi
 ```
 
 LTO `thin` memberikan sebagian besar manfaat dengan ~2× waktu kompilasi tanpa
@@ -181,7 +178,7 @@ Lihat [`simd`](/id/docs/stdlib/simd).
 ### Pengiriman CPU waktu-jalan dengan `@multiversion` {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -214,15 +211,15 @@ ini untuk kasus yang ditunjukkan pemrofilan sebagai hal penting.
 ### Petunjuk unrolling perulangan dan vektorisasi {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // jumlah posisional N, atau @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // atribut khusus perulangan: jumlah posisional N atau @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // atau posisional @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // petunjuk vektorisasi tingkat perulangan: lebar posisional, force, atau never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -356,17 +353,14 @@ Jika `verum build` lambat pada build bersih:
 
 ```toml
 [profile.dev]
-codegen_units = 256      # paralelisme lebih banyak
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` menunjukkan ke mana waktu dihabiskan. Titik panas umum:

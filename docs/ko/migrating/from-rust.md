@@ -4,7 +4,7 @@ title: Rust에서 전환하기
 description: Verum으로 전환하는 Rust 개발자를 위한 개념별 대응 가이드.
 locale: "ko"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/ko/docs/migrating/from-rust"
 ---
 
@@ -174,7 +174,7 @@ type Ord is protocol extends Eq {
 
 - `Result<T, E>` — API가 동일합니다(`map`, `map_err`, `and_then`, `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — API가 동일합니다.
-- `thiserror` 스타일의 오류 합 타입: `@derive(Debug, Display, Error)`를 사용하십시오.
+- `thiserror` 스타일의 오류 합 타입: 합 타입에 `Display`(및 `Debug`)를 명시적으로 구현하십시오(일반 컴파일 경로에서 내장 derive는 `Clone`, `Hash`, `PartialEq`, `Eq`와 레코드의 `Ord`/`Default`를 확장하며, `@derive(Debug, Display, Error)`는 현재 `W0507`을 발생시킵니다).
 - `anyhow::Error`: `core.base.result.Error`(`core.base.Error`로도 내보내짐 — `message: Text`를 담는 경량 범용 오류 타입)와 필요한 곳에 직접 정의한 타입 지정 오류를 함께 사용하십시오.
 
 **`throws(E)`**: 특정 오류 타입을 던질 수 있는 함수를 위한 기능으로 Swift 6와 비슷합니다. 내부에서는 `throw E`를, 전파에는 `?`를 사용합니다.
@@ -334,7 +334,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

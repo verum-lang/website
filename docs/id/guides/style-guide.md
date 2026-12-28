@@ -4,7 +4,7 @@ title: Panduan gaya
 description: "Penamaan, pemformatan, impor, idiom — konvensi yang diikuti oleh stdlib."
 locale: "id"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/id/docs/guides/style-guide"
 ---
 
@@ -179,7 +179,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Pustaka standar (`mount core.*`).
 2. Cog eksternal.
-3. Cog saat ini (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Cog saat ini (`mount self.*`, `mount super.*`, `mount cog.*`, atau relatif-anak `mount .submod.*`).
 
 Satu baris kosong antar kelompok. Di dalam satu kelompok, urutkan secara alfabetis.
 
@@ -192,8 +192,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Impor glob {#glob-imports}

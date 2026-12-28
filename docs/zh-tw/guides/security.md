@@ -4,7 +4,7 @@ title: 安全性
 description: 建構安全的 Verum 程式——以及需要注意的事項。
 locale: "zh-tw"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/zh-tw/docs/guides/security"
 ---
 
@@ -114,8 +114,8 @@ fn main() {
 
 - **僅支援 TLS 1.3。** Verum 位於 [`core.net.tls13`](/zh-tw/docs/stdlib/net/tls/) 的純 Verum TLS 堆疊在設計上僅支援 1.3；不存在 `tls12_fallback` 旗標。用戶端會偵測 `ServerHello.random` 中的 RFC 8446 §4.1.3 降級哨兵值（`"DOWNGRD\x01"` / `"DOWNGRD\x00"`），並以 `ProtocolVersion` 中止連線。
 - 明確載入系統信任庫：`ClientOptions.with_system_trust()`（H3）或 `QuicClientOptions.with_system_trust()`——兩者皆會包裝 `TrustStore.system()`，並在 macOS / Windows 後端失敗時提供決定性的備援，回退至空的信任庫。
-- 憑證釘選（Certificate pinning）：透過 `TrustStore.from_der(&[...])` 從已釘選的 DER 憑證鏈建構 `TrustStore`，並將其指派給 `opts.trust`。
-- 主機名稱驗證——預設為開啟（`opts.verify_hostname = true`），透過 RFC 6125 §6.4 SAN 比對進行驗證。**不支援** CN 備援比對（已棄用）。
+- 憑證釘選（Certificate pinning）：透過 `TrustStore.from_der(&[...])` 從已釘選的 DER 憑證鏈建構 `TrustStore`，並在你的 TLS 1.3 交握 `ClientConfig` 上進行設定（請注意，目前 `ClientOptions` 與 `QuicClientOptions` 的 `trust` 與 `verify_hostname` 欄位仍為私有，僅公開 `with_system_trust()` 作為公開的信任建構方法）。
+- 主機名稱驗證——在 `ClientOptions` / `QuicClientOptions` 內部預設啟用（`verify_hostname: true`），透過 RFC 6125 §6.4 SAN 比對進行驗證。**不支援** CN 備援比對（已棄用）。
 - [QUIC](/zh-tw/docs/stdlib/net/quic/) 在路徑驗證完成前，具有上限為已接收位元組數 3× 的防放大攻擊限制（§21.1）；無須額外設定——該限制直接強制實作於 `path.vr` 中。
 - 限制傳入連線速率：使用 `Semaphore` 控管並行連線數，並使用漏桶（leaky bucket）限制單一 IP 吞吐量。
 

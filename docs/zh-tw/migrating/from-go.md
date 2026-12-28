@@ -4,7 +4,7 @@ title: "從 Go 遷移"
 description: "寫給 Go 開發者的指南 —— 將 Go 慣用語法對應至 Verum。"
 locale: "zh-tw"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/zh-tw/docs/migrating/from-go"
 ---
 
@@ -190,7 +190,7 @@ let val = rx.recv().unwrap();
 與 Go 不同的是，阻塞形式與暫停形式是**不同的方法** —— 沒有任何操作會隱式成為非同步。`send` / `recv` 會像 Go 通道操作阻塞 goroutine 一樣阻塞執行緒；相對地，`send_async(v).await` 與 `recv_fut().await` 則是會將控制權交還給執行器（executor）的形式：
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

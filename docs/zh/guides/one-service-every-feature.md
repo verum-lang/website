@@ -4,7 +4,7 @@ title: 一个服务，用遍核心特性
 description: 用 Verum 独有而大多数语言不具备的特性构建软件包注册表——每项特性都立足于一条真实规则。
 locale: "zh"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/zh/docs/guides/one-service-every-feature"
 ---
 
@@ -145,7 +145,7 @@ fn main() {
 注册表需要存储摘要（digest）。完整摘要为 32 字节，展示预览为 8 字节，若将两者混用，最终会导致两个软件包共享同一地址的严重缺陷。
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

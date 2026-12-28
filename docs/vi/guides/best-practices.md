@@ -4,7 +4,7 @@ title: Thực hành tốt nhất
 description: Các mẫu thiết kế mà thư viện chuẩn và mã nguồn Verum thực tế cùng hướng tới.
 locale: "vi"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/vi/docs/guides/best-practices"
 ---
 
@@ -99,10 +99,13 @@ vị từ thuần túy có tên — nó tái sử dụng các mảnh chứng min
 
 ## Bắt đầu với `@verify(static)`, nâng cấp khi thực sự đáng giá {#start-with-verify-static-upgrade-where-it-pays}
 
-Mọi hàm đều được kiểm chứng tĩnh miễn phí. Hãy dùng
-`@verify(formal)` cho các hàm nơi hợp đồng thực sự lập luận
-về giá trị. Dùng `@verify(thorough)` cho những phần trọng yếu về an toàn: mật mã học,
-bất biến giao thức, nhân hệ thống.
+Các hồ sơ `application` và `systems` mặc định sử dụng `@verify(runtime)`
+(và `[verify].default_strategy` mặc định là `"formal"` khi bạn gọi
+`verum verify`), vì vậy hãy chủ động chọn `@verify(static)` ở những nơi bạn muốn
+kiểm tra luồng dữ liệu/CBGR nhanh tại thời điểm biên dịch mà không cần SMT. Hãy dùng
+`@verify(formal)` cho các hàm nơi hợp đồng thực sự lập luận về giá trị, và dùng
+`@verify(thorough)` cho mã nguồn trọng yếu về an toàn: mật mã học, bất biến giao thức,
+và nhân hệ thống.
 
 ## Ưu tiên đồng thời có cấu trúc {#prefer-structured-concurrency}
 

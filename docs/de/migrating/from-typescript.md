@@ -4,7 +4,7 @@ title: Von TypeScript
 description: "Für Webentwickler — eine kompakte Gegenüberstellung von TS-Konzepten und Verum."
 locale: "de"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/de/docs/migrating/from-typescript"
 ---
 
@@ -360,7 +360,7 @@ Wichtige Zuordnungen:
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` und prüfen, dass das `Result` ein `Result.Err` ist. (`assert_panics` liest sich zwar als die nähere Entsprechung, funktioniert derzeit aber nicht — siehe Testleitfaden.)
 - **`test.each(...)`** → `@test_case(...)` (ein Attribut pro Zeile).
 - **`fc.assert(fc.property(...))`** → `@property` an einer typisierten Funktion.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 CI-Ausgabe: `verum test --format junit > results.xml` ist der direkte

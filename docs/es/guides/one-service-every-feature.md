@@ -4,7 +4,7 @@ title: Un servicio, cada característica
 description: "Un registro de paquetes construido con las características que Verum tiene y la mayoría de los lenguajes no: cada una se gana su lugar mediante una regla real."
 locale: "es"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/es/docs/guides/one-service-every-feature"
 ---
 
@@ -186,7 +186,7 @@ de visualización tiene 8, y mezclarlos es la clase de error que termina con dos
 paquetes compartiendo dirección.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

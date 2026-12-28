@@ -4,7 +4,7 @@ title: Hướng dẫn phong cách
 description: Đặt tên, định dạng, import, thành ngữ — các quy ước mà thư viện chuẩn tuân theo.
 locale: "vi"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/vi/docs/guides/style-guide"
 ---
 
@@ -178,7 +178,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Thư viện chuẩn (`mount core.*`).
 2. Các cog bên ngoài.
-3. Cog hiện tại (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Cog hiện tại (`mount self.*`, `mount super.*`, `mount cog.*`, hoặc tương đối theo mô-đun con `mount .submod.*`).
 
 Một dòng trống giữa các nhóm. Trong cùng một nhóm, sắp xếp theo bảng chữ cái.
 
@@ -191,8 +191,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Import dạng glob {#glob-imports}

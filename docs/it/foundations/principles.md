@@ -4,7 +4,7 @@ title: Principi di ingegneria
 description: "I principi ingegneristici che guidano ogni decisione in Verum — pagare solo per ciò che si usa, onestà semantica, chiusura su tre assi, nessun runtime nascosto e i principi che consentono a un unico sorgente di spaziare dal firmware per microcontrollori fino ai corpora di teoremi verificati."
 locale: "it"
 canonicalId: "foundations/principles"
-canonicalSha256: "8c6ffb0b42eb41fc"
+canonicalSha256: "5224eada0cdd48b2"
 slug: "/it/docs/foundations/principles"
 ---
 
@@ -76,9 +76,10 @@ domanda: *quanto costa questo costrutto quando non lo uso?* La risposta di Verum
 
 Questa disciplina è **portante per l'uso embedded**. Un binario per
 microcontrollore compilato con Verum non trasporta alcun runtime che lo
-sviluppatore non abbia scritto. Il profilo `no_std` (selezionato tramite la
-configurazione del profilo target e `@cfg(no_std)`) rimuove persino la libreria
-standard; ciò che resta è ciò che lo sviluppatore ha importato. La stessa
+sviluppatore non abbia scritto. Le build freestanding / `no_std` (selezionate
+tramite la configurazione del profilo target e `@cfg(feature = "no_std")`, oppure
+`@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` all'interno di `core/`)
+rimuovono il runtime host; ciò che resta è ciò che lo sviluppatore ha importato. La stessa
 disciplina scala verso l'alto: un'applicazione a lunga esecuzione compilata con
 `@verify(formal)` produce un binario indistinguibile per dimensione e forma
 dalla stessa applicazione compilata con `@verify(runtime)` — il lavoro di

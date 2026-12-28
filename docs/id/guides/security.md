@@ -4,7 +4,7 @@ title: Keamanan
 description: "Membangun program Verum yang aman — dan hal-hal yang perlu diwaspadai."
 locale: "id"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/id/docs/guides/security"
 ---
 
@@ -168,11 +168,14 @@ fn main() {
   `TrustStore.system()` dengan cadangan deterministik ke penyimpanan kosong
   pada backend macOS / Windows yang gagal.
 - Penyematan sertifikat (pinning): bangun `TrustStore` dari rantai DER yang
-  disematkan melalui `TrustStore.from_der(&[...])` dan oper sebagai
-  `opts.trust`.
-- Verifikasi nama host — aktif secara bawaan
-  (`opts.verify_hostname = true`) melalui pencocokan SAN RFC 6125 §6.4.
-  Cadangan CN **tidak didukung** (usang).
+  disematkan melalui `TrustStore.from_der(&[...])` dan konfigurasikan pada
+  `ClientConfig` handshake TLS 1.3 Anda (perhatikan bahwa `ClientOptions`
+  dan `QuicClientOptions` saat ini menjaga field `trust` dan
+  `verify_hostname` tetap privat serta mengekspos `with_system_trust()`
+  sebagai builder kepercayaan publiknya).
+- Verifikasi nama host — diaktifkan secara bawaan di dalam `ClientOptions` /
+  `QuicClientOptions` (`verify_hostname: true`) melalui pencocokan SAN
+  RFC 6125 §6.4. Cadangan CN **tidak didukung** (usang).
 - [QUIC](/id/docs/stdlib/net/quic/) dibatasi anti-amplifikasi hingga
   3× byte yang diterima (§21.1) sebelum validasi jalur selesai; tidak
   perlu konfigurasi — batasnya ditegakkan langsung di `path.vr`.

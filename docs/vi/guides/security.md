@@ -4,7 +4,7 @@ title: Bảo mật
 description: Xây dựng chương trình Verum an toàn — và những điều cần lưu ý.
 locale: "vi"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/vi/docs/guides/security"
 ---
 
@@ -171,10 +171,13 @@ fn main() {
   `TrustStore.system()` với phương án dự phòng tất định trả về một kho rỗng
   trên các backend macOS / Windows khi gặp lỗi.
 - Ghim chứng chỉ (certificate pinning): khởi tạo một `TrustStore` từ các chuỗi DER
-  được ghim của bạn qua `TrustStore.from_der(&[...])` và truyền nó vào
-  `opts.trust`.
-- Xác minh tên máy chủ (hostname) — bật mặc định
-  (`opts.verify_hostname = true`) qua đối khớp SAN theo RFC 6125 §6.4.
+  được ghim của bạn qua `TrustStore.from_der(&[...])` và cấu hình nó trên
+  `ClientConfig` cho bắt tay TLS 1.3 của bạn (lưu ý rằng `ClientOptions` và
+  `QuicClientOptions` hiện giữ các trường `trust` và `verify_hostname`
+  ở trạng thái riêng tư và chỉ cung cấp `with_system_trust()` làm hàm khởi tạo
+  kho tin cậy công khai).
+- Xác minh tên máy chủ (hostname) — được bật mặc định bên trong `ClientOptions` /
+  `QuicClientOptions` (`verify_hostname: true`) qua đối khớp SAN theo RFC 6125 §6.4.
   Cơ chế lùi về CN **không được hỗ trợ** (đã lỗi thời).
 - [QUIC](/vi/docs/stdlib/net/quic/) được giới hạn chống khuếch đại ở mức
   3× số byte đã nhận (§21.1) trước khi hoàn tất xác thực đường dẫn; không cần

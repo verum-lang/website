@@ -4,7 +4,7 @@ title: Confronti
 description: "Come si posiziona Verum rispetto a Rust, OCaml, Swift, Idris, Dafny e F*."
 locale: "it"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/it/docs/foundations/comparisons"
 ---
 
@@ -91,9 +91,10 @@ fondamentale ovunque, ma il parser rifiuta 54 token di parole chiave nelle
 posizioni di binding delle variabili. Si veda
 [Riferimento delle parole chiave](/it/docs/reference/keywords).
 
-§ Il compilatore riconosce lessicalmente 71 varianti di tag che mappano a
-48 tipi di destinazione, di cui 16 hanno attualmente dichiarazioni in `core/`;
-si veda l'avviso sotto [Verum rispetto a Rust](#verum-vs-rust).
+§ La tabella attiva dei letterali compositi (`LiteralKind::Composite`) mappa
+70 varianti di tag a 43 tipi di destinazione distinti, di cui 16 hanno
+attualmente dichiarazioni in `core/`; si veda l'avviso sotto
+[Verum rispetto a Rust](#verum-vs-rust).
 
 ---
 
@@ -162,21 +163,23 @@ singolo crate.
 
 :::warning{title="La maggior parte non produce ancora un valore utilizzabile"}
 
-Il compilatore riconosce 71 varianti di tag che mappano a
-48 tipi distinti, e **16 di questi tipi esistono in `core/` — 32 no**.
-`d#"2026-04-17"` ha tipo `DateTime`, che `core/time/` non dichiara,
-quindi non è possibile invocare nulla su di esso; `sql#"..."` ha tipo
-`SqlQuery`, ugualmente assente. Anche per i sedici tipi che esistono, il
-letterale memorizza una semplice stringa a runtime, quindi una chiamata a
-metodo effettua il dispatch su un `Text` — con conseguenze documentate in
-[cookbook/regex](/it/docs/cookbook/regex).
+Sul percorso attivo `LiteralKind::Composite`, il compilatore riconosce 70
+varianti di tag che mappano a 43 tipi distinti, e **16 di questi tipi esistono
+in `core/` — 27 no**. `d#"2026-04-17"` ha tipo `DateTime` e `url#"..."` ha tipo
+`Uri`, nessuno dei quali è dichiarato in `core/`, quindi non è possibile invocare
+nulla su di essi; `sql#"..."` ha tipo `SqlQuery`, ugualmente assente. Tra i tag
+dotati di tipi sottostanti, `sh#"..."` (`sh`/`shell`/`bash`) viene abbassato
+direttamente a `ShellCommand.new(...)` con escape degli argomenti, mentre la
+maggior parte degli altri tag memorizza ancora testo semplice a runtime — con
+conseguenze documentate in [cookbook/regex](/it/docs/cookbook/regex).
 
-Tre delle cinque forme nominate in questo paragrafo appartengono a quel gruppo.
-Verifica una qualsiasi di esse allo stesso modo — la risposta è l'intero test:
+Tre delle cinque forme nominate in questo paragrafo appartengono a quel gruppo
+privo di tipo. Verifica una qualsiasi di esse allo stesso modo — la risposta è
+l'intero test:
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 Il primo non stampa nulla e il secondo stampa una dichiarazione. Il conteggio

@@ -4,7 +4,7 @@ title: Sécurité
 description: Construire des programmes Verum sûrs — et les points de vigilance.
 locale: "fr"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/fr/docs/guides/security"
 ---
 
@@ -168,11 +168,14 @@ fn main() {
   `TrustStore.system()` avec un repli déterministe vers un magasin vide
   sur les backends macOS / Windows qui échouent.
 - Épinglage de certificats : construisez un `TrustStore` à partir de vos chaînes
-  DER épinglées via `TrustStore.from_der(&[...])` et passez-le comme
-  `opts.trust`.
-- Vérification du nom d'hôte — activée par défaut
-  (`opts.verify_hostname = true`) via la correspondance SAN RFC 6125 §6.4.
-  Le repli sur le CN n'est **pas pris en charge** (obsolète).
+  DER épinglées via `TrustStore.from_der(&[...])` et configurez-le sur votre
+  `ClientConfig` de poignée de main TLS 1.3 (notez que `ClientOptions` et
+  `QuicClientOptions` gardent aujourd'hui leurs champs `trust` et `verify_hostname`
+  privés et exposent `with_system_trust()` comme constructeur public du magasin
+  de confiance).
+- Vérification du nom d'hôte — activée par défaut dans `ClientOptions` /
+  `QuicClientOptions` (`verify_hostname: true`) via la correspondance SAN
+  RFC 6125 §6.4. Le repli sur le CN n'est **pas pris en charge** (obsolète).
 - [QUIC](/fr/docs/stdlib/net/quic/) applique une limitation anti-amplification à
   3× les octets reçus (§21.1) avant la fin de la validation de chemin ; aucune
   configuration requise — la limite est appliquée directement dans `path.vr`.

@@ -4,7 +4,7 @@ title: パフォーマンス
 description: Verum のパフォーマンスを計測し、理解し、改善するためのガイド。
 locale: "ja"
 canonicalId: "guides/performance"
-canonicalSha256: "90884741bec6061b"
+canonicalSha256: "018040866933e47f"
 slug: "/ja/docs/guides/performance"
 ---
 
@@ -83,7 +83,7 @@ fn bench_sort_10k() {
 プロファイリングする前にマイクロ最適化を行わないでください。特に次の点を押さえておきましょう。
 
 - **CBGR のオーバーヘッドは多くの場合ゼロです**（`&checked T` へ昇格されます）。
-- **`[optimization] level = 3`（リリースビルド）では LLVM が積極的にインライン展開します。**
+- **`[profile.release].opt_level = 3`（リリースビルド）では LLVM が積極的にインライン展開します。**
 - **`Iterator.fold` は概して手書きのループと同等の速度になります。**
 
 ## 効果の大きいトップ 5 の改善策 {#the-top-5-wins}
@@ -101,12 +101,9 @@ verum build --release
 ```toml
 [profile.release]
 opt_level = 3
-lto = true
-codegen_units = 1      # 翻訳単位を減らし、より良好なインライン展開を得る
 
-[lto]
-enabled = true
-mode = "thin"          # あるいは、コンパイルコスト増を許容してさらに数％削るなら "full"
+[profile.release.linker]
+lto = "thin"           # あるいは、コンパイルコスト増を許容してさらに数％削るなら "full"
 ```
 
 `thin` LTO は LTO なしの約 2 倍のコンパイル時間でメリットの大半を得られます。`full` LTO はコンパイル時間が 5〜10 倍になる代わりに数パーセントの追加改善をもたらします。
@@ -149,7 +146,7 @@ target_cpu = "x86_64-v3"
 ### `@multiversion` による実行時 CPU ディスパッチ {#runtime-cpu-dispatch-with-multiversion}
 
 ```verum
-@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl")
+@multiversion(avx2 = "avx2,fma", avx512 = "avx512f,avx512vl", default = "baseline")
 fn hot_kernel(data: &[Float]) -> Float { ... }
 ```
 
@@ -177,15 +174,15 @@ fn handle_unlikely_error(e: Error) { ... }
 ### ループ展開とベクトル化のヒント {#loop-unrolling-and-vectorisation-hints}
 
 ```verum
-@unroll(4)                  // 位置引数としての展開回数 N、または @unroll(full)
 fn reduce_chunks(xs: &[Int]) -> Int {
     let mut s = 0;
+    @unroll(4)                  // ループ専用の属性: 位置引数としての展開回数 N、または @unroll(full)
     for x in xs { s += x; }
     s
 }
 
-@vectorize(width = 8)       // または位置引数として @vectorize(8)
 fn saxpy(alpha: Float, x: &[Float], y: &mut [Float]) {
+    @vectorize(8)               // ループ単位のベクトル化ヒント: 位置引数としての幅、force、または never
     for i in 0..x.len() { y[i] += alpha * x[i]; }
 }
 ```
@@ -298,17 +295,14 @@ verum smt-stats
 
 ```toml
 [profile.dev]
-codegen_units = 256      # 並列度を上げる
-lto = false
+opt_level = 0
 incremental = true
 
 [profile.release]
-codegen_units = 16
-lto = true
+opt_level = 3
 
-[lto]
-enabled = true
-mode = "thin"
+[profile.release.linker]
+lto = "thin"
 ```
 
 `verum build --timings` で時間の内訳を確認できます。典型的なホットスポットは次のとおりです。

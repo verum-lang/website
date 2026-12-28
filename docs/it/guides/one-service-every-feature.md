@@ -4,7 +4,7 @@ title: "Un servizio, ogni funzionalità"
 description: "Un registro di pacchetti costruito con le funzionalità che Verum offre e la maggior parte dei linguaggi no — ognuna guadagnandosi il proprio posto su una regola reale."
 locale: "it"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/it/docs/guides/one-service-every-feature"
 ---
 
@@ -188,7 +188,7 @@ visiva è di 8, e confonderli è la classe di bug che finisce con due pacchetti
 che condividono lo stesso indirizzo.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

@@ -4,7 +4,7 @@ title: 常见问题
 description: 在你安装之前就可能想问的问题解答。
 locale: "zh"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/zh/docs/guides/faq"
 ---
 
@@ -69,7 +69,7 @@ LLVM-AOT 构建秉持**与原生 C 对齐（1×）**的基准线——任何低�
 
 ### 我必须证明所有东西吗？ {#do-i-have-to-prove-everything}
 
-不需要。验证是一个[渐进光谱](/zh/docs/foundations/gradual-verification)。默认级别是 `@verify(static)`——进行不依赖 SMT 的数据流、CBGR 与精化检查。你只在真正关键的地方按需启用 `@verify(formal)` 或更高级别。
+不需要。验证是一个[渐进光谱](/zh/docs/foundations/gradual-verification)。`application` 与 `systems` 配置文件默认采用 `runtime`（而 `research` 配置文件在 `dev`/`test` 下默认为 `formal`、在 `release` 下默认为 `certified`，且 `[verify].default_strategy` 默认为 `"formal"`）。你只在真正关键的地方按需启用 `@verify(static)`、`@verify(formal)` 或更高级别。
 
 ### 它使用哪款 SMT 求解器？ {#which-smt-solver-does-it-use}
 
@@ -77,7 +77,7 @@ LLVM-AOT 构建秉持**与原生 C 对齐（1×）**的基准线——任何低�
 
 ### 求解器超时时会发生什么？ {#what-happens-when-the-solver-times-out}
 
-每条证明义务默认限时 10 秒（`solver_timeout_ms = 10000`）。超时后，回退策略会改用其他求解器重试。可在 `verum.toml [verify]` 中通过 `solver_timeout_ms` 全局配置，也可通过 `[verify.modules."my.module"]` 按模块覆写。
+每条证明义务默认限时 10 秒（`solver_timeout_ms = 10000`）。超时后，回退策略会改用其他求解器重试。可在 `verum.toml [verify]` 中通过 `solver_timeout_ms` 与具名配置文件 `[verify.profiles.<name>]` 进行配置（通过 `--verify-profile <name>` 选用；注意 `[verify.modules.*]` 目前仅作前瞻性解析，尚未接入分发逻辑）。
 
 ### 我能否在不重新验证的情况下校验外部库的证明？ {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

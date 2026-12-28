@@ -4,7 +4,7 @@ title: Desde Go
 description: Para desarrolladores de Go — mapeo de modismos a Verum.
 locale: "es"
 canonicalId: "migrating/from-go"
-canonicalSha256: "db85ac330a147445"
+canonicalSha256: "bb1fe88328e53a4b"
 slug: "/es/docs/migrating/from-go"
 ---
 
@@ -200,7 +200,7 @@ que una operación de canal en Go bloquea una goroutine; `send_async(v).await` y
 `recv_fut().await` son las formas que ceden el control al ejecutor:
 
 ```verum
-spawn async move { tx.send_async(42).await.unwrap(); };
+spawn async { tx.send_async(42).await.unwrap(); };
 let val = rx.recv_fut().await.unwrap();
 ```
 

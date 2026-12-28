@@ -75,9 +75,10 @@ this construct cost when I do not use it?* Verum's answer is
 
 This discipline is **load-bearing for embedded use**. A
 microcontroller binary built with Verum carries no runtime that
-the developer did not write. The `no_std` profile (selected via
-target profile configuration and `@cfg(no_std)`) strips even
-the standard library; what remains is what the developer
+the developer did not write. Freestanding / `no_std` builds (selected via
+target profile configuration and `@cfg(feature = "no_std")`, or
+`@cfg(runtime = "embedded")` / `@cfg(runtime = "none")` inside `core/`)
+strip the host runtime; what remains is what the developer
 imported. The same discipline scales upward: a long-running
 application built at `@verify(formal)` produces a binary
 indistinguishable in size and shape from the same application

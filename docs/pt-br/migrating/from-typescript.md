@@ -4,7 +4,7 @@ title: De TypeScript
 description: Para desenvolvedores web — um mapeamento de alto nível de conceitos do TS para Verum.
 locale: "pt-br"
 canonicalId: "migrating/from-typescript"
-canonicalSha256: "d6c2d05b10002493"
+canonicalSha256: "d147ed51ace5aaa1"
 slug: "/pt-br/docs/migrating/from-typescript"
 ---
 
@@ -358,7 +358,7 @@ Mapeamentos notáveis:
 - **`expect(fn).toThrow()`** → `catch_unwind(|| f())` e verifique se o `Result` é `Result.Err`. (`assert_panics` parece o correspondente mais próximo, mas não funciona atualmente — veja o guia de testes.)
 - **`test.each(...)`** → `@test_case(...)` (um atributo por linha).
 - **`fc.assert(fc.property(...))`** → `@property` em uma fn tipada.
-- **`it.skip` / `xit`** → `@ignore(reason = "…")`.
+- **`it.skip` / `xit`** → `@ignore("…")`.
 - **`it.only`** → `verum test --filter <name> --exact`.
 
 Saída de CI: `verum test --format junit > results.xml` substitui

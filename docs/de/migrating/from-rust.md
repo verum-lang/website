@@ -4,7 +4,7 @@ title: Von Rust
 description: "Konzept-für-Konzept-Zuordnung für Rust-Entwickler, die zu Verum wechseln."
 locale: "de"
 canonicalId: "migrating/from-rust"
-canonicalSha256: "084cb591e405f3c5"
+canonicalSha256: "454af4de3c83c604"
 slug: "/de/docs/migrating/from-rust"
 ---
 
@@ -211,7 +211,10 @@ Protokolle miteinander verbinden).
 - `Result<T, E>` — identische API (`map`, `map_err`, `and_then`,
   `or_else`, `unwrap`, `unwrap_or_else`, `?`).
 - `Option<T>` → `Maybe<T>` — identische API.
-- Fehler-Summentypen im Stil von `thiserror`: verwenden Sie `@derive(Debug, Display, Error)`.
+- Fehler-Summentypen im Stil von `thiserror`: implementieren Sie `Display` (und `Debug`)
+  explizit für Ihren Summentyp (auf dem regulären Kompilierungspfad expandieren
+  eingebaute Derives `Clone`, `Hash`, `PartialEq`, `Eq` sowie `Ord`/`Default`
+  für Records; `@derive(Debug, Display, Error)` gibt derzeit `W0507` aus).
 - `anyhow::Error`: verwenden Sie `core.base.result.Error` (auch exportiert als
   `core.base.Error` — ein schlanker Catch-all mit `message: Text`)
   sowie Ihre eigenen typisierten Fehler, wo es darauf ankommt.
@@ -399,7 +402,7 @@ mod tests {
 fn add_works() { assert_eq(1 + 2, 3); }
 
 @test
-@ignore(reason = "slow on CI")
+@ignore("slow on CI")
 fn slow_test() { /* … */ }
 
 @property

@@ -4,7 +4,7 @@ title: FAQ
 description: Jawaban atas pertanyaan yang Anda ajukan sebelum memasang.
 locale: "id"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/id/docs/guides/faq"
 ---
 
@@ -109,9 +109,11 @@ Sebagian besar kode menggunakan [tipe penyempurnaan](/id/docs/language/refinemen
 ### Apakah saya harus membuktikan semuanya? {#do-i-have-to-prove-everything}
 
 Tidak. Verifikasi adalah sebuah [spektrum](/id/docs/foundations/gradual-verification).
-Bawaannya adalah `@verify(static)` — aliran data, CBGR, dan pemeriksaan
-penyempurnaan tanpa SMT. Anda memilih masuk ke `@verify(formal)` atau lebih kuat
-hanya di bagian yang penting.
+Profil `application` dan `systems` secara bawaan menggunakan `runtime` (sedangkan
+profil `research` secara bawaan menggunakan `formal` di `dev`/`test` dan `certified`
+di `release`, serta `[verify].default_strategy` secara bawaan adalah `"formal"`). Anda
+memilih masuk ke `@verify(static)`, `@verify(formal)`, atau lebih kuat hanya di bagian
+yang penting.
 
 ### Pemecah SMT mana yang digunakannya? {#which-smt-solver-does-it-use}
 
@@ -126,7 +128,9 @@ Lihat [perutean SMT](/id/docs/verification/smt-routing).
 
 Bawaannya 10 dtk per kewajiban (`solver_timeout_ms = 10000`). Saat batas waktu terlampaui, cadangan mencoba ulang
 dengan pemecah yang berbeda. Dapat dikonfigurasi di `verum.toml [verify]` melalui
-`solver_timeout_ms` dan penimpaan per modul `[verify.modules."my.module"]`.
+`solver_timeout_ms` dan profil bernama `[verify.profiles.<name>]`
+(dipilih dengan `--verify-profile <name>`; perhatikan bahwa `[verify.modules.*]`
+diurai sebagai rancangan ke depan dan belum terhubung ke dispatch).
 
 ### Bisakah saya memeriksa bukti pustaka eksternal tanpa memverifikasi ulang? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

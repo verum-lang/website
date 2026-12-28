@@ -4,7 +4,7 @@ title: Xử lý sự cố
 description: Các lỗi thường gặp và cách khắc phục.
 locale: "vi"
 canonicalId: "guides/troubleshooting"
-canonicalSha256: "3ae344cde9971f0e"
+canonicalSha256: "7e73af98848b374d"
 slug: "/vi/docs/guides/troubleshooting"
 ---
 
@@ -234,17 +234,12 @@ Tinh chỉnh tối ưu hóa bản phát hành và LTO trong `verum.toml`:
 ```toml
 [profile.release]
 opt_level = 3
-lto       = true
 
-[optimization]
-level    = 3
-size_opt = true
+[profile.release.linker]
+lto   = "full"
+strip = true
 
-[lto]
-enabled = true
-mode    = "full"
-
-[build]
+[runtime]
 panic = "abort"
 ```
 

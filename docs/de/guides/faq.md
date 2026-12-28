@@ -4,7 +4,7 @@ title: FAQ
 description: Antworten auf Fragen, die Sie sich noch vor der Installation gestellt haben.
 locale: "de"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/de/docs/guides/faq"
 ---
 
@@ -110,9 +110,11 @@ Der meiste Code nutzt [Verfeinerungstypen](/de/docs/language/refinement-types) +
 ### Muss ich alles beweisen? {#do-i-have-to-prove-everything}
 
 Nein. Verifikation ist ein [Spektrum](/de/docs/foundations/gradual-verification).
-Standard ist `@verify(static)` — Datenfluss-, CBGR- und Verfeinerungsprüfung
-ohne SMT. Sie schalten `@verify(formal)` oder strengere Stufen nur dort hinzu,
-wo es darauf ankommt.
+Die Profile `application` und `systems` verwenden standardmäßig `runtime` (während
+das Profil `research` in `dev`/`test` standardmäßig `formal` und in `release`
+`certified` verwendet, und `[verify].default_strategy` standardmäßig `"formal"` ist).
+Sie schalten `@verify(static)`, `@verify(formal)` oder strengere Stufen nur dort
+hinzu, wo es darauf ankommt.
 
 ### Welchen SMT-Solver verwendet es? {#which-smt-solver-does-it-use}
 
@@ -127,7 +129,10 @@ Siehe [SMT-Routing](/de/docs/verification/smt-routing).
 
 Standardmäßig 10 s pro Beweisverpflichtung (`solver_timeout_ms = 10000`). Bei einem Timeout wiederholt der Fallback den Versuch mit einem
 anderen Solver. Konfigurierbar in `verum.toml [verify]` über
-`solver_timeout_ms` und pro Modul über `[verify.modules."my.module"]`-Überschreibungen.
+`solver_timeout_ms` und benannte Profile `[verify.profiles.<name>]`
+(ausgewählt mit `--verify-profile <name>`; beachten Sie, dass `[verify.modules.*]`
+als zukunftsgerichtete Option geparst wird, aber noch nicht in das Dispatch
+verdrahtet ist).
 
 ### Kann ich Beweise einer externen Bibliothek prüfen, ohne sie neu zu verifizieren? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

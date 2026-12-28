@@ -4,7 +4,7 @@ title: Guia de estilo
 description: Nomenclatura, formatação, importações, idiomas — as convenções que a stdlib segue.
 locale: "pt-br"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/pt-br/docs/guides/style-guide"
 ---
 
@@ -180,7 +180,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Biblioteca padrão (`mount core.*`).
 2. Cogs externos.
-3. Cog atual (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Cog atual (`mount self.*`, `mount super.*`, `mount cog.*`, ou relativo a submódulo filho `mount .submod.*`).
 
 Uma linha em branco entre os grupos. Dentro de cada grupo, ordem alfabética.
 
@@ -193,8 +193,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Importações glob {#glob-imports}

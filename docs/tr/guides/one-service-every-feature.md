@@ -4,7 +4,7 @@ title: "Tek hizmet, her özellik"
 description: "Çoğu dilin sahip olmadığı Verum özellikleriyle kurulmuş bir paket kayıt defteri — her biri gerçek bir kuralda yerini hak ediyor."
 locale: "tr"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/tr/docs/guides/one-service-every-feature"
 ---
 
@@ -188,7 +188,7 @@ görüntüleme önizlemesi ise 8 bayttır; bunları karıştırmak, iki paketin
 aynı adresi paylaşmasıyla sonuçlanan türden bir hatadır.
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

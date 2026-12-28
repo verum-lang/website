@@ -4,7 +4,7 @@ title: "Guida di stile"
 description: "Convenzioni su nomi, formattazione, importazioni e idiomi seguite dalla stdlib."
 locale: "it"
 canonicalId: "guides/style-guide"
-canonicalSha256: "f48051facee65a43"
+canonicalSha256: "ad008d407bb423d9"
 slug: "/it/docs/guides/style-guide"
 ---
 
@@ -179,7 +179,7 @@ let v2 = User { name: "Bob", ..user };
 
 1. Libreria standard (`mount core.*`).
 2. Cog esterni.
-3. Cog corrente (`mount .self.*`, `mount .super.*`, `mount cog.*`).
+3. Cog corrente (`mount self.*`, `mount super.*`, `mount cog.*`, o `mount .submod.*` relativo a un modulo figlio).
 
 Una riga vuota tra i gruppi. All'interno di un gruppo, in ordine alfabetico.
 
@@ -192,8 +192,8 @@ mount core.time.Duration;
 mount http.{Request, Response};
 mount serde.Deserialize;
 
-mount .self.config.Config;
-mount .self.util.*;
+mount self.config.Config;
+mount self.util.*;
 ```
 
 ### Importazioni glob {#glob-imports}

@@ -104,9 +104,11 @@ Most code uses [refinement types](/docs/language/refinement-types) +
 ### Do I have to prove everything?
 
 No. Verification is a [spectrum](/docs/foundations/gradual-verification).
-Default is `@verify(static)` — dataflow, CBGR, and refinement
-checking without SMT. You opt into `@verify(formal)` or stronger only
-where it matters.
+The `application` and `systems` profiles default to `runtime` (while the
+`research` profile defaults to `formal` in `dev`/`test` and `certified`
+in `release`, and `[verify].default_strategy` defaults to `"formal"`). You
+opt into `@verify(static)`, `@verify(formal)`, or stronger only where it
+matters.
 
 ### Which SMT solver does it use?
 
@@ -121,8 +123,9 @@ See [SMT routing](/docs/verification/smt-routing).
 
 Default 10 s per obligation (`solver_timeout_ms = 10000`). On timeout, the
 fallback retries with a different solver. Configurable in `verum.toml [verify]`
-via `solver_timeout_ms` and per-module `[verify.modules."my.module"]`
-overrides.
+via `solver_timeout_ms` and named `[verify.profiles.<name>]` profiles
+(selected with `--verify-profile <name>`; note that `[verify.modules.*]`
+is parsed as forward-looking and is not yet wired into dispatch).
 
 ### Can I check proofs of an external library without re-verifying?
 

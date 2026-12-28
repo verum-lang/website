@@ -4,7 +4,7 @@ title: Sicurezza
 description: "Scrivere programmi Verum sicuri — e a cosa prestare attenzione."
 locale: "it"
 canonicalId: "guides/security"
-canonicalSha256: "f0ba7d78685ee741"
+canonicalSha256: "d41fbed87df95440"
 slug: "/it/docs/guides/security"
 ---
 
@@ -173,10 +173,15 @@ fn main() {
   `TrustStore.system()` con un fallback deterministico verso uno store vuoto
   sui backend macOS / Windows che falliscono.
 - Certificate pinning: costruisci un `TrustStore` dalle tue catene DER
-  fissate tramite `TrustStore.from_der(&[...])` e passalo come `opts.trust`.
-- Verifica dell'hostname — attiva per impostazione predefinita
-  (`opts.verify_hostname = true`) tramite matching SAN RFC 6125 §6.4.
-  Il fallback su CN **non è supportato** (deprecato).
+  fissate tramite `TrustStore.from_der(&[...])` e configuralo nel tuo
+  `ClientConfig` di handshake TLS 1.3 (nota che `ClientOptions` e
+  `QuicClientOptions` mantengono privati oggi i propri campi `trust` e
+  `verify_hostname` ed espongono `with_system_trust()` come builder
+  pubblico per il trust).
+- Verifica dell'hostname — abilitata per impostazione predefinita
+  all'interno di `ClientOptions` / `QuicClientOptions`
+  (`verify_hostname: true`) tramite matching SAN RFC 6125 §6.4. Il fallback
+  su CN **non è supportato** (deprecato).
 - [QUIC](/it/docs/stdlib/net/quic/) è limitato contro l'amplificazione a
   3× i byte ricevuti (§21.1) prima che la validazione del percorso si completi;
   nessuna configurazione necessaria — il limite è imposto direttamente in

@@ -4,7 +4,7 @@ title: FAQ
 description: Réponses aux questions que vous vous posiez avant l'installation.
 locale: "fr"
 canonicalId: "guides/faq"
-canonicalSha256: "a56cad230f99a890"
+canonicalSha256: "6693dc85d640b143"
 slug: "/fr/docs/guides/faq"
 ---
 
@@ -109,9 +109,11 @@ La majeure partie du code utilise des [types de raffinement](/fr/docs/language/r
 ### Dois-je tout prouver ? {#do-i-have-to-prove-everything}
 
 Non. La vérification est un [spectre](/fr/docs/foundations/gradual-verification).
-Le mode par défaut est `@verify(static)` — analyse de flux de données, CBGR et vérification de raffinements
-sans SMT. Vous n'activez `@verify(formal)` ou plus fort que là
-où cela compte.
+Les profils `application` et `systems` utilisent `runtime` par défaut (tandis que
+le profil `research` utilise `formal` par défaut en `dev`/`test` et `certified`
+en `release`, et `[verify].default_strategy` vaut `"formal"` par défaut). Vous
+n'activez `@verify(static)`, `@verify(formal)` ou plus fort que là où cela
+compte.
 
 ### Quel solveur SMT utilise-t-il ? {#which-smt-solver-does-it-use}
 
@@ -126,8 +128,10 @@ Voir [routage SMT](/fr/docs/verification/smt-routing).
 
 10 s par défaut par obligation (`solver_timeout_ms = 10000`). En cas
 d'expiration, le mécanisme de repli réessaie avec un autre solveur.
-Configurable dans `verum.toml [verify]` via `solver_timeout_ms` ainsi que par
-des surcharges par module `[verify.modules."my.module"]`.
+Configurable dans `verum.toml [verify]` via `solver_timeout_ms` et des profils
+nommés `[verify.profiles.<name>]` (sélectionnés avec `--verify-profile <name>` ;
+notez que `[verify.modules.*]` est analysé par anticipation et n'est pas encore
+raccordé à la répartition).
 
 ### Puis-je vérifier les preuves d'une bibliothèque externe sans revérifier ? {#can-i-check-proofs-of-an-external-library-without-re-verifying}
 

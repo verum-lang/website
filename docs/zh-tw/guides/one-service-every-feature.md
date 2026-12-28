@@ -4,7 +4,7 @@ title: 一個服務，展現所有特性
 description: 使用 Verum 具備而多數語言沒有的特性所建構的套件登錄庫——每一項特性皆因真實規則而存在。
 locale: "zh-tw"
 canonicalId: "guides/one-service-every-feature"
-canonicalSha256: "2a47cf1b54d0705f"
+canonicalSha256: "1df603385e59a7e5"
 slug: "/zh-tw/docs/guides/one-service-every-feature"
 ---
 
@@ -145,7 +145,7 @@ fn main() {
 登錄庫負責儲存摘要。完整摘要為 32 位元組，而顯示預覽為 8 位元組；將兩者混用正是導致兩個套件共用同一個位址的那類臭蟲。
 
 ```verum
-type Digest<const N: Int> is { bytes: List<Int> };
+type Digest<N: meta Int> is { bytes: List<Int> };
 
 pure fn address_of(d: Digest<32>) -> Int { 32 }
 pure fn preview_width(d: Digest<8>) -> Int { 8 }

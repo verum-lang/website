@@ -4,7 +4,7 @@ title: 语言对比
 description: "Verum 与 Rust、OCaml、Swift、Idris、Dafny 及 F* 的定位对比。"
 locale: "zh"
 canonicalId: "foundations/comparisons"
-canonicalSha256: "eee2e59237530fc8"
+canonicalSha256: "bbc4b8098ac2a3b4"
 slug: "/zh/docs/foundations/comparisons"
 ---
 
@@ -80,7 +80,7 @@ fn main() {
 
 ‡ 全局保留的核心关键字仅有 3 个（`let`、`fn`、`is`），但解析器会在变量绑定位置拒绝 54 个关键字标记。请参阅[关键字参考](/zh/docs/reference/keywords)。
 
-§ 编译器会词法分析 71 种标签拼写并映射到 48 种目标类型，其中目前仅有 16 种在 `core/` 中有声明；请参阅 [Verum 与 Rust](#verum-vs-rust) 下的警告说明。
+§ 实际生效的复合字面量表（`LiteralKind::Composite`）将 70 种标签拼写映射到 43 种不同的目标类型，其中目前有 16 种在 `core/` 中有声明；请参阅 [Verum 与 Rust](#verum-vs-rust) 下的警告说明。
 
 ---
 
@@ -112,13 +112,13 @@ fn main() {
 
 :::warning{title="其中大多数尚不能生成可用的值"}
 
-编译器目前能够识别 71 种标签拼写并映射到 48 种不同类型，但**其中只有 16 种类型存在于 `core/` 中——其余 32 种尚不存在**。`d#"2026-04-17"` 的定型结果是 `DateTime`，而 `core/time/` 并未声明该类型，因此无法对其调用任何方法；`sql#"..."` 定型为 `SqlQuery`，同样缺失。即便对于那 16 种已存在的类型，字面量在运行时存储的也只是一个普通字符串，因此方法调用实际上会分派到 `Text` 上——其实际影响已在 [cookbook/regex](/zh/docs/cookbook/regex) 中给出记录说明。
+在实际生效的 `LiteralKind::Composite` 路径上，编译器能够识别 70 种标签拼写并映射到 43 种不同类型，其中**有 16 种类型存在于 `core/` 中——其余 27 种尚不存在**。`d#"2026-04-17"` 定型为 `DateTime`，`url#"..."` 定型为 `Uri`，`core/` 中均未声明这两个类型，因此无法对其调用任何方法；`sql#"..."` 定型为 `SqlQuery`，同样缺失。在拥有底层支持类型的标签中，`sh#"..."`（`sh`/`shell`/`bash`）会直接降级为带参数转义的 `ShellCommand.new(...)`，而其余大多数标签在运行时仍存储普通文本——其实际影响已在 [cookbook/regex](/zh/docs/cookbook/regex) 中给出记录说明。
 
-上文列举的五种写法中有三种就属于这一情况。你可以用同样的方法核验其中任何一种——这两条命令就能说明全部事实：
+上文列举的五种写法中有三种就属于该缺失类型组。你可以用同样的方法核验其中任何一种——这两条命令就能说明全部事实：
 
 ```bash
-grep -rnE '^ *(public |pub )?type +DateTime\b' core/ --include='*.vr'
-grep -rnE '^ *(public |pub )?type +Url\b'      core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +DateTime\b'  core/ --include='*.vr'
+grep -rnE '^ *(public |pub )?type +JsonValue\b' core/ --include='*.vr'
 ```
 
 第一条不会输出任何内容，第二条则会输出一条类型声明。上述统计数字和词法分析都是真实的；但最终产出的带类型值在多数情况下尚未就绪。

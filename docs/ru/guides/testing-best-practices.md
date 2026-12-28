@@ -4,7 +4,7 @@ title: Лучшие практики тестирования
 description: "Документация Verum: лучшие практики тестирования."
 locale: "ru"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0f7b1e0d195cf6d9"
+canonicalSha256: "adf314482f8984ee"
 slug: "/ru/docs/guides/testing-best-practices"
 ---
 
@@ -58,7 +58,7 @@ fn main() {
    типизированные входные данные — генераторы на основе уточнений дают покрытие бесплатно.
 2. Одно утверждение на тестовый путь; пусть отчётность раннера по каждому тесту
    подскажет, какой именно путь упал.
-3. Помечайте медленные тесты через `@ignore(reason = "…")`, а не комментируйте их —
+3. Помечайте медленные тесты через `@ignore("…")`, а не комментируйте их —
    флаг `--include-ignored` оставляет их доступными для запуска.
 4. Используйте `@test_case` для табличных тестов; избегайте цикла `for`
    внутри одного теста — суффикс `[N]` даёт точный адрес сбоя.
@@ -228,18 +228,16 @@ fn cache_grows_with_writes() {
 ### Выбор `runs` и `seed` {#picking-runs-and-seed}
 
 ```verum
-// По умолчанию. Быстрая обратная связь при разработке.
+// По умолчанию — выполняет `[test].proptest_cases` (256 по умолчанию).
 @property fn fast(x: Int) { … }
-
-// Подозреваете редкий граничный случай? Увеличьте число прогонов. В CI это бесплатно.
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// Фиксация регрессии для CI — каждый раз ровно те же входные данные,
-// привязанные к известному историческому багу. Часто дополняют комментарием с номером бага.
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+Задайте количество прогонов и детерминированный сид воспроизведения в `verum.toml`
+(`[test].proptest_cases` и `[test].property_seed = "0x..."`) или через
+переопределения CLI (`-Z test.proptest_cases=10000`, `-Z test.property_seed=0xDEADBEEFCAFEBABE`).
+(Именованные аргументы на уровне отдельного теста, такие как `@property(runs = ...)` или
+`@property(seed = ...)`, в настоящее время не разбираются обработчиком аргументов
+атрибута и игнорируются во время выполнения.)
 
 ## `@test_case` — табличные тесты по правилам {#testcase-table-driven-tests-done-right}
 
@@ -290,7 +288,7 @@ fn char_counts() {
 
 ```verum
 @test
-@ignore(reason = "requires external platform fixture")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -373,17 +371,22 @@ verum test --test-threads 1    # сериализовать вопреки [test
 
 ### Асинхронные тесты {#async-tests}
 
-Обычный `@test` на `async fn` работает — раннер ожидает (await) возвращённую футуру
-в потоке теста:
+Учтите, что сгенерированная тестовая обёртка `verum test` вызывает каждую
+функцию `@test` синхронно (`public fn {runner}() -> Int { {name}(); 0 }`),
+поэтому запускайте асинхронную логику явно через синхронную тестовую обёртку или
+локальный исполнитель рантайма, а не рассчитывайте на то, что `@test` будет
+автоматически опрашивать обычную `async fn`, и проверяйте значения `Result` явно
+(`@test`, возвращающий `()`, не может пробрасывать ошибки через `?`):
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -515,13 +518,10 @@ fn parse_tiny_json() {
 # Зафиксируйте базовый уровень, с которым сможет сравнивать каждый
 verum bench --aot --save-baseline main
 
-# После ваших изменений — сравните
-verum bench --aot --baseline main
-
-# CI: упасть, если любой бенчмарк деградировал более чем на 5 %
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# После ваших изменений сравните с сохранённым базовым уровнем (человекочитаемый diff;
+# учтите, что `--format json` подавляет вывод сравнения с базовым уровнем, а `BenchResult`
+# не содержит поля `regressed`)
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 Критерий значимости: деградация фиксируется только тогда, когда (a) медиана
@@ -549,17 +549,31 @@ rm target/test/pbt-regressions.json   # сбросить; заново напо�
 фейковую реализацию контекста и привяжите её на время теста с помощью `provide`:
 
 ```verum
-// рабочий код
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
+// рабочий код
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -615,7 +629,7 @@ fn bigsum() {
 
 ### Отключение нестабильного теста удалением {#disabling-a-flaky-test-by-deletion}
 
-Тест — это ранняя сигнализация. Не убивайте его. `@ignore(reason = "requires external
+Тест — это ранняя сигнализация. Не убивайте его. `@ignore("requires external
 platform fixture")` сохраняет падение видимым в `--list` и в прогонах
 `--include-ignored`, не ломая CI. А затем *исправьте баг.*
 
@@ -644,9 +658,9 @@ fn make_request(...) { /* 60 строк настройки */ }
 - **Группируйте связанные тесты**, чтобы в файле было немного импортов.
   20 тестов, разделяющих один подключённый модуль, компилируются быстрее, чем 20 файлов,
   каждый из которых подключает свою копию.
-- **`@property(runs = …)` задавайте для конкретного теста, а не для всего проекта.**
-  Увеличивайте прогоны только там, где это приносит пользу; значения 256 по умолчанию
-  (`[test].proptest_cases`) быстро и достаточно для большинства свойств.
+- **Подбирайте подходящее значение `[test].proptest_cases`.** Значение 256 по умолчанию
+  быстро работает в цикле разработки; для ночного CI увеличивайте его через
+  `-Z test.proptest_cases=10000`.
 
 ## См. также {#see-also}
 

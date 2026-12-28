@@ -4,7 +4,7 @@ title: Najlepsze praktyki testowania
 description: "Dokumentacja Verum: Najlepsze praktyki testowania."
 locale: "pl"
 canonicalId: "guides/testing-best-practices"
-canonicalSha256: "0f7b1e0d195cf6d9"
+canonicalSha256: "adf314482f8984ee"
 slug: "/pl/docs/guides/testing-best-practices"
 ---
 
@@ -58,7 +58,7 @@ fn main() {
    typowane argumenty — generatory sterowane typami uściślającymi dają darmowe pokrycie.
 2. Jedna asercja na ścieżkę testową; pozwól raportowaniu per test w środowisku
    uruchomieniowym wskazać, która ścieżka zawiodła.
-3. Oznaczaj wolne testy za pomocą `@ignore(reason = "…")`, zamiast je
+3. Oznaczaj wolne testy za pomocą `@ignore("…")`, zamiast je
    zakomentowywać — flaga `--include-ignored` pozwala nadal je uruchamiać.
 4. Używaj `@test_case` do testów tabelarycznych; unikaj pętli `for`
    wewnątrz jednego testu — przyrostek `[N]` daje precyzyjne adresy błędów.
@@ -229,18 +229,17 @@ samej minimalnej wartości, własność jest poprawnie sformułowana.
 ### Dobór `runs` oraz `seed` {#picking-runs-and-seed}
 
 ```verum
-// Domyślnie. Szybka informacja zwrotna podczas programowania.
+// Domyślnie — uruchamia `[test].proptest_cases` (domyślnie 256).
 @property fn fast(x: Int) { … }
-
-// Podejrzewasz rzadki przypadek brzegowy? Zwiększ liczbę przebiegów. W CI nic nie kosztuje.
-@property(runs = 10_000)
-fn nightly(x: Int) { … }
-
-// Blokada regresji w CI — dokładnie te same dane wejściowe za każdym razem, powiązane
-// ze znanym historycznym błędem. Często z komentarzem wskazującym ten błąd.
-@property(seed = 0xDEADBEEFCAFEBABE)
-fn issue_42_repro(x: Int) { … }
 ```
+
+Skonfiguruj liczbę przypadków oraz ziarno deterministycznego powtarzania w pliku
+`verum.toml` (`[test].proptest_cases` oraz `[test].property_seed = "0x..."`) albo
+przez nadpisania CLI (`-Z test.proptest_cases=10000`,
+`-Z test.property_seed=0xDEADBEEFCAFEBABE`).
+(Nazwane argumenty dla pojedynczych testów, takie jak `@property(runs = ...)` lub
+`@property(seed = ...)`, nie są obecnie parsowane przez moduł obsługi argumentów
+atrybutów i są ignorowane w czasie wykonania.)
 
 ## `@test_case` — dobrze zrobione testy tabelaryczne {#testcase-table-driven-tests-done-right}
 
@@ -291,7 +290,7 @@ i od razu widzisz pełny obraz awarii.
 
 ```verum
 @test
-@ignore(reason = "requires external platform fixture")
+@ignore("requires external platform fixture")
 fn deletes_directory_recursively() { … }
 ```
 
@@ -375,17 +374,23 @@ diagnostyki można było od razu wykluczyć współbieżność.
 
 ### Testy asynchroniczne {#async-tests}
 
-Zwykły test `@test` na funkcji `async fn` działa od razu — program uruchomieniowy
-oczekuje na zwrócony obiekt future w wątku testowym:
+Zwróć uwagę, że wygenerowana przez `verum test` otoczka uruchomieniowa wywołuje
+każdą funkcję `@test` synchronicznie (`public fn {runner}() -> Int { {name}(); 0 }`),
+dlatego steruj logiką asynchroniczną jawnie przez synchroniczną funkcję
+opakowującą lub lokalny egzekutor środowiska uruchomieniowego zamiast oczekiwać,
+że `@test` automatycznie odpyta zwykłą funkcję `async fn`, i jawnie sprawdzaj
+wartości `Result` asercjami (test `@test` zwracający `()` nie może propagować
+błędów za pomocą `?`):
 
 ```verum
 type ApiClient is protocol {
-    async fn get_profile(&self, id: Int) -> Result<Profile, Error>;
+    fn get_profile(&self, id: Int) -> Result<Profile, Error>;
 };
 
 @test
-async fn fetches_user_profile() {
-    let profile = client.get_profile(42).await?;
+fn fetches_user_profile() {
+    let client = FakeApiClient.with_alice();
+    let profile = assert_ok(client.get_profile(42));
     assert_eq(profile.name, "Alice");
 }
 ```
@@ -520,13 +525,10 @@ własnościowe](/pl/docs/tooling/property-testing#gotchas)**.
 # Zapisz punkt odniesienia, z którym każdy może porównywać wyniki
 verum bench --aot --save-baseline main
 
-# Po wprowadzeniu zmiany porównaj
-verum bench --aot --baseline main
-
-# CI: zakończ błędem, jeśli dowolny benchmark zwolnił o więcej niż 5%
-verum bench --aot --baseline main --noise-threshold 5.0 \
-  --format json > diff.json
-jq -e '.results[] | select(.regressed == true) | empty' diff.json
+# Po wprowadzeniu zmiany porównaj z zapisanym punktem odniesienia (czytelne dla człowieka
+# porównanie; zwróć uwagę, że `--format json` pomija dane porównania z punktem
+# odniesienia, a `BenchResult` nie zawiera pola `regressed`)
+verum bench --aot --baseline main --noise-threshold 5.0
 ```
 
 Test istotności: regresja jest zgłaszana wyłącznie wtedy, gdy (a) mediana
@@ -557,17 +559,31 @@ Zdefiniuj fałszywą implementację kontekstu i zwiąż ją na czas trwania test
 za pomocą `provide`:
 
 ```verum
-// kod produkcyjny
+mount core.base.result.Error;
+mount core.context.standard.{Database, QueryRow};
+
 type Profile is { name: Text, age: Int };
 
 implement Profile {
-    fn from_row(row: &List<Text>) -> Result<Profile, Error> {
-        Result.Ok(Profile { name: row[0].clone(), age: row[1].parse_int()? })
+    fn from_row(row: &QueryRow) -> Result<Profile, Error> {
+        let name = row.get_index(0)
+            .ok_or_else(|| Error.new("missing name column"))?;
+        let raw_age = row.get_index(1)
+            .ok_or_else(|| Error.new("missing age column"))?;
+        let age = raw_age.parse_int()
+            .map_err(|e| Error.new(f"invalid age: {e}"))?;
+        Result.Ok(Profile { name: name.clone(), age })
     }
 }
 
+// kod produkcyjny
 fn fetch_profile(id: UserId) -> Result<Profile, Error> using [Database] {
-    let row = Database.query(f"select name, age from users where id = {id}")?;
+    let result = Database.query(
+        "select name, age from users where id = ?",
+        [f"{id}"],
+    ).map_err(Error.new)?;
+    let row = result.rows.first()
+        .ok_or_else(|| Error.new(f"user {id} not found"))?;
     Profile.from_row(&row)
 }
 
@@ -623,7 +639,7 @@ pętla odpytująca z limitem czasu, fałszywy zegar) i sprawdź ten stan.
 
 ### Wyłączanie niestabilnego testu przez usunięcie {#disabling-a-flaky-test-by-deletion}
 
-Taki test to kanarek w kopalni. Nie zabijaj go. `@ignore(reason = "requires external
+Taki test to kanarek w kopalni. Nie zabijaj go. `@ignore("requires external
 platform fixture")` sprawia, że problem pozostaje widoczny w `--list` oraz w
 uruchomieniach `--include-ignored` bez blokowania CI. A potem *napraw błąd*.
 
@@ -653,9 +669,9 @@ powyższe testy testują funkcję pomocniczą, a nie Twój system.
 - **Grupuj powiązane testy**, aby plik miał niewielką liczbę importów.
   20 testów współdzielących jeden zamontowany moduł kompiluje się szybciej niż
   20 plików, z których każdy montuje własną kopię.
-- **`@property(runs = …)` ustawiaj per test, nie dla całego projektu.** Zwiększaj
-  liczbę przebiegów tylko tam, gdzie ma to sens; domyślne 256 przypadków
-  (`[test].proptest_cases`) jest szybkie i w większości przypadków wystarczające.
+- **Dobieraj odpowiednią wartość `[test].proptest_cases`.** Domyślne 256
+  przypadków jest szybkie w pętli deweloperskiej; dla nocnych przebiegów CI
+  zwiększ je flagą `-Z test.proptest_cases=10000`.
 
 ## Zobacz także {#see-also}
 

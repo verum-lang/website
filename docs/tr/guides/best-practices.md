@@ -4,7 +4,7 @@ title: "En iyi uygulamalar"
 description: "Standart kütüphanenin ve üretim düzeyindeki Verum kodlarının üzerinde birleştiği örüntüler."
 locale: "tr"
 canonicalId: "guides/best-practices"
-canonicalSha256: "2afa46aaa69e26e9"
+canonicalSha256: "f44188e3f432defa"
 slug: "/tr/docs/guides/best-practices"
 ---
 
@@ -104,10 +104,14 @@ parçalarını yeniden kullanır ve çözücüyü hızlandırır.
 
 ## `@verify(static)` ile başlayın, karşılığını aldığı yerde yükseltin {#start-with-verify-static-upgrade-where-it-pays}
 
-Her işlev statik doğrulamayı ücretsiz alır. Sözleşmelerin değerler
+`application` ve `systems` profilleri varsayılan olarak `@verify(runtime)`
+kullanır (ve `verum verify` çalıştırdığınızda `[verify].default_strategy`
+varsayılan olarak `"formal"` değerindedir), bu nedenle SMT olmadan hızlı
+derleme zamanı veri akışı/CBGR denetimleri istediğiniz yerlerde
+`@verify(static)` seçeneğini tercih edin. Sözleşmelerin değerler
 üzerinde gerçekten akıl yürüttüğü işlevlerde `@verify(formal)`
-kullanın. Güvenlik açısından kritik alanlar — kriptografi, protokol
-değişmezleri, çekirdekler — için `@verify(thorough)` tercih edin.
+kullanın ve güvenlik açısından kritik kodlar — kriptografi, protokol
+değişmezleri ve çekirdekler — için `@verify(thorough)` tercih edin.
 
 ## Yapılandırılmış eşzamanlılığı tercih edin {#prefer-structured-concurrency}
 
