@@ -5,7 +5,7 @@ description: "Kronika autoaplikacji z §20.4 — jak specyfikacja architektury C
 slug: "/pl/docs/architecture-types/cve/architectural-revisions"
 locale: "pl"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE — kronika rewizji architektonicznych {#cve-architectural-revisions-chronicle}
@@ -253,9 +253,9 @@ zachowanie bez zmian).
 - [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)
   zgłasza błąd o poziomie `Error` dla każdego cogu ze `strict: true`
   bez zadeklarowanego `Purpose` — predykat `check_boundless_audit` w
-  `crates/verum_kernel/src/arch_anti_pattern.rs`;
-- funkcja kończąca dyspozytora audytu sprawdza zadeklarowane progi
-  przed wydaniem werdyktu.
+  `crates/verum_kernel/src/arch_anti_pattern.rs` (obecnie sprawdza
+  `d.purpose.is_some()`; `k_min`/`v_min`/`e_min` są parsowane i
+  przechowywane w `ShapeDeclarations` dla dalszych konsumentów audytu).
 
 ### Defekt 3 — Niejawny uniwersalizm poznawczo-metodologiczny {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -578,18 +578,23 @@ typy pierwszej klasy oraz dedykowany antywzorzec po obu stronach:
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`**
    — pakuje świadka obok `purpose`, `substrate`, `anchoring` oraz
    `e_sense`.
-4. **`AP-040 SelfReferenceWithoutOperator`** — uruchamia się (`Error`
-   w trybie ścisłym, `Warning` w pozostałych przypadkach), gdy
-   `Shape` cogu wykazuje wzorzec self-X (`self_path` w
-   `composes_with`, znacznikach zasobów `Read`/`Write` albo
-   znacznikach `CustomCapability` w `exposes`/`requires`), podczas
-   gdy `declarations.self_reference` ma wartość `Maybe.None`.
+4. **`AP-040 SelfReferenceWithoutOperator`** — predykat jądra
+   (`check_self_reference_without_operator`), który uruchamia się
+   (`Error` w trybie ścisłym, `Warning` w pozostałych przypadkach),
+   gdy podano `ctx.self_module_path`, a `Shape` cogu wykazuje
+   wzorzec self-X (`self_path` w `composes_with`, znacznikach
+   zasobów `Read`/`Write` albo znacznikach `CustomCapability` w
+   `exposes`/`requires`), podczas gdy `declarations.self_reference`
+   ma wartość `Maybe.None`. (Gdy `ctx.self_module_path` jest puste,
+   predykat zwraca `None`; podłączenie `self_module_path` w
+   `phase_ats_v`, `verum arch check` oraz `verum audit --arch-corpus`
+   jest śledzone niezależnie od predykatu jądra i sondy.)
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    pomost rozliczenia jądra w `core/architecture/anti_patterns.vr`.
 
 Zamknięcie podnosi §16 z rangi nieformalnego protokołu przeglądu do
-typowanej właściwości architektonicznej L4 wymuszanej w czasie
-sprawdzania. Zob.:
+typowanej właściwości architektonicznej L4 w katalogu jądra i zestawie
+sond. Zob.:
 
 - [wpis `AP-040`](../anti-patterns/articulation.md#ap-040) w celu
   zapoznania się z predykatem, zakresem detekcji i przepisem

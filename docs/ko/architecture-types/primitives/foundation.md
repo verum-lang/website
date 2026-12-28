@@ -5,7 +5,7 @@ description: "Foundation 프리미티브: ZfcTwoInacc, Hott, Cubical, Cic, Mltt,
 slug: "/ko/docs/architecture-types/primitives/foundation"
 locale: "ko"
 canonicalId: "architecture-types/primitives/foundation"
-canonicalSha256: "81df84a1a60e7f99"
+canonicalSha256: "aef57ac7ef4c4b2b"
 ---
 
 # Foundation — 메타이론 프로파일 {#foundation-meta-theoretic-profile}
@@ -67,9 +67,10 @@ Verum의 표준 ZFC 메타이론으로 구현되어 있습니다.
 
 비-ZFC 정규 배리언트(`Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`)는 자체 `.vr`
 의미론이 건전성을 위해 해당 기초론의 공리를 필요로 하는 cog를 위해 예약되어
-있습니다. ZFC로 구현된 cog에 ZFC 전용 공리만 인용하면서 `Foundation.Hott`
-태그를 붙이면 [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)가
-발생합니다.
+있습니다. `verum_kernel::arch_anti_pattern`에서 인용된 공리와 모순되는 기초론을
+주장하는 것은 [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)에
+해당합니다(현재 커널 테스트/프로브에서 실행되며, `foundation_forgeries`는 아직
+`phase_ats_v`나 `verum audit --arch-corpus`에 의해 채워지지 않음).
 
 ## 3. Foundation 호환성 표 {#3-foundation-compatibility-table}
 
@@ -97,8 +98,8 @@ Verum의 표준 ZFC 메타이론으로 구현되어 있습니다.
 
 ## 4. 기초론 연결하기 — `@framework(bridge_corpus, ...)` 및 `@arch_corpus` {#4-bridging-foundations-framework-bridgecorpus-and-archcorpus}
 
-호환되지 않는 기초론에 속한 두 cog를 합성해야 할 때, ATS-V는 두 가지 실제
-속성 표면을 통해 교차 기초론 다리를 기록합니다.
+호환되지 않는 기초론에 속한 두 cog를 합성해야 할 때, ATS-V는 두 가지 속성
+표면을 통해 교차 기초론 이음매를 문서화합니다.
 
 1. `@framework(bridge_corpus, "...")`를 통한 **연결 공리 또는 정리 위의 인용 마커**:
 
@@ -108,7 +109,8 @@ public axiom lift_hott_to_zfc() -> Bool;
 ```
 
 2. `@arch_corpus(foundation_bridges: [...])`를 통한 **코퍼스 수준 다리 선언**
-   (`verum_kernel::arch_parse::parse_arch_corpus`가 파싱함):
+   (`verum_kernel::arch_parse::parse_arch_corpus`가 파싱하며, 현재 커널 단위
+   테스트 외부에는 컴파일러/CLI 호출자가 없음):
 
 ```verum
 @arch_corpus(
@@ -125,16 +127,17 @@ public axiom lift_hott_to_zfc() -> Bool;
 module my_app.root;
 ```
 
-이 다리는 다음과 같은 역할을 합니다.
+현재 검사기 연결 상태에 관한 참고 사항:
 
-- 명명된 쌍에 대한 교차 기초론 합성을 승인하여 감사자가
-  `AP-005 FoundationDrift`가 무시된 것이 아니라 다리로 연결되었음을 확인할 수
-  있게 합니다.
-- 프로젝트의 기계 판독 가능한 신뢰 경계(trusted boundary)의 일부로서
-  `verum audit --framework-axioms` 및 `verum audit --foundation-profiles`에
-  표시됩니다.
-- 해석 정리를 명시적으로 드러내어, 이음매를 가로지르는 건전성이 인용된 해석에
-  기반함을 분명히 합니다.
+- `@framework(bridge_corpus, "...")`는 프로젝트의 기계 판독 가능한 신뢰 경계
+  (trusted boundary)의 일부로서 `verum audit --framework-axioms` 및
+  `verum audit --foundation-profiles`에 표시되어, 감사자에게 해석 정리를
+  명시적으로 드러냅니다.
+- 현재 `check_foundation_drift`(`AP-005`)와
+  `check_foundation_consistency`(`CorpusInvariant.FoundationConsistency`) 모두
+  `foundation_bridges`나 `@framework(bridge_corpus, ...)`를 근거로 호환되지
+  않는 기초론 쌍을 억제하지 않으며, 다리 인식 기반의 자동 억제는 아직 컴파일러나
+  CLI에 연결되지 않았습니다.
 
 ## 5. 기초론이 중요한 이유 — 건전성 귀결 {#5-why-foundations-matter-soundness-consequences}
 
@@ -243,7 +246,7 @@ public fn lambda_pi_foundation() -> Foundation {
 |--------------|-------|---------|
 | [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | 직접 합성 | 다리 없이 기초론이 같지도 않고 직접 포섭되지도 않는(`Mltt → Cic`, `Hott → Cubical`) 두 cog를 합성함 |
 | [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | 다중 홉(`depth ≥ 2`) | 추이적 `composes_with` 체인이 다리 없이 호환되지 않는 기초론에 도달함 |
-| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | 선언 ↔ 인용 | 선언된 `Shape.foundation`이 `@framework(...)` 선언이 인용하는 프레임워크 코퍼스와 모순됨 |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | 선언 ↔ 인용 | 선언된 `Shape.foundation`이 인용된 프레임워크 공리와 모순됨 (테스트/프로브에서 실행되는 커널 술어; `foundation_forgeries`는 컴파일러/CLI에 아직 연결되지 않음) |
 | [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | 선언 ↔ 본문 | 본문이 `Shape.foundation`에 의해 직접 포섭되지 않는 외부 기초론의 구문을 인용함 |
 
 또한 [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)은
@@ -281,11 +284,13 @@ module my_app.bridges.hott_to_zfc;
 public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-코퍼스 루트의 `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs",
-"bridge_corpus")])`와 짝을 이루면, 감사 파이프라인은 `verum audit --arch-corpus`를
-통해 각 cog의 선언된 기초론을 열거하고 `verum audit --framework-axioms`와
-`verum audit --foundation-profiles`를 통해 핵심 역할을 하는 다리 인용을
-표면화합니다.
+`verum audit --arch-corpus`는 각 cog의 선언된 기초론을 열거하고(다리로 연결되지
+않은 교차 기초론 피어를 `AP-005` / `AP-019`를 통해 플래그 지정),
+`verum audit --framework-axioms`와 `verum audit --foundation-profiles`는
+핵심 역할을 하는 `@framework(bridge_corpus, ...)` 인용을 표면화합니다.
+(`@arch_corpus(foundation_bridges: ...)`는 커널 테스트에서
+`verum_kernel::arch_parse::parse_arch_corpus`에 의해 파싱되며, CLI에서
+`AP-005`를 억제하도록 아직 연결되지는 않았습니다.)
 
 ## 10. 상호 참조 {#10-cross-references}
 

@@ -5,7 +5,7 @@ description: "MsfsStratum ilkelinin tanıtımı: bir cog'un mantıksal kabul edi
 slug: "/tr/docs/architecture-types/primitives/stratum"
 locale: "tr"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "7563d3a9b42faab4"
+canonicalSha256: "32ffea82b3b72ca3"
 ---
 
 # Stratum — mantıksal kabul edilebilirlik katmanı {#stratum-logical-admissibility-stratum}
@@ -175,15 +175,18 @@ ATS-V'nin cog başına `(Foundation, MsfsStratum)` bildirimi, Verum'un
 teorem düzeyindeki MSFS koordinatı düzeneğiyle birlikte çalışır:
 
 - **`verum audit --arch-corpus`** açıklanmış her cog'u gezer, her
-  cog'un `foundation` ve `stratum` etiketlerini raporlar ve tüm 46
-  anti-kalıp denetimini çalıştırır — bunlar arasında
+  cog'un `foundation` ve `stratum` etiketlerini raporlar ve külliyata
+  bağlı anti-kalıp denetimlerini çalıştırır — bunlar arasında
   [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
-  (kabul edilemez `LAbs`),
-  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)
-  (cog'lar arası temel uyuşmazlığı) ve
+  (kabul edilemez `LAbs`) ile
+  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) /
+  [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)
+  (cog'lar arası temel uyuşmazlıkları) yer alır. Gövde-vs-bildirilen
+  temel denetimi olan
   [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
-  (bildirilen `Foundation` tarafından doğrudan kapsanmayan yabancı bir
-  temele atıf yapan gövde yapıları) yer alır.
+  derleyicinin `phase_ats_v` aşamasında çalışır (`verum audit --arch-corpus`
+  komutunun `foreign_foundation_constructs` alanını boş bıraktığını
+  unutmayın).
 - **`verum audit --coord`**, **`--coord-consistency`** ve
   **`--no-coord`**, kanıt terimleri üzerinde teorem düzeyindeki
   `(Framework, ν, τ)` MSFS koordinatını hesaplar ve doğrular (bkz.

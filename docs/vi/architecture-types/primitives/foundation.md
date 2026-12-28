@@ -5,7 +5,7 @@ description: "Thành phần nguyên thủy Foundation: ZfcTwoInacc, Hott, Cubica
 slug: "/vi/docs/architecture-types/primitives/foundation"
 locale: "vi"
 canonicalId: "architecture-types/primitives/foundation"
-canonicalSha256: "81df84a1a60e7f99"
+canonicalSha256: "aef57ac7ef4c4b2b"
 ---
 
 # Foundation — hồ sơ siêu lý thuyết {#foundation-meta-theoretic-profile}
@@ -69,10 +69,13 @@ cài đặt trong siêu lý thuyết ZFC chuẩn của Verum.
 
 Các biến thể chuẩn tắc không phải ZFC (`Hott`, `Cubical`, `Cic`, `Mltt`,
 `Eff`) được dành riêng cho các cog mà ngữ nghĩa `.vr` của chính chúng
-đòi hỏi các tiên đề của nền tảng đó để đảm bảo tính đúng đắn. Gắn thẻ
-`Foundation.Hott` cho một cog được cài đặt theo ZFC trong khi chỉ trích
-dẫn các tiên đề thuần ZFC sẽ kích hoạt
-[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023).
+đòi hỏi các tiên đề của nền tảng đó để đảm bảo tính đúng đắn. Trong
+`verum_kernel::arch_anti_pattern`, việc khẳng định một nền tảng mâu thuẫn
+với các tiên đề được trích dẫn tương ứng với
+[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)
+(hiện được kiểm nghiệm trong các kiểm thử/probe của nhân;
+`foundation_forgeries` chưa được điền bởi `phase_ats_v` hay
+`verum audit --arch-corpus`).
 
 ## 3. Bảng tương thích nền tảng {#3-foundation-compatibility-table}
 
@@ -103,8 +106,7 @@ quan đến `CustomFoundation` — đều đòi hỏi một cầu nối hàm t�
 ## 4. Cầu nối giữa các nền tảng — `@framework(bridge_corpus, ...)` và `@arch_corpus` {#4-bridging-foundations-framework-bridgecorpus-and-archcorpus}
 
 Khi hai cog thuộc các nền tảng không tương thích cần kết hợp với nhau,
-ATS-V ghi nhận cầu nối liên nền tảng thông qua hai bề mặt thuộc tính
-thực tế:
+ATS-V ghi chép đường nối liên nền tảng thông qua hai bề mặt thuộc tính:
 
 1. **Dấu trích dẫn trên tiên đề hoặc định lý làm cầu nối** thông qua
    `@framework(bridge_corpus, "...")`:
@@ -116,7 +118,8 @@ public axiom lift_hott_to_zfc() -> Bool;
 
 2. **Khai báo cầu nối ở cấp kho** thông qua
    `@arch_corpus(foundation_bridges: [...])` (được phân tích cú pháp bởi
-   `verum_kernel::arch_parse::parse_arch_corpus`):
+   `verum_kernel::arch_parse::parse_arch_corpus`, vốn hiện chưa có bên gọi
+   từ trình biên dịch/CLI bên ngoài các kiểm thử đơn vị của nhân):
 
 ```verum
 @arch_corpus(
@@ -133,15 +136,19 @@ public axiom lift_hott_to_zfc() -> Bool;
 module my_app.root;
 ```
 
-Cầu nối này:
+Lưu ý về nối dây bộ kiểm tra hiện tại:
 
-- Cấp phép kết hợp liên nền tảng cho cặp được đặt tên để các kiểm toán
-  viên thấy lý do `AP-005 FoundationDrift` đã được bắc cầu thay vì bị bỏ qua.
-- Xuất hiện trong `verum audit --framework-axioms` và
+- `@framework(bridge_corpus, "...")` xuất hiện trong
+  `verum audit --framework-axioms` và
   `verum audit --foundation-profiles` như một phần của ranh giới tin
-  cậy có thể đọc bằng máy của dự án.
-- Làm cho định lý diễn giải trở nên tường minh — tính đúng đắn qua
-  đường nối dựa trên phép diễn giải được trích dẫn.
+  cậy có thể đọc bằng máy của dự án, làm cho định lý diễn giải trở nên
+  tường minh đối với các kiểm toán viên.
+- Hiện tại cả `check_foundation_drift` (`AP-005`) lẫn
+  `check_foundation_consistency` (`CorpusInvariant.FoundationConsistency`)
+  đều không triệt tiêu các cặp nền tảng không tương thích dựa trên
+  `foundation_bridges` hoặc `@framework(bridge_corpus, ...)`; việc triệt
+  tiêu tự động có nhận biết cầu nối chưa được nối dây vào trình biên dịch
+  hay CLI.
 
 ## 5. Tại sao nền tảng lại quan trọng — hệ quả về tính đúng đắn {#5-why-foundations-matter-soundness-consequences}
 
@@ -254,7 +261,7 @@ Bốn phản mẫu thực thi kỷ luật nền tảng trên các khai báo, ph�
 |----------|---------|---------------------|
 | [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | Kết hợp trực tiếp | Kết hợp hai cog có nền tảng không bằng nhau và cũng không được bao hàm trực tiếp (`Mltt → Cic`, `Hott → Cubical`) mà không có cầu nối |
 | [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | Nhiều bước (`depth ≥ 2`) | Chuỗi `composes_with` bắc cầu chạm tới một nền tảng không tương thích mà không có cầu nối |
-| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Khai báo ↔ trích dẫn | `Shape.foundation` đã khai báo mâu thuẫn với kho khung lý thuyết được trích dẫn bởi các khai báo `@framework(...)` |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Khai báo ↔ trích dẫn | `Shape.foundation` đã khai báo mâu thuẫn với các tiên đề khung lý thuyết được trích dẫn (vị từ ở nhân được kiểm nghiệm bởi các kiểm thử/probe; `foundation_forgeries` chưa được nối dây trong trình biên dịch/CLI) |
 | [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | Khai báo ↔ phần thân | Phần thân trích dẫn các cấu trúc từ một nền tảng ngoại lai không được bao hàm trực tiếp bởi `Shape.foundation` |
 
 Ngoài ra, [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
@@ -292,11 +299,14 @@ module my_app.bridges.hott_to_zfc;
 public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-Khi ghép đôi với `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs",
-"bridge_corpus")])` tại gốc của kho, đường ống kiểm toán sẽ liệt kê nền
-tảng đã khai báo của từng cog thông qua `verum audit --arch-corpus` và
-hiển thị trích dẫn cầu nối chịu tải thông qua
-`verum audit --framework-axioms` và `verum audit --foundation-profiles`.
+`verum audit --arch-corpus` liệt kê nền tảng đã khai báo của từng cog
+(gắn cờ các đối tác liên nền tảng chưa bắc cầu qua `AP-005` / `AP-019`),
+trong khi `verum audit --framework-axioms` và
+`verum audit --foundation-profiles` hiển thị trích dẫn
+`@framework(bridge_corpus, ...)` chịu tải. (`@arch_corpus(foundation_bridges: ...)`
+được phân tích cú pháp bởi `verum_kernel::arch_parse::parse_arch_corpus`
+trong các kiểm thử của nhân và chưa được nối dây để triệt tiêu `AP-005`
+trong CLI.)
 
 ## 10. Tham chiếu chéo {#10-cross-references}
 

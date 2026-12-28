@@ -5,7 +5,7 @@ description: "Biên niên sử tự áp dụng §20.4 — cách đặc tả ki�
 slug: "/vi/docs/architecture-types/cve/architectural-revisions"
 locale: "vi"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE — biên niên sử sửa đổi kiến trúc {#cve-architectural-revisions-chronicle}
@@ -241,9 +241,10 @@ bảo toàn nguyên trạng không thay đổi).
 - [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)
   kích hoạt ở mức nghiêm trọng `Error` trên mọi cog có `strict: true` mà
   không khai báo `Purpose` — vị từ `check_boundless_audit` trong
-  `crates/verum_kernel/src/arch_anti_pattern.rs`;
-- hàm kết thúc của bộ điều phối kiểm toán tham chiếu các ngưỡng đã khai báo
-  trước khi đưa ra phán quyết.
+  `crates/verum_kernel/src/arch_anti_pattern.rs` (hiện kiểm tra
+  `d.purpose.is_some()`; `k_min`/`v_min`/`e_min` được phân tích cú pháp
+  và lưu trên `ShapeDeclarations` cho các thành phần tiêu thụ kiểm toán
+  ở tầng sau).
 
 ### Khiếm khuyết 3 — Chủ nghĩa phổ quát nhận thức-phương pháp luận ngầm định {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -538,17 +539,23 @@ một phản mẫu chuyên biệt ở cả hai phía:
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`**
    — đóng gói chứng nhân song hành cùng `purpose`, `substrate`,
    `anchoring`, và `e_sense`.
-4. **`AP-040 SelfReferenceWithoutOperator`** — kích hoạt (`Error` ở
-   chế độ strict, `Warning` ở chế độ khác) khi `Shape` của cog biểu hiện
-   một mẫu tự-X (`self_path` trong `composes_with`, các thẻ tài nguyên
-   `Read`/`Write`, hoặc các thẻ `CustomCapability` trong `exposes`/`requires`)
-   trong khi `declarations.self_reference` là `Maybe.None`.
+4. **`AP-040 SelfReferenceWithoutOperator`** — vị từ nhân
+   (`check_self_reference_without_operator`) kích hoạt (`Error` ở
+   chế độ strict, `Warning` ở chế độ khác) khi `ctx.self_module_path`
+   được cung cấp và `Shape` của cog biểu hiện một mẫu tự-X
+   (`self_path` trong `composes_with`, các thẻ tài nguyên
+   `Read`/`Write`, hoặc các thẻ `CustomCapability` trong
+   `exposes`/`requires`) trong khi `declarations.self_reference` là
+   `Maybe.None`. (Khi `ctx.self_module_path` rỗng, vị từ trả về `None`;
+   việc nối `self_module_path` trong `phase_ats_v`, `verum arch check`,
+   và `verum audit --arch-corpus` được theo dõi tách biệt với vị từ nhân
+   và bộ thăm dò.)
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    cầu nối xác chứng tại nhân trong `core/architecture/anti_patterns.vr`.
 
 Việc khép lại này nâng §16 từ một giao thức rà soát không chính thức
-thành một thuộc tính kiến trúc L4 định kiểu được cưỡng chế tại thời điểm
-kiểm tra. Xem:
+thành một thuộc tính kiến trúc L4 định kiểu trong danh mục nhân và bộ
+kiểm tra thăm dò. Xem:
 
 - Mục [`AP-040`](../anti-patterns/articulation.md#ap-040) để biết vị từ,
   phạm vi phát hiện và cách khắc phục.

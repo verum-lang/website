@@ -5,7 +5,7 @@ description: "Prymityw Capability: każde uprawnienie architektoniczne jest wart
 slug: "/pl/docs/architecture-types/primitives/capability"
 locale: "pl"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability — pierwszoklasowa możliwość {#capability-first-class-possibility}
@@ -246,9 +246,12 @@ public fn registry_capabilities() -> List<Capability> {
 ```
 
 Obie formy tworzą dokładnie te same kanoniczne wartości wariantów `Capability`.
-Zestaw testów międzyplatformowej zgodności ([cross-side-pin](../cross-side-pin.md))
-weryfikuje, że wszystkie trzynaście konstruktorów uprawnień i oba konstruktory wygaśnięcia
-istnieją w `core/architecture/types.vr` ze stabilnymi sygnaturami.
+Zestaw testów międzyplatformowej zgodności ([cross-side-pin](../cross-side-pin.md),
+poprzez `pin_capability_variants_aligned`) przypina dziewięć wariantów
+`Capability`, `capability_tag` oraz `CapabilitySchema` pomiędzy
+`core/architecture/types.vr` a `verum_kernel`; trzynaście pomocniczych
+konstruktorów `capability_*` oraz dwa `expiration_*` to czyste
+wygodne konstruktory w języku Verum zbudowane bezpośrednio na tych wariantach.
 
 ### 4.6 Kiedy używać wariantów kanonicznych bezpośrednio {#4-6-when-to-use-canonical-variants-directly}
 
@@ -376,10 +379,13 @@ wariantu `Capability`. Verum stosuje dyscyplinę ilościowej teorii typów
 
 *Wiązanie* uprawnienia dziedziczy dyscyplinę krotności swojego
 miejsca wiązania. Uprawnienie liniowe — takie, które może zostać użyte
-dokładnie raz — jest wiązane pod `@quantity(1)` (naruszenia są
-oznaczane przez `AP-002 CapabilityLeak` oraz `AP-016 CapabilityDuplication`).
-Sam *typ* `Capability` pozostaje mały (dziewięć wariantów) i
-deleguje krotność do istniejącej powierzchni substrukturalnej.
+dokładnie raz — jest wiązane pod `@quantity(1)` (naruszenia odpowiadają
+antywzorcom `AP-002 CapabilityLeak` oraz `AP-016 CapabilityDuplication`
+w `verum_kernel::arch_anti_pattern`, które są weryfikowane przez testy/sondy
+jądra i nie są jeszcze podłączone do `PhaseInputs` ani
+`verum audit --arch-corpus`). Sam *typ* `Capability` pozostaje mały
+(dziewięć wariantów) i deleguje krotność do istniejącej powierzchni
+substrukturalnej.
 
 ## 9. Uprawnienie a system kontekstów — pomost między nimi {#9-capability-and-the-context-system-bridging-the-two}
 

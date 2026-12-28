@@ -5,7 +5,7 @@ description: "Tier プリミティブ：cog のコードがどこで実行され
 slug: "/ja/docs/architecture-types/primitives/tier"
 locale: "ja"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier — 実行配置 {#tier-execution-placement}
@@ -83,7 +83,7 @@ GPU ティアは GPU 向けのコンパイルおよび実行を指定します�
 - **定常状態:** 並列、ベクトル化された GPU ネイティブ実行。
 - **用途:** テンソル演算、並列シミュレーション、データ並列ワークロード。
 
-GPU ティアは VBC 演算のサブセットをサポートします。Tier 0 インタプリタは GPU カーネルディスパッチに対して `NotImplemented` を返します。GPU ワークロードは AOT/GPU バックエンドパス（`verum run --aot --gpu` または `verum build`）を通じてコンパイルされます。
+GPU ティアは VBC 演算のサブセットをサポートします。Tier 0 インタプリタでは、`GpuSubOpcode::Launch` と `GpuSubOpcode::LaunchCooperative` は `0` を返す CPU フォールバックスタブとして動作し、`GpuSubOpcode::LaunchMultiDevice` は CPU スレッドシミュレータを実行し、未知の GPU サブオペコードは `NotImplemented` を返します。ネイティブの GPU ワークロードは AOT/GPU バックエンドパス（`verum run --aot --gpu` または `verum build`）を通じてコンパイルされます。
 
 ## 5. `Tier.Check` — 抽象解釈のみ {#5-tier-check-abstract-interpretation-only}
 
@@ -120,7 +120,7 @@ fn process(tx: Text) -> () {
 
 1. ティア横断依存を削除する（本番コードはインタプリタ専用ヘルパに依存すべきではありません）。
 2. 両方のティアが実際にサポートされている場合は、呼び出される側の cog を `Tier.MultiTier([Tier.Interp, Tier.Aot])` に昇格させる。
-3. ティア横断境界が意図的なものである場合は、`@bridge_tier(...)` で明示的なブリッジ境界を宣言する。
+3. `@bridge_tier(...)` で明示的なブリッジ境界を文書化する（現行のコンパイラ接続状況については以下の §8 を参照）。
 
 ## 8. `@bridge_tier(...)` 属性 {#8-the-bridgetier-attribute}
 
@@ -133,10 +133,10 @@ public fn dump(tx: Text) -> () {
 }
 ```
 
-属性パーサ（`verum_kernel::arch_parse::parse_bridge_tier`）は、必須の名前付き引数（`from` と `to`）の両方を `Tier` に対して検証し、`verum_kernel::arch::BridgeTier` 値を生成します。
+属性パーサ（`verum_kernel::arch_parse::parse_bridge_tier`）は、必須の名前付き引数（`from` と `to`）の両方を `Tier` に対して検証し、`verum_kernel::arch::BridgeTier` 値を生成します（現在はカーネルのユニットテストで検証されており、コンパイラや CLI からの呼び出し元はまだありません）。
 
 :::caution{title="現在の制約"}
-`@bridge_tier(...)` はアーキテクチャメタデータとしてパース・検証されますが、コンパイラは呼び出し箇所で実行時の AOT からインタプリタへの遷移サンクを自動合成しません。また、`check_tier_mixing` は宣言されたモジュール Shape および解決済みピアの `callee_tiers` に対して `verum_kernel::arch::Tier::compatible_with` を検査します。インタプリタビルドとネイティブビルドの間で共有されるコードには、`Tier.MultiTier([Tier.Interp, Tier.Aot])` の使用を推奨します。
+`parse_bridge_tier` はまだコンパイラや CLI ドライバに接続されておらず、コンパイラは呼び出し箇所で実行時の AOT からインタプリタへの遷移サンクを自動合成しません。また、`check_tier_mixing` は `@bridge_tier(...)` を参照せずに、宣言されたモジュール Shape および解決済みピアの `callee_tiers` に対して `verum_kernel::arch::Tier::compatible_with` を検査します。インタプリタビルドとネイティブビルドの間で共有されるコードには、`Tier.MultiTier([Tier.Interp, Tier.Aot])` の使用を推奨します。
 :::
 
 ## 9. Tier と CVE Lifecycle の相互作用 {#9-tier-and-cve-lifecycle-interaction}

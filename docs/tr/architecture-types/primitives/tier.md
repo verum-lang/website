@@ -5,7 +5,7 @@ description: "Tier ilkelinin tanıtımı: bir cog'un kodunun nerede çalıştı�
 slug: "/tr/docs/architecture-types/primitives/tier"
 locale: "tr"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier — yürütme yerleşimi {#tier-execution-placement}
@@ -118,9 +118,12 @@ GPU katmanı, GPU hedefli derleme ve yürütmeyi belirtir:
   veri-paralel iş yükleri.
 
 GPU katmanı VBC işlemlerinin bir alt kümesini destekler. Katman 0
-yorumlayıcısı GPU çekirdek dağıtımı için `NotImplemented` döndürür;
-GPU iş yükleri AOT/GPU arka uç yoluyla (`verum run --aot --gpu` veya
-`verum build`) derlenir.
+yorumlayıcısında `GpuSubOpcode::Launch` ve
+`GpuSubOpcode::LaunchCooperative` `0` döndüren CPU yedekleme saplamaları
+olarak çalışır, `GpuSubOpcode::LaunchMultiDevice` bir CPU iş parçacığı
+benzeticisi çalıştırır ve bilinmeyen GPU alt işlem kodları
+`NotImplemented` döndürür; yerel GPU iş yükleri AOT/GPU arka uç yoluyla
+(`verum run --aot --gpu` veya `verum build`) derlenir.
 
 ## 5. `Tier.Check` — yalnızca soyut yorumlama {#5-tier-check-abstract-interpretation-only}
 
@@ -173,8 +176,8 @@ fn process(tx: Text) -> () {
    yorumlayıcıya özgü yardımcılara bağımlı olmamalıdır).
 2. Her iki katman gerçekten desteklendiğinde çağrılan cog'u
    `Tier.MultiTier([Tier.Interp, Tier.Aot])` düzeyine yükseltmek.
-3. Katmanlar arası sınır kasıtlı olduğunda `@bridge_tier(...)` ile açık
-   bir köprü sınırı bildirmek.
+3. `@bridge_tier(...)` ile açık bir köprü sınırını belgelemek (güncel
+   derleyici bağlantısı için aşağıdaki §8'e bakın).
 
 ## 8. `@bridge_tier(...)` özniteliği {#8-the-bridgetier-attribute}
 
@@ -190,15 +193,17 @@ public fn dump(tx: Text) -> () {
 
 Öznitelik ayrıştırıcısı (`verum_kernel::arch_parse::parse_bridge_tier`)
 her iki zorunlu adlandırılmış argümanı (`from` ve `to`) `Tier` türüne
-göre doğrular ve bir `verum_kernel::arch::BridgeTier` değeri üretir.
+göre doğrular ve bir `verum_kernel::arch::BridgeTier` değeri üretir (şu
+anda çekirdek birim testlerinde çalıştırılmaktadır; henüz derleyici
+veya CLI çağıranı yoktur).
 
 :::caution{title="Güncel sınırlama"}
-`@bridge_tier(...)` mimari üstveri olarak ayrıştırılır ve doğrulanır,
-ancak derleyici çağrı yerinde otomatik olarak bir çalışma zamanı
-AOT'tan-yorumlayıcıya geçiş saplaması (thunk) sentezlemez ve
+`parse_bridge_tier` henüz derleyici veya CLI sürücüsüne
+bağlanmamıştır, derleyici çağrı yerinde otomatik olarak bir çalışma
+zamanı AOT'tan-yorumlayıcıya geçiş saplaması (thunk) sentezlemez ve
 `check_tier_mixing` bildirilen modül şekilleri ile çözümlenen eş
-`callee_tiers` üzerinde `verum_kernel::arch::Tier::compatible_with` denetimi
-yapar.
+`callee_tiers` üzerinde `@bridge_tier(...)` özniteliğine bakmadan
+`verum_kernel::arch::Tier::compatible_with` denetimi yapar.
 Yorumlayıcı ve yerel derlemeler arasında paylaşılan kod için
 `Tier.MultiTier([Tier.Interp, Tier.Aot])` tercih edin.
 :::

@@ -5,7 +5,7 @@ description: "Kỷ luật bảo vệ khung CVE khỏi các cạm bẫy phản tr
 slug: "/vi/docs/architecture-types/cve/articulation-hygiene"
 locale: "vi"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE — vệ sinh diễn đạt (L6) {#cve-articulation-hygiene-l6}
@@ -134,10 +134,18 @@ ra các chẩn đoán thực thi với `l4_load_bearing: false`; điều này kh
 được phép trình bày như một chứng minh rằng mọi quy tắc diễn đạt đều đã
 được kiểm tra. Xem [giao thức kiểm toán](../audit-protocol.md).
 
-Các vi phạm có cấu trúc ở cấp độ kiểu thuộc dải vệ sinh diễn đạt CVE
-(`AP-033`..`AP-040`) được kiểm tra cơ giới bởi
-`crates/verum_kernel/src/arch_anti_pattern.rs` trong pha trình biên dịch
-ATS-V (`ats_v_phase`).
+Các vị từ có cấu trúc ở cấp độ kiểu thuộc dải vệ sinh diễn đạt CVE
+(`AP-033`..`AP-040`) được triển khai trong
+`crates/verum_kernel/src/arch_anti_pattern.rs`. Trong pha ATS-V của
+trình biên dịch (`phase_ats_v`), `AP-033`, `AP-035` (thông qua
+`strict: true`), `AP-037`, và `AP-038` được nối trực tiếp đối chiếu với
+các hình thái `@arch_module` đã phân tích cú pháp; `has_plan_attribute`
+(`AP-034`), `in_mature_corpus` (cờ kho ngữ liệu `AP-035`),
+`observer_role_register_mismatches` (`AP-036`), và `self_module_path`
+(`AP-040`) hiện chưa được `phase_ats_v` điền giá trị (và
+`parse_foundation` chỉ chấp nhận sáu nền tảng CHL, do đó `AP-039` hiện
+được kiểm thử thông qua các ngữ cảnh nhân lập trình và các kiểm thử
+đơn vị/thăm dò).
 
 ## 4. Tự áp dụng — khung có sống sót không? {#4-self-application-does-the-frame-survive}
 
@@ -405,8 +413,11 @@ khác `None`.
 
 ### 8.2 Quy tắc phát hiện (AP-040) {#8-2-the-detection-rule-ap-040}
 
-`Shape` của một cog biểu hiện **mẫu tự-X** khi thỏa mãn ít nhất một
-trong các điều kiện sau:
+Trong `verum_kernel::arch_anti_pattern::check_self_reference_without_operator`
+(được kiểm thử bởi các kiểm thử đơn vị của nhân và `arch_probe`;
+`ctx.self_module_path` hiện chưa được điền bởi `phase_ats_v` hoặc
+`verum audit --arch-corpus`), `Shape` của một cog biểu hiện **mẫu tự-X**
+khi `self_path` khác rỗng và thỏa mãn ít nhất một trong các điều kiện sau:
 
 1. Đường dẫn module của chính cog (`self_path`) xuất hiện trong
    `composes_with` (biến thể phổ biến nhất).
@@ -423,7 +434,7 @@ chứng nhân tường minh.
 
 ### 8.3 Ví dụ minh họa — một cog sửa đổi hiến pháp {#8-3-worked-example-a-constitution-amendment-cog}
 
-**Không có chứng nhân (kích hoạt AP-040):**
+**Không có chứng nhân (kích hoạt AP-040 khi `self_module_path` được cung cấp):**
 
 ```verum
 @arch_module(
@@ -435,16 +446,18 @@ chứng nhân tường minh.
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // bỏ qua declarations: AP-040 kích hoạt ở mức Error
+    // bỏ qua declarations: chế độ strict kích hoạt AP-037/AP-038, và AP-040
+    // bác bỏ tự quy chiếu không có chứng nhân khi self_module_path được kiểm tra
 )
 module synarc.governance.constitution;
 ```
 
 Cog này tự trích dẫn chính mình trong `composes_with` (hình dạng nghịch
-lý Russell: "hiến pháp được cấu thành bởi chính hiến pháp"). Ở chế độ
-strict, `AP-040` bác bỏ khai báo này tại thời điểm kiểm tra.
+lý Russell: "hiến pháp được cấu thành bởi chính hiến pháp"). Theo
+`check_self_reference_without_operator`, chế độ strict bác bỏ khai báo
+này ở mức nghiêm trọng `Error`.
 
-**Có chứng nhân (được chấp nhận bởi AP-040):**
+**Có chứng nhân (được chấp nhận bởi AP-037, AP-038, và AP-040):**
 
 ```verum
 @arch_module(
@@ -457,6 +470,13 @@ strict, `AP-040` bác bỏ khai báo này tại thời điểm kiểm tra.
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

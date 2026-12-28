@@ -5,7 +5,7 @@ description: "Shape 记录：汇总 cog 所声明全部架构原语的聚合体�
 slug: "/zh/docs/architecture-types/primitives/shape"
 locale: "zh"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape——聚合载体 {#shape-aggregate-carrier}
@@ -144,8 +144,8 @@ ATS-V 阶段（`crates/verum_compiler/src/pipeline/ats_v_phase.rs` 调用 `verum
 
 1. **属性解析。** `parse_arch_module` 校验每个字段名（带拼写提示的 `UnknownField`）、值形态（`InvalidValue`）、变体拼写（`UnknownVariant`）、唯一性（`DuplicateDeclaration`）以及严格模式下的 CVE 存在性（`MissingRequired`）。
 2. **主体对照 Shape。** 基于行的传递能力推断会将推断出的主体能力与显式编写的 `requires` 约束进行对比（`AP-001 CapabilityEscalation`）。省略的 `requires` 保持不受约束；`exposes` 描述对外提供的表面，绝不会放宽主体权限。未解析的调用保持可见而非凭空猜测。AT-5 校验 `consumes` 格式（`<resource>/<positive_int> <unit>`，其中 `unit ∈ {bytes, ops, ms, ns}`，否则触发 `AP-025 DeclarationDrift`），证明诚实性收集器则检查 `AP-041`..`AP-046`。
-3. **跨 cog 对等与传递检查。** 已解析的 `composes_with` 对等方与会话 Shape 注册表驱动 `AP-003`（环路）、`AP-004`（层级混用）、`AP-005` / `AP-019`（直接与传递基础理论兼容性）、`AP-009` / `AP-024`（直接与传递生命周期序关系）、`AP-026`（外来基础理论的主体构造）以及 `AP-033`（已撤回引用）。
-4. **CVE 闭包与表述卫生。** `AP-010` 检查 CVE 闭包完整性（对 `Lifecycle.Theorem` 以及所有 `strict: true` cog 无条件生效）；`AP-034`..`AP-040` 检查 `@plan`、`Interpretation`、观察者语域对齐、`Purpose`、`CognitiveSubstrate`、`FormalAnchoring` 与 `SelfReferenceWitness`。
+3. **跨 cog 对等与传递检查。** 已解析的 `composes_with` 对等方与会话 Shape 注册表驱动 `AP-004`（层级混用）、`AP-005` / `AP-019`（直接与传递基础理论兼容性）、`AP-009` / `AP-024`（直接与传递生命周期序关系）、`AP-026`（`phase_ats_v` 中外来基础理论的主体构造）以及 `AP-033`（已撤回引用）。环路检测（`AP-003`）在 `verum audit --arch-corpus` 中基于已解析的 `mount` 边运行（尚未接入 `phase_ats_v`）。
+4. **CVE 闭包与表述卫生。** `AP-010` 检查 CVE 闭包完整性（对 `Lifecycle.Theorem` 以及所有 `strict: true` cog 无条件生效）；在 `phase_ats_v` 中，`AP-034`（由于 `@plan` 尚未接入，当前会在每个 `Lifecycle.Hypothesis` 上触发）、`AP-035`（`strict: true`）、`AP-037`（`Purpose`）和 `AP-038`（`CognitiveSubstrate`）直接运行，而 `AP-036`（`observer_role_register_mismatches`）、`AP-039`（非 CHL 基础）与 `AP-040`（`self_module_path`）位于 `verum_kernel::arch_anti_pattern` 中，尚未由 `phase_ats_v` 填充。
 5. **分层与证明诚实性。** `AP-011` 拒绝 `MsfsStratum.LAbs`，而 `AP-041`..`AP-046` 拒绝空洞契约、静默 admit、裸 `Bool` 见证、缺失非空性见证、未经认证的公理以及缺失阴性对照。
 
 每条违规都携带稳定的 `ATS-V-AP-NNN` RFC 编码、人类可读消息以及修复建议。

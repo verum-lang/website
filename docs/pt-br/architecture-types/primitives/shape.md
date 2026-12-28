@@ -5,7 +5,7 @@ description: "O registro Shape: o agregado de todas as primitivas arquiteturais 
 slug: "/pt-br/docs/architecture-types/primitives/shape"
 locale: "pt-br"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape — portador agregado {#shape-aggregate-carrier}
@@ -218,17 +218,24 @@ estágios:
    e os coletores de honestidade de provas verificam `AP-041`..`AP-046`.
 3. **Verificações entre cogs pares e transitivas.** Os pares resolvidos
    em `composes_with` e o registro de shapes da sessão alimentam
-   `AP-003` (ciclos), `AP-004` (mistura de níveis), `AP-005` / `AP-019`
+   `AP-004` (mistura de níveis), `AP-005` / `AP-019`
    (compatibilidade de fundação direta e transitiva), `AP-009` / `AP-024`
    (ordenação de ciclo de vida direta e transitiva), `AP-026`
-   (construções de corpo de fundação estrangeira) e `AP-033` (citações
-   retratadas).
+   (construções de corpo de fundação estrangeira em `phase_ats_v`) e
+   `AP-033` (citações retratadas). A detecção de ciclos (`AP-003`)
+   executa em `verum audit --arch-corpus` sobre arestas `mount`
+   resolvidas (ainda não conectada a `phase_ats_v`).
 4. **Fechamento CVE e higiene de articulação.** `AP-010` verifica a
    completude do fechamento CVE (incondicionalmente para
-   `Lifecycle.Theorem`, e para todos os cogs `strict: true`);
-   `AP-034`..`AP-040` verificam `@plan`, `Interpretation`, alinhamento de
-   registro de observador, `Purpose`, `CognitiveSubstrate`,
-   `FormalAnchoring` e `SelfReferenceWitness`.
+   `Lifecycle.Theorem`, e para todos os cogs `strict: true`); em
+   `phase_ats_v`, `AP-034` (atualmente disparando em todo
+   `Lifecycle.Hypothesis` porque `@plan` não está conectado),
+   `AP-035` (`strict: true`), `AP-037` (`Purpose`) e `AP-038`
+   (`CognitiveSubstrate`) executam diretamente, enquanto `AP-036`
+   (`observer_role_register_mismatches`), `AP-039` (fundações não-CHL) e
+   `AP-040` (`self_module_path`) residem em
+   `verum_kernel::arch_anti_pattern` e ainda não são preenchidos por
+   `phase_ats_v`.
 5. **Estrato e honestidade de provas.** `AP-011` rejeita
    `MsfsStratum.LAbs`, e `AP-041`..`AP-046` rejeitam contratos vazios,
    admissões silenciosas, testemunhas `Bool` puras, testemunhas de

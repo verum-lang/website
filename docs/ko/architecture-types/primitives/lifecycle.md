@@ -5,7 +5,7 @@ description: "Verum이 모든 아키텍처 아티팩트의 성숙도를 부호�
 slug: "/ko/docs/architecture-types/primitives/lifecycle"
 locale: "ko"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "366f970ee2fd999e"
+canonicalSha256: "0c6d6c7dab331a46"
 ---
 
 # Lifecycle — CVE 7-기호 분류 체계 {#lifecycle-cve-7-symbol-taxonomy}
@@ -50,8 +50,8 @@ public type Lifecycle is
 | `Conditional(conditions)` | `[C]` (`"C"`) | `"conditional"` | 5 | 예 |
 | `Postulate(citation)` | `[P]` (`"P"`) | `"postulate"` | 4 | 예 |
 | `Plan(target_completion)` | `"Plan"` (레거시) | `"plan"` | 3 | 주석이 없을 때의 레거시 기본값 |
-| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | `@plan(...)`이 있을 때만 허용(`AP-034`) |
-| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | 아니오 — 엄격/성숙 코퍼스에서 금지(`AP-035`) |
+| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | 커널은 `@plan(...)`을 요구함(`AP-034`, 현재 컴파일러/CLI에서 무조건 발생) |
+| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | 아니오 — `strict: true`에서 금지(`AP-035`; 코퍼스 플래그 미연결) |
 | `Retracted(reason, repl)` | `[✗]` (`"✗"`) | `"retracted"` | 0 | 아니오 — 인용 시 `AP-033` 발생 |
 | `Obsolete(reason, repl)` | `[O]` (`"O"`, 레거시) | `"obsolete"` | 0 | 아니오 — 제거 전 교체 필요 |
 
@@ -73,7 +73,12 @@ module my_app.checkout;
 
 1. **cog당 하나의 Lifecycle.** Lifecycle은 함수별 속성이 아니라 모듈 수준의
    주장입니다. 함수 수준의 검증 세분화는 `@verify(strategy)`(검증 사다리)를
-   통해 표현하며, `[H]` 가설의 성숙 일정은 `@plan(...)`을 사용합니다.
+   통해 표현합니다.
+   (`verum_kernel::arch_parse::parse_lifecycle`에서 `Hypothesis(...)`는
+   현재 `ConfidenceLevel.Medium`으로 정규화되고, `Conditional(...)`은
+   조건 목록을 비어 있는 상태로 정규화하며, `Retracted(...)`는
+   `replacement`를 `Maybe.None`으로 정규화합니다. `@plan(...)`은 아직
+   `DiagnosticContext.has_plan_attribute`로 파싱되지 않습니다.)
 2. **기본값과 엄격성.** `@arch_module(...)`에서 `lifecycle`을 생략하면
    `shape_default_for_unannotated()`가 기본값으로
    `Lifecycle.Plan("unspecified")`를 설정합니다. `strict: true`가 설정되면
@@ -242,6 +247,9 @@ public type MaxRetries  is Int { 0 <= self && self <= 100 };
 module my_app.fs.canonical;
 ```
 
+*(참고: `parse_lifecycle`은 현재 `Lifecycle.Conditional(...)`을 허용하고
+파싱된 `Shape`에 빈 조건 목록을 저장합니다.)*
+
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
 **사용 시점:** cog가 내부 증명 *없이*, 동료 심사를 거친 논문, 공개된 증명
@@ -280,10 +288,11 @@ public axiom generic_group_lower_bound() -> Bool;
 **유지 이유.** 기존 `@arch_module(lifecycle: Lifecycle.Plan(...))` 선언은
 하위 호환성을 위해 계속 지원됩니다.
 
-**대체 지침.** 새 코드에서는 아직 형식화되지 않은 의도에 대해
-`Lifecycle.Hypothesis(ConfidenceLevel.Medium)`과
-`@plan(target: "...", milestones: [...])`의 조합을, 인용된 가정에는
-`Postulate`를, 조건부 증명에는 `Conditional`을 사용하는 것이 좋습니다.
+**대체 지침.** 새 코드에서는 `Lifecycle.Hypothesis(ConfidenceLevel.Medium)`에
+명시적 성숙 계획을 짝짓고(`@plan(...)`은 아직
+`DiagnosticContext.has_plan_attribute`에 연결되지 않음에 유의), 인용된
+가정에는 `Postulate`를, 조건부 증명에는 `Conditional`을 사용하는 것이
+좋습니다.
 
 **감사 처리.** `Plan`은 순위 `3`(순위 2인 `Hypothesis`보다 높고 순위 4인
 `Postulate`보다 낮음)과 태그 `"plan"` / 글리프 `"Plan"`을 가집니다. 그
@@ -294,11 +303,17 @@ public axiom generic_group_lower_bound() -> Bool;
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
 **사용 시점:** 아직 증명이나 테스트가 없는 가설 단계 또는 활발한 설계 단계일 때
-사용합니다. `[H]` cog는 반드시 `@plan(...)` 속성을 가져야 하며, 이를
-생략하면 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)가
-발생합니다(엄격 모드에서는 `Error`, 소프트 모드에서는 `Warning`).
+사용합니다. 커널 술어 `check_hypothesis_without_maturation_plan`에서는
+`ctx.has_plan_attribute`가 없는 `[H]` cog가
+[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)를
+발생시킵니다(엄격 모드에서는 `Error`, 소프트 모드에서는 `Warning`). 현재
+컴파일러 및 CLI 패스에서는 `@plan(...)`이 아직 `has_plan_attribute`로
+파싱되지 않으므로, `AP-034`가 모든 `Lifecycle.Hypothesis` cog에서
+발생합니다(또한 `parse_lifecycle`은 파싱된 신뢰 수준을
+`ConfidenceLevel.Medium`으로 정규화합니다).
 
-**동반 속성:** `@plan(target: "...", milestones: [...])`.
+**동반 속성:** `@plan(target: "...", milestones: [...])`
+(`has_plan_attribute`에 연결될 때까지 문서화 관례).
 
 **성숙 경로:** cog가 성숙함에 따라 다음과 같이 전이합니다.
 
@@ -324,8 +339,11 @@ module my_app.experimental.zk_proof;
 `[I]` 항목이 0개여야 합니다. 즉 모든 Interpretation은 배포 전에 더 높은
 상태로 성숙하거나 제거되어야 합니다.
 
-`strict: true` 모드나 성숙한 코퍼스 내부에서 `Lifecycle.Interpretation(...)`을
-선언하면 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)가
+`strict: true` 모드에서(또는 커널 검사에서 `ctx.in_mature_corpus`가 설정된
+경우 — 현재 `phase_ats_v`와 `verum audit --arch-corpus`는
+`in_mature_corpus`를 `false`로 남겨두므로 컴파일러/CLI 경로에서는
+`strict: true`만 이를 발동시킴) `Lifecycle.Interpretation(...)`을 선언하면
+[`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)가
 발생하며(`Error`), `lifecycle_is_mature_corpus_forbidden`은 오직
 `Interpretation`에 대해서만 `true`를 반환합니다.
 
@@ -356,6 +374,9 @@ module my_app.experimental.zk_proof;
 module my_app.crypto.des_legacy;
 ```
 
+*(참고: `parse_lifecycle`은 현재 첫 번째 문자열 인수를 `reason`으로
+캡처하고 `replacement`를 `Maybe.None`으로 설정합니다.)*
+
 ### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(레거시)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
 **사용 시점:** 사용 중단되었고 제거가 예정된 경우입니다. `[✗]` Retracted보다
@@ -379,8 +400,8 @@ module my_app.crypto.des_legacy;
 | 추이적 체인(`depth ≥ 2`)이 더 낮은 순위의 cog에 도달함 | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | 추이적 피어 탐색 |
 | 완전한 CVE 폐포가 없는 `Lifecycle.Theorem(...)` (또는 CVE 축이 누락된 `strict: true`) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | 선언 / 아키텍처 검사 |
 | 활성 cog가 `[✗]` `Retracted` cog를 인용함 | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | 직접 인용 |
-| `@plan(...)`이 없는 `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | 선언 위치 |
-| `strict: true` 또는 성숙한 코퍼스 내의 `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | 선언 위치 |
+| `has_plan_attribute`가 없는 `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | 선언 위치 (`@plan` 미연결로 인해 현재 모든 `Hypothesis` cog에서 발생) |
+| `strict: true` (또는 커널 `in_mature_corpus`) 내의 `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | 선언 위치 (컴파일러/CLI에서는 `strict: true`) |
 | `declarations.substrate`가 없는 엄격한 `[T]` `Theorem` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) (`ATS-V-AP-038`) | 선언 위치 |
 | `declarations.anchoring` 없이 비-CHL 기초론 아래에 있는 `[T]` `Theorem` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) (`ATS-V-AP-039`) | 선언 위치 |
 

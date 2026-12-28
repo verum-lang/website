@@ -5,7 +5,7 @@ description: "El registro Shape: el agregado de cada primitiva arquitectónica q
 slug: "/es/docs/architecture-types/primitives/shape"
 locale: "es"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape — portador agregado {#shape-aggregate-carrier}
@@ -225,17 +225,24 @@ Shape frente al cuerpo del cog y al registro de pares en cinco etapas:
    honestidad de pruebas comprueban `AP-041`..`AP-046`.
 3. **Comprobaciones entre cogs pares y transitivas.** Los pares
    `composes_with` resueltos y el registro de shapes de la sesión
-   alimentan `AP-003` (ciclos), `AP-004` (mezcla de niveles),
-   `AP-005` / `AP-019` (compatibilidad directa y transitiva de
-   fundamentos), `AP-009` / `AP-024` (ordenamiento directo y transitivo
-   de ciclo de vida), `AP-026` (constructos del cuerpo de fundamentos
-   ajenos) y `AP-033` (citas retractadas).
+   alimentan `AP-004` (mezcla de niveles), `AP-005` / `AP-019`
+   (compatibilidad directa y transitiva de fundamentos),
+   `AP-009` / `AP-024` (ordenamiento directo y transitivo de ciclo de
+   vida), `AP-026` (constructos del cuerpo de fundamentos ajenos en
+   `phase_ats_v`) y `AP-033` (citas retractadas). La detección de ciclos
+   (`AP-003`) se ejecuta en `verum audit --arch-corpus` sobre las aristas
+   `mount` resueltas (aún no está cableada en `phase_ats_v`).
 4. **Clausura CVE e higiene de articulación.** `AP-010` comprueba la
    completitud de la clausura CVE (incondicionalmente para
-   `Lifecycle.Theorem` y para todos los cogs con `strict: true`);
-   `AP-034`..`AP-040` comprueban `@plan`, `Interpretation`, alineación
-   de registros de observador, `Purpose`, `CognitiveSubstrate`,
-   `FormalAnchoring` y `SelfReferenceWitness`.
+   `Lifecycle.Theorem` y para todos los cogs con `strict: true`); en
+   `phase_ats_v`, `AP-034` (que actualmente se dispara en cada
+   `Lifecycle.Hypothesis` porque `@plan` está sin cablear), `AP-035`
+   (`strict: true`), `AP-037` (`Purpose`) y `AP-038`
+   (`CognitiveSubstrate`) se ejecutan directamente, mientras que
+   `AP-036` (`observer_role_register_mismatches`), `AP-039` (fundamentos
+   no CHL) y `AP-040` (`self_module_path`) residen en
+   `verum_kernel::arch_anti_pattern` y aún no son rellenados por
+   `phase_ats_v`.
 5. **Estrato y honestidad de pruebas.** `AP-011` rechaza
    `MsfsStratum.LAbs`, y `AP-041`..`AP-046` rechazan contratos vacuos,
    admisiones silenciosas, testigos `Bool` desnudos, testigos de no

@@ -5,7 +5,7 @@ description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, St
 slug: "/de/docs/architecture-types/primitives"
 locale: "de"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # Die architektonischen Primitive {#the-architectural-primitives}
@@ -291,23 +291,32 @@ Die ATS-V-Phase liest dies als acht ineinandergreifende Verpflichtungen:
    HoTT oder Cubical erfordern eine Funktor-Brücke (`AP-005`, `AP-026`).
 3. **Stratum** — ordnet sich in `LFnd` ein; die Deklaration von `LAbs` wird
    bedingungslos zurückgewiesen (`AP-011 AbsoluteBoundaryAttempt`).
-4. **Tier** — der Rumpf zielt auf AOT-Stufe 1; stufenübergreifende Aufrufe
-   ohne `@bridge_tier(...)` lösen `AP-004 TierMixing` aus.
+4. **Tier** — der Rumpf zielt auf AOT-Stufe 1; inkompatible Peer-Stufen
+   lösen `AP-004 TierMixing` aus (der `@bridge_tier(...)`-Parser existiert
+   in `verum_kernel::arch_parse`, allerdings berücksichtigt
+   `check_tier_mixing` `@bridge_tier` noch nicht, um Abweichungen zu
+   unterdrücken).
 5. **Capability `requires`** — fixiert, was der Rumpf ausüben darf
    (Ledger-Lesezugriffe, Abwicklungs-Schreibzugriffe, ausgehendes gRPC,
    Logger, Konfiguration). Jede erkannte Rumpf-Capability außerhalb von
    `requires` löst `AP-001 CapabilityEscalation` aus.
 6. **Capability `exposes`** — deklariert die Oberfläche, die komponierenden
-   Peers angeboten wird (`B.requires ⊆ A.exposes`, geprüft durch
-   `AP-018 MissingHandoff`); sie erweitert nicht die eigenen Berechtigungen
-   des Rumpfs.
+   Peers angeboten wird (`B.requires ⊆ A.exposes`, durchgesetzt durch
+   `AP-018 MissingHandoff` in `verum_kernel::arch_composition` und
+   Kernel-Probes; noch nicht in `phase_ats_v` verdrahtet); sie erweitert
+   nicht die eigenen Berechtigungen des Rumpfs.
 7. **Boundary-Invarianten** — deklariert Alles-oder-nichts-Semantik,
    Authentifizierung-zuerst-Verarbeitung und Einhaltung von Backpressure
-   (`AP-012 InvariantViolation`, `AP-014 UnauthenticatedCrossing`).
+   (`AP-012 InvariantViolation` und `AP-014 UnauthenticatedCrossing` leben
+   in `verum_kernel::arch_anti_pattern` und werden heute über `arch_probe`
+   / Unit-Tests ausgeübt, statt aus Rumpfdurchläufen in `phase_ats_v`
+   befüllt zu werden).
 8. **Composition** — deklariert ausgehende Peer-Kanten zu `payment.fraud`
-   und `payment.audit` für Azyklizität (`AP-003`), Peer-Lifecycle-Ordnung
-   (`AP-009` / `AP-024`) und Peer-Foundation-Kompatibilität
-   (`AP-005` / `AP-019`).
+   und `payment.audit` für Peer-Lifecycle-Ordnung (`AP-009` / `AP-024`)
+   und Peer-Foundation-Kompatibilität (`AP-005` / `AP-019`); die
+   Zykluserkennung (`AP-003`) läuft in `verum audit --arch-corpus` über
+   aufgelöste `mount`-Kanten (noch nicht aus `composes_with` in
+   `phase_ats_v` verdrahtet).
 
 Diese Verpflichtungen leben im Typsystem. Die ATS-V-Phase gibt für jeden
 Verstoß stabile `ATS-V-AP-NNN`-Diagnosen neben regulären Typfehlern aus.

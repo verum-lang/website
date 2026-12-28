@@ -5,7 +5,7 @@ description: "Verum 如何為每個架構製品編碼成熟度：九個變體對
 slug: "/zh-tw/docs/architecture-types/primitives/lifecycle"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "366f970ee2fd999e"
+canonicalSha256: "0c6d6c7dab331a46"
 ---
 
 # Lifecycle — CVE 7 符號分類體系 {#lifecycle-cve-7-symbol-taxonomy}
@@ -41,8 +41,8 @@ public type Lifecycle is
 | `Conditional(conditions)` | `[C]`（`"C"`） | `"conditional"` | 5 | 是 |
 | `Postulate(citation)` | `[P]`（`"P"`） | `"postulate"` | 4 | 是 |
 | `Plan(target_completion)` | `"Plan"`（舊版） | `"plan"` | 3 | 未註記時的舊版預設值 |
-| `Hypothesis(confidence)` | `[H]`（`"H"`） | `"hypothesis"` | 2 | 僅於附帶 `@plan(...)` 時可容許（`AP-034`） |
-| `Interpretation(reason)` | `[I]`（`"I"`） | `"interpretation"` | 1 | 否 — 在嚴格 / 成熟語料庫中禁止（`AP-035`） |
+| `Hypothesis(confidence)` | `[H]`（`"H"`） | `"hypothesis"` | 2 | 核心要求 `@plan(...)`（`AP-034`，目前在編譯器／CLI 中會無條件觸發） |
+| `Interpretation(reason)` | `[I]`（`"I"`） | `"interpretation"` | 1 | 否 — 在 `strict: true` 下禁止（`AP-035`；語料庫旗標尚未接線） |
 | `Retracted(reason, repl)` | `[✗]`（`"✗"`） | `"retracted"` | 0 | 否 — 引用將產生 `AP-033` |
 | `Obsolete(reason, repl)` | `[O]`（`"O"`，舊版） | `"obsolete"` | 0 | 否 — 移除前須先替換 |
 
@@ -61,7 +61,7 @@ module my_app.checkout;
 
 兩項推論：
 
-1. **每個 cog 一個 Lifecycle。** Lifecycle 是模組層級的聲明，而非個別函式的屬性。函式層級的驗證粒度透過 `@verify(strategy)`（驗證階梯）來表達，而 `[H]` 假設的成熟時程則使用 `@plan(...)`。
+1. **每個 cog 一個 Lifecycle。** Lifecycle 是模組層級的聲明，而非個別函式的屬性。函式層級的驗證粒度透過 `@verify(strategy)`（驗證階梯）來表達。（在 `verum_kernel::arch_parse::parse_lifecycle` 中，`Hypothesis(...)` 目前會正規化為 `ConfidenceLevel.Medium`，`Conditional(...)` 會將其條件清單正規化為空，`Retracted(...)` 會將 `replacement` 正規化為 `Maybe.None`；而 `@plan(...)` 尚未剖析至 `DiagnosticContext.has_plan_attribute`。）
 2. **預設值與嚴格性。** 當 `@arch_module(...)` 省略 `lifecycle` 時，`shape_default_for_unannotated()` 會將其預設為 `Lifecycle.Plan("unspecified")`。當設定 `strict: true` 時，解析器要求具備完整的 CVE 閉包（`cve_closure` 或三個平面化的 `cve_closure_*` 欄位），`AP-035` 會拒絕 `Lifecycle.Interpretation`，`AP-037` 要求 `declarations.purpose`，且對於 `Lifecycle.Theorem(...)`，`AP-038` 要求 `declarations.substrate`。
 
 ## 3. Lifecycle 排序與引用紀律 {#3-lifecycle-ordering-and-citation-discipline}
@@ -176,6 +176,8 @@ public type MaxRetries  is Int { 0 <= self && self <= 100 };
 module my_app.fs.canonical;
 ```
 
+*（注意：`parse_lifecycle` 目前接受 `Lifecycle.Conditional(...)`，並在剖析後的 `Shape` 中儲存空的條件清單。）*
+
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
 **適用時機：** 該 cog 在*沒有*內部證明的情況下，憑藉外部引用的強度而被接受：例如經過同儕審查的論文、已發表的證明語料庫，或核心履行公理（kernel discharge axiom）。
@@ -204,15 +206,15 @@ public axiom generic_group_lower_bound() -> Bool;
 
 **保留原因：** 現有的 `@arch_module(lifecycle: Lifecycle.Plan(...))` 宣告仍維持向後相容支援。
 
-**替代指引：** 新程式碼應優先使用 `Lifecycle.Hypothesis(ConfidenceLevel.Medium)` 搭配 `@plan(target: "...", milestones: [...])` 來表達尚未形式化的意圖；有引用的假設請用 `Postulate`；條件證明請用 `Conditional`。
+**替代指引：** 新程式碼應優先使用 `Lifecycle.Hypothesis(ConfidenceLevel.Medium)` 搭配明確的成熟計畫（須注意 `@plan(...)` 尚未接線至 `DiagnosticContext.has_plan_attribute`）；有引用的假設請用 `Postulate`；條件證明請用 `Conditional`。
 
 **稽核處理方式：** `Plan` 具有等級 `3`（高於等級 2 的 `Hypothesis`，低於等級 4 的 `Postulate`），以及標籤 `"plan"` / 符號 `"Plan"`。它本身不會觸發錯誤，但較高等級的 cog（`Theorem`、`Definition`、`Conditional`、`Postulate`）若引用 `Plan` cog 將會觸發 `AP-009 LifecycleRegression`。
 
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
-**適用時機：** 尚無證明或測試的推測或積極設計階段。`[H]` cog 必須帶有 `@plan(...)` 屬性；省略它會觸發 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)（嚴格模式下為 `Error`，軟性模式下為 `Warning`）。
+**適用時機：** 尚無證明或測試的推測或積極設計階段。在核心述詞 `check_hypothesis_without_maturation_plan` 中，缺少 `ctx.has_plan_attribute` 的 `[H]` cog 會觸發 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)（嚴格模式下為 `Error`，軟性模式下為 `Warning`）。在目前的編譯器與 CLI 階段中，`@plan(...)` 尚未剖析至 `has_plan_attribute`，因此每個 `Lifecycle.Hypothesis` cog 都會觸發 `AP-034`（且 `parse_lifecycle` 會將剖析後的信心水準正規化為 `ConfidenceLevel.Medium`）。
 
-**配套屬性：** `@plan(target: "...", milestones: [...])`。
+**配套屬性：** `@plan(target: "...", milestones: [...])`（在接線至 `has_plan_attribute` 之前僅作為文件慣例）。
 
 **成熟路徑：** 隨著該 cog 逐漸成熟，可轉換至：
 
@@ -235,7 +237,7 @@ module my_app.experimental.zk_proof;
 
 **適用時機：** 該 cog 已寫下，但三個 CVE 軸皆付之闕如，且沒有成熟計畫。*僅供過渡時期使用*。一個成熟的語料庫包含零個 `[I]` 項目 — 每個 Interpretation 在發佈前都必須成熟為更高狀態，或被移除。
 
-在 `strict: true` 模式下或成熟語料庫之中，宣告 `Lifecycle.Interpretation(...)` 會觸發 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`Error`），且 `lifecycle_is_mature_corpus_forbidden` 僅對 `Interpretation` 回傳 `true`。
+在 `strict: true` 模式下（或在核心檢查中設定 `ctx.in_mature_corpus` 時——`phase_ats_v` 與 `verum audit --arch-corpus` 目前均將 `in_mature_corpus` 保留為 `false`，因此在編譯器／CLI 路徑上僅 `strict: true` 會觸發它），宣告 `Lifecycle.Interpretation(...)` 會觸發 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`Error`），且 `lifecycle_is_mature_corpus_forbidden` 僅對 `Interpretation` 回傳 `true`。
 
 **成熟路徑：** 予以證明（`→ [T]` / `[C]`）、附上計畫並降級（`→ [H]` + `@plan(...)`），或予以刪除。
 
@@ -257,6 +259,8 @@ module my_app.experimental.zk_proof;
 module my_app.crypto.des_legacy;
 ```
 
+*（注意：`parse_lifecycle` 目前擷取第一個字串引數作為 `reason`，並將 `replacement` 設為 `Maybe.None`。）*
+
 ### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *（舊版）* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
 **適用時機：** 已棄用並排定移除。相較於 `[✗]` Retracted 較不嚴格：在呼叫端遷移期間該製品仍能運作，且引用它不會觸發 `AP-033`（不過較高等級的 cog 引用等級 0 的 `Obsolete` cog 仍會觸發 `AP-009 LifecycleRegression`）。
@@ -273,8 +277,8 @@ module my_app.crypto.des_legacy;
 | 遞移鏈（`depth ≥ 2`）抵達較低等級的 cog | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024)（`ATS-V-AP-024`） | 遞移對等節點走訪 |
 | `Lifecycle.Theorem(...)` 缺乏完整 CVE 閉包（或 `strict: true` 缺少 CVE 軸） | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)（`ATS-V-AP-010`） / `ArchParseError.MissingRequired` | 宣告 / arch-check |
 | 活躍 cog 引用 `[✗]` `Retracted` cog | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)（`ATS-V-AP-033`） | 直接引用 |
-| `[H]` `Hypothesis` 缺少 `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)（`ATS-V-AP-034`） | 宣告位置 |
-| 在 `strict: true` 或成熟語料庫中出現 `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`ATS-V-AP-035`） | 宣告位置 |
+| `[H]` `Hypothesis` 缺少 `has_plan_attribute` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)（`ATS-V-AP-034`） | 宣告位置（`@plan` 尚未接線，故目前對所有 `Hypothesis` cog 皆會觸發） |
+| 在 `strict: true`（或核心 `in_mature_corpus`）中出現 `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`ATS-V-AP-035`） | 宣告位置（編譯器／CLI 中為 `strict: true`） |
 | 嚴格 `[T]` `Theorem` 缺少 `declarations.substrate` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)（`ATS-V-AP-038`） | 宣告位置 |
 | 非 CHL 基礎下的 `[T]` `Theorem` 缺少 `declarations.anchoring` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)（`ATS-V-AP-039`） | 宣告位置 |
 

@@ -5,7 +5,7 @@ description: "Shape kaydı: bir cog'un bildirdiği her mimari ilkelin toplamı. 
 slug: "/tr/docs/architecture-types/primitives/shape"
 locale: "tr"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape — toplu taşıyıcı {#shape-aggregate-carrier}
@@ -220,17 +220,23 @@ Shape'i cog gövdesine ve eş kayıt defterine karşı beş aşamada doğrular:
    ve kanıt dürüstlüğü toplayıcıları `AP-041`..`AP-046`'yı denetler.
 3. **Cog'lar arası eş ve geçişli denetimler.** Çözümlenmiş
    `composes_with` eşleri ve oturum şekil kayıt defteri şu denetimleri
-   besler: `AP-003` (çevrimler), `AP-004` (katman karıştırma),
+   besler: `AP-004` (katman karıştırma),
    `AP-005` / `AP-019` (doğrudan ve geçişli temel uyumluluğu),
    `AP-009` / `AP-024` (doğrudan ve geçişli yaşam döngüsü sıralaması),
-   `AP-026` (yabancı temel gövde yapıları) ve `AP-033` (geri çekilmiş
-   atıflar).
+   `AP-026` (`phase_ats_v` içinde yabancı temel gövde yapıları) ve
+   `AP-033` (geri çekilmiş atıflar). Çevrim algılama (`AP-003`),
+   çözümlenen `mount` kenarları üzerinden `verum audit --arch-corpus`
+   içinde çalışır (henüz `phase_ats_v` içine bağlanmamıştır).
 4. **CVE kapanışı ve ifade hijyeni.** `AP-010`, CVE kapanışı
    tamlığını denetler (`Lifecycle.Theorem` için koşulsuz olarak ve tüm
-   `strict: true` cog'ları için); `AP-034`..`AP-040` ise `@plan`,
-   `Interpretation`, gözlemci kayıt hizalaması, `Purpose`,
-   `CognitiveSubstrate`, `FormalAnchoring` ve `SelfReferenceWitness`
-   kontrollerini yapar.
+   `strict: true` cog'ları için); `phase_ats_v` içinde `AP-034`
+   (`@plan` bağlı olmadığından şu anda her `Lifecycle.Hypothesis`
+   üzerinde tetiklenir), `AP-035` (`strict: true`), `AP-037`
+   (`Purpose`) ve `AP-038` (`CognitiveSubstrate`) doğrudan çalışırken,
+   `AP-036` (`observer_role_register_mismatches`), `AP-039` (CHL dışı
+   temeller) ve `AP-040` (`self_module_path`)
+   `verum_kernel::arch_anti_pattern` içinde yer alır ve henüz
+   `phase_ats_v` tarafından doldurulmaz.
 5. **Katman ve kanıt dürüstlüğü.** `AP-011`, `MsfsStratum.LAbs`'i
    reddeder ve `AP-041`..`AP-046` boşluksal sözleşmeleri, sessiz
    kabulleri (admits), yalın `Bool` tanıklarını, eksik boşluksuz-kalma

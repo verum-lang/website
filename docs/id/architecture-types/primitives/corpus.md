@@ -5,7 +5,7 @@ description: "Sisi korpus ATS-V: varian CorpusInvariant, deklarasi @arch_corpus,
 slug: "/id/docs/architecture-types/primitives/corpus"
 locale: "id"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "6b2ae6f8d740b01d"
+canonicalSha256: "9cfd290d8d8a4f87"
 ---
 
 # Corpus — primitif lintas-cog {#corpus-cross-cog-primitives}
@@ -39,10 +39,14 @@ dengan sendirinya, mengetahui hal-hal seperti:
   lifecycle di bawah peringkat yang diklaim cog ini.
 
 Masing-masing dari hal tersebut adalah properti emergen dari keseluruhan
-graf komposisi. ATS-V menanganinya dengan atribut cakupan terpisah,
-`@arch_corpus(...)`, yang ditempelkan pada deklarasi modul akar dari
-suatu biner atau pustaka, dipasangkan dengan pemeriksaan audit seluruh
-korpus (`verum audit --arch-corpus`). Permukaan sisi Verum berada di
+graf komposisi. ATS-V memodelkannya dengan skema atribut `@arch_corpus(...)`
+dan `verum_kernel::arch_corpus::verify_corpus` (dijalankan oleh pengujian
+kernel dan `verum audit --arch-discharges` melalui `arch_probe`), di samping
+penelusur CLI seluruh korpus `verum audit --arch-corpus`. (Saat ini
+`parse_arch_corpus` belum memiliki pemanggil kompilator/CLI, dan
+`verum audit --arch-corpus` menjalankan mesin anti-pola per-cog pada
+modul beranotasi alih-alih memanggil `verify_corpus` secara langsung.)
+Permukaan sisi Verum berada di
 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr);
 implementasi sisi kernel berada di
 [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs).
@@ -90,9 +94,11 @@ kompatibel:
 - Jika `A.foundation` tercakup langsung oleh `B.foundation` (atau
   sebaliknya) di bawah inklusi kanonik `Mltt → Cic` dan `Hott → Cubical`,
   pasangan tersebut konsisten tanpa jembatan.
-- Jika tidak, korpus mencampur foundation yang tidak kompatibel dan
-  memerlukan jembatan eksplisit (`@framework(bridge_corpus, ...)` atau
-  `@arch_corpus(foundation_bridges: [...])`).
+- Jika tidak, `check_foundation_consistency` melaporkan `CorpusViolation`
+  (fungsi ini memeriksa kesamaan dan subsumsi langsung di seluruh shape
+  korpus tanpa berkonsultasi dengan `foundation_bridges` atau penanda
+  `@framework(...)`; jembatan eksplisit mendokumentasikan batas tersebut
+  untuk audit manusia dan audit aksioma kerangka kerja).
 
 Tanpa jembatan, penyempurnaan yang valid di foundation `A` dapat
 dievaluasi secara tidak kompatibel di `B`. Ketidakcocokan sejawat
@@ -167,9 +173,11 @@ bukan nol ketika pelanggaran ditemukan.
 ## 4. Anotasi — `@arch_corpus(...)` {#4-the-annotation-archcorpus}
 
 Jika `@arch_module(...)` menganotasi satu cog, `@arch_corpus(...)`
-menganotasi akar biner atau pustaka multi-cog. Pengurai kernel
-(`verum_kernel::arch_parse::parse_arch_corpus`) menguraikan dua bidang
-bernama opsional ke dalam `verum_kernel::arch::ArchCorpusAttr`:
+adalah skema atribut tingkat akar untuk biner atau pustaka multi-cog.
+Pengurai kernel (`verum_kernel::arch_parse::parse_arch_corpus` —
+saat ini dijalankan oleh pengujian unit kernel dan belum dihubungkan ke
+kompilator atau penggerak CLI) menguraikan dua bidang bernama opsional ke
+dalam `verum_kernel::arch::ArchCorpusAttr`:
 
 - **`invariants`** — `List<CorpusInvariant>` yang memilih invarian mana
   yang diperiksa (menghilangkannya atau memberikan `[]` secara bawaan
@@ -278,9 +286,9 @@ public fn inspect_in_interpreter() -> ();
 
 | Atribut / ragam | Melepaskan / menandai | Catatan |
 |---|---|---|
-| `@framework(bridge_corpus, "...")` | Rujukan jembatan foundation (`AP-005` / `FoundationConsistency`) | Dienumerasi oleh `verum audit --framework-axioms`; menyebutkan fungtor interpretasi yang dirujuk tanpa membuktikannya ulang di dalam kernel |
-| `@arch_corpus(foundation_bridges: [...])` | Daftar jembatan `(peer_cog, corpus_label)` tingkat korpus | Diuraikan oleh `verum_kernel::arch_parse::parse_arch_corpus` |
-| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Pemanggilan lintas-tingkat (`AP-004 TierMixing`) | Diuraikan oleh `verum_kernel::arch_parse::parse_bridge_tier` |
+| `@framework(bridge_corpus, "...")` | Rujukan jembatan foundation | Dienumerasi oleh `verum audit --framework-axioms`; menyebutkan fungtor interpretasi yang dirujuk tanpa membuktikannya ulang di dalam kernel (tidak menekan `AP-005` / `FoundationConsistency`) |
+| `@arch_corpus(foundation_bridges: [...])` | Daftar jembatan `(peer_cog, corpus_label)` tingkat korpus | Diuraikan oleh `verum_kernel::arch_parse::parse_arch_corpus` (diuji unit kernel; belum dihubungkan ke pemeriksaan kompilator/CLI) |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Anotasi pemanggilan lintas-tingkat | Diuraikan oleh `verum_kernel::arch_parse::parse_bridge_tier` (belum dikonsultasikan oleh `check_tier_mixing`) |
 | `@framework(ats_v, "...")` | Rujukan pelepasan kernel ATS-V | Mendokumentasikan kontrak pelepasan sisi kernel |
 
 Penanda `@framework(...)` mencatat batas tepercaya secara transparan
@@ -340,11 +348,12 @@ module my_app.root;
 Selama kompilasi, fase ATS-V menjalankan
 `verum_kernel::arch_phase::run_arch_phase_one_with(...)` per modul,
 menghasilkan diagnostik `AntiPatternViolation` yang membawa kode stabil
-`ATS-V-AP-NNN`. Pada tingkat korpus,
-`verum_kernel::arch_corpus::verify_corpus(...)` mengevaluasi keempat
-pemeriksaan `CorpusInvariant` atas registri dan memancarkan rekaman
-`CorpusViolation` terstruktur yang membawa tag invarian
-(`"no_circular_dependencies"`, `"foundation_consistency"`,
+`ATS-V-AP-NNN`. Pada tingkat korpus kernel,
+`verum_kernel::arch_corpus::verify_corpus(...)` (dijalankan oleh
+`arch_probe` di bawah `verum audit --arch-discharges` dan pengujian unit
+kernel) mengevaluasi keempat pemeriksaan `CorpusInvariant` atas registri
+shape dan memancarkan rekaman `CorpusViolation` terstruktur yang membawa
+tag invarian (`"no_circular_dependencies"`, `"foundation_consistency"`,
 `"no_l_abs_claim"`, atau `"capability_closure"`).
 
 ## 9. Integrasi bundel audit {#9-audit-bundle-integration}
@@ -352,12 +361,15 @@ pemeriksaan `CorpusInvariant` atas registri dan memancarkan rekaman
 Baik pemeriksaan per-cog maupun lintas-cog muncul melalui `verum audit`:
 
 - **`verum audit --arch-corpus`** menelusuri setiap berkas `.vr` yang
-  dianotasi, mengagregasi sisi mount yang terselesaikan ke dalam
-  `composes_graph`, menjalankan seluruh 46 pemeriksaan anti-pola
-  (`AP-001`..`AP-046`) dengan konteks lintas-cog, dan menulis
+  dianotasi, mengagregasi sisi `mount` yang terselesaikan ke dalam
+  `composes_graph`, menjalankan pemeriksa anti-pola dengan sejawat yang
+  terpasang, tier/foundation/lifecycle sejawat, serta resolusi sejawat
+  transitif (tidak memanggil `verify_corpus` atau mengisi bidang
+  penelusuran-badan yang belum dihubungkan), dan menulis
   `target/audit-reports/arch-corpus.json`.
-- **`verum audit --arch-discharges`** mengirimkan intrinsik pelepasan
-  kernel ATS-V (termasuk `kernel_arch_corpus_verify`) dan menulis
+- **`verum audit --arch-discharges`** mengirimkan 20 intrinsik pelepasan
+  kernel ATS-V (termasuk `kernel_arch_corpus_verify`, yang menjalankan
+  `verify_corpus` melalui `arch_probe`) dan menulis
   `target/audit-reports/arch-discharges.json`.
 - **`verum audit --bundle`** menjalankan rangkaian gerbang audit dan
   mencatat diagnostik terikat-eksekusi di
@@ -365,7 +377,7 @@ Baik pemeriksaan per-cog maupun lintas-cog muncul melalui `verum audit`:
 
 `CorpusReport` yang bersih (`corpus_report_is_load_bearing(r) == true`)
 dan nol pelanggaran dalam `verum audit --arch-corpus` menetapkan
-kesahihan arsitektural lintas-cog.
+properti arsitektural lintas-cog yang diperiksa.
 
 ## 10. Aplikasi diri — korpus mengetik dirinya sendiri {#10-self-application-the-corpus-types-itself}
 

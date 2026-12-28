@@ -5,7 +5,7 @@ description: "Primitif Capability: setiap izin arsitektural adalah sebuah nilai,
 slug: "/id/docs/architecture-types/primitives/capability"
 locale: "id"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability — kemungkinan kelas satu {#capability-first-class-possibility}
@@ -250,9 +250,11 @@ public fn registry_capabilities() -> List<Capability> {
 
 Kedua bentuk tersebut menghasilkan nilai varian `Capability` kanonik yang
 persis sama. Rangkaian pin lintas-sisi
-([cross-side-pin](../cross-side-pin.md)) memverifikasi bahwa ketiga belas
-pembangun capability dan kedua pembangun kedaluwarsa ada dalam
-`core/architecture/types.vr` dengan tanda tangan yang stabil.
+([cross-side-pin](../cross-side-pin.md), melalui `pin_capability_variants_aligned`)
+mengunci sembilan varian `Capability`, `capability_tag`, dan `CapabilitySchema` antara
+`core/architecture/types.vr` dan `verum_kernel`; ketiga belas pembangun pembantu
+`capability_*` dan dua pembangun pembantu `expiration_*` adalah konstruktor kemudahan
+Verum murni yang dibangun langsung di atas varian-varian tersebut.
 
 ### 4.6 Kapan menggunakan varian kanonik secara langsung {#4-6-when-to-use-canonical-variants-directly}
 
@@ -382,8 +384,11 @@ Quantitative Type Theory (QTT) pada pengikatan melalui
 
 Sebuah *pengikatan* capability mewarisi disiplin kuantitas dari lokasi
 pengikatannya. Sebuah capability linear — yang hanya boleh dijalankan tepat
-satu kali — diikat di bawah `@quantity(1)` (pelanggaran ditandai oleh
-`AP-002 CapabilityLeak` dan `AP-016 CapabilityDuplication`). *Tipe*
+satu kali — diikat di bawah `@quantity(1)` (pelanggaran bersesuaian dengan
+`AP-002 CapabilityLeak` dan `AP-016 CapabilityDuplication` dalam
+`verum_kernel::arch_anti_pattern`, yang dijalankan melalui pengujian/probe kernel
+dan belum dihubungkan ke `PhaseInputs` atau
+`verum audit --arch-corpus`). *Tipe*
 `Capability` itu sendiri tetap ringkas (sembilan varian) dan
 mendelegasikan multiplisitas ke permukaan substruktural yang sudah ada.
 

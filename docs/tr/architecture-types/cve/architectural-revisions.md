@@ -5,7 +5,7 @@ description: "§20.4 öz-uygulama güncesi — CVE mimari belirtiminin eleştiri
 slug: "/tr/docs/architecture-types/cve/architectural-revisions"
 locale: "tr"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE — mimari revizyon güncesi {#cve-architectural-revisions-chronicle}
@@ -235,9 +235,9 @@ değişiklik yapmadan koruma).
 - [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037),
   beyan edilmiş bir `Purpose` içermeyen tüm `strict: true` cog’larda
   `Error` şiddetinde tetiklenir — `crates/verum_kernel/src/arch_anti_pattern.rs`
-  içindeki `check_boundless_audit` yüklemi;
-- denetim yönlendiricisinin sonlandırma işlevi, karar vermeden önce
-  beyan edilen eşiklere danışır.
+  içindeki `check_boundless_audit` yüklemi (şu anda `d.purpose.is_some()`
+  koşulunu denetler; `k_min`/`v_min`/`e_min` ayrıştırılır ve alt akış
+  denetim tüketicileri için `ShapeDeclarations` üzerinde saklanır).
 
 ### Kusur 3 — Örtük bilişsel-metodolojik evrenselcilik {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -543,17 +543,23 @@ denetim yoktu.
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`**
    — tanığı `purpose`, `substrate`, `anchoring` ve `e_sense` ile
    birlikte paketler.
-4. **`AP-040 SelfReferenceWithoutOperator`** — `declarations.self_reference`
-   `Maybe.None` iken cog’un `Shape`’i bir öz-X örüntüsü (`composes_with`
-   içinde `self_path`, `exposes`/`requires` içinde `Read`/`Write`
-   kaynak etiketleri veya `CustomCapability` etiketleri) sergilediğinde
-   tetiklenir (katı kipte `Error`, aksi durumda `Warning`).
+4. **`AP-040 SelfReferenceWithoutOperator`** — `ctx.self_module_path`
+   sağlandığında ve `declarations.self_reference` `Maybe.None` iken
+   cog’un `Shape`’i bir öz-X örüntüsü (`composes_with` içinde `self_path`,
+   `exposes`/`requires` içinde `Read`/`Write` kaynak etiketleri veya
+   `CustomCapability` etiketleri) sergilediğinde tetiklenen (katı kipte
+   `Error`, aksi durumda `Warning`) çekirdek yüklemi
+   (`check_self_reference_without_operator`). (`ctx.self_module_path`
+   boş olduğunda yüklem `None` döndürür; `self_module_path`’in
+   `phase_ats_v`, `verum arch check` ve `verum audit --arch-corpus`
+   içine bağlanması, çekirdek yükleminden ve sondadan ayrı olarak
+   izlenir.)
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    `core/architecture/anti_patterns.vr` içindeki çekirdek doğrulama
    çıktısı köprüsü.
 
-Bu kapanış §16’yı gayriresmî bir inceleme protokolünden, denetim
-zamanında zorunlu kılınan tipli bir L4 mimari özelliğine yükseltir.
+Bu kapanış §16’yı gayriresmî bir inceleme protokolünden, çekirdek
+kataloğunda ve sonda paketinde tipli bir L4 mimari özelliğine yükseltir.
 Bkz.:
 
 - Yüklem, algılama kapsamı ve giderme reçetesi için

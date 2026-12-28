@@ -5,7 +5,7 @@ description: "A primitiva Capability: toda permissão arquitetural é um valor, 
 slug: "/pt-br/docs/architecture-types/primitives/capability"
 locale: "pt-br"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability — possibilidade de primeira classe {#capability-first-class-possibility}
@@ -248,10 +248,12 @@ public fn registry_capabilities() -> List<Capability> {
 ```
 
 Ambos produzem exatamente os mesmos valores de variantes canônicas de
-`Capability`. A suíte de fixação cruzada ([cross-side-pin](../cross-side-pin.md))
-verifica que todos os treze construtores de capacidade e ambos os
-construtores de expiração existem em `core/architecture/types.vr` com
-assinaturas estáveis.
+`Capability`. A suíte de fixação cruzada ([cross-side-pin](../cross-side-pin.md),
+via `pin_capability_variants_aligned`) fixa as nove variantes de
+`Capability`, `capability_tag` e `CapabilitySchema` entre
+`core/architecture/types.vr` e `verum_kernel`; os treze construtores
+auxiliares `capability_*` e os dois `expiration_*` são construtores de
+conveniência em Verum puro construídos diretamente sobre essas variantes.
 
 ### 4.6 Quando usar variantes canônicas diretamente {#4-6-when-to-use-canonical-variants-directly}
 
@@ -381,10 +383,13 @@ Quantitativa (QTT) nas vinculações por meio de `@quantity(0 | 1 | omega)`:
 
 Uma *vinculação* de capacidade herda a disciplina de quantidade do seu
 ponto de vinculação. Uma capacidade linear — aquela que pode ser exercida
-exatamente uma vez — é vinculada sob `@quantity(1)` (violações são
-sinalizadas por `AP-002 CapabilityLeak` e `AP-016 CapabilityDuplication`).
-O *tipo* `Capability` em si permanece pequeno (nove variantes) e delega a
-multiplicidade à superfície subestrutural existente.
+exatamente uma vez — é vinculada sob `@quantity(1)` (violações
+correspondem a `AP-002 CapabilityLeak` e `AP-016 CapabilityDuplication`
+em `verum_kernel::arch_anti_pattern`, que são exercitados via testes/sondas
+do núcleo e ainda não estão conectados a `PhaseInputs` ou
+`verum audit --arch-corpus`). O *tipo* `Capability` em si permanece
+pequeno (nove variantes) e delega a multiplicidade à superfície
+subestrutural existente.
 
 ## 9. Capacidade e o sistema de contextos — conectando os dois {#9-capability-and-the-context-system-bridging-the-two}
 

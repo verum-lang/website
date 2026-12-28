@@ -5,7 +5,7 @@ description: "Composition プリミティブ：cog がどのように合成さ�
 slug: "/ja/docs/architecture-types/primitives/composition"
 locale: "ja"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Composition — cog 合成代数 {#composition-cog-composition-algebra}
@@ -31,12 +31,12 @@ module my_app.payment.checkout;
 
 `composes_with` を規律する 2 つのレジームがあります。
 
-- **`composes_with: ["a", "b", "c"]`** — 明示的なピアリストです。ATS-V フェーズおよび cog 横断検査器はセッション形状レジストリ内で `"a"`、`"b"`、`"c"` を解決し、直接および推移的な基盤互換性（`AP-005` / `AP-019`）、ライフサイクル順序（`AP-009` / `AP-024`）、ティア互換性（`AP-004`）、撤回済み引用（`AP-033`）、および非巡回性（`AP-003` / `CorpusInvariant.NoCircularDependencies`）を検査します。
-- **`composes_with: []`（または省略）** — 外向きの合成ピアは宣言されていません（`shape_default_for_unannotated()` は `composes_with` を `[]` で初期化します）。コーパス監査レベルでは、`verum audit --arch-corpus` が `.vr` ファイル全体の解決済み `mount` 辺も集約するため、未記録の循環や基盤の不一致も引き続き検出されます。
+- **`composes_with: ["a", "b", "c"]`** — 明示的なピアリストです。ATS-V フェーズおよび cog 横断検査器はセッション形状レジストリ内で `"a"`、`"b"`、`"c"` を解決し、直接および推移的な基盤互換性（`AP-005` / `AP-019`）、ライフサイクル順序（`AP-009` / `AP-024`）、ティア互換性（`AP-004`）、および撤回済み引用（`AP-033`）を検査します。非巡回性（`AP-003` / `CorpusInvariant.NoCircularDependencies`）は `verum_kernel::arch_anti_pattern` および `verum_kernel::arch_corpus` に存在します（`composes_with` から `phase_ats_v` へはまだ接続されていません）。
+- **`composes_with: []`（または省略）** — 外向きの合成ピアは宣言されていません（`shape_default_for_unannotated()` は `composes_with` を `[]` で初期化します）。コーパス監査レベルでは、`verum audit --arch-corpus` は（`composes_with` 宣言からではなく、また `verify_corpus` を呼び出すことなく）`.vr` ファイル全体の解決済み `mount` 辺から `AP-003` 用の `composes_graph` を構築します。
 
 ## 2. 合成グラフ {#2-the-composition-graph}
 
-プロジェクト全体において、`composes_with` 宣言（および `verum audit --arch-corpus` におけるマウントされた cog の辺）は有向グラフを誘導します。cog `A` から cog `B` への辺は、`A` が `B` と合成することを記録します。
+プロジェクト全体において、`composes_with` 宣言がピア検査を駆動する一方、`verum audit --arch-corpus` は `.vr` ファイル全体の解決済み `mount` 辺から `AP-003` 循環グラフを構築します。これらが相まって有向依存グラフをモデル化します。cog `A` から cog `B` への辺は、`A` が `B` に依存する、または `B` と合成することを記録します。
 
 このグラフはプロジェクトの*アーキテクチャ上の骨格（architectural skeleton）*です。次の 3 つの性質が重要です。
 

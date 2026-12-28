@@ -5,7 +5,7 @@ description: "Foundation プリミティブ：ZfcTwoInacc、Hott、Cubical、Cic
 slug: "/ja/docs/architecture-types/primitives/foundation"
 locale: "ja"
 canonicalId: "architecture-types/primitives/foundation"
-canonicalSha256: "81df84a1a60e7f99"
+canonicalSha256: "aef57ac7ef4c4b2b"
 ---
 
 # Foundation — メタ理論プロファイル {#foundation-meta-theoretic-profile}
@@ -51,7 +51,7 @@ public type Foundation is
 
 `Foundation` バリアント型には 7 つのコンストラクタがありますが、`core/math/hott.vr` や `core/math/cubical.vr` を含め、`core/` 全体で標準タグとして用いられるのは `ZfcTwoInacc` です。これらのモジュールは HoTT およびキュービカルのプリミティブを*公開*していますが、その `.vr` ソース自体は Verum の標準的な ZFC メタ理論の中で実装されています。
 
-非 ZFC の正準バリアント（`Hott`、`Cubical`、`Cic`、`Mltt`、`Eff`）は、自身の `.vr` 意味論の健全性のためにその基盤の公理を必要とする cog のために予約されています。ZFC で実装された cog に `Foundation.Hott` タグを付けながら ZFC 専用の公理を引用すると、[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) が発火します。
+非 ZFC の正準バリアント（`Hott`、`Cubical`、`Cic`、`Mltt`、`Eff`）は、自身の `.vr` 意味論の健全性のためにその基盤の公理を必要とする cog のために予約されています。`verum_kernel::arch_anti_pattern` において、引用された公理と矛盾する基盤を主張することは [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) に該当します（現在はカーネルテスト／プローブで実行されており、`foundation_forgeries` は `phase_ats_v` や `verum audit --arch-corpus` ではまだ設定されません）。
 
 ## 3. Foundation 互換性テーブル {#3-foundation-compatibility-table}
 
@@ -69,7 +69,7 @@ public type Foundation is
 
 ## 4. 基盤の橋渡し — `@framework(bridge_corpus, ...)` と `@arch_corpus` {#4-bridging-foundations-framework-bridgecorpus-and-archcorpus}
 
-互換性のない基盤にある 2 つの cog を合成する必要がある場合、ATS-V は 2 つの実属性サーフェスを通じて基盤横断ブリッジを記録します。
+互換性のない基盤にある 2 つの cog を合成する必要がある場合、ATS-V は 2 つの属性サーフェスを通じて基盤横断の継ぎ目を文書化します。
 
 1. **`@framework(bridge_corpus, "...")` による橋渡し公理または定理上の出典マーカー**：
 
@@ -78,7 +78,7 @@ public type Foundation is
 public axiom lift_hott_to_zfc() -> Bool;
 ```
 
-2. **`@arch_corpus(foundation_bridges: [...])` によるコーパスレベルのブリッジ宣言**（`verum_kernel::arch_parse::parse_arch_corpus` によってパースされます）：
+2. **`@arch_corpus(foundation_bridges: [...])` によるコーパスレベルのブリッジ宣言**（`verum_kernel::arch_parse::parse_arch_corpus` によってパースされます。なお、現時点ではカーネルのユニットテスト以外にコンパイラ／CLI の呼び出し元はありません）：
 
 ```verum
 @arch_corpus(
@@ -95,11 +95,10 @@ public axiom lift_hott_to_zfc() -> Bool;
 module my_app.root;
 ```
 
-このブリッジには以下の役割があります。
+現在の検査器接続に関する注意：
 
-- 指定されたペアの基盤横断合成を認可し、`AP-005 FoundationDrift` が無視されたのではなく橋渡しされていることを監査者に明示します。
-- プロジェクトの機械可読な信頼境界の一部として `verum audit --framework-axioms` および `verum audit --foundation-profiles` に現れます。
-- 解釈定理を明示化します — 継ぎ目を跨ぐ健全性は引用された解釈に依拠します。
+- `@framework(bridge_corpus, "...")` は、プロジェクトの機械可読な信頼境界の一部として `verum audit --framework-axioms` および `verum audit --foundation-profiles` に現れ、監査者に対して解釈定理を明示します。
+- 現時点では、`check_foundation_drift`（`AP-005`）も `check_foundation_consistency`（`CorpusInvariant.FoundationConsistency`）も、`foundation_bridges` や `@framework(bridge_corpus, ...)` に基づいて非互換な基盤ペアを抑制することはありません。ブリッジを認識した自動抑制は、コンパイラや CLI にはまだ接続されていません。
 
 ## 5. なぜ基盤が重要か — 健全性への帰結 {#5-why-foundations-matter-soundness-consequences}
 
@@ -174,7 +173,7 @@ public fn lambda_pi_foundation() -> Foundation {
 |--------------|-------|---------|
 | [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | 直接合成 | ブリッジなしに、等しくも直接包摂関係（`Mltt → Cic`、`Hott → Cubical`）にもない 2 つの cog を合成する |
 | [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | マルチホップ（`depth ≥ 2`） | 推移的な `composes_with` 連鎖がブリッジなしに非互換の基盤へ到達する |
-| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | 宣言 ↔ 出典 | 宣言された `Shape.foundation` が、`@framework(...)` 宣言によって引用されたフレームワークコーパスと矛盾する |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | 宣言 ↔ 出典 | 宣言された `Shape.foundation` が引用されたフレームワーク公理と矛盾する（テスト／プローブで実行されるカーネル述語；`foundation_forgeries` はコンパイラ／CLI では未接続） |
 | [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | 宣言 ↔ 本体 | 本体が、`Shape.foundation` に直接包摂されない外部基盤の構成要素を引用している |
 
 さらに、[`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) は、6 つの CHL ドメイン基盤の外側にある `[T]` `Theorem` cog に対し、`declarations.anchoring` の明示的な宣言を要求します。
@@ -209,7 +208,7 @@ module my_app.bridges.hott_to_zfc;
 public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-コーパスルートでの `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs", "bridge_corpus")])` と組み合わせることで、監査パイプラインは `verum audit --arch-corpus` を通じて各 cog の宣言済み基盤を列挙し、`verum audit --framework-axioms` および `verum audit --foundation-profiles` を通じて不可欠な（load-bearing）ブリッジ出典を表面化させます。
+`verum audit --arch-corpus` は各 cog の宣言済み基盤を列挙し（ブリッジのない基盤横断ピアを `AP-005` / `AP-019` でフラグ付けし）、一方で `verum audit --framework-axioms` および `verum audit --foundation-profiles` は不可欠な（load-bearing）`@framework(bridge_corpus, ...)` 出典を表面化させます。（`@arch_corpus(foundation_bridges: ...)` はカーネルテストにおいて `verum_kernel::arch_parse::parse_arch_corpus` によってパースされますが、CLI で `AP-005` を抑制する接続はまだ行われていません。）
 
 ## 10. 相互参照 {#10-cross-references}
 

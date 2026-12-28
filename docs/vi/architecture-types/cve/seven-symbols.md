@@ -5,7 +5,7 @@ description: "Hệ phân loại bảy ký tự phân loại mọi tạo tác Ver
 slug: "/vi/docs/architecture-types/cve/seven-symbols"
 locale: "vi"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "f41d7e15ddce4f2e"
+canonicalSha256: "3ae3b2ad64344617"
 ---
 
 # CVE — Bảy ký hiệu chuẩn tắc {#cve-seven-canonical-symbols}
@@ -247,14 +247,17 @@ dẫn là bắt buộc và phải đọc được bằng máy.
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
 Cog khai báo rằng nội dung của nó dựa trên quy tắc `K-Universe-Ascent`
-của nhân, vốn được cơ sở tin cậy chấp nhận. Các cuộc kiểm toán liệt kê
-mọi `[P]` và xác nhận trích dẫn có tồn tại trong danh mục tiên đề khung
-chuẩn.
+của nhân, vốn được cơ sở tin cậy chấp nhận. Lưu ý rằng `@framework(...)`
+gắn vào các khai báo `axiom` / `theorem` / `lemma` / `corollary` bên
+trong mô-đun (không phải vào chính phần đầu `module`) để
+`verum audit --framework-axioms` liệt kê từng mục được trích dẫn.
 
 ### 3.5 `[H]` Giả thuyết — suy đoán kèm kế hoạch {#3-5-h-hypothesis-speculative-with-a-plan}
 
@@ -265,10 +268,16 @@ có phép kiểm tra và không có dạng thực thi được.
 
 **Khi nào dùng:** tạo tác là một *phép cược* mà đội ngũ đang thực hiện —
 đã được phát biểu, có xếp mức độ tin cậy (`Low` / `Medium` / `High`),
-nhưng chưa được chứng minh lẫn hiện thực hóa. Một tạo tác `[H]` BẮT BUỘC
-phải mang theo kế hoạch trưởng thành; một giả thuyết không có kế hoạch sẽ
-kích hoạt
+nhưng chưa được chứng minh lẫn hiện thực hóa. Một tạo tác `[H]` được đi
+kèm với một kế hoạch trưởng thành; trong danh mục của nhân, một giả
+thuyết không có kế hoạch sẽ kích hoạt
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(Trong lượt phân tích cú pháp/trình biên dịch hiện tại, `@plan(...)`
+chưa được nối dây vào `DiagnosticContext.has_plan_attribute`, nên
+`AP-034` hiện kích hoạt trên mọi cog `Lifecycle.Hypothesis`;
+`parse_lifecycle` cũng chuẩn hóa `Hypothesis(...)` thành
+`ConfidenceLevel.Medium`, `Conditional(...)` thành danh sách điều kiện
+rỗng, và `Retracted(...)` thành `replacement: Maybe.None`.)
 
 **Ví dụ minh họa:**
 
@@ -335,8 +344,9 @@ Hai biến thể `Lifecycle` khác tồn tại để tương thích ngược:
 - **`Plan(target_completion: Text)`** — biến thể kế thừa của ATS-V cho
   "đã cam kết nhưng chưa hiện thực hóa". Khác với `[P]` Định đề;
   `lifecycle_cve_glyph` trả về chuỗi ký tự nguyên văn `"Plan"` (nằm ngoài
-  bảng chữ cái bảy ký hiệu). Mã mới NÊN ưu tiên dùng `[H]` Giả thuyết kèm
-  thuộc tính `@plan(...)`, hoặc `[D]` Định nghĩa kèm các hiện thực hóa sơ
+  bảng chữ cái bảy ký hiệu). Mã mới NÊN ưu tiên dùng `[H]` Giả thuyết (đi
+  kèm kế hoạch trưởng thành; lưu ý `@plan(...)` chưa được nối dây vào
+  `has_plan_attribute`), hoặc `[D]` Định nghĩa kèm các hiện thực hóa sơ
   khai (stub).
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** —
   biến thể kế thừa cho "đã lỗi thời, dự kiến loại bỏ"
@@ -356,7 +366,7 @@ tồn tại phục vụ việc chuyển đổi.
 | Thông báo chẩn đoán | `[T]` |
 | `verum_kernel::arch::Lifecycle::meta()` của nhân | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | JSON kho kiểm toán (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
-| Di chuột LSP | `[T] theorem · since v1.0` |
+| Di chuột LSP (`verum_lsp/src/hover.rs`) | Chưa được hiển thị (di chuột LSP hiện hiển thị kiểu/tài liệu của mục, không hiển thị ký hiệu `@arch_module` / `Lifecycle`) |
 
 `verum export` chỉ hỗ trợ `typed-ir` và `owl2-fs` và từ chối việc xuất
 định lý sang các trình trợ giúp chứng minh bên ngoài (`coq`, `lean`, `agda`,

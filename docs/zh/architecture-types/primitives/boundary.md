@@ -5,7 +5,7 @@ description: "Boundary 原语：每一条跨越 cog 边缘的消息都必须经�
 slug: "/zh/docs/architecture-types/primitives/boundary"
 locale: "zh"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "552061ace7e7763c"
+canonicalSha256: "ac4162aa954df659"
 ---
 
 # Boundary——类型化的跨 cog 通信 {#boundary-typed-cross-cog-traffic}
@@ -63,7 +63,7 @@ public type BoundaryInvariant is
 
 - **`AllOrNothing`** —— 原子性：要么整条消息跨越边缘，要么完全不跨越。入站消息的部分读取或出站消息的部分写入均会违反该不变量。
 - **`DeterministicSerialisation`** —— 相同的值每次都序列化为完全相同的字节。非规范编码（例如在序列化负载中使用无序 `Map` 迭代顺序）会违反该不变量。
-- **`AuthenticatedFirst`** —— 认证必须在处理任何有效负载字节之前完成。省略 `AuthenticatedFirst` 的网络边界会触发 [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)；在认证完成前读取有效负载的函数体会违反所声明的不变量（[`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)）。
+- **`AuthenticatedFirst`** —— 认证必须在处理任何有效负载字节之前完成。在内核反模式检查器（`verum_kernel::arch_anti_pattern`）中，省略 `AuthenticatedFirst` 的网络边界会触发 [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)，而失败的不变量条目会触发 [`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)。（目前这三项边界检查——`AP-012`、`AP-013`、`AP-014`——通过 `arch_probe` 与内核单元测试驱动；`phase_ats_v` 与 `verum audit --arch-corpus` 尚未从函数体遍历填充其 `DiagnosticContext` 输入。）
 - **`BackpressureHonoured`** —— 出站写入尊重流控信号且不使用无界队列；违反该性质会触发 `AP-012 InvariantViolation`。
 - **`CustomInvariant(name)`** —— 在审计时解析的项目特定具名不变量。
 
@@ -126,7 +126,7 @@ module my_app.api.handler;
 
 ## 7. 边界检查实战 {#7-the-boundary-check-in-action}
 
-下面是一个附带诊断信息的完整示例。cog 声明了 `AuthenticatedFirst`：
+下面是 `verum_kernel::arch_anti_pattern` 所强制执行的 `AP-012 InvariantViolation` 契约示例（注意 `phase_ats_v` 与 `verum audit --arch-corpus` 目前尚未从函数体遍历填充 `boundary_invariant_status`——当前该谓词通过 `arch_probe` 与内核单元测试驱动）。cog 声明了 `AuthenticatedFirst`：
 
 ```verum
 @arch_module(preserves: [BoundaryInvariant.AuthenticatedFirst])
@@ -142,12 +142,12 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-遍历函数体可以看到在认证之前就访问了有效负载：
+检查处理函数可以看到在认证之前就访问了有效负载：
 
 1. `log.info(f"received: {req.body}")` 在认证完成前观测了 `req.body`。
 2. `validate_auth(auth)` 在此之后才运行。
 
-诊断输出（`AP-012 InvariantViolation`）：
+诊断输出格式（`AP-012 InvariantViolation`，使用 `help:` 表示建议的修复方式）：
 
 ```text
 error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
@@ -157,7 +157,7 @@ error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boun
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
 note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
-note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
+help: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 修复后的代码：

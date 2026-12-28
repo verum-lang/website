@@ -5,7 +5,7 @@ description: "Primitif Composition: bagaimana cog berkomposisi, hukum konservasi
 slug: "/id/docs/architecture-types/primitives/composition"
 locale: "id"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Composition — aljabar komposisi cog {#composition-cog-composition-algebra}
@@ -44,21 +44,25 @@ Dua rezim mengatur `composes_with`:
   ATS-V dan pemeriksa lintas-cog menyelesaikan `"a"`, `"b"`, dan `"c"` di
   registri shape sesi untuk memeriksa kompatibilitas foundation langsung
   dan transitif (`AP-005` / `AP-019`), pengurutan lifecycle (`AP-009` /
-  `AP-024`), kompatibilitas tingkat (`AP-004`), rujukan yang ditarik
-  kembali (`AP-033`), dan asiklisitas (`AP-003` /
-  `CorpusInvariant.NoCircularDependencies`).
+  `AP-024`), kompatibilitas tingkat (`AP-004`), dan rujukan yang ditarik
+  kembali (`AP-033`). Asiklisitas (`AP-003` /
+  `CorpusInvariant.NoCircularDependencies`) berada di
+  `verum_kernel::arch_anti_pattern` dan `verum_kernel::arch_corpus`
+  (belum dihubungkan ke `phase_ats_v` dari `composes_with`).
 - **`composes_with: []` (atau dihilangkan)** — tidak ada sejawat komposisi
   keluar yang dideklarasikan (`shape_default_for_unannotated()` menginisialisasi
   `composes_with` menjadi `[]`). Pada tingkat audit korpus,
-  `verum audit --arch-corpus` juga mengagregasi sisi `mount` yang
-  terselesaikan di seluruh berkas `.vr` sehingga siklus yang tidak
-  tercatat dan ketidakcocokan foundation tetap terdeteksi.
+  `verum audit --arch-corpus` membangun `composes_graph`-nya untuk `AP-003`
+  dari sisi `mount` yang terselesaikan di seluruh berkas `.vr` (alih-alih dari
+  deklarasi `composes_with`, dan tanpa memanggil `verify_corpus`).
 
 ## 2. Graf komposisi {#2-the-composition-graph}
 
-Di seluruh proyek, deklarasi `composes_with` (dan sisi cog yang dipasang
-dalam `verum audit --arch-corpus`) membentuk graf berarah: sebuah sisi dari
-cog `A` ke cog `B` mencatat bahwa `A` berkomposisi dengan `B`.
+Di seluruh proyek, deklarasi `composes_with` menggerakkan pemeriksaan sejawat
+sementara `verum audit --arch-corpus` membangun graf siklus `AP-003` dari
+sisi `mount` yang terselesaikan di seluruh berkas `.vr`. Bersama-sama keduanya
+memodelkan graf ketergantungan berarah: sebuah sisi dari cog `A` ke cog `B`
+mencatat bahwa `A` bergantung pada atau berkomposisi dengan `B`.
 
 Graf ini adalah *kerangka arsitektural* proyek. Tiga properti sangat
 penting:

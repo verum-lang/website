@@ -5,7 +5,7 @@ description: "모든 Verum 산출물을 분류하는 7개 기호 분류학: [T] 
 slug: "/ko/docs/architecture-types/cve/seven-symbols"
 locale: "ko"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "f41d7e15ddce4f2e"
+canonicalSha256: "3ae3b2ad64344617"
 ---
 
 # CVE — 일곱 가지 표준 기호 {#cve-seven-canonical-symbols}
@@ -233,13 +233,18 @@ OS가 프로그램에 보장해야 하는 성질 — 에 달려 있습니다. �
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
 이 cog는 자신의 내용이 커널의 `K-Universe-Ascent` 규칙에 놓여 있으며,
-그 규칙 자체가 신뢰 기반에 의해 수용됨을 선언합니다. 감사는 모든 `[P]`를
-나열하고 프레임워크 공리 목록에 해당 인용이 존재하는지 확인합니다.
+그 규칙 자체가 신뢰 기반에 의해 수용됨을 선언합니다. `@framework(...)`는
+모듈 내부의 `axiom` / `theorem` / `lemma` / `corollary` 선언에
+부착되며(`module` 헤더 자체에는 부착되지 않음), 이를 통해
+`verum audit --framework-axioms`가 인용된 각 항목을 나열할 수
+있습니다.
 
 ### 3.5 `[H]` 가설(Hypothesis) — 계획을 동반한 추측 {#3-5-h-hypothesis-speculative-with-a-plan}
 
@@ -250,10 +255,15 @@ module my_app.universe.bridge;
 
 **사용 시기:** 산출물이 팀이 걸고 있는 하나의 *가설적 시도(bet)* —
 정식화되고 신뢰도 등급(`Low` / `Medium` / `High`)이 부여되었지만 아직
-증명되거나 구현되지 않은 상태 — 일 때 사용합니다. `[H]` 산출물은 반드시
-성숙 계획을 포함해야 하며, 계획이 없는 가설은
+증명되거나 구현되지 않은 상태 — 일 때 사용합니다. `[H]` 산출물은 성숙
+계획과 짝을 이룹니다. 커널 카탈로그에서 계획이 없는 가설은
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)을
-촉발합니다.
+촉발합니다. (현재 파서/컴파일러 패스에서는 `@plan(...)`이 아직
+`DiagnosticContext.has_plan_attribute`에 연결되어 있지 않아 현재는
+모든 `Lifecycle.Hypothesis` cog에서 `AP-034`가 발생합니다. 또한
+`parse_lifecycle`은 `Hypothesis(...)`를 `ConfidenceLevel.Medium`으로,
+`Conditional(...)`을 빈 조건 목록으로, `Retracted(...)`를
+`replacement: Maybe.None`으로 정규화합니다.)
 
 **구체적 예시:**
 
@@ -316,8 +326,9 @@ module my_app.experimental.zk_proof;
 - **`Plan(target_completion: Text)`** — "약속되었으나 아직 구현되지 않음"을
   뜻하는 ATS-V 레거시 배리언트입니다. `[P]` 공준(Postulate)과 구별되며,
   `lifecycle_cve_glyph`는 문자 그대로 `"Plan"`(7개 기호 알파벳 외부)을
-  반환합니다. 새 코드에서는 `@plan(...)` 어트리뷰트를 갖춘 `[H]` 가설이나
-  스텁 구현을 갖춘 `[D]` 정의를 사용하는 것이 좋습니다.
+  반환합니다. 새 코드에서는 `[H]` 가설(성숙 계획을 동반하되, `@plan(...)`은
+  아직 `has_plan_attribute`에 연결되어 있지 않음에 유의)이나 스텁 구현을
+  갖춘 `[D]` 정의를 사용하는 것이 좋습니다.
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** — "사용 중단됨,
   제거 예정"을 뜻하는 레거시 배리언트입니다(`lifecycle_cve_glyph`에 의해
   `"O"`로 렌더링됨; 커널 필드 `deprecation_reason`). `[✗]` 철회(Retracted)와
@@ -336,7 +347,7 @@ module my_app.experimental.zk_proof;
 | 진단 메시지 | `[T]` |
 | 커널 `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | 감사 코퍼스 JSON (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
-| LSP 호버 | `[T] theorem · since v1.0` |
+| LSP 호버 (`verum_lsp/src/hover.rs`) | 아직 렌더링되지 않음 (LSP 호버는 현재 `@arch_module` / `Lifecycle` 기호가 아닌 항목 타입/문서를 표시함) |
 
 `verum export`는 `typed-ir`과 `owl2-fs`만 지원하며, 외부 증명 보조기 정리 내보내기(`coq`, `lean`, `agda`, `dedukti`, `metamath`)는 종료 코드 `106`과 함께 안전하게 실패(fail-closed) 거부합니다(추상 커널 규칙 스키마 카탈로그만 `verum audit --kernel-soundness`를 통해 별도로 출력됩니다).
 

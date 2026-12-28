@@ -5,7 +5,7 @@ description: "ATS-V'nin CVE tarafı: K/V/E eşikli Purpose bildirimleri, ShapeDe
 slug: "/tr/docs/architecture-types/primitives/cve"
 locale: "tr"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "3b0ef8b345b9697b"
+canonicalSha256: "8369a7fe0fb48889"
 ---
 
 # CVE — Kurucu / Doğrulanabilir / Yürütülebilir ilkeller {#cve-constructive-verifiable-executable-primitives}
@@ -324,19 +324,25 @@ kabul eder.
 | `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | Eş-tam bir kategoride sürekli endofunktor (başlangıç-cebiri sabit noktası) |
 
 Özel sabit nokta teoremleri (`fixpoint_class_custom_fixpoint("...")`)
-için atfın `@framework(...)` içinde yer alması ve
-`verum audit --framework-axioms` ile listelenebilir olması gerekir.
-`operator` tarafından başvurulan operatör cog'unun yaşam döngüsü
-`≥ Conditional` olmalıdır.
+için, `verum audit --framework-axioms` komutunun alıntılanan dayanağı
+listeleyebilmesi adına atfı `@framework(...)` ile eşleştirin. (Unutmayın
+ki `check_self_reference_without_operator` işlevinin kendisi yalnızca
+`ctx.self_module_path` boş olmadığında `d.self_reference.is_some()`
+koşulunu denetler — operatör cog'unun yaşam döngüsünü incelemez veya
+`@framework(...)` ile otomatik çapraz denetim yapmaz.)
 
 ### 6.2 Öz-göndergeli olmayan cog'lar {#6-2-non-self-referential-cogs}
 
-Öz-göndergeli olmayan cog'lar `self_reference: Maybe.None` bırakır. Bir
-cog'un kendi yolu `composes_with` içinde veya `exposes` / `requires`
-üzerindeki bir yetenek hedefinde bildirilmiş bir `SelfReferenceWitness`
-olmadan göründüğünde
+Öz-göndergeli olmayan cog'lar `self_reference: Maybe.None` bırakır.
+`verum_kernel::arch_anti_pattern` içinde, `ctx.self_module_path` boş
+olmadığında ve `self_reference` değeri `Maybe.None` iken `composes_with`
+içinde veya `exposes` / `requires` üzerindeki bir yetenek hedefinde
+göründüğünde
 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
 karşıt örüntüsü tetiklenir (katı kipte `Error`, esnek kipte `Warning`).
+(`ctx.self_module_path` çekirdek testleri ve `arch_probe` tarafından
+çalıştırılır; henüz `phase_ats_v`, `verum arch check` veya `verum audit
+--arch-corpus` tarafından doldurulmamaktadır.)
 
 ## 7. `CveAxisMode` — eksen başına varlık bayrağı {#7-cveaxismode-per-axis-presence-flag}
 
@@ -438,7 +444,8 @@ Bildirimin okunması:
   doğrulama disiplinini adlandırır.
 - `e_sense` alanı kanonik `StructuralReadiness` değerindedir.
 - `self_reference` tanığı operatör cog'unu, sabit nokta cog'unu ve
-  `fixpoint_class_banach()` sınıfını adlandırarak `AP-040`'ı karşılar.
+  `fixpoint_class_banach()` sınıfını adlandırarak `AP-040`'ı
+  (`d.self_reference.is_some()`) karşılar.
 
 ## 10. Kararlı tanı etiketleri ve yardımcılar {#10-stable-diagnostic-tags-and-helpers}
 
@@ -488,9 +495,9 @@ katı kip kuralları şöyledir:
 |---|---|---|
 | `purpose`        | `Maybe.None` (yedek `purpose_default()`: `FullWitness` / `TypecheckPlusTests` / `StructurallyReady`) | `purpose` olmadan `strict: true`, `AP-037 BoundlessAudit` (`Error`) tetikler |
 | `substrate`      | `Maybe.None` (varsayılan `AnalyticDecompositional`) | `substrate` olmadan `strict: true` + `Lifecycle.Theorem`, `AP-038 ImplicitSubstrate` (`Error`) tetikler |
-| `anchoring`      | `Maybe.None` (varsayılan `CurryHowardLawvere`) | `anchoring` olmadan CHL dışı temel altında `Lifecycle.Theorem`, `AP-039 AnchoringOverextension` (katıda `Error`, esnekte `Warning`) tetikler |
+| `anchoring`      | `Maybe.None` (varsayılan `CurryHowardLawvere`) | `anchoring` olmadan CHL dışı temel altında `Lifecycle.Theorem`, `AP-039 AnchoringOverextension` (katıda `Error`, esnekte `Warning`) tetikler; `parse_foundation` bugün yalnızca 6 CHL temelini kabul ettiğinden `AP-039` programatik olarak çalıştırılır |
 | `e_sense`        | `Maybe.None` (kanonik varsayılan `StructuralReadiness`) | Kanonik olmayan anlamlar `executability_sense_is_canonical_e` ile CVE-E'den ayrılır |
-| `self_reference` | `Maybe.None` (öz-göndergeli değil) | Tanık olmadan öz-göndergeli biçim `AP-040 SelfReferenceWithoutOperator` (katıda `Error`, esnekte `Warning`) tetikler |
+| `self_reference` | `Maybe.None` (öz-göndergeli değil) | `ctx.self_module_path` sağlandığında (henüz derleyici/CLI içine bağlanmamıştır) tanık olmadan öz-göndergeli biçim `AP-040 SelfReferenceWithoutOperator` (katıda `Error`, esnekte `Warning`) tetikler |
 
 ## 12. Öz-uygulama — CVE mekanizması kendini türlendirir {#12-self-application-the-cve-machinery-types-itself}
 

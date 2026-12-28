@@ -5,7 +5,7 @@ description: "Das Composition-Primitiv: wie Cogs komponieren, die Erhaltungsgese
 slug: "/de/docs/architecture-types/primitives/composition"
 locale: "de"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Composition — Cog-Kompositionsalgebra {#composition-cog-composition-algebra}
@@ -43,21 +43,26 @@ Zwei Regime regeln `composes_with`:
   ATS-V-Phase und Cog-übergreifende Prüfer lösen `"a"`, `"b"` und `"c"` in
   der Sitzungs-Shape-Registry auf, um direkte und transitive
   Foundation-Kompatibilität (`AP-005` / `AP-019`), Lifecycle-Ordnung
-  (`AP-009` / `AP-024`), Tier-Kompatibilität (`AP-004`), zurückgezogene
-  Zitate (`AP-033`) sowie Azyklizität (`AP-003` /
-  `CorpusInvariant.NoCircularDependencies`) zu prüfen.
+  (`AP-009` / `AP-024`), Tier-Kompatibilität (`AP-004`) sowie zurückgezogene
+  Zitate (`AP-033`) zu prüfen. Azyklizität (`AP-003` /
+  `CorpusInvariant.NoCircularDependencies`) liegt in
+  `verum_kernel::arch_anti_pattern` und `verum_kernel::arch_corpus` (aus
+  `composes_with` noch nicht in `phase_ats_v` verdrahtet).
 - **`composes_with: []` (oder ausgelassen)** — keine ausgehenden
   Kompositions-Peers deklariert (`shape_default_for_unannotated()`
-  initialisiert `composes_with` mit `[]`). Auf Korpus-Audit-Ebene
-  aggregiert `verum audit --arch-corpus` zusätzlich aufgelöste
-  `mount`-Kanten über `.vr`-Dateien hinweg, sodass nicht verzeichnete
-  Zyklen und Foundation-Abweichungen dennoch sichtbar werden.
+  initialisiert `composes_with` mit `[]`). Auf Korpus-Audit-Ebene baut
+  `verum audit --arch-corpus` seinen `composes_graph` für `AP-003` aus
+  aufgelösten `mount`-Kanten über `.vr`-Dateien hinweg auf (statt aus
+  `composes_with`-Deklarationen und ohne Aufruf von `verify_corpus`).
 
 ## 2. Der Kompositionsgraph {#2-the-composition-graph}
 
-Projektweit induzieren die `composes_with`-Deklarationen (sowie eingebundene
-Cog-Kanten in `verum audit --arch-corpus`) einen gerichteten Graphen: Eine
-Kante von Cog `A` zu Cog `B` hält fest, dass `A` mit `B` komponiert.
+Projektweit steuern `composes_with`-Deklarationen die Peer-Prüfungen,
+während `verum audit --arch-corpus` den `AP-003`-Zyklusgraphen aus
+aufgelösten `mount`-Kanten über `.vr`-Dateien hinweg aufbaut. Zusammen
+modellieren sie den gerichteten Abhängigkeitsgraphen: Eine Kante von Cog
+`A` zu Cog `B` hält fest, dass `A` von `B` abhängt oder mit `B`
+komponiert.
 
 Der Graph ist das *architektonische Skelett* des Projekts. Drei
 Eigenschaften sind entscheidend:

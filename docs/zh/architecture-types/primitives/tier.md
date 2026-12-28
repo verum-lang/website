@@ -5,7 +5,7 @@ description: "Tier 原语：cog 代码的运行位置（Interp、Aot、Gpu、Che
 slug: "/zh/docs/architecture-types/primitives/tier"
 locale: "zh"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier——执行位置 {#tier-execution-placement}
@@ -83,7 +83,7 @@ GPU 层级指定面向 GPU 的编译与执行：
 - **稳态：** 并行、向量化、GPU 原生执行。
 - **使用场景：** 张量运算、并行仿真以及数据并行工作负载。
 
-GPU 层级支持 VBC 操作的一个子集。Tier 0 解释器对 GPU 内核派发返回 `NotImplemented`；GPU 工作负载需通过 AOT/GPU 后端路径（`verum run --aot --gpu` 或 `verum build`）进行编译。
+GPU 层级支持 VBC 操作的一个子集。在 Tier 0 解释器中，`GpuSubOpcode::Launch` 与 `GpuSubOpcode::LaunchCooperative` 作为返回 `0` 的 CPU 回退桩（stub）运行，`GpuSubOpcode::LaunchMultiDevice` 运行 CPU 线程模拟器，而未知 GPU 子操作码返回 `NotImplemented`；原生 GPU 工作负载则通过 AOT/GPU 后端路径（`verum run --aot --gpu` 或 `verum build`）进行编译。
 
 ## 5. `Tier.Check`——仅抽象解释 {#5-tier-check-abstract-interpretation-only}
 
@@ -120,7 +120,7 @@ fn process(tx: Text) -> () {
 
 1. 移除跨层级依赖（生产代码不应依赖仅限解释器使用的辅助模块）。
 2. 当两个层级均确实受支持时，将被调用的 cog 提升为 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
-3. 当跨层级边界是刻意为之时，使用 `@bridge_tier(...)` 声明显式桥接边界。
+3. 使用 `@bridge_tier(...)` 记录显式桥接边界（关于当前编译器接入状态，请参阅下文 §8）。
 
 ## 8. `@bridge_tier(...)` 属性 {#8-the-bridgetier-attribute}
 
@@ -133,10 +133,10 @@ public fn dump(tx: Text) -> () {
 }
 ```
 
-属性解析器（`verum_kernel::arch_parse::parse_bridge_tier`）会对照 `Tier` 校验两个必填命名参数（`from` 与 `to`），并生成 `verum_kernel::arch::BridgeTier` 值。
+属性解析器（`verum_kernel::arch_parse::parse_bridge_tier`）会对照 `Tier` 校验两个必填命名参数（`from` 与 `to`），并生成 `verum_kernel::arch::BridgeTier` 值（当前仅在内核单元测试中使用，尚无编译器或 CLI 调用方）。
 
 :::caution{title="当前限制"}
-`@bridge_tier(...)` 会作为架构元数据被解析与校验，但编译器不会在调用点自动合成运行时的 AOT 到解释器转换跳板（thunk），并且 `check_tier_mixing` 会基于声明的模块 Shape 与解析出的对端 `callee_tiers` 执行 `verum_kernel::arch::Tier::compatible_with` 检查。对于需要在解释器与原生构建间共享的代码，建议优先使用 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
+`parse_bridge_tier` 尚未接入编译器或 CLI 驱动器，编译器不会在调用点自动合成运行时的 AOT 到解释器转换跳板（thunk），并且 `check_tier_mixing` 会基于声明的模块 Shape 与解析出的对端 `callee_tiers` 执行 `verum_kernel::arch::Tier::compatible_with` 检查，而不会查阅 `@bridge_tier(...)`。对于需要在解释器与原生构建间共享的代码，建议优先使用 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
 :::
 
 ## 9. Tier 与 CVE Lifecycle 的交互 {#9-tier-and-cve-lifecycle-interaction}

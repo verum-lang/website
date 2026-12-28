@@ -5,7 +5,7 @@ description: "保護 CVE 框架免於反哲學陷阱的紀律：語域禁令、�
 slug: "/zh-tw/docs/architecture-types/cve/articulation-hygiene"
 locale: "zh-tw"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE — 表述衛生（L6） {#cve-articulation-hygiene-l6}
@@ -97,7 +97,7 @@ Verum 的表述衛生在 L6 層級強制執行三項語域禁令：
 
 這些是針對稽核主張的審查準則。目前的 `verum audit --bundle` 並未對所有診斷、引用與報告欄位實作通用的 L6 自套用檢查；它會發出帶有 `l4_load_bearing: false` 的執行診斷，這絕不可被呈現為「所有表述規則皆已檢查完畢」的證明。參見[稽核協定](../audit-protocol.md)。
 
-CVE 表述衛生區段（`AP-033`..`AP-040`）中的結構化型別層級違規，則會在 ATS-V 編譯器階段（`ats_v_phase`）由 `crates/verum_kernel/src/arch_anti_pattern.rs` 機械化檢查。
+CVE 表述衛生區段（`AP-033`..`AP-040`）中的結構化型別層級謂詞實作於 `crates/verum_kernel/src/arch_anti_pattern.rs`。在編譯器的 ATS-V 階段（`phase_ats_v`）中，`AP-033`、`AP-035`（透過 `strict: true`）、`AP-037` 與 `AP-038` 已直接針對已解析的 `@arch_module` 形態完成接線；`has_plan_attribute`（`AP-034`）、`in_mature_corpus`（`AP-035` 語料庫旗標）、`observer_role_register_mismatches`（`AP-036`）與 `self_module_path`（`AP-040`）目前尚未由 `phase_ats_v` 填入（且 `parse_foundation` 僅接受六種 CHL 基礎，因此 `AP-039` 目前是透過程式化核心上下文與單元／探針測試來執行驗證）。
 
 ## 4. 自套用 — 框架是否得以存續？ {#4-self-application-does-the-frame-survive}
 
@@ -257,7 +257,7 @@ public type SelfReferenceWitness is {
 
 ### 8.2 偵測規則（AP-040） {#8-2-the-detection-rule-ap-040}
 
-當一個 cog 的 `Shape` 符合以下至少一項條件時，即展現 **self-X 模式**：
+在 `verum_kernel::arch_anti_pattern::check_self_reference_without_operator`（由核心單元測試與 `arch_probe` 執行驗證；`ctx.self_module_path` 尚未由 `phase_ats_v` 或 `verum audit --arch-corpus` 填入）中，當 `self_path` 非空且以下至少一項條件成立時，cog 的 `Shape` 即展現 **self-X 模式**：
 
 1. 該 cog 自身的模組路徑（`self_path`）出現在 `composes_with` 中（最常見的變體）。
 2. `exposes` 或 `requires` 中的某個 `Capability.Read` 或 `Capability.Write` 條目，其目標資源標籤字串包含 `self_path`（例如在 `synarc.governance.constitution` cog 中出現 `Capability.Read(ResourceTag.Database("synarc.governance.constitution"))`）。
@@ -267,7 +267,7 @@ public type SelfReferenceWitness is {
 
 ### 8.3 實作範例 — 憲法修訂 cog {#8-3-worked-example-a-constitution-amendment-cog}
 
-**未附見證（觸發 AP-040）：**
+**未附見證（提供 `self_module_path` 時觸發 AP-040）：**
 
 ```verum
 @arch_module(
@@ -279,14 +279,15 @@ public type SelfReferenceWitness is {
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // 省略 declarations：AP-040 將以 Error 嚴重度觸發
+    // 省略 declarations：嚴格模式會觸發 AP-037/AP-038，且在檢查
+    // self_module_path 時 AP-040 會拒絕缺乏見證的自我參照
 )
 module synarc.governance.constitution;
 ```
 
-該 cog 在 `composes_with` 中引用了自身（Russell 悖論構型：「憲法由憲法所組成」）。在嚴格模式下，`AP-040` 會在檢查時期拒絕此宣告。
+該 cog 在 `composes_with` 中引用了自身（Russell 悖論構型：「憲法由憲法所組成」）。在 `check_self_reference_without_operator` 下，嚴格模式會以 `Error` 嚴重度拒絕此宣告。
 
-**附帶見證（獲 AP-040 接納）：**
+**附帶見證（獲 AP-037、AP-038 與 AP-040 接納）：**
 
 ```verum
 @arch_module(
@@ -299,6 +300,13 @@ module synarc.governance.constitution;
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

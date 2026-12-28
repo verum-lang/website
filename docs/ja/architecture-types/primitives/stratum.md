@@ -5,7 +5,7 @@ description: "MsfsStratum プリミティブ：cog の論理的許容性プロ�
 slug: "/ja/docs/architecture-types/primitives/stratum"
 locale: "ja"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "7563d3a9b42faab4"
+canonicalSha256: "32ffea82b3b72ca3"
 ---
 
 # Stratum — 論理的許容性階層 {#stratum-logical-admissibility-stratum}
@@ -113,7 +113,7 @@ note: Suggested fix: Choose stratum from {LFnd, LCls, LClsTop}.
 
 ATS-V の cog 単位 `(Foundation, MsfsStratum)` 宣言は、Verum の定理レベル MSFS 座標機構と連携して機能します。
 
-- **`verum audit --arch-corpus`** は注釈付きのすべての cog を走査し、各 cog の `foundation` および `stratum` タグを報告した上で、46 個のアンチパターン検査すべてを実行します — これには [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)（許容不可な `LAbs`）、[`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)（cog 横断の基盤不一致）、および [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)（宣言された `Foundation` に直接包摂されない外部基盤を引用する本体構成要素）が含まれます。
+- **`verum audit --arch-corpus`** は注釈付きのすべての cog を走査し、各 cog の `foundation` および `stratum` タグを報告した上で、コーパスに接続済みのアンチパターン検査を実行します — これには [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)（許容不可な `LAbs`）および [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) / [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)（cog 横断の基盤不一致）が含まれます。本体対宣言基盤の検査 [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) はコンパイラの `phase_ats_v` で実行されます（`verum audit --arch-corpus` は `foreign_foundation_constructs` を空のままにする点に留意してください）。
 - **`verum audit --coord`**、**`--coord-consistency`**、および **`--no-coord`** は、証明項全体にわたる定理レベルの MSFS 座標 `(Framework, ν, τ)` を計算・検証します（[MSFS 座標](../../verification/msfs-coord.md)を参照）。
 
 推奨される `(Foundation, Stratum)` 組み合わせ規律：

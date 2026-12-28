@@ -39,21 +39,25 @@ Two regimes govern `composes_with`:
   phase and cross-cog checkers resolve `"a"`, `"b"`, and `"c"` in the
   session shape registry to check direct and transitive foundation
   compatibility (`AP-005` / `AP-019`), lifecycle ordering
-  (`AP-009` / `AP-024`), tier compatibility (`AP-004`), retracted
-  citations (`AP-033`), and acyclicity (`AP-003` /
-  `CorpusInvariant.NoCircularDependencies`).
+  (`AP-009` / `AP-024`), tier compatibility (`AP-004`), and retracted
+  citations (`AP-033`). Acyclicity (`AP-003` /
+  `CorpusInvariant.NoCircularDependencies`) lives in
+  `verum_kernel::arch_anti_pattern` and `verum_kernel::arch_corpus`
+  (not yet wired into `phase_ats_v` from `composes_with`).
 - **`composes_with: []` (or omitted)** — no outgoing composition peers
   declared (`shape_default_for_unannotated()` initializes
   `composes_with` to `[]`). At the corpus-audit level,
-  `verum audit --arch-corpus` also aggregates resolved `mount` edges
-  across `.vr` files so unrecorded cycles and foundation mismatches
-  still surface.
+  `verum audit --arch-corpus` builds its `composes_graph` for `AP-003`
+  from resolved `mount` edges across `.vr` files (rather than from
+  `composes_with` declarations, and without invoking `verify_corpus`).
 
 ## 2. The composition graph
 
-Across the project, the `composes_with` declarations (and mounted cog
-edges in `verum audit --arch-corpus`) induce a directed graph: an edge
-from cog `A` to cog `B` records that `A` composes with `B`.
+Across a project, `composes_with` declarations drive peer checks while
+`verum audit --arch-corpus` builds the `AP-003` cycle graph from
+resolved `mount` edges across `.vr` files. Together they model the
+directed dependency graph: an edge from cog `A` to cog `B` records that
+`A` depends on or composes with `B`.
 
 The graph is the project's *architectural skeleton*. Three
 properties matter:

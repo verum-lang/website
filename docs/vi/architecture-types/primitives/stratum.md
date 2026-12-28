@@ -5,7 +5,7 @@ description: "Nguyên thủy MsfsStratum: hồ sơ khả chấp logic của mộ
 slug: "/vi/docs/architecture-types/primitives/stratum"
 locale: "vi"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "7563d3a9b42faab4"
+canonicalSha256: "32ffea82b3b72ca3"
 ---
 
 # Stratum — phân tầng khả chấp logic {#stratum-logical-admissibility-stratum}
@@ -172,15 +172,17 @@ Khai báo `(Foundation, MsfsStratum)` theo từng cog của ATS-V hoạt động
 song hành với bộ máy tọa độ MSFS cấp định lý của Verum:
 
 - **`verum audit --arch-corpus`** duyệt mọi cog có chú thích, báo cáo
-  các thẻ `foundation` và `stratum` của từng cog, và chạy toàn bộ 46
-  kiểm tra phản mẫu — bao gồm
+  các thẻ `foundation` và `stratum` của từng cog, và chạy các kiểm tra
+  phản mẫu đã được kết nối ở cấp kho — bao gồm
   [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
-  (`LAbs` bất khả chấp),
-  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)
-  (lệch nền tảng xuyên cog), và
+  (`LAbs` bất khả chấp) và
+  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) /
+  [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)
+  (không khớp nền tảng xuyên cog). Kiểm tra đối chiếu nền tảng giữa
+  phần thân và khai báo
   [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
-  (các cấu trúc phần thân trích dẫn một nền tảng ngoại lai không bị bao
-  hàm trực tiếp bởi `Foundation` đã khai báo).
+  chạy trong `phase_ats_v` của trình biên dịch (lưu ý rằng
+  `verum audit --arch-corpus` để trống `foreign_foundation_constructs`).
 - **`verum audit --coord`**, **`--coord-consistency`**, và
   **`--no-coord`** tính toán và xác thực tọa độ MSFS cấp định lý
   `(Framework, ν, τ)` trên các hạng tử chứng minh (xem

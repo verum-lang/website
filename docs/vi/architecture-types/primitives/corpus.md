@@ -5,7 +5,7 @@ description: "Phía kho ngữ liệu (corpus) của ATS-V: các biến thể Cor
 slug: "/vi/docs/architecture-types/primitives/corpus"
 locale: "vi"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "6b2ae6f8d740b01d"
+canonicalSha256: "9cfd290d8d8a4f87"
 ---
 
 # Kho ngữ liệu — các nguyên thủy liên cog {#corpus-cross-cog-primitives}
@@ -42,10 +42,14 @@ Nhưng tự bản thân một cog không thể biết những điều như:
   hạng mà cog này khẳng định hay không.
 
 Mỗi điều trên đều là một tính chất nổi bật lên từ toàn bộ đồ thị tổ hợp.
-ATS-V xử lý chúng bằng một thuộc tính phạm vi riêng, `@arch_corpus(...)`,
-gắn tại khai báo mô-đun gốc của một tệp nhị phân hoặc thư viện, ghép cặp
-với các phép kiểm toán toàn kho ngữ liệu (`verum audit --arch-corpus`). Bề
-mặt phía Verum nằm trong
+ATS-V mô hình hóa chúng bằng lược đồ thuộc tính `@arch_corpus(...)` và
+`verum_kernel::arch_corpus::verify_corpus` (được kiểm nghiệm bởi các kiểm
+thử nhân và `verum audit --arch-discharges` thông qua `arch_probe`), song
+song với trình duyệt CLI toàn kho ngữ liệu `verum audit --arch-corpus`.
+(Hiện tại `parse_arch_corpus` chưa có bên gọi từ trình biên dịch hay CLI,
+và `verum audit --arch-corpus` chạy động cơ phản mẫu từng cog trên các
+mô-đun có chú thích thay vì gọi trực tiếp `verify_corpus`.) Bề mặt phía
+Verum nằm trong
 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr);
 phần cài đặt phía nhân nằm trong
 [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs).
@@ -94,9 +98,11 @@ tương thích với nhau:
 - Nếu `A.foundation` bị bao hàm trực tiếp bởi `B.foundation` (hoặc ngược
   lại) theo các phép nhúng chuẩn `Mltt → Cic` và `Hott → Cubical`, cặp này
   nhất quán mà không cần cầu nối.
-- Nếu không, kho ngữ liệu đang pha trộn các nền tảng không tương thích và
-  đòi hỏi một cầu nối tường minh (`@framework(bridge_corpus, ...)` hoặc
-  `@arch_corpus(foundation_bridges: [...])`).
+- Nếu không, `check_foundation_consistency` báo cáo một `CorpusViolation`
+  (nó kiểm tra tính bằng nhau và quan hệ bao hàm trực tiếp trên các hình
+  dạng của kho ngữ liệu mà không tra cứu `foundation_bridges` hay các dấu
+  đánh `@framework(...)`; các cầu nối tường minh ghi nhận ranh giới cho
+  kiểm toán viên và kiểm toán tiên đề khung lý thuyết).
 
 Nếu thiếu cầu nối, các tinh chỉnh hợp lệ trong nền tảng của `A` có thể được
 định giá không tương thích trong nền tảng của `B`. Các sai lệch ngang
@@ -172,9 +178,11 @@ hiện vi phạm.
 ## 4. Chú thích — `@arch_corpus(...)` {#4-the-annotation-archcorpus}
 
 Trong khi `@arch_module(...)` chú thích cho một cog đơn lẻ, `@arch_corpus(...)`
-chú thích cho gốc của một tệp nhị phân hoặc thư viện đa cog. Bộ phân tích
-cú pháp của nhân (`verum_kernel::arch_parse::parse_arch_corpus`) phân tích
-hai trường đặt tên tùy chọn vào `verum_kernel::arch::ArchCorpusAttr`:
+là lược đồ thuộc tính cấp gốc cho một tệp nhị phân hoặc thư viện đa cog.
+Bộ phân tích cú pháp của nhân (`verum_kernel::arch_parse::parse_arch_corpus`
+— hiện được kiểm nghiệm bởi các kiểm thử đơn vị của nhân và chưa được nối
+dây vào trình biên dịch hay trình điều khiển CLI) phân tích hai trường đặt
+tên tùy chọn vào `verum_kernel::arch::ArchCorpusAttr`:
 
 - **`invariants`** — `List<CorpusInvariant>` chọn những bất biến nào cần
   kiểm tra (bỏ trống hoặc truyền `[]` sẽ mặc định kiểm tra cả bốn bất biến
@@ -283,9 +291,9 @@ public fn inspect_in_interpreter() -> ();
 
 | Thuộc tính / biến thể | Giải tỏa / đánh dấu | Ghi chú |
 |---|---|---|
-| `@framework(bridge_corpus, "...")` | Trích dẫn cầu nối nền tảng (`AP-005` / `FoundationConsistency`) | Được liệt kê bởi `verum audit --framework-axioms`; nêu tên hàm tử diễn giải được trích dẫn mà không chứng minh lại trong nhân |
-| `@arch_corpus(foundation_bridges: [...])` | Danh sách cầu nối `(peer_cog, corpus_label)` cấp kho ngữ liệu | Được phân tích bởi `verum_kernel::arch_parse::parse_arch_corpus` |
-| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Lời gọi xuyên tầng (`AP-004 TierMixing`) | Được phân tích bởi `verum_kernel::arch_parse::parse_bridge_tier` |
+| `@framework(bridge_corpus, "...")` | Trích dẫn cầu nối nền tảng | Được liệt kê bởi `verum audit --framework-axioms`; nêu tên hàm tử diễn giải được trích dẫn mà không chứng minh lại trong nhân (không triệt tiêu `AP-005` / `FoundationConsistency`) |
+| `@arch_corpus(foundation_bridges: [...])` | Danh sách cầu nối `(peer_cog, corpus_label)` cấp kho ngữ liệu | Được phân tích bởi `verum_kernel::arch_parse::parse_arch_corpus` (được kiểm thử đơn vị ở nhân; chưa nối dây vào các phép kiểm tra của trình biên dịch/CLI) |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Chú thích lời gọi xuyên tầng | Được phân tích bởi `verum_kernel::arch_parse::parse_bridge_tier` (chưa được `check_tier_mixing` tra cứu) |
 | `@framework(ats_v, "...")` | Trích dẫn giải tỏa ở nhân ATS-V | Ghi lại hợp đồng giải tỏa ở phía nhân |
 
 Các dấu đánh `@framework(...)` ghi nhận ranh giới tin cậy một cách minh
@@ -344,11 +352,12 @@ module my_app.root;
 Trong quá trình biên dịch, pha ATS-V chạy
 `verum_kernel::arch_phase::run_arch_phase_one_with(...)` cho từng mô-đun,
 tạo ra các chẩn đoán `AntiPatternViolation` mang các mã `ATS-V-AP-NNN`
-ổn định. Ở cấp kho ngữ liệu,
-`verum_kernel::arch_corpus::verify_corpus(...)` định giá cả bốn phép kiểm
-tra `CorpusInvariant` trên sổ đăng ký và phát ra các bản ghi
-`CorpusViolation` có cấu trúc mang thẻ bất biến
-(`"no_circular_dependencies"`, `"foundation_consistency"`,
+ổn định. Ở cấp kho ngữ liệu của nhân,
+`verum_kernel::arch_corpus::verify_corpus(...)` (được kiểm nghiệm bởi
+`arch_probe` dưới `verum audit --arch-discharges` và các kiểm thử đơn vị
+của nhân) định giá cả bốn phép kiểm tra `CorpusInvariant` trên một sổ đăng
+ký hình dạng và phát ra các bản ghi `CorpusViolation` có cấu trúc mang thẻ
+bất biến (`"no_circular_dependencies"`, `"foundation_consistency"`,
 `"no_l_abs_claim"`, hoặc `"capability_closure"`).
 
 ## 9. Tích hợp gói kiểm toán {#9-audit-bundle-integration}
@@ -357,18 +366,21 @@ Cả phép kiểm tra từng cog lẫn liên cog đều hiển thị thông qua
 `verum audit`:
 
 - **`verum audit --arch-corpus`** duyệt qua mọi tệp `.vr` có chú thích,
-  tổng hợp các cạnh `mount` đã phân giải vào `composes_graph`, chạy toàn
-  bộ 46 phép kiểm tra phản mẫu (`AP-001`..`AP-046`) với ngữ cảnh liên
-  cog, và ghi ra `target/audit-reports/arch-corpus.json`.
-- **`verum audit --arch-discharges`** điều phối các hàm nội tại giải tỏa
-  ở nhân của ATS-V (bao gồm `kernel_arch_corpus_verify`) và ghi ra
+  tổng hợp các cạnh `mount` đã phân giải vào `composes_graph`, chạy bộ
+  kiểm tra phản mẫu với các đối tác được gắn kết, tầng/nền tảng/vòng đời
+  của đối tác, và phân giải đối tác bắc cầu (nó không gọi `verify_corpus`
+  hay điền các trường duyệt thân hàm chưa được nối dây), và ghi ra
+  `target/audit-reports/arch-corpus.json`.
+- **`verum audit --arch-discharges`** điều phối 20 hàm nội tại giải tỏa ở
+  nhân của ATS-V (bao gồm `kernel_arch_corpus_verify`, vốn chạy
+  `verify_corpus` thông qua `arch_probe`) và ghi ra
   `target/audit-reports/arch-discharges.json`.
 - **`verum audit --bundle`** chạy bộ cổng kiểm toán và ghi lại các chẩn
   đoán gắn với lượt chạy vào `target/audit-reports/bundle.json`.
 
 Một `CorpusReport` sạch (`corpus_report_is_load_bearing(r) == true`) cùng
-không có vi phạm nào trong `verum audit --arch-corpus` xác lập tính đúng
-đắn kiến trúc liên cog.
+không có vi phạm nào trong `verum audit --arch-corpus` xác lập các tính
+chất kiến trúc liên cog đã được kiểm tra.
 
 ## 10. Tự áp dụng — kho ngữ liệu tự định kiểu chính nó {#10-self-application-the-corpus-types-itself}
 

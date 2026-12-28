@@ -5,7 +5,7 @@ description: "Die Sieben-Glyphen-Taxonomie, die jedes Verum-Artefakt klassifizie
 slug: "/de/docs/architecture-types/cve/seven-symbols"
 locale: "de"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "f41d7e15ddce4f2e"
+canonicalSha256: "3ae3b2ad64344617"
 ---
 
 # CVE — Sieben kanonische Symbole {#cve-seven-canonical-symbols}
@@ -250,14 +250,18 @@ Das Zitat ist verpflichtend und maschinenlesbar.
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
 Das Cog erklärt, dass sein Inhalt auf der Regel `K-Universe-Ascent` des
 Kernels beruht, die ihrerseits von der vertrauenswürdigen Basis
-akzeptiert wird. Audits listen jedes `[P]` auf und bestätigen, dass das
-Zitat im Inventar der Framework-Axiome existiert.
+akzeptiert wird. Beachten Sie, dass `@framework(...)` an `axiom`- /
+`theorem`- / `lemma`- / `corollary`-Deklarationen innerhalb des Moduls
+gebunden wird (nicht an den `module`-Header selbst), sodass
+`verum audit --framework-axioms` jedes zitierte Element auflistet.
 
 ### 3.5 `[H]` Hypothesis — spekulativ mit Plan {#3-5-h-hypothesis-speculative-with-a-plan}
 
@@ -268,9 +272,15 @@ vorhanden sein, aber keine Prüfung und keine ausführbare Form.
 
 **Wann zu verwenden:** Das Artefakt ist eine *Wette*, die das Team
 eingeht — formuliert, nach Konfidenz eingestuft (`Low` / `Medium` /
-`High`), aber weder bewiesen noch implementiert. Ein `[H]`-Artefakt MUSS
-einen Reifungsplan tragen; eine Hypothese ohne Plan löst
-[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) aus.
+`High`), aber weder bewiesen noch implementiert. Ein `[H]`-Artefakt wird
+mit einem Reifungsplan gepaart; im Kernel-Katalog löst eine Hypothese
+ohne Plan [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
+aus. (Im aktuellen Parser-/Compiler-Durchlauf ist `@plan(...)` noch
+nicht an `DiagnosticContext.has_plan_attribute` angebunden, sodass
+`AP-034` derzeit bei jedem `Lifecycle.Hypothesis`-Cog auslöst;
+`parse_lifecycle` normalisiert zudem `Hypothesis(...)` auf
+`ConfidenceLevel.Medium`, `Conditional(...)` auf eine leere
+Bedingungsliste und `Retracted(...)` auf `replacement: Maybe.None`.)
 
 **Ausgearbeitetes Beispiel:**
 
@@ -341,8 +351,9 @@ Aus Gründen der Rückwärtskompatibilität existieren zwei weitere
   „zugesagt, aber noch nicht implementiert“. Zu unterscheiden von `[P]`
   Postulate; `lifecycle_cve_glyph` gibt das Literal `"Plan"` zurück
   (außerhalb des Sieben-Symbole-Alphabets). Neuer Code SOLLTE `[H]`
-  Hypothesis mit einem `@plan(...)`-Attribut oder `[D]` Definition mit
-  Stub-Implementierungen bevorzugen.
+  Hypothesis (begleitet von einem Reifungsplan; beachten Sie, dass
+  `@plan(...)` noch nicht an `has_plan_attribute` angebunden ist) oder
+  `[D]` Definition mit Stub-Implementierungen bevorzugen.
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** — die
   Altvariante für „veraltet, zur Entfernung vorgesehen“ (von
   `lifecycle_cve_glyph` als `"O"` dargestellt; Kernel-Feld
@@ -362,7 +373,7 @@ Altvarianten existieren für die Migration.
 | Diagnosemeldung | `[T]` |
 | Kernel `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | Audit-Korpus-JSON (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
-| LSP-Hover | `[T] theorem · since v1.0` |
+| LSP-Hover (`verum_lsp/src/hover.rs`) | Noch nicht gerendert (LSP-Hover zeigt derzeit Elementtypen/-Dokumentation, nicht `@arch_module`- / `Lifecycle`-Glyphen) |
 
 `verum export` unterstützt ausschließlich `typed-ir` und `owl2-fs` und weist
 den Export von Theoremen für externe Beweisassistenten (`coq`, `lean`, `agda`,

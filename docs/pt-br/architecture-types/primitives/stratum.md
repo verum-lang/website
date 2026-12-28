@@ -5,7 +5,7 @@ description: "A primitiva MsfsStratum: o perfil de admissibilidade lógica de um
 slug: "/pt-br/docs/architecture-types/primitives/stratum"
 locale: "pt-br"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "7563d3a9b42faab4"
+canonicalSha256: "32ffea82b3b72ca3"
 ---
 
 # Stratum — estrato de admissibilidade lógica {#stratum-logical-admissibility-stratum}
@@ -173,15 +173,18 @@ conjunto com o maquinário de coordenada MSFS no nível de teoremas de
 Verum:
 
 - **`verum audit --arch-corpus`** percorre todo cog anotado, relata as
-  marcações `foundation` e `stratum` de cada cog e executa todas as 46
-  verificações de antipadrões — incluindo
+  marcações `foundation` e `stratum` de cada cog e executa as
+  verificações de antipadrões conectadas ao corpus — incluindo
   [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
-  (`LAbs` inadmissível),
-  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)
-  (incompatibilidade de fundação entre cogs) e
+  (`LAbs` inadmissível) e
+  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) /
+  [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)
+  (incompatibilidades de fundação entre cogs). A verificação de corpo
+  contra fundação declarada
   [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
-  (construções de corpo citando uma fundação estrangeira não
-  subsumida diretamente pela `Foundation` declarada).
+  executa em `phase_ats_v` do compilador (observe que
+  `verum audit --arch-corpus` deixa `foreign_foundation_constructs`
+  vazio).
 - **`verum audit --coord`**, **`--coord-consistency`** e **`--no-coord`**
   calculam e validam a coordenada MSFS em nível de teorema
   `(Framework, ν, τ)` sobre termos de prova (veja

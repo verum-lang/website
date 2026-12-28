@@ -5,7 +5,7 @@ description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, St
 slug: "/vi/docs/architecture-types/primitives"
 locale: "vi"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # Các nguyên thủy kiến trúc {#the-architectural-primitives}
@@ -294,23 +294,32 @@ Pha ATS-V đọc khai báo này thành tám nghĩa vụ liên kết chặt chẽ
    (`AP-005`, `AP-026`).
 3. **Stratum** — đặt tại `LFnd`; khai báo `LAbs` bị từ chối vô điều kiện
    (`AP-011 AbsoluteBoundaryAttempt`).
-4. **Tier** — phần thân nhắm tới Tầng 1 AOT; các lời gọi xuyên tầng
-   không có `@bridge_tier(...)` sẽ kích hoạt `AP-004 TierMixing`.
+4. **Tier** — phần thân nhắm tới Tầng 1 AOT; các tầng ngang hàng không
+   tương thích sẽ kích hoạt `AP-004 TierMixing` (bộ phân tích cú pháp
+   `@bridge_tier(...)` có tồn tại trong `verum_kernel::arch_parse`, dù
+   `check_tier_mixing` chưa tham khảo `@bridge_tier` để triệt tiêu các
+   lỗi không khớp).
 5. **Capability `requires`** — ghim chặt những gì phần thân được phép
    thực thi (đọc sổ cái, ghi thanh toán, gRPC hướng ra, logger, cấu
    hình). Bất kỳ năng lực được nhận diện nào trong phần thân nằm ngoài
    `requires` đều kích hoạt `AP-001 CapabilityEscalation`.
 6. **Capability `exposes`** — khai báo bề mặt cung cấp cho các cog
-   ngang hàng tổ hợp (`B.requires ⊆ A.exposes`, được kiểm tra bởi
-   `AP-018 MissingHandoff`); nó không mở rộng quyền hạn của chính phần
-   thân.
+   ngang hàng tổ hợp (`B.requires ⊆ A.exposes`, được thực thi bởi
+   `AP-018 MissingHandoff` trong `verum_kernel::arch_composition` và các
+   bộ thăm dò của nhân; chưa được nối dây trong `phase_ats_v`); nó không
+   mở rộng quyền hạn của chính phần thân.
 7. **Boundary invariants** — khai báo ngữ nghĩa tất cả hoặc không gì
    cả, xử lý xác thực trước và tuân thủ áp lực ngược
-   (`AP-012 InvariantViolation`, `AP-014 UnauthenticatedCrossing`).
+   (`AP-012 InvariantViolation` và `AP-014 UnauthenticatedCrossing` nằm
+   trong `verum_kernel::arch_anti_pattern` và được thực thi qua
+   `arch_probe` / kiểm thử đơn vị thay vì được điền dữ liệu từ quá
+   trình duyệt thân hàm trong `phase_ats_v` hiện nay).
 8. **Composition** — khai báo các cạnh ngang hàng đi ra tới
-   `payment.fraud` và `payment.audit` để kiểm tra tính phi chu trình
-   (`AP-003`), thứ tự vòng đời ngang hàng (`AP-009` / `AP-024`) và tính
-   tương thích nền tảng ngang hàng (`AP-005` / `AP-019`).
+   `payment.fraud` và `payment.audit` để kiểm tra thứ tự vòng đời ngang
+   hàng (`AP-009` / `AP-024`) và tính tương thích nền tảng ngang hàng
+   (`AP-005` / `AP-019`); phát hiện chu trình (`AP-003`) chạy trong
+   `verum audit --arch-corpus` trên các cạnh `mount` đã phân giải (chưa
+   được nối dây từ `composes_with` trong `phase_ats_v`).
 
 Những nghĩa vụ này nằm ngay trong hệ thống kiểu. Pha ATS-V phát ra các
 chẩn đoán `ATS-V-AP-NNN` ổn định cho từng vi phạm song song với các lỗi

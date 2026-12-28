@@ -5,7 +5,7 @@ description: "Strona korpusowa ATS-V: warianty CorpusInvariant, deklaracje @arch
 slug: "/pl/docs/architecture-types/primitives/corpus"
 locale: "pl"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "6b2ae6f8d740b01d"
+canonicalSha256: "9cfd290d8d8a4f87"
 ---
 
 # Corpus — prymitywy międzycogowe {#corpus-cross-cog-primitives}
@@ -40,9 +40,13 @@ pojedynczy cog nie jest w stanie sam wiedzieć takich rzeczy, jak:
   rangi deklarowanej przez ten cog.
 
 Każda z tych cech jest własnością emergentną całego grafu kompozycji.
-ATS-V obsługuje je za pomocą odrębnego atrybutu zakresu, `@arch_corpus(...)`,
-dołączanego do deklaracji modułu głównego pliku binarnego lub biblioteki, w połączeniu
-z kontrolami audytu całego korpusu (`verum audit --arch-corpus`). Powierzchnia
+ATS-V modeluje je za pomocą schematu atrybutu `@arch_corpus(...)` oraz
+`verum_kernel::arch_corpus::verify_corpus` (ćwiczonych przez testy jądra
+oraz `verum audit --arch-discharges` przez `arch_probe`), obok
+przechodzącego cały korpus narzędzia CLI `verum audit --arch-corpus`. (Obecnie
+`parse_arch_corpus` nie ma jeszcze wywołań w kompilatorze ani CLI, a
+`verum audit --arch-corpus` uruchamia silnik antywzorców per cog na
+opatrzonych adnotacją modułach zamiast wywoływać `verify_corpus` bezpośrednio.) Powierzchnia
 po stronie Verum znajduje się w
 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr);
 implementacja po stronie jądra znajduje się w
@@ -90,9 +94,11 @@ fundamenty:
 - Jeśli `A.foundation` jest bezpośrednio podporządkowane przez `B.foundation` (lub odwrotnie)
   na mocy kanonicznych inkluzji `Mltt → Cic` oraz
   `Hott → Cubical`, para jest spójna bez mostu.
-- W przeciwnym razie korpus miesza niezgodne fundamenty i wymaga
-  jawnego mostu (`@framework(bridge_corpus, ...)` lub
-  `@arch_corpus(foundation_bridges: [...])`).
+- W przeciwnym razie `check_foundation_consistency` zgłasza `CorpusViolation`
+  (sprawdza równość i bezpośrednie podporządkowanie w kształtach korpusu
+  bez uwzględniania `foundation_bridges` ani znaczników `@framework(...)`;
+  jawne mosty dokumentują granicę na potrzeby audytów prowadzonych przez ludzi
+  oraz audytów aksjomatów ram).
 
 Bez mostu uściślenia poprawne w fundamencie `A` mogą ewaluować się
 niezgodnie w fundamencie `B`. Bezpośrednie niezgodności między równorzędnymi cogami wyzwalają
@@ -166,9 +172,11 @@ naruszeń.
 ## 4. Adnotacja — `@arch_corpus(...)` {#4-the-annotation-archcorpus}
 
 Podczas gdy `@arch_module(...)` opatruje adnotacją pojedynczy cog, `@arch_corpus(...)`
-opatruje adnotacją korzeń wielocogowego pliku binarnego lub biblioteki. Parser jądra
-(`verum_kernel::arch_parse::parse_arch_corpus`) parsuje dwa opcjonalne
-nazwane pola do `verum_kernel::arch::ArchCorpusAttr`:
+jest schematem atrybutu na poziomie korzenia dla wielocogowego pliku binarnego lub biblioteki.
+Parser jądra (`verum_kernel::arch_parse::parse_arch_corpus` —
+obecnie ćwiczony przez testy jednostkowe jądra i jeszcze niepodpięty do
+sterownika kompilatora ani CLI) parsuje dwa opcjonalne nazwane pola do
+`verum_kernel::arch::ArchCorpusAttr`:
 
 - **`invariants`** — `List<CorpusInvariant>` wybierająca, które niezmienniki
   mają być sprawdzane (pominięcie pola lub przekazanie `[]` domyślnie wybiera wszystkie cztery
@@ -274,9 +282,9 @@ public fn inspect_in_interpreter() -> ();
 
 | Atrybut / odmiana | Wyładowuje / oznacza | Uwagi |
 |---|---|---|
-| `@framework(bridge_corpus, "...")` | Cytowanie mostu fundamentów (`AP-005` / `FoundationConsistency`) | Wyliczane przez `verum audit --framework-axioms`; wskazuje cytowany funktor interpretacji bez ponownego dowodzenia go w jądrze |
-| `@arch_corpus(foundation_bridges: [...])` | Lista mostów `(peer_cog, corpus_label)` na poziomie korpusu | Parsowane przez `verum_kernel::arch_parse::parse_arch_corpus` |
-| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Wywołanie międzypoziomowe (`AP-004 TierMixing`) | Parsowane przez `verum_kernel::arch_parse::parse_bridge_tier` |
+| `@framework(bridge_corpus, "...")` | Cytowanie mostu fundamentów | Wyliczane przez `verum audit --framework-axioms`; wskazuje cytowany funktor interpretacji bez ponownego dowodzenia go w jądrze (nie tłumi `AP-005` / `FoundationConsistency`) |
+| `@arch_corpus(foundation_bridges: [...])` | Lista mostów `(peer_cog, corpus_label)` na poziomie korpusu | Parsowane przez `verum_kernel::arch_parse::parse_arch_corpus` (testowane jednostkowo w jądrze; niepodpięte jeszcze do sprawdzeń kompilatora/CLI) |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Adnotacja wywołania międzypoziomowego | Parsowane przez `verum_kernel::arch_parse::parse_bridge_tier` (niekonsultowane jeszcze przez `check_tier_mixing`) |
 | `@framework(ats_v, "...")` | Cytowanie wyładowania jądrowego ATS-V | Dokumentuje kontrakt wyładowania po stronie jądra |
 
 Znaczniki `@framework(...)` przejrzyście rejestrują zaufaną granicę, aby
@@ -335,11 +343,12 @@ module my_app.root;
 Podczas kompilacji faza ATS-V uruchamia
 `verum_kernel::arch_phase::run_arch_phase_one_with(...)` dla każdego modułu,
 tworząc komunikaty diagnostyczne `AntiPatternViolation` opatrzone stabilnymi
-kodami `ATS-V-AP-NNN`. Na poziomie korpusu
-`verum_kernel::arch_corpus::verify_corpus(...)` ewaluuje wszystkie cztery
-sprawdzenia `CorpusInvariant` względem rejestru i emituje ustrukturyzowane
-rekordy `CorpusViolation` z tagiem niezmiennika
-(`"no_circular_dependencies"`, `"foundation_consistency"`,
+kodami `ATS-V-AP-NNN`. Na poziomie korpusu jądra
+`verum_kernel::arch_corpus::verify_corpus(...)` (ćwiczone przez
+`arch_probe` pod `verum audit --arch-discharges` oraz testy jednostkowe
+jądra) ewaluuje wszystkie cztery sprawdzenia `CorpusInvariant` względem
+rejestru kształtów i emituje ustrukturyzowane rekordy `CorpusViolation`
+z tagiem niezmiennika (`"no_circular_dependencies"`, `"foundation_consistency"`,
 `"no_l_abs_claim"` lub `"capability_closure"`).
 
 ## 9. Integracja z pakietem audytowym {#9-audit-bundle-integration}
@@ -347,18 +356,20 @@ rekordy `CorpusViolation` z tagiem niezmiennika
 Zarówno sprawdzenia na poziomie pojedynczego coga, jak i sprawdzenia międzycogowe są dostępne poprzez `verum audit`:
 
 - **`verum audit --arch-corpus`** przechodzi każdy opatrzony adnotacją plik `.vr`,
-  agreguje rozwiązane krawędzie montowania do `composes_graph`, uruchamia wszystkie 46
-  sprawdzeń antywzorców (`AP-001`..`AP-046`) z kontekstem międzycogowym oraz
-  zapisuje `target/audit-reports/arch-corpus.json`.
-- **`verum audit --arch-discharges`** wywołuje intrynsyki wyładowań jądrowych ATS-V
-  (w tym `kernel_arch_corpus_verify`)
-  i zapisuje `target/audit-reports/arch-discharges.json`.
+  agreguje rozwiązane krawędzie `mount` do `composes_graph`, uruchamia mechanizm
+  sprawdzający antywzorce z zamontowanymi cogami równorzędnymi, ich poziomami wykonania / fundamentami / cyklami życia
+  oraz przechodnim rozwiązywaniem równorzędnych cogów (nie wywołuje `verify_corpus` ani
+  nie wypełnia niepodpiętych pól z przejścia ciała), a następnie zapisuje
+  `target/audit-reports/arch-corpus.json`.
+- **`verum audit --arch-discharges`** wywołuje 20 intrynsyków wyładowań jądrowych ATS-V
+  (w tym `kernel_arch_corpus_verify`, który uruchamia `verify_corpus` przez
+  `arch_probe`) i zapisuje `target/audit-reports/arch-discharges.json`.
 - **`verum audit --bundle`** uruchamia zestaw bramek audytowych i zapisuje
   diagnostykę powiązaną z uruchomieniem w `target/audit-reports/bundle.json`.
 
 Czysty raport `CorpusReport` (`corpus_report_is_load_bearing(r) == true`) oraz
-zero naruszeń w `verum audit --arch-corpus` ustanawiają międzycogową
-poprawność architektoniczną.
+zero naruszeń w `verum audit --arch-corpus` ustanawiają sprawdzone
+międzycogowe własności architektoniczne.
 
 ## 10. Samozastosowanie — korpus typuje sam siebie {#10-self-application-the-corpus-types-itself}
 

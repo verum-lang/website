@@ -5,7 +5,7 @@ description: "La primitiva Tier: dove viene eseguito il codice di un cog (Interp
 slug: "/it/docs/architecture-types/primitives/tier"
 locale: "it"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier — collocazione di esecuzione {#tier-execution-placement}
@@ -112,10 +112,13 @@ Il livello GPU designa la compilazione e l'esecuzione mirate a GPU:
 - **Casi d'uso:** operazioni su tensori, simulazioni parallele e carichi
   di lavoro data-parallel.
 
-Il livello GPU supporta un sottoinsieme delle operazioni VBC. L'interprete
-di Livello 0 restituisce `NotImplemented` per il dispatch dei kernel GPU;
-i carichi di lavoro GPU vengono compilati attraverso il percorso backend
-AOT/GPU (`verum run --aot --gpu` oppure `verum build`).
+Il livello GPU supporta un sottoinsieme delle operazioni VBC. Nell'interprete
+di Livello 0, `GpuSubOpcode::Launch` e `GpuSubOpcode::LaunchCooperative`
+fungono da stub di ripiego su CPU che restituiscono `0`,
+`GpuSubOpcode::LaunchMultiDevice` esegue un simulatore su thread CPU e i
+sub-opcode GPU sconosciuti restituiscono `NotImplemented`; i carichi di
+lavoro GPU nativi vengono compilati attraverso il percorso backend AOT/GPU
+(`verum run --aot --gpu` oppure `verum build`).
 
 ## 5. `Tier.Check` — sola interpretazione astratta {#5-tier-check-abstract-interpretation-only}
 
@@ -168,8 +171,8 @@ Quando scatta `AP-004`, l'incompatibilità si risolve in uno di questi modi:
    non dovrebbe dipendere da helper riservati al solo interprete).
 2. Promuovendo il cog chiamato a `Tier.MultiTier([Tier.Interp, Tier.Aot])`
    quando entrambi i livelli sono effettivamente supportati.
-3. Dichiarando un confine di ponte esplicito con `@bridge_tier(...)`
-   quando il confine tra livelli diversi è intenzionale.
+3. Documentando un confine di ponte esplicito con `@bridge_tier(...)`
+   (si veda il §8 più avanti per l'attuale collegamento nel compilatore).
 
 ## 8. L'attributo `@bridge_tier(...)` {#8-the-bridgetier-attribute}
 
@@ -185,15 +188,18 @@ public fn dump(tx: Text) -> () {
 
 Il parser dell'attributo (`verum_kernel::arch_parse::parse_bridge_tier`)
 valida entrambi gli argomenti nominali obbligatori (`from` e `to`) rispetto
-a `Tier` e produce un valore `verum_kernel::arch::BridgeTier`.
+a `Tier` e produce un valore `verum_kernel::arch::BridgeTier` (attualmente
+esercitato nei test unitari del kernel senza ancora chiamanti nel
+compilatore o nella CLI).
 
 :::caution{title="Limitazione attuale"}
-`@bridge_tier(...)` viene analizzato dal parser e validato come
-metadato architetturale, ma il compilatore non sintetizza automaticamente
-un thunk di transizione da AOT a interprete a runtime nel sito di
-chiamata, e `check_tier_mixing` verifica `verum_kernel::arch::Tier::compatible_with` sulle
-Shape di modulo dichiarate e sui `callee_tiers` risolti dei pari. Per il
-codice condiviso tra build interpretate e native, è preferibile usare
+`parse_bridge_tier` non è ancora collegato nel compilatore o nel driver
+CLI, il compilatore non sintetizza automaticamente un thunk di
+transizione da AOT a interprete a runtime nel sito di chiamata e
+`check_tier_mixing` verifica `verum_kernel::arch::Tier::compatible_with`
+sulle Shape di modulo dichiarate e sui `callee_tiers` risolti dei pari
+senza consultare `@bridge_tier(...)`. Per il codice condiviso tra build
+interpretate e native, è preferibile usare
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 :::
 

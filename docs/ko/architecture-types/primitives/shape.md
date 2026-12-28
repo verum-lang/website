@@ -5,7 +5,7 @@ description: "Shape 레코드: cog가 선언하는 모든 아키텍처 기본 �
 slug: "/ko/docs/architecture-types/primitives/shape"
 locale: "ko"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape — 집계 캐리어 {#shape-aggregate-carrier}
@@ -203,14 +203,20 @@ cog 본문 및 피어 레지스트리와 대조하여 Shape를 검증합니다:
    검증하며, 위반 시 `AP-025 DeclarationDrift`가 발생합니다. 또한 증명 정직성
    수집기가 `AP-041`..`AP-046`을 검사합니다.
 3. **cog 간 피어 및 전이적 검사.** 해결된 `composes_with` 피어와 세션 shape
-   레지스트리는 `AP-003`(순환), `AP-004`(티어 혼합), `AP-005` / `AP-019`
-   (직접 및 전이적 기반 호환성), `AP-009` / `AP-024`(직접 및 전이적 수명 주기
-   순서), `AP-026`(이종 기반 본문 구문), `AP-033`(철회된 인용)에 공급됩니다.
+   레지스트리는 `AP-004`(티어 혼합), `AP-005` / `AP-019`(직접 및 전이적 기반
+   호환성), `AP-009` / `AP-024`(직접 및 전이적 수명 주기 순서),
+   `AP-026`(`phase_ats_v`의 이종 기반 본문 구문), `AP-033`(철회된 인용)에
+   공급됩니다. 순환 탐지(`AP-003`)는 해결된 `mount` 간선에 대해
+   `verum audit --arch-corpus`에서 실행됩니다(아직 `phase_ats_v`에는
+   연결되지 않음).
 4. **CVE 폐쇄 및 명시적 진술(articulation) 위생.** `AP-010`은 CVE 폐쇄 완전성을
    검사합니다(`Lifecycle.Theorem`에는 무조건, 그 외 모든 `strict: true` cog에도
-   적용). `AP-034`..`AP-040`은 `@plan`, `Interpretation`, 관찰자 레지스터 정렬,
-   `Purpose`, `CognitiveSubstrate`, `FormalAnchoring`, `SelfReferenceWitness`를
-   검사합니다.
+   적용). `phase_ats_v`에서는 `AP-034`(`@plan`이 연결되지 않아 현재 모든
+   `Lifecycle.Hypothesis`에서 발생), `AP-035`(`strict: true`), `AP-037`
+   (`Purpose`), `AP-038`(`CognitiveSubstrate`)이 직접 실행되는 반면,
+   `AP-036`(`observer_role_register_mismatches`), `AP-039`(비-CHL 기반),
+   `AP-040`(`self_module_path`)은 `verum_kernel::arch_anti_pattern`에
+   위치하며 아직 `phase_ats_v`에서 채워지지 않습니다.
 5. **계층 및 증명 정직성.** `AP-011`은 `MsfsStratum.LAbs`를 거부하며,
    `AP-041`..`AP-046`은 공허한 계약, 침묵하는 허용(silent admit), 단순 `Bool`
    증거, 비공허성(non-vacuity) 증거 누락, 미인증 공리, 부정 대조군 누락을

@@ -5,7 +5,7 @@ description: "Primitif Foundation: ZfcTwoInacc, Hott, Cubical, Cic, Mltt, Eff, d
 slug: "/id/docs/architecture-types/primitives/foundation"
 locale: "id"
 canonicalId: "architecture-types/primitives/foundation"
-canonicalSha256: "81df84a1a60e7f99"
+canonicalSha256: "aef57ac7ef4c4b2b"
 ---
 
 # Foundation — profil metateoretis {#foundation-meta-theoretic-profile}
@@ -70,9 +70,11 @@ diimplementasikan dalam metateori ZFC standar milik Verum.
 
 Varian kanonis non-ZFC (`Hott`, `Cubical`, `Cic`, `Mltt`,
 `Eff`) dicadangkan bagi cog yang semantik `.vr`-nya sendiri membutuhkan
-aksioma fondasi tersebut untuk keandalannya. Menandai cog yang diimplementasikan dengan ZFC menggunakan
-`Foundation.Hott` sambil mengutip aksioma ZFC saja memicu
-[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023).
+aksioma fondasi tersebut untuk keandalannya. Dalam `verum_kernel::arch_anti_pattern`,
+mengklaim fondasi yang bertentangan dengan aksioma yang dikutip berkorespondensi dengan
+[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)
+(saat ini dijalankan dalam pengujian/probe kernel; `foundation_forgeries`
+belum diisi oleh `phase_ats_v` atau `verum audit --arch-corpus`).
 
 ## 3. Tabel kompatibilitas fondasi {#3-foundation-compatibility-table}
 
@@ -103,8 +105,7 @@ Semua pasangan lintas paradigma — seperti `ZfcTwoInacc ↔ Hott`,
 ## 4. Menjembatani fondasi — `@framework(bridge_corpus, ...)` dan `@arch_corpus` {#4-bridging-foundations-framework-bridgecorpus-and-archcorpus}
 
 Ketika dua cog dalam fondasi yang tidak kompatibel perlu disusun bersama, ATS-V
-mencatat jembatan lintas fondasi melalui dua permukaan atribut
-yang nyata:
+mendokumentasikan sambungan lintas fondasi melalui dua permukaan atribut:
 
 1. **Penanda kutipan pada aksioma atau teorema penjembatan** melalui
    `@framework(bridge_corpus, "...")`:
@@ -116,7 +117,8 @@ public axiom lift_hott_to_zfc() -> Bool;
 
 2. **Deklarasi jembatan tingkat korpus** melalui
    `@arch_corpus(foundation_bridges: [...])` (diurai oleh
-   `verum_kernel::arch_parse::parse_arch_corpus`):
+   `verum_kernel::arch_parse::parse_arch_corpus`, yang saat ini belum
+   memiliki pemanggil kompilator/CLI di luar pengujian unit kernel):
 
 ```verum
 @arch_corpus(
@@ -133,16 +135,19 @@ public axiom lift_hott_to_zfc() -> Bool;
 module my_app.root;
 ```
 
-Jembatan ini:
+Catatan tentang pengkabelan pemeriksa saat ini:
 
-- Mengotorisasi komposisi lintas fondasi untuk pasangan bernama sehingga
-  auditor melihat mengapa `AP-005 FoundationDrift` dijembatani, bukan
-  diabaikan.
-- Muncul di `verum audit --framework-axioms` dan
+- `@framework(bridge_corpus, "...")` muncul di
+  `verum audit --framework-axioms` dan
   `verum audit --foundation-profiles` sebagai bagian dari batas tepercaya
-  proyek yang dapat dibaca mesin.
-- Membuat teorema interpretasi menjadi eksplisit — keandalan di seluruh
-  sambungan bertumpu pada interpretasi yang dikutip.
+  proyek yang dapat dibaca mesin, sehingga membuat teorema interpretasi
+  menjadi eksplisit bagi auditor.
+- Baik `check_foundation_drift` (`AP-005`) maupun
+  `check_foundation_consistency` (`CorpusInvariant.FoundationConsistency`)
+  tidak menekan pasangan fondasi yang tidak kompatibel berdasarkan
+  `foundation_bridges` atau `@framework(bridge_corpus, ...)` saat ini;
+  penekanan sadar-jembatan otomatis belum dihubungkan ke dalam kompilator
+  atau CLI.
 
 ## 5. Mengapa fondasi penting — konsekuensi keandalan {#5-why-foundations-matter-soundness-consequences}
 
@@ -256,7 +261,7 @@ badan kode, dan graf lintas cog:
 |-----------|---------|--------|
 | [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | Komposisi langsung | Menyusun dua cog yang fondasinya tidak sama dan tidak dinaungi secara langsung (`Mltt → Cic`, `Hott → Cubical`) tanpa jembatan |
 | [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | Multilompatan (`depth ≥ 2`) | Rantai `composes_with` transitif mencapai fondasi yang tidak kompatibel tanpa jembatan |
-| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Deklarasi ↔ kutipan | `Shape.foundation` yang dideklarasikan bertentangan dengan korpus kerangka kerja yang dikutip oleh deklarasi `@framework(...)` |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Deklarasi ↔ kutipan | `Shape.foundation` yang dideklarasikan bertentangan dengan aksioma kerangka kerja yang dikutip (predikat kernel dijalankan oleh pengujian/probe; `foundation_forgeries` belum dihubungkan di kompilator/CLI) |
 | [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | Deklarasi ↔ badan | Badan mengutip konstruksi dari fondasi asing yang tidak dinaungi secara langsung oleh `Shape.foundation` |
 
 Selain itu, [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
@@ -294,12 +299,13 @@ module my_app.bridges.hott_to_zfc;
 public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-Dipasangkan dengan `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs",
-"bridge_corpus")])` di akar korpus, jalur pipa audit merinci
-fondasi yang dideklarasikan setiap cog melalui `verum audit --arch-corpus` dan
-menampilkan kutipan jembatan penumpu beban melalui
-`verum audit --framework-axioms` dan
-`verum audit --foundation-profiles`.
+`verum audit --arch-corpus` merinci fondasi yang dideklarasikan setiap cog
+(menandai sejawat lintas fondasi yang tidak dijembatani melalui `AP-005` / `AP-019`),
+sementara `verum audit --framework-axioms` dan
+`verum audit --foundation-profiles` menampilkan kutipan penumpu beban
+`@framework(bridge_corpus, ...)`. (`@arch_corpus(foundation_bridges: ...)`
+diurai oleh `verum_kernel::arch_parse::parse_arch_corpus` dalam pengujian
+kernel dan belum dihubungkan untuk menekan `AP-005` di CLI.)
 
 ## 10. Referensi silang {#10-cross-references}
 

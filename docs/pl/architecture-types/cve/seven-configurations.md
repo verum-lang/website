@@ -5,7 +5,7 @@ description: "Tablica prawdy nad osiami C/V/E, która generuje dokładnie siedem
 slug: "/pl/docs/architecture-types/cve/seven-configurations"
 locale: "pl"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — siedem konfiguracji {#cve-seven-configurations}
@@ -147,16 +147,20 @@ to `[P]`. Oba są traktowane odmiennie w kronice audytu.
 
 `[H]` Hipoteza ma jedynie *częściową* oś C — artefakt jest
 *sformułowany*, ale nie zrealizowany. Osie V i E są nieobecne.
-Hipoteza MUSI nieść plan dojrzewania
+Hipoteza jest zaprojektowana tak, aby niosła plan dojrzewania
 ([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
-w przeciwnym razie `cog` wyzwala
+sprawdzany przez
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(W obecnym przebiegu kompilatora `@plan(...)` nie jest jeszcze
+parsowane do `DiagnosticContext.has_plan_attribute`, więc `AP-034`
+obecnie uruchamia się dla każdego cogu `Lifecycle.Hypothesis`,
+niezależnie od dołączonego atrybutu `@plan(...)`.)
 
 **Opracowany przykład:** badawczy `cog` `my_app.experimental.zk_proof`
 formułuje przyszłą funkcję dowodów o wiedzy zerowej, lecz nie ma
 implementacji, testów ani dowodu. Taki `cog` ma status `[H]`
-`Lifecycle.Hypothesis(ConfidenceLevel.High)` wraz z
-`@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)`, któremu towarzyszy
+jego plan dojrzewania (`@plan(target: "v0.5", ...)`).
 
 ## 7. Komórka 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretacja {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -242,7 +246,7 @@ z komórką produktywną, albo *migruje* do niej, gdy artefakt dojrzewa
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(przejściowa)* | E bez C to artefakt czarnej skrzynki; musi dojrzeć do `[H]` (z planem C) lub zostać usunięty |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(przejściowa)* | częściowe V i E bez C — wyłącznie opisowa |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(przejściowa)* | samo częściowe V — opisowa |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(przejściowa)* | działający kod bez specyfikacji ani świadka — musi dojrzeć do `[H]` z `@plan(...)` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(przejściowa)* | działający kod bez specyfikacji ani świadka — musi dojrzeć do `[H]` z planem dojrzewania (`@plan(...)`) |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(przejściowa)* | samo częściowe E — opisowa |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretacja | pusta komórka — pokrywa się z komórką 6 z §1 |
 | $\bot$ | nd. | nd. | nd. | `[✗]` Wycofane | metastan poza $\mathcal{M}^3$: celowe wycofanie; zapis zachowany jako przykład negatywny |

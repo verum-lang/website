@@ -5,7 +5,7 @@ description: "§20.4 自套用編年史 — CVE 架構規範如何在批判下�
 slug: "/zh-tw/docs/architecture-types/cve/architectural-revisions"
 locale: "zh-tw"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE — 架構修訂編年史 {#cve-architectural-revisions-chronicle}
@@ -179,8 +179,8 @@ v0.4。第一項缺陷以完整記錄形式呈現以示範規範；其餘六項�
 - [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)
   對任何未宣告 `Purpose` 的 `strict: true` cog 以 `Error` 嚴重度觸發 — 對應
   `crates/verum_kernel/src/arch_anti_pattern.rs` 中的 `check_boundless_audit`
-  謂詞；
-- 稽核分派器的終止函式在發出裁決前會查閱已宣告的門檻。
+  謂詞（目前檢查 `d.purpose.is_some()`；`k_min`/`v_min`/`e_min`
+  會被解析並儲存於 `ShapeDeclarations` 上，供下游稽核消費者使用）。
 
 ### 缺陷 3 — 隱含的認知與方法論普遍主義 {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -389,15 +389,11 @@ CVE 區域之外。此邊界已透過
    `{ operator, fixed_point, fixpoint_class }`，將算子＋不動點配對封裝為一等宣告屬性。
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`**
    — 將該見證與 `purpose`、`substrate`、`anchoring` 及 `e_sense` 並列封裝。
-4. **`AP-040 SelfReferenceWithoutOperator`** — 當 cog 的 `Shape` 展現
-   self-X 模式（`composes_with` 中的 `self_path`、`exposes`/`requires`
-   中的 `Read`/`Write` 資源標籤或 `CustomCapability` 標籤）而
-   `declarations.self_reference` 為 `Maybe.None` 時觸發（嚴格模式下為 `Error`，否則為
-   `Warning`）。
+4. **`AP-040 SelfReferenceWithoutOperator`** — 核心謂詞（`check_self_reference_without_operator`），當提供 `ctx.self_module_path` 且 cog 的 `Shape` 展現 self-X 模式（`composes_with` 中的 `self_path`、`exposes`/`requires` 中的 `Read`/`Write` 資源標籤或 `CustomCapability` 標籤）而 `declarations.self_reference` 為 `Maybe.None` 時觸發（嚴格模式下為 `Error`，否則為 `Warning`）。（當 `ctx.self_module_path` 為空時，該謂詞回傳 `None`；在 `phase_ats_v`、`verum arch check` 與 `verum audit --arch-corpus` 中接線 `self_module_path` 的工作與核心謂詞及探針分開追蹤。）
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    位於 `core/architecture/anti_patterns.vr` 的核心消解橋接。
 
-此關閉將 §16 從非正式審查協定提升為於檢查時期強制執行的具型別 L4 架構屬性。參見：
+此關閉將 §16 從非正式審查協定提升為核心目錄與探針套件中具型別的 L4 架構屬性。參見：
 
 - [`AP-040` 條目](../anti-patterns/articulation.md#ap-040) —
   謂詞、偵測範圍與修復配方。

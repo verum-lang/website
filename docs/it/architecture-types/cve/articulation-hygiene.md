@@ -5,7 +5,7 @@ description: "La disciplina che protegge il framework CVE dalle trappole antifil
 slug: "/it/docs/architecture-types/cve/articulation-hygiene"
 locale: "it"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE — igiene dell'articolazione (L6) {#cve-articulation-hygiene-l6}
@@ -142,10 +142,18 @@ false`; ciò non deve essere presentato come una prova che ogni
 regola di articolazione sia stata verificata. Vedi il
 [protocollo di audit](../audit-protocol.md).
 
-Le violazioni strutturate a livello di tipo nella banda di igiene
-dell'articolazione CVE (`AP-033`..`AP-040`) sono verificate
-meccanicamente da `crates/verum_kernel/src/arch_anti_pattern.rs`
-durante la fase ATS-V del compilatore (`ats_v_phase`).
+I predicati strutturati a livello di tipo nella banda di igiene
+dell'articolazione CVE (`AP-033`..`AP-040`) sono implementati in
+`crates/verum_kernel/src/arch_anti_pattern.rs`. Durante la fase
+ATS-V del compilatore (`phase_ats_v`), `AP-033`, `AP-035` (tramite
+`strict: true`), `AP-037` e `AP-038` sono collegati direttamente alle
+forme `@arch_module` analizzate; `has_plan_attribute` (`AP-034`),
+`in_mature_corpus` (flag di corpus di `AP-035`),
+`observer_role_register_mismatches` (`AP-036`) e `self_module_path`
+(`AP-040`) non sono ancora popolati da `phase_ats_v` (e
+`parse_foundation` accetta soltanto le sei fondazioni CHL, quindi
+`AP-039` viene attualmente esercitato tramite contesti programmatici
+del kernel e test unitari/di probe).
 
 ## 4. Autoapplicazione — il framework sopravvive? {#4-self-application-does-the-frame-survive}
 
@@ -428,8 +436,12 @@ cog la cui `Shape` esibisca un pattern auto-X rechi un testimone non
 
 ### 8.2 La regola di rilevamento (AP-040) {#8-2-the-detection-rule-ap-040}
 
-La `Shape` di un cog esibisce un **pattern auto-X** quando vale
-almeno una delle seguenti condizioni:
+In `verum_kernel::arch_anti_pattern::check_self_reference_without_operator`
+(esercitato dai test unitari del kernel e da `arch_probe`;
+`ctx.self_module_path` non è ancora popolato da `phase_ats_v` né da
+`verum audit --arch-corpus`), la `Shape` di un cog esibisce un
+**pattern auto-X** quando `self_path` non è vuoto e vale almeno una
+delle seguenti condizioni:
 
 1. Il percorso del modulo proprio del cog (`self_path`) compare in
    `composes_with` (la variante più comune).
@@ -446,7 +458,7 @@ strict, `Warning` altrimenti) a meno che
 
 ### 8.3 Esempio svolto — un cog di emendamento costituzionale {#8-3-worked-example-a-constitution-amendment-cog}
 
-**Senza testimone (attiva AP-040):**
+**Senza testimone (attiva AP-040 quando viene fornito `self_module_path`):**
 
 ```verum
 @arch_module(
@@ -458,17 +470,18 @@ strict, `Warning` altrimenti) a meno che
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // declarations omesse: AP-040 scatta a gravità Error
+    // declarations omesse: la modalità strict attiva AP-037/AP-038 e AP-040
+    // rigetta l'autoreferenzialità priva di testimone quando viene verificato self_module_path
 )
 module synarc.governance.constitution;
 ```
 
 Il cog cita se stesso in `composes_with` (la forma al paradosso di
-Russell: «la costituzione è composta dalla costituzione»). In
-modalità strict `AP-040` rigetta la dichiarazione in fase di
-verifica.
+Russell: «la costituzione è composta dalla costituzione»). Sotto
+`check_self_reference_without_operator`, la modalità strict rigetta la
+dichiarazione a gravità `Error`.
 
-**Con testimone (ammesso da AP-040):**
+**Con testimone (ammesso da AP-037, AP-038 e AP-040):**
 
 ```verum
 @arch_module(
@@ -481,6 +494,13 @@ verifica.
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

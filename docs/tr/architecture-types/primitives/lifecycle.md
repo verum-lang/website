@@ -5,7 +5,7 @@ description: "Verum'un her mimari yapıtın olgunluğunu nasıl kodladığı: ye
 slug: "/tr/docs/architecture-types/primitives/lifecycle"
 locale: "tr"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "366f970ee2fd999e"
+canonicalSha256: "0c6d6c7dab331a46"
 ---
 
 # Lifecycle — CVE 7 sembollü taksonomi {#lifecycle-cve-7-symbol-taxonomy}
@@ -52,8 +52,8 @@ eski varyantlarıdır.
 | `Conditional(conditions)` | `[C]` (`"C"`) | `"conditional"` | 5 | evet |
 | `Postulate(citation)` | `[P]` (`"P"`) | `"postulate"` | 4 | evet |
 | `Plan(target_completion)` | `"Plan"` (eski) | `"plan"` | 3 | ek açıklamasız olduğunda eski varsayılan |
-| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | yalnızca `@plan(...)` ile (`AP-034`) |
-| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | hayır — katı / olgun külliyatta yasaktır (`AP-035`) |
+| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | çekirdek `@plan(...)` gerektirir (`AP-034`, şu anda derleyici/CLI içinde koşulsuz olarak tetiklenir) |
+| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | hayır — `strict: true` içinde yasaktır (`AP-035`; külliyat bayrağı bağlı değil) |
 | `Retracted(reason, repl)` | `[✗]` (`"✗"`) | `"retracted"` | 0 | hayır — atıf yapmak `AP-033` üretir |
 | `Obsolete(reason, repl)` | `[O]` (`"O"`, eski) | `"obsolete"` | 0 | hayır — kaldırmadan önce değiştirin |
 
@@ -76,8 +76,12 @@ module my_app.checkout;
 1. **Cog başına tek Lifecycle.** Lifecycle modül düzeyinde bir
    iddiadır, işlev başına bir öznitelik değildir. İşlev düzeyinde
    doğrulama ayrıntı düzeyi `@verify(strategy)` (doğrulama merdiveni) ile
-   ifade edilirken, `[H]` hipotezlerinin olgunlaşma çizelgeleri
-   `@plan(...)` kullanır.
+   ifade edilir. (`verum_kernel::arch_parse::parse_lifecycle` içinde
+   `Hypothesis(...)` şu anda `ConfidenceLevel.Medium` değerine
+   normalleştirilir, `Conditional(...)` koşullar listesini boş olarak
+   normalleştirir ve `Retracted(...)` ise `replacement` alanını
+   `Maybe.None` olarak normalleştirir; `@plan(...)` henüz
+   `DiagnosticContext.has_plan_attribute` içine ayrıştırılmamaktadır.)
 2. **Varsayılanlar ve katılık.** `@arch_module(...)` içinde `lifecycle`
    atlandığında `shape_default_for_unannotated()` bunu varsayılan olarak
    `Lifecycle.Plan("unspecified")` değerine ayarlar. `strict: true`
@@ -264,6 +268,10 @@ koşullar sağlanamıyorsa `[H]`'ye düşürün.
 module my_app.fs.canonical;
 ```
 
+*(Not: `parse_lifecycle` şu anda `Lifecycle.Conditional(...)` yapısını
+kabul eder ve ayrıştırılan `Shape` içinde boş bir koşullar listesi
+saklar.)*
+
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
 **Ne zaman:** Cog iç kanıt *olmadan*, dış bir atıf gücüne dayanılarak
@@ -304,10 +312,11 @@ da kullanılır (`Lifecycle.Plan("unspecified")`).
 bildirimleri geriye dönük uyumluluk için desteklenmeye devam etmektedir.
 
 **Değiştirme kılavuzu.** Yeni kod, henüz biçimselleştirilmemiş niyet
-için `@plan(target: "...", milestones: [...])` ile eşleştirilmiş
-`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` kullanımını, atıf yapılan
-varsayımlar için `Postulate`'ı ve koşullu kanıtlar için
-`Conditional`'ı yeğlemelidir.
+için açık bir olgunlaşma planıyla eşleştirilmiş
+`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` kullanımını (`@plan(...)`
+özniteliğinin henüz `DiagnosticContext.has_plan_attribute` içine
+bağlanmadığını unutmayın), atıf yapılan varsayımlar için `Postulate`'ı
+ve koşullu kanıtlar için `Conditional`'ı yeğlemelidir.
 
 **Denetim muamelesi.** `Plan`, sıra `3` (2'deki `Hypothesis`'in üstünde
 ve 4'teki `Postulate`'ın altında) ile `"plan"` etiketi / `"Plan"`
@@ -319,12 +328,17 @@ yapamaz.
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
 **Ne zaman:** Henüz kanıtı veya testleri olmayan spekülasyon ya da etkin
-tasarım. Bir `[H]` cog'u `@plan(...)` özniteliği taşımalıdır;
-atlanması
+tasarım. Çekirdek yüklemi `check_hypothesis_without_maturation_plan`
+içinde `ctx.has_plan_attribute` olmayan bir `[H]` cog'u
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
-uyarısını tetikler (katı kipte `Error`, esnek kipte `Warning`).
+uyarısını tetikler (katı kipte `Error`, esnek kipte `Warning`). Güncel
+derleyici ve CLI geçişinde `@plan(...)` henüz `has_plan_attribute`
+içine ayrıştırılmadığından, `AP-034` her `Lifecycle.Hypothesis` cog'unda
+tetiklenir (ve `parse_lifecycle` ayrıştırılan güven düzeyini
+`ConfidenceLevel.Medium` olarak normalleştirir).
 
-**Eşlik eden öznitelikler:** `@plan(target: "...", milestones: [...])`.
+**Eşlik eden öznitelikler:** `@plan(target: "...", milestones: [...])`
+(`has_plan_attribute` içine bağlanana kadar belgeleme kuralı).
 
 **Olgunlaşma yolu:** Cog olgunlaştıkça şuna geçin:
 
@@ -350,8 +364,11 @@ planı olmaksızın yazıldığında. *Yalnızca geçiş amaçlıdır*. Olgun bi
 külliyat sıfır `[I]` girdisi içerir — her Interpretation gönderilmeden
 önce ya daha yüksek bir duruma olgunlaşmalı ya da kaldırılmalıdır.
 
-`strict: true` kipinde veya olgun bir külliyat içinde
-`Lifecycle.Interpretation(...)` bildirmek
+`strict: true` kipinde (veya çekirdek denetimlerinde `ctx.in_mature_corpus`
+ayarlandığında — `phase_ats_v` ve `verum audit --arch-corpus` şu anda
+`in_mature_corpus` değerini `false` olarak bıraktığından derleyici/CLI
+yolunda bunu yalnızca `strict: true` tetikler) `Lifecycle.Interpretation(...)`
+bildirmek
 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
 (`Error`) uyarısını tetikler ve `lifecycle_is_mature_corpus_forbidden`
 yalnızca `Interpretation` için `true` döndürür.
@@ -384,6 +401,9 @@ yapmasına tarihçe bağlantısı için izin verilir.)
 module my_app.crypto.des_legacy;
 ```
 
+*(Not: `parse_lifecycle` şu anda ilk dize argümanını `reason` olarak
+yakalar ve `replacement` alanını `Maybe.None` olarak ayarlar.)*
+
 ### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(eski)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
 **Ne zaman:** Kullanımdan kaldırılmış ve kaldırılmak üzere planlanmış.
@@ -408,8 +428,8 @@ denetimleri zorunlu kılar:
 | Geçişli zincir (`depth ≥ 2`) daha düşük sıralı bir cog'a ulaşır | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | geçişli eş yürüyüşü |
 | Tam CVE kapanışı olmadan `Lifecycle.Theorem(...)` (veya CVE eksenleri eksik `strict: true`) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | bildirim / mimari denetim |
 | Etkin cog bir `[✗]` `Retracted` cog'una atıf yapar | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | doğrudan atıf |
-| `@plan(...)` olmadan `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | bildirim yeri |
-| `strict: true` veya olgun külliyatta `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | bildirim yeri |
+| `has_plan_attribute` olmadan `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | bildirim yeri (`@plan` bağlı olmadığından şu anda tüm `Hypothesis` cog'larında tetiklenir) |
+| `strict: true` içinde (veya çekirdek `in_mature_corpus`) `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | bildirim yeri (derleyici/CLI içinde `strict: true`) |
 | `declarations.substrate` olmadan katı `[T]` `Theorem` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) (`ATS-V-AP-038`) | bildirim yeri |
 | `declarations.anchoring` olmadan CHL dışı temel altında `[T]` `Theorem` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) (`ATS-V-AP-039`) | bildirim yeri |
 

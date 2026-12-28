@@ -246,9 +246,9 @@ preservation without change).
 - [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)
   fires at `Error` severity on any `strict: true` cog without a
   declared `Purpose` — predicate `check_boundless_audit` in
-  `crates/verum_kernel/src/arch_anti_pattern.rs`;
-- the audit dispatcher's terminating function consults the
-  declared thresholds before issuing a verdict.
+  `crates/verum_kernel/src/arch_anti_pattern.rs` (currently checks
+  `d.purpose.is_some()`; `k_min`/`v_min`/`e_min` are parsed and stored on
+  `ShapeDeclarations` for downstream audit consumers).
 
 ### Defect 3 — Implicit cognitive-methodological universalism
 
@@ -558,17 +558,22 @@ and a dedicated anti-pattern across both sides:
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`**
    — packages the witness alongside `purpose`, `substrate`,
    `anchoring`, and `e_sense`.
-4. **`AP-040 SelfReferenceWithoutOperator`** — fires (`Error` in
-   strict mode, `Warning` otherwise) when the cog's `Shape`
-   exhibits a self-X pattern (`self_path` in `composes_with`,
-   `Read`/`Write` resource tags, or `CustomCapability` tags in
-   `exposes`/`requires`) while `declarations.self_reference` is
-   `Maybe.None`.
+4. **`AP-040 SelfReferenceWithoutOperator`** — kernel predicate
+   (`check_self_reference_without_operator`) that fires (`Error` in
+   strict mode, `Warning` otherwise) when `ctx.self_module_path` is
+   supplied and the cog's `Shape` exhibits a self-X pattern (`self_path`
+   in `composes_with`, `Read`/`Write` resource tags, or
+   `CustomCapability` tags in `exposes`/`requires`) while
+   `declarations.self_reference` is `Maybe.None`. (When
+   `ctx.self_module_path` is empty, the predicate returns `None`;
+   wiring `self_module_path` in `phase_ats_v`, `verum arch check`, and
+   `verum audit --arch-corpus` is tracked separately from the kernel
+   predicate and probe.)
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    kernel-discharge bridge in `core/architecture/anti_patterns.vr`.
 
 The closure promotes §16 from an informal review protocol to a
-typed L4 architectural property enforced at check time. See:
+typed L4 architectural property in the kernel catalog and probe suite. See:
 
 - [`AP-040` entry](../anti-patterns/articulation.md#ap-040) for the
   predicate, detection scope, and remediation recipe.

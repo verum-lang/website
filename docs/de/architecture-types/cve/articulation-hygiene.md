@@ -5,7 +5,7 @@ description: "Die Disziplin, die das CVE-Framework vor antiphilosophischen Falle
 slug: "/de/docs/architecture-types/cve/articulation-hygiene"
 locale: "de"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE — Artikulationshygiene (L6) {#cve-articulation-hygiene-l6}
@@ -141,9 +141,18 @@ Zitate und Berichtsfelder. Es gibt Ausführungsdiagnosen mit
 `l4_load_bearing: false` aus; dies darf nicht als Beweis dafür dargestellt werden,
 dass jede Artikulationsregel geprüft wurde. Siehe das [Auditprotokoll](../audit-protocol.md).
 
-Strukturierte Verstöße auf Typebene im CVE-Artikulationshygiene-Band
-(`AP-033`..`AP-040`) werden während der ATS-V-Compilerphase (`ats_v_phase`)
-mechanisch durch `crates/verum_kernel/src/arch_anti_pattern.rs` geprüft.
+Strukturierte Prädikate auf Typebene im CVE-Artikulationshygiene-Band
+(`AP-033`..`AP-040`) sind in
+`crates/verum_kernel/src/arch_anti_pattern.rs` implementiert. Während der
+ATS-V-Phase des Compilers (`phase_ats_v`) sind `AP-033`, `AP-035` (über
+`strict: true`), `AP-037` und `AP-038` direkt gegen geparste
+`@arch_module`-Shapes verdrahtet; `has_plan_attribute` (`AP-034`),
+`in_mature_corpus` (`AP-035`-Korpus-Flag),
+`observer_role_register_mismatches` (`AP-036`) und `self_module_path`
+(`AP-040`) werden von `phase_ats_v` noch nicht befüllt (und
+`parse_foundation` akzeptiert nur die sechs CHL-Grundlagen, sodass
+`AP-039` derzeit über programmatische Kernel-Kontexte sowie
+Unit-/Probe-Tests ausgeführt wird).
 
 ## 4. Selbstanwendung — überlebt der Rahmen? {#4-self-application-does-the-frame-survive}
 
@@ -426,7 +435,11 @@ Zeugen ungleich `None` trägt.
 
 ### 8.2 Die Erkennungsregel (AP-040) {#8-2-the-detection-rule-ap-040}
 
-Das `Shape` eines Cogs weist ein **Selbst-X-Muster** auf, wenn
+In `verum_kernel::arch_anti_pattern::check_self_reference_without_operator`
+(ausgeführt durch Kernel-Unit-Tests und `arch_probe`;
+`ctx.self_module_path` wird von `phase_ats_v` oder
+`verum audit --arch-corpus` noch nicht befüllt) weist das `Shape` eines
+Cogs ein **Selbst-X-Muster** auf, wenn `self_path` nicht leer ist und
 mindestens eine der folgenden Bedingungen erfüllt ist:
 
 1. Der eigene Modulpfad des Cogs (`self_path`) erscheint in
@@ -445,7 +458,7 @@ Zeugen trägt.
 
 ### 8.3 Ausgearbeitetes Beispiel — ein Cog für Verfassungsänderungen {#8-3-worked-example-a-constitution-amendment-cog}
 
-**Ohne Zeugen (löst AP-040 aus):**
+**Ohne Zeugen (löst AP-040 aus, wenn `self_module_path` angegeben ist):**
 
 ```verum
 @arch_module(
@@ -457,17 +470,19 @@ Zeugen trägt.
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // declarations omitted: AP-040 fires at Error severity
+    // declarations omitted: strict mode triggers AP-037/AP-038, and AP-040
+    // rejects the unwitnessed self-reference when self_module_path is checked
 )
 module synarc.governance.constitution;
 ```
 
 Das Cog zitiert sich selbst in `composes_with` (die
 Russell-Paradoxon-Form: „die Verfassung setzt sich aus der
-Verfassung zusammen“). Im Strict-Modus weist `AP-040` die
-Deklaration zur Prüfzeit zurück.
+Verfassung zusammen“). Unter `check_self_reference_without_operator`
+weist der Strict-Modus die Deklaration mit dem Schweregrad `Error`
+zurück.
 
-**Mit Zeugen (von AP-040 zugelassen):**
+**Mit Zeugen (von AP-037, AP-038 und AP-040 zugelassen):**
 
 ```verum
 @arch_module(
@@ -480,6 +495,13 @@ Deklaration zur Prüfzeit zurück.
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

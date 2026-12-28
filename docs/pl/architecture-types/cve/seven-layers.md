@@ -5,7 +5,7 @@ description: "Te same trzy pytania CVE dają różne odpowiedzi na warstwach obi
 slug: "/pl/docs/architecture-types/cve/seven-layers"
 locale: "pl"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — siedem warstw (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -139,11 +139,11 @@ dla **Coq** (`kernel_soundness.v`) oraz **Lean 4**
 `target/audit-reports/kernel-soundness/` (osobna flaga
 `--external-prover-replay` napędza zewnętrzne dowodniki);
 `verum smt-stats` odczytuje telemetrię trasowania sesji
-(`smt-stats.json`) z ostatnich uruchomień `verum build`,
-`verum check` lub `verum verify` i raportuje liczbę celów, wyniki,
-zanonimizowane rozdysponowanie strategii (`Single-engine routing`,
-`Parallel (thorough)`, `Cross-validated`) oraz rozbicie według
-teorii.
+(`smt-stats.json`) zapisywaną przez `verum build` (podpolecenia
+`check` i `verify` nie wywołują obecnie `smt_stats::persist_stats`)
+i raportuje liczbę celów, wyniki, zanonimizowane rozdysponowanie
+strategii (`Single-engine routing`, `Parallel (thorough)`,
+`Cross-validated`) oraz rozbicie według teorii.
 
 **Dlaczego ta warstwa jest odrębna od L1:** certyfikat dowodu (L1)
 może nadawać się do ponownego sprawdzenia (V-dodatni na L1)
@@ -197,11 +197,16 @@ kompilacji bez artefaktów czasu wykonania?
 **Bramki audytowe na tej warstwie:**
 
 - `verum audit --arch-discharges` wywołuje 20 prymitywów
-  wewnętrznych (intrinsics) jądra ATS-V w `audit.rs` i wylicza
-  46-wzorcowy katalog (`AP-001`..`AP-046`).
-- `verum audit --arch-corpus` oraz faza kompilatora `ats_v_phase`
+  wewnętrznych (intrinsics) jądra ATS-V w `audit.rs`
+  (odpowiadających 28-elementowemu wykazowi `ARCH_CLAIMS` oraz
+  46-wzorcowemu katalogowi `AP-001`..`AP-046`).
+- `verum audit --arch-corpus` oraz faza kompilatora `phase_ats_v`
   sprawdzają adnotowane moduły `cog` w całym projekcie względem
-  katalogu antywzorców.
+  podłączonego podzbioru 46-wzorcowego katalogu (deklaracje dla
+  poszczególnych cogów, wywnioskowane uprawnienia, cykle krawędzi
+  `mount`, sprawdzenia fundamentów/cyklu życia sąsiednich modułów
+  oraz reguły uczciwości dowodowej; niepodłączone predykaty jądra
+  pozostają testowane przez `arch_probe` i testy jądra).
 - `verum audit --counterfactual` uruchamia pięciopunktową baterię
   poprawności kontrfaktycznej nad 11-metryczną linią bazową.
 - `verum audit --adjunctions` weryfikuje cztery kanoniczne

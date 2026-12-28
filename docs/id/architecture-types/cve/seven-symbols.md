@@ -5,7 +5,7 @@ description: "Taksonomi tujuh glif yang mengklasifikasikan setiap artefak Verum:
 slug: "/id/docs/architecture-types/cve/seven-symbols"
 locale: "id"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "f41d7e15ddce4f2e"
+canonicalSha256: "3ae3b2ad64344617"
 ---
 
 # CVE — Tujuh simbol kanonis {#cve-seven-canonical-symbols}
@@ -248,14 +248,18 @@ bersifat wajib dan dapat dibaca mesin.
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
 Cog mendeklarasikan bahwa kontennya bertumpu pada aturan kernel
 `K-Universe-Ascent`, yang diterima oleh basis tepercaya.
-Audit mencacah setiap `[P]` dan memastikan kutipan tersebut
-ada di dalam inventaris aksioma-kerangka.
+Perhatikan bahwa `@framework(...)` melekat pada deklarasi `axiom` / `theorem` /
+`lemma` / `corollary` di dalam modul (bukan pada
+header `module` itu sendiri) sehingga `verum audit --framework-axioms` mencacah
+setiap butir yang dikutip.
 
 ### 3.5 `[H]` Hipotesis — spekulatif dengan rencana {#3-5-h-hypothesis-speculative-with-a-plan}
 
@@ -266,9 +270,14 @@ saja hadir, tetapi tanpa pemeriksaan dan tanpa bentuk yang dapat dieksekusi.
 
 **Kapan digunakan:** artefak merupakan *taruhan* yang dibuat tim —
 sudah dirumuskan, diberi tingkat keyakinan (`Low` / `Medium` / `High`), tetapi
-belum dibuktikan maupun diimplementasikan. Sebuah artefak `[H]` HARUS membawa
-rencana pematangan; hipotesis tanpa rencana memicu
-[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+belum dibuktikan maupun diimplementasikan. Sebuah artefak `[H]` dipasangkan dengan
+rencana pematangan; dalam katalog kernel, hipotesis tanpa rencana
+memicu [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(Pada lintasan pengurai/kompilator saat ini, `@plan(...)` belum dihubungkan ke
+`DiagnosticContext.has_plan_attribute`, sehingga `AP-034` saat ini terpicu pada
+setiap cog `Lifecycle.Hypothesis`; `parse_lifecycle` juga menormalisasi
+`Hypothesis(...)` menjadi `ConfidenceLevel.Medium`, `Conditional(...)` menjadi daftar
+kondisi kosong, dan `Retracted(...)` menjadi `replacement: Maybe.None`.)
 
 **Contoh terperinci:**
 
@@ -336,7 +345,8 @@ Dua varian `Lifecycle` lainnya ada demi kompatibilitas mundur:
   untuk "berkomitmen tetapi belum diimplementasikan". Berbeda dari
   `[P]` Postulat; `lifecycle_cve_glyph` mengembalikan literal
   `"Plan"` (di luar alfabet tujuh simbol). Kode baru SEBAIKNYA
-  memilih `[H]` Hipotesis dengan atribut `@plan(...)`, atau `[D]`
+  memilih `[H]` Hipotesis (disertai rencana pematangan; perhatikan
+  `@plan(...)` belum dihubungkan ke `has_plan_attribute`), atau `[D]`
   Definisi dengan implementasi rangka (*stub*).
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** —
   varian lawas untuk "dinyatakan usang, dijadwalkan untuk penghapusan"
@@ -357,7 +367,7 @@ ada untuk keperluan migrasi.
 | Pesan diagnostik | `[T]` |
 | Kernel `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | JSON korpus audit (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
-| Hover LSP | `[T] theorem · since v1.0` |
+| Hover LSP (`verum_lsp/src/hover.rs`) | Belum dirender (hover LSP saat ini menampilkan tipe/dokumen butir, bukan glif `@arch_module` / `Lifecycle`) |
 
 `verum export` hanya mendukung `typed-ir` dan `owl2-fs` serta menolak
 ekspor teorema pembantu pembuktian eksternal (`coq`, `lean`, `agda`,

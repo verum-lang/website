@@ -5,7 +5,7 @@ description: "ATS-V 的語料庫層面：CorpusInvariant 變體、@arch_corpus �
 slug: "/zh-tw/docs/architecture-types/primitives/corpus"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "6b2ae6f8d740b01d"
+canonicalSha256: "9cfd290d8d8a4f87"
 ---
 
 # Corpus — 跨 cog 原語 {#corpus-cross-cog-primitives}
@@ -23,7 +23,7 @@ canonicalSha256: "6b2ae6f8d740b01d"
 - 它 `requires` 的權能是否由語料庫中其他地方的某個 cog 所 *`exposes`*（或已註冊為外部權能）。
 - 是否有相距兩跳以上的某個 cog 將生命週期退步至低於此 cog 所宣稱的等級。
 
-上述每一項皆是整張組合圖的湧現性質（emergent property）。ATS-V 以一個獨立的作用域屬性 `@arch_corpus(...)` 來處理這些問題，該屬性附著於執行檔或程式庫的根模組宣告上，並搭配全語料庫稽核檢查（`verum audit --arch-corpus`）。Verum 端表面位於 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr)；核心端實作則位於 [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs)。
+上述每一項皆是整張組合圖的湧現性質（emergent property）。ATS-V 透過 `@arch_corpus(...)` 屬性結構描述與 `verum_kernel::arch_corpus::verify_corpus`（由核心測試以及透過 `arch_probe` 執行的 `verum audit --arch-discharges` 驅動測試）來建立這些性質的模型，並搭配全語料庫 CLI 走訪器 `verum audit --arch-corpus`。（目前 `parse_arch_corpus` 尚未有編譯器／CLI 呼叫端，且 `verum audit --arch-corpus` 是對已註記模組執行單一 cog 反模式引擎，而非直接呼叫 `verify_corpus`。）Verum 端表面位於 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr)；核心端實作則位於 [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs)。
 
 ## 2. 四項標準語料庫不變量 {#2-the-four-canonical-corpus-invariants}
 
@@ -51,7 +51,7 @@ public type CorpusInvariant is
 
 - 若 `A.foundation == B.foundation`，則該對自然一致。
 - 若 `A.foundation` 在標準包含關係 `Mltt → Cic` 與 `Hott → Cubical` 下直接被 `B.foundation` 包含（或反之），則該對無需橋接器即為一致。
-- 否則，語料庫混用了不相容的基礎，需要明確的橋接器（`@framework(bridge_corpus, ...)` 或 `@arch_corpus(foundation_bridges: [...])`）。
+- 否則，`check_foundation_consistency` 會回報一筆 `CorpusViolation`（它會跨語料庫形狀檢查相等性與直接涵攝關係，而不會查閱 `foundation_bridges` 或 `@framework(...)` 標記；明確的橋接器則是為人工與框架公理稽核記錄該邊界）。
 
 若缺乏橋接器，在 `A` 的基礎中有效的精化條件可能在 `B` 的基礎中產生不相容的求值結果。直接同儕不相符會觸發 [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)；多跳鏈則透過遞移同儕走訪器（§5）觸發 [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)。
 
@@ -96,7 +96,7 @@ public fn corpus_report_is_load_bearing(r: CorpusReport) -> Bool {
 
 ## 4. 註記 — `@arch_corpus(...)` {#4-the-annotation-archcorpus}
 
-`@arch_module(...)` 用於註記單一 cog，而 `@arch_corpus(...)` 則用於註記多 cog 執行檔或程式庫的根目錄。核心剖析器（`verum_kernel::arch_parse::parse_arch_corpus`）會將兩個可選具名欄位剖析至 `verum_kernel::arch::ArchCorpusAttr`：
+`@arch_module(...)` 用於註記單一 cog，而 `@arch_corpus(...)` 則是多 cog 執行檔或程式庫的根層級屬性結構描述。核心剖析器（`verum_kernel::arch_parse::parse_arch_corpus` — 目前由核心單元測試驅動驗證，尚未接線至編譯器或 CLI 驅動程式）會將兩個可選具名欄位剖析至 `verum_kernel::arch::ArchCorpusAttr`：
 
 - **`invariants`** — `List<CorpusInvariant>`，選取要檢查的不變量（省略或傳入 `[]` 預設會啟用所有四項基準不變量）。
 - **`foundation_bridges`** — 由二元素 `(peer_cog, framework_corpus_label)` 元組構成的串列，用於授權所指名同儕進行跨基礎組合。
@@ -171,9 +171,9 @@ public fn inspect_in_interpreter() -> ();
 
 | 屬性／變體 | 卸載／標記對象 | 備註 |
 |---|---|---|
-| `@framework(bridge_corpus, "...")` | 基礎橋接引用（`AP-005` / `FoundationConsistency`） | 由 `verum audit --framework-axioms` 列舉；指名所引用的詮釋函子，而不於核心中重新證明 |
-| `@arch_corpus(foundation_bridges: [...])` | 語料庫層級 `(peer_cog, corpus_label)` 橋接串列 | 由 `verum_kernel::arch_parse::parse_arch_corpus` 剖析 |
-| `@bridge_tier(from: Tier.X, to: Tier.Y)` | 跨層級呼叫（`AP-004 TierMixing`） | 由 `verum_kernel::arch_parse::parse_bridge_tier` 剖析 |
+| `@framework(bridge_corpus, "...")` | 基礎橋接引用 | 由 `verum audit --framework-axioms` 列舉；指名所引用的詮釋函子，而不於核心中重新證明（不會抑制 `AP-005` / `FoundationConsistency`） |
+| `@arch_corpus(foundation_bridges: [...])` | 語料庫層級 `(peer_cog, corpus_label)` 橋接串列 | 由 `verum_kernel::arch_parse::parse_arch_corpus` 剖析（已經核心單元測試；尚未接線至編譯器／CLI 檢查） |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | 跨層級呼叫註記 | 由 `verum_kernel::arch_parse::parse_bridge_tier` 剖析（`check_tier_mixing` 尚未查閱） |
 | `@framework(ats_v, "...")` | ATS-V 核心卸載引用 | 記錄核心端的卸載合約 |
 
 `@framework(...)` 標記會以透明方式記錄可信邊界，讓稽核人員（或位於 [`verification/external/`](https://github.com/verum-lang/verum/blob/main/verification/external/) 下的外部證明產物）能透過 `verum audit --framework-axioms` 與 `verum audit --foundation-profiles` 審查每一項跨基礎承諾。
@@ -219,17 +219,17 @@ module my_app.persistence.users;
 module my_app.root;
 ```
 
-在編譯期間，ATS-V 階段會針對每個模組執行 `verum_kernel::arch_phase::run_arch_phase_one_with(...)`，產生帶有穩定 `ATS-V-AP-NNN` 代碼的 `AntiPatternViolation` 診斷訊息。在語料庫層級，`verum_kernel::arch_corpus::verify_corpus(...)` 會對登錄檔評估所有四項 `CorpusInvariant` 檢查，並發出帶有不變量標籤（`"no_circular_dependencies"`、`"foundation_consistency"`、`"no_l_abs_claim"` 或 `"capability_closure"`）的結構化 `CorpusViolation` 記錄。
+在編譯期間，ATS-V 階段會針對每個模組執行 `verum_kernel::arch_phase::run_arch_phase_one_with(...)`，產生帶有穩定 `ATS-V-AP-NNN` 代碼的 `AntiPatternViolation` 診斷訊息。在核心語料庫層級，`verum_kernel::arch_corpus::verify_corpus(...)`（由 `verum audit --arch-discharges` 底下的 `arch_probe` 以及核心單元測試驅動驗證）會對形狀登錄檔評估所有四項 `CorpusInvariant` 檢查，並發出帶有不變量標籤（`"no_circular_dependencies"`、`"foundation_consistency"`、`"no_l_abs_claim"` 或 `"capability_closure"`）的結構化 `CorpusViolation` 記錄。
 
 ## 9. 稽核套件整合 {#9-audit-bundle-integration}
 
 單一 cog 與跨 cog 檢查皆透過 `verum audit` 呈現：
 
-- **`verum audit --arch-corpus`** 會走訪每個帶有註記的 `.vr` 檔案，將已解析的掛載邊彙總至 `composes_graph`，在跨 cog 上下文中執行全部 46 項反模式檢查（`AP-001`..`AP-046`），並寫出 `target/audit-reports/arch-corpus.json`。
-- **`verum audit --arch-discharges`** 會分派 ATS-V 核心卸載內建函式（包含 `kernel_arch_corpus_verify`），並寫出 `target/audit-reports/arch-discharges.json`。
+- **`verum audit --arch-corpus`** 會走訪每個帶有註記的 `.vr` 檔案，將已解析的 `mount` 邊彙總至 `composes_graph`，連同已掛載同儕、同儕層級／基礎／生命週期與遞移同儕解析執行反模式檢查器（不會呼叫 `verify_corpus`，也不會填入尚未接線的主體走訪欄位），並寫出 `target/audit-reports/arch-corpus.json`。
+- **`verum audit --arch-discharges`** 會分派 20 個 ATS-V 核心卸載內建函式（包含透過 `arch_probe` 執行 `verify_corpus` 的 `kernel_arch_corpus_verify`），並寫出 `target/audit-reports/arch-discharges.json`。
 - **`verum audit --bundle`** 會執行稽核閘道套件，並在 `target/audit-reports/bundle.json` 中記錄與該次執行綁定的診斷資訊。
 
-一份無誤的 `CorpusReport`（`corpus_report_is_load_bearing(r) == true`）以及 `verum audit --arch-corpus` 零違規，即確立了跨 cog 的架構健全性。
+一份無誤的 `CorpusReport`（`corpus_report_is_load_bearing(r) == true`）以及 `verum audit --arch-corpus` 零違規，即確立了受檢查的跨 cog 架構性質。
 
 ## 10. 自我套用 — 語料庫自我型別檢查 {#10-self-application-the-corpus-types-itself}
 

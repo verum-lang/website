@@ -5,7 +5,7 @@ description: "保护 CVE 框架免受反哲学陷阱侵害的规范：语域禁�
 slug: "/zh/docs/architecture-types/cve/articulation-hygiene"
 locale: "zh"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE —— 表述卫生（L6） {#cve-articulation-hygiene-l6}
@@ -97,7 +97,7 @@ Verum 的表述卫生在 L6 层强制执行三条语域禁令：
 
 这些是面向审计断言的审查准则。当前的 `verum audit --bundle` 并未对所有诊断、引用及报告字段实现通用的 L6 自应用检查。它会输出带有 `l4_load_bearing: false` 的执行诊断；这绝不能被表述为“每条表述规则均已通过检查”的证明。请参阅[审计协议](../audit-protocol.md)。
 
-CVE 表述卫生区段（`AP-033`..`AP-040`）中的结构化类型级违规在 ATS-V 编译器阶段（`ats_v_phase`）期间由 `crates/verum_kernel/src/arch_anti_pattern.rs` 机械化检查。
+CVE 表述卫生区段（`AP-033`..`AP-040`）中的结构化类型级谓词实现于 `crates/verum_kernel/src/arch_anti_pattern.rs`。在编译器的 ATS-V 阶段（`phase_ats_v`）期间，`AP-033`、`AP-035`（通过 `strict: true`）、`AP-037` 和 `AP-038` 直接对照已解析的 `@arch_module` 形态接入；`has_plan_attribute`（`AP-034`）、`in_mature_corpus`（`AP-035` 语料库标志）、`observer_role_register_mismatches`（`AP-036`）以及 `self_module_path`（`AP-040`）尚未由 `phase_ats_v` 填充（且 `parse_foundation` 仅接受六种 CHL 基础，因此 `AP-039` 目前通过编程式内核上下文和单元/探针测试来演练）。
 
 ## 4. 自应用 —— 框架自身能否经受检验？ {#4-self-application-does-the-frame-survive}
 
@@ -257,7 +257,7 @@ public type SelfReferenceWitness is {
 
 ### 8.2 检测规则（AP-040） {#8-2-the-detection-rule-ap-040}
 
-当一个 cog 的 `Shape` 满足以下至少一项时，即表现出**自指 X 模式**：
+在 `verum_kernel::arch_anti_pattern::check_self_reference_without_operator` 中（由内核单元测试和 `arch_probe` 演练；`ctx.self_module_path` 尚未由 `phase_ats_v` 或 `verum audit --arch-corpus` 填充），当 `self_path` 非空且满足以下至少一项时，cog 的 `Shape` 即表现出**自指 X 模式**：
 
 1. cog 自身的模块路径（`self_path`）出现在 `composes_with` 中（最常见的变体）。
 2. `exposes` 或 `requires` 中的某项 `Capability.Read` 或 `Capability.Write` 条目指向一个其标签字符串包含 `self_path` 的资源（例如来自 `synarc.governance.constitution` cog 的 `Capability.Read(ResourceTag.Database("synarc.governance.constitution"))`）。
@@ -267,7 +267,7 @@ public type SelfReferenceWitness is {
 
 ### 8.3 实战示例 —— 宪章修订 cog {#8-3-worked-example-a-constitution-amendment-cog}
 
-**无见证（触发 AP-040）：**
+**无见证（当提供 `self_module_path` 时触发 AP-040）：**
 
 ```verum
 @arch_module(
@@ -279,14 +279,15 @@ public type SelfReferenceWitness is {
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // declarations omitted: AP-040 fires at Error severity
+    // declarations omitted: strict mode triggers AP-037/AP-038, and AP-040
+    // rejects the unwitnessed self-reference when self_module_path is checked
 )
 module synarc.governance.constitution;
 ```
 
-该 cog 在 `composes_with` 中引用自身（Russell 悖论形态：“宪章由宪章自身构成”）。在严格模式下，`AP-040` 会在检查期拒绝该声明。
+该 cog 在 `composes_with` 中引用自身（Russell 悖论形态：“宪章由宪章自身构成”）。在 `check_self_reference_without_operator` 下，严格模式会以 `Error` 严重级别拒绝该声明。
 
-**有见证（获 AP-040 采纳）：**
+**有见证（获 AP-037、AP-038 和 AP-040 采纳）：**
 
 ```verum
 @arch_module(
@@ -299,6 +300,13 @@ module synarc.governance.constitution;
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

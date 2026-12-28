@@ -5,7 +5,7 @@ description: "Boundary プリミティブ：cog の境界を越えるすべて�
 slug: "/ja/docs/architecture-types/primitives/boundary"
 locale: "ja"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "552061ace7e7763c"
+canonicalSha256: "ac4162aa954df659"
 ---
 
 # Boundary — 型付き cog 間トラフィック {#boundary-typed-cross-cog-traffic}
@@ -63,7 +63,7 @@ public type BoundaryInvariant is
 
 - **`AllOrNothing`** — 原子的：メッセージ全体が境界を越えるか、まったく越えないかのどちらかです。インバウンドメッセージの部分的な読み取りやアウトバウンドメッセージの部分的な書き込みはこの不変条件に違反します。
 - **`DeterministicSerialisation`** — 同じ値は毎回同じバイト列にシリアライズされます。非正準なエンコーディング（たとえばシリアライズされたペイロード内の順序不定な `Map` 反復順序など）はこの不変条件に違反します。
-- **`AuthenticatedFirst`** — いかなるペイロードバイトが処理されるよりも前に認証が完了しなければなりません。`AuthenticatedFirst` を省略したネットワーク境界は [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014) を発火させ、認証前にペイロードを読み取る関数本体は宣言された不変条件に違反します（[`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)）。
+- **`AuthenticatedFirst`** — いかなるペイロードバイトが処理されるよりも前に認証が完了しなければなりません。カーネルのアンチパターンチェッカ（`verum_kernel::arch_anti_pattern`）では、`AuthenticatedFirst` を省略したネットワーク境界は [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014) を発火させ、失敗した不変条件エントリは [`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012) を発火させます。（現在、これら 3 つの境界チェック — `AP-012`、`AP-013`、`AP-014` — は `arch_probe` とカーネルのユニットテストを通じて実行されており、`phase_ats_v` と `verum audit --arch-corpus` はまだ関数本体の走査からそれらの `DiagnosticContext` 入力を生成していません。）
 - **`BackpressureHonoured`** — アウトバウンド書き込みは非有界キューを作らずにフロー制御シグナルを尊重します。これに違反すると `AP-012 InvariantViolation` が発火します。
 - **`CustomInvariant(name)`** — 監査時に解決されるプロジェクト固有の名前付き不変条件。
 
@@ -126,7 +126,7 @@ module my_app.api.handler;
 
 ## 7. 境界チェックの実例 {#7-the-boundary-check-in-action}
 
-診断メッセージを含む実例を示します。cog は `AuthenticatedFirst` を宣言しています。
+`verum_kernel::arch_anti_pattern` によって強制される `AP-012 InvariantViolation` 契約の実例を示します（なお、`phase_ats_v` と `verum audit --arch-corpus` はまだ本体走査から `boundary_invariant_status` を生成していません — 現在この述語は `arch_probe` とカーネルのユニットテストを通じて実行されています）。cog は `AuthenticatedFirst` を宣言しています。
 
 ```verum
 @arch_module(preserves: [BoundaryInvariant.AuthenticatedFirst])
@@ -142,12 +142,12 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-本体を走査すると、認証前のペイロードアクセスが検出されます。
+ハンドラを検査すると、認証前のペイロードアクセスが検出されます。
 
 1. `log.info(f"received: {req.body}")` が認証完了前に `req.body` を観測しています。
 2. `validate_auth(auth)` はその後に初めて実行されています。
 
-診断出力（`AP-012 InvariantViolation`）：
+診断出力の形式（`AP-012 InvariantViolation`、推奨される修正策には `help:` を使用）：
 
 ```text
 error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
@@ -157,7 +157,7 @@ error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boun
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
 note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
-note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
+help: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 修正後のコード：

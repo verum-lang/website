@@ -5,7 +5,7 @@ description: "A primitiva Foundation: ZfcTwoInacc, Hott, Cubical, Cic, Mltt, Eff
 slug: "/pt-br/docs/architecture-types/primitives/foundation"
 locale: "pt-br"
 canonicalId: "architecture-types/primitives/foundation"
-canonicalSha256: "81df84a1a60e7f99"
+canonicalSha256: "aef57ac7ef4c4b2b"
 ---
 
 # Foundation — perfil metateórico {#foundation-meta-theoretic-profile}
@@ -69,9 +69,11 @@ implementado na metateoria ZFC padrão do Verum.
 
 As variantes canônicas não-ZFC (`Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`)
 são reservadas para cogs cuja própria semântica em `.vr` exige os
-axiomas dessa fundação para corretude. Etiquetar um cog implementado em
-ZFC com `Foundation.Hott` enquanto cita apenas axiomas de ZFC dispara
-[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023).
+axiomas dessa fundação para corretude. Em `verum_kernel::arch_anti_pattern`,
+reivindicar uma fundação que contradiz os axiomas citados corresponde a
+[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)
+(atualmente exercitado em testes/sondas do núcleo; `foundation_forgeries`
+ainda não é populado por `phase_ats_v` nem por `verum audit --arch-corpus`).
 
 ## 3. Tabela de compatibilidade de fundações {#3-foundation-compatibility-table}
 
@@ -102,8 +104,8 @@ exigem uma ponte de funtor explícita.
 ## 4. Conectando fundações por ponte — `@framework(bridge_corpus, ...)` e `@arch_corpus` {#4-bridging-foundations-framework-bridgecorpus-and-archcorpus}
 
 Quando dois cogs em fundações incompatíveis precisam ser compostos, o
-ATS-V registra a ponte entre fundações por meio de duas superfícies de
-atributos reais:
+ATS-V documenta a costura entre fundações por meio de duas superfícies
+de atributos:
 
 1. **Marcador de citação no axioma ou teorema de ponte** via
    `@framework(bridge_corpus, "...")`:
@@ -115,7 +117,9 @@ public axiom lift_hott_to_zfc() -> Bool;
 
 2. **Declaração de ponte no nível do corpus** via
    `@arch_corpus(foundation_bridges: [...])` (analisada por
-   `verum_kernel::arch_parse::parse_arch_corpus`):
+   `verum_kernel::arch_parse::parse_arch_corpus`, que atualmente não
+   possui chamadores no compilador/CLI fora de testes unitários do
+   núcleo):
 
 ```verum
 @arch_corpus(
@@ -132,16 +136,19 @@ public axiom lift_hott_to_zfc() -> Bool;
 module my_app.root;
 ```
 
-A ponte:
+Nota sobre a conexão atual do verificador:
 
-- Autoriza a composição entre fundações para o par nomeado, de modo que
-  auditores vejam por que `AP-005 FoundationDrift` foi conectado por
-  ponte em vez de ignorado.
-- Aparece em `verum audit --framework-axioms` e
+- `@framework(bridge_corpus, "...")` aparece em
+  `verum audit --framework-axioms` e
   `verum audit --foundation-profiles` como parte da fronteira confiável
-  legível por máquina do projeto.
-- Torna explícito o teorema de interpretação — a corretude através da
-  costura repousa sobre a interpretação citada.
+  legível por máquina do projeto, tornando explícito o teorema de
+  interpretação para os auditores.
+- Nem `check_foundation_drift` (`AP-005`) nem
+  `check_foundation_consistency` (`CorpusInvariant.FoundationConsistency`)
+  suprime pares de fundações incompatíveis com base em
+  `foundation_bridges` ou `@framework(bridge_corpus, ...)` hoje; a
+  supressão automática sensível a pontes ainda não está conectada no
+  compilador nem na CLI.
 
 ## 5. Por que as fundações importam — consequências para a corretude {#5-why-foundations-matter-soundness-consequences}
 
@@ -257,7 +264,7 @@ e grafos entre cogs:
 |--------------|-------|---------|
 | [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | Composição direta | Compor dois cogs cujas fundações não são iguais nem diretamente subsumidas (`Mltt → Cic`, `Hott → Cubical`) sem uma ponte |
 | [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | Múltiplos saltos (`depth ≥ 2`) | Cadeia transitiva `composes_with` alcança uma fundação incompatível sem uma ponte |
-| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Declaração ↔ citação | `Shape.foundation` declarado contradiz o corpus de arcabouço citado por declarações `@framework(...)` |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Declaração ↔ citação | `Shape.foundation` declarado contradiz os axiomas de arcabouço citados (predicado do núcleo exercitado por testes/sondas; `foundation_forgeries` ainda não conectado no compilador/CLI) |
 | [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | Declaração ↔ corpo | O corpo cita construtos de uma fundação estrangeira não diretamente subsumida por `Shape.foundation` |
 
 Além disso, [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
@@ -295,11 +302,13 @@ module my_app.bridges.hott_to_zfc;
 public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-Pareado com `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs",
-"bridge_corpus")])` na raiz do corpus, o pipeline de auditoria enumera a
-fundação declarada de cada cog via `verum audit --arch-corpus` e expõe a
-citação da ponte estrutural via `verum audit --framework-axioms` e
-`verum audit --foundation-profiles`.
+`verum audit --arch-corpus` enumera a fundação declarada de cada cog
+(sinalizando pares entre fundações sem ponte via `AP-005` / `AP-019`),
+enquanto `verum audit --framework-axioms` e
+`verum audit --foundation-profiles` expõem a citação estrutural
+`@framework(bridge_corpus, ...)`. (`@arch_corpus(foundation_bridges: ...)`
+é analisado por `verum_kernel::arch_parse::parse_arch_corpus` em testes
+do núcleo e ainda não está conectado para suprimir `AP-005` na CLI.)
 
 ## 10. Referências cruzadas {#10-cross-references}
 

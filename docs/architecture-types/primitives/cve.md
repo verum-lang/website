@@ -311,18 +311,24 @@ smart-constructor calls (for example `fixpoint_class: fixpoint_class_banach()`).
 | `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | Continuous endofunctor on a cocomplete category (initial-algebra fixed point) |
 
 For custom fixed-point theorems (`fixpoint_class_custom_fixpoint("...")`),
-the citation must appear in `@framework(...)` and be enumerable via
-`verum audit --framework-axioms`. The operator cog referenced by
-`operator` must have lifecycle `≥ Conditional`.
+pair the citation with `@framework(...)` so
+`verum audit --framework-axioms` enumerates the cited basis. (Note that
+`check_self_reference_without_operator` itself checks only
+`d.self_reference.is_some()` when `ctx.self_module_path` is non-empty —
+it does not inspect the operator cog's lifecycle or cross-check
+`@framework(...)` automatically.)
 
 ### 6.2 Non-self-referential cogs
 
-Non-self-referential cogs leave `self_reference: Maybe.None`. The
-anti-pattern
+Non-self-referential cogs leave `self_reference: Maybe.None`. In
+`verum_kernel::arch_anti_pattern`,
 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
-fires (`Error` in strict mode, `Warning` in soft mode) whenever a cog's
-own path appears in `composes_with` or in an `exposes` / `requires`
-capability target without a declared `SelfReferenceWitness`.
+fires (`Error` in strict mode, `Warning` in soft mode) whenever
+`ctx.self_module_path` is non-empty and appears in `composes_with` or in
+an `exposes` / `requires` capability target while `self_reference` is
+`Maybe.None`. (`ctx.self_module_path` is exercised by kernel tests and
+`arch_probe`; it is not yet populated by `phase_ats_v`, `verum arch check`,
+or `verum audit --arch-corpus`.)
 
 ## 7. `CveAxisMode` — per-axis presence flag
 
@@ -423,7 +429,7 @@ Reading the declaration:
   verification discipline.
 - Its `e_sense` is canonical `StructuralReadiness`.
 - Its `self_reference` witness names the operator cog, fixed-point cog,
-  and `fixpoint_class_banach()`, satisfying `AP-040`.
+  and `fixpoint_class_banach()`, satisfying `AP-040` (`d.self_reference.is_some()`).
 
 ## 10. Stable diagnostic tags and helpers
 
@@ -473,9 +479,9 @@ strict-mode rules are:
 |---|---|---|
 | `purpose`        | `Maybe.None` (fallback `purpose_default()`: `FullWitness` / `TypecheckPlusTests` / `StructurallyReady`) | `strict: true` without `purpose` triggers `AP-037 BoundlessAudit` (`Error`) |
 | `substrate`      | `Maybe.None` (default `AnalyticDecompositional`) | `strict: true` + `Lifecycle.Theorem` without `substrate` triggers `AP-038 ImplicitSubstrate` (`Error`) |
-| `anchoring`      | `Maybe.None` (default `CurryHowardLawvere`) | `Lifecycle.Theorem` under non-CHL foundation without `anchoring` triggers `AP-039 AnchoringOverextension` (`Error` in strict, `Warning` in soft) |
+| `anchoring`      | `Maybe.None` (default `CurryHowardLawvere`) | `Lifecycle.Theorem` under non-CHL foundation without `anchoring` triggers `AP-039 AnchoringOverextension` (`Error` in strict, `Warning` in soft); note `parse_foundation` only accepts the 6 CHL foundations today, so `AP-039` is exercised programmatically |
 | `e_sense`        | `Maybe.None` (canonical default `StructuralReadiness`) | Non-canonical senses are distinguished from CVE-E by `executability_sense_is_canonical_e` |
-| `self_reference` | `Maybe.None` (non-self-referential) | Self-referential shape without witness triggers `AP-040 SelfReferenceWithoutOperator` (`Error` in strict, `Warning` in soft) |
+| `self_reference` | `Maybe.None` (non-self-referential) | Self-referential shape without witness triggers `AP-040 SelfReferenceWithoutOperator` (`Error` in strict, `Warning` in soft) when `ctx.self_module_path` is supplied (not yet wired in compiler/CLI) |
 
 ## 12. Self-application — the CVE machinery types itself
 

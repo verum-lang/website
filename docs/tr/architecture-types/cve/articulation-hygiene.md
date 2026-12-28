@@ -5,7 +5,7 @@ description: "CVE çerçevesini felsefi tuzaklardan koruyan disiplin: ifade düz
 slug: "/tr/docs/architecture-types/cve/articulation-hygiene"
 locale: "tr"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE — ifade hijyeni (L6) {#cve-articulation-hygiene-l6}
@@ -135,9 +135,16 @@ ifade kuralının denetlendiğinin kanıtı olarak sunulmamalıdır. Bkz.
 [denetim protokolü](../audit-protocol.md).
 
 CVE ifade hijyeni bandındaki (`AP-033`..`AP-040`) yapısal tip
-düzeyindeki ihlaller, ATS-V derleyici aşaması (`ats_v_phase`)
-sırasında `crates/verum_kernel/src/arch_anti_pattern.rs` tarafından
-mekanik olarak denetlenir.
+düzeyindeki yüklemler `crates/verum_kernel/src/arch_anti_pattern.rs`
+içinde gerçekleştirilmiştir. Derleyicinin ATS-V aşaması (`phase_ats_v`)
+sırasında `AP-033`, `AP-035` (`strict: true` aracılığıyla), `AP-037` ve
+`AP-038` doğrudan ayrıştırılmış `@arch_module` biçimlerine bağlıdır;
+`has_plan_attribute` (`AP-034`), `in_mature_corpus` (`AP-035` külliyat
+bayrağı), `observer_role_register_mismatches` (`AP-036`) ve
+`self_module_path` (`AP-040`) henüz `phase_ats_v` tarafından
+doldurulmamaktadır (ve `parse_foundation` yalnızca altı CHL temelini
+kabul ettiğinden `AP-039` şu anda programatik çekirdek bağlamları ve
+birim/sonda testleri aracılığıyla sınanmaktadır).
 
 ## 4. Öz-uygulama — çerçeve sağ kalıyor mu? {#4-self-application-does-the-frame-survive}
 
@@ -409,8 +416,12 @@ taşımasını zorunlu kılar.
 
 ### 8.2 Algılama kuralı (AP-040) {#8-2-the-detection-rule-ap-040}
 
-Bir cog’un `Shape`’i şu koşullardan en az biri sağlandığında bir
-**öz-X örüntüsü** sergiler:
+`verum_kernel::arch_anti_pattern::check_self_reference_without_operator`
+içinde (çekirdek birim testleri ve `arch_probe` tarafından sınanır;
+`ctx.self_module_path` henüz `phase_ats_v` veya `verum audit --arch-corpus`
+tarafından doldurulmamaktadır), bir cog’un `Shape`’i `self_path` boş
+olmadığında ve şu koşullardan en az biri sağlandığında bir **öz-X
+örüntüsü** sergiler:
 
 1. Cog’un kendi modül yolu (`self_path`) `composes_with` içinde yer
    alır (en yaygın varyant).
@@ -427,7 +438,7 @@ bir tanık taşımadığı sürece `AP-040` tetiklenir (katı kipte
 
 ### 8.3 İşlenmiş örnek — bir anayasa değişikliği cog’u {#8-3-worked-example-a-constitution-amendment-cog}
 
-**Tanıksız (AP-040 tetikler):**
+**Tanıksız (`self_module_path` sağlandığında AP-040 tetikler):**
 
 ```verum
 @arch_module(
@@ -439,16 +450,18 @@ bir tanık taşımadığı sürece `AP-040` tetiklenir (katı kipte
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // bildirimler atlanmış: AP-040 Error şiddetinde tetiklenir
+    // bildirimler atlanmış: katı kip AP-037/AP-038’i tetikler ve AP-040
+    // self_module_path denetlendiğinde tanıksız öz-gönderimi reddeder
 )
 module synarc.governance.constitution;
 ```
 
 Cog `composes_with` içinde kendisine atıf yapmaktadır (Russell
-paradoksu biçimi: "anayasa, anayasadan oluşur"). Katı kipte
-`AP-040` bildirimi denetim zamanında reddeder.
+paradoksu biçimi: "anayasa, anayasadan oluşur").
+`check_self_reference_without_operator` kapsamında katı kip bildirimi
+`Error` şiddetinde reddeder.
 
-**Tanıklı (AP-040 tarafından kabul edilir):**
+**Tanıklı (AP-037, AP-038 ve AP-040 tarafından kabul edilir):**
 
 ```verum
 @arch_module(
@@ -461,6 +474,13 @@ paradoksu biçimi: "anayasa, anayasadan oluşur"). Katı kipte
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

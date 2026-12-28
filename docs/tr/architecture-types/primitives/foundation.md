@@ -5,7 +5,7 @@ description: "Foundation ilkel öğesi: ZfcTwoInacc, Hott, Cubical, Cic, Mltt, E
 slug: "/tr/docs/architecture-types/primitives/foundation"
 locale: "tr"
 canonicalId: "architecture-types/primitives/foundation"
-canonicalSha256: "81df84a1a60e7f99"
+canonicalSha256: "aef57ac7ef4c4b2b"
 ---
 
 # Foundation — üst-kuramsal profil {#foundation-meta-theoretic-profile}
@@ -71,11 +71,12 @@ gerçekleştirilmiştir.
 
 ZFC dışı kanonik varyantlar (`Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`),
 kendi `.vr` anlambilimleri sağlamlık için o temelin aksiyomlarını
-gerektiren cog'lara ayrılmıştır. ZFC ile gerçekleştirilmiş bir cog'u
-yalnızca ZFC aksiyomlarına atıf yaparken `Foundation.Hott` ile
-etiketlemek
+gerektiren cog'lara ayrılmıştır. `verum_kernel::arch_anti_pattern` içinde,
+alıntılanan aksiyomlarla çelişen bir temel iddia etmek
 [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)
-hatasını tetikler.
+durumuna karşılık gelir (şu anda çekirdek testleri/yoklamaları içinde
+çalıştırılmaktadır; `foundation_forgeries` henüz `phase_ats_v` veya
+`verum audit --arch-corpus` tarafından doldurulmamaktadır).
 
 ## 3. Temel uyumluluk tablosu {#3-foundation-compatibility-table}
 
@@ -106,7 +107,7 @@ herhangi bir çift — açık bir funktor köprüsü gerektirir.
 ## 4. Temelleri köprüleme — `@framework(bridge_corpus, ...)` ve `@arch_corpus` {#4-bridging-foundations-framework-bridgecorpus-and-archcorpus}
 
 Uyumsuz temellerdeki iki cog'un birleştirilmesi gerektiğinde ATS-V,
-temeller arası köprüyü iki gerçek öznitelik yüzeyi aracılığıyla kaydeder:
+temeller arası dikiş yerini iki öznitelik yüzeyi aracılığıyla belgeler:
 
 1. `@framework(bridge_corpus, "...")` yoluyla **köprüleyici aksiyom veya
    teorem üzerindeki atıf işaretçisi**:
@@ -118,7 +119,8 @@ public axiom lift_hott_to_zfc() -> Bool;
 
 2. `@arch_corpus(foundation_bridges: [...])` yoluyla **külliyat düzeyinde
    köprü bildirimi** (`verum_kernel::arch_parse::parse_arch_corpus`
-   tarafından ayrıştırılır):
+   tarafından ayrıştırılır; bu işlevin şu anda çekirdek birim testleri
+   dışında derleyici/CLI çağırıcısı yoktur):
 
 ```verum
 @arch_corpus(
@@ -135,16 +137,18 @@ public axiom lift_hott_to_zfc() -> Bool;
 module my_app.root;
 ```
 
-Köprü şunları sağlar:
+Mevcut denetleyici bağlantısına dair not:
 
-- Adlandırılan çift için temeller arası bileşime yetki verir; böylece
-  denetçiler `AP-005 FoundationDrift` durumunun göz ardı edilmediğini,
-  köprülendiğini görür.
-- Projenin makine tarafından okunabilir güvenilir sınırının bir parçası
-  olarak `verum audit --framework-axioms` ve
-  `verum audit --foundation-profiles` çıktılarında görünür.
-- Yorumlama teoremini açık hale getirir — dikiş yeri boyunca sağlamlık,
-  atıf yapılan yoruma dayanır.
+- `@framework(bridge_corpus, "...")`, projenin makine tarafından
+  okunabilir güvenilir sınırının bir parçası olarak
+  `verum audit --framework-axioms` ve
+  `verum audit --foundation-profiles` çıktılarında görünür ve denetçiler
+  için yorumlama teoremini açık hale getirir.
+- Bugün ne `check_foundation_drift` (`AP-005`) ne de
+  `check_foundation_consistency` (`CorpusInvariant.FoundationConsistency`),
+  `foundation_bridges` veya `@framework(bridge_corpus, ...)` temelinde
+  uyumsuz temel çiftlerini bastırmaz; köprü duyarlı otomatik bastırma
+  henüz derleyiciye veya CLI'a bağlanmamıştır.
 
 ## 5. Temeller neden önemlidir — sağlamlık sonuçları {#5-why-foundations-matter-soundness-consequences}
 
@@ -262,7 +266,7 @@ boyunca temel disiplinini zorunlu kılar:
 |--------------|--------|---------|
 | [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | Doğrudan bileşim | Temelleri ne eşit ne de doğrudan kapsanan (`Mltt → Cic`, `Hott → Cubical`) iki cog'u köprü olmadan birleştirmek |
 | [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | Çok sekmeli (`depth ≥ 2`) | Geçişli `composes_with` zincirinin köprü olmadan uyumsuz bir temele ulaşması |
-| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Bildirim ↔ atıf | Bildirilen `Shape.foundation` değerinin `@framework(...)` bildirimlerinin atıf yaptığı çerçeve külliyatıyla çelişmesi |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Bildirim ↔ atıf | Bildirilen `Shape.foundation` değerinin alıntılanan çerçeve aksiyomlarıyla çelişmesi (çekirdek yüklemi testler/yoklamalar tarafından çalıştırılır; `foundation_forgeries` henüz derleyici/CLI içine bağlanmamıştır) |
 | [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | Bildirim ↔ gövde | Gövdenin `Shape.foundation` tarafından doğrudan kapsanmayan yabancı bir temelden yapılara atıf yapması |
 
 Buna ek olarak, [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
@@ -300,11 +304,14 @@ module my_app.bridges.hott_to_zfc;
 public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-Külliyat kökünde `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs",
-"bridge_corpus")])` ile eşleştirildiğinde denetim ardışık düzeni, her
-cog'un bildirdiği temeli `verum audit --arch-corpus` aracılığıyla
-listeler ve yük taşıyan köprü atfını `verum audit --framework-axioms` ve
-`verum audit --foundation-profiles` ile ortaya çıkarır.
+`verum audit --arch-corpus` her cog'un bildirdiği temeli listeler
+(köprüsüz temeller arası eşleri `AP-005` / `AP-019` aracılığıyla
+işaretler); `verum audit --framework-axioms` ve
+`verum audit --foundation-profiles` ise yük taşıyan
+`@framework(bridge_corpus, ...)` atfını ortaya çıkarır.
+(`@arch_corpus(foundation_bridges: ...)` çekirdek testlerinde
+`verum_kernel::arch_parse::parse_arch_corpus` tarafından ayrıştırılır
+ve henüz CLI'da `AP-005` bastırmak üzere bağlanmamıştır.)
 
 ## 10. Çapraz başvurular {#10-cross-references}
 

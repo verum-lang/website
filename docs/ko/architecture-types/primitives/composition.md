@@ -5,7 +5,7 @@ description: "Composition 프리미티브: cog가 합성되는 방식, 보존 �
 slug: "/ko/docs/architecture-types/primitives/composition"
 locale: "ko"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Composition — cog 합성 대수 {#composition-cog-composition-algebra}
@@ -31,12 +31,12 @@ module my_app.payment.checkout;
 
 `composes_with`에는 두 가지 체계가 적용됩니다.
 
-- **`composes_with: ["a", "b", "c"]`** — 명시적 피어 리스트입니다. ATS-V 단계와 cog 간 검사기는 세션 Shape 레지스트리에서 `"a"`, `"b"`, `"c"`를 해석하여 직접적 및 추이적 기반 호환성(`AP-005` / `AP-019`), 수명 주기 순서(`AP-009` / `AP-024`), 티어 호환성(`AP-004`), 철회된 인용(`AP-033`), 그리고 비순환성(`AP-003` / `CorpusInvariant.NoCircularDependencies`)을 검사합니다.
-- **`composes_with: []` (또는 생략)** — 나가는(outgoing) 합성 피어가 선언되지 않았습니다(`shape_default_for_unannotated()`는 `composes_with`를 `[]`로 초기화함). 코퍼스 감사 수준에서 `verum audit --arch-corpus`는 `.vr` 파일 전반의 해석된 `mount` 간선도 함께 집계하므로 기록되지 않은 순환과 기반 불일치도 여전히 드러납니다.
+- **`composes_with: ["a", "b", "c"]`** — 명시적 피어 리스트입니다. ATS-V 단계와 cog 간 검사기는 세션 Shape 레지스트리에서 `"a"`, `"b"`, `"c"`를 해석하여 직접적 및 추이적 기반 호환성(`AP-005` / `AP-019`), 수명 주기 순서(`AP-009` / `AP-024`), 티어 호환성(`AP-004`), 그리고 철회된 인용(`AP-033`)을 검사합니다. 비순환성(`AP-003` / `CorpusInvariant.NoCircularDependencies`)은 `verum_kernel::arch_anti_pattern` 및 `verum_kernel::arch_corpus`에 구현되어 있습니다(`composes_with`로부터 `phase_ats_v`에 아직 연결되지는 않음).
+- **`composes_with: []` (또는 생략)** — 나가는(outgoing) 합성 피어가 선언되지 않았습니다(`shape_default_for_unannotated()`는 `composes_with`를 `[]`로 초기화함). 코퍼스 감사 수준에서 `verum audit --arch-corpus`는 (`composes_with` 선언에서 가져오거나 `verify_corpus`를 호출하는 대신) `.vr` 파일 전반의 해석된 `mount` 간선으로부터 `AP-003`용 `composes_graph`를 구축합니다.
 
 ## 2. 합성 그래프 {#2-the-composition-graph}
 
-프로젝트 전반에 걸쳐 `composes_with` 선언(`verum audit --arch-corpus`에서는 mount된 cog 간선 포함)은 유향 그래프를 유도합니다. cog `A`에서 cog `B`로 향하는 간선은 `A`가 `B`와 합성됨을 기록합니다.
+프로젝트 전반에 걸쳐 `composes_with` 선언은 피어 검사를 구동하고, `verum audit --arch-corpus`는 `.vr` 파일 전반의 해석된 `mount` 간선으로부터 `AP-003` 순환 그래프를 구축합니다. 이 둘이 합쳐져 유향 의존성 그래프를 모델링합니다. cog `A`에서 cog `B`로 향하는 간선은 `A`가 `B`에 의존하거나 `B`와 합성됨을 기록합니다.
 
 이 그래프는 프로젝트의 *아키텍처 골격*입니다. 세 가지 속성이 중요합니다.
 

@@ -5,7 +5,7 @@ description: "Tier 原語：cog 程式碼的執行位置（Interp、Aot、Gpu、
 slug: "/zh-tw/docs/architecture-types/primitives/tier"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier — 執行配置層級 {#tier-execution-placement}
@@ -83,7 +83,7 @@ GPU 層級指定以 GPU 為目標的編譯與執行：
 - **穩態速度：** 平行化、向量化、GPU 原生執行。
 - **適用場景：** 張量運算、平行模擬以及資料平行工作負載。
 
-GPU 層級支援 VBC 操作的子集。Tier 0 直譯器對 GPU 核心分派會回傳 `NotImplemented`；GPU 工作負載須透過 AOT/GPU 後端路徑編譯（`verum run --aot --gpu` 或 `verum build`）。
+GPU 層級支援 VBC 操作的子集。在 Tier 0 直譯器中，`GpuSubOpcode::Launch` 與 `GpuSubOpcode::LaunchCooperative` 會作為回傳 `0` 的 CPU 回退存根（stub）運作，`GpuSubOpcode::LaunchMultiDevice` 會執行 CPU 執行緒模擬器，而未知的 GPU 子操作碼則會回傳 `NotImplemented`；原生 GPU 工作負載須透過 AOT/GPU 後端路徑編譯（`verum run --aot --gpu` 或 `verum build`）。
 
 ## 5. `Tier.Check` —— 僅限抽象直譯 {#5-tier-check-abstract-interpretation-only}
 
@@ -120,7 +120,7 @@ fn process(tx: Text) -> () {
 
 1. 移除跨層級相依性（正式環境程式碼不應相依於僅供直譯器使用的輔助程式）。
 2. 若兩個層級皆確實受支援，將被呼叫的 cog 提升為 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
-3. 當跨層級邊界是有意為之時，使用 `@bridge_tier(...)` 宣告明確的橋接邊界。
+3. 使用 `@bridge_tier(...)` 記錄明確的橋接邊界（關於目前的編譯器接線情況，請參閱下方第 8 節）。
 
 ## 8. `@bridge_tier(...)` 屬性 {#8-the-bridgetier-attribute}
 
@@ -133,10 +133,10 @@ public fn dump(tx: Text) -> () {
 }
 ```
 
-屬性剖析器（`verum_kernel::arch_parse::parse_bridge_tier`）會依 `Tier` 驗證兩個必填具名引數（`from` 與 `to`），並產生一個 `verum_kernel::arch::BridgeTier` 值。
+屬性剖析器（`verum_kernel::arch_parse::parse_bridge_tier`）會依 `Tier` 驗證兩個必填具名引數（`from` 與 `to`），並產生一個 `verum_kernel::arch::BridgeTier` 值（目前僅於核心單元測試中驗證，尚無編譯器或 CLI 呼叫端）。
 
 :::caution{title="目前限制"}
-`@bridge_tier(...)` 會作為架構中繼資料進行剖析與驗證，但編譯器並不會在呼叫端自動合成執行期的 AOT 至直譯器轉換 thunk，且 `check_tier_mixing` 會針對已宣告的模組形狀與已解析的同儕 `callee_tiers` 檢查 `verum_kernel::arch::Tier::compatible_with`。對於在直譯器與原生建置間共用的程式碼，建議優先使用 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
+`parse_bridge_tier` 尚未接線至編譯器或 CLI 驅動程式，編譯器並不會在呼叫端自動合成執行期的 AOT 至直譯器轉換 thunk，且 `check_tier_mixing` 會針對已宣告的模組形狀與已解析的同儕 `callee_tiers` 檢查 `verum_kernel::arch::Tier::compatible_with`，而不會參考 `@bridge_tier(...)`。對於在直譯器與原生建置間共用的程式碼，建議優先使用 `Tier.MultiTier([Tier.Interp, Tier.Aot])`。
 :::
 
 ## 9. Tier 與 CVE Lifecycle 的互動 {#9-tier-and-cve-lifecycle-interaction}

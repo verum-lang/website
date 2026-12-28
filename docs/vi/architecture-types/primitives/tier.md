@@ -5,7 +5,7 @@ description: "Nguyên thủy Tier: nơi mã của một cog chạy (Interp, Aot,
 slug: "/vi/docs/architecture-types/primitives/tier"
 locale: "vi"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier — vị trí thực thi {#tier-execution-placement}
@@ -119,10 +119,13 @@ Tầng GPU chỉ định quá trình biên dịch và thực thi hướng tới 
 - **Trường hợp sử dụng:** phép toán tensor, mô phỏng song song và khối
   lượng công việc song song dữ liệu.
 
-Tầng GPU hỗ trợ một tập con các phép toán VBC. Trình thông dịch Tầng 0
-trả về `NotImplemented` đối với điều phối nhân GPU; các tác vụ GPU biên
-dịch thông qua đường dẫn phần phụ trợ AOT/GPU (`verum run --aot --gpu`
-hoặc `verum build`).
+Tầng GPU hỗ trợ một tập con các phép toán VBC. Trong trình thông dịch
+Tầng 0, `GpuSubOpcode::Launch` và `GpuSubOpcode::LaunchCooperative`
+hoạt động như các stub dự phòng trên CPU trả về `0`,
+`GpuSubOpcode::LaunchMultiDevice` chạy một trình mô phỏng luồng CPU, và
+các sub-opcode GPU không xác định trả về `NotImplemented`; các tác vụ
+GPU gốc biên dịch thông qua đường dẫn phần phụ trợ AOT/GPU
+(`verum run --aot --gpu` hoặc `verum build`).
 
 ## 5. `Tier.Check` — chỉ diễn giải trừu tượng {#5-tier-check-abstract-interpretation-only}
 
@@ -174,8 +177,8 @@ Khi `AP-004` kích hoạt, hãy giải quyết sự không khớp bằng cách:
    hàm trợ giúp chỉ dành cho trình thông dịch).
 2. Nâng cấp cog được gọi lên `Tier.MultiTier([Tier.Interp, Tier.Aot])`
    khi cả hai tầng thực sự được hỗ trợ.
-3. Khai báo một biên cầu nối tường minh bằng `@bridge_tier(...)` khi ranh
-   giới xuyên tầng là có chủ đích.
+3. Ghi tài liệu cho một biên cầu nối tường minh bằng `@bridge_tier(...)`
+   (xem §8 bên dưới về trạng thái kết nối hiện tại trong trình biên dịch).
 
 ## 8. Thuộc tính `@bridge_tier(...)` {#8-the-bridgetier-attribute}
 
@@ -191,15 +194,18 @@ public fn dump(tx: Text) -> () {
 
 Trình phân tích cú pháp thuộc tính (`verum_kernel::arch_parse::parse_bridge_tier`)
 xác thực cả hai đối số đặt tên bắt buộc (`from` và `to`) đối chiếu với
-`Tier` và tạo ra một giá trị `verum_kernel::arch::BridgeTier`.
+`Tier` và tạo ra một giá trị `verum_kernel::arch::BridgeTier` (hiện mới
+được kiểm thử trong các kiểm thử đơn vị của nhân và chưa có bên gọi nào
+trong trình biên dịch hay CLI).
 
 :::caution{title="Giới hạn hiện tại"}
-`@bridge_tier(...)` được phân tích cú pháp và xác thực như siêu dữ liệu
-kiến trúc, nhưng trình biên dịch chưa tự động tổng hợp một thunk chuyển
-tiếp lúc chạy từ AOT sang trình thông dịch tại điểm gọi, và
-`check_tier_mixing` kiểm tra `verum_kernel::arch::Tier::compatible_with` trên các shape mô-đun
-đã khai báo cùng `callee_tiers` ngang hàng đã phân giải. Đối với mã
-dùng chung giữa bản dựng thông dịch và bản dựng gốc, hãy ưu tiên
+`parse_bridge_tier` hiện chưa được kết nối vào trình biên dịch hoặc
+trình điều khiển CLI, trình biên dịch chưa tự động tổng hợp một thunk
+chuyển tiếp lúc chạy từ AOT sang trình thông dịch tại điểm gọi, và
+`check_tier_mixing` kiểm tra `verum_kernel::arch::Tier::compatible_with`
+trên các shape mô-đun đã khai báo cùng `callee_tiers` ngang hàng đã phân
+giải mà không tham chiếu `@bridge_tier(...)`. Đối với mã dùng chung
+giữa bản dựng thông dịch và bản dựng gốc, hãy ưu tiên
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 :::
 

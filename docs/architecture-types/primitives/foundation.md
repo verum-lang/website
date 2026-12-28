@@ -67,9 +67,11 @@ implemented in Verum's standard ZFC meta-theory.
 
 The non-ZFC canonical variants (`Hott`, `Cubical`, `Cic`, `Mltt`,
 `Eff`) are reserved for cogs whose own `.vr` semantics require that
-foundation's axioms for soundness. Tagging a ZFC-implemented cog with
-`Foundation.Hott` while citing ZFC-only axioms triggers
-[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023).
+foundation's axioms for soundness. In `verum_kernel::arch_anti_pattern`,
+claiming a foundation that contradicts cited axioms corresponds to
+[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)
+(currently exercised in kernel tests/probes; `foundation_forgeries` is
+not yet populated by `phase_ats_v` or `verum audit --arch-corpus`).
 
 ## 3. Foundation compatibility table
 
@@ -100,8 +102,7 @@ All cross-paradigm pairs — such as `ZfcTwoInacc ↔ Hott`,
 ## 4. Bridging foundations — `@framework(bridge_corpus, ...)` and `@arch_corpus`
 
 When two cogs in incompatible foundations need to compose, ATS-V
-records the cross-foundation bridge through two real attribute
-surfaces:
+documents the cross-foundation seam through two attribute surfaces:
 
 1. **Citation marker on the bridging axiom or theorem** via
    `@framework(bridge_corpus, "...")`:
@@ -113,7 +114,8 @@ public axiom lift_hott_to_zfc() -> Bool;
 
 2. **Corpus-level bridge declaration** via
    `@arch_corpus(foundation_bridges: [...])` (parsed by
-   `verum_kernel::arch_parse::parse_arch_corpus`):
+   `verum_kernel::arch_parse::parse_arch_corpus`, which currently has
+   no compiler/CLI callers outside kernel unit tests):
 
 ```verum
 @arch_corpus(
@@ -130,16 +132,19 @@ public axiom lift_hott_to_zfc() -> Bool;
 module my_app.root;
 ```
 
-The bridge:
+Note on current checker wiring:
 
-- Authorises cross-foundation composition for the named pair so
-  auditors see why `AP-005 FoundationDrift` is bridged rather than
-  ignored.
-- Surfaces in `verum audit --framework-axioms` and
+- `@framework(bridge_corpus, "...")` surfaces in
+  `verum audit --framework-axioms` and
   `verum audit --foundation-profiles` as part of the project's
-  machine-readable trusted boundary.
-- Makes the interpretation theorem explicit — soundness across the
-  seam rests on the cited interpretation.
+  machine-readable trusted boundary, making the interpretation theorem
+  explicit for auditors.
+- Neither `check_foundation_drift` (`AP-005`) nor
+  `check_foundation_consistency` (`CorpusInvariant.FoundationConsistency`)
+  suppresses incompatible foundation pairs based on
+  `foundation_bridges` or `@framework(bridge_corpus, ...)` today;
+  automatic bridge-aware suppression is not yet wired into the compiler
+  or CLI.
 
 ## 5. Why foundations matter — soundness consequences
 
@@ -253,7 +258,7 @@ bodies, and cross-cog graphs:
 |--------------|-------|---------|
 | [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | Direct composition | Composing two cogs whose foundations are neither equal nor directly subsumed (`Mltt → Cic`, `Hott → Cubical`) without a bridge |
 | [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | Multi-hop (`depth ≥ 2`) | Transitive `composes_with` chain reaches an incompatible foundation without a bridge |
-| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Declaration ↔ citation | Declared `Shape.foundation` contradicts the framework corpus cited by `@framework(...)` declarations |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Declaration ↔ citation | Declared `Shape.foundation` contradicts cited framework axioms (kernel predicate exercised by tests/probes; `foundation_forgeries` not yet wired in compiler/CLI) |
 | [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | Declaration ↔ body | Body cites constructs from a foreign foundation not directly subsumed by `Shape.foundation` |
 
 In addition, [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)
@@ -291,12 +296,13 @@ module my_app.bridges.hott_to_zfc;
 public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-Paired with `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs",
-"bridge_corpus")])` at the corpus root, the audit pipeline enumerates
-each cog's declared foundation via `verum audit --arch-corpus` and
-surfaces the load-bearing bridge citation via
-`verum audit --framework-axioms` and
-`verum audit --foundation-profiles`.
+`verum audit --arch-corpus` enumerates each cog's declared foundation
+(flagging unbridged cross-foundation peers via `AP-005` / `AP-019`),
+while `verum audit --framework-axioms` and
+`verum audit --foundation-profiles` surface the load-bearing
+`@framework(bridge_corpus, ...)` citation. (`@arch_corpus(foundation_bridges: ...)`
+is parsed by `verum_kernel::arch_parse::parse_arch_corpus` in kernel
+tests and is not yet wired to suppress `AP-005` in the CLI.)
 
 ## 10. Cross-references
 

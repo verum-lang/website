@@ -5,7 +5,7 @@ description: "La primitiva Capability: cada permiso arquitectónico es un valor,
 slug: "/es/docs/architecture-types/primitives/capability"
 locale: "es"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability — posibilidad de primera clase {#capability-first-class-possibility}
@@ -257,9 +257,13 @@ public fn registry_capabilities() -> List<Capability> {
 
 Ambos producen exactamente los mismos valores de variantes canónicas de
 `Capability`. La suite de anclaje cruzado
-([cross-side-pin](../cross-side-pin.md)) verifica que los trece
-constructores de capacidades y ambos constructores de expiración
-existan en `core/architecture/types.vr` con firmas estables.
+([cross-side-pin](../cross-side-pin.md), mediante
+`pin_capability_variants_aligned`) fija las nueve variantes de
+`Capability`, `capability_tag` y `CapabilitySchema` entre
+`core/architecture/types.vr` y `verum_kernel`; los trece constructores
+auxiliares `capability_*` y los dos constructores auxiliares
+`expiration_*` son constructores de conveniencia en Verum puro
+construidos directamente sobre esas variantes.
 
 ### 4.6 Cuándo usar variantes canónicas directamente {#4-6-when-to-use-canonical-variants-directly}
 
@@ -393,9 +397,11 @@ Tipos Cuantitativa (QTT) en las vinculaciones mediante
 
 Una *vinculación* de capacidad hereda la disciplina de cantidad de su
 sitio de vinculación. Una capacidad lineal —una que puede ejercitarse
-exactamente una vez— se vincula bajo `@quantity(1)` (las violaciones se
-señalan mediante `AP-002 CapabilityLeak` y
-`AP-016 CapabilityDuplication`). El *tipo* `Capability` en sí permanece
+exactamente una vez— se vincula bajo `@quantity(1)` (las violaciones
+corresponden a `AP-002 CapabilityLeak` y `AP-016 CapabilityDuplication`
+en `verum_kernel::arch_anti_pattern`, que se ejercitan mediante pruebas
+y sondas del núcleo y aún no están conectadas en `PhaseInputs` ni en
+`verum audit --arch-corpus`). El *tipo* `Capability` en sí permanece
 pequeño (nueve variantes) y delega la multiplicidad a la superficie
 subestructural existente.
 

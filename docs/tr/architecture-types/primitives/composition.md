@@ -5,7 +5,7 @@ description: "Composition ilkeli: cog'ların nasıl bileştiği, korunum yasalar
 slug: "/tr/docs/architecture-types/primitives/composition"
 locale: "tr"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Composition — cog-bileşim cebiri {#composition-cog-composition-algebra}
@@ -41,23 +41,27 @@ module my_app.payment.checkout;
 - **`composes_with: ["a", "b", "c"]`** — açık eş listesi. ATS-V aşaması
   ve cog'lar arası denetleyiciler; doğrudan ve geçişli temel uyumluluğunu
   (`AP-005` / `AP-019`), yaşam döngüsü sıralamasını (`AP-009` / `AP-024`),
-  katman uyumluluğunu (`AP-004`), geri çekilmiş alıntıları (`AP-033`) ve
-  döngüsüzlüğü (`AP-003` / `CorpusInvariant.NoCircularDependencies`)
+  katman uyumluluğunu (`AP-004`) ve geri çekilmiş alıntıları (`AP-033`)
   denetlemek için oturum şekil kayıt defterinde `"a"`, `"b"` ve `"c"`
-  adlarını çözümler.
+  adlarını çözümler. Döngüsüzlük (`AP-003` /
+  `CorpusInvariant.NoCircularDependencies`), `verum_kernel::arch_anti_pattern`
+  ve `verum_kernel::arch_corpus` içinde yer alır (henüz `composes_with`
+  üzerinden `phase_ats_v` içine bağlanmamıştır).
 - **`composes_with: []` (veya atlanmış)** — dışa giden hiçbir bileşim eşi
   bildirilmemiştir (`shape_default_for_unannotated()` `composes_with`
   alanını `[]` olarak ilklendirir). Corpus denetimi düzeyinde
-  `verum audit --arch-corpus`, kaydedilmemiş döngülerin ve temel
-  uyuşmazlıklarının yine de ortaya çıkması için `.vr` dosyaları boyunca
-  çözümlenen `mount` kenarlarını da toplar.
+  `verum audit --arch-corpus`, `AP-003` için `composes_graph` çizgesini
+  `.vr` dosyaları boyunca çözümlenen `mount` kenarlarından oluşturur
+  (`composes_with` bildirimlerinden değil ve `verify_corpus`
+  çağrılmaksızın).
 
 ## 2. Bileşim çizgesi {#2-the-composition-graph}
 
-Proje genelinde `composes_with` bildirimleri (ve `verum audit
---arch-corpus` içindeki bağlanan cog kenarları) yönlü bir çizge oluşturur:
-`A` cog'undan `B` cog'una giden bir kenar, `A`'nın `B` ile bileştiğini
-kaydeder.
+Proje genelinde `composes_with` bildirimleri eş denetimlerini sürerken,
+`verum audit --arch-corpus` ise `AP-003` döngü çizgesini `.vr` dosyaları
+boyunca çözümlenen `mount` kenarlarından oluşturur. Birlikte yönlü
+bağımlılık çizgesini modellerler: `A` cog'undan `B` cog'una giden bir
+kenar, `A`'nın `B`'ye bağımlı olduğunu veya `B` ile bileştiğini kaydeder.
 
 Bu çizge projenin *mimari iskeletidir*. Üç özellik önem taşır:
 

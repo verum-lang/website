@@ -5,7 +5,7 @@ description: "La taxonomie à sept glyphes qui classifie chaque artefact Verum :
 slug: "/fr/docs/architecture-types/cve/seven-symbols"
 locale: "fr"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "f41d7e15ddce4f2e"
+canonicalSha256: "3ae3b2ad64344617"
 ---
 
 # CVE — Sept symboles canoniques {#cve-seven-canonical-symbols}
@@ -254,14 +254,18 @@ noyau. La citation est obligatoire et lisible par machine.
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
 Le cog déclare que son contenu repose sur la règle
 `K-Universe-Ascent` du noyau, qui est elle-même acceptée par la base
-de confiance. Les audits énumèrent chaque `[P]` et confirment que
-la citation figure dans l’inventaire des axiomes du cadre.
+de confiance. Notez que `@framework(...)` s’attache aux déclarations
+`axiom` / `theorem` / `lemma` / `corollary` à l’intérieur du module (et
+non à l’en-tête `module` lui-même) afin que
+`verum audit --framework-axioms` énumère chaque élément cité.
 
 ### 3.5 `[H]` Hypothèse — spéculatif avec un plan {#3-5-h-hypothesis-speculative-with-a-plan}
 
@@ -272,9 +276,17 @@ présente, mais aucune vérification et aucune forme exécutable.
 
 **Quand l’utiliser :** l’artefact est un *pari* que fait l’équipe —
 formulé, gradué par niveau de confiance (`Low` / `Medium` / `High`),
-mais ni prouvé ni implémenté. Un artefact `[H]` DOIT porter un plan
-de maturation ; une hypothèse sans plan déclenche
+mais ni prouvé ni implémenté. Un artefact `[H]` est associé à un plan
+de maturation ; dans le catalogue du noyau, une hypothèse sans plan
+déclenche
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(Dans la passe actuelle de l’analyseur et du compilateur, `@plan(...)`
+n’est pas encore câblé sur `DiagnosticContext.has_plan_attribute`, si
+bien que `AP-034` se déclenche actuellement sur chaque cog
+`Lifecycle.Hypothesis` ; `parse_lifecycle` normalise également
+`Hypothesis(...)` vers `ConfidenceLevel.Medium`, `Conditional(...)` vers
+une liste de conditions vide et `Retracted(...)` vers
+`replacement: Maybe.None`.)
 
 **Exemple détaillé :**
 
@@ -345,8 +357,9 @@ rétrocompatibilité :
   « engagé mais pas encore implémenté ». Distincte de `[P]` Postulat ;
   `lifecycle_cve_glyph` renvoie le littéral `"Plan"` (en dehors de
   l’alphabet à sept symboles). Le nouveau code DEVRAIT privilégier
-  `[H]` Hypothèse avec un attribut `@plan(...)`, ou `[D]` Définition
-  avec des implémentations d’ébauche (*stubs*).
+  `[H]` Hypothèse (accompagnée d’un plan de maturation ; notez que
+  `@plan(...)` n’est pas encore câblé sur `has_plan_attribute`), ou
+  `[D]` Définition avec des implémentations d’ébauche (*stubs*).
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** — l’ancienne
   variante pour « déprécié, prévu pour suppression » (rendue `"O"` par
   `lifecycle_cve_glyph` ; champ côté noyau `deprecation_reason`).
@@ -365,7 +378,7 @@ variantes historiques existent pour la migration.
 | Message de diagnostic | `[T]` |
 | Noyau `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | JSON de corpus d’audit (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
-| Survol LSP | `[T] theorem · since v1.0` |
+| Survol LSP (`verum_lsp/src/hover.rs`) | Pas encore restitué (le survol LSP affiche actuellement les types et la documentation des éléments, pas les glyphes `@arch_module` / `Lifecycle`) |
 
 `verum export` ne prend en charge que `typed-ir` et `owl2-fs`, et refuse en mode fail-closed l’exportation de théorèmes vers des assistants de preuves externes (`coq`, `lean`, `agda`, `dedukti`, `metamath`) avec le code de sortie `106` (seul le catalogue abstrait des schémas de règles du noyau est émis séparément par `verum audit --kernel-soundness`).
 

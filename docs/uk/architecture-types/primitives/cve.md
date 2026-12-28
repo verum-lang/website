@@ -5,7 +5,7 @@ description: "Сторона CVE в ATS-V: оголошення Purpose із п�
 slug: "/uk/docs/architecture-types/primitives/cve"
 locale: "uk"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "3b0ef8b345b9697b"
+canonicalSha256: "8369a7fe0fb48889"
 ---
 
 # CVE — примітиви Constructive / Verifiable / Executable {#cve-constructive-verifiable-executable-primitives}
@@ -317,20 +317,25 @@ fixpoint_class_banach()`).
 | `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | Неперервний ендофунктор на коповній категорії (нерухома точка початкової алгебри) |
 
 Для користувацьких теорем про нерухому точку
-(`fixpoint_class_custom_fixpoint("...")`) цитування має фігурувати в
-`@framework(...)` і перелічуватися через `verum audit --framework-axioms`.
-Ког-оператор, на який посилається `operator`, повинен мати життєвий
-цикл `≥ Conditional`.
+(`fixpoint_class_custom_fixpoint("...")`) поєднайте цитування з
+`@framework(...)`, щоб `verum audit --framework-axioms` перелічував
+процитовану основу. (Зауважте, що сама функція
+`check_self_reference_without_operator` перевіряє лише
+`d.self_reference.is_some()`, коли `ctx.self_module_path` не порожній —
+вона не інспектує життєвий цикл кога-оператора й не виконує перехресну
+перевірку `@framework(...)` автоматично.)
 
 ### 6.2 Несамореференційні коги {#6-2-non-self-referential-cogs}
 
-Несамореференційні коги залишають `self_reference: Maybe.None`.
-Антипатерн
+Несамореференційні коги залишають `self_reference: Maybe.None`. У
+`verum_kernel::arch_anti_pattern` антипатерн
 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
 спрацьовує (`Error` у суворому режимі, `Warning` у м'якому режимі)
-щоразу, коли власний шлях кога з'являється в `composes_with` або в цілі
-повноваження `exposes` / `requires` без оголошеного
-`SelfReferenceWitness`.
+щоразу, коли `ctx.self_module_path` не порожній і з'являється в
+`composes_with` або в цілі повноваження `exposes` / `requires`, тоді як
+`self_reference` дорівнює `Maybe.None`. (`ctx.self_module_path`
+використовується в тестах ядра та `arch_probe`; його ще не заповнюють
+`phase_ats_v`, `verum arch check` або `verum audit --arch-corpus`.)
 
 ## 7. `CveAxisMode` — прапорець наявності для кожної осі {#7-cveaxismode-per-axis-presence-flag}
 
@@ -431,7 +436,8 @@ module verum_registry.http.handlers.publish;
   верифікації трас протоколу.
 - Його `e_sense` — канонічне `StructuralReadiness`.
 - Його свідок `self_reference` називає ког-оператор, ког нерухомої
-  точки та `fixpoint_class_banach()`, задовольняючи `AP-040`.
+  точки та `fixpoint_class_banach()`, задовольняючи `AP-040`
+  (`d.self_reference.is_some()`).
 
 ## 10. Стабільні діагностичні теги та допоміжні функції {#10-stable-diagnostic-tags-and-helpers}
 
@@ -481,9 +487,9 @@ public fn resolution_tag(r: Resolution) -> Text;
 |---|---|---|
 | `purpose`        | `Maybe.None` (резервне `purpose_default()`: `FullWitness` / `TypecheckPlusTests` / `StructurallyReady`) | `strict: true` без `purpose` спричиняє `AP-037 BoundlessAudit` (`Error`) |
 | `substrate`      | `Maybe.None` (за замовчуванням `AnalyticDecompositional`) | `strict: true` + `Lifecycle.Theorem` без `substrate` спричиняє `AP-038 ImplicitSubstrate` (`Error`) |
-| `anchoring`      | `Maybe.None` (за замовчуванням `CurryHowardLawvere`) | `Lifecycle.Theorem` під не-CHL фундаментом без `anchoring` спричиняє `AP-039 AnchoringOverextension` (`Error` у суворому, `Warning` у м'якому режимі) |
+| `anchoring`      | `Maybe.None` (за замовчуванням `CurryHowardLawvere`) | `Lifecycle.Theorem` під не-CHL фундаментом без `anchoring` спричиняє `AP-039 AnchoringOverextension` (`Error` у суворому, `Warning` у м'якому режимі); зауважте, що сьогодні `parse_foundation` приймає лише 6 CHL-фундаментів, тому `AP-039` перевіряється програмно |
 | `e_sense`        | `Maybe.None` (канонічне за замовчуванням `StructuralReadiness`) | Неканонічні значення відрізняються від CVE-E через `executability_sense_is_canonical_e` |
-| `self_reference` | `Maybe.None` (несамореференційний) | Самореференційна форма без свідка спричиняє `AP-040 SelfReferenceWithoutOperator` (`Error` у суворому, `Warning` у м'якому режимі) |
+| `self_reference` | `Maybe.None` (несамореференційний) | Самореференційна форма без свідка спричиняє `AP-040 SelfReferenceWithoutOperator` (`Error` у суворому, `Warning` у м'якому режимі), коли передано `ctx.self_module_path` (іще не підключено в компіляторі/CLI) |
 
 ## 12. Самозастосування — механізм CVE типізує сам себе {#12-self-application-the-cve-machinery-types-itself}
 

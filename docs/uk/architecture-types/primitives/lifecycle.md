@@ -5,7 +5,7 @@ description: "Як Verum кодує зрілість кожного архіте
 slug: "/uk/docs/architecture-types/primitives/lifecycle"
 locale: "uk"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "366f970ee2fd999e"
+canonicalSha256: "0c6d6c7dab331a46"
 ---
 
 # Життєвий цикл (Lifecycle) — семисимвольна таксономія CVE {#lifecycle-cve-7-symbol-taxonomy}
@@ -53,8 +53,8 @@ public type Lifecycle is
 | `Conditional(conditions)` | `[C]` (`"C"`) | `"conditional"` | 5 | так |
 | `Postulate(citation)` | `[P]` (`"P"`) | `"postulate"` | 4 | так |
 | `Plan(target_completion)` | `"Plan"` (legacy) | `"plan"` | 3 | успадковане значення за замовчуванням без анотації |
-| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | лише з `@plan(...)` (`AP-034`) |
-| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | ні — заборонено в суворому / зрілому режимі (`AP-035`) |
+| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | ядро вимагає `@plan(...)` (`AP-034`, наразі спрацьовує безумовно в компіляторі/CLI) |
+| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | ні — заборонено в `strict: true` (`AP-035`; прапорець корпусу не підключено) |
 | `Retracted(reason, repl)` | `[✗]` (`"✗"`) | `"retracted"` | 0 | ні — цитування спричиняє `AP-033` |
 | `Obsolete(reason, repl)` | `[O]` (`"O"`, legacy) | `"obsolete"` | 0 | ні — замініть перед вилученням |
 
@@ -77,8 +77,12 @@ module my_app.checkout;
 1. **Один `Lifecycle` на ког.** `Lifecycle` — це твердження рівня
    модуля, а не атрибут окремої функції. Гранулярність верифікації на
    рівні функцій виражається через `@verify(strategy)` (драбину
-   верифікації), тоді як графіки дозрівання для `[H]` гіпотез
-   використовують `@plan(...)`.
+   верифікації). (У `verum_kernel::arch_parse::parse_lifecycle` варіант
+   `Hypothesis(...)` наразі нормалізується до `ConfidenceLevel.Medium`,
+   `Conditional(...)` нормалізує список умов до порожнього, а
+   `Retracted(...)` нормалізує `replacement` до `Maybe.None`; атрибут
+   `@plan(...)` ще не розбирається в
+   `DiagnosticContext.has_plan_attribute`.)
 2. **Значення за замовчуванням і суворість.** Якщо `lifecycle` опущено
    в `@arch_module(...)`, `shape_default_for_unannotated()` за
    замовчуванням встановлює `Lifecycle.Plan("unspecified")`. Коли задано
@@ -262,6 +266,9 @@ public type MaxRetries  is Int { 0 <= self && self <= 100 };
 module my_app.fs.canonical;
 ```
 
+*(Примітка: `parse_lifecycle` наразі приймає `Lifecycle.Conditional(...)`
+і зберігає порожній список умов у розібраній `Shape`.)*
+
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
 **Коли:** ког приймається *без* внутрішнього доведення на підставі
@@ -303,10 +310,10 @@ Lifecycle.Plan(...))` залишаються підтримуваними для
 сумісності.
 
 **Рекомендації щодо заміни.** Новий код має надавати перевагу
-`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` у парі з
-`@plan(target: "...", milestones: [...])` для ще не формалізованих
-намірів, `Postulate` — для процитованих припущень і `Conditional` —
-для умовних доведень.
+`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` у парі з явним планом
+дозрівання (з огляду на те, що `@plan(...)` ще не підключено до
+`DiagnosticContext.has_plan_attribute`), `Postulate` — для процитованих
+припущень і `Conditional` — для умовних доведень.
 
 **Обробка в аудиті.** `Plan` має ранг `3` (вище за `Hypothesis` рангу 2
 й нижче за `Postulate` рангу 4) і тег `"plan"` / гліф `"Plan"`. Сам по
@@ -317,12 +324,18 @@ Lifecycle.Plan(...))` залишаються підтримуваними для
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
 **Коли:** припущення або активне проєктування ще без доведень і тестів.
-`[H]` ког повинен нести атрибут `@plan(...)`; його відсутність
-спричиняє
+У предикаті ядра `check_hypothesis_without_maturation_plan` ког `[H]`
+без `ctx.has_plan_attribute` спричиняє
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
-(`Error` у суворому режимі, `Warning` у м'якому режимі).
+(`Error` у суворому режимі, `Warning` у м'якому режимі). У поточному
+проході компілятора та CLI атрибут `@plan(...)` ще не розбирається в
+`has_plan_attribute`, тож `AP-034` спрацьовує на кожному когу з
+`Lifecycle.Hypothesis` (а `parse_lifecycle` нормалізує розібраний
+рівень довіри до `ConfidenceLevel.Medium`).
 
-**Супутні атрибути:** `@plan(target: "...", milestones: [...])`.
+**Супутні атрибути:** `@plan(target: "...", milestones: [...])`
+(документаційна конвенція, доки атрибут не буде підключено до
+`has_plan_attribute`).
 
 **Шлях дозрівання:** у міру дозрівання кога переходьте до:
 
@@ -349,7 +362,10 @@ module my_app.experimental.zk_proof;
 `[I]` — кожна `Interpretation` повинна або дозріти до вищого статусу,
 або бути вилученою перед випуском.
 
-У режимі `strict: true` або всередині зрілого корпусу оголошення
+У режимі `strict: true` (або коли в перевірках ядра встановлено
+`ctx.in_mature_corpus` — `phase_ats_v` та `verum audit --arch-corpus`
+наразі залишають `in_mature_corpus` зі значенням `false`, тож на шляху
+компілятора/CLI це спрацьовує лише за `strict: true`) оголошення
 `Lifecycle.Interpretation(...)` спричиняє
 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
 (`Error`), а функція `lifecycle_is_mature_corpus_forbidden` повертає
@@ -383,6 +399,9 @@ module my_app.experimental.zk_proof;
 module my_app.crypto.des_legacy;
 ```
 
+*(Примітка: `parse_lifecycle` наразі захоплює перший рядковий аргумент
+як `reason` і встановлює `replacement` у `Maybe.None`.)*
+
 ### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(успадкований, legacy)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
 **Коли:** оголошено застарілим і заплановано до вилучення. Менш
@@ -407,8 +426,8 @@ module my_app.crypto.des_legacy;
 | Транзитивний ланцюг (`depth ≥ 2`) досягає кога нижчого рангу | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | транзитивний обхід сусідів |
 | `Lifecycle.Theorem(...)` без повного CVE-замикання (або `strict: true` з пропущеними осями CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | оголошення / arch-check |
 | Активний ког цитує `[✗]` `Retracted`-ког | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | пряме цитування |
-| `[H]` `Hypothesis` без `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | місце оголошення |
-| `[I]` `Interpretation` у `strict: true` або зрілому корпусі | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | місце оголошення |
+| `[H]` `Hypothesis` без `has_plan_attribute` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | місце оголошення (`@plan` не підключено, тож наразі спрацьовує на всіх когах `Hypothesis`) |
+| `[I]` `Interpretation` у `strict: true` (або ядровому `in_mature_corpus`) | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | місце оголошення (`strict: true` у компіляторі/CLI) |
 | Суворий `[T]` `Theorem` без `declarations.substrate` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) (`ATS-V-AP-038`) | місце оголошення |
 | `[T]` `Theorem` під не-CHL фундаментом без `declarations.anchoring` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) (`ATS-V-AP-039`) | місце оголошення |
 

@@ -5,7 +5,7 @@ description: "Bản ghi Shape: cấu trúc tổng hợp mọi nguyên thủy ki�
 slug: "/vi/docs/architecture-types/primitives/shape"
 locale: "vi"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape — cấu trúc mang tổng hợp {#shape-aggregate-carrier}
@@ -220,16 +220,23 @@ chiếu với phần thân cog và sổ đăng ký ngang hàng qua năm giai đo
    thực chứng minh kiểm tra `AP-041`..`AP-046`.
 3. **Kiểm tra ngang hàng xuyên cog & bắc cầu.** Các cog ngang hàng
    `composes_with` đã phân giải và sổ đăng ký shape của phiên cấp dữ
-   liệu cho `AP-003` (chu trình), `AP-004` (trộn tầng), `AP-005` /
-   `AP-019` (tính tương thích nền tảng trực tiếp và bắc cầu), `AP-009` /
-   `AP-024` (thứ tự vòng đời trực tiếp và bắc cầu), `AP-026` (cấu trúc
-   phần thân thuộc nền tảng ngoại lai), và `AP-033` (trích dẫn đã rút
-   lại).
+   liệu cho `AP-004` (trộn tầng), `AP-005` / `AP-019` (tính tương thích
+   nền tảng trực tiếp và bắc cầu), `AP-009` / `AP-024` (thứ tự vòng đời
+   trực tiếp và bắc cầu), `AP-026` (cấu trúc phần thân thuộc nền tảng
+   ngoại lai trong `phase_ats_v`), và `AP-033` (trích dẫn đã rút lại).
+   Phát hiện chu trình (`AP-003`) chạy trong `verum audit --arch-corpus`
+   trên các cạnh `mount` đã phân giải (hiện chưa được kết nối vào
+   `phase_ats_v`).
 4. **Bao đóng CVE & vệ sinh diễn đạt.** `AP-010` kiểm tra tính đầy đủ
    của bao đóng CVE (vô điều kiện cho `Lifecycle.Theorem`, và cho mọi
-   cog `strict: true`); `AP-034`..`AP-040` kiểm tra `@plan`,
-   `Interpretation`, căn chỉnh thanh ghi người quan sát, `Purpose`,
-   `CognitiveSubstrate`, `FormalAnchoring`, và `SelfReferenceWitness`.
+   cog `strict: true`); trong `phase_ats_v`, `AP-034` (hiện kích hoạt
+   trên mọi `Lifecycle.Hypothesis` vì `@plan` chưa được kết nối),
+   `AP-035` (`strict: true`), `AP-037` (`Purpose`), và `AP-038`
+   (`CognitiveSubstrate`) chạy trực tiếp, trong khi `AP-036`
+   (`observer_role_register_mismatches`), `AP-039` (các nền tảng ngoài
+   CHL), và `AP-040` (`self_module_path`) nằm trong
+   `verum_kernel::arch_anti_pattern` và hiện chưa được điền dữ liệu bởi
+   `phase_ats_v`.
 5. **Phân tầng & trung thực chứng minh.** `AP-011` bác bỏ
    `MsfsStratum.LAbs`, còn `AP-041`..`AP-046` bác bỏ các hợp đồng rỗng
    tuếch, `admit` thầm lặng, chứng nhân `Bool` trần, thiếu chứng nhân

@@ -5,7 +5,7 @@ description: "Nguyên thủy Composition (Tổ hợp): cách các cog tổ hợp
 slug: "/vi/docs/architecture-types/primitives/composition"
 locale: "vi"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Tổ hợp — đại số tổ hợp cog {#composition-cog-composition-algebra}
@@ -43,20 +43,25 @@ Có hai chế độ chi phối `composes_with`:
   Pha ATS-V và các bộ kiểm tra liên cog phân giải `"a"`, `"b"`, và `"c"`
   trong sổ đăng ký hình dạng của phiên làm việc để kiểm tra tính tương
   thích nền tảng trực tiếp và bắc cầu (`AP-005` / `AP-019`), thứ tự vòng
-  đời (`AP-009` / `AP-024`), tính tương thích tầng (`AP-004`), trích dẫn
-  đã rút lại (`AP-033`), và tính phi chu trình (`AP-003` /
-  `CorpusInvariant.NoCircularDependencies`).
+  đời (`AP-009` / `AP-024`), tính tương thích tầng (`AP-004`), và trích dẫn
+  đã rút lại (`AP-033`). Tính phi chu trình (`AP-003` /
+  `CorpusInvariant.NoCircularDependencies`) nằm trong
+  `verum_kernel::arch_anti_pattern` và `verum_kernel::arch_corpus` (chưa
+  được nối dây vào `phase_ats_v` từ `composes_with`).
 - **`composes_with: []` (hoặc bị bỏ trống)** — không khai báo đối tác tổ
   hợp đầu ra (`shape_default_for_unannotated()` khởi tạo `composes_with`
   thành `[]`). Ở cấp độ kiểm toán kho ngữ liệu, `verum audit --arch-corpus`
-  cũng tổng hợp các cạnh `mount` đã phân giải trên khắp các tệp `.vr` để
-  các chu trình chưa được ghi nhận và các sai lệch nền tảng vẫn lộ diện.
+  xây dựng `composes_graph` cho `AP-003` từ các cạnh `mount` đã phân giải
+  trên khắp các tệp `.vr` (thay vì từ các khai báo `composes_with`, và
+  không gọi `verify_corpus`).
 
 ## 2. Đồ thị tổ hợp {#2-the-composition-graph}
 
-Trên toàn bộ dự án, các khai báo `composes_with` (và các cạnh cog được
-gắn kết trong `verum audit --arch-corpus`) sinh ra một đồ thị có hướng:
-một cạnh từ cog `A` đến cog `B` ghi nhận rằng `A` tổ hợp với `B`.
+Trên toàn bộ dự án, các khai báo `composes_with` điều khiển các phép kiểm
+tra ngang hàng, trong khi `verum audit --arch-corpus` xây dựng đồ thị chu
+trình `AP-003` từ các cạnh `mount` đã phân giải trên khắp các tệp `.vr`.
+Cùng nhau, chúng mô hình hóa đồ thị phụ thuộc có hướng: một cạnh từ cog `A`
+đến cog `B` ghi nhận rằng `A` phụ thuộc vào hoặc tổ hợp với `B`.
 
 Đồ thị này là *khung xương kiến trúc* của dự án. Ba tính chất đóng vai trò
 then chốt:

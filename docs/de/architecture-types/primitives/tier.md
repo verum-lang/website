@@ -5,7 +5,7 @@ description: "Das Tier-Primitiv: Wo der Code eines Cogs ausgeführt wird (Interp
 slug: "/de/docs/architecture-types/primitives/tier"
 locale: "de"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier – Ausführungsplatzierung {#tier-execution-placement}
@@ -116,10 +116,14 @@ Ausführung:
 - **Anwendungsfälle:** Tensoroperationen, parallele Simulationen und
   datenparallele Arbeitslasten.
 
-Die GPU-Stufe unterstützt eine Teilmenge der VBC-Operationen. Der
-Stufe-0-Interpreter gibt für GPU-Kernel-Dispatch `NotImplemented` zurück;
-GPU-Arbeitslasten werden über den AOT-/GPU-Backend-Pfad kompiliert
-(`verum run --aot --gpu` oder `verum build`).
+Die GPU-Stufe unterstützt eine Teilmenge der VBC-Operationen. Im
+Stufe-0-Interpreter fungieren `GpuSubOpcode::Launch` und
+`GpuSubOpcode::LaunchCooperative` als CPU-Fallback-Stubs, die `0`
+zurückgeben, `GpuSubOpcode::LaunchMultiDevice` führt einen
+CPU-Thread-Simulator aus und unbekannte GPU-Sub-Opcodes geben
+`NotImplemented` zurück; native GPU-Arbeitslasten werden über den
+AOT-/GPU-Backend-Pfad kompiliert (`verum run --aot --gpu` oder
+`verum build`).
 
 ## 5. `Tier.Check` – nur abstrakte Interpretation {#5-tier-check-abstract-interpretation-only}
 
@@ -175,8 +179,8 @@ Wenn `AP-004` ausgelöst wird, beheben Sie die Abweichung durch:
 2. Hochstufen des aufgerufenen Cogs auf
    `Tier.MultiTier([Tier.Interp, Tier.Aot])`, wenn beide Stufen
    tatsächlich unterstützt werden.
-3. Deklarieren einer expliziten Brückengrenze mit `@bridge_tier(...)`,
-   wenn die stufenübergreifende Grenze beabsichtigt ist.
+3. Dokumentieren einer expliziten Brückengrenze mit `@bridge_tier(...)`
+   (siehe §8 unten zur aktuellen Compiler-Verdrahtung).
 
 ## 8. Das Attribut `@bridge_tier(...)` {#8-the-bridgetier-attribute}
 
@@ -192,16 +196,18 @@ public fn dump(tx: Text) -> () {
 
 Der Attribut-Parser (`verum_kernel::arch_parse::parse_bridge_tier`)
 validiert beide erforderlichen benannten Argumente (`from` und `to`) gegen
-`Tier` und erzeugt einen `verum_kernel::arch::BridgeTier`-Wert.
+`Tier` und erzeugt einen `verum_kernel::arch::BridgeTier`-Wert (derzeit
+in Kernel-Unit-Tests geprüft, noch ohne Aufrufer im Compiler oder CLI).
 
 :::caution{title="Aktuelle Einschränkung"}
-`@bridge_tier(...)` wird als Architektur-Metadatum geparst und validiert,
-doch der Compiler synthetisiert an der Aufrufstelle nicht automatisch einen
-Laufzeit-Übergangsthunk von AOT zum Interpreter, und `check_tier_mixing`
-prüft `verum_kernel::arch::Tier::compatible_with` über deklarierte Modul-Shapes und aufgelöste
-Peer-`callee_tiers`. Für Code, der zwischen Interpreter- und nativen
-Builds geteilt wird, sollte `Tier.MultiTier([Tier.Interp, Tier.Aot])`
-bevorzugt werden.
+`parse_bridge_tier` ist noch nicht in den Compiler- oder CLI-Treiber
+verdrahtet, der Compiler synthetisiert an der Aufrufstelle nicht
+automatisch einen Laufzeit-Übergangsthunk von AOT zum Interpreter, und
+`check_tier_mixing` prüft `verum_kernel::arch::Tier::compatible_with`
+über deklarierte Modul-Shapes und aufgelöste Peer-`callee_tiers`, ohne
+`@bridge_tier(...)` heranzuziehen. Für Code, der zwischen Interpreter- und
+nativen Builds geteilt wird, sollte
+`Tier.MultiTier([Tier.Interp, Tier.Aot])` bevorzugt werden.
 :::
 
 ## 9. Wechselwirkung zwischen Tier und CVE-Lifecycle {#9-tier-and-cve-lifecycle-interaction}

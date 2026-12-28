@@ -5,7 +5,7 @@ description: "Dieselben drei CVE-Fragen liefern auf Objekt-, Beweis-, Methoden-,
 slug: "/de/docs/architecture-types/cve/seven-layers"
 locale: "de"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — sieben Schichten (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -138,8 +138,9 @@ prüft Regel-Listen-Drift und erzeugt abstrakte Regelmodelldateien für
 **Coq** (`kernel_soundness.v`) und **Lean 4** (`KernelSoundness.lean`)
 unter `target/audit-reports/kernel-soundness/` (separates
 `--external-prover-replay` steuert externe Beweiser an);
-`verum smt-stats` liest Sitzungs-Routing-Telemetrie (`smt-stats.json`)
-aus jüngsten Läufen von `verum build`, `verum check` oder `verum verify`
+`verum smt-stats` liest die von `verum build` persistierte
+Sitzungs-Routing-Telemetrie (`smt-stats.json`) (die Unterbefehle
+`check` und `verify` rufen `smt_stats::persist_stats` derzeit nicht auf)
 und meldet Zielzahlen, Ergebnisse, anonymisierten Strategie-Dispatch
 (`Single-engine routing`, `Parallel (thorough)`, `Cross-validated`) sowie
 Aufschlüsselungen pro Theorie.
@@ -195,9 +196,14 @@ Laufzeitartefakte auslöschen?
 **Audit-Gates auf dieser Schicht:**
 
 - `verum audit --arch-discharges` dispatcht die 20 ATS-V-Kernel-Intrinsics
-  in `audit.rs` und zählt den 46-Muster-Katalog (`AP-001`..`AP-046`) auf.
-- `verum audit --arch-corpus` und die Compiler-Phase `ats_v_phase` prüfen
-  annotierte Cogs im gesamten Projekt gegen den Anti-Pattern-Katalog.
+  in `audit.rs` (entsprechend dem 28 Einträge umfassenden
+  `ARCH_CLAIMS`-Register und dem 46-Muster-Katalog `AP-001`..`AP-046`).
+- `verum audit --arch-corpus` und die Compiler-Phase `phase_ats_v` prüfen
+  annotierte Cogs im gesamten Projekt gegen die verdrahtete Teilmenge
+  des 46-Muster-Katalogs (Deklarationen pro Cog, abgeleitete
+  Capabilities, Mount-Kanten-Zyklen, Peer-Grundlagen-/Lebenszyklus-Prüfungen
+  und Regeln zur Beweis-Aufrichtigkeit; nicht verdrahtete Kernel-Prädikate
+  werden weiterhin über `arch_probe` und Kernel-Tests ausgeführt).
 - `verum audit --counterfactual` führt die kontrafaktische
   Korrektheits-Testbatterie mit fünf Einträgen über die
   11-Metriken-Baseline aus.

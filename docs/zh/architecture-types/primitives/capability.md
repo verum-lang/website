@@ -5,7 +5,7 @@ description: "Capability 原语：每一项架构权限都是一个一等值，�
 slug: "/zh/docs/architecture-types/primitives/capability"
 locale: "zh"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability——一等可能性 {#capability-first-class-possibility}
@@ -192,7 +192,7 @@ public fn registry_capabilities() -> List<Capability> {
 }
 ```
 
-两者生成完全相同的规范 `Capability` 变体值。跨端锚点测试套件（[cross-side-pin](../cross-side-pin.md)）验证所有十三个能力构建函数和两个过期策略构建函数都以稳定签名存在于 `core/architecture/types.vr` 中。
+两者生成完全相同的规范 `Capability` 变体值。跨端锚点测试套件（[cross-side-pin](../cross-side-pin.md)，经由 `pin_capability_variants_aligned`）在 `core/architecture/types.vr` 与 `verum_kernel` 之间锚定九个 `Capability` 变体、`capability_tag` 以及 `CapabilitySchema`；十三个 `capability_*` 与两个 `expiration_*` 辅助构建函数是直接建立在这些变体之上的纯 Verum 便捷构造器。
 
 ### 4.6 何时直接使用规范变体 {#4-6-when-to-use-canonical-variants-directly}
 
@@ -278,7 +278,7 @@ module my_app.keygen;
 | `1` | 线性 —— 绑定必须被恰好使用一次 |
 | `omega` | 无限制 —— 绑定可以自由使用（默认值） |
 
-能力*绑定*会继承其绑定位置的数量纪律。线性能力——即恰好只能行使一次的能力——会在 `@quantity(1)` 下绑定（违规由 `AP-002 CapabilityLeak` 与 `AP-016 CapabilityDuplication` 标记）。`Capability` *类型*本身保持精简（仅九个变体），并将多重性委派给既有的子结构表层。
+能力*绑定*会继承其绑定位置的数量纪律。线性能力——即恰好只能行使一次的能力——会在 `@quantity(1)` 下绑定（违规对应 `verum_kernel::arch_anti_pattern` 中的 `AP-002 CapabilityLeak` 与 `AP-016 CapabilityDuplication`，它们通过内核测试/探针驱动，目前尚未接入 `PhaseInputs` 或 `verum audit --arch-corpus`）。`Capability` *类型*本身保持精简（仅九个变体），并将多重性委派给既有的子结构表层。
 
 ## 9. 能力与上下文系统——二者的桥接 {#9-capability-and-the-context-system-bridging-the-two}
 

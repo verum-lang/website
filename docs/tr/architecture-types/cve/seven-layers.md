@@ -5,7 +5,7 @@ description: "Aynı üç CVE sorusu nesne, kanıt, yöntem, temel, biçim, ileti
 slug: "/tr/docs/architecture-types/cve/seven-layers"
 locale: "tr"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — yedi katman (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -130,9 +130,10 @@ yeniden denetlenebilir mi?
 kural listesi sapmasını denetler ve `target/audit-reports/kernel-soundness/`
 altında **Coq** (`kernel_soundness.v`) ve **Lean 4** (`KernelSoundness.lean`)
 için soyut kural modeli dosyaları üretir (ayrı `--external-prover-replay`
-harici kanıtlayıcıları sürer); `verum smt-stats` son `verum build`,
-`verum check` veya `verum verify` çalıştırmalarından oturum yönlendirme
-telemetrisini (`smt-stats.json`) okur ve hedef sayılarını, sonuçları,
+harici kanıtlayıcıları sürer); `verum smt-stats`, `verum build` tarafından kalıcı hâle getirilen
+oturum yönlendirme telemetrisini (`smt-stats.json`) okur (`check` ve
+`verify` alt komutları şu anda `smt_stats::persist_stats` çağrısı
+yapmamaktadır) ve hedef sayılarını, sonuçları,
 anonimleştirilmiş strateji dağıtımını (`Single-engine routing`,
 `Parallel (thorough)`, `Cross-validated`) ve kuram bazlı dökümleri raporlar.
 
@@ -183,11 +184,15 @@ temiz bir şekilde siliniyor mu?
 **Bu katmandaki denetim kapıları:**
 
 - `verum audit --arch-discharges`, `audit.rs` içindeki 20 ATS-V çekirdek
-  içsel işlevini (intrinsic) dağıtır ve 46 örüntülü kataloğu
-  (`AP-001`..`AP-046`) sıralar.
-- `verum audit --arch-corpus` ve derleyicinin `ats_v_phase` aşaması,
-  proje genelindeki açıklamalı cog'ları anti-örüntü kataloğuna karşı
-  denetler.
+  içsel işlevini (intrinsic) dağıtır (28 girdili `ARCH_CLAIMS`
+  listesine ve 46 örüntülü `AP-001`..`AP-046` kataloğuna karşılık
+  gelir).
+- `verum audit --arch-corpus` ve derleyicinin `phase_ats_v` aşaması,
+  proje genelindeki açıklamalı cog'ları 46 örüntülü kataloğun bağlı
+  alt kümesine karşı denetler (cog başına bildirimler, çıkarılan
+  yetenekler, mount-kenar döngüleri, eş temel/yaşam döngüsü denetimleri
+  ve kanıt-dürüstlüğü kuralları; bağlı olmayan çekirdek yüklemleri
+  `arch_probe` ve çekirdek testleri aracılığıyla sınanmaya devam eder).
 - `verum audit --counterfactual`, 11 metriklik taban çizgisi üzerinde beş
   girdili karşı-olgusal sağlamlık bataryasını çalıştırır.
 - `verum audit --adjunctions`, dört kanonik yeniden düzenleme (refactoring)

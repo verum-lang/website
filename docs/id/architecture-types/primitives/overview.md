@@ -5,7 +5,7 @@ description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, St
 slug: "/id/docs/architecture-types/primitives"
 locale: "id"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # Primitif Arsitektural {#the-architectural-primitives}
@@ -292,23 +292,31 @@ Fase ATS-V membaca ini sebagai delapan kewajiban yang saling mengunci:
    `AP-026`).
 3. **Stratum** — bertumpu pada `LFnd`; mendeklarasikan `LAbs` ditolak
    tanpa syarat (`AP-011 AbsoluteBoundaryAttempt`).
-4. **Tier** — badan menargetkan AOT Tingkat 1; panggilan lintas-tingkat
-   tanpa `@bridge_tier(...)` memicu `AP-004 TierMixing`.
+4. **Tier** — badan menargetkan AOT Tingkat 1; tingkat rekan yang tidak kompatibel
+   memicu `AP-004 TierMixing` (pengurai `@bridge_tier(...)` ada di
+   `verum_kernel::arch_parse`, meskipun `check_tier_mixing` belum
+   berkonsultasi dengan `@bridge_tier` untuk menekan ketidakcocokan).
 5. **Capability `requires`** — mengunci apa yang boleh digunakan oleh
    badan cog (pembacaan buku besar, penulisan penyelesaian, gRPC keluar,
    pencatat, konfigurasi). Setiap kapabilitas badan yang dikenali di luar
    `requires` memicu `AP-001 CapabilityEscalation`.
 6. **Capability `exposes`** — mendeklarasikan permukaan yang ditawarkan
-   kepada rekan yang berkomposisi (`B.requires ⊆ A.exposes`, diperiksa oleh
-   `AP-018 MissingHandoff`); ini tidak memperluas izin badan cog itu sendiri.
+   kepada rekan yang berkomposisi (`B.requires ⊆ A.exposes`, ditegakkan oleh
+   `AP-018 MissingHandoff` di `verum_kernel::arch_composition` dan probe kernel;
+   belum dihubungkan di `phase_ats_v`); ini tidak memperluas izin badan cog itu sendiri.
 7. **Invarian batas (Boundary invariants)** — mendeklarasikan semantik
    semua-atau-tidak-sama-sekali, penanganan terautentikasi-terlebih-dahulu,
    dan kepatuhan terhadap tekanan balik (backpressure)
-   (`AP-012 InvariantViolation`, `AP-014 UnauthenticatedCrossing`).
+   (`AP-012 InvariantViolation` dan `AP-014 UnauthenticatedCrossing`
+   berada di `verum_kernel::arch_anti_pattern` dan dijalankan oleh
+   `arch_probe` / pengujian unit, alih-alih diisi dari penelusuran badan di
+   `phase_ats_v` saat ini).
 8. **Composition** — mendeklarasikan sisi rekan keluar ke `payment.fraud`
-   dan `payment.audit` untuk asiklisitas (`AP-003`), pengurutan siklus
-   hidup rekan (`AP-009` / `AP-024`), dan kompatibilitas fondasi rekan
-   (`AP-005` / `AP-019`).
+   dan `payment.audit` untuk pengurutan siklus hidup rekan (`AP-009` / `AP-024`)
+   dan kompatibilitas fondasi rekan (`AP-005` / `AP-019`); deteksi
+   siklus (`AP-003`) berjalan di `verum audit --arch-corpus` atas
+   sisi `mount` yang terselesaikan (belum dihubungkan dari `composes_with` di
+   `phase_ats_v`).
 
 Kewajiban-kewajiban ini berada di dalam sistem tipe. Fase ATS-V
 mengeluarkan diagnostik `ATS-V-AP-NNN` yang stabil untuk setiap

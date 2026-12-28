@@ -5,7 +5,7 @@ description: "Le stesse tre domande CVE producono risposte diverse ai livelli og
 slug: "/it/docs/architecture-types/cve/seven-layers"
 locale: "it"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — sette livelli (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -139,8 +139,9 @@ astratto delle regole per **Coq** (`kernel_soundness.v`) e **Lean 4**
 (`KernelSoundness.lean`) sotto `target/audit-reports/kernel-soundness/`
 (l'opzione separata `--external-prover-replay` pilota i dimostratori
 esterni); `verum smt-stats` legge la telemetria di instradamento della
-sessione (`smt-stats.json`) da esecuzioni recenti di `verum build`,
-`verum check` o `verum verify` e riporta i conteggi dei goal, gli
+sessione (`smt-stats.json`) salvata in modo persistente da `verum build` (i
+sottocomandi `check` e `verify` non invocano attualmente
+`smt_stats::persist_stats`) e riporta i conteggi dei goal, gli
 esiti, la distribuzione anonimizzata delle strategie (`Single-engine
 routing`, `Parallel (thorough)`, `Cross-validated`) e le ripartizioni
 per teoria.
@@ -194,11 +195,15 @@ compilazione senza artefatti a runtime?
 **Gate di audit a questo livello:**
 
 - `verum audit --arch-discharges` instrada le 20 primitive intrinseche del
-  kernel ATS-V in `audit.rs` ed enumera il catalogo a 46 pattern
-  (`AP-001`..`AP-046`).
-- `verum audit --arch-corpus` e la fase `ats_v_phase` del compilatore
-  verificano i cog annotati in tutto il progetto rispetto al catalogo
-  degli anti-pattern.
+  kernel ATS-V in `audit.rs` (corrispondenti all'elenco di 28 voci
+  `ARCH_CLAIMS` e al catalogo a 46 pattern `AP-001`..`AP-046`).
+- `verum audit --arch-corpus` e la fase `phase_ats_v` del compilatore
+  verificano i cog annotati in tutto il progetto rispetto al sottoinsieme
+  collegato del catalogo a 46 pattern (dichiarazioni per singolo cog,
+  capacità inferite, cicli sugli archi di mount, controlli di
+  fondazione/ciclo di vita tra pari e regole di onestà delle prove; i
+  predicati del kernel non collegati restano esercitati tramite
+  `arch_probe` e i test del kernel).
 - `verum audit --counterfactual` esegue la batteria di correttezza
   controfattuale a cinque voci sulla baseline a 11 metriche.
 - `verum audit --adjunctions` verifica i quattro riconoscitori canonici

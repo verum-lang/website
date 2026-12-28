@@ -5,7 +5,7 @@ description: "Примітив Capability: кожен архітектурний
 slug: "/uk/docs/architecture-types/primitives/capability"
 locale: "uk"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Повноваження (Capability) — можливість першого класу {#capability-first-class-possibility}
@@ -247,9 +247,13 @@ public fn registry_capabilities() -> List<Capability> {
 
 Обидва підходи породжують точно ті самі канонічні значення варіантів
 `Capability`. Міжсторонній набір тестів-фіксаторів
-([cross-side-pin](../cross-side-pin.md)) перевіряє, що всі тринадцять
-конструкторів повноважень і обидва конструктори строку дії існують у
-`core/architecture/types.vr` зі стабільними сигнатурами.
+([cross-side-pin](../cross-side-pin.md) через
+`pin_capability_variants_aligned`) фіксує дев'ять варіантів
+`Capability`, `capability_tag` і `CapabilitySchema` між
+`core/architecture/types.vr` і `verum_kernel`; тринадцять допоміжних
+конструкторів `capability_*` і два `expiration_*` є зручними
+конструкторами на чистому Verum, побудованими безпосередньо поверх цих
+варіантів.
 
 ### 4.6 Коли використовувати канонічні варіанти напряму {#4-6-when-to-use-canonical-variants-directly}
 
@@ -382,10 +386,13 @@ module my_app.keygen;
 
 *Зв'язування* повноваження успадковує кількісну дисципліну свого місця
 зв'язування. Лінійне повноваження — таке, яке можна застосувати рівно
-один раз — зв'язується під `@quantity(1)` (порушення позначаються
-`AP-002 CapabilityLeak` і `AP-016 CapabilityDuplication`). Сам *тип*
-`Capability` залишається компактним (дев'ять варіантів) і делегує
-кратність наявній субструктурній поверхні.
+один раз — зв'язується під `@quantity(1)` (порушення відповідають
+`AP-002 CapabilityLeak` і `AP-016 CapabilityDuplication` у
+`verum_kernel::arch_anti_pattern`, які перевіряються через тести/зонди
+ядра та ще не підключені до `PhaseInputs` або
+`verum audit --arch-corpus`). Сам *тип* `Capability` залишається
+компактним (дев'ять варіантів) і делегує кратність наявній
+субструктурній поверхні.
 
 ## 9. Повноваження та система контекстів — міст між двома {#9-capability-and-the-context-system-bridging-the-two}
 

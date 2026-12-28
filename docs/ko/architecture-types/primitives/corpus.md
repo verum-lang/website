@@ -5,7 +5,7 @@ description: "ATS-V의 코퍼스 측: CorpusInvariant 배리언트, @arch_corpus
 slug: "/ko/docs/architecture-types/primitives/corpus"
 locale: "ko"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "6b2ae6f8d740b01d"
+canonicalSha256: "9cfd290d8d8a4f87"
 ---
 
 # Corpus — cog 간 프리미티브 {#corpus-cross-cog-primitives}
@@ -23,7 +23,7 @@ cog별 `@arch_module(...)` 검사는 해당 cog 자체의 컴파일 중에 실�
 - 자신이 `requires`하는 Capability가 코퍼스 내 다른 어딘가의 cog에 의해 *노출되는지*(또는 외부 항목으로 등록되어 있는지) 여부.
 - 두 홉 이상 떨어진 어떤 cog가 이 cog가 주장하는 순위 아래로 수명 주기를 퇴행시키는지 여부.
 
-이 각각은 전체 합성 그래프의 창발적 속성입니다. ATS-V는 바이너리나 라이브러리의 루트 모듈 선언에 부착되는 별도의 스코프 어트리뷰트 `@arch_corpus(...)`와 전체 코퍼스 감사 검사(`verum audit --arch-corpus`)의 조합으로 이를 처리합니다. Verum 측 표면은 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr)에 있으며, 커널 측 구현은 [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs)에 있습니다.
+이 각각은 전체 합성 그래프의 창발적 속성입니다. ATS-V는 전체 코퍼스 CLI 워커인 `verum audit --arch-corpus`와 함께 `@arch_corpus(...)` 어트리뷰트 스키마 및 `verum_kernel::arch_corpus::verify_corpus`(커널 테스트와 `arch_probe`를 통한 `verum audit --arch-discharges`에서 실행됨)로 이를 모델링합니다. (현재 `parse_arch_corpus`에는 아직 컴파일러/CLI 호출자가 없으며, `verum audit --arch-corpus`는 `verify_corpus`를 직접 호출하는 대신 애너테이션이 달린 모듈에 대해 cog별 안티패턴 엔진을 실행합니다.) Verum 측 표면은 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr)에 있으며, 커널 측 구현은 [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs)에 있습니다.
 
 ## 2. 네 가지 정규 코퍼스 불변식 {#2-the-four-canonical-corpus-invariants}
 
@@ -51,7 +51,7 @@ public type CorpusInvariant is
 
 - `A.foundation == B.foundation`이면, 해당 쌍은 자명하게 일관적입니다.
 - 정규 포함 관계 `Mltt → Cic` 및 `Hott → Cubical`에 따라 `A.foundation`이 `B.foundation`에 직접 포섭되거나(또는 그 반대인 경우), 해당 쌍은 브리지 없이 일관적입니다.
-- 그렇지 않다면 코퍼스가 호환되지 않는 기반들을 혼합하고 있으므로 명시적 브리지(`@framework(bridge_corpus, ...)` 또는 `@arch_corpus(foundation_bridges: [...])`)가 필요합니다.
+- 그렇지 않다면 `check_foundation_consistency`가 `CorpusViolation`을 보고합니다(이는 `foundation_bridges`나 `@framework(...)` 마커를 참조하지 않고 코퍼스 Shape 전반의 동등성과 직접 포섭 관계만 검사하며, 명시적 브리지는 사람과 프레임워크 공리 감사를 위해 경계를 문서화하는 역할을 합니다).
 
 브리지가 없으면 `A`의 기반에서 유효한 정제가 `B`의 기반에서는 호환되지 않게 평가될 수 있습니다. 직접 피어 불일치는 [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)를 발생시키며, 다중 홉 체인은 추이적 피어 워커(§5)를 통해 [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)를 발생시킵니다.
 
@@ -96,7 +96,7 @@ public fn corpus_report_is_load_bearing(r: CorpusReport) -> Bool {
 
 ## 4. 애너테이션 — `@arch_corpus(...)` {#4-the-annotation-archcorpus}
 
-`@arch_module(...)`가 단일 cog에 애너테이션을 다는 반면, `@arch_corpus(...)`는 다중 cog 바이너리나 라이브러리의 루트에 애너테이션을 답니다. 커널 파서(`verum_kernel::arch_parse::parse_arch_corpus`)는 두 개의 선택적 명명 필드를 `verum_kernel::arch::ArchCorpusAttr`로 파싱합니다.
+`@arch_module(...)`가 단일 cog에 애너테이션을 다는 반면, `@arch_corpus(...)`는 다중 cog 바이너리나 라이브러리의 루트 수준 어트리뷰트 스키마입니다. 커널 파서(`verum_kernel::arch_parse::parse_arch_corpus` — 현재 커널 단위 테스트에서 실행되며 아직 컴파일러나 CLI 드라이버에는 연결되지 않음)는 두 개의 선택적 명명 필드를 `verum_kernel::arch::ArchCorpusAttr`로 파싱합니다.
 
 - **`invariants`** — 검사할 불변식을 선택하는 `List<CorpusInvariant>`입니다(생략하거나 `[]`를 전달하면 기본값으로 네 가지 기준 불변식 모두에 적용됩니다).
 - **`foundation_bridges`** — 명명된 피어에 대해 기반 간 합성을 승인하는 2원소 튜플 `(peer_cog, framework_corpus_label)`의 리스트입니다.
@@ -171,9 +171,9 @@ public fn inspect_in_interpreter() -> ();
 
 | 어트리뷰트 / 종류 | 방전 / 표시 대상 | 비고 |
 |---|---|---|
-| `@framework(bridge_corpus, "...")` | 기반 브리지 인용 (`AP-005` / `FoundationConsistency`) | `verum audit --framework-axioms`에 의해 열거되며, 커널 내에서 다시 증명하지 않고 인용된 해석 함자를 명명합니다 |
-| `@arch_corpus(foundation_bridges: [...])` | 코퍼스 수준의 `(peer_cog, corpus_label)` 브리지 리스트 | `verum_kernel::arch_parse::parse_arch_corpus`에 의해 파싱됨 |
-| `@bridge_tier(from: Tier.X, to: Tier.Y)` | 티어 간 호출 (`AP-004 TierMixing`) | `verum_kernel::arch_parse::parse_bridge_tier`에 의해 파싱됨 |
+| `@framework(bridge_corpus, "...")` | 기반 브리지 인용 | `verum audit --framework-axioms`에 의해 열거되며, 커널 내에서 다시 증명하지 않고 인용된 해석 함자를 명명합니다 (`AP-005` / `FoundationConsistency`를 억제하지는 않음) |
+| `@arch_corpus(foundation_bridges: [...])` | 코퍼스 수준의 `(peer_cog, corpus_label)` 브리지 리스트 | `verum_kernel::arch_parse::parse_arch_corpus`에 의해 파싱됨 (커널 단위 테스트 완료; 아직 컴파일러/CLI 검사에는 연결되지 않음) |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | 티어 간 호출 애너테이션 | `verum_kernel::arch_parse::parse_bridge_tier`에 의해 파싱됨 (`check_tier_mixing`에서는 아직 참조하지 않음) |
 | `@framework(ats_v, "...")` | ATS-V 커널 방전 인용 | 커널 측 방전 계약을 문서화함 |
 
 `@framework(...)` 마커는 감사자(또는 [`verification/external/`](https://github.com/verum-lang/verum/blob/main/verification/external/) 아래의 외부 증명 아티팩트)가 `verum audit --framework-axioms` 및 `verum audit --foundation-profiles`를 통해 모든 기반 간 약속을 검토할 수 있도록 신뢰 경계를 투명하게 기록합니다.
@@ -219,17 +219,17 @@ module my_app.persistence.users;
 module my_app.root;
 ```
 
-컴파일 중에 ATS-V 단계는 모듈마다 `verum_kernel::arch_phase::run_arch_phase_one_with(...)`를 실행하여 안정적인 `ATS-V-AP-NNN` 코드를 지닌 `AntiPatternViolation` 진단을 생성합니다. 코퍼스 수준에서는 `verum_kernel::arch_corpus::verify_corpus(...)`가 레지스트리에 대해 네 가지 `CorpusInvariant` 검사를 모두 평가하고 불변식 태그(`"no_circular_dependencies"`, `"foundation_consistency"`, `"no_l_abs_claim"`, 또는 `"capability_closure"`)를 담은 구조화된 `CorpusViolation` 레코드를 방출합니다.
+컴파일 중에 ATS-V 단계는 모듈마다 `verum_kernel::arch_phase::run_arch_phase_one_with(...)`를 실행하여 안정적인 `ATS-V-AP-NNN` 코드를 지닌 `AntiPatternViolation` 진단을 생성합니다. 커널-코퍼스 수준에서는 `verum_kernel::arch_corpus::verify_corpus(...)`(`verum audit --arch-discharges` 하의 `arch_probe`와 커널 단위 테스트에서 실행됨)가 Shape 레지스트리에 대해 네 가지 `CorpusInvariant` 검사를 모두 평가하고 불변식 태그(`"no_circular_dependencies"`, `"foundation_consistency"`, `"no_l_abs_claim"`, 또는 `"capability_closure"`)를 담은 구조화된 `CorpusViolation` 레코드를 방출합니다.
 
 ## 9. 감사 번들 통합 {#9-audit-bundle-integration}
 
 cog별 검사와 cog 간 검사는 모두 `verum audit`를 통해 노출됩니다.
 
-- **`verum audit --arch-corpus`**는 애너테이션이 달린 모든 `.vr` 파일을 순회하며 해석된 mount 간선을 `composes_graph`로 집계하고, cog 간 컨텍스트와 함께 46개 안티패턴 검사(`AP-001`..`AP-046`)를 모두 실행한 뒤 `target/audit-reports/arch-corpus.json`을 작성합니다.
-- **`verum audit --arch-discharges`**는 ATS-V 커널 방전 인트린식(`kernel_arch_corpus_verify` 포함)을 디스패치하고 `target/audit-reports/arch-discharges.json`을 작성합니다.
+- **`verum audit --arch-corpus`**는 애너테이션이 달린 모든 `.vr` 파일을 순회하며 해석된 `mount` 간선을 `composes_graph`로 집계하고, mount된 피어, 피어의 티어/기반/수명 주기, 그리고 추이적 피어 해석과 함께 안티패턴 검사기를 실행한 뒤(`verify_corpus`를 호출하거나 아직 연결되지 않은 본문 순회 필드를 채우지는 않음) `target/audit-reports/arch-corpus.json`을 작성합니다.
+- **`verum audit --arch-discharges`**는 20개의 ATS-V 커널 방전 인트린식(`arch_probe`를 통해 `verify_corpus`를 실행하는 `kernel_arch_corpus_verify` 포함)을 디스패치하고 `target/audit-reports/arch-discharges.json`을 작성합니다.
 - **`verum audit --bundle`**은 감사 게이트 스위트를 실행하고 실행에 종속된 진단을 `target/audit-reports/bundle.json`에 기록합니다.
 
-깨끗한 `CorpusReport`(`corpus_report_is_load_bearing(r) == true`)와 `verum audit --arch-corpus`에서의 위반 0건은 cog 간 아키텍처 건전성을 확립합니다.
+깨끗한 `CorpusReport`(`corpus_report_is_load_bearing(r) == true`)와 `verum audit --arch-corpus`에서의 위반 0건은 검사된 cog 간 아키텍처 속성을 확립합니다.
 
 ## 10. 자기 적용 — 코퍼스가 스스로를 타입 검사함 {#10-self-application-the-corpus-types-itself}
 

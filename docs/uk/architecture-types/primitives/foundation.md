@@ -5,7 +5,7 @@ description: "Примітив Foundation: ZfcTwoInacc, Hott, Cubical, Cic, Mltt
 slug: "/uk/docs/architecture-types/primitives/foundation"
 locale: "uk"
 canonicalId: "architecture-types/primitives/foundation"
-canonicalSha256: "81df84a1a60e7f99"
+canonicalSha256: "aef57ac7ef4c4b2b"
 ---
 
 # Фундамент (Foundation) — метатеоретичний профіль {#foundation-meta-theoretic-profile}
@@ -69,9 +69,11 @@ public type Foundation is
 
 Не-ZFC канонічні варіанти (`Hott`, `Cubical`, `Cic`, `Mltt`, `Eff`)
 зарезервовані для когів, власна семантика `.vr` яких вимагає аксіом
-цього фундаменту для коректності. Позначення реалізованого в ZFC кога
-тегом `Foundation.Hott` при одночасному цитуванні аксіом виключно ZFC
-спричиняє [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023).
+цього фундаменту для коректності. У `verum_kernel::arch_anti_pattern`
+заявлення фундаменту, що суперечить процитованим аксіомам, відповідає
+[`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)
+(наразі перевіряється в тестах і зондах ядра; `foundation_forgeries`
+іще не заповнюється через `phase_ats_v` або `verum audit --arch-corpus`).
 
 ## 3. Таблиця сумісності фундаментів {#3-foundation-compatibility-table}
 
@@ -104,7 +106,7 @@ public type Foundation is
 ## 4. Мости між фундаментами — `@framework(bridge_corpus, ...)` та `@arch_corpus` {#4-bridging-foundations-framework-bridgecorpus-and-archcorpus}
 
 Коли двом когам із несумісними фундаментами потрібно скомпонуватися,
-ATS-V фіксує міжфундаментний міст через дві наявні поверхні атрибутів:
+ATS-V документує міжфундаментний шов через дві поверхні атрибутів:
 
 1. **Маркер цитування на мостовій аксіомі чи теоремі** через
    `@framework(bridge_corpus, "...")`:
@@ -116,7 +118,8 @@ public axiom lift_hott_to_zfc() -> Bool;
 
 2. **Оголошення мосту на рівні корпусу** через
    `@arch_corpus(foundation_bridges: [...])` (розбирається функцією
-   `verum_kernel::arch_parse::parse_arch_corpus`):
+   `verum_kernel::arch_parse::parse_arch_corpus`, яка наразі не має
+   викликів у компіляторі чи CLI поза модульними тестами ядра):
 
 ```verum
 @arch_corpus(
@@ -133,16 +136,19 @@ public axiom lift_hott_to_zfc() -> Bool;
 module my_app.root;
 ```
 
-Цей міст:
+Примітка щодо поточного підключення перевіряльника:
 
-- Дозволяє міжфундаментну композицію для названої пари, щоб аудитори
-  бачили, чому `AP-005 FoundationDrift` перекрито мостом, а не
-  проігноровано.
-- Відображається в `verum audit --framework-axioms` та
+- `@framework(bridge_corpus, "...")` відображається в
+  `verum audit --framework-axioms` та
   `verum audit --foundation-profiles` як частина машиночитаної
-  довіреної межі проєкту.
-- Робить теорему інтерпретації явною — коректність через шов спирається
-  на процитовану інтерпретацію.
+  довіреної межі проєкту, роблячи теорему інтерпретації явною для
+  аудиторів.
+- Ані `check_foundation_drift` (`AP-005`), ані
+  `check_foundation_consistency` (`CorpusInvariant.FoundationConsistency`)
+  сьогодні не пригнічують несумісні пари фундаментів на основі
+  `foundation_bridges` або `@framework(bridge_corpus, ...)`;
+  автоматичне пригнічення з урахуванням мостів іще не підключено до
+  компілятора чи CLI.
 
 ## 5. Чому фундаменти мають значення — наслідки для коректності {#5-why-foundations-matter-soundness-consequences}
 
@@ -258,7 +264,7 @@ public fn lambda_pi_foundation() -> Foundation {
 |------------|-------------|--------|
 | [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | Пряма композиція | Композиція двох когів, фундаменти яких не є рівними й не перебувають у прямому поглинанні (`Mltt → Cic`, `Hott → Cubical`), без мосту |
 | [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | Багатоперехідна (`depth ≥ 2`) | Транзитивний ланцюг `composes_with` досягає несумісного фундаменту без мосту |
-| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Оголошення ↔ цитування | Оголошений `Shape.foundation` суперечить корпусу фреймворку, процитованому в оголошеннях `@framework(...)` |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | Оголошення ↔ цитування | Оголошений `Shape.foundation` суперечить процитованим аксіомам фреймворку (предикат ядра перевіряється тестами/зондами; `foundation_forgeries` іще не підключено в компіляторі/CLI) |
 | [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | Оголошення ↔ тіло | Тіло цитує конструкції зі стороннього фундаменту, що не поглинається прямо `Shape.foundation` |
 
 Крім того,
@@ -297,11 +303,13 @@ module my_app.bridges.hott_to_zfc;
 public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-У парі з `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs",
-"bridge_corpus")])` у корені корпусу конвеєр аудиту перелічує
-оголошений фундамент кожного кога через `verum audit --arch-corpus` і
-виводить опорне цитування мосту через `verum audit --framework-axioms`
-та `verum audit --foundation-profiles`.
+`verum audit --arch-corpus` перелічує оголошений фундамент кожного кога
+(позначаючи неперекриті мостом міжфундаментні суміжні коги через
+`AP-005` / `AP-019`), тоді як `verum audit --framework-axioms` і
+`verum audit --foundation-profiles` виводять опорне цитування
+`@framework(bridge_corpus, ...)`. (`@arch_corpus(foundation_bridges: ...)`
+розбирається функцією `verum_kernel::arch_parse::parse_arch_corpus` у
+тестах ядра й іще не підключений для пригнічення `AP-005` у CLI.)
 
 ## 10. Перехресні посилання {#10-cross-references}
 

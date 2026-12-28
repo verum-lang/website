@@ -5,7 +5,7 @@ description: "Семигліфова таксономія, яка класифі
 slug: "/uk/docs/architecture-types/cve/seven-symbols"
 locale: "uk"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "f41d7e15ddce4f2e"
+canonicalSha256: "3ae3b2ad64344617"
 ---
 
 # CVE — Сім канонічних символів {#cve-seven-canonical-symbols}
@@ -243,14 +243,18 @@ public fn canonicalise(path: &Text) -> Result<Text, Error>
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
 Ког оголошує, що його зміст спирається на правило ядра
-`K-Universe-Ascent`, яке саме приймається довіреною базою. Аудити
-перелічують кожен `[P]` і підтверджують, що цитування існує в
-інвентарі аксіом фреймворку.
+`K-Universe-Ascent`, яке саме приймається довіреною базою. Зверніть
+увагу, що `@framework(...)` прикріплюється до оголошень `axiom` /
+`theorem` / `lemma` / `corollary` усередині модуля (а не до самого
+заголовка `module`), тож `verum audit --framework-axioms` перелічує
+кожен процитований елемент.
 
 ### 3.5 `[H]` Гіпотеза — спекулятивне із планом {#3-5-h-hypothesis-speculative-with-a-plan}
 
@@ -261,9 +265,14 @@ module my_app.universe.bridge;
 
 **Коли використовувати:** артефакт є *ставкою*, яку робить команда —
 сформульований, оцінений за впевненістю (`Low` / `Medium` / `High`),
-але ще ані доведений, ані реалізований. Артефакт `[H]` ПОВИНЕН нести
-план дозрівання; гіпотеза без плану спричиняє
+але ще ані доведений, ані реалізований. Артефакт `[H]` супроводжується
+планом дозрівання; у каталозі ядра гіпотеза без плану спричиняє
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(У поточному проході парсера/компілятора `@plan(...)` ще не підключено до
+`DiagnosticContext.has_plan_attribute`, тому `AP-034` наразі спрацьовує на
+кожному когу з `Lifecycle.Hypothesis`; `parse_lifecycle` також нормалізує
+`Hypothesis(...)` до `ConfidenceLevel.Medium`, `Conditional(...)` до
+порожнього списку умов, а `Retracted(...)` до `replacement: Maybe.None`.)
 
 **Розібраний приклад:**
 
@@ -331,7 +340,8 @@ module my_app.experimental.zk_proof;
   «взято в роботу, але ще не реалізовано». Відмінний від `[P]`
   Постулата; `lifecycle_cve_glyph` повертає літерал `"Plan"` (поза
   семисимвольним алфавітом). Новий код МАЄ віддавати перевагу `[H]`
-  Гіпотезі з атрибутом `@plan(...)` або `[D]` Визначенню з
+  Гіпотезі (у супроводі плану дозрівання; зауважте, що `@plan(...)` ще
+  не підключено до `has_plan_attribute`) або `[D]` Визначенню з
   реалізаціями-заглушками.
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** — застарілий
   варіант для «визнано застарілим, заплановано до видалення»
@@ -352,7 +362,7 @@ module my_app.experimental.zk_proof;
 | Діагностичне повідомлення | `[T]` |
 | `verum_kernel::arch::Lifecycle::meta()` у ядрі | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | JSON аудиту корпусу (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
-| Підказка при наведенні в LSP | `[T] theorem · since v1.0` |
+| Підказка при наведенні в LSP (`verum_lsp/src/hover.rs`) | Ще не відображається (підказка при наведенні в LSP наразі показує типи/документацію елементів, а не гліфи `@arch_module` / `Lifecycle`) |
 
 `verum export` підтримує лише `typed-ir` і `owl2-fs` та відхиляє експорт
 теорем зовнішніх асистентів доведення (`coq`, `lean`, `agda`, `dedukti`,

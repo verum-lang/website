@@ -5,7 +5,7 @@ description: "A primitiva Composition: como cogs são compostos, as leis de cons
 slug: "/pt-br/docs/architecture-types/primitives/composition"
 locale: "pt-br"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Composition — álgebra de composição de cogs {#composition-cog-composition-algebra}
@@ -42,21 +42,26 @@ Dois regimes governam `composes_with`:
   ATS-V e os verificadores entre cogs resolvem `"a"`, `"b"` e `"c"` no
   registro de shapes da sessão para verificar compatibilidade direta e
   transitiva de fundações (`AP-005` / `AP-019`), ordenação de ciclo de vida
-  (`AP-009` / `AP-024`), compatibilidade de níveis (`AP-004`), citações
-  retratadas (`AP-033`) e aciclicidade (`AP-003` /
-  `CorpusInvariant.NoCircularDependencies`).
+  (`AP-009` / `AP-024`), compatibilidade de níveis (`AP-004`) e citações
+  retratadas (`AP-033`). A aciclicidade (`AP-003` /
+  `CorpusInvariant.NoCircularDependencies`) reside em
+  `verum_kernel::arch_anti_pattern` e `verum_kernel::arch_corpus`
+  (ainda não conectada em `phase_ats_v` a partir de `composes_with`).
 - **`composes_with: []` (ou omitido)** — nenhum par de composição de
   saída declarado (`shape_default_for_unannotated()` inicializa
   `composes_with` como `[]`). No nível de auditoria de corpus,
-  `verum audit --arch-corpus` também agrega arestas `mount` resolvidas em
-  arquivos `.vr`, de modo que ciclos não registrados e incompatibilidades
-  de fundação ainda aparecem.
+  `verum audit --arch-corpus` constrói seu `composes_graph` para `AP-003`
+  a partir de arestas `mount` resolvidas em arquivos `.vr` (em vez de a
+  partir de declarações `composes_with`, e sem invocar `verify_corpus`).
 
 ## 2. O grafo de composição {#2-the-composition-graph}
 
-Em todo o projeto, as declarações `composes_with` (e as arestas de cogs
-montados em `verum audit --arch-corpus`) induzem um grafo direcionado: uma
-aresta do cog `A` para o cog `B` registra que `A` compõe com `B`.
+Em todo um projeto, as declarações `composes_with` conduzem as
+verificações de pares enquanto `verum audit --arch-corpus` constrói o
+grafo de ciclos `AP-003` a partir de arestas `mount` resolvidas em
+arquivos `.vr`. Juntos, eles modelam o grafo direcionado de dependências:
+uma aresta do cog `A` para o cog `B` registra que `A` depende de ou
+compõe com `B`.
 
 O grafo é o *esqueleto arquitetural* do projeto. Três propriedades são
 fundamentais:

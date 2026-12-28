@@ -5,7 +5,7 @@ description: "Tabel kebenaran atas sumbu C/V/E yang menghasilkan tepat tujuh sim
 slug: "/id/docs/architecture-types/cve/seven-configurations"
 locale: "id"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — tujuh konfigurasi {#cve-seven-configurations}
@@ -144,16 +144,20 @@ Keduanya memperoleh perlakuan kronik audit yang berbeda.
 
 `[H]` Hipotesis hanya memiliki C *parsial* — artefak telah
 *dirumuskan*, tetapi belum direalisasikan. Sumbu V dan E absen. Sebuah
-Hipotesis HARUS menyertakan rencana pematangan
-([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h))
-atau cog tersebut akan memicu
+Hipotesis dirancang untuk menyertakan rencana pematangan
+([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
+yang diperiksa oleh
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(Pada lintasan kompilator saat ini, `@plan(...)` belum diurai ke dalam
+`DiagnosticContext.has_plan_attribute`, sehingga `AP-034` saat ini terpicu
+pada setiap cog `Lifecycle.Hypothesis` tanpa memandang apakah atribut
+`@plan(...)` terlampir.)
 
 **Contoh terperinci:** cog riset `my_app.experimental.zk_proof`
 merumuskan fitur bukti tanpa-pengetahuan (*zero-knowledge proof*) masa depan,
 tetapi belum memiliki implementasi, pengujian, maupun bukti. Cog tersebut
-berstatus `[H]` `Lifecycle.Hypothesis(ConfidenceLevel.High)` dengan
-`@plan(target: "v0.5", ...)`.
+berstatus `[H]` `Lifecycle.Hypothesis(ConfidenceLevel.High)` disertai
+rencana pematangannya (`@plan(target: "v0.5", ...)`).
 
 ## 7. Sel 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretasi {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -239,7 +243,7 @@ sel produktif atau *bermigrasi* ke salah satunya ketika artefak dimatangkan
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(transisional)* | E tanpa C adalah artefak kotak hitam; harus dimatangkan ke `[H]` (dengan rencana-C) atau dihapus |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(transisional)* | V dan E parsial tanpa C — deskriptif saja |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(transisional)* | V parsial saja — deskriptif |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transisional)* | kode berjalan tanpa spesifikasi maupun saksi — harus dimatangkan ke `[H]` dengan `@plan(...)` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transisional)* | kode berjalan tanpa spesifikasi maupun saksi — harus dimatangkan ke `[H]` dengan rencana pematangan (`@plan(...)`) |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(transisional)* | E parsial saja — deskriptif |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretasi | sel kosong — bertepatan dengan sel 6 pada §1 |
 | $\bot$ | n/a | n/a | n/a | `[✗]` Ditarik kembali | metastatus di luar $\mathcal{M}^3$: penarikan disengaja; catatan disimpan sebagai contoh negatif |

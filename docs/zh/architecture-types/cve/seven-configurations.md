@@ -5,7 +5,7 @@ description: "C/V/E 维度上的真值表，精确产生七个规范 CVE 符号�
 slug: "/zh/docs/architecture-types/cve/seven-configurations"
 locale: "zh"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE —— 七种配置 {#cve-seven-configurations}
@@ -89,9 +89,9 @@ V 维度的外部与内部之分具有实质意义。通过证明证书回放在
 
 **问题：** *这是推测、草稿，还是生产就绪状态？*
 
-`[H]` 假设（Hypothesis）仅具有*部分* C——工件已被*形式化陈述*，但尚未实现。V 与 E 维度均缺失。假设**必须**携带演进成熟计划（[`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)），否则该 cog 会触发 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)。
+`[H]` 假设（Hypothesis）仅具有*部分* C——工件已被*形式化陈述*，但尚未实现。V 与 E 维度均缺失。假设在设计上应携带演进成熟计划（[`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)），由 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) 进行检查。（在当前编译器遍中，`@plan(...)` 尚未解析到 `DiagnosticContext.has_plan_attribute` 中，因此无论是否附加了 `@plan(...)` 属性，`AP-034` 目前都会在每个 `Lifecycle.Hypothesis` cog 上触发。）
 
-**具体示例：** 研究型 cog `my_app.experimental.zk_proof` 形式化描述了一项未来的零知识证明特性，但尚无实现、无测试且无证明。该 cog 为 `[H]` `Lifecycle.Hypothesis(ConfidenceLevel.High)`，并附带 `@plan(target: "v0.5", ...)`。
+**具体示例：** 研究型 cog `my_app.experimental.zk_proof` 形式化描述了一项未来的零知识证明特性，但尚无实现、无测试且无证明。该 cog 为 `[H]` `Lifecycle.Hypothesis(ConfidenceLevel.High)`，并随附其演进成熟计划（`@plan(target: "v0.5", ...)`）。
 
 ## 7. 单元格 6 —— absent(C)∧absent(V)∧absent(E) = `[I]` 解释 {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -150,7 +150,7 @@ V 维度的外部与内部之分具有实质意义。通过证明证书回放在
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *（过渡态）* | 没有 C 的 E 是黑盒工件；必须成熟为 `[H]`（附带 C-计划）或被移除 |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *（过渡态）* | 无 C 下的部分 V 与 E —— 仅具描述性 |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *（过渡态）* | 仅部分 V —— 描述性 |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *（过渡态）* | 无规约也无见证的可运行代码 —— 必须成熟为带 `@plan(...)` 的 `[H]` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *（过渡态）* | 无规约也无见证的可运行代码 —— 必须成熟为带演进成熟计划（`@plan(...)`）的 `[H]` |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *（过渡态）* | 仅部分 E —— 描述性 |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` 解释 | 空单元格 —— 与 §1 中的单元格 6 重合 |
 | $\bot$ | 不适用 | 不适用 | 不适用 | `[✗]` 撤回 | $\mathcal{M}^3$ 之外的元状态：蓄意撤回；记录作为反例保留 |

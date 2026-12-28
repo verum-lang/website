@@ -5,7 +5,7 @@ description: "Prymityw Composition: sposób komponowania cogów, prawa zachowani
 slug: "/pl/docs/architecture-types/primitives/composition"
 locale: "pl"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Composition — algebra kompozycji cogów {#composition-cog-composition-algebra}
@@ -42,21 +42,25 @@ Polem `composes_with` rządzą dwa tryby:
   oraz mechanizmy sprawdzania międzycogowego rozwiązują `"a"`, `"b"` i `"c"` w
   rejestrze kształtów sesji, aby zweryfikować bezpośrednią i przechodnią zgodność
   fundamentów (`AP-005` / `AP-019`), porządek cyklu życia
-  (`AP-009` / `AP-024`), zgodność poziomów wykonania (`AP-004`), użycie wycofanych
-  cytowań (`AP-033`) oraz acykliczność (`AP-003` /
-  `CorpusInvariant.NoCircularDependencies`).
+  (`AP-009` / `AP-024`), zgodność poziomów wykonania (`AP-004`) oraz użycie wycofanych
+  cytowań (`AP-033`). Acykliczność (`AP-003` /
+  `CorpusInvariant.NoCircularDependencies`) znajduje się w
+  `verum_kernel::arch_anti_pattern` oraz `verum_kernel::arch_corpus`
+  (nie jest jeszcze podpięta do `phase_ats_v` na podstawie `composes_with`).
 - **`composes_with: []` (lub pominięte)** — brak zadeklarowanych wychodzących
   powiązań kompozycji (`shape_default_for_unannotated()` inicjalizuje
   `composes_with` jako `[]`). Na poziomie audytu korpusu polecenie
-  `verum audit --arch-corpus` agreguje również rozwiązane krawędzie `mount`
-  w plikach `.vr`, dzięki czemu nieudokumentowane cykle i niezgodności fundamentów
-  nadal wychodzą na jaw.
+  `verum audit --arch-corpus` buduje swój `composes_graph` dla `AP-003`
+  z rozwiązanych krawędzi `mount` w plikach `.vr` (zamiast z deklaracji
+  `composes_with` i bez wywoływania `verify_corpus`).
 
 ## 2. Graf kompozycji {#2-the-composition-graph}
 
-W skali całego projektu deklaracje `composes_with` (oraz krawędzie montowanych cogów
-w `verum audit --arch-corpus`) indukują graf skierowany: krawędź
-od coga `A` do coga `B` oznacza, że `A` komponuje się z `B`.
+W skali całego projektu deklaracje `composes_with` sterują sprawdzeniami
+równorzędnych cogów, podczas gdy `verum audit --arch-corpus` buduje graf cykli
+`AP-003` z rozwiązanych krawędzi `mount` w plikach `.vr`. Razem modelują one
+skierowany graf zależności: krawędź od coga `A` do coga `B` oznacza, że
+`A` zależy od `B` lub komponuje się z `B`.
 
 Graf ten stanowi *szkielet architektoniczny* projektu. Istotne są trzy
 własności:

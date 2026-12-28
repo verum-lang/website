@@ -5,7 +5,7 @@ description: "Примітив MsfsStratum: профіль логічної до
 slug: "/uk/docs/architecture-types/primitives/stratum"
 locale: "uk"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "7563d3a9b42faab4"
+canonicalSha256: "32ffea82b3b72ca3"
 ---
 
 # Страта (Stratum) — страта логічної допустимості {#stratum-logical-admissibility-stratum}
@@ -171,15 +171,18 @@ note: Suggested fix: Choose stratum from {LFnd, LCls, LClsTop}.
 поруч із механізмом координат MSFS рівня теорем у Verum:
 
 - **`verum audit --arch-corpus`** обходить кожен анотований ког, звітує
-  про теги `foundation` і `stratum` кожного кога та запускає всі 46
-  перевірок антипатернів — включно з
+  про теги `foundation` і `stratum` кожного кога та запускає підключені
+  до корпусу перевірки антипатернів — включно з
   [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
-  (недопустима `LAbs`),
-  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)
-  (міжкогова невідповідність фундаментів) та
+  (недопустима `LAbs`) та
+  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) /
+  [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)
+  (міжкогові невідповідності фундаментів). Перевірка тіла проти
+  оголошеного фундаменту
   [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
-  (конструкції в тілі, що цитують сторонній фундамент, не поглинутий
-  прямо оголошеним `Foundation`).
+  виконується у фазі компілятора `phase_ats_v` (зауважте, що
+  `verum audit --arch-corpus` залишає `foreign_foundation_constructs`
+  порожнім).
 - **`verum audit --coord`**, **`--coord-consistency`** та
   **`--no-coord`** обчислюють і валідують координату MSFS рівня теорем
   `(Framework, ν, τ)` над термами доведень (див.

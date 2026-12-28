@@ -5,7 +5,7 @@ description: "Capability 프리미티브: 모든 아키텍처 권한은 하나�
 slug: "/ko/docs/architecture-types/primitives/capability"
 locale: "ko"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability — 일급(first-class) 가능성 {#capability-first-class-possibility}
@@ -192,7 +192,7 @@ public fn registry_capabilities() -> List<Capability> {
 }
 ```
 
-두 방식 모두 정확히 동일한 정규 `Capability` 배리언트 값을 생성합니다. 교차 측 핀 스위트([cross-side-pin](../cross-side-pin.md))는 13개의 모든 Capability 빌더와 2개의 모든 만료 빌더가 안정적인 시그니처로 `core/architecture/types.vr`에 존재함을 검증합니다.
+두 방식 모두 정확히 동일한 정규 `Capability` 배리언트 값을 생성합니다. 교차 측 핀 스위트([cross-side-pin](../cross-side-pin.md), `pin_capability_variants_aligned` 경유)는 `core/architecture/types.vr`과 `verum_kernel` 사이에서 아홉 개의 `Capability` 배리언트, `capability_tag`, 그리고 `CapabilitySchema`를 고정하며, 13개의 `capability_*` 및 2개의 `expiration_*` 헬퍼 빌더는 해당 배리언트 위에 직접 구축된 순수 Verum 편의 생성자입니다.
 
 ### 4.6 정규 배리언트를 직접 사용하는 경우 {#4-6-when-to-use-canonical-variants-directly}
 
@@ -278,7 +278,7 @@ Capability의 다중성(multiplicity) — 즉 바인딩이 소거되는지, 정�
 | `1` | 선형(linear) — 바인딩을 정확히 한 번 사용해야 함 |
 | `omega` | 무제한(unrestricted) — 바인딩을 자유롭게 사용할 수 있음(기본값) |
 
-Capability *바인딩*은 해당 바인딩 위치의 수량 규율을 상속합니다. 정확히 한 번만 행사할 수 있는 선형 Capability는 `@quantity(1)` 아래에 바인딩됩니다(위반 시 `AP-002 CapabilityLeak` 및 `AP-016 CapabilityDuplication`으로 표시됨). `Capability` *타입* 자체는 작게 유지되며(아홉 개 배리언트) 다중성은 기존의 부분구조적(substructural) 표면에 위임합니다.
+Capability *바인딩*은 해당 바인딩 위치의 수량 규율을 상속합니다. 정확히 한 번만 행사할 수 있는 선형 Capability는 `@quantity(1)` 아래에 바인딩됩니다(위반은 커널 테스트/프로브를 통해 실행되며 아직 `PhaseInputs`나 `verum audit --arch-corpus`에 연결되지 않은 `verum_kernel::arch_anti_pattern`의 `AP-002 CapabilityLeak` 및 `AP-016 CapabilityDuplication`에 해당합니다). `Capability` *타입* 자체는 작게 유지되며(아홉 개 배리언트) 다중성은 기존의 부분구조적(substructural) 표면에 위임합니다.
 
 ## 9. Capability와 컨텍스트 시스템 — 둘의 연결 {#9-capability-and-the-context-system-bridging-the-two}
 

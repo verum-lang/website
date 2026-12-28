@@ -37,9 +37,13 @@ a cog cannot, by itself, know things like:
   rank this cog claims.
 
 Each of these is an emergent property of the whole composition graph.
-ATS-V handles them with a separate scope attribute, `@arch_corpus(...)`,
-attached at the root module declaration of a binary or library, paired
-with whole-corpus audit checks (`verum audit --arch-corpus`). The
+ATS-V models them with the `@arch_corpus(...)` attribute schema and
+`verum_kernel::arch_corpus::verify_corpus` (exercised by kernel tests
+and `verum audit --arch-discharges` via `arch_probe`), alongside the
+whole-corpus CLI walker `verum audit --arch-corpus`. (Today
+`parse_arch_corpus` has no compiler/CLI callers yet, and
+`verum audit --arch-corpus` runs the per-cog anti-pattern engine over
+annotated modules rather than invoking `verify_corpus` directly.) The
 Verum-side surface lives in
 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr);
 the kernel-side implementation lives in
@@ -87,9 +91,11 @@ foundations:
 - If `A.foundation` is directly subsumed by `B.foundation` (or vice
   versa) under the canonical inclusions `Mltt → Cic` and
   `Hott → Cubical`, the pair is consistent without a bridge.
-- Otherwise, the corpus mixes incompatible foundations and requires an
-  explicit bridge (`@framework(bridge_corpus, ...)` or
-  `@arch_corpus(foundation_bridges: [...])`).
+- Otherwise, `check_foundation_consistency` reports a `CorpusViolation`
+  (it checks equality and direct subsumption across the corpus shapes
+  without consulting `foundation_bridges` or `@framework(...)` markers;
+  explicit bridges document the boundary for human and framework-axiom
+  audits).
 
 Without a bridge, refinements valid in `A`'s foundation may evaluate
 incompatibly in `B`'s. Direct peer mismatches trigger
@@ -163,9 +169,11 @@ found.
 ## 4. The annotation — `@arch_corpus(...)`
 
 Where `@arch_module(...)` annotates a single cog, `@arch_corpus(...)`
-annotates the root of a multi-cog binary or library. The kernel parser
-(`verum_kernel::arch_parse::parse_arch_corpus`) parses two optional
-named fields into `verum_kernel::arch::ArchCorpusAttr`:
+is the root-level attribute schema for a multi-cog binary or library.
+The kernel parser (`verum_kernel::arch_parse::parse_arch_corpus` —
+currently exercised by kernel unit tests and not yet wired into the
+compiler or CLI driver) parses two optional named fields into
+`verum_kernel::arch::ArchCorpusAttr`:
 
 - **`invariants`** — `List<CorpusInvariant>` selecting which invariants
   to check (omitting it or passing `[]` defaults to all four baseline
@@ -272,9 +280,9 @@ public fn inspect_in_interpreter() -> ();
 
 | Attribute / flavour | Discharges / marks | Notes |
 |---|---|---|
-| `@framework(bridge_corpus, "...")` | Foundation bridge citation (`AP-005` / `FoundationConsistency`) | Enumerated by `verum audit --framework-axioms`; names the cited interpretation functor without re-proving it in the kernel |
-| `@arch_corpus(foundation_bridges: [...])` | Corpus-level `(peer_cog, corpus_label)` bridge list | Parsed by `verum_kernel::arch_parse::parse_arch_corpus` |
-| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Cross-tier call (`AP-004 TierMixing`) | Parsed by `verum_kernel::arch_parse::parse_bridge_tier` |
+| `@framework(bridge_corpus, "...")` | Foundation bridge citation | Enumerated by `verum audit --framework-axioms`; names the cited interpretation functor without re-proving it in the kernel (does not suppress `AP-005` / `FoundationConsistency`) |
+| `@arch_corpus(foundation_bridges: [...])` | Corpus-level `(peer_cog, corpus_label)` bridge list | Parsed by `verum_kernel::arch_parse::parse_arch_corpus` (kernel unit-tested; not yet wired into compiler/CLI checks) |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Cross-tier call annotation | Parsed by `verum_kernel::arch_parse::parse_bridge_tier` (not yet consulted by `check_tier_mixing`) |
 | `@framework(ats_v, "...")` | ATS-V kernel-discharge citation | Documents the kernel-side discharge contract |
 
 `@framework(...)` markers record the trusted boundary transparently so
@@ -333,11 +341,12 @@ module my_app.root;
 During compilation, the ATS-V phase runs
 `verum_kernel::arch_phase::run_arch_phase_one_with(...)` per module,
 producing `AntiPatternViolation` diagnostics carrying stable
-`ATS-V-AP-NNN` codes. At the corpus level,
-`verum_kernel::arch_corpus::verify_corpus(...)` evaluates all four
-`CorpusInvariant` checks over the registry and emits structured
-`CorpusViolation` records carrying the invariant tag
-(`"no_circular_dependencies"`, `"foundation_consistency"`,
+`ATS-V-AP-NNN` codes. At the kernel-corpus level,
+`verum_kernel::arch_corpus::verify_corpus(...)` (exercised by
+`arch_probe` under `verum audit --arch-discharges` and kernel unit
+tests) evaluates all four `CorpusInvariant` checks over a shape
+registry and emits structured `CorpusViolation` records carrying the
+invariant tag (`"no_circular_dependencies"`, `"foundation_consistency"`,
 `"no_l_abs_claim"`, or `"capability_closure"`).
 
 ## 9. Audit-bundle integration
@@ -345,18 +354,21 @@ producing `AntiPatternViolation` diagnostics carrying stable
 Both per-cog and cross-cog checks surface through `verum audit`:
 
 - **`verum audit --arch-corpus`** walks every annotated `.vr` file,
-  aggregates resolved mount edges into `composes_graph`, runs all 46
-  anti-pattern checks (`AP-001`..`AP-046`) with cross-cog context, and
-  writes `target/audit-reports/arch-corpus.json`.
-- **`verum audit --arch-discharges`** dispatches the ATS-V
-  kernel-discharge intrinsics (including `kernel_arch_corpus_verify`)
-  and writes `target/audit-reports/arch-discharges.json`.
+  aggregates resolved `mount` edges into `composes_graph`, runs the
+  anti-pattern checker with mounted peers, peer tiers/foundations/lifecycles,
+  and transitive peer resolution (it does not invoke `verify_corpus` or
+  populate unwired body-walk fields), and writes
+  `target/audit-reports/arch-corpus.json`.
+- **`verum audit --arch-discharges`** dispatches the 20 ATS-V
+  kernel-discharge intrinsics (including `kernel_arch_corpus_verify`,
+  which runs `verify_corpus` via `arch_probe`) and writes
+  `target/audit-reports/arch-discharges.json`.
 - **`verum audit --bundle`** runs the audit gate suite and records
   run-bound diagnostics in `target/audit-reports/bundle.json`.
 
 A clean `CorpusReport` (`corpus_report_is_load_bearing(r) == true`) and
-zero violations in `verum audit --arch-corpus` establish cross-cog
-architectural soundness.
+zero violations in `verum audit --arch-corpus` establish the checked
+cross-cog architectural properties.
 
 ## 10. Self-application — the corpus types itself
 

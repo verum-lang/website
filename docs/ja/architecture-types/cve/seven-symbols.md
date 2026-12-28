@@ -5,7 +5,7 @@ description: "あらゆる Verum 成果物を分類する 7 グリフ分類法�
 slug: "/ja/docs/architecture-types/cve/seven-symbols"
 locale: "ja"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "f41d7e15ddce4f2e"
+canonicalSha256: "3ae3b2ad64344617"
 ---
 
 # CVE — 7 つの標準シンボル {#cve-seven-canonical-symbols}
@@ -182,11 +182,13 @@ public fn canonicalise(path: &Text) -> Result<Text, Error>
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
-この cog は、その内容がカーネルの `K-Universe-Ascent` 規則に基づいており、その規則自体が信頼基盤によって受け入れられていることを宣言します。監査はすべての `[P]` を列挙し、フレームワーク公理インベントリにその引用が存在することを確認します。
+この cog は、その内容がカーネルの `K-Universe-Ascent` 規則に基づいており、その規則自体が信頼基盤によって受け入れられていることを宣言します。なお、`@framework(...)` は（`module` ヘッダ自体ではなく）モジュール内の `axiom` / `theorem` / `lemma` / `corollary` 宣言に付与されるため、`verum audit --framework-axioms` は引用された各項目を列挙します。
 
 ### 3.5 `[H]` Hypothesis — 計画を伴う思弁的状態 {#3-5-h-hypothesis-speculative-with-a-plan}
 
@@ -194,7 +196,7 @@ module my_app.universe.bridge;
 
 **CVE：** C-部分的 ∧ V-なし ∧ E-なし — 定式化は存在し得ますが、検査も実行可能な形式もありません。
 
-**使用場面：** 成果物がチームの立てている*賭け（bet）*である場合 — 定式化され、信頼度（`Low` / `Medium` / `High`）が段階付けられていますが、証明も実装もされていません。`[H]` 成果物は成熟計画を保持しなければならず（MUST）、計画のない仮説は [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) をトリガーします。
+**使用場面：** 成果物がチームの立てている*賭け（bet）*である場合 — 定式化され、信頼度（`Low` / `Medium` / `High`）が段階付けられていますが、証明も実装もされていません。`[H]` 成果物は成熟計画と対になります。カーネルカタログでは、計画のない仮説は [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) をトリガーします。（現在のパーサ／コンパイラパスでは、`@plan(...)` はまだ `DiagnosticContext.has_plan_attribute` に配線されていないため、現在 `AP-034` はすべての `Lifecycle.Hypothesis` cog に対して発火します。また `parse_lifecycle` は `Hypothesis(...)` を `ConfidenceLevel.Medium` に、`Conditional(...)` を空の条件リストに、`Retracted(...)` を `replacement: Maybe.None` にそれぞれ正規化します。）
 
 **実例：**
 
@@ -235,7 +237,7 @@ module my_app.experimental.zk_proof;
 
 後方互換性のために、さらに 2 つの `Lifecycle` バリアントが存在します。
 
-- **`Plan(target_completion: Text)`** — 「コミット済みだが未実装」を表す ATS-V レガシーバリアント。`[P]` Postulate とは区別されます。`lifecycle_cve_glyph` はリテラル `"Plan"`（7 シンボルアルファベットの外側）を返します。新しいコードでは、`@plan(...)` 属性を伴う `[H]` Hypothesis、またはスタブ実装を伴う `[D]` Definition を優先すべきです（SHOULD）。
+- **`Plan(target_completion: Text)`** — 「コミット済みだが未実装」を表す ATS-V レガシーバリアント。`[P]` Postulate とは区別されます。`lifecycle_cve_glyph` はリテラル `"Plan"`（7 シンボルアルファベットの外側）を返します。新しいコードでは、`[H]` Hypothesis（成熟計画を伴うもの。なお `@plan(...)` はまだ `has_plan_attribute` に配線されていません）、またはスタブ実装を伴う `[D]` Definition を優先すべきです（SHOULD）。
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** — 「非推奨、削除予定」を表すレガシーバリアント（`lifecycle_cve_glyph` によって `"O"` と表現；カーネル側フィールドは `deprecation_reason`）。`[✗]` Retracted とは区別されます：成果物はまだ機能しますが、置き換えられることが想定されています。歴史的な成果物はこのバリアントを保持しますが、新しい非推奨化では `[✗]` を優先すべきです。
 
 7 つの標準グリフが*主要な*分類法であり、レガシーバリアントは移行のために存在します。
@@ -248,7 +250,7 @@ module my_app.experimental.zk_proof;
 | 診断メッセージ | `[T]` |
 | カーネル `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`、`cve_glyph = "T"`、`rank = 6` |
 | 監査コーパス JSON（`--arch-corpus`） | `"lifecycle_tag": "theorem"` |
-| LSP ホバー | `[T] theorem · since v1.0` |
+| LSP ホバー（`verum_lsp/src/hover.rs`） | 未レンダリング（LSP ホバーは現在、アイテムの型やドキュメントを表示し、`@arch_module` / `Lifecycle` グリフは表示しません） |
 
 `verum export` は `typed-ir` と `owl2-fs` のみをサポートしており、外部証明支援系への定理エクスポート（`coq`、`lean`、`agda`、`dedukti`、`metamath`）は終了コード `106` でフェイルクローズで拒否されます（抽象カーネル規則スキーマカタログのみが `verum audit --kernel-soundness` によって別途出力されます）。
 

@@ -5,7 +5,7 @@ description: "Таблица истинности по осям C/V/E, поро�
 slug: "/ru/docs/architecture-types/cve/seven-configurations"
 locale: "ru"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — семь конфигураций {#cve-seven-configurations}
@@ -145,15 +145,20 @@ Error>` является артефактом класса «Теорема» *�
 
 `[H]` Гипотеза имеет лишь *частичную* C — артефакт
 *сформулирован*, но не реализован. Оси V и E отсутствуют.
-Гипотеза ДОЛЖНА нести план созревания
+Гипотеза предназначена для того, чтобы нести план созревания
 ([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
-иначе cog вызывает срабатывание
+проверяемый антипаттерном
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(В текущем проходе компилятора `@plan(...)` пока не разбирается в
+`DiagnosticContext.has_plan_attribute`, поэтому `AP-034` в настоящее
+время срабатывает на каждом cog со статусом `Lifecycle.Hypothesis`
+независимо от наличия прикреплённого атрибута `@plan(...)`.)
 
 **Развёрнутый пример:** исследовательский cog `my_app.experimental.zk_proof`
 формулирует будущую функциональность доказательств с нулевым разглашением, но не имеет
 ни реализации, ни тестов, ни доказательства. Этот cog имеет статус `[H]`
-`Lifecycle.Hypothesis(ConfidenceLevel.High)` с атрибутом `@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)`, сопровождаемый его планом
+созревания (`@plan(target: "v0.5", ...)`).
 
 ## 7. Ячейка 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Интерпретация {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -239,7 +244,7 @@ Error>` является артефактом класса «Теорема» *�
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(переходный)* | E без C — артефакт-«чёрный ящик»; должен созреть в `[H]` (с C-планом) или быть удалён |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(переходный)* | частичные V и E без C — только описательное состояние |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(переходный)* | только частичное V — описательное состояние |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(переходный)* | запускаемый код без спецификации или свидетеля — должен созреть в `[H]` с `@plan(...)` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(переходный)* | запускаемый код без спецификации или свидетеля — должен созреть в `[H]` с планом созревания (`@plan(...)`) |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(переходный)* | только частичное E — описательное состояние |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Интерпретация | пустая ячейка — совпадает с ячейкой 6 из §1 |
 | $\bot$ | н/д | н/д | н/д | `[✗]` Отозвано | метасостояние вне $\mathcal{M}^3$: намеренный отзыв; запись сохраняется как отрицательный пример |

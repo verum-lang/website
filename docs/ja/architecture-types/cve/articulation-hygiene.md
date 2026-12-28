@@ -5,7 +5,7 @@ description: "反哲学的罠から CVE フレームワークを保護する規�
 slug: "/ja/docs/architecture-types/cve/articulation-hygiene"
 locale: "ja"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE — 分節衛生（L6） {#cve-articulation-hygiene-l6}
@@ -97,7 +97,7 @@ Verum の分節衛生は、L6 において 3 つのレジスタ禁止則を強�
 
 これらは監査主張に対するレビュー基準です。現在の `verum audit --bundle` は、すべての診断、引用、およびレポートフィールドにわたる普遍的な L6 自己適用チェックを実装していません。これは `l4_load_bearing: false` を伴う実行診断を出力しますが、すべての分節規則が検査されたことの証明として提示してはなりません。[監査プロトコル](../audit-protocol.md)を参照してください。
 
-CVE 分節衛生帯域（`AP-033`..`AP-040`）における構造化された型レベル違反は、ATS-V コンパイラフェーズ（`ats_v_phase`）において `crates/verum_kernel/src/arch_anti_pattern.rs` により機械的に検査されます。
+CVE 分節衛生帯域（`AP-033`..`AP-040`）における構造化された型レベル述語は、`crates/verum_kernel/src/arch_anti_pattern.rs` に実装されています。コンパイラの ATS-V フェーズ（`phase_ats_v`）では、`AP-033`、`AP-035`（`strict: true` 経由）、`AP-037`、および `AP-038` がパース済みの `@arch_module` 形状に対して直接接続されています。一方、`has_plan_attribute`（`AP-034`）、`in_mature_corpus`（`AP-035` コーパスフラグ）、`observer_role_register_mismatches`（`AP-036`）、および `self_module_path`（`AP-040`）はまだ `phase_ats_v` によって設定されません（また、`parse_foundation` は 6 つの CHL 基盤のみを受け付けるため、`AP-039` は現在、プログラム上のカーネルコンテキストおよび単体／プローブテストを通じて実行されています）。
 
 ## 4. 自己適用 — フレームは生存するか {#4-self-application-does-the-frame-survive}
 
@@ -256,7 +256,7 @@ public type SelfReferenceWitness is {
 
 ### 8.2 検出規則（AP-040） {#8-2-the-detection-rule-ap-040}
 
-cog の `Shape` が**自己 X（self-X）パターン**を示すのは、以下のうち少なくとも 1 つが成り立つ場合です。
+`verum_kernel::arch_anti_pattern::check_self_reference_without_operator`（カーネル単体テストおよび `arch_probe` で実行されています。`ctx.self_module_path` はまだ `phase_ats_v` や `verum audit --arch-corpus` によって設定されません）において、cog の `Shape` が**自己 X（self-X）パターン**を示すのは、`self_path` が空でなく、かつ以下のうち少なくとも 1 つが成り立つ場合です。
 
 1. `composes_with` にその cog 自身のモジュールパス（`self_path`）が現れる（最も一般的なバリアント）。
 2. `exposes` または `requires` 内の `Capability.Read` または `Capability.Write` エントリが、`self_path` を含むタグ文字列を持つリソースを標的としている（例：`synarc.governance.constitution` cog からの `Capability.Read(ResourceTag.Database("synarc.governance.constitution"))`）。
@@ -266,7 +266,7 @@ cog の `Shape` が**自己 X（self-X）パターン**を示すのは、以下�
 
 ### 8.3 実例 — 憲法改正 cog {#8-3-worked-example-a-constitution-amendment-cog}
 
-**証拠なし（AP-040 をトリガー）：**
+**証拠なし（`self_module_path` が指定された場合に AP-040 をトリガー）：**
 
 ```verum
 @arch_module(
@@ -278,14 +278,15 @@ cog の `Shape` が**自己 X（self-X）パターン**を示すのは、以下�
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // declarations omitted: AP-040 fires at Error severity
+    // declarations omitted: strict mode triggers AP-037/AP-038, and AP-040
+    // rejects the unwitnessed self-reference when self_module_path is checked
 )
 module synarc.governance.constitution;
 ```
 
-この cog は `composes_with` に自分自身を引用しています（ラッセルのパラドックス形状：「憲法は憲法から構成される」）。厳格モードでは、`AP-040` がチェック時にこの宣言を拒否します。
+この cog は `composes_with` に自分自身を引用しています（ラッセルのパラドックス形状：「憲法は憲法から構成される」）。`check_self_reference_without_operator` のもとでは、厳格モードが `Error` 重大度でこの宣言を拒否します。
 
-**証拠あり（AP-040 により許容）：**
+**証拠あり（AP-037、AP-038、および AP-040 により許容）：**
 
 ```verum
 @arch_module(
@@ -298,6 +299,13 @@ module synarc.governance.constitution;
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

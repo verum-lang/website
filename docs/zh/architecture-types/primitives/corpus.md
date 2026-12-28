@@ -5,7 +5,7 @@ description: "ATS-V 的语料库（corpus）侧：CorpusInvariant 变体、@arch
 slug: "/zh/docs/architecture-types/primitives/corpus"
 locale: "zh"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "6b2ae6f8d740b01d"
+canonicalSha256: "9cfd290d8d8a4f87"
 ---
 
 # Corpus——跨 cog 原语 {#corpus-cross-cog-primitives}
@@ -23,7 +23,7 @@ canonicalSha256: "6b2ae6f8d740b01d"
 - 它所 `requires` 的能力是否由语料库中其他位置的某个 cog *暴露*（或已注册为外部能力）。
 - 两跳或更多跳之外的某个 cog 是否将生命周期退化到了低于本 cog 所声称的秩。
 
-上述每一项都是整个组合图的涌现属性（emergent property）。ATS-V 通过一个独立的作用域属性 `@arch_corpus(...)` 来处理它们，该属性附着在二进制文件或库的根模块声明上，并与全语料库审计检查（`verum audit --arch-corpus`）配套使用。Verum 侧的表面接口位于 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr)；内核侧的实现位于 [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs)。
+上述每一项都是整个组合图的涌现属性（emergent property）。ATS-V 通过 `@arch_corpus(...)` 属性模式与 `verum_kernel::arch_corpus::verify_corpus`（由内核测试以及 `verum audit --arch-discharges` 经由 `arch_probe` 调用）对它们进行建模，并与全语料库 CLI 遍历器 `verum audit --arch-corpus` 并行使用。（目前 `parse_arch_corpus` 尚无编译器/CLI 调用方，且 `verum audit --arch-corpus` 在带注解的模块上运行单 cog 反模式引擎，而非直接调用 `verify_corpus`。）Verum 侧的表面接口位于 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr)；内核侧的实现位于 [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs)。
 
 ## 2. 四项规范语料库不变量 {#2-the-four-canonical-corpus-invariants}
 
@@ -51,7 +51,7 @@ public type CorpusInvariant is
 
 - 若 `A.foundation == B.foundation`，则该对平凡一致。
 - 若在规范包含关系 `Mltt → Cic` 与 `Hott → Cubical` 下 `A.foundation` 直接蕴涵于 `B.foundation`（或反之），则该对无需桥接即保持一致。
-- 否则，该语料库混用了不兼容的基础理论，需要显式桥接（`@framework(bridge_corpus, ...)` 或 `@arch_corpus(foundation_bridges: [...])`）。
+- 否则，`check_foundation_consistency` 会报告一条 `CorpusViolation`（它在语料库 Shape 之间检查相等性与直接蕴涵关系，而不会查阅 `foundation_bridges` 或 `@framework(...)` 标记；显式桥接用于为人工审查与框架公理审计记录该边界）。
 
 若缺少桥接，在 `A` 的基础理论下有效的精化在 `B` 的基础理论下可能出现不兼容的求值结果。直接对等不匹配会触发 [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)；多跳链条则通过传递同级遍历器（§5）触发 [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)。
 
@@ -96,7 +96,7 @@ public fn corpus_report_is_load_bearing(r: CorpusReport) -> Bool {
 
 ## 4. 注解——`@arch_corpus(...)` {#4-the-annotation-archcorpus}
 
-`@arch_module(...)` 标注单个 cog，而 `@arch_corpus(...)` 标注多 cog 二进制文件或库的根节点。内核解析器（`verum_kernel::arch_parse::parse_arch_corpus`）将两个可选具名字段解析为 `verum_kernel::arch::ArchCorpusAttr`：
+`@arch_module(...)` 标注单个 cog，而 `@arch_corpus(...)` 则是多 cog 二进制文件或库的根级属性模式。内核解析器（`verum_kernel::arch_parse::parse_arch_corpus` —— 目前由内核单元测试覆盖，尚未接入编译器或 CLI 驱动）将两个可选具名字段解析为 `verum_kernel::arch::ArchCorpusAttr`：
 
 - **`invariants`** —— `List<CorpusInvariant>`，用于选择要检查的不变量（省略该字段或传入 `[]` 将默认应用全部四项基线不变量）。
 - **`foundation_bridges`** —— 二元组 `(peer_cog, framework_corpus_label)` 的列表，为所命名的对等方授权跨基础理论组合。
@@ -171,9 +171,9 @@ public fn inspect_in_interpreter() -> ();
 
 | 属性 / 形式 | 解除 / 标记的内容 | 说明 |
 |---|---|---|
-| `@framework(bridge_corpus, "...")` | 基础理论桥接引文（`AP-005` / `FoundationConsistency`） | 由 `verum audit --framework-axioms` 枚举；命名所引用的解释函子而不在内核中重新证明它 |
-| `@arch_corpus(foundation_bridges: [...])` | 语料库级 `(peer_cog, corpus_label)` 桥接列表 | 由 `verum_kernel::arch_parse::parse_arch_corpus` 解析 |
-| `@bridge_tier(from: Tier.X, to: Tier.Y)` | 跨层级调用（`AP-004 TierMixing`） | 由 `verum_kernel::arch_parse::parse_bridge_tier` 解析 |
+| `@framework(bridge_corpus, "...")` | 基础理论桥接引文 | 由 `verum audit --framework-axioms` 枚举；命名所引用的解释函子而不在内核中重新证明它（不会抑制 `AP-005` / `FoundationConsistency`） |
+| `@arch_corpus(foundation_bridges: [...])` | 语料库级 `(peer_cog, corpus_label)` 桥接列表 | 由 `verum_kernel::arch_parse::parse_arch_corpus` 解析（已在内核单元测试中验证；尚未接入编译器/CLI 检查） |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | 跨层级调用注解 | 由 `verum_kernel::arch_parse::parse_bridge_tier` 解析（`check_tier_mixing` 尚未查阅该注解） |
 | `@framework(ats_v, "...")` | ATS-V 内核解除证明引文 | 记录内核侧的解除证明契约 |
 
 `@framework(...)` 标记以透明方式记录可信边界，使审计员（或位于 [`verification/external/`](https://github.com/verum-lang/verum/blob/main/verification/external/) 下的外部证明制品）能够通过 `verum audit --framework-axioms` 与 `verum audit --foundation-profiles` 审查每一项跨基础理论承诺。
@@ -219,17 +219,17 @@ module my_app.persistence.users;
 module my_app.root;
 ```
 
-在编译期间，ATS-V 阶段针对每个模块运行 `verum_kernel::arch_phase::run_arch_phase_one_with(...)`，生成携带稳定 `ATS-V-AP-NNN` 编码的 `AntiPatternViolation` 诊断信息。在语料库层面上，`verum_kernel::arch_corpus::verify_corpus(...)` 在注册表上评估全部四项 `CorpusInvariant` 检查，并输出携带不变量标签（`"no_circular_dependencies"`、`"foundation_consistency"`、`"no_l_abs_claim"` 或 `"capability_closure"`）的结构化 `CorpusViolation` 记录。
+在编译期间，ATS-V 阶段针对每个模块运行 `verum_kernel::arch_phase::run_arch_phase_one_with(...)`，生成携带稳定 `ATS-V-AP-NNN` 编码的 `AntiPatternViolation` 诊断信息。在内核语料库层面上，`verum_kernel::arch_corpus::verify_corpus(...)`（在 `verum audit --arch-discharges` 下由 `arch_probe` 及内核单元测试调用）在 Shape 注册表上评估全部四项 `CorpusInvariant` 检查，并输出携带不变量标签（`"no_circular_dependencies"`、`"foundation_consistency"`、`"no_l_abs_claim"` 或 `"capability_closure"`）的结构化 `CorpusViolation` 记录。
 
 ## 9. 审计包集成 {#9-audit-bundle-integration}
 
 单 cog 与跨 cog 检查均通过 `verum audit` 呈现：
 
-- **`verum audit --arch-corpus`** 遍历每个带注解的 `.vr` 文件，将已解析的挂载边聚合至 `composes_graph`，在跨 cog 上下文中运行全部 46 项反模式检查（`AP-001`..`AP-046`），并写出 `target/audit-reports/arch-corpus.json`。
-- **`verum audit --arch-discharges`** 派发 ATS-V 内核解除证明内建原语（包括 `kernel_arch_corpus_verify`），并写出 `target/audit-reports/arch-discharges.json`。
+- **`verum audit --arch-corpus`** 遍历每个带注解的 `.vr` 文件，将已解析的 `mount` 边聚合至 `composes_graph`，结合已挂载对等方、对等方层级/基础理论/生命周期以及传递对等解析运行反模式检查器（它不调用 `verify_corpus`，也不填充尚未接入的源码体遍历字段），并写出 `target/audit-reports/arch-corpus.json`。
+- **`verum audit --arch-discharges`** 派发 20 个 ATS-V 内核解除证明内建原语（包括通过 `arch_probe` 运行 `verify_corpus` 的 `kernel_arch_corpus_verify`），并写出 `target/audit-reports/arch-discharges.json`。
 - **`verum audit --bundle`** 运行审计门禁套件，并将与运行绑定的诊断记录写入 `target/audit-reports/bundle.json`。
 
-干净的 `CorpusReport`（`corpus_report_is_load_bearing(r) == true`）以及 `verum audit --arch-corpus` 零违规共同确立跨 cog 的架构可靠性。
+干净的 `CorpusReport`（`corpus_report_is_load_bearing(r) == true`）以及 `verum audit --arch-corpus` 零违规共同确立经过检查的跨 cog 架构性质。
 
 ## 10. 自应用——语料库对自身进行类型检查 {#10-self-application-the-corpus-types-itself}
 

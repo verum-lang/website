@@ -108,10 +108,12 @@ The GPU tier designates GPU-targeted compilation and execution:
 - **Use cases:** tensor operations, parallel simulations, and
   data-parallel workloads.
 
-The GPU tier supports a subset of VBC operations. The Tier-0
-interpreter returns `NotImplemented` for GPU kernel dispatch; GPU
-workloads compile through the AOT/GPU backend path (`verum run --aot --gpu`
-or `verum build`).
+The GPU tier supports a subset of VBC operations. In the Tier-0
+interpreter, `GpuSubOpcode::Launch` and `GpuSubOpcode::LaunchCooperative`
+act as CPU-fallback stubs returning `0`, `GpuSubOpcode::LaunchMultiDevice`
+runs a CPU thread simulator, and unknown GPU sub-opcodes return
+`NotImplemented`; native GPU workloads compile through the AOT/GPU
+backend path (`verum run --aot --gpu` or `verum build`).
 
 ## 5. `Tier.Check` — abstract-interpretation only
 
@@ -163,8 +165,8 @@ When `AP-004` fires, resolve the mismatch by:
    on interpreter-only helpers).
 2. Promoting the called cog to `Tier.MultiTier([Tier.Interp, Tier.Aot])`
    when both tiers are genuinely supported.
-3. Declaring an explicit bridge boundary with `@bridge_tier(...)` when
-   the cross-tier boundary is intentional.
+3. Documenting an explicit bridge boundary with `@bridge_tier(...)`
+   (see §8 below regarding current compiler wiring).
 
 ## 8. The `@bridge_tier(...)` attribute
 
@@ -180,15 +182,17 @@ public fn dump(tx: Text) -> () {
 
 The attribute parser (`verum_kernel::arch_parse::parse_bridge_tier`)
 validates both required named arguments (`from` and `to`) against `Tier`
-and produces a `verum_kernel::arch::BridgeTier` value.
+and produces a `verum_kernel::arch::BridgeTier` value (currently
+exercised in kernel unit tests with no compiler or CLI callers yet).
 
 :::caution{title="Current limitation"}
-`@bridge_tier(...)` is parsed and validated as architectural metadata,
-but the compiler does not automatically synthesize a runtime AOT-to-interpreter
-transition thunk at the call site, and `check_tier_mixing` checks
-`verum_kernel::arch::Tier::compatible_with` over declared module shapes and resolved peer
-`callee_tiers`. For code shared across interpreter and native builds,
-prefer `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
+`parse_bridge_tier` is not yet wired into the compiler or CLI driver,
+the compiler does not automatically synthesize a runtime
+AOT-to-interpreter transition thunk at the call site, and
+`check_tier_mixing` checks `verum_kernel::arch::Tier::compatible_with`
+over declared module shapes and resolved peer `callee_tiers` without
+consulting `@bridge_tier(...)`. For code shared across interpreter and
+native builds, prefer `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 :::
 
 ## 9. Tier and CVE Lifecycle interaction

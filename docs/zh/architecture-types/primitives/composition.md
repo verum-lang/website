@@ -5,7 +5,7 @@ description: "Composition 原语：cog 如何组合、守恒律，以及 compose
 slug: "/zh/docs/architecture-types/primitives/composition"
 locale: "zh"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Composition——cog 组合代数 {#composition-cog-composition-algebra}
@@ -31,12 +31,12 @@ module my_app.payment.checkout;
 
 `composes_with` 存在两种模式：
 
-- **`composes_with: ["a", "b", "c"]`** —— 显式对等列表。ATS-V 阶段与跨 cog 检查器会在会话 Shape 注册表中解析 `"a"`、`"b"` 与 `"c"`，以检查直接与传递的基础理论兼容性（`AP-005` / `AP-019`）、生命周期序关系（`AP-009` / `AP-024`）、层级兼容性（`AP-004`）、已撤回引用（`AP-033`）以及无环性（`AP-003` / `CorpusInvariant.NoCircularDependencies`）。
-- **`composes_with: []`（或省略）** —— 不声明出站组合对等方（`shape_default_for_unannotated()` 会将 `composes_with` 初始化为 `[]`）。在语料库审计层面，`verum audit --arch-corpus` 还会聚合跨 `.vr` 文件的已解析 `mount` 边，因此未显式记录的环路与基础理论不匹配仍会被暴露出来。
+- **`composes_with: ["a", "b", "c"]`** —— 显式对等列表。ATS-V 阶段与跨 cog 检查器会在会话 Shape 注册表中解析 `"a"`、`"b"` 与 `"c"`，以检查直接与传递的基础理论兼容性（`AP-005` / `AP-019`）、生命周期序关系（`AP-009` / `AP-024`）、层级兼容性（`AP-004`）以及已撤回引用（`AP-033`）。无环性（`AP-003` / `CorpusInvariant.NoCircularDependencies`）位于 `verum_kernel::arch_anti_pattern` 与 `verum_kernel::arch_corpus` 中（尚未由 `composes_with` 接入 `phase_ats_v`）。
+- **`composes_with: []`（或省略）** —— 不声明出站组合对等方（`shape_default_for_unannotated()` 会将 `composes_with` 初始化为 `[]`）。在语料库审计层面，`verum audit --arch-corpus` 通过跨 `.vr` 文件的已解析 `mount` 边为 `AP-003` 构建其 `composes_graph`（而非源自 `composes_with` 声明，且不调用 `verify_corpus`）。
 
 ## 2. 组合图 {#2-the-composition-graph}
 
-在整个项目范围内，`composes_with` 声明（以及 `verum audit --arch-corpus` 中的已挂载 cog 边）会诱导出一个有向图：从 cog `A` 指向 cog `B` 的边记录了 `A` 与 `B` 组合。
+在整个项目范围内，`composes_with` 声明驱动对等方检查，而 `verum audit --arch-corpus` 则基于跨 `.vr` 文件的已解析 `mount` 边构建 `AP-003` 环路图。两者共同对有向依赖图进行建模：从 cog `A` 指向 cog `B` 的边记录了 `A` 依赖或与 `B` 组合。
 
 该图即项目的*架构骨架*，其中有三项性质尤为关键：
 

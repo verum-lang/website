@@ -5,7 +5,7 @@ description: "Capability、Boundary、Composition、Lifecycle、Foundation、Tie
 slug: "/zh-tw/docs/architecture-types/primitives"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # 架構原語 {#the-architectural-primitives}
@@ -213,11 +213,11 @@ ATS-V 階段會將這段宣告解讀為八項彼此扣合的義務：
 1. **Lifecycle** —— 宣告 `[T]` Theorem；完整 CVE 封閉為強制要求（`AP-010`），且在嚴格模式下必須提供 `Purpose`（`AP-037`）與 `CognitiveSubstrate`（`AP-038`）。
 2. **Foundation** —— 證明語料庫使用 `ZfcTwoInacc`；若跨引用 HoTT 或 Cubical，則必須透過函子橋接（functor-bridge）（`AP-005`、`AP-026`）。
 3. **Stratum** —— 定錨於 `LFnd`；宣告 `LAbs` 將無條件遭拒（`AP-011 AbsoluteBoundaryAttempt`）。
-4. **Tier** —— 主體目標為 AOT Tier 1；未加上 `@bridge_tier(...)` 的跨層級呼叫會觸發 `AP-004 TierMixing`。
+4. **Tier** —— 主體目標為 AOT Tier 1；不相容的同儕層級會觸發 `AP-004 TierMixing`（`verum_kernel::arch_parse` 中已存在 `@bridge_tier(...)` 剖析器，但 `check_tier_mixing` 尚未查閱 `@bridge_tier` 來抑制不匹配）。
 5. **Capability `requires`** —— 釘選主體可行使的權能（總帳讀取、結算寫入、出站 gRPC、記錄器、組態）。主體若行使 `requires` 之外任何已識別的權能，將觸發 `AP-001 CapabilityEscalation`。
-6. **Capability `exposes`** —— 宣告提供給組合對等方的介面（`B.requires ⊆ A.exposes`，由 `AP-018 MissingHandoff` 檢查）；它不會放寬主體自身的權限。
-7. **Boundary 不變量** —— 宣告全有或全無語意、驗證優先處理以及遵守背壓（`AP-012 InvariantViolation`、`AP-014 UnauthenticatedCrossing`）。
-8. **Composition** —— 宣告連向 `payment.fraud` 與 `payment.audit` 的出向同儕邊，供檢查無環性（`AP-003`）、同儕生命週期排序（`AP-009` / `AP-024`）以及同儕基礎設定檔相容性（`AP-005` / `AP-019`）。
+6. **Capability `exposes`** —— 宣告提供給組合對等方的介面（`B.requires ⊆ A.exposes`，由 `verum_kernel::arch_composition` 與核心探針中的 `AP-018 MissingHandoff` 強制執行；尚未接線至 `phase_ats_v`）；它不會放寬主體自身的權限。
+7. **Boundary 不變量** —— 宣告全有或全無語意、驗證優先處理以及遵守背壓（`AP-012 InvariantViolation` 與 `AP-014 UnauthenticatedCrossing` 位於 `verum_kernel::arch_anti_pattern`，目前透過 `arch_probe`／單元測試進行驗證，而非在 `phase_ats_v` 中透過走訪函式主體來填入）。
+8. **Composition** —— 宣告連向 `payment.fraud` 與 `payment.audit` 的出向同儕邊，供檢查同儕生命週期排序（`AP-009` / `AP-024`）以及同儕基礎設定檔相容性（`AP-005` / `AP-019`）；循環偵測（`AP-003`）則於 `verum audit --arch-corpus` 中針對已解析的 `mount` 邊執行（尚未於 `phase_ats_v` 中自 `composes_with` 接線）。
 
 這些義務存在於型別系統之中。ATS-V 階段會連同一般型別錯誤一併為每項違規發出穩定的 `ATS-V-AP-NNN` 診斷訊息。
 

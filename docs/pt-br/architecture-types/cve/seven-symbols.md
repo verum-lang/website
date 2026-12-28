@@ -5,7 +5,7 @@ description: "A taxonomia de sete glifos que classifica todo artefato Verum: [T]
 slug: "/pt-br/docs/architecture-types/cve/seven-symbols"
 locale: "pt-br"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "f41d7e15ddce4f2e"
+canonicalSha256: "3ae3b2ad64344617"
 ---
 
 # CVE — Sete símbolos canônicos {#cve-seven-canonical-symbols}
@@ -250,14 +250,18 @@ citação é obrigatória e legível por máquina.
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
 O cog declara que seu conteúdo repousa sobre a regra
 `K-Universe-Ascent` do núcleo, que é aceita pela base confiável.
-Auditorias enumeram cada `[P]` e confirmam que a citação existe no
-inventário de axiomas do arcabouço.
+Observe que `@framework(...)` se associa a declarações `axiom` /
+`theorem` / `lemma` / `corollary` dentro do módulo (não ao cabeçalho
+`module` em si) para que `verum audit --framework-axioms` enumere cada
+item citado.
 
 ### 3.5 `[H]` Hipótese — especulativo com um plano {#3-5-h-hypothesis-speculative-with-a-plan}
 
@@ -268,9 +272,15 @@ estar presente, mas sem verificação nem forma executável.
 
 **Quando usar:** o artefato é uma *aposta* que a equipe está fazendo
 — formulado, graduado por confiança (`Low` / `Medium` / `High`),
-mas ainda não provado nem implementado. Um artefato `[H]` DEVE
-carregar um plano de maturação; uma hipótese sem plano dispara
-[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+mas ainda não provado nem implementado. Um artefato `[H]` é pareado com
+um plano de maturação; no catálogo do núcleo, uma hipótese sem plano
+dispara [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(No passo atual do parser/compilador, `@plan(...)` ainda não está
+conectado a `DiagnosticContext.has_plan_attribute`, portanto `AP-034`
+dispara atualmente em todo cog `Lifecycle.Hypothesis`; `parse_lifecycle`
+também normaliza `Hypothesis(...)` para `ConfidenceLevel.Medium`,
+`Conditional(...)` para uma lista vazia de condições e `Retracted(...)`
+para `replacement: Maybe.None`.)
 
 **Exemplo prático:**
 
@@ -340,8 +350,9 @@ retroativa:
   para "comprometido, mas ainda não implementado". Distinta de `[P]`
   Postulado; `lifecycle_cve_glyph` retorna o literal `"Plan"` (fora
   do alfabeto de sete símbolos). Código novo DEVE preferir `[H]`
-  Hipótese com um atributo `@plan(...)`, ou `[D]` Definição com
-  implementações de esboço.
+  Hipótese (acompanhada de um plano de maturação; observe que
+  `@plan(...)` ainda não está conectado a `has_plan_attribute`), ou
+  `[D]` Definição com implementações de esboço.
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** — a
   variante legada para "descontinuado, agendado para remoção"
   (renderizada como `"O"` por `lifecycle_cve_glyph`; campo do núcleo
@@ -361,7 +372,7 @@ variantes legadas existem para migração.
 | Mensagem diagnóstica | `[T]` |
 | `verum_kernel::arch::Lifecycle::meta()` do núcleo | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | JSON do corpus de auditoria (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
-| Hover do LSP | `[T] theorem · since v1.0` |
+| Hover do LSP (`verum_lsp/src/hover.rs`) | Ainda não renderizado (o hover do LSP atualmente mostra tipos/documentação de itens, não glifos de `@arch_module` / `Lifecycle`) |
 
 `verum export` dá suporte apenas a `typed-ir` e `owl2-fs` e recusa
 a exportação de teoremas para assistentes de prova externos (`coq`,

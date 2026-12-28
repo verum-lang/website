@@ -246,14 +246,18 @@ citation is mandatory and machine-readable.
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
 The cog declares that its content rests on the kernel's
 `K-Universe-Ascent` rule, which is itself accepted by the trusted
-base. Audits enumerate every `[P]` and confirm the citation
-exists in the framework-axiom inventory.
+base. Note that `@framework(...)` attaches to `axiom` / `theorem` /
+`lemma` / `corollary` declarations inside the module (not to the
+`module` header itself) so `verum audit --framework-axioms` enumerates
+each cited item.
 
 ### 3.5 `[H]` Hypothesis — speculative with a plan
 
@@ -264,9 +268,14 @@ present, but no check and no executable form.
 
 **When to use:** the artefact is a *bet* the team is making —
 formulated, confidence-graded (`Low` / `Medium` / `High`), but
-neither proved nor implemented. A `[H]` artefact MUST carry a
-maturation plan; a hypothesis without a plan triggers
-[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+neither proved nor implemented. A `[H]` artefact is paired with a
+maturation plan; in the kernel catalog, a hypothesis without a plan
+triggers [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(In the current parser/compiler pass, `@plan(...)` is not yet wired into
+`DiagnosticContext.has_plan_attribute`, so `AP-034` currently fires on
+every `Lifecycle.Hypothesis` cog; `parse_lifecycle` also normalizes
+`Hypothesis(...)` to `ConfidenceLevel.Medium`, `Conditional(...)` to an
+empty conditions list, and `Retracted(...)` to `replacement: Maybe.None`.)
 
 **Worked example:**
 
@@ -334,7 +343,8 @@ Two further `Lifecycle` variants exist for backward compatibility:
   variant for "committed but not yet implemented". Distinct from
   `[P]` Postulate; `lifecycle_cve_glyph` returns the literal
   `"Plan"` (outside the seven-symbol alphabet). New code SHOULD
-  prefer `[H]` Hypothesis with a `@plan(...)` attribute, or `[D]`
+  prefer `[H]` Hypothesis (accompanied by a maturation plan; note
+  `@plan(...)` is not yet wired into `has_plan_attribute`), or `[D]`
   Definition with stub implementations.
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** —
   the legacy variant for "deprecated, scheduled for removal"
@@ -355,7 +365,7 @@ variants exist for migration.
 | Diagnostic message | `[T]` |
 | Kernel `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | Audit corpus JSON (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
-| LSP hover | `[T] theorem · since v1.0` |
+| LSP hover (`verum_lsp/src/hover.rs`) | Not yet rendered (LSP hover currently shows item types/docs, not `@arch_module` / `Lifecycle` glyphs) |
 
 `verum export` supports only `typed-ir` and `owl2-fs` and refuses
 external proof-assistant theorem export (`coq`, `lean`, `agda`,

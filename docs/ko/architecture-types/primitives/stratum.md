@@ -5,7 +5,7 @@ description: "MsfsStratum 기본 요소: cog의 논리적 허용 가능성 프�
 slug: "/ko/docs/architecture-types/primitives/stratum"
 locale: "ko"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "7563d3a9b42faab4"
+canonicalSha256: "32ffea82b3b72ca3"
 ---
 
 # Stratum — 논리적 허용 계층 {#stratum-logical-admissibility-stratum}
@@ -161,11 +161,14 @@ ATS-V의 cog별 `(Foundation, MsfsStratum)` 선언은 Verum의 정리 수준 MSF
 좌표 장치와 함께 작동합니다:
 
 - **`verum audit --arch-corpus`**는 애너테이션된 모든 cog를 순회하며 각 cog의
-  `foundation`과 `stratum` 태그를 보고하고, 46개 안티패턴 검사를 모두 실행합니다.
-  여기에는 [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
-  (허용되지 않는 `LAbs`), [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)
-  (cog 간 기반 불일치), 그리고 [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
-  (선언된 `Foundation`에 직접 포섭되지 않는 외부 기반을 인용하는 본문 구문)이 포함됩니다.
+  `foundation`과 `stratum` 태그를 보고하고, 코퍼스에 연결된 안티패턴 검사를
+  실행합니다. 여기에는 [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
+  (허용되지 않는 `LAbs`)과 [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) /
+  [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)
+  (cog 간 기반 불일치)가 포함됩니다. 본문 대 선언 기반 검사인
+  [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)는
+  컴파일러의 `phase_ats_v`에서 실행됩니다(`verum audit --arch-corpus`는
+  `foreign_foundation_constructs`를 비워 둠에 유의).
 - **`verum audit --coord`**, **`--coord-consistency`**, **`--no-coord`**는
   증명 항(proof term)에 대해 정리 수준 MSFS 좌표 `(Framework, ν, τ)`를
   계산하고 검증합니다([MSFS 좌표](../../verification/msfs-coord.md) 참조).

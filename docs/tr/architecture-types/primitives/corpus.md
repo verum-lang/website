@@ -5,7 +5,7 @@ description: "ATS-V'nin corpus tarafı: CorpusInvariant varyantları, @arch_corp
 slug: "/tr/docs/architecture-types/primitives/corpus"
 locale: "tr"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "6b2ae6f8d740b01d"
+canonicalSha256: "9cfd290d8d8a4f87"
 ---
 
 # Corpus — cog'lar arası ilkeler {#corpus-cross-cog-primitives}
@@ -40,10 +40,14 @@ tek başına şunları bilemez:
   iddia ettiği derecenin altına düşürüp düşürmediğini.
 
 Bunların her biri tüm bileşim çizgesinin ortaya çıkan (emergent) bir
-özelliğidir. ATS-V bunları, bir ikili dosyanın veya kütüphanenin kök
-modül bildirimine eklenen ayrı bir kapsam özniteliği `@arch_corpus(...)`
-ile ve tüm corpus denetimleriyle (`verum audit --arch-corpus`) ele alır.
-Verum tarafı yüzeyi
+özelliğidir. ATS-V bunları, tüm corpus CLI gezgini `verum audit --arch-corpus`
+ile birlikte `@arch_corpus(...)` öznitelik şeması ve
+`verum_kernel::arch_corpus::verify_corpus` (çekirdek testleri ve
+`arch_probe` aracılığıyla `verum audit --arch-discharges` tarafından
+çalıştırılır) ile modeller. (Bugün `parse_arch_corpus` henüz derleyici/CLI
+çağırıcılarına sahip değildir ve `verum audit --arch-corpus`, doğrudan
+`verify_corpus` çağırmak yerine ek açıklamalı modüller üzerinde cog başına
+anti-örüntü motorunu çalıştırır.) Verum tarafı yüzeyi
 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr)
 içinde; çekirdek tarafı gerçeklenimi ise
 [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs)
@@ -91,9 +95,10 @@ Corpus içindeki her `(A, B)` cog çifti uyumlu temellerde yer almalıdır:
 - `A.foundation`, kanonik `Mltt → Cic` ve `Hott → Cubical` kapsamaları
   altında doğrudan `B.foundation` tarafından kapsanıyorsa (veya tersi),
   çift bir köprü olmaksızın tutarlıdır.
-- Aksi halde corpus uyumsuz temelleri karıştırır ve açık bir köprü
-  gerektirir (`@framework(bridge_corpus, ...)` veya
-  `@arch_corpus(foundation_bridges: [...])`).
+- Aksi halde `check_foundation_consistency` bir `CorpusViolation` raporlar
+  (`foundation_bridges` veya `@framework(...)` işaretçilerine danışmadan
+  corpus şekilleri boyunca eşitliği ve doğrudan kapsamayı denetler; açık
+  köprüler, insan ve çerçeve-aksiyom denetimleri için sınırı belgeler).
 
 Bir köprü olmaksızın, `A`'nın temelinde geçerli olan iyileştirmeler `B`'nin
 temelinde uyumsuz değerlendirilebilir. Doğrudan eş uyuşmazlıkları
@@ -167,10 +172,12 @@ bulunduğunda sıfır olmayan çıkış koduyla sonlanır.
 ## 4. Açıklama — `@arch_corpus(...)` {#4-the-annotation-archcorpus}
 
 `@arch_module(...)` tek bir cog'a ek açıklama eklerken, `@arch_corpus(...)`
-çoklu cog'lu bir ikili dosyanın veya kütüphanenin köküne ek açıklama ekler.
-Çekirdek ayrıştırıcısı (`verum_kernel::arch_parse::parse_arch_corpus`) iki
-isteğe bağlı adlandırılmış alanı `verum_kernel::arch::ArchCorpusAttr`
-içine ayrıştırır:
+çoklu cog'lu bir ikili dosyanın veya kütüphanenin kök düzeyindeki öznitelik
+şemasıdır. Çekirdek ayrıştırıcısı
+(`verum_kernel::arch_parse::parse_arch_corpus` — şu anda çekirdek birim
+testleri tarafından çalıştırılmaktadır ve henüz derleyici veya CLI
+sürücüsüne bağlanmamıştır) iki isteğe bağlı adlandırılmış alanı
+`verum_kernel::arch::ArchCorpusAttr` içine ayrıştırır:
 
 - **`invariants`** — hangi değişmezlerin denetleneceğini seçen
   `List<CorpusInvariant>` (atlamak veya `[]` geçmek dört temel değişmezin
@@ -280,9 +287,9 @@ public fn inspect_in_interpreter() -> ();
 
 | Öznitelik / çeşit | Boşaltır / işaretler | Notlar |
 |---|---|---|
-| `@framework(bridge_corpus, "...")` | Temel köprü alıntısı (`AP-005` / `FoundationConsistency`) | `verum audit --framework-axioms` tarafından listelenir; alıntılanan yorumlama funktorunu çekirdekte yeniden kanıtlamadan adlandırır |
-| `@arch_corpus(foundation_bridges: [...])` | Corpus düzeyinde `(peer_cog, corpus_label)` köprü listesi | `verum_kernel::arch_parse::parse_arch_corpus` tarafından ayrıştırılır |
-| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Katmanlar arası çağrı (`AP-004 TierMixing`) | `verum_kernel::arch_parse::parse_bridge_tier` tarafından ayrıştırılır |
+| `@framework(bridge_corpus, "...")` | Temel köprü alıntısı | `verum audit --framework-axioms` tarafından listelenir; alıntılanan yorumlama funktorunu çekirdekte yeniden kanıtlamadan adlandırır (`AP-005` / `FoundationConsistency` hatalarını bastırmaz) |
+| `@arch_corpus(foundation_bridges: [...])` | Corpus düzeyinde `(peer_cog, corpus_label)` köprü listesi | `verum_kernel::arch_parse::parse_arch_corpus` tarafından ayrıştırılır (çekirdek birim testleriyle sınanmıştır; henüz derleyici/CLI denetimlerine bağlanmamıştır) |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Katmanlar arası çağrı ek açıklaması | `verum_kernel::arch_parse::parse_bridge_tier` tarafından ayrıştırılır (henüz `check_tier_mixing` tarafından başvurulmamaktadır) |
 | `@framework(ats_v, "...")` | ATS-V çekirdek boşaltma alıntısı | Çekirdek tarafı boşaltma sözleşmesini belgeler |
 
 `@framework(...)` işaretçileri güvenilir sınırı şeffaf biçimde kaydeder;
@@ -343,12 +350,13 @@ module my_app.root;
 Derleme sırasında ATS-V aşaması modül başına
 `verum_kernel::arch_phase::run_arch_phase_one_with(...)` çalıştırır ve
 kararlı `ATS-V-AP-NNN` kodları taşıyan `AntiPatternViolation` tanılamaları
-üretir. Corpus düzeyinde `verum_kernel::arch_corpus::verify_corpus(...)`,
-kayıt defteri üzerinde dört `CorpusInvariant` denetiminin tamamını
-değerlendirir ve değişmez etiketini (`"no_circular_dependencies"`,
-`"foundation_consistency"`, `"no_l_abs_claim"` veya
-`"capability_closure"`) taşıyan yapılandırılmış `CorpusViolation`
-kayıtları yayar.
+üretir. Çekirdek-corpus düzeyinde `verum_kernel::arch_corpus::verify_corpus(...)`
+(`verum audit --arch-discharges` altında `arch_probe` ve çekirdek birim
+testleri tarafından çalıştırılır), bir şekil kayıt defteri üzerinde dört
+`CorpusInvariant` denetiminin tamamını değerlendirir ve değişmez etiketini
+(`"no_circular_dependencies"`, `"foundation_consistency"`,
+`"no_l_abs_claim"` veya `"capability_closure"`) taşıyan yapılandırılmış
+`CorpusViolation` kayıtları yayar.
 
 ## 9. Denetim paketi entegrasyonu {#9-audit-bundle-integration}
 
@@ -356,20 +364,22 @@ Hem cog başına hem de cog'lar arası denetimler `verum audit` üzerinden
 sunulur:
 
 - **`verum audit --arch-corpus`** ek açıklamalı her `.vr` dosyasını
-  dolaşır, çözümlenen bağlama kenarlarını `composes_graph` içinde toplar,
-  cog'lar arası bağlamla 46 anti-örüntü denetiminin tümünü
-  (`AP-001`..`AP-046`) çalıştırır ve
+  dolaşır, çözümlenen `mount` kenarlarını `composes_graph` içinde toplar,
+  bağlanan eşler, eş katmanları/temelleri/yaşam döngüleri ve geçişli eş
+  çözümlemesiyle anti-örüntü denetleyicisini çalıştırır (`verify_corpus`
+  çağırmaz veya bağlanmamış gövde-gezinme alanlarını doldurmaz) ve
   `target/audit-reports/arch-corpus.json` dosyasına yazar.
-- **`verum audit --arch-discharges`**, ATS-V çekirdek boşaltma içsel
-  işlevlerini (`kernel_arch_corpus_verify` dahil) dağıtır ve
+- **`verum audit --arch-discharges`**, 20 ATS-V çekirdek boşaltma içsel
+  işlevini (`arch_probe` aracılığıyla `verify_corpus` çalıştıran
+  `kernel_arch_corpus_verify` dahil) dağıtır ve
   `target/audit-reports/arch-discharges.json` dosyasına yazar.
 - **`verum audit --bundle`**, denetim kapısı paketini çalıştırır ve
   çalışmaya bağlı tanılamaları `target/audit-reports/bundle.json`
   dosyasına kaydeder.
 
 Temiz bir `CorpusReport` (`corpus_report_is_load_bearing(r) == true`) ve
-`verum audit --arch-corpus` içindeki sıfır ihlal, cog'lar arası mimari
-sağlamlığı tesis eder.
+`verum audit --arch-corpus` içindeki sıfır ihlal, denetlenen cog'lar
+arası mimari özellikleri tesis eder.
 
 ## 10. Öz-uygulama — corpus kendini tipler {#10-self-application-the-corpus-types-itself}
 

@@ -5,7 +5,7 @@ description: "C/V/E eksenleri üzerinde tam olarak yedi kanonik CVE sembolünü 
 slug: "/tr/docs/architecture-types/cve/seven-configurations"
 locale: "tr"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — yedi yapılandırma {#cve-seven-configurations}
@@ -137,17 +137,21 @@ doğrulanan bir sav `[P]`'dir. İkisinin denetim kroniği muamelesi farklıdır.
 **Soru:** *bu bir spekülasyon, taslak veya üretim ürünü mü?*
 
 `[H]` Hipotez yalnızca *kısmi* C'ye sahiptir — yapıt *formüle edilmiştir*
-ancak gerçekleştirilmemiştir. V ve E eksenleri yoktur. Bir Hipotez MUTLAKA
-bir olgunlaştırma planı
-([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h))
-taşımalıdır; aksi halde cog
+ancak gerçekleştirilmemiştir. V ve E eksenleri yoktur. Bir Hipotez,
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
-uyarısını tetikler.
+tarafından denetlenen bir olgunlaştırma planı
+([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h))
+taşıyacak biçimde tasarlanmıştır.
+(Mevcut derleyici geçişinde `@plan(...)` henüz
+`DiagnosticContext.has_plan_attribute` içine ayrıştırılmamaktadır;
+dolayısıyla `AP-034` şu anda ekli bir `@plan(...)` özniteliğinden
+bağımsız olarak her `Lifecycle.Hypothesis` cog'unda tetiklenmektedir.)
 
 **İşlenmiş örnek:** `my_app.experimental.zk_proof` adlı bir araştırma
 cog'u gelecekteki bir sıfır-bilgi kanıtı özelliğini formüle eder ancak
-uygulaması, testi ve kanıtı yoktur. Cog, `@plan(target: "v0.5", ...)`
-ile birlikte `[H]` `Lifecycle.Hypothesis(ConfidenceLevel.High)` durumundadır.
+uygulaması, testi ve kanıtı yoktur. Cog, olgunlaştırma planıyla
+(`@plan(target: "v0.5", ...)`) birlikte `[H]`
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` durumundadır.
 
 ## 7. Hücre 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Yorum {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -234,7 +238,7 @@ uyarınca) üretken bir hücreye *geçer*.
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(geçişsel)* | C olmadan E bir kara kutu yapıtıdır; (C-planı ile) `[H]` durumuna olgunlaştırılmalı veya kaldırılmalıdır |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(geçişsel)* | C olmadan kısmi V ve E — yalnızca betimleyicidir |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(geçişsel)* | tek başına kısmi V — betimleyicidir |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(geçişsel)* | belirtim veya tanık olmadan çalışan kod — `@plan(...)` ile `[H]` durumuna olgunlaştırılmalıdır |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(geçişsel)* | belirtim veya tanık olmadan çalışan kod — bir olgunlaştırma planıyla (`@plan(...)`) `[H]` durumuna olgunlaştırılmalıdır |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(geçişsel)* | tek başına kısmi E — betimleyicidir |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretation | boş hücre — §1'deki 6. hücre ile örtüşür |
 | $\bot$ | yok/geçersiz | yok/geçersiz | yok/geçersiz | `[✗]` Retracted | $\mathcal{M}^3$ dışında meta-durum: bilinçli geri çekme; kayıt negatif örnek olarak korunur |

@@ -5,7 +5,7 @@ description: "Capability、Boundary、Composition、Lifecycle、Foundation、Tie
 slug: "/zh/docs/architecture-types/primitives"
 locale: "zh"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # 架构原语 {#the-architectural-primitives}
@@ -222,11 +222,11 @@ ATS-V 阶段将其解析为八项相互咬合的义务：
 1. **Lifecycle**——声明为 `[T]` Theorem；完整 CVE 闭包为必填项（`AP-010`），且在严格模式下必须声明 `Purpose`（`AP-037`）与 `CognitiveSubstrate`（`AP-038`）。
 2. **Foundation**——证明语料库使用 `ZfcTwoInacc`；对 HoTT 或 Cubical 的跨基础引用需要函子桥接（`AP-005`、`AP-026`）。
 3. **Stratum**——落位于 `LFnd`；声明 `LAbs` 会被无条件拒绝（`AP-011 AbsoluteBoundaryAttempt`）。
-4. **Tier**——主体面向 AOT Tier 1；未带 `@bridge_tier(...)` 的跨层级调用会触发 `AP-004 TierMixing`。
+4. **Tier**——主体面向 AOT Tier 1；不兼容的对等层级会触发 `AP-004 TierMixing`（`@bridge_tier(...)` 解析器已存在于 `verum_kernel::arch_parse`，但 `check_tier_mixing` 目前尚未查阅 `@bridge_tier` 来抑制不匹配）。
 5. **Capability `requires`**——锚定主体允许行使的能力（账本读取、结算写入、出站 gRPC、日志、配置）。主体在 `requires` 之外行使任何已识别的能力都将触发 `AP-001 CapabilityEscalation`。
-6. **Capability `exposes`**——声明向参与组合的对等方提供的能力表面（`B.requires ⊆ A.exposes`，由 `AP-018 MissingHandoff` 检查）；它不会放宽主体自身的权限。
-7. **Boundary 不变量**——声明全有或全无（all-or-nothing）语义、认证优先处理以及背压遵守（`AP-012 InvariantViolation`、`AP-014 UnauthenticatedCrossing`）。
-8. **Composition**——声明指向 `payment.fraud` 与 `payment.audit` 的出站对等边，以供无环性检查（`AP-003`）、对等生命周期序关系检查（`AP-009` / `AP-024`）以及对等基础兼容性检查（`AP-005` / `AP-019`）。
+6. **Capability `exposes`**——声明向参与组合的对等方提供的能力表面（`B.requires ⊆ A.exposes`，在 `verum_kernel::arch_composition` 与内核探针中由 `AP-018 MissingHandoff` 强制执行；目前尚未接入 `phase_ats_v`）；它不会放宽主体自身的权限。
+7. **Boundary 不变量**——声明全有或全无（all-or-nothing）语义、认证优先处理以及背压遵守（`AP-012 InvariantViolation` 与 `AP-014 UnauthenticatedCrossing` 位于 `verum_kernel::arch_anti_pattern`，当前通过 `arch_probe` / 单元测试驱动，而非由 `phase_ats_v` 的函数体遍历填充）。
+8. **Composition**——声明指向 `payment.fraud` 与 `payment.audit` 的出站对等边，以供对等生命周期序关系检查（`AP-009` / `AP-024`）与对等基础兼容性检查（`AP-005` / `AP-019`）；环检测（`AP-003`）在 `verum audit --arch-corpus` 中针对已解析的 `mount` 边运行（目前尚未从 `phase_ats_v` 中的 `composes_with` 接入）。
 
 这些义务均位于类型系统之中。ATS-V 阶段会连同普通类型错误一起，为每一项违规发出稳定的 `ATS-V-AP-NNN` 诊断信息。
 

@@ -5,7 +5,7 @@ description: "§20.4 自应用编年史 —— CVE 架构规范如何在批判�
 slug: "/zh/docs/architecture-types/cve/architectural-revisions"
 locale: "zh"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE —— 架构修订编年史 {#cve-architectural-revisions-chronicle}
@@ -140,8 +140,7 @@ Rust 侧镜像为 `verum_kernel::arch::ArchitecturalDefect`，由 `crates/verum_
 
 - 在 `core/architecture/types.vr` 与 `crates/verum_kernel/src/arch.rs` 中新增类型 `Purpose`、`CveThresholdK`、`CveThresholdV` 与 `CveThresholdE`；
 - `core/architecture/types.vr` 中的 `ShapeDeclarations.purpose: Maybe<Purpose>` 字段；
-- [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) 在缺少已声明 `Purpose` 的任意 `strict: true` cog 上以 `Error` 严重级别触发——谓词 `check_boundless_audit` 位于 `crates/verum_kernel/src/arch_anti_pattern.rs`；
-- 审计派发器的终止函数在签发裁决之前查询已声明的阈值。
+- [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) 在缺少已声明 `Purpose` 的任意 `strict: true` cog 上以 `Error` 严重级别触发——谓词 `check_boundless_audit` 位于 `crates/verum_kernel/src/arch_anti_pattern.rs`（当前检查 `d.purpose.is_some()`；`k_min`/`v_min`/`e_min` 会被解析并存储在 `ShapeDeclarations` 上，供下游审计消费方使用）。
 
 ### 缺陷 3 —— 隐式的认知-方法论普遍主义 {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -286,10 +285,10 @@ Rust 侧镜像为 `verum_kernel::arch::ArchitecturalDefect`，由 `crates/verum_
 1. **`FixpointClass`** —— 不动点定理的泛性质分类器，即记录 $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$，包含三个组件枚举（`FixpointCategory`、`EndomorphismClass`、`FixpointTheorem`）与四个智能构造器（`fixpoint_class_banach`、`fixpoint_class_tarski`、`fixpoint_class_adamek`、`fixpoint_class_custom_fixpoint`）。见[表达卫生 §8.1](./articulation-hygiene.md#fixpoint-class-universal)。
 2. **`SelfReferenceWitness`** —— 记录 `{ operator, fixed_point, fixpoint_class }`，将算子 + 不动点配对打包为一等已声明属性。
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`** —— 将该见证与 `purpose`、`substrate`、`anchoring` 和 `e_sense` 一并打包。
-4. **`AP-040 SelfReferenceWithoutOperator`** —— 当 cog 的 `Shape` 展现出自我-X 模式（`composes_with` 中包含 `self_path`、`exposes`/`requires` 中的 `Read`/`Write` 资源标签或 `CustomCapability` 标签提及自身）而 `declarations.self_reference` 为 `Maybe.None` 时触发（严格模式下为 `Error`，否则为 `Warning`）。
+4. **`AP-040 SelfReferenceWithoutOperator`** —— 内核谓词（`check_self_reference_without_operator`），当提供了 `ctx.self_module_path` 且 cog 的 `Shape` 展现出自我-X 模式（`composes_with` 中包含 `self_path`、`exposes`/`requires` 中的 `Read`/`Write` 资源标签或 `CustomCapability` 标签）而 `declarations.self_reference` 为 `Maybe.None` 时触发（严格模式下为 `Error`，否则为 `Warning`）。（当 `ctx.self_module_path` 为空时，该谓词返回 `None`；在 `phase_ats_v`、`verum arch check` 和 `verum audit --arch-corpus` 中接入 `self_module_path` 与内核谓词及探针分开跟踪。）
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —— 位于 `core/architecture/anti_patterns.vr` 的内核消除桥接。
 
-该关闭举措将 §16 从非正式审查规程提升为检查期强制执行的类型化 L4 架构属性。参见：
+该关闭举措将 §16 从非正式审查规程提升为内核目录和探针套件中类型化的 L4 架构属性。参见：
 
 - [`AP-040` 条目](../anti-patterns/articulation.md#ap-040)：谓词、检测范围及修复配方。
 - [表达卫生 §8](./articulation-hygiene.md#self-reference-spec)：算子 + 不动点纪律及演算示例。

@@ -5,7 +5,7 @@ description: "ATS-V 的 CVE 面向：具備 K/V/E 門檻的 Purpose 宣告、Sha
 slug: "/zh-tw/docs/architecture-types/primitives/cve"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "3b0ef8b345b9697b"
+canonicalSha256: "8369a7fe0fb48889"
 ---
 
 # CVE — Constructive / Verifiable / Executable 原語 {#cve-constructive-verifiable-executable-primitives}
@@ -260,11 +260,11 @@ public type FixpointTheorem is
 | `CompleteLattice`     | `Monotone`           | `Tarski`  | `fixpoint_class_tarski()` | 完備格上的單調算子（最小 / 最大不動點） |
 | `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | 餘完備範疇上的連續自函子（初始代數不動點） |
 
-對於自訂不動點定理（`fixpoint_class_custom_fixpoint("...")`），該引用必須出現在 `@framework(...)` 中，且可透過 `verum audit --framework-axioms` 列舉。由 `operator` 所參考的算子 cog 必須具有 `≥ Conditional` 的生命週期。
+對於自訂不動點定理（`fixpoint_class_custom_fixpoint("...")`），請將該引用搭配 `@framework(...)` 使用，使 `verum audit --framework-axioms` 能列舉所引用的依據。（請注意，當 `ctx.self_module_path` 非空時，`check_self_reference_without_operator` 本身僅檢查 `d.self_reference.is_some()` — 它不會檢查算子 cog 的生命週期，也不會自動交叉檢查 `@framework(...)`。）
 
 ### 6.2 非自我參考的 cog {#6-2-non-self-referential-cogs}
 
-非自我參考的 cog 保留 `self_reference: Maybe.None`。每當一個 cog 的自身路徑出現在 `composes_with` 或 `exposes` / `requires` 的權能目標中卻未宣告 `SelfReferenceWitness` 時，反模式 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040) 就會觸發（嚴格模式下為 `Error`，軟性模式下為 `Warning`）。
+非自我參考的 cog 保留 `self_reference: Maybe.None`。在 `verum_kernel::arch_anti_pattern` 中，每當 `ctx.self_module_path` 非空且出現在 `composes_with` 或 `exposes` / `requires` 的權能目標中、同時 `self_reference` 為 `Maybe.None` 時，[`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040) 就會觸發（嚴格模式下為 `Error`，軟性模式下為 `Warning`）。（`ctx.self_module_path` 目前由核心測試與 `arch_probe` 驅動驗證；`phase_ats_v`、`verum arch check` 與 `verum audit --arch-corpus` 尚未填入此欄位。）
 
 ## 7. `CveAxisMode` — 單軸存在旗標 {#7-cveaxismode-per-axis-presence-flag}
 
@@ -347,7 +347,7 @@ module verum_registry.http.handlers.publish;
 - 其 `substrate` 為 `ActionCentric`，滿足 `AP-038`。
 - 其 `anchoring` 為 `DistributedProtocols`，指明了協定軌跡驗證規範。
 - 其 `e_sense` 為標準的 `StructuralReadiness`。
-- 其 `self_reference` 見證指明了算子 cog、不動點 cog 與 `fixpoint_class_banach()`，滿足 `AP-040`。
+- 其 `self_reference` 見證指明了算子 cog、不動點 cog 與 `fixpoint_class_banach()`，滿足 `AP-040`（`d.self_reference.is_some()`）。
 
 ## 10. 穩定診斷標籤與輔助函式 {#10-stable-diagnostic-tags-and-helpers}
 
@@ -392,9 +392,9 @@ public fn resolution_tag(r: Resolution) -> Text;
 |---|---|---|
 | `purpose`        | `Maybe.None`（後備值 `purpose_default()`：`FullWitness` / `TypecheckPlusTests` / `StructurallyReady`） | `strict: true` 下未提供 `purpose` 會觸發 `AP-037 BoundlessAudit`（`Error`） |
 | `substrate`      | `Maybe.None`（預設為 `AnalyticDecompositional`） | `strict: true` + `Lifecycle.Theorem` 未提供 `substrate` 會觸發 `AP-038 ImplicitSubstrate`（`Error`） |
-| `anchoring`      | `Maybe.None`（預設為 `CurryHowardLawvere`） | 非 CHL 基礎下的 `Lifecycle.Theorem` 未提供 `anchoring` 會觸發 `AP-039 AnchoringOverextension`（嚴格模式下為 `Error`，軟性模式下為 `Warning`） |
+| `anchoring`      | `Maybe.None`（預設為 `CurryHowardLawvere`） | 非 CHL 基礎下的 `Lifecycle.Theorem` 未提供 `anchoring` 會觸發 `AP-039 AnchoringOverextension`（嚴格模式下為 `Error`，軟性模式下為 `Warning`）；請注意目前 `parse_foundation` 僅接受 6 種 CHL 基礎，因此 `AP-039` 是以程式化方式觸發驗證 |
 | `e_sense`        | `Maybe.None`（標準預設值 `StructuralReadiness`） | 非標準意義會由 `executability_sense_is_canonical_e` 與 CVE-E 加以區分 |
-| `self_reference` | `Maybe.None`（非自我參考） | 自我參考形狀卻無見證會觸發 `AP-040 SelfReferenceWithoutOperator`（嚴格模式下為 `Error`，軟性模式下為 `Warning`） |
+| `self_reference` | `Maybe.None`（非自我參考） | 當提供 `ctx.self_module_path` 時，自我參考形狀卻無見證會觸發 `AP-040 SelfReferenceWithoutOperator`（嚴格模式下為 `Error`，軟性模式下為 `Warning`；尚未接線至編譯器／CLI） |
 
 ## 12. 自我套用 — CVE 機制為自身定型 {#12-self-application-the-cve-machinery-types-itself}
 

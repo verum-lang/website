@@ -5,7 +5,7 @@ description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, St
 slug: "/ru/docs/architecture-types/primitives"
 locale: "ru"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # Архитектурные примитивы {#the-architectural-primitives}
@@ -295,23 +295,31 @@ module payment.settlement;
    `AP-026`).
 3. **Stratum** — располагается в `LFnd`; объявление `LAbs` безусловно
    отклоняется (`AP-011 AbsoluteBoundaryAttempt`).
-4. **Tier** — тело нацелено на AOT Tier 1; межуровневые вызовы без
-   `@bridge_tier(...)` вызывают `AP-004 TierMixing`.
+4. **Tier** — тело нацелено на AOT Tier 1; несовместимые уровни смежных
+   модулей вызывают `AP-004 TierMixing` (парсер `@bridge_tier(...)`
+   существует в `verum_kernel::arch_parse`, хотя `check_tier_mixing` ещё
+   не обращается к `@bridge_tier` для подавления несоответствий).
 5. **Capability `requires`** — фиксирует, что именно может использовать
    тело (чтение реестра, запись расчётов, исходящий gRPC, логгер,
    конфигурация). Любая распознанная возможность в теле за пределами
    `requires` вызывает `AP-001 CapabilityEscalation`.
 6. **Capability `exposes`** — объявляет поверхность, предлагаемую
-   компонуемым смежным модулям (`B.requires ⊆ A.exposes`, проверяется
-   через `AP-018 MissingHandoff`); она не расширяет собственные права
-   тела.
+   компонуемым смежным модулям (`B.requires ⊆ A.exposes`, обеспечивается
+   через `AP-018 MissingHandoff` в `verum_kernel::arch_composition` и
+   зондах ядра; ещё не подключено в `phase_ats_v`); она не расширяет
+   собственные права тела.
 7. **Boundary invariants** — объявляет семантику «всё или ничего»,
    обработку с предварительной аутентификацией и соблюдение обратного
-   давления (`AP-012 InvariantViolation`, `AP-014 UnauthenticatedCrossing`).
+   давления (`AP-012 InvariantViolation` и `AP-014 UnauthenticatedCrossing`
+   находятся в `verum_kernel::arch_anti_pattern` и проверяются через
+   `arch_probe` / модульные тесты, а не заполняются сегодня при обходе
+   тел в `phase_ats_v`).
 8. **Composition** — объявляет исходящие рёбра к смежным модулям
-   `payment.fraud` и `payment.audit` для проверки ацикличности (`AP-003`),
-   упорядочения жизненных циклов (`AP-009` / `AP-024`) и совместимости
-   оснований смежных модулей (`AP-005` / `AP-019`).
+   `payment.fraud` и `payment.audit` для упорядочения жизненных циклов
+   смежных модулей (`AP-009` / `AP-024`) и совместимости оснований
+   смежных модулей (`AP-005` / `AP-019`); обнаружение циклов (`AP-003`)
+   выполняется в `verum audit --arch-corpus` по разрешённым рёбрам
+   `mount` (ещё не подключено из `composes_with` в `phase_ats_v`).
 
 Эти обязательства живут в системе типов. Фаза ATS-V выдаёт стабильные
 диагностики `ATS-V-AP-NNN` для каждого нарушения наравне с обычными

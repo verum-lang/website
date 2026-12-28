@@ -5,7 +5,7 @@ description: "Cách Verum mã hóa độ trưởng thành của mọi tạo tác
 slug: "/vi/docs/architecture-types/primitives/lifecycle"
 locale: "vi"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "366f970ee2fd999e"
+canonicalSha256: "0c6d6c7dab331a46"
 ---
 
 # Lifecycle — hệ phân loại 7 ký hiệu CVE {#lifecycle-cve-7-symbol-taxonomy}
@@ -53,8 +53,8 @@ giữ lại để tương thích ngược.
 | `Conditional(conditions)` | `[C]` (`"C"`) | `"conditional"` | 5 | có |
 | `Postulate(citation)` | `[P]` (`"P"`) | `"postulate"` | 4 | có |
 | `Plan(target_completion)` | `"Plan"` (kế thừa) | `"plan"` | 3 | mặc định kế thừa khi không chú thích |
-| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | chỉ khi có `@plan(...)` (`AP-034`) |
-| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | không — bị cấm ở chế độ nghiêm ngặt / trưởng thành (`AP-035`) |
+| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | nhân đòi hỏi `@plan(...)` (`AP-034`, hiện kích hoạt vô điều kiện trong trình biên dịch/CLI) |
+| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | không — bị cấm ở chế độ `strict: true` (`AP-035`; cờ kho chưa được kết nối) |
 | `Retracted(reason, repl)` | `[✗]` (`"✗"`) | `"retracted"` | 0 | không — trích dẫn sẽ sinh ra `AP-033` |
 | `Obsolete(reason, repl)` | `[O]` (`"O"`, kế thừa) | `"obsolete"` | 0 | không — cần thay thế trước khi gỡ bỏ |
 
@@ -76,9 +76,12 @@ Hai hệ quả:
 
 1. **Một Lifecycle cho mỗi cog.** Lifecycle là một khẳng định ở cấp
    mô-đun, không phải thuộc tính theo từng hàm. Độ chi tiết kiểm chứng
-   ở cấp hàm được biểu diễn qua `@verify(strategy)` (thang kiểm chứng),
-   trong khi lịch trình trưởng thành cho các giả thuyết `[H]` sử dụng
-   `@plan(...)`.
+   ở cấp hàm được biểu diễn qua `@verify(strategy)` (thang kiểm chứng).
+   (Trong `verum_kernel::arch_parse::parse_lifecycle`, `Hypothesis(...)`
+   hiện chuẩn hóa về `ConfidenceLevel.Medium`, `Conditional(...)` chuẩn
+   hóa danh sách điều kiện thành rỗng, và `Retracted(...)` chuẩn hóa
+   `replacement` thành `Maybe.None`; `@plan(...)` hiện chưa được phân tích
+   cú pháp vào `DiagnosticContext.has_plan_attribute`.)
 2. **Mặc định và tính nghiêm ngặt.** Khi `lifecycle` bị bỏ qua trong
    `@arch_module(...)`, `shape_default_for_unannotated()` mặc định nó
    thành `Lifecycle.Plan("unspecified")`. Khi `strict: true` được bật,
@@ -264,6 +267,10 @@ hoặc hạ cấp xuống `[H]` nếu không thể thỏa mãn các điều ki�
 module my_app.fs.canonical;
 ```
 
+*(Lưu ý: `parse_lifecycle` hiện chấp nhận `Lifecycle.Conditional(...)`
+và lưu trữ một danh sách điều kiện rỗng trong `Shape` đã phân tích cú
+pháp.)*
+
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
 **Khi nào dùng:** cog được chấp nhận *mà không có* chứng minh nội bộ,
@@ -306,10 +313,10 @@ dùng làm `lifecycle` mặc định trong `shape_default_for_unannotated()`
 hiện có vẫn tiếp tục được hỗ trợ để tương thích ngược.
 
 **Hướng dẫn thay thế.** Mã mới nên ưu tiên
-`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` ghép đôi với
-`@plan(target: "...", milestones: [...])` cho các ý định chưa được hình
-thức hóa, `Postulate` cho các giả định có trích dẫn, và `Conditional`
-cho các chứng minh có điều kiện.
+`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` ghép đôi với một kế hoạch
+trưởng thành tường minh (lưu ý rằng `@plan(...)` hiện chưa được kết nối
+vào `DiagnosticContext.has_plan_attribute`), `Postulate` cho các giả
+định có trích dẫn, và `Conditional` cho các chứng minh có điều kiện.
 
 **Xử lý khi kiểm toán.** `Plan` mang thứ hạng `3` (trên `Hypothesis` ở
 hạng 2 và dưới `Postulate` ở hạng 4) và thẻ `"plan"` / ký tự `"Plan"`.
@@ -320,12 +327,18 @@ dẫn một cog `Plan` mà không kích hoạt `AP-009 LifecycleRegression`.
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
 **Khi nào dùng:** suy đoán hoặc đang thiết kế chủ động khi chưa có
-chứng minh hay kiểm thử. Một cog `[H]` phải mang thuộc tính
-`@plan(...)`; nếu bỏ qua sẽ kích hoạt
+chứng minh hay kiểm thử. Trong vị từ phía nhân
+`check_hypothesis_without_maturation_plan`, một cog `[H]` không có
+`ctx.has_plan_attribute` sẽ kích hoạt
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
-(`Error` ở chế độ nghiêm ngặt, `Warning` ở chế độ mềm).
+(`Error` ở chế độ nghiêm ngặt, `Warning` ở chế độ mềm). Trong lượt
+chạy hiện tại của trình biên dịch và CLI, `@plan(...)` chưa được phân
+tích cú pháp vào `has_plan_attribute`, nên `AP-034` kích hoạt trên mọi
+cog `Lifecycle.Hypothesis` (và `parse_lifecycle` chuẩn hóa mức độ tin
+cậy đã phân tích cú pháp về `ConfidenceLevel.Medium`).
 
-**Thuộc tính đi kèm:** `@plan(target: "...", milestones: [...])`.
+**Thuộc tính đi kèm:** `@plan(target: "...", milestones: [...])`
+(quy ước tài liệu cho đến khi được kết nối vào `has_plan_attribute`).
 
 **Lộ trình trưởng thành:** khi cog trưởng thành, chuyển sang:
 
@@ -351,8 +364,11 @@ và không có kế hoạch trưởng thành. *Chỉ mang tính chuyển tiếp*
 trưởng thành chứa đúng 0 mục `[I]` — mọi Interpretation đều phải trưởng
 thành lên trạng thái cao hơn hoặc bị xóa trước khi phát hành.
 
-Ở chế độ `strict: true` hoặc bên trong một kho trưởng thành, việc khai
-báo `Lifecycle.Interpretation(...)` kích hoạt
+Ở chế độ `strict: true` (hoặc khi `ctx.in_mature_corpus` được đặt trong
+các kiểm tra phía nhân — `phase_ats_v` và `verum audit --arch-corpus`
+hiện giữ `in_mature_corpus` ở giá trị `false`, nên chỉ `strict: true`
+mới kích hoạt nó trên đường dẫn trình biên dịch/CLI), việc khai báo
+`Lifecycle.Interpretation(...)` kích hoạt
 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
 (`Error`), và `lifecycle_is_mature_corpus_forbidden` trả về `true` duy
 nhất cho `Interpretation`.
@@ -385,6 +401,9 @@ sử.)
 module my_app.crypto.des_legacy;
 ```
 
+*(Lưu ý: `parse_lifecycle` hiện thu nhận đối số chuỗi đầu tiên làm
+`reason` và đặt `replacement` thành `Maybe.None`.)*
+
 ### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(kế thừa)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
 **Khi nào dùng:** đã ngừng dùng (deprecated) và lên lịch gỡ bỏ. Ít
@@ -410,8 +429,8 @@ Lifecycle sau đây trong `verum_kernel::arch_anti_pattern` và
 | Chuỗi bắc cầu (`depth ≥ 2`) chạm tới một cog có thứ hạng thấp hơn | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | duyệt ngang bắc cầu |
 | `Lifecycle.Theorem(...)` thiếu bao đóng CVE đầy đủ (hoặc `strict: true` thiếu các trục CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | khai báo / kiểm tra kiến trúc |
 | Cog đang hoạt động trích dẫn một cog `[✗]` `Retracted` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | trích dẫn trực tiếp |
-| `[H]` `Hypothesis` không có `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | vị trí khai báo |
-| `[I]` `Interpretation` trong `strict: true` hoặc kho trưởng thành | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | vị trí khai báo |
+| `[H]` `Hypothesis` không có `has_plan_attribute` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | vị trí khai báo (`@plan` chưa được kết nối, nên hiện kích hoạt trên mọi cog `Hypothesis`) |
+| `[I]` `Interpretation` trong `strict: true` (hoặc `in_mature_corpus` phía nhân) | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | vị trí khai báo (`strict: true` trong trình biên dịch/CLI) |
 | `[T]` `Theorem` nghiêm ngặt không có `declarations.substrate` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) (`ATS-V-AP-038`) | vị trí khai báo |
 | `[T]` `Theorem` dưới nền tảng ngoài miền CHL không có `declarations.anchoring` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) (`ATS-V-AP-039`) | vị trí khai báo |
 

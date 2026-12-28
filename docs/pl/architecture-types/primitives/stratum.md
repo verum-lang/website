@@ -5,7 +5,7 @@ description: "Prymityw MsfsStratum: profil dopuszczalności logicznej coga (LFnd
 slug: "/pl/docs/architecture-types/primitives/stratum"
 locale: "pl"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "7563d3a9b42faab4"
+canonicalSha256: "32ffea82b3b72ca3"
 ---
 
 # Stratum — warstwa dopuszczalności logicznej {#stratum-logical-admissibility-stratum}
@@ -169,15 +169,18 @@ Deklaracja `(Foundation, MsfsStratum)` na poziomie pojedynczego coga w ATS-V
 współpracuje z mechanizmem współrzędnych MSFS na poziomie twierdzeń w Verum:
 
 - **`verum audit --arch-corpus`** przechodzi każdy opatrzony adnotacją cog,
-  raportuje jego znaczniki `foundation` oraz `stratum` i uruchamia wszystkie
-  46 kontroli antywzorców — w tym
+  raportuje jego znaczniki `foundation` oraz `stratum` i uruchamia podpięte
+  w korpusie kontrole antywzorców — w tym
   [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
-  (niedopuszczalne `LAbs`),
-  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)
-  (niezgodność fundamentów między cogami) oraz
+  (niedopuszczalne `LAbs`) oraz
+  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) /
+  [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)
+  (niezgodności fundamentów między cogami). Kontrola zgodności fundamentu
+  ciała z deklaracją
   [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
-  (konstrukcje w ciele cytujące obcy fundament, który nie jest bezpośrednio
-  obejmowany przez zadeklarowany `Foundation`).
+  działa w kompilatorowej fazie `phase_ats_v` (należy zauważyć, że
+  `verum audit --arch-corpus` pozostawia `foreign_foundation_constructs`
+  puste).
 - **`verum audit --coord`**, **`--coord-consistency`** oraz
   **`--no-coord`** wyliczają i walidują współrzędną MSFS na poziomie
   twierdzenia `(Framework, ν, τ)` nad termami dowodowymi (zob.

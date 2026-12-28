@@ -5,7 +5,7 @@ description: "Les mêmes trois questions CVE produisent des réponses différent
 slug: "/fr/docs/architecture-types/cve/seven-layers"
 locale: "fr"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — sept couches (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -141,8 +141,9 @@ de modèle de règles pour **Coq** (`kernel_soundness.v`) et **Lean 4**
 (`KernelSoundness.lean`) sous `target/audit-reports/kernel-soundness/`
 (l’option distincte `--external-prover-replay` pilote des prouveurs
 externes) ; `verum smt-stats` lit la télémétrie de routage de session
-(`smt-stats.json`) issue des exécutions récentes de `verum build`,
-`verum check` ou `verum verify` et rapporte les décomptes d’objectifs,
+(`smt-stats.json`) persistée par `verum build` (les sous-commandes
+`check` et `verify` n’appellent pas actuellement
+`smt_stats::persist_stats`) et rapporte les décomptes d’objectifs,
 les résultats, la répartition anonymisée des stratégies
 (`Single-engine routing`, `Parallel (thorough)`, `Cross-validated`) et
 les ventilations par théorie.
@@ -197,11 +198,14 @@ sans artefacts à l’exécution ?
 **Portes d’audit à cette couche :**
 
 - `verum audit --arch-discharges` répartit les 20 intrinsèques du noyau
-  ATS-V dans `audit.rs` et énumère le catalogue à 46 motifs
-  (`AP-001`..`AP-046`).
-- `verum audit --arch-corpus` et la passe `ats_v_phase` du compilateur
-  vérifient les cogs annotés du projet au regard du catalogue
-  d’anti-patrons.
+  ATS-V dans `audit.rs` (correspondant à la liste `ARCH_CLAIMS` à 28
+  entrées et au catalogue à 46 motifs `AP-001`..`AP-046`).
+- `verum audit --arch-corpus` et la passe `phase_ats_v` du compilateur
+  vérifient les cogs annotés du projet au regard du sous-ensemble
+  branché du catalogue à 46 motifs (déclarations par cog, capacités
+  inférées, cycles d’arêtes `mount`, vérifications fondation/cycle de vie
+  des pairs et règles d’honnêteté des preuves ; les prédicats du noyau
+  non branchés restent exercés via `arch_probe` et les tests du noyau).
 - `verum audit --counterfactual` exécute la batterie de sûreté
   contrefactuelle à cinq entrées sur la ligne de base à 11 métriques.
 - `verum audit --adjunctions` vérifie les quatre reconnaisseurs

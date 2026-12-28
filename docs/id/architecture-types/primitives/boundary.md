@@ -5,7 +5,7 @@ description: "Primitif Boundary: setiap pesan yang melintasi tepi cog melewati d
 slug: "/id/docs/architecture-types/primitives/boundary"
 locale: "id"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "552061ace7e7763c"
+canonicalSha256: "ac4162aa954df659"
 ---
 
 # Boundary — lalu lintas lintas-cog bertipe {#boundary-typed-cross-cog-traffic}
@@ -93,11 +93,16 @@ Lima invarian kanonik:
   urutan iterasi `Map` yang tidak terurut dalam muatan terserialisasi) melanggar
   invarian ini.
 - **`AuthenticatedFirst`** — autentikasi selesai sebelum byte muatan
-  apa pun diproses. Batas jaringan yang menghilangkan
+  apa pun diproses. Dalam pemeriksa anti-pola kernel
+  (`verum_kernel::arch_anti_pattern`), batas jaringan yang menghilangkan
   `AuthenticatedFirst` memicu
-  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014);
-  bodi yang membaca muatan sebelum autentikasi melanggar
-  invarian yang dideklarasikan ([`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)).
+  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014),
+  dan entri invarian yang gagal memicu
+  [`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012).
+  (Saat ini ketiga pemeriksaan batas tersebut — `AP-012`, `AP-013`, `AP-014` —
+  dijalankan melalui `arch_probe` dan pengujian unit kernel; `phase_ats_v`
+  dan `verum audit --arch-corpus` belum mengisi input
+  `DiagnosticContext`-nya dari penelusuran bodi fungsi.)
 - **`BackpressureHonoured`** — penulisan keluar mematuhi sinyal kendali
   aliran (flow-control) tanpa antrean tak-terbatas; melanggarnya memicu
   `AP-012 InvariantViolation`.
@@ -189,7 +194,11 @@ Bidang `preserves` adalah klaim invarian yang dapat diperiksa yang dibawa pada
 
 ## 7. Pemeriksaan batas dalam praktik {#7-the-boundary-check-in-action}
 
-Sebuah contoh terperinci beserta diagnostiknya. Cog mendeklarasikan
+Sebuah contoh terperinci dari kontrak `AP-012 InvariantViolation` yang ditegakkan oleh
+`verum_kernel::arch_anti_pattern` (perhatikan bahwa `phase_ats_v` dan
+`verum audit --arch-corpus` belum mengisi
+`boundary_invariant_status` dari penelusuran bodi — saat ini predikat tersebut
+dijalankan melalui `arch_probe` dan pengujian unit kernel). Cog mendeklarasikan
 `AuthenticatedFirst`:
 
 ```verum
@@ -206,13 +215,14 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-Penelusuran bodi menunjukkan akses muatan sebelum autentikasi:
+Pemeriksaan penangan menunjukkan akses muatan sebelum autentikasi:
 
 1. `log.info(f"received: {req.body}")` mengamati `req.body` sebelum
    autentikasi selesai.
 2. `validate_auth(auth)` baru berjalan setelahnya.
 
-Diagnostik (`AP-012 InvariantViolation`):
+Bentuk diagnostik (`AP-012 InvariantViolation`, menggunakan `help:` untuk
+remediasi yang disarankan):
 
 ```text
 error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
@@ -222,7 +232,7 @@ error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boun
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
 note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
-note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
+help: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 Kode yang diperbaiki:

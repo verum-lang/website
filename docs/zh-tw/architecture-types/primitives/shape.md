@@ -5,7 +5,7 @@ description: "Shape 記錄：承載 cog 所宣告之所有架構原語的聚合�
 slug: "/zh-tw/docs/architecture-types/primitives/shape"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape — 聚合載體 {#shape-aggregate-carrier}
@@ -144,8 +144,8 @@ ATS-V 階段（`crates/verum_compiler/src/pipeline/ats_v_phase.rs` 呼叫 `verum
 
 1. **屬性剖析。** `parse_arch_module` 驗證每個欄位名稱（附拼寫提示的 `UnknownField`）、值形狀（`InvalidValue`）、變體拼寫（`UnknownVariant`）、唯一性（`DuplicateDeclaration`）以及嚴格模式 CVE 存在性（`MissingRequired`）。
 2. **主體對照 Shape。** 基於列（row-based）的傳遞權能推斷會將推斷出的主體權能與明確撰寫的 `requires` 約束進行比較（`AP-001 CapabilityEscalation`）。省略的 `requires` 維持不受約束；`exposes` 描述對外提供的介面，絕不會放寬主體權限。未解析的呼叫會保持可見而非被猜測。AT-5 驗證 `consumes` 格式（`<resource>/<positive_int> <unit>`，其中 `unit ∈ {bytes, ops, ms, ns}`，否則為 `AP-025 DeclarationDrift`），且證明誠實性收集器會檢查 `AP-041`..`AP-046`。
-3. **跨 cog 同儕與傳遞性檢查。** 已解析的 `composes_with` 同儕與工作階段形狀註冊表會饋入 `AP-003`（循環）、`AP-004`（層級混合）、`AP-005` / `AP-019`（直接與傳遞基礎設定檔相容性）、`AP-009` / `AP-024`（直接與傳遞生命週期排序）、`AP-026`（外部基礎主體建構體）與 `AP-033`（已撤回引用）。
-4. **CVE 封閉與闡述衛生。** `AP-010` 檢查 CVE 封閉完整性（對 `Lifecycle.Theorem` 無條件檢查，且對所有 `strict: true` 的 cog 皆檢查）；`AP-034`..`AP-040` 檢查 `@plan`、`Interpretation`、觀察者暫存器對齊、`Purpose`、`CognitiveSubstrate`、`FormalAnchoring` 與 `SelfReferenceWitness`。
+3. **跨 cog 同儕與傳遞性檢查。** 已解析的 `composes_with` 同儕與工作階段形狀註冊表會饋入 `AP-004`（層級混合）、`AP-005` / `AP-019`（直接與傳遞基礎設定檔相容性）、`AP-009` / `AP-024`（直接與傳遞生命週期排序）、`AP-026`（`phase_ats_v` 中的外部基礎主體建構體）與 `AP-033`（已撤回引用）。循環偵測（`AP-003`）則在 `verum audit --arch-corpus` 中於已解析的 `mount` 邊上執行（尚未接線至 `phase_ats_v`）。
+4. **CVE 封閉與闡述衛生。** `AP-010` 檢查 CVE 封閉完整性（對 `Lifecycle.Theorem` 無條件檢查，且對所有 `strict: true` 的 cog 皆檢查）；在 `phase_ats_v` 中，`AP-034`（因 `@plan` 尚未接線，目前對每個 `Lifecycle.Hypothesis` 皆會觸發）、`AP-035`（`strict: true`）、`AP-037`（`Purpose`）與 `AP-038`（`CognitiveSubstrate`）會直接執行，而 `AP-036`（`observer_role_register_mismatches`）、`AP-039`（非 CHL 基礎）與 `AP-040`（`self_module_path`）則位於 `verum_kernel::arch_anti_pattern` 中，尚未由 `phase_ats_v` 填入資料。
 5. **階層與證明誠實性。** `AP-011` 拒絕 `MsfsStratum.LAbs`，而 `AP-041`..`AP-046` 拒絕無效（vacuous）合約、靜默 admit、裸 `Bool` 見證、缺少非空洞性見證（non-vacuity witness）、未經認證的公理以及缺少負面控制項。
 
 每項違規皆帶有穩定的 `ATS-V-AP-NNN` RFC 代碼、人類可讀訊息以及建議修正方式。

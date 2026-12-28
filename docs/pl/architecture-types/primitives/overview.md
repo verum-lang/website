@@ -5,7 +5,7 @@ description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, St
 slug: "/pl/docs/architecture-types/primitives"
 locale: "pl"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # Prymitywy architektoniczne {#the-architectural-primitives}
@@ -288,23 +288,34 @@ Faza ATS-V odczytuje to jako osiem powiązanych zobowiązań:
    do HoTT lub Cubical wymagają mostka funktorowego (`AP-005`, `AP-026`).
 3. **Stratum** — lokuje się w `LFnd`; zadeklarowanie `LAbs` jest
    bezwarunkowo odrzucane (`AP-011 AbsoluteBoundaryAttempt`).
-4. **Tier** — ciało celuje w Poziom 1 AOT; wywołania międzypoziomowe bez
-   `@bridge_tier(...)` wyzwalają `AP-004 TierMixing`.
+4. **Tier** — ciało celuje w Poziom 1 AOT; niezgodne poziomy
+   równorzędnych cogów wyzwalają `AP-004 TierMixing` (parser
+   `@bridge_tier(...)` istnieje w `verum_kernel::arch_parse`, jednak
+   `check_tier_mixing` nie uwzględnia jeszcze `@bridge_tier` w celu
+   tłumienia niezgodności).
 5. **Capability `requires`** — przypina to, co ciało może wykonywać
    (odczyty księgi głównej, zapisy rozliczeń, wychodzące gRPC, logger,
    konfiguracja). Każde rozpoznane uprawnienie w ciele spoza `requires`
    wyzwala `AP-001 CapabilityEscalation`.
 6. **Capability `exposes`** — deklaruje powierzchnię oferowaną
    komponującym się równorzędnym cogom (`B.requires ⊆ A.exposes`,
-   sprawdzane przez `AP-018 MissingHandoff`); nie rozszerza ono uprawnień
+   egzekwowane przez `AP-018 MissingHandoff` w
+   `verum_kernel::arch_composition` i sondach jądra; jeszcze
+   niepodłączone w `phase_ats_v`); nie rozszerza ono uprawnień
    samego ciała.
 7. **Boundary invariants** — deklaruje semantykę wszystko-albo-nic,
    obsługę po uprzednim uwierzytelnieniu oraz poszanowanie przeciwciśnienia
-   (backpressure) (`AP-012 InvariantViolation`, `AP-014 UnauthenticatedCrossing`).
+   (backpressure) (`AP-012 InvariantViolation` oraz
+   `AP-014 UnauthenticatedCrossing` znajdują się w
+   `verum_kernel::arch_anti_pattern` i są obecnie sprawdzane przez
+   `arch_probe` / testy jednostkowe, a nie wypełniane z przejść po ciele
+   w `phase_ats_v`).
 8. **Composition** — deklaruje wychodzące krawędzie równorzędne do
-   `payment.fraud` i `payment.audit` na potrzeby sprawdzania acykliczności
-   (`AP-003`), uporządkowania cyklu życia (`AP-009` / `AP-024`) oraz
-   zgodności fundamentów (`AP-005` / `AP-019`).
+   `payment.fraud` i `payment.audit` na potrzeby uporządkowania cyklu
+   życia równorzędnych cogów (`AP-009` / `AP-024`) oraz zgodności
+   fundamentów (`AP-005` / `AP-019`); wykrywanie cykli (`AP-003`) działa
+   w `verum audit --arch-corpus` na rozwiązanych krawędziach `mount`
+   (jeszcze niepodłączone z `composes_with` w `phase_ats_v`).
 
 Zobowiązania te żyją w systemie typów. Faza ATS-V wystawia dla każdego
 naruszenia stabilną diagnostykę `ATS-V-AP-NNN` równolegle ze zwykłymi

@@ -5,7 +5,7 @@ description: "정확히 일곱 가지 표준 CVE 기호를 산출하는 C/V/E �
 slug: "/ko/docs/architecture-types/cve/seven-configurations"
 locale: "ko"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — 일곱 가지 구성 {#cve-seven-configurations}
@@ -133,14 +133,17 @@ $\mathcal{M}^3$ 은 마이그레이션 사상(migration map) 아래에서 §1의
 
 `[H]` 가설(Hypothesis)은 오직 *부분적인* C만을 가집니다. 즉, 산출물이
 *정식화(formulated)*는 되었지만 실현(realised)되지는 않았습니다. V 축과
-E 축은 부재합니다. 가설은 반드시 성숙 계획([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h))을
-포함해야 하며, 그렇지 않으면 해당 cog는
-[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)을
-촉발합니다.
+E 축은 부재합니다. 가설은 성숙 계획([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h))을
+포함하도록 설계되었으며, 이는
+[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)에
+의해 검사됩니다. (현재 컴파일러 패스에서는 `@plan(...)`이 아직
+`DiagnosticContext.has_plan_attribute`로 파싱되지 않으므로, 현재 `AP-034`는
+부착된 `@plan(...)` 속성과 무관하게 모든 `Lifecycle.Hypothesis` cog에서
+발생합니다.)
 
 **구체적 예시:** 연구용 cog `my_app.experimental.zk_proof`는 향후 영지식
 증명 기능을 정식화하지만 구현도, 테스트도, 증명도 없습니다. 이 cog는
-`@plan(target: "v0.5", ...)`를 지닌 `[H]`
+성숙 계획(`@plan(target: "v0.5", ...)`)이 동반된 `[H]`
 `Lifecycle.Hypothesis(ConfidenceLevel.High)`입니다.
 
 ## 7. 셀 6 — absent(C)∧absent(V)∧absent(E) = `[I]` 해석 {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
@@ -224,7 +227,7 @@ NIST SP 800-131A에 의해 사용 중단됨"이라는 사유와 대체 대상
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(과도기)* | C 없는 E는 블랙박스 산출물임; (`C-계획`을 갖추어) `[H]`로 성숙시키거나 제거해야 함 |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(과도기)* | C 없는 부분적 V와 E — 기술(descriptive) 전용 |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(과도기)* | 부분적 V 단독 — 기술 전용 |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(과도기)* | 명세나 증인 없이 실행되는 코드 — `@plan(...)`을 갖추어 `[H]`로 성숙시켜야 함 |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(과도기)* | 명세나 증인 없이 실행되는 코드 — 성숙 계획(`@plan(...)`)을 갖추어 `[H]`로 성숙시켜야 함 |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(과도기)* | 부분적 E 단독 — 기술 전용 |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` 해석(Interpretation) | 빈 셀 — §1의 셀 6과 일치 |
 | $\bot$ | 해당 없음 | 해당 없음 | 해당 없음 | `[✗]` 철회(Retracted) | $\mathcal{M}^3$ 밖의 메타 상태: 의도적 거둠; 부정적 예시로 기록 보존 |

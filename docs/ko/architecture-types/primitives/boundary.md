@@ -5,7 +5,7 @@ description: "Boundary 프리미티브: cog 경계를 넘는 모든 메시지는
 slug: "/ko/docs/architecture-types/primitives/boundary"
 locale: "ko"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "552061ace7e7763c"
+canonicalSha256: "ac4162aa954df659"
 ---
 
 # Boundary — 타입화된 교차 cog 트래픽 {#boundary-typed-cross-cog-traffic}
@@ -63,7 +63,7 @@ public type BoundaryInvariant is
 
 - **`AllOrNothing`** — 원자적입니다. 전체 메시지가 경계를 건너거나 전혀 건너지 않아야 합니다. 인바운드 메시지의 부분 읽기나 아웃바운드 메시지의 부분 쓰기는 이 불변량을 위반합니다.
 - **`DeterministicSerialisation`** — 동일한 값은 매번 동일한 바이트열로 직렬화됩니다. 비표준 인코딩(예: 직렬화된 페이로드에서 순서가 없는 `Map` 순회 순서)은 이 불변량을 위반합니다.
-- **`AuthenticatedFirst`** — 페이로드 바이트가 처리되기 전에 인증이 완료됩니다. `AuthenticatedFirst`를 생략한 네트워크 경계는 [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)을 발생시키며, 인증 전에 페이로드를 읽는 본문은 선언된 불변량을 위반합니다([`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)).
+- **`AuthenticatedFirst`** — 페이로드 바이트가 처리되기 전에 인증이 완료됩니다. 커널 안티패턴 검사기(`verum_kernel::arch_anti_pattern`)에서 `AuthenticatedFirst`를 생략한 네트워크 경계는 [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)을 발생시키며, 실패하는 불변량 항목은 [`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)을 발생시킵니다. (현재 이 세 가지 경계 검사 — `AP-012`, `AP-013`, `AP-014` — 는 `arch_probe`와 커널 단위 테스트를 통해 실행되며, `phase_ats_v`와 `verum audit --arch-corpus`는 아직 함수 본문 순회로부터 해당 `DiagnosticContext` 입력을 채우지 않습니다.)
 - **`BackpressureHonoured`** — 아웃바운드 쓰기가 무제한 큐 없이 흐름 제어 신호를 준수합니다. 이를 위반하면 `AP-012 InvariantViolation`이 발생합니다.
 - **`CustomInvariant(name)`** — 감사 시점에 해결되는 프로젝트별 명명된 불변량입니다.
 
@@ -126,7 +126,7 @@ module my_app.api.handler;
 
 ## 7. 실제 경계 검사 사례 {#7-the-boundary-check-in-action}
 
-진단이 포함된 실전 예제입니다. cog는 `AuthenticatedFirst`를 선언합니다:
+`verum_kernel::arch_anti_pattern`이 강제하는 `AP-012 InvariantViolation` 계약의 실전 예제입니다(`phase_ats_v`와 `verum audit --arch-corpus`는 아직 본문 순회에서 `boundary_invariant_status`를 채우지 않으며, 현재 이 술어는 `arch_probe`와 커널 단위 테스트를 통해 실행됩니다). cog는 `AuthenticatedFirst`를 선언합니다:
 
 ```verum
 @arch_module(preserves: [BoundaryInvariant.AuthenticatedFirst])
@@ -142,12 +142,12 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-본문을 순회하면 인증 이전에 페이로드에 접근하는 것이 드러납니다:
+핸들러를 검사하면 인증 이전에 페이로드에 접근하는 것이 드러납니다:
 
 1. `log.info(f"received: {req.body}")`는 인증이 완료되기 전에 `req.body`를 관찰합니다.
 2. `validate_auth(auth)`는 그 이후에야 실행됩니다.
 
-진단 (`AP-012 InvariantViolation`):
+진단 형식(`AP-012 InvariantViolation`, 권장 수정 사항에 `help:` 사용):
 
 ```text
 error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
@@ -157,7 +157,7 @@ error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boun
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
 note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
-note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
+help: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 수정된 코드:

@@ -5,7 +5,7 @@ description: "Her Verum yapıtını sınıflandıran yedi glifli taksonomi: [T] 
 slug: "/tr/docs/architecture-types/cve/seven-symbols"
 locale: "tr"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "f41d7e15ddce4f2e"
+canonicalSha256: "3ae3b2ad64344617"
 ---
 
 # CVE — Yedi kanonik sembol {#cve-seven-canonical-symbols}
@@ -245,14 +245,18 @@ zorunludur ve makine tarafından okunabilir olmalıdır.
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
 Cog, içeriğinin kendisi güvenilir taban tarafından kabul edilen
-çekirdeğin `K-Universe-Ascent` kuralına dayandığını bildirir. Denetimler
-her `[P]`'yi sıralar ve alıntının çerçeve-aksiyomu envanterinde var
-olduğunu doğrular.
+çekirdeğin `K-Universe-Ascent` kuralına dayandığını bildirir.
+`@framework(...)` özniteliğinin (`module` başlığının kendisine değil)
+modül içindeki `axiom` / `theorem` / `lemma` / `corollary`
+bildirimlerine eklendiğini unutmayın; böylece
+`verum audit --framework-axioms` alıntılanan her öğeyi sıralar.
 
 ### 3.5 `[H]` Hipotez — planlı spekülasyon {#3-5-h-hypothesis-speculative-with-a-plan}
 
@@ -263,10 +267,16 @@ denetim ve yürütülebilir biçim yoktur.
 
 **Ne zaman kullanılır:** yapıt ekibin yaptığı bir *öngörü/bahistir* —
 formüle edilmiş, güven dereceli (`Low` / `Medium` / `High`), ancak ne
-kanıtlanmış ne de uygulanmıştır. Bir `[H]` yapıtı MUTLAKA bir
-olgunlaştırma planı taşımalıdır; plansız bir hipotez
+kanıtlanmış ne de uygulanmıştır. Bir `[H]` yapıtı bir olgunlaştırma
+planıyla eşleştirilir; çekirdek kataloğunda, plansız bir hipotez
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
-uyarısını tetikler.
+uyarısını tetikler. (Mevcut ayrıştırıcı/derleyici geçişinde `@plan(...)`
+henüz `DiagnosticContext.has_plan_attribute` içine bağlanmadığından
+`AP-034` şu anda her `Lifecycle.Hypothesis` cog'u üzerinde tetiklenir;
+`parse_lifecycle` ayrıca `Hypothesis(...)` varyantını
+`ConfidenceLevel.Medium`'a, `Conditional(...)` varyantını boş bir koşul
+listesine ve `Retracted(...)` varyantını `replacement: Maybe.None`
+değerine normalleştirir.)
 
 **İşlenmiş örnek:**
 
@@ -333,9 +343,10 @@ Geriye dönük uyumluluk için iki ek `Lifecycle` varyantı daha vardır:
 - **`Plan(target_completion: Text)`** — "taahhüt edilmiş ancak henüz
   uygulanmamış" için ATS-V eski varyantı. `[P]` Postulattan farklıdır;
   `lifecycle_cve_glyph` değişmez `"Plan"` dizgisini döndürür (yedi
-  sembollü alfabenin dışında). Yeni kodlar `@plan(...)` özniteliğiyle
-  `[H]` Hipotezi veya saplama (stub) gerçekleştirimli `[D]` Tanımı
-  tercih ETMELİDİR.
+  sembollü alfabenin dışında). Yeni kodlar `[H]` Hipotezi (bir
+  olgunlaştırma planıyla birlikte; `@plan(...)` özniteliğinin henüz
+  `has_plan_attribute` içine bağlanmadığını unutmayın) veya saplama
+  (stub) gerçekleştirimli `[D]` Tanımı tercih ETMELİDİR.
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** — "kullanımdan
   kaldırılmış, silinmesi planlanmış" için eski varyant
   (`lifecycle_cve_glyph` tarafından `"O"` olarak işlenir; çekirdek alanı
@@ -354,7 +365,7 @@ mevcuttur.
 | Tanılama iletisi | `[T]` |
 | Çekirdek `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | Denetim külliyatı JSON (`--arch-corpus`) | `"lifecycle_tag": "theorem"` |
-| LSP üzerine gelme (hover) | `[T] theorem · since v1.0` |
+| LSP üzerine gelme (hover) (`verum_lsp/src/hover.rs`) | Henüz işlenmiyor (LSP hover şu anda `@arch_module` / `Lifecycle` gliflerini değil, öğe türlerini/belgelerini gösterir) |
 
 `verum export` yalnızca `typed-ir` ve `owl2-fs` biçimlerini destekler
 ve haricî kanıt yardımcısı teorem dışa aktarımını (`coq`, `lean`, `agda`,

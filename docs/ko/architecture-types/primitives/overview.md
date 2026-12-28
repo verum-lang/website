@@ -5,7 +5,7 @@ description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, St
 slug: "/ko/docs/architecture-types/primitives"
 locale: "ko"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # 아키텍처 기본 요소 {#the-architectural-primitives}
@@ -271,20 +271,27 @@ ATS-V 단계는 이를 서로 맞물리는 여덟 가지 의무로 해석합니�
    Cubical에 대한 외부 인용에는 펑터 브리지(`AP-005`, `AP-026`)가 필요합니다.
 3. **Stratum** — `LFnd`에 자리 잡습니다. `LAbs` 선언은 무조건 거부됩니다
    (`AP-011 AbsoluteBoundaryAttempt`).
-4. **Tier** — 본문은 AOT Tier 1을 대상으로 합니다. `@bridge_tier(...)` 없는
-   티어 간 호출은 `AP-004 TierMixing`을 유발합니다.
+4. **Tier** — 본문은 AOT Tier 1을 대상으로 합니다. 호환되지 않는 피어
+   티어는 `AP-004 TierMixing`을 유발합니다(`verum_kernel::arch_parse`에
+   `@bridge_tier(...)` 파서가 존재하지만, `check_tier_mixing`은 아직
+   불일치를 억제하기 위해 `@bridge_tier`를 참조하지는 않습니다).
 5. **Capability `requires`** — 본문이 행사할 수 있는 권한(원장 읽기, 정산 쓰기,
    아웃바운드 gRPC, 로거, 설정)을 고정합니다. `requires` 밖의 인식된 본문
    capability는 `AP-001 CapabilityEscalation`을 유발합니다.
 6. **Capability `exposes`** — 합성 피어에게 제공되는 표면을 선언합니다
-   (`B.requires ⊆ A.exposes`, `AP-018 MissingHandoff`로 검사). 이는 본문
-   자체의 권한을 확장하지 않습니다.
+   (`B.requires ⊆ A.exposes`, `verum_kernel::arch_composition` 및 커널
+   프로브에서 `AP-018 MissingHandoff`로 강제됨; `phase_ats_v`에는 아직
+   연결되지 않음). 이는 본문 자체의 권한을 확장하지 않습니다.
 7. **Boundary 불변식** — all-or-nothing 의미론, 인증 우선 처리,
-   백프레셔 준수를 선언합니다(`AP-012 InvariantViolation`,
-   `AP-014 UnauthenticatedCrossing`).
-8. **Composition** — 비순환성(`AP-003`), 피어 수명 주기 순서
-   (`AP-009` / `AP-024`), 피어 기반 호환성(`AP-005` / `AP-019`) 검사를 위해
-   `payment.fraud`와 `payment.audit`으로 나가는 피어 간선을 선언합니다.
+   백프레셔 준수를 선언합니다(`AP-012 InvariantViolation`과
+   `AP-014 UnauthenticatedCrossing`은 `verum_kernel::arch_anti_pattern`에
+   있으며, 현재는 `phase_ats_v`의 본문 순회에서 채워지기보다 `arch_probe`
+   / 단위 테스트를 통해 실행됩니다).
+8. **Composition** — 피어 수명 주기 순서(`AP-009` / `AP-024`) 및 피어
+   기반 호환성(`AP-005` / `AP-019`)을 위해 `payment.fraud`와
+   `payment.audit`으로 나가는 피어 간선을 선언합니다. 순환 탐지(`AP-003`)는
+   해석된 `mount` 간선에 대해 `verum audit --arch-corpus`에서 실행됩니다
+   (`phase_ats_v`의 `composes_with`에서는 아직 연결되지 않음).
 
 이러한 의무는 타입 시스템 내부에 자리합니다. ATS-V 단계는 일반 타입 오류와 함께
 각 위반에 대해 안정적인 `ATS-V-AP-NNN` 진단을 발행합니다.

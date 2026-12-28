@@ -5,7 +5,7 @@ description: "Primitif MsfsStratum: profil keterterimaan logis sebuah cog (LFnd 
 slug: "/id/docs/architecture-types/primitives/stratum"
 locale: "id"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "7563d3a9b42faab4"
+canonicalSha256: "32ffea82b3b72ca3"
 ---
 
 # Stratum — stratum keterterimaan logis {#stratum-logical-admissibility-stratum}
@@ -172,14 +172,17 @@ bersama perangkat koordinat MSFS tingkat teorema milik Verum:
 
 - **`verum audit --arch-corpus`** menelusuri setiap cog beranotasi,
   melaporkan tag `foundation` dan `stratum` masing-masing cog, dan
-  menjalankan semua 46 pemeriksaan anti-pola — termasuk
+  menjalankan pemeriksaan anti-pola yang terhubung ke korpus — termasuk
   [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
-  (`LAbs` yang tidak dapat diterima),
-  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)
-  (ketidakcocokan fondasi lintas-cog), dan
+  (`LAbs` yang tidak dapat diterima) dan
+  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) /
+  [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)
+  (ketidakcocokan fondasi lintas-cog). Pemeriksaan fondasi
+  badan-terhadap-deklarasi
   [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
-  (konstruk badan yang menyitasi fondasi asing yang tidak secara langsung
-  tercakup oleh `Foundation` yang dideklarasikan).
+  berjalan di `phase_ats_v` kompilator (perhatikan bahwa
+  `verum audit --arch-corpus` membiarkan `foreign_foundation_constructs`
+  kosong).
 - **`verum audit --coord`**, **`--coord-consistency`**, dan
   **`--no-coord`** menghitung dan memvalidasi koordinat MSFS tingkat
   teorema `(Framework, ν, τ)` atas suku-suku bukti (lihat

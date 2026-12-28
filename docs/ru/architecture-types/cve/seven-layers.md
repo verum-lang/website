@@ -5,7 +5,7 @@ description: "Одни и те же три вопроса CVE дают разн�
 slug: "/ru/docs/architecture-types/cve/seven-layers"
 locale: "ru"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — семь уровней (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -137,9 +137,10 @@ Verum стратифицирует применение CVE на **семь ур
 (`KernelSoundness.lean`) в `target/audit-reports/kernel-soundness/`
 (отдельный флаг `--external-prover-replay` запускает внешние
 доказыватели); `verum smt-stats` читает телеметрию маршрутизации сессии
-(`smt-stats.json`) из недавних запусков `verum build`, `verum check`
-или `verum verify` и сообщает число целей, исходы, обезличенную
-диспетчеризацию стратегий (`Single-engine routing`,
+(`smt-stats.json`), сохранённую командой `verum build` (подкоманды
+`check` и `verify` в настоящее время не вызывают
+`smt_stats::persist_stats`), и сообщает число целей, исходы,
+обезличенную диспетчеризацию стратегий (`Single-engine routing`,
 `Parallel (thorough)`, `Cross-validated`) и разбивку по теориям.
 
 **Почему этот уровень отличается от L1:** сертификат доказательства
@@ -190,10 +191,15 @@ capabilities, жизненный цикл, фундамент, уровень, �
 **Шлюзы аудита на этом уровне:**
 
 - `verum audit --arch-discharges` вызывает 20 интринсиков ядра ATS-V в
-  `audit.rs` и перечисляет каталог из 46 паттернов (`AP-001`..`AP-046`).
-- `verum audit --arch-corpus` и фаза компилятора `ats_v_phase`
+  `audit.rs` (соответствующих перечню `ARCH_CLAIMS` из 28 записей и
+  каталогу из 46 паттернов `AP-001`..`AP-046`).
+- `verum audit --arch-corpus` и фаза компилятора `phase_ats_v`
   проверяют аннотированные cog по всему проекту на соответствие
-  каталогу антипаттернов.
+  подключённому подмножеству каталога из 46 паттернов (помодульные
+  декларации, выведенные capabilities, циклы рёбер монтирования,
+  проверки фундаментов/жизненного цикла смежных модулей и правила
+  честности доказательств; неподключённые предикаты ядра по-прежнему
+  проверяются через `arch_probe` и тесты ядра).
 - `verum audit --counterfactual` запускает контрфактическую батарею
   корректности из пяти записей по базовой линии из 11 метрик.
 - `verum audit --adjunctions` верифицирует четыре канонических

@@ -5,7 +5,7 @@ description: "La cronaca di autoapplicazione §20.4 — come la specifica dell'a
 slug: "/it/docs/architecture-types/cve/architectural-revisions"
 locale: "it"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE — cronaca delle revisioni architetturali {#cve-architectural-revisions-chronicle}
@@ -250,9 +250,10 @@ preservazione senza modifiche).
 - [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)
   scatta a gravità `Error` su qualsiasi cog `strict: true` privo
   di un `Purpose` dichiarato — predicato `check_boundless_audit`
-  in `crates/verum_kernel/src/arch_anti_pattern.rs`;
-- la funzione di terminazione del dispatcher di audit consulta le
-  soglie dichiarate prima di emettere un verdetto.
+  in `crates/verum_kernel/src/arch_anti_pattern.rs` (attualmente
+  verifica `d.purpose.is_some()`; `k_min`/`v_min`/`e_min` vengono
+  analizzati e memorizzati su `ShapeDeclarations` per i consumatori
+  di audit a valle).
 
 ### Difetto 3 — Universalismo cognitivo-metodologico implicito {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -572,18 +573,23 @@ classe e da un anti-pattern dedicato su entrambi i lati:
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`**
    — impacchetta il testimone accanto a `purpose`, `substrate`,
    `anchoring` ed `e_sense`.
-4. **`AP-040 SelfReferenceWithoutOperator`** — scatta (`Error` in
-   modalità strict, `Warning` altrimenti) quando la `Shape` del cog
-   esibisce un pattern auto-X (`self_path` in `composes_with`, tag
-   di risorsa `Read`/`Write` o tag `CustomCapability` in
-   `exposes`/`requires`) mentre `declarations.self_reference` è
-   `Maybe.None`.
+4. **`AP-040 SelfReferenceWithoutOperator`** — predicato del kernel
+   (`check_self_reference_without_operator`) che scatta (`Error` in
+   modalità strict, `Warning` altrimenti) quando viene fornito
+   `ctx.self_module_path` e la `Shape` del cog esibisce un pattern
+   auto-X (`self_path` in `composes_with`, tag di risorsa
+   `Read`/`Write` o tag `CustomCapability` in `exposes`/`requires`)
+   mentre `declarations.self_reference` è `Maybe.None`. (Quando
+   `ctx.self_module_path` è vuoto, il predicato restituisce `None`;
+   il collegamento di `self_module_path` in `phase_ats_v`,
+   `verum arch check` e `verum audit --arch-corpus` è tracciato
+   separatamente rispetto al predicato del kernel e alla probe.)
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    ponte di scarica del kernel in `core/architecture/anti_patterns.vr`.
 
 La chiusura promuove il §16 da protocollo di revisione informale a
-proprietà architetturale L4 tipizzata imposta in fase di verifica.
-Vedi:
+proprietà architetturale L4 tipizzata nel catalogo del kernel e nella
+suite di probe. Vedi:
 
 - [voce `AP-040`](../anti-patterns/articulation.md#ap-040) per il
   predicato, l'ambito di rilevamento e la ricetta di rimedio.

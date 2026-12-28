@@ -5,7 +5,7 @@ description: "Capability プリミティブ：すべてのアーキテクチャ�
 slug: "/ja/docs/architecture-types/primitives/capability"
 locale: "ja"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability — 第一級の可能性 {#capability-first-class-possibility}
@@ -192,7 +192,7 @@ public fn registry_capabilities() -> List<Capability> {
 }
 ```
 
-どちらもまったく同じ正準の `Capability` バリアント値を生成します。クロスサイドピンスイート（[cross-side-pin](../cross-side-pin.md)）は、13 個のケイパビリティビルダーと 2 個の有効期限ビルダーすべてが安定したシグネチャで `core/architecture/types.vr` に存在することを検証します。
+どちらもまったく同じ正準の `Capability` バリアント値を生成します。クロスサイドピンスイート（[cross-side-pin](../cross-side-pin.md)、`pin_capability_variants_aligned` 経由）は、`core/architecture/types.vr` と `verum_kernel` の間で 9 個の `Capability` バリアント、`capability_tag`、および `CapabilitySchema` を固定（pin）します。13 個の `capability_*` ヘルパービルダーと 2 個の `expiration_*` ヘルパービルダーは、それらのバリアント上に直接構築された純粋な Verum の利便性コンストラクタです。
 
 ### 4.6 正準バリアントを直接使うべき場面 {#4-6-when-to-use-canonical-variants-directly}
 
@@ -278,7 +278,7 @@ module my_app.keygen;
 | `1` | 線形（linear） — 束縛は厳密に 1 回だけ使用しなければならない |
 | `omega` | 非制限（unrestricted） — 束縛は自由に使用できる（デフォルト） |
 
-ケイパビリティの*束縛*は、その束縛箇所の数量規律を継承します。線形ケイパビリティ — 厳密に 1 回だけ行使できるもの — は `@quantity(1)` のもとで束縛されます（違反には `AP-002 CapabilityLeak` および `AP-016 CapabilityDuplication` のフラグが立てられます）。`Capability` *型*自体は小さく保たれ（9 バリアント）、多重度は既存の部分構造サーフェスに委譲されます。
+ケイパビリティの*束縛*は、その束縛箇所の数量規律を継承します。線形ケイパビリティ — 厳密に 1 回だけ行使できるもの — は `@quantity(1)` のもとで束縛されます（違反は `verum_kernel::arch_anti_pattern` 内の `AP-002 CapabilityLeak` および `AP-016 CapabilityDuplication` に対応しますが、これらはカーネルのテスト／プローブを通じて実行されており、`PhaseInputs` や `verum audit --arch-corpus` にはまだ配線されていません）。`Capability` *型*自体は小さく保たれ（9 バリアント）、多重度は既存の部分構造サーフェスに委譲されます。
 
 ## 9. Capability とコンテキストシステム — 両者の橋渡し {#9-capability-and-the-context-system-bridging-the-two}
 

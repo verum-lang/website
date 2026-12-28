@@ -5,7 +5,7 @@ description: "Таблиця істинності над осями C/V/E, як�
 slug: "/uk/docs/architecture-types/cve/seven-configurations"
 locale: "uk"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — сім конфігурацій {#cve-seven-configurations}
@@ -142,17 +142,21 @@ Error>` є артефактом класу Теорема *за умови*, щ�
 **Питання:** *це спекуляція, чернетка чи продакшен?*
 
 `[H]` Гіпотеза має лише *часткову* C — артефакт *сформульований*, але
-не реалізований. Осі V та E відсутні. Гіпотеза ПОВИННА нести план
-дозрівання
+не реалізований. Осі V та E відсутні. Гіпотеза спроєктована так, щоб
+нести план дозрівання
 ([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
-інакше ког спричиняє
+який перевіряється через
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(У поточному проході компілятора атрибут `@plan(...)` ще не розбирається
+в `DiagnosticContext.has_plan_attribute`, тому `AP-034` наразі
+спрацьовує на кожному когу `Lifecycle.Hypothesis` незалежно від
+прикріпленого атрибута `@plan(...)`.)
 
 **Розібраний приклад:** дослідницький ког `my_app.experimental.zk_proof`
 формулює майбутню можливість доведень із нульовим розголошенням, але не
 має ані реалізації, ані тестів, ані доведення. Ког має статус `[H]`
-`Lifecycle.Hypothesis(ConfidenceLevel.High)` із
-`@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` у супроводі свого плану
+дозрівання (`@plan(target: "v0.5", ...)`).
 
 ## 7. Комірка 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Інтерпретація {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -237,7 +241,7 @@ Error>` є артефактом класу Теорема *за умови*, щ�
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(перехідний)* | E без C є артефактом чорної скриньки; повинна дозріти до `[H]` (із C-планом) або бути видаленою |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(перехідний)* | часткові V та E без C — лише описова |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(перехідний)* | одна лише часткова V — описова |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(перехідний)* | виконуваний код без специфікації чи свідчення — повинна дозріти до `[H]` із `@plan(...)` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(перехідний)* | виконуваний код без специфікації чи свідчення — повинна дозріти до `[H]` із планом дозрівання (`@plan(...)`) |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(перехідний)* | одна лише часткова E — описова |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Інтерпретація | порожня комірка — збігається з коміркою 6 з §1 |
 | $\bot$ | н/з | н/з | н/з | `[✗]` Відкликане | метастан поза $\mathcal{M}^3$: свідоме відкликання; запис зберігається як негативний приклад |

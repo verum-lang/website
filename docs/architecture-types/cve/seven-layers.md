@@ -132,10 +132,11 @@ checks rule-list drift and emits abstract rule-model files for
 under `target/audit-reports/kernel-soundness/` (separate
 `--external-prover-replay` drives external provers);
 `verum smt-stats` reads session routing telemetry
-(`smt-stats.json`) from recent `verum build`, `verum check`, or
-`verum verify` runs and reports goal counts, outcomes, anonymized
-strategy dispatch (`Single-engine routing`, `Parallel (thorough)`,
-`Cross-validated`), and per-theory breakdowns.
+(`smt-stats.json`) persisted by `verum build` (the `check` and
+`verify` subcommands do not currently call `smt_stats::persist_stats`)
+and reports goal counts, outcomes, anonymized strategy dispatch
+(`Single-engine routing`, `Parallel (thorough)`, `Cross-validated`),
+and per-theory breakdowns.
 
 **Why this layer is distinct from L1:** a proof certificate
 (L1) may be re-checkable (L1 V-positive) independently of whether
@@ -187,11 +188,14 @@ without runtime artefacts?
 **Audit gates at this layer:**
 
 - `verum audit --arch-discharges` dispatches the 20 ATS-V kernel
-  intrinsics in `audit.rs` and enumerates the 46-pattern catalog
-  (`AP-001`..`AP-046`).
-- `verum audit --arch-corpus` and the compiler's `ats_v_phase`
-  check annotated cogs across the project against the anti-pattern
-  catalog.
+  intrinsics in `audit.rs` (corresponding to the 28-entry
+  `ARCH_CLAIMS` roster and the 46-pattern catalog `AP-001`..`AP-046`).
+- `verum audit --arch-corpus` and the compiler's `phase_ats_v`
+  check annotated cogs across the project against the wired subset of
+  the 46-pattern catalog (per-cog declarations, inferred capabilities,
+  mount-edge cycles, peer foundation/lifecycle checks, and proof-honesty
+  rules; unwired kernel predicates remain exercised via `arch_probe`
+  and kernel tests).
 - `verum audit --counterfactual` runs the five-entry
   counterfactual soundness battery over the 11-metric baseline.
 - `verum audit --adjunctions` verifies the four canonical

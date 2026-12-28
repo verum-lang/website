@@ -5,7 +5,7 @@ description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, St
 slug: "/tr/docs/architecture-types/primitives"
 locale: "tr"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # Mimari İlkeler {#the-architectural-primitives}
@@ -293,21 +293,31 @@ ATS-V aşaması bunu birbiriyle bağlantılı sekiz yükümlülük olarak okur:
    (`AP-005`, `AP-026`).
 3. **Stratum** — `LFnd` katmanında yerleşir; `LAbs` bildirilmesi
    koşulsuz olarak reddedilir (`AP-011 AbsoluteBoundaryAttempt`).
-4. **Tier** — gövde AOT katman 1'i hedefler; `@bridge_tier(...)` olmadan
-   yapılan katmanlar arası çağrılar `AP-004 TierMixing` tetikler.
+4. **Tier** — gövde AOT katman 1'i hedefler; uyumsuz eş katmanlar
+   `AP-004 TierMixing` tetikler (`@bridge_tier(...)` ayrıştırıcısı
+   `verum_kernel::arch_parse` içinde mevcuttur, ancak `check_tier_mixing`
+   uyumsuzlukları bastırmak için henüz `@bridge_tier`'e danışmaz).
 5. **Capability `requires`** — gövdenin neleri kullanabileceğini sabitler
    (defter okumaları, mutabakat yazmaları, giden gRPC, günlükleyici,
    yapılandırma). `requires` dışındaki tanınmış herhangi bir gövde yetkisi
    `AP-001 CapabilityEscalation` tetikler.
 6. **Capability `exposes`** — bileşen eşlere sunulan yüzeyi bildirir
-   (`B.requires ⊆ A.exposes`, `AP-018 MissingHandoff` ile denetlenir);
-   gövdenin kendi izinlerini genişletmez.
+   (`B.requires ⊆ A.exposes`, `verum_kernel::arch_composition` içinde ve
+   çekirdek sondalarında `AP-018 MissingHandoff` ile zorlanır;
+   `phase_ats_v` içinde henüz bağlı değildir); gövdenin kendi izinlerini
+   genişletmez.
 7. **Boundary invariants** — ya-hep-ya-hiç semantiğini, önce kimlik
    doğrulamalı işlemeyi ve geri basınç uyumunu bildirir
-   (`AP-012 InvariantViolation`, `AP-014 UnauthenticatedCrossing`).
-8. **Composition** — çevrimsizlik (`AP-003`), eş yaşam döngüsü sıralaması
-   (`AP-009` / `AP-024`) ve eş temel uyumluluğu (`AP-005` / `AP-019`)
-   için `payment.fraud` ve `payment.audit`'e giden eş kenarlarını bildirir.
+   (`AP-012 InvariantViolation` ve `AP-014 UnauthenticatedCrossing`,
+   `verum_kernel::arch_anti_pattern` içinde yer alır ve bugün
+   `phase_ats_v` içindeki gövde taramalarından beslenmek yerine
+   `arch_probe` / birim testleri aracılığıyla çalıştırılır).
+8. **Composition** — eş yaşam döngüsü sıralaması (`AP-009` / `AP-024`) ve
+   eş temel uyumluluğu (`AP-005` / `AP-019`) için `payment.fraud` ve
+   `payment.audit`'e giden eş kenarlarını bildirir; çevrim algılama
+   (`AP-003`), `verum audit --arch-corpus` içinde çözümlenmiş `mount`
+   kenarları üzerinden çalışır (`phase_ats_v` içinde henüz
+   `composes_with`'ten bağlanmamıştır).
 
 Bu yükümlülükler tür sisteminin içinde yaşar. ATS-V aşaması, olağan
 tür hatalarının yanında her ihlal için kararlı `ATS-V-AP-NNN` tanıları

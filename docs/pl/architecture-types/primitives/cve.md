@@ -5,7 +5,7 @@ description: "Strona CVE standardu ATS-V: deklaracje Purpose z progami K/V/E, no
 slug: "/pl/docs/architecture-types/primitives/cve"
 locale: "pl"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "3b0ef8b345b9697b"
+canonicalSha256: "8369a7fe0fb48889"
 ---
 
 # CVE — prymitywy Konstruktywne / Weryfikowalne / Wykonywalne {#cve-constructive-verifiable-executable-primitives}
@@ -320,20 +320,24 @@ wywołania tych czterech inteligentnych konstruktorów (na przykład
 | `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | Ciągły endofunktor w kategorii kozupełnej (punkt stały algebry początkowej) |
 
 W przypadku niestandardowych twierdzeń o punkcie stałym
-(`fixpoint_class_custom_fixpoint("...")`) cytowanie musi występować w
-`@framework(...)` oraz być wyliczalne za pomocą
-`verum audit --framework-axioms`. Cog operatora wskazywany przez
-`operator` musi mieć cykl życia `≥ Conditional`.
+(`fixpoint_class_custom_fixpoint("...")`) należy połączyć cytowanie z
+`@framework(...)`, tak aby `verum audit --framework-axioms` wyliczało
+cytowaną podstawę. (Zauważ, że samo `check_self_reference_without_operator`
+sprawdza wyłącznie `d.self_reference.is_some()`, gdy `ctx.self_module_path`
+jest niepuste — nie bada automatycznie cyklu życia coga operatora ani nie
+weryfikuje krzyżowo `@framework(...)`.)
 
 ### 6.2 Cogi niesamoodnoszące się {#6-2-non-self-referential-cogs}
 
-Cogi niesamoodnoszące się pozostawiają `self_reference: Maybe.None`.
-Antywzorzec
+Cogi niesamoodnoszące się pozostawiają `self_reference: Maybe.None`. W
+`verum_kernel::arch_anti_pattern` antywzorzec
 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
 uruchamia się (`Error` w trybie ścisłym, `Warning` w trybie miękkim)
-ilekroć własna ścieżka coga pojawia się w `composes_with` lub w celu
-uprawnienia na liście `exposes` / `requires` bez zadeklarowanego
-`SelfReferenceWitness`.
+ilekroć `ctx.self_module_path` jest niepuste i pojawia się w `composes_with`
+lub w celu uprawnienia na liście `exposes` / `requires`, podczas gdy
+`self_reference` ma wartość `Maybe.None`. (`ctx.self_module_path` jest
+ćwiczone przez testy jądra oraz `arch_probe`; nie jest jeszcze wypełniane
+przez `phase_ats_v`, `verum arch check` ani `verum audit --arch-corpus`.)
 
 ## 7. `CveAxisMode` — flaga obecności per oś {#7-cveaxismode-per-axis-presence-flag}
 
@@ -434,7 +438,7 @@ Odczyt deklaracji:
   weryfikacji śladów protokołu.
 - Jego `e_sense` to kanoniczne `StructuralReadiness`.
 - Jego świadek `self_reference` wskazuje cog operatora, cog punktu
-  stałego oraz `fixpoint_class_banach()`, spełniając `AP-040`.
+  stałego oraz `fixpoint_class_banach()`, spełniając `AP-040` (`d.self_reference.is_some()`).
 
 ## 10. Stabilne znaczniki diagnostyczne i funkcje pomocnicze {#10-stable-diagnostic-tags-and-helpers}
 
@@ -484,9 +488,9 @@ reguły trybu ścisłego są następujące:
 |---|---|---|
 | `purpose`        | `Maybe.None` (awaryjnie `purpose_default()`: `FullWitness` / `TypecheckPlusTests` / `StructurallyReady`) | `strict: true` bez `purpose` wyzwala `AP-037 BoundlessAudit` (`Error`) |
 | `substrate`      | `Maybe.None` (domyślnie `AnalyticDecompositional`) | `strict: true` + `Lifecycle.Theorem` bez `substrate` wyzwala `AP-038 ImplicitSubstrate` (`Error`) |
-| `anchoring`      | `Maybe.None` (domyślnie `CurryHowardLawvere`) | `Lifecycle.Theorem` przy fundamencie spoza CHL bez `anchoring` wyzwala `AP-039 AnchoringOverextension` (`Error` w ścisłym, `Warning` w miękkim) |
+| `anchoring`      | `Maybe.None` (domyślnie `CurryHowardLawvere`) | `Lifecycle.Theorem` przy fundamencie spoza CHL bez `anchoring` wyzwala `AP-039 AnchoringOverextension` (`Error` w ścisłym, `Warning` w miękkim); zauważ, że `parse_foundation` akceptuje obecnie jedynie 6 fundamentów CHL, więc `AP-039` jest ćwiczone programowo |
 | `e_sense`        | `Maybe.None` (kanoniczna wartość domyślna `StructuralReadiness`) | Niekanoniczne znaczenia są odróżniane od CVE-E przez `executability_sense_is_canonical_e` |
-| `self_reference` | `Maybe.None` (brak samoodniesienia) | Kształt samoodnoszący się bez świadka wyzwala `AP-040 SelfReferenceWithoutOperator` (`Error` w ścisłym, `Warning` w miękkim) |
+| `self_reference` | `Maybe.None` (brak samoodniesienia) | Kształt samoodnoszący się bez świadka wyzwala `AP-040 SelfReferenceWithoutOperator` (`Error` w ścisłym, `Warning` w miękkim), gdy dostarczone jest `ctx.self_module_path` (jeszcze niepodpięte w kompilatorze/CLI) |
 
 ## 12. Samozastosowanie — mechanizm CVE typuje samego siebie {#12-self-application-the-cve-machinery-types-itself}
 

@@ -5,7 +5,7 @@ description: "Foundation 原语：ZfcTwoInacc、Hott、Cubical、Cic、Mltt、Ef
 slug: "/zh/docs/architecture-types/primitives/foundation"
 locale: "zh"
 canonicalId: "architecture-types/primitives/foundation"
-canonicalSha256: "81df84a1a60e7f99"
+canonicalSha256: "aef57ac7ef4c4b2b"
 ---
 
 # Foundation——元理论画像 {#foundation-meta-theoretic-profile}
@@ -51,7 +51,7 @@ public type Foundation is
 
 `Foundation` 变体类型包含七个构造器，而 `ZfcTwoInacc` 是整个 `core/` 中的标准标签——包括 `core/math/hott.vr` 与 `core/math/cubical.vr`。这些模块*暴露*了 HoTT 与立方类型论原语，但它们的 `.vr` 源码本身是以 Verum 的标准 ZFC 元理论实现的。
 
-非 ZFC 的规范变体（`Hott`、`Cubical`、`Cic`、`Mltt`、`Eff`）仅保留给其自身 `.vr` 语义需要该基础理论公理才能确保可靠性的 cog。若将基于 ZFC 实现的 cog 标记为 `Foundation.Hott`，同时却引用仅 ZFC 可用的公理，则会触发 [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)。
+非 ZFC 的规范变体（`Hott`、`Cubical`、`Cic`、`Mltt`、`Eff`）仅保留给其自身 `.vr` 语义需要该基础理论公理才能确保可靠性的 cog。在 `verum_kernel::arch_anti_pattern` 中，声明与所引用公理相矛盾的基础理论对应于 [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023)（目前在内核测试/探针中验证；`foundation_forgeries` 尚未由 `phase_ats_v` 或 `verum audit --arch-corpus` 填充）。
 
 ## 3. 基础理论兼容性表 {#3-foundation-compatibility-table}
 
@@ -69,7 +69,7 @@ public type Foundation is
 
 ## 4. 桥接基础理论——`@framework(bridge_corpus, ...)` 与 `@arch_corpus` {#4-bridging-foundations-framework-bridgecorpus-and-archcorpus}
 
-当处于不兼容基础理论下的两个 cog 需要组合时，ATS-V 通过两种真实的属性表面记录跨基础理论桥接：
+当处于不兼容基础理论下的两个 cog 需要组合时，ATS-V 通过两种属性表面记录跨基础理论接缝：
 
 1. **在桥接公理或定理上附加引文标记**，使用 `@framework(bridge_corpus, "...")`：
 
@@ -78,7 +78,7 @@ public type Foundation is
 public axiom lift_hott_to_zfc() -> Bool;
 ```
 
-2. **语料库级桥接声明**，使用 `@arch_corpus(foundation_bridges: [...])`（由 `verum_kernel::arch_parse::parse_arch_corpus` 解析）：
+2. **语料库级桥接声明**，使用 `@arch_corpus(foundation_bridges: [...])`（由 `verum_kernel::arch_parse::parse_arch_corpus` 解析，目前在内核单元测试之外尚无编译器/CLI 调用方）：
 
 ```verum
 @arch_corpus(
@@ -95,11 +95,10 @@ public axiom lift_hott_to_zfc() -> Bool;
 module my_app.root;
 ```
 
-该桥接会产生如下效果：
+关于当前检查器接入状态的说明：
 
-- 为所命名的配对授权跨基础理论组合，使审计员能够看清 `AP-005 FoundationDrift` 是经过桥接而非被忽略。
-- 作为项目机器可读可信边界的一部分，呈现在 `verum audit --framework-axioms` 与 `verum audit --foundation-profiles` 中。
-- 将解释定理显式化——跨越该接缝的可靠性依托于所引用的解释。
+- `@framework(bridge_corpus, "...")` 作为项目机器可读可信边界的一部分，呈现在 `verum audit --framework-axioms` 与 `verum audit --foundation-profiles` 中，使审计员能够看清显式的解释定理。
+- 目前 `check_foundation_drift`（`AP-005`）与 `check_foundation_consistency`（`CorpusInvariant.FoundationConsistency`）均不会依据 `foundation_bridges` 或 `@framework(bridge_corpus, ...)` 来抑制不兼容的基础理论配对；自动化的桥接感知抑制机制尚未接入编译器或 CLI。
 
 ## 5. 为何基础理论至关重要——可靠性影响 {#5-why-foundations-matter-soundness-consequences}
 
@@ -174,7 +173,7 @@ public fn lambda_pi_foundation() -> Foundation {
 |--------|--------|----------|
 | [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) | 直接组合 | 在没有桥接的情况下组合两个基础理论既不相同也不直接蕴涵（`Mltt → Cic`、`Hott → Cubical`）的 cog |
 | [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) | 多跳（`depth ≥ 2`） | 传递 `composes_with` 链在没有桥接的情况下到达不兼容的基础理论 |
-| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | 声明 ↔ 引文 | 声明的 `Shape.foundation` 与 `@framework(...)` 声明所引用的框架语料库相矛盾 |
+| [`AP-023 FoundationForgery`](../anti-patterns/articulation.md#ap-023) | 声明 ↔ 引文 | 声明的 `Shape.foundation` 与所引用的框架公理相矛盾（该内核谓词已在测试/探针中验证；`foundation_forgeries` 尚未接入编译器/CLI） |
 | [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) | 声明 ↔ 函数体 | 函数体引用了来自外来基础理论的构造，且该基础未被 `Shape.foundation` 直接蕴涵 |
 
 此外，[`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) 要求任何位于六大 CHL 域基础理论之外的 `[T]` `Theorem` cog 显式声明 `declarations.anchoring`。
@@ -209,7 +208,7 @@ module my_app.bridges.hott_to_zfc;
 public axiom interpret_hott_in_zfc() -> Bool;
 ```
 
-与语料库根处的 `@arch_corpus(foundation_bridges: [("my_app.research.eq_proofs", "bridge_corpus")])` 配对后，审计流水线会通过 `verum audit --arch-corpus` 枚举每个 cog 声明的基础理论，并通过 `verum audit --framework-axioms` 与 `verum audit --foundation-profiles` 呈现起关键支撑作用的桥接引文。
+`verum audit --arch-corpus` 会枚举每个 cog 声明的基础理论（通过 `AP-005` / `AP-019` 标记未桥接的跨基础理论对等方），而 `verum audit --framework-axioms` 与 `verum audit --foundation-profiles` 则会呈现起关键支撑作用的 `@framework(bridge_corpus, ...)` 引文。（`@arch_corpus(foundation_bridges: ...)` 在内核测试中由 `verum_kernel::arch_parse::parse_arch_corpus` 解析，尚未在 CLI 中接入以抑制 `AP-005`。）
 
 ## 10. 交叉引用 {#10-cross-references}
 

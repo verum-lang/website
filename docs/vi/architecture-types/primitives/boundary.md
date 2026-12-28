@@ -5,7 +5,7 @@ description: "Nguyên thủy Boundary: mọi thông điệp đi qua ranh giới 
 slug: "/vi/docs/architecture-types/primitives/boundary"
 locale: "vi"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "552061ace7e7763c"
+canonicalSha256: "ac4162aa954df659"
 ---
 
 # Boundary — lưu lượng liên cog định kiểu {#boundary-typed-cross-cog-traffic}
@@ -94,11 +94,16 @@ Năm bất biến chuẩn:
   dụ: thứ tự lặp `Map` không có thứ tự trong tải trọng đã tuần tự hóa)
   vi phạm bất biến này.
 - **`AuthenticatedFirst`** — quá trình xác thực hoàn tất trước khi bất
-  kỳ byte tải trọng nào được xử lý. Một ranh giới mạng bỏ qua
+  kỳ byte tải trọng nào được xử lý. Trong bộ kiểm tra phản mẫu của nhân
+  (`verum_kernel::arch_anti_pattern`), một ranh giới mạng bỏ qua
   `AuthenticatedFirst` sẽ kích hoạt
-  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014);
-  một thân hàm đọc tải trọng trước khi xác thực sẽ vi phạm bất biến đã
-  khai báo ([`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)).
+  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014),
+  và một mục bất biến không đạt sẽ kích hoạt
+  [`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012).
+  (Hiện nay, ba kiểm tra ranh giới này — `AP-012`, `AP-013`, `AP-014` —
+  được thực thi qua `arch_probe` và các kiểm thử đơn vị của nhân;
+  `phase_ats_v` và `verum audit --arch-corpus` chưa điền các đầu vào
+  `DiagnosticContext` của chúng từ quá trình duyệt thân hàm.)
 - **`BackpressureHonoured`** — các thao tác ghi đi ra tôn trọng tín
   hiệu điều khiển lưu lượng mà không tạo hàng đợi không giới hạn; vi
   phạm điều này kích hoạt `AP-012 InvariantViolation`.
@@ -190,7 +195,12 @@ ranh giới `DiagnosticContext` của nhân (`boundary_invariant_status`,
 
 ## 7. Kiểm tra ranh giới trong thực tế {#7-the-boundary-check-in-action}
 
-Một ví dụ thực hành kèm chẩn đoán. Cog khai báo `AuthenticatedFirst`:
+Một ví dụ thực hành về hợp đồng `AP-012 InvariantViolation` được thực
+thi bởi `verum_kernel::arch_anti_pattern` (lưu ý rằng `phase_ats_v` và
+`verum audit --arch-corpus` chưa điền `boundary_invariant_status` từ quá
+trình duyệt thân hàm — hiện nay vị từ này được thực thi qua
+`arch_probe` và các kiểm thử đơn vị của nhân). Cog khai báo
+`AuthenticatedFirst`:
 
 ```verum
 @arch_module(preserves: [BoundaryInvariant.AuthenticatedFirst])
@@ -206,13 +216,14 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-Khi duyệt thân hàm cho thấy có truy cập tải trọng trước khi xác thực:
+Khi kiểm tra trình xử lý cho thấy có truy cập tải trọng trước khi xác thực:
 
 1. `log.info(f"received: {req.body}")` quan sát `req.body` trước khi
    xác thực hoàn tất.
 2. `validate_auth(auth)` chỉ chạy sau đó.
 
-Chẩn đoán (`AP-012 InvariantViolation`):
+Dạng chẩn đoán (`AP-012 InvariantViolation`, sử dụng `help:` cho biện
+pháp khắc phục được gợi ý):
 
 ```text
 error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
@@ -222,7 +233,7 @@ error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boun
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ đọc tải trọng đi vào trước validate_auth
    |
 note: Khai báo `@arch_module(preserves: [...])` là một khẳng định chịu tải.
-note: Gợi ý sửa: Hoặc xóa bất biến khỏi `preserves`, hoặc dời bước xác thực lên trước mọi truy cập vào req.body.
+help: Hoặc xóa bất biến khỏi `preserves`, hoặc dời bước xác thực lên trước mọi truy cập vào req.body.
 ```
 
 Mã đã sửa:

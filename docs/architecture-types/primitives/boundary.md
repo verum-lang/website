@@ -91,11 +91,16 @@ Five canonical invariants:
   unordered `Map` iteration order in a serialised payload) violate
   this invariant.
 - **`AuthenticatedFirst`** — authentication completes before any
-  payload byte is processed. A network boundary that omits
+  payload byte is processed. In the kernel anti-pattern checker
+  (`verum_kernel::arch_anti_pattern`), a network boundary that omits
   `AuthenticatedFirst` triggers
-  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014);
-  a body that reads payload before authentication violates the
-  declared invariant ([`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)).
+  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014),
+  and a failing invariant entry triggers
+  [`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012).
+  (Today these three boundary checks — `AP-012`, `AP-013`, `AP-014` —
+  are exercised via `arch_probe` and kernel unit tests; `phase_ats_v`
+  and `verum audit --arch-corpus` do not yet populate their
+  `DiagnosticContext` inputs from function-body walks.)
 - **`BackpressureHonoured`** — outbound writes respect flow-control
   signals without unbounded queues; violating it triggers
   `AP-012 InvariantViolation`.
@@ -188,7 +193,11 @@ The `preserves` field is the checkable invariant claim carried on
 
 ## 7. The boundary check in action
 
-A worked example with diagnostics. The cog declares
+A worked example of the `AP-012 InvariantViolation` contract enforced by
+`verum_kernel::arch_anti_pattern` (note that `phase_ats_v` and
+`verum audit --arch-corpus` do not yet populate
+`boundary_invariant_status` from body walks — today this predicate is
+exercised via `arch_probe` and kernel unit tests). The cog declares
 `AuthenticatedFirst`:
 
 ```verum
@@ -205,13 +214,14 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-Walking the body shows payload access before authentication:
+Inspecting the handler shows payload access before authentication:
 
 1. `log.info(f"received: {req.body}")` observes `req.body` before
    authentication completes.
 2. `validate_auth(auth)` runs only afterwards.
 
-Diagnostic (`AP-012 InvariantViolation`):
+Diagnostic shape (`AP-012 InvariantViolation`, using `help:` for the
+suggested remediation):
 
 ```text
 error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
@@ -221,7 +231,7 @@ error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boun
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
 note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
-note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
+help: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 Fixed code:

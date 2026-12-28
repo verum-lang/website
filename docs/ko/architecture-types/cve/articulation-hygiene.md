@@ -5,7 +5,7 @@ description: "반철학적 함정으로부터 CVE 프레임워크를 보호하�
 slug: "/ko/docs/architecture-types/cve/articulation-hygiene"
 locale: "ko"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE — 발화 위생 (L6) {#cve-articulation-hygiene-l6}
@@ -97,7 +97,7 @@ Verum의 발화 위생은 L6에서 세 가지 레지스터 금지를 강제합�
 
 이는 감사 주장에 대한 검토 기준입니다. 현재의 `verum audit --bundle`은 모든 진단, 인용, 보고서 필드에 걸친 보편적 L6 자기 적용 검사를 구현하지 않습니다. 이 명령은 `l4_load_bearing: false`인 실행 진단을 출력하며, 이것이 모든 발화 규칙이 검사되었다는 증명으로 제시되어서는 안 됩니다. [감사 프로토콜](../audit-protocol.md)을 참조하십시오.
 
-CVE 발화 위생 대역(`AP-033`..`AP-040`)의 구조화된 타입 수준 위반은 ATS-V 컴파일러 단계(`ats_v_phase`) 동안 `crates/verum_kernel/src/arch_anti_pattern.rs`에 의해 기계적으로 검사됩니다.
+CVE 발화 위생 대역(`AP-033`..`AP-040`)의 구조화된 타입 수준 술어는 `crates/verum_kernel/src/arch_anti_pattern.rs`에 구현되어 있습니다. 컴파일러의 ATS-V 단계(`phase_ats_v`) 동안 `AP-033`, `AP-035`(`strict: true`를 통해), `AP-037`, 그리고 `AP-038`은 파싱된 `@arch_module` 형상에 직접 연결됩니다. `has_plan_attribute`(`AP-034`), `in_mature_corpus`(`AP-035` 코퍼스 플래그), `observer_role_register_mismatches`(`AP-036`), 그리고 `self_module_path`(`AP-040`)는 아직 `phase_ats_v`에 의해 채워지지 않습니다(또한 `parse_foundation`은 여섯 개의 CHL 기반만 허용하므로, `AP-039`는 현재 프로그래밍 방식의 커널 컨텍스트와 단위/프로브 테스트를 통해 검증됩니다).
 
 ## 4. 자기 적용 — 프레임워크는 살아남는가? {#4-self-application-does-the-frame-survive}
 
@@ -257,7 +257,7 @@ public type SelfReferenceWitness is {
 
 ### 8.2 탐지 규칙 (AP-040) {#8-2-the-detection-rule-ap-040}
 
-cog의 `Shape`는 다음 중 적어도 하나가 성립할 때 **self-X 패턴**을 보입니다.
+`verum_kernel::arch_anti_pattern::check_self_reference_without_operator`에서(커널 단위 테스트 및 `arch_probe`에 의해 검증되며, `ctx.self_module_path`는 아직 `phase_ats_v`나 `verum audit --arch-corpus`에 의해 채워지지 않습니다), cog의 `Shape`는 `self_path`가 비어 있지 않고 다음 중 적어도 하나가 성립할 때 **self-X 패턴**을 보입니다.
 
 1. cog 자신의 모듈 경로(`self_path`)가 `composes_with`에 나타나는 경우(가장 흔한 배리언트).
 2. `exposes` 또는 `requires`의 `Capability.Read` 또는 `Capability.Write` 항목이 `self_path`를 포함하는 태그 문자열을 가진 리소스를 대상으로 하는 경우(예: `synarc.governance.constitution` cog의 `Capability.Read(ResourceTag.Database("synarc.governance.constitution"))`).
@@ -267,7 +267,7 @@ self-X가 존재할 때 `Shape.declarations.self_reference`에 명시적인 증�
 
 ### 8.3 상세 예제 — 헌법 개정 cog {#8-3-worked-example-a-constitution-amendment-cog}
 
-**증인 없음 (AP-040 유발):**
+**증인 없음 (`self_module_path`가 제공될 때 AP-040 유발):**
 
 ```verum
 @arch_module(
@@ -279,14 +279,15 @@ self-X가 존재할 때 `Shape.declarations.self_reference`에 명시적인 증�
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // declarations 생략: AP-040이 Error 심각도로 발생
+    // declarations 생략: 엄격 모드에서는 AP-037/AP-038이 발생하며,
+    // self_module_path가 검사될 때 AP-040이 증인 없는 자기 참조를 거부함
 )
 module synarc.governance.constitution;
 ```
 
-cog가 `composes_with`에서 자기 자신을 인용하고 있습니다(러셀 역설 형태: "헌법은 헌법으로 구성된다"). 엄격 모드에서 `AP-040`은 검사 시점에 이 선언을 거부합니다.
+cog가 `composes_with`에서 자기 자신을 인용하고 있습니다(러셀 역설 형태: "헌법은 헌법으로 구성된다"). `check_self_reference_without_operator` 하에서 엄격 모드는 이 선언을 `Error` 심각도로 거부합니다.
 
-**증인 있음 (AP-040에 의해 허용됨):**
+**증인 있음 (AP-037, AP-038, AP-040에 의해 허용됨):**
 
 ```verum
 @arch_module(
@@ -299,6 +300,13 @@ cog가 `composes_with`에서 자기 자신을 인용하고 있습니다(러셀 �
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

@@ -5,7 +5,7 @@ description: "Die Wahrheitstabelle über den C/V/E-Achsen, die genau die sieben 
 slug: "/de/docs/architecture-types/cve/seven-configurations"
 locale: "de"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — Sieben Konfigurationen {#cve-seven-configurations}
@@ -149,15 +149,20 @@ Behandlung.
 
 Eine `[H]`-Hypothese hat nur *partielles* C — das Artefakt ist
 *formuliert*, aber nicht realisiert. Die V- und E-Achse sind abwesend.
-Eine Hypothese MUSS einen Reifungsplan tragen
+Eine Hypothese ist dafür vorgesehen, einen Reifungsplan zu tragen
 ([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
-oder der Cog löst
-[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) aus.
+was durch
+[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
+geprüft wird. (Im aktuellen Compiler-Pass wird `@plan(...)` noch nicht
+in `DiagnosticContext.has_plan_attribute` geparst, sodass `AP-034`
+derzeit bei jedem `Lifecycle.Hypothesis`-Cog unabhängig von einem
+angehängten `@plan(...)`-Attribut feuert.)
 
 **Ausgearbeitetes Beispiel:** Ein Forschungs-Cog `my_app.experimental.zk_proof`
 formuliert ein künftiges Zero-Knowledge-Proof-Feature, hat aber keine
 Implementierung, keine Tests und keinen Beweis. Der Cog ist `[H]`
-`Lifecycle.Hypothesis(ConfidenceLevel.High)` mit einem `@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)`, begleitet von seinem
+Reifungsplan (`@plan(target: "v0.5", ...)`).
 
 ## 7. Zelle 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretation {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -245,7 +250,7 @@ Artefakt gereift wird (gemäß der
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(übergangsweise)* | E ohne C ist ein Black-Box-Artefakt; muss zu `[H]` (mit C-Plan) reifen oder entfernt werden |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(übergangsweise)* | partielles V und E ohne C — rein deskriptiv |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(übergangsweise)* | partielles V allein — deskriptiv |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(übergangsweise)* | laufender Code ohne Spezifikation oder Zeugen — muss mit `@plan(...)` zu `[H]` reifen |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(übergangsweise)* | laufender Code ohne Spezifikation oder Zeugen — muss mit einem Reifungsplan (`@plan(...)`) zu `[H]` reifen |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(übergangsweise)* | partielles E allein — deskriptiv |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretation | leere Zelle — fällt mit Zelle 6 aus §1 zusammen |
 | $\bot$ | n. z. | n. z. | n. z. | `[✗]` Zurückgezogen | Meta-Zustand außerhalb von $\mathcal{M}^3$: bewusste Rücknahme; Datensatz als Negativbeispiel erhalten |

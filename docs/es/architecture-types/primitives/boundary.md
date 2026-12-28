@@ -5,7 +5,7 @@ description: "La primitiva Boundary: cada mensaje que cruza el borde de un cog p
 slug: "/es/docs/architecture-types/primitives/boundary"
 locale: "es"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "552061ace7e7763c"
+canonicalSha256: "ac4162aa954df659"
 ---
 
 # Boundary — tráfico tipado entre cogs {#boundary-typed-cross-cog-traffic}
@@ -98,12 +98,17 @@ Cinco invariantes canónicos:
   el orden de iteración desordenado de un `Map` en una carga útil
   serializada) violan este invariante.
 - **`AuthenticatedFirst`** — la autenticación se completa antes de
-  procesar cualquier byte de carga útil. Una frontera de red que omite
-  `AuthenticatedFirst` dispara
-  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014);
-  un cuerpo que lee la carga útil antes de la autenticación viola el
-  invariante declarado
-  ([`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)).
+  procesar cualquier byte de carga útil. En el comprobador de
+  antipatrones del núcleo (`verum_kernel::arch_anti_pattern`), una
+  frontera de red que omite `AuthenticatedFirst` dispara
+  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014),
+  y una entrada de invariante que falla dispara
+  [`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012).
+  (Actualmente estas tres comprobaciones de frontera — `AP-012`,
+  `AP-013`, `AP-014` — se ejercitan mediante `arch_probe` y pruebas
+  unitarias del núcleo; `phase_ats_v` y `verum audit --arch-corpus` aún
+  no pueblan sus entradas de `DiagnosticContext` a partir de recorridos
+  de cuerpos de funciones.)
 - **`BackpressureHonoured`** — las escrituras salientes respetan las
   señales de control de flujo sin colas sin límite; violarlo dispara
   `AP-012 InvariantViolation`.
@@ -196,8 +201,12 @@ frontera de `DiagnosticContext` en el núcleo
 
 ## 7. La comprobación de frontera en acción {#7-the-boundary-check-in-action}
 
-Un ejemplo desarrollado con diagnósticos. El cog declara
-`AuthenticatedFirst`:
+Un ejemplo desarrollado del contrato `AP-012 InvariantViolation` exigido
+por `verum_kernel::arch_anti_pattern` (tenga en cuenta que
+`phase_ats_v` y `verum audit --arch-corpus` aún no pueblan
+`boundary_invariant_status` a partir de recorridos del cuerpo —
+actualmente este predicado se ejercita mediante `arch_probe` y pruebas
+unitarias del núcleo). El cog declara `AuthenticatedFirst`:
 
 ```verum
 @arch_module(preserves: [BoundaryInvariant.AuthenticatedFirst])
@@ -213,14 +222,15 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-Al recorrer el cuerpo se observa acceso a la carga útil antes de la
-autenticación:
+Al inspeccionar el manejador se observa acceso a la carga útil antes de
+la autenticación:
 
 1. `log.info(f"received: {req.body}")` observa `req.body` antes de que
    se complete la autenticación.
 2. `validate_auth(auth)` se ejecuta únicamente después.
 
-Diagnóstico (`AP-012 InvariantViolation`):
+Forma del diagnóstico (`AP-012 InvariantViolation`, usando `help:` para
+la corrección sugerida):
 
 ```text
 error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
@@ -230,7 +240,7 @@ error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boun
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
 note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
-note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
+help: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 Código corregido:

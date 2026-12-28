@@ -5,7 +5,7 @@ description: "La tabla de verdad sobre los ejes C/V/E que produce exactamente lo
 slug: "/es/docs/architecture-types/cve/seven-configurations"
 locale: "es"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — siete configuraciones {#cve-seven-configurations}
@@ -146,16 +146,20 @@ auditoría.
 
 Una `[H]` Hypothesis tiene solo C *parcial*: el artefacto está
 *formulado* pero no realizado. Los ejes V y E están ausentes. Una
-Hypothesis DEBE portar un plan de maduración
-([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h))
-o el cog dispara
+Hypothesis está diseñada para portar un plan de maduración
+([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
+comprobado por
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(En la pasada actual del compilador, `@plan(...)` aún no se analiza en
+`DiagnosticContext.has_plan_attribute`, por lo que `AP-034` se dispara
+actualmente sobre todo cog `Lifecycle.Hypothesis` con independencia de
+que lleve adjunto un atributo `@plan(...)`.)
 
 **Ejemplo resuelto:** un cog de investigación `my_app.experimental.zk_proof`
 formula una futura funcionalidad de prueba de conocimiento cero, pero no
 tiene implementación, ni pruebas ni demostración. El cog es `[H]`
-`Lifecycle.Hypothesis(ConfidenceLevel.High)` con un
-`@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` acompañado de su plan de
+maduración (`@plan(target: "v0.5", ...)`).
 
 ## 7. Celda 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretation {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -241,7 +245,7 @@ una celda productiva o bien *migra* a una cuando el artefacto madura
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(transicional)* | E sin C es un artefacto de caja negra; debe madurar a `[H]` (con plan-C) o eliminarse |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(transicional)* | V y E parciales sin C — únicamente descriptivo |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(transicional)* | V parcial por sí solo — descriptivo |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transicional)* | código en ejecución sin especificación ni testigo — debe madurar a `[H]` con `@plan(...)` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transicional)* | código en ejecución sin especificación ni testigo — debe madurar a `[H]` con un plan de maduración (`@plan(...)`) |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(transicional)* | E parcial por sí solo — descriptivo |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretation | celda vacía — coincide con la celda 6 de la §1 |
 | $\bot$ | n/a | n/a | n/a | `[✗]` Retracted | metaestado fuera de $\mathcal{M}^3$: retiro deliberado; registro preservado como ejemplo negativo |

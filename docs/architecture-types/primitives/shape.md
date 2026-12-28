@@ -211,16 +211,23 @@ the Shape against the cog body and peer registry in five stages:
    else `AP-025 DeclarationDrift`), and proof-honesty collectors check
    `AP-041`..`AP-046`.
 3. **Cross-cog peer & transitive checks.** Resolved `composes_with`
-   peers and the session shape registry feed `AP-003` (cycles),
-   `AP-004` (tier mixing), `AP-005` / `AP-019` (direct and transitive
-   foundation compatibility), `AP-009` / `AP-024` (direct and
-   transitive lifecycle ordering), `AP-026` (foreign-foundation body
-   constructs), and `AP-033` (retracted citations).
+   peers and the session shape registry feed `AP-004` (tier mixing),
+   `AP-005` / `AP-019` (direct and transitive foundation compatibility),
+   `AP-009` / `AP-024` (direct and transitive lifecycle ordering),
+   `AP-026` (foreign-foundation body constructs in `phase_ats_v`), and
+   `AP-033` (retracted citations). Cycle detection (`AP-003`) runs in
+   `verum audit --arch-corpus` over resolved `mount` edges (not yet
+   wired into `phase_ats_v`).
 4. **CVE closure & articulation hygiene.** `AP-010` checks CVE closure
    completeness (unconditionally for `Lifecycle.Theorem`, and for all
-   `strict: true` cogs); `AP-034`..`AP-040` check `@plan`,
-   `Interpretation`, observer register alignment, `Purpose`,
-   `CognitiveSubstrate`, `FormalAnchoring`, and `SelfReferenceWitness`.
+   `strict: true` cogs); in `phase_ats_v`, `AP-034` (currently firing on
+   every `Lifecycle.Hypothesis` because `@plan` is unwired), `AP-035`
+   (`strict: true`), `AP-037` (`Purpose`), and `AP-038`
+   (`CognitiveSubstrate`) run directly, while `AP-036`
+   (`observer_role_register_mismatches`), `AP-039` (non-CHL
+   foundations), and `AP-040` (`self_module_path`) live in
+   `verum_kernel::arch_anti_pattern` and are not yet populated by
+   `phase_ats_v`.
 5. **Stratum & proof honesty.** `AP-011` rejects `MsfsStratum.LAbs`,
    and `AP-041`..`AP-046` reject vacuous contracts, silent admits, bare
    `Bool` witnesses, missing non-vacuity witnesses, uncertified axioms,

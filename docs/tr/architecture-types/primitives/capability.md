@@ -5,7 +5,7 @@ description: "Capability ilkeli: her mimari izin bir değerdir, bileşim boyunca
 slug: "/tr/docs/architecture-types/primitives/capability"
 locale: "tr"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability — birinci sınıf olasılık {#capability-first-class-possibility}
@@ -246,9 +246,12 @@ public fn registry_capabilities() -> List<Capability> {
 ```
 
 Her ikisi de birebir aynı kanonik `Capability` varyant değerlerini üretir.
-Çapraz taraf sabitleme paketi ([cross-side-pin](../cross-side-pin.md)),
-on üç yetenek oluşturucusunun ve her iki son geçerlilik oluşturucusunun da
-`core/architecture/types.vr` içinde kararlı imzalarla var olduğunu doğrular.
+Çapraz taraf sabitleme paketi ([cross-side-pin](../cross-side-pin.md),
+`pin_capability_variants_aligned` aracılığıyla) dokuz `Capability`
+varyantını, `capability_tag`'i ve `CapabilitySchema`'yı
+`core/architecture/types.vr` ile `verum_kernel` arasında sabitler;
+on üç `capability_*` ve iki `expiration_*` yardımcı oluşturucu ise
+doğrudan bu varyantlar üzerine kurulu saf-Verum kolaylık kurucularıdır.
 
 ### 4.6 Kanonik varyantların doğrudan kullanılacağı durumlar {#4-6-when-to-use-canonical-variants-directly}
 
@@ -381,10 +384,12 @@ taşır:
 
 Bir yetenek *bağlaması*, bağlama yerinin nicelik disiplinini devralır.
 Doğrusal bir yetenek — tam olarak bir kez kullanılabilen bir yetenek —
-`@quantity(1)` altında bağlanır (ihlaller `AP-002 CapabilityLeak` ve
-`AP-016 CapabilityDuplication` ile işaretlenir). `Capability` *türünün*
-kendisi küçük kalır (dokuz varyant) ve çokluğu mevcut alt yapısal
-yüzeye devreder.
+`@quantity(1)` altında bağlanır (ihlaller `verum_kernel::arch_anti_pattern`
+içindeki `AP-002 CapabilityLeak` ve `AP-016 CapabilityDuplication`
+tanılarına karşılık gelir; bunlar çekirdek testleri/sondaları aracılığıyla
+çalıştırılır ve henüz `PhaseInputs` veya `verum audit --arch-corpus`
+içine bağlanmamıştır). `Capability` *türünün* kendisi küçük kalır
+(dokuz varyant) ve çokluğu mevcut alt yapısal yüzeye devreder.
 
 ## 9. Yetenek ve bağlam sistemi — ikisi arasında köprü kurma {#9-capability-and-the-context-system-bridging-the-two}
 

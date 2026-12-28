@@ -5,7 +5,7 @@ description: "Composition 原語：cog 如何組合、守恆定律與 composes_w
 slug: "/zh-tw/docs/architecture-types/primitives/composition"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Composition — cog 組合代數 {#composition-cog-composition-algebra}
@@ -31,12 +31,12 @@ module my_app.payment.checkout;
 
 有兩種模式支配 `composes_with`：
 
-- **`composes_with: ["a", "b", "c"]`** — 明確的同儕串列。ATS-V 階段與跨 cog 檢查器會在工作階段形狀登錄檔（session shape registry）中解析 `"a"`、`"b"` 與 `"c"`，以檢查直接與遞移的基礎相容性（`AP-005` / `AP-019`）、生命週期排序（`AP-009` / `AP-024`）、層級相容性（`AP-004`）、已撤回引用（`AP-033`）與無環性（`AP-003` / `CorpusInvariant.NoCircularDependencies`）。
-- **`composes_with: []`（或省略）** — 未宣告任何對外組合的同儕（`shape_default_for_unannotated()` 會將 `composes_with` 初始化為 `[]`）。在語料庫稽核層級，`verum audit --arch-corpus` 亦會彙總跨 `.vr` 檔案的已解析 `mount` 邊，因此未記錄的循環與基礎不相符情況仍會浮現。
+- **`composes_with: ["a", "b", "c"]`** — 明確的同儕串列。ATS-V 階段與跨 cog 檢查器會在工作階段形狀登錄檔（session shape registry）中解析 `"a"`、`"b"` 與 `"c"`，以檢查直接與遞移的基礎相容性（`AP-005` / `AP-019`）、生命週期排序（`AP-009` / `AP-024`）、層級相容性（`AP-004`）與已撤回引用（`AP-033`）。無環性（`AP-003` / `CorpusInvariant.NoCircularDependencies`）位於 `verum_kernel::arch_anti_pattern` 與 `verum_kernel::arch_corpus` 中（尚未從 `composes_with` 接線至 `phase_ats_v`）。
+- **`composes_with: []`（或省略）** — 未宣告任何對外組合的同儕（`shape_default_for_unannotated()` 會將 `composes_with` 初始化為 `[]`）。在語料庫稽核層級，`verum audit --arch-corpus` 會從跨 `.vr` 檔案的已解析 `mount` 邊建立供 `AP-003` 使用的 `composes_graph`（而非從 `composes_with` 宣告建立，且不會呼叫 `verify_corpus`）。
 
 ## 2. 組合圖 {#2-the-composition-graph}
 
-在整個專案中，`composes_with` 宣告（以及 `verum audit --arch-corpus` 中的已掛載 cog 邊）會誘導出一個有向圖：從 cog `A` 指向 cog `B` 的邊記錄了 `A` 與 `B` 組合。
+在整個專案中，`composes_with` 宣告會驅動同儕檢查，而 `verum audit --arch-corpus` 則從跨 `.vr` 檔案的已解析 `mount` 邊建立 `AP-003` 循環圖。兩者共同模擬有向相依圖：從 cog `A` 指向 cog `B` 的邊記錄了 `A` 相依於或與 `B` 組合。
 
 這張圖就是專案的*架構骨幹*。其中有三項性質至關重要：
 

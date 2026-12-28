@@ -5,7 +5,7 @@ description: "Il lato CVE di ATS-V: dichiarazioni Purpose con soglie K/V/E, cont
 slug: "/it/docs/architecture-types/primitives/cve"
 locale: "it"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "3b0ef8b345b9697b"
+canonicalSha256: "8369a7fe0fb48889"
 ---
 
 # CVE — Primitive costruttive / verificabili / eseguibili {#cve-constructive-verifiable-executable-primitives}
@@ -316,18 +316,24 @@ chiamate a costruttori intelligenti (ad esempio `fixpoint_class: fixpoint_class_
 | `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | Endofuntore continuo su una categoria cocompleta (punto fisso dell'algebra iniziale) |
 
 Per teoremi del punto fisso personalizzati (`fixpoint_class_custom_fixpoint("...")`),
-la citazione deve comparire in `@framework(...)` ed essere enumerabile tramite
-`verum audit --framework-axioms`. Il cog operatore referenziato da
-`operator` deve avere lifecycle `≥ Conditional`.
+abbinare la citazione a `@framework(...)` affinché
+`verum audit --framework-axioms` enumeri la base citata. (Si noti che
+`check_self_reference_without_operator` stessa controlla soltanto
+`d.self_reference.is_some()` quando `ctx.self_module_path` non è vuoto —
+non ispeziona il lifecycle del cog operatore né esegue controlli incrociati su
+`@framework(...)` automaticamente.)
 
 ### 6.2 Cog non autoreferenziali {#6-2-non-self-referential-cogs}
 
-I cog non autoreferenziali lasciano `self_reference: Maybe.None`.
-L'anti-pattern
+I cog non autoreferenziali lasciano `self_reference: Maybe.None`. In
+`verum_kernel::arch_anti_pattern`,
 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
 si attiva (`Error` in modalità strict, `Warning` in modalità soft) ogni volta
-che il percorso di un cog compare in `composes_with` o in un target di
-capability `exposes` / `requires` senza un `SelfReferenceWitness` dichiarato.
+che `ctx.self_module_path` non è vuoto e compare in `composes_with` o in un
+target di capability `exposes` / `requires` mentre `self_reference` è
+`Maybe.None`. (`ctx.self_module_path` è esercitato dai test del kernel e da
+`arch_probe`; non è ancora popolato da `phase_ats_v`, `verum arch check`
+o `verum audit --arch-corpus`.)
 
 ## 7. `CveAxisMode` — flag di presenza per asse {#7-cveaxismode-per-axis-presence-flag}
 
@@ -428,7 +434,7 @@ Lettura della dichiarazione:
   verifica delle tracce di protocollo.
 - Il suo `e_sense` è il canonico `StructuralReadiness`.
 - Il suo testimone `self_reference` nomina il cog operatore, il cog punto
-  fisso e `fixpoint_class_banach()`, soddisfacendo `AP-040`.
+  fisso e `fixpoint_class_banach()`, soddisfacendo `AP-040` (`d.self_reference.is_some()`).
 
 ## 10. Tag diagnostici stabili e helper {#10-stable-diagnostic-tags-and-helpers}
 
@@ -478,9 +484,9 @@ e le regole in modalità rigorosa sono:
 |---|---|---|
 | `purpose`        | `Maybe.None` (fallback `purpose_default()`: `FullWitness` / `TypecheckPlusTests` / `StructurallyReady`) | `strict: true` senza `purpose` attiva `AP-037 BoundlessAudit` (`Error`) |
 | `substrate`      | `Maybe.None` (predefinito `AnalyticDecompositional`) | `strict: true` + `Lifecycle.Theorem` senza `substrate` attiva `AP-038 ImplicitSubstrate` (`Error`) |
-| `anchoring`      | `Maybe.None` (predefinito `CurryHowardLawvere`) | `Lifecycle.Theorem` sotto fondazione non-CHL senza `anchoring` attiva `AP-039 AnchoringOverextension` (`Error` in strict, `Warning` in soft) |
+| `anchoring`      | `Maybe.None` (predefinito `CurryHowardLawvere`) | `Lifecycle.Theorem` sotto fondazione non-CHL senza `anchoring` attiva `AP-039 AnchoringOverextension` (`Error` in strict, `Warning` in soft); si noti che oggi `parse_foundation` accetta solo le 6 fondazioni CHL, quindi `AP-039` viene esercitato programmaticamente |
 | `e_sense`        | `Maybe.None` (predefinito canonico `StructuralReadiness`) | Le accezioni non canoniche sono distinte da CVE-E tramite `executability_sense_is_canonical_e` |
-| `self_reference` | `Maybe.None` (non autoreferenziale) | Forma autoreferenziale senza testimone attiva `AP-040 SelfReferenceWithoutOperator` (`Error` in strict, `Warning` in soft) |
+| `self_reference` | `Maybe.None` (non autoreferenziale) | Forma autoreferenziale senza testimone attiva `AP-040 SelfReferenceWithoutOperator` (`Error` in strict, `Warning` in soft) quando `ctx.self_module_path` è fornito (non ancora collegato in compilatore/CLI) |
 
 ## 12. Autoapplicazione — il meccanismo CVE tipizza sé stesso {#12-self-application-the-cve-machinery-types-itself}
 

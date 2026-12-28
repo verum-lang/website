@@ -5,7 +5,7 @@ description: "Сторона корпусу в ATS-V: варіанти CorpusInv
 slug: "/uk/docs/architecture-types/primitives/corpus"
 locale: "uk"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "6b2ae6f8d740b01d"
+canonicalSha256: "9cfd290d8d8a4f87"
 ---
 
 # Корпус (Corpus) — міжкогові примітиви {#corpus-cross-cog-primitives}
@@ -40,10 +40,15 @@ canonicalSha256: "6b2ae6f8d740b01d"
   цикл нижче за ранг, заявлений цим когом.
 
 Кожна з цих характеристик є емерджентною властивістю всього графа
-композиції. ATS-V обробляє їх окремим атрибутом області дії
-`@arch_corpus(...)`, прикріпленим до кореневого оголошення модуля
-бінарного файлу чи бібліотеки в парі з перевірками аудиту всього
-корпусу (`verum audit --arch-corpus`). Поверхня на боці Verum
+композиції. ATS-V моделює їх за допомогою схеми атрибута
+`@arch_corpus(...)` і функції
+`verum_kernel::arch_corpus::verify_corpus` (яка виконується тестами
+ядра та командою `verum audit --arch-discharges` через `arch_probe`),
+поруч із CLI-обхідником усього корпусу `verum audit --arch-corpus`.
+(Сьогодні `parse_arch_corpus` іще не має викликів у компіляторі чи CLI,
+а `verum audit --arch-corpus` запускає рушій перевірки антипатернів
+окремого кога над анотованими модулями, а не викликає `verify_corpus`
+напряму.) Поверхня на боці Verum
 розташована в
 [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr);
 реалізація на боці ядра — у
@@ -93,9 +98,11 @@ public type CorpusInvariant is
 - Якщо `A.foundation` прямо поглинається `B.foundation` (або навпаки)
   за канонічними включеннями `Mltt → Cic` та `Hott → Cubical`, пара є
   узгодженою без мосту.
-- Інакше корпус змішує несумісні фундаменти й потребує явного мосту
-  (`@framework(bridge_corpus, ...)` або
-  `@arch_corpus(foundation_bridges: [...])`).
+- Інакше `check_foundation_consistency` повідомляє про `CorpusViolation`
+  (вона перевіряє рівність і пряме поглинання серед форм у корпусі,
+  не звертаючись до `foundation_bridges` чи маркерів `@framework(...)`;
+  явні мости документують межу для ручного аудиту та аудиту аксіом
+  фреймворків).
 
 Без мосту уточнення, коректні у фундаменті `A`, можуть обчислюватися
 несумісно у фундаменті `B`. Прямі розбіжності між сусідами спричиняють
@@ -170,9 +177,12 @@ public fn corpus_report_is_load_bearing(r: CorpusReport) -> Bool {
 ## 4. Анотація — `@arch_corpus(...)` {#4-the-annotation-archcorpus}
 
 Тоді як `@arch_module(...)` анотує окремий ког, `@arch_corpus(...)`
-анотує корінь багатокогового бінарного файлу або бібліотеки. Парсер
-ядра (`verum_kernel::arch_parse::parse_arch_corpus`) розбирає два
-необов'язкові іменовані поля у `verum_kernel::arch::ArchCorpusAttr`:
+є схемою атрибута кореневого рівня для багатокогового бінарного файлу
+або бібліотеки. Парсер ядра
+(`verum_kernel::arch_parse::parse_arch_corpus` — наразі виконується
+лише модульними тестами ядра й іще не підключений до компілятора чи
+драйвера CLI) розбирає два необов'язкові іменовані поля у
+`verum_kernel::arch::ArchCorpusAttr`:
 
 - **`invariants`** — `List<CorpusInvariant>`, який вибирає, які
   інваріанти перевіряти (пропуск поля або передача `[]` за
@@ -281,9 +291,9 @@ public fn inspect_in_interpreter() -> ();
 
 | Атрибут / різновид | Розряджає / позначає | Примітки |
 |---|---|---|
-| `@framework(bridge_corpus, "...")` | Цитування мосту фундаментів (`AP-005` / `FoundationConsistency`) | Перелічується `verum audit --framework-axioms`; називає цитований функтор інтерпретації без його повторного доведення в ядрі |
-| `@arch_corpus(foundation_bridges: [...])` | Список мостів рівня корпусу `(peer_cog, corpus_label)` | Розбирається `verum_kernel::arch_parse::parse_arch_corpus` |
-| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Міжрівневий виклик (`AP-004 TierMixing`) | Розбирається `verum_kernel::arch_parse::parse_bridge_tier` |
+| `@framework(bridge_corpus, "...")` | Цитування мосту фундаментів | Перелічується `verum audit --framework-axioms`; називає цитований функтор інтерпретації без його повторного доведення в ядрі (не пригнічує `AP-005` / `FoundationConsistency`) |
+| `@arch_corpus(foundation_bridges: [...])` | Список мостів рівня корпусу `(peer_cog, corpus_label)` | Розбирається `verum_kernel::arch_parse::parse_arch_corpus` (покрито модульними тестами ядра; іще не підключено до перевірок компілятора/CLI) |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | Анотація міжрівневого виклику | Розбирається `verum_kernel::arch_parse::parse_bridge_tier` (іще не враховується в `check_tier_mixing`) |
 | `@framework(ats_v, "...")` | Цитування розрядки ядра ATS-V | Документує контракт розрядки на боці ядра |
 
 Маркери `@framework(...)` прозоро фіксують довірену межу, щоб аудитори
@@ -343,12 +353,13 @@ module my_app.root;
 Під час компіляції фаза ATS-V запускає
 `verum_kernel::arch_phase::run_arch_phase_one_with(...)` для кожного
 модуля, видаючи діагностики `AntiPatternViolation` зі стабільними
-кодами `ATS-V-AP-NNN`. На рівні корпусу
-`verum_kernel::arch_corpus::verify_corpus(...)` обчислює всі чотири
-перевірки `CorpusInvariant` над реєстром і видає структуровані записи
-`CorpusViolation` із тегом інваріанта (`"no_circular_dependencies"`,
-`"foundation_consistency"`, `"no_l_abs_claim"` або
-`"capability_closure"`).
+кодами `ATS-V-AP-NNN`. На рівні корпусу в ядрі
+`verum_kernel::arch_corpus::verify_corpus(...)` (виконується через
+`arch_probe` у `verum audit --arch-discharges` та в модульних тестах
+ядра) обчислює всі чотири перевірки `CorpusInvariant` над реєстром форм
+і видає структуровані записи `CorpusViolation` із тегом інваріанта
+(`"no_circular_dependencies"`, `"foundation_consistency"`,
+`"no_l_abs_claim"` або `"capability_closure"`).
 
 ## 9. Інтеграція з аудит-пакетом {#9-audit-bundle-integration}
 
@@ -356,19 +367,23 @@ module my_app.root;
 `verum audit`:
 
 - **`verum audit --arch-corpus`** обходить кожен анотований файл `.vr`,
-  агрегує розв'язані ребра `mount` у `composes_graph`, виконує всі 46
-  перевірок антипатернів (`AP-001`..`AP-046`) у міжкоговому контексті
-  та записує `target/audit-reports/arch-corpus.json`.
-- **`verum audit --arch-discharges`** викликає інтринсики розрядки ядра
-  ATS-V (включно з `kernel_arch_corpus_verify`) і записує
+  агрегує розв'язані ребра `mount` у `composes_graph`, запускає
+  перевіряльник антипатернів зі змонтованими суміжними когами, рівнями,
+  фундаментами й життєвими циклами суміжних когів та транзитивним
+  розв'язанням суміжних когів (він не викликає `verify_corpus` і не
+  заповнює непідключені поля обходу тіла) та записує
+  `target/audit-reports/arch-corpus.json`.
+- **`verum audit --arch-discharges`** викликає 20 інтринсиків розрядки
+  ядра ATS-V (включно з `kernel_arch_corpus_verify`, який запускає
+  `verify_corpus` через `arch_probe`) і записує
   `target/audit-reports/arch-discharges.json`.
 - **`verum audit --bundle`** запускає набір аудит-гейтів і фіксує
   прив'язані до запуску діагностики в
   `target/audit-reports/bundle.json`.
 
 Чистий `CorpusReport` (`corpus_report_is_load_bearing(r) == true`) і
-нуль порушень у `verum audit --arch-corpus` встановлюють міжкогову
-архітектурну коректність.
+нуль порушень у `verum audit --arch-corpus` підтверджують перевірені
+міжкогові архітектурні властивості.
 
 ## 10. Самозастосування — корпус типізує сам себе {#10-self-application-the-corpus-types-itself}
 

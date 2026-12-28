@@ -5,7 +5,7 @@ description: "Der Shape-Record: das Aggregat aller architektonischen Primitive, 
 slug: "/de/docs/architecture-types/primitives/shape"
 locale: "de"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape — aggregierender Träger {#shape-aggregate-carrier}
@@ -221,16 +221,22 @@ das Shape gegen den Cog-Rumpf und die Peer-Registry in fünf Stufen:
    sonst `AP-025 DeclarationDrift`), und Beweisehrlichkeits-Kollektoren
    prüfen `AP-041`..`AP-046`.
 3. **Cog-übergreifende Peer- und transitive Prüfungen.** Aufgelöste
-   `composes_with`-Peers und die Sitzungs-Shape-Registry speisen `AP-003`
-   (Zyklen), `AP-004` (Tier-Mischung), `AP-005` / `AP-019` (direkte und
-   transitive Foundation-Kompatibilität), `AP-009` / `AP-024` (direkte und
+   `composes_with`-Peers und die Sitzungs-Shape-Registry speisen `AP-004`
+   (Tier-Mischung), `AP-005` / `AP-019` (direkte und transitive
+   Foundation-Kompatibilität), `AP-009` / `AP-024` (direkte und
    transitive Lifecycle-Ordnung), `AP-026` (fremde Foundation-Konstrukte im
-   Rumpf) sowie `AP-033` (zurückgezogene Zitate).
+   Rumpf in `phase_ats_v`) sowie `AP-033` (zurückgezogene Zitate). Die
+   Zykluserkennung (`AP-003`) läuft in `verum audit --arch-corpus` über
+   aufgelöste `mount`-Kanten (noch nicht in `phase_ats_v` verdrahtet).
 4. **CVE-Closure & Artikulationshygiene.** `AP-010` prüft die
    Vollständigkeit der CVE-Closure (bedingungslos für `Lifecycle.Theorem`
-   und für alle Cogs mit `strict: true`); `AP-034`..`AP-040` prüfen
-   `@plan`, `Interpretation`, Beobachterregister-Ausrichtung, `Purpose`,
-   `CognitiveSubstrate`, `FormalAnchoring` und `SelfReferenceWitness`.
+   und für alle Cogs mit `strict: true`); in `phase_ats_v` laufen
+   `AP-034` (löst derzeit bei jedem `Lifecycle.Hypothesis` aus, da
+   `@plan` unverdrahtet ist), `AP-035` (`strict: true`), `AP-037`
+   (`Purpose`) und `AP-038` (`CognitiveSubstrate`) direkt, während
+   `AP-036` (`observer_role_register_mismatches`), `AP-039` (Nicht-CHL-Foundations)
+   und `AP-040` (`self_module_path`) in `verum_kernel::arch_anti_pattern`
+   liegen und von `phase_ats_v` noch nicht befüllt werden.
 5. **Stratum & Beweisehrlichkeit.** `AP-011` weist `MsfsStratum.LAbs`
    zurück, und `AP-041`..`AP-046` weisen vakuöse Verträge, stille Admits,
    bloße `Bool`-Zeugen, fehlende Nicht-Vakuösitätszeugen, unzertifizierte

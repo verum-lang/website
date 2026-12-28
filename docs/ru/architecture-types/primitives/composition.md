@@ -5,7 +5,7 @@ description: "Примитив Composition: как компонуются cog, �
 slug: "/ru/docs/architecture-types/primitives/composition"
 locale: "ru"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Composition — алгебра композиции cog {#composition-cog-composition-algebra}
@@ -44,20 +44,24 @@ module my_app.payment.checkout;
   реестре форм сессии, чтобы проверить прямую и транзитивную
   совместимость оснований (`AP-005` / `AP-019`), упорядочение жизненного
   цикла (`AP-009` / `AP-024`), совместимость уровней исполнения
-  (`AP-004`), цитирование отозванных модулей (`AP-033`) и ацикличность
-  (`AP-003` / `CorpusInvariant.NoCircularDependencies`).
+  (`AP-004`) и цитирование отозванных модулей (`AP-033`). Ацикличность
+  (`AP-003` / `CorpusInvariant.NoCircularDependencies`) реализована в
+  `verum_kernel::arch_anti_pattern` и `verum_kernel::arch_corpus` (пока
+  не подключена в `phase_ats_v` из `composes_with`).
 - **`composes_with: []` (или поле опущено)** — исходящие смежные модули
   композиции не объявлены (`shape_default_for_unannotated()`
   инициализирует `composes_with` значением `[]`). На уровне аудита
-  корпуса `verum audit --arch-corpus` дополнительно агрегирует
-  разрешённые рёбра `mount` по всем файлам `.vr`, так что незаписанные
-  циклы и несовпадения оснований всё равно выявляются.
+  корпуса `verum audit --arch-corpus` строит свой `composes_graph` для
+  `AP-003` из разрешённых рёбер `mount` по всем файлам `.vr` (а не из
+  объявлений `composes_with`, и без вызова `verify_corpus`).
 
 ## 2. Граф композиции {#2-the-composition-graph}
 
-На уровне всего проекта объявления `composes_with` (и рёбра подключённых
-cog в `verum audit --arch-corpus`) порождают ориентированный граф: ребро
-из cog `A` в cog `B` фиксирует, что `A` компонуется с `B`.
+В масштабах проекта объявления `composes_with` управляют проверками
+смежных модулей, тогда как `verum audit --arch-corpus` строит граф
+циклов `AP-003` из разрешённых рёбер `mount` по всем файлам `.vr`.
+Вместе они моделируют ориентированный граф зависимостей: ребро из cog
+`A` в cog `B` фиксирует, что `A` зависит от `B` или компонуется с `B`.
 
 Этот граф является *архитектурным скелетом* проекта. Важны три свойства:
 

@@ -5,7 +5,7 @@ description: "동일한 세 가지 CVE 질문도 객체, 증명, 방법, 기초,
 slug: "/ko/docs/architecture-types/cve/seven-layers"
 locale: "ko"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — 일곱 개 계층 (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -124,9 +124,10 @@ AOT 컴파일러가 E를 확인합니다.
 드리프트(rule-list drift)를 검사하고 `target/audit-reports/kernel-soundness/`
 아래에 **Coq**(`kernel_soundness.v`) 및 **Lean 4**(`KernelSoundness.lean`)용
 추상 규칙 모델 파일을 생성합니다(별도의 `--external-prover-replay`가
-외부 증명기를 구동합니다). `verum smt-stats`는 최근 `verum build`,
-`verum check` 또는 `verum verify` 실행의 세션 라우팅 원격 측정 데이터
-(`smt-stats.json`)를 읽어 목표(goal) 수, 결과, 익명화된 전략 디스패치
+외부 증명기를 구동합니다). `verum smt-stats`는 `verum build`가 영구
+저장한(`check` 및 `verify` 하위 명령은 현재 `smt_stats::persist_stats`를
+호출하지 않습니다) 세션 라우팅 원격 측정 데이터(`smt-stats.json`)를
+읽어 목표(goal) 수, 결과, 익명화된 전략 디스패치
 (`Single-engine routing`, `Parallel (thorough)`, `Cross-validated`),
 그리고 이론별 세부 내역을 보고합니다.
 
@@ -172,10 +173,13 @@ L3의 질문(메타이론이 이를 허용하는가?)입니다.
 **이 계층의 감사 게이트:**
 
 - `verum audit --arch-discharges`는 `audit.rs`에 있는 20개의 ATS-V
-  커널 내장 함수를 디스패치하고 46개 패턴 카탈로그(`AP-001`..`AP-046`)를
-  나열합니다.
-- `verum audit --arch-corpus`와 컴파일러의 `ats_v_phase`는 프로젝트
-  전역의 어노테이션이 달린 cog들을 안티패턴 카탈로그에 대조해 검사합니다.
+  커널 내장 함수를 디스패치합니다(28개 항목의 `ARCH_CLAIMS` 목록 및
+  46개 패턴 카탈로그 `AP-001`..`AP-046`에 대응).
+- `verum audit --arch-corpus`와 컴파일러의 `phase_ats_v`는 프로젝트
+  전역의 어노테이션이 달린 cog들을 46개 패턴 카탈로그 중 연결된 하위
+  집합에 대조해 검사합니다(cog별 선언, 추론된 기능 권한, mount-edge
+  순환, 동료 기반/생명주기 검사 및 증명 정직성 규칙. 연결되지 않은
+  커널 술어는 `arch_probe`와 커널 테스트를 통해 계속 검증됩니다).
 - `verum audit --counterfactual`은 11개 메트릭 기준선에 대해 5개 항목의
   반사실적 건전성 배터리(counterfactual soundness battery)를 실행합니다.
 - `verum audit --adjunctions`는 네 개의 표준 리팩토링 수반(adjunction)

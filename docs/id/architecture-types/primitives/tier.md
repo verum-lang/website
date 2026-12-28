@@ -5,7 +5,7 @@ description: "Primitif Tier: di mana kode sebuah cog dijalankan (Interp, Aot, Gp
 slug: "/id/docs/architecture-types/primitives/tier"
 locale: "id"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier — penempatan eksekusi {#tier-execution-placement}
@@ -117,10 +117,13 @@ Tingkat GPU menetapkan kompilasi dan eksekusi yang ditargetkan ke GPU:
 - **Kasus penggunaan:** operasi tensor, simulasi paralel, dan beban
   kerja paralel-data.
 
-Tingkat GPU mendukung sebagian subset operasi VBC. Interpreter Tingkat 0
-mengembalikan `NotImplemented` untuk pengiriman kernel GPU; beban kerja
-GPU dikompilasi melalui jalur backend AOT/GPU (`verum run --aot --gpu`
-atau `verum build`).
+Tingkat GPU mendukung sebagian subset operasi VBC. Di interpreter
+Tingkat 0, `GpuSubOpcode::Launch` dan `GpuSubOpcode::LaunchCooperative`
+berperan sebagai rintisan (stub) fallback CPU yang mengembalikan `0`,
+`GpuSubOpcode::LaunchMultiDevice` menjalankan simulator thread CPU, dan
+sub-opcode GPU yang tidak dikenal mengembalikan `NotImplemented`; beban
+kerja GPU native dikompilasi melalui jalur backend AOT/GPU
+(`verum run --aot --gpu` atau `verum build`).
 
 ## 5. `Tier.Check` — hanya interpretasi-abstrak {#5-tier-check-abstract-interpretation-only}
 
@@ -175,8 +178,8 @@ Ketika `AP-004` aktif, selesaikan ketidakcocokan tersebut dengan:
    bergantung pada pembantu khusus interpreter).
 2. Mempromosikan cog yang dipanggil ke `Tier.MultiTier([Tier.Interp, Tier.Aot])`
    ketika kedua tingkat benar-benar didukung.
-3. Mendeklarasikan batas jembatan eksplisit dengan `@bridge_tier(...)`
-   ketika batas lintas-tingkat tersebut memang disengaja.
+3. Mendokumentasikan batas jembatan eksplisit dengan `@bridge_tier(...)`
+   (lihat §8 di bawah mengenai keterhubungan kompilator saat ini).
 
 ## 8. Atribut `@bridge_tier(...)` {#8-the-bridgetier-attribute}
 
@@ -192,15 +195,18 @@ public fn dump(tx: Text) -> () {
 
 Pengurai atribut (`verum_kernel::arch_parse::parse_bridge_tier`)
 memvalidasi kedua argumen bernama yang diwajibkan (`from` dan `to`)
-terhadap `Tier` dan menghasilkan nilai `verum_kernel::arch::BridgeTier`.
+terhadap `Tier` dan menghasilkan nilai `verum_kernel::arch::BridgeTier`
+(saat ini dijalankan dalam pengujian unit kernel dan belum memiliki
+pemanggil di kompilator atau CLI).
 
 :::caution{title="Batasan saat ini"}
-`@bridge_tier(...)` diurai dan divalidasi sebagai metadata arsitektural,
-tetapi kompilator tidak secara otomatis mensintesis thunk transisi
-runtime AOT-ke-interpreter di titik pemanggilan, dan `check_tier_mixing`
-memeriksa `verum_kernel::arch::Tier::compatible_with` atas shape modul yang
-dideklarasikan serta `callee_tiers` rekan yang terselesaikan. Untuk kode yang
-dibagi di antara build interpreter dan native, utamakan
+`parse_bridge_tier` belum dihubungkan ke kompilator atau penggerak CLI,
+kompilator tidak secara otomatis mensintesis thunk transisi runtime
+AOT-ke-interpreter di titik pemanggilan, dan `check_tier_mixing` memeriksa
+`verum_kernel::arch::Tier::compatible_with` atas shape modul yang
+dideklarasikan serta `callee_tiers` rekan yang terselesaikan tanpa
+memeriksa `@bridge_tier(...)`. Untuk kode yang dibagi di antara build
+interpreter dan native, utamakan
 `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 :::
 

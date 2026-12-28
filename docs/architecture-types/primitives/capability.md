@@ -243,10 +243,12 @@ public fn registry_capabilities() -> List<Capability> {
 ```
 
 Both produce the exact same canonical `Capability` variant values.
-The cross-side pin suite ([cross-side-pin](../cross-side-pin.md))
-verifies that all thirteen capability builders and both expiration
-builders exist in `core/architecture/types.vr` with stable
-signatures.
+The cross-side pin suite ([cross-side-pin](../cross-side-pin.md),
+via `pin_capability_variants_aligned`) pins the nine `Capability`
+variants, `capability_tag`, and `CapabilitySchema` between
+`core/architecture/types.vr` and `verum_kernel`; the thirteen
+`capability_*` and two `expiration_*` helper builders are pure-Verum
+convenience constructors built directly on those variants.
 
 ### 4.6 When to use canonical variants directly
 
@@ -375,10 +377,13 @@ exactly once, or used freely — is *not* expressed inside the
 
 A capability *binding* inherits the quantity discipline of its
 binding site. A linear capability — one that may be exercised
-exactly once — is bound under `@quantity(1)` (violations are
-flagged by `AP-002 CapabilityLeak` and `AP-016 CapabilityDuplication`).
-The `Capability` *type* itself stays small (nine variants) and
-delegates multiplicity to the existing substructural surface.
+exactly once — is bound under `@quantity(1)` (violations correspond
+to `AP-002 CapabilityLeak` and `AP-016 CapabilityDuplication` in
+`verum_kernel::arch_anti_pattern`, which are exercised via kernel
+tests/probes and not yet wired into `PhaseInputs` or
+`verum audit --arch-corpus`). The `Capability` *type* itself stays
+small (nine variants) and delegates multiplicity to the existing
+substructural surface.
 
 ## 9. Capability and the context system — bridging the two
 

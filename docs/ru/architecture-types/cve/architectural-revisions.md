@@ -5,7 +5,7 @@ description: "Хроника самоприменения §20.4 — как сп
 slug: "/ru/docs/architecture-types/cve/architectural-revisions"
 locale: "ru"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE — хроника архитектурных ревизий {#cve-architectural-revisions-chronicle}
@@ -239,9 +239,10 @@ procedure")` — отсутствующий операциональный эл�
 - [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)
   срабатывает с серьёзностью `Error` на любом `cog` с `strict: true`
   без объявленного `Purpose` — предикат `check_boundless_audit` в
-  `crates/verum_kernel/src/arch_anti_pattern.rs`;
-- завершающая функция диспетчера аудита сверяется с объявленными
-  порогами перед вынесением вердикта.
+  `crates/verum_kernel/src/arch_anti_pattern.rs` (в настоящее время
+  проверяет `d.purpose.is_some()`; значения `k_min`/`v_min`/`e_min`
+  разбираются и сохраняются в `ShapeDeclarations` для последующих
+  потребителей аудита).
 
 ### Дефект 3 — Неявный когнитивно-методологический универсализм {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -543,18 +544,22 @@ L4-самоприменению как наблюдаемому действию
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`**
    — упаковывает свидетельство наряду с `purpose`, `substrate`,
    `anchoring` и `e_sense`.
-4. **`AP-040 SelfReferenceWithoutOperator`** — срабатывает (`Error` в
-   строгом режиме, `Warning` в остальных случаях), когда `Shape`
-   `cog`-модуля демонстрирует паттерн self-X (`self_path` в
-   `composes_with`, теги ресурсов `Read`/`Write` или теги
-   `CustomCapability` в `exposes`/`requires`), тогда как
-   `declarations.self_reference` равно `Maybe.None`.
+4. **`AP-040 SelfReferenceWithoutOperator`** — предикат ядра
+   (`check_self_reference_without_operator`), который срабатывает (`Error` в
+   строгом режиме, `Warning` в остальных случаях), когда передан
+   `ctx.self_module_path` и `Shape` `cog`-модуля демонстрирует паттерн
+   self-X (`self_path` в `composes_with`, теги ресурсов `Read`/`Write`
+   или теги `CustomCapability` в `exposes`/`requires`), тогда как
+   `declarations.self_reference` равно `Maybe.None`. (Когда
+   `ctx.self_module_path` пуст, предикат возвращает `None`; передача
+   `self_module_path` в `phase_ats_v`, `verum arch check` и
+   `verum audit --arch-corpus` отслеживается отдельно от предиката ядра
+   и пробы.)
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** — мост
    разрядки ядра в `core/architecture/anti_patterns.vr`.
 
 Это закрытие поднимает §16 от неформального протокола рецензирования к
-типизированному архитектурному свойству L4, проверяемому на этапе
-проверки. См.:
+типизированному архитектурному свойству L4 в каталоге ядра и наборе проб. См.:
 
 - [запись `AP-040`](../anti-patterns/articulation.md#ap-040) для
   предиката, области обнаружения и рецепта исправления;

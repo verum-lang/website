@@ -5,7 +5,7 @@ description: "Rekaman Shape: agregat dari setiap primitif arsitektural yang dide
 slug: "/id/docs/architecture-types/primitives/shape"
 locale: "id"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape — pembawa agregat {#shape-aggregate-carrier}
@@ -215,16 +215,22 @@ memverifikasi Shape terhadap badan cog dan registri rekan dalam lima tahap:
    dengan `unit ∈ {bytes, ops, ms, ns}`, jika tidak `AP-025 DeclarationDrift`),
    dan pengumpul kejujuran bukti memeriksa `AP-041`..`AP-046`.
 3. **Pemeriksaan rekan & transitif lintas-cog.** Rekan `composes_with` yang
-   terselesaikan dan registri shape sesi menyuplai `AP-003` (siklus),
-   `AP-004` (pencampuran tingkat), `AP-005` / `AP-019` (kompatibilitas
-   fondasi langsung dan transitif), `AP-009` / `AP-024` (pengurutan siklus
-   hidup langsung dan transitif), `AP-026` (konstruk badan fondasi asing),
-   dan `AP-033` (sitasi yang ditarik kembali).
+   terselesaikan dan registri shape sesi menyuplai `AP-004` (pencampuran
+   tingkat), `AP-005` / `AP-019` (kompatibilitas fondasi langsung dan
+   transitif), `AP-009` / `AP-024` (pengurutan siklus hidup langsung dan
+   transitif), `AP-026` (konstruk badan fondasi asing di `phase_ats_v`),
+   dan `AP-033` (sitasi yang ditarik kembali). Deteksi siklus (`AP-003`)
+   berjalan di `verum audit --arch-corpus` atas sisi `mount` yang
+   terselesaikan (belum dihubungkan ke `phase_ats_v`).
 4. **Penutupan CVE & higienitas artikulasi.** `AP-010` memeriksa kelengkapan
    penutupan CVE (tanpa syarat untuk `Lifecycle.Theorem`, dan untuk semua
-   cog `strict: true`); `AP-034`..`AP-040` memeriksa `@plan`,
-   `Interpretation`, keselarasan register pengamat, `Purpose`,
-   `CognitiveSubstrate`, `FormalAnchoring`, dan `SelfReferenceWitness`.
+   cog `strict: true`); di `phase_ats_v`, `AP-034` (saat ini aktif pada
+   setiap `Lifecycle.Hypothesis` karena `@plan` belum terhubung), `AP-035`
+   (`strict: true`), `AP-037` (`Purpose`), dan `AP-038`
+   (`CognitiveSubstrate`) berjalan langsung, sedangkan `AP-036`
+   (`observer_role_register_mismatches`), `AP-039` (fondasi non-CHL),
+   dan `AP-040` (`self_module_path`) berada di
+   `verum_kernel::arch_anti_pattern` dan belum diisi oleh `phase_ats_v`.
 5. **Stratum & kejujuran bukti.** `AP-011` menolak `MsfsStratum.LAbs`,
    dan `AP-041`..`AP-046` menolak kontrak hampa, `admit` diam-diam, saksi
    `Bool` telanjang, saksi non-kehampaan yang hilang, aksioma tak tersertifikasi,

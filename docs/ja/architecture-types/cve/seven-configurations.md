@@ -5,7 +5,7 @@ description: "厳密に 7 つの標準的な CVE シンボルを生み出す C/V
 slug: "/ja/docs/architecture-types/cve/seven-configurations"
 locale: "ja"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — 7 つの構成 {#cve-seven-configurations}
@@ -89,9 +89,9 @@ V 軸における「自明（trivial）」セルこそが、定義と定理を�
 
 **問い：** *これは思弁か、下書きか、それとも本番か？*
 
-`[H]` Hypothesis は*部分的*（partial）な C のみを持ちます — 成果物は*定式化*されてはいますが、実現されていません。V 軸と E 軸は欠落しています。Hypothesis は成熟計画（[`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)）を保持しなければならず（MUST）、そうでなければその cog は [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) をトリガーします。
+`[H]` Hypothesis は*部分的*（partial）な C のみを持ちます — 成果物は*定式化*されてはいますが、実現されていません。V 軸と E 軸は欠落しています。Hypothesis は成熟計画（[`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)）を保持するように設計されており、[`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) によって検査されます。（現在のコンパイラパスでは、`@plan(...)` はまだ `DiagnosticContext.has_plan_attribute` にパースされないため、`@plan(...)` 属性が付与されているかどうかにかかわらず、現在 `AP-034` はすべての `Lifecycle.Hypothesis` cog に対して発火します。）
 
-**実例：** 研究用 cog `my_app.experimental.zk_proof` は将来のゼロ知識証明機能を定式化していますが、実装もテストも証明もありません。この cog は `@plan(target: "v0.5", ...)` を伴う `[H]` `Lifecycle.Hypothesis(ConfidenceLevel.High)` です。
+**実例：** 研究用 cog `my_app.experimental.zk_proof` は将来のゼロ知識証明機能を定式化していますが、実装もテストも証明もありません。この cog は、成熟計画（`@plan(target: "v0.5", ...)`）を伴う `[H]` `Lifecycle.Hypothesis(ConfidenceLevel.High)` です。
 
 ## 7. セル 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretation（解釈） {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -150,7 +150,7 @@ V 軸における「自明（trivial）」セルこそが、定義と定理を�
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *（暫定）* | C のない E はブラックボックス成果物である；（C-計画を伴う）`[H]` へ成熟させるか削除しなければならない |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *（暫定）* | C のない部分的 V と E — 記述的のみ |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *（暫定）* | 部分的 V のみ — 記述的 |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *（暫定）* | 仕様も証拠もない実行可能コード — `@plan(...)` を伴う `[H]` へ成熟させなければならない |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *（暫定）* | 仕様も証拠もない実行可能コード — 成熟計画（`@plan(...)`）を伴う `[H]` へ成熟させなければならない |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *（暫定）* | 部分的 E のみ — 記述的 |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretation | 空セル — §1 のセル 6 と一致 |
 | $\bot$ | 該当なし | 該当なし | 該当なし | `[✗]` Retracted | $\mathcal{M}^3$ の外側にあるメタ状態：意図的取り下げ；負の例として記録を保存 |

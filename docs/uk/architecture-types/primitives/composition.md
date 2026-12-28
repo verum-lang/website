@@ -5,7 +5,7 @@ description: "Примітив Composition: як компонуються ког
 slug: "/uk/docs/architecture-types/primitives/composition"
 locale: "uk"
 canonicalId: "architecture-types/primitives/composition"
-canonicalSha256: "22470d98f813f024"
+canonicalSha256: "f08de1201b04dbe2"
 ---
 
 # Композиція (Composition) — алгебра композиції когів {#composition-cog-composition-algebra}
@@ -43,21 +43,25 @@ module my_app.payment.checkout;
   Фаза ATS-V та міжкогові перевіряльники розв'язують `"a"`, `"b"` і
   `"c"` у сесійному реєстрі форм, щоб перевірити пряму й транзитивну
   сумісність фундаментів (`AP-005` / `AP-019`), порядок життєвих циклів
-  (`AP-009` / `AP-024`), сумісність рівнів (`AP-004`), цитування
-  відкликаних артефактів (`AP-033`) та ациклічність (`AP-003` /
-  `CorpusInvariant.NoCircularDependencies`).
+  (`AP-009` / `AP-024`), сумісність рівнів (`AP-004`) та цитування
+  відкликаних артефактів (`AP-033`). Перевірка ациклічності (`AP-003` /
+  `CorpusInvariant.NoCircularDependencies`) міститься в
+  `verum_kernel::arch_anti_pattern` та `verum_kernel::arch_corpus`
+  (іще не підключена до `phase_ats_v` на основі `composes_with`).
 - **`composes_with: []` (або опущено)** — вихідні суміжні коги
   композиції не оголошені (`shape_default_for_unannotated()` ініціалізує
   `composes_with` значенням `[]`). На рівні аудиту корпусу команда
-  `verum audit --arch-corpus` також агрегує розв'язані ребра `mount` у
-  всіх файлах `.vr`, тож незафіксовані цикли й розбіжності фундаментів
-  усе одно виявляються.
+  `verum audit --arch-corpus` будує свій `composes_graph` для `AP-003`
+  із розв'язаних ребер `mount` у всіх файлах `.vr` (а не з оголошень
+  `composes_with` і без виклику `verify_corpus`).
 
 ## 2. Граф композиції {#2-the-composition-graph}
 
-У межах усього проєкту оголошення `composes_with` (а також змонтовані
-ребра когів у `verum audit --arch-corpus`) індукують орієнтований граф:
-ребро від кога `A` до кога `B` фіксує, що `A` компонується з `B`.
+У межах проєкту оголошення `composes_with` керують перевірками суміжних
+когів, тоді як `verum audit --arch-corpus` будує граф циклів для
+`AP-003` із розв'язаних ребер `mount` у файлах `.vr`. Разом вони
+моделюють орієнтований граф залежностей: ребро від кога `A` до кога `B`
+фіксує, що `A` залежить від `B` або компонується з `B`.
 
 Цей граф є *архітектурним скелетом* проєкту. Важливі три властивості:
 

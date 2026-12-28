@@ -5,7 +5,7 @@ description: "Boundary ilkeli: bir cog sınırını aşan her mesaj; mesaj türl
 slug: "/tr/docs/architecture-types/primitives/boundary"
 locale: "tr"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "552061ace7e7763c"
+canonicalSha256: "ac4162aa954df659"
 ---
 
 # Boundary — tipli coglar arası trafik {#boundary-typed-cross-cog-traffic}
@@ -93,10 +93,17 @@ Beş kanonik değişmez:
   baytlara serileşir. Kanonik olmayan kodlamalar (örneğin serileştirilmiş
   bir yükte sırasız `Map` yineleme sırası) bu değişmezi ihlal eder.
 - **`AuthenticatedFirst`** — herhangi bir yük baytı işlenmeden önce
-  kimlik doğrulama tamamlanır. `AuthenticatedFirst` değişmezini atlayan
-  bir ağ sınırı [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)
-  hatasını tetikler; kimlik doğrulamadan önce yükü okuyan bir gövde ise
-  bildirilen değişmezi ihlal eder ([`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)).
+  kimlik doğrulama tamamlanır. Çekirdek anti-desen denetleyicisinde
+  (`verum_kernel::arch_anti_pattern`), `AuthenticatedFirst` değişmezini
+  atlayan bir ağ sınırı
+  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014)
+  hatasını tetikler ve başarısız olan bir değişmez girdisi
+  [`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)
+  hatasını tetikler. (Bugün bu üç sınır denetimi — `AP-012`, `AP-013`,
+  `AP-014` — `arch_probe` ve çekirdek birim testleri aracılığıyla
+  çalıştırılır; `phase_ats_v` ve `verum audit --arch-corpus` henüz
+  `DiagnosticContext` girdilerini işlev gövdesi taramalarından
+  doldurmamaktadır.)
 - **`BackpressureHonoured`** — giden yazmalar sınırsız kuyruklar olmadan
   akış denetimi sinyallerine saygı duyar; bunu ihlal etmek
   `AP-012 InvariantViolation` hatasını tetikler.
@@ -186,8 +193,12 @@ yaşar ve çekirdeğin `DiagnosticContext` sınır denetimlerini
 
 ## 7. İş başında sınır denetimi {#7-the-boundary-check-in-action}
 
-Tanılamalı çözümlü bir örnek. `cog`, `AuthenticatedFirst` bildirimini
-yapar:
+`verum_kernel::arch_anti_pattern` tarafından zorlanan `AP-012 InvariantViolation`
+sözleşmesinin işlenmiş bir örneği (`phase_ats_v` ve
+`verum audit --arch-corpus` araçlarının henüz `boundary_invariant_status`
+alanını gövde taramalarından doldurmadığını unutmayın — bugün bu yüklem
+`arch_probe` ve çekirdek birim testleri aracılığıyla çalıştırılır). `cog`,
+`AuthenticatedFirst` bildirimini yapar:
 
 ```verum
 @arch_module(preserves: [BoundaryInvariant.AuthenticatedFirst])
@@ -203,13 +214,14 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-Gövde üzerinde gezinmek, kimlik doğrulamadan önce yük erişimini gösterir:
+İşleyiciyi incelemek, kimlik doğrulamadan önce yük erişimini gösterir:
 
 1. `log.info(f"received: {req.body}")` satırı, kimlik doğrulama
    tamamlanmadan önce `req.body` alanını gözlemler.
 2. `validate_auth(auth)` yalnızca sonrasında çalışır.
 
-Tanılama (`AP-012 InvariantViolation`):
+Tanılama biçimi (`AP-012 InvariantViolation`, önerilen düzeltme için
+`help:` kullanılır):
 
 ```text
 error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
@@ -219,7 +231,7 @@ error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boun
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
 note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
-note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
+help: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 Düzeltilmiş kod:

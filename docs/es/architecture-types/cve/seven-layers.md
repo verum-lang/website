@@ -5,7 +5,7 @@ description: "Las mismas tres preguntas CVE arrojan respuestas distintas en las 
 slug: "/es/docs/architecture-types/cve/seven-layers"
 locale: "es"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — siete capas (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -139,10 +139,11 @@ abstracto de reglas para **Coq** (`kernel_soundness.v`) y **Lean 4**
 (`KernelSoundness.lean`) bajo `target/audit-reports/kernel-soundness/`
 (la bandera independiente `--external-prover-replay` acciona probadores
 externos); `verum smt-stats` lee la telemetría de enrutamiento de
-sesión (`smt-stats.json`) de ejecuciones recientes de `verum build`,
-`verum check` o `verum verify` e informa conteos de objetivos,
-resultados, despacho anonimizado de estrategias (`Single-engine routing`,
-`Parallel (thorough)`, `Cross-validated`) y desgloses por teoría.
+sesión (`smt-stats.json`) persistida por `verum build` (los subcomandos `check`
+y `verify` no invocan actualmente `smt_stats::persist_stats`) e informa
+conteos de objetivos, resultados, despacho anonimizado de estrategias
+(`Single-engine routing`, `Parallel (thorough)`, `Cross-validated`) y
+desgloses por teoría.
 
 **Por qué esta capa es distinta de L1:** un certificado de prueba (L1)
 puede ser recomprobable (L1 V-positivo) con independencia de si el
@@ -192,11 +193,16 @@ compilación sin artefactos en tiempo de ejecución?
 **Compuertas de auditoría en esta capa:**
 
 - `verum audit --arch-discharges` despacha los 20 intrínsecos del
-  núcleo ATS-V en `audit.rs` y enumera el catálogo de 46 patrones
-  (`AP-001`..`AP-046`).
-- `verum audit --arch-corpus` y la fase `ats_v_phase` del compilador
-  comprueba los cogs anotados en todo el proyecto frente al catálogo de
-  antipatrones.
+  núcleo ATS-V en `audit.rs` (correspondientes a la nómina
+  `ARCH_CLAIMS` de 28 entradas y al catálogo de 46 patrones
+  `AP-001`..`AP-046`).
+- `verum audit --arch-corpus` y la fase `phase_ats_v` del compilador
+  comprueban los cogs anotados en todo el proyecto frente al subconjunto
+  conectado del catálogo de 46 patrones (declaraciones por cog,
+  capacidades inferidas, ciclos en aristas de montaje, comprobaciones de
+  fundamento/ciclo de vida entre pares y reglas de honestidad de prueba;
+  los predicados del núcleo no conectados siguen ejercitándose mediante
+  `arch_probe` y las pruebas del núcleo).
 - `verum audit --counterfactual` ejecuta la batería contrafactual de
   solidez de cinco entradas sobre la línea base de 11 métricas.
 - `verum audit --adjunctions` verifica los cuatro reconocedores de

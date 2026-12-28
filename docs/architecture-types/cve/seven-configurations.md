@@ -142,16 +142,20 @@ chronicle treatments.
 
 A `[H]` Hypothesis has only *partial* C — the artefact is
 *formulated* but not realised. The V and E axes are absent. A
-Hypothesis MUST carry a maturation plan
-([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h))
-or the cog triggers
+Hypothesis is designed to carry a maturation plan
+([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
+checked by
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(In the current compiler pass, `@plan(...)` is not yet parsed into
+`DiagnosticContext.has_plan_attribute`, so `AP-034` currently fires on
+every `Lifecycle.Hypothesis` cog regardless of an attached `@plan(...)`
+attribute.)
 
 **Worked example:** a research cog `my_app.experimental.zk_proof`
 formulates a future zero-knowledge-proof feature but has no
 implementation, no tests, and no proof. The cog is `[H]`
-`Lifecycle.Hypothesis(ConfidenceLevel.High)` with a
-`@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` accompanied by its
+maturation plan (`@plan(target: "v0.5", ...)`).
 
 ## 7. Cell 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretation
 
@@ -238,7 +242,7 @@ is matured (per the [deciding rule §10](#deciding-rule)).
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(transitional)* | E without C is a black-box artefact; must mature into `[H]` (with C-plan) or be removed |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(transitional)* | partial V and E without C — descriptive only |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(transitional)* | partial V alone — descriptive |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transitional)* | running code without spec or witness — must mature into `[H]` with `@plan(...)` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transitional)* | running code without spec or witness — must mature into `[H]` with a maturation plan (`@plan(...)`) |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(transitional)* | partial E alone — descriptive |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretation | empty cell — coincides with cell 6 of §1 |
 | $\bot$ | n/a | n/a | n/a | `[✗]` Retracted | meta-state outside $\mathcal{M}^3$: deliberate withdrawal; record preserved as negative example |

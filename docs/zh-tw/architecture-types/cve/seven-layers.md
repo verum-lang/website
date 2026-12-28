@@ -5,7 +5,7 @@ description: "相同的三個 CVE 問題在物件、證明、方法、基礎、�
 slug: "/zh-tw/docs/architecture-types/cve/seven-layers"
 locale: "zh-tw"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — 七個層級（L0 .. L6） {#cve-seven-layers-l0-l6}
@@ -89,7 +89,7 @@ Verum 將 CVE 的應用分層為**七個層級**，即 L0 至 L6。每一個稽�
 
 **E 問題：** 該策略是否可執行？
 
-**此層級的稽核閘道：** `verum audit --kernel-soundness` 檢查規則清單漂移，並在 `target/audit-reports/kernel-soundness/` 下為 **Coq**（`kernel_soundness.v`）與 **Lean 4**（`KernelSoundness.lean`）產出抽象規則模型檔案（另透過 `--external-prover-replay` 驅動外部證明器）；`verum smt-stats` 讀取近期 `verum build`、`verum check` 或 `verum verify` 執行的工作階段路由遙測資料（`smt-stats.json`），並回報目標數、結果、匿名化的方略分派（`Single-engine routing`、`Parallel (thorough)`、`Cross-validated`）以及逐理論分類統計。
+**此層級的稽核閘道：** `verum audit --kernel-soundness` 檢查規則清單漂移，並在 `target/audit-reports/kernel-soundness/` 下為 **Coq**（`kernel_soundness.v`）與 **Lean 4**（`KernelSoundness.lean`）產出抽象規則模型檔案（另透過 `--external-prover-replay` 驅動外部證明器）；`verum smt-stats` 讀取由 `verum build` 持久化的工作階段路由遙測資料（`smt-stats.json`；`check` 與 `verify` 子指令目前尚未呼叫 `smt_stats::persist_stats`），並回報目標數、結果、匿名化的方略分派（`Single-engine routing`、`Parallel (thorough)`、`Cross-validated`）以及逐理論分類統計。
 
 **為何此層級有別於 L1：** 即使原本產生證明的驗證後端（L2 的 E 為正向）已不再可用，證明憑證（L1）依然可以獨立重新檢查（L1 的 V 為正向）。若搜尋後端更換，L1 的判定不受影響，而 L2 的判定則會改變。
 
@@ -119,8 +119,8 @@ Verum 將 CVE 的應用分層為**七個層級**，即 L0 至 L6。每一個稽�
 
 **此層級的稽核閘道：**
 
-- `verum audit --arch-discharges` 分派 `audit.rs` 中的 20 個 ATS-V 核心內建原語（intrinsics），並枚舉包含 46 個模式的目錄（`AP-001`..`AP-046`）。
-- `verum audit --arch-corpus` 與編譯器的 `ats_v_phase` 會針對整個專案中已標註的 cog，依據反模式目錄進行檢查。
+- `verum audit --arch-discharges` 分派 `audit.rs` 中的 20 個 ATS-V 核心內建原語（intrinsics）（對應 28 個條目的 `ARCH_CLAIMS` 名冊與包含 46 個模式的目錄 `AP-001`..`AP-046`）。
+- `verum audit --arch-corpus` 與編譯器的 `phase_ats_v` 會針對整個專案中已標註的 cog，依據這套包含 46 個模式的目錄中已接線的子集進行檢查（逐 cog 宣告、推導出的權能、mount 邊界循環、對等基礎／生命週期檢查以及證明誠實性規則；尚未接線的核心謂詞仍透過 `arch_probe` 與核心測試來執行驗證）。
 - `verum audit --counterfactual` 在 11 項指標基準上執行包含五個條目的反事實健全性測試電池。
 - `verum audit --adjunctions` 驗證四個標準重構伴隨函子（refactoring adjunction）識別器。
 

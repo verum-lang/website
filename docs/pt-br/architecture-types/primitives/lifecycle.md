@@ -5,7 +5,7 @@ description: "Como o Verum codifica a maturidade de cada artefato arquitetural: 
 slug: "/pt-br/docs/architecture-types/primitives/lifecycle"
 locale: "pt-br"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "366f970ee2fd999e"
+canonicalSha256: "0c6d6c7dab331a46"
 ---
 
 # Lifecycle — taxonomia de 7 símbolos do CVE {#lifecycle-cve-7-symbol-taxonomy}
@@ -54,8 +54,8 @@ compatibilidade retroativa.
 | `Conditional(conditions)` | `[C]` (`"C"`) | `"conditional"` | 5 | sim |
 | `Postulate(citation)` | `[P]` (`"P"`) | `"postulate"` | 4 | sim |
 | `Plan(target_completion)` | `"Plan"` (legado) | `"plan"` | 3 | padrão legado quando não anotado |
-| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | somente com `@plan(...)` (`AP-034`) |
-| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | não — proibido em modo estrito / maduro (`AP-035`) |
+| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | o núcleo exige `@plan(...)` (`AP-034`, atualmente dispara incondicionalmente no compilador/CLI) |
+| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | não — proibido em `strict: true` (`AP-035`; flag de corpus não conectada) |
 | `Retracted(reason, repl)` | `[✗]` (`"✗"`) | `"retracted"` | 0 | não — citar produz `AP-033` |
 | `Obsolete(reason, repl)` | `[O]` (`"O"`, legado) | `"obsolete"` | 0 | não — substituir antes da remoção |
 
@@ -78,8 +78,12 @@ Dois corolários:
 1. **Um Lifecycle por cog.** Lifecycle é uma afirmação em nível de
    módulo, não um atributo por função. A granularidade de verificação em
    nível de função é expressa via `@verify(strategy)` (a escada de
-   verificação), enquanto cronogramas de maturação para hipóteses `[H]`
-   usam `@plan(...)`.
+   verificação). (Em `verum_kernel::arch_parse::parse_lifecycle`,
+   `Hypothesis(...)` atualmente normaliza para `ConfidenceLevel.Medium`,
+   `Conditional(...)` normaliza sua lista de condições para vazia e
+   `Retracted(...)` normaliza `replacement` para `Maybe.None`;
+   `@plan(...)` ainda não é analisado sintaticamente para
+   `DiagnosticContext.has_plan_attribute`.)
 2. **Padrões e rigor.** Quando `lifecycle` é omitido de
    `@arch_module(...)`, `shape_default_for_unannotated()` assume por
    padrão `Lifecycle.Plan("unspecified")`. Quando `strict: true` é
@@ -262,6 +266,9 @@ rebaixe para `[H]` caso as condições não possam ser satisfeitas.
 module my_app.fs.canonical;
 ```
 
+*(Nota: `parse_lifecycle` atualmente aceita `Lifecycle.Conditional(...)`
+e armazena uma lista de condições vazia no `Shape` analisado.)*
+
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
 **Quando:** o cog é aceito *sem* prova interna, com base na força de uma
@@ -303,10 +310,10 @@ como o `lifecycle` padrão em `shape_default_for_unannotated()`
 compatibilidade retroativa.
 
 **Orientação de substituição.** Código novo deve preferir
-`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` pareado com
-`@plan(target: "...", milestones: [...])` para intenção ainda não
-formalizada, `Postulate` para suposições citadas e `Conditional` para
-provas condicionais.
+`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` pareado com um plano de
+maturação explícito (observando que `@plan(...)` ainda não está
+conectado a `DiagnosticContext.has_plan_attribute`), `Postulate` para
+suposições citadas e `Conditional` para provas condicionais.
 
 **Tratamento na auditoria.** `Plan` carrega posto `3` (acima de
 `Hypothesis` em 2 e abaixo de `Postulate` em 4) e etiqueta `"plan"` /
@@ -316,12 +323,18 @@ possam citar um cog `Plan` sem disparar `AP-009 LifecycleRegression`.
 
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
-**Quando:** especulação ou design ativo sem prova ou testes ainda. Um
-cog `[H]` deve carregar um atributo `@plan(...)`; omiti-lo dispara
+**Quando:** especulação ou design ativo sem prova ou testes ainda. No
+predicado do núcleo `check_hypothesis_without_maturation_plan`, um cog
+`[H]` sem `ctx.has_plan_attribute` dispara
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
-(`Error` no modo estrito, `Warning` no modo flexível).
+(`Error` no modo estrito, `Warning` no modo flexível). Na passagem atual
+do compilador e da CLI, `@plan(...)` ainda não é analisado
+sintaticamente para `has_plan_attribute`, de modo que `AP-034` dispara em
+todo cog `Lifecycle.Hypothesis` (e `parse_lifecycle` normaliza o nível
+de confiança analisado para `ConfidenceLevel.Medium`).
 
-**Atributos acompanhantes:** `@plan(target: "...", milestones: [...])`.
+**Atributos acompanhantes:** `@plan(target: "...", milestones: [...])`
+(convenção de documentação até ser conectado a `has_plan_attribute`).
 
 **Caminho de maturação:** conforme o cog amadurece, faça a transição para:
 
@@ -347,8 +360,11 @@ sem plano de maturação. *Apenas transicional*. Um corpus maduro contém
 zero entradas `[I]` — toda Interpretation deve amadurecer para um estado
 superior ou ser removida antes da entrega.
 
-No modo `strict: true` ou dentro de um corpus maduro, declarar
-`Lifecycle.Interpretation(...)` dispara
+No modo `strict: true` (ou quando `ctx.in_mature_corpus` estiver
+definido nas verificações do núcleo — `phase_ats_v` e
+`verum audit --arch-corpus` atualmente deixam `in_mature_corpus` como
+`false`, portanto apenas `strict: true` o dispara no caminho do
+compilador/CLI), declarar `Lifecycle.Interpretation(...)` dispara
 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
 (`Error`), e `lifecycle_is_mature_corpus_forbidden` retorna `true`
 exclusivamente para `Interpretation`.
@@ -381,6 +397,9 @@ crônica.)
 module my_app.crypto.des_legacy;
 ```
 
+*(Nota: `parse_lifecycle` atualmente captura o primeiro argumento de
+string como `reason` e define `replacement` como `Maybe.None`.)*
+
 ### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(legado)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
 **Quando:** descontinuado e agendado para remoção. Menos estrito do que
@@ -405,8 +424,8 @@ relacionadas a Lifecycle em `verum_kernel::arch_anti_pattern` e
 | Cadeia transitiva (`depth ≥ 2`) alcança um cog de posto inferior | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | percurso transitivo de pares |
 | `Lifecycle.Theorem(...)` sem fechamento CVE completo (ou `strict: true` sem eixos CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | declaração / arch-check |
 | Cog ativo cita um cog `[✗]` `Retracted` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | citação direta |
-| `[H]` `Hypothesis` sem `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | local de declaração |
-| `[I]` `Interpretation` em `strict: true` ou corpus maduro | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | local de declaração |
+| `[H]` `Hypothesis` sem `has_plan_attribute` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | local de declaração (`@plan` não conectado, portanto atualmente dispara em todos os cogs `Hypothesis`) |
+| `[I]` `Interpretation` em `strict: true` (ou `in_mature_corpus` do núcleo) | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | local de declaração (`strict: true` no compilador/CLI) |
 | `[T]` `Theorem` estrito sem `declarations.substrate` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) (`ATS-V-AP-038`) | local de declaração |
 | `[T]` `Theorem` sob fundação não-CHL sem `declarations.anchoring` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) (`ATS-V-AP-039`) | local de declaração |
 

@@ -5,7 +5,7 @@ description: "ATS-V の CVE 側：K/V/E 閾値を持つ Purpose 宣言、ShapeDe
 slug: "/ja/docs/architecture-types/primitives/cve"
 locale: "ja"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "3b0ef8b345b9697b"
+canonicalSha256: "8369a7fe0fb48889"
 ---
 
 # CVE — 構成的 / 検証可能 / 実行可能プリミティブ {#cve-constructive-verifiable-executable-primitives}
@@ -260,11 +260,11 @@ public type FixpointTheorem is
 | `CompleteLattice`     | `Monotone`           | `Tarski`  | `fixpoint_class_tarski()` | 完備束上の単調演算子（最小／最大不動点） |
 | `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | 余完備圏上の連続自己関手（始代数不動点） |
 
-カスタム不動点定理（`fixpoint_class_custom_fixpoint("...")`）については、出典が `@framework(...)` に現れ、`verum audit --framework-axioms` で列挙可能でなければなりません。また `operator` が参照する演算子 cog はライフサイクル `≥ Conditional` を持つ必要があります。
+カスタム不動点定理（`fixpoint_class_custom_fixpoint("...")`）については、`verum audit --framework-axioms` が引用された根拠を列挙できるよう、出典を `@framework(...)` と組み合わせて記述します。（なお、`check_self_reference_without_operator` 自体は `ctx.self_module_path` が非空のときに `d.self_reference.is_some()` のみを検査し、演算子 cog のライフサイクル検査や `@framework(...)` との自動相互チェックは行いません。）
 
 ### 6.2 非自己参照的な cog {#6-2-non-self-referential-cogs}
 
-非自己参照的な cog は `self_reference: Maybe.None` のままにします。アンチパターン [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040) は、宣言された `SelfReferenceWitness` なしに cog 自身のパスが `composes_with` または `exposes` / `requires` のケイパビリティ対象に現れたときに発火します（厳格モードでは `Error`、ソフトモードでは `Warning`）。
+非自己参照的な cog は `self_reference: Maybe.None` のままにします。`verum_kernel::arch_anti_pattern` において、[`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040) は `ctx.self_module_path` が非空であり、かつ `self_reference` が `Maybe.None` の状態で `composes_with` または `exposes` / `requires` のケイパビリティ対象に現れたときに発火します（厳格モードでは `Error`、ソフトモードでは `Warning`）。（`ctx.self_module_path` はカーネルテストおよび `arch_probe` で実行されますが、`phase_ats_v`、`verum arch check`、または `verum audit --arch-corpus` ではまだ設定されません。）
 
 ## 7. `CveAxisMode` — 軸ごとの存在フラグ {#7-cveaxismode-per-axis-presence-flag}
 
@@ -347,7 +347,7 @@ module verum_registry.http.handlers.publish;
 - `substrate` は `ActionCentric` であり、`AP-038` を満たしています。
 - `anchoring` は `DistributedProtocols` であり、プロトコルトレース検証規律を名指ししています。
 - `e_sense` は正準の `StructuralReadiness` です。
-- `self_reference` ウィットネスは演算子 cog、不動点 cog、および `fixpoint_class_banach()` を名指ししており、`AP-040` を満たしています。
+- `self_reference` ウィットネスは演算子 cog、不動点 cog、および `fixpoint_class_banach()` を名指ししており、`AP-040`（`d.self_reference.is_some()`）を満たしています。
 
 ## 10. 安定した診断タグとヘルパー {#10-stable-diagnostic-tags-and-helpers}
 
@@ -392,9 +392,9 @@ public fn resolution_tag(r: Resolution) -> Text;
 |---|---|---|
 | `purpose`        | `Maybe.None`（フォールバック `purpose_default()`：`FullWitness` / `TypecheckPlusTests` / `StructurallyReady`） | `purpose` のない `strict: true` は `AP-037 BoundlessAudit`（`Error`）を発火 |
 | `substrate`      | `Maybe.None`（デフォルト `AnalyticDecompositional`） | `substrate` のない `strict: true` + `Lifecycle.Theorem` は `AP-038 ImplicitSubstrate`（`Error`）を発火 |
-| `anchoring`      | `Maybe.None`（デフォルト `CurryHowardLawvere`） | `anchoring` のない非 CHL 基盤下の `Lifecycle.Theorem` は `AP-039 AnchoringOverextension`（厳格で `Error`、ソフトで `Warning`）を発火 |
+| `anchoring`      | `Maybe.None`（デフォルト `CurryHowardLawvere`） | `anchoring` のない非 CHL 基盤下の `Lifecycle.Theorem` は `AP-039 AnchoringOverextension`（厳格で `Error`、ソフトで `Warning`）を発火；なお、現時点で `parse_foundation` は 6 つの CHL 基盤のみを受け付けるため、`AP-039` はプログラム的に実行される |
 | `e_sense`        | `Maybe.None`（正準デフォルト `StructuralReadiness`） | 非正準の意味は `executability_sense_is_canonical_e` によって CVE-E から区別される |
-| `self_reference` | `Maybe.None`（非自己参照） | ウィットネスのない自己参照形状は `AP-040 SelfReferenceWithoutOperator`（厳格で `Error`、ソフトで `Warning`）を発火 |
+| `self_reference` | `Maybe.None`（非自己参照） | `ctx.self_module_path` が指定された場合（コンパイラ／CLI では未接続）、ウィットネスのない自己参照形状は `AP-040 SelfReferenceWithoutOperator`（厳格で `Error`、ソフトで `Warning`）を発火 |
 
 ## 12. 自己適用 — CVE 機構は自身を型付けする {#12-self-application-the-cve-machinery-types-itself}
 

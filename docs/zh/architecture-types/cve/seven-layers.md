@@ -5,7 +5,7 @@ description: "同样的三个 CVE 问题在对象层、证明层、方法层、�
 slug: "/zh/docs/architecture-types/cve/seven-layers"
 locale: "zh"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — 七个层级 (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -89,7 +89,7 @@ Verum 将 CVE 的应用划分为**七个层级**，从 L0 到 L6。每项审计�
 
 **E 问题：** 该策略是否可执行？
 
-**本层的审计门禁：** `verum audit --kernel-soundness` 检查规则列表漂移，并在 `target/audit-reports/kernel-soundness/` 下输出面向 **Coq**（`kernel_soundness.v`）与 **Lean 4**（`KernelSoundness.lean`）的抽象规则模型文件（独立的 `--external-prover-replay` 驱动外部证明器）；`verum smt-stats` 读取最近一次 `verum build`、`verum check` 或 `verum verify` 运行产生的会话路由遥测数据（`smt-stats.json`），并报告目标计数、结果、匿名化策略分派（`Single-engine routing`、`Parallel (thorough)`、`Cross-validated`）以及按理论分类的明细。
+**本层的审计门禁：** `verum audit --kernel-soundness` 检查规则列表漂移，并在 `target/audit-reports/kernel-soundness/` 下输出面向 **Coq**（`kernel_soundness.v`）与 **Lean 4**（`KernelSoundness.lean`）的抽象规则模型文件（独立的 `--external-prover-replay` 驱动外部证明器）；`verum smt-stats` 读取由 `verum build` 持久化的会话路由遥测数据（`smt-stats.json`）（`check` 和 `verify` 子命令目前不会调用 `smt_stats::persist_stats`），并报告目标计数、结果、匿名化策略分派（`Single-engine routing`、`Parallel (thorough)`、`Cross-validated`）以及按理论分类的明细。
 
 **本层为何区别于 L1：** 某个证明证书（L1）可能具备独立可重检性（L1 的 V 为正），而不论生成它的原始验证后端（L2 的 E 为正）是否仍然可用。若搜索后端发生变化，L1 的裁决不受影响，但 L2 的裁决会随之改变。
 
@@ -119,8 +119,8 @@ Verum 将 CVE 的应用划分为**七个层级**，从 L0 到 L6。每项审计�
 
 **本层的审计门禁：**
 
-- `verum audit --arch-discharges` 分派 `audit.rs` 中的 20 个 ATS-V 内核内建原语，并枚举 46 模式目录（`AP-001`..`AP-046`）。
-- `verum audit --arch-corpus` 与编译器的 `ats_v_phase` 对照反模式目录检查项目中带标注的 cog。
+- `verum audit --arch-discharges` 分派 `audit.rs` 中的 20 个 ATS-V 内核内建原语（对应 28 项 `ARCH_CLAIMS` 名册与 46 模式目录 `AP-001`..`AP-046`）。
+- `verum audit --arch-corpus` 与编译器的 `phase_ats_v` 对照 46 模式目录中的已接入子集，检查项目中带标注的 cog（包括每 cog 声明、推断能力、mount 边环路、同级基础/生命周期检查以及证明诚实性规则；未接入的内核谓词仍通过 `arch_probe` 和内核测试演练）。
 - `verum audit --counterfactual` 在 11 项指标基线上运行五项反事实可靠性测试集。
 - `verum audit --adjunctions` 验证四个规范重构伴随识别器。
 

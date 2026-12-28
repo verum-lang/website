@@ -5,7 +5,7 @@ description: "ATS-V의 CVE 측면: K/V/E 임계값을 포함한 Purpose 선언, 
 slug: "/ko/docs/architecture-types/primitives/cve"
 locale: "ko"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "3b0ef8b345b9697b"
+canonicalSha256: "8369a7fe0fb48889"
 ---
 
 # CVE — 구성 가능 / 검증 가능 / 실행 가능(Constructive / Verifiable / Executable) 프리미티브 {#cve-constructive-verifiable-executable-primitives}
@@ -314,17 +314,23 @@ public type FixpointTheorem is
 | `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | 여완비 범주 위의 연속 자기함자(초기 대수 고정점) |
 
 사용자 정의 고정점 정리(`fixpoint_class_custom_fixpoint("...")`)의 경우,
-해당 인용은 `@framework(...)`에 나타나야 하며
-`verum audit --framework-axioms`를 통해 열거할 수 있어야 합니다. `operator`가
-참조하는 연산자 cog는 Lifecycle이 `≥ Conditional`이어야 합니다.
+`verum audit --framework-axioms`가 인용된 근거를 열거할 수 있도록 해당 인용을
+`@framework(...)`와 짝지어 두십시오. (단, `check_self_reference_without_operator`
+자체는 `ctx.self_module_path`가 비어 있지 않을 때 `d.self_reference.is_some()`만
+검사하며, 연산자 cog의 Lifecycle을 점검하거나 `@framework(...)`를 자동으로
+교차 검사하지는 않습니다.)
 
 ### 6.2 비자기참조 cog {#6-2-non-self-referential-cogs}
 
 자기참조적이지 않은 cog는 `self_reference: Maybe.None`을 유지합니다.
-`SelfReferenceWitness`를 선언하지 않은 채 cog 자신의 경로가
-`composes_with`나 `exposes` / `requires` capability 대상에 나타나면 항상
-안티패턴 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)이
+`verum_kernel::arch_anti_pattern`에서 `ctx.self_module_path`가 비어 있지 않고
+`composes_with`나 `exposes` / `requires` capability 대상에 나타나는데도
+`self_reference`가 `Maybe.None`이면
+[`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)이
 발생합니다(엄격 모드에서는 `Error`, 소프트 모드에서는 `Warning`).
+(`ctx.self_module_path`는 커널 테스트와 `arch_probe`에서 실행되며,
+`phase_ats_v`, `verum arch check`, 또는 `verum audit --arch-corpus`에서는
+아직 채워지지 않습니다.)
 
 ## 7. `CveAxisMode` — 축별 존재 플래그 {#7-cveaxismode-per-axis-presence-flag}
 
@@ -423,7 +429,8 @@ module verum_registry.http.handlers.publish;
   명시합니다.
 - `e_sense`는 정규 `StructuralReadiness`입니다.
 - `self_reference` 증인은 연산자 cog, 고정점 cog, 그리고
-  `fixpoint_class_banach()`를 지정하여 `AP-040`을 충족합니다.
+  `fixpoint_class_banach()`를 지정하여 `AP-040`(`d.self_reference.is_some()`)을
+  충족합니다.
 
 ## 10. 안정적인 진단 태그 및 헬퍼 {#10-stable-diagnostic-tags-and-helpers}
 
@@ -473,9 +480,9 @@ public fn resolution_tag(r: Resolution) -> Text;
 |---|---|---|
 | `purpose`        | `Maybe.None` (폴백 `purpose_default()`: `FullWitness` / `TypecheckPlusTests` / `StructurallyReady`) | `purpose` 없이 `strict: true`이면 `AP-037 BoundlessAudit` (`Error`) 발생 |
 | `substrate`      | `Maybe.None` (기본값 `AnalyticDecompositional`) | `substrate` 없이 `strict: true` + `Lifecycle.Theorem`이면 `AP-038 ImplicitSubstrate` (`Error`) 발생 |
-| `anchoring`      | `Maybe.None` (기본값 `CurryHowardLawvere`) | `anchoring` 없이 비-CHL 기초론 아래 `Lifecycle.Theorem`이면 `AP-039 AnchoringOverextension` (엄격 모드 `Error`, 소프트 모드 `Warning`) 발생 |
+| `anchoring`      | `Maybe.None` (기본값 `CurryHowardLawvere`) | `anchoring` 없이 비-CHL 기초론 아래 `Lifecycle.Theorem`이면 `AP-039 AnchoringOverextension` (엄격 모드 `Error`, 소프트 모드 `Warning`) 발생; 참고로 현재 `parse_foundation`은 6개의 CHL 기초론만 허용하므로 `AP-039`는 프로그래밍 방식으로 실행됨 |
 | `e_sense`        | `Maybe.None` (정규 기본값 `StructuralReadiness`) | 비정규 의미는 `executability_sense_is_canonical_e`로 CVE-E와 구분됨 |
-| `self_reference` | `Maybe.None` (비자기참조) | 증인 없이 자기참조 형태를 가지면 `AP-040 SelfReferenceWithoutOperator` (엄격 모드 `Error`, 소프트 모드 `Warning`) 발생 |
+| `self_reference` | `Maybe.None` (비자기참조) | `ctx.self_module_path`가 제공될 때 증인 없이 자기참조 형태를 가지면 `AP-040 SelfReferenceWithoutOperator` (엄격 모드 `Error`, 소프트 모드 `Warning`) 발생 (컴파일러/CLI에는 아직 연결되지 않음) |
 
 ## 12. 자기 적용 — CVE 메커니즘의 자기 타입 지정 {#12-self-application-the-cve-machinery-types-itself}
 

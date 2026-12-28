@@ -5,7 +5,7 @@ description: "Das Capability-Primitiv: Jede architektonische Berechtigung ist ei
 slug: "/de/docs/architecture-types/primitives/capability"
 locale: "de"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability — erstklassige Möglichkeit {#capability-first-class-possibility}
@@ -245,10 +245,12 @@ public fn registry_capabilities() -> List<Capability> {
 ```
 
 Beide erzeugen exakt dieselben kanonischen `Capability`-Variantenwerte.
-Die seitenübergreifende Pin-Suite ([Seitenübergreifender Pin](../cross-side-pin.md))
-verifiziert, dass alle dreizehn Capability-Builder und beide
-Ablauf-Builder in `core/architecture/types.vr` mit stabilen Signaturen
-existieren.
+Die seitenübergreifende Pin-Suite ([Seitenübergreifender Pin](../cross-side-pin.md),
+über `pin_capability_variants_aligned`) fixiert die neun `Capability`-Varianten,
+`capability_tag` und `CapabilitySchema` zwischen
+`core/architecture/types.vr` und `verum_kernel`; die dreizehn
+`capability_*`- und zwei `expiration_*`-Hilfs-Builder sind reine
+Verum-Komfortkonstruktoren, die direkt auf diesen Varianten aufbauen.
 
 ### 4.6 Wann kanonische Varianten direkt zu verwenden sind {#4-6-when-to-use-canonical-variants-directly}
 
@@ -378,10 +380,13 @@ Type Theory (QTT)-Disziplin auf Bindungen über `@quantity(0 | 1 | omega)`:
 
 Eine Capability-*Bindung* erbt die Quantitätsdisziplin ihrer
 Bindungsstelle. Eine lineare Capability — eine, die genau einmal ausgeübt
-werden darf — wird unter `@quantity(1)` gebunden (Verstöße werden durch
-`AP-002 CapabilityLeak` und `AP-016 CapabilityDuplication` gemeldet). Der
-`Capability`-*Typ* selbst bleibt klein (neun Varianten) und delegiert die
-Multiplizität an die bestehende substrukturelle Oberfläche.
+werden darf — wird unter `@quantity(1)` gebunden (Verstöße entsprechen
+`AP-002 CapabilityLeak` und `AP-016 CapabilityDuplication` in
+`verum_kernel::arch_anti_pattern`, die über Kernel-Tests/-Probes ausgeübt
+werden und noch nicht in `PhaseInputs` oder `verum audit --arch-corpus`
+verdrahtet sind). Der `Capability`-*Typ* selbst bleibt klein (neun
+Varianten) und delegiert die Multiplizität an die bestehende
+substrukturelle Oberfläche.
 
 ## 9. Capability und das Kontextsystem — die Brücke zwischen beiden {#9-capability-and-the-context-system-bridging-the-two}
 

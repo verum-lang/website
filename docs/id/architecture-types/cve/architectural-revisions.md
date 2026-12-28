@@ -5,7 +5,7 @@ description: "Kronik aplikasi-diri §20.4 — bagaimana spesifikasi arsitektur-C
 slug: "/id/docs/architecture-types/cve/architectural-revisions"
 locale: "id"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE — kronik revisi arsitektural {#cve-architectural-revisions-chronicle}
@@ -244,9 +244,9 @@ pelestarian tanpa perubahan).
   terpicu pada tingkat keparahan `Error` pada setiap cog
   `strict: true` tanpa `Purpose` terdeklarasi — predikat
   `check_boundless_audit` dalam
-  `crates/verum_kernel/src/arch_anti_pattern.rs`;
-- fungsi penghenti pada pengirim audit memeriksa ambang batas yang
-  dideklarasikan sebelum mengeluarkan putusan.
+  `crates/verum_kernel/src/arch_anti_pattern.rs` (saat ini memeriksa
+  `d.purpose.is_some()`; `k_min`/`v_min`/`e_min` diurai dan disimpan pada
+  `ShapeDeclarations` untuk konsumen audit hilir).
 
 ### Cacat 3 — Universalisme kognitif-metodologis implisit {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -553,18 +553,23 @@ antipola khusus di kedua sisi:
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`**
    — mengemas saksi tersebut bersama `purpose`, `substrate`,
    `anchoring`, dan `e_sense`.
-4. **`AP-040 SelfReferenceWithoutOperator`** — terpicu (`Error` dalam
-   mode ketat, `Warning` jika tidak) ketika `Shape` cog menunjukkan
-   pola self-X (`self_path` dalam `composes_with`, tag sumber daya
-   `Read`/`Write`, atau tag `CustomCapability` dalam
-   `exposes`/`requires`) sementara `declarations.self_reference` bernilai
-   `Maybe.None`.
+4. **`AP-040 SelfReferenceWithoutOperator`** — predikat kernel
+   (`check_self_reference_without_operator`) yang terpicu (`Error` dalam
+   mode ketat, `Warning` jika tidak) ketika `ctx.self_module_path`
+   disediakan dan `Shape` cog menunjukkan pola self-X (`self_path`
+   dalam `composes_with`, tag sumber daya `Read`/`Write`, atau tag
+   `CustomCapability` dalam `exposes`/`requires`) sementara
+   `declarations.self_reference` bernilai `Maybe.None`. (Ketika
+   `ctx.self_module_path` kosong, predikat mengembalikan `None`;
+   penghubungan `self_module_path` dalam `phase_ats_v`,
+   `verum arch check`, dan `verum audit --arch-corpus` dilacak secara
+   terpisah dari predikat kernel dan probe.)
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    jembatan pelepasan-kernel dalam `core/architecture/anti_patterns.vr`.
 
 Penutupan ini mengangkat §16 dari protokol tinjauan informal menjadi
-properti arsitektural L4 bertipe yang ditegakkan pada waktu
-pemeriksaan. Lihat:
+properti arsitektural L4 bertipe di dalam katalog kernel dan rangkaian
+probe. Lihat:
 
 - entri [`AP-040`](../anti-patterns/articulation.md#ap-040) untuk
   predikat, cakupan deteksi, dan resep pemulihannya.

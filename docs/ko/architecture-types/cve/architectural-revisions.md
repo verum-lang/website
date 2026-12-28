@@ -5,7 +5,7 @@ description: "§20.4 자기 적용 연대기 — CVE 아키텍처 명세가 비�
 slug: "/ko/docs/architecture-types/cve/architectural-revisions"
 locale: "ko"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE — 아키텍처 개정 연대기 {#cve-architectural-revisions-chronicle}
@@ -227,9 +227,9 @@ Rust 측 대응 타입은 `verum_kernel::arch::ArchitecturalDefect`이며,
 - [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)이
   `Purpose`가 선언되지 않은 모든 `strict: true` cog에 대해 `Error`
   심각도로 발생 — `crates/verum_kernel/src/arch_anti_pattern.rs`의
-  술어 `check_boundless_audit`;
-- 감사 디스패처의 종료 함수가 판정을 내리기 전에 선언된 임계치를
-  참조합니다.
+  술어 `check_boundless_audit` (현재 `d.purpose.is_some()`을 검사하며,
+  `k_min`/`v_min`/`e_min`은 다운스트림 감사 소비자를 위해 파싱되어
+  `ShapeDeclarations`에 저장됩니다).
 
 ### 결함 3 — 암묵적 인지·방법론적 보편주의 {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -520,16 +520,20 @@ critique)**입니다. 공개된 모든 감사, 모든 적대적 공격 분석, �
    — `purpose`, `substrate`, `anchoring`, `e_sense`와 함께 증인을
    패키징합니다.
 4. **`AP-040 SelfReferenceWithoutOperator`** —
-   `declarations.self_reference`가 `Maybe.None`인 상태에서 cog의 `Shape`가
-   self-X 패턴(`composes_with` 내의 `self_path`, 또는
-   `exposes`/`requires` 내의 `Read`/`Write` 리소스 태그나
-   `CustomCapability` 태그)을 보일 때 발생합니다(엄격 모드에서는
-   `Error`, 그 외에는 `Warning`).
+   `ctx.self_module_path`가 제공되고 `declarations.self_reference`가
+   `Maybe.None`인 상태에서 cog의 `Shape`가 self-X 패턴(`composes_with`
+   내의 `self_path`, 또는 `exposes`/`requires` 내의 `Read`/`Write`
+   리소스 태그나 `CustomCapability` 태그)을 보일 때 발생하는(엄격 모드에서는
+   `Error`, 그 외에는 `Warning`) 커널 술어(`check_self_reference_without_operator`)입니다.
+   (`ctx.self_module_path`가 비어 있으면 이 술어는 `None`을 반환합니다.
+   `phase_ats_v`, `verum arch check`, 및 `verum audit --arch-corpus`에서
+   `self_module_path`를 연결하는 작업은 커널 술어 및 프로브와는 별도로
+   추적됩니다.)
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    `core/architecture/anti_patterns.vr`의 커널 해제 브리지입니다.
 
-이로써 §16은 비공식 검토 프로토콜에서 검사 시점에 강제되는 타입이
-부여된 L4 아키텍처 속성으로 승격되었습니다. 다음을 참조하십시오.
+이로써 §16은 비공식 검토 프로토콜에서 커널 카탈로그 및 프로브 스위트의
+타입이 부여된 L4 아키텍처 속성으로 승격되었습니다. 다음을 참조하십시오.
 
 - 술어, 탐지 범위, 해결 방법은
   [`AP-040` 항목](../anti-patterns/articulation.md#ap-040)을

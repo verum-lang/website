@@ -5,7 +5,7 @@ description: "ATS-V のコーパス側：CorpusInvariant バリアント、@arch
 slug: "/ja/docs/architecture-types/primitives/corpus"
 locale: "ja"
 canonicalId: "architecture-types/primitives/corpus"
-canonicalSha256: "6b2ae6f8d740b01d"
+canonicalSha256: "9cfd290d8d8a4f87"
 ---
 
 # Corpus — cog 横断プリミティブ {#corpus-cross-cog-primitives}
@@ -23,7 +23,7 @@ cog ごとの `@arch_module(...)` 検査は、その cog 自身のコンパイ�
 - 自身が `requires` とするケイパビリティが、コーパス内の他のどこかの cog によって*公開（expose）*されているか（あるいは外部として登録されているか）。
 - 2 ホップ以上先のどこかの cog が、この cog が主張するランクより低いライフサイクルへ退行していないかどうか。
 
-これらはそれぞれ、合成グラフ全体の創発的特性です。ATS-V はこれらを、バイナリまたはライブラリのルートモジュール宣言に付与される独立したスコープ属性 `@arch_corpus(...)` と、コーパス全体の監査検査（`verum audit --arch-corpus`）の組で扱います。Verum 側のサーフェスは [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr) にあり、カーネル側の実装は [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs) にあります。
+これらはそれぞれ、合成グラフ全体の創発的特性です。ATS-V はこれらを、`@arch_corpus(...)` 属性スキーマと `verum_kernel::arch_corpus::verify_corpus`（カーネルテストおよび `arch_probe` 経由の `verum audit --arch-discharges` で実行されます）、ならびにコーパス全体の CLI ウォーカー `verum audit --arch-corpus` によってモデル化します。（現時点では `parse_arch_corpus` にはまだコンパイラ／CLI 側の呼び出し元がなく、`verum audit --arch-corpus` は `verify_corpus` を直接呼び出すのではなく、注釈付きモジュールに対して cog 単位のアンチパターンエンジンを実行します。）Verum 側のサーフェスは [`core.architecture.corpus`](https://github.com/verum-lang/verum/blob/main/core/architecture/corpus.vr) にあり、カーネル側の実装は [`crates/verum_kernel/src/arch_corpus.rs`](https://github.com/verum-lang/verum/blob/main/crates/verum_kernel/src/arch_corpus.rs) にあります。
 
 ## 2. 4 つの正準コーパス不変条件 {#2-the-four-canonical-corpus-invariants}
 
@@ -51,7 +51,7 @@ public type CorpusInvariant is
 
 - `A.foundation == B.foundation` であれば、そのペアは自明に一貫しています。
 - 正準の包摂関係 `Mltt → Cic` および `Hott → Cubical` の下で `A.foundation` が `B.foundation` に直接包摂される（あるいはその逆である）場合、そのペアはブリッジなしで一貫しています。
-- それ以外の場合、コーパスは互換性のない基盤を混在させており、明示的なブリッジ（`@framework(bridge_corpus, ...)` または `@arch_corpus(foundation_bridges: [...])`）が必要です。
+- それ以外の場合、`check_foundation_consistency` は `CorpusViolation` を報告します（`foundation_bridges` や `@framework(...)` マーカーを参照せずにコーパス形状間の同値性と直接包摂のみを検査します。明示的なブリッジは、人間およびフレームワーク公理監査のためにその境界を文書化するものです）。
 
 ブリッジがなければ、`A` の基盤で妥当な篩が `B` の基盤では非互換に評価される可能性があります。直接のピア不一致は [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) を発火させ、マルチホップ連鎖は推移的ピアウォーカー（§5）を通じて [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019) を発火させます。
 
@@ -96,7 +96,7 @@ public fn corpus_report_is_load_bearing(r: CorpusReport) -> Bool {
 
 ## 4. 注釈 — `@arch_corpus(...)` {#4-the-annotation-archcorpus}
 
-`@arch_module(...)` が単一の cog に注釈を付けるのに対し、`@arch_corpus(...)` は複数 cog から成るバイナリまたはライブラリのルートに注釈を付けます。カーネルパーサ（`verum_kernel::arch_parse::parse_arch_corpus`）は 2 つの任意の名前付きフィールドを `verum_kernel::arch::ArchCorpusAttr` にパースします。
+`@arch_module(...)` が単一の cog に注釈を付けるのに対し、`@arch_corpus(...)` は複数 cog から成るバイナリまたはライブラリのルートレベル属性スキーマです。カーネルパーサ（`verum_kernel::arch_parse::parse_arch_corpus` — 現在はカーネルのユニットテストで実行されており、コンパイラや CLI ドライバにはまだ接続されていません）は 2 つの任意の名前付きフィールドを `verum_kernel::arch::ArchCorpusAttr` にパースします。
 
 - **`invariants`** — 検査する不変条件を選択する `List<CorpusInvariant>`（省略または `[]` を渡すと、デフォルトで 4 つのベースライン不変条件すべてが選択されます）。
 - **`foundation_bridges`** — 指定されたピアに対する基盤横断合成を認可する、2 要素タプル `(peer_cog, framework_corpus_label)` のリスト。
@@ -171,9 +171,9 @@ public fn inspect_in_interpreter() -> ();
 
 | 属性 / 形式 | 証明履行 / マーキング対象 | 備考 |
 |---|---|---|
-| `@framework(bridge_corpus, "...")` | 基盤ブリッジ出典（`AP-005` / `FoundationConsistency`） | `verum audit --framework-axioms` によって列挙されます。カーネル内で再証明することなく、引用する解釈関手を名指しします |
-| `@arch_corpus(foundation_bridges: [...])` | コーパスレベルの `(peer_cog, corpus_label)` ブリッジリスト | `verum_kernel::arch_parse::parse_arch_corpus` によってパースされます |
-| `@bridge_tier(from: Tier.X, to: Tier.Y)` | ティア横断呼び出し（`AP-004 TierMixing`） | `verum_kernel::arch_parse::parse_bridge_tier` によってパースされます |
+| `@framework(bridge_corpus, "...")` | 基盤ブリッジ出典 | `verum audit --framework-axioms` によって列挙されます。カーネル内で再証明することなく、引用する解釈関手を名指しします（`AP-005` / `FoundationConsistency` は抑制しません） |
+| `@arch_corpus(foundation_bridges: [...])` | コーパスレベルの `(peer_cog, corpus_label)` ブリッジリスト | `verum_kernel::arch_parse::parse_arch_corpus` によってパースされます（カーネルユニットテスト済み；コンパイラ／CLI 検査にはまだ接続されていません） |
+| `@bridge_tier(from: Tier.X, to: Tier.Y)` | ティア横断呼び出し注釈 | `verum_kernel::arch_parse::parse_bridge_tier` によってパースされます（`check_tier_mixing` からはまだ参照されていません） |
 | `@framework(ats_v, "...")` | ATS-V カーネル証明履行出典 | カーネル側の証明履行契約を文書化します |
 
 `@framework(...)` マーカーは信頼境界を透明に記録するため、監査者（または [`verification/external/`](https://github.com/verum-lang/verum/blob/main/verification/external/) 配下の外部証明成果物）は `verum audit --framework-axioms` および `verum audit --foundation-profiles` を通じてすべての基盤横断コミットメントをレビューできます。
@@ -219,17 +219,17 @@ module my_app.persistence.users;
 module my_app.root;
 ```
 
-コンパイル中、ATS-V フェーズはモジュールごとに `verum_kernel::arch_phase::run_arch_phase_one_with(...)` を実行し、安定した `ATS-V-AP-NNN` コードを持つ `AntiPatternViolation` 診断を生成します。コーパスレベルでは、`verum_kernel::arch_corpus::verify_corpus(...)` がレジストリ全体に対して 4 つの `CorpusInvariant` 検査すべてを評価し、不変条件タグ（`"no_circular_dependencies"`、`"foundation_consistency"`、`"no_l_abs_claim"`、または `"capability_closure"`）を持つ構造化された `CorpusViolation` レコードを発行します。
+コンパイル中、ATS-V フェーズはモジュールごとに `verum_kernel::arch_phase::run_arch_phase_one_with(...)` を実行し、安定した `ATS-V-AP-NNN` コードを持つ `AntiPatternViolation` 診断を生成します。カーネルコーパスレベルでは、`verum_kernel::arch_corpus::verify_corpus(...)`（`verum audit --arch-discharges` 配下の `arch_probe` およびカーネルユニットテストで実行されます）が形状レジストリに対して 4 つの `CorpusInvariant` 検査すべてを評価し、不変条件タグ（`"no_circular_dependencies"`、`"foundation_consistency"`、`"no_l_abs_claim"`、または `"capability_closure"`）を持つ構造化された `CorpusViolation` レコードを発行します。
 
 ## 9. 監査バンドル統合 {#9-audit-bundle-integration}
 
 cog 単位の検査と cog 横断の検査はいずれも `verum audit` を通じて表面化されます。
 
-- **`verum audit --arch-corpus`** は注釈付きのすべての `.vr` ファイルを走査し、解決済みマウント辺を `composes_graph` に集約し、cog 横断コンテキスト付きで 46 個のアンチパターン検査（`AP-001`..`AP-046`）すべてを実行し、`target/audit-reports/arch-corpus.json` に書き出します。
-- **`verum audit --arch-discharges`** は ATS-V カーネル証明履行組み込み（`kernel_arch_corpus_verify` を含む）をディスパッチし、`target/audit-reports/arch-discharges.json` に書き出します。
+- **`verum audit --arch-corpus`** は注釈付きのすべての `.vr` ファイルを走査し、解決済み `mount` 辺を `composes_graph` に集約し、マウント済みピア、ピアのティア／基盤／ライフサイクル、および推移的ピア解決を伴ってアンチパターン検査器を実行し（`verify_corpus` の呼び出しや、未接続の本体走査フィールドの設定は行いません）、`target/audit-reports/arch-corpus.json` に書き出します。
+- **`verum audit --arch-discharges`** は 20 個の ATS-V カーネル証明履行組み込み（`arch_probe` 経由で `verify_corpus` を実行する `kernel_arch_corpus_verify` を含む）をディスパッチし、`target/audit-reports/arch-discharges.json` に書き出します。
 - **`verum audit --bundle`** は監査ゲートスイートを実行し、実行に紐づいた診断を `target/audit-reports/bundle.json` に記録します。
 
-クリーンな `CorpusReport`（`corpus_report_is_load_bearing(r) == true`）と `verum audit --arch-corpus` での違反ゼロにより、cog 横断のアーキテクチャ健全性が確立されます。
+クリーンな `CorpusReport`（`corpus_report_is_load_bearing(r) == true`）と `verum audit --arch-corpus` での違反ゼロにより、検査対象の cog 横断アーキテクチャ特性が確立されます。
 
 ## 10. 自己適用 — コーパスは自身を型付けする {#10-self-application-the-corpus-types-itself}
 

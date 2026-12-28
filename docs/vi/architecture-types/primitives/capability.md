@@ -5,7 +5,7 @@ description: "Nguyên thủy Capability (Quyền năng): mọi quyền kiến tr
 slug: "/vi/docs/architecture-types/primitives/capability"
 locale: "vi"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Quyền năng — khả năng bậc nhất {#capability-first-class-possibility}
@@ -248,9 +248,12 @@ public fn registry_capabilities() -> List<Capability> {
 ```
 
 Cả hai đều tạo ra chính xác cùng các giá trị biến thể `Capability` chuẩn.
-Bộ kiểm thử ghim liên phía ([căn chỉnh liên phía](../cross-side-pin.md))
-xác minh rằng toàn bộ mười ba hàm dựng quyền năng và cả hai hàm dựng hết
-hạn đều tồn tại trong `core/architecture/types.vr` với chữ ký ổn định.
+Bộ kiểm thử ghim liên phía ([căn chỉnh liên phía](../cross-side-pin.md),
+thông qua `pin_capability_variants_aligned`) ghim chín biến thể
+`Capability`, `capability_tag`, và `CapabilitySchema` giữa
+`core/architecture/types.vr` và `verum_kernel`; mười ba hàm dựng trợ
+giúp `capability_*` và hai hàm dựng trợ giúp `expiration_*` là các hàm
+dựng tiện dụng thuần Verum được xây dựng trực tiếp trên các biến thể đó.
 
 ### 4.6 Khi nào nên dùng trực tiếp biến thể chuẩn {#4-6-when-to-use-canonical-variants-directly}
 
@@ -377,10 +380,12 @@ trên các gắn kết thông qua `@quantity(0 | 1 | omega)`:
 
 Một *gắn kết* quyền năng kế thừa kỷ luật số lượng từ vị trí gắn kết của
 nó. Một quyền năng tuyến tính — thứ chỉ được phép thực thi đúng một lần —
-được gắn kết dưới `@quantity(1)` (các vi phạm sẽ bị gắn cờ bởi
-`AP-002 CapabilityLeak` và `AP-016 CapabilityDuplication`). Bản thân
-*kiểu* `Capability` vẫn gọn nhẹ (chín biến thể) và ủy thác tính bội cho
-bề mặt cấu trúc con sẵn có.
+được gắn kết dưới `@quantity(1)` (các vi phạm tương ứng với
+`AP-002 CapabilityLeak` và `AP-016 CapabilityDuplication` trong
+`verum_kernel::arch_anti_pattern`, được thực thi qua các kiểm thử/bộ
+thăm dò của nhân và chưa được nối dây vào `PhaseInputs` hoặc
+`verum audit --arch-corpus`). Bản thân *kiểu* `Capability` vẫn gọn nhẹ
+(chín biến thể) và ủy thác tính bội cho bề mặt cấu trúc con sẵn có.
 
 ## 9. Quyền năng và hệ thống ngữ cảnh — bắc cầu giữa hai cơ chế {#9-capability-and-the-context-system-bridging-the-two}
 

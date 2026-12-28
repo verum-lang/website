@@ -5,7 +5,7 @@ description: "Disiplin yang melindungi kerangka CVE dari jebakan antifilosofis: 
 slug: "/id/docs/architecture-types/cve/articulation-hygiene"
 locale: "id"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE — higienitas artikulasi (L6) {#cve-articulation-hygiene-l6}
@@ -142,10 +142,17 @@ dengan `l4_load_bearing: false`; hal ini tidak boleh disajikan sebagai
 bukti bahwa setiap aturan artikulasi telah diperiksa. Lihat
 [protokol audit](../audit-protocol.md).
 
-Pelanggaran terstruktur tingkat-tipe dalam pita higienitas artikulasi
-CVE (`AP-033`..`AP-040`) diperiksa secara mekanis oleh
-`crates/verum_kernel/src/arch_anti_pattern.rs` selama fase kompilator
-ATS-V (`ats_v_phase`).
+Predikat terstruktur tingkat-tipe dalam pita higienitas artikulasi
+CVE (`AP-033`..`AP-040`) diimplementasikan dalam
+`crates/verum_kernel/src/arch_anti_pattern.rs`. Selama fase ATS-V
+kompilator (`phase_ats_v`), `AP-033`, `AP-035` (melalui `strict: true`),
+`AP-037`, dan `AP-038` dihubungkan secara langsung terhadap bentuk
+`@arch_module` yang telah diurai; `has_plan_attribute` (`AP-034`),
+`in_mature_corpus` (penanda korpus `AP-035`),
+`observer_role_register_mismatches` (`AP-036`), dan `self_module_path`
+(`AP-040`) belum diisi oleh `phase_ats_v` (dan `parse_foundation` hanya
+menerima enam fondasi CHL, sehingga `AP-039` saat ini dijalankan melalui
+konteks kernel terprogram serta pengujian unit/probe).
 
 ## 4. Aplikasi-diri — apakah kerangka bertahan? {#4-self-application-does-the-frame-survive}
 
@@ -424,8 +431,12 @@ non-`None`.
 
 ### 8.2 Aturan deteksi (AP-040) {#8-2-the-detection-rule-ap-040}
 
-`Shape` suatu cog menunjukkan **pola self-X** apabila sekurang-kurangnya
-satu dari kondisi berikut terpenuhi:
+Dalam `verum_kernel::arch_anti_pattern::check_self_reference_without_operator`
+(dijalankan oleh pengujian unit kernel dan `arch_probe`;
+`ctx.self_module_path` belum diisi oleh `phase_ats_v` maupun
+`verum audit --arch-corpus`), `Shape` suatu cog menunjukkan **pola
+self-X** apabila `self_path` tidak kosong dan sekurang-kurangnya satu
+dari kondisi berikut terpenuhi:
 
 1. Jalur modul cog itu sendiri (`self_path`) muncul dalam
    `composes_with` (varian paling umum).
@@ -443,7 +454,7 @@ membawa saksi eksplisit.
 
 ### 8.3 Contoh kerja — cog amandemen konstitusi {#8-3-worked-example-a-constitution-amendment-cog}
 
-**Tanpa saksi (memicu AP-040):**
+**Tanpa saksi (memicu AP-040 ketika `self_module_path` disediakan):**
 
 ```verum
 @arch_module(
@@ -455,16 +466,18 @@ membawa saksi eksplisit.
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // declarations omitted: AP-040 fires at Error severity
+    // declarations omitted: strict mode triggers AP-037/AP-038, and AP-040
+    // rejects the unwitnessed self-reference when self_module_path is checked
 )
 module synarc.governance.constitution;
 ```
 
 Cog menyitir dirinya sendiri dalam `composes_with` (bentuk
-paradoks-Russell: "konstitusi tersusun atas konstitusi"). Dalam mode
-ketat `AP-040` menolak deklarasi tersebut pada waktu pemeriksaan.
+paradoks-Russell: "konstitusi tersusun atas konstitusi"). Di bawah
+`check_self_reference_without_operator`, mode ketat menolak deklarasi
+tersebut pada tingkat keparahan `Error`.
 
-**Dengan saksi (diterima oleh AP-040):**
+**Dengan saksi (diterima oleh AP-037, AP-038, dan AP-040):**
 
 ```verum
 @arch_module(
@@ -477,6 +490,13 @@ ketat `AP-040` menolak deklarasi tersebut pada waktu pemeriksaan.
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

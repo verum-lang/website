@@ -5,7 +5,7 @@ description: "A tabela-verdade sobre os eixos C/V/E que produz exatamente os set
 slug: "/pt-br/docs/architecture-types/cve/seven-configurations"
 locale: "pt-br"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — sete configurações {#cve-seven-configurations}
@@ -152,17 +152,21 @@ auditoria.
 
 Uma `[H]` Hipótese tem apenas C *parcial* — o artefato é
 *formulado*, mas não realizado. Os eixos V e E estão ausentes.
-Uma Hipótese DEVE carregar um plano de maturação
-([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h))
-ou o cog dispara
+Uma Hipótese é projetada para carregar um plano de maturação
+([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
+verificado por
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(No passo atual do compilador, `@plan(...)` ainda não é analisado em
+`DiagnosticContext.has_plan_attribute`, portanto `AP-034` atualmente
+dispara em todo cog `Lifecycle.Hypothesis`, independentemente de um
+atributo `@plan(...)` anexado.)
 
 **Exemplo prático:** um cog de pesquisa
 `my_app.experimental.zk_proof` formula um recurso futuro de prova
 de conhecimento zero, mas não possui implementação, testes nem
 prova. O cog é `[H]`
-`Lifecycle.Hypothesis(ConfidenceLevel.High)` com um
-`@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` acompanhado de seu
+plano de maturação (`@plan(target: "v0.5", ...)`).
 
 ## 7. Célula 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretação {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -250,7 +254,7 @@ amadurece (conforme a [regra decisória §10](#deciding-rule)).
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(transicional)* | E sem C é um artefato caixa-preta; deve amadurecer para `[H]` (com plano-C) ou ser removido |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(transicional)* | V e E parciais sem C — apenas descritivo |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(transicional)* | apenas V parcial — descritivo |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transicional)* | código executável sem especificação nem testemunha — deve amadurecer para `[H]` com `@plan(...)` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transicional)* | código executável sem especificação nem testemunha — deve amadurecer para `[H]` com um plano de maturação (`@plan(...)`) |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(transicional)* | apenas E parcial — descritivo |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretação | célula vazia — coincide com a célula 6 da §1 |
 | $\bot$ | n/a | n/a | n/a | `[✗]` Retratado | metaestado fora de $\mathcal{M}^3$: retirada deliberada; registro preservado como exemplo negativo |

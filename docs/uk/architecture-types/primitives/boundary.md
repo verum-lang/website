@@ -5,7 +5,7 @@ description: "Примітив Boundary: кожне повідомлення, щ
 slug: "/uk/docs/architecture-types/primitives/boundary"
 locale: "uk"
 canonicalId: "architecture-types/primitives/boundary"
-canonicalSha256: "552061ace7e7763c"
+canonicalSha256: "ac4162aa954df659"
 ---
 
 # Межа (Boundary) — типізований міжкоговий трафік {#boundary-typed-cross-cog-traffic}
@@ -95,12 +95,16 @@ public type BoundaryInvariant is
   невпорядкований порядок ітерації `Map` у серіалізованому корисному
   навантаженні) порушують цей інваріант.
 - **`AuthenticatedFirst`** — автентифікація завершується до того, як
-  буде оброблено бодай один байт корисного навантаження. Мережева межа,
+  буде оброблено бодай один байт корисного навантаження. У перевірнику
+  антипатернів ядра (`verum_kernel::arch_anti_pattern`) мережева межа,
   що опускає `AuthenticatedFirst`, спричиняє
-  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014);
-  тіло, яке читає корисне навантаження до автентифікації, порушує
-  оголошений інваріант
-  ([`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012)).
+  [`AP-014 UnauthenticatedCrossing`](../anti-patterns/articulation.md#ap-014),
+  а запис інваріанта, що не проходить перевірку, спричиняє
+  [`AP-012 InvariantViolation`](../anti-patterns/articulation.md#ap-012).
+  (На сьогодні ці три межові перевірки — `AP-012`, `AP-013`, `AP-014` —
+  перевіряються через `arch_probe` та модульні тести ядра; `phase_ats_v`
+  і `verum audit --arch-corpus` ще не заповнюють свої вхідні дані
+  `DiagnosticContext` з обходів тіл функцій.)
 - **`BackpressureHonoured`** — вихідні записи дотримуються сигналів
   керування потоком без необмежених черг; порушення спричиняє
   `AP-012 InvariantViolation`.
@@ -191,7 +195,12 @@ module my_app.api.handler;
 
 ## 7. Перевірка межі в дії {#7-the-boundary-check-in-action}
 
-Практичний приклад із діагностикою. Ког оголошує `AuthenticatedFirst`:
+Практичний приклад контракту `AP-012 InvariantViolation`, що
+забезпечується модулем `verum_kernel::arch_anti_pattern` (зверніть увагу,
+що `phase_ats_v` і `verum audit --arch-corpus` ще не заповнюють
+`boundary_invariant_status` з обходів тіл — на сьогодні цей предикат
+перевіряється через `arch_probe` і модульні тести ядра). Ког оголошує
+`AuthenticatedFirst`:
 
 ```verum
 @arch_module(preserves: [BoundaryInvariant.AuthenticatedFirst])
@@ -207,14 +216,15 @@ public fn handle_request(req: &Request) -> Response {
 }
 ```
 
-Обхід тіла виявляє звернення до корисного навантаження до
+Перевірка обробника виявляє звернення до корисного навантаження до
 автентифікації:
 
 1. `log.info(f"received: {req.body}")` спостерігає `req.body` до
    завершення автентифікації.
 2. `validate_auth(auth)` виконується лише після цього.
 
-Діагностика (`AP-012 InvariantViolation`):
+Форма діагностики (`AP-012 InvariantViolation`, із використанням `help:`
+для запропонованого виправлення):
 
 ```text
 error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boundary invariant(s) declared but not preserved: api.handler::AuthenticatedFirst
@@ -224,7 +234,7 @@ error: [ATS-V ATS-V-AP-012] InvariantViolation (in `my_app.api.handler`): 1 boun
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ inbound payload read before validate_auth
    |
 note: A `@arch_module(preserves: [...])` declaration is a load-bearing claim.
-note: Suggested fix: Either remove the invariant from `preserves` or move authentication before any access to req.body.
+help: Either remove the invariant from `preserves` or move authentication before any access to req.body.
 ```
 
 Виправлений код:

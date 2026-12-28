@@ -5,7 +5,7 @@ description: "Примитив Capability: каждое архитектурно
 slug: "/ru/docs/architecture-types/primitives/capability"
 locale: "ru"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability — возможность первого класса {#capability-first-class-possibility}
@@ -251,9 +251,13 @@ public fn registry_capabilities() -> List<Capability> {
 
 Оба способа порождают в точности одни и те же канонические значения
 вариантов `Capability`. Набор межсторонних фиксаторов
-([cross-side-pin](../cross-side-pin.md)) проверяет, что все тринадцать
-конструкторов возможностей и оба конструктора сроков действия существуют
-в `core/architecture/types.vr` со стабильными сигнатурами.
+([cross-side-pin](../cross-side-pin.md), через
+`pin_capability_variants_aligned`) фиксирует девять вариантов
+`Capability`, `capability_tag` и `CapabilitySchema` между
+`core/architecture/types.vr` и `verum_kernel`; тринадцать вспомогательных
+конструкторов `capability_*` и два конструктора `expiration_*` являются
+удобными конструкторами на чистом Verum, построенными непосредственно
+поверх этих вариантов.
 
 ### 4.6 Когда использовать канонические варианты напрямую {#4-6-when-to-use-canonical-variants-directly}
 
@@ -387,8 +391,10 @@ module my_app.keygen;
 
 *Связывание* возможности наследует дисциплину количества места своего
 связывания. Линейная возможность — такая, которую можно применить ровно
-один раз — связывается под `@quantity(1)` (нарушения помечаются
-антипаттернами `AP-002 CapabilityLeak` и `AP-016 CapabilityDuplication`).
+один раз — связывается под `@quantity(1)` (нарушения соответствуют
+`AP-002 CapabilityLeak` и `AP-016 CapabilityDuplication` в
+`verum_kernel::arch_anti_pattern`, которые проверяются через тесты/зонды
+ядра и ещё не подключены к `PhaseInputs` или `verum audit --arch-corpus`).
 Сам *тип* `Capability` остаётся компактным (девять вариантов) и
 делегирует кратность существующей субструктурной поверхности.
 

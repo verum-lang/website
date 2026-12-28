@@ -5,7 +5,7 @@ description: "Примітив Tier: де виконується код кога
 slug: "/uk/docs/architecture-types/primitives/tier"
 locale: "uk"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier — розміщення виконання {#tier-execution-placement}
@@ -110,10 +110,12 @@ public type Tier is
 - **Сценарії використання:** тензорні операції, паралельні симуляції та
   навантаження з паралелізмом даних.
 
-Рівень GPU підтримує підмножину операцій VBC. Інтерпретатор Рівня 0
-повертає `NotImplemented` для диспетчеризації ядер GPU; GPU-навантаження
-компілюються через бекенд-шлях AOT/GPU (`verum run --aot --gpu`
-або `verum build`).
+Рівень GPU підтримує підмножину операцій VBC. В інтерпретаторі Рівня 0
+`GpuSubOpcode::Launch` та `GpuSubOpcode::LaunchCooperative` діють як
+CPU-заглушки відкату, що повертають `0`, `GpuSubOpcode::LaunchMultiDevice`
+запускає симулятор потоків CPU, а невідомі під-опкоди GPU повертають
+`NotImplemented`; нативні GPU-навантаження компілюються через бекенд-шлях
+AOT/GPU (`verum run --aot --gpu` або `verum build`).
 
 ## 5. `Tier.Check` — лише абстрактна інтерпретація {#5-tier-check-abstract-interpretation-only}
 
@@ -165,8 +167,8 @@ fn process(tx: Text) -> () {
    від допоміжних засобів, призначених лише для інтерпретатора).
 2. Підвищити викликаний ког до `Tier.MultiTier([Tier.Interp, Tier.Aot])`,
    коли обидва рівні справді підтримуються.
-3. Задекларувати явну межу моста за допомогою `@bridge_tier(...)`, коли
-   міжрівнева межа є навмисною.
+3. Задокументувати явну межу моста за допомогою `@bridge_tier(...)`
+   (див. §8 нижче щодо поточного підключення в компіляторі).
 
 ## 8. Атрибут `@bridge_tier(...)` {#8-the-bridgetier-attribute}
 
@@ -182,15 +184,17 @@ public fn dump(tx: Text) -> () {
 
 Парсер атрибутів (`verum_kernel::arch_parse::parse_bridge_tier`)
 валідує обидва обов'язкові іменовані аргументи (`from` і `to`) відносно `Tier`
-і створює значення `verum_kernel::arch::BridgeTier`.
+і створює значення `verum_kernel::arch::BridgeTier` (наразі
+використовується в модульних тестах ядра без викликів із компілятора чи CLI).
 
 :::caution{title="Поточне обмеження"}
-`@bridge_tier(...)` розбирається і валідується як архітектурні метадані,
-але компілятор не синтезує автоматично перехідний thunk часу виконання з AOT до інтерпретатора
-в точці виклику, а `check_tier_mixing` перевіряє
-`verum_kernel::arch::Tier::compatible_with` для задекларованих форм модулів і розв'язаних суміжних
-`callee_tiers`. Для коду, спільного між інтерпретатором і нативними збірками,
-віддавайте перевагу `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
+`parse_bridge_tier` ще не підключено до компілятора чи драйвера CLI,
+компілятор не синтезує автоматично перехідний thunk часу виконання з AOT
+до інтерпретатора в точці виклику, а `check_tier_mixing` перевіряє
+`verum_kernel::arch::Tier::compatible_with` для задекларованих форм
+модулів і розв'язаних суміжних `callee_tiers` без урахування
+`@bridge_tier(...)`. Для коду, спільного між інтерпретатором і нативними
+збірками, віддавайте перевагу `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 :::
 
 ## 9. Взаємодія Tier та життєвого циклу CVE {#9-tier-and-cve-lifecycle-interaction}

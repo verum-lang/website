@@ -5,7 +5,7 @@ description: "用以分類每一個 Verum 產物的七符號分類法：[T] [D] 
 slug: "/zh-tw/docs/architecture-types/cve/seven-symbols"
 locale: "zh-tw"
 canonicalId: "architecture-types/cve/seven-symbols"
-canonicalSha256: "f41d7e15ddce4f2e"
+canonicalSha256: "3ae3b2ad64344617"
 ---
 
 # CVE — 七個標準符號 {#cve-seven-canonical-symbols}
@@ -182,11 +182,13 @@ public fn canonicalise(path: &Text) -> Result<Text, Error>
         "verum_internal · core/proof/kernel_bridge · K-Universe-Ascent"
     ),
 )
-@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
 module my_app.universe.bridge;
+
+@framework(verum_internal_meta, "K-Universe-Ascent (kernel rule)")
+public axiom k_universe_ascent_admitted() -> Bool;
 ```
 
-此 cog 宣告其內容奠基於核心的 `K-Universe-Ascent` 規則，而該規則本身已為可信基礎所接納。稽核會枚舉每一個 `[P]`，並確認該引用存在於框架公理清單中。
+此 cog 宣告其內容奠基於核心的 `K-Universe-Ascent` 規則，而該規則本身已為可信基礎所接納。請注意，`@framework(...)` 必須附掛在模組內部的 `axiom` / `theorem` / `lemma` / `corollary` 宣告上（而非 `module` 標頭本身），`verum audit --framework-axioms` 才會枚舉每一個被引用的項目。
 
 ### 3.5 `[H]` 假說（Hypothesis）— 附帶計畫的推測 {#3-5-h-hypothesis-speculative-with-a-plan}
 
@@ -194,7 +196,7 @@ module my_app.universe.bridge;
 
 **CVE：** C-部分 ∧ V-缺席 ∧ E-缺席 — 表述可能存在，但既無檢查也無可執行形式。
 
-**使用時機：** 該產物是團隊正在進行的一項*賭注（bet）*——已經表述、附有信心等級分級（`Low` / `Medium` / `High`），但既未證明也未實作。`[H]` 產物必須攜帶成熟化計畫；沒有計畫的假說會觸發 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)。
+**使用時機：** 該產物是團隊正在進行的一項*賭注（bet）*——已經表述、附有信心等級分級（`Low` / `Medium` / `High`），但既未證明也未實作。`[H]` 產物會搭配成熟化計畫；在核心目錄中，沒有計畫的假說會觸發 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)。（在目前的剖析器／編譯器階段中，`@plan(...)` 尚未接線至 `DiagnosticContext.has_plan_attribute`，因此 `AP-034` 目前會在每個 `Lifecycle.Hypothesis` cog 上觸發；`parse_lifecycle` 亦會將 `Hypothesis(...)` 正規化為 `ConfidenceLevel.Medium`、將 `Conditional(...)` 正規化為空的條件串列，並將 `Retracted(...)` 正規化為 `replacement: Maybe.None`。）
 
 **實務範例：**
 
@@ -235,7 +237,7 @@ module my_app.experimental.zk_proof;
 
 為了向下相容，另存在兩個 `Lifecycle` 變體：
 
-- **`Plan(target_completion: Text)`** — ATS-V 遺留變體，代表「已承諾但尚未實作」。有別於 `[P]` 公設；`lifecycle_cve_glyph` 會回傳字面字串 `"Plan"`（位於七符號字母表之外）。新程式碼應優先使用帶有 `@plan(...)` 屬性的 `[H]` 假說，或帶有存根實作的 `[D]` 定義。
+- **`Plan(target_completion: Text)`** — ATS-V 遺留變體，代表「已承諾但尚未實作」。有別於 `[P]` 公設；`lifecycle_cve_glyph` 會回傳字面字串 `"Plan"`（位於七符號字母表之外）。新程式碼應優先使用 `[H]` 假說（搭配成熟化計畫；注意 `@plan(...)` 尚未接線至 `has_plan_attribute`），或帶有存根實作的 `[D]` 定義。
 - **`Obsolete(reason: Text, replacement: Maybe<Text>)`** — 代表「已棄用，預定移除」的遺留變體（由 `lifecycle_cve_glyph` 呈現為 `"O"`；核心欄位為 `deprecation_reason`）。有別於 `[✗]` 撤回：該產物仍可運作，但預期將被取代。歷史產物保留此變體；新的棄用應優先使用 `[✗]`。
 
 七個標準符號是*主要的*分類法；遺留變體僅為遷移目的而存在。
@@ -248,7 +250,7 @@ module my_app.experimental.zk_proof;
 | 診斷訊息 | `[T]` |
 | 核心 `verum_kernel::arch::Lifecycle::meta()` | `tag = "theorem"`, `cve_glyph = "T"`, `rank = 6` |
 | 稽核語料庫 JSON（`--arch-corpus`） | `"lifecycle_tag": "theorem"` |
-| LSP 懸停提示 | `[T] theorem · since v1.0` |
+| LSP 懸停提示（`verum_lsp/src/hover.rs`） | 尚未呈現（LSP 懸停提示目前僅顯示項目型別／文件，尚未顯示 `@arch_module` / `Lifecycle` 符號） |
 
 `verum export` 僅支援 `typed-ir` 與 `owl2-fs`，並會以結束碼 `106` 採安全失敗（fail-closed）方式拒絕外部證明輔助工具定理匯出（`coq`、`lean`、`agda`、`dedukti`、`metamath`）；僅有抽象的核心規則綱要目錄會由 `verum audit --kernel-soundness` 另行輸出。
 

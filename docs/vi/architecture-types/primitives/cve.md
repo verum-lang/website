@@ -5,7 +5,7 @@ description: "Phía CVE của ATS-V: các khai báo Purpose với ngưỡng K/V/
 slug: "/vi/docs/architecture-types/primitives/cve"
 locale: "vi"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "3b0ef8b345b9697b"
+canonicalSha256: "8369a7fe0fb48889"
 ---
 
 # CVE — Các thành phần nguyên thủy Kiến thiết / Kiểm chứng được / Thực thi được {#cve-constructive-verifiable-executable-primitives}
@@ -320,18 +320,24 @@ hàm dựng thông minh này (ví dụ: `fixpoint_class: fixpoint_class_banach()
 | `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | Tự hàm tử liên tục trên phạm trù đối đầy đủ (điểm bất động đại số khởi đầu) |
 
 Đối với các định lý điểm bất động tùy chỉnh (`fixpoint_class_custom_fixpoint("...")`),
-trích dẫn phải xuất hiện trong `@framework(...)` và có thể liệt kê
-được thông qua `verum audit --framework-axioms`. Cog toán tử được tham
-chiếu bởi `operator` phải có vòng đời `≥ Conditional`.
+hãy ghép cặp trích dẫn với `@framework(...)` để
+`verum audit --framework-axioms` liệt kê cơ sở được trích dẫn. (Lưu ý rằng
+bản thân `check_self_reference_without_operator` chỉ kiểm tra
+`d.self_reference.is_some()` khi `ctx.self_module_path` khác rỗng — nó
+không tự động thanh tra vòng đời của cog toán tử hay đối chiếu chéo
+`@framework(...)`.)
 
 ### 6.2 Các cog không tự quy chiếu {#6-2-non-self-referential-cogs}
 
-Các cog không tự quy chiếu để `self_reference: Maybe.None`. Phản mẫu
+Các cog không tự quy chiếu để `self_reference: Maybe.None`. Trong
+`verum_kernel::arch_anti_pattern`,
 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
 sẽ kích hoạt (`Error` ở chế độ nghiêm ngặt, `Warning` ở chế độ mềm) bất
-cứ khi nào đường dẫn của chính cog xuất hiện trong `composes_with` hoặc
-trong một đích năng lực `exposes` / `requires` mà không có
-`SelfReferenceWitness` được khai báo.
+cứ khi nào `ctx.self_module_path` khác rỗng và xuất hiện trong
+`composes_with` hoặc trong một đích năng lực `exposes` / `requires` trong
+khi `self_reference` là `Maybe.None`. (`ctx.self_module_path` được kiểm
+nghiệm bởi các kiểm thử nhân và `arch_probe`; nó chưa được điền bởi
+`phase_ats_v`, `verum arch check`, hoặc `verum audit --arch-corpus`.)
 
 ## 7. `CveAxisMode` — cờ hiện diện theo từng trục {#7-cveaxismode-per-axis-presence-flag}
 
@@ -433,7 +439,7 @@ module verum_registry.http.handlers.publish;
   chứng vết giao thức.
 - `e_sense` của nó là `StructuralReadiness` chuẩn tắc.
 - Bằng chứng `self_reference` của nó gọi tên cog toán tử, cog điểm bất
-  động và `fixpoint_class_banach()`, thỏa mãn `AP-040`.
+  động và `fixpoint_class_banach()`, thỏa mãn `AP-040` (`d.self_reference.is_some()`).
 
 ## 10. Các thẻ chẩn đoán và hàm trợ giúp ổn định {#10-stable-diagnostic-tags-and-helpers}
 
@@ -483,9 +489,9 @@ mặc định và quy tắc ở chế độ nghiêm ngặt là:
 |---|---|---|
 | `purpose`        | `Maybe.None` (dự phòng `purpose_default()`: `FullWitness` / `TypecheckPlusTests` / `StructurallyReady`) | `strict: true` không có `purpose` sẽ kích hoạt `AP-037 BoundlessAudit` (`Error`) |
 | `substrate`      | `Maybe.None` (mặc định `AnalyticDecompositional`) | `strict: true` + `Lifecycle.Theorem` không có `substrate` sẽ kích hoạt `AP-038 ImplicitSubstrate` (`Error`) |
-| `anchoring`      | `Maybe.None` (mặc định `CurryHowardLawvere`) | `Lifecycle.Theorem` dưới nền tảng ngoài miền CHL không có `anchoring` sẽ kích hoạt `AP-039 AnchoringOverextension` (`Error` ở chế độ nghiêm ngặt, `Warning` ở chế độ mềm) |
+| `anchoring`      | `Maybe.None` (mặc định `CurryHowardLawvere`) | `Lifecycle.Theorem` dưới nền tảng ngoài miền CHL không có `anchoring` sẽ kích hoạt `AP-039 AnchoringOverextension` (`Error` ở chế độ nghiêm ngặt, `Warning` ở chế độ mềm); lưu ý `parse_foundation` hiện chỉ chấp nhận 6 nền tảng thuộc miền CHL, nên `AP-039` được kiểm nghiệm theo cách lập trình |
 | `e_sense`        | `Maybe.None` (mặc định chuẩn tắc `StructuralReadiness`) | Các ngữ nghĩa không chuẩn tắc được phân biệt với CVE-E bằng `executability_sense_is_canonical_e` |
-| `self_reference` | `Maybe.None` (không tự quy chiếu) | Hình dạng tự quy chiếu không có bằng chứng sẽ kích hoạt `AP-040 SelfReferenceWithoutOperator` (`Error` ở chế độ nghiêm ngặt, `Warning` ở chế độ mềm) |
+| `self_reference` | `Maybe.None` (không tự quy chiếu) | Hình dạng tự quy chiếu không có bằng chứng sẽ kích hoạt `AP-040 SelfReferenceWithoutOperator` (`Error` ở chế độ nghiêm ngặt, `Warning` ở chế độ mềm) khi `ctx.self_module_path` được cung cấp (chưa được nối dây trong trình biên dịch/CLI) |
 
 ## 12. Tự áp dụng — bộ máy CVE tự định kiểu chính nó {#12-self-application-the-cve-machinery-types-itself}
 

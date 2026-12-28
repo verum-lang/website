@@ -285,22 +285,30 @@ The ATS-V phase reads this as eight interlocking obligations:
    `AP-026`).
 3. **Stratum** — settles in `LFnd`; declaring `LAbs` is unconditionally
    rejected (`AP-011 AbsoluteBoundaryAttempt`).
-4. **Tier** — body targets AOT tier 1; cross-tier calls without
-   `@bridge_tier(...)` trigger `AP-004 TierMixing`.
+4. **Tier** — body targets AOT tier 1; incompatible peer tiers trigger
+   `AP-004 TierMixing` (the `@bridge_tier(...)` parser exists in
+   `verum_kernel::arch_parse`, though `check_tier_mixing` does not yet
+   consult `@bridge_tier` to suppress mismatches).
 5. **Capability `requires`** — pins what the body may exercise (ledger
    reads, settlement writes, outbound gRPC, logger, config). Any
    recognized body capability outside `requires` triggers
    `AP-001 CapabilityEscalation`.
 6. **Capability `exposes`** — declares the surface offered to composing
-   peers (`B.requires ⊆ A.exposes`, checked by `AP-018 MissingHandoff`);
-   it does not widen the body's own permissions.
+   peers (`B.requires ⊆ A.exposes`, enforced by `AP-018 MissingHandoff`
+   in `verum_kernel::arch_composition` and kernel probes; not yet wired
+   in `phase_ats_v`); it does not widen the body's own permissions.
 7. **Boundary invariants** — declares all-or-nothing semantics,
    authenticated-first handling, and backpressure adherence
-   (`AP-012 InvariantViolation`, `AP-014 UnauthenticatedCrossing`).
+   (`AP-012 InvariantViolation` and `AP-014 UnauthenticatedCrossing`
+   live in `verum_kernel::arch_anti_pattern` and are exercised by
+   `arch_probe` / unit tests rather than populated from body walks in
+   `phase_ats_v` today).
 8. **Composition** — declares outgoing peer edges to `payment.fraud`
-   and `payment.audit` for acyclicity (`AP-003`), peer lifecycle
-   ordering (`AP-009` / `AP-024`), and peer foundation compatibility
-   (`AP-005` / `AP-019`).
+   and `payment.audit` for peer lifecycle ordering (`AP-009` / `AP-024`)
+   and peer foundation compatibility (`AP-005` / `AP-019`); cycle
+   detection (`AP-003`) runs in `verum audit --arch-corpus` over
+   resolved `mount` edges (not yet wired from `composes_with` in
+   `phase_ats_v`).
 
 These obligations live in the type system. The ATS-V phase issues
 stable `ATS-V-AP-NNN` diagnostics for each violation alongside ordinary

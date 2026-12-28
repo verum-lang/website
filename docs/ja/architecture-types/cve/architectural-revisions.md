@@ -5,7 +5,7 @@ description: "§20.4 自己適用の年代記 — 批判のもとで CVE アー�
 slug: "/ja/docs/architecture-types/cve/architectural-revisions"
 locale: "ja"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE — アーキテクチャ改訂年代記 {#cve-architectural-revisions-chronicle}
@@ -140,8 +140,7 @@ Rust 側のミラーは `verum_kernel::arch::ArchitecturalDefect` であり、`c
 
 - `core/architecture/types.vr` および `crates/verum_kernel/src/arch.rs` への新しい型 `Purpose`、`CveThresholdK`、`CveThresholdV`、`CveThresholdE` の導入；
 - `core/architecture/types.vr` の `ShapeDeclarations.purpose: Maybe<Purpose>` フィールド；
-- [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) は、宣言された `Purpose` を持たない任意の `strict: true` cog に対して `Error` 重大度で発火 — `crates/verum_kernel/src/arch_anti_pattern.rs` の述語 `check_boundless_audit`；
-- 監査ディスパッチャの終了関数が、判定を発行する前に宣言された閾値を参照します。
+- [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037) は、宣言された `Purpose` を持たない任意の `strict: true` cog に対して `Error` 重大度で発火 — `crates/verum_kernel/src/arch_anti_pattern.rs` の述語 `check_boundless_audit`（現在は `d.purpose.is_some()` を検査します。`k_min`/`v_min`/`e_min` はパースされ、下流の監査コンシューマ向けに `ShapeDeclarations` に格納されます）。
 
 ### 欠陥 3 — 暗黙の認知方法論的普遍主義 {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -286,10 +285,10 @@ Rust 側のミラーは `verum_kernel::arch::ArchitecturalDefect` であり、`c
 1. **`FixpointClass`** — 不動点定理の普遍性分類子であり、3 つのコンポーネント列挙型（`FixpointCategory`、`EndomorphismClass`、`FixpointTheorem`）と 4 つのスマートコンストラクタ（`fixpoint_class_banach`、`fixpoint_class_tarski`、`fixpoint_class_adamek`、`fixpoint_class_custom_fixpoint`）を持つレコード $(\mathrm{category}, \mathrm{endomorphism\_class}, \mathrm{theorem})$。[分節衛生 §8.1](./articulation-hygiene.md#fixpoint-class-universal) を参照してください。
 2. **`SelfReferenceWitness`** — 作用素 + 不動点のペアを第一級の宣言プロパティとしてパッケージ化するレコード `{ operator, fixed_point, fixpoint_class }`。
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`** — `purpose`、`substrate`、`anchoring`、`e_sense` と並べて証人をパッケージ化します。
-4. **`AP-040 SelfReferenceWithoutOperator`** — cog の `Shape` が self-X パターン（`composes_with` 内の `self_path`、あるいは `exposes`/`requires` 内の `Read`/`Write` リソースタグまたは `CustomCapability` タグ）を示しているにもかかわらず `declarations.self_reference` が `Maybe.None` である場合に発火します（厳格モードでは `Error`、それ以外は `Warning`）。
+4. **`AP-040 SelfReferenceWithoutOperator`** — `ctx.self_module_path` が指定されており、cog の `Shape` が self-X パターン（`composes_with` 内の `self_path`、あるいは `exposes`/`requires` 内の `Read`/`Write` リソースタグまたは `CustomCapability` タグ）を示しているにもかかわらず `declarations.self_reference` が `Maybe.None` である場合に発火するカーネル述語（`check_self_reference_without_operator`）（厳格モードでは `Error`、それ以外は `Warning`）。（`ctx.self_module_path` が空の場合、この述語は `None` を返します。`phase_ats_v`、`verum arch check`、および `verum audit --arch-corpus` における `self_module_path` の接続は、カーネル述語およびプローブとは別に追跡されています。）
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** — `core/architecture/anti_patterns.vr` 内のカーネル検証ブリッジ。
 
-このクローズにより、§16 は非公式なレビュープロトコルから、チェック時に強制される型付き L4 アーキテクチャプロパティへと格上げされました。以下を参照してください。
+このクローズにより、§16 は非公式なレビュープロトコルから、カーネルカタログおよびプローブスイートにおける型付き L4 アーキテクチャプロパティへと格上げされました。以下を参照してください。
 
 - 述語、検出範囲、および修正レシピについては [`AP-040` エントリ](../anti-patterns/articulation.md#ap-040)。
 - 作用素 + 不動点の規律および具体例については [分節衛生 §8](./articulation-hygiene.md#self-reference-spec)。

@@ -5,7 +5,7 @@ description: "A crônica de autoaplicação da §20.4 — como a especificação
 slug: "/pt-br/docs/architecture-types/cve/architectural-revisions"
 locale: "pt-br"
 canonicalId: "architecture-types/cve/architectural-revisions"
-canonicalSha256: "9c4751ecd15d0b2c"
+canonicalSha256: "29d313c6c0473d5b"
 ---
 
 # CVE — crônica de revisões arquiteturais {#cve-architectural-revisions-chronicle}
@@ -246,9 +246,10 @@ preservação sem alteração).
 - [`AP-037 BoundlessAudit`](../anti-patterns/articulation.md#ap-037)
   dispara com severidade `Error` em qualquer cog com `strict: true`
   sem um `Purpose` declarado — predicado `check_boundless_audit` em
-  `crates/verum_kernel/src/arch_anti_pattern.rs`;
-- a função de término do despachante de auditoria consulta os
-  limiares declarados antes de emitir um veredito.
+  `crates/verum_kernel/src/arch_anti_pattern.rs` (atualmente verifica
+  `d.purpose.is_some()`; `k_min`/`v_min`/`e_min` são analisados e
+  armazenados em `ShapeDeclarations` para consumidores de auditoria
+  subsequentes).
 
 ### Defeito 3 — Universalismo cognitivo-metodológico implícito {#defect-3-implicit-cognitive-methodological-universalism}
 
@@ -566,18 +567,23 @@ classe e um antipadrão dedicado em ambos os lados:
 3. **`ShapeDeclarations.self_reference: Maybe<SelfReferenceWitness>`**
    — empacota a testemunha ao lado de `purpose`, `substrate`,
    `anchoring` e `e_sense`.
-4. **`AP-040 SelfReferenceWithoutOperator`** — dispara (`Error` em
-   modo estrito, `Warning` caso contrário) quando o `Shape` do
-   cog exibe um padrão auto-X (`self_path` em `composes_with`,
-   tags de recurso `Read`/`Write` ou tags `CustomCapability` em
-   `exposes`/`requires`) enquanto `declarations.self_reference` é
-   `Maybe.None`.
+4. **`AP-040 SelfReferenceWithoutOperator`** — predicado do núcleo
+   (`check_self_reference_without_operator`) que dispara (`Error` em
+   modo estrito, `Warning` caso contrário) quando `ctx.self_module_path` é
+   fornecido e o `Shape` do cog exibe um padrão auto-X (`self_path` em
+   `composes_with`, tags de recurso `Read`/`Write` ou tags
+   `CustomCapability` em `exposes`/`requires`) enquanto
+   `declarations.self_reference` é `Maybe.None`. (Quando
+   `ctx.self_module_path` está vazio, o predicado retorna `None`;
+   a conexão de `self_module_path` em `phase_ats_v`, `verum arch check` e
+   `verum audit --arch-corpus` é rastreada separadamente do predicado do
+   núcleo e da sonda.)
 5. **`@kernel_discharge("kernel_arch_self_reference_check")`** —
    ponte de descarga do núcleo em `core/architecture/anti_patterns.vr`.
 
 O fechamento promove a §16 de um protocolo informal de revisão para
-uma propriedade arquitetural tipada de L4 imposta no momento da
-verificação. Veja:
+uma propriedade arquitetural tipada de L4 no catálogo do núcleo e na suíte
+de sondas. Veja:
 
 - [entrada `AP-040`](../anti-patterns/articulation.md#ap-040) para
   o predicado, escopo de detecção e receita de remediação.

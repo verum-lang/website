@@ -5,7 +5,7 @@ description: "Дисциплина, защищающая фреймворк CVE 
 slug: "/ru/docs/architecture-types/cve/articulation-hygiene"
 locale: "ru"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE — гигиена артикуляции (L6) {#cve-articulation-hygiene-l6}
@@ -138,10 +138,17 @@ ShapeDeclarations {
 `l4_load_bearing: false`; это не следует представлять как доказательство того, что каждое
 правило артикуляции было проверено. См. [протокол аудита](../audit-protocol.md).
 
-Структурированные нарушения уровня типов в полосе гигиены артикуляции CVE
-(`AP-033`..`AP-040`) проверяются механически модулем
-`crates/verum_kernel/src/arch_anti_pattern.rs` на фазе компилятора ATS-V
-(`ats_v_phase`).
+Структурированные предикаты уровня типов в полосе гигиены артикуляции CVE
+(`AP-033`..`AP-040`) реализованы в
+`crates/verum_kernel/src/arch_anti_pattern.rs`. На фазе компилятора
+ATS-V (`phase_ats_v`) антипаттерны `AP-033`, `AP-035` (через
+`strict: true`), `AP-037` и `AP-038` подключены напрямую к разобранным
+формам `@arch_module`; поля `has_plan_attribute` (`AP-034`),
+`in_mature_corpus` (флаг корпуса `AP-035`),
+`observer_role_register_mismatches` (`AP-036`) и `self_module_path`
+(`AP-040`) пока не заполняются фазой `phase_ats_v` (а `parse_foundation`
+принимает только шесть фундаментов CHL, поэтому `AP-039` в настоящее время
+проверяется через программные контексты ядра и модульные/пробные тесты).
 
 ## 4. Самоприменение — выживает ли фреймворк? {#4-self-application-does-the-frame-survive}
 
@@ -415,7 +422,12 @@ Maybe<SelfReferenceWitness>`
 
 ### 8.2 Правило обнаружения (AP-040) {#8-2-the-detection-rule-ap-040}
 
-`Shape` модуля (cog) демонстрирует **паттерн self-X**, если выполняется хотя бы одно из условий:
+В `verum_kernel::arch_anti_pattern::check_self_reference_without_operator`
+(проверяется модульными тестами ядра и `arch_probe`; `ctx.self_module_path`
+пока не заполняется фазой `phase_ats_v` или командой
+`verum audit --arch-corpus`) `Shape` модуля (cog) демонстрирует **паттерн
+self-X**, когда `self_path` не пуст и выполняется хотя бы одно из
+следующих условий:
 
 1. Собственный путь модуля cog (`self_path`) присутствует в
    `composes_with` (наиболее частый вариант).
@@ -432,7 +444,7 @@ Maybe<SelfReferenceWitness>`
 
 ### 8.3 Развёрнутый пример — cog поправки к конституции {#8-3-worked-example-a-constitution-amendment-cog}
 
-**Без свидетеля (вызывает AP-040):**
+**Без свидетеля (вызывает AP-040, когда передан `self_module_path`):**
 
 ```verum
 @arch_module(
@@ -444,16 +456,18 @@ Maybe<SelfReferenceWitness>`
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // declarations опущены: AP-040 срабатывает с серьёзностью Error
+    // declarations опущены: строгий режим вызывает AP-037/AP-038, а AP-040
+    // отклоняет незасвидетельствованную самоссылку при проверке self_module_path
 )
 module synarc.governance.constitution;
 ```
 
 Cog ссылается сам на себя в `composes_with` (форма парадокса
-Рассела: «конституция составлена из конституции»). В строгом режиме
-`AP-040` отклоняет это объявление на этапе проверки.
+Рассела: «конституция составлена из конституции»). В соответствии с
+`check_self_reference_without_operator` строгий режим отклоняет это
+объявление с серьёзностью `Error`.
 
-**Со свидетелем (допускается AP-040):**
+**Со свидетелем (допускается AP-037, AP-038 и AP-040):**
 
 ```verum
 @arch_module(
@@ -466,6 +480,13 @@ Cog ссылается сам на себя в `composes_with` (форма па�
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

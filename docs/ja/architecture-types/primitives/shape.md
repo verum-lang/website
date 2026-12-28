@@ -5,7 +5,7 @@ description: "Shape レコード：cog が宣言するすべてのアーキテ�
 slug: "/ja/docs/architecture-types/primitives/shape"
 locale: "ja"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape — 集約担い手 {#shape-aggregate-carrier}
@@ -144,8 +144,8 @@ ATS-V フェーズ（`verum_kernel::arch_phase::run_arch_phase_one_with` を呼�
 
 1. **属性パース。** `parse_arch_module` がすべてのフィールド名（綴りヒント付き `UnknownField`）、値の形状（`InvalidValue`）、バリアントの綴り（`UnknownVariant`）、一意性（`DuplicateDeclaration`）、および厳格モードの CVE 存在（`MissingRequired`）を検証します。
 2. **本体対 Shape。** 行ベースの推移的ケイパビリティ推論が、推論された本体ケイパビリティと明示的に記述された `requires` 制約を比較します（`AP-001 CapabilityEscalation`）。省略された `requires` は未制約のまま残り、`exposes` は提供されるサーフェスを記述するだけで本体の権限を広げることはありません。未解決の呼び出しは推測されるのではなく可視のまま残ります。AT-5 は `consumes` の書式（`unit ∈ {bytes, ops, ms, ns}` による `<resource>/<positive_int> <unit>`、違反すると `AP-025 DeclarationDrift`）を検証し、証明誠実性コレクタが `AP-041`..`AP-046` を検査します。
-3. **cog 横断ピアおよび推移的検査。** 解決済みの `composes_with` ピアとセッション形状レジストリが、`AP-003`（循環）、`AP-004`（ティア混在）、`AP-005` / `AP-019`（直接および推移的な基盤互換性）、`AP-009` / `AP-024`（直接および推移的なライフサイクル順序）、`AP-026`（外部基盤の本体構成要素）、および `AP-033`（撤回済み引用）に入力されます。
-4. **CVE 閉包と表現衛生。** `AP-010` が CVE 閉包の完全性を検査し（`Lifecycle.Theorem` では無条件、すべての `strict: true` cog でも実施）、`AP-034`..`AP-040` が `@plan`、`Interpretation`、観測者レジスタ整合、`Purpose`、`CognitiveSubstrate`、`FormalAnchoring`、および `SelfReferenceWitness` を検査します。
+3. **cog 横断ピアおよび推移的検査。** 解決済みの `composes_with` ピアとセッション形状レジストリが、`AP-004`（ティア混在）、`AP-005` / `AP-019`（直接および推移的な基盤互換性）、`AP-009` / `AP-024`（直接および推移的なライフサイクル順序）、`AP-026`（`phase_ats_v` における外部基盤の本体構成要素）、および `AP-033`（撤回済み引用）に入力されます。循環検出（`AP-003`）は解決済みの `mount` エッジに対して `verum audit --arch-corpus` で実行されます（`phase_ats_v` にはまだ接続されていません）。
+4. **CVE 閉包と表現衛生。** `AP-010` が CVE 閉包の完全性を検査します（`Lifecycle.Theorem` では無条件、すべての `strict: true` cog でも実施）。`phase_ats_v` では `AP-034`（`@plan` が未接続のため現在はすべての `Lifecycle.Hypothesis` で発火）、`AP-035`（`strict: true`）、`AP-037`（`Purpose`）、および `AP-038`（`CognitiveSubstrate`）が直接実行される一方、`AP-036`（`observer_role_register_mismatches`）、`AP-039`（非 CHL 基盤）、および `AP-040`（`self_module_path`）は `verum_kernel::arch_anti_pattern` に存在し、`phase_ats_v` からはまだ値が設定されません。
 5. **階層と証明誠実性。** `AP-011` が `MsfsStratum.LAbs` を拒否し、`AP-041`..`AP-046` が空虚な契約、暗黙の admit、裸の `Bool` ウィットネス、非空虚性ウィットネスの欠如、未認証公理、および負の対照群（negative controls）の欠如を拒否します。
 
 各違反は安定した `ATS-V-AP-NNN` RFC コード、人間向けメッセージ、および推奨修正案を伴います。

@@ -5,7 +5,7 @@ description: "Ketiga pertanyaan CVE yang sama menghasilkan jawaban berbeda pada 
 slug: "/id/docs/architecture-types/cve/seven-layers"
 locale: "id"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — tujuh lapisan (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -135,10 +135,11 @@ memeriksa penyimpangan daftar aturan dan memancarkan berkas model aturan abstrak
 di bawah `target/audit-reports/kernel-soundness/` (opsi terpisah
 `--external-prover-replay` menggerakkan pembukti eksternal);
 `verum smt-stats` membaca telemetri perutean sesi
-(`smt-stats.json`) dari eksekusi `verum build`, `verum check`, atau
-`verum verify` terbaru dan melaporkan jumlah sasaran, hasil, pengiriman strategi
-yang dianonimkan (`Single-engine routing`, `Parallel (thorough)`,
-`Cross-validated`), serta rincian per teori.
+(`smt-stats.json`) yang disimpan secara persisten oleh `verum build`
+(subperintah `check` dan `verify` saat ini tidak memanggil
+`smt_stats::persist_stats`) dan melaporkan jumlah sasaran, hasil,
+pengiriman strategi yang dianonimkan (`Single-engine routing`,
+`Parallel (thorough)`, `Cross-validated`), serta rincian per teori.
 
 **Mengapa lapisan ini berbeda dari L1:** sebuah sertifikat bukti
 (L1) dapat saja diperiksa ulang (L1 bernilai V-positif) secara independen dari apakah
@@ -189,11 +190,14 @@ tanpa artefak waktu jalan?
 **Gerbang audit pada lapisan ini:**
 
 - `verum audit --arch-discharges` mengirimkan 20 intrinsik kernel
-  ATS-V di `audit.rs` dan mencacah katalog 46 pola
-  (`AP-001`..`AP-046`).
-- `verum audit --arch-corpus` dan fase kompilator `ats_v_phase`
-  memeriksa cog yang dianotasi di seluruh proyek terhadap katalog
-  antipola.
+  ATS-V di `audit.rs` (berkorespondensi dengan daftar 28 entri
+  `ARCH_CLAIMS` dan katalog 46 pola `AP-001`..`AP-046`).
+- `verum audit --arch-corpus` dan fase kompilator `phase_ats_v`
+  memeriksa cog yang dianotasi di seluruh proyek terhadap subhimpunan
+  yang terhubung dari katalog 46 pola (deklarasi per cog, kapabilitas
+  yang diinferensi, siklus sisi-mount, pemeriksaan fondasi/siklus hidup
+  rekan, dan aturan kejujuran bukti; predikat kernel yang belum terhubung
+  tetap dijalankan melalui `arch_probe` dan pengujian kernel).
 - `verum audit --counterfactual` menjalankan baterai kesahihan
   kontrafaktual lima entri atas garis dasar 11 metrik.
 - `verum audit --adjunctions` memverifikasi empat pengenal adjungsi

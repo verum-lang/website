@@ -5,7 +5,7 @@ description: "Как Verum кодирует зрелость каждого ар
 slug: "/ru/docs/architecture-types/primitives/lifecycle"
 locale: "ru"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "366f970ee2fd999e"
+canonicalSha256: "0c6d6c7dab331a46"
 ---
 
 # Lifecycle — 7-символьная таксономия CVE {#lifecycle-cve-7-symbol-taxonomy}
@@ -53,8 +53,8 @@ public type Lifecycle is
 | `Conditional(conditions)` | `[C]` (`"C"`) | `"conditional"` | 5 | да |
 | `Postulate(citation)` | `[P]` (`"P"`) | `"postulate"` | 4 | да |
 | `Plan(target_completion)` | `"Plan"` (legacy) | `"plan"` | 3 | унаследованное значение по умолчанию без аннотации |
-| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | только с `@plan(...)` (`AP-034`) |
-| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | нет — запрещено в строгом / зрелом корпусе (`AP-035`) |
+| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | ядро требует `@plan(...)` (`AP-034`, сейчас в компиляторе/CLI срабатывает безусловно) |
+| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | нет — запрещено при `strict: true` (`AP-035`; флаг корпуса не подключён) |
 | `Retracted(reason, repl)` | `[✗]` (`"✗"`) | `"retracted"` | 0 | нет — цитирование вызывает `AP-033` |
 | `Obsolete(reason, repl)` | `[O]` (`"O"`, legacy) | `"obsolete"` | 0 | нет — заменить перед удалением |
 
@@ -77,8 +77,12 @@ module my_app.checkout;
 1. **Один `Lifecycle` на cog.** `Lifecycle` — это утверждение уровня
    модуля, а не атрибут отдельной функции. Детализация верификации на
    уровне функций выражается через `@verify(strategy)` (лестницу
-   верификации), а планы взросления для гипотез `[H]` — через
-   `@plan(...)`.
+   верификации). (В `verum_kernel::arch_parse::parse_lifecycle` вариант
+   `Hypothesis(...)` сейчас нормализуется к `ConfidenceLevel.Medium`,
+   `Conditional(...)` нормализует список условий к пустому, а
+   `Retracted(...)` нормализует `replacement` к `Maybe.None`; атрибут
+   `@plan(...)` пока не разбирается в
+   `DiagnosticContext.has_plan_attribute`.)
 2. **Значения по умолчанию и строгость.** Когда `lifecycle` опущено в
    `@arch_module(...)`, `shape_default_for_unannotated()` устанавливает
    его в `Lifecycle.Plan("unspecified")`. Когда задано `strict: true`,
@@ -263,6 +267,9 @@ public type MaxRetries  is Int { 0 <= self && self <= 100 };
 module my_app.fs.canonical;
 ```
 
+*(Примечание: `parse_lifecycle` сейчас принимает `Lifecycle.Conditional(...)`
+и сохраняет пустой список условий в разобранном `Shape`.)*
+
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
 **Когда:** cog принят *без* внутреннего доказательства, на основании
@@ -305,10 +312,10 @@ public axiom generic_group_lower_bound() -> Bool;
 для обратной совместимости.
 
 **Рекомендация по замене.** Новый код должен предпочитать
-`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` в паре с
-`@plan(target: "...", milestones: [...])` для ещё не формализованного
-намерения, `Postulate` для цитируемых предположений и `Conditional` для
-условных доказательств.
+`Lifecycle.Hypothesis(ConfidenceLevel.Medium)` в паре с явным планом
+взросления (учитывая, что `@plan(...)` пока не подключён к
+`DiagnosticContext.has_plan_attribute`), `Postulate` для цитируемых
+предположений и `Conditional` для условных доказательств.
 
 **Обработка при аудите.** `Plan` несёт ранг `3` (выше `Hypothesis` с
 рангом 2 и ниже `Postulate` с рангом 4), тег `"plan"` и глиф `"Plan"`.
@@ -320,12 +327,17 @@ public axiom generic_group_lower_bound() -> Bool;
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
 **Когда:** гипотеза или активное проектирование, пока без доказательств
-и тестов. Cog `[H]` обязан нести атрибут `@plan(...)`; его отсутствие
-вызывает
+и тестов. В предикате ядра `check_hypothesis_without_maturation_plan`
+cog `[H]` без `ctx.has_plan_attribute` вызывает
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
-(`Error` в строгом режиме, `Warning` в мягком).
+(`Error` в строгом режиме, `Warning` в мягком). В текущем проходе
+компилятора и CLI атрибут `@plan(...)` пока не разбирается в
+`has_plan_attribute`, поэтому `AP-034` срабатывает на каждом cog с
+`Lifecycle.Hypothesis` (а `parse_lifecycle` нормализует разобранный
+уровень уверенности к `ConfidenceLevel.Medium`).
 
-**Сопутствующие атрибуты:** `@plan(target: "...", milestones: [...])`.
+**Сопутствующие атрибуты:** `@plan(target: "...", milestones: [...])`
+(соглашение документации до подключения к `has_plan_attribute`).
 
 **Путь взросления:** по мере взросления cog переходит в:
 
@@ -352,8 +364,11 @@ module my_app.experimental.zk_proof;
 записей `[I]` — каждая интерпретация должна либо вырасти до более
 высокого статуса, либо быть удалена перед выпуском.
 
-В режиме `strict: true` или внутри зрелого корпуса объявление
-`Lifecycle.Interpretation(...)` вызывает
+В режиме `strict: true` (или когда в проверках ядра установлен флаг
+`ctx.in_mature_corpus` — `phase_ats_v` и `verum audit --arch-corpus`
+сейчас оставляют `in_mature_corpus` равным `false`, поэтому на пути
+компилятора и CLI срабатывание вызывает только `strict: true`)
+объявление `Lifecycle.Interpretation(...)` вызывает
 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
 (`Error`), а функция `lifecycle_is_mature_corpus_forbidden` возвращает
 `true` исключительно для `Interpretation`.
@@ -385,6 +400,9 @@ module my_app.experimental.zk_proof;
 module my_app.crypto.des_legacy;
 ```
 
+*(Примечание: `parse_lifecycle` сейчас захватывает первый строковый аргумент
+как `reason` и устанавливает `replacement` в `Maybe.None`.)*
+
 ### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(legacy)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
 **Когда:** устарел и запланирован к удалению. Менее строгий, чем `[✗]`
@@ -409,8 +427,8 @@ Retracted: артефакт продолжает работать на врем�
 | Транзитивная цепочка (`depth ≥ 2`) достигает cog более низкого ранга | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | транзитивный обход смежных модулей |
 | `Lifecycle.Theorem(...)` без полного замыкания CVE (или `strict: true` без осей CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | объявление / arch-check |
 | Активный cog цитирует отозванный cog `[✗]` `Retracted` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | прямое цитирование |
-| `[H]` `Hypothesis` без `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | место объявления |
-| `[I]` `Interpretation` в режиме `strict: true` или в зрелом корпусе | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | место объявления |
+| `[H]` `Hypothesis` без `has_plan_attribute` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | место объявления (`@plan` не подключён, поэтому сейчас срабатывает на всех cog с `Hypothesis`) |
+| `[I]` `Interpretation` при `strict: true` (или `in_mature_corpus` в ядре) | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | место объявления (`strict: true` в компиляторе/CLI) |
 | Строгий `[T]` `Theorem` без `declarations.substrate` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) (`ATS-V-AP-038`) | место объявления |
 | `[T]` `Theorem` под не-CHL основанием без `declarations.anchoring` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) (`ATS-V-AP-039`) | место объявления |
 

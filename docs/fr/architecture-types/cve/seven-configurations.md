@@ -5,7 +5,7 @@ description: "La table de vérité sur les axes C/V/E qui produit exactement les
 slug: "/fr/docs/architecture-types/cve/seven-configurations"
 locale: "fr"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — sept configurations {#cve-seven-configurations}
@@ -147,18 +147,22 @@ reçoivent des traitements différents dans la chronique d’audit.
 **Question :** *s’agit-il de spéculation, d’un brouillon ou de production ?*
 
 Une `[H]` Hypothèse n’a qu’un C *partiel* — l’artefact est *formulé*
-mais pas réalisé. Les axes V et E sont absents. Une Hypothèse DOIT
-porter un plan de maturation
+mais pas réalisé. Les axes V et E sont absents. Une Hypothèse est
+conçue pour porter un plan de maturation
 ([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
-sinon le cog déclenche
+contrôlé par
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(Dans la passe actuelle du compilateur, `@plan(...)` n’est pas encore
+analysé vers `DiagnosticContext.has_plan_attribute`, de sorte qu’`AP-034`
+se déclenche actuellement sur chaque cog `Lifecycle.Hypothesis`, qu’un
+attribut `@plan(...)` lui soit attaché ou non.)
 
 **Exemple détaillé :** un cog de recherche
 `my_app.experimental.zk_proof` formule une future fonctionnalité de
 preuve à divulgation nulle de connaissance, mais ne possède ni
 implémentation, ni tests, ni preuve. Le cog est `[H]`
-`Lifecycle.Hypothesis(ConfidenceLevel.High)` avec un
-`@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` accompagné de son plan de
+maturation (`@plan(target: "v0.5", ...)`).
 
 ## 7. Cellule 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interprétation {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -247,7 +251,7 @@ d’elles lorsque l’artefact arrive à maturation (selon la
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(transitoire)* | E sans C est un artefact boîte noire ; doit mûrir en `[H]` (avec plan sur C) ou être retiré |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(transitoire)* | V et E partiels sans C — purement descriptif |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(transitoire)* | V partiel seul — descriptif |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transitoire)* | code exécutable sans spécification ni témoin — doit mûrir en `[H]` avec `@plan(...)` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transitoire)* | code exécutable sans spécification ni témoin — doit mûrir en `[H]` avec un plan de maturation (`@plan(...)`) |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(transitoire)* | E partiel seul — descriptif |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interprétation | cellule vide — coïncide avec la cellule 6 du §1 |
 | $\bot$ | n/a | n/a | n/a | `[✗]` Rétracté | méta-état hors de $\mathcal{M}^3$ : retrait délibéré ; enregistrement conservé comme exemple négatif |

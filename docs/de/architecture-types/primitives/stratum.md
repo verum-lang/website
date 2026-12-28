@@ -5,7 +5,7 @@ description: "Das Primitiv MsfsStratum: das logische Zulässigkeitsprofil eines 
 slug: "/de/docs/architecture-types/primitives/stratum"
 locale: "de"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "7563d3a9b42faab4"
+canonicalSha256: "32ffea82b3b72ca3"
 ---
 
 # Stratum — logisches Zulässigkeitsstratum {#stratum-logical-admissibility-stratum}
@@ -174,15 +174,16 @@ Die Cog-bezogene `(Foundation, MsfsStratum)`-Deklaration von ATS-V arbeitet
 mit Verums MSFS-Koordinatenmaschinerie auf Theoremebene zusammen:
 
 - **`verum audit --arch-corpus`** durchläuft jedes annotierte Cog, gibt
-  dessen `foundation`- und `stratum`-Tags aus und führt alle 46
-  Anti-Pattern-Prüfungen aus — einschließlich
+  dessen `foundation`- und `stratum`-Tags aus und führt die im Korpus
+  verdrahteten Anti-Pattern-Prüfungen aus — einschließlich
   [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
-  (unzulässiges `LAbs`),
-  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)
-  (Cog-übergreifende Foundation-Abweichung) und
+  (unzulässiges `LAbs`) und
+  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) /
+  [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)
+  (Cog-übergreifende Foundation-Abweichungen). Die Rumpf-gegen-Deklaration-Foundation-Prüfung
   [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
-  (Rumpfkonstrukte, die eine fremde Foundation zitieren, welche nicht
-  direkt von der deklarierten `Foundation` subsumiert wird).
+  läuft in `phase_ats_v` des Compilers (beachten Sie, dass
+  `verum audit --arch-corpus` `foreign_foundation_constructs` leer lässt).
 - **`verum audit --coord`**, **`--coord-consistency`** und
   **`--no-coord`** berechnen und validieren die theorembezogene
   MSFS-Koordinate `(Framework, ν, τ)` über Beweisterme (siehe

@@ -5,7 +5,7 @@ description: "Capability、Boundary、Composition、Lifecycle、Foundation、Tie
 slug: "/ja/docs/architecture-types/primitives"
 locale: "ja"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # アーキテクチャプリミティブ {#the-architectural-primitives}
@@ -211,11 +211,11 @@ ATS-V フェーズはこれを 8 つの連動する義務として読み取り�
 1. **Lifecycle** — `[T]` Theorem を宣言します。完全な CVE 閉包が必須（`AP-010`）であり、厳格モードでは `Purpose`（`AP-037`）および `CognitiveSubstrate`（`AP-038`）が要求されます。
 2. **Foundation** — 証明コーパスは `ZfcTwoInacc` を使用します。HoTT や Cubical への外部引用には関手ブリッジが必要です（`AP-005`、`AP-026`）。
 3. **Stratum** — `LFnd` に位置づけられます。`LAbs` の宣言は無条件に拒否されます（`AP-011 AbsoluteBoundaryAttempt`）。
-4. **Tier** — 本体は AOT Tier 1 をターゲットとします。`@bridge_tier(...)` のないティア横断呼び出しは `AP-004 TierMixing` を発火させます。
+4. **Tier** — 本体は AOT Tier 1 をターゲットとします。互換性のないピアティアは `AP-004 TierMixing` を発火させます（`@bridge_tier(...)` パーサは `verum_kernel::arch_parse` に存在しますが、`check_tier_mixing` はまだ不一致を抑制するために `@bridge_tier` を参照していません）。
 5. **Capability `requires`** — 本体が何を行使してよいか（台帳読み取り、精算書き込み、アウトバウンド gRPC、ロガー、設定）を固定します。`requires` の外側にある認識済み本体ケイパビリティは `AP-001 CapabilityEscalation` を発火させます。
-6. **Capability `exposes`** — 合成先のピアへ提供されるサーフェスを宣言します（`B.requires ⊆ A.exposes`、`AP-018 MissingHandoff` によって検査）。これは本体自身の権限を広げるものではありません。
-7. **Boundary invariants** — All-or-Nothing セマンティクス、認証優先処理、およびバックプレッシャ遵守を宣言します（`AP-012 InvariantViolation`、`AP-014 UnauthenticatedCrossing`）。
-8. **Composition** — 非巡回性（`AP-003`）、ピアのライフサイクル順序（`AP-009` / `AP-024`）、およびピアの基盤互換性（`AP-005` / `AP-019`）の検査のため、`payment.fraud` および `payment.audit` への外向きピア辺を宣言します。
+6. **Capability `exposes`** — 合成先のピアへ提供されるサーフェスを宣言します（`B.requires ⊆ A.exposes`、`verum_kernel::arch_composition` およびカーネルプローブ内の `AP-018 MissingHandoff` によって強制。`phase_ats_v` には未配線）。これは本体自身の権限を広げるものではありません。
+7. **Boundary invariants** — All-or-Nothing セマンティクス、認証優先処理、およびバックプレッシャ遵守を宣言します（`AP-012 InvariantViolation` および `AP-014 UnauthenticatedCrossing` は `verum_kernel::arch_anti_pattern` に置かれており、現在 `phase_ats_v` の本体走査から入力されるのではなく `arch_probe` / ユニットテストによって実行されます）。
+8. **Composition** — ピアのライフサイクル順序（`AP-009` / `AP-024`）およびピアの基盤互換性（`AP-005` / `AP-019`）の検査のため、`payment.fraud` および `payment.audit` への外向きピア辺を宣言します。循環検出（`AP-003`）は解決済みの `mount` 辺に対して `verum audit --arch-corpus` 内で実行されます（`phase_ats_v` において `composes_with` からはまだ配線されていません）。
 
 これらの義務は型システム内に存在します。ATS-V フェーズは通常の型エラーと並んで、各違反に対して安定した `ATS-V-AP-NNN` 診断を発行します。
 

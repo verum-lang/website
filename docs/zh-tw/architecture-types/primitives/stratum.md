@@ -5,7 +5,7 @@ description: "MsfsStratum 原語：cog 的邏輯可允許性設定檔（LFnd / L
 slug: "/zh-tw/docs/architecture-types/primitives/stratum"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/stratum"
-canonicalSha256: "7563d3a9b42faab4"
+canonicalSha256: "32ffea82b3b72ca3"
 ---
 
 # Stratum — 邏輯可允許性階層 {#stratum-logical-admissibility-stratum}
@@ -113,7 +113,7 @@ note: Suggested fix: Choose stratum from {LFnd, LCls, LClsTop}.
 
 ATS-V 的單一 cog `(Foundation, MsfsStratum)` 宣告與 Verum 定理層級的 MSFS 座標機制協同運作：
 
-- **`verum audit --arch-corpus`** 會遍歷每一個已標註的 cog，回報各 cog 的 `foundation` 與 `stratum` 標籤，並執行全部 46 項反模式檢查——包含 [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)（不允許的 `LAbs`）、[`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)（跨 cog 基礎不匹配），以及 [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)（主體建構體引用了未被所宣告 `Foundation` 直接涵括的外部基礎）。
+- **`verum audit --arch-corpus`** 會遍歷每一個已標註的 cog，回報各 cog 的 `foundation` 與 `stratum` 標籤，並執行已接線至語料庫的反模式檢查——包含 [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)（不允許的 `LAbs`）以及 [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) / [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)（跨 cog 基礎不匹配）。主體對照宣告基礎之檢查 [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026) 則在編譯器的 `phase_ats_v` 中執行（請注意 `verum audit --arch-corpus` 會將 `foreign_foundation_constructs` 保留為空）。
 - **`verum audit --coord`**、**`--coord-consistency`** 與 **`--no-coord`** 則會計算並驗證證明項（proof term）上定理層級的 MSFS 座標 `(Framework, ν, τ)`（請參閱 [MSFS 座標](../../verification/msfs-coord.md)）。
 
 建議的 `(Foundation, Stratum)` 配對紀律：

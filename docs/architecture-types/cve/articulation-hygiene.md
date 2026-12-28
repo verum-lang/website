@@ -136,10 +136,17 @@ citations, and report fields. It emits execution diagnostics with
 `l4_load_bearing: false`; this must not be presented as a proof that every
 articulation rule was checked. See the [audit protocol](../audit-protocol.md).
 
-Structured type-level violations in the CVE articulation-hygiene
-band (`AP-033`..`AP-040`) are checked mechanically by
-`crates/verum_kernel/src/arch_anti_pattern.rs` during the ATS-V
-compiler phase (`ats_v_phase`).
+Structured type-level predicates in the CVE articulation-hygiene
+band (`AP-033`..`AP-040`) are implemented in
+`crates/verum_kernel/src/arch_anti_pattern.rs`. During the compiler's
+ATS-V phase (`phase_ats_v`), `AP-033`, `AP-035` (via `strict: true`),
+`AP-037`, and `AP-038` are wired directly against parsed `@arch_module`
+shapes; `has_plan_attribute` (`AP-034`), `in_mature_corpus` (`AP-035`
+corpus flag), `observer_role_register_mismatches` (`AP-036`), and
+`self_module_path` (`AP-040`) are not yet populated by `phase_ats_v`
+(and `parse_foundation` only accepts the six CHL foundations, so
+`AP-039` is currently exercised via programmatic kernel contexts and
+unit/probe tests).
 
 ## 4. Self-application — does the frame survive?
 
@@ -417,7 +424,11 @@ witness.
 
 ### 8.2 The detection rule (AP-040)
 
-A cog's `Shape` exhibits a **self-X pattern** when at least one of:
+In `verum_kernel::arch_anti_pattern::check_self_reference_without_operator`
+(exercised by kernel unit tests and `arch_probe`; `ctx.self_module_path`
+is not yet populated by `phase_ats_v` or `verum audit --arch-corpus`),
+a cog's `Shape` exhibits a **self-X pattern** when `self_path` is
+non-empty and at least one of the following holds:
 
 1. The cog's own module path (`self_path`) appears in
    `composes_with` (the most common variant).
@@ -434,7 +445,7 @@ carries an explicit witness.
 
 ### 8.3 Worked example — a constitution amendment cog
 
-**Without witness (triggers AP-040):**
+**Without witness (triggers AP-040 when `self_module_path` is supplied):**
 
 ```verum
 @arch_module(
@@ -446,16 +457,18 @@ carries an explicit witness.
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // declarations omitted: AP-040 fires at Error severity
+    // declarations omitted: strict mode triggers AP-037/AP-038, and AP-040
+    // rejects the unwitnessed self-reference when self_module_path is checked
 )
 module synarc.governance.constitution;
 ```
 
 The cog cites itself in `composes_with` (the Russell-paradox
-shape: "the constitution is composed of the constitution"). In
-strict mode `AP-040` rejects the declaration at check time.
+shape: "the constitution is composed of the constitution"). Under
+`check_self_reference_without_operator`, strict mode rejects the
+declaration at `Error` severity.
 
-**With witness (admitted by AP-040):**
+**With witness (admitted by AP-037, AP-038, and AP-040):**
 
 ```verum
 @arch_module(
@@ -468,6 +481,13 @@ strict mode `AP-040` rejects the declaration at check time.
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

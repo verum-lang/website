@@ -5,7 +5,7 @@ description: "C/V/E 軸線上的真值表，恰產生七個標準 CVE 符號；�
 slug: "/zh-tw/docs/architecture-types/cve/seven-configurations"
 locale: "zh-tw"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — 七種組態 {#cve-seven-configurations}
@@ -89,9 +89,9 @@ V 軸上內部與外部的區別具有實質意義。透過證明憑證重播（
 
 **問題：** *這是推測、草稿，還是正式產品？*
 
-`[H]` 假說（Hypothesis）僅具有*部分的* C——產物已被*表述（formulated）*，但尚未實現。V 軸與 E 軸皆缺席。假說必須攜帶成熟化計畫（[`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)），否則該 cog 會觸發 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)。
+`[H]` 假說（Hypothesis）僅具有*部分的* C——產物已被*表述（formulated）*，但尚未實現。V 軸與 E 軸皆缺席。假說的設計目的即在於攜帶成熟化計畫（[`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)），並由 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) 檢查。（在目前的編譯器階段中，`@plan(...)` 尚未解析至 `DiagnosticContext.has_plan_attribute`，因此目前無論是否附加 `@plan(...)` 屬性，`AP-034` 皆會在每個 `Lifecycle.Hypothesis` cog 上觸發。）
 
-**實務範例：** 研究性質的 cog `my_app.experimental.zk_proof` 表述了一項未來的零知識證明功能，但目前沒有實作、沒有測試，也沒有證明。此 cog 為 `[H]` `Lifecycle.Hypothesis(ConfidenceLevel.High)`，並附有 `@plan(target: "v0.5", ...)`。
+**實務範例：** 研究性質的 cog `my_app.experimental.zk_proof` 表述了一項未來的零知識證明功能，但目前沒有實作、沒有測試，也沒有證明。此 cog 為 `[H]` `Lifecycle.Hypothesis(ConfidenceLevel.High)`，並附帶其成熟化計畫（`@plan(target: "v0.5", ...)`）。
 
 ## 7. 格點 6 — absent(C)∧absent(V)∧absent(E) = `[I]` 詮釋 {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -157,7 +157,7 @@ V 軸上內部與外部的區別具有實質意義。透過證明憑證重播（
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *（過渡）* | 無 C 的 E 是黑箱產物；必須成熟化為 `[H]`（附帶 C 計畫）或移除 |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *（過渡）* | 無 C 的部分 V 與 E — 僅具描述性 |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *（過渡）* | 僅有部分 V — 描述性 |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *（過渡）* | 無規格也無見證的可執行程式碼 — 必須以 `@plan(...)` 成熟化為 `[H]` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *（過渡）* | 無規格也無見證的可執行程式碼 — 必須附帶成熟化計畫（`@plan(...)`）成熟化為 `[H]` |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *（過渡）* | 僅有部分 E — 描述性 |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` 詮釋 | 空值格點 — 與 §1 的格點 6 重合 |
 | $\bot$ | 不適用 | 不適用 | 不適用 | `[✗]` 撤回 | 位於 $\mathcal{M}^3$ 之外的後設狀態：刻意撤銷；記錄保留作為負面範例 |

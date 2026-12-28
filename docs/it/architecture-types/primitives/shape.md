@@ -5,7 +5,7 @@ description: "Il record Shape: l'aggregato di tutte le primitive architetturali 
 slug: "/it/docs/architecture-types/primitives/shape"
 locale: "it"
 canonicalId: "architecture-types/primitives/shape"
-canonicalSha256: "d813240279892854"
+canonicalSha256: "e7692aa3c7b09818"
 ---
 
 # Shape — vettore aggregato {#shape-aggregate-carrier}
@@ -219,17 +219,24 @@ Shape rispetto al corpo del cog e al registro dei pari in cinque stadi:
    prove verificano `AP-041`..`AP-046`.
 3. **Verifiche tra pari cross-cog e transitive.** I pari risolti di
    `composes_with` e il registro delle Shape di sessione alimentano
-   `AP-003` (cicli), `AP-004` (mescolanza di livelli), `AP-005` /
-   `AP-019` (compatibilità diretta e transitiva delle fondazioni),
-   `AP-009` / `AP-024` (ordinamento diretto e transitivo del ciclo di
-   vita), `AP-026` (costrutti nel corpo di fondazione estranea) e
-   `AP-033` (citazioni ritrattate).
+   `AP-004` (mescolanza di livelli), `AP-005` / `AP-019` (compatibilità
+   diretta e transitiva delle fondazioni), `AP-009` / `AP-024` (ordinamento
+   diretto e transitivo del ciclo di vita), `AP-026` (costrutti nel corpo
+   di fondazione estranea in `phase_ats_v`) e `AP-033` (citazioni
+   ritrattate). Il rilevamento dei cicli (`AP-003`) viene eseguito in
+   `verum audit --arch-corpus` sugli archi `mount` risolti (non ancora
+   collegato in `phase_ats_v`).
 4. **Chiusura CVE e igiene dell'articolazione.** `AP-010` verifica la
    completezza della chiusura CVE (incondizionatamente per
-   `Lifecycle.Theorem` e per tutti i cog con `strict: true`);
-   `AP-034`..`AP-040` verificano `@plan`, `Interpretation`, l'allineamento
-   del registro dell'osservatore, `Purpose`, `CognitiveSubstrate`,
-   `FormalAnchoring` e `SelfReferenceWitness`.
+   `Lifecycle.Theorem` e per tutti i cog con `strict: true`); in
+   `phase_ats_v`, `AP-034` (che attualmente scatta su ogni
+   `Lifecycle.Hypothesis` perché `@plan` non è collegato), `AP-035`
+   (`strict: true`), `AP-037` (`Purpose`) e `AP-038`
+   (`CognitiveSubstrate`) vengono eseguiti direttamente, mentre `AP-036`
+   (`observer_role_register_mismatches`), `AP-039` (fondazioni non-CHL) e
+   `AP-040` (`self_module_path`) risiedono in
+   `verum_kernel::arch_anti_pattern` e non sono ancora popolati da
+   `phase_ats_v`.
 5. **Stratum e onestà delle prove.** `AP-011` respinge
    `MsfsStratum.LAbs`, mentre `AP-041`..`AP-046` respingono contratti
    vacui, `admit` silenziosi, testimoni booleani nudi (`Bool`), testimoni

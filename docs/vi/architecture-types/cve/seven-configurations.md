@@ -5,7 +5,7 @@ description: "Bảng chân trị trên các trục C/V/E tạo ra chính xác b�
 slug: "/vi/docs/architecture-types/cve/seven-configurations"
 locale: "vi"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — bảy cấu hình {#cve-seven-configurations}
@@ -140,18 +140,22 @@ lý khác nhau trong biên niên sử kiểm toán.
 **Câu hỏi:** *đây là suy đoán, bản nháp, hay sản phẩm chính thức?*
 
 Một `[H]` Giả thuyết chỉ có C *bán phần* — tạo tác đã được *phát biểu*
-nhưng chưa được hiện thực hóa. Trục V và E vắng mặt. Một Giả thuyết BẮT
-BUỘC phải mang theo kế hoạch trưởng thành
+nhưng chưa được hiện thực hóa. Trục V và E vắng mặt. Một Giả thuyết
+được thiết kế để mang theo kế hoạch trưởng thành
 ([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
-nếu không cog sẽ kích hoạt
+được kiểm tra bởi
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(Trong lượt biên dịch hiện tại, `@plan(...)` chưa được phân tích cú
+pháp vào `DiagnosticContext.has_plan_attribute`, do đó `AP-034` hiện
+kích hoạt trên mọi cog `Lifecycle.Hypothesis` bất kể có gắn thuộc tính
+`@plan(...)` hay không.)
 
 **Ví dụ minh họa:** một cog nghiên cứu `my_app.experimental.zk_proof`
 phát biểu một tính năng chứng minh không tiết lộ kiến thức (zero-knowledge
 proof) trong tương lai nhưng chưa có hiện thực hóa, chưa có kiểm thử và
 chưa có chứng minh. Cog này là `[H]`
-`Lifecycle.Hypothesis(ConfidenceLevel.High)` kèm
-`@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` đi kèm kế hoạch trưởng
+thành của nó (`@plan(target: "v0.5", ...)`).
 
 ## 7. Ô 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Diễn giải {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -238,7 +242,7 @@ hữu hiệu hoặc *dịch chuyển* về một ô hữu hiệu khi tạo tác 
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(chuyển tiếp)* | E không có C là tạo tác hộp đen; phải trưởng thành thành `[H]` (kèm kế hoạch C) hoặc bị loại bỏ |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(chuyển tiếp)* | V và E bán phần không có C — chỉ mang tính mô tả |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(chuyển tiếp)* | chỉ có V bán phần — mang tính mô tả |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(chuyển tiếp)* | mã chạy được không có đặc tả hay chứng nhân — phải trưởng thành thành `[H]` kèm `@plan(...)` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(chuyển tiếp)* | mã chạy được không có đặc tả hay chứng nhân — phải trưởng thành thành `[H]` kèm một kế hoạch trưởng thành (`@plan(...)`) |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(chuyển tiếp)* | chỉ có E bán phần — mang tính mô tả |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Diễn giải | ô trống — trùng với ô 6 của §1 |
 | $\bot$ | k/á | k/á | k/á | `[✗]` Rút lại | siêu trạng thái ngoài $\mathcal{M}^3$: thu hồi có chủ đích; bản ghi lưu giữ như ví dụ phản diện |

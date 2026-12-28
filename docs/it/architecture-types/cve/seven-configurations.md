@@ -5,7 +5,7 @@ description: "La tavola di verità sugli assi C/V/E che produce esattamente i se
 slug: "/it/docs/architecture-types/cve/seven-configurations"
 locale: "it"
 canonicalId: "architecture-types/cve/seven-configurations"
-canonicalSha256: "b0159357ff50ff1b"
+canonicalSha256: "d031fc76c6d717e2"
 ---
 
 # CVE — sette configurazioni {#cve-seven-configurations}
@@ -144,17 +144,21 @@ due ricevono un trattamento distinto nella cronaca di audit.
 **Domanda:** *si tratta di speculazione, bozza o produzione?*
 
 Un'Ipotesi `[H]` possiede solo C *parziale* — l'artefatto è *formulato*
-ma non realizzato. Gli assi V ed E sono assenti. Un'Ipotesi DEVE recare
-un piano di maturazione
+ma non realizzato. Gli assi V ed E sono assenti. Un'Ipotesi è progettata
+per recare un piano di maturazione
 ([`@plan(...)`](../primitives/lifecycle.md#4-6-hypothesis-confidence-confidencelevel-h)),
-altrimenti il cog attiva
+verificato da
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034).
+(Nel passo attuale del compilatore, `@plan(...)` non è ancora analizzato
+in `DiagnosticContext.has_plan_attribute`, quindi `AP-034` scatta
+attualmente su ogni cog `Lifecycle.Hypothesis` indipendentemente da un
+attributo `@plan(...)` allegato.)
 
 **Esempio svolto:** un cog di ricerca `my_app.experimental.zk_proof`
 formula una futura funzionalità di prova a conoscenza zero, ma non ha
 implementazione, né test, né prova. Il cog è `[H]`
-`Lifecycle.Hypothesis(ConfidenceLevel.High)` con un
-`@plan(target: "v0.5", ...)`.
+`Lifecycle.Hypothesis(ConfidenceLevel.High)` accompagnato dal relativo
+piano di maturazione (`@plan(target: "v0.5", ...)`).
 
 ## 7. Cella 6 — absent(C)∧absent(V)∧absent(E) = `[I]` Interpretazione {#7-cell-6-absent-c-absent-v-absent-e-i-interpretation}
 
@@ -239,7 +243,7 @@ matura (secondo la [regola risolutiva §10](#deciding-rule)).
 | 22 | $\times$ | $\blacklozenge$ | $\checkmark$ | `[I]` *(transitoria)* | E senza C è un artefatto a scatola nera; deve maturare in `[H]` (con piano per C) o essere rimosso |
 | 23 | $\times$ | $\blacklozenge$ | $\blacklozenge$ | `[I]` *(transitoria)* | V ed E parziali senza C — solo descrittiva |
 | 24 | $\times$ | $\blacklozenge$ | $\times$ | `[I]` *(transitoria)* | solo V parziale — descrittiva |
-| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transitoria)* | codice eseguibile senza specifica né testimone — deve maturare in `[H]` con `@plan(...)` |
+| 25 | $\times$ | $\times$ | $\checkmark$ | `[I]` *(transitoria)* | codice eseguibile senza specifica né testimone — deve maturare in `[H]` con un piano di maturazione (`@plan(...)`) |
 | 26 | $\times$ | $\times$ | $\blacklozenge$ | `[I]` *(transitoria)* | solo E parziale — descrittiva |
 | 27 | $\times$ | $\times$ | $\times$ | `[I]` Interpretazione | cella vuota — coincide con la cella 6 del §1 |
 | $\bot$ | n/d | n/d | n/d | `[✗]` Ritrattato | meta-stato al di fuori di $\mathcal{M}^3$: ritiro deliberato; record conservato come esempio negativo |

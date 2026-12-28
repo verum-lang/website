@@ -5,7 +5,7 @@ description: "Sisi CVE dari ATS-V: deklarasi Purpose dengan ambang batas K/V/E, 
 slug: "/id/docs/architecture-types/primitives/cve"
 locale: "id"
 canonicalId: "architecture-types/primitives/cve"
-canonicalSha256: "3b0ef8b345b9697b"
+canonicalSha256: "8369a7fe0fb48889"
 ---
 
 # CVE — Primitif Konstruktif / Dapat Diverifikasi / Dapat Dieksekusi {#cve-constructive-verifiable-executable-primitives}
@@ -313,17 +313,24 @@ pemanggilan konstruktor cerdas ini (misalnya `fixpoint_class: fixpoint_class_ban
 | `CocompleteCategory`  | `ContinuousFunctor`  | `Adamek`  | `fixpoint_class_adamek()` | Endofunktor kontinu pada kategori kokomplit (titik tetap aljabar awal) |
 
 Untuk teorema titik tetap kustom (`fixpoint_class_custom_fixpoint("...")`),
-kutipan harus muncul di `@framework(...)` dan dapat dirinci melalui
-`verum audit --framework-axioms`. Cog operator yang dirujuk oleh
-`operator` harus memiliki lifecycle `≥ Conditional`.
+pasangkan kutipan tersebut dengan `@framework(...)` agar
+`verum audit --framework-axioms` merinci basis yang dikutip. (Perhatikan
+bahwa `check_self_reference_without_operator` sendiri hanya memeriksa
+`d.self_reference.is_some()` ketika `ctx.self_module_path` tidak kosong
+— pemeriksaan ini tidak memeriksa lifecycle cog operator atau melakukan
+pemeriksaan silang `@framework(...)` secara otomatis.)
 
 ### 6.2 Cog nonswarujuk {#6-2-non-self-referential-cogs}
 
-Cog nonswarujuk membiarkan `self_reference: Maybe.None`. Anti-pola
+Cog nonswarujuk membiarkan `self_reference: Maybe.None`. Dalam
+`verum_kernel::arch_anti_pattern`,
 [`AP-040 SelfReferenceWithoutOperator`](../anti-patterns/articulation.md#ap-040)
-aktif (`Error` dalam mode ketat, `Warning` dalam mode lunak) kapan pun jalur
-milik cog itu sendiri muncul dalam `composes_with` atau dalam target kapabilitas `exposes` / `requires`
-tanpa `SelfReferenceWitness` yang dideklarasikan.
+aktif (`Error` dalam mode ketat, `Warning` dalam mode lunak) kapan pun
+`ctx.self_module_path` tidak kosong dan muncul dalam `composes_with` atau
+dalam target kapabilitas `exposes` / `requires` sementara `self_reference`
+bernilai `Maybe.None`. (`ctx.self_module_path` dijalankan oleh pengujian
+kernel dan `arch_probe`; bidang ini belum diisi oleh `phase_ats_v`,
+`verum arch check`, atau `verum audit --arch-corpus`.)
 
 ## 7. `CveAxisMode` — penanda kehadiran per sumbu {#7-cveaxismode-per-axis-presence-flag}
 
@@ -424,7 +431,7 @@ Membaca deklarasi tersebut:
   jejak protokol.
 - `e_sense`-nya adalah `StructuralReadiness` yang kanonis.
 - Saksi `self_reference`-nya menamai cog operator, cog titik tetap,
-  dan `fixpoint_class_banach()`, memenuhi `AP-040`.
+  dan `fixpoint_class_banach()`, memenuhi `AP-040` (`d.self_reference.is_some()`).
 
 ## 10. Tag diagnostik stabil dan pembantu {#10-stable-diagnostic-tags-and-helpers}
 
@@ -474,9 +481,9 @@ aturan mode ketat yang berlaku adalah:
 |---|---|---|
 | `purpose`        | `Maybe.None` (cadangan `purpose_default()`: `FullWitness` / `TypecheckPlusTests` / `StructurallyReady`) | `strict: true` tanpa `purpose` memicu `AP-037 BoundlessAudit` (`Error`) |
 | `substrate`      | `Maybe.None` (bawaan `AnalyticDecompositional`) | `strict: true` + `Lifecycle.Theorem` tanpa `substrate` memicu `AP-038 ImplicitSubstrate` (`Error`) |
-| `anchoring`      | `Maybe.None` (bawaan `CurryHowardLawvere`) | `Lifecycle.Theorem` di bawah fondasi non-CHL tanpa `anchoring` memicu `AP-039 AnchoringOverextension` (`Error` di mode ketat, `Warning` di mode lunak) |
+| `anchoring`      | `Maybe.None` (bawaan `CurryHowardLawvere`) | `Lifecycle.Theorem` di bawah fondasi non-CHL tanpa `anchoring` memicu `AP-039 AnchoringOverextension` (`Error` di mode ketat, `Warning` di mode lunak); perhatikan bahwa `parse_foundation` hanya menerima 6 fondasi CHL saat ini, sehingga `AP-039` dijalankan secara terprogram |
 | `e_sense`        | `Maybe.None` (bawaan kanonis `StructuralReadiness`) | Pengertian nonkanonis dibedakan dari CVE-E oleh `executability_sense_is_canonical_e` |
-| `self_reference` | `Maybe.None` (nonswarujuk) | Bentuk swarujuk tanpa saksi memicu `AP-040 SelfReferenceWithoutOperator` (`Error` di mode ketat, `Warning` di mode lunak) |
+| `self_reference` | `Maybe.None` (nonswarujuk) | Bentuk swarujuk tanpa saksi memicu `AP-040 SelfReferenceWithoutOperator` (`Error` di mode ketat, `Warning` di mode lunak) ketika `ctx.self_module_path` disediakan (belum dihubungkan di kompilator/CLI) |
 
 ## 12. Penerapan diri — mekanisme CVE mengetik dirinya sendiri {#12-self-application-the-cve-machinery-types-itself}
 

@@ -5,7 +5,7 @@ description: "Дисципліна, яка захищає фреймворк CVE
 slug: "/uk/docs/architecture-types/cve/articulation-hygiene"
 locale: "uk"
 canonicalId: "architecture-types/cve/articulation-hygiene"
-canonicalSha256: "22babf54fe0021b1"
+canonicalSha256: "98d532ff264ec4eb"
 ---
 
 # CVE — гігієна артикуляції (L6) {#cve-articulation-hygiene-l6}
@@ -137,10 +137,17 @@ ShapeDeclarations {
 подавати як доведення того, що кожне правило артикуляції було перевірено.
 Див. [протокол аудиту](../audit-protocol.md).
 
-Структуровані порушення рівня типів у смузі гігієни артикуляції CVE
-(`AP-033`..`AP-040`) механічно перевіряються в
-`crates/verum_kernel/src/arch_anti_pattern.rs` під час фази ATS-V
-компілятора (`ats_v_phase`).
+Структуровані предикати рівня типів у смузі гігієни артикуляції CVE
+(`AP-033`..`AP-040`) реалізовані в
+`crates/verum_kernel/src/arch_anti_pattern.rs`. Під час фази ATS-V
+компілятора (`phase_ats_v`) правила `AP-033`, `AP-035` (через
+`strict: true`), `AP-037` та `AP-038` підключені безпосередньо до
+розібраних форм `@arch_module`; поля `has_plan_attribute` (`AP-034`),
+`in_mature_corpus` (прапорець корпусу для `AP-035`),
+`observer_role_register_mismatches` (`AP-036`) та `self_module_path`
+(`AP-040`) ще не заповнюються у `phase_ats_v` (а `parse_foundation`
+приймає лише шість фундаментів CHL, тому `AP-039` наразі
+перевіряється через програмні контексти ядра та модульні/probe-тести).
 
 ## 4. Самозастосування — чи витримує фреймворк? {#4-self-application-does-the-frame-survive}
 
@@ -407,8 +414,11 @@ Maybe<SelfReferenceWitness>`
 
 ### 8.2 Правило виявлення (AP-040) {#8-2-the-detection-rule-ap-040}
 
-`Shape` кога демонструє **патерн «само-X»**, коли виконується принаймні
-одна з умов:
+У функції `verum_kernel::arch_anti_pattern::check_self_reference_without_operator`
+(перевіряється модульними тестами ядра та `arch_probe`;
+`ctx.self_module_path` ще не заповнюється у `phase_ats_v` чи
+`verum audit --arch-corpus`) `Shape` кога демонструє **патерн «само-X»**,
+коли `self_path` непорожній і виконується принаймні одна з таких умов:
 
 1. Власний модульний шлях кога (`self_path`) з'являється в
    `composes_with` (найпоширеніший варіант).
@@ -426,7 +436,7 @@ Maybe<SelfReferenceWitness>`
 
 ### 8.3 Розібраний приклад — ког внесення поправок до конституції {#8-3-worked-example-a-constitution-amendment-cog}
 
-**Без свідчення (спрацьовує AP-040):**
+**Без свідчення (спрацьовує AP-040, коли передано `self_module_path`):**
 
 ```verum
 @arch_module(
@@ -438,16 +448,18 @@ Maybe<SelfReferenceWitness>`
     cve_closure_C:          "synarc.governance.constitution.ratify",
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
-    // declarations omitted: AP-040 fires at Error severity
+    // declarations omitted: strict mode triggers AP-037/AP-038, and AP-040
+    // rejects the unwitnessed self-reference when self_module_path is checked
 )
 module synarc.governance.constitution;
 ```
 
 Ког цитує сам себе в `composes_with` (форма парадоксу Рассела:
-«конституція складається з конституції»). У строгому режимі `AP-040`
-відхиляє це оголошення під час перевірки.
+«конституція складається з конституції»). За
+`check_self_reference_without_operator` строгий режим відхиляє це
+оголошення на рівні серйозності `Error`.
 
-**Зі свідченням (допущено AP-040):**
+**Зі свідченням (допущено AP-037, AP-038 та AP-040):**
 
 ```verum
 @arch_module(
@@ -460,6 +472,13 @@ module synarc.governance.constitution;
     cve_closure_V_strategy: VerifyStrategy.Certified,
     cve_closure_E:          "verum audit --arch-discharges",
     declarations: ShapeDeclarations {
+        purpose: Maybe.Some(Purpose {
+            role:  "Constitutional amendment ratification fixed point",
+            k_min: CveThresholdK.FullWitness,
+            v_min: CveThresholdV.FullFormalProof,
+            e_min: CveThresholdE.StructurallyReady,
+        }),
+        substrate: Maybe.Some(CognitiveSubstrate.AnalyticDecompositional),
         self_reference: Maybe.Some(SelfReferenceWitness {
             operator:       "synarc.governance.amendment_operator",
             fixed_point:    "synarc.governance.constitution",

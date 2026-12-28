@@ -5,7 +5,7 @@ description: "A primitiva Tier: onde o código de um cog é executado (Interp, A
 slug: "/pt-br/docs/architecture-types/primitives/tier"
 locale: "pt-br"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier — posicionamento de execução {#tier-execution-placement}
@@ -117,10 +117,13 @@ O nível GPU designa compilação e execução direcionadas à GPU:
 - **Casos de uso:** operações tensoriais, simulações paralelas e cargas
   de trabalho paralelas em dados.
 
-O nível GPU oferece suporte a um subconjunto de operações VBC. O
-interpretador de Nível 0 retorna `NotImplemented` para despacho de
-kernel GPU; cargas de trabalho de GPU compilam pelo caminho de backend
-AOT/GPU (`verum run --aot --gpu` ou `verum build`).
+O nível GPU oferece suporte a um subconjunto de operações VBC. No
+interpretador de Nível 0, `GpuSubOpcode::Launch` e
+`GpuSubOpcode::LaunchCooperative` atuam como stubs de fallback em CPU
+retornando `0`, `GpuSubOpcode::LaunchMultiDevice` executa um simulador
+de threads em CPU e sub-opcodes de GPU desconhecidos retornam
+`NotImplemented`; cargas de trabalho nativas de GPU compilam pelo
+caminho de backend AOT/GPU (`verum run --aot --gpu` ou `verum build`).
 
 ## 5. `Tier.Check` — apenas interpretação abstrata {#5-tier-check-abstract-interpretation-only}
 
@@ -175,8 +178,8 @@ seguintes:
    depender de auxiliares exclusivos do interpretador).
 2. Promova o cog chamado para `Tier.MultiTier([Tier.Interp, Tier.Aot])`
    quando ambos os níveis forem genuinamente suportados.
-3. Declare uma fronteira de ponte explícita com `@bridge_tier(...)`
-   quando a fronteira entre níveis for intencional.
+3. Documente uma fronteira de ponte explícita com `@bridge_tier(...)`
+   (veja a §8 abaixo sobre a conexão atual no compilador).
 
 ## 8. O atributo `@bridge_tier(...)` {#8-the-bridgetier-attribute}
 
@@ -193,16 +196,19 @@ public fn dump(tx: Text) -> () {
 O analisador sintático de atributos
 (`verum_kernel::arch_parse::parse_bridge_tier`) valida ambos os
 argumentos nomeados obrigatórios (`from` e `to`) contra `Tier` e produz
-um valor `verum_kernel::arch::BridgeTier`.
+um valor `verum_kernel::arch::BridgeTier` (atualmente exercitado apenas
+em testes de unidade do núcleo, ainda sem chamadores no compilador ou na
+CLI).
 
 :::caution{title="Limitação atual"}
-`@bridge_tier(...)` é analisado sintaticamente e validado como
-metadado arquitetural, mas o compilador não sintetiza automaticamente
-um thunk de transição em tempo de execução de AOT para interpretador no
-ponto de chamada, e `check_tier_mixing` verifica
+`parse_bridge_tier` ainda não está conectado ao compilador ou ao driver
+da CLI, o compilador não sintetiza automaticamente um thunk de
+transição em tempo de execução de AOT para interpretador no ponto de
+chamada, e `check_tier_mixing` verifica
 `verum_kernel::arch::Tier::compatible_with` sobre os shapes de módulo
-declarados e `callee_tiers` dos pares resolvidos. Para código compartilhado entre compilações interpretadas e
-nativas, prefira `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
+declarados e `callee_tiers` dos pares resolvidos sem consultar
+`@bridge_tier(...)`. Para código compartilhado entre compilações
+interpretadas e nativas, prefira `Tier.MultiTier([Tier.Interp, Tier.Aot])`.
 :::
 
 ## 9. Interação entre Tier e Ciclo de Vida CVE {#9-tier-and-cve-lifecycle-interaction}

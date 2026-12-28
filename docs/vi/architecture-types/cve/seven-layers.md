@@ -5,7 +5,7 @@ description: "Cùng ba câu hỏi CVE nhưng cho ra các câu trả lời khác 
 slug: "/vi/docs/architecture-types/cve/seven-layers"
 locale: "vi"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — bảy tầng (L0 .. L6) {#cve-seven-layers-l0-l6}
@@ -131,10 +131,11 @@ cho **Coq** (`kernel_soundness.v`) và **Lean 4** (`KernelSoundness.lean`)
 dưới `target/audit-reports/kernel-soundness/` (cờ riêng
 `--external-prover-replay` điều khiển các bộ chứng minh bên ngoài);
 `verum smt-stats` đọc dữ liệu đo từ xa định tuyến phiên (`smt-stats.json`)
-từ các lần chạy `verum build`, `verum check` hoặc `verum verify` gần đây
-và báo cáo số lượng mục tiêu, kết quả, điều phối chiến lược ẩn danh
-(`Single-engine routing`, `Parallel (thorough)`, `Cross-validated`), và
-phân tích theo từng lý thuyết.
+được lưu bởi `verum build` (các lệnh con `check` và `verify` hiện không
+gọi `smt_stats::persist_stats`) và báo cáo số lượng mục tiêu, kết quả,
+điều phối chiến lược ẩn danh (`Single-engine routing`,
+`Parallel (thorough)`, `Cross-validated`), và phân tích theo từng lý
+thuyết.
 
 **Tại sao tầng này tách biệt với L1:** một chứng chỉ chứng minh (L1) có
 thể kiểm tra lại được (L1 V-dương) bất kể hạ tầng kiểm chứng gốc (L2
@@ -183,10 +184,14 @@ lại tạo tác thời gian chạy không?
 **Các cổng kiểm toán tại tầng này:**
 
 - `verum audit --arch-discharges` điều phối 20 hàm nội tại nhân ATS-V
-  trong `audit.rs` và liệt kê danh mục 46 mẫu (`AP-001`..`AP-046`).
-- `verum audit --arch-corpus` và pha `ats_v_phase` của trình biên dịch
-  kiểm tra các cog được chú thích trên toàn dự án đối chiếu với danh mục
-  phản mẫu.
+  trong `audit.rs` (tương ứng với danh sách 28 mục `ARCH_CLAIMS` và
+  danh mục 46 mẫu `AP-001`..`AP-046`).
+- `verum audit --arch-corpus` và pha `phase_ats_v` của trình biên dịch
+  kiểm tra các cog được chú thích trên toàn dự án đối chiếu với tập con
+  đã nối dây của danh mục 46 mẫu (khai báo từng cog, quyền năng suy
+  diễn, chu trình cạnh mount, kiểm tra nền tảng/vòng đời đồng đẳng, và
+  quy tắc trung thực chứng minh; các vị từ nhân chưa nối dây vẫn được
+  kiểm thử thông qua `arch_probe` và các kiểm thử nhân).
 - `verum audit --counterfactual` chạy bộ kiểm định tính đúng đắn phản
   thực gồm năm mục trên đường cơ sở 11 chỉ số.
 - `verum audit --adjunctions` kiểm chứng bốn bộ nhận dạng phép liên hợp

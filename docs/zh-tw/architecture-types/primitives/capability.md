@@ -5,7 +5,7 @@ description: "Capability 原語：每項架構權限皆為一個值，在組合�
 slug: "/zh-tw/docs/architecture-types/primitives/capability"
 locale: "zh-tw"
 canonicalId: "architecture-types/primitives/capability"
-canonicalSha256: "4417fe40925517a2"
+canonicalSha256: "1291fcbbf6bd40f0"
 ---
 
 # Capability — 一等可能性 {#capability-first-class-possibility}
@@ -196,7 +196,7 @@ public fn registry_capabilities() -> List<Capability> {
 }
 ```
 
-兩者皆產生完全相同的標準 `Capability` 變體值。跨端釘選套件（[cross-side-pin](../cross-side-pin.md)）會驗證所有十三個權能建構器與兩個到期建構器均存在於 `core/architecture/types.vr` 中，且具備穩定的簽章。
+兩者皆產生完全相同的標準 `Capability` 變體值。跨端釘選套件（[cross-side-pin](../cross-side-pin.md)，透過 `pin_capability_variants_aligned`）會於 `core/architecture/types.vr` 與 `verum_kernel` 之間釘選這九個 `Capability` 變體、`capability_tag` 與 `CapabilitySchema`；而十三個 `capability_*` 與兩個 `expiration_*` 輔助建構器則是直接建構於這些變體之上的純 Verum 便利建構式。
 
 ### 4.6 何時應直接使用標準變體 {#4-6-when-to-use-canonical-variants-directly}
 
@@ -282,7 +282,7 @@ module my_app.keygen;
 | `1` | 線性 — 繫結必須恰好使用一次 |
 | `omega` | 無限制 — 繫結可自由使用（預設值） |
 
-權能*繫結*會繼承其繫結位置（binding site）的數量紀律。線性權能 — 僅可執行恰好一次的權能 — 是在 `@quantity(1)` 下進行繫結（違規行為會被 `AP-002 CapabilityLeak` 與 `AP-016 CapabilityDuplication` 標記）。`Capability` *型別*本身保持精簡（九個變體），並將多重性委派給既有的次結構表面。
+權能*繫結*會繼承其繫結位置（binding site）的數量紀律。線性權能 — 僅可執行恰好一次的權能 — 是在 `@quantity(1)` 下進行繫結（違規行為對應至 `verum_kernel::arch_anti_pattern` 中的 `AP-002 CapabilityLeak` 與 `AP-016 CapabilityDuplication`，目前透過核心測試／探針進行驗證，尚未接線至 `PhaseInputs` 或 `verum audit --arch-corpus`）。`Capability` *型別*本身保持精簡（九個變體），並將多重性委派給既有的次結構表面。
 
 ## 9. 權能與上下文系統 — 銜接兩者 {#9-capability-and-the-context-system-bridging-the-two}
 

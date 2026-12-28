@@ -5,7 +5,7 @@ description: "Bagaimana Verum mengodekan kematangan setiap artefak arsitektural:
 slug: "/id/docs/architecture-types/primitives/lifecycle"
 locale: "id"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "366f970ee2fd999e"
+canonicalSha256: "0c6d6c7dab331a46"
 ---
 
 # Lifecycle — taksonomi 7 simbol CVE {#lifecycle-cve-7-symbol-taxonomy}
@@ -53,8 +53,8 @@ kompatibilitas mundur.
 | `Conditional(conditions)` | `[C]` (`"C"`) | `"conditional"` | 5 | ya |
 | `Postulate(citation)` | `[P]` (`"P"`) | `"postulate"` | 4 | ya |
 | `Plan(target_completion)` | `"Plan"` (warisan) | `"plan"` | 3 | bawaan warisan saat tidak beranotasi |
-| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | hanya dengan `@plan(...)` (`AP-034`) |
-| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | tidak — dilarang dalam mode ketat / matang (`AP-035`) |
+| `Hypothesis(confidence)` | `[H]` (`"H"`) | `"hypothesis"` | 2 | kernel mewajibkan `@plan(...)` (`AP-034`, saat ini aktif tanpa syarat di kompilator/CLI) |
+| `Interpretation(reason)` | `[I]` (`"I"`) | `"interpretation"` | 1 | tidak — dilarang dalam `strict: true` (`AP-035`; flag korpus belum terhubung) |
 | `Retracted(reason, repl)` | `[✗]` (`"✗"`) | `"retracted"` | 0 | tidak — mengutipnya memicu `AP-033` |
 | `Obsolete(reason, repl)` | `[O]` (`"O"`, warisan) | `"obsolete"` | 0 | tidak — ganti sebelum penghapusan |
 
@@ -76,8 +76,12 @@ Dua akibat langsung:
 
 1. **Satu Lifecycle per cog.** Lifecycle adalah klaim tingkat modul, bukan
    atribut per fungsi. Granularitas verifikasi tingkat fungsi
-   dinyatakan melalui `@verify(strategy)` (tangga verifikasi), sedangkan
-   jadwal pematangan untuk hipotesis `[H]` menggunakan `@plan(...)`.
+   dinyatakan melalui `@verify(strategy)` (tangga verifikasi).
+   (Di `verum_kernel::arch_parse::parse_lifecycle`, `Hypothesis(...)`
+   saat ini dinormalisasi ke `ConfidenceLevel.Medium`, `Conditional(...)`
+   menormalisasi daftar kondisinya menjadi kosong, dan `Retracted(...)`
+   menormalisasi `replacement` menjadi `Maybe.None`; `@plan(...)` belum
+   diurai ke dalam `DiagnosticContext.has_plan_attribute`.)
 2. **Nilai bawaan dan keketatan.** Ketika `lifecycle` dihilangkan dari
    `@arch_module(...)`, `shape_default_for_unannotated()` menjadikannya secara bawaan
    `Lifecycle.Plan("unspecified")`. Ketika `strict: true` disetel,
@@ -257,6 +261,9 @@ turunkan ke `[H]` jika kondisi tidak dapat dipenuhi.
 module my_app.fs.canonical;
 ```
 
+*(Catatan: `parse_lifecycle` saat ini menerima `Lifecycle.Conditional(...)`
+dan menyimpan daftar kondisi kosong di dalam `Shape` yang diurai.)*
+
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
 **Kapan:** cog diterima *tanpa* pembuktian internal, berdasarkan
@@ -297,9 +304,9 @@ yang sudah ada tetap didukung demi kompatibilitas mundur.
 
 **Panduan penggantian.** Kode baru sebaiknya memilih
 `Lifecycle.Hypothesis(ConfidenceLevel.Medium)` yang dipasangkan dengan
-`@plan(target: "...", milestones: [...])` untuk maksud yang belum diformalisasi,
-`Postulate` untuk asumsi berkutipan, dan `Conditional` untuk
-pembuktian kondisional.
+rencana pematangan eksplisit (dengan catatan bahwa `@plan(...)` belum
+dihubungkan ke `DiagnosticContext.has_plan_attribute`), `Postulate` untuk
+asumsi berkutipan, dan `Conditional` untuk pembuktian kondisional.
 
 **Perlakuan audit.** `Plan` memiliki peringkat `3` (di atas `Hypothesis` pada 2
 dan di bawah `Postulate` pada 4) serta tag `"plan"` / glif `"Plan"`. Varian ini
@@ -309,12 +316,18 @@ tanpa memicu `AP-009 LifecycleRegression`.
 
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
-**Kapan:** spekulasi atau desain aktif tanpa pembuktian atau pengujian. Sebuah
-cog `[H]` harus membawa atribut `@plan(...)`; menghilangkannya memicu
+**Kapan:** spekulasi atau desain aktif tanpa pembuktian atau pengujian. Di
+dalam predikat kernel `check_hypothesis_without_maturation_plan`, cog
+`[H]` tanpa `ctx.has_plan_attribute` memicu
 [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)
-(`Error` dalam mode ketat, `Warning` dalam mode lunak).
+(`Error` dalam mode ketat, `Warning` dalam mode lunak). Pada pass
+kompilator dan CLI saat ini, `@plan(...)` belum diurai ke dalam
+`has_plan_attribute`, sehingga `AP-034` aktif pada setiap cog
+`Lifecycle.Hypothesis` (dan `parse_lifecycle` menormalisasi tingkat
+kepercayaan yang diurai ke `ConfidenceLevel.Medium`).
 
-**Atribut pendamping:** `@plan(target: "...", milestones: [...])`.
+**Atribut pendamping:** `@plan(target: "...", milestones: [...])`
+(konvensi dokumentasi hingga terhubung ke `has_plan_attribute`).
 
 **Jalur pematangan:** seiring cog matang, bertransisilah ke:
 
@@ -340,7 +353,10 @@ dan tanpa rencana pematangan. *Hanya transisional*. Korpus yang matang berisi
 nol entri `[I]` — setiap Interpretation harus dimatangkan ke
 status yang lebih tinggi atau dihapus sebelum dirilis.
 
-Dalam mode `strict: true` atau di dalam korpus matang, mendeklarasikan
+Dalam mode `strict: true` (atau ketika `ctx.in_mature_corpus` disetel
+dalam pemeriksaan kernel — `phase_ats_v` dan `verum audit --arch-corpus`
+saat ini membiarkan `in_mature_corpus` bernilai `false`, sehingga hanya
+`strict: true` yang memicunya pada jalur kompilator/CLI), mendeklarasikan
 `Lifecycle.Interpretation(...)` memicu
 [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)
 (`Error`), dan `lifecycle_is_mature_corpus_forbidden` mengembalikan `true`
@@ -372,6 +388,9 @@ yang mengutip cog `[✗]` lain diizinkan untuk penautan kronik.)
 module my_app.crypto.des_legacy;
 ```
 
+*(Catatan: `parse_lifecycle` saat ini menangkap argumen string pertama
+sebagai `reason` dan menyetel `replacement` ke `Maybe.None`.)*
+
 ### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(warisan)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
 **Kapan:** diusangkan dan dijadwalkan untuk dihapus. Tidak seketat `[✗]`
@@ -394,8 +413,8 @@ di `verum_kernel::arch_anti_pattern` dan `verum_kernel::arch_parse`:
 | Rantai transitif (`depth ≥ 2`) mencapai cog berperingkat lebih rendah | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024) (`ATS-V-AP-024`) | penelusuran rekan transitif |
 | `Lifecycle.Theorem(...)` tanpa penutupan CVE lengkap (atau `strict: true` kehilangan sumbu CVE) | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010) (`ATS-V-AP-010`) / `ArchParseError.MissingRequired` | deklarasi / arch-check |
 | Cog aktif mengutip cog `[✗]` `Retracted` | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033) (`ATS-V-AP-033`) | kutipan langsung |
-| `[H]` `Hypothesis` tanpa `@plan(...)` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | lokasi deklarasi |
-| `[I]` `Interpretation` dalam `strict: true` atau korpus matang | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | lokasi deklarasi |
+| `[H]` `Hypothesis` tanpa `has_plan_attribute` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) (`ATS-V-AP-034`) | lokasi deklarasi (`@plan` belum terhubung, sehingga saat ini aktif pada semua cog `Hypothesis`) |
+| `[I]` `Interpretation` dalam `strict: true` (atau `in_mature_corpus` kernel) | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035) (`ATS-V-AP-035`) | lokasi deklarasi (`strict: true` di kompilator/CLI) |
 | `[T]` `Theorem` ketat tanpa `declarations.substrate` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038) (`ATS-V-AP-038`) | lokasi deklarasi |
 | `[T]` `Theorem` di bawah fondasi non-CHL tanpa `declarations.anchoring` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039) (`ATS-V-AP-039`) | lokasi deklarasi |
 

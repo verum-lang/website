@@ -5,7 +5,7 @@ description: "同じ 3 つの CVE の問いも、対象・証明・手法・基�
 slug: "/ja/docs/architecture-types/cve/seven-layers"
 locale: "ja"
 canonicalId: "architecture-types/cve/seven-layers"
-canonicalSha256: "c898714237508e3d"
+canonicalSha256: "d907d5cf43c9d317"
 ---
 
 # CVE — 7 つの層（L0 .. L6） {#cve-seven-layers-l0-l6}
@@ -89,7 +89,7 @@ Verum は CVE の適用を L0 から L6 までの **7 つの層**に階層化し
 
 **E の問い：** タクティクは実行されるか？
 
-**この層の監査ゲート：** `verum audit --kernel-soundness` は規則リストのドリフトを検査し、`target/audit-reports/kernel-soundness/` 配下に **Coq**（`kernel_soundness.v`）および **Lean 4**（`KernelSoundness.lean`）向けの抽象規則モデルファイルを出力します（外部証明器の駆動は別個の `--external-prover-replay` が担います）。`verum smt-stats` は直近の `verum build`、`verum check`、または `verum verify` 実行からのセッションルーティングテレメトリ（`smt-stats.json`）を読み込み、ゴール数、結果、匿名化された戦略ディスパッチ（`Single-engine routing`、`Parallel (thorough)`、`Cross-validated`）、および理論ごとの内訳を報告します。
+**この層の監査ゲート：** `verum audit --kernel-soundness` は規則リストのドリフトを検査し、`target/audit-reports/kernel-soundness/` 配下に **Coq**（`kernel_soundness.v`）および **Lean 4**（`KernelSoundness.lean`）向けの抽象規則モデルファイルを出力します（外部証明器の駆動は別個の `--external-prover-replay` が担います）。`verum smt-stats` は `verum build` によって永続化されたセッションルーティングテレメトリ（`smt-stats.json`）を読み込み（`check` および `verify` サブコマンドは現在 `smt_stats::persist_stats` を呼び出しません）、ゴール数、結果、匿名化された戦略ディスパッチ（`Single-engine routing`、`Parallel (thorough)`、`Cross-validated`）、および理論ごとの内訳を報告します。
 
 **なぜこの層が L1 と区別されるのか：** 証明証明書（L1）は、それを生成した検証バックエンド（L2 E-正）がまだ利用可能であるかどうかに依存せず再検査可能（L1 V-正）であり得ます。探索バックエンドが変更されても L1 の判定は影響を受けませんが、L2 の判定は変化します。
 
@@ -119,8 +119,8 @@ Verum は CVE の適用を L0 から L6 までの **7 つの層**に階層化し
 
 **この層の監査ゲート：**
 
-- `verum audit --arch-discharges` は `audit.rs` 内の 20 個の ATS-V カーネル組込みをディスパッチし、46 パターンカタログ（`AP-001`..`AP-046`）を列挙します。
-- `verum audit --arch-corpus` およびコンパイラの `ats_v_phase` は、プロジェクト全体のアノテーション付き cog をアンチパターンカタログに対して検査します。
+- `verum audit --arch-discharges` は `audit.rs` 内の 20 個の ATS-V カーネル組込み（28 エントリの `ARCH_CLAIMS` ロスターおよび 46 パターンカタログ `AP-001`..`AP-046` に対応）をディスパッチします。
+- `verum audit --arch-corpus` およびコンパイラの `phase_ats_v` は、46 パターンカタログのうち接続済みのサブセット（cog ごとの宣言、推論されたケイパビリティ、mount エッジの循環、ピアの基盤／ライフサイクル検査、および証明の誠実性規則）に対してプロジェクト全体のアノテーション付き cog を検査します（未接続のカーネル述語は引き続き `arch_probe` およびカーネルテストを通じて実行されます）。
 - `verum audit --counterfactual` は 11 メトリクスのベースライン上で 5 エントリの反事実健全性バッテリーを実行します。
 - `verum audit --adjunctions` は 4 つの標準的リファクタリング随伴認識器を検証します。
 

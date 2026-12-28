@@ -5,7 +5,7 @@ description: "Capability, Boundary, Composition, Lifecycle, Foundation, Tier, St
 slug: "/es/docs/architecture-types/primitives"
 locale: "es"
 canonicalId: "architecture-types/primitives/overview"
-canonicalSha256: "614babe7a310a72f"
+canonicalSha256: "879facd600e53d30"
 ---
 
 # Las primitivas arquitectónicas {#the-architectural-primitives}
@@ -301,22 +301,33 @@ La fase ATS-V lee esto como ocho obligaciones entrelazadas:
    `AP-026`).
 3. **Stratum** — se asienta en `LFnd`; declarar `LAbs` se rechaza
    incondicionalmente (`AP-011 AbsoluteBoundaryAttempt`).
-4. **Tier** — el cuerpo apunta al nivel AOT 1; las llamadas entre
-   niveles sin `@bridge_tier(...)` disparan `AP-004 TierMixing`.
+4. **Tier** — el cuerpo apunta al nivel AOT 1; los niveles de pares
+   incompatibles disparan `AP-004 TierMixing` (el analizador de
+   `@bridge_tier(...)` existe en `verum_kernel::arch_parse`, aunque
+   `check_tier_mixing` aún no consulta `@bridge_tier` para suprimir
+   discrepancias).
 5. **Capability `requires`** — fija lo que el cuerpo puede ejercitar
    (lecturas del libro mayor, escrituras de liquidación, gRPC saliente,
    registrador, configuración). Toda capacidad reconocida del cuerpo
    fuera de `requires` dispara `AP-001 CapabilityEscalation`.
 6. **Capability `exposes`** — declara la superficie ofrecida a los pares
-   con los que se compone (`B.requires ⊆ A.exposes`, comprobado por
-   `AP-018 MissingHandoff`); no amplía los permisos del propio cuerpo.
+   con los que se compone (`B.requires ⊆ A.exposes`, exigido por
+   `AP-018 MissingHandoff` en `verum_kernel::arch_composition` y las
+   sondas del núcleo; aún no está conectado en `phase_ats_v`); no amplía
+   los permisos del propio cuerpo.
 7. **Invariantes de frontera** — declara semántica todo-o-nada, manejo
    autenticado primero y respeto de la contrapresión
-   (`AP-012 InvariantViolation`, `AP-014 UnauthenticatedCrossing`).
+   (`AP-012 InvariantViolation` y `AP-014 UnauthenticatedCrossing`
+   residen en `verum_kernel::arch_anti_pattern` y actualmente se ejercitan
+   mediante `arch_probe` / pruebas unitarias en lugar de poblarse desde
+   recorridos del cuerpo en `phase_ats_v`).
 8. **Composition** — declara aristas salientes de pares hacia
-   `payment.fraud` y `payment.audit` para aciclicidad (`AP-003`),
-   ordenamiento de ciclo de vida de pares (`AP-009` / `AP-024`) y
-   compatibilidad de fundamentos de pares (`AP-005` / `AP-019`).
+   `payment.fraud` y `payment.audit` para ordenamiento de ciclo de vida
+   de pares (`AP-009` / `AP-024`) y compatibilidad de fundamentos de
+   pares (`AP-005` / `AP-019`); la detección de ciclos (`AP-003`) se
+   ejecuta en `verum audit --arch-corpus` sobre aristas `mount`
+   resueltas (aún no está conectada desde `composes_with` en
+   `phase_ats_v`).
 
 Estas obligaciones viven en el sistema de tipos. La fase ATS-V emite
 diagnósticos estables `ATS-V-AP-NNN` para cada infracción junto con los

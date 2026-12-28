@@ -5,7 +5,7 @@ description: "Tier 기본 요소: cog의 코드가 실행되는 위치(Interp, A
 slug: "/ko/docs/architecture-types/primitives/tier"
 locale: "ko"
 canonicalId: "architecture-types/primitives/tier"
-canonicalSha256: "4bb5518d00d76ae0"
+canonicalSha256: "9feb6f6d317f5531"
 ---
 
 # Tier — 실행 배치 {#tier-execution-placement}
@@ -102,8 +102,11 @@ GPU 티어는 GPU 대상 컴파일 및 실행을 지정합니다:
 - **정상 상태:** 병렬화되고 벡터화된 GPU 네이티브 실행.
 - **사용 사례:** 텐서 연산, 병렬 시뮬레이션, 데이터 병렬 워크로드.
 
-GPU 티어는 VBC 연산의 부분집합을 지원합니다. Tier 0 인터프리터는 GPU 커널
-디스패치에 대해 `NotImplemented`를 반환하며, GPU 워크로드는 AOT/GPU 백엔드 경로
+GPU 티어는 VBC 연산의 부분집합을 지원합니다. Tier 0 인터프리터에서
+`GpuSubOpcode::Launch`와 `GpuSubOpcode::LaunchCooperative`는 `0`을 반환하는
+CPU 폴백 스텁으로 동작하고, `GpuSubOpcode::LaunchMultiDevice`는 CPU 스레드
+시뮬레이터를 실행하며, 알 수 없는 GPU 하위 옵코드(sub-opcode)는
+`NotImplemented`를 반환합니다. 네이티브 GPU 워크로드는 AOT/GPU 백엔드 경로
 (`verum run --aot --gpu` 또는 `verum build`)를 통해 컴파일됩니다.
 
 ## 5. `Tier.Check` — 추상 해석 전용 {#5-tier-check-abstract-interpretation-only}
@@ -153,7 +156,8 @@ fn process(tx: Text) -> () {
 1. 티어 간 의존성을 제거합니다(프로덕션 코드는 인터프리터 전용 헬퍼에 의존해서는 안 됩니다).
 2. 양쪽 티어가 실제로 모두 지원되는 경우 호출되는 cog를
    `Tier.MultiTier([Tier.Interp, Tier.Aot])`로 승격합니다.
-3. 티어 간 경계가 의도적인 경우 `@bridge_tier(...)`로 명시적 브리지 경계를 선언합니다.
+3. `@bridge_tier(...)`로 명시적 브리지 경계를 문서화합니다(현재 컴파일러
+   연결 상태는 아래 §8 참조).
 
 ## 8. `@bridge_tier(...)` 애트리뷰트 {#8-the-bridgetier-attribute}
 
@@ -169,13 +173,17 @@ public fn dump(tx: Text) -> () {
 
 애트리뷰트 파서(`verum_kernel::arch_parse::parse_bridge_tier`)는 두 필수
 명명 인수(`from` 및 `to`)를 모두 `Tier`에 대해 검증하고
-`verum_kernel::arch::BridgeTier` 값을 생성합니다.
+`verum_kernel::arch::BridgeTier` 값을 생성합니다(현재는 커널 단위 테스트에서만
+실행되며 컴파일러나 CLI 호출자는 아직 없음).
 
 :::caution{title="현재 제한 사항"}
-`@bridge_tier(...)`는 아키텍처 메타데이터로 파싱되고 검증되지만, 컴파일러가
-호출 지점에 런타임 AOT-투-인터프리터 전환 썽크(thunk)를 자동으로 합성하지는
-않으며, `check_tier_mixing`은 선언된 모듈 shape와 해결된 피어 `callee_tiers`에 대해 `verum_kernel::arch::Tier::compatible_with`를 검사합니다. 인터프리터와 네이티브 빌드 간에
-공유되는 코드에는 `Tier.MultiTier([Tier.Interp, Tier.Aot])`를 사용하는 것이 좋습니다.
+`parse_bridge_tier`는 아직 컴파일러나 CLI 드라이버에 연결되지 않았고,
+컴파일러는 호출 지점에 런타임 AOT-투-인터프리터 전환 썽크(thunk)를 자동으로
+합성하지 않으며, `check_tier_mixing`은 `@bridge_tier(...)`를 참조하지 않은 채
+선언된 모듈 shape와 해결된 피어 `callee_tiers`에 대해
+`verum_kernel::arch::Tier::compatible_with`를 검사합니다. 인터프리터와
+네이티브 빌드 간에 공유되는 코드에는 `Tier.MultiTier([Tier.Interp, Tier.Aot])`를
+사용하는 것이 좋습니다.
 :::
 
 ## 9. Tier와 CVE 수명 주기 상호작용 {#9-tier-and-cve-lifecycle-interaction}

@@ -167,15 +167,17 @@ ATS-V's per-cog `(Foundation, MsfsStratum)` declaration works alongside
 Verum's theorem-level MSFS coordinate machinery:
 
 - **`verum audit --arch-corpus`** walks every annotated cog, reports
-  each cog's `foundation` and `stratum` tags, and runs all 46
+  each cog's `foundation` and `stratum` tags, and runs the corpus-wired
   anti-pattern checks — including
   [`AP-011 AbsoluteBoundaryAttempt`](../anti-patterns/articulation.md#ap-011)
-  (inadmissible `LAbs`),
-  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005)
-  (cross-cog foundation mismatch), and
+  (inadmissible `LAbs`) and
+  [`AP-005 FoundationDrift`](../anti-patterns/classical.md#ap-005) /
+  [`AP-019 FoundationDowngrade`](../anti-patterns/articulation.md#ap-019)
+  (cross-cog foundation mismatches). Body-vs-declared foundation check
   [`AP-026 FoundationContentMismatch`](../anti-patterns/articulation.md#ap-026)
-  (body constructs citing a foreign foundation not directly subsumed by
-  the declared `Foundation`).
+  runs in the compiler's `phase_ats_v` (note that
+  `verum audit --arch-corpus` leaves `foreign_foundation_constructs`
+  empty).
 - **`verum audit --coord`**, **`--coord-consistency`**, and
   **`--no-coord`** compute and validate the theorem-level MSFS
   coordinate `(Framework, ν, τ)` over proof terms (see

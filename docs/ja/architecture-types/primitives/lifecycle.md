@@ -5,7 +5,7 @@ description: "Verum がすべてのアーキテクチャ成果物の成熟度を
 slug: "/ja/docs/architecture-types/primitives/lifecycle"
 locale: "ja"
 canonicalId: "architecture-types/primitives/lifecycle"
-canonicalSha256: "366f970ee2fd999e"
+canonicalSha256: "0c6d6c7dab331a46"
 ---
 
 # Lifecycle — CVE 7 シンボル分類体系 {#lifecycle-cve-7-symbol-taxonomy}
@@ -41,8 +41,8 @@ public type Lifecycle is
 | `Conditional(conditions)` | `[C]`（`"C"`） | `"conditional"` | 5 | 可 |
 | `Postulate(citation)` | `[P]`（`"P"`） | `"postulate"` | 4 | 可 |
 | `Plan(target_completion)` | `"Plan"`（レガシー） | `"plan"` | 3 | 未注釈時のレガシーデフォルト |
-| `Hypothesis(confidence)` | `[H]`（`"H"`） | `"hypothesis"` | 2 | `@plan(...)` 付きのみ可（`AP-034`） |
-| `Interpretation(reason)` | `[I]`（`"I"`） | `"interpretation"` | 1 | 不可 — 厳格 / 成熟コーパスで禁止（`AP-035`） |
+| `Hypothesis(confidence)` | `[H]`（`"H"`） | `"hypothesis"` | 2 | カーネルでは `@plan(...)` が必須（`AP-034`、現在はコンパイラ／CLI で無条件に発火） |
+| `Interpretation(reason)` | `[I]`（`"I"`） | `"interpretation"` | 1 | 不可 — `strict: true` で禁止（`AP-035`、コーパスフラグ未接続） |
 | `Retracted(reason, repl)` | `[✗]`（`"✗"`） | `"retracted"` | 0 | 不可 — 引用すると `AP-033` |
 | `Obsolete(reason, repl)` | `[O]`（`"O"`、レガシー） | `"obsolete"` | 0 | 不可 — 削除前に置換が必要 |
 
@@ -61,7 +61,7 @@ module my_app.checkout;
 
 ここから 2 つの系が導かれます。
 
-1. **cog ごとに 1 つの Lifecycle。** Lifecycle はモジュールレベルの主張であり、関数単位の属性ではありません。関数レベルの検証粒度は `@verify(strategy)`（検証ラダー）によって表現し、`[H]` 仮説の成熟スケジュールには `@plan(...)` を使用します。
+1. **cog ごとに 1 つの Lifecycle。** Lifecycle はモジュールレベルの主張であり、関数単位の属性ではありません。関数レベルの検証粒度は `@verify(strategy)`（検証ラダー）によって表現します。（`verum_kernel::arch_parse::parse_lifecycle` では現在、`Hypothesis(...)` は `ConfidenceLevel.Medium` に正規化され、`Conditional(...)` は条件リストが空に正規化され、`Retracted(...)` は `replacement` が `Maybe.None` に正規化されます。また、`@plan(...)` はまだ `DiagnosticContext.has_plan_attribute` にパースされません。）
 2. **デフォルトと厳格性。** `@arch_module(...)` で `lifecycle` が省略された場合、`shape_default_for_unannotated()` はデフォルトで `Lifecycle.Plan("unspecified")` を設定します。`strict: true` が設定されている場合、パーサは完全な CVE 閉包（`cve_closure` または 3 つのフラットフィールド `cve_closure_*`）を要求し、`AP-035` が `Lifecycle.Interpretation` を拒否し、`AP-037` が `declarations.purpose` を要求し、さらに `Lifecycle.Theorem(...)` に対しては `AP-038` が `declarations.substrate` を要求します。
 
 ## 3. Lifecycle の順序と引用規律 {#3-lifecycle-ordering-and-citation-discipline}
@@ -176,6 +176,8 @@ public type MaxRetries  is Int { 0 <= self && self <= 100 };
 module my_app.fs.canonical;
 ```
 
+*(注: `parse_lifecycle` は現在 `Lifecycle.Conditional(...)` を受理し、パースされた `Shape` には空の条件リストを格納します。)*
+
 ### 4.4 `Postulate(citation: Text)` — `[P]` {#4-4-postulate-citation-text-p}
 
 **使用時期：** cog が内部証明*なしに*、外部の出典（査読付き論文、公開済み証明コーパス、またはカーネル証明履行公理）の強度に基づいて受け入れられるとき。
@@ -204,15 +206,15 @@ public axiom generic_group_lower_bound() -> Bool;
 
 **残されている理由。** 既存の `@arch_module(lifecycle: Lifecycle.Plan(...))` 宣言は後方互換性のために引き続きサポートされています。
 
-**置換指針。** 新規コードでは、未形式化の意図に対しては `Lifecycle.Hypothesis(ConfidenceLevel.Medium)` と `@plan(target: "...", milestones: [...])` の組み合わせを、出典付き仮定には `Postulate` を、条件付き証明には `Conditional` を優先して使用してください。
+**置換指針。** 新規コードでは、未形式化の意図に対しては `Lifecycle.Hypothesis(ConfidenceLevel.Medium)` と明示的な成熟計画（`@plan(...)` はまだ `DiagnosticContext.has_plan_attribute` に接続されていない点に留意）の組み合わせを、出典付き仮定には `Postulate` を、条件付き証明には `Conditional` を優先して使用してください。
 
 **監査上の扱い。** `Plan` はランク `3`（ランク 2 の `Hypothesis` より高く、ランク 4 の `Postulate` より低い）およびタグ `"plan"` / グリフ `"Plan"` を持ちます。それ自体でエラーを発火させることはありませんが、上位ランクの cog（`Theorem`、`Definition`、`Conditional`、`Postulate`）は `AP-009 LifecycleRegression` を発火させずに `Plan` cog を引用することはできません。
 
 ### 4.6 `Hypothesis(confidence: ConfidenceLevel)` — `[H]` {#4-6-hypothesis-confidence-confidencelevel-h}
 
-**使用時期：** まだ証明もテストもない推測または設計段階にあるとき。`[H]` cog は `@plan(...)` 属性を持たなければならず、これを省略すると [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) が発火します（厳格モードでは `Error`、ソフトモードでは `Warning`）。
+**使用時期：** まだ証明もテストもない推測または設計段階にあるとき。カーネル述語 `check_hypothesis_without_maturation_plan` では、`ctx.has_plan_attribute` を持たない `[H]` cog に対して [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034) が発火します（厳格モードでは `Error`、ソフトモードでは `Warning`）。現行のコンパイラおよび CLI パスでは、`@plan(...)` はまだ `has_plan_attribute` にパースされないため、すべての `Lifecycle.Hypothesis` cog で `AP-034` が発火します（また `parse_lifecycle` はパースされた確信度レベルを `ConfidenceLevel.Medium` に正規化します）。
 
-**併用属性：** `@plan(target: "...", milestones: [...])`。
+**併用属性：** `@plan(target: "...", milestones: [...])`（`has_plan_attribute` に接続されるまでのドキュメント上の規約）。
 
 **成熟パス：** cog が成熟するにつれ、以下のいずれかへ遷移します。
 
@@ -235,7 +237,7 @@ module my_app.experimental.zk_proof;
 
 **使用時期：** 3 つの CVE 軸すべてが不在であり、成熟計画も伴わずに cog が書き下されたとき。*過渡的な用途のみ*です。成熟したコーパスには `[I]` エントリがゼロでなければなりません — すべての Interpretation は出荷前により高いステータスへ成熟するか削除されなければなりません。
 
-`strict: true` モードまたは成熟コーパス内で `Lifecycle.Interpretation(...)` を宣言すると [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`Error`）が発火し、`lifecycle_is_mature_corpus_forbidden` は `Interpretation` に対してのみ `true` を返します。
+`strict: true` モード（またはカーネル検査で `ctx.in_mature_corpus` が設定されている場合 — `phase_ats_v` と `verum audit --arch-corpus` は現在 `in_mature_corpus` を `false` のままにするため、コンパイラ／CLI パスでは `strict: true` のみがトリガとなります）で `Lifecycle.Interpretation(...)` を宣言すると [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`Error`）が発火し、`lifecycle_is_mature_corpus_forbidden` は `Interpretation` に対してのみ `true` を返します。
 
 **成熟パス：** 証明する（`→ [T]` / `[C]`）、計画を付けて降格する（`→ [H]` + `@plan(...)`）、または削除する。
 
@@ -257,6 +259,8 @@ module my_app.experimental.zk_proof;
 module my_app.crypto.des_legacy;
 ```
 
+*(注: `parse_lifecycle` は現在、第 1 文字列引数を `reason` として取得し、`replacement` には `Maybe.None` を設定します。)*
+
 ### 4.9 `Obsolete(reason: Text, replacement: Maybe<Text>)` — *(レガシー)* {#4-9-obsolete-reason-text-replacement-maybe-legacy}
 
 **使用時期：** 非推奨となり削除が予定されているとき。`[✗]` Retracted より緩やかであり、呼び出し元の移行中は成果物が引き続き機能し、引用しても `AP-033` は発火しません（ただし上位ランクの cog がランク 0 の `Obsolete` cog を引用すると、引き続き `AP-009 LifecycleRegression` が発火します）。
@@ -273,8 +277,8 @@ module my_app.crypto.des_legacy;
 | 推移的連鎖（`depth ≥ 2`）がより低ランクの cog に到達する | [`AP-024 TransitiveLifecycleRegression`](../anti-patterns/articulation.md#ap-024)（`ATS-V-AP-024`） | 推移的ピア走査時 |
 | 完全な CVE 閉包を欠く `Lifecycle.Theorem(...)`（または CVE 軸が欠落した `strict: true`） | [`AP-010 CveIncomplete`](../anti-patterns/classical.md#ap-010)（`ATS-V-AP-010`）/ `ArchParseError.MissingRequired` | 宣言 / arch-check 時 |
 | アクティブな cog が `[✗]` `Retracted` cog を引用する | [`AP-033 RetractedCitationUse`](../anti-patterns/articulation.md#ap-033)（`ATS-V-AP-033`） | 直接引用時 |
-| `@plan(...)` のない `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)（`ATS-V-AP-034`） | 宣言箇所 |
-| `strict: true` または成熟コーパス内の `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`ATS-V-AP-035`） | 宣言箇所 |
+| `has_plan_attribute` のない `[H]` `Hypothesis` | [`AP-034 HypothesisWithoutMaturationPlan`](../anti-patterns/articulation.md#ap-034)（`ATS-V-AP-034`） | 宣言箇所（`@plan` 未接続のため、現在はすべての `Hypothesis` cog で発火） |
+| `strict: true`（またはカーネルの `in_mature_corpus`）内の `[I]` `Interpretation` | [`AP-035 InterpretationInMatureCorpus`](../anti-patterns/articulation.md#ap-035)（`ATS-V-AP-035`） | 宣言箇所（コンパイラ／CLI では `strict: true`） |
 | `declarations.substrate` のない厳格 `[T]` `Theorem` | [`AP-038 ImplicitSubstrate`](../anti-patterns/articulation.md#ap-038)（`ATS-V-AP-038`） | 宣言箇所 |
 | `declarations.anchoring` のない非 CHL 基盤下の `[T]` `Theorem` | [`AP-039 AnchoringOverextension`](../anti-patterns/articulation.md#ap-039)（`ATS-V-AP-039`） | 宣言箇所 |
 
