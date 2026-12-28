@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "mac — HMAC + Poly1305"
 description: "Anahtarlı ileti doğrulama kodları — HMAC-SHA-{256, 384, 512, 1} ve Poly1305 tek kullanımlık doğrulayıcı."
-status: unverified
-status_detail: "Saf Verum HMAC ve Poly1305 uygulamaları. Poly1305 ve HMAC paketleri uyumluluk envanterinde unverified olarak kalmaktadır; yorumlayıcı bilinen-yanıt denetimleri HMAC-SHA-256 ve PreparedHmacSha256'yı kapsar."
+status: partial
+status_detail: "Saf Verum HMAC ve Poly1305 uygulamaları. core-tests/mac/hmac ve core-tests/mac/poly1305 içindeki yorumlayıcı uyumluluk paketleri RFC 4231 (SHA-256/384/512), RFC 2202 (SHA-1), RFC 8439 §2.5.2 (Poly1305), akışlı parça eşliğini, uzun anahtar ön-özetlemeyi ve sabit zamanlı verify pozitif/negatif denetimlerini doğrular; yerel AOT eşliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/mac"
-canonicalSha256: "9add09faf403b01e"
+canonicalSha256: "3b2eaed9c198545c"
 slug: "/tr/docs/stdlib/mac"
 ---
 
@@ -52,20 +52,22 @@ HMAC(key, message) = H( (key' XOR 0x5C...) || H( (key' XOR 0x36...) || message )
 
 ```verum
 mount core.mac.hmac.{
-    HmacSha256, PreparedHmacSha256, hmac_sha256,
-    HmacSha384, hmac_sha384,
-    HmacSha512, hmac_sha512,
-    HmacSha1, hmac_sha1,
+    HmacSha256, PreparedHmacSha256, hmac_sha256, verify_hmac_sha256,
+    HmacSha384, hmac_sha384, verify_hmac_sha384,
+    HmacSha512, hmac_sha512, verify_hmac_sha512,
+    HmacSha1, hmac_sha1, verify_hmac_sha1,
 };
 ```
 
 | Tür / İşlev | Çıktı boyutu | Yöntemler / İmza | Tipik kullanım |
 |---|---|---|---|
-| `HmacSha256` / `hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha256(key, data)` | Varsayılan MAC, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
-| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]` | Tek anahtar altında yinelenen MAC'ler için önceden emilmiş iç/dış dolgular (örn. PBKDF2 döngüleri) |
-| `HmacSha384` / `hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha384(key, data)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
-| `HmacSha512` / `hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha512(key, data)` | JWT HS512, geniş çıktılı anahtar türetme |
-| `HmacSha1` / `hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha1(key, data)` | Eski protokol uyumluluğu (RFC 4226 HOTP, RFC 6238 TOTP) |
+| `HmacSha256` / `hmac_sha256` / `verify_hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 32]) -> Bool` / `hmac_sha256(key, data)` / `verify_hmac_sha256(key, data, expected)` | Varsayılan MAC, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
+| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]`, `verify(&self, data: &[Byte], expected: &[Byte; 32]) -> Bool` | Tek anahtar altında yinelenen MAC'ler ve sabit zamanlı doğrulama için önceden emilmiş iç/dış dolgular |
+| `HmacSha384` / `hmac_sha384` / `verify_hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 48]) -> Bool` / `hmac_sha384(key, data)` / `verify_hmac_sha384(key, data, expected)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
+| `HmacSha512` / `hmac_sha512` / `verify_hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 64]) -> Bool` / `hmac_sha512(key, data)` / `verify_hmac_sha512(key, data, expected)` | JWT HS512, geniş çıktılı anahtar türetme |
+| `HmacSha1` / `hmac_sha1` / `verify_hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 20]) -> Bool` / `hmac_sha1(key, data)` / `verify_hmac_sha1(key, data, expected)` | Eski protokol uyumluluğu (RFC 4226 HOTP, RFC 6238 TOTP) |
+
+Tüm `.verify(...)` yöntemleri ve `verify_hmac_*` serbest işlevleri doğrudan [`core.subtle.constant_time.constant_time_eq`](/tr/docs/stdlib/subtle) işlevine devreder; böylece çağıranlar asla erken çıkışlı `==` karşılaştırmalarına düşmez.
 
 ### `PreparedHmacSha256` ile anahtar yeniden kullanımı {#key-reuse-with-preparedhmacsha256}
 
@@ -170,7 +172,7 @@ bir anahtar sağlayan özel bir AEAD veya protokol oluştururken doğrudan kulla
 ```verum
 mount core.mac.poly1305.{
     Poly1305, Poly1305Key, Poly1305Tag,
-    poly1305_mac,
+    poly1305_mac, poly1305_verify,
     KEY_SIZE, TAG_SIZE,
 };
 
@@ -185,10 +187,12 @@ implement Poly1305 {
     public fn new(key: &Poly1305Key) -> Poly1305;
     public fn update(&mut self, data: &[Byte]);
     public fn finalize(self) -> Poly1305Tag;
+    public fn verify(self, expected: &Poly1305Tag) -> Bool;
 }
 
 // Tek seferlik
 public fn poly1305_mac(key: &Poly1305Key, data: &[Byte]) -> Poly1305Tag;
+public fn poly1305_verify(key: &Poly1305Key, data: &[Byte], expected: &Poly1305Tag) -> Bool;
 ```
 
 ### Hızlı örnek {#quick-example}

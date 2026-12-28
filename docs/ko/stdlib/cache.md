@@ -1,12 +1,12 @@
 ---
 sidebar_position: 7
 title: "캐시 (cache)"
-description: "백엔드에 비종속적인 캐싱 하위 시스템 — CacheBackend 프로토콜, CacheValue 및 CacheTtl 모델, 타입 지정 비동기 헬퍼 및 core.redis 기반 RedisCacheAdapter를 다룹니다."
-status: regression-only
-status_detail: "core-tests/cache/types는 CacheValue, CacheTtl 및 CacheError에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, 메모리 및 Redis 어댑터 왕복 테스트는 아직 미검증 상태입니다."
+description: "백엔드에 비종속적인 캐싱 하위 시스템 — CacheBackend 프로토콜, CacheValue 및 CacheTtl 모델, 타입 지정 비동기 헬퍼, MemoryCache 인메모리 LRU/TTL 어댑터 및 core.redis 기반 RedisCacheAdapter를 다룹니다."
+status: partial
+status_detail: "core-tests/cache/types는 CacheValue, CacheTtl 및 CacheError를 다루며, core-tests/cache/memory는 인터프리터에서 MemoryCache(여덟 가지 CacheBackend 프리미티브 전체, LRU 축출, 단조 TTL 만료 및 타입 지정 비동기 헬퍼)를 검증합니다. RedisCacheAdapter의 라이브 네트워크 왕복 테스트에는 외부 Redis 서버가 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6dbddf733898f971"
+canonicalSha256: "a203147ff03fd49e"
 slug: "/ko/docs/stdlib/cache"
 ---
 
@@ -16,7 +16,7 @@ slug: "/ko/docs/stdlib/cache"
 인터페이스를 정의합니다:
 
 - **`core.cache`와 `core.cache.types`**는 **Ring 3(runtime)**에 위치하며, 구체 네트워크 저장소에 대한 의존성 없이 `CacheBackend` 프로토콜, `CacheValue`, `CacheTtl`, `CacheError` 및 제네릭 비동기 헬퍼를 제공합니다.
-- **`core.cache.adapters`**는 **Ring 5(domain)**에 위치하며, `CacheBackend`를 구체 저장소 하위 시스템(현재는 [`core.redis`](/ko/docs/stdlib/redis) 위의 `RedisCacheAdapter`)에 바인딩합니다.
+- **`core.cache.adapters`**는 **Ring 5(domain)**에 위치하며, `CacheBackend`를 구체 저장소 백엔드에 바인딩합니다: [`MemoryCache`](#in-memory-adapter-corecacheadaptersmemory)(스레드 안전한 인메모리 LRU + 단조 TTL 캐시이며 `core.cache`에서도 재내보내기됨) 및 [`core.redis`](/ko/docs/stdlib/redis) 위의 `RedisCacheAdapter`.
 
 애플리케이션 코드는 `C: CacheBackend`에 맞춰 작성하고 시작 시점에 구체
 어댑터를 선택합니다. 어댑터는 와이어 프레이밍이나 커넥션 풀링을 재구현하지
@@ -64,6 +64,26 @@ async fn cached_profile<C: CacheBackend>(
 }
 ```
 
+### `MemoryCache` 기반 인메모리 캐시 (서버 없이 실행 가능) {#in-memory-cache-quick-start}
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheTtl, CacheValue, MemoryCache,
+    get_text, set_text,
+};
+
+async fn demo_memory_cache() {
+    let cache = MemoryCache.with_capacity(256);
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await.unwrap();
+    let state = get_text(&cache, &"session:42").await.unwrap();
+    assert_eq(state, Maybe.Some("active"));
+
+    let hits = cache.incr_by(&"session:42:hits", 1).await.unwrap();
+    assert_eq(hits, 1);
+    assert_eq(cache.len(), 2);
+}
+```
+
 ### `RedisCacheAdapter` 연결 및 `core.redis`로 내려가기 {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
@@ -105,9 +125,10 @@ async fn session_flow() -> Result<(), CacheError> {
 
 | 모듈 | Ring | 내보내기 |
 | --- | --- | --- |
-| `core.cache` | 3 | `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis`의 루트 재내보내기. |
+| `core.cache` | 3 | `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `MemoryCache`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis`의 루트 재내보내기. |
 | `core.cache.types` | 3 | 프로토콜, 값/TTL/오류 정의 및 제네릭 비동기 헬퍼 함수. |
-| `core.cache.adapters` | 5 | `RedisCacheAdapter`, `from_client`, `connect_url` 재내보내기. |
+| `core.cache.adapters` | 5 | `MemoryCache`, `RedisCacheAdapter`, `from_client`, `connect_url` 재내보내기. |
+| `core.cache.adapters.memory` | 5 | 스레드 안전한 인메모리 LRU + 단조 TTL `CacheBackend` 구현체인 `MemoryCache`. |
 | `core.cache.adapters.redis` | 5 | `core.redis.RedisClient` 위에서 `CacheBackend`를 구현하는 `RedisCacheAdapter`. |
 
 ## 값 및 TTL 모델 {#value-and-ttl-model}
@@ -144,7 +165,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## 오류 분류 체계 {#error-taxonomy}
 
-`CacheError`는 `Display`, `Debug`, `PartialEq`, 및 `Eq`(배리언트와 페이로드
+`CacheError`는 `Display`, `Debug`, `Clone`, `PartialEq`, 및 `Eq`(배리언트와 페이로드
 전반의 구조적 동등성)를 구현합니다:
 
 | 배리언트 | 필드 / 페이로드 | 의미 |
@@ -197,6 +218,21 @@ public type CacheBackend is protocol {
 | `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | `value`를 `CacheValue.TextValue`로 감싸고 `c.set`에 위임합니다. |
 | `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | `value`를 `CacheValue.Bytes`로 감싸고 `c.set`에 위임합니다. |
 | `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | `c.get(key).await?`를 호출한 뒤 값이 존재하면 `c.delete(key).await?`를 이어서 호출합니다 (원자적 서버 측 `GETDEL`이 아닌 두 번의 연산입니다). |
+
+## 인메모리 어댑터 (`core.cache.adapters.memory`) {#in-memory-adapter-corecacheadaptersmemory}
+
+`MemoryCache`(`core.cache`에서도 직접 재내보내기됨)는 단조 시계(`Instant`) TTL 만료 및 선택적 제한 용량 LRU 축출을 갖춘 `Mutex` 기반의 네트워크 없는 스레드 안전(`Send` + `Sync`) `CacheBackend`를 제공합니다.
+
+| 항목 | 시그니처 | 동작 |
+| --- | --- | --- |
+| `MemoryCache.new` | `fn new() -> MemoryCache` | 무제한 인메모리 캐시를 생성합니다(`Default`도 여기에 위임합니다). |
+| `MemoryCache.with_capacity` | `fn with_capacity(max_entries: Int) -> MemoryCache` | 활성 엔트리를 `max_entries`개로 제한합니다(`< 1`이면 패닉 발생). 만료된 엔트리를 먼저 정리한 뒤 가장 오래전에 접근된 엔트리를 축출합니다. |
+| `len` / `is_empty` | `fn len(&self) -> Int` / `fn is_empty(&self) -> Bool` | 만료된 엔트리를 회수하고 현재 활성 개수를 반환합니다. |
+| `capacity` | `fn capacity(&self) -> Maybe<Int>` | 용량 제한이 있으면 `Maybe.Some(cap)`을, 무제한이면 `Maybe.None`을 반환합니다. |
+| `purge_expired` | `fn purge_expired(&self) -> Int` | 만료된 모든 엔트리를 즉시 제거하고 회수된 개수를 반환합니다. |
+| `clear` | `fn clear(&self)` | 저장된 모든 엔트리를 제거합니다. |
+
+`MemoryCache`는 정확한 `CacheValue` 배리언트(`Bytes`, `TextValue`, `Counter`, `StringSet`)를 보존합니다. 활성 상태인 비-`Counter` 엔트리에 대해 `incr_by`를 호출하면 `CacheError.TypeMismatch { expected: "Counter", found }`를 반환하며, 만료된 키에 대해 `set_if_absent`를 호출하면 해당 키를 없는 것으로 취급하여 성공합니다.
 
 ## Redis 어댑터 (`core.cache.adapters.redis`) {#redis-adapter-core-cache-adapters-redis}
 
@@ -252,6 +288,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | 루트 재내보내기 전용. |
 | `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`, `CacheTtl`, `CacheError` 및 `Display` 커버리지. |
+| `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — 여덟 가지 `CacheBackend` 메서드 전체, LRU 축출, TTL 만료, 타입 지정 비동기 헬퍼, `Send`/`Sync` 및 `CacheError: Clone`에 대한 인터프리터 커버리지. |
 | `adapters/redis.vr` | **undocumented** | `core.redis`에 위임하는 얇은 어댑터. |
 
 ## 새 백엔드를 위한 어댑터 계약 {#adapter-contract-for-new-backends}

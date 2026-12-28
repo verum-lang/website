@@ -1,12 +1,12 @@
 ---
 sidebar_position: 7
 title: "cache（キャッシュ）"
-description: "バックエンド非依存のキャッシュサブシステム — CacheBackend プロトコル、CacheValue および CacheTtl モデル、型付き非同期ヘルパー、および core.redis 上の RedisCacheAdapter。"
-status: regression-only
-status_detail: "core-tests/cache/types は CacheValue、CacheTtl、および CacheError に対するリグレッション専用のインタプリタカバレッジを持ちます。メモリおよび Redis アダプタの往復処理は未検証のままです。"
+description: "バックエンド非依存のキャッシュサブシステム — CacheBackend プロトコル、CacheValue および CacheTtl モデル、型付き非同期ヘルパー、MemoryCache インメモリ LRU/TTL アダプタ、および core.redis 上の RedisCacheAdapter。"
+status: partial
+status_detail: "core-tests/cache/types は CacheValue、CacheTtl、および CacheError をカバーし、core-tests/cache/memory はインタプリタ上で MemoryCache（8 つの CacheBackend プリミティブすべて、LRU 追い出し、単調増加クロックによる TTL 失効、および型付き非同期ヘルパー）を実行検証しています。RedisCacheAdapter のライブネットワーク往復処理には外部 Redis サーバーが必要です。"
 locale: "ja"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6dbddf733898f971"
+canonicalSha256: "a203147ff03fd49e"
 slug: "/ja/docs/stdlib/cache"
 ---
 
@@ -15,7 +15,7 @@ slug: "/ja/docs/stdlib/cache"
 `core.cache` は 2 つのリングに cleanly に分割されたバックエンド非依存のキャッシュインターフェースを定義します。
 
 - **`core.cache` および `core.cache.types`** は **Ring 3（runtime）** に位置し、具体的なネットワークストアに一切依存せずに `CacheBackend` プロトコル、`CacheValue`、`CacheTtl`、`CacheError`、および汎用非同期ヘルパーを提供します。
-- **`core.cache.adapters`** は **Ring 5（domain）** に位置し、`CacheBackend` を具体的なストレージサブシステム（現在は [`core.redis`](/ja/docs/stdlib/redis) 上の `RedisCacheAdapter`）に結び付けます。
+- **`core.cache.adapters`** は **Ring 5（domain）** に位置し、`CacheBackend` を具体的なストレージバックエンドに結び付けます：[`MemoryCache`](#in-memory-adapter-corecacheadaptersmemory)（スレッドセーフなインメモリ LRU + 単調増加クロック TTL キャッシュ。`core.cache` からも再エクスポートされます）および [`core.redis`](/ja/docs/stdlib/redis) 上の `RedisCacheAdapter`。
 
 アプリケーションコードは `C: CacheBackend` に対して記述し、起動時に具体的なアダプタを選択します。アダプタはワイヤフレーミングやコネクションプーリングを再実装せず、基盤となるサブシステムへ直接委譲します。
 
@@ -61,6 +61,26 @@ async fn cached_profile<C: CacheBackend>(
 }
 ```
 
+### `MemoryCache` によるインメモリキャッシュ（サーバーなしで実行可能） {#in-memory-cache-quick-start}
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheTtl, CacheValue, MemoryCache,
+    get_text, set_text,
+};
+
+async fn demo_memory_cache() {
+    let cache = MemoryCache.with_capacity(256);
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await.unwrap();
+    let state = get_text(&cache, &"session:42").await.unwrap();
+    assert_eq(state, Maybe.Some("active"));
+
+    let hits = cache.incr_by(&"session:42:hits", 1).await.unwrap();
+    assert_eq(hits, 1);
+    assert_eq(cache.len(), 2);
+}
+```
+
 ### `RedisCacheAdapter` の接続と `core.redis` への降下 {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
@@ -102,9 +122,10 @@ async fn session_flow() -> Result<(), CacheError> {
 
 | モジュール | Ring | エクスポート |
 | --- | --- | --- |
-| `core.cache` | 3 | `CacheBackend`、`CacheError`、`CacheValue`、`CacheTtl`、`get_text`、`get_bytes`、`set_text`、`set_bytes`、`get_and_delete`、`cache_value_kind`、`ttl_to_seconds`、`ttl_to_millis` のルート再エクスポート。 |
+| `core.cache` | 3 | `CacheBackend`、`CacheError`、`CacheValue`、`CacheTtl`、`MemoryCache`、`get_text`、`get_bytes`、`set_text`、`set_bytes`、`get_and_delete`、`cache_value_kind`、`ttl_to_seconds`、`ttl_to_millis` のルート再エクスポート。 |
 | `core.cache.types` | 3 | プロトコル、値／TTL／エラー定義、およびジェネリック非同期ヘルパー関数。 |
-| `core.cache.adapters` | 5 | `RedisCacheAdapter`、`from_client`、`connect_url` の再エクスポート。 |
+| `core.cache.adapters` | 5 | `MemoryCache`、`RedisCacheAdapter`、`from_client`、`connect_url` の再エクスポート。 |
+| `core.cache.adapters.memory` | 5 | スレッドセーフなインメモリ LRU + 単調増加クロック TTL の `CacheBackend` 実装である `MemoryCache`。 |
 | `core.cache.adapters.redis` | 5 | `core.redis.RedisClient` 上で `CacheBackend` を実装する `RedisCacheAdapter`。 |
 
 ## 値と TTL モデル {#value-and-ttl-model}
@@ -139,7 +160,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## エラー分類体系 {#error-taxonomy}
 
-`CacheError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装します（バリアントとペイロードにわたる構造的等価性）：
+`CacheError` は `Display`、`Debug`、`Clone`、`PartialEq`、および `Eq` を実装します（バリアントとペイロードにわたる構造的等価性）：
 
 | バリアント | フィールド / ペイロード | 意味 |
 | --- | --- | --- |
@@ -190,6 +211,21 @@ public type CacheBackend is protocol {
 | `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | `value` を `CacheValue.TextValue` にラップして `c.set` へ委譲します。 |
 | `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | `value` を `CacheValue.Bytes` にラップして `c.set` へ委譲します。 |
 | `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | `c.get(key).await?` に続き、存在した場合は `c.delete(key).await?` を呼び出します（サーバー側のアトミックな `GETDEL` ではなく 2 回の操作です）。 |
+
+## インメモリアダプタ（`core.cache.adapters.memory`） {#in-memory-adapter-corecacheadaptersmemory}
+
+`MemoryCache`（`core.cache` からも直接再エクスポートされます）は、`Mutex` によって保護され、単調増加クロック（`Instant`）に基づく TTL 有効期限およびオプションの容量制限付き LRU 追い出しを備えた、ネットワーク不要でスレッドセーフ（`Send` + `Sync`）な `CacheBackend` を提供します。
+
+| 項目 | シグネチャ | 振る舞い |
+| --- | --- | --- |
+| `MemoryCache.new` | `fn new() -> MemoryCache` | 容量無制限のインメモリキャッシュを作成します（`Default` はここに委譲します）。 |
+| `MemoryCache.with_capacity` | `fn with_capacity(max_entries: Int) -> MemoryCache` | 有効エントリ数の上限を `max_entries` に設定します（`< 1` の場合はパニック）。最初に期限切れエントリをパージし、その後最も長くアクセスされていないエントリを追い出します。 |
+| `len` / `is_empty` | `fn len(&self) -> Int` / `fn is_empty(&self) -> Bool` | 期限切れエントリを回収し、現在の有効エントリ数を返します。 |
+| `capacity` | `fn capacity(&self) -> Maybe<Int>` | 容量制限ありの場合は `Maybe.Some(cap)`、無制限の場合は `Maybe.None` を返します。 |
+| `purge_expired` | `fn purge_expired(&self) -> Int` | 期限切れエントリをすべて即座に削除し、回収された数を返します。 |
+| `clear` | `fn clear(&self)` | 保存されているすべてのエントリを削除します。 |
+
+`MemoryCache` は厳密な `CacheValue` バリアント（`Bytes`、`TextValue`、`Counter`、`StringSet`）を保持します。有効な非 `Counter` エントリに対して `incr_by` を呼び出すと `CacheError.TypeMismatch { expected: "Counter", found }` を返し、期限切れキーに対して `set_if_absent` を呼び出すと不在として扱われ成功します。
 
 ## Redis アダプタ（`core.cache.adapters.redis`） {#redis-adapter-core-cache-adapters-redis}
 
@@ -244,6 +280,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | ルート再エクスポートのみ。 |
 | `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`、`CacheTtl`、`CacheError`、および `Display` のカバレッジ。 |
+| `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — 8 つの `CacheBackend` メソッドすべて、LRU 追い出し、TTL 有効期限、型付き非同期ヘルパー、`Send`/`Sync`、および `CacheError: Clone` のインタプリタカバレッジ。 |
 | `adapters/redis.vr` | **undocumented** | `core.redis` へ委譲する薄いアダプタ。 |
 
 ## 新規バックエンド向けアダプタコントラクト {#adapter-contract-for-new-backends}

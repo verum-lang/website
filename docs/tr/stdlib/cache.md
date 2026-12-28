@@ -1,12 +1,12 @@
 ---
 sidebar_position: 7
 title: cache
-description: "Arka uçtan bağımsız önbellek alt sistemi — CacheBackend protokolü, CacheValue ve CacheTtl modelleri, türlenmiş asenkron yardımcılar ve core.redis üzerinde RedisCacheAdapter."
-status: regression-only
-status_detail: "core-tests/cache/types, CacheValue, CacheTtl ve CacheError üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; bellek ve Redis bağdaştırıcısı gidiş-dönüşleri doğrulanmamış durumdadır."
+description: "Arka uçtan bağımsız önbellek alt sistemi — CacheBackend protokolü, CacheValue ve CacheTtl modelleri, türlenmiş asenkron yardımcılar, bellek içi LRU/TTL bağdaştırıcısı MemoryCache ve core.redis üzerinde RedisCacheAdapter."
+status: partial
+status_detail: "core-tests/cache/types paketi CacheValue, CacheTtl ve CacheError'u kapsar; core-tests/cache/memory paketi ise yorumlayıcı üzerinde MemoryCache'i (sekiz CacheBackend ilkelinin tamamı, LRU tahliyesi, monotonik TTL süresi dolumu ve türlenmiş asenkron yardımcılar) çalıştırır; RedisCacheAdapter canlı ağ gidiş-dönüşleri harici bir Redis sunucusu gerektirir."
 locale: "tr"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6dbddf733898f971"
+canonicalSha256: "a203147ff03fd49e"
 slug: "/tr/docs/stdlib/cache"
 ---
 
@@ -15,7 +15,7 @@ slug: "/tr/docs/stdlib/cache"
 `core.cache`, iki katman arasında temiz bir şekilde ayrılmış, arka uçtan bağımsız bir önbellekleme arayüzü tanımlar:
 
 - **`core.cache` ve `core.cache.types`** **Katman 3 (runtime)** içinde yer alır — herhangi bir somut ağ deposuna bağımlılığı olmadan `CacheBackend` protokolünü, `CacheValue`, `CacheTtl`, `CacheError` türlerini ve genel asenkron yardımcıları sağlar.
-- **`core.cache.adapters`** **Katman 5 (domain)** içinde yer alır — `CacheBackend` protokolünü somut depolama alt sistemlerine bağlar (şu anda [`core.redis`](/tr/docs/stdlib/redis) üzerinde `RedisCacheAdapter`).
+- **`core.cache.adapters`** **Katman 5 (domain)** içinde yer alır — `CacheBackend` protokolünü somut depolama arka uçlarına bağlar: [`MemoryCache`](#in-memory-adapter-corecacheadaptersmemory) (iş parçacığı güvenli bellek içi LRU + monotonik TTL önbelleği, `core.cache` içinden de yeniden dışa aktarılır) ve [`core.redis`](/tr/docs/stdlib/redis) üzerinde `RedisCacheAdapter`.
 
 Uygulama kodu `C: CacheBackend` karşısında programlanır ve başlangıçta somut bir bağdaştırıcı seçer. Bağdaştırıcılar asla tel çerçevelemeyi veya bağlantı havuzlamayı yeniden uygulamaz; doğrudan alttaki alt sisteme devrederler.
 
@@ -61,6 +61,26 @@ async fn cached_profile<C: CacheBackend>(
 }
 ```
 
+### `MemoryCache` ile bellek içi önbellek (sunucu olmadan çalıştırılabilir) {#in-memory-cache-quick-start}
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheTtl, CacheValue, MemoryCache,
+    get_text, set_text,
+};
+
+async fn demo_memory_cache() {
+    let cache = MemoryCache.with_capacity(256);
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await.unwrap();
+    let state = get_text(&cache, &"session:42").await.unwrap();
+    assert_eq(state, Maybe.Some("active"));
+
+    let hits = cache.incr_by(&"session:42:hits", 1).await.unwrap();
+    assert_eq(hits, 1);
+    assert_eq(cache.len(), 2);
+}
+```
+
 ### `RedisCacheAdapter` bağlama ve `core.redis` katmanına inme {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
@@ -102,9 +122,10 @@ async fn session_flow() -> Result<(), CacheError> {
 
 | Modül | Katman | Dışa aktarımlar |
 | --- | --- | --- |
-| `core.cache` | 3 | `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis` kök yeniden dışa aktarımları. |
+| `core.cache` | 3 | `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `MemoryCache`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis` kök yeniden dışa aktarımları. |
 | `core.cache.types` | 3 | Protokol, değer/TTL/hata tanımları ve genel asenkron yardımcı işlevler. |
-| `core.cache.adapters` | 5 | `RedisCacheAdapter`, `from_client`, `connect_url` yeniden dışa aktarımları. |
+| `core.cache.adapters` | 5 | `MemoryCache`, `RedisCacheAdapter`, `from_client`, `connect_url` yeniden dışa aktarımları. |
+| `core.cache.adapters.memory` | 5 | `MemoryCache` iş parçacığı güvenli bellek içi LRU + monotonik TTL `CacheBackend` uygulaması. |
 | `core.cache.adapters.redis` | 5 | `core.redis.RedisClient` üzerinde `CacheBackend` uygulayan `RedisCacheAdapter`. |
 
 ## Değer ve TTL modeli {#value-and-ttl-model}
@@ -139,7 +160,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Hata taksonomisi {#error-taxonomy}
 
-`CacheError`; `Display`, `Debug`, `PartialEq` ve `Eq` uygular (varyantlar ve yükler genelinde yapısal eşitlik):
+`CacheError`; `Display`, `Debug`, `Clone`, `PartialEq` ve `Eq` uygular (varyantlar ve yükler genelinde yapısal eşitlik):
 
 | Varyant | Alanlar / Yük | Anlam |
 | --- | --- | --- |
@@ -190,6 +211,21 @@ public type CacheBackend is protocol {
 | `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | `value` değerini `CacheValue.TextValue` içine sarar ve `c.set` işlevine devreder. |
 | `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | `value` değerini `CacheValue.Bytes` içine sarar ve `c.set` işlevine devreder. |
 | `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | Önce `c.get(key).await?` ve varsa ardından `c.delete(key).await?` çağırır (atomik bir sunucu tarafı `GETDEL` değil, iki işlemdir). |
+
+## Bellek içi bağdaştırıcı (`core.cache.adapters.memory`) {#in-memory-adapter-corecacheadaptersmemory}
+
+`MemoryCache` (doğrudan `core.cache` içinden de yeniden dışa aktarılır), monotonik saat (`Instant`) TTL süresi dolumu ve isteğe bağlı sınırlı kapasiteli LRU tahliyesi ile bir `Mutex` tarafından desteklenen, ağsız, iş parçacığı güvenli (`Send` + `Sync`) bir `CacheBackend` sağlar.
+
+| Öğe | İmza | Davranış |
+| --- | --- | --- |
+| `MemoryCache.new` | `fn new() -> MemoryCache` | Sınırsız bir bellek içi önbellek oluşturur (`Default` buraya devreder). |
+| `MemoryCache.with_capacity` | `fn with_capacity(max_entries: Int) -> MemoryCache` | Canlı girdileri `max_entries` ile sınırlar (`< 1` ise panikler); önce süresi dolmuş girdileri temizler, ardından en az yakın zamanda erişilen girdiyi tahliye eder. |
+| `len` / `is_empty` | `fn len(&self) -> Int` / `fn is_empty(&self) -> Bool` | Süresi dolmuş girdileri geri kazanır ve geçerli canlı sayımı döndürür. |
+| `capacity` | `fn capacity(&self) -> Maybe<Int>` | Sınırlıysa `Maybe.Some(cap)` veya sınırsızsa `Maybe.None` döndürür. |
+| `purge_expired` | `fn purge_expired(&self) -> Int` | Süresi dolmuş tüm girdileri hemen kaldırır ve kaç tanesinin geri kazanıldığını döndürür. |
+| `clear` | `fn clear(&self)` | Saklanan tüm girdileri kaldırır. |
+
+`MemoryCache`, tam `CacheValue` varyantlarını (`Bytes`, `TextValue`, `Counter`, `StringSet`) korur. Canlı ve `Counter` olmayan bir girdi üzerinde `incr_by` çağırmak `CacheError.TypeMismatch { expected: "Counter", found }` döndürürken, süresi dolmuş bir anahtar üzerinde `set_if_absent` çağırmak onu yok olarak ele alır ve başarılı olur.
 
 ## Redis bağdaştırıcısı (`core.cache.adapters.redis`) {#redis-adapter-core-cache-adapters-redis}
 
@@ -244,6 +280,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Yalnızca kök yeniden dışa aktarmalar. |
 | `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`, `CacheTtl`, `CacheError` ve `Display` kapsamı. |
+| `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — sekiz `CacheBackend` yönteminin tamamı, LRU tahliyesi, TTL süresi dolumu, türlenmiş asenkron yardımcılar, `Send`/`Sync` ve `CacheError: Clone` için yorumlayıcı kapsamı. |
 | `adapters/redis.vr` | **undocumented** | `core.redis` üzerine devreden ince bağdaştırıcı. |
 
 ## Yeni arka uçlar için bağdaştırıcı sözleşmesi {#adapter-contract-for-new-backends}

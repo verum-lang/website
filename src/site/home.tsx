@@ -238,7 +238,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
     shortcuts: [
       ['01 · Старт', 'Установка и первая программа', '/docs/getting-started/first-hour'],
       ['02 · Язык', 'Типы, CBGR и контексты', '/docs/language/overview'],
-      ['03 · Studio', 'Рабочая среда и доказательства', '/studio'],
+      ['03 · Студия', 'Рабочая среда и доказательства', '/studio'],
       ['04 · Справочник', 'Грамматика EBNF и CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // СЛОИ ПЛАТФОРМЫ',
@@ -305,7 +305,7 @@ const HOME_COPY: Record<SiteLocale, HomeCopy> = {
     studioEyebrow: '03 // VERUM STUDIO',
     studioTitle: 'Как устроена Verum Studio',
     studioLead: 'Откройте локальный проект в браузере. Из сообщений компилятора и отчётов о доказательствах можно перейти к исходному коду.',
-    studioCta: 'Полный обзор Studio',
+    studioCta: 'Полный обзор Студии',
     specEyebrow: '04 // АРХИТЕКТУРНЫЕ ГАРАНТИИ',
     specTitle: 'Когда выполняются проверки?',
     specLead: 'Сравните ссылки &T, &checked T и &unsafe T. На соседних вкладках — выполнение кода, нативные платформы и контексты.',
@@ -367,7 +367,7 @@ verum check src/ledger.vr
 # Проверить контракт
 verum verify src/ledger.vr
 
-# Открыть проект в Studio
+# Открыть проект в Студии
 verum studio .`;
 
 export const verumCliExample = verumCliExampleEn;

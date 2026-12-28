@@ -2,11 +2,11 @@
 sidebar_position: 7
 locale: "ru"
 title: "Кэш (cache)"
-description: "Независимая от бэкенда подсистема кэширования — протокол CacheBackend, модели CacheValue и CacheTtl, типизированные асинхронные помощники и RedisCacheAdapter поверх core.redis."
-status: regression-only
-status_detail: "Набор core-tests/cache/types имеет регрессионное покрытие в интерпретаторе для CacheValue, CacheTtl и CacheError; полные циклы работы адаптеров в памяти и Redis остаются непроверенными."
+description: "Независимая от бэкенда подсистема кэширования — протокол CacheBackend, модели CacheValue и CacheTtl, типизированные асинхронные помощники, адаптер в памяти MemoryCache с LRU/TTL и RedisCacheAdapter поверх core.redis."
+status: partial
+status_detail: "Набор core-tests/cache/types покрывает CacheValue, CacheTtl и CacheError, а core-tests/cache/memory проверяет MemoryCache (все восемь примитивов CacheBackend, вытеснение LRU, истечение срока действия по монотонному TTL и типизированные асинхронные помощники) в интерпретаторе; реальные сетевые обращения RedisCacheAdapter требуют внешнего сервера Redis."
 canonicalId: "stdlib/cache"
-canonicalSha256: "6dbddf733898f971"
+canonicalSha256: "a203147ff03fd49e"
 slug: "/ru/docs/stdlib/cache"
 ---
 
@@ -15,7 +15,7 @@ slug: "/ru/docs/stdlib/cache"
 `core.cache` определяет независимый от бэкенда интерфейс кэширования, чётко разделённый между двумя уровнями Ring:
 
 - **`core.cache` и `core.cache.types`** находятся на уровне **Ring 3 (runtime)** — они предоставляют протокол `CacheBackend`, `CacheValue`, `CacheTtl`, `CacheError` и обобщённые асинхронные вспомогательные функции без какой-либо зависимости от конкретного сетевого хранилища.
-- **`core.cache.adapters`** находится на уровне **Ring 5 (domain)** — он связывает `CacheBackend` с конкретными подсистемами хранения (в настоящее время `RedisCacheAdapter` поверх [`core.redis`](/ru/docs/stdlib/redis)).
+- **`core.cache.adapters`** находится на уровне **Ring 5 (domain)** — он связывает `CacheBackend` с конкретными бэкендами хранения: [`MemoryCache`](#in-memory-adapter-corecacheadaptersmemory) (потокобезопасный кэш в памяти с LRU и монотонным TTL, также реэкспортируемый из `core.cache`) и `RedisCacheAdapter` поверх [`core.redis`](/ru/docs/stdlib/redis).
 
 Код приложения программируется против `C: CacheBackend`, выбирая конкретный адаптер при запуске. Адаптеры никогда не реализуют заново сетевое кадрирование или пулы соединений; они делегируют работу непосредственно нижележащей подсистеме.
 
@@ -61,6 +61,26 @@ async fn cached_profile<C: CacheBackend>(
 }
 ```
 
+### Кэш в памяти с `MemoryCache` (запускается без сервера) {#in-memory-cache-quick-start}
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheTtl, CacheValue, MemoryCache,
+    get_text, set_text,
+};
+
+async fn demo_memory_cache() {
+    let cache = MemoryCache.with_capacity(256);
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await.unwrap();
+    let state = get_text(&cache, &"session:42").await.unwrap();
+    assert_eq(state, Maybe.Some("active"));
+
+    let hits = cache.incr_by(&"session:42:hits", 1).await.unwrap();
+    assert_eq(hits, 1);
+    assert_eq(cache.len(), 2);
+}
+```
+
 ### Подключение `RedisCacheAdapter` и спуск к `core.redis` {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
@@ -102,9 +122,10 @@ async fn session_flow() -> Result<(), CacheError> {
 
 | Модуль | Ring | Экспорты |
 | --- | --- | --- |
-| `core.cache` | 3 | Корневые реэкспорты `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis`. |
+| `core.cache` | 3 | Корневые реэкспорты `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `MemoryCache`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis`. |
 | `core.cache.types` | 3 | Протокол, определения значений/TTL/ошибок и обобщённые асинхронные вспомогательные функции. |
-| `core.cache.adapters` | 5 | Реэкспортирует `RedisCacheAdapter`, `from_client`, `connect_url`. |
+| `core.cache.adapters` | 5 | Реэкспортирует `MemoryCache`, `RedisCacheAdapter`, `from_client`, `connect_url`. |
+| `core.cache.adapters.memory` | 5 | Реализация `CacheBackend` для `MemoryCache`: потокобезопасный кэш в памяти с LRU и монотонным TTL. |
 | `core.cache.adapters.redis` | 5 | `RedisCacheAdapter`, реализующий `CacheBackend` поверх `core.redis.RedisClient`. |
 
 ## Модель значений и TTL {#value-and-ttl-model}
@@ -139,7 +160,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Таксономия ошибок {#error-taxonomy}
 
-`CacheError` реализует `Display`, `Debug`, `PartialEq` и `Eq` (структурное равенство вариантов и их полезных нагрузок):
+`CacheError` реализует `Display`, `Debug`, `Clone`, `PartialEq` и `Eq` (структурное равенство вариантов и их полезных нагрузок):
 
 | Вариант | Поля / Полезная нагрузка | Смысл |
 | --- | --- | --- |
@@ -190,6 +211,21 @@ public type CacheBackend is protocol {
 | `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | Оборачивает `value` в `CacheValue.TextValue` и делегирует в `c.set`. |
 | `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | Оборачивает `value` в `CacheValue.Bytes` и делегирует в `c.set`. |
 | `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | Вызывает `c.get(key).await?`, а затем при наличии — `c.delete(key).await?` (две операции, а не атомарный серверный `GETDEL`). |
+
+## Адаптер в памяти (`core.cache.adapters.memory`) {#in-memory-adapter-corecacheadaptersmemory}
+
+`MemoryCache` (также реэкспортируемый напрямую из `core.cache`) предоставляет не требующую сети потокобезопасную (`Send` + `Sync`) реализацию `CacheBackend` на основе `Mutex` с истечением срока действия по монотонным часам (`Instant`) и опциональным вытеснением LRU при ограниченной ёмкости.
+
+| Элемент | Сигнатура | Поведение |
+| --- | --- | --- |
+| `MemoryCache.new` | `fn new() -> MemoryCache` | Создаёт неограниченный кэш в памяти (`Default` делегирует сюда). |
+| `MemoryCache.with_capacity` | `fn with_capacity(max_entries: Int) -> MemoryCache` | Ограничивает число живых записей значением `max_entries` (паникует при `< 1`); сначала удаляет истёкшие записи, затем вытесняет наименее недавно использованную запись. |
+| `len` / `is_empty` | `fn len(&self) -> Int` / `fn is_empty(&self) -> Bool` | Удаляет истёкшие записи и возвращает текущее число живых записей. |
+| `capacity` | `fn capacity(&self) -> Maybe<Int>` | Возвращает `Maybe.Some(cap)` при ограниченной ёмкости или `Maybe.None` при неограниченной. |
+| `purge_expired` | `fn purge_expired(&self) -> Int` | Немедленно удаляет все истёкшие записи и возвращает количество очищенных. |
+| `clear` | `fn clear(&self)` | Удаляет все хранимые записи. |
+
+`MemoryCache` сохраняет точные варианты `CacheValue` (`Bytes`, `TextValue`, `Counter`, `StringSet`). Вызов `incr_by` для живой записи, не являющейся `Counter`, возвращает `CacheError.TypeMismatch { expected: "Counter", found }`, тогда как вызов `set_if_absent` для истёкшего ключа трактует его как отсутствующий и завершается успешно.
 
 ## Адаптер Redis (`core.cache.adapters.redis`) {#redis-adapter-core-cache-adapters-redis}
 
@@ -244,6 +280,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Только корневые реэкспорты. |
 | `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — покрытие `CacheValue`, `CacheTtl`, `CacheError` и `Display`. |
+| `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — покрытие в интерпретаторе всех восьми методов `CacheBackend`, вытеснения LRU, истечения TTL, типизированных асинхронных помощников, `Send`/`Sync` и `CacheError: Clone`. |
 | `adapters/redis.vr` | **undocumented** | Тонкий адаптер, делегирующий в `core.redis`. |
 
 ## Контракт адаптера для новых бэкендов {#adapter-contract-for-new-backends}

@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — Prometheus ve OTel uyumlu ölçümleme"
 description: "Kilitsiz Counter, UpDownCounter, Gauge ve Histogram ilkelleri, sınırlı kardinaliteli Registry anlık görüntüleri, AtomicF64, Prometheus metin biçimi (0.0.4) kodlaması, takılabilir MetricsExporter protokolü ve Dropwizard tarzı EWMA hız ölçerleri."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core.metrics.ewma (stable) için geçer, core.metrics.label (regression-only) için kapsama sahiptir ve core.metrics.histogram ile core.metrics.value modüllerini kısmen kapsar; registry, exporter, instrument ve Prometheus metin kodlaması doğrulanmamış durumdadır."
+status_detail: "Yorumlayıcı uyumluluk testleri core.metrics.ewma (stable) için geçer; core.metrics.instrument, core.metrics.prometheus, core.metrics.histogram, core.metrics.value, core.metrics.registry ve core.metrics.exporter (partial) ile core.metrics.label (regression-only) modüllerini kapsar; yerel AOT eşliği ayrı doğrulama gerektirir."
 locale: "tr"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "c6ae9429c854baa6"
+canonicalSha256: "bb8907226837248d"
 slug: "/tr/docs/stdlib/metrics"
 ---
 
@@ -76,7 +76,7 @@ http_requests_total{method="GET"} 3
 | `Gauge` | `new()`, `set(v: Float)`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Keyfi değer; `NaN` ve sonsuz girdileri sessizce düşürür | `gauge` | `ObservableGauge` |
 | `Histogram` | `new(buckets)`, `observe(value: Float)`, `snapshot() -> HistogramSnapshot` | Kümülatif kova başına `AtomicU64` sayımları, `AtomicU64` toplam sayı, `AtomicF64` toplam | `histogram` | `Histogram` |
 
-Tüm skaler araçlar değerleri `MemoryOrdering.Relaxed` kullanarak `AtomicF64` içinde saklar. Gözlemlerin kilitsiz kalması için histogram kova güncellemeleri de `MemoryOrdering.Relaxed` kullanır; eşzamanlı kazımalar (scrape) kovalar, sayı ve toplam arasında hafif okuma kayması gözlemleyebilir. Skaler araçların aksine `Histogram.observe` `NaN` veya sonsuz girdileri filtrelemez.
+Tüm skaler araçlar (`Counter`, `UpDownCounter`, `Gauge`), `AtomicF64`, `Histogram`, `MetricFamily`, `Registry` ve dört kayıt tutamacının tamamı `Send` ve `Sync` uygular (ayrıca skaler araçlarda `Default` ve `Debug`, `Registry` üzerinde `Default` ve `AtomicF64` ile `Histogram` üzerinde `Debug` bulunur). Tüm skaler araçlar değerleri `MemoryOrdering.Relaxed` kullanarak `AtomicF64` içinde saklar. Gözlemlerin kilitsiz kalması için histogram kova güncellemeleri de `MemoryOrdering.Relaxed` kullanır; eşzamanlı kazımalar (scrape) kovalar, sayı ve toplam arasında hafif okuma kayması gözlemleyebilir. Skaler araçların aksine `Histogram.observe` `NaN` veya sonsuz girdileri filtrelemez.
 
 ### `Gauge` ve `UpDownCounter` örneği {#gauge-and-updowncounter-example}
 
@@ -158,7 +158,9 @@ Her kayıt, `.with(&[&Text]) -> Shared<Instrument>` ve `.unlabeled() -> Shared<I
 
 ### `LabelSet` API'si (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
-`LabelSet`, (ailenin `label_names` sırasıyla eşleşen) sıralı `List<LabelValue>` değerlerini saklar: `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (sıraya duyarlı) ve `clone(&self) -> LabelSet`.
+`LabelSet`, (ailenin `label_names` sırasıyla eşleşen) sıralı `List<LabelValue>` değerlerini saklar ve `PartialEq`, `Eq`, `Clone`, `Default` ile `Debug` uygular: `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (sıraya duyarlı) ve `clone(&self) -> LabelSet`.
+
+`MetricKind`; `PartialEq`, `Eq`, `Clone`, `Copy`, `Display` ve `Debug` uygular. `HistogramBuckets`; `PartialEq`, `Eq`, `Clone`, `Default` ve `Debug` uygular ve `HistogramSnapshot`; `PartialEq`, `Eq`, `Clone` ve `Debug` uygular.
 
 ### `Registry.snapshot()` ve `MetricFamily` {#registry-snapshot-and-metricfamily}
 
@@ -214,7 +216,7 @@ implement MetricsExporter for StdoutPrometheusExporter {
 }
 ```
 
-`ExportResult` iki varyanta sahiptir: `Success` ve `Failure(Text)`.
+`ExportResult` iki varyanta sahiptir — `Success` ve `Failure(Text)` — ve `PartialEq`, `Eq`, `Clone`, `Display` ile `Debug` uygular.
 
 ## Kilitsiz `AtomicF64` (`core.metrics.value`) {#lock-free-atomicf64-core-metrics-value}
 
@@ -286,12 +288,13 @@ Her `MetricFamily`, saklanan serileri `MAX_LABEL_CARDINALITY_PER_FAMILY` (`4096`
 | Alt modül | Durum | Uyumluluk paketi |
 | --- | --- | --- |
 | `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.instrument` | **partial** | [core-tests/metrics/instrument](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/instrument) |
+| `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
 | `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
-| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
-| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
-| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | Henüz bağımsız paket dizini yok |
+| `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 
 ## Ayrıca bakınız {#see-also}
 

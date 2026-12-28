@@ -1,12 +1,12 @@
 ---
 sidebar_position: 7
 title: cache
-description: "Hệ thống con bộ nhớ đệm độc lập backend — giao thức CacheBackend, mô hình CacheValue và CacheTtl, các hàm trợ giúp bất đồng bộ định kiểu và RedisCacheAdapter trên core.redis."
-status: regression-only
-status_detail: "core-tests/cache/types có độ bao phủ trình thông dịch chỉ hồi quy trên CacheValue, CacheTtl và CacheError; các lượt khứ hồi bộ điều hợp bộ nhớ và Redis vẫn chưa được xác minh."
+description: "Hệ thống con bộ nhớ đệm độc lập backend — giao thức CacheBackend, mô hình CacheValue và CacheTtl, các hàm trợ giúp bất đồng bộ định kiểu, bộ điều hợp LRU/TTL trong bộ nhớ MemoryCache và RedisCacheAdapter trên core.redis."
+status: partial
+status_detail: "core-tests/cache/types bao phủ CacheValue, CacheTtl và CacheError, và core-tests/cache/memory kiểm thử MemoryCache (tất cả tám nguyên thủy CacheBackend, loại bỏ theo LRU, hết hạn TTL đơn điệu và các hàm trợ giúp bất đồng bộ định kiểu) trên trình thông dịch; các lượt khứ hồi mạng trực tiếp của RedisCacheAdapter đòi hỏi một máy chủ Redis bên ngoài."
 locale: "vi"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6dbddf733898f971"
+canonicalSha256: "a203147ff03fd49e"
 slug: "/vi/docs/stdlib/cache"
 ---
 
@@ -15,7 +15,7 @@ slug: "/vi/docs/stdlib/cache"
 `core.cache` định nghĩa một giao diện bộ nhớ đệm độc lập với phần phụ trợ (backend), được tách rõ ràng qua hai tầng ring:
 
 - **`core.cache` và `core.cache.types`** nằm ở **Ring 3 (runtime)** — cung cấp giao thức `CacheBackend`, `CacheValue`, `CacheTtl`, `CacheError` và các hàm trợ giúp bất đồng bộ tổng quát mà không phụ thuộc vào bất kỳ kho lưu trữ mạng cụ thể nào.
-- **`core.cache.adapters`** nằm ở **Ring 5 (domain)** — gắn kết `CacheBackend` với các hệ thống con lưu trữ cụ thể (hiện tại là `RedisCacheAdapter` trên [`core.redis`](/vi/docs/stdlib/redis)).
+- **`core.cache.adapters`** nằm ở **Ring 5 (domain)** — gắn kết `CacheBackend` với các backend lưu trữ cụ thể: [`MemoryCache`](#in-memory-adapter-corecacheadaptersmemory) (bộ nhớ đệm LRU trong bộ nhớ an toàn luồng + TTL đơn điệu, cũng được xuất lại từ `core.cache`) và `RedisCacheAdapter` trên [`core.redis`](/vi/docs/stdlib/redis).
 
 Mã ứng dụng lập trình dựa trên `C: CacheBackend` và chọn một bộ điều hợp cụ thể lúc khởi động. Các bộ điều hợp không bao giờ tự triển khai lại cấu trúc khung đường truyền hay quản lý nhóm kết nối; chúng ủy quyền trực tiếp cho hệ thống con bên dưới.
 
@@ -61,6 +61,26 @@ async fn cached_profile<C: CacheBackend>(
 }
 ```
 
+### Bộ nhớ đệm trong bộ nhớ với `MemoryCache` (chạy được không cần máy chủ) {#in-memory-cache-quick-start}
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheTtl, CacheValue, MemoryCache,
+    get_text, set_text,
+};
+
+async fn demo_memory_cache() {
+    let cache = MemoryCache.with_capacity(256);
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await.unwrap();
+    let state = get_text(&cache, &"session:42").await.unwrap();
+    assert_eq(state, Maybe.Some("active"));
+
+    let hits = cache.incr_by(&"session:42:hits", 1).await.unwrap();
+    assert_eq(hits, 1);
+    assert_eq(cache.len(), 2);
+}
+```
+
 ### Kết nối `RedisCacheAdapter` và hạ tầng xuống `core.redis` {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
@@ -102,9 +122,10 @@ async fn session_flow() -> Result<(), CacheError> {
 
 | Mô-đun | Ring | Các thành phần xuất |
 | --- | --- | --- |
-| `core.cache` | 3 | Các mục xuất lại tại gốc gồm `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis`. |
+| `core.cache` | 3 | Các mục xuất lại tại gốc gồm `CacheBackend`, `CacheError`, `CacheValue`, `CacheTtl`, `MemoryCache`, `get_text`, `get_bytes`, `set_text`, `set_bytes`, `get_and_delete`, `cache_value_kind`, `ttl_to_seconds`, `ttl_to_millis`. |
 | `core.cache.types` | 3 | Giao thức, các định nghĩa giá trị/TTL/lỗi và các hàm trợ giúp bất đồng bộ tổng quát. |
-| `core.cache.adapters` | 5 | Xuất lại `RedisCacheAdapter`, `from_client`, `connect_url`. |
+| `core.cache.adapters` | 5 | Xuất lại `MemoryCache`, `RedisCacheAdapter`, `from_client`, `connect_url`. |
+| `core.cache.adapters.memory` | 5 | `MemoryCache` triển khai `CacheBackend` trong bộ nhớ an toàn luồng với LRU + TTL đơn điệu. |
 | `core.cache.adapters.redis` | 5 | `RedisCacheAdapter` triển khai `CacheBackend` trên `core.redis.RedisClient`. |
 
 ## Mô hình giá trị và TTL {#value-and-ttl-model}
@@ -139,7 +160,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## Phân loại lỗi {#error-taxonomy}
 
-`CacheError` triển khai `Display`, `Debug`, `PartialEq` và `Eq` (đẳng thức cấu trúc qua các biến thể và tải trọng):
+`CacheError` triển khai `Display`, `Debug`, `Clone`, `PartialEq` và `Eq` (đẳng thức cấu trúc qua các biến thể và tải trọng):
 
 | Biến thể | Trường / Tải trọng | Ý nghĩa |
 | --- | --- | --- |
@@ -190,6 +211,21 @@ public type CacheBackend is protocol {
 | `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | Bọc `value` trong `CacheValue.TextValue` và ủy quyền cho `c.set`. |
 | `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | Bọc `value` trong `CacheValue.Bytes` và ủy quyền cho `c.set`. |
 | `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | Gọi `c.get(key).await?` theo sau bởi `c.delete(key).await?` khi có mặt (hai thao tác riêng biệt, không phải lệnh `GETDEL` nguyên tử phía máy chủ). |
+
+## Bộ điều hợp trong bộ nhớ (`core.cache.adapters.memory`) {#in-memory-adapter-corecacheadaptersmemory}
+
+`MemoryCache` (cũng được xuất lại trực tiếp từ `core.cache`) cung cấp một `CacheBackend` không mạng, an toàn luồng (`Send` + `Sync`) được hậu thuẫn bởi một `Mutex` với cơ chế hết hạn TTL theo đồng hồ đơn điệu (`Instant`) và loại bỏ theo LRU có dung lượng giới hạn tùy chọn.
+
+| Thành phần | Chữ ký | Hành vi |
+| --- | --- | --- |
+| `MemoryCache.new` | `fn new() -> MemoryCache` | Tạo một bộ nhớ đệm trong bộ nhớ không giới hạn (`Default` ủy quyền tại đây). |
+| `MemoryCache.with_capacity` | `fn with_capacity(max_entries: Int) -> MemoryCache` | Giới hạn các mục đang sống ở `max_entries` (panic nếu `< 1`); dọn sạch các mục đã hết hạn trước, sau đó loại bỏ mục được truy cập ít gần đây nhất. |
+| `len` / `is_empty` | `fn len(&self) -> Int` / `fn is_empty(&self) -> Bool` | Thu hồi các mục đã hết hạn và trả về số lượng hiện còn sống. |
+| `capacity` | `fn capacity(&self) -> Maybe<Int>` | Trả về `Maybe.Some(cap)` khi có giới hạn hoặc `Maybe.None` khi không giới hạn. |
+| `purge_expired` | `fn purge_expired(&self) -> Int` | Xóa ngay lập tức tất cả các mục đã hết hạn và trả về số mục đã được thu hồi. |
+| `clear` | `fn clear(&self)` | Xóa toàn bộ các mục đang lưu trữ. |
+
+`MemoryCache` bảo toàn chính xác các biến thể `CacheValue` (`Bytes`, `TextValue`, `Counter`, `StringSet`). Gọi `incr_by` trên một mục còn sống không phải `Counter` sẽ trả về `CacheError.TypeMismatch { expected: "Counter", found }`, trong khi gọi `set_if_absent` trên một khóa đã hết hạn sẽ coi khóa đó như vắng mặt và thành công.
 
 ## Bộ điều hợp Redis (`core.cache.adapters.redis`) {#redis-adapter-core-cache-adapters-redis}
 
@@ -244,6 +280,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | Chỉ xuất lại tại gốc. |
 | `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — bao phủ `CacheValue`, `CacheTtl`, `CacheError` và `Display`. |
+| `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — bao phủ trình thông dịch cho tất cả tám phương thức `CacheBackend`, loại bỏ theo LRU, hết hạn TTL, các hàm trợ giúp bất đồng bộ định kiểu, `Send`/`Sync` và `CacheError: Clone`. |
 | `adapters/redis.vr` | **undocumented** | Bộ điều hợp mỏng ủy quyền cho `core.redis`. |
 
 ## Hợp đồng bộ điều hợp cho các backend mới {#adapter-contract-for-new-backends}

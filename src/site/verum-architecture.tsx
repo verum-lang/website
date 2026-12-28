@@ -191,28 +191,28 @@ const MATRICES_BY_LOCALE: Record<SiteLocale, ArchitectureLocaleSpec> = {
         id: 'references',
         label: 'Трёхуровневые ссылки (CBGR)',
         summary:
-          'Verum явно разделяет уровни безопасности ссылок прямо в синтаксисе типов. Анализ ускользания (escape analysis) переводит безопасные ссылки уровня Tier 0 в нулевые накладные расходы, сохраняя границы небезопасного кода явными.',
+          'Verum явно разделяет уровни безопасности ссылок прямо в синтаксисе типов. Анализ ускользания (escape analysis) переводит безопасные ссылки уровня 0 в нулевые накладные расходы, сохраняя границы небезопасного кода явными.',
         columns: ['Форма ссылки', 'Механизм и раскладка памяти', 'Уровень безопасности'],
         rows: [
           {
             subject: '&T / &mut T',
             detail: 'Поколенческая ссылка по умолчанию с правами доступа (ThinRef 16 Б, FatRef 32 Б)',
             mechanism: 'Проверка поколения и эпохи в рантайме при разыменовании',
-            badge: 'Tier 0 · CBGR',
+            badge: 'Уровень 0 · CBGR',
             tone: 'info',
           },
           {
             subject: '&checked T / &checked mut T',
             detail: 'Доказанное компилятором неускользающее заимствование',
             mechanism: 'Анализ ускользания и владения полностью устраняет проверки в рантайме',
-            badge: 'Tier 1 · 0 нс',
+            badge: 'Уровень 1 · 0 нс',
             tone: 'success',
           },
           {
             subject: '&unsafe T / &unsafe mut T',
             detail: 'Сырая граничная ссылка для FFI, аллокаторов и низкоуровневых интринсиков',
             mechanism: 'Ручное доказательство безопасности вне автоматических проверок CBGR',
-            badge: 'Tier 2 · Вручную',
+            badge: 'Уровень 2 · Вручную',
             tone: 'warning',
           },
         ],
@@ -225,14 +225,14 @@ const MATRICES_BY_LOCALE: Record<SiteLocale, ArchitectureLocaleSpec> = {
         columns: ['Путь', 'Ответственность и граница доказательств', 'Этап'],
         rows: [
           {
-            subject: 'Tier 0 · Интерпретатор VBC',
+            subject: 'Уровень 0 · Интерпретатор VBC',
             detail: 'Прямое исполнение байткода через verum run --tier interpret',
             mechanism: 'Быстрый цикл разработки, режим скриптов, диагностика рантайма и захват CBGR',
             badge: 'Интерпретатор',
             tone: 'info',
           },
           {
-            subject: 'Tier 1 · LLVM AOT',
+            subject: 'Уровень 1 · LLVM AOT',
             detail: 'Нативная компиляция через verum build / verum run --tier aot',
             mechanism: 'Понижение VBC напрямую в LLVM IR; инвариант без libc (кроме системного ABI macOS)',
             badge: 'Нативный AOT',
@@ -241,7 +241,7 @@ const MATRICES_BY_LOCALE: Record<SiteLocale, ArchitectureLocaleSpec> = {
           {
             subject: 'Формальный верификатор и ядро доказательств',
             detail: 'Типы уточнения, контракты requires/ensures, тактики, ядро verum-native/1',
-            mechanism: 'Двойная проверка (подстановка + NbE) и разгрузка обязательств в солверах',
+            mechanism: 'Двойная проверка (подстановка + NbE) и разгрузка обязательств в решателях',
             badge: 'Верификация',
             tone: 'warning',
           },
@@ -313,7 +313,7 @@ const MATRICES_BY_LOCALE: Record<SiteLocale, ArchitectureLocaleSpec> = {
             tone: 'success',
           },
           {
-            subject: 'Архитектурный Shape (ATS-V)',
+            subject: 'Архитектурная форма (ATS-V)',
             detail: 'Объявления @arch_module(foundation, stratum, lifecycle) и аудиты',
             mechanism: 'Фиксирует разрешённые возможности, границы и уровень зрелости доказательств',
             badge: 'Статический аудит',

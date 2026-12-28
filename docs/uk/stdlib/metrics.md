@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — інструментування, сумісне з Prometheus та OTel"
 description: "Неблокуючі примітиви Counter, UpDownCounter, Gauge і Histogram, знімки Registry з обмеженою кардинальністю, AtomicF64, кодування текстового формату Prometheus (0.0.4), підключуваний протокол MetricsExporter та вимірювачі інтенсивності EWMA у стилі Dropwizard."
 status: partial
-status_detail: "Тести відповідності в інтерпретаторі проходять для core.metrics.ewma (stable), охоплюють core.metrics.label (regression-only) і частково охоплюють core.metrics.histogram та core.metrics.value; registry, exporter, instrument і текстове кодування Prometheus залишаються неперевіреними."
+status_detail: "Тести відповідності в інтерпретаторі проходять для core.metrics.ewma (stable), охоплюють core.metrics.instrument, core.metrics.prometheus, core.metrics.histogram, core.metrics.value, core.metrics.registry та core.metrics.exporter (partial) і core.metrics.label (regression-only); нативна відповідність AOT потребує окремої валідації."
 locale: "uk"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "c6ae9429c854baa6"
+canonicalSha256: "bb8907226837248d"
 slug: "/uk/docs/stdlib/metrics"
 ---
 
@@ -76,7 +76,7 @@ http_requests_total{method="GET"} 3
 | `Gauge` | `new()`, `set(v: Float)`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Довільне значення; мовчки відкидає `NaN` і нескінченні вхідні значення | `gauge` | `ObservableGauge` |
 | `Histogram` | `new(buckets)`, `observe(value: Float)`, `snapshot() -> HistogramSnapshot` | Кумулятивні лічильники `AtomicU64` на кожен бакет, загальний лічильник `AtomicU64`, сума `AtomicF64` | `histogram` | `Histogram` |
 
-Усі скалярні інструменти зберігають значення в `AtomicF64` з використанням `MemoryOrdering.Relaxed`. Оновлення бакетів гістограми також використовують `MemoryOrdering.Relaxed`, щоб спостереження залишалися неблокуючими; конкурентні зняття метрик можуть спостерігати незначне розходження читання між бакетами, кількістю та сумою. На відміну від скалярних інструментів, `Histogram.observe` не фільтрує `NaN` або нескінченні значення.
+Усі скалярні інструменти (`Counter`, `UpDownCounter`, `Gauge`), `AtomicF64`, `Histogram`, `MetricFamily`, `Registry` та всі чотири дескриптори реєстрації реалізують `Send` і `Sync` (а також `Default` і `Debug` для скалярних інструментів, `Default` для `Registry` та `Debug` для `AtomicF64` і `Histogram`). Усі скалярні інструменти зберігають значення в `AtomicF64` з використанням `MemoryOrdering.Relaxed`. Оновлення бакетів гістограми також використовують `MemoryOrdering.Relaxed`, щоб спостереження залишалися неблокуючими; конкурентні зняття метрик можуть спостерігати незначне розходження читання між бакетами, кількістю та сумою. На відміну від скалярних інструментів, `Histogram.observe` не фільтрує `NaN` або нескінченні значення.
 
 ### Приклад `Gauge` та `UpDownCounter` {#gauge-and-updowncounter-example}
 
@@ -158,7 +158,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### API `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
-`LabelSet` зберігає впорядковані значення `List<LabelValue>` (відповідні порядку `label_names` сімейства): `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (чутливий до порядку) та `clone(&self) -> LabelSet`.
+`LabelSet` зберігає впорядковані значення `List<LabelValue>` (відповідні порядку `label_names` сімейства) та реалізує `PartialEq`, `Eq`, `Clone`, `Default` і `Debug`: `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (чутливий до порядку) та `clone(&self) -> LabelSet`.
+
+`MetricKind` реалізує `PartialEq`, `Eq`, `Clone`, `Copy`, `Display` і `Debug`. `HistogramBuckets` реалізує `PartialEq`, `Eq`, `Clone`, `Default` і `Debug`, а `HistogramSnapshot` реалізує `PartialEq`, `Eq`, `Clone` і `Debug`.
 
 ### `Registry.snapshot()` та `MetricFamily` {#registry-snapshot-and-metricfamily}
 
@@ -214,7 +216,7 @@ implement MetricsExporter for StdoutPrometheusExporter {
 }
 ```
 
-`ExportResult` має два варіанти: `Success` та `Failure(Text)`.
+`ExportResult` має два варіанти — `Success` і `Failure(Text)` — та реалізує `PartialEq`, `Eq`, `Clone`, `Display` і `Debug`.
 
 ## Неблокуючий `AtomicF64` (`core.metrics.value`) {#lock-free-atomicf64-core-metrics-value}
 
@@ -286,12 +288,13 @@ fn sample_estimators(rtt_ms: Float) {
 | Підмодуль | Статус | Набір відповідності |
 | --- | --- | --- |
 | `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.instrument` | **partial** | [core-tests/metrics/instrument](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/instrument) |
+| `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
 | `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
-| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
-| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
-| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | Окремого каталогу тестів ще немає |
+| `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 
 ## Див. також {#see-also}
 

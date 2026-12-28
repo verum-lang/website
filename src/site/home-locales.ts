@@ -36,7 +36,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     shortcuts: [
       ['01 · Старт', 'Установлення і перша програма', '/docs/getting-started/first-hour'],
       ['02 · Мова', 'Типи, CBGR і контексти', '/docs/language/overview'],
-      ['03 · Studio', 'Робоче середовище та доведення', '/studio'],
+      ['03 · Студія', 'Робоче середовище та доведення', '/studio'],
       ['04 · Довідник', 'Граматика EBNF і CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // ШАРИ ПЛАТФОРМИ',
@@ -103,7 +103,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     studioEyebrow: '03 // VERUM STUDIO',
     studioTitle: 'Як працює Verum Studio',
     studioLead: 'Відкрийте локальний проєкт у браузері. З повідомлень компілятора та звітів про доведення можна перейти до вихідного коду.',
-    studioCta: 'Повний огляд Studio',
+    studioCta: 'Повний огляд Студії',
     specEyebrow: '04 // АРХІТЕКТУРНІ ГАРАНТІЇ',
     specTitle: 'Коли виконуються перевірки?',
     specLead: 'Порівняйте посилання &T, &checked T та &unsafe T. На інших вкладках — виконання коду, нативні платформи й контексти.',
@@ -167,7 +167,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     shortcuts: [
       ['01 · Inicio', 'Instalación y primer programa', '/docs/getting-started/first-hour'],
       ['02 · Lenguaje', 'Tipos, CBGR y contextos', '/docs/language/overview'],
-      ['03 · Studio', 'Explorar entorno y pruebas', '/studio'],
+      ['03 · Estudio', 'Explorar entorno y pruebas', '/studio'],
       ['04 · Referencia', 'Gramática EBNF y CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // CAPAS DE LA PLATAFORMA',
@@ -560,7 +560,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     shortcuts: [
       ['01 · 導入', 'インストールと最初のプログラム', '/docs/getting-started/first-hour'],
       ['02 · 言語', '型・CBGR・コンテキスト', '/docs/language/overview'],
-      ['03 · Studio', 'ワークスペースと証明の検査', '/studio'],
+      ['03 · スタジオ', 'ワークスペースと証明の検査', '/studio'],
       ['04 · リファレンス', 'EBNF 文法と CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // プラットフォーム層',
@@ -691,7 +691,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     shortcuts: [
       ['01 · 入门', '安装与首个程序', '/docs/getting-started/first-hour'],
       ['02 · 语言', '类型、CBGR 与上下文', '/docs/language/overview'],
-      ['03 · Studio', '检查工作区与证明', '/studio'],
+      ['03 · 工作台', '检查工作区与证明', '/studio'],
       ['04 · 参考', 'EBNF 语法与 CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // 平台分层',
@@ -822,7 +822,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     shortcuts: [
       ['01 · Início', 'Instalação e primeiro programa', '/docs/getting-started/first-hour'],
       ['02 · Linguagem', 'Tipos, CBGR e contextos', '/docs/language/overview'],
-      ['03 · Studio', 'Inspecionar workspace e provas', '/studio'],
+      ['03 · Estúdio', 'Inspecionar workspace e provas', '/studio'],
       ['04 · Referência', 'Gramática EBNF e CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // CAMADAS DA PLATAFORMA',
@@ -953,7 +953,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     shortcuts: [
       ['01 · 시작', '설치 및 첫 프로그램', '/docs/getting-started/first-hour'],
       ['02 · 언어', '타입, CBGR 및 컨텍스트', '/docs/language/overview'],
-      ['03 · Studio', '작업 공간과 증명 살펴보기', '/studio'],
+      ['03 · 스튜디오', '작업 공간과 증명 살펴보기', '/studio'],
       ['04 · 레퍼런스', 'EBNF 문법 및 CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // 플랫폼 계층',
@@ -1084,7 +1084,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     shortcuts: [
       ['01 · 入門', '安裝與第一個程式', '/docs/getting-started/first-hour'],
       ['02 · 語言', '型別、CBGR 與上下文', '/docs/language/overview'],
-      ['03 · Studio', '檢視工作區與證明', '/studio'],
+      ['03 · 工作台', '檢視工作區與證明', '/studio'],
       ['04 · 參考', 'EBNF 語法與 CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // 平台分層',
@@ -1477,7 +1477,7 @@ export const EXTRA_HOME_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, HomeCopy>
     shortcuts: [
       ['01 · Başlangıç', 'Kurulum ve ilk program', '/docs/getting-started/first-hour'],
       ['02 · Dil', 'Tipler, CBGR ve bağlamlar', '/docs/language/overview'],
-      ['03 · Studio', 'Çalışma alanı ve kanıtlar', '/studio'],
+      ['03 · Stüdyo', 'Çalışma alanı ve kanıtlar', '/studio'],
       ['04 · Başvuru', 'EBNF dilbilgisi ve CLI', '/docs/reference/grammar-ebnf'],
     ],
     layersEyebrow: '01 // PLATFORM KATMANLARI',

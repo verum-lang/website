@@ -252,7 +252,7 @@ test('static HTML navigation works with JavaScript disabled in EN and translated
 
     await page.goto('/uk');
     await expect(page.locator('h1')).toContainText('Від скрипту');
-    await page.getByRole('navigation', { name: 'Швидкі переходи по документації' }).getByRole('link', { name: /Studio/ }).click();
+    await page.getByRole('navigation', { name: 'Швидкі переходи по документації' }).getByRole('link', { name: /Студія/ }).click();
     await expect(page).toHaveURL(/\/uk\/studio\/?$/);
     await expect(page.locator('h1')).toHaveText('Verum Studio');
   } finally {

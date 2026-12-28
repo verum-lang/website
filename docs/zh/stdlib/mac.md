@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "mac — HMAC + Poly1305"
 description: "带密钥的消息认证码 —— HMAC-SHA-{256, 384, 512, 1} 与 Poly1305 一次性认证器。"
-status: unverified
-status_detail: "纯 Verum 实现的 HMAC 与 Poly1305。Poly1305 与 HMAC 测试套件在一致性清单中仍处于未验证状态；解释器已知答案检查已覆盖 HMAC-SHA-256 与 PreparedHmacSha256。"
+status: partial
+status_detail: "纯 Verum 实现的 HMAC 与 Poly1305。core-tests/mac/hmac 与 core-tests/mac/poly1305 中的解释器一致性套件已验证 RFC 4231（SHA-256/384/512）、RFC 2202（SHA-1）、RFC 8439 §2.5.2（Poly1305）、流式分块一致性、长密钥预哈希以及恒定时间 verify 的正/负例检查；原生 AOT 一致性仍需单独验证。"
 locale: "zh"
 canonicalId: "stdlib/mac"
-canonicalSha256: "9add09faf403b01e"
+canonicalSha256: "3b2eaed9c198545c"
 slug: "/zh/docs/stdlib/mac"
 ---
 
@@ -43,20 +43,22 @@ HMAC(key, message) = H( (key' XOR 0x5C...) || H( (key' XOR 0x36...) || message )
 
 ```verum
 mount core.mac.hmac.{
-    HmacSha256, PreparedHmacSha256, hmac_sha256,
-    HmacSha384, hmac_sha384,
-    HmacSha512, hmac_sha512,
-    HmacSha1, hmac_sha1,
+    HmacSha256, PreparedHmacSha256, hmac_sha256, verify_hmac_sha256,
+    HmacSha384, hmac_sha384, verify_hmac_sha384,
+    HmacSha512, hmac_sha512, verify_hmac_sha512,
+    HmacSha1, hmac_sha1, verify_hmac_sha1,
 };
 ```
 
 | 类型 / 函数 | 输出大小 | 方法 / 签名 | 典型用途 |
 |---|---|---|---|
-| `HmacSha256` / `hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`、`update(&mut self, &[Byte])`、`finalize(self)` / `hmac_sha256(key, data)` | 默认 MAC、TLS 1.3 SHA-256、JWT HS256、HKDF/PBKDF2 |
-| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`、`mac(&self, data: &[Byte]) -> [Byte; 32]` | 预吸收内/外层填充，用于同一密钥下的重复 MAC（如 PBKDF2 循环） |
-| `HmacSha384` / `hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`、`update(&mut self, &[Byte])`、`finalize(self)` / `hmac_sha384(key, data)` | TLS 1.3 AES-256-GCM-SHA384、JWT HS384 |
-| `HmacSha512` / `hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`、`update(&mut self, &[Byte])`、`finalize(self)` / `hmac_sha512(key, data)` | JWT HS512、宽输出密钥派生 |
-| `HmacSha1` / `hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`、`update(&mut self, &[Byte])`、`finalize(self)` / `hmac_sha1(key, data)` | 遗留协议互操作（RFC 4226 HOTP、RFC 6238 TOTP） |
+| `HmacSha256` / `hmac_sha256` / `verify_hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`、`update(&mut self, &[Byte])`、`finalize(self)`、`verify(self, &[Byte; 32]) -> Bool` / `hmac_sha256(key, data)` / `verify_hmac_sha256(key, data, expected)` | 默认 MAC、TLS 1.3 SHA-256、JWT HS256、HKDF/PBKDF2 |
+| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`、`mac(&self, data: &[Byte]) -> [Byte; 32]`、`verify(&self, data: &[Byte], expected: &[Byte; 32]) -> Bool` | 预吸收内/外层填充，用于同一密钥下的重复 MAC 与恒定时间验证 |
+| `HmacSha384` / `hmac_sha384` / `verify_hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`、`update(&mut self, &[Byte])`、`finalize(self)`、`verify(self, &[Byte; 48]) -> Bool` / `hmac_sha384(key, data)` / `verify_hmac_sha384(key, data, expected)` | TLS 1.3 AES-256-GCM-SHA384、JWT HS384 |
+| `HmacSha512` / `hmac_sha512` / `verify_hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`、`update(&mut self, &[Byte])`、`finalize(self)`、`verify(self, &[Byte; 64]) -> Bool` / `hmac_sha512(key, data)` / `verify_hmac_sha512(key, data, expected)` | JWT HS512、宽输出密钥派生 |
+| `HmacSha1` / `hmac_sha1` / `verify_hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`、`update(&mut self, &[Byte])`、`finalize(self)`、`verify(self, &[Byte; 20]) -> Bool` / `hmac_sha1(key, data)` / `verify_hmac_sha1(key, data, expected)` | 遗留协议互操作（RFC 4226 HOTP、RFC 6238 TOTP） |
+
+所有 `.verify(...)` 方法与 `verify_hmac_*` 独立函数均直接委托给 [`core.subtle.constant_time.constant_time_eq`](/zh/docs/stdlib/subtle)，避免调用方误入提前返回的 `==` 比较陷阱。
 
 ### 使用 `PreparedHmacSha256` 复用密钥 {#key-reuse-with-preparedhmacsha256}
 
@@ -143,7 +145,7 @@ fn sign_large_stream<R: Read>(reader: &mut R, key: &[Byte]) -> Result<[Byte; 32]
 ```verum
 mount core.mac.poly1305.{
     Poly1305, Poly1305Key, Poly1305Tag,
-    poly1305_mac,
+    poly1305_mac, poly1305_verify,
     KEY_SIZE, TAG_SIZE,
 };
 
@@ -158,10 +160,12 @@ implement Poly1305 {
     public fn new(key: &Poly1305Key) -> Poly1305;
     public fn update(&mut self, data: &[Byte]);
     public fn finalize(self) -> Poly1305Tag;
+    public fn verify(self, expected: &Poly1305Tag) -> Bool;
 }
 
 // 一次性接口
 public fn poly1305_mac(key: &Poly1305Key, data: &[Byte]) -> Poly1305Tag;
+public fn poly1305_verify(key: &Poly1305Key, data: &[Byte], expected: &Poly1305Tag) -> Bool;
 ```
 
 ### 快速示例 {#quick-example}

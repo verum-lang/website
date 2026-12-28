@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: mac — HMAC + Poly1305
 description: "키 기반 메시지 인증 코드 — HMAC-SHA-{256, 384, 512, 1} 및 Poly1305 일회용 인증자."
-status: unverified
-status_detail: "순수 Verum HMAC 및 Poly1305 구현입니다. Poly1305 및 HMAC 스위트는 적합성 인벤토리에서 unverified 상태이며, 인터프리터 기지답(known-answer) 검사가 HMAC-SHA-256과 PreparedHmacSha256을 다룹니다."
+status: partial
+status_detail: "순수 Verum HMAC 및 Poly1305 구현입니다. core-tests/mac/hmac 및 core-tests/mac/poly1305의 인터프리터 적합성 스위트가 RFC 4231(SHA-256/384/512), RFC 2202(SHA-1), RFC 8439 §2.5.2(Poly1305), 스트리밍 청크 동등성, 긴 키 사전 해싱 및 상수 시간 verify 긍정/부정 검사를 검증합니다. 네이티브 AOT 동등성은 별도 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/mac"
-canonicalSha256: "9add09faf403b01e"
+canonicalSha256: "3b2eaed9c198545c"
 slug: "/ko/docs/stdlib/mac"
 ---
 
@@ -45,20 +45,22 @@ HMAC(key, message) = H( (key' XOR 0x5C...) || H( (key' XOR 0x36...) || message )
 
 ```verum
 mount core.mac.hmac.{
-    HmacSha256, PreparedHmacSha256, hmac_sha256,
-    HmacSha384, hmac_sha384,
-    HmacSha512, hmac_sha512,
-    HmacSha1, hmac_sha1,
+    HmacSha256, PreparedHmacSha256, hmac_sha256, verify_hmac_sha256,
+    HmacSha384, hmac_sha384, verify_hmac_sha384,
+    HmacSha512, hmac_sha512, verify_hmac_sha512,
+    HmacSha1, hmac_sha1, verify_hmac_sha1,
 };
 ```
 
 | 타입 / 함수 | 출력 크기 | 메서드 / 시그니처 | 대표 용도 |
 |---|---|---|---|
-| `HmacSha256` / `hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha256(key, data)` | 기본 MAC, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
-| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]` | 동일 키로 반복 MAC 계산을 위해 사전 흡수된 내부/외부 패드(예: PBKDF2 루프) |
-| `HmacSha384` / `hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha384(key, data)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
-| `HmacSha512` / `hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha512(key, data)` | JWT HS512, 광폭 출력 키 유도 |
-| `HmacSha1` / `hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha1(key, data)` | 레거시 프로토콜 상호 운용 (RFC 4226 HOTP, RFC 6238 TOTP) |
+| `HmacSha256` / `hmac_sha256` / `verify_hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 32]) -> Bool` / `hmac_sha256(key, data)` / `verify_hmac_sha256(key, data, expected)` | 기본 MAC, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
+| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]`, `verify(&self, data: &[Byte], expected: &[Byte; 32]) -> Bool` | 동일 키로 반복 MAC 계산 및 상수 시간 검증을 위해 사전 흡수된 내부/외부 패드 |
+| `HmacSha384` / `hmac_sha384` / `verify_hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 48]) -> Bool` / `hmac_sha384(key, data)` / `verify_hmac_sha384(key, data, expected)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
+| `HmacSha512` / `hmac_sha512` / `verify_hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 64]) -> Bool` / `hmac_sha512(key, data)` / `verify_hmac_sha512(key, data, expected)` | JWT HS512, 광폭 출력 키 유도 |
+| `HmacSha1` / `hmac_sha1` / `verify_hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 20]) -> Bool` / `hmac_sha1(key, data)` / `verify_hmac_sha1(key, data, expected)` | 레거시 프로토콜 상호 운용 (RFC 4226 HOTP, RFC 6238 TOTP) |
+
+모든 `.verify(...)` 메서드와 `verify_hmac_*` 자유 함수는 [`core.subtle.constant_time.constant_time_eq`](/ko/docs/stdlib/subtle)에 직접 위임하므로 호출자가 조기 종료되는 `==` 비교에 빠지지 않습니다.
 
 ### `PreparedHmacSha256`을 통한 키 재사용 {#key-reuse-with-preparedhmacsha256}
 
@@ -160,7 +162,7 @@ Wegman–Carter **일회용** 인증자입니다.
 ```verum
 mount core.mac.poly1305.{
     Poly1305, Poly1305Key, Poly1305Tag,
-    poly1305_mac,
+    poly1305_mac, poly1305_verify,
     KEY_SIZE, TAG_SIZE,
 };
 
@@ -175,10 +177,12 @@ implement Poly1305 {
     public fn new(key: &Poly1305Key) -> Poly1305;
     public fn update(&mut self, data: &[Byte]);
     public fn finalize(self) -> Poly1305Tag;
+    public fn verify(self, expected: &Poly1305Tag) -> Bool;
 }
 
 // 단발성
 public fn poly1305_mac(key: &Poly1305Key, data: &[Byte]) -> Poly1305Tag;
+public fn poly1305_verify(key: &Poly1305Key, data: &[Byte], expected: &Poly1305Tag) -> Bool;
 ```
 
 ### 빠른 예제 {#quick-example}

@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — Prometheus 및 OTel 호환 계측"
 description: "잠금 없는(lock-free) Counter, UpDownCounter, Gauge, Histogram 프리미티브, 제한된 카디널리티의 Registry 스냅샷, AtomicF64, Prometheus 텍스트 형식(0.0.4) 인코딩, 플러그형 MetricsExporter 프로토콜 및 Dropwizard 스타일 EWMA 비율 미터."
 status: partial
-status_detail: "인터프리터 적합성 테스트는 core.metrics.ewma(stable)에서 통과하며, core.metrics.label(regression-only)과 core.metrics.histogram 및 core.metrics.value를 부분적으로 다룹니다. 레지스트리, 익스포터, 계측기 및 Prometheus 텍스트 인코딩은 미검증 상태입니다."
+status_detail: "인터프리터 적합성 테스트는 core.metrics.ewma(stable)에서 통과하며, core.metrics.instrument, core.metrics.prometheus, core.metrics.histogram, core.metrics.value, core.metrics.registry 및 core.metrics.exporter(partial)와 core.metrics.label(regression-only)을 다룹니다. 네이티브 AOT 동등성은 별도 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "c6ae9429c854baa6"
+canonicalSha256: "bb8907226837248d"
 slug: "/ko/docs/stdlib/metrics"
 ---
 
@@ -87,11 +87,15 @@ http_requests_total{method="GET"} 3
 | `Gauge` | `new()`, `set(v: Float)`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | 임의 값; `NaN` 및 무한 입력은 조용히 무시 | `gauge` | `ObservableGauge` |
 | `Histogram` | `new(buckets)`, `observe(value: Float)`, `snapshot() -> HistogramSnapshot` | 버킷별 누적 `AtomicU64` 횟수, `AtomicU64` 총 횟수, `AtomicF64` 합계 | `histogram` | `Histogram` |
 
-모든 스칼라 계측기는 `MemoryOrdering.Relaxed`를 사용해 `AtomicF64`에 값을
-저장합니다. 히스토그램 버킷 갱신 역시 관측이 잠금 없이 유지되도록
-`MemoryOrdering.Relaxed`를 사용하므로, 동시 스크랩(scrape) 시 버킷, 총 횟수
-및 합계 사이에 약간의 읽기 편차가 관측될 수 있습니다. 스칼라 계측기와 달리
-`Histogram.observe`는 `NaN`이나 무한 입력을 필터링하지 않습니다.
+모든 스칼라 계측기(`Counter`, `UpDownCounter`, `Gauge`), `AtomicF64`, `Histogram`,
+`MetricFamily`, `Registry` 및 네 가지 등록 핸들 모두는 `Send`와 `Sync`를
+구현합니다(또한 스칼라 계측기는 `Default`와 `Debug`를, `Registry`는 `Default`를,
+`AtomicF64`와 `Histogram`은 `Debug`를 구현합니다). 모든 스칼라 계측기는
+`MemoryOrdering.Relaxed`를 사용해 `AtomicF64`에 값을 저장합니다. 히스토그램
+버킷 갱신 역시 관측이 잠금 없이 유지되도록 `MemoryOrdering.Relaxed`를 사용하므로,
+동시 스크랩(scrape) 시 버킷, 총 횟수 및 합계 사이에 약간의 읽기 편차가
+관측될 수 있습니다. 스칼라 계측기와 달리 `Histogram.observe`는 `NaN`이나 무한
+입력을 필터링하지 않습니다.
 
 ### `Gauge` 및 `UpDownCounter` 예제 {#gauge-and-updowncounter-example}
 
@@ -184,10 +188,15 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 ### `LabelSet` API (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
 `LabelSet`은 패밀리의 `label_names` 순서와 일치하는 정렬된 `List<LabelValue>` 값을
-저장합니다: `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`,
-`LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`,
-`values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`,
-`equals(&self, other: &LabelSet) -> Bool`(순서 구분), `clone(&self) -> LabelSet`.
+저장하고 `PartialEq`, `Eq`, `Clone`, `Default` 및 `Debug`를 구현합니다: `LabelSet.new()`,
+`LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`,
+`push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`,
+`len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool`(순서 구분),
+`clone(&self) -> LabelSet`.
+
+`MetricKind`는 `PartialEq`, `Eq`, `Clone`, `Copy`, `Display` 및 `Debug`를 구현합니다.
+`HistogramBuckets`는 `PartialEq`, `Eq`, `Clone`, `Default` 및 `Debug`를 구현하며,
+`HistogramSnapshot`은 `PartialEq`, `Eq`, `Clone` 및 `Debug`를 구현합니다.
 
 ### `Registry.snapshot()` 및 `MetricFamily` {#registry-snapshot-and-metricfamily}
 
@@ -251,7 +260,7 @@ implement MetricsExporter for StdoutPrometheusExporter {
 }
 ```
 
-`ExportResult`는 `Success`와 `Failure(Text)` 두 가지 배리언트를 가집니다.
+`ExportResult`는 `Success`와 `Failure(Text)` 두 가지 배리언트를 가지며 `PartialEq`, `Eq`, `Clone`, `Display` 및 `Debug`를 구현합니다.
 
 ## 잠금 없는 `AtomicF64` (`core.metrics.value`) {#lock-free-atomicf64-core-metrics-value}
 
@@ -328,12 +337,13 @@ fn sample_estimators(rtt_ms: Float) {
 | 하위 모듈 | 상태 | 적합성 스위트 |
 | --- | --- | --- |
 | `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.instrument` | **partial** | [core-tests/metrics/instrument](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/instrument) |
+| `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
 | `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
-| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
-| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
-| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | 아직 독립 스위트 디렉터리 없음 |
+| `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 
 ## 참고 항목 {#see-also}
 

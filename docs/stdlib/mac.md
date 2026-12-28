@@ -2,8 +2,8 @@
 sidebar_position: 7
 title: mac — HMAC + Poly1305
 description: Keyed message-authentication codes — HMAC-SHA-{256, 384, 512, 1} and Poly1305 one-time authenticator.
-status: unverified
-status_detail: "Pure-Verum HMAC and Poly1305 implementations. Poly1305 and HMAC suites remain unverified in the conformance inventory; interpreter known-answer checks cover HMAC-SHA-256 and PreparedHmacSha256."
+status: partial
+status_detail: "Pure-Verum HMAC and Poly1305 implementations. Interpreter conformance suites in core-tests/mac/hmac and core-tests/mac/poly1305 verify RFC 4231 (SHA-256/384/512), RFC 2202 (SHA-1), RFC 8439 §2.5.2 (Poly1305), streaming chunk parity, long-key pre-hashing, and constant-time verify positive/negative checks; native AOT parity requires separate validation."
 ---
 
 # `core.mac` — message authentication codes (keyed)
@@ -47,20 +47,22 @@ naive `H(key || message)` schemes over Merkle–Damgård hashes.
 
 ```verum
 mount core.mac.hmac.{
-    HmacSha256, PreparedHmacSha256, hmac_sha256,
-    HmacSha384, hmac_sha384,
-    HmacSha512, hmac_sha512,
-    HmacSha1, hmac_sha1,
+    HmacSha256, PreparedHmacSha256, hmac_sha256, verify_hmac_sha256,
+    HmacSha384, hmac_sha384, verify_hmac_sha384,
+    HmacSha512, hmac_sha512, verify_hmac_sha512,
+    HmacSha1, hmac_sha1, verify_hmac_sha1,
 };
 ```
 
 | Type / Function | Output size | Methods / Signature | Typical use |
 |---|---|---|---|
-| `HmacSha256` / `hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha256(key, data)` | Default MAC, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
-| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]` | Pre-absorbed inner/outer pads for repeated MACs under one key (e.g. PBKDF2 loops) |
-| `HmacSha384` / `hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha384(key, data)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
-| `HmacSha512` / `hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha512(key, data)` | JWT HS512, wide-output key derivation |
-| `HmacSha1` / `hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha1(key, data)` | Legacy protocol interop (RFC 4226 HOTP, RFC 6238 TOTP) |
+| `HmacSha256` / `hmac_sha256` / `verify_hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 32]) -> Bool` / `hmac_sha256(key, data)` / `verify_hmac_sha256(key, data, expected)` | Default MAC, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
+| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]`, `verify(&self, data: &[Byte], expected: &[Byte; 32]) -> Bool` | Pre-absorbed inner/outer pads for repeated MACs and constant-time verification under one key |
+| `HmacSha384` / `hmac_sha384` / `verify_hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 48]) -> Bool` / `hmac_sha384(key, data)` / `verify_hmac_sha384(key, data, expected)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
+| `HmacSha512` / `hmac_sha512` / `verify_hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 64]) -> Bool` / `hmac_sha512(key, data)` / `verify_hmac_sha512(key, data, expected)` | JWT HS512, wide-output key derivation |
+| `HmacSha1` / `hmac_sha1` / `verify_hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 20]) -> Bool` / `hmac_sha1(key, data)` / `verify_hmac_sha1(key, data, expected)` | Legacy protocol interop (RFC 4226 HOTP, RFC 6238 TOTP) |
+
+All `.verify(...)` methods and `verify_hmac_*` free functions delegate directly to [`core.subtle.constant_time.constant_time_eq`](/docs/stdlib/subtle) so callers never fall into early-exit `==` comparisons.
 
 ### Key reuse with `PreparedHmacSha256`
 
@@ -170,7 +172,7 @@ or protocol that supplies a guaranteed single-use key.
 ```verum
 mount core.mac.poly1305.{
     Poly1305, Poly1305Key, Poly1305Tag,
-    poly1305_mac,
+    poly1305_mac, poly1305_verify,
     KEY_SIZE, TAG_SIZE,
 };
 
@@ -185,10 +187,12 @@ implement Poly1305 {
     public fn new(key: &Poly1305Key) -> Poly1305;
     public fn update(&mut self, data: &[Byte]);
     public fn finalize(self) -> Poly1305Tag;
+    public fn verify(self, expected: &Poly1305Tag) -> Bool;
 }
 
 // One-shot
 public fn poly1305_mac(key: &Poly1305Key, data: &[Byte]) -> Poly1305Tag;
+public fn poly1305_verify(key: &Poly1305Key, data: &[Byte], expected: &Poly1305Tag) -> Bool;
 ```
 
 ### Quick example

@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "mac — HMAC + Poly1305"
 description: "Schlüsselbasierte Nachrichtenauthentifizierungscodes — HMAC-SHA-{256, 384, 512, 1} und der Einmal-Authentifikator Poly1305."
-status: unverified
-status_detail: "HMAC- und Poly1305-Implementierungen in reinem Verum. Poly1305- und HMAC-Suiten sind im Konformitätsinventar weiterhin unverifiziert; Known-Answer-Prüfungen im Interpreter decken HMAC-SHA-256 und PreparedHmacSha256 ab."
+status: partial
+status_detail: "HMAC- und Poly1305-Implementierungen in reinem Verum. Interpreter-Konformitätssuiten in core-tests/mac/hmac und core-tests/mac/poly1305 verifizieren RFC 4231 (SHA-256/384/512), RFC 2202 (SHA-1), RFC 8439 §2.5.2 (Poly1305), Streaming-Chunk-Parität, Vorab-Hashing langer Schlüssel sowie Positiv-/Negativprüfungen der laufzeitkonstanten Verifikation; native AOT-Parität erfordert eine gesonderte Validierung."
 locale: "de"
 canonicalId: "stdlib/mac"
-canonicalSha256: "9add09faf403b01e"
+canonicalSha256: "3b2eaed9c198545c"
 slug: "/de/docs/stdlib/mac"
 ---
 
@@ -53,20 +53,25 @@ naive `H(key || message)`-Schemata auf Merkle–Damgård-Hashes brechen.
 
 ```verum
 mount core.mac.hmac.{
-    HmacSha256, PreparedHmacSha256, hmac_sha256,
-    HmacSha384, hmac_sha384,
-    HmacSha512, hmac_sha512,
-    HmacSha1, hmac_sha1,
+    HmacSha256, PreparedHmacSha256, hmac_sha256, verify_hmac_sha256,
+    HmacSha384, hmac_sha384, verify_hmac_sha384,
+    HmacSha512, hmac_sha512, verify_hmac_sha512,
+    HmacSha1, hmac_sha1, verify_hmac_sha1,
 };
 ```
 
 | Typ / Funktion | Ausgabegröße | Methoden / Signatur | Typische Verwendung |
 |---|---|---|---|
-| `HmacSha256` / `hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha256(key, data)` | Standard-MAC, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
-| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]` | Vorabsorbierte innere/äußere Pads für wiederholte MACs unter einem Schlüssel (z. B. PBKDF2-Schleifen) |
-| `HmacSha384` / `hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha384(key, data)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
-| `HmacSha512` / `hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha512(key, data)` | JWT HS512, Schlüsselableitung mit breiter Ausgabe |
-| `HmacSha1` / `hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha1(key, data)` | Interoperabilität mit Altprotokollen (RFC 4226 HOTP, RFC 6238 TOTP) |
+| `HmacSha256` / `hmac_sha256` / `verify_hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 32]) -> Bool` / `hmac_sha256(key, data)` / `verify_hmac_sha256(key, data, expected)` | Standard-MAC, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
+| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]`, `verify(&self, data: &[Byte], expected: &[Byte; 32]) -> Bool` | Vorabsorbierte innere/äußere Pads für wiederholte MACs und laufzeitkonstante Verifikation unter einem Schlüssel |
+| `HmacSha384` / `hmac_sha384` / `verify_hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 48]) -> Bool` / `hmac_sha384(key, data)` / `verify_hmac_sha384(key, data, expected)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
+| `HmacSha512` / `hmac_sha512` / `verify_hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 64]) -> Bool` / `hmac_sha512(key, data)` / `verify_hmac_sha512(key, data, expected)` | JWT HS512, Schlüsselableitung mit breiter Ausgabe |
+| `HmacSha1` / `hmac_sha1` / `verify_hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 20]) -> Bool` / `hmac_sha1(key, data)` / `verify_hmac_sha1(key, data, expected)` | Interoperabilität mit Altprotokollen (RFC 4226 HOTP, RFC 6238 TOTP) |
+
+Alle `.verify(...)`-Methoden und die freien `verify_hmac_*`-Funktionen
+delegieren direkt an
+[`core.subtle.constant_time.constant_time_eq`](/de/docs/stdlib/subtle),
+sodass Aufrufer niemals in vorzeitig abbrechende `==`-Vergleiche geraten.
 
 ### Schlüsselwiederverwendung mit `PreparedHmacSha256` {#key-reuse-with-preparedhmacsha256}
 
@@ -182,7 +187,7 @@ bereitstellt.
 ```verum
 mount core.mac.poly1305.{
     Poly1305, Poly1305Key, Poly1305Tag,
-    poly1305_mac,
+    poly1305_mac, poly1305_verify,
     KEY_SIZE, TAG_SIZE,
 };
 
@@ -197,10 +202,12 @@ implement Poly1305 {
     public fn new(key: &Poly1305Key) -> Poly1305;
     public fn update(&mut self, data: &[Byte]);
     public fn finalize(self) -> Poly1305Tag;
+    public fn verify(self, expected: &Poly1305Tag) -> Bool;
 }
 
 // Einmalig
 public fn poly1305_mac(key: &Poly1305Key, data: &[Byte]) -> Poly1305Tag;
+public fn poly1305_verify(key: &Poly1305Key, data: &[Byte], expected: &Poly1305Tag) -> Bool;
 ```
 
 ### Kurzes Beispiel {#quick-example}

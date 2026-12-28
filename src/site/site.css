@@ -111,15 +111,17 @@ button, summary { cursor: pointer; }
   text-decoration: underline;
   text-underline-offset: 0.38em;
 }
-.header-actions { display: flex; gap: 4px; align-items: center; }
+.header-actions { display: flex; gap: 6px; align-items: center; }
 .site-header .header-github {
-  font: 600 0.78rem/1 var(--verum-font-mono);
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  font: 600 0.75rem/1 var(--verum-font-mono);
   color: var(--verum-text-muted);
   text-decoration: none;
-  padding: 9px 11px;
+  padding: 0 11px;
   border: 1px solid var(--verum-border);
   border-radius: var(--verum-radius);
-  margin-inline-end: 4px;
   white-space: nowrap;
 }
 .site-header .header-github:hover { color: var(--verum-accent); border-color: var(--verum-accent); }
@@ -1178,7 +1180,7 @@ button, summary { cursor: pointer; }
 }
 
 @media (max-width: 1120px) {
-  .header-navigation, .main-navigation, .header-github { display: none; }
+  .header-navigation, .main-navigation, .site-header .header-github { display: none; }
   .header-actions { margin-left: auto; }
   .mobile-nav { display: block; }
   .static-navigation { display: block; }
@@ -1220,6 +1222,7 @@ button, summary { cursor: pointer; }
 @media (max-width: 640px) {
   .verum-site { --site-gutter: 20px; --site-header-height: 62px; }
   .site-header { gap: 8px; }
+  .header-actions { gap: 4px; }
   .home h1 { font-size: clamp(2.25rem, 11.5vw, 3.5rem); }
   .hero-grid { padding: 32px 0; }
   .hero-lead { font-size: 1.0625rem; margin: 16px 0 20px; }

@@ -31,13 +31,18 @@ export function LocaleSelector({ locale, currentPath, disabled = false }: Locale
         endIcon={<ChevronDownIcon fontSize="small" />}
         sx={{
           minWidth: 0,
-          px: 1.1,
-          py: 0.35,
-          minHeight: 30,
+          px: 1.15,
+          py: 0,
+          minHeight: 34,
+          height: 34,
           fontFamily: 'var(--verum-font-mono)',
           fontSize: '0.75rem',
           borderColor: 'var(--verum-border)',
           color: 'var(--verum-text-muted)',
+          '&:hover': {
+            borderColor: 'var(--verum-accent)',
+            color: 'var(--verum-accent)',
+          },
         }}
       >
         {currentCode}

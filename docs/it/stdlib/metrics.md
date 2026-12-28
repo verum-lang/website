@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — Strumentazione compatibile con Prometheus e OTel"
 description: "Primitive lock-free Counter, UpDownCounter, Gauge e Histogram, istantanee Registry a cardinalità limitata, AtomicF64, codifica testuale Prometheus (0.0.4), protocollo estensibile MetricsExporter e misuratori di tasso EWMA in stile Dropwizard."
 status: partial
-status_detail: "I test di conformità nell'interprete passano per core.metrics.ewma (stable), coprono core.metrics.label (regression-only) e coprono parzialmente core.metrics.histogram e core.metrics.value; registry, exporter, instrument e codifica testuale Prometheus restano non verificati."
+status_detail: "I test di conformità nell'interprete passano per core.metrics.ewma (stable), coprono core.metrics.instrument, core.metrics.prometheus, core.metrics.histogram, core.metrics.value, core.metrics.registry e core.metrics.exporter (partial) e core.metrics.label (regression-only); la parità AOT nativa richiede una validazione separata."
 locale: "it"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "c6ae9429c854baa6"
+canonicalSha256: "bb8907226837248d"
 slug: "/it/docs/stdlib/metrics"
 ---
 
@@ -76,7 +76,7 @@ http_requests_total{method="GET"} 3
 | `Gauge` | `new()`, `set(v: Float)`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Valore arbitrario; scarta silenziosamente input `NaN` e infiniti | `gauge` | `ObservableGauge` |
 | `Histogram` | `new(buckets)`, `observe(value: Float)`, `snapshot() -> HistogramSnapshot` | Conteggi cumulativi `AtomicU64` per bucket, conteggio totale `AtomicU64`, somma `AtomicF64` | `histogram` | `Histogram` |
 
-Tutti gli strumenti scalari memorizzano i valori in `AtomicF64` usando `MemoryOrdering.Relaxed`. Anche gli aggiornamenti dei bucket dell'istogramma usano `MemoryOrdering.Relaxed` affinché le osservazioni restino lock-free; gli scrape concorrenti possono osservare un lieve disallineamento in lettura tra bucket, conteggio e somma. A differenza degli strumenti scalari, `Histogram.observe` non filtra gli input `NaN` o infiniti.
+Tutti gli strumenti scalari (`Counter`, `UpDownCounter`, `Gauge`), `AtomicF64`, `Histogram`, `MetricFamily`, `Registry` e tutti e quattro gli handle di registrazione implementano `Send` e `Sync` (oltre a `Default` e `Debug` sugli strumenti scalari, `Default` su `Registry` e `Debug` su `AtomicF64` e `Histogram`). Tutti gli strumenti scalari memorizzano i valori in `AtomicF64` usando `MemoryOrdering.Relaxed`. Anche gli aggiornamenti dei bucket dell'istogramma usano `MemoryOrdering.Relaxed` affinché le osservazioni restino lock-free; gli scrape concorrenti possono osservare un lieve disallineamento in lettura tra bucket, conteggio e somma. A differenza degli strumenti scalari, `Histogram.observe` non filtra gli input `NaN` o infiniti.
 
 ### Esempio di `Gauge` e `UpDownCounter` {#gauge-and-updowncounter-example}
 
@@ -158,7 +158,9 @@ Ciascuna registrazione restituisce un handle (`CounterHandle`, `UpDownCounterHan
 
 ### API `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
-`LabelSet` memorizza valori ordinati `List<LabelValue>` (corrispondenti all'ordine di `label_names` della famiglia): `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (sensibile all'ordine) e `clone(&self) -> LabelSet`.
+`LabelSet` memorizza valori ordinati `List<LabelValue>` (corrispondenti all'ordine di `label_names` della famiglia) e implementa `PartialEq`, `Eq`, `Clone`, `Default` e `Debug`: `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (sensibile all'ordine) e `clone(&self) -> LabelSet`.
+
+`MetricKind` implementa `PartialEq`, `Eq`, `Clone`, `Copy`, `Display` e `Debug`. `HistogramBuckets` implementa `PartialEq`, `Eq`, `Clone`, `Default` e `Debug`, mentre `HistogramSnapshot` implementa `PartialEq`, `Eq`, `Clone` e `Debug`.
 
 ### `Registry.snapshot()` e `MetricFamily` {#registry-snapshot-and-metricfamily}
 
@@ -214,7 +216,7 @@ implement MetricsExporter for StdoutPrometheusExporter {
 }
 ```
 
-`ExportResult` possiede due varianti: `Success` e `Failure(Text)`.
+`ExportResult` possiede due varianti — `Success` e `Failure(Text)` — e implementa `PartialEq`, `Eq`, `Clone`, `Display` e `Debug`.
 
 ## `AtomicF64` lock-free (`core.metrics.value`) {#lock-free-atomicf64-core-metrics-value}
 
@@ -286,12 +288,13 @@ Ogni `MetricFamily` limita le serie memorizzate a `MAX_LABEL_CARDINALITY_PER_FAM
 | Sottomodulo | Stato | Suite di conformità |
 | --- | --- | --- |
 | `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.instrument` | **partial** | [core-tests/metrics/instrument](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/instrument) |
+| `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
 | `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
-| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
-| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
-| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | Nessuna directory di suite autonoma al momento |
+| `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 
 ## Vedere anche {#see-also}
 

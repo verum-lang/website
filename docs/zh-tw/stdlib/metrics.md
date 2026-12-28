@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — 相容於 Prometheus 與 OTel 的監控埋點"
 description: "無鎖 Counter、UpDownCounter、Gauge 與 Histogram 原語、有界基數 Registry 快照、AtomicF64、Prometheus 文字格式（0.0.4）編碼器、可插拔 MetricsExporter 協定與 Dropwizard 風格的 EWMA 速率計量器。"
 status: partial
-status_detail: "直譯器一致性測試在 core.metrics.ewma（stable）通過、涵蓋 core.metrics.label（regression-only），並部分涵蓋 core.metrics.histogram 與 core.metrics.value；登錄表、匯出器、儀器與 Prometheus 文字編碼仍為 unverified。"
+status_detail: "直譯器一致性測試在 core.metrics.ewma（stable）通過、涵蓋 core.metrics.instrument、core.metrics.prometheus、core.metrics.histogram、core.metrics.value、core.metrics.registry 與 core.metrics.exporter（partial），以及 core.metrics.label（regression-only）；原生 AOT 一致性需另行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "c6ae9429c854baa6"
+canonicalSha256: "bb8907226837248d"
 slug: "/zh-tw/docs/stdlib/metrics"
 ---
 
@@ -76,7 +76,7 @@ http_requests_total{method="GET"} 3
 | `Gauge` | `new()`、`set(v: Float)`、`inc()`、`dec()`、`add(v: Float)`、`sub(v: Float)`、`value() -> Float` | 任意數值；靜默捨棄 `NaN` 與無限大輸入 | `gauge` | `ObservableGauge` |
 | `Histogram` | `new(buckets)`、`observe(value: Float)`、`snapshot() -> HistogramSnapshot` | 每個桶（bucket）的累積 `AtomicU64` 計數、`AtomicU64` 總次數、`AtomicF64` 總和 | `histogram` | `Histogram` |
 
-所有純量儀器皆使用 `MemoryOrdering.Relaxed` 將數值儲存於 `AtomicF64` 中。直方圖桶更新同樣使用 `MemoryOrdering.Relaxed` 以維持觀測操作的無鎖特性；並行擷取（scrape）時，在各個桶、總次數與總和之間可能會觀察到輕微的讀取偏差。與純量儀器不同，`Histogram.observe` 不會過濾 `NaN` 或無限大輸入。
+所有純量儀器（`Counter`、`UpDownCounter`、`Gauge`）、`AtomicF64`、`Histogram`、`MetricFamily`、`Registry` 與四種登錄控制代碼皆實作 `Send` 與 `Sync`（此外純量儀器實作 `Default` 與 `Debug`，`Registry` 實作 `Default`，而 `AtomicF64` 與 `Histogram` 實作 `Debug`）。所有純量儀器皆使用 `MemoryOrdering.Relaxed` 將數值儲存於 `AtomicF64` 中。直方圖桶更新同樣使用 `MemoryOrdering.Relaxed` 以維持觀測操作的無鎖特性；並行擷取（scrape）時，在各個桶、總次數與總和之間可能會觀察到輕微的讀取偏差。與純量儀器不同，`Histogram.observe` 不會過濾 `NaN` 或無限大輸入。
 
 ### `Gauge` 與 `UpDownCounter` 範例 {#gauge-and-updowncounter-example}
 
@@ -158,7 +158,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### `LabelSet` API（`core.metrics.label`） {#labelset-api-core-metrics-label}
 
-`LabelSet` 儲存依序排列的 `List<LabelValue>` 值（對應家族的 `label_names` 順序）：`LabelSet.new()`、`LabelSet.from_slice(values: &[&Text])`、`LabelSet.from_list(values: List<LabelValue>)`、`push(&mut self, value: LabelValue)`、`values(&self) -> &List<LabelValue>`、`len(&self) -> Int`、`is_empty(&self) -> Bool`、`equals(&self, other: &LabelSet) -> Bool`（區分順序），以及 `clone(&self) -> LabelSet`。
+`LabelSet` 儲存依序排列的 `List<LabelValue>` 值（對應家族的 `label_names` 順序）並實作 `PartialEq`、`Eq`、`Clone`、`Default` 與 `Debug`：`LabelSet.new()`、`LabelSet.from_slice(values: &[&Text])`、`LabelSet.from_list(values: List<LabelValue>)`、`push(&mut self, value: LabelValue)`、`values(&self) -> &List<LabelValue>`、`len(&self) -> Int`、`is_empty(&self) -> Bool`、`equals(&self, other: &LabelSet) -> Bool`（區分順序），以及 `clone(&self) -> LabelSet`。
+
+`MetricKind` 實作 `PartialEq`、`Eq`、`Clone`、`Copy`、`Display` 與 `Debug`。`HistogramBuckets` 實作 `PartialEq`、`Eq`、`Clone`、`Default` 與 `Debug`，而 `HistogramSnapshot` 實作 `PartialEq`、`Eq`、`Clone` 與 `Debug`。
 
 ### `Registry.snapshot()` 與 `MetricFamily` {#registry-snapshot-and-metricfamily}
 
@@ -214,7 +216,7 @@ implement MetricsExporter for StdoutPrometheusExporter {
 }
 ```
 
-`ExportResult` 有兩個變體：`Success` 與 `Failure(Text)`。
+`ExportResult` 有兩個變體——`Success` 與 `Failure(Text)`——並實作 `PartialEq`、`Eq`、`Clone`、`Display` 與 `Debug`。
 
 ## 無鎖 `AtomicF64`（`core.metrics.value`） {#lock-free-atomicf64-core-metrics-value}
 
@@ -286,12 +288,13 @@ fn sample_estimators(rtt_ms: Float) {
 | 子模組 | 狀態 | 一致性測試套件 |
 | --- | --- | --- |
 | `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.instrument` | **partial** | [core-tests/metrics/instrument](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/instrument) |
+| `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
 | `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
-| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
-| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
-| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | 尚無獨立測試套件目錄 |
+| `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 
 ## 另請參閱 {#see-also}
 

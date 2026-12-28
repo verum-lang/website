@@ -61,7 +61,7 @@ export const EXTRA_ARCHITECTURE_MATRICES: Record<Exclude<SiteLocale, 'en' | 'ru'
           {
             subject: 'Формальний верифікатор і ядро доведень',
             detail: 'Типи-уточнення, контракти requires/ensures, тактики, ядро verum-native/1',
-            mechanism: 'Подвійна перевірка (підстановка + NbE) і розвантаження зобов’язань у солверах',
+            mechanism: 'Подвійна перевірка (підстановка + NbE) і розвантаження зобов’язань у розв’язувачах',
             badge: 'Верифікація',
             tone: 'warning',
           },

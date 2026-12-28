@@ -16,6 +16,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'Темний UI',
     lightBadge: 'Світлий UI',
     zoomTitle: 'Відкрити на весь екран',
+    shotPrefix: 'СТУДІЯ',
     screens: [
       {
         id: 'workspace',
@@ -98,6 +99,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'UI oscura',
     lightBadge: 'UI clara',
     zoomTitle: 'Ver a pantalla completa',
+    shotPrefix: 'ESTUDIO',
     screens: [
       {
         id: 'workspace',
@@ -180,6 +182,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'UI sombre',
     lightBadge: 'UI claire',
     zoomTitle: 'Voir en plein écran',
+    shotPrefix: 'STUDIO',
     screens: [
       {
         id: 'workspace',
@@ -262,6 +265,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'Dunkle UI',
     lightBadge: 'Helle UI',
     zoomTitle: 'Vollbild öffnen',
+    shotPrefix: 'STUDIO',
     screens: [
       {
         id: 'workspace',
@@ -344,6 +348,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'ダーク UI',
     lightBadge: 'ライト UI',
     zoomTitle: '全画面で拡大表示',
+    shotPrefix: 'スタジオ',
     screens: [
       {
         id: 'workspace',
@@ -426,6 +431,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: '深色界面',
     lightBadge: '浅色界面',
     zoomTitle: '全屏查看',
+    shotPrefix: '工作台',
     screens: [
       {
         id: 'workspace',
@@ -508,6 +514,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'UI escura',
     lightBadge: 'UI clara',
     zoomTitle: 'Inspecionar em tela cheia',
+    shotPrefix: 'ESTÚDIO',
     screens: [
       {
         id: 'workspace',
@@ -590,6 +597,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: '다크 UI',
     lightBadge: '라이트 UI',
     zoomTitle: '전체 화면으로 보기',
+    shotPrefix: '스튜디오',
     screens: [
       {
         id: 'workspace',
@@ -672,6 +680,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: '深色介面',
     lightBadge: '淺色介面',
     zoomTitle: '全螢幕檢視',
+    shotPrefix: '工作台',
     screens: [
       {
         id: 'workspace',
@@ -754,6 +763,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'Ciemny UI',
     lightBadge: 'Jasny UI',
     zoomTitle: 'Zobacz na pełnym ekranie',
+    shotPrefix: 'STUDIO',
     screens: [
       {
         id: 'workspace',
@@ -836,6 +846,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'UI scura',
     lightBadge: 'UI chiara',
     zoomTitle: 'Ispeziona a schermo intero',
+    shotPrefix: 'STUDIO',
     screens: [
       {
         id: 'workspace',
@@ -918,6 +929,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'Koyu arayüz',
     lightBadge: 'Açık arayüz',
     zoomTitle: 'Tam ekranda incele',
+    shotPrefix: 'STÜDYO',
     screens: [
       {
         id: 'workspace',
@@ -1000,6 +1012,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'Giao diện tối',
     lightBadge: 'Giao diện sáng',
     zoomTitle: 'Xem toàn màn hình',
+    shotPrefix: 'STUDIO',
     screens: [
       {
         id: 'workspace',
@@ -1082,6 +1095,7 @@ export const EXTRA_STUDIO_COPY: Record<Exclude<SiteLocale, 'en' | 'ru'>, StudioL
     darkBadge: 'UI gelap',
     lightBadge: 'UI terang',
     zoomTitle: 'Periksa layar penuh',
+    shotPrefix: 'STUDIO',
     screens: [
       {
         id: 'workspace',

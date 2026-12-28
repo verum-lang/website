@@ -2,11 +2,11 @@
 sidebar_position: 7
 title: "mac — HMAC + Poly1305"
 description: "Kode autentikasi pesan berkunci — HMAC-SHA-{256, 384, 512, 1} dan pengautentikasi satu kali Poly1305."
-status: unverified
-status_detail: "Implementasi HMAC dan Poly1305 murni-Verum. Rangkaian Poly1305 dan HMAC tetap berstatus unverified dalam inventaris kesesuaian; pemeriksaan known-answer interpreter mencakup HMAC-SHA-256 dan PreparedHmacSha256."
+status: partial
+status_detail: "Implementasi HMAC dan Poly1305 murni-Verum. Rangkaian kesesuaian interpreter di core-tests/mac/hmac dan core-tests/mac/poly1305 memverifikasi RFC 4231 (SHA-256/384/512), RFC 2202 (SHA-1), RFC 8439 §2.5.2 (Poly1305), kesetaraan potongan streaming, pra-hash kunci panjang, serta pemeriksaan positif/negatif verify waktu-konstan; kesetaraan AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/mac"
-canonicalSha256: "9add09faf403b01e"
+canonicalSha256: "3b2eaed9c198545c"
 slug: "/id/docs/stdlib/mac"
 ---
 
@@ -52,20 +52,22 @@ Konstruksi hash-ganda menahan serangan ekstensi-panjang yang memecahkan skema
 
 ```verum
 mount core.mac.hmac.{
-    HmacSha256, PreparedHmacSha256, hmac_sha256,
-    HmacSha384, hmac_sha384,
-    HmacSha512, hmac_sha512,
-    HmacSha1, hmac_sha1,
+    HmacSha256, PreparedHmacSha256, hmac_sha256, verify_hmac_sha256,
+    HmacSha384, hmac_sha384, verify_hmac_sha384,
+    HmacSha512, hmac_sha512, verify_hmac_sha512,
+    HmacSha1, hmac_sha1, verify_hmac_sha1,
 };
 ```
 
 | Tipe / Fungsi | Ukuran keluaran | Metode / Tanda tangan | Penggunaan umum |
 |---|---|---|---|
-| `HmacSha256` / `hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha256(key, data)` | MAC bawaan, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
-| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]` | Pad dalam/luar yang diserap di awal untuk MAC berulang di bawah satu kunci (mis. perulangan PBKDF2) |
-| `HmacSha384` / `hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha384(key, data)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
-| `HmacSha512` / `hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha512(key, data)` | JWT HS512, penurunan kunci keluaran-lebar |
-| `HmacSha1` / `hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)` / `hmac_sha1(key, data)` | Interoperabilitas protokol lama (HOTP RFC 4226, TOTP RFC 6238) |
+| `HmacSha256` / `hmac_sha256` / `verify_hmac_sha256` | `[Byte; 32]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 32]) -> Bool` / `hmac_sha256(key, data)` / `verify_hmac_sha256(key, data, expected)` | MAC bawaan, TLS 1.3 SHA-256, JWT HS256, HKDF/PBKDF2 |
+| `PreparedHmacSha256` | `[Byte; 32]` | `new(key: &[Byte])`, `mac(&self, data: &[Byte]) -> [Byte; 32]`, `verify(&self, data: &[Byte], expected: &[Byte; 32]) -> Bool` | Pad dalam/luar yang diserap di awal untuk MAC berulang dan verifikasi waktu-konstan di bawah satu kunci |
+| `HmacSha384` / `hmac_sha384` / `verify_hmac_sha384` | `[Byte; 48]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 48]) -> Bool` / `hmac_sha384(key, data)` / `verify_hmac_sha384(key, data, expected)` | TLS 1.3 AES-256-GCM-SHA384, JWT HS384 |
+| `HmacSha512` / `hmac_sha512` / `verify_hmac_sha512` | `[Byte; 64]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 64]) -> Bool` / `hmac_sha512(key, data)` / `verify_hmac_sha512(key, data, expected)` | JWT HS512, penurunan kunci keluaran-lebar |
+| `HmacSha1` / `hmac_sha1` / `verify_hmac_sha1` | `[Byte; 20]` | `new(&[Byte])`, `update(&mut self, &[Byte])`, `finalize(self)`, `verify(self, &[Byte; 20]) -> Bool` / `hmac_sha1(key, data)` / `verify_hmac_sha1(key, data, expected)` | Interoperabilitas protokol lama (HOTP RFC 4226, TOTP RFC 6238) |
+
+Semua metode `.verify(...)` dan fungsi bebas `verify_hmac_*` mendelegasikan langsung ke [`core.subtle.constant_time.constant_time_eq`](/id/docs/stdlib/subtle) sehingga pemanggil tidak pernah terjebak dalam perbandingan `==` yang keluar lebih awal (*early-exit*).
 
 ### Penggunaan ulang kunci dengan `PreparedHmacSha256` {#key-reuse-with-preparedhmacsha256}
 
@@ -178,7 +180,7 @@ atau protokol yang memasok kunci sekali-pakai yang terjamin.
 ```verum
 mount core.mac.poly1305.{
     Poly1305, Poly1305Key, Poly1305Tag,
-    poly1305_mac,
+    poly1305_mac, poly1305_verify,
     KEY_SIZE, TAG_SIZE,
 };
 
@@ -193,10 +195,12 @@ implement Poly1305 {
     public fn new(key: &Poly1305Key) -> Poly1305;
     public fn update(&mut self, data: &[Byte]);
     public fn finalize(self) -> Poly1305Tag;
+    public fn verify(self, expected: &Poly1305Tag) -> Bool;
 }
 
 // Sekali panggil
 public fn poly1305_mac(key: &Poly1305Key, data: &[Byte]) -> Poly1305Tag;
+public fn poly1305_verify(key: &Poly1305Key, data: &[Byte], expected: &Poly1305Tag) -> Bool;
 ```
 
 ### Contoh cepat {#quick-example}

@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — Prometheus / OTel 互換インストルメンテーション"
 description: "ロックフリーな Counter、UpDownCounter、Gauge、Histogram プリミティブ、カーディナリティ制限付き Registry スナップショット、AtomicF64、Prometheus テキスト形式（0.0.4）エンコーディング、差し替え可能な MetricsExporter プロトコル、および Dropwizard 形式の EWMA レートメーター。"
 status: partial
-status_detail: "インタープリタ適合性テストは core.metrics.ewma（stable）でパスし、core.metrics.label（regression-only）をカバーし、core.metrics.histogram および core.metrics.value を部分的にカバーしています。registry、exporter、instrument、および Prometheus テキストエンコーディングは unverified のままです。"
+status_detail: "インタープリタ適合性テストは core.metrics.ewma（stable）でパスし、core.metrics.instrument、core.metrics.prometheus、core.metrics.histogram、core.metrics.value、core.metrics.registry、および core.metrics.exporter（partial）、ならびに core.metrics.label（regression-only）をカバーしています。ネイティブ AOT との同等性には個別の検証が必要です。"
 locale: "ja"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "c6ae9429c854baa6"
+canonicalSha256: "bb8907226837248d"
 slug: "/ja/docs/stdlib/metrics"
 ---
 
@@ -76,7 +76,7 @@ http_requests_total{method="GET"} 3
 | `Gauge` | `new()`、`set(v: Float)`、`inc()`、`dec()`、`add(v: Float)`、`sub(v: Float)`、`value() -> Float` | 任意の値。`NaN` および無限大入力を黙示的に破棄 | `gauge` | `ObservableGauge` |
 | `Histogram` | `new(buckets)`、`observe(value: Float)`、`snapshot() -> HistogramSnapshot` | バケットごとの累積 `AtomicU64` カウント、`AtomicU64` 総カウント、`AtomicF64` 合計 | `histogram` | `Histogram` |
 
-すべてのスカラーインストルメントは `MemoryOrdering.Relaxed` を用いて `AtomicF64` に値を格納します。ヒストグラムのバケット更新も同様に観測をロックフリーに保つため `MemoryOrdering.Relaxed` を使用します。並行するスクレイプではバケット、カウント、および合計の間でわずかな読み取りスキューが観測される場合があります。スカラーインストルメントとは異なり、`Histogram.observe` は `NaN` や無限大入力をフィルタリングしません。
+すべてのスカラーインストルメント（`Counter`、`UpDownCounter`、`Gauge`）、`AtomicF64`、`Histogram`、`MetricFamily`、`Registry`、および 4 つの登録ハンドルすべてが `Send` と `Sync` を実装しています（さらにスカラーインストルメントは `Default` と `Debug`、`Registry` は `Default`、`AtomicF64` と `Histogram` は `Debug` を実装しています）。すべてのスカラーインストルメントは `MemoryOrdering.Relaxed` を用いて `AtomicF64` に値を格納します。ヒストグラムのバケット更新も同様に観測をロックフリーに保つため `MemoryOrdering.Relaxed` を使用します。並行するスクレイプではバケット、カウント、および合計の間でわずかな読み取りスキューが観測される場合があります。スカラーインストルメントとは異なり、`Histogram.observe` は `NaN` や無限大入力をフィルタリングしません。
 
 ### `Gauge` と `UpDownCounter` の例 {#gauge-and-updowncounter-example}
 
@@ -158,7 +158,9 @@ fn record_latency(registry: &Registry) -> HistogramSnapshot {
 
 ### `LabelSet` API（`core.metrics.label`） {#labelset-api-core-metrics-label}
 
-`LabelSet` は（ファミリーの `label_names` 順と一致する）順序付き `List<LabelValue>` 値を格納します：`LabelSet.new()`、`LabelSet.from_slice(values: &[&Text])`、`LabelSet.from_list(values: List<LabelValue>)`、`push(&mut self, value: LabelValue)`、`values(&self) -> &List<LabelValue>`、`len(&self) -> Int`、`is_empty(&self) -> Bool`、`equals(&self, other: &LabelSet) -> Bool`（順序に敏感）、および `clone(&self) -> LabelSet`。
+`LabelSet` は（ファミリーの `label_names` 順と一致する）順序付き `List<LabelValue>` 値を格納し、`PartialEq`、`Eq`、`Clone`、`Default`、および `Debug` を実装します：`LabelSet.new()`、`LabelSet.from_slice(values: &[&Text])`、`LabelSet.from_list(values: List<LabelValue>)`、`push(&mut self, value: LabelValue)`、`values(&self) -> &List<LabelValue>`、`len(&self) -> Int`、`is_empty(&self) -> Bool`、`equals(&self, other: &LabelSet) -> Bool`（順序に敏感）、および `clone(&self) -> LabelSet`。
+
+`MetricKind` は `PartialEq`、`Eq`、`Clone`、`Copy`、`Display`、および `Debug` を実装します。`HistogramBuckets` は `PartialEq`、`Eq`、`Clone`、`Default`、および `Debug` を実装し、`HistogramSnapshot` は `PartialEq`、`Eq`、`Clone`、および `Debug` を実装します。
 
 ### `Registry.snapshot()` と `MetricFamily` {#registry-snapshot-and-metricfamily}
 
@@ -214,7 +216,7 @@ implement MetricsExporter for StdoutPrometheusExporter {
 }
 ```
 
-`ExportResult` には 2 つのバリアントがあります：`Success` と `Failure(Text)`。
+`ExportResult` には 2 つのバリアント — `Success` と `Failure(Text)` — があり、`PartialEq`、`Eq`、`Clone`、`Display`、および `Debug` を実装します。
 
 ## ロックフリー `AtomicF64`（`core.metrics.value`） {#lock-free-atomicf64-core-metrics-value}
 
@@ -286,12 +288,13 @@ fn sample_estimators(rtt_ms: Float) {
 | サブモジュール | ステータス | 適合性スイート |
 | --- | --- | --- |
 | `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.instrument` | **partial** | [core-tests/metrics/instrument](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/instrument) |
+| `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
 | `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
-| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
-| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
-| `core.metrics.instrument`、`core.metrics.prometheus` | **unverified** | 独立したスイートディレクトリはまだありません |
+| `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 
 ## 関連項目 {#see-also}
 

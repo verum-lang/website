@@ -1,12 +1,12 @@
 ---
 sidebar_position: 7
 title: "快取"
-description: "後端無關的快取子系統 — CacheBackend 協定、CacheValue 與 CacheTtl 模型、具型別非同步輔助函式，以及基於 core.redis 的 RedisCacheAdapter。"
-status: regression-only
-status_detail: "core-tests/cache/types 在 CacheValue、CacheTtl 與 CacheError 上具備僅限迴歸的直譯器涵蓋率；記憶體與 Redis 配接器來回測試仍為未驗證狀態。"
+description: "後端無關的快取子系統 — CacheBackend 協定、CacheValue 與 CacheTtl 模型、具型別非同步輔助函式、MemoryCache 記憶體內 LRU／TTL 配接器，以及基於 core.redis 的 RedisCacheAdapter。"
+status: partial
+status_detail: "core-tests/cache/types 涵蓋 CacheValue、CacheTtl 與 CacheError，而 core-tests/cache/memory 在直譯器上測試 MemoryCache（全部八個 CacheBackend 原語、LRU 逐出、單調 TTL 過期與具型別非同步輔助函式）；RedisCacheAdapter 的即時網路來回測試需要外部 Redis 伺服器。"
 locale: "zh-tw"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6dbddf733898f971"
+canonicalSha256: "a203147ff03fd49e"
 slug: "/zh-tw/docs/stdlib/cache"
 ---
 
@@ -15,7 +15,7 @@ slug: "/zh-tw/docs/stdlib/cache"
 `core.cache` 定義了一個與後端無關的快取介面，並乾淨地劃分於兩個 Ring 層之間：
 
 - **`core.cache` 與 `core.cache.types`** 位於 **Ring 3（`runtime`）** — 提供 `CacheBackend` 協定、`CacheValue`、`CacheTtl`、`CacheError` 與泛型非同步輔助函式，不對任何具體網路儲存體產生相依性。
-- **`core.cache.adapters`** 位於 **Ring 5（`domain`）** — 將 `CacheBackend` 繫結至具體儲存子系統（目前為建構於 [`core.redis`](/zh-tw/docs/stdlib/redis) 之上的 `RedisCacheAdapter`）。
+- **`core.cache.adapters`** 位於 **Ring 5（`domain`）** — 將 `CacheBackend` 繫結至具體儲存後端：[`MemoryCache`](#in-memory-adapter-corecacheadaptersmemory)（執行緒安全的記憶體內 LRU + 單調 TTL 快取，亦從 `core.cache` 重新匯出）與建構於 [`core.redis`](/zh-tw/docs/stdlib/redis) 之上的 `RedisCacheAdapter`。
 
 應用程式碼針對 `C: CacheBackend` 撰寫程式，並在啟動時選擇具體配接器。配接器絕不會重新實作線路訊框或連線池；它們直接委派給底層子系統。
 
@@ -61,6 +61,26 @@ async fn cached_profile<C: CacheBackend>(
 }
 ```
 
+### 使用 `MemoryCache` 的記憶體內快取（無須伺服器即可執行） {#in-memory-cache-quick-start}
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheTtl, CacheValue, MemoryCache,
+    get_text, set_text,
+};
+
+async fn demo_memory_cache() {
+    let cache = MemoryCache.with_capacity(256);
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await.unwrap();
+    let state = get_text(&cache, &"session:42").await.unwrap();
+    assert_eq(state, Maybe.Some("active"));
+
+    let hits = cache.incr_by(&"session:42:hits", 1).await.unwrap();
+    assert_eq(hits, 1);
+    assert_eq(cache.len(), 2);
+}
+```
+
 ### 連線 `RedisCacheAdapter` 並降階使用 `core.redis` {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
@@ -102,9 +122,10 @@ async fn session_flow() -> Result<(), CacheError> {
 
 | 模組 | Ring | 匯出項目 |
 | --- | --- | --- |
-| `core.cache` | 3 | 根節點重新匯出 `CacheBackend`、`CacheError`、`CacheValue`、`CacheTtl`、`get_text`、`get_bytes`、`set_text`、`set_bytes`、`get_and_delete`、`cache_value_kind`、`ttl_to_seconds`、`ttl_to_millis`。 |
+| `core.cache` | 3 | 根節點重新匯出 `CacheBackend`、`CacheError`、`CacheValue`、`CacheTtl`、`MemoryCache`、`get_text`、`get_bytes`、`set_text`、`set_bytes`、`get_and_delete`、`cache_value_kind`、`ttl_to_seconds`、`ttl_to_millis`。 |
 | `core.cache.types` | 3 | 協定、值／TTL／錯誤定義，以及泛型非同步輔助函式。 |
-| `core.cache.adapters` | 5 | 重新匯出 `RedisCacheAdapter`、`from_client`、`connect_url`。 |
+| `core.cache.adapters` | 5 | 重新匯出 `MemoryCache`、`RedisCacheAdapter`、`from_client`、`connect_url`。 |
+| `core.cache.adapters.memory` | 5 | `MemoryCache` 執行緒安全的記憶體內 LRU + 單調 TTL `CacheBackend` 實作。 |
 | `core.cache.adapters.redis` | 5 | 實作 `CacheBackend` 並建構於 `core.redis.RedisClient` 之上的 `RedisCacheAdapter`。 |
 
 ## 值與 TTL 模型 {#value-and-ttl-model}
@@ -139,7 +160,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## 錯誤分類體系 {#error-taxonomy}
 
-`CacheError` 實作 `Display`、`Debug`、`PartialEq` 與 `Eq`（跨變體與酬載的結構相等）：
+`CacheError` 實作 `Display`、`Debug`、`Clone`、`PartialEq` 與 `Eq`（跨變體與酬載的結構相等）：
 
 | 變體 | 欄位／酬載 | 意義 |
 | --- | --- | --- |
@@ -190,6 +211,21 @@ public type CacheBackend is protocol {
 | `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | 將 `value` 包裝於 `CacheValue.TextValue` 中並委派給 `c.set`。 |
 | `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | 將 `value` 包裝於 `CacheValue.Bytes` 中並委派給 `c.set`。 |
 | `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | 呼叫 `c.get(key).await?`，若存在則接著呼叫 `c.delete(key).await?`（兩次操作，而非伺服器端的原子性 `GETDEL`）。 |
+
+## 記憶體內配接器（`core.cache.adapters.memory`） {#in-memory-adapter-corecacheadaptersmemory}
+
+`MemoryCache`（亦直接從 `core.cache` 重新匯出）提供零網路、執行緒安全（`Send` + `Sync`）的 `CacheBackend`，底層以 `Mutex` 支援單調時鐘（`Instant`）TTL 過期與可選的有界容量 LRU 逐出。
+
+| 項目 | 簽章 | 行為 |
+| --- | --- | --- |
+| `MemoryCache.new` | `fn new() -> MemoryCache` | 建立無界記憶體內快取（`Default` 委派至此）。 |
+| `MemoryCache.with_capacity` | `fn with_capacity(max_entries: Int) -> MemoryCache` | 將活躍項目限制為 `max_entries`（若 `< 1` 則觸發 panic）；會先清除已過期項目，再逐出最近最少存取的項目。 |
+| `len` / `is_empty` | `fn len(&self) -> Int` / `fn is_empty(&self) -> Bool` | 回收已過期項目並回傳目前的活躍數量。 |
+| `capacity` | `fn capacity(&self) -> Maybe<Int>` | 有界時回傳 `Maybe.Some(cap)`，無界時回傳 `Maybe.None`。 |
+| `purge_expired` | `fn purge_expired(&self) -> Int` | 立即移除所有已過期項目並回傳回收的數量。 |
+| `clear` | `fn clear(&self)` | 移除所有已儲存的項目。 |
+
+`MemoryCache` 會保留確切的 `CacheValue` 變體（`Bytes`、`TextValue`、`Counter`、`StringSet`）。對活躍的非 `Counter` 項目呼叫 `incr_by` 會回傳 `CacheError.TypeMismatch { expected: "Counter", found }`，而對已過期的鍵呼叫 `set_if_absent` 會將其視為不存在並成功寫入。
 
 ## Redis 配接器（`core.cache.adapters.redis`） {#redis-adapter-core-cache-adapters-redis}
 
@@ -244,6 +280,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | 僅根節點重新匯出。 |
 | `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`、`CacheTtl`、`CacheError` 與 `Display` 涵蓋率。 |
+| `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — 全部八個 `CacheBackend` 方法、LRU 逐出、TTL 過期、具型別非同步輔助函式、`Send`／`Sync` 與 `CacheError: Clone` 的直譯器涵蓋率。 |
 | `adapters/redis.vr` | **undocumented** | 委派給 `core.redis` 的薄型配接器。 |
 
 ## 新後端的配接器合約 {#adapter-contract-for-new-backends}

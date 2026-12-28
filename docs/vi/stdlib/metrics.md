@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — Đo lường tương thích Prometheus và OTel"
 description: "Các nguyên thủy Counter, UpDownCounter, Gauge và Histogram không khóa, ảnh chụp Registry giới hạn lực lượng nhãn, AtomicF64, mã hóa định dạng văn bản Prometheus (0.0.4), giao thức MetricsExporter có thể cắm ghép và bộ ước lượng tốc độ EWMA kiểu Dropwizard."
 status: partial
-status_detail: "Các kiểm thử tuân thủ dưới trình thông dịch vượt qua đối với core.metrics.ewma (stable), bao phủ core.metrics.label (regression-only) và bao phủ một phần core.metrics.histogram cùng core.metrics.value; registry, exporter, instrument và mã hóa văn bản Prometheus vẫn ở trạng thái chưa xác minh."
+status_detail: "Các kiểm thử tuân thủ dưới trình thông dịch vượt qua đối với core.metrics.ewma (stable), bao phủ core.metrics.instrument, core.metrics.prometheus, core.metrics.histogram, core.metrics.value, core.metrics.registry và core.metrics.exporter (partial), cùng core.metrics.label (regression-only); tương đương AOT gốc đòi hỏi xác thực riêng."
 locale: "vi"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "c6ae9429c854baa6"
+canonicalSha256: "bb8907226837248d"
 slug: "/vi/docs/stdlib/metrics"
 ---
 
@@ -76,7 +76,7 @@ http_requests_total{method="GET"} 3
 | `Gauge` | `new()`, `set(v: Float)`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Giá trị tùy ý; âm thầm bỏ qua `NaN` và đầu vào vô cực | `gauge` | `ObservableGauge` |
 | `Histogram` | `new(buckets)`, `observe(value: Float)`, `snapshot() -> HistogramSnapshot` | Số đếm `AtomicU64` tích lũy theo từng ngăn, tổng số đếm `AtomicU64`, tổng giá trị `AtomicF64` | `histogram` | `Histogram` |
 
-Mọi công cụ đo vô hướng đều lưu trữ giá trị trong `AtomicF64` sử dụng `MemoryOrdering.Relaxed`. Các cập nhật ngăn histogram cũng dùng `MemoryOrdering.Relaxed` để các lượt quan sát luôn không khóa; các lần thu thập đồng thời có thể gặp độ lệch đọc nhẹ giữa các ngăn, tổng số đếm và tổng giá trị. Khác với các công cụ vô hướng, `Histogram.observe` không lọc `NaN` hoặc đầu vào vô cực.
+Mọi công cụ đo vô hướng (`Counter`, `UpDownCounter`, `Gauge`), `AtomicF64`, `Histogram`, `MetricFamily`, `Registry` và cả bốn handle đăng ký đều triển khai `Send` và `Sync` (cộng thêm `Default` và `Debug` trên các công cụ đo vô hướng, `Default` trên `Registry`, và `Debug` trên `AtomicF64` và `Histogram`). Mọi công cụ đo vô hướng đều lưu trữ giá trị trong `AtomicF64` sử dụng `MemoryOrdering.Relaxed`. Các cập nhật ngăn histogram cũng dùng `MemoryOrdering.Relaxed` để các lượt quan sát luôn không khóa; các lần thu thập đồng thời có thể gặp độ lệch đọc nhẹ giữa các ngăn, tổng số đếm và tổng giá trị. Khác với các công cụ vô hướng, `Histogram.observe` không lọc `NaN` hoặc đầu vào vô cực.
 
 ### Ví dụ `Gauge` và `UpDownCounter` {#gauge-and-updowncounter-example}
 
@@ -158,7 +158,9 @@ Mỗi lượt đăng ký trả về một handle (`CounterHandle`, `UpDownCounte
 
 ### API `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
-`LabelSet` lưu trữ các giá trị `List<LabelValue>` có thứ tự (khớp thứ tự `label_names` của họ): `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (có phân biệt thứ tự) và `clone(&self) -> LabelSet`.
+`LabelSet` lưu trữ các giá trị `List<LabelValue>` có thứ tự (khớp thứ tự `label_names` của họ) và triển khai `PartialEq`, `Eq`, `Clone`, `Default` và `Debug`: `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (có phân biệt thứ tự) và `clone(&self) -> LabelSet`.
+
+`MetricKind` triển khai `PartialEq`, `Eq`, `Clone`, `Copy`, `Display` và `Debug`. `HistogramBuckets` triển khai `PartialEq`, `Eq`, `Clone`, `Default` và `Debug`, và `HistogramSnapshot` triển khai `PartialEq`, `Eq`, `Clone` và `Debug`.
 
 ### `Registry.snapshot()` và `MetricFamily` {#registry-snapshot-and-metricfamily}
 
@@ -214,7 +216,7 @@ implement MetricsExporter for StdoutPrometheusExporter {
 }
 ```
 
-`ExportResult` có hai biến thể: `Success` và `Failure(Text)`.
+`ExportResult` có hai biến thể — `Success` và `Failure(Text)` — và triển khai `PartialEq`, `Eq`, `Clone`, `Display` và `Debug`.
 
 ## `AtomicF64` không khóa (`core.metrics.value`) {#lock-free-atomicf64-core-metrics-value}
 
@@ -286,12 +288,13 @@ Mỗi `MetricFamily` giới hạn số chuỗi lưu trữ ở mức `MAX_LABEL_C
 | Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
 | --- | --- | --- |
 | `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.instrument` | **partial** | [core-tests/metrics/instrument](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/instrument) |
+| `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
 | `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
-| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
-| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
-| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | Chưa có thư mục bộ kiểm thử riêng |
+| `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 
 ## Xem thêm {#see-also}
 

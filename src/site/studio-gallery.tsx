@@ -33,6 +33,7 @@ export interface StudioLocaleCopy {
   darkBadge: string;
   lightBadge: string;
   zoomTitle: string;
+  shotPrefix: string;
   screens: StudioScreen[];
 }
 
@@ -50,6 +51,7 @@ const STUDIO_COPY: Record<SiteLocale, StudioLocaleCopy> = {
     darkBadge: 'Dark UI',
     lightBadge: 'Light UI',
     zoomTitle: 'Inspect full screen',
+    shotPrefix: 'STUDIO',
     screens: [
       {
         id: 'workspace',
@@ -131,6 +133,7 @@ const STUDIO_COPY: Record<SiteLocale, StudioLocaleCopy> = {
     darkBadge: 'Тёмная',
     lightBadge: 'Светлая',
     zoomTitle: 'Открыть во весь экран',
+    shotPrefix: 'СТУДИЯ',
     screens: [
       {
         id: 'workspace',
@@ -497,7 +500,7 @@ export function StudioShot({ view = 'workspace', locale: rawLocale }: { view?: s
         }}
       >
         <Typography variant="overline" color="text.secondary">
-          STUDIO // {screen.label.toUpperCase()}
+          {copy.shotPrefix} // {screen.label.toUpperCase()}
         </Typography>
         <ThemeSwitcherBar
           viewMode={previewMode}

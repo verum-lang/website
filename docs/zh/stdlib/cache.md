@@ -1,12 +1,12 @@
 ---
 sidebar_position: 7
 title: "cache（抽象缓存）"
-description: "后端无关的缓存子系统 —— CacheBackend 协议、CacheValue 与 CacheTtl 模型、类型化异步辅助函数，以及基于 core.redis 的 RedisCacheAdapter。"
-status: regression-only
-status_detail: "core-tests/cache/types 针对 CacheValue、CacheTtl 与 CacheError 具备 regression-only 解释器覆盖；内存适配器与 Redis 适配器的往返测试仍为 unverified。"
+description: "后端无关的缓存子系统 —— CacheBackend 协议、CacheValue 与 CacheTtl 模型、类型化异步辅助函数、MemoryCache 内存 LRU/TTL 适配器，以及基于 core.redis 的 RedisCacheAdapter。"
+status: partial
+status_detail: "core-tests/cache/types 覆盖 CacheValue、CacheTtl 与 CacheError，core-tests/cache/memory 在解释器上验证了 MemoryCache（全部八个 CacheBackend 原语、LRU 驱逐、单调 TTL 过期及类型化异步辅助函数）；RedisCacheAdapter 的实时网络往返仍需外部 Redis 服务器。"
 locale: "zh"
 canonicalId: "stdlib/cache"
-canonicalSha256: "6dbddf733898f971"
+canonicalSha256: "a203147ff03fd49e"
 slug: "/zh/docs/stdlib/cache"
 ---
 
@@ -15,7 +15,7 @@ slug: "/zh/docs/stdlib/cache"
 `core.cache` 定义了一套与具体后端无关的缓存接口，并清晰地划分为两个 Ring 层级：
 
 - **`core.cache` 与 `core.cache.types`** 位于 **Ring 3（runtime）** —— 提供 `CacheBackend` 协议、`CacheValue`、`CacheTtl`、`CacheError` 与泛型异步辅助函数，不依赖任何具体的网络存储实现。
-- **`core.cache.adapters`** 位于 **Ring 5（domain）** —— 将 `CacheBackend` 绑定到具体存储子系统（目前为基于 [`core.redis`](/zh/docs/stdlib/redis) 的 `RedisCacheAdapter`）。
+- **`core.cache.adapters`** 位于 **Ring 5（domain）** —— 将 `CacheBackend` 绑定到具体存储后端：[`MemoryCache`](#in-memory-adapter-corecacheadaptersmemory)（线程安全的内存 LRU + 单调 TTL 缓存，同时在 `core.cache` 中重新导出）以及基于 [`core.redis`](/zh/docs/stdlib/redis) 的 `RedisCacheAdapter`。
 
 应用程序代码针对 `C: CacheBackend` 编写，并在启动阶段选择具体适配器。适配器不会重新实现线协议成帧或连接池逻辑，而是直接委托给底层子系统。
 
@@ -61,6 +61,26 @@ async fn cached_profile<C: CacheBackend>(
 }
 ```
 
+### 使用 `MemoryCache` 的内存缓存（无需服务器即可运行） {#in-memory-cache-quick-start}
+
+```verum
+mount core.cache.{
+    CacheBackend, CacheTtl, CacheValue, MemoryCache,
+    get_text, set_text,
+};
+
+async fn demo_memory_cache() {
+    let cache = MemoryCache.with_capacity(256);
+    set_text(&cache, &"session:42", "active", &CacheTtl.Seconds(60)).await.unwrap();
+    let state = get_text(&cache, &"session:42").await.unwrap();
+    assert_eq(state, Maybe.Some("active"));
+
+    let hits = cache.incr_by(&"session:42:hits", 1).await.unwrap();
+    assert_eq(hits, 1);
+    assert_eq(cache.len(), 2);
+}
+```
+
 ### 连接 `RedisCacheAdapter` 并下探至 `core.redis` {#connecting-rediscacheadapter-and-dropping-down-to-core-redis}
 
 ```verum
@@ -102,9 +122,10 @@ async fn session_flow() -> Result<(), CacheError> {
 
 | 模块 | Ring | 导出内容 |
 | --- | --- | --- |
-| `core.cache` | 3 | 根重导出 `CacheBackend`、`CacheError`、`CacheValue`、`CacheTtl`、`get_text`、`get_bytes`、`set_text`、`set_bytes`、`get_and_delete`、`cache_value_kind`、`ttl_to_seconds`、`ttl_to_millis`。 |
+| `core.cache` | 3 | 根重导出 `CacheBackend`、`CacheError`、`CacheValue`、`CacheTtl`、`MemoryCache`、`get_text`、`get_bytes`、`set_text`、`set_bytes`、`get_and_delete`、`cache_value_kind`、`ttl_to_seconds`、`ttl_to_millis`。 |
 | `core.cache.types` | 3 | 协议、值/TTL/错误定义以及泛型异步辅助函数。 |
-| `core.cache.adapters` | 5 | 重新导出 `RedisCacheAdapter`、`from_client`、`connect_url`。 |
+| `core.cache.adapters` | 5 | 重新导出 `MemoryCache`、`RedisCacheAdapter`、`from_client`、`connect_url`。 |
+| `core.cache.adapters.memory` | 5 | `MemoryCache` 线程安全内存 LRU + 单调 TTL 的 `CacheBackend` 实现。 |
 | `core.cache.adapters.redis` | 5 | 基于 `core.redis.RedisClient` 实现 `CacheBackend` 的 `RedisCacheAdapter`。 |
 
 ## 值与 TTL 模型 {#value-and-ttl-model}
@@ -139,7 +160,7 @@ async fn session_flow() -> Result<(), CacheError> {
 
 ## 错误分类体系 {#error-taxonomy}
 
-`CacheError` 实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`（跨越变体与载荷的结构相等）：
+`CacheError` 实现了 `Display`、`Debug`、`Clone`、`PartialEq` 与 `Eq`（跨越变体与载荷的结构相等）：
 
 | 变体 | 字段 / 载荷 | 含义 |
 | --- | --- | --- |
@@ -190,6 +211,21 @@ public type CacheBackend is protocol {
 | `set_text` | `async fn set_text<C: CacheBackend>(c: &C, key: &Text, value: Text, ttl: &CacheTtl) -> Result<(), CacheError>` | 将 `value` 包装在 `CacheValue.TextValue` 中并委托给 `c.set`。 |
 | `set_bytes` | `async fn set_bytes<C: CacheBackend>(c: &C, key: &Text, value: List<Byte>, ttl: &CacheTtl) -> Result<(), CacheError>` | 将 `value` 包装在 `CacheValue.Bytes` 中并委托给 `c.set`。 |
 | `get_and_delete` | `async fn get_and_delete<C: CacheBackend>(c: &C, key: &Text) -> Result<Maybe<CacheValue>, CacheError>` | 先调用 `c.get(key).await?`，若存在则再调用 `c.delete(key).await?`（两次操作，而非服务端的原子 `GETDEL`）。 |
+
+## 内存适配器（`core.cache.adapters.memory`） {#in-memory-adapter-corecacheadaptersmemory}
+
+`MemoryCache`（亦直接由 `core.cache` 重新导出）提供一个无需网络、线程安全（`Send` + `Sync`）的 `CacheBackend`，底层由 `Mutex` 保护，支持基于单调时钟（`Instant`）的 TTL 过期以及可选的有界容量 LRU 驱逐。
+
+| 项 | 签名 | 行为 |
+| --- | --- | --- |
+| `MemoryCache.new` | `fn new() -> MemoryCache` | 创建一个无界内存缓存（`Default` 委托至此）。 |
+| `MemoryCache.with_capacity` | `fn with_capacity(max_entries: Int) -> MemoryCache` | 将存活条目上限设为 `max_entries`（若 `< 1` 则 panic）；优先清除已过期条目，再驱逐最近最少访问的条目。 |
+| `len` / `is_empty` | `fn len(&self) -> Int` / `fn is_empty(&self) -> Bool` | 回收已过期条目并返回当前存活数量。 |
+| `capacity` | `fn capacity(&self) -> Maybe<Int>` | 有界时返回 `Maybe.Some(cap)`，无界时返回 `Maybe.None`。 |
+| `purge_expired` | `fn purge_expired(&self) -> Int` | 立即移除所有已过期条目并返回回收的条目数。 |
+| `clear` | `fn clear(&self)` | 移除所有已存储的条目。 |
+
+`MemoryCache` 保留精确的 `CacheValue` 变体（`Bytes`、`TextValue`、`Counter`、`StringSet`）。对非 `Counter` 的存活条目调用 `incr_by` 会返回 `CacheError.TypeMismatch { expected: "Counter", found }`，而对已过期的键调用 `set_if_absent` 会将其视为不存在并成功写入。
 
 ## Redis 适配器（`core.cache.adapters.redis`） {#redis-adapter-core-cache-adapters-redis}
 
@@ -244,6 +280,7 @@ async fn try_acquire_and_inspect<C: CacheBackend>(
 | --- | --- | --- |
 | `mod.vr` | **undocumented** | 仅根模块重导出。 |
 | `types.vr` | **regression-only** | [core-tests/cache/types](https://github.com/verum-lang/verum/tree/main/core-tests/cache/types) — `CacheValue`、`CacheTtl`、`CacheError` 与 `Display` 覆盖。 |
+| `adapters/memory.vr` | **partial** | [core-tests/cache/memory](https://github.com/verum-lang/verum/tree/main/core-tests/cache/memory) — 针对全部八个 `CacheBackend` 方法、LRU 驱逐、TTL 过期、类型化异步辅助函数、`Send`/`Sync` 与 `CacheError: Clone` 的解释器覆盖。 |
 | `adapters/redis.vr` | **undocumented** | 委托给 `core.redis` 的薄适配器。 |
 
 ## 新增后端的适配器契约 {#adapter-contract-for-new-backends}

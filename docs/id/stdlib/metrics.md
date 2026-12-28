@@ -3,10 +3,10 @@ sidebar_position: 45
 title: "core.metrics — Instrumentasi yang kompatibel dengan Prometheus dan OTel"
 description: "Primitif Counter, UpDownCounter, Gauge, dan Histogram bebas-kunci, snapshot Registry berkardinalitas-terbatas, AtomicF64, penyandian format teks Prometheus (0.0.4), protokol MetricsExporter yang dapat dipasang-lepas, serta meter laju EWMA bergaya Dropwizard."
 status: partial
-status_detail: "Pengujian kesesuaian interpreter lulus untuk core.metrics.ewma (stable), mencakup core.metrics.label (regression-only), serta mencakup sebagian core.metrics.histogram dan core.metrics.value; registri, pengekspor, instrumen, dan penyandian teks Prometheus masih berstatus unverified."
+status_detail: "Pengujian kesesuaian interpreter lulus untuk core.metrics.ewma (stable), mencakup core.metrics.instrument, core.metrics.prometheus, core.metrics.histogram, core.metrics.value, core.metrics.registry, dan core.metrics.exporter (partial), serta core.metrics.label (regression-only); kesetaraan AOT native memerlukan validasi terpisah."
 locale: "id"
 canonicalId: "stdlib/metrics"
-canonicalSha256: "c6ae9429c854baa6"
+canonicalSha256: "bb8907226837248d"
 slug: "/id/docs/stdlib/metrics"
 ---
 
@@ -84,11 +84,15 @@ http_requests_total{method="GET"} 3
 | `Gauge` | `new()`, `set(v: Float)`, `inc()`, `dec()`, `add(v: Float)`, `sub(v: Float)`, `value() -> Float` | Nilai sembarang; secara diam-diam mengabaikan masukan `NaN` dan tak terhingga | `gauge` | `ObservableGauge` |
 | `Histogram` | `new(buckets)`, `observe(value: Float)`, `snapshot() -> HistogramSnapshot` | Hitungan `AtomicU64` per-ember kumulatif, total hitungan `AtomicU64`, jumlah `AtomicF64` | `histogram` | `Histogram` |
 
-Semua instrumen skalar menyimpan nilai di dalam `AtomicF64` menggunakan
-`MemoryOrdering.Relaxed`. Pembaruan ember histogram juga menggunakan
-`MemoryOrdering.Relaxed` sehingga pengamatan tetap bebas-kunci; pengambilan
-konkuren dapat mengamati sedikit kemiringan pembacaan lintas ember, hitungan,
-dan jumlah. Berbeda dengan instrumen skalar, `Histogram.observe` tidak
+Semua instrumen skalar (`Counter`, `UpDownCounter`, `Gauge`), `AtomicF64`,
+`Histogram`, `MetricFamily`, `Registry`, dan keempat handle pendaftaran
+mengimplementasikan `Send` dan `Sync` (ditambah `Default` dan `Debug` pada
+instrumen skalar, `Default` pada `Registry`, serta `Debug` pada `AtomicF64` dan
+`Histogram`). Semua instrumen skalar menyimpan nilai di dalam `AtomicF64`
+menggunakan `MemoryOrdering.Relaxed`. Pembaruan ember histogram juga
+menggunakan `MemoryOrdering.Relaxed` sehingga pengamatan tetap bebas-kunci;
+pengambilan konkuren dapat mengamati sedikit kemiringan pembacaan lintas ember,
+hitungan, dan jumlah. Berbeda dengan instrumen skalar, `Histogram.observe` tidak
 menyaring masukan `NaN` atau tak terhingga.
 
 ### Contoh `Gauge` dan `UpDownCounter` {#gauge-and-updowncounter-example}
@@ -171,7 +175,9 @@ Setiap pendaftaran mengembalikan handle (`CounterHandle`, `UpDownCounterHandle`,
 
 ### API `LabelSet` (`core.metrics.label`) {#labelset-api-core-metrics-label}
 
-`LabelSet` menyimpan nilai `List<LabelValue>` terurut (sesuai urutan `label_names` keluarga): `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (peka urutan), dan `clone(&self) -> LabelSet`.
+`LabelSet` menyimpan nilai `List<LabelValue>` terurut (sesuai urutan `label_names` keluarga) serta mengimplementasikan `PartialEq`, `Eq`, `Clone`, `Default`, dan `Debug`: `LabelSet.new()`, `LabelSet.from_slice(values: &[&Text])`, `LabelSet.from_list(values: List<LabelValue>)`, `push(&mut self, value: LabelValue)`, `values(&self) -> &List<LabelValue>`, `len(&self) -> Int`, `is_empty(&self) -> Bool`, `equals(&self, other: &LabelSet) -> Bool` (peka urutan), dan `clone(&self) -> LabelSet`.
+
+`MetricKind` mengimplementasikan `PartialEq`, `Eq`, `Clone`, `Copy`, `Display`, dan `Debug`. `HistogramBuckets` mengimplementasikan `PartialEq`, `Eq`, `Clone`, `Default`, dan `Debug`, sedangkan `HistogramSnapshot` mengimplementasikan `PartialEq`, `Eq`, `Clone`, dan `Debug`.
 
 ### `Registry.snapshot()` dan `MetricFamily` {#registry-snapshot-and-metricfamily}
 
@@ -227,7 +233,7 @@ implement MetricsExporter for StdoutPrometheusExporter {
 }
 ```
 
-`ExportResult` memiliki dua varian: `Success` dan `Failure(Text)`.
+`ExportResult` memiliki dua varian — `Success` dan `Failure(Text)` — serta mengimplementasikan `PartialEq`, `Eq`, `Clone`, `Display`, dan `Debug`.
 
 ## `AtomicF64` bebas-kunci (`core.metrics.value`) {#lock-free-atomicf64-core-metrics-value}
 
@@ -299,12 +305,13 @@ Setiap `MetricFamily` membatasi deret tersimpan pada `MAX_LABEL_CARDINALITY_PER_
 | Submodul | Status | Rangkaian kesesuaian |
 | --- | --- | --- |
 | `core.metrics.ewma` | **stable** | [core-tests/metrics/ewma](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/ewma) |
+| `core.metrics.instrument` | **partial** | [core-tests/metrics/instrument](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/instrument) |
+| `core.metrics.prometheus` | **partial** | [core-tests/metrics/prometheus](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/prometheus) |
 | `core.metrics.histogram` | **partial** | [core-tests/metrics/histogram](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/histogram) |
 | `core.metrics.value` | **partial** | [core-tests/metrics/value](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/value) |
 | `core.metrics.label` | **regression-only** | [core-tests/metrics/label](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/label) |
-| `core.metrics.exporter` | **unverified** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
-| `core.metrics.registry` | **unverified** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
-| `core.metrics.instrument`, `core.metrics.prometheus` | **unverified** | Belum ada direktori rangkaian mandiri |
+| `core.metrics.exporter` | **partial** | [core-tests/metrics/exporter](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/exporter) |
+| `core.metrics.registry` | **partial** | [core-tests/metrics/registry](https://github.com/verum-lang/verum/tree/main/core-tests/metrics/registry) |
 
 ## Lihat juga {#see-also}
 
