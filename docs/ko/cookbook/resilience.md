@@ -3,7 +3,7 @@ title: "타임아웃, 재시도, 서킷 브레이커, 벌크헤드"
 description: "불안정한 원격 서비스에 맞서 우아하게 실패를 처리하기 위한 패턴 — 타임아웃, 지수 백오프, 서킷 브레이커, 벌크헤드, 유계 키별 속도 제한기."
 locale: "ko"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/ko/docs/cookbook/resilience"
 ---
 
@@ -261,6 +261,7 @@ stateDiagram-v2
 - **Open**: `reset_timeout_ms`가 경과할 때까지 호출이 즉시 실패(fail fast)합니다.
 - **HalfOpen**: 최대 `half_open_max_calls`개의 시험 호출이 허용되며, 성공하면 **Closed**로 복귀하고 실패하면 다시 **Open**으로 전환됩니다.
 
+`breaker.state()`와 `breaker.failure_count()`를 통해 언제든지 브레이커의 현재 `CircuitState`와 연속 실패 카운터를 확인하십시오(또는 `breaker.configuration()`을 통해 설정된 임계값을 확인하십시오).
 `CircuitBreakerConfig.new(5, 30_000, 1)`은 5회 실패 후 차단하고, **HalfOpen**으로 전환하기 전까지 30초를 대기하며, 한 번에 하나의 시험 호출만 허용합니다.
 
 ## 4. 벌크헤드 — 격리 {#4-bulkhead-isolation}

@@ -4,7 +4,7 @@ title: Sécurité
 description: Construire des programmes Verum sûrs — et les points de vigilance.
 locale: "fr"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/fr/docs/guides/security"
 ---
 
@@ -146,9 +146,10 @@ fn main() {
   à [ML-KEM-768](/fr/docs/stdlib/security/pq) en mode hybride post-quantique est la
   valeur par défaut pour TLS 1.3 / QUIC.
 - **KDF** — [HKDF-SHA-256 / -SHA-384 / -SHA-512](/fr/docs/stdlib/security/kdf)
-  pour la dérivation de clés à partir d'un IKM à forte entropie. L'[interface Argon2id](/fr/docs/stdlib/security/auth-primitives#argon2id-support)
-  valide les profils, mais la fonction de dérivation retourne
-  `PasswordHashError.UnsupportedBackend`.
+  pour la dérivation de clés à partir d'un IKM à forte entropie, ainsi que
+  [Argon2id (RFC 9106) et PBKDF2-SHA256](/fr/docs/stdlib/security/auth-primitives)
+  en Verum pur pour le hachage de mots de passe (avec validation des paramètres
+  OWASP et encodage en chaîne PHC).
 - **MAC** — [HMAC-SHA-256](/fr/docs/stdlib/mac) est la bonne
   valeur par défaut pour la signature de cookies / MAC de jetons. Vérifiez toujours les étiquettes avec
   `constant_time_eq`, jamais avec `==`.
@@ -168,14 +169,14 @@ fn main() {
   `TrustStore.system()` avec un repli déterministe vers un magasin vide
   sur les backends macOS / Windows qui échouent.
 - Épinglage de certificats : construisez un `TrustStore` à partir de vos chaînes
-  DER épinglées via `TrustStore.from_der(&[...])` et configurez-le sur votre
-  `ClientConfig` de poignée de main TLS 1.3 (notez que `ClientOptions` et
-  `QuicClientOptions` gardent aujourd'hui leurs champs `trust` et `verify_hostname`
-  privés et exposent `with_system_trust()` comme constructeur public du magasin
-  de confiance).
+  DER épinglées via `TrustStore.from_der(&[...])` et attachez-le directement via
+  `ClientOptions.default().with_trust(store)` (HTTP/3) ou
+  `QuicClientOptions.default().with_trust(store)` (QUIC).
 - Vérification du nom d'hôte — activée par défaut dans `ClientOptions` /
-  `QuicClientOptions` (`verify_hostname: true`) via la correspondance SAN
-  RFC 6125 §6.4. Le repli sur le CN n'est **pas pris en charge** (obsolète).
+  `QuicClientOptions` (`verify_hostname: true`, configurable via
+  `.with_verify_hostname(...)` pour les harnais de test contrôlés) via la
+  correspondance SAN RFC 6125 §6.4. Le repli sur le CN n'est **pas pris en
+  charge** (obsolète).
 - [QUIC](/fr/docs/stdlib/net/quic/) applique une limitation anti-amplification à
   3× les octets reçus (§21.1) avant la fin de la validation de chemin ; aucune
   configuration requise — la limite est appliquée directement dans `path.vr`.

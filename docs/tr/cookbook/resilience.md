@@ -3,7 +3,7 @@ title: "Zaman aşımları, yeniden denemeler, devre kesiciler, bölmeler"
 description: "Kararsız uzak servislere karşı zarif hata yönetimi örüntüleri — zaman aşımları, üstel geri çekilme, devre kesiciler, bölmeler ve sınırlı anahtarlı hız sınırlayıcılar."
 locale: "tr"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/tr/docs/cookbook/resilience"
 ---
 
@@ -281,6 +281,10 @@ stateDiagram-v2
   bir başarı **Closed** durumuna döndürürken herhangi bir başarısızlık
   yeniden **Open** durumuna geçirir.
 
+Devre kesicinin geçerli `CircuitState` durumunu ve ardışık hata sayacını
+istediğiniz zaman `breaker.state()` ve `breaker.failure_count()` ile
+inceleyin (veya yapılandırılmış eşiklerini `breaker.configuration()`
+üzerinden inceleyin).
 `CircuitBreakerConfig.new(5, 30_000, 1)` beş hatadan sonra devreyi açar,
 **HalfOpen** durumuna geçmeden önce 30 sn bekler ve aynı anda bir deneme
 çağrısına izin verir.

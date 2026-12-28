@@ -3,7 +3,7 @@ title: Timeouts, retentativas, circuit breakers e bulkheads
 description: Padrões para falha graciosa diante de serviços remotos instáveis — timeouts, backoff exponencial, circuit breakers, bulkheads e limitadores de taxa limitados por chave.
 locale: "pt-br"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/pt-br/docs/cookbook/resilience"
 ---
 
@@ -292,6 +292,9 @@ stateDiagram-v2
 - **HalfOpen**: até `half_open_max_calls` chamadas de teste são admitidas; um
   sucesso retorna para **Closed**, enquanto qualquer falha abre novamente para **Open**.
 
+Inspecione o `CircuitState` atual do circuit breaker e o contador de falhas
+consecutivas a qualquer momento via `breaker.state()` e `breaker.failure_count()`
+(ou inspecione seus limiares configurados via `breaker.configuration()`).
 `CircuitBreakerConfig.new(5, 30_000, 1)` dispara após cinco falhas, aguarda
 30 s antes de entrar em **HalfOpen** e admite uma chamada de teste por vez.
 

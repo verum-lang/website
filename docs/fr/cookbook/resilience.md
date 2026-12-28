@@ -3,7 +3,7 @@ title: "Délais d'expiration, nouvelles tentatives, disjoncteurs, cloisonnements
 description: "Modèles pour gérer gracieusement les défaillances face à des services distants instables — délais d'expiration, recul exponentiel, disjoncteurs, cloisonnements et limiteurs de débit bornés par clé."
 locale: "fr"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/fr/docs/cookbook/resilience"
 ---
 
@@ -295,6 +295,9 @@ stateDiagram-v2
 - **HalfOpen** : jusqu'à `half_open_max_calls` appels d'essai sont admis ; un
   succès repasse à **Closed**, tandis que tout échec rebascule vers **Open**.
 
+Inspectez à tout moment le `CircuitState` actuel du disjoncteur et son compteur
+d'échecs consécutifs via `breaker.state()` et `breaker.failure_count()` (ou
+examinez ses seuils configurés via `breaker.configuration()`).
 `CircuitBreakerConfig.new(5, 30_000, 1)` se déclenche après cinq échecs, attend
 30 s avant de passer en **HalfOpen** et n'admet qu'un seul appel d'essai à la
 fois.

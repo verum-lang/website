@@ -3,7 +3,7 @@ title: "Timeouts, reintentos, interruptores de circuito y mamparos"
 description: "Patrones para gestionar fallos de forma elegante frente a servicios remotos inestables: timeouts, retroceso exponencial, interruptores de circuito, mamparos y limitadores de tasa acotados por clave."
 locale: "es"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/es/docs/cookbook/resilience"
 ---
 
@@ -293,6 +293,10 @@ stateDiagram-v2
 - **HalfOpen**: se admiten hasta `half_open_max_calls` llamadas de prueba; un
   éxito vuelve a **Closed**, mientras que cualquier fallo abre de nuevo a **Open**.
 
+Inspecciona el `CircuitState` actual del interruptor de circuito y el contador de
+fallos consecutivos en cualquier momento mediante `breaker.state()` y
+`breaker.failure_count()` (o inspecciona sus umbrales configurados mediante
+`breaker.configuration()`).
 `CircuitBreakerConfig.new(5, 30_000, 1)` se abre tras cinco fallos, espera 30 s
 antes de pasar a **HalfOpen** y admite una llamada de prueba cada vez.
 

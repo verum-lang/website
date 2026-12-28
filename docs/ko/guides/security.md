@@ -4,7 +4,7 @@ title: 보안
 description: 안전한 Verum 프로그램 구축 방법과 주의해야 할 사항입니다.
 locale: "ko"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/ko/docs/guides/security"
 ---
 
@@ -142,10 +142,10 @@ fn main() {
 - **키 교환** — 양자 내성 하이브리드를 위한 [ML-KEM-768](/ko/docs/stdlib/security/pq)과
   짝지은 [X25519](/ko/docs/stdlib/security/ecc)가 TLS 1.3 / QUIC의 기본값입니다.
 - **KDF** — 고엔트로피 IKM으로부터의 키 파생에는
-  [HKDF-SHA-256 / -SHA-384 / -SHA-512](/ko/docs/stdlib/security/kdf)를 사용합니다.
-  [Argon2id 인터페이스](/ko/docs/stdlib/security/auth-primitives#argon2id-support)는
-  프로파일을 검증하지만, 파생 함수는 `PasswordHashError.UnsupportedBackend`를
-  반환합니다.
+  [HKDF-SHA-256 / -SHA-384 / -SHA-512](/ko/docs/stdlib/security/kdf)를,
+  비밀번호 해싱에는 순수 Verum
+  [Argon2id (RFC 9106) 및 PBKDF2-SHA256](/ko/docs/stdlib/security/auth-primitives)을
+  사용합니다(OWASP 매개변수 검증 및 PHC 문자열 인코딩 지원).
 - **MAC** — 쿠키 서명 / 토큰 MAC의 기본값으로는 [HMAC-SHA-256](/ko/docs/stdlib/mac)이
   알맞습니다. 태그는 항상 `==`가 아니라 `constant_time_eq`로 검증하세요.
 - 먼저 0으로 초기화(zeroise)하지 않은 채 `[Byte; N]`과 다른 타입 사이에
@@ -163,12 +163,12 @@ fn main() {
   `QuicClientOptions.with_system_trust()` — 둘 다 실패하는 macOS / Windows
   백엔드에서 빈 저장소로 결정적 폴백하는 `TrustStore.system()`을 감쌉니다.
 - 인증서 피닝: `TrustStore.from_der(&[...])`로 고정된 DER 체인에서
-  `TrustStore`를 구성하고 TLS 1.3 핸드셰이크 `ClientConfig`에 설정합니다
-  (`ClientOptions`와 `QuicClientOptions`는 현재 `trust` 및
-  `verify_hostname` 필드를 비공개로 유지하고 공개 신뢰 빌더로
-  `with_system_trust()`를 노출한다는 점에 유의하세요).
+  `TrustStore`를 구성한 뒤 `ClientOptions.default().with_trust(store)` (HTTP/3)
+  또는 `QuicClientOptions.default().with_trust(store)` (QUIC)를 통해 직접
+  연결합니다.
 - 호스트 이름 검증 — RFC 6125 §6.4 SAN 매칭을 통해 `ClientOptions` /
-  `QuicClientOptions` 내부에서 기본적으로 활성화됩니다(`verify_hostname: true`).
+  `QuicClientOptions` 내부에서 기본적으로 활성화됩니다(`verify_hostname: true`,
+  제어된 테스트 하네스에서는 `.with_verify_hostname(...)`로 설정 가능).
   CN 폴백은 **지원되지 않습니다**(폐기됨).
 - [QUIC](/ko/docs/stdlib/net/quic/)은 경로 검증이 완료되기 전까지 증폭 방지(anti-amplification)를
   위해 수신 바이트의 3×로 제한됩니다(§21.1). 별도 설정이 필요 없으며

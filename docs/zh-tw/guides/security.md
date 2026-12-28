@@ -4,7 +4,7 @@ title: 安全性
 description: 建構安全的 Verum 程式——以及需要注意的事項。
 locale: "zh-tw"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/zh-tw/docs/guides/security"
 ---
 
@@ -106,7 +106,7 @@ fn main() {
 - **認證加密** —— 請使用 AEAD 層：[AES-128/256-GCM 或 ChaCha20-Poly1305](/zh-tw/docs/stdlib/security/aead)。切勿使用原始 AES 或原始 ChaCha20——它們缺乏完整性認證。
 - **數位簽章** —— 後量子簽章請使用 [ML-DSA（後量子）](/zh-tw/docs/stdlib/security/pq)；傳統與既有系統互通請使用純 Verum 實作的 [Ed25519 與 ECDSA-P256](/zh-tw/docs/stdlib/security/ecc)。
 - **金鑰交換** —— 將 [X25519](/zh-tw/docs/stdlib/security/ecc) 與 [ML-KEM-768](/zh-tw/docs/stdlib/security/pq) 搭配用於後量子混合（PQ-hybrid）模式，這是 TLS 1.3 / QUIC 的預設選擇。
-- **金鑰衍生函式（KDF）** —— 從高熵初始金鑰材料（IKM）衍生金鑰時，請使用 [HKDF-SHA-256 / -SHA-384 / -SHA-512](/zh-tw/docs/stdlib/security/kdf)。[Argon2id 介面](/zh-tw/docs/stdlib/security/auth-primitives#argon2id-support)可驗證設定檔參數，但衍生函式目前會回傳 `PasswordHashError.UnsupportedBackend`。
+- **金鑰衍生函式（KDF）** —— 從高熵初始金鑰材料（IKM）衍生金鑰時，請使用 [HKDF-SHA-256 / -SHA-384 / -SHA-512](/zh-tw/docs/stdlib/security/kdf)，而密碼雜湊則可使用純 Verum 實作的 [Argon2id（RFC 9106）與 PBKDF2-SHA256](/zh-tw/docs/stdlib/security/auth-primitives)（具備 OWASP 參數驗證與 PHC 字串編碼功能）。
 - **訊息鑑別碼（MAC）** —— Cookie 簽章與權杖 MAC 的預設正確選擇是 [HMAC-SHA-256](/zh-tw/docs/stdlib/mac)。驗證標籤時務必使用 `constant_time_eq`，切勿使用 `==`。
 - **絕不要**在未先將記憶體歸零的情況下，於 `[Byte; N]` 與其他型別之間進行 `unsafe` 轉型。
 
@@ -114,8 +114,8 @@ fn main() {
 
 - **僅支援 TLS 1.3。** Verum 位於 [`core.net.tls13`](/zh-tw/docs/stdlib/net/tls/) 的純 Verum TLS 堆疊在設計上僅支援 1.3；不存在 `tls12_fallback` 旗標。用戶端會偵測 `ServerHello.random` 中的 RFC 8446 §4.1.3 降級哨兵值（`"DOWNGRD\x01"` / `"DOWNGRD\x00"`），並以 `ProtocolVersion` 中止連線。
 - 明確載入系統信任庫：`ClientOptions.with_system_trust()`（H3）或 `QuicClientOptions.with_system_trust()`——兩者皆會包裝 `TrustStore.system()`，並在 macOS / Windows 後端失敗時提供決定性的備援，回退至空的信任庫。
-- 憑證釘選（Certificate pinning）：透過 `TrustStore.from_der(&[...])` 從已釘選的 DER 憑證鏈建構 `TrustStore`，並在你的 TLS 1.3 交握 `ClientConfig` 上進行設定（請注意，目前 `ClientOptions` 與 `QuicClientOptions` 的 `trust` 與 `verify_hostname` 欄位仍為私有，僅公開 `with_system_trust()` 作為公開的信任建構方法）。
-- 主機名稱驗證——在 `ClientOptions` / `QuicClientOptions` 內部預設啟用（`verify_hostname: true`），透過 RFC 6125 §6.4 SAN 比對進行驗證。**不支援** CN 備援比對（已棄用）。
+- 憑證釘選（Certificate pinning）：透過 `TrustStore.from_der(&[...])` 從已釘選的 DER 憑證鏈建構 `TrustStore`，並透過 `ClientOptions.default().with_trust(store)`（HTTP/3）或 `QuicClientOptions.default().with_trust(store)`（QUIC）直接附加。
+- 主機名稱驗證——在 `ClientOptions` / `QuicClientOptions` 內部預設啟用（`verify_hostname: true`，可透過 `.with_verify_hostname(...)` 針對受控測試架構進行設定），透過 RFC 6125 §6.4 SAN 比對進行驗證。**不支援** CN 備援比對（已棄用）。
 - [QUIC](/zh-tw/docs/stdlib/net/quic/) 在路徑驗證完成前，具有上限為已接收位元組數 3× 的防放大攻擊限制（§21.1）；無須額外設定——該限制直接強制實作於 `path.vr` 中。
 - 限制傳入連線速率：使用 `Semaphore` 控管並行連線數，並使用漏桶（leaky bucket）限制單一 IP 吞吐量。
 

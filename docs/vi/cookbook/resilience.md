@@ -3,7 +3,7 @@ title: "Thời gian chờ, thử lại, cầu dao ngắt mạch, vách ngăn"
 description: "Các mẫu thiết kế xử lý lỗi mượt mà khi làm việc với dịch vụ từ xa không ổn định — thời gian chờ, chờ giãn dần theo hàm mũ, cầu dao ngắt mạch, vách ngăn và bộ giới hạn tốc độ có giới hạn theo khóa."
 locale: "vi"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/vi/docs/cookbook/resilience"
 ---
 
@@ -262,6 +262,9 @@ stateDiagram-v2
 - **Open (Mở)**: các lời gọi thất bại nhanh cho đến khi hết khoảng thời gian `reset_timeout_ms`.
 - **HalfOpen (Nửa mở)**: tối đa `half_open_max_calls` lời gọi thử nghiệm được cho phép đi qua; một lần thành công sẽ đưa về **Closed**, trong khi bất kỳ lỗi nào đều ngắt trở lại **Open**.
 
+Kiểm tra `CircuitState` hiện tại của cầu dao ngắt mạch và bộ đếm lỗi liên tiếp
+bất cứ lúc nào thông qua `breaker.state()` và `breaker.failure_count()` (hoặc kiểm tra
+các ngưỡng đã cấu hình của nó thông qua `breaker.configuration()`).
 `CircuitBreakerConfig.new(5, 30_000, 1)` ngắt mạch sau năm lần lỗi, chờ 30 giây trước khi chuyển sang **HalfOpen**, và cho phép một lời gọi thử nghiệm tại một thời điểm.
 
 ## 4. Vách ngăn — cô lập {#4-bulkhead-isolation}

@@ -3,7 +3,7 @@ title: "Timeout, retry, circuit breaker e bulkhead"
 description: "Pattern per gestire con eleganza i guasti di servizi remoti instabili — timeout, backoff esponenziale, circuit breaker, bulkhead e rate limiter con chiave a capacità limitata."
 locale: "it"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/it/docs/cookbook/resilience"
 ---
 
@@ -294,6 +294,10 @@ stateDiagram-v2
   prova; un successo riporta a **Closed**, mentre qualunque fallimento fa
   scattare nuovamente il circuito verso **Open**.
 
+Ispeziona in qualsiasi momento il `CircuitState` corrente del breaker e il
+contatore dei fallimenti consecutivi tramite `breaker.state()` e
+`breaker.failure_count()` (oppure ispezionane le soglie configurate tramite
+`breaker.configuration()`).
 `CircuitBreakerConfig.new(5, 30_000, 1)` scatta dopo cinque fallimenti, attende
 30 s prima di entrare in **HalfOpen** e ammette una chiamata di prova alla
 volta.

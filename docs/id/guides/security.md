@@ -4,7 +4,7 @@ title: Keamanan
 description: "Membangun program Verum yang aman — dan hal-hal yang perlu diwaspadai."
 locale: "id"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/id/docs/guides/security"
 ---
 
@@ -145,10 +145,10 @@ fn main() {
   dengan [ML-KEM-768](/id/docs/stdlib/security/pq) untuk hibrida-PQ adalah
   bawaan TLS 1.3 / QUIC.
 - **KDF** — [HKDF-SHA-256 / -SHA-384 / -SHA-512](/id/docs/stdlib/security/kdf)
-  untuk derivasi kunci dari IKM berentropi tinggi.
-  [Antarmuka Argon2id](/id/docs/stdlib/security/auth-primitives#argon2id-support)
-  memvalidasi profil, tetapi fungsi derivasinya mengembalikan
-  `PasswordHashError.UnsupportedBackend`.
+  untuk derivasi kunci dari IKM berentropi tinggi, serta
+  [Argon2id (RFC 9106) dan PBKDF2-SHA256](/id/docs/stdlib/security/auth-primitives)
+  murni-Verum untuk hashing kata sandi (dengan validasi parameter OWASP dan
+  pengodean string PHC).
 - **MAC** — [HMAC-SHA-256](/id/docs/stdlib/mac) adalah bawaan yang tepat untuk
   penandatanganan cookie / MAC token. Selalu verifikasi tag dengan
   `constant_time_eq`, jangan pernah `==`.
@@ -168,14 +168,13 @@ fn main() {
   `TrustStore.system()` dengan cadangan deterministik ke penyimpanan kosong
   pada backend macOS / Windows yang gagal.
 - Penyematan sertifikat (pinning): bangun `TrustStore` dari rantai DER yang
-  disematkan melalui `TrustStore.from_der(&[...])` dan konfigurasikan pada
-  `ClientConfig` handshake TLS 1.3 Anda (perhatikan bahwa `ClientOptions`
-  dan `QuicClientOptions` saat ini menjaga field `trust` dan
-  `verify_hostname` tetap privat serta mengekspos `with_system_trust()`
-  sebagai builder kepercayaan publiknya).
+  disematkan melalui `TrustStore.from_der(&[...])` dan lampirkan secara
+  langsung melalui `ClientOptions.default().with_trust(store)` (HTTP/3) atau
+  `QuicClientOptions.default().with_trust(store)` (QUIC).
 - Verifikasi nama host — diaktifkan secara bawaan di dalam `ClientOptions` /
-  `QuicClientOptions` (`verify_hostname: true`) melalui pencocokan SAN
-  RFC 6125 §6.4. Cadangan CN **tidak didukung** (usang).
+  `QuicClientOptions` (`verify_hostname: true`, dapat dikonfigurasi melalui
+  `.with_verify_hostname(...)` untuk harness pengujian terkontrol) melalui
+  pencocokan SAN RFC 6125 §6.4. Cadangan CN **tidak didukung** (usang).
 - [QUIC](/id/docs/stdlib/net/quic/) dibatasi anti-amplifikasi hingga
   3× byte yang diterima (§21.1) sebelum validasi jalur selesai; tidak
   perlu konfigurasi — batasnya ditegakkan langsung di `path.vr`.

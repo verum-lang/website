@@ -4,7 +4,7 @@ title: Sicherheit
 description: Sichere Verum-Programme entwickeln – und worauf Sie achten müssen.
 locale: "de"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/de/docs/guides/security"
 ---
 
@@ -147,10 +147,10 @@ fn main() {
   mit [ML-KEM-768](/de/docs/stdlib/security/pq) für PQ-Hybrid ist der
   Standard für TLS 1.3 / QUIC.
 - **KDFs** — [HKDF-SHA-256 / -SHA-384 / -SHA-512](/de/docs/stdlib/security/kdf)
-  zur Schlüsselableitung aus hoch-entropischem IKM. Die
-  [Argon2id-Schnittstelle](/de/docs/stdlib/security/auth-primitives#argon2id-support)
-  validiert Profile, aber die Ableitungsfunktion liefert
-  `PasswordHashError.UnsupportedBackend`.
+  zur Schlüsselableitung aus hoch-entropischem IKM sowie
+  [Argon2id (RFC 9106) und PBKDF2-SHA256](/de/docs/stdlib/security/auth-primitives)
+  in reinem Verum für das Passwort-Hashing (mit OWASP-Parametervalidierung und
+  PHC-String-Kodierung).
 - **MACs** — [HMAC-SHA-256](/de/docs/stdlib/mac) ist die richtige
   Voreinstellung für Cookie-Signierung / Token-MACs. Prüfen Sie Tags immer mit
   `constant_time_eq`, niemals mit `==`.
@@ -170,14 +170,14 @@ fn main() {
   `TrustStore.system()` mit einem deterministischen Fallback auf einen leeren
   Store auf macOS-/Windows-Backends, die fehlschlagen.
 - Zertifikat-Pinning: Konstruieren Sie einen `TrustStore` aus Ihren gepinnten
-  DER-Ketten über `TrustStore.from_der(&[...])` und konfigurieren Sie ihn in
-  Ihrer `ClientConfig` für den TLS-1.3-Handshake (beachten Sie, dass
-  `ClientOptions` und `QuicClientOptions` ihre Felder `trust` und
-  `verify_hostname` derzeit privat halten und `with_system_trust()` als
-  öffentlichen Trust-Builder bereitstellen).
+  DER-Ketten über `TrustStore.from_der(&[...])` und binden Sie ihn direkt über
+  `ClientOptions.default().with_trust(store)` (HTTP/3) oder
+  `QuicClientOptions.default().with_trust(store)` (QUIC) ein.
 - Hostname-Verifikation — innerhalb von `ClientOptions` /
-  `QuicClientOptions` standardmäßig aktiviert (`verify_hostname: true`) über
-  SAN-Abgleich nach RFC 6125 §6.4. CN-Fallback wird **nicht unterstützt** (veraltet).
+  `QuicClientOptions` standardmäßig aktiviert (`verify_hostname: true`,
+  konfigurierbar über `.with_verify_hostname(...)` für kontrollierte Testumgebungen)
+  über SAN-Abgleich nach RFC 6125 §6.4. CN-Fallback wird **nicht unterstützt**
+  (veraltet).
 - [QUIC](/de/docs/stdlib/net/quic/) ist zur Vermeidung von Verstärkungsangriffen (Anti-Amplification)
   auf das 3-Fache der empfangenen Bytes (§21.1) begrenzt, bevor die Pfadvalidierung abgeschlossen ist; keine
   Konfiguration erforderlich — das Limit wird direkt in `path.vr` erzwungen.

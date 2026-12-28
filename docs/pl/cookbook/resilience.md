@@ -3,7 +3,7 @@ title: "Limity czasu, ponowienia, wyłączniki obwodów i grodzie"
 description: "Wzorce łagodnego obsługiwania awarii niestabilnych usług zdalnych — limity czasu, wykładnicze wycofywanie, wyłączniki obwodów, grodzie i ograniczone kluczowane ograniczniki szybkości."
 locale: "pl"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/pl/docs/cookbook/resilience"
 ---
 
@@ -296,6 +296,10 @@ stateDiagram-v2
   próbnych; sukces przywraca stan **Closed**, natomiast dowolny błąd przełącza
   z powrotem w **Open**.
 
+Aktualny stan `CircuitState` wyłącznika i licznik kolejnych błędów możesz
+sprawdzić w dowolnym momencie za pomocą `breaker.state()` oraz
+`breaker.failure_count()` (albo sprawdzić jego skonfigurowane progi przez
+`breaker.configuration()`).
 `CircuitBreakerConfig.new(5, 30_000, 1)` otwiera obwód po pięciu błędach, czeka
 30 s przed przejściem w **HalfOpen** i dopuszcza po jednym wywołaniu próbnym
 naraz.

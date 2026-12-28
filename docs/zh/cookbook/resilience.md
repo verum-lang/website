@@ -3,7 +3,7 @@ title: 超时、重试、熔断器与舱壁隔离
 description: 应对不稳定远程服务的优雅容错模式——超时、指数退避、熔断器、舱壁隔离以及有界按键限流器。
 locale: "zh"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/zh/docs/cookbook/resilience"
 ---
 
@@ -261,6 +261,7 @@ stateDiagram-v2
 - **Open（断开）**：在 `reset_timeout_ms` 逝去之前，所有调用快速失败。
 - **HalfOpen（半开）**：最多允许 `half_open_max_calls` 次试探性调用；任意成功会恢复至 **Closed**，而任意失败会立即跳回 **Open**。
 
+可随时通过 `breaker.state()` 和 `breaker.failure_count()` 检查熔断器当前的 `CircuitState` 与连续失败计数（或通过 `breaker.configuration()` 查看其配置的阈值）。
 `CircuitBreakerConfig.new(5, 30_000, 1)` 会在连续 5 次失败后跳闸，等待 30 s 后进入 **HalfOpen**，并且每次允许 1 个试探性调用。
 
 ## 4. 舱壁隔离 {#4-bulkhead-isolation}

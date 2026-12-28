@@ -4,7 +4,7 @@ title: "Безпека"
 description: "Створення безпечних програм на Verum — і на що варто звернути увагу."
 locale: "uk"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/uk/docs/guides/security"
 ---
 
@@ -146,10 +146,10 @@ fn main() {
   з [ML-KEM-768](/uk/docs/stdlib/security/pq) для гібридного постквантового режиму —
   стандарт для TLS 1.3 / QUIC.
 - **Функції виведення ключів (KDF)** — [HKDF-SHA-256 / -SHA-384 / -SHA-512](/uk/docs/stdlib/security/kdf)
-  для виведення ключів із високоентропійного IKM.
-  [Інтерфейс Argon2id](/uk/docs/stdlib/security/auth-primitives#argon2id-support)
-  валідує профілі, але сама функція виведення повертає
-  `PasswordHashError.UnsupportedBackend`.
+  для виведення ключів із високоентропійного IKM, а також реалізації
+  [Argon2id (RFC 9106) та PBKDF2-SHA256](/uk/docs/stdlib/security/auth-primitives)
+  чистою мовою Verum для хешування паролів (із валідацією параметрів OWASP
+  та кодуванням у форматі рядка PHC).
 - **MAC-коди** — [HMAC-SHA-256](/uk/docs/stdlib/mac) є правильним
   вибором за замовчуванням для підпису cookie / токенів. Завжди перевіряйте теги за допомогою
   `constant_time_eq`, а не `==`.
@@ -169,13 +169,12 @@ fn main() {
   `TrustStore.system()` із детермінованим відкатом до порожнього
   сховища на бекендах macOS / Windows, які зазнають збою.
 - Закріплення сертифікатів (pinning): створіть `TrustStore` із ваших закріплених
-  ланцюжків DER через `TrustStore.from_der(&[...])` та налаштуйте його у
-  вашому `ClientConfig` для рукостискання TLS 1.3 (зауважте, що
-  `ClientOptions` і `QuicClientOptions` наразі залишають свої поля `trust` і
-  `verify_hostname` приватними та надають `with_system_trust()` як
-  публічний конструктор довіри).
+  ланцюжків DER через `TrustStore.from_der(&[...])` та передайте його
+  безпосередньо через `ClientOptions.default().with_trust(store)` (HTTP/3) або
+  `QuicClientOptions.default().with_trust(store)` (QUIC).
 - Перевірка імені хоста — увімкнена за замовчуванням усередині
-  `ClientOptions` / `QuicClientOptions` (`verify_hostname: true`) через
+  `ClientOptions` / `QuicClientOptions` (`verify_hostname: true`, налаштовується
+  через `.with_verify_hostname(...)` для контрольованих тестових стендів) через
   зіставлення SAN за RFC 6125 §6.4. Відкат до CN **не підтримується**
   (застарілий).
 - [QUIC](/uk/docs/stdlib/net/quic/) обмежений захистом від підсилення (anti-amplification) до

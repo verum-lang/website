@@ -4,7 +4,7 @@ title: Sicurezza
 description: "Scrivere programmi Verum sicuri — e a cosa prestare attenzione."
 locale: "it"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/it/docs/guides/security"
 ---
 
@@ -151,9 +151,10 @@ fn main() {
   a [ML-KEM-768](/it/docs/stdlib/security/pq) per PQ-ibrido è il profilo
   predefinito TLS 1.3 / QUIC.
 - **KDF** — [HKDF-SHA-256 / -SHA-384 / -SHA-512](/it/docs/stdlib/security/kdf)
-  per la derivazione di chiavi da IKM ad alta entropia. L'[interfaccia Argon2id](/it/docs/stdlib/security/auth-primitives#argon2id-support)
-  valida i profili, ma la funzione di derivazione restituisce
-  `PasswordHashError.UnsupportedBackend`.
+  per la derivazione di chiavi da IKM ad alta entropia, e
+  [Argon2id (RFC 9106) e PBKDF2-SHA256](/it/docs/stdlib/security/auth-primitives)
+  in puro Verum per l'hashing delle password (con validazione dei parametri OWASP
+  e codifica in formato stringa PHC).
 - **MAC** — [HMAC-SHA-256](/it/docs/stdlib/mac) è la scelta predefinita
   adatta per firma di cookie e MAC di token. Verifica sempre i tag con
   `constant_time_eq`, mai con `==`.
@@ -173,15 +174,15 @@ fn main() {
   `TrustStore.system()` con un fallback deterministico verso uno store vuoto
   sui backend macOS / Windows che falliscono.
 - Certificate pinning: costruisci un `TrustStore` dalle tue catene DER
-  fissate tramite `TrustStore.from_der(&[...])` e configuralo nel tuo
-  `ClientConfig` di handshake TLS 1.3 (nota che `ClientOptions` e
-  `QuicClientOptions` mantengono privati oggi i propri campi `trust` e
-  `verify_hostname` ed espongono `with_system_trust()` come builder
-  pubblico per il trust).
+  fissate tramite `TrustStore.from_der(&[...])` e allegalo direttamente
+  tramite `ClientOptions.default().with_trust(store)` (HTTP/3) o
+  `QuicClientOptions.default().with_trust(store)` (QUIC).
 - Verifica dell'hostname — abilitata per impostazione predefinita
   all'interno di `ClientOptions` / `QuicClientOptions`
-  (`verify_hostname: true`) tramite matching SAN RFC 6125 §6.4. Il fallback
-  su CN **non è supportato** (deprecato).
+  (`verify_hostname: true`, configurabile tramite
+  `.with_verify_hostname(...)` per harness di test controllati) tramite
+  matching SAN RFC 6125 §6.4. Il fallback su CN **non è supportato**
+  (deprecato).
 - [QUIC](/it/docs/stdlib/net/quic/) è limitato contro l'amplificazione a
   3× i byte ricevuti (§21.1) prima che la validazione del percorso si completi;
   nessuna configurazione necessaria — il limite è imposto direttamente in

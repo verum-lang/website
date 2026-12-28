@@ -4,7 +4,7 @@ title: Bezpieczeństwo
 description: Tworzenie bezpiecznych programów w języku Verum — oraz na co należy zwracać uwagę.
 locale: "pl"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/pl/docs/guides/security"
 ---
 
@@ -148,10 +148,11 @@ fn main() {
   wybór dla TLS 1.3 / QUIC.
 - **Funkcje wyprowadzania kluczy (KDF)** —
   [HKDF-SHA-256 / -SHA-384 / -SHA-512](/pl/docs/stdlib/security/kdf) do
-  wyprowadzania kluczy z materiału wejściowego IKM o wysokiej entropii.
-  Interfejs [Argon2id](/pl/docs/stdlib/security/auth-primitives#argon2id-support)
-  waliduje profile, lecz funkcja wyprowadzająca zwraca
-  `PasswordHashError.UnsupportedBackend`.
+  wyprowadzania kluczy z materiału wejściowego IKM o wysokiej entropii oraz
+  implementacje w czystym Verum
+  [Argon2id (RFC 9106) i PBKDF2-SHA256](/pl/docs/stdlib/security/auth-primitives)
+  do hashowania haseł (z walidacją parametrów OWASP oraz kodowaniem ciągów
+  PHC).
 - **Kody MAC** — [HMAC-SHA-256](/pl/docs/stdlib/mac) to właściwy wybór domyślny
   do podpisywania ciasteczek i tokenów MAC. Zawsze weryfikuj tagi za pomocą
   `constant_time_eq`, nigdy operatorem `==`.
@@ -171,15 +172,14 @@ fn main() {
   z deterministycznym powrotem do pustego magazynu, jeśli backend macOS lub
   Windows zawiedzie.
 - Przypinanie certyfikatów (pinning): zbuduj `TrustStore` ze swoich przypiętych
-  łańcuchów DER przez `TrustStore.from_der(&[...])` i skonfiguruj go w swoim
-  `ClientConfig` uzgadniania TLS 1.3 (zauważ, że `ClientOptions` oraz
-  `QuicClientOptions` utrzymują obecnie swoje pola `trust` i `verify_hostname`
-  jako prywatne oraz udostępniają `with_system_trust()` jako swój publiczny
-  kreator zaufania).
+  łańcuchów DER przez `TrustStore.from_der(&[...])` i dołącz go bezpośrednio
+  przez `ClientOptions.default().with_trust(store)` (HTTP/3) lub
+  `QuicClientOptions.default().with_trust(store)` (QUIC).
 - Weryfikacja nazwy hosta — domyślnie włączona wewnątrz `ClientOptions` /
-  `QuicClientOptions` (`verify_hostname: true`) poprzez dopasowanie SAN zgodnie
-  z RFC 6125 §6.4. Cofnięcie do pola CN **nie jest obsługiwane**
-  (przestarzałe).
+  `QuicClientOptions` (`verify_hostname: true`, konfigurowalna przez
+  `.with_verify_hostname(...)` na potrzeby kontrolowanych środowisk testowych)
+  poprzez dopasowanie SAN zgodnie z RFC 6125 §6.4. Cofnięcie do pola CN
+  **nie jest obsługiwane** (przestarzałe).
 - [QUIC](/pl/docs/stdlib/net/quic/) ma ograniczenie antyamplifikacji do 3×
   odebranych bajtów (§21.1) przed zakończeniem walidacji ścieżki; nie wymaga
   konfiguracji — limit jest egzekwowany bezpośrednio w `path.vr`.

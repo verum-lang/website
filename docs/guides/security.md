@@ -141,10 +141,10 @@ fn main() {
   with [ML-KEM-768](/docs/stdlib/security/pq) for PQ-hybrid is the
   TLS 1.3 / QUIC default.
 - **KDFs** — [HKDF-SHA-256 / -SHA-384 / -SHA-512](/docs/stdlib/security/kdf)
-  for key derivation from high-entropy IKM. The
-  [Argon2id interface](/docs/stdlib/security/auth-primitives#argon2id-support)
-  validates profiles, but the derivation function returns
-  `PasswordHashError.UnsupportedBackend`.
+  for key derivation from high-entropy IKM, and pure-Verum
+  [Argon2id (RFC 9106) and PBKDF2-SHA256](/docs/stdlib/security/auth-primitives)
+  for password hashing (with OWASP parameter validation and PHC string
+  encoding).
 - **MACs** — [HMAC-SHA-256](/docs/stdlib/mac) is the right
   default for cookie signing / token MACs. Always verify tags with
   `constant_time_eq`, never `==`.
@@ -164,14 +164,13 @@ fn main() {
   `TrustStore.system()` with a deterministic fallback to an empty
   store on macOS / Windows backends that fail.
 - Certificate pinning: construct a `TrustStore` from your pinned
-  DER chains via `TrustStore.from_der(&[...])` and configure it on your
-  TLS 1.3 handshake `ClientConfig` (note that `ClientOptions` and
-  `QuicClientOptions` keep their `trust` and `verify_hostname` fields
-  private today and expose `with_system_trust()` as their public trust
-  builder).
+  DER chains via `TrustStore.from_der(&[...])` and attach it directly via
+  `ClientOptions.default().with_trust(store)` (HTTP/3) or
+  `QuicClientOptions.default().with_trust(store)` (QUIC).
 - Hostname verification — enabled by default inside `ClientOptions` /
-  `QuicClientOptions` (`verify_hostname: true`) via RFC 6125 §6.4 SAN
-  matching. CN fallback is **not supported** (deprecated).
+  `QuicClientOptions` (`verify_hostname: true`, configurable via
+  `.with_verify_hostname(...)` for controlled test harnesses) via RFC 6125
+  §6.4 SAN matching. CN fallback is **not supported** (deprecated).
 - [QUIC](/docs/stdlib/net/quic/) is anti-amplification limited to
   3× received bytes (§21.1) before path validation completes; no
   configuration required — the limit is enforced directly in `path.vr`.

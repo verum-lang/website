@@ -4,7 +4,7 @@ title: "Güvenlik"
 description: "Güvenli Verum programları oluşturma — ve dikkat edilmesi gerekenler."
 locale: "tr"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/tr/docs/guides/security"
 ---
 
@@ -154,10 +154,10 @@ fn main() {
   [ML-KEM-768](/tr/docs/stdlib/security/pq) ile eşleştirilmiş
   [X25519](/tr/docs/stdlib/security/ecc), TLS 1.3 / QUIC varsayılanıdır.
 - **KDF’ler** — yüksek entropili IKM’den anahtar türetme için
-  [HKDF-SHA-256 / -SHA-384 / -SHA-512](/tr/docs/stdlib/security/kdf).
-  [Argon2id arayüzü](/tr/docs/stdlib/security/auth-primitives#argon2id-support)
-  profilleri doğrular, ancak türetme işlevi
-  `PasswordHashError.UnsupportedBackend` döndürür.
+  [HKDF-SHA-256 / -SHA-384 / -SHA-512](/tr/docs/stdlib/security/kdf) ve
+  parola özetleme için saf Verum
+  [Argon2id (RFC 9106) ve PBKDF2-SHA256](/tr/docs/stdlib/security/auth-primitives)
+  (OWASP parametre doğrulaması ve PHC dize kodlamasıyla).
 - **MAC’ler** — çerez imzalama / belirteç MAC’leri için doğru varsayılan
   [HMAC-SHA-256](/tr/docs/stdlib/mac)’dır. Etiketleri her zaman `==`
   ile değil `constant_time_eq` ile doğrulayın.
@@ -179,14 +179,14 @@ fn main() {
   uçlarında belirlenimci olarak boş bir depoya geri döner.
 - Sertifika sabitleme: sabitlenmiş DER zincirlerinizden
   `TrustStore.from_der(&[...])` üzerinden bir `TrustStore` oluşturun ve
-  bunu TLS 1.3 el sıkışma `ClientConfig` yapılandırmanızda ayarlayın
-  (`ClientOptions` ve `QuicClientOptions` türlerinin bugün `trust` ve
-  `verify_hostname` alanlarını özel tuttuğunu ve genel güven oluşturucusu
-  olarak `with_system_trust()` yöntemini sunduğunu unutmayın).
+  doğrudan `ClientOptions.default().with_trust(store)` (HTTP/3) veya
+  `QuicClientOptions.default().with_trust(store)` (QUIC) aracılığıyla
+  ekleyin.
 - Ana bilgisayar adı doğrulaması — RFC 6125 §6.4 SAN eşleştirmesi
   üzerinden `ClientOptions` / `QuicClientOptions` içinde varsayılan
-  olarak etkindir (`verify_hostname: true`). CN geri dönüşü
-  **desteklenmez** (kullanımdan kaldırılmıştır).
+  olarak etkindir (`verify_hostname: true`; kontrollü test düzenekleri
+  için `.with_verify_hostname(...)` ile yapılandırılabilir). CN geri
+  dönüşü **desteklenmez** (kullanımdan kaldırılmıştır).
 - [QUIC](/tr/docs/stdlib/net/quic/), yol doğrulaması tamamlanmadan önce
   alınan baytların 3×’i ile anti-amplifikasyon sınırlandırılmıştır (§21.1);
   yapılandırma gerekmez — sınır doğrudan `path.vr` içinde uygulanır.

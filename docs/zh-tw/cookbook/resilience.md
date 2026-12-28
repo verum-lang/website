@@ -3,7 +3,7 @@ title: 逾時、重試、斷路器與艙壁隔離
 description: 針對不穩定遠端服務的優雅降級與容錯模式 — 逾時、指數退避、斷路器、艙壁隔離與有界鍵控速率限制器。
 locale: "zh-tw"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/zh-tw/docs/cookbook/resilience"
 ---
 
@@ -261,7 +261,7 @@ stateDiagram-v2
 - **Open**：在 `reset_timeout_ms` 經過前，所有呼叫皆快速失敗。
 - **HalfOpen**：最多允許 `half_open_max_calls` 次試探性呼叫進入；一旦成功即回到 **Closed**，若失敗則立刻跳回 **Open**。
 
-`CircuitBreakerConfig.new(5, 30_000, 1)` 會在五次失敗後跳脫開啟、等待 30 秒進入 **HalfOpen**，並一次允許一次試探性呼叫。
+可隨時透過 `breaker.state()` 與 `breaker.failure_count()` 檢視斷路器目前的 `CircuitState` 與連續失敗計數器（或透過 `breaker.configuration()` 檢視其設定的門檻值）。`CircuitBreakerConfig.new(5, 30_000, 1)` 會在五次失敗後跳脫開啟、等待 30 秒進入 **HalfOpen**，並一次允許一次試探性呼叫。
 
 ## 4. 艙壁 — 隔離 {#4-bulkhead-isolation}
 

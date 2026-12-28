@@ -4,7 +4,7 @@ title: セキュリティ
 description: 安全な Verum プログラムの構築と、注意すべきポイント。
 locale: "ja"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/ja/docs/guides/security"
 ---
 
@@ -102,7 +102,7 @@ fn main() {
 - **認証付き暗号** — AEAD レイヤ（[AES-128/256-GCM または ChaCha20-Poly1305](/ja/docs/stdlib/security/aead)）を使用してください。生の AES や生の ChaCha20 は認証を欠くため決して使用しないでください。
 - **署名** — 耐量子署名には [ML-DSA（耐量子）](/ja/docs/stdlib/security/pq)、古典暗号およびレガシー相互運用には純粋 Verum の [Ed25519 および ECDSA-P256](/ja/docs/stdlib/security/ecc) を使用します。
 - **鍵交換** — 耐量子ハイブリッド向けの [ML-KEM-768](/ja/docs/stdlib/security/pq) と組み合わせた [X25519](/ja/docs/stdlib/security/ecc) が TLS 1.3 / QUIC のデフォルトです。
-- **KDF** — 高エントロピーな IKM からの鍵導出には [HKDF-SHA-256 / -SHA-384 / -SHA-512](/ja/docs/stdlib/security/kdf) を使用します。[Argon2id インターフェース](/ja/docs/stdlib/security/auth-primitives#argon2id-support) はプロファイルを検証しますが、導出関数は `PasswordHashError.UnsupportedBackend` を返します。
+- **KDF** — 高エントロピーな IKM からの鍵導出には [HKDF-SHA-256 / -SHA-384 / -SHA-512](/ja/docs/stdlib/security/kdf) を、パスワードハッシュ化（OWASP パラメータ検証および PHC 文字列エンコーディング付き）には純粋 Verum の [Argon2id (RFC 9106) および PBKDF2-SHA256](/ja/docs/stdlib/security/auth-primitives) を使用します。
 - **MAC** — クッキー署名やトークン MAC には [HMAC-SHA-256](/ja/docs/stdlib/mac) が適切なデフォルトです。タグの検証には必ず `==` ではなく `constant_time_eq` を使ってください。
 - ゼロクリアを先に行うことなく、`[Byte; N]` と他の型の間で `unsafe` キャストを行っては**なりません**。
 
@@ -110,8 +110,8 @@ fn main() {
 
 - **TLS 1.3 専用。** [`core.net.tls13`](/ja/docs/stdlib/net/tls/) にある純粋 Verum 製 TLS スタックは設計上 1.3 専用であり、`tls12_fallback` フラグは存在しません。クライアントは `ServerHello.random` 内の RFC 8446 §4.1.3 ダウングレード番兵値（`"DOWNGRD\x01"` / `"DOWNGRD\x00"`）を検出し、`ProtocolVersion` で中断します。
 - システムトラストストアを明示的に読み込みます: `ClientOptions.with_system_trust()`（H3）または `QuicClientOptions.with_system_trust()` — いずれも `TrustStore.system()` をラップしており、macOS / Windows バックエンドが失敗した場合は決定的に空のストアへフォールバックします。
-- 証明書ピニング: ピニング対象の DER チェーンから `TrustStore.from_der(&[...])` で `TrustStore` を構築し、TLS 1.3 ハンドシェイクの `ClientConfig` に設定します（現在の `ClientOptions` および `QuicClientOptions` では `trust` と `verify_hostname` フィールドが非公開であり、公開トラストビルダーとして `with_system_trust()` を公開している点に注意してください）。
-- ホスト名検証 — `ClientOptions` / `QuicClientOptions` 内部でデフォルト有効（`verify_hostname: true`）となっており、RFC 6125 §6.4 の SAN マッチングを行います。CN フォールバックは**非対応**（廃止）です。
+- 証明書ピニング: ピニング対象の DER チェーンから `TrustStore.from_der(&[...])` で `TrustStore` を構築し、`ClientOptions.default().with_trust(store)`（HTTP/3）または `QuicClientOptions.default().with_trust(store)`（QUIC）経由で直接アタッチします。
+- ホスト名検証 — `ClientOptions` / `QuicClientOptions` 内部でデフォルト有効（`verify_hostname: true`、制御されたテストハーネス向けに `.with_verify_hostname(...)` で設定可能）となっており、RFC 6125 §6.4 の SAN マッチングを行います。CN フォールバックは**非対応**（廃止）です。
 - [QUIC](/ja/docs/stdlib/net/quic/) はパス検証が完了するまで受信バイト数の 3 倍までに増幅を制限（§21.1）します。設定は不要であり、制限は `path.vr` で直接強制されます。
 - インバウンドのレート制限: 同時接続数には `Semaphore`、IP ごとのスループットにはリーキーバケットを使用してください。
 

@@ -3,7 +3,7 @@ title: "タイムアウト、リトライ、サーキットブレーカー、バ
 description: "不安定なリモートサービスに対して優雅に失敗処理を行うためのパターン — タイムアウト、指数バックオフ、サーキットブレーカー、バルクヘッド、および有界なキー単位レートリミッター。"
 locale: "ja"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/ja/docs/cookbook/resilience"
 ---
 
@@ -261,6 +261,7 @@ stateDiagram-v2
 - **Open**：`reset_timeout_ms` が経過するまで、呼び出しを即座に失敗させます（fail fast）。
 - **HalfOpen**：最大 `half_open_max_calls` 回の試行呼び出しを許可します。成功すれば **Closed** に戻り、失敗すれば再び **Open** に戻ります。
 
+ブレーカーの現在の `CircuitState` と連続失敗カウンタは、`breaker.state()` および `breaker.failure_count()` を使っていつでも確認できます（設定されているしきい値を確認するには `breaker.configuration()` を使用します）。
 `CircuitBreakerConfig.new(5, 30_000, 1)` は、5 回失敗すると遮断（trip）し、**HalfOpen** に遷移するまで 30 秒待機し、一度に 1 回の試行呼び出しを許可します。
 
 ## 4. バルクヘッド — 分離 {#4-bulkhead-isolation}

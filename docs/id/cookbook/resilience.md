@@ -3,7 +3,7 @@ title: Batas waktu, percobaan ulang, pemutus sirkuit, sekat isolasi
 description: "Pola untuk kegagalan yang anggun terhadap layanan jarak jauh yang tidak stabil — batas waktu, backoff eksponensial, pemutus sirkuit, sekat isolasi, dan pembatas laju berkunci terbatas."
 locale: "id"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/id/docs/cookbook/resilience"
 ---
 
@@ -262,6 +262,7 @@ stateDiagram-v2
 - **Open**: panggilan gagal cepat hingga `reset_timeout_ms` berlalu.
 - **HalfOpen**: hingga `half_open_max_calls` panggilan uji coba diizinkan; keberhasilan mengembalikan ke **Closed**, sedangkan kegagalan apa pun memicu kembali ke **Open**.
 
+Periksa `CircuitState` pemutus sirkuit saat ini dan penghitung kegagalan beruntunnya kapan saja melalui `breaker.state()` dan `breaker.failure_count()` (atau periksa ambang batas yang dikonfigurasinya melalui `breaker.configuration()`).
 `CircuitBreakerConfig.new(5, 30_000, 1)` memutus setelah lima kegagalan, menunggu 30 detik sebelum memasuki **HalfOpen**, dan mengizinkan satu panggilan uji coba pada satu waktu.
 
 ## 4. Sekat isolasi — isolasi {#4-bulkhead-isolation}

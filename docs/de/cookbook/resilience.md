@@ -3,7 +3,7 @@ title: Timeouts, Retries, Circuit Breaker, Bulkheads
 description: Muster für kontrolliertes Fehlschlagen bei unzuverlässigen Remote-Diensten — Timeouts, exponentieller Backoff, Circuit Breaker, Bulkheads und begrenzte schlüsselbasierte Rate Limiter.
 locale: "de"
 canonicalId: "cookbook/resilience"
-canonicalSha256: "3e81a83a6ea23324"
+canonicalSha256: "ab736159ac2d06cd"
 slug: "/de/docs/cookbook/resilience"
 ---
 
@@ -298,6 +298,10 @@ stateDiagram-v2
   ein Erfolg kehrt zu **Closed** zurück, während jeder Fehlschlag zurück nach
   **Open** auslöst.
 
+Fragen Sie den aktuellen `CircuitState` des Breakers und den Zähler für
+aufeinanderfolgende Fehlschläge jederzeit über `breaker.state()` und
+`breaker.failure_count()` ab (oder prüfen Sie seine konfigurierten
+Schwellenwerte über `breaker.configuration()`).
 `CircuitBreakerConfig.new(5, 30_000, 1)` löst nach fünf Fehlschlägen aus,
 wartet 30 s bis zum Übergang in **HalfOpen** und lässt jeweils einen
 Testaufruf zu.

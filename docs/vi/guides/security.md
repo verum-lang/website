@@ -4,7 +4,7 @@ title: Bảo mật
 description: Xây dựng chương trình Verum an toàn — và những điều cần lưu ý.
 locale: "vi"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/vi/docs/guides/security"
 ---
 
@@ -148,10 +148,10 @@ fn main() {
   với [ML-KEM-768](/vi/docs/stdlib/security/pq) theo mô hình lai PQ là mặc định của
   TLS 1.3 / QUIC.
 - **KDF** — [HKDF-SHA-256 / -SHA-384 / -SHA-512](/vi/docs/stdlib/security/kdf)
-  để dẫn xuất khóa từ IKM có entropy cao. Giao diện
-  [Argon2id](/vi/docs/stdlib/security/auth-primitives#argon2id-support)
-  xác thực các cấu hình tham số, nhưng hàm dẫn xuất hiện trả về
-  `PasswordHashError.UnsupportedBackend`.
+  để dẫn xuất khóa từ IKM có entropy cao, và
+  [Argon2id (RFC 9106) và PBKDF2-SHA256](/vi/docs/stdlib/security/auth-primitives)
+  bằng Verum thuần túy để băm mật khẩu (với kiểm tra hợp lệ tham số OWASP và
+  mã hóa chuỗi PHC).
 - **MAC** — [HMAC-SHA-256](/vi/docs/stdlib/mac) là lựa chọn mặc định đúng đắn
   cho ký cookie / MAC token. Luôn kiểm chứng thẻ bằng
   `constant_time_eq`, không bao giờ dùng `==`.
@@ -171,14 +171,13 @@ fn main() {
   `TrustStore.system()` với phương án dự phòng tất định trả về một kho rỗng
   trên các backend macOS / Windows khi gặp lỗi.
 - Ghim chứng chỉ (certificate pinning): khởi tạo một `TrustStore` từ các chuỗi DER
-  được ghim của bạn qua `TrustStore.from_der(&[...])` và cấu hình nó trên
-  `ClientConfig` cho bắt tay TLS 1.3 của bạn (lưu ý rằng `ClientOptions` và
-  `QuicClientOptions` hiện giữ các trường `trust` và `verify_hostname`
-  ở trạng thái riêng tư và chỉ cung cấp `with_system_trust()` làm hàm khởi tạo
-  kho tin cậy công khai).
+  được ghim của bạn qua `TrustStore.from_der(&[...])` và gắn trực tiếp qua
+  `ClientOptions.default().with_trust(store)` (HTTP/3) hoặc
+  `QuicClientOptions.default().with_trust(store)` (QUIC).
 - Xác minh tên máy chủ (hostname) — được bật mặc định bên trong `ClientOptions` /
-  `QuicClientOptions` (`verify_hostname: true`) qua đối khớp SAN theo RFC 6125 §6.4.
-  Cơ chế lùi về CN **không được hỗ trợ** (đã lỗi thời).
+  `QuicClientOptions` (`verify_hostname: true`, có thể cấu hình qua
+  `.with_verify_hostname(...)` cho các bộ kiểm thử có kiểm soát) qua đối khớp SAN
+  theo RFC 6125 §6.4. Cơ chế lùi về CN **không được hỗ trợ** (đã lỗi thời).
 - [QUIC](/vi/docs/stdlib/net/quic/) được giới hạn chống khuếch đại ở mức
   3× số byte đã nhận (§21.1) trước khi hoàn tất xác thực đường dẫn; không cần
   cấu hình — giới hạn được cưỡng chế trực tiếp trong `path.vr`.

@@ -286,6 +286,9 @@ stateDiagram-v2
 - **HalfOpen**: up to `half_open_max_calls` trial calls are admitted;
   a success returns to **Closed**, while any failure trips back to **Open**.
 
+Inspect the breaker's current `CircuitState` and consecutive failure counter
+at any time via `breaker.state()` and `breaker.failure_count()` (or inspect its
+configured thresholds via `breaker.configuration()`).
 `CircuitBreakerConfig.new(5, 30_000, 1)` trips after five failures, waits
 30 s before entering **HalfOpen**, and admits one trial call at a time.
 

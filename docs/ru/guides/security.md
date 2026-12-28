@@ -4,7 +4,7 @@ title: Безопасность
 description: Создание защищённых программ на Verum — и на что обращать внимание.
 locale: "ru"
 canonicalId: "guides/security"
-canonicalSha256: "d41fbed87df95440"
+canonicalSha256: "525a67b9c25b5720"
 slug: "/ru/docs/guides/security"
 ---
 
@@ -144,10 +144,10 @@ fn main() {
   с [ML-KEM-768](/ru/docs/stdlib/security/pq) для PQ-гибрида является
   стандартом по умолчанию для TLS 1.3 / QUIC.
 - **KDF** — [HKDF-SHA-256 / -SHA-384 / -SHA-512](/ru/docs/stdlib/security/kdf)
-  для выработки ключей из IKM с высокой энтропией.
-  [Интерфейс Argon2id](/ru/docs/stdlib/security/auth-primitives#argon2id-support)
-  валидирует профили, но сама функция выработки возвращает
-  `PasswordHashError.UnsupportedBackend`.
+  для выработки ключей из IKM с высокой энтропией, а также реализации
+  [Argon2id (RFC 9106) и PBKDF2-SHA256](/ru/docs/stdlib/security/auth-primitives)
+  на чистом Verum для хеширования паролей (с валидацией параметров OWASP и
+  кодированием строк PHC).
 - **MAC** — [HMAC-SHA-256](/ru/docs/stdlib/mac) является правильным выбором по
   умолчанию для подписи cookie и MAC-токенов. Всегда проверяйте теги через
   `constant_time_eq`, а не через `==`.
@@ -167,13 +167,14 @@ fn main() {
   `TrustStore.system()` с детерминированным откатом к пустому хранилищу, если
   бэкенды macOS / Windows завершаются с ошибкой.
 - Закрепление сертификатов (pinning): создайте `TrustStore` из закреплённых
-  цепочек DER через `TrustStore.from_der(&[...])` и настройте его в `ClientConfig`
-  вашего рукопожатия TLS 1.3 (учтите, что в `ClientOptions` и `QuicClientOptions`
-  поля `trust` и `verify_hostname` сейчас приватны, а в качестве публичного
-  конструктора доверия предоставляется `with_system_trust()`).
+  цепочек DER через `TrustStore.from_der(&[...])` и подключите его напрямую с
+  помощью `ClientOptions.default().with_trust(store)` (HTTP/3) или
+  `QuicClientOptions.default().with_trust(store)` (QUIC).
 - Проверка имени хоста — включена по умолчанию внутри `ClientOptions` /
-  `QuicClientOptions` (`verify_hostname: true`) через сопоставление SAN по
-  RFC 6125 §6.4. Откат к CN **не поддерживается** (устарел).
+  `QuicClientOptions` (`verify_hostname: true`, настраивается через
+  `.with_verify_hostname(...)` для контролируемых тестовых стендов) через
+  сопоставление SAN по RFC 6125 §6.4. Откат к CN **не поддерживается**
+  (устарел).
 - [QUIC](/ru/docs/stdlib/net/quic/) ограничен защитой от усиления не более
   3× от полученных байтов (§21.1) до завершения валидации пути; настройка не
   требуется — ограничение принудительно соблюдается непосредственно в `path.vr`.
