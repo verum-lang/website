@@ -4,7 +4,7 @@ title: "Sistema dei moduli"
 description: "Come il loader, il registro, gli allocatori di ID, le regole sulle parole chiave e la risoluzione dei metodi cooperano nelle compilazioni di Verum."
 locale: "it"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/it/docs/architecture/module-system"
 ---
 
@@ -305,8 +305,9 @@ in `parse_literal_pattern` e nel dispatch letterale-o-intervallo.
 L'assegnazione a campo tramite ricevitori smart-pointer (`g.val = 100` dove
 `g: MutexGuard<Inner>`) segue le stesse regole di auto-dereferenziazione della lettura dei campi.
 
-Il ramo Field di `check_expr_assignment_target` percorre la catena del tipo associato
-`Deref.Target` tramite `protocol_checker.try_find_associated_type(ty, "Target")`
+Il ramo dei campi di `assignment_target_type` (`crates/verum_types/src/infer/env.rs`)
+percorre la catena del tipo associato `Deref.Target` tramite
+`protocol_checker.try_find_associated_type(ty, "Target")`
 finché non compare un tipo con il campo richiesto (o non è definito alcun ulteriore `Target`),
 con un limite di 8 salti. Le dichiarazioni dei protocolli `Deref`/`DerefMut` della stdlib
 sono l'unica fonte di verità — nessun elenco codificato di smart

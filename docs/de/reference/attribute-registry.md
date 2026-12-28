@@ -4,7 +4,7 @@ title: Attributregister
 description: "Vollständige Referenz der Deklarationsattribute von Verum, ihrer gültigen Ziele, Argumente und Validierungsregeln."
 locale: "de"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/de/docs/reference/attribute-registry"
 ---
 
@@ -31,7 +31,8 @@ Der Parser-Validator gibt bei Deklarationsattributen vier Diagnosecodes aus:
 | `W0403` | Doppeltes, nicht wiederholbares Attribut (`@inline`, `@cold`, `@hot`, `@repr`, `@derive`, `@verify`, `@specialize`, `@align`, `@packed`, `@optimize`, `@test`, `@bench`, `@ignore`, `@profile`, `@feature`). |
 
 Darüber hinaus wird `@repr` an einer Funktion während der Zielvalidierung in der
-Pipeline (`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`)
+Pipeline (`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`,
+aufgerufen von `phase_type_check`)
 ausnahmslos als Kompilierfehler zurückgewiesen.
 
 **Derzeit nicht registrierte Attribute (lösen `W0400` aus):** Die folgenden Namen sind

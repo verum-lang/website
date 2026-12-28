@@ -4,7 +4,7 @@ title: Modulsystem
 description: "Wie Loader, Registry, ID-Allokatoren, Schlüsselwortregeln und Methodenauflösung über Verum-Kompilierungen hinweg zusammenarbeiten."
 locale: "de"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/de/docs/architecture/module-system"
 ---
 
@@ -301,8 +301,9 @@ in `parse_literal_pattern` sowie im Literal-oder-Bereichs-Dispatch.
 Feldzuweisungen über Smart-Pointer-Empfänger (`g.val = 100` mit
 `g: MutexGuard<Inner>`) folgen denselben Auto-Deref-Regeln wie Feldlesevorgänge.
 
-Der `Field`-Zweig von `check_expr_assignment_target` durchläuft die
-Kette der assoziierten Typen `Deref.Target` über `protocol_checker.try_find_associated_type(ty, "Target")`,
+Der Feld-Zweig von `assignment_target_type` (`crates/verum_types/src/infer/env.rs`)
+durchläuft die Kette der assoziierten Typen `Deref.Target` über
+`protocol_checker.try_find_associated_type(ty, "Target")`,
 bis ein Typ mit dem angeforderten Feld erscheint (oder kein weiteres `Target`
 definiert ist), begrenzt auf 8 Sprünge. Die `Deref`/`DerefMut`-Protokolldeklarationen
 der Standardbibliothek sind die einzige Wahrheitsquelle — keine fest kodierte Liste von Smart-Pointern.

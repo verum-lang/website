@@ -4,7 +4,7 @@ title: "Quy trình biên dịch"
 description: "Các pha từ đầu đến cuối của trình biên dịch ưu tiên VBC trong Verum — phân tích cú pháp trực tiếp thành AST, đăng ký meta, kiểm chứng, phân tích ngữ nghĩa, hạ bậc VBC, đơn hình hóa, thực thi và liên kết."
 locale: "vi"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/vi/docs/architecture/compilation-pipeline"
 ---
 
@@ -181,7 +181,8 @@ hạ bậc âm thầm.
 
 ## Pha 3 — Mở rộng macro & xử lý literal {#phase-3-macro-expansion-literal-processing}
 
-- Macro thủ tục (các hàm được đăng ký qua `@derive`, `@meta_macro`).
+- Macro thủ tục (`@derive`, `meta fn` / `meta name(...)`,
+  `@derive_macro`, `@tagged_literal`, và `@interpolation_handler`).
 - Phân tích cú pháp tagged-literal (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …).
   Trên quy trình CLI mặc định, `json#` và `sh#` được kiểm tra cấu trúc tại
   thời điểm phân tích cú pháp và `sh#` hạ bậc kèm cơ chế tự động thoát
@@ -415,8 +416,9 @@ một bộ nhớ đệm hợp nhất duy nhất:
   khóa theo băm nội dung tệp nhị phân trình biên dịch, nội dung mã nguồn,
   đầu vào thư viện chuẩn, mục tiêu và cấu hình hạ bậc; được bỏ qua đối
   với dự án đa mô-đun gộp, LTO hoặc phát trực tiếp IR.
-- **Bộ nhớ đệm kiểm chứng SMT** (`target/smt-cache/`): định khóa theo dấu
-  vân tay nghĩa vụ SMT-LIB chuẩn hóa và bộ phiên bản bộ giải.
+- **Bộ nhớ đệm kiểm chứng SMT** (`.verum/verify-cache`, cộng thêm
+  `target/.verum_cache/closure-hashes/` cho `--closure-cache`): định khóa theo
+  dấu vân tay nghĩa vụ SMT-LIB chuẩn hóa và bộ phiên bản bộ giải.
 - **Bộ nhớ đệm stdlib cục bộ dự án** (`target/.verum-cache/core/`): lưu
   đệm siêu dữ liệu thư viện chuẩn cục bộ khi dựng đối chiếu với đầu vào
   stdlib dạng cây mã nguồn; các bản dựng thông thường nhúng sẵn kho lưu

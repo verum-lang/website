@@ -4,7 +4,7 @@ title: "Registre des attributs"
 description: "Référence complète des attributs de déclaration de Verum, de leurs cibles valides, arguments et règles de validation."
 locale: "fr"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/fr/docs/reference/attribute-registry"
 ---
 
@@ -25,7 +25,7 @@ Le validateur de l’analyseur syntaxique émet quatre codes de diagnostic sur l
 | `W0402` | Paire d’attributs incompatibles sur un même élément (`@cold` + `@hot`, `@cold` + `@inline`, `@likely` + `@unlikely`, `@vectorize` + `@no_vectorize`, `@unroll` + `@no_unroll`), ou attribut inconnu rejeté en mode strict (`allow_unknown = false`). |
 | `W0403` | Attribut non répétable dupliqué (`@inline`, `@cold`, `@hot`, `@repr`, `@derive`, `@verify`, `@specialize`, `@align`, `@packed`, `@optimize`, `@test`, `@bench`, `@ignore`, `@profile`, `@feature`). |
 
-De plus, `@repr` sur une fonction est inconditionnellement rejeté comme erreur de compilation lors de la validation des cibles du pipeline (`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`).
+De plus, `@repr` sur une fonction est inconditionnellement rejeté comme erreur de compilation lors de la validation des cibles du pipeline (`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`, invoquée depuis `phase_type_check`).
 
 **Attributs actuellement non enregistrés (émettent `W0400`) :** les noms suivants sont documentés comme annotations de conception ou non prises en charge et ne sont **pas** enregistrés dans `attr_validation.rs` :
 

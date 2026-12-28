@@ -4,7 +4,7 @@ title: タクティックカタログ
 description: すべての組み込みタクティック — シグネチャ、セマンティクス、使い分けの指針。
 locale: "ja"
 canonicalId: "reference/tactics"
-canonicalSha256: "c46d9655aec120cf"
+canonicalSha256: "e7bddbc931fd1977"
 slug: "/ja/docs/reference/tactics"
 ---
 
@@ -297,9 +297,9 @@ theorem unit_law<F<_>: Monad, T>(m: F<T>)
 }
 ```
 
-### `category_law(name)` {#categorylaw-name}
+### `category_law` {#category_lawname}
 
-指定した名前の圏論的法則（例: `associativity`、`yoneda`、`kan_extension`）を適用します。
+`core.math.tactics` において `tactic category_law<C: Category>()`（値パラメータなし）として宣言されています。圏論的ゴールに対して自動的にディスパッチし、法則名の引数を取らずに恒等射則、結合則、および関手則・モナド則を適用します。
 
 ### `descent_check` {#descentcheck}
 
@@ -333,7 +333,7 @@ proof by try { auto } else { smt }
 
 ### `repeat { t }` と `repeat(n) { t }` {#repeat-t-and-repeat-n-t}
 
-進展が止まるまで `t` を適用します。上限 `n` を指定した場合は最大 `n` 回適用します。
+`repeat { t }` は進展が止まるまで `t` を適用します（`TacticExpr::Repeat(Heap<TacticExpr>)`）。上限付きの `repeat(n) { t }` 形式は `grammar/verum.ebnf` で予約されており、`verum_fast_parser` およびタクティック評価器ではまだ受理されません。
 
 ```text
 proof by repeat { simp; rewrite some_rule }

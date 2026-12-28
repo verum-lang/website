@@ -4,7 +4,7 @@ title: Pipeline di compilazione
 description: "Fasi end-to-end del compilatore VBC-first di Verum: parsing diretto su AST, registrazione meta, verifica, analisi semantica, lowering a VBC, monomorfizzazione, esecuzione e linking."
 locale: "it"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/it/docs/architecture/compilation-pipeline"
 ---
 
@@ -181,7 +181,8 @@ o abbassata silenziosamente.
 
 ## Fase 3 — Espansione delle macro ed elaborazione dei letterali {#phase-3-macro-expansion-literal-processing}
 
-- Macro procedurali (`@derive`, funzioni registrate con `@meta_macro`).
+- Macro procedurali (`@derive`, `meta fn` / `meta name(...)`,
+  `@derive_macro`, `@tagged_literal` e `@interpolation_handler`).
 - Parsing dei letterali con tag (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). Nella
   pipeline CLI predefinita, `json#` e `sh#` ricevono controlli strutturali al
   momento del parsing e `sh#` viene abbassato con escaping automatico degli
@@ -420,8 +421,9 @@ controllo di validità anziché un'unica cache unificata:
   digest del contenuto del binario del compilatore, contenuto sorgente,
   input della libreria standard, target e configurazione di lowering;
   aggirata per progetti multi-modulo uniti, LTO o emissione IR dal vivo.
-- **Cache di verifica SMT** (`target/smt-cache/`): indicizzata per impronta
-  canonica SMT-LIB dell'obbligo e tupla di versione del solver.
+- **Cache di verifica SMT** (`.verum/verify-cache`, più
+  `target/.verum_cache/closure-hashes/` per `--closure-cache`): indicizzata per
+  impronta canonica SMT-LIB dell'obbligo e tupla di versione del solver.
 - **Cache stdlib locale al progetto** (`target/.verum-cache/core/`):
   memorizza nella cache i metadati locali della libreria standard quando si
   compila rispetto agli input sorgente della stdlib; le build normali

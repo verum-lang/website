@@ -4,7 +4,7 @@ title: Registro de Atributos
 description: "Referência completa dos atributos de declaração do Verum, alvos válidos, argumentos e regras de validação."
 locale: "pt-br"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/pt-br/docs/reference/attribute-registry"
 ---
 
@@ -33,7 +33,8 @@ declaração:
 
 Além disso, `@repr` em uma função é rejeitado incondicionalmente como erro de
 compilação durante a validação de alvos do pipeline
-(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`).
+(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`,
+invocada a partir de `phase_type_check`).
 
 **Atributos atualmente não registrados (emitem `W0400`):** os nomes a seguir
 estão documentados como anotações em nível de design ou não suportadas e **não**

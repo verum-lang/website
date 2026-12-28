@@ -4,7 +4,7 @@ title: Quy tắc lint
 description: "Tài liệu Verum: Quy tắc lint."
 locale: "vi"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/vi/docs/reference/lint-rules"
 ---
 
@@ -390,9 +390,8 @@ fn render(scene: &Scene) { … }        // đã im lặng
 
 Một vòng lặp chặt có nhiều thao tác giải tham chiếu (dereference) tham chiếu được
 quản lý bởi CBGR (tham chiếu thế hệ dựa trên quyền năng). Mỗi lần giải tham chiếu
-tốn ~15 ns; việc nâng cấp lên `&checked` (được trình biên dịch chứng minh an toàn)
-kéo chi phí xuống 0 ns. Ngưỡng được cấu hình qua tùy chọn
-`[lint.rules.cbgr-hotspot].loop-iteration-threshold`.
+tốn chi phí mục tiêu `< 15 ns`; việc nâng cấp lên `&checked` (được trình biên dịch
+chứng minh an toàn) kéo chi phí xuống 0 ns.
 
 ```verum
 let n = vec.len();
@@ -505,8 +504,8 @@ Một nhánh `match` có phần thân rỗng hoặc chỉ có `()`. Hãy xóa nh
 ### `todo-in-code` — *warn* {#todo-in-code-warn}
 
 Chú thích `TODO` / `FIXME` / `HACK` nằm trong mã nguồn sản xuất (tức là không nằm
-trong `tests/` / `benches/`). Cấu hình mặc định yêu cầu `TODO` phải tham chiếu
-tới một issue — xem `[lint.rules.todo-in-code]`.
+trong `tests/` / `benches/`). Cấu hình mức độ nghiêm trọng hoặc tắt theo từng
+đường dẫn qua `[lint.severity]` hoặc `[lint.per_file_overrides]`.
 
 ### `single-variant-match` — *hint* {#single-variant-match-hint}
 
@@ -534,8 +533,8 @@ kiểu được suy luận.
 ### `shadow-binding` — *info* {#shadow-binding-info}
 
 Một ràng buộc `let` che khuất (shadow) một ràng buộc ở phạm vi bên ngoài.
-Việc che khuất biến vòng lặp được miễn trừ theo mặc định
-(`[lint.rules.shadow-binding] allow-shadow-of-loop-var = true`).
+Tắt cục bộ bằng `@allow("shadow-binding")` hoặc điều chỉnh mức độ nghiêm trọng
+dưới `[lint.severity]`.
 
 ```verum
 let x = 1;
@@ -811,6 +810,13 @@ API công khai của dự án. Quét chữ ký được thực hiện ở mức 
 của khai báo; tỷ lệ dương tính giả rất thấp vì các token này về cơ bản không bao
 giờ xuất hiện trong mã an toàn.
 
+### `bool-eq-in-conjunction` — *warn*
+
+Một lượt kiểm chứng dựa trên AST (`BoolEqInConjunctionPass` trong
+`lint_engine.rs`) gắn cờ các phép kiểm tra bằng boolean bên trong phép hội
+logic (ví dụ `flag == true && ...` hoặc `a == false && ...`), nơi một vị từ
+boolean trực tiếp hoặc phép phủ định rõ ràng hơn và tránh mã hóa SMT dư thừa.
+
 ## Bảng tham chiếu chéo mức độ nghiêm trọng / danh mục {#severity-category-cross-reference}
 
 | Quy tắc | Danh mục | Mặc định | Cách triển khai |
@@ -820,6 +826,7 @@ giờ xuất hiện trong mã an toàn.
 | `mutable-capture-in-spawn` | safety | error | quét văn bản |
 | `empty-refinement-bound` | verification | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verification | warn | quét văn bản |
+| `bool-eq-in-conjunction` | verification | warn | **AST** (lint_engine.rs) |
 | `unused-import` | style | warn | quét văn bản |
 | `missing-error-context` | safety | warn | quét văn bản |
 | `large-copy` | performance | warn | quét văn bản |
@@ -849,6 +856,15 @@ giờ xuất hiện trong mã an toàn.
 | `max-fn-params` | style | hint | **AST**  |
 | `max-match-arms` | style | hint | **AST**  |
 | `public-must-have-doc` | style | hint | **AST**  |
+| `circular-import` | style | error | **AST** (tập mã nguồn) |
+| `orphan-module` | style | hint | **AST** (tập mã nguồn) |
+| `unused-public` | style | hint | **AST** (tập mã nguồn, bật tùy chọn) |
+| `unused-private` | style | hint | **AST** (tập mã nguồn) |
+| `dead-module` | style | hint | **AST** (tập mã nguồn) |
+| `inconsistent-public-doc` | style | hint | **AST** (tập mã nguồn, bật tùy chọn) |
+| `mount-cycle-via-stdlib` | style | warn | **AST** (tập mã nguồn) |
+| `pub-exports-unsafe` | safety | warn | quét văn bản |
+| `parse-error` | safety | error | siêu quy tắc bộ phân tích cú pháp |
 | `custom-ast-rule` | style | warn | **AST** (do người dùng viết) |
 | `shadow-binding` | style | info | quét văn bản |
 

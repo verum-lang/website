@@ -4,7 +4,7 @@ title: "크레이트 맵"
 description: "Verum 문서: 크레이트 맵."
 locale: "ko"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "6f7c7024bac41eb8"
+canonicalSha256: "c923fea3cec4c274"
 slug: "/ko/docs/architecture/crate-map"
 ---
 
@@ -132,11 +132,13 @@ fn main() {
 5.  verum_core, verum_kernel, verum_source_proof
 6.  verum_cbgr, verum_modules
 7.  verum_vbc
-8.  verum_types, verum_smt, verum_verification
-9.  verum_codegen
-10. verum_compiler
-11. verum_stdlib_precompiler  (verum_compiler/build.rs에 의해 호출되는 빌드 타임 도구)
-12. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
+8.  verum_types
+9.  verum_smt
+10. verum_verification
+11. verum_codegen
+12. verum_compiler
+13. verum_stdlib_precompiler  (verum_compiler/build.rs에 의해 호출되는 빌드 타임 도구)
+14. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
 ```
 
 `crates/llvm/` 아래의 LLVM/MLIR 하위 워크스페이스는 자체 내부 순서(`*_sys` → `*_derive` / `*_macro` → 안전한 래퍼)로 빌드되며, `verum_codegen`에서 소비됩니다(또한 `verum_mlir`는 `verum_vbc`에서도 소비됩니다).

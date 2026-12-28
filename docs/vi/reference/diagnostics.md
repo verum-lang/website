@@ -4,7 +4,7 @@ title: "Mã chẩn đoán"
 description: "Các mã chẩn đoán bạn có nhiều khả năng gặp nhất, ý nghĩa của chúng và nguyên nhân thường gặp."
 locale: "vi"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "64f67fe8ccc9c1a9"
+canonicalSha256: "38fe76912fe3afb8"
 slug: "/vi/docs/reference/diagnostics"
 ---
 
@@ -104,7 +104,7 @@ Mỗi mã trong số 48 mã đó đều là lỗi phân tích cú pháp, nên h�
 
 Dải `E0Exx` là dải chuyển đổi từ Rust, và nó có đúng ba mã — một từ khóa Rust (`E0E0`), một tên kiểu Rust (`E0E1`), một lời gọi macro `name!(...)` (`E0E2`). Đó là ba mã duy nhất trong toàn bộ danh mục có phần mô tả nhắc đến Rust.
 
-Danh mục bao gồm ba hệ thống mã lỗi — mã ba chữ số, bốn chữ số và mã phân tích cú pháp thập lục phân — cùng các mã cảnh báo (`W…`). Các mục bên dưới trình bày các nhóm mã ba chữ số, là những mã mà các chương trình thông thường hay gặp phải; đối với bất kỳ mã nào thuộc một trong ba hệ thống trên, `verum explain <code>` sẽ in mục của nó, và riêng với `E0E2` nó sẽ in toàn bộ bảng ánh xạ Rust sang Verum.
+Danh mục bao gồm bốn hệ thống mã lỗi — mã ba chữ số (`Exxx`), mã bốn chữ số (`E0xxx`), mã phân tích cú pháp thập lục phân (`E0Axx`–`E0Exx`), và 70 mã lỗi meta thời điểm biên dịch (`M000`–`M607`) — cùng các mã cảnh báo (`W…`). Các mục bên dưới trình bày các nhóm mã ba chữ số, là những mã mà các chương trình thông thường hay gặp phải; đối với bất kỳ mã nào thuộc bất kỳ hệ thống nào trong số đó, `verum explain <code>` sẽ in mục của nó, và riêng với `E0E2` nó sẽ in toàn bộ bảng ánh xạ Rust sang Verum.
 
 ## Phân tích cú pháp — `E0xx` {#parse-e0xx}
 
@@ -377,13 +377,14 @@ Lưu ý rằng một phép *duyệt* đệ quy trên một cây như vậy cần
 ## Bất đồng bộ — `E7xx`, FFI — `E8xx`, Nội bộ — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
 :::warning{title="Phần lớn các mã trong các dải này đều được giữ chỗ"}
-Chỉ có ba mã trong bảng này (`E803`, `E804`, và `E808`) được trình biên dịch phát ra tích cực. Chín mã còn lại (`E700`–`E702`, `E800`–`E802`, và `E900`–`E902`) là các mục danh mục được giữ chỗ và không có vị trí phát ra lỗi.
+Chỉ có bốn mã trong bảng này (`E707`, `E803`, `E804`, và `E808`) được trình biên dịch phát ra tích cực. Mười mã còn lại (`E700`–`E702`, `E800`–`E802`, và `E900`–`E902`) là các mục danh mục được giữ chỗ và không có vị trí phát ra lỗi.
 
 | Mã | Ý nghĩa | Có phát ra? |
 |------|---------|----------|
 | `E700` | future bị hủy bất ngờ | không |
 | `E701` | vi phạm ranh giới bất đồng bộ | không |
 | `E702` | lỗi ghép nối tác vụ (task join) | không |
+| `E707` | lời gọi hàm unsafe hoặc triển khai giao thức unsafe yêu cầu một khối `unsafe` hoặc `unsafe implement` | có |
 | `E800` | vi phạm FFI không an toàn | không |
 | `E801` | không khớp ABI | không |
 | `E802` | giải tham chiếu con trỏ null trong FFI | không |
@@ -394,7 +395,7 @@ Chỉ có ba mã trong bảng này (`E803`, `E804`, và `E808`) được trình 
 | `E901` | khẳng định của trình biên dịch thất bại | không |
 | `E902` | trạng thái trình biên dịch không mong đợi | không |
 
-Các mã được giữ chỗ được liệt kê vì chúng tồn tại trong danh mục chẩn đoán và `verum explain <code>` mô tả chúng. Các lỗi bất đồng bộ và FFI ngoài `E803`, `E804`, và `E808` hiển thị dưới dạng lỗi kiểu `E4xx` hoặc `E504` (`.await` bên ngoài ngữ cảnh bất đồng bộ), và lỗi nội bộ trình biên dịch kết thúc bằng dấu vết ngăn xếp thay vì thông báo chẩn đoán có mã.
+Các mã được giữ chỗ được liệt kê vì chúng tồn tại trong danh mục chẩn đoán và `verum explain <code>` mô tả chúng. Các lỗi bất đồng bộ và FFI ngoài `E707`, `E803`, `E804`, và `E808` hiển thị dưới dạng lỗi kiểu `E4xx` hoặc `E504` (`.await` bên ngoài ngữ cảnh bất đồng bộ), và lỗi nội bộ trình biên dịch kết thúc bằng dấu vết ngăn xếp thay vì thông báo chẩn đoán có mã.
 :::
 
 Mã `E9xx`, nếu có bao giờ xuất hiện, là lỗi của trình biên dịch và không bao giờ là lỗi ở chương trình của bạn. Hãy báo cáo nó cùng với đầu vào nhỏ nhất tái hiện được lỗi.

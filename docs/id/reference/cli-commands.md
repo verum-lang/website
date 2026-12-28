@@ -4,7 +4,7 @@ title: Perintah CLI
 description: "Dokumentasi Verum: Perintah CLI."
 locale: "id"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/id/docs/reference/cli-commands"
 ---
 
@@ -257,8 +257,7 @@ bagi Verum).
 
 Flag (memperluas `--fix` / `--deny-warnings` yang sudah ada):
 
-- `--fix` — menerapkan perbaikan otomatis jika tersedia; mematuhi `[lint.policy].auto_fix`
-  (bawaan `safe-only`).
+- `--fix` — menerapkan perbaikan otomatis jika tersedia.
 - `--deny-warnings` — setiap peringatan menjadi galat (gerbang CI).
 - `--profile <NAME>` — menerapkan `[lint.profiles.<NAME>]`. Dapat dipilih
   juga melalui variabel lingkungan `VERUM_LINT_PROFILE`.
@@ -1175,14 +1174,16 @@ yang valid. Salah ketik memicu saran "apakah maksud Anda".
 ```
 VERUM_HOME                  # akar rantai alat (bawaan ~/.verum)
 VERUM_LOG                   # tingkat log (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # memancarkan telemetri perutean verifikasi
-VERUM_TARGET_DIR            # direktori keluaran bawaan
 VERUM_REGISTRY_TOKEN        # token bearer untuk penerbitan paket
 VERUM_NO_CHECK_CACHE        # atur ke 1 untuk melewati CheckCache persisten verum check
 VERUM_STUDIO_HOST           # --host bawaan untuk verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # daftar --public-origin dipisahkan koma untuk reverse proxy Studio
 VERUM_STUDIO_TOKEN          # token sesi Studio pra-berbagi (>= 24 karakter)
 ```
+
+Telemetri perutean SMT dikonfigurasi melalui `verum build --smt-stats` atau
+`[verify].enable_telemetry` / `[verify].persist_stats` di `verum.toml`
+alih-alih variabel lingkungan.
 
 `verum package publish` membaca `VERUM_REGISTRY_TOKEN` sebelum berkas
 kredensialnya. Lihat [Paket cog](/id/docs/tooling/cog-packages#publishing) untuk persyaratan

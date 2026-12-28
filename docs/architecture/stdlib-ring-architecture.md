@@ -35,10 +35,14 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 
 ## Quick start {#quick-start}
 
-Combine Ring 0 primitives and Ring 1 collections/text from the precompiled `core/` archive in a single runnable script:
+Combine Ring 0 primitives (`core.base`, `core.collections.list`,
+`core.text.text`) from the precompiled `core/` archive in a single runnable
+script (Ring 1 holds the `platform` layer — `sys`, `mem`, `target`,
+`sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` — and
+Ring 2 provides the `core.collections` and `core.text` umbrellas):
 
 ```verum
-/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+/// Ring 0 (`core.base`, `core.collections.list`, `core.text.text`) working together in one script.
 mount core.collections.list.List;
 
 fn join_csv(items: &List<Text>) -> Text {

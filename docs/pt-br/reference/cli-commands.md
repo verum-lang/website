@@ -4,7 +4,7 @@ title: "Comandos da CLI"
 description: "Documentação do Verum: Comandos da CLI."
 locale: "pt-br"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/pt-br/docs/reference/cli-commands"
 ---
 
@@ -253,8 +253,7 @@ do Verum).
 
 Flags (estendendo as flags existentes `--fix` / `--deny-warnings`):
 
-- `--fix` — aplica correções automáticas quando disponíveis; respeita `[lint.policy].auto_fix`
-  (`safe-only` por padrão).
+- `--fix` — aplica correções automáticas quando disponíveis.
 - `--deny-warnings` — todo aviso se torna um erro (barreira de CI).
 - `--profile <NAME>` — aplica `[lint.profiles.<NAME>]`. Também selecionável
   via variável de ambiente `VERUM_LINT_PROFILE`.
@@ -1173,14 +1172,16 @@ válidos. Erros de digitação disparam sugestões do tipo "você quis dizer".
 ```
 VERUM_HOME                  # raiz da toolchain (padrão ~/.verum)
 VERUM_LOG                   # nível de log (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # emite telemetria de roteamento de verificação
-VERUM_TARGET_DIR            # diretório de saída padrão
 VERUM_REGISTRY_TOKEN        # token bearer para publicação de pacotes
 VERUM_NO_CHECK_CACHE        # defina como 1 para ignorar o CheckCache persistente de verum check
 VERUM_STUDIO_HOST           # --host padrão para verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # lista --public-origin separada por vírgulas para proxies reversos do Studio
 VERUM_STUDIO_TOKEN          # token de sessão pré-compartilhado do Studio (>= 24 caracteres)
 ```
+
+A telemetria de roteamento SMT é configurada por meio de `verum build --smt-stats`
+ou `[verify].enable_telemetry` / `[verify].persist_stats` em `verum.toml`, em
+vez de uma variável de ambiente.
 
 `verum package publish` lê `VERUM_REGISTRY_TOKEN` antes de seu arquivo de
 credenciais. Consulte [Pacotes cog](/pt-br/docs/tooling/cog-packages#publishing) para requisitos de autenticação

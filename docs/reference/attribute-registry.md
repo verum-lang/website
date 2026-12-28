@@ -28,7 +28,8 @@ The parser validator emits four diagnostic codes on declaration attributes:
 
 In addition, `@repr` on a function is unconditionally rejected as a compile
 error during pipeline target validation
-(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`).
+(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`,
+invoked from `phase_type_check`).
 
 **Currently unregistered attributes (emit `W0400`):** the following names are
 documented as design-level or unsupported annotations and are **not**

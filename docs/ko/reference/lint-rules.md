@@ -4,7 +4,7 @@ title: "린트 규칙"
 description: "Verum 문서: 린트 규칙."
 locale: "ko"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/ko/docs/reference/lint-rules"
 ---
 
@@ -318,7 +318,7 @@ fn render(scene: &Scene) { … }        // 억제됨
 
 ### `cbgr-hotspot` — *정보* {#cbgr-hotspot-info}
 
-CBGR(권한 기반 세대 참조)이 관리하는 참조 역참조가 많은 빡빡한(tight) 루프입니다. 각 역참조는 약 15ns의 비용이 들며, `&checked`(컴파일러가 안전성을 증명함)로 승격하면 비용이 0ns로 줄어듭니다. 임계값은 `[lint.rules.cbgr-hotspot].loop-iteration-threshold` 설정 옵션으로 제어합니다.
+CBGR(권한 기반 세대 참조)이 관리하는 참조 역참조가 많은 빡빡한(tight) 루프입니다. 각 역참조는 `< 15 ns` 목표 오버헤드가 발생하며, `&checked`(컴파일러가 안전성을 증명함)로 승격하면 0 ns로 줄어듭니다.
 
 ```verum
 let n = vec.len();
@@ -411,7 +411,7 @@ measurements     = "target/cbgr-profile.json"   # 선택적 프로파일 JSON
 
 ### `todo-in-code` — *경고* {#todo-in-code-warn}
 
-프로덕션 코드(즉, `tests/` / `benches/` 외부)에 포함된 `TODO` / `FIXME` / `HACK` 주석입니다. 기본 설정에서는 `TODO`가 이슈를 참조하도록 요구합니다. `[lint.rules.todo-in-code]`를 참고하십시오.
+프로덕션 코드(즉, `tests/` / `benches/` 외부)에 포함된 `TODO` / `FIXME` / `HACK` 주석입니다. `[lint.severity]` 또는 `[lint.per_file_overrides]`를 통해 경로별로 심각도를 설정하거나 억제하십시오.
 
 ### `single-variant-match` — *힌트* {#single-variant-match-hint}
 
@@ -435,7 +435,7 @@ if let Some(v) = maybe_value {
 
 ### `shadow-binding` — *정보* {#shadow-binding-info}
 
-`let` 바인딩이 외부 스코프의 바인딩을 가립니다(shadow). 루프 변수 섀도잉은 기본적으로 면제됩니다(`[lint.rules.shadow-binding] allow-shadow-of-loop-var = true`).
+`let` 바인딩이 외부 스코프의 바인딩을 가립니다(shadow). `@allow("shadow-binding")`으로 지역적으로 억제하거나 `[lint.severity]` 아래에서 심각도를 조정하십시오.
 
 ```verum
 let x = 1;
@@ -652,6 +652,10 @@ enabled = true
 
 공개 심볼의 시그니처에 `&unsafe` 또는 `unsafe fn`이 언급되어 있습니다. 프로젝트의 공개 API 경계에서 의도치 않게 unsafe 표면이 새어 나가는 것을 포착합니다. 시그니처 스캔은 선언 소스에서 텍스트 수준으로 수행되며, 이러한 토큰은 안전한 코드에는 거의 등장하지 않으므로 오탐률이 낮습니다.
 
+### `bool-eq-in-conjunction` — *경고* {#bool-eq-in-conjunction-warn}
+
+논리곱(conjunction) 내부의 불리언 동등성 검사(예: `flag == true && ...` 또는 `a == false && ...`)를 플래그로 표시하는 AST 기반 검증 패스(`lint_engine.rs`의 `BoolEqInConjunctionPass`)입니다. 이러한 경우 직접적인 불리언 술어나 부정을 사용하는 편이 더 명확하며 불필요한 SMT 인코딩을 피할 수 있습니다.
+
 ## 심각도 / 범주 상호 참조 {#severity-category-cross-reference}
 
 | 규칙 | 범주 | 기본값 | 구현 방식 |
@@ -661,6 +665,7 @@ enabled = true
 | `mutable-capture-in-spawn` | 안전성 | 오류 | 텍스트 스캔 |
 | `empty-refinement-bound` | 검증 | 오류 | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | 검증 | 경고 | 텍스트 스캔 |
+| `bool-eq-in-conjunction` | 검증 | 경고 | **AST** (lint_engine.rs) |
 | `unused-import` | 스타일 | 경고 | 텍스트 스캔 |
 | `missing-error-context` | 안전성 | 경고 | 텍스트 스캔 |
 | `large-copy` | 성능 | 경고 | 텍스트 스캔 |
@@ -690,6 +695,15 @@ enabled = true
 | `max-fn-params` | 스타일 | 힌트 | **AST**  |
 | `max-match-arms` | 스타일 | 힌트 | **AST**  |
 | `public-must-have-doc` | 스타일 | 힌트 | **AST**  |
+| `circular-import` | 스타일 | 오류 | **AST** (코퍼스) |
+| `orphan-module` | 스타일 | 힌트 | **AST** (코퍼스) |
+| `unused-public` | 스타일 | 힌트 | **AST** (코퍼스, 선택 활성화) |
+| `unused-private` | 스타일 | 힌트 | **AST** (코퍼스) |
+| `dead-module` | 스타일 | 힌트 | **AST** (코퍼스) |
+| `inconsistent-public-doc` | 스타일 | 힌트 | **AST** (코퍼스, 선택 활성화) |
+| `mount-cycle-via-stdlib` | 스타일 | 경고 | **AST** (코퍼스) |
+| `pub-exports-unsafe` | 안전성 | 경고 | 텍스트 스캔 |
+| `parse-error` | 안전성 | 오류 | 파서 메타 규칙 |
 | `custom-ast-rule` | 스타일 | 경고 | **AST** (사용자 작성) |
 | `shadow-binding` | 스타일 | 정보 | 텍스트 스캔 |
 

@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Dokumentasi Verum: Bytecode VBC."
 locale: "id"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/id/docs/architecture/vbc-bytecode"
 ---
 
@@ -62,13 +62,13 @@ fn main() {
 | Tujuan | Perintah | Catatan |
 |---|---|---|
 | Menjalankan langsung pada interpreter VBC Tingkat 0 | `verum run --interp src/main.vr` | Melewati codegen LLVM untuk siklus sunting-jalankan di bawah satu detik |
-| Memeriksa versi format VBC kompilator dan kompatibilitas arsip | `verum vbc-version` | Mencetak versi skema/format VBC yang aktif |
+| Memeriksa versi format VBC kompilator dan kompatibilitas arsip | `verum vbc-version <ARCHIVE>` | Mencetak versi skema/format VBC dari sebuah arsip `.vbca` |
 | Mengukur waktu kompilasi per fase (termasuk penurunan VBC) | `verum build --timings` | Merinci penguraian, pemeriksaan tipe, penurunan VBC, dan codegen LLVM |
 | Menginspeksi keputusan promosi tingkat referensi CBGR | `verum analyze --escape` | Menampilkan referensi `&T` mana yang naik tingkat dari `Ref` ke `RefChecked` |
 
 ## Peta opcode {#opcode-map}
 
-Tabel VBC mendeklarasikan **249 opcode utama** dan **972 sub-opcode** dalam **20 tabel ekstensi** (`crates/verum_vbc/src/instruction.rs`).
+Tabel VBC mendeklarasikan **249 opcode utama** dan **973 sub-opcode** dalam **20 tabel ekstensi** (`crates/verum_vbc/src/instruction.rs`).
 Jumlah ini mencakup entri yang dicadangkan.
 
 Byte `0x82` dicadangkan dalam tabel opcode utama. Entri cache tidak dapat menentukan fungsi yang dipanggil.
@@ -195,7 +195,7 @@ yang dikembalikan memiliki alamat yang stabil.
 
 Tabel terbesarnya adalah `TensorSubOpcode` (152), `ExtendedSubOpcode`
 (109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
-`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63), dan
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (64), dan
 `CbgrSubOpcode` (60).
 
 ## Format modul {#module-format}
@@ -224,8 +224,8 @@ deserialisasi zero-copy.
 
 ### Kompatibilitas arsip dan visibilitas bidang {#archive-compatibility-and-field-visibility}
 
-Format modul biner VBC saat ini adalah **`2.156`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 156` di `crates/verum_vbc/src/format.rs`). Kontainer
+Format modul biner VBC saat ini adalah **`2.157`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 157` di `crates/verum_vbc/src/format.rs`). Kontainer
 arsip `.vbca` bagian luar membawa versinya sendiri, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` di
 `crates/verum_vbc/src/archive.rs`), yang menambahkan halaman rentang byte
@@ -500,11 +500,11 @@ bagian menggunakan penjumlahan terperiksa di seluruh bagian.
 
 ### Permukaan implementasi (Rust) {#implementation-surface-rust}
 
-Batas kepercayaan diekspos sebagai dua keluarga konstruktor paralel pada
-crate `verum_vbc` (longgar → tervalidasi): `deserialize_module` /
-`deserialize_module_validated`, `VbcArchive::load_module` /
-`load_module_validated`, dan `Interpreter::try_new` /
-`try_new_validated`. Kegagalan validasi muncul sebagai
+Batas kepercayaan diekspos pada crate `verum_vbc` sebagai pasangan
+longgar/tervalidasi (`deserialize_module` / `deserialize_module_validated`
+dan `Interpreter::try_new` / `try_new_validated`), sedangkan
+`VbcArchive::load_module` memanggil `deserialize_archive_member_validated`
+tanpa syarat. Kegagalan validasi muncul sebagai
 `InterpreterError::ValidationFailed { module_name, reason }`, di mana
 `reason` membawa daftar kecacatan yang dirender.
 
@@ -528,10 +528,11 @@ kembali modul yang telah divalidasi sebelumnya). Validator berjalan dalam
 ## Interpreter {#interpreter}
 
 Interpreter bytecode (`verum_vbc::interpreter`) melakukan pengiriman melalui
-tabel yang dibagi ke **69 berkas penangan** di bawah
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (67 modul
-penangan tingkat atas, `mod.rs`, dan `extended/float_math.rs`), yang
-dikelompokkan berdasarkan keluarga:
+tabel yang dibagi ke **89 berkas penangan** di bawah
+`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (75 berkas
+tingkat atas termasuk `mod.rs`, ditambah 14 berkas bersarang di dalam
+`arith_extended/`, `extended/`, `memory_collections/`, `scalar_leaf/`,
+dan `scalar_run/`), yang dikelompokkan berdasarkan keluarga:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / pemeriksaan tingkat dan
   `CbgrExtended` (`0x78`).
@@ -562,10 +563,11 @@ tumpukan pemanggilan, heap CBGR, dan tumpukan konteks.
 ## Penurunan AOT {#aot-lowering}
 
 `verum_codegen::llvm::vbc_lowering` menelusuri VBC dan memancarkan
-LLVM IR yang setara. Penurunan CBGR sadar-tingkat memilih antara strategi
-`CbgrValidated`, `DirectLoad`, dan `UncheckedLoad` berdasarkan opcode
-referensi (`Ref` vs `RefChecked` vs `RefUnsafe`). Opcode kubikal diturunkan
-menjadi identitas / passthrough (penghapusan bukti).
+LLVM IR yang setara. Penurunan CBGR sadar-tingkat memetakan
+`verum_vbc::types::CbgrTier` (`Tier0` / `Tier1` / `Tier2`) ke `RefTier`
+(`Tier0` / `Tier1` / `Tier2`) berdasarkan opcode referensi (`Ref` vs
+`RefChecked` vs `RefUnsafe`). Opcode kubikal diturunkan menjadi identitas /
+passthrough (penghapusan bukti).
 
 Ikatan pemanggilan array mempertahankan akses elemen generik hingga
 penyimpanan fisik ditetapkan. Penurunan LLVM menurunkan penyimpanan tersebut
@@ -607,8 +609,9 @@ Hasilkan dump VBC yang dapat dibaca manusia sebagai bagian dari build:
 verum build --emit-vbc
 ```
 
-Dump tersebut ditempatkan di `target/{debug,release}/<name>.vbc.txt`
-bersama artefak biasa. Untuk perincian per-fase, tambahkan `--timings`.
+Dump tersebut ditulis di samping berkas masukan sebagai `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`). Untuk perincian per-fase, tambahkan
+`--timings`.
 
 ## Lihat juga {#see-also}
 

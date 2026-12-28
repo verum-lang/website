@@ -4,7 +4,7 @@ title: "Poziomy i profile środowiska uruchomieniowego"
 description: "Tryby wykonania (interpreter vs AOT), poziomy bezpieczeństwa CBGR oraz sześć profili środowiska uruchomieniowego organizujących bibliotekę standardową — z oznaczeniem tego, co zaimplementowano na każdej osi."
 locale: "pl"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/pl/docs/architecture/runtime-tiers"
 ---
 
@@ -121,7 +121,7 @@ Interfejsy obsługiwane przez natywną warstwę przechwytującą:
 |-------------------|--------------------------------------------------------|
 | Powłoka           | `sh#"..."`, `sh_check`, `sh`                           |
 | System plików     | wolne funkcje `core.io.fs.*`                           |
-| Środowisko        | `core.env.var`, `set_var`, `remove_var`                |
+| Środowisko        | `core.base.env.var`, `set_var`, `remove_var`           |
 | Stdin             | `read_line`, `read_int`, `read_to_end`                 |
 | Path / PathBuf    | `Path.new`, `PathBuf.from`, własne metody ścieżek      |
 | Fabryki Text      | `Text.new`, `Text.with_capacity`, `Text.from_str`, …   |

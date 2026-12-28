@@ -4,7 +4,7 @@ title: Códigos de diagnóstico
 description: Los códigos de diagnóstico que es más probable que encuentre, qué significan y qué suele causarlos.
 locale: "es"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "64f67fe8ccc9c1a9"
+canonicalSha256: "38fe76912fe3afb8"
 slug: "/es/docs/reference/diagnostics"
 ---
 
@@ -122,11 +122,12 @@ códigos: una palabra clave de Rust (`E0E0`), un nombre de tipo de Rust (`E0E1`)
 una llamada a macro `name!(...)` (`E0E2`). Son los únicos tres códigos de todo
 el registro cuya descripción menciona a Rust.
 
-El registro abarca tres esquemas de códigos de error —de tres dígitos, de
-cuatro dígitos y códigos de análisis sintáctico hexadecimales— junto con
+El registro abarca cuatro esquemas de códigos de error —de tres dígitos (`Exxx`),
+de cuatro dígitos (`E0xxx`), códigos de análisis sintáctico hexadecimales (`E0Axx`–`E0Exx`)
+y los 70 códigos de error meta en tiempo de compilación (`M000`–`M607`)— junto con
 códigos de advertencia (`W…`). Las secciones siguientes cubren las familias de
 tres dígitos, que son las que encuentran los programas ordinarios; para cualquier
-código de cualquiera de los tres esquemas, `verum explain <code>` imprime su
+código de cualquiera de los esquemas, `verum explain <code>` imprime su
 entrada, y para `E0E2` imprime toda la tabla de equivalencias de Rust a Verum.
 
 ## Análisis sintáctico — `E0xx` {#parse-e0xx}
@@ -475,8 +476,8 @@ los nombres ambiguos se informan bajo [`E105`](#name-resolution-e1xx).
 ## Asíncrono — `E7xx`, FFI — `E8xx`, Interno — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
 :::warning{title="La mayoría de los códigos en estos rangos están reservados"}
-Solo tres códigos de esta tabla (`E803`, `E804` y `E808`) son emitidos
-activamente por el compilador. Los otros nueve (`E700`–`E702`, `E800`–`E802` y
+Solo cuatro códigos de esta tabla (`E707`, `E803`, `E804` y `E808`) son emitidos
+activamente por el compilador. Los otros diez (`E700`–`E702`, `E800`–`E802` y
 `E900`–`E902`) son entradas reservadas del registro sin sitio de emisión.
 
 | Código | Significado | ¿Se emite? |
@@ -484,6 +485,7 @@ activamente por el compilador. Los otros nueve (`E700`–`E702`, `E800`–`E802`
 | `E700` | *future* cancelado inesperadamente | no |
 | `E701` | violación de frontera asíncrona | no |
 | `E702` | error al unir tarea | no |
+| `E707` | una llamada a función insegura o implementación de protocolo inseguro requiere un bloque `unsafe` o `unsafe implement` | sí |
 | `E800` | violación de FFI insegura | no |
 | `E801` | discordancia de ABI | no |
 | `E802` | desreferencia de puntero nulo en FFI | no |
@@ -496,7 +498,7 @@ activamente por el compilador. Los otros nueve (`E700`–`E702`, `E800`–`E802`
 
 Los códigos reservados se listan porque existen en el registro de diagnósticos y
 `verum explain <code>` los documenta. Los errores asíncronos y de FFI fuera de
-`E803`, `E804` y `E808` afloran como errores de tipo `E4xx` o `E504` (`.await`
+`E707`, `E803`, `E804` y `E808` afloran como errores de tipo `E4xx` o `E504` (`.await`
 fuera de un contexto asíncrono), y los fallos internos del compilador abortan
 con una traza de pila (*backtrace*) en lugar de un diagnóstico codificado.
 :::

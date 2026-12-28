@@ -4,7 +4,7 @@ title: 运行时层级与配置文件
 description: "执行模式（解释器 vs AOT）、CBGR 安全层级，以及标准库按其组织的六种运行时配置文件 —— 并标明各维度当前的已实现状态。"
 locale: "zh"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/zh/docs/architecture/runtime-tiers"
 ---
 
@@ -80,7 +80,7 @@ VBC 解释器无需经过 LLVM 编译步骤即可直接执行字节码。它适�
 |-------------------|--------------------------------------------------------|
 | Shell             | `sh#"..."`、`sh_check`、`sh`                           |
 | 文件系统           | `core.io.fs.*` 自由函数                                 |
-| 环境变量           | `core.env.var`、`set_var`、`remove_var`                |
+| 环境变量           | `core.base.env.var`、`set_var`、`remove_var`           |
 | 标准输入           | `read_line`、`read_int`、`read_to_end`                 |
 | Path / PathBuf    | `Path.new`、`PathBuf.from`、固有路径方法                |
 | Text 工厂         | `Text.new`、`Text.with_capacity`、`Text.from_str`、…  |

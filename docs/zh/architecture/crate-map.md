@@ -4,7 +4,7 @@ title: Crate 地图
 description: "Verum 文档：Crate 地图。"
 locale: "zh"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "6f7c7024bac41eb8"
+canonicalSha256: "c923fea3cec4c274"
 slug: "/zh/docs/architecture/crate-map"
 ---
 
@@ -132,11 +132,13 @@ fn main() {
 5.  verum_core, verum_kernel, verum_source_proof
 6.  verum_cbgr, verum_modules
 7.  verum_vbc
-8.  verum_types, verum_smt, verum_verification
-9.  verum_codegen
-10. verum_compiler
-11. verum_stdlib_precompiler  (构建期工具，由 verum_compiler/build.rs 调用)
-12. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
+8.  verum_types
+9.  verum_smt
+10. verum_verification
+11. verum_codegen
+12. verum_compiler
+13. verum_stdlib_precompiler  (构建期工具，由 verum_compiler/build.rs 调用)
+14. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
 ```
 
 位于 `crates/llvm/` 下的 LLVM/MLIR 子工作区按其内部顺序构建（`*_sys` → `*_derive` / `*_macro` → 安全包装层），并由 `verum_codegen`（以及由 `verum_vbc` 消费的 `verum_mlir`）使用。

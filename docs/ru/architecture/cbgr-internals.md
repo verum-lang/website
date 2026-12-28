@@ -4,7 +4,7 @@ title: Внутреннее устройство CBGR
 description: "Документация Verum: внутреннее устройство CBGR."
 locale: "ru"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/ru/docs/architecture/cbgr-internals"
 ---
 
@@ -346,22 +346,26 @@ SBGL (стековое размещение без счётчиков покол
 
 ### Понижение в MLIR {#mlir-lowering}
 
-Диалект `verum.cbgr` зеркально отражает опкоды VBC:
+MLIR-диалект `verum` зеркально отражает операции CBGR в VBC (`crates/verum_codegen/src/mlir/dialect/cbgr.rs`):
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-Стратегия понижения выбирается из трёх вариантов:
+При понижении в LLVM (`crates/verum_codegen/src/llvm/vbc_lowering.rs`) каждый
+вариант `verum_vbc::types::CbgrTier` отображается в соответствующий `RefTier`:
 
-- `CbgrValidated` — Уровень 0, порождает проверку согласно контракту
-  заголовка в `core/mem`.
-- `DirectLoad` — Уровень 1, понижается напрямую в `llvm.load`.
-- `UncheckedLoad` — Уровень 2, понижается в `llvm.load` без каких-либо
-  декораторов метаданных.
+- `CbgrTier::Tier0` (`RefTier::Tier0`) — управляемая ссылка; порождает полную
+  проверку согласно контракту заголовка в `core/mem`.
+- `CbgrTier::Tier1` (`RefTier::Tier1`) — доказанная компилятором ссылка `&checked T`;
+  понижается в прямую загрузку без проверки поколения.
+- `CbgrTier::Tier2` (`RefTier::Tier2`) — доказанная программистом ссылка `&unsafe T`;
+  понижается в непроверяемую сырую загрузку.
 
 ## Потоки и конкурентность {#threads-and-concurrency}
 
@@ -451,8 +455,8 @@ CBGR предоставляет единообразный интерфейс к
 |------------------------|--------------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`     | Ограничивает уровень абстракции, запрашиваемый `abstract_predicate`. Больше → агрессивнее (менее точно). |
 | `path_threshold`       | `50`    | `merge_similar_paths` пропускает работу, если число путей меньше этого порога. |
-| `use_smt_equivalence`  | `true`  | Управляет `check_equivalence_smt`. При `false` метод возвращает консервативный ответ «не доказана эквивалентность» без вызова SMT-слоя (счётчик статистики при этом всё равно увеличивается). Передаётся через `smt_equivalence_enabled()`. |
-| `use_subsumption`      | `true`  | Симметрично управляет `check_subsumption_smt`. Передаётся через `subsumption_enabled()`. |
+| `use_z3_equivalence`   | `true`  | Управляет `check_equivalence_z3`. При `false` метод возвращает консервативный ответ «не доказана эквивалентность» без вызова SMT-слоя (счётчик статистики при этом всё равно увеличивается). Передаётся через `z3_equivalence_enabled()`. |
+| `use_subsumption`      | `true`  | Симметрично управляет `check_subsumption_z3`. Передаётся через `subsumption_enabled()`. |
 | `use_widening`         | `true`  | Главный переключатель для `abstract_level3`. При `false` уровень 3 откатывается к уровню 2 (без расширения) — сохраняет точность ценой более медленной сходимости на глубоко вложенных циклах. Передаётся через `widening_enabled()`. |
 | `widening_threshold`   | `3`     | При включённом расширении: выполнять расширение после стольких итераций на одном и том же хэше предиката. |
 | `max_cache_size`       | `10000` | Ограничивает кэши абстракции, эквивалентности и поглощения, чтобы сдерживать рост памяти на длительных прогонах. |

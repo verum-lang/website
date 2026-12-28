@@ -4,7 +4,7 @@ title: コンパイルパイプライン
 description: Verum の VBC ファーストコンパイラのエンドツーエンドフェーズ — AST への直接構文解析、メタ登録、検証、意味解析、VBC 降格、単相化、実行、およびリンク。
 locale: "ja"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/ja/docs/architecture/compilation-pipeline"
 ---
 
@@ -149,7 +149,7 @@ flowchart TD
 
 ## フェーズ 3 — マクロ展開とリテラル処理 {#phase-3-macro-expansion-literal-processing}
 
-- 手続き型マクロ（`@derive`、`@meta_macro` 登録関数）。
+- 手続き型マクロ（`@derive`、`meta fn` / `meta name(...)`、`@derive_macro`、`@tagged_literal`、および `@interpolation_handler`）。
 - タグ付きリテラル構文解析（`json#`、`sh#`、`sql#`、`rx#`、`url#`、…）。デフォルトの CLI パイプラインでは、`json#` と `sh#` が構文解析時の構造チェックを受け、`sh#` は自動シェル引数エスケープ付きで降格されます。その他のタグはパイプラインによる自動拒否ではなく、明示的なコンパイル時ハンドラまたはライブラリレベルのパーサを必要とします（**[タグ付きリテラル](/ja/docs/language/tagged-literals)** を参照）。
 - `quote` / スプライス / `lift` のハイジーン強制（**[メタプログラミング](/ja/docs/language/meta/quote-and-hygiene)** を参照）。
 
@@ -283,7 +283,7 @@ flowchart TD
 
 - **スクリプトバイトコードキャッシュ**（`~/.verum/script-cache/`、`verum cache` で管理）：コンパイラバイナリのコンテンツダイジェスト、ソースバイト列、依存閉包、コンパイルフラグ、およびバイトコードスキーマをキーとします。
 - **ネイティブ AOT オブジェクトキャッシュ**（`target/aot-object-cache/`）：コンパイラバイナリのコンテンツダイジェスト、ソース内容、標準ライブラリ入力、ターゲット、および降格設定をキーとします。マージされたマルチモジュールプロジェクト、LTO、またはライブ IR 出力ではバイパスされます。
-- **SMT 検証キャッシュ**（`target/smt-cache/`）：正規 SMT-LIB 証明責務フィンガープリントとソルバーバージョンタプルをキーとします。
+- **SMT 検証キャッシュ**（`.verum/verify-cache`、および `--closure-cache` 用の `target/.verum_cache/closure-hashes/`）：正規 SMT-LIB 証明責務フィンガープリントとソルバーバージョンタプルをキーとします。
 - **プロジェクトローカル標準ライブラリキャッシュ**（`target/.verum-cache/core/`）：ソースツリーの標準ライブラリ入力に対してビルドする際、ローカルの標準ライブラリメタデータをキャッシュします。通常のビルドでは事前コンパイル済みアーカイブが埋め込まれます。
 - **リンターダイジェストキャッシュ**（`target/lint-cache/`）：`LintConfig` およびコンパイラバージョンハッシュに加えて、ファイルごとのソースパスとバイト列をキーとします。
 

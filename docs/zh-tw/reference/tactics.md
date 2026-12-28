@@ -4,7 +4,7 @@ title: 策略目錄
 description: 所有內建策略 — 簽章、語意，以及何時選用何種策略。
 locale: "zh-tw"
 canonicalId: "reference/tactics"
-canonicalSha256: "c46d9655aec120cf"
+canonicalSha256: "e7bddbc931fd1977"
 slug: "/zh-tw/docs/reference/tactics"
 ---
 
@@ -297,9 +297,9 @@ theorem unit_law<F<_>: Monad, T>(m: F<T>)
 }
 ```
 
-### `category_law(name)` {#categorylaw-name}
+### `category_law` {#category_lawname}
 
-依名稱套用特定的範疇律（例如 `associativity`、`yoneda`、`kan_extension`）。
+在 `core.math.tactics` 中宣告為 `tactic category_law<C: Category>()`（無值參數）。會依據範疇論目標自動分派——無需傳入定律名稱引數即可套用單位律、結合律以及函子／單子律。
 
 ### `descent_check` {#descentcheck}
 
@@ -333,7 +333,7 @@ proof by try { auto } else { smt }
 
 ### `repeat { t }` 與 `repeat(n) { t }` {#repeat-t-and-repeat-n-t}
 
-反覆套用 `t`，直到不再取得進展為止。若指定次數上限 `n`，則最多執行 `n` 次。
+`repeat { t }` 會反覆套用 `t`，直到不再取得進展為止（`TacticExpr::Repeat(Heap<TacticExpr>)`）。有界的 `repeat(n) { t }` 形式在 `grammar/verum.ebnf` 中為保留語法，目前尚未被 `verum_fast_parser` 或策略求值器接受。
 
 ```text
 proof by repeat { simp; rewrite some_rule }

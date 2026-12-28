@@ -4,7 +4,7 @@ title: CBGR 内部实现
 description: "Verum 文档：CBGR 内部实现。"
 locale: "zh"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/zh/docs/architecture/cbgr-internals"
 ---
 
@@ -242,20 +242,22 @@ CBGR 围绕严格的面向用户的延迟和内存预算进行工程设计：
 
 ### MLIR 降级 {#mlir-lowering}
 
-`verum.cbgr` 方言与 VBC 操作码一一对应：
+`verum` MLIR 方言与 VBC CBGR 操作一一对应（`crates/verum_codegen/src/mlir/dialect/cbgr.rs`）：
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-降级策略为以下之一：
+在 LLVM 降级（`crates/verum_codegen/src/llvm/vbc_lowering.rs`）中，每个 `verum_vbc::types::CbgrTier` 映射到对应的 `RefTier`：
 
-- `CbgrValidated` — Tier 0，发射针对 `core/mem` 头部契约的校验。
-- `DirectLoad` — Tier 1，直接降级为 `llvm.load`。
-- `UncheckedLoad` — Tier 2，降级为不带元数据修饰的 `llvm.load`。
+- `CbgrTier::Tier0`（`RefTier::Tier0`）— 受管引用；发射针对 `core/mem` 头部契约的完整校验。
+- `CbgrTier::Tier1`（`RefTier::Tier1`）— 编译器证明安全的 `&checked T`；降级为不带代际检查的直接加载。
+- `CbgrTier::Tier2`（`RefTier::Tier2`）— 程序员证明安全的 `&unsafe T`；降级为无检查的裸加载。
 
 ## 线程与并发 {#threads-and-concurrency}
 
@@ -328,8 +330,8 @@ CBGR 在每个静态分析遍之间提供统一的配置接口。**以下列出�
 |------|--------|--------------|
 | `max_abstraction_level` | `4` | 限制 `abstract_predicate` 请求的抽象级别。数值越高 → 越激进（精度越低）。 |
 | `path_threshold` | `50` | 当路径数量低于此值时，`merge_similar_paths` 会跳过合并工作。 |
-| `use_smt_equivalence` | `true` | 控制 `check_equivalence_smt`。当为 `false` 时，该方法不调用 SMT 层，直接返回保守的“无法证明等价”结果（统计计数器仍会递增）。通过 `smt_equivalence_enabled()` 暴露。 |
-| `use_subsumption` | `true` | 以对称方式控制 `check_subsumption_smt`。通过 `subsumption_enabled()` 暴露。 |
+| `use_z3_equivalence` | `true` | 控制 `check_equivalence_z3`。当为 `false` 时，该方法不调用 SMT 层，直接返回保守的“无法证明等价”结果（统计计数器仍会递增）。通过 `z3_equivalence_enabled()` 暴露。 |
+| `use_subsumption` | `true` | 以对称方式控制 `check_subsumption_z3`。通过 `subsumption_enabled()` 暴露。 |
 | `use_widening` | `true` | `abstract_level3` 的总开关。当为 `false` 时，第 3 级回退到第 2 级（不执行拓宽/widening）——以深层嵌套循环上较慢的收敛速度为代价保留精度。通过 `widening_enabled()` 暴露。 |
 | `widening_threshold` | `3` | 启用拓宽时：在相同谓词哈希上达到此次数的迭代后执行拓宽。 |
 | `max_cache_size` | `10000` | 限制抽象 / 等价 / 包含（subsumption）缓存的大小，以限制长时间运行时的内存增长。 |

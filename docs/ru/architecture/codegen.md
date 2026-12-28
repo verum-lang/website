@@ -4,7 +4,7 @@ title: Генерация кода
 description: "Документация Verum: генерация кода."
 locale: "ru"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/ru/docs/architecture/codegen"
 ---
 
@@ -319,7 +319,7 @@ Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`) ост�
 | Цель | Тройка цели MLIR | Основной диалект | Пространство памяти memref |
 |------|------------------|------------------|:--------------------------:|
 | CUDA (NVIDIA)               | `nvptx64-nvidia-cuda`     | `nvvm`          | 1 (глобальная память устройства) |
-| ROCm (AMD)                  | `amdgcn-amd-amdhsa`       | `rocdl`         | 1 (глобальная память устройства) |
+| ROCm (AMD)                  | `amdgpu-amd-amdhsa`       | `rocdl`         | 1 (глобальная память устройства) |
 | Vulkan                      | `spirv64-unknown-vulkan`  | `spirv`         | 0 (разделяемая с хостом)         |
 | Metal (Apple)               | `air64-apple-macos`       | `metal`         | 0 (разделяемая с хостом)         |
 
@@ -336,11 +336,11 @@ Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`) ост�
   `meta_pin_gpu_target_round_trip_unique_and_classification` в
   `crates/verum_codegen/src/mlir/vbc_lowering.rs`.
 
-Размеры тайлов для умножения матриц выбираются при запуске проходом MLIR
-`gpu.lower-matmul-tile` на основе обнаруженных возможностей устройства, а не
-объявляются статически для каждой цели — конкретные значения зависят от версии
-CUDA SM, варианта ROCm CDNA, драйвера Vulkan и семейства GPU Metal, и их
-нельзя перечислить таблицей со строкой на цель.
+Размеры тайлов для умножения матриц выбираются на этапе GPU-понижения MLIR на
+основе обнаруженных возможностей устройства, а не объявляются статически для
+каждой цели — конкретные значения зависят от версии CUDA SM, варианта ROCm CDNA,
+драйвера Vulkan и семейства GPU Metal, и их нельзя перечислить таблицей со
+строкой на цель.
 
 ### Компиляция AOT {#aot-compilation}
 
@@ -390,12 +390,11 @@ CUDA SM, варианта ROCm CDNA, драйвера Vulkan и семейств
 
 ### Бинарные модули GPU {#gpu-binaries}
 
-`gpu_binary.rs` собирает модули Metal `.metallib`, модули SPIR-V или бинарные
-блоки PTX / HSACO из ядер, пониженных через MLIR, и встраивает их в итоговый
-исполняемый файл через секцию компоновщика `__TEXT,__const` (macOS) или
-специальную секцию `.rodata.verum_gpu` (Linux / Windows). Среда выполнения
-находит их по идентификатору ядра во время запуска; путь запуска никак не
-зависит от живого контекста MLIR.
+`crates/verum_codegen/src/mlir/gpu_binary.rs` предоставляет утилиты
+инспекции и верификации MLIR (`GpuBinary`, `gpu_binaries`,
+`outlined_modules`, `verify_emission`) для операций `gpu.binary` и атрибутов
+`#gpu.object`, порождаемых конвейером GPU-понижения, проверяя вынесенные
+модули устройства перед нативной компоновкой.
 
 ## Понижение автодифференцирования {#autodiff-lowering}
 
@@ -465,15 +464,17 @@ libc по умолчанию. Некоторые порождаемые опер
 ```
 target/
 ├── debug/
-│   ├── <name>         (исполняемый файл или .cog)
-│   ├── <name>.vbc     (байткод, порождается всегда)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (после LTO, очищенный от отладочных символов)
+│   └── <name>         (скомпилированный нативный исполняемый файл)
+├── release/
+│   └── <name>         (оптимизированный нативный исполняемый файл)
+└── cog-vbca/
+    └── <name>.vbca    (предкомпилированный cog-архив из `verum cog precompile`)
 ```
 
-`.cog` — библиотечный артефакт: VBC + метаданные + опциональные сертификаты
-доказательств.
+Текстовый дизассемблированный дамп VBC (`<input>.vbc.txt`) включается явно
+через `verum build --emit-vbc`, а не порождается безусловно при каждой сборке.
+Предкомпилированные cog-архивы (`.vbca`) объединяют байткод VBC и метаданные
+для повторного использования между модулями.
 
 ## Смотрите также {#see-also}
 

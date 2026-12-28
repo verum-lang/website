@@ -4,7 +4,7 @@ title: Catalogo delle tattiche
 description: "Tutte le tattiche integrate — firme, semantica e quando usare ciascuna."
 locale: "it"
 canonicalId: "reference/tactics"
-canonicalSha256: "c46d9655aec120cf"
+canonicalSha256: "e7bddbc931fd1977"
 slug: "/it/docs/reference/tactics"
 ---
 
@@ -362,10 +362,12 @@ theorem unit_law<F<_>: Monad, T>(m: F<T>)
 }
 ```
 
-### `category_law(name)` {#categorylaw-name}
+### `category_law` {#category_lawname}
 
-Applica una specifica legge categoriale per nome (ad es.,
-`associativity`, `yoneda`, `kan_extension`).
+Dichiarata in `core.math.tactics` come `tactic category_law<C: Category>()`
+(nessun parametro di valore). Esegue automaticamente il dispatch sull'obiettivo
+categoriale — applicando le leggi di identità, associatività e dei
+funtori/monadi senza accettare un argomento con il nome della legge.
 
 ### `descent_check` {#descentcheck}
 
@@ -401,8 +403,10 @@ non ha fatto nulla.
 
 ### `repeat { t }` e `repeat(n) { t }` {#repeat-t-and-repeat-n-t}
 
-Applica `t` finché smette di fare progressi. Con un limite `n`, al massimo
-`n` volte.
+`repeat { t }` applica `t` finché smette di fare progressi
+(`TacticExpr::Repeat(Heap<TacticExpr>)`). La forma limitata `repeat(n) { t }`
+è riservata in `grammar/verum.ebnf` e non è ancora accettata da
+`verum_fast_parser` né dal valutatore delle tattiche.
 
 ```text
 proof by repeat { simp; rewrite some_rule }

@@ -4,7 +4,7 @@ title: VBC Bayt Kodu
 description: "Verum belgeleri: VBC Bayt Kodu."
 locale: "tr"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/tr/docs/architecture/vbc-bytecode"
 ---
 
@@ -63,13 +63,13 @@ fn main() {
 | Amaç | Komut | Notlar |
 |---|---|---|
 | Doğrudan Katman 0 VBC yorumlayıcısı üzerinde çalıştırın | `verum run --interp src/main.vr` | Saniye altı düzenle-çalıştır döngüleri için LLVM kod üretimini atlar |
-| Derleyicinin VBC biçim sürümünü ve arşiv uyumluluğunu denetleyin | `verum vbc-version` | Etkin VBC şema/biçim sürümünü yazdırır |
+| Derleyicinin VBC biçim sürümünü ve arşiv uyumluluğunu denetleyin | `verum vbc-version <ARCHIVE>` | Bir `.vbca` arşivinin VBC şema/biçim sürümünü yazdırır |
 | Aşama bazlı derleme sürelerini ölçün (VBC indirgeme dahil) | `verum build --timings` | Ayrıştırma, tür denetimi, VBC indirgeme ve LLVM kod üretimini dökümler |
 | CBGR referans katmanı yükseltme kararlarını inceleyin | `verum analyze --escape` | Hangi `&T` referanslarının `Ref`'ten `RefChecked`'a yükseltildiğini gösterir |
 
 ## İşlem kodu haritası {#opcode-map}
 
-VBC tablolarında **249 birincil işlem kodu** ve **20 genişletme tablosuna** dağılmış **972 alt işlem kodu** tanımlıdır (`crates/verum_vbc/src/instruction.rs`).
+VBC tablolarında **249 birincil işlem kodu** ve **20 genişletme tablosuna** dağılmış **973 alt işlem kodu** tanımlıdır (`crates/verum_vbc/src/instruction.rs`).
 Bu sayılara ayrılmış girdiler de dahildir.
 
 Birincil işlem kodları tablosunda `0x82` baytı ayrılmıştır. Önbellek yuvası çağrılacak işlevi belirleyemez.
@@ -202,7 +202,7 @@ somutlaştırır.
 
 En büyük tablolar `TensorSubOpcode` (152), `ExtendedSubOpcode` (109),
 `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
-`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) ve
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (64) ve
 `CbgrSubOpcode` (60) tablolarıdır.
 
 ## Modül biçimi {#module-format}
@@ -231,9 +231,9 @@ seriden çıkarmayı (zero-copy deserialisation) garanti etmez.
 
 ### Arşiv uyumluluğu ve alan görünürlüğü {#archive-compatibility-and-field-visibility}
 
-Geçerli VBC ikili modül biçimi **`2.156`** sürümüdür
+Geçerli VBC ikili modül biçimi **`2.157`** sürümüdür
 (`crates/verum_vbc/src/format.rs` içinde `VERSION_MAJOR = 2`,
-`VERSION_MINOR = 156`). Dış `.vbca` arşiv kapsayıcısı kendi sürümü olan
+`VERSION_MINOR = 157`). Dış `.vbca` arşiv kapsayıcısı kendi sürümü olan
 **`1.2`** sürümünü taşır (`crates/verum_vbc/src/archive.rs` içinde
 `ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2`); bu sürüm,
 bir arşiv içindeki modüllerin özdeş baytları yeniden saklamadan ortak
@@ -522,11 +522,11 @@ aritmetiği baştan sona denetimli toplama kullanır.
 
 ### Uygulama yüzeyi (Rust) {#implementation-surface-rust}
 
-Güven sınırı `verum_vbc` sandığı üzerinde iki paralel kurucu ailesi
-olarak sunulur (esnek → doğrulanmış): `deserialize_module` /
-`deserialize_module_validated`, `VbcArchive::load_module` /
-`load_module_validated` ve `Interpreter::try_new` /
-`try_new_validated`. Doğrulama başarısızlığı `reason` alanının
+Güven sınırı `verum_vbc` sandığı üzerinde esnek/doğrulanmış çiftleri
+(`deserialize_module` / `deserialize_module_validated` ve
+`Interpreter::try_new` / `try_new_validated`) olarak sunulurken,
+`VbcArchive::load_module` koşulsuz olarak
+`deserialize_archive_member_validated` işlevini çağırır. Doğrulama başarısızlığı `reason` alanının
 oluşturulmuş kusur listesini taşıdığı
 `InterpreterError::ValidationFailed { module_name, reason }` olarak
 yüzeye çıkar.
@@ -552,9 +552,10 @@ modülü yeniden kullanan artımlı bir yeniden derleme). Doğrulayıcı
 
 Bayt kodu yorumlayıcısı (`verum_vbc::interpreter`),
 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/` altında
-**69 işleyici dosyasına** bölünmüş bir tablo (67 üst düzey işleyici
-modülü, `mod.rs` ve `extended/float_math.rs`) aracılığıyla aileye
-göre gruplanmış dağıtım yapar:
+**89 işleyici dosyasına** bölünmüş bir tablo (`mod.rs` dahil 75 üst düzey
+dosya ve ayrıca `arith_extended/`, `extended/`, `memory_collections/`,
+`scalar_leaf/` ile `scalar_run/` dizinlerine dağılmış 14 iç içe dosya)
+aracılığıyla aileye göre gruplanmış dağıtım yapar:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / katman
   denetimleri ve `CbgrExtended` (`0x78`).
@@ -591,9 +592,10 @@ bir çağrı yığını, CBGR yığını ve bağlam yığını.
 `verum_codegen::llvm::vbc_lowering` VBC'yi gezer ve eşdeğer LLVM IR
 üretir. Katman farkındalıklı CBGR indirgemesi, referansın işlem
 koduna (`Ref` karşısında `RefChecked` karşısında `RefUnsafe`) bağlı
-olarak `CbgrValidated`, `DirectLoad` ve `UncheckedLoad` stratejileri
-arasından seçim yapar. Kübik işlem kodları birim / doğrudan geçiş
-(kanıt silme) işlemlerine indirgenir.
+olarak `verum_vbc::types::CbgrTier` (`Tier0` / `Tier1` / `Tier2`)
+değerlerini `RefTier` (`Tier0` / `Tier1` / `Tier2`) katmanlarına
+eşler. Kübik işlem kodları birim / doğrudan geçiş (kanıt silme)
+işlemlerine indirgenir.
 
 Dizi çağrı bağlamaları, fiziksel depolama belirlenene kadar jenerik
 eleman erişimini korur. LLVM indirgemesi bu depolamayı bildirilen
@@ -637,8 +639,9 @@ dökümü oluşturun:
 verum build --emit-vbc
 ```
 
-Döküm, olağan yapıtların yanında `target/{debug,release}/<name>.vbc.txt`
-konumuna düşer. Aşama başına döküm için `--timings` ekleyin.
+Döküm, girdi dosyasının yanına `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`) olarak yazılır. Aşama başına döküm
+için `--timings` ekleyin.
 
 ## Ayrıca bkz. {#see-also}
 

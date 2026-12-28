@@ -4,7 +4,7 @@ title: "Lint 組態"
 description: "Verum 文件：Lint 組態。"
 locale: "zh-tw"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "4485597efed66d56"
+canonicalSha256: "a2fb7a680f9c3c5e"
 slug: "/zh-tw/docs/reference/lint-configuration"
 ---
 
@@ -77,9 +77,6 @@ disabled = []                     # rules to silence (synonym: severity = "off")
 denied   = ["deprecated-syntax"]  # rules forced to error severity
 allowed  = []                     # rules silenced ("allow" lint-class verbs)
 warned   = []                     # rules forced to warn
-
-include  = ["src/**/*.vr", "tests/**/*.vr"]
-exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 ```
 
 | 鍵 | 型別 | 預設值 | 意義 |
@@ -89,8 +86,6 @@ exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 | `denied` | 字串清單 | `[]` | 強制將嚴重性設為 `error`。 |
 | `warned` | 字串清單 | `[]` | 強制將嚴重性設為 `warn`。 |
 | `allowed` | 字串清單 | `[]` | 靜音（`disabled` 的同義詞；沿用 libtest 慣例）。 |
-| `include` | glob 清單 | `["src/**/*.vr", "tests/**/*.vr", "benches/**/*.vr"]` | linter 走訪的檔案。 |
-| `exclude` | glob 清單 | `["target/**", "vendor/**"]` | 從 `include` 中排除的項目。 |
 
 ## 個別規則嚴重性 {#per-rule-severity}
 
@@ -106,54 +101,24 @@ todo-in-code       = "off"        # equivalent to disabled = ["todo-in-code"]
 
 接受的值為：`error | warn | info | hint | off`。
 
-規則名稱清單會在載入時驗證 — 拼字錯誤會顯示為 `error: unknown lint rule 'unbounded-cahnnel' — did you mean 'unbounded-channel'?`。
+執行 `verum lint --validate-config` 可驗證參考的規則名稱、`extends` 預設集／群組以及文件原則布林值。
 
 ## 個別規則組態 {#per-rule-configuration}
 
-帶有參數的規則位於 `[lint.rules.<rule_name>]` 下方：
+特定規則的資料表位於 `[lint.rules.<rule_name>]` 下方。目前引擎會讀取三個個別規則組態資料表：
 
 ```toml
-[lint.rules.cbgr-hotspot]
-loop-iteration-threshold = 1000
-hot-deref-threshold      = 50
-exempt-fn-attribute      = "@hot"
+[lint.rules.unused-public]
+enabled = true
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash", "Span"]
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
-[lint.rules.max-fn-lines]
-soft-limit          = 80
-hard-limit          = 200
-exempt-fn-attribute = "@long_fn_ok"
-
-[lint.rules.max-cognitive-complexity]
-threshold           = 15
-exempt-fn-attribute = "@complex_ok"
-
-[lint.rules.todo-in-code]
-exempt-tags         = ["TODO(release)"]
-require-issue-link  = true              # require TODO form
-
-[lint.rules.unbounded-channel]
-exempt-modules      = ["test.fixtures", "core.runtime.*"]
-
-[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true
-allow-mut-shadow         = false
-
-[lint.rules.unused-import]
-report-glob-imports      = true         # `mount foo.*` matching nothing
-
-[lint.rules.missing-error-context]
-required-fns        = ["?", "Result.context"]
-
-[lint.rules.public-must-have-doc]
-require-since-tag    = false
-require-example-block = false
+[lint.rules.documentation-policy]
+public_must_have_doc = true
 ```
 
-每條規則的選項皆記錄於 `verum lint --explain <rule>`。在已知規則區段中出現未知的鍵會視為錯誤。
+`LintConfig::rule_config` 會使用 `serde::Deserialize` 預設值以寬鬆方式反序列化個別規則資料表；規則資料表內未知的鍵會被忽略，而非遭到拒絕。
 
 ## 個別檔案覆寫 {#per-file-overrides}
 
@@ -166,40 +131,32 @@ require-example-block = false
 "benches/**"        = { allow = ["redundant-clone"] }
 ```
 
-每個覆寫項目接受與頂層相同的鍵：`allow`、`deny`、`warn`、`disable`、`include`（取代父層）、`exclude`。
+每個覆寫項目接受 `allow`、`deny`、`warn` 與 `disable`。
 
 ## 設定檔（Profiles） {#profiles}
 
-透過 `verum lint --profile <name>`（或 `VERUM_LINT_PROFILE` 環境變數）選擇具名設定檔。設定檔預設會繼承並可覆寫任何頂層鍵：
+透過 `verum lint --profile <name>`（或 `VERUM_LINT_PROFILE` 環境變數）選擇具名設定檔。設定檔預設會繼承，並可覆寫 `extends`、嚴重性清單與個別規則嚴重性：
 
 ```toml
 [lint.profiles.ci]
-extends                  = "strict"
-auto_fix                 = "off"
-treat_warnings_as_errors = true
-output.format            = "sarif"
+extends = "strict"
+denied  = ["unused-import"]
 
 [lint.profiles.dev]
-extends                  = "recommended"
-auto_fix                 = "safe-only"
+extends = "recommended"
 
 [lint.profiles.legacy]
-extends                  = "relaxed"
-include                  = ["src/legacy/**/*.vr"]
-public_must_have_doc     = false
+extends  = "relaxed"
+disabled = ["public-must-have-doc"]
 ```
 
-這與 `[verify.profiles.<name>]` 相對應。
+這與 `[verify.profiles.<name>]` 相對應。在 CI 中呼叫 `verum lint` 時，請傳入諸如 `--deny-warnings` 或 `--format sarif` 等 CLI 旗標。
 
 ## 架構與分層 {#architecture-layering}
 
 分層與禁用清單會將模組匯入限制轉化為可機械化強制執行的規則：
 
 ```toml
-[lint.architecture]
-strict_layering = true                 # error on any banned import
-report_metrics  = true                 # surface fan-in / fan-out hints
-
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
@@ -244,8 +201,6 @@ type = ["I32", "F64"]                  # FFI types match foreign convention
 public_api_must_refine_int        = true   # public fns: Int → Int{ … }
 public_api_must_refine_text       = false
 require_verify_on_refined_fn      = true   # refined params imply @verify
-disallow_redundant_refinements    = true   # `Int{ true }` etc.
-disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
@@ -258,17 +213,11 @@ disallow_post_hoc_refinement      = false
 [lint.capability_policy]
 require_cap_for_unsafe   = true            # `unsafe { … }` ⇒ @cap declaration
 require_cap_for_ffi      = true
-require_cap_for_io       = false
-unauthorised_cap_use     = "error"
-allowed_caps             = ["fs.read", "fs.write", "net.outbound"]
 ```
 
 ### `[lint.context_policy]` {#lint-contextpolicy}
 
 ```toml
-[lint.context_policy]
-allow_io_in_pure_modules = false
-
 [lint.context_policy.modules]
 "core.*"        = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*"   = { forbid_all = true }
@@ -296,7 +245,6 @@ measurements     = "target/cbgr-profile.json"
 ```toml
 [lint.verification_policy]
 public_must_have_verify       = true       # public fn ⇒ @verify(...) required
-default_strategy_for_lint     = "fast"     # what mode the auto-suggest uses
 ```
 
 ## 文件原則 {#documentation-policy}
@@ -304,8 +252,6 @@ default_strategy_for_lint     = "fast"     # what mode the auto-suggest uses
 ```toml
 [lint.documentation]
 public_must_have_doc      = true
-public_must_have_example  = false          # heavy lift — opt in
-example_must_compile      = true           # /// @example blocks must `verum check`
 ```
 
 ## 命名以外的風格原則 {#style-policy-beyond-naming}
@@ -316,34 +262,17 @@ max_line_length             = 100
 max_fn_lines                = 80
 max_fn_params               = 5
 max_match_arms              = 12
-max_cognitive_complexity    = 15
-trailing_whitespace         = "error"
 ```
 
 ## 嚴重性／輸出／修復原則 {#severity-output-fix-policy}
 
-```toml
-[lint.policy]
-auto_fix                  = "safe-only"    # off | safe-only | all | manual
-max_issues_per_file       = 50
-treat_warnings_as_errors  = false
-sort_issues_by            = "severity"     # severity | path | rule
-group_by                  = "rule"         # rule | file | layer
-emit_disabled_summary     = true
-error_on_unknown_rule     = true           # typo guard
+輸出格式、自動修正套用、嚴重性門檻以及警告升級為錯誤的設定，是透過 `verum lint` 上的 CLI 旗標來控制，而非透過獨立的 `[lint.policy]` 或 `[lint.output]` 資訊清單資料表：
 
-[lint.output]
-format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
-colour     = "auto"
-file       = ""              # "" = stdout
-```
-
-`auto_fix` 層級：
-
-- `off` — 永不套用，僅於輸出中提供建議。
-- `safe-only`（預設）— 套用經形式化證明不會改變語意的規則（空白字元、多餘 clone、將 glob 匯入轉為明確匯入）。
-- `all` — 套用所有帶有 `suggestion` 欄位的規則。可能會為可讀性重新格式化；請檢視 diff。
-- `manual` — 將統一格式 diff 輸出至 `target/lint/fixes.diff` 供使用者手動套用。
+- `--fix` — 針對提供結構化編輯的規則套用自動修正。
+- `--format pretty|human|json|sarif|github-actions|tap` — 選擇輸出格式。
+- `--severity error|warn|info|hint` — 最低回報嚴重性。
+- `--deny-warnings` / `--max-warnings <N>` — 出現警告時讓 CI 失敗。
+- `--color auto|always|never`（或 `NO_COLOR=1`）— 控制終端機色彩。
 
 ## 輸出結構描述（Output schemas） {#output-schemas}
 
@@ -441,7 +370,7 @@ public fn ship_critical() { /* ... */ }
 fn experiment() { /* ... */ }
 ```
 
-當 `require_allow_reason = true`（`strict` 預設集中的預設值）時，必須提供 `reason = "..."`。此理由會寫入 `--format json` 輸出中，讓審查者了解*為何*某個 lint 被靜音。
+選用的 `reason = "..."` 引數用於記錄*為何*將某個 lint 靜音，以供閱讀原始碼的審查者參考。
 
 屬性作用範圍：
 
@@ -485,20 +414,22 @@ extends = "verum::strict"
 
 ## 自訂規則 {#custom-rules}
 
-有兩種形式：**正規表示式（regex）**規則（文字掃描 — 快速、模糊，適合捕捉如 TODO 格式之類的字串慣例）與 **AST 模式（AST-pattern）**規則（感知 AST，嚴格而言更精準 — 會走訪已解析的模組，因此不會針對字串字面值或註解內的子字串誤觸）。每條規則必須恰好提供 `pattern` 或 `[lint.custom.ast_match]` 其中之一。
+有兩種形式：**子字串模式（substring pattern）**規則（透過 `line.contains` 進行字面子字串比對的快速行級文字掃描）與 **AST 模式（AST-pattern）**規則（感知 AST，嚴格而言更精準 — 會走訪已解析的模組，因此不會針對字串字面值或註解內的子字串誤觸）。每條規則必須恰好提供 `pattern` 或 `[lint.custom.ast_match]` 其中之一。
 
-### 正規表示式規則 {#regex-rules}
+### 模式規則 {#regex-rules}
 
 ```toml
 [[lint.custom]]
-name        = "no-todo-without-issue"
-pattern     = "\\bTODO(?!\\(#\\d+\\))"
-message     = "TODO must reference an issue: TODO"
+name        = "no-raw-todo"
+pattern     = "TODO:"
+message     = "TODO must reference an issue: TODO(#XXXX)"
 level       = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
-suggestion  = "TODO(#XXXX)"   # auto-fix replacement (optional)
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
+suggestion  = "TODO(#XXXX):"   # optional manual hint
 ```
+
+`pattern` 與 `paths`/`exclude` 皆使用字面子字串比對（`line.contains(&rule.pattern)` 與 `path.contains(p)`），而非 PCRE 正規表示式或 Shell glob。
 
 ### AST 模式規則 {#ast-pattern-rules}
 
@@ -546,16 +477,16 @@ kind = "unsafe_block"
 | 欄位 | 必填 | 意義 |
 |-------|----------|---------|
 | `name` | 是 | 規則名稱（kebab-case，不得與內建規則衝突） |
-| `pattern` | pattern / ast_match 擇一 | PCRE 風格正規表示式 |
+| `pattern` | pattern / ast_match 擇一 | 逐原始碼行比對的字面子字串（`line.contains`） |
 | `ast_match.kind` | pattern / ast_match 擇一 | `method_call \| call \| attribute \| unsafe_block` |
 | `ast_match.method` | `method_call` 專用 | 方法名稱（例如 `"unwrap"`）；留空則比對任何方法 |
 | `ast_match.path` | `call` 專用 | 點分隔的被呼叫端路徑（例如 `"core.unsafe.from_raw"`）；留空則比對任何自由呼叫 |
 | `ast_match.name` | `attribute` 專用 | 不含 `@` 的屬性名稱（例如 `"deprecated"`） |
 | `message` / `description` | 是 | 要顯示的訊息內容 |
 | `level` / `severity` | 否 | `error \| warn \| info \| hint`；預設為 `warn` |
-| `paths` | 否 | glob 包含規則 |
-| `exclude` | 否 | glob 排除規則 |
-| `suggestion` | 否 | `--fix` 使用的取代文字（僅限正規表示式規則） |
+| `paths` | 否 | 路徑子字串包含規則（`path.contains`） |
+| `exclude` | 否 | 路徑子字串排除規則（`path.contains`） |
+| `suggestion` | 否 | 隨診斷訊息一併顯示的選用提示文字 |
 
 ## 預設集 {#presets}
 
@@ -655,15 +586,11 @@ verum lint --severity warn --max-warnings 50
 
 ## 驗證 {#validation}
 
-組態錯誤必須提供有幫助的訊息。載入器會依序驗證：
+`verum lint --validate-config` 會執行組態驗證器並以 0／非 0 結束 — 適合用於 pre-commit 掛鉤與 CI。它會檢查：
 
-1. **結構描述（Schema）** — 每個鍵皆須為可辨識的鍵；未知的鍵會發出 `error: unknown lint config key 'auto_ix' — did you mean 'auto_fix'?`。
-2. **規則名稱（Rule-name）** — 每個參考的規則都必須是已知規則。拼字錯誤會包含建議。
-3. **門檻範圍（Threshold ranges）** — 拒絕負值或超出範圍的值。
-4. **設定檔循環（Profile cycles）** — 捕捉設定檔之間 `extends` 的循環並附上循環追蹤。
-5. **分層參考（Layer references）** — 禁用規則若參考了未宣告的分層，會發出警告。
-
-`verum lint --validate-config` 僅執行驗證器。結束代碼為 0／非 0 — 適合用於 pre-commit 勾點與 CI。
+1. **文件設定** — 驗證布林值，並拒絕在 `[lint]`、`[lint.documentation]` 與 `[lint.rules.documentation-policy]` 之間出現衝突的 `public_must_have_doc` 宣告。
+2. **`extends` 預設集／群組** — 確認 `extends` 指定了已知的預設集（`minimal`、`recommended`、`strict`、`relaxed`）或 `verum::<group>`。
+3. **規則名稱** — 檢查 `disabled`、`denied`、`allowed`、`warned` 與 `[lint.severity]` 中參考的每條規則是否皆為已知規則（或已棄用別名，此時會發出遷移通知）。
 
 ## 設定範例 {#sample-configs}
 
@@ -698,21 +625,17 @@ require_cap_for_ffi    = true
 "core.*"      = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*" = { forbid_all = true }
 
-[lint.architecture]
-strict_layering = true
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
 adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
-public_must_have_doc     = true
-public_must_have_example = false
+public_must_have_doc = true
 
 [lint.profiles.ci]
-treat_warnings_as_errors = true
-output.format            = "sarif"
-auto_fix                 = "off"
+extends = "strict"
+denied  = ["unused-import"]
 ```
 
 ### 研究用程式碼庫 — 僅限 IDE 建議 {#a-research-codebase-ide-only-suggestions}

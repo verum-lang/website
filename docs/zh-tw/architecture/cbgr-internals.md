@@ -4,7 +4,7 @@ title: CBGR 內部實作
 description: "Verum 文件：CBGR 內部實作。"
 locale: "zh-tw"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/zh-tw/docs/architecture/cbgr-internals"
 ---
 
@@ -242,20 +242,22 @@ CBGR 圍繞著嚴格的使用者可見延遲與記憶體預算進行工程設計
 
 ### MLIR 降階 {#mlir-lowering}
 
-`verum.cbgr` 方言（dialect）對應於 VBC 操作碼：
+`verum` MLIR 方言（dialect）對應於 VBC CBGR 操作（`crates/verum_codegen/src/mlir/dialect/cbgr.rs`）：
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-降階策略為下列三者之一：
+在 LLVM 降階（`crates/verum_codegen/src/llvm/vbc_lowering.rs`）中，每個 `verum_vbc::types::CbgrTier` 會映射至對應的 `RefTier`：
 
-- `CbgrValidated` — Tier 0，發出針對 `core/mem` 標頭契約的驗證。
-- `DirectLoad` — Tier 1，直接降階為 `llvm.load`。
-- `UncheckedLoad` — Tier 2，降階為不帶任何中繼資料裝飾的 `llvm.load`。
+- `CbgrTier::Tier0`（`RefTier::Tier0`）— 受管參考；發出針對 `core/mem` 標頭契約的完整驗證。
+- `CbgrTier::Tier1`（`RefTier::Tier1`）— 編譯器證明安全的 `&checked T`；降階為不帶世代檢查的直接載入。
+- `CbgrTier::Tier2`（`RefTier::Tier2`）— 程式設計師證明的 `&unsafe T`；降階為未經檢查的原始載入。
 
 ## 執行緒與並行 {#threads-and-concurrency}
 
@@ -328,8 +330,8 @@ CBGR 在每個靜態分析 pass 中提供一致的組態介面。**下方列出�
 |-----|-------|------------|
 | `max_abstraction_level` | `4` | 限制 `abstract_predicate` 所請求的抽象層級上限。數值越高 → 越積極（精確度越低）。 |
 | `path_threshold` | `50` | 當路徑數量低於此值時，`merge_similar_paths` 會略過合併作業。 |
-| `use_smt_equivalence` | `true` | 閘控 `check_equivalence_smt`。當為 `false` 時，該方法不呼叫 SMT 層即回傳保守的「不可證明等價」答案（統計計數器仍會遞增）。透過 `smt_equivalence_enabled()` 公開。 |
-| `use_subsumption` | `true` | 對稱地閘控 `check_subsumption_smt`。透過 `subsumption_enabled()` 公開。 |
+| `use_z3_equivalence` | `true` | 閘控 `check_equivalence_z3`。當為 `false` 時，該方法不呼叫 SMT 層即回傳保守的「不可證明等價」答案（統計計數器仍會遞增）。透過 `z3_equivalence_enabled()` 公開。 |
+| `use_subsumption` | `true` | 對稱地閘控 `check_subsumption_z3`。透過 `subsumption_enabled()` 公開。 |
 | `use_widening` | `true` | `abstract_level3` 的主開關。當為 `false` 時，第 3 層退回至第 2 層（不執行拓寬，widening）——以深層巢狀迴圈收斂較慢為代價保留精確度。透過 `widening_enabled()` 公開。 |
 | `widening_threshold` | `3` | 當啟用拓寬時：在同一個謂詞雜湊上經過此疊代次數後進行拓寬。 |
 | `max_cache_size` | `10000` | 限制抽象 / 等價 / 包含（subsumption）快取的大小上限，以限制長時間執行時的記憶體成長。 |

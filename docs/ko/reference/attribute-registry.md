@@ -4,7 +4,7 @@ title: "어트리뷰트 레지스트리"
 description: "Verum 선언 어트리뷰트, 유효한 적용 대상, 인자 및 검증 규칙에 대한 전체 레퍼런스입니다."
 locale: "ko"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/ko/docs/reference/attribute-registry"
 ---
 
@@ -29,7 +29,8 @@ slug: "/ko/docs/reference/attribute-registry"
 | `W0402` | 하나의 항목에 충돌하는 어트리뷰트 쌍이 있거나(`@cold` + `@hot`, `@cold` + `@inline`, `@likely` + `@unlikely`, `@vectorize` + `@no_vectorize`, `@unroll` + `@no_unroll`), 엄격 모드(`allow_unknown = false`)에서 알 수 없는 어트리뷰트가 거부되었습니다. |
 | `W0403` | 반복할 수 없는 어트리뷰트가 중복되었습니다(`@inline`, `@cold`, `@hot`, `@repr`, `@derive`, `@verify`, `@specialize`, `@align`, `@packed`, `@optimize`, `@test`, `@bench`, `@ignore`, `@profile`, `@feature`). |
 
-또한 함수에 `@repr`을 사용하는 것은 파이프라인 대상 검증(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`) 중에
+또한 함수에 `@repr`을 사용하는 것은 파이프라인 대상 검증(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`,
+`phase_type_check`에서 호출됨) 중에
 무조건 컴파일 오류로 거부됩니다.
 
 **현재 미등록 상태인 어트리뷰트(`W0400` 발생):** 다음 이름들은 설계 수준 또는

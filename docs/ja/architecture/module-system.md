@@ -4,7 +4,7 @@ title: モジュールシステム
 description: Verum のコンパイル全体でローダー、レジストリ、ID アロケータ、キーワード規則、およびメソッド解決がどのように連携するか。
 locale: "ja"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/ja/docs/architecture/module-system"
 ---
 
@@ -188,7 +188,7 @@ print(len(d),'names,',sum(d.values()),'definitions')
 
 スマートポインタレシーバを介したフィールド代入（`g: MutexGuard<Inner>` における `g.val = 100`）は、フィールド読み取りと同じ自動参照外し規則に従います。
 
-`check_expr_assignment_target` の Field ブランチは、要求されたフィールドを持つ型が見つかるまで（あるいはさらなる `Target` が定義されなくなるまで）、最大 8 ホップの範囲で `protocol_checker.try_find_associated_type(ty, "Target")` を通じて `Deref.Target` 関連型チェーンをたどります。標準ライブラリの `Deref`/`DerefMut` プロトコル宣言が唯一の信頼できる情報源であり、スマートポインタのハードコードされたリストは存在しません。チェーンは `Shared<Mutex<T>>` → `Mutex<T>` → `T` のように自然に合成されます。
+`assignment_target_type` の field ブランチ（`crates/verum_types/src/infer/env.rs`）は、要求されたフィールドを持つ型が見つかるまで（あるいはさらなる `Target` が定義されなくなるまで）、最大 8 ホップの範囲で `protocol_checker.try_find_associated_type(ty, "Target")` を通じて `Deref.Target` 関連型チェーンをたどります。標準ライブラリの `Deref`/`DerefMut` プロトコル宣言が唯一の信頼できる情報源であり、スマートポインタのハードコードされたリストは存在しません。チェーンは `Shared<Mutex<T>>` → `Mutex<T>` → `T` のように自然に合成されます。
 
 ## プロトコルのメソッドレベル型パラメータスコープ {#protocol-method-level-type-param-scoping}
 

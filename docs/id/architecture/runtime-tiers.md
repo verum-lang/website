@@ -4,7 +4,7 @@ title: Tingkat dan Profil Runtime
 description: "Mode eksekusi (juru bahasa vs AOT), tingkat keamanan CBGR, dan enam profil runtime yang menjadi dasar pengorganisasian stdlib — disertai penandaan apa yang telah diimplementasikan pada setiap sumbu."
 locale: "id"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/id/docs/architecture/runtime-tiers"
 ---
 
@@ -114,7 +114,7 @@ Permukaan yang ditangani oleh lapisan intersepsi asli:
 |-------------------|--------------------------------------------------------|
 | Shell             | `sh#"..."`, `sh_check`, `sh`                           |
 | Sistem berkas     | fungsi bebas `core.io.fs.*`                            |
-| Lingkungan        | `core.env.var`, `set_var`, `remove_var`                |
+| Lingkungan        | `core.base.env.var`, `set_var`, `remove_var`           |
 | Stdin             | `read_line`, `read_int`, `read_to_end`                 |
 | Path / PathBuf    | `Path.new`, `PathBuf.from`, metode path inheren        |
 | Pabrik Text       | `Text.new`, `Text.with_capacity`, `Text.from_str`, …   |

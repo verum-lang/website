@@ -4,7 +4,7 @@ title: Katalog Taktik
 description: Setiap taktik bawaan — tanda tangan, semantik, dan kapan menggunakan masing-masing.
 locale: "id"
 canonicalId: "reference/tactics"
-canonicalSha256: "c46d9655aec120cf"
+canonicalSha256: "e7bddbc931fd1977"
 slug: "/id/docs/reference/tactics"
 ---
 
@@ -360,10 +360,12 @@ theorem unit_law<F<_>: Monad, T>(m: F<T>)
 }
 ```
 
-### `category_law(name)` {#categorylaw-name}
+### `category_law` {#category_lawname}
 
-Menerapkan hukum kategorikal tertentu berdasarkan nama (mis.,
-`associativity`, `yoneda`, `kan_extension`).
+Dideklarasikan di `core.math.tactics` sebagai `tactic category_law<C: Category>()`
+(tanpa parameter nilai). Melakukan dispatch secara otomatis pada target
+kategorikal — menerapkan hukum identitas, asosiatif, serta funktor/monad
+tanpa menerima argumen nama hukum.
 
 ### `descent_check` {#descentcheck}
 
@@ -399,8 +401,10 @@ tidak melakukan apa pun.
 
 ### `repeat { t }` dan `repeat(n) { t }` {#repeat-t-and-repeat-n-t}
 
-Menerapkan `t` hingga berhenti membuat kemajuan. Dengan batas `n`, paling banyak
-`n` kali.
+`repeat { t }` menerapkan `t` hingga berhenti membuat kemajuan
+(`TacticExpr::Repeat(Heap<TacticExpr>)`). Bentuk berbatas `repeat(n) { t }`
+dicadangkan dalam `grammar/verum.ebnf` dan belum diterima oleh
+`verum_fast_parser` maupun evaluator taktik.
 
 ```text
 proof by repeat { simp; rewrite some_rule }

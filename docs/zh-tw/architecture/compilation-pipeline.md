@@ -4,7 +4,7 @@ title: 編譯管線
 description: "Verum VBC 優先編譯器的端對端階段——直接轉為 AST 的剖析、中繼註冊、驗證、語意分析、VBC 降階、單態化、執行與連結。"
 locale: "zh-tw"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/zh-tw/docs/architecture/compilation-pipeline"
 ---
 
@@ -149,7 +149,7 @@ flowchart TD
 
 ## 階段 3 —— 巨集展開與字面值處理 {#phase-3-macro-expansion-literal-processing}
 
-- 程序巨集（`@derive`、`@meta_macro` 註冊的函式）。
+- 程序巨集（`@derive`、`meta fn` / `meta name(...)`、`@derive_macro`、`@tagged_literal` 與 `@interpolation_handler`）。
 - 標籤字面值剖析（`json#`、`sh#`、`sql#`、`rx#`、`url#` 等）。在預設的 CLI 管線中，`json#` 與 `sh#` 會進行剖析期結構檢查，且 `sh#` 會搭配自動 Shell 引數跳脫進行降階；其他標籤則需要明確的編譯期處理常式或程式庫層級剖析器，而非自動由管線拒絕（見**[標籤字面值](/zh-tw/docs/language/tagged-literals)**）。
 - `quote` / splice / `lift` 的衛生性（hygiene）強制執行（見**[中繼程式設計](/zh-tw/docs/language/meta/quote-and-hygiene)**）。
 
@@ -283,7 +283,7 @@ flowchart TD
 
 - **指令碼位元組碼快取**（`~/.verum/script-cache/`，由 `verum cache` 管理）：以編譯器二進位檔內容摘要、原始碼位元組、相依閉包、編譯旗標與位元組碼結構描述（schema）作為索引鍵。
 - **原生 AOT 目的檔快取**（`target/aot-object-cache/`）：以編譯器二進位檔內容摘要、原始碼內容、標準程式庫輸入、目標架構與降階組態作為索引鍵；對於合併的多模組專案、LTO 或即時 IR 發射則會略過此快取。
-- **SMT 驗證快取**（`target/smt-cache/`）：以標準化 SMT-LIB 驗證義務指紋與求解器版本元組作為索引鍵。
+- **SMT 驗證快取**（`.verum/verify-cache`，以及供 `--closure-cache` 使用的 `target/.verum_cache/closure-hashes/`）：以標準化 SMT-LIB 驗證義務指紋與求解器版本元組作為索引鍵。
 - **專案本機標準程式庫快取**（`target/.verum-cache/core/`）：針對原始碼樹標準程式庫輸入進行建置時快取本機標準程式庫中繼資料；一般建置會內嵌預編譯封存檔。
 - **Linter 摘要快取**（`target/lint-cache/`）：以 `LintConfig`、編譯器版本雜湊加上各檔案的原始碼路徑與位元組作為索引鍵。
 

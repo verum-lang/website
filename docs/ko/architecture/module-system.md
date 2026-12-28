@@ -4,7 +4,7 @@ title: "모듈 시스템"
 description: "Verum 컴파일 전반에서 로더, 레지스트리, ID 할당기, 키워드 규칙 및 메서드 해석이 협력하는 방식입니다."
 locale: "ko"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/ko/docs/architecture/module-system"
 ---
 
@@ -297,9 +297,9 @@ cfg 배리언트별로 병렬 구현이 실제로 필요한 경우, 각 구현�
 `g.val = 100`)은 필드 읽기와 동일한 자동 역참조(auto-deref) 규칙을
 따릅니다.
 
-`check_expr_assignment_target`의 Field 분기는 요청된 필드를 가진 타입이
-나타날 때까지(또는 더 이상 `Target`이 정의되지 않을 때까지)
-`protocol_checker.try_find_associated_type(ty, "Target")`을 통해
+`assignment_target_type`의 field 분기(`crates/verum_types/src/infer/env.rs`)는
+요청된 필드를 가진 타입이 나타날 때까지(또는 더 이상 `Target`이 정의되지 않을
+때까지) `protocol_checker.try_find_associated_type(ty, "Target")`을 통해
 `Deref.Target` 연관 타입 체인을 따라가며, 최대 8홉으로 제한됩니다.
 표준 라이브러리의 `Deref`/`DerefMut` 프로토콜 선언이 유일한 진실
 공급원이며, 하드코딩된 스마트 포인터 목록은 없습니다. 체인은 자연스럽게

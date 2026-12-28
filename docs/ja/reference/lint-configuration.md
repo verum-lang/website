@@ -4,7 +4,7 @@ title: Lint 設定
 description: "Verum ドキュメント: Lint 設定。"
 locale: "ja"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "4485597efed66d56"
+canonicalSha256: "a2fb7a680f9c3c5e"
 slug: "/ja/docs/reference/lint-configuration"
 ---
 
@@ -77,9 +77,6 @@ disabled = []                     # 無効化するルール（同義: severity 
 denied   = ["deprecated-syntax"]  # 深刻度を強制的に error にするルール
 allowed  = []                     # 無効化するルール（"allow" リント系動詞）
 warned   = []                     # 深刻度を強制的に warn にするルール
-
-include  = ["src/**/*.vr", "tests/**/*.vr"]
-exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 ```
 
 | キー | 型 | デフォルト | 意味 |
@@ -89,8 +86,6 @@ exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 | `denied` | list of strings | `[]` | 深刻度を強制的に `error` にします。 |
 | `warned` | list of strings | `[]` | 強制的に `warn` にします。 |
 | `allowed` | list of strings | `[]` | 出力を抑制します（`disabled` の同義語、libtest の慣習）。 |
-| `include` | list of glob | `["src/**/*.vr", "tests/**/*.vr", "benches/**/*.vr"]` | リンターが走査するファイル。 |
-| `exclude` | list of glob | `["target/**", "vendor/**"]` | `include` から除外するファイル。 |
 
 ## ルールごとの深刻度 {#per-rule-severity}
 
@@ -106,54 +101,24 @@ todo-in-code       = "off"        # disabled = ["todo-in-code"] と同等
 
 受け付けられる値：`error | warn | info | hint | off`。
 
-ルール名のリストは読み込み時に検証され、タイプミスがあると `error: unknown lint rule 'unbounded-cahnnel' — did you mean 'unbounded-channel'?` のように通知されます。
+参照されたルール名、`extends` のプリセット／グループ、およびドキュメントポリシーの真偽値を検証するには、`verum lint --validate-config` を実行してください。
 
 ## ルールごとの設定 {#per-rule-configuration}
 
-パラメータを持つルールは `[lint.rules.<rule_name>]` の下に配置します。
+ルール固有のテーブルは `[lint.rules.<rule_name>]` の下に配置します。現在、エンジンは以下の 3 つのルール別設定テーブルを読み込みます。
 
 ```toml
-[lint.rules.cbgr-hotspot]
-loop-iteration-threshold = 1000
-hot-deref-threshold      = 50
-exempt-fn-attribute      = "@hot"
+[lint.rules.unused-public]
+enabled = true
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash", "Span"]
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
-[lint.rules.max-fn-lines]
-soft-limit          = 80
-hard-limit          = 200
-exempt-fn-attribute = "@long_fn_ok"
-
-[lint.rules.max-cognitive-complexity]
-threshold           = 15
-exempt-fn-attribute = "@complex_ok"
-
-[lint.rules.todo-in-code]
-exempt-tags         = ["TODO(release)"]
-require-issue-link  = true              # TODO 形式を要求
-
-[lint.rules.unbounded-channel]
-exempt-modules      = ["test.fixtures", "core.runtime.*"]
-
-[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true
-allow-mut-shadow         = false
-
-[lint.rules.unused-import]
-report-glob-imports      = true         # 何も一致しない `mount foo.*`
-
-[lint.rules.missing-error-context]
-required-fns        = ["?", "Result.context"]
-
-[lint.rules.public-must-have-doc]
-require-since-tag    = false
-require-example-block = false
+[lint.rules.documentation-policy]
+public_must_have_doc = true
 ```
 
-各ルールのオプションは `verum lint --explain <rule>` でドキュメント化されています。既知のルールのセクション内に未知のキーがあるとエラーになります。
+`LintConfig::rule_config` は `serde::Deserialize` のデフォルトを使用してルール別テーブルを寛容にデシリアライズするため、ルールテーブル内の未知のキーは拒否されず無視されます。
 
 ## ファイルごとの上書き {#per-file-overrides}
 
@@ -166,40 +131,32 @@ require-example-block = false
 "benches/**"        = { allow = ["redundant-clone"] }
 ```
 
-各上書きにはトップレベルと同じキーを指定できます：`allow`、`deny`、`warn`、`disable`、`include`（親を置き換え）、`exclude`。
+各上書きでは `allow`、`deny`、`warn`、`disable` を指定できます。
 
 ## プロファイル {#profiles}
 
-名前付きプロファイルは `verum lint --profile <name>`（または環境変数 `VERUM_LINT_PROFILE`）で選択します。プロファイルはデフォルトで継承を行い、任意のトップレベルキーを上書きできます。
+名前付きプロファイルは `verum lint --profile <name>`（または環境変数 `VERUM_LINT_PROFILE`）で選択します。プロファイルはデフォルトで継承を行い、`extends`、深刻度リスト、およびルールごとの深刻度を上書きできます。
 
 ```toml
 [lint.profiles.ci]
-extends                  = "strict"
-auto_fix                 = "off"
-treat_warnings_as_errors = true
-output.format            = "sarif"
+extends = "strict"
+denied  = ["unused-import"]
 
 [lint.profiles.dev]
-extends                  = "recommended"
-auto_fix                 = "safe-only"
+extends = "recommended"
 
 [lint.profiles.legacy]
-extends                  = "relaxed"
-include                  = ["src/legacy/**/*.vr"]
-public_must_have_doc     = false
+extends  = "relaxed"
+disabled = ["public-must-have-doc"]
 ```
 
-これは `[verify.profiles.<name>]` を反映した設計です。
+これは `[verify.profiles.<name>]` を反映した設計です。CI で `verum lint` を呼び出す際は、`--deny-warnings` や `--format sarif` などの CLI フラグを渡してください。
 
 ## アーキテクチャ / レイヤリング {#architecture-layering}
 
 レイヤリングと禁止リスト（ban list）により、モジュールのインポート制約を機械的に強制されるルールへと変換できます。
 
 ```toml
-[lint.architecture]
-strict_layering = true                 # 禁止されたインポートでエラー
-report_metrics  = true                 # ファンイン / ファンアウトのヒントを表示
-
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
@@ -244,8 +201,6 @@ type = ["I32", "F64"]                  # 外部規約に合わせる FFI 型
 public_api_must_refine_int        = true   # 公開関数: Int → Int{ … }
 public_api_must_refine_text       = false
 require_verify_on_refined_fn      = true   # 篩型パラメータは @verify を暗黙に要求
-disallow_redundant_refinements    = true   # `Int{ true }` など
-disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
@@ -258,17 +213,11 @@ disallow_post_hoc_refinement      = false
 [lint.capability_policy]
 require_cap_for_unsafe   = true            # `unsafe { … }` ⇒ @cap 宣言
 require_cap_for_ffi      = true
-require_cap_for_io       = false
-unauthorised_cap_use     = "error"
-allowed_caps             = ["fs.read", "fs.write", "net.outbound"]
 ```
 
 ### `[lint.context_policy]` {#lint-contextpolicy}
 
 ```toml
-[lint.context_policy]
-allow_io_in_pure_modules = false
-
 [lint.context_policy.modules]
 "core.*"        = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*"   = { forbid_all = true }
@@ -296,7 +245,6 @@ measurements     = "target/cbgr-profile.json"
 ```toml
 [lint.verification_policy]
 public_must_have_verify       = true       # public fn ⇒ @verify(...) が必須
-default_strategy_for_lint     = "fast"     # 自動提案で使用するモード
 ```
 
 ## ドキュメントポリシー {#documentation-policy}
@@ -304,8 +252,6 @@ default_strategy_for_lint     = "fast"     # 自動提案で使用するモー�
 ```toml
 [lint.documentation]
 public_must_have_doc      = true
-public_must_have_example  = false          # 負荷が高いためオプトイン
-example_must_compile      = true           # /// @example ブロックは `verum check` を通る必要あり
 ```
 
 ## 命名以外のスタイルポリシー {#style-policy-beyond-naming}
@@ -316,34 +262,17 @@ max_line_length             = 100
 max_fn_lines                = 80
 max_fn_params               = 5
 max_match_arms              = 12
-max_cognitive_complexity    = 15
-trailing_whitespace         = "error"
 ```
 
 ## 深刻度 / 出力 / 修正ポリシー {#severity-output-fix-policy}
 
-```toml
-[lint.policy]
-auto_fix                  = "safe-only"    # off | safe-only | all | manual
-max_issues_per_file       = 50
-treat_warnings_as_errors  = false
-sort_issues_by            = "severity"     # severity | path | rule
-group_by                  = "rule"         # rule | file | layer
-emit_disabled_summary     = true
-error_on_unknown_rule     = true           # タイプミス防止ガード
+出力形式、自動修正の適用、深刻度のしきい値、および警告のエラー昇格は、独立した `[lint.policy]` や `[lint.output]` マニフェストテーブルではなく、`verum lint` の CLI フラグで制御します。
 
-[lint.output]
-format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
-colour     = "auto"
-file       = ""              # "" = stdout
-```
-
-`auto_fix` のレベル：
-
-- `off` — 自動修正を一切適用せず、出力での提案のみを行います。
-- `safe-only`（デフォルト） — セマンティクスを変更しないことが形式的に証明されているルール（空白、冗長なクローン、glob インポートから明示的インポートへの変換）を適用します。
-- `all` — `suggestion` フィールドを持つすべてのルールを適用します。可読性のために再フォーマットされることがあるため、差分を確認してください。
-- `manual` — ユーザーが適用できるように、`target/lint/fixes.diff` にユニファイド diff を出力します。
+- `--fix` — 構造化編集を提供するルールに対して自動修正を適用します。
+- `--format pretty|human|json|sarif|github-actions|tap` — 出力形式を選択します。
+- `--severity error|warn|info|hint` — 報告する最小深刻度を指定します。
+- `--deny-warnings` / `--max-warnings <N>` — 警告時に CI を失敗させます。
+- `--color auto|always|never`（または `NO_COLOR=1`） — ターミナルのカラー出力を制御します。
 
 ## 出力スキーマ {#output-schemas}
 
@@ -442,7 +371,7 @@ public fn ship_critical() { /* ... */ }
 fn experiment() { /* ... */ }
 ```
 
-`require_allow_reason = true`（`strict` プリセットではデフォルト）が有効な場合、`reason = "..."` が必須になります。この理由は `--format json` の出力にも含まれるため、レビュアーは*なぜ*そのリントが抑制されたのかを確認できます。
+任意の `reason = "..."` 引数は、ソースを読むレビュアー向けに*なぜ*そのリントが抑制されたのかを文書化します。
 
 属性のスコープ：
 
@@ -486,20 +415,22 @@ extends = "verum::strict"
 
 ## カスタムルール {#custom-rules}
 
-**正規表現（regex）**ルール（テキストスキャン — 高速で曖昧マッチ可能、TODO 形式などの文字列規約の検出に有用）と **AST パターン**ルール（AST 対応で厳密に高精度 — パース済みモジュールを走査するため文字列リテラルやコメント内の部分文字列に誤爆しません）の 2 種類があります。ルールには `pattern` または `[lint.custom.ast_match]` のいずれか一方だけを指定します。
+**部分文字列パターン（substring pattern）**ルール（`line.contains` によるリテラル部分文字列一致を用いた高速な行単位テキストスキャン）と **AST パターン**ルール（AST 対応で厳密に高精度 — パース済みモジュールを走査するため文字列リテラルやコメント内の部分文字列に誤爆しません）の 2 種類があります。ルールには `pattern` または `[lint.custom.ast_match]` のいずれか一方だけを指定します。
 
-### 正規表現ルール {#regex-rules}
+### パターンルール {#regex-rules}
 
 ```toml
 [[lint.custom]]
-name        = "no-todo-without-issue"
-pattern     = "\\bTODO(?!\\(#\\d+\\))"
-message     = "TODO must reference an issue: TODO"
+name        = "no-raw-todo"
+pattern     = "TODO:"
+message     = "TODO must reference an issue: TODO(#XXXX)"
 level       = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
-suggestion  = "TODO(#XXXX)"   # 自動修正の置換テキスト（任意）
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
+suggestion  = "TODO(#XXXX):"   # 任意の手動修正ヒント
 ```
+
+`pattern` と `paths` / `exclude` のいずれも、PCRE 正規表現やシェル glob ではなく、リテラル部分文字列一致（`line.contains(&rule.pattern)` および `path.contains(p)`）を使用します。
 
 ### AST パターンルール {#ast-pattern-rules}
 
@@ -547,16 +478,16 @@ kind = "unsafe_block"
 | フィールド | 必須 | 意味 |
 |-------|----------|---------|
 | `name` | はい | ルール名（ケバブケース、組み込みルールと競合不可） |
-| `pattern` | `pattern` / `ast_match` のいずれか | PCRE 準拠の正規表現 |
+| `pattern` | `pattern` / `ast_match` のいずれか | ソース行ごとに一致判定されるリテラル部分文字列（`line.contains`） |
 | `ast_match.kind` | `pattern` / `ast_match` のいずれか | `method_call \| call \| attribute \| unsafe_block` |
 | `ast_match.method` | `method_call` の場合 | メソッド名（例：`"unwrap"`）。空の場合は任意のメソッドに一致 |
 | `ast_match.path` | `call` の場合 | ドット区切りの呼び出し先パス（例：`"core.unsafe.from_raw"`）。空の場合は任意の自由関数呼び出しに一致 |
 | `ast_match.name` | `attribute` の場合 | `@` を除いた属性名（例：`"deprecated"`） |
 | `message` / `description` | はい | 表示するメッセージ |
 | `level` / `severity` | いいえ | `error \| warn \| info \| hint`。デフォルトは `warn` |
-| `paths` | いいえ | 対象とする glob パターン |
-| `exclude` | いいえ | 除外する glob パターン |
-| `suggestion` | いいえ | `--fix` 用の置換テキスト（正規表現ルールのみ） |
+| `paths` | いいえ | 対象とするパス部分文字列（`path.contains`） |
+| `exclude` | いいえ | 除外するパス部分文字列（`path.contains`） |
+| `suggestion` | いいえ | 診断と併せて表示される任意のヒントテキスト |
 
 ## プリセット {#presets}
 
@@ -656,15 +587,11 @@ verum lint --severity warn --max-warnings 50
 
 ## 検証 {#validation}
 
-設定エラーは分かりやすいものでなければなりません。ローダーは以下の順序で検証を行います。
+`verum lint --validate-config` は設定バリデータを実行し、終了コード 0 / 非ゼロを返します — pre-commit フックや CI で利用できます。以下を検証します。
 
-1. **スキーマ** — すべてのキーを認識できるか確認し、未知のキーがあれば `error: unknown lint config key 'auto_ix' — did you mean 'auto_fix'?` のように出力します。
-2. **ルール名** — 参照されたすべてのルールが既知のルールである必要があります。タイプミスには候補が含まれます。
-3. **しきい値の範囲** — 負の値や範囲外の値は拒否されます。
-4. **プロファイルの循環** — プロファイル間の `extends` 循環は循環トレース付きで捕捉されます。
-5. **レイヤー参照** — 未宣言のレイヤーを参照している禁止ルールに対して警告します。
-
-`verum lint --validate-config` はバリデータのみを実行します。終了コードは 0 / 非ゼロであり、pre-commit フックや CI で利用できます。
+1. **ドキュメント設定** — 真偽値を検証し、`[lint]`、`[lint.documentation]`、および `[lint.rules.documentation-policy]` の間で競合する `public_must_have_doc` 宣言を拒否します。
+2. **`extends` のプリセット / グループ** — `extends` が既知のプリセット（`minimal`、`recommended`、`strict`、`relaxed`）または `verum::<group>` を指定しているかを検証します。
+3. **ルール名** — `disabled`、`denied`、`allowed`、`warned`、および `[lint.severity]` で参照されているすべてのルールが既知のルール（または移行通知を出力する非推奨エイリアス）であるかを確認します。
 
 ## 設定例 {#sample-configs}
 
@@ -699,21 +626,17 @@ require_cap_for_ffi    = true
 "core.*"      = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*" = { forbid_all = true }
 
-[lint.architecture]
-strict_layering = true
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
 adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
-public_must_have_doc     = true
-public_must_have_example = false
+public_must_have_doc = true
 
 [lint.profiles.ci]
-treat_warnings_as_errors = true
-output.format            = "sarif"
-auto_fix                 = "off"
+extends = "strict"
+denied  = ["unused-import"]
 ```
 
 ### 研究用コードベース — IDE 専用の提案のみ {#a-research-codebase-ide-only-suggestions}

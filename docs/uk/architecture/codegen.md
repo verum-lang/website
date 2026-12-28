@@ -4,7 +4,7 @@ title: Генерація коду
 description: "Документація Verum: Генерація коду."
 locale: "uk"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/uk/docs/architecture/codegen"
 ---
 
@@ -308,7 +308,7 @@ Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`)
 | Ціль | Цільовий триплет MLIR     | Основний діалект | Простір пам'яті memref |
 |------|---------------------------|------------------|:----------------------:|
 | CUDA (NVIDIA)               | `nvptx64-nvidia-cuda`     | `nvvm`           | 1 (глобальна пам'ять пристрою) |
-| ROCm (AMD)                  | `amdgcn-amd-amdhsa`       | `rocdl`          | 1 (глобальна пам'ять пристрою) |
+| ROCm (AMD)                  | `amdgpu-amd-amdhsa`       | `rocdl`          | 1 (глобальна пам'ять пристрою) |
 | Vulkan                      | `spirv64-unknown-vulkan`  | `spirv`          | 0 (спільна з хостом) |
 | Metal (Apple)               | `air64-apple-macos`       | `metal`          | 0 (спільна з хостом) |
 
@@ -325,11 +325,10 @@ Flash attention (`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`)
   `meta_pin_gpu_target_round_trip_unique_and_classification` у
   `crates/verum_codegen/src/mlir/vbc_lowering.rs`.
 
-Розміри тайлів matmul обираються для кожного запуску проходом MLIR
-`gpu.lower-matmul-tile` на основі виявлених можливостей пристрою,
-а не оголошуються статично для кожної цілі — числа
-варіюються залежно від версії CUDA SM, варіанта ROCm CDNA, драйвера Vulkan
-і сімейства Metal GPU та не піддаються переліку у вигляді
+Розміри тайлів matmul обираються під час зниження GPU через MLIR на основі
+виявлених можливостей пристрою, а не оголошуються статично для кожної
+цілі — числа варіюються залежно від версії CUDA SM, варіанта ROCm CDNA,
+драйвера Vulkan і сімейства Metal GPU та не піддаються переліку у вигляді
 таблиці «один рядок на ціль».
 
 ### AOT-компіляція {#aot-compilation}
@@ -378,12 +377,11 @@ SPIR-V або Metal AIR), вбудований у виконуваний фай�
 
 ### Бінарні файли GPU {#gpu-binaries}
 
-`gpu_binary.rs` збирає `.metallib` для Metal, модулі SPIR-V або блоби PTX /
-HSACO зі знижених через MLIR ядер і вбудовує їх у кінцевий
-виконуваний файл через секцію компонувальника `__TEXT,__const` (macOS) або
-виділену секцію `.rodata.verum_gpu` (Linux / Windows). Середовище виконання
-знаходить їх за ідентифікатором ядра під час запуску; шлях запуску не має
-залежності від живого контексту MLIR.
+`crates/verum_codegen/src/mlir/gpu_binary.rs` надає утиліти інспектування
+та верифікації MLIR (`GpuBinary`, `gpu_binaries`, `outlined_modules`,
+`verify_emission`) над атрибутами `gpu.binary` і `#gpu.object`, які
+генерує конвеєр зниження GPU, перевіряючи винесені модулі пристрою перед
+нативним компонуванням.
 
 ## Зниження автодиференціювання {#autodiff-lowering}
 
@@ -448,14 +446,17 @@ libc згідно з їхньою окремою вимогою суміснос
 ```
 target/
 ├── debug/
-│   ├── <name>         (виконуваний файл або .cog)
-│   ├── <name>.vbc     (байткод, генерується завжди)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (після LTO, без символів)
+│   └── <name>         (скомпільований нативний виконуваний файл)
+├── release/
+│   └── <name>         (оптимізований нативний виконуваний файл)
+└── cog-vbca/
+    └── <name>.vbca    (попередньо скомпільований архів cog із `verum cog precompile`)
 ```
 
-`.cog` — це артефакт бібліотеки: VBC + метадані + необов'язкові сертифікати доведень.
+Текстове дизасемблювання VBC (`<input>.vbc.txt`) вмикається явно через
+`verum build --emit-vbc`, а не генерується безумовно під час кожної
+збірки. Попередньо скомпільовані архіви cog (`.vbca`) об'єднують байткод
+VBC і метадані для повторного використання між модулями.
 
 ## Див. також {#see-also}
 

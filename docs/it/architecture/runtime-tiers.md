@@ -4,7 +4,7 @@ title: Livelli di runtime e profili
 description: "Modalità di esecuzione (interprete vs AOT), livelli di sicurezza CBGR e i sei profili di runtime attorno a cui è organizzata la stdlib — con indicazione di ciò che è implementato su ciascun asse."
 locale: "it"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/it/docs/architecture/runtime-tiers"
 ---
 
@@ -115,7 +115,7 @@ Superfici gestite dallo strato di intercettazione nativa:
 |-------------------|--------------------------------------------------------|
 | Shell             | `sh#"..."`, `sh_check`, `sh`                           |
 | File system       | funzioni libere `core.io.fs.*`                         |
-| Ambiente          | `core.env.var`, `set_var`, `remove_var`                |
+| Ambiente          | `core.base.env.var`, `set_var`, `remove_var`           |
 | Stdin             | `read_line`, `read_int`, `read_to_end`                 |
 | Path / PathBuf    | `Path.new`, `PathBuf.from`, metodi intrinseci di path  |
 | Factory Text      | `Text.new`, `Text.with_capacity`, `Text.from_str`, …   |

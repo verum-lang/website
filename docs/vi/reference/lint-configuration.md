@@ -4,7 +4,7 @@ title: "Cấu hình lint"
 description: "Tài liệu Verum: Cấu hình lint."
 locale: "vi"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "4485597efed66d56"
+canonicalSha256: "a2fb7a680f9c3c5e"
 slug: "/vi/docs/reference/lint-configuration"
 ---
 
@@ -93,9 +93,6 @@ disabled = []                     # các quy tắc cần tắt (đồng nghĩa: 
 denied   = ["deprecated-syntax"]  # các quy tắc bị ép thành mức error
 allowed  = []                     # các quy tắc được bỏ qua (nhóm động từ "allow" của lint)
 warned   = []                     # các quy tắc bị ép thành mức warn
-
-include  = ["src/**/*.vr", "tests/**/*.vr"]
-exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 ```
 
 | Khóa | Kiểu | Mặc định | Ý nghĩa |
@@ -105,8 +102,6 @@ exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 | `denied` | danh sách chuỗi | `[]` | Ép mức độ nghiêm trọng thành `error`. |
 | `warned` | danh sách chuỗi | `[]` | Ép mức độ nghiêm trọng thành `warn`. |
 | `allowed` | danh sách chuỗi | `[]` | Bỏ qua (đồng nghĩa với `disabled`; theo quy ước của libtest). |
-| `include` | danh sách glob | `["src/**/*.vr", "tests/**/*.vr", "benches/**/*.vr"]` | Các tệp mà trình lint duyệt qua. |
-| `exclude` | danh sách glob | `["target/**", "vendor/**"]` | Các tệp bị loại trừ khỏi `include`. |
 
 ## Mức độ nghiêm trọng theo từng quy tắc {#per-rule-severity}
 
@@ -122,56 +117,26 @@ todo-in-code       = "off"        # tương đương disabled = ["todo-in-code"]
 
 Các giá trị được chấp nhận: `error | warn | info | hint | off`.
 
-Danh sách tên quy tắc được xác thực ngay khi nạp cấu hình — lỗi gõ nhầm
-sẽ báo ngay `error: unknown lint rule 'unbounded-cahnnel' — did you mean 'unbounded-channel'?`.
+Chạy `verum lint --validate-config` để xác thực tên các quy tắc được tham chiếu,
+các bộ thiết lập sẵn/nhóm `extends`, và các giá trị boolean của chính sách tài liệu.
 
 ## Cấu hình theo từng quy tắc {#per-rule-configuration}
 
-Các quy tắc có tham số nằm dưới `[lint.rules.<rule_name>]`:
+Các bảng cấu hình riêng theo từng quy tắc nằm dưới `[lint.rules.<rule_name>]`. Hiện tại
+bộ máy đọc ba bảng cấu hình theo từng quy tắc:
 
 ```toml
-[lint.rules.cbgr-hotspot]
-loop-iteration-threshold = 1000
-hot-deref-threshold      = 50
-exempt-fn-attribute      = "@hot"
+[lint.rules.unused-public]
+enabled = true
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash", "Span"]
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
-[lint.rules.max-fn-lines]
-soft-limit          = 80
-hard-limit          = 200
-exempt-fn-attribute = "@long_fn_ok"
-
-[lint.rules.max-cognitive-complexity]
-threshold           = 15
-exempt-fn-attribute = "@complex_ok"
-
-[lint.rules.todo-in-code]
-exempt-tags         = ["TODO(release)"]
-require-issue-link  = true              # yêu cầu định dạng TODO có liên kết issue
-
-[lint.rules.unbounded-channel]
-exempt-modules      = ["test.fixtures", "core.runtime.*"]
-
-[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true
-allow-mut-shadow         = false
-
-[lint.rules.unused-import]
-report-glob-imports      = true         # `mount foo.*` không khớp gì
-
-[lint.rules.missing-error-context]
-required-fns        = ["?", "Result.context"]
-
-[lint.rules.public-must-have-doc]
-require-since-tag    = false
-require-example-block = false
+[lint.rules.documentation-policy]
+public_must_have_doc = true
 ```
 
-Mỗi quy tắc đều có tài liệu về tùy chọn của mình trong `verum lint --explain <rule>`.
-Các khóa không xác định bên trong mục của một quy tắc đã biết sẽ bị báo lỗi.
+`LintConfig::rule_config` giải tuần tự hóa các bảng theo từng quy tắc một cách linh hoạt bằng các giá trị mặc định của `serde::Deserialize`; các khóa không xác định bên trong bảng quy tắc sẽ bị bỏ qua thay vì bị từ chối.
 
 ## Ghi đè theo từng tệp {#per-file-overrides}
 
@@ -184,33 +149,29 @@ Khớp glob (hoặc chuỗi con) theo đường dẫn tương đối:
 "benches/**"        = { allow = ["redundant-clone"] }
 ```
 
-Mỗi mục ghi đè chấp nhận cùng các khóa như cấp cao nhất: `allow`,
-`deny`, `warn`, `disable`, `include` (thay thế cấu hình cha), `exclude`.
+Mỗi mục ghi đè chấp nhận `allow`, `deny`, `warn`, và `disable`.
 
 ## Hồ sơ cấu hình (Profiles) {#profiles}
 
 Các hồ sơ đặt tên được chọn qua `verum lint --profile <name>` (hoặc biến
 môi trường `VERUM_LINT_PROFILE`). Mặc định các hồ sơ kế thừa cấu hình gốc
-và có thể ghi đè bất kỳ khóa cấp cao nhất nào:
+và ghi đè `extends`, các danh sách mức độ nghiêm trọng, và mức độ nghiêm trọng theo từng quy tắc:
 
 ```toml
 [lint.profiles.ci]
-extends                  = "strict"
-auto_fix                 = "off"
-treat_warnings_as_errors = true
-output.format            = "sarif"
+extends = "strict"
+denied  = ["unused-import"]
 
 [lint.profiles.dev]
-extends                  = "recommended"
-auto_fix                 = "safe-only"
+extends = "recommended"
 
 [lint.profiles.legacy]
-extends                  = "relaxed"
-include                  = ["src/legacy/**/*.vr"]
-public_must_have_doc     = false
+extends  = "relaxed"
+disabled = ["public-must-have-doc"]
 ```
 
-Cấu trúc này phản chiếu `[verify.profiles.<name>]`.
+Cấu trúc này phản chiếu `[verify.profiles.<name>]`. Hãy truyền các cờ CLI như
+`--deny-warnings` hoặc `--format sarif` khi gọi `verum lint` trong CI.
 
 ## Kiến trúc / phân lớp {#architecture-layering}
 
@@ -218,10 +179,6 @@ Phân lớp và danh sách cấm biến các ràng buộc nhập mô-đun thành
 quy tắc được cưỡng chế một cách cơ học:
 
 ```toml
-[lint.architecture]
-strict_layering = true                 # báo lỗi khi có bất kỳ lệnh import bị cấm nào
-report_metrics  = true                 # hiển thị gợi ý về fan-in / fan-out
-
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
@@ -272,8 +229,6 @@ hệ thống ngữ cảnh, quyền năng và mô hình bộ nhớ phân tầng n
 public_api_must_refine_int        = true   # hàm công khai: Int → Int{ … }
 public_api_must_refine_text       = false
 require_verify_on_refined_fn      = true   # tham số có tinh chỉnh kéo theo yêu cầu @verify
-disallow_redundant_refinements    = true   # `Int{ true }` v.v.
-disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
@@ -289,17 +244,11 @@ nhưng `@cap(...)` chưa được đăng ký trong bộ xác thực thuộc tín
 [lint.capability_policy]
 require_cap_for_unsafe   = true            # `unsafe { … }` ⇒ cần khai báo @cap
 require_cap_for_ffi      = true
-require_cap_for_io       = false
-unauthorised_cap_use     = "error"
-allowed_caps             = ["fs.read", "fs.write", "net.outbound"]
 ```
 
 ### `[lint.context_policy]` {#lint-contextpolicy}
 
 ```toml
-[lint.context_policy]
-allow_io_in_pure_modules = false
-
 [lint.context_policy.modules]
 "core.*"        = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*"   = { forbid_all = true }
@@ -329,7 +278,6 @@ measurements     = "target/cbgr-profile.json"
 ```toml
 [lint.verification_policy]
 public_must_have_verify       = true       # hàm công khai ⇒ bắt buộc @verify(...)
-default_strategy_for_lint     = "fast"     # chế độ mà tính năng tự động gợi ý sử dụng
 ```
 
 ## Chính sách tài liệu {#documentation-policy}
@@ -337,8 +285,6 @@ default_strategy_for_lint     = "fast"     # chế độ mà tính năng tự đ
 ```toml
 [lint.documentation]
 public_must_have_doc      = true
-public_must_have_example  = false          # đòi hỏi công sức lớn — chỉ bật khi chủ động chọn
-example_must_compile      = true           # các khối /// @example phải vượt qua `verum check`
 ```
 
 ## Chính sách phong cách ngoài quy ước đặt tên {#style-policy-beyond-naming}
@@ -349,38 +295,17 @@ max_line_length             = 100
 max_fn_lines                = 80
 max_fn_params               = 5
 max_match_arms              = 12
-max_cognitive_complexity    = 15
-trailing_whitespace         = "error"
 ```
 
 ## Chính sách mức độ / đầu ra / tự động sửa {#severity-output-fix-policy}
 
-```toml
-[lint.policy]
-auto_fix                  = "safe-only"    # off | safe-only | all | manual
-max_issues_per_file       = 50
-treat_warnings_as_errors  = false
-sort_issues_by            = "severity"     # severity | path | rule
-group_by                  = "rule"         # rule | file | layer
-emit_disabled_summary     = true
-error_on_unknown_rule     = true           # chốt chặn lỗi gõ nhầm
+Định dạng đầu ra, việc áp dụng tự động sửa, ngưỡng mức độ nghiêm trọng, và việc nâng cảnh báo thành lỗi được điều khiển thông qua các cờ CLI trên `verum lint` thay vì các bảng manifest `[lint.policy]` hay `[lint.output]` riêng biệt:
 
-[lint.output]
-format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
-colour     = "auto"
-file       = ""              # "" = stdout
-```
-
-Các mức của `auto_fix`:
-
-- `off` — không bao giờ tự áp dụng, chỉ gợi ý trong đầu ra.
-- `safe-only` (mặc định) — áp dụng các quy tắc đã được chứng minh hình
-  thức là không làm thay đổi ngữ nghĩa (khoảng trắng thừa, clone dư thừa,
-  chuyển import glob sang import tường minh).
-- `all` — áp dụng mọi quy tắc có trường `suggestion`. Có thể định dạng lại
-  để dễ đọc hơn; hãy xem lại bản diff.
-- `manual` — xuất bản unified diff ra `target/lint/fixes.diff` để người
-  dùng tự áp dụng.
+- `--fix` — áp dụng tự động sửa cho các quy tắc cung cấp chỉnh sửa có cấu trúc.
+- `--format pretty|human|json|sarif|github-actions|tap` — chọn định dạng đầu ra.
+- `--severity error|warn|info|hint` — mức độ nghiêm trọng tối thiểu được báo cáo.
+- `--deny-warnings` / `--max-warnings <N>` — làm CI thất bại khi có cảnh báo.
+- `--color auto|always|never` (hoặc `NO_COLOR=1`) — điều khiển màu sắc đầu cuối.
 
 ## Lược đồ đầu ra {#output-schemas}
 
@@ -514,9 +439,8 @@ public fn ship_critical() { /* ... */ }
 fn experiment() { /* ... */ }
 ```
 
-`reason = "..."` là bắt buộc khi `require_allow_reason = true` (mặc định
-trong bộ thiết lập sẵn `strict`). Lý do này sẽ đi vào đầu ra `--format json`
-để người duyệt mã thấy *tại sao* một cảnh báo lint bị tắt.
+Đối số tùy chọn `reason = "..."` ghi lại *tại sao* một cảnh báo lint bị tắt
+dành cho người duyệt mã đọc mã nguồn.
 
 Phạm vi của thuộc tính:
 
@@ -579,25 +503,23 @@ với những gì tệp nhị phân thực sự áp dụng.
 
 ## Quy tắc tùy chỉnh {#custom-rules}
 
-Có hai biến thể: quy tắc **regex** (quét văn bản — nhanh, linh hoạt, hữu ích
-để bắt các quy ước chuỗi như định dạng TODO) và quy tắc **mẫu AST** (nhận
-thức AST, chính xác hơn hẳn — chúng duyệt qua mô-đun đã phân tích cú pháp
-nên không thể kích hoạt nhầm trên chuỗi con bên trong hằng chuỗi hay chú
-thích). Một quy tắc cung cấp chính xác một trong hai trường `pattern` hoặc
-`[lint.custom.ast_match]`.
+Có hai biến thể: quy tắc **mẫu chuỗi con (substring pattern)** (quét văn bản theo dòng nhanh chóng bằng cách khớp chuỗi con nguyên văn qua `line.contains`) và quy tắc **mẫu AST** (nhận thức AST, chính xác hơn hẳn — chúng duyệt qua mô-đun đã phân tích cú pháp nên không thể kích hoạt nhầm trên chuỗi con bên trong hằng chuỗi hay chú thích). Một quy tắc cung cấp chính xác một trong hai trường `pattern` hoặc `[lint.custom.ast_match]`.
 
-### Quy tắc regex {#regex-rules}
+### Quy tắc mẫu (Pattern) {#regex-rules}
 
 ```toml
 [[lint.custom]]
-name        = "no-todo-without-issue"
-pattern     = "\\bTODO(?!\\(#\\d+\\))"
-message     = "TODO must reference an issue: TODO"
+name        = "no-raw-todo"
+pattern     = "TODO:"
+message     = "TODO must reference an issue: TODO(#XXXX)"
 level       = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
-suggestion  = "TODO(#XXXX)"   # phần thay thế cho tự động sửa (tùy chọn)
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
+suggestion  = "TODO(#XXXX):"   # gợi ý thủ công tùy chọn
 ```
+
+Cả `pattern` và `paths`/`exclude` đều sử dụng khớp chuỗi con nguyên văn
+(`line.contains(&rule.pattern)` và `path.contains(p)`), không phải biểu thức chính quy PCRE hay mẫu glob của shell.
 
 ### Quy tắc mẫu AST {#ast-pattern-rules}
 
@@ -651,16 +573,16 @@ nhất cho quy tắc người dùng.
 | Trường | Bắt buộc | Ý nghĩa |
 |---|---|---|
 | `name` | có | tên quy tắc (dạng kebab-case, không trùng với quy tắc tích hợp sẵn) |
-| `pattern` | một trong hai pattern / ast_match | biểu thức chính quy kiểu PCRE |
+| `pattern` | một trong hai pattern / ast_match | chuỗi con nguyên văn được khớp trên từng dòng mã nguồn (`line.contains`) |
 | `ast_match.kind` | một trong hai pattern / ast_match | `method_call \| call \| attribute \| unsafe_block` |
 | `ast_match.method` | cho `method_call` | tên phương thức (ví dụ `"unwrap"`); để trống khớp mọi phương thức |
 | `ast_match.path` | cho `call` | đường dẫn hàm gọi phân tách bằng dấu chấm (ví dụ `"core.unsafe.from_raw"`); để trống khớp mọi lời gọi tự do |
 | `ast_match.name` | cho `attribute` | tên thuộc tính không có `@` (ví dụ `"deprecated"`) |
 | `message` / `description` | có | nội dung cần hiển thị |
 | `level` / `severity` | không | `error \| warn \| info \| hint`; mặc định `warn` |
-| `paths` | không | mẫu glob bao gồm |
-| `exclude` | không | mẫu glob loại trừ |
-| `suggestion` | không | văn bản thay thế cho `--fix` (chỉ áp dụng cho quy tắc regex) |
+| `paths` | không | chuỗi con đường dẫn bao gồm (`path.contains`) |
+| `exclude` | không | chuỗi con đường dẫn loại trừ (`path.contains`) |
+| `suggestion` | không | văn bản gợi ý tùy chọn hiển thị kèm chẩn đoán |
 
 ## Bộ thiết lập sẵn (Presets) {#presets}
 
@@ -787,22 +709,17 @@ không bao giờ bị lùi bước.
 
 ## Xác thực cấu hình {#validation}
 
-Thông báo lỗi cấu hình phải rõ ràng và hữu ích. Trình nạp xác thực theo
-thứ tự:
+`verum lint --validate-config` chạy trình xác thực cấu hình và thoát với mã
+0 / khác 0 — có thể dùng trong các pre-commit hook và CI. Lệnh kiểm tra:
 
-1. **Lược đồ** — mọi khóa đều phải được nhận diện; khóa lạ phát ra lỗi
-   `error: unknown lint config key 'auto_ix' — did you mean 'auto_fix'?`.
-2. **Tên quy tắc** — mọi quy tắc được tham chiếu phải là một quy tắc đã biết.
-   Lỗi gõ nhầm sẽ kèm theo gợi ý.
-3. **Miền giá trị ngưỡng** — các giá trị âm hoặc vượt ngoài miền hợp lệ bị
-   từ chối.
-4. **Chu trình hồ sơ** — chu trình `extends` giữa các hồ sơ bị phát hiện kèm
-   dấu vết chu trình.
-5. **Tham chiếu lớp kiến trúc** — các lệnh cấm tham chiếu đến lớp chưa khai
-   báo sẽ phát ra cảnh báo.
-
-`verum lint --validate-config` chỉ chạy bộ xác thực. Mã thoát là 0 / khác 0 —
-dùng được trong pre-commit hook và CI.
+1. **Thiết lập tài liệu** — xác thực các giá trị boolean và từ chối
+   các khai báo `public_must_have_doc` xung đột nhau giữa `[lint]`,
+   `[lint.documentation]`, và `[lint.rules.documentation-policy]`.
+2. **Bộ thiết lập sẵn / nhóm `extends`** — kiểm tra rằng `extends` chỉ tên một
+   bộ thiết lập sẵn đã biết (`minimal`, `recommended`, `strict`, `relaxed`) hoặc `verum::<group>`.
+3. **Tên quy tắc** — kiểm tra mọi quy tắc được tham chiếu trong `disabled`,
+   `denied`, `allowed`, `warned`, và `[lint.severity]` là một quy tắc đã biết
+   (hoặc một bí danh đã ngừng hỗ trợ, khi đó sẽ phát ra thông báo chuyển đổi).
 
 ## Cấu hình mẫu {#sample-configs}
 
@@ -837,21 +754,17 @@ require_cap_for_ffi    = true
 "core.*"      = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*" = { forbid_all = true }
 
-[lint.architecture]
-strict_layering = true
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
 adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
-public_must_have_doc     = true
-public_must_have_example = false
+public_must_have_doc = true
 
 [lint.profiles.ci]
-treat_warnings_as_errors = true
-output.format            = "sarif"
-auto_fix                 = "off"
+extends = "strict"
+denied  = ["unused-import"]
 ```
 
 ### Mã nguồn nghiên cứu — chỉ gợi ý trong IDE {#a-research-codebase-ide-only-suggestions}

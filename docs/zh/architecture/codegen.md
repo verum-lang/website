@@ -4,7 +4,7 @@ title: 代码生成
 description: "Verum 文档：代码生成。"
 locale: "zh"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/zh/docs/architecture/codegen"
 ---
 
@@ -204,7 +204,7 @@ Flash Attention（`TensorExtSubOpcode::FlashAttention`，`0xFC 0xFF 0x01`）一�
 | 目标 | MLIR 目标三元组        | 主方言 | memref 内存空间 |
 |--------|---------------------------|-----------------|:-------------------:|
 | CUDA (NVIDIA)               | `nvptx64-nvidia-cuda`     | `nvvm`          | 1（设备全局内存）   |
-| ROCm (AMD)                  | `amdgcn-amd-amdhsa`       | `rocdl`         | 1（设备全局内存）   |
+| ROCm (AMD)                  | `amdgpu-amd-amdhsa`       | `rocdl`         | 1（设备全局内存）   |
 | Vulkan                      | `spirv64-unknown-vulkan`  | `spirv`         | 0（主机共享内存）     |
 | Metal (Apple)               | `air64-apple-macos`       | `metal`         | 0（主机共享内存）     |
 
@@ -215,7 +215,7 @@ Flash Attention（`TensorExtSubOpcode::FlashAttention`，`0xFC 0xFF 0x01`）一�
 * **主机共享内存**（`memory_space == 0`）：Vulkan + Metal。
   地址空间 0 为默认空间；主机共享模型允许 CPU 与 GPU 无需显式拷贝即可访问同一块分配内存。该维度上的错误分类会静默地错误编译 memref 属性——由 `crates/verum_codegen/src/mlir/vbc_lowering.rs` 中的 `meta_pin_gpu_target_round_trip_unique_and_classification` 测试固定约束。
 
-矩阵乘法的分块（tile）大小由 `gpu.lower-matmul-tile` MLIR Pass 在每次启动时根据检测到的设备能力选择，而非针对每个目标静态声明——具体数值随 CUDA SM 版本、ROCm CDNA 变体、Vulkan 驱动及 Metal GPU 系列而异，无法枚举为“每个目标一行”的表格。
+矩阵乘法的分块（tile）大小在 MLIR GPU 降级期间根据检测到的设备能力选择，而非针对每个目标静态声明——具体数值随 CUDA SM 版本、ROCm CDNA 变体、Vulkan 驱动及 Metal GPU 系列而异，无法枚举为“每个目标一行”的表格。
 
 ### AOT 编译 {#aot-compilation}
 
@@ -239,7 +239,7 @@ Verum 的两个**生产级**执行层级是 Tier 0 VBC 解释器与 Tier 1 AOT �
 
 ### GPU 二进制文件 {#gpu-binaries}
 
-`gpu_binary.rs` 将经过 MLIR 降级的内核组装为 Metal `.metallib`、SPIR-V 模块或 PTX / HSACO 二进制块，并通过链接器的 `__TEXT,__const` 节（macOS）或专用的 `.rodata.verum_gpu` 节（Linux / Windows）嵌入最终可执行文件中。运行时在启动内核时按内核 ID 查找它们；启动路径对存活的 MLIR 上下文没有任何依赖。
+`crates/verum_codegen/src/mlir/gpu_binary.rs` 针对 GPU 降级流水线发出的 `gpu.binary` 与 `#gpu.object` 属性提供 MLIR 检查和验证工具（`GpuBinary`、`gpu_binaries`、`outlined_modules`、`verify_emission`），在原生链接之前检查提取出的（outlined）设备模块。
 
 ## 自动微分降级 {#autodiff-lowering}
 
@@ -277,14 +277,14 @@ LTO 选项：
 ```
 target/
 ├── debug/
-│   ├── <name>         (可执行文件或 .cog)
-│   ├── <name>.vbc     (字节码，始终输出)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (经过 LTO 与符号裁剪)
+│   └── <name>         (已编译的原生可执行文件)
+├── release/
+│   └── <name>         (经过优化的原生可执行文件)
+└── cog-vbca/
+    └── <name>.vbca    (来自 `verum cog precompile` 的预编译 cog 归档)
 ```
 
-`.cog` 是一种库产物：包含 VBC + 元数据 + 可选的证明证书。
+文本形式的 VBC 反汇编（`<input>.vbc.txt`）需要通过 `verum build --emit-vbc` 显式启用，而不会在每次构建时无条件生成。预编译 cog 归档（`.vbca`）打包了 VBC 字节码和元数据，以便跨模块复用。
 
 ## 另请参阅 {#see-also}
 

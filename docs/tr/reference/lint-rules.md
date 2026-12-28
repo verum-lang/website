@@ -4,7 +4,7 @@ title: Lint kuralları
 description: "Verum belgeleri: Lint kuralları."
 locale: "tr"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/tr/docs/reference/lint-rules"
 ---
 
@@ -389,10 +389,9 @@ fn render(scene: &Scene) { … }        // susturulur
 ### `cbgr-hotspot` — *info* {#cbgr-hotspot-info}
 
 Çok sayıda CBGR (yetki tabanlı nesil referansları) ile yönetilen referans
-çözümlemesi (dereference) içeren sıkı bir döngü. Her çözümleme ~15 ns maliyet
-öder; `&checked` (derleyici tarafından güvenli olduğu kanıtlanmış) katmanına
-yükseltmek bu maliyeti 0 ns'ye düşürür. Eşik değeri
-`[lint.rules.cbgr-hotspot].loop-iteration-threshold` yapılandırma düğmesidir.
+çözümlemesi (dereference) içeren sıkı bir döngü. Her çözümleme `< 15 ns` hedef
+ek yükü öder; `&checked` (derleyici tarafından güvenli olduğu kanıtlanmış)
+katmanına yükseltmek bu maliyeti 0 ns'ye düşürür.
 
 ```verum
 let n = vec.len();
@@ -504,8 +503,8 @@ kaldırın (`_` yakalayıcısının işlemesine izin verin) ya da bir gövde ekl
 ### `todo-in-code` — *warn* {#todo-in-code-warn}
 
 Üretim kodunda (yani `tests/` / `benches/` dışında) bir `TODO` / `FIXME` / `HACK`
-yorumu. Varsayılan yapılandırma `TODO` yorumunun bir soruna (issue) atıfta
-bulunmasını gerektirir — bkz. `[lint.rules.todo-in-code]`.
+yorumu. Önem derecesini yapılandırın veya yol bazında `[lint.severity]` ya da
+`[lint.per_file_overrides]` aracılığıyla bastırın.
 
 ### `single-variant-match` — *hint* {#single-variant-match-hint}
 
@@ -531,9 +530,9 @@ kılar.
 
 ### `shadow-binding` — *info* {#shadow-binding-info}
 
-Bir `let` bağlaması, dış kapsamdaki bir bağlamayı gölgeler. Döngü değişkeni
-gölgelenmeleri varsayılan olarak muaftır (`[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true`).
+Bir `let` bağlaması, dış kapsamdaki bir bağlamayı gölgeler. Yerel olarak
+`@allow("shadow-binding")` ile bastırın veya `[lint.severity]` altında
+önem derecesini ayarlayın.
 
 ```verum
 let x = 1;
@@ -811,6 +810,14 @@ yakalar. İmza taraması bildirimin kaynağı üzerinde metin düzeyindedir; bu
 belirteçler güvenli kodda neredeyse hiç görünmediği için yanlış pozitif oranı
 düşüktür.
 
+### `bool-eq-in-conjunction` — *warn* {#bool-eq-in-conjunction-warn}
+
+Doğrudan bir mantıksal yüklemin veya değillemenin daha açık olduğu ve gereksiz
+SMT kodlamasını önlediği yerlerde mantıksal bağlaçlar (conjunction) içindeki
+boole eşitlik denetimlerini (örneğin `flag == true && ...` veya
+`a == false && ...`) işaretleyen AST güdümlü bir doğrulama geçişidir
+(`lint_engine.rs` içindeki `BoolEqInConjunctionPass`).
+
 ## Önem derecesi / kategori çapraz başvurusu {#severity-category-cross-reference}
 
 | Kural | Kat. | Varsayılan | Gerçekleme |
@@ -820,6 +827,7 @@ düşüktür.
 | `mutable-capture-in-spawn` | safety | error | metin tarama |
 | `empty-refinement-bound` | verification | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verification | warn | metin tarama |
+| `bool-eq-in-conjunction` | verification | warn | **AST** (lint_engine.rs) |
 | `unused-import` | style | warn | metin tarama |
 | `missing-error-context` | safety | warn | metin tarama |
 | `large-copy` | performance | warn | metin tarama |
@@ -849,6 +857,15 @@ düşüktür.
 | `max-fn-params` | style | hint | **AST**  |
 | `max-match-arms` | style | hint | **AST**  |
 | `public-must-have-doc` | style | hint | **AST**  |
+| `circular-import` | style | error | **AST** (derlem) |
+| `orphan-module` | style | hint | **AST** (derlem) |
+| `unused-public` | style | hint | **AST** (derlem, isteğe bağlı) |
+| `unused-private` | style | hint | **AST** (derlem) |
+| `dead-module` | style | hint | **AST** (derlem) |
+| `inconsistent-public-doc` | style | hint | **AST** (derlem, isteğe bağlı) |
+| `mount-cycle-via-stdlib` | style | warn | **AST** (derlem) |
+| `pub-exports-unsafe` | safety | warn | metin tarama |
+| `parse-error` | safety | error | ayrıştırıcı meta-kuralı |
 | `custom-ast-rule` | style | warn | **AST** (kullanıcı tanımlı) |
 | `shadow-binding` | style | info | metin tarama |
 

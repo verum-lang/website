@@ -4,7 +4,7 @@ title: Comandos de la CLI
 description: "Documentación de Verum: Comandos de la CLI."
 locale: "es"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/es/docs/reference/cli-commands"
 ---
 
@@ -257,8 +257,7 @@ capacidades / contextos / nivel de CBGR / verificación exclusivos de Verum).
 
 Opciones (que amplían `--fix` / `--deny-warnings`):
 
-- `--fix` — aplica correcciones automáticas cuando están disponibles; respeta `[lint.policy].auto_fix`
-  (`safe-only` por defecto).
+- `--fix` — aplica correcciones automáticas cuando están disponibles.
 - `--deny-warnings` — cada advertencia se convierte en error (compuerta de CI).
 - `--profile <NAME>` — aplica `[lint.profiles.<NAME>]`. Seleccionable
   también mediante la variable de entorno `VERUM_LINT_PROFILE`.
@@ -1186,14 +1185,16 @@ prefijos válidos. Los errores tipográficos activan sugerencias «¿quiso decir
 ```
 VERUM_HOME                  # raíz de la cadena de herramientas (predeterminado ~/.verum)
 VERUM_LOG                   # nivel de registro (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # emite telemetría de enrutamiento de verificación
-VERUM_TARGET_DIR            # directorio de salida predeterminado
 VERUM_REGISTRY_TOKEN        # token portador para publicar paquetes
 VERUM_NO_CHECK_CACHE        # establézcalo en 1 para omitir CheckCache persistente de verum check
 VERUM_STUDIO_HOST           # --host predeterminado para verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # lista --public-origin separada por comas para proxies inversos de Studio
 VERUM_STUDIO_TOKEN          # token de sesión precompartido de Studio (>= 24 caracteres)
 ```
+
+La telemetría de enrutamiento SMT se configura mediante `verum build --smt-stats` o
+`[verify].enable_telemetry` / `[verify].persist_stats` en `verum.toml`
+en lugar de una variable de entorno.
 
 `verum package publish` lee `VERUM_REGISTRY_TOKEN` antes que su archivo de
 credenciales. Consulte [Paquetes Cog](/es/docs/tooling/cog-packages#publishing) para conocer la autenticación

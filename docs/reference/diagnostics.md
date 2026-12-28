@@ -116,11 +116,13 @@ wide — a Rust keyword (`E0E0`), a Rust type name (`E0E1`), a `name!(...)`
 macro call (`E0E2`). They are the only three codes in the whole registry whose
 description mentions Rust at all.
 
-The registry covers three error-code schemes — three-digit, four-digit, and
-hexadecimal parse codes — alongside warning codes (`W…`). The sections below
-cover the three-digit families, which are the ones ordinary programs hit; for
-any code in any of the three schemes, `verum explain <code>` prints its entry,
-and for `E0E2` it prints the full Rust-to-Verum mapping table.
+The registry covers four error-code schemes — three-digit (`Exxx`),
+four-digit (`E0xxx`), hexadecimal parse codes (`E0Axx`–`E0Exx`), and the
+70 compile-time meta error codes (`M000`–`M607`) — alongside warning codes
+(`W…`). The sections below cover the three-digit families, which are the
+ones ordinary programs hit; for any code in any of the schemes,
+`verum explain <code>` prints its entry, and for `E0E2` it prints the full
+Rust-to-Verum mapping table.
 
 ## Parse — `E0xx`
 
@@ -461,15 +463,17 @@ report under [`E105`](#name-resolution-e1xx).
 ## Async — `E7xx`, FFI — `E8xx`, Internal — `E9xx`
 
 :::warning{title="Most codes in these ranges are reserved"}
-Only three codes in this table (`E803`, `E804`, and `E808`) are actively
-emitted by the compiler. The other nine (`E700`–`E702`, `E800`–`E802`, and
-`E900`–`E902`) are reserved registry entries with no emit site.
+Only four codes in this table (`E707`, `E803`, `E804`, and `E808`) are
+actively emitted by the compiler. The other ten (`E700`–`E702`,
+`E800`–`E802`, and `E900`–`E902`) are reserved registry entries with no
+emit site.
 
 | Code | Meaning | Emitted? |
 |------|---------|----------|
 | `E700` | future cancelled unexpectedly | no |
 | `E701` | async boundary violation | no |
 | `E702` | task join error | no |
+| `E707` | unsafe function call or unsafe protocol implementation requires an `unsafe` block or `unsafe implement` | yes |
 | `E800` | unsafe FFI violation | no |
 | `E801` | ABI mismatch | no |
 | `E802` | null pointer dereference in FFI | no |
@@ -482,7 +486,7 @@ emitted by the compiler. The other nine (`E700`–`E702`, `E800`–`E802`, and
 
 The reserved codes are listed because they exist in the diagnostic registry
 and `verum explain <code>` documents them. Async and FFI errors outside
-`E803`, `E804`, and `E808` surface as `E4xx` type errors or `E504`
+`E707`, `E803`, `E804`, and `E808` surface as `E4xx` type errors or `E504`
 (`.await` outside an async context), and internal compiler failures abort
 with a backtrace rather than a coded diagnostic.
 :::

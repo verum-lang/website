@@ -4,7 +4,7 @@ title: "Modül sistemi"
 description: "Verum derlemeleri boyunca yükleyici, kayıt defteri, kimlik ayırıcılar, anahtar sözcük kuralları ve yöntem çözümlemesinin nasıl iş birliği yaptığı."
 locale: "tr"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/tr/docs/architecture/module-system"
 ---
 
@@ -323,8 +323,8 @@ Akıllı işaretçi alıcıları üzerinden alan ataması (`g: MutexGuard<Inner>
 iken `g.val = 100`), alan okumalarıyla aynı otomatik referans çözümü
 (auto-deref) kurallarını izler.
 
-`check_expr_assignment_target` işlevinin Field dalı, istenen alana
-sahip bir tür görünene kadar (veya başka bir `Target` tanımlanmayana
+`assignment_target_type` işlevinin alan dalı (`crates/verum_types/src/infer/env.rs`),
+istenen alana sahip bir tür görünene kadar (veya başka bir `Target` tanımlanmayana
 kadar) `protocol_checker.try_find_associated_type(ty, "Target")`
 aracılığıyla `Deref.Target` ilişkili tür zincirini 8 sıçrama ile
 sınırlı olarak gezer. Standart kütüphanenin `Deref`/`DerefMut` protokol

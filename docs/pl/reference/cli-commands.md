@@ -4,7 +4,7 @@ title: Polecenia CLI
 description: "Dokumentacja Verum: Polecenia CLI."
 locale: "pl"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/pl/docs/reference/cli-commands"
 ---
 
@@ -257,8 +257,7 @@ dla Verum).
 
 Flagi (rozszerzające istniejące `--fix` / `--deny-warnings`):
 
-- `--fix` — aplikuje automatyczne poprawki tam, gdzie są dostępne; respektuje `[lint.policy].auto_fix`
-  (domyślnie `safe-only`).
+- `--fix` — aplikuje automatyczne poprawki tam, gdzie są dostępne.
 - `--deny-warnings` — każde ostrzeżenie staje się błędem (bramka CI).
 - `--profile <NAME>` — aplikuje `[lint.profiles.<NAME>]`. Możliwe do wybrania
   także przez zmienną środowiskową `VERUM_LINT_PROFILE`.
@@ -1174,14 +1173,16 @@ prefiksy. Literówki wywołują sugestie „czy chodziło o…”.
 ```
 VERUM_HOME                  # katalog główny łańcucha narzędzi (domyślnie ~/.verum)
 VERUM_LOG                   # poziom logowania (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # emituje telemetrię trasowania weryfikacji
-VERUM_TARGET_DIR            # domyślny katalog wyjściowy
 VERUM_REGISTRY_TOKEN        # token Bearer do publikacji pakietów
 VERUM_NO_CHECK_CACHE        # ustaw na 1, aby ominąć trwałą pamięć podręczną CheckCache dla verum check
 VERUM_STUDIO_HOST           # domyślne --host dla verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # lista rozdzielona przecinkami --public-origin dla odwrotnych proxy Studio
 VERUM_STUDIO_TOKEN          # współdzielony token sesji Studio (>= 24 znaki)
 ```
+
+Telemetria trasowania SMT jest konfigurowana za pomocą `verum build --smt-stats`
+lub `[verify].enable_telemetry` / `[verify].persist_stats` w `verum.toml`,
+a nie poprzez zmienną środowiskową.
 
 `verum package publish` odczytuje `VERUM_REGISTRY_TOKEN` przed swoim plikiem
 poświadczeń. Zobacz [Pakiety cog](/pl/docs/tooling/cog-packages#publishing), aby poznać wymagania

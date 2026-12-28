@@ -4,7 +4,7 @@ title: 模块系统
 description: 加载器、注册表、ID 分配器、关键字规则与方法解析如何在 Verum 编译过程中协同工作。
 locale: "zh"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/zh/docs/architecture/module-system"
 ---
 
@@ -183,7 +183,7 @@ print(len(d),'names,',sum(d.values()),'definitions')
 
 通过智能指针接收者进行的字段赋值（例如 `g.val = 100`，其中 `g: MutexGuard<Inner>`）遵循与字段读取相同的自动解引用规则。
 
-`check_expr_assignment_target` 的 Field 分支通过 `protocol_checker.try_find_associated_type(ty, "Target")` 沿着 `Deref.Target` 关联类型链向上查找，直到出现包含所请求字段的类型（或不再定义 `Target` 为止），最多追溯 8 跳。标准库的 `Deref`/`DerefMut` 协议声明是唯一的事实来源——没有任何硬编码的智能指针列表。引用链可以自然组合：`Shared<Mutex<T>>` → `Mutex<T>` → `T`。
+`assignment_target_type` 的字段分支（`crates/verum_types/src/infer/env.rs`）通过 `protocol_checker.try_find_associated_type(ty, "Target")` 沿着 `Deref.Target` 关联类型链向上查找，直到出现包含所请求字段的类型（或不再定义 `Target` 为止），最多追溯 8 跳。标准库的 `Deref`/`DerefMut` 协议声明是唯一的事实来源——没有任何硬编码的智能指针列表。引用链可以自然组合：`Shared<Mutex<T>>` → `Mutex<T>` → `T`。
 
 ## 协议方法级类型参数作用域 {#protocol-method-level-type-param-scoping}
 

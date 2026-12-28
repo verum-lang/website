@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -259,8 +259,7 @@ Capability / Kontext / CBGR-Stufe / Verifikation).
 
 Flags (erweitern die bestehenden `--fix` / `--deny-warnings`):
 
-- `--fix` — wendet automatische Korrekturen an, sofern verfügbar; berücksichtigt `[lint.policy].auto_fix`
-  (standardmäßig `safe-only`).
+- `--fix` — wendet automatische Korrekturen an, sofern verfügbar.
 - `--deny-warnings` — jede Warnung wird zu einem Fehler (CI-Gate).
 - `--profile <NAME>` — wendet `[lint.profiles.<NAME>]` an. Auch über die Umgebungsvariable
   `VERUM_LINT_PROFILE` wählbar.
@@ -1186,14 +1185,16 @@ Präfixe auflistet. Tippfehler lösen „Meinten Sie…“-Vorschläge aus.
 ```
 VERUM_HOME                  # Toolchain-Wurzelverzeichnis (Standard ~/.verum)
 VERUM_LOG                   # Log-Stufe (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # Verifikations-Routing-Telemetrie ausgeben
-VERUM_TARGET_DIR            # Standard-Ausgabeverzeichnis
 VERUM_REGISTRY_TOKEN        # Bearer-Token für package publish
 VERUM_NO_CHECK_CACHE        # auf 1 setzen, um den persistenten CheckCache von verum check zu umgehen
 VERUM_STUDIO_HOST           # Standardwert für --host bei verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # kommagetrennte --public-origin-Liste für Studio-Reverse-Proxys
 VERUM_STUDIO_TOKEN          # vorab geteiltes Studio-Sitzungstoken (>= 24 Zeichen)
 ```
+
+Die SMT-Routing-Telemetrie wird über `verum build --smt-stats` oder
+`[verify].enable_telemetry` / `[verify].persist_stats` in `verum.toml`
+statt über eine Umgebungsvariable konfiguriert.
 
 `verum package publish` liest `VERUM_REGISTRY_TOKEN` vor seiner
 Zugangsdatendatei. Siehe [Cog-Pakete](/de/docs/tooling/cog-packages#publishing) für Authentifizierung

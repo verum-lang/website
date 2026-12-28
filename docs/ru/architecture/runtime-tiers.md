@@ -4,7 +4,7 @@ title: Уровни и профили рантайма
 description: Режимы выполнения (интерпретатор и AOT), уровни безопасности CBGR и шесть профилей рантайма, по которым организована стандартная библиотека — с указанием того, что реализовано по каждой оси.
 locale: "ru"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/ru/docs/architecture/runtime-tiers"
 ---
 
@@ -117,7 +117,7 @@ Verum предлагает интерпретацию VBC и нативную о
 |-------------------|--------------------------------------------------------|
 | Оболочка (Shell)  | `sh#"..."`, `sh_check`, `sh`                           |
 | Файловая система  | свободные функции `core.io.fs.*`                       |
-| Окружение         | `core.env.var`, `set_var`, `remove_var`                |
+| Окружение         | `core.base.env.var`, `set_var`, `remove_var`           |
 | Stdin             | `read_line`, `read_int`, `read_to_end`                 |
 | Path / PathBuf    | `Path.new`, `PathBuf.from`, собственные методы пути    |
 | Фабрики Text      | `Text.new`, `Text.with_capacity`, `Text.from_str`, …   |

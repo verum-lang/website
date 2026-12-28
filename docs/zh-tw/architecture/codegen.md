@@ -4,7 +4,7 @@ title: 程式碼生成
 description: "Verum 文件：程式碼生成。"
 locale: "zh-tw"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/zh-tw/docs/architecture/codegen"
 ---
 
@@ -200,7 +200,7 @@ Flash attention（`TensorExtSubOpcode::FlashAttention`，`0xFC 0xFF 0x01`）會�
 | 目標 | MLIR 目標三元組 | 主要方言 | memref 記憶體空間 |
 |-----|---------------|---------|:-----------------:|
 | CUDA (NVIDIA) | `nvptx64-nvidia-cuda` | `nvvm` | 1（裝置全域） |
-| ROCm (AMD) | `amdgcn-amd-amdhsa` | `rocdl` | 1（裝置全域） |
+| ROCm (AMD) | `amdgpu-amd-amdhsa` | `rocdl` | 1（裝置全域） |
 | Vulkan | `spirv64-unknown-vulkan` | `spirv` | 0（主機共享） |
 | Metal (Apple) | `air64-apple-macos` | `metal` | 0（主機共享） |
 
@@ -209,7 +209,7 @@ Flash attention（`TensorExtSubOpcode::FlashAttention`，`0xFC 0xFF 0x01`）會�
 * **裝置全域記憶體**（`memory_space == 1`）：CUDA + ROCm。這些目標帶有獨立的裝置位址空間；memref 屬性會將配置固定至裝置全域記憶體中。
 * **主機共享記憶體**（`memory_space == 0`）：Vulkan + Metal。位址空間 0 為預設值；主機共享模型讓 CPU 與 GPU 能存取同一塊配置，而無需明確複製。在此軸線上的錯誤分類會靜默地錯誤編譯 memref 屬性——這點已由 `crates/verum_codegen/src/mlir/vbc_lowering.rs` 中的 `meta_pin_gpu_target_round_trip_unique_and_classification` 測試固定。
 
-Matmul 圖塊（tile）大小是由 `gpu.lower-matmul-tile` MLIR pass 根據偵測到的裝置能力於每次啟動時挑選，而非針對每個目標靜態宣告——具體數值會隨 CUDA SM 版本、ROCm CDNA 變體、Vulkan 驅動程式與 Metal GPU 家族而異，無法列舉為單一的每目標一列對應表。
+Matmul 圖塊（tile）大小是在 MLIR GPU 降階期間根據偵測到的裝置能力挑選，而非針對每個目標靜態宣告——具體數值會隨 CUDA SM 版本、ROCm CDNA 變體、Vulkan 驅動程式與 Metal GPU 家族而異，無法列舉為單一的每目標一列對應表。
 
 ### AOT 編譯 {#aot-compilation}
 
@@ -233,7 +233,7 @@ Verum 的兩個**正式環境**執行分層為 Tier 0 VBC 直譯器與 Tier 1 AO
 
 ### GPU 二進位檔 {#gpu-binaries}
 
-`gpu_binary.rs` 將經 MLIR 降階的核心組裝為 Metal `.metallib`、SPIR-V 模組或 PTX / HSACO 二進位區塊，並透過連結器的 `__TEXT,__const` 區段（macOS）或專用的 `.rodata.verum_gpu` 區段（Linux / Windows）將其內嵌至最終可執行檔中。執行期在啟動時依核心 ID 查找它們；啟動路徑不依賴任何存活的 MLIR 上下文。
+`crates/verum_codegen/src/mlir/gpu_binary.rs` 針對 GPU 降階管線所發出的 `gpu.binary` 與 `#gpu.object` 屬性，提供 MLIR 檢視與驗證公用程式（`GpuBinary`、`gpu_binaries`、`outlined_modules`、`verify_emission`），在原生連結之前檢查抽離（outlined）的裝置模組。
 
 ## 自動微分降階 {#autodiff-lowering}
 
@@ -271,14 +271,17 @@ LTO 選項：
 ```
 target/
 ├── debug/
-│   ├── <name>         （可執行檔或 .cog）
-│   ├── <name>.vbc     （位元組碼，必定發出）
-│   └── <name>.dwarf
-└── release/
-    └── <name>         （經 LTO 最佳化並已剝離符號）
+│   └── <name>         （編譯後的原生可執行檔）
+├── release/
+│   └── <name>         （最佳化後的原生可執行檔）
+└── cog-vbca/
+    └── <name>.vbca    （來自 `verum cog precompile` 的預編譯 cog 封存檔）
 ```
 
-`.cog` 為程式庫產出物：VBC + 中繼資料 + 選用的證明憑證。
+文字格式 VBC 反組譯（`<input>.vbc.txt`）須透過
+`verum build --emit-vbc` 主動啟用，而非在每次建置時無條件發出。
+預編譯的 cog 封存檔（`.vbca`）會將 VBC 位元組碼與中繼資料打包，
+以供跨模組重複使用。
 
 ## 另請參閱 {#see-also}
 

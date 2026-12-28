@@ -4,7 +4,7 @@ title: Codici diagnostici
 description: I codici diagnostici che incontrerai più frequentemente, il loro significato e le loro cause abituali.
 locale: "it"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "64f67fe8ccc9c1a9"
+canonicalSha256: "38fe76912fe3afb8"
 slug: "/it/docs/reference/diagnostics"
 ---
 
@@ -123,12 +123,13 @@ tre codici: una parola chiave Rust (`E0E0`), un nome di tipo Rust (`E0E1`), una
 chiamata a macro `name!(...)` (`E0E2`). Sono gli unici tre codici nell'intero
 registro la cui descrizione menzioni Rust.
 
-Il registro copre tre schemi di codici di errore — a tre cifre, a quattro
-cifre e codici esadecimali di parsing — oltre ai codici di avviso (`W…`). Le
-sezioni seguenti trattano le famiglie a tre cifre, che sono quelle incontrate
-dai programmi ordinari; per qualsiasi codice in uno qualunque dei tre schemi,
-`verum explain <code>` ne stampa la voce, e per `E0E2` stampa l'intera tabella
-di mappatura da Rust a Verum.
+Il registro copre quattro schemi di codici di errore — a tre cifre (`Exxx`),
+a quattro cifre (`E0xxx`), codici esadecimali di parsing (`E0Axx`–`E0Exx`) e i
+70 codici di errore meta a tempo di compilazione (`M000`–`M607`) — oltre ai
+codici di avviso (`W…`). Le sezioni seguenti trattano le famiglie a tre cifre,
+che sono quelle incontrate dai programmi ordinari; per qualsiasi codice in uno
+qualunque degli schemi, `verum explain <code>` ne stampa la voce, e per `E0E2`
+stampa l'intera tabella di mappatura da Rust a Verum.
 
 ## Parsing — `E0xx` {#parse-e0xx}
 
@@ -486,15 +487,17 @@ attivi. Gli errori di visibilità vengono segnalati sotto
 ## Async — `E7xx`, FFI — `E8xx`, Interno — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
 :::warning{title="La maggior parte dei codici in questi intervalli è riservata"}
-Solo tre codici in questa tabella (`E803`, `E804` ed `E808`) vengono emessi
-attivamente dal compilatore. Gli altri nove (`E700`–`E702`, `E800`–`E802` e
-`E900`–`E902`) sono voci riservate del registro prive di punti di emissione.
+Solo quattro codici in questa tabella (`E707`, `E803`, `E804` ed `E808`) vengono
+emessi attivamente dal compilatore. Gli altri dieci (`E700`–`E702`,
+`E800`–`E802` e `E900`–`E902`) sono voci riservate del registro prive di punti
+di emissione.
 
 | Codice | Significato | Emesso? |
 |--------|-------------|---------|
 | `E700` | future cancellato inaspettatamente | no |
 | `E701` | violazione del confine async | no |
 | `E702` | errore di join del task | no |
+| `E707` | la chiamata a funzione unsafe o l'implementazione di protocollo unsafe richiede un blocco `unsafe` o `unsafe implement` | sì |
 | `E800` | violazione FFI unsafe | no |
 | `E801` | mancata corrispondenza ABI | no |
 | `E802` | dereferenziazione di puntatore nullo in FFI | no |
@@ -507,7 +510,7 @@ attivamente dal compilatore. Gli altri nove (`E700`–`E702`, `E800`–`E802` e
 
 I codici riservati sono elencati perché esistono nel registro diagnostico e
 `verum explain <code>` li documenta. Gli errori async e FFI diversi da
-`E803`, `E804` ed `E808` emergono come errori di tipo `E4xx` o `E504`
+`E707`, `E803`, `E804` ed `E808` emergono come errori di tipo `E4xx` o `E504`
 (`.await` fuori da un contesto async), e i fallimenti interni del compilatore
 terminano con un backtrace anziché con una diagnostica codificata.
 :::

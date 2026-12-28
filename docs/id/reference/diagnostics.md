@@ -4,7 +4,7 @@ title: Kode diagnostik
 description: Kode diagnostik yang paling sering Anda temui, artinya, dan penyebab umumnya.
 locale: "id"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "64f67fe8ccc9c1a9"
+canonicalSha256: "38fe76912fe3afb8"
 slug: "/id/docs/reference/diagnostics"
 ---
 
@@ -120,11 +120,13 @@ kode — kata kunci Rust (`E0E0`), nama tipe Rust (`E0E1`), pemanggilan makro
 `name!(...)` (`E0E2`). Ketiganya adalah satu-satunya kode di seluruh registri yang
 deskripsinya menyebut Rust sama sekali.
 
-Registri mencakup tiga skema kode galat — tiga digit, empat digit, dan
-kode penguraian heksadesimal — bersama kode peringatan (`W…`). Bagian di bawah ini
-membahas keluarga tiga digit, yang merupakan kode yang ditemui program biasa; untuk
-kode apa pun dalam salah satu dari tiga skema, `verum explain <code>` mencetak entrinya,
-dan untuk `E0E2` ia mencetak tabel pemetaan Rust-ke-Verum lengkap.
+Registri mencakup empat skema kode galat — tiga digit (`Exxx`),
+empat digit (`E0xxx`), kode penguraian heksadesimal (`E0Axx`–`E0Exx`), dan
+70 kode galat meta waktu kompilasi (`M000`–`M607`) — bersama kode peringatan
+(`W…`). Bagian di bawah ini membahas keluarga tiga digit, yang merupakan kode
+yang ditemui program biasa; untuk kode apa pun dalam skema mana pun,
+`verum explain <code>` mencetak entrinya, dan untuk `E0E2` ia mencetak tabel
+pemetaan Rust-ke-Verum lengkap.
 
 ## Penguraian — `E0xx` {#parse-e0xx}
 
@@ -465,15 +467,17 @@ dilaporkan di bawah [`E105`](#name-resolution-e1xx).
 ## Asinkron — `E7xx`, FFI — `E8xx`, Internal — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
 :::warning{title="Sebagian besar kode dalam rentang ini dicadangkan"}
-Hanya tiga kode dalam tabel ini (`E803`, `E804`, dan `E808`) yang secara aktif
-dipancarkan oleh kompiler. Sembilan lainnya (`E700`–`E702`, `E800`–`E802`, dan
-`E900`–`E902`) adalah entri registri yang dicadangkan tanpa titik pemancaran.
+Hanya empat kode dalam tabel ini (`E707`, `E803`, `E804`, dan `E808`) yang secara
+aktif dipancarkan oleh kompiler. Sepuluh lainnya (`E700`–`E702`,
+`E800`–`E802`, dan `E900`–`E902`) adalah entri registri yang dicadangkan tanpa
+titik pemancaran.
 
 | Kode | Arti | Dikeluarkan? |
 |------|------|--------------|
 | `E700` | future dibatalkan secara tak terduga | tidak |
 | `E701` | pelanggaran batas asinkron | tidak |
 | `E702` | galat penggabungan tugas | tidak |
+| `E707` | pemanggilan fungsi unsafe atau implementasi protokol unsafe memerlukan blok `unsafe` atau `unsafe implement` | ya |
 | `E800` | pelanggaran FFI tidak aman | tidak |
 | `E801` | ketidakcocokan ABI | tidak |
 | `E802` | dereferensi pointer null dalam FFI | tidak |
@@ -486,7 +490,7 @@ dipancarkan oleh kompiler. Sembilan lainnya (`E700`–`E702`, `E800`–`E802`, d
 
 Kode yang dicadangkan tersebut tercantum karena ada di dalam registri diagnostik
 dan `verum explain <code>` mendokumentasikannya. Galat asinkron dan FFI di luar
-`E803`, `E804`, dan `E808` muncul sebagai galat tipe `E4xx` atau `E504`
+`E707`, `E803`, `E804`, dan `E808` muncul sebagai galat tipe `E4xx` atau `E504`
 (`.await` di luar konteks asinkron), dan kegagalan kompiler internal berhenti
 dengan backtrace alih-alih diagnostik berkode.
 :::

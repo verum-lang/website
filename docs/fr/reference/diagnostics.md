@@ -4,7 +4,7 @@ title: Codes de diagnostic
 description: Les codes de diagnostic que vous êtes le plus susceptible de rencontrer, leur signification et leurs causes habituelles.
 locale: "fr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "64f67fe8ccc9c1a9"
+canonicalSha256: "38fe76912fe3afb8"
 slug: "/fr/docs/reference/diagnostics"
 ---
 
@@ -121,7 +121,7 @@ La plage `E0Exx` est la plage de migration depuis Rust, et elle compte exactemen
 (`E0E2`). Ce sont les trois seuls codes de tout le registre dont la
 description mentionne Rust.
 
-Le registre couvre trois schémas de codes d’erreur — à trois chiffres, à quatre chiffres et codes d’analyse syntaxique hexadécimaux — aux côtés des codes d’avertissement (`W…`). Les sections ci-dessous couvrent les familles à trois chiffres, qui sont celles que rencontrent les programmes ordinaires ; pour n’importe quel code dans n’importe lequel des trois schémas, `verum explain <code>` affiche son entrée, et pour `E0E2` il affiche l’intégralité du tableau de correspondance Rust-vers-Verum.
+Le registre couvre quatre schémas de codes d’erreur — à trois chiffres (`Exxx`), à quatre chiffres (`E0xxx`), codes d’analyse syntaxique hexadécimaux (`E0Axx`–`E0Exx`) et les 70 codes d’erreur méta à la compilation (`M000`–`M607`) — aux côtés des codes d’avertissement (`W…`). Les sections ci-dessous couvrent les familles à trois chiffres, qui sont celles que rencontrent les programmes ordinaires ; pour n’importe quel code dans n’importe lequel des schémas, `verum explain <code>` affiche son entrée, et pour `E0E2` il affiche l’intégralité du tableau de correspondance Rust-vers-Verum.
 
 ## Analyse syntaxique — `E0xx` {#parse-e0xx}
 
@@ -464,8 +464,8 @@ sous [`E105`](#name-resolution-e1xx).
 ## Asynchrone — `E7xx`, FFI — `E8xx`, Interne — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
 :::warning{title="La plupart des codes de ces plages sont réservés"}
-Seuls trois codes de ce tableau (`E803`, `E804` et `E808`) sont activement émis
-par le compilateur. Les neuf autres (`E700`–`E702`, `E800`–`E802` et `E900`–`E902`)
+Seuls quatre codes de ce tableau (`E707`, `E803`, `E804` et `E808`) sont activement émis
+par le compilateur. Les dix autres (`E700`–`E702`, `E800`–`E802` et `E900`–`E902`)
 sont des entrées réservées du registre sans site d’émission.
 
 | Code | Signification | Émis ? |
@@ -473,6 +473,7 @@ sont des entrées réservées du registre sans site d’émission.
 | `E700` | future annulée de manière inattendue | non |
 | `E701` | violation de frontière asynchrone | non |
 | `E702` | erreur de jonction de tâche | non |
+| `E707` | un appel de fonction non sûre ou une implémentation de protocole non sûre requiert un bloc `unsafe` ou `unsafe implement` | oui |
 | `E800` | violation FFI non sûre | non |
 | `E801` | incompatibilité d’ABI | non |
 | `E802` | déréférencement de pointeur nul en FFI | non |
@@ -485,7 +486,7 @@ sont des entrées réservées du registre sans site d’émission.
 
 Les codes réservés sont listés parce qu’ils existent dans le registre des diagnostics
 et que `verum explain <code>` les documente. Les erreurs asynchrones et FFI autres que
-`E803`, `E804` et `E808` remontent comme des erreurs de type `E4xx` ou `E504`
+`E707`, `E803`, `E804` et `E808` remontent comme des erreurs de type `E4xx` ou `E504`
 (`.await` en dehors d’un contexte asynchrone), et les défaillances internes du compilateur
 s’interrompent avec une trace d’appels plutôt qu’avec un diagnostic codé.
 :::

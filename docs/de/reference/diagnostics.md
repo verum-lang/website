@@ -4,7 +4,7 @@ title: Diagnosecodes
 description: Die Diagnosecodes, denen Sie am ehesten begegnen werden, was sie bedeuten und was sie normalerweise auslöst.
 locale: "de"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "64f67fe8ccc9c1a9"
+canonicalSha256: "38fe76912fe3afb8"
 slug: "/de/docs/reference/diagnostics"
 ---
 
@@ -125,7 +125,7 @@ Codes breit — ein Rust-Schlüsselwort (`E0E0`), ein Rust-Typname (`E0E1`),
 ein `name!(...)`-Makroaufruf (`E0E2`). Es sind die einzigen drei Codes im
 gesamten Verzeichnis, deren Beschreibung Rust überhaupt erwähnt.
 
-Das Verzeichnis umfasst drei Fehlercodeschemata — dreistellige, vierstellige und hexadezimale Parse-Codes — sowie Warnungscodes (`W…`). Die folgenden Abschnitte behandeln die dreistelligen Familien, auf die gewöhnliche Programme treffen; für jeden Code in einem der drei Schemata gibt `verum explain <code>` seinen Eintrag aus, und für `E0E2` die vollständige Rust-zu-Verum-Zuordnungstabelle.
+Das Verzeichnis umfasst vier Fehlercodeschemata — dreistellige (`Exxx`), vierstellige (`E0xxx`), hexadezimale Parse-Codes (`E0Axx`–`E0Exx`) und die 70 Meta-Fehlercodes zur Kompilierzeit (`M000`–`M607`) — sowie Warnungscodes (`W…`). Die folgenden Abschnitte behandeln die dreistelligen Familien, auf die gewöhnliche Programme treffen; für jeden Code in einem der Schemata gibt `verum explain <code>` seinen Eintrag aus, und für `E0E2` die vollständige Rust-zu-Verum-Zuordnungstabelle.
 
 ## Parse — `E0xx` {#parse-e0xx}
 
@@ -484,8 +484,8 @@ Namen unter [`E105`](#name-resolution-e1xx).
 ## Async — `E7xx`, FFI — `E8xx`, Intern — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
 :::warning{title="Die meisten Codes in diesen Bereichen sind reserviert"}
-Nur drei Codes in dieser Tabelle (`E803`, `E804` und `E808`) werden aktiv
-vom Compiler ausgegeben. Die anderen neun (`E700`–`E702`, `E800`–`E802` und
+Nur vier Codes in dieser Tabelle (`E707`, `E803`, `E804` und `E808`) werden aktiv
+vom Compiler ausgegeben. Die anderen zehn (`E700`–`E702`, `E800`–`E802` und
 `E900`–`E902`) sind reservierte Verzeichniseinträge ohne Auslösestelle.
 
 | Code | Bedeutung | Ausgelöst? |
@@ -493,6 +493,7 @@ vom Compiler ausgegeben. Die anderen neun (`E700`–`E702`, `E800`–`E802` und
 | `E700` | Future unerwartet abgebrochen | nein |
 | `E701` | Verletzung der Async-Grenze | nein |
 | `E702` | Task-Join-Fehler | nein |
+| `E707` | Aufruf einer unsicheren Funktion oder Implementierung eines unsicheren Protokolls erfordert einen `unsafe`-Block oder `unsafe implement` | ja |
 | `E800` | unsichere FFI-Verletzung | nein |
 | `E801` | ABI-Fehlanpassung | nein |
 | `E802` | Nullzeiger-Dereferenzierung in FFI | nein |
@@ -505,7 +506,7 @@ vom Compiler ausgegeben. Die anderen neun (`E700`–`E702`, `E800`–`E802` und
 
 Die reservierten Codes sind aufgeführt, weil sie im Diagnoseverzeichnis
 existieren und `verum explain <code>` sie dokumentiert. Async- und FFI-Fehler
-außerhalb von `E803`, `E804` und `E808` erscheinen als `E4xx`-Typfehler
+außerhalb von `E707`, `E803`, `E804` und `E808` erscheinen als `E4xx`-Typfehler
 oder `E504` (`.await` außerhalb eines asynchronen Kontexts), und interne
 Compilerfehler brechen mit einem Backtrace ab statt mit einer codierten
 Diagnose.

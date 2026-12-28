@@ -4,7 +4,7 @@ title: "Danh mục chiến thuật"
 description: "Mọi chiến thuật tích hợp sẵn — chữ ký, ngữ nghĩa và khi nào nên dùng chiến thuật nào."
 locale: "vi"
 canonicalId: "reference/tactics"
-canonicalSha256: "c46d9655aec120cf"
+canonicalSha256: "e7bddbc931fd1977"
 slug: "/vi/docs/reference/tactics"
 ---
 
@@ -350,10 +350,12 @@ theorem unit_law<F<_>: Monad, T>(m: F<T>)
 }
 ```
 
-### `category_law(name)` {#categorylaw-name}
+### `category_law` {#category_lawname}
 
-Áp dụng một luật phạm trù cụ thể theo tên (ví dụ:
-`associativity`, `yoneda`, `kan_extension`).
+Được khai báo trong `core.math.tactics` dưới dạng `tactic category_law<C: Category>()`
+(không có tham số giá trị). Điều phối tự động dựa trên mục tiêu phạm trù —
+áp dụng các luật đồng nhất thức, kết hợp, hàm tử và monad mà không nhận đối số
+tên luật.
 
 ### `descent_check` {#descentcheck}
 
@@ -389,8 +391,10 @@ không làm gì cả.
 
 ### `repeat { t }` và `repeat(n) { t }` {#repeat-t-and-repeat-n-t}
 
-Áp dụng `t` cho đến khi nó không còn tạo ra tiến triển. Với cận `n`, tối đa
-`n` lần.
+`repeat { t }` áp dụng `t` cho đến khi nó không còn tạo ra tiến triển
+(`TacticExpr::Repeat(Heap<TacticExpr>)`). Dạng có cận `repeat(n) { t }`
+được giữ chỗ trong `grammar/verum.ebnf` và hiện chưa được
+`verum_fast_parser` hoặc bộ đánh giá chiến thuật chấp nhận.
 
 ```text
 proof by repeat { simp; rewrite some_rule }

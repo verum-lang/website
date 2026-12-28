@@ -4,7 +4,7 @@ title: "執行期層級與設定檔"
 description: "執行模式（直譯器 vs AOT）、CBGR 安全層級，以及標準程式庫所組織的六種執行期設定檔 —— 並標明每個維度上已實作的功能。"
 locale: "zh-tw"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/zh-tw/docs/architecture/runtime-tiers"
 ---
 
@@ -80,7 +80,7 @@ VBC 直譯器不經過 LLVM 編譯步驟即直接執行位元組碼。這對於�
 |-------------------|--------------------------------------------------------|
 | Shell             | `sh#"..."`、`sh_check`、`sh`                           |
 | 檔案系統          | `core.io.fs.*` 自由函式                                |
-| 環境變數          | `core.env.var`、`set_var`、`remove_var`                |
+| 環境變數          | `core.base.env.var`、`set_var`、`remove_var`           |
 | 標準輸入          | `read_line`、`read_int`、`read_to_end`                 |
 | Path / PathBuf    | `Path.new`、`PathBuf.from`、固有路徑方法               |
 | Text 工廠函式     | `Text.new`、`Text.with_capacity`、`Text.from_str` 等   |

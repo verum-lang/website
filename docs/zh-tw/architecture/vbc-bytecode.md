@@ -4,7 +4,7 @@ title: VBC 位元組碼
 description: "Verum 文件：VBC 位元組碼。"
 locale: "zh-tw"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/zh-tw/docs/architecture/vbc-bytecode"
 ---
 
@@ -62,13 +62,13 @@ fn main() {
 | 目標 | 命令 | 備註 |
 |---|---|---|
 | 直接於 Tier 0 VBC 直譯器執行 | `verum run --interp src/main.vr` | 略過 LLVM 程式碼生成，達成亞秒級編輯與執行循環 |
-| 檢查編譯器的 VBC 格式版本與封存檔相容性 | `verum vbc-version` | 印出作用中的 VBC 結構描述／格式版本 |
+| 檢查編譯器的 VBC 格式版本與封存檔相容性 | `verum vbc-version <ARCHIVE>` | 印出 `.vbca` 封存檔的 VBC 結構描述／格式版本 |
 | 量測各編譯階段耗時（包含 VBC 降階） | `verum build --timings` | 細分剖析、型別檢查、VBC 降階與 LLVM 程式碼生成時間 |
 | 檢視 CBGR 參考層級提升決策 | `verum analyze --escape` | 顯示哪些 `&T` 參考從 `Ref` 提升至 `RefChecked` |
 
 ## 操作碼對映表 {#opcode-map}
 
-VBC 宣告了 **249 個主要操作碼**與分布在 **20 個擴充表**中的 **972 個子操作碼**（`crates/verum_vbc/src/instruction.rs`）。
+VBC 宣告了 **249 個主要操作碼**與分布在 **20 個擴充表**中的 **973 個子操作碼**（`crates/verum_vbc/src/instruction.rs`）。
 這些數字包含保留項目。
 
 主要操作碼表中的位元組 `0x82` 已保留。不能只靠快取槽位來決定要呼叫的函式。
@@ -195,7 +195,7 @@ VBC 中的切片是 `FatRef` 值，其在 `reserved` 欄位中攜帶
 規模最大的操作碼表分別為 `TensorSubOpcode` (152)、
 `ExtendedSubOpcode` (109)、`GpuSubOpcode` (97)、
 `MathSubOpcode` (84)、`MlSubOpcode` (70)、`MemSubOpcode` (67)、
-`SimdSubOpcode` (67)、`ArithSubOpcode` (63) 與
+`SimdSubOpcode` (67)、`ArithSubOpcode` (64) 與
 `CbgrSubOpcode` (60)。
 
 ## 模組格式 {#module-format}
@@ -223,9 +223,9 @@ metadata:            module-level attributes
 
 ### 封存相容性與欄位可見性 {#archive-compatibility-and-field-visibility}
 
-目前的 VBC 二進位模組格式為 **`2.156`**
+目前的 VBC 二進位模組格式為 **`2.157`**
 （`crates/verum_vbc/src/format.rs` 中的 `VERSION_MAJOR = 2`、
-`VERSION_MINOR = 156`）。外層 `.vbca` 封存容器則攜帶自己的版本
+`VERSION_MINOR = 157`）。外層 `.vbca` 封存容器則攜帶自己的版本
 **`1.2`**（`crates/verum_vbc/src/archive.rs` 中的
 `ARCHIVE_VERSION_MAJOR = 1`、`ARCHIVE_VERSION_MINOR = 2`），
 其中加入了具可逆位元組預測差值行程編碼（delta runs）的壓縮共用
@@ -465,11 +465,11 @@ ZigZag 有號整數時，相同的位元組編碼為 `i64::MIN`。
 
 ### 實作介面（Rust） {#implementation-surface-rust}
 
-此信任邊界在 `verum_vbc` crate 上以兩組平行的建構子家族公開
-（寬鬆 → 已驗證）：`deserialize_module` /
-`deserialize_module_validated`、`VbcArchive::load_module` /
-`load_module_validated`，以及 `Interpreter::try_new` /
-`try_new_validated`。驗證失敗會以
+此信任邊界在 `verum_vbc` crate 上以寬鬆／已驗證成對介面公開
+（`deserialize_module` / `deserialize_module_validated` 與
+`Interpreter::try_new` / `try_new_validated`），而
+`VbcArchive::load_module` 則會無條件呼叫
+`deserialize_archive_member_validated`。驗證失敗會以
 `InterpreterError::ValidationFailed { module_name, reason }` 呈現，
 其中 `reason` 攜帶格式化後的缺陷清單。
 
@@ -492,8 +492,9 @@ ZigZag 有號整數時，相同的位元組編碼為 `i64::MIN`。
 
 位元組碼直譯器（`verum_vbc::interpreter`）透過分派表執行分派，
 該表拆分於 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/`
-下的 **69 個處理常式檔案**（67 個頂層處理常式模組、`mod.rs` 與
-`extended/float_math.rs`），依家族分組如下：
+下的 **89 個處理常式檔案**（包含 `mod.rs` 在內的 75 個頂層檔案，
+外加分布於 `arith_extended/`、`extended/`、`memory_collections/`、
+`scalar_leaf/` 與 `scalar_run/` 中的 14 個巢狀檔案），依家族分組如下：
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / 層級檢查與
   `CbgrExtended`（`0x78`）。
@@ -523,9 +524,9 @@ CBGR 堆積以及上下文堆疊。
 
 `verum_codegen::llvm::vbc_lowering` 會走訪 VBC 並發出等價的
 LLVM IR。具層級感知的 CBGR 降階會根據參考的操作碼（`Ref` 與
-`RefChecked` 與 `RefUnsafe`）在 `CbgrValidated`、`DirectLoad` 與
-`UncheckedLoad` 策略之間進行選擇。立方型別操作碼會降階為恆等／
-直通操作（證明抹除）。
+`RefChecked` 與 `RefUnsafe`），將 `verum_vbc::types::CbgrTier`
+（`Tier0` / `Tier1` / `Tier2`）映射至 `RefTier`（`Tier0` / `Tier1` / `Tier2`）。
+立方型別操作碼會降階為恆等／直通操作（證明抹除）。
 
 陣列呼叫繫結在實體儲存配置確立前，會保留泛型元素存取。LLVM
 降階會從所選的可執行產生器推導該儲存配置，而非從宣告的陣列形狀或
@@ -564,9 +565,8 @@ certificate:
 verum build --emit-vbc
 ```
 
-該傾印檔會與一般建置產物一同輸出至
-`target/{debug,release}/<name>.vbc.txt`。若要取得各階段的
-時間明細，請加上 `--timings`。
+該傾印檔會以 `<input>.vbc.txt`（`input.with_extension("vbc.txt")`）
+寫入至輸入檔案旁。若要取得各階段的時間明細，請加上 `--timings`。
 
 ## 另請參閱 {#see-also}
 

@@ -4,7 +4,7 @@ title: Sistema de módulos
 description: "Como o carregador, o registro, os alocadores de IDs, as regras de palavras-chave e a resolução de métodos cooperam nas compilações do Verum."
 locale: "pt-br"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/pt-br/docs/architecture/module-system"
 ---
 
@@ -303,8 +303,9 @@ em `parse_literal_pattern` e no despacho de literal ou intervalo.
 Atribuição de campos através de receptores de ponteiros inteligentes (`g.val = 100` onde
 `g: MutexGuard<Inner>`) segue as mesmas regras de desreferenciação automática das leituras de campo.
 
-O ramo Field de `check_expr_assignment_target` percorre a cadeia de tipos associados
-`Deref.Target` via `protocol_checker.try_find_associated_type(ty, "Target")`
+O ramo de campo de `assignment_target_type` (`crates/verum_types/src/infer/env.rs`)
+percorre a cadeia de tipos associados `Deref.Target` via
+`protocol_checker.try_find_associated_type(ty, "Target")`
 até que apareça um tipo com o campo solicitado (ou nenhum outro `Target` esteja
 definido), limitado a 8 saltos. As declarações de protocolo `Deref`/`DerefMut` da stdlib
 são a única fonte de verdade — nenhuma lista fixa de ponteiros inteligentes. Cadeias compõem-se

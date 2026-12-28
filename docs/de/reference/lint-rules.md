@@ -4,7 +4,7 @@ title: Lint-Regeln
 description: "Verum-Dokumentation: Lint-Regeln."
 locale: "de"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/de/docs/reference/lint-rules"
 ---
 
@@ -409,10 +409,9 @@ fn render(scene: &Scene) { … }        // stummgeschaltet
 
 Eine enge Schleife mit vielen Dereferenzierungen von durch CBGR
 (Capability-basierte Generationenreferenzen) verwalteten Referenzen.
-Jede Dereferenzierung kostet ~15 ns; das Hochstufen auf `&checked`
-(vom Compiler als sicher bewiesen) senkt dies auf 0 ns. Der
-Schwellenwert ist die Konfigurationsoption
-`[lint.rules.cbgr-hotspot].loop-iteration-threshold`.
+Jede Dereferenzierung hat einen Ziel-Overhead von `< 15 ns`; das
+Hochstufen auf `&checked` (vom Compiler als sicher bewiesen) senkt ihn
+auf 0 ns.
 
 ```verum
 let n = vec.len();
@@ -532,8 +531,9 @@ enthält. Entfernen Sie entweder den Zweig (und lassen Sie den
 ### `todo-in-code` — *warn* {#todo-in-code-warn}
 
 Ein `TODO`- / `FIXME`- / `HACK`-Kommentar im Produktivcode (d. h. nicht
-in `tests/` / `benches/`). Die Standardkonfiguration verlangt, dass
-`TODO` auf ein Issue verweist — siehe `[lint.rules.todo-in-code]`.
+in `tests/` / `benches/`). Konfigurieren Sie den Schweregrad oder
+unterdrücken Sie die Regel pfadspezifisch über `[lint.severity]` oder
+`[lint.per_file_overrides]`.
 
 ### `single-variant-match` — *hint* {#single-variant-match-hint}
 
@@ -561,9 +561,9 @@ für Leser sichtbar.
 ### `shadow-binding` — *info* {#shadow-binding-info}
 
 Eine `let`-Bindung überschattet eine Bindung aus einem äußeren
-Gültigkeitsbereich. Überschattungen durch Schleifenvariablen sind
-standardmäßig ausgenommen (`[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true`).
+Gültigkeitsbereich. Unterdrücken Sie dies lokal mit
+`@allow("shadow-binding")` oder passen Sie den Schweregrad unter
+`[lint.severity]` an.
 
 ```verum
 let x = 1;
@@ -856,6 +856,14 @@ Signaturscan erfolgt auf Textebene auf dem Quelltext der Deklaration;
 die Fehlalarmrate ist gering, da diese Token in sicherem Code
 praktisch nie vorkommen.
 
+### `bool-eq-in-conjunction` — *warn* {#bool-eq-in-conjunction-warn}
+
+Ein AST-gestützter Verifikationsdurchlauf (`BoolEqInConjunctionPass` in
+`lint_engine.rs`), der Prüfungen auf boolesche Gleichheit innerhalb
+logischer Konjunktionen (zum Beispiel `flag == true && ...` oder
+`a == false && ...`) meldet, wo ein direktes boolesches Prädikat oder
+eine Negation klarer ist und redundante SMT-Kodierung vermeidet.
+
 ## Querverweis: Schweregrad / Kategorie {#severity-category-cross-reference}
 
 | Regel | Kat. | Standard | Implementierung |
@@ -865,6 +873,7 @@ praktisch nie vorkommen.
 | `mutable-capture-in-spawn` | safety | error | Textscan |
 | `empty-refinement-bound` | verification | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verification | warn | Textscan |
+| `bool-eq-in-conjunction` | verification | warn | **AST** (lint_engine.rs) |
 | `unused-import` | style | warn | Textscan |
 | `missing-error-context` | safety | warn | Textscan |
 | `large-copy` | performance | warn | Textscan |
@@ -894,6 +903,15 @@ praktisch nie vorkommen.
 | `max-fn-params` | style | hint | **AST**  |
 | `max-match-arms` | style | hint | **AST**  |
 | `public-must-have-doc` | style | hint | **AST**  |
+| `circular-import` | style | error | **AST** (Korpus) |
+| `orphan-module` | style | hint | **AST** (Korpus) |
+| `unused-public` | style | hint | **AST** (Korpus, Opt-in) |
+| `unused-private` | style | hint | **AST** (Korpus) |
+| `dead-module` | style | hint | **AST** (Korpus) |
+| `inconsistent-public-doc` | style | hint | **AST** (Korpus, Opt-in) |
+| `mount-cycle-via-stdlib` | style | warn | **AST** (Korpus) |
+| `pub-exports-unsafe` | safety | warn | Textscan |
+| `parse-error` | safety | error | Parser-Metaregel |
 | `custom-ast-rule` | style | warn | **AST** (benutzerdefiniert) |
 | `shadow-binding` | style | info | Textscan |
 

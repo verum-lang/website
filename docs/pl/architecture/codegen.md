@@ -4,7 +4,7 @@ title: Generowanie kodu
 description: "Dokumentacja Verum: Generowanie kodu."
 locale: "pl"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/pl/docs/architecture/codegen"
 ---
 
@@ -328,7 +328,7 @@ jest bezpośrednim odwzorowaniem akcesorów `target_triple()` /
 | Cel | Docelowa trójka MLIR      | Główny dialekt  | Przestrzeń pamięci memref |
 |-----|---------------------------|-----------------|--------------------------:|
 | CUDA (NVIDIA)               | `nvptx64-nvidia-cuda`     | `nvvm`          | 1 (globalna urządzenia)   |
-| ROCm (AMD)                  | `amdgcn-amd-amdhsa`       | `rocdl`         | 1 (globalna urządzenia)   |
+| ROCm (AMD)                  | `amdgpu-amd-amdhsa`       | `rocdl`         | 1 (globalna urządzenia)   |
 | Vulkan                      | `spirv64-unknown-vulkan`  | `spirv`         | 0 (współdzielona z hostem)|
 | Metal (Apple)               | `air64-apple-macos`       | `metal`         | 0 (współdzielona z hostem)|
 
@@ -345,12 +345,11 @@ Dwa naturalne podziały na powierzchni `GpuTarget`:
   `meta_pin_gpu_target_round_trip_unique_and_classification` w
   `crates/verum_codegen/src/mlir/vbc_lowering.rs`.
 
-Rozmiary kafelków mnożenia macierzy (*matmul*) są wybierane przy każdym
-uruchomieniu przez przebieg MLIR `gpu.lower-matmul-tile` na podstawie
-wykrytych możliwości urządzenia, a nie deklarowane statycznie dla każdego
-celu — liczby zależą od wersji CUDA SM, wariantu ROCm CDNA, sterownika
-Vulkan oraz rodziny GPU Metal i nie dają się wyliczyć w postaci tabeli
-o jednym wierszu na cel.
+Rozmiary kafelków mnożenia macierzy (*matmul*) są wybierane podczas
+obniżania MLIR GPU na podstawie wykrytych możliwości urządzenia, a nie
+deklarowane statycznie dla każdego celu — liczby zależą od wersji CUDA SM,
+wariantu ROCm CDNA, sterownika Vulkan oraz rodziny GPU Metal i nie dają
+się wyliczyć w postaci tabeli o jednym wierszu na cel.
 
 ### Kompilacja AOT {#aot-compilation}
 
@@ -401,12 +400,11 @@ odpowiednio przez interpreter Poziomu 0 oraz backend AOT Poziomu 1.
 
 ### Binaria GPU {#gpu-binaries}
 
-`gpu_binary.rs` składa pliki Metal `.metallib`, moduły SPIR-V lub bloki
-PTX / HSACO z jąder obniżonych przez MLIR i osadza je w końcowym pliku
-wykonywalnym w sekcji konsolidatora `__TEXT,__const` (macOS) albo
-dedykowanej sekcji `.rodata.verum_gpu` (Linux / Windows). Środowisko
-uruchomieniowe wyszukuje je po identyfikatorze jądra w momencie
-uruchomienia; ścieżka uruchomienia nie zależy od żywego kontekstu MLIR.
+`crates/verum_codegen/src/mlir/gpu_binary.rs` dostarcza narzędzia
+inspekcji i weryfikacji MLIR (`GpuBinary`, `gpu_binaries`,
+`outlined_modules`, `verify_emission`) dla atrybutów `gpu.binary` oraz
+`#gpu.object` emitowanych przez potok obniżania GPU, sprawdzając
+wyodrębnione moduły urządzenia przed natywną konsolidacją.
 
 ## Obniżanie automatycznego różniczkowania {#autodiff-lowering}
 
@@ -479,14 +477,17 @@ Pełny zbiór reguł oraz procedurę audytu konsolidacji per platforma
 ```
 target/
 ├── debug/
-│   ├── <name>         (plik wykonywalny lub .cog)
-│   ├── <name>.vbc     (kod bajtowy, zawsze emitowany)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (po LTO, okrojony z symboli)
+│   └── <name>         (skompilowany natywny plik wykonywalny)
+├── release/
+│   └── <name>         (zoptymalizowany natywny plik wykonywalny)
+└── cog-vbca/
+    └── <name>.vbca    (prekompilowane archiwum cog z `verum cog precompile`)
 ```
 
-`.cog` to artefakt biblioteczny: VBC + metadane + opcjonalne certyfikaty dowodów.
+Tekstowy deasembler VBC (`<input>.vbc.txt`) jest opcjonalny i włączany
+przez `verum build --emit-vbc`, zamiast być emitowanym bezwarunkowo przy
+każdym budowaniu. Prekompilowane archiwa cog (`.vbca`) pakują kod
+bajtowy VBC i metadane do ponownego użycia między modułami.
 
 ## Zobacz także {#see-also}
 

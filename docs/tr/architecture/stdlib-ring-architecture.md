@@ -4,7 +4,7 @@ title: Standart Kütüphane Halka Mimarisi
 description: "Verum core/ kütüphanesinin dokuz halkalı çevrimsiz bağımlılık mimarisi, uyumlu (cohesive) halkalar, çalışma zamanı profilleri ve önceden derlenmiş .vbca arşivi."
 locale: "tr"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "cd0ac3e04f7a3c11"
+canonicalSha256: "fbbc4570f58539b7"
 slug: "/tr/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -39,10 +39,14 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 
 ## Hızlı başlangıç {#quick-start}
 
-Önceden derlenmiş `core/` arşivinden Halka 0 ilkellerini ve Halka 1 koleksiyon/metin türlerini tek bir çalıştırılabilir betikte birleştirin:
+Önceden derlenmiş `core/` arşivinden Halka 0 ilkellerini (`core.base`, `core.collections.list`,
+`core.text.text`) tek bir çalıştırılabilir betikte birleştirin (Halka 1
+`platform` katmanını — `sys`, `mem`, `target`, `sync.atomic`,
+`intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` — barındırır ve Halka 2
+ise `core.collections` ve `core.text` şemsiyelerini sağlar):
 
 ```verum
-/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+/// Ring 0 (`core.base`, `core.collections.list`, `core.text.text`) working together in one script.
 mount core.collections.list.List;
 
 fn join_csv(items: &List<Text>) -> Text {

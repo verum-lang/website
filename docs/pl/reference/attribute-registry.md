@@ -4,7 +4,7 @@ title: Rejestr atrybutów
 description: "Pełna dokumentacja referencyjna atrybutów deklaracji języka Verum, prawidłowych celów, argumentów i reguł walidacji."
 locale: "pl"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/pl/docs/reference/attribute-registry"
 ---
 
@@ -32,7 +32,8 @@ Walidator parsera emituje cztery kody diagnostyczne dla atrybutów deklaracji:
 
 Ponadto `@repr` na funkcji jest bezwarunkowo odrzucany jako błąd kompilacji
 podczas walidacji celów w potoku kompilacji
-(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`).
+(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`,
+wywoływanej z `phase_type_check`).
 
 **Atrybuty obecnie niezarejestrowane (emitują `W0400`):** następujące nazwy
 są udokumentowane jako adnotacje na poziomie projektowym lub nieobsługiwane i

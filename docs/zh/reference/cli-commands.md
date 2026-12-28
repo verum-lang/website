@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -207,7 +207,7 @@ Verum 的静态分析套件。可通过 `verum.toml` 中的 `[lint]` 块配置�
 
 标志（在原有的 `--fix` / `--deny-warnings` 基础上扩展）：
 
-- `--fix` — 在可用的地方应用自动修复；遵循 `[lint.policy].auto_fix`（默认为 `safe-only`）。
+- `--fix` — 在可用的地方应用自动修复。
 - `--deny-warnings` — 将每条警告视为错误（CI 门禁）。
 - `--profile <NAME>` — 应用 `[lint.profiles.<NAME>]`。亦可通过 `VERUM_LINT_PROFILE` 环境变量选择。
 - `--explain <RULE>` — 打印规则文档、违规示例以及推荐修复方案。
@@ -875,14 +875,14 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 ```
 VERUM_HOME                  # 工具链根目录（默认 ~/.verum）
 VERUM_LOG                   # 日志级别（trace|debug|info|warn|error）
-VERUM_SMT_TELEMETRY         # 输出验证路由遥测数据
-VERUM_TARGET_DIR            # 默认输出目录
 VERUM_REGISTRY_TOKEN        # package publish 使用的 bearer 令牌
 VERUM_NO_CHECK_CACHE        # 设为 1 以绕过 verum check 持久化 CheckCache
 VERUM_STUDIO_HOST           # verum studio / verum-studio 的默认 --host
 VERUM_STUDIO_PUBLIC_ORIGIN  # Studio 反向代理使用的逗号分隔 --public-origin 列表
 VERUM_STUDIO_TOKEN          # 预共享的 Studio 会话令牌（>= 24 个字符）
 ```
+
+SMT 路由遥测通过 `verum build --smt-stats` 或 `verum.toml` 中的 `[verify].enable_telemetry` / `[verify].persist_stats` 配置，而非通过环境变量配置。
 
 `verum package publish` 会优先于凭据文件读取 `VERUM_REGISTRY_TOKEN`。认证与发布要求请参阅 [Cog 包](/zh/docs/tooling/cog-packages#publishing)。
 

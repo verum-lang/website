@@ -4,7 +4,7 @@ title: Правила лінтера
 description: "Документація Verum: правила лінтера."
 locale: "uk"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/uk/docs/reference/lint-rules"
 ---
 
@@ -393,10 +393,9 @@ fn render(scene: &Scene) { … }        // без спрацювання
 ### `cbgr-hotspot` — *info* {#cbgr-hotspot-info}
 
 Щільний цикл із багатьма розіменуваннями посилань під керуванням CBGR
-(посилань із поколіннями та повноваженнями). Кожне розіменування коштує ~15 нс;
-підвищення до `&checked` (безпека якого доведена компілятором) зменшує
-вартість до 0 нс. Поріг задається параметром конфігурації
-`[lint.rules.cbgr-hotspot].loop-iteration-threshold`.
+(посилань із поколіннями та повноваженнями). Кожне розіменування має цільові
+накладні витрати `< 15 ns`; підвищення до `&checked` (безпека якого доведена
+компілятором) зменшує їх до 0 нс.
 
 ```verum
 let n = vec.len();
@@ -513,8 +512,8 @@ Verum або колись був допустимий і згодом видал
 ### `todo-in-code` — *warn* {#todo-in-code-warn}
 
 Коментар `TODO` / `FIXME` / `HACK` у продакшн-коді (тобто не в `tests/` /
-`benches/`). Типова конфігурація вимагає, щоб `TODO` посилався на задачу
-(issue) — див. `[lint.rules.todo-in-code]`.
+`benches/`). Налаштовуйте серйозність або приглушуйте для окремих шляхів через
+`[lint.severity]` або `[lint.per_file_overrides]`.
 
 ### `single-variant-match` — *hint* {#single-variant-match-hint}
 
@@ -541,8 +540,8 @@ if let Some(v) = maybe_value {
 ### `shadow-binding` — *info* {#shadow-binding-info}
 
 Зв'язування `let` затінює зв'язування із зовнішньої області видимості.
-Затінення змінної циклу типово звільнене від перевірки
-(`[lint.rules.shadow-binding] allow-shadow-of-loop-var = true`).
+Приглушуйте локально за допомогою `@allow("shadow-binding")` або змінюйте
+серйозність у `[lint.severity]`.
 
 ```verum
 let x = 1;
@@ -819,6 +818,14 @@ enabled = true
 рівень хибних спрацювань низький, бо ці токени практично ніколи не з'являються
 в безпечному коді.
 
+### `bool-eq-in-conjunction` — *warn* {#bool-eq-in-conjunction-warn}
+
+Прохід верифікації на основі AST (`BoolEqInConjunctionPass` у
+`lint_engine.rs`), який позначає перевірки булевої рівності всередині
+логічних кон'юнкцій (наприклад, `flag == true && ...` або `a == false && ...`),
+де прямий булевий предикат або заперечення зрозуміліші й дозволяють уникнути
+надлишкового кодування в SMT.
+
 ## Зведена таблиця серйозності та категорій {#severity-category-cross-reference}
 
 | Правило | Кат. | Типово | Реалізація |
@@ -828,6 +835,7 @@ enabled = true
 | `mutable-capture-in-spawn` | safety | error | текстове сканування |
 | `empty-refinement-bound` | verification | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verification | warn | текстове сканування |
+| `bool-eq-in-conjunction` | verification | warn | **AST** (lint_engine.rs) |
 | `unused-import` | style | warn | текстове сканування |
 | `missing-error-context` | safety | warn | текстове сканування |
 | `large-copy` | performance | warn | текстове сканування |
@@ -857,6 +865,15 @@ enabled = true
 | `max-fn-params` | style | hint | **AST** |
 | `max-match-arms` | style | hint | **AST** |
 | `public-must-have-doc` | style | hint | **AST** |
+| `circular-import` | style | error | **AST** (корпус) |
+| `orphan-module` | style | hint | **AST** (корпус) |
+| `unused-public` | style | hint | **AST** (корпус, опціонально) |
+| `unused-private` | style | hint | **AST** (корпус) |
+| `dead-module` | style | hint | **AST** (корпус) |
+| `inconsistent-public-doc` | style | hint | **AST** (корпус, опціонально) |
+| `mount-cycle-via-stdlib` | style | warn | **AST** (корпус) |
+| `pub-exports-unsafe` | safety | warn | текстове сканування |
+| `parse-error` | safety | error | метаправило парсера |
 | `custom-ast-rule` | style | warn | **AST** (користувацьке) |
 | `shadow-binding` | style | info | текстове сканування |
 

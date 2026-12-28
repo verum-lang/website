@@ -4,7 +4,7 @@ title: CLI 명령어
 description: "Verum 문서: CLI 명령어."
 locale: "ko"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/ko/docs/reference/cli-commands"
 ---
 
@@ -251,8 +251,7 @@ Verum의 정적 분석 스위트입니다. `verum.toml`의 `[lint]` 블록을 �
 
 플래그(기존 `--fix` / `--deny-warnings` 확장):
 
-- `--fix` — 가능한 경우 자동 수정을 적용합니다. `[lint.policy].auto_fix`를 따릅니다
-  (기본값 `safe-only`).
+- `--fix` — 가능한 경우 자동 수정을 적용합니다.
 - `--deny-warnings` — 모든 경고를 오류로 처리합니다(CI 게이트).
 - `--profile <NAME>` — `[lint.profiles.<NAME>]`를 적용합니다. `VERUM_LINT_PROFILE`
   환경 변수를 통해서도 선택할 수 있습니다.
@@ -1094,14 +1093,16 @@ verum completions fish  > ~/.config/fish/completions/verum.fish
 ```
 VERUM_HOME                  # 툴체인 루트(기본값 ~/.verum)
 VERUM_LOG                   # 로그 수준(trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # 검증 라우팅 텔레메트리 방출
-VERUM_TARGET_DIR            # 기본 출력 디렉터리
 VERUM_REGISTRY_TOKEN        # 패키지 배포용 Bearer 토큰
 VERUM_NO_CHECK_CACHE        # 1로 설정 시 verum check 영구 CheckCache 우회
 VERUM_STUDIO_HOST           # verum studio / verum-studio의 기본 --host
 VERUM_STUDIO_PUBLIC_ORIGIN  # Studio 리버스 프록시용 쉼표로 구분된 --public-origin 목록
 VERUM_STUDIO_TOKEN          # 사전 공유 Studio 세션 토큰(>= 24자)
 ```
+
+SMT 라우팅 텔레메트리는 환경 변수가 아니라 `verum build --smt-stats` 또는
+`verum.toml`의 `[verify].enable_telemetry` / `[verify].persist_stats`를 통해
+구성합니다.
 
 `verum package publish`는 자격 증명 파일보다 `VERUM_REGISTRY_TOKEN`을 먼저 읽습니다.
 인증 및 배포 요구사항은 [Cog 패키지](/ko/docs/tooling/cog-packages#publishing)를 참고하시기 바랍니다.

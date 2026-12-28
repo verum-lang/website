@@ -4,7 +4,7 @@ title: Команды CLI
 description: "Документация Verum: команды CLI."
 locale: "ru"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/ru/docs/reference/cli-commands"
 ---
 
@@ -259,8 +259,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 
 Флаги (расширяющие существующие `--fix` / `--deny-warnings`):
 
-- `--fix` — применить автоматические исправления, где это возможно; учитывает `[lint.policy].auto_fix`
-  (по умолчанию `safe-only`).
+- `--fix` — применить автоматические исправления, где это возможно.
 - `--deny-warnings` — превратить каждое предупреждение в ошибку (контрольная точка CI).
 - `--profile <NAME>` — применить `[lint.profiles.<NAME>]`. Также выбирается
   через переменную окружения `VERUM_LINT_PROFILE`.
@@ -1190,14 +1189,16 @@ argument '--tier' found`. Вместо этого у неё есть собст�
 ```
 VERUM_HOME                  # корень инструментария (по умолчанию ~/.verum)
 VERUM_LOG                   # уровень логирования (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # выводить телеметрию маршрутизации верификации
-VERUM_TARGET_DIR            # выходной каталог по умолчанию
 VERUM_REGISTRY_TOKEN        # bearer-токен для публикации пакетов
 VERUM_NO_CHECK_CACHE        # установите 1, чтобы обойти персистентный CheckCache команды verum check
 VERUM_STUDIO_HOST           # значение --host по умолчанию для verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # список --public-origin через запятую для обратных прокси Studio
 VERUM_STUDIO_TOKEN          # предварительно заданный токен сессии Studio (>= 24 символов)
 ```
+
+Телеметрия маршрутизации SMT настраивается с помощью флага `verum build --smt-stats` или
+параметров `[verify].enable_telemetry` / `[verify].persist_stats` в `verum.toml`,
+а не через переменную окружения.
 
 `verum package publish` читает `VERUM_REGISTRY_TOKEN` до обращения к своему файлу
 учётных данных. Требования к аутентификации и публикации см. в разделе

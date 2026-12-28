@@ -4,7 +4,7 @@ title: Реєстр атрибутів
 description: "Повний довідник атрибутів оголошень у Verum, їхніх допустимих цілей, аргументів і правил валідації."
 locale: "uk"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/uk/docs/reference/attribute-registry"
 ---
 
@@ -32,7 +32,8 @@ slug: "/uk/docs/reference/attribute-registry"
 
 Крім того, `@repr` на функції безумовно відхиляється як помилка компіляції
 під час валідації цілей конвеєра
-(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`).
+(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`,
+що викликається з `phase_type_check`).
 
 **Наразі незареєстровані атрибути (видають `W0400`):** наведені нижче імена
 задокументовані як проєктні або непідтримувані анотації й **не** зареєстровані

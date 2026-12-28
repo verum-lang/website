@@ -388,9 +388,8 @@ fn render(scene: &Scene) { … }        // silenced
 ### `cbgr-hotspot` — *info*
 
 A tight loop with many CBGR-managed reference dereferences. Each
-deref pays ~15 ns; promoting to `&checked` (compiler-proven safe)
-collapses to 0 ns. Threshold is the
-`[lint.rules.cbgr-hotspot].loop-iteration-threshold` config knob.
+deref pays a `< 15 ns` target overhead; promoting to `&checked`
+(compiler-proven safe) collapses it to 0 ns.
 
 ```verum
 let n = vec.len();
@@ -504,8 +503,8 @@ the arm (let the `_` catch-all handle it) or add a body.
 ### `todo-in-code` — *warn*
 
 A `TODO` / `FIXME` / `HACK` comment in production code (i.e. not in
-`tests/` / `benches/`). The default config requires `TODO` to
-reference an issue — see `[lint.rules.todo-in-code]`.
+`tests/` / `benches/`). Configure severity or suppress per path via
+`[lint.severity]` or `[lint.per_file_overrides]`.
 
 ### `single-variant-match` — *hint*
 
@@ -532,9 +531,9 @@ visible to readers.
 
 ### `shadow-binding` — *info*
 
-A `let` binding shadows a binding from an outer scope. Loop-variable
-shadows are exempt by default (`[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true`).
+A `let` binding shadows a binding from an outer scope. Suppress
+locally with `@allow("shadow-binding")` or adjust severity under
+`[lint.severity]`.
 
 ```verum
 let x = 1;
@@ -812,6 +811,14 @@ public API boundary. The signature scan is text-level on the
 declaration's source; the false-positive rate is low because
 those tokens essentially never appear in safe code.
 
+### `bool-eq-in-conjunction` — *warn*
+
+An AST-driven verification pass (`BoolEqInConjunctionPass` in
+`lint_engine.rs`) that flags boolean-equality checks inside logical
+conjunctions (for example `flag == true && ...` or `a == false && ...`)
+where a direct boolean predicate or negation is clearer and avoids
+redundant SMT encoding.
+
 ## Severity / category cross-reference
 
 | Rule | Cat. | Default | Implementation |
@@ -821,6 +828,7 @@ those tokens essentially never appear in safe code.
 | `mutable-capture-in-spawn` | safety | error | text-scan |
 | `empty-refinement-bound` | verification | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verification | warn | text-scan |
+| `bool-eq-in-conjunction` | verification | warn | **AST** (lint_engine.rs) |
 | `unused-import` | style | warn | text-scan |
 | `missing-error-context` | safety | warn | text-scan |
 | `large-copy` | performance | warn | text-scan |
@@ -850,6 +858,15 @@ those tokens essentially never appear in safe code.
 | `max-fn-params` | style | hint | **AST**  |
 | `max-match-arms` | style | hint | **AST**  |
 | `public-must-have-doc` | style | hint | **AST**  |
+| `circular-import` | style | error | **AST** (corpus) |
+| `orphan-module` | style | hint | **AST** (corpus) |
+| `unused-public` | style | hint | **AST** (corpus, opt-in) |
+| `unused-private` | style | hint | **AST** (corpus) |
+| `dead-module` | style | hint | **AST** (corpus) |
+| `inconsistent-public-doc` | style | hint | **AST** (corpus, opt-in) |
+| `mount-cycle-via-stdlib` | style | warn | **AST** (corpus) |
+| `pub-exports-unsafe` | safety | warn | text-scan |
+| `parse-error` | safety | error | parser meta-rule |
 | `custom-ast-rule` | style | warn | **AST** (user-authored) |
 | `shadow-binding` | style | info | text-scan |
 

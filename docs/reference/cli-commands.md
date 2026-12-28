@@ -253,8 +253,7 @@ to Verum).
 
 Flags (extending the existing `--fix` / `--deny-warnings`):
 
-- `--fix` — apply autofixes where available; honours `[lint.policy].auto_fix`
-  (`safe-only` by default).
+- `--fix` — apply autofixes where available.
 - `--deny-warnings` — every warning becomes an error (CI gate).
 - `--profile <NAME>` — apply `[lint.profiles.<NAME>]`. Selectable
   also via `VERUM_LINT_PROFILE` env var.
@@ -1171,14 +1170,16 @@ prefixes. Typos trigger "did you mean" suggestions.
 ```
 VERUM_HOME                  # toolchain root (default ~/.verum)
 VERUM_LOG                   # log level (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # emit verification routing telemetry
-VERUM_TARGET_DIR            # default output directory
 VERUM_REGISTRY_TOKEN        # bearer token for package publish
 VERUM_NO_CHECK_CACHE        # set to 1 to bypass verum check persistent CheckCache
 VERUM_STUDIO_HOST           # default --host for verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # comma-separated --public-origin list for Studio reverse proxies
 VERUM_STUDIO_TOKEN          # pre-shared Studio session token (>= 24 chars)
 ```
+
+SMT routing telemetry is configured via `verum build --smt-stats` or
+`[verify].enable_telemetry` / `[verify].persist_stats` in `verum.toml`
+rather than an environment variable.
 
 `verum package publish` reads `VERUM_REGISTRY_TOKEN` before its credentials
 file. See [Cog packages](/docs/tooling/cog-packages#publishing) for authentication

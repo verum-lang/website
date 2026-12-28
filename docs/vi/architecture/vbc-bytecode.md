@@ -4,7 +4,7 @@ title: Mã byte VBC
 description: "Tài liệu Verum: Mã byte VBC."
 locale: "vi"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/vi/docs/architecture/vbc-bytecode"
 ---
 
@@ -65,13 +65,13 @@ fn main() {
 | Mục tiêu | Lệnh | Ghi chú |
 |---|---|---|
 | Thực thi trực tiếp trên trình thông dịch VBC Tầng 0 | `verum run --interp src/main.vr` | Bỏ qua sinh mã LLVM cho chu trình sửa-chạy dưới một giây |
-| Kiểm tra phiên bản định dạng VBC của trình biên dịch và tính tương thích lưu trữ | `verum vbc-version` | In ra phiên bản lược đồ/định dạng VBC đang hoạt động |
+| Kiểm tra phiên bản định dạng VBC của trình biên dịch và tính tương thích lưu trữ | `verum vbc-version <ARCHIVE>` | In ra phiên bản lược đồ/định dạng VBC của một kho lưu trữ `.vbca` |
 | Đo thời gian biên dịch theo từng pha (bao gồm hạ tầng VBC) | `verum build --timings` | Phân tách theo phân tích cú pháp, kiểm tra kiểu, hạ tầng VBC và sinh mã LLVM |
 | Kiểm tra các quyết định thăng hạng tầng tham chiếu CBGR | `verum analyze --escape` | Hiển thị những tham chiếu `&T` nào được thăng hạng từ `Ref` lên `RefChecked` |
 
 ## Bản đồ mã lệnh (opcode) {#opcode-map}
 
-VBC khai báo **249 mã lệnh chính** và **972 mã lệnh con** trong **20 bảng mở rộng** (`crates/verum_vbc/src/instruction.rs`).
+VBC khai báo **249 mã lệnh chính** và **973 mã lệnh con** trong **20 bảng mở rộng** (`crates/verum_vbc/src/instruction.rs`).
 Các con số này bao gồm cả những mục dành riêng.
 
 Byte `0x82` được dành riêng trong bảng mã lệnh chính. Một ô trong bộ nhớ đệm không thể xác định hàm cần gọi.
@@ -203,7 +203,7 @@ về có một địa chỉ ổn định.
 
 Các bảng lớn nhất là `TensorSubOpcode` (152), `ExtendedSubOpcode` (109),
 `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
-`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63), và
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (64), và
 `CbgrSubOpcode` (60).
 
 ## Định dạng mô-đun {#module-format}
@@ -232,8 +232,8 @@ không sao chép (zero-copy deserialisation).
 
 ### Tính tương thích kho lưu trữ và phạm vi hiển thị trường {#archive-compatibility-and-field-visibility}
 
-Định dạng mô-đun nhị phân VBC hiện tại là **`2.156`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 156` trong `crates/verum_vbc/src/format.rs`). Vỏ chứa
+Định dạng mô-đun nhị phân VBC hiện tại là **`2.157`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 157` trong `crates/verum_vbc/src/format.rs`). Vỏ chứa
 kho lưu trữ `.vbca` bên ngoài mang phiên bản riêng của nó, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` trong
 `crates/verum_vbc/src/archive.rs`), bổ sung các trang dải byte hằng
@@ -523,13 +523,13 @@ vào và số học độ lệch phân đoạn luôn sử dụng phép cộng c�
 
 ### Bề mặt triển khai (Rust) {#implementation-surface-rust}
 
-Ranh giới tin cậy được phơi bày dưới dạng hai họ hàm khởi tạo song song
-trên crate `verum_vbc` (nới lỏng → có xác thực): `deserialize_module` /
-`deserialize_module_validated`, `VbcArchive::load_module` /
-`load_module_validated`, và `Interpreter::try_new` /
-`try_new_validated`. Lỗi xác thực xuất hiện dưới dạng
-`InterpreterError::ValidationFailed { module_name, reason }`, trong đó
-`reason` mang danh sách khiếm khuyết đã kết xuất.
+Ranh giới tin cậy được phơi bày trên crate `verum_vbc` dưới dạng các cặp
+nới lỏng/có xác thực (`deserialize_module` /
+`deserialize_module_validated` và `Interpreter::try_new` /
+`try_new_validated`), trong khi `VbcArchive::load_module` gọi vô điều
+kiện `deserialize_archive_member_validated`. Lỗi xác thực xuất hiện dưới
+dạng `InterpreterError::ValidationFailed { module_name, reason }`, trong
+đó `reason` mang danh sách khiếm khuyết đã kết xuất.
 
 ### Xác thực tại thời điểm sinh mã {#codegen-time-validation}
 
@@ -549,10 +549,11 @@ xác thực trước đó). Trình xác thực chạy trong `O(module-size)`.
 ## Trình thông dịch {#interpreter}
 
 Trình thông dịch mã byte (`verum_vbc::interpreter`) điều phối thông qua
-một bảng được chia thành **69 tệp trình xử lý** dưới
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (67 mô-đun
-trình xử lý cấp cao nhất, `mod.rs`, và `extended/float_math.rs`), được
-nhóm theo họ lệnh:
+một bảng được chia thành **89 tệp trình xử lý** dưới
+`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (75 tệp cấp
+cao nhất bao gồm `mod.rs`, cộng với 14 tệp lồng nhau trong
+`arith_extended/`, `extended/`, `memory_collections/`, `scalar_leaf/`, và
+`scalar_run/`), được nhóm theo họ lệnh:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / kiểm tra tầng và
   `CbgrExtended` (`0x78`).
@@ -586,11 +587,11 @@ một ngăn xếp lời gọi, vùng nhớ heap CBGR, và ngăn xếp ngữ cả
 ## Hạ tầng AOT (AOT lowering) {#aot-lowering}
 
 `verum_codegen::llvm::vbc_lowering` duyệt qua VBC và phát ra LLVM IR
-tương đương. Quá trình hạ tầng CBGR nhận biết tầng chọn giữa các chiến
-lược `CbgrValidated`, `DirectLoad`, và `UncheckedLoad` dựa trên mã lệnh
-của tham chiếu (`Ref` so với `RefChecked` so với `RefUnsafe`). Các mã
-lệnh khối lập phương hạ tầng xuống phép đồng nhất / truyền thẳng (xóa
-bỏ chứng minh).
+tương đương. Quá trình hạ tầng CBGR nhận biết tầng ánh xạ
+`verum_vbc::types::CbgrTier` (`Tier0` / `Tier1` / `Tier2`) sang
+`RefTier` (`Tier0` / `Tier1` / `Tier2`) dựa trên mã lệnh của tham chiếu
+(`Ref` so với `RefChecked` so với `RefUnsafe`). Các mã lệnh khối lập
+phương hạ tầng xuống phép đồng nhất / truyền thẳng (xóa bỏ chứng minh).
 
 Các ràng buộc lời gọi mảng giữ lại quyền truy cập phần tử tổng quát cho
 đến khi vùng lưu trữ vật lý được thiết lập. Hạ tầng LLVM suy ra vùng
@@ -633,9 +634,9 @@ Tạo bản kết xuất VBC dễ đọc cho con người như một phần củ
 verum build --emit-vbc
 ```
 
-Bản kết xuất được lưu tại `target/{debug,release}/<name>.vbc.txt` cùng
-với các tạo phẩm thông thường. Để xem phân tích chi tiết theo từng giai
-đoạn, hãy thêm `--timings`.
+Bản kết xuất được ghi bên cạnh tệp đầu vào dưới dạng `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`). Để xem phân tích chi tiết theo từng
+giai đoạn, hãy thêm `--timings`.
 
 ## Xem thêm {#see-also}
 

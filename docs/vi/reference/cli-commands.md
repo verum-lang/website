@@ -4,7 +4,7 @@ title: "Các lệnh CLI"
 description: "Tài liệu Verum: Các lệnh CLI."
 locale: "vi"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/vi/docs/reference/cli-commands"
 ---
 
@@ -255,8 +255,7 @@ năng lực / ngữ cảnh / tầng CBGR / kiểm chứng đặc thù của Veru
 
 Các cờ (mở rộng từ `--fix` / `--deny-warnings` hiện có):
 
-- `--fix` — áp dụng tự động sửa lỗi khi khả dụng; tuân theo `[lint.policy].auto_fix`
-  (mặc định là `safe-only`).
+- `--fix` — áp dụng tự động sửa lỗi khi khả dụng.
 - `--deny-warnings` — mọi cảnh báo đều trở thành lỗi (cổng kiểm soát CI).
 - `--profile <NAME>` — áp dụng `[lint.profiles.<NAME>]`. Cũng có thể chọn
   qua biến môi trường `VERUM_LINT_PROFILE`.
@@ -1172,14 +1171,16 @@ hợp lệ. Lỗi gõ nhầm kích hoạt gợi ý "có phải bạn muốn nói
 ```
 VERUM_HOME                  # toolchain root (default ~/.verum)
 VERUM_LOG                   # log level (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # emit verification routing telemetry
-VERUM_TARGET_DIR            # default output directory
 VERUM_REGISTRY_TOKEN        # bearer token for package publish
 VERUM_NO_CHECK_CACHE        # set to 1 to bypass verum check persistent CheckCache
 VERUM_STUDIO_HOST           # default --host for verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # comma-separated --public-origin list for Studio reverse proxies
 VERUM_STUDIO_TOKEN          # pre-shared Studio session token (>= 24 chars)
 ```
+
+Đo lường định tuyến SMT được cấu hình qua `verum build --smt-stats` hoặc
+`[verify].enable_telemetry` / `[verify].persist_stats` trong `verum.toml`
+thay vì qua biến môi trường.
 
 `verum package publish` đọc `VERUM_REGISTRY_TOKEN` trước tệp thông tin xác thực
 của nó. Xem [Các gói Cog](/vi/docs/tooling/cog-packages#publishing) để biết các yêu cầu

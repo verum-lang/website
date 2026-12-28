@@ -4,7 +4,7 @@ title: Derleme Hattı
 description: "Verum'un VBC öncelikli derleyicisinin uçtan uca aşamaları — doğrudan AST'ye ayrıştırma, meta kaydı, doğrulama, anlamsal analiz, VBC alçaltma, tekbiçimlendirme, yürütme ve bağlama."
 locale: "tr"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/tr/docs/architecture/compilation-pipeline"
 ---
 
@@ -179,7 +179,8 @@ sessizce alçaltılmak yerine çağrı noktasında reddedilir.
 
 ## Aşama 3 — Makro genişletme ve değişmez işleme {#phase-3-macro-expansion-literal-processing}
 
-- Yordamsal makrolar (`@derive`, `@meta_macro` ile kaydedilmiş işlevler).
+- Yordamsal makrolar (`@derive`, `meta fn` / `meta name(...)`,
+  `@derive_macro`, `@tagged_literal` ve `@interpolation_handler`).
 - Etiketli değişmez ayrıştırması (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …).
   Varsayılan CLI hattında `json#` ve `sh#` ayrıştırma zamanı yapısal
   denetimlerinden geçer ve `sh#` otomatik kabuk argümanı kaçışıyla alçaltılır;
@@ -416,8 +417,9 @@ geçerlilik denetimini kullanır:
   ikili içerik özeti, kaynak içeriği, standart kütüphane girdileri,
   hedef ve alçaltma yapılandırması ile anahtarlanır; birleştirilmiş çok
   modüllü projeler, LTO veya canlı IR üretimi için atlanır.
-- **SMT doğrulama önbelleği** (`target/smt-cache/`): kanonik SMT-LIB
-  yükümlülük parmak izi ve çözücü sürüm demeti ile anahtarlanır.
+- **SMT doğrulama önbelleği** (`.verum/verify-cache`, ayrıca `--closure-cache`
+  için `target/.verum_cache/closure-hashes/`): kanonik SMT-LIB yükümlülük
+  parmak izi ve çözücü sürüm demeti ile anahtarlanır.
 - **Projeye yerel stdlib önbelleği** (`target/.verum-cache/core/`):
   kaynak ağacı stdlib girdilerine karşı derlerken yerel standart
   kütüphane üstverisini önbelleğe alır; normal derlemeler önceden

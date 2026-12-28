@@ -338,22 +338,26 @@ as a production tier.
 
 ### MLIR lowering
 
-The `verum.cbgr` dialect mirrors the VBC opcodes:
+The `verum` MLIR dialect mirrors the VBC CBGR operations (`crates/verum_codegen/src/mlir/dialect/cbgr.rs`):
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-Lowering strategy is one of:
+In LLVM lowering (`crates/verum_codegen/src/llvm/vbc_lowering.rs`), each
+`verum_vbc::types::CbgrTier` maps to the corresponding `RefTier`:
 
-- `CbgrValidated` — Tier 0, emits validation against the `core/mem`
-  header contract.
-- `DirectLoad` — Tier 1, lowers to `llvm.load` directly.
-- `UncheckedLoad` — Tier 2, lowers to `llvm.load` with no
-  metadata decorations.
+- `CbgrTier::Tier0` (`RefTier::Tier0`) — managed reference; emits full
+  validation against the `core/mem` header contract.
+- `CbgrTier::Tier1` (`RefTier::Tier1`) — compiler-proven `&checked T`;
+  lowers to a direct load without a generation check.
+- `CbgrTier::Tier2` (`RefTier::Tier2`) — programmer-proven `&unsafe T`;
+  lowers to an unchecked raw load.
 
 ## Threads and concurrency
 
@@ -441,8 +445,8 @@ The configs share a uniform shape:
 |------------------------|---------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`     | Caps the abstraction level requested by `abstract_predicate`. Higher → more aggressive (less precise). |
 | `path_threshold`       | `50`    | `merge_similar_paths` skips work when path count is below this. |
-| `use_smt_equivalence`   | `true`  | Gates `check_equivalence_smt`. When `false`, the method returns the conservative "not provably equivalent" answer without invoking the SMT layer (stats counter still increments). Surfaced via `smt_equivalence_enabled()`. |
-| `use_subsumption`      | `true`  | Gates `check_subsumption_smt` symmetrically. Surfaced via `subsumption_enabled()`. |
+| `use_z3_equivalence`    | `true`  | Gates `check_equivalence_z3`. When `false`, the method returns the conservative "not provably equivalent" answer without invoking the SMT layer (stats counter still increments). Surfaced via `z3_equivalence_enabled()`. |
+| `use_subsumption`      | `true`  | Gates `check_subsumption_z3` symmetrically. Surfaced via `subsumption_enabled()`. |
 | `use_widening`         | `true`  | Master switch over `abstract_level3`. When `false`, level-3 falls back to level-2 (no widening) — preserves precision at the cost of slower convergence on deeply-nested loops. Surfaced via `widening_enabled()`. |
 | `widening_threshold`   | `3`     | When widening is enabled: widen after this many iterations on the same predicate hash. |
 | `max_cache_size`       | `10000` | Caps the abstraction / equivalence / subsumption caches to bound memory growth on long runs. |

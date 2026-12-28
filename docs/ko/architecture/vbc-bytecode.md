@@ -4,7 +4,7 @@ title: "VBC 바이트코드"
 description: "Verum 문서: VBC 바이트코드."
 locale: "ko"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/ko/docs/architecture/vbc-bytecode"
 ---
 
@@ -61,13 +61,13 @@ fn main() {
 | 목표 | 명령 | 비고 |
 |---|---|---|
 | Tier 0 VBC 인터프리터에서 직접 실행 | `verum run --interp src/main.vr` | LLVM 코드 생성을 건너뛰어 1초 미만의 수정-실행 주기를 제공합니다 |
-| 컴파일러의 VBC 포맷 버전과 아카이브 호환성 확인 | `verum vbc-version` | 활성 VBC 스키마/포맷 버전을 출력합니다 |
+| 컴파일러의 VBC 포맷 버전과 아카이브 호환성 확인 | `verum vbc-version <ARCHIVE>` | `.vbca` 아카이브의 VBC 스키마/포맷 버전을 출력합니다 |
 | 단계별 컴파일 시간 측정(VBC 로워링 포함) | `verum build --timings` | 파싱, 타입 검사, VBC 로워링 및 LLVM 코드 생성 시간을 세분화해 보여줍니다 |
 | CBGR 참조 티어 승격 결정 검사 | `verum analyze --escape` | 어떤 `&T` 참조가 `Ref`에서 `RefChecked`로 승격되는지 보여줍니다 |
 
 ## 옵코드 맵 {#opcode-map}
 
-VBC는 **기본 옵코드 249개**와 **확장 테이블 20개**에 걸쳐 **하위 옵코드 972개**를 정의합니다 (`crates/verum_vbc/src/instruction.rs`).
+VBC는 **기본 옵코드 249개**와 **확장 테이블 20개**에 걸쳐 **하위 옵코드 973개**를 정의합니다 (`crates/verum_vbc/src/instruction.rs`).
 이 수치에는 예약된 항목도 포함됩니다.
 
 기본 옵코드 표에서 `0x82` 바이트는 예약되어 있습니다. 캐시 슬롯만으로는 호출할 함수를 지정할 수 없습니다.
@@ -186,7 +186,7 @@ NaN-boxed 작은 문자열인지 힙에 할당된 `Text`인지에 관계없이
 
 가장 큰 테이블은 `TensorSubOpcode`(152), `ExtendedSubOpcode`(109),
 `GpuSubOpcode`(97), `MathSubOpcode`(84), `MlSubOpcode`(70),
-`MemSubOpcode`(67), `SimdSubOpcode`(67), `ArithSubOpcode`(63),
+`MemSubOpcode`(67), `SimdSubOpcode`(67), `ArithSubOpcode`(64),
 `CbgrSubOpcode`(60)입니다.
 
 ## 모듈 포맷 {#module-format}
@@ -215,8 +215,8 @@ metadata:            module-level attributes
 
 ### 아카이브 호환성 및 필드 가시성 {#archive-compatibility-and-field-visibility}
 
-현재 VBC 바이너리 모듈 포맷은 **`2.156`**(`crates/verum_vbc/src/format.rs`의
-`VERSION_MAJOR = 2`, `VERSION_MINOR = 156`)입니다. 외부 `.vbca` 아카이브
+현재 VBC 바이너리 모듈 포맷은 **`2.157`**(`crates/verum_vbc/src/format.rs`의
+`VERSION_MAJOR = 2`, `VERSION_MINOR = 157`)입니다. 외부 `.vbca` 아카이브
 컨테이너는 자체 버전인 **`1.2`**(`crates/verum_vbc/src/archive.rs`의
 `ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2`)를 가지며,
 가역 바이트 예측기 델타 런(delta run)을 사용하는 압축 공유 상수/타입
@@ -466,10 +466,10 @@ VBC 2.24부터 함수 디스크립터는 플래그 비트 3을 사용하여 소�
 
 ### 구현 표면(Rust) {#implementation-surface-rust}
 
-신뢰 경계는 `verum_vbc` 크레이트의 두 병렬 생성자 계열(관대한 → 검증된)로
-노출됩니다: `deserialize_module` / `deserialize_module_validated`,
-`VbcArchive::load_module` / `load_module_validated`, 그리고
-`Interpreter::try_new` / `try_new_validated`. 검증 실패는
+신뢰 경계는 `verum_vbc` 크레이트에서 관대한/검증된 쌍(`deserialize_module` /
+`deserialize_module_validated` 및 `Interpreter::try_new` / `try_new_validated`)으로
+노출되며, `VbcArchive::load_module`은 무조건
+`deserialize_archive_member_validated`를 호출합니다. 검증 실패는
 `InterpreterError::ValidationFailed { module_name, reason }`으로 나타나며,
 여기서 `reason`은 렌더링된 결함 목록을 담습니다.
 
@@ -492,8 +492,10 @@ VBC 2.24부터 함수 디스크립터는 플래그 비트 3을 사용하여 소�
 
 바이트코드 인터프리터(`verum_vbc::interpreter`)는
 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/` 아래의
-**69개 핸들러 파일**(67개의 최상위 핸들러 모듈, `mod.rs`, 그리고
-`extended/float_math.rs`)로 나뉜 테이블을 통해 계열별로 디스패치합니다:
+**89개 핸들러 파일**(`mod.rs`를 포함한 75개의 최상위 파일과
+`arith_extended/`, `extended/`, `memory_collections/`, `scalar_leaf/`,
+`scalar_run/`에 걸쳐 중첩된 14개 파일)로 나뉜 테이블을 통해 계열별로
+디스패치합니다:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / 티어 검사 및
   `CbgrExtended` (`0x78`).
@@ -524,9 +526,9 @@ VBC 2.24부터 함수 디스크립터는 플래그 비트 3을 사용하여 소�
 
 `verum_codegen::llvm::vbc_lowering`은 VBC를 순회하며 동등한 LLVM IR을
 방출합니다. 티어 인식 CBGR 로워링은 참조의 옵코드(`Ref` vs `RefChecked`
-vs `RefUnsafe`)를 기반으로 `CbgrValidated`, `DirectLoad`, `UncheckedLoad`
-전략 중 하나를 선택합니다. 큐비컬 옵코드는 항등 연산 / 패스스루(증명 소거)로
-로워링됩니다.
+vs `RefUnsafe`)를 기반으로 `verum_vbc::types::CbgrTier`(`Tier0` / `Tier1` /
+`Tier2`)를 `RefTier`(`Tier0` / `Tier1` / `Tier2`)에 매핑합니다. 큐비컬
+옵코드는 항등 연산 / 패스스루(증명 소거)로 로워링됩니다.
 
 배열 호출 바인딩은 물리적 저장소가 확립될 때까지 제네릭 원소 접근을
 유지합니다. LLVM 로워링은 선언된 배열 형태나 소스 본문 플래그가 아니라
@@ -568,8 +570,9 @@ certificate:
 verum build --emit-vbc
 ```
 
-덤프 파일은 일반 아티팩트와 함께 `target/{debug,release}/<name>.vbc.txt`에
-저장됩니다. 단계별 세부 내역을 보려면 `--timings`를 추가하십시오.
+덤프 파일은 입력 파일 옆에 `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`)로 기록됩니다. 단계별 세부 내역을
+보려면 `--timings`를 추가하십시오.
 
 ## 참고 항목 {#see-also}
 

@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Documentação do Verum: Bytecode VBC."
 locale: "pt-br"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/pt-br/docs/architecture/vbc-bytecode"
 ---
 
@@ -63,13 +63,13 @@ fn main() {
 | Objetivo | Comando | Observações |
 |---|---|---|
 | Executar diretamente no interpretador VBC de Nível 0 | `verum run --interp src/main.vr` | Ignora a geração de código LLVM para ciclos de edição e execução em menos de um segundo |
-| Verificar a versão do formato VBC do compilador e a compatibilidade de arquivos | `verum vbc-version` | Imprime a versão ativa do esquema/formato VBC |
+| Verificar a versão do formato VBC do compilador e a compatibilidade de arquivos | `verum vbc-version <ARCHIVE>` | Imprime a versão do esquema/formato VBC de um arquivo `.vbca` |
 | Medir tempos de compilação por fase (incluindo o rebaixamento para VBC) | `verum build --timings` | Detalha análise sintática, verificação de tipos, rebaixamento para VBC e geração de código LLVM |
 | Inspecionar decisões de promoção de nível de referência CBGR | `verum analyze --escape` | Mostra quais referências `&T` são promovidas de `Ref` para `RefChecked` |
 
 ## Mapa de opcodes {#opcode-map}
 
-As tabelas do VBC declaram **249 opcodes primários** e **972 sub-opcodes** em **20 tabelas de extensão** (`crates/verum_vbc/src/instruction.rs`).
+As tabelas do VBC declaram **249 opcodes primários** e **973 sub-opcodes** em **20 tabelas de extensão** (`crates/verum_vbc/src/instruction.rs`).
 Esses números incluem as entradas reservadas.
 
 O byte `0x82` é reservado na tabela de opcodes primários. Uma entrada de cache não pode determinar a função a ser chamada.
@@ -198,7 +198,7 @@ heap para que a referência retornada tenha um endereço estável.
 
 As maiores tabelas são `TensorSubOpcode` (152), `ExtendedSubOpcode`
 (109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
-`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) e
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (64) e
 `CbgrSubOpcode` (60).
 
 ## Formato do módulo {#module-format}
@@ -227,8 +227,8 @@ promete desserialização zero-copy.
 
 ### Compatibilidade de arquivos e visibilidade de campos {#archive-compatibility-and-field-visibility}
 
-O formato binário atual de módulo VBC é **`2.156`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 156` em `crates/verum_vbc/src/format.rs`). O contêiner
+O formato binário atual de módulo VBC é **`2.157`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 157` em `crates/verum_vbc/src/format.rs`). O contêiner
 externo `.vbca` carrega sua própria versão, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` em
 `crates/verum_vbc/src/archive.rs`), que adiciona páginas comprimidas de
@@ -526,13 +526,14 @@ aritmética de deslocamento de seção usa adição verificada em toda parte.
 
 ### Superfície de implementação (Rust) {#implementation-surface-rust}
 
-O limite de confiança é exposto como duas famílias paralelas de
-construtores na crate `verum_vbc` (permissivo → validado):
-`deserialize_module` / `deserialize_module_validated`,
-`VbcArchive::load_module` / `load_module_validated`, e
-`Interpreter::try_new` / `try_new_validated`. Uma falha de validação
-emerge como `InterpreterError::ValidationFailed { module_name, reason }`,
-onde `reason` carrega a lista renderizada de defeitos.
+O limite de confiança é exposto na crate `verum_vbc` como pares
+permissivo/validado (`deserialize_module` /
+`deserialize_module_validated` e `Interpreter::try_new` /
+`try_new_validated`), enquanto `VbcArchive::load_module` chama
+incondicionalmente `deserialize_archive_member_validated`. Uma falha de
+validação emerge como
+`InterpreterError::ValidationFailed { module_name, reason }`, onde
+`reason` carrega a lista renderizada de defeitos.
 
 ### Validação em tempo de geração de código {#codegen-time-validation}
 
@@ -554,10 +555,11 @@ reutilizando um módulo previamente validado). O validador executa em
 ## Interpretador {#interpreter}
 
 O interpretador de bytecode (`verum_vbc::interpreter`) despacha por meio
-de uma tabela dividida em **69 arquivos de tratadores** sob
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (67
-módulos de tratadores de nível superior, `mod.rs` e
-`extended/float_math.rs`), agrupados por família:
+de uma tabela dividida em **89 arquivos de tratadores** sob
+`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (75
+arquivos de nível superior, incluindo `mod.rs`, mais 14 aninhados em
+`arith_extended/`, `extended/`, `memory_collections/`, `scalar_leaf/` e
+`scalar_run/`), agrupados por família:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / verificações de
   nível e `CbgrExtended` (`0x78`).
@@ -592,11 +594,11 @@ contextos.
 ## Rebaixamento AOT {#aot-lowering}
 
 `verum_codegen::llvm::vbc_lowering` percorre o VBC e emite LLVM IR
-equivalente. O rebaixamento CBGR ciente de nível seleciona entre as
-estratégias `CbgrValidated`, `DirectLoad` e `UncheckedLoad` com base no
-opcode da referência (`Ref` vs `RefChecked` vs `RefUnsafe`). Opcodes
-cúbicos são rebaixados para identidade / passagem direta (apagamento de
-provas).
+equivalente. O rebaixamento CBGR ciente de nível mapeia
+`verum_vbc::types::CbgrTier` (`Tier0` / `Tier1` / `Tier2`) para
+`RefTier` (`Tier0` / `Tier1` / `Tier2`) com base no opcode da
+referência (`Ref` vs `RefChecked` vs `RefUnsafe`). Opcodes cúbicos são
+rebaixados para identidade / passagem direta (apagamento de provas).
 
 Ligações de chamadas de array retêm acesso genérico a elementos até que
 o armazenamento físico seja estabelecido. O rebaixamento LLVM deriva
@@ -639,8 +641,9 @@ Gere um despejo legível por humanos de VBC como parte de uma compilação:
 verum build --emit-vbc
 ```
 
-O despejo é gravado em `target/{debug,release}/<name>.vbc.txt` junto aos
-artefatos habituais. Para detalhamento por fase, adicione `--timings`.
+O despejo é gravado ao lado do arquivo de entrada como `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`). Para detalhamento por fase,
+adicione `--timings`.
 
 ## Veja também {#see-also}
 

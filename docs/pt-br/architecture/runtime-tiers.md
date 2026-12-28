@@ -4,7 +4,7 @@ title: Níveis e perfis de execução
 description: "Modos de execução (interpretador vs. AOT), níveis de segurança CBGR e os seis perfis de runtime segundo os quais a stdlib é organizada — com o que está implementado em cada eixo devidamente marcado."
 locale: "pt-br"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/pt-br/docs/architecture/runtime-tiers"
 ---
 
@@ -115,7 +115,7 @@ Superfícies tratadas pela camada de interceptação nativa:
 |------------|----------|
 | Shell | `sh#"..."`, `sh_check`, `sh` |
 | Sistema de arquivos | funções livres `core.io.fs.*` |
-| Ambiente | `core.env.var`, `set_var`, `remove_var` |
+| Ambiente | `core.base.env.var`, `set_var`, `remove_var` |
 | Stdin | `read_line`, `read_int`, `read_to_end` |
 | Path / PathBuf | `Path.new`, `PathBuf.from`, métodos inerentes de caminho |
 | Fábricas de Text | `Text.new`, `Text.with_capacity`, `Text.from_str`, … |

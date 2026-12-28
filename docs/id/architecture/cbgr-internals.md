@@ -4,7 +4,7 @@ title: Internal CBGR
 description: "Dokumentasi Verum: Internal CBGR."
 locale: "id"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/id/docs/architecture/cbgr-internals"
 ---
 
@@ -352,22 +352,26 @@ interaktif, bukan sebagai tingkat produksi.
 
 ### Penurunan MLIR {#mlir-lowering}
 
-Dialek `verum.cbgr` mencerminkan opcode VBC:
+Dialek MLIR `verum` mencerminkan operasi CBGR VBC (`crates/verum_codegen/src/mlir/dialect/cbgr.rs`):
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-Strategi penurunan berupa salah satu dari:
+Pada penurunan LLVM (`crates/verum_codegen/src/llvm/vbc_lowering.rs`), setiap
+`verum_vbc::types::CbgrTier` memetakan ke `RefTier` yang sesuai:
 
-- `CbgrValidated` — Tingkat 0, memancarkan validasi terhadap kontrak
-  header `core/mem`.
-- `DirectLoad` — Tingkat 1, menurunkan ke `llvm.load` secara langsung.
-- `UncheckedLoad` — Tingkat 2, menurunkan ke `llvm.load` tanpa
-  dekorasi metadata.
+- `CbgrTier::Tier0` (`RefTier::Tier0`) — referensi terkelola; memancarkan validasi
+  penuh terhadap kontrak header `core/mem`.
+- `CbgrTier::Tier1` (`RefTier::Tier1`) — `&checked T` yang terbukti oleh kompilator;
+  menurunkan ke pemuatan langsung tanpa pemeriksaan generasi.
+- `CbgrTier::Tier2` (`RefTier::Tier2`) — `&unsafe T` yang dibuktikan oleh pemrogram;
+  menurunkan ke pemuatan mentah tanpa pemeriksaan.
 
 ## Utas dan konkurensi {#threads-and-concurrency}
 
@@ -458,8 +462,8 @@ Konfigurasi-konfigurasi ini berbagi bentuk yang seragam:
 |--------|--------|------------------------|
 | `max_abstraction_level` | `4` | Membatasi tingkat abstraksi yang diminta oleh `abstract_predicate`. Lebih tinggi → lebih agresif (kurang presisi). |
 | `path_threshold` | `50` | `merge_similar_paths` melewati pekerjaan saat jumlah jalur berada di bawah nilai ini. |
-| `use_smt_equivalence` | `true` | Menggerbangi `check_equivalence_smt`. Bila `false`, metode mengembalikan jawaban konservatif "tidak dapat dibuktikan ekuivalen" tanpa memanggil lapisan SMT (penghitung statistik tetap bertambah). Dimunculkan melalui `smt_equivalence_enabled()`. |
-| `use_subsumption` | `true` | Menggerbangi `check_subsumption_smt` secara simetris. Dimunculkan melalui `subsumption_enabled()`. |
+| `use_z3_equivalence` | `true` | Menggerbangi `check_equivalence_z3`. Bila `false`, metode mengembalikan jawaban konservatif "tidak dapat dibuktikan ekuivalen" tanpa memanggil lapisan SMT (penghitung statistik tetap bertambah). Dimunculkan melalui `z3_equivalence_enabled()`. |
+| `use_subsumption` | `true` | Menggerbangi `check_subsumption_z3` secara simetris. Dimunculkan melalui `subsumption_enabled()`. |
 | `use_widening` | `true` | Sakelar utama atas `abstract_level3`. Bila `false`, tingkat-3 kembali ke tingkat-2 (tanpa pelebaran/*widening*) — mempertahankan presisi dengan harga konvergensi lebih lambat pada perulangan bersarang dalam. Dimunculkan melalui `widening_enabled()`. |
 | `widening_threshold` | `3` | Saat pelebaran diaktifkan: lebarkan setelah sekian iterasi pada hash predikat yang sama. |
 | `max_cache_size` | `10000` | Membatasi cache abstraksi / ekuivalensi / subsumsi untuk membatasi pertumbuhan memori pada eksekusi panjang. |

@@ -4,7 +4,7 @@ title: VBC 字节码
 description: "Verum 文档：VBC 字节码。"
 locale: "zh"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/zh/docs/architecture/vbc-bytecode"
 ---
 
@@ -58,13 +58,13 @@ fn main() {
 | 目标 | 命令 | 说明 |
 |---|---|---|
 | 直接在 Tier 0 VBC 解释器上执行 | `verum run --interp src/main.vr` | 跳过 LLVM 代码生成，实现亚秒级编辑-运行循环 |
-| 检查编译器的 VBC 格式版本与归档兼容性 | `verum vbc-version` | 打印当前活动的 VBC Schema / 格式版本 |
+| 检查编译器的 VBC 格式版本与归档兼容性 | `verum vbc-version <ARCHIVE>` | 打印 `.vbca` 归档文件的 VBC Schema / 格式版本 |
 | 测量分阶段编译耗时（包括 VBC 降级） | `verum build --timings` | 细分词法语法解析、类型检查、VBC 降级与 LLVM 代码生成耗时 |
 | 检查 CBGR 引用层级提升决策 | `verum analyze --escape` | 显示哪些 `&T` 引用从 `Ref` 提升为 `RefChecked` |
 
 ## 操作码映射 {#opcode-map}
 
-VBC 声明了 **249 个主操作码**和分布在 **20 张扩展表**中的 **972 个子操作码**（`crates/verum_vbc/src/instruction.rs`）。
+VBC 声明了 **249 个主操作码**和分布在 **20 张扩展表**中的 **973 个子操作码**（`crates/verum_vbc/src/instruction.rs`）。
 这些数字包含预留项。
 
 主操作码表中的字节 `0x82` 已保留。不能仅凭缓存槽位来确定要调用的函数。
@@ -177,7 +177,7 @@ VBC 中的切片是 `FatRef` 值，在 `reserved` 字段中携带 `(ptr, len, el
 
 最大的表依次为 `TensorSubOpcode` (152)、`ExtendedSubOpcode` (109)、
 `GpuSubOpcode` (97)、`MathSubOpcode` (84)、`MlSubOpcode` (70)、
-`MemSubOpcode` (67)、`SimdSubOpcode` (67)、`ArithSubOpcode` (63) 以及
+`MemSubOpcode` (67)、`SimdSubOpcode` (67)、`ArithSubOpcode` (64) 以及
 `CbgrSubOpcode` (60)。
 
 ## 模块格式 {#module-format}
@@ -205,9 +205,9 @@ metadata:            module-level attributes
 
 ### 归档兼容性与字段可见性 {#archive-compatibility-and-field-visibility}
 
-当前的 VBC 二进制模块格式版本为 **`2.156`**
+当前的 VBC 二进制模块格式版本为 **`2.157`**
 （`crates/verum_vbc/src/format.rs` 中的 `VERSION_MAJOR = 2`、
-`VERSION_MINOR = 156`）。外层的 `.vbca` 归档容器带有独立版本 **`1.2`**
+`VERSION_MINOR = 157`）。外层的 `.vbca` 归档容器带有独立版本 **`1.2`**
 （`crates/verum_vbc/src/archive.rs` 中的 `ARCHIVE_VERSION_MAJOR = 1`、
 `ARCHIVE_VERSION_MINOR = 2`），增加了带可逆字节预测器增量游程的压缩共享
 常量/类型字节范围页（`ArchiveFlags::SHARED_BASE`，通过
@@ -420,10 +420,11 @@ panic 或静默降级为更小的布局：
 
 ### 实现接口（Rust） {#implementation-surface-rust}
 
-信任边界在 `verum_vbc` crate 上以两组并行的构造器家族暴露（宽松 → 校验）：
-`deserialize_module` / `deserialize_module_validated`、
-`VbcArchive::load_module` / `load_module_validated`，以及
-`Interpreter::try_new` / `try_new_validated`。校验失败表现为
+信任边界在 `verum_vbc` crate 上以宽松/校验成对函数暴露
+（`deserialize_module` / `deserialize_module_validated` 与
+`Interpreter::try_new` / `try_new_validated`），而
+`VbcArchive::load_module` 会无条件调用
+`deserialize_archive_member_validated`。校验失败表现为
 `InterpreterError::ValidationFailed { module_name, reason }`，其中
 `reason` 携带格式化后的缺陷列表。
 
@@ -445,8 +446,9 @@ panic 或静默降级为更小的布局：
 
 字节码解释器（`verum_vbc::interpreter`）通过一张拆分在
 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/` 下的
-**69 个处理器文件**（67 个顶层处理器模块、`mod.rs` 以及
-`extended/float_math.rs`）中的分派表进行指令分派，按类别分组如下：
+**89 个处理器文件**（包括 `mod.rs` 在内的 75 个顶层文件，加上分布在
+`arith_extended/`、`extended/`、`memory_collections/`、`scalar_leaf/` 与
+`scalar_run/` 下的 14 个嵌套文件）中的分派表进行指令分派，按类别分组如下：
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / 层级检查以及
   `CbgrExtended`（`0x78`）。
@@ -475,8 +477,9 @@ panic 或静默降级为更小的布局：
 
 `verum_codegen::llvm::vbc_lowering` 遍历 VBC 并发出等效的 LLVM IR。层级
 感知的 CBGR 降级根据引用的操作码（`Ref` 与 `RefChecked` 与 `RefUnsafe`）
-在 `CbgrValidated`、`DirectLoad` 和 `UncheckedLoad` 策略之间进行选择。
-立方类型操作码则降级为恒等 / 透传（证明擦除）。
+将 `verum_vbc::types::CbgrTier`（`Tier0` / `Tier1` / `Tier2`）映射为
+`RefTier`（`Tier0` / `Tier1` / `Tier2`）。立方类型操作码则降级为恒等 /
+透传（证明擦除）。
 
 在确立物理存储之前，数组调用绑定会保留泛型元素访问。LLVM 降级从选定的
 可执行生产者推导该存储方式，而非依据声明的数组形状或源码体标志。其有界
@@ -514,9 +517,8 @@ certificate:
 verum build --emit-vbc
 ```
 
-转储文件会与常规构建产物一同输出到
-`target/{debug,release}/<name>.vbc.txt`。如需按阶段细分耗时，请添加
-`--timings`。
+转储文件会作为 `<input>.vbc.txt`（`input.with_extension("vbc.txt")`）
+写入输入文件旁。如需按阶段细分耗时，请添加 `--timings`。
 
 ## 另请参阅 {#see-also}
 

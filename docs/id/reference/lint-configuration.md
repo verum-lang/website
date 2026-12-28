@@ -4,7 +4,7 @@ title: Konfigurasi Lint
 description: "Dokumentasi Verum: Konfigurasi Lint."
 locale: "id"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "4485597efed66d56"
+canonicalSha256: "a2fb7a680f9c3c5e"
 slug: "/id/docs/reference/lint-configuration"
 ---
 
@@ -92,9 +92,6 @@ disabled = []                     # aturan yang dibungkam (sinonim: severity = "
 denied   = ["deprecated-syntax"]  # aturan yang dipaksa ke keparahan error
 allowed  = []                     # aturan yang dibungkam (kata kerja kelas lint "allow")
 warned   = []                     # aturan yang dipaksa ke warn
-
-include  = ["src/**/*.vr", "tests/**/*.vr"]
-exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 ```
 
 | Kunci | Tipe | Bawaan | Makna |
@@ -104,8 +101,6 @@ exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 | `denied` | daftar string | `[]` | Paksa keparahan menjadi `error`. |
 | `warned` | daftar string | `[]` | Paksa keparahan menjadi `warn`. |
 | `allowed` | daftar string | `[]` | Bungkam (sinonim untuk `disabled`; konvensi libtest). |
-| `include` | daftar glob | `["src/**/*.vr", "tests/**/*.vr", "benches/**/*.vr"]` | Berkas yang ditelusuri linter. |
-| `exclude` | daftar glob | `["target/**", "vendor/**"]` | Dikurangkan dari `include`. |
 
 ## Keparahan per aturan {#per-rule-severity}
 
@@ -121,57 +116,28 @@ todo-in-code       = "off"        # setara dengan disabled = ["todo-in-code"]
 
 Nilai yang diterima: `error | warn | info | hint | off`.
 
-Daftar nama aturan divalidasi saat pemuatan — salah ketik akan muncul
-sebagai `error: unknown lint rule 'unbounded-cahnnel' — did you mean 'unbounded-channel'?`.
+Jalankan `verum lint --validate-config` untuk memvalidasi nama aturan yang dirujuk,
+preset/kelompok `extends`, dan boolean kebijakan dokumentasi.
 
 ## Konfigurasi per aturan {#per-rule-configuration}
 
-Aturan dengan parameter berada di bawah `[lint.rules.<rule_name>]`:
+Tabel khusus aturan berada di bawah `[lint.rules.<rule_name>]`. Saat ini mesin
+membaca tiga tabel konfigurasi per aturan:
 
 ```toml
-[lint.rules.cbgr-hotspot]
-loop-iteration-threshold = 1000
-hot-deref-threshold      = 50
-exempt-fn-attribute      = "@hot"
+[lint.rules.unused-public]
+enabled = true
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash", "Span"]
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
-[lint.rules.max-fn-lines]
-soft-limit          = 80
-hard-limit          = 200
-exempt-fn-attribute = "@long_fn_ok"
-
-[lint.rules.max-cognitive-complexity]
-threshold           = 15
-exempt-fn-attribute = "@complex_ok"
-
-[lint.rules.todo-in-code]
-exempt-tags         = ["TODO(release)"]
-require-issue-link  = true              # wajibkan bentuk TODO dengan tautan isu
-
-[lint.rules.unbounded-channel]
-exempt-modules      = ["test.fixtures", "core.runtime.*"]
-
-[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true
-allow-mut-shadow         = false
-
-[lint.rules.unused-import]
-report-glob-imports      = true         # `mount foo.*` yang tidak cocok apa pun
-
-[lint.rules.missing-error-context]
-required-fns        = ["?", "Result.context"]
-
-[lint.rules.public-must-have-doc]
-require-since-tag    = false
-require-example-block = false
+[lint.rules.documentation-policy]
+public_must_have_doc = true
 ```
 
-Setiap aturan mendokumentasikan opsinya di `verum lint --explain
-<rule>`. Kunci yang tidak dikenal di dalam bagian aturan yang dikenal
-adalah galat.
+`LintConfig::rule_config` mendeserialisasi tabel per aturan secara permisif menggunakan
+nilai bawaan `serde::Deserialize`; kunci yang tidak dikenal di dalam tabel aturan
+diabaikan alih-alih ditolak.
 
 ## Penimpaan per berkas {#per-file-overrides}
 
@@ -184,33 +150,29 @@ Pencocokan glob (atau substring) terhadap jalur relatif:
 "benches/**"        = { allow = ["redundant-clone"] }
 ```
 
-Setiap penimpaan menerima kunci yang sama dengan tingkat atas: `allow`,
-`deny`, `warn`, `disable`, `include` (menggantikan induk), `exclude`.
+Setiap penimpaan menerima `allow`, `deny`, `warn`, dan `disable`.
 
 ## Profil {#profiles}
 
 Profil bernama dipilih melalui `verum lint --profile <name>` (atau
 variabel lingkungan `VERUM_LINT_PROFILE`). Profil mewarisi secara bawaan
-dan dapat menimpa kunci tingkat atas mana pun:
+dan menimpa `extends`, daftar keparahan, dan keparahan per aturan:
 
 ```toml
 [lint.profiles.ci]
-extends                  = "strict"
-auto_fix                 = "off"
-treat_warnings_as_errors = true
-output.format            = "sarif"
+extends = "strict"
+denied  = ["unused-import"]
 
 [lint.profiles.dev]
-extends                  = "recommended"
-auto_fix                 = "safe-only"
+extends = "recommended"
 
 [lint.profiles.legacy]
-extends                  = "relaxed"
-include                  = ["src/legacy/**/*.vr"]
-public_must_have_doc     = false
+extends  = "relaxed"
+disabled = ["public-must-have-doc"]
 ```
 
-Ini mencerminkan `[verify.profiles.<name>]`.
+Ini mencerminkan `[verify.profiles.<name>]`. Teruskan flag CLI seperti
+`--deny-warnings` atau `--format sarif` saat menjalankan `verum lint` di CI.
 
 ## Arsitektur / pelapisan {#architecture-layering}
 
@@ -218,10 +180,6 @@ Pelapisan (*layering*) dan daftar larangan mengubah batasan impor modul
 menjadi aturan yang ditegakkan secara mekanis:
 
 ```toml
-[lint.architecture]
-strict_layering = true                 # galat pada setiap impor yang dilarang
-report_metrics  = true                 # tampilkan petunjuk fan-in / fan-out
-
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
@@ -273,8 +231,6 @@ pada level tipe.
 public_api_must_refine_int        = true   # fn publik: Int → Int{ … }
 public_api_must_refine_text       = false
 require_verify_on_refined_fn      = true   # parameter tersaring mengimplikasikan @verify
-disallow_redundant_refinements    = true   # `Int{ true }` dll.
-disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
@@ -290,17 +246,11 @@ tetapi `@cap(...)` belum terdaftar di validator atribut kompilator
 [lint.capability_policy]
 require_cap_for_unsafe   = true            # `unsafe { … }` ⇒ deklarasi @cap
 require_cap_for_ffi      = true
-require_cap_for_io       = false
-unauthorised_cap_use     = "error"
-allowed_caps             = ["fs.read", "fs.write", "net.outbound"]
 ```
 
 ### `[lint.context_policy]` {#lint-contextpolicy}
 
 ```toml
-[lint.context_policy]
-allow_io_in_pure_modules = false
-
 [lint.context_policy.modules]
 "core.*"        = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*"   = { forbid_all = true }
@@ -332,7 +282,6 @@ dengan anggaran; jika tidak, lint kembali ke estimasi statis 15 ns per dereferen
 ```toml
 [lint.verification_policy]
 public_must_have_verify       = true       # fn publik ⇒ @verify(...) wajib
-default_strategy_for_lint     = "fast"     # mode yang digunakan saran otomatis
 ```
 
 ## Kebijakan dokumentasi {#documentation-policy}
@@ -340,8 +289,6 @@ default_strategy_for_lint     = "fast"     # mode yang digunakan saran otomatis
 ```toml
 [lint.documentation]
 public_must_have_doc      = true
-public_must_have_example  = false          # beban berat — aktifkan secara eksplisit
-example_must_compile      = true           # blok /// @example harus lolos `verum check`
 ```
 
 ## Kebijakan gaya di luar penamaan {#style-policy-beyond-naming}
@@ -352,38 +299,19 @@ max_line_length             = 100
 max_fn_lines                = 80
 max_fn_params               = 5
 max_match_arms              = 12
-max_cognitive_complexity    = 15
-trailing_whitespace         = "error"
 ```
 
 ## Kebijakan keparahan / keluaran / perbaikan {#severity-output-fix-policy}
 
-```toml
-[lint.policy]
-auto_fix                  = "safe-only"    # off | safe-only | all | manual
-max_issues_per_file       = 50
-treat_warnings_as_errors  = false
-sort_issues_by            = "severity"     # severity | path | rule
-group_by                  = "rule"         # rule | file | layer
-emit_disabled_summary     = true
-error_on_unknown_rule     = true           # penjaga salah ketik
+Format keluaran, penerapan perbaikan otomatis, ambang batas keparahan, dan
+promosi peringatan menjadi galat dikendalikan melalui flag CLI pada `verum lint`
+alih-alih tabel manifes `[lint.policy]` atau `[lint.output]` terpisah:
 
-[lint.output]
-format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
-colour     = "auto"
-file       = ""              # "" = stdout
-```
-
-Tingkat `auto_fix`:
-
-- `off` — jangan pernah terapkan, hanya sarankan di keluaran.
-- `safe-only` (bawaan) — terapkan aturan yang terbukti secara formal
-  tidak mengubah semantik (spasi, klon redundan, impor glob menjadi
-  eksplisit).
-- `all` — terapkan setiap aturan yang memiliki bidang `suggestion`.
-  Dapat memformat ulang demi keterbacaan; tinjau diff-nya.
-- `manual` — keluarkan diff terpadu ke `target/lint/fixes.diff` untuk
-  diterapkan oleh pengguna.
+- `--fix` — menerapkan perbaikan otomatis untuk aturan yang menyediakan suntingan terstruktur.
+- `--format pretty|human|json|sarif|github-actions|tap` — memilih format keluaran.
+- `--severity error|warn|info|hint` — tingkat keparahan minimum yang dilaporkan.
+- `--deny-warnings` / `--max-warnings <N>` — menggagalkan CI saat ada peringatan.
+- `--color auto|always|never` (atau `NO_COLOR=1`) — mengendalikan warna terminal.
 
 ## Skema keluaran {#output-schemas}
 
@@ -524,9 +452,8 @@ public fn ship_critical() { /* ... */ }
 fn experiment() { /* ... */ }
 ```
 
-`reason = "..."` diwajibkan ketika `require_allow_reason = true`
-(bawaan dalam preset `strict`). Alasan tersebut berakhir di keluaran
-`--format json` sehingga peninjau melihat *mengapa* suatu lint dibungkam.
+Argumen opsional `reason = "..."` mendokumentasikan *mengapa* suatu lint dibungkam
+bagi peninjau yang membaca kode sumber.
 
 Cakupan atribut:
 
@@ -589,25 +516,29 @@ diterapkan oleh binari.
 
 ## Aturan kustom {#custom-rules}
 
-Dua ragam: aturan **regex** (pemindaian teks — cepat, kabur, berguna
-untuk menangkap konvensi string seperti format TODO) dan aturan
-**pola AST** (sadar AST, jauh lebih presisi — aturan ini menelusuri
-modul yang telah diurai sehingga tidak mungkin terpicu pada substring
-di dalam literal string atau komentar). Sebuah aturan menyediakan tepat
-satu dari `pattern` atau `[lint.custom.ast_match]`.
+Dua ragam: aturan **pola substring** (pemindaian teks tingkat baris yang cepat
+menggunakan pencocokan substring literal melalui `line.contains`) dan aturan
+**pola AST** (sadar AST, jauh lebih presisi — aturan ini menelusuri modul
+yang telah diurai sehingga tidak mungkin terpicu pada substring di dalam literal
+string atau komentar). Sebuah aturan menyediakan tepat satu dari `pattern` atau
+`[lint.custom.ast_match]`.
 
-### Aturan regex {#regex-rules}
+### Aturan pola {#regex-rules}
 
 ```toml
 [[lint.custom]]
-name        = "no-todo-without-issue"
-pattern     = "\\bTODO(?!\\(#\\d+\\))"
-message     = "TODO must reference an issue: TODO"
+name        = "no-raw-todo"
+pattern     = "TODO:"
+message     = "TODO must reference an issue: TODO(#XXXX)"
 level       = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
-suggestion  = "TODO(#XXXX)"   # penggantian perbaikan otomatis (opsional)
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
+suggestion  = "TODO(#XXXX):"   # petunjuk manual opsional
 ```
+
+Baik `pattern` maupun `paths`/`exclude` menggunakan pencocokan substring literal
+(`line.contains(&rule.pattern)` dan `path.contains(p)`), bukan regex PCRE atau
+glob shell.
 
 ### Aturan pola AST {#ast-pattern-rules}
 
@@ -661,16 +592,16 @@ digunakan aturan bawaan berlaku secara seragam pada aturan pengguna.
 | Bidang | Wajib | Makna |
 |--------|-------|-------|
 | `name` | ya | nama aturan (kebab-case, tanpa konflik dengan aturan bawaan) |
-| `pattern` | salah satu dari pattern / ast_match | regex bergaya PCRE |
+| `pattern` | salah satu dari pattern / ast_match | substring literal yang dicocokkan per baris sumber (`line.contains`) |
 | `ast_match.kind` | salah satu dari pattern / ast_match | `method_call \| call \| attribute \| unsafe_block` |
 | `ast_match.method` | untuk `method_call` | nama metode (misalnya `"unwrap"`); kosong cocok dengan metode apa pun |
 | `ast_match.path` | untuk `call` | jalur callee bertitik (misalnya `"core.unsafe.from_raw"`); kosong cocok dengan pemanggilan bebas apa pun |
 | `ast_match.name` | untuk `attribute` | nama atribut tanpa `@` (misalnya `"deprecated"`) |
 | `message` / `description` | ya | teks yang ditampilkan |
 | `level` / `severity` | tidak | `error \| warn \| info \| hint`; bawaan `warn` |
-| `paths` | tidak | penyertaan glob |
-| `exclude` | tidak | pengecualian glob |
-| `suggestion` | tidak | teks pengganti untuk `--fix` (hanya aturan regex) |
+| `paths` | tidak | penyertaan substring jalur (`path.contains`) |
+| `exclude` | tidak | pengecualian substring jalur (`path.contains`) |
+| `suggestion` | tidak | teks petunjuk opsional yang ditampilkan bersama diagnostik |
 
 ## Preset {#presets}
 
@@ -801,20 +732,17 @@ tidak pernah mundur.
 
 ## Validasi {#validation}
 
-Galat konfigurasi harus membantu. Pemuat memvalidasi, secara berurutan:
+`verum lint --validate-config` menjalankan validator konfigurasi dan keluar
+dengan kode 0 / bukan nol — dapat digunakan di hook pra-komit dan CI. Ia memeriksa:
 
-1. **Skema** — setiap kunci dikenali; kunci yang tidak dikenal
-   mengeluarkan `error: unknown lint config key 'auto_ix' — did you mean 'auto_fix'?`.
-2. **Nama aturan** — setiap aturan yang dirujuk harus merupakan aturan
-   yang dikenal. Salah ketik menyertakan saran.
-3. **Rentang ambang batas** — nilai negatif atau di luar rentang ditolak.
-4. **Siklus profil** — siklus `extends` antarprofil ditangkap beserta
-   jejak siklusnya.
-5. **Referensi lapisan** — larangan yang merujuk lapisan yang belum
-   dideklarasikan memunculkan peringatan.
-
-`verum lint --validate-config` hanya menjalankan validator. Kode keluarnya
-adalah 0 / bukan 0 — dapat digunakan di hook pra-komit dan CI.
+1. **Pengaturan dokumentasi** — memvalidasi nilai boolean dan menolak
+   deklarasi `public_must_have_doc` yang bertentangan di `[lint]`,
+   `[lint.documentation]`, dan `[lint.rules.documentation-policy]`.
+2. **Preset / kelompok `extends`** — memverifikasi bahwa `extends` menamai
+   preset yang dikenal (`minimal`, `recommended`, `strict`, `relaxed`) atau `verum::<group>`.
+3. **Nama aturan** — memeriksa bahwa setiap aturan yang dirujuk dalam `disabled`,
+   `denied`, `allowed`, `warned`, dan `[lint.severity]` adalah aturan yang dikenal
+   (atau alias yang usang, yang memancarkan pemberitahuan migrasi).
 
 ## Contoh konfigurasi {#sample-configs}
 
@@ -849,21 +777,17 @@ require_cap_for_ffi    = true
 "core.*"      = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*" = { forbid_all = true }
 
-[lint.architecture]
-strict_layering = true
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
 adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
-public_must_have_doc     = true
-public_must_have_example = false
+public_must_have_doc = true
 
 [lint.profiles.ci]
-treat_warnings_as_errors = true
-output.format            = "sarif"
-auto_fix                 = "off"
+extends = "strict"
+denied  = ["unused-import"]
 ```
 
 ### Basis kode riset — saran khusus IDE {#a-research-codebase-ide-only-suggestions}

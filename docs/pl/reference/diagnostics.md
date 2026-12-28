@@ -4,7 +4,7 @@ title: Kody diagnostyczne
 description: "Kody diagnostyczne, na które najprawdopodobniej natrafisz, ich znaczenie oraz najczęstsze przyczyny."
 locale: "pl"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "64f67fe8ccc9c1a9"
+canonicalSha256: "38fe76912fe3afb8"
 slug: "/pl/docs/reference/diagnostics"
 ---
 
@@ -123,10 +123,11 @@ słowo kluczowe Rusta (`E0E0`), nazwa typu Rusta (`E0E1`), wywołanie makra
 `name!(...)` (`E0E2`). Są to jedyne trzy kody w całym rejestrze, których opis
 w ogóle wspomina o języku Rust.
 
-Rejestr obejmuje trzy schematy kodów błędów — trzycyfrowe, czterocyfrowe oraz
-szesnastkowe kody parsowania — a także kody ostrzeżeń (`W…`). Poniższe sekcje
-omawiają rodziny trzycyfrowe, z którymi stykają się zwykłe programy; dla
-dowolnego kodu z któregokolwiek z trzech schematów polecenie
+Rejestr obejmuje cztery schematy kodów błędów — trzycyfrowe (`Exxx`),
+czterocyfrowe (`E0xxx`), szesnastkowe kody parsowania (`E0Axx`–`E0Exx`) oraz
+70 kodów błędów meta czasu kompilacji (`M000`–`M607`) — a także kody ostrzeżeń
+(`W…`). Poniższe sekcje omawiają rodziny trzycyfrowe, z którymi stykają się
+zwykłe programy; dla dowolnego kodu z któregokolwiek ze schematów polecenie
 `verum explain <code>` wypisuje jego wpis, a dla `E0E2` wypisuje pełną
 tabelę mapowania z języka Rust na Verum.
 
@@ -482,8 +483,8 @@ nazwy pod [`E105`](#name-resolution-e1xx).
 ## Asynchroniczność — `E7xx`, FFI — `E8xx`, Wewnętrzne — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
 :::warning{title="Większość kodów w tych zakresach jest zarezerwowana"}
-Tylko trzy kody w tej tabeli (`E803`, `E804` oraz `E808`) są aktywnie
-emitowane przez kompilator. Pozostałych dziewięć (`E700`–`E702`, `E800`–`E802`
+Tylko cztery kody w tej tabeli (`E707`, `E803`, `E804` oraz `E808`) są aktywnie
+emitowane przez kompilator. Pozostałych dziesięć (`E700`–`E702`, `E800`–`E802`
 oraz `E900`–`E902`) to zarezerwowane wpisy rejestru bez miejsc emisji.
 
 | Kod | Znaczenie | Emitowany? |
@@ -491,6 +492,7 @@ oraz `E900`–`E902`) to zarezerwowane wpisy rejestru bez miejsc emisji.
 | `E700` | future anulowane niespodziewanie | nie |
 | `E701` | naruszenie granicy asynchroniczności | nie |
 | `E702` | błąd dołączenia zadania | nie |
+| `E707` | wywołanie niebezpiecznej funkcji lub implementacja niebezpiecznego protokołu wymaga bloku `unsafe` lub `unsafe implement` | tak |
 | `E800` | niebezpieczne naruszenie FFI | nie |
 | `E801` | niezgodność ABI | nie |
 | `E802` | dereferencja wskaźnika null w FFI | nie |
@@ -503,7 +505,7 @@ oraz `E900`–`E902`) to zarezerwowane wpisy rejestru bez miejsc emisji.
 
 Zarezerwowane kody są wymienione, ponieważ istnieją w rejestrze diagnostycznym,
 a `verum explain <code>` je dokumentuje. Błędy asynchroniczności i FFI inne niż
-`E803`, `E804` i `E808` pojawiają się jako błędy typów `E4xx` lub `E504`
+`E707`, `E803`, `E804` i `E808` pojawiają się jako błędy typów `E4xx` lub `E504`
 (`.await` poza kontekstem asynchronicznym), natomiast wewnętrzne błędy
 kompilatora przerywają wykonanie ze śladem stosu zamiast zakodowanego
 komunikatu diagnostycznego.

@@ -4,7 +4,7 @@ title: Potok kompilacji
 description: "Kompleksowe fazy kompilatora Verum w architekturze VBC-first — parsowanie bezpośrednio do AST, rejestracja meta-funkcji, weryfikacja, analiza semantyczna, obniżanie do VBC, monomorfizacja, wykonywanie oraz konsolidacja."
 locale: "pl"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/pl/docs/architecture/compilation-pipeline"
 ---
 
@@ -174,7 +174,8 @@ zanim zostanie otypowana lub po cichu obniżona.
 
 ## Faza 3 — Rozwijanie makr i przetwarzanie literałów {#phase-3-macro-expansion-literal-processing}
 
-- Makra proceduralne (`@derive`, funkcje zarejestrowane za pomocą `@meta_macro`).
+- Makra proceduralne (`@derive`, `meta fn` / `meta name(...)`,
+  `@derive_macro`, `@tagged_literal` oraz `@interpolation_handler`).
 - Parsowanie literałów ze znacznikami (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). W
   domyślnym potoku CLI literały `json#` oraz `sh#` przechodzą sprawdzenia
   strukturalne w czasie parsowania, a `sh#` jest obniżane z automatycznym
@@ -401,7 +402,8 @@ i sprawdzenia ważności zamiast jednej zunifikowanej pamięci podręcznej:
   kluczowana skrótem treści pliku binarnego kompilatora, treścią źródła,
   danymi wejściowymi biblioteki standardowej, celem oraz konfiguracją obniżania;
   pomijana przy scalonych projektach wielomodułowych, LTO oraz emisji IR na żywo.
-- **Pamięć podręczna weryfikacji SMT** (`target/smt-cache/`): kluczowana
+- **Pamięć podręczna weryfikacji SMT** (`.verum/verify-cache`, oraz
+  `target/.verum_cache/closure-hashes/` dla `--closure-cache`): kluczowana
   kanonicznym odciskiem zobowiązania SMT-LIB oraz krotką wersji solwera.
 - **Lokalna dla projektu pamięć podręczna stdlib** (`target/.verum-cache/core/`):
   buforuje lokalne metadane biblioteki standardowej podczas budowania ze źródeł

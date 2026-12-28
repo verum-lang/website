@@ -4,7 +4,7 @@ title: "Cơ chế bên trong CBGR"
 description: "Tài liệu Verum: Cơ chế bên trong CBGR."
 locale: "vi"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/vi/docs/architecture/cbgr-internals"
 ---
 
@@ -353,22 +353,26 @@ phát triển tương tác hơn là một tầng sản xuất.
 
 ### Hạ bậc MLIR {#mlir-lowering}
 
-Phương ngữ `verum.cbgr` phản ánh các opcode VBC:
+Phương ngữ MLIR `verum` phản ánh các phép toán CBGR của VBC (`crates/verum_codegen/src/mlir/dialect/cbgr.rs`):
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-Chiến lược hạ bậc là một trong ba dạng:
+Trong quá trình hạ bậc LLVM (`crates/verum_codegen/src/llvm/vbc_lowering.rs`),
+mỗi `verum_vbc::types::CbgrTier` ánh xạ tới `RefTier` tương ứng:
 
-- `CbgrValidated` — Tầng 0, phát ra mã kiểm tra đối chiếu với hợp đồng
-  header `core/mem`.
-- `DirectLoad` — Tầng 1, hạ bậc trực tiếp thành `llvm.load`.
-- `UncheckedLoad` — Tầng 2, hạ bậc thành `llvm.load` không kèm trang
-  trí siêu dữ liệu.
+- `CbgrTier::Tier0` (`RefTier::Tier0`) — tham chiếu được quản lý; phát ra mã
+  kiểm tra hợp lệ đầy đủ đối chiếu với hợp đồng header `core/mem`.
+- `CbgrTier::Tier1` (`RefTier::Tier1`) — `&checked T` được trình biên dịch
+  chứng minh an toàn; hạ bậc thành phép nạp trực tiếp không cần kiểm tra thế hệ.
+- `CbgrTier::Tier2` (`RefTier::Tier2`) — `&unsafe T` được lập trình viên
+  chứng minh an toàn; hạ bậc thành phép nạp thô không kiểm tra.
 
 ## Luồng và đồng thời {#threads-and-concurrency}
 
@@ -457,8 +461,8 @@ Các cấu hình chia sẻ một hình thái thống nhất:
 |--------|----------|------------------------|
 | `max_abstraction_level` | `4` | Giới hạn mức độ trừu tượng hóa được yêu cầu bởi `abstract_predicate`. Giá trị cao hơn → tích cực hơn (kém chính xác hơn). |
 | `path_threshold` | `50` | `merge_similar_paths` bỏ qua xử lý khi số lượng đường dẫn thấp hơn ngưỡng này. |
-| `use_smt_equivalence` | `true` | Kiểm soát `check_equivalence_smt`. Khi là `false`, phương thức trả về đáp án bảo thủ "không chứng minh được tương đương" mà không gọi tầng SMT (bộ đếm thống kê vẫn tăng). Được phơi bày qua `smt_equivalence_enabled()`. |
-| `use_subsumption` | `true` | Kiểm soát `check_subsumption_smt` một cách đối xứng. Được phơi bày qua `subsumption_enabled()`. |
+| `use_z3_equivalence` | `true` | Kiểm soát `check_equivalence_z3`. Khi là `false`, phương thức trả về đáp án bảo thủ "không chứng minh được tương đương" mà không gọi tầng SMT (bộ đếm thống kê vẫn tăng). Được phơi bày qua `z3_equivalence_enabled()`. |
+| `use_subsumption` | `true` | Kiểm soát `check_subsumption_z3` một cách đối xứng. Được phơi bày qua `subsumption_enabled()`. |
 | `use_widening` | `true` | Công tắc tổng cho `abstract_level3`. Khi là `false`, mức 3 lùi về mức 2 (không mở rộng) — giữ độ chính xác với chi phí hội tụ chậm hơn trên các vòng lặp lồng sâu. Được phơi bày qua `widening_enabled()`. |
 | `widening_threshold` | `3` | Khi bật mở rộng (widening): thực hiện mở rộng sau số lần lặp này trên cùng một mã băm vị từ. |
 | `max_cache_size` | `10000` | Giới hạn bộ nhớ đệm trừu tượng hóa / tương đương / bao hàm để kiềm chế tăng trưởng bộ nhớ trên các lần chạy dài. |

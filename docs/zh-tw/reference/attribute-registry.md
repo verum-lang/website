@@ -4,7 +4,7 @@ title: "屬性登錄表"
 description: "Verum 宣告屬性、有效目標、引數與驗證規則的完整參考。"
 locale: "zh-tw"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/zh-tw/docs/reference/attribute-registry"
 ---
 
@@ -25,7 +25,7 @@ slug: "/zh-tw/docs/reference/attribute-registry"
 | `W0402` | 同一個項目上出現衝突的屬性配對（`@cold` + `@hot`、`@cold` + `@inline`、`@likely` + `@unlikely`、`@vectorize` + `@no_vectorize`、`@unroll` + `@no_unroll`），或在嚴格模式（`allow_unknown = false`）下遭到拒絕的未知屬性。 |
 | `W0403` | 重複的不可重複屬性（`@inline`、`@cold`、`@hot`、`@repr`、`@derive`、`@verify`、`@specialize`、`@align`、`@packed`、`@optimize`、`@test`、`@bench`、`@ignore`、`@profile`、`@feature`）。 |
 
-此外，在管線目標驗證階段（`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`），置於函式上的 `@repr` 會無條件作為編譯錯誤遭到拒絕。
+此外，在管線目標驗證階段（`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`，從 `phase_type_check` 呼叫），置於函式上的 `@repr` 會無條件作為編譯錯誤遭到拒絕。
 
 **目前未註冊的屬性（發出 `W0400`）：** 以下名稱僅作為設計層級或不支援的註記記載於文件中，**並未**註冊於 `attr_validation.rs`：
 

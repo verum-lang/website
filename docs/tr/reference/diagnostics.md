@@ -4,7 +4,7 @@ title: "Tanılama Kodları"
 description: "Karşılaşmanız en olası tanılama kodları, anlamları ve genellikle neyin bunlara yol açtığı."
 locale: "tr"
 canonicalId: "reference/diagnostics"
-canonicalSha256: "64f67fe8ccc9c1a9"
+canonicalSha256: "38fe76912fe3afb8"
 slug: "/tr/docs/reference/diagnostics"
 ---
 
@@ -122,12 +122,13 @@ bir Rust anahtar sözcüğü (`E0E0`), bir Rust tür adı (`E0E1`), bir `name!(.
 makro çağrısı (`E0E2`). Tüm kayıt defterinde açıklamasında Rust'tan söz eden
 yalnızca bu üç kod vardır.
 
-Kayıt defteri, uyarı kodlarının (`W…`) yanı sıra üç hata kodu şemasını
-— üç basamaklı, dört basamaklı ve onaltılık ayrıştırma kodlarını —
-kapsar. Aşağıdaki bölümler sıradan programların karşılaştığı üç basamaklı
-aileleri kapsar; üç şemadan herhangi birindeki herhangi bir kod için
-`verum explain <code>` kendi girdisini yazdırır ve `E0E2` için tam
-Rust'tan Verum'a eşleme tablosunu yazdırır.
+Kayıt defteri, uyarı kodlarının (`W…`) yanı sıra dört hata kodu şemasını
+— üç basamaklı (`Exxx`), dört basamaklı (`E0xxx`), onaltılık ayrıştırma
+kodlarını (`E0Axx`–`E0Exx`) ve 70 derleme zamanı meta hata kodunu
+(`M000`–`M607`) — kapsar. Aşağıdaki bölümler sıradan programların
+karşılaştığı üç basamaklı aileleri kapsar; bu şemalardan herhangi birindeki
+herhangi bir kod için `verum explain <code>` kendi girdisini yazdırır ve
+`E0E2` için tam Rust'tan Verum'a eşleme tablosunu yazdırır.
 
 ## Ayrıştırma — `E0xx` {#parse-e0xx}
 
@@ -478,8 +479,8 @@ belirsiz adlar ise [`E105`](#name-resolution-e1xx) altında bildirilir.
 ## Eşzamansızlık — `E7xx`, FFI — `E8xx`, Dahili — `E9xx` {#async-e7xx-ffi-e8xx-internal-e9xx}
 
 :::warning{title="Bu aralıklardaki kodların çoğu ayrılmıştır"}
-Bu tablodaki yalnızca üç kod (`E803`, `E804` ve `E808`) derleyici
-tarafından etkin olarak üretilir. Diğer dokuzu (`E700`–`E702`,
+Bu tablodaki yalnızca dört kod (`E707`, `E803`, `E804` ve `E808`) derleyici
+tarafından etkin olarak üretilir. Diğer onu (`E700`–`E702`,
 `E800`–`E802` ve `E900`–`E902`) üretim yeri olmayan ayrılmış kayıt
 defteri girdileridir.
 
@@ -488,6 +489,7 @@ defteri girdileridir.
 | `E700` | gelecek beklenmedik biçimde iptal edildi | hayır |
 | `E701` | eşzamansızlık sınırı ihlali | hayır |
 | `E702` | görev birleştirme hatası | hayır |
+| `E707` | güvensiz işlev çağrısı veya güvensiz protokol gerçeklemesi bir `unsafe` bloğu veya `unsafe implement` gerektirir | evet |
 | `E800` | güvensiz FFI ihlali | hayır |
 | `E801` | ABI uyuşmazlığı | hayır |
 | `E802` | FFI içinde null işaretçi başvurusu | hayır |
@@ -500,7 +502,7 @@ defteri girdileridir.
 
 Ayrılmış kodlar, tanılama kayıt defterinde bulundukları ve
 `verum explain <code>` komutu bunları belgelediği için listelenmiştir.
-`E803`, `E804` ve `E808` dışındaki eşzamansızlık ve FFI hataları `E4xx`
+`E707`, `E803`, `E804` ve `E808` dışındaki eşzamansızlık ve FFI hataları `E4xx`
 tür hataları veya `E504` (eşzamansız bağlam dışında `.await`) olarak
 yüzeye çıkar; dahili derleyici başarısızlıkları ise kodlu bir tanılama
 yerine geri izlemeyle (backtrace) sonlanır.

@@ -4,7 +4,7 @@ title: Arquitectura de anillos de la biblioteca estándar
 description: La arquitectura acíclica de dependencias en nueve anillos de core/ de Verum, los anillos cohesivos, los perfiles de tiempo de ejecución y el archivo precompilado .vbca.
 locale: "es"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "cd0ac3e04f7a3c11"
+canonicalSha256: "fbbc4570f58539b7"
 slug: "/es/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -39,10 +39,14 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 
 ## Inicio rápido {#quick-start}
 
-Combina primitivas del Anillo 0 y colecciones/texto del Anillo 1 desde el archivo precompilado `core/` en un único script ejecutable:
+Combina primitivas del Anillo 0 (`core.base`, `core.collections.list`,
+`core.text.text`) desde el archivo precompilado `core/` en un único script
+ejecutable (el Anillo 1 contiene la capa `platform` — `sys`, `mem`, `target`,
+`sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` — y
+el Anillo 2 proporciona los paraguas `core.collections` y `core.text`):
 
 ```verum
-/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+/// Ring 0 (`core.base`, `core.collections.list`, `core.text.text`) working together in one script.
 mount core.collections.list.List;
 
 fn join_csv(items: &List<Text>) -> Text {

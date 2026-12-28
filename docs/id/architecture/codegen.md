@@ -4,7 +4,7 @@ title: Pembuatan Kode
 description: "Dokumentasi Verum: Pembuatan Kode."
 locale: "id"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/id/docs/architecture/codegen"
 ---
 
@@ -321,7 +321,7 @@ baris di bawah ini merupakan proyeksi langsung dari aksesor
 | Target | Triple target MLIR | Dialek utama | Ruang memori memref |
 |--------|--------------------|--------------|--------------------:|
 | CUDA (NVIDIA) | `nvptx64-nvidia-cuda` | `nvvm` | 1 (global perangkat) |
-| ROCm (AMD) | `amdgcn-amd-amdhsa` | `rocdl` | 1 (global perangkat) |
+| ROCm (AMD) | `amdgpu-amd-amdhsa` | `rocdl` | 1 (global perangkat) |
 | Vulkan | `spirv64-unknown-vulkan` | `spirv` | 0 (berbagi host) |
 | Metal (Apple) | `air64-apple-macos` | `metal` | 0 (berbagi host) |
 
@@ -338,11 +338,11 @@ Dua partisi alami pada permukaan `GpuTarget`:
   `meta_pin_gpu_target_round_trip_unique_and_classification` di
   `crates/verum_codegen/src/mlir/vbc_lowering.rs`.
 
-Ukuran ubin (*tile*) matmul dipilih per peluncuran oleh lintasan MLIR
-`gpu.lower-matmul-tile` berdasarkan kapabilitas perangkat yang terdeteksi
-alih-alih dideklarasikan secara statis per target — angkanya bervariasi
-menurut versi CUDA SM, varian ROCm CDNA, driver Vulkan, dan keluarga GPU
-Metal, serta tidak dapat disebutkan sebagai tabel satu-baris-per-target.
+Ukuran ubin (*tile*) matmul dipilih selama penurunan GPU MLIR berdasarkan
+kapabilitas perangkat yang terdeteksi alih-alih dideklarasikan secara
+statis per target — angkanya bervariasi menurut versi CUDA SM, varian
+ROCm CDNA, driver Vulkan, dan keluarga GPU Metal, serta tidak dapat
+disebutkan sebagai tabel satu-baris-per-target.
 
 ### Kompilasi AOT {#aot-compilation}
 
@@ -392,12 +392,11 @@ melalui interpreter Tingkat 0 dan backend AOT Tingkat 1.
 
 ### Biner GPU {#gpu-binaries}
 
-`gpu_binary.rs` merakit `.metallib` Metal, modul SPIR-V, atau blob PTX /
-HSACO dari kernel yang diturunkan MLIR dan menyematkannya ke dalam
-executable akhir melalui bagian `__TEXT,__const` penaut (macOS) atau
-bagian `.rodata.verum_gpu` khusus (Linux / Windows). Runtime mencarinya
-berdasarkan ID kernel saat peluncuran; jalur peluncuran tidak memiliki
-dependensi pada konteks MLIR yang aktif.
+`crates/verum_codegen/src/mlir/gpu_binary.rs` menyediakan utilitas inspeksi
+dan verifikasi MLIR (`GpuBinary`, `gpu_binaries`, `outlined_modules`,
+`verify_emission`) atas atribut `gpu.binary` dan `#gpu.object` yang
+dipancarkan oleh pipeline penurunan GPU, memeriksa modul perangkat yang
+telah dipisahkan (*outlined*) sebelum penautan asli.
 
 ## Penurunan autodiff {#autodiff-lowering}
 
@@ -466,15 +465,17 @@ untuk seperangkat aturan lengkap dan prosedur audit tautan per platform
 ```
 target/
 ├── debug/
-│   ├── <name>         (executable or .cog)
-│   ├── <name>.vbc     (bytecode, always emitted)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (LTO'd, stripped)
+│   └── <name>         (executable asli terkompilasi)
+├── release/
+│   └── <name>         (executable asli teroptimasi)
+└── cog-vbca/
+    └── <name>.vbca    (arsip cog prakompilasi dari `verum cog precompile`)
 ```
 
-`.cog` adalah artefak pustaka: VBC + metadata + sertifikat bukti
-opsional.
+Pembongkaran VBC tekstual (`<input>.vbc.txt`) bersifat opsional melalui
+`verum build --emit-vbc` alih-alih dipancarkan tanpa syarat pada setiap
+build. Arsip cog prakompilasi (`.vbca`) membundel bytecode VBC dan
+metadata untuk digunakan kembali lintas modul.
 
 ## Lihat juga {#see-also}
 

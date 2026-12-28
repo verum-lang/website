@@ -4,7 +4,7 @@ title: Szczegóły wewnętrzne CBGR
 description: "Dokumentacja Verum: Szczegóły wewnętrzne CBGR."
 locale: "pl"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/pl/docs/architecture/cbgr-internals"
 ---
 
@@ -350,22 +350,26 @@ na potrzeby interaktywnego programowania, a nie jako poziom produkcyjny.
 
 ### Obniżanie do MLIR {#mlir-lowering}
 
-Dialekt `verum.cbgr` odzwierciedla kody operacji VBC:
+Dialekt MLIR `verum` odzwierciedla operacje CBGR w VBC (`crates/verum_codegen/src/mlir/dialect/cbgr.rs`):
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-Strategia obniżania jest jedną z następujących:
+W obniżaniu do LLVM (`crates/verum_codegen/src/llvm/vbc_lowering.rs`) każdy
+wariant `verum_vbc::types::CbgrTier` odwzorowuje się na odpowiadający mu `RefTier`:
 
-- `CbgrValidated` — Poziom 0, emituje walidację zgodną z kontraktem
-  nagłówka `core/mem`.
-- `DirectLoad` — Poziom 1, obniża się bezpośrednio do `llvm.load`.
-- `UncheckedLoad` — Poziom 2, obniża się do `llvm.load` bez żadnych
-  adnotacji metadanych.
+- `CbgrTier::Tier0` (`RefTier::Tier0`) — referencja zarządzana; emituje pełną
+  walidację zgodną z kontraktem nagłówka `core/mem`.
+- `CbgrTier::Tier1` (`RefTier::Tier1`) — `&checked T` dowiedzione przez kompilator;
+  obniża się do bezpośredniego odczytu bez sprawdzania generacji.
+- `CbgrTier::Tier2` (`RefTier::Tier2`) — `&unsafe T` dowiedzione przez programistę;
+  obniża się do niesprawdzanego surowego odczytu.
 
 ## Wątki i współbieżność {#threads-and-concurrency}
 
@@ -452,8 +456,8 @@ Konfiguracje mają jednolitą budowę:
 |-------------------------|-----------|--------------------------------------------------------|
 | `max_abstraction_level` | `4`       | Ogranicza poziom abstrakcji żądany przez `abstract_predicate`. Wyższy → bardziej agresywny (mniej precyzyjny). |
 | `path_threshold`        | `50`      | `merge_similar_paths` pomija pracę, gdy liczba ścieżek jest poniżej tej wartości. |
-| `use_smt_equivalence`   | `true`    | Bramkuje `check_equivalence_smt`. Gdy `false`, metoda zwraca konserwatywną odpowiedź „brak dowodu równoważności” bez wywoływania warstwy SMT (licznik statystyk nadal rośnie). Udostępniane przez `smt_equivalence_enabled()`. |
-| `use_subsumption`       | `true`    | Bramkuje `check_subsumption_smt` symetrycznie. Udostępniane przez `subsumption_enabled()`. |
+| `use_z3_equivalence`    | `true`    | Bramkuje `check_equivalence_z3`. Gdy `false`, metoda zwraca konserwatywną odpowiedź „brak dowodu równoważności” bez wywoływania warstwy SMT (licznik statystyk nadal rośnie). Udostępniane przez `z3_equivalence_enabled()`. |
+| `use_subsumption`       | `true`    | Bramkuje `check_subsumption_z3` symetrycznie. Udostępniane przez `subsumption_enabled()`. |
 | `use_widening`          | `true`    | Główny przełącznik nad `abstract_level3`. Gdy `false`, poziom 3 wraca do poziomu 2 (bez poszerzania *widening*) — zachowuje precyzję kosztem wolniejszej zbieżności w głęboko zagnieżdżonych pętlach. Udostępniane przez `widening_enabled()`. |
 | `widening_threshold`    | `3`       | Gdy poszerzanie jest włączone: wykonaj poszerzanie po tylu iteracjach na tym samym skrócie predykatu. |
 | `max_cache_size`        | `10000`   | Ogranicza pamięci podręczne abstrakcji / równoważności / subsumpcji w celu ograniczenia wzrostu zużycia pamięci przy długich uruchomieniach. |

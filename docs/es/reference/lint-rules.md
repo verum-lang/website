@@ -4,7 +4,7 @@ title: Reglas de lint
 description: "Documentación de Verum: Reglas de lint."
 locale: "es"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/es/docs/reference/lint-rules"
 ---
 
@@ -403,10 +403,9 @@ fn render(scene: &Scene) { … }        // silenciada
 ### `cbgr-hotspot` — *info* {#cbgr-hotspot-info}
 
 Un bucle estrecho con muchas desreferencias de referencias gestionadas
-por CBGR. Cada desreferencia cuesta ~15 ns; promover a `&checked`
-(demostrada segura por el compilador) reduce el coste a 0 ns. El umbral
-es el parámetro de configuración
-`[lint.rules.cbgr-hotspot].loop-iteration-threshold`.
+por CBGR. Cada desreferencia conlleva una sobrecarga objetivo de `< 15 ns`;
+promover a `&checked` (demostrada segura por el compilador) la reduce a
+0 ns.
 
 ```verum
 let n = vec.len();
@@ -526,8 +525,8 @@ que el comodín `_` la gestione) o añada un cuerpo.
 ### `todo-in-code` — *warn* {#todo-in-code-warn}
 
 Un comentario `TODO` / `FIXME` / `HACK` en código de producción (es decir,
-no en `tests/` / `benches/`). La configuración predeterminada exige que
-`TODO` haga referencia a una incidencia — véase `[lint.rules.todo-in-code]`.
+no en `tests/` / `benches/`). Configure la severidad o suprímala por ruta
+mediante `[lint.severity]` o `[lint.per_file_overrides]`.
 
 ### `single-variant-match` — *hint* {#single-variant-match-hint}
 
@@ -554,9 +553,9 @@ tipo inferido para quienes leen el código.
 
 ### `shadow-binding` — *info* {#shadow-binding-info}
 
-Un enlace `let` oculta un enlace de un ámbito externo. Los sombreados de
-variables de bucle están exentos por defecto (`[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true`).
+Un enlace `let` oculta un enlace de un ámbito externo. Suprímalo
+localmente con `@allow("shadow-binding")` o ajuste la severidad bajo
+`[lint.severity]`.
 
 ```verum
 let x = 1;
@@ -843,6 +842,14 @@ pública del proyecto. El escaneo de firma opera a nivel de texto sobre el
 código fuente de la declaración; la tasa de falsos positivos es baja
 porque esos tokens prácticamente nunca aparecen en código seguro.
 
+### `bool-eq-in-conjunction` — *warn* {#bool-eq-in-conjunction-warn}
+
+Una pasada de verificación basada en el AST (`BoolEqInConjunctionPass`
+en `lint_engine.rs`) que marca comprobaciones de igualdad booleana
+dentro de conjunciones lógicas (por ejemplo `flag == true && ...` o
+`a == false && ...`) donde un predicado booleano directo o una negación
+es más claro y evita codificación SMT redundante.
+
 ## Referencia cruzada de severidad / categoría {#severity-category-cross-reference}
 
 | Regla | Cat. | Predeterminado | Implementación |
@@ -852,6 +859,7 @@ porque esos tokens prácticamente nunca aparecen en código seguro.
 | `mutable-capture-in-spawn` | seguridad | error | escaneo de texto |
 | `empty-refinement-bound` | verificación | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verificación | warn | escaneo de texto |
+| `bool-eq-in-conjunction` | verificación | warn | **AST** (lint_engine.rs) |
 | `unused-import` | estilo | warn | escaneo de texto |
 | `missing-error-context` | seguridad | warn | escaneo de texto |
 | `large-copy` | rendimiento | warn | escaneo de texto |
@@ -881,6 +889,15 @@ porque esos tokens prácticamente nunca aparecen en código seguro.
 | `max-fn-params` | estilo | hint | **AST**  |
 | `max-match-arms` | estilo | hint | **AST**  |
 | `public-must-have-doc` | estilo | hint | **AST**  |
+| `circular-import` | estilo | error | **AST** (corpus) |
+| `orphan-module` | estilo | hint | **AST** (corpus) |
+| `unused-public` | estilo | hint | **AST** (corpus, opcional) |
+| `unused-private` | estilo | hint | **AST** (corpus) |
+| `dead-module` | estilo | hint | **AST** (corpus) |
+| `inconsistent-public-doc` | estilo | hint | **AST** (corpus, opcional) |
+| `mount-cycle-via-stdlib` | estilo | warn | **AST** (corpus) |
+| `pub-exports-unsafe` | seguridad | warn | escaneo de texto |
+| `parse-error` | seguridad | error | metarregla del analizador sintáctico |
 | `custom-ast-rule` | estilo | warn | **AST** (definida por el usuario) |
 | `shadow-binding` | estilo | info | escaneo de texto |
 

@@ -4,7 +4,7 @@ title: CLI 指令
 description: "Verum 文件：CLI 指令。"
 locale: "zh-tw"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/zh-tw/docs/reference/cli-commands"
 ---
 
@@ -247,8 +247,7 @@ Verum 的靜態分析套件。可透過 `verum.toml` 中的 `[lint]` 區塊進�
 
 旗標（擴充現有的 `--fix` / `--deny-warnings`）：
 
-- `--fix` — 在可用處套用自動修正；遵循 `[lint.policy].auto_fix`
-  （預設為 `safe-only`）。
+- `--fix` — 在可用處套用自動修正。
 - `--deny-warnings` — 將所有警告視為錯誤（CI 閘門）。
 - `--profile <NAME>` — 套用 `[lint.profiles.<NAME>]`。亦可透過
   `VERUM_LINT_PROFILE` 環境變數選擇。
@@ -1090,14 +1089,14 @@ argument '--tier' found` 結束。它有自己專屬的驗證軸線（`--mode`�
 ```
 VERUM_HOME                  # 工具鏈根目錄（預設 ~/.verum）
 VERUM_LOG                   # 記錄層級（trace|debug|info|warn|error）
-VERUM_SMT_TELEMETRY         # 輸出驗證路由遙測資訊
-VERUM_TARGET_DIR            # 預設輸出目錄
 VERUM_REGISTRY_TOKEN        # 套件發佈用的 Bearer 權杖
 VERUM_NO_CHECK_CACHE        # 設為 1 可繞過 verum check 的持久化 CheckCache
 VERUM_STUDIO_HOST           # verum studio / verum-studio 的預設 --host
 VERUM_STUDIO_PUBLIC_ORIGIN  # 供 Studio 反向代理使用、以逗號分隔的 --public-origin 清單
 VERUM_STUDIO_TOKEN          # 預先共用的 Studio 工作階段權杖（>= 24 個字元）
 ```
+
+SMT 路由遙測是透過 `verum build --smt-stats` 或 `verum.toml` 中的 `[verify].enable_telemetry` / `[verify].persist_stats` 來組態，而非透過環境變數。
 
 `verum package publish` 會優先讀取 `VERUM_REGISTRY_TOKEN`，其次才讀取憑證檔案。
 認證與發佈需求請參閱 [Cog 套件](/zh-tw/docs/tooling/cog-packages#publishing)。

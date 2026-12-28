@@ -4,7 +4,7 @@ title: "Bản đồ các crate"
 description: "Tài liệu Verum: Bản đồ các crate."
 locale: "vi"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "6f7c7024bac41eb8"
+canonicalSha256: "c923fea3cec4c274"
 slug: "/vi/docs/architecture/crate-map"
 ---
 
@@ -137,11 +137,13 @@ cung cấp bộ giải ngoài nào.
 5.  verum_core, verum_kernel, verum_source_proof
 6.  verum_cbgr, verum_modules
 7.  verum_vbc
-8.  verum_types, verum_smt, verum_verification
-9.  verum_codegen
-10. verum_compiler
-11. verum_stdlib_precompiler  (build-time tool, invoked by verum_compiler/build.rs)
-12. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
+8.  verum_types
+9.  verum_smt
+10. verum_verification
+11. verum_codegen
+12. verum_compiler
+13. verum_stdlib_precompiler  (build-time tool, invoked by verum_compiler/build.rs)
+14. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
 ```
 
 Không gian làm việc con LLVM/MLIR dưới `crates/llvm/` được dựng theo thứ tự nội bộ riêng (`*_sys` → `*_derive` / `*_macro` → các lớp bọc an toàn) và được dùng bởi `verum_codegen` (còn `verum_mlir` được dùng bởi `verum_vbc`).

@@ -4,7 +4,7 @@ title: Comandi CLI
 description: "Documentazione di Verum: Comandi CLI."
 locale: "it"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/it/docs/reference/cli-commands"
 ---
 
@@ -254,8 +254,7 @@ raffinamento / capability / contesti / livelli CBGR / verifica esclusivi di Veru
 
 Flag (che estendono gli esistenti `--fix` / `--deny-warnings`):
 
-- `--fix` — applica le correzioni automatiche dove disponibili; rispetta `[lint.policy].auto_fix`
-  (`safe-only` per impostazione predefinita).
+- `--fix` — applica le correzioni automatiche dove disponibili.
 - `--deny-warnings` — ogni warning diventa un errore (gate CI).
 - `--profile <NAME>` — applica `[lint.profiles.<NAME>]`. Selezionabile
   anche tramite la variabile d'ambiente `VERUM_LINT_PROFILE`.
@@ -1172,14 +1171,16 @@ validi. Errori di battitura attivano suggerimenti «intendevi».
 ```
 VERUM_HOME                  # radice della toolchain (predefinita ~/.verum)
 VERUM_LOG                   # livello di log (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # emette la telemetria di instradamento della verifica
-VERUM_TARGET_DIR            # directory di output predefinita
 VERUM_REGISTRY_TOKEN        # token bearer per la pubblicazione di pacchetti
 VERUM_NO_CHECK_CACHE        # imposta a 1 per aggirare la CheckCache persistente di verum check
 VERUM_STUDIO_HOST           # --host predefinito per verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # elenco --public-origin separato da virgole per reverse proxy di Studio
 VERUM_STUDIO_TOKEN          # token di sessione Studio precondiviso (>= 24 caratteri)
 ```
+
+La telemetria di instradamento SMT si configura tramite `verum build --smt-stats`
+oppure `[verify].enable_telemetry` / `[verify].persist_stats` in `verum.toml`
+anziché tramite una variabile d'ambiente.
 
 `verum package publish` legge `VERUM_REGISTRY_TOKEN` prima del proprio file delle credenziali.
 Consulta [Pacchetti cog](/it/docs/tooling/cog-packages#publishing) per i requisiti di autenticazione

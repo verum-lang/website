@@ -4,7 +4,7 @@ title: 模組系統
 description: "說明載入器、登錄表、ID 配置器、關鍵字規則與方法解析如何在 Verum 編譯過程中協同運作。"
 locale: "zh-tw"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/zh-tw/docs/architecture/module-system"
 ---
 
@@ -216,7 +216,7 @@ cfg 變體確實需要平行實作時，請將各自置於專屬的 `@cfg(...)` 
 
 透過智慧指標接收者進行的欄位賦值（例如 `g.val = 100`，其中 `g: MutexGuard<Inner>`）遵循與欄位讀取相同的自動解參考規則。
 
-`check_expr_assignment_target` 的 Field 分支會透過 `protocol_checker.try_find_associated_type(ty, "Target")`
+`assignment_target_type` 的 field 分支（`crates/verum_types/src/infer/env.rs`）會透過 `protocol_checker.try_find_associated_type(ty, "Target")`
 走訪 `Deref.Target` 關聯型別鏈，直到出現具備所請求欄位的型別（或未再定義更多 `Target`）為止，上限為 8
 跳。標準程式庫的 `Deref`／`DerefMut` 協定宣告是唯一事實來源 —— 沒有硬編碼的智慧指標清單。組合鏈會自然串接：`Shared<Mutex<T>>` →
 `Mutex<T>` → `T`。

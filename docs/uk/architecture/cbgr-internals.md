@@ -4,7 +4,7 @@ title: Внутрішня будова CBGR
 description: "Документація Verum: Внутрішня будова CBGR."
 locale: "uk"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/uk/docs/architecture/cbgr-internals"
 ---
 
@@ -341,22 +341,26 @@ GPU-ядер); експериментальні точки входу JIT існ
 
 ### Зниження до MLIR {#mlir-lowering}
 
-Діалект `verum.cbgr` віддзеркалює опкоди VBC:
+MLIR-діалект `verum` віддзеркалює операції CBGR у VBC (`crates/verum_codegen/src/mlir/dialect/cbgr.rs`):
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-Стратегія зниження є однією з таких:
+Під час зниження до LLVM (`crates/verum_codegen/src/llvm/vbc_lowering.rs`) кожен
+`verum_vbc::types::CbgrTier` відображається на відповідний `RefTier`:
 
-- `CbgrValidated` — Рівень 0, генерує валідацію згідно з контрактом
-  заголовка `core/mem`.
-- `DirectLoad` — Рівень 1, знижується безпосередньо до `llvm.load`.
-- `UncheckedLoad` — Рівень 2, знижується до `llvm.load` без
-  декорацій метаданими.
+- `CbgrTier::Tier0` (`RefTier::Tier0`) — кероване посилання; генерує повну
+  валідацію згідно з контрактом заголовка `core/mem`.
+- `CbgrTier::Tier1` (`RefTier::Tier1`) — доведене компілятором `&checked T`;
+  знижується до прямого завантаження без перевірки покоління.
+- `CbgrTier::Tier2` (`RefTier::Tier2`) — доведене програмістом `&unsafe T`;
+  знижується до неперевіреного сирого завантаження.
 
 ## Потоки та конкурентність {#threads-and-concurrency}
 
@@ -444,8 +448,8 @@ CBGR надає уніфіковану поверхню налаштування
 |------------------------|------------------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`     | Обмежує рівень абстракції, запитаний у `abstract_predicate`. Вище → агресивніше (менш точно). |
 | `path_threshold`       | `50`    | `merge_similar_paths` пропускає роботу, коли кількість шляхів менша за це значення. |
-| `use_smt_equivalence`  | `true`  | Керує `check_equivalence_smt`. Коли `false`, метод повертає консервативну відповідь «не доведено еквівалентність» без виклику шару SMT (лічильник статистики все одно збільшується). Доступне через `smt_equivalence_enabled()`. |
-| `use_subsumption`      | `true`  | Керує `check_subsumption_smt` симетрично. Доступне через `subsumption_enabled()`. |
+| `use_z3_equivalence`   | `true`  | Керує `check_equivalence_z3`. Коли `false`, метод повертає консервативну відповідь «не доведено еквівалентність» без виклику шару SMT (лічильник статистики все одно збільшується). Доступне через `z3_equivalence_enabled()`. |
+| `use_subsumption`      | `true`  | Керує `check_subsumption_z3` симетрично. Доступне через `subsumption_enabled()`. |
 | `use_widening`         | `true`  | Головний перемикач над `abstract_level3`. Коли `false`, рівень 3 відкочується до рівня 2 (без розширення) — зберігає точність ціною повільнішої збіжності на глибоко вкладених циклах. Доступне через `widening_enabled()`. |
 | `widening_threshold`   | `3`     | Коли розширення увімкнено: виконувати розширення після стількох ітерацій над тим самим хешем предиката. |
 | `max_cache_size`       | `10000` | Обмежує кеші абстракції / еквівалентності / поглинання для стримування росту пам'яті на тривалих прогонах. |

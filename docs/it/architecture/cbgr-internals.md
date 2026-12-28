@@ -4,7 +4,7 @@ title: "Dettagli interni di CBGR"
 description: "Documentazione Verum: dettagli interni di CBGR."
 locale: "it"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/it/docs/architecture/cbgr-internals"
 ---
 
@@ -354,22 +354,26 @@ non come livello di produzione.
 
 ### Abbassamento MLIR {#mlir-lowering}
 
-Il dialetto `verum.cbgr` rispecchia gli opcode VBC:
+Il dialetto MLIR `verum` rispecchia le operazioni CBGR di VBC (`crates/verum_codegen/src/mlir/dialect/cbgr.rs`):
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-La strategia di abbassamento è una tra:
+Nell'abbassamento LLVM (`crates/verum_codegen/src/llvm/vbc_lowering.rs`), ciascun
+`verum_vbc::types::CbgrTier` corrisponde al relativo `RefTier`:
 
-- `CbgrValidated` — Livello 0, emette la validazione rispetto al contratto
-  dell'header `core/mem`.
-- `DirectLoad` — Livello 1, si abbassa direttamente a `llvm.load`.
-- `UncheckedLoad` — Livello 2, si abbassa a `llvm.load` senza decorazioni
-  di metadati.
+- `CbgrTier::Tier0` (`RefTier::Tier0`) — riferimento gestito; emette la
+  validazione completa rispetto al contratto dell'header `core/mem`.
+- `CbgrTier::Tier1` (`RefTier::Tier1`) — `&checked T` dimostrato dal
+  compilatore; si abbassa a una load diretta senza controllo di generazione.
+- `CbgrTier::Tier2` (`RefTier::Tier2`) — `&unsafe T` dimostrato dal
+  programmatore; si abbassa a una load raw non controllata.
 
 ## Thread e concorrenza {#threads-and-concurrency}
 
@@ -458,8 +462,8 @@ Le configurazioni condividono una forma uniforme:
 |------------------------|-------------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`         | Limita il livello di astrazione richiesto da `abstract_predicate`. Più alto → più aggressivo (meno preciso). |
 | `path_threshold`       | `50`        | `merge_similar_paths` salta il lavoro quando il conteggio dei percorsi è inferiore a questo valore. |
-| `use_smt_equivalence`  | `true`      | Controlla `check_equivalence_smt`. Quando è `false`, il metodo restituisce la risposta conservativa «non provabilmente equivalente» senza invocare lo strato SMT (il contatore delle statistiche viene comunque incrementato). Esposto tramite `smt_equivalence_enabled()`. |
-| `use_subsumption`      | `true`      | Controlla simmetricamente `check_subsumption_smt`. Esposto tramite `subsumption_enabled()`. |
+| `use_z3_equivalence`   | `true`      | Controlla `check_equivalence_z3`. Quando è `false`, il metodo restituisce la risposta conservativa «non provabilmente equivalente» senza invocare lo strato SMT (il contatore delle statistiche viene comunque incrementato). Esposto tramite `z3_equivalence_enabled()`. |
+| `use_subsumption`      | `true`      | Controlla simmetricamente `check_subsumption_z3`. Esposto tramite `subsumption_enabled()`. |
 | `use_widening`         | `true`      | Interruttore principale su `abstract_level3`. Quando è `false`, il livello 3 ripiega al livello 2 (nessun widening) — preserva la precisione al costo di una convergenza più lenta su cicli profondamente annidati. Esposto tramite `widening_enabled()`. |
 | `widening_threshold`   | `3`         | Quando il widening è abilitato: applica il widening dopo questo numero di iterazioni sullo stesso hash di predicato. |
 | `max_cache_size`       | `10000`     | Limita le cache di astrazione / equivalenza / sussunzione per contenere la crescita della memoria nelle esecuzioni lunghe. |

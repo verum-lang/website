@@ -4,7 +4,7 @@ title: Lint 规则
 description: "Verum 文档：Lint 规则。"
 locale: "zh"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/zh/docs/reference/lint-rules"
 ---
 
@@ -317,7 +317,7 @@ fn render(scene: &Scene) { … }        // 静默
 
 ### `cbgr-hotspot` — *info* {#cbgr-hotspot-info}
 
-包含大量 CBGR（基于能力与代际的引用）受管引用解引用的紧凑循环。每次解引用约花费 15 ns；提升为 `&checked`（由编译器证明安全）可降为 0 ns。阈值通过 `[lint.rules.cbgr-hotspot].loop-iteration-threshold` 配置项控制。
+包含大量 CBGR（基于能力与代际的引用）受管引用解引用的紧凑循环。每次解引用付出 `< 15 ns` 的目标开销；提升为 `&checked`（由编译器证明安全）可将其降为 0 ns。
 
 ```verum
 let n = vec.len();
@@ -410,7 +410,7 @@ Rust 风格写法或其他已弃用语法，它们无法编译为合法的 Verum
 
 ### `todo-in-code` — *warn* {#todo-in-code-warn}
 
-生产代码（即不在 `tests/` / `benches/` 下）中的 `TODO` / `FIXME` / `HACK` 注释。默认配置要求 `TODO` 必须关联工单编号——请参阅 `[lint.rules.todo-in-code]`。
+生产代码（即不在 `tests/` / `benches/` 下）中的 `TODO` / `FIXME` / `HACK` 注释。可通过 `[lint.severity]` 或 `[lint.per_file_overrides]` 配置严重级别或按路径抑制。
 
 ### `single-variant-match` — *hint* {#single-variant-match-hint}
 
@@ -434,7 +434,7 @@ if let Some(v) = maybe_value {
 
 ### `shadow-binding` — *info* {#shadow-binding-info}
 
-`let` 绑定遮蔽（shadow）了外层作用域中的绑定。默认豁免循环变量的遮蔽（`[lint.rules.shadow-binding] allow-shadow-of-loop-var = true`）。
+`let` 绑定遮蔽（shadow）了外层作用域中的绑定。可使用 `@allow("shadow-binding")` 局部抑制，或在 `[lint.severity]` 下调整严重级别。
 
 ```verum
 let x = 1;
@@ -651,6 +651,10 @@ enabled = true
 
 公共符号的签名中出现了 `&unsafe` 或 `unsafe fn`。用于在项目公共 API 边界处捕获无意间泄露的 unsafe 接口。签名扫描在声明源码的文本级别执行；由于这些词法单元几乎不会出现在安全代码中，误报率极低。
 
+### `bool-eq-in-conjunction` — *warn* {#bool-eq-in-conjunction-warn}
+
+一个基于 AST 驱动的验证 Pass（位于 `lint_engine.rs` 中的 `BoolEqInConjunctionPass`），用于标记逻辑合取内部的布尔相等性检查（例如 `flag == true && ...` 或 `a == false && ...`）；在这些场景下，直接使用布尔谓词或逻辑取反更为清晰，且能避免冗余的 SMT 编码。
+
 ## 严重级别与类别交叉索引 {#severity-category-cross-reference}
 
 | 规则 | 类别 | 默认级别 | 实现方式 |
@@ -660,6 +664,7 @@ enabled = true
 | `mutable-capture-in-spawn` | safety | error | 文本扫描 |
 | `empty-refinement-bound` | verification | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verification | warn | 文本扫描 |
+| `bool-eq-in-conjunction` | verification | warn | **AST** (lint_engine.rs) |
 | `unused-import` | style | warn | 文本扫描 |
 | `missing-error-context` | safety | warn | 文本扫描 |
 | `large-copy` | performance | warn | 文本扫描 |
@@ -689,6 +694,15 @@ enabled = true
 | `max-fn-params` | style | hint | **AST** |
 | `max-match-arms` | style | hint | **AST** |
 | `public-must-have-doc` | style | hint | **AST** |
+| `circular-import` | style | error | **AST**（语料库） |
+| `orphan-module` | style | hint | **AST**（语料库） |
+| `unused-public` | style | hint | **AST**（语料库，按需启用） |
+| `unused-private` | style | hint | **AST**（语料库） |
+| `dead-module` | style | hint | **AST**（语料库） |
+| `inconsistent-public-doc` | style | hint | **AST**（语料库，按需启用） |
+| `mount-cycle-via-stdlib` | style | warn | **AST**（语料库） |
+| `pub-exports-unsafe` | safety | warn | 文本扫描 |
+| `parse-error` | safety | error | 解析器元规则 |
 | `custom-ast-rule` | style | warn | **AST**（用户编写） |
 | `shadow-binding` | style | info | 文本扫描 |
 

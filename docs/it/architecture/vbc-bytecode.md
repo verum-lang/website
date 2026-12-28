@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Documentazione di Verum: Bytecode VBC."
 locale: "it"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/it/docs/architecture/vbc-bytecode"
 ---
 
@@ -62,13 +62,13 @@ fn main() {
 | Obiettivo | Comando | Note |
 |---|---|---|
 | Eseguire direttamente sull'interprete VBC di Livello 0 | `verum run --interp src/main.vr` | Salta la generazione del codice LLVM per cicli modifica-esecuzione inferiori al secondo |
-| Verificare la versione del formato VBC del compilatore e la compatibilità degli archivi | `verum vbc-version` | Stampa la versione attiva dello schema/formato VBC |
+| Verificare la versione del formato VBC del compilatore e la compatibilità degli archivi | `verum vbc-version <ARCHIVE>` | Stampa la versione dello schema/formato VBC di un archivio `.vbca` |
 | Misurare i tempi di compilazione per fase (incluso il lowering VBC) | `verum build --timings` | Suddivide parsing, typecheck, lowering VBC e generazione del codice LLVM |
 | Ispezionare le decisioni di promozione di livello dei riferimenti CBGR | `verum analyze --escape` | Mostra quali riferimenti `&T` vengono promossi da `Ref` a `RefChecked` |
 
 ## Mappa degli opcode {#opcode-map}
 
-Le tabelle VBC dichiarano **249 opcode primari** e **972 sotto-opcode** in **20 tabelle di estensione** (`crates/verum_vbc/src/instruction.rs`).
+Le tabelle VBC dichiarano **249 opcode primari** e **973 sotto-opcode** in **20 tabelle di estensione** (`crates/verum_vbc/src/instruction.rs`).
 Il conteggio include le voci riservate.
 
 Il byte `0x82` è riservato nella tabella degli opcode primari. Una voce della cache non può determinare la funzione da chiamare.
@@ -195,7 +195,7 @@ riferimento restituito abbia un indirizzo stabile.
 
 Le tabelle più grandi sono `TensorSubOpcode` (152), `ExtendedSubOpcode`
 (109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
-`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) e
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (64) e
 `CbgrSubOpcode` (60).
 
 ## Formato del modulo {#module-format}
@@ -224,8 +224,8 @@ zero-copy.
 
 ### Compatibilità degli archivi e visibilità dei campi {#archive-compatibility-and-field-visibility}
 
-L'attuale formato binario dei moduli VBC è **`2.156`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 156` in `crates/verum_vbc/src/format.rs`). Il contenitore
+L'attuale formato binario dei moduli VBC è **`2.157`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 157` in `crates/verum_vbc/src/format.rs`). Il contenitore
 esterno dell'archivio `.vbca` reca una propria versione, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` in
 `crates/verum_vbc/src/archive.rs`), che aggiunge pagine compresse condivise di
@@ -504,11 +504,11 @@ degli offset di sezione utilizza ovunque l'addizione controllata.
 
 ### Superficie di implementazione (Rust) {#implementation-surface-rust}
 
-Il confine di fiducia è esposto come due famiglie parallele di costruttori nel
-crate `verum_vbc` (tollerante → validato): `deserialize_module` /
-`deserialize_module_validated`, `VbcArchive::load_module` /
-`load_module_validated`, e `Interpreter::try_new` /
-`try_new_validated`. Il fallimento della validazione emerge come
+Il confine di fiducia è esposto nel crate `verum_vbc` come coppie
+tollerante/validato (`deserialize_module` / `deserialize_module_validated` e
+`Interpreter::try_new` / `try_new_validated`), mentre
+`VbcArchive::load_module` chiama incondizionatamente
+`deserialize_archive_member_validated`. Il fallimento della validazione emerge come
 `InterpreterError::ValidationFailed { module_name, reason }`, dove
 `reason` trasporta l'elenco renderizzato dei difetti.
 
@@ -531,10 +531,11 @@ riutilizza un modulo precedentemente validato). Il validatore viene eseguito in
 ## Interprete {#interpreter}
 
 L'interprete di bytecode (`verum_vbc::interpreter`) effettua il dispatch tramite una
-tabella suddivisa in **69 file gestori** sotto
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (67
-moduli gestori di primo livello, `mod.rs` ed `extended/float_math.rs`),
-raggruppati per famiglia:
+tabella suddivisa in **89 file gestori** sotto
+`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (75
+file di primo livello incluso `mod.rs`, più 14 annidati tra
+`arith_extended/`, `extended/`, `memory_collections/`, `scalar_leaf/`
+e `scalar_run/`), raggruppati per famiglia:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / controlli di livello e
   `CbgrExtended` (`0x78`).
@@ -566,10 +567,10 @@ stack delle chiamate, l'heap CBGR e lo stack dei contesti.
 ## Lowering AOT {#aot-lowering}
 
 `verum_codegen::llvm::vbc_lowering` esamina VBC ed emette LLVM IR
-equivalente. Il lowering CBGR consapevole dei livelli seleziona tra le strategie
-`CbgrValidated`, `DirectLoad` e `UncheckedLoad` in base all'opcode del
-riferimento (`Ref` vs `RefChecked` vs `RefUnsafe`). Gli opcode cubici vengono abbassati
-a identità / passthrough (cancellazione delle prove).
+equivalente. Il lowering CBGR consapevole dei livelli mappa `verum_vbc::types::CbgrTier`
+(`Tier0` / `Tier1` / `Tier2`) su `RefTier` (`Tier0` / `Tier1` / `Tier2`)
+in base all'opcode del riferimento (`Ref` vs `RefChecked` vs `RefUnsafe`).
+Gli opcode cubici vengono abbassati a identità / passthrough (cancellazione delle prove).
 
 I binding delle chiamate ad array mantengono l'accesso generico agli elementi finché l'archiviazione
 fisica non è stabilita. Il lowering LLVM deriva tale archiviazione dal
@@ -610,8 +611,9 @@ Genera un dump VBC leggibile dall'uomo come parte di una build:
 verum build --emit-vbc
 ```
 
-Il dump viene salvato in `target/{debug,release}/<name>.vbc.txt` insieme
-ai normali artefatti. Per la ripartizione per fase, aggiungi `--timings`.
+Il dump viene scritto accanto al file di input come `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`). Per la ripartizione per fase, aggiungi
+`--timings`.
 
 ## Vedi anche {#see-also}
 

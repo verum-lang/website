@@ -4,7 +4,7 @@ title: Aturan lint
 description: "Dokumentasi Verum: Aturan lint."
 locale: "id"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/id/docs/reference/lint-rules"
 ---
 
@@ -397,9 +397,8 @@ fn render(scene: &Scene) { … }        // dibungkam
 
 Perulangan rapat dengan banyak dereferensi referensi yang dikelola CBGR
 (referensi generasional berbasis kapabilitas). Setiap dereferensi memakan
-~15 ns; mempromosikannya ke `&checked` (terbukti aman oleh kompilator)
-menurunkannya menjadi 0 ns. Ambang batas diatur melalui opsi konfigurasi
-`[lint.rules.cbgr-hotspot].loop-iteration-threshold`.
+overhead target `< 15 ns`; mempromosikannya ke `&checked` (terbukti aman
+oleh kompilator) menurunkannya menjadi 0 ns.
 
 ```verum
 let n = vec.len();
@@ -517,8 +516,8 @@ tambahkan badan.
 ### `todo-in-code` — *warn* {#todo-in-code-warn}
 
 Komentar `TODO` / `FIXME` / `HACK` di kode produksi (yakni bukan di `tests/`
-/ `benches/`). Konfigurasi baku mewajibkan `TODO` merujuk ke sebuah isu —
-lihat `[lint.rules.todo-in-code]`.
+/ `benches/`). Atur tingkat keparahan atau bungkam per jalur melalui
+`[lint.severity]` atau `[lint.per_file_overrides]`.
 
 ### `single-variant-match` — *hint* {#single-variant-match-hint}
 
@@ -545,9 +544,9 @@ jelas bagi pembaca.
 
 ### `shadow-binding` — *info* {#shadow-binding-info}
 
-Pengikatan `let` membayangi (*shadow*) pengikatan dari cakupan luar.
-Pembayangan variabel perulangan dikecualikan secara baku
-(`[lint.rules.shadow-binding] allow-shadow-of-loop-var = true`).
+Pengikatan `let` membayangi (*shadow*) pengikatan dari cakupan luar. Bungkam
+secara lokal dengan `@allow("shadow-binding")` atau sesuaikan tingkat
+keparahan di bawah `[lint.severity]`.
 
 ```verum
 let x = 1;
@@ -830,6 +829,14 @@ proyek. Pemindaian tanda tangan bekerja di tingkat teks pada sumber
 deklarasi; tingkat positif palsunya rendah karena token-token tersebut
 hampir tidak pernah muncul dalam kode yang aman.
 
+### `bool-eq-in-conjunction` — *warn* {#bool-eq-in-conjunction-warn}
+
+Pass verifikasi berbasis AST (`BoolEqInConjunctionPass` di
+`lint_engine.rs`) yang menandai pemeriksaan kesetaraan boolean di dalam
+konjungsi logis (misalnya `flag == true && ...` atau `a == false && ...`)
+di mana predikat boolean langsung atau negasi lebih jelas dan menghindari
+pengodean SMT yang berlebihan.
+
 ## Referensi silang tingkat keparahan / kategori {#severity-category-cross-reference}
 
 | Aturan | Kat. | Baku | Implementasi |
@@ -839,6 +846,7 @@ hampir tidak pernah muncul dalam kode yang aman.
 | `mutable-capture-in-spawn` | safety | error | pemindaian teks |
 | `empty-refinement-bound` | verification | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verification | warn | pemindaian teks |
+| `bool-eq-in-conjunction` | verification | warn | **AST** (lint_engine.rs) |
 | `unused-import` | style | warn | pemindaian teks |
 | `missing-error-context` | safety | warn | pemindaian teks |
 | `large-copy` | performance | warn | pemindaian teks |
@@ -868,6 +876,15 @@ hampir tidak pernah muncul dalam kode yang aman.
 | `max-fn-params` | style | hint | **AST**  |
 | `max-match-arms` | style | hint | **AST**  |
 | `public-must-have-doc` | style | hint | **AST**  |
+| `circular-import` | style | error | **AST** (korpus) |
+| `orphan-module` | style | hint | **AST** (korpus) |
+| `unused-public` | style | hint | **AST** (korpus, opt-in) |
+| `unused-private` | style | hint | **AST** (korpus) |
+| `dead-module` | style | hint | **AST** (korpus) |
+| `inconsistent-public-doc` | style | hint | **AST** (korpus, opt-in) |
+| `mount-cycle-via-stdlib` | style | warn | **AST** (korpus) |
+| `pub-exports-unsafe` | safety | warn | pemindaian teks |
+| `parse-error` | safety | error | meta-aturan parser |
 | `custom-ast-rule` | style | warn | **AST** (ditulis pengguna) |
 | `shadow-binding` | style | info | pemindaian teks |
 

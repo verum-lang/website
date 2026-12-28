@@ -4,7 +4,7 @@ title: "標準ライブラリリングアーキテクチャ"
 description: "Verum core/ の 9 層非巡回依存アーキテクチャ、凝集リング、ランタイムプロファイル、および事前コンパイル済み .vbca アーカイブ。"
 locale: "ja"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "cd0ac3e04f7a3c11"
+canonicalSha256: "fbbc4570f58539b7"
 slug: "/ja/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -39,10 +39,10 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 
 ## クイックスタート {#quick-start}
 
-事前コンパイル済み `core/` アーカイブからリング 0 のプリミティブとリング 1 のコレクション／テキストを組み合わせ、単一の実行可能スクリプトとして動作させます：
+事前コンパイル済み `core/` アーカイブからリング 0 のプリミティブ（`core.base`、`core.collections.list`、`core.text.text`）を組み合わせて単一の実行可能スクリプトとして動作させます（リング 1 は `platform` レイヤー — `sys`、`mem`、`target`、`sync.atomic`、`intrinsics.lowlevel`、`simd`、`net.addr`、`base.env` — を保持し、リング 2 が `core.collections` および `core.text` のアンブレラを提供します）：
 
 ```verum
-/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+/// Ring 0 (`core.base`, `core.collections.list`, `core.text.text`) working together in one script.
 mount core.collections.list.List;
 
 fn join_csv(items: &List<Text>) -> Text {

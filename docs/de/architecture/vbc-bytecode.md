@@ -4,7 +4,7 @@ title: VBC-Bytecode
 description: "Verum-Dokumentation: VBC-Bytecode."
 locale: "de"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/de/docs/architecture/vbc-bytecode"
 ---
 
@@ -63,13 +63,13 @@ fn main() {
 | Ziel | Befehl | Hinweise |
 |---|---|---|
 | Direkt auf dem VBC-Interpreter (Stufe 0) ausführen | `verum run --interp src/main.vr` | Überspringt die LLVM-Codegenerierung für Edit-Run-Zyklen im Subsekundenbereich |
-| VBC-Formatversion des Compilers und Archivkompatibilität prüfen | `verum vbc-version` | Gibt die aktive VBC-Schema-/Formatversion aus |
+| VBC-Formatversion des Compilers und Archivkompatibilität prüfen | `verum vbc-version <ARCHIVE>` | Gibt die VBC-Schema-/Formatversion eines `.vbca`-Archivs aus |
 | Kompilierungszeiten pro Phase messen (einschließlich VBC-Lowering) | `verum build --timings` | Schlüsselt Parsen, Typprüfung, VBC-Lowering und LLVM-Codegenerierung auf |
 | Entscheidungen zur CBGR-Referenzstufen-Hochstufung inspizieren | `verum analyze --escape` | Zeigt, welche `&T`-Referenzen von `Ref` zu `RefChecked` hochgestuft werden |
 
 ## Opcode-Übersicht {#opcode-map}
 
-Die VBC-Tabellen definieren **249 primäre Opcodes** und **972 Sub-Opcodes** in **20 Erweiterungstabellen** (`crates/verum_vbc/src/instruction.rs`).
+Die VBC-Tabellen definieren **249 primäre Opcodes** und **973 Sub-Opcodes** in **20 Erweiterungstabellen** (`crates/verum_vbc/src/instruction.rs`).
 Reservierte Einträge sind mitgezählt.
 
 Das Byte `0x82` ist als primärer Opcode reserviert. Ein Cache-Eintrag kann keine aufzurufende Funktion festlegen.
@@ -197,7 +197,7 @@ sodass die zurückgegebene Referenz eine stabile Adresse besitzt.
 
 Die größten Tabellen sind `TensorSubOpcode` (152), `ExtendedSubOpcode`
 (109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
-`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) und
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (64) und
 `CbgrSubOpcode` (60).
 
 ## Modulformat {#module-format}
@@ -226,8 +226,8 @@ Zero-Copy-Deserialisierung.
 
 ### Archivkompatibilität und Feldsichtbarkeit {#archive-compatibility-and-field-visibility}
 
-Das aktuelle binäre VBC-Modulformat ist **`2.156`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 156` in `crates/verum_vbc/src/format.rs`). Der äußere
+Das aktuelle binäre VBC-Modulformat ist **`2.157`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 157` in `crates/verum_vbc/src/format.rs`). Der äußere
 `.vbca`-Archivcontainer trägt seine eigene Version, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` in
 `crates/verum_vbc/src/archive.rs`), die komprimierte gemeinsame
@@ -527,11 +527,11 @@ Abschnittsoffset-Arithmetik verwendet durchgängig geprüfte Addition.
 
 ### Implementierungsschnittstelle (Rust) {#implementation-surface-rust}
 
-Die Vertrauensgrenze wird als zwei parallele Konstruktorfamilien auf der
-Crate `verum_vbc` bereitgestellt (tolerant → validiert):
-`deserialize_module` / `deserialize_module_validated`,
-`VbcArchive::load_module` / `load_module_validated` und
-`Interpreter::try_new` / `try_new_validated`. Ein Validierungsfehler
+Die Vertrauensgrenze wird auf der Crate `verum_vbc` als
+tolerant/validiert-Paare bereitgestellt (`deserialize_module` /
+`deserialize_module_validated` und `Interpreter::try_new` /
+`try_new_validated`), während `VbcArchive::load_module` bedingungslos
+`deserialize_archive_member_validated` aufruft. Ein Validierungsfehler
 erscheint als `InterpreterError::ValidationFailed { module_name, reason }`,
 wobei `reason` die aufbereitete Mängelliste enthält.
 
@@ -555,10 +555,11 @@ Der Validator läuft in `O(module-size)`.
 ## Interpreter {#interpreter}
 
 Der Bytecode-Interpreter (`verum_vbc::interpreter`) verzweigt über eine
-Tabelle, die auf **69 Handler-Dateien** unter
+Tabelle, die auf **89 Handler-Dateien** unter
 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/` aufgeteilt
-ist (67 Top-Level-Handler-Module, `mod.rs` und `extended/float_math.rs`),
-gruppiert nach Familien:
+ist (75 Top-Level-Dateien einschließlich `mod.rs` sowie 14 verschachtelte
+Dateien in `arith_extended/`, `extended/`, `memory_collections/`,
+`scalar_leaf/` und `scalar_run/`), gruppiert nach Familien:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / Stufenprüfungen und
   `CbgrExtended` (`0x78`).
@@ -592,11 +593,11 @@ Registerdatei, einem Aufruf-Stack, dem CBGR-Heap und dem Kontext-Stack.
 ## AOT-Lowering {#aot-lowering}
 
 `verum_codegen::llvm::vbc_lowering` durchläuft VBC und emittiert
-äquivalente LLVM-IR. Stufenbewusstes CBGR-Lowering wählt anhand des
-Opcodes der Referenz (`Ref` vs. `RefChecked` vs. `RefUnsafe`) zwischen
-den Strategien `CbgrValidated`, `DirectLoad` und `UncheckedLoad`.
-Kubische Opcodes werden zu Identität / Durchleitung abgesenkt
-(Beweislöschung).
+äquivalente LLVM-IR. Stufenbewusstes CBGR-Lowering bildet
+`verum_vbc::types::CbgrTier` (`Tier0` / `Tier1` / `Tier2`) anhand des
+Opcodes der Referenz (`Ref` vs. `RefChecked` vs. `RefUnsafe`) auf
+`RefTier` (`Tier0` / `Tier1` / `Tier2`) ab. Kubische Opcodes werden zu
+Identität / Durchleitung abgesenkt (Beweislöschung).
 
 Array-Aufrufbindungen behalten den generischen Elementzugriff bei, bis
 die physische Speicherung feststeht. Das LLVM-Lowering leitet diese
@@ -638,9 +639,9 @@ Erzeugen Sie im Rahmen eines Builds einen menschenlesbaren VBC-Dump:
 verum build --emit-vbc
 ```
 
-Der Dump landet zusammen mit den üblichen Artefakten unter
-`target/{debug,release}/<name>.vbc.txt`. Für eine Aufschlüsselung nach
-Phasen fügen Sie `--timings` hinzu.
+Der Dump wird neben der Eingabedatei als `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`) geschrieben. Für eine Aufschlüsselung
+nach Phasen fügen Sie `--timings` hinzu.
 
 ## Siehe auch {#see-also}
 

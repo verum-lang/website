@@ -4,7 +4,7 @@ title: 编译管线
 description: Verum 以 VBC 为核心的编译器端到端阶段——直达 AST 解析、元编程注册、验证、语义分析、VBC 降级、单态化、执行与链接。
 locale: "zh"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/zh/docs/architecture/compilation-pipeline"
 ---
 
@@ -149,7 +149,7 @@ flowchart TD
 
 ## 阶段 3 — 宏展开与字面量处理 {#phase-3-macro-expansion-literal-processing}
 
-- 过程宏（`@derive`、`@meta_macro` 注册的函数）。
+- 过程宏（`@derive`、`meta fn` / `meta name(...)`、`@derive_macro`、`@tagged_literal` 以及 `@interpolation_handler`）。
 - 带标签字面量解析（`json#`、`sh#`、`sql#`、`rx#`、`url#` 等）。在默认 CLI 管线上，`json#` 和 `sh#` 会进行解析期结构检查，且 `sh#` 在降级时会自动进行 Shell 参数转义；其他标签需要显式的编译期处理器或库级解析器，而非由管线自动拒绝（参见**[带标签字面量](/zh/docs/language/tagged-literals)**）。
 - `quote` / splice / `lift` 卫生性强制执行（参见**[元编程](/zh/docs/language/meta/quote-and-hygiene)**）。
 
@@ -283,7 +283,7 @@ flowchart TD
 
 - **脚本字节码缓存**（`~/.verum/script-cache/`，由 `verum cache` 管理）：以编译器二进制内容摘要、源码字节、依赖闭包、编译标志和字节码模式（schema）为键。
 - **原生 AOT 目标文件缓存**（`target/aot-object-cache/`）：以编译器二进制内容摘要、源码内容、标准库输入、目标平台与降级配置为键；在合并的多模块项目、LTO 或实时 IR 发射时会绕过该缓存。
-- **SMT 验证缓存**（`target/smt-cache/`）：以规范化 SMT-LIB 义务指纹与求解器版本元组为键。
+- **SMT 验证缓存**（`.verum/verify-cache`，以及用于 `--closure-cache` 的 `target/.verum_cache/closure-hashes/`）：以规范化 SMT-LIB 义务指纹与求解器版本元组为键。
 - **项目本地标准库缓存**（`target/.verum-cache/core/`）：在基于源码树标准库输入构建时缓存本地标准库元数据；常规构建会内嵌预编译归档。
 - **Linter 摘要缓存**（`target/lint-cache/`）：以 `LintConfig`、编译器版本哈希以及按文件划分的源路径和字节内容为键。
 

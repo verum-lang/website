@@ -4,7 +4,7 @@ title: VBC バイトコード
 description: "Verum ドキュメント: VBC バイトコード。"
 locale: "ja"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/ja/docs/architecture/vbc-bytecode"
 ---
 
@@ -63,13 +63,13 @@ fn main() {
 | 目的 | コマンド | 備考 |
 |---|---|---|
 | Tier 0 VBC インタプリタ上で直接実行する | `verum run --interp src/main.vr` | LLVM コード生成をスキップし、1 秒未満の編集・実行サイクルを実現 |
-| コンパイラの VBC 形式バージョンとアーカイブ互換性を確認する | `verum vbc-version` | 有効な VBC スキーマ／形式バージョンを出力 |
+| コンパイラの VBC 形式バージョンとアーカイブ互換性を確認する | `verum vbc-version <ARCHIVE>` | `.vbca` アーカイブの VBC スキーマ／形式バージョンを出力 |
 | フェーズごとのコンパイル時間（VBC ローワリングを含む）を計測する | `verum build --timings` | パース、型チェック、VBC ローワリング、LLVM コード生成の内訳を表示 |
 | CBGR 参照ティア昇格の判定を検査する | `verum analyze --escape` | どの `&T` 参照が `Ref` から `RefChecked` へ昇格するかを表示 |
 
 ## オペコードマップ {#opcode-map}
 
-VBC には**主オペコードが 249 個**、**20 個の拡張テーブル**に**サブオペコードが 972 個**定義されています（`crates/verum_vbc/src/instruction.rs`）。
+VBC には**主オペコードが 249 個**、**20 個の拡張テーブル**に**サブオペコードが 973 個**定義されています（`crates/verum_vbc/src/instruction.rs`）。
 これらの数には予約済みの項目も含まれます。
 
 主オペコードの `0x82` は予約済みです。キャッシュのスロットだけで呼び出し先の関数を指定することはできません。
@@ -190,7 +190,7 @@ VBC におけるスライスは、`reserved` フィールド（`0 = NaN ボッ�
 
 最大のテーブルは、`TensorSubOpcode`（152）、`ExtendedSubOpcode`（109）、
 `GpuSubOpcode`（97）、`MathSubOpcode`（84）、`MlSubOpcode`（70）、
-`MemSubOpcode`（67）、`SimdSubOpcode`（67）、`ArithSubOpcode`（63）、および
+`MemSubOpcode`（67）、`SimdSubOpcode`（67）、`ArithSubOpcode`（64）、および
 `CbgrSubOpcode`（60）です。
 
 ## モジュール形式 {#module-format}
@@ -219,8 +219,8 @@ metadata:            モジュールレベルの属性
 
 ### アーカイブ互換性とフィールド可視性 {#archive-compatibility-and-field-visibility}
 
-現在の VBC バイナリモジュール形式は **`2.156`**（`crates/verum_vbc/src/format.rs` の
-`VERSION_MAJOR = 2`、`VERSION_MINOR = 156`）です。外側の `.vbca` アーカイブコンテナは
+現在の VBC バイナリモジュール形式は **`2.157`**（`crates/verum_vbc/src/format.rs` の
+`VERSION_MAJOR = 2`、`VERSION_MINOR = 157`）です。外側の `.vbca` アーカイブコンテナは
 独自のバージョン **`1.2`**（`crates/verum_vbc/src/archive.rs` の
 `ARCHIVE_VERSION_MAJOR = 1`、`ARCHIVE_VERSION_MINOR = 2`）を保持しており、
 アーカイブ内のモジュールが同一バイトを再保存せずに共通のテーブルプレフィックスを再利用できるよう、
@@ -461,11 +461,11 @@ cog レジストリから取得したモジュール、コマンドラインで�
 
 ### 実装サーフェス（Rust） {#implementation-surface-rust}
 
-信頼境界は、`verum_vbc` クレート上の 2 つの並行するコンストラクタファミリ
-（寛容 → 検証付き）として公開されています：`deserialize_module` /
-`deserialize_module_validated`、`VbcArchive::load_module` /
-`load_module_validated`、および `Interpreter::try_new` /
-`try_new_validated`。検証の失敗は
+信頼境界は、`verum_vbc` クレート上で寛容／検証付きのペア
+（`deserialize_module` / `deserialize_module_validated` および
+`Interpreter::try_new` / `try_new_validated`）として公開されており、
+一方で `VbcArchive::load_module` は無条件に
+`deserialize_archive_member_validated` を呼び出します。検証の失敗は
 `InterpreterError::ValidationFailed { module_name, reason }` として表面化し、
 `reason` にレンダリングされた欠陥リストが格納されます。
 
@@ -487,8 +487,9 @@ cog レジストリから取得したモジュール、コマンドラインで�
 
 バイトコードインタプリタ（`verum_vbc::interpreter`）は、
 `crates/verum_vbc/src/interpreter/dispatch_table/handlers/` 配下の
-**69 個のハンドラファイル**（67 個のトップレベルハンドラモジュール、`mod.rs`、
-および `extended/float_math.rs`）に分割されたテーブル経由でディスパッチし、ファミリごとにグループ化されています。
+**89 個のハンドラファイル**（`mod.rs` を含む 75 個のトップレベルファイルと、
+`arith_extended/`、`extended/`、`memory_collections/`、`scalar_leaf/`、
+および `scalar_run/` にネストされた 14 個のファイル）に分割されたテーブル経由でディスパッチし、ファミリごとにグループ化されています。
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / ティアチェックおよび
   `CbgrExtended`（`0x78`）。
@@ -519,7 +520,8 @@ cog レジストリから取得したモジュール、コマンドラインで�
 
 `verum_codegen::llvm::vbc_lowering` は VBC を走査し、同等の LLVM IR を出力します。
 ティア対応の CBGR ローワリングは、参照のオペコード（`Ref` 対 `RefChecked` 対 `RefUnsafe`）に
-基づいて `CbgrValidated`、`DirectLoad`、および `UncheckedLoad` 戦略の中から選択します。
+基づいて `verum_vbc::types::CbgrTier`（`Tier0` / `Tier1` / `Tier2`）を
+`RefTier`（`Tier0` / `Tier1` / `Tier2`）へマッピングします。
 Cubical オペコードは恒等／パススルーへローワリングされます（証明消去）。
 
 配列呼び出しバインディングは、物理ストレージが確定するまで汎用要素アクセスを保持します。
@@ -559,7 +561,7 @@ certificate:
 verum build --emit-vbc
 ```
 
-ダンプは通常のアーティファクトと並んで `target/{debug,release}/<name>.vbc.txt` に出力されます。
+ダンプは入力ファイルの隣に `<input>.vbc.txt`（`input.with_extension("vbc.txt")`）として書き出されます。
 フェーズごとの内訳を確認するには、`--timings` を追加してください。
 
 ## 関連項目 {#see-also}

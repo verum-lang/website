@@ -4,7 +4,7 @@ title: CBGR 内部構造
 description: "Verum ドキュメント: CBGR 内部構造。"
 locale: "ja"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/ja/docs/architecture/cbgr-internals"
 ---
 
@@ -242,20 +242,22 @@ CBGR は、厳格なユーザー向けレイテンシおよびメモリバジェ
 
 ### MLIR ローワリング {#mlir-lowering}
 
-`verum.cbgr` ダイアレクトは VBC オペコードを反映しています。
+`verum` MLIR ダイアレクトは VBC CBGR 操作（`crates/verum_codegen/src/mlir/dialect/cbgr.rs`）を反映しています：
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-ローワリング戦略は次のいずれかです。
+LLVM ローワリング（`crates/verum_codegen/src/llvm/vbc_lowering.rs`）では、各 `verum_vbc::types::CbgrTier` が対応する `RefTier` へマップされます：
 
-- `CbgrValidated` — Tier 0、`core/mem` ヘッダー契約に対する検証を発行します。
-- `DirectLoad` — Tier 1、直接 `llvm.load` へローワリングします。
-- `UncheckedLoad` — Tier 2、メタデータ装飾なしの `llvm.load` へローワリングします。
+- `CbgrTier::Tier0`（`RefTier::Tier0`）— 管理対象参照。`core/mem` ヘッダー契約に対する完全な検証を発行します。
+- `CbgrTier::Tier1`（`RefTier::Tier1`）— コンパイラにより証明された `&checked T`。世代チェックなしの直接ロードへローワリングします。
+- `CbgrTier::Tier2`（`RefTier::Tier2`）— プログラマにより証明された `&unsafe T`。チェックなしの生ロードへローワリングします。
 
 ## スレッドと並行性 {#threads-and-concurrency}
 
@@ -328,8 +330,8 @@ CBGR はすべての静的解析パスにわたって統一された設定サー
 |------------------------|---------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`     | `abstract_predicate` によって要求される抽象化レベルに上限を設けます。高いほどより積極的（精度は低い）になります。 |
 | `path_threshold`       | `50`    | パス数がこの値を下回る場合、`merge_similar_paths` は処理をスキップします。 |
-| `use_smt_equivalence`   | `true`  | `check_equivalence_smt` を制御します。`false` の場合、このメソッドは SMT レイヤーを呼び出さずに保守的な「等価性が証明できない」という回答を返します（統計カウンタは引き続きインクリメントされます）。`smt_equivalence_enabled()` 経由で公開されます。 |
-| `use_subsumption`      | `true`  | `check_subsumption_smt` を対称的に制御します。`subsumption_enabled()` 経由で公開されます。 |
+| `use_z3_equivalence`    | `true`  | `check_equivalence_z3` を制御します。`false` の場合、このメソッドは SMT レイヤーを呼び出さずに保守的な「等価性が証明できない」という回答を返します（統計カウンタは引き続きインクリメントされます）。`z3_equivalence_enabled()` 経由で公開されます。 |
+| `use_subsumption`      | `true`  | `check_subsumption_z3` を対称的に制御します。`subsumption_enabled()` 経由で公開されます。 |
 | `use_widening`         | `true`  | `abstract_level3` のマスタースイッチ。`false` の場合、レベル 3 はレベル 2（ワイドニングなし）にフォールバックし、深くネストされたループでの収束が遅くなる代わりに精度を維持します。`widening_enabled()` 経由で公開されます。 |
 | `widening_threshold`   | `3`     | ワイドニング有効時：同一の述語ハッシュに対するこの回数の反復後にワイドニングを行います。 |
 | `max_cache_size`       | `10000` | 長時間実行時のメモリ増大を制限するため、抽象化／等価性／包摂キャッシュに上限を設けます。 |

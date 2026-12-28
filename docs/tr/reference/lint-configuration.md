@@ -4,7 +4,7 @@ title: Lint yapılandırması
 description: "Verum belgeleri: Lint yapılandırması."
 locale: "tr"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "4485597efed66d56"
+canonicalSha256: "a2fb7a680f9c3c5e"
 slug: "/tr/docs/reference/lint-configuration"
 ---
 
@@ -92,9 +92,6 @@ disabled = []                     # susturulacak kurallar (eşanlamlı: severity
 denied   = ["deprecated-syntax"]  # hata (error) düzeyine zorlanan kurallar
 allowed  = []                     # susturulan kurallar ("allow" lint sınıfı eylemleri)
 warned   = []                     # uyarı (warn) düzeyine zorlanan kurallar
-
-include  = ["src/**/*.vr", "tests/**/*.vr"]
-exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 ```
 
 | Anahtar | Tür | Varsayılan | Anlam |
@@ -104,8 +101,6 @@ exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 | `denied` | string listesi | `[]` | Önem düzeyini `error` olarak zorlar. |
 | `warned` | string listesi | `[]` | Önem düzeyini `warn` olarak zorlar. |
 | `allowed` | string listesi | `[]` | Susturur (`disabled` için eşanlamlı; libtest uzlaşımı). |
-| `include` | glob listesi | `["src/**/*.vr", "tests/**/*.vr", "benches/**/*.vr"]` | Lint aracının tarayacağı dosyalar. |
-| `exclude` | glob listesi | `["target/**", "vendor/**"]` | `include` kümesinden çıkarılır. |
 
 ## Kural başına önem düzeyi {#per-rule-severity}
 
@@ -121,57 +116,29 @@ todo-in-code       = "off"        # disabled = ["todo-in-code"] ile eşdeğer
 
 Kabul edilen değerler: `error | warn | info | hint | off`.
 
-Kural adı listesi yükleme sırasında doğrulanır — yazım hataları şu şekilde
-yansıtılır:
-`error: unknown lint rule 'unbounded-cahnnel' — did you mean 'unbounded-channel'?`.
+Başvurulan kural adlarını, `extends` önayarlarını/gruplarını ve belgelendirme
+ilkesi mantıksal değerlerini doğrulamak için `verum lint --validate-config`
+komutunu çalıştırın.
 
 ## Kural başına yapılandırma {#per-rule-configuration}
 
-Parametre alan kurallar `[lint.rules.<rule_name>]` altında yer alır:
+Kurala özgü tablolar `[lint.rules.<rule_name>]` altında yer alır. Şu anda
+motor üç kural başına yapılandırma tablosunu okur:
 
 ```toml
-[lint.rules.cbgr-hotspot]
-loop-iteration-threshold = 1000
-hot-deref-threshold      = 50
-exempt-fn-attribute      = "@hot"
+[lint.rules.unused-public]
+enabled = true
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash", "Span"]
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
-[lint.rules.max-fn-lines]
-soft-limit          = 80
-hard-limit          = 200
-exempt-fn-attribute = "@long_fn_ok"
-
-[lint.rules.max-cognitive-complexity]
-threshold           = 15
-exempt-fn-attribute = "@complex_ok"
-
-[lint.rules.todo-in-code]
-exempt-tags         = ["TODO(release)"]
-require-issue-link  = true              # TODO biçimi gerektir
-
-[lint.rules.unbounded-channel]
-exempt-modules      = ["test.fixtures", "core.runtime.*"]
-
-[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true
-allow-mut-shadow         = false
-
-[lint.rules.unused-import]
-report-glob-imports      = true         # hiçbir şeyle eşleşmeyen `mount foo.*`
-
-[lint.rules.missing-error-context]
-required-fns        = ["?", "Result.context"]
-
-[lint.rules.public-must-have-doc]
-require-since-tag    = false
-require-example-block = false
+[lint.rules.documentation-policy]
+public_must_have_doc = true
 ```
 
-Her kural kendi seçeneklerini `verum lint --explain <rule>` altında belgeler.
-Bilinen bir kuralın bölümü içindeki bilinmeyen anahtarlar hata üretir.
+`LintConfig::rule_config`, kural başına tabloları `serde::Deserialize`
+varsayılanlarını kullanarak esnek biçimde seriden çıkarır; bir kural
+tablosu içindeki bilinmeyen anahtarlar reddedilmek yerine yok sayılır.
 
 ## Dosya başına geçersiz kılmalar {#per-file-overrides}
 
@@ -184,33 +151,31 @@ Göreli yola göre glob (veya alt dize) eşleşmesi:
 "benches/**"        = { allow = ["redundant-clone"] }
 ```
 
-Her geçersiz kılma üst düzeyle aynı anahtarları kabul eder: `allow`,
-`deny`, `warn`, `disable`, `include` (üst öğenin yerini alır), `exclude`.
+Her geçersiz kılma `allow`, `deny`, `warn` ve `disable` anahtarlarını kabul eder.
 
 ## Profiller {#profiles}
 
 Adlandırılmış profiller `verum lint --profile <name>` (veya `VERUM_LINT_PROFILE`
 ortam değişkeni) ile seçilir. Profiller varsayılan olarak miras alır ve
-herhangi bir üst düzey anahtarı geçersiz kılabilir:
+`extends`, önem düzeyi listeleri ile kural başına önem düzeylerini geçersiz
+kılabilir:
 
 ```toml
 [lint.profiles.ci]
-extends                  = "strict"
-auto_fix                 = "off"
-treat_warnings_as_errors = true
-output.format            = "sarif"
+extends = "strict"
+denied  = ["unused-import"]
 
 [lint.profiles.dev]
-extends                  = "recommended"
-auto_fix                 = "safe-only"
+extends = "recommended"
 
 [lint.profiles.legacy]
-extends                  = "relaxed"
-include                  = ["src/legacy/**/*.vr"]
-public_must_have_doc     = false
+extends  = "relaxed"
+disabled = ["public-must-have-doc"]
 ```
 
-Bu yapı `[verify.profiles.<name>]` düzenini yansıtır.
+Bu yapı `[verify.profiles.<name>]` düzenini yansıtır. CI ortamında
+`verum lint` çağırırken `--deny-warnings` veya `--format sarif` gibi CLI
+bayrakları geçin.
 
 ## Mimari / katmanlama {#architecture-layering}
 
@@ -218,10 +183,6 @@ Katmanlama ve yasak listeleri, modül içe aktarma kısıtlamalarını mekanik
 olarak zorunlu kılınan kurallara dönüştürür:
 
 ```toml
-[lint.architecture]
-strict_layering = true                 # yasaklanan her içe aktarmada hata ver
-report_metrics  = true                 # fan-in / fan-out ipuçlarını yüzeye çıkar
-
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
@@ -272,8 +233,6 @@ yetkileri ve katmanlı bir bellek modelini tür düzeyinde açığa çıkarmaz.
 public_api_must_refine_int        = true   # genel fn'ler: Int → Int{ … }
 public_api_must_refine_text       = false
 require_verify_on_refined_fn      = true   # iyileştirilmiş parametreler @verify gerektirir
-disallow_redundant_refinements    = true   # `Int{ true }` vb.
-disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
@@ -289,17 +248,11 @@ kayıtlı değildir (`@cap(...)` kullanmak şu anda `W0400` yayar; bkz.
 [lint.capability_policy]
 require_cap_for_unsafe   = true            # `unsafe { … }` ⇒ @cap bildirimi
 require_cap_for_ffi      = true
-require_cap_for_io       = false
-unauthorised_cap_use     = "error"
-allowed_caps             = ["fs.read", "fs.write", "net.outbound"]
 ```
 
 ### `[lint.context_policy]` {#lint-contextpolicy}
 
 ```toml
-[lint.context_policy]
-allow_io_in_pure_modules = false
-
 [lint.context_policy.modules]
 "core.*"        = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*"   = { forbid_all = true }
@@ -331,7 +284,6 @@ başına statik 15 ns tahminine geri döner.
 ```toml
 [lint.verification_policy]
 public_must_have_verify       = true       # genel fn ⇒ @verify(...) gerekli
-default_strategy_for_lint     = "fast"     # otomatik önerinin kullandığı kip
 ```
 
 ## Belgelendirme ilkesi {#documentation-policy}
@@ -339,8 +291,6 @@ default_strategy_for_lint     = "fast"     # otomatik önerinin kullandığı ki
 ```toml
 [lint.documentation]
 public_must_have_doc      = true
-public_must_have_example  = false          # ağır yük — isteğe bağlı açın
-example_must_compile      = true           # /// @example blokları `verum check`ten geçmeli
 ```
 
 ## Adlandırma dışındaki biçem ilkesi {#style-policy-beyond-naming}
@@ -351,38 +301,20 @@ max_line_length             = 100
 max_fn_lines                = 80
 max_fn_params               = 5
 max_match_arms              = 12
-max_cognitive_complexity    = 15
-trailing_whitespace         = "error"
 ```
 
 ## Önem düzeyi / çıktı / düzeltme ilkesi {#severity-output-fix-policy}
 
-```toml
-[lint.policy]
-auto_fix                  = "safe-only"    # off | safe-only | all | manual
-max_issues_per_file       = 50
-treat_warnings_as_errors  = false
-sort_issues_by            = "severity"     # severity | path | rule
-group_by                  = "rule"         # rule | file | layer
-emit_disabled_summary     = true
-error_on_unknown_rule     = true           # yazım hatası koruması
+Çıktı biçimi, otomatik düzeltme uygulaması, önem düzeyi eşikleri ve
+uyarıdan hataya yükseltme; ayrı `[lint.policy]` veya `[lint.output]`
+manifest tabloları yerine `verum lint` üzerindeki CLI bayrakları
+aracılığıyla denetlenir:
 
-[lint.output]
-format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
-colour     = "auto"
-file       = ""              # "" = stdout
-```
-
-`auto_fix` düzeyleri:
-
-- `off` — asla uygulama, yalnızca çıktıda öner.
-- `safe-only` (varsayılan) — anlambilimi değiştirmediği biçimsel olarak
-  kanıtlanmış kuralları uygula (boşluklar, gereksiz clone, glob'dan açık
-  içe aktarmalara dönüştürme).
-- `all` — `suggestion` alanına sahip her kuralı uygula. Okunabilirlik için
-  yeniden biçimlendirebilir; farkı (diff) gözden geçirin.
-- `manual` — kullanıcının uygulaması için `target/lint/fixes.diff` dosyasına
-  birleşik bir diff üret.
+- `--fix` — yapılandırılmış düzenlemeler sağlayan kurallar için otomatik düzeltmeleri uygular.
+- `--format pretty|human|json|sarif|github-actions|tap` — çıktı biçimini seçer.
+- `--severity error|warn|info|hint` — bildirilecek en düşük önem düzeyini belirler.
+- `--deny-warnings` / `--max-warnings <N>` — uyarılarda CI çalıştırmasını başarısız kılar.
+- `--color auto|always|never` (veya `NO_COLOR=1`) — terminal rengini denetler.
 
 ## Çıktı şemaları {#output-schemas}
 
@@ -522,9 +454,8 @@ public fn ship_critical() { /* ... */ }
 fn experiment() { /* ... */ }
 ```
 
-`require_allow_reason = true` (`strict` önayarında varsayılan) olduğunda
-`reason = "..."` gereklidir. Gerekçe `--format json` çıktısına da girer;
-böylece gözden geçirenler bir lint'in *neden* susturulduğunu görür.
+İsteğe bağlı `reason = "..."` argümanı, kaynağı okuyan gözden geçirenler
+için bir lint'in *neden* susturulduğunu belgeler.
 
 Öznitelik kapsamı:
 
@@ -588,26 +519,30 @@ her zaman örtüşür.
 
 ## Özel kurallar {#custom-rules}
 
-İki tür vardır: **regex** kuralları (metin taraması — hızlı, bulanık,
-TODO biçimleri gibi dize uzlaşımlarını yakalamak için kullanışlı) ve
-**AST-deseni** kuralları (AST farkındalığına sahip, kesinlikle daha
-duyarlı — ayrıştırılmış modülü gezdikleri için dize hazır değerlerinin
-veya yorumların içindeki alt dizelerde tetiklenmezler). Bir kural
-`pattern` veya `[lint.custom.ast_match]` alanlarından tam olarak birini
-sağlar.
+İki tür vardır: **alt dize deseni** (substring pattern) kuralları
+(`line.contains` aracılığıyla değişmez alt dize eşleşmesi kullanan hızlı
+satır düzeyinde metin taraması) ve **AST-deseni** kuralları (AST
+farkındalığına sahip, kesinlikle daha duyarlı — ayrıştırılmış modülü
+gezdikleri için dize hazır değerlerinin veya yorumların içindeki alt
+dizelerde tetiklenmezler). Bir kural `pattern` veya
+`[lint.custom.ast_match]` alanlarından tam olarak birini sağlar.
 
-### Düzenli ifade (regex) kuralları {#regex-rules}
+### Desen kuralları {#regex-rules}
 
 ```toml
 [[lint.custom]]
-name        = "no-todo-without-issue"
-pattern     = "\\bTODO(?!\\(#\\d+\\))"
-message     = "TODO must reference an issue: TODO"
+name        = "no-raw-todo"
+pattern     = "TODO:"
+message     = "TODO must reference an issue: TODO(#XXXX)"
 level       = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
-suggestion  = "TODO(#XXXX)"   # otomatik düzeltme değiştirmesi (isteğe bağlı)
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
+suggestion  = "TODO(#XXXX):"   # isteğe bağlı el ile ipucu
 ```
+
+Hem `pattern` hem de `paths`/`exclude`, PCRE düzenli ifadeleri veya kabuk
+glob'ları yerine değişmez alt dize eşleşmesi kullanır
+(`line.contains(&rule.pattern)` ve `path.contains(p)`).
 
 ### AST-deseni kuralları {#ast-pattern-rules}
 
@@ -661,16 +596,16 @@ filtresi kullanıcı kurallarına da aynı biçimde uygulanır.
 | Alan | Zorunlu | Anlam |
 |-------|----------|---------|
 | `name` | evet | kural adı (kebab-case, yerleşik adlarla çakışmamalı) |
-| `pattern` | pattern / ast_match'ten biri | PCRE tarzı düzenli ifade |
+| `pattern` | pattern / ast_match'ten biri | kaynak satırı başına eşleştirilen değişmez alt dize (`line.contains`) |
 | `ast_match.kind` | pattern / ast_match'ten biri | `method_call \| call \| attribute \| unsafe_block` |
 | `ast_match.method` | `method_call` için | metot adı (ör. `"unwrap"`); boş değer herhangi bir metotla eşleşir |
 | `ast_match.path` | `call` için | noktalı çağrılan yolu (ör. `"core.unsafe.from_raw"`); boş değer herhangi bir serbest çağrıyla eşleşir |
 | `ast_match.name` | `attribute` için | `@` olmadan öznitelik adı (ör. `"deprecated"`) |
 | `message` / `description` | evet | görüntülenecek ileti |
 | `level` / `severity` | hayır | `error \| warn \| info \| hint`; varsayılan `warn` |
-| `paths` | hayır | glob dahil etmeleri |
-| `exclude` | hayır | glob hariç tutmaları |
-| `suggestion` | hayır | `--fix` için değiştirme metni (yalnızca regex kuralları) |
+| `paths` | hayır | yol alt dizesi dahil etmeleri (`path.contains`) |
+| `exclude` | hayır | yol alt dizesi hariç tutmaları (`path.contains`) |
+| `suggestion` | hayır | tanılamayla birlikte gösterilen isteğe bağlı ipucu metni |
 
 ## Önayarlar {#presets}
 
@@ -801,21 +736,20 @@ anda derleme başarısız olur; böylece çizgi asla geriye gitmez.
 
 ## Doğrulama {#validation}
 
-Yapılandırma hataları yardımcı olmalıdır. Yükleyici şu sırayla doğrular:
+`verum lint --validate-config` yapılandırma doğrulayıcısını çalıştırır ve
+0 / 0-dışı çıkış kodu verir — pre-commit kancalarında ve CI'da
+kullanılabilir. Şunları denetler:
 
-1. **Şema** — her anahtar tanınır; bilinmeyen anahtarlar
-   `error: unknown lint config key 'auto_ix' — did you mean 'auto_fix'?`
-   hatasını üretir.
-2. **Kural adı** — başvurulan her kural bilinen bir kural olmalıdır. Yazım
-   hataları öneriler içerir.
-3. **Eşik aralıkları** — negatif veya aralık dışı değerler reddedilir.
-4. **Profil döngüleri** — profiller arasındaki `extends` döngüleri bir
-   döngü iziyle yakalanır.
-5. **Katman başvuruları** — bildirilmemiş katmanlara başvuran yasaklar uyarı
-   verir.
-
-`verum lint --validate-config` yalnızca doğrulayıcıyı çalıştırır. Çıkış
-kodu 0 / 0-dışı şeklindedir — pre-commit kancalarında ve CI'da kullanılabilir.
+1. **Belgelendirme ayarları** — mantıksal değerleri doğrular ve `[lint]`,
+   `[lint.documentation]` ile `[lint.rules.documentation-policy]` genelinde
+   çakışan `public_must_have_doc` bildirimlerini reddeder.
+2. **`extends` önayarı / grubu** — `extends` alanının bilinen bir önayarı
+   (`minimal`, `recommended`, `strict`, `relaxed`) veya `verum::<group>`
+   grubunu adlandırdığını doğrular.
+3. **Kural adları** — `disabled`, `denied`, `allowed`, `warned` ve
+   `[lint.severity]` içinde başvurulan her kuralın bilinen bir kural
+   (veya geçiş uyarısı yayan kullanımdan kaldırılmış bir takma ad)
+   olduğunu denetler.
 
 ## Örnek yapılandırmalar {#sample-configs}
 
@@ -850,21 +784,17 @@ require_cap_for_ffi    = true
 "core.*"      = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*" = { forbid_all = true }
 
-[lint.architecture]
-strict_layering = true
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
 adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
-public_must_have_doc     = true
-public_must_have_example = false
+public_must_have_doc = true
 
 [lint.profiles.ci]
-treat_warnings_as_errors = true
-output.format            = "sarif"
-auto_fix                 = "off"
+extends = "strict"
+denied  = ["unused-import"]
 ```
 
 ### Bir araştırma kod tabanı — yalnızca IDE önerileri {#a-research-codebase-ide-only-suggestions}

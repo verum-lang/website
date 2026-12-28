@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -208,7 +208,7 @@ Verum の静的解析スイートです。`verum.toml` の `[lint]` ブロック
 
 フラグ（既存の `--fix` / `--deny-warnings` を拡張）:
 
-- `--fix` — 利用可能な自動修正を適用します。`[lint.policy].auto_fix`（デフォルトは `safe-only`）に従います。
+- `--fix` — 利用可能な自動修正を適用します。
 - `--deny-warnings` — すべての警告をエラー扱いにします（CI ゲート）。
 - `--profile <NAME>` — `[lint.profiles.<NAME>]` を適用します。環境変数 `VERUM_LINT_PROFILE` でも選択できます。
 - `--explain <RULE>` — ルールのドキュメント、違反例、推奨される修正方法を出力します。
@@ -879,14 +879,14 @@ argument '--tier' found` で終了します。代わりに独自の検証軸（`
 ```
 VERUM_HOME                  # ツールチェーンルート（デフォルト ~/.verum）
 VERUM_LOG                   # ログレベル（trace|debug|info|warn|error）
-VERUM_SMT_TELEMETRY         # 検証ルーティングテレメトリを出力
-VERUM_TARGET_DIR            # デフォルト出力ディレクトリ
 VERUM_REGISTRY_TOKEN        # パッケージ公開用のベアラートークン
 VERUM_NO_CHECK_CACHE        # 1 を設定すると verum check の永続 CheckCache をバイパス
 VERUM_STUDIO_HOST           # verum studio / verum-studio のデフォルト --host
 VERUM_STUDIO_PUBLIC_ORIGIN  # Studio リバースプロキシ向けのカンマ区切り --public-origin 一覧
 VERUM_STUDIO_TOKEN          # 事前共有 Studio セッショントークン（24 文字以上）
 ```
+
+SMT ルーティングテレメトリは、環境変数ではなく `verum build --smt-stats` または `verum.toml` の `[verify].enable_telemetry` / `[verify].persist_stats` で設定します。
 
 `verum package publish` は認証情報ファイルより先に `VERUM_REGISTRY_TOKEN` を読み込みます。認証および公開要件については [Cog パッケージ](/ja/docs/tooling/cog-packages#publishing)を参照してください。
 

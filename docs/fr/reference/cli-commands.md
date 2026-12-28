@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -258,8 +258,7 @@ couches d’architecture, conventions de nommage, ainsi que les blocs de politiq
 
 Options (étendant les options existantes `--fix` / `--deny-warnings`) :
 
-- `--fix` — applique les corrections automatiques lorsqu’elles sont disponibles ; respecte `[lint.policy].auto_fix`
-  (`safe-only` par défaut).
+- `--fix` — applique les corrections automatiques lorsqu’elles sont disponibles.
 - `--deny-warnings` — chaque avertissement devient une erreur (porte CI).
 - `--profile <NAME>` — applique `[lint.profiles.<NAME>]`. Également sélectionnable
   via la variable d’environnement `VERUM_LINT_PROFILE`.
@@ -1186,14 +1185,16 @@ valides. Les fautes de frappe déclenchent des suggestions « vouliez-vous dire 
 ```
 VERUM_HOME                  # racine de la chaîne d'outils (par défaut ~/.verum)
 VERUM_LOG                   # niveau de journalisation (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # émet la télémétrie de routage de la vérification
-VERUM_TARGET_DIR            # répertoire de sortie par défaut
 VERUM_REGISTRY_TOKEN        # jeton bearer pour package publish
 VERUM_NO_CHECK_CACHE        # définir à 1 pour contourner le CheckCache persistant de verum check
 VERUM_STUDIO_HOST           # valeur --host par défaut pour verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # liste --public-origin séparée par des virgules pour les proxys inverses Studio
 VERUM_STUDIO_TOKEN          # jeton de session Studio prépartagé (>= 24 caractères)
 ```
+
+La télémétrie de routage SMT se configure via `verum build --smt-stats` ou
+`[verify].enable_telemetry` / `[verify].persist_stats` dans `verum.toml`
+plutôt que par une variable d’environnement.
 
 `verum package publish` lit `VERUM_REGISTRY_TOKEN` avant son fichier d’identifiants.
 Voir [Paquets Cog](/fr/docs/tooling/cog-packages#publishing) pour l’authentification

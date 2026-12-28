@@ -4,7 +4,7 @@ title: Bytecode VBC
 description: "Documentación de Verum: Bytecode VBC."
 locale: "es"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/es/docs/architecture/vbc-bytecode"
 ---
 
@@ -62,13 +62,13 @@ fn main() {
 | Objetivo | Comando | Notas |
 |---|---|---|
 | Ejecutar directamente en el intérprete VBC de Nivel 0 | `verum run --interp src/main.vr` | Omite la generación de código LLVM para ciclos de edición-ejecución menores a un segundo |
-| Comprobar la versión del formato VBC del compilador y compatibilidad de archivos | `verum vbc-version` | Imprime la versión activa del esquema/formato VBC |
+| Comprobar la versión del formato VBC del compilador y compatibilidad de archivos | `verum vbc-version <ARCHIVE>` | Imprime la versión del esquema/formato VBC de un archivo `.vbca` |
 | Medir los tiempos de compilación por fase (incluida la reducción a VBC) | `verum build --timings` | Desglosa análisis sintáctico, comprobación de tipos, reducción a VBC y generación de código LLVM |
 | Inspeccionar las decisiones de promoción de nivel de referencias CBGR | `verum analyze --escape` | Muestra qué referencias `&T` se promueven de `Ref` a `RefChecked` |
 
 ## Mapa de códigos de operación {#opcode-map}
 
-Las tablas de VBC declaran **249 códigos de operación primarios** y **972 subcódigos** en **20 tablas de extensión** (`crates/verum_vbc/src/instruction.rs`).
+Las tablas de VBC declaran **249 códigos de operación primarios** y **973 subcódigos** en **20 tablas de extensión** (`crates/verum_vbc/src/instruction.rs`).
 Las cifras incluyen las entradas reservadas.
 
 El byte `0x82` está reservado como código de operación primario. Una entrada de caché no puede determinar a qué función se llama.
@@ -195,7 +195,7 @@ referencia devuelta tenga una dirección estable.
 
 Las tablas más grandes son `TensorSubOpcode` (152), `ExtendedSubOpcode`
 (109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
-`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) y
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (64) y
 `CbgrSubOpcode` (60).
 
 ## Formato de módulo {#module-format}
@@ -224,8 +224,8 @@ sin copias.
 
 ### Compatibilidad de archivos y visibilidad de campos {#archive-compatibility-and-field-visibility}
 
-La versión actual del formato binario de módulos VBC es **`2.156`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 156` en `crates/verum_vbc/src/format.rs`). El contenedor
+La versión actual del formato binario de módulos VBC es **`2.157`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 157` en `crates/verum_vbc/src/format.rs`). El contenedor
 externo de archivos `.vbca` lleva su propia versión, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` en
 `crates/verum_vbc/src/archive.rs`), que añade páginas compartidas comprimidas
@@ -505,11 +505,11 @@ de desplazamientos de sección utiliza suma comprobada en todo momento.
 
 ### Superficie de implementación (Rust) {#implementation-surface-rust}
 
-La frontera de confianza se expone como dos familias paralelas de constructores en
-el crate `verum_vbc` (permisivo → validado): `deserialize_module` /
-`deserialize_module_validated`, `VbcArchive::load_module` /
-`load_module_validated`, e `Interpreter::try_new` /
-`try_new_validated`. El fallo de validación aparece como
+La frontera de confianza se expone en el crate `verum_vbc` como pares
+permisivo/validado (`deserialize_module` / `deserialize_module_validated` e
+`Interpreter::try_new` / `try_new_validated`), mientras que
+`VbcArchive::load_module` llama incondicionalmente a
+`deserialize_archive_member_validated`. El fallo de validación aparece como
 `InterpreterError::ValidationFailed { module_name, reason }`, donde
 `reason` contiene la lista de defectos renderizada.
 
@@ -532,10 +532,11 @@ que reutiliza un módulo validado previamente). El validador se ejecuta en
 ## Intérprete {#interpreter}
 
 El intérprete de bytecode (`verum_vbc::interpreter`) despacha mediante una
-tabla dividida en **69 archivos de manejadores** bajo
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (67
-módulos de manejadores de nivel superior, `mod.rs` y `extended/float_math.rs`),
-agrupados por familia:
+tabla dividida en **89 archivos de manejadores** bajo
+`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (75
+archivos de nivel superior incluido `mod.rs`, más 14 anidados en
+`arith_extended/`, `extended/`, `memory_collections/`, `scalar_leaf/`
+y `scalar_run/`), agrupados por familia:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / comprobaciones de nivel y
   `CbgrExtended` (`0x78`).
@@ -565,11 +566,10 @@ pila de llamadas, el montículo CBGR y la pila de contextos.
 
 ## Reducción AOT {#aot-lowering}
 
-`verum_codegen::llvm::vbc_lowering` recorre VBC y emite LLVM IR
-equivalente. La reducción de CBGR consciente del nivel selecciona entre las estrategias `CbgrValidated`,
-`DirectLoad` y `UncheckedLoad` según el código de operación de la
-referencia (`Ref` frente a `RefChecked` frente a `RefUnsafe`). Los códigos de operación cúbicos se reducen
-a la identidad / paso directo (borrado de pruebas).
+`verum_codegen::llvm::vbc_lowering` recorre VBC y emite LLVM IR equivalente. La reducción de CBGR consciente del nivel mapea `verum_vbc::types::CbgrTier`
+(`Tier0` / `Tier1` / `Tier2`) a `RefTier` (`Tier0` / `Tier1` / `Tier2`)
+según el código de operación de la referencia (`Ref` frente a `RefChecked` frente a `RefUnsafe`).
+Los códigos de operación cúbicos se reducen a la identidad / paso directo (borrado de pruebas).
 
 Las vinculaciones de llamadas de arreglo conservan el acceso genérico a elementos hasta que se
 establece el almacenamiento físico. La reducción a LLVM deriva ese almacenamiento del
@@ -610,8 +610,9 @@ Genere un volcado legible de VBC como parte de una compilación:
 verum build --emit-vbc
 ```
 
-El volcado se guarda en `target/{debug,release}/<name>.vbc.txt` junto con
-los artefactos habituales. Para obtener un desglose por fases, añada `--timings`.
+El volcado se escribe junto al archivo de entrada como `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`). Para obtener un desglose por fases,
+añada `--timings`.
 
 ## Véase también {#see-also}
 

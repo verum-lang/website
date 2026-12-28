@@ -4,7 +4,7 @@ title: "Kiến trúc Vòng của Thư viện Chuẩn"
 description: "Kiến trúc phụ thuộc không chu trình gồm chín vòng của Verum core/, các vòng gắn kết, hồ sơ thực thi và kho lưu trữ biên dịch sẵn .vbca."
 locale: "vi"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "cd0ac3e04f7a3c11"
+canonicalSha256: "fbbc4570f58539b7"
 slug: "/vi/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -39,10 +39,14 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 
 ## Bắt đầu nhanh {#quick-start}
 
-Kết hợp các phép nguyên thủy Vòng 0 và tập hợp/văn bản Vòng 1 từ kho lưu trữ `core/` đã biên dịch sẵn trong một kịch bản chạy được duy nhất:
+Kết hợp các phép nguyên thủy Vòng 0 (`core.base`, `core.collections.list`,
+`core.text.text`) từ kho lưu trữ `core/` đã biên dịch sẵn trong một kịch bản
+chạy được duy nhất (Vòng 1 chứa tầng `platform` — `sys`, `mem`, `target`,
+`sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` — và
+Vòng 2 cung cấp các mô-đun gộp `core.collections` và `core.text`):
 
 ```verum
-/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+/// Vòng 0 (`core.base`, `core.collections.list`, `core.text.text`) phối hợp cùng nhau trong một kịch bản.
 mount core.collections.list.List;
 
 fn join_csv(items: &List<Text>) -> Text {

@@ -4,7 +4,7 @@ title: "Kod Üretimi"
 description: "Verum belgeleri: Kod Üretimi."
 locale: "tr"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/tr/docs/architecture/codegen"
 ---
 
@@ -320,7 +320,7 @@ doğrudan bir izdüşümüdür:
 | Hedef | MLIR hedef üçlüsü         | Birincil diyalekt | memref bellek alanı |
 |-------|---------------------------|-------------------|:-------------------:|
 | CUDA (NVIDIA)               | `nvptx64-nvidia-cuda`     | `nvvm`          | 1 (aygıt geneli)    |
-| ROCm (AMD)                  | `amdgcn-amd-amdhsa`       | `rocdl`         | 1 (aygıt geneli)    |
+| ROCm (AMD)                  | `amdgpu-amd-amdhsa`       | `rocdl`         | 1 (aygıt geneli)    |
 | Vulkan                      | `spirv64-unknown-vulkan`  | `spirv`         | 0 (konak paylaşımlı)|
 | Metal (Apple)               | `air64-apple-macos`       | `metal`         | 0 (konak paylaşımlı)|
 
@@ -338,10 +338,10 @@ doğrudan bir izdüşümüdür:
   testiyle sabitlenmiştir.
 
 Matmul karo (tile) boyutları her hedef için statik olarak bildirilmek
-yerine algılanan aygıt yeteneğine göre `gpu.lower-matmul-tile` MLIR
-geçişi tarafından başlatma başına seçilir — sayılar CUDA SM sürümüne,
-ROCm CDNA varyantına, Vulkan sürücüsüne ve Metal GPU ailesine göre
-değişir ve hedef başına tek satırlık bir tablo olarak listelenemez.
+yerine algılanan aygıt yeteneğine göre MLIR GPU alçaltması sırasında
+seçilir — sayılar CUDA SM sürümüne, ROCm CDNA varyantına, Vulkan
+sürücüsüne ve Metal GPU ailesine göre değişir ve hedef başına tek
+satırlık bir tablo olarak listelenemez.
 
 ### AOT derlemesi {#aot-compilation}
 
@@ -392,13 +392,11 @@ ve Katman 1 AOT arka ucu üzerinden yönlendirilir.
 
 ### GPU ikili dosyaları {#gpu-binaries}
 
-`gpu_binary.rs`, MLIR ile alçaltılmış çekirdeklerden Metal `.metallib`,
-SPIR-V modülleri veya PTX / HSACO ikili blokları derler ve bunları
-bağlayıcının `__TEXT,__const` bölümü (macOS) ya da ayrılmış bir
-`.rodata.verum_gpu` bölümü (Linux / Windows) aracılığıyla son
-yürütülebilir dosyaya gömer. Çalışma zamanı bunları başlatma zamanında
-çekirdek kimliğine göre arar; başlatma yolunun canlı bir MLIR bağlamına
-bağımlılığı yoktur.
+`crates/verum_codegen/src/mlir/gpu_binary.rs`, GPU alçaltma boru hattı
+tarafından üretilen `gpu.binary` ve `#gpu.object` öznitelikleri üzerinde
+MLIR inceleme ve doğrulama yardımcıları (`GpuBinary`, `gpu_binaries`,
+`outlined_modules`, `verify_emission`) sunarak yerel bağlama öncesinde
+dışarı çıkarılmış (outlined) aygıt modüllerini denetler.
 
 ## Otomatik türev (autodiff) alçaltması {#autodiff-lowering}
 
@@ -466,15 +464,17 @@ Tam kural kümesi ve platforma göre bağlama denetim yordamı (`readelf` /
 ```
 target/
 ├── debug/
-│   ├── <name>         (yürütülebilir dosya veya .cog)
-│   ├── <name>.vbc     (bayt kodu, her zaman üretilir)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (LTO uygulanmış, soyulmuş/stripped)
+│   └── <name>         (derlenmiş yerel yürütülebilir dosya)
+├── release/
+│   └── <name>         (eniyilenmiş yerel yürütülebilir dosya)
+└── cog-vbca/
+    └── <name>.vbca    (`verum cog precompile` ile önceden derlenmiş cog arşivi)
 ```
 
-`.cog` bir kütüphane yapıtıdır: VBC + üstveri + isteğe bağlı kanıt
-sertifikaları.
+Metin biçimli VBC ayrıştırma dökümü (`<input>.vbc.txt`), her derlemede
+koşulsuz olarak üretilmek yerine `verum build --emit-vbc` ile isteğe
+bağlı olarak açılır. Önceden derlenmiş cog arşivleri (`.vbca`), modüller
+arasında yeniden kullanım için VBC bayt kodunu ve üst veriyi paketler.
 
 ## Ayrıca bakınız {#see-also}
 

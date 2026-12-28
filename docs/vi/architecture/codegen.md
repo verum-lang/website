@@ -4,7 +4,7 @@ title: "Sinh mã"
 description: "Tài liệu Verum: Sinh mã."
 locale: "vi"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/vi/docs/architecture/codegen"
 ---
 
@@ -316,7 +316,7 @@ trong `crates/verum_codegen/src/mlir/vbc_lowering.rs` — mỗi hàng dưới
 | Đích | Bộ ba đích MLIR | Phương ngữ chính | Không gian bộ nhớ memref |
 |------|-----------------|------------------|------------------------|
 | CUDA (NVIDIA) | `nvptx64-nvidia-cuda` | `nvvm` | 1 (toàn cục thiết bị) |
-| ROCm (AMD) | `amdgcn-amd-amdhsa` | `rocdl` | 1 (toàn cục thiết bị) |
+| ROCm (AMD) | `amdgpu-amd-amdhsa` | `rocdl` | 1 (toàn cục thiết bị) |
 | Vulkan | `spirv64-unknown-vulkan` | `spirv` | 0 (dùng chung với host) |
 | Metal (Apple) | `air64-apple-macos` | `metal` | 0 (dùng chung với host) |
 
@@ -333,12 +333,11 @@ Hai phân hoạch tự nhiên trên bề mặt `GpuTarget`:
   `meta_pin_gpu_target_round_trip_unique_and_classification` trong
   `crates/verum_codegen/src/mlir/vbc_lowering.rs`.
 
-Kích thước tile của phép nhân ma trận (matmul) được lượt MLIR
-`gpu.lower-matmul-tile` chọn cho từng lần khởi chạy dựa trên năng lực
-thiết bị được phát hiện thay vì khai báo tĩnh theo từng đích — các con
-số biến thiên theo phiên bản SM của CUDA, biến thể CDNA của ROCm, trình
-điều khiển Vulkan và họ GPU Metal, nên không thể liệt kê thành một bảng
-mỗi đích một hàng.
+Kích thước tile của phép nhân ma trận (matmul) được chọn trong quá trình
+hạ bậc GPU bằng MLIR dựa trên năng lực thiết bị được phát hiện thay vì
+khai báo tĩnh theo từng đích — các con số biến thiên theo phiên bản SM
+của CUDA, biến thể CDNA của ROCm, trình điều khiển Vulkan và họ GPU
+Metal, nên không thể liệt kê thành một bảng mỗi đích một hàng.
 
 ### Biên dịch AOT {#aot-compilation}
 
@@ -388,13 +387,11 @@ backend AOT Tầng 1.
 
 ### Tệp nhị phân GPU {#gpu-binaries}
 
-`gpu_binary.rs` lắp ráp các tệp `.metallib` của Metal, mô-đun SPIR-V,
-hoặc các khối PTX / HSACO từ các kernel đã hạ bậc bằng MLIR và nhúng
-chúng vào tệp thực thi cuối cùng thông qua phân đoạn `__TEXT,__const` của
-trình liên kết (macOS) hoặc phân đoạn dành riêng `.rodata.verum_gpu`
-(Linux / Windows). Runtime tra cứu chúng theo ID kernel tại thời điểm
-khởi chạy; đường dẫn khởi chạy không phụ thuộc vào một ngữ cảnh MLIR
-đang hoạt động.
+`crates/verum_codegen/src/mlir/gpu_binary.rs` cung cấp các tiện ích
+kiểm tra và xác minh MLIR (`GpuBinary`, `gpu_binaries`,
+`outlined_modules`, `verify_emission`) trên các thuộc tính `gpu.binary`
+và `#gpu.object` do đường ống hạ bậc GPU phát ra, kiểm tra các mô-đun
+thiết bị đã tách biên (outlined) trước khi liên kết mã gốc.
 
 ## Hạ bậc đạo hàm tự động {#autodiff-lowering}
 
@@ -462,15 +459,17 @@ tảng (`readelf` / `otool` / `dumpbin`).
 ```
 target/
 ├── debug/
-│   ├── <name>         (tệp thực thi hoặc .cog)
-│   ├── <name>.vbc     (mã byte, luôn được phát ra)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (đã LTO, đã lược bỏ ký hiệu)
+│   └── <name>         (tệp thực thi gốc đã biên dịch)
+├── release/
+│   └── <name>         (tệp thực thi gốc đã tối ưu hóa)
+└── cog-vbca/
+    └── <name>.vbca    (kho lưu trữ cog biên dịch trước từ `verum cog precompile`)
 ```
 
-`.cog` là tạo tác thư viện: VBC + siêu dữ liệu + chứng chỉ chứng minh
-tùy chọn.
+Bản dịch ngược VBC dạng văn bản (`<input>.vbc.txt`) là tùy chọn bật thêm
+qua `verum build --emit-vbc` thay vì được phát ra vô điều kiện ở mọi bản
+dựng. Các kho lưu trữ cog biên dịch trước (`.vbca`) đóng gói mã byte
+VBC và siêu dữ liệu để tái sử dụng xuyên suốt các mô-đun.
 
 ## Xem thêm {#see-also}
 

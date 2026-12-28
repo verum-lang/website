@@ -4,7 +4,7 @@ title: "ランタイムティアとプロファイル"
 description: "実行モード（インタープリタ vs AOT）、CBGR 安全性ティア、および標準ライブラリを分類する 6 つのランタイムプロファイル — 各軸で実装済みの事項を明記。"
 locale: "ja"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/ja/docs/architecture/runtime-tiers"
 ---
 
@@ -80,7 +80,7 @@ VBC インタープリタは LLVM コンパイルステップを経ずにバイ�
 |-------------------|--------------------------------------------------------|
 | シェル            | `sh#"..."`、`sh_check`、`sh`                           |
 | ファイルシステム  | `core.io.fs.*` 自由関数                                |
-| 環境変数          | `core.env.var`、`set_var`、`remove_var`                |
+| 環境変数          | `core.base.env.var`、`set_var`、`remove_var`           |
 | 標準入力          | `read_line`、`read_int`、`read_to_end`                 |
 | Path / PathBuf    | `Path.new`、`PathBuf.from`、固有のパス関連メソッド     |
 | Text ファクトリ   | `Text.new`、`Text.with_capacity`、`Text.from_str` など |

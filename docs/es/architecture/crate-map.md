@@ -4,7 +4,7 @@ title: Mapa de crates
 description: "Documentación de Verum: Mapa de crates."
 locale: "es"
 canonicalId: "architecture/crate-map"
-canonicalSha256: "6f7c7024bac41eb8"
+canonicalSha256: "c923fea3cec4c274"
 slug: "/es/docs/architecture/crate-map"
 ---
 
@@ -147,11 +147,13 @@ conceptual es:
 5.  verum_core, verum_kernel, verum_source_proof
 6.  verum_cbgr, verum_modules
 7.  verum_vbc
-8.  verum_types, verum_smt, verum_verification
-9.  verum_codegen
-10. verum_compiler
-11. verum_stdlib_precompiler  (herramienta en tiempo de compilación, invocada por verum_compiler/build.rs)
-12. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
+8.  verum_types
+9.  verum_smt
+10. verum_verification
+11. verum_codegen
+12. verum_compiler
+13. verum_stdlib_precompiler  (herramienta en tiempo de compilación, invocada por verum_compiler/build.rs)
+14. verum_lsp, verum_dap, verum_workbench, verum_cli, verum_integration_tests
 ```
 
 El subespacio de trabajo LLVM/MLIR bajo `crates/llvm/` se compila en su

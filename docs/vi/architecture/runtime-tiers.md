@@ -4,7 +4,7 @@ title: "Các tầng và hồ sơ thời gian chạy"
 description: "Các chế độ thực thi (trình thông dịch so với AOT), các tầng an toàn CBGR và sáu hồ sơ thời gian chạy dùng để tổ chức thư viện chuẩn — kèm đánh dấu rõ phần nào đã được triển khai trên từng trục."
 locale: "vi"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/vi/docs/architecture/runtime-tiers"
 ---
 
@@ -111,7 +111,7 @@ Các bề mặt được lớp chặn gốc xử lý:
 |---|---|
 | Shell | `sh#"..."`, `sh_check`, `sh` |
 | Hệ thống tệp | Các hàm tự do trong `core.io.fs.*` |
-| Môi trường | `core.env.var`, `set_var`, `remove_var` |
+| Môi trường | `core.base.env.var`, `set_var`, `remove_var` |
 | Stdin | `read_line`, `read_int`, `read_to_end` |
 | Path / PathBuf | `Path.new`, `PathBuf.from`, các phương thức gắn liền của path |
 | Hàm tạo Text | `Text.new`, `Text.with_capacity`, `Text.from_str`, … |

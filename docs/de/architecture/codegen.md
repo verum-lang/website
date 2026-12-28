@@ -4,7 +4,7 @@ title: "Codegenerierung"
 description: "Verum-Dokumentation: Codegenerierung."
 locale: "de"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/de/docs/architecture/codegen"
 ---
 
@@ -322,7 +322,7 @@ eine direkte Projektion der Zugriffsmethoden `target_triple()` /
 | Ziel | MLIR-Target-Triple        | Primärer Dialekt | memref-Speicherraum |
 |------|---------------------------|------------------|:-------------------:|
 | CUDA (NVIDIA)               | `nvptx64-nvidia-cuda`     | `nvvm`           | 1 (Geräte-Global)   |
-| ROCm (AMD)                  | `amdgcn-amd-amdhsa`       | `rocdl`          | 1 (Geräte-Global)   |
+| ROCm (AMD)                  | `amdgpu-amd-amdhsa`       | `rocdl`          | 1 (Geräte-Global)   |
 | Vulkan                      | `spirv64-unknown-vulkan`  | `spirv`          | 0 (Host-geteilt)    |
 | Metal (Apple)               | `air64-apple-macos`       | `metal`          | 0 (Host-geteilt)    |
 
@@ -339,12 +339,11 @@ Zwei natürliche Partitionen auf der `GpuTarget`-Oberfläche:
   `meta_pin_gpu_target_round_trip_unique_and_classification` in
   `crates/verum_codegen/src/mlir/vbc_lowering.rs`.
 
-Matmul-Kachelgrößen werden pro Start durch den MLIR-Pass
-`gpu.lower-matmul-tile` anhand der erkannten Gerätefähigkeit gewählt,
-statt statisch pro Ziel deklariert zu werden — die Zahlen variieren mit
-der CUDA-SM-Version, der ROCm-CDNA-Variante, dem Vulkan-Treiber und der
-Metal-GPU-Familie und lassen sich nicht als einzeilige Tabelle pro Ziel
-aufzählen.
+Matmul-Kachelgrößen werden während des MLIR-GPU-Lowerings anhand der
+erkannten Gerätefähigkeit gewählt, statt statisch pro Ziel deklariert zu
+werden — die Zahlen variieren mit der CUDA-SM-Version, der
+ROCm-CDNA-Variante, dem Vulkan-Treiber und der Metal-GPU-Familie und
+lassen sich nicht als einzeilige Tabelle pro Ziel aufzählen.
 
 ### AOT-Kompilierung {#aot-compilation}
 
@@ -396,12 +395,11 @@ den Stufe-0-Interpreter bzw. das Stufe-1-AOT-Backend.
 
 ### GPU-Binärdateien {#gpu-binaries}
 
-`gpu_binary.rs` assembliert Metal-`.metallib`-, SPIR-V-Module oder
-PTX-/HSACO-Blobs aus MLIR-abgesenkten Kerneln und bettet sie über die
-Linker-Sektion `__TEXT,__const` (macOS) bzw. eine dedizierte Sektion
-`.rodata.verum_gpu` (Linux / Windows) in die fertige ausführbare Datei
-ein. Die Laufzeit schlägt sie zur Startzeit über die Kernel-ID nach; der
-Startpfad hat keinerlei Abhängigkeit von einem lebenden MLIR-Kontext.
+`crates/verum_codegen/src/mlir/gpu_binary.rs` stellt MLIR-Inspektions- und
+Verifikationswerkzeuge (`GpuBinary`, `gpu_binaries`, `outlined_modules`,
+`verify_emission`) über `gpu.binary`- und `#gpu.object`-Attribute bereit,
+die von der GPU-Lowering-Pipeline emittiert werden, und prüft ausgelagerte
+Gerätemodule vor dem nativen Linken.
 
 ## Autodiff-Lowering {#autodiff-lowering}
 
@@ -471,15 +469,17 @@ Link-Audit-Verfahren (`readelf` / `otool` / `dumpbin`).
 ```
 target/
 ├── debug/
-│   ├── <name>         (ausführbare Datei oder .cog)
-│   ├── <name>.vbc     (Bytecode, immer emittiert)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (LTO-optimiert, gestrippt)
+│   └── <name>         (kompilierte native ausführbare Datei)
+├── release/
+│   └── <name>         (optimierte native ausführbare Datei)
+└── cog-vbca/
+    └── <name>.vbca    (vorkompiliertes Cog-Archiv aus `verum cog precompile`)
 ```
 
-`.cog` ist ein Bibliotheksartefakt: VBC + Metadaten + optionale
-Beweiszertifikate.
+Eine textuelle VBC-Disassemblierung (`<input>.vbc.txt`) ist über
+`verum build --emit-vbc` opt-in, statt bei jedem Build bedingungslos
+emittiert zu werden. Vorkompilierte Cog-Archive (`.vbca`) bündeln
+VBC-Bytecode und Metadaten zur Wiederverwendung über Module hinweg.
 
 ## Siehe auch {#see-also}
 

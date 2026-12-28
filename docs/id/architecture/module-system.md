@@ -4,7 +4,7 @@ title: "Sistem modul"
 description: "Bagaimana pemuat, registri, alokator ID, aturan kata kunci, dan resolusi metode bekerja sama di seluruh kompilasi Verum."
 locale: "id"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/id/docs/architecture/module-system"
 ---
 
@@ -302,8 +302,8 @@ Penugasan bidang melalui penerima pointer pintar (`g.val = 100` dengan
 `g: MutexGuard<Inner>`) mengikuti aturan auto-deref yang sama seperti pembacaan
 bidang.
 
-Cabang Field milik `check_expr_assignment_target` menelusuri rantai tipe
-terkait `Deref.Target` melalui
+Cabang field milik `assignment_target_type` (`crates/verum_types/src/infer/env.rs`)
+menelusuri rantai tipe terkait `Deref.Target` melalui
 `protocol_checker.try_find_associated_type(ty, "Target")` hingga tipe dengan
 bidang yang diminta muncul (atau tidak ada lagi `Target` yang didefinisikan),
 dibatasi hingga 8 lompatan. Deklarasi protokol `Deref`/`DerefMut` milik stdlib

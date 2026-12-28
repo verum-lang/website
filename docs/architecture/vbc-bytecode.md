@@ -58,13 +58,13 @@ fn main() {
 | Goal | Command | Notes |
 |---|---|---|
 | Execute directly on the Tier 0 VBC interpreter | `verum run --interp src/main.vr` | Skips LLVM codegen for sub-second edit-run cycles |
-| Check the compiler's VBC format version and archive compatibility | `verum vbc-version` | Prints the active VBC schema/format version |
+| Check the compiler's VBC format version and archive compatibility | `verum vbc-version <ARCHIVE>` | Prints the VBC schema/format version of a `.vbca` archive |
 | Measure per-phase compilation timings (including VBC lowering) | `verum build --timings` | Breaks down parse, typecheck, VBC lowering, and LLVM codegen |
 | Inspect CBGR reference-tier promotion decisions | `verum analyze --escape` | Shows which `&T` references promote from `Ref` to `RefChecked` |
 
 ## Opcode map
 
-The VBC tables declare **249 primary opcodes** and **972 sub-opcodes** across **20 extension tables** (`crates/verum_vbc/src/instruction.rs`).
+The VBC tables declare **249 primary opcodes** and **973 sub-opcodes** across **20 extension tables** (`crates/verum_vbc/src/instruction.rs`).
 These figures include reserved entries.
 
 The top-level byte `0x82` is reserved. A cache slot cannot select a callee.
@@ -191,7 +191,7 @@ returned reference has a stable address.
 
 The largest tables are `TensorSubOpcode` (152), `ExtendedSubOpcode`
 (109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
-`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63), and
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (64), and
 `CbgrSubOpcode` (60).
 
 ## Module format
@@ -220,8 +220,8 @@ deserialisation.
 
 ### Archive compatibility and field visibility
 
-The current VBC binary module format is **`2.156`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 156` in `crates/verum_vbc/src/format.rs`). The outer
+The current VBC binary module format is **`2.157`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 157` in `crates/verum_vbc/src/format.rs`). The outer
 `.vbca` archive container carries its own version, **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` in
 `crates/verum_vbc/src/archive.rs`), which adds compressed shared
@@ -502,11 +502,11 @@ arithmetic uses checked addition throughout.
 
 ### Implementation surface (Rust)
 
-The trust boundary is exposed as two parallel constructor families on
-the `verum_vbc` crate (lenient → validated): `deserialize_module` /
-`deserialize_module_validated`, `VbcArchive::load_module` /
-`load_module_validated`, and `Interpreter::try_new` /
-`try_new_validated`. Validation failure surfaces as
+The trust boundary is exposed on the `verum_vbc` crate as lenient/validated
+pairs (`deserialize_module` / `deserialize_module_validated` and
+`Interpreter::try_new` / `try_new_validated`), while
+`VbcArchive::load_module` unconditionally calls
+`deserialize_archive_member_validated`. Validation failure surfaces as
 `InterpreterError::ValidationFailed { module_name, reason }`, where
 `reason` carries the rendered defect list.
 
@@ -529,10 +529,11 @@ re-using a previously-validated module). The validator runs in
 ## Interpreter
 
 The bytecode interpreter (`verum_vbc::interpreter`) dispatches via a
-table split across **69 handler files** under
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (67
-top-level handler modules, `mod.rs`, and `extended/float_math.rs`),
-grouped by family:
+table split across **89 handler files** under
+`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (75
+top-level files including `mod.rs`, plus 14 nested across
+`arith_extended/`, `extended/`, `memory_collections/`, `scalar_leaf/`,
+and `scalar_run/`), grouped by family:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / tier checks and
   `CbgrExtended` (`0x78`).
@@ -565,10 +566,10 @@ call stack, the CBGR heap, and the context stack.
 ## AOT lowering
 
 `verum_codegen::llvm::vbc_lowering` walks VBC and emits equivalent
-LLVM IR. Tier-aware CBGR lowering selects between `CbgrValidated`,
-`DirectLoad`, and `UncheckedLoad` strategies based on the reference's
-opcode (`Ref` vs `RefChecked` vs `RefUnsafe`). Cubical opcodes lower
-to identity / passthrough (proof erasure).
+LLVM IR. Tier-aware CBGR lowering maps `verum_vbc::types::CbgrTier`
+(`Tier0` / `Tier1` / `Tier2`) to `RefTier` (`Tier0` / `Tier1` / `Tier2`)
+based on the reference's opcode (`Ref` vs `RefChecked` vs `RefUnsafe`).
+Cubical opcodes lower to identity / passthrough (proof erasure).
 
 Array call bindings retain generic element access until physical
 storage is established. LLVM lowering derives that storage from the
@@ -609,8 +610,9 @@ Generate a human-readable VBC dump as part of a build:
 verum build --emit-vbc
 ```
 
-The dump lands in `target/{debug,release}/<name>.vbc.txt` alongside
-the usual artefacts. For per-phase breakdown, add `--timings`.
+The dump is written beside the input file as `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`). For per-phase breakdown, add
+`--timings`.
 
 ## See also
 

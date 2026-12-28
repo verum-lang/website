@@ -173,7 +173,8 @@ lowered.
 
 ## Phase 3 — Macro expansion & literal processing
 
-- Procedural macros (`@derive`, `@meta_macro`-registered functions).
+- Procedural macros (`@derive`, `meta fn` / `meta name(...)`,
+  `@derive_macro`, `@tagged_literal`, and `@interpolation_handler`).
 - Tagged-literal parsing (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). On the
   default CLI pipeline, `json#` and `sh#` receive parse-time structural checks
   and `sh#` lowers with automatic shell-argument escaping; other tags require
@@ -397,8 +398,9 @@ unified cache:
   compiler binary content digest, source content, standard-library
   inputs, target, and lowering configuration; bypassed for merged
   multi-module projects, LTO, or live IR emission.
-- **SMT verification cache** (`target/smt-cache/`): keyed by canonical
-  SMT-LIB obligation fingerprint and solver version tuple.
+- **SMT verification cache** (`.verum/verify-cache`, plus
+  `target/.verum_cache/closure-hashes/` for `--closure-cache`): keyed by
+  canonical SMT-LIB obligation fingerprint and solver version tuple.
 - **Project-local stdlib cache** (`target/.verum-cache/core/`): caches
   local standard-library metadata when building against source-tree
   stdlib inputs; normal builds embed the precompiled archive.

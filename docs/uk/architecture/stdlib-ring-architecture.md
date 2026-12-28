@@ -4,7 +4,7 @@ title: Кільцева архітектура стандартної біблі
 description: "Дев’ятикільцева ациклічна архітектура залежностей core/ у Verum, когезійні кільця, профілі середовища виконання та попередньо скомпільований архів .vbca."
 locale: "uk"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "cd0ac3e04f7a3c11"
+canonicalSha256: "fbbc4570f58539b7"
 slug: "/uk/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -39,10 +39,14 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 
 ## Швидкий старт {#quick-start}
 
-Поєднайте примітиви Кільця 0 та колекції/текст Кільця 1 із попередньо скомпільованого архіву `core/` в одному виконуваному скрипті:
+Поєднайте примітиви Кільця 0 (`core.base`, `core.collections.list`,
+`core.text.text`) із попередньо скомпільованого архіву `core/` в одному виконуваному
+скрипті (Кільце 1 містить шар `platform` — `sys`, `mem`, `target`,
+`sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` — а
+Кільце 2 надає парасольки `core.collections` та `core.text`):
 
 ```verum
-/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+/// Модулі кільця 0 (`core.base`, `core.collections.list`, `core.text.text`) працюють разом в одному скрипті.
 mount core.collections.list.List;
 
 fn join_csv(items: &List<Text>) -> Text {

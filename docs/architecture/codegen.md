@@ -305,7 +305,7 @@ is a direct projection of that enum's `target_triple()` /
 | Target | MLIR target triple        | Primary dialect | memref memory space |
 |--------|---------------------------|-----------------|:-------------------:|
 | CUDA (NVIDIA)               | `nvptx64-nvidia-cuda`     | `nvvm`          | 1 (device global)   |
-| ROCm (AMD)                  | `amdgcn-amd-amdhsa`       | `rocdl`         | 1 (device global)   |
+| ROCm (AMD)                  | `amdgpu-amd-amdhsa`       | `rocdl`         | 1 (device global)   |
 | Vulkan                      | `spirv64-unknown-vulkan`  | `spirv`         | 0 (host-shared)     |
 | Metal (Apple)               | `air64-apple-macos`       | `metal`         | 0 (host-shared)     |
 
@@ -322,12 +322,11 @@ Two natural partitions on the `GpuTarget` surface:
   `meta_pin_gpu_target_round_trip_unique_and_classification` test in
   `crates/verum_codegen/src/mlir/vbc_lowering.rs`.
 
-Matmul tile sizes are picked per-launch by the
-`gpu.lower-matmul-tile` MLIR pass based on detected device
-capability rather than declared statically per target — the
-numbers vary with CUDA SM version, ROCm CDNA variant, Vulkan
-driver, and Metal GPU family, and are not enumerable as a
-single-row-per-target table.
+Matmul tile sizes are selected during MLIR GPU lowering based on
+detected device capability rather than declared statically per target —
+the numbers vary with CUDA SM version, ROCm CDNA variant, Vulkan driver,
+and Metal GPU family, and are not enumerable as a single-row-per-target
+table.
 
 ### AOT compilation
 
@@ -375,12 +374,11 @@ Tier 0 interpreter and Tier 1 AOT backend respectively.
 
 ### GPU binaries
 
-`gpu_binary.rs` assembles Metal `.metallib`, SPIR-V modules, or PTX /
-HSACO blobs from MLIR-lowered kernels and embeds them into the final
-executable via the linker's `__TEXT,__const` section (macOS) or a
-dedicated `.rodata.verum_gpu` section (Linux / Windows). The runtime
-looks them up by kernel ID at launch time; the launch path has no
-dependency on a live MLIR context.
+`crates/verum_codegen/src/mlir/gpu_binary.rs` provides MLIR inspection and
+verification utilities (`GpuBinary`, `gpu_binaries`, `outlined_modules`,
+`verify_emission`) over `gpu.binary` and `#gpu.object` attributes emitted
+by the GPU lowering pipeline, checking outlined device modules before
+native linking.
 
 ## Autodiff lowering
 
@@ -445,14 +443,17 @@ for the full ruleset and the per-platform link-audit procedure
 ```
 target/
 ├── debug/
-│   ├── <name>         (executable or .cog)
-│   ├── <name>.vbc     (bytecode, always emitted)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (LTO'd, stripped)
+│   └── <name>         (compiled native executable)
+├── release/
+│   └── <name>         (optimised native executable)
+└── cog-vbca/
+    └── <name>.vbca    (precompiled cog archive from `verum cog precompile`)
 ```
 
-`.cog` is a library artefact: VBC + metadata + optional proof certs.
+Textual VBC disassembly (`<input>.vbc.txt`) is opt-in via
+`verum build --emit-vbc` rather than emitted unconditionally on every
+build. Precompiled cog archives (`.vbca`) bundle VBC bytecode and
+metadata for reuse across modules.
 
 ## See also
 

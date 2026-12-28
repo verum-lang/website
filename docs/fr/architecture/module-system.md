@@ -4,7 +4,7 @@ title: "Système de modules"
 description: "Comment le chargeur, le registre, les allocateurs d’identifiants, les règles de mots-clés et la résolution de méthodes coopèrent au fil des compilations Verum."
 locale: "fr"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/fr/docs/architecture/module-system"
 ---
 
@@ -303,8 +303,9 @@ dans `parse_literal_pattern` et dans l’aiguillage littéral-ou-intervalle.
 L’affectation de champ à travers des récepteurs de type pointeur intelligent (`g.val = 100` où
 `g: MutexGuard<Inner>`) suit les mêmes règles de déréférencement automatique que les lectures de champ.
 
-La branche Field de `check_expr_assignment_target` parcourt la chaîne de types associés
-`Deref.Target` via `protocol_checker.try_find_associated_type(ty, "Target")`
+La branche champ de `assignment_target_type` (`crates/verum_types/src/infer/env.rs`)
+parcourt la chaîne de types associés `Deref.Target` via
+`protocol_checker.try_find_associated_type(ty, "Target")`
 jusqu’à ce qu’un type possédant le champ demandé apparaisse (ou qu’aucun autre `Target` ne soit
 défini), dans une limite de 8 sauts. Les déclarations des protocoles `Deref`/`DerefMut` de la stdlib
 constituent l’unique source de vérité — aucune liste codée en dur de pointeurs

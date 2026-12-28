@@ -4,7 +4,7 @@ title: Команди CLI
 description: "Документація Verum: Команди CLI."
 locale: "uk"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/uk/docs/reference/cli-commands"
 ---
 
@@ -264,8 +264,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 
 Прапорці (розширюють наявні `--fix` / `--deny-warnings`):
 
-- `--fix` — застосувати автовиправлення, де вони доступні; дотримується
-  `[lint.policy].auto_fix` (типово `safe-only`).
+- `--fix` — застосувати автовиправлення, де вони доступні.
 - `--deny-warnings` — кожне попередження стає помилкою (перевірка CI).
 - `--profile <NAME>` — застосувати `[lint.profiles.<NAME>]`. Також можна
   вибрати через змінну середовища `VERUM_LINT_PROFILE`.
@@ -1189,14 +1188,16 @@ argument '--tier' found`. Натомість вона має власну віс
 ```
 VERUM_HOME                  # корінь інструментарію (типово ~/.verum)
 VERUM_LOG                   # рівень журналювання (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # виводити телеметрію маршрутизації верифікації
-VERUM_TARGET_DIR            # типовий вихідний каталог
 VERUM_REGISTRY_TOKEN        # токен пред'явника (bearer token) для публікації пакета
 VERUM_NO_CHECK_CACHE        # встановіть у 1, щоб обійти постійний CheckCache для verum check
 VERUM_STUDIO_HOST           # типовий --host для verum studio / verum-studio
 VERUM_STUDIO_PUBLIC_ORIGIN  # список --public-origin через кому для зворотних проксі Studio
 VERUM_STUDIO_TOKEN          # попередньо узгоджений сесійний токен Studio (>= 24 символи)
 ```
+
+Телеметрія маршрутизації SMT налаштовується через `verum build --smt-stats`
+або `[verify].enable_telemetry` / `[verify].persist_stats` у `verum.toml`,
+а не через змінну середовища.
 
 `verum package publish` зчитує `VERUM_REGISTRY_TOKEN` перед своїм файлом
 облікових даних. Вимоги до автентифікації та публікації див. у

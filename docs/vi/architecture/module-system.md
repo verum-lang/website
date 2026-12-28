@@ -4,7 +4,7 @@ title: "Hệ thống mô-đun"
 description: "Cách bộ nạp, sổ đăng ký, bộ cấp phát ID, quy tắc từ khóa và phân giải phương thức phối hợp trong các lượt biên dịch Verum."
 locale: "vi"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/vi/docs/architecture/module-system"
 ---
 
@@ -295,8 +295,9 @@ Phép gán trường thông qua bộ nhận là con trỏ thông minh (`g.val = 
 `g: MutexGuard<Inner>`) tuân theo cùng các quy tắc tự động giải tham chiếu như
 phép đọc trường.
 
-Nhánh `Field` của `check_expr_assignment_target` duyệt chuỗi kiểu liên kết
-`Deref.Target` thông qua `protocol_checker.try_find_associated_type(ty, "Target")`
+Nhánh trường của `assignment_target_type` (`crates/verum_types/src/infer/env.rs`)
+duyệt chuỗi kiểu liên kết `Deref.Target` thông qua
+`protocol_checker.try_find_associated_type(ty, "Target")`
 cho đến khi xuất hiện một kiểu có trường được yêu cầu (hoặc không còn `Target`
 nào được định nghĩa nữa), giới hạn tối đa 8 bước. Các khai báo giao thức
 `Deref`/`DerefMut` của thư viện chuẩn là nguồn chân lý duy nhất — không có

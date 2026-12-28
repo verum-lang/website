@@ -4,7 +4,7 @@ title: Registri Atribut
 description: "Referensi lengkap atribut deklarasi Verum, target yang valid, argumen, dan aturan validasinya."
 locale: "id"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/id/docs/reference/attribute-registry"
 ---
 
@@ -32,7 +32,8 @@ Validator parser mengeluarkan empat kode diagnostik pada atribut deklarasi:
 
 Selain itu, `@repr` pada fungsi ditolak tanpa syarat sebagai galat kompilasi
 selama validasi target alur kerja kompilasi
-(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`).
+(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`,
+dipanggil dari `phase_type_check`).
 
 **Atribut yang saat ini tidak terdaftar (mengeluarkan `W0400`):** nama-nama berikut
 didokumentasikan sebagai anotasi tingkat desain atau tidak didukung dan **tidak**

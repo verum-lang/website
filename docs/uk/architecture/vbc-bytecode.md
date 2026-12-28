@@ -4,7 +4,7 @@ title: Байткод VBC
 description: "Документація Verum: байткод VBC."
 locale: "uk"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/uk/docs/architecture/vbc-bytecode"
 ---
 
@@ -62,13 +62,13 @@ fn main() {
 | Мета | Команда | Примітки |
 |---|---|---|
 | Виконати безпосередньо на інтерпретаторі VBC (Рівень 0) | `verum run --interp src/main.vr` | Пропускає кодогенерацію LLVM для субсекундних циклів редагування й запуску |
-| Перевірити версію формату VBC компілятора та сумісність архівів | `verum vbc-version` | Виводить активну версію схеми/формату VBC |
+| Перевірити версію формату VBC компілятора та сумісність архівів | `verum vbc-version <ARCHIVE>` | Виводить версію схеми/формату VBC архіву `.vbca` |
 | Виміряти тривалість фаз компіляції (включно зі зниженням до VBC) | `verum build --timings` | Показує розбивку на розбір, перевірку типів, зниження до VBC і кодогенерацію LLVM |
 | Переглянути рішення щодо підвищення рівня посилань CBGR | `verum analyze --escape` | Показує, які посилання `&T` підвищуються з `Ref` до `RefChecked` |
 
 ## Мапа опкодів {#opcode-map}
 
-У VBC оголошено **249 основних опкодів** і **972 підопкоди** у **20 таблицях розширень** (`crates/verum_vbc/src/instruction.rs`).
+У VBC оголошено **249 основних опкодів** і **973 підопкоди** у **20 таблицях розширень** (`crates/verum_vbc/src/instruction.rs`).
 Ці числа охоплюють і зарезервовані позиції.
 
 В основній таблиці опкодів байт `0x82` зарезервовано. Номер комірки кешу не визначає, яку функцію викликати.
@@ -192,7 +192,7 @@ NaN-упакованим коротким рядком, чи виділеним 
 
 Найбільші таблиці: `TensorSubOpcode` (152), `ExtendedSubOpcode`
 (109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
-`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) та
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (64) та
 `CbgrSubOpcode` (60).
 
 ## Формат модуля {#module-format}
@@ -221,8 +221,8 @@ metadata:            атрибути рівня модуля
 
 ### Сумісність архівів та видимість полів {#archive-compatibility-and-field-visibility}
 
-Поточна версія бінарного формату модуля VBC — **`2.156`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 156` у `crates/verum_vbc/src/format.rs`). Зовнішній
+Поточна версія бінарного формату модуля VBC — **`2.157`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 157` у `crates/verum_vbc/src/format.rs`). Зовнішній
 контейнер-архів `.vbca` має власну версію — **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` у
 `crates/verum_vbc/src/archive.rs`), що додає стиснені спільні сторінки
@@ -502,13 +502,13 @@ JSON-носії типів використовують `ScopedRank2Function`; �
 
 ### Поверхня реалізації (Rust) {#implementation-surface-rust}
 
-Межа довіри виставлена як дві паралельні родини конструкторів у крейті
-`verum_vbc` (спрощений → валідований): `deserialize_module` /
-`deserialize_module_validated`, `VbcArchive::load_module` /
-`load_module_validated` та `Interpreter::try_new` /
-`try_new_validated`. Збій валідації повертається як
-`InterpreterError::ValidationFailed { module_name, reason }`, де
-`reason` містить сформований список дефектів.
+Межа довіри виставлена у крейті `verum_vbc` у вигляді пар
+спрощений/валідований (`deserialize_module` /
+`deserialize_module_validated` і `Interpreter::try_new` /
+`try_new_validated`), тоді як `VbcArchive::load_module` безумовно
+викликає `deserialize_archive_member_validated`. Збій валідації
+повертається як `InterpreterError::ValidationFailed { module_name, reason }`,
+де `reason` містить сформований список дефектів.
 
 ### Валідація під час кодогенерації {#codegen-time-validation}
 
@@ -530,10 +530,11 @@ JSON-носії типів використовують `ScopedRank2Function`; �
 ## Інтерпретатор {#interpreter}
 
 Інтерпретатор байткоду (`verum_vbc::interpreter`) здійснює диспетчеризацію
-через таблицю, розділену між **69 файлами обробників** у
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (67
-модулів обробників верхнього рівня, `mod.rs` та `extended/float_math.rs`),
-згрупованими за сімействами:
+через таблицю, розділену між **89 файлами обробників** у
+`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (75
+файлів верхнього рівня включно з `mod.rs`, плюс 14 вкладених у
+`arith_extended/`, `extended/`, `memory_collections/`, `scalar_leaf/`
+та `scalar_run/`), згрупованими за сімействами:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — `Ref` / `Deref` / перевірки рівнів і
   `CbgrExtended` (`0x78`).
@@ -566,9 +567,10 @@ JSON-носії типів використовують `ScopedRank2Function`; �
 ## Зниження в AOT {#aot-lowering}
 
 `verum_codegen::llvm::vbc_lowering` обходить VBC та випускає еквівалентний
-LLVM IR. Орієнтоване на рівні зниження CBGR обирає між стратегіями
-`CbgrValidated`, `DirectLoad` та `UncheckedLoad` на основі опкоду
-посилання (`Ref` проти `RefChecked` проти `RefUnsafe`). Кубічні опкоди
+LLVM IR. Орієнтоване на рівні зниження CBGR відображає
+`verum_vbc::types::CbgrTier` (`Tier0` / `Tier1` / `Tier2`) на
+`RefTier` (`Tier0` / `Tier1` / `Tier2`) на основі опкоду посилання
+(`Ref` проти `RefChecked` проти `RefUnsafe`). Кубічні опкоди
 знижуються до тотожності / наскрізного передавання (стирання доведень).
 
 Зв'язування викликів масивів зберігають узагальнений доступ до елементів,
@@ -611,8 +613,9 @@ certificate:
 verum build --emit-vbc
 ```
 
-Дамп потрапляє в `target/{debug,release}/<name>.vbc.txt` поряд зі
-звичайними артефактами. Для пофазової розбивки додайте `--timings`.
+Дамп записується поряд із вхідним файлом як `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`). Для пофазової розбивки додайте
+`--timings`.
 
 ## Див. також {#see-also}
 

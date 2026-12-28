@@ -4,7 +4,7 @@ title: "Рівні та профілі виконання"
 description: "Режими виконання (інтерпретатор проти AOT), рівні безпеки CBGR та шість профілів виконання, за якими організовано стандартну бібліотеку — з позначенням того, що реалізовано на кожній осі."
 locale: "uk"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/uk/docs/architecture/runtime-tiers"
 ---
 
@@ -114,7 +114,7 @@ Verum пропонує інтерпретацію VBC (байткоду Verum) �
 |-------------------|--------------------------------------------------------|
 | Shell             | `sh#"..."`, `sh_check`, `sh`                           |
 | Файлова система       | вільні функції `core.io.fs.*`                          |
-| Середовище       | `core.env.var`, `set_var`, `remove_var`                |
+| Середовище       | `core.base.env.var`, `set_var`, `remove_var`           |
 | Stdin             | `read_line`, `read_int`, `read_to_end`                 |
 | Path / PathBuf    | `Path.new`, `PathBuf.from`, власні методи шляху      |
 | Фабрики Text    | `Text.new`, `Text.with_capacity`, `Text.from_str`,  …  |

@@ -4,7 +4,7 @@ title: "属性レジストリ"
 description: "Verum の宣言属性、有効な対象、引数、および検証ルールの完全なリファレンス。"
 locale: "ja"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/ja/docs/reference/attribute-registry"
 ---
 
@@ -25,7 +25,7 @@ slug: "/ja/docs/reference/attribute-registry"
 | `W0402` | 単一の項目上に競合する属性ペアがあります（`@cold` + `@hot`、`@cold` + `@inline`、`@likely` + `@unlikely`、`@vectorize` + `@no_vectorize`、`@unroll` + `@no_unroll`）、または厳格モード（`allow_unknown = false`）で未知の属性が拒否されました。 |
 | `W0403` | 繰り返し不可の属性が重複しています（`@inline`、`@cold`、`@hot`、`@repr`、`@derive`、`@verify`、`@specialize`、`@align`、`@packed`、`@optimize`、`@test`、`@bench`、`@ignore`、`@profile`、`@feature`）。 |
 
-さらに、関数に対する `@repr` はパイプラインの対象検証（`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`）で無条件にコンパイルエラーとして拒否されます。
+さらに、関数に対する `@repr` はパイプラインの対象検証（`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`、`phase_type_check` から呼び出されます）で無条件にコンパイルエラーとして拒否されます。
 
 **現在未登録の属性（`W0400` を出力）:** 以下の名前は設計レベルの注釈または未サポートの注釈として文書化されており、`attr_validation.rs` には登録**されていません**。
 

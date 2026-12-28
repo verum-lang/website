@@ -111,7 +111,7 @@ Surfaces handled by the native intercept layer:
 |-------------------|--------------------------------------------------------|
 | Shell             | `sh#"..."`, `sh_check`, `sh`                           |
 | File system       | `core.io.fs.*` free functions                          |
-| Environment       | `core.env.var`, `set_var`, `remove_var`                |
+| Environment       | `core.base.env.var`, `set_var`, `remove_var`           |
 | Stdin             | `read_line`, `read_int`, `read_to_end`                 |
 | Path / PathBuf    | `Path.new`, `PathBuf.from`, inherent path methods      |
 | Text factories    | `Text.new`, `Text.with_capacity`, `Text.from_str`,  …  |

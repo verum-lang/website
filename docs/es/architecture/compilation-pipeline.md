@@ -4,7 +4,7 @@ title: Canalización de compilación
 description: "Fases de extremo a extremo del compilador VBC-first de Verum: análisis sintáctico directo a AST, registro de meta, verificación, análisis semántico, reducción a VBC, monomorfización, ejecución y enlazado."
 locale: "es"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/es/docs/architecture/compilation-pipeline"
 ---
 
@@ -178,7 +178,8 @@ silenciosamente.
 
 ## Fase 3 — Expansión de macros y procesamiento de literales {#phase-3-macro-expansion-literal-processing}
 
-- Macros procedimentales (`@derive`, funciones registradas con `@meta_macro`).
+- Macros procedimentales (`@derive`, `meta fn` / `meta name(...)`,
+  `@derive_macro`, `@tagged_literal` y `@interpolation_handler`).
 - Análisis de literales etiquetados (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). En la
   canalización predeterminada de la CLI, `json#` y `sh#` reciben comprobaciones
   estructurales en tiempo de análisis y `sh#` se reduce con escape automático de
@@ -408,8 +409,9 @@ una única caché unificada:
   resumen de contenido del binario del compilador, el contenido fuente, las entradas
   de la biblioteca estándar, el destino y la configuración de reducción; se omite en
   proyectos multimódulo fusionados, LTO o emisión de IR en vivo.
-- **Caché de verificación SMT** (`target/smt-cache/`): indexada por la huella
-  canónica de la obligación SMT-LIB y la tupla de versión del solucionador.
+- **Caché de verificación SMT** (`.verum/verify-cache`, además de
+  `target/.verum_cache/closure-hashes/` para `--closure-cache`): indexada por la
+  huella canónica de la obligación SMT-LIB y la tupla de versión del solucionador.
 - **Caché local de stdlib del proyecto** (`target/.verum-cache/core/`): almacena
   en caché los metadatos locales de la biblioteca estándar al compilar frente a
   entradas de stdlib del árbol fuente; las compilaciones normales incrustan el archivo

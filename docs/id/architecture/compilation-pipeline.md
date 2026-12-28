@@ -4,7 +4,7 @@ title: "Pipeline Kompilasi"
 description: "Fase menyeluruh dari kompilator Verum yang mengutamakan VBC (VBC-first) — penguraian langsung ke AST, registrasi meta, verifikasi, analisis semantik, penurunan VBC, monomorfisasi, eksekusi, dan penautan."
 locale: "id"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/id/docs/architecture/compilation-pipeline"
 ---
 
@@ -176,7 +176,8 @@ diturunkan secara diam-diam.
 
 ## Fase 3 — Ekspansi makro & pemrosesan literal {#phase-3-macro-expansion-literal-processing}
 
-- Makro prosedural (`@derive`, fungsi yang didaftarkan `@meta_macro`).
+- Makro prosedural (`@derive`, `meta fn` / `meta name(...)`,
+  `@derive_macro`, `@tagged_literal`, dan `@interpolation_handler`).
 - Penguraian tagged-literal (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). Pada
   pipeline CLI bawaan, `json#` dan `sh#` menerima pemeriksaan struktural pada
   waktu penguraian dan `sh#` diturunkan dengan *escaping* argumen shell secara
@@ -401,8 +402,9 @@ cache terpadu:
   ringkasan konten biner kompilator, konten sumber, input pustaka standar,
   target, dan konfigurasi penurunan; dilewati untuk proyek multi-modul yang
   digabungkan, LTO, atau emisi IR langsung.
-- **Cache verifikasi SMT** (`target/smt-cache/`): dikunci oleh sidik jari
-  kewajiban SMT-LIB kanonik dan tupel versi solver.
+- **Cache verifikasi SMT** (`.verum/verify-cache`, ditambah
+  `target/.verum_cache/closure-hashes/` untuk `--closure-cache`): dikunci oleh
+  sidik jari kewajiban SMT-LIB kanonik dan tupel versi solver.
 - **Cache stdlib lokal proyek** (`target/.verum-cache/core/`): men-cache
   metadata pustaka standar lokal saat membangun terhadap input stdlib pohon
   sumber; build normal menyematkan arsip prakompilasi.

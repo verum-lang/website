@@ -355,10 +355,12 @@ theorem unit_law<F<_>: Monad, T>(m: F<T>)
 }
 ```
 
-### `category_law(name)`
+### `category_law` {#category_lawname}
 
-Applies a specific categorical law by name (e.g.,
-`associativity`, `yoneda`, `kan_extension`).
+Declared in `core.math.tactics` as `tactic category_law<C: Category>()`
+(no value parameter). Dispatches automatically on the categorical goal —
+applying identity, associativity, and functor/monad laws without taking a
+law-name argument.
 
 ### `descent_check`
 
@@ -394,8 +396,10 @@ did nothing.
 
 ### `repeat { t }` and `repeat(n) { t }`
 
-Apply `t` until it stops making progress. With a bound `n`, at most
-`n` times.
+`repeat { t }` applies `t` until it stops making progress
+(`TacticExpr::Repeat(Heap<TacticExpr>)`). The bounded `repeat(n) { t }`
+form is reserved in `grammar/verum.ebnf` and is not yet accepted by
+`verum_fast_parser` or the tactic evaluator.
 
 ```text
 proof by repeat { simp; rewrite some_rule }

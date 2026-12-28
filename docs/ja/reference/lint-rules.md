@@ -4,7 +4,7 @@ title: Lint ルール
 description: "Verum ドキュメント: Lint ルール。"
 locale: "ja"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/ja/docs/reference/lint-rules"
 ---
 
@@ -318,7 +318,7 @@ fn render(scene: &Scene) { … }        // 抑制される
 
 ### `cbgr-hotspot` — *info* {#cbgr-hotspot-info}
 
-CBGR（ケイパビリティ付き世代参照）で管理された参照の間接参照を多数含むタイトなループです。1 回の間接参照ごとに約 15 ns のコストがかかりますが、コンパイラが安全性を証明できる `&checked` に昇格させると 0 ns に削減されます。しきい値は設定項目の `[lint.rules.cbgr-hotspot].loop-iteration-threshold` です。
+CBGR（ケイパビリティ付き世代参照）で管理された参照の間接参照を多数含むタイトなループです。1 回の間接参照ごとに `< 15 ns` の目標オーバーヘッドがかかりますが、コンパイラが安全性を証明できる `&checked` に昇格させると 0 ns に削減されます。
 
 ```verum
 let n = vec.len();
@@ -411,7 +411,7 @@ measurements     = "target/cbgr-profile.json"   # オプションのプロファ
 
 ### `todo-in-code` — *warn* {#todo-in-code-warn}
 
-本番コード（すなわち `tests/` や `benches/` 以外）に含まれる `TODO` / `FIXME` / `HACK` コメントです。デフォルト設定では `TODO` に課題への参照を含めることが要求されます — `[lint.rules.todo-in-code]` を参照してください。
+本番コード（すなわち `tests/` や `benches/` 以外）に含まれる `TODO` / `FIXME` / `HACK` コメントです。`[lint.severity]` または `[lint.per_file_overrides]` を使って深刻度を設定したり、パスごとに抑制したりできます。
 
 ### `single-variant-match` — *hint* {#single-variant-match-hint}
 
@@ -435,7 +435,7 @@ if let Some(v) = maybe_value {
 
 ### `shadow-binding` — *info* {#shadow-binding-info}
 
-`let` 束縛が外側のスコープの束縛をシャドウイングしています。ループ変数のシャドウイングはデフォルトで除外されます（`[lint.rules.shadow-binding] allow-shadow-of-loop-var = true`）。
+`let` 束縛が外側のスコープの束縛をシャドウイングしています。`@allow("shadow-binding")` で局所的に抑制するか、`[lint.severity]` 配下で深刻度を調整してください。
 
 ```verum
 let x = 1;
@@ -652,6 +652,10 @@ enabled = true
 
 公開シンボルのシグネチャが `&unsafe` または `unsafe fn` に言及しています。プロジェクトの公開 API 境界における意図しない unsafe サーフェスの漏洩を捕捉します。シグネチャのスキャンは宣言のソースに対するテキストレベルで行われますが、これらのトークンは安全なコードには実質的に現れないため誤検出率は低いです。
 
+### `bool-eq-in-conjunction` — *warn* {#bool-eq-in-conjunction-warn}
+
+論理積内の真偽値等価チェック（たとえば `flag == true && ...` や `a == false && ...`）を検出する AST 駆動の検証パス（`lint_engine.rs` の `BoolEqInConjunctionPass`）です。直接の真偽値述語や否定を用いた方が明瞭であり、冗長な SMT エンコーディングを回避できます。
+
 ## 深刻度 / カテゴリ相互参照表 {#severity-category-cross-reference}
 
 | ルール | カテゴリ | デフォルト | 実装 |
@@ -661,6 +665,7 @@ enabled = true
 | `mutable-capture-in-spawn` | safety | error | text-scan |
 | `empty-refinement-bound` | verification | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verification | warn | text-scan |
+| `bool-eq-in-conjunction` | verification | warn | **AST** (lint_engine.rs) |
 | `unused-import` | style | warn | text-scan |
 | `missing-error-context` | safety | warn | text-scan |
 | `large-copy` | performance | warn | text-scan |
@@ -690,6 +695,15 @@ enabled = true
 | `max-fn-params` | style | hint | **AST**  |
 | `max-match-arms` | style | hint | **AST**  |
 | `public-must-have-doc` | style | hint | **AST**  |
+| `circular-import` | style | error | **AST** (corpus) |
+| `orphan-module` | style | hint | **AST** (corpus) |
+| `unused-public` | style | hint | **AST** (corpus, opt-in) |
+| `unused-private` | style | hint | **AST** (corpus) |
+| `dead-module` | style | hint | **AST** (corpus) |
+| `inconsistent-public-doc` | style | hint | **AST** (corpus, opt-in) |
+| `mount-cycle-via-stdlib` | style | warn | **AST** (corpus) |
+| `pub-exports-unsafe` | safety | warn | text-scan |
+| `parse-error` | safety | error | parser meta-rule |
 | `custom-ast-rule` | style | warn | **AST** (user-authored) |
 | `shadow-binding` | style | info | text-scan |
 

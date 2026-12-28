@@ -4,7 +4,7 @@ title: "Система модулів"
 description: "Як завантажувач, реєстр, алокатори ідентифікаторів, правила ключових слів і розв'язання методів взаємодіють під час компіляції Verum."
 locale: "uk"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/uk/docs/architecture/module-system"
 ---
 
@@ -303,8 +303,9 @@ print(len(d),'names,',sum(d.values()),'definitions')
 `g: MutexGuard<Inner>`) підпорядковується тим самим правилам автоматичного розіменування,
 що й читання поля.
 
-Гілка `Field` у `check_expr_assignment_target` проходить ланцюжок асоційованих
-типів `Deref.Target` через `protocol_checker.try_find_associated_type(ty, "Target")`,
+Гілка поля у `assignment_target_type` (`crates/verum_types/src/infer/env.rs`)
+проходить ланцюжок асоційованих типів `Deref.Target` через
+`protocol_checker.try_find_associated_type(ty, "Target")`,
 поки не з'явиться тип із запитаним полем (або доки не буде визначено жодного наступного
 `Target`), із обмеженням у 8 переходів. Оголошення протоколів `Deref`/`DerefMut` у
 стандартній бібліотеці є єдиним джерелом істини — жодного жорстко зашитого списку

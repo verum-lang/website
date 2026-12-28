@@ -4,7 +4,7 @@ title: Règles de lint
 description: "Documentation Verum : Règles de lint."
 locale: "fr"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/fr/docs/reference/lint-rules"
 ---
 
@@ -397,9 +397,8 @@ fn render(scene: &Scene) { … }        // silencieux
 ### `cbgr-hotspot` — *info* {#cbgr-hotspot-info}
 
 Une boucle serrée comportant de nombreux déréférencements de références gérées
-par CBGR. Chaque déréférencement coûte ~15 ns ; promouvoir en `&checked`
-(prouvé sûr par le compilateur) ramène ce coût à 0 ns. Le seuil correspond au
-paramètre de configuration `[lint.rules.cbgr-hotspot].loop-iteration-threshold`.
+par CBGR. Chaque déréférencement entraîne un surcoût cible `< 15 ns` ;
+promouvoir en `&checked` (prouvé sûr par le compilateur) le ramène à 0 ns.
 
 ```verum
 let n = vec.len();
@@ -518,8 +517,8 @@ Une branche de `match` au corps vide ou réduit à `()`. Supprimez la branche
 ### `todo-in-code` — *warn* {#todo-in-code-warn}
 
 Un commentaire `TODO` / `FIXME` / `HACK` dans le code de production (c.-à-d.
-hors de `tests/` / `benches/`). La configuration par défaut exige que `TODO`
-référence un ticket — voir `[lint.rules.todo-in-code]`.
+hors de `tests/` / `benches/`). Configurez la sévérité ou supprimez par chemin
+via `[lint.severity]` ou `[lint.per_file_overrides]`.
 
 ### `single-variant-match` — *hint* {#single-variant-match-hint}
 
@@ -546,9 +545,9 @@ aux lecteurs.
 
 ### `shadow-binding` — *info* {#shadow-binding-info}
 
-Une liaison `let` masque une liaison d'une portée englobante. Les masquages de
-variables de boucle sont exemptés par défaut (`[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true`).
+Une liaison `let` masque une liaison d'une portée englobante. Supprimez
+localement avec `@allow("shadow-binding")` ou ajustez la sévérité sous
+`[lint.severity]`.
 
 ```verum
 let x = 1;
@@ -831,6 +830,14 @@ projet. L'inspection de la signature s'effectue au niveau textuel sur le
 source de la déclaration ; le taux de faux positifs est faible car ces jetons
 n'apparaissent pratiquement jamais dans du code sûr.
 
+### `bool-eq-in-conjunction` — *warn* {#bool-eq-in-conjunction-warn}
+
+Une passe de vérification pilotée par l'AST (`BoolEqInConjunctionPass` dans
+`lint_engine.rs`) qui signale les tests d'égalité booléenne à l'intérieur de
+conjonctions logiques (par exemple `flag == true && ...` ou `a == false && ...`)
+là où un prédicat booléen direct ou une négation est plus clair et évite un
+encodage SMT redondant.
+
 ## Tableau croisé sévérité / catégorie {#severity-category-cross-reference}
 
 | Règle | Cat. | Défaut | Implémentation |
@@ -840,6 +847,7 @@ n'apparaissent pratiquement jamais dans du code sûr.
 | `mutable-capture-in-spawn` | safety | error | balayage textuel |
 | `empty-refinement-bound` | verification | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verification | warn | balayage textuel |
+| `bool-eq-in-conjunction` | verification | warn | **AST** (lint_engine.rs) |
 | `unused-import` | style | warn | balayage textuel |
 | `missing-error-context` | safety | warn | balayage textuel |
 | `large-copy` | performance | warn | balayage textuel |
@@ -869,6 +877,15 @@ n'apparaissent pratiquement jamais dans du code sûr.
 | `max-fn-params` | style | hint | **AST** |
 | `max-match-arms` | style | hint | **AST** |
 | `public-must-have-doc` | style | hint | **AST** |
+| `circular-import` | style | error | **AST** (corpus) |
+| `orphan-module` | style | hint | **AST** (corpus) |
+| `unused-public` | style | hint | **AST** (corpus, opt-in) |
+| `unused-private` | style | hint | **AST** (corpus) |
+| `dead-module` | style | hint | **AST** (corpus) |
+| `inconsistent-public-doc` | style | hint | **AST** (corpus, opt-in) |
+| `mount-cycle-via-stdlib` | style | warn | **AST** (corpus) |
+| `pub-exports-unsafe` | safety | warn | balayage textuel |
+| `parse-error` | safety | error | méta-règle de l'analyseur syntaxique |
 | `custom-ast-rule` | style | warn | **AST** (définie par l'utilisateur) |
 | `shadow-binding` | style | info | balayage textuel |
 

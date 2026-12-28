@@ -4,7 +4,7 @@ title: Arsitektur Cincin Pustaka Standar
 description: "Arsitektur dependensi asiklik sembilan cincin pada core/ Verum, cincin kohesif, profil runtime, dan arsip terkompilasi awal .vbca."
 locale: "id"
 canonicalId: "architecture/stdlib-ring-architecture"
-canonicalSha256: "cd0ac3e04f7a3c11"
+canonicalSha256: "fbbc4570f58539b7"
 slug: "/id/docs/architecture/stdlib-ring-architecture"
 ---
 
@@ -39,10 +39,14 @@ public fn first_positive(values: &List<Int>) -> Maybe<Int> {
 
 ## Mulai cepat {#quick-start}
 
-Gabungkan primitif Cincin 0 dan koleksi/teks Cincin 1 dari arsip `core/` yang dikompilasi awal dalam satu skrip yang dapat dijalankan:
+Gabungkan primitif Cincin 0 (`core.base`, `core.collections.list`,
+`core.text.text`) dari arsip `core/` yang dikompilasi awal dalam satu skrip yang
+dapat dijalankan (Cincin 1 menampung lapisan `platform` — `sys`, `mem`, `target`,
+`sync.atomic`, `intrinsics.lowlevel`, `simd`, `net.addr`, `base.env` — dan
+Cincin 2 menyediakan payung `core.collections` serta `core.text`):
 
 ```verum
-/// Ring 0 (`core.base`) and Ring 1 (`core.collections`, `core.text`) working together in one script.
+/// Ring 0 (`core.base`, `core.collections.list`, `core.text.text`) working together in one script.
 mount core.collections.list.List;
 
 fn join_csv(items: &List<Text>) -> Text {

@@ -4,7 +4,7 @@ title: "Öznitelik Kayıt Defteri"
 description: "Verum bildirim özniteliklerinin, geçerli hedeflerin, argümanların ve doğrulama kurallarının eksiksiz referansı."
 locale: "tr"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/tr/docs/reference/attribute-registry"
 ---
 
@@ -33,7 +33,8 @@ Ayrıştırıcı doğrulayıcısı bildirim öznitelikleri üzerinde dört tanı
 
 Buna ek olarak, bir işlev üzerindeki `@repr` özniteliği, ardışık düzen hedef
 doğrulaması sırasında
-(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`)
+(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`,
+`phase_type_check` içinden çağrılır)
 koşulsuz olarak derleme hatası biçiminde reddedilir.
 
 **Şu anda kayıt dışı olan öznitelikler (`W0400` üretir):** aşağıdaki adlar

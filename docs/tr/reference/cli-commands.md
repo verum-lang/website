@@ -4,7 +4,7 @@ title: CLI Komutları
 description: "Verum dokümantasyonu: CLI Komutları."
 locale: "tr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "792ca71fd4c2ec97"
+canonicalSha256: "3fea2ba3a33e0c0f"
 slug: "/tr/docs/reference/cli-commands"
 ---
 
@@ -222,7 +222,7 @@ Verum'un statik analiz paketi. `verum.toml` içindeki `[lint]` bloğu üzerinden
 
 Bayraklar (mevcut `--fix` / `--deny-warnings` bayraklarını genişletir):
 
-- `--fix` — mevcut olduğu yerlerde otomatik düzeltmeleri uygular; `[lint.policy].auto_fix` ayarına uyar (varsayılan olarak `safe-only`).
+- `--fix` — mevcut olduğu yerlerde otomatik düzeltmeleri uygular.
 - `--deny-warnings` — her uyarı bir hataya dönüşür (CI kapısı).
 - `--profile <NAME>` — `[lint.profiles.<NAME>]` profilini uygular. `VERUM_LINT_PROFILE` ortam değişkeniyle de seçilebilir.
 - `--explain <RULE>` — kuralın dokümantasyonunu, ihlal örneklerini ve önerilen düzeltmeyi yazdırır.
@@ -913,14 +913,16 @@ Geçersiz `-Z` anahtarları tüm geçerli ön ekleri listeleyen açıklayıcı b
 ```
 VERUM_HOME                  # araç zinciri kökü (varsayılan ~/.verum)
 VERUM_LOG                   # günlük düzeyi (trace|debug|info|warn|error)
-VERUM_SMT_TELEMETRY         # doğrulama yönlendirme telemetrisi yayar
-VERUM_TARGET_DIR            # varsayılan çıktı dizini
 VERUM_REGISTRY_TOKEN        # paket yayımlama için bearer belirteci
 VERUM_NO_CHECK_CACHE        # verum check kalıcı CheckCache önbelleğini atlamak için 1 yapın
 VERUM_STUDIO_HOST           # verum studio / verum-studio için varsayılan --host
 VERUM_STUDIO_PUBLIC_ORIGIN  # Studio ters vekilleri için virgülle ayrılmış --public-origin listesi
 VERUM_STUDIO_TOKEN          # önceden paylaşılan Studio oturum belirteci (>= 24 karakter)
 ```
+
+SMT yönlendirme telemetrisi bir ortam değişkeni yerine `verum build --smt-stats`
+veya `verum.toml` içindeki `[verify].enable_telemetry` / `[verify].persist_stats`
+aracılığıyla yapılandırılır.
 
 `verum package publish`, kimlik bilgileri dosyasından önce `VERUM_REGISTRY_TOKEN` değişkenini okur. Kimlik doğrulama ve yayımlama gereksinimleri için bkz. [Cog paketleri](/tr/docs/tooling/cog-packages#publishing).
 

@@ -4,7 +4,7 @@ title: "Система модулей"
 description: "Как загрузчик, реестр, распределители идентификаторов, правила ключевых слов и разрешение методов взаимодействуют при компиляции Verum."
 locale: "ru"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/ru/docs/architecture/module-system"
 ---
 
@@ -298,7 +298,8 @@ print(len(d),'names,',sum(d.values()),'definitions')
 Присваивание полю через получателей с умными указателями (`g.val = 100`, где
 `g: MutexGuard<Inner>`) следует тем же правилам авторазыменования, что и чтение полей.
 
-Ветка `Field` функции `check_expr_assignment_target` проходит по цепочке ассоциированных типов
+Ветка поля функции `assignment_target_type` (`crates/verum_types/src/infer/env.rs`)
+проходит по цепочке ассоциированных типов
 `Deref.Target` через `protocol_checker.try_find_associated_type(ty, "Target")`,
 пока не встретится тип с запрошенным полем (или пока не закончится определение
 `Target`), с ограничением до 8 переходов. Объявления протоколов `Deref`/`DerefMut`

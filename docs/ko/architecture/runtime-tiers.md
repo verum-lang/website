@@ -4,7 +4,7 @@ title: "런타임 티어와 프로파일"
 description: "실행 모드(인터프리터 vs AOT), CBGR(권한 기반 세대 참조) 안전성 티어, 그리고 표준 라이브러리를 구성하는 여섯 가지 런타임 프로파일 — 각 축에서 구현된 항목을 함께 표시합니다."
 locale: "ko"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/ko/docs/architecture/runtime-tiers"
 ---
 
@@ -110,7 +110,7 @@ VBC 인터프리터는 LLVM 컴파일 단계 없이 바이트코드를 실행합
 |-------------------|--------------------------------------------------------|
 | 셸 | `sh#"..."`, `sh_check`, `sh` |
 | 파일 시스템 | `core.io.fs.*` 자유 함수들 |
-| 환경 변수 | `core.env.var`, `set_var`, `remove_var` |
+| 환경 변수 | `core.base.env.var`, `set_var`, `remove_var` |
 | Stdin | `read_line`, `read_int`, `read_to_end` |
 | Path / PathBuf | `Path.new`, `PathBuf.from`, 고유 경로 메서드 |
 | Text 팩토리 | `Text.new`, `Text.with_capacity`, `Text.from_str`, … |

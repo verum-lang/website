@@ -4,7 +4,7 @@ title: Taktik Kataloğu
 description: "Tüm yerleşik taktikler — imzalar, anlam bilimi ve hangisinin ne zaman kullanılacağı."
 locale: "tr"
 canonicalId: "reference/tactics"
-canonicalSha256: "c46d9655aec120cf"
+canonicalSha256: "e7bddbc931fd1977"
 slug: "/tr/docs/reference/tactics"
 ---
 
@@ -362,10 +362,12 @@ theorem unit_law<F<_>: Monad, T>(m: F<T>)
 }
 ```
 
-### `category_law(name)` {#categorylaw-name}
+### `category_law` {#category_lawname}
 
-Adıyla belirli bir kategorik yasayı uygular (örn. `associativity`, `yoneda`,
-`kan_extension`).
+`core.math.tactics` içinde `tactic category_law<C: Category>()` olarak
+bildirilmiştir (değer parametresi yoktur). Kategorik hedef üzerinde otomatik
+olarak yönlendirme yapar — bir yasa adı argümanı almadan birim, birleşme ve
+funktor/monad yasalarını uygular.
 
 ### `descent_check` {#descentcheck}
 
@@ -403,7 +405,10 @@ bile asla başarısız olmaz.
 
 ### `repeat { t }` ve `repeat(n) { t }` {#repeat-t-and-repeat-n-t}
 
-İlerleme durana kadar `t` taktiğini uygular. `n` sınırı ile en fazla `n` kez.
+`repeat { t }`, ilerleme durana kadar `t` taktiğini uygular
+(`TacticExpr::Repeat(Heap<TacticExpr>)`). Sınırlı `repeat(n) { t }` biçimi
+`grammar/verum.ebnf` içinde ayrılmıştır ve henüz `verum_fast_parser` veya
+taktik değerlendiricisi tarafından kabul edilmemektedir.
 
 ```text
 proof by repeat { simp; rewrite some_rule }

@@ -4,7 +4,7 @@ title: "Regras de lint"
 description: "Documentação do Verum: Regras de lint."
 locale: "pt-br"
 canonicalId: "reference/lint-rules"
-canonicalSha256: "4de11eebe7874c65"
+canonicalSha256: "2c3c10c6d8c3156f"
 slug: "/pt-br/docs/reference/lint-rules"
 ---
 
@@ -392,9 +392,8 @@ fn render(scene: &Scene) { … }        // silenciado
 ### `cbgr-hotspot` — *info* {#cbgr-hotspot-info}
 
 Um laço apertado com muitas desreferências de referências gerenciadas por CBGR. Cada
-desreferência custa ~15 ns; promover para `&checked` (comprovada segura pelo compilador)
-reduz o custo a 0 ns. O limiar é a opção de configuração
-`[lint.rules.cbgr-hotspot].loop-iteration-threshold`.
+desreferência tem uma sobrecarga-alvo de `< 15 ns`; promover para `&checked`
+(comprovada segura pelo compilador) reduz o custo a 0 ns.
 
 ```verum
 let n = vec.len();
@@ -507,8 +506,8 @@ o braço (deixe o curinga `_` tratá-lo) ou adicione um corpo.
 ### `todo-in-code` — *warn* {#todo-in-code-warn}
 
 Um comentário `TODO` / `FIXME` / `HACK` em código de produção (isto é, fora de
-`tests/` / `benches/`). A configuração padrão exige que `TODO`
-referencie uma issue — consulte `[lint.rules.todo-in-code]`.
+`tests/` / `benches/`). Configure a severidade ou suprima por caminho via
+`[lint.severity]` ou `[lint.per_file_overrides]`.
 
 ### `single-variant-match` — *hint* {#single-variant-match-hint}
 
@@ -535,9 +534,9 @@ visível para quem lê o código.
 
 ### `shadow-binding` — *info* {#shadow-binding-info}
 
-Uma vinculação `let` sombreia (*shadows*) uma vinculação de um escopo externo. Sombreamentos de
-variável de laço são isentos por padrão (`[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true`).
+Uma vinculação `let` sombreia (*shadows*) uma vinculação de um escopo externo. Suprima
+localmente com `@allow("shadow-binding")` ou ajuste a severidade em
+`[lint.severity]`.
 
 ```verum
 let x = 1;
@@ -815,6 +814,14 @@ pública do projeto. A varredura da assinatura ocorre no nível de texto sobre o
 código-fonte da declaração; a taxa de falsos positivos é baixa porque
 esses tokens essencialmente nunca aparecem em código seguro.
 
+### `bool-eq-in-conjunction` — *warn* {#bool-eq-in-conjunction-warn}
+
+Um passo de verificação orientado a AST (`BoolEqInConjunctionPass` em
+`lint_engine.rs`) que sinaliza verificações de igualdade booleana dentro de
+conjunções lógicas (por exemplo, `flag == true && ...` ou `a == false && ...`)
+em que um predicado booleano direto ou uma negação é mais claro e evita
+codificação SMT redundante.
+
 ## Referência cruzada de severidade e categoria {#severity-category-cross-reference}
 
 | Regra | Cat. | Padrão | Implementação |
@@ -824,6 +831,7 @@ esses tokens essencialmente nunca aparecem em código seguro.
 | `mutable-capture-in-spawn` | segurança | error | varredura de texto |
 | `empty-refinement-bound` | verificação | error | **AST** (lint_engine.rs) |
 | `unchecked-refinement` | verificação | warn | varredura de texto |
+| `bool-eq-in-conjunction` | verificação | warn | **AST** (lint_engine.rs) |
 | `unused-import` | estilo | warn | varredura de texto |
 | `missing-error-context` | segurança | warn | varredura de texto |
 | `large-copy` | desempenho | warn | varredura de texto |
@@ -853,6 +861,15 @@ esses tokens essencialmente nunca aparecem em código seguro.
 | `max-fn-params` | estilo | hint | **AST**  |
 | `max-match-arms` | estilo | hint | **AST**  |
 | `public-must-have-doc` | estilo | hint | **AST**  |
+| `circular-import` | estilo | error | **AST** (corpus) |
+| `orphan-module` | estilo | hint | **AST** (corpus) |
+| `unused-public` | estilo | hint | **AST** (corpus, opcional) |
+| `unused-private` | estilo | hint | **AST** (corpus) |
+| `dead-module` | estilo | hint | **AST** (corpus) |
+| `inconsistent-public-doc` | estilo | hint | **AST** (corpus, opcional) |
+| `mount-cycle-via-stdlib` | estilo | warn | **AST** (corpus) |
+| `pub-exports-unsafe` | segurança | warn | varredura de texto |
+| `parse-error` | segurança | error | metarregra do analisador |
 | `custom-ast-rule` | estilo | warn | **AST** (criada pelo usuário) |
 | `shadow-binding` | estilo | info | varredura de texto |
 

@@ -4,7 +4,7 @@ title: Mécanismes internes de CBGR
 description: "Documentation Verum : mécanismes internes de CBGR."
 locale: "fr"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/fr/docs/architecture/cbgr-internals"
 ---
 
@@ -357,22 +357,26 @@ comme niveau de production.
 
 ### Abaissement MLIR {#mlir-lowering}
 
-Le dialecte `verum.cbgr` reflète les opcodes VBC :
+Le dialecte MLIR `verum` reflète les opérations CBGR du VBC (`crates/verum_codegen/src/mlir/dialect/cbgr.rs`) :
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-La stratégie d’abaissement est l’une des suivantes :
+Dans l’abaissement LLVM (`crates/verum_codegen/src/llvm/vbc_lowering.rs`), chaque
+`verum_vbc::types::CbgrTier` correspond au `RefTier` associé :
 
-- `CbgrValidated` — Niveau 0, émet une validation conforme au contrat
-  d’en-tête `core/mem`.
-- `DirectLoad` — Niveau 1, s’abaisse directement vers `llvm.load`.
-- `UncheckedLoad` — Niveau 2, s’abaisse vers `llvm.load` sans
-  décorations de métadonnées.
+- `CbgrTier::Tier0` (`RefTier::Tier0`) — référence gérée ; émet une validation
+  complète conforme au contrat d’en-tête `core/mem`.
+- `CbgrTier::Tier1` (`RefTier::Tier1`) — `&checked T` prouvé par le compilateur ;
+  s’abaisse vers un chargement direct sans vérification de génération.
+- `CbgrTier::Tier2` (`RefTier::Tier2`) — `&unsafe T` prouvé par le programmeur ;
+  s’abaisse vers un chargement brut non vérifié.
 
 ## Fils d’exécution et concurrence {#threads-and-concurrency}
 
@@ -463,8 +467,8 @@ Les configurations partagent une forme uniforme :
 |------------------------|---------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`     | Plafonne le niveau d’abstraction demandé par `abstract_predicate`. Plus élevé → plus agressif (moins précis). |
 | `path_threshold`       | `50`    | `merge_similar_paths` ignore le traitement lorsque le nombre de chemins est inférieur à cette valeur. |
-| `use_smt_equivalence`   | `true`  | Contrôle `check_equivalence_smt`. À `false`, la méthode renvoie la réponse conservatrice « non prouvablement équivalent » sans invoquer la couche SMT (le compteur de statistiques est tout de même incrémenté). Exposé via `smt_equivalence_enabled()`. |
-| `use_subsumption`      | `true`  | Contrôle `check_subsumption_smt` symétriquement. Exposé via `subsumption_enabled()`. |
+| `use_z3_equivalence`    | `true`  | Contrôle `check_equivalence_z3`. À `false`, la méthode renvoie la réponse conservatrice « non prouvablement équivalent » sans invoquer la couche SMT (le compteur de statistiques est tout de même incrémenté). Exposé via `z3_equivalence_enabled()`. |
+| `use_subsumption`      | `true`  | Contrôle `check_subsumption_z3` symétriquement. Exposé via `subsumption_enabled()`. |
 | `use_widening`         | `true`  | Interrupteur principal sur `abstract_level3`. À `false`, le niveau 3 se replie sur le niveau 2 (pas d’élargissement) — préserve la précision au prix d’une convergence plus lente sur les boucles profondément imbriquées. Exposé via `widening_enabled()`. |
 | `widening_threshold`   | `3`     | Lorsque l’élargissement est activé : élargit après ce nombre d’itérations sur le même hachage de prédicat. |
 | `max_cache_size`       | `10000` | Plafonne les caches d’abstraction / d’équivalence / de subsomption afin de borner la croissance mémoire sur les longues exécutions. |

@@ -4,7 +4,7 @@ title: 전술 카탈로그
 description: 모든 내장 전술 — 시그니처, 의미론, 상황별 선택 기준.
 locale: "ko"
 canonicalId: "reference/tactics"
-canonicalSha256: "c46d9655aec120cf"
+canonicalSha256: "e7bddbc931fd1977"
 slug: "/ko/docs/reference/tactics"
 ---
 
@@ -297,9 +297,9 @@ theorem unit_law<F<_>: Monad, T>(m: F<T>)
 }
 ```
 
-### `category_law(name)` {#categorylaw-name}
+### `category_law` {#category_lawname}
 
-이름으로 특정 범주론적 법칙을 적용합니다(예: `associativity`, `yoneda`, `kan_extension`).
+`core.math.tactics`에 `tactic category_law<C: Category>()`로 선언되어 있습니다(값 매개변수 없음). 법칙 이름 인자를 받지 않고 범주론적 목표에 따라 자동으로 디스패치하여 항등 법칙, 결합 법칙, 함자/모나드 법칙을 적용합니다.
 
 ### `descent_check` {#descentcheck}
 
@@ -333,7 +333,7 @@ proof by try { auto } else { smt }
 
 ### `repeat { t }`와 `repeat(n) { t }` {#repeat-t-and-repeat-n-t}
 
-진전이 멈출 때까지 `t`를 적용합니다. 상한 `n`을 지정하면 최대 `n`번까지만 실행합니다.
+`repeat { t }`는 진전이 멈출 때까지 `t`를 적용합니다(`TacticExpr::Repeat(Heap<TacticExpr>)`). 유계 형태인 `repeat(n) { t }`는 `grammar/verum.ebnf`에 예약되어 있으며 아직 `verum_fast_parser`나 전술 평가기에서 허용되지 않습니다.
 
 ```text
 proof by repeat { simp; rewrite some_rule }

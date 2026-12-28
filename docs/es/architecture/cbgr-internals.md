@@ -4,7 +4,7 @@ title: Aspectos internos de CBGR
 description: "Documentación de Verum: Aspectos internos de CBGR."
 locale: "es"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/es/docs/architecture/cbgr-internals"
 ---
 
@@ -243,20 +243,26 @@ El intérprete valida intencionalmente *cada* desreferencia sin importar el nive
 
 ### Reducción a MLIR {#mlir-lowering}
 
-El dialecto `verum.cbgr` refleja los códigos de operación VBC:
+El dialecto MLIR `verum` refleja las operaciones CBGR de VBC (`crates/verum_codegen/src/mlir/dialect/cbgr.rs`):
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-La estrategia de reducción es una de:
+En la reducción a LLVM (`crates/verum_codegen/src/llvm/vbc_lowering.rs`), cada
+`verum_vbc::types::CbgrTier` se asigna al `RefTier` correspondiente:
 
-- `CbgrValidated` — Nivel 0, emite validación contra el contrato de cabecera de `core/mem`.
-- `DirectLoad` — Nivel 1, se reduce directamente a `llvm.load`.
-- `UncheckedLoad` — Nivel 2, se reduce a `llvm.load` sin decoraciones de metadatos.
+- `CbgrTier::Tier0` (`RefTier::Tier0`) — referencia gestionada; emite validación
+  completa contra el contrato de cabecera de `core/mem`.
+- `CbgrTier::Tier1` (`RefTier::Tier1`) — `&checked T` probado por el compilador;
+  se reduce a una carga directa sin comprobación de generación.
+- `CbgrTier::Tier2` (`RefTier::Tier2`) — `&unsafe T` probado por el programador;
+  se reduce a una carga sin procesar sin comprobación.
 
 ## Hilos y concurrencia {#threads-and-concurrency}
 
@@ -329,8 +335,8 @@ Las configuraciones comparten una forma uniforme:
 |------------------------|----------------|-------------------------------------------------------|
 | `max_abstraction_level`| `4`            | Limita el nivel de abstracción solicitado por `abstract_predicate`. Más alto → más agresivo (menos preciso). |
 | `path_threshold`       | `50`           | `merge_similar_paths` omite trabajo cuando el recuento de caminos está por debajo de este valor. |
-| `use_smt_equivalence`  | `true`         | Controla `check_equivalence_smt`. Cuando es `false`, el método devuelve la respuesta conservadora «no demostrablemente equivalente» sin invocar la capa SMT (el contador de estadísticas igualmente se incrementa). Expuesto mediante `smt_equivalence_enabled()`. |
-| `use_subsumption`      | `true`         | Controla `check_subsumption_smt` simétricamente. Expuesto mediante `subsumption_enabled()`. |
+| `use_z3_equivalence`   | `true`         | Controla `check_equivalence_z3`. Cuando es `false`, el método devuelve la respuesta conservadora «no demostrablemente equivalente» sin invocar la capa SMT (el contador de estadísticas igualmente se incrementa). Expuesto mediante `z3_equivalence_enabled()`. |
+| `use_subsumption`      | `true`         | Controla `check_subsumption_z3` simétricamente. Expuesto mediante `subsumption_enabled()`. |
 | `use_widening`         | `true`         | Interruptor principal sobre `abstract_level3`. Cuando es `false`, el nivel 3 recae en nivel 2 (sin ensanchamiento) — preserva precisión a costa de una convergencia más lenta en bucles profundamente anidados. Expuesto mediante `widening_enabled()`. |
 | `widening_threshold`   | `3`            | Cuando el ensanchamiento está habilitado: ensancha tras este número de iteraciones sobre el mismo hash de predicado. |
 | `max_cache_size`       | `10000`        | Limita las cachés de abstracción / equivalencia / subsunción para acotar el crecimiento de memoria en ejecuciones largas. |

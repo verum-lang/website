@@ -4,7 +4,7 @@ title: コード生成
 description: "Verum ドキュメント: コード生成。"
 locale: "ja"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/ja/docs/architecture/codegen"
 ---
 
@@ -280,7 +280,7 @@ Flash attention（`TensorExtSubOpcode::FlashAttention`、`0xFC 0xFF 0x01`）は
 | ターゲット | MLIR ターゲットトリプル        | 主ダイアレクト | memref メモリ空間 |
 |--------|---------------------------|-----------------|:-------------------:|
 | CUDA (NVIDIA)               | `nvptx64-nvidia-cuda`     | `nvvm`          | 1（デバイスグローバル）   |
-| ROCm (AMD)                  | `amdgcn-amd-amdhsa`       | `rocdl`         | 1（デバイスグローバル）   |
+| ROCm (AMD)                  | `amdgpu-amd-amdhsa`       | `rocdl`         | 1（デバイスグローバル）   |
 | Vulkan                      | `spirv64-unknown-vulkan`  | `spirv`         | 0（ホスト共有）     |
 | Metal (Apple)               | `air64-apple-macos`       | `metal`         | 0（ホスト共有）     |
 
@@ -296,7 +296,7 @@ Flash attention（`TensorExtSubOpcode::FlashAttention`、`0xFC 0xFF 0x01`）は
   `meta_pin_gpu_target_round_trip_unique_and_classification` テストによって固定されています。
 
 行列積（matmul）のタイルサイズは、ターゲットごとに静的に宣言されるのではなく、
-検出されたデバイス能力に基づいて `gpu.lower-matmul-tile` MLIR パスが起動時に選択します —
+検出されたデバイス能力に基づいて MLIR GPU ローワリング中に選択されます —
 数値は CUDA SM バージョン、ROCm CDNA バリアント、Vulkan ドライバ、および Metal GPU ファミリーによって異なるため、
 ターゲットごとの単一行テーブルとしては列挙できません。
 
@@ -338,11 +338,10 @@ JIT を本番ティア一覧に含めない理由：
 
 ### GPU バイナリ {#gpu-binaries}
 
-`gpu_binary.rs` は、MLIR でローワリングされたカーネルから Metal `.metallib`、SPIR-V モジュール、
-または PTX / HSACO ブロブをアセンブルし、リンカの `__TEXT,__const` セクション（macOS）または専用の
-`.rodata.verum_gpu` セクション（Linux / Windows）を介して最終的な実行可能ファイルに埋め込みます。
-ランタイムは起動時にカーネル ID でそれらを検索します。
-起動パスはライブな MLIR コンテキストへの依存関係を一切持ちません。
+`crates/verum_codegen/src/mlir/gpu_binary.rs` は、GPU ローワリングパイプラインによって出力された
+`gpu.binary` および `#gpu.object` 属性に対する MLIR の検査・検証ユーティリティ
+（`GpuBinary`、`gpu_binaries`、`outlined_modules`、`verify_emission`）を提供し、
+ネイティブリンクの前にアウトライン化されたデバイスモジュールをチェックします。
 
 ## 自動微分のローワリング {#autodiff-lowering}
 
@@ -405,14 +404,16 @@ LTO オプション：
 ```
 target/
 ├── debug/
-│   ├── <name>         (実行可能ファイルまたは .cog)
-│   ├── <name>.vbc     (バイトコード、常に出力)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (LTO 済み、strip 済み)
+│   └── <name>         (コンパイル済みネイティブ実行可能ファイル)
+├── release/
+│   └── <name>         (最適化済みネイティブ実行可能ファイル)
+└── cog-vbca/
+    └── <name>.vbca    (`verum cog precompile` による事前コンパイル済み cog アーカイブ)
 ```
 
-`.cog` はライブラリの成果物（VBC + メタデータ + オプションの証明証明書）です。
+テキスト形式の VBC 逆アセンブリ（`<input>.vbc.txt`）は、すべてのビルドで無条件に出力されるのではなく、
+`verum build --emit-vbc` によるオプトインです。事前コンパイル済み cog アーカイブ（`.vbca`）は、
+モジュール間で再利用できるように VBC バイトコードとメタデータをバンドルします。
 
 ## 関連項目 {#see-also}
 

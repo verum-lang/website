@@ -4,7 +4,7 @@ title: Çalışma Zamanı Katmanları ve Profilleri
 description: "Yürütme kipleri (yorumlayıcı ve AOT), CBGR güvenlik katmanları ve standart kütüphanenin düzenlendiği altı çalışma zamanı profili — her eksende nelerin gerçeklendiği belirtilerek."
 locale: "tr"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/tr/docs/architecture/runtime-tiers"
 ---
 
@@ -114,7 +114,7 @@ Yerel yakalama katmanı tarafından işlenen yüzeyler:
 |-------------------|--------------------------------------------------------|
 | Kabuk (Shell)     | `sh#"..."`, `sh_check`, `sh`                           |
 | Dosya sistemi     | `core.io.fs.*` serbest fonksiyonları                   |
-| Ortam             | `core.env.var`, `set_var`, `remove_var`                |
+| Ortam             | `core.base.env.var`, `set_var`, `remove_var`           |
 | Stdin             | `read_line`, `read_int`, `read_to_end`                 |
 | Path / PathBuf    | `Path.new`, `PathBuf.from`, özgü yol yöntemleri        |
 | Text fabrikaları  | `Text.new`, `Text.with_capacity`, `Text.from_str`, …   |

@@ -4,7 +4,7 @@ title: Kompilierungspipeline
 description: "Durchgängige Phasen des VBC-first-Compilers von Verum — Direkt-zu-AST-Parsing, Meta-Registrierung, Verifikation, semantische Analyse, VBC-Lowering, Monomorphisierung, Ausführung und Linking."
 locale: "de"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/de/docs/architecture/compilation-pipeline"
 ---
 
@@ -182,7 +182,8 @@ getypt oder stillschweigend abgesenkt zu werden.
 
 ## Phase 3 — Makroexpansion & Literalverarbeitung {#phase-3-macro-expansion-literal-processing}
 
-- Prozedurale Makros (`@derive`, über `@meta_macro` registrierte Funktionen).
+- Prozedurale Makros (`@derive`, `meta fn` / `meta name(...)`,
+  `@derive_macro`, `@tagged_literal` und `@interpolation_handler`).
 - Parsing von Tagged Literals (`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). In der
   Standard-CLI-Pipeline erhalten `json#` und `sh#` strukturelle Prüfungen zur
   Parse-Zeit, und `sh#` wird mit automatischem Shell-Argument-Escaping
@@ -423,8 +424,9 @@ Gültigkeitsprüfung statt eines einzelnen einheitlichen Caches:
   Standardbibliothekseingaben, Ziel und Lowering-Konfiguration; wird bei
   zusammengeführten Multimodul-Projekten, LTO oder direkter IR-Ausgabe
   umgangen.
-- **SMT-Verifikations-Cache** (`target/smt-cache/`): geschlüsselt nach
-  kanonischem SMT-LIB-Verpflichtungs-Fingerabdruck und
+- **SMT-Verifikations-Cache** (`.verum/verify-cache` sowie
+  `target/.verum_cache/closure-hashes/` für `--closure-cache`): geschlüsselt
+  nach kanonischem SMT-LIB-Verpflichtungs-Fingerabdruck und
   Solver-Versionstupel.
 - **Projektlokaler Stdlib-Cache** (`target/.verum-cache/core/`): speichert
   lokale Standardbibliotheks-Metadaten beim Bau gegen einen

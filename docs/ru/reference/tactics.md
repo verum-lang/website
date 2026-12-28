@@ -4,7 +4,7 @@ title: Каталог тактик
 description: Каждая встроенная тактика — сигнатуры, семантика и когда какую применять.
 locale: "ru"
 canonicalId: "reference/tactics"
-canonicalSha256: "c46d9655aec120cf"
+canonicalSha256: "e7bddbc931fd1977"
 slug: "/ru/docs/reference/tactics"
 ---
 
@@ -359,10 +359,12 @@ theorem unit_law<F<_>: Monad, T>(m: F<T>)
 }
 ```
 
-### `category_law(name)` {#categorylaw-name}
+### `category_law` {#category_lawname}
 
-Применяет конкретный категориальный закон по имени (например,
-`associativity`, `yoneda`, `kan_extension`).
+Объявлена в `core.math.tactics` как `tactic category_law<C: Category>()`
+(без параметра-значения). Диспетчеризуется автоматически по категориальной цели —
+применяя законы тождества, ассоциативности и функтора/монады без аргумента
+с именем закона.
 
 ### `descent_check` {#descentcheck}
 
@@ -398,8 +400,10 @@ proof by try { auto } else { smt }
 
 ### `repeat { t }` и `repeat(n) { t }` {#repeat-t-and-repeat-n-t}
 
-Применяет `t`, пока она не перестанет давать прогресс. С ограничением `n` — не более
-`n` раз.
+`repeat { t }` применяет `t`, пока она не перестанет давать прогресс
+(`TacticExpr::Repeat(Heap<TacticExpr>)`). Ограниченная форма `repeat(n) { t }`
+зарезервирована в `grammar/verum.ebnf` и пока не принимается ни
+`verum_fast_parser`, ни вычислителем тактик.
 
 ```text
 proof by repeat { simp; rewrite some_rule }

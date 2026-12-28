@@ -302,8 +302,9 @@ in `parse_literal_pattern` and the literal-or-range dispatch.
 Field assignment through smart-pointer receivers (`g.val = 100` where
 `g: MutexGuard<Inner>`) follows the same auto-deref rules as field reads.
 
-`check_expr_assignment_target`'s Field branch walks the `Deref.Target`
-associated-type chain via `protocol_checker.try_find_associated_type(ty, "Target")`
+`assignment_target_type`'s field branch (`crates/verum_types/src/infer/env.rs`)
+walks the `Deref.Target` associated-type chain via
+`protocol_checker.try_find_associated_type(ty, "Target")`
 until a type with the requested field appears (or no further `Target` is
 defined), bounded to 8 hops. The stdlib's `Deref`/`DerefMut` protocol
 declarations are the single source of truth — no hardcoded list of smart

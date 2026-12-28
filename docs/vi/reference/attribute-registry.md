@@ -4,7 +4,7 @@ title: "Danh mục thuộc tính"
 description: "Tài liệu tham chiếu đầy đủ về các thuộc tính khai báo trong Verum, đối tượng hợp lệ, tham số và quy tắc kiểm tra tính hợp lệ."
 locale: "vi"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/vi/docs/reference/attribute-registry"
 ---
 
@@ -25,7 +25,9 @@ Trình kiểm tra của bộ phân tích cú pháp phát ra bốn mã chẩn đo
 | `W0402` | Cặp thuộc tính xung đột trên cùng một mục (`@cold` + `@hot`, `@cold` + `@inline`, `@likely` + `@unlikely`, `@vectorize` + `@no_vectorize`, `@unroll` + `@no_unroll`), hoặc thuộc tính không xác định bị từ chối ở chế độ nghiêm ngặt (`allow_unknown = false`). |
 | `W0403` | Thuộc tính không cho phép lặp lại bị trùng lặp (`@inline`, `@cold`, `@hot`, `@repr`, `@derive`, `@verify`, `@specialize`, `@align`, `@packed`, `@optimize`, `@test`, `@bench`, `@ignore`, `@profile`, `@feature`). |
 
-Ngoài ra, `@repr` trên một hàm bị từ chối vô điều kiện như một lỗi biên dịch trong giai đoạn kiểm tra hợp lệ đối tượng của đường ống biên dịch (`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`).
+Ngoài ra, `@repr` trên một hàm bị từ chối vô điều kiện như một lỗi biên dịch trong giai đoạn kiểm tra hợp lệ đối tượng của đường ống biên dịch
+(`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`,
+được gọi từ `phase_type_check`).
 
 **Các thuộc tính hiện chưa được đăng ký (phát ra `W0400`):** các tên sau được ghi nhận dưới dạng chú thích ở cấp độ thiết kế hoặc chưa được hỗ trợ và **không** được đăng ký trong `attr_validation.rs`:
 

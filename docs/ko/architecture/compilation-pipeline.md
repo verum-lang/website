@@ -4,7 +4,7 @@ title: "컴파일 파이프라인"
 description: "직접 AST 파싱, 메타 등록, 검증, 의미 분석, VBC(Verum 바이트코드) 하강, 단형화, 실행 및 링킹에 이르는 Verum VBC 우선 컴파일러의 종단 간 단계를 설명합니다."
 locale: "ko"
 canonicalId: "architecture/compilation-pipeline"
-canonicalSha256: "7658b5d93894b8b9"
+canonicalSha256: "7c64b6fb07dd72ae"
 slug: "/ko/docs/architecture/compilation-pipeline"
 ---
 
@@ -149,7 +149,7 @@ flowchart TD
 
 ## 단계 3 — 매크로 확장 및 리터럴 처리 {#phase-3-macro-expansion-literal-processing}
 
-- 절차적 매크로(`@derive`, `@meta_macro`로 등록된 함수).
+- 절차적 매크로(`@derive`, `meta fn` / `meta name(...)`, `@derive_macro`, `@tagged_literal` 및 `@interpolation_handler`).
 - 태그 리터럴 파싱(`json#`, `sh#`, `sql#`, `rx#`, `url#`, …). 기본 CLI 파이프라인에서는 `json#`과 `sh#`에 대해 파싱 시점의 구조 검사를 수행하고 `sh#`은 자동 셸 인자 이스케이프와 함께 로어링되며, 그 외의 태그는 자동 파이프라인 거부 대신 명시적 컴파일 타임 핸들러나 라이브러리 수준 파서를 필요로 합니다(**[태그 리터럴](/ko/docs/language/tagged-literals)** 참고).
 - `quote` / splice / `lift` 위생(hygiene) 강제([메타프로그래밍](/ko/docs/language/meta/quote-and-hygiene) 참고).
 
@@ -283,7 +283,7 @@ flowchart TD
 
 - **스크립트 바이트코드 캐시**(`~/.verum/script-cache/`, `verum cache`로 관리): 컴파일러 바이너리 콘텐츠 다이제스트, 소스 바이트, 의존성 클로저, 컴파일 플래그 및 바이트코드 스키마를 키로 사용합니다.
 - **네이티브 AOT 오브젝트 캐시**(`target/aot-object-cache/`): 컴파일러 바이너리 콘텐츠 다이제스트, 소스 콘텐츠, 표준 라이브러리 입력, 타깃 및 하강 설정을 키로 사용하며, 병합된 다중 모듈 프로젝트, LTO 또는 라이브 IR 방출 시에는 우회됩니다.
-- **SMT 검증 캐시**(`target/smt-cache/`): 정규 SMT-LIB 의무 지문(fingerprint)과 솔버 버전 튜플을 키로 사용합니다.
+- **SMT 검증 캐시**(`.verum/verify-cache`, 그리고 `--closure-cache`용 `target/.verum_cache/closure-hashes/`): 정규 SMT-LIB 의무 지문(fingerprint)과 솔버 버전 튜플을 키로 사용합니다.
 - **프로젝트 로컬 stdlib 캐시**(`target/.verum-cache/core/`): 소스 트리 stdlib 입력으로 빌드할 때 로컬 표준 라이브러리 메타데이터를 캐시하며, 일반 빌드에서는 사전 컴파일된 아카이브가 임베디드됩니다.
 - **린터 다이제스트 캐시**(`target/lint-cache/`): `LintConfig`, 컴파일러 버전 해시, 그리고 파일별 소스 경로 및 바이트를 키로 사용합니다.
 

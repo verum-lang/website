@@ -4,7 +4,7 @@ title: 属性注册表
 description: "Verum 声明属性、有效目标、参数及验证规则的完整参考。"
 locale: "zh"
 canonicalId: "reference/attribute-registry"
-canonicalSha256: "5f04126690cad39c"
+canonicalSha256: "f23ee3426830ea74"
 slug: "/zh/docs/reference/attribute-registry"
 ---
 
@@ -25,7 +25,7 @@ slug: "/zh/docs/reference/attribute-registry"
 | `W0402` | 同一项上出现冲突的属性对（`@cold` + `@hot`、`@cold` + `@inline`、`@likely` + `@unlikely`、`@vectorize` + `@no_vectorize`、`@unroll` + `@no_unroll`），或在严格模式（`allow_unknown = false`）下被拒绝的未知属性。 |
 | `W0403` | 重复的不可重复属性（`@inline`、`@cold`、`@hot`、`@repr`、`@derive`、`@verify`、`@specialize`、`@align`、`@packed`、`@optimize`、`@test`、`@bench`、`@ignore`、`@profile`、`@feature`）。 |
 
-此外，在流水线目标验证期间（`crates/verum_compiler/src/pipeline/phases_orchestration.rs::phase_attribute_targets`），函数上的 `@repr` 会被无条件拒绝并报编译错误。
+此外，在流水线目标验证期间（`crates/verum_compiler/src/pipeline/phases_orchestration.rs::diagnose_attribute_targets`，由 `phase_type_check` 调用），函数上的 `@repr` 会被无条件拒绝并报编译错误。
 
 **当前未注册的属性（会发出 `W0400`）：** 以下名称仅作为设计层面或不受支持的注解被记录在案，**未**在 `attr_validation.rs` 中注册：
 

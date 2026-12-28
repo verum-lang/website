@@ -4,7 +4,7 @@ title: "System modułów"
 description: "Jak moduł ładujący, rejestr, alokatory identyfikatorów, reguły słów kluczowych oraz rozwiązywanie metod współpracują podczas kompilacji w Verum."
 locale: "pl"
 canonicalId: "architecture/module-system"
-canonicalSha256: "f628c4bfed65506e"
+canonicalSha256: "bd37b9d6deb31930"
 slug: "/pl/docs/architecture/module-system"
 ---
 
@@ -307,8 +307,8 @@ Przypisanie do pola przez odbiorcę będącego inteligentnym wskaźnikiem
 (`g.val = 100`, gdzie `g: MutexGuard<Inner>`) podlega tym samym regułom
 automatycznej dereferencji co odczyty pól.
 
-Gałąź `Field` w `check_expr_assignment_target` przechodzi łańcuch typu
-powiązanego `Deref.Target` poprzez
+Gałąź pola w `assignment_target_type` (`crates/verum_types/src/infer/env.rs`)
+przechodzi łańcuch typu powiązanego `Deref.Target` poprzez
 `protocol_checker.try_find_associated_type(ty, "Target")`, aż pojawi się typ
 z żądanym polem (lub nie będzie zdefiniowany żaden kolejny `Target`), z
 limitem do 8 przeskoków. Deklaracje protokołów `Deref`/`DerefMut` w bibliotece

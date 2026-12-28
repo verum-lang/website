@@ -4,7 +4,7 @@ title: Configuración de lint
 description: "Documentación de Verum: Configuración de lint."
 locale: "es"
 canonicalId: "reference/lint-configuration"
-canonicalSha256: "4485597efed66d56"
+canonicalSha256: "a2fb7a680f9c3c5e"
 slug: "/es/docs/reference/lint-configuration"
 ---
 
@@ -93,9 +93,6 @@ disabled = []                     # reglas a silenciar (sinónimo: severity = "o
 denied   = ["deprecated-syntax"]  # reglas forzadas a severidad error
 allowed  = []                     # reglas silenciadas (verbos de clase "allow")
 warned   = []                     # reglas forzadas a warn
-
-include  = ["src/**/*.vr", "tests/**/*.vr"]
-exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 ```
 
 | Clave | Tipo | Predeterminado | Significado |
@@ -105,8 +102,6 @@ exclude  = ["target/**", "vendor/**", "**/*.generated.vr"]
 | `denied` | lista de cadenas | `[]` | Fuerza la severidad a `error`. |
 | `warned` | lista de cadenas | `[]` | Fuerza la severidad a `warn`. |
 | `allowed` | lista de cadenas | `[]` | Silencia (sinónimo de `disabled`; convención heredada de pruebas). |
-| `include` | lista de globs | `["src/**/*.vr", "tests/**/*.vr", "benches/**/*.vr"]` | Archivos que recorre el analizador. |
-| `exclude` | lista de globs | `["target/**", "vendor/**"]` | Se resta de `include`. |
 
 ## Severidad por regla {#per-rule-severity}
 
@@ -122,57 +117,28 @@ todo-in-code       = "off"        # equivalente a disabled = ["todo-in-code"]
 
 Valores aceptados: `error | warn | info | hint | off`.
 
-La lista de nombres de regla se valida al cargar — los errores tipográficos
-se muestran como
-`error: unknown lint rule 'unbounded-cahnnel' — did you mean 'unbounded-channel'?`.
+Ejecute `verum lint --validate-config` para validar los nombres de reglas referenciados,
+los ajustes predefinidos o grupos en `extends` y los booleanos de política de documentación.
 
 ## Configuración por regla {#per-rule-configuration}
 
-Las reglas con parámetros se configuran bajo `[lint.rules.<rule_name>]`:
+Las tablas específicas de cada regla se ubican bajo `[lint.rules.<rule_name>]`. Actualmente el
+motor lee tres tablas de configuración por regla:
 
 ```toml
-[lint.rules.cbgr-hotspot]
-loop-iteration-threshold = 1000
-hot-deref-threshold      = 50
-exempt-fn-attribute      = "@hot"
+[lint.rules.unused-public]
+enabled = true
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash", "Span"]
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
-[lint.rules.max-fn-lines]
-soft-limit          = 80
-hard-limit          = 200
-exempt-fn-attribute = "@long_fn_ok"
-
-[lint.rules.max-cognitive-complexity]
-threshold           = 15
-exempt-fn-attribute = "@complex_ok"
-
-[lint.rules.todo-in-code]
-exempt-tags         = ["TODO(release)"]
-require-issue-link  = true              # exigir formato TODO
-
-[lint.rules.unbounded-channel]
-exempt-modules      = ["test.fixtures", "core.runtime.*"]
-
-[lint.rules.shadow-binding]
-allow-shadow-of-loop-var = true
-allow-mut-shadow         = false
-
-[lint.rules.unused-import]
-report-glob-imports      = true         # `mount foo.*` sin coincidencias
-
-[lint.rules.missing-error-context]
-required-fns        = ["?", "Result.context"]
-
-[lint.rules.public-must-have-doc]
-require-since-tag    = false
-require-example-block = false
+[lint.rules.documentation-policy]
+public_must_have_doc = true
 ```
 
-Cada regla documenta sus opciones en `verum lint --explain <rule>`.
-Las claves desconocidas dentro de la sección de una regla conocida son errores.
+`LintConfig::rule_config` deserializa las tablas por regla de forma permisiva usando
+los valores predeterminados de `serde::Deserialize`; las claves desconocidas dentro de una tabla de regla se
+ignoran en lugar de rechazarse.
 
 ## Anulaciones por archivo {#per-file-overrides}
 
@@ -185,33 +151,29 @@ Coincidencia por glob (o subcadena) frente a la ruta relativa:
 "benches/**"        = { allow = ["redundant-clone"] }
 ```
 
-Cada anulación acepta las mismas claves que el nivel superior: `allow`,
-`deny`, `warn`, `disable`, `include` (reemplaza al padre), `exclude`.
+Cada anulación acepta `allow`, `deny`, `warn` y `disable`.
 
 ## Perfiles {#profiles}
 
 Los perfiles con nombre se seleccionan mediante `verum lint --profile <name>`
 (o la variable de entorno `VERUM_LINT_PROFILE`). Los perfiles heredan
-por defecto y pueden anular cualquier clave de nivel superior:
+por defecto y anulan `extends`, las listas de severidad y las severidades por regla:
 
 ```toml
 [lint.profiles.ci]
-extends                  = "strict"
-auto_fix                 = "off"
-treat_warnings_as_errors = true
-output.format            = "sarif"
+extends = "strict"
+denied  = ["unused-import"]
 
 [lint.profiles.dev]
-extends                  = "recommended"
-auto_fix                 = "safe-only"
+extends = "recommended"
 
 [lint.profiles.legacy]
-extends                  = "relaxed"
-include                  = ["src/legacy/**/*.vr"]
-public_must_have_doc     = false
+extends  = "relaxed"
+disabled = ["public-must-have-doc"]
 ```
 
-Esto sigue el mismo esquema que `[verify.profiles.<name>]`.
+Esto sigue el mismo esquema que `[verify.profiles.<name>]`. Pase opciones de CLI como
+`--deny-warnings` o `--format sarif` al invocar `verum lint` en CI.
 
 ## Arquitectura / capas {#architecture-layering}
 
@@ -219,10 +181,6 @@ Las capas y listas de prohibiciones convierten las restricciones de
 importación de módulos en reglas aplicadas mecánicamente:
 
 ```toml
-[lint.architecture]
-strict_layering = true                 # error ante cualquier importación prohibida
-report_metrics  = true                 # mostrar sugerencias de fan-in / fan-out
-
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
@@ -274,8 +232,6 @@ memoria por niveles en el sistema de tipos.
 public_api_must_refine_int        = true   # fn públicas: Int → Int{ … }
 public_api_must_refine_text       = false
 require_verify_on_refined_fn      = true   # parámetros refinados implican @verify
-disallow_redundant_refinements    = true   # `Int{ true }`, etc.
-disallow_post_hoc_refinement      = false
 ```
 
 ### `[lint.capability_policy]` {#lint-capabilitypolicy}
@@ -291,17 +247,11 @@ pero `@cap(...)` aún no está registrado en el validador de atributos del compi
 [lint.capability_policy]
 require_cap_for_unsafe   = true            # `unsafe { … }` ⇒ declaración @cap
 require_cap_for_ffi      = true
-require_cap_for_io       = false
-unauthorised_cap_use     = "error"
-allowed_caps             = ["fs.read", "fs.write", "net.outbound"]
 ```
 
 ### `[lint.context_policy]` {#lint-contextpolicy}
 
 ```toml
-[lint.context_policy]
-allow_io_in_pure_modules = false
-
 [lint.context_policy.modules]
 "core.*"        = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*"   = { forbid_all = true }
@@ -334,7 +284,6 @@ estática de 15 ns por desreferencia.
 ```toml
 [lint.verification_policy]
 public_must_have_verify       = true       # fn pública ⇒ @verify(...) obligatorio
-default_strategy_for_lint     = "fast"     # modo que usa la autosugerencia
 ```
 
 ## Política de documentación {#documentation-policy}
@@ -342,8 +291,6 @@ default_strategy_for_lint     = "fast"     # modo que usa la autosugerencia
 ```toml
 [lint.documentation]
 public_must_have_doc      = true
-public_must_have_example  = false          # exigente — activación opcional
-example_must_compile      = true           # los bloques /// @example deben pasar `verum check`
 ```
 
 ## Política de estilo más allá de la nomenclatura {#style-policy-beyond-naming}
@@ -354,38 +301,19 @@ max_line_length             = 100
 max_fn_lines                = 80
 max_fn_params               = 5
 max_match_arms              = 12
-max_cognitive_complexity    = 15
-trailing_whitespace         = "error"
 ```
 
 ## Política de severidad / salida / corrección {#severity-output-fix-policy}
 
-```toml
-[lint.policy]
-auto_fix                  = "safe-only"    # off | safe-only | all | manual
-max_issues_per_file       = 50
-treat_warnings_as_errors  = false
-sort_issues_by            = "severity"     # severity | path | rule
-group_by                  = "rule"         # rule | file | layer
-emit_disabled_summary     = true
-error_on_unknown_rule     = true           # protección contra errores tipográficos
+El formato de salida, la aplicación de correcciones automáticas, los umbrales de severidad y la
+promoción de advertencias a errores se controlan mediante opciones de CLI en `verum lint` en lugar de tablas
+separadas `[lint.policy]` o `[lint.output]` en el manifiesto:
 
-[lint.output]
-format     = "pretty"        # pretty | human | json | sarif | github-actions | tap
-colour     = "auto"
-file       = ""              # "" = stdout
-```
-
-Niveles de `auto_fix`:
-
-- `off` — no aplicar nunca, solo sugerir en la salida.
-- `safe-only` (predeterminado) — aplica reglas formalmente demostradas
-  como preservadoras de la semántica (espacios en blanco, clonación
-  redundante, conversión de importaciones glob a explícitas).
-- `all` — aplica toda regla que tenga un campo `suggestion`. Puede
-  reformatear para mejorar la legibilidad; revise el diff.
-- `manual` — emite un diff unificado en `target/lint/fixes.diff` para
-  que el usuario lo aplique.
+- `--fix` — aplica correcciones automáticas para reglas que proporcionan ediciones estructuradas.
+- `--format pretty|human|json|sarif|github-actions|tap` — selecciona el formato de salida.
+- `--severity error|warn|info|hint` — severidad mínima reportada.
+- `--deny-warnings` / `--max-warnings <N>` — hace fallar la CI ante advertencias.
+- `--color auto|always|never` (o `NO_COLOR=1`) — controla el color en terminal.
 
 ## Esquemas de salida {#output-schemas}
 
@@ -531,10 +459,8 @@ public fn ship_critical() { /* ... */ }
 fn experiment() { /* ... */ }
 ```
 
-`reason = "..."` es obligatorio cuando `require_allow_reason = true`
-(predeterminado en el ajuste predefinido `strict`). La razón se incluye
-en la salida de `--format json` para que los revisores vean *por qué* se
-silenció un lint.
+El argumento opcional `reason = "..."` documenta *por qué* se silenció un lint
+para quienes revisen el código fuente.
 
 Ámbito del atributo:
 
@@ -597,25 +523,28 @@ este comando siempre coincide con lo que aplica realmente el binario.
 
 ## Reglas personalizadas {#custom-rules}
 
-Dos variantes: reglas **regex** (análisis de texto — rápidas, difusas,
-útiles para detectar convenciones de cadenas como formatos de TODO) y
-reglas de **patrón AST** (conscientes del AST, estrictamente más
-precisas — recorren el módulo analizado, por lo que no pueden dispararse
-sobre subcadenas dentro de literales de cadena o comentarios). Una regla
+Dos variantes: reglas de **patrón de subcadena** (análisis rápido línea por línea mediante
+coincidencia literal de subcadenas con `line.contains`) y reglas de **patrón AST**
+(conscientes del AST, estrictamente más precisas — recorren el módulo analizado, por lo que
+no pueden dispararse sobre subcadenas dentro de literales de cadena o comentarios). Una regla
 proporciona exactamente uno de `pattern` o `[lint.custom.ast_match]`.
 
-### Reglas regex {#regex-rules}
+### Reglas de patrón {#regex-rules}
 
 ```toml
 [[lint.custom]]
-name        = "no-todo-without-issue"
-pattern     = "\\bTODO(?!\\(#\\d+\\))"
-message     = "TODO must reference an issue: TODO"
+name        = "no-raw-todo"
+pattern     = "TODO:"
+message     = "TODO must reference an issue: TODO(#XXXX)"
 level       = "error"
-paths       = ["src/**"]
-exclude     = ["src/legacy/**"]
-suggestion  = "TODO(#XXXX)"   # reemplazo de autocorrección (opcional)
+paths       = ["src/"]
+exclude     = ["src/legacy/"]
+suggestion  = "TODO(#XXXX):"   # pista manual opcional
 ```
+
+Tanto `pattern` como `paths`/`exclude` utilizan coincidencia literal de subcadenas
+(`line.contains(&rule.pattern)` y `path.contains(p)`), no expresiones regulares PCRE ni
+globs de shell.
 
 ### Reglas de patrón AST {#ast-pattern-rules}
 
@@ -670,16 +599,16 @@ las reglas de usuario.
 | Campo | Obligatorio | Significado |
 |-------|-------------|-------------|
 | `name` | sí | nombre de la regla (kebab-case, sin conflictos con reglas integradas) |
-| `pattern` | uno de `pattern` / `ast_match` | expresión regular estilo PCRE |
+| `pattern` | uno de `pattern` / `ast_match` | subcadena literal coincidente por línea de código fuente (`line.contains`) |
 | `ast_match.kind` | uno de `pattern` / `ast_match` | `method_call \| call \| attribute \| unsafe_block` |
 | `ast_match.method` | para `method_call` | nombre del método (p. ej. `"unwrap"`); vacío coincide con cualquier método |
 | `ast_match.path` | para `call` | ruta punteada de la función llamada (p. ej. `"core.unsafe.from_raw"`); vacío coincide con cualquier llamada libre |
 | `ast_match.name` | para `attribute` | nombre del atributo sin `@` (p. ej. `"deprecated"`) |
 | `message` / `description` | sí | qué mostrar |
 | `level` / `severity` | no | `error \| warn \| info \| hint`; predeterminado `warn` |
-| `paths` | no | inclusiones por glob |
-| `exclude` | no | exclusiones por glob |
-| `suggestion` | no | texto de reemplazo para `--fix` (solo reglas regex) |
+| `paths` | no | inclusiones por subcadena de ruta (`path.contains`) |
+| `exclude` | no | exclusiones por subcadena de ruta (`path.contains`) |
+| `suggestion` | no | texto de pista opcional mostrado junto al diagnóstico |
 
 ## Ajustes predefinidos {#presets}
 
@@ -815,22 +744,17 @@ el umbral nunca retrocede.
 
 ## Validación {#validation}
 
-Los errores de configuración deben ser útiles. El cargador valida, en
-orden:
+`verum lint --validate-config` ejecuta el validador de configuración y sale con
+0 / distinto de cero — utilizable en hooks de pre-commit y CI. Comprueba:
 
-1. **Esquema** — cada clave reconocida; las claves desconocidas emiten
-   `error: unknown lint config key 'auto_ix' — did you mean 'auto_fix'?`.
-2. **Nombre de regla** — cada regla referenciada debe ser una regla
-   conocida. Los errores tipográficos incluyen sugerencias.
-3. **Rangos de umbrales** — se rechazan los valores negativos o fuera de
-   rango.
-4. **Ciclos de perfiles** — los ciclos de `extends` entre perfiles se
-   detectan con una traza del ciclo.
-5. **Referencias de capas** — las prohibiciones que referencian capas no
-   declaradas emiten una advertencia.
-
-`verum lint --validate-config` ejecuta únicamente el validador. El código
-de salida es 0 / distinto de cero — utilizable en hooks de pre-commit y CI.
+1. **Ajustes de documentación** — valida los valores booleanos y rechaza
+   declaraciones conflictivas de `public_must_have_doc` entre `[lint]`,
+   `[lint.documentation]` y `[lint.rules.documentation-policy]`.
+2. **Ajuste predefinido / grupo de `extends`** — verifica que `extends` nombre un ajuste
+   predefinido conocido (`minimal`, `recommended`, `strict`, `relaxed`) o `verum::<group>`.
+3. **Nombres de reglas** — comprueba que toda regla referenciada en `disabled`,
+   `denied`, `allowed`, `warned` y `[lint.severity]` sea una regla conocida
+   (o un alias obsoleto, lo cual emite un aviso de migración).
 
 ## Ejemplos de configuración {#sample-configs}
 
@@ -865,21 +789,17 @@ require_cap_for_ffi    = true
 "core.*"      = { forbid = ["Database", "Logger", "Clock"] }
 "core.math.*" = { forbid_all = true }
 
-[lint.architecture]
-strict_layering = true
 [lint.architecture.layers]
 core    = { allow_imports = ["core"] }
 domain  = { allow_imports = ["core", "domain"] }
 adapter = { allow_imports = ["core", "domain", "adapter"] }
 
 [lint.documentation]
-public_must_have_doc     = true
-public_must_have_example = false
+public_must_have_doc = true
 
 [lint.profiles.ci]
-treat_warnings_as_errors = true
-output.format            = "sarif"
-auto_fix                 = "off"
+extends = "strict"
+denied  = ["unused-import"]
 ```
 
 ### Una base de código de investigación — sugerencias solo en IDE {#a-research-codebase-ide-only-suggestions}

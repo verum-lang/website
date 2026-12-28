@@ -4,7 +4,7 @@ title: "Kod bajtowy VBC"
 description: "Dokumentacja Verum: Kod bajtowy VBC."
 locale: "pl"
 canonicalId: "architecture/vbc-bytecode"
-canonicalSha256: "7b66c739a20409d3"
+canonicalSha256: "35dc723d304792f8"
 slug: "/pl/docs/architecture/vbc-bytecode"
 ---
 
@@ -62,13 +62,13 @@ fn main() {
 | Cel | Polecenie | Uwagi |
 |---|---|---|
 | Bezpośrednie wykonanie w interpreterze VBC Poziomu 0 | `verum run --interp src/main.vr` | Pomija generację kodu LLVM, zapewniając podsekundowy cykl edycja–uruchomienie |
-| Sprawdzenie wersji formatu VBC kompilatora i zgodności archiwów | `verum vbc-version` | Wypisuje aktywną wersję schematu/formatu VBC |
+| Sprawdzenie wersji formatu VBC kompilatora i zgodności archiwów | `verum vbc-version <ARCHIVE>` | Wypisuje wersję schematu/formatu VBC archiwum `.vbca` |
 | Pomiar czasów poszczególnych faz kompilacji (w tym obniżania do VBC) | `verum build --timings` | Rozbija czasy na parsowanie, sprawdzanie typów, obniżanie do VBC i generację kodu LLVM |
 | Inspekcja decyzji o promocji poziomów referencji CBGR | `verum analyze --escape` | Pokazuje, które referencje `&T` są promowane z `Ref` do `RefChecked` |
 
 ## Mapa kodów operacji {#opcode-map}
 
-W VBC zadeklarowano **249 głównych kodów operacji** oraz **972 podkody** w **20 tablicach rozszerzeń** (`crates/verum_vbc/src/instruction.rs`).
+W VBC zadeklarowano **249 głównych kodów operacji** oraz **973 podkody** w **20 tablicach rozszerzeń** (`crates/verum_vbc/src/instruction.rs`).
 Liczby te obejmują również zarezerwowane wpisy.
 
 Bajt `0x82` jest zarezerwowany w tabeli głównych kodów operacji. Wpis w pamięci podręcznej nie może wskazywać funkcji do wywołania.
@@ -194,7 +194,7 @@ stabilny adres.
 
 Największe tablice to `TensorSubOpcode` (152), `ExtendedSubOpcode`
 (109), `GpuSubOpcode` (97), `MathSubOpcode` (84), `MlSubOpcode` (70),
-`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (63) oraz
+`MemSubOpcode` (67), `SimdSubOpcode` (67), `ArithSubOpcode` (64) oraz
 `CbgrSubOpcode` (60).
 
 ## Format modułu {#module-format}
@@ -223,8 +223,8 @@ typu zero-copy.
 
 ### Zgodność archiwów i widoczność pól {#archive-compatibility-and-field-visibility}
 
-Bieżący format binarny modułu VBC to **`2.156`** (`VERSION_MAJOR = 2`,
-`VERSION_MINOR = 156` w `crates/verum_vbc/src/format.rs`). Zewnętrzny
+Bieżący format binarny modułu VBC to **`2.157`** (`VERSION_MAJOR = 2`,
+`VERSION_MINOR = 157` w `crates/verum_vbc/src/format.rs`). Zewnętrzny
 kontener archiwum `.vbca` ma własną wersję **`1.2`**
 (`ARCHIVE_VERSION_MAJOR = 1`, `ARCHIVE_VERSION_MINOR = 2` w
 `crates/verum_vbc/src/archive.rs`), która dodaje skompresowane strony
@@ -502,11 +502,11 @@ offsetów sekcji wykorzystuje w całym kodzie dodawanie ze sprawdzaniem przepeł
 
 ### Powierzchnia implementacyjna (Rust) {#implementation-surface-rust}
 
-Granica zaufania jest udostępniana jako dwie równoległe rodziny konstruktorów
-w pakiecie `verum_vbc` (łagodna → walidowana): `deserialize_module` /
-`deserialize_module_validated`, `VbcArchive::load_module` /
-`load_module_validated` oraz `Interpreter::try_new` /
-`try_new_validated`. Niepowodzenie walidacji pojawia się jako
+Granica zaufania jest udostępniana w pakiecie `verum_vbc` jako pary
+łagodne/walidowane (`deserialize_module` / `deserialize_module_validated`
+oraz `Interpreter::try_new` / `try_new_validated`), podczas gdy
+`VbcArchive::load_module` bezwarunkowo wywołuje
+`deserialize_archive_member_validated`. Niepowodzenie walidacji pojawia się jako
 `InterpreterError::ValidationFailed { module_name, reason }`, gdzie
 `reason` przenosi wyrenderowaną listę defektów.
 
@@ -530,10 +530,11 @@ działa w czasie `O(module-size)`.
 ## Interpreter {#interpreter}
 
 Interpreter kodu bajtowego (`verum_vbc::interpreter`) dokonuje wysyłki poprzez
-tablicę podzieloną na **69 plików obsługi** w katalogu
-`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (67 modułów
-obsługi najwyższego poziomu, `mod.rs` oraz `extended/float_math.rs`),
-pogrupowanych według rodzin:
+tablicę podzieloną na **89 plików obsługi** w katalogu
+`crates/verum_vbc/src/interpreter/dispatch_table/handlers/` (75 plików
+najwyższego poziomu, w tym `mod.rs`, oraz 14 zagnieżdżonych w
+`arith_extended/`, `extended/`, `memory_collections/`, `scalar_leaf/`
+i `scalar_run/`), pogrupowanych według rodzin:
 
 - `cbgr.rs` + `cbgr_helpers.rs` — sprawdzenia `Ref` / `Deref` / poziomów oraz
   `CbgrExtended` (`0x78`).
@@ -566,10 +567,11 @@ stos wywołań, sterta CBGR oraz stos kontekstów.
 ## Obniżanie AOT {#aot-lowering}
 
 `verum_codegen::llvm::vbc_lowering` przechodzi przez VBC i emituje równoważny
-LLVM IR. Świadome poziomów obniżanie CBGR wybiera pomiędzy strategiami
-`CbgrValidated`, `DirectLoad` oraz `UncheckedLoad` na podstawie kodu operacji
-referencji (`Ref` vs `RefChecked` vs `RefUnsafe`). Kody operacji kubicznych
-obniżane są do identyczności / przejścia bezpośredniego (wymazywanie dowodów).
+LLVM IR. Świadome poziomów obniżanie CBGR mapuje `verum_vbc::types::CbgrTier`
+(`Tier0` / `Tier1` / `Tier2`) na `RefTier` (`Tier0` / `Tier1` / `Tier2`)
+na podstawie kodu operacji referencji (`Ref` vs `RefChecked` vs `RefUnsafe`).
+Kody operacji kubicznych obniżane są do identyczności / przejścia bezpośredniego
+(wymazywanie dowodów).
 
 Wiązania wywołań tablicowych zachowują generyczny dostęp do elementów do czasu
 ustalenia fizycznego sposobu przechowywania. Obniżanie LLVM wywodzi to
@@ -611,8 +613,9 @@ Wygeneruj zrzut VBC czytelny dla człowieka w ramach budowania:
 verum build --emit-vbc
 ```
 
-Zrzut trafia do `target/{debug,release}/<name>.vbc.txt` obok zwykłych
-artefaktów. Aby uzyskać podział na fazy, dodaj `--timings`.
+Zrzut jest zapisywany obok pliku wejściowego jako `<input>.vbc.txt`
+(`input.with_extension("vbc.txt")`). Aby uzyskać podział na fazy, dodaj
+`--timings`.
 
 ## Zobacz także {#see-also}
 

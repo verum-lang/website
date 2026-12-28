@@ -4,7 +4,7 @@ title: Laufzeitstufen und Profile
 description: "Ausführungsmodi (Interpreter vs. AOT), CBGR-Sicherheitsstufen und die sechs Laufzeitprofile, nach denen die Standardbibliothek organisiert ist — mit Kennzeichnung dessen, was auf jeder Achse implementiert ist."
 locale: "de"
 canonicalId: "architecture/runtime-tiers"
-canonicalSha256: "397d176ebe752b50"
+canonicalSha256: "888d9d6571a0ef0f"
 slug: "/de/docs/architecture/runtime-tiers"
 ---
 
@@ -114,7 +114,7 @@ Oberflächen, die von der nativen Intercept-Schicht verarbeitet werden:
 |-------------------|--------------------------------------------------------|
 | Shell             | `sh#"..."`, `sh_check`, `sh`                           |
 | Dateisystem       | Freie Funktionen in `core.io.fs.*`                     |
-| Umgebung          | `core.env.var`, `set_var`, `remove_var`                |
+| Umgebung          | `core.base.env.var`, `set_var`, `remove_var`           |
 | Stdin             | `read_line`, `read_int`, `read_to_end`                 |
 | Path / PathBuf    | `Path.new`, `PathBuf.from`, inhärente Path-Methoden    |
 | Text-Factories    | `Text.new`, `Text.with_capacity`, `Text.from_str`, …   |

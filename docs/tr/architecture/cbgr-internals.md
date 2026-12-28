@@ -4,7 +4,7 @@ title: "CBGR İç Yapısı"
 description: "Verum belgeleri: CBGR İç Yapısı."
 locale: "tr"
 canonicalId: "architecture/cbgr-internals"
-canonicalSha256: "aa9188bf082926e1"
+canonicalSha256: "f143a7102b3349dc"
 slug: "/tr/docs/architecture/cbgr-internals"
 ---
 
@@ -357,22 +357,26 @@ Katman 0 VBC yorumlayıcısı ve Katman 1 LLVM AOT); `verum_compiler` ve
 
 ### MLIR alçaltması {#mlir-lowering}
 
-`verum.cbgr` diyalekti VBC işlem kodlarını birebir yansıtır:
+`verum` MLIR diyalekti VBC CBGR işlemlerini yansıtır (`crates/verum_codegen/src/mlir/dialect/cbgr.rs`):
 
 ```
-verum.cbgr.borrow        / verum.cbgr.borrow_mut
-verum.cbgr.deref         / verum.cbgr.deref_mut
-verum.cbgr.store
-verum.cbgr.drop
+verum.cbgr_alloc         / verum.cbgr_realloc
+verum.cbgr_check         / verum.cbgr_get_gen     / verum.cbgr_inc_gen
+verum.cbgr_deref         / verum.cbgr_deref_unchecked
+verum.cbgr_store         / verum.cbgr_drop
+verum.cbgr_borrow_scope  / verum.cbgr_borrow_yield
+verum.cbgr_promote       / verum.cbgr_demote      / verum.cbgr_escape_annotate
 ```
 
-Alçaltma stratejisi şunlardan biridir:
+LLVM alçaltmasında (`crates/verum_codegen/src/llvm/vbc_lowering.rs`) her
+`verum_vbc::types::CbgrTier`, karşılık gelen `RefTier` değerine eşlenir:
 
-- `CbgrValidated` — Katman 0; `core/mem` başlık sözleşmesine karşı
-  doğrulama üretir.
-- `DirectLoad` — Katman 1; doğrudan `llvm.load` yönergesine alçaltır.
-- `UncheckedLoad` — Katman 2; üstveri süslemeleri olmadan `llvm.load`
-  yönergesine alçaltır.
+- `CbgrTier::Tier0` (`RefTier::Tier0`) — yönetilen referans; `core/mem`
+  başlık sözleşmesine karşı tam doğrulama üretir.
+- `CbgrTier::Tier1` (`RefTier::Tier1`) — derleyici tarafından kanıtlanmış
+  `&checked T`; nesil denetimi olmadan doğrudan yüklemeye alçaltılır.
+- `CbgrTier::Tier2` (`RefTier::Tier2`) — programcı tarafından kanıtlanmış
+  `&unsafe T`; denetimsiz ham yüklemeye alçaltılır.
 
 ## İş parçacıkları ve eşzamanlılık {#threads-and-concurrency}
 
@@ -462,8 +466,8 @@ Yapılandırmalar ortak bir biçim paylaşır:
 |------------------------|------------|--------------------------------------------------------|
 | `max_abstraction_level`| `4`     | `abstract_predicate` tarafından istenen soyutlama düzeyini sınırlar. Daha yüksek → daha agresif (daha az kesin). |
 | `path_threshold`       | `50`    | Yol sayısı bunun altındayken `merge_similar_paths` işi atlar. |
-| `use_smt_equivalence`  | `true`  | `check_equivalence_smt` işlevini denetler. `false` olduğunda yöntem SMT katmanını çağırmadan muhafazakâr "kanıtlanabilir biçimde eşdeğer değil" yanıtını döndürür (istatistik sayacı yine artar). `smt_equivalence_enabled()` üzerinden sunulur. |
-| `use_subsumption`      | `true`  | `check_subsumption_smt` işlevini simetrik olarak denetler. `subsumption_enabled()` üzerinden sunulur. |
+| `use_z3_equivalence`   | `true`  | `check_equivalence_z3` işlevini denetler. `false` olduğunda yöntem SMT katmanını çağırmadan muhafazakâr "kanıtlanabilir biçimde eşdeğer değil" yanıtını döndürür (istatistik sayacı yine artar). `z3_equivalence_enabled()` üzerinden sunulur. |
+| `use_subsumption`      | `true`  | `check_subsumption_z3` işlevini simetrik olarak denetler. `subsumption_enabled()` üzerinden sunulur. |
 | `use_widening`         | `true`  | `abstract_level3` üzerinde ana anahtar. `false` olduğunda düzey-3 düzey-2'ye (genişletme yok) geri düşer — derin iç içe döngülerde daha yavaş yakınsama pahasına kesinliği korur. `widening_enabled()` üzerinden sunulur. |
 | `widening_threshold`   | `3`     | Genişletme etkinken: aynı yüklem özeti (hash) üzerinde bu kadar yinelemeden sonra genişletir. |
 | `max_cache_size`       | `10000` | Uzun çalışmalarda bellek büyümesini sınırlamak için soyutlama / eşdeğerlik / kapsama önbelleklerini sınırlar. |

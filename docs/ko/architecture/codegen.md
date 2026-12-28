@@ -4,7 +4,7 @@ title: "코드 생성"
 description: "Verum 문서: 코드 생성."
 locale: "ko"
 canonicalId: "architecture/codegen"
-canonicalSha256: "9d0885da6e685d86"
+canonicalSha256: "2749d85b20fe941c"
 slug: "/ko/docs/architecture/codegen"
 ---
 
@@ -200,7 +200,7 @@ Flash attention(`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`)은 타�
 | 타깃 | MLIR 타깃 트리플 | 기본 다이얼렉트 | memref 메모리 공간 |
 |------|------------------|-----------------|:------------------:|
 | CUDA (NVIDIA)               | `nvptx64-nvidia-cuda`     | `nvvm`          | 1 (디바이스 전역)   |
-| ROCm (AMD)                  | `amdgcn-amd-amdhsa`       | `rocdl`         | 1 (디바이스 전역)   |
+| ROCm (AMD)                  | `amdgpu-amd-amdhsa`       | `rocdl`         | 1 (디바이스 전역)   |
 | Vulkan                      | `spirv64-unknown-vulkan`  | `spirv`         | 0 (호스트 공유)     |
 | Metal (Apple)               | `air64-apple-macos`       | `metal`         | 0 (호스트 공유)     |
 
@@ -211,7 +211,7 @@ Flash attention(`TensorExtSubOpcode::FlashAttention`, `0xFC 0xFF 0x01`)은 타�
 * **호스트 공유 메모리**(`memory_space == 0`): Vulkan + Metal.
   주소 공간 0이 기본값이며, 호스트 공유 모델 덕분에 CPU와 GPU가 명시적 복사 없이 동일한 할당에 접근할 수 있습니다. 이 축에서 잘못 분류하면 memref 속성이 조용히 오컴파일되며, 이는 `crates/verum_codegen/src/mlir/vbc_lowering.rs`의 `meta_pin_gpu_target_round_trip_unique_and_classification` 테스트로 고정되어 있습니다.
 
-Matmul 타일 크기는 타깃별로 정적으로 선언되지 않고 감지된 디바이스 성능에 따라 `gpu.lower-matmul-tile` MLIR 패스가 실행 시점(per-launch)에 선택합니다. 수치는 CUDA SM 버전, ROCm CDNA 배리언트, Vulkan 드라이버 및 Metal GPU 패밀리에 따라 달라지며 타깃당 단일 행 표로 열거할 수 없습니다.
+Matmul 타일 크기는 타깃별로 정적으로 선언되지 않고 감지된 디바이스 성능에 따라 MLIR GPU 로워링 중에 선택됩니다. 수치는 CUDA SM 버전, ROCm CDNA 배리언트, Vulkan 드라이버 및 Metal GPU 패밀리에 따라 달라지며 타깃당 단일 행 표로 열거할 수 없습니다.
 
 ### AOT 컴파일 {#aot-compilation}
 
@@ -235,7 +235,7 @@ JIT를 프로덕션 티어 목록에서 제외한 이유:
 
 ### GPU 바이너리 {#gpu-binaries}
 
-`gpu_binary.rs`는 MLIR로 로어링된 커널로부터 Metal `.metallib`, SPIR-V 모듈 또는 PTX / HSACO 블롭을 조립하고 링커의 `__TEXT,__const` 섹션(macOS) 또는 전용 `.rodata.verum_gpu` 섹션(Linux / Windows)을 통해 최종 실행 파일에 내장합니다. 런타임은 실행 시점에 커널 ID로 이를 조회하며, 실행 경로는 살아 있는 MLIR 컨텍스트에 의존하지 않습니다.
+`crates/verum_codegen/src/mlir/gpu_binary.rs`는 GPU 로워링 파이프라인이 방출한 `gpu.binary` 및 `#gpu.object` 속성에 대한 MLIR 검사 및 검증 유틸리티(`GpuBinary`, `gpu_binaries`, `outlined_modules`, `verify_emission`)를 제공하여 네이티브 링킹 전에 아웃라인된(outlined) 디바이스 모듈을 검사합니다.
 
 ## 자동 미분 로어링 {#autodiff-lowering}
 
@@ -273,14 +273,17 @@ LTO 옵션:
 ```
 target/
 ├── debug/
-│   ├── <name>         (실행 파일 또는 .cog)
-│   ├── <name>.vbc     (바이트코드, 항상 방출됨)
-│   └── <name>.dwarf
-└── release/
-    └── <name>         (LTO 적용, 스트립됨)
+│   └── <name>         (컴파일된 네이티브 실행 파일)
+├── release/
+│   └── <name>         (최적화된 네이티브 실행 파일)
+└── cog-vbca/
+    └── <name>.vbca    (`verum cog precompile`에서 생성된 사전 컴파일 cog 아카이브)
 ```
 
-`.cog`는 라이브러리 아티팩트입니다: VBC + 메타데이터 + 선택적 증명 인증서(proof certs).
+텍스트 형식의 VBC 역어셈블리(`<input>.vbc.txt`)는 모든 빌드에서 무조건
+방출되지 않고 `verum build --emit-vbc`를 통해 선택적으로(opt-in) 생성됩니다.
+사전 컴파일된 cog 아카이브(`.vbca`)는 모듈 간 재사용을 위해 VBC 바이트코드와
+메타데이터를 함께 번들링합니다.
 
 ## 함께 보기 {#see-also}
 
