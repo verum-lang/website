@@ -4,7 +4,7 @@ title: 프로젝트 구조
 description: "Verum 프로젝트의 해부 — 파일, 모듈, 가시성, 그리고 작업 공간."
 locale: "ko"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/ko/docs/getting-started/project-structure"
 ---
 
@@ -103,7 +103,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# 향후 지원 예정 섹션 (현재 활성 제어: [llvm].target_triple / --target,
+# `strict_codegen`과 `windows_subsystem`은 코드 생성에서 활성화되어 있습니다.
+# `target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`은
+# 향후 지원 예정입니다(활성 제어: [llvm].target_triple / --target,
 # [profile.*], [linker].lto).
 target       = "native"        # "native" = host
 opt_level    = 2               # 0..3
@@ -424,9 +426,10 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 ```
 target/
 ├── debug/                      # `verum build` 출력
-│   ├── my-project              # binary (라이브러리의 경우 my-project.cog)
+│   ├── my-project              # 컴파일된 바이너리 (`target/<debug|release>/<cog.name>`)
 │   └── deps/                   # cog별 오브젝트 파일
 ├── release/                    # `verum build --release` 출력
+├── cog-vbca/                   # `verum cog precompile` 아카이브 (`.vbca`)
 ├── doc/                        # `verum doc` 출력 (HTML 문서)
 └── .verum_cache/
     └── closure-hashes/         # `verum verify --closure-cache` 증분 캐시

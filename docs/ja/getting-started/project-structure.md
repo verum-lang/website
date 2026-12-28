@@ -4,7 +4,7 @@ title: "プロジェクト構造"
 description: "Verum プロジェクトの構造 — ファイル、モジュール、可視性、ワークスペース。"
 locale: "ja"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/ja/docs/getting-started/project-structure"
 ---
 
@@ -103,7 +103,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# 将来向けセクション（現在の有効な制御手段: [llvm].target_triple / --target、
+# `strict_codegen` と `windows_subsystem` はコード生成で有効です。
+# `target`、`opt_level`、`incremental`、`lto`、`codegen_units`、および `panic`
+# は将来向けです（現在の有効な制御手段: [llvm].target_triple / --target、
 # [profile.*]、および [linker].lto）。
 target       = "native"        # "native" = ホスト環境
 opt_level    = 2               # 0..3
@@ -422,9 +424,10 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 ```
 target/
 ├── debug/                      # `verum build` の出力
-│   ├── my-project              # バイナリ（ライブラリの場合は my-project.cog）
+│   ├── my-project              # コンパイル済みバイナリ（`target/<debug|release>/<cog.name>`）
 │   └── deps/                   # cog ごとのオブジェクトファイル
 ├── release/                    # `verum build --release` の出力
+├── cog-vbca/                   # `verum cog precompile` のアーカイブ（`.vbca`）
 ├── doc/                        # `verum doc` の出力（HTML ドキュメント）
 └── .verum_cache/
     └── closure-hashes/         # `verum verify --closure-cache` のインクリメンタルキャッシュ

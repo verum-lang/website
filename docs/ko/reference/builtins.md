@@ -4,7 +4,7 @@ title: "내장 함수"
 description: "Verum의 컴파일러 제공 내장 함수, 원시 타입 및 매크로 없는 언어 구문에 대한 공식 레지스트리입니다."
 locale: "ko"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/ko/docs/reference/builtins"
 ---
 
@@ -253,13 +253,13 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// 컴파일러 내장 함수는 2개 이상의 Future를 지원하며, core.async는 join3, join4, join5도 내보냅니다.
+// 컴파일러 내장 함수는 2개 이상의 Future를 지원하며, core.async는 join3, join4, join_all도 내보냅니다(join5는 core.async.select에 있습니다).
 ```
 
 `join(...)`은 컴파일러가 처리하는 **가변 인자(variadic)** 내장 함수로, 두 개 이상의
 Future를 받아 동시에 폴링한 뒤 모든 Future가 완료되면 그에 맞는 항수(arity)를 가진
-출력값 튜플로 귀결됩니다(`core.async`에서 내보내는 고정 항수 함수인 `join3`,
-`join4`, `join5`와는 구별됩니다).
+출력값 튜플로 귀결됩니다(`core.async`에서 다시 내보내는 고정 항수 도우미인 `join3`과
+`join4`, 그리고 `core.async.select`의 `join5`와는 구별됩니다).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

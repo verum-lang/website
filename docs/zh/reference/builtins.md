@@ -4,7 +4,7 @@ title: 内置函数
 description: Verum 编译器提供的内置函数、基础类型与无宏语言构造的权威注册表。
 locale: "zh"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/zh/docs/reference/builtins"
 ---
 
@@ -215,10 +215,10 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// 编译器内置实现支持 2 个及以上 future；core.async 还导出了 join3、join4、join5。
+// 编译器内置实现支持 2 个及以上 future；core.async 还导出了 join3、join4、join_all（join5 位于 core.async.select 中）。
 ```
 
-`join(...)` 是编译器处理的**可变参数**内置函数：它接受两个或更多个 future，并发轮询它们，并在每个 future 都完成后解析为具有对应元数（arity）的输出结果元组（不同于 `core.async` 导出的定长元数 `join3`、`join4` 和 `join5` 函数）。
+`join(...)` 是编译器处理的**可变参数**内置函数：它接受两个或更多个 future，并发轮询它们，并在每个 future 都完成后解析为具有对应元数（arity）的输出结果元组（不同于 `core.async` 重导出的定长元数辅助函数 `join3` 和 `join4`，以及 `core.async.select` 中的 `join5`）。
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

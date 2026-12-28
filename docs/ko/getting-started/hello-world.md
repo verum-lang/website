@@ -4,7 +4,7 @@ title: "Hello, World"
 description: "첫 번째 Verum 프로그램 — 표준 출력, 정제 타입, 그리고 실제 동작하는 SMT 검증을 살펴봅니다."
 locale: "ko"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "86a1de45c5f2172e"
+canonicalSha256: "4b4991a949d42ad1"
 slug: "/ko/docs/getting-started/hello-world"
 ---
 
@@ -193,26 +193,27 @@ error<E500>: refinement constraint failed: {… > 0}
 error: compilation failed with 1 error
 ```
 
-`application` 프로파일에서 `verum build`는 정적 검사가 처리하지 못한 정제에 대해 런타임 검사로 폴백합니다. 별도의 `verum verify` 진입점은 전용 SMT 파이프라인을 실행하며, 술어의 이론 조합에 따라 어댑터나 포트폴리오를 선택하는 `verum_smt::SmtBackendSwitcher`를 통해 라우팅됩니다. 솔버가 증명한 정제는 런타임에서 제거되고, 해소하지 못한 정제는 `application` 프로파일 아래에서 런타임 단언으로 이어집니다.
+`application` 프로파일에서 `verum build`는 정적 검사가 처리하지 못한 정제에 대해 런타임 검사로 폴백합니다. 별도의 `verum verify` 진입점은 전용 SMT 검증 파이프라인을 실행하여 `[verify]` / `[verify.solver]` 구성과 각 술어의 이론 조합에 따라 어댑터 또는 포트폴리오를 선택합니다. 솔버가 증명한 정제는 런타임에서 제거되고, 해소하지 못한 정제는 `application` 프로파일 아래에서 런타임 단언으로 이어집니다.
 
 유계되지 않은 입력에 대한 정제(예: 임의의 `Text` 매개변수로 구성된 f-문자열의 길이 상한 지정)의 경우, SMT 처리 가능 여부는 해당 술어가 선택된 솔버의 결정 가능 단편에 맞는지에 달려 있습니다. 전체 결정 매트릭스는 [verification/gradual-verification](/ko/docs/verification/gradual-verification)을 참조하세요.
 
 ## 테스트 추가하기 {#adding-a-test}
 
-`verum new`는 이미 두 개의 기본 테스트(`test_example`, `test_semantic_types`)가 포함된 `tests/main_test.vr`을 생성해 두었습니다. 이 테스트들도 지금 추가하는 테스트와 함께 실행되므로 두 개 대신 네 개의 테스트가 실행되더라도 놀라지 마세요. `tests/greet_test.vr`을 생성합니다. 테스트 파일은 자신이 속한 cog에 대해 `mount`가 필요 없습니다. 테스트가 동일한 cog의 일부이므로 `greet`가 스코프에 포함되어 있습니다.
+테스트를 실행하기 전에 `src/main.vr`을 위의 통과하는 `Port` / `format_endpoint` 버전으로 복원하세요. `verum new`는 이미 두 개의 기본 테스트(`test_example`, `test_semantic_types`)가 포함된 `tests/main_test.vr`을 생성해 두었습니다. 이 테스트들도 지금 추가하는 테스트와 함께 실행되므로 두 개 대신 네 개의 테스트가 실행되더라도 놀라지 마세요. `tests/endpoint_test.vr`을 생성합니다. 테스트 파일은 자신이 속한 cog에 대해 `mount`가 필요 없습니다. 테스트가 동일한 cog의 일부이므로 `format_endpoint`가 스코프에 포함되어 있습니다.
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -223,21 +224,15 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 ```
 
-`verum test`는 각 테스트를 네이티브 바이너리로 빌드하여 실행합니다(헤더의 `tier=aot`). 따라서 첫 번째 실행에서는 테스트마다 AOT 컴파일 비용이 듭니다. 이 컴파일 시간과 실행 환경에 따라 달라지므로 여기서는 소요 시간을 생략했습니다.
-
-:::note{title="두 번째 테스트에서 let result: Text를 사용하는 이유"}
-
-`greet`는 `Text`의 정제 타입인 `Greeting`을 반환합니다. 이 값에 대해 `.contains`를 호출하면 AOT 메서드 디스패치를 거치게 되는데, 현재 이 경로에서는 기반 타입 정보를 잃고 중단됩니다. `verum test`는 기본적으로 `tier=aot`으로 실행되므로, 인터프리터에서는 통과하더라도 해당 테스트는 실패하게 됩니다. 기반 타입으로 바인딩하면 이를 회피할 수 있습니다. 같은 값에 대한 `.len()`과 `.is_empty()`는 영향을 받지 않으므로 첫 번째 테스트에는 타입 표기가 필요하지 않습니다.
-
-:::
+`verum test`는 각 테스트를 네이티브 바이너리로 빌드하여 실행합니다(헤더의 `tier=aot`). 따라서 첫 번째 실행에서는 테스트마다 AOT 컴파일 비용이 듭니다(즉각적인 인터프리터 실행을 원하면 `--interp`를 전달하세요). 소요 시간은 이 컴파일 시간과 실행 환경에 따라 달라지므로 여기서는 생략했습니다.
 
 `@test`는 함수를 테스트로 표시합니다. 테스트는 기본적으로 병렬 실행됩니다. 테스트 필터링 및 옵션은 [tooling/cli](/ko/docs/tooling/cli)를 참조하세요.
 
@@ -247,7 +242,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 - `verum new`로 프로젝트를 생성했습니다.
 - 컴파일러 내장 함수 `print`(`using [...]` 절이 필요 없음)를 호출하고, `FileSystem`, `Logger` 또는 사용자 정의 `IO` 컨텍스트와 같은 런타임 의존성이 필요할 때 `using [...]`로 명시적으로 선언하는 방식을 확인했습니다.
-- 반환 불변식을 증명할 수 있도록 유계 입력을 갖는 정제 타입 검사 함수를 작성했습니다.
+- 정제된 `Port` 매개변수(`Int { self >= 1 && self <= 65535 }`)를 받고 호출 지점 인수가 정적으로 검사되는 함수를 작성했습니다.
 - `verum verify`가 충족 불가능한 정제를 컴파일 타임 오류로 거부하는 것을 확인했습니다.
 - 테스트를 작성하고 실행했습니다.
 

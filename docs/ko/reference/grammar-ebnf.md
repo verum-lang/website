@@ -4,7 +4,7 @@ title: "문법 (EBNF)"
 description: "Verum의 전체 어휘 및 구문 문법 — 공식 규범 명세입니다."
 locale: "ko"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/ko/docs/reference/grammar-ebnf"
 ---
 
@@ -234,7 +234,7 @@ tagged_interpolation = '${' , expression , '}' ;
 | 과학 | `chem`, `music`, `geo` |
 | 사용자 정의 | 임의의 `identifier` |
 
-타입 검사 중에 `json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` 등의 태그는 `Text`가 아니라 대응하는 시맨틱 타입(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …)을 부여받습니다. `LiteralRegistry`를 통한 컴파일 타임 콘텐츠 검증은 `MacroExpansionPhase`(`verum_compiler::api::compile_with_config`)에서 실행되는 반면, 기본 CLI `verum check` / `verum run` 파이프라인은 현재 리터럴 콘텐츠를 검증하지 않고 명목 타입을 할당합니다. [태그된 리터럴](/ko/docs/language/tagged-literals)을 참조하십시오.
+타입 검사 중에 `json#"…"`, `sql#"""…"""`, `rx#"…"`, `url#"…"` 등의 태그는 `Text`가 아니라 대응하는 시맨틱 타입(`JsonValue`, `SqlQuery`, `Regex`, `Url`, …)을 부여받습니다. `LiteralRegistry`를 통한 컴파일 타임 콘텐츠 검증은 `MacroExpansionPhase`(`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`)에서 실행되는 반면, 기본 CLI `verum check` / `verum run` 파이프라인은 현재 리터럴 콘텐츠를 검증하지 않고 명목 타입을 할당합니다. [태그된 리터럴](/ko/docs/language/tagged-literals)을 참조하십시오.
 
 #### 1.4.5 복합 및 컨텍스트 적응형 리터럴 {#1-4-5-composite-context-adaptive-literals}
 

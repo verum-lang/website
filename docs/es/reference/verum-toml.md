@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentación de Verum: Verum.toml."
 locale: "es"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "5e9d6dd1c307202e"
+canonicalSha256: "c7672ea5e8346bed"
 slug: "/es/docs/reference/verum-toml"
 ---
 
@@ -227,8 +227,12 @@ Debido a que `VerificationLevel` se deserializa con nombres de variante en minú
 (sin guiones bajos), `[profile.*].verification` escribe las tres estrategias de
 varias palabras sin guiones bajos (`complexitytyped`,
 `coherentstatic`, `coherentruntime`), mientras que los atributos a nivel de código fuente
-`@verify(...)` y `[verify].default_strategy` utilizan las grafías con guion bajo de la
-gramática (`complexity_typed`, `coherent_static`, `coherent_runtime`).
+`@verify(...)` utilizan las grafías con guion bajo de la gramática
+(`complexity_typed`, `coherent_static`, `coherent_runtime`).
+`[verify].default_strategy` valida frente a las nueve estrategias de
+solucionador/verificación (`runtime`, `static`, `formal`, `proof`, `fast`,
+`thorough`, `reliable`, `certified`, `synthesize`) y rechaza
+`complexity_typed`, `coherent_static`, `coherent_runtime` y `coherent`.
 
 | `[profile.*].verification` | Grafía en `@verify(...)` | Ordinal ν | Estrategia | Cuándo elegirlo |
 |----------------------------|--------------------------|:---------:|------------|-----------------|
@@ -358,7 +362,7 @@ Dos consecuencias importantes:
 ```toml
 [verify.solver]
 # Modo de despacho de estrategias
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability (alias: capability-based, smart)
 
 # Eliminación de cuantificadores
 [verify.solver.qe]
@@ -372,7 +376,7 @@ use_skolemization       = true
 # Interpolación
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # si es false, project_onto_shared devuelve la entrada literalmente
@@ -395,7 +399,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # Lógica de separación
 [verify.solver.sep_logic]
@@ -421,7 +425,7 @@ max_solutions           = 100             # límite del frente de Pareto; el cam
                                           # (`unwrap_or(100)`), NO ilimitado
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # Portafolio paralelo
 [verify.solver.parallel]
@@ -438,8 +442,8 @@ cubes_per_worker        = 4
 # Caché de verificación (reutilización de resultados de verificación entre compilaciones)
 [verify.solver.cache]
 max_size                = 2_000           # entradas
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # bytes enteros (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # tabla std::time::Duration (30 días)
 statistics_driven       = true            # almacena en caché solo consultas costosas
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -650,7 +654,7 @@ Control completo del enlazador (analizado por `verum_compiler`):
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # predeterminado true en Linux, false en otros sistemas
+use_lld           = true             # predeterminado true en todas las plataformas
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -764,9 +768,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

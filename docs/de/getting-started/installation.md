@@ -4,7 +4,7 @@ title: Installation
 description: "Verfügbarkeit einer stabilen Version prüfen, einen Dev-Build für Linux, macOS oder Windows installieren oder Verum aus dem Quellcode kompilieren."
 locale: "de"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/de/docs/getting-started/installation"
 ---
 
@@ -114,7 +114,7 @@ Generierte AOT-Programme müssen diese strikten Laufzeitgrenzen einhalten:
 | macOS | `libSystem.B.dylib`; explizit verwendete GPU-Frameworks fügen Abhängigkeiten hinzu | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, ohne MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Direkte Kernel-Syscalls, ohne libc | `_start` |
-| Embedded / Bare-Metal | Keine OS-Laufzeit | `Reset_Handler` |
+| Embedded / Bare-Metal | Keine OS-Laufzeit | Board-definiert (Linkerskript `ENTRY` oder `[linker].entry_point`) |
 | WASM-WASI | WASI-Host-Importe | `_start` |
 
 `NoLibcConfig` beschreibt die native Linker-Konfiguration, jedoch können
@@ -534,11 +534,14 @@ Weitere aktive Abschnitte umfassen `[dev_dependencies]`, `[build_dependencies]`,
 `[safety]`, `[test]` und `[debug]`. Nur die Felder, die Sie überschreiben,
 müssen vorhanden sein; Standardwerte sind eingebaut.
 
-Der Manifest-Parser akzeptiert außerdem `[build]`, `[optimization]`, `[lto]`,
-`[pgo]` und `[cross_compile]` als zukunftsgerichtete Abschnitte, diese sind
-derzeit jedoch in der Codegenerierung wirkungslos — verwenden Sie
-`[profile.*]`, `[llvm].target_triple` (oder das CLI-Flag `--target`) und
-`[linker].lto` für aktive Optimierungs-, Ziel- und LTO-Steuerungen.
+Der Manifest-Parser akzeptiert außerdem `[optimization]`, `[lto]`, `[pgo]`,
+`[cross_compile]` sowie zukunftsgerichtete `[build]`-Schlüssel (`target`,
+`opt_level`, `incremental`, `lto`, `codegen_units`, `panic`), die derzeit
+in der Codegenerierung wirkungslos sind — verwenden Sie `[profile.*]`,
+`[llvm].target_triple` (oder das CLI-Flag `--target`) und `[linker].lto`
+für aktive Optimierungs-, Ziel- und LTO-Steuerungen. Innerhalb von
+`[build]` sind `strict_codegen` und `windows_subsystem` aktiv in die
+Build-Pipeline eingebunden.
 
 Das Pinnen einer bestimmten `verum`-Toolchain-Version innerhalb von
 `verum.toml` wird nicht unterstützt — pinnen Sie stattdessen die Binärdatei

@@ -4,7 +4,7 @@ title: Estructura del proyecto
 description: "Anatomía de un proyecto Verum: archivos, módulos, visibilidad y espacios de trabajo."
 locale: "es"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/es/docs/getting-started/project-structure"
 ---
 
@@ -108,7 +108,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# Sección proyectada a futuro (controles activos hoy: [llvm].target_triple / --target,
+# `strict_codegen` y `windows_subsystem` están activos en la generación de código;
+# `target`, `opt_level`, `incremental`, `lto`, `codegen_units` y `panic`
+# están proyectados a futuro (controles activos: [llvm].target_triple / --target,
 # [profile.*] y [linker].lto).
 target       = "native"        # "native" = máquina anfitriona
 opt_level    = 2               # 0..3
@@ -505,9 +507,10 @@ necesite emitir código devuelve un `TokenStream` — consulte
 ```
 target/
 ├── debug/                      # salida de `verum build`
-│   ├── my-project              # binario (o my-project.cog para bibliotecas)
+│   ├── my-project              # binario compilado (`target/<debug|release>/<cog.name>`)
 │   └── deps/                   # archivos objeto por cog
 ├── release/                    # salida de `verum build --release`
+├── cog-vbca/                   # archivos de `verum cog precompile` (`.vbca`)
 ├── doc/                        # salida de `verum doc` (documentación HTML)
 └── .verum_cache/
     └── closure-hashes/         # caché incremental de `verum verify --closure-cache`

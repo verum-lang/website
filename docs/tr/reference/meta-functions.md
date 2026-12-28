@@ -4,7 +4,7 @@ title: Meta İşlevler
 description: "@ önekli derleme zamanı işlevlerinin ve ifade konumundaki derleyici ilkel öğelerinin eksiksiz kayıt defteri."
 locale: "tr"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/tr/docs/reference/meta-functions"
 ---
 
@@ -508,7 +508,8 @@ Tüm yollar proje köküne ve yapılandırılmış varlık dizinlerine göre
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Proje köküne göre dosya baytlarını yükler | `@embed` olarak `E0410` (yalnızca meta yerleşiği) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Sözlükbilimsel (lexicographic) sırada proje dosyalarını özyinelemeli olarak eşler (azami gezinme derinliği 64; `*`, `?` ve tek başına `**` destekler) | `@embed_glob` olarak `E0410` (yalnızca meta yerleşiği) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Proje köküne göre UTF-8 metni okur | yalnızca meta yerleşiği |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Bir kök tablo TOML dosyasını derleme zamanı `Map` yapısına ayrıştırır | `@codegen` olarak `E0410` (yalnızca meta yerleşiği) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Bir kök tablo TOML dosyasını derleme zamanı `Map` yapısına ayrıştırır | yalnızca meta yerleşiği |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Bir TOML dosyasını ayrıştırır (`1` argüman `Map<Text, Any>` döndürür); `fn_name` verildiğinde (`2` argüman), bu eşleme üzerinde kullanıcı `meta fn` `fn_name` işlevini çağırır ve `Any` (genellikle `List<Item>`) döndürür | `@codegen` olarak `E0410` (yalnızca meta yerleşiği) |
 | `asset_exists(path)` | `(Text) -> Bool` | Bir varlık yolunun var olup olmadığını denetler | yalnızca meta yerleşiği |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Proje kökü altındaki dizin girdilerini listeler | yalnızca meta yerleşiği |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | `(size, mtime_ns, is_dir, is_file, is_symlink)` demetini döndürür | yalnızca meta yerleşiği |

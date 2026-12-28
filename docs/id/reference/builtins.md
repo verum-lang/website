@@ -4,7 +4,7 @@ title: Fungsi Bawaan
 description: Registri otoritatif fungsi bawaan yang disediakan kompiler Verum, tipe primitif, dan konstruksi bahasa tanpa makro.
 locale: "id"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/id/docs/reference/builtins"
 ---
 
@@ -256,13 +256,14 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// Bawaan kompiler mendukung 2+ future; core.async juga mengekspor join3, join4, join5.
+// Bawaan kompiler mendukung 2+ future; core.async juga mengekspor join3, join4, join_all (join5 berada di core.async.select).
 ```
 
 `join(...)` adalah fungsi bawaan **variadik** yang ditangani kompiler: ia menerima dua
 atau lebih future, melakukan poll secara bersamaan, dan menyelesaikan ke tuple keluarannya
-dengan aritas yang sesuai setelah setiap future selesai (berbeda dari fungsi beraritas tetap
-`join3`, `join4`, dan `join5` yang diekspor oleh `core.async`).
+dengan aritas yang sesuai setelah setiap future selesai (berbeda dari fungsi pembantu beraritas tetap
+`join3` dan `join4` yang diekspor ulang oleh `core.async`, serta `join5` di
+`core.async.select`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

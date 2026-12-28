@@ -4,7 +4,7 @@ title: 运算符
 description: 完整运算符表——优先级、结合性与可重载协议。
 locale: "zh"
 canonicalId: "reference/operators"
-canonicalSha256: "7c67fb2a56d1a0dc"
+canonicalSha256: "aee6969a32f2a1a2"
 slug: "/zh/docs/reference/operators"
 ---
 
@@ -43,7 +43,7 @@ fn main() {
 
 | 优先级 | 运算符                                                           | 结合性 | 可重载协议                |
 |-------:|------------------------------------------------------------------|--------|---------------------------|
-| 1      | `.field`、`.method()`、`?.`、`[idx]`、`()`、`?`、`.await`       | 左结合 | `Index`、`IndexMut`、`Fn` / `FnMut` / `FnOnce` |
+| 1      | `.field`、`.method()`、`?.`、`[idx]`、`()`、`?`、`.await`       | 左结合 | `Index`、`IndexMut`       |
 | 2      | `-x`、`!x`、`~x`、`&x`、`&mut x`、`&checked x`、`&checked mut x`、`&unsafe x`、`&unsafe mut x`、`*x` | 前缀 | `Neg`、`Not`、`Deref` |
 | 3      | `as`（类型转换）                                                 | 左结合 | —（编译器检查的转换）     |
 | 4      | `**`（幂运算）                                                   | 右结合 | —（内置数值运算）         |
@@ -56,21 +56,20 @@ fn main() {
 | 11     | `==`、`!=`、`<`、`<=`、`>`、`>=`、`in`、`is` / `is not`          | 左结合 | `Eq` / `PartialEq`、`Ord` / `PartialOrd` |
 | 12     | `&&`（逻辑与）                                                   | 左结合 | 短路求值                  |
 | 13     | `\|\|`（逻辑或）                                                 | 左结合 | 短路求值                  |
-| 14     | `..`、`..=`（区间）                                              | 非结合 | —                         |
-| 15     | `??`（空值合并）                                                 | 右结合 | —                         |
-| 16     | `->` / `implies`、`=>`、`<->` / `iff`（蕴含 / 双条件）           | 右结合 | —                         |
-| 17     | `=`、`+=`、`-=`、`*=`、`/=`、`%=`、`&=`、`\|=`、`^=`、`<<=`、`>>=` | 右结合 | `AddAssign`、`SubAssign`、…|
-| 18     | `\|>`（管道）                                                    | 左结合 | —                         |
+| 14     | `..`、`..=`（区间）                                              | 左结合 | —                         |
+| 15     | `??`（空值合并）、`->` / `implies`、`=>`、`<->`（蕴含 / 双条件） | 右结合 | —                         |
+| 16     | `=`、`+=`、`-=`、`*=`、`/=`、`%=`、`&=`、`\|=`、`^=`、`<<=`、`>>=` | 右结合 | `AddAssign`、`SubAssign`、…|
+| 17     | `\|>`（管道）                                                    | 左结合 | —                         |
 
 **数字越小 = 结合越紧。** `a + b * c` 解析为 `a + (b * c)`，因为 `*`（5）的结合紧于 `+`（6）。
 
-**区间、空值合并与蕴含处于三个不同优先级**（14、15 和 16）：`..` / `..=` 紧于 `??`，`??` 紧于 `->` / `implies` / `=>` / `<->` / `iff`。`??` 与蕴含运算符均为右结合（`a ?? b ?? c` 分组为 `a ?? (b ?? c)`，`P implies Q implies R` 分组为 `P implies (Q implies R)`）。
+**区间运算符比 `??` 和蕴含绑定更紧，而 `??` 与蕴含运算符共享第 15 级**：`..` / `..=` 位于左结合的第 14 级，`??`、`->` / `implies`、`=>` 与 `<->` 均共享右结合的第 15 级（`a ?? b implies c` 分组为 `a ?? (b implies c)`，`a ?? b ?? c` 分组为 `a ?? (b ?? c)`，`P implies Q implies R` 分组为 `P implies (Q implies R)`）。关键字 `iff` 仅在 `calc { ... }` 证明链中作为步进关系使用，而非通用表达式运算符。
 
 **三个按位运算符处于三个不同优先级，而非同一级**——`&` 紧于 `^`，`^` 紧于 `|`，与 C 语言一致。因此 `a | b & c` 表示 `a | (b & c)`，而 `diff | a ^ b` 会将 `a ^ b` 累积到 `diff` 中，而不是对 `diff | a` 执行异或。
 
 **比较运算符处于单个左结合优先级**，因此 `a == b < c` 分组为 `(a == b) < c`。链式比较会通过解析，随后被类型检查器拒绝（不能将 `Bool` 与数值进行比较）；请改写为 `a < b && b < c`。`is` 和 `in` 也位于这一优先级。
 
-**赋值运算符会吸收整个右侧表达式**：`x = a ?? b` 等价于 `x = (a ?? b)`。只有管道 `|>`（第 18 级）比赋值更松，因此 `x = a |> f` 会分组为 `(x = a) |> f`——如果你本意是将值传入管道，请加括号：`x = (a |> f)`。
+**赋值运算符会吸收整个右侧表达式**：`x = a ?? b` 等价于 `x = (a ?? b)`。只有管道 `|>`（第 17 级）比赋值更松，因此 `x = a |> f` 会分组为 `(x = a) |> f`——如果你本意是将值传入管道，请加括号：`x = (a |> f)`。
 
 **前缀运算符的结合紧于 `as`**：`-a as Int` 是 `(-a) as Int`，而 `-2 ** 2` 是 `(-2) ** 2`。
 
@@ -100,21 +99,26 @@ fn main() {
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
-| `a()`          | `FnOnce` / `FnMut` / `Fn`| （闭包协议——见下文）                                  |
 
 对于 `T: Neg<Output = Int>`，即使 `value` 是类型为 `T` 的记录，`-value` 也会返回 `Int`。继承的 `Neg` 约束提供相同的结果类型。`T` 上的另一独立协议可以声明其自身的 `Output`。
 
 导入的名义类型二元运算符（`==`、`!=`、`<`、`<=`、`>`、`>=`、`-` 以及 `Ord.cmp`，包括 `Device.CPU == Device.CPU`、`GPUBackend.Metal` 等裸和类型及带参和类型构造子以及泛型变体包装器）在 Tier 0 和 Tier 1 AOT 中均通过操作数的规范声明名义所有者进行解析。其他模块中的同名类型不会劫持兄弟模块的运算符实现。
 
-## 闭包协议 {#closure-protocols}
+## 可调用约束 {#closure-protocols}
 
-函数类型分为三种形式：
+Verum **不**定义 Rust 风格的 `Fn` / `FnMut` / `FnOnce` 协议。相反，高阶函数直接使用函数类型语法来约束可调用对象：
 
-- **`FnOnce`**——消耗捕获的值；可调用一次。
-- **`FnMut`**——可以修改捕获的值；可调用多次。
-- **`Fn`**——仅不可变捕获；可多次调用且可重入。
+```verum
+fn apply<A, B>(f: fn(A) -> B, x: A) -> B {
+    f(x)
+}
 
-`FnMut: FnOnce` 且 `Fn: FnMut: FnOnce`——能力更强的闭包类型包含能力较弱的闭包类型。
+fn run_with_log<T>(f: fn() -> T using [Logger]) -> T using [Logger] {
+    f()
+}
+```
+
+函数类型还可以与 `async fn(...) -> ...`、`using [...]` 上下文子句以及二阶多态绑定器（`fn<R>(...) -> ...`）组合使用。
 
 ## 不可重载运算符 {#non-overloadable-operators}
 
@@ -172,8 +176,11 @@ fn main() {
 `a += b` 是 `a = a + b` 的语法糖，但在实现时编译器会调用 `AddAssign` 协议，从而避免临时拷贝：
 
 ```verum
-let mut xs = [1, 2, 3];
-xs += 4;                        // 脱糖为 xs.add_assign(4)
+let mut total = 10;
+total += 4;                     // 脱糖为 total.add_assign(4)
+
+let mut label = "hello";
+label += " world";              // Text 实现了 AddAssign<Text>
 ```
 
 每个二元算术/按位运算符都有对应的 `*Assign` 协议。

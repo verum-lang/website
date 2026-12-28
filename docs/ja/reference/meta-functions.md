@@ -4,7 +4,7 @@ title: メタ関数
 description: "@ 接頭辞のコンパイル時関数および式位置のコンパイラプリミティブの完全なレジストリ。"
 locale: "ja"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/ja/docs/reference/meta-functions"
 ---
 
@@ -477,7 +477,8 @@ meta fn describe<T>() using [TypeInfo] {
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | プロジェクトルートからの相対パスでファイルのバイト列を読み込みます | `@embed` は `E0410`（メタ組み込みのみ） |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | 辞書順でプロジェクトファイルを再帰的に一致させます（最大探索深度 64。`*`、`?`、および単独の `**` に対応） | `@embed_glob` は `E0410`（メタ組み込みのみ） |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | プロジェクトルートからの相対パスで UTF-8 テキストを読み込みます | メタ組み込みのみ |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | ルートテーブルの TOML ファイルをコンパイル時 `Map` へパースします | `@codegen` は `E0410`（メタ組み込みのみ） |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | ルートテーブルの TOML ファイルをコンパイル時 `Map` へパースします | メタ組み込みのみ |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | TOML ファイルをパースします（引数 `1` つでは `Map<Text, Any>` を返します）。`fn_name`（引数 `2` つ）を指定すると、そのマップに対してユーザーの `meta fn` `fn_name` を呼び出し、`Any`（通常は `List<Item>`）を返します | `@codegen` は `E0410`（メタ組み込みのみ） |
 | `asset_exists(path)` | `(Text) -> Bool` | アセットパスが存在するかどうかを確認します | メタ組み込みのみ |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | プロジェクトルート配下のディレクトリエントリを一覧表示します | メタ組み込みのみ |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | `(size, mtime_ns, is_dir, is_file, is_symlink)` を返します | メタ組み込みのみ |

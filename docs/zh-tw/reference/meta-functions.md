@@ -4,7 +4,7 @@ title: 元函式
 description: "@ 前綴編譯期函式與運算式位置編譯器原語的完整登錄表。"
 locale: "zh-tw"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/zh-tw/docs/reference/meta-functions"
 ---
 
@@ -414,7 +414,8 @@ meta fn describe<T>() using [TypeInfo] {
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | 相對於專案根目錄載入檔案位元組 | 寫作 `@embed` 時報 `E0410`（僅限元內建函式） |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | 依字典序遞迴比對專案檔案（最大走訪深度 64；支援 `*`、`?` 與獨立的 `**`） | 寫作 `@embed_glob` 時報 `E0410`（僅限元內建函式） |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | 相對於專案根目錄讀取 UTF-8 文字 | 僅限元內建函式 |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | 將根表格 TOML 檔案解析為編譯期 `Map` | 寫作 `@codegen` 時報 `E0410`（僅限元內建函式） |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | 將根表格 TOML 檔案解析為編譯期 `Map` | 僅限元內建函式 |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | 解析 TOML 檔案（`1` 個參數回傳 `Map<Text, Any>`）；若指定 `fn_name`（`2` 個參數），則對該 map 呼叫使用者 `meta fn` `fn_name` 並回傳 `Any`（通常為 `List<Item>`） | 寫作 `@codegen` 時報 `E0410`（僅限元內建函式） |
 | `asset_exists(path)` | `(Text) -> Bool` | 檢查資產路徑是否存在 | 僅限元內建函式 |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | 列出專案根目錄下的目錄項目 | 僅限元內建函式 |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | 回傳 `(size, mtime_ns, is_dir, is_file, is_symlink)` | 僅限元內建函式 |

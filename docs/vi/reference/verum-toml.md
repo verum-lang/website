@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Tài liệu Verum: Verum.toml."
 locale: "vi"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "5e9d6dd1c307202e"
+canonicalSha256: "c7672ea5e8346bed"
 slug: "/vi/docs/reference/verum-toml"
 ---
 
@@ -225,9 +225,13 @@ nghiêm ngặt sao cho việc thăng cấp luôn được kiểm tra theo một 
 Vì `VerificationLevel` giải tuần tự hóa theo tên biến thể viết thường
 (không có dấu gạch dưới), `[profile.*].verification` viết ba chiến lược
 nhiều từ mà không có dấu gạch dưới (`complexitytyped`, `coherentstatic`,
-`coherentruntime`), trong khi thuộc tính cấp mã nguồn `@verify(...)` và
-`[verify].default_strategy` dùng cách viết có dấu gạch dưới theo văn phạm
-(`complexity_typed`, `coherent_static`, `coherent_runtime`).
+`coherentruntime`), trong khi thuộc tính cấp mã nguồn `@verify(...)`
+dùng cách viết có dấu gạch dưới theo văn phạm (`complexity_typed`,
+`coherent_static`, `coherent_runtime`). `[verify].default_strategy` kiểm tra
+hợp lệ theo chín chiến lược bộ giải/kiểm chứng (`runtime`, `static`,
+`formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`,
+`synthesize`) và từ chối `complexity_typed`, `coherent_static`,
+`coherent_runtime`, và `coherent`.
 
 | `[profile.*].verification` | Cách viết `@verify(...)` | Thứ tự ν | Chiến lược | Khi nào nên chọn |
 |----------------------------|--------------------------|:--------:|------------|------------------|
@@ -357,7 +361,7 @@ Hai hệ quả đáng lưu ý:
 ```toml
 [verify.solver]
 # Chế độ điều phối chiến lược
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability (bí danh: capability-based, smart)
 
 # Khử lượng từ (Quantifier elimination)
 [verify.solver.qe]
@@ -371,7 +375,7 @@ use_skolemization       = true
 # Nội suy (Interpolation)
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # nếu false, project_onto_shared trả về nguyên văn đầu vào
@@ -394,7 +398,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # Logic phân tách (Separation logic)
 [verify.solver.sep_logic]
@@ -420,7 +424,7 @@ max_solutions           = 100             # giới hạn mặt Pareto; trường
                                           # KHÔNG phải không giới hạn
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # Danh mục song song (Parallel portfolio)
 [verify.solver.parallel]
@@ -437,8 +441,8 @@ cubes_per_worker        = 4
 # Bộ nhớ đệm kiểm chứng (tái sử dụng kết quả kiểm chứng liên lần biên dịch)
 [verify.solver.cache]
 max_size                = 2_000           # số mục
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # số nguyên byte (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # bảng std::time::Duration (30 ngày)
 statistics_driven       = true            # chỉ lưu đệm các truy vấn tốn kém
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -651,7 +655,7 @@ show_erased_proofs = false
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # mặc định true trên Linux, false ở nơi khác
+use_lld           = true             # mặc định true trên mọi nền tảng
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -766,9 +770,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

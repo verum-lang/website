@@ -4,7 +4,7 @@ title: Funções Integradas
 description: Registro oficial das funções integradas fornecidas pelo compilador do Verum, tipos primitivos e construções da linguagem sem macros.
 locale: "pt-br"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/pt-br/docs/reference/builtins"
 ---
 
@@ -263,14 +263,14 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// A função integrada do compilador suporta 2+ futuros; core.async também exporta join3, join4, join5.
+// A função integrada do compilador suporta 2+ futuros; core.async também exporta join3, join4, join_all (join5 fica em core.async.select).
 ```
 
 `join(...)` é uma função integrada **variádica** tratada pelo compilador: ela
 aceita dois ou mais futuros, sonda-os concorrentemente e resolve para uma tupla
 de suas saídas com aridade correspondente assim que todos os futuros forem
-concluídos (distinta das funções de aridade fixa `join3`, `join4` e `join5`
-exportadas por `core.async`).
+concluídos (distinta dos auxiliares de aridade fixa `join3` e `join4`
+reexportados por `core.async`, e de `join5` em `core.async.select`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

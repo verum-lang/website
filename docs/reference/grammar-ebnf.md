@@ -272,7 +272,8 @@ During type checking, tags such as `json#"…"`, `sql#"""…"""`, `rx#"…"`,
 and `url#"…"` receive their corresponding semantic types (`JsonValue`,
 `SqlQuery`, `Regex`, `Url`, …) rather than `Text`. Compile-time content
 validation via `LiteralRegistry` runs in `MacroExpansionPhase`
-(`verum_compiler::api::compile_with_config`), whereas the default CLI
+(`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`),
+whereas the default CLI
 `verum check` / `verum run` pipeline currently assigns the nominal type
 without validating the literal content; see
 [Tagged Literals](/docs/language/tagged-literals).

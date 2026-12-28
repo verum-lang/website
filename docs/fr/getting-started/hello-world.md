@@ -4,7 +4,7 @@ title: "Hello, World"
 description: "Votre premier programme Verum — le print canonique, un type de raffinement et le solveur SMT en action."
 locale: "fr"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "86a1de45c5f2172e"
+canonicalSha256: "4b4991a949d42ad1"
 slug: "/fr/docs/getting-started/hello-world"
 ---
 
@@ -238,11 +238,12 @@ error: compilation failed with 1 error
 
 `verum build` dans le profil `application` se replie sur des vérifications à
 l’exécution pour les raffinements que l’analyse statique ne peut pas traiter.
-Le point d’entrée distinct `verum verify` exécute le pipeline SMT dédié —
-acheminé via `verum_smt::SmtBackendSwitcher`, qui choisit un adaptateur ou un
-portefeuille selon la combinaison de théories du prédicat. Les raffinements
-que le solveur prouve sont effacés à l’exécution ; ceux qu’il ne peut pas
-décharger basculent vers des assertions à l’exécution sous `application`.
+Le point d’entrée distinct `verum verify` exécute le pipeline de vérification
+SMT dédié, en sélectionnant un adaptateur ou un portefeuille selon la
+configuration `[verify]` / `[verify.solver]` et la combinaison de théories de
+chaque prédicat. Les raffinements que le solveur prouve sont effacés à
+l’exécution ; ceux qu’il ne peut pas décharger basculent vers des assertions
+à l’exécution sous `application`.
 
 Pour les raffinements portant sur des entrées non bornées (par ex. borner
 supérieurement la longueur d’une f-string formée à partir d’un paramètre
@@ -253,25 +254,28 @@ pour la matrice de décision complète.
 
 ## Ajouter un test {#adding-a-test}
 
-`verum new` a déjà généré `tests/main_test.vr` avec deux tests de départ
-(`test_example`, `test_semantic_types`) — ils s’exécutent en même temps que
-ceux que vous ajoutez maintenant, ne soyez donc pas surpris de voir quatre
-tests au lieu de deux. Créez `tests/greet_test.vr`. Un fichier de test n’a
-pas besoin de `mount` pour le cog auquel il appartient ; `greet` est dans la
+Restaurez `src/main.vr` dans la version valide `Port` / `format_endpoint`
+ci-dessus avant d’exécuter les tests. `verum new` a déjà généré
+`tests/main_test.vr` avec deux tests de départ (`test_example`,
+`test_semantic_types`) — ils s’exécutent en même temps que ceux que vous
+ajoutez maintenant, ne soyez donc pas surpris de voir quatre tests au lieu
+de deux. Créez `tests/endpoint_test.vr`. Un fichier de test n’a pas besoin de
+`mount` pour le cog auquel il appartient ; `format_endpoint` est dans la
 portée parce que le test fait partie du même cog :
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -282,8 +286,8 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
@@ -292,20 +296,9 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` compile et exécute chaque test comme un binaire natif — le
 `tier=aot` dans l’en-tête — de sorte que la première exécution paie le coût
-d’une compilation AOT par test. Les durées sont omises ici car elles sont
+d’une compilation AOT par test (passez `--interp` pour une exécution
+instantanée via l’interpréteur). Les durées sont omises ici car elles sont
 dominées par cette compilation et par votre machine.
-
-:::note{title="Pourquoi let result: Text dans le second test"}
-
-`greet` retourne `Greeting`, un raffinement de `Text`. Appeler `.contains`
-sur cette valeur passe par le dispatch de méthode AOT, qui perd actuellement
-le type de base et interrompt l’exécution — `verum test` s’exécute à
-`tier=aot` par défaut, le test échouerait donc à ce niveau tout en réussissant
-sous l’interpréteur. Lier via le type de base permet d’éviter cela. `.len()`
-et `.is_empty()` sur la même valeur ne sont pas affectés, c’est pourquoi le
-premier test n’a pas besoin d’annotation.
-
-:::
 
 `@test` marque une fonction comme test. Les tests s’exécutent en parallèle
 par défaut ; consultez [tooling/cli](/fr/docs/tooling/cli) pour le filtrage et
@@ -320,8 +313,9 @@ Vous avez :
   clause `using [...]`) et vu comment les dépendances d’exécution telles que
   `FileSystem`, `Logger` ou un contexte `IO` personnalisé sont déclarées
   explicitement avec `using [...]` lorsqu’une fonction en a besoin.
-- Écrit une fonction vérifiée par type de raffinement avec une entrée bornée
-  afin que son invariant de retour soit prouvable.
+- Écrit une fonction prenant un paramètre raffiné `Port`
+  (`Int { self >= 1 && self <= 65535 }`) dont les arguments aux sites d’appel
+  sont vérifiés statiquement.
 - Vu `verum verify` rejeter un raffinement insatisfiable avec une erreur à la
   compilation.
 - Écrit et exécuté des tests.

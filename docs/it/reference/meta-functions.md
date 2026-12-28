@@ -4,7 +4,7 @@ title: Metafunzioni
 description: "Il registro completo delle funzioni a tempo di compilazione con prefisso @ e delle primitive del compilatore in posizione di espressione."
 locale: "it"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/it/docs/reference/meta-functions"
 ---
 
@@ -488,7 +488,8 @@ degli asset configurate:
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Carica i byte del file relativo alla radice del progetto | `E0410` come `@embed` (solo meta builtin) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Corrispondenza ricorsiva dei file di progetto in ordine lessicografico (profondità massima 64; supporta `*`, `?` e `**` isolato) | `E0410` come `@embed_glob` (solo meta builtin) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Legge testo UTF-8 relativo alla radice del progetto | solo meta builtin |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Analizza un file TOML dalla tabella radice in una `Map` a tempo di compilazione | `E0410` come `@codegen` (solo meta builtin) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Analizza un file TOML dalla tabella radice in una `Map` a tempo di compilazione | solo meta builtin |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Analizza un file TOML (`1` argomento restituisce `Map<Text, Any>`); con `fn_name` (`2` argomenti), invoca la `meta fn` utente `fn_name` su quella mappa e restituisce `Any` (tipicamente `List<Item>`) | `E0410` come `@codegen` (solo meta builtin) |
 | `asset_exists(path)` | `(Text) -> Bool` | Verifica se esiste un percorso di asset | solo meta builtin |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Elenca le voci di directory sotto la radice del progetto | solo meta builtin |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Restituisce `(size, mtime_ns, is_dir, is_file, is_symlink)` | solo meta builtin |

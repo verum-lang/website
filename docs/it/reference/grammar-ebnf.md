@@ -4,7 +4,7 @@ title: "Grammatica (EBNF)"
 description: "La grammatica lessicale e sintattica completa di Verum: la specifica autorevole."
 locale: "it"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/it/docs/reference/grammar-ebnf"
 ---
 
@@ -277,8 +277,8 @@ Durante il controllo dei tipi, tag come `json#"…"`, `sql#"""…"""`, `rx#"…"
 e `url#"…"` ricevono i rispettivi tipi semantici (`JsonValue`,
 `SqlQuery`, `Regex`, `Url`, …) anziché `Text`. La convalida del contenuto a
 tempo di compilazione tramite `LiteralRegistry` viene eseguita in
-`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), mentre la
-pipeline CLI predefinita `verum check` / `verum run` attualmente assegna il
+`MacroExpansionPhase` (`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`),
+mentre la pipeline CLI predefinita `verum check` / `verum run` attualmente assegna il
 tipo nominale senza convalidare il contenuto del letterale; si veda
 [Letterali con tag](/it/docs/language/tagged-literals).
 

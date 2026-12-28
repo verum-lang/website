@@ -4,7 +4,7 @@ title: "Metafunções"
 description: "O registro completo de funções de tempo de compilação com prefixo @ e primitivas do compilador em posição de expressão."
 locale: "pt-br"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/pt-br/docs/reference/meta-functions"
 ---
 
@@ -487,7 +487,8 @@ ativos configurados:
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Carrega bytes de arquivo relativos à raiz do projeto | `E0410` como `@embed` (apenas builtin de meta) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Corresponde recursivamente arquivos do projeto em ordem lexicográfica (profundidade máxima de percurso 64; suporta `*`, `?` e `**` isolado) | `E0410` como `@embed_glob` (apenas builtin de meta) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Lê texto UTF-8 relativo à raiz do projeto | apenas builtin de meta |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Analisa um arquivo TOML de tabela raiz em um `Map` em tempo de compilação | `E0410` como `@codegen` (apenas builtin de meta) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Analisa um arquivo TOML de tabela raiz em um `Map` em tempo de compilação | apenas builtin de meta |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Analisa um arquivo TOML (`1` arg retorna `Map<Text, Any>`); com `fn_name` (`2` args), invoca a `meta fn` do usuário `fn_name` sobre esse mapa e retorna `Any` (tipicamente `List<Item>`) | `E0410` como `@codegen` (apenas builtin de meta) |
 | `asset_exists(path)` | `(Text) -> Bool` | Verifica se um caminho de ativo existe | apenas builtin de meta |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Lista entradas de diretório sob a raiz do projeto | apenas builtin de meta |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Retorna `(size, mtime_ns, is_dir, is_file, is_symlink)` | apenas builtin de meta |

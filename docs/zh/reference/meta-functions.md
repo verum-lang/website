@@ -4,7 +4,7 @@ title: 元函数
 description: "@ 前缀编译期函数与表达式位置编译器原语的完整注册表。"
 locale: "zh"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/zh/docs/reference/meta-functions"
 ---
 
@@ -414,7 +414,8 @@ meta fn describe<T>() using [TypeInfo] {
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | 相对于项目根目录加载文件字节 | `@embed` 报 `E0410`（仅限元内置函数） |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | 按字典序递归匹配项目文件（最大遍历深度 64；支持 `*`、`?` 与独立的 `**`） | `@embed_glob` 报 `E0410`（仅限元内置函数） |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | 相对于项目根目录读取 UTF-8 文本 | 仅限元内置函数 |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | 将根表 TOML 文件解析为编译期 `Map` | `@codegen` 报 `E0410`（仅限元内置函数） |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | 将根表 TOML 文件解析为编译期 `Map` | 仅限元内置函数 |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | 解析 TOML 文件（`1` 个参数时返回 `Map<Text, Any>`）；若指定 `fn_name`（`2` 个参数），则在该映射上调用用户 `meta fn` `fn_name` 并返回 `Any`（通常为 `List<Item>`） | `@codegen` 报 `E0410`（仅限元内置函数） |
 | `asset_exists(path)` | `(Text) -> Bool` | 检查资产路径是否存在 | 仅限元内置函数 |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | 列出项目根目录下的目录条目 | 仅限元内置函数 |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | 返回 `(size, mtime_ns, is_dir, is_file, is_symlink)` | 仅限元内置函数 |

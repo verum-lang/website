@@ -4,7 +4,7 @@ title: Tham quan ngôn ngữ
 description: "Chuyến tham quan Verum trong mười phút — kiểu dữ liệu, giao thức, kiểu tinh chỉnh, tham chiếu, ngữ cảnh, đồng thời, kiểm chứng và siêu lập trình."
 locale: "vi"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/vi/docs/getting-started/tour"
 ---
 
@@ -103,9 +103,9 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 
 Các vị từ tinh chỉnh là một phần của kiểu dữ liệu. Chúng được kiểm tra tại
 các ranh giới nơi giá trị đi từ không ràng buộc sang được tinh chỉnh, và bị xóa bỏ
-khi chạy nếu chứng minh thành công. Bộ định tuyến năng lực SMT
-(`verum_smt::SmtBackendSwitcher`) chọn backend — một bộ điều hợp đơn lẻ hoặc
-một tổ hợp (portfolio) — dựa trên tổ hợp lý thuyết của vị từ.
+khi chạy nếu chứng minh thành công. Đường ống kiểm chứng SMT chọn
+một bộ điều hợp hoặc một tổ hợp (portfolio) dựa theo cấu hình
+`[verify]` / `[verify.solver]` và tổ hợp lý thuyết của vị từ.
 
 ## 5. Tham chiếu ba tầng {#5-three-tier-references}
 

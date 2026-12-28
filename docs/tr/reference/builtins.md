@@ -4,7 +4,7 @@ title: "Yerleşik İşlevler"
 description: "Verum'un derleyici tarafından sağlanan yerleşik işlevlerinin, ilkel türlerinin ve makrosuz dil yapılarının yetkili kayıt defteri."
 locale: "tr"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/tr/docs/reference/builtins"
 ---
 
@@ -265,15 +265,16 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// Derleyici yerleşiği 2+ gelecek (future) destekler; core.async ayrıca join3, join4, join5 dışa aktarır.
+// Derleyici yerleşiği 2+ gelecek (future) destekler; core.async ayrıca join3, join4, join_all dışa aktarır (join5 ise core.async.select içinde yer alır).
 ```
 
 `join(...)`, derleyici tarafından işlenen **değişken sayılı argüman alan
 (variadic)** bir yerleşiktir: iki veya daha fazla gelecek kabul eder,
 bunları eşzamanlı olarak yoklar ve her gelecek tamamlandığında
 çıktılarının eşleşen sayıda üye içeren bir demetine çözümlenir
-(`core.async` tarafından dışa aktarılan sabit argümanlı `join3`, `join4`
-ve `join5` işlevlerinden farklıdır).
+(`core.async` tarafından yeniden dışa aktarılan sabit argümanlı `join3` ve
+`join4` yardımcılarından ve `core.async.select` içindeki `join5`'ten
+farklıdır).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

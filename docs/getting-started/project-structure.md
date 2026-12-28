@@ -104,7 +104,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# Forward-looking section (active controls today: [llvm].target_triple / --target,
+# `strict_codegen` and `windows_subsystem` are active in codegen;
+# `target`, `opt_level`, `incremental`, `lto`, `codegen_units`, and `panic`
+# are forward-looking (active controls: [llvm].target_triple / --target,
 # [profile.*], and [linker].lto).
 target       = "native"        # "native" = host
 opt_level    = 2               # 0..3
@@ -501,9 +503,10 @@ needs to emit code returns a `TokenStream` — see
 ```
 target/
 ├── debug/                      # `verum build` output
-│   ├── my-project              # binary (or my-project.cog for libraries)
+│   ├── my-project              # compiled binary (`target/<debug|release>/<cog.name>`)
 │   └── deps/                   # per-cog object files
 ├── release/                    # `verum build --release` output
+├── cog-vbca/                   # `verum cog precompile` archives (`.vbca`)
 ├── doc/                        # `verum doc` output (HTML docs)
 └── .verum_cache/
     └── closure-hashes/         # `verum verify --closure-cache` incremental cache

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документація Verum: Verum.toml."
 locale: "uk"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "5e9d6dd1c307202e"
+canonicalSha256: "c7672ea5e8346bed"
 slug: "/uk/docs/reference/verum-toml"
 ---
 
@@ -226,9 +226,12 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 Оскільки `VerificationLevel` десеріалізується з іменами варіантів у нижньому
 регістрі (без підкреслень), `[profile.*].verification` записує три
 багатослівні стратегії без підкреслень (`complexitytyped`, `coherentstatic`,
-`coherentruntime`), тоді як атрибути рівня вихідного коду `@verify(...)`
-та `[verify].default_strategy` використовують написання граматики з
-підкресленнями (`complexity_typed`, `coherent_static`, `coherent_runtime`).
+`coherentruntime`), тоді як атрибути рівня вихідного коду `@verify(...)` використовують написання граматики з підкресленнями
+(`complexity_typed`, `coherent_static`, `coherent_runtime`).
+`[verify].default_strategy` перевіряється за дев'ятьма стратегіями
+солвера/верифікації (`runtime`, `static`, `formal`, `proof`, `fast`,
+`thorough`, `reliable`, `certified`, `synthesize`) і відхиляє
+`complexity_typed`, `coherent_static`, `coherent_runtime` та `coherent`.
 
 | `[profile.*].verification` | Написання у `@verify(...)` | ν-ординал | Стратегія | Коли обирати |
 |----------------------------|----------------------------|:---------:|-----------|--------------|
@@ -358,7 +361,7 @@ total_budget            = "60s"
 ```toml
 [verify.solver]
 # Режим диспетчеризації стратегій
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability (псевдоніми: capability-based, smart)
 
 # Елімінація кванторів
 [verify.solver.qe]
@@ -372,7 +375,7 @@ use_skolemization       = true
 # Інтерполяція
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # якщо false, project_onto_shared повертає вхід без змін
@@ -395,7 +398,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # Логіка розділення (separation logic)
 [verify.solver.sep_logic]
@@ -421,7 +424,7 @@ max_solutions           = 100             # обмеження фронту Па
                                           # (`unwrap_or(100)`), а НЕ необмежено
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # Паралельний портфель
 [verify.solver.parallel]
@@ -438,8 +441,8 @@ cubes_per_worker        = 4
 # Кеш верифікації (повторне використання результатів верифікації між збираннями)
 [verify.solver.cache]
 max_size                = 2_000           # записів
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # ціле число байтів (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # таблиця std::time::Duration (30 днів)
 statistics_driven       = true            # кешувати лише дорогі запити
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -651,7 +654,7 @@ show_erased_proofs = false
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # типово true у Linux, false в інших ОС
+use_lld           = true             # типово true на всіх платформах
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -767,9 +770,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

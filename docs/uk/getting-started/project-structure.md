@@ -4,7 +4,7 @@ title: Структура проєкту
 description: Анатомія проєкту Verum — файли, модулі, видимість і робочі простори.
 locale: "uk"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/uk/docs/getting-started/project-structure"
 ---
 
@@ -103,7 +103,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# Перспективна секція (активні налаштування сьогодні: [llvm].target_triple / --target,
+# `strict_codegen` і `windows_subsystem` активні в кодогенерації;
+# `target`, `opt_level`, `incremental`, `lto`, `codegen_units` і `panic` —
+# перспективні (активні налаштування: [llvm].target_triple / --target,
 # [profile.*] і [linker].lto).
 target       = "native"        # "native" = хост
 opt_level    = 2               # 0..3
@@ -437,9 +439,10 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 ```
 target/
 ├── debug/                      # результат `verum build`
-│   ├── my-project              # виконуваний файл (або my-project.cog для бібліотек)
+│   ├── my-project              # скомпільований бінарний файл (`target/<debug|release>/<cog.name>`)
 │   └── deps/                   # об'єктні файли для кожного cog
 ├── release/                    # результат `verum build --release`
+├── cog-vbca/                   # архіви `verum cog precompile` (`.vbca`)
 ├── doc/                        # результат `verum doc` (HTML-документація)
 └── .verum_cache/
     └── closure-hashes/         # інкрементальний кеш `verum verify --closure-cache`

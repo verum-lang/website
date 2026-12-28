@@ -4,7 +4,7 @@ title: Hello, World
 description: "你的第一個 Verum 程式——經典的印出範例、精化型別，以及 SMT 實際運作展示。"
 locale: "zh-tw"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "86a1de45c5f2172e"
+canonicalSha256: "4b4991a949d42ad1"
 slug: "/zh-tw/docs/getting-started/hello-world"
 ---
 
@@ -193,26 +193,27 @@ error<E500>: refinement constraint failed: {… > 0}
 error: compilation failed with 1 error
 ```
 
-在 `application` 設定檔中，對於靜態檢查無法消解的精化條件，`verum build` 會退回為執行期檢查。獨立的 `verum verify` 進入點則會執行專用的 SMT 管線——經由 `verum_smt::SmtBackendSwitcher` 路由，依據述詞的理論組合選擇適配器或投資組合策略（portfolio）。由求解器證明成立的精化條件會在執行期被消除；無法解除的精化條件則在 `application` 設定檔下退回為執行期斷言。
+在 `application` 設定檔中，對於靜態檢查無法消解的精化條件，`verum build` 會退回為執行期檢查。獨立的 `verum verify` 進入點則會執行專用的 SMT 驗證管線，依據 `[verify]` / `[verify.solver]` 組態與各述詞的理論組合選擇適配器或投資組合策略（portfolio）。由求解器證明成立的精化條件會在執行期被消除；無法解除的精化條件則在 `application` 設定檔下退回為執行期斷言。
 
 對於無界輸入上的精化條件（例如對由任意 `Text` 參數組成的 f-string 設定長度上界），SMT 的能力取決於該述詞是否符合所選求解器的可判定片段。完整的決策矩陣請參閱 [verification/gradual-verification](/zh-tw/docs/verification/gradual-verification)。
 
 ## 新增測試 {#adding-a-test}
 
-`verum new` 已經產生了 `tests/main_test.vr`，內含兩個起始測試（`test_example`、`test_semantic_types`）——它們會與你現在新增的測試一起執行，因此看到四個測試而非兩個時不用驚訝。建立 `tests/greet_test.vr`。測試檔案不需要為所屬的 cog 加上 `mount`；因為測試屬於同一個 cog，`greet` 直接就在作用域內：
+執行測試前，請先將 `src/main.vr` 恢復為上方通過檢查的 `Port` / `format_endpoint` 版本。`verum new` 已經產生了 `tests/main_test.vr`，內含兩個起始測試（`test_example`、`test_semantic_types`）——它們會與你現在新增的測試一起執行，因此看到四個測試而非兩個時不用驚訝。建立 `tests/endpoint_test.vr`。測試檔案不需要為所屬的 cog 加上 `mount`；因為測試屬於同一個 cog，`format_endpoint` 直接就在作用域內：
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -223,21 +224,15 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 ```
 
-`verum test` 會將每個測試建置並執行為原生二進位檔——如標頭所示的 `tier=aot`——因此第一次執行時每個測試都會耗費一次 AOT 編譯時間。這裡省略了耗時數字，因為該時間主要取決於編譯耗時與你的機器效能。
-
-:::note{title="為什麼第二個測試要寫 let result: Text"}
-
-`greet` 回傳的是 `Greeting`，也就是 `Text` 的精化型別。對該值呼叫 `.contains` 會經過 AOT 方法分派，目前在該路徑下會遺失基礎型別而中止——`verum test` 預設以 `tier=aot` 執行，因此在該模式下會失敗，但在直譯器下則能通過。透過基礎型別繫結即可避開此問題。同一個值上的 `.len()` 與 `.is_empty()` 則不受影響，這也是第一個測試不需要型別標註的原因。
-
-:::
+`verum test` 會將每個測試建置並執行為原生二進位檔——如標頭所示的 `tier=aot`——因此第一次執行時每個測試都會耗費一次 AOT 編譯時間（傳入 `--interp` 可立即以直譯器執行）。這裡省略了耗時數字，因為該時間主要取決於編譯耗時與你的機器效能。
 
 `@test` 用於將函式標記為測試。測試預設會平行執行；測試篩選與選項請參閱 [tooling/cli](/zh-tw/docs/tooling/cli)。
 
@@ -247,7 +242,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 - 使用 `verum new` 建立了一個專案。
 - 呼叫了編譯器內建的 `print`（不需要 `using [...]` 子句），並看到當函式需要 `FileSystem`、`Logger` 或自訂 `IO` 上下文等執行期相依性時，如何以 `using [...]` 明確宣告。
-- 撰寫了一個帶有精化型別檢查的函式，透過限定輸入範圍使其回傳不變量可被證明。
+- 撰寫了一個接受精化型別參數 `Port`（`Int { self >= 1 && self <= 65535 }`）的函式，其呼叫點引數會在靜態時期受到檢查。
 - 親眼看到 `verum verify` 以編譯期錯誤拒絕無法滿足的精化條件。
 - 撰寫並執行了測試。
 

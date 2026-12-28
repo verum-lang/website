@@ -252,13 +252,14 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// Compiler built-in supports 2+ futures; core.async also exports join3, join4, join5.
+// Compiler built-in supports 2+ futures; core.async also exports join3, join4, join_all (join5 lives in core.async.select).
 ```
 
 `join(...)` is a compiler-handled **variadic** built-in: it accepts two or
 more futures, polls them concurrently, and resolves to a tuple of their outputs
 with matching arity once every future completes (distinct from the fixed-arity
-`join3`, `join4`, and `join5` functions exported by `core.async`).
+`join3` and `join4` helpers re-exported by `core.async`, and `join5` in
+`core.async.select`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

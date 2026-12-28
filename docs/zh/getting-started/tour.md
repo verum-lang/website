@@ -4,7 +4,7 @@ title: "语言导览"
 description: "十分钟速览 Verum —— 类型、协议、精化类型、引用、上下文、并发、验证与元编程。"
 locale: "zh"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/zh/docs/getting-started/tour"
 ---
 
@@ -97,7 +97,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 }
 ```
 
-精化谓词是类型的组成部分。当值从未受约束类型流入精化类型时，它们会在边界处接受检查；一旦证明成功，运行时便会将其擦除。SMT 能力路由器（`verum_smt::SmtBackendSwitcher`）会根据谓词所涉及的理论组合选择后端 —— 单一适配器或组合求解器阵列。
+精化谓词是类型的组成部分。当值从未受约束类型流入精化类型时，它们会在边界处接受检查；一旦证明成功，运行时便会将其擦除。SMT 验证流水线会根据 `[verify]` / `[verify.solver]` 配置以及谓词所涉及的理论组合选择适配器或组合求解器阵列。
 
 ## 5. 三层引用 {#5-three-tier-references}
 

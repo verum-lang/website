@@ -4,7 +4,7 @@ title: "Метафункції"
 description: "Повний реєстр функцій часу компіляції з префіксом @ і примітивів компілятора в позиції виразу."
 locale: "uk"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/uk/docs/reference/meta-functions"
 ---
 
@@ -490,7 +490,8 @@ meta fn describe<T>() using [TypeInfo] {
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Завантажує байти файлу відносно кореня проєкту | `E0410` як `@embed` (лише метавбудована функція) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Рекурсивно знаходить файли проєкту в лексикографічному порядку (максимальна глибина обходу 64; підтримує `*`, `?` та окремий `**`) | `E0410` як `@embed_glob` (лише метавбудована функція) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Зчитує текст у UTF-8 відносно кореня проєкту | лише метавбудована функція |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Розбирає файл TOML з кореневою таблицею в `Map` часу компіляції | `E0410` як `@codegen` (лише метавбудована функція) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Розбирає файл TOML з кореневою таблицею в `Map` часу компіляції | лише метавбудована функція |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Розбирає файл TOML (`1` аргумент повертає `Map<Text, Any>`); з `fn_name` (`2` аргументи) викликає користувацьку `meta fn` `fn_name` для цієї мапи та повертає `Any` (зазвичай `List<Item>`) | `E0410` як `@codegen` (лише метавбудована функція) |
 | `asset_exists(path)` | `(Text) -> Bool` | Перевіряє, чи існує шлях ресурсу | лише метавбудована функція |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Перелічує записи каталогу в межах кореня проєкту | лише метавбудована функція |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Повертає `(size, mtime_ns, is_dir, is_file, is_symlink)` | лише метавбудована функція |

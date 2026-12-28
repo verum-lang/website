@@ -4,7 +4,7 @@ title: Operadores
 description: Tabela completa de operadores — precedência, associatividade e protocolo de sobrecarga.
 locale: "pt-br"
 canonicalId: "reference/operators"
-canonicalSha256: "7c67fb2a56d1a0dc"
+canonicalSha256: "aee6969a32f2a1a2"
 slug: "/pt-br/docs/reference/operators"
 ---
 
@@ -45,7 +45,7 @@ Da ligação **mais forte** (avaliada primeiro) para a **mais fraca**.
 
 | Prec. | Operadores                                                       | Associatividade | Protocolo de sobrecarga   |
 |------:|------------------------------------------------------------------|-----------------|---------------------------|
-| 1     | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | esquerda        | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 1     | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | esquerda        | `Index`, `IndexMut`       |
 | 2     | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | prefixo | `Neg`, `Not`, `Deref` |
 | 3     | `as` (conversão)                                                 | esquerda        | — (conversão verificada pelo compilador) |
 | 4     | `**` (exponenciação)                                             | direita         | — (numérico embutido)     |
@@ -58,21 +58,22 @@ Da ligação **mais forte** (avaliada primeiro) para a **mais fraca**.
 | 11    | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | esquerda        | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12    | `&&` (AND lógico)                                                | esquerda        | curto-circuito            |
 | 13    | `\|\|` (OR lógico)                                               | esquerda        | curto-circuito            |
-| 14    | `..`, `..=` (intervalo)                                          | não associativo | —                         |
-| 15    | `??` (coalescência nula)                                         | direita         | —                         |
-| 16    | `->` / `implies`, `=>`, `<->` / `iff` (implicação / bicondicional) | direita       | —                         |
-| 17    | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | direita       | `AddAssign`, `SubAssign`, … |
-| 18    | `\|>` (pipe)                                                     | esquerda        | —                         |
+| 14    | `..`, `..=` (intervalo)                                          | esquerda        | —                         |
+| 15    | `??` (coalescência nula), `->` / `implies`, `=>`, `<->` (implicação / bicondicional) | direita | —               |
+| 16    | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | direita       | `AddAssign`, `SubAssign`, … |
+| 17    | `\|>` (pipe)                                                     | esquerda        | —                         |
 
 **Número menor = ligação mais forte.** `a + b * c` é analisado como
 `a + (b * c)` porque `*` (5) liga mais forte que `+` (6).
 
-**Intervalos, coalescência nula e implicação ocupam três níveis distintos**
-(14, 15 e 16): `..` / `..=` liga mais forte que `??`, que liga mais forte que
-`->` / `implies` / `=>` / `<->` / `iff`. Tanto `??` quanto os operadores de
-implicação são associativos à direita (`a ?? b ?? c` se agrupa como
-`a ?? (b ?? c)` e `P implies Q implies R` se agrupa como
-`P implies (Q implies R)`).
+**Intervalos ligam mais forte que `??` e implicação, enquanto `??` e os
+operadores de implicação compartilham o nível 15**: `..` / `..=` é associativo
+à esquerda no nível 14, e `??`, `->` / `implies`, `=>` e `<->` compartilham o
+nível 15 associativo à direita (`a ?? b implies c` se agrupa como
+`a ?? (b implies c)`, `a ?? b ?? c` se agrupa como `a ?? (b ?? c)` e
+`P implies Q implies R` se agrupa como `P implies (Q implies R)`). A palavra
+`iff` é aceita apenas como uma relação de passo dentro de cadeias de prova
+`calc { ... }`, não como um operador de expressão geral.
 
 **Os três operadores bit a bit têm três níveis distintos, não um só** — `&`
 mais forte que `^`, mais forte que `|`, como em C. Portanto, `a | b & c` é
@@ -85,7 +86,7 @@ e depois rejeitadas pelo verificador de tipos (um `Bool` comparado a um número)
 escreva `a < b && b < c` em vez disso. `is` e `in` também ficam neste nível.
 
 **A atribuição consome todo o lado direito**: `x = a ?? b` é
-`x = (a ?? b)`. Apenas o pipeline `|>` (nível 18) é mais fraco, portanto
+`x = (a ?? b)`. Apenas o pipeline `|>` (nível 17) é mais fraco, portanto
 `x = a |> f` se agrupa como `(x = a) |> f` — use parênteses se quiser enviar
 o valor pelo pipe: `x = (a |> f)`.
 
@@ -118,7 +119,6 @@ Implemente o protocolo listado para fazer um operador funcionar no seu tipo.
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
-| `a()`          | `FnOnce` / `FnMut` / `Fn`| (protocolos de closure — veja abaixo)                 |
 
 Para `T: Neg<Output = Int>`, `-value` retorna um `Int` mesmo quando `value`
 é um registro do tipo `T`. Uma restrição `Neg` herdada fornece o mesmo tipo de
@@ -131,17 +131,24 @@ são resolvidos por meio do proprietário nominal canônico do operando tanto no
 Nível 0 quanto no Nível 1 AOT. Um tipo com o mesmo nome em outro módulo não
 pode sequestrar a implementação de operador de um módulo irmão.
 
-## Protocolos de closure {#closure-protocols}
+## Restrições de chamáveis {#closure-protocols}
 
-Tipos de função existem em três variantes:
+Verum **não** define protocolos `Fn` / `FnMut` / `FnOnce` no estilo de Rust.
+Em vez disso, funções de ordem superior restringem chamáveis diretamente com a
+sintaxe de tipo de função:
 
-- **`FnOnce`** — consome valores capturados; pode ser chamada uma vez.
-- **`FnMut`** — pode mutar capturas; pode ser chamada várias vezes.
-- **`Fn`** — apenas capturas imutáveis; pode ser chamada várias vezes e
-  de forma reentrante.
+```verum
+fn apply<A, B>(f: fn(A) -> B, x: A) -> B {
+    f(x)
+}
 
-`FnMut: FnOnce` e `Fn: FnMut: FnOnce` — um tipo de closure mais capaz
-subsume um menos capaz.
+fn run_with_log<T>(f: fn() -> T using [Logger]) -> T using [Logger] {
+    f()
+}
+```
+
+Tipos de função também se compõem com `async fn(...) -> ...`, cláusulas de
+contexto `using [...]` e vinculadores polimórficos de rank-2 (`fn<R>(...) -> ...`).
 
 ## Operadores não sobrecarregáveis {#non-overloadable-operators}
 
@@ -205,8 +212,11 @@ Veja [language/references](/pt-br/docs/language/references).
 protocolo `AddAssign` quando implementado, evitando uma cópia temporária:
 
 ```verum
-let mut xs = [1, 2, 3];
-xs += 4;                        // dessugarado para xs.add_assign(4)
+let mut total = 10;
+total += 4;                     // dessugarado para total.add_assign(4)
+
+let mut label = "hello";
+label += " world";              // Text implementa AddAssign<Text>
 ```
 
 Todo operador aritmético/bit a bit binário tem uma contraparte `*Assign`.

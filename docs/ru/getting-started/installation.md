@@ -4,7 +4,7 @@ title: Установка
 description: "Как узнать, доступна ли стабильная версия Verum, установить сборку dev для Linux, macOS или Windows и собрать Verum из исходников."
 locale: "ru"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/ru/docs/getting-started/installation"
 ---
 
@@ -107,7 +107,7 @@ Lean 4, Coq / Rocq и Isabelle/HOL. [Верификация внешними п�
 | macOS | `libSystem.B.dylib`; явно используемые GPU-фреймворки добавляют зависимости | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, без MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Прямые системные вызовы ядра, без libc | `_start` |
-| Embedded / bare-metal | Без ОС-среды выполнения | `Reset_Handler` |
+| Embedded / bare-metal | Без ОС-среды выполнения | Задаётся платой (`ENTRY` в скрипте компоновщика или `[linker].entry_point`) |
 | WASM-WASI | Импорты хоста WASI | `_start` |
 
 `NoLibcConfig` описывает конфигурацию нативного компоновщика, однако некоторые
@@ -510,11 +510,13 @@ solver_timeout_ms = 5000
 `[safety]`, `[test]` и `[debug]`. Указывать нужно только те поля, которые вы
 переопределяете; значения по умолчанию встроены.
 
-Парсер манифеста также принимает секции `[build]`, `[optimization]`, `[lto]`,
-`[pgo]` и `[cross_compile]` как перспективные на будущее, но в кодогенерации
-они сейчас неактивны — используйте `[profile.*]`, `[llvm].target_triple` (или
-флаг CLI `--target`) и `[linker].lto` для управления оптимизацией, целевой
-платформой и LTO.
+Парсер манифеста также принимает секции `[optimization]`, `[lto]`, `[pgo]`,
+`[cross_compile]` и перспективные на будущее ключи `[build]` (`target`,
+`opt_level`, `incremental`, `lto`, `codegen_units`, `panic`), которые в
+кодогенерации сейчас неактивны — используйте `[profile.*]`, `[llvm].target_triple`
+(или флаг CLI `--target`) и `[linker].lto` для управления оптимизацией, целевой
+платформой и LTO. Внутри `[build]` ключи `strict_codegen` и `windows_subsystem`
+активно подключены к конвейеру сборки.
 
 Фиксация конкретной версии инструментария `verum` внутри `verum.toml` не
 поддерживается — вместо этого фиксируйте бинарный файл на уровне установки.

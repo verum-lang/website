@@ -4,7 +4,7 @@ title: "Operatory"
 description: "Pełna tabela operatorów — pierwszeństwo, łączność, protokół przeciążania."
 locale: "pl"
 canonicalId: "reference/operators"
-canonicalSha256: "7c67fb2a56d1a0dc"
+canonicalSha256: "aee6969a32f2a1a2"
 slug: "/pl/docs/reference/operators"
 ---
 
@@ -47,7 +47,7 @@ Od **najściślej wiążących** (obliczanych najpierw) do **najluźniejszych**.
 
 | Pierwsz. | Operatory                                                        | Łączność | Protokół przeciążenia     |
 |---------:|------------------------------------------------------------------|----------|---------------------------|
-| 1        | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | lewa     | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 1        | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | lewa     | `Index`, `IndexMut`       |
 | 2        | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | prefiks | `Neg`, `Not`, `Deref` |
 | 3        | `as` (rzutowanie)                                                | lewa     | — (rzutowanie sprawdzane przez kompilator) |
 | 4        | `**` (potęgowanie)                                               | prawa    | — (wbudowane numeryczne)  |
@@ -60,20 +60,22 @@ Od **najściślej wiążących** (obliczanych najpierw) do **najluźniejszych**.
 | 11       | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | lewa     | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12       | `&&` (logiczne AND)                                              | lewa     | leniwe (short-circuit)    |
 | 13       | `\|\|` (logiczne OR)                                             | lewa     | leniwe (short-circuit)    |
-| 14       | `..`, `..=` (zakres)                                             | brak (non-assoc) | —                  |
-| 15       | `??` (koalescencja wartości pustych)                             | prawa    | —                         |
-| 16       | `->` / `implies`, `=>`, `<->` / `iff` (implikacja / równoważność)| prawa    | —                         |
-| 17       | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | prawa  | `AddAssign`, `SubAssign`, … |
-| 18       | `\|>` (potok)                                                    | lewa     | —                         |
+| 14       | `..`, `..=` (zakres)                                             | lewa     | —                         |
+| 15       | `??` (koalescencja wartości pustych), `->` / `implies`, `=>`, `<->` (implikacja / równoważność) | prawa | —               |
+| 16       | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | prawa  | `AddAssign`, `SubAssign`, … |
+| 17       | `\|>` (potok)                                                    | lewa     | —                         |
 
 **Niższa liczba = ściślejsze wiązanie.** `a + b * c` parsuje się jako
 `a + (b * c)`, ponieważ `*` (5) wiąże ściślej niż `+` (6).
 
-**Zakresy, koalescencja wartości pustych oraz implikacja zajmują trzy odrębne poziomy**
-(14, 15 oraz 16): `..` / `..=` wiąże ściślej niż `??`, które wiąże ściślej niż
-`->` / `implies` / `=>` / `<->` / `iff`. Zarówno `??`, jak i operatory implikacji
-są łączne prawostronnie (`a ?? b ?? c` grupuje się jako `a ?? (b ?? c)`,
-a `P implies Q implies R` grupuje się jako `P implies (Q implies R)`).
+**Zakresy wiążą ściślej niż `??` i implikacja, podczas gdy `??` oraz
+operatory implikacji współdzielą poziom 15**: `..` / `..=` jest łączny
+lewostronnie na poziomie 14, a `??`, `->` / `implies`, `=>` oraz `<->`
+współdzielą prawostronnie łączny poziom 15 (`a ?? b implies c` grupuje się
+jako `a ?? (b implies c)`, `a ?? b ?? c` grupuje się jako `a ?? (b ?? c)`,
+a `P implies Q implies R` grupuje się jako `P implies (Q implies R)`). Słowo
+`iff` jest akceptowane wyłącznie jako relacja kroku wewnątrz łańcuchów
+dowodowych `calc { ... }`, a nie jako ogólny operator wyrażeń.
 
 **Trzy operatory bitowe mają trzy poziomy, nie jeden** — `&` wiąże ściślej niż
 `^`, które wiąże ściślej niż `|`, tak jak w C. Zatem `a | b & c` to
@@ -87,7 +89,7 @@ tego należy zapisać `a < b && b < c`. Na tym samym poziomie znajdują się ró
 `is` oraz `in`.
 
 **Przypisanie obejmuje całą prawą stronę**: `x = a ?? b` to `x = (a ?? b)`.
-Luźniejszy jest wyłącznie operator potoku `|>` (poziom 18), więc `x = a |> f`
+Luźniejszy jest wyłącznie operator potoku `|>` (poziom 17), więc `x = a |> f`
 grupuje się jako `(x = a) |> f` — użyj nawiasów, jeśli chcesz przekazać wartość
 przez potok: `x = (a |> f)`.
 
@@ -120,7 +122,6 @@ Zaimplementuj wymieniony protokół, aby operator działał na Twoim typie.
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
-| `a()`          | `FnOnce` / `FnMut` / `Fn`| (protokoły domknięć — zobacz poniżej)                 |
 
 Dla `T: Neg<Output = Int>` wyrażenie `-value` zwraca `Int`, nawet gdy `value`
 jest rekordem typu `T`. Odziedziczone ograniczenie `Neg` dostarcza ten sam typ
@@ -134,17 +135,24 @@ nominalnego deklarującego operand zarówno w Poziomie 0, jak i w Poziomie 1 AOT
 Typ o identycznej nazwie w innym module nie może przejąć implementacji
 operatora z sąsiedniego modułu.
 
-## Protokoły domknięć {#closure-protocols}
+## Ograniczenia dla obiektów wywoływalnych {#closure-protocols}
 
-Typy funkcyjne występują w trzech odmianach:
+Verum **nie** definiuje protokołów `Fn` / `FnMut` / `FnOnce` w stylu Rusta.
+Zamiast tego funkcje wyższego rzędu ograniczają obiekty wywoływalne
+bezpośrednio za pomocą składni typów funkcyjnych:
 
-- **`FnOnce`** — konsumuje przechwycone wartości; wywoływalny jeden raz.
-- **`FnMut`** — może mutować przechwycenia; wywoływalny wielokrotnie.
-- **`Fn`** — wyłącznie niemutowalne przechwycenia; wywoływalny wielokrotnie i
-  wielobieżnie.
+```verum
+fn apply<A, B>(f: fn(A) -> B, x: A) -> B {
+    f(x)
+}
 
-`FnMut: FnOnce` oraz `Fn: FnMut: FnOnce` — bardziej możliwościowy typ
-domknięcia zawiera się w mniej możliwościowym.
+fn run_with_log<T>(f: fn() -> T using [Logger]) -> T using [Logger] {
+    f()
+}
+```
+
+Typy funkcyjne łączą się również z `async fn(...) -> ...`, klauzulami
+kontekstów `using [...]` oraz wiązaniami polimorficznymi rzędu 2 (`fn<R>(...) -> ...`).
 
 ## Operatory nieprzeciążalne {#non-overloadable-operators}
 
@@ -208,8 +216,11 @@ Zobacz [language/references](/pl/docs/language/references).
 protokół `AddAssign`, gdy jest zaimplementowany, unikając kopii tymczasowej:
 
 ```verum
-let mut xs = [1, 2, 3];
-xs += 4;                        // rozwija się do xs.add_assign(4)
+let mut total = 10;
+total += 4;                     // rozwija się do total.add_assign(4)
+
+let mut label = "hello";
+label += " world";              // Text implementuje AddAssign<Text>
 ```
 
 Każdy binarny operator arytmetyczny/bitowy ma swój odpowiednik `*Assign`.

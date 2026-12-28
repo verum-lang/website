@@ -4,7 +4,7 @@ title: Instalación
 description: "Consulta la disponibilidad de la versión estable, instala una compilación dev para Linux, macOS o Windows o compila Verum desde el código fuente."
 locale: "es"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/es/docs/getting-started/installation"
 ---
 
@@ -116,7 +116,7 @@ tiempo de ejecución:
 | macOS | `libSystem.B.dylib`; los frameworks de GPU usados explícitamente añaden dependencias | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, sin MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Llamadas al sistema directas del kernel, sin libc | `_start` |
-| Embebido / bare-metal | Sin tiempo de ejecución del SO | `Reset_Handler` |
+| Embebido / bare-metal | Sin tiempo de ejecución del SO | Definido por la placa (`ENTRY` del script de enlace o `[linker].entry_point`) |
 | WASM-WASI | Importaciones del host WASI | `_start` |
 
 `NoLibcConfig` describe la configuración del enlazador nativo, pero
@@ -531,11 +531,14 @@ Otras secciones activas incluyen `[dev_dependencies]`, `[build_dependencies]`,
 `[safety]`, `[test]` y `[debug]`. Solo necesitan estar presentes los
 campos que sobrescribas; los valores predeterminados vienen integrados.
 
-El analizador del manifiesto también acepta `[build]`, `[optimization]`,
-`[lto]`, `[pgo]` y `[cross_compile]` como secciones previstas para el futuro,
-pero actualmente son inertes en la generación de código: usa `[profile.*]`,
+El analizador del manifiesto también acepta `[optimization]`, `[lto]`,
+`[pgo]`, `[cross_compile]` y claves previstas para el futuro en `[build]`
+(`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`),
+que actualmente son inertes en la generación de código: usa `[profile.*]`,
 `[llvm].target_triple` (o la opción `--target` de la CLI) y `[linker].lto`
-para los controles activos de optimización, destino y LTO.
+para los controles activos de optimización, destino y LTO. Dentro de
+`[build]`, `strict_codegen` y `windows_subsystem` están conectados
+activamente al pipeline de compilación.
 
 Fijar una versión específica de la cadena de herramientas `verum` dentro de
 `verum.toml` no está soportado: fija el binario en la capa de instalación.

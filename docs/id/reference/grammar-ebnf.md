@@ -4,7 +4,7 @@ title: Tata Bahasa (EBNF)
 description: Tata bahasa leksikal dan sintaktis lengkap Verum — spesifikasi otoritatif.
 locale: "id"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/id/docs/reference/grammar-ebnf"
 ---
 
@@ -278,7 +278,8 @@ Selama pemeriksaan tipe, tag seperti `json#"…"`, `sql#"""…"""`, `rx#"…"`,
 dan `url#"…"` menerima tipe semantik yang sesuai (`JsonValue`,
 `SqlQuery`, `Regex`, `Url`, …) alih-alih `Text`. Validasi konten waktu kompilasi
 melalui `LiteralRegistry` berjalan di `MacroExpansionPhase`
-(`verum_compiler::api::compile_with_config`), sedangkan alur bawaan CLI
+(`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`),
+sedangkan alur bawaan CLI
 `verum check` / `verum run` saat ini menetapkan tipe nominal
 tanpa memvalidasi konten literal; lihat
 [Literal Bertag](/id/docs/language/tagged-literals).

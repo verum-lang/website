@@ -4,7 +4,7 @@ title: Metafunciones
 description: Registro completo de las funciones de tiempo de compilación con prefijo @ y las primitivas del compilador en posición de expresión.
 locale: "es"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/es/docs/reference/meta-functions"
 ---
 
@@ -496,7 +496,8 @@ de recursos configurados:
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Carga los bytes del archivo respecto a la raíz del proyecto | `E0410` como `@embed` (solo metafunción integrada) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Empareja recursivamente archivos del proyecto en orden lexicográfico (profundidad máxima de recorrido 64; admite `*`, `?` y `**` independiente) | `E0410` como `@embed_glob` (solo metafunción integrada) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Lee texto UTF-8 respecto a la raíz del proyecto | solo metafunción integrada |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Analiza un archivo TOML de tabla raíz en un `Map` en tiempo de compilación | `E0410` como `@codegen` (solo metafunción integrada) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Analiza un archivo TOML de tabla raíz en un `Map` en tiempo de compilación | solo metafunción integrada |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Analiza un archivo TOML (`1` argumento devuelve `Map<Text, Any>`); con `fn_name` (`2` argumentos), invoca la `meta fn` de usuario `fn_name` sobre ese mapa y devuelve `Any` (típicamente `List<Item>`) | `E0410` como `@codegen` (solo metafunción integrada) |
 | `asset_exists(path)` | `(Text) -> Bool` | Comprueba si existe una ruta de recurso | solo metafunción integrada |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Lista las entradas de directorio bajo la raíz del proyecto | solo metafunción integrada |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Devuelve `(size, mtime_ns, is_dir, is_file, is_symlink)` | solo metafunción integrada |

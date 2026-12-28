@@ -4,7 +4,7 @@ title: Tour d'horizon du langage
 description: "Un tour d'horizon de Verum en dix minutes — types, protocoles, raffinements, références, contextes, concurrence, vérification et métaprogrammation."
 locale: "fr"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/fr/docs/getting-started/tour"
 ---
 
@@ -103,9 +103,9 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 
 Les prédicats de raffinement font partie intégrante du type. Ils sont vérifiés aux
 frontières où les valeurs passent d'un type non contraint à un type raffiné, et effacés
-à l'exécution lorsque la preuve réussit. Le routeur de capacités SMT
-(`verum_smt::SmtBackendSwitcher`) choisit le moteur — un adaptateur unique ou
-un portefeuille — selon la combinaison de théories du prédicat.
+à l'exécution lorsque la preuve réussit. Le pipeline de vérification SMT choisit
+un adaptateur ou un portefeuille selon la configuration `[verify]` / `[verify.solver]`
+et la combinaison de théories du prédicat.
 
 ## 5. Références à trois niveaux {#5-three-tier-references}
 

@@ -4,7 +4,7 @@ title: Grammatik (EBNF)
 description: Verums vollständige lexikalische und syntaktische Grammatik — die maßgebliche Spezifikation.
 locale: "de"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/de/docs/reference/grammar-ebnf"
 ---
 
@@ -272,8 +272,9 @@ Das Format-Tag weist je nach Kategorie einen eigenen nominalen semantischen Typ 
 Bei der Typprüfung erhalten Tags wie `json#"…"`, `sql#"""…"""`, `rx#"…"` und `url#"…"`
 ihre jeweiligen semantischen Typen (`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) statt
 `Text`. Die Inhaltsvalidierung zur Compilezeit über `LiteralRegistry` läuft in
-`MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), während die
-standardmäßige CLI-Pipeline `verum check` / `verum run` derzeit den nominalen Typ
+`MacroExpansionPhase`
+(`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`),
+während die standardmäßige CLI-Pipeline `verum check` / `verum run` derzeit den nominalen Typ
 zuweist, ohne den Literalinhalt zu validieren; siehe
 [Getaggte Literale](/de/docs/language/tagged-literals).
 

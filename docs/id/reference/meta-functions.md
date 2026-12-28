@@ -4,7 +4,7 @@ title: Fungsi Meta
 description: "Registri lengkap fungsi waktu kompilasi berawalan @ dan primitif kompiler pada posisi ekspresi."
 locale: "id"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/id/docs/reference/meta-functions"
 ---
 
@@ -486,7 +486,8 @@ yang dikonfigurasi:
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Memuat byte berkas relatif terhadap akar proyek | `E0410` sebagai `@embed` (khusus meta builtin) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Mencocokkan berkas proyek secara rekursif dalam urutan leksikografis (kedalaman telusur maks 64; mendukung `*`, `?`, dan `**` mandiri) | `E0410` sebagai `@embed_glob` (khusus meta builtin) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Membaca teks UTF-8 relatif terhadap akar proyek | khusus meta builtin |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Mem-parse berkas TOML tabel-akar menjadi `Map` waktu kompilasi | `E0410` sebagai `@codegen` (khusus meta builtin) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Mem-parse berkas TOML tabel-akar menjadi `Map` waktu kompilasi | khusus meta builtin |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Mem-parse berkas TOML (`1` arg mengembalikan `Map<Text, Any>`); dengan `fn_name` (`2` arg), memanggil `meta fn` pengguna `fn_name` pada map tersebut dan mengembalikan `Any` (umumnya `List<Item>`) | `E0410` sebagai `@codegen` (khusus meta builtin) |
 | `asset_exists(path)` | `(Text) -> Bool` | Memeriksa apakah jalur aset ada | khusus meta builtin |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Mendaftar entri direktori di bawah akar proyek | khusus meta builtin |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Mengembalikan `(size, mtime_ns, is_dir, is_file, is_symlink)` | khusus meta builtin |

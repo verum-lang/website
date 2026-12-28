@@ -41,7 +41,7 @@ From **tightest** (evaluated first) to **loosest**.
 
 | Prec | Operators                                                        | Associativity | Overload protocol         |
 |-----:|------------------------------------------------------------------|---------------|---------------------------|
-| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | left          | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | left          | `Index`, `IndexMut`       |
 | 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | prefix | `Neg`, `Not`, `Deref` |
 | 3    | `as` (cast)                                                      | left          | — (compiler-checked cast) |
 | 4    | `**` (exponent)                                                  | right         | — (built-in numeric)      |
@@ -54,21 +54,22 @@ From **tightest** (evaluated first) to **loosest**.
 | 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | left          | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12   | `&&` (logical and)                                               | left          | short-circuit             |
 | 13   | `\|\|` (logical or)                                              | left          | short-circuit             |
-| 14   | `..`, `..=` (range)                                              | non-assoc     | —                         |
-| 15   | `??` (null-coalesce)                                             | right         | —                         |
-| 16   | `->` / `implies`, `=>`, `<->` / `iff` (implication / biconditional) | right      | —                         |
-| 17   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | right       | `AddAssign`, `SubAssign`, … |
-| 18   | `\|>` (pipe)                                                     | left          | —                         |
+| 14   | `..`, `..=` (range)                                              | left          | —                         |
+| 15   | `??` (null-coalesce), `->` / `implies`, `=>`, `<->` (implication / biconditional) | right | —               |
+| 16   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | right       | `AddAssign`, `SubAssign`, … |
+| 17   | `\|>` (pipe)                                                     | left          | —                         |
 
 **Lower number = tighter binding.** `a + b * c` parses as
 `a + (b * c)` because `*` (5) binds tighter than `+` (6).
 
-**Ranges, null-coalescing, and implication occupy three distinct levels**
-(14, 15, and 16): `..` / `..=` binds tighter than `??`, which binds
-tighter than `->` / `implies` / `=>` / `<->` / `iff`. Both `??` and the
-implication operators are right-associative (`a ?? b ?? c` groups as
-`a ?? (b ?? c)` and `P implies Q implies R` groups as
-`P implies (Q implies R)`).
+**Ranges bind tighter than `??` and implication, while `??` and the
+implication operators share level 15**: `..` / `..=` is left-associative
+at level 14, and `??`, `->` / `implies`, `=>`, and `<->` all share
+right-associative level 15 (`a ?? b implies c` groups as
+`a ?? (b implies c)`, `a ?? b ?? c` groups as `a ?? (b ?? c)`, and
+`P implies Q implies R` groups as `P implies (Q implies R)`). The word
+`iff` is accepted only as a step relation inside `calc { ... }` proof
+chains, not as a general expression operator.
 
 **The three bitwise operators are three levels, not one** — `&`
 tighter than `^` tighter than `|`, as in C. So `a | b & c` is
@@ -81,7 +82,7 @@ rejected by the type checker (a `Bool` compared with a number); write
 `a < b && b < c` instead. `is` and `in` sit on this level too.
 
 **Assignment takes the whole right-hand side**: `x = a ?? b` is
-`x = (a ?? b)`. Only the pipeline `|>` (level 18) is looser, so
+`x = (a ?? b)`. Only the pipeline `|>` (level 17) is looser, so
 `x = a |> f` groups as `(x = a) |> f` — parenthesise if you meant to
 pipe the value: `x = (a |> f)`.
 
@@ -114,7 +115,6 @@ Implement the listed protocol to make an operator work on your type.
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
-| `a()`          | `FnOnce` / `FnMut` / `Fn`| (closure protocols — see below)                       |
 
 For `T: Neg<Output = Int>`, `-value` returns an `Int` even when `value`
 is a record of type `T`. An inherited `Neg` bound supplies the same result
@@ -127,17 +127,24 @@ resolve through the operand's canonical declaring nominal owner across both
 Tier 0 and Tier 1 AOT. An identically named type in another module cannot
 hijack a sibling module's operator implementation.
 
-## Closure protocols
+## Callable bounds {#closure-protocols}
 
-Function types come in three flavours:
+Verum does **not** define Rust-style `Fn` / `FnMut` / `FnOnce` protocols.
+Instead, higher-order functions constrain callables directly with
+function-type syntax:
 
-- **`FnOnce`** — consumes captured values; callable once.
-- **`FnMut`** — may mutate captures; callable many times.
-- **`Fn`** — immutable captures only; callable many times and
-  re-entrantly.
+```verum
+fn apply<A, B>(f: fn(A) -> B, x: A) -> B {
+    f(x)
+}
 
-`FnMut: FnOnce` and `Fn: FnMut: FnOnce` — a more capable closure
-type subsumes a less capable one.
+fn run_with_log<T>(f: fn() -> T using [Logger]) -> T using [Logger] {
+    f()
+}
+```
+
+Function types also compose with `async fn(...) -> ...`, `using [...]`
+context clauses, and rank-2 polymorphic binders (`fn<R>(...) -> ...`).
 
 ## Non-overloadable operators
 
@@ -201,8 +208,11 @@ See [language/references](/docs/language/references).
 `AddAssign` protocol when implemented, avoiding a temporary copy:
 
 ```verum
-let mut xs = [1, 2, 3];
-xs += 4;                        // desugars to xs.add_assign(4)
+let mut total = 10;
+total += 4;                     // desugars to total.add_assign(4)
+
+let mut label = "hello";
+label += " world";              // Text implements AddAssign<Text>
 ```
 
 Every binary arithmetic/bitwise operator has a `*Assign` counterpart.

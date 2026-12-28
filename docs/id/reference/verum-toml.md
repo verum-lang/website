@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Dokumentasi Verum: Verum.toml."
 locale: "id"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "5e9d6dd1c307202e"
+canonicalSha256: "c7672ea5e8346bed"
 slug: "/id/docs/reference/verum-toml"
 ---
 
@@ -227,9 +227,13 @@ diperiksa dalam satu arah (longgar → ketat).
 Karena `VerificationLevel` dideserialisasi dengan nama varian huruf kecil
 (tanpa garis bawah), `[profile.*].verification` mengeja ketiga strategi
 multi-kata tanpa garis bawah (`complexitytyped`, `coherentstatic`,
-`coherentruntime`), sedangkan atribut `@verify(...)` tingkat sumber dan
-`[verify].default_strategy` menggunakan ejaan bergaris bawah dari tata bahasa
+`coherentruntime`), sedangkan atribut `@verify(...)` tingkat sumber
+menggunakan ejaan bergaris bawah dari tata bahasa
 (`complexity_typed`, `coherent_static`, `coherent_runtime`).
+`[verify].default_strategy` memvalidasi terhadap sembilan strategi
+pemecah/verifikasi (`runtime`, `static`, `formal`, `proof`, `fast`,
+`thorough`, `reliable`, `certified`, `synthesize`) dan menolak
+`complexity_typed`, `coherent_static`, `coherent_runtime`, serta `coherent`.
 
 | `[profile.*].verification` | Ejaan `@verify(...)` | Ordinal-ν | Strategi | Kapan dipilih |
 |----------------------------|----------------------|:---------:|----------|---------------|
@@ -357,7 +361,7 @@ Dua konsekuensi yang perlu diketahui:
 ```toml
 [verify.solver]
 # Mode pengiriman strategi
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability (alias: capability-based, smart)
 
 # Eliminasi kuantor
 [verify.solver.qe]
@@ -371,7 +375,7 @@ use_skolemization       = true
 # Interpolasi
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # jika false, project_onto_shared mengembalikan masukan apa adanya
@@ -394,7 +398,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # Logika pemisahan
 [verify.solver.sep_logic]
@@ -420,7 +424,7 @@ max_solutions           = 100             # batas front Pareto; bidangnya adalah
                                           # (`unwrap_or(100)`), BUKAN tak terbatas
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # Portofolio paralel
 [verify.solver.parallel]
@@ -437,8 +441,8 @@ cubes_per_worker        = 4
 # Tembolok verifikasi (penggunaan ulang hasil verifikasi lintas build)
 [verify.solver.cache]
 max_size                = 2_000           # entri
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # byte bilangan bulat (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # tabel std::time::Duration (30 hari)
 statistics_driven       = true            # hanya simpan kueri yang mahal ke tembolok
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -650,7 +654,7 @@ Kontrol penaut (*linker*) penuh (diurai oleh `verum_compiler`):
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # bawaan true di Linux, false di tempat lain
+use_lld           = true             # bawaan true di semua platform
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -764,9 +768,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

@@ -102,7 +102,7 @@ Generated AOT programs must obey these strict runtime boundaries:
 | macOS | `libSystem.B.dylib`; explicitly used GPU frameworks add dependencies | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, no MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Direct kernel syscalls, no libc | `_start` |
-| Embedded / bare-metal | No OS runtime | `Reset_Handler` |
+| Embedded / bare-metal | No OS runtime | Board-defined (linker script `ENTRY` or `[linker].entry_point`) |
 | WASM-WASI | WASI host imports | `_start` |
 
 `NoLibcConfig` describes the native linker configuration, but some
@@ -504,11 +504,13 @@ Other active sections include `[dev_dependencies]`, `[build_dependencies]`,
 `[safety]`, `[test]`, and `[debug]`. Only the fields you override need
 to be present; defaults are built in.
 
-The manifest parser also accepts `[build]`, `[optimization]`, `[lto]`,
-`[pgo]`, and `[cross_compile]` as forward-looking sections, but they are
+The manifest parser also accepts `[optimization]`, `[lto]`, `[pgo]`,
+`[cross_compile]`, and forward-looking `[build]` keys (`target`,
+`opt_level`, `incremental`, `lto`, `codegen_units`, `panic`), which are
 currently inert in codegen — use `[profile.*]`, `[llvm].target_triple`
 (or CLI `--target`), and `[linker].lto` for active optimization, target,
-and LTO controls.
+and LTO controls. Within `[build]`, `strict_codegen` and
+`windows_subsystem` are actively wired into the build pipeline.
 
 Pinning a specific `verum` toolchain version inside `verum.toml` is not
 supported — pin the binary at the installation layer instead.

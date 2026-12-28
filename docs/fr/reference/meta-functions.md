@@ -4,7 +4,7 @@ title: Méta-fonctions
 description: Registre complet des fonctions de compilation préfixées par @ et des primitives du compilateur en position d’expression.
 locale: "fr"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/fr/docs/reference/meta-functions"
 ---
 
@@ -502,7 +502,8 @@ répertoires d’actifs configurés :
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Charge les octets d’un fichier relativement à la racine du projet | `E0410` comme `@embed` (méta-fonction intégrée uniquement) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Correspondance récursive sur les fichiers du projet dans l’ordre lexicographique (profondeur max 64 ; prend en charge `*`, `?` et `**` isolé) | `E0410` comme `@embed_glob` (méta-fonction intégrée uniquement) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Lit du texte UTF-8 relativement à la racine du projet | méta-fonction intégrée uniquement |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Analyse un fichier TOML à table racine dans une `Map` à la compilation | `E0410` comme `@codegen` (méta-fonction intégrée uniquement) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Analyse un fichier TOML à table racine dans une `Map` à la compilation | méta-fonction intégrée uniquement |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Analyse un fichier TOML (`1` argument renvoie `Map<Text, Any>`) ; avec `fn_name` (`2` arguments), invoque la `meta fn` utilisateur `fn_name` sur cette `Map` et renvoie `Any` (généralement `List<Item>`) | `E0410` comme `@codegen` (méta-fonction intégrée uniquement) |
 | `asset_exists(path)` | `(Text) -> Bool` | Vérifie si un chemin d’actif existe | méta-fonction intégrée uniquement |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Liste les entrées d’un répertoire sous la racine du projet | méta-fonction intégrée uniquement |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Renvoie `(size, mtime_ns, is_dir, is_file, is_symlink)` | méta-fonction intégrée uniquement |

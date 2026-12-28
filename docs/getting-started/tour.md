@@ -99,9 +99,9 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 
 Refinement predicates are part of the type. They are checked at the
 boundaries where values flow from unconstrained to refined, and erased
-at runtime when the proof succeeds. The SMT capability router
-(`verum_smt::SmtBackendSwitcher`) picks the backend — a single adapter or
-a portfolio — based on the theory mix of the predicate.
+at runtime when the proof succeeds. The SMT verification pipeline picks
+an adapter or portfolio according to `[verify]` / `[verify.solver]`
+configuration and the theory mix of the predicate.
 
 ## 5. Three-tier references
 

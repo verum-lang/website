@@ -4,7 +4,7 @@ title: "Hàm meta"
 description: "Bảng đăng ký đầy đủ các hàm thời điểm biên dịch có tiền tố @ và các nguyên thủy trình biên dịch ở vị trí biểu thức."
 locale: "vi"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/vi/docs/reference/meta-functions"
 ---
 
@@ -483,7 +483,8 @@ tài nguyên đã cấu hình:
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Tải các byte của tệp tương đối với thư mục gốc dự án | `E0410` khi dùng `@embed` (chỉ là hàm dựng sẵn meta) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Khớp đệ quy các tệp dự án theo thứ tự từ điển (độ sâu duyệt tối đa 64; hỗ trợ `*`, `?`, và `**` đứng độc lập) | `E0410` khi dùng `@embed_glob` (chỉ là hàm dựng sẵn meta) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Đọc văn bản UTF-8 tương đối với thư mục gốc dự án | chỉ là hàm dựng sẵn meta |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Phân tích một tệp TOML bảng gốc thành một `Map` tại thời điểm biên dịch | `E0410` khi dùng `@codegen` (chỉ là hàm dựng sẵn meta) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Phân tích một tệp TOML bảng gốc thành một `Map` tại thời điểm biên dịch | chỉ là hàm dựng sẵn meta |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Phân tích một tệp TOML (`1` đối số trả về `Map<Text, Any>`); với `fn_name` (`2` đối số), gọi `meta fn` của người dùng `fn_name` trên map đó và trả về `Any` (thường là `List<Item>`) | `E0410` khi dùng `@codegen` (chỉ là hàm dựng sẵn meta) |
 | `asset_exists(path)` | `(Text) -> Bool` | Kiểm tra xem một đường dẫn tài nguyên có tồn tại hay không | chỉ là hàm dựng sẵn meta |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Liệt kê các mục thư mục dưới thư mục gốc dự án | chỉ là hàm dựng sẵn meta |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Trả về `(size, mtime_ns, is_dir, is_file, is_symlink)` | chỉ là hàm dựng sẵn meta |

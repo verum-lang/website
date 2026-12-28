@@ -4,7 +4,7 @@ title: "Ngữ pháp (EBNF)"
 description: "Ngữ pháp từ vựng và cú pháp đầy đủ của Verum — đặc tả chính thức có hiệu lực chuẩn mực."
 locale: "vi"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/vi/docs/reference/grammar-ebnf"
 ---
 
@@ -273,7 +273,8 @@ Trong quá trình kiểm tra kiểu, các thẻ như `json#"…"`, `sql#"""…""
 và `url#"…"` nhận kiểu ngữ nghĩa tương ứng của chúng (`JsonValue`, `SqlQuery`,
 `Regex`, `Url`, …) thay vì `Text`. Quá trình kiểm chứng nội dung tại thời điểm
 biên dịch thông qua `LiteralRegistry` chạy trong `MacroExpansionPhase`
-(`verum_compiler::api::compile_with_config`), trong khi đường ống mặc định của CLI
+(`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`),
+trong khi đường ống mặc định của CLI
 `verum check` / `verum run` hiện gán kiểu định danh mà chưa kiểm chứng nội dung
 hằng chữ; hãy xem [Hằng gắn thẻ](/vi/docs/language/tagged-literals).
 

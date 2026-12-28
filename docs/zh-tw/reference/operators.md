@@ -4,7 +4,7 @@ title: 運算子
 description: 完整運算子一覽表 — 優先順序、結合性與多載協定。
 locale: "zh-tw"
 canonicalId: "reference/operators"
-canonicalSha256: "7c67fb2a56d1a0dc"
+canonicalSha256: "aee6969a32f2a1a2"
 slug: "/zh-tw/docs/reference/operators"
 ---
 
@@ -43,7 +43,7 @@ fn main() {
 
 | 優先順序 | 運算子                                                        | 結合性 | 多載協定                  |
 |-----:|------------------------------------------------------------------|--------|---------------------------|
-| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | 左結合 | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | 左結合 | `Index`, `IndexMut`       |
 | 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | 前置 | `Neg`, `Not`, `Deref` |
 | 3    | `as`（轉型）                                                     | 左結合 | —（編譯器檢查的轉型）     |
 | 4    | `**`（指數）                                                     | 右結合 | —（內建數值運算）         |
@@ -56,16 +56,15 @@ fn main() {
 | 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | 左結合 | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12   | `&&`（邏輯 AND）                                                 | 左結合 | 短路求值                  |
 | 13   | `\|\|`（邏輯 OR）                                                | 左結合 | 短路求值                  |
-| 14   | `..`, `..=`（範圍）                                              | 不結合 | —                         |
-| 15   | `??`（空值合併）                                                 | 右結合 | —                         |
-| 16   | `->` / `implies`, `=>`, `<->` / `iff`（蘊含／雙條件）            | 右結合 | —                         |
-| 17   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | 右結合 | `AddAssign`, `SubAssign`, … |
-| 18   | `\|>`（管線）                                                    | 左結合 | —                         |
+| 14   | `..`, `..=`（範圍）                                              | 左結合 | —                         |
+| 15   | `??`（空值合併）, `->` / `implies`, `=>`, `<->`（蘊含／雙條件）  | 右結合 | —                         |
+| 16   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | 右結合 | `AddAssign`, `SubAssign`, … |
+| 17   | `\|>`（管線）                                                    | 左結合 | —                         |
 
 **數字越小表示繫結越緊密。**`a + b * c` 會解析為
 `a + (b * c)`，因為 `*`（5）比 `+`（6）繫結更緊密。
 
-**範圍、空值合併與蘊含佔據三個不同層級**（14、15 與 16）：`..` / `..=` 比 `??` 繫結更緊密，而 `??` 又比 `->` / `implies` / `=>` / `<->` / `iff` 更緊密。`??` 與蘊含運算子皆為右結合（`a ?? b ?? c` 會分組為 `a ?? (b ?? c)`，而 `P implies Q implies R` 會分組為 `P implies (Q implies R)`）。
+**範圍比 `??` 與蘊含繫結更緊密，而 `??` 與蘊含運算子共用第 15 級**：`..` / `..=` 在第 14 級為左結合，而 `??`、`->` / `implies`、`=>` 與 `<->` 皆共用右結合的第 15 級（`a ?? b implies c` 會分組為 `a ?? (b implies c)`，`a ?? b ?? c` 會分組為 `a ?? (b ?? c)`，而 `P implies Q implies R` 會分組為 `P implies (Q implies R)`）。關鍵字 `iff` 僅在 `calc { ... }` 證明鏈中作為步驟關係使用，而非一般運算式運算子。
 
 **三個位元運算子屬於三個不同層級，而非同一層級** — 與 C 語言相同，`&`
 比 `^` 緊密，`^` 比 `|` 緊密。因此 `a | b & c` 等同於
@@ -77,7 +76,7 @@ fn main() {
 `Bool` 與數字比較）；請改寫為 `a < b && b < c`。`is` 與 `in` 也位於此層級。
 
 **指派運算會涵蓋整個右側運算式**：`x = a ?? b` 等同於
-`x = (a ?? b)`。只有管線 `|>`（第 18 級）比指派更寬鬆，因此 `x = a |> f`
+`x = (a ?? b)`。只有管線 `|>`（第 17 級）比指派更寬鬆，因此 `x = a |> f`
 會分組為 `(x = a) |> f` — 若你的本意是將管線運算後的值指派給變數，請加上括號：`x = (a |> f)`。
 
 **前置運算子比 `as` 繫結更緊密**：`-a as Int` 等同於
@@ -109,7 +108,6 @@ fn main() {
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
-| `a()`          | `FnOnce` / `FnMut` / `Fn`| （閉包協定 — 見下文）                                 |
 
 對於 `T: Neg<Output = Int>`，即使 `value` 是型別為 `T` 的記錄，`-value` 仍會回傳 `Int`。繼承而來的 `Neg` 約束會提供相同的結果型別。`T` 上的另一個獨立協定可以宣告其自身的 `Output`。
 
@@ -118,15 +116,22 @@ fn main() {
 `Device.CPU == Device.CPU`、`GPUBackend.Metal` 以及泛型變體包裝器）在
 Tier 0 與 Tier 1 AOT 中皆會透過運算元的標準宣告名義擁有者進行解析。另一個模組中同名的型別無法劫持兄弟模組的運算子實作。
 
-## 閉包協定 {#closure-protocols}
+## 可呼叫約束 {#closure-protocols}
 
-函式型別有三種形式：
+Verum **不會**定義 Rust 風格的 `Fn` / `FnMut` / `FnOnce` 協定。
+取而代之，高階函式會直接使用函式型別語法來約束可呼叫物件：
 
-- **`FnOnce`** — 消耗擷取的值；只能呼叫一次。
-- **`FnMut`** — 可變動擷取的值；可呼叫多次。
-- **`Fn`** — 僅不可變擷取；可呼叫多次且可重入呼叫。
+```verum
+fn apply<A, B>(f: fn(A) -> B, x: A) -> B {
+    f(x)
+}
 
-`FnMut: FnOnce` 且 `Fn: FnMut: FnOnce` — 能力較強的閉包型別包含能力較弱的閉包型別。
+fn run_with_log<T>(f: fn() -> T using [Logger]) -> T using [Logger] {
+    f()
+}
+```
+
+函式型別亦可與 `async fn(...) -> ...`、`using [...]` 上下文子句，以及二階多型繫結子（`fn<R>(...) -> ...`）組合使用。
 
 ## 不可多載運算子 {#non-overloadable-operators}
 
@@ -184,8 +189,11 @@ Tier 0 與 Tier 1 AOT 中皆會透過運算元的標準宣告名義擁有者進�
 `a += b` 是 `a = a + b` 的語法糖，但若實作了 `AddAssign` 協定，編譯器會直接呼叫該協定以避免暫時複本：
 
 ```verum
-let mut xs = [1, 2, 3];
-xs += 4;                        // 脫糖為 xs.add_assign(4)
+let mut total = 10;
+total += 4;                     // 脫糖為 total.add_assign(4)
+
+let mut label = "hello";
+label += " world";              // Text 實作了 AddAssign<Text>
 ```
 
 每個二元算術/位元運算子都有對應的 `*Assign` 協定。

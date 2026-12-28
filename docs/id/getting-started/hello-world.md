@@ -4,7 +4,7 @@ title: "Halo, Dunia"
 description: "Program Verum pertama Anda — pemanggilan print kanonis, tipe penyempurnaan, dan SMT dalam praktik."
 locale: "id"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "86a1de45c5f2172e"
+canonicalSha256: "4b4991a949d42ad1"
 slug: "/id/docs/getting-started/hello-world"
 ---
 
@@ -232,9 +232,9 @@ error: compilation failed with 1 error
 
 `verum build` dalam profil `application` beralih ke pemeriksaan waktu jalan
 untuk penyempurnaan yang tidak dapat diselesaikan oleh pemeriksaan statis. Titik masuk
-terpisah `verum verify` menjalankan pipeline SMT khusus — dirutekan
-melalui `verum_smt::SmtBackendSwitcher`, yang memilih adaptor atau
-portofolio berdasarkan campuran teori dari predikat tersebut. Penyempurnaan yang
+terpisah `verum verify` menjalankan pipeline verifikasi SMT khusus,
+yang memilih adaptor atau portofolio sesuai konfigurasi `[verify]` / `[verify.solver]`
+dan campuran teori dari setiap predikat. Penyempurnaan yang
 dibuktikan oleh pemecah akan dihapus pada waktu jalan; penyempurnaan yang tidak dapat
 dilunasinya akan jatuh ke asersi waktu jalan di bawah profil `application`.
 
@@ -247,25 +247,28 @@ untuk matriks keputusan lengkapnya.
 
 ## Menambahkan pengujian {#adding-a-test}
 
-`verum new` telah membuatkan kerangka `tests/main_test.vr` dengan dua pengujian awal
-(`test_example`, `test_semantic_types`) — keduanya berjalan bersama
-pengujian yang Anda tambahkan sekarang, jadi jangan terkejut melihat empat pengujian alih-alih
-dua. Buat `tests/greet_test.vr`. Berkas pengujian tidak memerlukan `mount` untuk
-cog tempatnya bernaung; `greet` sudah berada dalam cakupan karena pengujian adalah bagian dari
+Kembalikan `src/main.vr` ke versi `Port` / `format_endpoint` yang lolos
+di atas sebelum menjalankan pengujian. `verum new` telah membuatkan kerangka
+`tests/main_test.vr` dengan dua pengujian awal (`test_example`,
+`test_semantic_types`) — keduanya berjalan bersama pengujian yang Anda tambahkan sekarang,
+jadi jangan terkejut melihat empat pengujian alih-alih dua. Buat
+`tests/endpoint_test.vr`. Berkas pengujian tidak memerlukan `mount` untuk cog
+tempatnya bernaung; `format_endpoint` sudah berada dalam cakupan karena pengujian adalah bagian dari
 cog yang sama:
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -276,8 +279,8 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
@@ -286,20 +289,8 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` membangun dan menjalankan setiap pengujian sebagai biner asli — itulah
 arti `tier=aot` di tajuk — sehingga eksekusi pertama menanggung biaya kompilasi AOT per
-pengujian. Durasi dihilangkan di sini karena didominasi oleh kompilasi tersebut
-dan oleh mesin Anda.
-
-:::note{title="Mengapa let result: Text pada pengujian kedua"}
-
-`greet` mengembalikan `Greeting`, yaitu penyempurnaan dari `Text`. Pemanggilan `.contains`
-pada nilai tersebut melalui pengiriman metode AOT, yang saat ini kehilangan
-tipe dasarnya dan berhenti paksa (`abort`) — `verum test` berjalan pada `tier=aot` secara bawaan,
-sehingga pengujian akan gagal di sana sementara lolos di bawah interpreter.
-Mengikatnya melalui tipe dasar menghindari masalah ini. `.len()` dan `.is_empty()` pada
-nilai yang sama tidak terdampak, itulah sebabnya pengujian pertama
-tidak memerlukan anotasi tipe.
-
-:::
+pengujian (berikan `--interp` untuk eksekusi interpreter secara instan). Durasi
+dihilangkan di sini karena didominasi oleh kompilasi tersebut dan oleh mesin Anda.
 
 `@test` menandai fungsi sebagai pengujian. Pengujian berjalan secara paralel secara bawaan;
 lihat [tooling/cli](/id/docs/tooling/cli) untuk penyaringan dan opsi pengujian.
@@ -313,8 +304,9 @@ Anda telah:
   dan melihat bagaimana dependensi waktu jalan seperti `FileSystem`,
   `Logger`, atau konteks `IO` kustom dideklarasikan secara eksplisit dengan
   `using [...]` ketika fungsi membutuhkannya.
-- Menulis fungsi yang diperiksa oleh tipe penyempurnaan dengan masukan terbatas sehingga
-  invarian kembaliannya dapat dibuktikan.
+- Menulis fungsi yang menerima parameter `Port` yang disempurnakan
+  (`Int { self >= 1 && self <= 65535 }`) yang argumen di titik panggilannya
+  diperiksa secara statis.
 - Melihat `verum verify` menolak penyempurnaan yang tidak dapat dipenuhi dengan
   galat waktu kompilasi.
 - Menulis dan menjalankan pengujian.

@@ -4,7 +4,7 @@ title: "Proje Yapısı"
 description: "Bir Verum projesinin anatomisi — dosyalar, modüller, görünürlük ve çalışma alanları."
 locale: "tr"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/tr/docs/getting-started/project-structure"
 ---
 
@@ -108,7 +108,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# İleriye dönük bölüm (bugün etkin denetimler: [llvm].target_triple / --target,
+# `strict_codegen` ve `windows_subsystem` kod üretiminde etkindir;
+# `target`, `opt_level`, `incremental`, `lto`, `codegen_units` ve `panic`
+# ileriye dönüktür (etkin denetimler: [llvm].target_triple / --target,
 # [profile.*] ve [linker].lto).
 target       = "native"        # "native" = host
 opt_level    = 2               # 0..3
@@ -511,9 +513,10 @@ döndürür — bkz. [meta/overview](/tr/docs/language/meta/overview).
 ```
 target/
 ├── debug/                      # `verum build` çıktısı
-│   ├── my-project              # ikili dosya (veya kütüphaneler için my-project.cog)
+│   ├── my-project              # derlenmiş ikili dosya (`target/<debug|release>/<cog.name>`)
 │   └── deps/                   # cog başına nesne dosyaları
 ├── release/                    # `verum build --release` çıktısı
+├── cog-vbca/                   # `verum cog precompile` arşivleri (`.vbca`)
 ├── doc/                        # `verum doc` çıktısı (HTML belgeleri)
 └── .verum_cache/
     └── closure-hashes/         # `verum verify --closure-cache` artımlı önbelleği

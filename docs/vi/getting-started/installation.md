@@ -4,7 +4,7 @@ title: Cài đặt
 description: "Kiểm tra tính khả dụng của bản phát hành ổn định, cài đặt bản dựng dev cho Linux, macOS hoặc Windows, hoặc biên dịch Verum từ mã nguồn."
 locale: "vi"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/vi/docs/getting-started/installation"
 ---
 
@@ -82,7 +82,7 @@ Các chương trình AOT được sinh ra phải tuân thủ những ranh giới
 | macOS | `libSystem.B.dylib`; các framework GPU được dùng tường minh sẽ thêm phụ thuộc | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, không MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Lời gọi hệ thống trực tiếp vào nhân, không libc | `_start` |
-| Nhúng / bare-metal | Không có thời gian chạy HĐH | `Reset_Handler` |
+| Nhúng / bare-metal | Không có thời gian chạy HĐH | Do bo mạch định nghĩa (`ENTRY` trong tập lệnh liên kết hoặc `[linker].entry_point`) |
 | WASM-WASI | Các mục nhập từ máy chủ WASI | `_start` |
 
 `NoLibcConfig` mô tả cấu hình trình liên kết gốc, nhưng một số bước liên kết qua driver trình biên dịch vẫn có thể dùng thư viện mặc định, và các đường dẫn terminal vẫn còn phần việc chuyển đổi đặc thù theo từng đích. Lệnh in số thông thường dùng trình định dạng tự sở hữu và bộ ghi chung có nhận biết đích; các kiểm tra cục bộ trên mã sinh ra không chứng nhận cho mọi đường dẫn thời gian chạy hay mọi tệp nhị phân đã phát hành. Do đó, việc chọn AOT hay `--static-link` không chứng minh tuân thủ không phụ thuộc libc (zero-libc). Hãy kiểm toán đầu ra thực tế bằng [quy trình kiểm chứng](/vi/docs/architecture/no-libc-architecture#5-verification-procedure). Tuyên bố về ELF tĩnh đòi hỏi kiểm tra trực tiếp ELF được tạo ra, không suy diễn từ target triple hay từ một lần biên dịch thành công.
@@ -416,7 +416,7 @@ solver_timeout_ms = 5000
 
 Các mục hoạt động khác bao gồm `[dev_dependencies]`, `[build_dependencies]`, `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`, `[linker]` (bao gồm `[linker].lto = "thin" | "full"`), `[types]`, `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`, `[safety]`, `[test]`, và `[debug]`. Bạn chỉ cần khai báo những trường muốn ghi đè; các giá trị mặc định đã được tích hợp sẵn.
 
-Trình phân tích cú pháp tệp kê khai cũng chấp nhận `[build]`, `[optimization]`, `[lto]`, `[pgo]`, và `[cross_compile]` như các mục hướng tới tương lai, nhưng hiện tại chúng không có tác dụng trong pha sinh mã — hãy sử dụng `[profile.*]`, `[llvm].target_triple` (hoặc cờ CLI `--target`), và `[linker].lto` cho các thiết lập tối ưu hóa, đích và LTO đang hoạt động.
+Trình phân tích cú pháp tệp kê khai cũng chấp nhận `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`, và các khóa hướng tới tương lai trong `[build]` (`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`), những khóa hiện không có tác dụng trong pha sinh mã — hãy sử dụng `[profile.*]`, `[llvm].target_triple` (hoặc cờ CLI `--target`), và `[linker].lto` cho các thiết lập tối ưu hóa, đích và LTO đang hoạt động. Trong `[build]`, `strict_codegen` và `windows_subsystem` đã được kết nối trực tiếp vào đường ống dựng.
 
 Không hỗ trợ ghim một phiên bản chuỗi công cụ `verum` cụ thể bên trong `verum.toml` — thay vào đó hãy ghim tệp nhị phân ở tầng cài đặt.
 

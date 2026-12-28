@@ -4,7 +4,7 @@ title: "Hàm dựng sẵn"
 description: "Danh mục chuẩn mực về các hàm dựng sẵn do trình biên dịch cung cấp, các kiểu nguyên thủy và các cấu trúc ngôn ngữ không dùng macro của Verum."
 locale: "vi"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/vi/docs/reference/builtins"
 ---
 
@@ -218,14 +218,14 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// Compiler built-in supports 2+ futures; core.async also exports join3, join4, join5.
+// Compiler built-in supports 2+ futures; core.async also exports join3, join4, join_all (join5 lives in core.async.select).
 ```
 
 `join(...)` là một hàm dựng sẵn **biến thiên (variadic)** do trình biên dịch xử lý:
 nó nhận từ hai future trở lên, thăm dò đồng thời tất cả và giải quyết thành một
 bộ giá trị (tuple) chứa các đầu ra của chúng với số lượng phần tử tương ứng khi mọi
-future đều hoàn tất (khác với các hàm có số lượng đối số cố định `join3`, `join4`,
-và `join5` được xuất bởi `core.async`).
+future đều hoàn tất (khác với các hàm trợ giúp có số lượng đối số cố định `join3` và `join4`
+được xuất lại bởi `core.async`, và `join5` nằm trong `core.async.select`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

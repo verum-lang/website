@@ -4,7 +4,7 @@ title: "內建函式"
 description: "Verum 編譯器提供的內建函式、基本型別與無巨集語言建構的權威登錄表。"
 locale: "zh-tw"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/zh-tw/docs/reference/builtins"
 ---
 
@@ -215,10 +215,10 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// 編譯器內建實作支援 2 個以上的 future；core.async 亦匯出 join3、join4、join5。
+// 編譯器內建實作支援 2 個以上的 future；core.async 亦匯出 join3、join4、join_all（join5 位於 core.async.select）。
 ```
 
-`join(...)` 是由編譯器處理的**可變參數（variadic）**內建函式：它接受兩個以上的 future、並行輪詢它們，並在每個 future 都完成後解析為對應參數個數（arity）的輸出元組（與 `core.async` 匯出的固定參數個數函式 `join3`、`join4` 與 `join5` 不同）。
+`join(...)` 是由編譯器處理的**可變參數（variadic）**內建函式：它接受兩個以上的 future、並行輪詢它們，並在每個 future 都完成後解析為對應參數個數（arity）的輸出元組（與 `core.async` 重新匯出的固定參數個數輔助函式 `join3` 與 `join4`，以及位於 `core.async.select` 的 `join5` 不同）。
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

@@ -4,7 +4,7 @@ title: 文法 (EBNF)
 description: Verum の字句文法および構文文法の完全な仕様 — 規範的リファレンス。
 locale: "ja"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/ja/docs/reference/grammar-ebnf"
 ---
 
@@ -234,7 +234,7 @@ tagged_interpolation = '${' , expression , '}' ;
 | 科学計算 | `chem`, `music`, `geo` |
 | カスタム | 任意の `identifier` |
 
-型検査時、`json#"…"`、`sql#"""…"""`、`rx#"…"`、`url#"…"` などのタグには、`Text` ではなくそれぞれに対応するセマンティック型（`JsonValue`、`SqlQuery`、`Regex`、`Url`、…）が割り当てられます。`LiteralRegistry` を用いたコンパイル時の内容検証は `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）で実行されますが、デフォルトの CLI である `verum check` / `verum run` パイプラインは現在、リテラル内容を検証せずに公称型のみを割り当てます。[タグ付きリテラル](/ja/docs/language/tagged-literals)を参照してください。
+型検査時、`json#"…"`、`sql#"""…"""`、`rx#"…"`、`url#"…"` などのタグには、`Text` ではなくそれぞれに対応するセマンティック型（`JsonValue`、`SqlQuery`、`Regex`、`Url`、…）が割り当てられます。`LiteralRegistry` を用いたコンパイル時の内容検証は `MacroExpansionPhase`（`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`）で実行されますが、デフォルトの CLI である `verum check` / `verum run` パイプラインは現在、リテラル内容を検証せずに公称型のみを割り当てます。[タグ付きリテラル](/ja/docs/language/tagged-literals)を参照してください。
 
 #### 1.4.5 複合リテラルおよび文脈適応リテラル {#1-4-5-composite-context-adaptive-literals}
 

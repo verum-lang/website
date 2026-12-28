@@ -4,7 +4,7 @@ title: 언어 둘러보기
 description: "10분 만에 살펴보는 Verum — 타입, 프로토콜, 정제 타입, 참조, 컨텍스트, 동시성, 검증, 메타프로그래밍을 소개합니다."
 locale: "ko"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/ko/docs/getting-started/tour"
 ---
 
@@ -101,8 +101,9 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 ```
 
 정제 술어(predicate)는 타입의 일부입니다. 값이 비제약 상태에서 정제된 상태로 흘러 들어가는
-경계에서 검사되며, 증명이 성공하면 런타임에는 소거됩니다. SMT 기능 라우터(`verum_smt::SmtBackendSwitcher`)는
-술어의 이론 조합에 따라 단일 어댑터 또는 포트폴리오 백엔드를 선택합니다.
+경계에서 검사되며, 증명이 성공하면 런타임에는 소거됩니다. SMT 검증 파이프라인은
+`[verify]` / `[verify.solver]` 구성과 술어의 이론 조합에 따라 어댑터 또는
+포트폴리오를 선택합니다.
 
 ## 5. 3계층 참조 {#5-three-tier-references}
 

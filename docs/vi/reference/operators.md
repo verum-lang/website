@@ -4,7 +4,7 @@ title: "Toán tử"
 description: "Bảng toán tử đầy đủ — độ ưu tiên, tính kết hợp và giao thức nạp chồng."
 locale: "vi"
 canonicalId: "reference/operators"
-canonicalSha256: "7c67fb2a56d1a0dc"
+canonicalSha256: "aee6969a32f2a1a2"
 slug: "/vi/docs/reference/operators"
 ---
 
@@ -45,7 +45,7 @@ Từ **chặt nhất** (được định giá trước) đến **lỏng nhất**
 
 | Độ ưu tiên | Toán tử                                                                         | Tính kết hợp  | Giao thức nạp chồng                          |
 |-----------:|---------------------------------------------------------------------------------|---------------|----------------------------------------------|
-| 1          | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`                       | trái          | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 1          | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`                       | trái          | `Index`, `IndexMut`                          |
 | 2          | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | tiền tố | `Neg`, `Not`, `Deref` |
 | 3          | `as` (ép kiểu)                                                                  | trái          | — (ép kiểu do trình biên dịch kiểm tra)      |
 | 4          | `**` (lũy thừa)                                                                 | phải          | — (phép toán số học tích hợp sẵn)            |
@@ -58,21 +58,22 @@ Từ **chặt nhất** (được định giá trước) đến **lỏng nhất**
 | 11         | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`                         | trái          | `Eq` / `PartialEq`, `Ord` / `PartialOrd`     |
 | 12         | `&&` (AND logic)                                                                | trái          | đoản mạch (short-circuit)                    |
 | 13         | `\|\|` (OR logic)                                                               | trái          | đoản mạch (short-circuit)                    |
-| 14         | `..`, `..=` (khoảng)                                                            | không kết hợp | —                                            |
-| 15         | `??` (kết hợp rỗng)                                                             | phải          | —                                            |
-| 16         | `->` / `implies`, `=>`, `<->` / `iff` (kéo theo / tương đương hai chiều)        | phải          | —                                            |
-| 17         | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`              | phải          | `AddAssign`, `SubAssign`, …                  |
-| 18         | `\|>` (đường ống)                                                               | trái          | —                                            |
+| 14         | `..`, `..=` (khoảng)                                                            | trái          | —                                            |
+| 15         | `??` (kết hợp rỗng), `->` / `implies`, `=>`, `<->` (kéo theo / tương đương hai chiều) | phải    | —                                            |
+| 16         | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=`              | phải          | `AddAssign`, `SubAssign`, …                  |
+| 17         | `\|>` (đường ống)                                                               | trái          | —                                            |
 
 **Số nhỏ hơn = gắn kết chặt hơn.** `a + b * c` được phân tích cú pháp thành
 `a + (b * c)` vì `*` (5) gắn kết chặt hơn `+` (6).
 
-**Khoảng, kết hợp rỗng, và phép kéo theo chiếm ba mức riêng biệt**
-(14, 15, và 16): `..` / `..=` gắn kết chặt hơn `??`, còn `??` gắn kết
-chặt hơn `->` / `implies` / `=>` / `<->` / `iff`. Cả `??` và các toán tử
-kéo theo đều kết hợp theo chiều phải (`a ?? b ?? c` được nhóm thành
-`a ?? (b ?? c)` và `P implies Q implies R` được nhóm thành
-`P implies (Q implies R)`).
+**Khoảng gắn kết chặt hơn `??` và phép kéo theo, trong khi `??` và các
+toán tử kéo theo dùng chung mức 15**: `..` / `..=` kết hợp theo chiều trái
+ở mức 14, còn `??`, `->` / `implies`, `=>`, và `<->` đều dùng chung
+mức 15 kết hợp theo chiều phải (`a ?? b implies c` được nhóm thành
+`a ?? (b implies c)`, `a ?? b ?? c` được nhóm thành `a ?? (b ?? c)`, và
+`P implies Q implies R` được nhóm thành `P implies (Q implies R)`). Từ
+`iff` chỉ được chấp nhận làm quan hệ bước bên trong các chuỗi chứng minh
+`calc { ... }`, không phải là toán tử biểu thức tổng quát.
 
 **Ba toán tử theo bit nằm ở ba mức khác nhau, không phải một mức** — `&`
 chặt hơn `^`, và `^` chặt hơn `|`, giống như trong C. Do đó `a | b & c` là
@@ -85,7 +86,7 @@ bị trình kiểm tra kiểu từ chối (một giá trị `Bool` được so s
 `a < b && b < c` thay thế. `is` và `in` cũng nằm ở mức này.
 
 **Phép gán lấy toàn bộ vế phải**: `x = a ?? b` là
-`x = (a ?? b)`. Chỉ có toán tử đường ống `|>` (mức 18) là lỏng hơn, nên
+`x = (a ?? b)`. Chỉ có toán tử đường ống `|>` (mức 17) là lỏng hơn, nên
 `x = a |> f` được nhóm thành `(x = a) |> f` — hãy đặt ngoặc đơn nếu bạn
 muốn truyền giá trị qua đường ống: `x = (a |> f)`.
 
@@ -118,7 +119,6 @@ Triển khai giao thức tương ứng được liệt kê để làm cho một 
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
-| `a()`          | `FnOnce` / `FnMut` / `Fn`| (các giao thức bao đóng — xem bên dưới)               |
 
 Với `T: Neg<Output = Int>`, `-value` trả về một `Int` ngay cả khi `value`
 là một bản ghi kiểu `T`. Một ràng buộc `Neg` kế thừa sẽ cung cấp cùng kiểu kết quả đó.
@@ -131,17 +131,24 @@ Các toán tử nhị phân danh định được nhập khẩu (`==`, `!=`, `<`
 Tầng 0 và Tầng 1 AOT. Một kiểu dữ liệu trùng tên ở mô-đun khác không thể
 chiếm quyền triển khai toán tử của mô-đun anh em.
 
-## Các giao thức bao đóng {#closure-protocols}
+## Ràng buộc đối tượng khả gọi {#closure-protocols}
 
-Kiểu hàm có ba dạng:
+Verum **không** định nghĩa các giao thức kiểu Rust `Fn` / `FnMut` / `FnOnce`.
+Thay vào đó, các hàm bậc cao ràng buộc trực tiếp đối tượng khả gọi bằng
+cú pháp kiểu hàm:
 
-- **`FnOnce`** — tiêu thụ các giá trị được bắt giữ; gọi được một lần.
-- **`FnMut`** — có thể biến đổi các giá trị bắt giữ; gọi được nhiều lần.
-- **`Fn`** — chỉ bắt giữ bất biến; gọi được nhiều lần và
-  tái nhập (re-entrant).
+```verum
+fn apply<A, B>(f: fn(A) -> B, x: A) -> B {
+    f(x)
+}
 
-`FnMut: FnOnce` và `Fn: FnMut: FnOnce` — một kiểu bao đóng có năng lực mạnh hơn
-sẽ bao hàm kiểu có năng lực yếu hơn.
+fn run_with_log<T>(f: fn() -> T using [Logger]) -> T using [Logger] {
+    f()
+}
+```
+
+Kiểu hàm cũng kết hợp được với `async fn(...) -> ...`, mệnh đề ngữ cảnh
+`using [...]`, và bộ gắn kết đa hình bậc 2 (`fn<R>(...) -> ...`).
 
 ## Các toán tử không thể nạp chồng {#non-overloadable-operators}
 
@@ -205,8 +212,11 @@ Xem [language/references](/vi/docs/language/references).
 giao thức `AddAssign` khi được triển khai để tránh tạo bản sao tạm thời:
 
 ```verum
-let mut xs = [1, 2, 3];
-xs += 4;                        // khử đường thành xs.add_assign(4)
+let mut total = 10;
+total += 4;                     // khử đường thành total.add_assign(4)
+
+let mut label = "hello";
+label += " world";              // Text triển khai AddAssign<Text>
 ```
 
 Mỗi toán tử số học/theo bit nhị phân đều có một toán tử `*Assign` tương ứng.

@@ -4,7 +4,7 @@ title: Metafunktionen
 description: Vollständiges Verzeichnis der @-Präfix-Kompilierzeitfunktionen und Compiler-Primitive in Ausdrucksposition.
 locale: "de"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/de/docs/reference/meta-functions"
 ---
 
@@ -501,7 +501,8 @@ Asset-Verzeichnissen aufgelöst:
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Dateibytes relativ zum Projektwurzelverzeichnis laden | `E0410` als `@embed` (nur Meta-Builtin) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Projektdateien rekursiv in lexikographischer Reihenfolge abgleichen (max. Suchtiefe 64; unterstützt `*`, `?` und alleinstehendes `**`) | `E0410` als `@embed_glob` (nur Meta-Builtin) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | UTF-8-Text relativ zum Projektwurzelverzeichnis lesen | nur Meta-Builtin |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | TOML-Datei der obersten Tabelle in eine Kompilierzeit-`Map` parsen | `E0410` als `@codegen` (nur Meta-Builtin) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | TOML-Datei der obersten Tabelle in eine Kompilierzeit-`Map` parsen | nur Meta-Builtin |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | TOML-Datei parsen (`1` Argument gibt `Map<Text, Any>` zurück); mit `fn_name` (`2` Argumente) die Benutzer-`meta fn` `fn_name` auf dieser Map aufrufen und `Any` (typischerweise `List<Item>`) zurückgeben | `E0410` als `@codegen` (nur Meta-Builtin) |
 | `asset_exists(path)` | `(Text) -> Bool` | Prüfen, ob ein Asset-Pfad existiert | nur Meta-Builtin |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Verzeichniseinträge unter dem Projektwurzelverzeichnis auflisten | nur Meta-Builtin |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | `(size, mtime_ns, is_dir, is_file, is_symlink)` zurückgeben | nur Meta-Builtin |

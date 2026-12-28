@@ -4,7 +4,7 @@ title: Instalasi
 description: "Periksa ketersediaan rilis stabil, pasang build dev untuk Linux, macOS, atau Windows, atau bangun Verum dari kode sumber."
 locale: "id"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/id/docs/getting-started/installation"
 ---
 
@@ -106,7 +106,7 @@ Program AOT yang dihasilkan harus mematuhi batas runtime yang ketat berikut:
 | macOS | `libSystem.B.dylib`; kerangka kerja GPU yang digunakan secara eksplisit menambah dependensi | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, tanpa MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Syscall kernel langsung, tanpa libc | `_start` |
-| Embedded / bare-metal | Tanpa runtime OS | `Reset_Handler` |
+| Embedded / bare-metal | Tanpa runtime OS | Ditentukan oleh papan (skrip penaut `ENTRY` atau `[linker].entry_point`) |
 | WASM-WASI | Impor host WASI | `_start` |
 
 `NoLibcConfig` mendeskripsikan konfigurasi penaut asli, tetapi beberapa
@@ -510,11 +510,13 @@ Bagian aktif lainnya mencakup `[dev_dependencies]`, `[build_dependencies]`,
 `[safety]`, `[test]`, dan `[debug]`. Hanya kolom yang Anda timpa yang perlu
 dicantumkan; nilai bawaan sudah tersedia di dalamnya.
 
-Parser manifes juga menerima `[build]`, `[optimization]`, `[lto]`, `[pgo]`,
-dan `[cross_compile]` sebagai bagian berwawasan ke depan, tetapi saat ini
-bagian-bagian tersebut belum aktif di codegen — gunakan `[profile.*]`,
-`[llvm].target_triple` (atau `--target` CLI), dan `[linker].lto` untuk kontrol
-optimasi, target, dan LTO yang aktif.
+Parser manifes juga menerima `[optimization]`, `[lto]`, `[pgo]`,
+`[cross_compile]`, dan kunci `[build]` berwawasan ke depan (`target`,
+`opt_level`, `incremental`, `lto`, `codegen_units`, `panic`), yang saat ini
+belum aktif di codegen — gunakan `[profile.*]`, `[llvm].target_triple`
+(atau `--target` CLI), dan `[linker].lto` untuk kontrol optimasi, target,
+dan LTO yang aktif. Di dalam `[build]`, `strict_codegen` dan
+`windows_subsystem` sudah terhubung secara aktif ke dalam pipeline build.
 
 Menyematkan versi toolchain `verum` tertentu di dalam `verum.toml` tidak
 didukung — sematkan biner pada lapisan instalasi sebagai gantinya.

@@ -4,7 +4,7 @@ title: "Привіт, світе"
 description: "Ваша перша програма на Verum — канонічний print, тип-уточнення та SMT у дії."
 locale: "uk"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "86a1de45c5f2172e"
+canonicalSha256: "4b4991a949d42ad1"
 slug: "/uk/docs/getting-started/hello-world"
 ---
 
@@ -234,9 +234,9 @@ error: compilation failed with 1 error
 
 Команда `verum build` у профілі `application` відкочується до перевірок під
 час виконання для уточнень, які статична перевірка не може опрацювати. Окрема
-точка входу `verum verify` запускає спеціалізований конвеєр SMT — спрямований
-через `verum_smt::SmtBackendSwitcher`, який обирає адаптер або портфель адаптерів
-на основі комбінації теорій предиката. Уточнення, які розв’язувач доводить,
+точка входу `verum verify` запускає спеціалізований конвеєр SMT-верифікації,
+обираючи адаптер або портфель адаптерів відповідно до конфігурації
+`[verify]` / `[verify.solver]` та комбінації теорій кожного предиката. Уточнення, які розв’язувач доводить,
 стираються під час виконання; уточнення, які він не може довести, переходять
 у твердження часу виконання у профілі `application`.
 
@@ -248,25 +248,28 @@ f-рядка, сформованого з довільного параметр�
 
 ## Додавання тесту {#adding-a-test}
 
-Команда `verum new` уже згенерувала `tests/main_test.vr` із двома стартовими
-тестами (`test_example`, `test_semantic_types`) — вони запускаються разом із
-тими, які ви додасте зараз, тож не дивуйтеся, побачивши чотири тести замість
-двох. Створіть `tests/greet_test.vr`. Тестовий файл не потребує `mount` для
-cog, до якого він належить; `greet` перебуває в області видимості, бо тест є
-частиною того самого cog:
+Перед запуском тестів поверніть `src/main.vr` до робочої версії з `Port` /
+`format_endpoint`, наведеної вище. Команда `verum new` уже згенерувала
+`tests/main_test.vr` із двома стартовими тестами (`test_example`,
+`test_semantic_types`) — вони запускаються разом із тими, які ви додасте
+зараз, тож не дивуйтеся, побачивши чотири тести замість двох. Створіть
+`tests/endpoint_test.vr`. Тестовий файл не потребує `mount` для cog, до
+якого він належить; `format_endpoint` перебуває в області видимості, бо тест
+є частиною того самого cog:
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -277,8 +280,8 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
@@ -287,20 +290,9 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` збирає та запускає кожен тест як нативний бінарний файл —
 на що вказує `tier=aot` у заголовку — тож перший запуск потребує AOT-компіляції
-для кожного тесту. Тривалість тут опущено, оскільки вона визначається цією
-компіляцією та вашою машиною.
-
-:::note{title="Чому let result: Text у другому тесті"}
-
-Функція `greet` повертає `Greeting` — уточнення типу `Text`. Виклик
-`.contains` на цьому значенні проходить через AOT-диспетчеризацію методів,
-яка наразі втрачає базовий тип і аварійно завершується — `verum test`
-за замовчуванням виконується на рівні `tier=aot`, тому тест би там падав,
-хоча в інтерпретаторі проходив би успішно. Прив’язка через базовий тип
-дозволяє цього уникнути. Методи `.len()` та `.is_empty()` на цьому ж
-значенні не зачеплені, тому перший тест не потребує анотації.
-
-:::
+для кожного тесту (передайте `--interp` для миттєвого виконання в інтерпретаторі).
+Тривалість тут опущено, оскільки вона визначається цією компіляцією та вашою
+машиною.
 
 Атрибут `@test` позначає функцію як тест. Тести за замовчуванням
 виконуються паралельно; див. [tooling/cli](/uk/docs/tooling/cli) для
@@ -315,8 +307,9 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
   `using [...]`) і побачили, як залежності часу виконання, такі як
   `FileSystem`, `Logger` або власний контекст `IO`, явно оголошуються через
   `using [...]`, коли вони потрібні функції.
-- Написали функцію з перевіркою типу-уточнення та обмеженим вхідним значенням,
-  щоб її інваріант повернення можна було довести.
+- Написали функцію, що приймає параметр уточненого типу `Port`
+  (`Int { self >= 1 && self <= 65535 }`), аргументи якої в місцях виклику
+  перевіряються статично.
 - Побачили, як `verum verify` відхиляє нездійсненне уточнення з помилкою
   під час компіляції.
 - Написали й запустили тести.

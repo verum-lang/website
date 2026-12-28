@@ -4,7 +4,7 @@ title: 语法（EBNF）
 description: Verum 的完整词法与句法语法——权威规范。
 locale: "zh"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/zh/docs/reference/grammar-ebnf"
 ---
 
@@ -233,7 +233,7 @@ tagged_interpolation = '${' , expression , '}' ;
 | 科学计算 | `chem`, `music`, `geo` |
 | 自定义 | 任意 `identifier` |
 
-在类型检查期间，`json#"…"`、`sql#"""…"""`、`rx#"…"` 和 `url#"…"` 等标签会获得对应的语义类型（`JsonValue`、`SqlQuery`、`Regex`、`Url` 等），而不是 `Text`。通过 `LiteralRegistry` 进行的编译期内容校验运行在 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`）中，而默认的 CLI `verum check` / `verum run` 流水线当前仅分配名义类型而不校验字面量内容；请参阅[带标签字面量](/zh/docs/language/tagged-literals)。
+在类型检查期间，`json#"…"`、`sql#"""…"""`、`rx#"…"` 和 `url#"…"` 等标签会获得对应的语义类型（`JsonValue`、`SqlQuery`、`Regex`、`Url` 等），而不是 `Text`。通过 `LiteralRegistry` 进行的编译期内容校验运行在 `MacroExpansionPhase`（`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`）中，而默认的 CLI `verum check` / `verum run` 流水线当前仅分配名义类型而不校验字面量内容；请参阅[带标签字面量](/zh/docs/language/tagged-literals)。
 
 #### 1.4.5 复合字面量与上下文自适应字面量 {#1-4-5-composite-context-adaptive-literals}
 

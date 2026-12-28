@@ -4,7 +4,7 @@ title: Instalação
 description: "Verifique a disponibilidade de versões estáveis, instale uma compilação dev para Linux, macOS ou Windows ou compile o Verum a partir do código-fonte."
 locale: "pt-br"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/pt-br/docs/getting-started/installation"
 ---
 
@@ -108,7 +108,7 @@ Programas AOT gerados devem obedecer a estas fronteiras estritas de tempo de exe
 | macOS | `libSystem.B.dylib`; frameworks de GPU usados explicitamente adicionam dependências | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, sem MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Chamadas de sistema diretas ao kernel, sem libc | `_start` |
-| Embarcado / bare-metal | Sem runtime de sistema operacional | `Reset_Handler` |
+| Embarcado / bare-metal | Sem runtime de sistema operacional | Definido pela placa (`ENTRY` do script de ligação ou `[linker].entry_point`) |
 | WASM-WASI | Importações do host WASI | `_start` |
 
 `NoLibcConfig` descreve a configuração nativa do vinculador, mas alguns links
@@ -521,11 +521,13 @@ Outras seções ativas incluem `[dev_dependencies]`, `[build_dependencies]`,
 `[safety]`, `[test]` e `[debug]`. Apenas os campos que você sobrescreve
 precisam estar presentes; os padrões já são integrados.
 
-O parser do manifesto também aceita `[build]`, `[optimization]`, `[lto]`,
-`[pgo]` e `[cross_compile]` como seções prospectivas, mas elas são
-atualmente inertes na geração de código — use `[profile.*]`,
-`[llvm].target_triple` (ou `--target` na CLI) e `[linker].lto` para controles
-ativos de otimização, destino e LTO.
+O parser do manifesto também aceita `[optimization]`, `[lto]`, `[pgo]`,
+`[cross_compile]` e chaves prospectivas de `[build]` (`target`, `opt_level`,
+`incremental`, `lto`, `codegen_units`, `panic`), que são atualmente inertes na
+geração de código — use `[profile.*]`, `[llvm].target_triple` (ou `--target` na
+CLI) e `[linker].lto` para controles ativos de otimização, destino e LTO. Dentro
+de `[build]`, `strict_codegen` e `windows_subsystem` estão conectados ativamente
+ao pipeline de compilação.
 
 Fixar uma versão específica da cadeia de ferramentas `verum` dentro de
 `verum.toml` não é suportado — fixe o binário na camada de instalação.

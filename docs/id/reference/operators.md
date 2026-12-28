@@ -4,7 +4,7 @@ title: Operator
 description: Tabel operator lengkap — presedensi, asosiativitas, dan protokol overload.
 locale: "id"
 canonicalId: "reference/operators"
-canonicalSha256: "7c67fb2a56d1a0dc"
+canonicalSha256: "aee6969a32f2a1a2"
 slug: "/id/docs/reference/operators"
 ---
 
@@ -45,7 +45,7 @@ Dari yang **paling ketat** (dievaluasi terlebih dahulu) hingga yang **paling lon
 
 | Pres | Operator                                                         | Asosiativitas | Protokol overload         |
 |-----:|------------------------------------------------------------------|---------------|---------------------------|
-| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | kiri          | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | kiri          | `Index`, `IndexMut`       |
 | 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | prefiks | `Neg`, `Not`, `Deref` |
 | 3    | `as` (cast)                                                      | kiri          | — (konversi diperiksa kompilator) |
 | 4    | `**` (eksponen)                                                  | kanan         | — (numerik bawaan)        |
@@ -58,21 +58,22 @@ Dari yang **paling ketat** (dievaluasi terlebih dahulu) hingga yang **paling lon
 | 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | kiri          | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12   | `&&` (AND logis)                                                 | kiri          | short-circuit             |
 | 13   | `\|\|` (OR logis)                                                | kiri          | short-circuit             |
-| 14   | `..`, `..=` (rentang)                                            | non-asos      | —                         |
-| 15   | `??` (null-coalesce)                                             | kanan         | —                         |
-| 16   | `->` / `implies`, `=>`, `<->` / `iff` (implikasi / bikondisional) | kanan        | —                         |
-| 17   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | kanan       | `AddAssign`, `SubAssign`, … |
-| 18   | `\|>` (pipe)                                                     | kiri          | —                         |
+| 14   | `..`, `..=` (rentang)                                            | kiri          | —                         |
+| 15   | `??` (null-coalesce), `->` / `implies`, `=>`, `<->` (implikasi / bikondisional) | kanan | —               |
+| 16   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | kanan       | `AddAssign`, `SubAssign`, … |
+| 17   | `\|>` (pipe)                                                     | kiri          | —                         |
 
 **Angka lebih rendah = pengikatan lebih ketat.** `a + b * c` di-parse sebagai
 `a + (b * c)` karena `*` (5) mengikat lebih ketat daripada `+` (6).
 
-**Rentang, null-coalescing, dan implikasi menempati tiga tingkat berbeda**
-(14, 15, dan 16): `..` / `..=` mengikat lebih ketat daripada `??`, yang mengikat
-lebih ketat daripada `->` / `implies` / `=>` / `<->` / `iff`. Baik `??` maupun
-operator implikasi bersifat asosiatif kanan (`a ?? b ?? c` dikelompokkan sebagai
-`a ?? (b ?? c)` dan `P implies Q implies R` dikelompokkan sebagai
-`P implies (Q implies R)`).
+**Rentang mengikat lebih ketat daripada `??` dan implikasi, sedangkan `??` dan
+operator implikasi berbagi tingkat 15**: `..` / `..=` bersifat asosiatif kiri
+pada tingkat 14, sementara `??`, `->` / `implies`, `=>`, dan `<->` semuanya
+berbagi tingkat 15 yang asosiatif kanan (`a ?? b implies c` dikelompokkan sebagai
+`a ?? (b implies c)`, `a ?? b ?? c` dikelompokkan sebagai `a ?? (b ?? c)`, dan
+`P implies Q implies R` dikelompokkan sebagai `P implies (Q implies R)`). Kata
+`iff` hanya diterima sebagai relasi langkah di dalam rantai pembuktian
+`calc { ... }`, bukan sebagai operator ekspresi umum.
 
 **Ketiga operator bitwise berada di tiga tingkat, bukan satu** — `&`
 lebih ketat daripada `^` yang lebih ketat daripada `|`, seperti pada C. Jadi `a | b & c` adalah
@@ -85,7 +86,7 @@ ditolak oleh pemeriksa tipe (`Bool` dibandingkan dengan angka); tuliskan
 `a < b && b < c` sebagai gantinya. `is` dan `in` juga berada pada tingkat ini.
 
 **Penugasan mengambil seluruh sisi kanan**: `x = a ?? b` adalah
-`x = (a ?? b)`. Hanya pipeline `|>` (tingkat 18) yang lebih longgar, sehingga
+`x = (a ?? b)`. Hanya pipeline `|>` (tingkat 17) yang lebih longgar, sehingga
 `x = a |> f` dikelompokkan sebagai `(x = a) |> f` — beri tanda kurung jika
 Anda bermaksud mengalirkan nilainya: `x = (a |> f)`.
 
@@ -118,7 +119,6 @@ Implementasikan protokol yang tercantum agar suatu operator berfungsi pada tipe 
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
-| `a()`          | `FnOnce` / `FnMut` / `Fn`| (protokol closure — lihat di bawah)                   |
 
 Untuk `T: Neg<Output = Int>`, `-value` mengembalikan `Int` bahkan ketika `value`
 adalah rekaman bertipe `T`. Batas `Neg` yang diwariskan menyediakan tipe hasil
@@ -131,17 +131,24 @@ diselesaikan melalui pemilik nominal kanonis yang mendeklarasikan operan di
 Tingkat 0 maupun Tingkat 1 AOT. Tipe bernama identik di modul lain tidak dapat
 membajak implementasi operator milik modul saudara.
 
-## Protokol closure {#closure-protocols}
+## Batas callable {#closure-protocols}
 
-Tipe fungsi hadir dalam tiga ragam:
+Verum **tidak** mendefinisikan protokol `Fn` / `FnMut` / `FnOnce` ala Rust.
+Sebagai gantinya, fungsi tingkat tinggi membatasi callable secara langsung
+dengan sintaksis tipe fungsi:
 
-- **`FnOnce`** — mengonsumsi nilai yang ditangkap; dapat dipanggil satu kali.
-- **`FnMut`** — dapat memutasi tangkapan; dapat dipanggil berkali-kali.
-- **`Fn`** — hanya tangkapan imutabel; dapat dipanggil berkali-kali dan
-  secara re-entrant.
+```verum
+fn apply<A, B>(f: fn(A) -> B, x: A) -> B {
+    f(x)
+}
 
-`FnMut: FnOnce` dan `Fn: FnMut: FnOnce` — tipe closure yang lebih
-mampu mencakup tipe yang kurang mampu.
+fn run_with_log<T>(f: fn() -> T using [Logger]) -> T using [Logger] {
+    f()
+}
+```
+
+Tipe fungsi juga dapat dikomposisikan dengan `async fn(...) -> ...`, klausa
+konteks `using [...]`, dan pengikat polimorfik rank-2 (`fn<R>(...) -> ...`).
 
 ## Operator yang tidak dapat di-overload {#non-overloadable-operators}
 
@@ -205,8 +212,11 @@ Lihat [language/references](/id/docs/language/references).
 protokol `AddAssign` bila diimplementasikan, sehingga menghindari penyalinan sementara:
 
 ```verum
-let mut xs = [1, 2, 3];
-xs += 4;                        // di-desugar menjadi xs.add_assign(4)
+let mut total = 10;
+total += 4;                     // di-desugar menjadi total.add_assign(4)
+
+let mut label = "hello";
+label += " world";              // Text mengimplementasikan AddAssign<Text>
 ```
 
 Setiap operator aritmetika/bitwise biner memiliki padanan `*Assign`.

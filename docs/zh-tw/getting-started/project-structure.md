@@ -4,7 +4,7 @@ title: 專案結構
 description: Verum 專案的結構剖析——檔案、模組、可見性與工作區。
 locale: "zh-tw"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/zh-tw/docs/getting-started/project-structure"
 ---
 
@@ -103,7 +103,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# 前瞻性區段（目前生效的控制項：[llvm].target_triple / --target、
+# `strict_codegen` 與 `windows_subsystem` 已在程式碼產生中生效；
+# `target`、`opt_level`、`incremental`、`lto`、`codegen_units` 與 `panic`
+# 為前瞻性設定（目前生效的控制項：[llvm].target_triple / --target、
 # [profile.*] 與 [linker].lto）。
 target       = "native"        # "native" = host
 opt_level    = 2               # 0..3
@@ -422,9 +424,10 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 ```
 target/
 ├── debug/                      # `verum build` output
-│   ├── my-project              # binary (or my-project.cog for libraries)
+│   ├── my-project              # compiled binary (`target/<debug|release>/<cog.name>`)
 │   └── deps/                   # per-cog object files
 ├── release/                    # `verum build --release` output
+├── cog-vbca/                   # `verum cog precompile` archives (`.vbca`)
 ├── doc/                        # `verum doc` output (HTML docs)
 └── .verum_cache/
     └── closure-hashes/         # `verum verify --closure-cache` incremental cache

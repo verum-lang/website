@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文件：Verum.toml。"
 locale: "zh-tw"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "5e9d6dd1c307202e"
+canonicalSha256: "c7672ea5e8346bed"
 slug: "/zh-tw/docs/reference/verum-toml"
 ---
 
@@ -171,7 +171,7 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 
 每個 `[profile.*]` 子表的 `verification` 欄位接受十四個小寫字串之一：包含文法所允許的十三種驗證策略，加上僅供工具端使用的 `none` 哨兵值。策略排列於嚴格單調遞增的 ν-序數階梯上，因此策略提升始終只朝單一方向檢查（寬鬆 → 嚴格）。
 
-由於 `VerificationLevel` 反序列化時採用不含底線的小寫變體名稱，`[profile.*].verification` 會以無底線形式拼寫三種多字組策略（`complexitytyped`、`coherentstatic`、`coherentruntime`），而原始碼層級的 `@verify(...)` 屬性與 `[verify].default_strategy` 則使用文法中帶底線的拼寫（`complexity_typed`、`coherent_static`、`coherent_runtime`）。
+由於 `VerificationLevel` 反序列化時採用不含底線的小寫變體名稱，`[profile.*].verification` 會以無底線形式拼寫三種多字組策略（`complexitytyped`、`coherentstatic`、`coherentruntime`），而原始碼層級的 `@verify(...)` 屬性則使用文法中帶底線的拼寫（`complexity_typed`、`coherent_static`、`coherent_runtime`）。`[verify].default_strategy` 會依據九種求解器／驗證策略（`runtime`、`static`、`formal`、`proof`、`fast`、`thorough`、`reliable`、`certified`、`synthesize`）進行驗證，並拒絕 `complexity_typed`、`coherent_static`、`coherent_runtime` 與 `coherent`。
 
 | `[profile.*].verification` | `@verify(...)` 拼寫 | ν-序數 | 策略 | 適用時機 |
 |----------------------------|---------------------|:------:|------|----------|
@@ -272,7 +272,7 @@ total_budget            = "60s"
 ```toml
 [verify.solver]
 # 策略派送模式
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability（別名：capability-based、smart）
 
 # 量詞消去
 [verify.solver.qe]
@@ -286,7 +286,7 @@ use_skolemization       = true
 # 插值
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # 若為 false，project_onto_shared 會原樣傳回輸入
@@ -309,7 +309,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # 分離邏輯
 [verify.solver.sep_logic]
@@ -333,7 +333,7 @@ max_solutions           = 100             # Pareto 前緣上限；此欄位為 `
                                           # 預設值為 100 (`unwrap_or(100)`)，而非無上限
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # 平行組合
 [verify.solver.parallel]
@@ -350,8 +350,8 @@ cubes_per_worker        = 4
 # 驗證快取（跨建置重用驗證結果）
 [verify.solver.cache]
 max_size                = 2_000           # 項目數
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # 整數位元組數 (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # std::time::Duration 資料表（30 天）
 statistics_driven       = true            # 僅快取高成本查詢
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -536,7 +536,7 @@ show_erased_proofs = false
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # 在 Linux 上預設為 true，其餘平台為 false
+use_lld           = true             # 在所有平台上預設皆為 true
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -635,9 +635,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

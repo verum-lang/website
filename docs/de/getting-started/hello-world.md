@@ -4,7 +4,7 @@ title: "Hallo, Welt"
 description: "Ihr erstes Verum-Programm — das klassische print, ein Verfeinerungstyp und SMT in Aktion."
 locale: "de"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "86a1de45c5f2172e"
+canonicalSha256: "4b4991a949d42ad1"
 slug: "/de/docs/getting-started/hello-world"
 ---
 
@@ -239,9 +239,9 @@ error: compilation failed with 1 error
 `verum build` im Profil `application` greift für Verfeinerungen, die die
 statische Prüfung nicht erledigen kann, auf Laufzeitprüfungen zurück.
 Der separate Einstiegspunkt `verum verify` führt die dedizierte
-SMT-Pipeline aus — geroutet über `verum_smt::SmtBackendSwitcher`, der je
-nach Theorienmix des Prädikats einen Adapter oder ein Portfolio wählt.
-Verfeinerungen, die der Solver beweist, werden zur Laufzeit entfernt;
+SMT-Verifikationspipeline aus und wählt entsprechend der `[verify]`- /
+`[verify.solver]`-Konfiguration sowie dem Theorienmix jedes Prädikats
+einen Adapter oder ein Portfolio. Verfeinerungen, die der Solver beweist, werden zur Laufzeit entfernt;
 Verfeinerungen, die er nicht entladen kann, fallen unter `application`
 auf Laufzeit-Assertions zurück.
 
@@ -254,25 +254,28 @@ vollständige Entscheidungsmatrix finden Sie unter
 
 ## Einen Test hinzufügen {#adding-a-test}
 
-`verum new` hat bereits `tests/main_test.vr` mit zwei Starter-Tests
-(`test_example`, `test_semantic_types`) angelegt — diese laufen zusammen
-mit den Tests, die Sie jetzt hinzufügen; wundern Sie sich also nicht,
-vier statt zwei Tests zu sehen. Erstellen Sie `tests/greet_test.vr`.
-Eine Testdatei benötigt kein `mount` für das Cog, zu dem sie gehört;
-`greet` ist im Gültigkeitsbereich, da der Test Teil desselben Cogs ist:
+Stellen Sie `src/main.vr` vor dem Ausführen der Tests wieder auf die
+bestehende `Port`- / `format_endpoint`-Version von oben her. `verum new`
+hat bereits `tests/main_test.vr` mit zwei Starter-Tests (`test_example`,
+`test_semantic_types`) angelegt — diese laufen zusammen mit den Tests,
+die Sie jetzt hinzufügen; wundern Sie sich also nicht, vier statt zwei
+Tests zu sehen. Erstellen Sie `tests/endpoint_test.vr`. Eine Testdatei
+benötigt kein `mount` für das Cog, zu dem sie gehört; `format_endpoint`
+ist im Gültigkeitsbereich, da der Test Teil desselben Cogs ist:
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -283,8 +286,8 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
@@ -293,20 +296,10 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` baut und führt jeden Test als natives Binärprogramm aus —
 das `tier=aot` in der Kopfzeile —, sodass der erste Lauf eine
-AOT-Kompilierung pro Test kostet. Die Laufzeiten sind hier ausgelassen,
-da sie von dieser Kompilierung und Ihrem Rechner dominiert werden.
-
-:::note{title="Warum let result: Text im zweiten Test"}
-
-`greet` gibt `Greeting` zurück, eine Verfeinerung von `Text`. Der Aufruf
-von `.contains` auf diesem Wert läuft über AOT-Methoden-Dispatch, der
-derzeit den Basistyp verliert und abbricht — `verum test` läuft
-standardmäßig auf `tier=aot`, sodass der Test dort fehlschlagen würde,
-während er im Interpreter besteht. Eine Bindung über den Basistyp
-umgeht dies. `.len()` und `.is_empty()` auf demselben Wert sind davon
-nicht betroffen, weshalb der erste Test keine Annotation benötigt.
-
-:::
+AOT-Kompilierung pro Test kostet (übergeben Sie `--interp` für eine
+sofortige Ausführung im Interpreter). Die Laufzeiten sind hier
+ausgelassen, da sie von dieser Kompilierung und Ihrem Rechner dominiert
+werden.
 
 `@test` markiert eine Funktion als Test. Tests laufen standardmäßig
 parallel; Optionen und Testfilterung finden Sie unter
@@ -321,8 +314,9 @@ Sie haben:
   benötigt) und gesehen, wie Laufzeitabhängigkeiten wie `FileSystem`,
   `Logger` oder ein eigener `IO`-Kontext explizit mit `using [...]`
   deklariert werden, wenn eine Funktion sie benötigt.
-- Eine mit einem Verfeinerungstyp geprüfte Funktion mit begrenzter
-  Eingabe geschrieben, sodass ihre Rückgabeinvariante beweisbar ist.
+- Eine Funktion mit einem verfeinerten Parameter `Port`
+  (`Int { self >= 1 && self <= 65535 }`) geschrieben, deren Argumente an
+  den Aufrufstellen statisch geprüft werden.
 - Gesehen, wie `verum verify` eine unerfüllbare Verfeinerung mit einem
   Kompilierfehler ablehnt.
 - Tests geschrieben und ausgeführt.

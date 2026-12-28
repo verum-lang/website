@@ -4,7 +4,7 @@ title: "Dil Bilgisi (EBNF)"
 description: "Verum'un tam sözcüksel ve sözdizimsel dil bilgisi — yetkili belirtim."
 locale: "tr"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/tr/docs/reference/grammar-ebnf"
 ---
 
@@ -278,7 +278,8 @@ Biçim etiketi, kategoriye göre özel bir adsal (nominal) anlamsal tür atar:
 Tür denetimi sırasında `json#"…"`, `sql#"""…"""`, `rx#"…"` ve `url#"…"`
 gibi etiketler `Text` yerine karşılık gelen anlamsal türlerini (`JsonValue`,
 `SqlQuery`, `Regex`, `Url`, …) alır. `LiteralRegistry` üzerinden derleme zamanı
-içerik doğrulaması `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`)
+içerik doğrulaması `MacroExpansionPhase`
+(`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`)
 içinde çalışırken, varsayılan CLI `verum check` / `verum run` hattı şu anda
 değişmez içeriğini doğrulamadan adsal türü atar; bkz.
 [Etiketli Değişmezler](/tr/docs/language/tagged-literals).

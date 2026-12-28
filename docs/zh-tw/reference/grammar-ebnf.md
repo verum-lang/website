@@ -4,7 +4,7 @@ title: 文法（EBNF）
 description: "Verum 完整的詞法與句法文法——權威規格。"
 locale: "zh-tw"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/zh-tw/docs/reference/grammar-ebnf"
 ---
 
@@ -235,7 +235,7 @@ tagged_interpolation = '${' , expression , '}' ;
 | 科學領域 | `chem`、`music`、`geo` |
 | 自訂 | 任意 `identifier` |
 
-在型別檢查期間，諸如 `json#"…"`、`sql#"""…"""`、`rx#"…"` 與 `url#"…"` 等標籤會取得其對應的語意型別（`JsonValue`、`SqlQuery`、`Regex`、`Url` …），而非 `Text`。透過 `LiteralRegistry` 進行的編譯期內容驗證執行於 `MacroExpansionPhase`（`verum_compiler::api::compile_with_config`），而預設的 CLI `verum check` / `verum run` 管線目前僅賦予名義型別而不驗證字面值內容；請參閱[標籤字面值](/zh-tw/docs/language/tagged-literals)。
+在型別檢查期間，諸如 `json#"…"`、`sql#"""…"""`、`rx#"…"` 與 `url#"…"` 等標籤會取得其對應的語意型別（`JsonValue`、`SqlQuery`、`Regex`、`Url` …），而非 `Text`。透過 `LiteralRegistry` 進行的編譯期內容驗證執行於 `MacroExpansionPhase`（`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`），而預設的 CLI `verum check` / `verum run` 管線目前僅賦予名義型別而不驗證字面值內容；請參閱[標籤字面值](/zh-tw/docs/language/tagged-literals)。
 
 #### 1.4.5 複合與上下文自適應字面值 {#1-4-5-composite-context-adaptive-literals}
 

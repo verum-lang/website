@@ -4,7 +4,7 @@ title: 설치
 description: "안정 버전 출시 여부를 확인하고, Linux, macOS 또는 Windows용 개발 빌드를 설치하거나, 소스에서 Verum을 빌드합니다."
 locale: "ko"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/ko/docs/getting-started/installation"
 ---
 
@@ -82,7 +82,7 @@ SMT 백엔드는 바이너리에 번들되어 있으며 기능 프로파일([SMT
 | macOS | `libSystem.B.dylib`; 명시적으로 사용된 GPU 프레임워크가 의존성을 추가함 | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, MSVC CRT / UCRT 없음 | `mainCRTStartup` |
 | FreeBSD | 직접 커널 시스템 콜, libc 없음 | `_start` |
-| 임베디드 / 베어메탈 | OS 런타임 없음 | `Reset_Handler` |
+| 임베디드 / 베어메탈 | OS 런타임 없음 | 보드 정의(링커 스크립트 `ENTRY` 또는 `[linker].entry_point`) |
 | WASM-WASI | WASI 호스트 임포트 | `_start` |
 
 `NoLibcConfig`는 네이티브 링커 구성을 설명하지만, 일부 컴파일러 드라이버 링크는 여전히 기본 라이브러리를 사용할 수 있고 터미널 경로에는 타깃별 마이그레이션 작업이 남아 있습니다. 일반 숫자 출력은 자체 포매터와 공통 타깃 인식 라이터를 사용합니다. 집중적인 생성 코드 검사가 모든 런타임 경로나 게시된 바이너리를 보증하지는 않습니다. 따라서 AOT나 `--static-link`를 선택했다고 해서 libc 비의존(no-libc) 적합성이 증명되는 것은 아닙니다. [검증 절차](/ko/docs/architecture/no-libc-architecture#5-verification-procedure)를 사용해 실제 출력물을 감사하세요. 정적 ELF 주장은 타깃 트리플이나 컴파일 성공에서 외삽할 것이 아니라 생성된 ELF를 직접 검사해야 합니다.
@@ -415,7 +415,7 @@ solver_timeout_ms = 5000
 
 활성 상태인 다른 섹션에는 `[dev_dependencies]`, `[build_dependencies]`, `[features]`, `[profile]`, `[workspace]`, `[lsp]`, `[registry]`, `[linker]`(`[linker].lto = "thin" | "full"` 포함), `[types]`, `[runtime]`, `[codegen]`, `[meta]`, `[protocols]`, `[context]`, `[safety]`, `[test]`, `[debug]`가 있습니다. 재정의할 필드만 작성하면 되며 기본값은 내장되어 있습니다.
 
-매니페스트 파서는 향후 확장용 섹션으로 `[build]`, `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`도 허용하지만 현재 코드 생성에서는 작동하지 않습니다. 활성 최적화, 타깃 및 LTO 제어를 위해서는 `[profile.*]`, `[llvm].target_triple`(또는 CLI `--target`), 그리고 `[linker].lto`를 사용하세요.
+매니페스트 파서는 `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]` 및 향후 확장용 `[build]` 키(`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`)도 허용하지만 현재 코드 생성에서는 작동하지 않습니다. 활성 최적화, 타깃 및 LTO 제어를 위해서는 `[profile.*]`, `[llvm].target_triple`(또는 CLI `--target`), 그리고 `[linker].lto`를 사용하세요. `[build]` 내에서는 `strict_codegen`과 `windows_subsystem`이 빌드 파이프라인에 실제로 연결되어 있습니다.
 
 `verum.toml` 내부에서 특정 `verum` 도구 체인 버전을 고정하는 것은 지원되지 않으므로 설치 레이어에서 바이너리를 고정하세요.
 

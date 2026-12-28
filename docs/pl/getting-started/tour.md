@@ -4,7 +4,7 @@ title: Przewodnik po języku
 description: "Dziesięciominutowy przegląd języka Verum — typy, protokoły, typy uściślające, referencje, konteksty, współbieżność, weryfikacja i metaprogramowanie."
 locale: "pl"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/pl/docs/getting-started/tour"
 ---
 
@@ -103,9 +103,9 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 
 Predykaty uściślające są częścią typu. Są one sprawdzane na granicach, gdzie
 wartości przepływają od typów nieograniczonych do uściślonych, i wymazywane
-w czasie wykonania, gdy dowód się powiedzie. Router możliwości SMT
-(`verum_smt::SmtBackendSwitcher`) wybiera backend — pojedynczy adapter lub
-portfolio — na podstawie mieszanki teorii występujących w predykacie.
+w czasie wykonania, gdy dowód się powiedzie. Potok weryfikacji SMT
+wybiera adapter lub portfolio zgodnie z konfiguracją `[verify]` / `[verify.solver]`
+oraz mieszanką teorii występujących w predykacie.
 
 ## 5. Trójpoziomowe referencje {#5-three-tier-references}
 

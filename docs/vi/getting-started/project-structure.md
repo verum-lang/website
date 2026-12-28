@@ -4,7 +4,7 @@ title: Cấu trúc dự án
 description: Giải phẫu một dự án Verum — các tệp, mô-đun, phạm vi hiển thị và không gian làm việc.
 locale: "vi"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/vi/docs/getting-started/project-structure"
 ---
 
@@ -103,7 +103,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# Phần hướng tới tương lai (các điều khiển đang hoạt động hiện nay: [llvm].target_triple / --target,
+# `strict_codegen` và `windows_subsystem` đang hoạt động trong pha sinh mã;
+# `target`, `opt_level`, `incremental`, `lto`, `codegen_units`, và `panic`
+# là các khóa hướng tới tương lai (các điều khiển đang hoạt động: [llvm].target_triple / --target,
 # [profile.*], và [linker].lto).
 target       = "native"        # "native" = host
 opt_level    = 2               # 0..3
@@ -442,9 +444,10 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 ```
 target/
 ├── debug/                      # đầu ra của `verum build`
-│   ├── my-project              # tệp nhị phân (hoặc my-project.cog cho thư viện)
+│   ├── my-project              # tệp nhị phân đã biên dịch (`target/<debug|release>/<cog.name>`)
 │   └── deps/                   # tệp đối tượng theo từng cog
 ├── release/                    # đầu ra của `verum build --release`
+├── cog-vbca/                   # các tệp lưu trữ `verum cog precompile` (`.vbca`)
 ├── doc/                        # đầu ra của `verum doc` (tài liệu HTML)
 └── .verum_cache/
     └── closure-hashes/         # bộ nhớ đệm gia tăng `verum verify --closure-cache`

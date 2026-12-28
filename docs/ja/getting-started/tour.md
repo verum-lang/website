@@ -4,7 +4,7 @@ title: "言語ツアー"
 description: "10 分で巡る Verum ツアー — 型、プロトコル、篩型、参照、コンテキスト、並行処理、検証、メタプログラミング。"
 locale: "ja"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/ja/docs/getting-started/tour"
 ---
 
@@ -97,7 +97,7 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 }
 ```
 
-篩述語は型の一部です。制約のない値から篩型へ値が流れる境界で検査され、証明が成功すれば実行時には消去されます。SMT ケイパビリティルーター（`verum_smt::SmtBackendSwitcher`）が、述語の理論の組み合わせに基づいてバックエンド（単一のアダプタまたはポートフォリオ）を選択します。
+篩述語は型の一部です。制約のない値から篩型へ値が流れる境界で検査され、証明が成功すれば実行時には消去されます。SMT 検証パイプラインが、`[verify]` / `[verify.solver]` の設定と述語の理論の組み合わせに基づいてアダプタまたはポートフォリオを選択します。
 
 ## 5. 3 段階参照 {#5-three-tier-references}
 

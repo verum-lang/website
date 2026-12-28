@@ -4,7 +4,7 @@ title: Граматика (EBNF)
 description: Повна лексична та синтаксична граматика Verum — авторитетна специфікація.
 locale: "uk"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/uk/docs/reference/grammar-ebnf"
 ---
 
@@ -276,7 +276,8 @@ tagged_interpolation = '${' , expression , '}' ;
 та `url#"…"` отримують відповідні семантичні типи (`JsonValue`,
 `SqlQuery`, `Regex`, `Url`, …) замість `Text`. Валідація вмісту під час
 компіляції через `LiteralRegistry` виконується у `MacroExpansionPhase`
-(`verum_compiler::api::compile_with_config`), тоді як стандартний конвеєр CLI
+(`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`),
+тоді як стандартний конвеєр CLI
 `verum check` / `verum run` наразі призначає номінальний тип без
 перевірки вмісту літерала; див.
 [Теговані літерали](/uk/docs/language/tagged-literals).

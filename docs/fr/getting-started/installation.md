@@ -4,7 +4,7 @@ title: Installation
 description: "Vérifier la disponibilité de la version stable, installer une version dev pour Linux, macOS ou Windows ou compiler Verum à partir des sources."
 locale: "fr"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/fr/docs/getting-started/installation"
 ---
 
@@ -115,7 +115,7 @@ strictes :
 | macOS | `libSystem.B.dylib` ; les frameworks GPU utilisés explicitement ajoutent des dépendances | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, sans MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Appels système directs du noyau, sans libc | `_start` |
-| Embarqué / bare-metal | Aucun runtime OS | `Reset_Handler` |
+| Embarqué / bare-metal | Aucun runtime OS | Défini par la carte (`ENTRY` du script d’édition de liens ou `[linker].entry_point`) |
 | WASM-WASI | Imports hôtes WASI | `_start` |
 
 `NoLibcConfig` décrit la configuration de l’éditeur de liens natif, mais
@@ -527,12 +527,14 @@ Parmi les autres sections actives figurent `[dev_dependencies]`,
 `[safety]`, `[test]` et `[debug]`. Seuls les champs que vous remplacez
 doivent être présents ; les valeurs par défaut sont intégrées.
 
-L’analyseur de manifeste accepte également `[build]`, `[optimization]`,
-`[lto]`, `[pgo]` et `[cross_compile]` comme sections prospectives, mais
-elles sont actuellement inertes dans la génération de code — utilisez
+L’analyseur de manifeste accepte également `[optimization]`, `[lto]`,
+`[pgo]`, `[cross_compile]` ainsi que des clés prospectives dans `[build]`
+(`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`), qui
+sont actuellement inertes dans la génération de code — utilisez
 `[profile.*]`, `[llvm].target_triple` (ou `--target` en CLI) et
 `[linker].lto` pour les contrôles actifs d’optimisation, de cible et de
-LTO.
+LTO. Au sein de `[build]`, `strict_codegen` et `windows_subsystem` sont
+activement câblées dans le pipeline de compilation.
 
 L’épinglage d’une version précise de la chaîne d’outils `verum` dans
 `verum.toml` n’est pas pris en charge — épinglez plutôt le binaire au niveau

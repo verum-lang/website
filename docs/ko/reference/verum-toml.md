@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 문서: Verum.toml."
 locale: "ko"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "5e9d6dd1c307202e"
+canonicalSha256: "c7672ea5e8346bed"
 slug: "/ko/docs/reference/verum-toml"
 ---
 
@@ -171,7 +171,7 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 
 모든 `[profile.*]` 하위 테이블의 `verification` 필드는 14개의 소문자 문자열 중 하나를 허용합니다. 이는 문법에서 허용하는 13개의 검증 전략과 도구 측 전용 센티넬인 `none`으로 구성됩니다. 전략들은 엄격하게 단조 증가하는 ν-서수 사다리(ν-ordinal ladder) 상에 정렬되어 있으므로, 승격은 항상 한 방향(완화 → 엄격)으로만 검사됩니다.
 
-`VerificationLevel`은 밑줄 없는 소문자 배리언트 이름으로 역직렬화되므로, `[profile.*].verification`에서는 세 가지 다중 단어 전략을 밑줄 없이(`complexitytyped`, `coherentstatic`, `coherentruntime`) 표기하는 반면, 소스 수준의 `@verify(...)` 어트리뷰트와 `[verify].default_strategy`에서는 문법의 밑줄 표기(`complexity_typed`, `coherent_static`, `coherent_runtime`)를 사용합니다.
+`VerificationLevel`은 밑줄 없는 소문자 배리언트 이름으로 역직렬화되므로, `[profile.*].verification`에서는 세 가지 다중 단어 전략을 밑줄 없이(`complexitytyped`, `coherentstatic`, `coherentruntime`) 표기하는 반면, 소스 수준의 `@verify(...)` 어트리뷰트는 문법의 밑줄 표기(`complexity_typed`, `coherent_static`, `coherent_runtime`)를 사용합니다. `[verify].default_strategy`는 아홉 개의 솔버/검증 전략(`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`)에 대해서만 유효성을 검증하며, `complexity_typed`, `coherent_static`, `coherent_runtime`, `coherent`는 거부합니다.
 
 | `[profile.*].verification` | `@verify(...)` 표기 | ν-서수 | 전략 | 선택 기준 |
 |----------------------------|-------------------------|:---------:|----------|--------------|
@@ -272,7 +272,7 @@ Verum의 정형 검증 하위 시스템(양화사 제거, 보간, 정적 경계 
 ```toml
 [verify.solver]
 # 전략 디스패치 모드
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability (별칭: capability-based, smart)
 
 # 양화사 제거
 [verify.solver.qe]
@@ -286,7 +286,7 @@ use_skolemization       = true
 # 보간(Interpolation)
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # false면 project_onto_shared가 입력을 그대로 반환
@@ -309,7 +309,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # 분리 논리(Separation logic)
 [verify.solver.sep_logic]
@@ -334,7 +334,7 @@ max_solutions           = 100             # Pareto-front 상한; 필드가 `Mayb
                                           # 이 키를 생략하십시오
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # 병렬 포트폴리오
 [verify.solver.parallel]
@@ -351,8 +351,8 @@ cubes_per_worker        = 4
 # 검증 캐시 (크로스-빌드 검증 결과 재사용)
 [verify.solver.cache]
 max_size                = 2_000           # 항목 수
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # 정수 바이트 (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # std::time::Duration 테이블 (30일)
 statistics_driven       = true            # 비용이 큰 쿼리만 캐시
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -537,7 +537,7 @@ show_erased_proofs = false
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # Linux에서는 기본값 true, 그 외에는 false
+use_lld           = true             # 모든 플랫폼에서 기본값 true
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -636,9 +636,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

@@ -4,7 +4,7 @@ title: Gramatyka (EBNF)
 description: Pełna gramatyka leksykalna i składniowa języka Verum — autorytatywna specyfikacja.
 locale: "pl"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/pl/docs/reference/grammar-ebnf"
 ---
 
@@ -278,7 +278,8 @@ Podczas sprawdzania typów znaczniki takie jak `json#"…"`, `sql#"""…"""`, `r
 oraz `url#"…"` otrzymują odpowiadające im typy semantyczne (`JsonValue`,
 `SqlQuery`, `Regex`, `Url`, …) zamiast `Text`. Walidacja zawartości w czasie
 kompilacji przez `LiteralRegistry` uruchamia się w fazie `MacroExpansionPhase`
-(`verum_compiler::api::compile_with_config`), podczas gdy domyślny potok CLI
+(`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`),
+podczas gdy domyślny potok CLI
 `verum check` / `verum run` przypisuje obecnie typ nominalny bez walidacji
 zawartości literału; zobacz [Literały ze znacznikiem](/pl/docs/language/tagged-literals).
 

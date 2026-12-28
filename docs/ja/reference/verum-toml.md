@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum ドキュメント: Verum.toml。"
 locale: "ja"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "5e9d6dd1c307202e"
+canonicalSha256: "c7672ea5e8346bed"
 slug: "/ja/docs/reference/verum-toml"
 ---
 
@@ -171,7 +171,7 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 
 すべての `[profile.*]` サブテーブルの `verification` フィールドは、14 種類の小文字文字列のいずれかを受け付けます。内訳は、文法で認められた 13 の検証戦略と、ツール側専用の `none` センチネルです。各戦略は狭義単調増加の ν 順序数ラダー上に並んでいるため、昇格は常に一方向（緩い → 厳しい）で検査されます。
 
-`VerificationLevel` は（アンダースコアなしの）小文字のバリアント名でデシリアライズされるため、`[profile.*].verification` では 3 つの複数語戦略をアンダースコアなし（`complexitytyped`、`coherentstatic`、`coherentruntime`）で記述するのに対し、ソースレベルの `@verify(...)` 属性と `[verify].default_strategy` では文法のアンダースコア付き表記（`complexity_typed`、`coherent_static`、`coherent_runtime`）を使用します。
+`VerificationLevel` は（アンダースコアなしの）小文字のバリアント名でデシリアライズされるため、`[profile.*].verification` では 3 つの複数語戦略をアンダースコアなし（`complexitytyped`、`coherentstatic`、`coherentruntime`）で記述するのに対し、ソースレベルの `@verify(...)` 属性では文法のアンダースコア付き表記（`complexity_typed`、`coherent_static`、`coherent_runtime`）を使用します。`[verify].default_strategy` は 9 つのソルバー／検証戦略（`runtime`、`static`、`formal`、`proof`、`fast`、`thorough`、`reliable`、`certified`、`synthesize`）に対して検証を行い、`complexity_typed`、`coherent_static`、`coherent_runtime`、および `coherent` は拒否します。
 
 | `[profile.*].verification` | `@verify(...)` 表記 | ν 順序数 | 戦略 | 選択する場面 |
 |----------------------------|-------------------------|:---------:|----------|--------------|
@@ -272,7 +272,7 @@ Verum の形式検証サブシステム（量化子消去、補間、静的境�
 ```toml
 [verify.solver]
 # 戦略ディスパッチモード
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability（エイリアス: capability-based, smart）
 
 # 量化子消去
 [verify.solver.qe]
@@ -286,7 +286,7 @@ use_skolemization       = true
 # 補間 (Interpolation)
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # false の場合、project_onto_shared は入力をそのまま返す
@@ -309,7 +309,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # 分離論理 (Separation logic)
 [verify.solver.sep_logic]
@@ -335,7 +335,7 @@ max_solutions           = 100             # パレートフロントの上限。
                                           # （無制限ではない）
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # 並列ポートフォリオ
 [verify.solver.parallel]
@@ -352,8 +352,8 @@ cubes_per_worker        = 4
 # 検証キャッシュ（ビルド間での検証結果の再利用）
 [verify.solver.cache]
 max_size                = 2_000           # エントリ数
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # バイト単位の整数 (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # std::time::Duration テーブル（30 日）
 statistics_driven       = true            # コストの高いクエリのみキャッシュする
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -538,7 +538,7 @@ show_erased_proofs = false
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # Linux ではデフォルト true、それ以外では false
+use_lld           = true             # すべてのプラットフォームでデフォルト true
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -637,9 +637,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

@@ -4,7 +4,7 @@ title: "项目结构"
 description: "Verum 项目的组成结构 —— 文件、模块、可见性与工作区。"
 locale: "zh"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/zh/docs/getting-started/project-structure"
 ---
 
@@ -103,7 +103,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# 前瞻性配置节（当前有效控制项为 [llvm].target_triple / --target、
+# `strict_codegen` 与 `windows_subsystem` 已在代码生成中生效；
+# `target`、`opt_level`、`incremental`、`lto`、`codegen_units` 与 `panic`
+# 为前瞻性配置项（当前有效控制项为 [llvm].target_triple / --target、
 # [profile.*] 以及 [linker].lto）。
 target       = "native"        # "native" = 宿主机目标
 opt_level    = 2               # 0..3
@@ -422,9 +424,10 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 ```
 target/
 ├── debug/                      # `verum build` 输出
-│   ├── my-project              # 二进制文件（库项目则为 my-project.cog）
+│   ├── my-project              # 已编译的二进制文件（`target/<debug|release>/<cog.name>`）
 │   └── deps/                   # 按 cog 划分的目标文件
 ├── release/                    # `verum build --release` 输出
+├── cog-vbca/                   # `verum cog precompile` 归档文件（`.vbca`）
 ├── doc/                        # `verum doc` 输出（HTML 文档）
 └── .verum_cache/
     └── closure-hashes/         # `verum verify --closure-cache` 增量缓存

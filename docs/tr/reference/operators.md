@@ -4,7 +4,7 @@ title: Operatörler
 description: "Eksiksiz operatör tablosu — öncelik, birleşme yönü, aşırı yükleme protokolü."
 locale: "tr"
 canonicalId: "reference/operators"
-canonicalSha256: "7c67fb2a56d1a0dc"
+canonicalSha256: "aee6969a32f2a1a2"
 slug: "/tr/docs/reference/operators"
 ---
 
@@ -45,7 +45,7 @@ fn main() {
 
 | Önc. | Operatörler                                                      | Birleşme yönü | Aşırı yükleme protokolü   |
 |-----:|------------------------------------------------------------------|---------------|---------------------------|
-| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | sol           | `Index`, `IndexMut`, `Fn` / `FnMut` / `FnOnce` |
+| 1    | `.field`, `.method()`, `?.`, `[idx]`, `()`, `?`, `.await`        | sol           | `Index`, `IndexMut`       |
 | 2    | `-x`, `!x`, `~x`, `&x`, `&mut x`, `&checked x`, `&checked mut x`, `&unsafe x`, `&unsafe mut x`, `*x` | önek | `Neg`, `Not`, `Deref` |
 | 3    | `as` (tür dönüştürme)                                            | sol           | — (derleyici denetimli tür dönüştürme) |
 | 4    | `**` (üs)                                                        | sağ           | — (yerleşik sayısal)      |
@@ -58,22 +58,23 @@ fn main() {
 | 11   | `==`, `!=`, `<`, `<=`, `>`, `>=`, `in`, `is` / `is not`          | sol           | `Eq` / `PartialEq`, `Ord` / `PartialOrd` |
 | 12   | `&&` (mantıksal VE)                                              | sol           | kısa devre                |
 | 13   | `\|\|` (mantıksal VEYA)                                          | sol           | kısa devre                |
-| 14   | `..`, `..=` (aralık)                                             | birleşmesiz   | —                         |
-| 15   | `??` (null birleştirme)                                          | sağ           | —                         |
-| 16   | `->` / `implies`, `=>`, `<->` / `iff` (gerektirme / çift gerektirme) | sağ       | —                         |
-| 17   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | sağ         | `AddAssign`, `SubAssign`, … |
-| 18   | `\|>` (boru hattı)                                               | sol           | —                         |
+| 14   | `..`, `..=` (aralık)                                             | sol           | —                         |
+| 15   | `??` (null birleştirme), `->` / `implies`, `=>`, `<->` (gerektirme / çift gerektirme) | sağ | —                |
+| 16   | `=`, `+=`, `-=`, `*=`, `/=`, `%=`, `&=`, `\|=`, `^=`, `<<=`, `>>=` | sağ         | `AddAssign`, `SubAssign`, … |
+| 17   | `\|>` (boru hattı)                                               | sol           | —                         |
 
 **Daha küçük sayı = daha sıkı bağlanma.** `a + b * c` ifadesi
 `a + (b * c)` olarak ayrıştırılır; çünkü `*` (5), `+` (6) operatöründen
 daha sıkı bağlanır.
 
-**Aralıklar, null birleştirme ve gerektirme üç ayrı düzeyde yer alır**
-(14, 15 ve 16): `..` / `..=` işleci `??` işlecinden daha sıkı bağlanır;
-`??` ise `->` / `implies` / `=>` / `<->` / `iff` işleçlerinden daha sıkı
-bağlanır. Hem `??` hem de gerektirme operatörleri sağ birleşmelidir
-(`a ?? b ?? c` ifadesi `a ?? (b ?? c)` olarak ve `P implies Q implies R`
-ifadesi `P implies (Q implies R)` olarak gruplanır).
+**Aralıklar `??` ve gerektirmeden daha sıkı bağlanırken, `??` ve gerektirme
+operatörleri düzey 15'i paylaşır**: `..` / `..=` işleci düzey 14'te sol
+birleşmelidir ve `??`, `->` / `implies`, `=>` ile `<->` sağ birleşmeli
+düzey 15'i paylaşır (`a ?? b implies c` ifadesi `a ?? (b implies c)` olarak,
+`a ?? b ?? c` ifadesi `a ?? (b ?? c)` olarak ve `P implies Q implies R`
+ifadesi `P implies (Q implies R)` olarak gruplanır). `iff` sözcüğü genel
+bir ifade operatörü olarak değil, yalnızca `calc { ... }` kanıt zincirleri
+içinde bir adım ilişkisi olarak kabul edilir.
 
 **Üç bit düzeyinde operatör tek bir düzey değil, üç ayrı düzeydir** — C'deki
 gibi `&`, `^` operatöründen; `^` ise `|` operatöründen daha sıkıdır.
@@ -88,7 +89,7 @@ ayrıştırılır ve ardından tür denetleyicisi tarafından reddedilir (bir
 `a < b && b < c` yazın. `is` ve `in` de bu düzeyde yer alır.
 
 **Atama tüm sağ tarafı kapsar**: `x = a ?? b` ifadesi `x = (a ?? b)`
-şeklindedir. Yalnızca `|>` boru hattı (düzey 18) daha gevşektir; bu nedenle
+şeklindedir. Yalnızca `|>` boru hattı (düzey 17) daha gevşektir; bu nedenle
 `x = a |> f` ifadesi `(x = a) |> f` olarak gruplanır — değeri boruya
 aktarmak istiyorsanız parantez kullanın: `x = (a |> f)`.
 
@@ -122,7 +123,6 @@ uygulayın.
 | `a[i]`         | `Index<Idx>`             | `fn index(&self, i: Idx) -> &Self.Output`             |
 | `a[i] = v`     | `IndexMut<Idx>`          | `fn index_mut(&mut self, i: Idx) -> &mut Self.Output` |
 | `*a`           | `Deref<Target = T>`      | `fn deref(&self) -> &Self.Target`                     |
-| `a()`          | `FnOnce` / `FnMut` / `Fn`| (kapanım protokolleri — aşağıya bakın)                |
 
 `T: Neg<Output = Int>` için, `value` değeri `T` türünde bir kayıt olsa bile
 `-value` bir `Int` döndürür. Kalıtılan bir `Neg` kısıtı da aynı sonuç
@@ -136,17 +136,25 @@ hem Katman 0 hem de Katman 1 AOT genelinde işlenenin kanonik bildirici
 nominal sahibi üzerinden çözümlenir. Başka bir modüldeki aynı ada sahip bir
 tür, kardeş bir modülün operatör uygulamasını ele geçiremez.
 
-## Kapanım protokolleri {#closure-protocols}
+## Çağrılabilir kısıtlar {#closure-protocols}
 
-İşlev türleri üç biçimde gelir:
+Verum, Rust tarzı `Fn` / `FnMut` / `FnOnce` protokollerini **tanımlamaz**.
+Bunun yerine, yüksek mertebeden işlevler çağrılabilirleri doğrudan
+işlev-türü sözdizimiyle kısıtlar:
 
-- **`FnOnce`** — yakalanan değerleri tüketir; bir kez çağrılabilir.
-- **`FnMut`** — yakalananları değiştirebilir; birçok kez çağrılabilir.
-- **`Fn`** — yalnızca değişmez yakalamalara izin verir; birçok kez ve
-  yeniden girişli (re-entrant) olarak çağrılabilir.
+```verum
+fn apply<A, B>(f: fn(A) -> B, x: A) -> B {
+    f(x)
+}
 
-`FnMut: FnOnce` ve `Fn: FnMut: FnOnce` — daha yetenekli bir kapanım türü,
-daha az yetenekli olanı kapsar.
+fn run_with_log<T>(f: fn() -> T using [Logger]) -> T using [Logger] {
+    f()
+}
+```
+
+İşlev türleri ayrıca `async fn(...) -> ...`, `using [...]` bağlam
+tümcecikleri ve 2. mertebeden çok biçimli bağlayıcılarla (`fn<R>(...) -> ...`)
+birleşir.
 
 ## Aşırı yüklenemeyen operatörler {#non-overloadable-operators}
 
@@ -210,8 +218,11 @@ Bkz. [language/references](/tr/docs/language/references).
 derleyici geçici bir kopyadan kaçınarak `AddAssign` protokolünü çağırır:
 
 ```verum
-let mut xs = [1, 2, 3];
-xs += 4;                        // xs.add_assign(4) olarak açılır
+let mut total = 10;
+total += 4;                     // total.add_assign(4) olarak açılır
+
+let mut label = "hello";
+label += " world";              // Text, AddAssign<Text> uygular
 ```
 
 Her ikili aritmetik/bit düzeyinde operatörün bir `*Assign` karşılığı vardır.

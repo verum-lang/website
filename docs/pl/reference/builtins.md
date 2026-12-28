@@ -4,7 +4,7 @@ title: Funkcje wbudowane
 description: "Autorytatywny rejestr dostarczanych przez kompilator funkcji wbudowanych, typów prymitywnych i konstrukcji językowych bez makr w języku Verum."
 locale: "pl"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/pl/docs/reference/builtins"
 ---
 
@@ -264,14 +264,14 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// Wbudowana funkcja kompilatora obsługuje 2+ future; core.async eksportuje też join3, join4, join5.
+// Wbudowana funkcja kompilatora obsługuje 2+ future; core.async eksportuje też join3, join4, join_all (join5 znajduje się w core.async.select).
 ```
 
 `join(...)` jest obsługiwana przez kompilator jako **wariadyczna** funkcja
 wbudowana: przyjmuje dwa lub więcej future, odpytuje je współbieżnie i zwraca
 krotkę ich wyników o pasującej arności po zakończeniu każdego z nich (w
-odróżnieniu od funkcji `join3`, `join4` i `join5` o stałej arności
-eksportowanych przez `core.async`).
+odróżnieniu od funkcji pomocniczych `join3` i `join4` o stałej arności
+reeksportowanych przez `core.async` oraz `join5` w `core.async.select`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

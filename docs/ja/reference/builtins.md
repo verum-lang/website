@@ -4,7 +4,7 @@ title: 組み込み関数
 description: コンパイラが提供する Verum の組み込み関数、プリミティブ型、およびマクロを用いない言語構文の正規リファレンス。
 locale: "ja"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/ja/docs/reference/builtins"
 ---
 
@@ -257,13 +257,13 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// コンパイラ組み込みは 2 つ以上の future に対応。core.async は join3, join4, join5 もエクスポートします。
+// コンパイラ組み込みは 2 つ以上の future に対応。core.async は join3, join4, join_all もエクスポートします（join5 は core.async.select にあります）。
 ```
 
 `join(...)` はコンパイラが処理する**可変長引数**組み込み関数です。2 つ以上の
 future を受け取り、それらを並行してポーリングし、すべての future が完了した時点で
-一致するアリティの出力タプルへ解決します（`core.async` がエクスポートする固定アリティの
-`join3`、`join4`、`join5` 関数とは異なります）。
+一致するアリティの出力タプルへ解決します（`core.async` が再エクスポートする固定アリティの
+`join3` および `join4` ヘルパー、ならびに `core.async.select` の `join5` とは異なります）。
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

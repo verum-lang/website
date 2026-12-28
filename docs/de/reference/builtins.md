@@ -4,7 +4,7 @@ title: Eingebaute Funktionen
 description: Autoritatives Verzeichnis der vom Compiler bereitgestellten eingebauten Funktionen, primitiven Typen und makrolosen Sprachkonstrukte von Verum.
 locale: "de"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/de/docs/reference/builtins"
 ---
 
@@ -265,14 +265,15 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// Eingebaute Compilerfunktion unterstützt 2+ Futures; core.async exportiert außerdem join3, join4, join5.
+// Eingebaute Compilerfunktion unterstützt 2+ Futures; core.async exportiert außerdem join3, join4, join_all (join5 befindet sich in core.async.select).
 ```
 
 `join(...)` ist eine vom Compiler behandelte **variadische** eingebaute Funktion:
 Sie akzeptiert zwei oder mehr Futures, pollt alle nebenläufig und löst sich zu
 einem Tupel ihrer Ergebnisse mit passender Stelligkeit auf, sobald jedes Future
-abgeschlossen ist (im Unterschied zu den Funktionen fester Stelligkeit `join3`,
-`join4` und `join5`, die von `core.async` exportiert werden).
+abgeschlossen ist (im Unterschied zu den Hilfsfunktionen fester Stelligkeit
+`join3` und `join4`, die von `core.async` re-exportiert werden, sowie `join5` in
+`core.async.select`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

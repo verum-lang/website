@@ -4,7 +4,7 @@ title: Instalacja
 description: "Sprawdź dostępność wersji stabilnej, zainstaluj kompilację dev dla systemu Linux, macOS lub Windows albo zbuduj Verum ze źródeł."
 locale: "pl"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/pl/docs/getting-started/installation"
 ---
 
@@ -109,7 +109,7 @@ Wygenerowane programy AOT muszą przestrzegać poniższych ścisłych granic uru
 | macOS | `libSystem.B.dylib`; jawnie użyte frameworki GPU dodają zależności | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, bez MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Bezpośrednie wywołania systemowe jądra, bez libc | `_start` |
-| Embedded / bare-metal | Brak środowiska uruchomieniowego OS | `Reset_Handler` |
+| Embedded / bare-metal | Brak środowiska uruchomieniowego OS | Definiowany przez płytkę (dyrektywa `ENTRY` skryptu linkera lub `[linker].entry_point`) |
 | WASM-WASI | Importy hosta WASI | `_start` |
 
 `NoLibcConfig` opisuje natywną konfigurację konsolidatora, jednak część wywołań
@@ -520,11 +520,14 @@ Pozostałe aktywne sekcje obejmują `[dev_dependencies]`, `[build_dependencies]`
 `[safety]`, `[test]` oraz `[debug]`. Obecne muszą być wyłącznie pola, które
 nadpisujesz; wartości domyślne są wbudowane.
 
-Parser manifestu akceptuje również `[build]`, `[optimization]`, `[lto]`,
-`[pgo]` oraz `[cross_compile]` jako sekcje przyszłościowe, ale obecnie są one
+Parser manifestu akceptuje również `[optimization]`, `[lto]`, `[pgo]`,
+`[cross_compile]` oraz przyszłościowe klucze w `[build]` (`target`,
+`opt_level`, `incremental`, `lto`, `codegen_units`, `panic`), które obecnie są
 nieaktywne podczas generowania kodu — używaj `[profile.*]`,
 `[llvm].target_triple` (lub flagi CLI `--target`) oraz `[linker].lto` do
-aktywnego sterowania optymalizacją, celem oraz LTO.
+aktywnego sterowania optymalizacją, celem oraz LTO. W ramach `[build]` klucze
+`strict_codegen` oraz `windows_subsystem` są aktywnie podpięte do potoku
+budowania.
 
 Przypinanie konkretnej wersji toolchainu `verum` wewnątrz `verum.toml` nie
 jest obsługiwane — przypnij plik binarny na warstwie instalacji.

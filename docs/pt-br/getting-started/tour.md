@@ -4,7 +4,7 @@ title: "Tour pela Linguagem"
 description: "Um tour de dez minutos por Verum — tipos, protocolos, refinamentos, referências, contextos, concorrência, verificação e metaprogramação."
 locale: "pt-br"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/pt-br/docs/getting-started/tour"
 ---
 
@@ -103,9 +103,9 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 
 Predicados de refinamento fazem parte do tipo. Eles são verificados nas
 fronteiras onde valores fluem de não restringidos para refinados, e apagados
-em tempo de execução quando a prova tem sucesso. O roteador de capacidades SMT
-(`verum_smt::SmtBackendSwitcher`) escolhe o backend — um único adaptador ou um
-portfólio — com base na combinação de teorias do predicado.
+em tempo de execução quando a prova tem sucesso. O pipeline de verificação SMT
+escolhe um adaptador ou portfólio de acordo com a configuração `[verify]` /
+`[verify.solver]` e a combinação de teorias do predicado.
 
 ## 5. Referências em três níveis {#5-three-tier-references}
 

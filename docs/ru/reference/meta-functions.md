@@ -4,7 +4,7 @@ title: "Мета-функции"
 description: "Полный реестр функций времени компиляции с префиксом @ и примитивов компилятора в позиции выражения."
 locale: "ru"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/ru/docs/reference/meta-functions"
 ---
 
@@ -492,7 +492,8 @@ meta fn describe<T>() using [TypeInfo] {
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Загрузить байты файла относительно корня проекта | `E0410` для `@embed` (только мета-встроенная) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Рекурсивно сопоставить файлы проекта в лексикографическом порядке (макс. глубина обхода 64; поддерживает `*`, `?` и обособленное `**`) | `E0410` для `@embed_glob` (только мета-встроенная) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Прочитать текст UTF-8 относительно корня проекта | только мета-встроенная |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Разобрать корневую таблицу TOML-файла в `Map` времени компиляции | `E0410` для `@codegen` (только мета-встроенная) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Разобрать корневую таблицу TOML-файла в `Map` времени компиляции | только мета-встроенная |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Разобрать TOML-файл (`1` аргумент возвращает `Map<Text, Any>`); с `fn_name` (`2` аргумента) вызвать пользовательскую `meta fn` `fn_name` на этом `Map` и вернуть `Any` (обычно `List<Item>`) | `E0410` для `@codegen` (только мета-встроенная) |
 | `asset_exists(path)` | `(Text) -> Bool` | Проверить, существует ли путь к ресурсу | только мета-встроенная |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Перечислить записи каталога под корнем проекта | только мета-встроенная |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Вернуть `(size, mtime_ns, is_dir, is_file, is_symlink)` | только мета-встроенная |

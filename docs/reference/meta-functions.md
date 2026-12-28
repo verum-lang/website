@@ -482,7 +482,8 @@ directories:
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Load file bytes relative to project root | `E0410` as `@embed` (meta builtin only) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Recursively match project files in lexicographic order (max walk depth 64; supports `*`, `?`, and standalone `**`) | `E0410` as `@embed_glob` (meta builtin only) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Read UTF-8 text relative to project root | meta builtin only |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Parse a root-table TOML file into a compile-time `Map` | `E0410` as `@codegen` (meta builtin only) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Parse a root-table TOML file into a compile-time `Map` | meta builtin only |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Parse a TOML file (`1` arg returns `Map<Text, Any>`); with `fn_name` (`2` args), invoke user `meta fn` `fn_name` on that map and return `Any` (typically `List<Item>`) | `E0410` as `@codegen` (meta builtin only) |
 | `asset_exists(path)` | `(Text) -> Bool` | Check whether an asset path exists | meta builtin only |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | List directory entries under project root | meta builtin only |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Return `(size, mtime_ns, is_dir, is_file, is_symlink)` | meta builtin only |

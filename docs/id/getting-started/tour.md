@@ -4,7 +4,7 @@ title: Tur Bahasa
 description: Tur sepuluh menit tentang Verum — tipe, protokol, tipe penyempurnaan, referensi, konteks, konkurensi, verifikasi, dan pemrograman meta.
 locale: "id"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/id/docs/getting-started/tour"
 ---
 
@@ -104,9 +104,9 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 
 Predikat penyempurnaan adalah bagian dari tipe. Predikat ini diperiksa pada
 batas tempat nilai mengalir dari tak terkendala menjadi tersaring, dan
-dihapus saat waktu jalan ketika pembuktian berhasil. Perute kapabilitas SMT
-(`verum_smt::SmtBackendSwitcher`) memilih backend — satu adaptor tunggal atau
-portofolio — berdasarkan campuran teori dari predikat tersebut.
+dihapus saat waktu jalan ketika pembuktian berhasil. Alur verifikasi SMT memilih
+adaptor atau portofolio berdasarkan konfigurasi `[verify]` / `[verify.solver]`
+dan campuran teori dari predikat tersebut.
 
 ## 5. Referensi tiga tingkat {#5-three-tier-references}
 

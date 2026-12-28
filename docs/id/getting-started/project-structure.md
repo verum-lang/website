@@ -4,7 +4,7 @@ title: Struktur Proyek
 description: "Anatomi proyek Verum — berkas, modul, visibilitas, dan ruang kerja."
 locale: "id"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/id/docs/getting-started/project-structure"
 ---
 
@@ -108,7 +108,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# Bagian prospektif (kontrol aktif saat ini: [llvm].target_triple / --target,
+# `strict_codegen` dan `windows_subsystem` aktif di codegen;
+# `target`, `opt_level`, `incremental`, `lto`, `codegen_units`, dan `panic`
+# bersifat prospektif (kontrol aktif: [llvm].target_triple / --target,
 # [profile.*], dan [linker].lto).
 target       = "native"        # "native" = host
 opt_level    = 2               # 0..3
@@ -505,9 +507,10 @@ perlu memancarkan kode mengembalikan `TokenStream` — lihat
 ```
 target/
 ├── debug/                      # keluaran `verum build`
-│   ├── my-project              # biner (atau my-project.cog untuk pustaka)
+│   ├── my-project              # biner terkompilasi (`target/<debug|release>/<cog.name>`)
 │   └── deps/                   # berkas objek per cog
 ├── release/                    # keluaran `verum build --release`
+├── cog-vbca/                   # arsip `verum cog precompile` (`.vbca`)
 ├── doc/                        # keluaran `verum doc` (dokumen HTML)
 └── .verum_cache/
     └── closure-hashes/         # singgahan inkremental `verum verify --closure-cache`

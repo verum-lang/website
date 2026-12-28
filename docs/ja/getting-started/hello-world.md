@@ -4,7 +4,7 @@ title: Hello, World
 description: 初めての Verum プログラム — 基本的な print、篩型、そして SMT の動作を体験します。
 locale: "ja"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "86a1de45c5f2172e"
+canonicalSha256: "4b4991a949d42ad1"
 slug: "/ja/docs/getting-started/hello-world"
 ---
 
@@ -191,26 +191,27 @@ error<E500>: refinement constraint failed: {… > 0}
 error: compilation failed with 1 error
 ```
 
-`application` プロファイルの `verum build` は、静的検査で処理できない篩に対して実行時チェックへフォールバックします。独立したエントリポイントである `verum verify` は専用の SMT パイプラインを実行します。これは `verum_smt::SmtBackendSwitcher` を経由してルーティングされ、述語の理論の組み合わせに基づいてアダプタまたはポートフォリオを選択します。ソルバが証明した篩は実行時には消去され、解消できない篩は `application` プロファイルのもとで実行時アサーションへとフォールバックします。
+`application` プロファイルの `verum build` は、静的検査で処理できない篩に対して実行時チェックへフォールバックします。独立したエントリポイントである `verum verify` は専用の SMT 検証パイプラインを実行し、`[verify]` / `[verify.solver]` の設定と各述語の理論の組み合わせに応じてアダプタまたはポートフォリオを選択します。ソルバが証明した篩は実行時には消去され、解消できない篩は `application` プロファイルのもとで実行時アサーションへとフォールバックします。
 
 無制限な入力に対する篩（たとえば任意の `Text` パラメータから生成された f 文字列の長さの上界など）については、述語が選択されたソルバの決定可能フラグメントに収まるかどうかに SMT の能力が依存します。完全な判定マトリクスについては [verification/gradual-verification](/ja/docs/verification/gradual-verification) を参照してください。
 
 ## テストを追加する {#adding-a-test}
 
-`verum new` はすでに 2 つのスターターテスト（`test_example`、`test_semantic_types`）を含む `tests/main_test.vr` を生成しています。これから追加するテストと一緒にそれらも実行されるため、2 つではなく 4 つのテストが表示されても驚かないでください。`tests/greet_test.vr` を作成します。テストファイルは所属する cog に対する `mount` を必要としません。テストは同じ cog の一部であるため、`greet` はスコープ内にあります。
+テストを実行する前に、`src/main.vr` を上記の通過する `Port` / `format_endpoint` のバージョンに戻してください。`verum new` はすでに 2 つのスターターテスト（`test_example`、`test_semantic_types`）を含む `tests/main_test.vr` を生成しています。これから追加するテストと一緒にそれらも実行されるため、2 つではなく 4 つのテストが表示されても驚かないでください。`tests/endpoint_test.vr` を作成します。テストファイルは所属する cog に対する `mount` を必要としません。テストは同じ cog の一部であるため、`format_endpoint` はスコープ内にあります。
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -221,21 +222,15 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 ```
 
-`verum test` は各テストをネイティブバイナリとしてビルドして実行します（ヘッダの `tier=aot` がそれを示しています）。そのため初回実行時はテストごとに AOT コンパイルのコストがかかります。所要時間はそのコンパイル時間とマシンの性能に大きく左右されるため、ここでは省略しています。
-
-:::note{title="2つ目のテストで let result: Text と注釈を付けている理由"}
-
-`greet` は `Text` の篩型である `Greeting` を返します。その値に対して `.contains` を呼び出すと AOT メソッドディスパッチを経由しますが、現在の実装では基底型が失われてアボートしてしまいます。`verum test` はデフォルトで `tier=aot` で実行されるため、インタープリタでは通過しても AOT ではテストが失敗します。基底型を通じて束縛することでこれを回避できます。同じ値に対する `.len()` と `.is_empty()` は影響を受けないため、1 つ目のテストには型注釈が不要です。
-
-:::
+`verum test` は各テストをネイティブバイナリとしてビルドして実行します（ヘッダの `tier=aot` がそれを示しています）。そのため初回実行時はテストごとに AOT コンパイルのコストがかかります（即座にインタープリタで実行するには `--interp` を渡してください）。所要時間はそのコンパイル時間とマシンの性能に大きく左右されるため、ここでは省略しています。
 
 `@test` は関数をテストとしてマークします。テストはデフォルトで並列実行されます。テストのフィルタリングやオプションについては [tooling/cli](/ja/docs/tooling/cli) を参照してください。
 
@@ -245,7 +240,7 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 - `verum new` でプロジェクトを作成した。
 - コンパイラ組み込みの `print`（`using [...]` 句不要）を呼び出し、関数が `FileSystem`、`Logger`、カスタムの `IO` コンテキストなどの実行時依存関係を必要とする場合に `using [...]` で明示的に宣言する仕組みを確認した。
-- 戻り値の不変条件が証明可能になるよう入力を制限した、篩型チェック付きの関数を作成した。
+- 篩型 `Port` パラメータ（`Int { self >= 1 && self <= 65535 }`）を受け取り、呼び出し元の引数が静的に検査される関数を作成した。
 - `verum verify` が充足不可能な篩をコンパイルエラーとして拒否する様子を確認した。
 - テストを作成して実行した。
 

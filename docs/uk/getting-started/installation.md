@@ -4,7 +4,7 @@ title: Установлення
 description: "Як дізнатися, чи доступна стабільна версія Verum, встановити збірку dev для Linux, macOS або Windows і зібрати Verum із вихідного коду."
 locale: "uk"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/uk/docs/getting-started/installation"
 ---
 
@@ -110,7 +110,7 @@ Coq / Rocq та Isabelle/HOL. [Верифікація зовнішніми до�
 | macOS | `libSystem.B.dylib`; явно використані GPU-фреймворки додають залежності | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, без MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Прямі системні виклики ядра, без libc | `_start` |
-| Embedded / bare-metal | Без середовища виконання ОС | `Reset_Handler` |
+| Embedded / bare-metal | Без середовища виконання ОС | Визначається платою (директива `ENTRY` у скрипті компонувальника або `[linker].entry_point`) |
 | WASM-WASI | Імпорти хоста WASI | `_start` |
 
 `NoLibcConfig` описує нативну конфігурацію компонувальника, але деякі
@@ -515,11 +515,13 @@ solver_timeout_ms = 5000
 `[safety]`, `[test]` та `[debug]`. Обов’язково вказувати лише ті поля, які ви
 перевизначаєте; типові значення вбудовані.
 
-Парсер маніфесту також приймає `[build]`, `[optimization]`, `[lto]`,
-`[pgo]` і `[cross_compile]` як перспективні секції, проте наразі вони
+Парсер маніфесту також приймає `[optimization]`, `[lto]`, `[pgo]`,
+`[cross_compile]` та перспективні ключі в `[build]` (`target`,
+`opt_level`, `incremental`, `lto`, `codegen_units`, `panic`), які наразі
 інертні в кодогенерації — для активного керування оптимізацією, ціллю та LTO
 використовуйте `[profile.*]`, `[llvm].target_triple` (або прапорець CLI
-`--target`) і `[linker].lto`.
+`--target`) і `[linker].lto`. У межах `[build]` параметри `strict_codegen`
+та `windows_subsystem` активно підключені до конвеєра збирання.
 
 Фіксація конкретної версії інструментарію `verum` усередині `verum.toml`
 не підтримується — фіксуйте бінарний файл на рівні встановлення.

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документация Verum: Verum.toml."
 locale: "ru"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "5e9d6dd1c307202e"
+canonicalSha256: "c7672ea5e8346bed"
 slug: "/ru/docs/reference/verum-toml"
 ---
 
@@ -192,7 +192,7 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 
 Поле `verification` каждой подтаблицы `[profile.*]` принимает одну из четырнадцати строк в нижнем регистре: тринадцать стратегий верификации, допускаемых грамматикой, плюс доступный только на уровне инструментария маркер `none`. Стратегии упорядочены на строго монотонной ν-ординальной лестнице, поэтому повышения уровня всегда проверяются в одном направлении (слабый → строгий).
 
-Поскольку `VerificationLevel` десериализуется с именами вариантов в нижнем регистре (без подчёркиваний), `[profile.*].verification` записывает три составных названия стратегий без подчёркиваний (`complexitytyped`, `coherentstatic`, `coherentruntime`), тогда как атрибуты `@verify(...)` в исходном коде и `[verify].default_strategy` используют написание с подчёркиваниями из грамматики (`complexity_typed`, `coherent_static`, `coherent_runtime`).
+Поскольку `VerificationLevel` десериализуется с именами вариантов в нижнем регистре (без подчёркиваний), `[profile.*].verification` записывает три составных названия стратегий без подчёркиваний (`complexitytyped`, `coherentstatic`, `coherentruntime`), тогда как атрибуты `@verify(...)` в исходном коде используют написание с подчёркиваниями из грамматики (`complexity_typed`, `coherent_static`, `coherent_runtime`). `[verify].default_strategy` проверяется по девяти стратегиям решателя/верификации (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`) и отклоняет `complexity_typed`, `coherent_static`, `coherent_runtime` и `coherent`.
 
 | `[profile.*].verification` | Написание в `@verify(...)` | ν-ординал | Стратегия | Когда выбирать |
 |----------------------------|----------------------------|:---------:|-----------|----------------|
@@ -300,7 +300,7 @@ total_budget            = "60s"
 ```toml
 [verify.solver]
 # Режим диспетчеризации стратегий
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability (псевдонимы: capability-based, smart)
 
 # Исключение кванторов
 [verify.solver.qe]
@@ -314,7 +314,7 @@ use_skolemization       = true
 # Интерполяция
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # если false, project_onto_shared возвращает вход без изменений
@@ -337,7 +337,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # Логика разделения
 [verify.solver.sep_logic]
@@ -362,7 +362,7 @@ max_solutions           = 100             # ограничение фронта 
                                           # по умолчанию 100 (`unwrap_or(100)`), а НЕ «без ограничений»
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # Параллельный портфель
 [verify.solver.parallel]
@@ -379,8 +379,8 @@ cubes_per_worker        = 4
 # Кэш верификации (повторное использование результатов верификации между сборками)
 [verify.solver.cache]
 max_size                = 2_000           # записей
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # целое число байт (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # таблица std::time::Duration (30 дней)
 statistics_driven       = true            # кэшировать только дорогие запросы
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -565,7 +565,7 @@ show_erased_proofs = false
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # по умолчанию true на Linux, false в остальных ОС
+use_lld           = true             # по умолчанию true на всех платформах
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -675,9 +675,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

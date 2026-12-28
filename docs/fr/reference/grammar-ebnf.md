@@ -4,7 +4,7 @@ title: Grammaire (EBNF)
 description: La grammaire lexicale et syntaxique complète de Verum — la spécification de référence.
 locale: "fr"
 canonicalId: "reference/grammar-ebnf"
-canonicalSha256: "2f0b79fcfd34ce80"
+canonicalSha256: "77cd440f464c49cc"
 slug: "/fr/docs/reference/grammar-ebnf"
 ---
 
@@ -272,7 +272,7 @@ L’étiquette de format attribue un type sémantique nominal dédié par catég
 | Scientifique | `chem`, `music`, `geo` |
 | Personnalisé | tout `identifier` |
 
-Lors de la vérification des types, les étiquettes telles que `json#"…"`, `sql#"""…"""`, `rx#"…"` et `url#"…"` reçoivent leurs types sémantiques correspondants (`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) plutôt que `Text`. La validation du contenu à la compilation via `LiteralRegistry` s’exécute dans `MacroExpansionPhase` (`verum_compiler::api::compile_with_config`), tandis que le pipeline CLI par défaut `verum check` / `verum run` attribue actuellement le type nominal sans valider le contenu du littéral ; voir [Littéraux étiquetés](/fr/docs/language/tagged-literals).
+Lors de la vérification des types, les étiquettes telles que `json#"…"`, `sql#"""…"""`, `rx#"…"` et `url#"…"` reçoivent leurs types sémantiques correspondants (`JsonValue`, `SqlQuery`, `Regex`, `Url`, …) plutôt que `Text`. La validation du contenu à la compilation via `LiteralRegistry` s’exécute dans `MacroExpansionPhase` (`verum_compiler::api::compile` / `verum_compiler::api::run_common_pipeline`), tandis que le pipeline CLI par défaut `verum check` / `verum run` attribue actuellement le type nominal sans valider le contenu du littéral ; voir [Littéraux étiquetés](/fr/docs/language/tagged-literals).
 
 #### 1.4.5 Littéraux composites et contextuels {#1-4-5-composite-context-adaptive-literals}
 

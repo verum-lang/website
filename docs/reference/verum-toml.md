@@ -221,9 +221,12 @@ Because `VerificationLevel` deserializes with lowercase variant names
 (without underscores), `[profile.*].verification` spells the three
 multi-word strategies without underscores (`complexitytyped`,
 `coherentstatic`, `coherentruntime`), whereas source-level
-`@verify(...)` attributes and `[verify].default_strategy` use the
-grammar's underscore spellings (`complexity_typed`, `coherent_static`,
-`coherent_runtime`).
+`@verify(...)` attributes use the grammar's underscore spellings
+(`complexity_typed`, `coherent_static`, `coherent_runtime`).
+`[verify].default_strategy` validates against the nine solver/verification
+strategies (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`,
+`reliable`, `certified`, `synthesize`) and rejects `complexity_typed`,
+`coherent_static`, `coherent_runtime`, and `coherent`.
 
 | `[profile.*].verification` | `@verify(...)` spelling | ν-ordinal | Strategy | When to pick |
 |----------------------------|-------------------------|:---------:|----------|--------------|
@@ -351,7 +354,7 @@ Two consequences worth knowing:
 ```toml
 [verify.solver]
 # Strategy dispatch mode
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability (aliases: capability-based, smart)
 
 # Quantifier elimination
 [verify.solver.qe]
@@ -365,7 +368,7 @@ use_skolemization       = true
 # Interpolation
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # if false, project_onto_shared returns input verbatim
@@ -388,7 +391,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # Separation logic
 [verify.solver.sep_logic]
@@ -414,7 +417,7 @@ max_solutions           = 100             # Pareto-front cap; the field is
                                           # (`unwrap_or(100)`), NOT unbounded
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # Parallel portfolio
 [verify.solver.parallel]
@@ -431,8 +434,8 @@ cubes_per_worker        = 4
 # Verification cache (cross-build verification result reuse)
 [verify.solver.cache]
 max_size                = 2_000           # entries
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # integer bytes (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # std::time::Duration table (30 days)
 statistics_driven       = true            # cache only expensive queries
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -643,7 +646,7 @@ Full linker control (parsed by `verum_compiler`):
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # default true on Linux, false elsewhere
+use_lld           = true             # default true on all platforms
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -757,9 +760,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

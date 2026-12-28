@@ -4,7 +4,7 @@ title: Sprachtour
 description: Eine zehnminütige Tour durch Verum – Typen, Protokolle, Verfeinerungen, Referenzen, Kontexte, Nebenläufigkeit, Verifikation und Metaprogrammierung.
 locale: "de"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/de/docs/getting-started/tour"
 ---
 
@@ -103,9 +103,9 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 
 Verfeinerungsprädikate sind Teil des Typs. Sie werden an den
 Grenzen geprüft, an denen Werte von uneingeschränkten in verfeinerte Typen fließen, und
-zur Laufzeit entfernt, wenn der Beweis gelingt. Der SMT-Capability-Router
-(`verum_smt::SmtBackendSwitcher`) wählt das Backend – einen einzelnen Adapter oder
-ein Portfolio – basierend auf dem Theorienmix des Prädikats.
+zur Laufzeit entfernt, wenn der Beweis gelingt. Die SMT-Verifizierungspipeline wählt
+einen Adapter oder ein Portfolio gemäß der `[verify]`- / `[verify.solver]`-Konfiguration
+und dem Theorienmix des Prädikats.
 
 ## 5. Dreistufige Referenzen {#5-three-tier-references}
 

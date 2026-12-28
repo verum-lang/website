@@ -4,7 +4,7 @@ title: "Встроенные функции"
 description: "Нормативный реестр встроенных функций компилятора Verum, примитивных типов и безмакросных конструкций языка."
 locale: "ru"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/ru/docs/reference/builtins"
 ---
 
@@ -266,14 +266,14 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// Встроенная в компилятор форма поддерживает 2+ футур; core.async также экспортирует join3, join4, join5.
+// Встроенная в компилятор форма поддерживает 2+ футур; core.async также экспортирует join3, join4, join_all (join5 находится в core.async.select).
 ```
 
 `join(...)` — это **вариативная** встроенная функция, обрабатываемая компилятором:
 она принимает две или более футур, опрашивает их конкурентно и возвращает кортеж
 их результатов соответствующей арности после завершения каждой футуры (в отличие
-от функций фиксированной арности `join3`, `join4` и `join5`, экспортируемых
-модулем `core.async`).
+от вспомогательных функций фиксированной арности `join3` и `join4`,
+реэкспортируемых модулем `core.async`, и `join5` в `core.async.select`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

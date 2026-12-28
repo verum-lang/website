@@ -229,9 +229,9 @@ error: compilation failed with 1 error
 
 `verum build` in the `application` profile falls back to runtime
 checks for refinements the static check cannot dispatch. The separate
-`verum verify` entry point runs the dedicated SMT pipeline — routed
-through `verum_smt::SmtBackendSwitcher`, which picks an adapter or a
-portfolio based on the theory mix of the predicate. Refinements that
+`verum verify` entry point runs the dedicated SMT verification pipeline,
+selecting an adapter or portfolio according to `[verify]` / `[verify.solver]`
+configuration and the theory mix of each predicate. Refinements that
 the solver proves are erased at runtime; refinements it cannot
 discharge fall through to runtime assertions under `application`.
 
@@ -244,25 +244,28 @@ for the full decision matrix.
 
 ## Adding a test
 
-`verum new` already scaffolded `tests/main_test.vr` with two starter
-tests (`test_example`, `test_semantic_types`) — those run alongside
-the ones you add now, so don't be surprised to see four tests instead
-of two. Create `tests/greet_test.vr`. A test file needs no `mount` for
-the cog it belongs to; `greet` is in scope because the test is part of
+Restore `src/main.vr` to the passing `Port` / `format_endpoint` version
+above before running tests. `verum new` already scaffolded
+`tests/main_test.vr` with two starter tests (`test_example`,
+`test_semantic_types`) — those run alongside the ones you add now, so
+don't be surprised to see four tests instead of two. Create
+`tests/endpoint_test.vr`. A test file needs no `mount` for the cog it
+belongs to; `format_endpoint` is in scope because the test is part of
 the same cog:
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -273,8 +276,8 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
@@ -283,20 +286,9 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` builds and runs each test as a native binary — the
 `tier=aot` in the header — so the first run pays an AOT compile per
-test. The durations are elided here because they are dominated by that
-compile and by your machine.
-
-:::note{title="Why let result: Text in the second test"}
-
-`greet` returns `Greeting`, a refinement of `Text`. Calling `.contains`
-on that value goes through AOT method dispatch, which currently loses
-the base type and aborts — `verum test` runs at `tier=aot` by default,
-so the test would fail there while passing under the interpreter.
-Binding through the base type avoids it. `.len()` and `.is_empty()` on
-the same value are unaffected, which is why the first
-test needs no annotation.
-
-:::
+test (pass `--interp` for instant interpreter execution). The durations
+are elided here because they are dominated by that compile and by your
+machine.
 
 `@test` marks a function as a test. Tests run in parallel by default;
 see [tooling/cli](/docs/tooling/cli) for test filtering and options.
@@ -310,8 +302,9 @@ You:
   clause) and saw how runtime dependencies such as `FileSystem`,
   `Logger`, or a custom `IO` context are declared explicitly with
   `using [...]` when a function needs them.
-- Wrote a refinement-type-checked function with a bounded input so its
-  return invariant is provable.
+- Wrote a function taking a refined `Port` parameter
+  (`Int { self >= 1 && self <= 65535 }`) whose call-site arguments are
+  checked statically.
 - Saw `verum verify` reject an unsatisfiable refinement with a
   compile-time error.
 - Wrote and ran tests.

@@ -4,7 +4,7 @@ title: 安装
 description: "查看稳定版的发布情况，安装适用于 Linux、macOS 或 Windows 的开发版，或从源码构建 Verum。"
 locale: "zh"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/zh/docs/getting-started/installation"
 ---
 
@@ -82,7 +82,7 @@ SMT 后端已内置于二进制文件中，并通过能力配置文件进行路�
 | macOS | `libSystem.B.dylib`；显式使用的 GPU 框架会增加相应依赖 | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`，无 MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | 直接内核系统调用，无 libc | `_start` |
-| 嵌入式 / 裸机 | 无操作系统运行时 | `Reset_Handler` |
+| 嵌入式 / 裸机 | 无操作系统运行时 | 由开发板定义（链接脚本 `ENTRY` 或 `[linker].entry_point`） |
 | WASM-WASI | WASI 宿主导入 | `_start` |
 
 `NoLibcConfig` 描述了原生链接器配置，但某些编译器驱动的链接过程仍可能使用默认库，并且终端输出路径仍保留了部分特定于目标平台的迁移工作。普通数值打印使用自有格式化器及通用的目标感知写入器；聚焦型生成代码检查并不能为所有运行时路径或已发布二进制文件提供认证。因此，选择 AOT 或 `--static-link` 本身并不证明符合无 libc 一致性。请使用[验证流程](/zh/docs/architecture/no-libc-architecture#5-verification-procedure)审计实际输出。要声明产物为静态 ELF，必须实际检查生成的 ELF 文件，而不能仅凭目标三元组或编译成功来外推。
@@ -415,7 +415,7 @@ solver_timeout_ms = 5000
 
 其他生效中的配置节包括：`[dev_dependencies]`、`[build_dependencies]`、`[features]`、`[profile]`、`[workspace]`、`[lsp]`、`[registry]`、`[linker]`（包括 `[linker].lto = "thin" | "full"`）、`[types]`、`[runtime]`、`[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]` 和 `[debug]`。只需填写你要覆盖的字段即可；默认值已全部内置。
 
-清单解析器也接受 `[build]`、`[optimization]`、`[lto]`、`[pgo]` 和 `[cross_compile]` 作为面向未来的配置节，但它们目前在代码生成中不起作用——请使用 `[profile.*]`、`[llvm].target_triple`（或 CLI `--target`）以及 `[linker].lto` 来进行实际的优化、目标平台与 LTO 控制。
+清单解析器也接受 `[optimization]`、`[lto]`、`[pgo]`、`[cross_compile]` 以及 `[build]` 中面向未来的键（`target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`），但它们目前在代码生成中不起作用——请使用 `[profile.*]`、`[llvm].target_triple`（或 CLI `--target`）以及 `[linker].lto` 来进行实际的优化、目标平台与 LTO 控制。在 `[build]` 中，`strict_codegen` 和 `windows_subsystem` 已实际接入构建管线。
 
 不支持在 `verum.toml` 清单文件内固定特定的 `verum` 工具链版本——请改为在安装层固定二进制版本。
 

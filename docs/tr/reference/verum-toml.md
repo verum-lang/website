@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum belgeleri: Verum.toml."
 locale: "tr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "5e9d6dd1c307202e"
+canonicalSha256: "c7672ea5e8346bed"
 slug: "/tr/docs/reference/verum-toml"
 ---
 
@@ -233,9 +233,12 @@ merdiven üzerinde sıralanmıştır.
 durumdan çıkarıldığı için `[profile.*].verification` üç çok sözcüklü
 stratejiyi alt çizgisiz yazar (`complexitytyped`, `coherentstatic`,
 `coherentruntime`); buna karşılık kaynak düzeyindeki `@verify(...)`
-öznitelikleri ve `[verify].default_strategy` dil bilgisinin alt çizgili
-yazımlarını (`complexity_typed`, `coherent_static`, `coherent_runtime`)
-kullanır.
+öznitelikleri dil bilgisinin alt çizgili yazımlarını (`complexity_typed`,
+`coherent_static`, `coherent_runtime`) kullanır.
+`[verify].default_strategy`, dokuz çözücü/doğrulama stratejisine
+(`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`,
+`certified`, `synthesize`) göre doğrulama yapar ve `complexity_typed`,
+`coherent_static`, `coherent_runtime` ile `coherent` değerlerini reddeder.
 
 | `[profile.*].verification` | `@verify(...)` yazımı | ν-ordinal | Strateji | Ne zaman seçilmeli |
 |---|---|:-:|---|---|
@@ -365,7 +368,7 @@ Bilinmesi gereken iki sonuç:
 ```toml
 [verify.solver]
 # Strateji dağıtım modu
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability (takma adlar: capability-based, smart)
 
 # Niceleyici eleme
 [verify.solver.qe]
@@ -379,7 +382,7 @@ use_skolemization       = true
 # Ara değerleme (interpolation)
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # false ise project_onto_shared girdiyi olduğu gibi döndürür
@@ -402,7 +405,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # Ayrım mantığı (separation logic)
 [verify.solver.sep_logic]
@@ -427,7 +430,7 @@ max_solutions           = 100             # Pareto ön sınırı; alan `Maybe<us
                                           # anahtarı atlayın
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # Paralel portföy
 [verify.solver.parallel]
@@ -444,8 +447,8 @@ cubes_per_worker        = 4
 # Doğrulama önbelleği (derlemeler arası doğrulama sonucu yeniden kullanımı)
 [verify.solver.cache]
 max_size                = 2_000           # girdi sayısı
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # tam sayı bayt (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # std::time::Duration tablosu (30 gün)
 statistics_driven       = true            # yalnızca pahalı sorguları önbellekle
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -659,7 +662,7 @@ Tam bağlayıcı denetimi (`verum_compiler` tarafından ayrıştırılır):
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # Linux'ta varsayılan true, diğerlerinde false
+use_lld           = true             # tüm platformlarda varsayılan true
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -777,9 +780,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

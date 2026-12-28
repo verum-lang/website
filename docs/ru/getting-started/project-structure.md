@@ -4,7 +4,7 @@ title: Структура проекта
 description: Устройство проекта Verum — файлы, модули, видимость и рабочие пространства.
 locale: "ru"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/ru/docs/getting-started/project-structure"
 ---
 
@@ -108,7 +108,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# Секция на будущее (активные элементы управления сегодня: [llvm].target_triple / --target,
+# `strict_codegen` и `windows_subsystem` активны в кодогенерации;
+# `target`, `opt_level`, `incremental`, `lto`, `codegen_units` и `panic`
+# перспективны на будущее (активные элементы управления: [llvm].target_triple / --target,
 # [profile.*] и [linker].lto).
 target       = "native"        # "native" = хост
 opt_level    = 2               # 0..3
@@ -487,9 +489,10 @@ meta fn schema_text() -> Text using [BuildAssets, CompileDiag] {
 ```
 target/
 ├── debug/                      # результат `verum build`
-│   ├── my-project              # бинарный файл (или my-project.cog для библиотек)
+│   ├── my-project              # скомпилированный бинарный файл (`target/<debug|release>/<cog.name>`)
 │   └── deps/                   # объектные файлы для каждого cog
 ├── release/                    # результат `verum build --release`
+├── cog-vbca/                   # архивы `verum cog precompile` (`.vbca`)
 ├── doc/                        # результат `verum doc` (HTML-документация)
 └── .verum_cache/
     └── closure-hashes/         # инкрементальный кэш `verum verify --closure-cache`

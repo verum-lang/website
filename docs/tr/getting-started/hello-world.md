@@ -4,7 +4,7 @@ title: "Merhaba, Dünya"
 description: "İlk Verum programınız — klasik çıktı yazdırma, bir iyileştirme türü ve iş başında SMT."
 locale: "tr"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "86a1de45c5f2172e"
+canonicalSha256: "4b4991a949d42ad1"
 slug: "/tr/docs/getting-started/hello-world"
 ---
 
@@ -236,9 +236,10 @@ error: compilation failed with 1 error
 
 `application` profilindeki `verum build`, durağan denetimin gidemediği
 iyileştirmeler için çalışma zamanı denetimlerine geri döner. Ayrı
-`verum verify` giriş noktası ise yüklemin teori karışımına göre bir bağdaştırıcı
-veya portföy seçen `verum_smt::SmtBackendSwitcher` üzerinden yönlendirilen özel SMT
-işlem hattını çalıştırır. Çözücünün kanıtladığı iyileştirmeler çalışma zamanında
+`verum verify` giriş noktası ise `[verify]` / `[verify.solver]`
+yapılandırmasına ve her yüklemin teori karışımına göre bir bağdaştırıcı
+veya portföy seçerek özel SMT doğrulama işlem hattını çalıştırır.
+Çözücünün kanıtladığı iyileştirmeler çalışma zamanında
 silinir; gideremediği iyileştirmeler `application` altında çalışma zamanı
 doğrulamalarına düşer.
 
@@ -251,25 +252,28 @@ sayfasına bakın.
 
 ## Bir test ekleyin {#adding-a-test}
 
-`verum new`, iki başlangıç testiyle (`test_example`, `test_semantic_types`)
-birlikte `tests/main_test.vr` dosyasını zaten oluşturmuştur — bunlar şimdi
+Testleri çalıştırmadan önce `src/main.vr` dosyasını yukarıdaki başarılı
+`Port` / `format_endpoint` sürümüne geri döndürün. `verum new`, iki
+başlangıç testiyle (`test_example`, `test_semantic_types`) birlikte
+`tests/main_test.vr` dosyasını zaten oluşturmuştur — bunlar şimdi
 ekleyeceklerinizle birlikte çalışır; dolayısıyla iki yerine dört test
-gördüğünüzde şaşırmayın. `tests/greet_test.vr` dosyasını oluşturun. Bir test
-dosyası ait olduğu cog için `mount` gerektirmez; test aynı cog'un parçası olduğu
-için `greet` kapsam içindedir:
+gördüğünüzde şaşırmayın. `tests/endpoint_test.vr` dosyasını oluşturun. Bir
+test dosyası ait olduğu cog için `mount` gerektirmez; test aynı cog'un
+parçası olduğu için `format_endpoint` kapsam içindedir:
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -280,8 +284,8 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
@@ -290,20 +294,9 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` her testi yerel bir ikili dosya olarak derler ve çalıştırır —
 başlıktaki `tier=aot` bunu gösterir — bu nedenle ilk çalıştırma her test için
-bir AOT derleme maliyeti öder. Süreler burada o derleme ve makineniz tarafından
-belirlendiği için atlanmıştır.
-
-:::note{title="İkinci testte neden let result: Text kullanıldı"}
-
-`greet`, `Text` türünün bir iyileştirmesi olan `Greeting` döndürür. Bu değer
-üzerinde `.contains` çağırmak AOT yöntem dağıtımından geçer; bu da şu anda
-temel türü kaybedip sonlanmaya yol açmaktadır — `verum test` varsayılan olarak
-`tier=aot` düzeyinde çalıştığından test yorumlayıcı altında geçerken burada
-başarısız olurdu. Temel tür üzerinden bağlamak bunu önler. Aynı değer
-üzerindeki `.len()` ve `.is_empty()` çağrıları etkilenmez; ilk testin tür
-ek açıklamasına gereksinim duymamasının nedeni budur.
-
-:::
+bir AOT derleme maliyeti öder (anında yorumlayıcı çalıştırması için `--interp`
+geçirin). Süreler burada o derleme ve makineniz tarafından belirlendiği için
+atlanmıştır.
 
 `@test` bir fonksiyonu test olarak işaretler. Testler varsayılan olarak paralel
 çalışır; test filtreleme ve seçenekleri için
@@ -318,8 +311,9 @@ ek açıklamasına gereksinim duymamasının nedeni budur.
   çağırdınız ve `FileSystem`, `Logger` veya özel bir `IO` bağlamı gibi çalışma
   zamanı bağımlılıklarının bir fonksiyon gerektirdiğinde `using [...]` ile nasıl
   açıkça bildirildiğini gördünüz.
-- Dönüş değişmezinin kanıtlanabilmesi için girdisi sınırlandırılmış, iyileştirme
-  türüyle denetlenen bir fonksiyon yazdınız.
+- Çağrı yeri argümanları durağan olarak denetlenen, iyileştirilmiş bir `Port`
+  parametresi (`Int { self >= 1 && self <= 65535 }`) alan bir fonksiyon
+  yazdınız.
 - `verum verify` komutunun sağlanamayan bir iyileştirmeyi derleme zamanı
   hatasıyla reddettiğini gördünüz.
 - Testler yazdınız ve çalıştırdınız.

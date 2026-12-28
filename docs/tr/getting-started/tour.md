@@ -4,7 +4,7 @@ title: Dil Turu
 description: "Verum'da on dakikalık bir tur — türler, protokoller, iyileştirme türleri, referanslar, bağlamlar, eşzamanlılık, doğrulama ve metaprogramlama."
 locale: "tr"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/tr/docs/getting-started/tour"
 ---
 
@@ -104,9 +104,9 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 
 İyileştirme yüklemleri (refinement predicates) türün bir parçasıdır. Değerlerin
 kısıtsızdan iyileştirilmişe aktığı sınırlarda denetlenir ve kanıt başarılı
-olduğunda çalışma zamanında silinirler. SMT yetenek yönlendiricisi
-(`verum_smt::SmtBackendSwitcher`), yüklemin kuram karışımına göre arka ucu — tek
-bir bağdaştırıcı veya bir portföy — seçer.
+olduğunda çalışma zamanında silinirler. SMT doğrulama hattı, `[verify]` /
+`[verify.solver]` yapılandırmasına ve yüklemin kuram karışımına göre bir
+bağdaştırıcı veya portföy seçer.
 
 ## 5. Üç katmanlı referanslar {#5-three-tier-references}
 

@@ -4,7 +4,7 @@ title: Installazione
 description: "Verifica la disponibilità delle versioni stabili, installa una build dev per Linux, macOS o Windows oppure compila Verum dai sorgenti."
 locale: "it"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/it/docs/getting-started/installation"
 ---
 
@@ -107,7 +107,7 @@ I programmi AOT generati devono rispettare questi rigorosi confini di runtime:
 | macOS | `libSystem.B.dylib`; i framework GPU usati esplicitamente aggiungono dipendenze | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, nessuna MSVC CRT / UCRT | `mainCRTStartup` |
 | FreeBSD | Syscall dirette al kernel, senza libc | `_start` |
-| Embedded / bare-metal | Nessun runtime OS | `Reset_Handler` |
+| Embedded / bare-metal | Nessun runtime OS | Definito dalla scheda (`ENTRY` nello script del linker o `[linker].entry_point`) |
 | WASM-WASI | Import host WASI | `_start` |
 
 `NoLibcConfig` descrive la configurazione del linker nativo, ma alcuni
@@ -512,11 +512,13 @@ Altre sezioni attive includono `[dev_dependencies]`, `[build_dependencies]`,
 `[safety]`, `[test]` e `[debug]`. Devono essere presenti solo i campi che
 sovrascrivi; i valori predefiniti sono integrati.
 
-Il parser del manifest accetta anche `[build]`, `[optimization]`, `[lto]`,
-`[pgo]` e `[cross_compile]` come sezioni predisposte per sviluppi futuri, ma
-al momento sono inerti nella generazione di codice — usa `[profile.*]`,
-`[llvm].target_triple` (o `--target` da CLI) e `[linker].lto` per i controlli
-attivi di ottimizzazione, target e LTO.
+Il parser del manifest accetta anche `[optimization]`, `[lto]`, `[pgo]`,
+`[cross_compile]` e chiavi `[build]` predisposte per sviluppi futuri (`target`,
+`opt_level`, `incremental`, `lto`, `codegen_units`, `panic`), che al momento sono
+inerti nella generazione di codice — usa `[profile.*]`, `[llvm].target_triple`
+(o `--target` da CLI) e `[linker].lto` per i controlli attivi di
+ottimizzazione, target e LTO. All'interno di `[build]`, `strict_codegen` e
+`windows_subsystem` sono collegati attivamente alla pipeline di build.
 
 Fissare una versione specifica della toolchain `verum` all'interno di
 `verum.toml` non è supportato — fissa il binario a livello di installazione.

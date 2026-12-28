@@ -4,7 +4,7 @@ title: Funzioni built-in
 description: "Registro autorevole delle funzioni built-in fornite dal compilatore Verum, dei tipi primitivi e dei costrutti linguistici privi di macro."
 locale: "it"
 canonicalId: "reference/builtins"
-canonicalSha256: "ea8a8f12d93ac697"
+canonicalSha256: "93fdbcac0826f541"
 slug: "/it/docs/reference/builtins"
 ---
 
@@ -264,14 +264,14 @@ async fn join<A, B, FA: Future<Output = A>, FB: Future<Output = B>>(
     fut_a: FA,
     fut_b: FB,
 ) -> (A, B);
-// Compiler built-in supports 2+ futures; core.async also exports join3, join4, join5.
+// Compiler built-in supports 2+ futures; core.async also exports join3, join4, join_all (join5 lives in core.async.select).
 ```
 
 `join(...)` è un built-in **variadico** gestito dal compilatore: accetta due o
 più future, ne esegue il polling in concorrenza e si risolve in una tupla dei
 loro risultati con arità corrispondente una volta che ogni future è completato
-(distinto dalle funzioni ad arità fissa `join3`, `join4` e `join5` esportate
-da `core.async`).
+(distinto dagli helper ad arità fissa `join3` e `join4` riesportati da
+`core.async`, e `join5` in `core.async.select`).
 
 ```verum
 async fn load_page() -> Page using [Http, Database] {

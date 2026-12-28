@@ -4,7 +4,7 @@ title: "Funkcje meta"
 description: "Kompletny rejestr funkcji czasu kompilacji z prefiksem @ oraz prymitywów kompilatora w pozycji wyrażenia."
 locale: "pl"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/pl/docs/reference/meta-functions"
 ---
 
@@ -497,7 +497,8 @@ skonfigurowanych katalogów zasobów:
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | Wczytuje bajty pliku względem katalogu głównego projektu | `E0410` jako `@embed` (tylko funkcja meta) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | Rekurencyjnie dopasowuje pliki projektu w porządku leksykograficznym (maks. głębokość przeszukiwania 64; obsługuje `*`, `?` i samodzielne `**`) | `E0410` jako `@embed_glob` (tylko funkcja meta) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | Odczytuje tekst UTF-8 względem katalogu głównego projektu | tylko funkcja meta |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | Parsuje główną tabelę pliku TOML do mapy `Map` czasu kompilacji | `E0410` jako `@codegen` (tylko funkcja meta) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | Parsuje główną tabelę pliku TOML do mapy `Map` czasu kompilacji | tylko funkcja meta |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | Parsuje plik TOML (`1` argument zwraca `Map<Text, Any>`); z `fn_name` (`2` argumenty) wywołuje funkcję użytkownika `meta fn` `fn_name` na tej mapie i zwraca `Any` (zazwyczaj `List<Item>`) | `E0410` jako `@codegen` (tylko funkcja meta) |
 | `asset_exists(path)` | `(Text) -> Bool` | Sprawdza, czy ścieżka zasobu istnieje | tylko funkcja meta |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | Zwraca listę wpisów katalogu w obrębie katalogu głównego projektu | tylko funkcja meta |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | Zwraca `(size, mtime_ns, is_dir, is_file, is_symlink)` | tylko funkcja meta |

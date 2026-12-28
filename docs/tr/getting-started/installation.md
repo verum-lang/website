@@ -4,7 +4,7 @@ title: Kurulum
 description: "Kararlı sürüm durumunu kontrol edin, Linux, macOS veya Windows için bir dev derlemesi kurun ya da Verum'u kaynak koddan derleyin."
 locale: "tr"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/tr/docs/getting-started/installation"
 ---
 
@@ -110,7 +110,7 @@ Isabelle/HOL'dur. [Harici kanıtlayıcı doğrulaması](/tr/docs/architecture/ex
 | macOS | `libSystem.B.dylib`; açıkça kullanılan GPU çerçeveleri bağımlılık ekler | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`, MSVC CRT / UCRT yok | `mainCRTStartup` |
 | FreeBSD | Doğrudan çekirdek sistem çağrıları, libc yok | `_start` |
-| Gömülü / bare-metal | İşletim sistemi çalışma zamanı yok | `Reset_Handler` |
+| Gömülü / bare-metal | İşletim sistemi çalışma zamanı yok | Karta göre tanımlı (bağlayıcı betiği `ENTRY` veya `[linker].entry_point`) |
 | WASM-WASI | WASI ana makine içe aktarmaları | `_start` |
 
 `NoLibcConfig` yerel bağlayıcı yapılandırmasını tanımlar, ancak bazı
@@ -522,11 +522,13 @@ Diğer etkin bölümler `[dev_dependencies]`, `[build_dependencies]`,
 `[safety]`, `[test]` ve `[debug]` bölümlerini içerir. Yalnızca geçersiz
 kıldığınız alanların bulunması gerekir; varsayılanlar yerleşiktir.
 
-Manifest ayrıştırıcısı ileriye dönük bölümler olarak `[build]`,
-`[optimization]`, `[lto]`, `[pgo]` ve `[cross_compile]` bölümlerini de
-kabul eder, ancak bunlar şu anda kod üretiminde etkisizdir — etkin
-eniyileme, hedef ve LTO denetimleri için `[profile.*]`,
-`[llvm].target_triple` (veya CLI `--target`) ve `[linker].lto` kullanın.
+Manifest ayrıştırıcısı `[optimization]`, `[lto]`, `[pgo]`,
+`[cross_compile]` bölümlerini ve ileriye dönük `[build]` anahtarlarını
+(`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`) da
+kabul eder; bunlar şu anda kod üretiminde etkisizdir — etkin eniyileme,
+hedef ve LTO denetimleri için `[profile.*]`, `[llvm].target_triple` (veya
+CLI `--target`) ve `[linker].lto` kullanın. `[build]` içinde `strict_codegen`
+ve `windows_subsystem` derleme işlem hattına etkin biçimde bağlıdır.
 
 `verum.toml` içinde belirli bir `verum` araç zinciri sürümünü sabitlemek
 desteklenmez — bunun yerine ikili dosyayı kurulum katmanında sabitleyin.

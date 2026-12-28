@@ -4,7 +4,7 @@ title: 메타 함수
 description: "@ 접두사 컴파일 타임 함수 및 표현식 위치 컴파일러 기본 연산의 전체 레지스트리."
 locale: "ko"
 canonicalId: "reference/meta-functions"
-canonicalSha256: "b8ea2caf7c83f081"
+canonicalSha256: "406e611dce96666a"
 slug: "/ko/docs/reference/meta-functions"
 ---
 
@@ -414,7 +414,8 @@ meta fn describe<T>() using [TypeInfo] {
 | `include_bytes(path)` / `embed(path)` | `(Text) -> Bytes` | 프로젝트 루트 기준 파일 바이트 로드 | `@embed`로는 `E0410` (메타 내장 함수 전용) |
 | `embed_glob(pattern)` | `(Text) -> List<(Text, Bytes)>` | 사전순으로 프로젝트 파일 재귀 매칭(최대 탐색 깊이 64; `*`, `?`, 단독 `**` 지원) | `@embed_glob`으로는 `E0410` (메타 내장 함수 전용) |
 | `load_text(path)` / `include_str(path)` | `(Text) -> Text` | 프로젝트 루트 기준 UTF-8 텍스트 읽기 | 메타 내장 함수 전용 |
-| `load_toml(path)` / `codegen(path, fn)` | `(Text) -> Map<Text, Any>` | 루트 테이블 TOML 파일을 컴파일 타임 `Map`으로 파싱 | `@codegen`으로는 `E0410` (메타 내장 함수 전용) |
+| `load_toml(path)` | `(Text) -> Map<Text, Any>` | 루트 테이블 TOML 파일을 컴파일 타임 `Map`으로 파싱 | 메타 내장 함수 전용 |
+| `codegen(path [, fn_name])` | `(Text [, Text]) -> Any` | TOML 파일 파싱(인자 `1`개일 때는 `Map<Text, Any>` 반환); `fn_name`이 있을 때(인자 `2`개)는 해당 맵에 대해 사용자 `meta fn` `fn_name`을 호출하고 `Any`(일반적으로 `List<Item>`) 반환 | `@codegen`으로는 `E0410` (메타 내장 함수 전용) |
 | `asset_exists(path)` | `(Text) -> Bool` | 애셋 경로 존재 여부 확인 | 메타 내장 함수 전용 |
 | `asset_list_dir(path)` | `(Text) -> List<Text>` | 프로젝트 루트 아래의 디렉터리 항목 나열 | 메타 내장 함수 전용 |
 | `asset_metadata(path)` | `(Text) -> (UInt, UInt, Bool, Bool, Bool)` | `(size, mtime_ns, is_dir, is_file, is_symlink)` 반환 | 메타 내장 함수 전용 |

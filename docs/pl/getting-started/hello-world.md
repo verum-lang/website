@@ -4,7 +4,7 @@ title: Hello, World
 description: "Twój pierwszy program w Verum — kanoniczne print, typ uściślający oraz SMT w akcji."
 locale: "pl"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "86a1de45c5f2172e"
+canonicalSha256: "4b4991a949d42ad1"
 slug: "/pl/docs/getting-started/hello-world"
 ---
 
@@ -230,11 +230,11 @@ error: compilation failed with 1 error
 Polecenie `verum build` w profilu `application` przełącza się na sprawdzenia
 w czasie wykonania dla uściśleń, których kontroler statyczny nie potrafi
 rozstrzygnąć. Osobny punkt wejścia `verum verify` uruchamia dedykowany potok
-SMT — kierowany przez `verum_smt::SmtBackendSwitcher`, który wybiera adapter albo
-portfel strategii na podstawie mieszanki teorii w predykacie. Uściślenia
-udowodnione przez solver są usuwane w czasie wykonania; uściślenia, których nie
-potrafi rozstrzygnąć, spadają w profilu `application` do asercji w czasie
-wykonania.
+weryfikacji SMT, wybierając adapter albo portfel strategii zgodnie z
+konfiguracją `[verify]` / `[verify.solver]` oraz mieszanką teorii każdego
+predykatu. Uściślenia udowodnione przez solver są usuwane w czasie wykonania;
+uściślenia, których nie potrafi rozstrzygnąć, spadają w profilu `application`
+do asercji w czasie wykonania.
 
 Dla uściśleń na nieograniczonych danych wejściowych (np. górne ograniczenie
 długości łańcucha formatującego utworzonego z dowolnego parametru `Text`)
@@ -244,25 +244,28 @@ fragmencie wybranego solvera. Pełną macierz decyzji przedstawiono w
 
 ## Dodanie testu {#adding-a-test}
 
-Polecenie `verum new` wygenerowało już plik `tests/main_test.vr` z dwoma
-testami startowymi (`test_example`, `test_semantic_types`) — uruchamiają się
-one razem z tymi, które teraz dodasz, więc nie zdziw się, widząc cztery testy
-zamiast dwóch. Utwórz plik `tests/greet_test.vr`. Plik testowy nie potrzebuje
-instrukcji `mount` dla coga, do którego należy; funkcja `greet` jest widoczna
-w zakresie, ponieważ test jest częścią tego samego coga:
+Przed uruchomieniem testów przywróć w `src/main.vr` powyższą poprawną wersję z
+`Port` / `format_endpoint`. Polecenie `verum new` wygenerowało już plik
+`tests/main_test.vr` z dwoma testami startowymi (`test_example`,
+`test_semantic_types`) — uruchamiają się one razem z tymi, które teraz dodasz,
+więc nie zdziw się, widząc cztery testy zamiast dwóch. Utwórz plik
+`tests/endpoint_test.vr`. Plik testowy nie potrzebuje instrukcji `mount` dla
+coga, do którego należy; funkcja `format_endpoint` jest widoczna w zakresie,
+ponieważ test jest częścią tego samego coga:
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -273,8 +276,8 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
@@ -283,20 +286,9 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 
 `verum test` buduje i uruchamia każdy test jako natywny plik binarny — stąd
 `tier=aot` w nagłówku — więc pierwsze uruchomienie wiąże się z kosztem
-kompilacji AOT dla każdego testu. Czasy trwania zostały tu pominięte, ponieważ
+kompilacji AOT dla każdego testu (przekaż `--interp`, aby wykonać testy
+natychmiast w interpreterze). Czasy trwania zostały tu pominięte, ponieważ
 dominuje w nich ta kompilacja oraz parametry Twojej maszyny.
-
-:::note{title="Dlaczego let result: Text w drugim teście"}
-
-`greet` zwraca typ `Greeting`, czyli uściślenie typu `Text`. Wywołanie
-`.contains` na takiej wartości przechodzi przez dyspozycję metod AOT, która
-obecnie traci typ bazowy i przerywa działanie — `verum test` działa domyślnie
-w trybie `tier=aot`, więc test nie powiódłby się tam, mimo że przechodziłby
-w interpreterze. Powiązanie przez typ bazowy pozwala tego uniknąć. Metody
-`.len()` oraz `.is_empty()` na tej samej wartości działają bez problemu,
-dlatego pierwszy test nie wymaga adnotacji.
-
-:::
 
 Atrybut `@test` oznacza funkcję jako test. Testy działają domyślnie równolegle;
 filtrowanie i opcje testów opisano w [tooling/cli](/pl/docs/tooling/cli).
@@ -310,8 +302,9 @@ Udało Ci się:
   `using [...]`) i zobaczyć, jak zależności czasu wykonania, takie jak
   `FileSystem`, `Logger` czy własny kontekst `IO`, są deklarowane jawnie przez
   `using [...]`, gdy funkcja ich potrzebuje.
-- Napisać funkcję sprawdzaną pod kątem typu uściślającego z ograniczonym
-  parametrem wejściowym, dzięki czemu jej niezmiennik zwracany daje się udowodnić.
+- Napisać funkcję przyjmującą uściślony parametr `Port`
+  (`Int { self >= 1 && self <= 65535 }`), której argumenty w miejscach wywołania
+  są sprawdzane statycznie.
 - Zobaczyć, jak `verum verify` odrzuca niespełnialne uściślenie błędem czasu
   kompilacji.
 - Napisać i uruchomić testy.

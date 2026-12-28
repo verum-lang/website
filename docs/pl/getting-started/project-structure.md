@@ -4,7 +4,7 @@ title: Struktura projektu
 description: "Anatomia projektu Verum — pliki, moduły, widoczność i przestrzenie robocze."
 locale: "pl"
 canonicalId: "getting-started/project-structure"
-canonicalSha256: "3a2a55f2dac44838"
+canonicalSha256: "ac9ca3dfc4318729"
 slug: "/pl/docs/getting-started/project-structure"
 ---
 
@@ -109,7 +109,9 @@ fail_on_divergence     = true
 profile_slow_functions = true
 
 [build]
-# Sekcja przyszłościowa (obecnie aktywne kontrolki: [llvm].target_triple / --target,
+# `strict_codegen` oraz `windows_subsystem` są aktywne podczas generowania kodu;
+# `target`, `opt_level`, `incremental`, `lto`, `codegen_units` oraz `panic`
+# są przyszłościowe (aktywne kontrolki: [llvm].target_triple / --target,
 # [profile.*] oraz [linker].lto).
 target       = "native"        # "native" = host
 opt_level    = 2               # 0..3
@@ -508,9 +510,10 @@ kod, zwraca `TokenStream` — zobacz [meta/overview](/pl/docs/language/meta/over
 ```
 target/
 ├── debug/                      # wynik `verum build`
-│   ├── my-project              # plik binarny (lub my-project.cog dla bibliotek)
+│   ├── my-project              # skompilowany plik binarny (`target/<debug|release>/<cog.name>`)
 │   └── deps/                   # pliki obiektowe dla poszczególnych cogów
 ├── release/                    # wynik `verum build --release`
+├── cog-vbca/                   # archiwa `verum cog precompile` (`.vbca`)
 ├── doc/                        # wynik `verum doc` (dokumentacja HTML)
 └── .verum_cache/
     └── closure-hashes/         # przyrostowa pamięć podręczna `verum verify --closure-cache`

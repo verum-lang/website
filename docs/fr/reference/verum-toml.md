@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentation Verum : Verum.toml."
 locale: "fr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "5e9d6dd1c307202e"
+canonicalSha256: "c7672ea5e8346bed"
 slug: "/fr/docs/reference/verum-toml"
 ---
 
@@ -175,7 +175,7 @@ cbgr_checks      = "optimized"       # all | optimized | proven | audit-points
 
 Le champ `verification` de chaque sous-table `[profile.*]` accepte l'une des quatorze chaînes en minuscules : les treize stratégies de vérification admises par la grammaire plus la sentinelle `none` réservée à l'outillage. Les stratégies sont ordonnées sur une échelle d'ordinaux ν strictement monotone afin que les promotions soient toujours vérifiées dans un seul sens (souple → strict).
 
-Comme `VerificationLevel` se désérialise avec des noms de variantes en minuscules (sans traits de soulignement), `[profile.*].verification` écrit les trois stratégies à plusieurs mots sans traits de soulignement (`complexitytyped`, `coherentstatic`, `coherentruntime`), tandis que les attributs `@verify(...)` au niveau du source et `[verify].default_strategy` utilisent les orthographes avec traits de soulignement de la grammaire (`complexity_typed`, `coherent_static`, `coherent_runtime`).
+Comme `VerificationLevel` se désérialise avec des noms de variantes en minuscules (sans traits de soulignement), `[profile.*].verification` écrit les trois stratégies à plusieurs mots sans traits de soulignement (`complexitytyped`, `coherentstatic`, `coherentruntime`), tandis que les attributs `@verify(...)` au niveau du source utilisent les orthographes avec traits de soulignement de la grammaire (`complexity_typed`, `coherent_static`, `coherent_runtime`). `[verify].default_strategy` est validé par rapport aux neuf stratégies de solveur/vérification (`runtime`, `static`, `formal`, `proof`, `fast`, `thorough`, `reliable`, `certified`, `synthesize`) et rejette `complexity_typed`, `coherent_static`, `coherent_runtime` et `coherent`.
 
 | `[profile.*].verification` | Orthographe `@verify(...)` | Ordinal ν | Stratégie | Quand la choisir |
 |----------------------------|----------------------------|:---------:|-----------|------------------|
@@ -276,7 +276,7 @@ Deux conséquences à retenir :
 ```toml
 [verify.solver]
 # Mode de répartition des stratégies
-backend                 = "auto"          # auto | portfolio | capability_router
+backend                 = "auto"          # auto | portfolio | capability (alias : capability-based, smart)
 
 # Élimination de quantificateurs
 [verify.solver.qe]
@@ -290,7 +290,7 @@ use_skolemization       = true
 # Interpolation
 [verify.solver.interpolation]
 algorithm               = "MBI"           # McMillan | Pudlak | Dual | Symmetric | MBI | PingPong | Pogo
-strength                = "balanced"      # weakest | balanced | strongest
+strength                = "Balanced"      # Weakest | Balanced | Strongest | ModelBased (PascalCase)
 simplify                = true
 timeout_ms              = 5_000
 quantifier_elimination  = true            # si false, project_onto_shared renvoie l'entrée telle quelle
@@ -313,7 +313,7 @@ memory_limit_mb         = 4_096
 max_depth               = 100
 timeout_ms              = 30_000
 generate_counterexamples = true
-infinite_strategy       = "bounded_unfolding"  # coinduction | up_to | bounded_unfolding
+infinite_strategy       = "BoundedUnfolding"  # BoundedUnfolding | CoinductiveHypothesis | GreatestFixpoint | Hybrid (PascalCase)
 
 # Logique de séparation
 [verify.solver.sep_logic]
@@ -339,7 +339,7 @@ max_solutions           = 100             # plafond du front de Pareto ; le cham
                                           # (`unwrap_or(100)`), et NON illimitée
 timeout_ms              = 30_000
 enable_cores            = true
-method                  = "lexicographic" # lexicographic | pareto | independent | box
+method                  = "Lexicographic" # Lexicographic | Pareto | Independent | Box (PascalCase)
 
 # Portefeuille parallèle
 [verify.solver.parallel]
@@ -356,8 +356,8 @@ cubes_per_worker        = 4
 # Cache de vérification (réutilisation des résultats de vérification entre builds)
 [verify.solver.cache]
 max_size                = 2_000           # entrées
-max_size_bytes          = "500MB"
-ttl                     = "30d"
+max_size_bytes          = 524_288_000     # octets entiers (u64)
+ttl                     = { secs = 2_592_000, nanos = 0 } # table std::time::Duration (30 jours)
 statistics_driven       = true            # ne met en cache que les requêtes coûteuses
 min_decisions_to_cache  = 1_000
 min_conflicts_to_cache  = 100
@@ -542,7 +542,7 @@ Contrôle complet de l'éditeur de liens (analysé par `verum_compiler`) :
 [linker]
 output            = "executable"     # executable | shared | static | object
 lto               = "thin"           # none | thin | full
-use_lld           = true             # true par défaut sur Linux, false ailleurs
+use_lld           = true             # true par défaut sur toutes les plateformes
 pic               = true
 strip             = false
 strip_debug_only  = false
@@ -641,9 +641,11 @@ denied   = ["deprecated-syntax"]
 unused-import     = "warn"
 deprecated-syntax = "error"
 
-[lint.rules.large-copy]
-size-threshold-bytes = 256
-exempt-types         = ["UserId", "Hash"]
+[lint.rules.unused-public]
+enabled = true
+
+[lint.rules.inconsistent-public-doc]
+enabled = true
 
 [lint.per_file_overrides]
 "tests/**" = { allow = ["unused-result", "todo-in-code"] }

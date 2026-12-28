@@ -4,7 +4,7 @@ title: 語言導覽
 description: 十分鐘快速瀏覽 Verum — 型別、協定、精化型別、參考、上下文、並行、驗證與後設程式設計。
 locale: "zh-tw"
 canonicalId: "getting-started/tour"
-canonicalSha256: "75e9e73fb11b47dc"
+canonicalSha256: "1078a06bc4320148"
 slug: "/zh-tw/docs/getting-started/tour"
 ---
 
@@ -99,8 +99,8 @@ fn average(x: Percentage, y: Percentage) -> Percentage {
 ```
 
 精化述詞是型別本身的一部分。當數值從無約束型別流向受精化型別的邊界時會進行檢查，
-並在證明成功後於執行時期完全消除。SMT 權能路由器（`verum_smt::SmtBackendSwitcher`）
-會依據述詞所使用的理論組合，選擇單一配接器或投資組合式求解後端。
+並在證明成功後於執行時期完全消除。SMT 驗證管線會依據 `[verify]` / `[verify.solver]`
+設定與述詞所使用的理論組合，選擇配接器或投資組合。
 
 ## 5. 三層參考模型 {#5-three-tier-references}
 

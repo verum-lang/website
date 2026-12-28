@@ -4,7 +4,7 @@ title: インストール
 description: "安定版の提供状況を確認し、Linux、macOS、Windows 向けの開発版をインストールする方法や、ソースから Verum をビルドする方法を紹介します。"
 locale: "ja"
 canonicalId: "getting-started/installation"
-canonicalSha256: "5fd85047341cbcb4"
+canonicalSha256: "93ec1a249a9e1180"
 slug: "/ja/docs/getting-started/installation"
 ---
 
@@ -82,7 +82,7 @@ SMT バックエンドはバイナリ内にバンドルされており、ケイ�
 | macOS | `libSystem.B.dylib`（明示的に使用される GPU フレームワークは依存関係を追加） | `main` |
 | Windows | `ntdll.dll` + `kernel32.dll`、MSVC CRT / UCRT 非依存 | `mainCRTStartup` |
 | FreeBSD | 直接カーネルシステムコール、libc 非依存 | `_start` |
-| 組み込み / ベアメタル | OS ランタイムなし | `Reset_Handler` |
+| 組み込み / ベアメタル | OS ランタイムなし | ボード定義（リンカスクリプトの `ENTRY` または `[linker].entry_point`） |
 | WASM-WASI | WASI ホストインポート | `_start` |
 
 `NoLibcConfig` はネイティブリンカの構成を記述しますが、一部のコンパイラドライバリンクでは依然としてデフォルトライブラリが使用される場合があり、終端パスにはターゲット固有の移行作業が残っています。通常の数値出力では、独自実装のフォーマッタと共通のターゲット認識ライタが使用されていますが、特定の生成コードのチェックによってすべてのランタイムパスや公開バイナリが保証されるわけではありません。したがって、AOT や `--static-link` を選択しただけでは libc 非依存（no-libc）への適合性は証明されません。[検証手順](/ja/docs/architecture/no-libc-architecture#5-verification-procedure)を用いて実際の出力を監査してください。静的 ELF であるという主張には、ターゲットトリプルやコンパイル成功からの推測ではなく、生成された ELF の検査が必要です。
@@ -415,7 +415,7 @@ solver_timeout_ms = 5000
 
 その他のアクティブなセクションには `[dev_dependencies]`、`[build_dependencies]`、`[features]`、`[profile]`、`[workspace]`、`[lsp]`、`[registry]`、`[linker]`（`[linker].lto = "thin" | "full"` を含む）、`[types]`、`[runtime]`、`[codegen]`、`[meta]`、`[protocols]`、`[context]`、`[safety]`、`[test]`、および `[debug]` があります。上書きしたいフィールドのみを記述すればよく、デフォルト値は組み込まれています。
 
-マニフェストパーサーは将来を見据えたセクションとして `[build]`、`[optimization]`、`[lto]`、`[pgo]`、および `[cross_compile]` も受理しますが、これらは現在コード生成では機能しません — アクティブな最適化、ターゲット、および LTO の制御には `[profile.*]`、`[llvm].target_triple`（または CLI の `--target`）、および `[linker].lto` を使用してください。
+マニフェストパーサーは `[optimization]`、`[lto]`、`[pgo]`、`[cross_compile]`、および将来を見据えた `[build]` キー（`target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`）も受理しますが、これらは現在コード生成では機能しません — アクティブな最適化、ターゲット、および LTO の制御には `[profile.*]`、`[llvm].target_triple`（または CLI の `--target`）、および `[linker].lto` を使用してください。`[build]` 内では、`strict_codegen` と `windows_subsystem` がビルドパイプラインに実際に組み込まれています。
 
 `verum.toml` 内で特定の `verum` ツールチェーンバージョンをピン留めする機能はサポートされていません。インストール層でバイナリを固定してください。
 

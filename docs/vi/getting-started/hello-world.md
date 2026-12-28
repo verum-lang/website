@@ -4,7 +4,7 @@ title: "Hello, World"
 description: "Chương trình Verum đầu tiên của bạn — lệnh print kinh điển, một kiểu tinh chỉnh và bộ giải SMT trong thực tế."
 locale: "vi"
 canonicalId: "getting-started/hello-world"
-canonicalSha256: "86a1de45c5f2172e"
+canonicalSha256: "4b4991a949d42ad1"
 slug: "/vi/docs/getting-started/hello-world"
 ---
 
@@ -211,7 +211,7 @@ error<E500>: refinement constraint failed: {… > 0}
 error: compilation failed with 1 error
 ```
 
-`verum build` trong hồ sơ `application` sẽ chuyển về kiểm tra khi chạy đối với các kiểu tinh chỉnh mà bộ kiểm tra tĩnh không thể xử lý. Điểm vào riêng biệt `verum verify` chạy đường ống SMT chuyên dụng — được điều tuyến qua `verum_smt::SmtBackendSwitcher`, thành phần chọn một bộ điều hợp hoặc một danh mục bộ giải dựa trên tổ hợp lý thuyết của vị từ. Các kiểu tinh chỉnh được bộ giải chứng minh sẽ bị xóa bỏ khi chạy; những kiểu mà bộ giải không thể giải trừ sẽ rơi về kiểm tra khẳng định khi chạy dưới hồ sơ `application`.
+`verum build` trong hồ sơ `application` sẽ chuyển về kiểm tra khi chạy đối với các kiểu tinh chỉnh mà bộ kiểm tra tĩnh không thể xử lý. Điểm vào riêng biệt `verum verify` chạy đường ống kiểm chứng SMT chuyên dụng, chọn một bộ điều hợp hoặc danh mục bộ giải tùy theo cấu hình `[verify]` / `[verify.solver]` và tổ hợp lý thuyết của từng vị từ. Các kiểu tinh chỉnh được bộ giải chứng minh sẽ bị xóa bỏ khi chạy; những kiểu mà bộ giải không thể giải trừ sẽ rơi về kiểm tra khẳng định khi chạy dưới hồ sơ `application`.
 
 Đối với các kiểu tinh chỉnh trên đầu vào không bị chặn (chẳng hạn chặn trên độ dài của một chuỗi f-string tạo từ tham số `Text` tùy ý), khả năng của SMT phụ thuộc vào việc vị từ đó có nằm trong mảnh quyết định được của bộ giải đã chọn hay không. Xem
 [verification/gradual-verification](/vi/docs/verification/gradual-verification)
@@ -219,21 +219,22 @@ error: compilation failed with 1 error
 
 ## Thêm một bài kiểm thử {#adding-a-test}
 
-`verum new` đã tạo sẵn `tests/main_test.vr` với hai bài kiểm thử khởi đầu
-(`test_example`, `test_semantic_types`) — chúng sẽ chạy cùng với các bài kiểm thử bạn thêm ngay bây giờ, nên đừng ngạc nhiên khi thấy bốn bài kiểm thử thay vì hai. Hãy tạo `tests/greet_test.vr`. Một tệp kiểm thử không cần câu lệnh `mount` cho chính cog mà nó thuộc về; `greet` đã nằm sẵn trong tầm vực vì bài kiểm thử là một phần của cùng cog đó:
+Hãy khôi phục `src/main.vr` về phiên bản `Port` / `format_endpoint` hợp lệ ở trên trước khi chạy kiểm thử. `verum new` đã tạo sẵn `tests/main_test.vr` với hai bài kiểm thử khởi đầu
+(`test_example`, `test_semantic_types`) — chúng sẽ chạy cùng với các bài kiểm thử bạn thêm ngay bây giờ, nên đừng ngạc nhiên khi thấy bốn bài kiểm thử thay vì hai. Hãy tạo `tests/endpoint_test.vr`. Một tệp kiểm thử không cần câu lệnh `mount` cho chính cog mà nó thuộc về; `format_endpoint` đã nằm sẵn trong tầm vực vì bài kiểm thử là một phần của cùng cog đó:
 
 ```verum
 @test
-fn greet_returns_non_empty() {
-    let result = greet("Verum");
+fn endpoint_returns_non_empty() {
+    let result = format_endpoint("localhost", 8080);
     assert(!result.is_empty());
     assert(result.len() < 100);
+    assert_eq(result, "localhost:8080");
 }
 
 @test
-fn greet_includes_name() {
-    let result: Text = greet("Alice");
-    assert(result.contains("Alice"));
+fn endpoint_includes_host() {
+    let result = format_endpoint("verum-lang.org", 443);
+    assert(result.contains("verum-lang.org"));
 }
 ```
 
@@ -244,21 +245,15 @@ $ verum test
      Testing hello v0.1.0 (aot)
 
 running 4 tests (tier=aot, threads=2)
-test greet_test::greet_returns_non_empty ... ok (…)
-test greet_test::greet_includes_name ... ok (…)
+test endpoint_test::endpoint_returns_non_empty ... ok (…)
+test endpoint_test::endpoint_includes_host ... ok (…)
 test main_test::test_example ... ok (…)
 test main_test::test_semantic_types ... ok (…)
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 4 total; finished in …
 ```
 
-`verum test` biên dịch và chạy từng bài kiểm thử dưới dạng tệp nhị phân gốc — thể hiện qua `tier=aot` ở dòng tiêu đề — vì vậy lần chạy đầu tiên sẽ mất thời gian biên dịch AOT cho từng bài kiểm thử. Thời lượng chạy được lược bỏ ở đây vì chúng bị chi phối bởi quá trình biên dịch đó và cấu hình máy của bạn.
-
-:::note{title="Tại sao dùng let result: Text trong bài kiểm thử thứ hai"}
-
-`greet` trả về `Greeting`, một kiểu tinh chỉnh của `Text`. Việc gọi `.contains` trên giá trị đó đi qua cơ chế điều phối phương thức AOT, vốn hiện tại làm mất thông tin kiểu nền và dừng đột ngột — `verum test` chạy ở `tier=aot` theo mặc định, nên bài kiểm thử sẽ thất bại ở đó trong khi vẫn qua được dưới trình thông dịch. Việc gắn kiểu qua kiểu nền `Text` giúp tránh vấn đề này. `.len()` và `.is_empty()` trên cùng giá trị không bị ảnh hưởng, đó là lý do bài kiểm thử đầu tiên không cần chú thích kiểu.
-
-:::
+`verum test` biên dịch và chạy từng bài kiểm thử dưới dạng tệp nhị phân gốc — thể hiện qua `tier=aot` ở dòng tiêu đề — vì vậy lần chạy đầu tiên sẽ mất thời gian biên dịch AOT cho từng bài kiểm thử (truyền `--interp` để thực thi tức thì qua trình thông dịch). Thời lượng chạy được lược bỏ ở đây vì chúng bị chi phối bởi quá trình biên dịch đó và cấu hình máy của bạn.
 
 `@test` đánh dấu một hàm là bài kiểm thử. Các bài kiểm thử mặc định chạy song song;
 xem [tooling/cli](/vi/docs/tooling/cli) để biết cách lọc kiểm thử và các tùy chọn khác.
@@ -269,7 +264,7 @@ Bạn đã:
 
 - Tạo một dự án bằng `verum new`.
 - Gọi hàm dựng sẵn của trình biên dịch `print` (không đòi hỏi mệnh đề `using [...]`) và thấy cách các phụ thuộc thời gian chạy như `FileSystem`, `Logger`, hay một ngữ cảnh `IO` tùy chỉnh được khai báo tường minh bằng `using [...]` khi hàm cần tới chúng.
-- Viết một hàm được kiểm tra bằng kiểu tinh chỉnh với đầu vào bị chặn để bất biến trả về có thể chứng minh được.
+- Viết một hàm nhận tham số kiểu tinh chỉnh `Port` (`Int { self >= 1 && self <= 65535 }`) với các đối số tại điểm gọi được kiểm tra tĩnh.
 - Quan sát `verum verify` từ chối một kiểu tinh chỉnh không thể thỏa mãn bằng một lỗi tại thời điểm biên dịch.
 - Viết và chạy các bài kiểm thử.
 
