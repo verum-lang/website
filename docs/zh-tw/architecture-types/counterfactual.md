@@ -5,7 +5,7 @@ description: "針對架構 Shape 進行非破壞性的「假設（what if?）」
 slug: "/zh-tw/docs/architecture-types/counterfactual"
 locale: "zh-tw"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # 反事實推理引擎 {#counterfactual-reasoning-engine}
@@ -83,7 +83,7 @@ public type ArchProposition is
 - **`HasCapability(capability_tag)`**（標籤 `"has_capability"`，核心端為 `HasCapability { capability_tag }`）：檢查 `shape.exposes` 或 `shape.requires` 中的任一權能是否透過 `capability_tag(c)` / `c.tag()` 符合 `capability_tag`。此變體會在兩個形狀上獨立評估，因此可能產生全部四個 `InvariantStatus` 分支。
 - **`FoundationStable`**（標籤 `"foundation_stable"`）：跨越成對形狀的關聯式檢查 —— 當 `base_shape.foundation == alt_shape.foundation` 時為 `HoldsBoth`，否則為 `HoldsNeither`。
 - **`PublicApiUnchanged`**（標籤 `"public_api_unchanged"`）：跨越成對形狀的關聯式檢查 —— 當 `base_shape.exposes == alt_shape.exposes` 時為 `HoldsBoth`，否則為 `HoldsNeither`。
-- **`CustomProposition(description)`**（標籤 `"custom"`，核心端為 `Custom { description }`）：無內建核心評估器的擴充性分支；`proposition_holds` 保守地回傳 `false`（`HoldsNeither`）。
+- **`CustomProposition(description)`**（標籤 `"custom"`，核心端為 `Custom { name }`）：無內建核心評估器的擴充性分支；`proposition_holds` 保守地回傳 `false`（`HoldsNeither`）。
 
 ### 3.2 `ArchMetric` —— 量化基準 {#3-2-archmetric-quantitative-baseline}
 
@@ -232,12 +232,13 @@ CLI 指令 `verum audit --counterfactual` 會將外層報告封套寫入 `target
 | `HasCapability(tag)` | `proposition_holds` 在每個形狀上檢查 `exposes ∪ requires` 中是否存在 `c.tag() == tag` | 全部四個分支（`HoldsBoth`、`HoldsBaseOnly`、`HoldsAltOnly`、`HoldsNeither`） |
 | `CustomProposition(_)` | 無內建評估器（`proposition_holds` 在兩個形狀上皆回傳 `false`） | `HoldsNeither` |
 
-在 Verum 端，`core/architecture/counterfactual.vr` 提供了對應的純資料標籤與健全性輔助函式，並由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 `pin_counterfactual_helpers_present` 進行釘選：
+在 Verum 端，`core/architecture/counterfactual.vr` 提供了對應的純資料標籤與健全性輔助函式；其中七個由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 `pin_counterfactual_helpers_present` 直接釘選：
 
 - `arch_metric_tag`、`metric_value_tag`、`invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`、`report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`、`report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`、`empty_invariants_unstable_pin`
+
+（`report_diverging_metric_count_predicate` 亦與那七個受釘選的輔助函式一同定義於 `core/architecture/counterfactual.vr` 中。）
 
 ## 10. 交叉參考 {#10-cross-references}
 

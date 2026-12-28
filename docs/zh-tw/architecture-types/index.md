@@ -5,7 +5,7 @@ description: "Verum 的架構型別系統 — 使架構本身成為具型別且�
 slug: "/zh-tw/docs/architecture-types"
 locale: "zh-tw"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # 架構即型別 (ATS-V) {#architecture-as-types-ats-v}
@@ -31,10 +31,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # 比對推論出的權能與 @arch_module 釘選宣告
-verum arch check src/config_loader.vr          # 針對該模組執行反模式目錄檢查
-verum arch explain src/config_loader.vr        # 人類可讀的 Shape 與建議
-verum arch catalog                             # 列出標準 ATS-V-AP-NNN 代碼
+verum arch query --at src/config_loader.vr --json  # 比對推論出的權能與 @arch_module 釘選宣告
+verum arch check src/config_loader.vr              # 針對 @arch_module 執行反模式目錄檢查
+verum arch explain [COG]                           # 人類可讀的 Shape 摘要（目前為預設 Shape 存根）
+verum arch catalog                                 # 列出標準 ATS-V-AP-NNN 代碼
 ```
 
 ## 1. 漂移問題 {#1-the-drift-problem}
@@ -248,7 +248,7 @@ $ verum audit --arch-discharges                # 46 種反模式 + 核心架構�
 $ verum audit --counterfactual                 # 若更換一項決策會發生什麼變化？
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # 3 插槽檢查：替換 + NbE + kernel_v0 策略包裝器
-$ verum audit --reflection-tower               # 序數索引的後設健全性
+$ verum audit --reflection-tower               # 結構反射診斷（structural_only；無定理重播）
 $ verum audit --bundle                         # 目前關卡執行診斷；不提出彙總證明宣告
 ```
 

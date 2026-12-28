@@ -5,7 +5,7 @@ description: "Empat puluh enam cacat arsitektural kanonis yang dideteksi ATS-V d
 slug: "/id/docs/architecture-types/anti-patterns"
 locale: "id"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "8e99c5bed489a3ac"
+canonicalSha256: "99c69018e900d95e"
 ---
 
 # Katalog antipola — ringkasan {#anti-pattern-catalog-overview}
@@ -37,12 +37,12 @@ Misalkan `src/fetcher.vr` membuka koneksi TCP keluar tanpa mendeklarasikan `Capa
 module app.fetcher;
 ```
 
-1. **Periksa modul:** jalankan `verum arch check src/fetcher.vr` (atau `verum arch query src/fetcher.vr --json` untuk membandingkan permukaan kapabilitas terinferensi dengan pin yang ditulis).
+1. **Periksa modul:** jalankan `verum arch query --at src/fetcher.vr --json` untuk membandingkan permukaan kapabilitas yang diinferensi dari badan dengan pin `@arch_module(...)` yang ditulis, atau jalankan `verum check` / `verum build` (`phase_ats_v`) untuk memancarkan diagnostik waktu-kompilasi `ATS-V-AP-NNN` (`verum arch check src/fetcher.vr` hanya memeriksa konsistensi atribut `@arch_module(...)`, tanpa inferensi kapabilitas badan).
 2. **Baca diagnostik:** ATS-V melaporkan **`AP-001` (`CapabilityEscalation`)** karena badan terinferensi menggunakan `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` yang tidak ada dalam `requires`.
 3. **Perbaiki dengan salah satu dari dua cara:**
    - **Otorisasi kapabilitas** dengan menambahkan `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` ke `requires: [...]` (dan `BoundaryInvariant.AuthenticatedFirst` ke `preserves: [...]` jika melintasi batas jaringan, untuk menghindari `AP-014`).
    - **Hapus pemanggilan yang tidak disengaja** (misalnya, suntikkan konteks tiruan baca-saja dalam pengujian) agar badan cocok dengan `requires: []`.
-4. **Jalankan ulang** `verum arch check src/fetcher.vr` dan `verum audit --arch-discharges` untuk memastikan tidak ada pelanggaran.
+4. **Jalankan ulang** `verum arch query --at src/fetcher.vr --json` dan `verum check` (serta `verum audit --arch-discharges` untuk pemeriksaan-diri katalog/intrinsik) untuk memastikan tidak ada pelanggaran.
 
 ## 1. Lima pita {#1-the-four-bands}
 
@@ -377,11 +377,11 @@ public type AntiPatternCode is
     // ... 43 varian lainnya
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // seluruh 46
-public fn anti_pattern_roster_size_invariant() -> Bool           // pin: == 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // seluruh 46
+public fn anti_pattern_roster_size_invariant() -> Bool;           // pin: == 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Cog Verum dapat mengiterasi `anti_pattern_full_roster()` untuk membangun penelusuran

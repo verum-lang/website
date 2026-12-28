@@ -5,7 +5,7 @@ description: "Як запускати, інтерпретувати та арх�
 slug: "/uk/docs/architecture-types/audit-protocol"
 locale: "uk"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "6085fd8e062775f6"
+canonicalSha256: "86cd2fc7fb9e2bee"
 ---
 
 # Протокол аудиту — запуск перевірок {#audit-protocol-running-the-gates}
@@ -80,21 +80,24 @@ module my_app.payment.checkout;
 
 ## 1. Каталог перевірок аудиту — `verum audit` {#1-the-catalog-of-audit-gates}
 
-`verum audit` надає перевірки у вигляді прапорців. Кожен прапорець запускає
-одну перевірку; комбінації задаються явно. Каталог групує перевірки у вісім груп:
+`verum audit` надає кожну перевірку у вигляді прапорця. Прапорці перевірок
+диспетчеризуються через взаємовиключний ланцюжок `if / else if` (одна перевірка
+на виклик; із перевіркою поєднуються лише прапорці-модифікатори, як-от
+`--format`, `--backend`, `--strict`, `--docker`, `--no-coord`, `--details` і
+`--direct-only`). Каталог групує перевірки у вісім груп:
 
 ### 1.1 Група надійності ядра {#1-1-kernel-soundness-band}
 
 | Прапорець | Що верифікує | Вивід |
 |------|----------|--------|
-| `--kernel-rules` | Список правил виведення довіреної бази (по рядку на правило з посиланням) | `kernel-rules.json` |
-| `--kernel-recheck` | Повторно перевіряє кожну теорему в проєкті відносно довіреної бази | `kernel-recheck.json` |
+| `--kernel-rules` | Список правил виведення довіреної бази (по рядку на правило з посиланням) | stdout (`--format plain\|json`) |
+| `--kernel-recheck` | Повторно перевіряє кожну теорему в проєкті відносно довіреної бази | stdout (`--format plain\|json`) |
 | `--kernel-soundness` | Абстрактний реєстр правил, покриття за бекендами та файли схем Lean / Coq | `kernel-soundness/` (багатофайловий) |
 | `--trust-extension-report` | Поправильний знімок, що класифікує кожне правило ядра за статусом підтвердження / цитування | `trust-extension/report.json` |
-| `--external-prover-replay` | Проганяє каталог схем надійності ядра через Lake (Lean 4) та `coqc` (Coq/Rocq); підтримує `--backend` і `--strict` | `external-prover-replay.json` |
+| `--external-prover-replay` | Проганяє каталог схем надійності ядра через Lake (Lean 4), `coqc` (Coq/Rocq) та Isabelle; підтримує `--backend` і `--strict` | `external-prover-replay.json` |
 | `--differential-lean-checker` | Посертифікатна узгодженість між Rust та Lean `ReferenceChecker` на канонічній батареї | `differential-lean/{battery,agreement}.json` |
 | `--kernel-v0-roster` | Порівняння самохостингового маніфесту `kernel_v0` на Verum із файловою системою | `kernel-v0-roster.json` |
-| `--kernel-intrinsics` | Реєстр інтринсиків ядра — кожен запис диспетчеризації `kernel_*` | `kernel-intrinsics.json` |
+| `--kernel-intrinsics` | Реєстр інтринсиків ядра — кожен запис диспетчеризації `kernel_*` | stdout (`--format plain\|json`) |
 | `--kernel-discharged-axioms` | Реєстр свідчень інтринсиків; структурний статус і нуль підтверджень доведень | `kernel-discharged-axioms.json` |
 | `--differential-kernel` | Узгодженість трьох слотів ядра (`proof_checker`, `proof_checker_nbe`, `kernel_v0`) | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | Мутаційний фазер властивостей над реєстром ядра | `differential-kernel-fuzz.json` |
@@ -116,49 +119,49 @@ module my_app.payment.checkout;
 
 | Прапорець | Що верифікує | Вивід |
 |------|----------|--------|
-| `--framework-axioms` | Реєстр цитувань — кожен маркер `@framework(name, "...")` | `framework-axioms.json` |
-| `--framework-conflicts` | Виявляє пари цитувань, чиї доведення взаємно суперечливі | `framework-conflicts.json` |
-| `--framework-soundness` | Класифікатор метаданих цитувань з боку корпусу; посилання не сертифікують доведення | `framework-soundness.json` |
+| `--framework-axioms` | Реєстр цитувань — кожен маркер `@framework(name, "...")` | stdout (`--format plain\|json`) |
+| `--framework-conflicts` | Виявляє пари цитувань, чиї доведення взаємно суперечливі | stdout (`--format plain\|json`) |
+| `--framework-soundness` | Класифікатор метаданих цитувань з боку корпусу; посилання не сертифікують доведення | stdout (`--format plain\|json`) |
 | `--foundation-profiles` | Реєстр фундаментів за когами (ZFC / HoTT / Cubical / Cic / MLTT / Eff / Custom) | `foundation-profiles.json` |
-| `--accessibility` | Перелік маркерів `@accessibility(λ)` Diakrisis Axi-4 | `accessibility.json` |
+| `--accessibility` | Перелік маркерів `@accessibility(λ)` Diakrisis Axi-4 | stdout (`--format plain\|json`) |
 | `--soundness-iou` | Нерозв'язані правила за категоріями з окремими лічильниками для припущень (admissions), неверифікованих посилань, непідтримуваних операцій та відсутніх суджень моделі | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | Обхідник графа застосування для оцінювання впливу на залежні теореми | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | Розв'язання залежностей із окремим звітуванням про неверифіковані зобов'язання теорем | `apply-graph.json` |
 | `--bridge-discharge` | Реплей місць виклику `apply kernel_*_strict(...)` у тілах доведень через `verum_kernel::dispatch_intrinsic` | `bridge-discharge.json` |
-| `--bridge-admits` | Припущення маркерів мостів + їхні розписки цитування IOU | `bridge-admits.json` |
+| `--bridge-admits` | Припущення маркерів мостів + їхні розписки цитування IOU | stdout (`--format plain\|json`) |
 
 ### 1.4 Група гігієни та когерентності {#1-4-hygiene-coherence-band}
 
 | Прапорець | Що верифікує | Вивід |
 |------|----------|--------|
-| `--hygiene` | Перевірка гігієни артикуляції: кожне self-X факторизується як `(Φ, κ, t)` | `hygiene.json` |
-| `--hygiene-strict` | Гігієна в суворому режимі; попередження підвищуються до помилок | `hygiene-strict.json` |
-| `--coord` | Перелік координат MSFS на ког (Foundation × Stratum) | `coord.json` |
-| `--coord-consistency` | Міжкоґова узгодженість MSFS-координат (перевірка супремуму цитованих координат) | `coord-consistency.json` |
-| `--no-coord` | Коги без оголошень MSFS-координат | `no-coord.json` |
-| `--coherent` | Операційна когерентність: двосторонні вердикти сертифікатів α/ε | `coherent.json` |
-| `--epsilon` | Аудит реалізації з боку ε (дуальність Diakrisis 108.T) | `epsilon.json` |
-| `--proof-honesty` | Синтаксична класифікація тіла доведення за 9 категоріями (без реплею доведення); працює в парі з `verum_verification::contract_honesty` (`ARH-001..004`) | `proof-honesty.json` |
+| `--hygiene` | Перевірка гігієни артикуляції: кожне self-X факторизується як `(Φ, κ, t)` | stdout (`--format plain\|json`) |
+| `--hygiene-strict` | Обходить вільні функції верхнього рівня й відхиляє нефакторизовані сирі входження `self` (`E_HYGIENE_UNFACTORED_SELF`) | stdout (`--format plain\|json`) |
+| `--coord` | Перелік координат MSFS на ког (Foundation × Stratum) | stdout (`--format plain\|json`) |
+| `--coord-consistency` | Міжкоґова узгодженість MSFS-координат (перевірка супремуму цитованих координат) | stdout (`--format plain\|json`) |
+| `--no-coord` | Модифікатор для звичайного `verum audit`, що пропускає типовий по-теоремний аудит координат | модифікатор для звичайного `verum audit` |
+| `--coherent` | Операційна когерентність: двосторонні вердикти сертифікатів α/ε | stdout (`--format plain\|json`) |
+| `--epsilon` | Аудит реалізації з боку ε (дуальність Diakrisis 108.T) | stdout (`--format plain\|json`) |
+| `--proof-honesty` | Синтаксична класифікація тіла доведення за 9 категоріями (без реплею доведення); працює в парі з `verum_verification::contract_honesty` (`ARH-001..004`) | stdout (`--format plain\|json`) |
 
 ### 1.5 Група крос-форматів та експорту {#1-5-cross-format-export-band}
 
 | Прапорець | Що верифікує | Вивід |
 |------|----------|--------|
-| `--round-trip` | Класифікація стану зворотної перевірки дуальності 108.T AC/OC (`Decidable` / `SemiDecidable` / `Undecidable`) | `round-trip.json` |
+| `--round-trip` | Класифікація стану зворотної перевірки дуальності 108.T AC/OC (`Decidable` / `SemiDecidable` / `Undecidable`) | stdout (`--format plain\|json`) |
 | `--cross-format-roundtrip` | Емісія Coq (`.v`) і Lean 4 (`.lean`) для кожної теореми з перевіркою через `coqc` / `lean` (підтримує `--docker`) | `cross-format-roundtrip/cross-format-roundtrip.json` |
-| `--cross-format` | Жорстка перевірка CI для крос-форматної сумісності в обов'язкових зовнішніх бекендах (Coq, Lean 4, Isabelle, Dedukti) | stdout / JSON (`--format json`) |
-| `--owl2-classify` | Граф класифікації онтології OWL 2 FS для корпусу | `owl2-classify.json` |
+| `--cross-format` | Жорстка перевірка CI для крос-форматної сумісності в обов'язкових зовнішніх бекендах (`Coq`, `Lean4`, `Dedukti`) | stdout (`--format plain\|json`) |
+| `--owl2-classify` | Граф класифікації онтології OWL 2 FS для корпусу | stdout (`--format plain\|json`) |
 
 ### 1.6 Група механізації та покриття {#16-roadmap-coverage-band}
 
 | Прапорець | Що верифікує | Вивід |
 |------|----------|--------|
-| `--htt-roadmap` | Покриття механізації теорії вищих топосів Лурі (Lurie Higher Topos Theory, `verum_kernel::mechanisation_roadmap`) | `htt-roadmap.json` |
-| `--ar-roadmap` | Покриття механізації локально представних і доступних категорій Адамека—Росицького (Adámek–Rosický, 1994) | `ar-roadmap.json` |
-| `--manifest-coverage` | Покриття «маніфест проти файлової системи» для кожного маніфесту компонента ядра | `manifest-coverage.json` |
-| `--mls-coverage` | Класифікація покриття корпусу MSFS | `mls-coverage.json` |
-| `--verify-ladder` | Перелік рівнів драбини стратегій верифікації для кожного когу | `verify-ladder.json` |
-| `--ladder-monotonicity` | Перевірка монотонності ν-ординала на драбині верифікації | `ladder-monotonicity.json` |
+| `--htt-roadmap` | Покриття механізації теорії вищих топосів Лурі (Lurie Higher Topos Theory, `verum_kernel::mechanisation_roadmap`) | stdout (`--format plain\|json`) |
+| `--ar-roadmap` | Покриття механізації локально представних і доступних категорій Адамека—Росицького (Adámek–Rosický, 1994) | stdout (`--format plain\|json`) |
+| `--manifest-coverage` | Статус підключення полів маніфесту `Verum.toml` (`load-bearing` / `partial` / `embedder-load-bearing` / `forward-looking`) | `manifest-coverage.json` |
+| `--mls-coverage` | Топологія класифікації багаторівневої безпеки (MLS) (класифіковані функції/параметри, межі `@declassify`, контексти стоку) | `mls-coverage.json` |
+| `--verify-ladder` | Перелік рівнів драбини стратегій верифікації для кожного когу | stdout (`--format plain\|json`) |
+| `--ladder-monotonicity` | Перевірка монотонності ν-ординала на драбині верифікації | stdout (`--format plain\|json`) |
 
 ### 1.7 Група інструментального боку {#1-7-tooling-side-band}
 
@@ -166,7 +169,7 @@ module my_app.payment.checkout;
 |------|----------|--------|
 | `--proof-term-library` | Реєстр канонічних прикладів термів доведень | `proof-term-library.json` |
 | `--signatures` | Аудит підписів походження для крос-форматної зворотної перевірки | `signatures.json` |
-| `--attribute-registry` | Експорт реєстру атрибутів компілятора (кожен відомий атрибут, ціль і арність) | `attribute-registry.json` |
+| `--attribute-registry` | Експорт реєстру атрибутів компілятора (`name`, `category`, `doc`) | `attribute-registry.json` (із `--format json`) |
 | `--stdlib-layers` | Класифікація шарів вбудованої стандартної бібліотеки (`runtime` / `proof` / `meta`) | `stdlib-layers.{md,json}` |
 | `--proof-archive` | Аудит квитанцій теорем і цілісності вбудованого архіву доведень VBC | `proof-archive.{md,json}` |
 | `--docker` | Модифікатор контейнерного бекенду для `--cross-format-roundtrip` (запускає `coqc` / `lean` у канонічних образах) | модифікатор для `--cross-format-roundtrip` |
@@ -230,16 +233,16 @@ module my_app.payment.checkout;
 > *Маючи цю `Shape`, якщо ми змінимо один примітив, чи збережеться
 > інваріант?*
 
-Вердикт перевірки — `stable`, коли кожен запис батареї повертає
-`HoldsBoth` (інваріант виконується і в базовому, і в контрфактичному сценарії).
-Запис `HoldsBaseOnly` або `HoldsAltOnly` свідчить про *крихкий* інваріант — його
-істинність залежить від того, яке рішення обрано. Запис `HoldsNeither` свідчить,
-що інваріант порушується в обох гілках — перевірка завершується невдачею.
+Перевірка CLI запускає фіксовану батарею закріплення з 5 записів, яка навмисно
+тестує всі чотири результати `InvariantStatus` (`HoldsBoth` у записі 1,
+`HoldsNeither` у записах 2 та 3, `HoldsAltOnly` у записі 4 і `HoldsBaseOnly`
+у записі 5), проходячи успішно (`load_bearing: true`) тоді й лише тоді, коли
+кожен запис збігається зі своїм `expected_status` (`pin_ok: true`).
 
-Вихідний JSON містить `InvariantStatus` кожного запису батареї
-(чотири варіанти: `HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` /
-`HoldsNeither`), щоб аудитори могли виявляти крихкі інваріанти без
-повторного запуску перевірки.
+Вихідний JSON містить спостережуваний і очікуваний `InvariantStatus` кожного
+запису батареї (чотири варіанти: `HoldsBoth` / `HoldsBaseOnly` /
+`HoldsAltOnly` / `HoldsNeither`), щоб аудитори могли переконатися, що всі
+чотири гілки залишаються активними, без повторного запуску перевірки.
 
 ### 3.3 `--differential-kernel` — узгодженість трьох слотів ядра {#3-3-differential-kernel-two-kernel-agreement}
 
@@ -365,7 +368,7 @@ xorshift64*), тож розбіжності відтворюються між з
 
 | Звіт | Версія | Поля повноважень доведення |
 |---|---|---|
-| `--proof-honesty` | `1` | Синтаксична класифікація тіла доведення за дев'ятьма категоріями (`crates/verum_cli/src/commands/audit/proof_honesty.rs`); без результату реплею доведення. Чесність специфікацій (`ARH-001` порожнє/типове твердження `true`, `ARH-002` вакуозна постумова/тавтологія, `ARH-003` дублювання припущення `ensures ⊆ requires`, `ARH-004` суперечлива передумова) забезпечується окремо в `crates/verum_verification/src/contract_honesty.rs` з обмеженим за глибиною обходом (`MAX_ANALYSIS_DEPTH = 256`). |
+| `--proof-honesty` | `3` | Синтаксична класифікація тіла доведення за дев'ятьма категоріями (`crates/verum_cli/src/commands/audit/proof_honesty.rs`); без результату реплею доведення. Чесність специфікацій (`ARH-001` порожнє/типове твердження `true`, `ARH-002` вакуозна постумова/тавтологія, `ARH-003` дублювання припущення `ensures ⊆ requires`, `ARH-004` суперечлива передумова) забезпечується окремо в `crates/verum_verification/src/contract_honesty.rs` з обмеженим за глибиною обходом (`MAX_ANALYSIS_DEPTH = 256`). |
 | `--kernel-discharged-axioms` | `3` | `proof_status`, `citation_count`, `discharge_count`, `evidence_breakdown`. |
 | `--kernel-soundness` | `2` | `backend_models` підраховує виведення абстрактних схем типізації. `external_replay` має значення `not_run`. |
 | `--external-prover-replay` | `2` | `execution_passes`, `schema_elaboration_complete`, `axiom_dependencies` та `implementation_correspondence`. |
@@ -445,11 +448,12 @@ jobs:
 синтетичні вхідні дані, спроєктовані так, щоб *провалити* перевірку. Кожна перевірка
 постачається принаймні з одним маркером живості:
 
-- Перевірка диференціального ядра має *синтетичне ядро, що завжди приймає*,
-  зареєстроване поруч зі справжніми. Інваріант перевірки полягає в тому,
-  що синтетичне ядро *розходитиметься* зі справжніми на відхилених
-  сертифікатах; якщо перевірка колись повідомить «розбіжностей не виявлено»
-  за наявності синтетичного ядра в реєстрі, це означає помилку в самій перевірці.
+- Набір модульних тестів `verum_kernel` (`crates/verum_kernel/src/kernel_registry.rs`)
+  закріплює синтетичне `AlwaysAcceptKernel` поруч зі справжніми ядрами,
+  щоб будь-яка регресія мовчазного прийняття в `KernelRegistry::verify_all`
+  провалювала CI (тоді як перевірка CLI `--differential-kernel` запускає
+  `KernelRegistry::default()` із трьома справжніми слотами: `proof_checker`,
+  `proof_checker_nbe` та `kernel_v0`).
 
 Ці негативні контролі виявляють мовчазне прийняття та зламану діагностику в
 перевірених випадках. Вони підсилюють тестові свідчення, але не є
@@ -503,13 +507,13 @@ AT-4 (обхід шляху композиції під час розв'язан
 Два адаптери політик використовують обхідник:
 
 - `resolve_transitive_lifecycle_regressions` — повідомляє про будь-якого
-  досяжного сусіда, чий `Lifecycle.rank()` перевищує ранг початкового
-  когу, повертаючи кортеж `(intermediate, terminal,
-  regressed_lifecycle)`.
+  досяжного сусіда, чий `Lifecycle.rank()` є строго **меншим за** ранг
+  початкового когу (`Theorem(6) > ... > Retracted(0)`), повертаючи кортеж
+  `(intermediate, terminal, regressed_lifecycle)`.
 - `resolve_transitive_foundation_downgrades` — повідомляє про будь-якого
-  досяжного сусіда, чий `foundation` не підпорядкований фундаменту
-  початкового когу, повертаючи кортеж `(peer,
-  peer_foundation, self_foundation)`.
+  досяжного сусіда, чий `foundation` відрізняється від фундаменту
+  початкового когу та взаємно не підпорядкований йому, повертаючи кортеж
+  `(peer, peer_foundation, self_foundation)`.
 
 Обидва адаптери є *чистими функціями* над знімком реєстру
 сусідів — придатними до повторного запуску, детермінованими та ідемпотентними.
@@ -535,24 +539,13 @@ AT-4 (обхід шляху композиції під час розв'язан
 [Перехресні фіксувальні тести §7](./cross-side-pin#7-transitive-peer-walker-pins)
 для повного контракту.
 
-Перевірка пакета `--arch-discharges` обходить кожне зарепортоване
-порушення. Транзитивні записи з'являються в JSON з
-явним ланцюжком `via`, щоб аудитори могли прочитати шлях:
-
-```json
-{
-  "ap": "AP-024",
-  "kind": "TransitiveLifecycleRegression",
-  "module": "core.prove.zfc.choice",
-  "via":    ["core.prove.zfc.lemma_a", "core.prove.zfc.hypothesis_b"],
-  "regressed_to": "Hypothesis { confidence: Low }",
-  "depth": 2
-}
-```
-
-Це робить багатокрокові міркування *машиночитаними*: порівняння (diff) у CI
-може позначити PR, який запроваджує новий транзитивний ланцюжок регресії,
-навіть коли жодне окреме ребро не регресує.
+Зверніть увагу, що `verum audit --arch-discharges` диспетчеризує 20 статичних
+`arch_intrinsics` і перелічує `AntiPatternCode::full_list()` без обходу
+покоґових графів; транзитивне розв'язання життєвого циклу та фундаментів
+виконується через `verum_kernel::arch_transitive` під час сеансових проходів
+компіляції (`phase_ats_v`), тоді як `verum audit --arch-corpus` звітує про
+покоґові зведення порушень (`{"code", "name", "summary"}`) по розібраному
+корпусу.
 
 ### 10.4 Повторне використання обхідника {#10-4-reusing-the-walker}
 

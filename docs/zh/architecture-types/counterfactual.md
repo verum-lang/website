@@ -5,7 +5,7 @@ description: "针对架构 Shape 的非破坏性“假设分析（what if?）”
 slug: "/zh/docs/architecture-types/counterfactual"
 locale: "zh"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # 反事实推理引擎 {#counterfactual-reasoning-engine}
@@ -83,7 +83,7 @@ public type ArchProposition is
 - **`HasCapability(capability_tag)`**（标签 `"has_capability"`，内核侧 `HasCapability { capability_tag }`）：检查 `shape.exposes` 或 `shape.requires` 中是否存在任意能力通过 `capability_tag(c)` / `c.tag()` 与 `capability_tag` 匹配。该命题在两个形态上分别独立求值，因此可能产生全部四种 `InvariantStatus` 分支。
 - **`FoundationStable`**（标签 `"foundation_stable"`）：跨越决策对的关系型检查——当 `base_shape.foundation == alt_shape.foundation` 时为 `HoldsBoth`，否则为 `HoldsNeither`。
 - **`PublicApiUnchanged`**（标签 `"public_api_unchanged"`）：跨越决策对的关系型检查——当 `base_shape.exposes == alt_shape.exposes` 时为 `HoldsBoth`，否则为 `HoldsNeither`。
-- **`CustomProposition(description)`**（标签 `"custom"`，内核侧 `Custom { description }`）：无内置内核求值器的扩展分支；`proposition_holds` 保守地返回 `false`（`HoldsNeither`）。
+- **`CustomProposition(description)`**（标签 `"custom"`，内核侧 `Custom { name }`）：无内置内核求值器的扩展分支；`proposition_holds` 保守地返回 `false`（`HoldsNeither`）。
 
 ### 3.2 `ArchMetric` —— 定量基线 {#3-2-archmetric-quantitative-baseline}
 
@@ -226,12 +226,13 @@ CLI 命令 `verum audit --counterfactual` 会向 `target/audit-reports/counterfa
 | `HasCapability(tag)` | `proposition_holds` 在两个形态上分别检查 `exposes ∪ requires` 是否存在 `c.tag() == tag` | 全部四个分支（`HoldsBoth`、`HoldsBaseOnly`、`HoldsAltOnly`、`HoldsNeither`） |
 | `CustomProposition(_)` | 无内置求值器（`proposition_holds` 在两种形态上均返回 `false`） | `HoldsNeither` |
 
-在 Verum 侧，`core/architecture/counterfactual.vr` 提供了配套的纯数据标签与可靠性辅助函数，由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 `pin_counterfactual_helpers_present` 锚定：
+在 Verum 侧，`core/architecture/counterfactual.vr` 提供了配套的纯数据标签与可靠性辅助函数；其中七个由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 `pin_counterfactual_helpers_present` 直接锚定：
 
 - `arch_metric_tag`、`metric_value_tag`、`invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`、`report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`、`report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`、`empty_invariants_unstable_pin`
+
+（`report_diverging_metric_count_predicate` 同样与这七个已锚定辅助函数一同定义在 `core/architecture/counterfactual.vr` 中。）
 
 ## 10. 交叉引用 {#10-cross-references}
 

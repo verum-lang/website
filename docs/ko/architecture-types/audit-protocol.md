@@ -5,7 +5,7 @@ description: "아키텍처 감사 게이트를 실행, 해석 및 아카이빙�
 slug: "/ko/docs/architecture-types/audit-protocol"
 locale: "ko"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "6085fd8e062775f6"
+canonicalSha256: "86cd2fc7fb9e2bee"
 ---
 
 # 감사 프로토콜 — 게이트 실행 {#audit-protocol-running-the-gates}
@@ -71,22 +71,24 @@ module my_app.payment.checkout;
 
 ## 1. 감사 게이트 카탈로그 — `verum audit` {#1-the-catalog-of-audit-gates}
 
-`verum audit`은 게이트를 플래그 형태로 노출합니다. 각 플래그는 하나의
-게이트를 실행하며, 조합은 명시적으로 지정합니다. 카탈로그는 게이트를
-여덟 개 밴드로 구성합니다.
+`verum audit`은 각 게이트를 플래그 형태로 노출합니다. 게이트 플래그는
+상호 배타적인 `if / else if` 체인을 통해 디스패치됩니다(호출당 하나의
+게이트만 실행되며, `--format`, `--backend`, `--strict`, `--docker`,
+`--no-coord`, `--details`, `--direct-only` 같은 수정자 플래그만
+게이트와 함께 조합됩니다). 카탈로그는 게이트를 여덟 개 밴드로 구성합니다.
 
 ### 1.1 커널 건전성 밴드 {#1-1-kernel-soundness-band}
 
 | 플래그 | 검증 대상 | 출력 |
 |------|----------|--------|
-| `--kernel-rules` | 신뢰 기반 추론 규칙 목록 (인용이 포함된 규칙당 한 행) | `kernel-rules.json` |
-| `--kernel-recheck` | 신뢰 기반에 대조해 프로젝트의 모든 정리를 재검사 | `kernel-recheck.json` |
+| `--kernel-rules` | 신뢰 기반 추론 규칙 목록 (인용이 포함된 규칙당 한 행) | stdout (`--format plain\|json`) |
+| `--kernel-recheck` | 신뢰 기반에 대조해 프로젝트의 모든 정리를 재검사 | stdout (`--format plain\|json`) |
 | `--kernel-soundness` | 추상 규칙 인벤토리, 백엔드별 커버리지 및 Lean / Coq 스키마 파일 | `kernel-soundness/` (다중 파일) |
 | `--trust-extension-report` | 해소 및 인용 상태별로 모든 커널 규칙을 분류하는 규칙별 스냅샷 | `trust-extension/report.json` |
-| `--external-prover-replay` | Lake(Lean 4) 및 `coqc`(Coq/Rocq)를 통해 커널 건전성 스키마 카탈로그를 실행; `--backend` 및 `--strict` 지원 | `external-prover-replay.json` |
+| `--external-prover-replay` | Lake(Lean 4), `coqc`(Coq/Rocq) 및 Isabelle을 통해 커널 건전성 스키마 카탈로그를 실행; `--backend` 및 `--strict` 지원 | `external-prover-replay.json` |
 | `--differential-lean-checker` | 표준 배터리에 대한 인증서별 Rust ↔ Lean `ReferenceChecker` 일치성 검사 | `differential-lean/{battery,agreement}.json` |
 | `--kernel-v0-roster` | `kernel_v0` Verum 자체 호스팅 매니페스트 대 파일시스템 | `kernel-v0-roster.json` |
-| `--kernel-intrinsics` | 커널 내장 함수 레지스트리 — 모든 `kernel_*` 디스패치 항목 | `kernel-intrinsics.json` |
+| `--kernel-intrinsics` | 커널 내장 함수 레지스트리 — 모든 `kernel_*` 디스패치 항목 | stdout (`--format plain\|json`) |
 | `--kernel-discharged-axioms` | 내장 함수 증거 인벤토리; 구조적 상태 및 0건의 증명 해소 | `kernel-discharged-axioms.json` |
 | `--differential-kernel` | 3-슬롯 커널 일치성 (`proof_checker`, `proof_checker_nbe`, `kernel_v0`) | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | 커널 레지스트리에 대한 변이 속성 퍼저 | `differential-kernel-fuzz.json` |
@@ -108,49 +110,49 @@ module my_app.payment.checkout;
 
 | 플래그 | 검증 대상 | 출력 |
 |------|----------|--------|
-| `--framework-axioms` | 인용 로스터 — 모든 `@framework(name, "...")` 마커 | `framework-axioms.json` |
-| `--framework-conflicts` | 증명이 상호 일관되지 않은 인용 쌍 탐지 | `framework-conflicts.json` |
-| `--framework-soundness` | 코퍼스 측 인용 메타데이터 분류기; 참조는 증명을 인증하지 않음 | `framework-soundness.json` |
+| `--framework-axioms` | 인용 로스터 — 모든 `@framework(name, "...")` 마커 | stdout (`--format plain\|json`) |
+| `--framework-conflicts` | 증명이 상호 일관되지 않은 인용 쌍 탐지 | stdout (`--format plain\|json`) |
+| `--framework-soundness` | 코퍼스 측 인용 메타데이터 분류기; 참조는 증명을 인증하지 않음 | stdout (`--format plain\|json`) |
 | `--foundation-profiles` | cog별 기반 인벤토리 (ZFC / HoTT / Cubical / Cic / MLTT / Eff / Custom) | `foundation-profiles.json` |
-| `--accessibility` | `@accessibility(λ)` Diakrisis Axi-4 마커 열거 | `accessibility.json` |
+| `--accessibility` | `@accessibility(λ)` Diakrisis Axi-4 마커 열거 | stdout (`--format plain\|json`) |
 | `--soundness-iou` | 범주별 미해결 규칙 (인정, 미검증 참조, 미지원 연산 및 누락된 모델 판정에 대한 별도 집계 포함) | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | 하위 정리 영향 분석을 위한 apply-graph 워커 | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | 의존성 해석 및 별도로 보고되는 미검증 정리 의무 | `apply-graph.json` |
 | `--bridge-discharge` | `verum_kernel::dispatch_intrinsic`을 통한 증명 본문 `apply kernel_*_strict(...)` 호출 지점 리플레이 | `bridge-discharge.json` |
-| `--bridge-admits` | 브리지 마커 인정(admit) 및 해당 인용 IOU | `bridge-admits.json` |
+| `--bridge-admits` | 브리지 마커 인정(admit) 및 해당 인용 IOU | stdout (`--format plain\|json`) |
 
 ### 1.4 위생 + 일관성 밴드 {#1-4-hygiene-coherence-band}
 
 | 플래그 | 검증 대상 | 출력 |
 |------|----------|--------|
-| `--hygiene` | 발화 위생 검사: 모든 self-X가 `(Φ, κ, t)`로 인수분해되는지 확인 | `hygiene.json` |
-| `--hygiene-strict` | 엄격 모드 위생; 경고를 오류로 승격 | `hygiene-strict.json` |
-| `--coord` | cog별 MSFS 좌표 열거 (Foundation × Stratum) | `coord.json` |
-| `--coord-consistency` | cog 간 MSFS-좌표 일관성 (인용된 좌표의 상한(supremum) 게이트) | `coord-consistency.json` |
-| `--no-coord` | MSFS-좌표 선언이 누락된 cog | `no-coord.json` |
-| `--coherent` | 운용 일관성: α/ε 양방향 인증서 판정 | `coherent.json` |
-| `--epsilon` | ε 측 시행 감사 (Diakrisis 108.T 쌍대성) | `epsilon.json` |
-| `--proof-honesty` | 9개 범주에 걸친 구문적 증명 본문 분류 (증명 리플레이 없음); `verum_verification::contract_honesty` (`ARH-001..004`)와 짝을 이룸 | `proof-honesty.json` |
+| `--hygiene` | 발화 위생 검사: 모든 self-X가 `(Φ, κ, t)`로 인수분해되는지 확인 | stdout (`--format plain\|json`) |
+| `--hygiene-strict` | 최상위 자유 함수를 순회하며 인수분해되지 않은 원시 `self` 출현을 거부 (`E_HYGIENE_UNFACTORED_SELF`) | stdout (`--format plain\|json`) |
+| `--coord` | cog별 MSFS 좌표 열거 (Foundation × Stratum) | stdout (`--format plain\|json`) |
+| `--coord-consistency` | cog 간 MSFS-좌표 일관성 (인용된 좌표의 상한(supremum) 게이트) | stdout (`--format plain\|json`) |
+| `--no-coord` | 기본 정리별 좌표(coord) 감사를 건너뛰는 단독 `verum audit`용 수정자 | 단독 `verum audit`용 수정자 |
+| `--coherent` | 운용 일관성: α/ε 양방향 인증서 판정 | stdout (`--format plain\|json`) |
+| `--epsilon` | ε 측 시행 감사 (Diakrisis 108.T 쌍대성) | stdout (`--format plain\|json`) |
+| `--proof-honesty` | 9개 범주에 걸친 구문적 증명 본문 분류 (증명 리플레이 없음); `verum_verification::contract_honesty` (`ARH-001..004`)와 짝을 이룸 | stdout (`--format plain\|json`) |
 
 ### 1.5 교차 형식 + 내보내기 밴드 {#1-5-cross-format-export-band}
 
 | 플래그 | 검증 대상 | 출력 |
 |------|----------|--------|
-| `--round-trip` | 108.T AC/OC 쌍대성 왕복(round-trip) 상태 분류 (`Decidable` / `SemiDecidable` / `Undecidable`) | `round-trip.json` |
+| `--round-trip` | 108.T AC/OC 쌍대성 왕복(round-trip) 상태 분류 (`Decidable` / `SemiDecidable` / `Undecidable`) | stdout (`--format plain\|json`) |
 | `--cross-format-roundtrip` | `coqc` / `lean`으로 검증되는 정리별 Coq (`.v`) 및 Lean 4 (`.lean`) 방출 (`--docker` 지원) | `cross-format-roundtrip/cross-format-roundtrip.json` |
-| `--cross-format` | 필수 외부 백엔드(Coq, Lean 4, Isabelle, Dedukti) 전반의 교차 형식 CI 하드 게이트 | stdout / JSON (`--format json`) |
-| `--owl2-classify` | 코퍼스용 OWL 2 FS 온톨로지 분류 그래프 | `owl2-classify.json` |
+| `--cross-format` | 필수 외부 백엔드(`Coq`, `Lean4`, `Dedukti`) 전반의 교차 형식 CI 하드 게이트 | stdout (`--format plain\|json`) |
+| `--owl2-classify` | 코퍼스용 OWL 2 FS 온톨로지 분류 그래프 | stdout (`--format plain\|json`) |
 
 ### 1.6 기계화 및 커버리지 밴드 {#16-roadmap-coverage-band}
 
 | 플래그 | 검증 대상 | 출력 |
 |------|----------|--------|
-| `--htt-roadmap` | Lurie Higher Topos Theory 기계화 커버리지 (`verum_kernel::mechanisation_roadmap`) | `htt-roadmap.json` |
-| `--ar-roadmap` | Adámek–Rosický (1994) 국소 표현 가능 및 접근 가능 범주 기계화 커버리지 | `ar-roadmap.json` |
-| `--manifest-coverage` | 커널 컴포넌트 매니페스트별 매니페스트 대 파일시스템 커버리지 | `manifest-coverage.json` |
-| `--mls-coverage` | MSFS-코퍼스 커버리지 분류 | `mls-coverage.json` |
-| `--verify-ladder` | cog별 검증 전략 사다리(ladder) 열거 | `verify-ladder.json` |
-| `--ladder-monotonicity` | 검증 사다리의 ν-서수 단조성 검사 | `ladder-monotonicity.json` |
+| `--htt-roadmap` | Lurie Higher Topos Theory 기계화 커버리지 (`verum_kernel::mechanisation_roadmap`) | stdout (`--format plain\|json`) |
+| `--ar-roadmap` | Adámek–Rosický (1994) 국소 표현 가능 및 접근 가능 범주 기계화 커버리지 | stdout (`--format plain\|json`) |
+| `--manifest-coverage` | `Verum.toml` 매니페스트 필드 연결 상태 (`load-bearing` / `partial` / `embedder-load-bearing` / `forward-looking`) | `manifest-coverage.json` |
+| `--mls-coverage` | 다중 수준 보안(MLS) 분류 토폴로지 (분류된 함수/매개변수, `@declassify` 경계, 싱크 컨텍스트) | `mls-coverage.json` |
+| `--verify-ladder` | cog별 검증 전략 사다리(ladder) 열거 | stdout (`--format plain\|json`) |
+| `--ladder-monotonicity` | 검증 사다리의 ν-서수 단조성 검사 | stdout (`--format plain\|json`) |
 
 ### 1.7 도구 측 밴드 {#1-7-tooling-side-band}
 
@@ -158,7 +160,7 @@ module my_app.payment.checkout;
 |------|----------|--------|
 | `--proof-term-library` | 표준 증명 항 예제 인벤토리 | `proof-term-library.json` |
 | `--signatures` | 교차 형식 왕복 출처 서명 감사 | `signatures.json` |
-| `--attribute-registry` | 컴파일러 속성 레지스트리 내보내기 (알려진 모든 속성, 대상 및 항수) | `attribute-registry.json` |
+| `--attribute-registry` | 컴파일러 속성 레지스트리 내보내기 (`name`, `category`, `doc`) | `attribute-registry.json` (`--format json` 사용 시) |
 | `--stdlib-layers` | 내장 표준 라이브러리 계층 분류 (`runtime` / `proof` / `meta`) | `stdlib-layers.{md,json}` |
 | `--proof-archive` | 내장 VBC 증명 아카이브 정리 영수증 및 무결성 감사 | `proof-archive.{md,json}` |
 | `--docker` | `--cross-format-roundtrip`용 컨테이너 백엔드 수정자 (표준 이미지에서 `coqc` / `lean` 실행) | `--cross-format-roundtrip`용 수정자 |
@@ -219,16 +221,16 @@ cog별 안티패턴 검사는 컴파일 중 `phase_ats_v`에서 실행되며, `-
 > *이 Shape가 주어졌을 때 기본 요소 하나를 변경해도 불변량이 여전히
 > 성립하는가?*
 
-모든 배터리 항목이 `HoldsBoth`(기저와 반사실적 상황 모두에서 불변량 성립)를
-반환하면 게이트 판정은 `stable`입니다. `HoldsBaseOnly` 또는 `HoldsAltOnly`
-항목은 *취약한(fragile)* 불변량을 나타냅니다. 즉, 참 여부가 어느 결정이
-선택되는지에 좌우됩니다. `HoldsNeither` 항목은 불변량이 두 분기 모두에서
-실패함을 나타내며 게이트가 실패합니다.
+CLI 게이트는 네 가지 `InvariantStatus` 결과 모두(항목 1에서 `HoldsBoth`,
+항목 2와 3에서 `HoldsNeither`, 항목 4에서 `HoldsAltOnly`, 항목 5에서
+`HoldsBaseOnly`)를 의도적으로 검증하는 고정 5-항목 핀 배터리를 실행하며,
+모든 항목이 자신의 `expected_status`와 일치할 때에만(`pin_ok: true`)
+통과(`load_bearing: true`)합니다.
 
-출력 JSON에는 각 배터리 항목의 `InvariantStatus`(네 가지 분기:
-`HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` / `HoldsNeither`)가
-포함되므로, 감사자는 게이트를 다시 실행하지 않고도 취약한 불변량을
-식별할 수 있습니다.
+출력 JSON에는 각 배터리 항목의 관측된 `InvariantStatus`와 예상
+`InvariantStatus`(네 가지 분기: `HoldsBoth` / `HoldsBaseOnly` /
+`HoldsAltOnly` / `HoldsNeither`)가 모두 포함되므로, 감사자는 게이트를
+다시 실행하지 않고도 네 분기가 모두 유효하게 동작함을 확인할 수 있습니다.
 
 ### 3.3 `--differential-kernel` — 3-슬롯 커널 일치성 {#3-3-differential-kernel-two-kernel-agreement}
 
@@ -342,7 +344,7 @@ Verum의 코드 생성 파이프라인은 패스의 연쇄(VBC 하강, SSA 구�
 
 | 보고서 | 버전 | 증명 권위 필드 |
 |---|---|---|
-| `--proof-honesty` | `1` | 9개 증명 본문 범주에 걸친 구문적 분류 (`crates/verum_cli/src/commands/audit/proof_honesty.rs`); 증명 리플레이 결과 없음. 명세 정직성(`ARH-001` 빈/기본값 `true` 명제, `ARH-002` 공허한 사후 조건/항진 명제, `ARH-003` 가정 반복 `ensures ⊆ requires`, `ARH-004` 모순된 사전 조건)은 깊이 제한 순회(`MAX_ANALYSIS_DEPTH = 256`)를 사용하여 `crates/verum_verification/src/contract_honesty.rs`에서 별도로 강제됨. |
+| `--proof-honesty` | `3` | 9개 증명 본문 범주에 걸친 구문적 분류 (`crates/verum_cli/src/commands/audit/proof_honesty.rs`); 증명 리플레이 결과 없음. 명세 정직성(`ARH-001` 빈/기본값 `true` 명제, `ARH-002` 공허한 사후 조건/항진 명제, `ARH-003` 가정 반복 `ensures ⊆ requires`, `ARH-004` 모순된 사전 조건)은 깊이 제한 순회(`MAX_ANALYSIS_DEPTH = 256`)를 사용하여 `crates/verum_verification/src/contract_honesty.rs`에서 별도로 강제됨. |
 | `--kernel-discharged-axioms` | `3` | `proof_status`, `citation_count`, `discharge_count`, `evidence_breakdown`. |
 | `--kernel-soundness` | `2` | `backend_models`가 추상 타이핑-스키마 도출 수를 집계함. `external_replay`는 `not_run`. |
 | `--external-prover-replay` | `2` | `execution_passes`, `schema_elaboration_complete`, `axiom_dependencies` 및 `implementation_correspondence`. |
@@ -422,11 +424,12 @@ jobs:
 즉 게이트를 *실패*시키도록 설계된 합성 입력입니다. 모든 게이트는 최소
 하나의 활성 고정과 함께 제공됩니다.
 
-- 차분 커널(differential-kernel) 게이트에는 실제 커널과 나란히 등록된
-  *합성 항상-수락(always-accept)* 커널이 있습니다. 이 게이트의 불변량은
-  거부된 인증서에 대해 합성 커널이 실제 커널들과 *불일치*해야 한다는
-  것입니다. 만약 레지스트리의 합성 커널과 관련해 게이트가 "불일치 없음"을
-  보고한다면, 게이트 자체에 버그가 있는 것입니다.
+- `verum_kernel` 단위 테스트 스위트(`crates/verum_kernel/src/kernel_registry.rs`)는
+  실제 커널과 나란히 합성 `AlwaysAcceptKernel`을 고정해 두어,
+  `KernelRegistry::verify_all`의 암묵적 수락 퇴행이 발생하면 CI가
+  실패하도록 합니다(반면 CLI `--differential-kernel` 게이트는 세 개의 실제
+  슬롯인 `proof_checker`, `proof_checker_nbe`, `kernel_v0`만으로
+  `KernelRegistry::default()`를 실행합니다).
 
 이러한 음성 대조군은 실행된 사례에서 암묵적 수락과 고장 난 진단을
 탐지합니다. 이는 테스트 증거를 강화하지만, 검사기 건전성에 대한 증명을
@@ -481,12 +484,14 @@ cog를 방문합니다. 각 방문은 순회된 `path`, 방문한 cog의 `shape`
 
 두 가지 정책 어댑터가 이 워커를 사용합니다.
 
-- `resolve_transitive_lifecycle_regressions` — 시작 cog의 수명 주기 등급을
-  초과하는 `Lifecycle.rank()`를 가진 도달 가능한 모든 피어를 보고하며,
+- `resolve_transitive_lifecycle_regressions` — 시작 cog의 수명 주기 등급보다
+  `Lifecycle.rank()`가 엄격히 **작은**(`Theorem(6) > ... > Retracted(0)`)
+  도달 가능한 모든 피어를 보고하며,
   `(intermediate, terminal, regressed_lifecycle)` 튜플을 표면화합니다.
-- `resolve_transitive_foundation_downgrades` — 시작 cog의 기반에 의해
-  포섭(subsume)되지 않는 `foundation`을 가진 도달 가능한 모든 피어를 보고하며,
-  `(peer, peer_foundation, self_foundation)` 튜플을 표면화합니다.
+- `resolve_transitive_foundation_downgrades` — 시작 cog의 기반과
+  서로 다르고 상호 포섭되지 않는 `foundation`을 가진 도달 가능한 모든
+  피어를 보고하며, `(peer, peer_foundation, self_foundation)` 튜플을
+  표면화합니다.
 
 두 어댑터 모두 피어 레지스트리 스냅샷에 대한 *순수 함수*이며, 재실행
 가능하고 결정론적이며 멱등(idempotent)합니다.
@@ -509,24 +514,12 @@ AP-024 방출기가 직접 에지 발견 사항과 함께 이를 소비하므로
 [양측 고정 테스트 §7](./cross-side-pin#7-transitive-peer-walker-pins)을
 참조하십시오.
 
-번들 게이트 `--arch-discharges`는 보고된 모든 위반을 순회합니다. 전이적
-항목은 감사자가 경로를 읽을 수 있도록 명시적 `via` 체인과 함께 JSON에
-표면화됩니다.
-
-```json
-{
-  "ap": "AP-024",
-  "kind": "TransitiveLifecycleRegression",
-  "module": "core.prove.zfc.choice",
-  "via":    ["core.prove.zfc.lemma_a", "core.prove.zfc.hypothesis_b"],
-  "regressed_to": "Hypothesis { confidence: Low }",
-  "depth": 2
-}
-```
-
-이는 다중 홉 추론을 *기계가 읽을 수 있는 형태*로 만듭니다. 개별 에지에서
-퇴행이 발생하지 않더라도, CI diff는 새로운 전이적 퇴행 체인을 도입하는
-PR에 플래그를 지정할 수 있습니다.
+참고로 `verum audit --arch-discharges`는 cog별 그래프를 순회하지 않고
+20개의 정적 `arch_intrinsics`를 디스패치하고 `AntiPatternCode::full_list()`를
+열거합니다. 전이적 수명 주기 및 기반 해석은 세션 인식 컴파일 패스(`phase_ats_v`)
+중에 `verum_kernel::arch_transitive`를 통해 실행되며,
+`verum audit --arch-corpus`는 파싱된 코퍼스 전반에 걸친 cog별 위반
+요약(`{"code", "name", "summary"}`)을 보고합니다.
 
 ### 10.4 워커 재사용하기 {#10-4-reusing-the-walker}
 

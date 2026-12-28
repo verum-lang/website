@@ -5,7 +5,7 @@ description: "Todo artefato do ATS-V é renderizado simultaneamente para dois p�
 slug: "/pt-br/docs/architecture-types/dual-audience"
 locale: "pt-br"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Superfície para duplo público {#dual-audience-surface}
@@ -245,7 +245,7 @@ Três princípios fazem a superfície para duplo público funcionar:
    como identificadores permanentes.
 3. **JSON versionado por esquema.** Todo relatório legível por máquina
    carrega um campo `schema_version` (ou contrato apenas de acréscimo,
-   como em `verum arch query --json`). Mudanças de esquema são
+   como em `verum arch query --at <FILE> --json`). Mudanças de esquema são
    versionadas explicitamente, em vez de quebrar consumidores a
    jusante silenciosamente.
 
@@ -263,8 +263,10 @@ mesmos tipos do núcleo (`verum_kernel::arch::Shape`,
 - **Superfície simples / de desenvolvedor** — diagnósticos do
   compilador emitidos por `phase_ats_v`, grafias canônicas de
   `Display` para capacidades (que fazem ida e volta diretamente em
-  `@arch_module(...)`) e a saída `--format plain` de `verum arch` e
-  `verum audit`.
+  `@arch_module(...)`) e a saída `--format plain` de
+  `verum arch check` / `catalog` / `explain` e `verum audit`
+  (`verum arch query --at FILE` imprime texto simples por padrão e usa
+  `--json`, não `--format`, para saída JSON).
 - **Superfície JSON / de auditor** — `--format json` em
   `verum audit` e `verum arch check` / `catalog` / `explain`, além
   de `verum arch query --at FILE --json`.
@@ -366,7 +368,7 @@ do artefato na verdade reside fora da zona CVE — dispara
 - [Protocolo de auditoria](./audit-protocol.md) — o executor de portas
   que produz ambas as visões.
 - [Contrato de consulta do ATS-V-2](./ats-v2-direction.md#what-ships-today) —
-  o contrato legível por máquina de `verum arch query --json`.
+  o contrato legível por máquina de `verum arch query --at <FILE> --json`.
 - [Visão geral de antipadrões](./anti-patterns/overview.md) — o
   catálogo de 46 padrões cujos diagnósticos são renderizados em duplo
   formato.

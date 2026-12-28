@@ -5,7 +5,7 @@ description: "Architektoniczny system typów języka Verum — przekształcenie 
 slug: "/pl/docs/architecture-types"
 locale: "pl"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # Architektura jako typy (ATS-V) {#architecture-as-types-ats-v}
@@ -39,10 +39,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # wywnioskowane uprawnienia względem przypięcia @arch_module
-verum arch check src/config_loader.vr          # uruchom katalog antywzorców dla modułu
-verum arch explain src/config_loader.vr        # czytelny dla człowieka Shape + sugestie
-verum arch catalog                             # wyświetl kanoniczne kody ATS-V-AP-NNN
+verum arch query --at src/config_loader.vr --json  # wywnioskowane uprawnienia względem przypięcia @arch_module
+verum arch check src/config_loader.vr              # uruchom katalog antywzorców względem @arch_module
+verum arch explain [COG]                           # czytelne dla człowieka podsumowanie Shape (obecnie zaślepka domyślnego Shape)
+verum arch catalog                                 # wyświetl kanoniczne kody ATS-V-AP-NNN
 ```
 
 ## 1. Problem rozjazdu {#1-the-drift-problem}
@@ -387,7 +387,7 @@ $ verum audit --arch-discharges                # 46 antywzorców + architektonic
 $ verum audit --counterfactual                 # co się zmieni, jeśli podmienimy decyzję?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # sprawdzenie 3-slotowe: podstawienie + NbE + nakładka polityki kernel_v0
-$ verum audit --reflection-tower               # meta-poprawność indeksowana liczbą porządkową
+$ verum audit --reflection-tower               # strukturalna diagnostyka refleksji (structural_only; bez odtwarzania twierdzeń)
 $ verum audit --bundle                         # bieżące diagnostyki wykonania bramek; bez zbiorczego roszczenia dowodowego
 ```
 

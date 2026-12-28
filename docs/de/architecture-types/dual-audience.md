@@ -5,7 +5,7 @@ description: "Jedes ATS-V-Artefakt wird gleichzeitig für zwei Zielgruppen aufbe
 slug: "/de/docs/architecture-types/dual-audience"
 locale: "de"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Zwei-Zielgruppen-Oberfläche {#dual-audience-surface}
@@ -242,7 +242,7 @@ Drei Prinzipien lassen die Zwei-Zielgruppen-Oberfläche funktionieren:
    dauerhafte Bezeichner.
 3. **Schemaversioniertes JSON.** Jeder maschinenlesbare Bericht trägt ein
    Feld `schema_version` (oder einen Append-only-Vertrag wie in
-   `verum arch query --json`). Schemaänderungen werden explizit
+   `verum arch query --at <FILE> --json`). Schemaänderungen werden explizit
    versioniert, statt nachgelagerte Konsumenten stillschweigend zu brechen.
 
 Das Ergebnis: Entwickler lesen knappen Text, Auditoren lesen
@@ -259,7 +259,10 @@ Kernel-Typen bereit (`verum_kernel::arch::Shape`,
 - **Plain- / Entwickleroberfläche** — von `phase_ats_v` ausgegebene
   Compilerdiagnosen, kanonische `Display`-Schreibweisen für Capabilities
   (die sich direkt wieder in `@arch_module(...)` einfügen lassen) sowie
-  die Ausgabe mit `--format plain` von `verum arch` und `verum audit`.
+  die Ausgabe mit `--format plain` von `verum arch check` / `catalog` /
+  `explain` und `verum audit` (`verum arch query --at FILE` gibt
+  standardmäßig Plain-Text aus und verwendet `--json`, nicht `--format`,
+  für die JSON-Ausgabe).
 - **JSON- / Auditorenoberfläche** — `--format json` in `verum audit`
   sowie `verum arch check` / `catalog` / `explain`, zuzüglich
   `verum arch query --at FILE --json`.
@@ -363,7 +366,7 @@ aus.
 - [Audit-Protokoll](./audit-protocol.md) — der Gate-Runner, der beide
   Sichten erzeugt.
 - [ATS-V-2-Abfragevertrag](./ats-v2-direction.md#what-ships-today) —
-  der maschinenlesbare Vertrag von `verum arch query --json`.
+  der maschinenlesbare Vertrag von `verum arch query --at <FILE> --json`.
 - [Anti-Pattern-Übersicht](./anti-patterns/overview.md) — der
   46-Muster-Katalog, dessen Diagnosen dual aufbereitet werden.
 - [Selbstanwendung](./self-application.md) — die Selbstattestierung von

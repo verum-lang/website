@@ -5,7 +5,7 @@ description: "Wie die Architektur-Audit-Gates ausgeführt, interpretiert und arc
 slug: "/de/docs/architecture-types/audit-protocol"
 locale: "de"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "6085fd8e062775f6"
+canonicalSha256: "86cd2fc7fb9e2bee"
 ---
 
 # Audit-Protokoll — Ausführung der Gates {#audit-protocol-running-the-gates}
@@ -79,22 +79,24 @@ Ohne eine explizite terminierende Funktion laufen die ersten drei leer.
 
 ## 1. Der Katalog der Audit-Gates — `verum audit` {#1-the-catalog-of-audit-gates}
 
-`verum audit` stellt die Gates als Flags bereit. Jedes Flag führt ein
-Gate aus; Kombinationen sind explizit. Der Katalog gliedert seine Gates
-in acht Bänder:
+`verum audit` stellt jedes Gate als Flag bereit. Gate-Flags dispatchen
+über eine wechselseitig ausschließende `if / else if`-Kette (ein Gate pro
+Aufruf; nur Modifikator-Flags wie `--format`, `--backend`, `--strict`,
+`--docker`, `--no-coord`, `--details` und `--direct-only` lassen sich mit
+einem Gate kombinieren). Der Katalog gliedert seine Gates in acht Bänder:
 
 ### 1.1 Band: Kernel-Korrektheit {#1-1-kernel-soundness-band}
 
 | Flag | Verifiziert | Ausgabe |
 |------|----------|--------|
-| `--kernel-rules` | Die Liste der Inferenzregeln der vertrauenswürdigen Basis (eine Zeile pro Regel mit Zitation) | `kernel-rules.json` |
-| `--kernel-recheck` | Prüft jedes Theorem im Projekt erneut gegen die vertrauenswürdige Basis | `kernel-recheck.json` |
+| `--kernel-rules` | Die Liste der Inferenzregeln der vertrauenswürdigen Basis (eine Zeile pro Regel mit Zitation) | stdout (`--format plain\|json`) |
+| `--kernel-recheck` | Prüft jedes Theorem im Projekt erneut gegen die vertrauenswürdige Basis | stdout (`--format plain\|json`) |
 | `--kernel-soundness` | Abstraktes Regel-Inventar, Abdeckung je Backend und Lean-/Coq-Schemadateien | `kernel-soundness/` (mehrere Dateien) |
 | `--trust-extension-report` | Schnappschuss pro Regel, der jede Kernel-Regel nach Entlastungs- / Zitationsstatus klassifiziert | `trust-extension/report.json` |
-| `--external-prover-replay` | Treibt den Kernel-Korrektheits-Schemakatalog durch Lake (Lean 4) und `coqc` (Coq/Rocq); unterstützt `--backend` und `--strict` | `external-prover-replay.json` |
+| `--external-prover-replay` | Treibt den Kernel-Korrektheits-Schemakatalog durch Lake (Lean 4), `coqc` (Coq/Rocq) und Isabelle; unterstützt `--backend` und `--strict` | `external-prover-replay.json` |
 | `--differential-lean-checker` | Zertifikat-für-Zertifikat-Übereinstimmung zwischen Rust und Leans `ReferenceChecker` über die kanonische Batterie | `differential-lean/{battery,agreement}.json` |
 | `--kernel-v0-roster` | Das selbst-gehostete Verum-Manifest `kernel_v0` gegenüber dem Dateisystem | `kernel-v0-roster.json` |
-| `--kernel-intrinsics` | Kernel-Intrinsic-Registry — jeder `kernel_*`-Dispatch-Eintrag | `kernel-intrinsics.json` |
+| `--kernel-intrinsics` | Kernel-Intrinsic-Registry — jeder `kernel_*`-Dispatch-Eintrag | stdout (`--format plain\|json`) |
 | `--kernel-discharged-axioms` | Inventar intrinsischer Evidenz; struktureller Status und null Beweisentlastungen | `kernel-discharged-axioms.json` |
 | `--differential-kernel` | Übereinstimmung der drei Kernel-Slots (`proof_checker`, `proof_checker_nbe`, `kernel_v0`) | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | Mutationsbasierter Property-Fuzzer über die Kernel-Registry | `differential-kernel-fuzz.json` |
@@ -116,49 +118,49 @@ in acht Bänder:
 
 | Flag | Verifiziert | Ausgabe |
 |------|----------|--------|
-| `--framework-axioms` | Zitationsregister — jeder `@framework(name, "...")`-Marker | `framework-axioms.json` |
-| `--framework-conflicts` | Erkennt Zitationspaare, deren Beweise wechselseitig inkonsistent sind | `framework-conflicts.json` |
-| `--framework-soundness` | Korpusseitiger Klassifikator für Zitationsmetadaten; Verweise zertifizieren keine Beweise | `framework-soundness.json` |
+| `--framework-axioms` | Zitationsregister — jeder `@framework(name, "...")`-Marker | stdout (`--format plain\|json`) |
+| `--framework-conflicts` | Erkennt Zitationspaare, deren Beweise wechselseitig inkonsistent sind | stdout (`--format plain\|json`) |
+| `--framework-soundness` | Korpusseitiger Klassifikator für Zitationsmetadaten; Verweise zertifizieren keine Beweise | stdout (`--format plain\|json`) |
 | `--foundation-profiles` | Foundation-Inventar je Cog (ZFC / HoTT / Cubical / Cic / MLTT / Eff / Custom) | `foundation-profiles.json` |
-| `--accessibility` | Aufzählung der `@accessibility(λ)`-Diakrisis-Axi-4-Marker | `accessibility.json` |
+| `--accessibility` | Aufzählung der `@accessibility(λ)`-Diakrisis-Axi-4-Marker | stdout (`--format plain\|json`) |
 | `--soundness-iou` | Ungelöste Regeln nach Kategorie, mit getrennten Zählungen für Zulassungen (Admissions), unverifizierte Referenzen, nicht unterstützte Operationen und fehlende Modellurteile | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | Apply-Graph-Walker für nachgelagerte Theorem-Auswirkungen | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | Abhängigkeitsauflösung, getrennt gemeldete unverifizierte Theorem-Verpflichtungen | `apply-graph.json` |
 | `--bridge-discharge` | Replay von `apply kernel_*_strict(...)`-Aufrufstellen im Beweisrumpf über `verum_kernel::dispatch_intrinsic` | `bridge-discharge.json` |
-| `--bridge-admits` | Brücken-Marker-Zulassungen + ihre Zitations-IOUs | `bridge-admits.json` |
+| `--bridge-admits` | Brücken-Marker-Zulassungen + ihre Zitations-IOUs | stdout (`--format plain\|json`) |
 
 ### 1.4 Band: Hygiene und Kohärenz {#1-4-hygiene-coherence-band}
 
 | Flag | Verifiziert | Ausgabe |
 |------|----------|--------|
-| `--hygiene` | Artikulationshygiene-Prüfung: Jedes self-X faktorisiert als `(Φ, κ, t)` | `hygiene.json` |
-| `--hygiene-strict` | Hygiene im Strict-Modus; Warnungen zu Fehlern hochgestuft | `hygiene-strict.json` |
-| `--coord` | MSFS-Koordinaten-Aufzählung pro Cog (Foundation × Stratum) | `coord.json` |
-| `--coord-consistency` | Cog-übergreifende MSFS-Koordinaten-Konsistenz (Gate des Supremums zitierter Koordinaten) | `coord-consistency.json` |
-| `--no-coord` | Cogs ohne MSFS-Koordinaten-Deklarationen | `no-coord.json` |
-| `--coherent` | Operationale Kohärenz: bidirektionale α/ε-Zertifikatsurteile | `coherent.json` |
-| `--epsilon` | ε-seitiges Umsetzungs-Audit (Diakrisis-108.T-Dualität) | `epsilon.json` |
-| `--proof-honesty` | Syntaktische Beweisrumpf-Klassifikation über 9 Kategorien (kein Beweis-Replay); ergänzt `verum_verification::contract_honesty` (`ARH-001..004`) | `proof-honesty.json` |
+| `--hygiene` | Artikulationshygiene-Prüfung: Jedes self-X faktorisiert als `(Φ, κ, t)` | stdout (`--format plain\|json`) |
+| `--hygiene-strict` | Durchläuft freie Top-Level-Funktionen und lehnt unfaktorisierte rohe `self`-Vorkommen ab (`E_HYGIENE_UNFACTORED_SELF`) | stdout (`--format plain\|json`) |
+| `--coord` | MSFS-Koordinaten-Aufzählung pro Cog (Foundation × Stratum) | stdout (`--format plain\|json`) |
+| `--coord-consistency` | Cog-übergreifende MSFS-Koordinaten-Konsistenz (Gate des Supremums zitierter Koordinaten) | stdout (`--format plain\|json`) |
+| `--no-coord` | Modifikator für bloßes `verum audit`, der das standardmäßige Koordinaten-Audit pro Theorem überspringt | Modifikator für bloßes `verum audit` |
+| `--coherent` | Operationale Kohärenz: bidirektionale α/ε-Zertifikatsurteile | stdout (`--format plain\|json`) |
+| `--epsilon` | ε-seitiges Umsetzungs-Audit (Diakrisis-108.T-Dualität) | stdout (`--format plain\|json`) |
+| `--proof-honesty` | Syntaktische Beweisrumpf-Klassifikation über 9 Kategorien (kein Beweis-Replay); ergänzt `verum_verification::contract_honesty` (`ARH-001..004`) | stdout (`--format plain\|json`) |
 
 ### 1.5 Band: Formatübergreifend und Export {#1-5-cross-format-export-band}
 
 | Flag | Verifiziert | Ausgabe |
 |------|----------|--------|
-| `--round-trip` | 108.T-AC/OC-Dualitäts-Round-Trip-Statusklassifikation (`Decidable` / `SemiDecidable` / `Undecidable`) | `round-trip.json` |
+| `--round-trip` | 108.T-AC/OC-Dualitäts-Round-Trip-Statusklassifikation (`Decidable` / `SemiDecidable` / `Undecidable`) | stdout (`--format plain\|json`) |
 | `--cross-format-roundtrip` | Coq- (`.v`) und Lean-4-Emission (`.lean`) pro Theorem, geprüft durch `coqc` / `lean` (unterstützt `--docker`) | `cross-format-roundtrip/cross-format-roundtrip.json` |
-| `--cross-format` | Formatübergreifendes hartes CI-Gate über die erforderlichen externen Backends (Coq, Lean 4, Isabelle, Dedukti) | stdout / JSON (`--format json`) |
-| `--owl2-classify` | OWL-2-FS-Ontologie-Klassifikationsgraph für den Korpus | `owl2-classify.json` |
+| `--cross-format` | Formatübergreifendes hartes CI-Gate über die erforderlichen externen Backends (`Coq`, `Lean4`, `Dedukti`) | stdout (`--format plain\|json`) |
+| `--owl2-classify` | OWL-2-FS-Ontologie-Klassifikationsgraph für den Korpus | stdout (`--format plain\|json`) |
 
 ### 1.6 Mechanisierungs- und Abdeckungsband {#16-roadmap-coverage-band}
 
 | Flag | Verifiziert | Ausgabe |
 |------|----------|--------|
-| `--htt-roadmap` | Mechanisierungsabdeckung von Luries Higher Topos Theory (`verum_kernel::mechanisation_roadmap`) | `htt-roadmap.json` |
-| `--ar-roadmap` | Mechanisierungsabdeckung lokal präsentierbarer und zugänglicher Kategorien nach Adámek–Rosický (1994) | `ar-roadmap.json` |
-| `--manifest-coverage` | Abdeckung Manifest gegenüber Dateisystem je Kernel-Komponenten-Manifest | `manifest-coverage.json` |
-| `--mls-coverage` | MSFS-Korpus-Abdeckungsklassifikation | `mls-coverage.json` |
-| `--verify-ladder` | Aufzählung der Verifikationsstrategie-Leiter je Cog | `verify-ladder.json` |
-| `--ladder-monotonicity` | Die ν-Ordinal-Monotonieprüfung auf der Verifikationsleiter | `ladder-monotonicity.json` |
+| `--htt-roadmap` | Mechanisierungsabdeckung von Luries Higher Topos Theory (`verum_kernel::mechanisation_roadmap`) | stdout (`--format plain\|json`) |
+| `--ar-roadmap` | Mechanisierungsabdeckung lokal präsentierbarer und zugänglicher Kategorien nach Adámek–Rosický (1994) | stdout (`--format plain\|json`) |
+| `--manifest-coverage` | Verdrahtungsstatus der `Verum.toml`-Manifestfelder (`load-bearing` / `partial` / `embedder-load-bearing` / `forward-looking`) | `manifest-coverage.json` |
+| `--mls-coverage` | Multi-Level-Security-(MLS)-Klassifikationstopologie (klassifizierte Funktionen/Parameter, `@declassify`-Grenzen, Sink-Kontexte) | `mls-coverage.json` |
+| `--verify-ladder` | Aufzählung der Verifikationsstrategie-Leiter je Cog | stdout (`--format plain\|json`) |
+| `--ladder-monotonicity` | Die ν-Ordinal-Monotonieprüfung auf der Verifikationsleiter | stdout (`--format plain\|json`) |
 
 ### 1.7 Band: Tooling-Seite {#1-7-tooling-side-band}
 
@@ -166,7 +168,7 @@ in acht Bänder:
 |------|----------|--------|
 | `--proof-term-library` | Inventar kanonischer Beweisterm-Beispiele | `proof-term-library.json` |
 | `--signatures` | Audit der Herkunftssignaturen des formatübergreifenden Round-Trips | `signatures.json` |
-| `--attribute-registry` | Export der Compiler-Attributregistry (jedes bekannte Attribut, Ziel und Stelligkeit) | `attribute-registry.json` |
+| `--attribute-registry` | Export der Compiler-Attributregistry (`name`, `category`, `doc`) | `attribute-registry.json` (mit `--format json`) |
 | `--stdlib-layers` | Klassifikation der eingebetteten Standardbibliotheks-Schichten (`runtime` / `proof` / `meta`) | `stdlib-layers.{md,json}` |
 | `--proof-archive` | Theorem-Beleg und Integritäts-Audit des eingebetteten VBC-Beweisarchivs | `proof-archive.{md,json}` |
 | `--docker` | Container-Backend-Modifikator für `--cross-format-roundtrip` (führt `coqc` / `lean` in kanonischen Images aus) | Modifikator für `--cross-format-roundtrip` |
@@ -232,16 +234,16 @@ Eintrag der Batterie fragt:
 > *Gegeben diese Shape: Wenn wir eine Primitive ändern, gilt die Invariante
 > dann immer noch?*
 
-Das Gate-Urteil lautet `stable`, wenn jeder Batterie-Eintrag `HoldsBoth`
-zurückgibt (die Invariante gilt sowohl im Basis- als auch im kontrafaktischen
-Szenario). Ein `HoldsBaseOnly`- oder `HoldsAltOnly`-Eintrag zeigt eine
-*fragile* Invariante an — ihre Wahrheit hängt davon ab, welche Entscheidung
-gewählt wird. Ein `HoldsNeither`-Eintrag zeigt an, dass die Invariante in
-beiden Zweigen fehlschlägt — das Gate schlägt fehl.
+Das CLI-Gate führt eine feste 5-Einträge-Pin-Batterie aus, die gezielt alle
+vier `InvariantStatus`-Ergebnisse testet (`HoldsBoth` bei Eintrag 1,
+`HoldsNeither` bei den Einträgen 2 und 3, `HoldsAltOnly` bei Eintrag 4 und
+`HoldsBaseOnly` bei Eintrag 5), und besteht (`load_bearing: true`) genau dann,
+wenn jeder Eintrag zu seinem `expected_status` passt (`pin_ok: true`).
 
-Das Ausgabe-JSON enthält den `InvariantStatus` jedes Batterie-Eintrags (vier
-Arme: `HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` / `HoldsNeither`), sodass
-Prüfer fragile Invarianten erkennen können, ohne das Gate erneut auszuführen.
+Das Ausgabe-JSON enthält sowohl den beobachteten als auch den erwarteten
+`InvariantStatus` jedes Batterie-Eintrags (vier Arme: `HoldsBoth` /
+`HoldsBaseOnly` / `HoldsAltOnly` / `HoldsNeither`), sodass Prüfer bestätigen
+können, dass alle vier Zweige aktiv bleiben, ohne das Gate erneut auszuführen.
 
 ### 3.3 `--differential-kernel` — Übereinstimmung über drei Kernel-Slots {#3-3-differential-kernel-two-kernel-agreement}
 
@@ -370,7 +372,7 @@ annehmen, dass alle Audit-Befehle ein gemeinsames Schema teilen.
 
 | Bericht | Version | Felder für Beweisautorität |
 |---|---|---|
-| `--proof-honesty` | `1` | Syntaktische Klassifikation über neun Beweisrumpf-Kategorien (`crates/verum_cli/src/commands/audit/proof_honesty.rs`); kein Beweis-Replay-Ergebnis. Spezifikationsehrlichkeit (`ARH-001` leere/standardmäßige `true`-Proposition, `ARH-002` leere Nachbedingung/Tautologie, `ARH-003` Wiederholung von Annahmen `ensures ⊆ requires`, `ARH-004` widersprüchliche Vorbedingung) wird gesondert in `crates/verum_verification/src/contract_honesty.rs` mit tiefenbegrenzter Traversierung (`MAX_ANALYSIS_DEPTH = 256`) durchgesetzt. |
+| `--proof-honesty` | `3` | Syntaktische Klassifikation über neun Beweisrumpf-Kategorien (`crates/verum_cli/src/commands/audit/proof_honesty.rs`); kein Beweis-Replay-Ergebnis. Spezifikationsehrlichkeit (`ARH-001` leere/standardmäßige `true`-Proposition, `ARH-002` leere Nachbedingung/Tautologie, `ARH-003` Wiederholung von Annahmen `ensures ⊆ requires`, `ARH-004` widersprüchliche Vorbedingung) wird gesondert in `crates/verum_verification/src/contract_honesty.rs` mit tiefenbegrenzter Traversierung (`MAX_ANALYSIS_DEPTH = 256`) durchgesetzt. |
 | `--kernel-discharged-axioms` | `3` | `proof_status`, `citation_count`, `discharge_count`, `evidence_breakdown`. |
 | `--kernel-soundness` | `2` | `backend_models` zählt abstrakte Typschema-Herleitungen. `external_replay` ist `not_run`. |
 | `--external-prover-replay` | `2` | `execution_passes`, `schema_elaboration_complete`, `axiom_dependencies` und `implementation_correspondence`. |
@@ -455,11 +457,12 @@ synthetische Eingaben, die gezielt darauf ausgelegt sind, das Gate zum
 *Fehlschlagen* zu bringen. Jedes Gate wird mit mindestens einem Liveness-Pin
 ausgeliefert:
 
-- Das Differential-Kernel-Gate hat einen *synthetischen Always-Accept*-Kernel
-  neben den echten Kerneln registriert. Die Invariante des Gates besagt, dass
-  der synthetische Kernel den echten bei zurückgewiesenen Zertifikaten
-  *widerspricht*; sollte das Gate jemals „keine Widersprüche“ mit dem
-  synthetischen Kernel in der Registry melden, hat das Gate selbst einen Bug.
+- Die Unit-Testsuite von `verum_kernel` (`crates/verum_kernel/src/kernel_registry.rs`)
+  pinnt ein synthetisches `AlwaysAcceptKernel` neben den echten Kerneln fest,
+  sodass jede stille Akzeptanz-Regression in `KernelRegistry::verify_all` in
+  der CI fehlschlägt (während das CLI-Gate `--differential-kernel`
+  `KernelRegistry::default()` mit den drei echten Slots ausführt:
+  `proof_checker`, `proof_checker_nbe` und `kernel_v0`).
 
 Diese Negativkontrollen erkennen stille Akzeptanz und defekte Diagnosen in den
 getesteten Fällen. Sie stärken die Testevidenz, stellen aber keinen Beweis für
@@ -522,11 +525,13 @@ die transitive Klasse zu isolieren.
 Zwei Policy-Adapter verwenden den Walker:
 
 - `resolve_transitive_lifecycle_regressions` — meldet jeden erreichbaren Peer,
-  dessen `Lifecycle.rank()` den des Start-Cogs übersteigt, und gibt das Tupel
+  dessen `Lifecycle.rank()` strikt **kleiner ist als** der des Start-Cogs
+  (`Theorem(6) > ... > Retracted(0)`), und gibt das Tupel
   `(intermediate, terminal, regressed_lifecycle)` zurück.
 - `resolve_transitive_foundation_downgrades` — meldet jeden erreichbaren Peer,
-  dessen `foundation` nicht von der Foundation des Start-Cogs subsumiert wird,
-  und gibt das Tupel `(peer, peer_foundation, self_foundation)` zurück.
+  dessen `foundation` sich von der Foundation des Start-Cogs unterscheidet und
+  wechselseitig nicht von ihr subsumiert wird, und gibt das Tupel
+  `(peer, peer_foundation, self_foundation)` zurück.
 
 Beide Adapter sind *reine Funktionen* über dem Schnappschuss der Peer-Registry —
 wiederholbar, deterministisch, idempotent.
@@ -551,24 +556,13 @@ gewidmet sind; siehe
 [Seitenübergreifende Pin-Tests §7](./cross-side-pin#7-transitive-peer-walker-pins)
 für den vollständigen Vertrag.
 
-Das Bundle-Gate `--arch-discharges` durchläuft jede gemeldete Verletzung.
-Transitive Einträge erscheinen im JSON mit einer expliziten `via`-Kette, sodass
-Prüfer den Pfad nachlesen können:
-
-```json
-{
-  "ap": "AP-024",
-  "kind": "TransitiveLifecycleRegression",
-  "module": "core.prove.zfc.choice",
-  "via":    ["core.prove.zfc.lemma_a", "core.prove.zfc.hypothesis_b"],
-  "regressed_to": "Hypothesis { confidence: Low }",
-  "depth": 2
-}
-```
-
-Das macht das mehrstufige Reasoning *maschinenlesbar*: Ein CI-Diff kann einen
-PR markieren, der eine neue transitive Regressionskette einführt, selbst wenn
-keine einzelne Kante für sich genommen regrediert.
+Beachten Sie, dass `verum audit --arch-discharges` die 20 statischen
+`arch_intrinsics` ausführt und `AntiPatternCode::full_list()` aufzählt,
+ohne pro Cog Graphen zu durchlaufen; die transitive Lifecycle- und
+Foundation-Auflösung läuft über `verum_kernel::arch_transitive` während
+sitzungsbewusster Kompilierungsdurchläufe (`phase_ats_v`), während
+`verum audit --arch-corpus` Verletzungszusammenfassungen je Cog
+(`{"code", "name", "summary"}`) über den geparsten Korpus meldet.
 
 ### 10.4 Wiederverwendung des Walkers {#10-4-reusing-the-walker}
 

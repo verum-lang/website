@@ -5,7 +5,7 @@ description: "ATS-V が 5 つのバンド（コア、存在論、MTAC、CVE 分�
 slug: "/ja/docs/architecture-types/anti-patterns"
 locale: "ja"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "8e99c5bed489a3ac"
+canonicalSha256: "99c69018e900d95e"
 ---
 
 # アンチパターンカタログ — 概要 {#anti-pattern-catalog-overview}
@@ -28,12 +28,12 @@ Verum のアーキテクチャ型システム（Architectural Type System for Ve
 module app.fetcher;
 ```
 
-1. **モジュールを確認する:** `verum arch check src/fetcher.vr` を実行します（または `verum arch query src/fetcher.vr --json` で推論されたケイパビリティ面と記述されたピン留めとの差分を確認します）。
+1. **モジュールを確認する:** `verum arch query --at src/fetcher.vr --json` を実行して本体から推論されたケイパビリティ面と記述された `@arch_module(...)` ピン留めとの差分を確認するか、`verum check` / `verum build`（`phase_ats_v`）を実行してコンパイル時診断 `ATS-V-AP-NNN` を出力します（`verum arch check src/fetcher.vr` は本体のケイパビリティ推論を行わず、`@arch_module(...)` 属性の整合性のみを検査します）。
 2. **診断を読む:** 推論された本体が `requires` に存在しない `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` を使用しているため、ATS-V は **`AP-001` (`CapabilityEscalation`)** を報告します。
 3. **次のいずれかの方法で修正する:**
    - `requires: [...]` に `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` を追加して**ケイパビリティを認可する**（ネットワーク境界を越える場合は `AP-014` を避けるため `preserves: [...]` に `BoundaryInvariant.AuthenticatedFirst` も追加します）。
    - 本体が `requires: []` と一致するように**意図しない呼び出しを削除する**（たとえばテストで読み取り専用のモックコンテキストを注入します）。
-4. `verum arch check src/fetcher.vr` と `verum audit --arch-discharges` を**再実行して**違反がゼロであることを確認します。
+4. `verum arch query --at src/fetcher.vr --json` と `verum check`（およびカタログ / イントリンシックの自己検査として `verum audit --arch-discharges`）を**再実行して**違反がゼロであることを確認します。
 
 ## 1. 5 つのバンド {#1-the-four-bands}
 
@@ -275,11 +275,11 @@ public type AntiPatternCode is
     // ... さらに 43 個のバリアント
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // 全 46 件
-public fn anti_pattern_roster_size_invariant() -> Bool           // ピン: == 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // 全 46 件
+public fn anti_pattern_roster_size_invariant() -> Bool;           // ピン: == 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Verum の cog は `anti_pattern_full_roster()` を反復して実行時ウォークを構築できる。ロスターサイズは `crates/verum_kernel/tests/k_arch_v_alignment.rs`（`pin_anti_pattern_code_count_canonical`）および `verum_kernel::arch_probe` の実行可能プローブ（`every_roster_code_has_a_probe` は反証できないロスターエントリを拒否する）によって固定されている。

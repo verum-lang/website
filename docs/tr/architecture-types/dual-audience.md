@@ -5,7 +5,7 @@ description: "Her ATS-V yapıtı aynı anda iki hedef kitle için işlenir: özl
 slug: "/tr/docs/architecture-types/dual-audience"
 locale: "tr"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Çift hedef kitleli yüzey {#dual-audience-surface}
@@ -245,10 +245,10 @@ sayfasına bakın.
    yeniden yazılsa bile kodlar korunur; araçlar bunlara kalıcı
    tanımlayıcılar olarak güvenir.
 3. **Şema sürümlendirilmiş JSON.** Makine tarafından okunabilir her
-   rapor bir `schema_version` alanı (veya `verum arch query --json`
-   içindeki gibi yalnızca ekleme yapılabilir sözleşme) taşır. Şema
-   değişiklikleri, alt tüketicileri sessizce bozmak yerine açıkça
-   sürümlendirilir.
+   rapor bir `schema_version` alanı (veya
+   `verum arch query --at <FILE> --json` içindeki gibi yalnızca ekleme
+   yapılabilir sözleşme) taşır. Şema değişiklikleri, alt tüketicileri
+   sessizce bozmak yerine açıkça sürümlendirilir.
 
 Sonuç: geliştiriciler özlü metin okur, denetçiler yapılandırılmış
 JSON okur ve her iki görünüm de *aynı* temel yapıtı betimler.
@@ -263,8 +263,10 @@ türleri (`verum_kernel::arch::Shape`,
 - **Düz / geliştirici yüzeyi** — `phase_ats_v` tarafından üretilen
   derleyici tanı iletileri, yetkiler için kanonik `Display`
   yazımları (bunlar doğrudan `@arch_module(...)` içine
-  gidip-dönebilir) ve `verum arch` ile `verum audit` komutlarının
-  `--format plain` çıktısı.
+  gidip-dönebilir) ve `verum arch check` / `catalog` / `explain` ile
+  `verum audit` komutlarının `--format plain` çıktısı
+  (`verum arch query --at FILE` varsayılan olarak düz metin yazdırır ve
+  JSON çıktısı için `--format` yerine `--json` kullanır).
 - **JSON / denetçi yüzeyi** — `verum audit` ve `verum arch check` /
   `catalog` / `explain` genelinde `--format json` çıktısı ile
   `verum arch query --at FILE --json`.
@@ -369,7 +371,7 @@ ihlallerini tetikler.
 - [Denetim protokolü](./audit-protocol.md) — her iki görünümü de
   üreten kapı çalıştırıcısı.
 - [ATS-V-2 sorgu sözleşmesi](./ats-v2-direction.md#what-ships-today) —
-  makine tarafından okunabilir `verum arch query --json` sözleşmesi.
+  makine tarafından okunabilir `verum arch query --at <FILE> --json` sözleşmesi.
 - [Anti-örüntü genel bakışı](./anti-patterns/overview.md) — tanı
   iletileri çift işlenen 46 örüntülük katalog.
 - [Öz-uygulama](./self-application.md) — yine çift işlenen ATS-V

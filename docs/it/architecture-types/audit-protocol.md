@@ -5,7 +5,7 @@ description: "Come eseguire, interpretare e archiviare i gate di audit architett
 slug: "/it/docs/architecture-types/audit-protocol"
 locale: "it"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "6085fd8e062775f6"
+canonicalSha256: "86cd2fc7fb9e2bee"
 ---
 
 # Protocollo di audit — esecuzione dei gate {#audit-protocol-running-the-gates}
@@ -78,22 +78,24 @@ funzione terminante esplicita, le prime tre girano a vuoto.
 
 ## 1. Il catalogo dei gate di audit — `verum audit` {#1-the-catalog-of-audit-gates}
 
-`verum audit` espone i gate sotto forma di flag. Ciascun flag esegue un gate;
-le combinazioni sono esplicite. Il catalogo organizza i propri gate in otto
-fasce:
+`verum audit` espone ciascun gate sotto forma di flag. I flag dei gate
+eseguono il dispatch tramite una catena `if / else if` mutuamente esclusiva (un
+gate per invocazione; solo i flag modificatori come `--format`, `--backend`,
+`--strict`, `--docker`, `--no-coord`, `--details` e `--direct-only` si combinano
+con un gate). Il catalogo organizza i propri gate in otto fasce:
 
 ### 1.1 Fascia solidità del kernel {#1-1-kernel-soundness-band}
 
 | Flag | Verifica | Output |
 |------|----------|--------|
-| `--kernel-rules` | L'elenco delle regole di inferenza della base fidata (una riga per regola con citazione) | `kernel-rules.json` |
-| `--kernel-recheck` | Riverifica ogni teorema del progetto rispetto alla base fidata | `kernel-recheck.json` |
+| `--kernel-rules` | L'elenco delle regole di inferenza della base fidata (una riga per regola con citazione) | stdout (`--format plain\|json`) |
+| `--kernel-recheck` | Riverifica ogni teorema del progetto rispetto alla base fidata | stdout (`--format plain\|json`) |
 | `--kernel-soundness` | Inventario astratto delle regole, copertura per backend e file di schema Lean / Coq | `kernel-soundness/` (multi-file) |
 | `--trust-extension-report` | Istantanea per singola regola che classifica ogni regola del kernel per stato di scarico / citazione | `trust-extension/report.json` |
-| `--external-prover-replay` | Esegue il catalogo degli schemi di solidità del kernel attraverso Lake (Lean 4) e `coqc` (Coq/Rocq); supporta `--backend` e `--strict` | `external-prover-replay.json` |
+| `--external-prover-replay` | Esegue il catalogo degli schemi di solidità del kernel attraverso Lake (Lean 4), `coqc` (Coq/Rocq) e Isabelle; supporta `--backend` e `--strict` | `external-prover-replay.json` |
 | `--differential-lean-checker` | Accordo certificato per certificato Rust ↔ Lean `ReferenceChecker` sulla batteria canonica | `differential-lean/{battery,agreement}.json` |
 | `--kernel-v0-roster` | Il manifesto `kernel_v0` self-hosted in Verum rispetto al filesystem | `kernel-v0-roster.json` |
-| `--kernel-intrinsics` | Registro degli intrinseci del kernel — ogni voce di smistamento `kernel_*` | `kernel-intrinsics.json` |
+| `--kernel-intrinsics` | Registro degli intrinseci del kernel — ogni voce di smistamento `kernel_*` | stdout (`--format plain\|json`) |
 | `--kernel-discharged-axioms` | Inventario delle evidenze sugli intrinseci; stato strutturale e zero scarichi di prova | `kernel-discharged-axioms.json` |
 | `--differential-kernel` | Accordo del kernel a tre slot (`proof_checker`, `proof_checker_nbe`, `kernel_v0`) | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | Fuzzer a proprietà di mutazione sul registro del kernel | `differential-kernel-fuzz.json` |
@@ -115,49 +117,49 @@ fasce:
 
 | Flag | Verifica | Output |
 |------|----------|--------|
-| `--framework-axioms` | Elenco delle citazioni — ogni marcatore `@framework(name, "...")` | `framework-axioms.json` |
-| `--framework-conflicts` | Rileva coppie di citazioni le cui prove sono mutuamente inconsistenti | `framework-conflicts.json` |
-| `--framework-soundness` | Classificatore dei metadati di citazione lato corpus; i riferimenti non certificano le prove | `framework-soundness.json` |
+| `--framework-axioms` | Elenco delle citazioni — ogni marcatore `@framework(name, "...")` | stdout (`--format plain\|json`) |
+| `--framework-conflicts` | Rileva coppie di citazioni le cui prove sono mutuamente inconsistenti | stdout (`--format plain\|json`) |
+| `--framework-soundness` | Classificatore dei metadati di citazione lato corpus; i riferimenti non certificano le prove | stdout (`--format plain\|json`) |
 | `--foundation-profiles` | Inventario delle fondazioni per cog (ZFC / HoTT / Cubical / Cic / MLTT / Eff / Custom) | `foundation-profiles.json` |
-| `--accessibility` | Enumerazione dei marcatori `@accessibility(λ)` Diakrisis Axi-4 | `accessibility.json` |
+| `--accessibility` | Enumerazione dei marcatori `@accessibility(λ)` Diakrisis Axi-4 | stdout (`--format plain\|json`) |
 | `--soundness-iou` | Regole non risolte per categoria, con conteggi distinti per ammissioni, riferimenti non verificati, operazioni non supportate e giudizi di modello mancanti | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | Attraversamento del grafo di applicazione per l'impatto sui teoremi a valle | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | Risoluzione delle dipendenze, obblighi di teorema non verificati riportati separatamente | `apply-graph.json` |
 | `--bridge-discharge` | Replay dei siti di chiamata `apply kernel_*_strict(...)` nel corpo della prova tramite `verum_kernel::dispatch_intrinsic` | `bridge-discharge.json` |
-| `--bridge-admits` | Ammissioni dei marcatori di ponte + relativi IOU di citazione | `bridge-admits.json` |
+| `--bridge-admits` | Ammissioni dei marcatori di ponte + relativi IOU di citazione | stdout (`--format plain\|json`) |
 
 ### 1.4 Fascia igiene + coerenza {#1-4-hygiene-coherence-band}
 
 | Flag | Verifica | Output |
 |------|----------|--------|
-| `--hygiene` | Controllo di igiene di articolazione: ogni self-X fattorizza come `(Φ, κ, t)` | `hygiene.json` |
-| `--hygiene-strict` | Igiene in modalità strict; gli avvisi sono promossi a errori | `hygiene-strict.json` |
-| `--coord` | Enumerazione delle coordinate MSFS per cog (Foundation × Stratum) | `coord.json` |
-| `--coord-consistency` | Coerenza delle coordinate MSFS tra cog (gate del supremo delle coordinate citate) | `coord-consistency.json` |
-| `--no-coord` | Cog privi di dichiarazioni di coordinate MSFS | `no-coord.json` |
-| `--coherent` | Coerenza operativa: verdetti dei certificati bidirezionali α/ε | `coherent.json` |
-| `--epsilon` | Audit di attuazione lato ε (dualità Diakrisis 108.T) | `epsilon.json` |
-| `--proof-honesty` | Classificazione sintattica del corpo della prova in 9 categorie (nessun replay della prova); si abbina a `verum_verification::contract_honesty` (`ARH-001..004`) | `proof-honesty.json` |
+| `--hygiene` | Controllo di igiene di articolazione: ogni self-X fattorizza come `(Φ, κ, t)` | stdout (`--format plain\|json`) |
+| `--hygiene-strict` | Esamina le funzioni libere di primo livello e rifiuta le occorrenze grezze non fattorizzate di `self` (`E_HYGIENE_UNFACTORED_SELF`) | stdout (`--format plain\|json`) |
+| `--coord` | Enumerazione delle coordinate MSFS per cog (Foundation × Stratum) | stdout (`--format plain\|json`) |
+| `--coord-consistency` | Coerenza delle coordinate MSFS tra cog (gate del supremo delle coordinate citate) | stdout (`--format plain\|json`) |
+| `--no-coord` | Modificatore su `verum audit` senza flag che salta l'audit predefinito delle coordinate per singolo teorema | modificatore per `verum audit` senza flag |
+| `--coherent` | Coerenza operativa: verdetti dei certificati bidirezionali α/ε | stdout (`--format plain\|json`) |
+| `--epsilon` | Audit di attuazione lato ε (dualità Diakrisis 108.T) | stdout (`--format plain\|json`) |
+| `--proof-honesty` | Classificazione sintattica del corpo della prova in 9 categorie (nessun replay della prova); si abbina a `verum_verification::contract_honesty` (`ARH-001..004`) | stdout (`--format plain\|json`) |
 
 ### 1.5 Fascia multi-formato + esportazione {#1-5-cross-format-export-band}
 
 | Flag | Verifica | Output |
 |------|----------|--------|
-| `--round-trip` | Classificazione dello stato di round-trip della dualità 108.T AC/OC (`Decidable` / `SemiDecidable` / `Undecidable`) | `round-trip.json` |
+| `--round-trip` | Classificazione dello stato di round-trip della dualità 108.T AC/OC (`Decidable` / `SemiDecidable` / `Undecidable`) | stdout (`--format plain\|json`) |
 | `--cross-format-roundtrip` | Emissione Coq (`.v`) e Lean 4 (`.lean`) per singolo teorema verificata da `coqc` / `lean` (supporta `--docker`) | `cross-format-roundtrip/cross-format-roundtrip.json` |
-| `--cross-format` | Gate rigoroso CI multi-formato sui backend esterni richiesti (Coq, Lean 4, Isabelle, Dedukti) | stdout / JSON (`--format json`) |
-| `--owl2-classify` | Grafo di classificazione ontologica OWL 2 FS per il corpus | `owl2-classify.json` |
+| `--cross-format` | Gate rigoroso CI multi-formato sui backend esterni richiesti (`Coq`, `Lean4`, `Dedukti`) | stdout (`--format plain\|json`) |
+| `--owl2-classify` | Grafo di classificazione ontologica OWL 2 FS per il corpus | stdout (`--format plain\|json`) |
 
 ### 1.6 Fascia meccanizzazione e copertura {#16-roadmap-coverage-band}
 
 | Flag | Verifica | Output |
 |------|----------|--------|
-| `--htt-roadmap` | Copertura della meccanizzazione di Higher Topos Theory di Lurie (`verum_kernel::mechanisation_roadmap`) | `htt-roadmap.json` |
-| `--ar-roadmap` | Copertura della meccanizzazione delle categorie localmente presentabili e accessibili di Adámek–Rosický (1994) | `ar-roadmap.json` |
-| `--manifest-coverage` | Copertura manifesto rispetto al filesystem per ciascun manifesto di componente del kernel | `manifest-coverage.json` |
-| `--mls-coverage` | Classificazione della copertura del corpus MSFS | `mls-coverage.json` |
-| `--verify-ladder` | Enumerazione della scala delle strategie di verifica per cog | `verify-ladder.json` |
-| `--ladder-monotonicity` | Il controllo di monotonicità dell'ordinale ν sulla scala di verifica | `ladder-monotonicity.json` |
+| `--htt-roadmap` | Copertura della meccanizzazione di Higher Topos Theory di Lurie (`verum_kernel::mechanisation_roadmap`) | stdout (`--format plain\|json`) |
+| `--ar-roadmap` | Copertura della meccanizzazione delle categorie localmente presentabili e accessibili di Adámek–Rosický (1994) | stdout (`--format plain\|json`) |
+| `--manifest-coverage` | Stato di collegamento dei campi del manifesto `Verum.toml` (`load-bearing` / `partial` / `embedder-load-bearing` / `forward-looking`) | `manifest-coverage.json` |
+| `--mls-coverage` | Topologia di classificazione Multi-Level Security (MLS) (funzioni/parametri classificati, confini `@declassify`, contesti sink) | `mls-coverage.json` |
+| `--verify-ladder` | Enumerazione della scala delle strategie di verifica per cog | stdout (`--format plain\|json`) |
+| `--ladder-monotonicity` | Il controllo di monotonicità dell'ordinale ν sulla scala di verifica | stdout (`--format plain\|json`) |
 
 ### 1.7 Fascia lato tooling {#1-7-tooling-side-band}
 
@@ -165,7 +167,7 @@ fasce:
 |------|----------|--------|
 | `--proof-term-library` | Inventario degli esempi canonici di termini di prova | `proof-term-library.json` |
 | `--signatures` | Audit delle firme di provenienza del round-trip multi-formato | `signatures.json` |
-| `--attribute-registry` | Esportazione del registro degli attributi del compilatore (ogni attributo noto, target e arità) | `attribute-registry.json` |
+| `--attribute-registry` | Esportazione del registro degli attributi del compilatore (`name`, `category`, `doc`) | `attribute-registry.json` (con `--format json`) |
 | `--stdlib-layers` | Classificazione degli strati della stdlib incorporata (`runtime` / `proof` / `meta`) | `stdlib-layers.{md,json}` |
 | `--proof-archive` | Audit dell'integrità e delle ricevute dei teoremi nell'archivio di prove VBC incorporato | `proof-archive.{md,json}` |
 | `--docker` | Modificatore del backend container per `--cross-format-roundtrip` (esegue `coqc` / `lean` in immagini canoniche) | modificatore per `--cross-format-roundtrip` |
@@ -232,16 +234,17 @@ batteria chiede:
 > *Data questa Shape, se modifichiamo una primitiva, l'invariante continua a
 > valere?*
 
-Il verdetto del gate è `stable` quando ogni voce della batteria restituisce
-`HoldsBoth` (l'invariante vale sia nella base sia nel controfattuale). Una
-voce `HoldsBaseOnly` o `HoldsAltOnly` indica un invariante *fragile* — la sua
-verità dipende da quale decisione viene scelta. Una voce `HoldsNeither` indica
-che l'invariante fallisce in entrambi i rami — il gate fallisce.
+Il gate CLI esegue una batteria fissa di pin a 5 voci che testa
+intenzionalmente tutti e quattro gli esiti di `InvariantStatus` (`HoldsBoth`
+alla voce 1, `HoldsNeither` alle voci 2 e 3, `HoldsAltOnly` alla voce 4 e
+`HoldsBaseOnly` alla voce 5), superando il controllo (`load_bearing: true`)
+se e solo se ogni voce corrisponde al proprio `expected_status`
+(`pin_ok: true`).
 
-Il JSON di output trasporta lo stato `InvariantStatus` di ciascuna voce della
-batteria (quattro rami: `HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` /
-`HoldsNeither`) affinché i revisori possano individuare gli invarianti fragili
-senza rieseguire il gate.
+Il JSON di output trasporta lo stato `InvariantStatus` osservato e atteso di
+ciascuna voce della batteria (quattro rami: `HoldsBoth` / `HoldsBaseOnly` /
+`HoldsAltOnly` / `HoldsNeither`) affinché i revisori possano confermare che
+tutti e quattro i rami restino attivi senza rieseguire il gate.
 
 ### 3.3 `--differential-kernel` — accordo del kernel a tre slot {#3-3-differential-kernel-two-kernel-agreement}
 
@@ -372,7 +375,7 @@ non presumere che tutti i comandi di audit condividano un unico schema.
 
 | Report | Versione | Campi di autorità della prova |
 |---|---|---|
-| `--proof-honesty` | `1` | Classificazione sintattica in nove categorie di corpo della prova (`crates/verum_cli/src/commands/audit/proof_honesty.rs`); nessun risultato di replay della prova. L'onestà della specifica (`ARH-001` proposizione `true` vuota o predefinita, `ARH-002` postcondizione/tautologia vacua, `ARH-003` ripetizione delle assunzioni `ensures ⊆ requires`, `ARH-004` precondizione contraddittoria) è applicata separatamente in `crates/verum_verification/src/contract_honesty.rs` con attraversamento limitato in profondità (`MAX_ANALYSIS_DEPTH = 256`). |
+| `--proof-honesty` | `3` | Classificazione sintattica in nove categorie di corpo della prova (`crates/verum_cli/src/commands/audit/proof_honesty.rs`); nessun risultato di replay della prova. L'onestà della specifica (`ARH-001` proposizione `true` vuota o predefinita, `ARH-002` postcondizione/tautologia vacua, `ARH-003` ripetizione delle assunzioni `ensures ⊆ requires`, `ARH-004` precondizione contraddittoria) è applicata separatamente in `crates/verum_verification/src/contract_honesty.rs` con attraversamento limitato in profondità (`MAX_ANALYSIS_DEPTH = 256`). |
 | `--kernel-discharged-axioms` | `3` | `proof_status`, `citation_count`, `discharge_count`, `evidence_breakdown`. |
 | `--kernel-soundness` | `2` | `backend_models` conta le derivazioni astratte degli schemi di tipizzazione. `external_replay` è `not_run`. |
 | `--external-prover-replay` | `2` | `execution_passes`, `schema_elaboration_complete`, `axiom_dependencies` e `implementation_correspondence`. |
@@ -457,11 +460,13 @@ passando silenziosamente?»* La risposta di Verum sono le **sonde di vitalità**
 (*liveness pins*) — input sintetici progettati per far *fallire* il gate.
 Ogni gate è corredato da almeno una sonda di vitalità:
 
-- Il gate del kernel differenziale dispone di un kernel sintetico
-  *always-accept* registrato insieme a quelli reali. L'invariante del gate è
-  che il kernel sintetico *discordi* con quelli reali sui certificati
-  rifiutati; se il gate dovesse mai segnalare «nessun disaccordo» con il
-  kernel sintetico nel registro, il gate stesso contiene un bug.
+- La suite di test unitari di `verum_kernel`
+  (`crates/verum_kernel/src/kernel_registry.rs`) vincola un
+  `AlwaysAcceptKernel` sintetico insieme ai kernel reali in modo che qualsiasi
+  regressione di accettazione silenziosa in `KernelRegistry::verify_all`
+  faccia fallire la CI (mentre il gate CLI `--differential-kernel` esegue
+  `KernelRegistry::default()` con i tre slot reali: `proof_checker`,
+  `proof_checker_nbe` e `kernel_v0`).
 
 Questi controlli negativi rilevano l'accettazione silenziosa e le diagnostiche
 difettose nei casi esercitati. Rafforzano l'evidenza di test, ma non
@@ -526,11 +531,13 @@ isolare la classe transitiva.
 Due adattatori di policy utilizzano l'attraversatore:
 
 - `resolve_transitive_lifecycle_regressions` — segnala qualsiasi pari
-  raggiungibile il cui `Lifecycle.rank()` superi quello del cog iniziale,
-  esponendo la tupla `(intermediate, terminal, regressed_lifecycle)`.
+  raggiungibile il cui `Lifecycle.rank()` sia strettamente **inferiore a**
+  quello del cog iniziale (`Theorem(6) > ... > Retracted(0)`), esponendo la
+  tupla `(intermediate, terminal, regressed_lifecycle)`.
 - `resolve_transitive_foundation_downgrades` — segnala qualsiasi pari
-  raggiungibile la cui `foundation` non sia sussunta dalla fondazione del
-  cog iniziale, esponendo la tupla `(peer, peer_foundation, self_foundation)`.
+  raggiungibile la cui `foundation` sia distinta e mutuamente non sussunta
+  rispetto alla fondazione del cog iniziale, esponendo la tupla
+  `(peer, peer_foundation, self_foundation)`.
 
 Entrambi gli adattatori sono *funzioni pure* sullo snapshot del registro dei
 pari — rieseguibili, deterministiche e idempotenti.
@@ -555,24 +562,13 @@ strato; si veda
 [Test di vincolo incrociato §7](./cross-side-pin#7-transitive-peer-walker-pins)
 per il contratto completo.
 
-Il gate bundle `--arch-discharges` percorre ogni violazione segnalata. Le
-voci transitive emergono nel JSON con una catena `via` esplicita in modo che
-i revisori possano leggere il percorso:
-
-```json
-{
-  "ap": "AP-024",
-  "kind": "TransitiveLifecycleRegression",
-  "module": "core.prove.zfc.choice",
-  "via":    ["core.prove.zfc.lemma_a", "core.prove.zfc.hypothesis_b"],
-  "regressed_to": "Hypothesis { confidence: Low }",
-  "depth": 2
-}
-```
-
-Ciò rende il ragionamento multi-salto *leggibile dalle macchine*: un diff in
-CI può segnalare una PR che introduce una nuova catena di regressione
-transitiva anche quando nessun singolo arco regredisce.
+Si noti che `verum audit --arch-discharges` esegue il dispatch delle 20
+`arch_intrinsics` statiche ed enumera `AntiPatternCode::full_list()` senza
+attraversare i grafi per singolo cog; la risoluzione transitiva del ciclo di
+vita e della fondazione viene eseguita tramite `verum_kernel::arch_transitive`
+durante i passaggi di compilazione consapevoli della sessione (`phase_ats_v`),
+mentre `verum audit --arch-corpus` riporta riepiloghi delle violazioni per
+singolo cog (`{"code", "name", "summary"}`) sul corpus analizzato.
 
 ### 10.4 Riuso dell'attraversatore {#10-4-reusing-the-walker}
 

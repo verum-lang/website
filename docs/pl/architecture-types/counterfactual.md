@@ -5,7 +5,7 @@ description: "Nieniszczące wnioskowanie typu «co by było, gdyby?» nad archit
 slug: "/pl/docs/architecture-types/counterfactual"
 locale: "pl"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # Silnik wnioskowania kontrfaktycznego {#counterfactual-reasoning-engine}
@@ -137,7 +137,7 @@ public type ArchProposition is
   `base_shape.exposes == alt_shape.exposes`, w przeciwnym razie
   `HoldsNeither`.
 - **`CustomProposition(description)`** (znacznik `"custom"`, po stronie
-  jądra `Custom { description }`): wariant rozszerzalności bez wbudowanego
+  jądra `Custom { name }`): wariant rozszerzalności bez wbudowanego
   ewaluatora w jądrze; `proposition_holds` zachowawczo zwraca `false`
   (`HoldsNeither`).
 
@@ -355,14 +355,18 @@ na pojedynczym kształcie):
 | `CustomProposition(_)` | Brak wbudowanego ewaluatora (`proposition_holds` zwraca `false` dla obu kształtów) | `HoldsNeither` |
 
 Po stronie Verum plik `core/architecture/counterfactual.vr` dostarcza
-odpowiadające funkcje pomocnicze znaczników i poprawności czystych danych
-przypięte przez `pin_counterfactual_helpers_present` w
+odpowiadające funkcje pomocnicze znaczników i poprawności czystych danych;
+siedem z nich jest bezpośrednio przypiętych przez
+`pin_counterfactual_helpers_present` w
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`:
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(Funkcja `report_diverging_metric_count_predicate` jest również
+zdefiniowana w `core/architecture/counterfactual.vr` obok tych siedmiu
+przypiętych funkcji pomocniczych.)
 
 ## 10. Odsyłacze {#10-cross-references}
 

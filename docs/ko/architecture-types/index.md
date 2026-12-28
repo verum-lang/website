@@ -5,7 +5,7 @@ description: "Verum의 아키텍처 타입 시스템 — 아키텍처 자체를 
 slug: "/ko/docs/architecture-types"
 locale: "ko"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # 타입으로서의 아키텍처 (ATS-V) {#architecture-as-types-ats-v}
@@ -31,10 +31,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # inferred capabilities vs @arch_module pin
-verum arch check src/config_loader.vr          # run the anti-pattern catalog against the module
-verum arch explain src/config_loader.vr        # human-readable Shape + suggestions
-verum arch catalog                             # list canonical ATS-V-AP-NNN codes
+verum arch query --at src/config_loader.vr --json  # inferred capabilities vs @arch_module pin
+verum arch check src/config_loader.vr              # run the anti-pattern catalog against @arch_module
+verum arch explain [COG]                           # human-readable Shape summary (currently default-Shape stub)
+verum arch catalog                                 # list canonical ATS-V-AP-NNN codes
 ```
 
 ## 1. 괴리(drift) 문제 {#1-the-drift-problem}
@@ -248,7 +248,7 @@ $ verum audit --arch-discharges                # 46개 안티패턴 + 커널 아
 $ verum audit --counterfactual                 # 결정을 바꾸면 무엇이 변하는가?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # 3-슬롯 검사: 대입(substitution) + NbE + kernel_v0 정책 래퍼
-$ verum audit --reflection-tower               # 서수 인덱스 기반 메타 건전성
+$ verum audit --reflection-tower               # 구조적 반영(reflection) 진단 (structural_only; 정리 리플레이 없음)
 $ verum audit --bundle                         # 현재 게이트 실행 진단; 총합 증명 주장은 없음
 ```
 

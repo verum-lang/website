@@ -5,7 +5,7 @@ description: "Сорок шість канонічних архітектурн�
 slug: "/uk/docs/architecture-types/anti-patterns"
 locale: "uk"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "8e99c5bed489a3ac"
+canonicalSha256: "99c69018e900d95e"
 ---
 
 # Каталог антипатернів — огляд {#anti-pattern-catalog-overview}
@@ -37,12 +37,12 @@ canonicalSha256: "8e99c5bed489a3ac"
 module app.fetcher;
 ```
 
-1. **Перевірте модуль:** запустіть `verum arch check src/fetcher.vr` (або `verum arch query src/fetcher.vr --json`, щоб порівняти виведену поверхню повноважень із закріпленим оголошенням).
+1. **Перевірте модуль:** запустіть `verum arch query --at src/fetcher.vr --json`, щоб порівняти виведену за тілом поверхню повноважень із закріпленим оголошенням `@arch_module(...)`, або запустіть `verum check` / `verum build` (`phase_ats_v`), щоб отримати діагностику компіляції `ATS-V-AP-NNN` (`verum arch check src/fetcher.vr` перевіряє лише узгодженість атрибута `@arch_module(...)`, без виведення повноважень із тіла).
 2. **Прочитайте діагностику:** ATS-V повідомляє про **`AP-001` (`CapabilityEscalation`)**, оскільки виведене тіло використовує `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`, якого немає в `requires`.
 3. **Виправте одним із двох способів:**
    - **Дозвольте повноваження**, додавши `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` до `requires: [...]` (і `BoundaryInvariant.AuthenticatedFirst` до `preserves: [...]`, якщо перетинається мережева межа, щоб уникнути `AP-014`).
    - **Приберіть ненавмисний виклик** (наприклад, впровадьте контекст імітації лише для читання в тестах), щоб тіло відповідало `requires: []`.
-4. **Повторно запустіть** `verum arch check src/fetcher.vr` і `verum audit --arch-discharges`, щоб переконатися у відсутності порушень.
+4. **Повторно запустіть** `verum arch query --at src/fetcher.vr --json` і `verum check` (а також `verum audit --arch-discharges` для самоперевірки каталогу/інтринсиків), щоб переконатися у відсутності порушень.
 
 ## 1. П'ять смуг {#1-the-four-bands}
 
@@ -389,11 +389,11 @@ public type AntiPatternCode is
     // ... ще 43 варіанти
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // усі 46
-public fn anti_pattern_roster_size_invariant() -> Bool           // фіксація: == 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // усі 46
+public fn anti_pattern_roster_size_invariant() -> Bool;           // фіксація: == 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Коги Verum можуть ітерувати `anti_pattern_full_roster()`, щоб будувати

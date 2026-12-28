@@ -5,7 +5,7 @@ description: "Каждый артефакт ATS-V одновременно фо�
 slug: "/ru/docs/architecture-types/dual-audience"
 locale: "ru"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Поверхность для двух аудиторий {#dual-audience-surface}
@@ -243,7 +243,7 @@ target/audit-reports/
    как на постоянные идентификаторы.
 3. **JSON с версионированной схемой.** Каждый машиночитаемый отчёт
    содержит поле `schema_version` (либо подчиняется контракту с
-   расширением только добавлением, как в `verum arch query --json`).
+   расширением только добавлением, как в `verum arch query --at <FILE> --json`).
    Изменения схемы версионируются явно, а не ломают нижестоящих
    потребителей молча.
 
@@ -262,7 +262,9 @@ target/audit-reports/
   компилятора, выдаваемые `phase_ats_v`, канонические строковые
   представления `Display` для возможностей (которые напрямую пригодны
   для подстановки в `@arch_module(...)`), а также вывод `--format plain`
-  команд `verum arch` и `verum audit`.
+  команд `verum arch check` / `catalog` / `explain` и `verum audit`
+  (`verum arch query --at FILE` по умолчанию печатает обычный текст и
+  использует `--json`, а не `--format`, для вывода в JSON).
 - **JSON-поверхность / поверхность для аудитора** — `--format json` в
   `verum audit` и `verum arch check` / `catalog` / `explain`, а также
   `verum arch query --at FILE --json`.
@@ -363,7 +365,7 @@ target/audit-reports/
 - [Протокол аудита](./audit-protocol.md) — исполнитель шлюзов,
   формирующий оба представления.
 - [Контракт запросов ATS-V-2](./ats-v2-direction.md#what-ships-today) —
-  машиночитаемый контракт `verum arch query --json`.
+  машиночитаемый контракт `verum arch query --at <FILE> --json`.
 - [Обзор антипаттернов](./anti-patterns/overview.md) — каталог из
   46 паттернов, диагностики которого рендерятся в двух представлениях.
 - [Самоприменение](./self-application.md) — самоаттестация ATS-V,

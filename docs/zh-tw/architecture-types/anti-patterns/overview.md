@@ -5,7 +5,7 @@ description: "ATS-V 跨五個頻帶偵測的 46 項標準架構缺陷：核心�
 slug: "/zh-tw/docs/architecture-types/anti-patterns"
 locale: "zh-tw"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "8e99c5bed489a3ac"
+canonicalSha256: "99c69018e900d95e"
 ---
 
 # 反模式目錄 — 總覽 {#anti-pattern-catalog-overview}
@@ -28,12 +28,12 @@ Verum 架構型別系統（Architectural Type System for Verum, ATS-V）維護�
 module app.fetcher;
 ```
 
-1. **檢查模組：** 執行 `verum arch check src/fetcher.vr`（或執行 `verum arch query src/fetcher.vr --json` 以比對推論出的權能介面與作者撰寫的釘選宣告之間的差異）。
+1. **檢查模組：** 執行 `verum arch query --at src/fetcher.vr --json` 以比對本體推論出的權能介面與作者撰寫的 `@arch_module(...)` 釘選宣告之間的差異，或執行 `verum check` / `verum build`（`phase_ats_v`）以發出編譯期 `ATS-V-AP-NNN` 診斷資訊（`verum arch check src/fetcher.vr` 僅檢查 `@arch_module(...)` 屬性一致性，不進行本體權能推論）。
 2. **閱讀診斷資訊：** ATS-V 會回報 **`AP-001` (`CapabilityEscalation`)**，因為推論出的本體使用了 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`，而該權能並未列於 `requires` 中。
 3. **採取以下兩種方式之一修復：**
    - **授權該權能**：將 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` 加入 `requires: [...]`（若跨越網路邊界，則一併將 `BoundaryInvariant.AuthenticatedFirst` 加入 `preserves: [...]` 以避免 `AP-014`）。
    - **移除非預期的呼叫**（例如在測試中注入唯讀的 mock 上下文），使本體符合 `requires: []`。
-4. **重新執行** `verum arch check src/fetcher.vr` 與 `verum audit --arch-discharges`，確認零違規。
+4. **重新執行** `verum arch query --at src/fetcher.vr --json` 與 `verum check`（以及用於目錄／內建項自我檢查的 `verum audit --arch-discharges`），確認零違規。
 
 ## 1. 五個頻帶 {#1-the-four-bands}
 
@@ -275,11 +275,11 @@ public type AntiPatternCode is
     // ... 43 more variants
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // all 46
-public fn anti_pattern_roster_size_invariant() -> Bool           // pin: == 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // all 46
+public fn anti_pattern_roster_size_invariant() -> Bool;           // pin: == 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Verum cogs 可疊代 `anti_pattern_full_roster()` 以建構執行期遍歷。名冊大小由 `crates/verum_kernel/tests/k_arch_v_alignment.rs`（`pin_anti_pattern_code_count_canonical`）以及 `verum_kernel::arch_probe` 中的可執行探針釘選（`every_roster_code_has_a_probe` 會拒絕任何無法證偽的名冊條目）。

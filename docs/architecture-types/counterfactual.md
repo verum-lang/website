@@ -130,7 +130,7 @@ public type ArchProposition is
   `base_shape.exposes == alt_shape.exposes`, otherwise
   `HoldsNeither`.
 - **`CustomProposition(description)`** (tag `"custom"`, kernel
-  `Custom { description }`): extensibility arm with no built-in
+  `Custom { name }`): extensibility arm with no built-in
   kernel evaluator; `proposition_holds` conservatively returns
   `false` (`HoldsNeither`).
 
@@ -346,14 +346,17 @@ predicates):
 | `CustomProposition(_)` | No built-in evaluator (`proposition_holds` returns `false` on both shapes) | `HoldsNeither` |
 
 On the Verum side, `core/architecture/counterfactual.vr` provides
-matching pure-data tag and soundness helpers pinned by
-`pin_counterfactual_helpers_present` in
+matching pure-data tag and soundness helpers; seven are pinned directly
+by `pin_counterfactual_helpers_present` in
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`:
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(`report_diverging_metric_count_predicate` is also defined in
+`core/architecture/counterfactual.vr` alongside those seven pinned
+helpers.)
 
 ## 10. Cross-references
 

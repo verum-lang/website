@@ -5,7 +5,7 @@ description: "Zerstörungsfreies ‚Was-wäre-wenn?‘-Reasoning über architekt
 slug: "/de/docs/architecture-types/counterfactual"
 locale: "de"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # Engine für kontrafaktisches Reasoning {#counterfactual-reasoning-engine}
@@ -130,7 +130,7 @@ public type ArchProposition is
   über das Paar — `HoldsBoth`, wenn `base_shape.exposes == alt_shape.exposes`,
   sonst `HoldsNeither`.
 - **`CustomProposition(description)`** (Tag `"custom"`, Kernel
-  `Custom { description }`): Erweiterungsarm ohne eingebauten Kernel-Evaluator;
+  `Custom { name }`): Erweiterungsarm ohne eingebauten Kernel-Evaluator;
   `proposition_holds` gibt konservativ `false` (`HoldsNeither`) zurück.
 
 ### 3.2 `ArchMetric` — quantitative Baseline {#3-2-archmetric-quantitative-baseline}
@@ -340,14 +340,17 @@ dispatcht statisch über die vier `ArchProposition`-Varianten in
 | `CustomProposition(_)` | Kein eingebauter Evaluator (`proposition_holds` gibt auf beiden Shapes `false` zurück) | `HoldsNeither` |
 
 Auf der Verum-Seite stellt `core/architecture/counterfactual.vr` die passenden
-reinen Tag- und Korrektheitshelfer bereit, die durch
+reinen Tag- und Korrektheitshelfer bereit; sieben davon werden direkt durch
 `pin_counterfactual_helpers_present` in
-`crates/verum_kernel/tests/k_arch_v_alignment.rs` festgepinnt werden:
+`crates/verum_kernel/tests/k_arch_v_alignment.rs` festgepinnt:
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(`report_diverging_metric_count_predicate` ist ebenfalls in
+`core/architecture/counterfactual.vr` neben diesen sieben festgepinnten
+Helfern definiert.)
 
 ## 10. Querverweise {#10-cross-references}
 

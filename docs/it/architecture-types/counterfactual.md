@@ -5,7 +5,7 @@ description: "Ragionamento non distruttivo «what if?» sulle Shape architettura
 slug: "/it/docs/architecture-types/counterfactual"
 locale: "it"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # Motore di ragionamento controfattuale {#counterfactual-reasoning-engine}
@@ -137,7 +137,7 @@ public type ArchProposition is
   `base_shape.exposes == alt_shape.exposes`, altrimenti
   `HoldsNeither`.
 - **`CustomProposition(description)`** (tag `"custom"`, lato kernel
-  `Custom { description }`): ramo di estensibilità senza valutatore
+  `Custom { name }`): ramo di estensibilità senza valutatore
   integrato nel kernel; `proposition_holds` restituisce in modo
   conservativo `false` (`HoldsNeither`).
 
@@ -356,14 +356,17 @@ per singola shape):
 | `CustomProposition(_)` | Nessun valutatore integrato (`proposition_holds` restituisce `false` su entrambe le shape) | `HoldsNeither` |
 
 Sul lato Verum, `core/architecture/counterfactual.vr` fornisce helper
-corrispondenti per tag su dati puri e solidità, fissati da
-`pin_counterfactual_helpers_present` in
+corrispondenti per tag su dati puri e solidità; sette sono fissati
+direttamente da `pin_counterfactual_helpers_present` in
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`:
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(`report_diverging_metric_count_predicate` è anch'esso definito in
+`core/architecture/counterfactual.vr` accanto a questi sette helper
+fissati.)
 
 ## 10. Riferimenti incrociati {#10-cross-references}
 

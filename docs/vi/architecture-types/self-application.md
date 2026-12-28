@@ -5,7 +5,7 @@ description: "ATS-V tự định kiểu cho chính nó. Mọi thành phần nguy
 slug: "/vi/docs/architecture-types/self-application"
 locale: "vi"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "1ab3c5b13602273d"
+canonicalSha256: "a4b641d7a7935b9e"
 ---
 
 # Tự áp dụng — ATS-V được chú thích bởi chính ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -43,7 +43,7 @@ Khai báo `@arch_module(...)` và các lệnh `mount` thực tế của nó tron
 )
 module core.architecture.types;
 
-// Maybe, List và Text được cung cấp bởi prelude ngầm định.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -78,12 +78,15 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-`core.architecture.types` — giống như mọi mô-đun dưới
-`core/architecture/` (`mod`, `types`, `capability_ontology`,
-`anti_patterns`, `mtac`, `counterfactual`, `adjunction`, `yoneda`,
-`composition`, `corpus`, `phase`, `parse`) — tự khai báo là
-`Lifecycle.Definition`, `Foundation.ZfcTwoInacc` và `MsfsStratum.LFnd`. Kỷ luật tự
-xác nhận này trải rộng trên toàn bộ thư viện chuẩn: **100%** các tệp `.vr` có
+`core.architecture.types` — giống như các mô-đun anh em dưới
+`core/architecture/` (`mod`, `types`, `capability_ontology`, `mtac`,
+`counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
+`phase`, `parse`) — tự khai báo là `Lifecycle.Definition`,
+`Foundation.ZfcTwoInacc` và `MsfsStratum.LFnd` (`anti_patterns` viết
+`@arch_module(lifecycle = Lifecycle.Definition)` và kế thừa các giá trị
+mặc định `Foundation.ZfcTwoInacc` cùng `MsfsStratum.LFnd` từ
+`Shape::default_for_unannotated()`). Kỷ luật tự xác nhận này trải rộng
+trên toàn bộ thư viện chuẩn: **100%** các tệp `.vr` có
 chứa mô-đun dưới `core/` đều mang khai báo `@arch_module(...)`, được cưỡng chế
 về mặt cấu trúc bởi `pin_universal_arch_module_coverage_in_core` trong
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`. Trình biên dịch kiểm tra

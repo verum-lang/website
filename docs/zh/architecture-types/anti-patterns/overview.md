@@ -5,7 +5,7 @@ description: "ATS-V 在五个分区（core、ontology、MTAC、CVE 表述卫生�
 slug: "/zh/docs/architecture-types/anti-patterns"
 locale: "zh"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "8e99c5bed489a3ac"
+canonicalSha256: "99c69018e900d95e"
 ---
 
 # 反模式目录 — 概览 {#anti-pattern-catalog-overview}
@@ -28,12 +28,12 @@ Verum 架构类型系统（ATS-V）维护一份包含 **46 项标准架构缺陷
 module app.fetcher;
 ```
 
-1. **检查模块：** 运行 `verum arch check src/fetcher.vr`（或运行 `verum arch query src/fetcher.vr --json`，将推断出的能力表面与手动钉定的声明进行对比）。
+1. **检查模块：** 运行 `verum arch query --at src/fetcher.vr --json`，将从实现体推断出的能力表面与手动编写的 `@arch_module(...)` 钉定声明进行对比；或运行 `verum check` / `verum build`（`phase_ats_v`）以发出编译期 `ATS-V-AP-NNN` 诊断（`verum arch check src/fetcher.vr` 仅检查 `@arch_module(...)` 属性一致性，不执行实现体能力推断）。
 2. **阅读诊断信息：** ATS-V 会报告 **`AP-001`（`CapabilityEscalation`）**，因为推断出的实现体使用了 `requires` 中未包含的 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`。
 3. **通过以下两种方式之一修复：**
    - **授予该能力：** 将 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` 添加到 `requires: [...]`（若跨越网络边界，还需将 `BoundaryInvariant.AuthenticatedFirst` 添加到 `preserves: [...]`，以避免触发 `AP-014`）。
    - **移除非预期调用：**（例如在测试中注入只读模拟上下文），使实现体与 `requires: []` 保持一致。
-4. **重新运行：** 执行 `verum arch check src/fetcher.vr` 与 `verum audit --arch-discharges`，确认违规数为零。
+4. **重新运行：** 执行 `verum arch query --at src/fetcher.vr --json` 与 `verum check`（以及用于目录/内建原语自检的 `verum audit --arch-discharges`），确认违规数为零。
 
 ## 1. 五个分区 {#1-the-four-bands}
 
@@ -275,11 +275,11 @@ public type AntiPatternCode is
     // ... 其余 43 个变体
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // 全部 46 项
-public fn anti_pattern_roster_size_invariant() -> Bool           // 锚定：== 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // 全部 46 项
+public fn anti_pattern_roster_size_invariant() -> Bool;           // 锚定：== 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Verum cog 可以遍历 `anti_pattern_full_roster()` 来构建运行期遍历。清单规模由 `crates/verum_kernel/tests/k_arch_v_alignment.rs`（`pin_anti_pattern_code_count_canonical`）以及 `verum_kernel::arch_probe` 中的可执行探针加以锚定（`every_roster_code_has_a_probe` 会拒绝任何无法证伪的清单条目）。

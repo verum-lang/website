@@ -5,7 +5,7 @@ description: "ATS-V типизирует саму себя. Каждый при�
 slug: "/ru/docs/architecture-types/self-application"
 locale: "ru"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "1ab3c5b13602273d"
+canonicalSha256: "a4b641d7a7935b9e"
 ---
 
 # Самоприменение — ATS-V, аннотированная самой ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -40,7 +40,7 @@ ATS-V является **самоприменимой**. Каждый прими
 )
 module core.architecture.types;
 
-// Maybe, List и Text предоставляются неявным прелюдом.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -75,12 +75,15 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-Модуль `core.architecture.types` — как и каждый модуль в каталоге
-`core/architecture/` (`mod`, `types`, `capability_ontology`,
-`anti_patterns`, `mtac`, `counterfactual`, `adjunction`, `yoneda`,
-`composition`, `corpus`, `phase`, `parse`) — объявляет себя со статусом
+Модуль `core.architecture.types` — как и соседние модули в каталоге
+`core/architecture/` (`mod`, `types`, `capability_ontology`, `mtac`,
+`counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
+`phase`, `parse`) — объявляет себя со статусом
 `Lifecycle.Definition`, основанием `Foundation.ZfcTwoInacc` и стратой
-`MsfsStratum.LFnd`. Эта дисциплина самоаттестации распространяется на всю
+`MsfsStratum.LFnd` (`anti_patterns` задаёт
+`@arch_module(lifecycle = Lifecycle.Definition)` и наследует значения по
+умолчанию `Foundation.ZfcTwoInacc` и `MsfsStratum.LFnd` из
+`Shape::default_for_unannotated()`). Эта дисциплина самоаттестации распространяется на всю
 стандартную библиотеку: **100%** файлов `.vr` с модулями в каталоге `core/`
 содержат объявления `@arch_module(...)`, что структурно обеспечивается тестом
 `pin_universal_arch_module_coverage_in_core` в

@@ -36,7 +36,7 @@ ATS-V's primitives live in `core.architecture.types`. Its actual
 )
 module core.architecture.types;
 
-// Maybe, List, and Text are provided by the implicit prelude.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -71,11 +71,13 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-`core.architecture.types` — like every module under `core/architecture/`
-(`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
-`counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
-`phase`, `parse`) — declares itself as `Lifecycle.Definition`,
-`Foundation.ZfcTwoInacc`, and `MsfsStratum.LFnd`. That self-attestation
+`core.architecture.types` — like the sibling modules under `core/architecture/`
+(`mod`, `types`, `capability_ontology`, `mtac`, `counterfactual`,
+`adjunction`, `yoneda`, `composition`, `corpus`, `phase`, `parse`) —
+declares itself as `Lifecycle.Definition`, `Foundation.ZfcTwoInacc`, and
+`MsfsStratum.LFnd` (`anti_patterns` writes `@arch_module(lifecycle = Lifecycle.Definition)`
+and inherits the default `Foundation.ZfcTwoInacc` and `MsfsStratum.LFnd`
+from `Shape::default_for_unannotated()`). That self-attestation
 discipline extends across the entire standard library: **100%** of
 module-bearing `.vr` files under `core/` carry `@arch_module(...)`
 declarations, enforced structurally by

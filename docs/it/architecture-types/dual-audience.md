@@ -5,7 +5,7 @@ description: "Ogni artefatto ATS-V viene renderizzato simultaneamente per due ti
 slug: "/it/docs/architecture-types/dual-audience"
 locale: "it"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Superficie a doppio pubblico {#dual-audience-surface}
@@ -248,7 +248,7 @@ Tre principi fanno funzionare la superficie a doppio pubblico:
    affidamento come identificatori permanenti.
 3. **JSON con versione di schema.** Ogni report leggibile dalle
    macchine include un campo `schema_version` (oppure un contratto
-   append-only come in `verum arch query --json`). Le modifiche allo
+   append-only come in `verum arch query --at <FILE> --json`). Le modifiche allo
    schema vengono versionate esplicitamente anziché rompere
    silenziosamente i consumatori a valle.
 
@@ -266,8 +266,10 @@ sugli stessi tipi del kernel (`verum_kernel::arch::Shape`,
 - **Superficie plain / sviluppatore** — diagnostiche del compilatore
   emesse da `phase_ats_v`, rappresentazioni canoniche `Display` per le
   capability (che effettuano il round-trip direttamente in
-  `@arch_module(...)`) e output `--format plain` da `verum arch` e
-  `verum audit`.
+  `@arch_module(...)`) e output `--format plain` da `verum arch check` /
+  `catalog` / `explain` e `verum audit` (`verum arch query --at FILE`
+  stampa testo semplice per impostazione predefinita e usa `--json`, non
+  `--format`, per l'output JSON).
 - **Superficie JSON / revisore** — `--format json` in `verum audit` e
   `verum arch check` / `catalog` / `explain`, oltre a
   `verum arch query --at FILE --json`.
@@ -370,7 +372,7 @@ dell'artefatto risiede in realtà fuori dalla zona CVE — attiva
 - [Protocollo di audit](./audit-protocol.md) — il runner dei gate che
   produce entrambe le viste.
 - [Contratto di query ATS-V-2](./ats-v2-direction.md#what-ships-today) —
-  il contratto `verum arch query --json` leggibile dalle macchine.
+  il contratto `verum arch query --at <FILE> --json` leggibile dalle macchine.
 - [Panoramica sugli anti-pattern](./anti-patterns/overview.md) — il
   catalogo dei 46 pattern le cui diagnostiche sono renderizzate in
   doppia vista.

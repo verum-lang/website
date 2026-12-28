@@ -5,7 +5,7 @@ description: "Sistem Tipe Arsitektural Verum — menjadikan arsitektur itu sendi
 slug: "/id/docs/architecture-types"
 locale: "id"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # Arsitektur sebagai Tipe (ATS-V) {#architecture-as-types-ats-v}
@@ -39,10 +39,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # kapabilitas terinferensi vs pin @arch_module
-verum arch check src/config_loader.vr          # jalankan katalog antipola terhadap modul
-verum arch explain src/config_loader.vr        # Shape yang mudah dibaca + saran
-verum arch catalog                             # daftarkan kode kanonis ATS-V-AP-NNN
+verum arch query --at src/config_loader.vr --json  # kapabilitas terinferensi vs pin @arch_module
+verum arch check src/config_loader.vr              # jalankan katalog antipola terhadap @arch_module
+verum arch explain [COG]                           # ringkasan Shape yang mudah dibaca (saat ini stub Shape bawaan)
+verum arch catalog                                 # daftarkan kode kanonis ATS-V-AP-NNN
 ```
 
 ## 1. Masalah penyimpangan {#1-the-drift-problem}
@@ -386,7 +386,7 @@ $ verum audit --arch-discharges                # 46 anti-patterns + kernel archi
 $ verum audit --counterfactual                 # what changes if we swap a decision?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # 3-slot check: substitution + NbE + kernel_v0 policy wrapper
-$ verum audit --reflection-tower               # ordinal-indexed meta-soundness
+$ verum audit --reflection-tower               # diagnostik refleksi struktural (structural_only; tanpa pemutaran ulang teorema)
 $ verum audit --bundle                         # current gate execution diagnostics; no aggregate proof claim
 ```
 

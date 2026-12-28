@@ -5,7 +5,7 @@ description: "如何執行、解讀與封存架構稽核閘門。包含套組聚
 slug: "/zh-tw/docs/architecture-types/audit-protocol"
 locale: "zh-tw"
 canonicalId: "architecture-types/audit-protocol"
-canonicalSha256: "6085fd8e062775f6"
+canonicalSha256: "86cd2fc7fb9e2bee"
 ---
 
 # 稽核協定 — 執行各閘門 {#audit-protocol-running-the-gates}
@@ -56,20 +56,20 @@ module my_app.payment.checkout;
 
 ## 1. 稽核閘門目錄 — `verum audit` {#1-the-catalog-of-audit-gates}
 
-`verum audit` 將各閘門公開為旗標。每個旗標執行一個閘門；組合方式必須明確指定。目錄將其閘門組織為八個頻帶：
+`verum audit` 將每個閘門公開為旗標。閘門旗標透過互斥的 `if / else if` 鏈分派（每次呼叫執行一個閘門；僅 `--format`、`--backend`、`--strict`、`--docker`、`--no-coord`、`--details` 與 `--direct-only` 等修飾旗標可與閘門搭配使用）。目錄將其閘門組織為八個頻帶：
 
 ### 1.1 核心健全性頻帶 {#1-1-kernel-soundness-band}
 
 | 旗標 | 驗證內容 | 輸出 |
 |------|----------|--------|
-| `--kernel-rules` | 可信基底推論規則清單（每條規則一列，附引用來源） | `kernel-rules.json` |
-| `--kernel-recheck` | 針對可信基底重新檢查專案中的每一個定理 | `kernel-recheck.json` |
+| `--kernel-rules` | 可信基底推論規則清單（每條規則一列，附引用來源） | stdout (`--format plain\|json`) |
+| `--kernel-recheck` | 針對可信基底重新檢查專案中的每一個定理 | stdout (`--format plain\|json`) |
 | `--kernel-soundness` | 抽象規則清冊、各後端涵蓋率與 Lean / Coq 綱要檔案 | `kernel-soundness/`（多檔案） |
 | `--trust-extension-report` | 依規則快照，將每條核心規則依解除／引用狀態分類 | `trust-extension/report.json` |
-| `--external-prover-replay` | 透過 Lake（Lean 4）與 `coqc`（Coq/Rocq）執行核心健全性綱要目錄；支援 `--backend` 與 `--strict` | `external-prover-replay.json` |
+| `--external-prover-replay` | 透過 Lake（Lean 4）、`coqc`（Coq/Rocq）與 Isabelle 執行核心健全性綱要目錄；支援 `--backend` 與 `--strict` | `external-prover-replay.json` |
 | `--differential-lean-checker` | 針對標準測試組進行逐憑證 Rust ↔ Lean `ReferenceChecker` 一致性檢查 | `differential-lean/{battery,agreement}.json` |
 | `--kernel-v0-roster` | `kernel_v0` Verum 自託管資訊清單與檔案系統之比對 | `kernel-v0-roster.json` |
-| `--kernel-intrinsics` | 核心內建函式註冊表——每一個 `kernel_*` 分派條目 | `kernel-intrinsics.json` |
+| `--kernel-intrinsics` | 核心內建函式註冊表——每一個 `kernel_*` 分派條目 | stdout (`--format plain\|json`) |
 | `--kernel-discharged-axioms` | 內建函式證據清冊；結構狀態與零筆證明解除 | `kernel-discharged-axioms.json` |
 | `--differential-kernel` | 三槽位核心一致性（`proof_checker`、`proof_checker_nbe`、`kernel_v0`） | `differential-kernel.json` |
 | `--differential-kernel-fuzz` | 針對核心註冊表的變異性質模糊測試器（fuzzer） | `differential-kernel-fuzz.json` |
@@ -91,49 +91,49 @@ module my_app.payment.checkout;
 
 | 旗標 | 驗證內容 | 輸出 |
 |------|----------|--------|
-| `--framework-axioms` | 引用名冊——每一個 `@framework(name, "...")` 標記 | `framework-axioms.json` |
-| `--framework-conflicts` | 偵測其證明彼此不相容的引用對 | `framework-conflicts.json` |
-| `--framework-soundness` | 語料庫端引用中繼資料分類器；參考引用並不認證證明 | `framework-soundness.json` |
+| `--framework-axioms` | 引用名冊——每一個 `@framework(name, "...")` 標記 | stdout (`--format plain\|json`) |
+| `--framework-conflicts` | 偵測其證明彼此不相容的引用對 | stdout (`--format plain\|json`) |
+| `--framework-soundness` | 語料庫端引用中繼資料分類器；參考引用並不認證證明 | stdout (`--format plain\|json`) |
 | `--foundation-profiles` | 逐 cog 基礎概況清冊（ZFC / HoTT / Cubical / Cic / MLTT / Eff / Custom） | `foundation-profiles.json` |
-| `--accessibility` | `@accessibility(λ)` Diakrisis Axi-4 標記列舉 | `accessibility.json` |
+| `--accessibility` | `@accessibility(λ)` Diakrisis Axi-4 標記列舉 | stdout (`--format plain\|json`) |
 | `--soundness-iou` | 依類別劃分的未解析規則，分別統計承認（admissions）、未驗證參考、不支援操作與遺漏模型判定 | `soundness-iou.json` |
 | `--dependent-theorems <axiom>` | 用於下游定理影響分析的套用圖（apply-graph）遍歷器 | `dependent-theorems-<axiom>.json` |
 | `--apply-graph` | 相依性解析，以及單獨回報的未驗證定理義務 | `apply-graph.json` |
 | `--bridge-discharge` | 透過 `verum_kernel::dispatch_intrinsic` 重播證明本體中的 `apply kernel_*_strict(...)` 呼叫點 | `bridge-discharge.json` |
-| `--bridge-admits` | 橋接標記承認及其引用 IOU | `bridge-admits.json` |
+| `--bridge-admits` | 橋接標記承認及其引用 IOU | stdout (`--format plain\|json`) |
 
 ### 1.4 衛生＋連貫性頻帶 {#1-4-hygiene-coherence-band}
 
 | 旗標 | 驗證內容 | 輸出 |
 |------|----------|--------|
-| `--hygiene` | 表述衛生檢查：每個 self-X 皆分解為 `(Φ, κ, t)` | `hygiene.json` |
-| `--hygiene-strict` | 嚴格模式衛生；警告升級為錯誤 | `hygiene-strict.json` |
-| `--coord` | 每個 cog 的 MSFS 座標列舉（Foundation × Stratum） | `coord.json` |
-| `--coord-consistency` | 跨 cog MSFS 座標一致性（所引用座標之上確界閘門） | `coord-consistency.json` |
-| `--no-coord` | 缺少 MSFS 座標宣告的 cogs | `no-coord.json` |
-| `--coherent` | 操作連貫性：α/ε 雙向憑證裁決 | `coherent.json` |
-| `--epsilon` | ε 側實施（enactment）稽核（Diakrisis 108.T 對偶性） | `epsilon.json` |
-| `--proof-honesty` | 跨 9 個類別的語法證明本體分類（無證明重播）；與 `verum_verification::contract_honesty`（`ARH-001..004`）配對 | `proof-honesty.json` |
+| `--hygiene` | 表述衛生檢查：每個 self-X 皆分解為 `(Φ, κ, t)` | stdout (`--format plain\|json`) |
+| `--hygiene-strict` | 遍歷頂層自由函式並拒絕未分解的原始 `self` 出現（`E_HYGIENE_UNFACTORED_SELF`） | stdout (`--format plain\|json`) |
+| `--coord` | 每個 cog 的 MSFS 座標列舉（Foundation × Stratum） | stdout (`--format plain\|json`) |
+| `--coord-consistency` | 跨 cog MSFS 座標一致性（所引用座標之上確界閘門） | stdout (`--format plain\|json`) |
+| `--no-coord` | 搭配無參數 `verum audit` 使用的修飾旗標，略過預設的逐定理座標稽核 | 無參數 `verum audit` 的修飾旗標 |
+| `--coherent` | 操作連貫性：α/ε 雙向憑證裁決 | stdout (`--format plain\|json`) |
+| `--epsilon` | ε 側實施（enactment）稽核（Diakrisis 108.T 對偶性） | stdout (`--format plain\|json`) |
+| `--proof-honesty` | 跨 9 個類別的語法證明本體分類（無證明重播）；與 `verum_verification::contract_honesty`（`ARH-001..004`）配對 | stdout (`--format plain\|json`) |
 
 ### 1.5 跨格式＋匯出頻帶 {#1-5-cross-format-export-band}
 
 | 旗標 | 驗證內容 | 輸出 |
 |------|----------|--------|
-| `--round-trip` | 108.T AC/OC 對偶性往返狀態分類（`Decidable` / `SemiDecidable` / `Undecidable`） | `round-trip.json` |
+| `--round-trip` | 108.T AC/OC 對偶性往返狀態分類（`Decidable` / `SemiDecidable` / `Undecidable`） | stdout (`--format plain\|json`) |
 | `--cross-format-roundtrip` | 逐定理 Coq（`.v`）與 Lean 4（`.lean`）輸出並以 `coqc` / `lean` 檢查（支援 `--docker`） | `cross-format-roundtrip/cross-format-roundtrip.json` |
-| `--cross-format` | 跨必要外部後端（Coq、Lean 4、Isabelle、Dedukti）的跨格式 CI 硬閘門 | stdout / JSON（`--format json`） |
-| `--owl2-classify` | 語料庫的 OWL 2 FS 本體論分類圖 | `owl2-classify.json` |
+| `--cross-format` | 跨必要外部後端（`Coq`、`Lean4`、`Dedukti`）的跨格式 CI 硬閘門 | stdout (`--format plain\|json`) |
+| `--owl2-classify` | 語料庫的 OWL 2 FS 本體論分類圖 | stdout (`--format plain\|json`) |
 
 ### 1.6 機械化與涵蓋率頻帶 {#16-roadmap-coverage-band}
 
 | 旗標 | 驗證內容 | 輸出 |
 |------|----------|--------|
-| `--htt-roadmap` | Lurie Higher Topos Theory 機械化涵蓋率（`verum_kernel::mechanisation_roadmap`） | `htt-roadmap.json` |
-| `--ar-roadmap` | Adámek–Rosický (1994) 局部可呈現與可存取範疇機械化涵蓋率 | `ar-roadmap.json` |
-| `--manifest-coverage` | 每個核心元件資訊清單的資訊清單與檔案系統涵蓋率 | `manifest-coverage.json` |
-| `--mls-coverage` | MSFS 語料庫涵蓋率分類 | `mls-coverage.json` |
-| `--verify-ladder` | 逐 cog 驗證策略階梯列舉 | `verify-ladder.json` |
-| `--ladder-monotonicity` | 驗證階梯上的 ν-序數單調性檢查 | `ladder-monotonicity.json` |
+| `--htt-roadmap` | Lurie Higher Topos Theory 機械化涵蓋率（`verum_kernel::mechanisation_roadmap`） | stdout (`--format plain\|json`) |
+| `--ar-roadmap` | Adámek–Rosický (1994) 局部可呈現與可存取範疇機械化涵蓋率 | stdout (`--format plain\|json`) |
+| `--manifest-coverage` | `Verum.toml` 資訊清單欄位接線狀態（`load-bearing` / `partial` / `embedder-load-bearing` / `forward-looking`） | `manifest-coverage.json` |
+| `--mls-coverage` | 多層級安全性（MLS）分類拓撲（受分類函式／參數、`@declassify` 邊界、匯入端上下文） | `mls-coverage.json` |
+| `--verify-ladder` | 逐 cog 驗證策略階梯列舉 | stdout (`--format plain\|json`) |
+| `--ladder-monotonicity` | 驗證階梯上的 ν-序數單調性檢查 | stdout (`--format plain\|json`) |
 
 ### 1.7 工具端頻帶 {#1-7-tooling-side-band}
 
@@ -141,7 +141,7 @@ module my_app.payment.checkout;
 |------|----------|--------|
 | `--proof-term-library` | 標準證明項範例清冊 | `proof-term-library.json` |
 | `--signatures` | 跨格式往返來源簽章稽核 | `signatures.json` |
-| `--attribute-registry` | 編譯器屬性登錄表匯出（每一個已知屬性、目標與參數個數） | `attribute-registry.json` |
+| `--attribute-registry` | 編譯器屬性登錄表匯出（`name`、`category`、`doc`） | `attribute-registry.json`（搭配 `--format json`） |
 | `--stdlib-layers` | 內嵌標準程式庫分層分類（`runtime` / `proof` / `meta`） | `stdlib-layers.{md,json}` |
 | `--proof-archive` | 內嵌 VBC 證明封存檔定理收據與完整性稽核 | `proof-archive.{md,json}` |
 | `--docker` | `--cross-format-roundtrip` 的容器後端修飾旗標（於標準映像檔中執行 `coqc` / `lean`） | `--cross-format-roundtrip` 的修飾旗標 |
@@ -176,9 +176,9 @@ module my_app.payment.checkout;
 
 > *給定此 Shape，若我們改變其中一個原語，該不變式是否依然成立？*
 
-當測試組中的每個項目皆回傳 `HoldsBoth`（不變式在基準與反事實兩者中皆成立）時，閘門裁決為 `stable`。`HoldsBaseOnly` 或 `HoldsAltOnly` 項目代表一個*脆弱的*不變式——其真偽取決於選擇了哪一項決策。`HoldsNeither` 項目代表該不變式在兩個分支中皆不成立——閘門因此失敗。
+CLI 閘門會執行一個固定的 5 項目釘選測試組，刻意測試全部四種 `InvariantStatus` 結果（項目 1 為 `HoldsBoth`、項目 2 與 3 為 `HoldsNeither`、項目 4 為 `HoldsAltOnly`、項目 5 為 `HoldsBaseOnly`），且當且僅當每個項目皆符合其 `expected_status`（`pin_ok: true`）時才通過（`load_bearing: true`）。
 
-輸出 JSON 會攜帶每個測試項目的 `InvariantStatus`（四個分支：`HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` / `HoldsNeither`），讓稽核員無需重新執行閘門即可找出脆弱的不變式。
+輸出 JSON 會攜帶每個測試項目實際觀測到與預期的 `InvariantStatus`（四個分支：`HoldsBoth` / `HoldsBaseOnly` / `HoldsAltOnly` / `HoldsNeither`），讓稽核員無需重新執行閘門即可確認全部四個分支皆保持有效運作。
 
 ### 3.3 `--differential-kernel` — 三槽位核心一致性 {#3-3-differential-kernel-two-kernel-agreement}
 
@@ -238,7 +238,7 @@ Verum 的程式碼生成管線是一系列 Pass 的鏈條（VBC 降階、SSA 建
 
 | 報告 | 版本 | 證明權威欄位 |
 |---|---|---|
-| `--proof-honesty` | `1` | 跨九個證明本體類別的語法分類（`crates/verum_cli/src/commands/audit/proof_honesty.rs`）；無證明重播結果。規格誠實性（`ARH-001` 空的／預設為 `true` 的命題、`ARH-002` 空洞後置條件／套套邏輯、`ARH-003` 複述假設 `ensures ⊆ requires`、`ARH-004` 互相矛盾的前置條件）另外於 `crates/verum_verification/src/contract_honesty.rs` 中透過深度有界遍歷（`MAX_ANALYSIS_DEPTH = 256`）強制執行。 |
+| `--proof-honesty` | `3` | 跨九個證明本體類別的語法分類（`crates/verum_cli/src/commands/audit/proof_honesty.rs`）；無證明重播結果。規格誠實性（`ARH-001` 空的／預設為 `true` 的命題、`ARH-002` 空洞後置條件／套套邏輯、`ARH-003` 複述假設 `ensures ⊆ requires`、`ARH-004` 互相矛盾的前置條件）另外於 `crates/verum_verification/src/contract_honesty.rs` 中透過深度有界遍歷（`MAX_ANALYSIS_DEPTH = 256`）強制執行。 |
 | `--kernel-discharged-axioms` | `3` | `proof_status`、`citation_count`、`discharge_count`、`evidence_breakdown`。 |
 | `--kernel-soundness` | `2` | `backend_models` 計數抽象型別推導綱要（typing-schema derivations）。`external_replay` 為 `not_run`。 |
 | `--external-prover-replay` | `2` | `execution_passes`、`schema_elaboration_complete`、`axiom_dependencies` 與 `implementation_correspondence`。 |
@@ -293,7 +293,7 @@ jobs:
 
 一個自然的問題是：*「我怎麼知道稽核閘門不是靜默放行？」* Verum 的答案是**活性釘選（liveness pins）**——專為使閘門*失敗*而設計的合成輸入。每個閘門都附帶至少一個活性釘選：
 
-- 雙核心（differential-kernel）閘門在真實核心旁註冊了一個*合成的全盤接受（always-accept）*核心。該閘門的不變式在於：面對應遭拒絕的憑證時，合成核心必然會與真實核心*意見不一致*；如果閘門在註冊表中包含該合成核心的情況下仍回報「無不一致」，則閘門本身即存在缺陷。
+- `verum_kernel` 單元測試套件（`crates/verum_kernel/src/kernel_registry.rs`）在真實核心旁釘選了一個合成的 `AlwaysAcceptKernel`，使 `KernelRegistry::verify_all` 中任何靜默接受退化都會導致 CI 失敗（而 CLI `--differential-kernel` 閘門則以三個真實槽位 `proof_checker`、`proof_checker_nbe` 與 `kernel_v0` 執行 `KernelRegistry::default()`）。
 
 這些負向對照能在受測案例中偵測靜默接受與損壞的診斷。它們強化了測試證據，但並不構成對檢查器健全性的證明，也不會認證未經測試的語料庫宣告。
 
@@ -325,8 +325,8 @@ AT-4（`composes_with` 解析中的組合路徑遍歷）委派給模組載入器
 
 兩個策略配接器使用此遍歷器：
 
-- `resolve_transitive_lifecycle_regressions` — 回報任何其 `Lifecycle.rank()` 超過起始 cog 的可達對等端，並呈現 `(intermediate, terminal, regressed_lifecycle)` 元組。
-- `resolve_transitive_foundation_downgrades` — 回報任何其 `foundation` 未被起始 cog 之基礎所涵攝（subsumed）的可達對等端，並呈現 `(peer, peer_foundation, self_foundation)` 元組。
+- `resolve_transitive_lifecycle_regressions` — 回報任何其 `Lifecycle.rank()` 嚴格**小於**起始 cog 的可達對等端（`Theorem(6) > ... > Retracted(0)`），並呈現 `(intermediate, terminal, regressed_lifecycle)` 元組。
+- `resolve_transitive_foundation_downgrades` — 回報任何其 `foundation` 與起始 cog 之基礎不同且彼此互不涵攝（mutually non-subsumed）的可達對等端，並呈現 `(peer, peer_foundation, self_foundation)` 元組。
 
 兩個配接器皆為對等註冊表快照上的*純函式*——可重複執行、具決定性且具冪等性（idempotent）。
 
@@ -340,20 +340,7 @@ AT-4（`composes_with` 解析中的組合路徑遍歷）委派給模組載入器
 
 跨側釘選測試套件包含四個專屬於此層的釘選項目；完整合約請參閱[跨側釘選測試 §7](./cross-side-pin#7-transitive-peer-walker-pins)。
 
-套組閘門 `--arch-discharges` 會遍歷每一筆回報的違規。遞移條目在 JSON 中會以明確的 `via` 鏈呈現，方便稽核員閱讀路徑：
-
-```json
-{
-  "ap": "AP-024",
-  "kind": "TransitiveLifecycleRegression",
-  "module": "core.prove.zfc.choice",
-  "via":    ["core.prove.zfc.lemma_a", "core.prove.zfc.hypothesis_b"],
-  "regressed_to": "Hypothesis { confidence: Low }",
-  "depth": 2
-}
-```
-
-這使多跳推理變得*機器可讀*：即使沒有任何單獨一條邊發生退化，CI 差異比對也能標記出引入新遞移退化鏈的 PR。
+請注意，`verum audit --arch-discharges` 會分派 20 個靜態 `arch_intrinsics` 並直接列舉 `AntiPatternCode::full_list()`，而不會遍歷逐 cog 圖；遞移生命週期與基礎解析會透過 `verum_kernel::arch_transitive` 在具備工作階段感知能力的編譯階段（`phase_ats_v`）期間執行，而 `verum audit --arch-corpus` 則針對經過剖析的語料庫回報逐 cog 違規摘要（`{"code", "name", "summary"}`）。
 
 ### 10.4 重用遍歷器 {#10-4-reusing-the-walker}
 

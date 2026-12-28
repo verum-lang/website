@@ -5,7 +5,7 @@ description: "ATS-V'nin beş bantta tespit ettiği kırk altı kanonik mimari ku
 slug: "/tr/docs/architecture-types/anti-patterns"
 locale: "tr"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "8e99c5bed489a3ac"
+canonicalSha256: "99c69018e900d95e"
 ---
 
 # Anti-kalıp kataloğu — genel bakış {#anti-pattern-catalog-overview}
@@ -37,12 +37,12 @@ kodlar hiçbir zaman yeniden numaralandırılmaz veya yeniden kullanılmaz.
 module app.fetcher;
 ```
 
-1. **Modülü denetleyin:** `verum arch check src/fetcher.vr` komutunu çalıştırın (veya çıkarılan yetenek yüzeyini yazılmış sabitle karşılaştırmak için `verum arch query src/fetcher.vr --json` kullanın).
+1. **Modülü denetleyin:** gövdeden çıkarılan yetenek yüzeyini yazılmış `@arch_module(...)` sabitiyle karşılaştırmak için `verum arch query --at src/fetcher.vr --json` komutunu çalıştırın veya derleme zamanı `ATS-V-AP-NNN` tanılamalarını üretmek için `verum check` / `verum build` (`phase_ats_v`) çalıştırın (`verum arch check src/fetcher.vr` gövde yetenek çıkarsaması yapmadan yalnızca `@arch_module(...)` öznitelik tutarlılığını denetler).
 2. **Tanılamayı okuyun:** ATS-V, çıkarılan gövde `requires` içinde bulunmayan `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` yeteneğini kullandığı için **`AP-001` (`CapabilityEscalation`)** hatasını raporlar.
 3. **İki yoldan biriyle düzeltin:**
    - `requires: [...]` içine `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` ekleyerek **yeteneği yetkilendirin** (ve bir ağ sınırından geçiliyorsa `AP-014` hatasından kaçınmak için `preserves: [...]` içine `BoundaryInvariant.AuthenticatedFirst` ekleyin).
    - Gövdenin `requires: []` ile eşleşmesi için **istenmeyen çağrıyı kaldırın** (örneğin testlerde salt okunur bir sahte bağlam enjekte edin).
-4. Sıfır ihlal olduğunu doğrulamak için `verum arch check src/fetcher.vr` ve `verum audit --arch-discharges` komutlarını **yeniden çalıştırın**.
+4. Sıfır ihlal olduğunu doğrulamak için `verum arch query --at src/fetcher.vr --json` ve `verum check` (ayrıca katalog/içsel öz-denetimi için `verum audit --arch-discharges`) komutlarını **yeniden çalıştırın**.
 
 ## 1. Beş bant {#1-the-four-bands}
 
@@ -398,11 +398,11 @@ public type AntiPatternCode is
     // ... 43 more variants
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // all 46
-public fn anti_pattern_roster_size_invariant() -> Bool           // pin: == 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // all 46
+public fn anti_pattern_roster_size_invariant() -> Bool;           // pin: == 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Verum cog'ları çalışma zamanı gezinmeleri oluşturmak için

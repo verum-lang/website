@@ -5,7 +5,7 @@ description: "아키텍처 Shape에 대한 비파괴적 '만약(what if?)' 추�
 slug: "/ko/docs/architecture-types/counterfactual"
 locale: "ko"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # 반사실적 추론 엔진 {#counterfactual-reasoning-engine}
@@ -83,7 +83,7 @@ public type ArchProposition is
 - **`HasCapability(capability_tag)`** (태그 `"has_capability"`, 커널 측 `HasCapability { capability_tag }`): `shape.exposes` 또는 `shape.requires`의 어떤 capability가 `capability_tag(c)` / `c.tag()`를 통해 `capability_tag`와 일치하는지 검사합니다. 양쪽 형태에서 독립적으로 평가되므로 네 가지 `InvariantStatus` 분기를 모두 생성할 수 있습니다.
 - **`FoundationStable`** (태그 `"foundation_stable"`): 쌍 전체에 대한 관계형 검사입니다 — `base_shape.foundation == alt_shape.foundation`이면 `HoldsBoth`, 그렇지 않으면 `HoldsNeither`입니다.
 - **`PublicApiUnchanged`** (태그 `"public_api_unchanged"`): 쌍 전체에 대한 관계형 검사입니다 — `base_shape.exposes == alt_shape.exposes`이면 `HoldsBoth`, 그렇지 않으면 `HoldsNeither`입니다.
-- **`CustomProposition(description)`** (태그 `"custom"`, 커널 측 `Custom { description }`): 내장 커널 평가기가 없는 확장성 분기입니다. `proposition_holds`는 보수적으로 `false`(`HoldsNeither`)를 반환합니다.
+- **`CustomProposition(description)`** (태그 `"custom"`, 커널 측 `Custom { name }`): 내장 커널 평가기가 없는 확장성 분기입니다. `proposition_holds`는 보수적으로 `false`(`HoldsNeither`)를 반환합니다.
 
 ### 3.2 `ArchMetric` — 정량적 기준선 {#3-2-archmetric-quantitative-baseline}
 
@@ -226,12 +226,13 @@ CLI 명령 `verum audit --counterfactual`은 `target/audit-reports/counterfactua
 | `HasCapability(tag)` | `proposition_holds`가 각 형태에서 `exposes ∪ requires` 내에 `c.tag() == tag`인 항목이 있는지 검사 | 네 가지 분기 모두(`HoldsBoth`, `HoldsBaseOnly`, `HoldsAltOnly`, `HoldsNeither`) |
 | `CustomProposition(_)` | 내장 평가기 없음(`proposition_holds`가 양쪽 형태 모두에서 `false` 반환) | `HoldsNeither` |
 
-Verum 측에서는 `core/architecture/counterfactual.vr`이 `crates/verum_kernel/tests/k_arch_v_alignment.rs`의 `pin_counterfactual_helpers_present`에 의해 고정되는 상응하는 순수 데이터 태그 및 건전성 헬퍼를 제공합니다:
+Verum 측에서는 `core/architecture/counterfactual.vr`이 상응하는 순수 데이터 태그 및 건전성 헬퍼를 제공하며, 그중 일곱 개가 `crates/verum_kernel/tests/k_arch_v_alignment.rs`의 `pin_counterfactual_helpers_present`에 의해 직접 고정됩니다:
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(`report_diverging_metric_count_predicate` 또한 이 일곱 개의 고정된 헬퍼와 나란히 `core/architecture/counterfactual.vr`에 정의되어 있습니다.)
 
 ## 10. 상호 참조 {#10-cross-references}
 

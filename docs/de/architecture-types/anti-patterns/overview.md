@@ -5,7 +5,7 @@ description: "Sechsundvierzig kanonische Architekturdefekte, die ATS-V in fünf 
 slug: "/de/docs/architecture-types/anti-patterns"
 locale: "de"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "8e99c5bed489a3ac"
+canonicalSha256: "99c69018e900d95e"
 ---
 
 # Anti-Pattern-Katalog — Überblick {#anti-pattern-catalog-overview}
@@ -37,12 +37,12 @@ Angenommen, `src/fetcher.vr` öffnet eine ausgehende TCP-Verbindung, ohne `Capab
 module app.fetcher;
 ```
 
-1. **Modul prüfen:** Führen Sie `verum arch check src/fetcher.vr` aus (oder `verum arch query src/fetcher.vr --json`, um die inferierte Capability-Oberfläche gegen den angegebenen Pin abzugleichen).
+1. **Modul prüfen:** Führen Sie `verum arch query --at src/fetcher.vr --json` aus, um die aus dem Rumpf inferierte Capability-Oberfläche gegen den angegebenen `@arch_module(...)`-Pin abzugleichen, oder führen Sie `verum check` / `verum build` (`phase_ats_v`) aus, um `ATS-V-AP-NNN`-Diagnosen zur Kompilierzeit auszugeben (`verum arch check src/fetcher.vr` prüft ausschließlich die Attributkonsistenz von `@arch_module(...)`, ohne Rumpf-Capability-Inferenz).
 2. **Diagnose lesen:** ATS-V meldet **`AP-001` (`CapabilityEscalation`)**, weil der inferierte Rumpf `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` verwendet, was in `requires` fehlt.
 3. **Auf eine von zwei Arten beheben:**
    - **Capability autorisieren**, indem Sie `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` zu `requires: [...]` hinzufügen (sowie `BoundaryInvariant.AuthenticatedFirst` zu `preserves: [...]`, falls eine Netzwerkgrenze überschritten wird, um `AP-014` zu vermeiden).
    - **Unbeabsichtigten Aufruf entfernen** (beispielsweise einen schreibgeschützten Mock-Kontext in Tests injizieren), sodass der Rumpf zu `requires: []` passt.
-4. **Erneut ausführen:** `verum arch check src/fetcher.vr` und `verum audit --arch-discharges` ausführen, um null Verstöße zu bestätigen.
+4. **Erneut ausführen:** `verum arch query --at src/fetcher.vr --json` und `verum check` (sowie `verum audit --arch-discharges` für den Katalog-/Intrinsic-Selbsttest) ausführen, um null Verstöße zu bestätigen.
 
 ## 1. Die fünf Bänder {#1-the-four-bands}
 
@@ -389,11 +389,11 @@ public type AntiPatternCode is
     // ... 43 weitere Varianten
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // alle 46
-public fn anti_pattern_roster_size_invariant() -> Bool           // Pin: == 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // alle 46
+public fn anti_pattern_roster_size_invariant() -> Bool;           // Pin: == 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Verum-Cogs können über `anti_pattern_full_roster()` iterieren, um

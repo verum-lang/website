@@ -5,7 +5,7 @@ description: "每項 ATS-V 產物皆同時為兩類受眾呈現：簡潔的開�
 slug: "/zh-tw/docs/architecture-types/dual-audience"
 locale: "zh-tw"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # 雙重受眾介面 {#dual-audience-surface}
@@ -197,7 +197,7 @@ target/audit-reports/
 
 1. **單一真實來源。** 兩種檢視皆從*同一份*已編譯 `Shape` 與列求解（row-solved）推斷摘要計算而得。不存在可能彼此漂移的平行「開發者格式」與「稽核員格式」。
 2. **穩定代碼。** 每項診斷訊息、每個 Lifecycle、每項能力與每種反模式皆攜帶穩定的 RFC 代碼或變體標籤（`ATS-V-AP-001` .. `ATS-V-AP-046`）。即使文字說明改寫，代碼依然維持不變；工具鏈依賴它們作為永久識別碼。
-3. **帶結構描述版本的 JSON。** 每份機器可讀報告皆帶有 `schema_version` 欄位（或如 `verum arch query --json` 採用僅附加契約）。結構描述變更皆會顯式遞增版本，而非在無預警下破壞下游取用端。
+3. **帶結構描述版本的 JSON。** 每份機器可讀報告皆帶有 `schema_version` 欄位（或如 `verum arch query --at <FILE> --json` 採用僅附加契約）。結構描述變更皆會顯式遞增版本，而非在無預警下破壞下游取用端。
 
 其結果為：開發者閱讀精簡文字、稽核員讀取結構化 JSON，且兩種檢視所描述的是*完全相同*的底層產物。
 
@@ -205,7 +205,7 @@ target/audit-reports/
 
 編譯器與 CLI 針對同一組核心型別（`verum_kernel::arch::Shape`、`verum_kernel::arch_anti_pattern::AntiPatternViolation` 與 `verum_compiler::arch_query::ArchQueryReport`）同時提供兩種受眾介面：
 
-- **純文字 / 開發者介面** — 由 `phase_ats_v` 發出的編譯器診斷訊息、能力的標準 `Display` 拼寫形式（可直接往返寫回 `@arch_module(...)`），以及 `verum arch` 與 `verum audit` 的 `--format plain` 輸出。
+- **純文字 / 開發者介面** — 由 `phase_ats_v` 發出的編譯器診斷訊息、能力的標準 `Display` 拼寫形式（可直接往返寫回 `@arch_module(...)`），以及 `verum arch check` / `catalog` / `explain` 與 `verum audit` 的 `--format plain` 輸出（`verum arch query --at FILE` 預設列印純文字，並使用 `--json` 而非 `--format` 來輸出 JSON）。
 - **JSON / 稽核員介面** — 跨 `verum audit` 與 `verum arch check` / `catalog` / `explain` 的 `--format json`，外加 `verum arch query --at FILE --json`。
 
 兩者皆為針對已編譯 `Shape`、推斷列與違規結構的純投影（pure projection）。兩者之間沒有共用的可變呈現狀態：純文字輸出的排版調整不可能改變 JSON 結構描述，反之亦然。
@@ -267,7 +267,7 @@ PR 描述會取得摘要列與各關卡裁決。審查者一目了然即可掌�
 ## 8. 交叉參考 {#8-cross-references}
 
 - [稽核協定](./audit-protocol.md) — 同時產生兩種檢視的關卡執行器。
-- [ATS-V-2 查詢契約](./ats-v2-direction.md#what-ships-today) — 機器可讀的 `verum arch query --json` 契約。
+- [ATS-V-2 查詢契約](./ats-v2-direction.md#what-ships-today) — 機器可讀的 `verum arch query --at <FILE> --json` 契約。
 - [反模式概覽](./anti-patterns/overview.md) — 診斷訊息採雙重呈現的 46 項反模式目錄。
 - [自我應用](./self-application.md) — 同樣採雙重呈現的 ATS-V 自我證明。
 - [CVE 概覽 — 認知基底揭露](./cve/overview.md#substrate-disclosure) — 界定 CVE 區域的規格原語。

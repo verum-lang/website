@@ -5,7 +5,7 @@ description: "El Sistema de Tipos Arquitectónicos de Verum: convierte la arquit
 slug: "/es/docs/architecture-types"
 locale: "es"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # Arquitectura como Tipos (ATS-V) {#architecture-as-types-ats-v}
@@ -39,10 +39,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # capacidades inferidas frente al pin @arch_module
-verum arch check src/config_loader.vr          # ejecuta el catálogo de antipatrones contra el módulo
-verum arch explain src/config_loader.vr        # Shape legible por humanos y sugerencias
-verum arch catalog                             # lista los códigos canónicos ATS-V-AP-NNN
+verum arch query --at src/config_loader.vr --json  # capacidades inferidas frente al pin @arch_module
+verum arch check src/config_loader.vr              # ejecuta el catálogo de antipatrones contra @arch_module
+verum arch explain [COG]                           # resumen de Shape legible por humanos (actualmente stub de Shape predeterminado)
+verum arch catalog                                 # lista los códigos canónicos ATS-V-AP-NNN
 ```
 
 ## 1. El problema de la deriva {#1-the-drift-problem}
@@ -387,7 +387,7 @@ $ verum audit --arch-discharges                # 46 antipatrones + intrínsecas 
 $ verum audit --counterfactual                 # ¿qué cambia si intercambiamos una decisión?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # comprobación de 3 ranuras: sustitución + NbE + envoltorio de política kernel_v0
-$ verum audit --reflection-tower               # metasolidez indexada por ordinales
+$ verum audit --reflection-tower               # diagnósticos estructurales de reflexión (structural_only; sin reproducción de teoremas)
 $ verum audit --bundle                         # diagnósticos actuales de ejecución de puertas; sin afirmación agregada de prueba
 ```
 

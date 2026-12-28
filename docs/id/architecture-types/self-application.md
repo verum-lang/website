@@ -5,7 +5,7 @@ description: "ATS-V memberi tipe pada dirinya sendiri. Setiap primitif sistem ti
 slug: "/id/docs/architecture-types/self-application"
 locale: "id"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "1ab3c5b13602273d"
+canonicalSha256: "a4b641d7a7935b9e"
 ---
 
 # Aplikasi diri — ATS-V dianotasi oleh ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -40,7 +40,7 @@ Primitif-primitif ATS-V berada di `core.architecture.types`. Deklarasi
 )
 module core.architecture.types;
 
-// Maybe, List, dan Text disediakan oleh prelude implisit.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -75,11 +75,13 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-`core.architecture.types` — seperti setiap modul di bawah `core/architecture/`
-(`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
-`counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
-`phase`, `parse`) — mendeklarasikan dirinya sebagai `Lifecycle.Definition`,
-`Foundation.ZfcTwoInacc`, dan `MsfsStratum.LFnd`. Disiplin pengesahan diri
+`core.architecture.types` — seperti modul-modul rekan di bawah `core/architecture/`
+(`mod`, `types`, `capability_ontology`, `mtac`, `counterfactual`,
+`adjunction`, `yoneda`, `composition`, `corpus`, `phase`, `parse`) —
+mendeklarasikan dirinya sebagai `Lifecycle.Definition`, `Foundation.ZfcTwoInacc`, dan
+`MsfsStratum.LFnd` (`anti_patterns` menulis `@arch_module(lifecycle = Lifecycle.Definition)`
+dan mewarisi bawaan `Foundation.ZfcTwoInacc` serta `MsfsStratum.LFnd`
+dari `Shape::default_for_unannotated()`). Disiplin pengesahan diri
 tersebut berlaku di seluruh pustaka standar: **100%** berkas `.vr` pembawa
 modul di bawah `core/` membawa deklarasi `@arch_module(...)`, yang ditegakkan
 secara struktural oleh `pin_universal_arch_module_coverage_in_core` di

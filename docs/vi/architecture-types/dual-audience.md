@@ -5,7 +5,7 @@ description: "Mọi tạo tác ATS-V được kết xuất đồng thời cho ha
 slug: "/vi/docs/architecture-types/dual-audience"
 locale: "vi"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Bề mặt hai đối tượng {#dual-audience-surface}
@@ -241,7 +241,7 @@ Ba nguyên tắc giúp bề mặt hai đối tượng vận hành nhất quán:
    các mã định danh vĩnh viễn.
 3. **JSON theo phiên bản lược đồ.** Mọi báo cáo máy đọc được đều mang
    một trường `schema_version` (hoặc hợp đồng chỉ nối thêm như trong
-   `verum arch query --json`). Thay đổi lược đồ được đánh phiên bản
+   `verum arch query --at <FILE> --json`). Thay đổi lược đồ được đánh phiên bản
    tường minh thay vì âm thầm phá vỡ các hệ thống tiêu thụ phía sau.
 
 Kết quả là: nhà phát triển đọc văn bản súc tích, kiểm toán viên đọc
@@ -258,7 +258,9 @@ các kiểu của nhân (`verum_kernel::arch::Shape`,
 - **Bề mặt thuần văn bản / nhà phát triển** — chẩn đoán trình biên
   dịch do `phase_ats_v` phát ra, cách viết `Display` chuẩn tắc cho
   các năng lực (khớp vòng tròn trực tiếp vào `@arch_module(...)`), và
-  đầu ra `--format plain` từ `verum arch` và `verum audit`.
+  đầu ra `--format plain` từ `verum arch check` / `catalog` / `explain`
+  và `verum audit` (`verum arch query --at FILE` mặc định in văn bản
+  thuần và dùng `--json`, không dùng `--format`, cho đầu ra JSON).
 - **Bề mặt JSON / kiểm toán viên** — `--format json` trên `verum audit`
   và `verum arch check` / `catalog` / `explain`, cộng với
   `verum arch query --at FILE --json`.
@@ -361,7 +363,7 @@ sự của tạo tác lại nằm ngoài vùng CVE — sẽ kích hoạt
 - [Giao thức kiểm toán](./audit-protocol.md) — trình chạy cổng tạo ra
   cả hai góc nhìn.
 - [Hợp đồng truy vấn ATS-V-2](./ats-v2-direction.md#what-ships-today) —
-  hợp đồng `verum arch query --json` máy đọc được.
+  hợp đồng `verum arch query --at <FILE> --json` máy đọc được.
 - [Tổng quan phản mẫu](./anti-patterns/overview.md) — danh mục 46
   phản mẫu có chẩn đoán được kết xuất kép.
 - [Tự áp dụng](./self-application.md) — bản tự chứng thực của ATS-V,

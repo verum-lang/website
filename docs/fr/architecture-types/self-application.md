@@ -5,7 +5,7 @@ description: "ATS-V se type lui-même. Chaque primitive du système de types arc
 slug: "/fr/docs/architecture-types/self-application"
 locale: "fr"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "1ab3c5b13602273d"
+canonicalSha256: "a4b641d7a7935b9e"
 ---
 
 # Auto-application — ATS-V annoté par ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -40,7 +40,7 @@ sont les suivants :
 )
 module core.architecture.types;
 
-// Maybe, List et Text sont fournis par le prélude implicite.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -75,10 +75,13 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-`core.architecture.types` — comme chaque module sous `core/architecture/`
-(`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
-`counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`, `phase`,
-`parse`) — se déclare en `Lifecycle.Definition`, `Foundation.ZfcTwoInacc` et `MsfsStratum.LFnd`. Cette discipline
+`core.architecture.types` — comme les modules frères sous `core/architecture/`
+(`mod`, `types`, `capability_ontology`, `mtac`, `counterfactual`,
+`adjunction`, `yoneda`, `composition`, `corpus`, `phase`, `parse`) —
+se déclare en `Lifecycle.Definition`, `Foundation.ZfcTwoInacc` et
+`MsfsStratum.LFnd` (`anti_patterns` écrit `@arch_module(lifecycle = Lifecycle.Definition)`
+et hérite des valeurs par défaut `Foundation.ZfcTwoInacc` et `MsfsStratum.LFnd`
+de `Shape::default_for_unannotated()`). Cette discipline
 d'auto-attestation s'étend à toute la bibliothèque standard : **100 %** des
 fichiers `.vr` portant un module sous `core/` comportent des déclarations
 `@arch_module(...)`, imposées structurellement par

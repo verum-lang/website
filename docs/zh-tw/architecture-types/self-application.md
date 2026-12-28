@@ -5,7 +5,7 @@ description: "ATS-V 為自身定型。架構型別系統的每一個基本型別
 slug: "/zh-tw/docs/architecture-types/self-application"
 locale: "zh-tw"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "1ab3c5b13602273d"
+canonicalSha256: "a4b641d7a7935b9e"
 ---
 
 # 自套用 — 以 ATS-V 標註的 ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -28,7 +28,7 @@ ATS-V 的基本型別位於 `core.architecture.types`。它在 `core/architectur
 )
 module core.architecture.types;
 
-// Maybe、List 與 Text 由隱式前置模組（prelude）提供。
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -63,7 +63,7 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-`core.architecture.types`——如同 `core/architecture/` 下的每一個模組（`mod`、`types`、`capability_ontology`、`anti_patterns`、`mtac`、`counterfactual`、`adjunction`、`yoneda`、`composition`、`corpus`、`phase`、`parse`）——都將自身宣告為 `Lifecycle.Definition`、`Foundation.ZfcTwoInacc` 與 `MsfsStratum.LFnd`。這項自我認證紀律延伸至整個標準程式庫：`core/` 底下 **100%** 帶有模組宣告的 `.vr` 檔案皆包含 `@arch_module(...)` 宣告，並由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 `pin_universal_arch_module_coverage_in_core` 在結構層級強制把關。編譯器會依據各個模組檢查這些主張，方式與檢查任何其他已標註的 cog 完全相同。
+`core.architecture.types`——如同 `core/architecture/` 下的同層模組（`mod`、`types`、`capability_ontology`、`mtac`、`counterfactual`、`adjunction`、`yoneda`、`composition`、`corpus`、`phase`、`parse`）——都將自身宣告為 `Lifecycle.Definition`、`Foundation.ZfcTwoInacc` 與 `MsfsStratum.LFnd`（`anti_patterns` 撰寫 `@arch_module(lifecycle = Lifecycle.Definition)`，並從 `Shape::default_for_unannotated()` 繼承預設的 `Foundation.ZfcTwoInacc` 與 `MsfsStratum.LFnd`）。這項自我認證紀律延伸至整個標準程式庫：`core/` 底下 **100%** 帶有模組宣告的 `.vr` 檔案皆包含 `@arch_module(...)` 宣告，並由 `crates/verum_kernel/tests/k_arch_v_alignment.rs` 中的 `pin_universal_arch_module_coverage_in_core` 在結構層級強制把關。編譯器會依據各個模組檢查這些主張，方式與檢查任何其他已標註的 cog 完全相同。
 
 ## 2. 紀律 —— 沒有特權逃生口 {#2-the-discipline-no-privileged-escape}
 

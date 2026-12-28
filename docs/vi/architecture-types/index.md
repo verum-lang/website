@@ -5,7 +5,7 @@ description: "Hệ thống Kiểu Kiến trúc của Verum — biến chính ki�
 slug: "/vi/docs/architecture-types"
 locale: "vi"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # Kiến trúc dưới dạng Kiểu (ATS-V) {#architecture-as-types-ats-v}
@@ -38,10 +38,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # năng lực suy luận so với ghim @arch_module
-verum arch check src/config_loader.vr          # chạy danh mục phản mẫu trên mô-đun
-verum arch explain src/config_loader.vr        # Shape dễ đọc cho người + các gợi ý
-verum arch catalog                             # liệt kê các mã ATS-V-AP-NNN chuẩn tắc
+verum arch query --at src/config_loader.vr --json  # năng lực suy luận so với ghim @arch_module
+verum arch check src/config_loader.vr              # chạy danh mục phản mẫu đối chiếu @arch_module
+verum arch explain [COG]                           # tóm tắt Shape dễ đọc cho người (hiện là stub Shape mặc định)
+verum arch catalog                                 # liệt kê các mã ATS-V-AP-NNN chuẩn tắc
 ```
 
 ## 1. Bài toán trôi lệch {#1-the-drift-problem}
@@ -374,7 +374,7 @@ $ verum audit --arch-discharges                # 46 anti-patterns + kernel archi
 $ verum audit --counterfactual                 # what changes if we swap a decision?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # kiểm tra 3 khe: phép thế + NbE + lớp bọc chính sách kernel_v0
-$ verum audit --reflection-tower               # ordinal-indexed meta-soundness
+$ verum audit --reflection-tower               # chẩn đoán phản xạ cấu trúc (structural_only; không phát lại định lý)
 $ verum audit --bundle                         # current gate execution diagnostics; no aggregate proof claim
 ```
 

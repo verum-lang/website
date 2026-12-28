@@ -34,12 +34,12 @@ Suppose `src/fetcher.vr` opens an outbound TCP connection without declaring `Cap
 module app.fetcher;
 ```
 
-1. **Check the module:** run `verum arch check src/fetcher.vr` (or `verum arch query src/fetcher.vr --json` to diff the inferred capability surface against the authored pin).
+1. **Check the module:** run `verum arch query --at src/fetcher.vr --json` to diff the body-inferred capability surface against the authored `@arch_module(...)` pin, or run `verum check` / `verum build` (`phase_ats_v`) to emit compile-time `ATS-V-AP-NNN` diagnostics (`verum arch check src/fetcher.vr` checks `@arch_module(...)` attribute consistency only, without body capability inference).
 2. **Read the diagnostic:** ATS-V reports **`AP-001` (`CapabilityEscalation`)** because the inferred body uses `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` which is absent from `requires`.
 3. **Fix in one of two ways:**
    - **Authorize the capability** by adding `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` to `requires: [...]` (and `BoundaryInvariant.AuthenticatedFirst` to `preserves: [...]` if crossing a network boundary, avoiding `AP-014`).
    - **Remove the unintended call** (for example, inject a read-only mock context in tests) so the body matches `requires: []`.
-4. **Re-run** `verum arch check src/fetcher.vr` and `verum audit --arch-discharges` to confirm zero violations.
+4. **Re-run** `verum arch query --at src/fetcher.vr --json` and `verum check` (plus `verum audit --arch-discharges` for the catalog/intrinsic self-check) to confirm zero violations.
 
 ## 1. The five bands {#1-the-four-bands}
 
@@ -377,11 +377,11 @@ public type AntiPatternCode is
     // ... 43 more variants
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // all 46
-public fn anti_pattern_roster_size_invariant() -> Bool           // pin: == 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // all 46
+public fn anti_pattern_roster_size_invariant() -> Bool;           // pin: == 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Verum cogs may iterate `anti_pattern_full_roster()` to build runtime

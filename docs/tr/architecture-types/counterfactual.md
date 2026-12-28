@@ -5,7 +5,7 @@ description: "Mimari Shape yapıları üzerinde tahribatsız 'ne olurdu?' akıl 
 slug: "/tr/docs/architecture-types/counterfactual"
 locale: "tr"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # Karşıolgusal akıl yürütme motoru {#counterfactual-reasoning-engine}
@@ -134,7 +134,7 @@ public type ArchProposition is
   üzerinde ilişkisel denetim — `base_shape.exposes == alt_shape.exposes`
   olduğunda `HoldsBoth`, aksi halde `HoldsNeither`.
 - **`CustomProposition(description)`** (`"custom"` etiketi,
-  çekirdekte `Custom { description }`): yerleşik çekirdek
+  çekirdekte `Custom { name }`): yerleşik çekirdek
   değerlendiricisi olmayan genişletilebilirlik kolu; `proposition_holds`
   ihtiyatlı bir biçimde `false` (`HoldsNeither`) döndürür.
 
@@ -351,15 +351,18 @@ için `proposition_holds` tarafından desteklenir):
 | `HasCapability(tag)` | `proposition_holds` her şekil üzerinde `exposes ∪ requires` içinde `c.tag() == tag` olup olmadığını denetler | Dört kolun tamamı (`HoldsBoth`, `HoldsBaseOnly`, `HoldsAltOnly`, `HoldsNeither`) |
 | `CustomProposition(_)` | Yerleşik değerlendirici yok (`proposition_holds` her iki şekil üzerinde `false` döndürür) | `HoldsNeither` |
 
-Verum tarafında `core/architecture/counterfactual.vr`,
-`crates/verum_kernel/tests/k_arch_v_alignment.rs` içindeki
-`pin_counterfactual_helpers_present` ile sabitlenmiş eşleşen saf
-veri etiketi ve sağlamlık yardımcılarını sağlar:
+Verum tarafında `core/architecture/counterfactual.vr`, eşleşen saf
+veri etiketi ve sağlamlık yardımcılarını sağlar; bunlardan yedisi
+doğrudan `crates/verum_kernel/tests/k_arch_v_alignment.rs` içindeki
+`pin_counterfactual_helpers_present` ile sabitlenmiştir:
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(`report_diverging_metric_count_predicate` de bu yedi sabitlenmiş
+yardımcının yanında `core/architecture/counterfactual.vr` içinde
+tanımlıdır.)
 
 ## 10. Çapraz başvurular {#10-cross-references}
 

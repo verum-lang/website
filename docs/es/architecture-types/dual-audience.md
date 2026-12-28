@@ -5,7 +5,7 @@ description: "Cada artefacto de ATS-V se renderiza simultáneamente para dos aud
 slug: "/es/docs/architecture-types/dual-audience"
 locale: "es"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Superficie para doble audiencia {#dual-audience-surface}
@@ -246,7 +246,7 @@ Tres principios hacen que funcione la superficie para doble audiencia:
    ellos como identificadores permanentes.
 3. **JSON con versión de esquema.** Todo informe legible por máquina
    porta un campo `schema_version` (o un contrato únicamente aditivo
-   como en `verum arch query --json`). Los cambios de esquema se
+   como en `verum arch query --at <FILE> --json`). Los cambios de esquema se
    versionan explícitamente en lugar de romper silenciosamente a los
    consumidores descendentes.
 
@@ -264,8 +264,10 @@ mismos tipos del núcleo (`verum_kernel::arch::Shape`,
 - **Superficie de texto plano / desarrollador** — diagnósticos del
   compilador emitidos por `phase_ats_v`, grafías `Display` canónicas
   para capacidades (que hacen viaje de ida y vuelta directamente hacia
-  `@arch_module(...)`) y la salida `--format plain` de `verum arch` y
-  `verum audit`.
+  `@arch_module(...)`) y la salida `--format plain` de
+  `verum arch check` / `catalog` / `explain` y `verum audit`
+  (`verum arch query --at FILE` imprime texto plano por defecto y usa
+  `--json`, no `--format`, para la salida JSON).
 - **Superficie JSON / auditor** — `--format json` en `verum audit` y en
   `verum arch check` / `catalog` / `explain`, además de
   `verum arch query --at FILE --json`.
@@ -370,7 +372,7 @@ artefacto reside en realidad fuera de la zona CVE— dispara
 - [Protocolo de auditoría](./audit-protocol.md) — el ejecutor de
   puertas que produce ambas vistas.
 - [Contrato de consulta ATS-V-2](./ats-v2-direction.md#what-ships-today) —
-  el contrato legible por máquina de `verum arch query --json`.
+  el contrato legible por máquina de `verum arch query --at <FILE> --json`.
 - [Descripción general de antipatrones](./anti-patterns/overview.md) —
   el catálogo de 46 patrones cuyos diagnósticos se renderizan de forma
   dual.

@@ -5,7 +5,7 @@ description: "すべての ATS-V 成果物は 2 つの対象に向けて同時�
 slug: "/ja/docs/architecture-types/dual-audience"
 locale: "ja"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # デュアルオーディエンス・サーフェス {#dual-audience-surface}
@@ -197,7 +197,7 @@ target/audit-reports/
 
 1. **単一の真実源（One source of truth）。** 両方のビューは*同じ*コンパイル済み `Shape` および行解決済み推論サマリーから計算されます。乖離の恐れがある「開発者用フォーマット」と「監査者用フォーマット」が並存することはありません。
 2. **安定したコード（Stable codes）。** すべての診断、すべての Lifecycle、すべてのケイパビリティ、すべてのアンチパターンには、安定した RFC コードまたはバリアントタグ（`ATS-V-AP-001` .. `ATS-V-AP-046`）が付与されています。コードは解説文が書き換えられても不変であり、ツール群はこれらを恒久的な識別子として利用します。
-3. **スキーマバージョニングされた JSON（Schema-versioned JSON）。** すべての機械可読レポートには `schema_version` フィールド（または `verum arch query --json` のような追記専用契約）が含まれます。スキーマ変更は下流コンシューマを暗黙に壊すのではなく、明示的にバージョン管理されます。
+3. **スキーマバージョニングされた JSON（Schema-versioned JSON）。** すべての機械可読レポートには `schema_version` フィールド（または `verum arch query --at <FILE> --json` のような追記専用契約）が含まれます。スキーマ変更は下流コンシューマを暗黙に壊すのではなく、明示的にバージョン管理されます。
 
 その結果、開発者は簡潔なテキストを読み、監査者は構造化された JSON を読み、しかも両方のビューが*同一の*基盤成果物を記述することになります。
 
@@ -205,7 +205,7 @@ target/audit-reports/
 
 コンパイラと CLI は、同じカーネル型（`verum_kernel::arch::Shape`、`verum_kernel::arch_anti_pattern::AntiPatternViolation`、および `verum_compiler::arch_query::ArchQueryReport`）に対して双方のオーディエンス・サーフェスを公開しています。
 
-- **プレーン / 開発者サーフェス** — `phase_ats_v` が出力するコンパイラ診断、ケイパビリティの正準 `Display` 表記（`@arch_module(...)` へそのままラウンドトリップ可能）、および `verum arch`・`verum audit` の `--format plain` 出力。
+- **プレーン / 開発者サーフェス** — `phase_ats_v` が出力するコンパイラ診断、ケイパビリティの正準 `Display` 表記（`@arch_module(...)` へそのままラウンドトリップ可能）、および `verum arch check` / `catalog` / `explain` と `verum audit` の `--format plain` 出力（`verum arch query --at FILE` はデフォルトでプレーンテキストを出力し、JSON 出力には `--format` ではなく `--json` を使用します）。
 - **JSON / 監査者サーフェス** — `verum audit` および `verum arch check` / `catalog` / `explain` 全体での `--format json`、ならびに `verum arch query --at FILE --json`。
 
 どちらもコンパイル済み `Shape`、推論された行、および違反構造体に対する純粋な射影です。共有された可変のレンダリング状態は存在しないため、プレーン出力の書式調整が JSON スキーマに影響を与えることはなく、その逆も同様です。
@@ -267,7 +267,7 @@ PR 説明欄にはサマリー行とゲートごとの判定結果が記載さ�
 ## 8. 相互参照 {#8-cross-references}
 
 - [監査プロトコル](./audit-protocol.md) — 両方のビューを生成するゲートランナー。
-- [ATS-V-2 クエリ契約](./ats-v2-direction.md#what-ships-today) — 機械可読な `verum arch query --json` 契約。
+- [ATS-V-2 クエリ契約](./ats-v2-direction.md#what-ships-today) — 機械可読な `verum arch query --at <FILE> --json` 契約。
 - [アンチパターン概要](./anti-patterns/overview.md) — 診断が二重レンダリングされる 46 パターンのカタログ。
 - [自己適用](./self-application.md) — ATS-V 自身による自己証明（同様に二重レンダリングされます）。
 - [CVE 概要 — 認知的基層の開示](./cve/overview.md#substrate-disclosure) — CVE ゾーンを画定する仕様プリミティブ。

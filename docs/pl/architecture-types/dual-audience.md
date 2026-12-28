@@ -5,7 +5,7 @@ description: "Każdy artefakt ATS-V jest renderowany jednocześnie dla dwóch gr
 slug: "/pl/docs/architecture-types/dual-audience"
 locale: "pl"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Powierzchnia dla dwóch odbiorców {#dual-audience-surface}
@@ -244,7 +244,7 @@ Trzy zasady sprawiają, że powierzchnia dla dwóch odbiorców działa:
    jako na trwałych identyfikatorach.
 3. **JSON z wersjonowanym schematem.** Każdy raport czytelny
    maszynowo zawiera pole `schema_version` (lub kontrakt typu
-   append-only, jak w `verum arch query --json`). Zmiany schematu są
+   append-only, jak w `verum arch query --at <FILE> --json`). Zmiany schematu są
    wersjonowane jawnie, zamiast po cichu psuć narzędzia konsumujące.
 
 Rezultat: programiści czytają zwięzły tekst, audytorzy czytają
@@ -261,7 +261,9 @@ samymi typami jądra (`verum_kernel::arch::Shape`,
   kompilatora emitowane przez `phase_ats_v`, kanoniczne zapisy
   `Display` dla uprawnień (które przechodzą w obie strony
   bezpośrednio do `@arch_module(...)`) oraz wyjście `--format plain`
-  poleceń `verum arch` i `verum audit`.
+  poleceń `verum arch check` / `catalog` / `explain` i `verum audit`
+  (`verum arch query --at FILE` domyślnie wypisuje zwykły tekst i do
+  wyjścia JSON używa flagi `--json`, a nie `--format`).
 - **Powierzchnia JSON / dla audytora** — `--format json` w
   `verum audit` oraz `verum arch check` / `catalog` / `explain`,
   a także `verum arch query --at FILE --json`.
@@ -364,7 +366,7 @@ artefaktu faktycznie znajduje się poza strefą CVE — wyzwala
 - [Protokół audytu](./audit-protocol.md) — mechanizm uruchamiający
   bramki i wytwarzający oba widoki.
 - [Kontrakt zapytań ATS-V-2](./ats-v2-direction.md#what-ships-today) —
-  czytelny maszynowo kontrakt `verum arch query --json`.
+  czytelny maszynowo kontrakt `verum arch query --at <FILE> --json`.
 - [Przegląd antywzorców](./anti-patterns/overview.md) — katalog
   46 wzorców, których diagnostyki są renderowane podwójnie.
 - [Autoaplikacja](./self-application.md) — samozaświadczenie

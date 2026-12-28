@@ -5,7 +5,7 @@ description: "每一个 ATS-V 制品都会同时面向两类受众呈现：简�
 slug: "/zh/docs/architecture-types/dual-audience"
 locale: "zh"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # 双受众表层 {#dual-audience-surface}
@@ -197,7 +197,7 @@ target/audit-reports/
 
 1. **单一真实来源（One source of truth）。** 两种视图均从*同一份*已编译的 `Shape` 以及基于行求解的推断摘要计算得出。不存在彼此平行且可能发生漂移的“开发者格式”与“审计员格式”。
 2. **稳定编码（Stable codes）。** 每一条诊断、每一种 Lifecycle、每一种能力以及每一种反模式，都拥有稳定的 RFC 编码或变体标签（`ATS-V-AP-001` .. `ATS-V-AP-046`）。即使散文解释被重写，这些编码依然保持不变；工具链依赖它们作为永久标识符。
-3. **带 Schema 版本号的 JSON（Schema-versioned JSON）。** 每一份机器可读报告都携带 `schema_version` 字段（或采用如 `verum arch query --json` 所示的仅追加契约）。Schema 变更会显式升级版本，而不会静默破坏下游消费者。
+3. **带 Schema 版本号的 JSON（Schema-versioned JSON）。** 每一份机器可读报告都携带 `schema_version` 字段（或采用如 `verum arch query --at <FILE> --json` 所示的仅追加契约）。Schema 变更会显式升级版本，而不会静默破坏下游消费者。
 
 由此带来的结果是：开发者阅读精炼文本，审计员阅读结构化 JSON，而两种视图描述的是*同一个*底层制品。
 
@@ -205,7 +205,7 @@ target/audit-reports/
 
 编译器与 CLI 基于同一组内核类型（`verum_kernel::arch::Shape`、`verum_kernel::arch_anti_pattern::AntiPatternViolation` 以及 `verum_compiler::arch_query::ArchQueryReport`）同时暴露两类受众表层：
 
-- **纯文本 / 开发者表层** —— 由 `phase_ats_v` 发出的编译器诊断、能力的规范 `Display` 拼写形式（可直接无损往返写回 `@arch_module(...)`），以及 `verum arch` 与 `verum audit` 的 `--format plain` 输出。
+- **纯文本 / 开发者表层** —— 由 `phase_ats_v` 发出的编译器诊断、能力的规范 `Display` 拼写形式（可直接无损往返写回 `@arch_module(...)`），以及 `verum arch check` / `catalog` / `explain` 与 `verum audit` 的 `--format plain` 输出（`verum arch query --at FILE` 默认打印纯文本，使用 `--json` 而非 `--format` 输出 JSON）。
 - **JSON / 审计员表层** —— `verum audit` 与 `verum arch check` / `catalog` / `explain` 的 `--format json` 输出，以及 `verum arch query --at FILE --json`。
 
 两者都是基于已编译 `Shape`、推断行与违规结构体的纯投影，不存在共享可变渲染状态：调整纯文本输出排版不会改变 JSON Schema，反之亦然。
@@ -267,7 +267,7 @@ PR 描述会收到单行摘要以及各门禁判定结果。评审者一眼即�
 ## 8. 交叉引用 {#8-cross-references}
 
 - [审计协议](./audit-protocol.md) —— 同时生成两种视图的门禁运行器。
-- [ATS-V-2 查询契约](./ats-v2-direction.md#what-ships-today) —— 机器可读的 `verum arch query --json` 契约。
+- [ATS-V-2 查询契约](./ats-v2-direction.md#what-ships-today) —— 机器可读的 `verum arch query --at <FILE> --json` 契约。
 - [反模式概览](./anti-patterns/overview.md) —— 其诊断信息采用双重渲染的 46 种反模式目录。
 - [自应用](./self-application.md) —— 同样采用双重渲染的 ATS-V 自证明。
 - [CVE 概览 —— 认知基底披露](./cve/overview.md#substrate-disclosure) —— 界定 CVE 区域边界的规范原语。

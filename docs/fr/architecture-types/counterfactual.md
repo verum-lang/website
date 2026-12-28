@@ -5,7 +5,7 @@ description: "Raisonnement « et si ? » non destructif sur les Shapes architect
 slug: "/fr/docs/architecture-types/counterfactual"
 locale: "fr"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # Moteur de raisonnement contrefactuel {#counterfactual-reasoning-engine}
@@ -136,7 +136,7 @@ public type ArchProposition is
   contrôle relationnel sur la paire — `HoldsBoth` lorsque
   `base_shape.exposes == alt_shape.exposes`, sinon `HoldsNeither`.
 - **`CustomProposition(description)`** (étiquette `"custom"`, noyau
-  `Custom { description }`) : branche d’extensibilité sans évaluateur
+  `Custom { name }`) : branche d’extensibilité sans évaluateur
   intégré côté noyau ; `proposition_holds` renvoie de façon conservatrice
   `false` (`HoldsNeither`).
 
@@ -351,14 +351,17 @@ les quatre variantes de `ArchProposition` dans `evaluate_invariant`
 | `CustomProposition(_)` | Aucun évaluateur intégré (`proposition_holds` renvoie `false` sur les deux formes) | `HoldsNeither` |
 
 Côté Verum, `core/architecture/counterfactual.vr` fournit les assistants
-correspondants d’étiquettes et de sûreté sur données pures, épinglés par
-`pin_counterfactual_helpers_present` dans
+correspondants d’étiquettes et de sûreté sur données pures ; sept d’entre
+eux sont épinglés directement par `pin_counterfactual_helpers_present` dans
 `crates/verum_kernel/tests/k_arch_v_alignment.rs` :
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(`report_diverging_metric_count_predicate` est également défini dans
+`core/architecture/counterfactual.vr` aux côtés de ces sept assistants
+épinglés.)
 
 ## 10. Références croisées {#10-cross-references}
 

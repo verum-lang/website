@@ -36,10 +36,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # inferred capabilities vs @arch_module pin
-verum arch check src/config_loader.vr          # run the anti-pattern catalog against the module
-verum arch explain src/config_loader.vr        # human-readable Shape + suggestions
-verum arch catalog                             # list canonical ATS-V-AP-NNN codes
+verum arch query --at src/config_loader.vr --json  # inferred capabilities vs @arch_module pin
+verum arch check src/config_loader.vr              # run the anti-pattern catalog against @arch_module
+verum arch explain [COG]                           # human-readable Shape summary (currently default-Shape stub)
+verum arch catalog                                 # list canonical ATS-V-AP-NNN codes
 ```
 
 ## 1. The drift problem
@@ -372,7 +372,7 @@ $ verum audit --arch-discharges                # 46 anti-patterns + kernel archi
 $ verum audit --counterfactual                 # what changes if we swap a decision?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # 3-slot check: substitution + NbE + kernel_v0 policy wrapper
-$ verum audit --reflection-tower               # ordinal-indexed meta-soundness
+$ verum audit --reflection-tower               # structural reflection diagnostics (structural_only; no theorem replay)
 $ verum audit --bundle                         # current gate execution diagnostics; no aggregate proof claim
 ```
 

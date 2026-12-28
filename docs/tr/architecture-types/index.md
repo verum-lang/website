@@ -5,7 +5,7 @@ description: "Verum’un Mimari Tür Sistemi — mimarinin kendisini türlendiri
 slug: "/tr/docs/architecture-types"
 locale: "tr"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # Tür Olarak Mimari (ATS-V) {#architecture-as-types-ats-v}
@@ -38,10 +38,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # inferred capabilities vs @arch_module pin
-verum arch check src/config_loader.vr          # run the anti-pattern catalog against the module
-verum arch explain src/config_loader.vr        # human-readable Shape + suggestions
-verum arch catalog                             # list canonical ATS-V-AP-NNN codes
+verum arch query --at src/config_loader.vr --json  # çıkarsanan yetkiler ile @arch_module sabiti
+verum arch check src/config_loader.vr              # anti-örüntü kataloğunu @arch_module üzerinde çalıştır
+verum arch explain [COG]                           # insan tarafından okunabilir Shape özeti (şu an varsayılan-Shape taslağı)
+verum arch catalog                                 # kanonik ATS-V-AP-NNN kodlarını listele
 ```
 
 ## 1. Kayma sorunu {#1-the-drift-problem}
@@ -378,7 +378,7 @@ $ verum audit --arch-discharges                # 46 anti-örüntü + çekirdek m
 $ verum audit --counterfactual                 # bir kararı değiştirirsek neler değişir?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # 3 yuvalı denetim: substitution + NbE + kernel_v0 ilke sarmalayıcısı
-$ verum audit --reflection-tower               # sıra sayısına göre dizinli meta-sağlamlık
+$ verum audit --reflection-tower               # yapısal yansıma tanıları (structural_only; teorem yeniden oynatma yok)
 $ verum audit --bundle                         # güncel kapı yürütme tanı çıktıları; toplu kanıt iddiası yok
 ```
 

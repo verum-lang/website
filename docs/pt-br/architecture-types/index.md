@@ -5,7 +5,7 @@ description: "O Sistema de Tipos Arquiteturais do Verum — tornando a própria 
 slug: "/pt-br/docs/architecture-types"
 locale: "pt-br"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # Arquitetura como Tipos (ATS-V) {#architecture-as-types-ats-v}
@@ -39,10 +39,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # capacidades inferidas vs marcação @arch_module
-verum arch check src/config_loader.vr          # executa o catálogo de antipadrões contra o módulo
-verum arch explain src/config_loader.vr        # Shape legível + sugestões
-verum arch catalog                             # lista códigos canônicos ATS-V-AP-NNN
+verum arch query --at src/config_loader.vr --json  # capacidades inferidas vs marcação @arch_module
+verum arch check src/config_loader.vr              # executa o catálogo de antipadrões contra @arch_module
+verum arch explain [COG]                           # resumo legível de Shape (atualmente stub de Shape padrão)
+verum arch catalog                                 # lista códigos canônicos ATS-V-AP-NNN
 ```
 
 ## 1. O problema da deriva {#1-the-drift-problem}
@@ -383,7 +383,7 @@ $ verum audit --arch-discharges                # 46 antipadrões + intrínsecos 
 $ verum audit --counterfactual                 # o que muda se trocarmos uma decisão?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # verificação de 3 slots: substituição + NbE + invólucro de política kernel_v0
-$ verum audit --reflection-tower               # metasolidez indexada por ordinais
+$ verum audit --reflection-tower               # diagnósticos estruturais de reflexão (structural_only; sem reprodução de teoremas)
 $ verum audit --bundle                         # diagnósticos de execução de portas atuais; sem afirmação de prova agregada
 ```
 

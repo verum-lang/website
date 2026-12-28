@@ -5,7 +5,7 @@ description: "ATS-V typuje sam siebie. Każdy prymityw architektonicznego system
 slug: "/pl/docs/architecture-types/self-application"
 locale: "pl"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "1ab3c5b13602273d"
+canonicalSha256: "a4b641d7a7935b9e"
 ---
 
 # Autoaplikacja — ATS-V opatrzony adnotacjami ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -42,7 +42,7 @@ faktyczna deklaracja `@arch_module(...)` oraz instrukcje `mount` w
 )
 module core.architecture.types;
 
-// Maybe, List i Text są dostarczane przez niejawne preludium.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -77,12 +77,14 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-`core.architecture.types` — podobnie jak każdy moduł w
-`core/architecture/` (`mod`, `types`, `capability_ontology`,
-`anti_patterns`, `mtac`, `counterfactual`, `adjunction`, `yoneda`,
-`composition`, `corpus`, `phase`, `parse`) — deklaruje się jako
-`Lifecycle.Definition`, `Foundation.ZfcTwoInacc` oraz
-`MsfsStratum.LFnd`. Ta dyscyplina samoatestacji obejmuje całą bibliotekę
+`core.architecture.types` — podobnie jak pokrewne moduły w
+`core/architecture/` (`mod`, `types`, `capability_ontology`, `mtac`,
+`counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
+`phase`, `parse`) — deklaruje się jako `Lifecycle.Definition`,
+`Foundation.ZfcTwoInacc` oraz `MsfsStratum.LFnd` (`anti_patterns`
+zapisuje `@arch_module(lifecycle = Lifecycle.Definition)` i dziedziczy
+domyślne `Foundation.ZfcTwoInacc` oraz `MsfsStratum.LFnd` z
+`Shape::default_for_unannotated()`). Ta dyscyplina samoatestacji obejmuje całą bibliotekę
 standardową: **100%** plików `.vr` zawierających moduły w katalogu `core/`
 posiada deklaracje `@arch_module(...)`, co jest egzekwowane strukturalnie
 przez `pin_universal_arch_module_coverage_in_core` w

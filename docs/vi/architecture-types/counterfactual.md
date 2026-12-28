@@ -5,7 +5,7 @@ description: "Suy luận 'giả sử thì sao?' không phá hủy trên các Sha
 slug: "/vi/docs/architecture-types/counterfactual"
 locale: "vi"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # Công cụ suy luận phản thực {#counterfactual-reasoning-engine}
@@ -132,7 +132,7 @@ public type ArchProposition is
   `base_shape.exposes == alt_shape.exposes`, ngược lại trả về
   `HoldsNeither`.
 - **`CustomProposition(description)`** (thẻ `"custom"`, ở nhân là
-  `Custom { description }`): nhánh mở rộng không có bộ đánh giá tích hợp
+  `Custom { name }`): nhánh mở rộng không có bộ đánh giá tích hợp
   sẵn trong nhân; `proposition_holds` trả về `false` theo hướng bảo toàn
   (`HoldsNeither`).
 
@@ -342,14 +342,17 @@ theo từng shape):
 | `CustomProposition(_)` | Không có bộ đánh giá tích hợp sẵn (`proposition_holds` trả về `false` trên cả hai shape) | `HoldsNeither` |
 
 Ở phía Verum, `core/architecture/counterfactual.vr` cung cấp các hàm bổ trợ
-về thẻ và tính đúng đắn trên dữ liệu thuần túy tương ứng, được ghim bởi
-`pin_counterfactual_helpers_present` trong
+về thẻ và tính đúng đắn trên dữ liệu thuần túy tương ứng; bảy hàm được
+ghim trực tiếp bởi `pin_counterfactual_helpers_present` trong
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`:
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(`report_diverging_metric_count_predicate` cũng được định nghĩa trong
+`core/architecture/counterfactual.vr` bên cạnh bảy hàm bổ trợ được ghim
+đó.)
 
 ## 10. Tham chiếu chéo {#10-cross-references}
 

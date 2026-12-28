@@ -5,7 +5,7 @@ description: "Кожен артефакт ATS-V одночасно формує�
 slug: "/uk/docs/architecture-types/dual-audience"
 locale: "uk"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Поверхня для двох аудиторій {#dual-audience-surface}
@@ -244,7 +244,7 @@ target/audit-reports/
    ідентифікатори.
 3. **JSON із версіонуванням схеми.** Кожен машиночитаний звіт містить
    поле `schema_version` (або контракт лише на доповнення, як у
-   `verum arch query --json`). Зміни схеми версіонуються явно, а не
+   `verum arch query --at <FILE> --json`). Зміни схеми версіонуються явно, а не
    ламають споживачів мовчки.
 
 Результат: розробники читають стислий текст, аудитори читають
@@ -261,7 +261,9 @@ target/audit-reports/
 - **Текстова поверхня / поверхня розробника** — діагностики компілятора,
   які видає `phase_ats_v`, канонічні текстові подання `Display` для
   повноважень (що напряму проходять зворотний цикл у `@arch_module(...)`),
-  і вивід `--format plain` команд `verum arch` та `verum audit`.
+  і вивід `--format plain` команд `verum arch check` / `catalog` / `explain`
+  та `verum audit` (`verum arch query --at FILE` виводить звичайний текст за
+  замовчуванням і використовує `--json`, а не `--format`, для виводу JSON).
 - **JSON-поверхня / поверхня аудитора** — `--format json` у командах
   `verum audit` і `verum arch check` / `catalog` / `explain`, а також
   `verum arch query --at FILE --json`.
@@ -361,7 +363,7 @@ JSON-схему, і навпаки.
 - [Протокол аудиту](./audit-protocol.md) — виконавець гейтів, що
   генерує обидва подання.
 - [Контракт запитів ATS-V-2](./ats-v2-direction.md#what-ships-today) —
-  машиночитаний контракт `verum arch query --json`.
+  машиночитаний контракт `verum arch query --at <FILE> --json`.
 - [Огляд антипатернів](./anti-patterns/overview.md) — каталог із 46
   патернів, чиї діагностики формуються в обох поданнях.
 - [Самозастосування](./self-application.md) — самоатестація ATS-V, яка

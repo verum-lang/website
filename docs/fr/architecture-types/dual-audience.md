@@ -5,7 +5,7 @@ description: "Chaque artefact ATS-V est restitué simultanément pour deux audie
 slug: "/fr/docs/architecture-types/dual-audience"
 locale: "fr"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Surface à double audience {#dual-audience-surface}
@@ -243,7 +243,7 @@ Trois principes rendent la surface à double audience opérationnelle :
    permanents.
 3. **Du JSON versionné par schéma.** Chaque rapport lisible par machine
    comporte un champ `schema_version` (ou un contrat en ajout seul, comme
-   dans `verum arch query --json`). Les évolutions de schéma sont
+   dans `verum arch query --at <FILE> --json`). Les évolutions de schéma sont
    explicitement versionnées plutôt que de rompre silencieusement les
    consommateurs en aval.
 
@@ -260,7 +260,9 @@ mêmes types du noyau (`verum_kernel::arch::Shape`,
 - **Surface texte / développeur** — diagnostics du compilateur émis par
   `phase_ats_v`, graphies `Display` canoniques des capacités (qui se
   réinjectent directement dans `@arch_module(...)`), et sortie
-  `--format plain` de `verum arch` et `verum audit`.
+  `--format plain` de `verum arch check` / `catalog` / `explain`
+  et `verum audit` (`verum arch query --at FILE` affiche du texte brut
+  par défaut et utilise `--json`, et non `--format`, pour la sortie JSON).
 - **Surface JSON / auditeur** — `--format json` sur `verum audit` ainsi que
   `verum arch check` / `catalog` / `explain`, et
   `verum arch query --at FILE --json`.
@@ -362,7 +364,7 @@ l’artefact réside en réalité hors de la zone CVE — déclenche
 - [Protocole d’audit](./audit-protocol.md) — l’exécuteur de portes
   produisant les deux vues.
 - [Contrat de requête ATS-V-2](./ats-v2-direction.md#what-ships-today) —
-  le contrat lisible par machine `verum arch query --json`.
+  le contrat lisible par machine `verum arch query --at <FILE> --json`.
 - [Aperçu des anti-patrons](./anti-patterns/overview.md) — le
   catalogue des 46 motifs dont les diagnostics sont rendus en double surface.
 - [Auto-application](./self-application.md) — l’auto-attestation

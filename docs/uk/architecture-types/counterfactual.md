@@ -4,7 +4,7 @@ title: "Рушій контрфактичних міркувань"
 description: "Недеструктивні міркування формату «а що, якби?» над архітектурними Shape — порівняння базового й альтернативного рішень за 11 базовими метриками та чотирма реляційними вердиктами InvariantStatus."
 locale: "uk"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 slug: "/uk/docs/architecture-types/counterfactual"
 ---
 
@@ -139,7 +139,7 @@ public type ArchProposition is
   `base_shape.exposes == alt_shape.exposes`, інакше
   `HoldsNeither`.
 - **`CustomProposition(description)`** (тег `"custom"`, у ядрі
-  `Custom { description }`): варіант розширюваності без
+  `Custom { name }`): варіант розширюваності без
   вбудованого обчислювача в ядрі; `proposition_holds`
   консервативно повертає `false` (`HoldsNeither`).
 
@@ -364,13 +364,17 @@ public type CounterfactualReport is {
 
 На боці Verum модуль `core/architecture/counterfactual.vr` надає
 відповідні допоміжні функції тегів і коректності над чистими
-даними, закріплені тестом `pin_counterfactual_helpers_present` у
+даними; сім із них безпосередньо закріплені тестом
+`pin_counterfactual_helpers_present` у
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`:
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(`report_diverging_metric_count_predicate` також визначено в
+`core/architecture/counterfactual.vr` поруч із цими сімома закріпленими
+допоміжними функціями.)
 
 ## 10. Перехресні посилання {#10-cross-references}
 

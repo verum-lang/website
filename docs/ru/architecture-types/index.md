@@ -5,7 +5,7 @@ description: "Архитектурная система типов Verum — п�
 slug: "/ru/docs/architecture-types"
 locale: "ru"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # Архитектура как типы (ATS-V) {#architecture-as-types-ats-v}
@@ -38,10 +38,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # выведенные возможности и аннотация @arch_module
-verum arch check src/config_loader.vr          # запустить каталог антипаттернов для модуля
-verum arch explain src/config_loader.vr        # человекочитаемая Shape и рекомендации
-verum arch catalog                             # список канонических кодов ATS-V-AP-NNN
+verum arch query --at src/config_loader.vr --json  # выведенные возможности и аннотация @arch_module
+verum arch check src/config_loader.vr              # запустить каталог антипаттернов против @arch_module
+verum arch explain [COG]                           # человекочитаемая сводка Shape (сейчас заглушка default-Shape)
+verum arch catalog                                 # список канонических кодов ATS-V-AP-NNN
 ```
 
 ## 1. Проблема расхождения {#1-the-drift-problem}
@@ -379,7 +379,7 @@ $ verum audit --arch-discharges                # 46 антипаттернов +
 $ verum audit --counterfactual                 # что изменится при замене решения?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # 3-слотовая проверка: подстановка + NbE + обёртка политики kernel_v0
-$ verum audit --reflection-tower               # метакорректность, индексированная ординалами
+$ verum audit --reflection-tower               # структурная диагностика рефлексии (structural_only; без воспроизведения теорем)
 $ verum audit --bundle                         # текущая диагностика исполнения шлюзов; без агрегированного утверждения о доказательстве
 ```
 

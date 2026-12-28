@@ -5,7 +5,7 @@ description: "Le système de types architecturaux de Verum — faire de l’arch
 slug: "/fr/docs/architecture-types"
 locale: "fr"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # L’architecture comme types (ATS-V) {#architecture-as-types-ats-v}
@@ -38,10 +38,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # capacités inférées vs ancrage @arch_module
-verum arch check src/config_loader.vr          # exécuter le catalogue des anti-patrons sur le module
-verum arch explain src/config_loader.vr        # Shape lisible par un humain + suggestions
-verum arch catalog                             # lister les codes canoniques ATS-V-AP-NNN
+verum arch query --at src/config_loader.vr --json  # capacités inférées vs ancrage @arch_module
+verum arch check src/config_loader.vr              # exécuter le catalogue des anti-patrons sur @arch_module
+verum arch explain [COG]                           # résumé de Shape lisible par un humain (actuellement bouchon Shape par défaut)
+verum arch catalog                                 # lister les codes canoniques ATS-V-AP-NNN
 ```
 
 ## 1. Le problème de la dérive {#1-the-drift-problem}
@@ -372,7 +372,7 @@ $ verum audit --arch-discharges                # 46 anti-patrons + intrinsèques
 $ verum audit --counterfactual                 # qu'est-ce qui change si l'on échange une décision ?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # contrôle à 3 emplacements : substitution + NbE + enveloppe de politique kernel_v0
-$ verum audit --reflection-tower               # méta-sûreté indexée par ordinaux
+$ verum audit --reflection-tower               # diagnostics de réflexion structurelle (structural_only ; aucun rejeu de théorème)
 $ verum audit --bundle                         # diagnostics d'exécution courants des portes ; aucune assertion de preuve agrégée
 ```
 

@@ -5,7 +5,7 @@ description: "Неразрушающее рассуждение «что есл�
 slug: "/ru/docs/architecture-types/counterfactual"
 locale: "ru"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # Механизм контрфактического рассуждения {#counterfactual-reasoning-engine}
@@ -135,7 +135,7 @@ public type ArchProposition is
   проверка на паре — `HoldsBoth`, если
   `base_shape.exposes == alt_shape.exposes`, иначе `HoldsNeither`.
 - **`CustomProposition(description)`** (тег `"custom"`, в ядре
-  `Custom { description }`): ветвь расширяемости без встроенного
+  `Custom { name }`): ветвь расширяемости без встроенного
   вычислителя в ядре; `proposition_holds` консервативно возвращает
   `false` (`HoldsNeither`).
 
@@ -354,14 +354,17 @@ public type CounterfactualReport is {
 
 На стороне Verum модуль `core/architecture/counterfactual.vr`
 предоставляет соответствующие вспомогательные функции тегов и
-корректности для чистых данных, закреплённые тестом
+корректности для чистых данных; семь из них напрямую закреплены тестом
 `pin_counterfactual_helpers_present` в
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`:
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(`report_diverging_metric_count_predicate` также определена в
+`core/architecture/counterfactual.vr` наряду с этими семью
+закреплёнными вспомогательными функциями.)
 
 ## 10. Перекрёстные ссылки {#10-cross-references}
 

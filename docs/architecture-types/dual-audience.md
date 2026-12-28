@@ -236,7 +236,7 @@ Three principles make the dual-audience surface work:
    identifiers.
 3. **Schema-versioned JSON.** Every machine-readable report
    carries a `schema_version` field (or append-only contract as
-   in `verum arch query --json`). Schema changes are versioned
+   in `verum arch query --at <FILE> --json`). Schema changes are versioned
    explicitly rather than breaking downstream consumers silently.
 
 The result: developers read terse text, auditors read structured
@@ -252,7 +252,9 @@ kernel types (`verum_kernel::arch::Shape`,
 - **Plain / developer surface** — compiler diagnostics emitted by
   `phase_ats_v`, canonical `Display` spellings for capabilities
   (which round-trip directly into `@arch_module(...)`), and
-  `--format plain` output from `verum arch` and `verum audit`.
+  `--format plain` output from `verum arch check` / `catalog` / `explain`
+  and `verum audit` (`verum arch query --at FILE` prints plain text by
+  default and uses `--json`, not `--format`, for JSON output).
 - **JSON / auditor surface** — `--format json` across `verum audit`
   and `verum arch check` / `catalog` / `explain`, plus
   `verum arch query --at FILE --json`.
@@ -353,7 +355,7 @@ identity actually resides outside the CVE-zone — triggers
 - [Audit protocol](./audit-protocol.md) — the gate runner
   producing both views.
 - [ATS-V-2 query contract](./ats-v2-direction.md#what-ships-today) —
-  the machine-readable `verum arch query --json` contract.
+  the machine-readable `verum arch query --at <FILE> --json` contract.
 - [Anti-pattern overview](./anti-patterns/overview.md) — the
   46-pattern catalog whose diagnostics are dual-rendered.
 - [Self-application](./self-application.md) — ATS-V's

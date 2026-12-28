@@ -5,7 +5,7 @@ description: "ATS-V가 다섯 개 밴드(core, ontology, MTAC, CVE 발화 위생
 slug: "/ko/docs/architecture-types/anti-patterns"
 locale: "ko"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "8e99c5bed489a3ac"
+canonicalSha256: "99c69018e900d95e"
 ---
 
 # 안티패턴 카탈로그 — 개요 {#anti-pattern-catalog-overview}
@@ -36,12 +36,12 @@ Verum용 아키텍처 타입 시스템(ATS-V)은 **46가지 아키텍처 결함�
 module app.fetcher;
 ```
 
-1. **모듈 검사:** `verum arch check src/fetcher.vr`을 실행합니다(또는 작성된 핀과 추론된 역량 표면을 비교하려면 `verum arch query src/fetcher.vr --json`을 실행합니다).
+1. **모듈 검사:** 본문에서 추론된 역량 표면을 작성된 `@arch_module(...)` 핀과 비교하려면 `verum arch query --at src/fetcher.vr --json`을 실행하거나, 컴파일 타임 `ATS-V-AP-NNN` 진단을 방출하려면 `verum check` / `verum build`(`phase_ats_v`)를 실행합니다(`verum arch check src/fetcher.vr`은 본문 역량 추론 없이 `@arch_module(...)` 속성 일관성만 검사합니다).
 2. **진단 확인:** 추론된 본문이 `requires`에 없는 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`를 사용하므로 ATS-V가 **`AP-001` (`CapabilityEscalation`)**을 보고합니다.
 3. **두 가지 방법 중 하나로 수정:**
    - **역량 인가:** `requires: [...]`에 `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`를 추가합니다(네트워크 경계를 넘는 경우 `AP-014`를 방지하기 위해 `preserves: [...]`에 `BoundaryInvariant.AuthenticatedFirst`도 함께 추가).
    - **의도치 않은 호출 제거:** 본문이 `requires: []`와 일치하도록(예: 테스트에서 읽기 전용 모의 컨텍스트 주입) 해당 호출을 제거합니다.
-4. **재확인:** `verum arch check src/fetcher.vr` 및 `verum audit --arch-discharges`를 다시 실행하여 위반이 0건인지 확인합니다.
+4. **재확인:** `verum arch query --at src/fetcher.vr --json` 및 `verum check`(카탈로그/내장 요소 자체 검사를 위해 `verum audit --arch-discharges` 포함)를 다시 실행하여 위반이 0건인지 확인합니다.
 
 ## 1. 다섯 개 밴드 {#1-the-four-bands}
 
@@ -366,11 +366,11 @@ public type AntiPatternCode is
     // ... 나머지 43개 배리언트
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // 전체 46개
-public fn anti_pattern_roster_size_invariant() -> Bool           // 고정: == 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // 전체 46개
+public fn anti_pattern_roster_size_invariant() -> Bool;           // 고정: == 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Verum cog는 `anti_pattern_full_roster()`를 순회하여 런타임 순회를 구축할

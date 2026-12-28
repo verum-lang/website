@@ -5,7 +5,7 @@ description: "ATS-V kendi kendini türler. Mimari tür sisteminin her bir ilkeli
 slug: "/tr/docs/architecture-types/self-application"
 locale: "tr"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "1ab3c5b13602273d"
+canonicalSha256: "a4b641d7a7935b9e"
 ---
 
 # Öz-uygulama — ATS-V tarafından ek açıklanan ATS-V {#self-application-ats-v-annotated-by-ats-v}
@@ -41,7 +41,7 @@ bildirimi ve `mount` ifadeleri şöyledir:
 )
 module core.architecture.types;
 
-// Maybe, List ve Text örtük prelude tarafından sağlanır.
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -76,11 +76,14 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-`core.architecture.types` — `core/architecture/` altındaki her modül
-gibi (`mod`, `types`, `capability_ontology`, `anti_patterns`, `mtac`,
+`core.architecture.types` — `core/architecture/` altındaki kardeş
+modüller gibi (`mod`, `types`, `capability_ontology`, `mtac`,
 `counterfactual`, `adjunction`, `yoneda`, `composition`, `corpus`,
 `phase`, `parse`) — kendini `Lifecycle.Definition`,
-`Foundation.ZfcTwoInacc` ve `MsfsStratum.LFnd` olarak bildirir. Bu
+`Foundation.ZfcTwoInacc` ve `MsfsStratum.LFnd` olarak bildirir
+(`anti_patterns`, `@arch_module(lifecycle = Lifecycle.Definition)`
+yazar ve varsayılan `Foundation.ZfcTwoInacc` ile `MsfsStratum.LFnd`
+değerlerini `Shape::default_for_unannotated()` üzerinden devralır). Bu
 öz-doğrulama disiplini tüm standart kütüphaneye yayılır: `core/` altındaki
 modül barındıran `.vr` dosyalarının **%100**'ü `@arch_module(...)`
 bildirimleri taşır ve bu durum

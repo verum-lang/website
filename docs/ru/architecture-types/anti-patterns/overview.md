@@ -5,7 +5,7 @@ description: "Сорок шесть канонических архитекту�
 slug: "/ru/docs/architecture-types/anti-patterns"
 locale: "ru"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "8e99c5bed489a3ac"
+canonicalSha256: "99c69018e900d95e"
 ---
 
 # Каталог антипаттернов — обзор {#anti-pattern-catalog-overview}
@@ -37,12 +37,12 @@ canonicalSha256: "8e99c5bed489a3ac"
 module app.fetcher;
 ```
 
-1. **Проверьте модуль:** выполните `verum arch check src/fetcher.vr` (или `verum arch query src/fetcher.vr --json`, чтобы сравнить выведенную поверхность возможностей с заданной в коде аннотацией).
+1. **Проверьте модуль:** выполните `verum arch query --at src/fetcher.vr --json`, чтобы сравнить выведенную по телу поверхность возможностей с заданной в коде аннотацией `@arch_module(...)`, либо выполните `verum check` / `verum build` (`phase_ats_v`), чтобы получить диагностики времени компиляции `ATS-V-AP-NNN` (`verum arch check src/fetcher.vr` проверяет только согласованность атрибута `@arch_module(...)`, без вывода возможностей по телу).
 2. **Прочитайте диагностику:** ATS-V сообщает об **`AP-001` (`CapabilityEscalation`)**, так как выведенное тело использует `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)`, которая отсутствует в `requires`.
 3. **Исправьте одним из двух способов:**
    - **Разрешите возможность**, добавив `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` в `requires: [...]` (а также `BoundaryInvariant.AuthenticatedFirst` в `preserves: [...]` при пересечении сетевой границы, чтобы избежать `AP-014`).
    - **Удалите непреднамеренный вызов** (например, внедрите в тестах контекст-заглушку только для чтения), чтобы тело соответствовало `requires: []`.
-4. **Повторно выполните** `verum arch check src/fetcher.vr` и `verum audit --arch-discharges`, чтобы убедиться в отсутствии нарушений.
+4. **Повторно выполните** `verum arch query --at src/fetcher.vr --json` и `verum check` (а также `verum audit --arch-discharges` для самопроверки каталога и интринсиков), чтобы убедиться в отсутствии нарушений.
 
 ## 1. Пять групп {#1-the-four-bands}
 
@@ -391,11 +391,11 @@ public type AntiPatternCode is
     // ... ещё 43 варианта
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // все 46
-public fn anti_pattern_roster_size_invariant() -> Bool           // фиксация: == 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // все 46
+public fn anti_pattern_roster_size_invariant() -> Bool;           // фиксация: == 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Коги на Verum могут перебирать `anti_pattern_full_roster()` для построения

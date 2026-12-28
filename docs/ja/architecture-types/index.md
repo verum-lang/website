@@ -5,7 +5,7 @@ description: "Verum のアーキテクチャ型システム — アーキテク�
 slug: "/ja/docs/architecture-types"
 locale: "ja"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # 型としてのアーキテクチャ（ATS-V） {#architecture-as-types-ats-v}
@@ -31,10 +31,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # 推論されたケイパビリティと @arch_module ピン留めの比較
-verum arch check src/config_loader.vr          # モジュールに対してアンチパターンカタログを実行
-verum arch explain src/config_loader.vr        # 人間が読める Shape と修正案を表示
-verum arch catalog                             # 正規の ATS-V-AP-NNN コード一覧を表示
+verum arch query --at src/config_loader.vr --json  # 推論されたケイパビリティと @arch_module ピン留めの比較
+verum arch check src/config_loader.vr              # @arch_module に対してアンチパターンカタログを実行
+verum arch explain [COG]                           # 人間が読める Shape の要約（現在はデフォルト Shape のスタブ）
+verum arch catalog                                 # 正規の ATS-V-AP-NNN コード一覧を表示
 ```
 
 ## 1. 乖離問題 {#1-the-drift-problem}
@@ -248,7 +248,7 @@ $ verum audit --arch-discharges                # 46 のアンチパターン + �
 $ verum audit --counterfactual                 # 決定を入れ替えると何が変わるか？
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # 3 スロット検査: 代入 + NbE + kernel_v0 ポリシーラッパー
-$ verum audit --reflection-tower               # 順序数添字付きメタ健全性
+$ verum audit --reflection-tower               # 構造的リフレクション診断（structural_only；定理リプレイなし）
 $ verum audit --bundle                         # 現在のゲート実行診断（集約証明の主張は含まない）
 ```
 

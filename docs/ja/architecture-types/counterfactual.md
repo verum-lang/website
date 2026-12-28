@@ -5,7 +5,7 @@ description: "アーキテクチャ Shape に対する非破壊的な「もし�
 slug: "/ja/docs/architecture-types/counterfactual"
 locale: "ja"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # 反事実推論エンジン {#counterfactual-reasoning-engine}
@@ -83,7 +83,7 @@ public type ArchProposition is
 - **`HasCapability(capability_tag)`**（タグ `"has_capability"`、カーネル側 `HasCapability { capability_tag }`）：`shape.exposes` または `shape.requires` 内のいずれかのケイパビリティが `capability_tag(c)` / `c.tag()` を介して `capability_tag` と一致するかを検査します。両方の形状で独立に評価されるため、4 つの `InvariantStatus` アームすべてを生成し得ます。
 - **`FoundationStable`**（タグ `"foundation_stable"`）：ペア全体に対する関係的検査です。`base_shape.foundation == alt_shape.foundation` のとき `HoldsBoth`、それ以外のとき `HoldsNeither` を返します。
 - **`PublicApiUnchanged`**（タグ `"public_api_unchanged"`）：ペア全体に対する関係的検査です。`base_shape.exposes == alt_shape.exposes` のとき `HoldsBoth`、それ以外のとき `HoldsNeither` を返します。
-- **`CustomProposition(description)`**（タグ `"custom"`、カーネル側 `Custom { description }`）：組み込みのカーネル評価器を持たない拡張用アームです。`proposition_holds` は保守的に `false`（`HoldsNeither`）を返します。
+- **`CustomProposition(description)`**（タグ `"custom"`、カーネル側 `Custom { name }`）：組み込みのカーネル評価器を持たない拡張用アームです。`proposition_holds` は保守的に `false`（`HoldsNeither`）を返します。
 
 ### 3.2 `ArchMetric` — 定量的ベースライン {#3-2-archmetric-quantitative-baseline}
 
@@ -226,12 +226,13 @@ CLI コマンド `verum audit --counterfactual` は、`schema_version: 1`、`ker
 | `HasCapability(tag)` | `proposition_holds` が各形状の `exposes ∪ requires` で `c.tag() == tag` を検査 | 4 つのアームすべて（`HoldsBoth`、`HoldsBaseOnly`、`HoldsAltOnly`、`HoldsNeither`） |
 | `CustomProposition(_)` | 組み込み評価器なし（両形状とも `proposition_holds` が `false` を返す） | `HoldsNeither` |
 
-Verum 側では、`core/architecture/counterfactual.vr` が対応する純粋データ用のタグ関数および健全性ヘルパーを提供しており、これらは `crates/verum_kernel/tests/k_arch_v_alignment.rs` の `pin_counterfactual_helpers_present` によってピン留めされています。
+Verum 側では、`core/architecture/counterfactual.vr` が対応する純粋データ用のタグ関数および健全性ヘルパーを提供しており、そのうち 7 つが `crates/verum_kernel/tests/k_arch_v_alignment.rs` の `pin_counterfactual_helpers_present` によって直接ピン留めされています。
 
 - `arch_metric_tag`、`metric_value_tag`、`invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`、`report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`、`report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`、`empty_invariants_unstable_pin`
+
+（これら 7 つのピン留めされたヘルパーと並んで、`report_diverging_metric_count_predicate` も `core/architecture/counterfactual.vr` で定義されています。）
 
 ## 10. 相互参照 {#10-cross-references}
 

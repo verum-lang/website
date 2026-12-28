@@ -5,7 +5,7 @@ description: "Penalaran 'bagaimana jika?' nondestruktif atas Shape arsitektural 
 slug: "/id/docs/architecture-types/counterfactual"
 locale: "id"
 canonicalId: "architecture-types/counterfactual"
-canonicalSha256: "f624f024d4cbf7c7"
+canonicalSha256: "9c4d0d87a716ad1c"
 ---
 
 # Mesin penalaran kontrafaktual {#counterfactual-reasoning-engine}
@@ -138,7 +138,7 @@ public type ArchProposition is
   `base_shape.exposes == alt_shape.exposes`, jika tidak maka
   `HoldsNeither`.
 - **`CustomProposition(description)`** (tag `"custom"`, kernel
-  `Custom { description }`): lengan ekstensibilitas tanpa evaluator
+  `Custom { name }`): lengan ekstensibilitas tanpa evaluator
   kernel bawaan; `proposition_holds` secara konservatif mengembalikan
   `false` (`HoldsNeither`).
 
@@ -358,14 +358,17 @@ melakukan pengiriman secara statis pada keempat varian
 | `CustomProposition(_)` | Tidak ada evaluator bawaan (`proposition_holds` mengembalikan `false` pada kedua bentuk) | `HoldsNeither` |
 
 Di sisi Verum, `core/architecture/counterfactual.vr` menyediakan fungsi
-pembantu tag data murni dan keabsahan yang sepadan, yang dikunci oleh
-`pin_counterfactual_helpers_present` di
+pembantu tag data murni dan keabsahan yang sepadan; tujuh di antaranya
+dikunci secara langsung oleh `pin_counterfactual_helpers_present` di
 `crates/verum_kernel/tests/k_arch_v_alignment.rs`:
 
 - `arch_metric_tag`, `metric_value_tag`, `invariant_status_tag`
-- `invariant_status_is_stable`
-- `report_overall_stable_predicate`, `report_diverging_metric_count_predicate`
+- `invariant_status_is_stable`, `report_overall_stable_predicate`
 - `invariant_status_uniqueness_pin`, `empty_invariants_unstable_pin`
+
+(`report_diverging_metric_count_predicate` juga didefinisikan di
+`core/architecture/counterfactual.vr` bersama ketujuh pembantu yang
+dikunci tersebut.)
 
 ## 10. Referensi silang {#10-cross-references}
 

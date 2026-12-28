@@ -5,7 +5,7 @@ description: "ATS-V は自分自身を型付けします。アーキテクチャ
 slug: "/ja/docs/architecture-types/self-application"
 locale: "ja"
 canonicalId: "architecture-types/self-application"
-canonicalSha256: "1ab3c5b13602273d"
+canonicalSha256: "a4b641d7a7935b9e"
 ---
 
 # 自己適用 — ATS-V による ATS-V 自身のアノテーション {#self-application-ats-v-annotated-by-ats-v}
@@ -28,7 +28,7 @@ ATS-V のプリミティブは `core.architecture.types` に置かれていま�
 )
 module core.architecture.types;
 
-// Maybe、List、および Text は暗黙のプレリュードから提供されます。
+mount core.prelude.{Maybe, List, Text};
 mount core.io.{File};
 
 public type Capability is
@@ -63,7 +63,7 @@ public type Lifecycle is
     | Obsolete(Text, Maybe<Text>);
 ```
 
-`core.architecture.types` は、`core/architecture/` 配下のすべてのモジュール（`mod`、`types`、`capability_ontology`、`anti_patterns`、`mtac`、`counterfactual`、`adjunction`、`yoneda`、`composition`、`corpus`、`phase`、`parse`）と同様に、自身を `Lifecycle.Definition`、`Foundation.ZfcTwoInacc`、`MsfsStratum.LFnd` として宣言しています。その自己証明の規律は標準ライブラリ全体におよびます。`core/` 配下のモジュールを含む `.vr` ファイルの **100%** が `@arch_module(...)` 宣言を備えており、これは `crates/verum_kernel/tests/k_arch_v_alignment.rs` の `pin_universal_arch_module_coverage_in_core` によって構造的に強制されています。コンパイラは、他のアノテーション付き cog を検査するのとまったく同じように、これらの主張を各モジュールに照らして検査します。
+`core.architecture.types` は、`core/architecture/` 配下の兄弟モジュール（`mod`、`types`、`capability_ontology`、`mtac`、`counterfactual`、`adjunction`、`yoneda`、`composition`、`corpus`、`phase`、`parse`）と同様に、自身を `Lifecycle.Definition`、`Foundation.ZfcTwoInacc`、`MsfsStratum.LFnd` として宣言しています（`anti_patterns` は `@arch_module(lifecycle = Lifecycle.Definition)` を記述し、デフォルトの `Foundation.ZfcTwoInacc` と `MsfsStratum.LFnd` を `Shape::default_for_unannotated()` から継承しています）。その自己証明の規律は標準ライブラリ全体におよびます。`core/` 配下のモジュールを含む `.vr` ファイルの **100%** が `@arch_module(...)` 宣言を備えており、これは `crates/verum_kernel/tests/k_arch_v_alignment.rs` の `pin_universal_arch_module_coverage_in_core` によって構造的に強制されています。コンパイラは、他のアノテーション付き cog を検査するのとまったく同じように、これらの主張を各モジュールに照らして検査します。
 
 ## 2. 規律 — 特権的な抜け道なし {#2-the-discipline-no-privileged-escape}
 

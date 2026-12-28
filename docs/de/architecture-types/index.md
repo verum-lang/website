@@ -5,7 +5,7 @@ description: "Verums Architektonisches Typsystem — Architektur selbst als typi
 slug: "/de/docs/architecture-types"
 locale: "de"
 canonicalId: "architecture-types/index"
-canonicalSha256: "3ab46da4062596c0"
+canonicalSha256: "79839accb5f42ce9"
 ---
 
 # Architecture-as-Types (ATS-V) {#architecture-as-types-ats-v}
@@ -39,10 +39,10 @@ module my_app.config_loader;
 ```
 
 ```bash
-verum arch query src/config_loader.vr --json   # inferierte Capabilities vs. @arch_module-Pin
-verum arch check src/config_loader.vr          # Anti-Pattern-Katalog gegen das Modul ausführen
-verum arch explain src/config_loader.vr        # menschenlesbares Shape + Vorschläge
-verum arch catalog                             # kanonische ATS-V-AP-NNN-Codes auflisten
+verum arch query --at src/config_loader.vr --json  # inferierte Capabilities vs. @arch_module-Pin
+verum arch check src/config_loader.vr              # Anti-Pattern-Katalog gegen @arch_module ausführen
+verum arch explain [COG]                           # menschenlesbare Shape-Zusammenfassung (derzeit Default-Shape-Stub)
+verum arch catalog                                 # kanonische ATS-V-AP-NNN-Codes auflisten
 ```
 
 ## 1. Das Drift-Problem {#1-the-drift-problem}
@@ -384,7 +384,7 @@ $ verum audit --arch-discharges                # 46 Anti-Patterns + architektoni
 $ verum audit --counterfactual                 # Was ändert sich, wenn wir eine Entscheidung tauschen?
 $ verum audit --adjunctions                    # Inline ⊣ Extract / Specialise ⊣ Generalise / …
 $ verum audit --differential-kernel            # 3-Slot-Prüfung: Substitution + NbE + kernel_v0-Richtlinien-Wrapper
-$ verum audit --reflection-tower               # Ordinal-indizierte Meta-Korrektheit
+$ verum audit --reflection-tower               # strukturelle Reflexionsdiagnosen (structural_only; kein Theorem-Replay)
 $ verum audit --bundle                         # Aktuelle Gate-Ausführungsdiagnosen; keine aggregierte Beweisaussage
 ```
 

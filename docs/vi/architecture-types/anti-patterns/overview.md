@@ -5,7 +5,7 @@ description: "Bốn mươi sáu khiếm khuyết kiến trúc chuẩn tắc mà 
 slug: "/vi/docs/architecture-types/anti-patterns"
 locale: "vi"
 canonicalId: "architecture-types/anti-patterns/overview"
-canonicalSha256: "8e99c5bed489a3ac"
+canonicalSha256: "99c69018e900d95e"
 ---
 
 # Danh mục phản mẫu — tổng quan {#anti-pattern-catalog-overview}
@@ -37,12 +37,12 @@ Giả sử `src/fetcher.vr` mở một kết nối TCP ra ngoài mà không khai
 module app.fetcher;
 ```
 
-1. **Kiểm tra mô-đun:** chạy `verum arch check src/fetcher.vr` (hoặc `verum arch query src/fetcher.vr --json` để đối chiếu bề mặt năng lực được suy luận với ghim do tác giả viết).
+1. **Kiểm tra mô-đun:** chạy `verum arch query --at src/fetcher.vr --json` để đối chiếu bề mặt năng lực được suy luận từ thân hàm với ghim `@arch_module(...)` do tác giả viết, hoặc chạy `verum check` / `verum build` (`phase_ats_v`) để phát ra chẩn đoán `ATS-V-AP-NNN` tại thời điểm biên dịch (`verum arch check src/fetcher.vr` chỉ kiểm tra tính nhất quán của thuộc tính `@arch_module(...)` mà không suy luận năng lực thân hàm).
 2. **Đọc chẩn đoán:** ATS-V báo **`AP-001` (`CapabilityEscalation`)** vì thân hàm suy luận có sử dụng `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` vốn vắng mặt trong `requires`.
 3. **Sửa theo một trong hai cách:**
    - **Cấp phép cho năng lực** bằng cách thêm `Capability.Network(NetProtocol.Tcp, NetDirection.Outbound)` vào `requires: [...]` (và thêm `BoundaryInvariant.AuthenticatedFirst` vào `preserves: [...]` nếu đi qua ranh giới mạng, tránh `AP-014`).
    - **Loại bỏ lời gọi ngoài ý muốn** (ví dụ: chèn một ngữ cảnh giả chỉ đọc trong kiểm thử) để thân hàm khớp với `requires: []`.
-4. **Chạy lại** `verum arch check src/fetcher.vr` và `verum audit --arch-discharges` để xác nhận không còn vi phạm nào.
+4. **Chạy lại** `verum arch query --at src/fetcher.vr --json` và `verum check` (cùng `verum audit --arch-discharges` cho tự kiểm tra danh mục/nội tại) để xác nhận không còn vi phạm nào.
 
 ## 1. Năm dải {#1-the-four-bands}
 
@@ -386,11 +386,11 @@ public type AntiPatternCode is
     // ... 43 biến thể khác
     | MissingNegativeControl;    // AP-046
 
-public fn anti_pattern_code_str(c: AntiPatternCode) -> Text      // "ATS-V-AP-NNN"
-public fn anti_pattern_name(c: AntiPatternCode) -> Text          // "PascalCase"
-public fn anti_pattern_full_roster() -> List<AntiPatternCode>    // tất cả 46
-public fn anti_pattern_roster_size_invariant() -> Bool           // chốt: == 46
-public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool
+public fn anti_pattern_code_str(c: AntiPatternCode) -> Text;      // "ATS-V-AP-NNN"
+public fn anti_pattern_name(c: AntiPatternCode) -> Text;          // "PascalCase"
+public fn anti_pattern_full_roster() -> List<AntiPatternCode>;    // tất cả 46
+public fn anti_pattern_roster_size_invariant() -> Bool;           // chốt: == 46
+public fn anti_pattern_is_proof_honesty(c: AntiPatternCode) -> Bool;
 ```
 
 Các cog Verum có thể duyệt `anti_pattern_full_roster()` để xây dựng các

@@ -5,7 +5,7 @@ description: "모든 ATS-V 산출물은 간결한 개발자용 인체공학적 �
 slug: "/ko/docs/architecture-types/dual-audience"
 locale: "ko"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # 이중 대상 표면 {#dual-audience-surface}
@@ -197,7 +197,7 @@ target/audit-reports/
 
 1. **단일 진실 공급원(Single source of truth).** 두 뷰 모두 *동일한* 컴파일된 `Shape`와 행(row) 기반 추론 요약에서 계산됩니다. 서로 어긋날 가능성이 있는 별도의 "개발자용 형식"과 "감사자용 형식"이 존재하지 않습니다.
 2. **안정적인 코드.** 모든 진단, 모든 `Lifecycle`, 모든 capability, 모든 안티패턴에는 안정적인 RFC 코드 또는 배리언트 태그(`ATS-V-AP-001` .. `ATS-V-AP-046`)가 부여됩니다. 이 코드들은 설명 문구가 바뀌더라도 유지되며, 도구는 이를 영구 식별자로 활용합니다.
-3. **스키마 버전이 지정된 JSON.** 모든 기계 판독 가능 보고서에는 `schema_version` 필드가 포함됩니다(또는 `verum arch query --json`에서와 같이 추가 전용(append-only) 계약을 따릅니다). 스키마 변경은 하위 소비자를 조용히 깨뜨리는 대신 명시적으로 버전이 관리됩니다.
+3. **스키마 버전이 지정된 JSON.** 모든 기계 판독 가능 보고서에는 `schema_version` 필드가 포함됩니다(또는 `verum arch query --at <FILE> --json`에서와 같이 추가 전용(append-only) 계약을 따릅니다). 스키마 변경은 하위 소비자를 조용히 깨뜨리는 대신 명시적으로 버전이 관리됩니다.
 
 그 결과 개발자는 간결한 텍스트를 읽고, 감사자는 구조화된 JSON을 읽으며, 두 뷰 모두 *동일한* 기반 산출물을 기술합니다.
 
@@ -205,7 +205,7 @@ target/audit-reports/
 
 컴파일러와 CLI는 동일한 커널 타입(`verum_kernel::arch::Shape`, `verum_kernel::arch_anti_pattern::AntiPatternViolation`, `verum_compiler::arch_query::ArchQueryReport`) 위에서 두 대상 표면을 모두 노출합니다:
 
-- **일반 텍스트 / 개발자 표면** — `phase_ats_v`가 내보내는 컴파일러 진단, capability에 대한 정규 `Display` 표기(`@arch_module(...)`로 직접 왕복 변환 가능), 그리고 `verum arch` 및 `verum audit`의 `--format plain` 출력입니다.
+- **일반 텍스트 / 개발자 표면** — `phase_ats_v`가 내보내는 컴파일러 진단, capability에 대한 정규 `Display` 표기(`@arch_module(...)`로 직접 왕복 변환 가능), 그리고 `verum arch check` / `catalog` / `explain` 및 `verum audit`의 `--format plain` 출력입니다(`verum arch query --at FILE`은 기본적으로 일반 텍스트를 출력하며, JSON 출력에는 `--format`이 아니라 `--json`을 사용합니다).
 - **JSON / 감사자 표면** — `verum audit`와 `verum arch check` / `catalog` / `explain` 전반의 `--format json`, 그리고 `verum arch query --at FILE --json` 출력입니다.
 
 두 표면 모두 컴파일된 `Shape`, 추론된 행, 위반 구조체에 대한 순수 투영(pure projection)입니다. 공유되는 가변 렌더링 상태는 없으므로, 일반 텍스트 출력의 서식 조정이 JSON 스키마를 바꿀 수 없고 그 반대도 마찬가지입니다.
@@ -267,7 +267,7 @@ PR 설명에는 요약 줄과 게이트별 판정 결과가 표시됩니다. 리
 ## 8. 상호 참조 {#8-cross-references}
 
 - [감사 프로토콜](./audit-protocol.md) — 두 뷰를 모두 생성하는 게이트 실행기.
-- [ATS-V-2 질의 계약](./ats-v2-direction.md#what-ships-today) — 기계 판독 가능한 `verum arch query --json` 계약.
+- [ATS-V-2 질의 계약](./ats-v2-direction.md#what-ships-today) — 기계 판독 가능한 `verum arch query --at <FILE> --json` 계약.
 - [안티패턴 개요](./anti-patterns/overview.md) — 진단이 이중으로 렌더링되는 46개 패턴 카탈로그.
 - [자기 적용](./self-application.md) — 역시 이중으로 렌더링되는 ATS-V의 자기 증명(self-attestation).
 - [CVE 개요 — 인지적 기저 공개](./cve/overview.md#substrate-disclosure) — CVE-영역의 경계를 정하는 명세 프리미티브.

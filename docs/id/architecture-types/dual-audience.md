@@ -5,7 +5,7 @@ description: "Setiap artefak ATS-V dirender untuk dua audiens secara bersamaan: 
 slug: "/id/docs/architecture-types/dual-audience"
 locale: "id"
 canonicalId: "architecture-types/dual-audience"
-canonicalSha256: "f2b518fb5d07fb75"
+canonicalSha256: "ae6f1fd3082d99af"
 ---
 
 # Permukaan audiens ganda {#dual-audience-surface}
@@ -247,7 +247,7 @@ Tiga prinsip membuat permukaan audiens ganda bekerja:
    mengandalkannya sebagai pengenal permanen.
 3. **JSON berversi-skema.** Setiap laporan terbaca-mesin membawa ruas
    `schema_version` (atau kontrak hanya-tambah seperti pada
-   `verum arch query --json`). Perubahan skema diberi versi secara
+   `verum arch query --at <FILE> --json`). Perubahan skema diberi versi secara
    eksplisit alih-alih merusak konsumen hilir secara diam-diam.
 
 Hasilnya: pengembang membaca teks ringkas, auditor membaca JSON
@@ -265,7 +265,9 @@ kernel yang sama (`verum_kernel::arch::Shape`,
   dipancarkan oleh `phase_ats_v`, ejaan `Display` kanonis untuk
   kapabilitas (yang dapat diputar balik secara langsung ke dalam
   `@arch_module(...)`), dan keluaran `--format plain` dari
-  `verum arch` serta `verum audit`.
+  `verum arch check` / `catalog` / `explain` serta `verum audit`
+  (`verum arch query --at FILE` mencetak teks polos secara bawaan
+  dan menggunakan `--json`, bukan `--format`, untuk keluaran JSON).
 - **Permukaan JSON / auditor** — `--format json` di seluruh
   `verum audit` dan `verum arch check` / `catalog` / `explain`, serta
   `verum arch query --at FILE --json`.
@@ -367,7 +369,7 @@ identitas artefak sesungguhnya berada di luar zona-CVE — memicu
 - [Protokol audit](./audit-protocol.md) — pelaksana gerbang yang
   menghasilkan kedua tampilan.
 - [Kontrak kueri ATS-V-2](./ats-v2-direction.md#what-ships-today) —
-  kontrak `verum arch query --json` yang dapat dibaca mesin.
+  kontrak `verum arch query --at <FILE> --json` yang dapat dibaca mesin.
 - [Ikhtisar anti-pola](./anti-patterns/overview.md) — katalog 46 pola
   yang diagnostiknya dirender secara ganda.
 - [Penerapan-diri](./self-application.md) — swaatestasi ATS-V, juga
