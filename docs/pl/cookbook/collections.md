@@ -3,7 +3,7 @@ title: "Kolekcje"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap — idiomy i receptury dla każdej operacji."
 locale: "pl"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/pl/docs/cookbook/collections"
 ---
 
@@ -61,7 +61,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // panikuje przy braku klucza
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -189,9 +189,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - posiadane T (konsumuje xs)
 
-for (k, v) in &map { ... }            // zadeklarowana iteracja po Map zwraca (K, V)
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // posiadane K, V
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // posiadane (K, V) (konsumuje map)
 ```
 
 Dla `Map` metody `iter_mut` i `values_mut` zwracają pożyczone wartości, podczas gdy `drain` usuwa wpisy i zwraca posiadane pary `(K, V)`. Zakończ iteratory oraz otwarte pożyczki przed zmianą struktury tablicy. Limity iteratorów opisuje [Wsparcie dla Map](/pl/docs/stdlib/collections#map-support).
@@ -373,15 +373,19 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// Zapytania zakresowe:
-for (k, v) in m.range(1..3) { ... }   // 1 i 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// Ograniczony wycinek poprzez uporządkowaną iterację (BTreeMap.range oczekuje
+// RangeBounds<K>, czego wbudowane typy Range jeszcze nie implementują):
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 i 2
+}
 ```
 
-Używaj `BTreeMap`, gdy potrzebujesz **uporządkowanej iteracji** albo **zapytań zakresowych**. `Map` (haszowana) jest szybsza przy zwykłym wyszukiwaniu po kluczu, ale nie utrzymuje porządku.
+Używaj `BTreeMap`, gdy potrzebujesz **uporządkowanej iteracji** albo
+przechodzenia po posortowanych kluczach (`first_key_value`, `last_key_value`,
+`keys`, `values`). `Map` (haszowana) jest szybsza przy zwykłym wyszukiwaniu po
+kluczu, ale nie utrzymuje porządku.
 
 ## Pojemność i realokacja {#capacity-and-reallocation}
 

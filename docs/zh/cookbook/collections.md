@@ -3,7 +3,7 @@ title: 集合
 description: List、Map、Set、Deque、BinaryHeap、BTreeMap——各类操作的惯用法与实用配方。
 locale: "zh"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/zh/docs/cookbook/collections"
 ---
 
@@ -61,7 +61,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // 键缺失时触发 panic
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -189,9 +189,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - 拥有所有权的 T（消费 xs）
 
-for (k, v) in &map { ... }            // 声明的 Map 迭代产出 (K, V)
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // 拥有所有权的 K, V
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // 拥有所有权的 (K, V)（消费 map）
 ```
 
 对于 Map，`iter_mut` 和 `values_mut` 产出借用值，而 `drain` 会移除条目并产出拥有所有权的 `(K, V)` 键值对。在修改哈希表结构之前，请先结束迭代器并释放所有未归还的借用。有关迭代器限制，请参阅 [Map 支持情况](/zh/docs/stdlib/collections#map-support)。
@@ -371,15 +371,16 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// 区间查询：
-for (k, v) in m.range(1..3) { ... }   // 1 和 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// 通过有序迭代进行有界切片（BTreeMap.range 期望 RangeBounds<K>，
+// 而内置 Range 类型尚未实现该协议）：
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 和 2
+}
 ```
 
-当你需要**有序迭代**或**区间查询**时，请使用 `BTreeMap`。对于单纯的按键查找，`Map`（哈希表）速度更快，但不保证顺序。
+当你需要**有序迭代**或按键排序的遍历（`first_key_value`、`last_key_value`、`keys`、`values`）时，请使用 `BTreeMap`。对于单纯的按键查找，`Map`（哈希表）速度更快，但不保证顺序。
 
 ## 容量与重分配 {#capacity-and-reallocation}
 

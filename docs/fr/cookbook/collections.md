@@ -3,7 +3,7 @@ title: "Collections"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap — idiomes et recettes pour chaque opération."
 locale: "fr"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/fr/docs/cookbook/collections"
 ---
 
@@ -66,7 +66,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // panique si absent
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -212,9 +212,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - T possédé (consomme xs)
 
-for (k, v) in &map { ... }            // l'itération déclarée de Map produit (K, V)
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // K, V possédés
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // (K, V) possédés (consomme map)
 ```
 
 Pour Map, `iter_mut` et `values_mut` produisent des valeurs empruntées, tandis que
@@ -408,17 +408,19 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// Requêtes par intervalle :
-for (k, v) in m.range(1..3) { ... }   // 1 et 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// Tranche bornée via itération ordonnée (BTreeMap.range attend RangeBounds<K>,
+// que les types Range intégrés n'implémentent pas encore) :
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 et 2
+}
 ```
 
-Utilisez `BTreeMap` lorsque vous avez besoin d'une **itération ordonnée** ou de **requêtes par
-intervalle**. `Map` (par hachage) est plus rapide pour une simple recherche par clé mais
-ne maintient pas d'ordre.
+Utilisez `BTreeMap` lorsque vous avez besoin d'une **itération ordonnée** ou d'un
+parcours trié par clé (`first_key_value`, `last_key_value`, `keys`, `values`).
+`Map` (par hachage) est plus rapide pour une simple recherche par clé mais ne
+maintient pas d'ordre.
 
 ## Capacité et réallocation {#capacity-and-reallocation}
 

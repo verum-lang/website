@@ -3,7 +3,7 @@ title: HTTP 서버
 description: "Weft 라우팅, 컨텍스트 DI, JSON 추출, 우아한 종료, 역압, 미들웨어, TLS를 갖춘 타입 안전 HTTP 서버를 구축합니다."
 locale: "ko"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "ddc87f8dd81d3ebf"
+canonicalSha256: "0a31eb66d9ac3a17"
 slug: "/ko/docs/cookbook/http-server"
 ---
 
@@ -168,8 +168,10 @@ fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
 
 ```verum
 mount core.context.standard.{Database};
+mount core.encoding.json;
 mount core.net.http.{Response, StatusCode};
 mount core.net.weft.error.{WeftError};
+mount core.net.weft.response_ext.{resp_json};
 
 async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
@@ -177,16 +179,14 @@ async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
     match maybe_user {
         Maybe.Some(u) => {
-            let body = json#"""
+            let doc = json#"""
                 {
                     "id":    ${u.id},
                     "name":  ${u.name},
                     "email": ${u.email}
                 }
-            """.into_bytes();
-            Result.Ok(Response.new(StatusCode.ok())
-                .header("content-type", "application/json")
-                .body(body))
+            """;
+            Result.Ok(resp_json(json.stringify(&doc)))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
     }
@@ -245,7 +245,7 @@ Weft의 타입 지정 추출기를 사용할 때는 페이로드 타입에 대�
 
 이름 있는 `StatusCode` 생성자는 `ok()`, `created()`, `no_content()`, `bad_request()`, `unauthorized()`, `forbidden()`, `not_found()`, `internal_server_error()`이며, 임의의 코드는 `StatusCode.new(code)`를 사용합니다.
 
-간결한 응답을 위해 `core.net.weft.response_ext`는 자유 함수 `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`를 내보냅니다. `resp_json(body: Text)`는 이미 직렬화된 JSON 문자열(예: `json.stringify(&value)` 또는 `json#"""..."""` 리터럴)에 대해 `content-type: application/json` 및 `content-length`를 설정합니다.
+간결한 응답을 위해 `core.net.weft.response_ext`는 자유 함수 `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_with_header`, `resp_with_body_text`, `resp_with_body_bytes`를 내보냅니다. `resp_json(body: Text)`는 이미 직렬화된 JSON `Text`(예: `JsonValue`에 대한 `json.stringify(&value)` 또는 `json#"""..."""` 리터럴)에 대해 `content-type: application/json` 및 `content-length`를 설정합니다.
 
 :::
 
@@ -288,7 +288,7 @@ async fn server_stop_signal() -> Result<Signal, SignalStreamError> {
 
 ## 역압 {#backpressure}
 
-Weft에서 `ListenerConfig`는 전역 동시성 제한(`with_max_connections`, 기본값 `10_000`)과 피어 IP별 상한(`with_per_ip_max`, 기본값 `100`)을 모두 강제하며, `ConcurrencyLimitLayer`(`core.net.weft.backpressure`)는 빠른 실패 `503 Service Unavailable` 부하 차단으로 인플라이트 핸들러 호출 수를 제한합니다.
+Weft에서 `WeftApp.with_max_connections`는 전역 동시성 제한(기본값 `10_000`)을 구성하고 `ListenerConfig.with_per_ip_max`는 피어 IP별 상한(기본값 `100`)을 구성하며, `ConcurrencyLimitLayer`(`core.net.weft.backpressure`)는 빠른 실패 `503 Service Unavailable` 부하 차단으로 인플라이트 핸들러 호출 수를 제한합니다.
 
 사용자 정의 비동기 수락 루프에서는 `core.async.semaphore.AsyncSemaphore`(스레드 블로킹 방식인 `core.sync.semaphore.Semaphore`의 비동기 대응 타입)를 사용하십시오. `AsyncSemaphore.acquire().await`는 `Result<SemaphorePermit, SemaphoreError>`를 반환합니다:
 

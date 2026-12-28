@@ -3,7 +3,7 @@ title: "HTTP sunucusu"
 description: "Weft yönlendirmesi, bağlam bağımlılık enjeksiyonu (DI), JSON çıkarma, zarif kapanma, geri basınç, ara katman ve TLS ile tür güvenli bir HTTP sunucusu oluşturun."
 locale: "tr"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "ddc87f8dd81d3ebf"
+canonicalSha256: "0a31eb66d9ac3a17"
 slug: "/tr/docs/cookbook/http-server"
 ---
 
@@ -200,8 +200,10 @@ fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
 
 ```verum
 mount core.context.standard.{Database};
+mount core.encoding.json;
 mount core.net.http.{Response, StatusCode};
 mount core.net.weft.error.{WeftError};
+mount core.net.weft.response_ext.{resp_json};
 
 async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
@@ -209,16 +211,14 @@ async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
     match maybe_user {
         Maybe.Some(u) => {
-            let body = json#"""
+            let doc = json#"""
                 {
                     "id":    ${u.id},
                     "name":  ${u.name},
                     "email": ${u.email}
                 }
-            """.into_bytes();
-            Result.Ok(Response.new(StatusCode.ok())
-                .header("content-type", "application/json")
-                .body(body))
+            """;
+            Result.Ok(resp_json(json.stringify(&doc)))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
     }
@@ -304,9 +304,10 @@ kullanır.
 aktarır: `resp_status`, `resp_ok`, `resp_text`, `resp_json`,
 `resp_not_found`, `resp_bad_request`, `resp_internal_error`,
 `resp_with_header`, `resp_with_body_text` ve `resp_with_body_bytes`.
-`resp_json(body: Text)`, önceden serileştirilmiş bir JSON dizgesi için
-(örneğin `json.stringify(&value)` veya bir `json#"""..."""` değişmezinden)
-`content-type: application/json` ve `content-length` üstbilgilerini ayarlar.
+`resp_json(body: Text)`, önceden serileştirilmiş bir JSON `Text` değeri için
+(örneğin bir `JsonValue` üzerinde `json.stringify(&value)` veya bir
+`json#"""..."""` değişmezinden) `content-type: application/json` ve
+`content-length` üstbilgilerini ayarlar.
 
 :::
 
@@ -361,9 +362,9 @@ sinyal geleceğiyle eşleştirin. Bkz.
 
 ## Geri basınç {#backpressure}
 
-Weft'te `ListenerConfig`, hem küresel bir eşzamanlılık sınırını
-(`with_max_connections`, varsayılan `10_000`) hem de eş IP başına bir sınırı
-(`with_per_ip_max`, varsayılan `100`) zorunlu kılarken;
+Weft'te `WeftApp.with_max_connections`, küresel eşzamanlılık sınırını
+(varsayılan `10_000`) ve `ListenerConfig.with_per_ip_max`, eş IP başına sınırı
+(varsayılan `100`) yapılandırırken;
 `ConcurrencyLimitLayer` (`core.net.weft.backpressure`), işlenmekte olan
 işleyici çağrılarını hızlı-başarısız `503 Service Unavailable` yük atmasıyla
 sınırlar.

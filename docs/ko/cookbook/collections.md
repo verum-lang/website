@@ -3,7 +3,7 @@ title: "컬렉션"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap — 모든 연산에 대한 관용구와 레시피를 다룹니다."
 locale: "ko"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/ko/docs/cookbook/collections"
 ---
 
@@ -61,7 +61,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // 키가 없으면 패닉
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -189,9 +189,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - 소유된 T (xs 소비)
 
-for (k, v) in &map { ... }            // 선언된 Map 순회는 (K, V)를 산출
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // 소유된 K, V
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // 소유된 (K, V) (map 소비)
 ```
 
 Map의 경우 `iter_mut`과 `values_mut`은 대여된 값을 산출하는 반면, `drain`은 엔트리를 제거하고 소유된 `(K, V)` 쌍을 산출합니다. 테이블의 구조를 변경하기 전에 이터레이터와 남아 있는 대여를 종료하십시오. 이터레이터 제한은 [Map 지원](/ko/docs/stdlib/collections#map-support)을 참조하십시오.
@@ -373,15 +373,16 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// 범위 질의:
-for (k, v) in m.range(1..3) { ... }   // 1과 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// 정렬된 순회를 통한 범위 슬라이스 (BTreeMap.range는 RangeBounds<K>를 기대하지만,
+// 내장 Range 타입은 아직 이를 구현하지 않음):
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1과 2
+}
 ```
 
-**정렬된 순회**나 **범위 질의**가 필요할 때는 `BTreeMap`을 사용하십시오. 일반 키 조회에서는 해시 기반인 `Map`이 더 빠르지만 순서를 유지하지는 않습니다.
+**정렬된 순회**나 정렬된 키 탐색(`first_key_value`, `last_key_value`, `keys`, `values`)이 필요할 때는 `BTreeMap`을 사용하십시오. 일반 키 조회에서는 해시 기반인 `Map`이 더 빠르지만 순서를 유지하지는 않습니다.
 
 ## 용량과 재할당 {#capacity-and-reallocation}
 

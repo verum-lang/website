@@ -3,7 +3,7 @@ title: Koleksi
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap — idiom dan resep untuk setiap operasi."
 locale: "id"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/id/docs/cookbook/collections"
 ---
 
@@ -66,7 +66,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // panic jika kunci tidak ada
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -212,9 +212,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - T dimiliki (mengonsumsi xs)
 
-for (k, v) in &map { ... }            // iterasi Map yang dideklarasikan menghasilkan (K, V)
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // K, V dimiliki
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // (K, V) dimiliki (mengonsumsi map)
 ```
 
 Untuk Map, `iter_mut` dan `values_mut` menghasilkan nilai pinjaman, sedangkan
@@ -408,17 +408,19 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// Kueri rentang:
-for (k, v) in m.range(1..3) { ... }   // 1 dan 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// Irisan terbatas melalui iterasi terurut (BTreeMap.range mengharapkan RangeBounds<K>,
+// yang belum diimplementasikan oleh tipe Range bawaan):
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 dan 2
+}
 ```
 
-Gunakan `BTreeMap` ketika Anda membutuhkan **iterasi terurut** atau **kueri
-rentang**. `Map` (berbasis hash) lebih cepat untuk pencarian kunci biasa namun
-tidak mempertahankan urutan.
+Gunakan `BTreeMap` ketika Anda membutuhkan **iterasi terurut** atau penelusuran
+kunci terurut (`first_key_value`, `last_key_value`, `keys`, `values`).
+`Map` (berbasis hash) lebih cepat untuk pencarian kunci biasa namun tidak
+mempertahankan urutan.
 
 ## Kapasitas dan realokasi {#capacity-and-reallocation}
 

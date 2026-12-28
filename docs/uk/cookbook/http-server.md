@@ -3,7 +3,7 @@ title: HTTP-сервер
 description: Побудова типізованого HTTP-сервера з маршрутизацією Weft, впровадженням залежностей через контексти, витягом JSON, коректним завершенням роботи, зворотним тиском, проміжними обробниками та TLS.
 locale: "uk"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "ddc87f8dd81d3ebf"
+canonicalSha256: "0a31eb66d9ac3a17"
 slug: "/uk/docs/cookbook/http-server"
 ---
 
@@ -198,8 +198,10 @@ fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
 
 ```verum
 mount core.context.standard.{Database};
+mount core.encoding.json;
 mount core.net.http.{Response, StatusCode};
 mount core.net.weft.error.{WeftError};
+mount core.net.weft.response_ext.{resp_json};
 
 async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
@@ -207,16 +209,14 @@ async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
     match maybe_user {
         Maybe.Some(u) => {
-            let body = json#"""
+            let doc = json#"""
                 {
                     "id":    ${u.id},
                     "name":  ${u.name},
                     "email": ${u.email}
                 }
-            """.into_bytes();
-            Result.Ok(Response.new(StatusCode.ok())
-                .header("content-type", "application/json")
-                .body(body))
+            """;
+            Result.Ok(resp_json(json.stringify(&doc)))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
     }
@@ -300,8 +300,8 @@ HTTP-відповідь через `.into_response()`.
 `resp_not_found`, `resp_bad_request`, `resp_internal_error`, `resp_with_header`,
 `resp_with_body_text` та `resp_with_body_bytes`. `resp_json(body: Text)`
 встановлює `content-type: application/json` і `content-length` для вже
-серіалізованого JSON-рядка (наприклад, із `json.stringify(&value)` або
-літерала `json#"""..."""`).
+серіалізованого JSON `Text` (наприклад, із `json.stringify(&value)` для
+`JsonValue` або літерала `json#"""..."""`).
 
 :::
 
@@ -354,9 +354,9 @@ async fn server_stop_signal() -> Result<Signal, SignalStreamError> {
 
 ## Зворотний тиск {#backpressure}
 
-У Weft `ListenerConfig` забезпечує як глобальний ліміт паралелізму
-(`with_max_connections`, за замовчуванням `10_000`), так і обмеження на одну
-IP-адресу вузла (`with_per_ip_max`, за замовчуванням `100`), тоді як
+У Weft `WeftApp.with_max_connections` налаштовує глобальний ліміт паралелізму
+(за замовчуванням `10_000`), а `ListenerConfig.with_per_ip_max` налаштовує
+обмеження на одну IP-адресу вузла (за замовчуванням `100`), тоді як
 `ConcurrencyLimitLayer` (`core.net.weft.backpressure`) обмежує кількість
 одночасних викликів обробника зі швидким відхиленням `503 Service Unavailable`.
 

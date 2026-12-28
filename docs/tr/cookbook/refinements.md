@@ -3,7 +3,7 @@ title: Gerçekten kullanacağınız iyileştirme örüntüleri
 description: "İyileştirme türleriyle alan modelleme — yaygın deyimler ve ödünleşimleri."
 locale: "tr"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b2c5f61abf7c5ecb"
+canonicalSha256: "7227af34f1a7aae7"
 slug: "/tr/docs/cookbook/refinements"
 ---
 
@@ -49,7 +49,7 @@ fn main() {
 |---|---|---|---|
 | Satır içi tür iyileştirmesi | `Int { self > 0 }` | Tek değer veya takma ad | Yeniden kullanılabilir alan skalerleri (`Port`, `Percentage`, `NonEmpty<T>`) |
 | Tüm kayıt `where` | `type R is { ... } where self.head < self.capacity;` | Alanlar arası değişmez | Alanları birbirini kısıtlayan kayıtlar (halka arabellekler, aralıklar) |
-| Fonksiyon `requires` | `fn f(a: Int, b: Int) where requires b != 0` | Parametreler arası önkoşul | İki veya daha fazla argüman arasındaki ilişkiler |
+| Fonksiyon `requires` | `fn f(a: Int, b: Int) requires b != 0` | Parametreler arası önkoşul | İki veya daha fazla argüman arasındaki ilişkiler |
 | Fonksiyon `ensures` | `where ensures result >= lo && result <= hi` | `result` üzerinde sonkoşul | Aşağı akış çağıranları için çıktı özelliklerini garanti etme |
 | Bağımlı `meta` parametresi | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Derleme zamanı boyut parametresi | Sabit diziler olmadan parametreleştirilmiş uzunluk/boyut sınırları |
 

@@ -3,7 +3,7 @@ title: Scripts shell
 description: "Scripts shell de qualité production avec échappement sûr vis-à-vis des types, concurrence structurée, DSL de commandes typés et vérification."
 locale: "fr"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c7bcb31bab22e9c7"
+canonicalSha256: "369df744df8dbdee"
 slug: "/fr/docs/cookbook/shell-scripting"
 ---
 
@@ -52,7 +52,7 @@ fn main() {
 | Besoin | API | Échappé automatiquement ? | Notes |
 |---|---|---|---|
 | Commande rapide avec variables interpolées | `sh#"cmd ${arg}".run_check().await?` | Oui (`ShellEscape`) | Choix par défaut ; échoue si le code de sortie est non nul |
-| Inspecter le code de sortie sans échouer s’il est non nul | `sh#"cmd ${arg}".run().await?` | Oui (`ShellEscape`) | Retourne `CommandOutput` avec `status`, `text()`, `stderr_text()` |
+| Inspecter le code de sortie sans échouer s’il est non nul | `sh#"cmd ${arg}".run().await` | Oui (`ShellEscape`) | Retourne `ShellResult` directement avec `code()`, `success()`, `text()`, `stderr()` |
 | Lire une grande sortie stdout ligne par ligne en flux | `stream_lines(cmd)` | Oui | Mémoire constante pour suivre des journaux ou de grands tubes |
 | Arguments programmatiques, variables d’env, délais, tentatives | `Executor` / `Pipeline` | Oui (liste argv) | Idéal pour les bibliothèques réutilisables et les pipelines structurés |
 | Constructeurs de sous-commandes typés | `core.shell.dsl.{git, docker, kubectl}` | Oui | Drapeaux typés et sorties structurées pour les outils CLI courants |
@@ -66,10 +66,12 @@ de leur forme protégée :
 
 `sh#"..."` construit une valeur `ShellCommand` — échappée automatiquement, mais pas encore
 exécutée. Son exécution est une étape distincte et explicite (`.run()` ou
-`.run_check()`, toutes deux `async`), comme dans chaque exemple ci-dessous :
+`.run_check()`, toutes deux `async`), lisant le `ShellContext` local au thread
+actif (`core.shell.context.current_shell_context()`, ou passez un contexte
+explicite avec `.run_in(&ctx)` / `.run_check_in(&ctx)`) :
 
 ```verum
-async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+async fn greet(user_input: &Text) -> Result<(), ShellError> {
     sh#"echo ${user_input}".run_check().await?;     // sûr — même si user_input vaut "'; rm -rf /"
     Result.Ok(())
 }
@@ -79,7 +81,7 @@ Lorsque vous souhaitez réellement injecter du texte shell non échappé (rare, 
 utilisez `$unsafe{...}` à l'intérieur d'un bloc `unsafe` :
 
 ```verum
-async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+async fn tail_service_errors() -> Result<(), ShellError> {
     let raw_pipeline: Text = "grep error | head -10";
     unsafe {
         sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
@@ -93,7 +95,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 ### Exécuter une commande et capturer la sortie {#run-a-command-and-capture-output}
 
 ```verum
-async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+async fn show_current_commit() -> Result<(), ShellError> {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout, espaces de bord supprimés
     print(f"current commit: {hash}");
@@ -107,7 +109,7 @@ async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
 **sur le type cible**, et non chaîné sur la chaîne source :
 
 ```verum
-async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn feature_commit_count() -> Result<Int, ShellError> {
     let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
     let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
         command: "git log --oneline | grep feat: | wc -l".to_text(),
@@ -132,7 +134,7 @@ mount core.encoding.json.{parse, JsonValue, JsonError};
 
 type Pod is { name: Text, ready: Bool };
 
-async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn pod_count() -> Result<Int, ShellError> {
     let result = sh#"kubectl get pods -o json".run_check().await?;
     let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
         command: "kubectl get pods -o json".to_text(),
@@ -158,7 +160,7 @@ vous en dehors du chemin des gestionnaires Weft.
 ### Exécuter des commandes en parallèle {#run-commands-in-parallel}
 
 ```verum
-async fn ci() using [ShellContext] {
+async fn ci() {
     nursery(on_error: fail_fast) {
         spawn sh#"cargo test".run_check();
         spawn sh#"cargo clippy -- -D warnings".run_check();
@@ -170,11 +172,12 @@ async fn ci() using [ShellContext] {
 ### Diffuser en continu une sortie de longue durée {#stream-long-running-output}
 
 ```verum
-async fn tail_logs() using [ShellContext] {
+async fn tail_logs() -> Result<(), ShellError> {
     for await line in stream_lines(&"journalctl -u myservice -f") {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
+    Result.Ok(())
 }
 ```
 
@@ -318,7 +321,7 @@ let token = password(&"GitHub token: ");
 ## Indicateurs de progression {#progress-indicators}
 
 ```verum
-async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+async fn build_and_release() -> Result<(), ShellError> {
     let mut progress = Progress.new("Building", 3);
     sh#"cargo build --release".run_check().await?;        progress.advance();
     sh#"docker build -t app:latest .".run_check().await?; progress.advance();

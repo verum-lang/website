@@ -3,7 +3,7 @@ title: "正規表現マッチング"
 description: "core.text.regex による正規表現 — マッチ、検索、キャプチャ、置換、分割、およびサポートされる構文。"
 locale: "ja"
 canonicalId: "cookbook/regex"
-canonicalSha256: "d6dddd2a6f34073d"
+canonicalSha256: "359345262f9ca1fa"
 slug: "/ja/docs/cookbook/regex"
 ---
 
@@ -64,10 +64,10 @@ fn main() {
 mount core.text.regex.{Regex};
 
 fn check_lines(line: Text) -> Result<Bool, Text> {
-    let anywhere = Regex.new("error").map_err(|e| e.message)?;
-    let at_start = Regex.new("^error").map_err(|e| e.message)?;
-    let at_end = Regex.new("error$").map_err(|e| e.message)?;
-    let exact = Regex.new("^error$").map_err(|e| e.message)?;
+    let anywhere = Regex.new("error").map_err(|e| f"{e}")?;
+    let at_start = Regex.new("^error").map_err(|e| f"{e}")?;
+    let at_end = Regex.new("error$").map_err(|e| f"{e}")?;
+    let exact = Regex.new("^error$").map_err(|e| f"{e}")?;
 
     let _a = anywhere.is_match(line.clone());  // 行が "error" を含む場合に true
     let _b = at_start.is_match(line.clone());  // 行が "error" で始まる場合に true

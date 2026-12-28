@@ -3,7 +3,7 @@ title: 正規表示式比對
 description: "使用 core.text.regex 處理正規表示式 — 比對、搜尋、擷取群組、取代、分割與支援的語法。"
 locale: "zh-tw"
 canonicalId: "cookbook/regex"
-canonicalSha256: "d6dddd2a6f34073d"
+canonicalSha256: "359345262f9ca1fa"
 slug: "/zh-tw/docs/cookbook/regex"
 ---
 
@@ -64,10 +64,10 @@ fn main() {
 mount core.text.regex.{Regex};
 
 fn check_lines(line: Text) -> Result<Bool, Text> {
-    let anywhere = Regex.new("error").map_err(|e| e.message)?;
-    let at_start = Regex.new("^error").map_err(|e| e.message)?;
-    let at_end = Regex.new("error$").map_err(|e| e.message)?;
-    let exact = Regex.new("^error$").map_err(|e| e.message)?;
+    let anywhere = Regex.new("error").map_err(|e| f"{e}")?;
+    let at_start = Regex.new("^error").map_err(|e| f"{e}")?;
+    let at_end = Regex.new("error$").map_err(|e| f"{e}")?;
+    let exact = Regex.new("^error$").map_err(|e| f"{e}")?;
 
     let _a = anywhere.is_match(line.clone());  // 若 line 包含 "error" 則為 true
     let _b = at_start.is_match(line.clone());  // 若 line 以 "error" 開頭則為 true

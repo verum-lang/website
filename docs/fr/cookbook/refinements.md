@@ -3,7 +3,7 @@ title: "Des motifs de raffinement que vous utiliserez vraiment"
 description: "Modélisation métier avec les types de raffinement — les idiomes courants et leurs compromis."
 locale: "fr"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b2c5f61abf7c5ecb"
+canonicalSha256: "7227af34f1a7aae7"
 slug: "/fr/docs/cookbook/refinements"
 ---
 
@@ -48,7 +48,7 @@ fn main() {
 |---|---|---|---|
 | Raffinement de type en ligne | `Int { self > 0 }` | Valeur unique ou alias | Scalaires métier réutilisables (`Port`, `Percentage`, `NonEmpty<T>`) |
 | `where` sur l’ensemble de l’enregistrement | `type R is { ... } where self.head < self.capacity;` | Invariant inter-champs | Enregistrements dont les champs se contraignent mutuellement (tampons circulaires, intervalles) |
-| `requires` de fonction | `fn f(a: Int, b: Int) where requires b != 0` | Précondition inter-paramètres | Relations entre deux arguments ou plus |
+| `requires` de fonction | `fn f(a: Int, b: Int) requires b != 0` | Précondition inter-paramètres | Relations entre deux arguments ou plus |
 | `ensures` de fonction | `where ensures result >= lo && result <= hi` | Postcondition sur `result` | Garantir des propriétés de sortie pour les appelants en aval |
 | Paramètre `meta` dépendant | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Paramètre de taille à la compilation | Bornes de longueur/dimension paramétrées sans tableaux de taille fixe |
 

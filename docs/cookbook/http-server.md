@@ -189,8 +189,10 @@ fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
 
 ```verum
 mount core.context.standard.{Database};
+mount core.encoding.json;
 mount core.net.http.{Response, StatusCode};
 mount core.net.weft.error.{WeftError};
+mount core.net.weft.response_ext.{resp_json};
 
 async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
@@ -198,16 +200,14 @@ async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
     match maybe_user {
         Maybe.Some(u) => {
-            let body = json#"""
+            let doc = json#"""
                 {
                     "id":    ${u.id},
                     "name":  ${u.name},
                     "email": ${u.email}
                 }
-            """.into_bytes();
-            Result.Ok(Response.new(StatusCode.ok())
-                .header("content-type", "application/json")
-                .body(body))
+            """;
+            Result.Ok(resp_json(json.stringify(&doc)))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
     }
@@ -285,10 +285,9 @@ Named `StatusCode` constructors are `ok()`, `created()`, `no_content()`,
 For concise responses, `core.net.weft.response_ext` exports free functions:
 `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`,
 `resp_bad_request`, `resp_internal_error`, `resp_with_header`,
-`resp_with_body_text`, and `resp_with_body_bytes`. `resp_json(body: Text)`
-sets `content-type: application/json` and `content-length` for an already
-serialized JSON string (for example from `json.stringify(&value)` or a
-`json#"""..."""` literal).
+`resp_with_body_text`, and `resp_with_body_bytes`. `resp_json(body: Text)` sets `content-type: application/json` and
+`content-length` for an already serialized JSON `Text` (for example from
+`json.stringify(&value)` on a `JsonValue` or `json#"""..."""` literal).
 
 :::
 
@@ -340,9 +339,9 @@ shared `CancellationToken`. For custom TCP loops, pair `core.net.shutdown.Gracef
 
 ## Backpressure
 
-In Weft, `ListenerConfig` enforces both a global concurrency limit
-(`with_max_connections`, default `10_000`) and a per-peer-IP cap
-(`with_per_ip_max`, default `100`), while `ConcurrencyLimitLayer`
+In Weft, `WeftApp.with_max_connections` configures the global concurrency
+limit (default `10_000`) and `ListenerConfig.with_per_ip_max` configures
+the per-peer-IP cap (default `100`), while `ConcurrencyLimitLayer`
 (`core.net.weft.backpressure`) bounds in-flight handler calls with fail-fast
 `503 Service Unavailable` shedding.
 

@@ -3,7 +3,7 @@ title: コレクション
 description: List、Map、Set、Deque、BinaryHeap、BTreeMap — あらゆる操作のためのイディオムとレシピ。
 locale: "ja"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/ja/docs/cookbook/collections"
 ---
 
@@ -61,7 +61,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // キー不在でパニック
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -189,9 +189,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - 所有権付き T（xs を消費）
 
-for (k, v) in &map { ... }            // 宣言上の Map 反復は (K, V) を生成
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // 所有権付き K, V
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // 所有権付き (K, V)（map を消費）
 ```
 
 Map において、`iter_mut` と `values_mut` は借用された値を返し、一方で `drain` はエントリを削除して所有権付きの `(K, V)` ペアを返します。テーブル構造を変更する前に、イテレータおよび未解放の借用を終了させてください。イテレータの制限については [Map サポート](/ja/docs/stdlib/collections#map-support) を参照してください。
@@ -373,15 +373,16 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// 範囲クエリ:
-for (k, v) in m.range(1..3) { ... }   // 1 と 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// 順序付き反復による範囲絞り込み（BTreeMap.range は RangeBounds<K> を要求しますが、
+// 組み込みの Range 型はまだこれを実装していません）:
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 と 2
+}
 ```
 
-**順序付きの反復**や**範囲クエリ**が必要な場合は `BTreeMap` を使用します。単純なキー検索では `Map`（ハッシュ）のほうが高速ですが、順序は保持されません。
+**順序付きの反復**やソート済みキーの走査（`first_key_value`、`last_key_value`、`keys`、`values`）が必要な場合は `BTreeMap` を使用します。単純なキー検索では `Map`（ハッシュ）のほうが高速ですが、順序は保持されません。
 
 ## 容量と再確保 {#capacity-and-reallocation}
 

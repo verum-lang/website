@@ -3,7 +3,7 @@ title: Коллекции
 description: List, Map, Set, Deque, BinaryHeap, BTreeMap — идиомы и рецепты для каждой операции.
 locale: "ru"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/ru/docs/cookbook/collections"
 ---
 
@@ -66,7 +66,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // паникует при отсутствии ключа
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -212,9 +212,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - владеемый T (потребляет xs)
 
-for (k, v) in &map { ... }            // объявленная итерация по Map даёт (K, V)
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // владеемые K, V
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // владеемые (K, V) (потребляет map)
 ```
 
 Для `Map` методы `iter_mut` и `values_mut` возвращают заимствованные значения, тогда как
@@ -408,17 +408,19 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// Запросы по диапазону:
-for (k, v) in m.range(1..3) { ... }   // 1 и 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// Ограниченный срез через упорядоченную итерацию (BTreeMap.range ожидает RangeBounds<K>,
+// который встроенные типы Range пока не реализуют):
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 и 2
+}
 ```
 
-Используйте `BTreeMap`, когда вам нужна **упорядоченная итерация** или **запросы по
-диапазону**. `Map` (хэш-таблица) быстрее для обычного поиска по ключу, но не
-сохраняет порядок.
+Используйте `BTreeMap`, когда вам нужна **упорядоченная итерация** или обход
+отсортированных ключей (`first_key_value`, `last_key_value`, `keys`, `values`).
+`Map` (хэш-таблица) быстрее для обычного поиска по ключу, но не сохраняет
+порядок.
 
 ## Ёмкость и перераспределение памяти {#capacity-and-reallocation}
 

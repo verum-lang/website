@@ -62,7 +62,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // panics on missing
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -208,9 +208,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - owned T (consumes xs)
 
-for (k, v) in &map { ... }            // declared Map iteration yields (K, V)
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // owned K, V
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // owned (K, V) (consumes map)
 ```
 
 For Map, `iter_mut` and `values_mut` yield borrowed values, whereas
@@ -404,17 +404,18 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// Range queries:
-for (k, v) in m.range(1..3) { ... }   // 1 and 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// Bounded slice via ordered iteration (BTreeMap.range expects RangeBounds<K>,
+// which built-in Range types do not yet implement):
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 and 2
+}
 ```
 
-Use `BTreeMap` when you need **ordered iteration** or **range
-queries**. `Map` (hashed) is faster for plain key lookup but
-doesn't maintain order.
+Use `BTreeMap` when you need **ordered iteration** or sorted key
+traversal (`first_key_value`, `last_key_value`, `keys`, `values`).
+`Map` (hashed) is faster for plain key lookup but doesn't maintain order.
 
 ## Capacity and reallocation
 

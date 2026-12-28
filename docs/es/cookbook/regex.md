@@ -3,7 +3,7 @@ title: Coincidencia con expresiones regulares
 description: Expresiones regulares con core.text.regex — coincidencia, búsqueda, capturas, reemplazo, división y sintaxis admitida.
 locale: "es"
 canonicalId: "cookbook/regex"
-canonicalSha256: "d6dddd2a6f34073d"
+canonicalSha256: "359345262f9ca1fa"
 slug: "/es/docs/cookbook/regex"
 ---
 
@@ -75,10 +75,10 @@ completa.
 mount core.text.regex.{Regex};
 
 fn check_lines(line: Text) -> Result<Bool, Text> {
-    let anywhere = Regex.new("error").map_err(|e| e.message)?;
-    let at_start = Regex.new("^error").map_err(|e| e.message)?;
-    let at_end = Regex.new("error$").map_err(|e| e.message)?;
-    let exact = Regex.new("^error$").map_err(|e| e.message)?;
+    let anywhere = Regex.new("error").map_err(|e| f"{e}")?;
+    let at_start = Regex.new("^error").map_err(|e| f"{e}")?;
+    let at_end = Regex.new("error$").map_err(|e| f"{e}")?;
+    let exact = Regex.new("^error$").map_err(|e| f"{e}")?;
 
     let _a = anywhere.is_match(line.clone());  // true si la línea contiene "error"
     let _b = at_start.is_match(line.clone());  // true si la línea empieza por "error"

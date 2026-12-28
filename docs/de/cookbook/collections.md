@@ -3,7 +3,7 @@ title: Sammlungen (Collections)
 description: List, Map, Set, Deque, BinaryHeap, BTreeMap — Idiome und Rezepte für jede Operation.
 locale: "de"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/de/docs/cookbook/collections"
 ---
 
@@ -66,7 +66,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // Panic bei fehlendem Schlüssel
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -212,9 +212,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - mit Eigentum T (konsumiert xs)
 
-for (k, v) in &map { ... }            // deklarierte Map-Iteration liefert (K, V)
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // mit Eigentum K, V
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // mit Eigentum (K, V) (konsumiert map)
 ```
 
 Bei `Map` liefern `iter_mut` und `values_mut` geborgte Werte, während
@@ -408,15 +408,17 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// Bereichsabfragen:
-for (k, v) in m.range(1..3) { ... }   // 1 und 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// Begrenzter Ausschnitt über geordnete Iteration (BTreeMap.range erwartet RangeBounds<K>,
+// was eingebaute Range-Typen noch nicht implementieren):
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 und 2
+}
 ```
 
-Verwenden Sie `BTreeMap`, wenn Sie **geordnete Iteration** oder **Bereichsabfragen**
+Verwenden Sie `BTreeMap`, wenn Sie **geordnete Iteration** oder eine sortierte
+Schlüssel-Traversierung (`first_key_value`, `last_key_value`, `keys`, `values`)
 benötigen. `Map` (gehasht) ist bei reinen Schlüssel-Lookups schneller, behält aber
 keine Reihenfolge bei.
 

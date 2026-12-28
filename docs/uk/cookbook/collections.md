@@ -3,7 +3,7 @@ title: "Колекції"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap — ідіоми та рецепти для кожної операції."
 locale: "uk"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/uk/docs/cookbook/collections"
 ---
 
@@ -66,7 +66,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // панікує, якщо ключ відсутній
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -212,9 +212,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - власний T (поглинає xs)
 
-for (k, v) in &map { ... }            // оголошена ітерація Map повертає (K, V)
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // власні K, V
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // власні (K, V) (поглинає map)
 ```
 
 Для Map `iter_mut` та `values_mut` повертають запозичені значення, тоді як
@@ -410,17 +410,18 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// Запити за діапазоном:
-for (k, v) in m.range(1..3) { ... }   // 1 та 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// Обмежений зріз через упорядковану ітерацію (BTreeMap.range очікує RangeBounds<K>,
+// який вбудовані типи Range ще не реалізують):
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 та 2
+}
 ```
 
 Використовуйте `BTreeMap`, коли вам потрібна **впорядкована ітерація** або
-**запити за діапазоном**. `Map` (гешована) швидша для звичайного пошуку
-за ключем, але не підтримує порядок.
+обхід відсортованих ключів (`first_key_value`, `last_key_value`, `keys`, `values`).
+`Map` (гешована) швидша для звичайного пошуку за ключем, але не підтримує порядок.
 
 ## Місткість і повторне виділення пам’яті {#capacity-and-reallocation}
 

@@ -3,7 +3,7 @@ title: 真正实用的精化模式
 description: 使用精化类型进行领域建模——常见习惯用法及其权衡。
 locale: "zh"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b2c5f61abf7c5ecb"
+canonicalSha256: "7227af34f1a7aae7"
 slug: "/zh/docs/cookbook/refinements"
 ---
 
@@ -42,7 +42,7 @@ fn main() {
 |---|---|---|---|
 | 内联类型精化 | `Int { self > 0 }` | 单个值或类型别名 | 可复用的领域标量（`Port`、`Percentage`、`NonEmpty<T>`） |
 | 整条记录 `where` | `type R is { ... } where self.head < self.capacity;` | 跨字段不变量 | 字段之间互相约束的结构体（环形缓冲区、区间） |
-| 函数 `requires` | `fn f(a: Int, b: Int) where requires b != 0` | 跨参数前置条件 | 两个或多个实参之间的约束关系 |
+| 函数 `requires` | `fn f(a: Int, b: Int) requires b != 0` | 跨参数前置条件 | 两个或多个实参之间的约束关系 |
 | 函数 `ensures` | `where ensures result >= lo && result <= hi` | 对 `result` 的后置条件 | 为下游调用方保证输出满足的性质 |
 | 依赖 `meta` 参数 | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | 编译期大小参数 | 无需定长数组的参数化长度/维度边界 |
 

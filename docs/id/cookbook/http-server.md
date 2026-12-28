@@ -3,7 +3,7 @@ title: Server HTTP
 description: Bangun server HTTP bertipe dengan perutean Weft, DI konteks, ekstraksi JSON, penutupan anggun, tekanan balik, middleware, dan TLS.
 locale: "id"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "ddc87f8dd81d3ebf"
+canonicalSha256: "0a31eb66d9ac3a17"
 slug: "/id/docs/cookbook/http-server"
 ---
 
@@ -200,8 +200,10 @@ fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
 
 ```verum
 mount core.context.standard.{Database};
+mount core.encoding.json;
 mount core.net.http.{Response, StatusCode};
 mount core.net.weft.error.{WeftError};
+mount core.net.weft.response_ext.{resp_json};
 
 async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
@@ -209,16 +211,14 @@ async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
     match maybe_user {
         Maybe.Some(u) => {
-            let body = json#"""
+            let doc = json#"""
                 {
                     "id":    ${u.id},
                     "name":  ${u.name},
                     "email": ${u.email}
                 }
-            """.into_bytes();
-            Result.Ok(Response.new(StatusCode.ok())
-                .header("content-type", "application/json")
-                .body(body))
+            """;
+            Result.Ok(resp_json(json.stringify(&doc)))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
     }
@@ -305,8 +305,8 @@ Untuk respons ringkas, `core.net.weft.response_ext` mengekspor fungsi bebas:
 `resp_bad_request`, `resp_internal_error`, `resp_with_header`,
 `resp_with_body_text`, dan `resp_with_body_bytes`. `resp_json(body: Text)`
 menetapkan `content-type: application/json` dan `content-length` untuk
-string JSON yang sudah diserialisasi (misalnya dari `json.stringify(&value)`
-atau literal `json#"""..."""`).
+`Text` JSON yang sudah diserialisasi (misalnya dari `json.stringify(&value)`
+pada `JsonValue` atau literal `json#"""..."""`).
 
 :::
 
@@ -361,11 +361,12 @@ dengan future sinyal. Lihat
 
 ## Tekanan balik {#backpressure}
 
-Di Weft, `ListenerConfig` menegakkan batas konkurensi global
-(`with_max_connections`, bawaan `10_000`) dan batas per-IP mitra
-(`with_per_ip_max`, bawaan `100`), sementara `ConcurrencyLimitLayer`
-(`core.net.weft.backpressure`) membatasi pemanggilan penangan aktif dengan
-pelepasan beban fail-fast `503 Service Unavailable`.
+Di Weft, `WeftApp.with_max_connections` mengonfigurasi batas konkurensi
+global (bawaan `10_000`) dan `ListenerConfig.with_per_ip_max`
+mengonfigurasi batas per-IP mitra (bawaan `100`), sementara
+`ConcurrencyLimitLayer` (`core.net.weft.backpressure`) membatasi
+pemanggilan penangan aktif dengan pelepasan beban fail-fast
+`503 Service Unavailable`.
 
 Dalam kalang accept asinkron kustom, gunakan
 `core.async.semaphore.AsyncSemaphore` (padanan asinkron untuk

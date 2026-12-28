@@ -3,7 +3,7 @@ title: "Viết kịch bản shell"
 description: "Kịch bản shell chuẩn sản xuất với cơ chế thoát chuỗi an toàn kiểu, đồng thời có cấu trúc, DSL lệnh định kiểu và kiểm chứng."
 locale: "vi"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c7bcb31bab22e9c7"
+canonicalSha256: "369df744df8dbdee"
 slug: "/vi/docs/cookbook/shell-scripting"
 ---
 
@@ -55,7 +55,7 @@ fn main() {
 | Nhu cầu | API | Tự động thoát chuỗi? | Ghi chú |
 |---|---|---|---|
 | Lệnh nhanh có nội suy biến | `sh#"cmd ${arg}".run_check().await?` | Có (`ShellEscape`) | Lựa chọn mặc định; báo lỗi khi mã thoát khác 0 |
-| Kiểm tra mã thoát mà không thất bại khi khác 0 | `sh#"cmd ${arg}".run().await?` | Có (`ShellEscape`) | Trả về `CommandOutput` gồm `status`, `text()`, `stderr_text()` |
+| Kiểm tra mã thoát mà không thất bại khi khác 0 | `sh#"cmd ${arg}".run().await` | Có (`ShellEscape`) | Trả về trực tiếp `ShellResult` với `code()`, `success()`, `text()`, `stderr()` |
 | Truyền luồng stdout lớn theo từng dòng | `stream_lines(cmd)` | Có | Bộ nhớ hằng số khi theo dõi log hoặc đường ống dữ liệu lớn |
 | Đối số lập trình, biến môi trường, thời gian chờ, thử lại | `Executor` / `Pipeline` | Có (danh sách argv) | Tốt nhất cho thư viện tái sử dụng và pipeline có cấu trúc |
 | Trình dựng lệnh con định kiểu | `core.shell.dsl.{git, docker, kubectl}` | Có | Cờ lệnh định kiểu và đầu ra có cấu trúc cho các công cụ CLI phổ biến |
@@ -68,11 +68,12 @@ vậy dữ liệu người dùng không thể thoát ra khỏi dạng trích d�
 
 `sh#"..."` tạo ra một giá trị `ShellCommand` — đã được tự động thoát chuỗi,
 nhưng chưa chạy. Việc thực thi nó là một bước riêng biệt, tường minh
-(`.run()` hoặc `.run_check()`, cả hai đều là `async`), giống như mọi ví dụ
-bên dưới:
+(`.run()` hoặc `.run_check()`, cả hai đều là `async`), đọc `ShellContext`
+cục bộ theo luồng hiện hành (`core.shell.context.current_shell_context()`,
+hoặc truyền một ngữ cảnh tường minh bằng `.run_in(&ctx)` / `.run_check_in(&ctx)`):
 
 ```verum
-async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+async fn greet(user_input: &Text) -> Result<(), ShellError> {
     sh#"echo ${user_input}".run_check().await?;     // an toàn — ngay cả khi user_input là "'; rm -rf /"
     Result.Ok(())
 }
@@ -82,7 +83,7 @@ Khi bạn thực sự muốn chèn văn bản shell thô chưa thoát chuỗi (h
 nguy hiểm), hãy dùng `$unsafe{...}` bên trong một khối `unsafe`:
 
 ```verum
-async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+async fn tail_service_errors() -> Result<(), ShellError> {
     let raw_pipeline: Text = "grep error | head -10";
     unsafe {
         sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
@@ -96,7 +97,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 ### Chạy lệnh và thu giữ đầu ra {#run-a-command-and-capture-output}
 
 ```verum
-async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+async fn show_current_commit() -> Result<(), ShellError> {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout, đã cắt khoảng trắng hai đầu
     print(f"current commit: {hash}");
@@ -110,7 +111,7 @@ async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
 `from_str` được gọi **trên kiểu đích**, chứ không gọi nối tiếp từ chuỗi nguồn:
 
 ```verum
-async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn feature_commit_count() -> Result<Int, ShellError> {
     let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
     let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
         command: "git log --oneline | grep feat: | wc -l".to_text(),
@@ -135,7 +136,7 @@ mount core.encoding.json.{parse, JsonValue, JsonError};
 
 type Pod is { name: Text, ready: Bool };
 
-async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn pod_count() -> Result<Int, ShellError> {
     let result = sh#"kubectl get pods -o json".run_check().await?;
     let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
         command: "kubectl get pods -o json".to_text(),
@@ -161,7 +162,7 @@ thực hiện điều đó bên ngoài luồng xử lý Weft.
 ### Chạy lệnh song song {#run-commands-in-parallel}
 
 ```verum
-async fn ci() using [ShellContext] {
+async fn ci() {
     nursery(on_error: fail_fast) {
         spawn sh#"cargo test".run_check();
         spawn sh#"cargo clippy -- -D warnings".run_check();
@@ -173,11 +174,12 @@ async fn ci() using [ShellContext] {
 ### Truyền luồng đầu ra chạy dài {#stream-long-running-output}
 
 ```verum
-async fn tail_logs() using [ShellContext] {
+async fn tail_logs() -> Result<(), ShellError> {
     for await line in stream_lines(&"journalctl -u myservice -f") {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
+    Result.Ok(())
 }
 ```
 
@@ -323,7 +325,7 @@ let token = password(&"GitHub token: ");
 ## Chỉ báo tiến trình {#progress-indicators}
 
 ```verum
-async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+async fn build_and_release() -> Result<(), ShellError> {
     let mut progress = Progress.new("Building", 3);
     sh#"cargo build --release".run_check().await?;        progress.advance();
     sh#"docker build -t app:latest .".run_check().await?; progress.advance();

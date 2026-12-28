@@ -3,7 +3,7 @@ title: "集合型別"
 description: "List、Map、Set、Deque、BinaryHeap、BTreeMap —— 各種操作的慣用法與實務範例。"
 locale: "zh-tw"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/zh-tw/docs/cookbook/collections"
 ---
 
@@ -61,7 +61,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // 鍵不存在時會觸發 panic
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -190,9 +190,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - 具所有權的 T（消耗 xs）
 
-for (k, v) in &map { ... }            // 宣告的 Map 疊代會產出 (K, V)
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // 具所有權的 K, V
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // 具所有權的 (K, V)（消耗 map）
 ```
 
 對於 `Map`，`iter_mut` 與 `values_mut` 會產出借用的值，而 `drain` 則會移除項目並產出具所有權的 `(K, V)` 配對。請在變更雜湊表結構前，先結束所有疊代器與仍存在的借用。疊代器限制請參閱 [Map 支援狀態](/zh-tw/docs/stdlib/collections#map-support)。
@@ -372,15 +372,16 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// 範圍查詢：
-for (k, v) in m.range(1..3) { ... }   // 1 與 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// 透過有序疊代進行有界切片（BTreeMap.range 預期接收 RangeBounds<K>，
+// 但內建 Range 型別目前尚未實作該協定）：
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 與 2
+}
 ```
 
-當你需要**有序疊代**或**範圍查詢**時，請選用 `BTreeMap`。`Map`（基於雜湊）在單純的鍵值查詢上速度更快，但不會維護順序。
+當你需要**有序疊代**或已排序的鍵走訪（`first_key_value`、`last_key_value`、`keys`、`values`）時，請選用 `BTreeMap`。`Map`（基於雜湊）在單純的鍵值查詢上速度更快，但不會維護順序。
 
 ## 容量與重新配置 {#capacity-and-reallocation}
 

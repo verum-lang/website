@@ -3,7 +3,7 @@ title: "Koleksiyonlar"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap — her işlem için deyimler ve tarifler."
 locale: "tr"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/tr/docs/cookbook/collections"
 ---
 
@@ -66,7 +66,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // eksik olduğunda panikler
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -214,9 +214,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - sahipli T (xs'yi tüketir)
 
-for (k, v) in &map { ... }            // bildirilen Map yinelemesi (K, V) üretir
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // sahipli K, V
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // sahipli (K, V) (map'i tüketir)
 ```
 
 Map için `iter_mut` ve `values_mut` ödünç alınmış değerler üretirken, `drain`
@@ -411,16 +411,18 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// Aralık sorguları:
-for (k, v) in m.range(1..3) { ... }   // 1 ve 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// Sıralı yineleme ile sınırlı dilim (BTreeMap.range, yerleşik Range türlerinin
+// henüz uygulamadığı RangeBounds<K> bekler):
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 ve 2
+}
 ```
 
-**Sıralı yineleme** veya **aralık sorguları** gerektiğinde `BTreeMap`
-kullanın. `Map` (karma tabanlı), düz anahtar araması için daha hızlıdır ancak
+**Sıralı yineleme** veya sıralı anahtar dolaşımı (`first_key_value`,
+`last_key_value`, `keys`, `values`) gerektiğinde `BTreeMap` kullanın.
+`Map` (karma tabanlı), düz anahtar araması için daha hızlıdır ancak
 sırayı korumaz.
 
 ## Kapasite ve yeniden ayırma {#capacity-and-reallocation}

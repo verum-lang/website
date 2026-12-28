@@ -3,7 +3,7 @@ title: Pola penyempurnaan yang benar-benar akan Anda gunakan
 description: Pemodelan domain dengan tipe penyempurnaan — idiom umum dan pertukarannya.
 locale: "id"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b2c5f61abf7c5ecb"
+canonicalSha256: "7227af34f1a7aae7"
 slug: "/id/docs/cookbook/refinements"
 ---
 
@@ -48,7 +48,7 @@ fn main() {
 |---|---|---|---|
 | Penyempurnaan tipe sebaris | `Int { self > 0 }` | Nilai tunggal atau alias | Skalar domain yang dapat digunakan kembali (`Port`, `Percentage`, `NonEmpty<T>`) |
 | `where` seluruh rekaman | `type R is { ... } where self.head < self.capacity;` | Invarian lintas bidang | Struktur yang bidang-bidangnya saling membatasi (ring buffer, interval) |
-| `requires` fungsi | `fn f(a: Int, b: Int) where requires b != 0` | Prakondisi lintas parameter | Hubungan antara dua atau lebih argumen |
+| `requires` fungsi | `fn f(a: Int, b: Int) requires b != 0` | Prakondisi lintas parameter | Hubungan antara dua atau lebih argumen |
 | `ensures` fungsi | `where ensures result >= lo && result <= hi` | Pascakondisi pada `result` | Menjamin properti keluaran bagi pemanggil hilir |
 | Parameter `meta` dependen | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Parameter ukuran waktu kompilasi | Batas panjang/dimensi berparameter tanpa larik tetap |
 

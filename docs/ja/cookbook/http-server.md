@@ -3,7 +3,7 @@ title: "HTTP サーバー"
 description: "Weft ルーティング、コンテキスト DI、JSON 抽出、グレースフルシャットダウン、バックプレッシャー、ミドルウェア、TLS を備えた型付き HTTP サーバーを構築します。"
 locale: "ja"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "ddc87f8dd81d3ebf"
+canonicalSha256: "0a31eb66d9ac3a17"
 slug: "/ja/docs/cookbook/http-server"
 ---
 
@@ -168,8 +168,10 @@ fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
 
 ```verum
 mount core.context.standard.{Database};
+mount core.encoding.json;
 mount core.net.http.{Response, StatusCode};
 mount core.net.weft.error.{WeftError};
+mount core.net.weft.response_ext.{resp_json};
 
 async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
@@ -177,16 +179,14 @@ async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
     match maybe_user {
         Maybe.Some(u) => {
-            let body = json#"""
+            let doc = json#"""
                 {
                     "id":    ${u.id},
                     "name":  ${u.name},
                     "email": ${u.email}
                 }
-            """.into_bytes();
-            Result.Ok(Response.new(StatusCode.ok())
-                .header("content-type", "application/json")
-                .body(body))
+            """;
+            Result.Ok(resp_json(json.stringify(&doc)))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
     }
@@ -245,7 +245,7 @@ Weft の型付きエクストラクタを使用する場合は、ペイロード
 
 名前付きの `StatusCode` コンストラクタには `ok()`、`created()`、`no_content()`、`bad_request()`、`unauthorized()`、`forbidden()`、`not_found()`、および `internal_server_error()` があり、任意のコードには `StatusCode.new(code)` を使用します。
 
-簡潔なレスポンス構築のため、`core.net.weft.response_ext` は自由関数として `resp_status`、`resp_ok`、`resp_text`、`resp_json`、`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_with_header`、`resp_with_body_text`、および `resp_with_body_bytes` をエクスポートしています。`resp_json(body: Text)` はすでにシリアライズされた JSON 文字列（例：`json.stringify(&value)` や `json#"""..."""` リテラルによるもの）に対して `content-type: application/json` と `content-length` を設定します。
+簡潔なレスポンス構築のため、`core.net.weft.response_ext` は自由関数として `resp_status`、`resp_ok`、`resp_text`、`resp_json`、`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_with_header`、`resp_with_body_text`、および `resp_with_body_bytes` をエクスポートしています。`resp_json(body: Text)` はすでにシリアライズされた JSON `Text`（例：`JsonValue` に対する `json.stringify(&value)` や `json#"""..."""` リテラルによるもの）に対して `content-type: application/json` と `content-length` を設定します。
 
 :::
 
@@ -288,7 +288,7 @@ accept ループと並行して `server_stop_signal()` を実行します。Weft
 
 ## バックプレッシャー {#backpressure}
 
-Weft では、`ListenerConfig` がグローバルな同時接続数制限（`with_max_connections`、デフォルト `10_000`）とピア IP ごとの上限（`with_per_ip_max`、デフォルト `100`）の両方を強制し、`ConcurrencyLimitLayer`（`core.net.weft.backpressure`）がフェイルファストな `503 Service Unavailable` シェディングによってインフライトのハンドラ呼び出し数を制限します。
+Weft では、`WeftApp.with_max_connections` がグローバルな同時接続数制限（デフォルト `10_000`）を設定し、`ListenerConfig.with_per_ip_max` がピア IP ごとの上限（デフォルト `100`）を設定する一方で、`ConcurrencyLimitLayer`（`core.net.weft.backpressure`）がフェイルファストな `503 Service Unavailable` シェディングによってインフライトのハンドラ呼び出し数を制限します。
 
 カスタムの非同期 accept ループでは、`core.async.semaphore.AsyncSemaphore`（スレッドブロッキング型の `core.sync.semaphore.Semaphore` に対応する非同期版）を使用してください。`AsyncSemaphore.acquire().await` は `Result<SemaphorePermit, SemaphoreError>` を返します：
 

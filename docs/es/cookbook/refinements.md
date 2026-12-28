@@ -3,7 +3,7 @@ title: Patrones de refinamiento que realmente usarás
 description: Modelado de dominio con tipos de refinamiento — los modismos habituales y sus compromisos.
 locale: "es"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b2c5f61abf7c5ecb"
+canonicalSha256: "7227af34f1a7aae7"
 slug: "/es/docs/cookbook/refinements"
 ---
 
@@ -49,7 +49,7 @@ fn main() {
 |---|---|---|---|
 | Refinamiento de tipo en línea | `Int { self > 0 }` | Valor único o alias | Escalares de dominio reutilizables (`Port`, `Percentage`, `NonEmpty<T>`) |
 | `where` de registro completo | `type R is { ... } where self.head < self.capacity;` | Invariante entre campos | Registros cuyos campos se restringen entre sí (búferes circulares, intervalos) |
-| `requires` de función | `fn f(a: Int, b: Int) where requires b != 0` | Precondición entre parámetros | Relaciones entre dos o más argumentos |
+| `requires` de función | `fn f(a: Int, b: Int) requires b != 0` | Precondición entre parámetros | Relaciones entre dos o más argumentos |
 | `ensures` de función | `where ensures result >= lo && result <= hi` | Poscondición sobre `result` | Garantizar propiedades de salida para los invocadores aguas abajo |
 | Parámetro `meta` dependiente | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Parámetro de tamaño en tiempo de compilación | Cotas parametrizadas de longitud o dimensión sin arreglos fijos |
 

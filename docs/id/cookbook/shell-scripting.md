@@ -3,7 +3,7 @@ title: Pembuatan skrip shell
 description: "Skrip shell bermutu produksi dengan escape aman-tipe, konkurensi terstruktur, DSL perintah bertipe, dan verifikasi."
 locale: "id"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c7bcb31bab22e9c7"
+canonicalSha256: "369df744df8dbdee"
 slug: "/id/docs/cookbook/shell-scripting"
 ---
 
@@ -53,7 +53,7 @@ fn main() {
 | Kebutuhan | API | Di-escape otomatis? | Catatan |
 |---|---|---|---|
 | Perintah cepat dengan variabel terinterpolasi | `sh#"cmd ${arg}".run_check().await?` | Ya (`ShellEscape`) | Pilihan bawaan; gagal pada kode keluar bukan nol |
-| Memeriksa kode keluar tanpa gagal pada nilai bukan nol | `sh#"cmd ${arg}".run().await?` | Ya (`ShellEscape`) | Mengembalikan `CommandOutput` dengan `status`, `text()`, `stderr_text()` |
+| Memeriksa kode keluar tanpa gagal pada nilai bukan nol | `sh#"cmd ${arg}".run().await` | Ya (`ShellEscape`) | Mengembalikan `ShellResult` secara langsung dengan `code()`, `success()`, `text()`, `stderr()` |
 | Mengalirkan stdout besar baris demi baris | `stream_lines(cmd)` | Ya | Memori konstan untuk memantau log atau pipa besar |
 | Argumen terprogram, variabel lingkungan, batas waktu, percobaan ulang | `Executor` / `Pipeline` | Ya (daftar argv) | Terbaik untuk pustaka yang dapat digunakan kembali dan alur pipa terstruktur |
 | Pembangun subperintah bertipe | `core.shell.dsl.{git, docker, kubectl}` | Ya | Flag bertipe dan keluaran terstruktur untuk perkakas CLI umum |
@@ -66,11 +66,12 @@ data pengguna tidak dapat keluar dari bentuk terpetiknya:
 
 `sh#"..."` membangun nilai `ShellCommand` — sudah di-escape otomatis, tetapi
 belum dijalankan. Mengeksekusinya adalah langkah eksplisit yang terpisah
-(`.run()` atau `.run_check()`, keduanya `async`), sama seperti setiap contoh
-di bawah:
+(`.run()` atau `.run_check()`, keduanya `async`), membaca `ShellContext`
+lokal-utas yang aktif (`core.shell.context.current_shell_context()`, atau
+teruskan konteks eksplisit dengan `.run_in(&ctx)` / `.run_check_in(&ctx)`):
 
 ```verum
-async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+async fn greet(user_input: &Text) -> Result<(), ShellError> {
     sh#"echo ${user_input}".run_check().await?;     // aman — bahkan jika user_input adalah "'; rm -rf /"
     Result.Ok(())
 }
@@ -80,7 +81,7 @@ Ketika Anda benar-benar ingin menyambungkan teks shell tanpa escape (jarang,
 berbahaya), gunakan `$unsafe{...}` di dalam blok `unsafe`:
 
 ```verum
-async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+async fn tail_service_errors() -> Result<(), ShellError> {
     let raw_pipeline: Text = "grep error | head -10";
     unsafe {
         sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
@@ -94,7 +95,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 ### Menjalankan perintah dan menangkap keluaran {#run-a-command-and-capture-output}
 
 ```verum
-async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+async fn show_current_commit() -> Result<(), ShellError> {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout, sudah dipangkas
     print(f"current commit: {hash}");
@@ -108,7 +109,7 @@ async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
 yang dipanggil **pada tipe target**, bukan dirangkai dari string sumber:
 
 ```verum
-async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn feature_commit_count() -> Result<Int, ShellError> {
     let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
     let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
         command: "git log --oneline | grep feat: | wc -l".to_text(),
@@ -134,7 +135,7 @@ mount core.encoding.json.{parse, JsonValue, JsonError};
 
 type Pod is { name: Text, ready: Bool };
 
-async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn pod_count() -> Result<Int, ShellError> {
     let result = sh#"kubectl get pods -o json".run_check().await?;
     let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
         command: "kubectl get pods -o json".to_text(),
@@ -160,7 +161,7 @@ untuk Anda di luar jalur penangan Weft saat ini.
 ### Menjalankan perintah secara paralel {#run-commands-in-parallel}
 
 ```verum
-async fn ci() using [ShellContext] {
+async fn ci() {
     nursery(on_error: fail_fast) {
         spawn sh#"cargo test".run_check();
         spawn sh#"cargo clippy -- -D warnings".run_check();
@@ -172,11 +173,12 @@ async fn ci() using [ShellContext] {
 ### Mengalirkan keluaran berdurasi panjang {#stream-long-running-output}
 
 ```verum
-async fn tail_logs() using [ShellContext] {
+async fn tail_logs() -> Result<(), ShellError> {
     for await line in stream_lines(&"journalctl -u myservice -f") {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
+    Result.Ok(())
 }
 ```
 
@@ -323,7 +325,7 @@ let token = password(&"GitHub token: ");
 ## Indikator kemajuan {#progress-indicators}
 
 ```verum
-async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+async fn build_and_release() -> Result<(), ShellError> {
     let mut progress = Progress.new("Building", 3);
     sh#"cargo build --release".run_check().await?;        progress.advance();
     sh#"docker build -t app:latest .".run_check().await?; progress.advance();

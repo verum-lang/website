@@ -3,7 +3,7 @@ title: "Costruire uno strumento CLI"
 description: "Argomenti, sottocomandi con core.cli, file di configurazione, catene di errori, codici di uscita e spinner."
 locale: "it"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "7b4ef94543f0a685"
+canonicalSha256: "e9823f315a203b92"
 slug: "/it/docs/cookbook/cli-tool"
 ---
 
@@ -216,11 +216,11 @@ implement AppConfig {
 
 fn decode_app_config(table: &Map<Text, toml.TomlValue>) -> Result<AppConfig, Error> {
     let mut cfg = AppConfig.defaults();
-    if let Maybe.Some(toml.TomlValue.TomlBool(b)) = table.get(&"color") {
-        cfg.color = *b;
+    if let Maybe.Some(toml.TomlValue.TomlBool(b)) = table.get("color") {
+        cfg.color = b;
     }
-    if let Maybe.Some(toml.TomlValue.TomlInt(n)) = table.get(&"jobs") {
-        cfg.jobs = *n;
+    if let Maybe.Some(toml.TomlValue.TomlInt(n)) = table.get("jobs") {
+        cfg.jobs = n;
     }
     Result.Ok(cfg)
 }
@@ -230,7 +230,7 @@ fn load_config() -> Result<AppConfig, Error> {
     let path = env.var_opt(&"MYTOOL_CONFIG")
         .unwrap_or_else(|| f"{home}/.mytool/config.toml");
 
-    match fs.read_to_string(&Path.from(&path)) {
+    match fs.read_to_string(&Path.new(&path)) {
         Result.Ok(text) => {
             let table = toml.parse_table(&text)
                 .map_err(|e| Error.new(f"invalid config at {path}: {e}"))?;

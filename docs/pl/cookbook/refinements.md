@@ -3,7 +3,7 @@ title: Wzorce typów uściślających, których naprawdę użyjesz
 description: Modelowanie dziedziny za pomocą typów uściślających — typowe idiomy i ich kompromisy.
 locale: "pl"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b2c5f61abf7c5ecb"
+canonicalSha256: "7227af34f1a7aae7"
 slug: "/pl/docs/cookbook/refinements"
 ---
 
@@ -49,7 +49,7 @@ fn main() {
 |---|---|---|---|
 | Uściślenie typu w miejscu | `Int { self > 0 }` | Pojedyncza wartość lub alias | Wielokrotnego użytku skalary domenowe (`Port`, `Percentage`, `NonEmpty<T>`) |
 | `where` dla całego rekordu | `type R is { ... } where self.head < self.capacity;` | Niezmiennik między polami | Struktury, których pola wzajemnie się ograniczają (bufory kołowe, przedziały) |
-| `requires` funkcji | `fn f(a: Int, b: Int) where requires b != 0` | Warunek wstępny między parametrami | Zależności między dwoma lub większą liczbą argumentów |
+| `requires` funkcji | `fn f(a: Int, b: Int) requires b != 0` | Warunek wstępny między parametrami | Zależności między dwoma lub większą liczbą argumentów |
 | `ensures` funkcji | `where ensures result >= lo && result <= hi` | Warunek końcowy na `result` | Gwarantowanie własności wyniku dla wywołujących |
 | Parametr zależny `meta` | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Parametr rozmiaru w czasie kompilacji | Parametryzowane ograniczenia długości/wymiarów bez tablic o stałym rozmiarze |
 

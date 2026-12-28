@@ -3,7 +3,7 @@ title: HTTP-Server
 description: "Einen typisierten HTTP-Server mit Weft-Routing, Kontext-DI, JSON-Extraktion, geordnetem Herunterfahren (Graceful Shutdown), Backpressure, Middleware und TLS erstellen."
 locale: "de"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "ddc87f8dd81d3ebf"
+canonicalSha256: "0a31eb66d9ac3a17"
 slug: "/de/docs/cookbook/http-server"
 ---
 
@@ -199,8 +199,10 @@ fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
 
 ```verum
 mount core.context.standard.{Database};
+mount core.encoding.json;
 mount core.net.http.{Response, StatusCode};
 mount core.net.weft.error.{WeftError};
+mount core.net.weft.response_ext.{resp_json};
 
 async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
@@ -208,16 +210,14 @@ async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
     match maybe_user {
         Maybe.Some(u) => {
-            let body = json#"""
+            let doc = json#"""
                 {
                     "id":    ${u.id},
                     "name":  ${u.name},
                     "email": ${u.email}
                 }
-            """.into_bytes();
-            Result.Ok(Response.new(StatusCode.ok())
-                .header("content-type", "application/json")
-                .body(body))
+            """;
+            Result.Ok(resp_json(json.stringify(&doc)))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
     }
@@ -301,9 +301,9 @@ Für knappe Antworten exportiert `core.net.weft.response_ext` freie Funktionen:
 `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`,
 `resp_bad_request`, `resp_internal_error`, `resp_with_header`,
 `resp_with_body_text` und `resp_with_body_bytes`. `resp_json(body: Text)` setzt
-`content-type: application/json` und `content-length` für eine bereits
-serialisierte JSON-Zeichenkette (zum Beispiel aus `json.stringify(&value)`
-oder einem `json#"""..."""`-Literal).
+`content-type: application/json` und `content-length` für einen bereits
+serialisierten JSON-`Text` (zum Beispiel aus `json.stringify(&value)`
+auf einem `JsonValue` oder einem `json#"""..."""`-Literal).
 
 :::
 
@@ -358,9 +358,9 @@ dem Signal-Future. Siehe die
 
 ## Backpressure {#backpressure}
 
-In Weft erzwingt `ListenerConfig` sowohl eine globale Nebenläufigkeitsgrenze
-(`with_max_connections`, Standard `10_000`) als auch eine Begrenzung pro
-Peer-IP (`with_per_ip_max`, Standard `100`), während `ConcurrencyLimitLayer`
+In Weft konfiguriert `WeftApp.with_max_connections` die globale
+Nebenläufigkeitsgrenze (Standard `10_000`) und `ListenerConfig.with_per_ip_max`
+die Begrenzung pro Peer-IP (Standard `100`), während `ConcurrencyLimitLayer`
 (`core.net.weft.backpressure`) laufende Handler-Aufrufe mit Fail-Fast-Lastabwurf
 über `503 Service Unavailable` begrenzt.
 

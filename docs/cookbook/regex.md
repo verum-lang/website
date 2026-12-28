@@ -68,10 +68,10 @@ Anchor with `^` and `$` to require a full-string match.
 mount core.text.regex.{Regex};
 
 fn check_lines(line: Text) -> Result<Bool, Text> {
-    let anywhere = Regex.new("error").map_err(|e| e.message)?;
-    let at_start = Regex.new("^error").map_err(|e| e.message)?;
-    let at_end = Regex.new("error$").map_err(|e| e.message)?;
-    let exact = Regex.new("^error$").map_err(|e| e.message)?;
+    let anywhere = Regex.new("error").map_err(|e| f"{e}")?;
+    let at_start = Regex.new("^error").map_err(|e| f"{e}")?;
+    let at_end = Regex.new("error$").map_err(|e| f"{e}")?;
+    let exact = Regex.new("^error$").map_err(|e| f"{e}")?;
 
     let _a = anywhere.is_match(line.clone());  // true if line contains "error"
     let _b = at_start.is_match(line.clone());  // true if line starts with "error"

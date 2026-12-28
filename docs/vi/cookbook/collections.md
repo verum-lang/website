@@ -3,7 +3,7 @@ title: "Các tập hợp (Collections)"
 description: "List, Map, Set, Deque, BinaryHeap, BTreeMap — thành ngữ và công thức cho mọi thao tác."
 locale: "vi"
 canonicalId: "cookbook/collections"
-canonicalSha256: "8ed12a28aaee2d4b"
+canonicalSha256: "c037fb2ff29cf7eb"
 slug: "/vi/docs/cookbook/collections"
 ---
 
@@ -66,7 +66,7 @@ xs.first() / xs.last()               // -> Maybe<T>
 
 map[key]                             // panic nếu thiếu khóa
 map.get(key)                         // -> Maybe<V>
-map.get_mut(&key)                    // -> Maybe<&mut V>, K: Clone
+map.get_mut(&key)                    // -> Maybe<&mut V>
 map.contains_key(key) -> Bool
 
 set.contains(value) -> Bool
@@ -209,9 +209,9 @@ for x in &xs { ... }                  // iter()  - &T
 for x in &mut xs { ... }              // iter_mut() - &mut T
 for x in xs { ... }                   // into_iter() - T sở hữu (tiêu thụ xs)
 
-for (k, v) in &map { ... }            // phép lặp Map khai báo trả về (K, V)
-for (k, v) in &mut map { ... }        // &K, &mut V
-for (k, v) in map { ... }             // K, V sở hữu
+for (k, v) in map.iter() { ... }       // (&K, &V)
+for (k, v) in map.iter_mut() { ... }   // (&K, &mut V)
+for (k, v) in map { ... }             // (K, V) sở hữu (tiêu thụ map)
 ```
 
 Đối với Map, `iter_mut` và `values_mut` trả về các giá trị được mượn, trong khi
@@ -403,15 +403,17 @@ m.insert(3, "three");
 m.insert(1, "one");
 m.insert(2, "two");
 
-for (k, v) in &m { ... }              // 1 → one, 2 → two, 3 → three
+for (k, v) in m.iter() { ... }        // 1 → one, 2 → two, 3 → three
 
-// Truy vấn theo khoảng:
-for (k, v) in m.range(1..3) { ... }   // 1 và 2
-for (k, v) in m.range(..=2) { ... }
-for (k, v) in m.range(2..) { ... }
+// Lát cắt giới hạn qua phép lặp có thứ tự (BTreeMap.range kỳ vọng RangeBounds<K>,
+// điều mà các kiểu Range tích hợp sẵn chưa triển khai):
+for (k, v) in m.iter() {
+    if *k >= 1 && *k < 3 { ... }      // 1 và 2
+}
 ```
 
-Dùng `BTreeMap` khi bạn cần **lặp có thứ tự** hoặc **truy vấn theo khoảng**.
+Dùng `BTreeMap` khi bạn cần **lặp có thứ tự** hoặc duyệt khóa đã sắp xếp
+(`first_key_value`, `last_key_value`, `keys`, `values`).
 `Map` (bảng băm) nhanh hơn cho việc tra cứu khóa đơn thuần nhưng không duy trì thứ tự.
 
 ## Dung lượng và cấp phát lại {#capacity-and-reallocation}

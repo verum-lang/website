@@ -3,7 +3,7 @@ title: Скрипти оболонки
 description: Скрипти оболонки промислової якості з типобезпечним екрануванням, структурованою конкурентністю, типізованими DSL команд і верифікацією.
 locale: "uk"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c7bcb31bab22e9c7"
+canonicalSha256: "369df744df8dbdee"
 slug: "/uk/docs/cookbook/shell-scripting"
 ---
 
@@ -52,7 +52,7 @@ fn main() {
 | Потреба | API | Автоекранування? | Примітки |
 |---|---|---|---|
 | Швидка команда з інтерпольованими змінними | `sh#"cmd ${arg}".run_check().await?` | Так (`ShellEscape`) | Вибір за замовчуванням; завершується помилкою при ненульовому коді виходу |
-| Перевірка коду виходу без збою на ненульовому значенні | `sh#"cmd ${arg}".run().await?` | Так (`ShellEscape`) | Повертає `CommandOutput` із `status`, `text()`, `stderr_text()` |
+| Перевірка коду виходу без збою на ненульовому значенні | `sh#"cmd ${arg}".run().await` | Так (`ShellEscape`) | Повертає `ShellResult` напряму з `code()`, `success()`, `text()`, `stderr()` |
 | Потокове читання великого `stdout` рядок за рядком | `stream_lines(cmd)` | Так | Константна пам’ять для відстеження логів або великих конвеєрів |
 | Програмні аргументи, змінні середовища, таймаути, повтори | `Executor` / `Pipeline` | Так (список `argv`) | Найкраще для повторно використовуваних бібліотек і структурованих конвеєрів |
 | Типізовані конструктори підкоманд | `core.shell.dsl.{git, docker, kubectl}` | Так | Типізовані прапорці та структуровані виводи для поширених CLI-утиліт |
@@ -66,10 +66,12 @@ fn main() {
 
 `sh#"..."` створює значення `ShellCommand` — автоекрановане, але ще не
 запущене. Його виконання — це окремий явний крок (`.run()` або
-`.run_check()`, обидва `async`), як і в кожному прикладі нижче:
+`.run_check()`, обидва `async`), який зчитує активний локальний для потоку
+`ShellContext` (`core.shell.context.current_shell_context()`, або передайте
+явний контекст через `.run_in(&ctx)` / `.run_check_in(&ctx)`):
 
 ```verum
-async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+async fn greet(user_input: &Text) -> Result<(), ShellError> {
     sh#"echo ${user_input}".run_check().await?;     // безпечно — навіть якщо user_input це "'; rm -rf /"
     Result.Ok(())
 }
@@ -79,7 +81,7 @@ async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext]
 використовуйте `$unsafe{...}` усередині блока `unsafe`:
 
 ```verum
-async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+async fn tail_service_errors() -> Result<(), ShellError> {
     let raw_pipeline: Text = "grep error | head -10";
     unsafe {
         sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
@@ -93,7 +95,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 ### Запуск команди та захоплення виводу {#run-a-command-and-capture-output}
 
 ```verum
-async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+async fn show_current_commit() -> Result<(), ShellError> {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout, без крайніх пробілів
     print(f"current commit: {hash}");
@@ -107,7 +109,7 @@ async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
 **на цільовому типі**, а не ланцюжком від вихідного рядка:
 
 ```verum
-async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn feature_commit_count() -> Result<Int, ShellError> {
     let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
     let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
         command: "git log --oneline | grep feat: | wc -l".to_text(),
@@ -131,7 +133,7 @@ mount core.encoding.json.{parse, JsonValue, JsonError};
 
 type Pod is { name: Text, ready: Bool };
 
-async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn pod_count() -> Result<Int, ShellError> {
     let result = sh#"kubectl get pods -o json".run_check().await?;
     let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
         command: "kubectl get pods -o json".to_text(),
@@ -157,7 +159,7 @@ async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
 ### Паралельний запуск команд {#run-commands-in-parallel}
 
 ```verum
-async fn ci() using [ShellContext] {
+async fn ci() {
     nursery(on_error: fail_fast) {
         spawn sh#"cargo test".run_check();
         spawn sh#"cargo clippy -- -D warnings".run_check();
@@ -169,11 +171,12 @@ async fn ci() using [ShellContext] {
 ### Потокове читання довготривалого виводу {#stream-long-running-output}
 
 ```verum
-async fn tail_logs() using [ShellContext] {
+async fn tail_logs() -> Result<(), ShellError> {
     for await line in stream_lines(&"journalctl -u myservice -f") {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
+    Result.Ok(())
 }
 ```
 
@@ -316,7 +319,7 @@ let token = password(&"GitHub token: ");
 ## Індикатори прогресу {#progress-indicators}
 
 ```verum
-async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+async fn build_and_release() -> Result<(), ShellError> {
     let mut progress = Progress.new("Building", 3);
     sh#"cargo build --release".run_check().await?;        progress.advance();
     sh#"docker build -t app:latest .".run_check().await?; progress.advance();

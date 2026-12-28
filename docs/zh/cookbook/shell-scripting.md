@@ -3,7 +3,7 @@ title: Shell 脚本编程
 description: 具备类型安全转义、结构化并发、类型化命令 DSL 与形式化验证的生产级 Shell 脚本。
 locale: "zh"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c7bcb31bab22e9c7"
+canonicalSha256: "369df744df8dbdee"
 slug: "/zh/docs/cookbook/shell-scripting"
 ---
 
@@ -43,7 +43,7 @@ fn main() {
 | 需求 | API | 是否自动转义 | 说明 |
 |---|---|---|---|
 | 带插值变量的快捷命令 | `sh#"cmd ${arg}".run_check().await?` | 是（`ShellEscape`） | 默认首选；非零退出码时返回错误 |
-| 检查退出码而不因非零状态失败 | `sh#"cmd ${arg}".run().await?` | 是（`ShellEscape`） | 返回包含 `status`、`text()`、`stderr_text()` 的 `CommandOutput` |
+| 检查退出码而不因非零状态失败 | `sh#"cmd ${arg}".run().await` | 是（`ShellEscape`） | 直接返回包含 `code()`、`success()`、`text()`、`stderr()` 的 `ShellResult` |
 | 按行流式读取大型标准输出 | `stream_lines(cmd)` | 是 | 恒定内存占用，适合日志跟踪或大型管道 |
 | 编程式参数、环境变量、超时与重试 | `Executor` / `Pipeline` | 是（argv 列表） | 最适合可复用库与结构化流水线 |
 | 类型化子命令构建器 | `core.shell.dsl.{git, docker, kubectl}` | 是 | 为常见 CLI 工具提供类型化标志与结构化输出 |
@@ -52,10 +52,10 @@ fn main() {
 
 最核心的原语是 `sh#"..."` 标签字面量。字面量中的每个 `${expr}` 都会自动经过 `ShellEscape` 协议处理，因此用户数据无法逃逸出引号边界：
 
-`sh#"..."` 会构造一个经过自动转义但尚未执行的 `ShellCommand` 值。执行它是单独的显式步骤（`.run()` 或 `.run_check()`，两者均为 `async`），下方所有示例均遵循此模式：
+`sh#"..."` 会构造一个经过自动转义但尚未执行的 `ShellCommand` 值。执行它是单独的显式步骤（`.run()` 或 `.run_check()`，两者均为 `async`），并读取当前活跃的线程局部 `ShellContext`（`core.shell.context.current_shell_context()`，也可通过 `.run_in(&ctx)` / `.run_check_in(&ctx)` 传入显式上下文）：
 
 ```verum
-async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+async fn greet(user_input: &Text) -> Result<(), ShellError> {
     sh#"echo ${user_input}".run_check().await?;     // 安全——即使 user_input 为 "'; rm -rf /"
     Result.Ok(())
 }
@@ -64,7 +64,7 @@ async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext]
 当你确实需要拼接未转义的 Shell 文本时（极少数且危险的场景），请在 `unsafe` 块中使用 `$unsafe{...}`：
 
 ```verum
-async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+async fn tail_service_errors() -> Result<(), ShellError> {
     let raw_pipeline: Text = "grep error | head -10";
     unsafe {
         sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
@@ -78,7 +78,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 ### 运行命令并捕获输出 {#run-a-command-and-capture-output}
 
 ```verum
-async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+async fn show_current_commit() -> Result<(), ShellError> {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // 标准输出，已去除首尾空白
     print(f"current commit: {hash}");
@@ -91,7 +91,7 @@ async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
 `Text` 没有 `parse` 方法——转换是通过在**目标类型上**调用 `from_str` 协议完成的，而不是链式调用源字符串的方法：
 
 ```verum
-async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn feature_commit_count() -> Result<Int, ShellError> {
     let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
     let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
         command: "git log --oneline | grep feat: | wc -l".to_text(),
@@ -111,7 +111,7 @@ mount core.encoding.json.{parse, JsonValue, JsonError};
 
 type Pod is { name: Text, ready: Bool };
 
-async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn pod_count() -> Result<Int, ShellError> {
     let result = sh#"kubectl get pods -o json".run_check().await?;
     let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
         command: "kubectl get pods -o json".to_text(),
@@ -134,7 +134,7 @@ async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
 ### 并行运行命令 {#run-commands-in-parallel}
 
 ```verum
-async fn ci() using [ShellContext] {
+async fn ci() {
     nursery(on_error: fail_fast) {
         spawn sh#"cargo test".run_check();
         spawn sh#"cargo clippy -- -D warnings".run_check();
@@ -146,11 +146,12 @@ async fn ci() using [ShellContext] {
 ### 流式读取长期运行命令的输出 {#stream-long-running-output}
 
 ```verum
-async fn tail_logs() using [ShellContext] {
+async fn tail_logs() -> Result<(), ShellError> {
     for await line in stream_lines(&"journalctl -u myservice -f") {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
+    Result.Ok(())
 }
 ```
 
@@ -279,7 +280,7 @@ let token = password(&"GitHub token: ");
 ## 进度指示器 {#progress-indicators}
 
 ```verum
-async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+async fn build_and_release() -> Result<(), ShellError> {
     let mut progress = Progress.new("Building", 3);
     sh#"cargo build --release".run_check().await?;        progress.advance();
     sh#"docker build -t app:latest .".run_check().await?; progress.advance();

@@ -3,7 +3,7 @@ title: 셸 스크립팅
 description: 타입 안전 이스케이프, 구조적 동시성, 타입 지정 명령 DSL 및 검증을 갖춘 프로덕션 품질 셸 스크립트.
 locale: "ko"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c7bcb31bab22e9c7"
+canonicalSha256: "369df744df8dbdee"
 slug: "/ko/docs/cookbook/shell-scripting"
 ---
 
@@ -43,7 +43,7 @@ fn main() {
 | 요구사항 | API | 자동 이스케이프 여부 | 비고 |
 |---|---|---|---|
 | 보간 변수를 포함한 빠른 명령 실행 | `sh#"cmd ${arg}".run_check().await?` | 예 (`ShellEscape`) | 기본 선택; 0이 아닌 종료 코드에서 실패 |
-| 0이 아닌 종료 시 실패하지 않고 종료 코드 검사 | `sh#"cmd ${arg}".run().await?` | 예 (`ShellEscape`) | `status`, `text()`, `stderr_text()`를 포함한 `CommandOutput` 반환 |
+| 0이 아닌 종료 시 실패하지 않고 종료 코드 검사 | `sh#"cmd ${arg}".run().await` | 예 (`ShellEscape`) | `code()`, `success()`, `text()`, `stderr()`와 함께 `ShellResult`를 직접 반환 |
 | 대용량 stdout을 한 줄씩 스트리밍 | `stream_lines(cmd)` | 예 | 로그 테일링이나 대규모 파이프에서 상수 메모리 사용 |
 | 프로그래밍 방식 인자, 환경 변수, 타임아웃, 재시도 | `Executor` / `Pipeline` | 예 (argv 리스트) | 재사용 가능한 라이브러리와 구조화된 파이프라인에 최적 |
 | 타입 지정 하위 명령 빌더 | `core.shell.dsl.{git, docker, kubectl}` | 예 | 주요 CLI 도구를 위한 타입 지정 플래그 및 구조화된 출력 |
@@ -52,10 +52,10 @@ fn main() {
 
 핵심 기본 요소는 `sh#"..."` 태그 리터럴입니다. 리터럴 내부의 모든 `${expr}`는 자동으로 `ShellEscape` 프로토콜을 거치므로 사용자 데이터가 따옴표로 묶인 형태를 벗어날 수 없습니다:
 
-`sh#"..."`는 자동 이스케이프되었지만 아직 실행되지는 않은 `ShellCommand` 값을 만듭니다. 실행은 아래의 모든 예제와 동일하게 별도의 명시적 단계(`.run()` 또는 `.run_check()`, 둘 다 `async`)로 수행합니다:
+`sh#"..."`는 자동 이스케이프되었지만 아직 실행되지는 않은 `ShellCommand` 값을 만듭니다. 실행은 별도의 명시적 단계(`.run()` 또는 `.run_check()`, 둘 다 `async`)로 수행하며, 현재 활성화된 스레드 로컬 `ShellContext`(`core.shell.context.current_shell_context()`)를 읽거나 `.run_in(&ctx)` / `.run_check_in(&ctx)`로 명시적 컨텍스트를 전달할 수 있습니다:
 
 ```verum
-async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+async fn greet(user_input: &Text) -> Result<(), ShellError> {
     sh#"echo ${user_input}".run_check().await?;     // 안전함 — user_input이 "'; rm -rf /"여도 안전
     Result.Ok(())
 }
@@ -64,7 +64,7 @@ async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext]
 드물지만 이스케이프되지 않은 셸 텍스트를 직접 삽입해야 하는(위험한) 경우에는 `unsafe` 블록 안에서 `$unsafe{...}`를 사용하십시오:
 
 ```verum
-async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+async fn tail_service_errors() -> Result<(), ShellError> {
     let raw_pipeline: Text = "grep error | head -10";
     unsafe {
         sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
@@ -78,7 +78,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 ### 명령 실행 및 출력 캡처 {#run-a-command-and-capture-output}
 
 ```verum
-async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+async fn show_current_commit() -> Result<(), ShellError> {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // 공백이 제거된 stdout
     print(f"current commit: {hash}");
@@ -91,7 +91,7 @@ async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
 `Text`에는 `parse` 메서드가 없으며, 변환은 원본 문자열에 체이닝하는 것이 아니라 **대상 타입에서 호출되는** `from_str` 프로토콜입니다:
 
 ```verum
-async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn feature_commit_count() -> Result<Int, ShellError> {
     let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
     let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
         command: "git log --oneline | grep feat: | wc -l".to_text(),
@@ -111,7 +111,7 @@ mount core.encoding.json.{parse, JsonValue, JsonError};
 
 type Pod is { name: Text, ready: Bool };
 
-async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn pod_count() -> Result<Int, ShellError> {
     let result = sh#"kubectl get pods -o json".run_check().await?;
     let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
         command: "kubectl get pods -o json".to_text(),
@@ -134,7 +134,7 @@ async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
 ### 명령 병렬 실행 {#run-commands-in-parallel}
 
 ```verum
-async fn ci() using [ShellContext] {
+async fn ci() {
     nursery(on_error: fail_fast) {
         spawn sh#"cargo test".run_check();
         spawn sh#"cargo clippy -- -D warnings".run_check();
@@ -146,11 +146,12 @@ async fn ci() using [ShellContext] {
 ### 장기 실행 출력 스트리밍 {#stream-long-running-output}
 
 ```verum
-async fn tail_logs() using [ShellContext] {
+async fn tail_logs() -> Result<(), ShellError> {
     for await line in stream_lines(&"journalctl -u myservice -f") {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
+    Result.Ok(())
 }
 ```
 
@@ -279,7 +280,7 @@ let token = password(&"GitHub token: ");
 ## 진행률 표시기 {#progress-indicators}
 
 ```verum
-async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+async fn build_and_release() -> Result<(), ShellError> {
     let mut progress = Progress.new("Building", 3);
     sh#"cargo build --release".run_check().await?;        progress.advance();
     sh#"docker build -t app:latest .".run_check().await?; progress.advance();

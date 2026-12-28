@@ -3,7 +3,7 @@ title: "Khớp biểu thức chính quy"
 description: "Biểu thức chính quy với core.text.regex — match, find, captures, replace, split và cú pháp được hỗ trợ."
 locale: "vi"
 canonicalId: "cookbook/regex"
-canonicalSha256: "d6dddd2a6f34073d"
+canonicalSha256: "359345262f9ca1fa"
 slug: "/vi/docs/cookbook/regex"
 ---
 
@@ -73,10 +73,10 @@ không. Neo bằng `^` và `$` để yêu cầu khớp toàn bộ chuỗi.
 mount core.text.regex.{Regex};
 
 fn check_lines(line: Text) -> Result<Bool, Text> {
-    let anywhere = Regex.new("error").map_err(|e| e.message)?;
-    let at_start = Regex.new("^error").map_err(|e| e.message)?;
-    let at_end = Regex.new("error$").map_err(|e| e.message)?;
-    let exact = Regex.new("^error$").map_err(|e| e.message)?;
+    let anywhere = Regex.new("error").map_err(|e| f"{e}")?;
+    let at_start = Regex.new("^error").map_err(|e| f"{e}")?;
+    let at_end = Regex.new("error$").map_err(|e| f"{e}")?;
+    let exact = Regex.new("^error$").map_err(|e| f"{e}")?;
 
     let _a = anywhere.is_match(line.clone());  // true nếu dòng chứa "error"
     let _b = at_start.is_match(line.clone());  // true nếu dòng bắt đầu bằng "error"

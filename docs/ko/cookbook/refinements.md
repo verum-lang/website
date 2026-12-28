@@ -3,7 +3,7 @@ title: 실제로 활용하는 정제 패턴
 description: 정제 타입을 활용한 도메인 모델링 — 주요 관용구와 트레이드오프.
 locale: "ko"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b2c5f61abf7c5ecb"
+canonicalSha256: "7227af34f1a7aae7"
 slug: "/ko/docs/cookbook/refinements"
 ---
 
@@ -42,7 +42,7 @@ fn main() {
 |---|---|---|---|
 | 인라인 타입 정제 | `Int { self > 0 }` | 단일 값 또는 별칭 | 재사용 가능한 도메인 스칼라 (`Port`, `Percentage`, `NonEmpty<T>`) |
 | 레코드 전체 `where` | `type R is { ... } where self.head < self.capacity;` | 필드 간 불변식 | 필드들이 서로를 제약하는 구조체 (링 버퍼, 구간) |
-| 함수 `requires` | `fn f(a: Int, b: Int) where requires b != 0` | 매개변수 간 선행 조건 | 두 개 이상의 인자 간 관계 |
+| 함수 `requires` | `fn f(a: Int, b: Int) requires b != 0` | 매개변수 간 선행 조건 | 두 개 이상의 인자 간 관계 |
 | 함수 `ensures` | `where ensures result >= lo && result <= hi` | `result`에 대한 사후 조건 | 하위 호출자를 위한 출력 속성 보장 |
 | 의존 `meta` 매개변수 | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | 컴파일 타임 크기 매개변수 | 고정 배열 없이 매개변수화된 길이/차원 경계 표현 |
 

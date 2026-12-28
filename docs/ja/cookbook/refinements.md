@@ -3,7 +3,7 @@ title: "実際に使える篩型パターン"
 description: "篩型によるドメインモデリング — よく使われるイディオムとそのトレードオフ。"
 locale: "ja"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b2c5f61abf7c5ecb"
+canonicalSha256: "7227af34f1a7aae7"
 slug: "/ja/docs/cookbook/refinements"
 ---
 
@@ -42,7 +42,7 @@ fn main() {
 |---|---|---|---|
 | インライン型篩 | `Int { self > 0 }` | 単一の値またはエイリアス | 再利用可能なドメインスカラー型（`Port`、`Percentage`、`NonEmpty<T>`） |
 | レコード全体の `where` | `type R is { ... } where self.head < self.capacity;` | フィールド間の不変条件 | フィールド同士が互いに制約し合う構造体（リングバッファ、区間） |
-| 関数の `requires` | `fn f(a: Int, b: Int) where requires b != 0` | 引数間の事前条件 | 2 つ以上の引数間の関係 |
+| 関数の `requires` | `fn f(a: Int, b: Int) requires b != 0` | 引数間の事前条件 | 2 つ以上の引数間の関係 |
 | 関数の `ensures` | `where ensures result >= lo && result <= hi` | `result` に対する事後条件 | 下流の呼び出し元に対して出力の性質を保証する場合 |
 | 依存 `meta` パラメータ | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | コンパイル時サイズパラメータ | 固定長配列を使わずに長さ・次元の境界をパラメータ化する場合 |
 

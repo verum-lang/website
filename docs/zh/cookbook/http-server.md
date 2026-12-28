@@ -3,7 +3,7 @@ title: HTTP 服务端
 description: "使用 Weft 路由、上下文依赖注入、JSON 提取、优雅停机、背压、中间件与 TLS 构建类型化 HTTP 服务端。"
 locale: "zh"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "ddc87f8dd81d3ebf"
+canonicalSha256: "0a31eb66d9ac3a17"
 slug: "/zh/docs/cookbook/http-server"
 ---
 
@@ -168,8 +168,10 @@ fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
 
 ```verum
 mount core.context.standard.{Database};
+mount core.encoding.json;
 mount core.net.http.{Response, StatusCode};
 mount core.net.weft.error.{WeftError};
+mount core.net.weft.response_ext.{resp_json};
 
 async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
@@ -177,16 +179,14 @@ async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
     match maybe_user {
         Maybe.Some(u) => {
-            let body = json#"""
+            let doc = json#"""
                 {
                     "id":    ${u.id},
                     "name":  ${u.name},
                     "email": ${u.email}
                 }
-            """.into_bytes();
-            Result.Ok(Response.new(StatusCode.ok())
-                .header("content-type", "application/json")
-                .body(body))
+            """;
+            Result.Ok(resp_json(json.stringify(&doc)))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
     }
@@ -245,7 +245,7 @@ async fn handle_create_user(req: WeftRequest) -> Result<Response, WeftError>
 
 具名 `StatusCode` 构造器包括 `ok()`、`created()`、`no_content()`、`bad_request()`、`unauthorized()`、`forbidden()`、`not_found()` 与 `internal_server_error()`；任意状态码可使用 `StatusCode.new(code)`。
 
-如需更简洁的响应构造，`core.net.weft.response_ext` 导出了自由函数：`resp_status`、`resp_ok`、`resp_text`、`resp_json`、`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_with_header`、`resp_with_body_text` 与 `resp_with_body_bytes`。`resp_json(body: Text)` 会为已序列化的 JSON 字符串（例如来自 `json.stringify(&value)` 或 `json#"""..."""` 字面量）设置 `content-type: application/json` 与 `content-length`。
+如需更简洁的响应构造，`core.net.weft.response_ext` 导出了自由函数：`resp_status`、`resp_ok`、`resp_text`、`resp_json`、`resp_not_found`、`resp_bad_request`、`resp_internal_error`、`resp_with_header`、`resp_with_body_text` 与 `resp_with_body_bytes`。`resp_json(body: Text)` 会为已序列化的 JSON `Text`（例如对 `JsonValue` 调用 `json.stringify(&value)` 或 `json#"""..."""` 字面量）设置 `content-type: application/json` 与 `content-length`。
 
 :::
 
@@ -288,7 +288,7 @@ async fn server_stop_signal() -> Result<Signal, SignalStreamError> {
 
 ## 背压 {#backpressure}
 
-在 Weft 中，`ListenerConfig` 同时强制执行全局并发上限（`with_max_connections`，默认 `10_000`）与单对端 IP 上限（`with_per_ip_max`，默认 `100`），而 `ConcurrencyLimitLayer`（`core.net.weft.backpressure`）通过快速失败的 `503 Service Unavailable` 过载抛弃来限制正在执行的处理器调用。
+在 Weft 中，`WeftApp.with_max_connections` 用于配置全局并发上限（默认 `10_000`），`ListenerConfig.with_per_ip_max` 用于配置单对端 IP 上限（默认 `100`），而 `ConcurrencyLimitLayer`（`core.net.weft.backpressure`）通过快速失败的 `503 Service Unavailable` 过载抛弃来限制正在执行的处理器调用。
 
 在自定义异步接收循环中，请使用 `core.async.semaphore.AsyncSemaphore`（与阻塞线程的 `core.sync.semaphore.Semaphore` 相对的异步实现）。`AsyncSemaphore.acquire().await` 返回 `Result<SemaphorePermit, SemaphoreError>`：
 

@@ -3,7 +3,7 @@ title: "Các mẫu kiểu tinh chỉnh thực tế bạn sẽ dùng"
 description: "Mô hình hóa miền với kiểu tinh chỉnh — các thành ngữ phổ biến và sự đánh đổi của chúng."
 locale: "vi"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b2c5f61abf7c5ecb"
+canonicalSha256: "7227af34f1a7aae7"
 slug: "/vi/docs/cookbook/refinements"
 ---
 
@@ -48,7 +48,7 @@ fn main() {
 |---|---|---|---|
 | Tinh chỉnh kiểu nội tuyến | `Int { self > 0 }` | Một giá trị đơn hoặc bí danh | Các kiểu vô hướng miền dùng lại được (`Port`, `Percentage`, `NonEmpty<T>`) |
 | `where` trên toàn bộ bản ghi | `type R is { ... } where self.head < self.capacity;` | Bất biến liên trường | Các bản ghi có trường ràng buộc lẫn nhau (bộ đệm vòng, khoảng giá trị) |
-| `requires` của hàm | `fn f(a: Int, b: Int) where requires b != 0` | Tiền điều kiện liên tham số | Mối quan hệ giữa hai hay nhiều đối số |
+| `requires` của hàm | `fn f(a: Int, b: Int) requires b != 0` | Tiền điều kiện liên tham số | Mối quan hệ giữa hai hay nhiều đối số |
 | `ensures` của hàm | `where ensures result >= lo && result <= hi` | Hậu điều kiện trên `result` | Đảm bảo tính chất đầu ra cho các bên gọi xuôi dòng |
 | Tham số `meta` phụ thuộc | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Tham số kích thước tại thời điểm biên dịch | Ràng buộc độ dài/chiều có tham số hóa mà không cần mảng kích thước cố định |
 

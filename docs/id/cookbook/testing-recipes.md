@@ -4,7 +4,7 @@ title: Resep pengujian
 description: "Dokumentasi Verum: Resep pengujian."
 locale: "id"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "a1ab717970ce4a0a"
+canonicalSha256: "64ea0a0976ba797d"
 slug: "/id/docs/cookbook/testing-recipes"
 ---
 
@@ -107,6 +107,8 @@ bug; properti ini mencakup seluruh ruang masukan.
 ## Masukan terbatas berbasis penyempurnaan {#bounded-refinement-driven-inputs}
 
 ```verum
+mount core.base.Bytes;
+
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
     let mut buf: List<Byte> = List.with_capacity(len);
     for _ in 0..len {
@@ -175,13 +177,19 @@ Pelari uji menangani `async fn` secara otomatis; pengaturan manifes
 
 ```verum
 mount core.base.result.Error;
-mount core.context.standard.{Database, Logger};
+mount core.context.standard.{Database, Logger, QueryRow};
 
 type Order is { id: OrderId, customer: Text };
 
 implement Order {
-    fn from_row(row: &List<Text>) -> Result<Order, Error> {
-        Result.Ok(Order { id: OrderId(row[0].parse_int()?), customer: row[1].clone() })
+    fn from_row(row: &QueryRow) -> Result<Order, Error> {
+        let raw_id = row.get_index(0)
+            .ok_or_else(|| Error.new("missing order id column"))?;
+        let id_num = raw_id.parse_int()
+            .map_err(|e| Error.new(f"invalid order id: {e}"))?;
+        let customer = row.get_index(1)
+            .ok_or_else(|| Error.new("missing customer column"))?;
+        Result.Ok(Order { id: OrderId(id_num), customer: customer.clone() })
     }
 }
 
@@ -298,7 +306,7 @@ Perbarui berkas emas saat keluaran sengaja diubah:
 
 ```verum
 @test
-@ignore(reason = "depends on network — manual run only")
+@ignore("depends on network — manual run only")
 fn fetches_real_data() { /* panggilan jaringan */ }
 ```
 

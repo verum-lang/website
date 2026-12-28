@@ -3,7 +3,7 @@ title: Serwer HTTP
 description: Budowanie typowanego serwera HTTP z routingiem Weft, wstrzykiwaniem zależności przez kontekst, ekstrakcją JSON, łagodnym zamykaniem, ciśnieniem zwrotnym, middleware oraz TLS.
 locale: "pl"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "ddc87f8dd81d3ebf"
+canonicalSha256: "0a31eb66d9ac3a17"
 slug: "/pl/docs/cookbook/http-server"
 ---
 
@@ -200,8 +200,10 @@ fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
 
 ```verum
 mount core.context.standard.{Database};
+mount core.encoding.json;
 mount core.net.http.{Response, StatusCode};
 mount core.net.weft.error.{WeftError};
+mount core.net.weft.response_ext.{resp_json};
 
 async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
@@ -209,16 +211,14 @@ async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
     match maybe_user {
         Maybe.Some(u) => {
-            let body = json#"""
+            let doc = json#"""
                 {
                     "id":    ${u.id},
                     "name":  ${u.name},
                     "email": ${u.email}
                 }
-            """.into_bytes();
-            Result.Ok(Response.new(StatusCode.ok())
-                .header("content-type", "application/json")
-                .body(body))
+            """;
+            Result.Ok(resp_json(json.stringify(&doc)))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
     }
@@ -301,10 +301,9 @@ Nazwane konstruktory `StatusCode` to `ok()`, `created()`, `no_content()`,
 Dla zwięzłych odpowiedzi `core.net.weft.response_ext` eksportuje funkcje wolne:
 `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`,
 `resp_bad_request`, `resp_internal_error`, `resp_with_header`,
-`resp_with_body_text` oraz `resp_with_body_bytes`. `resp_json(body: Text)`
-ustawia `content-type: application/json` i `content-length` dla już
-zserializowanego łańcucha JSON (na przykład z `json.stringify(&value)` lub
-literału `json#"""..."""`).
+`resp_with_body_text` oraz `resp_with_body_bytes`. `resp_json(body: Text)` ustawia `content-type: application/json` i
+`content-length` dla już zserializowanego JSON `Text` (na przykład z
+`json.stringify(&value)` na wartości `JsonValue` lub literału `json#"""..."""`).
 
 :::
 
@@ -359,9 +358,9 @@ z obiektem future sygnału. Zobacz
 
 ## Ciśnienie zwrotne {#backpressure}
 
-W Weft `ListenerConfig` egzekwuje zarówno globalny limit współbieżności
-(`with_max_connections`, domyślnie `10_000`), jak i limit na adres IP
-klienta (`with_per_ip_max`, domyślnie `100`), natomiast
+W Weft `WeftApp.with_max_connections` konfiguruje globalny limit
+współbieżności (domyślnie `10_000`), a `ListenerConfig.with_per_ip_max`
+konfiguruje limit na adres IP klienta (domyślnie `100`), natomiast
 `ConcurrencyLimitLayer` (`core.net.weft.backpressure`) ogranicza bieżące
 wywołania procedur obsługi za pomocą szybkiego odrzucania
 `503 Service Unavailable`.

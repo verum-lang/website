@@ -44,7 +44,7 @@ fn main() {
 |---|---|---|---|
 | Inline type refinement | `Int { self > 0 }` | Single value or alias | Reusable domain scalars (`Port`, `Percentage`, `NonEmpty<T>`) |
 | Whole-record `where` | `type R is { ... } where self.head < self.capacity;` | Cross-field invariant | Structs whose fields constrain one another (ring buffers, intervals) |
-| Function `requires` | `fn f(a: Int, b: Int) where requires b != 0` | Cross-parameter precondition | Relationships between two or more arguments |
+| Function `requires` | `fn f(a: Int, b: Int) requires b != 0` | Cross-parameter precondition | Relationships between two or more arguments |
 | Function `ensures` | `where ensures result >= lo && result <= hi` | Postcondition on `result` | Guaranteeing output properties for downstream callers |
 | Dependent `meta` parameter | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Compile-time size parameter | Parameterised length/dimension bounds without fixed arrays |
 

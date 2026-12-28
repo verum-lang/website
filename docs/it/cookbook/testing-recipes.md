@@ -4,7 +4,7 @@ title: Ricette di test
 description: "Documentazione di Verum: Ricette di test."
 locale: "it"
 canonicalId: "cookbook/testing-recipes"
-canonicalSha256: "a1ab717970ce4a0a"
+canonicalSha256: "64ea0a0976ba797d"
 slug: "/it/docs/cookbook/testing-recipes"
 ---
 
@@ -107,6 +107,8 @@ La divergenza è il bug; la proprietà copre l'intero spazio degli input.
 ## Input limitati guidati dai tipi di raffinamento {#bounded-refinement-driven-inputs}
 
 ```verum
+mount core.base.Bytes;
+
 fn buffer_for(len: Int{ 0 <= it && it <= 8192 }) -> Bytes {
     let mut buf: List<Byte> = List.with_capacity(len);
     for _ in 0..len {
@@ -175,13 +177,19 @@ Il runner gestisce automaticamente `async fn`; l'impostazione del manifest
 
 ```verum
 mount core.base.result.Error;
-mount core.context.standard.{Database, Logger};
+mount core.context.standard.{Database, Logger, QueryRow};
 
 type Order is { id: OrderId, customer: Text };
 
 implement Order {
-    fn from_row(row: &List<Text>) -> Result<Order, Error> {
-        Result.Ok(Order { id: OrderId(row[0].parse_int()?), customer: row[1].clone() })
+    fn from_row(row: &QueryRow) -> Result<Order, Error> {
+        let raw_id = row.get_index(0)
+            .ok_or_else(|| Error.new("missing order id column"))?;
+        let id_num = raw_id.parse_int()
+            .map_err(|e| Error.new(f"invalid order id: {e}"))?;
+        let customer = row.get_index(1)
+            .ok_or_else(|| Error.new("missing customer column"))?;
+        Result.Ok(Order { id: OrderId(id_num), customer: customer.clone() })
     }
 }
 
@@ -300,7 +308,7 @@ Aggiorna il file golden quando l'output cambia intenzionalmente:
 
 ```verum
 @test
-@ignore(reason = "dipende dalla rete — solo esecuzione manuale")
+@ignore("dipende dalla rete — solo esecuzione manuale")
 fn fetches_real_data() { /* chiamata di rete */ }
 ```
 

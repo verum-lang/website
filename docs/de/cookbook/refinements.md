@@ -3,7 +3,7 @@ title: "Verfeinerungsmuster für die Praxis"
 description: "Domänenmodellierung mit Verfeinerungstypen – gängige Idiome und ihre Kompromisse."
 locale: "de"
 canonicalId: "cookbook/refinements"
-canonicalSha256: "b2c5f61abf7c5ecb"
+canonicalSha256: "7227af34f1a7aae7"
 slug: "/de/docs/cookbook/refinements"
 ---
 
@@ -49,7 +49,7 @@ fn main() {
 |---|---|---|---|
 | Inline-Typverfeinerung | `Int { self > 0 }` | Einzelwert oder Alias | Wiederverwendbare Domänenskalare (`Port`, `Percentage`, `NonEmpty<T>`) |
 | Record-weites `where` | `type R is { ... } where self.head < self.capacity;` | Feldübergreifende Invariante | Records, deren Felder einander einschränken (Ringpuffer, Intervalle) |
-| Funktions-`requires` | `fn f(a: Int, b: Int) where requires b != 0` | Parameterübergreifende Vorbedingung | Beziehungen zwischen zwei oder mehr Argumenten |
+| Funktions-`requires` | `fn f(a: Int, b: Int) requires b != 0` | Parameterübergreifende Vorbedingung | Beziehungen zwischen zwei oder mehr Argumenten |
 | Funktions-`ensures` | `where ensures result >= lo && result <= hi` | Nachbedingung auf `result` | Zusicherung von Ausgabeeigenschaften für nachgelagerte Aufrufer |
 | Abhängiger `meta`-Parameter | `type ExactLen<T, N: meta Int> is List<T> { self.len() == N };` | Größenparameter zur Kompilierzeit | Parametrisierte Längen-/Dimensionsgrenzen ohne feste Arrays |
 

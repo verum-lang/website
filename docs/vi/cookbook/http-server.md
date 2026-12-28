@@ -3,7 +3,7 @@ title: "Máy chủ HTTP"
 description: "Xây dựng máy chủ HTTP định kiểu với định tuyến Weft, tiêm phụ thuộc qua ngữ cảnh, trích xuất JSON, tắt máy êm ái, áp lực ngược, middleware và TLS."
 locale: "vi"
 canonicalId: "cookbook/http-server"
-canonicalSha256: "ddc87f8dd81d3ebf"
+canonicalSha256: "0a31eb66d9ac3a17"
 slug: "/vi/docs/cookbook/http-server"
 ---
 
@@ -195,8 +195,10 @@ fn find_user(id: Int) -> Result<Maybe<User>, Text> using [Database] {
 
 ```verum
 mount core.context.standard.{Database};
+mount core.encoding.json;
 mount core.net.http.{Response, StatusCode};
 mount core.net.weft.error.{WeftError};
+mount core.net.weft.response_ext.{resp_json};
 
 async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     using [Database]
@@ -204,16 +206,14 @@ async fn handle_get_user(id: Int) -> Result<Response, WeftError>
     let maybe_user = find_user(id).map_err(|msg| WeftError.Internal(msg))?;
     match maybe_user {
         Maybe.Some(u) => {
-            let body = json#"""
+            let doc = json#"""
                 {
                     "id":    ${u.id},
                     "name":  ${u.name},
                     "email": ${u.email}
                 }
-            """.into_bytes();
-            Result.Ok(Response.new(StatusCode.ok())
-                .header("content-type", "application/json")
-                .body(body))
+            """;
+            Result.Ok(resp_json(json.stringify(&doc)))
         }
         Maybe.None => Result.Ok(Response.new(StatusCode.not_found())),
     }
@@ -296,8 +296,8 @@ Các hàm tạo `StatusCode` có tên gồm `ok()`, `created()`, `no_content()`,
 `resp_status`, `resp_ok`, `resp_text`, `resp_json`, `resp_not_found`,
 `resp_bad_request`, `resp_internal_error`, `resp_with_header`,
 `resp_with_body_text`, và `resp_with_body_bytes`. `resp_json(body: Text)` đặt
-`content-type: application/json` và `content-length` cho một chuỗi JSON đã tuần
-tự hóa sẵn (ví dụ từ `json.stringify(&value)` hoặc một literal `json#"""..."""`).
+`content-type: application/json` và `content-length` cho một `Text` JSON đã tuần
+tự hóa sẵn (ví dụ từ `json.stringify(&value)` trên một `JsonValue` hoặc literal `json#"""..."""`).
 
 :::
 
@@ -349,9 +349,9 @@ với future tín hiệu. Xem [tài liệu tham chiếu đăng ký tín hiệu](
 
 ## Áp lực ngược {#backpressure}
 
-Trong Weft, `ListenerConfig` cưỡng chế cả giới hạn đồng thời toàn cục
-(`with_max_connections`, mặc định `10_000`) và mức trần theo từng IP ngang hàng
-(`with_per_ip_max`, mặc định `100`), trong khi `ConcurrencyLimitLayer`
+Trong Weft, `WeftApp.with_max_connections` cấu hình giới hạn đồng thời toàn cục
+(mặc định `10_000`) và `ListenerConfig.with_per_ip_max` cấu hình mức trần theo
+từng IP ngang hàng (mặc định `100`), trong khi `ConcurrencyLimitLayer`
 (`core.net.weft.backpressure`) giới hạn các lời gọi bộ xử lý đang thực thi với
 cơ chế xả tải nhanh `503 Service Unavailable`.
 

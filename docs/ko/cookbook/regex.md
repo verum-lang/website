@@ -3,7 +3,7 @@ title: 정규 표현식 매칭
 description: "core.text.regex를 활용한 정규 표현식 — 매칭, 검색, 캡처, 치환, 분할 및 지원 문법."
 locale: "ko"
 canonicalId: "cookbook/regex"
-canonicalSha256: "d6dddd2a6f34073d"
+canonicalSha256: "359345262f9ca1fa"
 slug: "/ko/docs/cookbook/regex"
 ---
 
@@ -64,10 +64,10 @@ fn main() {
 mount core.text.regex.{Regex};
 
 fn check_lines(line: Text) -> Result<Bool, Text> {
-    let anywhere = Regex.new("error").map_err(|e| e.message)?;
-    let at_start = Regex.new("^error").map_err(|e| e.message)?;
-    let at_end = Regex.new("error$").map_err(|e| e.message)?;
-    let exact = Regex.new("^error$").map_err(|e| e.message)?;
+    let anywhere = Regex.new("error").map_err(|e| f"{e}")?;
+    let at_start = Regex.new("^error").map_err(|e| f"{e}")?;
+    let at_end = Regex.new("error$").map_err(|e| f"{e}")?;
+    let exact = Regex.new("^error$").map_err(|e| f"{e}")?;
 
     let _a = anywhere.is_match(line.clone());  // line에 "error"가 포함되면 true
     let _b = at_start.is_match(line.clone());  // line이 "error"로 시작하면 true

@@ -3,7 +3,7 @@ title: Kabuk betikleme
 description: Tür güvenli kaçış, yapılandırılmış eşzamanlılık, tipli komut DSL’leri ve doğrulama ile üretim kalitesinde kabuk betikleri.
 locale: "tr"
 canonicalId: "cookbook/shell-scripting"
-canonicalSha256: "c7bcb31bab22e9c7"
+canonicalSha256: "369df744df8dbdee"
 slug: "/tr/docs/cookbook/shell-scripting"
 ---
 
@@ -55,7 +55,7 @@ fn main() {
 | Gereksinim | API | Otomatik kaçışlı mı? | Notlar |
 |---|---|---|---|
 | Değer yerleştirilmiş değişkenlerle hızlı komut | `sh#"cmd ${arg}".run_check().await?` | Evet (`ShellEscape`) | Varsayılan seçim; sıfır olmayan çıkışta hata verir |
-| Sıfır olmayan çıkışta hata vermeden çıkış kodunu inceleme | `sh#"cmd ${arg}".run().await?` | Evet (`ShellEscape`) | `status`, `text()`, `stderr_text()` içeren `CommandOutput` döndürür |
+| Sıfır olmayan çıkışta hata vermeden çıkış kodunu inceleme | `sh#"cmd ${arg}".run().await` | Evet (`ShellEscape`) | Doğrudan `code()`, `success()`, `text()`, `stderr()` içeren `ShellResult` döndürür |
 | Büyük stdout çıktısını satır satır akışla okuma | `stream_lines(cmd)` | Evet | Günlük takibi veya büyük boru hatları için sabit bellek |
 | Programatik argümanlar, ortam değişkenleri, zaman aşımları, yeniden denemeler | `Executor` / `Pipeline` | Evet (argv listesi) | Yeniden kullanılabilir kütüphaneler ve yapılandırılmış boru hatları için en iyisi |
 | Tipli alt komut oluşturucuları | `core.shell.dsl.{git, docker, kubectl}` | Evet | Yaygın CLI araçları için tipli bayraklar ve yapılandırılmış çıktılar |
@@ -67,12 +67,14 @@ Temel yapı taşı `sh#"..."` etiketli değişmezidir. Değişmez içindeki her
 böylece kullanıcı verisi tırnaklı biçiminin dışına çıkamaz:
 
 `sh#"..."` otomatik kaçış uygulanmış, ancak henüz çalıştırılmamış bir
-`ShellCommand` değeri oluşturur. Onu çalıştırmak, aşağıdaki her örnekte
-olduğu gibi ayrı ve açık bir adımdır (`.run()` veya `.run_check()`, her
-ikisi de `async`):
+`ShellCommand` değeri oluşturur. Onu çalıştırmak ayrı ve açık bir
+adımdır (`.run()` veya `.run_check()`, her ikisi de `async`) ve etkin iş
+parçacığına yerel (thread-local) `ShellContext` değerini okur
+(`core.shell.context.current_shell_context()`, ya da `.run_in(&ctx)` /
+`.run_check_in(&ctx)` ile açık bir bağlam geçin):
 
 ```verum
-async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+async fn greet(user_input: &Text) -> Result<(), ShellError> {
     sh#"echo ${user_input}".run_check().await?;     // güvenli — user_input "'; rm -rf /" olsa bile
     Result.Ok(())
 }
@@ -82,7 +84,7 @@ Gerçekten kaçış uygulanmamış kabuk metni eklemek istediğinizde (nadir,
 tehlikeli), bir `unsafe` bloğu içinde `$unsafe{...}` kullanın:
 
 ```verum
-async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+async fn tail_service_errors() -> Result<(), ShellError> {
     let raw_pipeline: Text = "grep error | head -10";
     unsafe {
         sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
@@ -96,7 +98,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 ### Komut çalıştırma ve çıktıyı yakalama {#run-a-command-and-capture-output}
 
 ```verum
-async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+async fn show_current_commit() -> Result<(), ShellError> {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout, kırpılmış
     print(f"current commit: {hash}");
@@ -111,7 +113,7 @@ async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
 `from_str` protokolüdür:
 
 ```verum
-async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn feature_commit_count() -> Result<Int, ShellError> {
     let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
     let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
         command: "git log --oneline | grep feat: | wc -l".to_text(),
@@ -137,7 +139,7 @@ mount core.encoding.json.{parse, JsonValue, JsonError};
 
 type Pod is { name: Text, ready: Bool };
 
-async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn pod_count() -> Result<Int, ShellError> {
     let result = sh#"kubectl get pods -o json".run_check().await?;
     let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
         command: "kubectl get pods -o json".to_text(),
@@ -164,7 +166,7 @@ yoktur.
 ### Komutları paralel çalıştırma {#run-commands-in-parallel}
 
 ```verum
-async fn ci() using [ShellContext] {
+async fn ci() {
     nursery(on_error: fail_fast) {
         spawn sh#"cargo test".run_check();
         spawn sh#"cargo clippy -- -D warnings".run_check();
@@ -176,11 +178,12 @@ async fn ci() using [ShellContext] {
 ### Uzun süren çıktıyı akışa alma {#stream-long-running-output}
 
 ```verum
-async fn tail_logs() using [ShellContext] {
+async fn tail_logs() -> Result<(), ShellError> {
     for await line in stream_lines(&"journalctl -u myservice -f") {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
+    Result.Ok(())
 }
 ```
 
@@ -327,7 +330,7 @@ let token = password(&"GitHub token: ");
 ## İlerleme göstergeleri {#progress-indicators}
 
 ```verum
-async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+async fn build_and_release() -> Result<(), ShellError> {
     let mut progress = Progress.new("Building", 3);
     sh#"cargo build --release".run_check().await?;        progress.advance();
     sh#"docker build -t app:latest .".run_check().await?; progress.advance();

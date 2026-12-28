@@ -3,7 +3,7 @@ title: "Сопоставление по регулярным выражения�
 description: "Регулярные выражения с core.text.regex — сопоставление, поиск, группы захвата, замена, разбиение и поддерживаемый синтаксис."
 locale: "ru"
 canonicalId: "cookbook/regex"
-canonicalSha256: "d6dddd2a6f34073d"
+canonicalSha256: "359345262f9ca1fa"
 slug: "/ru/docs/cookbook/regex"
 ---
 
@@ -75,10 +75,10 @@ fn main() {
 mount core.text.regex.{Regex};
 
 fn check_lines(line: Text) -> Result<Bool, Text> {
-    let anywhere = Regex.new("error").map_err(|e| e.message)?;
-    let at_start = Regex.new("^error").map_err(|e| e.message)?;
-    let at_end = Regex.new("error$").map_err(|e| e.message)?;
-    let exact = Regex.new("^error$").map_err(|e| e.message)?;
+    let anywhere = Regex.new("error").map_err(|e| f"{e}")?;
+    let at_start = Regex.new("^error").map_err(|e| f"{e}")?;
+    let at_end = Regex.new("error$").map_err(|e| f"{e}")?;
+    let exact = Regex.new("^error$").map_err(|e| f"{e}")?;
 
     let _a = anywhere.is_match(line.clone());  // true, если строка содержит "error"
     let _b = at_start.is_match(line.clone());  // true, если строка начинается с "error"

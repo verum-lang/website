@@ -49,7 +49,7 @@ fn main() {
 | Need | API | Auto-escaped? | Notes |
 |---|---|---|---|
 | Quick command with interpolated variables | `sh#"cmd ${arg}".run_check().await?` | Yes (`ShellEscape`) | Default choice; fails on non-zero exit |
-| Inspect exit code without failing on non-zero | `sh#"cmd ${arg}".run().await?` | Yes (`ShellEscape`) | Returns `CommandOutput` with `status`, `text()`, `stderr_text()` |
+| Inspect exit code without failing on non-zero | `sh#"cmd ${arg}".run().await` | Yes (`ShellEscape`) | Returns `ShellResult` directly with `code()`, `success()`, `text()`, `stderr()` |
 | Stream large stdout line by line | `stream_lines(cmd)` | Yes | Constant memory for log tailing or large pipes |
 | Programmatic args, env vars, timeouts, retries | `Executor` / `Pipeline` | Yes (argv list) | Best for reusable libraries and structured pipelines |
 | Typed subcommand builders | `core.shell.dsl.{git, docker, kubectl}` | Yes | Typed flags and structured outputs for common CLI tools |
@@ -63,10 +63,12 @@ out of its quoted form:
 
 `sh#"..."` builds a `ShellCommand` value — auto-escaped, but not yet
 run. Executing it is a separate, explicit step (`.run()` or
-`.run_check()`, both `async`), same as every example below:
+`.run_check()`, both `async`), reading the active thread-local
+`ShellContext` (`core.shell.context.current_shell_context()`, or pass an
+explicit context with `.run_in(&ctx)` / `.run_check_in(&ctx)`):
 
 ```verum
-async fn greet(user_input: &Text) -> Result<(), ShellError> using [ShellContext] {
+async fn greet(user_input: &Text) -> Result<(), ShellError> {
     sh#"echo ${user_input}".run_check().await?;     // safe — even if user_input is "'; rm -rf /"
     Result.Ok(())
 }
@@ -76,7 +78,7 @@ When you genuinely want to splice unescaped shell text (rare, dangerous),
 use `$unsafe{...}` inside an `unsafe` block:
 
 ```verum
-async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
+async fn tail_service_errors() -> Result<(), ShellError> {
     let raw_pipeline: Text = "grep error | head -10";
     unsafe {
         sh#"journalctl -u myservice | $unsafe{raw_pipeline}".run_check().await?;
@@ -90,7 +92,7 @@ async fn tail_service_errors() -> Result<(), ShellError> using [ShellContext] {
 ### Run a command and capture output
 
 ```verum
-async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
+async fn show_current_commit() -> Result<(), ShellError> {
     let result = sh#"git rev-parse --short HEAD".run_check().await?;
     let hash: Text = result.text();      // stdout, trimmed
     print(f"current commit: {hash}");
@@ -104,7 +106,7 @@ async fn show_current_commit() -> Result<(), ShellError> using [ShellContext] {
 **on the target type**, not chained off the source string:
 
 ```verum
-async fn feature_commit_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn feature_commit_count() -> Result<Int, ShellError> {
     let result = sh#"git log --oneline | grep feat: | wc -l".run_check().await?;
     let count: Int = Int.from_str(&result.text()).map_err(|e| ShellError.ParseError {
         command: "git log --oneline | grep feat: | wc -l".to_text(),
@@ -129,7 +131,7 @@ mount core.encoding.json.{parse, JsonValue, JsonError};
 
 type Pod is { name: Text, ready: Bool };
 
-async fn pod_count() -> Result<Int, ShellError> using [ShellContext] {
+async fn pod_count() -> Result<Int, ShellError> {
     let result = sh#"kubectl get pods -o json".run_check().await?;
     let value  = parse(&result.text()).map_err(|e| ShellError.ParseError {
         command: "kubectl get pods -o json".to_text(),
@@ -155,7 +157,7 @@ you outside the Weft handler path today.
 ### Run commands in parallel
 
 ```verum
-async fn ci() using [ShellContext] {
+async fn ci() {
     nursery(on_error: fail_fast) {
         spawn sh#"cargo test".run_check();
         spawn sh#"cargo clippy -- -D warnings".run_check();
@@ -167,11 +169,12 @@ async fn ci() using [ShellContext] {
 ### Stream long-running output
 
 ```verum
-async fn tail_logs() using [ShellContext] {
+async fn tail_logs() -> Result<(), ShellError> {
     for await line in stream_lines(&"journalctl -u myservice -f") {
         let line = line?;
         if line.contains("FATAL") { alert(&line).await; }
     }
+    Result.Ok(())
 }
 ```
 
@@ -314,7 +317,7 @@ let token = password(&"GitHub token: ");
 ## Progress indicators
 
 ```verum
-async fn build_and_release() -> Result<(), ShellError> using [ShellContext] {
+async fn build_and_release() -> Result<(), ShellError> {
     let mut progress = Progress.new("Building", 3);
     sh#"cargo build --release".run_check().await?;        progress.advance();
     sh#"docker build -t app:latest .".run_check().await?; progress.advance();
