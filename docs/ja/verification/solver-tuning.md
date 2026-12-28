@@ -4,7 +4,7 @@ title: ソルバチューニング
 description: Verum の形式検証エンジンをチューニングするための完全リファレンス — ソルバ非依存の予算、戦略、プロファイル、モジュールごとのオーバーライド、サブシステムパラメータ、およびワークフローレシピ。
 locale: "ja"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "3c26777fe03f4910"
+canonicalSha256: "e7695ceb4f2fa006"
 slug: "/ja/docs/verification/solver-tuning"
 ---
 
@@ -23,7 +23,7 @@ slug: "/ja/docs/verification/solver-tuning"
 | 単一の難しい関数がタイムアウトする | `@verify(thorough)`（タイムアウト 2 倍 + ポートフォリオ競争） | 関数属性 |
 | 生成されたソルバクエリや節ごとの所要時間を確認する | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI フラグ |
 | CI ビルドの検証時間が長すぎる | `--timeout <SECS>` または `[verify] total_budget` | CLI / `verum.toml` |
-| 量化子ループ / `forall` が `Unknown` を返す | 量化子除去 / MBQI / E-matching の上限を調整 | `[verify.quantifiers]` |
+| 量化子ループ / `forall` が `Unknown` を返す | 量化子除去 / MBQI / E-matching の上限を調整 | `[verify.solver.qe]` |
 | クロスチェックを必要とする監査グレードの証明 | `@verify(certified)` または `verum verify --mode certified` | 属性 / CLI |
 | プロトタイピング中の高速な反復 | `@verify(runtime)` または `verum verify --mode runtime` | 属性 / CLI |
 
@@ -41,9 +41,9 @@ fn clamp_u16(x: Int) -> Int
     if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
 }
 
-theorem clamp_stays_in_range(x: Int)
-    requires x >= 0 && x <= 65535
-    ensures x >= 0 && x <= 65535
+theorem clamped_shift_bounded(x: Int)
+    requires x >= 0 && x <= 100
+    ensures x + 1 >= 1 && x + 1 <= 101
 {
     proof by auto
 }
@@ -229,7 +229,7 @@ max_projection_vars    = 50      # 爆発する前に早めに打ち切る
 
 **所有者**: `verum_smt::static_verification::StaticVerifier`。
 
-**使用箇所**: 実行時検査のコンパイル時除去（`enable_bounds_elimination = true` を伴う `verum build`）。
+**使用箇所**: 実行時検査のコンパイル時除去（`CompilerOptions` / `VerificationPhaseConfig.enable_bounds_elimination` によって内部で制御）。
 
 | フィールド | デフォルト | 効果 |
 |-------|--------:|--------|
@@ -274,7 +274,7 @@ Rust 統合 API `verum_smt::fixedpoint::FixedPointEngine` は、コンパイラ�
 | フィールド | デフォルト | 効果 |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | 結果キャッシュの LRU 上限。 |
-| `timeout_ms` | `100` | クエリごとの検証予算。`RefinementConfig.timeout_ms` または `[verify].solver_timeout_ms` が変更されるたびに**動的に更新**され、新しい予算が即座に反映されます。 |
+| `smt_timeout_ms` | `100` | クエリごとの検証予算。`RefinementConfig.timeout_ms` または `[verify].solver_timeout_ms` が変更されるたびに**動的に更新**され、新しい予算が即座に反映されます。 |
 
 これは内部構造体であり、通常は直接設定しません — `[verify].solver_timeout_ms` および `RefinementConfig.timeout_ms` がここに伝播します。
 
@@ -417,18 +417,18 @@ num_workers     = 1       # 完全な再現性のためのシングルスレッ�
 
 **所有者**: `verum_smt::verification_cache::VerificationCache`。
 
-**使用箇所**: ビルドをまたいだ SMT 結果の再利用（`target/smt-cache/`）。
+**使用箇所**: ビルドをまたいだ SMT 結果の再利用（`.verum/verify-cache`）。
 
 | フィールド | デフォルト | 効果 |
 |-------|--------:|--------|
 | `max_size` | `2 000` | エントリ数上限。 |
-| `max_size_bytes` | `500 MB` | メモリ上限。 |
-| `ttl` | `30 days` | 結果の有効期限。 |
+| `max_size_bytes` | `524_288_000`（`500 MB`） | メモリ上限（`u64` バイト）。 |
+| `ttl` | `{ secs = 2_592_000, nanos = 0 }`（`30 days`） | 結果の有効期限（`std::time::Duration` TOML テーブル）。 |
 | `statistics_driven` | `true` | `false` の場合、すべてをキャッシュします。`true` の場合、ソルバ統計に基づいて挿入をゲート制御します。 |
 | `min_decisions_to_cache` | `1 000` | SMT 決定数がこれ以上 → キャッシュ。 |
 | `min_conflicts_to_cache` | `100` | 衝突数がこれ以上 → キャッシュ。 |
 | `min_solve_time_ms` | `100` | 経過時間がこれ以上 → キャッシュ。 |
-| `distributed_cache` | `None` | S3/Redis URL によるオプトイン分散キャッシュ。 |
+| `distributed_cache` | `None` | オプトインの `DistributedCacheConfig` テーブル（`{ s3_url, cache_dir, trust, verify_signatures }`）。単なる URL 文字列を指定する場合はトップレベルの `[verify].distributed_cache` を使用します。 |
 
 統計駆動キャッシュは、`VerificationCache::insert_with_stats` を経由する呼び出し元に対してのみ発動します。デフォルトの `get_or_verify` パスは無条件の `insert` を使用するため、上記の統計しきい値は呼び出し元が明示的に統計を提供する場合にのみ適用されます。
 
@@ -483,7 +483,7 @@ simplify_level    = 1        # より低コスト
 
 [verify.solver.cache]
 max_size          = 100_000  # より大きな再利用ウィンドウ
-ttl               = "7d"
+ttl               = { secs = 604_800, nanos = 0 }  # 7 日間（std::time::Duration テーブル。または [verify].cache_ttl = "7d" を設定）
 ```
 
 ### CI / 本番ビルド {#ci-production-builds}
@@ -547,7 +547,7 @@ verum smt-stats --json       # 機械可読形式
 verum smt-stats --reset
 ```
 
-出力には、理論ごとのルーティング回数、p50/p95 レイテンシ、キャッシュヒット率、および戦略ごとの内訳が含まれます。マニフェストをコミットする前に、チューニング変更が期待通りの効果をもたらしたことを検証するために使用してください。
+出力には、総ゴール数、平均および合計の解決時間、結果内訳、戦略ディスパッチ回数、交差検証の状態、ならびに理論ごとのゴール数、解決率（%）、および平均ミリ秒が含まれます。マニフェストをコミットする前に、チューニング変更が期待通りの効果をもたらしたことを検証するために使用してください。
 
 ---
 

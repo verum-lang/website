@@ -4,7 +4,7 @@ title: "Định tuyến SMT"
 description: "Tài liệu Verum: Định tuyến SMT."
 locale: "vi"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/vi/docs/verification/smt-routing"
 ---
 
@@ -212,31 +212,27 @@ solver_timeout_ms = 60000
 Mỗi nghĩa vụ đều có một dấu vân tay SMT-LIB. Kết quả chứng minh (bỏ qua
 nguồn gốc phát sinh) được lưu đệm qua các lần dựng. Bộ đệm này:
 
-- nằm theo từng dự án (`target/smt-cache/`);
+- nằm theo từng dự án (`.verum/verify-cache`, có thể cấu hình qua `[verify].cache_dir`);
 - vẫn giữ nguyên hiệu lực qua các lần nâng cấp tầng cuối nếu SMT-LIB của nghĩa vụ
   giống hệt nhau;
 - bị vô hiệu hóa khi phiên bản tầng cuối thay đổi theo cách có thể làm thay
   đổi ngữ nghĩa (lý thuyết được vá lỗi, thủ tục quyết định mới).
 
-Kiểm tra:
+Kiểm tra thống kê định tuyến hoặc xóa các phán quyết đã lưu đệm:
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # buộc kiểm chứng lại toàn bộ
+$ verum smt-stats              # in thống kê định tuyến tổng hợp
+$ verum smt-stats --reset      # xóa dữ liệu đo lường từ xa .verum/state/smt-stats.json
+$ rm -rf .verum/verify-cache   # xóa các phán quyết SMT đã lưu đệm để buộc kiểm chứng lại
 ```
 
 ## Đo lường từ xa (Telemetry) {#telemetry}
 
-Khi đặt `VERUM_SMT_TELEMETRY=1`, trình biên dịch ghi lại mọi quyết định
-định tuyến vào `.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Được đội ngũ Verum sử dụng để tinh chỉnh bộ định tuyến; được ẩn danh khi
-gửi làm phản hồi.
+Bật thống kê định tuyến bền vững bằng `verum build --smt-stats` hoặc
+`[verify].enable_telemetry = true` / `[verify].persist_stats = true` trong
+`verum.toml`. Số liệu tổng hợp về lượt đếm và thời gian được ghi vào
+`.verum/state/smt-stats.json` (hoặc `$VERUM_STATE_DIR/smt-stats.json`) và
+được kiểm tra qua `verum smt-stats [--json] [--reset]`.
 
 ## Viết các nghĩa vụ thân thiện với bộ giải {#writing-solver-friendly-obligations}
 

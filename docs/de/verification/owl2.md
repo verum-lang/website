@@ -4,7 +4,7 @@ title: OWL-2-Integration
 description: "Verum-Dokumentation: OWL-2-Integration."
 locale: "de"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/de/docs/verification/owl2"
 ---
 
@@ -91,7 +91,7 @@ Zwei komplementäre Korrespondenzaussagen gelten gleichzeitig:
 
 | Aussage | Richtung | Wie sie etabliert wird |
 |---|---|---|
-| **Treue Übersetzung** | jede OWL-2-DS-Ableitung ⇒ Verum-Ableitung | die Shkotin-wörtliche Kodierung |
+| **Treue Übersetzung** | jede OWL-2-DS-Ableitung ⇒ Verum-Ableitung | die Shkotin-wörtliche Kodierung (beachten Sie, dass `bridge_round_trip_property` in `core/theory_interop/bridges/mod.vr` ein postuliertes `public axiom` ist, kein bewiesenes Theorem) |
 | **Morita-Äquivalenz** | OWL 2 DS ↔ in Verum kodiertes OWL 2 in *beiden* Richtungen | einheitliches Morita-Brückenpaar `(owl2_to_htt, htt_to_owl2)` |
 
 Treue Übersetzung ist das, was die meisten Konsumenten benötigen —
@@ -667,8 +667,9 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-Die Basis-IRI wird aus `[package].name` in `Verum.toml` abgeleitet —
-`http://verum-lang.org/ontology/<package-name>`. Eine `:`-Präfixdeklaration
+Die Basis-IRI wird aus dem Feld `name = "..."` in `Verum.toml` abgeleitet
+(typischerweise unter `[cog]`, mit Fallback auf `"verum-export"`) —
+`http://verum-lang.org/ontology/<cog-name>`. Eine `:`-Präfixdeklaration
 bildet den lokalen Namensraum auf diese IRI-Basis ab, sodass alle
 lokalen Namensreferenzen im Körper (`:Animal`, `:knows`) ohne
 Wiederholung der IRI pro Axiom korrekt aufgelöst werden.
@@ -799,24 +800,33 @@ in `registered_morita_pairs()` plus die beiden gerichteten
 
 Der OWL-2-Stack liefert folgende beobachtbare Verträge:
 
-1. **Roundtrip-Identität.** Pellet-kompatible `foaf.owl` →
-   `verum import --from owl2-fs` → `verum export --to owl2-fs`
-   erzeugt byte-identische Ausgabe.
-2. **Reasoner-Übereinstimmung auf Standardkorpora.** Die
-   Klassifikation des medizinischen SNOMED-CT-Korpus erzeugt dieselbe
-   Klassenhierarchie wie HermiT.
+1. **Kanonischer deterministischer Export.** `verum export --to owl2-fs`
+   gibt sortierte, byte-deterministische OWL 2 Functional-Style Syntax mit
+   Verum-Kopfkommentaren, `Prefix(:=<http://verum-lang.org/ontology/<name>#>)`,
+   `ObjectProperty`-Deklarationen und normalisierten `HasKey(:C (:p) ())`-Axiomen
+   aus (wobei externe OWL-Dateien normalisiert werden, statt beliebige
+   Eingabedateien Byte für Byte zu reproduzieren).
+2. **Klassifikationsprüfungen auf Graphebene.** `verum audit --owl2-classify`
+   berechnet den reflexiv-transitiven `SubClassOf`-Abschluss,
+   Äquivalenzpartitionen (Union-Find), die Erkennung von Unterklassenzyklen
+   sowie die Erkennung von Disjunktheits-/Unterklasseninkonsistenzen direkt
+   über `Owl2Graph` (es ist ein schneller Graph-Klassifikator und kein
+   vollständiger DL-/EL-Reasoner wie HermiT für komplexe Klassenausdrücke
+   oder Rollenketten).
 3. **Vollständigkeit der Audit-Chronik.**
    `verum audit --framework-axioms` (mit `--format json` zum
    maschinellen Filtern nach `owl2_fs`) zählt jeden verwendeten
    OWL-2-Operator mit Shkotin-2019-Tabellen-/Zeilenzitat auf.
+   (`verum audit --round-trip` auditiert separat Diakrisis-AC/OC-Dualitätszitate
+   statt OWL-2-Export/-Import.)
 4. **Frameworkübergreifende Nicht-Interferenz.** Ein Verum-Korpus,
    das `@framework(lurie_htt, …)`-Theoreme mit
    `@framework(owl2_fs, …)`-Ontologien mischt, kompiliert und
    verifiziert sauber.
-5. **Totalität der Übersetzung.**
-   `core.theory_interop.translate(owl2_ontology, lurie_htt_target)`
-   liefert für die W3C OWL 2 Test Cases (Part 2) ein wohltypisiertes
-   Ergebnis.
+5. **Theorieübergreifende Übersetzung.**
+   `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`
+   (3 Argumente: Quelle, Ziel und explizite partielle Abbildung
+   `List<(Int, Int)>`) liefert `Maybe<TranslationResult>`.
 
 ---
 

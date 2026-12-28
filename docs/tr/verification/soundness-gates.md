@@ -4,7 +4,7 @@ title: Kanıt doğrulamada sağlamlık kapıları
 description: "Verum belgeleri: Kanıt doğrulamada sağlamlık kapıları."
 locale: "tr"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/tr/docs/verification/soundness-gates"
 ---
 
@@ -122,7 +122,8 @@ Yol: `validate_hypothesis`.
 
 ### `Rewrite { hypothesis, ... }` — eşitlik üzerinden yerine koyma {#rewrite-hypothesis-substitution-via-equality}
 
-Yol: `try_rewrite` (proof_search) ve `try_rewrite_at`.
+Yol: `proof_search` içinde `try_rewrite` (hem hedef hem de hipotez
+yeniden yazımlarını işlemek için `target: Option<&Text>` alır).
 
 Adlandırılmış hipotez `find_hypothesis_index` üzerinden çözümlenir.
 Çözümlenen hipotez yapısal olarak bir `Binary { op: Eq, .. }` olmalıdır;

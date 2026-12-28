@@ -4,7 +4,7 @@ title: Reflexión de refinamientos
 description: "Las funciones puras se convierten en definiciones SMT, para que los refinamientos y teoremas puedan hablar en el vocabulario que su programa ya utiliza."
 locale: "es"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/es/docs/verification/refinement-reflection"
 ---
 
@@ -264,14 +264,11 @@ Cuando un objetivo no cierra, el demostrador se explica a sí mismo:
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-La traza nombra la táctica, el objetivo al que se enfrentó, cómo se
-instanció un lema y —cuando la unificación falla— ambos lados del fallo.
+`VERUM_TRACE_PROOFS=1` registra cada paso de táctica ejecutado sobre su objetivo
+activo (`-> OK, N subgoal(s)` o `-> ERR ...`) desde `verum_smt::proof_search`.
 Consulte **[Honestidad de pruebas](/es/docs/verification/proof-honesty)** para ver la
 disciplina más amplia a la que esto pertenece.
 

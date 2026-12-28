@@ -4,7 +4,7 @@ title: OWL 2 集成
 description: "Verum 文档：OWL 2 集成。"
 locale: "zh"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/zh/docs/verification/owl2"
 ---
 
@@ -76,7 +76,7 @@ Verum 的技术栈同时填补了这两处缺口：
 
 | 声明 | 方向 | 建立方式 |
 |------|------|----------|
-| **忠实翻译（Faithful translation）** | 每条 OWL 2 DS 推导 ⇒ Verum 推导 | Shkotin 逐字编码 |
+| **忠实翻译（Faithful translation）** | 每条 OWL 2 DS 推导 ⇒ Verum 推导 | Shkotin 逐字编码（请注意，`core/theory_interop/bridges/mod.vr` 中的 `bridge_round_trip_property` 是一条假定的 `public axiom`，而非已证明的定理） |
 | **Morita 等价性（Morita-equivalence）** | OWL 2 DS ↔ Verum 编码的 OWL 2 *双向* | 统一 Morita 桥接对 `(owl2_to_htt, htt_to_owl2)` |
 
 忠实翻译满足绝大多数使用方的需求——在 Verum 中证明的每一条 OWL 2 事实都是 OWL 2 中的事实。
@@ -443,7 +443,7 @@ public theorem person_is_animal(p: Person)
 
 ### 7.1 图构建 {#7-1-graph-construction}
 
-`Owl2Graph` 是一个包含以下字段的扁平记录：
+`Owl2Graph` 是一个包含四个字段的扁平记录：
 
 | 字段 | 承载内容 |
 |------|----------|
@@ -552,9 +552,9 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-基础 IRI 派生自 `Verum.toml` 中的 `[package].name` ——
-`http://verum-lang.org/ontology/<package-name>`。
-`:` 前缀声明将本地命名空间映射到该 IRI 基址，因此主体中的所有本地名称引用
+基础 IRI 派生自 `Verum.toml` 中的 `name = "..."` 字段
+（通常位于 `[cog]` 下，未指定时回退为 `"verum-export"`）——
+`http://verum-lang.org/ontology/<cog-name>`。 `:` 前缀声明将本地命名空间映射到该 IRI 基址，因此主体中的所有本地名称引用
 （`:Animal`、`:knows`）都能正确解析，无需在每条公理中重复 IRI。
 
 ### 8.2 字节确定性 {#8-2-byte-determinism}
@@ -663,15 +663,21 @@ verum import --from owl2-fs ontology.ofn               # OWL 2 FS 导入器
 
 OWL 2 技术栈提供以下可观测契约：
 
-1. **往返一致性。** 兼容 Pellet 的 `foaf.owl` → `verum import --from owl2-fs` → `verum export --to owl2-fs`
-   产生逐字节一致的输出。
-2. **标准语料库上的推理机一致性。** SNOMED-CT 医学语料库分类产生的类层次结构与 HermiT 一致。
+1. **规范确定性导出。** `verum export --to owl2-fs` 会输出经过排序、字节确定的 OWL 2 函数式语法，
+   包含 Verum 文件头注释、`Prefix(:=<http://verum-lang.org/ontology/<name>#>)`、
+   `ObjectProperty` 声明以及规范化的 `HasKey(:C (:p) ())` 公理
+   （对外部 OWL 文件进行规范化处理，而非按字节原样复现任意输入文件）。
+2. **图级别分类检查。** `verum audit --owl2-classify` 直接在 `Owl2Graph` 上计算
+   自反-传递 `SubClassOf` 闭包、等价划分（并查集）、子类环路检测以及不相交/子类不一致检测
+   （它是一个快速的图分类器，而非针对复杂类表达式或角色链的诸如 HermiT 那样的完整 DL/EL 推理机）。
 3. **审计日志完备性。** `verum audit --framework-axioms`（配合 `--format json` 按 `owl2_fs` 过滤）
    会枚举每一条使用的 OWL 2 算子，并附带 Shkotin 2019 表/行引文。
+   （`verum audit --round-trip` 单独审计 Diakrisis AC/OC 对偶引文，而非 OWL 2 的导出/导入。）
 4. **跨框架无干扰。** 同时混用 `@framework(lurie_htt, …)` 定理与
    `@framework(owl2_fs, …)` 本体的 Verum 语料库可正常编译与验证。
-5. **翻译全函数性。** `core.theory_interop.translate(owl2_ontology, lurie_htt_target)`
-   对 W3C OWL 2 测试用例集（第 2 部分）均产生良类型的结果。
+5. **跨理论翻译。** `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`
+   （3 个参数：源理论、目标理论以及显式的 `List<(Int, Int)>` 部分映射）
+   生成 `Maybe<TranslationResult>`。
 
 ---
 

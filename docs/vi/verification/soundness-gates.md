@@ -4,7 +4,7 @@ title: "Các cổng an toàn trong xác thực chứng minh"
 description: "Tài liệu Verum: Các cổng an toàn trong xác thực chứng minh."
 locale: "vi"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/vi/docs/verification/soundness-gates"
 ---
 
@@ -119,7 +119,8 @@ Không khớp ở (3) trả về
 
 ### `Rewrite { hypothesis, ... }` — thay thế thông qua đẳng thức {#rewrite-hypothesis-substitution-via-equality}
 
-Đường dẫn: `try_rewrite` (proof_search) và `try_rewrite_at`.
+Đường dẫn: `try_rewrite` trong `proof_search` (nhận `target: Option<&Text>` để
+xử lý cả viết lại mục tiêu lẫn giả thiết).
 
 Giả thiết được đặt tên được phân giải thông qua `find_hypothesis_index`.
 Giả thiết sau phân giải về mặt cấu trúc phải là một `Binary { op: Eq, .. }`;

@@ -4,7 +4,7 @@ title: 精化反射
 description: "纯函数成为 SMT 定义，使精化类型与定理能够使用你的程序既有的词汇进行表达。"
 locale: "zh"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/zh/docs/verification/refinement-reflection"
 ---
 
@@ -189,13 +189,10 @@ Other reflections are unaffected.
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-追踪输出会列出所使用的策略、面对的目标、引理如何被实例化，以及——在合一（unification）失败时——失败两端的具体形式。关于这一机制所属的更广泛规范，请参阅**[证明诚实性](/zh/docs/verification/proof-honesty)**。
+`VERUM_TRACE_PROOFS=1` 会从 `verum_smt::proof_search` 记录每个在当前活跃目标上执行的策略步骤（`-> OK, N subgoal(s)` 或 `-> ERR ...`）。关于这一机制所属的更广泛规范，请参阅**[证明诚实性](/zh/docs/verification/proof-honesty)**。
 
 ## 反射边界 {#current-boundary}
 

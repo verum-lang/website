@@ -4,7 +4,7 @@ title: Gerbang kesahihan dalam validasi bukti
 description: "Dokumentasi Verum: Gerbang kesahihan dalam validasi bukti."
 locale: "id"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/id/docs/verification/soundness-gates"
 ---
 
@@ -126,7 +126,8 @@ Ketidakcocokan pada (3) mengembalikan
 
 ### `Rewrite { hypothesis, ... }` — substitusi melalui kesamaan {#rewrite-hypothesis-substitution-via-equality}
 
-Jalur: `try_rewrite` (proof_search) dan `try_rewrite_at`.
+Jalur: `try_rewrite` di `proof_search` (menerima `target: Option<&Text>`
+untuk menangani penulisan ulang tujuan maupun hipotesis).
 
 Hipotesis yang dinamai diselesaikan melalui `find_hypothesis_index`.
 Hipotesis yang diselesaikan harus secara struktural berupa

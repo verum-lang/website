@@ -4,7 +4,7 @@ title: Vertrauenswürdiger Kernel
 description: "Verum-Dokumentation: Vertrauenswürdiger Kernel."
 locale: "de"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/de/docs/verification/trusted-kernel"
 ---
 
@@ -493,10 +493,12 @@ welcher ist.
 
 Die Urteile pro Kernel sind `Result<(), CheckError>` (Annahme = `Ok`,
 Ablehnung = `Err` mit einem typisierten `CheckError`). Das differentielle Gate
-ruft `KernelRegistry::verify_all(cert)` auf, das die Einzelergebnisse der
-Kernel sammelt und ein `AgreementVerdict` erzeugt: `Unanimous` (alle Kernel
-haben akzeptiert), `UnanimousReject` (alle Kernel haben abgelehnt) oder
-`Disagreement { accepting, rejecting }` (die Kernel sind gespalten).
+ruft `KernelRegistry::verify_all(cert)` auf, das
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`
+zurückgibt, wobei `AgreementVerdict` vier Varianten hat: `Unanimous` (alle
+Kernel haben akzeptiert), `UnanimousReject` (alle Kernel haben abgelehnt),
+`Disagreement { accepting, rejecting }` (die Kernel sind gespalten) oder
+`Incomplete` (keine vollständige einstimmige Entscheidung).
 Uneinigkeit ist ein Untersuchungssignal. Sie kann einen Implementierungsfehler,
 eine Policy-Diskrepanz oder unterschiedliche Abschlusslimits aufdecken; der
 Bericht muss den Grund bewahren, statt jede Nicht-Annahme zu Falschheit
@@ -570,7 +572,9 @@ entsprechenden Belegvertrag.
 - [Korrektheits-Gates](./soundness-gates.md) — die Prädikat-Ebene-Formalisierung
   jedes Audit-Gates.
 - [Audit-Protokoll](../architecture-types/audit-protocol.md) — der
-  vollständige Katalog mit 54 Gates.
+  vollständige Katalog mit 52 Gates (plus die Modifikatoren `--no-coord` und
+  `--docker`; 28 eingebaute `AuditGate`-Trait-Implementierungen, registriert in
+  `AuditGateRegistry::with_builtin_gates`).
 - [Architektur → Vertrauenswürdiger Kernel](../architecture/trusted-kernel.md)
   — die getrennten Kalkül-, Solver- und Annahmengrenzen.
 - [Architektur → SMT-Integration](../architecture/smt-integration.md)

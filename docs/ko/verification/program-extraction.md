@@ -4,7 +4,7 @@ title: "프로그램 추출"
 description: "realize=를 통한 네이티브 바인딩 래퍼와 함께 구성적 증명을 실행 가능한 코드(Verum / OCaml / Lean / Coq)로 커리-하워드 리프팅합니다."
 locale: "ko"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "138abd368521dffd"
+canonicalSha256: "2464196067b288f7"
 slug: "/ko/docs/verification/program-extraction"
 ---
 
@@ -59,8 +59,11 @@ fn main() {
 모두 생성하는 함수입니다. 여기서 *계산적 내용*은 함수 `λ x → y` 자체이며,
 나머지는 모두 검증기의 증거입니다.
 
-`verum extract`는 증거를 버리거나(`@extract` / `@extract_witness`)
-런타임 계약으로 보존한 뒤(`@extract_contract`), 선택한 대상 언어로 함수를 방출합니다.
+`verum extract`는 방출되는 헤더 주석에 추출 종류(`@extract` / `@extract_witness` /
+`@extract_contract`)를 태그하고, 선택한 대상 언어용 스캐폴드를 방출합니다.
+(현재 방출기에서는 세 마커 모두 동일한 `emit_scaffold` 본문 로어링을 사용하며,
+`@extract_contract`에 대한 런타임 계약 단언문을 합성하거나 `@extract_witness`에
+대한 증명 본문을 추출하지 않습니다.)
 
 ### 실무에서 이것이 중요한 이유 {#why-this-matters-in-practice}
 
@@ -75,9 +78,9 @@ fn main() {
 
 | 마커 | 방출되는 내용 | 전형적인 용도 |
 |--------|-------------------|-------------|
-| `@extract` | 전체 함수 본문 또는 증명 항 | 검증된 사전/사후 조건을 갖춘 구체적 알고리즘 |
-| `@extract_witness` | 존재 증인(witness)만 추출 | 구성적 존재 증명 (결정 절차) |
-| `@extract_contract` | 함수 본문 + 정제 기반 런타임 계약 | FFI / 타입 검증 수준이 낮은 경계를 넘는 코드 |
+| `@extract` | 선언 본문 (로어링된 순수 코어 또는 스캐폴드) | 검증된 사전/사후 조건을 갖춘 구체적 알고리즘 |
+| `@extract_witness` | 선언 명제 표현식 (헤더에 `@extract_witness`로 태그됨) | 구성적 존재 명세 |
+| `@extract_contract` | 헤더에 `@extract_contract`로 태그된 선언 본문 (런타임 계약 단언문 합성은 아직 방출되지 않음) | 계약 보존용으로 표시된 경계 선언 |
 
 각 마커는 다음을 인자로 받습니다:
 
@@ -86,8 +89,8 @@ fn main() {
 - 본문을 합성하는 대신 직접 작성한 네이티브 함수에 위임하는
   선택적 **`realize="<fn_name>"`** 키워드.
 
-단일 선언에 여러 `@extract` 마커를 붙일 수 있으며, 각 마커는 해당 대상의 디렉터리에
-별도의 파일을 방출합니다.
+단일 선언에 여러 `@extract` 마커를 붙일 수 있으며, 모든 대상은 단일 평면 출력
+디렉터리(`extracted/<decl>.<ext>`)에 기록됩니다.
 
 ### 2.1 `@extract` — 전체 본문 추출 {#2-1-extract-full-body-extraction}
 
@@ -102,13 +105,18 @@ public fn factorial(n: Int { self >= 0 }) -> Int
 }
 ```
 
-`verum extract` 실행 후 생성된 `extracted/factorial.vr`은 `verum check`를 통해
-다시 유효성 검사를 통과하며, 대상을 `lean`으로 바꾸면 `lake`에서 재검사되는 Lean 4 파일을 얻습니다.
+`verum extract` 실행 후 `extracted/factorial.vr`은 Verum 대상 스캐폴드를 방출합니다.
+비-Verum 대상(`ocaml`, `lean`, `coq`)의 경우, 현재 `emit_scaffold`는 매개변수 목록이나
+반환 타입을 로어링하지 않고 0-인자 유닛 스캐폴드(`let factorial () = …`,
+`def factorial : Unit := …`, `Definition factorial := … .`)를 방출하므로,
+매개변수가 있는 선언은 `dune`, `lake`, 또는 `coqc`에서 컴파일하기 전에 매개변수를
+연결해야 합니다.
 
 ### 2.2 `@extract_witness` — 증인 전용 추출 {#2-2-extractwitness-witness-only-extraction}
 
-값의 *존재* 자체가 증명이고, 하위 단계에서는 값 자체만 필요할 때 사용합니다.
-증명 의무는 Verum 검증 사다리(verification ladder)에서 해소되며, 대상 파일에 다시 방출되지 않습니다.
+구성적 정리에 증인 추출을 표시할 때 사용합니다. 현재 방출기에서는 `collect_extract_requests`가
+`proof` 본문으로부터 실행 가능한 증인을 합성하는 대신 정리의 `proposition` 표현식을
+`@extract_witness`로 태그된 0-인자 스캐폴드로 로어링합니다:
 
 ```verum
 @extract_witness(coq)
@@ -120,13 +128,9 @@ public theorem isqrt(n: Int { self >= 0 }) -> Int
 }
 ```
 
-Coq 출력은 정수 제곱근을 반환하는 단일 `Definition`이며,
-`ensures` 절 의무는 Verum 증명 코퍼스에 남습니다.
-
 ### 2.3 `@extract_contract` — 계약 보존 추출 {#2-3-extractcontract-contract-preserving-extraction}
 
-런타임에 정제 조건이 핵심 역할을 하는 경우 — 주로 FFI 경계나 소비자가 검증기를 실행할 수 없는
-환경에서 사용합니다:
+정제 조건이 FFI 또는 타입 검증 수준이 낮은 경계에서 검사되도록 의도된 선언을 표시합니다:
 
 ```verum
 @extract_contract(ocaml)
@@ -136,8 +140,8 @@ public fn safe_divide(
 ) -> Int { a / b }
 ```
 
-OCaml 출력은 계약 위반 시 발동하는 단언문(assertion)으로 본문을 보호합니다.
-`_contract`가 없는 `@extract` 방출에서는 정제 조건이 소거되지만, `_contract` 형태는 안전망을 유지합니다.
+현재 방출기(`emit_scaffold`)에서 `@extract_contract`는 파일 헤더 주석에 마커 종류를 기록하고
+`@extract`와 동일하게 로어링된 본문 스캐폴드를 방출합니다 — 자동 런타임 단언문 삽입은 아직 생성되지 않습니다.
 
 ## 3. 대상 언어 및 대상별 규약 {#3-targets-and-per-target-conventions}
 
@@ -210,9 +214,11 @@ OCaml은 Verum보다 엄격한 식별자 규칙을 갖습니다:
 - 영숫자 + 밑줄로 구성된 Verum 식별자는 OCaml에서도 이미 유효합니다.
 - 숫자로 시작하는 Verum 이름 앞에는 `_`가 붙습니다 (예: `1foo` → `_1foo`).
 - 사용자 정의 이름의 영숫자가 아닌 문자는 `_`로 매핑됩니다 (예: `plus.comm` → `plus_comm`).
-- 대문자로 시작하는 이름은 보존됩니다 (OCaml은 이를 배리언트 생성자로 허용합니다).
+- 최상위 OCaml 바인딩 이름(`mangle_ocaml_ident`)은 ASCII 대문자로 시작하는 이름 앞에
+  `_`를 붙이고 첫 글자를 소문자로 변환하는 반면(예: `Foo` → `_foo`), 표현식 수준의
+  `ocaml_lower::mangle_ident`는 대문자 배리언트 생성자를 보존합니다.
 
-Lean과 Coq은 Verum 렉서가 허용하는 식별자에 대해 맹글링을 요구하지 않습니다.
+Lean과 Coq 방출기는 식별자를 맹글링하지 않습니다.
 
 ### 3.3 문자열 이스케이프 {#3-3-string-escaping}
 
@@ -248,15 +254,16 @@ Lean과 Coq은 Verum 렉서가 허용하는 식별자에 대해 맹글링을 요
 | Lean   | `def name : Unit := native_fn ()` |
 | Coq    | `Definition name := native_fn tt.` |
 
-### 4.3 실전 예제 — X25519 바인딩 {#4-3-worked-example-x25519-binding}
+### 4.3 실전 예제 — 네이티브 `realize` 바인딩 {#4-3-worked-example-x25519-binding}
 
 ```verum
-// `core/security/ecc/x25519.vr`은 X25519 스칼라 곱셈에 대한 검증된
-// 표면을 제공합니다. 실제 점 연산은 런타임 인트린식
-// `verum.x25519.scalar_mult`가 제공하며, 런타임은 대상별로 이를 선택합니다
-// (기본값 fiat-crypto, 지원되는 CPU에서는 하드웨어 AES 변형 사용).
+// X25519 스칼라 곱셈 래퍼를 위한 `@extract(ocaml, realize = ...)` 바인딩 예시입니다
+// (표준 라이브러리에서는 `core/security/ecc/x25519.vr`이 `@extract`가 아니라
+// `@intrinsic("verum.x25519.scalar_mult")`를 통해 직접 바인딩합니다).
+// `ocaml`을 명시적으로 전달하면 `.ml` 출력이 선택되며, 대상을 생략하면 기본값은
+// `verum`(`.vr`)입니다.
 
-@extract(realize = "verum_runtime_x25519_scalar_mult")
+@extract(ocaml, realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519_scalar_mult(
     scalar: [Byte; 32],
     u:      [Byte; 32]
@@ -273,7 +280,7 @@ public fn x25519_scalar_mult(
 ```ocaml
 (* Extracted by `verum extract` (no body — signature-only scaffold) *)
 (* Source declaration: x25519_scalar_mult :: src/main.vr            *)
-(* Extraction kind:    @extract(verum)                              *)
+(* Extraction kind:    @extract(ocaml)                              *)
 (* Realize binding: delegates to native `verum_runtime_x25519_scalar_mult`. *)
 (* @extracted (realize) *)
 let x25519_scalar_mult () = verum_runtime_x25519_scalar_mult ()
@@ -311,11 +318,11 @@ verum extract [<file.vr>] [--output <dir>]
 
 종료 코드:
 
-- `0` — 끝까지 실행 완료 (마커를 찾지 못한 경우에도 해당하며, 그 경우 `info: no @extract markers found` 메시지가 출력됩니다).
-- 0이 아닌 값 — IO 오류, 파싱 오류 또는 심각한 CLI 인자 오류.
+- `0` — 끝까지 실행 완료 (마커를 찾지 못한 경우나 파싱할 수 없는 개별 파일이 `skipped`로 집계된 경우 포함).
+- 0이 아닌 값 — IO 오류 또는 심각한 CLI 인자 오류.
 
-이 CLI는 증분 친화적입니다. 변경되지 않은 소스에서 다시 실행하면 바이트 단위로 동일한 출력을 다시 방출합니다
-(파일 순회와 방출되는 스캐폴드 모두 결정론적 순서 보장). 일반적인 `make` 스타일의 의존성으로 빌드 그래프에 연결하십시오.
+`discover_vr_files`는 `walkdir::WalkDir`을 통해 프로젝트 트리를 순회하며
+(정렬되지 않은 파일시스템 순서) 추출된 선언마다 하나의 파일을 `<output>/<decl>.<ext>`에 기록합니다.
 
 ## 6. 감사 추적과 신뢰 경계 {#6-audit-trail-and-trusted-boundary}
 
@@ -371,18 +378,18 @@ public fn safe_div(
 ) -> Int { a / b }
 ```
 
-CI 파이프라인:
+CI 파이프라인(비-Verum 유닛 스캐폴드에 매개변수 시그니처를 연결한 후):
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/safe_div.v
-lake build build/extracted/safe_div.lean
 verum check build/extracted/safe_div.vr
 ```
 
-### 8.2 정제 보존 FFI 내보내기 {#8-2-refinement-preserving-ffi-export}
+### 8.2 `@extract_contract`로 FFI 내보내기 표시 {#82-refinement-preserving-ffi-export}
 
-소비자가 검증기를 실행할 수 없을 때는 `@extract_contract`를 사용하여 정제 조건이 런타임 검사가 되도록 합니다:
+하위 검토 및 도구가 정제 조건이 계약을 포함하고 있음을 알 수 있도록 경계 선언에
+`@extract_contract` 태그를 붙이십시오(현재 `emit_scaffold`는 아직 런타임 단언문을
+합성하지 않고 헤더 주석에 `@extract_contract`만 기록한다는 점에 유의하십시오):
 
 ```verum
 @extract_contract(ocaml)
@@ -391,9 +398,6 @@ public fn rope_index(
     i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
-
-OCaml 파일은 런타임에 경계를 단언하므로, 타입 검증 수준이 낮은 환경의 호출자는
-미정의 동작(UB) 대신 명확한 패닉을 얻게 됩니다.
 
 ### 8.3 검증된 명세, 직접 튜닝된 구현 {#8-3-verified-spec-hand-tuned-implementation}
 
@@ -429,8 +433,9 @@ verum extract src/crypto/spec.vr --output build/crypto-extracted
 - **대상 구문은 문자 그대로의 Verum이 아니라 대상 언어의 관용적 표현입니다.**
   `Eq`는 OCaml에서 `=`, Lean에서 `==`(결정 가능한 런타임 동치), Coq에서 `=?`(mathcomp Bool 동치)로 로어링됩니다.
   특정 표면에 의존하기 전에 §3.1의 지원 범위 표를 읽으십시오.
-- **맹글링된 식별자.** OCaml 출력은 `plus.comm`을 `plus_comm`으로 맹글링합니다.
-  외부 Coq/Lean에서 추출된 이름을 참조하는 경우 맹글링된 형태를 사용하십시오.
+- **맹글링된 식별자 (OCaml 전용).** 최상위 OCaml 출력은 `plus.comm`을 `plus_comm`으로,
+  대문자로 시작하는 `Foo`를 `_foo`로 맹글링합니다. Lean과 Coq 방출기는 Verum 식별자
+  이름을 맹글링 없이 그대로 보존합니다.
 - **Match 가드는 폴백됩니다.** `when` 가드가 있는 `match` 분기는 로어러에서 `None`을 반환합니다(우아한 폴백).
   부분 로어러가 처리할 수 있도록 본문 내부에서 중첩된 `if`로 재구성하십시오.
 

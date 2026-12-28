@@ -4,7 +4,7 @@ title: "Penyetelan Kinerja"
 description: "Dokumentasi Verum: Penyetelan Kinerja."
 locale: "id"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/id/docs/verification/performance"
 ---
 
@@ -150,7 +150,8 @@ dari pelarian penyelesai. Penyelesai SMT menanganinya melalui
 *instansiasi*: setiap kali penyelesai menemukan term yang cocok dengan
 suatu pola pemicu, ia menginstansiasi kuantor pada term tersebut.
 
-Penerjemah Verum (`verum_smt::translate::PatternExtractor`) mengekstraksi
+Penerjemah Verum (`PatternExtractor` internal di dalam `verum_smt::translate`,
+yang memunculkan rekaman `TriggerDiagnostic` publik) mengekstraksi
 pemicu secara otomatis dari badan kuantor — tidak ada atribut pemicu
 manual dalam sintaks permukaan. Ketika badan kuantor hanya berisi operator
 terinterpretasi atau pengikat tak terbatas bersarang, ekstraksi pemicu
@@ -346,7 +347,9 @@ Entri tembolok diinvalidasi ketika:
 - Versi backend SMT berubah.
 - Hash kewajiban formula tidak cocok.
 - Versi kernel naik (perubahan skema).
-- Secara manual melalui `verum smt-stats --reset`.
+- Secara manual dengan menghapus `.verum/verify-cache` atau menjalankan `verum clean --all`
+  (perhatikan bahwa `verum smt-stats --reset` hanya membersihkan telemetri perutean
+  `smt-stats.json`, bukan putusan SMT yang ditembolokkan).
 
 ---
 
@@ -388,9 +391,10 @@ Keluaran `--dump-smt` dapat langsung diputar ulang:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … kueri dibuang ke /tmp/queries/query-*.smt2 …
+# … kueri dibuang sebagai /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (prefiks: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -415,12 +419,19 @@ Beberapa kewajiban memang mahal secara intrinsik. Contoh:
 
 Katup pelepasnya adalah **penurunan strategi**: jalankan kewajiban ini
 pada strategi `Formal` di CI (build cepat) dan pada strategi `Certified`
-hanya di cabang rilis. Konfigurasikan penimpaan per modul di dalam
-`verum.toml`:
+hanya di cabang rilis. Konfigurasikan profil bernama di bawah
+`[verify.profiles.<name>]` pada `verum.toml` (dipilih melalui
+`verum verify --verify-profile <name>`; perhatikan bahwa tabel
+`[verify.modules."..."]` per modul diurai sebagai entri manifes
+berorientasi ke depan dan belum terhubung ke pengiriman verifikasi):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

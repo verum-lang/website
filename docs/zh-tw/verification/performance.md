@@ -4,7 +4,7 @@ title: "效能調校"
 description: "Verum 文件：效能調校。"
 locale: "zh-tw"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/zh-tw/docs/verification/performance"
 ---
 
@@ -104,7 +104,7 @@ verum smt-stats --json
 
 全稱量詞（`forall x. P(x)`）是導致求解器失控的最大單一來源。SMT 求解器透過**實例化（instantiation）**來處理它們：每當求解器找到符合某個觸發器模式的項（term）時，就會在該項上實例化量詞。
 
-Verum 的轉譯器（`verum_smt::translate::PatternExtractor`）會自動從量詞主體中擷取觸發器 —— 表面語法中並沒有手動的觸發器屬性。當量詞主體僅包含直譯運算子或巢狀無界繫結子時，自動觸發器擷取可能會無法找到良好的模式，或是過度實例化進而引發證明搜尋爆炸。
+Verum 的轉譯器（`verum_smt::translate` 中的內部 `PatternExtractor`，對外輸出公開的 `TriggerDiagnostic` 記錄）會自動從量詞主體中擷取觸發器 —— 表面語法中並沒有手動的觸發器屬性。當量詞主體僅包含直譯運算子或巢狀無界繫結子時，自動觸發器擷取可能會無法找到良好的模式，或是過度實例化進而引發證明搜尋爆炸。
 
 **診斷方式**：執行 `verum smt-stats`（或檢視 `verum smt-stats --json` 中的 `per_theory`）以檢查逐理論的目標計數與平均求解時間。
 
@@ -242,7 +242,7 @@ Verum 會在多個層級快取驗證結果：
 - SMT 後端版本變更。
 - 公式的義務雜湊不符。
 - 核心版本升級（結構描述變更）。
-- 透過 `verum smt-stats --reset` 手動清除。
+- 手動移除 `.verum/verify-cache` 或執行 `verum clean --all`（請注意 `verum smt-stats --reset` 僅會清除 `smt-stats.json` 路由遙測資料，而不會清除快取的 SMT 判定結果）。
 
 ---
 
@@ -278,9 +278,10 @@ verum verify src/main.vr --profile-obligation --export report.json
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … queries dumped to /tmp/queries/query-*.smt2 …
+# … queries dumped as /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (prefixes: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -296,11 +297,15 @@ verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 - 並行資料結構中的**大狀態不變量**——其理論組合本身即非平凡問題。
 - **深度 5 層以上的精化鏈**——遞移展開後的述詞會變得相當龐大。
 
-對應的逃生閥是**策略降級（strategy demotion）**：在 CI 中以 `Formal` 策略執行該義務（快速建置），並僅在發布分支上以 `Certified` 策略執行。請在 `verum.toml` 中組態逐模組覆寫：
+對應的逃生閥是**策略降級（strategy demotion）**：在 CI 中以 `Formal` 策略執行該義務（快速建置），並僅在發布分支上以 `Certified` 策略執行。請在 `verum.toml` 中於 `[verify.profiles.<name>]` 底下組態具名設定檔（透過 `verum verify --verify-profile <name>` 選取；請注意逐模組的 `[verify.modules."..."]` 表格目前僅作為前瞻性清單項目剖析，尚未接線至驗證分派中）：
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

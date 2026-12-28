@@ -4,7 +4,7 @@ title: "OWL 2 整合"
 description: "Verum 文件：OWL 2 整合。"
 locale: "zh-tw"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/zh-tw/docs/verification/owl2"
 ---
 
@@ -61,7 +61,7 @@ OWL 2 是本體工程（ontology engineering）的 W3C 標準——它是 SNOMED
 
 | 主張 | 方向 | 建立方式 |
 |---|---|---|
-| **忠實轉譯（Faithful translation）** | 每個 OWL 2 DS 推導 ⇒ Verum 推導 | Shkotin 字面編碼 |
+| **忠實轉譯（Faithful translation）** | 每個 OWL 2 DS 推導 ⇒ Verum 推導 | Shkotin 字面編碼（請注意 `core/theory_interop/bridges/mod.vr` 中的 `bridge_round_trip_property` 是一條假設的 `public axiom`，而非已證明的定理） |
 | **Morita 等價（Morita-equivalence）** | OWL 2 DS ↔ Verum 編碼之 OWL 2 *雙向*皆成立 | 統一的 Morita 橋接對 `(owl2_to_htt, htt_to_owl2)` |
 
 忠實轉譯已能滿足多數使用者的需求——在 Verum 中證明的每一個 OWL 2 事實，同時也是 OWL 2 中的事實。而 Morita 等價則透過 `core.theory_interop.bridges` 中的統一 Morita 配對基礎設施，將這項主張提升為「*在範疇等價的意義下，Verum 的 OWL 2 **就是** OWL 2*」：正向橋接（`owl2_to_htt.vr`）與反向橋接（`htt_to_owl2.vr`）配對，每個方向包含 31 個標記，註冊為 `MORITA_PAIR_OWL2_HTT`，並經由所有 Morita 配對共享的單一泛型公理 `bridge_round_trip_property` 進行稽核。
@@ -371,7 +371,7 @@ public theorem person_is_animal(p: Person)
 
 ### 7.1 圖形建構 {#7-1-graph-construction}
 
-`Owl2Graph` 是一個包含三個元件的扁平記錄：
+`Owl2Graph` 是一個包含四個元件的扁平記錄：
 
 | 欄位 | 攜帶內容 |
 |---|---|
@@ -457,7 +457,7 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-基礎 IRI 衍生自 `Verum.toml` 的 `[package].name`——`http://verum-lang.org/ontology/<package-name>`。`:` 前綴宣告會將區域命名空間對應至該 IRI 基礎，因此主體中的所有區域名稱參考（`:Animal`、`:knows`）都能正確解析，無需在每條公理重複 IRI。
+基礎 IRI 衍生自 `Verum.toml` 中的 `name = "..."` 欄位（通常位於 `[cog]` 底下，若未指定則退回使用 `"verum-export"`）——`http://verum-lang.org/ontology/<cog-name>`。`:` 前綴宣告會將區域命名空間對應至該 IRI 基礎，因此主體中的所有區域名稱參考（`:Animal`、`:knows`）都能正確解析，無需在每條公理重複 IRI。
 
 ### 8.2 位元組決定性 {#8-2-byte-determinism}
 
@@ -539,11 +539,11 @@ verum import --from owl2-fs ontology.ofn               # OWL 2 FS 匯入器
 
 OWL 2 堆疊提供以下可觀測契約：
 
-1. **往返一致性。** 與 Pellet 相容的 `foaf.owl` → `verum import --from owl2-fs` → `verum export --to owl2-fs` 會產生位元組完全一致的輸出。
-2. **標準語料庫上的推理器一致性。** SNOMED-CT 醫療語料庫的分類結果會產生與 HermiT 相同的類別階層。
-3. **稽核紀錄完備性。** `verum audit --framework-axioms`（搭配 `--format json` 供機器依 `owl2_fs` 篩選）會連同 Shkotin 2019 的表／列引用，列舉每一個使用到的 OWL 2 運算子。
+1. **標準決定性匯出。** `verum export --to owl2-fs` 會發出已排序、具位元組決定性的 OWL 2 函數式語法，包含 Verum 標頭註解、`Prefix(:=<http://verum-lang.org/ontology/<name>#>)`、`ObjectProperty` 宣告與正規化的 `HasKey(:C (:p) ())` 公理（將外部 OWL 檔案正規化，而非逐位元組重現任意輸入檔案）。
+2. **圖形層級分類檢查。** `verum audit --owl2-classify` 直接在 `Owl2Graph` 上計算自反遞移 `SubClassOf` 閉包、等價分割（並查集）、子類別循環偵測，以及互斥／子類別不一致偵測（它是快速的圖形分類器，而非針對複雜類別運算式或角色鏈的完整 DL/EL 推理器，如 HermiT）。
+3. **稽核紀錄完備性。** `verum audit --framework-axioms`（搭配 `--format json` 供機器依 `owl2_fs` 篩選）會連同 Shkotin 2019 的表／列引用，列舉每一個使用到的 OWL 2 運算子。（`verum audit --round-trip` 另行稽核 Diakrisis AC/OC 對偶引用，而非 OWL 2 匯出／匯入。）
 4. **跨框架無干擾性。** 混用 `@framework(lurie_htt, …)` 定理與 `@framework(owl2_fs, …)` 本體的 Verum 語料庫能乾淨地通過編譯與驗證。
-5. **轉譯全體性（Translation totality）。** `core.theory_interop.translate(owl2_ontology, lurie_htt_target)` 針對 W3C OWL 2 測試案例（Part 2）均能產生良型別（well-typed）結果。
+5. **跨理論轉譯（Cross-theory translation）。** `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`（3 個引數：來源、目標以及明確的 `List<(Int, Int)>` 部分映射）會產生 `Maybe<TranslationResult>`。
 
 ---
 

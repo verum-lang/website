@@ -264,14 +264,11 @@ When a goal will not close, the prover explains itself:
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-The trace names the tactic, the goal it faced, how a lemma was
-instantiated, and — when unification fails — both sides of the failure.
+`VERUM_TRACE_PROOFS=1` logs each executed tactic step on its active goal
+(`-> OK, N subgoal(s)` or `-> ERR ...`) from `verum_smt::proof_search`.
 See **[Proof honesty](/docs/verification/proof-honesty)** for the wider
 discipline this belongs to.
 

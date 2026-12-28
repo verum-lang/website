@@ -4,7 +4,7 @@ title: "Puertas de solidez en la validación de pruebas"
 description: "Documentación de Verum: Puertas de solidez en la validación de pruebas."
 locale: "es"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/es/docs/verification/soundness-gates"
 ---
 
@@ -120,7 +120,8 @@ El desajuste en (3) devuelve
 
 ### `Rewrite { hypothesis, ... }` — sustitución mediante igualdad {#rewrite-hypothesis-substitution-via-equality}
 
-Ruta: `try_rewrite` (proof_search) y `try_rewrite_at`.
+Ruta: `try_rewrite` en `proof_search` (tomando `target: Option<&Text>` para
+manejar tanto reescrituras del objetivo como de hipótesis).
 
 La hipótesis nombrada se resuelve mediante `find_hypothesis_index`.
 La hipótesis resuelta debe ser estructuralmente `Binary { op: Eq, .. }`;

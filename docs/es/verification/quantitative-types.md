@@ -4,7 +4,7 @@ title: Tipos cuantitativos (Atkey QTT)
 description: "Documentación de Verum: Tipos cuantitativos (Atkey QTT)."
 locale: "es"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/es/docs/verification/quantitative-types"
 ---
 
@@ -134,14 +134,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Anchura fantasma (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width es un índice en tiempo de compilación — usado en el tipo, nunca en tiempo de ejecución.
-    // Se borra por completo del código generado.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width es un parámetro `meta` en tiempo de compilación (automáticamente Quantity::Zero) —
+    // usado en el tipo, borrado por completo del código generado.
     sha256_of(buf)
 }
 
 // Señalado por el comprobador de uso QTT (`ViolationKind::ErasedUsedAtRuntime`):
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width tiene q=0
                                    // y no puede aparecer en una posición a nivel
                                    // de valor (computacional).
@@ -200,7 +200,7 @@ Los límites de aplicación son los siguientes:
   forma de atributo `@quantity(...)`.
 - **La comprobación de uso en el cuerpo emite advertencias consultivas.** Tras
   la inferencia de tipos del cuerpo de la función
-  (`crates/verum_types/src/infer/modules.rs`), el compilador registra los
+  (`crates/verum_types/src/infer/modules/function_scope.rs`), el compilador registra los
   parámetros genéricos `meta` como `Quantity::Zero` y los parámetros ordinarios
   a partir de `@quantity(...)`, recorre las sentencias y expresiones finales
   (`walk_stmt_for_qtt_usage` y `qtt_walker::walk_expr`) y valida el uso con

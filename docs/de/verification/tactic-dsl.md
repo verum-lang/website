@@ -4,7 +4,7 @@ title: Taktik-DSL
 description: "Verum-Dokumentation: Taktik-DSL."
 locale: "de"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a5f2a62efbc4f1db"
+canonicalSha256: "8288e313aa223c03"
 slug: "/de/docs/verification/tactic-dsl"
 ---
 
@@ -119,8 +119,9 @@ flowchart LR
 ```
 
 Oberflächen-Taktikausdrücke (`grammar/verum.ebnf` `tactic_expr`) werden in
-`verum_smt::user_tactic::TacticExpr` geparst, über `compile_tactic` in
-interne `TacticCombinator`-Bäume kompiliert und vor der Ausführung durch
+`verum_ast::decl::TacticExpr` geparst (abgegrenzt von der internen
+Repräsentation `verum_smt::user_tactic::TacticExpr`), über `compile_tactic` in
+`TacticCombinator`-Bäume kompiliert und vor der Ausführung durch
 `verum_smt::tactic_laws::normalize()` normalisiert.
 
 Auf Ebene der Verum-Stdlib (`core.math.tactics`) wird die Taktikausführung
@@ -307,16 +308,17 @@ tactic ring_or_smt() {
     try { ring } else { smt }
 }
 
-// Bis zum Fixpunkt wiederholen oder auf N Iterationen begrenzen.
+// Bis zum Fixpunkt wiederholen (`repeat(n)` ist in grammar/verum.ebnf
+// reserviert und wird von verum_fast_parser noch nicht akzeptiert).
 tactic simplify_loop() {
-    repeat { simp };
-    repeat(5) { simp }
+    repeat { simp }
 }
 
-// Auf jedes verbleibende offene Ziel anwenden oder ein einzelnes 0-indiziertes Ziel fokussieren.
+// Auf jedes verbleibende offene Ziel anwenden oder das aktive Ziel fokussieren (`focus(n)`
+// ist in grammar/verum.ebnf reserviert und wird von verum_fast_parser noch nicht akzeptiert).
 tactic finish_goals() {
     all_goals { auto };
-    focus(0) { assumption }
+    focus { assumption }
 }
 ```
 
@@ -441,12 +443,18 @@ Schnappschuss nicht rückwirkend.
 
 ---
 
-## 6. Taktiken mit Framework-Axiom-Bezug {#6-framework-axiom-aware-tactics}
+## 6. Beweise und Taktiken mit Framework-Axiom-Bezug {#6-framework-axiom-aware-tactics}
 
-Eine Taktik kann ein `@framework`-Axiom als Abschlussschritt zitieren:
+Platzieren Sie `@framework(id, "citation")`-Attribute an `axiom`-,
+`theorem`-, `lemma`- oder `corollary`-Deklarationen (`verum_fast_parser`
+verwirft äußere Attribute an `tactic`-Elementen derzeit, und
+`verum audit --framework-axioms` inspiziert `Theorem`-, `Lemma`-,
+`Corollary`- und `Axiom`-Deklarationen):
 
 ```verum
 @framework(baez_dolan, "HDA §4.2")
+axiom baez_dolan_aut_g2() -> Bool;
+
 tactic g2_symmetry() {
     by_axiom("baez_dolan_aut_g2")
 }
@@ -573,10 +581,11 @@ verum verify src/tactics_test.vr
 Halten Sie benutzerdefinierte Taktiken vorhersehbar und wartbar, indem Sie fünf
 praktische Regeln befolgen:
 
-1. **Begrenzen Sie `repeat`-Schleifen.** Unbegrenztes `repeat { smt }` kann bei
-   unentscheidbaren Zielen endlos weiterlaufen; bevorzugen Sie
-   `repeat(10) { simp }` oder kapseln Sie fehlbare Schritte in
-   `try { ... } else { ... }`.
+1. **Sichern Sie `repeat`-Schleifen ab.** Unbegrenztes `repeat { smt }` kann
+   bei unentscheidbaren Zielen endlos weiterlaufen; bevorzugen Sie
+   terminierende Vereinfachungsschritte oder kapseln Sie fehlbare Schritte in
+   `try { ... } else { ... }` (beachten Sie, dass begrenztes `repeat(n)` in
+   der EBNF reserviert ist und noch nicht geparst wird).
 2. **Vermeiden Sie fragile Hypothesennamen.** Benutzer benennen lokale
    Bindungen um; bevorzugen Sie Taktiken, die nach der Form der Proposition
    suchen (`assumption`, `contradiction`, `rewrite`), statt lokale Variablennamen

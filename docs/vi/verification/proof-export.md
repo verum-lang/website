@@ -4,7 +4,7 @@ title: "Xuất chứng minh"
 description: "Các định dạng xuất được hỗ trợ, việc từ chối đích chứng minh ngoại lai, đường dẫn đầu ra, tệp phụ trợ nguồn gốc và yêu cầu tiếp nhận cho verum export."
 locale: "vi"
 canonicalId: "verification/proof-export"
-canonicalSha256: "7263f71faacc03ec"
+canonicalSha256: "681cae3cb141cef7"
 slug: "/vi/docs/verification/proof-export"
 ---
 
@@ -28,10 +28,10 @@ nguyên vẹn mọi đầu ra hiện có do người dùng chọn.
 
 ## Bắt đầu nhanh {#quick-start}
 
-Kiểm chứng cục bộ một định lý số học gọn gàng trước khi xuất IR chứng minh đã định kiểu hoặc chứng chỉ bằng `verum proof-export`:
+Kiểm chứng cục bộ một định lý số học gọn gàng trước khi xuất IR chứng minh đã định kiểu bằng `verum export --to typed-ir` (hoặc bí danh `verum export-proofs`):
 
 ```verum
-/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+/// Clean arithmetic theorem whose typed IR exports via `verum export --to typed-ir`.
 theorem shift_preserves_order(x: Int, y: Int, k: Int)
     requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
     ensures x + k <= y + k

@@ -4,7 +4,7 @@ title: "SMT Yönlendirmesi"
 description: "Verum dokümantasyonu: SMT Yönlendirmesi."
 locale: "tr"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/tr/docs/verification/smt-routing"
 ---
 
@@ -214,30 +214,27 @@ solver_timeout_ms = 60000
 Her yükümlülüğün bir SMT-LIB parmak izi vardır. Kanıt sonuçları (köken
 göz ardı edilerek) derlemeler arasında önbelleğe alınır. Önbellek:
 
-- proje başınadır (`target/smt-cache/`);
+- proje başınadır (`.verum/verify-cache`, `[verify].cache_dir` üzerinden yapılandırılabilir);
 - yükümlülüğün SMT-LIB’i özdeşse arka uç yükseltmelerinden sağ çıkar;
 - arka uç sürümleri anlambilimi değiştirebilecek biçimde (yamalanmış
   kuramlar, yeni karar yordamları) değiştiğinde geçersiz kılınır.
 
-İnceleyin:
+Yönlendirme istatistiklerini inceleyin veya önbelleğe alınmış kararları temizleyin:
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # tam yeniden doğrulamayı zorla
+$ verum smt-stats              # toplu yönlendirme istatistiklerini yazdır
+$ verum smt-stats --reset      # .verum/state/smt-stats.json telemetrisini temizle
+$ rm -rf .verum/verify-cache   # yeniden doğrulamayı zorlamak için önbelleğe alınmış SMT kararlarını temizle
 ```
 
 ## Telemetri {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` ayarlandığında, derleyici her yönlendirme kararını
-`.verum/telemetry/routing.jsonl` dosyasına günlüğe kaydeder:
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Verum ekibi tarafından yönlendiriciyi ayarlamak için kullanılır; geri
-bildirim olarak gönderildiğinde anonimleştirilir.
+Kalıcı yönlendirme istatistiklerini `verum build --smt-stats` ile veya
+`verum.toml` içinde `[verify].enable_telemetry = true` /
+`[verify].persist_stats = true` ayarlarıyla etkinleştirin. Toplu sayılar
+ve süreler `.verum/state/smt-stats.json` (veya
+`$VERUM_STATE_DIR/smt-stats.json`) dosyasına yazılır ve
+`verum smt-stats [--json] [--reset]` üzerinden incelenir.
 
 ## Çözücü dostu yükümlülükler yazma {#writing-solver-friendly-obligations}
 

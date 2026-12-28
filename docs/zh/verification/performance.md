@@ -4,7 +4,7 @@ title: 性能调优
 description: "Verum 文档：性能调优。"
 locale: "zh"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/zh/docs/verification/performance"
 ---
 
@@ -127,7 +127,7 @@ verum smt-stats --json
 SMT 求解器通过*实例化（instantiation）*处理它们：每当求解器发现与某个触发器模式匹配的项时，
 就会在该项上实例化该量词。
 
-Verum 的转换器（`verum_smt::translate::PatternExtractor`）会自动从量词函数体中提取触发器——
+Verum 的转换器（`verum_smt::translate` 内部的 `PatternExtractor`，对外输出公开的 `TriggerDiagnostic` 记录）会自动从量词函数体中提取触发器——
 表层语法中没有手动触发器属性。当量词函数体仅包含已解释运算符或嵌套的无界绑定器时，
 自动触发器提取可能无法找到良好模式，或过度实例化从而引发证明搜索爆炸。
 
@@ -281,7 +281,8 @@ Verum 在多个层级上缓存验证结果：
 - SMT 后端版本发生变更。
 - 公式的义务哈希值不匹配。
 - 内核版本升级（模式变更）。
-- 通过 `verum smt-stats --reset` 手动重置。
+- 通过删除 `.verum/verify-cache` 或运行 `verum clean --all` 手动失效
+  （请注意，`verum smt-stats --reset` 仅清除 `smt-stats.json` 路由遥测数据，不会清除已缓存的 SMT 判定结果）。
 
 ---
 
@@ -320,9 +321,10 @@ verum verify src/main.vr --profile-obligation --export report.json
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … 查询已转储至 /tmp/queries/query-*.smt2 …
+# … 查询已转储为 /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (prefixes: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -341,11 +343,17 @@ verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 - **深度达到 5 层以上的精化链** —— 传递展开后的谓词会变得很庞大。
 
 逃生阀是**策略降级（strategy demotion）**：在 CI 中以 `Formal` 策略运行该义务（快速构建），
-仅在发布分支上以 `Certified` 策略运行。可在 `verum.toml` 中按模块覆盖配置：
+仅在发布分支上以 `Certified` 策略运行。可在 `verum.toml` 的 `[verify.profiles.<name>]` 下配置具名配置文件
+（通过 `verum verify --verify-profile <name>` 选用；请注意，按模块的
+`[verify.modules."..."]` 表仅作为前瞻性清单条目解析，尚未接入验证分派流程）：
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

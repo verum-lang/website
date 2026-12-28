@@ -4,7 +4,7 @@ title: 策略 DSL
 description: "Verum 文档：策略 DSL。"
 locale: "zh"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a5f2a62efbc4f1db"
+canonicalSha256: "8288e313aa223c03"
 slug: "/zh/docs/verification/tactic-dsl"
 ---
 
@@ -92,7 +92,7 @@ flowchart LR
     E --> F["定理已检验"]
 ```
 
-表层策略表达式（`grammar/verum.ebnf` 中的 `tactic_expr`）解析为 `verum_smt::user_tactic::TacticExpr`，经由 `compile_tactic` 编译为内部 `TacticCombinator` 树，并在执行前通过 `verum_smt::tactic_laws::normalize()` 进行规范化。
+表层策略表达式（`grammar/verum.ebnf` 中的 `tactic_expr`）解析为 `verum_ast::decl::TacticExpr`（区别于内部的 `verum_smt::user_tactic::TacticExpr` 表示），经由 `compile_tactic` 编译为 `TacticCombinator` 树，并在执行前通过 `verum_smt::tactic_laws::normalize()` 进行规范化。
 
 在 Verum 标准库层面（`core.math.tactics`），策略执行通过 `ProofState` 与 `TacticResult` 进行建模：
 
@@ -257,16 +257,17 @@ tactic ring_or_smt() {
     try { ring } else { smt }
 }
 
-// 重复执行直至不动点，或限制最多迭代 N 次。
+// 重复执行直至不动点（`repeat(n)` 已在 grammar/verum.ebnf 中保留，
+// 尚未被 verum_fast_parser 接受）。
 tactic simplify_loop() {
-    repeat { simp };
-    repeat(5) { simp }
+    repeat { simp }
 }
 
-// 应用于所有剩余未决目标，或聚焦于单个从 0 开始编号的目标。
+// 应用于所有剩余未决目标，或聚焦于当前活跃目标（`focus(n)` 已在
+// grammar/verum.ebnf 中保留，尚未被 verum_fast_parser 接受）。
 tactic finish_goals() {
     all_goals { auto };
-    focus(0) { assumption }
+    focus { assumption }
 }
 ```
 
@@ -357,12 +358,14 @@ tactic dispatch_by_shape() {
 
 ---
 
-## 6. 感知框架公理的策略 {#6-framework-axiom-aware-tactics}
+## 6. 感知框架公理的证明与策略 {#6-framework-axiom-aware-tactics}
 
-策略可以将一条 `@framework` 公理作为闭合步骤加以引用：
+请将 `@framework(id, "citation")` 属性放置在 `axiom`、`theorem`、`lemma` 或 `corollary` 声明上（`verum_fast_parser` 当前会丢弃 `tactic` 项上的外部属性，且 `verum audit --framework-axioms` 检查的是 `Theorem`、`Lemma`、`Corollary` 和 `Axiom` 声明）：
 
 ```verum
 @framework(baez_dolan, "HDA §4.2")
+axiom baez_dolan_aut_g2() -> Bool;
+
 tactic g2_symmetry() {
     by_axiom("baez_dolan_aut_g2")
 }
@@ -472,7 +475,7 @@ verum verify src/tactics_test.vr
 
 遵循以下五条实用准则，可使自定义策略保持可预测且易于维护：
 
-1. **为 `repeat` 循环设置上界。** 无界的 `repeat { smt }` 可能在不可判定目标上无限空转；优先使用 `repeat(10) { simp }`，或将可能失败的步骤包裹在 `try { ... } else { ... }` 中。
+1. **防护 `repeat` 循环。** 无界的 `repeat { smt }` 可能在不可判定目标上无限空转；优先使用可终止的化简步骤，或将可能失败的步骤包裹在 `try { ... } else { ... }` 中（注意有界的 `repeat(n)` 在 EBNF 中已保留，尚未被解析）。
 2. **避免依赖脆弱的假设名称。** 用户会重命名局部绑定；优先使用按命题形态搜索的策略（`assumption`、`contradiction`、`rewrite`），而非硬编码局部变量名。
 3. **保持策略纯洁性。** 策略在证明繁饰与搜索阶段运行；切勿依赖外部 I/O 或隐藏的可变状态。
 4. **提供清晰的失败原因。** 调用 `fail(...)` 时，请指明缺失的前提条件或不受支持的目标形态，以便调用方根据诊断信息采取行动。

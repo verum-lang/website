@@ -4,7 +4,7 @@ title: "Tipe Kuantitatif (Atkey QTT)"
 description: "Dokumentasi Verum: Tipe Kuantitatif (Atkey QTT)."
 locale: "id"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/id/docs/verification/quantitative-types"
 ---
 
@@ -134,14 +134,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Lebar fantom (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width adalah indeks waktu kompilasi — digunakan dalam tipe, tidak pernah saat runtime.
-    // Dihapus sepenuhnya dari kode yang dihasilkan.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width adalah parameter `meta` waktu kompilasi (otomatis Quantity::Zero) —
+    // digunakan dalam tipe, dihapus sepenuhnya dari kode yang dihasilkan.
     sha256_of(buf)
 }
 
 // Ditandai oleh pemeriksa penggunaan QTT (`ViolationKind::ErasedUsedAtRuntime`):
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width memiliki q=0
                                    // dan tidak boleh muncul pada posisi tingkat-nilai
                                    // (komputasional).
@@ -196,7 +196,7 @@ tidak memicu peringatan atribut tidak dikenal (`W0400`). Batas penegakannya adal
   `error<E013>: invalid attribute: missing attribute name after @`; gunakan
   bentuk atribut `@quantity(...)`.
 - **Pemeriksaan penggunaan badan fungsi memancarkan peringatan saran (*advisory*).** Setelah inferensi tipe
-  badan fungsi (`crates/verum_types/src/infer/modules.rs`), kompiler mendaftarkan
+  badan fungsi (`crates/verum_types/src/infer/modules/function_scope.rs`), kompiler mendaftarkan
   parameter generik `meta` sebagai `Quantity::Zero` dan parameter reguler dari
   `@quantity(...)`, menelusuri pernyataan dan ekspresi ekor
   (`walk_stmt_for_qtt_usage` dan `qtt_walker::walk_expr`), serta memvalidasi penggunaan

@@ -4,7 +4,7 @@ title: "SMT 라우팅"
 description: "Verum 문서: SMT 라우팅."
 locale: "ko"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/ko/docs/verification/smt-routing"
 ---
 
@@ -162,27 +162,25 @@ solver_timeout_ms = 60000
 
 모든 의무는 SMT-LIB 지문(fingerprint)을 가집니다. 증명 결과는(출처 정보는 무시하고) 빌드를 넘어 캐시됩니다. 캐시는 다음과 같이 동작합니다.
 
-- 프로젝트별로 관리됩니다(`target/smt-cache/`).
+- 프로젝트별로 관리됩니다(`.verum/verify-cache`, `[verify].cache_dir`로 설정 가능).
 - 의무의 SMT-LIB가 동일하다면 백엔드 업그레이드 이후에도 유지됩니다.
 - 패치된 이론이나 새로운 결정 절차처럼 의미론을 바꿀 수 있는 방식으로 백엔드 버전이 변경되면 무효화됩니다.
 
-다음 명령으로 상태를 확인합니다.
+라우팅 통계를 확인하거나 캐시된 판정 결과를 초기화합니다.
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # 전체 재검증을 강제 실행합니다
+$ verum smt-stats              # 집계된 라우팅 통계 출력
+$ verum smt-stats --reset      # .verum/state/smt-stats.json 원격 측정 데이터 초기화
+$ rm -rf .verum/verify-cache   # 전체 재검증을 강제 실행하기 위해 캐시된 SMT 판정 결과 삭제
 ```
 
 ## 원격 측정(Telemetry) {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1`이 설정되면 컴파일러는 모든 라우팅 결정을 `.verum/telemetry/routing.jsonl`에 기록합니다.
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-이 데이터는 Verum 팀이 라우터를 튜닝하는 데 사용하며, 피드백으로 제출될 때는 익명화됩니다.
+`verum build --smt-stats`를 사용하거나 `verum.toml`에서
+`[verify].enable_telemetry = true` / `[verify].persist_stats = true`를 설정해
+지속적인 라우팅 통계를 활성화할 수 있습니다. 집계된 횟수와 소요 시간은
+`.verum/state/smt-stats.json`(또는 `$VERUM_STATE_DIR/smt-stats.json`)에 기록되며
+`verum smt-stats [--json] [--reset]`으로 확인할 수 있습니다.
 
 ## 솔버 친화적인 검증 의무 작성법 {#writing-solver-friendly-obligations}
 

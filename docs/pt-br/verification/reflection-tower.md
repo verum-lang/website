@@ -5,7 +5,7 @@ description: "Inspecione pegadas de universos declaradas e amostras finitas de r
 slug: "/pt-br/docs/verification/reflection-tower"
 locale: "pt-br"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "24117f73cd4c686f"
+canonicalSha256: "ccb624b8679aa2e8"
 ---
 
 # Torre de reflexão {#reflection-tower}
@@ -226,7 +226,7 @@ em stdout quanto em `target/audit-reports/reflection-tower.json`:
       "Foundation",
       "PowerSet"
     ],
-    "inaccessibles_required": ["Kappa1", "Kappa2"],
+    "inaccessibles_required": ["κ_1", "κ_2"],
     "rules": [
       {
         "rule": "K-Refine",

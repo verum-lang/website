@@ -4,7 +4,7 @@ title: OWL 2 統合
 description: "Verum ドキュメント: OWL 2 統合。"
 locale: "ja"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/ja/docs/verification/owl2"
 ---
 
@@ -61,7 +61,7 @@ Verum なしで OWL 2 コーパスを型付きベリファイアへ取り込も�
 
 | 主張 | 方向 | 確立方法 |
 |---|---|---|
-| **忠実な翻訳** | すべての OWL 2 DS 導出 ⇒ Verum 導出 | Shkotin 文献そのままのエンコーディング |
+| **忠実な翻訳** | すべての OWL 2 DS 導出 ⇒ Verum 導出 | Shkotin 文献そのままのエンコーディング（`core/theory_interop/bridges/mod.vr` の `bridge_round_trip_property` は証明済みの定理ではなく、要請された `public axiom` であることに注意） |
 | **Morita 同値（Morita-equivalence）** | OWL 2 DS ↔ Verum エンコード済み OWL 2 の*双方向* | 統合 Morita ブリッジ対 `(owl2_to_htt, htt_to_owl2)` |
 
 ほとんどの利用者が必要とするのは忠実な翻訳 — Verum で証明されたすべての OWL 2 事実は OWL 2 における事実である — です。Morita 同値はさらに進んで、`core.theory_interop.bridges` の統合 Morita ペア基盤を通じて、この主張を*「Verum の OWL 2 は圏同値のもとで OWL 2 **そのもの**である」*という水準へ引き上げます。順方向ブリッジ（`owl2_to_htt.vr`）は逆方向ブリッジ（`htt_to_owl2.vr`）と対になっており（各方向 31 マーカー）、`MORITA_PAIR_OWL2_HTT` として登録され、すべての Morita ペアが共有する単一の汎用公理 `bridge_round_trip_property` を通じて監査されます。
@@ -371,7 +371,7 @@ public theorem person_is_animal(p: Person)
 
 ### 7.1 グラフ構築 {#7-1-graph-construction}
 
-`Owl2Graph` は 3 つのコンポーネントからなる平坦なレコードです。
+`Owl2Graph` は 4 つのコンポーネントからなる平坦なレコードです。
 
 | フィールド | 保持内容 |
 |---|---|
@@ -457,7 +457,7 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-ベース IRI は `Verum.toml` の `[package].name` から `http://verum-lang.org/ontology/<package-name>` として導出されます。`:` プレフィックス宣言がローカル名前空間をその IRI ベースへ対応付けるため、本体内のすべてのローカル名参照（`:Animal`、`:knows`）が公理ごとに IRI を繰り返すことなく正しく解決されます。
+ベース IRI は `Verum.toml` の `name = "..."` フィールド（通常は `[cog]` の配下にあり、指定がない場合は `"verum-export"` にフォールバックします）から `http://verum-lang.org/ontology/<cog-name>` として導出されます。`:` プレフィックス宣言がローカル名前空間をその IRI ベースへ対応付けるため、本体内のすべてのローカル名参照（`:Animal`、`:knows`）が公理ごとに IRI を繰り返すことなく正しく解決されます。
 
 ### 8.2 バイト決定性 {#8-2-byte-determinism}
 
@@ -539,11 +539,11 @@ verum import --from owl2-fs ontology.ofn               # OWL 2 FS インポー�
 
 OWL 2 スタックは、以下の観測可能な契約を提供します。
 
-1. **往復同一性。** Pellet 互換の `foaf.owl` → `verum import --from owl2-fs` → `verum export --to owl2-fs` はバイト単位で同一の出力を生成します。
-2. **標準コーパスにおける推論器間の一致。** SNOMED-CT 医学コーパスの分類は、HermiT と同一のクラス階層を生成します。
-3. **監査記録の完全性。** `verum audit --framework-axioms`（`owl2_fs` による機械フィルタリング用の `--format json` 付き）は、使用されたすべての OWL 2 演算子を Shkotin 2019 の表・行の引用付きで列挙します。
+1. **正規で決定的なエクスポート。** `verum export --to owl2-fs` は、Verum のヘッダコメント、`Prefix(:=<http://verum-lang.org/ontology/<name>#>)`、`ObjectProperty` 宣言、および正規化された `HasKey(:C (:p) ())` 公理を含む、ソート済みでバイト決定的な OWL 2 Functional-Style Syntax を出力します（任意の入力ファイルをバイト単位でそのまま再現するのではなく、外部 OWL ファイルを正規化します）。
+2. **グラフレベルの分類検査。** `verum audit --owl2-classify` は、`Owl2Graph` 上で直接、反射推移的な `SubClassOf` 閉包、同値分割（Union-Find）、サブクラス循環の検出、および互いに素・サブクラス不整合の検出を計算します（複雑なクラス式やロールチェーンを対象とする HermiT のような完全な DL/EL 推論器ではなく、高速なグラフ分類器です）。
+3. **監査記録の完全性。** `verum audit --framework-axioms`（`owl2_fs` による機械フィルタリング用の `--format json` 付き）は、使用されたすべての OWL 2 演算子を Shkotin 2019 の表・行の引用付きで列挙します（`verum audit --round-trip` は OWL 2 のエクスポート／インポートではなく、Diakrisis の AC/OC 双対性引用を個別に監査します）。
 4. **フレームワーク間の非干渉性。** `@framework(lurie_htt, …)` 定理と `@framework(owl2_fs, …)` オントロジーを混在させた Verum コーパスは、問題なくコンパイルおよび検証されます。
-5. **翻訳の全域性。** `core.theory_interop.translate(owl2_ontology, lurie_htt_target)` は、W3C OWL 2 Test Cases (Part 2) に対して型安全な結果を生成します。
+5. **理論間翻訳。** `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`（3 引数: ソース、ターゲット、および明示的な `List<(Int, Int)>` 部分写像）は `Maybe<TranslationResult>` を生成します。
 
 ---
 

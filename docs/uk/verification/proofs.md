@@ -4,7 +4,7 @@ title: "Доведення"
 description: "Документація Verum: Доведення."
 locale: "uk"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/uk/docs/verification/proofs"
 ---
 
@@ -109,17 +109,17 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 |--------|------|
 | `cubical`         | спрямувати до кубічного нормалізатора |
 | `category_simp`   | категорно-теоретичні переписування |
-| `category_law`    | застосувати категорний закон за іменем |
+| `category_law`    | автоматично застосувати категорні закони до цілі (`category_law<C>()`, без аргументу імені закону) |
 | `descent_check`   | верифікувати властивість типу спуску (descent) |
 
 ### Комбінатори {#combinators}
 
 ```
 try { T } [else { T' }]      // спробувати T, при невдачі перейти до T'
-repeat [(n)] { T }           // застосовувати T до n разів (або до нерухомої точки)
+repeat { T }                 // застосовувати T до нерухомої точки (обмежений repeat(n) зарезервовано в EBNF)
 first { T1; T2; ... }        // спробувати альтернативи по черзі, зупинитися на першому успіху
 all_goals { T }              // застосувати T до кожної залишкової цілі
-focus(n) { T }               // застосувати T лише до цілі номер n
+focus { T }                  // застосувати T до сфокусованої цілі (focus(n) зарезервовано в EBNF)
 ```
 
 ### Ключові слова структурованого доведення {#structured-proof-keywords}
@@ -184,7 +184,7 @@ Axiom плюс оператори Diakrisis ε/α + модальні + коге�
 
 `@verify(certified)` додатково виконує перехресну валідацію за допомогою
 ортогональної техніки верифікації (через `solve_cross_validate` у
-`verum_smt::backend_switcher`) та перевірок сформованості в ядрі. Замкнені
+`verum_smt::portfolio_executor`) та перевірок сформованості в ядрі. Замкнені
 нативні сертифікати доведення використовують формат `.vproof` / `verum-native/1`,
 що повторно перевіряється через `verum check-proof`. Зауважте, що `verum export`
 підтримує `typed-ir` і `owl2-fs` та відхиляє формати зовнішніх асистентів
@@ -248,7 +248,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### Доведення від супротивного {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... вивести абсурд із визначення len()
@@ -260,7 +260,10 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 ## Розширюваність тактик {#tactic-extensibility}
 
 Користувачі можуть визначати багаторазові власні тактики за допомогою
-ключового слова оголошення `tactic` (`tactic_decl` у `grammar/verum.ebnf`):
+ключового слова оголошення `tactic` (`tactic_decl` у `grammar/verum.ebnf`).
+Зауважте, що пряме диспетчеризування пошуку доведення для власних іменованих
+тактик із `proof by custom_tactic()` ще не підключено до `verum verify` (див.
+[DSL тактик](./tactic-dsl.md)):
 
 ```verum
 tactic ring_then_smt() {

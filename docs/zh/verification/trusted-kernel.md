@@ -4,7 +4,7 @@ title: 可信内核
 description: "Verum 文档：可信内核。"
 locale: "zh"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/zh/docs/verification/trusted-kernel"
 ---
 
@@ -394,10 +394,11 @@ trait（`name()` + `description()` + `verify(cert) -> Result<(), CheckError>`）
 使审计流水线能够查询每一个已注册的内核，而无需关心其具体实现。
 
 每个内核的判定结果为 `Result<(), CheckError>`（接受 = `Ok`，拒绝 = `Err`
-并附带带类型的 `CheckError`）。差分门控调用 `KernelRegistry::verify_all(cert)`
-收集各内核的结果并生成 `AgreementVerdict`：`Unanimous`（所有内核均接受）、
-`UnanimousReject`（所有内核均拒绝），或 `Disagreement { accepting, rejecting }`
-（内核之间出现分歧）。分歧是一个排查信号，它可能暴露了实现缺陷、策略不匹配或
+并附带带类型的 `CheckError`）。差分门控调用 `KernelRegistry::verify_all(cert)`，
+该函数返回 `MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`，
+其中 `AgreementVerdict` 包含四个变体：`Unanimous`（所有内核均接受）、
+`UnanimousReject`（所有内核均拒绝）、`Disagreement { accepting, rejecting }`
+（内核之间出现分歧），或 `Incomplete`（未达成完整的一致决议）。分歧是一个排查信号，它可能暴露了实现缺陷、策略不匹配或
 不同的完成限制；报告必须保留具体原因，而不能把所有未接受的情形一概归结为命题为假。
 
 因此，添加新内核是增量的——当（例如）Verum 自举内核变得可执行时，审计流水线
@@ -451,7 +452,7 @@ trait（`name()` + `description()` + `verify(cert) -> Result<(), CheckError>`）
   元可靠性层。
 - [框架公理](./framework-axioms.md) —— 引用清单。
 - [可靠性门控](./soundness-gates.md) —— 每个审计门控的谓词级形式化。
-- [审计协议](../architecture-types/audit-protocol.md) —— 完整的 54 个门控审计目录。
+- [审计协议](../architecture-types/audit-protocol.md) —— 完整的 52 个门控审计目录（外加 `--no-coord` 与 `--docker` 修饰符；在 `AuditGateRegistry::with_builtin_gates` 中注册了 28 个内置 `AuditGate` trait 实现）。
 - [架构 → 可信内核](../architecture/trusted-kernel.md) —— 彼此区分的
   演算、求解器与假设边界。
 - [架构 → SMT 集成](../architecture/smt-integration.md) —— 用于替换后端的

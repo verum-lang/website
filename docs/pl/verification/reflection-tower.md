@@ -5,7 +5,7 @@ description: "Inspekcja zadeklarowanych śladów uniwersów i skończonych prób
 slug: "/pl/docs/verification/reflection-tower"
 locale: "pl"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "24117f73cd4c686f"
+canonicalSha256: "ccb624b8679aa2e8"
 ---
 
 # Wieża refleksji {#reflection-tower}
@@ -228,7 +228,7 @@ zarówno na stdout, jak i do `target/audit-reports/reflection-tower.json`:
       "Foundation",
       "PowerSet"
     ],
-    "inaccessibles_required": ["Kappa1", "Kappa2"],
+    "inaccessibles_required": ["κ_1", "κ_2"],
     "rules": [
       {
         "rule": "K-Refine",

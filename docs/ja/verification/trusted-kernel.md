@@ -4,7 +4,7 @@ title: 信頼カーネル
 description: "Verum ドキュメント：信頼カーネル。"
 locale: "ja"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/ja/docs/verification/trusted-kernel"
 ---
 
@@ -266,7 +266,7 @@ fn main() {
 
 3 つの規則層 + 差分層 + 将来の Verum セルフホストカーネルは、**カーネルレジストリ**（`kernel_registry` モジュール）を介して協調動作します。レジストリは統一された `KernelChecker` トレイト（`name()` + `description()` + `verify(cert) -> Result<(), CheckError>`）を公開しているため、監査パイプラインはどれがどれであるかを意識せずに、登録されたすべてのカーネルへ問い合わせることができます。
 
-カーネルごとの判定は `Result<(), CheckError>`（受理 = `Ok`、拒否 = 型付き `CheckError` を伴う `Err`）です。差分ゲートは `KernelRegistry::verify_all(cert)` を呼び出し、カーネルごとの結果を収集して `AgreementVerdict` を生成します：`Unanimous`（全カーネルが受理）、`UnanimousReject`（全カーネルが拒否）、または `Disagreement { accepting, rejecting }`（カーネル間で判定が分裂）。不一致は調査のシグナルです。これは実装上のバグ、ポリシーの不一致、または異なる完了制限を露呈する場合があります；レポートはすべての非受理を偽性（falsity）へと統合するのではなく、その理由を保持しなければなりません。
+カーネルごとの判定は `Result<(), CheckError>`（受理 = `Ok`、拒否 = 型付き `CheckError` を伴う `Err`）です。差分ゲートは `KernelRegistry::verify_all(cert)` を呼び出し、`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }` を返します。ここで `AgreementVerdict` には 4 つのバリアントがあります：`Unanimous`（全カーネルが受理）、`UnanimousReject`（全カーネルが拒否）、`Disagreement { accepting, rejecting }`（カーネル間で判定が分裂）、または `Incomplete`（完全な全会一致の判定なし）。不一致は調査のシグナルです。これは実装上のバグ、ポリシーの不一致、または異なる完了制限を露呈する場合があります；レポートはすべての非受理を偽性（falsity）へと統合するのではなく、その理由を保持しなければなりません。
 
 したがって、新しいカーネルの追加は加法的（additive）です — たとえば Verum セルフホストカーネルが実行可能になったときでも、監査パイプラインを変更する必要はなく、レジストリ登録のみを変更すれば済みます。
 
@@ -302,6 +302,6 @@ CompCert や Vellvm への言及は、それらの結果を Verum の実装に�
 - [反射タワー](./reflection-tower.md) — レイヤー C の上位にある、MSFS に基づくメタ健全性層。
 - [フレームワーク公理](./framework-axioms.md) — 引用インベントリ。
 - [健全性ゲート](./soundness-gates.md) — すべての監査ゲートの述語レベルでの形式化。
-- [監査プロトコル](../architecture-types/audit-protocol.md) — 54 個の監査ゲートの完全カタログ。
+- [監査プロトコル](../architecture-types/audit-protocol.md) — 52 個の監査ゲートの完全カタログ（および `--no-coord` と `--docker` 修飾子；`AuditGateRegistry::with_builtin_gates` に登録された 28 個の組み込み `AuditGate` トレイト実装）。
 - [アーキテクチャ → 信頼カーネル](../architecture/trusted-kernel.md) — 個別の計算体系、ソルバ、および仮定の境界。
 - [アーキテクチャ → SMT 統合](../architecture/smt-integration.md) — バックエンド置換のための統合ポイント。

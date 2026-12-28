@@ -4,7 +4,7 @@ title: "Routage SMT"
 description: "Documentation Verum : Routage SMT."
 locale: "fr"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/fr/docs/verification/smt-routing"
 ---
 
@@ -220,31 +220,27 @@ solver_timeout_ms = 60000
 Chaque obligation possède une empreinte SMT-LIB. Les résultats de preuve (en
 ignorant la provenance) sont mis en cache entre les compilations. Le cache :
 
-- est par projet (`target/smt-cache/`) ;
+- est par projet (`.verum/verify-cache`, configurable via `[verify].cache_dir`) ;
 - survit aux mises à niveau de dorsal si le SMT-LIB de l’obligation est identique ;
 - est invalidé lorsque les versions des dorsaux changent d’une manière qui
   pourrait altérer la sémantique (théories corrigées, nouvelles procédures de
   décision).
 
-Inspecter :
+Inspectez les statistiques de routage ou videz les verdicts mis en cache :
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # forcer une revérification complète
+$ verum smt-stats              # afficher les statistiques de routage agrégées
+$ verum smt-stats --reset      # effacer la télémétrie .verum/state/smt-stats.json
+$ rm -rf .verum/verify-cache   # supprimer les verdicts SMT en cache pour forcer une revérification
 ```
 
 ## Télémétrie {#telemetry}
 
-Lorsque `VERUM_SMT_TELEMETRY=1` est défini, le compilateur journalise chaque
-décision de routage dans `.verum/telemetry/routing.jsonl` :
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Utilisé par l’équipe Verum pour régler le routeur ; anonymisé lorsqu’il est
-soumis comme retour.
+Activez les statistiques de routage persistantes avec `verum build --smt-stats`
+ou `[verify].enable_telemetry = true` / `[verify].persist_stats = true` dans
+`verum.toml`. Les compteurs et temps agrégés sont écrits dans
+`.verum/state/smt-stats.json` (ou `$VERUM_STATE_DIR/smt-stats.json`) et
+inspectés via `verum smt-stats [--json] [--reset]`.
 
 ## Écrire des obligations favorables au solveur {#writing-solver-friendly-obligations}
 

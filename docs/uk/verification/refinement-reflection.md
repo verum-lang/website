@@ -4,7 +4,7 @@ title: "Рефлексія уточнень"
 description: "Чисті функції стають визначеннями SMT, тож уточнення та теореми можуть оперувати словником, який уже використовує ваша програма."
 locale: "uk"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/uk/docs/verification/refinement-reflection"
 ---
 
@@ -262,14 +262,12 @@ Other reflections are unaffected.
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-Трасування називає тактику, ціль, із якою вона зіткнулася, як було
-інстанційовано лему, а коли уніфікація не вдається — обидві сторони невдачі.
+`VERUM_TRACE_PROOFS=1` записує до журналу кожен виконаний крок тактики щодо
+його активної цілі (`-> OK, N subgoal(s)` або `-> ERR ...`) із
+`verum_smt::proof_search`.
 Див. **[Чесність доведень](/uk/docs/verification/proof-honesty)** щодо ширшої
 дисципліни, до якої це належить.
 

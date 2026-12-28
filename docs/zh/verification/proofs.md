@@ -4,7 +4,7 @@ title: 证明
 description: "Verum 文档：证明。"
 locale: "zh"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/zh/docs/verification/proofs"
 ---
 
@@ -105,17 +105,17 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 |--------|------|
 | `cubical`         | 路由至立方体正规化器（cubical normaliser） |
 | `category_simp`   | 范畴论重写 |
-| `category_law`    | 按名称应用范畴律 |
+| `category_law`    | 在目标上自动应用范畴律（`category_law<C>()`，不带定律名称参数） |
 | `descent_check`   | 验证下降（descent）风格的性质 |
 
 ### 组合子 {#combinators}
 
 ```
 try { T } [else { T' }]      // 尝试 T，失败时回退到 T'
-repeat [(n)] { T }           // 最多应用 T 共 n 次（或直至不动点）
+repeat { T }                 // 应用 T 直至不动点（有界形式 repeat(n) 在 EBNF 中为保留语法）
 first { T1; T2; ... }        // 按顺序尝试备选策略，在首次成功时停止
 all_goals { T }              // 对所有剩余目标应用 T
-focus(n) { T }               // 仅对第 n 个目标应用 T
+focus { T }                  // 对当前聚焦的目标应用 T（focus(n) 在 EBNF 中为保留语法）
 ```
 
 ### 结构化证明关键字 {#structured-proof-keywords}
@@ -155,7 +155,7 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 正因如此，所有策略都位于 Verum 的可信计算基（TCB）*之外*——有缺陷的策略要么无法构造出证明项，要么构造出类型错误、被内核拒绝的证明项；它绝不可能把虚假的定理偷渡过这道门控。
 
-`@verify(certified)` 还会通过正交验证技术额外执行交叉验证（经由 `verum_smt::backend_switcher` 中的 `solve_cross_validate`）以及内核构造检查。闭合的原生证明证书使用可通过 `verum check-proof` 重新检查的 `.vproof` / `verum-native/1` 格式。请注意，`verum export` 支持 `typed-ir` 与 `owl2-fs`，并在写出任何文件前以退出码 `106` 拒绝外部证明助手格式（Lean、Coq、Agda、Dedukti、Metamath）——参见[证明导出](./proof-export.md)。完整规则集请参阅**[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)**，关于公设结果如何在语料库中接受审计请参阅**[框架公理](/zh/docs/verification/framework-axioms)**。
+`@verify(certified)` 还会通过正交验证技术额外执行交叉验证（经由 `verum_smt::portfolio_executor` 中的 `solve_cross_validate`）以及内核构造检查。闭合的原生证明证书使用可通过 `verum check-proof` 重新检查的 `.vproof` / `verum-native/1` 格式。请注意，`verum export` 支持 `typed-ir` 与 `owl2-fs`，并在写出任何文件前以退出码 `106` 拒绝外部证明助手格式（Lean、Coq、Agda、Dedukti、Metamath）——参见[证明导出](./proof-export.md)。完整规则集请参阅**[架构 → 可信内核](/zh/docs/architecture/trusted-kernel)**，关于公设结果如何在语料库中接受审计请参阅**[框架公理](/zh/docs/verification/framework-axioms)**。
 
 ## 携带证明的字节码 {#proof-carrying-bytecode}
 
@@ -206,7 +206,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### 反证法 {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... 从 len() 的定义中导出矛盾
@@ -217,7 +217,7 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## 策略可扩展性 {#tactic-extensibility}
 
-用户可以通过 `tactic` 声明关键字（`grammar/verum.ebnf` 中的 `tactic_decl`）定义可复用的自定义策略：
+用户可以通过 `tactic` 声明关键字（`grammar/verum.ebnf` 中的 `tactic_decl`）定义可复用的自定义策略。请注意，从 `proof by custom_tactic()` 直接进行自定义具名策略的证明搜索分发尚未接入 `verum verify`（参见[策略 DSL](./tactic-dsl.md)）：
 
 ```verum
 tactic ring_then_smt() {

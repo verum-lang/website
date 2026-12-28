@@ -4,7 +4,7 @@ title: Вентилі коректності у валідації доведе�
 description: "Документація Verum: Вентилі коректності у валідації доведень."
 locale: "uk"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/uk/docs/verification/soundness-gates"
 ---
 
@@ -120,7 +120,8 @@ fn main() {
 
 ### `Rewrite { hypothesis, ... }` — підстановка за рівністю {#rewrite-hypothesis-substitution-via-equality}
 
-Шлях: `try_rewrite` (proof_search) та `try_rewrite_at`.
+Шлях: `try_rewrite` у `proof_search` (приймає `target: Option<&Text>`, щоб
+обробляти перезапис як цілі, так і гіпотези).
 
 Іменована гіпотеза розв'язується через `find_hypothesis_index`.
 Розв'язана гіпотеза структурно має бути `Binary { op: Eq, .. }`; інакше

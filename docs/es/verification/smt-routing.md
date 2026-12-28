@@ -4,7 +4,7 @@ title: Enrutamiento SMT
 description: "Documentación de Verum: Enrutamiento SMT."
 locale: "es"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/es/docs/verification/smt-routing"
 ---
 
@@ -227,32 +227,28 @@ solver_timeout_ms = 60000
 Cada obligación tiene una huella SMT-LIB. Los resultados de prueba
 (ignorando la procedencia) se almacenan en caché entre compilaciones. La caché:
 
-- es por proyecto (`target/smt-cache/`);
+- es por proyecto (`.verum/verify-cache`, configurable mediante `[verify].cache_dir`);
 - sobrevive a actualizaciones de backend si el SMT-LIB de la obligación es
   idéntico;
 - se invalida cuando las versiones de backend cambian de formas que
   podrían alterar la semántica (teorías parcheadas, nuevos procedimientos de
   decisión).
 
-Inspeccionar:
+Inspeccionar estadísticas de enrutamiento o borrar veredictos en caché:
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # forzar reverificación completa
+$ verum smt-stats              # imprimir estadísticas agregadas de enrutamiento
+$ verum smt-stats --reset      # borrar la telemetría en .verum/state/smt-stats.json
+$ rm -rf .verum/verify-cache   # borrar veredictos SMT en caché para forzar la reverificación
 ```
 
 ## Telemetría {#telemetry}
 
-Cuando `VERUM_SMT_TELEMETRY=1` está establecido, el compilador registra cada
-decisión de enrutamiento en `.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Utilizado por el equipo de Verum para ajustar el enrutador; anonimizado cuando
-se envía como retroalimentación.
+Habilite estadísticas persistentes de enrutamiento con `verum build --smt-stats` o
+`[verify].enable_telemetry = true` / `[verify].persist_stats = true` en
+`verum.toml`. Los conteos y tiempos agregados se escriben en
+`.verum/state/smt-stats.json` (o `$VERUM_STATE_DIR/smt-stats.json`) y se
+inspeccionan mediante `verum smt-stats [--json] [--reset]`.
 
 ## Redacción de obligaciones amigables para el solucionador {#writing-solver-friendly-obligations}
 

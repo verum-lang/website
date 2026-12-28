@@ -4,7 +4,7 @@ title: 篩リフレクション
 description: "純粋関数が SMT 定義になることで、篩型や定理がプログラムですでに使われている語彙を使って記述できるようになります。"
 locale: "ja"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/ja/docs/verification/refinement-reflection"
 ---
 
@@ -190,13 +190,10 @@ Other reflections are unaffected.
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-トレースは、タクティク名、対象となったゴール、補題の具体化方法、そして単一化が失敗した場合には失敗の両辺を出力します。この規律の全体像については **[証明の誠実性](/ja/docs/verification/proof-honesty)** を参照してください。
+`VERUM_TRACE_PROOFS=1` は、`verum_smt::proof_search` から、実行された各タクティクステップをそのアクティブなゴールに対してログ出力します（`-> OK, N subgoal(s)` または `-> ERR ...`）。この規律の全体像については **[証明の誠実性](/ja/docs/verification/proof-honesty)** を参照してください。
 
 ## リフレクションの境界 {#current-boundary}
 

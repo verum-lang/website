@@ -5,7 +5,7 @@ description: "Quyền sở hữu heap chính xác, các khẳng định tách bi
 slug: "/vi/docs/verification/separation-logic"
 locale: "vi"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "6c5e2ee53c477d45"
+canonicalSha256: "e8338af9d44f4fb7"
 ---
 
 # Logic tách biệt {#separation-logic}
@@ -48,7 +48,7 @@ fn main() {
 
 | Tầng | Vị trí | Nội dung cung cấp |
 |---|---|---|
-| Mô hình logic tách biệt đại số | [`core.logic.separation`](/vi/docs/stdlib/logic) | Các kiểu dữ liệu Verum thuần túy (`HeapAssertion`, phép hội tách biệt, mô hình quy tắc khung) cho công cụ người dùng và kiểm thử |
+| Mô hình logic tách biệt đại số | [`core.logic.separation`](/vi/docs/stdlib/logic) | Các kiểu dữ liệu Verum thuần túy (`HeapPredicate`, phép hội tách biệt, mô hình quy tắc khung) cho công cụ người dùng và kiểm thử |
 | Bộ mã hóa kéo theo SMT (trang này) | `verum_smt::separation_logic::SepLogicEncoder` | Các phép kiểm tra bộ giải tự động (`Valid` / `Invalid` / `Unknown`) trên các khẳng định `PartialHeap` |
 | Bộ ba heap cấp chương trình | `verum_verification::separation_logic::verify_triple` | Kiểm tra lệnh heap tường minh đơn lẻ trên cùng đại số không gian |
 | Chấp nhận chứng minh tin cậy | `verum_kernel` | Kiểm tra lại độc lập bởi nhân tin cậy, bắt buộc đối với các khẳng định chứng minh được chứng nhận |

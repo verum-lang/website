@@ -5,7 +5,7 @@ description: "Exakter Heap-Besitz, unterstützte Separationszusicherungen und di
 slug: "/de/docs/verification/separation-logic"
 locale: "de"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "6c5e2ee53c477d45"
+canonicalSha256: "e8338af9d44f4fb7"
 ---
 
 # Separationslogik {#separation-logic}
@@ -48,7 +48,7 @@ fn main() {
 
 | Schicht | Speicherort | Was sie bereitstellt |
 |---|---|---|
-| Algebraisches Separationslogik-Modell | [`core.logic.separation`](/de/docs/stdlib/logic) | Reine Verum-Datentypen (`HeapAssertion`, trennende Konjunktion, Frame-Rule-Modell) für Benutzerwerkzeuge und Tests |
+| Algebraisches Separationslogik-Modell | [`core.logic.separation`](/de/docs/stdlib/logic) | Reine Verum-Datentypen (`HeapPredicate`, trennende Konjunktion, Frame-Rule-Modell) für Benutzerwerkzeuge und Tests |
 | SMT-Entailment-Kodierer (diese Seite) | `verum_smt::separation_logic::SepLogicEncoder` | Automatisierte Solver-Prüfungen (`Valid` / `Invalid` / `Unknown`) über `PartialHeap`-Zusicherungen |
 | Heap-Tripel auf Programmebene | `verum_verification::separation_logic::verify_triple` | Einzelne explizite Heap-Befehlsprüfung über derselben räumlichen Algebra |
 | Vertrauenswürdige Beweisakzeptanz | `verum_kernel` | Unabhängige Kernel-Neuprüfung, erforderlich für zertifizierte Beweisbehauptungen |

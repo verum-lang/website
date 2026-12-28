@@ -5,7 +5,7 @@ description: "Точне володіння купою, підтримувані
 slug: "/uk/docs/verification/separation-logic"
 locale: "uk"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "6c5e2ee53c477d45"
+canonicalSha256: "e8338af9d44f4fb7"
 ---
 
 # Логіка розділення {#separation-logic}
@@ -47,7 +47,7 @@ fn main() {
 
 | Шар | Розташування | Що надає |
 |---|---|---|
-| Алгебраїчна модель логіки розділення | [`core.logic.separation`](/uk/docs/stdlib/logic) | Чисті типи даних Verum (`HeapAssertion`, роздільна кон'юнкція, модель правила фрейму) для інструментів користувача та тестів |
+| Алгебраїчна модель логіки розділення | [`core.logic.separation`](/uk/docs/stdlib/logic) | Чисті типи даних Verum (`HeapPredicate`, роздільна кон'юнкція, модель правила фрейму) для інструментів користувача та тестів |
 | Кодувальник слідування SMT (ця сторінка) | `verum_smt::separation_logic::SepLogicEncoder` | Автоматизовані перевірки солвера (`Valid` / `Invalid` / `Unknown`) над твердженнями `PartialHeap` |
 | Трійки купи на рівні програми | `verum_verification::separation_logic::verify_triple` | Перевірка окремої явної команди купи над тією самою просторовою алгеброю |
 | Довірене прийняття доведень | `verum_kernel` | Незалежна повторна перевірка в ядрі, необхідна для сертифікованих тверджень про доведення |

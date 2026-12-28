@@ -4,7 +4,7 @@ title: "DSL Taktik"
 description: "Dokumentasi Verum: DSL Taktik."
 locale: "id"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a5f2a62efbc4f1db"
+canonicalSha256: "8288e313aa223c03"
 slug: "/id/docs/verification/tactic-dsl"
 ---
 
@@ -118,8 +118,9 @@ flowchart LR
 ```
 
 Ekspresi taktik permukaan (`grammar/verum.ebnf` `tactic_expr`) diurai
-menjadi `verum_smt::user_tactic::TacticExpr`, dikompilasi menjadi pohon
-`TacticCombinator` internal melalui `compile_tactic`, dan dinormalisasi melalui
+menjadi `verum_ast::decl::TacticExpr` (berbeda dari representasi internal
+`verum_smt::user_tactic::TacticExpr`), dikompilasi menjadi pohon
+`TacticCombinator` melalui `compile_tactic`, dan dinormalisasi melalui
 `verum_smt::tactic_laws::normalize()` sebelum dieksekusi.
 
 Pada tingkat pustaka standar Verum (`core.math.tactics`), eksekusi taktik
@@ -307,16 +308,17 @@ tactic ring_or_smt() {
     try { ring } else { smt }
 }
 
-// Ulangi hingga titik tetap, atau batasi hingga N iterasi.
+// Ulangi hingga titik tetap (`repeat(n)` dicadangkan di grammar/verum.ebnf
+// dan belum diterima oleh verum_fast_parser).
 tactic simplify_loop() {
-    repeat { simp };
-    repeat(5) { simp }
+    repeat { simp }
 }
 
-// Terapkan ke setiap tujuan terbuka yang tersisa, atau fokuskan satu tujuan berindeks-0.
+// Terapkan ke setiap tujuan terbuka yang tersisa, atau fokuskan tujuan aktif (`focus(n)`
+// dicadangkan di grammar/verum.ebnf dan belum diterima oleh verum_fast_parser).
 tactic finish_goals() {
     all_goals { auto };
-    focus(0) { assumption }
+    focus { assumption }
 }
 ```
 
@@ -440,12 +442,18 @@ yang mengubah keadaan bukti tidak secara retroaktif memutasi cuplikan sebelumnya
 
 ---
 
-## 6. Taktik sadar-aksioma-kerangka-kerja {#6-framework-axiom-aware-tactics}
+## 6. Bukti dan taktik sadar-aksioma-kerangka-kerja {#6-framework-axiom-aware-tactics}
 
-Sebuah taktik dapat mengutip aksioma `@framework` sebagai langkah penutup:
+Tempatkan atribut `@framework(id, "citation")` pada deklarasi `axiom`,
+`theorem`, `lemma`, atau `corollary` (`verum_fast_parser` saat ini
+membuang atribut luar pada item `tactic`, dan
+`verum audit --framework-axioms` memeriksa deklarasi `Theorem`, `Lemma`,
+`Corollary`, dan `Axiom`):
 
 ```verum
 @framework(baez_dolan, "HDA §4.2")
+axiom baez_dolan_aut_g2() -> Bool;
+
 tactic g2_symmetry() {
     by_axiom("baez_dolan_aut_g2")
 }
@@ -569,9 +577,11 @@ verum verify src/tactics_test.vr
 Jaga agar taktik kustom tetap terprediksi dan mudah dipelihara dengan mengikuti
 lima aturan praktis:
 
-1. **Batasi perulangan `repeat`.** `repeat { smt }` tanpa batas dapat berputar
-   tanpa henti pada tujuan yang tak dapat diputuskan; utamakan `repeat(10) { simp }`
-   atau bungkus langkah yang dapat gagal dalam `try { ... } else { ... }`.
+1. **Jaga perulangan `repeat`.** `repeat { smt }` tanpa batas dapat berputar
+   tanpa henti pada tujuan yang tak dapat diputuskan; utamakan langkah
+   penyederhanaan yang berhenti atau bungkus langkah yang dapat gagal dalam
+   `try { ... } else { ... }` (perhatikan bahwa `repeat(n)` berbatas
+   dicadangkan di EBNF dan belum diurai).
 2. **Hindari nama hipotesis yang rapuh.** Pengguna mengganti nama ikatan lokal;
    utamakan taktik yang mencari berdasarkan bentuk proposisi (`assumption`,
    `contradiction`, `rewrite`) alih-alih menulis nama variabel lokal secara tetap.

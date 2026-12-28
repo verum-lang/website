@@ -4,7 +4,7 @@ title: Integração OWL 2
 description: "Documentação do Verum: Integração OWL 2."
 locale: "pt-br"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/pt-br/docs/verification/owl2"
 ---
 
@@ -94,7 +94,7 @@ simultaneamente:
 
 | Alegação | Direção | Como é estabelecida |
 |---|---|---|
-| **Tradução fiel** | toda derivação OWL 2 DS ⇒ derivação Verum | a codificação literal de Shkotin |
+| **Tradução fiel** | toda derivação OWL 2 DS ⇒ derivação Verum | a codificação literal de Shkotin (note que `bridge_round_trip_property` em `core/theory_interop/bridges/mod.vr` é um `public axiom` postulado, não um teorema provado) |
 | **Equivalência de Morita** | OWL 2 DS ↔ OWL 2 codificado em Verum em *ambas* as direções | par unificado de pontes de Morita `(owl2_to_htt, htt_to_owl2)` |
 
 A tradução fiel é o que a maioria dos consumidores precisa — todo
@@ -551,7 +551,7 @@ mesmo grafo canônico.
 
 ### 7.1 Construção do grafo {#7-1-graph-construction}
 
-`Owl2Graph` é um registro plano de três componentes:
+`Owl2Graph` é um registro plano de quatro componentes:
 
 | Campo | Armazena |
 |---|---|
@@ -689,8 +689,9 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-O IRI base é derivado de `[package].name` de `Verum.toml` —
-`http://verum-lang.org/ontology/<package-name>`. Uma declaração de
+O IRI base é derivado do campo `name = "..."` em `Verum.toml`
+(tipicamente sob `[cog]`, com fallback para `"verum-export"`) —
+`http://verum-lang.org/ontology/<cog-name>`. Uma declaração de
 prefixo `:` mapeia o namespace local para essa base de IRI, de
 modo que todas as referências de nome local no corpo (`:Animal`,
 `:knows`) sejam resolvidas corretamente sem repetição de IRI por
@@ -826,23 +827,33 @@ repetitivo.
 
 A pilha OWL 2 entrega os seguintes contratos observáveis:
 
-1. **Identidade de ida e volta.** `foaf.owl` compatível com
-   Pellet → `verum import --from owl2-fs` → `verum export --to owl2-fs`
-   produz saída idêntica byte a byte.
-2. **Concordância com raciocinadores em corpora padrão.** A
-   classificação do corpus médico SNOMED-CT produz a mesma
-   hierarquia de classes que o HermiT.
+1. **Exportação canônica determinística.** `verum export --to owl2-fs`
+   emite OWL 2 Functional-Style Syntax ordenada e determinística em
+   nível de bytes com comentários de cabeçalho do Verum,
+   `Prefix(:=<http://verum-lang.org/ontology/<name>#>)`, declarações
+   `ObjectProperty` e axiomas `HasKey(:C (:p) ())` normalizados
+   (normalizando arquivos OWL externos em vez de reproduzir arquivos
+   de entrada arbitrários byte a byte).
+2. **Verificações de classificação em nível de grafo.**
+   `verum audit --owl2-classify` calcula o fechamento reflexivo-transitivo
+   de `SubClassOf`, partições de equivalência (union-find), detecção de
+   ciclos de subclasse e detecção de inconsistência entre disjunção e
+   subclasse diretamente sobre `Owl2Graph` (trata-se de um classificador
+   rápido em grafo, e não de um raciocinador DL/EL completo como o HermiT
+   para expressões de classe complexas ou cadeias de papéis).
 3. **Completude da crônica de auditoria.**
    `verum audit --framework-axioms` (com `--format json` para
    filtragem por máquina por `owl2_fs`) enumera todo operador
    OWL 2 utilizado com sua citação de tabela/linha de Shkotin 2019.
+   (`verum audit --round-trip` audita separadamente citações de
+   dualidade AC/OC do Diakrisis, e não a exportação/importação de OWL 2.)
 4. **Não interferência entre frameworks.** Um corpus Verum que
    mistura teoremas `@framework(lurie_htt, …)` com ontologias
    `@framework(owl2_fs, …)` compila e verifica de forma limpa.
-5. **Totalidade da tradução.**
-   `core.theory_interop.translate(owl2_ontology, lurie_htt_target)`
-   produz um resultado bem-tipado para os Casos de Teste W3C
-   OWL 2 (Parte 2).
+5. **Tradução entre teorias.**
+   `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`
+   (3 argumentos: origem, destino e mapeamento parcial explícito
+   `List<(Int, Int)>`) produz `Maybe<TranslationResult>`.
 
 ---
 

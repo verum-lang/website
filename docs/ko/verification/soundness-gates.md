@@ -4,7 +4,7 @@ title: "증명 검증의 건전성 게이트"
 description: "Verum 문서: 증명 검증의 건전성 게이트."
 locale: "ko"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/ko/docs/verification/soundness-gates"
 ---
 
@@ -116,7 +116,8 @@ catch-all 분기는 `lookup_registered_rule`을 통해 라우팅되며, 이 함�
 
 ### `Rewrite { hypothesis, ... }` — 등식을 통한 치환 {#rewrite-hypothesis-substitution-via-equality}
 
-경로: `try_rewrite` (proof_search) 및 `try_rewrite_at`.
+경로: `proof_search`의 `try_rewrite`(목표와 가설 재작성을 모두 처리하기 위해
+`target: Option<&Text>`를 받음).
 
 이름이 지정된 가설은 `find_hypothesis_index`를 통해 해석됩니다.
 해석된 가설은 구조적으로 `Binary { op: Eq, .. }`여야 하며, 그렇지

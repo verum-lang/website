@@ -4,7 +4,7 @@ title: "Réglage des performances"
 description: "Documentation Verum : Réglage des performances."
 locale: "fr"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/fr/docs/verification/performance"
 ---
 
@@ -160,7 +160,8 @@ traitent par *instanciation* : chaque fois que le solveur rencontre un
 terme correspondant à un motif de déclenchement, il instancie le
 quantificateur sur ce terme.
 
-Le traducteur de Verum (`verum_smt::translate::PatternExtractor`)
+Le traducteur de Verum (`PatternExtractor` interne dans `verum_smt::translate`,
+exposant des enregistrements publics `TriggerDiagnostic`)
 extrait automatiquement les déclencheurs à partir des corps de
 quantificateurs — il n'existe pas d'attribut de déclencheur manuel dans
 la syntaxe de surface. Lorsqu'un corps de quantificateur ne contient que
@@ -364,7 +365,10 @@ Les entrées du cache sont invalidées lorsque :
 - la version du backend SMT change ;
 - le hachage d'obligation de la formule ne correspond plus ;
 - la version du noyau est incrémentée (changement de schéma) ;
-- manuellement via `verum smt-stats --reset`.
+- manuellement en supprimant `.verum/verify-cache` ou en exécutant
+  `verum clean --all` (notez que `verum smt-stats --reset` efface
+  uniquement la télémétrie de routage `smt-stats.json`, pas les
+  verdicts SMT en cache).
 
 ---
 
@@ -407,9 +411,10 @@ La sortie de `--dump-smt` est directement rejouable :
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … requêtes vidées dans /tmp/queries/query-*.smt2 …
+# … requêtes vidées sous /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (préfixes : z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -435,11 +440,19 @@ Certaines obligations sont intrinsèquement coûteuses. Exemples :
 La soupape de sécurité est la **rétrogradation de stratégie** : exécutez
 cette obligation en stratégie `Formal` en CI (compilation rapide) et en
 stratégie `Certified` uniquement sur les branches de publication.
-Configurez des surcharges par module dans `verum.toml` :
+Configurez des profils nommés sous `[verify.profiles.<name>]` dans
+`verum.toml` (sélectionnés via `verum verify --verify-profile <name>` ;
+notez que les tables par module `[verify.modules."..."]` sont analysées
+comme des entrées de manifeste prospectives et ne sont pas encore
+raccordées à la répartition de vérification) :
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

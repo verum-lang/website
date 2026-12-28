@@ -4,7 +4,7 @@ title: Dowody
 description: "Dokumentacja Verum: Dowody."
 locale: "pl"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/pl/docs/verification/proofs"
 ---
 
@@ -109,17 +109,17 @@ Produkcja gramatyczna `tactic_name` zawiera następujące nazwy:
 |---------|------|
 | `cubical`         | kieruje do normalizatora kubicznego |
 | `category_simp`   | przepisania teorii kategorii |
-| `category_law`    | stosuje prawo kategoryjne według nazwy |
+| `category_law`    | automatycznie stosuje prawa kategoryjne do celu (`category_law<C>()`, bez argumentu nazwy prawa) |
 | `descent_check`   | weryfikuje własność typu descent |
 
 ### Kombinatory {#combinators}
 
 ```
 try { T } [else { T' }]      // spróbuj T, w razie niepowodzenia przejdź do T'
-repeat [(n)] { T }           // zastosuj T do n razy (lub do punktu stałego)
+repeat { T }                 // zastosuj T do punktu stałego (ograniczone repeat(n) jest zarezerwowane w EBNF)
 first { T1; T2; ... }        // próbuj wariantów po kolei, zatrzymaj po pierwszym sukcesie
 all_goals { T }              // zastosuj T do każdego pozostałego celu
-focus(n) { T }               // zastosuj T wyłącznie do celu o numerze n
+focus { T }                  // zastosuj T do bieżącego celu (focus(n) jest zarezerwowane w EBNF)
 ```
 
 ### Słowa kluczowe dowodów strukturalnych {#structured-proof-keywords}
@@ -185,7 +185,7 @@ twierdzenia przez bramkę.
 
 `@verify(certified)` uruchamia dodatkowo walidację krzyżową za pomocą
 ortogonalnej techniki weryfikacji (poprzez `solve_cross_validate` w
-`verum_smt::backend_switcher`) oraz sprawdzenia formacji w jądrze.
+`verum_smt::portfolio_executor`) oraz sprawdzenia formacji w jądrze.
 Zamknięte natywne certyfikaty dowodowe używają formatu
 `.vproof` / `verum-native/1` sprawdzanego ponownie przez
 `verum check-proof`. Zwróć uwagę, że `verum export` obsługuje `typed-ir`
@@ -249,7 +249,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### Dowód przez sprzeczność {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... wyprowadź sprzeczność ze sposobu zdefiniowania len()
@@ -261,7 +261,10 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 ## Rozszerzalność taktyk {#tactic-extensibility}
 
 Użytkownicy mogą definiować wielokrotnego użytku własne taktyki za pomocą
-słowa kluczowego deklaracji `tactic` (`tactic_decl` w `grammar/verum.ebnf`):
+słowa kluczowego deklaracji `tactic` (`tactic_decl` w `grammar/verum.ebnf`).
+Zwróć uwagę, że bezpośrednie wywołanie przeszukiwania dowodów dla własnych
+nazwanych taktyk z `proof by custom_tactic()` nie jest jeszcze podłączone do
+`verum verify` (zob. [DSL taktyk](./tactic-dsl.md)):
 
 ```verum
 tactic ring_then_smt() {

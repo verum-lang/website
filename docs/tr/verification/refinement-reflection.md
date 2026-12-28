@@ -4,7 +4,7 @@ title: "İyileştirme Yansıtması"
 description: "Saf işlevler SMT tanımlarına dönüşür; böylece iyileştirmeler ve teoremler programınızın zaten kullandığı söz dağarcığıyla konuşabilir."
 locale: "tr"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/tr/docs/verification/refinement-reflection"
 ---
 
@@ -268,15 +268,12 @@ Bir hedef kapanmadığında, kanıtlayıcı kendini açıklar:
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-İz, taktiği, karşılaştığı hedefi, bir lemmanın nasıl örneklendiğini ve —
-birleştirme başarısız olduğunda — başarısızlığın her iki tarafını adlandırır.
-Bunun ait olduğu daha geniş disiplin için
+`VERUM_TRACE_PROOFS=1`, `verum_smt::proof_search` üzerinden etkin hedefi üzerinde
+yürütülen her taktik adımını (`-> OK, N subgoal(s)` veya `-> ERR ...`) günlüğe
+yazar. Bunun ait olduğu daha geniş disiplin için
 **[Kanıt dürüstlüğü](/tr/docs/verification/proof-honesty)** sayfasına bakın.
 
 ## Yansıtma sınırı {#current-boundary}

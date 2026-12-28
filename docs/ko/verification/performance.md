@@ -4,7 +4,7 @@ title: "성능 튜닝"
 description: "Verum 문서: 성능 튜닝."
 locale: "ko"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/ko/docs/verification/performance"
 ---
 
@@ -133,7 +133,8 @@ verum smt-stats --json
 SMT 솔버는 이를 *인스턴스화(instantiation)*를 통해 처리합니다. 즉, 솔버가 트리거 패턴과
 일치하는 항(term)을 찾을 때마다 그 항에서 한정자를 인스턴스화합니다.
 
-Verum의 변환기(`verum_smt::translate::PatternExtractor`)는 한정자 본문에서
+Verum의 변환기(`verum_smt::translate`의 내부 `PatternExtractor`가 공개
+`TriggerDiagnostic` 레코드를 표면화함)는 한정자 본문에서
 트리거를 자동으로 추출하며, 표면 구문에는 수동 트리거 어트리뷰트가 없습니다.
 한정자 본문에 해석된 연산자나 중첩된 비유계 바인더만 포함되어 있으면, 자동 트리거
 추출이 적절한 패턴을 찾지 못하거나 과도한 인스턴스화로 증명 탐색 폭발을 일으킬 수
@@ -305,7 +306,9 @@ Verum은 여러 수준에서 검증 결과를 캐싱합니다:
 - SMT 백엔드 버전이 변경될 때.
 - 수식의 의무 해시가 일치하지 않을 때.
 - 커널 버전이 올라갈 때(스키마 변경).
-- `verum smt-stats --reset`을 통해 수동으로 초기화할 때.
+- `.verum/verify-cache`를 삭제하거나 `verum clean --all`을 실행해 수동으로 초기화할 때
+  (`verum smt-stats --reset`은 캐시된 SMT 판정이 아니라 `smt-stats.json` 라우팅
+  원격 측정 데이터만 지운다는 점에 유의하십시오).
 
 ---
 
@@ -350,9 +353,10 @@ CI 기본값(환경 변수 미설정)에서는 관측 가능한 오버헤드가 
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … 질의들이 /tmp/queries/query-*.smt2에 덤프됨 …
+# … 질의들이 /tmp/queries/<prefix>-<NNNNN>.smt2 형태로 덤프됨
+#   (접두사: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -371,11 +375,18 @@ verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 - 5단계 이상 깊이의 **정제 체인(Refinement chains)** — 이행적으로 전개된 술어가 매우 커집니다.
 
 탈출구는 **전략 강등(strategy demotion)**입니다. CI에서는 이 의무를 `Formal` 전략으로 실행(빠른 빌드)하고,
-릴리스 브랜치에서만 `Certified` 전략으로 실행하십시오. `verum.toml`에서 모듈별 재정의를 설정할 수 있습니다:
+릴리스 브랜치에서만 `Certified` 전략으로 실행하십시오. `verum.toml`의 `[verify.profiles.<name>]` 아래에
+이름이 지정된 프로필을 구성할 수 있습니다(`verum verify --verify-profile <name>`으로 선택하며,
+모듈별 `[verify.modules."..."]` 테이블은 향후 확장을 위한 매니페스트 항목으로 파싱되지만 아직 검증 디스패치에
+연결되어 있지 않음에 유의하십시오):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

@@ -4,7 +4,7 @@ title: 量化类型（Atkey QTT）
 description: "Verum 文档：量化类型（Atkey QTT）。"
 locale: "zh"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/zh/docs/verification/quantitative-types"
 ---
 
@@ -120,14 +120,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 幽灵宽度（q=0） {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width 是编译期索引 —— 仅用于类型中，从不出现在运行时。
-    // 在生成代码中会被完全擦除。
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width 是编译期 `meta` 参数（自动为 Quantity::Zero）——
+    // 仅用于类型中，在生成代码中会被完全擦除。
     sha256_of(buf)
 }
 
 // 由 QTT 使用量检查器标记（`ViolationKind::ErasedUsedAtRuntime`）：
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime —— Width 的 q=0，
                                    // 不能出现在值级（计算）位置。
 }
@@ -169,7 +169,7 @@ public fn protocol_step(
 - **`attr_validation.rs` 不限制目标放置位置。** 将 `@quantity(...)` 置于非参数条目上不会被属性校验拒绝。
 - **无法识别的参数会回退为 `Quantity::Omega`。** `QuantityAttr::from_attribute`（`crates/verum_ast/src/attr/typed.rs`）对未知拼写或错误参数个数返回 `Maybe::None`；当类型推导调用 `extract_quantity_from_attrs`（`crates/verum_types/src/infer/helpers.rs`）时，未附带合法已解析 `@quantity(...)` 的参数会默认视为无限制（`Quantity::Omega`），而不会中止编译。
 - **裸数字形式无法解析。** `@0` 与 `@1` 在解析器中会报错 `error<E013>: invalid attribute: missing attribute name after @`；请使用 `@quantity(...)` 属性形式。
-- **函数体使用量检查输出建议性警告。** 在函数体类型推导之后（`crates/verum_types/src/infer/modules.rs`），编译器会将 `meta` 泛型参数注册为 `Quantity::Zero`，并根据 `@quantity(...)` 注册普通参数，遍历语句与尾表达式（`walk_stmt_for_qtt_usage` 与 `qtt_walker::walk_expr`），再通过 `verum_types::qtt_usage::check_usage` 校验使用量。违规项（`OverUse`、`UnderUse`、`BranchDisagreement`、`ErasedUsedAtRuntime`）会作为建议性追踪警告输出，而非硬性编译错误。
+- **函数体使用量检查输出建议性警告。** 在函数体类型推导之后（`crates/verum_types/src/infer/modules/function_scope.rs`），编译器会将 `meta` 泛型参数注册为 `Quantity::Zero`，并根据 `@quantity(...)` 注册普通参数，遍历语句与尾表达式（`walk_stmt_for_qtt_usage` 与 `qtt_walker::walk_expr`），再通过 `verum_types::qtt_usage::check_usage` 校验使用量。违规项（`OverUse`、`UnderUse`、`BranchDisagreement`、`ErasedUsedAtRuntime`）会作为建议性追踪警告输出，而非硬性编译错误。
 :::
 
 在内部，`verum_types::ty::Quantity` 与 `Type::Quantified { inner, quantity }` 一同表示 `Zero`、`One`、`Omega`、`AtMost(n)` 以及 `Graded(n)`。`crates/verum_types/src/qtt_usage.rs` 中的独立使用量追踪器遵循 McBride 2016：顺序组合累加观测到的运行时使用次数，分支组合（`if` / `match`）取各分支中的最坏情况最大值，而 `assert_branches_agree` 会检查线性（`One`）绑定是否在每条分支上均以相同次数被消费。

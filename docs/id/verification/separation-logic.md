@@ -5,7 +5,7 @@ description: "Kepemilikan heap yang tepat, asersi pemisahan yang didukung, dan b
 slug: "/id/docs/verification/separation-logic"
 locale: "id"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "6c5e2ee53c477d45"
+canonicalSha256: "e8338af9d44f4fb7"
 ---
 
 # Logika pemisahan {#separation-logic}
@@ -47,7 +47,7 @@ fn main() {
 
 | Lapisan | Lokasi | Apa yang disediakan |
 |---|---|---|
-| Model logika pemisahan aljabar | [`core.logic.separation`](/id/docs/stdlib/logic) | Tipe data Verum murni (`HeapAssertion`, konjungsi pemisahan, model aturan bingkai) untuk perkakas dan pengujian pengguna |
+| Model logika pemisahan aljabar | [`core.logic.separation`](/id/docs/stdlib/logic) | Tipe data Verum murni (`HeapPredicate`, konjungsi pemisahan, model aturan bingkai) untuk perkakas dan pengujian pengguna |
 | Pengode konsekuensi logis SMT (halaman ini) | `verum_smt::separation_logic::SepLogicEncoder` | Pemeriksaan solver otomatis (`Valid` / `Invalid` / `Unknown`) atas asersi `PartialHeap` |
 | Tripel heap tingkat program | `verum_verification::separation_logic::verify_triple` | Pemeriksaan satu perintah heap eksplisit atas aljabar spasial yang sama |
 | Penerimaan bukti tepercaya | `verum_kernel` | Pemeriksaan ulang kernel secara independen yang diperlukan untuk klaim bukti tersertifikasi |

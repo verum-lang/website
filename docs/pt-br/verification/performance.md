@@ -4,7 +4,7 @@ title: "Ajuste de desempenho"
 description: "Documentação do Verum: Ajuste de desempenho."
 locale: "pt-br"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/pt-br/docs/verification/performance"
 ---
 
@@ -149,7 +149,8 @@ de descontrole do resolvedor. Resolvedores SMT os tratam por meio de
 *instanciação*: toda vez que o resolvedor encontra um termo que casa com um
 padrão de gatilho, ele instancia o quantificador naquele termo.
 
-O tradutor do Verum (`verum_smt::translate::PatternExtractor`) extrai
+O tradutor do Verum (`PatternExtractor` interno em `verum_smt::translate`,
+expondo registros públicos `TriggerDiagnostic`) extrai
 gatilhos automaticamente dos corpos dos quantificadores — não existe
 atributo manual de gatilho na sintaxe de superfície. Quando o corpo de um
 quantificador contém apenas operadores interpretados ou vinculadores
@@ -346,7 +347,9 @@ Entradas de cache são invalidadas quando:
 - A versão do backend SMT muda.
 - O hash de obrigação da fórmula não coincide.
 - A versão do núcleo muda (alteração de esquema).
-- Manualmente via `verum smt-stats --reset`.
+- Manualmente removendo `.verum/verify-cache` ou executando `verum clean --all`
+  (observe que `verum smt-stats --reset` limpa apenas a telemetria de
+  roteamento `smt-stats.json`, não os veredictos SMT em cache).
 
 ---
 
@@ -388,9 +391,11 @@ A saída de `--dump-smt` pode ser reproduzida diretamente:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … consultas despejadas em /tmp/queries/query-*.smt2 …
+# … consultas despejadas como /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (prefixos: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
+# sat
 ```
 
 Use esse ciclo quando uma obrigação específica estiver lenta e você
@@ -414,12 +419,19 @@ Algumas obrigações são genuinamente caras. Exemplos:
 
 A válvula de escape é o **rebaixamento de estratégia**: execute esta obrigação
 na estratégia `Formal` na CI (build rápido) e na estratégia `Certified`
-apenas em branches de lançamento. Configure sobrescritas por módulo em
-`verum.toml`:
+apenas em branches de lançamento. Configure perfis nomeados sob
+`[verify.profiles.<name>]` em `verum.toml` (selecionados via
+`verum verify --verify-profile <name>`; observe que tabelas por módulo
+`[verify.modules."..."]` são analisadas como entradas prospectivas do
+manifesto e ainda não estão conectadas ao despacho de verificação):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

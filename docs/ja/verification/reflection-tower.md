@@ -5,7 +5,7 @@ description: "verum audit --reflection-tower を用いて宣言された宇宙�
 slug: "/ja/docs/verification/reflection-tower"
 locale: "ja"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "24117f73cd4c686f"
+canonicalSha256: "ccb624b8679aa2e8"
 ---
 
 # リフレクションタワー {#reflection-tower}
@@ -184,7 +184,7 @@ Report: target/audit-reports/reflection-tower.json
       "Foundation",
       "PowerSet"
     ],
-    "inaccessibles_required": ["Kappa1", "Kappa2"],
+    "inaccessibles_required": ["κ_1", "κ_2"],
     "rules": [
       {
         "rule": "K-Refine",

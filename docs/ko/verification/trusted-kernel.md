@@ -4,7 +4,7 @@ title: 신뢰 커널
 description: "Verum 문서: 신뢰 커널."
 locale: "ko"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/ko/docs/verification/trusted-kernel"
 ---
 
@@ -435,10 +435,13 @@ Constructions)를 구현합니다: 우주 다형적(universe-polymorphic) 레벨
 각각이 무엇인지 신경 쓰지 않고 등록된 모든 커널에 질의할 수 있도록 합니다.
 
 커널별 판정은 `Result<(), CheckError>`(수락 = `Ok`, 거부 = 타입이 지정된
-`CheckError`를 포함한 `Err`)입니다. 차분 게이트는 커널별 결과를 수집하여
-`AgreementVerdict`를 생성하는 `KernelRegistry::verify_all(cert)`를 호출합니다:
-`Unanimous`(모든 커널 수락), `UnanimousReject`(모든 커널 거부), 또는
-`Disagreement { accepting, rejecting }`(커널 간 의견 불일치).
+`CheckError`를 포함한 `Err`)입니다. 차분 게이트는
+`KernelRegistry::verify_all(cert)`를 호출하며, 이는
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`를
+반환합니다. 여기서 `AgreementVerdict`는 네 가지 배리언트를 가집니다:
+`Unanimous`(모든 커널 수락), `UnanimousReject`(모든 커널 거부),
+`Disagreement { accepting, rejecting }`(커널 간 의견 불일치), 또는
+`Incomplete`(완전한 만장일치 결정 없음).
 불일치는 조사의 신호입니다. 이는 구현 버그, 정책 불일치 또는 서로 다른 완료
 제한을 드러낼 수 있으며, 보고서는 모든 비수락을 거짓으로 병합하지 않고 그 이유를
 보존해야 합니다.
@@ -502,8 +505,10 @@ CompCert나 Vellvm에 대한 참조는 Verum의 구현에 대해 그들의 결�
 - [프레임워크 공리](./framework-axioms.md) — 인용 목록.
 - [건전성 게이트](./soundness-gates.md) — 모든 감사 게이트의 술어 수준
   형식화.
-- [감사 프로토콜](../architecture-types/audit-protocol.md) — 전체 54개
-  게이트 감사 카탈로그.
+- [감사 프로토콜](../architecture-types/audit-protocol.md) — 전체 52개
+  게이트 감사 카탈로그(`--no-coord` 및 `--docker` 수정자 포함;
+  `AuditGateRegistry::with_builtin_gates`에 등록된 28개의 내장 `AuditGate`
+  트레이트 구현).
 - [아키텍처 → 신뢰 커널](../architecture/trusted-kernel.md) — 구별되는 계산
   체계, 솔버 및 가정 경계.
 - [아키텍처 → SMT 통합](../architecture/smt-integration.md) — 백엔드 교체를

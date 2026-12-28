@@ -223,7 +223,7 @@ both stdout and `target/audit-reports/reflection-tower.json`:
       "Foundation",
       "PowerSet"
     ],
-    "inaccessibles_required": ["Kappa1", "Kappa2"],
+    "inaccessibles_required": ["κ_1", "κ_2"],
     "rules": [
       {
         "rule": "K-Refine",

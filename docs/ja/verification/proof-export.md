@@ -4,7 +4,7 @@ title: 証明のエクスポート
 description: "verum export でサポートされるエクスポート形式、外部証明ターゲットの拒否、出力パス、プロベナンスサイドカー、および受理要件。"
 locale: "ja"
 canonicalId: "verification/proof-export"
-canonicalSha256: "7263f71faacc03ec"
+canonicalSha256: "681cae3cb141cef7"
 slug: "/ja/docs/verification/proof-export"
 ---
 
@@ -18,10 +18,10 @@ slug: "/ja/docs/verification/proof-export"
 
 ## クイックスタート {#quick-start}
 
-`verum proof-export` で型付き証明 IR または証明書をエクスポートする前に、クリーンな算術定理をローカルで検証します。
+`verum export --to typed-ir`（またはエイリアス `verum export-proofs`）で型付き証明 IR をエクスポートする前に、クリーンな算術定理をローカルで検証します。
 
 ```verum
-/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+/// Clean arithmetic theorem whose typed IR exports via `verum export --to typed-ir`.
 theorem shift_preserves_order(x: Int, y: Int, k: Int)
     requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
     ensures x + k <= y + k

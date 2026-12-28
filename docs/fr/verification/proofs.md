@@ -4,7 +4,7 @@ title: "Preuves"
 description: "Documentation Verum : Preuves."
 locale: "fr"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/fr/docs/verification/proofs"
 ---
 
@@ -109,17 +109,17 @@ La production `tactic_name` de la grammaire énumère ces noms :
 |---|---|
 | `cubical`         | router vers le normalisateur cubique |
 | `category_simp`   | réécritures de théorie des catégories |
-| `category_law`    | appliquer une loi catégorielle par son nom |
+| `category_law`    | appliquer automatiquement les lois catégorielles sur le but (`category_law<C>()`, sans argument de nom de loi) |
 | `descent_check`   | vérifier une propriété de type descente |
 
 ### Combinateurs {#combinators}
 
 ```
 try { T } [else { T' }]      // tenter T, se rabattre sur T' en cas d'échec
-repeat [(n)] { T }           // appliquer T jusqu'à n fois (ou jusqu'au point fixe)
+repeat { T }                 // appliquer T jusqu'au point fixe (repeat(n) borné est réservé en EBNF)
 first { T1; T2; ... }        // essayer les alternatives dans l'ordre, s'arrêter au premier succès
 all_goals { T }              // appliquer T à chaque but restant
-focus(n) { T }               // appliquer T uniquement au but numéro n
+focus { T }                  // appliquer T au but focalisé (focus(n) est réservé en EBNF)
 ```
 
 ### Mots-clés de preuve structurée {#structured-proof-keywords}
@@ -185,7 +185,7 @@ faire passer un faux théorème au travers de la porte.
 
 `@verify(certified)` exécute en plus une validation croisée via une technique
 de vérification orthogonale (via `solve_cross_validate` dans
-`verum_smt::backend_switcher`) et des contrôles de formation par le noyau. Les
+`verum_smt::portfolio_executor`) et des contrôles de formation par le noyau. Les
 certificats de preuve natifs clos utilisent le format `.vproof` /
 `verum-native/1` revérifié via `verum check-proof`. Notez que `verum export`
 prend en charge `typed-ir` et `owl2-fs` et refuse les formats d’assistants de
@@ -250,7 +250,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### Raisonnement par l’absurde {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... dériver une absurdité à partir de la définition de len()
@@ -262,7 +262,10 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 ## Extensibilité des tactiques {#tactic-extensibility}
 
 Les utilisateurs peuvent définir des tactiques personnalisées réutilisables
-avec le mot-clé de déclaration `tactic` (`grammar/verum.ebnf` `tactic_decl`) :
+avec le mot-clé de déclaration `tactic` (`grammar/verum.ebnf` `tactic_decl`). Notez que
+la répartition directe dans la recherche de preuve des tactiques personnalisées nommées depuis `proof by custom_tactic()`
+n’est pas encore câblée dans `verum verify` (voir
+[DSL de tactiques](./tactic-dsl.md)) :
 
 ```verum
 tactic ring_then_smt() {

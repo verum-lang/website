@@ -4,7 +4,7 @@ title: "證明匯出"
 description: "verum export 的支援匯出格式、外部證明目標拒絕行為、輸出路徑、出處輔助檔與准入條件。"
 locale: "zh-tw"
 canonicalId: "verification/proof-export"
-canonicalSha256: "7263f71faacc03ec"
+canonicalSha256: "681cae3cb141cef7"
 slug: "/zh-tw/docs/verification/proof-export"
 ---
 
@@ -18,10 +18,10 @@ slug: "/zh-tw/docs/verification/proof-export"
 
 ## 快速開始 {#quick-start}
 
-在使用 `verum proof-export` 匯出有型別證明 IR 或憑證之前，先於本機驗證一個簡潔的算術定理：
+在使用 `verum export --to typed-ir`（或別名 `verum export-proofs`）匯出有型別證明 IR 之前，先於本機驗證一個簡潔的算術定理：
 
 ```verum
-/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+/// Clean arithmetic theorem whose typed IR exports via `verum export --to typed-ir`.
 theorem shift_preserves_order(x: Int, y: Int, k: Int)
     requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
     ensures x + k <= y + k

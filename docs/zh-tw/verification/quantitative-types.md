@@ -4,7 +4,7 @@ title: "定量型別（Atkey QTT）"
 description: "Verum 文件：定量型別（Atkey QTT）。"
 locale: "zh-tw"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/zh-tw/docs/verification/quantitative-types"
 ---
 
@@ -120,14 +120,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 幻影寬度（q=0） {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width 是編譯期索引 —— 僅用於型別中，絕不會出現在執行期。
-    // 會從產生的程式碼中完全抹除。
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width 是編譯期 `meta` 參數（自動為 Quantity::Zero）——
+    // 僅用於型別中，會從產生的程式碼中完全抹除。
     sha256_of(buf)
 }
 
 // 由 QTT 使用檢查器標記（`ViolationKind::ErasedUsedAtRuntime`）：
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime —— Width 的 q=0，
                                    // 不能出現在值層級（計算性）的位置。
 }
@@ -169,7 +169,7 @@ public fn protocol_step(
 - **目標擺放位置在 `attr_validation.rs` 中不受限制。** 將 `@quantity(...)` 置於非參數項目上不會被屬性驗證拒絕。
 - **無法辨識的引數會回退至 `Quantity::Omega`。** `QuantityAttr::from_attribute`（`crates/verum_ast/src/attr/typed.rs`）對於未知拼寫或錯誤的引數數量（arity）會回傳 `Maybe::None`；當型別推論呼叫 `extract_quantity_from_attrs`（`crates/verum_types/src/infer/helpers.rs`）時，沒有合法已剖析 `@quantity(...)` 的參數會預設為無限制（`Quantity::Omega`），而不會中止編譯。
 - **裸數字形式無法剖析。** `@0` 與 `@1` 在剖析器中會以 `error<E013>: invalid attribute: missing attribute name after @` 失敗；請使用 `@quantity(...)` 屬性形式。
-- **函式主體使用檢查會發出建議性警告。** 在函式主體型別推論（`crates/verum_types/src/infer/modules.rs`）之後，編譯器會將 `meta` 泛型參數註冊為 `Quantity::Zero`、依 `@quantity(...)` 註冊一般參數，走訪陳述式與尾運算式（`walk_stmt_for_qtt_usage` 與 `qtt_walker::walk_expr`），並使用 `verum_types::qtt_usage::check_usage` 驗證使用情況。違規項目（`OverUse`、`UnderUse`、`BranchDisagreement`、`ErasedUsedAtRuntime`）會以建議性的追蹤警告（tracing warning）發出，而非硬性編譯錯誤。
+- **函式主體使用檢查會發出建議性警告。** 在函式主體型別推論（`crates/verum_types/src/infer/modules/function_scope.rs`）之後，編譯器會將 `meta` 泛型參數註冊為 `Quantity::Zero`、依 `@quantity(...)` 註冊一般參數，走訪陳述式與尾運算式（`walk_stmt_for_qtt_usage` 與 `qtt_walker::walk_expr`），並使用 `verum_types::qtt_usage::check_usage` 驗證使用情況。違規項目（`OverUse`、`UnderUse`、`BranchDisagreement`、`ErasedUsedAtRuntime`）會以建議性的追蹤警告（tracing warning）發出，而非硬性編譯錯誤。
 :::
 
 在內部，`verum_types::ty::Quantity` 與 `Type::Quantified { inner, quantity }` 一同表示 `Zero`、`One`、`Omega`、`AtMost(n)` 與 `Graded(n)`。位於 `crates/verum_types/src/qtt_usage.rs` 的獨立使用量追蹤器遵循 McBride 2016 的設計：循序組合會將觀測到的執行期次數相加，分支組合（`if` / `match`）會取各分支中的最壞情況最大值，而 `assert_branches_agree` 則會檢查線性（`One`）綁定是否在每個分支上都以相同次數被消耗。

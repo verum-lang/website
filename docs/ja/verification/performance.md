@@ -4,7 +4,7 @@ title: パフォーマンスチューニング
 description: "Verum ドキュメント: パフォーマンスチューニング。"
 locale: "ja"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/ja/docs/verification/performance"
 ---
 
@@ -107,7 +107,7 @@ verum smt-stats --json
 
 全称限量子（`forall x. P(x)`）は、ソルバ暴走の最大の原因です。SMT ソルバはこれを*インスタンス化*によって処理します。トリガーパターンに一致する項をソルバが見つけるたびに、その項で限量子をインスタンス化します。
 
-Verum のトランスレータ（`verum_smt::translate::PatternExtractor`）は限量子本体から自動的にトリガーを抽出します — 表面構文に手動のトリガー属性はありません。限量子本体に解釈済み演算子のみが含まれている場合や、ネストされた非有界な束縛子が含まれている場合、自動トリガー抽出が適切なパターンを見つけられなかったり、過剰なインスタンス化を起こして証明探索の爆発を招いたりすることがあります。
+Verum のトランスレータ（`verum_smt::translate` 内の内部 `PatternExtractor` で、公開の `TriggerDiagnostic` レコードを出力します）は限量子本体から自動的にトリガーを抽出します — 表面構文に手動のトリガー属性はありません。限量子本体に解釈済み演算子のみが含まれている場合や、ネストされた非有界な束縛子が含まれている場合、自動トリガー抽出が適切なパターンを見つけられなかったり、過剰なインスタンス化を起こして証明探索の爆発を招いたりすることがあります。
 
 **診断**: 理論ごとのゴール数と平均解決時間を確認するには、`verum smt-stats` を実行してください（または `verum smt-stats --json` の `per_theory` を確認してください）。
 
@@ -246,7 +246,7 @@ Verum は検証結果を複数のレベルでキャッシュします。
 - SMT バックエンドのバージョンが変更されたとき。
 - 論理式の証明義務ハッシュが一致しないとき。
 - カーネルバージョンが上がったとき（スキーマ変更）。
-- `verum smt-stats --reset` によって手動でリセットされたとき。
+- `.verum/verify-cache` を削除するか `verum clean --all` を実行して手動でクリアしたとき（`verum smt-stats --reset` がクリアするのは `smt-stats.json` のルーティング統計情報のみであり、キャッシュされた SMT 判定結果はクリアされないことに注意）。
 
 ---
 
@@ -282,9 +282,10 @@ verum verify src/main.vr --profile-obligation --export report.json
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … クエリが /tmp/queries/query-*.smt2 にダンプされる …
+# … クエリが /tmp/queries/<prefix>-<NNNNN>.smt2 としてダンプされる
+#   （プレフィックス: z3-query, cvc5-query, ast-goal, smtlib-check, source-words）…
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -300,11 +301,15 @@ verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 - 並行データ構造における**大規模状態の不変条件** — 理論の組み合わせが非自明になります。
 - 深さ 5 以上の**篩型チェーン** — 推移的に展開された述語が大きくなります。
 
-回避策は**戦略の降格（strategy demotion）**です。CI（高速ビルド）ではその証明義務を `Formal` 戦略で実行し、リリースブランチでのみ `Certified` 戦略で実行します。`verum.toml` でモジュール単位のオーバーライドを設定します。
+回避策は**戦略の降格（strategy demotion）**です。CI（高速ビルド）ではその証明義務を `Formal` 戦略で実行し、リリースブランチでのみ `Certified` 戦略で実行します。`verum.toml` の `[verify.profiles.<name>]` 配下に名前付きプロファイルを設定します（`verum verify --verify-profile <name>` で選択します。なお、モジュール単位の `[verify.modules."..."]` テーブルは将来の拡張を見据えたマニフェストエントリとして構文解析されますが、検証ディスパッチにはまだ接続されていません）。
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

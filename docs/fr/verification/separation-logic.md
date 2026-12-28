@@ -5,7 +5,7 @@ description: "Possession exacte du tas, assertions de séparation prises en char
 slug: "/fr/docs/verification/separation-logic"
 locale: "fr"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "6c5e2ee53c477d45"
+canonicalSha256: "e8338af9d44f4fb7"
 ---
 
 # Logique de séparation {#separation-logic}
@@ -48,7 +48,7 @@ fn main() {
 
 | Couche | Emplacement | Ce qu’elle fournit |
 |---|---|---|
-| Modèle algébrique de logique de séparation | [`core.logic.separation`](/fr/docs/stdlib/logic) | Types de données Verum purs (`HeapAssertion`, conjonction séparante, modèle de règle de cadre) pour les outils utilisateur et les tests |
+| Modèle algébrique de logique de séparation | [`core.logic.separation`](/fr/docs/stdlib/logic) | Types de données Verum purs (`HeapPredicate`, conjonction séparante, modèle de règle de cadre) pour les outils utilisateur et les tests |
 | Encodeur d’implication SMT (cette page) | `verum_smt::separation_logic::SepLogicEncoder` | Vérifications automatisées par solveur (`Valid` / `Invalid` / `Unknown`) sur des assertions `PartialHeap` |
 | Triplets sur le tas au niveau programme | `verum_verification::separation_logic::verify_triple` | Vérification d’une unique commande explicite sur le tas avec la même algèbre spatiale |
 | Acceptation de preuve de confiance | `verum_kernel` | Revérification indépendante par le noyau requise pour les revendications de preuves certifiées |

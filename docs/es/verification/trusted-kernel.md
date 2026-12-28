@@ -4,7 +4,7 @@ title: "Núcleo confiable"
 description: "Documentación de Verum: Núcleo confiable."
 locale: "es"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/es/docs/verification/trusted-kernel"
 ---
 
@@ -465,11 +465,13 @@ autoalojado de Verum cooperan mediante un **registro de núcleos**
 pueda consultar a cada núcleo registrado sin importar cuál sea.
 
 Los veredictos por núcleo son `Result<(), CheckError>` (aceptar = `Ok`,
-rechazar = `Err` con un `CheckError` tipado). La puerta diferencial
-llama a `KernelRegistry::verify_all(cert)`, que recopila los resultados por núcleo
-y produce un `AgreementVerdict`: `Unanimous` (todos los núcleos
-aceptaron), `UnanimousReject` (todos los núcleos rechazaron) o
-`Disagreement { accepting, rejecting }` (los núcleos discreparon).
+rechazar = `Err` con un `CheckError` tipado). La puerta diferencial llama a
+`KernelRegistry::verify_all(cert)`, que devuelve
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`,
+donde `AgreementVerdict` tiene cuatro variantes: `Unanimous` (todos los
+núcleos aceptaron), `UnanimousReject` (todos los núcleos rechazaron),
+`Disagreement { accepting, rejecting }` (los núcleos discreparon) o
+`Incomplete` (no hay una decisión unánime completa).
 La discrepancia es una señal de investigación. Puede exponer un error de
 implementación, un desajuste de políticas o límites de completitud distintos; el informe debe
 preservar el motivo en lugar de fusionar toda no aceptación en falsedad.
@@ -538,7 +540,9 @@ recibos correspondiente.
 - [Puertas de solidez](./soundness-gates.md) — la formalización a nivel
   de predicado de cada puerta de auditoría.
 - [Protocolo de auditoría](../architecture-types/audit-protocol.md) — el
-  catálogo completo de auditoría de 54 puertas.
+  catálogo completo de auditoría de 52 puertas (más los modificadores
+  `--no-coord` y `--docker`; 28 implementaciones integradas del rasgo
+  `AuditGate` registradas en `AuditGateRegistry::with_builtin_gates`).
 - [Arquitectura → núcleo confiable](../architecture/trusted-kernel.md)
   — las fronteras diferenciadas de cálculo, solucionador y supuestos.
 - [Arquitectura → integración SMT](../architecture/smt-integration.md)

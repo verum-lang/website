@@ -4,7 +4,7 @@ title: "Gate di solidità nella validazione delle prove"
 description: "Documentazione di Verum: Gate di solidità nella validazione delle prove."
 locale: "it"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/it/docs/verification/soundness-gates"
 ---
 
@@ -126,7 +126,8 @@ La mancata corrispondenza su (3) restituisce
 
 ### `Rewrite { hypothesis, ... }` — sostituzione tramite uguaglianza {#rewrite-hypothesis-substitution-via-equality}
 
-Percorso: `try_rewrite` (proof_search) e `try_rewrite_at`.
+Percorso: `try_rewrite` in `proof_search` (che accetta `target: Option<&Text>` per
+gestire sia le riscritture dell'obiettivo sia quelle delle ipotesi).
 
 L'ipotesi nominata viene risolta tramite `find_hypothesis_index`.
 L'ipotesi risolta deve essere strutturalmente `Binary { op: Eq, .. }`;

@@ -4,7 +4,7 @@ title: Çözücü Ayarlaması
 description: "Verum'un biçimsel doğrulama motorunu ayarlamak için eksiksiz başvuru kılavuzu — çözücüden bağımsız bütçeler, stratejiler, profiller, modül bazlı geçersiz kılmalar, alt sistem parametreleri ve iş akışı tarifleri."
 locale: "tr"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "3c26777fe03f4910"
+canonicalSha256: "e7695ceb4f2fa006"
 slug: "/tr/docs/verification/solver-tuning"
 ---
 
@@ -34,7 +34,7 @@ strateji düzeyinde ve alt sistem düzeyinde denetimler sunar.
 | Tek bir zor işlev zaman aşımına uğruyor | `@verify(thorough)` (2× zaman aşımı + portföy yarışı) | İşlev özniteliği |
 | Üretilen çözücü sorgularını veya madde başı süreleri inceleme | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI bayrağı |
 | CI derlemesi doğrulamada çok uzun sürüyor | `--timeout <SECS>` veya `[verify] total_budget` | CLI / `verum.toml` |
-| Niceleyici döngüleri / `forall` `Unknown` döndürüyor | Niceleyici eleme / MBQI / E-matching sınırlarını ayarlayın | `[verify.quantifiers]` |
+| Niceleyici döngüleri / `forall` `Unknown` döndürüyor | Niceleyici eleme / MBQI / E-matching sınırlarını ayarlayın | `[verify.solver.qe]` |
 | Çapraz denetim gerektiren denetim düzeyinde kanıt | `@verify(certified)` veya `verum verify --mode certified` | Öznitelik / CLI |
 | Prototipleme sırasında hızlı yineleme | `@verify(runtime)` veya `verum verify --mode runtime` | Öznitelik / CLI |
 
@@ -52,9 +52,9 @@ fn clamp_u16(x: Int) -> Int
     if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
 }
 
-theorem clamp_stays_in_range(x: Int)
-    requires x >= 0 && x <= 65535
-    ensures x >= 0 && x <= 65535
+theorem clamped_shift_bounded(x: Int)
+    requires x >= 0 && x <= 100
+    ensures x + 1 >= 1 && x + 1 <= 101
 {
     proof by auto
 }
@@ -277,7 +277,7 @@ max_projection_vars  = 50         # patlamada daha erken vazgeç
 **Sahip**: `verum_smt::static_verification::StaticVerifier`.
 
 **Kullananlar**: çalışma zamanı denetimlerinin derleme zamanında
-elenmesi (`enable_bounds_elimination = true` ile `verum build`).
+elenmesi (`CompilerOptions` / `VerificationPhaseConfig.enable_bounds_elimination` üzerinden dahili olarak denetlenir).
 
 | Alan | Varsayılan | Etki |
 |-------|--------:|--------|
@@ -379,7 +379,7 @@ API'sidir.
 | Alan | Varsayılan | Etki |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | Sonuç önbelleği için LRU sınırı. |
-| `timeout_ms` | `100` | Sorgu başına doğrulama bütçesi. `RefinementConfig.timeout_ms` veya `[verify].solver_timeout_ms` değiştiğinde yeni bütçenin hemen yürürlüğe girmesi için **dinamik olarak güncellenir**. |
+| `smt_timeout_ms` | `100` | Sorgu başına doğrulama bütçesi. `RefinementConfig.timeout_ms` veya `[verify].solver_timeout_ms` değiştiğinde yeni bütçenin hemen yürürlüğe girmesi için **dinamik olarak güncellenir**. |
 
 Bu bir iç yapıdır; normalde doğrudan yapılandırmazsınız —
 `[verify].solver_timeout_ms` ve `RefinementConfig.timeout_ms` buraya
@@ -608,18 +608,18 @@ iyileştirmesi, ağırlıklı esnek kısıt çözümü).
 
 **Sahip**: `verum_smt::verification_cache::VerificationCache`.
 
-**Kullananlar**: derlemeler arası SMT sonuç yeniden kullanımı (`target/smt-cache/`).
+**Kullananlar**: derlemeler arası SMT sonuç yeniden kullanımı (`.verum/verify-cache`).
 
 | Alan | Varsayılan | Etki |
 |-------|--------:|--------|
 | `max_size` | `2 000` | Girdi tavanı. |
-| `max_size_bytes` | `500 MB` | Bellek tavanı. |
-| `ttl` | `30 days` | Sonuç geçerlilik süresi. |
+| `max_size_bytes` | `524_288_000` (`500 MB`) | Bellek tavanı (`u64` bayt). |
+| `ttl` | `{ secs = 2_592_000, nanos = 0 }` (`30 days`) | Sonuç geçerlilik süresi (`std::time::Duration` TOML tablosu). |
 | `statistics_driven` | `true` | `false` olduğunda her şeyi önbelleğe alır. `true` olduğunda eklemeleri çözücü istatistiklerine bağlar. |
 | `min_decisions_to_cache` | `1 000` | ≥ bu kadar SMT kararı → önbelleğe al. |
 | `min_conflicts_to_cache` | `100` | ≥ bu kadar çakışma → önbelleğe al. |
 | `min_solve_time_ms` | `100` | ≥ bu kadar geçen süre → önbelleğe al. |
-| `distributed_cache` | `None` | S3/Redis URL'si üzerinden isteğe bağlı dağıtık önbellek. |
+| `distributed_cache` | `None` | İsteğe bağlı `DistributedCacheConfig` tablosu (`{ s3_url, cache_dir, trust, verify_signatures }`); salt URL dizgesi için üst düzey `[verify].distributed_cache` kullanın. |
 
 İstatistik güdümlü önbellekleme yalnızca `VerificationCache::insert_with_stats`
 üzerinden yönlenen çağırıcılar için ateşlenir. Varsayılan
@@ -694,7 +694,7 @@ simplify_level    = 1        # daha ucuz
 
 [verify.solver.cache]
 max_size          = 100_000  # daha büyük yeniden kullanım penceresi
-ttl               = "7d"
+ttl               = { secs = 604_800, nanos = 0 }  # 7 gün (std::time::Duration tablosu; veya [verify].cache_ttl = "7d" ayarlayın)
 ```
 
 ### CI / üretim derlemeleri {#ci-production-builds}
@@ -760,10 +760,11 @@ verum smt-stats --json       # makine tarafından okunabilir
 verum smt-stats --reset
 ```
 
-Çıktı; kuram bazlı yönlendirme sayılarını, p50/p95 gecikmesini,
-önbellek isabet oranını ve strateji bazlı dökümü içerir. Manifesti
-göndermeden önce bir ayarlama değişikliğinin beklenen etkiyi yaratıp
-yaratmadığını doğrulamak için bunu kullanın.
+Çıktı; toplam hedefleri, ortalama ve toplam çözme süresini, sonuçları,
+strateji dağıtım sayılarını, çapraz doğrulama sağlığını ve kuram bazlı
+hedef sayılarını, çözülen yüzdeleri ve ortalama milisaniyeleri içerir.
+Manifesti göndermeden önce bir ayarlama değişikliğinin beklenen etkiyi
+yaratıp yaratmadığını doğrulamak için bunu kullanın.
 
 ---
 

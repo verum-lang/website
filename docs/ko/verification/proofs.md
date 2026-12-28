@@ -4,7 +4,7 @@ title: "증명"
 description: "Verum 문서: 증명."
 locale: "ko"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/ko/docs/verification/proofs"
 ---
 
@@ -105,17 +105,17 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 |--------|------|
 | `cubical`         | 큐비컬 정규화기(cubical normaliser)로 라우팅합니다 |
 | `category_simp`   | 범주론적 재작성을 수행합니다 |
-| `category_law`    | 이름으로 범주 법칙을 적용합니다 |
+| `category_law`    | 목표에 범주 법칙을 자동으로 적용합니다(`category_law<C>()`, 법칙 이름 인수 없음) |
 | `descent_check`   | 강하(descent) 스타일의 속성을 검증합니다 |
 
 ### 조합자 {#combinators}
 
 ```
 try { T } [else { T' }]      // T를 시도하고, 실패하면 T'로 폴백합니다
-repeat [(n)] { T }           // T를 최대 n번(또는 고정점에 도달할 때까지) 적용합니다
+repeat { T }                 // 고정점에 도달할 때까지 T를 적용합니다(유계 repeat(n)은 EBNF에서 예약되어 있습니다)
 first { T1; T2; ... }        // 대안을 순서대로 시도하고 첫 번째 성공에서 멈춥니다
 all_goals { T }              // 남아 있는 모든 목표에 T를 적용합니다
-focus(n) { T }               // n번 목표에만 T를 적용합니다
+focus { T }                  // 포커스된 목표에 T를 적용합니다(focus(n)은 EBNF에서 예약되어 있습니다)
 ```
 
 ### 구조화된 증명 키워드 {#structured-proof-keywords}
@@ -155,7 +155,7 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 이 때문에 전술은 Verum의 신뢰 컴퓨팅 기반(TCB) *바깥*에 놓입니다. 결함이 있는 전술은 증명 항을 생성하는 데 실패하거나 타입이 맞지 않는 항을 만들어 커널에 의해 거부될 뿐, 거짓 정리를 게이트 너머로 통과시킬 수는 없습니다.
 
-`@verify(certified)`는 추가로 직교 검증 기법(`verum_smt::backend_switcher`의 `solve_cross_validate`)을 통해 교차 검증과 커널 형성 검사를 실행합니다. 닫힌 네이티브 증명 인증서는 `verum check-proof`를 통해 재검사되는 `.vproof` / `verum-native/1` 형식을 사용합니다. 참고로 `verum export`는 `typed-ir`과 `owl2-fs`를 지원하며, 외부 증명 보조기 형식(Lean, Coq, Agda, Dedukti, Metamath)은 파일을 작성하기 전에 종료 코드 `106`으로 거부합니다 — [증명 내보내기](./proof-export.md)를 참조하십시오. 전체 규칙 집합은 **[아키텍처 → 신뢰 커널](/ko/docs/architecture/trusted-kernel)**에서, 가정된 결과가 코퍼스 전반에서 어떻게 감사되는지는 **[프레임워크 공리](/ko/docs/verification/framework-axioms)**에서 확인하십시오.
+`@verify(certified)`는 추가로 직교 검증 기법(`verum_smt::portfolio_executor`의 `solve_cross_validate`)을 통해 교차 검증과 커널 형성 검사를 실행합니다. 닫힌 네이티브 증명 인증서는 `verum check-proof`를 통해 재검사되는 `.vproof` / `verum-native/1` 형식을 사용합니다. 참고로 `verum export`는 `typed-ir`과 `owl2-fs`를 지원하며, 외부 증명 보조기 형식(Lean, Coq, Agda, Dedukti, Metamath)은 파일을 작성하기 전에 종료 코드 `106`으로 거부합니다 — [증명 내보내기](./proof-export.md)를 참조하십시오. 전체 규칙 집합은 **[아키텍처 → 신뢰 커널](/ko/docs/architecture/trusted-kernel)**에서, 가정된 결과가 코퍼스 전반에서 어떻게 감사되는지는 **[프레임워크 공리](/ko/docs/verification/framework-axioms)**에서 확인하십시오.
 
 ## 증명 수반 바이트코드 {#proof-carrying-bytecode}
 
@@ -206,7 +206,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### 귀류법 {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... len()의 정의로부터 모순을 도출합니다
@@ -217,7 +217,7 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## 전술 확장성 {#tactic-extensibility}
 
-사용자는 `tactic` 선언 키워드(`grammar/verum.ebnf`의 `tactic_decl`)로 재사용 가능한 커스텀 전술을 정의할 수 있습니다:
+사용자는 `tactic` 선언 키워드(`grammar/verum.ebnf`의 `tactic_decl`)로 재사용 가능한 커스텀 전술을 정의할 수 있습니다. 단, `proof by custom_tactic()`에서 커스텀 이름 지정 전술로의 직접 증명 탐색 디스패치는 아직 `verum verify`에 연결되어 있지 않습니다([전술 DSL](./tactic-dsl.md) 참조):
 
 ```verum
 tactic ring_then_smt() {

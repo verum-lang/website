@@ -4,7 +4,7 @@ title: "Güvenilir Çekirdek"
 description: "Verum belgeleri: Güvenilir Çekirdek."
 locale: "tr"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/tr/docs/verification/trusted-kernel"
 ---
 
@@ -481,10 +481,12 @@ umursamadan kayıtlı her çekirdeği sorgulayabilir.
 
 Çekirdek başına kararlar `Result<(), CheckError>` biçimindedir (kabul =
 `Ok`, ret = tipli bir `CheckError` ile `Err`). Diferansiyel kapı
-`KernelRegistry::verify_all(cert)` işlevini çağırır; bu işlev çekirdek
-başına sonuçları toplar ve bir `AgreementVerdict` üretir: `Unanimous` (tüm
-çekirdekler kabul etti), `UnanimousReject` (tüm çekirdekler reddetti) veya
-`Disagreement { accepting, rejecting }` (çekirdekler ayrıştı). Anlaşmazlık
+`KernelRegistry::verify_all(cert)` işlevini çağırır; bu işlev
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`
+döndürür ve burada `AgreementVerdict` dört varyanta sahiptir: `Unanimous`
+(tüm çekirdekler kabul etti), `UnanimousReject` (tüm çekirdekler reddetti),
+`Disagreement { accepting, rejecting }` (çekirdekler ayrıştı) veya
+`Incomplete` (tam bir oybirliği kararı yok). Anlaşmazlık
 bir inceleme sinyalidir. Bir uygulama hatasını, bir ilke uyumsuzluğunu veya
 farklı tamamlanma sınırlarını ortaya çıkarabilir; rapor her kabul etmeme
 durumunu yanlışlık olarak birleştirmek yerine nedeni korumalıdır.
@@ -553,8 +555,10 @@ bakın.
 - [Çerçeve aksiyomları](./framework-axioms.md) — atıf envanteri.
 - [Sağlamlık kapıları](./soundness-gates.md) — her denetim kapısının
   yüklem düzeyinde biçimselleştirilmesi.
-- [Denetim protokolü](../architecture-types/audit-protocol.md) — 54
-  kapılık tam denetim kataloğu.
+- [Denetim protokolü](../architecture-types/audit-protocol.md) — 52
+  kapılık tam denetim kataloğu (artı `--no-coord` ve `--docker`
+  değiştiricileri; `AuditGateRegistry::with_builtin_gates` içinde kayıtlı
+  28 yerleşik `AuditGate` nitelik uygulaması).
 - [Mimari → güvenilir çekirdek](../architecture/trusted-kernel.md) — ayrı
   kalkülüs, çözücü ve varsayım sınırları.
 - [Mimari → SMT bütünleşmesi](../architecture/smt-integration.md) — arka

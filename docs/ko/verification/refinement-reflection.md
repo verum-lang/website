@@ -4,7 +4,7 @@ title: "정제 리플렉션"
 description: "순수 함수가 SMT 정의로 변환되어 정제 타입과 정리가 프로그램에서 이미 사용하는 어휘를 그대로 다룰 수 있게 합니다."
 locale: "ko"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/ko/docs/verification/refinement-reflection"
 ---
 
@@ -190,13 +190,10 @@ Other reflections are unaffected.
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-추적 로그는 사용된 전술, 마주한 목표, 보조정리가 인스턴스화된 방식, 그리고 단일화(unification) 실패 시 실패의 양측을 모두 보여 줍니다. 이 기능이 속한 더 넓은 규율은 **[증명 정직성](/ko/docs/verification/proof-honesty)**을 참조하십시오.
+`VERUM_TRACE_PROOFS=1`은 `verum_smt::proof_search`에서 실행된 각 전술 단계를 활성 목표에 대해 기록합니다(`-> OK, N subgoal(s)` 또는 `-> ERR ...`). 이 기능이 속한 더 넓은 규율은 **[증명 정직성](/ko/docs/verification/proof-honesty)**을 참조하십시오.
 
 ## 리플렉션 경계 {#current-boundary}
 

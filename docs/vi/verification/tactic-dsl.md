@@ -4,7 +4,7 @@ title: "DSL chiến thuật"
 description: "Tài liệu Verum: DSL chiến thuật."
 locale: "vi"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a5f2a62efbc4f1db"
+canonicalSha256: "8288e313aa223c03"
 slug: "/vi/docs/verification/tactic-dsl"
 ---
 
@@ -119,8 +119,9 @@ flowchart LR
 ```
 
 Các biểu thức chiến thuật bề mặt (`grammar/verum.ebnf` `tactic_expr`) được
-phân tích thành `verum_smt::user_tactic::TacticExpr`, biên dịch thành các cây
-`TacticCombinator` nội bộ qua `compile_tactic`, và chuẩn hóa qua
+phân tích thành `verum_ast::decl::TacticExpr` (tách biệt với biểu diễn
+`verum_smt::user_tactic::TacticExpr` nội bộ), biên dịch thành các cây
+`TacticCombinator` qua `compile_tactic`, và chuẩn hóa qua
 `verum_smt::tactic_laws::normalize()` trước khi thực thi.
 
 Ở cấp độ thư viện chuẩn Verum (`core.math.tactics`), việc thực thi chiến thuật
@@ -306,16 +307,17 @@ tactic ring_or_smt() {
     try { ring } else { smt }
 }
 
-// Lặp cho tới điểm bất động, hoặc giới hạn trong N lần lặp.
+// Lặp cho tới điểm bất động (`repeat(n)` được dành riêng trong grammar/verum.ebnf
+// và chưa được verum_fast_parser chấp nhận).
 tactic simplify_loop() {
-    repeat { simp };
-    repeat(5) { simp }
+    repeat { simp }
 }
 
-// Áp dụng cho mọi mục tiêu còn mở, hoặc tập trung vào một mục tiêu theo chỉ mục từ 0.
+// Áp dụng cho mọi mục tiêu còn mở, hoặc tập trung vào mục tiêu đang hoạt động (`focus(n)`
+// được dành riêng trong grammar/verum.ebnf và chưa được verum_fast_parser chấp nhận).
 tactic finish_goals() {
     all_goals { auto };
-    focus(0) { assumption }
+    focus { assumption }
 }
 ```
 
@@ -439,12 +441,17 @@ minh sẽ không đột biến ngược lại bản chụp trước đó.
 
 ---
 
-## 6. Chiến thuật nhận biết tiên đề framework {#6-framework-axiom-aware-tactics}
+## 6. Chứng minh và chiến thuật nhận biết tiên đề framework {#6-framework-axiom-aware-tactics}
 
-Một chiến thuật có thể trích dẫn một tiên đề `@framework` làm bước kết thúc:
+Đặt thuộc tính `@framework(id, "citation")` trên các khai báo `axiom`,
+`theorem`, `lemma`, hoặc `corollary` (`verum_fast_parser` hiện bỏ qua
+các thuộc tính ngoài trên các mục `tactic`, và `verum audit --framework-axioms`
+kiểm tra các khai báo `Theorem`, `Lemma`, `Corollary`, và `Axiom`):
 
 ```verum
 @framework(baez_dolan, "HDA §4.2")
+axiom baez_dolan_aut_g2() -> Bool;
+
 tactic g2_symmetry() {
     by_axiom("baez_dolan_aut_g2")
 }
@@ -568,9 +575,11 @@ verum verify src/tactics_test.vr
 Giữ cho các chiến thuật tùy chỉnh dễ dự đoán và dễ bảo trì bằng cách tuân thủ năm
 quy tắc thực tiễn sau:
 
-1. **Giới hạn vòng lặp `repeat`.** `repeat { smt }` không giới hạn có thể chạy
-   vô tận trên các mục tiêu không quyết định được; hãy ưu tiên `repeat(10) { simp }`
-   hoặc bọc các bước có thể thất bại trong `try { ... } else { ... }`.
+1. **Bảo vệ vòng lặp `repeat`.** `repeat { smt }` không giới hạn có thể chạy
+   vô tận trên các mục tiêu không quyết định được; hãy ưu tiên các bước đơn
+   giản hóa có tính dừng hoặc bọc các bước có thể thất bại trong
+   `try { ... } else { ... }` (lưu ý rằng dạng giới hạn `repeat(n)` được dành
+   riêng trong EBNF và chưa được phân tích).
 2. **Tránh phụ thuộc giòn vào tên giả thiết.** Người dùng có thể đổi tên ràng buộc
    cục bộ; hãy ưu tiên các chiến thuật tìm kiếm theo hình dạng mệnh đề
    (`assumption`, `contradiction`, `rewrite`) thay vì mã hóa cứng tên biến cục bộ.

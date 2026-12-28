@@ -130,14 +130,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Phantom width (q=0)
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width is a compile-time index — used in the type, never at runtime.
-    // Erased entirely from the generated code.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width is a compile-time `meta` parameter (automatically Quantity::Zero) —
+    // used in the type, erased entirely from generated code.
     sha256_of(buf)
 }
 
 // Flagged by the QTT usage checker (`ViolationKind::ErasedUsedAtRuntime`):
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width has q=0
                                    // and cannot appear in a value-level
                                    // (computational) position.
@@ -192,7 +192,7 @@ not trigger an unknown-attribute warning (`W0400`). Enforcement boundaries are:
   `error<E013>: invalid attribute: missing attribute name after @`; use the
   `@quantity(...)` attribute form.
 - **Body usage checking emits advisory warnings.** After function-body type
-  inference (`crates/verum_types/src/infer/modules.rs`), the compiler registers
+  inference (`crates/verum_types/src/infer/modules/function_scope.rs`), the compiler registers
   `meta` generic parameters as `Quantity::Zero` and regular parameters from
   `@quantity(...)`, walks statements and tail expressions
   (`walk_stmt_for_qtt_usage` and `qtt_walker::walk_expr`), and validates usage

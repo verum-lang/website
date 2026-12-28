@@ -5,7 +5,7 @@ description: "厳密なヒープ所有権、サポートされる分離表明、
 slug: "/ja/docs/verification/separation-logic"
 locale: "ja"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "6c5e2ee53c477d45"
+canonicalSha256: "e8338af9d44f4fb7"
 ---
 
 # 分離論理 {#separation-logic}
@@ -45,7 +45,7 @@ fn main() {
 
 | 層 | 場所 | 提供される機能 |
 |---|---|---|
-| 代数的分離論理モデル | [`core.logic.separation`](/ja/docs/stdlib/logic) | ユーザーツールやテスト向けの純粋 Verum データ型（`HeapAssertion`、分離連言、フレーム規則モデル） |
+| 代数的分離論理モデル | [`core.logic.separation`](/ja/docs/stdlib/logic) | ユーザーツールやテスト向けの純粋 Verum データ型（`HeapPredicate`、分離連言、フレーム規則モデル） |
 | SMT 帰結判定エンコーダ（本ページ） | `verum_smt::separation_logic::SepLogicEncoder` | `PartialHeap` 表明に対する自動ソルバー検査（`Valid` / `Invalid` / `Unknown`） |
 | プログラムレベルのヒープトリプル | `verum_verification::separation_logic::verify_triple` | 同じ空間代数を用いた単一の明示的ヒープコマンドの検査 |
 | 信頼された証明受容 | `verum_kernel` | 保証付き（certified）証明の主張に必要な独立したカーネル再検査 |

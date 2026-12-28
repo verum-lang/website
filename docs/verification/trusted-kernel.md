@@ -462,11 +462,13 @@ self-hosted kernel cooperate via a **kernel registry**
 can query every registered kernel without caring which is which.
 
 Per-kernel verdicts are `Result<(), CheckError>` (accept = `Ok`,
-reject = `Err` with a typed `CheckError`).  The differential gate
-calls `KernelRegistry::verify_all(cert)` which collects per-kernel
-results and produces an `AgreementVerdict`: `Unanimous` (every
-kernel accepted), `UnanimousReject` (every kernel rejected), or
-`Disagreement { accepting, rejecting }` (the kernels split).
+reject = `Err` with a typed `CheckError`). The differential gate calls
+`KernelRegistry::verify_all(cert)`, which returns
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`
+where `AgreementVerdict` has four variants: `Unanimous` (every kernel
+accepted), `UnanimousReject` (every kernel rejected),
+`Disagreement { accepting, rejecting }` (the kernels split), or
+`Incomplete` (no complete unanimous decision).
 Disagreement is an investigation signal. It may expose an implementation
 bug, a policy mismatch or different completion limits; the report must
 preserve the reason rather than merge every non-acceptance into falsity.
@@ -535,7 +537,9 @@ receipt contract.
 - [Soundness gates](./soundness-gates.md) — the predicate-level
   formalisation of every audit gate.
 - [Audit protocol](../architecture-types/audit-protocol.md) — the
-  full 54-gate audit catalog.
+  full 52-gate audit catalog (plus the `--no-coord` and `--docker`
+  modifiers; 28 built-in `AuditGate` trait implementations registered in
+  `AuditGateRegistry::with_builtin_gates`).
 - [Architecture → trusted kernel](../architecture/trusted-kernel.md)
   — the distinct calculus, solver and assumption boundaries.
 - [Architecture → SMT integration](../architecture/smt-integration.md)

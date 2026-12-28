@@ -4,7 +4,7 @@ title: 求解器调优
 description: "Verum 形式化验证引擎调优完整参考——涵盖求解器无关的预算、策略、配置档、按模块覆盖、子系统参数以及常见工作流配置方案。"
 locale: "zh"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "3c26777fe03f4910"
+canonicalSha256: "e7695ceb4f2fa006"
 slug: "/zh/docs/verification/solver-tuning"
 ---
 
@@ -23,7 +23,7 @@ slug: "/zh/docs/verification/solver-tuning"
 | 单个复杂函数超时 | `@verify(thorough)`（2 倍超时 + 组合求解竞速） | 函数属性 |
 | 检查生成的求解器查询或各子句耗时 | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI 标志 |
 | CI 构建验证耗时过长 | `--timeout <SECS>` 或 `[verify] total_budget` | CLI / `verum.toml` |
-| 量词循环 / `forall` 返回 `Unknown` | 调优量词消去 / MBQI / E-matching 限制 | `[verify.quantifiers]` |
+| 量词循环 / `forall` 返回 `Unknown` | 调优量词消去 / MBQI / E-matching 限制 | `[verify.solver.qe]` |
 | 需要交叉检验的审计级证明 | `@verify(certified)` 或 `verum verify --mode certified` | 属性 / CLI |
 | 原型开发期间快速迭代 | `@verify(runtime)` 或 `verum verify --mode runtime` | 属性 / CLI |
 
@@ -41,9 +41,9 @@ fn clamp_u16(x: Int) -> Int
     if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
 }
 
-theorem clamp_stays_in_range(x: Int)
-    requires x >= 0 && x <= 65535
-    ensures x >= 0 && x <= 65535
+theorem clamped_shift_bounded(x: Int)
+    requires x >= 0 && x <= 100
+    ensures x + 1 >= 1 && x + 1 <= 101
 {
     proof by auto
 }
@@ -229,7 +229,7 @@ max_projection_vars  = 50         # 在规模爆炸前更早退出
 
 **所属组件**：`verum_smt::static_verification::StaticVerifier`。
 
-**使用方**：编译期消除运行时检查（在启用 `enable_bounds_elimination = true` 时运行 `verum build`）。
+**使用方**：编译期消除运行时检查（内部通过 `CompilerOptions` / `VerificationPhaseConfig.enable_bounds_elimination` 控制）。
 
 | 字段 | 默认值 | 效果 |
 |------|-------:|------|
@@ -274,7 +274,7 @@ Rust 集成 API `verum_smt::fixedpoint::FixedPointEngine` 在编译器内部的�
 | 字段 | 默认值 | 效果 |
 |------|-------:|------|
 | `cache_size` | `10 000` | 结果缓存的 LRU 上限。 |
-| `timeout_ms` | `100` | 单次查询验证预算。每当 `RefinementConfig.timeout_ms` 或 `[verify].solver_timeout_ms` 变更时**动态更新**，使新预算立即生效。 |
+| `smt_timeout_ms` | `100` | 单次查询验证预算。每当 `RefinementConfig.timeout_ms` 或 `[verify].solver_timeout_ms` 变更时**动态更新**，使新预算立即生效。 |
 
 这是一个内部结构体；通常不需要直接配置它——`[verify].solver_timeout_ms` 与 `RefinementConfig.timeout_ms` 会自动传播至此。
 
@@ -417,18 +417,18 @@ num_workers     = 1       # 单线程以获得完全可复现性
 
 **所属组件**：`verum_smt::verification_cache::VerificationCache`。
 
-**使用方**：跨构建的 SMT 结果复用（`target/smt-cache/`）。
+**使用方**：跨构建的 SMT 结果复用（`.verum/verify-cache`）。
 
 | 字段 | 默认值 | 效果 |
 |------|-------:|------|
 | `max_size` | `2 000` | 条目数上限。 |
-| `max_size_bytes` | `500 MB` | 内存上限。 |
-| `ttl` | `30 days` | 结果过期时间。 |
+| `max_size_bytes` | `524_288_000`（`500 MB`） | 内存上限（`u64` 字节）。 |
+| `ttl` | `{ secs = 2_592_000, nanos = 0 }`（`30 days`） | 结果过期时间（`std::time::Duration` TOML 表）。 |
 | `statistics_driven` | `true` | 为 `false` 时缓存所有结果。为 `true` 时，根据求解器统计信息门控写入。 |
 | `min_decisions_to_cache` | `1 000` | SMT 决策数 ≥ 该值 → 缓存。 |
 | `min_conflicts_to_cache` | `100` | 冲突数 ≥ 该值 → 缓存。 |
 | `min_solve_time_ms` | `100` | 耗时 ≥ 该值 → 缓存。 |
-| `distributed_cache` | `None` | 通过 S3/Redis URL 可选开启的分布式缓存。 |
+| `distributed_cache` | `None` | 可选开启的 `DistributedCacheConfig` 表（`{ s3_url, cache_dir, trust, verify_signatures }`）；若使用裸 URL 字符串，请设置顶层 `[verify].distributed_cache`。 |
 
 由统计信息驱动的缓存仅对通过 `VerificationCache::insert_with_stats` 路由的调用方生效。默认的 `get_or_verify` 路径使用无条件的 `insert`，因此上述统计阈值仅在调用方显式提供统计数据时适用。
 
@@ -483,7 +483,7 @@ simplify_level    = 1        # 开销更低
 
 [verify.solver.cache]
 max_size          = 100_000  # 更大的复用窗口
-ttl               = "7d"
+ttl               = { secs = 604_800, nanos = 0 }  # 7 天（std::time::Duration 表；或设置 [verify].cache_ttl = "7d"）
 ```
 
 ### CI / 生产构建 {#ci-production-builds}
@@ -547,7 +547,7 @@ verum smt-stats --json       # 机器可读格式
 verum smt-stats --reset
 ```
 
-输出内容包括按理论分类的路由计数、p50/p95 延迟、缓存命中率以及按策略分类的明细。在提交清单前，用它来验证调优更改是否达到了预期效果。
+输出内容包括目标总数、平均与总求解时间、判定结果、策略分发计数、交叉验证健康状态，以及按理论分类的目标数量、已求解百分比与平均毫秒耗时。在提交清单前，用它来验证调优更改是否达到了预期效果。
 
 ---
 

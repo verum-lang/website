@@ -4,7 +4,7 @@ title: "Nicel Türler (Atkey QTT)"
 description: "Verum dokümantasyonu: Nicel Türler (Atkey QTT)."
 locale: "tr"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/tr/docs/verification/quantitative-types"
 ---
 
@@ -135,14 +135,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Hayalet genişlik (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width derleme zamanı indisidir — türde kullanılır, çalışma zamanında asla.
-    // Üretilen koddan tamamen silinir.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width derleme zamanı `meta` parametresidir (otomatik olarak Quantity::Zero) —
+    // türde kullanılır, üretilen koddan tamamen silinir.
     sha256_of(buf)
 }
 
 // QTT kullanım denetleyicisi tarafından işaretlenir (`ViolationKind::ErasedUsedAtRuntime`):
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width q=0'a sahiptir
                                    // ve değer düzeyi (hesaplamalı) bir konumda
                                    // görünemez.
@@ -199,7 +199,7 @@ sınırları şunlardır:
   `error<E013>: invalid attribute: missing attribute name after @` ile
   başarısız olur; `@quantity(...)` öznitelik biçimini kullanın.
 - **Gövde kullanım denetimi tavsiye niteliğinde uyarılar yayar.** İşlev
-  gövdesi tür çıkarımından sonra (`crates/verum_types/src/infer/modules.rs`),
+  gövdesi tür çıkarımından sonra (`crates/verum_types/src/infer/modules/function_scope.rs`),
   derleyici `meta` genel parametrelerini `Quantity::Zero` olarak ve normal
   parametreleri `@quantity(...)` üzerinden kaydeder, deyimleri ve kuyruk
   ifadelerini dolaşır (`walk_stmt_for_qtt_usage` ve `qtt_walker::walk_expr`)

@@ -4,7 +4,7 @@ title: Доверенное ядро
 description: "Документация Verum: доверенное ядро."
 locale: "ru"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/ru/docs/verification/trusted-kernel"
 ---
 
@@ -469,10 +469,12 @@ Verum взаимодействуют через **реестр ядер** (мо�
 
 Вердикты каждого ядра имеют вид `Result<(), CheckError>` (принятие = `Ok`,
 отклонение = `Err` с типизированной ошибкой `CheckError`). Дифференциальный гейт
-вызывает `KernelRegistry::verify_all(cert)`, который собирает результаты каждого
-ядра и формирует `AgreementVerdict`: `Unanimous` (все ядра приняли),
-`UnanimousReject` (все ядра отклонили) или
-`Disagreement { accepting, rejecting }` (мнения ядер разделились).
+вызывает `KernelRegistry::verify_all(cert)`, который возвращает
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`,
+где `AgreementVerdict` имеет четыре варианта: `Unanimous` (все ядра приняли),
+`UnanimousReject` (все ядра отклонили),
+`Disagreement { accepting, rejecting }` (мнения ядер разделились) или
+`Incomplete` (нет полного единогласного решения).
 Расхождение — это сигнал для расследования. Оно может выявить ошибку реализации,
 несовпадение политик или разные лимиты завершения; отчёт должен сохранять
 причину, а не сливать любое непринятие в ложность.
@@ -544,7 +546,9 @@ Verum. Завершённое утверждение о сохранении с�
 - [Гейты непротиворечивости](./soundness-gates.md) — формализация каждого гейта
   аудита на уровне предикатов.
 - [Протокол аудита](../architecture-types/audit-protocol.md) — полный каталог из
-  54 гейтов аудита.
+  52 гейтов аудита (плюс модификаторы `--no-coord` и `--docker`; 28 встроенных
+  реализаций типажа `AuditGate`, зарегистрированных в
+  `AuditGateRegistry::with_builtin_gates`).
 - [Архитектура → доверенное ядро](../architecture/trusted-kernel.md) —
   разграничение исчисления, решателей и допущений.
 - [Архитектура → интеграция SMT](../architecture/smt-integration.md) — точки

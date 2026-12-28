@@ -4,7 +4,7 @@ title: Refleksi Penyempurnaan
 description: "Fungsi murni menjadi definisi SMT, sehingga penyempurnaan dan teorema dapat berbicara dengan kosakata yang sudah digunakan oleh program Anda."
 locale: "id"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/id/docs/verification/refinement-reflection"
 ---
 
@@ -267,14 +267,11 @@ Ketika sebuah sasaran tidak kunjung tertutup, pembukti menjelaskan dirinya sendi
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-Jejak tersebut menyebutkan taktik, sasaran yang dihadapinya, cara sebuah lema
-diinstansiasi, dan — ketika unifikasi gagal — kedua sisi kegagalan tersebut.
+`VERUM_TRACE_PROOFS=1` mencatat setiap langkah taktik yang dieksekusi pada sasaran aktifnya
+(`-> OK, N subgoal(s)` atau `-> ERR ...`) dari `verum_smt::proof_search`.
 Lihat **[Kejujuran bukti](/id/docs/verification/proof-honesty)** untuk disiplin
 yang lebih luas tempat ini berada.
 

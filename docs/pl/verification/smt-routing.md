@@ -4,7 +4,7 @@ title: Trasowanie SMT
 description: "Dokumentacja Verum: Trasowanie SMT."
 locale: "pl"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/pl/docs/verification/smt-routing"
 ---
 
@@ -212,30 +212,26 @@ solver_timeout_ms = 60000
 Każde zobowiązanie ma odcisk palca SMT-LIB. Wyniki dowodów (z pominięciem
 pochodzenia) są buforowane między budowaniami. Bufor:
 
-- jest przypisany do projektu (`target/smt-cache/`);
+- jest przypisany do projektu (`.verum/verify-cache`, konfigurowalny przez `[verify].cache_dir`);
 - przetrwa aktualizacje backendu, jeśli SMT-LIB zobowiązania jest identyczne;
 - jest unieważniany, gdy wersje backendu zmieniają się w sposób mogący zmienić
   semantykę (załatane teorie, nowe procedury decyzyjne).
 
-Inspekcja:
+Sprawdź statystyki trasowania lub wyczyść buforowane werdykty:
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # wymuś pełną ponowną weryfikację
+$ verum smt-stats              # wydrukuj zagregowane statystyki trasowania
+$ verum smt-stats --reset      # wyczyść telemetrię .verum/state/smt-stats.json
+$ rm -rf .verum/verify-cache   # wyczyść buforowane werdykty SMT, aby wymusić ponowną weryfikację
 ```
 
 ## Telemetria {#telemetry}
 
-Gdy ustawiono `VERUM_SMT_TELEMETRY=1`, kompilator zapisuje każdą decyzję
-trasowania w `.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Używane przez zespół Verum do strojenia routera; anonimizowane przy wysyłaniu
-jako informacja zwrotna.
+Włącz trwałe statystyki trasowania za pomocą `verum build --smt-stats` lub
+`[verify].enable_telemetry = true` / `[verify].persist_stats = true` w pliku
+`verum.toml`. Zagregowane liczniki i czasy wykonania są zapisywane do
+`.verum/state/smt-stats.json` (lub `$VERUM_STATE_DIR/smt-stats.json`) i
+przeglądane przez `verum smt-stats [--json] [--reset]`.
 
 ## Pisanie zobowiązań przyjaznych dla solwera {#writing-solver-friendly-obligations}
 

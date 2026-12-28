@@ -4,7 +4,7 @@ title: Kernel Tepercaya
 description: "Dokumentasi Verum: Kernel Tepercaya."
 locale: "id"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/id/docs/verification/trusted-kernel"
 ---
 
@@ -489,10 +489,12 @@ memedulikan identitas masing-masing.
 
 Putusan per kernel bertipe `Result<(), CheckError>` (terima = `Ok`, tolak =
 `Err` dengan `CheckError` bertipe). Gerbang diferensial memanggil
-`KernelRegistry::verify_all(cert)` yang mengumpulkan hasil per kernel dan
-menghasilkan `AgreementVerdict`: `Unanimous` (semua kernel menerima),
-`UnanimousReject` (semua kernel menolak), atau
-`Disagreement { accepting, rejecting }` (kernel terpecah).
+`KernelRegistry::verify_all(cert)`, yang mengembalikan
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`
+dengan `AgreementVerdict` memiliki empat varian: `Unanimous` (semua kernel
+menerima), `UnanimousReject` (semua kernel menolak),
+`Disagreement { accepting, rejecting }` (kernel terpecah), atau
+`Incomplete` (tidak ada keputusan bulat yang lengkap).
 Ketidaksepakatan adalah sinyal investigasi. Hal ini dapat mengungkap bug
 implementasi, ketidakcocokan kebijakan, atau batas penyelesaian yang
 berbeda; laporan harus mempertahankan alasannya alih-alih menggabungkan
@@ -567,7 +569,9 @@ terima yang sesuai.
 - [Gerbang kesahihan](./soundness-gates.md) — formalisasi tingkat-predikat
   untuk setiap gerbang audit.
 - [Protokol audit](../architecture-types/audit-protocol.md) — katalog
-  lengkap 54-gerbang audit.
+  lengkap 52-gerbang audit (ditambah pengubah `--no-coord` dan `--docker`;
+  28 implementasi trait `AuditGate` bawaan yang terdaftar di
+  `AuditGateRegistry::with_builtin_gates`).
 - [Arsitektur → kernel tepercaya](../architecture/trusted-kernel.md) —
   batas kalkulus, solver, dan asumsi yang terpisah.
 - [Arsitektur → integrasi SMT](../architecture/smt-integration.md) — titik

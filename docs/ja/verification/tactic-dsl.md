@@ -4,7 +4,7 @@ title: タクティク DSL
 description: "Verum ドキュメント: タクティク DSL。"
 locale: "ja"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a5f2a62efbc4f1db"
+canonicalSha256: "8288e313aa223c03"
 slug: "/ja/docs/verification/tactic-dsl"
 ---
 
@@ -92,7 +92,7 @@ flowchart LR
     E --> F["定理の検査完了"]
 ```
 
-表層のタクティク式（`grammar/verum.ebnf` の `tactic_expr`）は `verum_smt::user_tactic::TacticExpr` にパースされ、`compile_tactic` を通じて内部の `TacticCombinator` 木へとコンパイルされ、実行前に `verum_smt::tactic_laws::normalize()` によって正規化されます。
+表層のタクティク式（`grammar/verum.ebnf` の `tactic_expr`）は `verum_ast::decl::TacticExpr`（内部の `verum_smt::user_tactic::TacticExpr` 表現とは異なります）にパースされ、`compile_tactic` を通じて `TacticCombinator` 木へとコンパイルされ、実行前に `verum_smt::tactic_laws::normalize()` によって正規化されます。
 
 Verum の標準ライブラリレベル（`core.math.tactics`）では、タクティクの実行は `ProofState` と `TacticResult` を通じてモデル化されます。
 
@@ -257,16 +257,17 @@ tactic ring_or_smt() {
     try { ring } else { smt }
 }
 
-// 不動点に達するまで繰り返すか、N 回の反復上限を指定する。
+// 不動点に達するまで繰り返す（`repeat(n)` は grammar/verum.ebnf で予約されており、
+// verum_fast_parser ではまだ受理されません）。
 tactic simplify_loop() {
-    repeat { simp };
-    repeat(5) { simp }
+    repeat { simp }
 }
 
-// 残っているすべての未解決ゴールに適用するか、0 始まりの単一ゴールにフォーカスする。
+// 残っているすべての未解決ゴールに適用するか、アクティブなゴールにフォーカスする（`focus(n)`
+// は grammar/verum.ebnf で予約されており、verum_fast_parser ではまだ受理されません）。
 tactic finish_goals() {
     all_goals { auto };
-    focus(0) { assumption }
+    focus { assumption }
 }
 ```
 
@@ -357,12 +358,14 @@ tactic dispatch_by_shape() {
 
 ---
 
-## 6. フレームワーク公理対応タクティク {#6-framework-axiom-aware-tactics}
+## 6. フレームワーク公理対応の証明とタクティク {#6-framework-axiom-aware-tactics}
 
-タクティクは終了ステップとして `@framework` 公理を引用できます。
+`@framework(id, "citation")` 属性は `axiom`、`theorem`、`lemma`、または `corollary` 宣言に付与します（`verum_fast_parser` は現在 `tactic` 項目上の外側属性を破棄し、`verum audit --framework-axioms` は `Theorem`、`Lemma`、`Corollary`、および `Axiom` 宣言を検査します）：
 
 ```verum
 @framework(baez_dolan, "HDA §4.2")
+axiom baez_dolan_aut_g2() -> Bool;
+
 tactic g2_symmetry() {
     by_axiom("baez_dolan_aut_g2")
 }
@@ -472,7 +475,7 @@ verum verify src/tactics_test.vr
 
 次の 5 つの実践的なルールに従うことで、カスタムタクティクを予測可能で保守しやすい状態に保てます。
 
-1. **`repeat` ループに上限を設ける。** 無制限の `repeat { smt }` は決定不能なゴールで回転し続ける可能性があります。`repeat(10) { simp }` を優先するか、失敗し得るステップを `try { ... } else { ... }` で囲んでください。
+1. **`repeat` ループをガードする。** 無制限の `repeat { smt }` は決定不能なゴールで回転し続ける可能性があります。停止する簡約ステップを優先するか、失敗し得るステップを `try { ... } else { ... }` で囲んでください（上限付きの `repeat(n)` は EBNF で予約されており、まだパースされない点に注意してください）。
 2. **壊れやすい仮定名への依存を避ける。** ユーザーはローカル束縛の名前を変更するため、ローカル変数名をハードコードするのではなく、命題の形状で探索するタクティク（`assumption`、`contradiction`、`rewrite`）を優先してください。
 3. **タクティクを純粋に保つ。** タクティクは証明のエラボレーションと探索時に実行されます。外部 I/O や隠れた可変状態に依存しないでください。
 4. **明確な失敗理由を提供する。** `fail(...)` を呼び出す際は、呼び出し側が診断に対処できるよう、不足している前提や未対応のゴール形状を含めてください。

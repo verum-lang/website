@@ -4,7 +4,7 @@ title: "Маршрутизація SMT"
 description: "Документація Verum: Маршрутизація SMT."
 locale: "uk"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/uk/docs/verification/smt-routing"
 ---
 
@@ -226,32 +226,28 @@ solver_timeout_ms = 60000
 Кожне зобов'язання має відбиток SMT-LIB. Результати доведень
 (ігноруючи походження) кешуються між збираннями. Кеш:
 
-- є окремим для проєкту (`target/smt-cache/`);
+- є окремим для проєкту (`.verum/verify-cache`, налаштовується через `[verify].cache_dir`);
 - переживає оновлення бекендів, якщо SMT-LIB зобов'язання є
   ідентичним;
 - інвалідується, коли версії бекендів змінюються у спосіб, що
   може змінити семантику (пропатчені теорії, нові процедури
   прийняття рішень).
 
-Перевірка:
+Перевірка статистики маршрутизації або очищення кешованих вердиктів:
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # примусова повна повторна верифікація
+$ verum smt-stats              # вивести агреговану статистику маршрутизації
+$ verum smt-stats --reset      # очистити телеметрію .verum/state/smt-stats.json
+$ rm -rf .verum/verify-cache   # очистити кешовані вердикти SMT для примусової повторної верифікації
 ```
 
 ## Телеметрія {#telemetry}
 
-Коли встановлено `VERUM_SMT_TELEMETRY=1`, компілятор журналює кожне
-рішення маршрутизації до `.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Використовується командою Verum для налаштування маршрутизатора; анонімізується при
-надсиланні як зворотний зв'язок.
+Увімкніть постійну статистику маршрутизації за допомогою `verum build --smt-stats`
+або `[verify].enable_telemetry = true` / `[verify].persist_stats = true` у
+`verum.toml`. Агреговані лічильники та таймінги записуються до
+`.verum/state/smt-stats.json` (або `$VERUM_STATE_DIR/smt-stats.json`) і
+переглядаються через `verum smt-stats [--json] [--reset]`.
 
 ## Написання дружніх до солвера зобов'язань {#writing-solver-friendly-obligations}
 

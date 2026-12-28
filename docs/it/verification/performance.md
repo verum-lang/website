@@ -4,7 +4,7 @@ title: "Ottimizzazione delle prestazioni"
 description: "Documentazione di Verum: Ottimizzazione delle prestazioni."
 locale: "it"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/it/docs/verification/performance"
 ---
 
@@ -153,7 +153,8 @@ tramite *istanziazione*: ogni volta che il solver trova un termine che
 corrisponde a un pattern di trigger, istanzia il quantificatore su quel
 termine.
 
-Il traduttore di Verum (`verum_smt::translate::PatternExtractor`) estrae
+Il traduttore di Verum (`PatternExtractor` interno in `verum_smt::translate`,
+che espone record pubblici `TriggerDiagnostic`) estrae
 automaticamente i trigger dai corpi dei quantificatori — non esiste un
 attributo manuale per i trigger nella sintassi di superficie. Quando il corpo
 di un quantificatore contiene soltanto operatori interpretati o binder
@@ -352,7 +353,9 @@ Le voci della cache vengono invalidate quando:
 - Cambia la versione del backend SMT.
 - L'hash dell'obbligo della formula non corrisponde.
 - La versione del kernel viene incrementata (modifica dello schema).
-- Manualmente tramite `verum smt-stats --reset`.
+- Manualmente rimuovendo `.verum/verify-cache` oppure eseguendo `verum clean --all`
+  (si noti che `verum smt-stats --reset` cancella soltanto la telemetria di
+  instradamento `smt-stats.json`, non i verdetti SMT memorizzati nella cache).
 
 ---
 
@@ -406,9 +409,10 @@ L'output di `--dump-smt` è direttamente rieseguibile:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … query salvate in /tmp/queries/query-*.smt2 …
+# … query salvate come /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (prefissi: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -432,12 +436,19 @@ Alcuni obblighi sono autenticamente costosi. Esempi:
 
 La valvola di sfogo è la **degradazione di strategia**: esegui questo
 obbligo con strategia `Formal` in CI (build veloce) e con strategia
-`Certified` solo sui branch di rilascio. Configura gli override per
-singolo modulo in `verum.toml`:
+`Certified` solo sui branch di rilascio. Configura profili nominati sotto
+`[verify.profiles.<name>]` in `verum.toml` (selezionati tramite
+`verum verify --verify-profile <name>`; si noti che le tabelle per singolo
+modulo `[verify.modules."..."]` vengono analizzate come voci di manifest
+prospettiche e non sono ancora collegate all'instradamento della verifica):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

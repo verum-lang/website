@@ -4,7 +4,7 @@ title: "Chứng minh"
 description: "Tài liệu Verum: Chứng minh."
 locale: "vi"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/vi/docs/verification/proofs"
 ---
 
@@ -110,17 +110,17 @@ Quy tắc `tactic_name` trong văn phạm liệt kê các tên sau:
 |--------|------|
 | `cubical`         | định tuyến đến bộ chuẩn hóa cubical |
 | `category_simp`   | viết lại theo lý thuyết phạm trù |
-| `category_law`    | áp dụng một định luật phạm trù theo tên |
+| `category_law`    | tự động áp dụng các định luật phạm trù trên mục tiêu (`category_law<C>()`, không có đối số tên định luật) |
 | `descent_check`   | kiểm chứng một tính chất kiểu descent |
 
 ### Bộ kết hợp {#combinators}
 
 ```
 try { T } [else { T' }]      // thử T, chuyển sang T' nếu thất bại
-repeat [(n)] { T }           // áp dụng T tối đa n lần (hoặc cho đến điểm bất động)
+repeat { T }                 // áp dụng T cho đến điểm bất động (repeat(n) có giới hạn được dành riêng trong EBNF)
 first { T1; T2; ... }        // thử lần lượt các phương án, dừng ở lần thành công đầu tiên
 all_goals { T }              // áp dụng T cho mọi mục tiêu còn lại
-focus(n) { T }               // chỉ áp dụng T cho mục tiêu số n
+focus { T }                  // áp dụng T cho mục tiêu đang tập trung (focus(n) được dành riêng trong EBNF)
 ```
 
 ### Từ khóa chứng minh có cấu trúc {#structured-proof-keywords}
@@ -185,7 +185,7 @@ hoặc tạo ra một hạng tử sai kiểu và bị nhân chứng minh từ ch
 
 `@verify(certified)` còn chạy thêm bước kiểm chứng chéo thông qua một
 kỹ thuật kiểm chứng trực giao (qua `solve_cross_validate` trong
-`verum_smt::backend_switcher`) và các kiểm tra hình thành nhân. Chứng chỉ
+`verum_smt::portfolio_executor`) và các kiểm tra hình thành nhân. Chứng chỉ
 chứng minh gốc đóng sử dụng định dạng `.vproof` / `verum-native/1` được
 kiểm tra lại qua `verum check-proof`. Lưu ý rằng `verum export` hỗ trợ
 `typed-ir` và `owl2-fs` và từ chối các định dạng trợ lý chứng minh bên ngoài
@@ -249,7 +249,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### Phản chứng {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... suy ra điều vô lý từ cách định nghĩa len()
@@ -261,7 +261,10 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 ## Khả năng mở rộng chiến thuật {#tactic-extensibility}
 
 Người dùng có thể định nghĩa các chiến thuật tùy chỉnh có thể tái sử dụng bằng từ khóa
-khai báo `tactic` (`grammar/verum.ebnf` `tactic_decl`):
+khai báo `tactic` (`grammar/verum.ebnf` `tactic_decl`). Lưu ý rằng việc điều phối
+tìm kiếm chứng minh trực tiếp cho các chiến thuật có tên tùy chỉnh từ `proof by custom_tactic()`
+hiện chưa được nối vào `verum verify` (xem
+[DSL chiến thuật](./tactic-dsl.md)):
 
 ```verum
 tactic ring_then_smt() {

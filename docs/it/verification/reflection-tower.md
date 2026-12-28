@@ -5,7 +5,7 @@ description: "Ispeziona i footprint dichiarati degli universi e i campioni finit
 slug: "/it/docs/verification/reflection-tower"
 locale: "it"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "24117f73cd4c686f"
+canonicalSha256: "ccb624b8679aa2e8"
 ---
 
 # Torre di riflessione {#reflection-tower}
@@ -230,7 +230,7 @@ stdout sia in `target/audit-reports/reflection-tower.json`:
       "Foundation",
       "PowerSet"
     ],
-    "inaccessibles_required": ["Kappa1", "Kappa2"],
+    "inaccessibles_required": ["κ_1", "κ_2"],
     "rules": [
       {
         "rule": "K-Refine",

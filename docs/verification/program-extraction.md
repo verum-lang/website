@@ -60,9 +60,12 @@ A proof of `∀x. ∃y. P(x, y)` is therefore a function that, given any
 *computational content* is the function `λ x → y` itself; everything
 else is the verifier's evidence.
 
-`verum extract` discards the evidence (`@extract` / `@extract_witness`)
-or preserves it as a runtime contract (`@extract_contract`), then
-emits the function in the target you choose.
+`verum extract` tags the extraction kind in the emitted header comment
+(`@extract` / `@extract_witness` / `@extract_contract`) and emits a
+scaffold for the target you choose. (In the current emitter, all three
+markers use the same `emit_scaffold` body lowering and do not synthesize
+runtime contract assertions for `@extract_contract` or extract a proof
+body for `@extract_witness`.)
 
 ### Why this matters in practice
 
@@ -80,9 +83,9 @@ emits the function in the target you choose.
 
 | Marker | What gets emitted | Typical use |
 |--------|-------------------|-------------|
-| `@extract` | full function body or proof term | concrete algorithms with verified pre/postconditions |
-| `@extract_witness` | only the existential witness | constructive existence proofs (decision procedures) |
-| `@extract_contract` | function body + runtime contract from refinement | code crossing FFI / less-typed boundaries |
+| `@extract` | declaration body (lowered pure core or scaffold) | concrete algorithms with verified pre/postconditions |
+| `@extract_witness` | declaration proposition expression (tagged as `@extract_witness` in header) | constructive existence specifications |
+| `@extract_contract` | declaration body tagged as `@extract_contract` in header (runtime contract assertion synthesis is not yet emitted) | boundary declarations marked for contract preservation |
 
 Each marker accepts:
 
@@ -91,8 +94,8 @@ Each marker accepts:
 - An optional **`realize="<fn_name>"`** keyword that delegates to a
   hand-written native function instead of synthesising the body.
 
-A single declaration can carry multiple `@extract` markers; each
-emits a separate file in its target's directory.
+A single declaration can carry multiple `@extract` markers; all targets
+write into a single flat output directory (`extracted/<decl>.<ext>`).
 
 ### 2.1 `@extract` — full body extraction
 
@@ -108,16 +111,19 @@ public fn factorial(n: Int { self >= 0 }) -> Int
 }
 ```
 
-After `verum extract` the `extracted/factorial.vr` re-validates
-through `verum check`; switch the target to `lean` and you get a
-Lean 4 file that re-checks under `lake`.
+After `verum extract`, `extracted/factorial.vr` emits the Verum target
+scaffold. For non-Verum targets (`ocaml`, `lean`, `coq`), `emit_scaffold`
+currently emits zero-argument unit scaffolds (`let factorial () = …`,
+`def factorial : Unit := …`, `Definition factorial := … .`) without
+lowering parameter lists or return types, so parameterized declarations
+require wiring parameters before compiling under `dune`, `lake`, or `coqc`.
 
 ### 2.2 `@extract_witness` — witness-only extraction
 
-Use when the *existence* of a value is the proof, and only the
-value itself is needed downstream. The proof obligations are
-discharged at the Verum verification ladder, not re-emitted in
-the target file.
+Use to mark constructive theorems for witness extraction. In the current
+emitter, `collect_extract_requests` lowers the theorem's `proposition`
+expression into a zero-argument scaffold tagged with `@extract_witness`
+rather than synthesizing an executable witness from the `proof` body:
 
 ```verum
 @extract_witness(coq)
@@ -129,15 +135,10 @@ public theorem isqrt(n: Int { self >= 0 }) -> Int
 }
 ```
 
-The Coq output is a single `Definition` returning the integer
-square root; the `ensures`-clause obligations stay in the Verum
-proof corpus.
-
 ### 2.3 `@extract_contract` — contract-preserving extraction
 
-Use when the refinement is load-bearing at runtime — typically at
-an FFI boundary or in a setting where the consumer can't run the
-verifier:
+Marks a declaration whose refinement is intended to be checked at an
+FFI or less-typed boundary:
 
 ```verum
 @extract_contract(ocaml)
@@ -147,10 +148,10 @@ public fn safe_divide(
 ) -> Int { a / b }
 ```
 
-The OCaml output guards the body with an assertion that fires on
-contract violation. In an `@extract` (no `_contract`) emission the
-refinement would be erased; the `_contract` form keeps the safety
-net.
+In the current emitter (`emit_scaffold`), `@extract_contract` records
+the marker kind in the file header comment and emits the same lowered
+body scaffold as `@extract` — automatic runtime assertion injection is
+not yet generated.
 
 ## 3. Targets and per-target conventions
 
@@ -229,11 +230,12 @@ OCaml has stricter identifier rules than Verum:
   (e.g. `1foo` → `_1foo`).
 - Non-alphanumeric characters in user-defined names map to `_`
   (e.g. `plus.comm` → `plus_comm`).
-- Leading-uppercase names are preserved (OCaml accepts them as
-  variant constructors).
+- Top-level OCaml binding names (`mangle_ocaml_ident`) prefix leading
+  ASCII uppercase names with `_` and lowercase the initial letter
+  (e.g. `Foo` → `_foo`), whereas expression-level `ocaml_lower::mangle_ident`
+  preserves uppercase variant constructors.
 
-Lean and Coq don't require mangling for the identifiers Verum's
-lexer admits.
+Lean and Coq emitters do not mangle identifiers.
 
 ### 3.3 String escaping
 
@@ -275,16 +277,16 @@ at the boundary.
 | Lean   | `def name : Unit := native_fn ()` |
 | Coq    | `Definition name := native_fn tt.` |
 
-### 4.3 Worked example — X25519 binding
+### 4.3 Worked example — native `realize` binding {#4-3-worked-example-x25519-binding}
 
 ```verum
-// `core/security/ecc/x25519.vr` ships a verified surface for
-// X25519 scalar multiplication. The actual point arithmetic
-// is provided by the runtime intrinsic `verum.x25519.scalar_mult`,
-// which the runtime selects per target (fiat-crypto by default,
-// hardware-AES variants on supported CPUs).
+// Illustrative `@extract(ocaml, realize = ...)` binding for an X25519
+// scalar multiplication wrapper (in the stdlib, `core/security/ecc/x25519.vr`
+// binds directly via `@intrinsic("verum.x25519.scalar_mult")` rather than
+// `@extract`). Passing `ocaml` explicitly selects `.ml` output; omitting
+// the target defaults to `verum` (`.vr`).
 
-@extract(realize = "verum_runtime_x25519_scalar_mult")
+@extract(ocaml, realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519_scalar_mult(
     scalar: [Byte; 32],
     u:      [Byte; 32]
@@ -302,7 +304,7 @@ After `verum extract` the OCaml output is:
 ```ocaml
 (* Extracted by `verum extract` (no body — signature-only scaffold) *)
 (* Source declaration: x25519_scalar_mult :: src/main.vr            *)
-(* Extraction kind:    @extract(verum)                              *)
+(* Extraction kind:    @extract(ocaml)                              *)
 (* Realize binding: delegates to native `verum_runtime_x25519_scalar_mult`. *)
 (* @extracted (realize) *)
 let x25519_scalar_mult () = verum_runtime_x25519_scalar_mult ()
@@ -341,14 +343,13 @@ verum extract [<file.vr>] [--output <dir>]
 
 Exit codes:
 
-- `0` — ran to completion (even if no markers were found; you'll
-  get an `info: no @extract markers found` message in that case).
-- non-zero — IO error, parse error, or a hard CLI argument error.
+- `0` — ran to completion (including when no markers are found or when
+  individual unparseable files are counted as `skipped`).
+- non-zero — IO error or hard CLI argument error.
 
-The CLI is incremental-friendly: re-running on an unchanged source
-re-emits byte-identical output (deterministic ordering for both
-the file walk and the emitted scaffold). Wire it into your build
-graph as a normal `make`-style dependency.
+`discover_vr_files` traverses the project tree via `walkdir::WalkDir`
+(filesystem order, not sorted) and writes one file per extracted
+declaration into `<output>/<decl>.<ext>`.
 
 ## 6. Audit trail and trusted boundary
 
@@ -411,19 +412,19 @@ public fn safe_div(
 ) -> Int { a / b }
 ```
 
-CI pipeline:
+CI pipeline (after wiring parameter signatures into any non-Verum unit scaffolds):
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/safe_div.v
-lake build build/extracted/safe_div.lean
 verum check build/extracted/safe_div.vr
 ```
 
-### 8.2 Refinement-preserving FFI export
+### 8.2 Marking FFI exports with `@extract_contract` {#82-refinement-preserving-ffi-export}
 
-When the consumer can't run the verifier, use
-`@extract_contract` so the refinement becomes a runtime check:
+Tag boundary declarations with `@extract_contract` so downstream review
+and tooling know the refinement is contract-bearing (remembering that
+the current `emit_scaffold` records `@extract_contract` in the header
+comment without synthesizing runtime assertions yet):
 
 ```verum
 @extract_contract(ocaml)
@@ -432,9 +433,6 @@ public fn rope_index(
     i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
-
-The OCaml file asserts the bound at runtime — callers from a
-less-typed setting get a clean panic instead of UB.
 
 ### 8.3 Verified spec, hand-tuned implementation
 
@@ -476,9 +474,9 @@ overkill.
   `Eq` lowers to `=` in OCaml, `==` in Lean (Decidable runtime
   equality), `=?` in Coq (mathcomp Bool equality). Read the
   coverage table in §3.1 before relying on a specific surface.
-- **Mangled identifiers.** OCaml output mangles `plus.comm` to
-  `plus_comm`. If you reference the extracted name from external
-  Coq/Lean, use the mangled form.
+- **Mangled identifiers (OCaml only).** Top-level OCaml output mangles
+  `plus.comm` to `plus_comm` and leading-uppercase `Foo` to `_foo`. Lean
+  and Coq emitters preserve Verum identifier names verbatim without mangling.
 - **Match guards are bailed on.** A `match` arm with a `when`
   guard returns `None` from the lowerer (graceful fallback).
   Restructure as nested `if` inside the body for the partial

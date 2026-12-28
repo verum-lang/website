@@ -221,32 +221,28 @@ solver_timeout_ms = 60000
 Every obligation has an SMT-LIB fingerprint. Proof results
 (ignoring provenance) are cached across builds. The cache:
 
-- is per-project (`target/smt-cache/`);
+- is per-project (`.verum/verify-cache`, configurable via `[verify].cache_dir`);
 - survives backend upgrades if the obligation's SMT-LIB is
   identical;
 - is invalidated when backend versions change in ways that
   could alter semantics (patched theories, new decision
   procedures).
 
-Inspect:
+Inspect routing statistics or clear cached verdicts:
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # force full re-verification
+$ verum smt-stats              # print aggregated routing statistics
+$ verum smt-stats --reset      # clear .verum/state/smt-stats.json telemetry
+$ rm -rf .verum/verify-cache   # clear cached SMT verdicts to force re-verification
 ```
 
 ## Telemetry
 
-When `VERUM_SMT_TELEMETRY=1` is set, the compiler logs every
-routing decision to `.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Used by the Verum team to tune the router; anonymised when
-submitted as feedback.
+Enable persistent routing statistics with `verum build --smt-stats` or
+`[verify].enable_telemetry = true` / `[verify].persist_stats = true` in
+`verum.toml`. Aggregated counts and timings are written to
+`.verum/state/smt-stats.json` (or `$VERUM_STATE_DIR/smt-stats.json`) and
+inspected via `verum smt-stats [--json] [--reset]`.
 
 ## Writing solver-friendly obligations
 

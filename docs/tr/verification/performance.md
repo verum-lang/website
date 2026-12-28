@@ -4,7 +4,7 @@ title: "Performans Ayarlama"
 description: "Verum belgeleri: Performans Ayarlama."
 locale: "tr"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/tr/docs/verification/performance"
 ---
 
@@ -154,7 +154,8 @@ Evrensel niceleyiciler (`forall x. P(x)`) çözücünün kontrolden
 örüntüsüyle eşleşen bir terim bulduğunda niceleyiciyi o terimde
 örnekler.
 
-Verum'un çevirmeni (`verum_smt::translate::PatternExtractor`),
+Verum'un çevirmeni (`verum_smt::translate` içindeki dahili `PatternExtractor`,
+genel `TriggerDiagnostic` kayıtlarını yüzeye çıkarır)
 tetikleyicileri niceleyici gövdelerinden otomatik olarak çıkarır —
 yüzey sözdiziminde elle tetikleyici özniteliği yoktur. Bir niceleyici
 gövdesi yalnızca yorumlanmış operatörler veya iç içe sınırsız
@@ -354,7 +355,10 @@ Verum, doğrulama sonuçlarını birden fazla düzeyde önbelleğe alır:
 - SMT arka ucu sürümü değiştiğinde.
 - Formülün yükümlülük karma değeri eşleşmediğinde.
 - Çekirdek sürümü yükseldiğinde (şema değişikliği).
-- `verum smt-stats --reset` ile elle sıfırlandığında.
+- `.verum/verify-cache` dizinini silerek veya `verum clean --all` çalıştırarak
+  elle temizlendiğinde (`verum smt-stats --reset` komutunun yalnızca
+  `smt-stats.json` yönlendirme telemetrisini temizlediğine, önbelleğe
+  alınmış SMT kararlarını silmediğine dikkat edin).
 
 ---
 
@@ -407,9 +411,10 @@ biçimde tüketebilir.
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … sorgular /tmp/queries/query-*.smt2 konumuna döküldü …
+# … sorgular /tmp/queries/<prefix>-<NNNNN>.smt2 olarak döküldü
+#   (ön ekler: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -434,11 +439,19 @@ Bazı yükümlülükler gerçekten pahalıdır. Örnekler:
 Kaçış vanası **strateji düşürmedir** (strategy demotion): bu
 yükümlülüğü CI'da `Formal` stratejisinde (hızlı derleme), yalnızca
 sürüm dallarında `Certified` stratejisinde çalıştırın. `verum.toml`
-içinde modül bazlı geçersiz kılmalarla yapılandırın:
+içinde `[verify.profiles.<name>]` altında adlandırılmış profiller
+yapılandırın (`verum verify --verify-profile <name>` ile seçilir;
+modül bazlı `[verify.modules."..."]` tablolarının ileriye dönük
+bildirim girdileri olarak ayrıştırıldığına ve henüz doğrulama
+dağıtımına bağlanmadığına dikkat edin):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

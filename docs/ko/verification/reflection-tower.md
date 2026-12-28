@@ -5,7 +5,7 @@ description: "선언된 유니버스 풋프린트와 유한 리플렉션 샘플�
 slug: "/ko/docs/verification/reflection-tower"
 locale: "ko"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "24117f73cd4c686f"
+canonicalSha256: "ccb624b8679aa2e8"
 ---
 
 # 리플렉션 타워 {#reflection-tower}
@@ -222,7 +222,7 @@ Report: target/audit-reports/reflection-tower.json
       "Foundation",
       "PowerSet"
     ],
-    "inaccessibles_required": ["Kappa1", "Kappa2"],
+    "inaccessibles_required": ["κ_1", "κ_2"],
     "rules": [
       {
         "rule": "K-Refine",

@@ -4,7 +4,7 @@ title: "Tinh chỉnh hiệu năng"
 description: "Tài liệu Verum: Tinh chỉnh hiệu năng."
 locale: "vi"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/vi/docs/verification/performance"
 ---
 
@@ -140,7 +140,8 @@ giải. Các bộ giải SMT xử lý chúng thông qua *khởi tạo (instantia
 bộ giải tìm thấy một hạng tử khớp với một mẫu kích hoạt (trigger pattern), nó khởi
 tạo lượng từ tại hạng tử đó.
 
-Bộ dịch của Verum (`verum_smt::translate::PatternExtractor`) tự động trích xuất
+Bộ dịch của Verum (`PatternExtractor` nội bộ trong `verum_smt::translate`,
+xuất ra các bản ghi `TriggerDiagnostic` công khai) tự động trích xuất
 các bộ kích hoạt từ thân lượng từ — không có thuộc tính bộ kích hoạt thủ công trong
 cú pháp bề mặt. Khi thân lượng từ chỉ chứa các toán tử được diễn giải hoặc các bộ
 ràng buộc không giới hạn lồng nhau, việc trích xuất bộ kích hoạt tự động có thể
@@ -330,7 +331,9 @@ Các mục bộ nhớ đệm bị vô hiệu hóa khi:
 - Phiên bản phần phụ trợ SMT thay đổi.
 - Mã băm nghĩa vụ của công thức không khớp.
 - Phiên bản nhân tăng lên (thay đổi lược đồ).
-- Thủ công thông qua `verum smt-stats --reset`.
+- Thủ công bằng cách xóa `.verum/verify-cache` hoặc chạy `verum clean --all`
+  (lưu ý rằng `verum smt-stats --reset` chỉ xóa dữ liệu đo lường định tuyến
+  `smt-stats.json`, không xóa các phán quyết SMT đã lưu trong bộ nhớ đệm).
 
 ---
 
@@ -372,9 +375,10 @@ chẩn đoán một cách đồng nhất mà không cần xử lý ngoại lệ 
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … các truy vấn được xuất ra /tmp/queries/query-*.smt2 …
+# … các truy vấn được xuất thành /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (tiền tố: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -397,11 +401,19 @@ Một số nghĩa vụ thực sự đắt đỏ về bản chất. Ví dụ:
 
 Van xả áp là **hạ cấp chiến lược (strategy demotion)**: chạy nghĩa vụ này ở
 chiến lược `Formal` trong CI (dựng nhanh) và chỉ chạy ở chiến lược `Certified`
-trên các nhánh phát hành. Cấu hình ghi đè theo từng mô-đun trong `verum.toml`:
+trên các nhánh phát hành. Cấu hình các hồ sơ có tên dưới
+`[verify.profiles.<name>]` trong `verum.toml` (được chọn qua
+`verum verify --verify-profile <name>`; lưu ý rằng các bảng
+`[verify.modules."..."]` theo từng mô-đun được phân tích cú pháp như các mục
+manifest hướng tới tương lai và hiện chưa được nối vào bộ điều phối kiểm chứng):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

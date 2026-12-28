@@ -4,7 +4,7 @@ title: プログラム抽出
 description: "構成的証明を実行可能コード（Verum / OCaml / Lean / Coq）へ Curry-Howard 持ち上げし、realize= によるネイティブバインディングラッパーを生成する機能。"
 locale: "ja"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "138abd368521dffd"
+canonicalSha256: "2464196067b288f7"
 slug: "/ja/docs/verification/program-extraction"
 ---
 
@@ -53,7 +53,7 @@ fn main() {
 
 したがって `∀x. ∃y. P(x, y)` の証明は、任意の `x` を受け取ると、`y` と `P(x, y)` が成り立つ証拠の両方を返す関数です。*計算内容*とは関数 `λ x → y` そのものであり、それ以外の部分はベリファイアの証拠にすぎません。
 
-`verum extract` はその証拠を破棄するか（`@extract` / `@extract_witness`）、あるいは実行時契約として保持し（`@extract_contract`）、選択したターゲット言語で関数を出力します。
+`verum extract` は出力ヘッダコメントに抽出種別（`@extract` / `@extract_witness` / `@extract_contract`）をタグ付けし、選択したターゲット向けのスキャフォールドを出力します（現在のエミッタでは、3 つのマーカーはすべて同じ `emit_scaffold` による本体ローワリングを使用しており、`@extract_contract` に対する実行時契約アサーションの合成や `@extract_witness` に対する証明本体の抽出は行いません）。
 
 ### 実務上これが重要な理由 {#why-this-matters-in-practice}
 
@@ -65,16 +65,16 @@ fn main() {
 
 | マーカー | 出力されるもの | 主な用途 |
 |----------|----------------|----------|
-| `@extract` | 関数本体全体または証明項 | 検証済みの事前条件・事後条件を備えた具体的なアルゴリズム |
-| `@extract_witness` | 存在証拠（witness）のみ | 構成的存在証明（決定手続き） |
-| `@extract_contract` | 関数本体 + 篩型から生成された実行時契約 | FFI 境界や型付けの弱い境界を越えるコード |
+| `@extract` | 宣言本体（ローワリングされた純粋コアまたはスキャフォールド） | 検証済みの事前条件・事後条件を備えた具体的なアルゴリズム |
+| `@extract_witness` | 宣言の命題式（ヘッダに `@extract_witness` としてタグ付け） | 構成的存在仕様 |
+| `@extract_contract` | ヘッダに `@extract_contract` としてタグ付けされた宣言本体（実行時契約アサーションの合成はまだ出力されません） | 契約保持対象としてマークされた境界宣言 |
 
 各マーカーは以下の引数を取れます。
 
 - 任意の位置引数 **target**: `verum`（デフォルト）、`ocaml`、`lean`、または `coq`。
 - 任意のキーワード引数 **`realize="<fn_name>"`**: 本体を合成する代わりに、手書きのネイティブ関数へ委譲します。
 
-単一の宣言に複数の `@extract` マーカーを付与することも可能で、その場合は各ターゲットのディレクトリに別々のファイルが出力されます。
+単一の宣言に複数の `@extract` マーカーを付与することも可能で、すべてのターゲットが単一のフラットな出力ディレクトリ（`extracted/<decl>.<ext>`）に書き出されます。
 
 ### 2.1 `@extract` — 本体全体の抽出 {#2-1-extract-full-body-extraction}
 
@@ -89,11 +89,11 @@ public fn factorial(n: Int { self >= 0 }) -> Int
 }
 ```
 
-`verum extract` の実行後、`extracted/factorial.vr` は `verum check` によって再検証できます。ターゲットを `lean` に切り替えれば、`lake` で再検証可能な Lean 4 ファイルが得られます。
+`verum extract` の実行後、`extracted/factorial.vr` には Verum ターゲットのスキャフォールドが出力されます。Verum 以外のターゲット（`ocaml`、`lean`、`coq`）については、`emit_scaffold` は現在、パラメータリストや戻り値型をローワリングせずに 0 引数のユニットスキャフォールド（`let factorial () = …`、`def factorial : Unit := …`、`Definition factorial := … .`）を出力するため、パラメータ付きの宣言を `dune`、`lake`、`coqc` でコンパイルするには事前にパラメータを接続する必要があります。
 
 ### 2.2 `@extract_witness` — 証拠のみの抽出 {#2-2-extractwitness-witness-only-extraction}
 
-値の*存在*自体が証明であり、下流で必要なのがその値そのものだけである場合に使用します。証明義務は Verum の検証ラダーで解消され、ターゲットファイルには再出力されません。
+構成的定理を証拠抽出対象としてマークするために使用します。現在のエミッタでは、`collect_extract_requests` は `proof` 本体から実行可能な証拠（witness）を合成するのではなく、定理の `proposition` 式を `@extract_witness` がタグ付けされた 0 引数のスキャフォールドへとローワリングします:
 
 ```verum
 @extract_witness(coq)
@@ -105,11 +105,9 @@ public theorem isqrt(n: Int { self >= 0 }) -> Int
 }
 ```
 
-Coq の出力は整数平方根を返す単一の `Definition` となり、`ensures` 節の証明義務は Verum の証明コーパス側に留まります。
-
 ### 2.3 `@extract_contract` — 契約保持抽出 {#2-3-extractcontract-contract-preserving-extraction}
 
-篩型が実行時にも不可欠な場合 — 典型的には FFI 境界や、呼び出し側がベリファイアを実行できない環境 — に使用します。
+FFI 境界や型付けの弱い境界で篩型を実行時に検査することを意図した宣言をマークします:
 
 ```verum
 @extract_contract(ocaml)
@@ -119,7 +117,7 @@ public fn safe_divide(
 ) -> Int { a / b }
 ```
 
-OCaml の出力では、契約違反時に発火するアサーションで本体をガードします。通常の `@extract`（`_contract` なし）の出力では篩型は消去されますが、`_contract` 形式では安全網が維持されます。
+現在のエミッタ（`emit_scaffold`）では、`@extract_contract` はファイルヘッダコメントにマーカー種別を記録し、`@extract` と同じローワリング済み本体スキャフォールドを出力します — 自動的な実行時アサーションの挿入はまだ生成されません。
 
 ## 3. ターゲットとターゲットごとの規約 {#3-targets-and-per-target-conventions}
 
@@ -187,9 +185,9 @@ OCaml には Verum よりも厳しい識別子ルールがあります。
 - 英数字 + アンダースコアからなる Verum の識別子は、そのまま OCaml でも有効です。
 - 数字で始まる Verum 名には先頭に `_` が付与されます（例: `1foo` → `_1foo`）。
 - ユーザー定義名に含まれる非英数字文字は `_` に写像されます（例: `plus.comm` → `plus_comm`）。
-- 先頭が大文字の名前はそのまま保持されます（OCaml ではバリアントコンストラクタとして受理されます）。
+- トップレベルの OCaml バインディング名（`mangle_ocaml_ident`）は、先頭が ASCII 大文字の名前に `_` を前置して先頭文字を小文字化します（例: `Foo` → `_foo`）。一方、式レベルの `ocaml_lower::mangle_ident` は大文字のバリアントコンストラクタをそのまま保持します。
 
-Lean と Coq では、Verum のレキサが受理する識別子に対してマングリングは不要です。
+Lean と Coq のエミッタは識別子をマングリングしません。
 
 ### 3.3 文字列のエスケープ {#3-3-string-escaping}
 
@@ -222,15 +220,16 @@ Lean と Coq では、Verum のレキサが受理する識別子に対してマ�
 | Lean       | `def name : Unit := native_fn ()` |
 | Coq        | `Definition name := native_fn tt.` |
 
-### 4.3 実例 — X25519 バインディング {#4-3-worked-example-x25519-binding}
+### 4.3 実例 — ネイティブ `realize` バインディング {#4-3-worked-example-x25519-binding}
 
 ```verum
-// `core/security/ecc/x25519.vr` は X25519 スカラー乗算の検証済みサーフェスを
-// 提供しています。実際の点演算はランタイム組み込み関数 `verum.x25519.scalar_mult`
-// によって提供され、ランタイムがターゲットごとに選択します（デフォルトは
-// fiat-crypto、対応 CPU ではハードウェア AES バリアント）。
+// X25519 スカラー乗算ラッパー向けの `@extract(ocaml, realize = ...)`
+// バインディング例（標準ライブラリでは、`core/security/ecc/x25519.vr` は
+// `@extract` ではなく `@intrinsic("verum.x25519.scalar_mult")` 経由で
+// 直接バインドします）。`ocaml` を明示的に指定すると `.ml` 出力が選択され、
+// ターゲットを省略するとデフォルトで `verum`（`.vr`）になります。
 
-@extract(realize = "verum_runtime_x25519_scalar_mult")
+@extract(ocaml, realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519_scalar_mult(
     scalar: [Byte; 32],
     u:      [Byte; 32]
@@ -247,7 +246,7 @@ public fn x25519_scalar_mult(
 ```ocaml
 (* Extracted by `verum extract` (no body — signature-only scaffold) *)
 (* Source declaration: x25519_scalar_mult :: src/main.vr            *)
-(* Extraction kind:    @extract(verum)                              *)
+(* Extraction kind:    @extract(ocaml)                              *)
 (* Realize binding: delegates to native `verum_runtime_x25519_scalar_mult`. *)
 (* @extracted (realize) *)
 let x25519_scalar_mult () = verum_runtime_x25519_scalar_mult ()
@@ -285,10 +284,10 @@ verum extract [<file.vr>] [--output <dir>]
 
 終了コード:
 
-- `0` — 完了まで実行された（マーカーが見つからなかった場合も含む。その場合は `info: no @extract markers found` メッセージが出力されます）。
-- 非ゼロ — IO エラー、構文解析エラー、または重大な CLI 引数エラー。
+- `0` — 完了まで実行された（マーカーが見つからなかった場合や、個別の構文解析不能ファイルが `skipped` としてカウントされた場合を含む）。
+- 非ゼロ — IO エラーまたは重大な CLI 引数エラー。
 
-この CLI はインクリメンタルビルドに適しています。変更のないソースに対して再実行すると、バイト単位で同一の出力が再生成されます（ファイル走査および出力スキャフォールドの順序が決定的）。通常の `make` スタイルの依存関係としてビルドグラフに組み込むことができます。
+`discover_vr_files` は `walkdir::WalkDir` を介してプロジェクトツリーを走査し（ソート順ではなくファイルシステム順）、抽出された宣言ごとに 1 ファイルを `<output>/<decl>.<ext>` に書き出します。
 
 ## 6. 監査証跡と信頼境界 {#6-audit-trail-and-trusted-boundary}
 
@@ -339,18 +338,16 @@ public fn safe_div(
 ) -> Int { a / b }
 ```
 
-CI パイプライン:
+CI パイプライン（Verum 以外のユニットスキャフォールドへパラメータシグネチャを接続した後）:
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/safe_div.v
-lake build build/extracted/safe_div.lean
 verum check build/extracted/safe_div.vr
 ```
 
-### 8.2 篩型を保持した FFI エクスポート {#8-2-refinement-preserving-ffi-export}
+### 8.2 `@extract_contract` による FFI エクスポートのマーク付け {#82-refinement-preserving-ffi-export}
 
-利用側がベリファイアを実行できない場合は、`@extract_contract` を使用して篩型を実行時チェックへ変換します。
+境界宣言に `@extract_contract` をタグ付けすることで、下流のレビューやツールに対してその篩型が契約を担っていることを明示します（なお、現在の `emit_scaffold` は実行時アサーションをまだ合成せず、ヘッダコメントに `@extract_contract` を記録するのみである点に留意してください）:
 
 ```verum
 @extract_contract(ocaml)
@@ -359,8 +356,6 @@ public fn rope_index(
     i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
-
-OCaml ファイルは実行時に境界をアサートします — 型付けの弱い環境からの呼び出し側は、未定義動作（UB）ではなく明確なパニックを受け取ります。
 
 ### 8.3 検証済み仕様と手動チューニング実装 {#8-3-verified-spec-hand-tuned-implementation}
 
@@ -390,7 +385,7 @@ verum extract src/crypto/spec.vr --output build/crypto-extracted
 - **ロワラーのフォールバックは失敗ではありません。** OCaml / Lean / Coq 出力におけるメタデータコメントの足場は、構文が部分カバレッジのサブセット外に出たことを意味しており、検証済みの Verum ソースはコメント内に保持されています。手動で翻訳するか、Verum ターゲットのまま使用してください。
 - **`realize=` は本体のローワリングを完全にスキップします。** `realize="..."` を指定すると、本体は無条件に委譲ラッパーへ置き換えられ、ロワラーは一切呼び出されません。明示的にバインディングを*望む*場合のみ使用してください。
 - **ターゲット構文は文字どおりの Verum ではなく、各ターゲットに自然な形式になります。** `Eq` は OCaml では `=` に、Lean では `==`（Decidable な実行時等価性）に、Coq では `=?`（mathcomp Bool 等価性）にローワリングされます。特定のサーフェスに依存する前に、§3.1 のカバレッジ表を確認してください。
-- **マングリングされた識別子。** OCaml 出力では `plus.comm` が `plus_comm` にマングリングされます。外部の Coq / Lean から抽出された名前を参照する場合は、マングリング後の形式を使用してください。
+- **マングリングされた識別子（OCaml のみ）。** トップレベルの OCaml 出力では `plus.comm` が `plus_comm` に、先頭が大文字の `Foo` が `_foo` にマングリングされます。Lean と Coq のエミッタは Verum の識別子名をマングリングせずそのまま保持します。
 - **Match ガードではフォールバックします。** `when` ガードを持つ `match` アームはロワラーから `None` を返します（安全なフォールバック）。部分的ロワラーで処理させたい場合は、本体内でネストした `if` として書き直してください。
 
 ## 10. 関連項目 {#10-see-also}

@@ -4,7 +4,7 @@ title: "Provas"
 description: "Documentação do Verum: Provas."
 locale: "pt-br"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/pt-br/docs/verification/proofs"
 ---
 
@@ -109,17 +109,17 @@ A produção `tactic_name` da gramática lista estes nomes:
 |--------|-------|
 | `cubical`         | encaminha ao normalizador cubical |
 | `category_simp`   | reescritas de teoria das categorias |
-| `category_law`    | aplica uma lei categórica pelo nome |
+| `category_law`    | aplica leis categóricas automaticamente ao objetivo (`category_law<C>()`, sem argumento de nome de lei) |
 | `descent_check`   | verifica uma propriedade do tipo descida |
 
 ### Combinadores {#combinators}
 
 ```
 try { T } [else { T' }]      // tenta T, recorre a T' em caso de falha
-repeat [(n)] { T }           // aplica T até n vezes (ou até o ponto fixo)
+repeat { T }                 // aplica T até o ponto fixo (repeat(n) limitado é reservado na EBNF)
 first { T1; T2; ... }        // tenta alternativas em ordem, para no primeiro sucesso
 all_goals { T }              // aplica T a todos os objetivos restantes
-focus(n) { T }               // aplica T apenas ao objetivo de número n
+focus { T }                  // aplica T ao objetivo em foco (focus(n) é reservado na EBNF)
 ```
 
 ### Palavras-chave de prova estruturada {#structured-proof-keywords}
@@ -184,7 +184,7 @@ infiltrar um teorema falso além dessa barreira.
 
 `@verify(certified)` adicionalmente executa validação cruzada por meio de
 uma técnica de verificação ortogonal (via `solve_cross_validate` em
-`verum_smt::backend_switcher`) e verificações de formação do núcleo.
+`verum_smt::portfolio_executor`) e verificações de formação do núcleo.
 Certificados nativos fechados de prova usam o formato `.vproof` /
 `verum-native/1` reverificado via `verum check-proof`. Observe que
 `verum export` suporta `typed-ir` e `owl2-fs` e recusa formatos de
@@ -249,7 +249,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### Contradição {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... derive um absurdo a partir de como len() é definido
@@ -262,7 +262,10 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 Usuários podem definir táticas personalizadas reutilizáveis com a
 palavra-chave de declaração `tactic` (`tactic_decl` em
-`grammar/verum.ebnf`):
+`grammar/verum.ebnf`). Observe que o despacho direto de busca de provas
+para táticas personalizadas nomeadas a partir de `proof by custom_tactic()`
+ainda não está conectado ao `verum verify` (veja
+[DSL de táticas](./tactic-dsl.md)):
 
 ```verum
 tactic ring_then_smt() {

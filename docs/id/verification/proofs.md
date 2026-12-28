@@ -4,7 +4,7 @@ title: Bukti
 description: "Dokumentasi Verum: Bukti."
 locale: "id"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/id/docs/verification/proofs"
 ---
 
@@ -109,17 +109,17 @@ Produksi `tactic_name` pada tata bahasa mencantumkan nama-nama berikut:
 |--------|-------|
 | `cubical`         | merutekan ke penormal kubikal (*cubical normaliser*) |
 | `category_simp`   | penulisan ulang teori kategori |
-| `category_law`    | menerapkan hukum kategori berdasarkan nama |
+| `category_law`    | menerapkan hukum kategori secara otomatis pada sasaran (`category_law<C>()`, tanpa argumen nama hukum) |
 | `descent_check`   | memverifikasi properti bergaya *descent* |
 
 ### Kombinator {#combinators}
 
 ```
 try { T } [else { T' }]      // coba T, beralih ke T' jika gagal
-repeat [(n)] { T }           // terapkan T hingga n kali (atau hingga titik tetap)
+repeat { T }                 // terapkan T hingga titik tetap (repeat(n) berbatas dicadangkan dalam EBNF)
 first { T1; T2; ... }        // coba alternatif secara berurutan, berhenti pada keberhasilan pertama
 all_goals { T }              // terapkan T ke setiap sasaran yang tersisa
-focus(n) { T }               // terapkan T hanya ke sasaran nomor n
+focus { T }                  // terapkan T ke sasaran yang difokuskan (focus(n) dicadangkan dalam EBNF)
 ```
 
 ### Kata kunci bukti terstruktur {#structured-proof-keywords}
@@ -185,7 +185,7 @@ menyelundupkan teorema palsu melewati gerbang tersebut.
 
 `@verify(certified)` selain itu menjalankan validasi silang melalui teknik
 verifikasi ortogonal (via `solve_cross_validate` di
-`verum_smt::backend_switcher`) dan pemeriksaan pembentukan kernel. Sertifikat
+`verum_smt::portfolio_executor`) dan pemeriksaan pembentukan kernel. Sertifikat
 bukti asli tertutup menggunakan format `.vproof` / `verum-native/1` yang
 diperiksa ulang melalui `verum check-proof`. Perhatikan bahwa `verum export`
 mendukung `typed-ir` dan `owl2-fs` serta menolak format asisten pembuktian
@@ -249,7 +249,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### Kontradiksi {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... turunkan kemustahilan dari cara len() didefinisikan
@@ -261,7 +261,10 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 ## Ekstensibilitas taktik {#tactic-extensibility}
 
 Pengguna dapat mendefinisikan taktik kustom yang dapat digunakan ulang dengan
-kata kunci deklarasi `tactic` (`grammar/verum.ebnf` `tactic_decl`):
+kata kunci deklarasi `tactic` (`grammar/verum.ebnf` `tactic_decl`). Perhatikan
+bahwa pengiriman pencarian bukti langsung untuk taktik bernama kustom dari
+`proof by custom_tactic()` belum dihubungkan ke `verum verify` (lihat
+[DSL Taktik](./tactic-dsl.md)):
 
 ```verum
 tactic ring_then_smt() {

@@ -4,7 +4,7 @@ title: "Noyau de confiance"
 description: "Documentation Verum : Noyau de confiance."
 locale: "fr"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/fr/docs/verification/trusted-kernel"
 ---
 
@@ -490,10 +490,13 @@ de son identité.
 
 Les verdicts par noyau sont de type `Result<(), CheckError>` (acceptation =
 `Ok`, rejet = `Err` avec un `CheckError` typé). Le contrôle différentiel
-appelle `KernelRegistry::verify_all(cert)`, qui collecte les résultats par noyau
-et produit un `AgreementVerdict` : `Unanimous` (chaque noyau a accepté),
-`UnanimousReject` (chaque noyau a rejeté) ou `Disagreement { accepting, rejecting }`
-(les noyaux ont divergé). Un désaccord est un signal d’investigation. Il peut
+appelle `KernelRegistry::verify_all(cert)`, qui renvoie
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`
+où `AgreementVerdict` comporte quatre variantes : `Unanimous` (chaque noyau a
+accepté), `UnanimousReject` (chaque noyau a rejeté),
+`Disagreement { accepting, rejecting }` (les noyaux ont divergé) ou
+`Incomplete` (aucune décision unanime complète). Un désaccord est un signal
+d’investigation. Il peut
 révéler un bogue d’implémentation, un décalage de politique ou des limites de
 complétion différentes ; le rapport doit préserver la raison plutôt que de
 fusionner toute non-acceptation en fausseté.
@@ -567,7 +570,9 @@ correspondant.
 - [Contrôles de sûreté](./soundness-gates.md) — la formalisation au niveau des
   prédicats de chaque contrôle d’audit.
 - [Protocole d’audit](../architecture-types/audit-protocol.md) — le catalogue
-  complet d’audit à 54 contrôles.
+  complet d’audit à 52 contrôles (plus les modificateurs `--no-coord` et
+  `--docker` ; 28 implémentations intégrées du trait `AuditGate` enregistrées
+  dans `AuditGateRegistry::with_builtin_gates`).
 - [Architecture → noyau de confiance](../architecture/trusted-kernel.md) — les
   frontières distinctes des calculs, solveurs et hypothèses.
 - [Architecture → intégration SMT](../architecture/smt-integration.md) — points

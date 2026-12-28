@@ -4,7 +4,7 @@ title: "Portes de sûreté dans la validation de preuves"
 description: "Documentation Verum : portes de sûreté dans la validation de preuves."
 locale: "fr"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/fr/docs/verification/soundness-gates"
 ---
 
@@ -124,7 +124,8 @@ Une discordance sur (3) renvoie
 
 ### `Rewrite { hypothesis, ... }` — substitution par égalité {#rewrite-hypothesis-substitution-via-equality}
 
-Chemin : `try_rewrite` (proof_search) et `try_rewrite_at`.
+Chemin : `try_rewrite` dans `proof_search` (prenant `target: Option<&Text>`
+pour gérer à la fois les réécritures de but et d’hypothèse).
 
 L’hypothèse nommée est résolue via `find_hypothesis_index`. L’hypothèse
 résolue doit structurellement être un `Binary { op: Eq, .. }` ; sinon, la

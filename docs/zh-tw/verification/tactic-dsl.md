@@ -4,7 +4,7 @@ title: "策略 DSL"
 description: "Verum 文件：策略 DSL。"
 locale: "zh-tw"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a5f2a62efbc4f1db"
+canonicalSha256: "8288e313aa223c03"
 slug: "/zh-tw/docs/verification/tactic-dsl"
 ---
 
@@ -92,7 +92,7 @@ flowchart LR
     E --> F[定理已檢查]
 ```
 
-表層策略運算式（`grammar/verum.ebnf` 的 `tactic_expr`）會剖析為 `verum_smt::user_tactic::TacticExpr`，經由 `compile_tactic` 編譯為內部的 `TacticCombinator` 樹，並在執行前透過 `verum_smt::tactic_laws::normalize()` 進行正規化。
+表層策略運算式（`grammar/verum.ebnf` 的 `tactic_expr`）會剖析為 `verum_ast::decl::TacticExpr`（不同於內部的 `verum_smt::user_tactic::TacticExpr` 表示法），經由 `compile_tactic` 編譯為 `TacticCombinator` 樹，並在執行前透過 `verum_smt::tactic_laws::normalize()` 進行正規化。
 
 在 Verum 標準程式庫層級（`core.math.tactics`），策略執行透過 `ProofState` 與 `TacticResult` 建立模型：
 
@@ -257,16 +257,17 @@ tactic ring_or_smt() {
     try { ring } else { smt }
 }
 
-// 重複直到不動點，或限制最多 N 次疊代。
+// 重複直到不動點（`repeat(n)` 保留於 grammar/verum.ebnf，
+// 尚未被 verum_fast_parser 接受）。
 tactic simplify_loop() {
-    repeat { simp };
-    repeat(5) { simp }
+    repeat { simp }
 }
 
-// 套用至每個剩餘未解決的目標，或聚焦單一個從 0 開始索引的目標。
+// 套用至每個剩餘未解決的目標，或聚焦作用中的目標（`focus(n)`
+// 保留於 grammar/verum.ebnf，尚未被 verum_fast_parser 接受）。
 tactic finish_goals() {
     all_goals { auto };
-    focus(0) { assumption }
+    focus { assumption }
 }
 ```
 
@@ -357,12 +358,17 @@ tactic dispatch_by_shape() {
 
 ---
 
-## 6. 感知框架公理的策略 {#6-framework-axiom-aware-tactics}
+## 6. 感知框架公理的證明與策略 {#6-framework-axiom-aware-tactics}
 
-策略可引用 `@framework` 公理作為關閉步驟：
+請將 `@framework(id, "citation")` 屬性置於 `axiom`、`theorem`、`lemma`
+或 `corollary` 宣告上（`verum_fast_parser` 目前會捨棄 `tactic` 項目上的
+外層屬性，而 `verum audit --framework-axioms` 會檢查 `Theorem`、`Lemma`、
+`Corollary` 與 `Axiom` 宣告）：
 
 ```verum
 @framework(baez_dolan, "HDA §4.2")
+axiom baez_dolan_aut_g2() -> Bool;
+
 tactic g2_symmetry() {
     by_axiom("baez_dolan_aut_g2")
 }
@@ -472,7 +478,7 @@ verum verify src/tactics_test.vr
 
 遵循以下五條實用規則，可讓自訂策略維持可預測且易於維護：
 
-1. **為 `repeat` 迴圈設定上界。** 無界的 `repeat { smt }` 在不可判定的目標上可能無限自旋；建議使用 `repeat(10) { simp }`，或將可能失敗的步驟包在 `try { ... } else { ... }` 中。
+1. **為 `repeat` 迴圈加上防護。** 無界的 `repeat { smt }` 在不可判定的目標上可能無限自旋；建議優先使用可終止的化簡步驟，或將可能失敗的步驟包在 `try { ... } else { ... }` 中（請注意，帶上界的 `repeat(n)` 僅保留於 EBNF 中，尚未實作剖析）。
 2. **避免依賴脆弱的假設名稱。** 使用者會重新命名區域繫結；請優先使用依命題形狀搜尋的策略（`assumption`、`contradiction`、`rewrite`），而非寫死區域變數名稱。
 3. **保持策略純粹。** 策略於證明推敲與搜尋期間執行；切勿依賴外部 I/O 或隱藏的可變狀態。
 4. **提供清楚的失敗原因。** 呼叫 `fail(...)` 時，請附上缺少的前提條件或不支援的目標形狀，讓呼叫端能依據診斷訊息修正。

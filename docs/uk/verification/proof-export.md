@@ -4,7 +4,7 @@ title: "Експорт доведень"
 description: "Підтримувані формати експорту, відмова від цільових форматів сторонніх довідників, шляхи виводу, супровідні файли походження та вимоги допуску для verum export."
 locale: "uk"
 canonicalId: "verification/proof-export"
-canonicalSha256: "7263f71faacc03ec"
+canonicalSha256: "681cae3cb141cef7"
 slug: "/uk/docs/verification/proof-export"
 ---
 
@@ -30,10 +30,10 @@ slug: "/uk/docs/verification/proof-export"
 
 ## Швидкий старт {#quick-start}
 
-Верифікуйте чисту арифметичну теорему локально, перш ніж експортувати її типізоване IR доведення або сертифікат за допомогою `verum proof-export`:
+Верифікуйте чисту арифметичну теорему локально, перш ніж експортувати її типізоване IR доведення за допомогою `verum export --to typed-ir` (або псевдоніма `verum export-proofs`):
 
 ```verum
-/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+/// Clean arithmetic theorem whose typed IR exports via `verum export --to typed-ir`.
 theorem shift_preserves_order(x: Int, y: Int, k: Int)
     requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
     ensures x + k <= y + k

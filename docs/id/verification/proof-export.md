@@ -4,7 +4,7 @@ title: "Ekspor Bukti"
 description: "Format ekspor yang didukung, penolakan target bukti asing, jalur keluaran, sidecar provenans, dan persyaratan penerimaan untuk verum export."
 locale: "id"
 canonicalId: "verification/proof-export"
-canonicalSha256: "7263f71faacc03ec"
+canonicalSha256: "681cae3cb141cef7"
 slug: "/id/docs/verification/proof-export"
 ---
 
@@ -29,10 +29,10 @@ ada tetap tidak tersentuh.
 
 ## Mulai cepat {#quick-start}
 
-Verifikasi teorema aritmetika yang bersih secara lokal sebelum mengekspor IR bertipe atau sertifikatnya dengan `verum proof-export`:
+Verifikasi teorema aritmetika yang bersih secara lokal sebelum mengekspor IR bukti bertipenya dengan `verum export --to typed-ir` (atau alias `verum export-proofs`):
 
 ```verum
-/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+/// Clean arithmetic theorem whose typed IR exports via `verum export --to typed-ir`.
 theorem shift_preserves_order(x: Int, y: Int, k: Int)
     requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
     ensures x + k <= y + k

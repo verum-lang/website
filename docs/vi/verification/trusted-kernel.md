@@ -4,7 +4,7 @@ title: Nhân tin cậy
 description: "Tài liệu Verum: Nhân tin cậy."
 locale: "vi"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/vi/docs/verification/trusted-kernel"
 ---
 
@@ -475,10 +475,12 @@ nhân nào là nhân nào.
 
 Phán quyết theo từng nhân là `Result<(), CheckError>` (chấp nhận = `Ok`, từ
 chối = `Err` kèm theo `CheckError` có kiểu). Cổng đối chiếu gọi
-`KernelRegistry::verify_all(cert)` để thu thập kết quả từng nhân và tạo ra
-một `AgreementVerdict`: `Unanimous` (mọi nhân đều chấp nhận),
-`UnanimousReject` (mọi nhân đều từ chối), hoặc `Disagreement { accepting,
-rejecting }` (các nhân chia rẽ). Bất đồng là một tín hiệu cần điều tra. Nó
+`KernelRegistry::verify_all(cert)`, trả về
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`
+trong đó `AgreementVerdict` có bốn biến thể: `Unanimous` (mọi nhân đều
+chấp nhận), `UnanimousReject` (mọi nhân đều từ chối),
+`Disagreement { accepting, rejecting }` (các nhân chia rẽ), hoặc
+`Incomplete` (chưa có quyết định nhất trí hoàn chỉnh). Bất đồng là một tín hiệu cần điều tra. Nó
 có thể phơi bày một lỗi cài đặt, sự không khớp chính sách hoặc các giới hạn
 hoàn tất khác nhau; báo cáo phải bảo toàn lý do thay vì gộp mọi trường hợp
 không chấp nhận thành sai lầm.
@@ -549,7 +551,9 @@ biên nhận tương ứng.
 - [Cổng tính đúng đắn](./soundness-gates.md) — hình thức hóa ở mức vị từ
   cho mọi cổng kiểm toán.
 - [Giao thức kiểm toán](../architecture-types/audit-protocol.md) — danh mục
-  đầy đủ 54 cổng kiểm toán.
+  đầy đủ 52 cổng kiểm toán (cộng thêm các bộ điều chỉnh `--no-coord` và
+  `--docker`; 28 cài đặt trait `AuditGate` tích hợp sẵn được đăng ký trong
+  `AuditGateRegistry::with_builtin_gates`).
 - [Kiến trúc → nhân tin cậy](../architecture/trusted-kernel.md) — các ranh
   giới phép tính, bộ giải và giả định riêng biệt.
 - [Kiến trúc → tích hợp SMT](../architecture/smt-integration.md) — các điểm

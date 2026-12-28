@@ -4,7 +4,7 @@ title: "Instradamento SMT"
 description: "Documentazione Verum: Instradamento SMT."
 locale: "it"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/it/docs/verification/smt-routing"
 ---
 
@@ -228,32 +228,28 @@ Ogni obbligazione possiede un'impronta SMT-LIB. I risultati delle prove
 (ignorando la provenienza) vengono memorizzati nella cache tra una
 compilazione e l'altra. La cache:
 
-- è per singolo progetto (`target/smt-cache/`);
+- è per singolo progetto (`.verum/verify-cache`, configurabile via `[verify].cache_dir`);
 - sopravvive agli aggiornamenti di backend se la forma SMT-LIB
   dell'obbligazione è identica;
 - viene invalidata quando le versioni dei backend cambiano in modi che
   potrebbero alterarne la semantica (teorie corrette, nuove procedure
   decisionali).
 
-Ispezione:
+Ispeziona le statistiche di instradamento o svuota i verdetti memorizzati nella cache:
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # forza la riverifica completa
+$ verum smt-stats              # stampa le statistiche di instradamento aggregate
+$ verum smt-stats --reset      # cancella la telemetria in .verum/state/smt-stats.json
+$ rm -rf .verum/verify-cache   # svuota i verdetti SMT nella cache per forzare la riverifica
 ```
 
 ## Telemetria {#telemetry}
 
-Quando è impostato `VERUM_SMT_TELEMETRY=1`, il compilatore registra ogni
-decisione di instradamento in `.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Utilizzata dal team di Verum per calibrare il router; anonimizzata
-quando viene inviata come feedback.
+Abilita le statistiche di instradamento persistenti con `verum build --smt-stats`
+oppure `[verify].enable_telemetry = true` / `[verify].persist_stats = true` in
+`verum.toml`. I conteggi e i tempi aggregati vengono scritti in
+`.verum/state/smt-stats.json` (o `$VERUM_STATE_DIR/smt-stats.json`) e
+ispezionati tramite `verum smt-stats [--json] [--reset]`.
 
 ## Scrivere obbligazioni adatte al solver {#writing-solver-friendly-obligations}
 

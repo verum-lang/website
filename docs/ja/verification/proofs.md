@@ -4,7 +4,7 @@ title: 証明
 description: "Verum ドキュメント: 証明。"
 locale: "ja"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/ja/docs/verification/proofs"
 ---
 
@@ -105,17 +105,17 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 |---|---|
 | `cubical`         | cubical 正規化器へルーティングする |
 | `category_simp`   | 圏論的書換えを行う |
-| `category_law`    | 名前を指定して圏の法則を適用する |
+| `category_law`    | ゴールに対して圏の法則を自動的に適用する（`category_law<C>()`、法則名引数なし） |
 | `descent_check`   | 降下（descent）型の性質を検証する |
 
 ### コンビネータ {#combinators}
 
 ```
 try { T } [else { T' }]      // T を試行し、失敗時は T' にフォールバックする
-repeat [(n)] { T }           // T を最大 n 回（または不動点まで）適用する
+repeat { T }                 // T を不動点まで適用する（回数制限付きの repeat(n) は EBNF で予約済み）
 first { T1; T2; ... }        // 候補を順に試行し、最初に成功した時点で停止する
 all_goals { T }              // 残りのすべてのゴールに T を適用する
-focus(n) { T }               // 番号 n のゴールにのみ T を適用する
+focus { T }                  // フォーカスされたゴールに T を適用する（focus(n) は EBNF で予約済み）
 ```
 
 ### 構造化証明キーワード {#structured-proof-keywords}
@@ -155,7 +155,7 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 これが、タクティクが Verum の信頼計算基盤（TCB）の*外側*に位置する理由です。バグのあるタクティクは、証明項の構築に失敗するか、カーネルが拒否する不正な型付きの項を構築するかのいずれかであり、偽の定理をゲートに通すことはできません。
 
-`@verify(certified)` はさらに、直交する検証手法による交差検証（`verum_smt::backend_switcher` 内の `solve_cross_validate` 経由）とカーネル形成チェックを実行します。閉じたネイティブ証明証明書は `verum check-proof` で再検査される `.vproof` / `verum-native/1` 形式を使用します。なお、`verum export` は `typed-ir` と `owl2-fs` をサポートしており、外部証明支援系形式（Lean、Coq、Agda、Dedukti、Metamath）はファイルを書き出す前に終了コード `106` で拒否します — [証明のエクスポート](./proof-export.md)を参照してください。完全な規則セットについては **[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)** を、仮定された結果がコーパス全体でどのように監査されるかについては **[フレームワーク公理](/ja/docs/verification/framework-axioms)** を参照してください。
+`@verify(certified)` はさらに、直交する検証手法による交差検証（`verum_smt::portfolio_executor` 内の `solve_cross_validate` 経由）とカーネル形成チェックを実行します。閉じたネイティブ証明証明書は `verum check-proof` で再検査される `.vproof` / `verum-native/1` 形式を使用します。なお、`verum export` は `typed-ir` と `owl2-fs` をサポートしており、外部証明支援系形式（Lean、Coq、Agda、Dedukti、Metamath）はファイルを書き出す前に終了コード `106` で拒否します — [証明のエクスポート](./proof-export.md)を参照してください。完全な規則セットについては **[アーキテクチャ → 信頼カーネル](/ja/docs/architecture/trusted-kernel)** を、仮定された結果がコーパス全体でどのように監査されるかについては **[フレームワーク公理](/ja/docs/verification/framework-axioms)** を参照してください。
 
 ## 証明付きバイトコード {#proof-carrying-bytecode}
 
@@ -206,7 +206,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### 背理法 {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... len() の定義から矛盾を導く
@@ -217,7 +217,7 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## タクティクの拡張性 {#tactic-extensibility}
 
-ユーザーは `tactic` 宣言キーワード（`grammar/verum.ebnf` の `tactic_decl`）を用いて、再利用可能なカスタムタクティクを定義できます：
+ユーザーは `tactic` 宣言キーワード（`grammar/verum.ebnf` の `tactic_decl`）を用いて、再利用可能なカスタムタクティクを定義できます。なお、`proof by custom_tactic()` からカスタムの名前付きタクティクへの直接的な証明探索ディスパッチは、まだ `verum verify` に接続されていません（[タクティク DSL](./tactic-dsl.md) を参照）：
 
 ```verum
 tactic ring_then_smt() {

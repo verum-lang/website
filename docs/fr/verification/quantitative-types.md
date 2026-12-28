@@ -4,7 +4,7 @@ title: "Types quantitatifs (Atkey QTT)"
 description: "Documentation Verum : Types quantitatifs (Atkey QTT)."
 locale: "fr"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/fr/docs/verification/quantitative-types"
 ---
 
@@ -135,14 +135,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Largeur fantôme (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width est un indice à la compilation — utilisé dans le type, jamais à l'exécution.
-    // Entièrement effacé du code généré.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width est un paramètre `meta` à la compilation (automatiquement Quantity::Zero) —
+    // utilisé dans le type, entièrement effacé du code généré.
     sha256_of(buf)
 }
 
 // Signalé par le vérificateur d'utilisation QTT (`ViolationKind::ErasedUsedAtRuntime`) :
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width a q=0
                                    // et ne peut pas apparaître en position
                                    // de valeur (computationnelle).
@@ -201,7 +201,7 @@ Les limites d’application sont les suivantes :
   forme d’attribut `@quantity(...)`.
 - **La vérification d’utilisation dans le corps émet des avertissements consultatifs.**
   Après l’inférence de types du corps de fonction
-  (`crates/verum_types/src/infer/modules.rs`), le compilateur enregistre les
+  (`crates/verum_types/src/infer/modules/function_scope.rs`), le compilateur enregistre les
   paramètres génériques `meta` comme `Quantity::Zero` et les paramètres
   ordinaires à partir de `@quantity(...)`, parcourt les instructions et les
   expressions terminales (`walk_stmt_for_qtt_usage` et `qtt_walker::walk_expr`),

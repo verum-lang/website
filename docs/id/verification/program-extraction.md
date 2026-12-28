@@ -4,7 +4,7 @@ title: "Ekstraksi program"
 description: "Pengangkatan Curry-Howard bukti konstruktif menjadi kode yang dapat dijalankan (Verum / OCaml / Lean / Coq), dengan pembungkus pengikatan asli melalui realize=."
 locale: "id"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "138abd368521dffd"
+canonicalSha256: "2464196067b288f7"
 slug: "/id/docs/verification/program-extraction"
 ---
 
@@ -64,9 +64,12 @@ sembarang `x`, menghasilkan baik sebuah `y` maupun bukti bahwa `P(x, y)` berlaku
 *Konten komputasionalnya* adalah fungsi `λ x → y` itu sendiri; selebihnya
 adalah bukti milik pemverifikasi.
 
-`verum extract` membuang bukti tersebut (`@extract` / `@extract_witness`)
-atau mempertahankannya sebagai kontrak waktu jalan (`@extract_contract`), lalu
-memancarkan fungsinya dalam target yang Anda pilih.
+`verum extract` menandai jenis ekstraksi di dalam komentar tajuk yang
+dipancarkan (`@extract` / `@extract_witness` / `@extract_contract`) dan
+memancarkan kerangka untuk target yang Anda pilih. (Pada pemancar saat
+ini, ketiga penanda menggunakan penurunan badan `emit_scaffold` yang sama
+dan belum menyintesis asersi kontrak waktu jalan untuk `@extract_contract`
+maupun mengekstrak badan bukti untuk `@extract_witness`.)
 
 ### Mengapa ini penting dalam praktik {#why-this-matters-in-practice}
 
@@ -84,9 +87,9 @@ memancarkan fungsinya dalam target yang Anda pilih.
 
 | Penanda | Apa yang dipancarkan | Penggunaan umum |
 |--------|-------------------|-------------|
-| `@extract` | badan fungsi penuh atau term bukti | algoritma konkret dengan prakondisi/prakondisi-pasca terverifikasi |
-| `@extract_witness` | hanya saksi eksistensial | bukti eksistensi konstruktif (prosedur keputusan) |
-| `@extract_contract` | badan fungsi + kontrak waktu jalan dari penyempurnaan | kode yang melintasi FFI / batas bertipe lebih lemah |
+| `@extract` | badan deklarasi (inti murni yang diturunkan atau kerangka) | algoritma konkret dengan prakondisi/prakondisi-pasca terverifikasi |
+| `@extract_witness` | ekspresi proposisi deklarasi (ditandai sebagai `@extract_witness` di tajuk) | spesifikasi eksistensi konstruktif |
+| `@extract_contract` | badan deklarasi yang ditandai sebagai `@extract_contract` di tajuk (sintesis asersi kontrak waktu jalan belum dipancarkan) | deklarasi batas yang ditandai untuk pelestarian kontrak |
 
 Setiap penanda menerima:
 
@@ -95,8 +98,8 @@ Setiap penanda menerima:
 - Kata kunci **`realize="<fn_name>"`** opsional yang mendelegasikan ke
   fungsi asli tulisan tangan alih-alih menyintesis badannya.
 
-Satu deklarasi dapat membawa beberapa penanda `@extract`; masing-masing
-memancarkan berkas terpisah di direktori targetnya.
+Satu deklarasi dapat membawa beberapa penanda `@extract`; semua target
+menulis ke satu direktori keluaran datar (`extracted/<decl>.<ext>`).
 
 ### 2.1 `@extract` — ekstraksi badan penuh {#2-1-extract-full-body-extraction}
 
@@ -112,16 +115,22 @@ public fn factorial(n: Int { self >= 0 }) -> Int
 }
 ```
 
-Setelah `verum extract`, `extracted/factorial.vr` divalidasi ulang
-melalui `verum check`; alihkan target ke `lean` dan Anda mendapatkan
-berkas Lean 4 yang diperiksa ulang di bawah `lake`.
+Setelah `verum extract`, `extracted/factorial.vr` memancarkan kerangka
+target Verum. Untuk target non-Verum (`ocaml`, `lean`, `coq`),
+`emit_scaffold` saat ini memancarkan kerangka unit berargumen-nol
+(`let factorial () = …`, `def factorial : Unit := …`,
+`Definition factorial := … .`) tanpa menurunkan daftar parameter maupun
+tipe kembalian, sehingga deklarasi berparameter memerlukan penyambungan
+parameter terlebih dahulu sebelum dikompilasi di bawah `dune`, `lake`,
+atau `coqc`.
 
 ### 2.2 `@extract_witness` — ekstraksi saksi saja {#2-2-extractwitness-witness-only-extraction}
 
-Gunakan ketika *keberadaan* suatu nilai adalah buktinya, dan hanya nilai
-itu sendiri yang diperlukan di hilir. Kewajiban bukti
-dituntaskan pada tangga verifikasi Verum, tidak dipancarkan ulang di dalam
-berkas target.
+Gunakan untuk menandai teorema konstruktif bagi ekstraksi saksi. Pada
+pemancar saat ini, `collect_extract_requests` menurunkan ekspresi
+`proposition` teorema ke kerangka berargumen-nol yang ditandai dengan
+`@extract_witness`, alih-alih menyintesis saksi yang dapat dijalankan dari
+badan `proof`:
 
 ```verum
 @extract_witness(coq)
@@ -133,15 +142,10 @@ public theorem isqrt(n: Int { self >= 0 }) -> Int
 }
 ```
 
-Keluaran Coq berupa satu `Definition` yang mengembalikan akar kuadrat
-bilangan bulat; kewajiban klausa `ensures` tetap berada di dalam korpus
-bukti Verum.
-
 ### 2.3 `@extract_contract` — ekstraksi pelestari kontrak {#2-3-extractcontract-contract-preserving-extraction}
 
-Gunakan ketika penyempurnaan bersifat penopang beban saat waktu jalan — biasanya di
-batas FFI atau dalam lingkungan di mana konsumen tidak dapat menjalankan
-pemverifikasi:
+Menandai deklarasi yang penyempurnaannya dimaksudkan untuk diperiksa pada
+batas FFI atau batas bertipe lebih lemah:
 
 ```verum
 @extract_contract(ocaml)
@@ -151,9 +155,10 @@ public fn safe_divide(
 ) -> Int { a / b }
 ```
 
-Keluaran OCaml menjaga badan dengan asersi yang menyala saat terjadi
-pelanggaran kontrak. Pada pemancaran `@extract` (tanpa `_contract`),
-penyempurnaan akan dihapus; bentuk `_contract` menjaga jaring pengaman tersebut.
+Pada pemancar saat ini (`emit_scaffold`), `@extract_contract` mencatat
+jenis penanda di dalam komentar tajuk berkas dan memancarkan kerangka
+badan terendahkan yang sama seperti `@extract` — injeksi asersi waktu
+jalan otomatis belum dihasilkan.
 
 ## 3. Target dan konvensi per target {#3-targets-and-per-target-conventions}
 
@@ -232,11 +237,13 @@ OCaml memiliki aturan pengidentifikasi yang lebih ketat daripada Verum:
   (mis. `1foo` → `_1foo`).
 - Karakter non-alfanumerik dalam nama buatan pengguna dipetakan ke `_`
   (mis. `plus.comm` → `plus_comm`).
-- Nama berawalan huruf besar dipertahankan (OCaml menerimanya sebagai
-  konstruktor varian).
+- Nama pengikatan OCaml tingkat atas (`mangle_ocaml_ident`) memberi
+  awalan `_` pada nama berawalan huruf besar ASCII dan mengubah huruf
+  pertamanya menjadi huruf kecil (mis. `Foo` → `_foo`), sedangkan
+  `ocaml_lower::mangle_ident` tingkat ekspresi mempertahankan konstruktor
+  varian berawalan huruf besar.
 
-Lean dan Coq tidak memerlukan mangling untuk pengidentifikasi yang diterima
-lexer Verum.
+Pemancar Lean dan Coq tidak melakukan mangling terhadap pengidentifikasi.
 
 ### 3.3 Pelolosan string {#3-3-string-escaping}
 
@@ -279,16 +286,17 @@ buktinya di perbatasan.
 | Lean   | `def name : Unit := native_fn ()` |
 | Coq    | `Definition name := native_fn tt.` |
 
-### 4.3 Contoh kerja — pengikatan X25519 {#4-3-worked-example-x25519-binding}
+### 4.3 Contoh kerja — pengikatan `realize` asli {#4-3-worked-example-x25519-binding}
 
 ```verum
-// `core/security/ecc/x25519.vr` mengirimkan permukaan terverifikasi untuk
-// perkalian skalar X25519. Aritmetika titik aktualnya
-// disediakan oleh intrinsik waktu jalan `verum.x25519.scalar_mult`,
-// yang dipilih waktu jalan per target (fiat-crypto secara bawaan,
-// varian AES perangkat keras pada CPU yang didukung).
+// Contoh ilustrasi pengikatan `@extract(ocaml, realize = ...)` untuk
+// pembungkus perkalian skalar X25519 (di dalam stdlib,
+// `core/security/ecc/x25519.vr` mengikat secara langsung melalui
+// `@intrinsic("verum.x25519.scalar_mult")` alih-alih `@extract`).
+// Meneruskan `ocaml` secara eksplisit memilih keluaran `.ml`;
+// menghilangkan target akan menggunakan `verum` (`.vr`) secara bawaan.
 
-@extract(realize = "verum_runtime_x25519_scalar_mult")
+@extract(ocaml, realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519_scalar_mult(
     scalar: [Byte; 32],
     u:      [Byte; 32]
@@ -306,7 +314,7 @@ Setelah `verum extract`, keluaran OCaml adalah:
 ```ocaml
 (* Extracted by `verum extract` (no body — signature-only scaffold) *)
 (* Source declaration: x25519_scalar_mult :: src/main.vr            *)
-(* Extraction kind:    @extract(verum)                              *)
+(* Extraction kind:    @extract(ocaml)                              *)
 (* Realize binding: delegates to native `verum_runtime_x25519_scalar_mult`. *)
 (* @extracted (realize) *)
 let x25519_scalar_mult () = verum_runtime_x25519_scalar_mult ()
@@ -345,14 +353,13 @@ verum extract [<file.vr>] [--output <dir>]
 
 Kode keluar:
 
-- `0` — selesai dijalankan (meskipun tidak ada penanda yang ditemukan; Anda akan
-  mendapatkan pesan `info: no @extract markers found` dalam kasus tersebut).
-- bukan nol — galat IO, galat penguraian, atau galat argumen CLI berat.
+- `0` — selesai dijalankan (termasuk ketika tidak ada penanda yang ditemukan
+  atau ketika berkas individual yang tidak dapat diurai dihitung sebagai `skipped`).
+- bukan nol — galat IO atau galat argumen CLI berat.
 
-CLI ini ramah inkremental: menjalankan ulang pada sumber yang tidak berubah
-memancarkan ulang keluaran identik per byte (urutan deterministik baik untuk
-penelusuran berkas maupun kerangka yang dipancarkan). Sambungkan ke grafik build
-Anda sebagai dependensi bergaya `make` biasa.
+`discover_vr_files` menelusuri pohon proyek melalui `walkdir::WalkDir`
+(urutan sistem berkas, tidak diurutkan) dan menulis satu berkas per
+deklarasi yang diekstrak ke `<output>/<decl>.<ext>`.
 
 ## 6. Jejak audit dan batas tepercaya {#6-audit-trail-and-trusted-boundary}
 
@@ -415,19 +422,20 @@ public fn safe_div(
 ) -> Int { a / b }
 ```
 
-Alur CI:
+Alur CI (setelah menyambungkan tanda tangan parameter ke kerangka unit non-Verum mana pun):
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/safe_div.v
-lake build build/extracted/safe_div.lean
 verum check build/extracted/safe_div.vr
 ```
 
-### 8.2 Ekspor FFI pelestari penyempurnaan {#8-2-refinement-preserving-ffi-export}
+### 8.2 Menandai ekspor FFI dengan `@extract_contract` {#82-refinement-preserving-ffi-export}
 
-Ketika konsumen tidak dapat menjalankan pemverifikasi, gunakan
-`@extract_contract` agar penyempurnaan menjadi pemeriksaan waktu jalan:
+Tandai deklarasi batas dengan `@extract_contract` agar peninjauan dan
+perkakas hilir mengetahui bahwa penyempurnaan tersebut membawa kontrak
+(dengan mengingat bahwa `emit_scaffold` saat ini mencatat
+`@extract_contract` di komentar tajuk tanpa menyintesis asersi waktu
+jalan):
 
 ```verum
 @extract_contract(ocaml)
@@ -436,9 +444,6 @@ public fn rope_index(
     i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
-
-Berkas OCaml menegakkan batas tersebut pada waktu jalan — pemanggil dari
-lingkungan bertipe lebih lemah mendapatkan panik yang bersih alih-alih perilaku tak terdefinisi (UB).
 
 ### 8.3 Spesifikasi terverifikasi, implementasi disetel manual {#8-3-verified-spec-hand-tuned-implementation}
 
@@ -480,9 +485,10 @@ terlalu berlebihan.
   `Eq` diturunkan ke `=` di OCaml, `==` di Lean (kesamaan waktu jalan
   Decidable), `=?` di Coq (kesamaan Bool mathcomp). Baca
   tabel cakupan di §3.1 sebelum mengandalkan permukaan tertentu.
-- **Pengidentifikasi yang diubah (mangled).** Keluaran OCaml mengubah `plus.comm` menjadi
-  `plus_comm`. Jika Anda merujuk nama hasil ekstraksi dari Coq/Lean
-  eksternal, gunakan bentuk yang diubah tersebut.
+- **Pengidentifikasi yang diubah (khusus OCaml).** Keluaran OCaml tingkat
+  atas mengubah `plus.comm` menjadi `plus_comm` dan `Foo` berawalan
+  huruf besar menjadi `_foo`. Pemancar Lean dan Coq mempertahankan nama
+  pengidentifikasi Verum secara harfiah tanpa mangling.
 - **Penjaga match ditinggalkan.** Cabang `match` dengan penjaga `when`
   mengembalikan `None` dari penurun (kemunduran halus).
   Susun ulang sebagai `if` bersarang di dalam badan agar penurun parsial

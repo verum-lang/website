@@ -4,7 +4,7 @@ title: "程式擷取"
 description: "透過 Curry-Howard 對應將構造性證明提升為可執行程式碼（Verum / OCaml / Lean / Coq），並支援以 realize= 包裝原生繫結。"
 locale: "zh-tw"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "138abd368521dffd"
+canonicalSha256: "2464196067b288f7"
 slug: "/zh-tw/docs/verification/program-extraction"
 ---
 
@@ -53,7 +53,7 @@ fn main() {
 
 因此，`∀x. ∃y. P(x, y)` 的證明就是一個函式：給定任意 `x`，它會同時產生一個 `y` 以及 `P(x, y)` 成立的證據。其*計算內容*即為函式 `λ x → y` 本身；其餘部分則是驗證器所需的證據。
 
-`verum extract` 會捨棄證據（`@extract` / `@extract_witness`），或者將其保留為執行期合約（`@extract_contract`），接著以你選擇的目標語言發出該函式。
+`verum extract` 會在發出的標頭註解中標記擷取種類（`@extract` / `@extract_witness` / `@extract_contract`），並為你選擇的目標語言發出鷹架。（在目前的發射器中，這三種標記都使用相同的 `emit_scaffold` 主體降階，尚未針對 `@extract_contract` 合成執行期合約斷言，也尚未針對 `@extract_witness` 擷取證明主體。）
 
 ### 實務上為何重要 {#why-this-matters-in-practice}
 
@@ -65,16 +65,16 @@ fn main() {
 
 | 標記 | 發出內容 | 典型用途 |
 |--------|-------------------|-------------|
-| `@extract` | 完整函式主體或證明項 | 帶有已驗證前置／後置條件的具體演算法 |
-| `@extract_witness` | 僅存在見證值（existential witness） | 構造性存在證明（判定程序） |
-| `@extract_contract` | 函式主體 + 來自精化的執行期合約 | 跨越 FFI 或較弱型別邊界的程式碼 |
+| `@extract` | 宣告主體（經降階的純核心或鷹架） | 帶有已驗證前置／後置條件的具體演算法 |
+| `@extract_witness` | 宣告命題運算式（於標頭中標記為 `@extract_witness`） | 構造性存在規格 |
+| `@extract_contract` | 於標頭中標記為 `@extract_contract` 的宣告主體（尚未發出執行期合約斷言合成） | 標記為須保留合約的邊界宣告 |
 
 每個標記都接受：
 
 - 一個可選的位置參數**目標（target）**：`verum`（預設）、`ocaml`、`lean` 或 `coq`。
 - 一個可選的 **`realize="<fn_name>"`** 關鍵字參數，用於委派給手寫的原生函式，而非合成函式主體。
 
-單一宣告可以擁有多個 `@extract` 標記；每個標記會在各自目標語言的目錄中發出獨立的檔案。
+單一宣告可以擁有多個 `@extract` 標記；所有目標皆會寫入單一扁平輸出目錄（`extracted/<decl>.<ext>`）。
 
 ### 2.1 `@extract` — 完整函式主體擷取 {#2-1-extract-full-body-extraction}
 
@@ -89,11 +89,11 @@ public fn factorial(n: Int { self >= 0 }) -> Int
 }
 ```
 
-執行 `verum extract` 後，產生的 `extracted/factorial.vr` 可再次透過 `verum check` 驗證；若將目標切換為 `lean`，則會得到可在 `lake` 下重新檢查的 Lean 4 檔案。
+執行 `verum extract` 後，`extracted/factorial.vr` 會發出 Verum 目標鷹架。對於非 Verum 目標（`ocaml`、`lean`、`coq`），`emit_scaffold` 目前會發出零引數的 unit 鷹架（`let factorial () = …`、`def factorial : Unit := …`、`Definition factorial := … .`），而不會降階參數清單或傳回型別，因此帶有參數的宣告必須先接上參數，才能在 `dune`、`lake` 或 `coqc` 下編譯。
 
 ### 2.2 `@extract_witness` — 僅擷取見證值 {#2-2-extractwitness-witness-only-extraction}
 
-當某個值的*存在性*本身即為證明，而下游僅需該值本身時使用。證明義務會在 Verum 驗證階梯上解除，而不會在目標檔案中重新發出。
+用於標記需進行見證值擷取的構造性定理。在目前的發射器中，`collect_extract_requests` 會將定理的 `proposition` 運算式降階為標記有 `@extract_witness` 的零引數鷹架，而非從 `proof` 主體合成可執行的見證值：
 
 ```verum
 @extract_witness(coq)
@@ -105,11 +105,9 @@ public theorem isqrt(n: Int { self >= 0 }) -> Int
 }
 ```
 
-Coq 輸出會是單一一個傳回整數平方根的 `Definition`；`ensures` 子句的義務則留在 Verum 證明語料庫中。
-
 ### 2.3 `@extract_contract` — 保留合約的擷取 {#2-3-extractcontract-contract-preserving-extraction}
 
-當精化約束在執行期至關重要時使用——通常發生在 FFI 邊界，或消費端無法執行驗證器的環境中：
+標記其精化約束預期在 FFI 或較弱型別邊界進行檢查的宣告：
 
 ```verum
 @extract_contract(ocaml)
@@ -119,7 +117,7 @@ public fn safe_divide(
 ) -> Int { a / b }
 ```
 
-OCaml 輸出會以斷言保護函式主體，在違反合約時觸發。在未加上 `_contract` 的 `@extract` 發射結果中，精化約束會被抹除；`_contract` 形式則會保留這道安全網。
+在目前的發射器（`emit_scaffold`）中，`@extract_contract` 會在檔案標頭註解中記錄標記種類，並發出與 `@extract` 相同的降階主體鷹架 —— 尚未產生自動的執行期斷言注入。
 
 ## 3. 目標語言與各目標慣例 {#3-targets-and-per-target-conventions}
 
@@ -187,9 +185,9 @@ OCaml 的識別字規則比 Verum 更嚴格：
 - Verum 識別字由英數字與底線組成——這在 OCaml 中原本即屬合法。
 - 以數字開頭的 Verum 名稱會加上 `_` 前綴（例如 `1foo` → `_1foo`）。
 - 使用者定義名稱中的非英數字元會對應為 `_`（例如 `plus.comm` → `plus_comm`）。
-- 大寫開頭的名稱會保持原樣（OCaml 接受其作為變體建構子）。
+- 頂層 OCaml 繫結名稱（`mangle_ocaml_ident`）會在 ASCII 大寫開頭的名稱前加上 `_` 並將首字母轉為小寫（例如 `Foo` → `_foo`），而運算式層級的 `ocaml_lower::mangle_ident` 則會保留大寫的變體建構子。
 
-對於 Verum 詞法分析器所允許的識別字，Lean 與 Coq 皆不需要進行識別字修飾。
+Lean 與 Coq 發射器不會對識別字進行修飾。
 
 ### 3.3 字串跳脫處理 {#3-3-string-escaping}
 
@@ -222,16 +220,16 @@ OCaml 的識別字規則比 Verum 更嚴格：
 | Lean   | `def name : Unit := native_fn ()` |
 | Coq    | `Definition name := native_fn tt.` |
 
-### 4.3 實戰範例 — X25519 繫結 {#4-3-worked-example-x25519-binding}
+### 4.3 實戰範例 — 原生 `realize` 繫結 {#4-3-worked-example-x25519-binding}
 
 ```verum
-// `core/security/ecc/x25519.vr` ships a verified surface for
-// X25519 scalar multiplication. The actual point arithmetic
-// is provided by the runtime intrinsic `verum.x25519.scalar_mult`,
-// which the runtime selects per target (fiat-crypto by default,
-// hardware-AES variants on supported CPUs).
+// Illustrative `@extract(ocaml, realize = ...)` binding for an X25519
+// scalar multiplication wrapper (in the stdlib, `core/security/ecc/x25519.vr`
+// binds directly via `@intrinsic("verum.x25519.scalar_mult")` rather than
+// `@extract`). Passing `ocaml` explicitly selects `.ml` output; omitting
+// the target defaults to `verum` (`.vr`).
 
-@extract(realize = "verum_runtime_x25519_scalar_mult")
+@extract(ocaml, realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519_scalar_mult(
     scalar: [Byte; 32],
     u:      [Byte; 32]
@@ -249,7 +247,7 @@ public fn x25519_scalar_mult(
 ```ocaml
 (* Extracted by `verum extract` (no body — signature-only scaffold) *)
 (* Source declaration: x25519_scalar_mult :: src/main.vr            *)
-(* Extraction kind:    @extract(verum)                              *)
+(* Extraction kind:    @extract(ocaml)                              *)
 (* Realize binding: delegates to native `verum_runtime_x25519_scalar_mult`. *)
 (* @extracted (realize) *)
 let x25519_scalar_mult () = verum_runtime_x25519_scalar_mult ()
@@ -287,10 +285,10 @@ verum extract [<file.vr>] [--output <dir>]
 
 結束代碼：
 
-- `0` — 順利執行完畢（即使未找到任何標記亦然；該情況下會顯示 `info: no @extract markers found` 訊息）。
-- 非零值 — I/O 錯誤、語法剖析錯誤，或嚴重的 CLI 參數錯誤。
+- `0` — 順利執行完畢（包含未找到任何標記，或個別無法剖析的檔案被計入 `skipped` 的情況）。
+- 非零值 — I/O 錯誤或嚴重的 CLI 參數錯誤。
 
-此 CLI 具備良好的增量建置親和性：在未變動的原始碼上重新執行會產生位元組完全一致的輸出（檔案走訪與發出的鷹架順序皆為決定性）。你可以像一般的 `make` 風格相依項目一樣將它接進建置圖中。
+`discover_vr_files` 會透過 `walkdir::WalkDir` 走訪專案樹（依檔案系統順序，而非排序後順序），並將每個擷取出的宣告寫入 `<output>/<decl>.<ext>` 獨立檔案中。
 
 ## 6. 稽核軌跡與可信邊界 {#6-audit-trail-and-trusted-boundary}
 
@@ -341,18 +339,16 @@ public fn safe_div(
 ) -> Int { a / b }
 ```
 
-CI 管線：
+CI 管線（在將參數簽章接進任何非 Verum unit 鷹架之後）：
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/safe_div.v
-lake build build/extracted/safe_div.lean
 verum check build/extracted/safe_div.vr
 ```
 
-### 8.2 保留精化的 FFI 匯出 {#8-2-refinement-preserving-ffi-export}
+### 8.2 使用 `@extract_contract` 標記 FFI 匯出 {#82-refinement-preserving-ffi-export}
 
-當消費端無法執行驗證器時，使用 `@extract_contract` 讓精化約束成為執行期檢查：
+標記邊界宣告為 `@extract_contract`，讓下游審查與工具能辨識該精化約束具有合約效力（請留意目前的 `emit_scaffold` 僅會在標頭註解中記錄 `@extract_contract`，尚未合成執行期斷言）：
 
 ```verum
 @extract_contract(ocaml)
@@ -361,8 +357,6 @@ public fn rope_index(
     i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
-
-OCaml 檔案會在執行期斷言該邊界條件——來自較弱型別環境的呼叫端會觸發乾淨的 panic，而非未定義行為（UB）。
 
 ### 8.3 經驗證的規格搭配手工調校的實作 {#8-3-verified-spec-hand-tuned-implementation}
 
@@ -392,7 +386,7 @@ verum extract src/crypto/spec.vr --output build/crypto-extracted
 - **降階器退回並非失敗。** OCaml/Lean/Coq 輸出中出現中繼資料註解鷹架，代表該建構超出了部分涵蓋子集；已驗證的 Verum 原始碼仍保留在註解中。你可以選擇手動轉譯，或維持使用 Verum 目標。
 - **`realize=` 會完全略過主體降階。** 若你設定了 `realize="..."`，主體就會無條件地被替換為委派包裝函式——完全不會呼叫降階器。僅在你明確*想要*進行繫結時才使用此功能。
 - **目標語法依各目標語言慣例產生，而非字面照搬 Verum。** `Eq` 在 OCaml 中降階為 `=`，在 Lean 中為 `==`（可判定的執行期等式），在 Coq 中為 `=?`（mathcomp 布林等式）。在依賴特定語法介面之前，請先閱讀第 3.1 節的涵蓋率表。
-- **經修飾的識別字。** OCaml 輸出會將 `plus.comm` 修飾為 `plus_comm`。若你從外部 Coq/Lean 程式碼參考擷取出的名稱，請使用修飾後的形式。
+- **經修飾的識別字（僅限 OCaml）。** 頂層 OCaml 輸出會將 `plus.comm` 修飾為 `plus_comm`，並將大寫開頭的 `Foo` 修飾為 `_foo`。Lean 與 Coq 發射器會原封不動保留 Verum 識別字名稱而不進行修飾。
 - **Match 防衛條件會觸發退回。** 帶有 `when` 防衛條件的 `match` 分支會使降階器傳回 `None`（優雅退回）。若要讓部分降階器能夠處理，請將主體內部改寫為巢狀 `if`。
 
 ## 10. 延伸閱讀 {#10-see-also}

@@ -4,7 +4,7 @@ title: "Ottimizzazione del solver"
 description: "Riferimento completo per la configurazione del motore di verifica formale di Verum — budget indipendenti dal solver, strategie, profili, override per modulo, parametri dei sottosistemi e ricette operative."
 locale: "it"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "3c26777fe03f4910"
+canonicalSha256: "e7695ceb4f2fa006"
 slug: "/it/docs/verification/solver-tuning"
 ---
 
@@ -35,7 +35,7 @@ specifiche di un singolo fornitore.
 | Una singola funzione complessa va in timeout | `@verify(thorough)` (timeout 2× + gara portfolio) | Attributo di funzione |
 | Ispezionare le query generate dal solver o i tempi per clausola | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Flag CLI |
 | La build CI impiega troppo tempo nella verifica | `--timeout <SECS>` o `[verify] total_budget` | CLI / `verum.toml` |
-| Cicli di quantificatori / `forall` che restituiscono `Unknown` | Regolare i limiti di eliminazione quantificatori / MBQI / E-matching | `[verify.quantifiers]` |
+| Cicli di quantificatori / `forall` che restituiscono `Unknown` | Regolare i limiti di eliminazione quantificatori / MBQI / E-matching | `[verify.solver.qe]` |
 | Dimostrazione di livello audit che richiede controllo incrociato | `@verify(certified)` o `verum verify --mode certified` | Attributo / CLI |
 | Iterazione rapida durante la prototipazione | `@verify(runtime)` o `verum verify --mode runtime` | Attributo / CLI |
 
@@ -53,9 +53,9 @@ fn clamp_u16(x: Int) -> Int
     if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
 }
 
-theorem clamp_stays_in_range(x: Int)
-    requires x >= 0 && x <= 65535
-    ensures x >= 0 && x <= 65535
+theorem clamped_shift_bounded(x: Int)
+    requires x >= 0 && x <= 100
+    ensures x + 1 >= 1 && x + 1 <= 101
 {
     proof by auto
 }
@@ -281,7 +281,8 @@ max_projection_vars  = 50         # interrompi prima in caso di esplosione
 **Proprietario**: `verum_smt::static_verification::StaticVerifier`.
 
 **Usato da**: eliminazione a tempo di compilazione dei controlli a
-runtime (`verum build` con `enable_bounds_elimination = true`).
+runtime (controllata internamente tramite `CompilerOptions` /
+`VerificationPhaseConfig.enable_bounds_elimination`).
 
 | Campo | Predefinito | Effetto |
 |-------|------------:|---------|
@@ -391,7 +392,7 @@ sorgente di Verum.
 | Campo | Predefinito | Effetto |
 |-------|------------:|---------|
 | `cache_size` | `10 000` | Limite LRU sulla cache dei risultati. |
-| `timeout_ms` | `100` | Budget di verifica per singola query. **Aggiornato dinamicamente** ogni volta che cambia `RefinementConfig.timeout_ms` o `[verify].solver_timeout_ms`, così il nuovo budget entra in vigore immediatamente. |
+| `smt_timeout_ms` | `100` | Budget di verifica per singola query. **Aggiornato dinamicamente** ogni volta che cambia `RefinementConfig.timeout_ms` o `[verify].solver_timeout_ms`, così il nuovo budget entra in vigore immediatamente. |
 
 Si tratta di una struct interna; normalmente non la configuri
 direttamente — `[verify].solver_timeout_ms` e
@@ -629,18 +630,18 @@ risoluzione di vincoli soft pesati).
 **Proprietario**: `verum_smt::verification_cache::VerificationCache`.
 
 **Usato da**: riutilizzo dei risultati SMT tra compilazioni
-(`target/smt-cache/`).
+(`.verum/verify-cache`).
 
 | Campo | Predefinito | Effetto |
 |-------|------------:|---------|
 | `max_size` | `2 000` | Limite alle voci. |
-| `max_size_bytes` | `500 MB` | Limite di memoria. |
-| `ttl` | `30 days` | Scadenza dei risultati. |
+| `max_size_bytes` | `524_288_000` (`500 MB`) | Limite di memoria (byte `u64`). |
+| `ttl` | `{ secs = 2_592_000, nanos = 0 }` (`30 days`) | Scadenza dei risultati (tabella TOML `std::time::Duration`). |
 | `statistics_driven` | `true` | Quando `false`, mette tutto in cache. Quando `true`, subordina gli inserimenti alle statistiche del solver. |
 | `min_decisions_to_cache` | `1 000` | ≥ questo numero di decisioni SMT → metti in cache. |
 | `min_conflicts_to_cache` | `100` | ≥ questo numero di conflitti → metti in cache. |
 | `min_solve_time_ms` | `100` | ≥ questo tempo trascorso → metti in cache. |
-| `distributed_cache` | `None` | Cache distribuita opzionale tramite URL S3/Redis. |
+| `distributed_cache` | `None` | Tabella `DistributedCacheConfig` opzionale (`{ s3_url, cache_dir, trust, verify_signatures }`); per una stringa URL semplice usa `[verify].distributed_cache` di livello superiore. |
 
 La memorizzazione guidata dalle statistiche si attiva soltanto per i
 chiamanti che passano da `VerificationCache::insert_with_stats`. Il
@@ -715,7 +716,7 @@ simplify_level    = 1        # più economico
 
 [verify.solver.cache]
 max_size          = 100_000  # finestra di riutilizzo più ampia
-ttl               = "7d"
+ttl               = { secs = 604_800, nanos = 0 }  # 7 giorni (tabella std::time::Duration; oppure imposta [verify].cache_ttl = "7d")
 ```
 
 ### Build di CI / produzione {#ci-production-builds}
@@ -781,10 +782,12 @@ verum smt-stats --json       # leggibile dalla macchina
 verum smt-stats --reset
 ```
 
-L'output include i conteggi di instradamento per teoria, la latenza
-p50/p95, il tasso di hit della cache e la ripartizione per strategia.
-Usalo per verificare che una modifica ai parametri abbia prodotto
-l'effetto atteso prima di fare il commit del manifest.
+L'output include il numero totale di obiettivi, il tempo medio e totale
+di risoluzione, gli esiti, i conteggi di smistamento per strategia, lo
+stato della validazione incrociata e, per ciascuna teoria, il numero di
+obiettivi, le percentuali risolte e i millisecondi medi. Usalo per
+verificare che una modifica ai parametri abbia prodotto l'effetto
+atteso prima di fare il commit del manifest.
 
 ---
 

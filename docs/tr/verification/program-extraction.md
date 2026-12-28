@@ -4,7 +4,7 @@ title: "Program çıkarımı"
 description: "Yapıcı kanıtların Curry-Howard yükseltmesiyle çalıştırılabilir koda (Verum / OCaml / Lean / Coq) dönüştürülmesi ve realize= üzerinden yerel bağlama sarmalayıcıları."
 locale: "tr"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "138abd368521dffd"
+canonicalSha256: "2464196067b288f7"
 slug: "/tr/docs/verification/program-extraction"
 ---
 
@@ -63,9 +63,12 @@ için hem bir `y` hem de `P(x, y)`'nin sağlandığına dair bir kanıt
 üreten bir işlevdir. *Hesaplama içeriği* `λ x → y` işlevinin
 kendisidir; geri kalan her şey doğrulayıcının kanıtıdır.
 
-`verum extract` kanıtı atar (`@extract` / `@extract_witness`) veya
-bunu bir çalışma zamanı sözleşmesi olarak korur (`@extract_contract`),
-ardından işlevi seçtiğiniz hedefte üretir.
+`verum extract`, üretilen üstbilgi yorumunda çıkarım türünü etiketler
+(`@extract` / `@extract_witness` / `@extract_contract`) ve seçtiğiniz
+hedef için bir iskele (scaffold) üretir. (Mevcut yayıcıda her üç
+işaretçi de aynı `emit_scaffold` gövde indirgemesini kullanır ve
+`@extract_contract` için çalışma zamanı sözleşme doğrulamaları sentezlemez
+ya da `@extract_witness` için bir kanıt gövdesi çıkarmaz.)
 
 ### Bunun pratikte önemi {#why-this-matters-in-practice}
 
@@ -83,9 +86,9 @@ ardından işlevi seçtiğiniz hedefte üretir.
 
 | İşaretçi | Ne üretilir | Tipik kullanım |
 |----------|-------------|----------------|
-| `@extract` | tam işlev gövdesi veya kanıt terimi | doğrulanmış ön/son koşullara sahip somut algoritmalar |
-| `@extract_witness` | yalnızca varoluşsal tanık (witness) | yapıcı varlık kanıtları (karar yordamları) |
-| `@extract_contract` | işlev gövdesi + iyileştirmeden türetilen çalışma zamanı sözleşmesi | FFI / daha az türlenmiş sınırları geçen kod |
+| `@extract` | bildirim gövdesi (indirgenmiş saf çekirdek veya iskele) | doğrulanmış ön/son koşullara sahip somut algoritmalar |
+| `@extract_witness` | bildirim önerme ifadesi (üstbilgide `@extract_witness` olarak etiketlenir) | yapıcı varlık belirtimleri |
+| `@extract_contract` | üstbilgide `@extract_contract` olarak etiketlenen bildirim gövdesi (çalışma zamanı sözleşme doğrulaması sentezi henüz üretilmez) | sözleşme koruma için işaretlenen sınır bildirimleri |
 
 Her işaretçi şunları kabul eder:
 
@@ -94,8 +97,8 @@ Her işaretçi şunları kabul eder:
 - Gövdeyi sentezlemek yerine elle yazılmış bir yerel işleve devreden
   isteğe bağlı **`realize="<fn_name>"`** anahtar sözcüğü.
 
-Tek bir bildirim birden fazla `@extract` işaretçisi taşıyabilir; her
-biri kendi hedefinin dizininde ayrı bir dosya üretir.
+Tek bir bildirim birden fazla `@extract` işaretçisi taşıyabilir; tüm
+hedefler tek bir düz çıktı dizinine (`extracted/<decl>.<ext>`) yazar.
 
 ### 2.1 `@extract` — tam gövde çıkarımı {#2-1-extract-full-body-extraction}
 
@@ -111,17 +114,21 @@ public fn factorial(n: Int { self >= 0 }) -> Int
 }
 ```
 
-`verum extract` sonrasında `extracted/factorial.vr` dosyası
-`verum check` üzerinden yeniden doğrulanır; hedefi `lean` olarak
-değiştirirseniz `lake` altında yeniden denetlenebilen bir Lean 4
-dosyası elde edersiniz.
+`verum extract` sonrasında `extracted/factorial.vr` dosyası Verum hedef
+iskelesini üretir. Verum dışındaki hedefler (`ocaml`, `lean`, `coq`)
+için `emit_scaffold` şu anda parametre listelerini veya dönüş türlerini
+indirgemeden sıfır argümanlı birim iskeleleri (`let factorial () = …`,
+`def factorial : Unit := …`, `Definition factorial := … .`) üretir;
+dolayısıyla parametreli bildirimler `dune`, `lake` veya `coqc` altında
+derlenmeden önce parametrelerin bağlanmasını gerektirir.
 
 ### 2.2 `@extract_witness` — yalnızca tanık çıkarımı {#2-2-extractwitness-witness-only-extraction}
 
-Bir değerin *varlığının* kanıt olduğu ve alt akışta yalnızca değerin
-kendisine ihtiyaç duyulduğu durumlarda kullanın. Kanıt yükümlülükleri
-hedef dosyada yeniden yayılmaz, Verum doğrulama merdiveninde
-çözümlenir.
+Yapıcı teoremleri tanık çıkarımı için işaretlemek üzere kullanın.
+Mevcut yayıcıda `collect_extract_requests`, `proof` gövdesinden
+çalıştırılabilir bir tanık sentezlemek yerine teoremin `proposition`
+ifadesini `@extract_witness` ile etiketlenmiş sıfır argümanlı bir
+iskeleye indirger:
 
 ```verum
 @extract_witness(coq)
@@ -133,15 +140,10 @@ public theorem isqrt(n: Int { self >= 0 }) -> Int
 }
 ```
 
-Coq çıktısı tamsayı karekökü döndüren tek bir `Definition`
-bildirimidir; `ensures` yan tümcesi yükümlülükleri Verum kanıt
-derleminde kalır.
-
 ### 2.3 `@extract_contract` — sözleşme koruyucu çıkarım {#2-3-extractcontract-contract-preserving-extraction}
 
-İyileştirmenin çalışma zamanında yük taşıdığı durumlarda — tipik olarak
-bir FFI sınırında veya tüketicinin doğrulayıcıyı çalıştıramadığı bir
-ortamda — kullanın:
+İyileştirmenin bir FFI sınırında veya daha az türlenmiş bir sınırda
+denetlenmesinin amaçlandığı bir bildirimi işaretler:
 
 ```verum
 @extract_contract(ocaml)
@@ -151,9 +153,10 @@ public fn safe_divide(
 ) -> Int { a / b }
 ```
 
-OCaml çıktısı gövdeyi, sözleşme ihlalinde tetiklenen bir doğrulama
-(assertion) ile korur. `@extract` (`_contract` olmadan) üretiminde
-iyileştirme silinirdi; `_contract` biçimi güvenlik ağını korur.
+Mevcut yayıcıda (`emit_scaffold`), `@extract_contract` işaretçi türünü
+dosya üstbilgi yorumuna kaydeder ve `@extract` ile aynı indirgenmiş
+gövde iskelesini üretir — otomatik çalışma zamanı doğrulama enjeksiyonu
+henüz üretilmez.
 
 ## 3. Hedefler ve hedefe özel kurallar {#3-targets-and-per-target-conventions}
 
@@ -232,11 +235,12 @@ OCaml, Verum'a göre daha katı tanımlayıcı kurallarına sahiptir:
   (örneğin `1foo` → `_1foo`).
 - Kullanıcı tanımlı adlardaki alfasayısal olmayan karakterler `_` ile
   eşlenir (örneğin `plus.comm` → `plus_comm`).
-- Büyük harfle başlayan adlar korunur (OCaml bunları varyant
-  yapıcıları olarak kabul eder).
+- Üst düzey OCaml bağlama adları (`mangle_ocaml_ident`), başında
+  ASCII büyük harf bulunan adların önüne `_` ekler ve ilk harfi
+  küçültür (örneğin `Foo` → `_foo`); buna karşın ifade düzeyindeki
+  `ocaml_lower::mangle_ident` büyük harfli varyant yapıcılarını korur.
 
-Lean ve Coq, Verum'un sözcük çözümleyicisinin kabul ettiği tanımlayıcılar
-için düzenleme gerektirmez.
+Lean ve Coq yayıcıları tanımlayıcıları düzenlemez (mangle etmez).
 
 ### 3.3 Dizge kaçış dizileri {#3-3-string-escaping}
 
@@ -281,16 +285,17 @@ kaybetmeden bağlamak için kullanılır.
 | Lean   | `def name : Unit := native_fn ()` |
 | Coq    | `Definition name := native_fn tt.` |
 
-### 4.3 Uygulamalı örnek — X25519 bağlaması {#4-3-worked-example-x25519-binding}
+### 4.3 Uygulamalı örnek — yerel `realize` bağlaması {#4-3-worked-example-x25519-binding}
 
 ```verum
-// `core/security/ecc/x25519.vr`, X25519 skaler çarpımı için doğrulanmış
-// bir yüzey sunar. Gerçek nokta aritmetiği, çalışma zamanının hedefe
-// göre seçtiği `verum.x25519.scalar_mult` çalışma zamanı içsel işlevi
-// tarafından sağlanır (varsayılan olarak fiat-crypto, desteklenen
-// CPU'larda donanım-AES varyantları).
+// Bir X25519 skaler çarpımı sarmalayıcısı için açıklayıcı
+// `@extract(ocaml, realize = ...)` bağlaması (stdlib içinde
+// `core/security/ecc/x25519.vr`, `@extract` yerine doğrudan
+// `@intrinsic("verum.x25519.scalar_mult")` üzerinden bağlanır).
+// Açıkça `ocaml` geçmek `.ml` çıktısını seçer; hedefi atlamak
+// varsayılan olarak `verum` (`.vr`) çıktısını seçer.
 
-@extract(realize = "verum_runtime_x25519_scalar_mult")
+@extract(ocaml, realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519_scalar_mult(
     scalar: [Byte; 32],
     u:      [Byte; 32]
@@ -308,7 +313,7 @@ public fn x25519_scalar_mult(
 ```ocaml
 (* Extracted by `verum extract` (no body — signature-only scaffold) *)
 (* Source declaration: x25519_scalar_mult :: src/main.vr            *)
-(* Extraction kind:    @extract(verum)                              *)
+(* Extraction kind:    @extract(ocaml)                              *)
 (* Realize binding: delegates to native `verum_runtime_x25519_scalar_mult`. *)
 (* @extracted (realize) *)
 let x25519_scalar_mult () = verum_runtime_x25519_scalar_mult ()
@@ -347,14 +352,13 @@ verum extract [<file.vr>] [--output <dir>]
 
 Çıkış kodları:
 
-- `0` — tamamlandı (hiç işaretçi bulunmasa bile; bu durumda
-  `info: no @extract markers found` iletisini alırsınız).
-- sıfır dışı — G/Ç hatası, ayrıştırma hatası veya sert CLI argüman hatası.
+- `0` — tamamlandı (hiç işaretçi bulunmadığında veya ayrıştırılamayan
+  tekil dosyalar `skipped` olarak sayıldığında dahil).
+- sıfır dışı — G/Ç hatası veya sert CLI argüman hatası.
 
-CLI artımlı derleme dostudur: değişmemiş bir kaynak üzerinde yeniden
-çalıştırmak bayt düzeyinde özdeş çıktı üretir (hem dosya taraması hem de
-üretilen iskele için belirlenimci sıralama). Bunu normal bir `make` tarzı
-bağımlılık olarak derleme grafiğinize bağlayabilirsiniz.
+`discover_vr_files`, proje ağacını `walkdir::WalkDir` aracılığıyla
+(sıralı değil, dosya sistemi sırasıyla) dolaşır ve çıkarılan her
+bildirim için `<output>/<decl>.<ext>` konumuna bir dosya yazar.
 
 ## 6. Denetim izi ve güvenilir sınır {#6-audit-trail-and-trusted-boundary}
 
@@ -417,19 +421,19 @@ public fn safe_div(
 ) -> Int { a / b }
 ```
 
-CI ardışık düzeni:
+CI ardışık düzeni (herhangi bir Verum dışı birim iskelesine parametre imzalarını bağladıktan sonra):
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/safe_div.v
-lake build build/extracted/safe_div.lean
 verum check build/extracted/safe_div.vr
 ```
 
-### 8.2 İyileştirme koruyucu FFI dışa aktarımı {#8-2-refinement-preserving-ffi-export}
+### 8.2 FFI dışa aktarımlarını `@extract_contract` ile işaretleme {#82-refinement-preserving-ffi-export}
 
-Tüketici doğrulayıcıyı çalıştıramadığında iyileştirmenin çalışma zamanı
-denetimine dönüşmesi için `@extract_contract` kullanın:
+Alt akış incelemesinin ve araçların iyileştirmenin sözleşme taşıdığını
+bilmesi için sınır bildirimlerini `@extract_contract` ile etiketleyin
+(mevcut `emit_scaffold` uygulamasının henüz çalışma zamanı doğrulamaları
+sentezlemeden üstbilgi yorumuna `@extract_contract` kaydettiğini unutmayın):
 
 ```verum
 @extract_contract(ocaml)
@@ -438,10 +442,6 @@ public fn rope_index(
     i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
-
-OCaml dosyası çalışma zamanında sınırı doğrular — daha az türlenmiş
-bir ortamdan gelen çağrılar tanımsız davranış yerine temiz bir panik
-alır.
 
 ### 8.3 Doğrulanmış belirtim, elle ayarlanmış uygulama {#8-3-verified-spec-hand-tuned-implementation}
 
@@ -482,9 +482,10 @@ kullanışlıdır.
   `Eq`, OCaml'da `=`, Lean'da `==` (Decidable çalışma zamanı eşitliği),
   Coq'ta `=?` (mathcomp Bool eşitliği) olarak indirgenir. Belirli bir
   yüzeye güvenmeden önce §3.1'deki kapsama tablosunu okuyun.
-- **Düzenlenmiş tanımlayıcılar.** OCaml çıktısı `plus.comm` adını
-  `plus_comm` olarak düzenler. Çıkarılan ada harici Coq/Lean'dan
-  başvuruyorsanız düzenlenmiş biçimi kullanın.
+- **Düzenlenmiş tanımlayıcılar (yalnızca OCaml).** Üst düzey OCaml
+  çıktısı `plus.comm` adını `plus_comm` ve başında büyük harf bulunan
+  `Foo` adını `_foo` olarak düzenler. Lean ve Coq yayıcıları Verum
+  tanımlayıcı adlarını düzenleme yapmadan olduğu gibi korur.
 - **Match korumaları (guards) geri çevrilir.** `when` korumalı bir
   `match` kolu indirgeyiciden `None` döndürür (zarif geri dönüş).
   Kısmi indirgeyicinin işleyebilmesi için gövde içinde iç içe `if`

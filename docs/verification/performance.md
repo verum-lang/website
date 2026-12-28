@@ -146,7 +146,8 @@ source of solver runaway. SMT solvers handle them via
 *instantiation*: each time the solver finds a term matching a
 trigger pattern, it instantiates the quantifier at that term.
 
-Verum's translator (`verum_smt::translate::PatternExtractor`)
+Verum's translator (internal `PatternExtractor` in `verum_smt::translate`,
+surfacing public `TriggerDiagnostic` records)
 extracts triggers automatically from quantifier bodies — there is no
 manual trigger attribute in the surface syntax. When a quantifier body
 only contains interpreted operators or nested unbounded binders,
@@ -342,7 +343,9 @@ Cache entries are invalidated when:
 - The SMT backend version changes.
 - The formula's obligation hash doesn't match.
 - The kernel version bumps (schema change).
-- Manually via `verum smt-stats --reset`.
+- Manually by removing `.verum/verify-cache` or running `verum clean --all`
+  (note that `verum smt-stats --reset` clears only `smt-stats.json` routing
+  telemetry, not cached SMT verdicts).
 
 ---
 
@@ -384,9 +387,10 @@ The `--dump-smt` output is directly replayable:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … queries dumped to /tmp/queries/query-*.smt2 …
+# … queries dumped as /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (prefixes: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -411,12 +415,19 @@ Some obligations are genuinely expensive. Examples:
 
 The escape valve is **strategy demotion**: run this obligation
 at `Formal` strategy in CI (fast build) and at `Certified`
-strategy only on release branches. Configure per-module overrides in
-`verum.toml`:
+strategy only on release branches. Configure named profiles under
+`[verify.profiles.<name>]` in `verum.toml` (selected via
+`verum verify --verify-profile <name>`; note that per-module
+`[verify.modules."..."]` tables are parsed as forward-looking manifest
+entries and are not yet wired into verification dispatch):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

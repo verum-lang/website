@@ -4,7 +4,7 @@ title: "Taktik DSL"
 description: "Verum belgeleri: Taktik DSL."
 locale: "tr"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a5f2a62efbc4f1db"
+canonicalSha256: "8288e313aa223c03"
 slug: "/tr/docs/verification/tactic-dsl"
 ---
 
@@ -120,9 +120,10 @@ flowchart LR
 ```
 
 Yüzey taktik ifadeleri (`grammar/verum.ebnf` içindeki `tactic_expr`),
-`verum_smt::user_tactic::TacticExpr` içine ayrıştırılır,
-`compile_tactic` aracılığıyla iç `TacticCombinator` ağaçlarına derlenir
-ve yürütmeden önce `verum_smt::tactic_laws::normalize()` üzerinden
+`verum_ast::decl::TacticExpr` içine ayrıştırılır (iç
+`verum_smt::user_tactic::TacticExpr` temsilinden farklıdır),
+`compile_tactic` aracılığıyla `TacticCombinator` ağaçlarına derlenir ve
+yürütmeden önce `verum_smt::tactic_laws::normalize()` üzerinden
 normalleştirilir.
 
 Verum standart kütüphanesi düzeyinde (`core.math.tactics`), taktik
@@ -310,16 +311,17 @@ tactic ring_or_smt() {
     try { ring } else { smt }
 }
 
-// Sabit noktaya kadar tekrarla veya N yinelemeyle sınırla.
+// Sabit noktaya kadar tekrarla (`repeat(n)`, grammar/verum.ebnf içinde
+// ayrılmıştır ve henüz verum_fast_parser tarafından kabul edilmez).
 tactic simplify_loop() {
-    repeat { simp };
-    repeat(5) { simp }
+    repeat { simp }
 }
 
-// Kalan her açık hedefe uygula veya 0 tabanlı tek bir hedefe odaklan.
+// Kalan her açık hedefe uygula veya etkin hedefe odaklan (`focus(n)`,
+// grammar/verum.ebnf içinde ayrılmıştır ve henüz verum_fast_parser tarafından kabul edilmez).
 tactic finish_goals() {
     all_goals { auto };
-    focus(0) { assumption }
+    focus { assumption }
 }
 ```
 
@@ -446,13 +448,18 @@ anlık görüntüyü geriye dönük olarak değiştirmez.
 
 ---
 
-## 6. Çerçeve aksiyomu farkındalıklı taktikler {#6-framework-axiom-aware-tactics}
+## 6. Çerçeve aksiyomu farkındalıklı kanıtlar ve taktikler {#6-framework-axiom-aware-tactics}
 
-Bir taktik, kapanış adımı olarak bir `@framework` aksiyomuna atıfta
-bulunabilir:
+`@framework(id, "citation")` özniteliklerini `axiom`, `theorem`, `lemma`
+veya `corollary` bildirimlerine yerleştirin (`verum_fast_parser` şu anda
+`tactic` öğelerindeki dış öznitelikleri düşürmektedir ve
+`verum audit --framework-axioms` komutu `Theorem`, `Lemma`, `Corollary`
+ve `Axiom` bildirimlerini inceler):
 
 ```verum
 @framework(baez_dolan, "HDA §4.2")
+axiom baez_dolan_aut_g2() -> Bool;
+
 tactic g2_symmetry() {
     by_axiom("baez_dolan_aut_g2")
 }
@@ -579,10 +586,12 @@ verum verify src/tactics_test.vr
 Beş pratik kuralı izleyerek özel taktikleri öngörülebilir ve
 sürdürülebilir tutun:
 
-1. **`repeat` döngülerini sınırlayın.** Sınırsız `repeat { smt }`,
-   karar verilemez hedeflerde sonsuz döngüye girebilir; `repeat(10) { simp }`
-   kullanmayı veya hata verebilecek adımları `try { ... } else { ... }`
-   içine sarmayı tercih edin.
+1. **`repeat` döngülerini koruyun.** Sınırsız `repeat { smt }`,
+   karar verilemez hedeflerde sonsuz döngüye girebilir; sonlanan
+   sadeleştirme adımlarını kullanmayı veya hata verebilecek adımları
+   `try { ... } else { ... }` içine sarmayı tercih edin (sınırlı
+   `repeat(n)` biçiminin EBNF içinde ayrıldığını ve henüz
+   ayrıştırılmadığını unutmayın).
 2. **Kırılgan hipotez adlarından kaçının.** Kullanıcılar yerel bağlamaları
    yeniden adlandırır; yerel değişken adlarını sabit kodlamak yerine
    önerme biçimine göre arama yapan taktikleri (`assumption`,

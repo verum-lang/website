@@ -4,7 +4,7 @@ title: 证明校验中的可靠性门控
 description: "Verum 文档：证明校验中的可靠性门控。"
 locale: "zh"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/zh/docs/verification/soundness-gates"
 ---
 
@@ -77,7 +77,7 @@ fn main() {
 
 ### `Rewrite { hypothesis, ... }` — 通过等式替换 {#rewrite-hypothesis-substitution-via-equality}
 
-路径：`try_rewrite`（proof_search）与 `try_rewrite_at`。
+路径：`proof_search` 中的 `try_rewrite`（接收 `target: Option<&Text>` 以同时处理目标与假设重写）。
 
 具名假设通过 `find_hypothesis_index` 解析。解析得到的假设在结构上必须是 `Binary { op: Eq, .. }`；否则门控返回 `"rewrite: hypothesis '<name>' is not an equality"`。这里不会忽略名称去扫描第一个等式——系统尊重用户的假设选择，包括当该选择错误时给出精确诊断。
 

@@ -5,7 +5,7 @@ description: "Dokładna własność sterty, obsługiwane asercje separacji oraz 
 slug: "/pl/docs/verification/separation-logic"
 locale: "pl"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "6c5e2ee53c477d45"
+canonicalSha256: "e8338af9d44f4fb7"
 ---
 
 # Logika separacji {#separation-logic}
@@ -47,7 +47,7 @@ fn main() {
 
 | Warstwa | Lokalizacja | Co zapewnia |
 |---|---|---|
-| Algebraiczny model logiki separacji | [`core.logic.separation`](/pl/docs/stdlib/logic) | Czyste typy danych Verum (`HeapAssertion`, koniunkcja rozłączna, model reguły ramowej) dla narzędzi użytkownika i testów |
+| Algebraiczny model logiki separacji | [`core.logic.separation`](/pl/docs/stdlib/logic) | Czyste typy danych Verum (`HeapPredicate`, koniunkcja rozłączna, model reguły ramowej) dla narzędzi użytkownika i testów |
 | Koder wynikania SMT (ta strona) | `verum_smt::separation_logic::SepLogicEncoder` | Zautomatyzowane sprawdzenia solvera (`Valid` / `Invalid` / `Unknown`) nad asercjami `PartialHeap` |
 | Trójki sterty na poziomie programu | `verum_verification::separation_logic::verify_triple` | Sprawdzanie pojedynczych jawnych poleceń sterty nad tą samą algebrą przestrzenną |
 | Zaufana akceptacja dowodu | `verum_kernel` | Niezależna ponowna weryfikacja przez jądro wymagana dla certyfikowanych roszczeń dowodowych |

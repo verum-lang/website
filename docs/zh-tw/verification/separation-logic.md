@@ -5,7 +5,7 @@ description: "精確的堆積所有權、支援的分離斷言，以及 SMT 蘊�
 slug: "/zh-tw/docs/verification/separation-logic"
 locale: "zh-tw"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "6c5e2ee53c477d45"
+canonicalSha256: "e8338af9d44f4fb7"
 ---
 
 # 分離邏輯 {#separation-logic}
@@ -46,7 +46,7 @@ fn main() {
 
 | 層級 | 位置 | 提供的能力 |
 |---|---|---|
-| 代數分離邏輯模型 | [`core.logic.separation`](/zh-tw/docs/stdlib/logic) | 供使用者工具與測試使用的純 Verum 資料型別（`HeapAssertion`、分離合取、框架規則模型） |
+| 代數分離邏輯模型 | [`core.logic.separation`](/zh-tw/docs/stdlib/logic) | 供使用者工具與測試使用的純 Verum 資料型別（`HeapPredicate`、分離合取、框架規則模型） |
 | SMT 蘊涵編碼器（本頁） | `verum_smt::separation_logic::SepLogicEncoder` | 針對 `PartialHeap` 斷言執行自動求解器檢查（`Valid` / `Invalid` / `Unknown`） |
 | 程式層級堆積三元組 | `verum_verification::separation_logic::verify_triple` | 基於相同空間代數的單一顯式堆積指令檢查 |
 | 可信證明採信 | `verum_kernel` | 認證證明宣稱所需的獨立核心重新檢查 |

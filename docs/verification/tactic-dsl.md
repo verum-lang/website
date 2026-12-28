@@ -113,7 +113,8 @@ flowchart LR
 ```
 
 Surface tactic expressions (`grammar/verum.ebnf` `tactic_expr`) parse
-into `verum_smt::user_tactic::TacticExpr`, compile into internal
+into `verum_ast::decl::TacticExpr` (distinct from the internal
+`verum_smt::user_tactic::TacticExpr` representation), compile into
 `TacticCombinator` trees via `compile_tactic`, and normalize through
 `verum_smt::tactic_laws::normalize()` before execution.
 
@@ -302,16 +303,17 @@ tactic ring_or_smt() {
     try { ring } else { smt }
 }
 
-// Repeat until fixpoint, or bound to N iterations.
+// Repeat until fixpoint (`repeat(n)` is reserved in grammar/verum.ebnf
+// and not yet accepted by verum_fast_parser).
 tactic simplify_loop() {
-    repeat { simp };
-    repeat(5) { simp }
+    repeat { simp }
 }
 
-// Apply to every remaining open goal, or focus a single 0-indexed goal.
+// Apply to every remaining open goal, or focus the active goal (`focus(n)`
+// is reserved in grammar/verum.ebnf and not yet accepted by verum_fast_parser).
 tactic finish_goals() {
     all_goals { auto };
-    focus(0) { assumption }
+    focus { assumption }
 }
 ```
 
@@ -435,12 +437,17 @@ the proof state do not retroactively mutate an earlier snapshot.
 
 ---
 
-## 6. Framework-axiom-aware tactics
+## 6. Framework-axiom-aware proofs and tactics {#6-framework-axiom-aware-tactics}
 
-A tactic may cite a `@framework` axiom as a closing step:
+Place `@framework(id, "citation")` attributes on `axiom`, `theorem`,
+`lemma`, or `corollary` declarations (`verum_fast_parser` currently drops
+outer attributes on `tactic` items, and `verum audit --framework-axioms`
+inspects `Theorem`, `Lemma`, `Corollary`, and `Axiom` declarations):
 
 ```verum
 @framework(baez_dolan, "HDA §4.2")
+axiom baez_dolan_aut_g2() -> Bool;
+
 tactic g2_symmetry() {
     by_axiom("baez_dolan_aut_g2")
 }
@@ -565,9 +572,10 @@ verum verify src/tactics_test.vr
 Keep custom tactics predictable and maintainable by following five
 practical rules:
 
-1. **Bound `repeat` loops.** Unbounded `repeat { smt }` can spin on
-   undecidable goals; prefer `repeat(10) { simp }` or wrap fallible
-   steps in `try { ... } else { ... }`.
+1. **Guard `repeat` loops.** Unbounded `repeat { smt }` can spin on
+   undecidable goals; prefer terminating simplification steps or wrap
+   fallible steps in `try { ... } else { ... }` (note that bounded
+   `repeat(n)` is reserved in EBNF and not yet parsed).
 2. **Avoid brittle hypothesis names.** Users rename local bindings;
    prefer tactics that search by proposition shape (`assumption`,
    `contradiction`, `rewrite`) rather than hard-coding local variable

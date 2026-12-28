@@ -4,7 +4,7 @@ title: Отражение уточнений
 description: "Чистые функции становятся определениями SMT, чтобы типы-уточнения и теоремы могли использовать словарь, уже заданный в вашей программе."
 locale: "ru"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/ru/docs/verification/refinement-reflection"
 ---
 
@@ -192,13 +192,12 @@ Other reflections are unaffected.
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-Трасса называет тактику, цель, с которой она столкнулась, способ инстанцирования леммы и — при неудаче унификации — обе стороны несовпадения. См. **[Честность доказательств](/ru/docs/verification/proof-honesty)** о более широкой дисциплине, к которой это относится.
+`VERUM_TRACE_PROOFS=1` регистрирует каждый выполненный шаг тактики для её
+активной цели (`-> OK, N subgoal(s)` или `-> ERR ...`) из `verum_smt::proof_search`.
+См. **[Честность доказательств](/ru/docs/verification/proof-honesty)** о более широкой дисциплине, к которой это относится.
 
 ## Граница отражения {#current-boundary}
 

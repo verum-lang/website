@@ -4,7 +4,7 @@ title: 量的型（Atkey QTT）
 description: "Verum ドキュメント: 量的型（Atkey QTT）。"
 locale: "ja"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/ja/docs/verification/quantitative-types"
 ---
 
@@ -121,14 +121,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 ファントム幅 (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width はコンパイル時添字 — 型内で使用され、実行時には存在しない。
-    // 生成されるコードからは完全に消去される。
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width はコンパイル時の `meta` パラメータ（自動的に Quantity::Zero）—
+    // 型内で使用され、生成されるコードからは完全に消去される。
     sha256_of(buf)
 }
 
 // QTT 使用量チェッカによって検出（`ViolationKind::ErasedUsedAtRuntime`）:
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width は q=0 であり、
                                    // 値レベル（計算上）の位置には出現できない。
 }
@@ -170,7 +170,7 @@ public fn protocol_step(
 - **`attr_validation.rs` での配置対象は制限されていません。** パラメータ以外の項目に `@quantity(...)` を配置しても、属性検証では拒否されません。
 - **認識されない引数は `Quantity::Omega` にフォールバックします。** `QuantityAttr::from_attribute`（`crates/verum_ast/src/attr/typed.rs`）は未知の表記や引数の個数誤りに対して `Maybe::None` を返します。型推論が `extract_quantity_from_attrs`（`crates/verum_types/src/infer/helpers.rs`）を呼び出す際、有効に構文解析された `@quantity(...)` を持たないパラメータは、コンパイルを中断することなく既定で無制限（`Quantity::Omega`）になります。
 - **裸の数値形式は構文解析されません。** `@0` および `@1` はパーサーで `error<E013>: invalid attribute: missing attribute name after @` として失敗します。`@quantity(...)` 属性形式を使用してください。
-- **本体の使用量チェックは助言的な警告を出力します。** 関数本体の型推論後（`crates/verum_types/src/infer/modules.rs`）、コンパイラは `meta` ジェネリックパラメータを `Quantity::Zero` として、通常のパラメータを `@quantity(...)` に基づいて登録し、文および末尾式を走査して（`walk_stmt_for_qtt_usage` および `qtt_walker::walk_expr`）、`verum_types::qtt_usage::check_usage` で使用量を検証します。違反（`OverUse`、`UnderUse`、`BranchDisagreement`、`ErasedUsedAtRuntime`）はハードなコンパイルエラーではなく、助言的なトレーシング警告として出力されます。
+- **本体の使用量チェックは助言的な警告を出力します。** 関数本体の型推論後（`crates/verum_types/src/infer/modules/function_scope.rs`）、コンパイラは `meta` ジェネリックパラメータを `Quantity::Zero` として、通常のパラメータを `@quantity(...)` に基づいて登録し、文および末尾式を走査して（`walk_stmt_for_qtt_usage` および `qtt_walker::walk_expr`）、`verum_types::qtt_usage::check_usage` で使用量を検証します。違反（`OverUse`、`UnderUse`、`BranchDisagreement`、`ErasedUsedAtRuntime`）はハードなコンパイルエラーではなく、助言的なトレーシング警告として出力されます。
 :::
 
 内部的には、`verum_types::ty::Quantity` が `Type::Quantified { inner, quantity }` とともに `Zero`、`One`、`Omega`、`AtMost(n)`、および `Graded(n)` を表現します。`crates/verum_types/src/qtt_usage.rs` 内の独立した使用量トラッカは McBride 2016 に従い、逐次合成では観測された実行時回数を合算し、分岐合成（`if` / `match`）ではアーム間の最悪ケース最大値を取り、`assert_branches_agree` によって線形（`One`）束縛子がすべての分岐で同じ回数消費されることを検査します。

@@ -4,7 +4,7 @@ title: "證明"
 description: "Verum 文件：證明。"
 locale: "zh-tw"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/zh-tw/docs/verification/proofs"
 ---
 
@@ -105,17 +105,17 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 |------|------|
 | `cubical`         | 路由至方體正規化器 |
 | `category_simp`   | 範疇論改寫 |
-| `category_law`    | 依名稱套用範疇律 |
+| `category_law`    | 在目標上自動套用範疇律（`category_law<C>()`，無律名稱引數） |
 | `descent_check`   | 驗證下降（descent）風格的性質 |
 
 ### 組合子 {#combinators}
 
 ```
 try { T } [else { T' }]      // 嘗試 T，失敗時回退至 T'
-repeat [(n)] { T }           // 最多套用 T 共 n 次（或直到不動點）
+repeat { T }                 // 套用 T 直到不動點（有界 repeat(n) 在 EBNF 中為保留語法）
 first { T1; T2; ... }        // 依序嘗試替代方案，於首次成功時停止
 all_goals { T }              // 對所有剩餘目標套用 T
-focus(n) { T }               // 僅對第 n 個目標套用 T
+focus { T }                  // 對焦點目標套用 T（focus(n) 在 EBNF 中為保留語法）
 ```
 
 ### 結構化證明關鍵字 {#structured-proof-keywords}
@@ -155,7 +155,7 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 正因如此，策略位於 Verum 可信計算基（TCB）的*外部*——有缺陷的策略要麼無法建構證明項，要麼會建構出型別錯誤的證明項而被核心拒絕；它絕不可能讓錯誤的定理蒙混過關。
 
-`@verify(certified)` 還會透過正交驗證技術執行交叉驗證（透過 `verum_smt::backend_switcher` 中的 `solve_cross_validate`）以及核心形成檢查。封閉的原生證明憑證使用透過 `verum check-proof` 重新檢查的 `.vproof` / `verum-native/1` 格式。請注意 `verum export` 支援 `typed-ir` 與 `owl2-fs`，並會在寫入任何檔案之前以結束代碼 `106` 拒絕外部證明輔助器格式（Lean、Coq、Agda、Dedukti、Metamath）——請參閱[證明匯出](./proof-export.md)。完整規則集合請參閱**[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)**，而假設結果如何在語料庫間進行稽核則請參閱**[框架公理](/zh-tw/docs/verification/framework-axioms)**。
+`@verify(certified)` 還會透過正交驗證技術執行交叉驗證（透過 `verum_smt::portfolio_executor` 中的 `solve_cross_validate`）以及核心形成檢查。封閉的原生證明憑證使用透過 `verum check-proof` 重新檢查的 `.vproof` / `verum-native/1` 格式。請注意 `verum export` 支援 `typed-ir` 與 `owl2-fs`，並會在寫入任何檔案之前以結束代碼 `106` 拒絕外部證明輔助器格式（Lean、Coq、Agda、Dedukti、Metamath）——請參閱[證明匯出](./proof-export.md)。完整規則集合請參閱**[架構 → 可信核心](/zh-tw/docs/architecture/trusted-kernel)**，而假設結果如何在語料庫間進行稽核則請參閱**[框架公理](/zh-tw/docs/verification/framework-axioms)**。
 
 ## 攜帶證明位元組碼 {#proof-carrying-bytecode}
 
@@ -206,7 +206,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### 反證法 {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ……從 len() 的定義推導出矛盾
@@ -217,7 +217,7 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 ## 策略擴充性 {#tactic-extensibility}
 
-使用者可以使用 `tactic` 宣告關鍵字（`grammar/verum.ebnf` 的 `tactic_decl`）定義可重用的自訂策略：
+使用者可以使用 `tactic` 宣告關鍵字（`grammar/verum.ebnf` 的 `tactic_decl`）定義可重用的自訂策略。請注意，從 `proof by custom_tactic()` 直接分派自訂具名策略的證明搜尋目前尚未接入 `verum verify`（請參閱[策略 DSL](./tactic-dsl.md)）：
 
 ```verum
 tactic ring_then_smt() {

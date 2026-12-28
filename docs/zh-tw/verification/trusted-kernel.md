@@ -4,7 +4,7 @@ title: 可信核心
 description: "Verum 文件：可信核心。"
 locale: "zh-tw"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/zh-tw/docs/verification/trusted-kernel"
 ---
 
@@ -424,10 +424,12 @@ Infinity 與 Choice 未被任何目前的核心規則使用。因此這七條規
 
 各核心的判定結果為 `Result<(), CheckError>`（接受 = `Ok`，
 拒絕 = 帶有具型別 `CheckError` 的 `Err`）。差異化閘道會呼叫
-`KernelRegistry::verify_all(cert)`，收集各核心的結果並產生
-`AgreementVerdict`：`Unanimous`（所有核心皆接受）、
-`UnanimousReject`（所有核心皆拒絕），或
-`Disagreement { accepting, rejecting }`（核心之間意見分歧）。
+`KernelRegistry::verify_all(cert)`，回傳
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`，
+其中 `AgreementVerdict` 包含四個變體：`Unanimous`（所有核心皆接受）、
+`UnanimousReject`（所有核心皆拒絕）、
+`Disagreement { accepting, rejecting }`（核心之間意見分歧），或
+`Incomplete`（無完整的一致決議）。
 意見分歧是一個調查訊號。它可能揭露實作錯誤、原則不符或不同的
 完成限制；報告必須保留該原因，而非將所有非接受結果一概併入「為假」。
 
@@ -487,7 +489,9 @@ MSFS 分類結果與框架參考書目並不會僅因出現在 crate 的其他�
 - [健全性閘道](./soundness-gates.md) —— 每個稽核閘道的
   述詞層級形式化。
 - [稽核協定](../architecture-types/audit-protocol.md) ——
-  完整的 54 道稽核閘道目錄。
+  完整的 52 道稽核閘道目錄（加上 `--no-coord` 與 `--docker` 修飾旗標；
+  於 `AuditGateRegistry::with_builtin_gates` 中註冊了 28 個內建
+  `AuditGate` 特徵實作）。
 - [架構 → 可信核心](../architecture/trusted-kernel.md) ——
   區隔的演算、求解器與假設邊界。
 - [架構 → SMT 整合](../architecture/smt-integration.md) ——

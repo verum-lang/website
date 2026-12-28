@@ -4,7 +4,7 @@ title: "Ekstrakcja programów"
 description: "Podnoszenie konstruktywnych dowodów w duchu korespondencji Curry'ego-Howarda do wykonywalnego kodu (Verum / OCaml / Lean / Coq), z natywnymi wrapperami wiązań przez realize=."
 locale: "pl"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "138abd368521dffd"
+canonicalSha256: "2464196067b288f7"
 slug: "/pl/docs/verification/program-extraction"
 ---
 
@@ -64,9 +64,12 @@ Dowód twierdzenia `∀x. ∃y. P(x, y)` jest zatem funkcją, która dla dowolne
 *Zawartością obliczeniową* jest sama funkcja `λ x → y`; wszystko
 inne to dowód dla weryfikatora.
 
-`verum extract` odrzuca to świadectwo (`@extract` / `@extract_witness`)
-albo zachowuje je jako kontrakt czasu wykonania (`@extract_contract`), a następnie
-emituje funkcję dla wybranego celu.
+`verum extract` oznacza rodzaj ekstrakcji w wyemitowanym komentarzu
+nagłówkowym (`@extract` / `@extract_witness` / `@extract_contract`) i emituje
+szkielet dla wybranego celu. (W obecnym emiterze wszystkie trzy znaczniki
+korzystają z tego samego obniżania ciała `emit_scaffold` i nie syntezują
+asercji kontraktu czasu wykonania dla `@extract_contract` ani nie ekstrahują
+ciała dowodu dla `@extract_witness`.)
 
 ### Dlaczego ma to znaczenie w praktyce {#why-this-matters-in-practice}
 
@@ -83,9 +86,9 @@ emituje funkcję dla wybranego celu.
 
 | Znacznik | Co jest emitowane | Typowe zastosowanie |
 |----------|-------------------|---------------------|
-| `@extract` | pełne ciało funkcji lub term dowodowy | konkretne algorytmy ze zweryfikowanymi warunkami wstępnymi i końcowymi |
-| `@extract_witness` | wyłącznie świadek egzystencjalny | konstruktywne dowody istnienia (procedury decyzyjne) |
-| `@extract_contract` | ciało funkcji + kontrakt czasu wykonania z uściślenia | kod przekraczający granice FFI / słabiej typowane |
+| `@extract` | ciało deklaracji (obniżony czysty rdzeń lub szkielet) | konkretne algorytmy ze zweryfikowanymi warunkami wstępnymi i końcowymi |
+| `@extract_witness` | wyrażenie zdania deklaracji (oznaczone jako `@extract_witness` w nagłówku) | konstruktywne specyfikacje istnienia |
+| `@extract_contract` | ciało deklaracji oznaczone jako `@extract_contract` w nagłówku (synteza asercji kontraktu czasu wykonania nie jest jeszcze emitowana) | deklaracje graniczne oznaczone do zachowania kontraktu |
 
 Każdy znacznik przyjmuje:
 
@@ -94,8 +97,8 @@ Każdy znacznik przyjmuje:
 - Opcjonalny argument nazwany **`realize="<fn_name>"`**, który deleguje wykonanie do
   ręcznie napisanej funkcji natywnej zamiast syntezować ciało.
 
-Pojedyncza deklaracja może posiadać wiele znaczników `@extract`; każdy z nich
-emituje osobny plik w katalogu swojego celu.
+Pojedyncza deklaracja może posiadać wiele znaczników `@extract`; wszystkie cele
+zapisują do jednego płaskiego katalogu wyjściowego (`extracted/<decl>.<ext>`).
 
 ### 2.1 `@extract` — pełna ekstrakcja ciała {#2-1-extract-full-body-extraction}
 
@@ -111,16 +114,20 @@ public fn factorial(n: Int { self >= 0 }) -> Int
 }
 ```
 
-Po uruchomieniu `verum extract` plik `extracted/factorial.vr` przechodzi ponowną walidację
-w `verum check`; zmień cel na `lean`, a otrzymasz plik Lean 4,
-który przechodzi ponowne sprawdzanie pod `lake`.
+Po uruchomieniu `verum extract`, `extracted/factorial.vr` emituje docelowy
+szkielet Verum. Dla celów innych niż Verum (`ocaml`, `lean`, `coq`),
+`emit_scaffold` emituje obecnie zeroargumentowe szkielety jednostkowe
+(`let factorial () = …`, `def factorial : Unit := …`,
+`Definition factorial := … .`) bez obniżania list parametrów ani typów
+zwracanych, więc sparametryzowane deklaracje wymagają podpięcia parametrów
+przed kompilacją w `dune`, `lake` lub `coqc`.
 
 ### 2.2 `@extract_witness` — ekstrakcja samego świadka {#2-2-extractwitness-witness-only-extraction}
 
-Użyj tego trybu, gdy dowodem jest samo *istnienie* wartości i dalej
-potrzebna jest wyłącznie ta wartość. Zobowiązania dowodowe są
-rozstrzygane na drabinie weryfikacji Verum, a nie emitowane ponownie w
-pliku docelowym.
+Użyj do oznaczania twierdzeń konstruktywnych do ekstrakcji świadka. W
+obecnym emiterze `collect_extract_requests` obniża wyrażenie `proposition`
+twierdzenia do zeroargumentowego szkieletu oznaczonego `@extract_witness`,
+zamiast syntezować wykonywalnego świadka z ciała `proof`:
 
 ```verum
 @extract_witness(coq)
@@ -132,15 +139,10 @@ public theorem isqrt(n: Int { self >= 0 }) -> Int
 }
 ```
 
-Wyjście dla Coq to pojedyncza definicja `Definition` zwracająca całkowity
-pierwiastek kwadratowy; zobowiązania klauzuli `ensures` pozostają w
-korpusie dowodów Verum.
-
 ### 2.3 `@extract_contract` — ekstrakcja z zachowaniem kontraktu {#2-3-extractcontract-contract-preserving-extraction}
 
-Użyj tego trybu, gdy uściślenie pełni kluczową rolę w czasie wykonania — zwykle na
-granicy FFI lub w środowisku, w którym odbiorca nie może uruchomić
-weryfikatora:
+Oznacza deklarację, której uściślenie ma być sprawdzane na granicy FFI
+lub słabiej typowanej granicy:
 
 ```verum
 @extract_contract(ocaml)
@@ -150,9 +152,10 @@ public fn safe_divide(
 ) -> Int { a / b }
 ```
 
-Wyjście OCaml zabezpiecza ciało asercją, która zadziała w razie
-naruszenia kontraktu. W emisji `@extract` (bez `_contract`)
-uściślenie zostałoby wymazane; forma `_contract` zachowuje tę sieć bezpieczeństwa.
+W obecnym emiterze (`emit_scaffold`) `@extract_contract` zapisuje rodzaj
+znacznika w komentarzu nagłówkowym pliku i emituje ten sam obniżony
+szkielet ciała co `@extract` — automatyczne wstrzykiwanie asercji czasu
+wykonania nie jest jeszcze generowane.
 
 ## 3. Cele i konwencje poszczególnych celów {#3-targets-and-per-target-conventions}
 
@@ -231,11 +234,12 @@ OCaml ma ostrzejsze reguły dotyczące identyfikatorów niż Verum:
   (np. `1foo` → `_1foo`).
 - Znaki inne niż alfanumeryczne w nazwach zdefiniowanych przez użytkownika mapowane są na `_`
   (np. `plus.comm` → `plus_comm`).
-- Nazwy rozpoczynające się wielką literą są zachowywane (OCaml akceptuje je jako
-  konstruktory wariantów).
+- Najwyższego poziomu nazwy wiązań OCaml (`mangle_ocaml_ident`) dodają prefiks `_`
+  przed początkową wielką literą ASCII i zamieniają ją na małą (np. `Foo` → `_foo`),
+  natomiast `ocaml_lower::mangle_ident` na poziomie wyrażeń zachowuje konstruktory
+  wariantów rozpoczynające się wielką literą.
 
-Lean i Coq nie wymagają przekształcania nazw dla identyfikatorów akceptowanych
-przez lekser Verum.
+Emitery Lean i Coq nie przekształcają identyfikatorów.
 
 ### 3.3 Sekwencje ucieczki w napisach {#3-3-string-escaping}
 
@@ -276,16 +280,16 @@ prymitywem SIMD/asemblerowym — bez utraty sprawdzonych dowodowo typów na gran
 | Lean | `def name : Unit := native_fn ()` |
 | Coq | `Definition name := native_fn tt.` |
 
-### 4.3 Praktyczny przykład — wiązanie X25519 {#4-3-worked-example-x25519-binding}
+### 4.3 Praktyczny przykład — natywne wiązanie `realize` {#4-3-worked-example-x25519-binding}
 
 ```verum
-// `core/security/ecc/x25519.vr` dostarcza zweryfikowaną powierzchnię dla
-// mnożenia skalarnego X25519. Właściwą arytmetykę punktów
-// zapewnia funkcja wbudowana `verum.x25519.scalar_mult`,
-// którą środowisko uruchomieniowe wybiera dla celu (domyślnie fiat-crypto,
-// warianty ze sprzętowym AES na wspieranych procesorach).
+// Ilustracyjne wiązanie `@extract(ocaml, realize = ...)` dla wrappera
+// mnożenia skalarnego X25519 (w bibliotece standardowej `core/security/ecc/x25519.vr`
+// wiąże się bezpośrednio przez `@intrinsic("verum.x25519.scalar_mult")`, a nie
+// `@extract`). Jawne podanie `ocaml` wybiera wyjście `.ml`; pominięcie
+// celu skutkuje wartością domyślną `verum` (`.vr`).
 
-@extract(realize = "verum_runtime_x25519_scalar_mult")
+@extract(ocaml, realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519_scalar_mult(
     scalar: [Byte; 32],
     u:      [Byte; 32]
@@ -303,7 +307,7 @@ Po wykonaniu `verum extract` wynikowy kod OCaml ma postać:
 ```ocaml
 (* Extracted by `verum extract` (no body — signature-only scaffold) *)
 (* Source declaration: x25519_scalar_mult :: src/main.vr            *)
-(* Extraction kind:    @extract(verum)                              *)
+(* Extraction kind:    @extract(ocaml)                              *)
 (* Realize binding: delegates to native `verum_runtime_x25519_scalar_mult`. *)
 (* @extracted (realize) *)
 let x25519_scalar_mult () = verum_runtime_x25519_scalar_mult ()
@@ -342,14 +346,13 @@ verum extract [<file.vr>] [--output <dir>]
 
 Kody wyjścia:
 
-- `0` — wykonano do końca (nawet jeśli nie znaleziono znaczników; w takim
-  przypadku zobaczysz komunikat `info: no @extract markers found`).
-- niezerowy — błąd we/wy, błąd parsowania lub twardy błąd argumentów CLI.
+- `0` — wykonano do końca (w tym gdy nie znaleziono znaczników lub gdy
+  pojedyncze nieparsowalne pliki są zliczane jako `skipped`).
+- niezerowy — błąd we/wy lub twardy błąd argumentów CLI.
 
-CLI jest przyjazne dla budowania przyrostowego: ponowne uruchomienie na niezmienionym źródle
-emituje wynik identyczny co do bajtu (deterministyczna kolejność zarówno przechodzenia
-po plikach, jak i emitowanego szkieletu). Możesz wpiąć je w graf budowania jako
-zwykłą zależność w stylu `make`.
+`discover_vr_files` przechodzi drzewo projektu za pomocą `walkdir::WalkDir`
+(w kolejności systemu plików, bez sortowania) i zapisuje po jednym pliku
+na wyekstrahowaną deklarację do `<output>/<decl>.<ext>`.
 
 ## 6. Ślad audytowy i granica zaufania {#6-audit-trail-and-trusted-boundary}
 
@@ -412,19 +415,19 @@ public fn safe_div(
 ) -> Int { a / b }
 ```
 
-Potok CI:
+Potok CI (po podpięciu sygnatur parametrów do dowolnych szkieletów jednostkowych innych niż Verum):
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/safe_div.v
-lake build build/extracted/safe_div.lean
 verum check build/extracted/safe_div.vr
 ```
 
-### 8.2 Eksport FFI z zachowaniem uściśleń {#8-2-refinement-preserving-ffi-export}
+### 8.2 Oznaczanie eksportów FFI za pomocą `@extract_contract` {#82-refinement-preserving-ffi-export}
 
-Gdy odbiorca nie może uruchomić weryfikatora, użyj
-`@extract_contract`, aby uściślenie stało się sprawdzeniem w czasie wykonania:
+Oznacz deklaracje graniczne za pomocą `@extract_contract`, aby dalsze przeglądy
+i narzędzia wiedziały, że uściślenie niesie kontrakt (pamiętając, że obecny
+`emit_scaffold` zapisuje `@extract_contract` w komentarzu nagłówkowym bez
+syntezowania jeszcze asercji czasu wykonania):
 
 ```verum
 @extract_contract(ocaml)
@@ -433,9 +436,6 @@ public fn rope_index(
     i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
-
-Plik OCaml sprawdza granicę za pomocą asercji w czasie wykonania — wywołania ze
-słabiej typowanego środowiska kończą się czystym przerwaniem zamiast niezdefiniowanego zachowania.
 
 ### 8.3 Zweryfikowana specyfikacja, ręcznie dostrojona implementacja {#8-3-verified-spec-hand-tuned-implementation}
 
@@ -476,9 +476,10 @@ nadmiarowe.
   `Eq` obniża się do `=` w OCamlu, `==` w Leanie (rozstrzygalna równość
   czasu wykonania), `=?` w Coqu (równość boolowska mathcomp). Przed poleganiem
   na konkretnej postaci zapoznaj się z tabelą pokrycia w sekcji §3.1.
-- **Przekształcone identyfikatory.** Wyjście OCaml przekształca `plus.comm` na
-  `plus_comm`. Jeśli odwołujesz się do wyekstrahowanej nazwy z zewnętrznego kodu
-  Coq/Lean, użyj postaci przekształconej.
+- **Przekształcone identyfikatory (wyłącznie OCaml).** Wyjście najwyższego
+  poziomu dla OCaml przekształca `plus.comm` na `plus_comm` oraz nazwy
+  zaczynające się wielką literą `Foo` na `_foo`. Emitery Lean i Coq
+  zachowują nazwy identyfikatorów Verum dosłownie, bez przekształcania.
 - **Strażniki w `match` powodują wycofanie.** Gałąź `match` ze strażnikiem `when`
   zwraca `None` z obniżacza (łagodne wycofanie). Przebuduj kod na zagnieżdżone `if`
   wewnątrz ciała, aby częściowy obniżacz mógł go obsłużyć.

@@ -4,7 +4,7 @@ title: "Количественные типы (QTT Атки)"
 description: "Документация Verum: Количественные типы (QTT Атки)."
 locale: "ru"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/ru/docs/verification/quantitative-types"
 ---
 
@@ -121,14 +121,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Фантомная ширина (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width — индекс времени компиляции, используемый в типе и никогда в рантайме.
-    // Полностью стирается из сгенерированного кода.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width — параметр `meta` времени компиляции (автоматически Quantity::Zero) —
+    // используется в типе, полностью стирается из сгенерированного кода.
     sha256_of(buf)
 }
 
 // Отмечается проверкой использований QTT (`ViolationKind::ErasedUsedAtRuntime`):
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width имеет q=0
                                    // и не может появляться в вычислительной
                                    // позиции уровня значений.
@@ -171,7 +171,7 @@ public fn protocol_step(
 - **Размещение по целевым элементам в `attr_validation.rs` не ограничено.** Указание `@quantity(...)` на элементе, не являющемся параметром, не отклоняется при валидации атрибутов.
 - **Нераспознанные аргументы откатываются к `Quantity::Omega`.** `QuantityAttr::from_attribute` (`crates/verum_ast/src/attr/typed.rs`) возвращает `Maybe::None` для неизвестных написаний или неверного числа аргументов; когда вывод типов вызывает `extract_quantity_from_attrs` (`crates/verum_types/src/infer/helpers.rs`), параметр без корректно разобранного `@quantity(...)` получает значение по умолчанию — неограниченное количество (`Quantity::Omega`) — без остановки компиляции.
 - **Краткие числовые формы не разбираются.** `@0` и `@1` завершаются ошибкой парсера `error<E013>: invalid attribute: missing attribute name after @`; используйте форму атрибута `@quantity(...)`.
-- **Проверка использований в теле выдаёт рекомендательные предупреждения.** После вывода типов тела функции (`crates/verum_types/src/infer/modules.rs`) компилятор регистрирует `meta`-параметры обобщений как `Quantity::Zero`, а обычные параметры — согласно `@quantity(...)`, обходит операторы и хвостовые выражения (`walk_stmt_for_qtt_usage` и `qtt_walker::walk_expr`) и проверяет использования с помощью `verum_types::qtt_usage::check_usage`. Нарушения (`OverUse`, `UnderUse`, `BranchDisagreement`, `ErasedUsedAtRuntime`) выдаются как рекомендательные предупреждения трассировки, а не как жёсткие ошибки компиляции.
+- **Проверка использований в теле выдаёт рекомендательные предупреждения.** После вывода типов тела функции (`crates/verum_types/src/infer/modules/function_scope.rs`) компилятор регистрирует `meta`-параметры обобщений как `Quantity::Zero`, а обычные параметры — согласно `@quantity(...)`, обходит операторы и хвостовые выражения (`walk_stmt_for_qtt_usage` и `qtt_walker::walk_expr`) и проверяет использования с помощью `verum_types::qtt_usage::check_usage`. Нарушения (`OverUse`, `UnderUse`, `BranchDisagreement`, `ErasedUsedAtRuntime`) выдаются как рекомендательные предупреждения трассировки, а не как жёсткие ошибки компиляции.
 :::
 
 Внутри `verum_types::ty::Quantity` представляет `Zero`, `One`, `Omega`, `AtMost(n)` и `Graded(n)` наряду с `Type::Quantified { inner, quantity }`. Отдельный трекер использований в `crates/verum_types/src/qtt_usage.rs` следует Макбрайду (2016): последовательная композиция суммирует наблюдаемые счётчики во время выполнения, ветвящаяся композиция (`if` / `match`) берёт максимум худшего случая по веткам, а `assert_branches_agree` проверяет, что линейные (`One`) связывания потребляются одинаковое число раз на каждой ветке.

@@ -5,7 +5,7 @@ description: "Точное владение кучей, поддерживаем
 slug: "/ru/docs/verification/separation-logic"
 locale: "ru"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "6c5e2ee53c477d45"
+canonicalSha256: "e8338af9d44f4fb7"
 ---
 
 # Логика разделения {#separation-logic}
@@ -48,7 +48,7 @@ fn main() {
 
 | Слой | Расположение | Что предоставляет |
 |---|---|---|
-| Алгебраическая модель логики разделения | [`core.logic.separation`](/ru/docs/stdlib/logic) | Чистые типы данных Verum (`HeapAssertion`, разделяющая конъюнкция, модель правила кадра) для пользовательских инструментов и тестов |
+| Алгебраическая модель логики разделения | [`core.logic.separation`](/ru/docs/stdlib/logic) | Чистые типы данных Verum (`HeapPredicate`, разделяющая конъюнкция, модель правила кадра) для пользовательских инструментов и тестов |
 | Кодировщик логического следования в SMT (эта страница) | `verum_smt::separation_logic::SepLogicEncoder` | Автоматические проверки солвером (`Valid` / `Invalid` / `Unknown`) над утверждениями `PartialHeap` |
 | Тройки кучи уровня программы | `verum_verification::separation_logic::verify_triple` | Проверка одной явной команды кучи над той же пространственной алгеброй |
 | Доверенное принятие доказательств | `verum_kernel` | Независимая перепроверка ядром, необходимая для заявлений о сертифицированных доказательствах |

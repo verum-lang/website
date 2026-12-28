@@ -4,7 +4,7 @@ title: OWL 2 통합
 description: "Verum 문서: OWL 2 통합."
 locale: "ko"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/ko/docs/verification/owl2"
 ---
 
@@ -81,7 +81,7 @@ Verum 없이 OWL 2 코퍼스를 타입이 지정된 검증기로 가져오려면
 
 | 주장 | 방향 | 확립 방법 |
 |---|---|---|
-| **충실한 변환** | 모든 OWL 2 DS 도출 ⇒ Verum 도출 | Shkotin 축자(literal) 인코딩 |
+| **충실한 변환** | 모든 OWL 2 DS 도출 ⇒ Verum 도출 | Shkotin 축자(literal) 인코딩(`core/theory_interop/bridges/mod.vr`의 `bridge_round_trip_property`는 증명된 정리가 아니라 가정된 `public axiom`임에 유의) |
 | **모리타 동치(Morita-equivalence)** | OWL 2 DS ↔ Verum으로 인코딩된 OWL 2 *양방향* | 통합 모리타 브리지 쌍 `(owl2_to_htt, htt_to_owl2)` |
 
 대부분의 사용자에게 필요한 것은 충실한 변환입니다 — Verum에서 증명된 모든 OWL 2
@@ -578,8 +578,9 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-기본 IRI는 `Verum.toml`의 `[package].name`에서 파생된
-`http://verum-lang.org/ontology/<package-name>`입니다. `:` 접두사 선언은
+기본 IRI는 `Verum.toml`의 `name = "..."` 필드(일반적으로 `[cog]` 아래에 있으며,
+폴백 값은 `"verum-export"`)에서 파생된
+`http://verum-lang.org/ontology/<cog-name>`입니다. `:` 접두사 선언은
 로컬 네임스페이스를 해당 IRI 기본 주소에 매핑하므로, 본문의 모든 로컬 이름 참조
 (`:Animal`, `:knows`)는 공리마다 IRI를 반복하지 않고도 올바르게 해석됩니다.
 
@@ -692,19 +693,27 @@ Weak | Untranslatable`)이 모든 브리지 쌍을 일관되게 분류합니다.
 
 OWL 2 스택은 다음과 같은 관찰 가능한 계약을 제공합니다:
 
-1. **왕복 동일성.** Pellet 호환 `foaf.owl` → `verum import --from owl2-fs` →
-   `verum export --to owl2-fs`는 바이트 단위로 동일한 출력을 생성합니다.
-2. **표준 코퍼스에 대한 추론기 합의.** SNOMED-CT 의학 코퍼스 분류는 HermiT과
-   동일한 클래스 계층을 생성합니다.
+1. **정규 결정론적 내보내기.** `verum export --to owl2-fs`는 Verum 헤더 주석,
+   `Prefix(:=<http://verum-lang.org/ontology/<name>#>)`, `ObjectProperty` 선언,
+   정규화된 `HasKey(:C (:p) ())` 공리를 포함하여 정렬되고 바이트 결정론적인
+   OWL 2 함수형 스타일 구문을 방출합니다(임의의 입력 파일을 바이트 단위로 그대로
+   재현하는 대신 외부 OWL 파일을 정규화함).
+2. **그래프 수준 분류 검사.** `verum audit --owl2-classify`는 `Owl2Graph` 위에서
+   직접 반사적-추이적 `SubClassOf` 폐포, 동치 분할(유니온-파인드), 서브클래스
+   순환 탐지, 서로소/서브클래스 비일관성 탐지를 계산합니다(복잡한 클래스
+   표현식이나 역할 연쇄를 위한 HermiT 같은 전체 DL/EL 추론기가 아니라 빠른
+   그래프 분류기임).
 3. **감사 연대기 완전성.** `verum audit --framework-axioms`(`owl2_fs` 기준 기계
    필터링을 위해 `--format json` 함께 사용)는 사용된 모든 OWL 2 연산자를
-   Shkotin 2019 표/행 인용과 함께 열거합니다.
+   Shkotin 2019 표/행 인용과 함께 열거합니다(`verum audit --round-trip`은
+   OWL 2 내보내기/가져오기가 아니라 Diakrisis AC/OC 이중성 인용을 별도로 감사함).
 4. **교차 프레임워크 비간섭성.** `@framework(lurie_htt, …)` 정리와
    `@framework(owl2_fs, …)` 온톨로지를 혼합한 Verum 코퍼스는 깔끔하게 컴파일되고
    검증됩니다.
-5. **변환 전함수성(Translation totality).**
-   `core.theory_interop.translate(owl2_ontology, lurie_htt_target)`는 W3C OWL 2
-   테스트 케이스(Part 2)에 대해 잘 타입이 지정된(well-typed) 결과를 생성합니다.
+5. **교차 이론 변환.**
+   `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`
+   (3개 인자: 소스, 대상, 명시적인 `List<(Int, Int)>` 부분 매핑)은
+   `Maybe<TranslationResult>`를 생성합니다.
 
 ---
 

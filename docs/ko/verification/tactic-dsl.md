@@ -4,7 +4,7 @@ title: "전술 DSL"
 description: "Verum 문서: 전술 DSL."
 locale: "ko"
 canonicalId: "verification/tactic-dsl"
-canonicalSha256: "a5f2a62efbc4f1db"
+canonicalSha256: "8288e313aa223c03"
 slug: "/ko/docs/verification/tactic-dsl"
 ---
 
@@ -96,7 +96,7 @@ flowchart LR
     E --> F[정리 검증 완료]
 ```
 
-표면 전술 표현식(`grammar/verum.ebnf`의 `tactic_expr`)은 `verum_smt::user_tactic::TacticExpr`로 파싱되고, `compile_tactic`을 통해 내부 `TacticCombinator` 트리로 컴파일된 뒤, 실행 전에 `verum_smt::tactic_laws::normalize()`를 거쳐 정규화됩니다.
+표면 전술 표현식(`grammar/verum.ebnf`의 `tactic_expr`)은 `verum_ast::decl::TacticExpr`(내부 `verum_smt::user_tactic::TacticExpr` 표현과 구별됨)로 파싱되고, `compile_tactic`을 통해 `TacticCombinator` 트리로 컴파일된 뒤, 실행 전에 `verum_smt::tactic_laws::normalize()`를 거쳐 정규화됩니다.
 
 Verum 표준 라이브러리 수준(`core.math.tactics`)에서는 전술 실행이 `ProofState`와 `TacticResult`를 통해 모델링됩니다.
 
@@ -265,16 +265,17 @@ tactic ring_or_smt() {
     try { ring } else { smt }
 }
 
-// 고정점까지 반복하거나 N회로 제한해 반복.
+// 고정점까지 반복(`repeat(n)`은 grammar/verum.ebnf에 예약되어 있으며
+// 아직 verum_fast_parser에서 수락되지 않음).
 tactic simplify_loop() {
-    repeat { simp };
-    repeat(5) { simp }
+    repeat { simp }
 }
 
-// 남은 모든 열린 목표에 적용하거나 0-인덱스 단일 목표에 포커스.
+// 남은 모든 열린 목표에 적용하거나 활성 목표에 포커스(`focus(n)`은
+// grammar/verum.ebnf에 예약되어 있으며 아직 verum_fast_parser에서 수락되지 않음).
 tactic finish_goals() {
     all_goals { auto };
-    focus(0) { assumption }
+    focus { assumption }
 }
 ```
 
@@ -365,12 +366,17 @@ tactic dispatch_by_shape() {
 
 ---
 
-## 6. 프레임워크 공리 인식 전술 {#6-framework-axiom-aware-tactics}
+## 6. 프레임워크 공리 인식 증명 및 전술 {#6-framework-axiom-aware-tactics}
 
-전술은 닫힘 단계로 `@framework` 공리를 인용할 수 있습니다:
+`axiom`, `theorem`, `lemma`, 또는 `corollary` 선언에 `@framework(id, "citation")`
+어트리뷰트를 배치하십시오(`verum_fast_parser`는 현재 `tactic` 항목의 외부
+어트리뷰트를 버리며, `verum audit --framework-axioms`는 `Theorem`, `Lemma`,
+`Corollary`, 그리고 `Axiom` 선언을 검사합니다):
 
 ```verum
 @framework(baez_dolan, "HDA §4.2")
+axiom baez_dolan_aut_g2() -> Bool;
+
 tactic g2_symmetry() {
     by_axiom("baez_dolan_aut_g2")
 }
@@ -480,7 +486,7 @@ verum verify src/tactics_test.vr
 
 다음 다섯 가지 실용적인 규칙을 따라 커스텀 전술을 예측 가능하고 유지보수하기 쉽게 유지하십시오:
 
-1. **`repeat` 루프의 횟수를 제한하십시오.** 상한이 없는 `repeat { smt }`는 비결정적 목표에서 무한 회전할 수 있으므로, `repeat(10) { simp }`를 사용하거나 실패 가능한 단계를 `try { ... } else { ... }`로 감싸십시오.
+1. **`repeat` 루프를 보호하십시오.** 상한이 없는 `repeat { smt }`는 비결정적 목표에서 무한 회전할 수 있으므로, 종료가 보장되는 단순화 단계를 선호하거나 실패 가능한 단계를 `try { ... } else { ... }`로 감싸십시오(횟수 제한 `repeat(n)`은 EBNF에 예약되어 있으며 아직 파싱되지 않음에 유의하십시오).
 2. **취약한 가설 이름에 의존하지 마십시오.** 사용자는 지역 바인딩 이름을 바꿀 수 있으므로, 지역 변수 이름을 하드코딩하기보다 명제의 형태로 탐색하는 전술(`assumption`, `contradiction`, `rewrite`)을 선호하십시오.
 3. **전술을 순수하게 유지하십시오.** 전술은 증명 정교화와 탐색 중에 실행되므로, 외부 I/O나 숨겨진 가변 상태에 의존하지 마십시오.
 4. **명확한 실패 사유를 제공하십시오.** `fail(...)`을 호출할 때 누락된 전제 조건이나 지원되지 않는 목표 형태를 포함하여 호출자가 진단에 따라 조치할 수 있게 하십시오.

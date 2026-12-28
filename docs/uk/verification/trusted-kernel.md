@@ -4,7 +4,7 @@ title: Довірене ядро
 description: "Документація Verum: Довірене ядро."
 locale: "uk"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/uk/docs/verification/trusted-kernel"
 ---
 
@@ -467,10 +467,12 @@ JSON-сертифікаті. Його `metadata` має діагностични
 
 Вердикти кожного ядра мають тип `Result<(), CheckError>` (прийняття = `Ok`,
 відхилення = `Err` із типізованим `CheckError`). Диференційний бар'єр викликає
-`KernelRegistry::verify_all(cert)`, який збирає результати окремих ядер і
-формує `AgreementVerdict`: `Unanimous` (прийняли всі ядра), `UnanimousReject`
-(відхилили всі ядра) або `Disagreement { accepting, rejecting }` (думки ядер
-розділилися). Розбіжність — це сигнал для дослідження. Вона може викрити помилку
+`KernelRegistry::verify_all(cert)`, який повертає
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`,
+де `AgreementVerdict` має чотири варіанти: `Unanimous` (прийняли всі ядра),
+`UnanimousReject` (відхилили всі ядра),
+`Disagreement { accepting, rejecting }` (думки ядер розділилися) або
+`Incomplete` (немає повного одностайного рішення). Розбіжність — це сигнал для дослідження. Вона може викрити помилку
 реалізації, невідповідність політик або різні ліміти завершення; звіт повинен
 зберігати причину, а не зливати будь-яке неприйняття в хибність.
 
@@ -539,7 +541,9 @@ Verum. Завершене твердження про збереження се�
 - [Бар'єри коректності](./soundness-gates.md) — формалізація кожного бар'єра
   аудиту на рівні предикатів.
 - [Протокол аудиту](../architecture-types/audit-protocol.md) — повний каталог
-  аудиту з 54 бар'єрів.
+  аудиту з 52 бар'єрів (плюс модифікатори `--no-coord` і `--docker`;
+  28 вбудованих реалізацій трейта `AuditGate`, зареєстрованих у
+  `AuditGateRegistry::with_builtin_gates`).
 - [Архітектура → довірене ядро](../architecture/trusted-kernel.md) — чітке
   розмежування меж числення, розв'язувача та припущень.
 - [Архітектура → інтеграція SMT](../architecture/smt-integration.md) — точки

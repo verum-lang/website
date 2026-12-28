@@ -4,7 +4,7 @@ title: Soundness-Gates in der Beweisvalidierung
 description: "Verum-Dokumentation: Soundness-Gates in der Beweisvalidierung."
 locale: "de"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/de/docs/verification/soundness-gates"
 ---
 
@@ -123,7 +123,8 @@ Eine Abweichung bei (3) gibt
 
 ### `Rewrite { hypothesis, ... }` — Substitution über Gleichheit {#rewrite-hypothesis-substitution-via-equality}
 
-Pfad: `try_rewrite` (proof_search) und `try_rewrite_at`.
+Pfad: `try_rewrite` in `proof_search` (nimmt `target: Option<&Text>`
+entgegen, um sowohl Ziel- als auch Hypothesen-Rewrites zu behandeln).
 
 Die benannte Hypothese wird über `find_hypothesis_index` aufgelöst.
 Die aufgelöste Hypothese muss strukturell `Binary { op: Eq, .. }` sein;

@@ -24,10 +24,10 @@ output untouched.
 
 ## Quick start {#quick-start}
 
-Verify a clean arithmetic theorem locally before exporting its typed proof IR or certificate with `verum proof-export`:
+Verify a clean arithmetic theorem locally before exporting its typed proof IR with `verum export --to typed-ir` (or alias `verum export-proofs`):
 
 ```verum
-/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+/// Clean arithmetic theorem whose typed IR exports via `verum export --to typed-ir`.
 theorem shift_preserves_order(x: Int, y: Int, k: Int)
     requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
     ensures x + k <= y + k

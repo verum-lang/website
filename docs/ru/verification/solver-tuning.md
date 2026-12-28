@@ -4,7 +4,7 @@ title: Настройка решателя
 description: "Полный справочник по настройке движка формальной верификации Verum — не зависящие от решателя бюджеты, стратегии, профили, помодульные переопределения, параметры подсистем и рецепты рабочих процессов."
 locale: "ru"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "3c26777fe03f4910"
+canonicalSha256: "e7695ceb4f2fa006"
 slug: "/ru/docs/verification/solver-tuning"
 ---
 
@@ -32,7 +32,7 @@ slug: "/ru/docs/verification/solver-tuning"
 | Одна сложная функция превышает тайм-аут | `@verify(thorough)` (2× тайм-аут + гонка портфеля) | Атрибут функции |
 | Просмотр сгенерированных запросов решателя или времени по условиям | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Флаг CLI |
 | Сборка в CI тратит слишком много времени на верификацию | `--timeout <SECS>` или `[verify] total_budget` | CLI / `verum.toml` |
-| Циклы кванторов / `forall` возвращают `Unknown` | Настроить лимиты элиминации кванторов / MBQI / E-matching | `[verify.quantifiers]` |
+| Циклы кванторов / `forall` возвращают `Unknown` | Настроить лимиты элиминации кванторов / MBQI / E-matching | `[verify.solver.qe]` |
 | Доказательство аудиторского уровня, требующее перекрёстной проверки | `@verify(certified)` или `verum verify --mode certified` | Атрибут / CLI |
 | Быстрая итерация на этапе прототипирования | `@verify(runtime)` или `verum verify --mode runtime` | Атрибут / CLI |
 
@@ -50,9 +50,9 @@ fn clamp_u16(x: Int) -> Int
     if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
 }
 
-theorem clamp_stays_in_range(x: Int)
-    requires x >= 0 && x <= 65535
-    ensures x >= 0 && x <= 65535
+theorem clamped_shift_bounded(x: Int)
+    requires x >= 0 && x <= 100
+    ensures x + 1 >= 1 && x + 1 <= 101
 {
     proof by auto
 }
@@ -270,7 +270,7 @@ max_projection_vars  = 50         # более ранний выход при к
 **Владелец**: `verum_smt::static_verification::StaticVerifier`.
 
 **Используется для**: устранения проверок времени выполнения на этапе
-компиляции (`verum build` с `enable_bounds_elimination = true`).
+компиляции (управляется внутренне через `CompilerOptions` / `VerificationPhaseConfig.enable_bounds_elimination`).
 
 | Поле | По умолчанию | Эффект |
 |------|-------------:|--------|
@@ -369,7 +369,7 @@ Rust API интеграции `verum_smt::fixedpoint::FixedPointEngine` реша
 | Поле | По умолчанию | Эффект |
 |------|-------------:|--------|
 | `cache_size` | `10 000` | Ограничение LRU для кэша результатов. |
-| `timeout_ms` | `100` | Бюджет верификации на один запрос. **Динамически обновляется** при каждом изменении `RefinementConfig.timeout_ms` или `[verify].solver_timeout_ms`, поэтому новый бюджет вступает в силу немедленно. |
+| `smt_timeout_ms` | `100` | Бюджет верификации на один запрос. **Динамически обновляется** при каждом изменении `RefinementConfig.timeout_ms` или `[verify].solver_timeout_ms`, поэтому новый бюджет вступает в силу немедленно. |
 
 Это внутренняя структура; обычно её не настраивают напрямую — сюда
 передаются значения `[verify].solver_timeout_ms` и `RefinementConfig.timeout_ms`.
@@ -597,18 +597,18 @@ num_workers     = 1       # один поток для полной воспро
 
 **Владелец**: `verum_smt::verification_cache::VerificationCache`.
 
-**Используется для**: повторного использования результатов SMT между сборками (`target/smt-cache/`).
+**Используется для**: повторного использования результатов SMT между сборками (`.verum/verify-cache`).
 
 | Поле | По умолчанию | Эффект |
 |------|-------------:|--------|
 | `max_size` | `2 000` | Предел числа записей. |
-| `max_size_bytes` | `500 MB` | Предел памяти. |
-| `ttl` | `30 days` | Срок жизни результата. |
+| `max_size_bytes` | `524_288_000` (`500 MB`) | Предел памяти (`u64` байт). |
+| `ttl` | `{ secs = 2_592_000, nanos = 0 }` (`30 days`) | Срок жизни результата (таблица TOML `std::time::Duration`). |
 | `statistics_driven` | `true` | При `false` кэшируется всё. При `true` вставка регулируется статистикой решателя. |
 | `min_decisions_to_cache` | `1 000` | ≥ столько решений SMT → кэшировать. |
 | `min_conflicts_to_cache` | `100` | ≥ столько конфликтов → кэшировать. |
 | `min_solve_time_ms` | `100` | ≥ столько затраченного времени → кэшировать. |
-| `distributed_cache` | `None` | Добровольно подключаемый распределённый кэш по URL S3/Redis. |
+| `distributed_cache` | `None` | Добровольно подключаемая таблица `DistributedCacheConfig` (`{ s3_url, cache_dir, trust, verify_signatures }`); для простой строки URL используйте верхнеуровневый параметр `[verify].distributed_cache`. |
 
 Кэширование на основе статистики срабатывает только для вызывающих сторон,
 маршрутизируемых через `VerificationCache::insert_with_stats`. Путь по
@@ -681,7 +681,7 @@ simplify_level    = 1        # дешевле
 
 [verify.solver.cache]
 max_size          = 100_000  # большее окно повторного использования
-ttl               = "7d"
+ttl               = { secs = 604_800, nanos = 0 }  # 7 дней (таблица std::time::Duration; или задайте [verify].cache_ttl = "7d")
 ```
 
 ### Сборки CI / production {#ci-production-builds}
@@ -746,10 +746,11 @@ verum smt-stats --json       # машиночитаемый вывод
 verum smt-stats --reset
 ```
 
-Вывод включает счётчики маршрутизации по теориям, задержки p50/p95,
-долю попаданий в кэш и разбивку по стратегиям. Используйте его, чтобы
-убедиться, что изменение настройки дало ожидаемый эффект до коммита
-манифеста.
+Вывод включает общее число целей, среднее и общее время решения, исходы,
+счётчики диспетчеризации стратегий, состояние перекрёстной проверки, а также
+по каждой теории — число целей, процент решённых и среднее время в
+миллисекундах. Используйте его, чтобы убедиться, что изменение настройки дало
+ожидаемый эффект до коммита манифеста.
 
 ---
 

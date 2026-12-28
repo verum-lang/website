@@ -4,7 +4,7 @@ title: 証明検証における健全性ゲート
 description: "Verum ドキュメント: 証明検証における健全性ゲート。"
 locale: "ja"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/ja/docs/verification/soundness-gates"
 ---
 
@@ -121,7 +121,7 @@ catch-all アームは `lookup_registered_rule` を経由し、
 
 ### `Rewrite { hypothesis, ... }` — 等式による置換 {#rewrite-hypothesis-substitution-via-equality}
 
-パス: `try_rewrite`（proof_search）および `try_rewrite_at`。
+パス: `proof_search` 内の `try_rewrite`（ゴールおよび仮定の双方の書き換えを処理するため `target: Option<&Text>` を取ります）。
 
 指定された仮定は `find_hypothesis_index` を通じて解決されます。
 解決された仮定は構造的に `Binary { op: Eq, .. }` でなければならず、

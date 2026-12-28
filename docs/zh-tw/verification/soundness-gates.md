@@ -4,7 +4,7 @@ title: 證明驗證中的健全性閘門
 description: "Verum 文件：證明驗證中的健全性閘門。"
 locale: "zh-tw"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/zh-tw/docs/verification/soundness-gates"
 ---
 
@@ -89,7 +89,8 @@ catch-all 健全性漏洞。
 
 ### `Rewrite { hypothesis, ... }` — 透過等式代換 {#rewrite-hypothesis-substitution-via-equality}
 
-路徑：`try_rewrite`（proof_search）與 `try_rewrite_at`。
+路徑：`proof_search` 中的 `try_rewrite`（接受 `target: Option<&Text>`
+以同時處理目標與假設重寫）。
 
 具名假設會透過 `find_hypothesis_index` 解析。解析後的假設在結構上必須是
 `Binary { op: Eq, .. }`；否則閘門回傳 `"rewrite: hypothesis '<name>' is not an equality"`。不會退回為不顧名稱直接掃描第一個等式——系統尊重使用者的假設選擇，包括在選擇錯誤時給出正確的診斷訊息。

@@ -4,7 +4,7 @@ title: "Strojenie wydajności"
 description: "Dokumentacja Verum: Strojenie wydajności."
 locale: "pl"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/pl/docs/verification/performance"
 ---
 
@@ -153,7 +153,8 @@ Kwantyfikatory ogólne (`forall x. P(x)`) są pojedynczym największym
 *instancjację*: za każdym razem, gdy solwer znajdzie term pasujący do
 wzorca wyzwalacza, instancjuje kwantyfikator dla tego termu.
 
-Translator Verum (`verum_smt::translate::PatternExtractor`) wyodrębnia
+Translator Verum (wewnętrzny `PatternExtractor` w `verum_smt::translate`,
+ujawniający publiczne rekordy `TriggerDiagnostic`) wyodrębnia
 wyzwalacze automatycznie z ciał kwantyfikatorów — w składni powierzchniowej
 nie ma atrybutu ręcznych wyzwalaczy. Gdy ciało kwantyfikatora zawiera wyłącznie
 operatory interpretowane lub zagnieżdżone nieograniczone wiązania, automatyczna
@@ -348,7 +349,9 @@ Wpisy pamięci podręcznej są unieważniane, gdy:
 - Zmienia się wersja backendu SMT.
 - Skrót zobowiązania formuły nie pasuje.
 - Podbija się wersja jądra (zmiana schematu).
-- Ręcznie przez `verum smt-stats --reset`.
+- Ręcznie poprzez usunięcie `.verum/verify-cache` lub uruchomienie
+  `verum clean --all` (uwaga: `verum smt-stats --reset` czyści wyłącznie
+  telemetrię trasowania w `smt-stats.json`, a nie buforowane werdykty SMT).
 
 ---
 
@@ -390,9 +393,10 @@ Wyjście z `--dump-smt` można bezpośrednio odtworzyć:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … zapytania zrzucone do /tmp/queries/query-*.smt2 …
+# … zapytania zrzucone jako /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (prefiksy: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -417,12 +421,19 @@ Niektóre zobowiązania są z natury kosztowne. Przykłady:
 
 Zaworem bezpieczeństwa jest **degradacja strategii**: uruchamiaj takie zobowiązanie
 w strategii `Formal` w CI (szybkie budowanie), a w strategii `Certified`
-tylko na gałęziach wydań. Konfiguruj nadpisania dla poszczególnych modułów w
-`verum.toml`:
+tylko na gałęziach wydań. Konfiguruj nazwane profile w sekcji
+`[verify.profiles.<name>]` w `verum.toml` (wybierane przez
+`verum verify --verify-profile <name>`; uwaga: tabele dla poszczególnych
+modułów `[verify.modules."..."]` są parsowane jako przyszłościowe wpisy
+manifestu i nie są jeszcze podłączone do dyspozytora weryfikacji):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

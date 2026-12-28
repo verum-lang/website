@@ -4,7 +4,7 @@ title: "SMT 路由"
 description: "Verum 文件：SMT 路由。"
 locale: "zh-tw"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/zh-tw/docs/verification/smt-routing"
 ---
 
@@ -156,27 +156,21 @@ solver_timeout_ms = 60000
 
 每項驗證義務都有一個 SMT-LIB 指紋（fingerprint）。證明結果（忽略來源出處）會在多次建置之間快取。該快取具有以下特性：
 
-- 屬於逐專案（per-project）範圍（`target/smt-cache/`）；
+- 屬於逐專案（per-project）範圍（`.verum/verify-cache`，可透過 `[verify].cache_dir` 組態）；
 - 若驗證義務的 SMT-LIB 內容完全相同，即使升級後端仍可繼續沿用；
 - 當後端版本發生可能改變語意（修補後的理論、新的決策程序）的變更時，快取會失效。
 
-檢視快取狀態：
+檢視路由統計資訊或清除已快取的判定結果：
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # 強制完整重新驗證
+$ verum smt-stats              # 印出彙總路由統計資訊
+$ verum smt-stats --reset      # 清除 .verum/state/smt-stats.json 遙測資料
+$ rm -rf .verum/verify-cache   # 清除已快取的 SMT 判定結果以強制重新驗證
 ```
 
 ## 遙測 {#telemetry}
 
-當設定 `VERUM_SMT_TELEMETRY=1` 時，編譯器會將每一筆路由決策記錄至 `.verum/telemetry/routing.jsonl`：
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-此資訊供 Verum 團隊用於調校路由器；在作為回饋提交時會經過匿名化處理。
+可使用 `verum build --smt-stats` 或在 `verum.toml` 中設定 `[verify].enable_telemetry = true` / `[verify].persist_stats = true` 來啟用持久化路由統計資訊。彙總計數與耗時會寫入 `.verum/state/smt-stats.json`（或 `$VERUM_STATE_DIR/smt-stats.json`），並透過 `verum smt-stats [--json] [--reset]` 進行檢視。
 
 ## 撰寫對求解器友善的驗證義務 {#writing-solver-friendly-obligations}
 

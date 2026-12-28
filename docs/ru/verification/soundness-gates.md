@@ -4,7 +4,7 @@ title: Барьеры корректности при валидации док�
 description: "Документация Verum: барьеры корректности при валидации доказательств."
 locale: "ru"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/ru/docs/verification/soundness-gates"
 ---
 
@@ -122,7 +122,8 @@ fn main() {
 
 ### `Rewrite { hypothesis, ... }` — подстановка по равенству {#rewrite-hypothesis-substitution-via-equality}
 
-Путь: `try_rewrite` (`proof_search`) и `try_rewrite_at`.
+Путь: `try_rewrite` в `proof_search` (принимает `target: Option<&Text>` для
+обработки переписывания как цели, так и гипотез).
 
 Именованная гипотеза разрешается через `find_hypothesis_index`. Разрешённая
 гипотеза должна структурно представлять собой `Binary { op: Eq, .. }`;

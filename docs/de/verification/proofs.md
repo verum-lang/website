@@ -4,7 +4,7 @@ title: Beweise
 description: "Verum-Dokumentation: Beweise."
 locale: "de"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/de/docs/verification/proofs"
 ---
 
@@ -109,17 +109,17 @@ Die Produktion `tactic_name` der Grammatik listet diese Namen auf:
 |--------|-------|
 | `cubical`         | an den Cubical-Normalisierer weiterleiten |
 | `category_simp`   | kategorientheoretische Umschreibungen |
-| `category_law`    | ein Kategoriegesetz nach Namen anwenden |
+| `category_law`    | kategoriale Gesetze automatisch auf das Ziel anwenden (`category_law<C>()`, kein Gesetzesnamen-Argument) |
 | `descent_check`   | eine Descent-artige Eigenschaft verifizieren |
 
 ### Kombinatoren {#combinators}
 
 ```
 try { T } [else { T' }]      // T versuchen, bei Fehlschlag auf T' zurückfallen
-repeat [(n)] { T }           // T bis zu n-mal (oder bis zum Fixpunkt) anwenden
+repeat { T }                 // T bis zum Fixpunkt anwenden (begrenztes repeat(n) ist in der EBNF reserviert)
 first { T1; T2; ... }        // Alternativen der Reihe nach versuchen, beim ersten Erfolg anhalten
 all_goals { T }              // T auf jedes verbleibende Ziel anwenden
-focus(n) { T }               // T nur auf Ziel Nummer n anwenden
+focus { T }                  // T auf das fokussierte Ziel anwenden (focus(n) ist in der EBNF reserviert)
 ```
 
 ### Schlüsselwörter für strukturierte Beweise {#structured-proof-keywords}
@@ -185,7 +185,7 @@ falsches Theorem am Gate vorbeischmuggeln.
 
 `@verify(certified)` führt zusätzlich eine Kreuzvalidierung durch eine
 orthogonale Verifikationstechnik aus (über `solve_cross_validate` in
-`verum_smt::backend_switcher`) sowie Kernel-Formationsprüfungen. Geschlossene
+`verum_smt::portfolio_executor`) sowie Kernel-Formationsprüfungen. Geschlossene
 native Beweiszertifikate verwenden das Format `.vproof` / `verum-native/1`, das
 über `verum check-proof` erneut geprüft wird. Beachten Sie, dass `verum export`
 `typed-ir` und `owl2-fs` unterstützt und externe Beweisassistenten-Formate
@@ -248,7 +248,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### Widerspruchsbeweis {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... Absurdität aus der Definition von len() ableiten
@@ -261,7 +261,10 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 Benutzer können wiederverwendbare benutzerdefinierte Taktiken mit dem
 Deklarations-Schlüsselwort `tactic` definieren (`grammar/verum.ebnf`
-`tactic_decl`):
+`tactic_decl`). Beachten Sie, dass das direkte Ausführen (Dispatch)
+benutzerdefinierter benannter Taktiken in der Beweissuche über
+`proof by custom_tactic()` noch nicht in `verum verify` eingebunden ist
+(siehe [Taktik-DSL](./tactic-dsl.md)):
 
 ```verum
 tactic ring_then_smt() {

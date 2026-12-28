@@ -4,7 +4,7 @@ title: Refleksja uściśleń
 description: "Czyste funkcje stają się definicjami SMT, dzięki czemu uściślenia i twierdzenia mogą posługiwać się słownikiem, którego Twój program już używa."
 locale: "pl"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/pl/docs/verification/refinement-reflection"
 ---
 
@@ -269,15 +269,12 @@ Gdy cel nie chce się zamknąć, dowodziciel sam się tłumaczy:
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-Ślad podaje nazwę taktyki, cel przed którym stanęła, sposób instancjonowania
-lematu oraz — gdy unifikacja zawiedzie — obie strony niepowodzenia. Zob.
-**[Uczciwość dowodów](/pl/docs/verification/proof-honesty)**, aby poznać
+`VERUM_TRACE_PROOFS=1` rejestruje każdy wykonany krok taktyki na jego aktywnym
+celu (`-> OK, N subgoal(s)` lub `-> ERR ...`) z `verum_smt::proof_search`.
+Zob. **[Uczciwość dowodów](/pl/docs/verification/proof-honesty)**, aby poznać
 szerszą dyscyplinę, do której to należy.
 
 ## Granica refleksji {#current-boundary}

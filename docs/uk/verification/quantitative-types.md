@@ -4,7 +4,7 @@ title: "Кількісні типи (Atkey QTT)"
 description: "Документація Verum: Кількісні типи (Atkey QTT)."
 locale: "uk"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/uk/docs/verification/quantitative-types"
 ---
 
@@ -134,14 +134,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Фантомна ширина (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width є індексом часу компіляції — використовується в типі, ніколи під час виконання.
-    // Повністю стирається зі згенерованого коду.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width є `meta`-параметром часу компіляції (автоматично Quantity::Zero) —
+    // використовується в типі, повністю стирається зі згенерованого коду.
     sha256_of(buf)
 }
 
 // Позначається перевіряльником використання QTT (`ViolationKind::ErasedUsedAtRuntime`):
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width має q=0
                                    // і не може з'являтися на позиції рівня значення
                                    // (обчислювальній).
@@ -198,7 +198,7 @@ public fn protocol_step(
   парсера `error<E013>: invalid attribute: missing attribute name after @`;
   використовуйте форму атрибута `@quantity(...)`.
 - **Перевірка використання в тілі видає рекомендаційні попередження.** Після
-  виведення типів тіла функції (`crates/verum_types/src/infer/modules.rs`)
+  виведення типів тіла функції (`crates/verum_types/src/infer/modules/function_scope.rs`)
   компілятор реєструє узагальнені параметри `meta` як `Quantity::Zero`, а
   звичайні параметри — із `@quantity(...)`, обходить інструкції та хвостові
   вирази (`walk_stmt_for_qtt_usage` і `qtt_walker::walk_expr`) та валідує

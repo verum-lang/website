@@ -4,7 +4,7 @@ title: "양적 타입(Atkey QTT)"
 description: "Verum 문서: 양적 타입(Atkey QTT)."
 locale: "ko"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/ko/docs/verification/quantitative-types"
 ---
 
@@ -120,14 +120,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 팬텀 너비(q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width는 컴파일 타임 인덱스입니다 — 타입에서는 사용되지만 런타임에는 존재하지 않습니다.
-    // 생성된 코드에서는 완전히 소거됩니다.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width는 컴파일 타임 `meta` 매개변수(자동으로 Quantity::Zero)입니다 —
+    // 타입에서는 사용되며 생성된 코드에서 완전히 소거됩니다.
     sha256_of(buf)
 }
 
 // QTT 사용량 검사기(`ViolationKind::ErasedUsedAtRuntime`)가 탐지:
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width는 q=0이므로
                                    // 값 수준(계산적) 위치에
                                    // 나타날 수 없습니다.
@@ -170,7 +170,7 @@ public fn protocol_step(
 - **`attr_validation.rs`에서는 배치 대상이 제한되지 않습니다.** 매개변수가 아닌 항목에 `@quantity(...)`를 배치하더라도 어트리뷰트 검증 단계에서 거부되지 않습니다.
 - **인식되지 않는 인수는 `Quantity::Omega`로 폴백됩니다.** `QuantityAttr::from_attribute`(`crates/verum_ast/src/attr/typed.rs`)는 알 수 없는 표기나 잘못된 인자 개수에 대해 `Maybe::None`을 반환합니다. 타입 추론이 `extract_quantity_from_attrs`(`crates/verum_types/src/infer/helpers.rs`)를 호출할 때 유효하게 파싱된 `@quantity(...)`가 없는 매개변수는 컴파일을 중단하지 않고 기본값인 무제한(`Quantity::Omega`)으로 설정됩니다.
 - **단독 숫자 형식은 파싱되지 않습니다.** `@0`과 `@1`은 파서에서 `error<E013>: invalid attribute: missing attribute name after @` 오류로 실패합니다. 반드시 `@quantity(...)` 어트리뷰트 형식을 사용해야 합니다.
-- **본문 사용량 검사는 권고성 경고를 발생시킵니다.** 함수 본문의 타입 추론(`crates/verum_types/src/infer/modules.rs`) 이후, 컴파일러는 `meta` 제네릭 매개변수를 `Quantity::Zero`로, 일반 매개변수를 `@quantity(...)`에 따라 등록한 뒤 문장과 꼬리 표현식(`walk_stmt_for_qtt_usage` 및 `qtt_walker::walk_expr`)을 순회하며 `verum_types::qtt_usage::check_usage`로 사용량을 검증합니다. 위반 사항(`OverUse`, `UnderUse`, `BranchDisagreement`, `ErasedUsedAtRuntime`)은 하드 컴파일 오류가 아니라 권고성 추적 경고로 출력됩니다.
+- **본문 사용량 검사는 권고성 경고를 발생시킵니다.** 함수 본문의 타입 추론(`crates/verum_types/src/infer/modules/function_scope.rs`) 이후, 컴파일러는 `meta` 제네릭 매개변수를 `Quantity::Zero`로, 일반 매개변수를 `@quantity(...)`에 따라 등록한 뒤 문장과 꼬리 표현식(`walk_stmt_for_qtt_usage` 및 `qtt_walker::walk_expr`)을 순회하며 `verum_types::qtt_usage::check_usage`로 사용량을 검증합니다. 위반 사항(`OverUse`, `UnderUse`, `BranchDisagreement`, `ErasedUsedAtRuntime`)은 하드 컴파일 오류가 아니라 권고성 추적 경고로 출력됩니다.
 :::
 
 내부적으로 `verum_types::ty::Quantity`는 `Type::Quantified { inner, quantity }`와 함께 `Zero`, `One`, `Omega`, `AtMost(n)`, `Graded(n)`을 표현합니다. `crates/verum_types/src/qtt_usage.rs`의 독립 실행형 사용량 추적기는 McBride 2016을 따릅니다. 즉, 순차 합성은 관측된 런타임 사용 횟수를 더하고, 분기 합성(`if` / `match`)은 각 분기(arm) 중 최악의 최댓값을 취하며, `assert_branches_agree`는 선형(`One`) 바인딩이 모든 분기에서 동일한 횟수로 소비되는지 검사합니다.

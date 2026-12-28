@@ -4,7 +4,7 @@ title: Integrazione OWL 2
 description: "Documentazione Verum: integrazione OWL 2."
 locale: "it"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/it/docs/verification/owl2"
 ---
 
@@ -87,7 +87,7 @@ Valgono simultaneamente due affermazioni di corrispondenza complementari:
 
 | Affermazione | Direzione | Come viene stabilita |
 |---|---|---|
-| **Traduzione fedele** | ogni derivazione OWL 2 DS ⇒ derivazione Verum | la codifica letterale secondo Shkotin |
+| **Traduzione fedele** | ogni derivazione OWL 2 DS ⇒ derivazione Verum | la codifica letterale secondo Shkotin (si noti che `bridge_round_trip_property` in `core/theory_interop/bridges/mod.vr` è un `public axiom` postulato, non un teorema dimostrato) |
 | **Equivalenza di Morita** | OWL 2 DS ↔ OWL 2 codificato in Verum in *entrambe* le direzioni | coppia unificata di ponti di Morita `(owl2_to_htt, htt_to_owl2)` |
 
 La traduzione fedele è ciò di cui ha bisogno la maggior parte degli utenti:
@@ -518,7 +518,7 @@ grafo canonico.
 
 ### 7.1 Costruzione del grafo {#7-1-graph-construction}
 
-`Owl2Graph` è un record piatto composto da tre componenti:
+`Owl2Graph` è un record piatto composto da quattro componenti:
 
 | Campo | Contiene |
 |---|---|
@@ -647,8 +647,9 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-L'IRI di base deriva da `[package].name` in `Verum.toml` —
-`http://verum-lang.org/ontology/<package-name>`. Una dichiarazione di prefisso
+L'IRI di base deriva dal campo `name = "..."` in `Verum.toml`
+(tipicamente sotto `[cog]`, ripiegando su `"verum-export"`) —
+`http://verum-lang.org/ontology/<cog-name>`. Una dichiarazione di prefisso
 `:` mappa il namespace locale su quella base IRI, in modo che tutti i
 riferimenti a nomi locali nel corpo (`:Animal`, `:knows`) si risolvano
 correttamente senza ripetere l'IRI per ogni assioma.
@@ -776,21 +777,33 @@ marcatori di traduzione — nessun codice boilerplate.
 
 Lo stack OWL 2 fornisce i seguenti contratti osservabili:
 
-1. **Identità di round-trip.** `foaf.owl` compatibile con Pellet →
-   `verum import --from owl2-fs` → `verum export --to owl2-fs` produce un
-   output identico al byte.
-2. **Accordo tra ragionatori sui corpus standard.** La classificazione del
-   corpus medico SNOMED-CT produce la stessa gerarchia di classi di HermiT.
+1. **Esportazione deterministica canonica.** `verum export --to owl2-fs`
+   emette OWL 2 Functional-Style Syntax ordinata e deterministica al byte
+   con commenti di intestazione Verum,
+   `Prefix(:=<http://verum-lang.org/ontology/<name>#>)`, dichiarazioni
+   `ObjectProperty` e assiomi normalizzati `HasKey(:C (:p) ())`
+   (normalizzando i file OWL esterni anziché riprodurre byte per byte file
+   di input arbitrari).
+2. **Controlli di classificazione a livello di grafo.**
+   `verum audit --owl2-classify` calcola la chiusura riflessiva-transitiva
+   `SubClassOf`, le partizioni di equivalenza (union-find), il rilevamento
+   dei cicli di sottoclasse e il rilevamento delle inconsistenze
+   disgiunzione/sottoclasse direttamente su `Owl2Graph` (è un classificatore
+   rapido su grafo anziché un ragionatore DL/EL completo come HermiT per
+   espressioni di classe complesse o catene di ruoli).
 3. **Completezza della cronaca di audit.**
    `verum audit --framework-axioms` (con `--format json` per il filtraggio
    automatico su `owl2_fs`) enumera ogni operatore OWL 2 utilizzato con la
-   relativa citazione a tabella/riga di Shkotin 2019.
+   relativa citazione a tabella/riga di Shkotin 2019. (`verum audit --round-trip`
+   esegue separatamente l'audit delle citazioni di dualità AC/OC di Diakrisis
+   anziché dell'esportazione/importazione OWL 2.)
 4. **Non interferenza cross-framework.** Un corpus Verum che mescola teoremi
    `@framework(lurie_htt, …)` e ontologie `@framework(owl2_fs, …)` compila e
    verifica in modo pulito.
-5. **Totalità della traduzione.**
-   `core.theory_interop.translate(owl2_ontology, lurie_htt_target)` produce
-   un risultato ben tipizzato per i W3C OWL 2 Test Cases (Parte 2).
+5. **Traduzione cross-teoria.**
+   `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`
+   (3 argomenti: sorgente, destinazione e mappatura parziale esplicita
+   `List<(Int, Int)>`) produce `Maybe<TranslationResult>`.
 
 ---
 

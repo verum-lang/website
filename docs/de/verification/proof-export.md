@@ -4,7 +4,7 @@ title: Beweisexport
 description: "Unterstützte Exportformate, Ablehnung externer Beweisziele, Ausgabepfade, Herkunfts-Sidecars und Zulassungsanforderungen für verum export."
 locale: "de"
 canonicalId: "verification/proof-export"
-canonicalSha256: "7263f71faacc03ec"
+canonicalSha256: "681cae3cb141cef7"
 slug: "/de/docs/verification/proof-export"
 ---
 
@@ -29,10 +29,10 @@ benutzerausgewählte Ausgabe unberührt.
 
 ## Schnellstart {#quick-start}
 
-Verifizieren Sie ein einfaches arithmetisches Theorem lokal, bevor Sie dessen typisierte Beweis-IR oder ein Zertifikat mit `verum proof-export` exportieren:
+Verifizieren Sie ein einfaches arithmetisches Theorem lokal, bevor Sie dessen typisierte Beweis-IR mit `verum export --to typed-ir` (oder dem Alias `verum export-proofs`) exportieren:
 
 ```verum
-/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+/// Clean arithmetic theorem whose typed IR exports via `verum export --to typed-ir`.
 theorem shift_preserves_order(x: Int, y: Int, k: Int)
     requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
     ensures x + k <= y + k

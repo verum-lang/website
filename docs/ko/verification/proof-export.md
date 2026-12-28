@@ -4,7 +4,7 @@ title: "증명 내보내기"
 description: "verum export에서 지원하는 내보내기 형식, 외부 증명 대상 거부, 출력 경로, 출처 사이드카 및 허용 요구사항."
 locale: "ko"
 canonicalId: "verification/proof-export"
-canonicalSha256: "7263f71faacc03ec"
+canonicalSha256: "681cae3cb141cef7"
 slug: "/ko/docs/verification/proof-export"
 ---
 
@@ -18,10 +18,10 @@ slug: "/ko/docs/verification/proof-export"
 
 ## 빠른 시작 {#quick-start}
 
-`verum proof-export`로 타입 지정 증명 IR 또는 인증서를 내보내기 전에 깔끔한 산술 정리를 로컬에서 검증하십시오:
+`verum export --to typed-ir`(또는 별칭 `verum export-proofs`)로 타입 지정 증명 IR을 내보내기 전에 깔끔한 산술 정리를 로컬에서 검증하십시오:
 
 ```verum
-/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+/// Clean arithmetic theorem whose typed IR exports via `verum export --to typed-ir`.
 theorem shift_preserves_order(x: Int, y: Int, k: Int)
     requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
     ensures x + k <= y + k

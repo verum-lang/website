@@ -4,7 +4,7 @@ title: "Typy ilościowe (Atkey QTT)"
 description: "Dokumentacja Verum: Typy ilościowe (Atkey QTT)."
 locale: "pl"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/pl/docs/verification/quantitative-types"
 ---
 
@@ -133,14 +133,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Szerokość fantomowa (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width jest indeksem czasu kompilacji — używanym w typie, nigdy w czasie wykonania.
-    // Całkowicie wymazywanym z wygenerowanego kodu.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width jest parametrem `meta` czasu kompilacji (automatycznie Quantity::Zero) —
+    // używanym w typie, całkowicie wymazywanym z wygenerowanego kodu.
     sha256_of(buf)
 }
 
 // Zgłoszone przez narzędzie sprawdzające użycie QTT (`ViolationKind::ErasedUsedAtRuntime`):
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width ma q=0
                                    // i nie może wystąpić w pozycji
                                    // na poziomie wartości (obliczeniowej).
@@ -197,7 +197,7 @@ Granice egzekwowania są następujące:
   parsera `error<E013>: invalid attribute: missing attribute name after @`;
   należy użyć formy atrybutu `@quantity(...)`.
 - **Sprawdzanie użycia w ciele emituje ostrzeżenia doradcze.** Po wnioskowaniu
-  typów ciała funkcji (`crates/verum_types/src/infer/modules.rs`) kompilator
+  typów ciała funkcji (`crates/verum_types/src/infer/modules/function_scope.rs`) kompilator
   rejestruje parametry generyczne `meta` jako `Quantity::Zero`, a zwykłe
   parametry z `@quantity(...)`, przechodzi po instrukcjach i wyrażeniach
   końcowych (`walk_stmt_for_qtt_usage` oraz `qtt_walker::walk_expr`) i

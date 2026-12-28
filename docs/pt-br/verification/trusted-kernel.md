@@ -4,7 +4,7 @@ title: Núcleo Confiável
 description: "Documentação da Verum: Núcleo Confiável."
 locale: "pt-br"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/pt-br/docs/verification/trusted-kernel"
 ---
 
@@ -482,10 +482,12 @@ importar com qual é qual.
 
 Os veredictos por núcleo são `Result<(), CheckError>` (aceitação = `Ok`,
 rejeição = `Err` com um `CheckError` tipado). A porta diferencial chama
-`KernelRegistry::verify_all(cert)`, que coleta os resultados por núcleo e
-produz um `AgreementVerdict`: `Unanimous` (todos os núcleos aceitaram),
-`UnanimousReject` (todos os núcleos rejeitaram) ou
-`Disagreement { accepting, rejecting }` (os núcleos divergiram). Uma
+`KernelRegistry::verify_all(cert)`, que retorna
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`,
+onde `AgreementVerdict` possui quatro variantes: `Unanimous` (todos os
+núcleos aceitaram), `UnanimousReject` (todos os núcleos rejeitaram),
+`Disagreement { accepting, rejecting }` (os núcleos divergiram) ou
+`Incomplete` (nenhuma decisão unânime completa). Uma
 discordância é um sinal de investigação. Ela pode expor um erro de
 implementação, uma incompatibilidade de política ou limites diferentes de
 conclusão; o relatório deve preservar o motivo em vez de fundir toda não
@@ -558,7 +560,9 @@ recibo correspondente.
 - [Portas de solidez](./soundness-gates.md) — a formalização em nível de
   predicado de cada porta de auditoria.
 - [Protocolo de auditoria](../architecture-types/audit-protocol.md) — o
-  catálogo completo de 54 portas de auditoria.
+  catálogo completo de 52 portas de auditoria (além dos modificadores
+  `--no-coord` e `--docker`; 28 implementações integradas do trait
+  `AuditGate` registradas em `AuditGateRegistry::with_builtin_gates`).
 - [Arquitetura → núcleo confiável](../architecture/trusted-kernel.md) — as
   fronteiras distintas de cálculo, resolvedor e suposições.
 - [Arquitetura → integração SMT](../architecture/smt-integration.md) —

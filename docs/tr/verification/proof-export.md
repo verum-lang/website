@@ -4,7 +4,7 @@ title: "Kanıt Dışa Aktarma"
 description: "Desteklenen dışa aktarma biçimleri, yabancı kanıt hedeflerinin reddi, çıktı yolları, köken yan dosyaları ve verum export kabul gereksinimleri."
 locale: "tr"
 canonicalId: "verification/proof-export"
-canonicalSha256: "7263f71faacc03ec"
+canonicalSha256: "681cae3cb141cef7"
 slug: "/tr/docs/verification/proof-export"
 ---
 
@@ -29,10 +29,10 @@ mevcut çıktılara dokunmaz.
 
 ## Hızlı başlangıç {#quick-start}
 
-Türlenmiş kanıt IR'sini veya sertifikasını `verum proof-export` ile dışa aktarmadan önce temiz bir aritmetik teoremi yerel olarak doğrulayın:
+Türlenmiş kanıt IR'sini `verum export --to typed-ir` (veya takma adı `verum export-proofs`) ile dışa aktarmadan önce temiz bir aritmetik teoremi yerel olarak doğrulayın:
 
 ```verum
-/// Clean arithmetic theorem whose typed proof artifact exports via `verum proof-export`.
+/// Clean arithmetic theorem whose typed IR exports via `verum export --to typed-ir`.
 theorem shift_preserves_order(x: Int, y: Int, k: Int)
     requires x <= y && x >= -10000 && y <= 10000 && k >= -10000 && k <= 10000
     ensures x + k <= y + k

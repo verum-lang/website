@@ -4,7 +4,7 @@ title: Quantitative Typen (Atkey-QTT)
 description: "Verum-Dokumentation: Quantitative Typen (Atkey-QTT)."
 locale: "de"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/de/docs/verification/quantitative-types"
 ---
 
@@ -135,14 +135,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Phantombreite (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width ist ein Compile-Zeit-Index — im Typ verwendet, niemals zur Laufzeit.
-    // Vollständig aus dem generierten Code gelöscht.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width ist ein Compile-Zeit-`meta`-Parameter (automatisch Quantity::Zero) —
+    // im Typ verwendet, vollständig aus dem generierten Code gelöscht.
     sha256_of(buf)
 }
 
 // Vom QTT-Verwendungsprüfer markiert (`ViolationKind::ErasedUsedAtRuntime`):
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width hat q=0
                                    // und darf nicht in einer Wertebenen-
                                    // (Berechnungs-)Position erscheinen.
@@ -200,7 +200,7 @@ Die Grenzen der Durchsetzung sind:
   fehl; verwenden Sie die Attributform `@quantity(...)`.
 - **Die Verwendungsprüfung im Funktionsrumpf gibt beratende Warnungen aus.**
   Nach der Typinferenz des Funktionsrumpfs
-  (`crates/verum_types/src/infer/modules.rs`) registriert der Compiler generische
+  (`crates/verum_types/src/infer/modules/function_scope.rs`) registriert der Compiler generische
   `meta`-Parameter als `Quantity::Zero` und reguläre Parameter gemäß
   `@quantity(...)`, durchläuft Anweisungen und Endausdrücke
   (`walk_stmt_for_qtt_usage` und `qtt_walker::walk_expr`) und validiert die

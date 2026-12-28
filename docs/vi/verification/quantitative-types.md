@@ -4,7 +4,7 @@ title: "Kiểu định lượng (Atkey QTT)"
 description: "Tài liệu Verum: Kiểu định lượng (Atkey QTT)."
 locale: "vi"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/vi/docs/verification/quantitative-types"
 ---
 
@@ -134,14 +134,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Độ rộng ma (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width là chỉ số thời điểm biên dịch — dùng trong kiểu, không bao giờ ở thời điểm chạy.
-    // Bị xóa hoàn toàn khỏi mã sinh ra.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width là tham số `meta` ở thời điểm biên dịch (tự động là Quantity::Zero) —
+    // dùng trong kiểu, bị xóa hoàn toàn khỏi mã sinh ra.
     sha256_of(buf)
 }
 
 // Bị bộ kiểm tra mức sử dụng QTT gắn cờ (`ViolationKind::ErasedUsedAtRuntime`):
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width có q=0
                                    // và không thể xuất hiện ở vị trí cấp giá trị
                                    // (mang tính tính toán).
@@ -196,7 +196,7 @@ kích hoạt cảnh báo thuộc tính lạ (`W0400`). Các ranh giới thực t
   tích cú pháp với lỗi `error<E013>: invalid attribute: missing attribute name after @`;
   hãy dùng dạng thuộc tính `@quantity(...)`.
 - **Kiểm tra sử dụng thân hàm phát ra cảnh báo khuyến nghị.** Sau khi suy luận kiểu
-  thân hàm (`crates/verum_types/src/infer/modules.rs`), trình biên dịch đăng ký
+  thân hàm (`crates/verum_types/src/infer/modules/function_scope.rs`), trình biên dịch đăng ký
   các tham số tổng quát `meta` là `Quantity::Zero` và các tham số thông thường từ
   `@quantity(...)`, duyệt các câu lệnh và biểu thức đuôi
   (`walk_stmt_for_qtt_usage` và `qtt_walker::walk_expr`), rồi xác thực mức sử dụng

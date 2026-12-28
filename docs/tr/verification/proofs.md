@@ -4,7 +4,7 @@ title: "Kanıtlar"
 description: "Verum dokümantasyonu: Kanıtlar."
 locale: "tr"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/tr/docs/verification/proofs"
 ---
 
@@ -109,17 +109,17 @@ Dilbilgisinin `tactic_name` üretimi şu adları listeler:
 |--------|-----|
 | `cubical`         | kübik normalleştiriciye yönlendirir |
 | `category_simp`   | kategori kuramsal yeniden yazımlar |
-| `category_law`    | bir kategori yasasını adıyla uygular |
+| `category_law`    | hedef üzerinde kategori yasalarını otomatik olarak uygular (`category_law<C>()`, yasa adı argümanı yoktur) |
 | `descent_check`   | iniş (descent) tarzı bir özelliği doğrular |
 
 ### Birleştiriciler {#combinators}
 
 ```
 try { T } [else { T' }]      // T'yi dener, başarısızlıkta T'ye düşer
-repeat [(n)] { T }           // T'yi en fazla n kez (veya sabit noktaya dek) uygular
+repeat { T }                 // T'yi sabit noktaya dek uygular (sınırlı repeat(n) EBNF'te ayrılmıştır)
 first { T1; T2; ... }        // seçenekleri sırayla dener, ilk başarıda durur
 all_goals { T }              // T'yi kalan her hedefe uygular
-focus(n) { T }               // T'yi yalnızca n numaralı hedefe uygular
+focus { T }                  // T'yi odaklanılan hedefe uygular (focus(n) EBNF'te ayrılmıştır)
 ```
 
 ### Yapılandırılmış kanıt anahtar sözcükleri {#structured-proof-keywords}
@@ -184,7 +184,7 @@ olur ya da çekirdeğin reddettiği hatalı türlenmiş bir terim üretir; geçi
 yanlış bir teoremi gizlice geçiremez.
 
 `@verify(certified)` ek olarak dikey bir doğrulama tekniği üzerinden çapraz
-doğrulama (`verum_smt::backend_switcher` içinde `solve_cross_validate`
+doğrulama (`verum_smt::portfolio_executor` içinde `solve_cross_validate`
 aracılığıyla) ve çekirdek oluşum denetimleri çalıştırır. Kapalı yerel
 kanıt sertifikaları `verum check-proof` ile yeniden denetlenen `.vproof` /
 `verum-native/1` biçimini kullanır. `verum export` komutunun `typed-ir`
@@ -251,7 +251,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### Çelişki {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... len() tanımından saçmalık türet
@@ -264,7 +264,9 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 
 Kullanıcılar `tactic` bildirim anahtar sözcüğüyle (`grammar/verum.ebnf`
 içindeki `tactic_decl`) yeniden kullanılabilir özel taktikler
-tanımlayabilir:
+tanımlayabilir. Özel adlandırılmış taktiklerin `proof by custom_tactic()`
+üzerinden doğrudan kanıt arama dağıtımının `verum verify` içine henüz
+bağlanmadığını unutmayın (bkz. [Taktik DSL](./tactic-dsl.md)):
 
 ```verum
 tactic ring_then_smt() {

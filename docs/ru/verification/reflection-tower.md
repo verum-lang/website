@@ -5,7 +5,7 @@ description: "Инспектирование объявленных отпеча
 slug: "/ru/docs/verification/reflection-tower"
 locale: "ru"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "24117f73cd4c686f"
+canonicalSha256: "ccb624b8679aa2e8"
 ---
 
 # Башня рефлексии {#reflection-tower}
@@ -228,7 +228,7 @@ stdout, так и в `target/audit-reports/reflection-tower.json`:
       "Foundation",
       "PowerSet"
     ],
-    "inaccessibles_required": ["Kappa1", "Kappa2"],
+    "inaccessibles_required": ["κ_1", "κ_2"],
     "rules": [
       {
         "rule": "K-Refine",

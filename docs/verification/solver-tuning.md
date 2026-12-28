@@ -28,7 +28,7 @@ rather than vendor-specific backend tables.
 | Single hard function times out | `@verify(thorough)` (2× timeout + portfolio race) | Function attribute |
 | Inspect generated solver queries or per-clause timings | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI flag |
 | CI build spending too long verifying | `--timeout <SECS>` or `[verify] total_budget` | CLI / `verum.toml` |
-| Quantifier loops / `forall` returning `Unknown` | Tune quantifier elimination / MBQI / E-matching limits | `[verify.quantifiers]` |
+| Quantifier loops / `forall` returning `Unknown` | Tune quantifier elimination / MBQI / E-matching limits | `[verify.solver.qe]` |
 | Audit-grade proof requiring cross-check | `@verify(certified)` or `verum verify --mode certified` | Attribute / CLI |
 | Fast iteration during prototyping | `@verify(runtime)` or `verum verify --mode runtime` | Attribute / CLI |
 
@@ -46,9 +46,9 @@ fn clamp_u16(x: Int) -> Int
     if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
 }
 
-theorem clamp_stays_in_range(x: Int)
-    requires x >= 0 && x <= 65535
-    ensures x >= 0 && x <= 65535
+theorem clamped_shift_bounded(x: Int)
+    requires x >= 0 && x <= 100
+    ensures x + 1 >= 1 && x + 1 <= 101
 {
     proof by auto
 }
@@ -269,7 +269,7 @@ max_projection_vars  = 50         # bail earlier on blowup
 **Owner**: `verum_smt::static_verification::StaticVerifier`.
 
 **Used by**: compile-time elimination of runtime checks
-(`verum build` with `enable_bounds_elimination = true`).
+(controlled internally via `CompilerOptions` / `VerificationPhaseConfig.enable_bounds_elimination`).
 
 | Field | Default | Effect |
 |-------|--------:|--------|
@@ -360,7 +360,7 @@ This is a Rust solver integration API, not a Verum source annotation.
 | Field | Default | Effect |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | LRU bound on result cache. |
-| `timeout_ms` | `100` | Per-query verification budget. **Updated dynamically** whenever `RefinementConfig.timeout_ms` or `[verify].solver_timeout_ms` changes so the new budget takes effect immediately. |
+| `smt_timeout_ms` | `100` | Per-query verification budget. **Updated dynamically** whenever `RefinementConfig.timeout_ms` or `[verify].solver_timeout_ms` changes so the new budget takes effect immediately. |
 
 This is an internal struct; you don't normally configure it
 directly — `[verify].solver_timeout_ms` and `RefinementConfig.timeout_ms` propagate here.
@@ -572,18 +572,18 @@ refinement, weighted-soft-constraint solving).
 
 **Owner**: `verum_smt::verification_cache::VerificationCache`.
 
-**Used by**: cross-build SMT result reuse (`target/smt-cache/`).
+**Used by**: cross-build SMT result reuse (`.verum/verify-cache`).
 
 | Field | Default | Effect |
 |-------|--------:|--------|
 | `max_size` | `2 000` | Entry cap. |
-| `max_size_bytes` | `500 MB` | Memory cap. |
-| `ttl` | `30 days` | Result expiry. |
+| `max_size_bytes` | `524_288_000` (`500 MB`) | Memory cap (`u64` bytes). |
+| `ttl` | `{ secs = 2_592_000, nanos = 0 }` (`30 days`) | Result expiry (`std::time::Duration` TOML table). |
 | `statistics_driven` | `true` | When `false`, cache everything. When `true`, gate inserts on solver stats. |
 | `min_decisions_to_cache` | `1 000` | ≥ this many SMT decisions → cache. |
 | `min_conflicts_to_cache` | `100` | ≥ this many conflicts → cache. |
 | `min_solve_time_ms` | `100` | ≥ this elapsed → cache. |
-| `distributed_cache` | `None` | Opt-in distributed cache via S3/Redis URL. |
+| `distributed_cache` | `None` | Opt-in `DistributedCacheConfig` table (`{ s3_url, cache_dir, trust, verify_signatures }`); for a bare URL string use top-level `[verify].distributed_cache`. |
 
 Statistics-driven caching only fires for callers that route
 through `VerificationCache::insert_with_stats`. The default
@@ -657,7 +657,7 @@ simplify_level    = 1        # cheaper
 
 [verify.solver.cache]
 max_size          = 100_000  # bigger reuse window
-ttl               = "7d"
+ttl               = { secs = 604_800, nanos = 0 }  # 7 days (std::time::Duration table; or set [verify].cache_ttl = "7d")
 ```
 
 ### CI / production builds
@@ -722,10 +722,11 @@ verum smt-stats --json       # machine-readable
 verum smt-stats --reset
 ```
 
-The output includes per-theory routing counts, p50/p95
-latency, cache hit rate, and per-strategy breakdown. Use it
-to validate that a tuning change had the expected effect
-before committing the manifest.
+The output includes total goals, average and total solve time, outcomes,
+strategy dispatch counts, cross-validation health, and per-theory goal
+counts, solved percentages, and average milliseconds. Use it to validate
+that a tuning change had the expected effect before committing the
+manifest.
 
 ---
 

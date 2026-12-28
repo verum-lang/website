@@ -4,7 +4,7 @@ title: "Tipos Quantitativos (QTT de Atkey)"
 description: "Documentação do Verum: Tipos Quantitativos (QTT de Atkey)."
 locale: "pt-br"
 canonicalId: "verification/quantitative-types"
-canonicalSha256: "aef9c8c16581ef6c"
+canonicalSha256: "1d5cce058c71187d"
 slug: "/pt-br/docs/verification/quantitative-types"
 ---
 
@@ -136,14 +136,14 @@ public fn never_use(@quantity(1) f: FileHandle) -> Int {
 ### 3.2 Largura fantasma (q=0) {#3-2-phantom-width-q-0}
 
 ```verum
-public fn fixed_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Hash {
-    // Width é um índice de tempo de compilação — usado no tipo, nunca em tempo de execução.
-    // Apagado integralmente do código gerado.
+public fn fixed_width<Width: meta Int>(buf: [Byte; Width]) -> Hash {
+    // Width é um parâmetro `meta` de tempo de compilação (automaticamente Quantity::Zero) —
+    // usado no tipo, apagado integralmente do código gerado.
     sha256_of(buf)
 }
 
 // Sinalizado pelo verificador de uso QTT (`ViolationKind::ErasedUsedAtRuntime`):
-public fn leak_width<@quantity(0) Width: Int>(buf: [Byte; Width]) -> Int {
+public fn leak_width<Width: meta Int>(buf: [Byte; Width]) -> Int {
     Width                          // ErasedUsedAtRuntime — Width tem q=0
                                    // e não pode aparecer em uma posição
                                    // em nível de valor (computacional).
@@ -200,7 +200,7 @@ Os limites de imposição são:
   analisador sintático com `error<E013>: invalid attribute: missing attribute name after @`;
   use a forma de atributo `@quantity(...)`.
 - **A verificação de uso no corpo emite avisos consultivos.** Após a
-  inferência de tipos do corpo da função (`crates/verum_types/src/infer/modules.rs`),
+  inferência de tipos do corpo da função (`crates/verum_types/src/infer/modules/function_scope.rs`),
   o compilador registra parâmetros genéricos `meta` como `Quantity::Zero` e
   parâmetros regulares a partir de `@quantity(...)`, percorre instruções e
   expressões finais (`walk_stmt_for_qtt_usage` e `qtt_walker::walk_expr`)

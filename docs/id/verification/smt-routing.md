@@ -4,7 +4,7 @@ title: Perutean SMT
 description: "Dokumentasi Verum: Perutean SMT."
 locale: "id"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/id/docs/verification/smt-routing"
 ---
 
@@ -224,32 +224,28 @@ solver_timeout_ms = 60000
 Setiap kewajiban memiliki sidik jari SMT-LIB. Hasil bukti
 (mengabaikan provenans) ditembolokkan lintas build. Tembolok tersebut:
 
-- bersifat per-proyek (`target/smt-cache/`);
+- bersifat per-proyek (`.verum/verify-cache`, dapat dikonfigurasi melalui `[verify].cache_dir`);
 - bertahan melewati pembaruan backend jika SMT-LIB kewajiban tersebut
   identik;
 - diinvalidasi ketika versi backend berubah dengan cara yang
   dapat mengubah semantik (teori yang ditambal, prosedur keputusan
   baru).
 
-Periksa:
+Periksa statistik perutean atau hapus putusan yang ditembolokkan:
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # paksa verifikasi ulang penuh
+$ verum smt-stats              # cetak statistik perutean teragregasi
+$ verum smt-stats --reset      # hapus telemetri .verum/state/smt-stats.json
+$ rm -rf .verum/verify-cache   # hapus tembolok putusan SMT untuk memaksa verifikasi ulang
 ```
 
 ## Telemetri {#telemetry}
 
-Ketika `VERUM_SMT_TELEMETRY=1` disetel, kompiler mencatat setiap
-keputusan perutean ke `.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Digunakan oleh tim Verum untuk menyetel perute; dianonimkan ketika
-dikirimkan sebagai umpan balik.
+Aktifkan statistik perutean persisten dengan `verum build --smt-stats` atau
+`[verify].enable_telemetry = true` / `[verify].persist_stats = true` di
+`verum.toml`. Jumlah dan pewaktuan teragregasi ditulis ke
+`.verum/state/smt-stats.json` (atau `$VERUM_STATE_DIR/smt-stats.json`) dan
+diperiksa melalui `verum smt-stats [--json] [--reset]`.
 
 ## Menulis kewajiban yang ramah terhadap solver {#writing-solver-friendly-obligations}
 

@@ -4,7 +4,7 @@ title: "Trích xuất chương trình"
 description: "Ánh xạ Curry-Howard chuyển chứng minh kiến thiết thành mã thực thi được (Verum / OCaml / Lean / Coq), cùng các lớp bọc liên kết gốc qua realize=."
 locale: "vi"
 canonicalId: "verification/program-extraction"
-canonicalSha256: "138abd368521dffd"
+canonicalSha256: "2464196067b288f7"
 slug: "/vi/docs/verification/program-extraction"
 ---
 
@@ -63,9 +63,12 @@ nó tạo ra cả một `y` lẫn bằng chứng rằng `P(x, y)` đúng. *Nội
 chính là bản thân hàm `λ x → y`; mọi thứ còn lại là bằng chứng dành cho bộ kiểm
 chứng.
 
-`verum extract` loại bỏ phần bằng chứng (`@extract` / `@extract_witness`) hoặc
-giữ lại nó như một hợp đồng lúc chạy (`@extract_contract`), sau đó phát sinh hàm
-theo ngôn ngữ đích bạn chọn.
+`verum extract` gắn thẻ loại trích xuất trong bình luận phần đầu được phát sinh
+(`@extract` / `@extract_witness` / `@extract_contract`) và phát sinh một giàn
+giáo cho ngôn ngữ đích bạn chọn. (Trong bộ phát sinh hiện tại, cả ba đánh dấu
+đều dùng cùng quy trình hạ bậc thân hàm `emit_scaffold` và chưa tổng hợp khẳng
+định hợp đồng lúc chạy cho `@extract_contract` hoặc trích xuất thân chứng minh
+cho `@extract_witness`.)
 
 ### Tại sao điều này quan trọng trong thực tế {#why-this-matters-in-practice}
 
@@ -84,9 +87,9 @@ theo ngôn ngữ đích bạn chọn.
 
 | Đánh dấu | Thành phần được phát sinh | Công dụng điển hình |
 |--------|-------------------|-------------|
-| `@extract` | toàn bộ thân hàm hoặc hạng tử chứng minh | các thuật toán cụ thể với tiền/hậu điều kiện đã kiểm chứng |
-| `@extract_witness` | chỉ nhân chứng tồn tại | các chứng minh tồn tại kiến thiết (thủ tục quyết định) |
-| `@extract_contract` | thân hàm + hợp đồng lúc chạy từ kiểu tinh chỉnh | mã đi qua ranh giới FFI / ranh giới ít định kiểu hơn |
+| `@extract` | thân khai báo (lõi thuần đã hạ bậc hoặc giàn giáo) | các thuật toán cụ thể với tiền/hậu điều kiện đã kiểm chứng |
+| `@extract_witness` | biểu thức mệnh đề của khai báo (được gắn thẻ `@extract_witness` ở phần đầu) | các đặc tả tồn tại kiến thiết |
+| `@extract_contract` | thân khai báo được gắn thẻ `@extract_contract` ở phần đầu (chưa phát sinh tổng hợp khẳng định hợp đồng lúc chạy) | các khai báo ranh giới được đánh dấu để bảo toàn hợp đồng |
 
 Mỗi đánh dấu chấp nhận:
 
@@ -95,8 +98,8 @@ Mỗi đánh dấu chấp nhận:
 - Một từ khóa tùy chọn **`realize="<fn_name>"`** ủy thác cho một hàm gốc viết
   tay thay vì tổng hợp thân hàm.
 
-Một khai báo đơn lẻ có thể mang nhiều đánh dấu `@extract`; mỗi đánh dấu phát
-sinh một tệp riêng trong thư mục của đích tương ứng.
+Một khai báo đơn lẻ có thể mang nhiều đánh dấu `@extract`; mọi đích đều ghi vào
+cùng một thư mục đầu ra phẳng duy nhất (`extracted/<decl>.<ext>`).
 
 ### 2.1 `@extract` — trích xuất toàn bộ thân hàm {#2-1-extract-full-body-extraction}
 
@@ -112,15 +115,19 @@ public fn factorial(n: Int { self >= 0 }) -> Int
 }
 ```
 
-Sau `verum extract`, tệp `extracted/factorial.vr` được xác thực lại qua
-`verum check`; chuyển đích sang `lean` và bạn sẽ nhận được tệp Lean 4 kiểm tra
-lại được dưới `lake`.
+Sau `verum extract`, `extracted/factorial.vr` phát sinh giàn giáo đích Verum.
+Đối với các đích không phải Verum (`ocaml`, `lean`, `coq`), `emit_scaffold`
+hiện phát sinh các giàn giáo đơn vị không đối số (`let factorial () = …`,
+`def factorial : Unit := …`, `Definition factorial := … .`) mà không hạ bậc
+danh sách tham số hay kiểu trả về, do đó các khai báo có tham số cần nối tham
+số trước khi biên dịch dưới `dune`, `lake`, hoặc `coqc`.
 
 ### 2.2 `@extract_witness` — trích xuất chỉ nhân chứng {#2-2-extractwitness-witness-only-extraction}
 
-Dùng khi *sự tồn tại* của một giá trị chính là chứng minh, và tuyến sau chỉ cần
-bản thân giá trị đó. Các nghĩa vụ chứng minh được giải trừ tại thang kiểm chứng
-của Verum, không phát sinh lại trong tệp đích.
+Dùng để đánh dấu các định lý kiến thiết cho trích xuất nhân chứng. Trong bộ
+phát sinh hiện tại, `collect_extract_requests` hạ bậc biểu thức `proposition`
+của định lý thành một giàn giáo không đối số gắn thẻ `@extract_witness` thay vì
+tổng hợp một nhân chứng thực thi được từ thân `proof`:
 
 ```verum
 @extract_witness(coq)
@@ -132,13 +139,10 @@ public theorem isqrt(n: Int { self >= 0 }) -> Int
 }
 ```
 
-Đầu ra Coq là một `Definition` duy nhất trả về căn bậc hai nguyên; các nghĩa vụ
-mệnh đề `ensures` ở lại trong kho chứng minh Verum.
-
 ### 2.3 `@extract_contract` — trích xuất bảo toàn hợp đồng {#2-3-extractcontract-contract-preserving-extraction}
 
-Dùng khi kiểu tinh chỉnh đóng vai trò chịu tải lúc chạy — thường ở ranh giới FFI
-hoặc trong bối cảnh mà bên tiêu thụ không thể chạy bộ kiểm chứng:
+Đánh dấu một khai báo có kiểu tinh chỉnh dự kiến được kiểm tra tại ranh giới
+FFI hoặc ranh giới ít định kiểu hơn:
 
 ```verum
 @extract_contract(ocaml)
@@ -148,9 +152,10 @@ public fn safe_divide(
 ) -> Int { a / b }
 ```
 
-Đầu ra OCaml bảo vệ thân hàm bằng một khẳng định (assertion) kích hoạt khi vi
-phạm hợp đồng. Ở dạng phát sinh `@extract` (không có `_contract`), kiểu tinh
-chỉnh sẽ bị xóa; dạng `_contract` giữ lại lưới an toàn đó.
+Trong bộ phát sinh hiện tại (`emit_scaffold`), `@extract_contract` ghi lại
+loại đánh dấu trong bình luận phần đầu tệp và phát sinh cùng một giàn giáo
+thân hàm đã hạ bậc như `@extract` — việc chèn khẳng định lúc chạy tự động hiện
+chưa được sinh ra.
 
 ## 3. Các đích và quy ước theo từng đích {#3-targets-and-per-target-conventions}
 
@@ -227,11 +232,12 @@ OCaml có quy tắc định danh chặt chẽ hơn Verum:
   `_1foo`).
 - Các ký tự không phải chữ-số trong tên do người dùng định nghĩa được ánh xạ
   thành `_` (ví dụ `plus.comm` → `plus_comm`).
-- Các tên bắt đầu bằng chữ hoa được giữ nguyên (OCaml chấp nhận chúng làm hàm
-  tạo biến thể).
+- Tên gắn kết OCaml mức đỉnh (`mangle_ocaml_ident`) thêm tiền tố `_` vào các
+  tên bắt đầu bằng chữ hoa ASCII và chuyển chữ cái đầu thành chữ thường (ví dụ
+  `Foo` → `_foo`), trong khi `ocaml_lower::mangle_ident` ở mức biểu thức giữ
+  nguyên các hàm tạo biến thể viết hoa.
 
-Lean và Coq không yêu cầu biến đổi tên đối với các định danh mà bộ phân tích
-từ vựng của Verum cho phép.
+Các bộ phát sinh Lean và Coq không biến đổi tên định danh.
 
 ### 3.3 Thoát ký tự trong chuỗi {#3-3-string-escaping}
 
@@ -273,16 +279,16 @@ minh ở ranh giới.
 | Lean   | `def name : Unit := native_fn ()` |
 | Coq    | `Definition name := native_fn tt.` |
 
-### 4.3 Ví dụ thực hành — liên kết X25519 {#4-3-worked-example-x25519-binding}
+### 4.3 Ví dụ thực hành — liên kết `realize` gốc {#4-3-worked-example-x25519-binding}
 
 ```verum
-// `core/security/ecc/x25519.vr` cung cấp một bề mặt đã kiểm chứng cho
-// phép nhân vô hướng X25519. Phép toán điểm thực tế được cung cấp bởi
-// hàm nội tại lúc chạy `verum.x25519.scalar_mult`, được runtime chọn
-// theo từng đích (mặc định fiat-crypto, hoặc các biến thể AES phần cứng
-// trên các CPU được hỗ trợ).
+// Ví dụ minh họa liên kết `@extract(ocaml, realize = ...)` cho một lớp bọc
+// phép nhân vô hướng X25519 (trong thư viện chuẩn, `core/security/ecc/x25519.vr`
+// liên kết trực tiếp qua `@intrinsic("verum.x25519.scalar_mult")` thay vì
+// `@extract`). Truyền tường minh `ocaml` sẽ chọn đầu ra `.ml`; bỏ qua đích
+// sẽ mặc định là `verum` (`.vr`).
 
-@extract(realize = "verum_runtime_x25519_scalar_mult")
+@extract(ocaml, realize = "verum_runtime_x25519_scalar_mult")
 public fn x25519_scalar_mult(
     scalar: [Byte; 32],
     u:      [Byte; 32]
@@ -300,7 +306,7 @@ Sau `verum extract`, đầu ra OCaml là:
 ```ocaml
 (* Extracted by `verum extract` (no body — signature-only scaffold) *)
 (* Source declaration: x25519_scalar_mult :: src/main.vr            *)
-(* Extraction kind:    @extract(verum)                              *)
+(* Extraction kind:    @extract(ocaml)                              *)
 (* Realize binding: delegates to native `verum_runtime_x25519_scalar_mult`. *)
 (* @extracted (realize) *)
 let x25519_scalar_mult () = verum_runtime_x25519_scalar_mult ()
@@ -339,14 +345,13 @@ verum extract [<file.vr>] [--output <dir>]
 
 Mã thoát:
 
-- `0` — chạy xong hoàn tất (ngay cả khi không tìm thấy đánh dấu nào; trong
-  trường hợp đó bạn sẽ nhận được thông báo `info: no @extract markers found`).
-- khác 0 — lỗi IO, lỗi phân tích cú pháp, hoặc lỗi tham số CLI nghiêm trọng.
+- `0` — chạy xong hoàn tất (bao gồm khi không tìm thấy đánh dấu nào hoặc khi
+  từng tệp riêng lẻ không phân tích được bị đếm là `skipped`).
+- khác 0 — lỗi IO hoặc lỗi tham số CLI nghiêm trọng.
 
-CLI hỗ trợ tốt chạy tăng dần: chạy lại trên mã nguồn không đổi sẽ phát sinh
-đầu ra giống hệt từng byte (thứ tự tất định cho cả bước duyệt tệp lẫn giàn giáo
-được phát sinh). Hãy nối nó vào đồ thị dựng (build graph) của bạn như một phụ
-thuộc kiểu `make` thông thường.
+`discover_vr_files` duyệt cây dự án thông qua `walkdir::WalkDir` (theo thứ tự
+hệ thống tệp, không sắp xếp) và ghi một tệp cho mỗi khai báo được trích xuất
+vào `<output>/<decl>.<ext>`.
 
 ## 6. Dấu vết kiểm toán và ranh giới tin cậy {#6-audit-trail-and-trusted-boundary}
 
@@ -407,19 +412,19 @@ public fn safe_div(
 ) -> Int { a / b }
 ```
 
-Đường ống CI:
+Đường ống CI (sau khi nối chữ ký tham số vào bất kỳ giàn giáo đơn vị không phải Verum nào):
 
 ```bash
 verum extract --output build/extracted
-coqc build/extracted/safe_div.v
-lake build build/extracted/safe_div.lean
 verum check build/extracted/safe_div.vr
 ```
 
-### 8.2 Xuất FFI bảo toàn tinh chỉnh {#8-2-refinement-preserving-ffi-export}
+### 8.2 Đánh dấu xuất FFI bằng `@extract_contract` {#82-refinement-preserving-ffi-export}
 
-Khi bên tiêu thụ không thể chạy bộ kiểm chứng, hãy dùng `@extract_contract` để
-kiểu tinh chỉnh trở thành phép kiểm tra lúc chạy:
+Gắn thẻ các khai báo ranh giới bằng `@extract_contract` để bước rà soát và
+công cụ tuyến sau biết rằng kiểu tinh chỉnh mang theo hợp đồng (lưu ý rằng
+`emit_scaffold` hiện tại ghi nhận `@extract_contract` trong bình luận phần đầu
+mà chưa tổng hợp các khẳng định lúc chạy):
 
 ```verum
 @extract_contract(ocaml)
@@ -428,10 +433,6 @@ public fn rope_index(
     i: Int { 0 <= self && self < r.len() }
 ) -> Char { r.char_at(i) }
 ```
-
-Tệp OCaml khẳng định cận tại thời điểm chạy — các bên gọi từ môi trường ít
-định kiểu hơn sẽ nhận được một hoảng loạn (panic) sạch sẽ thay vì hành vi
-không xác định (UB).
 
 ### 8.3 Đặc tả đã kiểm chứng, cài đặt tinh chỉnh thủ công {#8-3-verified-spec-hand-tuned-implementation}
 
@@ -472,9 +473,10 @@ thừa.
   `Eq` hạ bậc thành `=` trong OCaml, `==` trong Lean (đẳng thức lúc chạy
   Decidable), `=?` trong Coq (đẳng thức Bool của mathcomp). Hãy đọc bảng độ
   bao phủ ở §3.1 trước khi phụ thuộc vào một bề mặt cụ thể.
-- **Các định danh bị biến đổi tên.** Đầu ra OCaml biến đổi `plus.comm` thành
-  `plus_comm`. Nếu bạn tham chiếu tên được trích xuất từ Coq/Lean bên ngoài,
-  hãy dùng dạng đã biến đổi.
+- **Các định danh bị biến đổi tên (chỉ OCaml).** Đầu ra OCaml mức đỉnh biến
+  đổi `plus.comm` thành `plus_comm` và `Foo` bắt đầu bằng chữ hoa thành `_foo`.
+  Các bộ phát sinh Lean và Coq giữ nguyên tên định danh Verum mà không biến
+  đổi.
 - **Các mệnh đề bảo vệ nhánh match bị bỏ qua.** Một nhánh `match` có mệnh đề
   bảo vệ `when` sẽ trả về `None` từ bộ hạ bậc (lùi bước an toàn). Hãy cấu
   trúc lại thành `if` lồng nhau bên trong thân nhánh để bộ hạ bậc từng phần xử

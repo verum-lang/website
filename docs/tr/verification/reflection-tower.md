@@ -5,7 +5,7 @@ description: "Bildirilen evren ayak izlerini ve sonlu yansıtma örneklerini, de
 slug: "/tr/docs/verification/reflection-tower"
 locale: "tr"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "24117f73cd4c686f"
+canonicalSha256: "ccb624b8679aa2e8"
 ---
 
 # Yansıtma kulesi {#reflection-tower}
@@ -229,7 +229,7 @@ dosyasına yazar:
       "Foundation",
       "PowerSet"
     ],
-    "inaccessibles_required": ["Kappa1", "Kappa2"],
+    "inaccessibles_required": ["κ_1", "κ_2"],
     "rules": [
       {
         "rule": "K-Refine",

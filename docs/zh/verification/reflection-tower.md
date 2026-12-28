@@ -5,7 +5,7 @@ description: "使用 verum audit --reflection-tower 检查已声明的宇宙足�
 slug: "/zh/docs/verification/reflection-tower"
 locale: "zh"
 canonicalId: "verification/reflection-tower"
-canonicalSha256: "24117f73cd4c686f"
+canonicalSha256: "ccb624b8679aa2e8"
 ---
 
 # 反射塔 {#reflection-tower}
@@ -184,7 +184,7 @@ Report: target/audit-reports/reflection-tower.json
       "Foundation",
       "PowerSet"
     ],
-    "inaccessibles_required": ["Kappa1", "Kappa2"],
+    "inaccessibles_required": ["κ_1", "κ_2"],
     "rules": [
       {
         "rule": "K-Refine",

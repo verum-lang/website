@@ -4,7 +4,7 @@ title: "Bramki poprawności w walidacji dowodów"
 description: "Dokumentacja Verum: Bramki poprawności w walidacji dowodów."
 locale: "pl"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/pl/docs/verification/soundness-gates"
 ---
 
@@ -125,7 +125,8 @@ Niezgodność w punkcie (3) zwraca
 
 ### `Rewrite { hypothesis, ... }` — podstawienie przez równość {#rewrite-hypothesis-substitution-via-equality}
 
-Ścieżka: `try_rewrite` (proof_search) oraz `try_rewrite_at`.
+Ścieżka: `try_rewrite` w `proof_search` (przyjmująca `target: Option<&Text>`,
+aby obsługiwać zarówno przepisywanie celu, jak i hipotez).
 
 Nazwana hipoteza jest rozwiązywana przez `find_hypothesis_index`.
 Rozwiązana hipoteza musi mieć strukturalnie postać

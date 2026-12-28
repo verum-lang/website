@@ -4,7 +4,7 @@ title: "Tinh chỉnh bộ giải"
 description: "Tài liệu tham chiếu đầy đủ về tinh chỉnh công cụ kiểm chứng hình thức của Verum — ngân sách độc lập bộ giải, chiến lược, hồ sơ cấu hình, ghi đè theo mô-đun, tham số hệ thống con và các công thức quy trình làm việc."
 locale: "vi"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "3c26777fe03f4910"
+canonicalSha256: "e7695ceb4f2fa006"
 slug: "/vi/docs/verification/solver-tuning"
 ---
 
@@ -31,7 +31,7 @@ và mức hệ thống con thay vì các bảng backend gắn với nhà cung c�
 | Một hàm khó đơn lẻ bị quá thời gian | `@verify(thorough)` (gấp 2× thời gian chờ + đua danh mục chiến lược) | Thuộc tính hàm |
 | Kiểm tra truy vấn bộ giải đã sinh hoặc thời gian từng mệnh đề | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Cờ CLI |
 | Bản dựng CI tốn quá nhiều thời gian kiểm chứng | `--timeout <SECS>` hoặc `[verify] total_budget` | CLI / `verum.toml` |
-| Vòng lặp lượng từ / `forall` trả về `Unknown` | Tinh chỉnh giới hạn khử lượng từ / MBQI / E-matching | `[verify.quantifiers]` |
+| Vòng lặp lượng từ / `forall` trả về `Unknown` | Tinh chỉnh giới hạn khử lượng từ / MBQI / E-matching | `[verify.solver.qe]` |
 | Chứng minh chuẩn kiểm toán cần kiểm tra chéo | `@verify(certified)` hoặc `verum verify --mode certified` | Thuộc tính / CLI |
 | Lặp nhanh trong giai đoạn tạo mẫu thử | `@verify(runtime)` hoặc `verum verify --mode runtime` | Thuộc tính / CLI |
 
@@ -49,9 +49,9 @@ fn clamp_u16(x: Int) -> Int
     if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
 }
 
-theorem clamp_stays_in_range(x: Int)
-    requires x >= 0 && x <= 65535
-    ensures x >= 0 && x <= 65535
+theorem clamped_shift_bounded(x: Int)
+    requires x >= 0 && x <= 100
+    ensures x + 1 >= 1 && x + 1 <= 101
 {
     proof by auto
 }
@@ -271,7 +271,7 @@ max_projection_vars  = 50         # bail earlier on blowup
 **Chủ sở hữu**: `verum_smt::static_verification::StaticVerifier`.
 
 **Được dùng bởi**: loại bỏ các kiểm tra thời gian chạy tại thời điểm biên dịch
-(`verum build` với `enable_bounds_elimination = true`).
+(được điều khiển nội bộ qua `CompilerOptions` / `VerificationPhaseConfig.enable_bounds_elimination`).
 
 | Trường | Mặc định | Tác dụng |
 |-------|--------:|--------|
@@ -366,7 +366,7 @@ mã nguồn hay cung cấp chứng chỉ được kiểm tra bởi nhân.
 | Trường | Mặc định | Tác dụng |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | Giới hạn LRU trên bộ nhớ đệm kết quả. |
-| `timeout_ms` | `100` | Ngân sách kiểm chứng cho mỗi truy vấn. **Được cập nhật động** bất cứ khi nào `RefinementConfig.timeout_ms` hoặc `[verify].solver_timeout_ms` thay đổi để ngân sách mới có hiệu lực ngay lập tức. |
+| `smt_timeout_ms` | `100` | Ngân sách kiểm chứng cho mỗi truy vấn. **Được cập nhật động** bất cứ khi nào `RefinementConfig.timeout_ms` hoặc `[verify].solver_timeout_ms` thay đổi để ngân sách mới có hiệu lực ngay lập tức. |
 
 Đây là một struct nội bộ; thông thường bạn không cấu hình trực tiếp nó —
 `[verify].solver_timeout_ms` và `RefinementConfig.timeout_ms` sẽ lan truyền xuống đây.
@@ -578,18 +578,18 @@ giải ràng buộc mềm có trọng số).
 
 **Chủ sở hữu**: `verum_smt::verification_cache::VerificationCache`.
 
-**Được dùng bởi**: tái sử dụng kết quả SMT giữa các bản dựng (`target/smt-cache/`).
+**Được dùng bởi**: tái sử dụng kết quả SMT giữa các bản dựng (`.verum/verify-cache`).
 
 | Trường | Mặc định | Tác dụng |
 |-------|--------:|--------|
 | `max_size` | `2 000` | Giới hạn số lượng mục. |
-| `max_size_bytes` | `500 MB` | Giới hạn bộ nhớ. |
-| `ttl` | `30 days` | Thời gian hết hạn kết quả. |
+| `max_size_bytes` | `524_288_000` (`500 MB`) | Giới hạn bộ nhớ (`u64` byte). |
+| `ttl` | `{ secs = 2_592_000, nanos = 0 }` (`30 days`) | Thời gian hết hạn kết quả (bảng TOML `std::time::Duration`). |
 | `statistics_driven` | `true` | Khi là `false`, lưu đệm mọi thứ. Khi là `true`, lọc việc chèn vào bộ nhớ đệm dựa trên thống kê của bộ giải. |
 | `min_decisions_to_cache` | `1 000` | ≥ số quyết định SMT này → lưu đệm. |
 | `min_conflicts_to_cache` | `100` | ≥ số xung đột này → lưu đệm. |
 | `min_solve_time_ms` | `100` | ≥ thời gian giải trôi qua này → lưu đệm. |
-| `distributed_cache` | `None` | Bộ nhớ đệm phân tán tùy chọn thông qua URL S3/Redis. |
+| `distributed_cache` | `None` | Bảng `DistributedCacheConfig` tùy chọn (`{ s3_url, cache_dir, trust, verify_signatures }`); đối với một chuỗi URL trần, dùng `[verify].distributed_cache` ở cấp cao nhất. |
 
 Việc lưu đệm dựa trên thống kê chỉ kích hoạt cho các bên gọi đi qua
 `VerificationCache::insert_with_stats`. Đường dẫn mặc định `get_or_verify`
@@ -661,7 +661,7 @@ simplify_level    = 1        # cheaper
 
 [verify.solver.cache]
 max_size          = 100_000  # bigger reuse window
-ttl               = "7d"
+ttl               = { secs = 604_800, nanos = 0 }  # 7 ngày (bảng std::time::Duration; hoặc đặt [verify].cache_ttl = "7d")
 ```
 
 ### CI / bản dựng sản xuất {#ci-production-builds}
@@ -726,10 +726,12 @@ verum smt-stats --json       # machine-readable
 verum smt-stats --reset
 ```
 
-Đầu ra bao gồm số lượt định tuyến theo từng lý thuyết, độ trễ p50/p95,
-tỷ lệ trúng bộ nhớ đệm và phân tích theo từng chiến lược. Hãy dùng nó để
-xác thực rằng một thay đổi tinh chỉnh đã mang lại hiệu quả như kỳ vọng
-trước khi commit tệp kê khai.
+Đầu ra bao gồm tổng số mục tiêu, thời gian giải trung bình và tổng thời
+gian giải, các kết quả, số lượt điều phối theo chiến lược, tình trạng
+kiểm chứng chéo, cùng số lượng mục tiêu, tỷ lệ phần trăm đã giải và thời
+gian trung bình theo mili-giây cho từng lý thuyết. Hãy dùng nó để xác
+thực rằng một thay đổi tinh chỉnh đã mang lại hiệu quả như kỳ vọng trước
+khi commit tệp kê khai.
 
 ---
 

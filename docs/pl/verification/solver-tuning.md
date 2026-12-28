@@ -4,7 +4,7 @@ title: "Strojenie solvera"
 description: "Kompletna dokumentacja referencyjna strojenia niezależnego od solvera silnika weryfikacji formalnej Verum — budżety, strategie, profile, nadpisania dla poszczególnych modułów, parametry podsystemów oraz przepisy przepływów pracy."
 locale: "pl"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "3c26777fe03f4910"
+canonicalSha256: "e7695ceb4f2fa006"
 slug: "/pl/docs/verification/solver-tuning"
 ---
 
@@ -35,7 +35,7 @@ konkretnych dostawców backendu.
 | Pojedyncza trudna funkcja przekracza limit czasu | `@verify(thorough)` (2× limit czasu + wyścig portfeli) | Atrybut funkcji |
 | Inspekcja wygenerowanych zapytań solvera lub czasów klauzul | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Flaga CLI |
 | Budowanie w CI spędza zbyt dużo czasu na weryfikacji | `--timeout <SECS>` lub `[verify] total_budget` | CLI / `verum.toml` |
-| Pętle kwantyfikatorów / `forall` zwracające `Unknown` | Dostrojenie eliminacji kwantyfikatorów / limitów MBQI / E-matchingu | `[verify.quantifiers]` |
+| Pętle kwantyfikatorów / `forall` zwracające `Unknown` | Dostrojenie eliminacji kwantyfikatorów / limitów MBQI / E-matchingu | `[verify.solver.qe]` |
 | Dowód klasy audytowej wymagający weryfikacji krzyżowej | `@verify(certified)` lub `verum verify --mode certified` | Atrybut / CLI |
 | Szybkie iteracje podczas prototypowania | `@verify(runtime)` lub `verum verify --mode runtime` | Atrybut / CLI |
 
@@ -53,9 +53,9 @@ fn clamp_u16(x: Int) -> Int
     if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
 }
 
-theorem clamp_stays_in_range(x: Int)
-    requires x >= 0 && x <= 65535
-    ensures x >= 0 && x <= 65535
+theorem clamped_shift_bounded(x: Int)
+    requires x >= 0 && x <= 100
+    ensures x + 1 >= 1 && x + 1 <= 101
 {
     proof by auto
 }
@@ -281,7 +281,7 @@ max_projection_vars    = 50      # wcześniejsze wycofanie przy eksplozji złoż
 **Właściciel**: `verum_smt::static_verification::StaticVerifier`.
 
 **Używana przez**: eliminację sprawdzeń czasu wykonania w trakcie
-kompilacji (`verum build` z `enable_bounds_elimination = true`).
+kompilacji (sterowana wewnętrznie przez `CompilerOptions` / `VerificationPhaseConfig.enable_bounds_elimination`).
 
 | Pole | Domyślnie | Efekt |
 |------|----------:|-------|
@@ -384,7 +384,7 @@ Verum.
 | Pole | Domyślnie | Efekt |
 |------|----------:|-------|
 | `cache_size` | `10 000` | Limit LRU dla pamięci podręcznej wyników. |
-| `timeout_ms` | `100` | Budżet weryfikacji na jedno zapytanie. **Aktualizowane dynamicznie** za każdym razem, gdy zmienia się `RefinementConfig.timeout_ms` lub `[verify].solver_timeout_ms`, dzięki czemu nowy budżet zaczyna obowiązywać natychmiast. |
+| `smt_timeout_ms` | `100` | Budżet weryfikacji na jedno zapytanie. **Aktualizowane dynamicznie** za każdym razem, gdy zmienia się `RefinementConfig.timeout_ms` lub `[verify].solver_timeout_ms`, dzięki czemu nowy budżet zaczyna obowiązywać natychmiast. |
 
 Jest to struktura wewnętrzna; zazwyczaj nie konfiguruje się jej
 bezpośrednio — propagują tu wartości `[verify].solver_timeout_ms` oraz
@@ -617,18 +617,18 @@ best-effort, rozwiązywanie ważonych ograniczeń miękkich).
 **Właściciel**: `verum_smt::verification_cache::VerificationCache`.
 
 **Używana przez**: ponowne wykorzystanie wyników SMT pomiędzy
-kompilacjami (`target/smt-cache/`).
+kompilacjami (`.verum/verify-cache`).
 
 | Pole | Domyślnie | Efekt |
 |------|----------:|-------|
 | `max_size` | `2 000` | Limit liczby wpisów. |
-| `max_size_bytes` | `500 MB` | Limit pamięci. |
-| `ttl` | `30 days` | Czas wygaśnięcia wyniku. |
+| `max_size_bytes` | `524_288_000` (`500 MB`) | Limit pamięci (bajty `u64`). |
+| `ttl` | `{ secs = 2_592_000, nanos = 0 }` (`30 days`) | Czas wygaśnięcia wyniku (tabela TOML `std::time::Duration`). |
 | `statistics_driven` | `true` | Gdy `false`, buforuj wszystko. Gdy `true`, uzależniaj zapisy do pamięci podręcznej od statystyk solvera. |
 | `min_decisions_to_cache` | `1 000` | ≥ tyle decyzji SMT → zapisz w pamięci podręcznej. |
 | `min_conflicts_to_cache` | `100` | ≥ tyle konfliktów → zapisz w pamięci podręcznej. |
 | `min_solve_time_ms` | `100` | ≥ tyle czasu upłynęło → zapisz w pamięci podręcznej. |
-| `distributed_cache` | `None` | Opcjonalna rozproszona pamięć podręczna przez URL S3/Redis. |
+| `distributed_cache` | `None` | Opcjonalna tabela `DistributedCacheConfig` (`{ s3_url, cache_dir, trust, verify_signatures }`); dla samego ciągu URL użyj `[verify].distributed_cache` na najwyższym poziomie. |
 
 Buforowanie sterowane statystykami uruchamia się wyłącznie dla wywołujących
 kierujących zapytania przez `VerificationCache::insert_with_stats`.
@@ -702,7 +702,7 @@ simplify_level    = 1        # tańsze
 
 [verify.solver.cache]
 max_size          = 100_000  # większe okno ponownego użycia
-ttl               = "7d"
+ttl               = { secs = 604_800, nanos = 0 }  # 7 dni (tabela std::time::Duration; lub ustaw [verify].cache_ttl = "7d")
 ```
 
 ### CI / kompilacje produkcyjne {#ci-production-builds}
@@ -767,10 +767,11 @@ verum smt-stats --json       # czytelne maszynowo
 verum smt-stats --reset
 ```
 
-Wyjście zawiera liczniki trasowania dla poszczególnych teorii,
-opóźnienia p50/p95, współczynnik trafień pamięci podręcznej oraz
-zestawienie według strategii. Użyj go, aby potwierdzić, że zmiana
-strojenia przyniosła oczekiwany efekt przed zatwierdzeniem manifestu.
+Wyjście zawiera łączną liczbę celów, średni i łączny czas rozwiązywania,
+wyniki, liczniki rozsyłania strategii, kondycję walidacji krzyżowej oraz
+liczniki celów dla poszczególnych teorii, odsetek rozwiązanych i średni
+czas w milisekundach. Użyj go, aby potwierdzić, że zmiana strojenia
+przyniosła oczekiwany efekt przed zatwierdzeniem manifestu.
 
 ---
 

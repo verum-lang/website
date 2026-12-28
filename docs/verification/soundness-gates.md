@@ -117,7 +117,8 @@ Mismatch on (3) returns
 
 ### `Rewrite { hypothesis, ... }` — substitution via equality
 
-Path: `try_rewrite` (proof_search) and `try_rewrite_at`.
+Path: `try_rewrite` in `proof_search` (taking `target: Option<&Text>` to
+handle both goal and hypothesis rewrites).
 
 The named hypothesis is resolved through `find_hypothesis_index`.
 The resolved hypothesis must structurally be a `Binary { op: Eq,

@@ -4,7 +4,7 @@ title: Ajuste de rendimiento
 description: "Documentación de Verum: Ajuste de rendimiento."
 locale: "es"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/es/docs/verification/performance"
 ---
 
@@ -104,7 +104,7 @@ Véase [Reflexión de refinamiento](./refinement-reflection.md) para el fragment
 
 Los cuantificadores universales (`forall x. P(x)`) son la mayor fuente individual de desbordamiento del solucionador. Los solucionadores SMT los manejan mediante *instanciación*: cada vez que el solucionador encuentra un término que coincide con un patrón de disparador, instancia el cuantificador en ese término.
 
-El traductor de Verum (`verum_smt::translate::PatternExtractor`) extrae disparadores automáticamente de los cuerpos de los cuantificadores — no existe un atributo manual de disparador en la sintaxis superficial. Cuando un cuerpo de cuantificador solo contiene operadores interpretados o ligadores no acotados anidados, la extracción automática de disparadores puede no encontrar un buen patrón o sobre-instanciarse hasta provocar una explosión en la búsqueda de pruebas.
+El traductor de Verum (`PatternExtractor` interno en `verum_smt::translate`, que expone registros públicos `TriggerDiagnostic`) extrae disparadores automáticamente de los cuerpos de los cuantificadores — no existe un atributo manual de disparador en la sintaxis superficial. Cuando un cuerpo de cuantificador solo contiene operadores interpretados o ligadores no acotados anidados, la extracción automática de disparadores puede no encontrar un buen patrón o sobre-instanciarse hasta provocar una explosión en la búsqueda de pruebas.
 
 **Diagnóstico**: ejecute `verum smt-stats` (o inspeccione `per_theory` en `verum smt-stats --json`) para comprobar los recuentos de objetivos por teoría y los tiempos medios de resolución.
 
@@ -248,7 +248,9 @@ Las entradas de caché se invalidan cuando:
 - Cambia la versión del backend SMT.
 - El hash de obligación de la fórmula no coincide.
 - Sube la versión del núcleo (cambio de esquema).
-- Manualmente mediante `verum smt-stats --reset`.
+- Manualmente eliminando `.verum/verify-cache` o ejecutando `verum clean --all`
+  (tenga en cuenta que `verum smt-stats --reset` limpia únicamente la
+  telemetría de enrutamiento en `smt-stats.json`, no los veredictos SMT en caché).
 
 ---
 
@@ -284,9 +286,10 @@ La salida de `--dump-smt` es directamente reproducible:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … consultas volcadas en /tmp/queries/query-*.smt2 …
+# … consultas volcadas como /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (prefijos: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -302,11 +305,15 @@ Algunas obligaciones son genuinamente costosas. Ejemplos:
 - **Invariantes de estado grande** en estructuras de datos concurrentes —la combinación de teorías no es trivial.
 - **Cadenas de refinamiento** de profundidad 5+ —el predicado desplegado transitivamente se vuelve grande.
 
-La válvula de escape es la **degradación de estrategia**: ejecutar esta obligación con la estrategia `Formal` en CI (compilación rápida) y con la estrategia `Certified` solo en ramas de lanzamiento. Configúrelo por módulo en `verum.toml`:
+La válvula de escape es la **degradación de estrategia**: ejecutar esta obligación con la estrategia `Formal` en CI (compilación rápida) y con la estrategia `Certified` solo en ramas de lanzamiento. Configure perfiles con nombre bajo `[verify.profiles.<name>]` en `verum.toml` (seleccionados mediante `verum verify --verify-profile <name>`; tenga en cuenta que las tablas por módulo `[verify.modules."..."]` se analizan como entradas de manifiesto prospectivas y aún no están conectadas al despacho de verificación):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

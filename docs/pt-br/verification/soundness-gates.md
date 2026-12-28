@@ -4,7 +4,7 @@ title: Portões de solidez na validação de provas
 description: "Documentação do Verum: Portões de solidez na validação de provas."
 locale: "pt-br"
 canonicalId: "verification/soundness-gates"
-canonicalSha256: "8cd84397cc9b7157"
+canonicalSha256: "bfb88f99ed2ab752"
 slug: "/pt-br/docs/verification/soundness-gates"
 ---
 
@@ -121,7 +121,8 @@ A incompatibilidade em (3) retorna
 
 ### `Rewrite { hypothesis, ... }` — substituição via igualdade {#rewrite-hypothesis-substitution-via-equality}
 
-Caminho: `try_rewrite` (proof_search) e `try_rewrite_at`.
+Caminho: `try_rewrite` em `proof_search` (recebendo `target: Option<&Text>`
+para lidar com reescritas tanto de objetivos quanto de hipóteses).
 
 A hipótese nomeada é resolvida por meio de `find_hypothesis_index`. A
 hipótese resolvida deve ser estruturalmente um `Binary { op: Eq, .. }`;

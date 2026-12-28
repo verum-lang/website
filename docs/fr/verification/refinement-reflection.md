@@ -4,7 +4,7 @@ title: "Réflexion des raffinements"
 description: "Les fonctions pures deviennent des définitions SMT, afin que les raffinements et les théorèmes puissent parler le vocabulaire que votre programme utilise déjà."
 locale: "fr"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/fr/docs/verification/refinement-reflection"
 ---
 
@@ -279,15 +279,12 @@ Lorsqu’un but ne se clôt pas, le prouveur s’explique :
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-La trace nomme la tactique, le but auquel elle faisait face, la manière dont
-un lemme a été instancié et — lorsque l’unification échoue — les deux côtés de
-l’échec. Voir **[Honnêteté des preuves](/fr/docs/verification/proof-honesty)**
+`VERUM_TRACE_PROOFS=1` journalise chaque étape de tactique exécutée sur son but actif
+(`-> OK, N subgoal(s)` ou `-> ERR ...`) depuis `verum_smt::proof_search`.
+Voir **[Honnêteté des preuves](/fr/docs/verification/proof-honesty)**
 pour la discipline plus large à laquelle cela appartient.
 
 ## Frontière de la réflexion {#current-boundary}

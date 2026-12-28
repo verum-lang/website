@@ -4,7 +4,7 @@ title: "Настройка производительности"
 description: "Документация Verum: настройка производительности верификации."
 locale: "ru"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/ru/docs/verification/performance"
 ---
 
@@ -153,7 +153,8 @@ verum smt-stats --json
 их через *инстанциацию*: каждый раз, когда решатель встречает терм,
 подходящий под шаблон триггера, он инстанцирует квантор на этом терме.
 
-Транслятор Verum (`verum_smt::translate::PatternExtractor`) извлекает
+Транслятор Verum (внутренний `PatternExtractor` в `verum_smt::translate`,
+формирующий публичные записи `TriggerDiagnostic`) извлекает
 триггеры из тел кванторов автоматически — в поверхностном синтаксисе нет
 атрибута ручного задания триггера. Когда тело квантора содержит только
 интерпретируемые операторы или вложенные неограниченные связыватели,
@@ -349,7 +350,9 @@ Verum кэширует результаты верификации на неск
 - Изменяется версия SMT-бэкенда.
 - Хэш обязательства формулы не совпадает.
 - Повышается версия ядра доказательств (изменение схемы).
-- Вручную с помощью `verum smt-stats --reset`.
+- Вручную, удалив `.verum/verify-cache` или выполнив `verum clean --all`
+  (обратите внимание, что `verum smt-stats --reset` очищает только
+  телеметрию маршрутизации `smt-stats.json`, а не кэшированные вердикты SMT).
 
 ---
 
@@ -392,9 +395,10 @@ verum verify src/main.vr --profile-obligation --export report.json
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … запросы сохранены в /tmp/queries/query-*.smt2 …
+# … запросы сохранены как /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (префиксы: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -420,11 +424,19 @@ verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 Аварийный клапан — **понижение стратегии**: запускайте такое
 обязательство со стратегией `Formal` в CI (быстрая сборка), а со
 стратегией `Certified` — только на релизных ветках. Настройте
-переопределения для отдельных модулей в `verum.toml`:
+именованные профили в секции `[verify.profiles.<name>]` файла `verum.toml`
+(выбираются через `verum verify --verify-profile <name>`; обратите
+внимание, что таблицы для отдельных модулей `[verify.modules."..."]`
+разбираются как перспективные записи манифеста и пока не подключены
+к диспетчеризации верификации):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

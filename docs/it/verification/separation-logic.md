@@ -5,7 +5,7 @@ description: "Possesso esatto dell'heap, asserzioni di separazione supportate e 
 slug: "/it/docs/verification/separation-logic"
 locale: "it"
 canonicalId: "verification/separation-logic"
-canonicalSha256: "6c5e2ee53c477d45"
+canonicalSha256: "e8338af9d44f4fb7"
 ---
 
 # Logica di separazione {#separation-logic}
@@ -50,7 +50,7 @@ fn main() {
 
 | Livello | Posizione | Che cosa fornisce |
 |---|---|---|
-| Modello algebrico di logica di separazione | [`core.logic.separation`](/it/docs/stdlib/logic) | Tipi di dati Verum puri (`HeapAssertion`, congiunzione separante, modello della regola del frame) per strumenti utente e test |
+| Modello algebrico di logica di separazione | [`core.logic.separation`](/it/docs/stdlib/logic) | Tipi di dati Verum puri (`HeapPredicate`, congiunzione separante, modello della regola del frame) per strumenti utente e test |
 | Codificatore di implicazione SMT (questa pagina) | `verum_smt::separation_logic::SepLogicEncoder` | Verifiche automatiche del risolutore (`Valid` / `Invalid` / `Unknown`) su asserzioni `PartialHeap` |
 | Triple sull'heap a livello di programma | `verum_verification::separation_logic::verify_triple` | Verifica di un singolo comando esplicito sull'heap sulla stessa algebra spaziale |
 | Accettazione fidata delle prove | `verum_kernel` | Riverifica indipendente da parte del kernel richiesta per le attestazioni di prova certificate |

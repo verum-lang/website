@@ -4,7 +4,7 @@ title: Налаштування продуктивності
 description: "Документація Verum: налаштування продуктивності."
 locale: "uk"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/uk/docs/verification/performance"
 ---
 
@@ -153,7 +153,8 @@ verum smt-stats --json
 *інстанціювання*: щоразу, коли солвер знаходить терм, що відповідає
 шаблону тригера, він інстанціює квантор на цьому термі.
 
-Транслятор Verum (`verum_smt::translate::PatternExtractor`) автоматично
+Транслятор Verum (внутрішній `PatternExtractor` у `verum_smt::translate`,
+що формує публічні записи `TriggerDiagnostic`) автоматично
 витягує тригери з тіл кванторів — ручного атрибута тригера в
 поверхневому синтаксисі немає. Коли тіло квантора містить лише
 інтерпретовані оператори або вкладені необмежені зв’язувачі,
@@ -345,7 +346,9 @@ Verum кешує результати верифікації на кількох
 - Змінюється версія SMT-бекенду.
 - Хеш зобов’язання формули не збігається.
 - Зростає версія ядра (зміна схеми).
-- Уручну через `verum smt-stats --reset`.
+- Уручну шляхом видалення `.verum/verify-cache` або запуску `verum clean --all`
+  (зауважте, що `verum smt-stats --reset` очищує лише телеметрію
+  маршрутизації `smt-stats.json`, а не кешовані вердикти SMT).
 
 ---
 
@@ -387,9 +390,10 @@ verum verify src/main.vr --profile-obligation --export report.json
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … запити збережено до /tmp/queries/query-*.smt2 …
+# … запити збережено як /tmp/queries/<prefix>-<NNNNN>.smt2
+#   (префікси: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -413,11 +417,19 @@ verum verify --check-smt-formula /tmp/queries/query-00042.smt2
 
 Запобіжний клапан — **пониження стратегії**: запускайте це зобов’язання
 зі стратегією `Formal` у CI (швидка збірка), а зі стратегією `Certified` —
-лише на релізних гілках. Налаштуйте по-модульні перевизначення у `verum.toml`:
+лише на релізних гілках. Налаштуйте іменовані профілі під
+`[verify.profiles.<name>]` у `verum.toml` (обираються через
+`verum verify --verify-profile <name>`; зауважте, що по-модульні
+таблиці `[verify.modules."..."]` розбираються як перспективні записи
+маніфесту й ще не під’єднані до диспетчеризації верифікації):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

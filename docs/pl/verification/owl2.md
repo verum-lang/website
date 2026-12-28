@@ -4,7 +4,7 @@ title: Integracja z OWL 2
 description: "Dokumentacja Verum: Integracja z OWL 2."
 locale: "pl"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/pl/docs/verification/owl2"
 ---
 
@@ -93,7 +93,7 @@ odpowiedniości:
 
 | Twierdzenie | Kierunek | Sposób ustanowienia |
 |---|---|---|
-| **Wierne tłumaczenie** | każde wyprowadzenie OWL 2 DS ⇒ wyprowadzenie Verum | kodowanie zgodne literalnie ze Shkotinem |
+| **Wierne tłumaczenie** | każde wyprowadzenie OWL 2 DS ⇒ wyprowadzenie Verum | kodowanie zgodne literalnie ze Shkotinem (uwaga: `bridge_round_trip_property` w `core/theory_interop/bridges/mod.vr` to postulowany `public axiom`, a nie udowodnione twierdzenie) |
 | **Równoważność Mority** | OWL 2 DS ↔ OWL 2 zakodowane w Verum w *obu* kierunkach | zunifikowana para mostów Mority `(owl2_to_htt, htt_to_owl2)` |
 
 Wierne tłumaczenie jest tym, czego potrzebuje większość
@@ -544,7 +544,7 @@ kanoniczny graf.
 
 ### 7.1 Konstrukcja grafu {#7-1-graph-construction}
 
-`Owl2Graph` jest płaskim rekordem złożonym z trzech komponentów:
+`Owl2Graph` jest płaskim rekordem złożonym z czterech komponentów:
 
 | Pole | Przechowuje |
 |---|---|
@@ -684,8 +684,9 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-Bazowy IRI pochodzi z pola `[package].name` w `Verum.toml` —
-`http://verum-lang.org/ontology/<package-name>`. Deklaracja prefiksu
+Bazowy IRI pochodzi z pola `name = "..."` w `Verum.toml`
+(typowo pod `[cog]`, z wartością zapasową `"verum-export"`) —
+`http://verum-lang.org/ontology/<cog-name>`. Deklaracja prefiksu
 `:` odwzorowuje lokalną przestrzeń nazw na tę bazę IRI, więc
 wszystkie lokalne odwołania w treści (`:Animal`, `:knows`)
 rozwiązują się poprawnie bez powtarzania IRI przy każdym aksjomacie.
@@ -819,23 +820,32 @@ kierunkowych — bez kodu szablonowego.
 
 Stos OWL 2 zapewnia następujące obserwowalne kontrakty:
 
-1. **Identyczność dwukierunkowa.** Plik `foaf.owl` zgodny z Pellet →
-   `verum import --from owl2-fs` → `verum export --to owl2-fs` daje
-   wyjście identyczne bajtowo.
-2. **Zgodność z systemami wnioskującymi na standardowych korpusach.**
-   Klasyfikacja korpusu medycznego SNOMED-CT daje taką samą
-   hierarchię klas jak HermiT.
+1. **Kanoniczny eksport deterministyczny.** `verum export --to owl2-fs`
+   emituje posortowaną, deterministyczną bajtowo składnię funkcyjną OWL 2
+   z komentarzami nagłówkowymi Verum,
+   `Prefix(:=<http://verum-lang.org/ontology/<name>#>)`, deklaracjami
+   `ObjectProperty` oraz znormalizowanymi aksjomatami
+   `HasKey(:C (:p) ())` (normalizując zewnętrzne pliki OWL zamiast
+   odtwarzania dowolnych plików wejściowych bajt po bajcie).
+2. **Sprawdzenia klasyfikacji na poziomie grafu.** `verum audit --owl2-classify`
+   oblicza zwrotno-przechodnie domknięcie `SubClassOf`, podziały na klasy
+   równoważności (union-find), wykrywanie cykli podklas oraz wykrywanie
+   niespójności rozłączności/podklas bezpośrednio na `Owl2Graph` (jest to
+   szybki klasyfikator grafowy, a nie pełny system wnioskujący DL/EL, taki
+   jak HermiT, dla złożonych wyrażeń klasowych czy łańcuchów ról).
 3. **Zupełność kroniki audytu.**
    `verum audit --framework-axioms` (z `--format json` do maszynowego
    filtrowania po `owl2_fs`) wylicza każdy użyty operator OWL 2 wraz
-   z odniesieniem do tabeli/wiersza w pracy Shkotin 2019.
+   z odniesieniem do tabeli/wiersza w pracy Shkotin 2019. (`verum audit --round-trip`
+   osobno audytuje cytowania dualności AC/OC Diakrisis, a nie eksport/import
+   OWL 2.)
 4. **Brak interferencji międzyframeworkowej.** Korpus Verum
    mieszający twierdzenia `@framework(lurie_htt, …)` z ontologiami
    `@framework(owl2_fs, …)` kompiluje się i weryfikuje czysto.
-5. **Całkowitość tłumaczenia.**
-   `core.theory_interop.translate(owl2_ontology, lurie_htt_target)`
-   daje poprawnie otypowany wynik dla przypadków testowych W3C
-   OWL 2 (Część 2).
+5. **Tłumaczenie międzyteoriowe.**
+   `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`
+   (3 argumenty: źródło, cel oraz jawne częściowe odwzorowanie
+   `List<(Int, Int)>`) daje wynik `Maybe<TranslationResult>`.
 
 ---
 

@@ -105,17 +105,17 @@ The grammar's `tactic_name` production lists these names:
 |--------|------|
 | `cubical`         | route to the cubical normaliser |
 | `category_simp`   | category-theoretic rewrites |
-| `category_law`    | apply a category law by name |
+| `category_law`    | apply categorical laws automatically on the goal (`category_law<C>()`, no law-name argument) |
 | `descent_check`   | verify a descent-style property |
 
 ### Combinators
 
 ```
 try { T } [else { T' }]      // try T, fall back to T' on failure
-repeat [(n)] { T }           // apply T up to n times (or until fixpoint)
+repeat { T }                 // apply T until fixpoint (bounded repeat(n) is reserved in EBNF)
 first { T1; T2; ... }        // try alternatives in order, stop at first success
 all_goals { T }              // apply T to every remaining goal
-focus(n) { T }               // apply T only to goal number n
+focus { T }                  // apply T to the focused goal (focus(n) is reserved in EBNF)
 ```
 
 ### Structured-proof keywords
@@ -180,7 +180,7 @@ theorem past the gate.
 
 `@verify(certified)` additionally runs cross-validation through an
 orthogonal verification technique (via `solve_cross_validate` in
-`verum_smt::backend_switcher`) and kernel formation checks. Closed
+`verum_smt::portfolio_executor`) and kernel formation checks. Closed
 native proof certificates use the `.vproof` / `verum-native/1` format
 rechecked via `verum check-proof`. Note that `verum export` supports
 `typed-ir` and `owl2-fs` and refuses external proof-assistant formats
@@ -244,7 +244,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### Contradiction
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... derive absurdity from how len() is defined
@@ -256,7 +256,10 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 ## Tactic extensibility
 
 Users can define reusable custom tactics with the `tactic` declaration
-keyword (`grammar/verum.ebnf` `tactic_decl`):
+keyword (`grammar/verum.ebnf` `tactic_decl`). Note that direct
+proof-search dispatch of custom named tactics from `proof by custom_tactic()`
+is not yet wired into `verum verify` (see
+[Tactic DSL](./tactic-dsl.md)):
 
 ```verum
 tactic ring_then_smt() {

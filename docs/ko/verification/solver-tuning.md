@@ -4,7 +4,7 @@ title: "솔버 튜닝"
 description: "Verum 정형 검증 엔진 튜닝의 완전한 레퍼런스 — 솔버 비의존 예산, 전략, 프로파일, 모듈별 재정의, 하위 시스템 매개변수 및 워크플로 레시피를 다룹니다."
 locale: "ko"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "3c26777fe03f4910"
+canonicalSha256: "e7695ceb4f2fa006"
 slug: "/ko/docs/verification/solver-tuning"
 ---
 
@@ -23,7 +23,7 @@ slug: "/ko/docs/verification/solver-tuning"
 | 단일 복잡한 함수에서 시간 초과 발생 | `@verify(thorough)` (2× 타임아웃 + 포트폴리오 경쟁) | 함수 어트리뷰트 |
 | 생성된 솔버 쿼리 또는 절별 소요 시간 검사 | `verum verify --dump-smt <DIR>` / `--profile-obligation` | CLI 플래그 |
 | CI 빌드의 검증 시간이 너무 오래 걸림 | `--timeout <SECS>` 또는 `[verify] total_budget` | CLI / `verum.toml` |
-| 양화사 루프 / `forall`에서 `Unknown` 반환 | 양화사 제거 / MBQI / E-matching 제한 조정 | `[verify.quantifiers]` |
+| 양화사 루프 / `forall`에서 `Unknown` 반환 | 양화사 제거 / MBQI / E-matching 제한 조정 | `[verify.solver.qe]` |
 | 교차 검증이 필요한 감사 등급 증명 | `@verify(certified)` 또는 `verum verify --mode certified` | 어트리뷰트 / CLI |
 | 프로토타이핑 중 빠른 반복 실행 | `@verify(runtime)` 또는 `verum verify --mode runtime` | 어트리뷰트 / CLI |
 
@@ -41,9 +41,9 @@ fn clamp_u16(x: Int) -> Int
     if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
 }
 
-theorem clamp_stays_in_range(x: Int)
-    requires x >= 0 && x <= 65535
-    ensures x >= 0 && x <= 65535
+theorem clamped_shift_bounded(x: Int)
+    requires x >= 0 && x <= 100
+    ensures x + 1 >= 1 && x + 1 <= 101
 {
     proof by auto
 }
@@ -229,7 +229,7 @@ max_projection_vars  = 50         # bail earlier on blowup
 
 **소유자**: `verum_smt::static_verification::StaticVerifier`.
 
-**사용처**: 런타임 검사의 컴파일 타임 제거(`enable_bounds_elimination = true`로 `verum build` 실행 시).
+**사용처**: 런타임 검사의 컴파일 타임 제거(`CompilerOptions` / `VerificationPhaseConfig.enable_bounds_elimination`을 통해 내부적으로 제어됨).
 
 | 필드 | 기본값 | 효과 |
 |-------|--------:|--------|
@@ -274,7 +274,7 @@ Rust 통합 API `verum_smt::fixedpoint::FixedPointEngine`은 컴파일러의 내
 | 필드 | 기본값 | 효과 |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | 결과 캐시의 LRU 상한입니다. |
-| `timeout_ms` | `100` | 쿼리당 검증 예산입니다. `RefinementConfig.timeout_ms` 또는 `[verify].solver_timeout_ms`가 변경될 때마다 **동적으로 업데이트**되므로 새 예산이 즉시 적용됩니다. |
+| `smt_timeout_ms` | `100` | 쿼리당 검증 예산입니다. `RefinementConfig.timeout_ms` 또는 `[verify].solver_timeout_ms`가 변경될 때마다 **동적으로 업데이트**되므로 새 예산이 즉시 적용됩니다. |
 
 이것은 내부 구조체이므로 일반적으로 직접 구성하지 않습니다 — `[verify].solver_timeout_ms`와 `RefinementConfig.timeout_ms`가 여기로 전파됩니다.
 
@@ -419,18 +419,18 @@ num_workers     = 1       # single-thread for full reproducibility
 
 **소유자**: `verum_smt::verification_cache::VerificationCache`.
 
-**사용처**: 빌드 간 SMT 결과 재사용(`target/smt-cache/`).
+**사용처**: 빌드 간 SMT 결과 재사용(`.verum/verify-cache`).
 
 | 필드 | 기본값 | 효과 |
 |-------|--------:|--------|
 | `max_size` | `2 000` | 항목 수 상한입니다. |
-| `max_size_bytes` | `500 MB` | 메모리 상한입니다. |
-| `ttl` | `30 days` | 결과 만료 기간입니다. |
+| `max_size_bytes` | `524_288_000` (`500 MB`) | 메모리 상한(`u64` 바이트)입니다. |
+| `ttl` | `{ secs = 2_592_000, nanos = 0 }` (`30 days`) | 결과 만료 기간(`std::time::Duration` TOML 테이블)입니다. |
 | `statistics_driven` | `true` | `false`이면 모든 결과를 캐싱합니다. `true`이면 솔버 통계를 기준으로 삽입을 게이팅합니다. |
 | `min_decisions_to_cache` | `1 000` | SMT 결정 횟수가 이 값 이상일 때 캐싱합니다. |
 | `min_conflicts_to_cache` | `100` | 충돌 횟수가 이 값 이상일 때 캐싱합니다. |
 | `min_solve_time_ms` | `100` | 경과 시간이 이 값 이상일 때 캐싱합니다. |
-| `distributed_cache` | `None` | S3/Redis URL을 통한 선택적(opt-in) 분산 캐시입니다. |
+| `distributed_cache` | `None` | 선택적(opt-in) `DistributedCacheConfig` 테이블(`{ s3_url, cache_dir, trust, verify_signatures }`)입니다. 단순 URL 문자열을 지정하려면 최상위 `[verify].distributed_cache`를 사용하십시오. |
 
 통계 기반 캐싱은 `VerificationCache::insert_with_stats`를 경유하는 호출자에 대해서만 작동합니다. 기본 `get_or_verify` 경로는 무조건적인 `insert`를 사용하므로, 위의 통계 임계값은 호출자가 명시적으로 통계를 제공할 때만 적용됩니다.
 
@@ -485,7 +485,7 @@ simplify_level    = 1        # cheaper
 
 [verify.solver.cache]
 max_size          = 100_000  # bigger reuse window
-ttl               = "7d"
+ttl               = { secs = 604_800, nanos = 0 }  # 7일(std::time::Duration 테이블; 또는 [verify].cache_ttl = "7d" 설정)
 ```
 
 ### CI / 프로덕션 빌드 {#ci-production-builds}
@@ -549,7 +549,7 @@ verum smt-stats --json       # machine-readable
 verum smt-stats --reset
 ```
 
-출력에는 이론별 라우팅 횟수, p50/p95 지연 시간, 캐시 적중률 및 전략별 분류가 포함됩니다. 매니페스트를 커밋하기 전에 튜닝 변경 사항이 예상한 효과를 냈는지 검증하는 데 활용하십시오.
+출력에는 전체 목표 수, 평균 및 총 풀이 시간, 판정 결과, 전략 디스패치 횟수, 교차 검증 상태, 그리고 이론별 목표 수, 해결 비율 및 평균 밀리초가 포함됩니다. 매니페스트를 커밋하기 전에 튜닝 변경 사항이 예상한 효과를 냈는지 검증하는 데 활용하십시오.
 
 ---
 

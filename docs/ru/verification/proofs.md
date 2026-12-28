@@ -4,7 +4,7 @@ title: Доказательства
 description: "Документация Verum: Доказательства."
 locale: "ru"
 canonicalId: "verification/proofs"
-canonicalSha256: "ad149925a5481270"
+canonicalSha256: "128bea48336a40f6"
 slug: "/ru/docs/verification/proofs"
 ---
 
@@ -106,17 +106,17 @@ theorem reverse_reverse<T>(xs: List<T>): xs.reverse().reverse() == xs {
 |---|---|
 | `cubical`         | направить в кубический нормализатор |
 | `category_simp`   | теоретико-категорные переписывания |
-| `category_law`    | применить закон теории категорий по имени |
+| `category_law`    | автоматически применить законы теории категорий к цели (`category_law<C>()`, без аргумента имени закона) |
 | `descent_check`   | проверить свойство типа спуска (descent) |
 
 ### Комбинаторы {#combinators}
 
 ```
 try { T } [else { T' }]      // попробовать T, при неудаче перейти к T'
-repeat [(n)] { T }           // применять T до n раз (или до неподвижной точки)
+repeat { T }                 // применять T до неподвижной точки (ограниченный repeat(n) зарезервирован в EBNF)
 first { T1; T2; ... }        // пробовать альтернативы по порядку, остановиться на первом успехе
 all_goals { T }              // применить T ко всем оставшимся целям
-focus(n) { T }               // применить T только к цели с номером n
+focus { T }                  // применить T к сфокусированной цели (focus(n) зарезервирован в EBNF)
 ```
 
 ### Ключевые слова структурированных доказательств {#structured-proof-keywords}
@@ -157,7 +157,7 @@ theorem sum_first_n(n: Int { self >= 0 }): sum(0..=n) == n * (n+1) / 2 {
 
 Именно поэтому тактики находятся *вне* доверенной вычислительной базы (TCB) Verum — ошибочная тактика либо не сможет построить терм доказательства, либо построит плохо типизированный терм, который ядро отклонит; она не сможет протащить ложную теорему через этот шлюз.
 
-`@verify(certified)` дополнительно запускает перекрёстную проверку с помощью ортогональной техники верификации (через `solve_cross_validate` в `verum_smt::backend_switcher`) и проверки построения в ядре. Замкнутые нативные сертификаты доказательств используют формат `.vproof` / `verum-native/1`, повторно проверяемый через `verum check-proof`. Обратите внимание, что `verum export` поддерживает `typed-ir` и `owl2-fs` и отклоняет форматы внешних ассистентов доказательств (Lean, Coq, Agda, Dedukti, Metamath) с кодом возврата `106` до записи каких-либо файлов — см. [Экспорт доказательств](./proof-export.md). См. **[Архитектура → доверенное ядро](/ru/docs/architecture/trusted-kernel)** для полного набора правил и **[Аксиомы фреймворка](/ru/docs/verification/framework-axioms)** о том, как постулируемые результаты проверяются по корпусу при аудите.
+`@verify(certified)` дополнительно запускает перекрёстную проверку с помощью ортогональной техники верификации (через `solve_cross_validate` в `verum_smt::portfolio_executor`) и проверки построения в ядре. Замкнутые нативные сертификаты доказательств используют формат `.vproof` / `verum-native/1`, повторно проверяемый через `verum check-proof`. Обратите внимание, что `verum export` поддерживает `typed-ir` и `owl2-fs` и отклоняет форматы внешних ассистентов доказательств (Lean, Coq, Agda, Dedukti, Metamath) с кодом возврата `106` до записи каких-либо файлов — см. [Экспорт доказательств](./proof-export.md). См. **[Архитектура → доверенное ядро](/ru/docs/architecture/trusted-kernel)** для полного набора правил и **[Аксиомы фреймворка](/ru/docs/verification/framework-axioms)** о том, как постулируемые результаты проверяются по корпусу при аудите.
 
 ## Байткод, несущий доказательства {#proof-carrying-bytecode}
 
@@ -208,7 +208,7 @@ lemma roundtrip(x: Maybe<Int>): from_maybe(to_maybe(x)) == x {
 ### Доказательство от противного {#contradiction}
 
 ```verum
-lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
+lemma no_negative_length<T>(xs: List<T>): xs.len() >= 0 {
     proof by contradiction {
         assume xs.len() < 0;
         // ... вывести абсурд из определения len()
@@ -220,7 +220,10 @@ lemma no_negative_length(xs: List<T>): xs.len() >= 0 {
 ## Расширяемость тактик {#tactic-extensibility}
 
 Пользователи могут определять переиспользуемые пользовательские тактики с помощью
-ключевого слова объявления `tactic` (`tactic_decl` в `grammar/verum.ebnf`):
+ключевого слова объявления `tactic` (`tactic_decl` в `grammar/verum.ebnf`).
+Обратите внимание, что прямая диспетчеризация пользовательских именованных тактик
+в поиске доказательств из `proof by custom_tactic()` пока не подключена в
+`verum verify` (см. [DSL тактик](./tactic-dsl.md)):
 
 ```verum
 tactic ring_then_smt() {

@@ -4,7 +4,7 @@ title: "Roteamento SMT"
 description: "Documentação do Verum: Roteamento SMT."
 locale: "pt-br"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/pt-br/docs/verification/smt-routing"
 ---
 
@@ -220,31 +220,27 @@ Cada obrigação possui uma impressão digital SMT-LIB. Resultados de prova
 (ignorando proveniência) são armazenados em cache entre compilações. O
 cache:
 
-- é por projeto (`target/smt-cache/`);
+- é por projeto (`.verum/verify-cache`, configurável via `[verify].cache_dir`);
 - sobrevive a atualizações de backend se o SMT-LIB da obrigação for
   idêntico;
 - é invalidado quando versões de backend mudam de maneiras que possam
   alterar a semântica (teorias corrigidas, novos procedimentos de decisão).
 
-Inspecione:
+Inspecione as estatísticas de roteamento ou limpe os veredictos em cache:
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # força reverificação completa
+$ verum smt-stats              # imprime estatísticas agregadas de roteamento
+$ verum smt-stats --reset      # limpa a telemetria em .verum/state/smt-stats.json
+$ rm -rf .verum/verify-cache   # limpa os veredictos SMT em cache para forçar a reverificação
 ```
 
 ## Telemetria {#telemetry}
 
-Quando `VERUM_SMT_TELEMETRY=1` está definido, o compilador registra cada
-decisão de roteamento em `.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Usado pela equipe do Verum para ajustar o roteador; anonimizado quando
-enviado como retorno.
+Habilite estatísticas persistentes de roteamento com `verum build --smt-stats`
+ou `[verify].enable_telemetry = true` / `[verify].persist_stats = true` em
+`verum.toml`. Contagens e tempos agregados são gravados em
+`.verum/state/smt-stats.json` (ou `$VERUM_STATE_DIR/smt-stats.json`) e
+inspecionados via `verum smt-stats [--json] [--reset]`.
 
 ## Escrevendo obrigações amigáveis ao solucionador {#writing-solver-friendly-obligations}
 

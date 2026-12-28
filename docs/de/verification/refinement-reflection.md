@@ -4,7 +4,7 @@ title: Verfeinerungsreflexion
 description: "Reine Funktionen werden zu SMT-Definitionen, sodass Verfeinerungen und Theoreme dasselbe Vokabular verwenden können wie Ihr Programm."
 locale: "de"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/de/docs/verification/refinement-reflection"
 ---
 
@@ -274,15 +274,12 @@ Wenn sich ein Ziel nicht schließen lässt, erklärt der Beweiser sich selbst:
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-Der Trace nennt die Taktik, das Ziel vor ihr, wie ein Lemma instanziiert wurde
-und — wenn die Unifikation fehlschlägt — beide Seiten des Fehlschlags. Siehe
-**[Beweisaufrichtigkeit](/de/docs/verification/proof-honesty)** für die umfassendere
+`VERUM_TRACE_PROOFS=1` protokolliert jeden ausgeführten Taktikschritt auf seinem
+aktiven Ziel (`-> OK, N subgoal(s)` oder `-> ERR ...`) aus `verum_smt::proof_search`.
+Siehe **[Beweisaufrichtigkeit](/de/docs/verification/proof-honesty)** für die umfassendere
 Disziplin, zu der dies gehört.
 
 ## Reflexionsgrenze {#current-boundary}

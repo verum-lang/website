@@ -4,7 +4,7 @@ title: Leistungsoptimierung
 description: "Verum-Dokumentation: Leistungsoptimierung."
 locale: "de"
 canonicalId: "verification/performance"
-canonicalSha256: "c1bc65cb036fea56"
+canonicalSha256: "09508d6e998ca0de"
 slug: "/de/docs/verification/performance"
 ---
 
@@ -155,7 +155,8 @@ durchgehende Solver. SMT-Solver behandeln sie über *Instanziierung*:
 Jedes Mal, wenn der Solver einen Term findet, der zu einem Trigger-Muster
 passt, instanziiert er den Quantor an diesem Term.
 
-Verums Übersetzer (`verum_smt::translate::PatternExtractor`) extrahiert
+Verums Übersetzer (intern `PatternExtractor` in `verum_smt::translate`,
+mit Ausgabe öffentlicher `TriggerDiagnostic`-Einträge) extrahiert
 Trigger automatisch aus Quantorenrümpfen — in der Oberflächensyntax gibt es
 kein manuelles Trigger-Attribut. Wenn ein Quantorenrumpf nur interpretierte
 Operatoren oder verschachtelte unbeschränkte Binder enthält, kann die
@@ -356,7 +357,10 @@ Cache-Einträge werden invalidiert, wenn:
 - sich die SMT-Backend-Version ändert.
 - der Verpflichtungshash der Formel nicht übereinstimmt.
 - die Kernel-Version erhöht wird (Schema-Änderung).
-- manuell über `verum smt-stats --reset`.
+- manuell durch Entfernen von `.verum/verify-cache` oder Ausführen von
+  `verum clean --all` (beachten Sie, dass `verum smt-stats --reset` nur
+  die Routing-Telemetrie in `smt-stats.json` löscht, nicht die
+  zwischengespeicherten SMT-Urteile).
 
 ---
 
@@ -398,9 +402,10 @@ Die Ausgabe von `--dump-smt` ist direkt erneut abspielbar:
 
 ```bash
 verum verify --dump-smt /tmp/queries src/main.vr
-# … Anfragen nach /tmp/queries/query-*.smt2 geschrieben …
+# … Anfragen als /tmp/queries/<prefix>-<NNNNN>.smt2 geschrieben
+#   (Präfixe: z3-query, cvc5-query, ast-goal, smtlib-check, source-words) …
 
-verum verify --check-smt-formula /tmp/queries/query-00042.smt2
+verum verify --check-smt-formula /tmp/queries/z3-query-00042.smt2
 # sat
 ```
 
@@ -426,11 +431,19 @@ Manche Verpflichtungen sind von Natur aus teuer. Beispiele:
 Das Überdruckventil ist die **Strategieherabstufung**: Führen Sie
 diese Verpflichtung in der CI unter der Strategie `Formal` aus
 (schneller Build) und unter `Certified` nur auf Release-Branches.
-Konfigurierbar über Modul-Überschreibungen in `verum.toml`:
+Konfigurieren Sie benannte Profile unter `[verify.profiles.<name>]` in
+`verum.toml` (ausgewählt über `verum verify --verify-profile <name>`;
+beachten Sie, dass modulbezogene `[verify.modules."..."]`-Tabellen als
+zukunftsgerichtete Manifesteinträge geparst werden, aber noch nicht in das
+Verifikations-Dispatch eingebunden sind):
 
 ```toml
-[verify.modules."foundations"]
-strategy = "certified"
+[verify.profiles.ci]
+default_strategy  = "formal"
+solver_timeout_ms = 10_000
+
+[verify.profiles.release]
+default_strategy  = "certified"
 solver_timeout_ms = 600_000
 ```
 

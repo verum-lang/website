@@ -4,7 +4,7 @@ title: Integrasi OWL 2
 description: "Dokumentasi Verum: Integrasi OWL 2."
 locale: "id"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/id/docs/verification/owl2"
 ---
 
@@ -91,7 +91,7 @@ Dua klaim korespondensi yang saling melengkapi berlaku secara bersamaan:
 
 | Klaim | Arah | Cara penegakannya |
 |---|---|---|
-| **Penerjemahan setia** | setiap derivasi OWL 2 DS ⇒ derivasi Verum | pengodean literal Shkotin |
+| **Penerjemahan setia** | setiap derivasi OWL 2 DS ⇒ derivasi Verum | pengodean literal Shkotin (perhatikan bahwa `bridge_round_trip_property` di `core/theory_interop/bridges/mod.vr` merupakan sebuah `public axiom` yang dipostulatkan, bukan teorema yang dibuktikan) |
 | **Ekuivalensi Morita** | OWL 2 DS ↔ OWL 2 terkodekan Verum *kedua* arah | pasangan jembatan Morita terpadu `(owl2_to_htt, htt_to_owl2)` |
 
 Penerjemahan setia adalah hal yang dibutuhkan sebagian besar pengguna —
@@ -526,7 +526,7 @@ sama.
 
 ### 7.1 Konstruksi graf {#7-1-graph-construction}
 
-`Owl2Graph` adalah rekaman datar dengan tiga komponen:
+`Owl2Graph` adalah rekaman datar dengan empat komponen:
 
 | Bidang | Membawa |
 |---|---|
@@ -657,8 +657,9 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-IRI dasar diturunkan dari `[package].name` di `Verum.toml` —
-`http://verum-lang.org/ontology/<package-name>`. Deklarasi prefiks `:`
+IRI dasar diturunkan dari bidang `name = "..."` di `Verum.toml`
+(umumnya di bawah `[cog]`, dengan nilai cadangan `"verum-export"`) —
+`http://verum-lang.org/ontology/<cog-name>`. Deklarasi prefiks `:`
 memetakan ruang nama lokal ke basis IRI tersebut, sehingga seluruh
 rujukan nama lokal di badan (`:Animal`, `:knows`) terselesaikan dengan
 benar tanpa pengulangan IRI per aksioma.
@@ -788,22 +789,33 @@ berarah — tanpa kode berulang.
 
 Tumpukan OWL 2 menghadirkan kontrak yang dapat diamati berikut:
 
-1. **Identitas perjalanan bolak-balik.** `foaf.owl` yang kompatibel
-   dengan Pellet → `verum import --from owl2-fs` →
-   `verum export --to owl2-fs` menghasilkan keluaran identik secara bita.
-2. **Kesepakatan penalar pada korpus standar.** Klasifikasi korpus
-   medis SNOMED-CT menghasilkan hierarki kelas yang sama dengan HermiT.
+1. **Ekspor deterministik kanonis.** `verum export --to owl2-fs`
+   memancarkan OWL 2 Functional-Style Syntax yang terurut dan
+   deterministik per bita dengan komentar tajuk Verum,
+   `Prefix(:=<http://verum-lang.org/ontology/<name>#>)`, deklarasi
+   `ObjectProperty`, serta aksioma `HasKey(:C (:p) ())` yang
+   dinormalisasi (menormalisasi berkas OWL eksternal alih-alih
+   mereproduksi berkas masukan sembarang secara persis per bita).
+2. **Pemeriksaan klasifikasi tingkat graf.** `verum audit --owl2-classify`
+   menghitung penutupan `SubClassOf` refleksif-transitif, partisi
+   ekuivalensi (union-find), deteksi siklus subkelas, dan deteksi
+   inkonsistensi saling-lepas/subkelas secara langsung di atas
+   `Owl2Graph` (alat ini merupakan pengklasifikasi graf cepat,
+   alih-alih penalar DL/EL penuh seperti HermiT untuk ekspresi kelas
+   kompleks atau rantai peran).
 3. **Kelengkapan kronik audit.**
    `verum audit --framework-axioms` (dengan `--format json` untuk
    penyaringan mesin berdasarkan `owl2_fs`) mendaftar setiap operator
    OWL 2 yang digunakan beserta sitasi tabel/baris Shkotin 2019.
+   (`verum audit --round-trip` secara terpisah mengaudit sitasi
+   dualitas AC/OC Diakrisis alih-alih ekspor/impor OWL 2.)
 4. **Non-interferensi lintas kerangka kerja.** Korpus Verum yang
    mencampurkan teorema `@framework(lurie_htt, …)` dengan ontologi
    `@framework(owl2_fs, …)` dikompilasi dan diverifikasi dengan bersih.
-5. **Totalitas penerjemahan.**
-   `core.theory_interop.translate(owl2_ontology, lurie_htt_target)`
-   menghasilkan hasil bertipe baik untuk W3C OWL 2 Test Cases
-   (Bagian 2).
+5. **Penerjemahan lintas teori.**
+   `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`
+   (3 argumen: sumber, target, dan pemetaan parsial `List<(Int, Int)>`
+   eksplisit) menghasilkan `Maybe<TranslationResult>`.
 
 ---
 

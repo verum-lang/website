@@ -4,7 +4,7 @@ title: "Phản chiếu tinh chỉnh"
 description: "Các hàm thuần túy trở thành định nghĩa SMT, giúp kiểu tinh chỉnh và định lý có thể diễn đạt bằng chính từ vựng mà chương trình của bạn đang dùng."
 locale: "vi"
 canonicalId: "verification/refinement-reflection"
-canonicalSha256: "a1d0957597ec9ee6"
+canonicalSha256: "fd0ba5014326b45b"
 slug: "/vi/docs/verification/refinement-reflection"
 ---
 
@@ -270,14 +270,11 @@ Khi một mục tiêu không đóng được, bộ chứng minh tự giải thí
 
 ```bash
 $ VERUM_TRACE_PROOFS=1 verum verify src/witness.vr
-[proof-trace] apply_with lemma=`grounding` args=["w"] goal=`pnt_predicate(w)`
-[proof-trace] instantiate_lemma `grounding` args=["w"] targets=["w"]: premises=0 conclusion=`pnt_predicate(w)`
-[proof-trace] apply_with unified; emitting 0 premise subgoal(s)
 [proof-trace] tactic Apply { … } on `pnt_predicate(w)` -> OK, 0 subgoal(s)
 ```
 
-Dấu vết chỉ rõ tên chiến thuật, mục tiêu mà nó đối mặt, cách một bổ đề
-được khởi tạo, và — khi hợp nhất thất bại — cả hai phía của lỗi hợp nhất.
+`VERUM_TRACE_PROOFS=1` ghi nhật ký từng bước chiến thuật được thực thi trên mục tiêu
+đang hoạt động (`-> OK, N subgoal(s)` hoặc `-> ERR ...`) từ `verum_smt::proof_search`.
 Xem **[Tính trung thực của chứng minh](/vi/docs/verification/proof-honesty)**
 để biết kỷ luật rộng hơn mà cơ chế này thuộc về.
 

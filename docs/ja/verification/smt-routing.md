@@ -4,7 +4,7 @@ title: SMT ルーティング
 description: "Verum ドキュメント: SMT ルーティング。"
 locale: "ja"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/ja/docs/verification/smt-routing"
 ---
 
@@ -156,27 +156,21 @@ solver_timeout_ms = 60000
 
 すべての証明義務は SMT-LIB フィンガープリントを持ちます。証明結果（プロベナンスを除く）はビルド間でキャッシュされます。キャッシュの特徴は次のとおりです。
 
-- プロジェクト単位（`target/smt-cache/`）です。
+- プロジェクト単位（`.verum/verify-cache`、`[verify].cache_dir` で設定可能）です。
 - 証明義務の SMT-LIB が同一であればバックエンドのアップグレードを跨いで存続します。
 - 意味論が変わりうる形でバックエンドのバージョンが変更された場合（理論へのパッチ適用、新しい決定手続き）には無効化されます。
 
-確認方法：
+ルーティング統計の確認やキャッシュされた判定結果のクリア方法：
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # 完全な再検証を強制
+$ verum smt-stats              # 集計されたルーティング統計を表示
+$ verum smt-stats --reset      # .verum/state/smt-stats.json テレメトリをクリア
+$ rm -rf .verum/verify-cache   # キャッシュされた SMT 判定結果をクリアして再検証を強制
 ```
 
 ## テレメトリ {#telemetry}
 
-`VERUM_SMT_TELEMETRY=1` を設定すると、コンパイラはすべてのルーティング決定を `.verum/telemetry/routing.jsonl` に記録します。
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Verum チームがルーターを調整するために使用し、フィードバックとして送信される際には匿名化されます。
+永続的なルーティング統計を有効にするには、`verum build --smt-stats` を使用するか、`verum.toml` で `[verify].enable_telemetry = true` / `[verify].persist_stats = true` を設定します。集計された回数および所要時間は `.verum/state/smt-stats.json`（または `$VERUM_STATE_DIR/smt-stats.json`）に書き込まれ、`verum smt-stats [--json] [--reset]` で確認できます。
 
 ## ソルバーフレンドリーな証明義務の書き方 {#writing-solver-friendly-obligations}
 

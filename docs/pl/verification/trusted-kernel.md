@@ -4,7 +4,7 @@ title: Zaufane jądro
 description: "Dokumentacja Verum: Zaufane jądro."
 locale: "pl"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/pl/docs/verification/trusted-kernel"
 ---
 
@@ -466,10 +466,12 @@ może odpytywać każde zarejestrowane jądro bez rozróżniania, które jest kt
 
 Werdykty poszczególnych jąder mają postać `Result<(), CheckError>` (akceptacja = `Ok`,
 odrzucenie = `Err` z typowanym `CheckError`). Bramka różnicowa
-wywołuje `KernelRegistry::verify_all(cert)`, które zbiera wyniki poszczególnych
-jąder i tworzy `AgreementVerdict`: `Unanimous` (każde
-jądro zaakceptowało), `UnanimousReject` (każde jądro odrzuciło) albo
-`Disagreement { accepting, rejecting }` (jądra podzieliły się).
+wywołuje `KernelRegistry::verify_all(cert)`, które zwraca
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`,
+gdzie `AgreementVerdict` ma cztery warianty: `Unanimous` (każde
+jądro zaakceptowało), `UnanimousReject` (każde jądro odrzuciło),
+`Disagreement { accepting, rejecting }` (jądra podzieliły się) lub
+`Incomplete` (brak pełnej jednomyślnej decyzji).
 Rozbieżność jest sygnałem do zbadania. Może ujawniać błąd implementacji,
 niezgodność polityk lub różne limity ukończenia; raport musi
 zachować powód zamiast zlewać każdą nieakceptację w fałszywość.
@@ -538,7 +540,9 @@ kontraktem poświadczenia.
 - [Bramki poprawności](./soundness-gates.md) — formalizacja na poziomie
   predykatów dla każdej bramki audytu.
 - [Protokół audytu](../architecture-types/audit-protocol.md) —
-  pełny katalog 54 bramek audytu.
+  pełny katalog 52 bramek audytu (plus modyfikatory `--no-coord` oraz
+  `--docker`; 28 wbudowanych implementacji traitu `AuditGate`
+  zarejestrowanych w `AuditGateRegistry::with_builtin_gates`).
 - [Architektura → zaufane jądro](../architecture/trusted-kernel.md)
   — odrębne granice rachunku, solvera i założeń.
 - [Architektura → integracja SMT](../architecture/smt-integration.md)

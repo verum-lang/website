@@ -4,7 +4,7 @@ title: OWL 2 Entegrasyonu
 description: "Verum belgeleri: OWL 2 Entegrasyonu."
 locale: "tr"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/tr/docs/verification/owl2"
 ---
 
@@ -89,7 +89,7 @@ Birbirini tamamlayan iki karşılıklılık iddiası aynı anda geçerlidir:
 
 | İddia | Yön | Nasıl tesis edildiği |
 |---|---|---|
-| **Sadık çeviri** | her OWL 2 DS türetimi ⇒ Verum türetimi | birebir Shkotin kodlaması |
+| **Sadık çeviri** | her OWL 2 DS türetimi ⇒ Verum türetimi | birebir Shkotin kodlaması (`core/theory_interop/bridges/mod.vr` içindeki `bridge_round_trip_property` ifadesinin kanıtlanmış bir teorem değil, varsayılan bir `public axiom` olduğuna dikkat edin) |
 | **Morita-denkliği** | OWL 2 DS ↔ Verum-kodlu OWL 2 *her iki* yönde | birleşik Morita köprü çifti `(owl2_to_htt, htt_to_owl2)` |
 
 Çoğu kullanıcının ihtiyaç duyduğu şey sadık çeviridir — Verum’da
@@ -527,7 +527,7 @@ kez ayrıştırır ve aynı kurallı çizgeyi okur.
 
 ### 7.1 Çizge oluşturma {#7-1-graph-construction}
 
-`Owl2Graph` üç bileşenden oluşan düz bir kayıttır:
+`Owl2Graph` dört bileşenden oluşan düz bir kayıttır:
 
 | Alan | Taşıdığı değer |
 |---|---|
@@ -660,8 +660,9 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-Taban IRI, `Verum.toml` içindeki `[package].name` değerinden
-türetilir — `http://verum-lang.org/ontology/<package-name>`. Bir `:`
+Taban IRI, `Verum.toml` içindeki `name = "..."` alanından
+(tipik olarak `[cog]` altında, varsayılan geri dönüş değeri `"verum-export"`)
+türetilir — `http://verum-lang.org/ontology/<cog-name>`. Bir `:`
 ön ek bildirimi yerel ad alanını bu IRI tabanına eşler; böylece
 gövdedeki tüm yerel ad başvuruları (`:Animal`, `:knows`) aksiyom
 başına IRI tekrarı olmadan doğru biçimde çözümlenir.
@@ -793,23 +794,32 @@ yoktur.
 
 OWL 2 yığını aşağıdaki gözlemlenebilir sözleşmeleri sunar:
 
-1. **Gidiş-dönüş özdeşliği.** Pellet uyumlu `foaf.owl` →
-   `verum import --from owl2-fs` → `verum export --to owl2-fs` süreci
-   bayt düzeyinde özdeş çıktı üretir.
-2. **Standart derlemler üzerinde çıkarsayıcı mutabakatı.** SNOMED-CT
-   tıbbi derlemi sınıflandırması, HermiT ile aynı sınıf
-   hiyerarşisini üretir.
+1. **Kanonik belirlenimci dışa aktarım.** `verum export --to owl2-fs`
+   komutu Verum üstbilgi yorumları,
+   `Prefix(:=<http://verum-lang.org/ontology/<name>#>)`,
+   `ObjectProperty` bildirimleri ve normalleştirilmiş `HasKey(:C (:p) ())`
+   aksiyomları içeren sıralı, bayt düzeyinde belirlenimci OWL 2 İşlevsel Biçim
+   Sözdizimi yayar (keyfi girdi dosyalarını bayt düzeyinde birebir yeniden
+   üretmek yerine harici OWL dosyalarını normalleştirir).
+2. **Çizge düzeyinde sınıflandırma denetimleri.** `verum audit --owl2-classify`
+   komutu doğrudan `Owl2Graph` üzerinde yansımalı-geçişli `SubClassOf`
+   kapanışını, denklik bölüntülerini (union-find), alt sınıf döngüsü tespitini
+   ve ayrık/alt sınıf tutarsızlığı tespitini hesaplar (karmaşık sınıf ifadeleri
+   veya rol zincirleri için HermiT gibi tam bir DL/EL çıkarsayıcısı olmaktan
+   ziyade hızlı bir çizge sınıflandırıcısıdır).
 3. **Denetim günlüğü tamlığı.**
    `verum audit --framework-axioms` (`owl2_fs` için makine filtrelemesi
    adına `--format json` ile), kullanılan her OWL 2 işlecini Shkotin 2019
-   tablo/satır atfıyla birlikte listeler.
+   tablo/satır atfıyla birlikte listeler. (`verum audit --round-trip`, OWL 2
+   dışa aktarım/içe aktarım yerine Diakrisis AC/OC ikiliği atıflarını ayrı
+   olarak denetler.)
 4. **Çerçeveler arası girişimsizlik.** `@framework(lurie_htt, …)`
    teoremlerini `@framework(owl2_fs, …)` ontolojileriyle birleştiren
    bir Verum derlemi temiz biçimde derlenir ve doğrulanır.
-5. **Çeviri tamlığı.**
-   `core.theory_interop.translate(owl2_ontology, lurie_htt_target)`,
-   W3C OWL 2 Test Cases (Part 2) için iyi türlendirilmiş bir sonuç
-   üretir.
+5. **Kuramlar arası çeviri.**
+   `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`
+   (3 argüman: kaynak, hedef ve açık `List<(Int, Int)>` kısmi eşlemesi)
+   `Maybe<TranslationResult>` üretir.
 
 ---
 

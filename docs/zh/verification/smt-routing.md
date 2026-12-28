@@ -4,7 +4,7 @@ title: SMT 路由
 description: "Verum 文档：SMT 路由。"
 locale: "zh"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/zh/docs/verification/smt-routing"
 ---
 
@@ -155,27 +155,21 @@ solver_timeout_ms = 60000
 
 每一项义务都有一个 SMT-LIB 指纹。证明结果（忽略溯源信息）会跨构建缓存。该缓存具备以下特性：
 
-- 按项目隔离（`target/smt-cache/`）；
+- 按项目隔离（`.verum/verify-cache`，可通过 `[verify].cache_dir` 配置）；
 - 若义务的 SMT-LIB 文本完全相同，则跨后端升级依然有效；
 - 当后端版本变更可能影响语义时（如修复理论缺陷、引入新判定过程），缓存会失效。
 
-查看与管理缓存：
+查看路由统计信息或清除缓存的判定结果：
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # 强制全面重新验证
+$ verum smt-stats              # 打印聚合路由统计信息
+$ verum smt-stats --reset      # 清除 .verum/state/smt-stats.json 遥测数据
+$ rm -rf .verum/verify-cache   # 清除已缓存的 SMT 判定结果以强制重新验证
 ```
 
 ## 遥测 {#telemetry}
 
-当设置 `VERUM_SMT_TELEMETRY=1` 时，编译器会将每次路由决策记录到 `.verum/telemetry/routing.jsonl`：
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-该信息用于 Verum 团队调优路由器；在作为反馈提交时会进行匿名化处理。
+通过 `verum build --smt-stats` 或在 `verum.toml` 中设置 `[verify].enable_telemetry = true` / `[verify].persist_stats = true` 来启用持久化路由统计。聚合计数与耗时会写入 `.verum/state/smt-stats.json`（或 `$VERUM_STATE_DIR/smt-stats.json`），并可通过 `verum smt-stats [--json] [--reset]` 进行查看。
 
 ## 编写对求解器友好的义务 {#writing-solver-friendly-obligations}
 

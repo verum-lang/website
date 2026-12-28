@@ -4,7 +4,7 @@ title: Penyetelan Solver
 description: "Referensi lengkap untuk menyetel mesin verifikasi formal Verum — anggaran agnostik-solver, strategi, profil, penimpaan per modul, parameter subsistem, dan resep alur kerja."
 locale: "id"
 canonicalId: "verification/solver-tuning"
-canonicalSha256: "3c26777fe03f4910"
+canonicalSha256: "e7695ceb4f2fa006"
 slug: "/id/docs/verification/solver-tuning"
 ---
 
@@ -33,7 +33,7 @@ strategi dan tingkat subsistem alih-alih tabel backend khusus vendor.
 | Satu fungsi berat kehabisan waktu | `@verify(thorough)` (batas waktu 2× + balapan portofolio) | Atribut fungsi |
 | Memeriksa kueri solver yang dihasilkan atau pewaktuan per klausa | `verum verify --dump-smt <DIR>` / `--profile-obligation` | Flag CLI |
 | Build CI menghabiskan waktu terlalu lama untuk memverifikasi | `--timeout <SECS>` atau `[verify] total_budget` | CLI / `verum.toml` |
-| Loop kuantor / `forall` mengembalikan `Unknown` | Setel batas eliminasi kuantor / MBQI / E-matching | `[verify.quantifiers]` |
+| Loop kuantor / `forall` mengembalikan `Unknown` | Setel batas eliminasi kuantor / MBQI / E-matching | `[verify.solver.qe]` |
 | Bukti tingkat audit yang memerlukan pemeriksaan silang | `@verify(certified)` atau `verum verify --mode certified` | Atribut / CLI |
 | Iterasi cepat selama pembuatan prototipe | `@verify(runtime)` atau `verum verify --mode runtime` | Atribut / CLI |
 
@@ -51,9 +51,9 @@ fn clamp_u16(x: Int) -> Int
     if x < 0 { 0 } else if x > 65535 { 65535 } else { x }
 }
 
-theorem clamp_stays_in_range(x: Int)
-    requires x >= 0 && x <= 65535
-    ensures x >= 0 && x <= 65535
+theorem clamped_shift_bounded(x: Int)
+    requires x >= 0 && x <= 100
+    ensures x + 1 >= 1 && x + 1 <= 101
 {
     proof by auto
 }
@@ -277,7 +277,7 @@ max_projection_vars  = 50        # berhenti lebih awal saat pembengkakan
 **Pemilik**: `verum_smt::static_verification::StaticVerifier`.
 
 **Digunakan oleh**: eliminasi pemeriksaan runtime pada waktu kompilasi
-(`verum build` dengan `enable_bounds_elimination = true`).
+(dikontrol secara internal melalui `CompilerOptions` / `VerificationPhaseConfig.enable_bounds_elimination`).
 
 | Bidang | Bawaan | Efek |
 |-------|--------:|--------|
@@ -380,7 +380,7 @@ Ini adalah API integrasi solver Rust, bukan anotasi sumber Verum.
 | Bidang | Bawaan | Efek |
 |-------|--------:|--------|
 | `cache_size` | `10 000` | Batas LRU pada cache hasil. |
-| `timeout_ms` | `100` | Anggaran verifikasi per kueri. **Diperbarui secara dinamis** kapan pun `RefinementConfig.timeout_ms` atau `[verify].solver_timeout_ms` berubah sehingga anggaran baru segera berlaku. |
+| `smt_timeout_ms` | `100` | Anggaran verifikasi per kueri. **Diperbarui secara dinamis** kapan pun `RefinementConfig.timeout_ms` atau `[verify].solver_timeout_ms` berubah sehingga anggaran baru segera berlaku. |
 
 Ini adalah struct internal; Anda biasanya tidak mengonfigurasinya secara
 langsung — `[verify].solver_timeout_ms` dan `RefinementConfig.timeout_ms`
@@ -613,18 +613,18 @@ upaya-terbaik, pemecahan kendala-lunak berbobot).
 
 **Pemilik**: `verum_smt::verification_cache::VerificationCache`.
 
-**Digunakan oleh**: penggunaan ulang hasil SMT lintas build (`target/smt-cache/`).
+**Digunakan oleh**: penggunaan ulang hasil SMT lintas build (`.verum/verify-cache`).
 
 | Bidang | Bawaan | Efek |
 |-------|--------:|--------|
 | `max_size` | `2 000` | Batas entri. |
-| `max_size_bytes` | `500 MB` | Batas memori. |
-| `ttl` | `30days` | Kedaluwarsa hasil. |
+| `max_size_bytes` | `524_288_000` (`500 MB`) | Batas memori (`u64` byte). |
+| `ttl` | `{ secs = 2_592_000, nanos = 0 }` (`30 days`) | Kedaluwarsa hasil (tabel TOML `std::time::Duration`). |
 | `statistics_driven` | `true` | Ketika `false`, cache semuanya. Ketika `true`, gerbangi penyisipan berdasarkan statistik solver. |
 | `min_decisions_to_cache` | `1 000` | ≥ sekian keputusan SMT → cache. |
 | `min_conflicts_to_cache` | `100` | ≥ sekian konflik → cache. |
 | `min_solve_time_ms` | `100` | ≥ sekian waktu berlalu → cache. |
-| `distributed_cache` | `None` | Cache terdistribusi opt-in melalui URL S3/Redis. |
+| `distributed_cache` | `None` | Tabel `DistributedCacheConfig` opt-in (`{ s3_url, cache_dir, trust, verify_signatures }`); untuk string URL langsung gunakan `[verify].distributed_cache` tingkat atas. |
 
 Caching berbasis statistik hanya aktif untuk pemanggil yang melewati
 `VerificationCache::insert_with_stats`. Jalur bawaan `get_or_verify`
@@ -698,7 +698,7 @@ simplify_level    = 1        # lebih murah
 
 [verify.solver.cache]
 max_size          = 100_000  # jendela penggunaan ulang lebih besar
-ttl               = "7d"
+ttl               = { secs = 604_800, nanos = 0 }  # 7 hari (tabel std::time::Duration; atau setel [verify].cache_ttl = "7d")
 ```
 
 ### Build CI / produksi {#ci-production-builds}
@@ -763,10 +763,11 @@ verum smt-stats --json       # mudah dibaca mesin
 verum smt-stats --reset
 ```
 
-Keluarannya mencakup jumlah perutean per teori, latensi p50/p95, rasio
-hit cache, dan rincian per strategi. Gunakan itu untuk memvalidasi bahwa
-perubahan penyetelan memberikan efek yang diharapkan sebelum melakukan
-commit pada manifes.
+Keluarannya mencakup total tujuan, waktu penyelesaian rata-rata dan total,
+hasil, jumlah pengiriman strategi, kesehatan validasi silang, serta jumlah
+tujuan per teori, persentase terselesaikan, dan milidetik rata-rata. Gunakan
+itu untuk memvalidasi bahwa perubahan penyetelan memberikan efek yang
+diharapkan sebelum melakukan commit pada manifes.
 
 ---
 

@@ -4,7 +4,7 @@ title: "Tích hợp OWL 2"
 description: "Tài liệu Verum: Tích hợp OWL 2."
 locale: "vi"
 canonicalId: "verification/owl2"
-canonicalSha256: "2aebfdf019bebb65"
+canonicalSha256: "65e01ff4efd7c498"
 slug: "/vi/docs/verification/owl2"
 ---
 
@@ -85,7 +85,7 @@ Hai khẳng định tương ứng bổ trợ lẫn nhau cùng đồng thời đ�
 
 | Khẳng định | Chiều | Cách thiết lập |
 |---|---|---|
-| **Phép dịch trung thực** | mọi dẫn xuất OWL 2 DS ⇒ dẫn xuất Verum | mã hóa nguyên văn theo Shkotin |
+| **Phép dịch trung thực** | mọi dẫn xuất OWL 2 DS ⇒ dẫn xuất Verum | mã hóa nguyên văn theo Shkotin (lưu ý rằng `bridge_round_trip_property` trong `core/theory_interop/bridges/mod.vr` là một `public axiom` được giả định, không phải định lý đã chứng minh) |
 | **Tương đương Morita** | OWL 2 DS ↔ OWL 2 mã hóa trong Verum theo *cả hai* chiều | cặp cầu nối Morita thống nhất `(owl2_to_htt, htt_to_owl2)` |
 
 Phép dịch trung thực là điều đa số người dùng cần — mọi sự kiện OWL 2
@@ -506,7 +506,7 @@ chuẩn.
 
 ### 7.1 Dựng đồ thị {#7-1-graph-construction}
 
-`Owl2Graph` là một bản ghi phẳng gồm ba thành phần:
+`Owl2Graph` là một bản ghi phẳng gồm bốn thành phần:
 
 | Trường | Mang theo |
 |---|---|
@@ -634,8 +634,9 @@ Ontology(<http://verum-lang.org/ontology/<package-name>>
 )
 ```
 
-IRI cơ sở được suy ra từ `[package].name` trong `Verum.toml` —
-`http://verum-lang.org/ontology/<package-name>`. Một khai báo tiền tố `:`
+IRI cơ sở được suy ra từ trường `name = "..."` trong `Verum.toml`
+(thường nằm dưới `[cog]`, mặc định lùi về `"verum-export"`) —
+`http://verum-lang.org/ontology/<cog-name>`. Một khai báo tiền tố `:`
 ánh xạ không gian tên cục bộ tới cơ sở IRI đó, nên mọi tham chiếu tên cục
 bộ trong phần thân (`:Animal`, `:knows`) đều phân giải chính xác mà không
 cần lặp lại IRI ở từng tiên đề.
@@ -759,22 +760,30 @@ không có mã mẫu dư thừa.
 
 Ngăn xếp OWL 2 cung cấp các hợp đồng quan sát được sau đây:
 
-1. **Tính đồng nhất khứ hồi.** `foaf.owl` tương thích Pellet →
-   `verum import --from owl2-fs` → `verum export --to owl2-fs` tạo ra đầu ra
-   giống hệt từng byte.
-2. **Sự đồng thuận của bộ suy luận trên các kho ngữ liệu chuẩn.** Quá trình
-   phân loại kho ngữ liệu y khoa SNOMED-CT tạo ra cùng một hệ phân cấp lớp
-   như HermiT.
+1. **Xuất chuẩn tất định.** `verum export --to owl2-fs`
+   phát ra Cú pháp kiểu hàm OWL 2 đã sắp xếp, tất định từng byte kèm bình
+   luận phần đầu Verum, `Prefix(:=<http://verum-lang.org/ontology/<name>#>)`,
+   các khai báo `ObjectProperty`, và các tiên đề `HasKey(:C (:p) ())` đã chuẩn
+   hóa (chuẩn hóa các tệp OWL bên ngoài thay vì tái tạo từng byte các tệp đầu
+   vào tùy ý).
+2. **Kiểm tra phân loại ở mức đồ thị.** `verum audit --owl2-classify`
+   tính bao đóng `SubClassOf` phản xạ-bắc cầu, các phân hoạch tương đương
+   (union-find), phát hiện chu trình lớp con, và phát hiện bất nhất quán
+   rời nhau/lớp con trực tiếp trên `Owl2Graph` (đây là bộ phân loại đồ thị
+   nhanh thay vì bộ suy luận DL/EL đầy đủ như HermiT cho các biểu thức lớp
+   hoặc chuỗi vai trò phức tạp).
 3. **Tính đầy đủ của nhật ký kiểm toán.**
    `verum audit --framework-axioms` (với `--format json` để lọc tự động theo
    `owl2_fs`) liệt kê mọi toán tử OWL 2 được sử dụng kèm trích dẫn bảng/hàng
-   từ Shkotin 2019.
+   từ Shkotin 2019. (`verum audit --round-trip` kiểm toán riêng các trích dẫn
+   đối ngẫu AC/OC của Diakrisis thay vì xuất/nhập OWL 2.)
 4. **Tính không can nhiễu liên framework.** Một kho ngữ liệu Verum kết hợp
    các định lý `@framework(lurie_htt, …)` với các ontology
    `@framework(owl2_fs, …)` biên dịch và kiểm chứng trơn tru.
-5. **Tính toàn phần của phép dịch.**
-   `core.theory_interop.translate(owl2_ontology, lurie_htt_target)` tạo ra
-   kết quả đúng kiểu cho Bộ trường hợp kiểm thử W3C OWL 2 (Phần 2).
+5. **Phép dịch liên lý thuyết.**
+   `core.theory_interop.translate(&owl2_ontology, &lurie_htt_target, &partial_map)`
+   (3 đối số: nguồn, đích, và ánh xạ từng phần `List<(Int, Int)>` tường minh)
+   tạo ra `Maybe<TranslationResult>`.
 
 ---
 

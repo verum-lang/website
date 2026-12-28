@@ -4,7 +4,7 @@ title: Kernel fidato
 description: "Documentazione di Verum: Kernel fidato."
 locale: "it"
 canonicalId: "verification/trusted-kernel"
-canonicalSha256: "514b4d7fe1ab9c35"
+canonicalSha256: "cbc89a65ee4ff435"
 slug: "/it/docs/verification/trusted-kernel"
 ---
 
@@ -493,10 +493,12 @@ doversi preoccupare di quale sia.
 
 I verdetti per ciascun kernel sono `Result<(), CheckError>` (accettazione =
 `Ok`, rifiuto = `Err` con un `CheckError` tipizzato). Il gate differenziale
-invoca `KernelRegistry::verify_all(cert)` che raccoglie i risultati per
-kernel e produce un `AgreementVerdict`: `Unanimous` (tutti i kernel hanno
-accettato), `UnanimousReject` (tutti i kernel hanno rifiutato) oppure
-`Disagreement { accepting, rejecting }` (i kernel si sono divisi). Un
+invoca `KernelRegistry::verify_all(cert)`, che restituisce
+`MultiVerdict { outcomes: Vec<KernelOutcome>, agreement: AgreementVerdict }`
+dove `AgreementVerdict` ha quattro varianti: `Unanimous` (tutti i kernel
+hanno accettato), `UnanimousReject` (tutti i kernel hanno rifiutato),
+`Disagreement { accepting, rejecting }` (i kernel si sono divisi) oppure
+`Incomplete` (nessuna decisione unanime completa). Un
 disaccordo è un segnale d'indagine. Può esporre un bug implementativo, una
 mancata corrispondenza di policy o limiti di completamento differenti; il
 report deve preservare la motivazione anziché fondere ogni mancata
@@ -572,7 +574,9 @@ per il contratto di ricevuta corrispondente.
 - [Gate di correttezza](./soundness-gates.md) — la formalizzazione a livello
   di predicato di ogni gate di audit.
 - [Protocollo di audit](../architecture-types/audit-protocol.md) — il
-  catalogo completo di audit a 54 gate.
+  catalogo completo di audit a 52 gate (più i modificatori `--no-coord` e
+  `--docker`; 28 implementazioni predefinite del trait `AuditGate`
+  registrate in `AuditGateRegistry::with_builtin_gates`).
 - [Architettura → kernel fidato](../architecture/trusted-kernel.md) — i
   confini distinti tra calcolo, solver e assunzioni.
 - [Architettura → integrazione SMT](../architecture/smt-integration.md) — i

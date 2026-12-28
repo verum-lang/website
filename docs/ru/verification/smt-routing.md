@@ -4,7 +4,7 @@ title: Маршрутизация SMT
 description: "Документация Verum: Маршрутизация SMT."
 locale: "ru"
 canonicalId: "verification/smt-routing"
-canonicalSha256: "164567f6c6210e10"
+canonicalSha256: "0bf38a8e3dedd8c4"
 slug: "/ru/docs/verification/smt-routing"
 ---
 
@@ -222,33 +222,28 @@ solver_timeout_ms = 60000
 У каждого обязательства есть отпечаток SMT-LIB. Результаты
 доказательств (без учёта происхождения) кэшируются между сборками. Кэш:
 
-- привязан к проекту (`target/smt-cache/`);
+- привязан к проекту (`.verum/verify-cache`, настраивается через `[verify].cache_dir`);
 - переживает обновления бэкенда, если SMT-LIB обязательства
   идентичен;
 - инвалидируется при изменении версий бэкенда способами, которые могут
   повлиять на семантику (исправленные теории, новые разрешающие
   процедуры).
 
-Инспектирование:
+Просмотр статистики маршрутизации или очистка кэшированных вердиктов:
 
 ```bash
-$ verum smt-stats
-$ verum smt-stats --reset      # принудительная полная переверификация
+$ verum smt-stats              # вывести агрегированную статистику маршрутизации
+$ verum smt-stats --reset      # очистить телеметрию .verum/state/smt-stats.json
+$ rm -rf .verum/verify-cache   # очистить кэшированные вердикты SMT для принудительной переверификации
 ```
 
 ## Телеметрия {#telemetry}
 
-Когда установлена переменная `VERUM_SMT_TELEMETRY=1`, компилятор
-записывает каждое решение маршрутизации в
-`.verum/telemetry/routing.jsonl`:
-
-```json
-{"obligation": "binary_search/invariant#3", "theories": ["lia"], "routed": "arith-core", "ms": 8}
-{"obligation": "parse/postcond#1", "theories": ["lia","string"], "routed": "strings", "ms": 72}
-```
-
-Используется командой Verum для настройки маршрутизатора; обезличивается
-при отправке в виде обратной связи.
+Включите сохраняемую статистику маршрутизации с помощью `verum build --smt-stats`
+или параметров `[verify].enable_telemetry = true` / `[verify].persist_stats = true`
+в `verum.toml`. Агрегированные счётчики и замеры времени записываются в
+`.verum/state/smt-stats.json` (или `$VERUM_STATE_DIR/smt-stats.json`) и
+просматриваются командой `verum smt-stats [--json] [--reset]`.
 
 ## Написание обязательств, удобных для решателя {#writing-solver-friendly-obligations}
 
