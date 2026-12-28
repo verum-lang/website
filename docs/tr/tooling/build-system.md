@@ -4,7 +4,7 @@ title: "Derleme Sistemi"
 description: "Verum dokümantasyonu: Derleme Sistemi."
 locale: "tr"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8050bb71244123b1"
+canonicalSha256: "124e260b014778c0"
 slug: "/tr/docs/tooling/build-system"
 ---
 
@@ -35,7 +35,7 @@ fn main() {
 Üç yerleşik profil vardır:
 
 - **`dev`** (varsayılan) — hızlı derleme, hata ayıklama bilgisi, CBGR etkin, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, isteğe bağlı LTO (`--lto` / `[linker].lto`), kaçışla yükseltilmiş CBGR (`--cbgr` / `[cbgr]`).
+- **`release`** — LLVM `-O3` (varsayılan), isteğe bağlı LTO (`--lto` / `[linker].lto`), kaçışla yükseltilmiş CBGR (`--cbgr` / `[cbgr]`).
 - **`bench`** — profilleme için hata ayıklama sembolleri korunan release eniyilemeleri.
 
 ### Profil karşılaştırması {#profile-comparison}
@@ -43,8 +43,10 @@ fn main() {
 | Profil | Çağrı | Eniyilemeler | Hata ayıklama bilgisi | CBGR ve doğrulama varsayılanı |
 |---|---|---|---|---|
 | `dev` | `verum build` | Hızlı derleme (`opt_level = 0`) | Etkin | Tam CBGR denetimleri, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Devre dışı | Kaçışla yükseltilmiş CBGR |
+| `release` | `verum build --release` | `-O3` (varsayılan) + `--lto` / `[linker].lto` | Devre dışı | Kaçışla yükseltilmiş CBGR |
 | `bench` | `verum bench` | `-O3` | Etkin (profilleyiciler için) | Sembol tablolu release eniyilemeleri |
+
+`opt_level = 0` olsa bile `verum build --release`, `[profile.release.linker]` ayarlarını kullanır ve çalıştırılabilir dosyayı `target/release/` dizinine yazar. `dev` profili `[profile.dev.linker]` ayarlarını ve `target/debug/` dizinini kullanır.
 
 Eksiksiz bildirim şeması (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) için **[`verum.toml` referansı](/tr/docs/reference/verum-toml)** sayfasına bakın.
 

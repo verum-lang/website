@@ -4,7 +4,7 @@ title: CLI 명령어
 description: "Verum 문서: CLI 명령어."
 locale: "ko"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/ko/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ slug: "/ko/docs/reference/cli-commands"
 플래그:
 - `--profile <NAME>` — 빌드 프로파일 이름입니다.
 - `--refs <managed|checked|mixed>` — 참조 안전성 모드(`managed`, `checked`, 또는 `mixed`)를 지정합니다.
-- `--release` — 릴리스 프로파일로 빌드합니다.
+- `--release` — `--profile release`와 같은 프로파일을 선택합니다. 프로젝트의 기본 프로파일은 `dev`입니다.
 - `--target <triple>` — 크로스 컴파일 대상을 지정합니다.
 - `--target-cpu <CPU>` — 대상 CPU 모델을 선택합니다. AVR 보드에는 장착된 마이크로컨트롤러에 맞는 모델(예: `atmega328p`)을 선택하세요.
 - `--target-features <FEATURES>` — 기능을 공백 없이 쉼표로 구분하고 앞에 `+` 또는 `-`를 붙여 활성화하거나 비활성화합니다. 값이 빼기 기호로 시작하면 `=`를 사용합니다. 두 옵션은 `[llvm].target_cpu`와 `[llvm].target_features`를 각각 재정의합니다.
@@ -118,7 +118,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--interp` — Tier 0 VBC(Verum 바이트코드) 인터프리터를 통해 실행합니다(프로젝트 티어를 재정의합니다).
 - `--aot` — LLVM AOT를 통해 네이티브로 컴파일하여 실행합니다. `--interp`와 함께 사용할 수 없습니다.
 - `--tier <interpret|aot>` — `[codegen].tier`를 재정의하는 명시적 실행 티어 선택기입니다.
-- `-r, --release` — 선택한 티어를 변경하지 않고 릴리스 최적화로 빌드합니다.
+- `-r, --release` — 선택한 실행 티어를 유지하면서 `release` 설정을 적용합니다. 스크립트에 명시한 `[profile].opt-level` 값이 우선합니다.
 - `--timings` — 캐시를 사용한 경우를 포함해 실제 실행 경로와 소요 시간을 `stderr`에 출력합니다. AOT에서는 네이티브 프로그램이 시작되기 직전에 측정을 마칩니다.
   프로젝트 루트에서 `verum run --interp --timings .`를 다시 실행합니다. `ProjectCachedVbc`는 인터프리터가 캐시된 바이트코드를 재사용했음을, `ProjectInterpreter`는 Verum이 프로젝트를 다시 컴파일했음을 뜻합니다.
 - `--allow <SCOPE>`(반복 가능) — 스크립트 권한 부여를 추가합니다(`<kind>[=<targets>]`,

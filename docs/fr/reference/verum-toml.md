@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentation Verum : Verum.toml."
 locale: "fr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/fr/docs/reference/verum-toml"
 ---
 
@@ -136,7 +136,7 @@ strict_codegen    = false            # promeut les contournements tolérants de 
 
 # Paramètres prospectifs (analysés et validés, pas encore câblés dans le pipeline de build)
 target            = "native"         # contrôle actif : [llvm].target_triple ou --target en CLI
-opt_level         = 2                # contrôle actif : [profile.<dev|release>].opt_level ou --release
+opt_level         = 2                # contrôle actif : [profile.<dev|release>].opt_level
 incremental       = true             # prospectif
 lto               = false            # contrôle actif : [linker].lto ou --lto en CLI
 codegen_units     = 16               # prospectif
@@ -144,7 +144,7 @@ panic             = "unwind"         # prospectif (unwind | abort)
 ```
 
 :::note{title="Champs [build] actifs et prospectifs"}
-Seuls `windows_subsystem` et `strict_codegen` sous `[build]` sont câblés dans le pipeline de build. Les autres champs (`target`, `opt_level`, `incremental`, `lto`, `codegen_units` et `panic`) sont analysés et validés par le chargeur de manifeste, qui émet un diagnostic de débogage lorsqu'ils prennent une valeur autre que celle par défaut, mais n'affectent pas encore la génération de code. Utilisez `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` / `--release` et `[linker].lto` / `--lto` pour un contrôle actif.
+Seuls `windows_subsystem` et `strict_codegen` sous `[build]` sont câblés dans le pipeline de build. Les autres champs (`target`, `opt_level`, `incremental`, `lto`, `codegen_units` et `panic`) sont analysés et validés par le chargeur de manifeste, qui émet un diagnostic de débogage lorsqu'ils prennent une valeur autre que celle par défaut, mais n'affectent pas encore la génération de code. Utilisez `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` et `[linker].lto` / `--lto` pour un contrôle actif.
 :::
 
 `windows_subsystem` contrôle si les exécutables Windows PE allouent une fenêtre de console au démarrage (`/SUBSYSTEM:CONSOLE` contre `/SUBSYSTEM:WINDOWS`) et est ignoré sur les cibles non Windows. L'ordre de priorité est `--windows-subsystem`, puis `[build].windows_subsystem`, puis un attribut source `@gui` / `@console` sur `fn main`, puis `console`.
@@ -587,7 +587,7 @@ target_features  = "+avx2,+fma"                 # séparées par des virgules, p
 
 # Prospectif : analysé et validé, pas encore câblé dans la génération de code
 [optimization]
-level    = 3           # contrôle actif : [profile.<dev|release>].opt_level ou --release
+level    = 3           # contrôle actif : [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -609,7 +609,7 @@ linker  = "clang"                               # pas encore câblé
 Le chargeur de manifeste analyse et valide `[optimization]`, `[lto]`, `[pgo]` et `[cross_compile]` (en journalisant un diagnostic lorsque des valeurs autres que celles par défaut sont présentes), mais aucune de ces quatre sections n'alimente actuellement le pipeline de build ou d'édition de liens. Utilisez plutôt les contrôles actifs :
 
 - **Triplet cible / compilation croisée :** `[llvm].target_triple` ou `--target <TRIPLE>` (voir [Installation → Compilation croisée de programmes Verum](/fr/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Niveau d'optimisation :** `[profile.<dev|release>].opt_level` ou `--release`.
+- **Niveau d'optimisation :** `[profile.<dev|release>].opt_level`. La valeur par défaut est `0` pour `dev` et `3` pour `release`. Si vous omettez `debug_assertions`, les assertions de débogage ne sont actives qu’au niveau `0`.
 - **LTO :** `[linker].lto = "thin" | "full"` (ou `[profile.release.linker].lto`) ou `--lto thin|full`.
 - **PGO, sysroot personnalisé et pilote d'éditeur de liens personnalisé :** passez les indicateurs de plateforme via `[linker].extra_flags` ou directement à votre éditeur de liens système.
 :::
@@ -619,7 +619,7 @@ Contrôles actifs du manifeste et leurs équivalents en ligne de commande (au mo
 | Champ TOML actif | Indicateur CLI |
 |------------------|----------------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` sélectionne ce profil et conserve la valeur explicite de `opt_level`, y compris `0`. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

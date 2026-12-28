@@ -30,7 +30,7 @@ fn main() {
 Three built-in profiles:
 
 - **`dev`** (default) — fast compile, debug info, CBGR on, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, optional LTO (`--lto` / `[linker].lto`), escape-promoted CBGR (`--cbgr` / `[cbgr]`).
+- **`release`** — LLVM `-O3` (default), optional LTO (`--lto` / `[linker].lto`), escape-promoted CBGR (`--cbgr` / `[cbgr]`).
 - **`bench`** — release optimisations with debug symbols kept for profiling.
 
 ### Profile comparison {#profile-comparison}
@@ -38,8 +38,10 @@ Three built-in profiles:
 | Profile | Invocation | Optimisations | Debug info | CBGR & verification default |
 |---|---|---|---|---|
 | `dev` | `verum build` | Fast compile (`opt_level = 0`) | Enabled | Full CBGR checks, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Disabled | Escape-promoted CBGR |
+| `release` | `verum build --release` | `-O3` (default) + `--lto` / `[linker].lto` | Disabled | Escape-promoted CBGR |
 | `bench` | `verum bench` | `-O3` | Enabled (for profilers) | Release optimisations with symbol tables |
+
+Even with `opt_level = 0`, `verum build --release` uses `[profile.release.linker]` and writes the executable to `target/release/`. The `dev` profile uses `[profile.dev.linker]` and `target/debug/`.
 
 For the complete manifest schema (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), see the **[`verum.toml` reference](/docs/reference/verum-toml)**.
 

@@ -64,7 +64,7 @@ Flags:
 Flags:
 - `--profile <NAME>` — build profile name.
 - `--refs <managed|checked|mixed>` — reference safety mode (`managed`, `checked`, or `mixed`).
-- `--release` — release profile.
+- `--release` — selects the same profile as `--profile release`. Project builds default to `dev`.
 - `--target <triple>` — cross-compile.
 - `--target-cpu <CPU>` — Select a CPU model for the target. For an AVR board, choose the CPU that matches its microcontroller, for example `atmega328p`.
 - `--target-features <FEATURES>` — Use comma-separated `+` or `-` switches without spaces. Use `=` for a leading minus. These two flags override `[llvm].target_cpu` and `[llvm].target_features` independently.
@@ -114,7 +114,7 @@ Flags:
 - `--interp` — run via the Tier 0 VBC interpreter (overrides the project tier).
 - `--aot` — compile to native via LLVM AOT and run; mutually exclusive with `--interp`.
 - `--tier <interpret|aot>` — explicit execution tier selector overriding `[codegen].tier`.
-- `-r, --release` — build with release optimizations without changing the selected tier.
+- `-r, --release` — applies release settings without changing the selected tier. A script’s explicit `[profile].opt-level` takes precedence.
 - `--timings` — show the actual execution route and elapsed time on `stderr`, including cache hits. For AOT the timer stops before the native program starts.
   Run `verum run --interp --timings .` again at the project root. `ProjectCachedVbc` means the
   interpreter reused cached bytecode. `ProjectInterpreter` means Verum compiled the project for

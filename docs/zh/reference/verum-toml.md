@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文档：Verum.toml。"
 locale: "zh"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/zh/docs/reference/verum-toml"
 ---
 
@@ -133,7 +133,7 @@ strict_codegen    = false            # 将缺陷类宽容跳过提升为硬性�
 
 # 前瞻性设置（会被解析和校验，但尚未接入构建管线）
 target            = "native"         # 有效控制项：[llvm].target_triple 或 CLI --target
-opt_level         = 2                # 有效控制项：[profile.<dev|release>].opt_level 或 --release
+opt_level         = 2                # 有效控制项：[profile.<dev|release>].opt_level
 incremental       = true             # 前瞻性
 lto               = false            # 有效控制项：[linker].lto 或 CLI --lto
 codegen_units     = 16               # 前瞻性
@@ -141,7 +141,7 @@ panic             = "unwind"         # 前瞻性（unwind | abort）
 ```
 
 :::note{title="有效与前瞻性 [build] 字段"}
-`[build]` 下仅 `windows_subsystem` 与 `strict_codegen` 已接入构建管线。其余字段（`target`、`opt_level`、`incremental`、`lto`、`codegen_units` 和 `panic`）会由清单加载器解析与校验，并在设置为非默认值时发出一条调试诊断信息，但目前尚不影响代码生成。请使用 `[llvm].target_triple` / `--target`、`[profile.<dev|release>].opt_level` / `--release` 以及 `[linker].lto` / `--lto` 进行有效控制。
+`[build]` 下仅 `windows_subsystem` 与 `strict_codegen` 已接入构建管线。其余字段（`target`、`opt_level`、`incremental`、`lto`、`codegen_units` 和 `panic`）会由清单加载器解析与校验，并在设置为非默认值时发出一条调试诊断信息，但目前尚不影响代码生成。请使用 `[llvm].target_triple` / `--target`、`[profile.<dev|release>].opt_level` 以及 `[linker].lto` / `--lto` 进行有效控制。
 :::
 
 `windows_subsystem` 控制 Windows PE 可执行文件在启动时是否分配控制台窗口（`/SUBSYSTEM:CONSOLE` 对比 `/SUBSYSTEM:WINDOWS`），在非 Windows 目标上会被忽略。优先级顺序为：`--windows-subsystem`、`[build].windows_subsystem`、`fn main` 上的源码级 `@gui` / `@console` 属性，最后默认为 `console`。
@@ -583,7 +583,7 @@ target_features  = "+avx2,+fma"                 # 以逗号分隔，带 `+`/`-` 
 
 # 前瞻性：已解析并校验，尚未接入代码生成
 [optimization]
-level    = 3           # 有效控制项：[profile.<dev|release>].opt_level 或 --release
+level    = 3           # 有效控制项：[profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -605,7 +605,7 @@ linker  = "clang"                               # 尚未接入
 清单加载器会解析并校验 `[optimization]`、`[lto]`、`[pgo]` 和 `[cross_compile]`（当存在非默认值时会记录一条诊断日志），但目前这四个配置节均未接入构建或链接管线。请改用以下有效控制项：
 
 - **目标三元组 / 交叉编译：**`[llvm].target_triple` 或 `--target <TRIPLE>`（参见[安装 → 交叉编译 Verum 程序](/zh/docs/getting-started/installation#cross-compiling-verum-programs)）。
-- **优化级别：**`[profile.<dev|release>].opt_level` 或 `--release`。
+- **优化级别：**`[profile.<dev|release>].opt_level`。`dev` 的默认值为 `0`，`release` 的默认值为 `3`。省略 `debug_assertions` 时，仅在级别 `0` 启用调试断言。
 - **LTO：**`[linker].lto = "thin" | "full"`（或 `[profile.release.linker].lto`）或者 `--lto thin|full`。
 - **PGO、自定义 sysroot 与自定义链接器驱动：**通过 `[linker].extra_flags` 或直接向系统链接器传递平台标志。
 :::
@@ -615,7 +615,7 @@ linker  = "clang"                               # 尚未接入
 | 有效 TOML 字段 | CLI 标志 |
 |----------------|----------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release`（= 3） |
+| `[profile.release]` | `--release` 选择此配置，并保留显式指定的 `opt_level`，包括 `0`。 |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

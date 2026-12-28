@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum-Dokumentation: Verum.toml."
 locale: "de"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/de/docs/reference/verum-toml"
 ---
 
@@ -160,7 +160,7 @@ strict_codegen    = false            # stuft fehlerhafte nachsichtige Skips zu h
 
 # Zukunftsgerichtete Einstellungen (geparst & validiert, noch nicht in die Build-Pipeline verdrahtet)
 target            = "native"         # aktive Steuerung: [llvm].target_triple oder CLI --target
-opt_level         = 2                # aktive Steuerung: [profile.<dev|release>].opt_level oder --release
+opt_level         = 2                # aktive Steuerung: [profile.<dev|release>].opt_level
 incremental       = true             # zukunftsgerichtet
 lto               = false            # aktive Steuerung: [linker].lto oder CLI --lto
 codegen_units     = 16               # zukunftsgerichtet
@@ -174,7 +174,7 @@ Build-Pipeline verdrahtet. Die übrigen Felder (`target`, `opt_level`,
 geparst und validiert, der eine Debug-Diagnose ausgibt, wenn sie auf
 Nicht-Standardwerte gesetzt sind; die Codegenerierung beeinflussen sie jedoch
 noch nicht. Verwenden Sie `[llvm].target_triple` / `--target`,
-`[profile.<dev|release>].opt_level` / `--release` und
+`[profile.<dev|release>].opt_level` und
 `[linker].lto` / `--lto` für die aktive Steuerung.
 :::
 
@@ -710,7 +710,7 @@ target_features  = "+avx2,+fma"                 # kommagetrennt, mit `+`/`-`-Pr�
 
 # Zukunftsgerichtet: geparst & validiert, noch nicht in die Codegenerierung verdrahtet
 [optimization]
-level    = 3           # aktive Steuerung: [profile.<dev|release>].opt_level oder --release
+level    = 3           # aktive Steuerung: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -738,7 +738,7 @@ Steuerungen:
 - **Target-Triple / Cross-Kompilierung:** `[llvm].target_triple` oder
   `--target <TRIPLE>` (siehe
   [Installation → Cross-Kompilierung von Verum-Programmen](/de/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Optimierungsstufe:** `[profile.<dev|release>].opt_level` oder `--release`.
+- **Optimierungsstufe:** `[profile.<dev|release>].opt_level`. Der Standardwert ist `0` für `dev` und `3` für `release`. Ohne explizite Angabe von `debug_assertions` sind Debug-Assertions nur auf Stufe `0` aktiv.
 - **LTO:** `[linker].lto = "thin" | "full"` (oder
   `[profile.release.linker].lto`) oder `--lto thin|full`.
 - **PGO, eigener Sysroot und eigener Linker-Treiber:** übergeben Sie
@@ -750,7 +750,7 @@ Aktive Manifest-Regler und ihre CLI-Entsprechungen (zur Build-Zeit):
 | Aktives TOML-Feld | CLI-Flag |
 |-------------------|----------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` wählt dieses Profil und behält einen expliziten Wert für `opt_level` bei, auch `0`. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

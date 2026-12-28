@@ -4,7 +4,7 @@ title: Perintah CLI
 description: "Dokumentasi Verum: Perintah CLI."
 locale: "id"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/id/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ Flag:
 Flag:
 - `--profile <NAME>` — nama profil build.
 - `--refs <managed|checked|mixed>` — mode keamanan referensi (`managed`, `checked`, atau `mixed`).
-- `--release` — profil rilis.
+- `--release` — memilih profil yang sama dengan `--profile release`. Profil bawaan proyek adalah `dev`.
 - `--target <triple>` — kompilasi silang (cross-compile).
 - `--target-cpu <CPU>` — Memilih model CPU target. Untuk papan AVR, pilih model yang sesuai dengan mikrokontroler pada papan, misalnya `atmega328p`.
 - `--target-features <FEATURES>` — Pisahkan fitur dengan koma tanpa spasi dan beri awalan `+` atau `-` untuk mengaktifkan atau menonaktifkannya. Gunakan `=` jika nilai dimulai dengan tanda minus. Kedua opsi ini menggantikan `[llvm].target_cpu` dan `[llvm].target_features` secara terpisah.
@@ -118,7 +118,7 @@ Flag:
 - `--interp` — menjalankan melalui interpreter VBC Tingkat 0 (menimpa tingkat proyek).
 - `--aot` — mengompilasi ke kode natif melalui LLVM AOT dan menjalankannya; saling eksklusif dengan `--interp`.
 - `--tier <interpret|aot>` — pemilih tingkat eksekusi eksplisit yang menimpa `[codegen].tier`.
-- `-r, --release` — mengompilasi dengan optimasi rilis tanpa mengubah tingkat yang dipilih.
+- `-r, --release` — menerapkan pengaturan `release` tanpa mengubah tingkat eksekusi yang dipilih. Nilai `[profile].opt-level` yang ditetapkan secara eksplisit dalam skrip diutamakan.
 - `--timings` — menampilkan jalur eksekusi aktual dan durasi di `stderr`, termasuk saat menggunakan cache. Untuk AOT, pengukuran berakhir sebelum program native dimulai.
   Jalankan kembali `verum run --interp --timings .` di direktori akar proyek. `ProjectCachedVbc`
   berarti interpreter menggunakan kembali bytecode dari cache. `ProjectInterpreter` berarti Verum

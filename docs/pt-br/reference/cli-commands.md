@@ -4,7 +4,7 @@ title: "Comandos da CLI"
 description: "Documentação do Verum: Comandos da CLI."
 locale: "pt-br"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/pt-br/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ Flags:
 Flags:
 - `--profile <NAME>` — nome do perfil de compilação.
 - `--refs <managed|checked|mixed>` — modo de segurança de referências (`managed`, `checked` ou `mixed`).
-- `--release` — perfil de lançamento (`release`).
+- `--release` — seleciona o mesmo perfil que `--profile release`. Os projetos usam `dev` por padrão.
 - `--target <triple>` — compilação cruzada.
 - `--target-cpu <CPU>` — Seleciona o modelo de CPU de destino. Para uma placa AVR, escolha o modelo do microcontrolador instalado, por exemplo `atmega328p`.
 - `--target-features <FEATURES>` — Separe os recursos por vírgulas sem espaços e use `+` ou `-` para ativá-los ou desativá-los. Use `=` se o valor começar com um sinal de menos. As duas opções substituem `[llvm].target_cpu` e `[llvm].target_features` de forma independente.
@@ -116,7 +116,7 @@ Flags:
 - `--interp` — executa via interpretador VBC (Verum Bytecode) de Nível 0 (sobrescreve o nível do projeto).
 - `--aot` — compila para código nativo via LLVM AOT e executa; mutuamente exclusivo com `--interp`.
 - `--tier <interpret|aot>` — seletor explícito do nível de execução que sobrescreve `[codegen].tier`.
-- `-r, --release` — compila com otimizações de release sem alterar o nível selecionado.
+- `-r, --release` — aplica as configurações de `release` sem alterar o nível de execução selecionado. O valor explícito de `[profile].opt-level` no script tem prioridade.
 - `--timings` — mostra em `stderr` o modo de execução efetivo e a duração, inclusive quando há um acerto no cache. Com AOT, a medição termina antes do início do programa nativo.
   Execute `verum run --interp --timings .` novamente na raiz do projeto. `ProjectCachedVbc` indica
   que o interpretador reutilizou o bytecode em cache. `ProjectInterpreter` indica que o Verum

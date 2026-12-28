@@ -4,7 +4,7 @@ title: Команды CLI
 description: "Документация Verum: команды CLI."
 locale: "ru"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/ru/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ slug: "/ru/docs/reference/cli-commands"
 Флаги:
 - `--profile <NAME>` — имя профиля сборки.
 - `--refs <managed|checked|mixed>` — режим безопасности ссылок (`managed`, `checked` или `mixed`).
-- `--release` — профиль выпуска (release).
+- `--release` — выбирает тот же профиль, что и `--profile release`. По умолчанию проекты собираются с профилем `dev`.
 - `--target <triple>` — кросс-компиляция.
 - `--target-cpu <CPU>` — Выбрать модель процессора для целевой платформы. Для платы AVR укажите модель установленного микроконтроллера, например `atmega328p`.
 - `--target-features <FEATURES>` — Перечислите через запятую без пробелов возможности с префиксами `+` или `-` для включения или отключения. Если значение начинается с минуса, используйте `=`. Флаги модели и возможностей независимо переопределяют `[llvm].target_cpu` и `[llvm].target_features`.
@@ -119,7 +119,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--interp` — выполнить в интерпретаторе VBC Tier 0 (переопределяет уровень проекта).
 - `--aot` — скомпилировать в нативный код через LLVM AOT и запустить (взаимоисключающий с `--interp`).
 - `--tier <interpret|aot>` — явный селектор уровня выполнения, переопределяющий `[codegen].tier`.
-- `-r, --release` — собрать с релизными оптимизациями без смены выбранного уровня.
+- `-r, --release` — применяет параметры `release`, сохраняя выбранный режим исполнения. Явное значение `[profile].opt-level` в скрипте имеет приоритет.
 - `--timings` — вывести в `stderr` фактический способ запуска и затраченное время, в том числе при попадании в кэш. Для AOT отсчёт заканчивается перед запуском нативной программы.
   Повторите `verum run --interp --timings .` в корне проекта. `ProjectCachedVbc` означает, что
   интерпретатор использовал байткод из кэша. При `ProjectInterpreter` Verum заново скомпилировал

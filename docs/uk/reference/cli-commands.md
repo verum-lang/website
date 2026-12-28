@@ -4,7 +4,7 @@ title: Команди CLI
 description: "Документація Verum: Команди CLI."
 locale: "uk"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/uk/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ slug: "/uk/docs/reference/cli-commands"
 Прапорці:
 - `--profile <NAME>` — назва профілю збирання.
 - `--refs <managed|checked|mixed>` — режим безпеки посилань (`managed`, `checked` або `mixed`).
-- `--release` — профіль релізу.
+- `--release` — вибирає той самий профіль, що й `--profile release`. Типовий профіль збірки проєкту — `dev`.
 - `--target <triple>` — крос-компіляція.
 - `--target-cpu <CPU>` — Вибрати модель цільового процесора. Для плати AVR вкажіть модель установленого мікроконтролера, наприклад `atmega328p`.
 - `--target-features <FEATURES>` — Перелічіть через кому без пробілів можливості з префіксами `+` або `-` для ввімкнення чи вимкнення. Якщо значення починається з мінуса, використовуйте `=`. Прапорці моделі й можливостей незалежно перевизначають `[llvm].target_cpu` і `[llvm].target_features`.
@@ -119,7 +119,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--interp` — виконати в інтерпретаторі VBC Tier 0 (перевизначає рівень проєкту).
 - `--aot` — скомпілювати в нативний код через LLVM AOT і запустити; взаємовиключний із `--interp`.
 - `--tier <interpret|aot>` — явний селектор рівня виконання, що перевизначає `[codegen].tier`.
-- `-r, --release` — збирати з релізними оптимізаціями без зміни обраного рівня.
+- `-r, --release` — застосовує параметри `release`, зберігаючи вибраний режим виконання. Явне значення `[profile].opt-level` у скрипті має пріоритет.
 - `--timings` — вивести у `stderr` фактичний спосіб запуску й витрачений час, зокрема в разі влучання в кеш. Для AOT відлік завершується перед запуском нативної програми.
   Повторіть `verum run --interp --timings .` у корені проєкту. `ProjectCachedVbc` означає, що
   інтерпретатор використав байткод із кешу. Якщо виведено `ProjectInterpreter`, Verum заново

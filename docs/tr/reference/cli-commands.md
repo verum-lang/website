@@ -4,7 +4,7 @@ title: CLI Komutları
 description: "Verum dokümantasyonu: CLI Komutları."
 locale: "tr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/tr/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ Bayraklar:
 Bayraklar:
 - `--profile <NAME>` — derleme profili adı.
 - `--refs <managed|checked|mixed>` — referans güvenlik kipi (`managed`, `checked` veya `mixed`).
-- `--release` — yayın (release) profili.
+- `--release` — `--profile release` ile aynı profili seçer. Projelerde varsayılan profil `dev` olur.
 - `--target <triple>` — çapraz derleme (cross-compile).
 - `--target-cpu <CPU>` — Hedef işlemci modelini seçer. AVR kartı için üzerindeki mikrodenetleyiciye uygun modeli seçin, örneğin `atmega328p`.
 - `--target-features <FEATURES>` — Özellikleri boşluk bırakmadan virgülle ayırın ve etkinleştirmek veya devre dışı bırakmak için başlarına `+` ya da `-` ekleyin. Değer eksiyle başlıyorsa `=` kullanın. Bu iki seçenek `[llvm].target_cpu` ve `[llvm].target_features` değerlerini birbirinden bağımsız olarak geçersiz kılar.
@@ -116,7 +116,7 @@ Bayraklar:
 - `--interp` — Katman 0 VBC yorumlayıcısı üzerinden çalıştırır (proje katmanını geçersiz kılar).
 - `--aot` — LLVM AOT aracılığıyla yerel koda derler ve çalıştırır; `--interp` ile karşılıklı dışlayıcıdır.
 - `--tier <interpret|aot>` — `[codegen].tier` ayarını geçersiz kılan açık yürütme katmanı seçicisi.
-- `-r, --release` — seçilen katmanı değiştirmeden yayın optimizasyonlarıyla derler.
+- `-r, --release` — seçili yürütme katmanını değiştirmeden `release` ayarlarını uygular. Betikte açıkça belirtilen `[profile].opt-level` değeri önceliklidir.
 - `--timings` — önbellek isabetleri dahil, gerçek yürütme yolunu ve geçen süreyi `stderr` akışına yazar. AOT için ölçüm yerel program başlamadan önce biter.
   Projenin kök dizininde `verum run --interp --timings .` komutunu yeniden çalıştırın.
   `ProjectCachedVbc`, yorumlayıcının önbellekteki bayt kodunu kullandığını gösterir.

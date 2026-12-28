@@ -4,7 +4,7 @@ title: Sistem Build
 description: "Dokumentasi Verum: Sistem Build."
 locale: "id"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8050bb71244123b1"
+canonicalSha256: "124e260b014778c0"
 slug: "/id/docs/tooling/build-system"
 ---
 
@@ -34,7 +34,7 @@ fn main() {
 Tiga profil bawaan:
 
 - **`dev`** (bawaan) — kompilasi cepat, info debug, CBGR aktif, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO opsional (`--lto` / `[linker].lto`), CBGR yang dipromosikan pelolosan (`--cbgr` / `[cbgr]`).
+- **`release`** — LLVM `-O3` (bawaan), LTO opsional (`--lto` / `[linker].lto`), CBGR yang dipromosikan pelolosan (`--cbgr` / `[cbgr]`).
 - **`bench`** — optimasi rilis dengan simbol debug dipertahankan untuk pemrofilan.
 
 ### Perbandingan profil {#profile-comparison}
@@ -42,8 +42,10 @@ Tiga profil bawaan:
 | Profil | Pemanggilan | Optimasi | Info debug | Default CBGR & verifikasi |
 |---|---|---|---|---|
 | `dev` | `verum build` | Kompilasi cepat (`opt_level = 0`) | Aktif | Pemeriksaan CBGR penuh, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Nonaktif | CBGR yang dipromosikan pelolosan |
+| `release` | `verum build --release` | `-O3` (bawaan) + `--lto` / `[linker].lto` | Nonaktif | CBGR yang dipromosikan pelolosan |
 | `bench` | `verum bench` | `-O3` | Aktif (untuk *profiler*) | Optimasi rilis dengan tabel simbol |
+
+Bahkan dengan `opt_level = 0`, `verum build --release` menggunakan `[profile.release.linker]` dan menulis berkas yang dapat dieksekusi ke `target/release/`. Profil `dev` menggunakan `[profile.dev.linker]` dan `target/debug/`.
 
 Untuk skema manifes lengkap (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), lihat **[referensi `verum.toml`](/id/docs/reference/verum-toml)**.
 

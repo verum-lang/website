@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Dokumentasi Verum: Verum.toml."
 locale: "id"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/id/docs/reference/verum-toml"
 ---
 
@@ -158,7 +158,7 @@ strict_codegen    = false            # promosikan pelompatan longgar kelas-bug m
 
 # Pengaturan prospektif (diurai & divalidasi, belum terhubung ke alur build)
 target            = "native"         # kontrol aktif: [llvm].target_triple atau CLI --target
-opt_level         = 2                # kontrol aktif: [profile.<dev|release>].opt_level atau --release
+opt_level         = 2                # kontrol aktif: [profile.<dev|release>].opt_level
 incremental       = true             # prospektif
 lto               = false            # kontrol aktif: [linker].lto atau CLI --lto
 codegen_units     = 16               # prospektif
@@ -171,7 +171,7 @@ ke dalam alur build. Bidang lainnya (`target`, `opt_level`, `incremental`,
 `lto`, `codegen_units`, dan `panic`) diurai serta divalidasi oleh pemuat manifes,
 yang memancarkan diagnostik debug saat ditetapkan ke nilai non-bawaan, tetapi
 belum memengaruhi pembuatan kode. Gunakan `[llvm].target_triple` / `--target`,
-`[profile.<dev|release>].opt_level` / `--release`, dan `[linker].lto` /
+`[profile.<dev|release>].opt_level`, dan `[linker].lto` /
 `--lto` untuk kontrol aktif.
 :::
 
@@ -702,7 +702,7 @@ target_features  = "+avx2,+fma"                 # dipisah koma, diawali `+`/`-`
 
 # Prospektif: diurai & divalidasi, belum terhubung ke codegen
 [optimization]
-level    = 3           # kontrol aktif: [profile.<dev|release>].opt_level atau --release
+level    = 3           # kontrol aktif: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -729,8 +729,7 @@ build atau penaut. Gunakan kontrol aktif sebagai gantinya:
 - **Target triple / kompilasi silang:** `[llvm].target_triple` atau
   `--target <TRIPLE>` (lihat
   [Instalasi → Kompilasi silang program Verum](/id/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Tingkat optimasi:** `[profile.<dev|release>].opt_level` atau
-  `--release`.
+- **Tingkat optimasi:** `[profile.<dev|release>].opt_level`. Nilai bawaan adalah `0` untuk `dev` dan `3` untuk `release`. Jika `debug_assertions` tidak ditetapkan, asersi debug hanya aktif pada tingkat `0`.
 - **LTO:** `[linker].lto = "thin" | "full"` (atau
   `[profile.release.linker].lto`) atau `--lto thin|full`.
 - **PGO, sysroot khusus, dan penggerak penaut khusus:** teruskan flag
@@ -742,7 +741,7 @@ Kontrol manifes aktif beserta padanan CLI-nya (waktu build):
 | Bidang TOML aktif | Flag CLI |
 |-------------------|----------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` memilih profil ini dan mempertahankan nilai `opt_level` yang ditetapkan secara eksplisit, termasuk `0`. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

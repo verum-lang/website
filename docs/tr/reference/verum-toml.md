@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum belgeleri: Verum.toml."
 locale: "tr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/tr/docs/reference/verum-toml"
 ---
 
@@ -159,7 +159,7 @@ strict_codegen    = false            # hata sınıfı esnek atlamaları kesin ha
 
 # İleriye dönük ayarlar (ayrıştırılır ve doğrulanır, henüz derleme boru hattına bağlanmamıştır)
 target            = "native"         # etkin denetim: [llvm].target_triple veya CLI --target
-opt_level         = 2                # etkin denetim: [profile.<dev|release>].opt_level veya --release
+opt_level         = 2                # etkin denetim: [profile.<dev|release>].opt_level
 incremental       = true             # ileriye dönük
 lto               = false            # etkin denetim: [linker].lto veya CLI --lto
 codegen_units     = 16               # ileriye dönük
@@ -173,7 +173,7 @@ derleme boru hattına bağlanmıştır. Diğer alanlar (`target`, `opt_level`,
 tarafından ayrıştırılıp doğrulanır — varsayılan dışı değerlere
 ayarlandıklarında bir hata ayıklama tanılaması yayımlanır — ancak henüz
 kod üretimini etkilemezler. Etkin denetim için `[llvm].target_triple` /
-`--target`, `[profile.<dev|release>].opt_level` / `--release` ve
+`--target`, `[profile.<dev|release>].opt_level` ve
 `[linker].lto` / `--lto` kullanın.
 :::
 
@@ -711,7 +711,7 @@ target_features  = "+avx2,+fma"                 # virgülle ayrılmış, `+`/`-`
 
 # İleriye dönük: ayrıştırılır ve doğrulanır, henüz kod üretimine bağlanmamıştır
 [optimization]
-level    = 3           # etkin denetim: [profile.<dev|release>].opt_level veya --release
+level    = 3           # etkin denetim: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -739,8 +739,7 @@ Bunun yerine etkin denetimleri kullanın:
 - **Hedef üçlüsü / çapraz derleme:** `[llvm].target_triple` veya
   `--target <TRIPLE>` (bkz.
   [Kurulum → Verum programlarını çapraz derleme](/tr/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Eniyileme düzeyi:** `[profile.<dev|release>].opt_level` veya
-  `--release`.
+- **Eniyileme düzeyi:** `[profile.<dev|release>].opt_level`. Varsayılan değer `dev` için `0`, `release` için `3` olur. `debug_assertions` belirtilmezse hata ayıklama doğrulamaları yalnızca `0` düzeyinde etkindir.
 - **LTO:** `[linker].lto = "thin" | "full"` (veya
   `[profile.release.linker].lto`) ya da `--lto thin|full`.
 - **PGO, özel sysroot ve özel bağlayıcı sürücüsü:** platform bayraklarını
@@ -753,7 +752,7 @@ Etkin bildirim denetimleri ve CLI eşdeğerleri (derleme zamanı):
 | Etkin TOML alanı | CLI bayrağı |
 |---|---|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` bu profili seçer ve `0` dahil açıkça belirtilen `opt_level` değerini korur. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

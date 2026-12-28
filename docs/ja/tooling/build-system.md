@@ -4,7 +4,7 @@ title: ビルドシステム
 description: "Verum ドキュメント：ビルドシステム。"
 locale: "ja"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8050bb71244123b1"
+canonicalSha256: "124e260b014778c0"
 slug: "/ja/docs/tooling/build-system"
 ---
 
@@ -32,7 +32,7 @@ fn main() {
 3 つの組み込みプロファイルがあります：
 
 - **`dev`**（デフォルト） — 高速なコンパイル、デバッグ情報あり、CBGR（ケイパビリティ付き世代参照）有効、`@verify(runtime)`。
-- **`release`** — LLVM `-O3`、オプションの LTO（`--lto` / `[linker].lto`）、エスケープ昇格済み CBGR（`--cbgr` / `[cbgr]`）。
+- **`release`** — LLVM `-O3`（既定値）、オプションの LTO（`--lto` / `[linker].lto`）、エスケープ昇格済み CBGR（`--cbgr` / `[cbgr]`）。
 - **`bench`** — プロファイリング用にデバッグシンボルを保持した release 最適化。
 
 ### プロファイルの比較 {#profile-comparison}
@@ -40,8 +40,10 @@ fn main() {
 | プロファイル | 呼び出しコマンド | 最適化 | デバッグ情報 | CBGR と検証のデフォルト |
 |---|---|---|---|---|
 | `dev` | `verum build` | 高速コンパイル（`opt_level = 0`） | 有効 | 完全な CBGR チェック、`@verify(runtime)` |
-| `release` | `verum build --release` | `-O3`（+ `--lto` / `[linker].lto`） | 無効 | エスケープ昇格済み CBGR |
+| `release` | `verum build --release` | `-O3`（既定値）+ `--lto` / `[linker].lto` | 無効 | エスケープ昇格済み CBGR |
 | `bench` | `verum bench` | `-O3` | 有効（プロファイラ向け） | シンボルテーブル付きの release 最適化 |
+
+`opt_level = 0` でも、`verum build --release` は `[profile.release.linker]` を使い、実行ファイルを `target/release/` に出力します。`dev` プロファイルでは `[profile.dev.linker]` と `target/debug/` を使います。
 
 マニフェストの完全なスキーマ（`[profile.*]`、`[linker]`、`[runtime]`、`[verify]`）については、**[`verum.toml` リファレンス](/ja/docs/reference/verum-toml)** を参照してください。
 

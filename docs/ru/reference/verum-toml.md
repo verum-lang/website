@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документация Verum: Verum.toml."
 locale: "ru"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/ru/docs/reference/verum-toml"
 ---
 
@@ -136,7 +136,7 @@ strict_codegen    = false            # переводить мягкие про�
 
 # Настройки на будущее (разбираются и валидируются, но ещё не подключены к конвейеру сборки)
 target            = "native"         # активное управление: [llvm].target_triple или CLI --target
-opt_level         = 2                # активное управление: [profile.<dev|release>].opt_level или --release
+opt_level         = 2                # активное управление: [profile.<dev|release>].opt_level
 incremental       = true             # на будущее
 lto               = false            # активное управление: [linker].lto или CLI --lto
 codegen_units     = 16               # на будущее
@@ -144,7 +144,7 @@ panic             = "unwind"         # на будущее (unwind | abort)
 ```
 
 :::note{title="Активные поля и поля на будущее в секции [build]"}
-В конвейер сборки подключены только поля `windows_subsystem` и `strict_codegen` из секции `[build]`. Остальные поля (`target`, `opt_level`, `incremental`, `lto`, `codegen_units` и `panic`) разбираются и валидируются загрузчиком манифеста, который выдаёт отладочную диагностику при установке значений, отличных от значений по умолчанию, но пока не влияют на кодогенерацию. Для активного управления используйте `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` / `--release` и `[linker].lto` / `--lto`.
+В конвейер сборки подключены только поля `windows_subsystem` и `strict_codegen` из секции `[build]`. Остальные поля (`target`, `opt_level`, `incremental`, `lto`, `codegen_units` и `panic`) разбираются и валидируются загрузчиком манифеста, который выдаёт отладочную диагностику при установке значений, отличных от значений по умолчанию, но пока не влияют на кодогенерацию. Для активного управления используйте `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` и `[linker].lto` / `--lto`.
 :::
 
 `windows_subsystem` управляет тем, выделяют ли исполняемые файлы Windows PE
@@ -613,7 +613,7 @@ target_features  = "+avx2,+fma"                 # через запятую, с 
 
 # На будущее: разбирается и валидируется, ещё не подключено к кодогенерации
 [optimization]
-level    = 3           # активное управление: [profile.<dev|release>].opt_level или --release
+level    = 3           # активное управление: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -641,8 +641,7 @@ linker  = "clang"                               # ещё не подключен
 - **Целевой триплет / кросс-компиляция:** `[llvm].target_triple` или
   `--target <TRIPLE>` (см.
   [Установка → Кросс-компиляция программ Verum](/ru/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Уровень оптимизации:** `[profile.<dev|release>].opt_level` или
-  `--release`.
+- **Уровень оптимизации:** `[profile.<dev|release>].opt_level`. По умолчанию для `dev` используется `0`, для `release` — `3`. Если `debug_assertions` не задан явно, отладочные проверки включены только на уровне `0`.
 - **LTO:** `[linker].lto = "thin" | "full"` (или
   `[profile.release.linker].lto`) либо `--lto thin|full`.
 - **PGO, пользовательский sysroot и пользовательский драйвер компоновщика:** передавайте флаги платформы напрямую через `[linker].extra_flags` или ваш системный компоновщик.
@@ -653,7 +652,7 @@ linker  = "clang"                               # ещё не подключен
 | Активное поле TOML | Флаг CLI |
 |--------------------|----------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` выбирает этот профиль и сохраняет явно заданный `opt_level`, включая `0`. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

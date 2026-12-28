@@ -4,7 +4,7 @@ title: System budowania
 description: "Dokumentacja Verum: System budowania."
 locale: "pl"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8050bb71244123b1"
+canonicalSha256: "124e260b014778c0"
 slug: "/pl/docs/tooling/build-system"
 ---
 
@@ -35,7 +35,7 @@ fn main() {
 Trzy wbudowane profile:
 
 - **`dev`** (domyślny) — szybka kompilacja, informacje debugowania, włączony CBGR, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, opcjonalne LTO (`--lto` / `[linker].lto`), CBGR promowane przez analizę ucieczki (`--cbgr` / `[cbgr]`).
+- **`release`** — LLVM `-O3` (domyślnie), opcjonalne LTO (`--lto` / `[linker].lto`), CBGR promowane przez analizę ucieczki (`--cbgr` / `[cbgr]`).
 - **`bench`** — optymalizacje wydaniowe z zachowanymi symbolami debugowania do profilowania.
 
 ### Porównanie profili {#profile-comparison}
@@ -43,8 +43,10 @@ Trzy wbudowane profile:
 | Profil | Wywołanie | Optymalizacje | Informacje debugowania | Domyślne CBGR i weryfikacja |
 |---|---|---|---|---|
 | `dev` | `verum build` | Szybka kompilacja (`opt_level = 0`) | Włączone | Pełne sprawdzenia CBGR, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Wyłączone | CBGR promowane przez analizę ucieczki |
+| `release` | `verum build --release` | `-O3` (domyślnie) + `--lto` / `[linker].lto` | Wyłączone | CBGR promowane przez analizę ucieczki |
 | `bench` | `verum bench` | `-O3` | Włączone (dla profilerów) | Optymalizacje wydaniowe z tablicami symboli |
+
+Nawet przy `opt_level = 0` polecenie `verum build --release` używa `[profile.release.linker]` i zapisuje plik wykonywalny w `target/release/`. Profil `dev` używa `[profile.dev.linker]` i `target/debug/`.
 
 Pełny schemat manifestu (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) znajdziesz w **[dokumentacji `verum.toml`](/pl/docs/reference/verum-toml)**.
 

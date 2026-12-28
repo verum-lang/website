@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -67,7 +67,7 @@ slug: "/ja/docs/reference/cli-commands"
 フラグ:
 - `--profile <NAME>` — ビルドプロファイル名を指定します。
 - `--refs <managed|checked|mixed>` — 参照安全モード（`managed`、`checked`、または `mixed`）を指定します。
-- `--release` — リリースプロファイルでビルドします。
+- `--release` — `--profile release` と同じプロファイルを選択します。プロジェクトの既定値は `dev` です。
 - `--target <triple>` — クロスコンパイルを行います。
 - `--target-cpu <CPU>` — ターゲットの CPU モデルを選びます。AVR ボードでは搭載されているマイクロコントローラーに合わせて `atmega328p` などのモデルを選びます。
 - `--target-features <FEATURES>` — 機能を空白を入れずにカンマで区切り、`+` または `-` を付けて有効化または無効化します。値がマイナスで始まる場合は `=` を使います。これらのオプションは `[llvm].target_cpu` と `[llvm].target_features` を個別に上書きします。
@@ -114,7 +114,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--interp` — Tier 0 VBC インタープリタで実行します（プロジェクトの実行ティアを上書きします）。
 - `--aot` — LLVM AOT でネイティブコンパイルして実行します（`--interp` と排他的です）。
 - `--tier <interpret|aot>` — `[codegen].tier` を上書きする明示的な実行ティア指定。
-- `-r, --release` — 選択されたティアを変更せずにリリース最適化付きでビルドします。
+- `-r, --release` — 選択した実行ティアを維持して `release` の設定を適用します。スクリプトで `[profile].opt-level` を明示すると、その値が優先されます。
 - `--timings` — キャッシュを使った場合も含め、実際の実行経路と所要時間を `stderr` に出力します。AOT ではネイティブプログラムの起動直前に計測を終了します。
   プロジェクトのルートで `verum run --interp --timings .` を再実行します。`ProjectCachedVbc` はインタープリタがキャッシュ内のバイトコードを再利用したことを、`ProjectInterpreter` は Verum がプロジェクトを再コンパイルしたことを示します。
 - `--allow <SCOPE>`（複数回指定可能） — スクリプトの権限を追加付与します（`<kind>[=<targets>]` 形式、例: `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。

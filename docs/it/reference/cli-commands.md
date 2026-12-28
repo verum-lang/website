@@ -4,7 +4,7 @@ title: Comandi CLI
 description: "Documentazione di Verum: Comandi CLI."
 locale: "it"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/it/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ Flag:
 Flag:
 - `--profile <NAME>` — nome del profilo di compilazione.
 - `--refs <managed|checked|mixed>` — modalità di sicurezza dei riferimenti (`managed`, `checked` o `mixed`).
-- `--release` — profilo di rilascio.
+- `--release` — seleziona lo stesso profilo di `--profile release`. Il profilo predefinito per i progetti è `dev`.
 - `--target <triple>` — cross-compilazione.
 - `--target-cpu <CPU>` — Seleziona il modello di CPU di destinazione. Per una scheda AVR, scegli il modello di microcontrollore installato, ad esempio `atmega328p`.
 - `--target-features <FEATURES>` — Separa le funzionalità con virgole senza spazi e anteponi `+` o `-` per attivarle o disattivarle. Usa `=` se il valore inizia con un segno meno. Le due opzioni sovrascrivono `[llvm].target_cpu` e `[llvm].target_features` in modo indipendente.
@@ -116,7 +116,7 @@ Flag:
 - `--interp` — esegue tramite l'interprete VBC di Livello 0 (sovrascrive il livello del progetto).
 - `--aot` — compila in codice nativo tramite LLVM AOT ed esegue; mutuamente esclusivo con `--interp`.
 - `--tier <interpret|aot>` — selettore esplicito del livello di esecuzione che sovrascrive `[codegen].tier`.
-- `-r, --release` — compila con ottimizzazioni di rilascio senza cambiare il livello selezionato.
+- `-r, --release` — applica le impostazioni di `release` senza cambiare il livello di esecuzione selezionato. Il valore esplicito di `[profile].opt-level` nello script ha la precedenza.
 - `--timings` — mostra su `stderr` la modalità di esecuzione effettiva e la durata, anche quando si usa la cache. Con AOT la misura termina prima dell’avvio del programma nativo.
   Esegui di nuovo `verum run --interp --timings .` nella directory principale del progetto.
   `ProjectCachedVbc` indica che l’interprete ha riutilizzato il bytecode nella cache.

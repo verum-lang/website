@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentação do Verum: Verum.toml."
 locale: "pt-br"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/pt-br/docs/reference/verum-toml"
 ---
 
@@ -159,7 +159,7 @@ strict_codegen    = false            # promove omissões permissivas da classe d
 
 # Configurações futuras (analisadas e validadas, ainda não conectadas ao pipeline de compilação)
 target            = "native"         # controle ativo: [llvm].target_triple ou CLI --target
-opt_level         = 2                # controle ativo: [profile.<dev|release>].opt_level ou --release
+opt_level         = 2                # controle ativo: [profile.<dev|release>].opt_level
 incremental       = true             # futuro
 lto               = false            # controle ativo: [linker].lto ou CLI --lto
 codegen_units     = 16               # futuro
@@ -172,8 +172,7 @@ pipeline de compilação. Os demais campos (`target`, `opt_level`, `incremental`
 `lto`, `codegen_units` e `panic`) são analisados e validados pelo carregador de
 manifesto, que emite um diagnóstico de depuração quando são definidos com
 valores diferentes do padrão, mas ainda não afetam a geração de código. Use
-`[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` /
-`--release` e `[linker].lto` / `--lto` para controle ativo.
+`[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` e `[linker].lto` / `--lto` para controle ativo.
 :::
 
 `windows_subsystem` controla se executáveis Windows PE alocam uma janela de
@@ -704,7 +703,7 @@ target_features  = "+avx2,+fma"                 # separados por vírgula, com pr
 
 # Futuro: analisado e validado, ainda não conectado à geração de código
 [optimization]
-level    = 3           # controle ativo: [profile.<dev|release>].opt_level ou --release
+level    = 3           # controle ativo: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -731,8 +730,7 @@ compilação ou de vinculação. Use os controles ativos:
 - **Target triple / compilação cruzada:** `[llvm].target_triple` ou
   `--target <TRIPLE>` (consulte
   [Instalação → Compilação cruzada de programas Verum](/pt-br/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Nível de otimização:** `[profile.<dev|release>].opt_level` ou
-  `--release`.
+- **Nível de otimização:** `[profile.<dev|release>].opt_level`. O valor padrão é `0` para `dev` e `3` para `release`. Se `debug_assertions` for omitido, as asserções de depuração só ficam ativas no nível `0`.
 - **LTO:** `[linker].lto = "thin" | "full"` (ou `[profile.release.linker].lto`)
   ou `--lto thin|full`.
 - **PGO, sysroot personalizado e driver de vinculação personalizado:** passe
@@ -745,7 +743,7 @@ Controles ativos do manifesto e seus equivalentes na CLI (em tempo de compilaç�
 | Campo TOML ativo | Flag da CLI |
 |------------------|-------------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` seleciona esse perfil e mantém o valor explícito de `opt_level`, inclusive `0`. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

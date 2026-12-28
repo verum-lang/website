@@ -4,7 +4,7 @@ title: Система збирання
 description: "Документація Verum: Система збирання."
 locale: "uk"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8050bb71244123b1"
+canonicalSha256: "124e260b014778c0"
 slug: "/uk/docs/tooling/build-system"
 ---
 
@@ -32,7 +32,7 @@ fn main() {
 Три вбудовані профілі:
 
 - **`dev`** (за замовчуванням) — швидка компіляція, налагоджувальна інформація, CBGR увімкнено, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, опційне LTO (`--lto` / `[linker].lto`), CBGR із підвищенням за аналізом втечі (`--cbgr` / `[cbgr]`).
+- **`release`** — LLVM `-O3` (типово), опційне LTO (`--lto` / `[linker].lto`), CBGR із підвищенням за аналізом втечі (`--cbgr` / `[cbgr]`).
 - **`bench`** — оптимізації release зі збереженням налагоджувальних символів для профілювання.
 
 ### Порівняння профілів {#profile-comparison}
@@ -40,8 +40,10 @@ fn main() {
 | Профіль | Виклик | Оптимізації | Налагоджувальна інформація | CBGR і верифікація за замовчуванням |
 |---|---|---|---|---|
 | `dev` | `verum build` | Швидка компіляція (`opt_level = 0`) | Увімкнено | Повні перевірки CBGR, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Вимкнено | CBGR із підвищенням за аналізом втечі |
+| `release` | `verum build --release` | `-O3` (типово) + `--lto` / `[linker].lto` | Вимкнено | CBGR із підвищенням за аналізом втечі |
 | `bench` | `verum bench` | `-O3` | Увімкнено (для профілювальників) | Оптимізації release із таблицями символів |
+
+Навіть за `opt_level = 0` команда `verum build --release` використовує `[profile.release.linker]` і записує виконуваний файл у `target/release/`. Для профілю `dev` використовуються `[profile.dev.linker]` і `target/debug/`.
 
 Повну схему маніфесту (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) див. у **[довіднику `verum.toml`](/uk/docs/reference/verum-toml)**.
 

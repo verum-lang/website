@@ -4,7 +4,7 @@ title: Comandos de la CLI
 description: "Documentación de Verum: Comandos de la CLI."
 locale: "es"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/es/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ Opciones:
 Opciones:
 - `--profile <NAME>` — nombre del perfil de compilación.
 - `--refs <managed|checked|mixed>` — modo de seguridad de referencias (`managed`, `checked` o `mixed`).
-- `--release` — perfil de lanzamiento (*release*).
+- `--release` — selecciona el mismo perfil que `--profile release`. El perfil predeterminado de los proyectos es `dev`.
 - `--target <triple>` — compilación cruzada (*cross-compile*).
 - `--target-cpu <CPU>` — Selecciona el modelo de CPU de destino. Para una placa AVR, elige el modelo del microcontrolador instalado, por ejemplo `atmega328p`.
 - `--target-features <FEATURES>` — Separa las funciones por comas sin espacios y añade `+` o `-` para activarlas o desactivarlas. Usa `=` si el valor empieza por un signo menos. Estas dos opciones sustituyen `[llvm].target_cpu` y `[llvm].target_features` de forma independiente.
@@ -119,7 +119,7 @@ Opciones:
 - `--interp` — ejecuta mediante el intérprete VBC Tier 0 (anula el nivel del proyecto).
 - `--aot` — compila a binario nativo con LLVM AOT y ejecuta; mutuamente excluyente con `--interp`.
 - `--tier <interpret|aot>` — selector explícito del nivel de ejecución que anula `[codegen].tier`.
-- `-r, --release` — compila con optimizaciones de lanzamiento sin cambiar el nivel seleccionado.
+- `-r, --release` — aplica los ajustes de `release` sin cambiar el nivel de ejecución seleccionado. El valor explícito de `[profile].opt-level` en el script tiene prioridad.
 - `--timings` — muestra en `stderr` el modo de ejecución efectivo y la duración, incluso si se usa la caché. Con AOT la medición termina antes de iniciar el programa nativo.
   Vuelve a ejecutar `verum run --interp --timings .` en la raíz del proyecto. `ProjectCachedVbc`
   indica que el intérprete reutilizó el bytecode de la caché. `ProjectInterpreter` indica que Verum

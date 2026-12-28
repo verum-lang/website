@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 문서: Verum.toml."
 locale: "ko"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/ko/docs/reference/verum-toml"
 ---
 
@@ -132,7 +132,7 @@ strict_codegen    = false            # 버그성 관대한 건너뛰기를 하�
 
 # 향후 지원 예정 설정 (파싱 및 검증만 수행되며, 아직 빌드 파이프라인에 연결되지 않음)
 target            = "native"         # 활성 제어: [llvm].target_triple 또는 CLI --target
-opt_level         = 2                # 활성 제어: [profile.<dev|release>].opt_level 또는 --release
+opt_level         = 2                # 활성 제어: [profile.<dev|release>].opt_level
 incremental       = true             # 향후 지원 예정
 lto               = false            # 활성 제어: [linker].lto 또는 CLI --lto
 codegen_units     = 16               # 향후 지원 예정
@@ -140,7 +140,7 @@ panic             = "unwind"         # 향후 지원 예정 (unwind | abort)
 ```
 
 :::note{title="활성 [build] 필드와 향후 지원 예정 [build] 필드"}
-`[build]` 아래에서 빌드 파이프라인에 실제로 연결된 필드는 `windows_subsystem`과 `strict_codegen`뿐입니다. 나머지 필드(`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`)는 매니페스트 로더가 파싱 및 검증하여 기본값이 아닌 값으로 설정되면 디버그 진단을 내보내지만, 아직 코드 생성에는 영향을 미치지 않습니다. 실제 제어에는 `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level` / `--release`, `[linker].lto` / `--lto`를 사용하십시오.
+`[build]` 아래에서 빌드 파이프라인에 실제로 연결된 필드는 `windows_subsystem`과 `strict_codegen`뿐입니다. 나머지 필드(`target`, `opt_level`, `incremental`, `lto`, `codegen_units`, `panic`)는 매니페스트 로더가 파싱 및 검증하여 기본값이 아닌 값으로 설정되면 디버그 진단을 내보내지만, 아직 코드 생성에는 영향을 미치지 않습니다. 실제 제어에는 `[llvm].target_triple` / `--target`, `[profile.<dev|release>].opt_level`, `[linker].lto` / `--lto`를 사용하십시오.
 :::
 
 `windows_subsystem`은 Windows PE 실행 파일이 시작 시 콘솔 창을 할당할지 여부를 제어하며(`/SUBSYSTEM:CONSOLE` 대 `/SUBSYSTEM:WINDOWS`), 비-Windows 타겟에서는 무시됩니다. 우선순위는 `--windows-subsystem`, `[build].windows_subsystem`, `fn main`의 소스 수준 `@gui` / `@console` 어트리뷰트, 그리고 `console` 순서입니다.
@@ -582,7 +582,7 @@ target_features  = "+avx2,+fma"                 # 쉼표로 구분, `+`/`-` 접�
 
 # 향후 지원 예정: 파싱 및 검증만 수행되며, 아직 코드 생성에 연결되지 않음
 [optimization]
-level    = 3           # 활성 제어: [profile.<dev|release>].opt_level 또는 --release
+level    = 3           # 활성 제어: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -604,7 +604,7 @@ linker  = "clang"                               # 아직 연결되지 않음
 매니페스트 로더는 `[optimization]`, `[lto]`, `[pgo]`, `[cross_compile]`을 파싱하고 검증하지만(기본값이 아닌 값이 있을 때 진단 로그를 남김), 이 네 섹션 중 어느 것도 현재 빌드나 링커 파이프라인으로 전달되지 않습니다. 대신 아래의 활성 제어를 사용하십시오:
 
 - **타겟 트리플 / 크로스 컴파일:** `[llvm].target_triple` 또는 `--target <TRIPLE>`([설치 → Verum 프로그램 크로스 컴파일](/ko/docs/getting-started/installation#cross-compiling-verum-programs) 참조).
-- **최적화 수준:** `[profile.<dev|release>].opt_level` 또는 `--release`.
+- **최적화 수준:** `[profile.<dev|release>].opt_level`. 기본값은 `dev`에서 `0`, `release`에서 `3`입니다. `debug_assertions`를 생략하면 레벨 `0`에서만 디버그 어설션이 활성화됩니다.
 - **LTO:** `[linker].lto = "thin" | "full"`(또는 `[profile.release.linker].lto`) 또는 `--lto thin|full`.
 - **PGO, 사용자 지정 sysroot 및 사용자 지정 링커 드라이버:** `[linker].extra_flags` 또는 시스템 링커에 직접 플랫폼 플래그를 전달하십시오.
 :::
@@ -614,7 +614,7 @@ linker  = "clang"                               # 아직 연결되지 않음
 | 활성 TOML 필드 | CLI 플래그 |
 |-------------------|----------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release`는 이 프로파일을 선택하고 `0`을 포함해 명시한 `opt_level` 값을 유지합니다. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

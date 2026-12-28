@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentación de Verum: Verum.toml."
 locale: "es"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/es/docs/reference/verum-toml"
 ---
 
@@ -156,7 +156,7 @@ strict_codegen    = false            # promueve omisiones indulgentes de clase e
 
 # Ajustes proyectados a futuro (analizados y validados, aún no conectados a la tubería de compilación)
 target            = "native"         # control activo: [llvm].target_triple o --target en CLI
-opt_level         = 2                # control activo: [profile.<dev|release>].opt_level o --release
+opt_level         = 2                # control activo: [profile.<dev|release>].opt_level
 incremental       = true             # proyectado a futuro
 lto               = false            # control activo: [linker].lto o --lto en CLI
 codegen_units     = 16               # proyectado a futuro
@@ -170,7 +170,7 @@ a la tubería de compilación. Los campos restantes (`target`, `opt_level`,
 validados por el cargador del manifiesto, que emite un diagnóstico de depuración cuando
 se establecen en valores distintos al predeterminado, pero aún no afectan la generación de código.
 Use `[llvm].target_triple` / `--target`,
-`[profile.<dev|release>].opt_level` / `--release` y
+`[profile.<dev|release>].opt_level` y
 `[linker].lto` / `--lto` para el control activo.
 :::
 
@@ -702,7 +702,7 @@ target_features  = "+avx2,+fma"                 # separado por comas, con prefij
 
 # Proyectado a futuro: analizado y validado, aún no conectado a la generación de código
 [optimization]
-level    = 3           # control activo: [profile.<dev|release>].opt_level o --release
+level    = 3           # control activo: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -729,8 +729,7 @@ actualmente la tubería de compilación o enlazado. Use los controles activos en
 - **Terna de destino / compilación cruzada:** `[llvm].target_triple` o
   `--target <TRIPLE>` (véase
   [Instalación → Compilación cruzada de programas Verum](/es/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Nivel de optimización:** `[profile.<dev|release>].opt_level` o
-  `--release`.
+- **Nivel de optimización:** `[profile.<dev|release>].opt_level`. El valor predeterminado es `0` para `dev` y `3` para `release`. Si se omite `debug_assertions`, las aserciones de depuración solo se activan en el nivel `0`.
 - **LTO:** `[linker].lto = "thin" | "full"` (o
   `[profile.release.linker].lto`) o `--lto thin|full`.
 - **PGO, sysroot personalizado y controlador de enlazador personalizado:** pase
@@ -742,7 +741,7 @@ Controles activos del manifiesto y sus equivalentes en la CLI (en tiempo de comp
 | Campo TOML activo | Opción CLI |
 |-------------------|------------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` selecciona este perfil y conserva el valor explícito de `opt_level`, incluido `0`. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

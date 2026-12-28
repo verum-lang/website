@@ -4,7 +4,7 @@ title: Hệ thống dựng
 description: "Tài liệu Verum: Hệ thống dựng."
 locale: "vi"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8050bb71244123b1"
+canonicalSha256: "124e260b014778c0"
 slug: "/vi/docs/tooling/build-system"
 ---
 
@@ -34,7 +34,7 @@ fn main() {
 Ba hồ sơ dựng (profile) tích hợp sẵn:
 
 - **`dev`** (mặc định) — biên dịch nhanh, kèm thông tin gỡ lỗi, bật CBGR, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO tùy chọn (`--lto` / `[linker].lto`), CBGR thăng hạng theo phân tích thoát (`--cbgr` / `[cbgr]`).
+- **`release`** — LLVM `-O3` (mặc định), LTO tùy chọn (`--lto` / `[linker].lto`), CBGR thăng hạng theo phân tích thoát (`--cbgr` / `[cbgr]`).
 - **`bench`** — tối ưu hóa bản release nhưng giữ lại ký hiệu gỡ lỗi phục vụ đo hiệu năng (profiling).
 
 ### So sánh các hồ sơ dựng {#profile-comparison}
@@ -42,8 +42,10 @@ Ba hồ sơ dựng (profile) tích hợp sẵn:
 | Hồ sơ | Lệnh gọi | Tối ưu hóa | Thông tin gỡ lỗi | Mặc định CBGR & kiểm chứng |
 |---|---|---|---|---|
 | `dev` | `verum build` | Biên dịch nhanh (`opt_level = 0`) | Bật | Kiểm tra CBGR đầy đủ, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Tắt | CBGR được thăng hạng theo phân tích thoát |
+| `release` | `verum build --release` | `-O3` (mặc định) + `--lto` / `[linker].lto` | Tắt | CBGR được thăng hạng theo phân tích thoát |
 | `bench` | `verum bench` | `-O3` | Bật (cho công cụ đo hiệu năng) | Tối ưu hóa bản release kèm bảng ký hiệu |
+
+Ngay cả khi `opt_level = 0`, `verum build --release` vẫn dùng `[profile.release.linker]` và ghi tệp thực thi vào `target/release/`. Hồ sơ `dev` dùng `[profile.dev.linker]` và `target/debug/`.
 
 Để xem đầy đủ lược đồ tệp kê khai (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), hãy xem **[tài liệu tham khảo `verum.toml`](/vi/docs/reference/verum-toml)**.
 

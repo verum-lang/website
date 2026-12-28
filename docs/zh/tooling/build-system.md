@@ -4,7 +4,7 @@ title: 构建系统
 description: "Verum 文档：构建系统。"
 locale: "zh"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8050bb71244123b1"
+canonicalSha256: "124e260b014778c0"
 slug: "/zh/docs/tooling/build-system"
 ---
 
@@ -31,7 +31,7 @@ fn main() {
 三种内置配置：
 
 - **`dev`**（默认）—— 快速编译、包含调试信息、启用 CBGR（基于能力与代际的引用）、`@verify(runtime)`。
-- **`release`** —— LLVM `-O3`、可选 LTO（`--lto` / `[linker].lto`）、逃逸分析提升的 CBGR（`--cbgr` / `[cbgr]`）。
+- **`release`** —— LLVM `-O3`（默认）、可选 LTO（`--lto` / `[linker].lto`）、逃逸分析提升的 CBGR（`--cbgr` / `[cbgr]`）。
 - **`bench`** —— 开启 release 优化并保留调试符号以便性能剖析。
 
 ### 配置对比 {#profile-comparison}
@@ -39,8 +39,10 @@ fn main() {
 | 构建配置 | 调用方式 | 优化级别 | 调试信息 | CBGR 与验证默认行为 |
 |---|---|---|---|---|
 | `dev` | `verum build` | 快速编译（`opt_level = 0`） | 启用 | 完整 CBGR 检查、`@verify(runtime)` |
-| `release` | `verum build --release` | `-O3`（+ `--lto` / `[linker].lto`） | 禁用 | 逃逸分析提升后的 CBGR |
+| `release` | `verum build --release` | `-O3`（默认）+ `--lto` / `[linker].lto` | 禁用 | 逃逸分析提升后的 CBGR |
 | `bench` | `verum bench` | `-O3` | 启用（供性能剖析器使用） | Release 优化并保留符号表 |
+
+即使设置了 `opt_level = 0`，`verum build --release` 仍会使用 `[profile.release.linker]`，并将可执行文件写入 `target/release/`。`dev` 配置使用 `[profile.dev.linker]` 和 `target/debug/`。
 
 完整的清单文件模式（`[profile.*]`、`[linker]`、`[runtime]`、`[verify]`）请参阅 **[`verum.toml` 参考](/zh/docs/reference/verum-toml)**。
 

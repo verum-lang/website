@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документація Verum: Verum.toml."
 locale: "uk"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/uk/docs/reference/verum-toml"
 ---
 
@@ -157,7 +157,7 @@ strict_codegen    = false            # підвищувати м'які проп
 
 # Перспективні налаштування (розбираються й валідуються, але ще не підключені до конвеєра збирання)
 target            = "native"         # активне керування: [llvm].target_triple або CLI --target
-opt_level         = 2                # активне керування: [profile.<dev|release>].opt_level або --release
+opt_level         = 2                # активне керування: [profile.<dev|release>].opt_level
 incremental       = true             # перспективне налаштування
 lto               = false            # активне керування: [linker].lto або CLI --lto
 codegen_units     = 16               # перспективне налаштування
@@ -171,7 +171,7 @@ panic             = "unwind"         # перспективне налаштув
 розбирає й валідує, видаючи налагоджувальну діагностику, коли для них задано
 нетипові значення, але на генерацію коду вони поки не впливають. Для
 активного керування використовуйте `[llvm].target_triple` / `--target`,
-`[profile.<dev|release>].opt_level` / `--release` та `[linker].lto` / `--lto`.
+`[profile.<dev|release>].opt_level` та `[linker].lto` / `--lto`.
 :::
 
 `windows_subsystem` визначає, чи виділяють виконувані файли Windows PE
@@ -702,7 +702,7 @@ target_features  = "+avx2,+fma"                 # через кому, з пре
 
 # Перспективне: розбирається й валідується, ще не підключене до кодогенерації
 [optimization]
-level    = 3           # активне керування: [profile.<dev|release>].opt_level або --release
+level    = 3           # активне керування: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -729,7 +729,7 @@ linker  = "clang"                               # ще не підключено
 - **Target triple / крос-компіляція:** `[llvm].target_triple` або
   `--target <TRIPLE>` (див.
   [Встановлення → Крос-компіляція програм Verum](/uk/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Рівень оптимізації:** `[profile.<dev|release>].opt_level` або `--release`.
+- **Рівень оптимізації:** `[profile.<dev|release>].opt_level`. Типове значення для `dev` — `0`, для `release` — `3`. Якщо `debug_assertions` не задано явно, налагоджувальні перевірки ввімкнено лише на рівні `0`.
 - **LTO:** `[linker].lto = "thin" | "full"` (або
   `[profile.release.linker].lto`) або `--lto thin|full`.
 - **PGO, власний sysroot і власний драйвер компонувальника:** передавайте
@@ -742,7 +742,7 @@ linker  = "clang"                               # ще не підключено
 | Активне поле TOML | Прапор CLI |
 |-------------------|------------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` вибирає цей профіль і зберігає явно заданий `opt_level`, зокрема `0`. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

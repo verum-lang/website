@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ Options :
 Options :
 - `--profile <NAME>` — nom du profil de compilation.
 - `--refs <managed|checked|mixed>` — mode de sûreté des références (`managed`, `checked` ou `mixed`).
-- `--release` — profil release.
+- `--release` — sélectionne le même profil que `--profile release`. Les projets utilisent `dev` par défaut.
 - `--target <triple>` — compilation croisée.
 - `--target-cpu <CPU>` — Sélectionne le modèle de processeur cible. Pour une carte AVR, choisissez le modèle du microcontrôleur installé, par exemple `atmega328p`.
 - `--target-features <FEATURES>` — Séparez les fonctionnalités par des virgules sans espaces et préfixez-les par `+` ou `-` pour les activer ou les désactiver. Utilisez `=` si la valeur commence par un signe moins. Ces deux options remplacent indépendamment `[llvm].target_cpu` et `[llvm].target_features`.
@@ -119,7 +119,7 @@ Options :
 - `--interp` — exécute via l’interpréteur VBC Tier 0 (remplace le niveau du projet).
 - `--aot` — compile en natif via LLVM AOT et exécute ; mutuellement exclusif avec `--interp`.
 - `--tier <interpret|aot>` — sélecteur explicite du niveau d’exécution remplaçant `[codegen].tier`.
-- `-r, --release` — compile avec les optimisations release sans changer le niveau sélectionné.
+- `-r, --release` — applique les paramètres de `release` sans changer le niveau d’exécution sélectionné. La valeur explicite de `[profile].opt-level` dans le script est prioritaire.
 - `--timings` — affiche sur `stderr` le mode d’exécution effectif et la durée, y compris lorsque le cache est utilisé. En AOT, la mesure s’arrête avant le lancement du programme natif.
   Relancez `verum run --interp --timings .` à la racine du projet. `ProjectCachedVbc` indique que
   l’interpréteur a réutilisé le bytecode en cache. `ProjectInterpreter` indique que Verum a

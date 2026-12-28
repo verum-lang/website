@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum ドキュメント: Verum.toml。"
 locale: "ja"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/ja/docs/reference/verum-toml"
 ---
 
@@ -132,7 +132,7 @@ strict_codegen    = false            # バグ分類の寛容スキップをハ�
 
 # 将来向け設定（パースおよび検証済み、ビルドパイプラインには未配線）
 target            = "native"         # 有効な制御手段: [llvm].target_triple または CLI --target
-opt_level         = 2                # 有効な制御手段: [profile.<dev|release>].opt_level または --release
+opt_level         = 2                # 有効な制御手段: [profile.<dev|release>].opt_level
 incremental       = true             # 将来向け
 lto               = false            # 有効な制御手段: [linker].lto または CLI --lto
 codegen_units     = 16               # 将来向け
@@ -140,7 +140,7 @@ panic             = "unwind"         # 将来向け（unwind | abort）
 ```
 
 :::note{title="有効な [build] フィールドと将来向けフィールド"}
-`[build]` のうちビルドパイプラインに配線されているのは `windows_subsystem` と `strict_codegen` のみです。残りのフィールド（`target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`）はマニフェストローダーによってパース・検証され、デフォルト以外の値が設定されるとデバッグ診断が出力されますが、コード生成にはまだ影響しません。有効な制御には `[llvm].target_triple` / `--target`、`[profile.<dev|release>].opt_level` / `--release`、および `[linker].lto` / `--lto` を使用してください。
+`[build]` のうちビルドパイプラインに配線されているのは `windows_subsystem` と `strict_codegen` のみです。残りのフィールド（`target`、`opt_level`、`incremental`、`lto`、`codegen_units`、`panic`）はマニフェストローダーによってパース・検証され、デフォルト以外の値が設定されるとデバッグ診断が出力されますが、コード生成にはまだ影響しません。有効な制御には `[llvm].target_triple` / `--target`、`[profile.<dev|release>].opt_level`、および `[linker].lto` / `--lto` を使用してください。
 :::
 
 `windows_subsystem` は、Windows PE 実行ファイルが起動時にコンソールウィンドウを割り当てるかどうか（`/SUBSYSTEM:CONSOLE` 対 `/SUBSYSTEM:WINDOWS`）を制御し、Windows 以外のターゲットでは無視されます。優先順位は `--windows-subsystem`、`[build].windows_subsystem`、`fn main` 上のソースレベル属性 `@gui` / `@console`、`console` の順です。
@@ -583,7 +583,7 @@ target_features  = "+avx2,+fma"                 # カンマ区切り、`+`/`-` �
 
 # 将来向け: パースおよび検証済み、コード生成には未配線
 [optimization]
-level    = 3           # 有効な制御手段: [profile.<dev|release>].opt_level または --release
+level    = 3           # 有効な制御手段: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -605,7 +605,7 @@ linker  = "clang"                               # 未配線
 マニフェストローダーは `[optimization]`、`[lto]`、`[pgo]`、および `[cross_compile]` をパースおよび検証しますが（デフォルト以外の値が存在する場合に診断ログを出力します）、これら 4 つのセクションはいずれも現在ビルドまたはリンカのパイプラインへ供給されていません。代わりに有効な制御手段を使用してください。
 
 - **ターゲットトリプル / クロスコンパイル:** `[llvm].target_triple` または `--target <TRIPLE>`（[インストール → Verum プログラムのクロスコンパイル](/ja/docs/getting-started/installation#cross-compiling-verum-programs)を参照）。
-- **最適化レベル:** `[profile.<dev|release>].opt_level` または `--release`。
+- **最適化レベル:** `[profile.<dev|release>].opt_level`。既定値は `dev` で `0`、`release` で `3` です。`debug_assertions` を省略すると、デバッグアサーションはレベル `0` でのみ有効になります。
 - **LTO:** `[linker].lto = "thin" | "full"`（または `[profile.release.linker].lto`）、あるいは `--lto thin|full`。
 - **PGO、カスタム sysroot、およびカスタムリンカドライバ:** `[linker].extra_flags` またはシステムリンカへプラットフォームフラグを直接渡してください。
 :::
@@ -615,7 +615,7 @@ linker  = "clang"                               # 未配線
 | 有効な TOML フィールド | CLI フラグ |
 |-------------------|----------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` はこのプロファイルを選択します。`opt_level` に `0` を含む値を明示すると、その値を維持します。 |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

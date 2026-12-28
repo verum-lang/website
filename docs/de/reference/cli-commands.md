@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ Flags:
 Flags:
 - `--profile <NAME>` — Build-Profilname.
 - `--refs <managed|checked|mixed>` — Referenzsicherheitsmodus (`managed`, `checked` oder `mixed`).
-- `--release` — Release-Profil.
+- `--release` — wählt dasselbe Profil wie `--profile release`. Das Standardprofil für Projekte ist `dev`.
 - `--target <triple>` — Cross-Kompilierung.
 - `--target-cpu <CPU>` — Prozessormodell für das Ziel wählen. Wählen Sie bei einem AVR-Board den zum Mikrocontroller passenden Prozessortyp, etwa `atmega328p`.
 - `--target-features <FEATURES>` — Merkmale mit `+` oder `-` ein- oder ausschalten und durch Kommas ohne Leerzeichen trennen. Bei führendem Minus `=` verwenden. Die beiden Optionen überschreiben `[llvm].target_cpu` und `[llvm].target_features` unabhängig voneinander.
@@ -119,7 +119,7 @@ Flags:
 - `--interp` — Ausführung über den Tier-0-VBC-Interpreter (überschreibt die Projektstufe).
 - `--aot` — nativ per LLVM-AOT kompilieren und ausführen; schließt sich gegenseitig mit `--interp` aus.
 - `--tier <interpret|aot>` — expliziter Ausführungsstufen-Selektor, überschreibt `[codegen].tier`.
-- `-r, --release` — mit Release-Optimierungen bauen, ohne die gewählte Stufe zu ändern.
+- `-r, --release` — wendet die Einstellungen von `release` an und behält die gewählte Ausführungsstufe bei. Ein ausdrücklich gesetzter Wert für `[profile].opt-level` im Skript hat Vorrang.
 - `--timings` — gibt den tatsächlichen Ausführungsweg und die Dauer auf `stderr` aus, auch bei einem Cache-Treffer. Bei AOT endet die Messung vor dem Start des nativen Programms.
   Führen Sie `verum run --interp --timings .` im Stammverzeichnis des Projekts erneut aus. Bei
   `ProjectCachedVbc` hat der Interpreter Bytecode aus dem Cache verwendet. Bei `ProjectInterpreter`

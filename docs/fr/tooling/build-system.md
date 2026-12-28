@@ -4,7 +4,7 @@ title: "Système de construction"
 description: "Documentation Verum : système de construction."
 locale: "fr"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8050bb71244123b1"
+canonicalSha256: "124e260b014778c0"
 slug: "/fr/docs/tooling/build-system"
 ---
 
@@ -35,7 +35,7 @@ fn main() {
 Trois profils intégrés :
 
 - **`dev`** (par défaut) — compilation rapide, informations de débogage, CBGR activé, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, LTO optionnelle (`--lto` / `[linker].lto`), CBGR promu par analyse d’échappement (`--cbgr` / `[cbgr]`).
+- **`release`** — LLVM `-O3` (par défaut), LTO optionnelle (`--lto` / `[linker].lto`), CBGR promu par analyse d’échappement (`--cbgr` / `[cbgr]`).
 - **`bench`** — optimisations `release` avec conservation des symboles de débogage pour le profilage.
 
 ### Comparaison des profils {#profile-comparison}
@@ -43,8 +43,10 @@ Trois profils intégrés :
 | Profil | Invocation | Optimisations | Informations de débogage | CBGR et vérification par défaut |
 |---|---|---|---|---|
 | `dev` | `verum build` | Compilation rapide (`opt_level = 0`) | Activées | Vérifications CBGR complètes, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Désactivées | CBGR promu par analyse d’échappement |
+| `release` | `verum build --release` | `-O3` (par défaut) + `--lto` / `[linker].lto` | Désactivées | CBGR promu par analyse d’échappement |
 | `bench` | `verum bench` | `-O3` | Activées (pour les profileurs) | Optimisations `release` avec tables de symboles |
+
+Même avec `opt_level = 0`, `verum build --release` utilise `[profile.release.linker]` et écrit l’exécutable dans `target/release/`. Le profil `dev` utilise `[profile.dev.linker]` et `target/debug/`.
 
 Pour le schéma complet du manifeste (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`), consultez la **[référence `verum.toml`](/fr/docs/reference/verum-toml)**.
 

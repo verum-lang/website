@@ -4,7 +4,7 @@ title: 빌드 시스템
 description: "Verum 문서: 빌드 시스템."
 locale: "ko"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8050bb71244123b1"
+canonicalSha256: "124e260b014778c0"
 slug: "/ko/docs/tooling/build-system"
 ---
 
@@ -32,7 +32,7 @@ fn main() {
 세 가지 내장 프로파일:
 
 - **`dev`** (기본값) — 빠른 컴파일, 디버그 정보, CBGR(권한 기반 세대 참조) 활성화, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, 선택적 LTO(`--lto` / `[linker].lto`), 이스케이프 승격된 CBGR(`--cbgr` / `[cbgr]`).
+- **`release`** — LLVM `-O3` (기본값), 선택적 LTO(`--lto` / `[linker].lto`), 이스케이프 승격된 CBGR(`--cbgr` / `[cbgr]`).
 - **`bench`** — 프로파일링을 위해 디버그 심볼을 유지하는 릴리스 최적화.
 
 ### 프로파일 비교 {#profile-comparison}
@@ -40,8 +40,10 @@ fn main() {
 | 프로파일 | 호출 명령 | 최적화 | 디버그 정보 | CBGR 및 검증 기본값 |
 |---|---|---|---|---|
 | `dev` | `verum build` | 빠른 컴파일 (`opt_level = 0`) | 활성화 | 전체 CBGR 검사, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | 비활성화 | 이스케이프 승격된 CBGR |
+| `release` | `verum build --release` | `-O3` (기본값) + `--lto` / `[linker].lto` | 비활성화 | 이스케이프 승격된 CBGR |
 | `bench` | `verum bench` | `-O3` | 활성화 (프로파일러용) | 심볼 테이블이 포함된 릴리스 최적화 |
+
+`opt_level = 0`이어도 `verum build --release`는 `[profile.release.linker]`를 사용하고 실행 파일을 `target/release/`에 씁니다. `dev` 프로파일은 `[profile.dev.linker]`와 `target/debug/`를 사용합니다.
 
 전체 매니페스트 스키마(`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`)는 **[`verum.toml` 레퍼런스](/ko/docs/reference/verum-toml)**를 참조하십시오.
 

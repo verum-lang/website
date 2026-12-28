@@ -4,7 +4,7 @@ title: Polecenia CLI
 description: "Dokumentacja Verum: Polecenia CLI."
 locale: "pl"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/pl/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ Flagi:
 Flagi:
 - `--profile <NAME>` — nazwa profilu budowania.
 - `--refs <managed|checked|mixed>` — tryb bezpieczeństwa referencji (`managed`, `checked` lub `mixed`).
-- `--release` — profil wydania (release).
+- `--release` — wybiera ten sam profil co `--profile release`. Domyślny profil projektu to `dev`.
 - `--target <triple>` — kompilacja skrośna.
 - `--target-cpu <CPU>` — Wybiera model procesora docelowego. Dla płytki AVR wybierz model zgodny z jej mikrokontrolerem, np. `atmega328p`.
 - `--target-features <FEATURES>` — Rozdziel funkcje przecinkami bez spacji i poprzedź je znakiem `+` lub `-`, aby je włączyć lub wyłączyć. Użyj `=`, jeśli wartość zaczyna się od minusa. Obie opcje niezależnie nadpisują `[llvm].target_cpu` i `[llvm].target_features`.
@@ -118,7 +118,7 @@ Flagi:
 - `--interp` — uruchamia przez interpreter VBC Poziomu 0 (nadpisuje poziom projektu).
 - `--aot` — kompiluje do kodu natywnego przez LLVM AOT i uruchamia; wyklucza się wzajemnie z `--interp`.
 - `--tier <interpret|aot>` — jawny selektor poziomu wykonania nadpisujący `[codegen].tier`.
-- `-r, --release` — buduje z optymalizacjami wydania bez zmiany wybranego poziomu.
+- `-r, --release` — stosuje ustawienia `release` bez zmiany wybranego poziomu wykonania. Jawna wartość `[profile].opt-level` w skrypcie ma pierwszeństwo.
 - `--timings` — wypisuje na `stderr` rzeczywisty tryb wykonania i czas trwania, również przy trafieniu w pamięć podręczną. W trybie AOT pomiar kończy się przed uruchomieniem programu natywnego.
   Uruchom ponownie `verum run --interp --timings .` w katalogu głównym projektu. `ProjectCachedVbc`
   oznacza, że interpreter użył kodu bajtowego z pamięci podręcznej. `ProjectInterpreter` oznacza,

@@ -4,7 +4,7 @@ title: Система сборки
 description: "Документация Verum: система сборки."
 locale: "ru"
 canonicalId: "tooling/build-system"
-canonicalSha256: "8050bb71244123b1"
+canonicalSha256: "124e260b014778c0"
 slug: "/ru/docs/tooling/build-system"
 ---
 
@@ -33,7 +33,7 @@ fn main() {
 Три встроенных профиля:
 
 - **`dev`** (по умолчанию) — быстрая компиляция, отладочная информация, CBGR (ссылки с поколениями и возможностями) включён, `@verify(runtime)`.
-- **`release`** — LLVM `-O3`, опциональная LTO (`--lto` / `[linker].lto`), CBGR с повышением по анализу ускользания (`--cbgr` / `[cbgr]`).
+- **`release`** — LLVM `-O3` (по умолчанию), опциональная LTO (`--lto` / `[linker].lto`), CBGR с повышением по анализу ускользания (`--cbgr` / `[cbgr]`).
 - **`bench`** — оптимизации `release` с сохранением отладочных символов для профилирования.
 
 ### Сравнение профилей {#profile-comparison}
@@ -41,8 +41,10 @@ fn main() {
 | Профиль | Вызов | Оптимизации | Отладочная информация | CBGR и верификация по умолчанию |
 |---|---|---|---|---|
 | `dev` | `verum build` | Быстрая компиляция (`opt_level = 0`) | Включена | Полные проверки CBGR, `@verify(runtime)` |
-| `release` | `verum build --release` | `-O3` (+ `--lto` / `[linker].lto`) | Отключена | CBGR с повышением по анализу ускользания |
+| `release` | `verum build --release` | `-O3` (по умолчанию) + `--lto` / `[linker].lto` | Отключена | CBGR с повышением по анализу ускользания |
 | `bench` | `verum bench` | `-O3` | Включена (для профилировщиков) | Оптимизации `release` с таблицами символов |
+
+Даже при `opt_level = 0` команда `verum build --release` использует `[profile.release.linker]` и записывает исполняемый файл в `target/release/`. Для профиля `dev` используются `[profile.dev.linker]` и `target/debug/`.
 
 Полную схему манифеста (`[profile.*]`, `[linker]`, `[runtime]`, `[verify]`) см. в **[справочнике `verum.toml`](/ru/docs/reference/verum-toml)**.
 

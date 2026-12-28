@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Dokumentacja Verum: Verum.toml."
 locale: "pl"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/pl/docs/reference/verum-toml"
 ---
 
@@ -158,7 +158,7 @@ strict_codegen    = false            # podnosi tolerowane pominięcia klasy bł�
 
 # Ustawienia przyszłościowe (parsowane i walidowane, jeszcze niepodłączone do potoku budowania)
 target            = "native"         # aktywna kontrolka: [llvm].target_triple lub CLI --target
-opt_level         = 2                # aktywna kontrolka: [profile.<dev|release>].opt_level lub --release
+opt_level         = 2                # aktywna kontrolka: [profile.<dev|release>].opt_level
 incremental       = true             # przyszłościowe
 lto               = false            # aktywna kontrolka: [linker].lto lub CLI --lto
 codegen_units     = 16               # przyszłościowe
@@ -172,7 +172,7 @@ podłączone do potoku budowania. Pozostałe pola (`target`, `opt_level`,
 przez mechanizm ładowania manifestu, który emituje diagnostykę debugowania,
 gdy ustawiono im wartości inne niż domyślne, lecz nie wpływają jeszcze na
 generowanie kodu. Do aktywnego sterowania użyj `[llvm].target_triple` /
-`--target`, `[profile.<dev|release>].opt_level` / `--release` oraz
+`--target`, `[profile.<dev|release>].opt_level` oraz
 `[linker].lto` / `--lto`.
 :::
 
@@ -711,7 +711,7 @@ target_features  = "+avx2,+fma"                 # rozdzielane przecinkami, z pre
 
 # Przyszłościowe: parsowane i walidowane, jeszcze niepodłączone do generowania kodu
 [optimization]
-level    = 3           # aktywna kontrolka: [profile.<dev|release>].opt_level lub --release
+level    = 3           # aktywna kontrolka: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -739,8 +739,7 @@ z aktywnych kontrolek:
 - **Docelowy triple / kompilacja skrośna:** `[llvm].target_triple` lub
   `--target <TRIPLE>` (zobacz
   [Instalacja → Kompilacja skrośna programów Verum](/pl/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Poziom optymalizacji:** `[profile.<dev|release>].opt_level` lub
-  `--release`.
+- **Poziom optymalizacji:** `[profile.<dev|release>].opt_level`. Wartość domyślna to `0` dla `dev` i `3` dla `release`. Jeśli pominięto `debug_assertions`, asercje diagnostyczne są włączone tylko na poziomie `0`.
 - **LTO:** `[linker].lto = "thin" | "full"` (lub
   `[profile.release.linker].lto`) albo `--lto thin|full`.
 - **PGO, niestandardowy sysroot i niestandardowy sterownik konsolidatora:**
@@ -753,7 +752,7 @@ Aktywne kontrolki manifestu i ich odpowiedniki CLI (czas budowania):
 | Aktywne pole TOML | Flaga CLI |
 |-------------------|-----------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` wybiera ten profil i zachowuje jawną wartość `opt_level`, w tym `0`. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

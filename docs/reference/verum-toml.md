@@ -152,7 +152,7 @@ strict_codegen    = false            # promote bug-class lenient skips to hard e
 
 # Forward-looking settings (parsed & validated, not yet wired into the build pipeline)
 target            = "native"         # active control: [llvm].target_triple or CLI --target
-opt_level         = 2                # active control: [profile.<dev|release>].opt_level or --release
+opt_level         = 2                # active control: [profile.<dev|release>].opt_level
 incremental       = true             # forward-looking
 lto               = false            # active control: [linker].lto or CLI --lto
 codegen_units     = 16               # forward-looking
@@ -166,7 +166,7 @@ into the build pipeline. The remaining fields (`target`, `opt_level`,
 validated by the manifest loader, which emits a debug diagnostic when
 they are set to non-default values, but they do not yet affect code
 generation. Use `[llvm].target_triple` / `--target`,
-`[profile.<dev|release>].opt_level` / `--release`, and
+`[profile.<dev|release>].opt_level`, and
 `[linker].lto` / `--lto` for active control.
 :::
 
@@ -694,7 +694,7 @@ target_features  = "+avx2,+fma"                 # comma-separated, `+`/`-` prefi
 
 # Forward-looking: parsed & validated, not yet wired into codegen
 [optimization]
-level    = 3           # active control: [profile.<dev|release>].opt_level or --release
+level    = 3           # active control: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -721,8 +721,7 @@ into the build or linker pipeline. Use the active controls instead:
 - **Target triple / cross-compilation:** `[llvm].target_triple` or
   `--target <TRIPLE>` (see
   [Installation → Cross-compiling Verum programs](/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Optimization level:** `[profile.<dev|release>].opt_level` or
-  `--release`.
+- **Optimization level:** `[profile.<dev|release>].opt_level`. The default is `0` for `dev` and `3` for `release`. Unless you set `debug_assertions` explicitly, debug assertions are enabled only at level `0`.
 - **LTO:** `[linker].lto = "thin" | "full"` (or
   `[profile.release.linker].lto`) or `--lto thin|full`.
 - **PGO, custom sysroot, and custom linker driver:** pass platform
@@ -734,7 +733,7 @@ Active manifest controls and their CLI equivalents (build-time):
 | Active TOML field | CLI flag |
 |-------------------|----------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` selects this profile and preserves any explicit `opt_level`, including `0`. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |

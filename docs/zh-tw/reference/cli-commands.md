@@ -4,7 +4,7 @@ title: CLI 指令
 description: "Verum 文件：CLI 指令。"
 locale: "zh-tw"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/zh-tw/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ slug: "/zh-tw/docs/reference/cli-commands"
 旗標：
 - `--profile <NAME>` — 建置設定檔名稱。
 - `--refs <managed|checked|mixed>` — 參考安全模式（`managed`、`checked` 或 `mixed`）。
-- `--release` — 發行設定檔。
+- `--release` — 選擇與 `--profile release` 相同的設定檔。專案預設使用 `dev`。
 - `--target <triple>` — 交叉編譯目標。
 - `--target-cpu <CPU>` — 選擇目標 CPU 型號。若使用 AVR 開發板，請選擇與板上微控制器相符的型號，例如 `atmega328p`。
 - `--target-features <FEATURES>` — 以逗號分隔各項功能，不加空格，加上 `+` 或 `-` 前置符號以啟用或停用。如果值以減號開頭，請使用 `=`。這兩個選項會分別覆寫 `[llvm].target_cpu` 和 `[llvm].target_features`，互不影響。
@@ -117,7 +117,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--interp` — 透過 Tier 0 VBC（Verum 位元組碼）直譯器執行（覆寫專案層級）。
 - `--aot` — 透過 LLVM AOT 編譯為原生碼並執行；與 `--interp` 互斥。
 - `--tier <interpret|aot>` — 明確的執行層級選擇器，覆寫 `[codegen].tier`。
-- `-r, --release` — 在不變更所選層級的情況下以發行最佳化進行建置。
+- `-r, --release` — 套用 `release` 設定並保留選定的執行層級。指令碼中明確指定的 `[profile].opt-level` 優先。
 - `--timings` — 將實際執行路徑與耗時寫入 `stderr`，包括命中快取的情況。使用 AOT 時，計時在原生程式啟動前結束。
   在專案根目錄再次執行 `verum run --interp --timings .`。`ProjectCachedVbc` 表示直譯器重用了快取中的位元組碼。`ProjectInterpreter` 表示 Verum 重新編譯了專案。
 - `--allow <SCOPE>`（可重複）— 新增指令碼權限授權（`<kind>[=<targets>]`，

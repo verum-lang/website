@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -67,7 +67,7 @@ slug: "/zh/docs/reference/cli-commands"
 标志：
 - `--profile <NAME>` — 构建配置档名称。
 - `--refs <managed|checked|mixed>` — 引用安全模式（`managed`、`checked` 或 `mixed`）。
-- `--release` — 发布配置档（release profile）。
+- `--release` — 选择与 `--profile release` 相同的配置。项目默认使用 `dev`。
 - `--target <triple>` — 交叉编译。
 - `--target-cpu <CPU>` — 选择目标 CPU 型号。对于 AVR 开发板，请选择与板载微控制器匹配的型号，例如 `atmega328p`。
 - `--target-features <FEATURES>` — 用逗号分隔各项特性，不加空格，添加 `+` 或 `-` 前缀以启用或禁用。若值以减号开头，请使用 `=`。这两个选项分别覆盖 `[llvm].target_cpu` 和 `[llvm].target_features`，互不影响。
@@ -113,7 +113,7 @@ verum build -D missing_docs -D missing_param_docs -D doc_integrity
 - `--interp` — 通过 Tier 0 VBC 解释器运行（覆盖项目执行层设置）。
 - `--aot` — 通过 LLVM AOT 编译为原生可执行文件并运行，与 `--interp` 互斥。
 - `--tier <interpret|aot>` — 显式选择执行层，覆盖 `[codegen].tier`。
-- `-r, --release` — 启用发布优化构建，但不改变所选执行层。
+- `-r, --release` — 应用 `release` 配置并保留选定的执行层级。脚本中显式指定的 `[profile].opt-level` 优先。
 - `--timings` — 将实际执行路径和耗时写入 `stderr`，包括命中缓存的情况。使用 AOT 时，计时在原生程序启动前结束。
   在项目根目录再次运行 `verum run --interp --timings .`。`ProjectCachedVbc` 表示解释器复用了缓存中的字节码。`ProjectInterpreter` 表示 Verum 重新编译了项目。
 - `--allow <SCOPE>`（可重复）— 授予脚本权限（`<kind>[=<targets>]`，例如 `fs:read=./data`、`net=api.example.com:443`、`env=APP_MODE`）。

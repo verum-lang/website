@@ -4,7 +4,7 @@ title: "Các lệnh CLI"
 description: "Tài liệu Verum: Các lệnh CLI."
 locale: "vi"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "3fea2ba3a33e0c0f"
+canonicalSha256: "95cacdf6fbac7850"
 slug: "/vi/docs/reference/cli-commands"
 ---
 
@@ -68,7 +68,7 @@ Các cờ:
 Các cờ:
 - `--profile <NAME>` — tên cấu hình biên dịch (build profile).
 - `--refs <managed|checked|mixed>` — chế độ an toàn tham chiếu (`managed`, `checked`, hoặc `mixed`).
-- `--release` — cấu hình phát hành (release profile).
+- `--release` — chọn cùng hồ sơ với `--profile release`. Dự án mặc định dùng `dev`.
 - `--target <triple>` — biên dịch chéo (cross-compile).
 - `--target-cpu <CPU>` — Chọn mẫu CPU đích. Với bo mạch AVR, hãy chọn đúng mẫu vi điều khiển trên bo mạch, ví dụ `atmega328p`.
 - `--target-features <FEATURES>` — Phân tách các tính năng bằng dấu phẩy, không chèn khoảng trắng và thêm `+` hoặc `-` ở đầu để bật hoặc tắt. Dùng `=` nếu giá trị bắt đầu bằng dấu trừ. Hai tùy chọn này ghi đè `[llvm].target_cpu` và `[llvm].target_features` độc lập với nhau.
@@ -118,7 +118,7 @@ Các cờ:
 - `--interp` — chạy qua trình thông dịch VBC (mã byte Verum) Tầng 0 (ghi đè tầng của dự án).
 - `--aot` — biên dịch sang mã máy gốc qua LLVM AOT và chạy; loại trừ lẫn nhau với `--interp`.
 - `--tier <interpret|aot>` — bộ chọn tầng thực thi tường minh, ghi đè `[codegen].tier`.
-- `-r, --release` — biên dịch với tối ưu hóa phát hành mà không thay đổi tầng đã chọn.
+- `-r, --release` — áp dụng thiết lập `release` và giữ nguyên tầng thực thi đã chọn. Giá trị `[profile].opt-level` được chỉ định rõ trong tập lệnh có ưu tiên cao hơn.
 - `--timings` — ghi đường thực thi thực tế và thời gian đã dùng vào `stderr`, kể cả khi dùng bộ nhớ đệm. Với AOT, phép đo kết thúc trước khi chương trình mã máy bắt đầu.
   Chạy lại `verum run --interp --timings .` tại thư mục gốc của dự án. `ProjectCachedVbc` cho biết
   trình thông dịch đã dùng lại mã byte trong bộ nhớ đệm. `ProjectInterpreter` cho biết Verum đã

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Tài liệu Verum: Verum.toml."
 locale: "vi"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "c7672ea5e8346bed"
+canonicalSha256: "6ac3dec99f8a6dea"
 slug: "/vi/docs/reference/verum-toml"
 ---
 
@@ -156,7 +156,7 @@ strict_codegen    = false            # nâng các lần bỏ qua nới lỏng th
 
 # Thiết lập hướng tới tương lai (được phân tích & xác thực, chưa nối vào đường ống biên dịch)
 target            = "native"         # điều khiển đang hoạt động: [llvm].target_triple hoặc CLI --target
-opt_level         = 2                # điều khiển đang hoạt động: [profile.<dev|release>].opt_level hoặc --release
+opt_level         = 2                # điều khiển đang hoạt động: [profile.<dev|release>].opt_level
 incremental       = true             # hướng tới tương lai
 lto               = false            # điều khiển đang hoạt động: [linker].lto hoặc CLI --lto
 codegen_units     = 16               # hướng tới tương lai
@@ -170,7 +170,7 @@ vào đường ống biên dịch. Các trường còn lại (`target`, `opt_lev
 kê khai phân tích và kiểm tra hợp lệ, phát ra một thông báo chẩn đoán
 gỡ lỗi khi chúng được đặt khác giá trị mặc định, nhưng chúng hiện chưa
 ảnh hưởng tới quá trình sinh mã. Hãy dùng `[llvm].target_triple` /
-`--target`, `[profile.<dev|release>].opt_level` / `--release`, và
+`--target`, `[profile.<dev|release>].opt_level`, và
 `[linker].lto` / `--lto` để điều khiển trực tiếp.
 :::
 
@@ -703,7 +703,7 @@ target_features  = "+avx2,+fma"                 # phân tách bằng dấu phẩ
 
 # Hướng tới tương lai: được phân tích & xác thực, chưa nối vào sinh mã
 [optimization]
-level    = 3           # điều khiển đang hoạt động: [profile.<dev|release>].opt_level hoặc --release
+level    = 3           # điều khiển đang hoạt động: [profile.<dev|release>].opt_level
 size_opt = false
 inline   = true
 
@@ -730,8 +730,7 @@ biên dịch hoặc trình liên kết. Hãy dùng các tùy chọn điều khi�
 - **Target triple / biên dịch chéo:** `[llvm].target_triple` hoặc
   `--target <TRIPLE>` (xem
   [Cài đặt → Biên dịch chéo các chương trình Verum](/vi/docs/getting-started/installation#cross-compiling-verum-programs)).
-- **Mức tối ưu hóa:** `[profile.<dev|release>].opt_level` hoặc
-  `--release`.
+- **Mức tối ưu hóa:** `[profile.<dev|release>].opt_level`. Giá trị mặc định là `0` cho `dev` và `3` cho `release`. Nếu bỏ qua `debug_assertions`, các kiểm tra gỡ lỗi chỉ bật ở mức `0`.
 - **LTO:** `[linker].lto = "thin" | "full"` (hoặc
   `[profile.release.linker].lto`) hoặc `--lto thin|full`.
 - **PGO, sysroot tùy chỉnh, và trình điều khiển liên kết tùy chỉnh:** truyền
@@ -744,7 +743,7 @@ Các tùy chọn tệp kê khai đang hoạt động và cờ CLI tương đươ
 | Trường TOML đang hoạt động | Cờ CLI |
 |----------------------------|--------|
 | `[llvm].target_triple` | `--target TRIPLE` |
-| `[profile.release].opt_level` | `--release` (= 3) |
+| `[profile.release]` | `--release` chọn hồ sơ này và giữ nguyên giá trị `opt_level` được chỉ định rõ, kể cả `0`. |
 | `[linker].lto` / `[profile.release.linker].lto` | `--lto thin\|full` |
 | `[linker].static_link` | `--static-link` |
 | `[linker].strip` / `[linker].strip_debug_only` | `--strip` / `--strip-debug` |
