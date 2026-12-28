@@ -4,7 +4,7 @@ title: "Comandos da CLI"
 description: "Documentação do Verum: Comandos da CLI."
 locale: "pt-br"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/pt-br/docs/reference/cli-commands"
 ---
 
@@ -997,14 +997,11 @@ Executa um comando em cada membro do workspace.
 
 ### `verum config show` {#verum-config-show}
 
-Carrega `verum.toml`, aplica quaisquer sobrescritas da CLI `-Z …` / de recursos da linguagem,
-executa o validador e imprime a configuração efetiva resolvida.
-Útil para depurar interações entre flags — "o que está realmente sendo
-compilado" está a um comando de distância.
+`verum config show` valida `verum.toml` após aplicar as opções da linha de comando. O comando mostra o valor explícito de `debug_info` levando em conta `-Z codegen.debug_info=<MODE>`. Se o valor não for informado, o comando usa `[profile.dev].debug` e mostra `line` para `true` e `none` para `false`. O campo JSON é `features.codegen.debug_info`.
 
 Flags:
 - `--json` — saída legível por máquina (esquema estável entre lançamentos).
-- `-Z key=val` — qualquer valor de manifesto (exibido no resultado).
+- `-Z key=val` — substitui uma configuração de linguagem compatível.
 - `--tier interpret|aot` — pré-visualiza o efeito de sobrescrever o nível.
 - Todas as demais sobrescritas de recursos da linguagem (`--cbgr MODE`, `--scheduler`,
   `--no-cubical`, `--no-refinement`, …) são respeitadas.

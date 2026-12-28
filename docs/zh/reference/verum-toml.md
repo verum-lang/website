@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 文档：Verum.toml。"
 locale: "zh"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "6ac3dec99f8a6dea"
+canonicalSha256: "60ae6bf3123cb333"
 slug: "/zh/docs/reference/verum-toml"
 ---
 
@@ -448,6 +448,8 @@ vectorize               = true
 inline_depth            = 3
 ```
 
+原生构建时，`[codegen]` 中的 `debug_info` 优先于所选配置中的 `debug`。省略 `debug_info` 时，`dev` 默认启用调试信息，`release` 默认禁用调试信息。指定 `none` 可显式禁用。`line` 和 `full` 启用相同的 LLVM 调试信息。`debug_assertions` 独立生效。
+
 ### `[meta]` {#meta}
 
 ```toml
@@ -702,7 +704,7 @@ verum config show --json       # 机器可读的 JSON
 verum config validate          # 有效时退出码为 0，无效时返回非零并输出诊断信息
 ```
 
-`verum config show` 会显示应用所有覆盖后每个标志的生效值，因此你可以验证你的 `-Z` 标志与 `verum.toml` 是否产生了预期配置。
+`verum config show` 应用命令行选项后验证 `verum.toml`。如果显式设置了 `debug_info`，命令会显示应用 `-Z codegen.debug_info=<MODE>` 覆盖后的值。未指定时，命令读取 `[profile.dev].debug`，值为 `true` 时显示 `line`，为 `false` 时显示 `none`。对应的 JSON 字段为 `features.codegen.debug_info`。
 
 ## 另请参阅 {#see-also}
 

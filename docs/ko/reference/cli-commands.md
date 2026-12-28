@@ -4,7 +4,7 @@ title: CLI 명령어
 description: "Verum 문서: CLI 명령어."
 locale: "ko"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/ko/docs/reference/cli-commands"
 ---
 
@@ -937,13 +937,11 @@ Cog 배포 레지스트리 작업입니다.
 
 ### `verum config show` {#verum-config-show}
 
-`verum.toml`을 로드하고 CLI `-Z …` / 언어 기능 재정의를 적용한 뒤
-검증기를 실행하여 해석된 유효 설정을 출력합니다.
-플래그 상호작용을 디버깅할 때 유용하며, "실제로 무엇이 컴파일되고 있는가"를 명령 한 번으로 확인할 수 있습니다.
+`verum config show`는 명령줄 옵션을 적용한 뒤 `verum.toml`을 검증합니다. `debug_info`를 명시하면 `-Z codegen.debug_info=<MODE>`로 재정의한 내용까지 반영해 표시합니다. 지정하지 않으면 `[profile.dev].debug`가 `true`일 때 `line`을, `false`일 때 `none`을 표시합니다. JSON 필드는 `features.codegen.debug_info`입니다.
 
 플래그:
 - `--json` — 기계 판독용 출력입니다(릴리스 전반에서 안정 스키마 유지).
-- `-Z key=val` — 임의의 매니페스트 값입니다(결과에 표시됨).
+- `-Z key=val` — 지원되는 언어 기능 설정을 재정의합니다.
 - `--tier interpret|aot` — 티어 재정의 효과를 미리 봅니다.
 - 기타 모든 언어 기능 재정의(`--cbgr MODE`, `--scheduler`,
   `--no-cubical`, `--no-refinement`, …)도 반영됩니다.

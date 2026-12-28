@@ -4,7 +4,7 @@ title: "Các lệnh CLI"
 description: "Tài liệu Verum: Các lệnh CLI."
 locale: "vi"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/vi/docs/reference/cli-commands"
 ---
 
@@ -997,14 +997,11 @@ Chạy một lệnh trong mọi thành viên của không gian làm việc.
 
 ### `verum config show` {#verum-config-show}
 
-Nạp `verum.toml`, áp dụng mọi ghi đè `-Z …` / tính năng ngôn ngữ trên CLI,
-chạy trình xác thực, và in cấu hình hiệu lực đã phân giải.
-Hữu ích để gỡ lỗi tương tác giữa các cờ — biết "những gì thực sự đang được
-biên dịch" chỉ cách một lệnh.
+`verum config show` kiểm tra `verum.toml` sau khi áp dụng các tùy chọn dòng lệnh. Lệnh hiển thị giá trị `debug_info` đã chỉ định sau khi tính đến thay đổi qua `-Z codegen.debug_info=<MODE>`. Nếu chưa chỉ định giá trị, lệnh dùng `[profile.dev].debug` và hiển thị `line` khi giá trị là `true` và `none` khi giá trị là `false`. Trường JSON là `features.codegen.debug_info`.
 
 Các cờ:
 - `--json` — đầu ra đọc bằng máy (lược đồ ổn định qua các bản phát hành).
-- `-Z key=val` — bất kỳ giá trị manifest nào (được hiển thị trong kết quả).
+- `-Z key=val` — ghi đè một thiết lập tính năng ngôn ngữ được hỗ trợ.
 - `--tier interpret|aot` — xem trước tác dụng của việc ghi đè tầng thực thi.
 - Mọi ghi đè tính năng ngôn ngữ khác (`--cbgr MODE`, `--scheduler`,
   `--no-cubical`, `--no-refinement`, …) đều được tôn trọng.

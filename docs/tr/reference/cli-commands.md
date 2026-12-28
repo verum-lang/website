@@ -4,7 +4,7 @@ title: CLI Komutları
 description: "Verum dokümantasyonu: CLI Komutları."
 locale: "tr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/tr/docs/reference/cli-commands"
 ---
 
@@ -786,11 +786,11 @@ Her çalışma alanı üyesinde bir komut çalıştırır.
 
 ### `verum config show` {#verum-config-show}
 
-`verum.toml` dosyasını yükler, CLI `-Z …` / dil özelliği geçersiz kılmalarını uygular, doğrulayıcıyı çalıştırır ve çözümlenen etkin yapılandırmayı yazdırır. Bayrak etkileşimlerinde hata ayıklamak için kullanışlıdır — "aslında neyin derlendiği" tek komut uzağınızdadır.
+`verum config show` komut satırı seçeneklerini uyguladıktan sonra `verum.toml` dosyasını doğrular. `-Z codegen.debug_info=<MODE>` ile yapılan değişikliği de dikkate alarak açıkça belirtilen `debug_info` değerini gösterir. Değer belirtilmemişse `[profile.dev].debug` ayarına göre `true` için `line` ve `false` için `none` gösterir. JSON alanının adı `features.codegen.debug_info` olur.
 
 Bayraklar:
 - `--json` — makine tarafından okunabilir çıktı (sürümler arasında kararlı şema).
-- `-Z key=val` — herhangi bir manifest değeri (sonuçta gösterilir).
+- `-Z key=val` — desteklenen bir dil özelliği ayarını geçersiz kılar.
 - `--tier interpret|aot` — katmanı geçersiz kılmanın etkisini önizler.
 - Diğer tüm dil özelliği geçersiz kılmalarına (`--cbgr MODE`, `--scheduler`, `--no-cubical`, `--no-refinement`, …) uyulur.
 

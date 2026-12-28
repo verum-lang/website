@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Документація Verum: Verum.toml."
 locale: "uk"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "6ac3dec99f8a6dea"
+canonicalSha256: "60ae6bf3123cb333"
 slug: "/uk/docs/reference/verum-toml"
 ---
 
@@ -553,6 +553,8 @@ vectorize               = true
 inline_depth            = 3
 ```
 
+Під час нативного збирання `debug_info` з `[codegen]` має пріоритет над `debug` вибраного профілю. Якщо пропустити `debug_info`, то за замовчуванням `dev` вмикає налагоджувальну інформацію, а `release` вимикає її. Значення `none` явно вимикає її. Значення `line` та `full` вмикають ту саму налагоджувальну інформацію LLVM. Параметр `debug_assertions` діє незалежно.
+
 ### `[meta]` {#meta}
 
 ```toml
@@ -839,9 +841,7 @@ verum config show --json       # машиночитний JSON
 verum config validate          # код виходу 0 при валідності, ненульовий із діагностикою
 ```
 
-`verum config show` показує фактичне значення кожного прапора після
-застосування всіх перевизначень, щоб ви могли переконатися, що ваші прапори
-`-Z` та `verum.toml` формують очікувану конфігурацію.
+Команда `verum config show` перевіряє `verum.toml` після застосування параметрів командного рядка. Вона показує явно задане значення `debug_info` з урахуванням перевизначення через `-Z codegen.debug_info=<MODE>`. Якщо значення не задано, команда бере `[profile.dev].debug` і виводить `line` для `true` та `none` для `false`. У JSON це поле `features.codegen.debug_info`.
 
 ## Див. також {#see-also}
 

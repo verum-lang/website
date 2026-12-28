@@ -995,14 +995,11 @@ Run a command in every workspace member.
 
 ### `verum config show`
 
-Load `verum.toml`, apply any CLI `-Z …` / language-feature overrides,
-run the validator, and print the resolved effective configuration.
-Useful for debugging flag interactions — "what's actually being
-compiled" is one command away.
+`verum config show` validates `verum.toml` after applying CLI overrides. It displays the explicit `debug_info` value, including any `-Z codegen.debug_info=<MODE>` override. With no explicit setting, the command uses `[profile.dev].debug` to display `line` for `true` and `none` for `false`. The JSON field is `features.codegen.debug_info`.
 
 Flags:
 - `--json` — machine-readable output (stable schema across releases).
-- `-Z key=val` — any manifest value (shown in the result).
+- `-Z key=val` — override a supported language feature setting.
 - `--tier interpret|aot` — preview effect of overriding the tier.
 - All other language-feature overrides (`--cbgr MODE`, `--scheduler`,
   `--no-cubical`, `--no-refinement`, …) are honoured.

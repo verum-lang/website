@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum belgeleri: Verum.toml."
 locale: "tr"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "6ac3dec99f8a6dea"
+canonicalSha256: "60ae6bf3123cb333"
 slug: "/tr/docs/reference/verum-toml"
 ---
 
@@ -561,6 +561,8 @@ vectorize               = true
 inline_depth            = 3
 ```
 
+Yerel derlemede `[codegen]` bölümündeki `debug_info` seçilen profildeki `debug` ayarından önceliklidir. `debug_info` belirtilmezse varsayılan olarak `dev` hata ayıklama bilgilerini etkinleştirir, `release` ise devre dışı bırakır. `none` bu bilgileri açıkça devre dışı bırakır. `line` ve `full` aynı LLVM hata ayıklama bilgilerini etkinleştirir. `debug_assertions` bağımsız çalışır.
+
 ### `[meta]` {#meta}
 
 ```toml
@@ -849,10 +851,7 @@ verum config show --json       # makine tarafından okunabilir JSON
 verum config validate          # geçerliyse çıkış kodu 0, değilse tanılarla sıfır dışı
 ```
 
-`verum config show`, tüm geçersiz kılmalar uygulandıktan sonra her
-bayrağın etkin değerini görüntüler; böylece `-Z` bayraklarınızın ve
-`verum.toml` dosyanızın beklenen yapılandırmayı ürettiğini
-doğrulayabilirsiniz.
+`verum config show` komut satırı seçeneklerini uyguladıktan sonra `verum.toml` dosyasını doğrular. `-Z codegen.debug_info=<MODE>` ile yapılan değişikliği de dikkate alarak açıkça belirtilen `debug_info` değerini gösterir. Değer belirtilmemişse `[profile.dev].debug` ayarına göre `true` için `line` ve `false` için `none` gösterir. JSON alanının adı `features.codegen.debug_info` olur.
 
 ## Ayrıca bakınız {#see-also}
 

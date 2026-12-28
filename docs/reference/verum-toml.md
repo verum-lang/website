@@ -545,6 +545,8 @@ vectorize               = true
 inline_depth            = 3
 ```
 
+For native builds, `debug_info` in `[codegen]` overrides `debug` in the selected profile. If you omit `debug_info`, `dev` enables debug information by default and `release` disables it. `none` disables it explicitly. Both `line` and `full` enable the same LLVM debug information. `debug_assertions` is independent.
+
 ### `[meta]`
 
 ```toml
@@ -827,9 +829,7 @@ verum config show --json       # machine-readable JSON
 verum config validate          # exit 0 on valid, non-zero with diagnostics
 ```
 
-`verum config show` displays every flag's effective value after all
-overrides are applied, so you can verify that your `-Z` flags and
-`verum.toml` produce the expected configuration.
+`verum config show` validates `verum.toml` after applying CLI overrides. It displays the explicit `debug_info` value, including any `-Z codegen.debug_info=<MODE>` override. With no explicit setting, the command uses `[profile.dev].debug` to display `line` for `true` and `none` for `false`. The JSON field is `features.codegen.debug_info`.
 
 ## See also
 

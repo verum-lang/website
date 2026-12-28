@@ -4,7 +4,7 @@ title: Polecenia CLI
 description: "Dokumentacja Verum: Polecenia CLI."
 locale: "pl"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/pl/docs/reference/cli-commands"
 ---
 
@@ -999,14 +999,11 @@ Uruchamia polecenie w każdym członku przestrzeni roboczej.
 
 ### `verum config show` {#verum-config-show}
 
-Wczytuje `verum.toml`, aplikuje wszelkie nadpisania CLI `-Z …` / cech języka,
-uruchamia walidator i wypisuje rozwiązaną konfigurację efektywną.
-Przydatne do debugowania interakcji flag — „co właściwie jest
-kompilowane” jest na wyciągnięcie jednego polecenia.
+`verum config show` sprawdza `verum.toml` po zastosowaniu opcji wiersza poleceń. Wyświetla jawnie podaną wartość `debug_info` z uwzględnieniem `-Z codegen.debug_info=<MODE>`. Gdy brak tej wartości, polecenie korzysta z `[profile.dev].debug` i wyświetla `line` dla `true` oraz `none` dla `false`. Pole JSON to `features.codegen.debug_info`.
 
 Flagi:
 - `--json` — wyjście czytelne maszynowo (stabilny schemat między wydaniami).
-- `-Z key=val` — dowolna wartość manifestu (widoczna w wyniku).
+- `-Z key=val` — nadpisuje obsługiwane ustawienie funkcji języka.
 - `--tier interpret|aot` — podgląd efektu nadpisania poziomu.
 - Wszystkie pozostałe nadpisania cech języka (`--cbgr MODE`, `--scheduler`,
   `--no-cubical`, `--no-refinement`, …) są respektowane.

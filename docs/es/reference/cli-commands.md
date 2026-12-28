@@ -4,7 +4,7 @@ title: Comandos de la CLI
 description: "Documentación de Verum: Comandos de la CLI."
 locale: "es"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/es/docs/reference/cli-commands"
 ---
 
@@ -1009,14 +1009,11 @@ Ejecuta un comando en cada miembro del espacio de trabajo.
 
 ### `verum config show` {#verum-config-show}
 
-Carga `verum.toml`, aplica las anulaciones de CLI `-Z …` / características del lenguaje,
-ejecuta el validador e imprime la configuración efectiva resuelta.
-Útil para depurar interacciones entre opciones — saber «qué se está compilando
-realmente» está a un comando de distancia.
+`verum config show` valida `verum.toml` tras aplicar las opciones de la CLI. Muestra el valor explícito de `debug_info` con los cambios introducidos por `-Z codegen.debug_info=<MODE>`. Si no se ha indicado ningún valor, usa `[profile.dev].debug` y muestra `line` para `true` y `none` para `false`. El campo JSON es `features.codegen.debug_info`.
 
 Opciones:
 - `--json` — salida legible por máquina (esquema estable entre versiones).
-- `-Z key=val` — cualquier valor del manifiesto (mostrado en el resultado).
+- `-Z key=val` — modifica un ajuste compatible de las funciones del lenguaje.
 - `--tier interpret|aot` — previsualiza el efecto de anular el nivel.
 - Se respetan todas las demás anulaciones de características del lenguaje (`--cbgr MODE`, `--scheduler`,
   `--no-cubical`, `--no-refinement`, …).

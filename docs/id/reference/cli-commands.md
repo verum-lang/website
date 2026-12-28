@@ -4,7 +4,7 @@ title: Perintah CLI
 description: "Dokumentasi Verum: Perintah CLI."
 locale: "id"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/id/docs/reference/cli-commands"
 ---
 
@@ -999,14 +999,11 @@ Menjalankan perintah di setiap anggota ruang kerja.
 
 ### `verum config show` {#verum-config-show}
 
-Memuat `verum.toml`, menerapkan setiap penimpaan CLI `-Z …` / fitur bahasa,
-menjalankan validator, dan mencetak konfigurasi efektif yang telah diselesaikan.
-Berguna untuk mendebug interaksi flag — "apa yang sebenarnya sedang
-dikompilasi" cukup satu perintah saja.
+`verum config show` memvalidasi `verum.toml` setelah menerapkan opsi baris perintah. Perintah ini menampilkan nilai eksplisit `debug_info` setelah memperhitungkan perubahan melalui `-Z codegen.debug_info=<MODE>`. Jika nilai tidak ditetapkan, perintah ini menggunakan `[profile.dev].debug` dan menampilkan `line` untuk `true` serta `none` untuk `false`. Nama kolom JSON adalah `features.codegen.debug_info`.
 
 Flag:
 - `--json` — keluaran dapat dibaca mesin (skema stabil lintas rilis).
-- `-Z key=val` — nilai manifes apa pun (ditampilkan dalam hasil).
+- `-Z key=val` — menimpa pengaturan fitur bahasa yang didukung.
 - `--tier interpret|aot` — pratinjau efek penimpaan tingkat.
 - Semua penimpaan fitur bahasa lainnya (`--cbgr MODE`, `--scheduler`,
   `--no-cubical`, `--no-refinement`, …) tetap dipatuhi.

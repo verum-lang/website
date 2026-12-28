@@ -4,7 +4,7 @@ title: Commandes CLI
 description: "Documentation Verum : Commandes CLI."
 locale: "fr"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/fr/docs/reference/cli-commands"
 ---
 
@@ -1008,14 +1008,11 @@ Exécute une commande dans chaque membre de l’espace de travail.
 
 ### `verum config show` {#verum-config-show}
 
-Charge `verum.toml`, applique toutes les surcharges CLI `-Z …` / de fonctionnalités du langage,
-exécute le validateur et affiche la configuration effective résolue.
-Utile pour déboguer les interactions entre options — « ce qui est réellement en train d’être
-compilé » est à portée d’une commande.
+`verum config show` valide `verum.toml` après application des options de la ligne de commande. La commande affiche la valeur explicite de `debug_info` en tenant compte de `-Z codegen.debug_info=<MODE>`. Si aucune valeur n’est précisée, elle utilise `[profile.dev].debug` et affiche `line` pour `true` et `none` pour `false`. Le champ JSON est `features.codegen.debug_info`.
 
 Options :
 - `--json` — sortie lisible par machine (schéma stable d’une version à l’autre).
-- `-Z key=val` — toute valeur du manifeste (affichée dans le résultat).
+- `-Z key=val` — remplace la valeur d’un paramètre pris en charge pour les fonctionnalités du langage.
 - `--tier interpret|aot` — prévisualise l’effet d’une surcharge du niveau.
 - Toutes les autres surcharges de fonctionnalités du langage (`--cbgr MODE`, `--scheduler`,
   `--no-cubical`, `--no-refinement`, …) sont honorées.

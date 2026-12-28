@@ -4,7 +4,7 @@ title: CLI コマンド
 description: "Verum ドキュメント: CLI コマンド。"
 locale: "ja"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/ja/docs/reference/cli-commands"
 ---
 
@@ -752,11 +752,11 @@ cog 配布レジストリの操作を行います。
 
 ### `verum config show` {#verum-config-show}
 
-`verum.toml` を読み込み、CLI の `-Z …` / 言語機能の上書きを適用し、バリデータを実行して、解決された実効設定を出力します。フラグ間の相互作用をデバッグするのに便利です — 「実際に何がコンパイルされるのか」を 1 コマンドで確認できます。
+`verum config show` はコマンドラインオプションを適用してから `verum.toml` を検証します。`debug_info` が明示されている場合は、`-Z codegen.debug_info=<MODE>` による上書きも反映した値を表示します。指定がなければ `[profile.dev].debug` を参照し、`true` なら `line`、`false` なら `none` を表示します。JSON のフィールドは `features.codegen.debug_info` です。
 
 フラグ:
 - `--json` — 機械可読な出力（リリース間で安定したスキーマ）。
-- `-Z key=val` — 任意のマニフェスト値（結果に表示されます）。
+- `-Z key=val` — サポートされている言語機能の設定を上書きします。
 - `--tier interpret|aot` — ティアを上書きした場合の影響をプレビューします。
 - その他すべての言語機能上書きフラグ（`--cbgr MODE`、`--scheduler`、`--no-cubical`、`--no-refinement` など）が尊重されます。
 

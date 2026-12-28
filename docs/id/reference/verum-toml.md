@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Dokumentasi Verum: Verum.toml."
 locale: "id"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "6ac3dec99f8a6dea"
+canonicalSha256: "60ae6bf3123cb333"
 slug: "/id/docs/reference/verum-toml"
 ---
 
@@ -553,6 +553,8 @@ vectorize               = true
 inline_depth            = 3
 ```
 
+Dalam kompilasi native, `debug_info` di `[codegen]` lebih diutamakan daripada `debug` di profil yang dipilih. Jika `debug_info` tidak diatur, secara bawaan `dev` mengaktifkan informasi debug dan `release` menonaktifkannya. `none` menonaktifkannya secara eksplisit. `line` dan `full` mengaktifkan informasi debug LLVM yang sama. `debug_assertions` berlaku secara terpisah.
+
 ### `[meta]` {#meta}
 
 ```toml
@@ -836,9 +838,7 @@ verum config show --json       # JSON yang dapat dibaca mesin
 verum config validate          # keluar dengan kode 0 jika valid, bukan nol disertai diagnostik
 ```
 
-`verum config show` menampilkan nilai efektif setiap flag setelah seluruh
-penimpaan diterapkan, sehingga Anda dapat memverifikasi bahwa flag `-Z` dan
-`verum.toml` Anda menghasilkan konfigurasi yang diharapkan.
+`verum config show` memvalidasi `verum.toml` setelah menerapkan opsi baris perintah. Perintah ini menampilkan nilai eksplisit `debug_info` setelah memperhitungkan perubahan melalui `-Z codegen.debug_info=<MODE>`. Jika nilai tidak ditetapkan, perintah ini menggunakan `[profile.dev].debug` dan menampilkan `line` untuk `true` serta `none` untuk `false`. Nama kolom JSON adalah `features.codegen.debug_info`.
 
 ## Lihat juga {#see-also}
 

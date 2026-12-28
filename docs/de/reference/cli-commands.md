@@ -4,7 +4,7 @@ title: CLI-Befehle
 description: "Verum-Dokumentation: CLI-Befehle."
 locale: "de"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/de/docs/reference/cli-commands"
 ---
 
@@ -1010,14 +1010,11 @@ Führt einen Befehl in jedem Workspace-Mitglied aus.
 
 ### `verum config show` {#verum-config-show}
 
-Lädt `verum.toml`, wendet etwaige CLI-`-Z …`- / Sprachfeature-Überschreibungen an,
-führt den Validator aus und gibt die aufgelöste effektive Konfiguration aus.
-Nützlich zum Debuggen von Flag-Wechselwirkungen — „was tatsächlich kompiliert wird“
-ist nur einen Befehl entfernt.
+`verum config show` prüft `verum.toml` nach Anwendung der Kommandozeilenoptionen. Der Befehl zeigt den expliziten Wert von `debug_info` einschließlich einer Änderung durch `-Z codegen.debug_info=<MODE>` an. Fehlt der Wert, verwendet er `[profile.dev].debug` und zeigt bei `true` den Wert `line` und bei `false` den Wert `none` an. Das JSON-Feld heißt `features.codegen.debug_info`.
 
 Flags:
 - `--json` — maschinenlesbare Ausgabe (über Releases hinweg stabiles Schema).
-- `-Z key=val` — ein beliebiger Manifestwert (wird im Ergebnis angezeigt).
+- `-Z key=val` — eine unterstützte Einstellung für Sprachfunktionen überschreiben.
 - `--tier interpret|aot` — Vorschau der Auswirkung beim Überschreiben der Ausführungsstufe.
 - Alle anderen Überschreibungen von Sprachfeatures (`--cbgr MODE`, `--scheduler`,
   `--no-cubical`, `--no-refinement`, …) werden berücksichtigt.

@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Tài liệu Verum: Verum.toml."
 locale: "vi"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "6ac3dec99f8a6dea"
+canonicalSha256: "60ae6bf3123cb333"
 slug: "/vi/docs/reference/verum-toml"
 ---
 
@@ -553,6 +553,8 @@ vectorize               = true
 inline_depth            = 3
 ```
 
+Khi biên dịch mã máy, `debug_info` trong `[codegen]` được ưu tiên hơn `debug` trong hồ sơ đã chọn. Nếu bỏ qua `debug_info`, theo mặc định `dev` bật thông tin gỡ lỗi còn `release` tắt thông tin này. Giá trị `none` tắt thông tin gỡ lỗi một cách tường minh. `line` và `full` bật cùng một loại thông tin gỡ lỗi LLVM. `debug_assertions` hoạt động độc lập.
+
 ### `[meta]` {#meta}
 
 ```toml
@@ -839,9 +841,7 @@ verum config show --json       # JSON cho máy đọc
 verum config validate          # thoát với mã 0 nếu hợp lệ, khác 0 kèm chẩn đoán nếu lỗi
 ```
 
-`verum config show` hiển thị giá trị hiệu lực của từng cờ sau khi mọi ghi đè đã
-được áp dụng, nhờ đó bạn có thể xác minh rằng các cờ `-Z` và `verum.toml` của
-mình tạo ra cấu hình như mong đợi.
+`verum config show` kiểm tra `verum.toml` sau khi áp dụng các tùy chọn dòng lệnh. Lệnh hiển thị giá trị `debug_info` đã chỉ định sau khi tính đến thay đổi qua `-Z codegen.debug_info=<MODE>`. Nếu chưa chỉ định giá trị, lệnh dùng `[profile.dev].debug` và hiển thị `line` khi giá trị là `true` và `none` khi giá trị là `false`. Trường JSON là `features.codegen.debug_info`.
 
 ## Xem thêm {#see-also}
 

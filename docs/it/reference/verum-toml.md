@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Documentazione di Verum: Verum.toml."
 locale: "it"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "6ac3dec99f8a6dea"
+canonicalSha256: "60ae6bf3123cb333"
 slug: "/it/docs/reference/verum-toml"
 ---
 
@@ -557,6 +557,8 @@ vectorize               = true
 inline_depth            = 3
 ```
 
+Nelle compilazioni native, `debug_info` in `[codegen]` ha la precedenza su `debug` nel profilo scelto. Se si omette `debug_info`, per impostazione predefinita `dev` abilita le informazioni di debug e `release` le disabilita. `none` le disabilita esplicitamente. `line` e `full` abilitano le stesse informazioni di debug di LLVM. `debug_assertions` è indipendente.
+
 ### `[meta]` {#meta}
 
 ```toml
@@ -845,9 +847,7 @@ verum config show --json       # JSON leggibile dalle macchine
 verum config validate          # esce con 0 se valido, diverso da zero con diagnostica
 ```
 
-`verum config show` mostra il valore effettivo di ogni flag dopo
-l'applicazione di tutti gli override, così puoi verificare che i tuoi flag
-`-Z` e `verum.toml` producano la configurazione attesa.
+`verum config show` convalida `verum.toml` dopo aver applicato le opzioni della riga di comando. Mostra il valore esplicito di `debug_info` tenendo conto di `-Z codegen.debug_info=<MODE>`. Se il valore è assente, usa `[profile.dev].debug` e mostra `line` per `true` e `none` per `false`. Il campo JSON è `features.codegen.debug_info`.
 
 ## Vedi anche {#see-also}
 

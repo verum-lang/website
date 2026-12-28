@@ -4,7 +4,7 @@ title: CLI 指令
 description: "Verum 文件：CLI 指令。"
 locale: "zh-tw"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/zh-tw/docs/reference/cli-commands"
 ---
 
@@ -935,13 +935,11 @@ Cog 散佈登錄檔操作。
 
 ### `verum config show` {#verum-config-show}
 
-載入 `verum.toml`、套用任何 CLI `-Z …` / 語言功能特性覆寫、
-執行驗證器，並印出解析後的有效組態。
-有助於除錯旗標互動 — 只需一個指令即可確認「實際上正在編譯什麼」。
+`verum config show` 套用命令列選項後驗證 `verum.toml`。如果明確設定了 `debug_info`，指令會顯示套用 `-Z codegen.debug_info=<MODE>` 覆寫後的值。未指定時，指令會讀取 `[profile.dev].debug`，值為 `true` 時顯示 `line`，為 `false` 時顯示 `none`。對應的 JSON 欄位為 `features.codegen.debug_info`。
 
 旗標：
 - `--json` — 機器可讀輸出（跨版本維持穩定的結構定義）。
-- `-Z key=val` — 任何資訊清單值（會顯示於結果中）。
+- `-Z key=val` — 覆寫支援的語言功能設定。
 - `--tier interpret|aot` — 預覽覆寫執行層級的效果。
 - 所有其他語言功能特性覆寫（`--cbgr MODE`、`--scheduler`、
   `--no-cubical`、`--no-refinement` 等）皆會生效。

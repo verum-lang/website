@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum ドキュメント: Verum.toml。"
 locale: "ja"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "6ac3dec99f8a6dea"
+canonicalSha256: "60ae6bf3123cb333"
 slug: "/ja/docs/reference/verum-toml"
 ---
 
@@ -448,6 +448,8 @@ vectorize               = true
 inline_depth            = 3
 ```
 
+ネイティブビルドでは、`[codegen]` の `debug_info` が選択したプロファイルの `debug` より優先されます。`debug_info` を省略すると、既定では `dev` でデバッグ情報が有効になり、`release` で無効になります。`none` で明示的に無効にできます。`line` と `full` はどちらも同じ LLVM デバッグ情報を有効にします。`debug_assertions` は独立した設定です。
+
 ### `[meta]` {#meta}
 
 ```toml
@@ -701,7 +703,7 @@ verum config show --json       # 機械可読な JSON で出力
 verum config validate          # 有効なら終了コード 0、無効なら診断付きで非 0
 ```
 
-`verum config show` は、すべてのオーバーライド適用後の各フラグの実効値を表示するため、`-Z` フラグと `verum.toml` によって期待どおりの設定になっているかを確認できます。
+`verum config show` はコマンドラインオプションを適用してから `verum.toml` を検証します。`debug_info` が明示されている場合は、`-Z codegen.debug_info=<MODE>` による上書きも反映した値を表示します。指定がなければ `[profile.dev].debug` を参照し、`true` なら `line`、`false` なら `none` を表示します。JSON のフィールドは `features.codegen.debug_info` です。
 
 ## 関連項目 {#see-also}
 

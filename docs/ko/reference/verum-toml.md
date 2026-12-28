@@ -4,7 +4,7 @@ title: Verum.toml
 description: "Verum 문서: Verum.toml."
 locale: "ko"
 canonicalId: "reference/verum-toml"
-canonicalSha256: "6ac3dec99f8a6dea"
+canonicalSha256: "60ae6bf3123cb333"
 slug: "/ko/docs/reference/verum-toml"
 ---
 
@@ -447,6 +447,8 @@ vectorize               = true
 inline_depth            = 3
 ```
 
+네이티브 빌드에서는 `[codegen]`의 `debug_info`가 선택한 프로필의 `debug`보다 우선합니다. `debug_info`를 생략하면 기본적으로 `dev`는 디버그 정보를 켜고 `release`는 끕니다. `none`을 지정하면 디버그 정보가 꺼집니다. `line`과 `full`은 동일한 LLVM 디버그 정보를 켭니다. `debug_assertions`는 독립적으로 동작합니다.
+
 ### `[meta]` {#meta}
 
 ```toml
@@ -700,7 +702,7 @@ verum config show --json       # 기계가 읽을 수 있는 JSON
 verum config validate          # 유효하면 종료 코드 0, 그렇지 않으면 진단 메시지와 함께 0이 아닌 종료 코드
 ```
 
-`verum config show`는 모든 재정의가 적용된 후의 각 플래그 실효 값을 표시하므로 `-Z` 플래그와 `verum.toml`이 예상한 구성을 생성하는지 확인할 수 있습니다.
+`verum config show`는 명령줄 옵션을 적용한 뒤 `verum.toml`을 검증합니다. `debug_info`를 명시하면 `-Z codegen.debug_info=<MODE>`로 재정의한 내용까지 반영해 표시합니다. 지정하지 않으면 `[profile.dev].debug`가 `true`일 때 `line`을, `false`일 때 `none`을 표시합니다. JSON 필드는 `features.codegen.debug_info`입니다.
 
 ## 관련 문서 {#see-also}
 

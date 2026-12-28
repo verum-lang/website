@@ -4,7 +4,7 @@ title: "CLI 命令"
 description: "Verum 文档：CLI 命令。"
 locale: "zh"
 canonicalId: "reference/cli-commands"
-canonicalSha256: "95cacdf6fbac7850"
+canonicalSha256: "0ce6f63fa960a6fc"
 slug: "/zh/docs/reference/cli-commands"
 ---
 
@@ -751,11 +751,11 @@ Cog 分发注册表操作。
 
 ### `verum config show` {#verum-config-show}
 
-加载 `verum.toml`，应用所有 CLI `-Z …` / 语言特性覆盖选项，运行校验器，并打印解析后的有效配置。非常适合调试标志之间的交互 — 只需一条命令即可确认“实际正在编译的配置是什么”。
+`verum config show` 应用命令行选项后验证 `verum.toml`。如果显式设置了 `debug_info`，命令会显示应用 `-Z codegen.debug_info=<MODE>` 覆盖后的值。未指定时，命令读取 `[profile.dev].debug`，值为 `true` 时显示 `line`，为 `false` 时显示 `none`。对应的 JSON 字段为 `features.codegen.debug_info`。
 
 标志：
 - `--json` — 机器可读输出（跨版本保持稳定的 schema）。
-- `-Z key=val` — 任意清单配置值（会体现在输出结果中）。
+- `-Z key=val` — 覆盖受支持的语言功能设置。
 - `--tier interpret|aot` — 预览覆盖执行层级后的效果。
 - 同样支持所有其他语言特性覆盖选项（`--cbgr MODE`、`--scheduler`、`--no-cubical`、`--no-refinement` 等）。
 
