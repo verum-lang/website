@@ -4,7 +4,7 @@ title: "OC / DC İkili Standart Kütüphanesi (Actic)"
 description: "Verum belgeleri: OC / DC İkili Standart Kütüphanesi (Actic)."
 locale: "tr"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "503fdfed7719e2af"
+canonicalSha256: "07849019cb695f89"
 slug: "/tr/docs/verification/actic-dual"
 ---
 
@@ -222,9 +222,11 @@ public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
 `canonicalise`, bitişik gözlem dizilerini daraltır
-(`ε_observe ∘ ε_observe = ε_observe` eşgüçlülüğü), etkinleştirme
-derecesini korur ve artikülasyonu korur. `gauge_equivalent`, her iki
-tarafı da kanonik biçime indirgeyerek eşdeğerliğe karar verir.
+(`ε_observe ∘ ε_observe = ε_observe` eşgüçlülüğü), `steps` boş
+olmadığında `activation_rank` değerini korur (`steps` boş olduğunda
+`activation_rank = 0` olarak sıfırlar) ve artikülasyonu korur.
+`gauge_equivalent`, her iki tarafı da kanonik biçime indirgeyerek
+eşdeğerliğe karar verir.
 
 ### 4.4 ε-Denetimi {#4-4-ε-audit}
 
@@ -401,11 +403,14 @@ düzeni için bkz. [kernel-module-map](./kernel-module-map.md)):
 | `verum_kernel::diakrisis_bridge` | K-Round-Trip evrensel canonicalize işlemi için güvenilir sınır. Her `BridgeId` kabulü (admit), belirli bir Diakrisis ön baskı sonucunu (paragraf + teorem numarası) adlandırır — örn. `BridgeId::ConfluenceOfModalRewrite`, Diakrisis Teorem 16.10'a atıfta bulunur. Ön baskı kesinleşip sonuç yapısal bir algoritma olarak indiğinde ilgili kabul kaldırılır ve çağrı noktaları artık türetilebilen lemma üzerinden yeniden denetlenir. |
 | `verum_kernel::adjoint_functor` | Ekli çiftler L ⊣ R — α ⊣ ε çiftinin örneklediği kategorik altyapı. |
 
-`verum audit --bridge-discharge` ve `verum audit --bridge-admits`
-kapıları her etkin BridgeId kabulünü sıralayarak sürüm başına IOU
-bildirimini (manifest) ortaya çıkarır; böylece kullanıcılar hangi
-Diakrisis ön baskı sonuçlarının hâlâ kabul durumunda olduğunu,
-hangilerinin kapatıldığını izleyebilir. Bkz.
+`verum audit --bridge-admits` kapısı her etkin `BridgeId` kabulünü
+(`verum_kernel::round_trip::enumerate_bridge_admits`) sıralayarak
+sürüm başına IOU bildirimini (manifest) ortaya çıkarır; böylece
+kullanıcılar hangi Diakrisis ön baskı sonuçlarının hâlâ kabul durumunda
+olduğunu, hangilerinin kapatıldığını izleyebilir. Bundan ayrı olarak
+`verum audit --bridge-discharge`, `apply kernel_*_strict(args)` çağrı
+noktalarını dolaşır ve sabit değerli argüman çağrılarını
+`verum_kernel::dispatch_intrinsic` üzerinden yeniden oynatır. Bkz.
 [Denetim protokolü](../architecture-types/audit-protocol.md).
 
 - Diakrisis Blm 12-actic — bu katmanın uyguladığı üst belirtim.

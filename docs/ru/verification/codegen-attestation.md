@@ -5,7 +5,7 @@ description: "Попроходная аттестация закрытия в я
 slug: "/ru/docs/verification/codegen-attestation"
 locale: "ru"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Аттестация кодогенерации — верифицированная компиляция в стиле CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -285,7 +285,7 @@ CompCert показал, что этот разрыв можно отслежи�
 
 - `verum audit --htt-roadmap` — таблица покрытия механизации теории высших
   топосов Лурье (Lurie Higher Topos Theory: `Mechanised`, `Partial`,
-  `AxiomCited`, `Pending`).
+  `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — таблица покрытия механизации локально
   представимых категорий Адамека — Росицкого (Adámek-Rosický).
 - `verum audit --codegen-attestation` — трекер попроходной аттестации

@@ -5,7 +5,7 @@ description: "Verum-seitige Bootstrap-Regelbeschreibungen, ihr Manifest und die 
 slug: "/de/docs/verification/kernel-v0"
 locale: "de"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — Verums Bootstrap-Metatheorie {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -158,12 +158,13 @@ Jede Datei ist von Hand lesbarer Verum-Quellcode.
 Eine repräsentative Datei (`rules/k_var.vr`) liefert:
 
 - Das Urteil: `Γ ⊢ Var(n) : Γ[n]` für einen wohlgeformten Kontext.
-- Die Verum-Kodierung als `introduce_var`, die `Maybe<Derivation>` zurückgibt —
+- Die Verum-Kodierung `introduce_var` (definiert in `judgment.vr` und
+  re-exportiert von `rules/k_var.vr`), die `Maybe<Derivation>` zurückgibt —
   eine Variablenableitung bei erfolgreichem Nachschlagen und andernfalls `None`.
-- Ein Korrektheits-Lemma: „Wenn `K-Var` `(Γ, n)` zulässt, dann ist `Γ[n]`
-  in `Γ` wohlgetypt“.
-- Die Einlösung des Lemmas: eine strukturelle Induktion über die
-  de-Bruijn-Ebene des Kontexts.
+- Das arithmetische Indexgrenzen-Korrektheitstheorem `k_var_sound`
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`),
+  annotiert mit `@verify(formal)` und `@kernel_discharge("kernel_var_strict")`
+  und eingelöst über `proof by auto;`.
 
 Jede der 10 Regeldateien hat dieselbe Struktur — Urteil +
 Kodierung + Lemma + Einlösung oder Admit. Auditoren lesen die Datei

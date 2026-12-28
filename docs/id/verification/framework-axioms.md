@@ -4,7 +4,7 @@ title: "Aksioma Kerangka Kerja"
 description: "Mempostulatkan hasil matematika eksternal sebagai aksioma tepercaya dengan atribusi eksplisit, dan mendaftar batas kepercayaan yang dihasilkan melalui verum audit --framework-axioms."
 locale: "id"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/id/docs/verification/framework-axioms"
 ---
 
@@ -99,20 +99,21 @@ Dua argumen, selalu dalam urutan berikut:
 
    | Pengidentifikasi          | Sumber                                                    | Berkas stdlib                                        | Aksioma |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|--------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8       |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7       |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5       |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Teorema 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8       |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4       |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8       |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4       |
-   | `diakrisis`               | Teorema fondasional Diakrisis (inti dualitas 108.T α/ε)   | `core/math/frameworks/diakrisis.vr`                  | 6       |
+   | `diakrisis`               | Teorema fondasional Diakrisis (inti dualitas 108.T α/ε)   | `core/math/frameworks/diakrisis.vr`                  | 5       |
    | `diakrisis_acts`          | Daftar Diakrisis Acts (aksi Kalkulus Artikulasi)          | `core/math/frameworks/diakrisis_acts.vr`             | 16      |
    | `diakrisis_biadjunction`  | Teorema biadjungsi Diakrisis                              | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2       |
    | `diakrisis_extensions`    | Ekstensi fondasional Diakrisis                            | `core/math/frameworks/diakrisis_extensions.vr`       | 4       |
-   | `diakrisis_stack_model`   | Teorema model-tumpukan (*stack-model*) Diakrisis          | `core/math/frameworks/diakrisis_stack_model.vr`      | 6       |
+   | `diakrisis_stack_model`   | Teorema model-tumpukan (*stack-model*) Diakrisis          | `core/math/frameworks/diakrisis_stack_model.vr`      | 5       |
 
-   Pustaka standar menyediakan **71 aksioma kerangka kerja di 11 kerangka kerja berkas tunggal**
-   di bawah `core/math/frameworks/`, bersama paket kerangka kerja multimodul
+   Pustaka standar menyediakan **68 aksioma kerangka kerja di 11 kerangka kerja berkas tunggal**
+   di bawah `core/math/frameworks/` (ditambah 2 aksioma di
+   `core/math/frameworks/registry.vr`), bersama paket kerangka kerja multimodul
    (`owl2_fs/`, `msfs/`, dan `bounded_arithmetic/`).
    Menambahkan kerangka kerja baru cukup dengan meletakkan berkas baru ke dalam
    `core/math/frameworks/` dan merujuknya dari bukti. CLI audit

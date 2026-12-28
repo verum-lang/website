@@ -5,7 +5,7 @@ slug: "/es/docs/category/verification"
 description: "Documentación de Verum: Verificación."
 locale: "es"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Verificación en Verum {#verification-in-verum}
@@ -101,7 +101,7 @@ Enum de tres valores definido en `verum_verification::level`:
 |------------|---------------------------------------------------------------|---------------------------------------------------------------------------------------|
 | `Runtime`  | Comprobar al ejecutar; no requiere prueba.                    | Compila comprobaciones de refinamiento en guardas de bytecode. Sin invocación SMT.    |
 | `Static`   | Demostrar en tiempo de compilación; fallar si falla la prueba. | Invoca SMT; informa de los fallos mediante el pipeline de diagnósticos.               |
-| `Proof`    | Demostrar en tiempo de compilación Y emitir un certificado.   | Invoca SMT, reproduce mediante el núcleo confiable y escribe el certificado en disco. |
+| `Proof`    | Demostrar en tiempo de compilación Y emitir un certificado.   | Invoca SMT o pruebas por tácticas; los términos de prueba nativos cerrados (`.vproof` / `verum-native/1`) son comprobados por el núcleo, mientras que las trazas opacas de solucionadores SMT son rechazadas por `replay_smt_cert` con `KernelError::UnsupportedSmtCertificate`. |
 
 La selección de nivel es por declaración, por archivo o por proyecto. El
 compilador toma por defecto `Static` para código con refinamientos y `Runtime`
@@ -137,9 +137,12 @@ prueba y SMT (`fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
 `reliable`, `certified`, `coherent_static`, `coherent_runtime`, `coherent`,
 `synthesize`) se proyectan sobre `Proof`, mientras que el enrutamiento fino y
 las políticas de tiempo límite y validación cruzada se despachan mediante
-`VerifyStrategy`. El compilador rechaza nombres de estrategias desconocidos en
-tiempo de análisis sintáctico y validación de configuración en lugar de
-ignorarlos en silencio.
+`VerifyStrategy`. Los conversores tipados posteriores
+(`VerifyStrategy::from_attribute_value`, `VerificationLevel::from_annotation`,
+`VerifyAttr::from_attribute`) y las opciones de CLI `--mode` / `--ladder` /
+`--coord` rechazan nombres de estrategias desconocidos en lugar de ignorarlos
+en silencio (el analizador sintáctico de superficie y `Manifest::validate()` sin
+procesar aceptan formas arbitrarias de atributo/cadena).
 
 ---
 
@@ -395,22 +398,24 @@ que la frontera de confianza es enumerable y auditable.
 ## 6. El DSL de tácticas {#6-the-tactic-dsl}
 
 Un bloque `proof { … }` es un pequeño programa que produce un término del
-núcleo de forma incremental. La gramática reconoce 22 formas integradas de
-tácticas (referencia completa en [Pruebas](./proofs.md)):
+núcleo de forma incremental. Formas integradas de tácticas reconocidas por
+`grammar/verum.ebnf` y `verum_fast_parser` (referencia completa en
+[Pruebas](./proofs.md)):
 
 **Procedimientos de decisión**: `auto`, `smt`, `omega`, `ring`, `field`,
-`simp`, `blast`, `decide`.
+`simp`, `blast`, `trivial`, `contradiction`, `unfold`, `exact`.
 
-**Estructurales**: `assumption`, `intro`, `split`, `left`, `right`,
-`exists`, `witness`, `case`, `induction`.
+**Estructurales**: `assumption`, `intro` / `intros`, `split`, `left`,
+`right`, `exists`, `witness`, `cases`, `induction`.
 
-**Cúbica / HoTT**: `refl`, `transport`, `path`, `glue`, `hcomp`.
+**Cúbica / HoTT**: `cubical`, `category_simp`, `category_law`,
+`descent_check` (además de `refl` para reflexividad).
 
-**Combinadores**: `try`, `first`, `repeat`, `then`, `all`, `fail`,
-`orelse`, `;`, `|`.
+**Combinadores**: `try` / `try ... else`, `first`, `repeat`, `all_goals`,
+`focus`, `fail`, `;`, `|`.
 
 **Andamiaje**: `have`, `show`, `suffices`, `let`, `obtain`,
-`calc`, `using`, `apply`, `rewrite`.
+`calc`, `apply`, `rewrite` (los modificadores `using` se rechazan en las tácticas de prueba).
 
 **Escotillas de escape**: `admit` (asume el objetivo, marcado en el
 certificado), `sorry` (asume el objetivo). Usa `verum audit --proof-honesty` y

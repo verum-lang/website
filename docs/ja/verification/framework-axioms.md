@@ -4,7 +4,7 @@ title: "フレームワーク公理"
 description: "外部の数学的結果を明示的な帰属表示付きの信頼公理として要請し、それによって生じる信頼境界を verum audit --framework-axioms で列挙する仕組み。"
 locale: "ja"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/ja/docs/verification/framework-axioms"
 ---
 
@@ -80,19 +80,19 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
 
    | 識別子                    | 出典                                                      | 標準ライブラリファイル                               | 公理数 |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8      |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7      |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5      |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Theorem 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8      |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4      |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8      |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4      |
-   | `diakrisis`               | Diakrisis 基礎定理群（108.T α/ε 双対性コア）              | `core/math/frameworks/diakrisis.vr`                  | 6      |
+   | `diakrisis`               | Diakrisis 基礎定理群（108.T α/ε 双対性コア）              | `core/math/frameworks/diakrisis.vr`                  | 5      |
    | `diakrisis_acts`          | Diakrisis Acts ロスター（Articulation Calculus の作用）   | `core/math/frameworks/diakrisis_acts.vr`             | 16     |
    | `diakrisis_biadjunction`  | Diakrisis 双随伴定理群                                    | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2      |
    | `diakrisis_extensions`    | Diakrisis 基礎拡張                                        | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
-   | `diakrisis_stack_model`   | Diakrisis スタックモデル定理群                            | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
+   | `diakrisis_stack_model`   | Diakrisis スタックモデル定理群                            | `core/math/frameworks/diakrisis_stack_model.vr`      | 5      |
 
-   標準ライブラリは `core/math/frameworks/` 配下で **11 個の単一ファイルフレームワークにまたがる 71 個のフレームワーク公理**を提供しており、これに加えてマルチモジュールフレームワークパッケージ（`owl2_fs/`、`msfs/`、および `bounded_arithmetic/`）も備えています。新しいフレームワークを追加するには、`core/math/frameworks/` に新しいファイルを配置し、証明からそれを参照するだけです。監査 CLI が自動的に検出し、`verum audit --framework-axioms` が完全なインベントリを列挙します。
+   標準ライブラリは `core/math/frameworks/` 配下で **11 個の単一ファイルフレームワークにまたがる 68 個のフレームワーク公理**（加えて `core/math/frameworks/registry.vr` 内の 2 個の公理）を提供しており、これに加えてマルチモジュールフレームワークパッケージ（`owl2_fs/`、`msfs/`、および `bounded_arithmetic/`）も備えています。新しいフレームワークを追加するには、`core/math/frameworks/` に新しいファイルを配置し、証明からそれを参照するだけです。監査 CLI が自動的に検出し、`verum audit --framework-axioms` が完全なインベントリを列挙します。
 
    各標準ライブラリファイルは共通の構造に従います。
 

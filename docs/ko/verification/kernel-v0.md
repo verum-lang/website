@@ -5,7 +5,7 @@ description: "Verum 측 부트스트랩 규칙 기술, 매니페스트, 그리�
 slug: "/ko/docs/verification/kernel-v0"
 locale: "ko"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — Verum의 부트스트랩 메타 이론 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -128,9 +128,8 @@ core/verify/kernel_v0/
 대표 파일(`rules/k_var.vr`)은 다음을 제공합니다:
 
 - 판단: 적형(well-formed) 컨텍스트에 대한 `Γ ⊢ Var(n) : Γ[n]`.
-- `introduce_var`로서의 Verum 인코딩: `Maybe<Derivation>`을 반환하며, 조회에 성공하면 변수 도출을, 실패하면 `None`을 반환합니다.
-- 건전성 보조정리: "`K-Var`가 `(Γ, n)`을 승인하면 `Γ[n]`은 `Γ`에서 적형(well-typed)이다."
-- 보조정리의 해소: 컨텍스트의 de Bruijn 레벨에 대한 구조적 귀납.
+- Verum 인코딩 `introduce_var`(`judgment.vr`에 정의되고 `rules/k_var.vr`에서 재내보내기됨): `Maybe<Derivation>`을 반환하며, 조회에 성공하면 변수 도출을, 실패하면 `None`을 반환합니다.
+- 산술 인덱스 경계 건전성 정리 `k_var_sound`(`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`): `@verify(formal)` 및 `@kernel_discharge("kernel_var_strict")`로 어노테이션되며 `proof by auto;`를 통해 해소됩니다.
 
 10개의 규칙 파일 각각은 동일한 구조(판단 + 인코딩 + 보조정리 + 해소 또는 허용)를 따릅니다. 감사자는 외부 의존성 없이 파일을 처음부터 끝까지 읽을 수 있습니다.
 

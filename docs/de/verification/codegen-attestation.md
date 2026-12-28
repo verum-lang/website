@@ -5,7 +5,7 @@ description: "Kernel-Entlastungsattestierung pro Pass für die sechs Codegen-Pä
 slug: "/de/docs/verification/codegen-attestation"
 locale: "de"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Codegen-Attestierung — verifizierte Kompilierung nach CompCert-Art {#codegen-attestation-compcert-style-verified-compilation}
@@ -291,7 +291,7 @@ Die bereichsweise Mechanisierungsverfolgung liegt in
 und wird über drei Audit-Flags offengelegt:
 
 - `verum audit --htt-roadmap` — Abdeckungstabelle der Mechanisierung von
-  Luries Higher Topos Theory (`Mechanised`, `Partial`, `AxiomCited`, `Pending`).
+  Luries Higher Topos Theory (`Mechanised`, `Partial`, `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — Abdeckungstabelle der Mechanisierung lokal
   präsentierbarer Kategorien nach Adámek-Rosický.
 - `verum audit --codegen-attestation` — passweiser Codegen-Attestierungs-Tracker

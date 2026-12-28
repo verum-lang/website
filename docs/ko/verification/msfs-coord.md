@@ -4,7 +4,7 @@ title: "MSFS 좌표 (Framework, ν, τ)"
 description: "Verum 문서: MSFS 좌표 (Framework, ν, τ)."
 locale: "ko"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "f07f11fdb1576129"
+canonicalSha256: "c10ad16c124fab5f"
 slug: "/ko/docs/verification/msfs-coord"
 ---
 
@@ -118,7 +118,7 @@ ord_omega_times_plus(n, k)   // ω·n + k
 | `baez_dolan` | ω + 1 | 안정화 가설을 갖춘 n-범주. |
 | `owl2_fs` | 1 | SROIQ DL-결정 가능 단편; 유계 양상 깊이를 가진 1차 논리. |
 
-사용자 정의 프레임워크는 기본값 `(0, intensional)`으로 폴백됩니다. 이 테이블은 *큐레이션*되어 관리되며, 커뮤니티 프레임워크는 표준 `@framework` 등록 파이프라인을 통해 항목을 요청합니다.
+미등록 또는 사용자 정의 프레임워크는 `MsfsCoordOrigin.Unregistered`로 매핑되며(`"diakrisis"`는 `MsfsCoordOrigin.MetaClassifier`로 매핑됨), 이에 대해 `coord_label()`은 기본 `(0, intensional)` 튜플 대신 `Maybe.None`을 반환합니다. `core/theory_interop/coord.vr`의 큐레이션된 카탈로그는 현재 28개의 프레임워크 항목과 `"diakrisis"`를 포함합니다.
 
 ---
 
@@ -137,31 +137,37 @@ ord_omega_times_plus(n, k)   // ω·n + k
 | `baez_dolan` | intensional | n-범주론적 인프라는 내포적임. |
 | `owl2_fs` | intensional | DL 구문 트리가 내포적 경로 정보를 운반함. |
 
-`coord_of(α)` 함수는 조회 테이블에서 직접 `(α.framework, ν, τ)`를 반환합니다.
+`coord_of(α)` 함수는 `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }`를 반환하며, 여기서 `origin`은 `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`입니다. `Maybe<MsfsLabel>`(`{ ordinal, tau }`)을 사영하려면 `coord_label(c)`를 호출하십시오.
 
 ---
 
 ## 5. `theorem_coord` 사영 {#5-the-theoremcoord-projection}
 
-정리는 일반적으로 **여러** 프레임워크 공리에 의존합니다. `theorem_coord`는 MSFS 좌표 목록을 `(Set<Framework>, Ordinal, TauFlag)` 격자의 상한으로 사영합니다:
+정리는 일반적으로 **여러** 프레임워크 공리에 의존합니다. `theorem_coord`는 MSFS 좌표 목록을 `MsfsTheoremCoord`로 폴드(fold)합니다:
 
 ```verum
+public type MsfsLabel is {
+    public ordinal: Ordinal,
+    public tau:     Bool,      // true = 내포적(intensional), false = 외연적(extensional)
+};
+
 public type MsfsTheoremCoord is {
-    frameworks: List<Text>,    // 정렬되고 중복 제거됨
-    ordinal:    Ordinal,       // 의존성의 상한(sup)
-    tau:        Bool,          // ∧ (모든 의존성이 내포적일 때만 내포적)
+    dependencies:   List<MsfsCoord>,
+    dependency_max: Maybe<MsfsLabel>,
 };
 
 public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+public fn dependency_coords(t: MsfsTheoremCoord) -> List<MsfsCoord>;
+public fn dependency_label(t: MsfsTheoremCoord) -> Maybe<MsfsLabel>;
 ```
 
 격자 이론적 의미론:
 
-- **`frameworks`** — 공리별 프레임워크 이름의 합집합. 이 목록은 증명이 속한 Rich 기초 체계들을 나타내는 *풋프린트*입니다.
-- **`ordinal`** — 공리별 서수의 상한(사전식 최댓값). `lurie_htt`(ω)와 `petz_classification`(2)을 호출하는 정리는 ν = ω를 가지며, `schreiber_dcct`(ω+2)와 `lurie_htt`(ω)를 호출하는 정리는 ν = ω+2를 가집니다.
-- **`tau`** — *연언적(conjunctive)*: 모든 의존성이 내포적일 때만 정리가 내포적입니다. 단 하나의 외연적 의존성이라도 전체 정리를 외연적으로 전환합니다 — 외연성은 τ-연언의 *흡수원(absorbing element)*으로서, 어떤 컨텍스트에서든 외연적 공리가 소비자를 외연적 슬라이스로 강제한다는 메타 이론적 사실을 반영합니다.
+- **`dependencies`** (`dependency_coords`) — 입력된 모든 `MsfsCoord`를 `MsfsCoordOrigin`과 함께 순서대로 보존합니다.
+- **`dependency_max.ordinal`** — 모든 의존성이 유효한 레이블을 가질 때 공리별 서수의 상한(사전식 최댓값). `lurie_htt`(ω)와 `petz_classification`(2)을 호출하는 정리는 ν = ω를 가지며, `schreiber_dcct`(ω+2)와 `lurie_htt`(ω)를 호출하는 정리는 ν = ω+2를 가집니다.
+- **`dependency_max.tau`** — *연언적(conjunctive)*: 모든 의존성이 내포적일 때만 정리가 내포적입니다. 단 하나의 외연적 의존성이라도 전체 정리를 외연적으로 전환합니다 — 외연성은 τ-연언의 *흡수원(absorbing element)*입니다.
 
-의존성이 비어 있는 정리는 커널 전용 기준선과 일치하는 격자의 최하위 원소 `(∅, 0, intensional)`에 위치합니다.
+비어 있는 입력 — 또는 `Unregistered`, `MetaClassifier`, 혹은 유효하지 않은 서수 항목을 포함한 모든 입력 목록 — 은 `dependency_max: Maybe.None`(`"Empty inputs have no maximum"`)을 반환합니다.
 
 ### 5.1 실제 적용 사례 {#5-1-worked-example}
 
@@ -176,27 +182,30 @@ deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monoton
 
 let agg: MsfsTheoremCoord = theorem_coord(deps);
 
-// { ω, ω+2, 2 }에 대한 상한(sup) = ω+2
-assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+// { ω, ω+2, 2 }에 대한 상한(sup) = ω+2이며, petz_classification은 외연적임 (tau = false)
+match dependency_label(agg.clone()) {
+    Maybe.Some(label) => {
+        assert(ord_eq(label.ordinal, ord_omega_plus(2)));
+        assert(!label.tau);
+    },
+    Maybe.None => panic("expected complete dependency label"),
+}
 
-// petz_classification이 외연적이므로 ⇒ 전체 정리는 외연적임
-assert(!agg.tau);
-
-// 세 개의 프레임워크가 기록됨.
-assert(agg.frameworks.len() == 3);
+// 세 개의 의존성이 기록됨.
+assert(dependency_coords(agg).len() == 3);
 ```
 
 ---
 
 ## 6. `verum audit --coord` CLI {#6-the-verum-audit-coord-cli}
 
-`verum audit --coord`는 프로젝트의 모든 `@framework(name, "citation")` 마커(정리, 보조정리, 따름정리, 공리)를 순회하며 각 고유 프레임워크를 `(Framework, ν, τ)` 좌표로 사영합니다. 일반 텍스트 출력은 ν / τ 배너와 함께 프레임워크별로 그룹화하며, JSON 출력은 소비자가 유니코드 렌더링을 다시 파싱하지 않고도 사전식으로 정렬할 수 있도록 구조화된 `(omega_coefficient, finite_offset)` 쌍을 방출합니다.
+`verum audit --coord`는 프로젝트의 모든 `@framework(name, "citation")` 마커(정리, 보조정리, 따름정리, 공리)를 순회하며 각 고유 프레임워크를 `(Framework, ν, τ)` 좌표로 사영합니다. 일반 텍스트 출력은 정리별 요약 섹션과 함께 프레임워크별로 그룹화하며, JSON 출력(`schema_version: 3`)은 `parsed_files`, `skipped_files`, `frameworks`(각각 `origin`과 구조화된 `ordinal_omega_coefficient` / `ordinal_finite_offset` 쌍 포함), `per_theorem`, `malformed`, 및 `invalid_verify`를 방출합니다:
 
 ```bash
 $ verum audit --coord
          --> Computing MSFS coordinate (Framework, ν, τ) per theorem
 
-MSFS coordinate (Framework, ν, τ) per theorem
+Declared MSFS framework labels (Framework, ν, τ)
 ──────────────────────────────────────────────────
   Parsed 1 .vr file(s), skipped 0 unparseable file(s).
 
@@ -219,10 +228,13 @@ JSON 출력(일부 생략):
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
+  "parsed_files": 1,
+  "skipped_files": 0,
   "frameworks": [
     {
       "framework": "lurie_htt",
+      "origin": "catalogue",
       "ordinal": "ω",
       "ordinal_omega_coefficient": 1,
       "ordinal_finite_offset": 0,
@@ -236,7 +248,10 @@ JSON 출력(일부 생략):
         }
       ]
     }
-  ]
+  ],
+  "per_theorem": [],
+  "malformed": [],
+  "invalid_verify": []
 }
 ```
 

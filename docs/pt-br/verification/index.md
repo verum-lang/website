@@ -5,7 +5,7 @@ slug: "/pt-br/docs/category/verification"
 description: "Documentação do Verum: Verificação."
 locale: "pt-br"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Verificação em Verum {#verification-in-verum}
@@ -105,7 +105,7 @@ Enumeração de três valores definida em `verum_verification::level`:
 |------------|-------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
 | `Runtime`  | Verificar na execução; nenhuma prova exigida.                     | Compila verificações de refinamento em guardas de bytecode. Sem invocação de SMT.       |
 | `Static`   | Provar em tempo de compilação; falhar a compilação se a prova falhar. | Invoca SMT; relata falhas através do pipeline de diagnósticos.                          |
-| `Proof`    | Provar em tempo de compilação E emitir um certificado.            | Invoca SMT, reproduz pelo núcleo confiável e grava o certificado em disco.              |
+| `Proof`    | Provar em tempo de compilação E emitir um certificado.            | Invoca SMT ou provas por táticas; termos de prova nativos fechados (`.vproof` / `verum-native/1`) são verificados pelo núcleo, enquanto rastros opacos de resolvedores SMT são recusados por `replay_smt_cert` com `KernelError::UnsupportedSmtCertificate`. |
 
 A seleção de nível é por declaração, por arquivo ou por projeto. O
 compilador adota `Static` como padrão para código com refinamentos e
@@ -142,9 +142,11 @@ as estratégias de prova e SMT (`fast`, `complexity_typed`, `formal`,
 `proof`, `thorough`, `reliable`, `certified`, `coherent_static`,
 `coherent_runtime`, `coherent`, `synthesize`) projetam-se sobre `Proof`,
 enquanto o roteamento de granularidade fina e as políticas de tempo
-limite e validação cruzada são despachados por `VerifyStrategy`. O
-compilador rejeita nomes de estratégia desconhecidos durante o parsing e
-a validação de configuração em vez de ignorá-los silenciosamente.
+limite e validação cruzada são despachados por `VerifyStrategy`. Conversores tipados posteriores (`VerifyStrategy::from_attribute_value`,
+`VerificationLevel::from_annotation`, `VerifyAttr::from_attribute`) e as
+opções `--mode` / `--ladder` / `--coord` da CLI rejeitam nomes de estratégia
+desconhecidos em vez de ignorá-los silenciosamente (o parser de superfície
+e `Manifest::validate()` bruto aceitam formas arbitrárias de atributo/string).
 
 ---
 
@@ -407,22 +409,24 @@ dependências, tornando a fronteira de confiança enumerável e auditável.
 ## 6. A DSL de táticas {#6-the-tactic-dsl}
 
 Um bloco `proof { … }` é um pequeno programa que produz um termo do
-núcleo incrementalmente. A gramática reconhece 22 formas integradas de
-tática (referência completa em [Provas](./proofs.md)):
+núcleo incrementalmente. Formas de tática integradas reconhecidas por
+`grammar/verum.ebnf` e `verum_fast_parser` (referência completa em
+[Provas](./proofs.md)):
 
 **Procedimentos de decisão**: `auto`, `smt`, `omega`, `ring`, `field`,
-`simp`, `blast`, `decide`.
+`simp`, `blast`, `trivial`, `contradiction`, `unfold`, `exact`.
 
-**Estruturais**: `assumption`, `intro`, `split`, `left`, `right`,
-`exists`, `witness`, `case`, `induction`.
+**Estruturais**: `assumption`, `intro` / `intros`, `split`, `left`,
+`right`, `exists`, `witness`, `cases`, `induction`.
 
-**Cúbicas / HoTT**: `refl`, `transport`, `path`, `glue`, `hcomp`.
+**Cúbicas / HoTT**: `cubical`, `category_simp`, `category_law`,
+`descent_check` (além de `refl` para reflexividade).
 
-**Combinadores**: `try`, `first`, `repeat`, `then`, `all`, `fail`,
-`orelse`, `;`, `|`.
+**Combinadores**: `try` / `try ... else`, `first`, `repeat`, `all_goals`,
+`focus`, `fail`, `;`, `|`.
 
 **Andaime**: `have`, `show`, `suffices`, `let`, `obtain`, `calc`,
-`using`, `apply`, `rewrite`.
+`apply`, `rewrite` (modificadores `using` são rejeitados em táticas de prova).
 
 **Escapes**: `admit` (assume a meta, marcado no certificado), `sorry`
 (assume a meta). Use `verum audit --proof-honesty` e

@@ -4,7 +4,7 @@ title: 反例
 description: "Verum 文档：反例。"
 locale: "zh"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "1a6ee1f7b5cc4d6c"
+canonicalSha256: "bf7af15b95beec54"
 slug: "/zh/docs/verification/counterexamples"
 ---
 
@@ -126,7 +126,7 @@ Verum 分两阶段执行最小化——一阶段纯静态处理，一阶段由�
 
 单词边界匹配：仅当约束中将 `x` 作为完整标识符标记（token）包含时才保留 `x` —— `xyz` 中的子串匹配**不计入**。这使裁剪器在漏报（false negatives）方面保持保守（误报代价很低——只是多保留一个未使用的变量；而漏报则是 bug——可能会隐藏一个真正相关的变量）。
 
-**阶段 2：增量调试最小化（delta-debugging minimization）**（`CounterExampleMinimizer::minimize`，通过 `CounterExampleAnalyzer::minimize` 进入）。它接收调用方提供的 `is_failing` 谓词并逐个尝试丢弃赋值，仅当移除某个变量会导致验证义务不再失败时才保留该变量。由于重新求解发生在谓词内部，因此求解开销及任何单次查询超时均归属于调用方，而非 `CounterExampleMinimizer` 本身。
+**阶段 2：增量调试最小化（delta-debugging minimization）**（`CounterExampleMinimizer::minimize`，在 `verum_smt::counterexample` 中与同级分类器 `CounterExampleCategorizer` 配对）。它接收调用方提供的 `is_failing` 谓词并逐个尝试丢弃赋值，仅当移除某个变量会导致验证义务不再失败时才保留该变量。由于重新求解发生在谓词内部，因此求解开销及任何单次查询超时均归属于调用方，而非 `CounterExampleMinimizer` 本身。
 
 流水线组合：`extract → minimize_syntactic → minimize`。语法阶段为增量调试阶段缩小输入域；未提供谓词的调用方仅运行语法最小化阶段（无重新求解开销）。
 
@@ -165,24 +165,9 @@ Verum 分两阶段执行最小化——一阶段纯静态处理，一阶段由�
 * **算术 ⊕ 内存** —— 每个类别要么属于算术失败，要么属于内存失败，要么两者皆非（兜底类别），绝不同时属于两者。固定此不变量是为了确保未来若出现混合类别（例如“指针算术溢出”）时强制进行显式重分类。
 * **`has_quickfix_pattern ⇔ ¬is_catch_all`** —— 严格等价。每个具名类别都对应 IDE 可提供的结构化守卫条件（如 `DivisionByZero` 对应 `x != 0`，`IndexOutOfBounds` 对应边界检查等）；唯独兜底类别 `Other` 没有。若新增一个缺少快速修复模式的具名类别，该检查会立即暴露问题。
 
-每个变体都携带一个 `display_name` 字段（例如 `"Division by Zero"`、`"Index Out of Bounds"`），JSON 传输协议与人类可读输出器共用该字段——作为人类可读类别标签的单一真实来源。过去在内联代码中硬编码六个显示字符串的旧 `Display` 实现，现已简化为直接从 `FailureCategory::meta()` 表读取的一行代码。
+每个变体都通过 `FailureCategory::meta()` 表（`FailureCategoryMeta`）携带一个 `display_name` 字段（例如 `"Division by Zero"`、`"Index Out of Bounds"`），`Display` 实现直接读取该表作为人类可读类别标签的单一真实来源。
 
-该类别在 JSON 传输协议中作为 `category` 字段与各变体标志集合一同公开：
-
-```json
-{
-  "schema_version": 1,
-  "category": {
-    "name": "division_by_zero",
-    "display_name": "Division by Zero",
-    "is_arithmetic_failure": true,
-    "is_memory_failure": false,
-    "has_quickfix_pattern": true,
-    "is_catch_all": false
-  },
-  ...
-}
-```
+`FailureCategory` 与 `FailureCategoryMeta` 是位于 `crates/verum_smt/src/counterexample.rs` 中的内存 Rust 类型（二者目前均未派生 `serde::Serialize`）；CLI 报告导出（`verum verify --export`）将 `counterexample` 作为纯 `Option<String>` 随诊断元数据一同输出，而非结构化的 `category` JSON 对象。
 
 希望渲染“仅显示内存安全失败”过滤器的 IDE 插件，或希望单独统计算术域回归的 CI 仪表盘，都应基于分类器标志进行分支判断，而不是枚举变体名称。新类别在发布时即在 `core_metadata` 风格的事实包（fact-pack）表中预先确定了其分类器标志取值，这意味着消费方永远无需处理“未知类别”的回退路径——运行时发出的每一个 `FailureCategory` 值都拥有完整的事实包。
 

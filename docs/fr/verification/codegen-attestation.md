@@ -5,7 +5,7 @@ description: "Attestation de décharge par le noyau passe par passe pour les six
 slug: "/fr/docs/verification/codegen-attestation"
 locale: "fr"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Attestation de génération de code — compilation vérifiée de style CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -294,7 +294,7 @@ et est exposé via trois indicateurs d'audit :
 
 - `verum audit --htt-roadmap` — tableau de couverture de mécanisation de
   la théorie des ∞-topos (Higher Topos Theory) de Lurie (`Mechanised`,
-  `Partial`, `AxiomCited`, `Pending`).
+  `Partial`, `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — tableau de couverture de mécanisation des
   catégories localement présentables d'Adámek-Rosický.
 - `verum audit --codegen-attestation` — suivi d'attestation passe par passe

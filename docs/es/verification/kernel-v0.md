@@ -5,7 +5,7 @@ description: "Descripciones de reglas de arranque del lado de Verum, su manifies
 slug: "/es/docs/verification/kernel-v0"
 locale: "es"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — metateoría de arranque de Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -160,12 +160,13 @@ Cada archivo es código fuente de Verum legible manualmente.
 Un archivo representativo (`rules/k_var.vr`) incluye:
 
 - El juicio: `Γ ⊢ Var(n) : Γ[n]` para un contexto bien formado.
-- La codificación en Verum como `introduce_var`, que devuelve `Maybe<Derivation>` —
-  una derivación de variable cuando la búsqueda tiene éxito, y `None` en caso contrario.
-- Un lema de solidez: «si `K-Var` admite `(Γ, n)`, entonces `Γ[n]` está
-  bien tipado en `Γ`».
-- La descarga del lema: una inducción estructural sobre el
-  nivel de de Bruijn del contexto.
+- La codificación en Verum `introduce_var` (definida en `judgment.vr` y
+  reexportada por `rules/k_var.vr`), que devuelve `Maybe<Derivation>` — una
+  derivación de variable cuando la búsqueda tiene éxito, y `None` en caso contrario.
+- El teorema aritmético de solidez de límites de índice `k_var_sound`
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`),
+  anotado con `@verify(formal)` y `@kernel_discharge("kernel_var_strict")`
+  y descargado mediante `proof by auto;`.
 
 Cada uno de los 10 archivos de reglas tiene la misma estructura: juicio +
 codificación + lema + descarga o admisión. Los auditores leen el archivo

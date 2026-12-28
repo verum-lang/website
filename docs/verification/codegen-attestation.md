@@ -275,7 +275,7 @@ Per-area mechanisation tracking lives in `verum_kernel::mechanisation_roadmap`
 and `verum_kernel::codegen_attestation`, surfaced through three audit flags:
 
 - `verum audit --htt-roadmap` — Lurie Higher Topos Theory mechanisation
-  coverage table (`Mechanised`, `Partial`, `AxiomCited`, `Pending`).
+  coverage table (`Mechanised`, `Partial`, `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — Adámek-Rosický locally presentable category
   mechanisation coverage table.
 - `verum audit --codegen-attestation` — per-pass codegen attestation

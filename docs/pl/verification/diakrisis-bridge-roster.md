@@ -4,7 +4,7 @@ title: Rejestr mostów Diakrisis
 description: "Powierzchnia granicy zaufania — jawne, nazwane dopuszczenia (admits) wprowadzające do jądra Verum wyniki teorii typów zablokowane na poziomie preprintu."
 locale: "pl"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/pl/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -287,18 +287,10 @@ zachowaniem zdań nie jest jeszcze włączone. Zobacz
 [Eksport dowodów](proof-export.md), aby poznać wymagania dopuszczenia oraz
 obecnie włączone cele (`typed-ir` i `owl2-fs`).
 
-Wewnątrz komponentów renderujących `verum_codegen::proof_export` dopuszczenia
-mostowe są reprezentowane jako jawne założenia na poziomie celu zamiast ukrytych
-wyprowadzeń:
-
-| Renderer docelowy | Reprezentacja dopuszczenia mostowego |
-|---|---|
-| Lean 4   | `axiom diakrisis_16_10 : ...` |
-| Coq      | `Axiom diakrisis_16_10 : ...` |
-| Agda     | `postulate diakrisis-16-10 : ...` |
-| Dedukti  | `diakrisis_16_10 : ...` (symbol bez ciała) |
-| Metamath | `$a` zdanie aksjomatyczne przy odpowiedniej etykiecie |
-
+`crates/verum_codegen/src/proof_export.rs` obecnie obniża wyrażenia
+`CoreTerm` (`CoreTerm::Axiom { name, .. }` emitowane wyłącznie po nazwie
+symbolu) i nie zawiera logiki renderującej specyficznej dla `BridgeId` ani
+`BridgeAudit`.
 Dopóki eksport obcych dowodów nie spełni wymogu pełnego zachowania zdań i
 odtworzenia w docelowym sprawdzaczu, `verum audit --bridge-admits` pozostaje
 autorytatywnym śladem audytowym dla założeń mostowych.

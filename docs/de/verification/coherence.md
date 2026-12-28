@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Standardbibliotheks-Träger, dreiwertige Entscheidbarkeitsverdikte und Verifikationsstufen für operative α-cert-/ε-cert-Kohärenz."
 locale: "de"
 canonicalId: "verification/coherence"
-canonicalSha256: "7f0b2d102a49e4b1"
+canonicalSha256: "907b665d379d99b5"
 slug: "/de/docs/verification/coherence"
 ---
 
@@ -58,13 +58,14 @@ Die drei Strategien für operative Kohärenz werden gemeinsam vom Compiler-AST
 `core.verify.level.VerificationLevel` stellt 12 Varianten bereit (`Runtime`,
 `Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
 `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), während der
-Compiler-AST `verum_ast::attr::VerificationMode` 13 Varianten definiert
-(dieselben 12 plus `ComplexityTyped` für `@verify(complexity_typed)`).
+Compiler-AST `verum_ast::attr::VerificationMode` 14 Varianten definiert
+(dieselben 12 plus `ComplexityTyped` für `@verify(complexity_typed)` und
+`Assume` für `@verify(assume)`).
 
 Das Prädikat `requires_coherence_checker(level)` gibt genau dann `true` zurück,
 wenn `level` eine der drei Coherent-Varianten ist, wodurch der
-Verifikations-Dispatch (`verum_smt::coherence`) Verpflichtungen zur operativen
-Kohärenz getrennt vom Standard-SMT-Portfolio routen kann.
+Verifikations-Dispatch Verpflichtungen zur operativen Kohärenz vom
+Standard-SMT-Portfolio unterscheiden kann.
 
 ## `core/verify/coherence.vr` — Stdlib-Schnittstelle {#core-verify-coherence-vr-stdlib-surface}
 

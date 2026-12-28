@@ -5,7 +5,7 @@ slug: "/de/docs/category/verification"
 description: "Verum-Dokumentation: Verifikation."
 locale: "de"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Verifikation in Verum {#verification-in-verum}
@@ -101,7 +101,7 @@ Dreiwertiges Enum, definiert in `verum_verification::level`:
 |------------|---------------------------------------------------------------|-------------------------------------------------------------------------------------------|
 | `Runtime`  | Prüfung bei Ausführung; kein Beweis erforderlich.             | Kompiliert Verfeinerungsprüfungen in Bytecode-Wächter. Kein SMT-Aufruf.                   |
 | `Static`   | Zur Kompilierzeit beweisen; Build bei Fehlschlag abbrechen.   | Ruft SMT auf; meldet Fehlschläge über die Diagnose-Pipeline.                              |
-| `Proof`    | Zur Kompilierzeit beweisen UND ein Zertifikat ausgeben.       | Ruft SMT auf, führt Beweis-Replay im vertrauenswürdigen Kernel aus, schreibt Zertifikat auf Datenträger. |
+| `Proof`    | Zur Kompilierzeit beweisen UND ein Zertifikat ausgeben.       | Ruft SMT- oder Taktikbeweise auf; geschlossene native Beweisterme (`.vproof` / `verum-native/1`) werden vom Kernel geprüft, während opake SMT-Solver-Spuren von `replay_smt_cert` mit `KernelError::UnsupportedSmtCertificate` abgelehnt werden. |
 
 Die Stufenauswahl gilt pro Deklaration, pro Datei oder pro Projekt. Der Compiler
 wählt standardmäßig `Static` für Code mit Verfeinerungen und sonst `Runtime`;
@@ -137,8 +137,12 @@ SMT-Strategien (`fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
 `reliable`, `certified`, `coherent_static`, `coherent_runtime`, `coherent`,
 `synthesize`) projizieren auf `Proof`, während feinkörniges Routing sowie
 Timeout- und Kreuzvalidierungsrichtlinien über `VerifyStrategy` gesteuert
-werden. Der Compiler lehnt unbekannte Strategienamen bereits beim Parsen und
-bei der Konfigurationsvalidierung ab, statt sie stillschweigend zu ignorieren.
+werden. Nachgelagerte typisierte Konverter
+(`VerifyStrategy::from_attribute_value`, `VerificationLevel::from_annotation`,
+`VerifyAttr::from_attribute`) sowie die CLI-Flags `--mode` / `--ladder` /
+`--coord` lehnen unbekannte Strategienamen ab, statt sie stillschweigend zu
+ignorieren (der Oberflächenparser und das rohe `Manifest::validate()`
+akzeptieren beliebige Attribut-/Zeichenkettenformen).
 
 ---
 
@@ -387,22 +391,24 @@ auf, sodass die Vertrauensgrenze aufzählbar und auditierbar ist.
 ## 6. Die Taktik-DSL {#6-the-tactic-dsl}
 
 Ein `proof { … }`-Block ist ein kleines Programm, das inkrementell einen
-Kernel-Term erzeugt. Die Grammatik erkennt 22 eingebaute Taktikformen
-(vollständige Referenz unter [Beweise](./proofs.md)):
+Kernel-Term erzeugt. Von `grammar/verum.ebnf` und `verum_fast_parser`
+erkannte eingebaute Taktikformen (vollständige Referenz unter
+[Beweise](./proofs.md)):
 
 **Entscheidungsverfahren**: `auto`, `smt`, `omega`, `ring`, `field`,
-`simp`, `blast`, `decide`.
+`simp`, `blast`, `trivial`, `contradiction`, `unfold`, `exact`.
 
-**Strukturell**: `assumption`, `intro`, `split`, `left`, `right`,
-`exists`, `witness`, `case`, `induction`.
+**Strukturell**: `assumption`, `intro` / `intros`, `split`, `left`,
+`right`, `exists`, `witness`, `cases`, `induction`.
 
-**Kubisch / HoTT**: `refl`, `transport`, `path`, `glue`, `hcomp`.
+**Kubisch / HoTT**: `cubical`, `category_simp`, `category_law`,
+`descent_check` (sowie `refl` für Reflexivität).
 
-**Kombinatoren**: `try`, `first`, `repeat`, `then`, `all`, `fail`,
-`orelse`, `;`, `|`.
+**Kombinatoren**: `try` / `try ... else`, `first`, `repeat`, `all_goals`,
+`focus`, `fail`, `;`, `|`.
 
 **Gerüste**: `have`, `show`, `suffices`, `let`, `obtain`,
-`calc`, `using`, `apply`, `rewrite`.
+`calc`, `apply`, `rewrite` (`using`-Modifikatoren werden bei Beweistaktiken abgelehnt).
 
 **Fluchtwege**: `admit` (Ziel annehmen, im Zertifikat markiert),
 `sorry` (Ziel annehmen). Verwenden Sie `verum audit --proof-honesty` und

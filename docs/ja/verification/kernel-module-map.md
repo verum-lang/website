@@ -5,7 +5,7 @@ description: "verum_kernel クレート内の各モジュールの役割、担�
 slug: "/ja/docs/verification/kernel-module-map"
 locale: "ja"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # カーネルモジュールマップ {#kernel-module-map}
@@ -51,7 +51,7 @@ fn main() {
 | `proof_checker` | 代入ベースの Π/Σ/Id、一階添字付き帰納型、および透過的 `Let` チェッカー（17 規則）：双方向の `infer` / `check`、宇宙レベル処理、fuel 制限付き `whnf`、および変数捕捉回避代入。 |
 | `proof_checker_nbe` | クロージャとレベル添字付きクォーテーションを用いる NbE（正規化による評価）チェッカー。与えられた判断に対する一致検査については[差分テスト](./two-kernel-architecture.md)を参照してください。 |
 | `proof_checker_meta` | `shift_universes` および `shift_universes_in_context` を含む宇宙レベル引き上げ（universe-lift）操作。項変換は自己無矛盾性の定理を確立するものではありません。 |
-| `support` | 共通の `CoreTerm` 正規化器ファミリー（`NORMALIZE_STEP_LIMIT` で制限されたドライバー上の `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`）、変数捕捉回避 `substitute`、`definitional_eq` / `definitional_eq_with_axioms`、キュービカル面/区間マーカー（`is_face_top` / `is_face_bot` / `is_interval_one`）、およびフェイルクローズの `replay_smt_cert` / `replay_smt_cert_with_obligation` エンベロープ検証器（エンベロープのスキーマ／ハッシュを検証し `Err(KernelError::UnsupportedSmtCertificate)` を返す）。 |
+| `support` | 共通の `CoreTerm` 正規化器ファミリー（`NORMALIZE_STEP_LIMIT` で制限されたドライバー上の `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`）、変数捕捉回避 `substitute`、`definitional_eq` / `definitional_eq_with_axioms`、およびフェイルクローズの `replay_smt_cert` / `replay_smt_cert_with_obligation` エンベロープ検証器（エンベロープのスキーマ／ハッシュを検証し `Err(KernelError::UnsupportedSmtCertificate)` を返す）。余ファイブレーション操作および区間操作は、別途 `cofibration.rs` と `interval.rs` に配置されています。 |
 | `term` | `CoreTerm` データ型 — 証明項の表現。`Var` / `Constructor` / `Universe` / Π / Σ + キュービカル（`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`）+ 篩（refinement）+ 商型（`Quotient` / `QuotIntro` / `QuotElim`）+ 帰納型（`Inductive` / `Elim`）+ SMT エンベロープ（`SmtProof`）+ フレームワーク公理 + Diakrisis（`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`）を網羅する 32 個のコンストラクタ。 |
 | `ctx` | 型付けコンテキスト（`Context`）+ フレームワーク公理の帰属（`FrameworkId`）。インターフェースは `extend` / `lookup` / `depth`。登録されたすべての公理は `FrameworkId` を保持するため、`verum audit --framework-axioms` で外部信頼集合の全体を列挙できます。 |
 | `errors` | `CheckError` / `KernelError` — カーネルのエラーインターフェース。 |

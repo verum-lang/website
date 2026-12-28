@@ -5,7 +5,7 @@ description: "Попрохідна атестація розв'язання яд
 slug: "/uk/docs/verification/codegen-attestation"
 locale: "uk"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Атестація кодогенерації — верифікована компіляція у стилі CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -278,7 +278,7 @@ CompCert продемонстрував, що цю прогалину можна
 
 - `verum audit --htt-roadmap` — таблиця покриття механізації теорії вищих
   топосів Лурі (Lurie Higher Topos Theory: `Mechanised`, `Partial`,
-  `AxiomCited`, `Pending`).
+  `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — таблиця покриття механізації локально
   представних категорій Адамека–Росіцького (Adámek-Rosický).
 - `verum audit --codegen-attestation` — попрохідний трекер атестації

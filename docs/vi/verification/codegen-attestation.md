@@ -5,7 +5,7 @@ description: "Chứng thực giải tỏa bởi nhân theo từng lượt cho s�
 slug: "/vi/docs/verification/codegen-attestation"
 locale: "vi"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Chứng thực sinh mã — biên dịch có kiểm chứng kiểu CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -285,7 +285,7 @@ Việc theo dõi cơ giới hóa theo từng lĩnh vực nằm trong
 `verum_kernel::codegen_attestation`, được phơi bày qua ba cờ kiểm toán:
 
 - `verum audit --htt-roadmap` — bảng độ phủ cơ giới hóa Lý thuyết Topos
-  Bậc cao của Lurie (`Mechanised`, `Partial`, `AxiomCited`, `Pending`).
+  Bậc cao của Lurie (`Mechanised`, `Partial`, `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — bảng độ phủ cơ giới hóa phạm trù trình
   bày được cục bộ (locally presentable category) Adámek-Rosický.
 - `verum audit --codegen-attestation` — bộ theo dõi chứng thực sinh mã

@@ -5,7 +5,7 @@ description: "verum_kernel 크레이트의 모든 모듈, 각 모듈의 역할, 
 slug: "/ko/docs/verification/kernel-module-map"
 locale: "ko"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # 커널 모듈 맵 {#kernel-module-map}
@@ -51,7 +51,7 @@ fn main() {
 | `proof_checker` | 치환 기반 Π/Σ/Id, 1차 인덱스 귀납(indexed-inductive), 투명한 `Let` 검사기(17개 규칙): 양방향 `infer` / `check`, 유니버스 처리, fuel로 제한된 `whnf`, 그리고 변수 포획 회피 치환(capture-avoiding substitution). |
 | `proof_checker_nbe` | 클로저와 레벨 인덱스 인용(level-indexed quotation)을 사용하는 평가에 의한 정규화(NbE) 검사기. 제공된 판단에 대한 일치성 검사는 [차분 테스팅](./two-kernel-architecture.md)을 참조하십시오. |
 | `proof_checker_meta` | `shift_universes`와 `shift_universes_in_context`를 포함한 유니버스 승격 연산. 항 변환 자체는 자기 일관성 정리를 확립하지 않습니다. |
-| `support` | 공유 `CoreTerm` 정규화기 제품군(`NORMALIZE_STEP_LIMIT`으로 제한된 드라이버 상의 `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`), 포획 회피 `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, 입방체 면/구간 마커(`is_face_top` / `is_face_bot` / `is_interval_one`), 그리고 fail-closed `replay_smt_cert` / `replay_smt_cert_with_obligation` 엔벨로프 검증기(엔벨로프 스키마/해시를 검증한 뒤 `Err(KernelError::UnsupportedSmtCertificate)` 반환). |
+| `support` | 공유 `CoreTerm` 정규화기 제품군(`NORMALIZE_STEP_LIMIT`으로 제한된 드라이버 상의 `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`), 포획 회피 `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, 그리고 fail-closed `replay_smt_cert` / `replay_smt_cert_with_obligation` 엔벨로프 검증기(엔벨로프 스키마/해시를 검증한 뒤 `Err(KernelError::UnsupportedSmtCertificate)` 반환). 여파이버화(cofibration) 및 구간(interval) 연산은 `cofibration.rs`와 `interval.rs`에 별도로 위치합니다. |
 | `term` | `CoreTerm` 데이터 타입 — 증명 항 표현. `Var` / `Constructor` / `Universe` / Π / Σ + 입방체(`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + 정제 + 몫(`Quotient` / `QuotIntro` / `QuotElim`) + 귀납(`Inductive` / `Elim`) + SMT 엔벨로프(`SmtProof`) + 프레임워크 공리 + Diakrisis(`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`)를 포괄하는 32개 생성자. |
 | `ctx` | 타이핑 컨텍스트(`Context`) + 프레임워크 공리 귀속(`FrameworkId`). 인터페이스: `extend` / `lookup` / `depth`; 등록된 모든 공리는 `FrameworkId`를 보유하므로 `verum audit --framework-axioms`가 전체 외부 신뢰 집합을 열거할 수 있습니다. |
 | `errors` | `CheckError` / `KernelError` — 커널의 오류 인터페이스. |

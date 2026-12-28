@@ -4,7 +4,7 @@ title: Tiên đề khung
 description: "Giả định các kết quả toán học bên ngoài làm tiên đề tin cậy với trích dẫn rõ ràng, và liệt kê ranh giới tin cậy thu được qua verum audit --framework-axioms."
 locale: "vi"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/vi/docs/verification/framework-axioms"
 ---
 
@@ -99,20 +99,21 @@ Hai đối số, luôn theo thứ tự này:
 
    | Định danh                 | Nguồn                                                     | Tệp thư viện chuẩn                                   | Tiên đề |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8      |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7      |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5      |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Định lý 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8      |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4      |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8      |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4      |
-   | `diakrisis`               | Các định lý nền tảng Diakrisis (lõi đối ngẫu 108.T α/ε)   | `core/math/frameworks/diakrisis.vr`                  | 6      |
+   | `diakrisis`               | Các định lý nền tảng Diakrisis (lõi đối ngẫu 108.T α/ε)   | `core/math/frameworks/diakrisis.vr`                  | 5      |
    | `diakrisis_acts`          | Danh mục Diakrisis Acts (các tác động của Phép tính Khớp nối) | `core/math/frameworks/diakrisis_acts.vr`             | 16     |
    | `diakrisis_biadjunction`  | Các định lý song liên hợp Diakrisis                        | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2      |
    | `diakrisis_extensions`    | Các phần mở rộng nền tảng Diakrisis                       | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
-   | `diakrisis_stack_model`   | Các định lý mô hình ngăn xếp Diakrisis                    | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
+   | `diakrisis_stack_model`   | Các định lý mô hình ngăn xếp Diakrisis                    | `core/math/frameworks/diakrisis_stack_model.vr`      | 5      |
 
-   Thư viện chuẩn cung cấp **71 tiên đề khung thuộc 11 khung đơn tệp**
-   tại `core/math/frameworks/`, bên cạnh các gói khung đa mô-đun
+   Thư viện chuẩn cung cấp **68 tiên đề khung thuộc 11 khung đơn tệp**
+   tại `core/math/frameworks/` (cộng thêm 2 tiên đề trong
+   `core/math/frameworks/registry.vr`), bên cạnh các gói khung đa mô-đun
    (`owl2_fs/`, `msfs/` và `bounded_arithmetic/`).
    Việc thêm một khung mới đơn giản chỉ là đặt một tệp mới vào
    `core/math/frameworks/` và trích dẫn nó từ các chứng minh. Giao diện dòng lệnh kiểm toán

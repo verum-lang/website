@@ -4,7 +4,7 @@ title: Diakrisis 橋接清冊
 description: "可信邊界介面——以具名、明確的 admit 將受預印本阻擋的型別論結果引介至 Verum 核心。"
 locale: "zh-tw"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/zh-tw/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -180,15 +180,7 @@ per-theorem footprint:
 
 由於精確保留陳述的專案轉譯尚未啟用，`verum export` 目前會在建立或修改輸出檔案前**拒絕**外部證明目標（`lean`、`coq`、`agda`、`dedukti` 與 `metamath`，結束代碼 `106`）。請參閱[證明匯出](proof-export.md)以了解准入需求與目前已啟用的目標（`typed-ir` 與 `owl2-fs`）。
 
-在內部 `verum_codegen::proof_export` 算繪元件中，橋接 admit 會被表示為明確的目標層級假設，而非隱藏推導：
-
-| 目標算繪器 | 橋接 admit 的表示方式 |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...`（無主體的符號宣告） |
-| Metamath | 位於對應標籤的 `$a` 公理陳述 |
+`crates/verum_codegen/src/proof_export.rs` 目前會降階（lower）`CoreTerm` 運算式（`CoreTerm::Axiom { name, .. }` 僅依符號名稱輸出），且不包含任何 `BridgeId` 或 `BridgeAudit` 專屬的算繪邏輯。
 
 在外部證明匯出滿足完整的陳述保留與目標檢查器重播之前，`verum audit --bridge-admits` 是橋接假設的權威稽核軌跡。
 

@@ -4,7 +4,7 @@ title: "Tipi di dati algebrici"
 description: "Documentazione di Verum: tipi di dati algebrici."
 locale: "it"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/it/docs/verification/adt-encoding"
 ---
 
@@ -182,17 +182,21 @@ vengono messi in cache nella stessa sorta.
 
 ## Come viene popolato il registro {#how-the-registry-is-populated}
 
-All'inizio di ogni passo di verifica, `verify_cmd::verify_module`
-esamina ogni `ItemKind::Type` con un corpo `TypeDeclBody::Variant`
-e raccoglie due elementi:
+All'inizio di ogni passo di verifica delle prove,
+`proof_verification::variants::ProofVariants::collect` esamina le
+dichiarazioni `ItemKind::Type` locali e montate pubblicamente con un
+corpo `TypeDeclBody::Variant`, quindi `ProofVariants::register_theorems`
+popola il `ProofSearchEngine`:
 
-1. Una lista di **assiomi di disgiunzione** (N·(N−1)/2 per tipo variante).
-   Passata al motore di dimostrazione tramite `register_axiom`; asserita su
-   ogni contesto di risolutore `try_smt_discharge`.
-2. Un registro **(nome-tipo, nomi-costruttori)**. Registrato sul
-   motore tramite `register_variant_type`; consultato dal
-   passo di elaborazione delle ipotesi (`variant_exhaustiveness_hypotheses`)
-   quando un parametro di teorema è tipizzato come variante.
+1. Le **varianti nullarie finite locali** (`FiniteVariant::from_declaration`
+   con `constructors.len() > 1`) vengono registrate tramite
+   `engine.register_local_variant(finite)`, fornendo disgiunzione a coppie
+   dei costruttori ed esaustività chiusa su ogni contesto di risolutore
+   `try_smt_discharge`.
+2. Gli **altri tipi variante** vengono registrati tramite
+   `engine.register_variant_type(name, constructors)` e consultati dal
+   passo di elaborazione delle ipotesi quando un parametro di teorema è
+   tipizzato come variante.
 
 Nessuna codifica fissa per la libreria standard — lo stesso meccanismo si applica
 indistintamente ai tipi definiti dall'utente, ai tipi della libreria standard
@@ -219,13 +223,12 @@ dell'obbligo con la variante mancante come controesempio.
 
 ## Riferimenti implementativi {#implementation-pointers}
 
-* Modulo `proof_verification`:
-  * `variant_disjointness_axioms(module)` — emissione degli assiomi.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — elaborazione
-    delle ipotesi per singolo teorema.
+* Modulo `proof_verification::variants` (`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — raccoglie le dichiarazioni di varianti locali e montate.
+  * `ProofVariants::register_theorems(engine)` — registra le varianti locali finite e i tipi variante sul motore di ricerca delle prove.
+  * `ProofVariants::register_reflection(registry)` — registra i nomi dei tipi variante per la riflessione dei raffinamenti.
 * Modulo `proof_search`:
-  * `ProofSearchEngine::register_axiom` — canale degli assiomi a livello
-    di modulo.
+  * `ProofSearchEngine::register_local_variant` — registrazione di disgiunzione ed esaustività per le varianti finite.
   * `ProofSearchEngine::register_variant_type` — registro delle varianti.
   * `try_smt_discharge` — sito di asserzione.
 * Modulo `translate`:

@@ -5,7 +5,7 @@ description: "Każdy moduł w pakiecie verum_kernel, jego zadanie, zakres powier
 slug: "/pl/docs/verification/kernel-module-map"
 locale: "pl"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # Mapa modułów jądra {#kernel-module-map}
@@ -58,7 +58,7 @@ Minimum, któremu trzeba zaufać w kwestii poprawności (soundness):
 | `proof_checker` | Weryfikator Π/Σ/Id, typów indeksowano-indukcyjnych pierwszego rzędu oraz przezroczystego `Let` (17 reguł) oparty na podstawianiu: dwukierunkowe `infer` / `check`, obsługa uniwersów, `whnf` ograniczone paliwem (fuel) oraz podstawianie unikające przechwycenia zmiennych. |
 | `proof_checker_nbe` | Weryfikator normalizacji przez ewaluację (NbE) wykorzystujący domknięcia oraz cytowanie indeksowane poziomami. Zob. [testowanie różnicowe](./two-kernel-architecture.md), aby zapoznać się ze sprawdzeniami zgodności dla dostarczonych sądów. |
 | `proof_checker_meta` | Operacje podnoszenia uniwersów, w tym `shift_universes` i `shift_universes_in_context`. Przekształcenie termu nie dowodzi twierdzenia o samospójności. |
-| `support` | Wspólna rodzina normalizatorów `CoreTerm` (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` na bazie sterownika ograniczonego przez `NORMALIZE_STEP_LIMIT`), unikające przechwycenia `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, kubiczne znaczniki ścian i przedziałów (`is_face_top` / `is_face_bot` / `is_interval_one`) oraz walidatory kopert `replay_smt_cert` / `replay_smt_cert_with_obligation` działające w trybie fail-closed (które walidują schemat/skrót koperty i zwracają `Err(KernelError::UnsupportedSmtCertificate)`). |
+| `support` | Wspólna rodzina normalizatorów `CoreTerm` (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` na bazie sterownika ograniczonego przez `NORMALIZE_STEP_LIMIT`), unikające przechwycenia `substitute`, `definitional_eq` / `definitional_eq_with_axioms` oraz walidatory kopert `replay_smt_cert` / `replay_smt_cert_with_obligation` działające w trybie fail-closed (które walidują schemat/skrót koperty i zwracają `Err(KernelError::UnsupportedSmtCertificate)`). Operacje kofibracji i przedziałów znajdują się osobno w `cofibration.rs` oraz `interval.rs`. |
 | `term` | Typ danych `CoreTerm` — reprezentacja termu dowodowego. 32 konstruktory obejmujące `Var` / `Constructor` / `Universe` / Π / Σ + konstrukcje kubiczne (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + typy uściślające + ilorazy (`Quotient` / `QuotIntro` / `QuotElim`) + typy indukcyjne (`Inductive` / `Elim`) + kopertę SMT (`SmtProof`) + aksjomaty ramowe + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`). |
 | `ctx` | Kontekst typowania (`Context`) + atrybucja aksjomatów ramowych (`FrameworkId`). Powierzchnia: `extend` / `lookup` / `depth`; każdy zarejestrowany aksjomat nosi identyfikator `FrameworkId`, dzięki czemu `verum audit --framework-axioms` może wyliczyć pełny zbiór zewnętrznego zaufania. |
 | `errors` | `CheckError` / `KernelError` — powierzchnia błędów jądra. |

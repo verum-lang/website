@@ -5,7 +5,7 @@ slug: "/uk/docs/category/verification"
 description: "Документація Verum: Верифікація."
 locale: "uk"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Верифікація у Verum {#verification-in-verum}
@@ -99,7 +99,7 @@ Verum надає конкретні механізми для цієї робо�
 |------------|--------------------------------------------------------|--------------------------------------------------------------------------------|
 | `Runtime`  | Перевіряти під час виконання; доведення не потрібне.   | Скомпілювати перевірки уточнень у вартові інструкції байткоду. Без виклику SMT. |
 | `Static`   | Довести під час компіляції; зупинити збірку при невдачі.| Викликати SMT; повідомити про збої через конвеєр діагностики.                  |
-| `Proof`    | Довести під час компіляції І видати сертифікат.        | Викликати SMT, відтворити через довірене ядро, записати сертифікат на диск.    |
+| `Proof`    | Довести під час компіляції І видати сертифікат.        | Викликати SMT або тактичні доведення; замкнені нативні терми доведення (`.vproof` / `verum-native/1`) перевіряються ядром, тоді як непрозорі траси SMT-розв'язувача відхиляються функцією `replay_smt_cert` із помилкою `KernelError::UnsupportedSmtCertificate`. |
 
 Вибір рівня задається на рівні оголошення, файлу або проєкту.
 Компілятор за замовчуванням обирає `Static` для коду з уточненнями та
@@ -134,9 +134,11 @@ Verum надає конкретні механізми для цієї робо�
 SMT (`fast`, `complexity_typed`, `formal`, `proof`, `thorough`, `reliable`,
 `certified`, `coherent_static`, `coherent_runtime`, `coherent`, `synthesize`)
 проєктуються на `Proof`, тоді як тонку маршрутизацію та політики тайм-аутів і
-перехресної валідації диспетчеризує `VerifyStrategy`. Компілятор відхиляє
-невідомі імена стратегій на етапі розбору та валідації конфігурації, а не
-ігнорує їх мовчки.
+перехресної валідації диспетчеризує `VerifyStrategy`. Нижчестоящі типізовані конвертери (`VerifyStrategy::from_attribute_value`,
+`VerificationLevel::from_annotation`, `VerifyAttr::from_attribute`) і
+прапорці CLI `--mode` / `--ladder` / `--coord` відхиляють невідомі імена
+стратегій, а не ігнорують їх мовчки (поверхневий парсер і необроблений
+`Manifest::validate()` приймають довільні форми атрибутів і рядків).
 
 ---
 
@@ -383,22 +385,23 @@ HoTT, унівалентність, типи Glue. Не закриваються
 ## 6. Тактична DSL {#6-the-tactic-dsl}
 
 Блок `proof { … }` — це невелика програма, що інкрементально будує
-терм ядра. Граматика розпізнає 22 вбудовані форми тактик
-(повний довідник у [Доведеннях](./proofs.md)):
+терм ядра. Вбудовані форми тактик, які розпізнають `grammar/verum.ebnf`
+і `verum_fast_parser` (повний довідник у [Доведеннях](./proofs.md)):
 
 **Процедури ухвалення рішень**: `auto`, `smt`, `omega`, `ring`, `field`,
-`simp`, `blast`, `decide`.
+`simp`, `blast`, `trivial`, `contradiction`, `unfold`, `exact`.
 
-**Структурні**: `assumption`, `intro`, `split`, `left`, `right`,
-`exists`, `witness`, `case`, `induction`.
+**Структурні**: `assumption`, `intro` / `intros`, `split`, `left`,
+`right`, `exists`, `witness`, `cases`, `induction`.
 
-**Кубічні / HoTT**: `refl`, `transport`, `path`, `glue`, `hcomp`.
+**Кубічні / HoTT**: `cubical`, `category_simp`, `category_law`,
+`descent_check` (плюс `refl` для рефлексивності).
 
-**Комбінатори**: `try`, `first`, `repeat`, `then`, `all`, `fail`,
-`orelse`, `;`, `|`.
+**Комбінатори**: `try` / `try ... else`, `first`, `repeat`, `all_goals`,
+`focus`, `fail`, `;`, `|`.
 
 **Допоміжні (scaffolding)**: `have`, `show`, `suffices`, `let`, `obtain`,
-`calc`, `using`, `apply`, `rewrite`.
+`calc`, `apply`, `rewrite` (модифікатори `using` для тактик доведення відхиляються).
 
 **Аварійні виходи (escape hatches)**: `admit` (прийняти ціль, позначається в сертифікаті),
 `sorry` (прийняти ціль). Використовуйте `verum audit --proof-honesty` і

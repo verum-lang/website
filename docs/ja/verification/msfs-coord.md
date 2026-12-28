@@ -4,7 +4,7 @@ title: "MSFS 座標 (Framework, ν, τ)"
 description: "Verum ドキュメント：MSFS 座標 (Framework, ν, τ)。"
 locale: "ja"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "f07f11fdb1576129"
+canonicalSha256: "c10ad16c124fab5f"
 slug: "/ja/docs/verification/msfs-coord"
 ---
 
@@ -116,7 +116,7 @@ ord_omega_times_plus(n, k)   // ω·n + k
 | `baez_dolan` | ω + 1 | 安定化仮説を伴う n-圏。 |
 | `owl2_fs` | 1 | SROIQ 記述論理決定可能断片。有界様相深度を持つ一階述語論理。 |
 
-ユーザー定義フレームワークは `(0, intensional)` にフォールバックします。このテーブルは*キュレーション済み*であり、コミュニティのフレームワークは標準の `@framework` 登録パイプラインを通じてエントリを申請します。
+未知のフレームワークやユーザー定義フレームワークは `MsfsCoordOrigin.Unregistered` に写像され（また `"diakrisis"` は `MsfsCoordOrigin.MetaClassifier` に写像され）、これらに対して `coord_label()` はデフォルトの `(0, intensional)` タプルではなく `Maybe.None` を返します。`core/theory_interop/coord.vr` 内のキュレーション済みカタログは現在、28 個のフレームワークエントリと `"diakrisis"` を網羅しています。
 
 ---
 
@@ -135,31 +135,37 @@ ord_omega_times_plus(n, k)   // ω·n + k
 | `baez_dolan` | intensional | n-圏論インフラストラクチャは内包的です。 |
 | `owl2_fs` | intensional | DL 構文木は内包的パス情報を保持します。 |
 
-`coord_of(α)` 関数は、ルックアップテーブルから直接 `(α.framework, ν, τ)` を返します。
+`coord_of(α)` 関数は `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }` を返します。ここで `origin` は `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier` であり、`coord_label(c)` を呼び出すことで `Maybe<MsfsLabel>`（`{ ordinal, tau }`）を射影できます。
 
 ---
 
 ## 5. `theorem_coord` 射影 {#5-the-theoremcoord-projection}
 
-定理は通常、**複数**のフレームワーク公理に依存します。`theorem_coord` は、MSFS 座標のリストを `(Set<Framework>, Ordinal, TauFlag)` 束における上限へと射影します。
+定理は通常、**複数**のフレームワーク公理に依存します。`theorem_coord` は、MSFS 座標のリストを `MsfsTheoremCoord` へと畳み込みます。
 
 ```verum
+public type MsfsLabel is {
+    public ordinal: Ordinal,
+    public tau:     Bool,      // true = 内包的、false = 外延的
+};
+
 public type MsfsTheoremCoord is {
-    frameworks: List<Text>,    // ソート済み、重複除去済み
-    ordinal:    Ordinal,       // 依存関係の上限（sup）
-    tau:        Bool,          // ∧（すべての依存関係が内包的な場合のみ内包的）
+    dependencies:   List<MsfsCoord>,
+    dependency_max: Maybe<MsfsLabel>,
 };
 
 public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+public fn dependency_coords(t: MsfsTheoremCoord) -> List<MsfsCoord>;
+public fn dependency_label(t: MsfsTheoremCoord) -> Maybe<MsfsLabel>;
 ```
 
 束論的意味論：
 
-- **`frameworks`** — 公理ごとのフレームワーク名の和集合。このリストは*フットプリント*（証明がどの Rich 基礎理論に属するか）を表します。
-- **`ordinal`** — 公理ごとの順序数の上限（辞書式最大値）。`lurie_htt` (ω) と `petz_classification` (2) を呼び出す定理は ν = ω となり、`schreiber_dcct` (ω+2) と `lurie_htt` (ω) を呼び出す定理は ν = ω+2 となります。
-- **`tau`** — *連言的*：すべての依存関係が内包的な場合にのみ、定理は内包的になります。1 つでも外延的な依存関係があると定理全体が外延的に反転します。外延性は τ-連言の*吸収元*であり、いかなるコンテキストにおいても外延的公理がその利用者全体を強制的に外延的スライスへ移行させるというメタ理論的事実を反映しています。
+- **`dependencies`**（`dependency_coords`） — 入力されたすべての `MsfsCoord` をその `MsfsCoordOrigin` とともに順序を保って保持します。
+- **`dependency_max.ordinal`** — すべての依存関係が有効なラベルを持つ場合の、公理ごとの順序数の上限（辞書式最大値）。`lurie_htt` (ω) と `petz_classification` (2) を呼び出す定理は ν = ω となり、`schreiber_dcct` (ω+2) と `lurie_htt` (ω) を呼び出す定理は ν = ω+2 となります。
+- **`dependency_max.tau`** — *連言的*：すべての依存関係が内包的な場合にのみ、定理は内包的になります。1 つでも外延的な依存関係があると定理全体が外延的に反転します。外延性は τ-連言の*吸収元*です。
 
-空の依存関係を持つ定理は、カーネルのみのベースラインに一致する束の最小元 `(∅, 0, intensional)` に着地します。
+空の入力、または `Unregistered`・`MetaClassifier`・無効な順序数のエントリを含む入力リストは、`dependency_max: Maybe.None`（`"Empty inputs have no maximum"`）を返します。
 
 ### 5.1 具体例 {#5-1-worked-example}
 
@@ -174,27 +180,30 @@ deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monoton
 
 let agg: MsfsTheoremCoord = theorem_coord(deps);
 
-// { ω, ω+2, 2 } 上の上限（sup）= ω+2
-assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+// { ω, ω+2, 2 } 上の上限（sup）= ω+2、かつ petz_classification は外延的（tau = false）
+match dependency_label(agg.clone()) {
+    Maybe.Some(label) => {
+        assert(ord_eq(label.ordinal, ord_omega_plus(2)));
+        assert(!label.tau);
+    },
+    Maybe.None => panic("expected complete dependency label"),
+}
 
-// petz_classification が外延的 ⇒ 定理全体が外延的
-assert(!agg.tau);
-
-// 3 つのフレームワークが記録される。
-assert(agg.frameworks.len() == 3);
+// 3 つの依存関係が記録される。
+assert(dependency_coords(agg).len() == 3);
 ```
 
 ---
 
 ## 6. `verum audit --coord` CLI {#6-the-verum-audit-coord-cli}
 
-`verum audit --coord` は、プロジェクト内のすべての `@framework(name, "citation")` マーカー（定理、補題、系、公理）を走査し、一意な各フレームワークを `(Framework, ν, τ)` 座標へ射影します。プレーン出力では ν / τ バナーを添えてフレームワークごとにグループ化し、JSON 出力では利用側が Unicode レンダリングを再パースすることなく辞書式にソートできるよう、構造化された `(omega_coefficient, finite_offset)` 対を出力します。
+`verum audit --coord` は、プロジェクト内のすべての `@framework(name, "citation")` マーカー（定理、補題、系、公理）を走査し、一意な各フレームワークを `(Framework, ν, τ)` 座標へ射影します。プレーン出力では定理ごとのサマリーセクションを添えてフレームワークごとにグループ化し、JSON 出力（`schema_version: 3`）では `parsed_files`、`skipped_files`、`frameworks`（それぞれ `origin` と構造化された `ordinal_omega_coefficient` / `ordinal_finite_offset` 対を含む）、`per_theorem`、`malformed`、および `invalid_verify` を出力します。
 
 ```bash
 $ verum audit --coord
          --> Computing MSFS coordinate (Framework, ν, τ) per theorem
 
-MSFS coordinate (Framework, ν, τ) per theorem
+Declared MSFS framework labels (Framework, ν, τ)
 ──────────────────────────────────────────────────
   Parsed 1 .vr file(s), skipped 0 unparseable file(s).
 
@@ -217,10 +226,13 @@ JSON 出力（一部省略）：
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
+  "parsed_files": 1,
+  "skipped_files": 0,
   "frameworks": [
     {
       "framework": "lurie_htt",
+      "origin": "catalogue",
       "ordinal": "ω",
       "ordinal_omega_coefficient": 1,
       "ordinal_finite_offset": 0,
@@ -234,7 +246,10 @@ JSON 出力（一部省略）：
         }
       ]
     }
-  ]
+  ],
+  "per_theorem": [],
+  "malformed": [],
+  "invalid_verify": []
 }
 ```
 

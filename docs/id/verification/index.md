@@ -5,7 +5,7 @@ slug: "/id/docs/category/verification"
 description: "Dokumentasi Verum: Verifikasi."
 locale: "id"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Verifikasi di Verum {#verification-in-verum}
@@ -99,7 +99,7 @@ Enum tiga-nilai yang didefinisikan di `verum_verification::level`:
 |------------|--------------------------------------------------------------|------------------------------------------------------------------------------------|
 | `Runtime`  | Periksa saat eksekusi; tidak ada bukti yang diperlukan.      | Kompilasi pemeriksaan penyempurnaan menjadi penjaga bytecode. Tanpa pemanggilan SMT. |
 | `Static`   | Buktikan saat kompilasi; gagalkan build jika bukti gagal.    | Panggil SMT; laporkan kegagalan melalui pipeline diagnostik.                       |
-| `Proof`    | Buktikan saat kompilasi DAN hasilkan sertifikat.             | Panggil SMT, putar ulang melalui kernel tepercaya, tulis sertifikat ke disk.       |
+| `Proof`    | Buktikan saat kompilasi DAN hasilkan sertifikat.             | Panggil SMT atau bukti taktik; term bukti asli tertutup (`.vproof` / `verum-native/1`) diperiksa oleh kernel, sementara jejak solver SMT yang buram (*opaque*) ditolak oleh `replay_smt_cert` dengan `KernelError::UnsupportedSmtCertificate`. |
 
 Pemilihan tingkat dilakukan per deklarasi, per berkas, atau per proyek.
 Kompiler menggunakan bawaan `Static` untuk kode dengan penyempurnaan dan
@@ -135,8 +135,11 @@ SMT (`fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
 `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
 `coherent`, `synthesize`) diproyeksikan ke `Proof`, sementara perutean halus
 serta kebijakan batas waktu/validasi silang dikirimkan oleh `VerifyStrategy`.
-Kompiler menolak nama strategi yang tidak dikenal pada waktu penguraian (*parse*) dan validasi konfigurasi
-alih-alih mengabaikannya secara diam-diam.
+Konverter bertipe di hilir (`VerifyStrategy::from_attribute_value`,
+`VerificationLevel::from_annotation`, `VerifyAttr::from_attribute`) serta
+flag CLI `--mode` / `--ladder` / `--coord` menolak nama strategi yang tidak
+dikenal alih-alih mengabaikannya secara diam-diam (pengurai permukaan dan
+`Manifest::validate()` mentah menerima bentuk atribut/string sebarang).
 
 ---
 
@@ -384,22 +387,23 @@ diaudit.
 ## 6. DSL taktik {#6-the-tactic-dsl}
 
 Blok `proof { … }` adalah program kecil yang menghasilkan istilah kernel
-secara inkremental. Tata bahasanya mengenali 22 bentuk taktik bawaan
-(referensi lengkap di [Bukti](./proofs.md)):
+secara inkremental. Bentuk taktik bawaan yang dikenali oleh `grammar/verum.ebnf`
+dan `verum_fast_parser` (referensi lengkap di [Bukti](./proofs.md)):
 
 **Prosedur keputusan**: `auto`, `smt`, `omega`, `ring`, `field`,
-`simp`, `blast`, `decide`.
+`simp`, `blast`, `trivial`, `contradiction`, `unfold`, `exact`.
 
-**Struktural**: `assumption`, `intro`, `split`, `left`, `right`,
-`exists`, `witness`, `case`, `induction`.
+**Struktural**: `assumption`, `intro` / `intros`, `split`, `left`,
+`right`, `exists`, `witness`, `cases`, `induction`.
 
-**Kubikal / HoTT**: `refl`, `transport`, `path`, `glue`, `hcomp`.
+**Kubikal / HoTT**: `cubical`, `category_simp`, `category_law`,
+`descent_check` (ditambah `refl` untuk refleksivitas).
 
-**Kombinator**: `try`, `first`, `repeat`, `then`, `all`, `fail`,
-`orelse`, `;`, `|`.
+**Kombinator**: `try` / `try ... else`, `first`, `repeat`, `all_goals`,
+`focus`, `fail`, `;`, `|`.
 
 **Perancah (*Scaffolding*)**: `have`, `show`, `suffices`, `let`, `obtain`,
-`calc`, `using`, `apply`, `rewrite`.
+`calc`, `apply`, `rewrite` (pengubah `using` ditolak pada taktik bukti).
 
 **Pintu darurat (*Escape hatches*)**: `admit` (mengasumsikan tujuan, ditandai dalam sertifikat),
 `sorry` (mengasumsikan tujuan). Gunakan `verum audit --proof-honesty` dan

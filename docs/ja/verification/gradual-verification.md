@@ -4,7 +4,7 @@ title: "段階的検証"
 description: "Verum ドキュメント: 段階的検証"
 locale: "ja"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/ja/docs/verification/gradual-verification"
 ---
 
@@ -60,7 +60,7 @@ Verum における検証の意図は、**2 つの明確に分かれた層**を�
 
 ### 第 2 層 — 運用戦略（`VerifyStrategy`） {#layer-2-operational-strategy-verifystrategy}
 
-これは *ソルバと検証* の判断（どのバックエンドを使うか、タイムアウトをどの程度厳しくするか、ポートフォリオ競合を走らせるか、クロス検証を要求するか、運用的コヒーレンスを強制するか、ゴールを合成問題として扱うか）を駆動する、検証義務ごとの 13 戦略の列挙型 `Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize` です。`verum_smt::verify_strategy` に定義されており、ディスパッチは `BackendSwitcher::solve_with_strategy` に置かれています。
+これは *ソルバと検証* の判断（どのバックエンドを使うか、タイムアウトをどの程度厳しくするか、ポートフォリオ競合を走らせるか、クロス検証を要求するか、運用的コヒーレンスを強制するか、ゴールを合成問題として扱うか）を駆動する、検証義務ごとの 13 戦略の列挙型 `Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize` です。`verum_smt::verify_strategy` に定義されており、戦略を認識するスイッチャヘルパーは `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy` に置かれています。
 
 記述したすべての `@verify(strategy)` 属性は、*両方*の層へと射影されます — 大まかなグラデーションがパイプラインを制御し、細かな戦略がソルバを制御します。
 
@@ -80,7 +80,7 @@ Verum における検証の意図は、**2 つの明確に分かれた層**を�
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` に加え、2 つのソルバアダプタ双方が UNSAT を返す必要あり。不一致なら UNKNOWN | 重要コード、セキュリティ監査 |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + クロス検証とカーネル形成チェック（ネイティブ証明書は `.vproof` / `verum-native/1` を使用） | セキュリティ最重要コード、クロス検証付き監査 |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α 証明書 + 記号的 ε 主張。`\|P\|·\|φ\|` に対して多項式時間。CI ≤ 60 s | 弱コヒーレンス。本番フォールバック |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α 証明書 + 実行時 ε モニタ。トレース有界。CI ≤ 5 min | ハイブリッドコヒーレンス。実行時監視 |
+| `coherent_runtime`  | ω · 2 + 4      | Proof    | α 証明書 + 実行時 ε モニタ。トレース有界。CI ≤ 5 min | ハイブリッドコヒーレンス。実行時監視 |
 | `coherent`          | ω · 2 + 5      | Proof    | 108.T ブリッジを介した α/ε 双方向チェック。単一指数時間。CI ≤ 30 min | 完全な運用的コヒーレンスを要する安全性最重要コード |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | ゴールを合成問題として扱う。ケイパビリティルータが合成対応アダプタ（SyGuS ベース）へディスパッチ | プログラム合成、ホール補完、不変条件生成 |
 
@@ -108,10 +108,10 @@ Diakrisis の ν 不変量は可算順序数のレベルに存在します。Ver
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   は一時的に `self.current = BackendChoice::Portfolio` を設定し、対応可能なすべてのバックエンドを並列実行して最初の成功を採用し、呼び出し元のバックエンド設定を復元します。
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   （構造化された `ast_assertions` が渡されたときに `verum_verification::ladder_dispatch::dispatch_via_smt_solver` から呼び出されます。本番コンパイラの検証フェーズはまだ `SmtBackendSwitcher` を直接構築しません）は一時的に `BackendChoice::Portfolio` へ切り替え、対応可能なすべてのバックエンドを並列実行して最初の成功を採用し、呼び出し元のバックエンドを復元します。
 
-`certified` はさらに `solve_cross_validate` を経由します。これは 2 つの直交する検証手法を実行し、両者が食い違った場合にはハードなビルドエラーを発生させます — いずれかのパイプラインにおけるソルバのバグやエンコーディングの不一致はそのゲートで捕捉され、受理された定理へ黙って紛れ込むことはありません。
+`certified` はさらにポートフォリオ実行と `verum_smt::portfolio_executor::solve_cross_validate` を組み合わせます。これは 2 つの直交する検証手法を実行し、両者が食い違った場合にはハードエラーを発生させることで、ソルバやエンコーディングの不一致を受理された定理へ紛れ込ませることなく捕捉します。
 
 ### プロジェクトレベルのマッピング {#project-level-mapping}
 

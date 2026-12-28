@@ -4,7 +4,7 @@ title: Weryfikacja stopniowalna
 description: "Dokumentacja Verum: Weryfikacja stopniowalna."
 locale: "pl"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/pl/docs/verification/gradual-verification"
 ---
 
@@ -82,8 +82,9 @@ które steruje decyzjami *solvera i weryfikacji*: który backend wybrać,
 jak agresywny ustawić limit czasu, czy uruchamiać wyścig portfolio,
 czy wymagać walidacji krzyżowej, czy egzekwować koherencję operacyjną
 oraz czy traktować cel jako syntezę. Zdefiniowana w
-`verum_smt::verify_strategy`; dyspozycja znajduje się w
-`BackendSwitcher::solve_with_strategy`.
+`verum_smt::verify_strategy`; funkcje pomocnicze przełącznika uwzględniające
+strategię znajdują się w
+`verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`.
 
 Każdy napisany przez Ciebie atrybut `@verify(strategy)` jest rzutowany na
 *obie* warstwy — zgrubny gradient steruje potokiem, a szczegółowa
@@ -110,7 +111,7 @@ strategii podstawowych, trzy strategie *koherencji* oraz jedną strategię
 | `reliable`          | ω · 2 + 1           | Proof    | `thorough` + oba adaptery solverów muszą zwrócić UNSAT; każda rozbieżność → UNKNOWN | kod krytyczny, audyty bezpieczeństwa |
 | `certified`         | ω · 2 + 2           | Proof    | `reliable` + walidacja krzyżowa i sprawdzenia formacji w jądrze (natywne certyfikaty używają `.vproof` / `verum-native/1`) | kod krytyczny dla bezpieczeństwa, audyty z walidacją krzyżową |
 | `coherent_static`   | ω · 2 + 3           | Proof    | α-certyfikat + symboliczne twierdzenie ε; wielomianowe względem `\|P\|·\|φ\|`; CI ≤ 60 s | słaba koherencja; zapasowy wariant produkcyjny |
-| `coherent_runtime`  | ω · 2 + 4           | Hybrid   | α-certyfikat + monitor ε w czasie wykonania; ograniczone śladem; CI ≤ 5 min | koherencja hybrydowa; monitorowanie w czasie wykonania |
+| `coherent_runtime`  | ω · 2 + 4           | Proof    | α-certyfikat + monitor ε w czasie wykonania; ograniczone śladem; CI ≤ 5 min | koherencja hybrydowa; monitorowanie w czasie wykonania |
 | `coherent`          | ω · 2 + 5           | Proof    | dwukierunkowe sprawdzenie α/ε przez most 108.T; pojedynczo wykładnicze; CI ≤ 30 min | kod o krytycznym bezpieczeństwie wymagający pełnej koherencji operacyjnej |
 | `synthesize`        | ≤ ω · 3 + 1         | Proof    | traktuje cel jako problem syntezy; router możliwości kieruje go do adaptera zdolnego do syntezy (opartego na SyGuS) | synteza programów, wypełnianie dziur, generowanie niezmienników |
 
@@ -165,16 +166,20 @@ następująco:
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   tymczasowo ustawia `self.current = BackendChoice::Portfolio`, uruchamia
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   (wywoływane przez `verum_verification::ladder_dispatch::dispatch_via_smt_solver`,
+   gdy dostarczone są ustrukturyzowane `ast_assertions`; produkcyjne fazy
+   weryfikacji kompilatora nie konstruują jeszcze bezpośrednio
+   `SmtBackendSwitcher`)
+   tymczasowo przełącza się na `BackendChoice::Portfolio`, uruchamia
    równolegle każdy zdolny do obsługi backend, przyjmuje pierwszy
    sukces i przywraca backend wywołującego.
 
-Strategia `certified` dodatkowo przechodzi przez `solve_cross_validate`,
-które uruchamia dwie ortogonalne techniki weryfikacji i zgłasza twardy
-błąd kompilacji, jeśli się nie zgadzają — błąd solvera albo niezgodność
-kodowania w którymkolwiek z potoków zostają zatrzymane na tej bramce, a
-nie po cichu włączone do zaakceptowanego twierdzenia.
+Strategia `certified` dodatkowo łączy wykonanie portfolio z
+`verum_smt::portfolio_executor::solve_cross_validate`, które uruchamia dwie
+ortogonalne techniki weryfikacji i zgłasza twardy błąd, jeśli się nie
+zgadzają — wyłapując niezgodności solverów lub kodowania zamiast po cichu
+włączać je do zaakceptowanego twierdzenia.
 
 ### Mapowanie na poziomie projektu {#project-level-mapping}
 

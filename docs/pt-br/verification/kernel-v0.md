@@ -5,7 +5,7 @@ description: "Descrições de regras de bootstrap no lado do Verum, seu manifest
 slug: "/pt-br/docs/verification/kernel-v0"
 locale: "pt-br"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — a metateoria de bootstrap do Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -158,13 +158,14 @@ Cada arquivo é código-fonte Verum legível manualmente.
 Um arquivo representativo (`rules/k_var.vr`) contém:
 
 - O julgamento: `Γ ⊢ Var(n) : Γ[n]` para um contexto bem formado.
-- A codificação em Verum como `introduce_var`, retornando `Maybe<Derivation>` —
-  uma derivação de variável quando a consulta é bem-sucedida e `None` caso
+- A codificação em Verum `introduce_var` (definida em `judgment.vr` e
+  reexportada por `rules/k_var.vr`), retornando `Maybe<Derivation>` — uma
+  derivação de variável quando a consulta é bem-sucedida e `None` caso
   contrário.
-- Um lema de solidez: "se `K-Var` admite `(Γ, n)`, então `Γ[n]` é bem tipado em
-  `Γ`".
-- O descarregamento do lema: uma indução estrutural sobre o nível de de Bruijn do
-  contexto.
+- O teorema aritmético de solidez de limites de índice `k_var_sound`
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`),
+  anotado com `@verify(formal)` e `@kernel_discharge("kernel_var_strict")`
+  e descarregado via `proof by auto;`.
 
 Cada um dos 10 arquivos de regras tem a mesma estrutura — julgamento +
 codificação + lema + descarregamento ou admissão. Auditores leem o arquivo de

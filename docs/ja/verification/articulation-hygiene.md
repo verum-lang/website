@@ -4,7 +4,7 @@ title: "アーティキュレーション衛生（Articulation Hygiene）"
 description: "Verum ドキュメント: アーティキュレーション衛生（Articulation Hygiene）。"
 locale: "ja"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/ja/docs/verification/articulation-hygiene"
 ---
 
@@ -240,11 +240,11 @@ Verum が取るトレードオフは*網羅的な幅より一様性（uniformity
 | `verum_kernel::truncation` | HIT パスセル分解 `(loop_action, ω, base)` で使用される n-切断 `τ_{≤n}`（Lurie HTT 5.5.6） |
 
 §1 の `(Φ, κ, t)` 3 つ組は次のように直接対応します：
-- `Φ` ↔ `FactorisationSystem.left` クラス生成子、
+- `Φ` ↔ `FactorisationSystem.left_class_name` / `Factorisation.left_factor` クラス生成子、
 - `κ` ↔ `OrdinalDepth` カントール標準形（Cantor-normal-form）の値、
-- `t` ↔ `truncation::Truncated<n>` 終対象。
+- `t` ↔ `truncation::Truncation` レコード（`level: Ordinal` を保持）。
 
-コンパイラの監査パスは注釈付きの各宣言を走査し、カーネル API を通じて証人を抽出し、拒否時には `E_HYGIENE_*` 診断ファミリーを出力します。
+CLI の `verum audit --hygiene` および `--hygiene-strict` パスはプロジェクト宣言に対する AST ウォーカーであり、分解されていない生の `self` 参照を `E_HYGIENE_UNFACTORED_SELF` で拒否します（カーネル内の `verum_kernel::{factorisation, depth, truncation}` プリミティブとは独立しています）。
 
 ## 8. 関連資料 {#8-further-reading}
 

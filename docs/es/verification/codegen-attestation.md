@@ -5,7 +5,7 @@ description: "Atestación por pasada con descarga en el núcleo para las seis pa
 slug: "/es/docs/verification/codegen-attestation"
 locale: "es"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Atestación de generación de código — compilación verificada al estilo CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -291,8 +291,8 @@ El seguimiento de mecanización por área reside en
 se expone mediante tres opciones de auditoría:
 
 - `verum audit --htt-roadmap` — tabla de cobertura de mecanización de la teoría
-  de topos superiores (HTT) de Lurie (`Mechanised`, `Partial`, `AxiomCited`,
-  `Pending`).
+  de topos superiores (HTT) de Lurie (`Mechanised`, `Partial`, `SkeletonOnly`,
+  `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — tabla de cobertura de mecanización de categorías
   localmente presentables de Adámek-Rosický.
 - `verum audit --codegen-attestation` — rastreador de atestación de generación

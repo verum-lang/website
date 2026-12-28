@@ -5,7 +5,7 @@ description: "Descrizioni delle regole di bootstrap lato Verum, il relativo mani
 slug: "/it/docs/verification/kernel-v0"
 locale: "it"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — meta-teoria di bootstrap di Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -159,12 +159,13 @@ Ogni file è codice sorgente Verum leggibile a mano.
 Un file rappresentativo (`rules/k_var.vr`) fornisce:
 
 - Il giudizio: `Γ ⊢ Var(n) : Γ[n]` per un contesto ben formato.
-- La codifica Verum come `introduce_var`, che restituisce `Maybe<Derivation>` —
+- La codifica Verum `introduce_var` (definita in `judgment.vr` e
+  riesportata da `rules/k_var.vr`), che restituisce `Maybe<Derivation>` —
   una derivazione di variabile quando la ricerca ha successo, e `None` altrimenti.
-- Un lemma di correttezza: «se `K-Var` ammette `(Γ, n)`, allora `Γ[n]` è
-  ben tipizzato in `Γ`».
-- Lo scarico del lemma: un'induzione strutturale sul livello di de Bruijn
-  del contesto.
+- Il teorema aritmetico di correttezza dei limiti di indice `k_var_sound`
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`),
+  annotato con `@verify(formal)` e `@kernel_discharge("kernel_var_strict")`
+  e scaricato tramite `proof by auto;`.
 
 Ciascuno dei 10 file di regole ha la stessa struttura — giudizio +
 codifica + lemma + scarico o admit. Gli auditor leggono il file

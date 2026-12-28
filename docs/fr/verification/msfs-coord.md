@@ -4,7 +4,7 @@ title: "Coordonnée MSFS (Framework, ν, τ)"
 description: "Documentation Verum : Coordonnée MSFS (Framework, ν, τ)."
 locale: "fr"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "f07f11fdb1576129"
+canonicalSha256: "c10ad16c124fab5f"
 slug: "/fr/docs/verification/msfs-coord"
 ---
 
@@ -148,9 +148,11 @@ l’articulation neutre Actic :
 | `baez_dolan` | ω + 1 | n-catégories avec hypothèse de stabilisation. |
 | `owl2_fs` | 1 | Fragment décidable DL SROIQ ; premier ordre à profondeur modale bornée. |
 
-Les cadres définis par l’utilisateur retombent sur `(0, intensional)`. La
-table est *curatée* — les cadres communautaires demandent des entrées via
-le pipeline d’enregistrement `@framework` standard.
+Les cadres inconnus / définis par l’utilisateur correspondent à `MsfsCoordOrigin.Unregistered`
+(et `"diakrisis"` correspond à `MsfsCoordOrigin.MetaClassifier`), pour lesquels
+`coord_label()` renvoie `Maybe.None` plutôt qu’un tuple `(0, intensional)`
+par défaut. Le catalogue curaté dans `core/theory_interop/coord.vr` couvre
+actuellement 28 entrées de cadres plus `"diakrisis"`.
 
 ---
 
@@ -176,45 +178,50 @@ métriques matricielles bornées).
 | `baez_dolan` | intensional | L’infrastructure n-catégorique est intensionnelle. |
 | `owl2_fs` | intensional | L’arbre syntaxique DL transporte une information de chemin intensionnelle. |
 
-La fonction `coord_of(α)` renvoie `(α.framework, ν, τ)` —
-directement depuis la table de correspondance.
+La fonction `coord_of(α)` renvoie un `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }`
+où `origin` est `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier` ;
+appelez `coord_label(c)` pour projeter le `Maybe<MsfsLabel>` (`{ ordinal, tau }`).
 
 ---
 
 ## 5. La projection `theorem_coord` {#5-the-theoremcoord-projection}
 
 Un théorème dépend généralement de **plusieurs** axiomes de cadre.
-`theorem_coord` projette une liste de coordonnées MSFS vers la
-borne supérieure dans le treillis `(Set<Framework>, Ordinal, TauFlag)` :
+`theorem_coord` replie une liste de coordonnées MSFS en un
+`MsfsTheoremCoord` :
 
 ```verum
+public type MsfsLabel is {
+    public ordinal: Ordinal,
+    public tau:     Bool,      // true = intensionnel, false = extensionnel
+};
+
 public type MsfsTheoremCoord is {
-    frameworks: List<Text>,    // trié, dédupliqué
-    ordinal:    Ordinal,       // sup des dépendances
-    tau:        Bool,          // ∧ (intensionnel ssi toutes les dépendances sont intensionnelles)
+    dependencies:   List<MsfsCoord>,
+    dependency_max: Maybe<MsfsLabel>,
 };
 
 public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+public fn dependency_coords(t: MsfsTheoremCoord) -> List<MsfsCoord>;
+public fn dependency_label(t: MsfsTheoremCoord) -> Maybe<MsfsLabel>;
 ```
 
 Sémantique de treillis :
 
-- **`frameworks`** — réunion ensembliste des noms de cadres par axiome.
-  La liste est l’*empreinte* : quelles fondations Rich la preuve
-  habite.
-- **`ordinal`** — supremum (max lexicographique) des ordinaux par axiome.
-  Un théorème invoquant `lurie_htt` (ω) et `petz_classification` (2)
-  a ν = ω ; un théorème invoquant `schreiber_dcct` (ω+2) et `lurie_htt`
-  (ω) a ν = ω+2.
-- **`tau`** — *conjonctif* : un théorème n’est intensionnel que si
-  chaque dépendance est intensionnelle. Une seule dépendance extensionnelle
+- **`dependencies`** (`dependency_coords`) — préserve chaque `MsfsCoord`
+  d’entrée dans l’ordre avec son `MsfsCoordOrigin`.
+- **`dependency_max.ordinal`** — supremum (max lexicographique) des ordinaux
+  par axiome lorsque chaque dépendance possède une étiquette valide. Un théorème
+  invoquant `lurie_htt` (ω) et `petz_classification` (2) a ν = ω ; un théorème
+  invoquant `schreiber_dcct` (ω+2) et `lurie_htt` (ω) a ν = ω+2.
+- **`dependency_max.tau`** — *conjonctif* : un théorème n’est intensionnel
+  que si chaque dépendance est intensionnelle. Une seule dépendance extensionnelle
   bascule tout le théorème vers l’extensionnel — l’extensionnalité est l’élément
-  *absorbant* de la conjonction τ, reflétant le fait métathéorique
-  qu’un axiome extensionnel dans n’importe quel contexte
-  force son consommateur dans la tranche extensionnelle.
+  *absorbant* de la conjonction τ.
 
-Les théorèmes sans dépendances atterrissent à `(∅, 0, intensional)` — l’élément
-minimal du treillis, correspondant à la ligne de base du noyau seul.
+Les entrées vides — ou toute liste d’entrée contenant une entrée `Unregistered`,
+`MetaClassifier`, ou d’ordinal invalide — renvoient
+`dependency_max: Maybe.None` (`"Empty inputs have no maximum"`).
 
 ### 5.1 Exemple détaillé {#5-1-worked-example}
 
@@ -229,14 +236,17 @@ deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monoton
 
 let agg: MsfsTheoremCoord = theorem_coord(deps);
 
-// sup sur { ω, ω+2, 2 } = ω+2
-assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+// sup sur { ω, ω+2, 2 } = ω+2, et petz_classification est extensionnel (tau = false)
+match dependency_label(agg.clone()) {
+    Maybe.Some(label) => {
+        assert(ord_eq(label.ordinal, ord_omega_plus(2)));
+        assert(!label.tau);
+    },
+    Maybe.None => panic("expected complete dependency label"),
+}
 
-// petz_classification est extensionnel ⇒ tout le théorème est extensionnel
-assert(!agg.tau);
-
-// Trois cadres enregistrés.
-assert(agg.frameworks.len() == 3);
+// Trois dépendances enregistrées.
+assert(dependency_coords(agg).len() == 3);
 ```
 
 ---
@@ -246,16 +256,17 @@ assert(agg.frameworks.len() == 3);
 `verum audit --coord` parcourt chaque marqueur `@framework(name, "citation")`
 du projet (théorèmes, lemmes, corollaires, axiomes) et
 projette chaque cadre unique sur sa coordonnée `(Framework, ν, τ)`.
-La sortie brute regroupe par cadre avec bannière ν / τ ;
-la sortie JSON émet la paire structurée `(omega_coefficient,
-finite_offset)` afin que les consommateurs puissent trier lexicographiquement sans réanalyser
-le rendu Unicode.
+La sortie brute regroupe par cadre avec une section récapitulative par théorème ;
+la sortie JSON (`schema_version: 3`) émet `parsed_files`,
+`skipped_files`, `frameworks` (chacun avec `origin` et la paire structurée
+`ordinal_omega_coefficient` / `ordinal_finite_offset`),
+`per_theorem`, `malformed` et `invalid_verify` :
 
 ```bash
 $ verum audit --coord
          --> Computing MSFS coordinate (Framework, ν, τ) per theorem
 
-MSFS coordinate (Framework, ν, τ) per theorem
+Declared MSFS framework labels (Framework, ν, τ)
 ──────────────────────────────────────────────────
   Parsed 1 .vr file(s), skipped 0 unparseable file(s).
 
@@ -278,10 +289,13 @@ Sortie JSON (tronquée) :
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
+  "parsed_files": 1,
+  "skipped_files": 0,
   "frameworks": [
     {
       "framework": "lurie_htt",
+      "origin": "catalogue",
       "ordinal": "ω",
       "ordinal_omega_coefficient": 1,
       "ordinal_finite_offset": 0,
@@ -295,7 +309,10 @@ Sortie JSON (tronquée) :
         }
       ]
     }
-  ]
+  ],
+  "per_theorem": [],
+  "malformed": [],
+  "invalid_verify": []
 }
 ```
 

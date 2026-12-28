@@ -4,7 +4,7 @@ title: "Алгебраїчні типи даних"
 description: "Документація Verum: алгебраїчні типи даних."
 locale: "uk"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/uk/docs/verification/adt-encoding"
 ---
 
@@ -179,15 +179,20 @@ fn color_to_int(c: Color) -> Int
 
 ## Як заповнюється реєстр {#how-the-registry-is-populated}
 
-На початку кожного проходу верифікації `verify_cmd::verify_module` обходить
-кожен `ItemKind::Type` із тілом `TypeDeclBody::Variant` і збирає дві речі:
+На початку кожного проходу верифікації доведень
+`proof_verification::variants::ProofVariants::collect` обходить локальні та
+публічно змонтовані оголошення `ItemKind::Type` із тілом
+`TypeDeclBody::Variant`, після чого `ProofVariants::register_theorems`
+заповнює `ProofSearchEngine`:
 
-1. Список **аксіом неперетинності** (N·(N−1)/2 для кожного варіанта).
-   Передається рушію доведень через `register_axiom`; стверджується в кожному
+1. **Локальні скінченні нульарні варіанти** (`FiniteVariant::from_declaration`
+   із `constructors.len() > 1`) реєструються через
+   `engine.register_local_variant(finite)`, забезпечуючи попарну
+   неперетинність конструкторів і замкнену вичерпність у кожному
    контексті розв'язувача `try_smt_discharge`.
-2. Реєстр **(ім'я типу, імена конструкторів)**. Реєструється в рушії через
-   `register_variant_type`; використовується проходом опрацювання гіпотез
-   (`variant_exhaustiveness_hypotheses`), коли параметр теореми типізований як
+2. **Інші варіантні типи** реєструються через
+   `engine.register_variant_type(name, constructors)` і використовуються
+   проходом опрацювання гіпотез, коли параметр теореми типізований як
    варіант.
 
 Жодного жорсткого кодування стандартної бібліотеки — той самий механізм
@@ -215,12 +220,12 @@ fn color_to_int(c: Color) -> Int
 
 ## Вказівки щодо реалізації {#implementation-pointers}
 
-* Модуль `proof_verification`:
-  * `variant_disjointness_axioms(module)` — генерація аксіом.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — опрацювання гіпотез
-    для кожної теореми.
+* Модуль `proof_verification::variants` (`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — збирає локальні та змонтовані оголошення варіантів.
+  * `ProofVariants::register_theorems(engine)` — реєструє скінченні локальні варіанти та варіантні типи в рушії пошуку доведень.
+  * `ProofVariants::register_reflection(registry)` — реєструє імена варіантних типів для рефлексії уточнень.
 * Модуль `proof_search`:
-  * `ProofSearchEngine::register_axiom` — канал аксіом рівня модуля.
+  * `ProofSearchEngine::register_local_variant` — реєстрація неперетинності та вичерпності скінченних варіантів.
   * `ProofSearchEngine::register_variant_type` — реєстр варіантів.
   * `try_smt_discharge` — місце ствердження.
 * Модуль `translate`:

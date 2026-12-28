@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Nośniki biblioteki standardowej, trójwartościowe werdykty rozstrzygalności oraz poziomy weryfikacji dla spójności operacyjnej alpha-cert / epsilon-cert."
 locale: "pl"
 canonicalId: "verification/coherence"
-canonicalSha256: "7f0b2d102a49e4b1"
+canonicalSha256: "907b665d379d99b5"
 slug: "/pl/docs/verification/coherence"
 ---
 
@@ -57,13 +57,14 @@ standardową (`core.verify.level.VerificationLevel`):
 `core.verify.level.VerificationLevel` udostępnia 12 wariantów (`Runtime`,
 `Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
 `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), natomiast
-AST kompilatora `verum_ast::attr::VerificationMode` definiuje 13 wariantów
-(te same 12 plus `ComplexityTyped` dla `@verify(complexity_typed)`).
+AST kompilatora `verum_ast::attr::VerificationMode` definiuje 14 wariantów
+(te same 12 plus `ComplexityTyped` dla `@verify(complexity_typed)` oraz
+`Assume` dla `@verify(assume)`).
 
 Predykat `requires_coherence_checker(level)` zwraca `true` wtedy i tylko wtedy,
 gdy `level` jest jednym z trzech wariantów `Coherent`, co pozwala dyspozycji
-weryfikacji (`verum_smt::coherence`) kierować zobowiązania spójności
-operacyjnej osobno od standardowego portfolio SMT.
+weryfikacji odróżniać zobowiązania spójności operacyjnej od standardowego
+portfolio SMT.
 
 ## `core/verify/coherence.vr` — powierzchnia biblioteki standardowej {#core-verify-coherence-vr-stdlib-surface}
 

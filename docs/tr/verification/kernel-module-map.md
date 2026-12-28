@@ -5,7 +5,7 @@ description: "verum_kernel sandığındaki her modül, ne yaptığı, hangi güv
 slug: "/tr/docs/verification/kernel-module-map"
 locale: "tr"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # Çekirdek modül haritası {#kernel-module-map}
@@ -57,7 +57,7 @@ Sağlamlık için güvenilmesi gereken en küçük çekirdek:
 | `proof_checker` | İkame tabanlı Π/Σ/Id, birinci dereceden indeksli-tümevarımsal ve saydam `Let` denetleyicisi (17 kural): çift yönlü `infer` / `check`, evren yönetimi, yakıt sınırlı `whnf` ve yakalamadan kaçınan ikame. |
 | `proof_checker_nbe` | Kapanışlar ve düzey indeksli alıntılama kullanan değerlendirmeyle normalleştirme (NbE) denetleyicisi. Sağlanan yargılar üzerindeki tutarlılık denetimleri için [diferansiyel test](./two-kernel-architecture.md) belgesine bakın. |
 | `proof_checker_meta` | `shift_universes` ve `shift_universes_in_context` dahil evren yükseltme işlemleri. Bir terim dönüşümü kendi kendine tutarlılık teoremi tesis etmez. |
-| `support` | Paylaşılan `CoreTerm` normalleştirici ailesi (`NORMALIZE_STEP_LIMIT`-sınırlı bir sürücü üzerinde `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`), yakalamadan kaçınan `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, kübik yüz/aralık işaretçileri (`is_face_top` / `is_face_bot` / `is_interval_one`) ve kapalı-hata `replay_smt_cert` / `replay_smt_cert_with_obligation` zarf doğrulayıcıları (zarf şemasını/özetini doğrular ve `Err(KernelError::UnsupportedSmtCertificate)` döndürür). |
+| `support` | Paylaşılan `CoreTerm` normalleştirici ailesi (`NORMALIZE_STEP_LIMIT`-sınırlı bir sürücü üzerinde `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`), yakalamadan kaçınan `substitute`, `definitional_eq` / `definitional_eq_with_axioms` ve kapalı-hata `replay_smt_cert` / `replay_smt_cert_with_obligation` zarf doğrulayıcıları (zarf şemasını/özetini doğrular ve `Err(KernelError::UnsupportedSmtCertificate)` döndürür). Eş-lifleme ve aralık işlemleri `cofibration.rs` ve `interval.rs` içinde ayrı olarak yer alır. |
 | `term` | `CoreTerm` veri türü — kanıt terimi temsili. `Var` / `Constructor` / `Universe` / Π / Σ + kübik (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + iyileştirme + bölüm (`Quotient` / `QuotIntro` / `QuotElim`) + tümevarımsal (`Inductive` / `Elim`) + SMT zarfı (`SmtProof`) + çerçeve aksiyomu + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`) kapsayan 32 kurucu. |
 | `ctx` | Türleme bağlamı (`Context`) + çerçeve aksiyomu ilişkilendirmesi (`FrameworkId`). Yüzey: `extend` / `lookup` / `depth`; kayıtlı her aksiyom bir `FrameworkId` taşır, böylece `verum audit --framework-axioms` tam dış güven kümesini listeleyebilir. |
 | `errors` | `CheckError` / `KernelError` — çekirdeğin hata yüzeyi. |

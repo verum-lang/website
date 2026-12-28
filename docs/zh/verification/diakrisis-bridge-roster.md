@@ -4,7 +4,7 @@ title: Diakrisis 桥接清单
 description: 可信边界接口——将受预印本阻塞的类型论结果以显式、具名公认（admit）的形式引入 Verum 内核。
 locale: "zh"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/zh/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -180,16 +180,9 @@ per-theorem footprint:
 
 `verum export` 目前会在创建或修改输出文件之前**拒绝**外部证明目标（`lean`、`coq`、`agda`、`dedukti` 与 `metamath`，退出码 `106`），因为精确保持原命题语义的项目级翻译尚未启用。有关准入要求与当前启用的目标（`typed-ir` 与 `owl2-fs`），请参阅[证明导出](proof-export.md)。
 
-在内部的 `verum_codegen::proof_export` 渲染组件中，桥接公认被表示为显式的目标级假设，而非隐藏推导：
-
-| 目标渲染器 | 桥接公认的表示形式 |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...`（无定义体符号） |
-| Metamath | 对应标签处的 `$a` 公理语句 |
-
+`crates/verum_codegen/src/proof_export.rs` 目前降级处理 `CoreTerm`
+表达式（`CoreTerm::Axiom { name, .. }` 仅按符号名称发射），
+且不包含针对 `BridgeId` 或 `BridgeAudit` 的特定渲染逻辑。
 在外部证明导出满足完整命题语义保持与目标检查器回放之前，`verum audit --bridge-admits` 是记录桥接假设的权威审计轨迹。
 
 ## 将桥接升级为结构化算法 {#v3-promotion-roadmap}

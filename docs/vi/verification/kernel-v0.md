@@ -5,7 +5,7 @@ description: "Mô tả các quy tắc khởi động phía Verum, bảng kê c�
 slug: "/vi/docs/verification/kernel-v0"
 locale: "vi"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — siêu lý thuyết khởi động của Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -160,11 +160,13 @@ Mỗi tệp đều là mã nguồn Verum dễ đọc bằng mắt thường.
 Một tệp đại diện (`rules/k_var.vr`) cung cấp:
 
 - Phán đoán: `Γ ⊢ Var(n) : Γ[n]` cho một ngữ cảnh hợp dạng.
-- Mã hóa Verum dưới dạng `introduce_var`, trả về `Maybe<Derivation>` —
-  một dẫn xuất biến khi tra cứu thành công, và `None` nếu ngược lại.
-- Một bổ đề tính đúng đắn: "nếu `K-Var` tiếp nhận `(Γ, n)`, thì `Γ[n]`
-  hợp kiểu trong `Γ`".
-- Phép giải tỏa bổ đề: quy nạp cấu trúc trên mức de Bruijn của ngữ cảnh.
+- Mã hóa Verum `introduce_var` (được định nghĩa trong `judgment.vr` và
+  xuất lại bởi `rules/k_var.vr`), trả về `Maybe<Derivation>` — một
+  dẫn xuất biến khi tra cứu thành công, và `None` nếu ngược lại.
+- Định lý tính đúng đắn về biên chỉ số số học `k_var_sound`
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`),
+  được chú thích bằng `@verify(formal)` và `@kernel_discharge("kernel_var_strict")`
+  và được giải tỏa thông qua `proof by auto;`.
 
 Mỗi tệp trong số 10 tệp quy tắc đều có cùng cấu trúc — phán đoán +
 mã hóa + bổ đề + giải tỏa hoặc thừa nhận. Kiểm toán viên đọc tệp

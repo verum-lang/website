@@ -5,7 +5,7 @@ description: "Atestacja rozstrzygnięcia przez jądro dla każdego z sześciu pr
 slug: "/pl/docs/verification/codegen-attestation"
 locale: "pl"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Atestacja generowania kodu — weryfikowana kompilacja w stylu CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -296,7 +296,7 @@ flagi audytu:
 
 - `verum audit --htt-roadmap` — tabela pokrycia mechanizacji teorii
   wyższych toposów Lurie'ego (Higher Topos Theory; `Mechanised`,
-  `Partial`, `AxiomCited`, `Pending`).
+  `Partial`, `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — tabela pokrycia mechanizacji lokalnie
   prezentowalnych kategorii Adámka–Rosickiego.
 - `verum audit --codegen-attestation` — śledzenie atestacji

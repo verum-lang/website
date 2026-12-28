@@ -4,7 +4,7 @@ title: "표현 위생(Articulation Hygiene)"
 description: "Verum 문서: 표현 위생(Articulation Hygiene)."
 locale: "ko"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/ko/docs/verification/articulation-hygiene"
 ---
 
@@ -313,12 +313,14 @@ Verum이 택한 트레이드오프는 *넓이보다 일관성(uniformity over br
 | `verum_kernel::truncation` | `(loop_action, ω, base)` HIT 경로 셀 인수분해에 사용되는 n-절단(n-truncation) `τ_{≤n}`(Lurie HTT 5.5.6) |
 
 §1의 `(Φ, κ, t)` 삼중쌍은 다음과 직접 대응합니다.
-- `Φ` ↔ `FactorisationSystem.left` 클래스 생성자
+- `Φ` ↔ `FactorisationSystem.left_class_name` / `Factorisation.left_factor` 클래스 생성자
 - `κ` ↔ `OrdinalDepth` 칸토어 정규형 값
-- `t` ↔ `truncation::Truncated<n>` 말단 객체
+- `t` ↔ `truncation::Truncation` 레코드(`level: Ordinal`을 담음)
 
-컴파일러의 감사 패스는 애노테이션이 붙은 각 선언을 순회하고, 커널 API를
-통해 증거를 추출하며, 거부 시 `E_HYGIENE_*` 진단 계열을 발생시킵니다.
+CLI의 `verum audit --hygiene` 및 `--hygiene-strict` 패스는 프로젝트 선언을
+순회하는 AST 워커(walker)로서, 인수분해되지 않은 원시 `self` 참조를
+`E_HYGIENE_UNFACTORED_SELF`로 거부합니다(커널 내부의
+`verum_kernel::{factorisation, depth, truncation}` 원시 요소와는 별개).
 
 ## 8. 더 읽을거리 {#8-further-reading}
 

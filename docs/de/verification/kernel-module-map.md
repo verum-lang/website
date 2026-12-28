@@ -5,7 +5,7 @@ description: "Jedes Modul im Crate verum_kernel, seine Funktion, welches Vertrau
 slug: "/de/docs/verification/kernel-module-map"
 locale: "de"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # Kernel-Modulkarte {#kernel-module-map}
@@ -57,7 +57,7 @@ Das Minimum, dem für die Korrektheit (Soundness) vertraut werden muss:
 | `proof_checker` | Substitutionsbasierter Π/Σ/Id-, erststufiger indiziert-induktiver und transparenter `Let`-Prüfer (17 Regeln): bidirektionales `infer` / `check`, Universumsbehandlung, Fuel-begrenztes `whnf` und vermeidungsfreie (capture-avoiding) Substitution. |
 | `proof_checker_nbe` | Normalization-by-Evaluation-Prüfer mit Closures und ebenenindizierter Quotation. Siehe [Differenzialtests](./two-kernel-architecture.md) für Übereinstimmungsprüfungen bei bereitgestellten Urteilen (Judgments). |
 | `proof_checker_meta` | Universums-Lift-Operationen, einschließlich `shift_universes` und `shift_universes_in_context`. Eine Termtransformation begründet kein Theorem zur Selbstkonsistenz. |
-| `support` | Gemeinsame `CoreTerm`-Normalisierer-Familie (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` über einen durch `NORMALIZE_STEP_LIMIT` begrenzten Treiber), capture-avoiding `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, kubische Face-/Intervall-Marker (`is_face_top` / `is_face_bot` / `is_interval_one`) sowie die Fail-Closed-Envelope-Validatoren `replay_smt_cert` / `replay_smt_cert_with_obligation` (die Envelope-Schema/Hash validieren und `Err(KernelError::UnsupportedSmtCertificate)` zurückgeben). |
+| `support` | Gemeinsame `CoreTerm`-Normalisierer-Familie (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` über einen durch `NORMALIZE_STEP_LIMIT` begrenzten Treiber), capture-avoiding `substitute`, `definitional_eq` / `definitional_eq_with_axioms` sowie die Fail-Closed-Envelope-Validatoren `replay_smt_cert` / `replay_smt_cert_with_obligation` (die Envelope-Schema/Hash validieren und `Err(KernelError::UnsupportedSmtCertificate)` zurückgeben). Kofaserungs- und Intervalloperationen liegen separat in `cofibration.rs` und `interval.rs`. |
 | `term` | Der Datentyp `CoreTerm` — Beweisterm-Repräsentation. 32 Konstruktoren, die `Var` / `Constructor` / `Universe` / Π / Σ + Kubisch (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + Verfeinerung + Quotient (`Quotient` / `QuotIntro` / `QuotElim`) + Induktiv (`Inductive` / `Elim`) + SMT-Envelope (`SmtProof`) + Framework-Axiom + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`) abdecken. |
 | `ctx` | Typisierungskontext (`Context`) + Framework-Axiom-Attribuierung (`FrameworkId`). Oberfläche: `extend` / `lookup` / `depth`; jedes registrierte Axiom trägt eine `FrameworkId`, sodass `verum audit --framework-axioms` die vollständige externe Vertrauensmenge aufzählen kann. |
 | `errors` | `CheckError` / `KernelError` — die Fehleroberfläche des Kernels. |

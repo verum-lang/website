@@ -25,8 +25,11 @@ public fn probe_scalar_point() -> Int {
 
 If the point is itself a function, calling the result of the path application
 in the interpreter raises `callable ownership requires a declared function carrier`.
-Native compilation of the integer example leaves `verum_cubical_path_refl`
-and `verum_cubical_path_app` unresolved, so linking fails.
+Under native AOT lowering (`crates/verum_codegen/src/llvm/instruction.rs`),
+`CubicalSubOpcode::PathRefl` lowers directly to native IR
+(`lower_value_identity`), while `CubicalSubOpcode::PathApp` fails explicitly
+during LLVM lowering with `LlvmLoweringError::unsupported` rather than
+emitting unresolved link symbols.
 
 The source checker examines the operands of `@builtin_*` expressions,
 including closure bodies. It tracks borrows that a result can carry out of
@@ -192,14 +195,15 @@ Verum's cubical normaliser implements this computationally.
 `ua` is declared as a Verum axiom in `core/math/hott.vr`:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B)
+    ensures forall x: A. transport(result, x) == (e.forward)(x);
 ```
 
-Because `ua` is an axiom rather than a meta-intrinsic, every use of
-it is visible to `verum audit --framework-axioms` tooling at the
-proof-corpus level. With a concrete equivalence, transport along
-`ua(e)` reduces by the cubical normaliser's rules (eight of them,
-implemented in `verum_smt/src/cubical_tactic.rs`):
+Because `ua` is declared in `core/math/hott.vr` without a `@framework(...)`
+attribute, it is not reported by `verum audit --framework-axioms` (which
+enumerates `@framework`-annotated declarations). With a concrete
+equivalence, transport along `ua(e)` reduces by the cubical normaliser's
+rules (implemented in `verum_smt/src/cubical_tactic.rs`):
 
 ```verum
 let p = ua(int_to_nat_equiv);
@@ -334,25 +338,25 @@ inverse plus the full HoTT coherence package. The stdlib's
 
 ```verum
 public type Equiv<A, B> is {
-    forward:  fn(A) -> B,
-    backward: fn(B) -> A,
-    fwd:      fn(A) -> B,
-    bwd:      fn(B) -> A,
+    forward:  pure fn(A) -> B,
+    backward: pure fn(B) -> A,
+    fwd:      pure fn(A) -> B,
+    bwd:      pure fn(B) -> A,
     proof:    IsEquiv<A, B>,
 };
 ```
 
-The record stores four separate function values. Inside `core.math.hott`,
+The record stores four separate pure function values. Inside `core.math.hott`,
 `(e.forward)(a)` applies the function stored in `e.forward` to `a`.
 An importing module cannot read these private fields. The `proof` field
 carries the quasi-inverse witness `IsEquiv<A, B>`.
 
 ```verum
 public type IsEquiv<A, B> is {
-    forward:    fn(A) -> B,
-    inverse:    fn(B) -> A,
-    section:    fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
-    retraction: fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
+    forward:    pure fn(A) -> B,
+    inverse:    pure fn(B) -> A,
+    section:    pure fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
+    retraction: pure fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
     coherence:  /* HoTT coherence — the two ways of showing
                    f(g(f(a))) = f(a) agree */
 };
@@ -377,12 +381,12 @@ theorem circle_loop_squared_is_refl():
 ```
 
 `by cubical` dispatches to the cubical normaliser
-(`verum_smt::cubical_tactic`) which implements:
-
-- path reduction (the eight bullet-listed rules above);
-- transport normalisation along `refl` / `ua(e)` / `sym(ua(e))`;
-- HIT coherence checking for path-case branches;
-- glue / unglue reductions in the cubical normalizer.
+(`verum_smt::cubical_tactic`), which normalizes `lhs == rhs` equalities
+over `CubicalNorm` — covering path reduction (the eight rules above) and
+transport normalisation along `refl` / `ua(e)` / `sym(ua(e))`. General
+HIT path-case coherence checking and `Glue` / `Unglue` reductions are
+not implemented in `verum_smt::cubical_tactic` (strict derived Glue rules
+live separately in `verum_kernel::total_glue`).
 
 See `verum_smt/src/cubical_tactic.rs` for the routing.
 

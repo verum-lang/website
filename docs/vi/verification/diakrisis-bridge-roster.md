@@ -4,7 +4,7 @@ title: Danh sách cầu nối Diakrisis
 description: "Bề mặt ranh giới tin cậy — các thừa nhận tường minh có tên đưa các kết quả lý thuyết kiểu bị chặn bởi bản tiền ấn vào nhân Verum."
 locale: "vi"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/vi/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -282,18 +282,9 @@ per-theorem footprint:
 được bật. Xem [Xuất chứng minh](proof-export.md) để biết các yêu cầu tiếp
 nhận và những đích hiện đang bật (`typed-ir` và `owl2-fs`).
 
-Bên trong các thành phần kết xuất nội bộ `verum_codegen::proof_export`,
-các thừa nhận cầu nối được biểu diễn dưới dạng giả định tường minh ở cấp đích
-thay vì dẫn xuất ẩn:
-
-| Trình kết xuất đích | Biểu diễn của một thừa nhận cầu nối |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (ký hiệu không thân) |
-| Metamath | Phát biểu tiên đề `$a` tại nhãn tương ứng |
-
+`crates/verum_codegen/src/proof_export.rs` hiện hạ bậc các biểu thức `CoreTerm`
+(`CoreTerm::Axiom { name, .. }` chỉ được phát ra theo tên ký hiệu)
+và không chứa logic kết xuất đặc thù cho `BridgeId` hay `BridgeAudit`.
 Cho đến khi việc xuất chứng minh ngoài đáp ứng đầy đủ tính bảo toàn phát
 biểu và phát lại bằng trình kiểm tra đích, `verum audit --bridge-admits` là
 dấu vết kiểm toán có thẩm quyền cho các giả định cầu nối.

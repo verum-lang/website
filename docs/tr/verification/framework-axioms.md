@@ -4,7 +4,7 @@ title: Çerçeve Aksiyomları
 description: "Dış matematiksel sonuçların açık atıfla güvenilir aksiyomlar olarak varsayılması ve ortaya çıkan güven sınırının verum audit --framework-axioms ile listelenmesi."
 locale: "tr"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/tr/docs/verification/framework-axioms"
 ---
 
@@ -99,21 +99,22 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
 
    | Tanımlayıcı               | Kaynak                                                    | Stdlib dosyası                                       | Aksiyomlar |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-----------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8          |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7          |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5          |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Teorem 1.1                    | `core/math/frameworks/connes_reconstruction.vr`      | 8          |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4          |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8          |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4          |
-   | `diakrisis`               | Diakrisis temel teoremleri (108.T α/ε ikililik çekirdeği) | `core/math/frameworks/diakrisis.vr`                  | 6          |
+   | `diakrisis`               | Diakrisis temel teoremleri (108.T α/ε ikililik çekirdeği) | `core/math/frameworks/diakrisis.vr`                  | 5          |
    | `diakrisis_acts`          | Diakrisis Eylemler listesi (Articulation Calculus eylemleri) | `core/math/frameworks/diakrisis_acts.vr`             | 16         |
    | `diakrisis_biadjunction`  | Diakrisis ikili eşlenik teoremleri                        | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2          |
    | `diakrisis_extensions`    | Diakrisis temel genişlemeleri                             | `core/math/frameworks/diakrisis_extensions.vr`       | 4          |
-   | `diakrisis_stack_model`   | Diakrisis yığın-modeli teoremleri                         | `core/math/frameworks/diakrisis_stack_model.vr`      | 6          |
+   | `diakrisis_stack_model`   | Diakrisis yığın-modeli teoremleri                         | `core/math/frameworks/diakrisis_stack_model.vr`      | 5          |
 
    Standart kütüphane, çok modüllü çerçeve paketlerinin (`owl2_fs/`, `msfs/`
    ve `bounded_arithmetic/`) yanında `core/math/frameworks/` altında **11 tek
-   dosyalı çerçeve genelinde 71 çerçeve aksiyomu** sağlar.
+   dosyalı çerçeve genelinde 68 çerçeve aksiyomu** (artı
+   `core/math/frameworks/registry.vr` içinde 2 aksiyom) sağlar.
    Yeni bir çerçeve eklemek, `core/math/frameworks/` içine yeni bir dosya
    bırakmaktan ve kanıtlardan ona atıfta bulunmaktan ibarettir. Denetim CLI'ı
    bunları otomatik olarak keşfeder; `verum audit --framework-axioms` tam

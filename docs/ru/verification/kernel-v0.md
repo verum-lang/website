@@ -5,7 +5,7 @@ description: "Описания правил начальной загрузки 
 slug: "/ru/docs/verification/kernel-v0"
 locale: "ru"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — метатеория начальной загрузки Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -160,12 +160,13 @@ core/verify/kernel_v0/
 Типовой файл (`rules/k_var.vr`) содержит:
 
 - Суждение: `Γ ⊢ Var(n) : Γ[n]` для корректно сформированного контекста.
-- Кодировку на Verum в виде `introduce_var`, возвращающей `Maybe<Derivation>` —
+- Кодировку на Verum `introduce_var` (определённую в `judgment.vr` и
+  реэкспортируемую из `rules/k_var.vr`), возвращающую `Maybe<Derivation>` —
   вывод переменной при успешном поиске и `None` в противном случае.
-- Лемму корректности: «если `K-Var` допускает `(Γ, n)`, то `Γ[n]`
-  корректно типизирован в `Γ`».
-- Закрытие леммы: структурная индукция по
-  уровню де Брёйна в контексте.
+- Теорему корректности арифметических границ индексов `k_var_sound`
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`),
+  аннотированную `@verify(formal)` и `@kernel_discharge("kernel_var_strict")`
+  и закрытую с помощью `proof by auto;`.
 
 Каждый из 10 файлов правил имеет ту же структуру — суждение +
 кодировка + лемма + закрытие или допущение (admit). Аудиторы читают файл

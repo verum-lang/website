@@ -4,7 +4,7 @@ title: "Контрприклади"
 description: "Документація Verum: контрприклади."
 locale: "uk"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "1a6ee1f7b5cc4d6c"
+canonicalSha256: "bf7af15b95beec54"
 slug: "/uk/docs/verification/counterexamples"
 ---
 
@@ -179,8 +179,9 @@ Verum застосовує мінімізацію у дві фази — одн�
 це помилки, адже ми б приховали релевантну змінну).
 
 **Фаза 2: мінімізація методом дельта-налагодження**
-(`CounterExampleMinimizer::minimize`, до якого звертається
-`CounterExampleAnalyzer::minimize`). Вона приймає переданий викликачем
+(`CounterExampleMinimizer::minimize`, у парі зі спорідненим класифікатором
+`CounterExampleCategorizer` у `verum_smt::counterexample`). Вона приймає
+переданий викликачем
 предикат `is_failing` і відкидає присвоєння по одному, залишаючи змінну
 лише тоді, коли її видалення припиняє провал зобов'язання. Саме в
 предикаті відбувається повторне розв'язання, тому як вартість, так і
@@ -255,29 +256,15 @@ Verum застосовує мінімізацію у дві фази — одн�
   іменованої категорії без шаблону швидкого виправлення виявиться тут.
 
 Кожен варіант має поле `display_name` (наприклад, `"Division by Zero"`,
-`"Index Out of Bounds"`), яке спільно використовують формат JSON і
-людиночитний вивід — єдине джерело істини для людиночитної мітки категорії.
-Застаріла реалізація `Display`, яка раніше жорстко задавала шість рядків
-відображення прямо в коді, тепер зводиться до одного рядка, який читає з
-таблиці `FailureCategory::meta()`.
+`"Index Out of Bounds"`) через таблицю `FailureCategory::meta()`
+(`FailureCategoryMeta`), яку реалізація `Display` читає безпосередньо як
+єдине джерело істини для людиночитної мітки категорії.
 
-Категорія експортується у форматі JSON як поле `category` разом із набором
-прапорців для конкретного варіанта:
-
-```json
-{
-  "schema_version": 1,
-  "category": {
-    "name": "division_by_zero",
-    "display_name": "Division by Zero",
-    "is_arithmetic_failure": true,
-    "is_memory_failure": false,
-    "has_quickfix_pattern": true,
-    "is_catch_all": false
-  },
-  ...
-}
-```
+`FailureCategory` і `FailureCategoryMeta` — це типи Rust у пам'яті в
+`crates/verum_smt/src/counterexample.rs` (жоден із них наразі не виводить
+`serde::Serialize`); експорт звітів CLI (`verum verify --export`) видає
+`counterexample` як простий `Option<String>` поряд із метаданими
+діагностики, а не як структурований JSON-об'єкт `category`.
 
 Плагіни IDE, які хочуть відображати фільтр «показувати лише відмови безпеки
 пам'яті», або панель CI, яка хоче окремо підраховувати регресії в

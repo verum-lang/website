@@ -5,7 +5,7 @@ description: "verum_kernel crate 中每個模組的功能、承載的信任層�
 slug: "/zh-tw/docs/verification/kernel-module-map"
 locale: "zh-tw"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # 核心模組對照表 {#kernel-module-map}
@@ -51,7 +51,7 @@ fn main() {
 | `proof_checker` | 基於替換的 Π/Σ/Id、一階索引歸納型別與透明 `Let` 檢查器（17 條規則）：雙向 `infer` / `check`、宇宙處理、受燃料限制的 `whnf` 以及避免捕捉的替換。 |
 | `proof_checker_nbe` | 採用閉包與層級索引引用（level-indexed quotation）的依求值正規化（Normalization-by-evaluation）檢查器。關於所提供判斷的一致性檢查，請參閱[差異測試](./two-kernel-architecture.md)。 |
 | `proof_checker_meta` | 宇宙提升操作，包含 `shift_universes` 與 `shift_universes_in_context`。項變換本身並不構成自我一致性的定理。 |
-| `support` | 共用的 `CoreTerm` 正規化器家族（在受 `NORMALIZE_STEP_LIMIT` 限制的驅動程式上執行的 `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`）、避免捕捉的 `substitute`、`definitional_eq` / `definitional_eq_with_axioms`、立方體面／區間標記（`is_face_top` / `is_face_bot` / `is_interval_one`），以及失效關閉的 `replay_smt_cert` / `replay_smt_cert_with_obligation` 封套驗證器（驗證封套結構描述／雜湊並回傳 `Err(KernelError::UnsupportedSmtCertificate)`）。 |
+| `support` | 共用的 `CoreTerm` 正規化器家族（在受 `NORMALIZE_STEP_LIMIT` 限制的驅動程式上執行的 `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`）、避免捕捉的 `substitute`、`definitional_eq` / `definitional_eq_with_axioms`，以及失效關閉的 `replay_smt_cert` / `replay_smt_cert_with_obligation` 封套驗證器（驗證封套結構描述／雜湊並回傳 `Err(KernelError::UnsupportedSmtCertificate)`）。餘纖維化與區間操作另置於 `cofibration.rs` 與 `interval.rs`。 |
 | `term` | `CoreTerm` 資料型別——證明項的表示法。包含 32 個建構子，涵蓋 `Var` / `Constructor` / `Universe` / Π / Σ + 立方（`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`）+ 精化 + 商型別（`Quotient` / `QuotIntro` / `QuotElim`）+ 歸納（`Inductive` / `Elim`）+ SMT 封套（`SmtProof`）+ 框架公理 + Diakrisis（`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`）。 |
 | `ctx` | 型別環境（`Context`）+ 框架公理歸屬（`FrameworkId`）。介面：`extend` / `lookup` / `depth`；每條註冊的公理皆帶有 `FrameworkId`，使 `verum audit --framework-axioms` 得以列舉完整的外部信任集合。 |
 | `errors` | `CheckError` / `KernelError`——核心的錯誤介面。 |

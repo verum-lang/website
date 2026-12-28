@@ -4,7 +4,7 @@ title: "Dualna biblioteka standardowa OC / DC (Actic)"
 description: "Dokumentacja Verum: dualna biblioteka standardowa OC / DC (Actic)."
 locale: "pl"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "503fdfed7719e2af"
+canonicalSha256: "07849019cb695f89"
 slug: "/pl/docs/verification/actic-dual"
 ---
 
@@ -232,9 +232,10 @@ public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
 `canonicalise` zwija sąsiednie ciągi obserwacji (idempotentność
-`ε_observe ∘ ε_observe = ε_observe`), zachowuje rangę aktywacji oraz
-zachowuje artykulację. `gauge_equivalent` rozstrzyga równoważność
-poprzez redukcję obu stron do postaci kanonicznej.
+`ε_observe ∘ ε_observe = ε_observe`), zachowuje `activation_rank`, gdy
+`steps` jest niepuste (zerując `activation_rank = 0`, gdy `steps` jest
+puste), oraz zachowuje artykulację. `gauge_equivalent` rozstrzyga
+równoważność poprzez redukcję obu stron do postaci kanonicznej.
 
 ### 4.4 Audyt ε {#4-4-ε-audit}
 
@@ -420,11 +421,14 @@ zaufania zob. [mapa modułów jądra](./kernel-module-map.md)):
 | `verum_kernel::diakrisis_bridge` | Zaufana granica dla uniwersalnego `canonicalize` reguły `K-Round-Trip`. Każde przyjęcie `BridgeId` wskazuje konkretny wynik preprintu Diakrisis (akapit + numer twierdzenia) — np. `BridgeId::ConfluenceOfModalRewrite` cytuje twierdzenie Diakrisis 16.10. Gdy preprint zostanie sfinalizowany, a wynik trafi jako algorytm strukturalny, odpowiednie przyjęcie jest usuwane, a miejsca wywołania są ponownie sprawdzane względem wyprowadzalnego już lematu. |
 | `verum_kernel::adjoint_functor` | Pary sprzężone L ⊣ R — infrastruktura kategoryjna konkretyzowana przez parę α ⊣ ε. |
 
-Bramki `verum audit --bridge-discharge` oraz
-`verum audit --bridge-admits` wyliczają każde aktywne przyjęcie
-`BridgeId`, udostępniając manifest zobowiązań IOU dla każdego wydania,
-aby użytkownicy mogli śledzić, które wyniki preprintów Diakrisis są
-nadal przyjęte, a które zostały rozstrzygnięte. Zob.
+Bramka `verum audit --bridge-admits` wylicza każde aktywne przyjęcie
+`BridgeId` (`verum_kernel::round_trip::enumerate_bridge_admits`),
+udostępniając manifest zobowiązań IOU dla każdego wydania, aby
+użytkownicy mogli śledzić, które wyniki preprintów Diakrisis są nadal
+przyjęte, a które zostały rozstrzygnięte. Niezależnie od tego,
+`verum audit --bridge-discharge` przechodzi po miejscach wywołania
+`apply kernel_*_strict(args)` i odtwarza wywołania z argumentami
+literałowymi poprzez `verum_kernel::dispatch_intrinsic`. Zob.
 [Protokół audytu](../architecture-types/audit-protocol.md).
 
 - Diakrisis rozdz. 12-actic — nadrzędna specyfikacja implementowana

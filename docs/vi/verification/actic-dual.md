@@ -4,7 +4,7 @@ title: "Thư viện chuẩn đối ngẫu OC / DC (Actic)"
 description: "Tài liệu Verum: Thư viện chuẩn đối ngẫu OC / DC (Actic)."
 locale: "vi"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "503fdfed7719e2af"
+canonicalSha256: "07849019cb695f89"
 slug: "/vi/docs/verification/actic-dual"
 ---
 
@@ -226,8 +226,9 @@ public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
 `canonicalise` gộp các đoạn quan sát liền kề (tính lũy đẳng của
-`ε_observe ∘ ε_observe = ε_observe`), bảo toàn hạng kích hoạt và bảo
-toàn biểu đạt. `gauge_equivalent` quyết định tính tương đương bằng cách
+`ε_observe ∘ ε_observe = ε_observe`), bảo toàn `activation_rank` khi
+`steps` khác rỗng (đặt lại `activation_rank = 0` khi `steps` rỗng),
+và bảo toàn biểu đạt. `gauge_equivalent` quyết định tính tương đương bằng cách
 rút gọn cả hai vế về dạng chính tắc.
 
 ### 4.4 Kiểm toán ε {#4-4-ε-audit}
@@ -407,11 +408,13 @@ Hệ thống hai chiều α/ε nằm trong ba mô-đun nhân
 | `verum_kernel::diakrisis_bridge` | Biên tin cậy cho phép chuẩn hóa phổ dụng của K-Round-Trip. Mỗi mục chấp nhận `BridgeId` nêu tên một kết quả cụ thể trong bản tiền ấn Diakrisis (đoạn + số hiệu định lý) — ví dụ `BridgeId::ConfluenceOfModalRewrite` trích dẫn Định lý 16.10 của Diakrisis. Khi bản tiền ấn hoàn tất và kết quả trở thành thuật toán cấu trúc, mục chấp nhận tương ứng được gỡ bỏ và các điểm gọi được kiểm tra lại theo bổ đề nay đã có thể suy dẫn. |
 | `verum_kernel::adjoint_functor` | Các cặp hàm tử liên hợp L ⊣ R — hạ tầng phạm trù mà cặp α ⊣ ε thể hiện. |
 
-Các cổng `verum audit --bridge-discharge` và
-`verum audit --bridge-admits` liệt kê mọi mục chấp nhận `BridgeId` đang
-hoạt động, xuất ra bản kê khai IOU cho mỗi bản phát hành để người dùng
-có thể theo dõi kết quả tiền ấn Diakrisis nào vẫn đang được chấp nhận
-so với đã được giải tỏa. Xem
+Cổng `verum audit --bridge-admits` liệt kê mọi mục chấp nhận
+`BridgeId` đang hoạt động (`verum_kernel::round_trip::enumerate_bridge_admits`),
+xuất ra bản kê khai IOU cho mỗi bản phát hành để người dùng có thể theo dõi
+kết quả tiền ấn Diakrisis nào vẫn đang được chấp nhận so với đã được giải tỏa.
+Riêng biệt, `verum audit --bridge-discharge` duyệt qua các điểm gọi
+`apply kernel_*_strict(args)` và phát lại các lời gọi có đối số hằng qua
+`verum_kernel::dispatch_intrinsic`. Xem
 [Giao thức kiểm toán](../architecture-types/audit-protocol.md).
 
 - Diakrisis Ch 12-actic — đặc tả thượng nguồn mà lớp này hiện thực hóa.

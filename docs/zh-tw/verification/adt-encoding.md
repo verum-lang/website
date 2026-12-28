@@ -4,7 +4,7 @@ title: "代數資料型別"
 description: "Verum 說明文件：代數資料型別。"
 locale: "zh-tw"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/zh-tw/docs/verification/adt-encoding"
 ---
 
@@ -162,14 +162,16 @@ fn color_to_int(c: Color) -> Int
 
 ## 登錄檔的填充方式 {#how-the-registry-is-populated}
 
-在每次驗證通道（pass）開始時，`verify_cmd::verify_module` 會走訪每個具有
-`TypeDeclBody::Variant` 主體的 `ItemKind::Type`，並收集兩項資料：
+在每次證明驗證通道（pass）開始時，`proof_verification::variants::ProofVariants::collect`
+會走訪本地與公開掛載（publicly mounted）、帶有 `TypeDeclBody::Variant` 主體的
+`ItemKind::Type` 宣告，接著由 `ProofVariants::register_theorems` 填充
+`ProofSearchEngine`：
 
-1. 一組**互斥公理**（每個變體型別 *N·(N−1)/2* 條）。透過 `register_axiom`
-   傳遞給證明引擎；於每次 `try_smt_discharge` 求解器上下文中斷言。
-2. 一個 **(型別名稱, 建構子名稱清單)** 登錄檔。透過 `register_variant_type`
-   登錄至引擎；當定理參數的型別為變體時，由假設推敲通道
-   （`variant_exhaustiveness_hypotheses`）查詢使用。
+1. **本地有限零元變體**（`FiniteVariant::from_declaration` 且 `constructors.len() > 1`）
+   會透過 `engine.register_local_variant(finite)` 登錄，在每次 `try_smt_discharge`
+   求解器上下文中提供成對建構子互斥性與封閉窮盡性。
+2. **其他變體型別**會透過 `engine.register_variant_type(name, constructors)` 登錄，
+   並在定理參數的型別為變體時，由假設推敲通道查詢使用。
 
 不對標準程式庫進行硬編碼——同一套機制無差別地套用於使用者自訂型別、
 標準程式庫型別（`Maybe`、`Result`）以及外部語料庫型別。
@@ -190,11 +192,12 @@ fn color_to_int(c: Color) -> Int
 
 ## 實作指標 {#implementation-pointers}
 
-* `proof_verification` 模組：
-  * `variant_disjointness_axioms(module)`——公理發出。
-  * `variant_exhaustiveness_hypotheses(theorem, map)`——逐定理假設推敲。
+* `proof_verification::variants` 模組（`crates/verum_compiler/src/phases/proof_verification/variants.rs`）：
+  * `ProofVariants::collect(module, mounted)`——收集本地與已掛載的變體宣告。
+  * `ProofVariants::register_theorems(engine)`——在證明搜尋引擎上登錄有限本地變體與變體型別。
+  * `ProofVariants::register_reflection(registry)`——為精化反射登錄變體型別名稱。
 * `proof_search` 模組：
-  * `ProofSearchEngine::register_axiom`——模組層級公理通道。
+  * `ProofSearchEngine::register_local_variant`——有限變體互斥性與窮盡性登錄。
   * `ProofSearchEngine::register_variant_type`——變體登錄檔。
   * `try_smt_discharge`——斷言位置。
 * `translate` 模組：

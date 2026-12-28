@@ -4,7 +4,7 @@ title: Registro dei bridge Diakrisis
 description: "Superficie del confine fidato — admit espliciti e denominati che espongono nel kernel Verum risultati di teoria dei tipi dipendenti da preprint."
 locale: "it"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/it/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -288,18 +288,10 @@ preservi gli enunciati non è ancora abilitata. Consulta [Esportazione delle
 prove](proof-export.md) per i requisiti di ammissione e i target attualmente
 abilitati (`typed-ir` e `owl2-fs`).
 
-All'interno dei componenti interni di rendering `verum_codegen::proof_export`,
-gli admit di bridge sono rappresentati come assunzioni esplicite a livello di
-target anziché derivazioni nascoste:
-
-| Renderer di destinazione | Rappresentazione di un admit di bridge |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (simbolo privo di corpo) |
-| Metamath | istruzione di assioma `$a` all'etichetta corrispondente |
-
+`crates/verum_codegen/src/proof_export.rs` abbassa attualmente le espressioni
+`CoreTerm` (`CoreTerm::Axiom { name, .. }` emessi solo per nome del simbolo) e
+non contiene alcuna logica di rendering specifica per `BridgeId` o
+`BridgeAudit`.
 Finché l'esportazione di prove verso sistemi esterni non soddisferà la piena
 preservazione degli enunciati e il replay del verificatore target,
 `verum audit --bridge-admits` costituisce la traccia di audit autorevole per le

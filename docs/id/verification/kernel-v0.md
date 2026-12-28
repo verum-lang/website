@@ -5,7 +5,7 @@ description: "Deskripsi aturan bootstrap sisi-Verum, manifesnya, dan batas antar
 slug: "/id/docs/verification/kernel-v0"
 locale: "id"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — meta-teori bootstrap Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -160,12 +160,13 @@ Setiap berkas adalah sumber Verum yang dapat dibaca secara manual.
 Sebuah berkas representatif (`rules/k_var.vr`) mengirimkan:
 
 - Keputusan (judgment): `Γ ⊢ Var(n) : Γ[n]` untuk konteks yang terbentuk dengan baik.
-- Pengkodean Verum sebagai `introduce_var`, mengembalikan `Maybe<Derivation>` —
+- Pengkodean Verum `introduce_var` (didefinisikan di `judgment.vr` dan
+  diekspor ulang oleh `rules/k_var.vr`), mengembalikan `Maybe<Derivation>` —
   derivasi variabel ketika pencarian berhasil, dan `None` jika sebaliknya.
-- Lema keabsahan: "jika `K-Var` menerima `(Γ, n)`, maka `Γ[n]`
-  bertipe baik dalam `Γ`".
-- Penuntasan lema: induksi struktural pada tingkat de Bruijn
-  konteks tersebut.
+- Teorema keabsahan batas-indeks aritmetika `k_var_sound`
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`),
+  yang dianotasi dengan `@verify(formal)` dan `@kernel_discharge("kernel_var_strict")`
+  serta dituntaskan melalui `proof by auto;`.
 
 Masing-masing dari 10 berkas aturan memiliki struktur yang sama — keputusan +
 pengkodean + lema + penuntasan atau admit. Auditor membaca berkas tersebut

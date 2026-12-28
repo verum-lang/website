@@ -4,7 +4,7 @@ title: "Tọa độ MSFS (Framework, ν, τ)"
 description: "Tài liệu Verum: Tọa độ MSFS (Framework, ν, τ)."
 locale: "vi"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "f07f11fdb1576129"
+canonicalSha256: "c10ad16c124fab5f"
 slug: "/vi/docs/verification/msfs-coord"
 ---
 
@@ -146,9 +146,11 @@ khớp Actic trung tính:
 | `baez_dolan` | ω + 1 | n-phạm trù với giả thuyết ổn định hóa. |
 | `owl2_fs` | 1 | Phân mảnh khả quyết SROIQ DL; bậc nhất với độ sâu hình thái bị chặn. |
 
-Các khung do người dùng định nghĩa rơi về `(0, nội hàm)`. Bảng này
-được *tuyển chọn* — các khung cộng đồng yêu cầu thêm mục thông qua
-quy trình đăng ký `@framework` chuẩn.
+Các khung không xác định / do người dùng định nghĩa ánh xạ tới `MsfsCoordOrigin.Unregistered`
+(và `"diakrisis"` ánh xạ tới `MsfsCoordOrigin.MetaClassifier`), mà với chúng
+`coord_label()` trả về `Maybe.None` thay vì bộ mặc định `(0, intensional)`.
+Danh mục được tuyển chọn trong `core/theory_interop/coord.vr` hiện
+bao gồm 28 mục khung cộng thêm `"diakrisis"`.
 
 ---
 
@@ -174,44 +176,50 @@ metric ma trận bị chặn).
 | `baez_dolan` | nội hàm | Hạ tầng n-phạm trù mang tính nội hàm. |
 | `owl2_fs` | nội hàm | Cây cú pháp DL mang thông tin đường dẫn nội hàm. |
 
-Hàm `coord_of(α)` trả về `(α.framework, ν, τ)` —
-trực tiếp từ bảng tra cứu.
+Hàm `coord_of(α)` trả về một `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }`
+trong đó `origin` là `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`;
+gọi `coord_label(c)` để chiếu ra `Maybe<MsfsLabel>` (`{ ordinal, tau }`).
 
 ---
 
 ## 5. Phép chiếu `theorem_coord` {#5-the-theoremcoord-projection}
 
 Một định lý thường phụ thuộc vào **nhiều** tiên đề khung.
-`theorem_coord` chiếu một danh sách tọa độ MSFS lên
-cận trên trong dàn `(Set<Framework>, Ordinal, TauFlag)`:
+`theorem_coord` gộp một danh sách tọa độ MSFS thành một
+`MsfsTheoremCoord`:
 
 ```verum
+public type MsfsLabel is {
+    public ordinal: Ordinal,
+    public tau:     Bool,      // true = nội hàm, false = ngoại diên
+};
+
 public type MsfsTheoremCoord is {
-    frameworks: List<Text>,    // đã sắp xếp, loại bỏ trùng lặp
-    ordinal:    Ordinal,       // cận trên đúng của các phụ thuộc
-    tau:        Bool,          // ∧ (nội hàm khi và chỉ khi mọi phụ thuộc đều nội hàm)
+    dependencies:   List<MsfsCoord>,
+    dependency_max: Maybe<MsfsLabel>,
 };
 
 public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+public fn dependency_coords(t: MsfsTheoremCoord) -> List<MsfsCoord>;
+public fn dependency_label(t: MsfsTheoremCoord) -> Maybe<MsfsLabel>;
 ```
 
 Ngữ nghĩa lý thuyết dàn:
 
-- **`frameworks`** — hợp tập hợp của tên khung theo từng tiên đề.
-  Danh sách này là *dấu vết*: định lý cư trú trong những nền tảng Rich nào.
-- **`ordinal`** — cận trên đúng (cực đại từ điển) của các số thứ tự theo từng tiên đề.
-  Một định lý viện dẫn `lurie_htt` (ω) và `petz_classification` (2)
-  có ν = ω; một định lý viện dẫn `schreiber_dcct` (ω+2) và `lurie_htt`
-  (ω) có ν = ω+2.
-- **`tau`** — *hội*: một định lý là nội hàm chỉ khi
+- **`dependencies`** (`dependency_coords`) — bảo toàn mọi `MsfsCoord`
+  đầu vào theo đúng thứ tự cùng với `MsfsCoordOrigin` của nó.
+- **`dependency_max.ordinal`** — cận trên đúng (cực đại từ điển) của các số thứ tự
+  theo từng tiên đề khi mọi phụ thuộc đều có nhãn hợp lệ. Một định lý viện dẫn
+  `lurie_htt` (ω) và `petz_classification` (2) có ν = ω; một định lý viện dẫn
+  `schreiber_dcct` (ω+2) và `lurie_htt` (ω) có ν = ω+2.
+- **`dependency_max.tau`** — *hội*: một định lý là nội hàm chỉ khi
   mọi phụ thuộc đều là nội hàm. Chỉ một phụ thuộc ngoại diên cũng
   lật toàn bộ định lý sang ngoại diên — tính ngoại diên là
-  phần tử *hấp thụ* của phép hội τ, phản ánh sự kiện siêu lý thuyết rằng
-  một tiên đề ngoại diên trong bất kỳ ngữ cảnh nào đều buộc thành phần
-  tiêu thụ nó đi vào lát cắt ngoại diên.
+  phần tử *hấp thụ* của phép hội τ.
 
-Các định lý không có phụ thuộc hạ xuống `(∅, 0, nội hàm)` —
-phần tử đáy của dàn, khớp với mức cơ sở chỉ có nhân.
+Đầu vào rỗng — hoặc bất kỳ danh sách đầu vào nào chứa mục `Unregistered`,
+`MetaClassifier`, hoặc số thứ tự không hợp lệ — sẽ trả về
+`dependency_max: Maybe.None` (`"Empty inputs have no maximum"`).
 
 ### 5.1 Ví dụ minh họa {#5-1-worked-example}
 
@@ -226,14 +234,17 @@ deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monoton
 
 let agg: MsfsTheoremCoord = theorem_coord(deps);
 
-// sup trên { ω, ω+2, 2 } = ω+2
-assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+// sup trên { ω, ω+2, 2 } = ω+2, và petz_classification là ngoại diên (tau = false)
+match dependency_label(agg.clone()) {
+    Maybe.Some(label) => {
+        assert(ord_eq(label.ordinal, ord_omega_plus(2)));
+        assert(!label.tau);
+    },
+    Maybe.None => panic("expected complete dependency label"),
+}
 
-// petz_classification là ngoại diên ⇒ toàn bộ định lý là ngoại diên
-assert(!agg.tau);
-
-// Ba khung được ghi nhận.
-assert(agg.frameworks.len() == 3);
+// Ba phụ thuộc được ghi nhận.
+assert(dependency_coords(agg).len() == 3);
 ```
 
 ---
@@ -243,16 +254,17 @@ assert(agg.frameworks.len() == 3);
 `verum audit --coord` duyệt mọi dấu `@framework(name, "citation")`
 trong dự án (định lý, bổ đề, hệ quả, tiên đề) và
 chiếu từng khung duy nhất sang tọa độ `(Framework, ν, τ)` của nó.
-Đầu ra văn bản thuần nhóm theo khung với tiêu đề ν / τ;
-đầu ra JSON phát ra cặp có cấu trúc `(omega_coefficient, finite_offset)`
-để các thành phần tiêu thụ có thể sắp xếp theo thứ tự từ điển mà không cần
-phân tích lại biểu diễn Unicode.
+Đầu ra văn bản thuần nhóm theo khung với phần tóm tắt theo từng định lý;
+đầu ra JSON (`schema_version: 3`) phát ra `parsed_files`,
+`skipped_files`, `frameworks` (mỗi mục kèm `origin` và cặp có cấu trúc
+`ordinal_omega_coefficient` / `ordinal_finite_offset`),
+`per_theorem`, `malformed`, và `invalid_verify`:
 
 ```bash
 $ verum audit --coord
          --> Computing MSFS coordinate (Framework, ν, τ) per theorem
 
-MSFS coordinate (Framework, ν, τ) per theorem
+Declared MSFS framework labels (Framework, ν, τ)
 ──────────────────────────────────────────────────
   Parsed 1 .vr file(s), skipped 0 unparseable file(s).
 
@@ -275,10 +287,13 @@ MSFS coordinate (Framework, ν, τ) per theorem
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
+  "parsed_files": 1,
+  "skipped_files": 0,
   "frameworks": [
     {
       "framework": "lurie_htt",
+      "origin": "catalogue",
       "ordinal": "ω",
       "ordinal_omega_coefficient": 1,
       "ordinal_finite_offset": 0,
@@ -292,7 +307,10 @@ MSFS coordinate (Framework, ν, τ) per theorem
         }
       ]
     }
-  ]
+  ],
+  "per_theorem": [],
+  "malformed": [],
+  "invalid_verify": []
 }
 ```
 

@@ -4,7 +4,7 @@ title: "Artikülasyon Hijyeni"
 description: "Verum belgeleri: Artikülasyon Hijyeni."
 locale: "tr"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/tr/docs/verification/articulation-hygiene"
 ---
 
@@ -339,13 +339,15 @@ Artikülasyon hijyeni disiplini üç çekirdek modülünde yer alır
 | `verum_kernel::truncation` | `(loop_action, ω, base)` HIT yol-hücresi çarpanlara ayırmasında kullanılan n-kesme `τ_{≤n}` (Lurie HTT 5.5.6) |
 
 §1'deki `(Φ, κ, t)` üçlüsü doğrudan şuna karşılık gelir:
-- `Φ` ↔ bir `FactorisationSystem.left` sınıf üreteci,
+- `Φ` ↔ bir `FactorisationSystem.left_class_name` / `Factorisation.left_factor` sınıf üreteci,
 - `κ` ↔ bir `OrdinalDepth` Cantor normal biçim değeri,
-- `t` ↔ bir `truncation::Truncated<n>` son nesnesi.
+- `t` ↔ bir `truncation::Truncation` kaydı (`level: Ordinal` alanını taşır).
 
-Derleyicinin denetim geçişi ek açıklamalı her bildirimi dolaşır,
-çekirdek API'si üzerinden tanığı çıkarır ve reddetme durumunda
-`E_HYGIENE_*` tanılama ailesini üretir.
+CLI'ın `verum audit --hygiene` ve `--hygiene-strict` geçişleri, proje
+bildirimleri üzerinde çalışan ve çarpanlara ayrılmamış ham `self`
+başvurularını `E_HYGIENE_UNFACTORED_SELF` ile reddeden AST gezginleridir
+(çekirdek içi `verum_kernel::{factorisation, depth, truncation}`
+ilkellerinden ayrıdır).
 
 ## 8. İleri okuma {#8-further-reading}
 

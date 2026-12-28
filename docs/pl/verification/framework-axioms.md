@@ -4,7 +4,7 @@ title: Aksjomaty ramowe
 description: "Postulowanie zewnętrznych wyników matematycznych jako zaufanych aksjomatów z jawną atrybucją oraz wyliczanie wynikowej granicy zaufania za pomocą verum audit --framework-axioms."
 locale: "pl"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/pl/docs/verification/framework-axioms"
 ---
 
@@ -101,20 +101,21 @@ Dwa argumenty, zawsze w tej kolejności:
 
    | Identyfikator             | Źródło                                                    | Plik w stdlib                                        | Aksjomaty |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|----------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8         |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7         |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5         |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Theorem 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8         |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4         |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8         |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4         |
-   | `diakrisis`               | Twierdzenia fundamentalne Diakrisis (rdzeń dualności 108.T α/ε) | `core/math/frameworks/diakrisis.vr`                  | 6         |
+   | `diakrisis`               | Twierdzenia fundamentalne Diakrisis (rdzeń dualności 108.T α/ε) | `core/math/frameworks/diakrisis.vr`                  | 5         |
    | `diakrisis_acts`          | Wykaz Diakrisis Acts (działania rachunku artykulacji)     | `core/math/frameworks/diakrisis_acts.vr`             | 16        |
    | `diakrisis_biadjunction`  | Twierdzenia o bisprzężeniu Diakrisis                      | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2         |
    | `diakrisis_extensions`    | Rozszerzenia fundamentalne Diakrisis                      | `core/math/frameworks/diakrisis_extensions.vr`       | 4         |
-   | `diakrisis_stack_model`   | Twierdzenia modelu stosowego Diakrisis                    | `core/math/frameworks/diakrisis_stack_model.vr`      | 6         |
+   | `diakrisis_stack_model`   | Twierdzenia modelu stosowego Diakrisis                    | `core/math/frameworks/diakrisis_stack_model.vr`      | 5         |
 
-   Biblioteka standardowa udostępnia **71 aksjomatów ramowych w 11 jednoplikowych ramach**
-   w katalogu `core/math/frameworks/`, obok wielomodułowych pakietów ramowych
+   Biblioteka standardowa udostępnia **68 aksjomatów ramowych w 11 jednoplikowych ramach**
+   w katalogu `core/math/frameworks/` (plus 2 aksjomaty w
+   `core/math/frameworks/registry.vr`), obok wielomodułowych pakietów ramowych
    (`owl2_fs/`, `msfs/` oraz `bounded_arithmetic/`).
    Dodanie nowej ramy sprowadza się do umieszczenia nowego pliku w
    `core/math/frameworks/` i powołania się na niego z poziomu dowodów.

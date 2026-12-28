@@ -4,7 +4,7 @@ title: 反例
 description: "Verum 文件：反例。"
 locale: "zh-tw"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "1a6ee1f7b5cc4d6c"
+canonicalSha256: "bf7af15b95beec54"
 slug: "/zh-tw/docs/verification/counterexamples"
 ---
 
@@ -128,7 +128,7 @@ Verum 分為兩個階段執行最小化——一個為純粹處理，另一個�
 
 單字邊界比對：只有當約束中包含作為完整識別字權杖（identifier token）的 `x` 時，才會保留 `x`——出現在 `xyz` 中的子字串比對**不**算數。這讓修剪器在面對偽陰性時保持保守（偽陽性成本很低——我們只是保留了一個未使用的變數；偽陰性則是錯誤——我們會隱藏真正相關的變數）。
 
-**階段 2：差異除錯（delta-debugging）最小化**（`CounterExampleMinimizer::minimize`，透過 `CounterExampleAnalyzer::minimize` 觸及）。它接受呼叫端提供的 `is_failing` 述詞，並逐一捨棄賦值，僅在移除某個變數會使義務停止失敗時才保留該變數。該述詞正是重新求解發生的地方，因此其成本與任何單次查詢逾時皆歸屬於呼叫端，而非 `CounterExampleMinimizer` 本身。
+**階段 2：差異除錯（delta-debugging）最小化**（`CounterExampleMinimizer::minimize`，與 `verum_smt::counterexample` 中的同層級分類器 `CounterExampleCategorizer` 配對）。它接受呼叫端提供的 `is_failing` 述詞，並逐一捨棄賦值，僅在移除某個變數會使義務停止失敗時才保留該變數。該述詞正是重新求解發生的地方，因此其成本與任何單次查詢逾時皆歸屬於呼叫端，而非 `CounterExampleMinimizer` 本身。
 
 管線組合：`extract → minimize_syntactic → minimize`。語法階段會縮減差異除錯階段的輸入域；未提供述詞的呼叫端僅會執行語法階段（無重新求解成本）。
 
@@ -167,24 +167,9 @@ Verum 分為兩個階段執行最小化——一個為純粹處理，另一個�
 * **算術 ⊕ 記憶體**——一個類別要麼是算術、要麼是記憶體、要麼兩者皆非（即萬用類別），絕不同時屬於兩者。此限制確保未來若要加入混合類別（例如「指標算術溢位」）時，必須進行明確的重新分類。
 * **`has_quickfix_pattern ⇔ ¬is_catch_all`**——嚴格等價。每一個具名類別都有結構化的防範條件可供 IDE 提供快速修復（`DivisionByZero` 對應 `x != 0`，`IndexOutOfBounds` 對應邊界檢查等）；只有萬用類別 `Other` 沒有。若新增了缺乏快速修復模式的具名類別，將會在此處被攔截。
 
-每個變體都帶有一個 `display_name` 欄位（例如 `"Division by Zero"`、`"Index Out of Bounds"`），由 JSON 傳輸格式與人類可讀輸出器共用——成為人類可讀類別標籤的單一事實來源。先前在程式碼內硬編碼這六個顯示字串的舊版 `Display` 實作，現已簡化為從 `FailureCategory::meta()` 表格讀取的單行實作。
+每個變體都透過 `FailureCategory::meta()` 表格（`FailureCategoryMeta`）帶有一個 `display_name` 欄位（例如 `"Division by Zero"`、`"Index Out of Bounds"`），`Display` 實作會直接讀取該表格作為人類可讀類別標籤的單一事實來源。
 
-此類別會作為 `category` 欄位與每個變體的旗標集一併揭露於 JSON 傳輸格式中：
-
-```json
-{
-  "schema_version": 1,
-  "category": {
-    "name": "division_by_zero",
-    "display_name": "Division by Zero",
-    "is_arithmetic_failure": true,
-    "is_memory_failure": false,
-    "has_quickfix_pattern": true,
-    "is_catch_all": false
-  },
-  ...
-}
-```
+`FailureCategory` 與 `FailureCategoryMeta` 是位於 `crates/verum_smt/src/counterexample.rs` 的記憶體內 Rust 型別（目前兩者皆未衍生 `serde::Serialize`）；CLI 報告匯出（`verum verify --export`）會在診斷中繼資料旁將 `counterexample` 輸出為純粹的 `Option<String>`，而非結構化的 `category` JSON 物件。
 
 若 IDE 外掛程式希望提供「僅顯示記憶體安全性失敗」的篩選器，或 CI 儀表板希望分別統計算術領域的回歸問題，皆可依據分類器旗標進行分支判斷，而無須列舉變體名稱。新類別會隨附以 `core_metadata` 風格事實包表格預先決定的分類器旗標答案，這意味著使用端永遠不需要處理「未知類別」的後備路徑——執行期發出的每一個 `FailureCategory` 值都具備完整的事實包。
 

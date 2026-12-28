@@ -4,7 +4,7 @@ title: "Algebraische Datentypen"
 description: "Verum-Dokumentation: Algebraische Datentypen."
 locale: "de"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/de/docs/verification/adt-encoding"
 ---
 
@@ -183,19 +183,21 @@ identische Variantentypen werden auf dieselbe Sorte gecacht.
 
 ## Wie die Registry befüllt wird {#how-the-registry-is-populated}
 
-Zu Beginn jedes Verifikationsdurchlaufs durchwandert
-`verify_cmd::verify_module` jedes `ItemKind::Type` mit einem
-`TypeDeclBody::Variant`-Rumpf und sammelt zwei Dinge ein:
+Zu Beginn jedes Beweisverifikationsdurchlaufs durchwandert
+`proof_verification::variants::ProofVariants::collect` lokale und
+öffentlich eingebundene `ItemKind::Type`-Deklarationen mit einem
+`TypeDeclBody::Variant`-Rumpf; anschließend befüllt
+`ProofVariants::register_theorems` die `ProofSearchEngine`:
 
-1. Eine Liste von **Disjunktheitsaxiomen** (N·(N−1)/2 pro
-   Variantentyp). Diese werden über `register_axiom` an die
-   Beweis-Engine übergeben und in jedem `try_smt_discharge`-Solver-Kontext
-   behauptet.
-2. Eine **(Typname, Konstruktornamen)**-Registry. Diese wird über
-   `register_variant_type` in der Engine registriert und vom
-   Hypothesen-Elaborations-Pass (`variant_exhaustiveness_hypotheses`)
-   konsultiert, sobald ein Theorem-Parameter als Variante typisiert
-   ist.
+1. **Lokale endliche nullstellige Varianten** (`FiniteVariant::from_declaration`
+   mit `constructors.len() > 1`) werden über
+   `engine.register_local_variant(finite)` registriert und liefern
+   paarweise Konstruktordisjunktheit sowie geschlossene Vollständigkeit
+   in jedem `try_smt_discharge`-Solver-Kontext.
+2. **Andere Variantentypen** werden über
+   `engine.register_variant_type(name, constructors)` registriert und vom
+   Hypothesen-Elaborations-Pass konsultiert, sobald ein Theorem-Parameter
+   als Variante typisiert ist.
 
 Keine Stdlib-Hardcodierung — derselbe Mechanismus gilt ohne
 Unterschied für benutzerdefinierte Typen, Stdlib-Typen (`Maybe`,
@@ -224,12 +226,12 @@ der fehlenden Variante als Gegenbeispiel führt.
 
 ## Implementierungshinweise {#implementation-pointers}
 
-* Modul `proof_verification`:
-  * `variant_disjointness_axioms(module)` — Ausgabe der Axiome.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` —
-    Hypothesen-Elaboration pro Theorem.
+* Modul `proof_verification::variants` (`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — sammelt lokale und eingebundene Variantendeklarationen.
+  * `ProofVariants::register_theorems(engine)` — registriert endliche lokale Varianten und Variantentypen in der Beweissuch-Engine.
+  * `ProofVariants::register_reflection(registry)` — registriert Variantentypnamen für Verfeinerungsreflexion.
 * Modul `proof_search`:
-  * `ProofSearchEngine::register_axiom` — Axiomkanal auf Modulebene.
+  * `ProofSearchEngine::register_local_variant` — Registrierung der Disjunktheit und Vollständigkeit endlicher Varianten.
   * `ProofSearchEngine::register_variant_type` — Varianten-Registry.
   * `try_smt_discharge` — Behauptungsstelle.
 * Modul `translate`:

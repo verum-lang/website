@@ -4,7 +4,7 @@ title: Registro de pontes Diakrisis
 description: "Superfície de fronteira confiável — admissões explícitas e nomeadas que trazem resultados da teoria de tipos bloqueados por pré-publicação para o núcleo do Verum."
 locale: "pt-br"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/pt-br/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -279,18 +279,9 @@ enunciado ainda não está habilitada. Consulte [Exportação de provas](proof-e
 para os requisitos de admissão e os alvos atualmente habilitados (`typed-ir` e
 `owl2-fs`).
 
-Dentro dos componentes internos de renderização de `verum_codegen::proof_export`,
-admissões de ponte são representadas como suposições explícitas no nível de
-destino em vez de derivações ocultas:
-
-| Renderizador de destino | Representação de uma admissão de ponte |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (símbolo sem corpo) |
-| Metamath | enunciado axiomático `$a` no rótulo correspondente |
-
+`crates/verum_codegen/src/proof_export.rs` atualmente reduz expressões
+`CoreTerm` (`CoreTerm::Axiom { name, .. }` emitido apenas pelo nome do símbolo)
+e não contém nenhuma lógica de renderização específica de `BridgeId` ou `BridgeAudit`.
 Até que a exportação de provas externas satisfaça a preservação integral do
 enunciado e a reprodução no verificador de destino, `verum audit --bridge-admits`
 é a trilha de auditoria autoritativa para suposições de ponte.

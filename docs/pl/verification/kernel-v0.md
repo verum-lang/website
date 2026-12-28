@@ -5,7 +5,7 @@ description: "Opisy reguł rozruchowych po stronie Verum, ich manifest oraz gran
 slug: "/pl/docs/verification/kernel-v0"
 locale: "pl"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — metateoria rozruchowa Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -158,11 +158,13 @@ Każdy plik jest czytelnym dla człowieka kodem źródłowym w Verum.
 Reprezentatywny plik (`rules/k_var.vr`) dostarcza:
 
 - Sąd: `Γ ⊢ Var(n) : Γ[n]` dla poprawnie uformowanego kontekstu.
-- Kodowanie w Verum jako `introduce_var`, zwracające `Maybe<Derivation>` —
+- Kodowanie w Verum `introduce_var` (zdefiniowane w `judgment.vr` i
+  ponownie wyeksportowane przez `rules/k_var.vr`), zwracające `Maybe<Derivation>` —
   wyprowadzenie zmiennej, gdy odczyt się powiedzie, oraz `None` w przeciwnym razie.
-- Lemat poprawności: „jeśli `K-Var` dopuszcza `(Γ, n)`, to `Γ[n]` jest poprawnie
-  typowane w `Γ`”.
-- Rozliczenie lematu: indukcja strukturalna po poziomie de Bruijna w kontekście.
+- Arytmetyczne twierdzenie o poprawności granic indeksów `k_var_sound`
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`),
+  opatrzone adnotacjami `@verify(formal)` oraz `@kernel_discharge("kernel_var_strict")`
+  i rozliczone przez `proof by auto;`.
 
 Każdy z 10 plików reguł ma tę samą strukturę — sąd + kodowanie + lemat +
 rozliczenie albo założenie (`admit`). Audytorzy czytają plik od początku do

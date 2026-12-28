@@ -4,7 +4,7 @@ title: "Bibliothèque standard duale OC / DC (Actic)"
 description: "Documentation Verum : Bibliothèque standard duale OC / DC (Actic)."
 locale: "fr"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "503fdfed7719e2af"
+canonicalSha256: "07849019cb695f89"
 slug: "/fr/docs/verification/actic-dual"
 ---
 
@@ -229,9 +229,11 @@ public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
 `canonicalise` fusionne les séquences d'observations adjacentes
-(idempotence de `ε_observe ∘ ε_observe = ε_observe`), préserve le rang
-d'activation et préserve l'articulation. `gauge_equivalent` décide
-l'équivalence en réduisant les deux membres à leur forme canonique.
+(idempotence de `ε_observe ∘ ε_observe = ε_observe`), préserve
+`activation_rank` lorsque `steps` est non vide (réinitialisant
+`activation_rank = 0` lorsque `steps` est vide), et préserve
+l'articulation. `gauge_equivalent` décide l'équivalence en réduisant
+les deux membres à leur forme canonique.
 
 ### 4.4 Audit ε {#4-4-ε-audit}
 
@@ -418,11 +420,14 @@ topologie complète de confiance) :
 | `verum_kernel::diakrisis_bridge` | Frontière de confiance pour le `canonicalize` universel de K-Round-Trip. Chaque `admit` `BridgeId` nomme un résultat spécifique de prépublication Diakrisis (paragraphe + numéro de théorème) — p. ex. `BridgeId::ConfluenceOfModalRewrite` cite le théorème 16.10 de Diakrisis. Lorsque la prépublication est résolue et que le résultat atterrit sous forme d'algorithme structurel, l'`admit` correspondant est supprimé et les sites d'appel sont re-vérifiés par rapport au lemme désormais dérivable. |
 | `verum_kernel::adjoint_functor` | Paires adjointes L ⊣ R — l'infrastructure catégorique qu'instancie la paire α ⊣ ε. |
 
-Les portes `verum audit --bridge-discharge` et
-`verum audit --bridge-admits` énumèrent chaque `admit` `BridgeId` actif,
-exposant le manifeste des reconnaissances de dette (IOU) par version afin
-que les utilisateurs puissent suivre quels résultats de prépublication
-Diakrisis sont encore admis par rapport à ceux déchargés. Voir
+La porte `verum audit --bridge-admits` énumère chaque `admit` `BridgeId`
+actif (`verum_kernel::round_trip::enumerate_bridge_admits`), exposant le
+manifeste des reconnaissances de dette (IOU) par version afin que les
+utilisateurs puissent suivre quels résultats de prépublication Diakrisis
+sont encore admis par rapport à ceux déchargés. Séparément,
+`verum audit --bridge-discharge` parcourt les sites d'appel
+`apply kernel_*_strict(args)` et rejoue les appels à arguments littéraux
+via `verum_kernel::dispatch_intrinsic`. Voir
 [Protocole d'audit](../architecture-types/audit-protocol.md).
 
 - Diakrisis Ch 12-actic — la spécification amont que cette couche

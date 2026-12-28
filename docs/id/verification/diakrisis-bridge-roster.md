@@ -4,7 +4,7 @@ title: Daftar Jembatan Diakrisis
 description: "Permukaan batas tepercaya — admit eksplisit bernama yang menampilkan hasil teori tipe yang terblokir pracetak ke dalam kernel Verum."
 locale: "id"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/id/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -275,18 +275,10 @@ mempertahankan pernyataan secara persis belum diaktifkan. Lihat
 [Ekspor Bukti](proof-export.md) untuk persyaratan penerimaan serta target
 yang saat ini diaktifkan (`typed-ir` dan `owl2-fs`).
 
-Di dalam komponen perender `verum_codegen::proof_export` internal, admit
-jembatan direpresentasikan sebagai asumsi eksplisit tingkat target
-alih-alih derivasi tersembunyi:
-
-| Perender target | Representasi admit jembatan |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (simbol tanpa badan) |
-| Metamath | pernyataan aksioma `$a` pada label yang bersesuaian |
-
+`crates/verum_codegen/src/proof_export.rs` saat ini menurunkan ekspresi
+`CoreTerm` (`CoreTerm::Axiom { name, .. }` dipancarkan hanya berdasarkan
+nama simbol) dan tidak mengandung logika perenderan khusus `BridgeId` atau
+`BridgeAudit`.
 Hingga ekspor bukti asing memenuhi pelestarian pernyataan penuh dan
 pemutaran ulang pemeriksa target, `verum audit --bridge-admits` adalah
 jejak audit otoritatif untuk asumsi jembatan.

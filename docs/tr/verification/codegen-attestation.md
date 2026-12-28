@@ -5,7 +5,7 @@ description: "Altı kod üretimi geçişi için geçiş başına çekirdek kapat
 slug: "/tr/docs/verification/codegen-attestation"
 locale: "tr"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Kod üretimi tasdiki — CompCert tarzı doğrulanmış derleme {#codegen-attestation-compcert-style-verified-compilation}
@@ -288,7 +288,7 @@ ve `verum_kernel::codegen_attestation` içinde yer alır ve üç denetim
 bayrağıyla sunulur:
 
 - `verum audit --htt-roadmap` — Lurie Higher Topos Theory mekanizasyon
-  kapsam tablosu (`Mechanised`, `Partial`, `AxiomCited`, `Pending`).
+  kapsam tablosu (`Mechanised`, `Partial`, `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — Adámek-Rosický yerel olarak sunulabilir
   kategori mekanizasyon kapsam tablosu.
 - `verum audit --codegen-attestation` — geçiş başına kod üretimi

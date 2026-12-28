@@ -4,7 +4,7 @@ title: Biblioteca Padrão Dual OC / DC (Actic)
 description: "Documentação do Verum: Biblioteca Padrão Dual OC / DC (Actic)."
 locale: "pt-br"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "503fdfed7719e2af"
+canonicalSha256: "07849019cb695f89"
 slug: "/pt-br/docs/verification/actic-dual"
 ---
 
@@ -223,8 +223,9 @@ public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
 `canonicalise` colapsa sequências adjacentes de observação (idempotência de
-`ε_observe ∘ ε_observe = ε_observe`), preserva o posto de
-ativação e preserva a articulação. `gauge_equivalent` decide a
+`ε_observe ∘ ε_observe = ε_observe`), preserva `activation_rank` quando
+`steps` não é vazio (redefinindo `activation_rank = 0` quando `steps` está
+vazio) e preserva a articulação. `gauge_equivalent` decide a
 equivalência reduzindo ambos os lados à forma canônica.
 
 ### 4.4 Auditoria ε {#4-4-ε-audit}
@@ -408,11 +409,14 @@ de confiança):
 | `verum_kernel::diakrisis_bridge` | Fronteira confiável para a canonização universal de K-Round-Trip. Cada admissão `BridgeId` nomeia um resultado específico de pré-impressão de Diakrisis (parágrafo + número do teorema) — por exemplo, `BridgeId::ConfluenceOfModalRewrite` cita o Teorema 16.10 de Diakrisis. Quando a pré-impressão se resolve e o resultado chega como um algoritmo estrutural, a admissão correspondente é removida e os pontos de chamada são reverificados contra o lema agora derivável. |
 | `verum_kernel::adjoint_functor` | Pares adjuntos L ⊣ R — a infraestrutura categórica que o par α ⊣ ε instancia. |
 
-Os portões `verum audit --bridge-discharge` e
-`verum audit --bridge-admits` enumeram todas as admissões
-`BridgeId` ativas, expondo o manifesto de IOU por lançamento para que os usuários
-possam acompanhar quais resultados da pré-impressão de Diakrisis ainda estão admitidos vs.
-descarregados. Veja
+O portão `verum audit --bridge-admits` enumera todas as admissões
+`BridgeId` ativas (`verum_kernel::round_trip::enumerate_bridge_admits`),
+expondo o manifesto de IOU por lançamento para que os usuários possam
+acompanhar quais resultados da pré-impressão de Diakrisis ainda estão
+admitidos vs. descarregados. Separadamente,
+`verum audit --bridge-discharge` percorre pontos de chamada
+`apply kernel_*_strict(args)` e reproduz chamadas com argumentos literais
+por meio de `verum_kernel::dispatch_intrinsic`. Veja
 [Protocolo de auditoria](../architecture-types/audit-protocol.md).
 
 - Diakrisis Cap. 12-actic — a especificação de origem que esta camada

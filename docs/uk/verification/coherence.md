@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Носії стандартної бібліотеки, тризначні вердикти розв'язності та рівні верифікації для операційної когерентності alpha-cert / epsilon-cert."
 locale: "uk"
 canonicalId: "verification/coherence"
-canonicalSha256: "7f0b2d102a49e4b1"
+canonicalSha256: "907b665d379d99b5"
 slug: "/uk/docs/verification/coherence"
 ---
 
@@ -57,13 +57,14 @@ fn main() {
 `core.verify.level.VerificationLevel` відкриває 12 варіантів (`Runtime`,
 `Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
 `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), тоді як AST
-компілятора `verum_ast::attr::VerificationMode` визначає 13 варіантів (ті самі
-12 плюс `ComplexityTyped` для `@verify(complexity_typed)`).
+компілятора `verum_ast::attr::VerificationMode` визначає 14 варіантів (ті самі
+12 плюс `ComplexityTyped` для `@verify(complexity_typed)` та `Assume` для
+`@verify(assume)`).
 
 Предикат `requires_coherence_checker(level)` повертає `true` тоді і тільки
 тоді, коли `level` належить до одного з трьох варіантів Coherent, що дозволяє
-диспетчеризації верифікації (`verum_smt::coherence`) маршрутизувати
-зобов'язання операційної когерентності окремо від стандартного портфоліо SMT.
+диспетчеризації верифікації відрізняти зобов'язання операційної когерентності
+від стандартного портфоліо SMT.
 
 ## `core/verify/coherence.vr` — інтерфейс стандартної бібліотеки {#core-verify-coherence-vr-stdlib-surface}
 

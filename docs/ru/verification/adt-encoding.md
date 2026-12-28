@@ -4,7 +4,7 @@ title: "Алгебраические типы данных"
 description: "Документация Verum: алгебраические типы данных."
 locale: "ru"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/ru/docs/verification/adt-encoding"
 ---
 
@@ -177,16 +177,20 @@ SyGuS при `@verify(synthesize)`). Verum также порождает нас�
 
 ## Как заполняется реестр {#how-the-registry-is-populated}
 
-В начале каждого прохода верификации `verify_cmd::verify_module` обходит
-каждый `ItemKind::Type` с телом `TypeDeclBody::Variant` и собирает две вещи:
+В начале каждого прохода верификации доказательств
+`proof_verification::variants::ProofVariants::collect` обходит локальные и
+публично смонтированные объявления `ItemKind::Type` с телом
+`TypeDeclBody::Variant`, после чего `ProofVariants::register_theorems`
+заполняет `ProofSearchEngine`:
 
-1. Список **аксиом непересекаемости** (`N·(N−1)/2` на вариантный тип).
-   Передаётся в движок доказательств через `register_axiom`; утверждается в
-   каждом контексте решателя `try_smt_discharge`.
-2. Реестр **(имя типа, имена конструкторов)**. Регистрируется в движке через
-   `register_variant_type`; запрашивается проходом уточнения гипотез
-   (`variant_exhaustiveness_hypotheses`), когда параметр теоремы типизирован
-   как вариант.
+1. **Локальные конечные нульарные варианты** (`FiniteVariant::from_declaration`
+   с `constructors.len() > 1`) регистрируются через
+   `engine.register_local_variant(finite)`, обеспечивая попарную
+   непересекаемость конструкторов и замкнутую исчерпываемость в каждом
+   контексте решателя `try_smt_discharge`.
+2. **Прочие вариантные типы** регистрируются через
+   `engine.register_variant_type(name, constructors)` и запрашиваются
+   проходом уточнения гипотез, когда параметр теоремы типизирован как вариант.
 
 Никакого жёсткого кодирования стандартной библиотеки — один и тот же механизм
 неразличимо применяется к пользовательским типам, типам стандартной библиотеки
@@ -212,12 +216,12 @@ SyGuS при `@verify(synthesize)`). Verum также порождает нас�
 
 ## Указатели на реализацию {#implementation-pointers}
 
-* Модуль `proof_verification`:
-  * `variant_disjointness_axioms(module)` — порождение аксиом.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — построение гипотез
-    для каждой теоремы.
+* Модуль `proof_verification::variants` (`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — собирает локальные и смонтированные объявления вариантов.
+  * `ProofVariants::register_theorems(engine)` — регистрирует конечные локальные варианты и вариантные типы в движке поиска доказательств.
+  * `ProofVariants::register_reflection(registry)` — регистрирует имена вариантных типов для отражения уточнений.
 * Модуль `proof_search`:
-  * `ProofSearchEngine::register_axiom` — канал аксиом уровня модуля.
+  * `ProofSearchEngine::register_local_variant` — регистрация непересекаемости и исчерпываемости конечных вариантов.
   * `ProofSearchEngine::register_variant_type` — реестр вариантов.
   * `try_smt_discharge` — место утверждения аксиом.
 * Модуль `translate`:

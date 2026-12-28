@@ -4,7 +4,7 @@ title: Kubikal & HoTT
 description: "Dokumentasi Verum: Kubikal & HoTT."
 locale: "id"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "dc594bcf37bce4af"
+canonicalSha256: "9efc95f8a7766588"
 slug: "/id/docs/verification/cubical-hott"
 ---
 
@@ -29,8 +29,11 @@ public fn probe_scalar_point() -> Int {
 
 Jika titik itu sendiri berupa fungsi, memanggil hasil penerapan jalur di
 dalam interpreter memunculkan `callable ownership requires a declared function carrier`.
-Kompilasi natif untuk contoh bilangan bulat meninggalkan `verum_cubical_path_refl`
-dan `verum_cubical_path_app` tak terpecahkan, sehingga penautan (linking) gagal.
+Di bawah penurunan (*lowering*) AOT natif (`crates/verum_codegen/src/llvm/instruction.rs`),
+`CubicalSubOpcode::PathRefl` diturunkan langsung ke IR natif
+(`lower_value_identity`), sedangkan `CubicalSubOpcode::PathApp` gagal secara
+eksplisit selama penurunan LLVM dengan `LlvmLoweringError::unsupported`
+alih-alih memancarkan simbol tautan yang tak terpecahkan.
 
 Pemeriksa sumber memeriksa operan ekspresi `@builtin_*`, termasuk badan
 klosur (closure). Pemeriksa ini melacak peminjaman yang dapat dibawa keluar
@@ -194,14 +197,15 @@ Penormal kubikal Verum mengimplementasikannya secara komputasional. `ua`
 dideklarasikan sebagai aksioma Verum di `core/math/hott.vr`:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B)
+    ensures forall x: A. transport(result, x) == (e.forward)(x);
 ```
 
-Karena `ua` merupakan aksioma alih-alih meta-intrinsik, setiap penggunaannya
-terlihat oleh perkakas `verum audit --framework-axioms` di tingkat korpus
-pembuktian. Dengan ekuivalensi konkret, transpor sepanjang `ua(e)` tereduksi
-berdasarkan aturan penormal kubikal (delapan aturan, diimplementasikan di
-`verum_smt/src/cubical_tactic.rs`):
+Karena `ua` dideklarasikan di `core/math/hott.vr` tanpa atribut `@framework(...)`,
+ia tidak dilaporkan oleh `verum audit --framework-axioms` (yang
+mengenumerasi deklarasi beranotasi `@framework`). Dengan ekuivalensi konkret,
+transpor sepanjang `ua(e)` tereduksi berdasarkan aturan penormal kubikal
+(diimplementasikan di `verum_smt/src/cubical_tactic.rs`):
 
 ```verum
 let p = ua(int_to_nat_equiv);
@@ -340,25 +344,25 @@ mendeklarasikan tipe ini sebagai:
 
 ```verum
 public type Equiv<A, B> is {
-    forward:  fn(A) -> B,
-    backward: fn(B) -> A,
-    fwd:      fn(A) -> B,
-    bwd:      fn(B) -> A,
+    forward:  pure fn(A) -> B,
+    backward: pure fn(B) -> A,
+    fwd:      pure fn(A) -> B,
+    bwd:      pure fn(B) -> A,
     proof:    IsEquiv<A, B>,
 };
 ```
 
-Rekaman ini menyimpan empat nilai fungsi terpisah. Di dalam `core.math.hott`,
+Rekaman ini menyimpan empat nilai fungsi murni terpisah. Di dalam `core.math.hott`,
 `(e.forward)(a)` menerapkan fungsi yang tersimpan di `e.forward` pada `a`.
 Modul yang mengimpor tidak dapat membaca bidang privat ini. Bidang `proof`
 membawa saksi kuasi-invers `IsEquiv<A, B>`.
 
 ```verum
 public type IsEquiv<A, B> is {
-    forward:    fn(A) -> B,
-    inverse:    fn(B) -> A,
-    section:    fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
-    retraction: fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
+    forward:    pure fn(A) -> B,
+    inverse:    pure fn(B) -> A,
+    section:    pure fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
+    retraction: pure fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
     coherence:  /* Koherensi HoTT — kedua cara untuk menunjukkan
                    f(g(f(a))) = f(a) sepakat */
 };
@@ -382,13 +386,13 @@ theorem circle_loop_squared_is_refl():
 }
 ```
 
-`by cubical` mengirim ke penormal kubikal (`verum_smt::cubical_tactic`)
-yang mengimplementasikan:
-
-- reduksi jalur (delapan aturan berbutir di atas);
-- normalisasi transpor sepanjang `refl` / `ua(e)` / `sym(ua(e))`;
-- pemeriksaan koherensi HIT untuk cabang kasus jalur;
-- reduksi glue / unglue dalam penormal kubikal.
+`by cubical` mengirim ke penormal kubikal (`verum_smt::cubical_tactic`),
+yang menormalkan kesamaan `lhs == rhs` atas `CubicalNorm` — mencakup
+reduksi jalur (delapan aturan di atas) dan normalisasi transpor sepanjang
+`refl` / `ua(e)` / `sym(ua(e))`. Pemeriksaan koherensi kasus-jalur HIT umum
+dan reduksi `Glue` / `Unglue` tidak diimplementasikan di
+`verum_smt::cubical_tactic` (aturan strict-Glue turunan berada secara
+terpisah di `verum_kernel::total_glue`).
 
 Lihat `verum_smt/src/cubical_tactic.rs` untuk peruteannya.
 

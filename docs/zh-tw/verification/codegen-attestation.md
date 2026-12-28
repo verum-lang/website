@@ -5,7 +5,7 @@ description: "針對六個程式碼產生通道（pass）的逐通道核心消�
 slug: "/zh-tw/docs/verification/codegen-attestation"
 locale: "zh-tw"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # 程式碼產生認證 — CompCert 風格的已驗證編譯 {#codegen-attestation-compcert-style-verified-compilation}
@@ -209,7 +209,7 @@ CompCert 證明了對於一個實用的 C 編譯器，這項缺口可以逐通�
 
 各領域的機械化追蹤位於 `verum_kernel::mechanisation_roadmap` 與 `verum_kernel::codegen_attestation`，透過三個稽核旗標呈現：
 
-- `verum audit --htt-roadmap`——Lurie 高階拓撲斯理論（Higher Topos Theory）機械化覆蓋率表（`Mechanised`、`Partial`、`AxiomCited`、`Pending`）。
+- `verum audit --htt-roadmap`——Lurie 高階拓撲斯理論（Higher Topos Theory）機械化覆蓋率表（`Mechanised`、`Partial`、`SkeletonOnly`、`AxiomCited`、`Pending`）。
 - `verum audit --ar-roadmap`——Adámek-Rosický 局部可呈現範疇機械化覆蓋率表。
 - `verum audit --codegen-attestation`——逐通道程式碼產生認證追蹤器（本閘門）。
 

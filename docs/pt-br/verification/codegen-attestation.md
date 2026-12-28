@@ -5,7 +5,7 @@ description: "Atestação de descarga pelo núcleo por passagem para as seis pas
 slug: "/pt-br/docs/verification/codegen-attestation"
 locale: "pt-br"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Atestação de geração de código — compilação verificada no estilo CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -277,7 +277,7 @@ O rastreamento de mecanização por área reside em `verum_kernel::mechanisation
 e `verum_kernel::codegen_attestation`, exposto por meio de três flags de auditoria:
 
 - `verum audit --htt-roadmap` — tabela de cobertura da mecanização da
-  Teoria de Topos Superior de Lurie (`Mechanised`, `Partial`, `AxiomCited`, `Pending`).
+  Teoria de Topos Superior de Lurie (`Mechanised`, `Partial`, `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — tabela de cobertura da mecanização de
   categorias localmente apresentáveis de Adámek-Rosický.
 - `verum audit --codegen-attestation` — rastreador de atestação de geração de

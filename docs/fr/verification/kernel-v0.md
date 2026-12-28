@@ -5,7 +5,7 @@ description: "Descriptions des règles d’amorçage côté Verum, leur manifest
 slug: "/fr/docs/verification/kernel-v0"
 locale: "fr"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — métathéorie d’amorçage de Verum {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -160,12 +160,13 @@ Chaque fichier est du source Verum lisible à la main.
 Un fichier représentatif (`rules/k_var.vr`) contient :
 
 - Le jugement : `Γ ⊢ Var(n) : Γ[n]` pour un contexte bien formé.
-- L’encodage Verum sous forme de `introduce_var`, renvoyant `Maybe<Derivation>` —
-  une dérivation de variable lorsque la recherche réussit, et `None` sinon.
-- Un lemme de sûreté : « si `K-Var` admet `(Γ, n)`, alors `Γ[n]` est
-  bien typé dans `Γ` ».
-- La décharge du lemme : une induction structurelle sur le
-  niveau de de Bruijn du contexte.
+- L’encodage Verum `introduce_var` (défini dans `judgment.vr` et
+  réexporté par `rules/k_var.vr`), renvoyant `Maybe<Derivation>` — une
+  dérivation de variable lorsque la recherche réussit, et `None` sinon.
+- Le théorème arithmétique de sûreté des bornes d’indice `k_var_sound`
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`),
+  annoté avec `@verify(formal)` et `@kernel_discharge("kernel_var_strict")`
+  et déchargé via `proof by auto;`.
 
 Chacun des 10 fichiers de règles suit la même structure — jugement +
 encodage + lemme + décharge ou admission. Les auditeurs lisent le fichier

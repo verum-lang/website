@@ -157,12 +157,13 @@ Every file is hand-readable Verum source.
 A representative file (`rules/k_var.vr`) ships:
 
 - The judgment: `Γ ⊢ Var(n) : Γ[n]` for a well-formed context.
-- The Verum encoding as `introduce_var`, returning `Maybe<Derivation>` —
-  a variable derivation when lookup succeeds, and `None` otherwise.
-- A soundness lemma: "if `K-Var` admits `(Γ, n)`, then `Γ[n]` is
-  well-typed in `Γ`".
-- The lemma's discharge: a structural induction on the
-  context's de Bruijn level.
+- The Verum encoding `introduce_var` (defined in `judgment.vr` and
+  re-exported by `rules/k_var.vr`), returning `Maybe<Derivation>` — a
+  variable derivation when lookup succeeds, and `None` otherwise.
+- The arithmetic index-bounds soundness theorem `k_var_sound`
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`),
+  annotated with `@verify(formal)` and `@kernel_discharge("kernel_var_strict")`
+  and discharged via `proof by auto;`.
 
 Each of the 10 rule files has the same structure — judgment +
 encoding + lemma + discharge or admit. Auditors read the file

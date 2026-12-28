@@ -4,7 +4,7 @@ title: Kiểm chứng tiệm tiến
 description: "Tài liệu Verum: Kiểm chứng tiệm tiến."
 locale: "vi"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/vi/docs/verification/gradual-verification"
 ---
 
@@ -79,8 +79,8 @@ chứng minh hay không. Được định nghĩa trong `verum_verification::leve
 dùng để điều hướng các quyết định của *bộ giải và kiểm chứng*: backend nào, giới hạn thời gian
 mạnh đến đâu, có chạy đua danh mục bộ giải (portfolio) hay không, có yêu cầu kiểm chứng
 chéo hay không, có cưỡng chế tính mạch lạc vận hành hay không, hoặc có coi mục tiêu là bài toán tổng hợp hay không. Được định nghĩa trong
-`verum_smt::verify_strategy`; việc điều phối nằm trong
-`BackendSwitcher::solve_with_strategy`.
+`verum_smt::verify_strategy`; các hàm trợ giúp bộ chuyển đổi nhận biết chiến lược nằm trong
+`verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`.
 
 Mỗi thuộc tính `@verify(strategy)` bạn viết đều được chiếu lên
 *cả hai* tầng — dải chuyển tiếp thô điều khiển đường ống, còn chiến lược tinh
@@ -107,7 +107,7 @@ hành vi vận hành **riêng biệt** (không gộp bí danh `proof` vào
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + hai bộ chuyển đổi bộ giải phải cùng trả về UNSAT; mọi bất đồng → UNKNOWN | mã trọng yếu, kiểm toán bảo mật |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + kiểm chứng chéo và các kiểm tra hình thành nhân (chứng chỉ gốc dùng `.vproof` / `verum-native/1`) | mã an toàn trọng yếu, kiểm toán có kiểm chứng chéo |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-cert + khẳng định ε ký hiệu; đa thức theo `\|P\|·\|φ\|`; CI ≤ 60 s | mạch lạc yếu; phương án dự phòng sản xuất |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-cert + bộ giám sát ε thời gian chạy; giới hạn vết thực thi; CI ≤ 5 min | mạch lạc lai; giám sát thời gian chạy |
+| `coherent_runtime`  | ω · 2 + 4      | Proof    | α-cert + bộ giám sát ε thời gian chạy; giới hạn vết thực thi; CI ≤ 5 min | mạch lạc lai; giám sát thời gian chạy |
 | `coherent`          | ω · 2 + 5      | Proof    | kiểm tra α/ε hai chiều qua cầu nối 108.T; hàm mũ đơn; CI ≤ 30 min | mã an toàn trọng yếu đòi hỏi mạch lạc vận hành toàn phần |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | coi mục tiêu là bài toán tổng hợp; bộ định tuyến năng lực điều phối tới bộ chuyển đổi hỗ trợ tổng hợp (dựa trên SyGuS) | tổng hợp chương trình, điền lỗ hổng, sinh bất biến |
 
@@ -160,16 +160,19 @@ Khi trình biên dịch gặp `@verify(thorough)` trên một hàm, chuỗi xử
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   tạm thời đặt `self.current = BackendChoice::Portfolio`, chạy
-   song song mọi backend đủ năng lực, chấp nhận thành công đầu tiên, và
-   khôi phục lại backend ban đầu của bên gọi.
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   (được gọi bởi `verum_verification::ladder_dispatch::dispatch_via_smt_solver`
+   khi có cung cấp `ast_assertions` có cấu trúc; các pha kiểm chứng của
+   trình biên dịch sản xuất hiện chưa khởi tạo trực tiếp `SmtBackendSwitcher`)
+   tạm thời chuyển sang `BackendChoice::Portfolio`, chạy song song mọi
+   backend đủ năng lực, chấp nhận thành công đầu tiên, và khôi phục lại
+   backend của bên gọi.
 
-`certified` còn đi thêm qua `solve_cross_validate`, thực hiện
-chạy hai kỹ thuật kiểm chứng trực giao và phát sinh lỗi biên dịch cứng
-nếu chúng bất đồng — lỗi của bộ giải hoặc sai lệch mã hóa ở
-một trong hai đường ống sẽ bị chặn ngay tại cổng đó, không bị gộp âm thầm vào một
-định lý đã chấp nhận.
+`certified` còn kết hợp việc thực thi danh mục với
+`verum_smt::portfolio_executor::solve_cross_validate`, hàm chạy hai kỹ thuật
+kiểm chứng trực giao và phát sinh lỗi cứng nếu chúng bất đồng — bắt được
+các sai lệch của bộ giải hoặc mã hóa thay vì gộp chúng vào một định lý đã
+chấp nhận.
 
 ### Ánh xạ cấp dự án {#project-level-mapping}
 

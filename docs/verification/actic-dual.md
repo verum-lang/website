@@ -219,8 +219,9 @@ public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
 `canonicalise` collapses adjacent observation runs (idempotency of
-`ε_observe ∘ ε_observe = ε_observe`), preserves the activation
-rank, and preserves the articulation. `gauge_equivalent` decides
+`ε_observe ∘ ε_observe = ε_observe`), preserves `activation_rank` when
+`steps` is non-empty (resetting `activation_rank = 0` when `steps` is
+empty), and preserves the articulation. `gauge_equivalent` decides
 equivalence by reducing both sides to canonical form.
 
 ### 4.4 ε-Audit
@@ -404,11 +405,13 @@ trust layout):
 | `verum_kernel::diakrisis_bridge` | Trusted boundary for K-Round-Trip's universal canonicalize. Each `BridgeId` admit names a specific Diakrisis preprint result (paragraph + theorem number) — e.g. `BridgeId::ConfluenceOfModalRewrite` cites Diakrisis Theorem 16.10. When the preprint resolves and the result lands as a structural algorithm, the corresponding admit is removed and call sites are re-checked against the now-derivable lemma. |
 | `verum_kernel::adjoint_functor` | Adjoint pairs L ⊣ R — the categorical infrastructure the α ⊣ ε pair instantiates. |
 
-The `verum audit --bridge-discharge` and
-`verum audit --bridge-admits` gates enumerate every active
-BridgeId admit, surfacing the IOU manifest per release so users
-can track which Diakrisis preprint results are still admitted vs
-discharged. See
+The `verum audit --bridge-admits` gate enumerates every active
+`BridgeId` admit (`verum_kernel::round_trip::enumerate_bridge_admits`),
+surfacing the IOU manifest per release so users can track which Diakrisis
+preprint results are still admitted vs discharged. Separately,
+`verum audit --bridge-discharge` walks `apply kernel_*_strict(args)`
+callsites and replays literal-argument calls through
+`verum_kernel::dispatch_intrinsic`. See
 [Audit protocol](../architecture-types/audit-protocol.md).
 
 - Diakrisis Ch 12-actic — the upstream specification this layer

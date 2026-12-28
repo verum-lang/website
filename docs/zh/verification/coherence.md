@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "α-cert / ε-cert 操作一致性的标准库载体、三值可判定性裁决以及验证级别。"
 locale: "zh"
 canonicalId: "verification/coherence"
-canonicalSha256: "7f0b2d102a49e4b1"
+canonicalSha256: "907b665d379d99b5"
 slug: "/zh/docs/verification/coherence"
 ---
 
@@ -44,9 +44,9 @@ fn main() {
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + 运行时 ε-监视器。迹有界（trace-bounded）；≤ 5 min |
 | `@verify(coherent)` | ω·2+5 | α/ε 双向检查（严格）。单指数时间；≤ 30 min |
 
-`core.verify.level.VerificationLevel` 公开了 12 个变体（`Runtime`、`Static`、`Fast`、`Formal`、`Proof`、`Thorough`、`Reliable`、`Certified`、`CoherentStatic`、`CoherentRuntime`、`Coherent`、`Synthesize`），而编译器 AST `verum_ast::attr::VerificationMode` 定义了 13 个变体（除上述 12 个外，还包含用于 `@verify(complexity_typed)` 的 `ComplexityTyped`）。
+`core.verify.level.VerificationLevel` 公开了 12 个变体（`Runtime`、`Static`、`Fast`、`Formal`、`Proof`、`Thorough`、`Reliable`、`Certified`、`CoherentStatic`、`CoherentRuntime`、`Coherent`、`Synthesize`），而编译器 AST `verum_ast::attr::VerificationMode` 定义了 14 个变体（除上述 12 个外，还包含用于 `@verify(complexity_typed)` 的 `ComplexityTyped` 以及用于 `@verify(assume)` 的 `Assume`）。
 
-谓词 `requires_coherence_checker(level)` 当且仅当 `level` 为三个 Coherent 变体之一时返回 `true`，从而使验证调度（`verum_smt::coherence`）能够将操作一致性验证义务与标准 SMT 组合调度器分开路由。
+谓词 `requires_coherence_checker(level)` 当且仅当 `level` 为三个 Coherent 变体之一时返回 `true`，从而使验证调度能够将操作一致性验证义务与标准 SMT 组合调度器区分开来。
 
 ## `core/verify/coherence.vr` — 标准库接口 {#core-verify-coherence-vr-stdlib-surface}
 

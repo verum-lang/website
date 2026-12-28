@@ -4,7 +4,7 @@ title: 立方类型论与 HoTT
 description: "Verum 文档：立方类型论与 HoTT。"
 locale: "zh"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "dc594bcf37bce4af"
+canonicalSha256: "9efc95f8a7766588"
 slug: "/zh/docs/verification/cubical-hott"
 ---
 
@@ -24,7 +24,7 @@ public fn probe_scalar_point() -> Int {
 }
 ```
 
-如果该点本身是一个函数，在解释器中调用路径应用的结果会引发错误：`callable ownership requires a declared function carrier`。对该整数示例进行原生编译时，`verum_cubical_path_refl` 与 `verum_cubical_path_app` 会处于未解析状态，从而导致链接失败。
+如果该点本身是一个函数，在解释器中调用路径应用的结果会引发错误：`callable ownership requires a declared function carrier`。在原生 AOT 降级（`crates/verum_codegen/src/llvm/instruction.rs`）中，`CubicalSubOpcode::PathRefl` 直接降级为原生 IR（`lower_value_identity`），而 `CubicalSubOpcode::PathApp` 则在 LLVM 降级期间通过 `LlvmLoweringError::unsupported` 显式失败，而不是发射未解析的链接符号。
 
 源码检查器会审查 `@builtin_*` 表达式的操作数（包括闭包体内部）。它会追踪结果可能带出调用方的借用。例如，将 `@builtin_refl(&x)` 作为指向局部变量 `x` 的引用返回会被拒绝。
 
@@ -156,10 +156,11 @@ fn circle_map<B>(base: B, loop_proof: HottPath<B>(base, base), c: Circle) -> B {
 单值性公理指出：*类型等价蕴含类型相等*。Verum 的立方范式化器（cubical normaliser）以计算的方式实现了这一点。`ua` 在 `core/math/hott.vr` 中被声明为一条 Verum 公理：
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B)
+    ensures forall x: A. transport(result, x) == (e.forward)(x);
 ```
 
-由于 `ua` 是一条公理而非元内建函数（meta-intrinsic），因此在证明语料库层级上，对它的每一次使用都对 `verum audit --framework-axioms` 工具可见。给定一个具体等价 `e`，沿着 `ua(e)` 的传输会按立方范式化器的规则进行归约（共八条规则，实现于 `verum_smt/src/cubical_tactic.rs`）：
+由于 `ua` 在 `core/math/hott.vr` 中声明时未附带 `@framework(...)` 属性，因此不会被 `verum audit --framework-axioms`（该工具枚举带有 `@framework` 注解的声明）报告。给定一个具体等价 `e`，沿着 `ua(e)` 的传输会按立方范式化器的规则进行归约（实现于 `verum_smt/src/cubical_tactic.rs`）：
 
 ```verum
 let p = ua(int_to_nat_equiv);
@@ -214,22 +215,22 @@ let n: Nat = transport(p, 42);
 
 ```verum
 public type Equiv<A, B> is {
-    forward:  fn(A) -> B,
-    backward: fn(B) -> A,
-    fwd:      fn(A) -> B,
-    bwd:      fn(B) -> A,
+    forward:  pure fn(A) -> B,
+    backward: pure fn(B) -> A,
+    fwd:      pure fn(A) -> B,
+    bwd:      pure fn(B) -> A,
     proof:    IsEquiv<A, B>,
 };
 ```
 
-该记录类型存储了四个独立的函数值。在 `core.math.hott` 内部，`(e.forward)(a)` 将存储在 `e.forward` 中的函数应用于 `a`。外部导入模块无法读取这些私有字段。`proof` 字段携带拟逆（quasi-inverse）见证 `IsEquiv<A, B>`。
+该记录类型存储了四个独立的纯函数值。在 `core.math.hott` 内部，`(e.forward)(a)` 将存储在 `e.forward` 中的函数应用于 `a`。外部导入模块无法读取这些私有字段。`proof` 字段携带拟逆（quasi-inverse）见证 `IsEquiv<A, B>`。
 
 ```verum
 public type IsEquiv<A, B> is {
-    forward:    fn(A) -> B,
-    inverse:    fn(B) -> A,
-    section:    fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
-    retraction: fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
+    forward:    pure fn(A) -> B,
+    inverse:    pure fn(B) -> A,
+    section:    pure fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
+    retraction: pure fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
     coherence:  /* HoTT 一致性 —— 证明 f(g(f(a))) = f(a) 的两种方式一致 */
 };
 ```
@@ -248,12 +249,7 @@ theorem circle_loop_squared_is_refl():
 }
 ```
 
-`by cubical` 会调度至立方范式化器（`verum_smt::cubical_tactic`），其实现了：
-
-- 路径归约（上述列出的八条规则）；
-- 沿着 `refl` / `ua(e)` / `sym(ua(e))` 的传输范式化；
-- 路径匹配分支的 HIT 一致性检查；
-- 立方范式化器中的 glue / unglue 归约。
+`by cubical` 会调度至立方范式化器（`verum_smt::cubical_tactic`），它对 `CubicalNorm` 上的 `lhs == rhs` 等式进行范式化——涵盖路径归约（上述八条规则）以及沿着 `refl` / `ua(e)` / `sym(ua(e))` 的传输范式化。通用的 HIT 路径分支一致性检查与 `Glue` / `Unglue` 归约尚未在 `verum_smt::cubical_tactic` 中实现（派生的严格 Glue 规则另行位于 `verum_kernel::total_glue` 中）。
 
 具体路由逻辑参见 `verum_smt/src/cubical_tactic.rs`。
 

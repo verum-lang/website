@@ -4,7 +4,7 @@ title: Gegenbeispiele
 description: "Verum-Dokumentation: Gegenbeispiele."
 locale: "de"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "1a6ee1f7b5cc4d6c"
+canonicalSha256: "bf7af15b95beec54"
 slug: "/de/docs/verification/counterexamples"
 ---
 
@@ -182,8 +182,9 @@ sind billig — wir behalten eine ungenutzte Variable; Falsch-Negative sind Bugs
 wir würden eine relevante verbergen).
 
 **Phase 2: Delta-Debugging-Minimierung**
-(`CounterExampleMinimizer::minimize`, erreicht über
-`CounterExampleAnalyzer::minimize`). Sie nimmt ein vom Aufrufer bereitgestelltes
+(`CounterExampleMinimizer::minimize`, gepaart mit dem Geschwister-Klassifikator
+`CounterExampleCategorizer` in `verum_smt::counterexample`).
+Sie nimmt ein vom Aufrufer bereitgestelltes
 `is_failing`-Prädikat entgegen und lässt Belegungen einzeln weg, wobei eine
 Variable nur behalten wird, wenn ihr Entfernen dazu führt, dass die
 Verpflichtung nicht mehr fehlschlägt. Im Prädikat findet das erneute Lösen
@@ -259,29 +260,15 @@ falls sie jemals auseinanderdriften:
   benannten Kategorie ohne Quick-Fix-Muster fällt hier auf.
 
 Jede Variante trägt ein `display_name`-Feld (z. B. `"Division by Zero"`,
-`"Index Out of Bounds"`), das sich das JSON-Wire-Format und der
-Menschen-Emitter teilen — eine einzige Wahrheitsquelle für das menschenlesbare
-Kategorielabel. Die frühere `Display`-Impl, die zuvor die sechs Anzeige-Strings
-inline hartcodierte, reduziert sich nun auf eine einzige Zeile, die aus der
-Tabelle `FailureCategory::meta()` liest.
+`"Index Out of Bounds"`) über die Tabelle `FailureCategory::meta()`
+(`FailureCategoryMeta`), die die `Display`-Implementierung direkt als einzige
+Wahrheitsquelle für das menschenlesbare Kategorielabel liest.
 
-Die Kategorie wird im JSON-Wire-Format als Feld `category` neben dem
-variantenspezifischen Flag-Satz bereitgestellt:
-
-```json
-{
-  "schema_version": 1,
-  "category": {
-    "name": "division_by_zero",
-    "display_name": "Division by Zero",
-    "is_arithmetic_failure": true,
-    "is_memory_failure": false,
-    "has_quickfix_pattern": true,
-    "is_catch_all": false
-  },
-  ...
-}
-```
+`FailureCategory` und `FailureCategoryMeta` sind In-Memory-Rust-Typen in
+`crates/verum_smt/src/counterexample.rs` (keiner von beiden leitet derzeit
+`serde::Serialize` ab); der CLI-Berichtsexport (`verum verify --export`) gibt
+`counterexample` als einfaches `Option<String>` zusammen mit Diagnose-Metadaten
+aus, anstatt eines strukturierten `category`-JSON-Objekts.
 
 IDE-Plugins, die einen Filter „nur Speichersicherheits-Fehler anzeigen“
 darstellen möchten, oder ein CI-Dashboard, das Regressionen im

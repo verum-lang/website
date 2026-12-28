@@ -4,7 +4,7 @@ title: "Vệ sinh biểu đạt"
 description: "Tài liệu Verum: Vệ sinh biểu đạt."
 locale: "vi"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/vi/docs/verification/articulation-hygiene"
 ---
 
@@ -335,13 +335,14 @@ Kỷ luật vệ sinh biểu đạt nằm trong ba mô-đun nhân
 | `verum_kernel::truncation` | phép cắt bậc n `τ_{≤n}` (Lurie HTT 5.5.6) dùng trong phân rã ô đường dẫn HIT `(loop_action, ω, base)` |
 
 Bộ ba `(Φ, κ, t)` từ §1 tương ứng trực tiếp với:
-- `Φ` ↔ một bộ sinh lớp `FactorisationSystem.left`,
+- `Φ` ↔ một bộ sinh lớp `FactorisationSystem.left_class_name` / `Factorisation.left_factor`,
 - `κ` ↔ một giá trị dạng chuẩn Cantor `OrdinalDepth`,
-- `t` ↔ một đối tượng tận cùng `truncation::Truncated<n>`.
+- `t` ↔ một bản ghi `truncation::Truncation` (mang `level: Ordinal`).
 
-Lượt kiểm toán của trình biên dịch duyệt từng khai báo được chú thích,
-trích xuất chứng kiến qua API nhân và phát ra họ chẩn đoán `E_HYGIENE_*`
-khi từ chối.
+Các lượt `verum audit --hygiene` và `--hygiene-strict` của CLI là
+các bộ duyệt AST trên các khai báo của dự án, từ chối các tham chiếu `self`
+thô chưa được phân rã với mã `E_HYGIENE_UNFACTORED_SELF` (tách biệt với các
+nguyên thủy trong nhân `verum_kernel::{factorisation, depth, truncation}`).
 
 ## 8. Đọc thêm {#8-further-reading}
 

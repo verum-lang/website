@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "α-cert / ε-cert işlemsel tutarlılığı için standart kütüphane taşıyıcıları, üç değerli karar verilebilirlik hükümleri ve doğrulama düzeyleri."
 locale: "tr"
 canonicalId: "verification/coherence"
-canonicalSha256: "7f0b2d102a49e4b1"
+canonicalSha256: "907b665d379d99b5"
 slug: "/tr/docs/verification/coherence"
 ---
 
@@ -57,13 +57,14 @@ fn main() {
 `core.verify.level.VerificationLevel` 12 varyant sunarken (`Runtime`,
 `Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
 `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), derleyici
-AST'si `verum_ast::attr::VerificationMode` 13 varyant tanımlar (aynı 12
-varyanta ek olarak `@verify(complexity_typed)` için `ComplexityTyped`).
+AST'si `verum_ast::attr::VerificationMode` 14 varyant tanımlar (aynı 12
+varyanta ek olarak `@verify(complexity_typed)` için `ComplexityTyped` ve
+`@verify(assume)` için `Assume`).
 
 `requires_coherence_checker(level)` yüklemi, yalnızca `level` üç Coherent
-varyanttan biriyse `true` döndürür ve doğrulama dağıtımının
-(`verum_smt::coherence`) işlemsel tutarlılık yükümlülüklerini standart SMT
-portföyünden ayrı olarak yönlendirmesine olanak tanır.
+varyanttan biriyse `true` döndürür ve doğrulama dağıtımının işlemsel
+tutarlılık yükümlülüklerini standart SMT portföyünden ayırt etmesine olanak
+tanır.
 
 ## `core/verify/coherence.vr` — standart kütüphane yüzeyi {#core-verify-coherence-vr-stdlib-surface}
 

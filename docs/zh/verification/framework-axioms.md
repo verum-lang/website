@@ -4,7 +4,7 @@ title: 框架公理
 description: "将外部数学结论假定为带明确归属的可信公理，并通过 verum audit --framework-axioms 枚举由此形成的可信边界。"
 locale: "zh"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/zh/docs/verification/framework-axioms"
 ---
 
@@ -90,20 +90,21 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
 
    | 标识符 | 来源 | 标准库文件 | 公理数 |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8      |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7      |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5      |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Theorem 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8      |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4      |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8      |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4      |
-   | `diakrisis`               | Diakrisis 基础定理（108.T α/ε 对偶核心）                  | `core/math/frameworks/diakrisis.vr`                  | 6      |
+   | `diakrisis`               | Diakrisis 基础定理（108.T α/ε 对偶核心）                  | `core/math/frameworks/diakrisis.vr`                  | 5      |
    | `diakrisis_acts`          | Diakrisis Acts 名录（Articulation Calculus 作用）         | `core/math/frameworks/diakrisis_acts.vr`             | 16     |
    | `diakrisis_biadjunction`  | Diakrisis 双伴随定理                                      | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2      |
    | `diakrisis_extensions`    | Diakrisis 基础扩展                                        | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
-   | `diakrisis_stack_model`   | Diakrisis 栈模型定理                                      | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
+   | `diakrisis_stack_model`   | Diakrisis 栈模型定理                                      | `core/math/frameworks/diakrisis_stack_model.vr`      | 5      |
 
-   标准库在 `core/math/frameworks/` 下提供**跨 11 个单文件框架的 71 条框架公理**，
-   并附带多模块框架包（`owl2_fs/`、`msfs/` 与 `bounded_arithmetic/`）。
+   标准库在 `core/math/frameworks/` 下提供**跨 11 个单文件框架的 68 条框架公理**
+   （另加 `core/math/frameworks/registry.vr` 中的 2 条公理），并附带多模块框架包
+   （`owl2_fs/`、`msfs/` 与 `bounded_arithmetic/`）。
    添加新框架只需向 `core/math/frameworks/` 放入一个新文件并在证明中引用它。
    审计 CLI 会自动发现它们；`verum audit --framework-axioms`
    会枚举完整清单。

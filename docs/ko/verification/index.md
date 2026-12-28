@@ -5,7 +5,7 @@ slug: "/ko/docs/category/verification"
 description: "Verum 문서: 검증."
 locale: "ko"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Verum의 검증 {#verification-in-verum}
@@ -96,7 +96,7 @@ Verum은 이 작업을 위해 최소 증명 항 검사기, 솔버 통합, 프레
 |-----------|-------------------------------------------------------|---------------------------------------------------------------------------------|
 | `Runtime` | 실행 시 검사; 증명 불필요.                            | 정제 검사를 바이트코드 가드로 컴파일합니다. SMT 호출 없음.                      |
 | `Static`  | 컴파일 타임에 증명; 증명 실패 시 빌드 실패.           | SMT를 호출하고 진단 파이프라인을 통해 실패를 보고합니다.                        |
-| `Proof`   | 컴파일 타임에 증명하고 인증서도 방출.                 | SMT를 호출하고 신뢰 커널을 통해 리플레이한 뒤 인증서를 디스크에 기록합니다.     |
+| `Proof`   | 컴파일 타임에 증명하고 인증서도 방출.                 | SMT 또는 전술 증명을 호출합니다. 닫힌 네이티브 증명 항(`.vproof` / `verum-native/1`)은 커널이 검사하며, 불투명한 SMT 솔버 추적은 `replay_smt_cert`가 `KernelError::UnsupportedSmtCertificate`로 거부합니다. |
 
 수준 선택은 선언 단위, 파일 단위 또는 프로젝트 단위로 이루어집니다.
 컴파일러는 정제가 있는 코드에는 기본적으로 `Static`을, 그 외에는 `Runtime`을
@@ -130,8 +130,11 @@ Verum은 이 작업을 위해 최소 증명 항 검사기, 솔버 통합, 프레
 `complexity_typed`, `formal`, `proof`, `thorough`, `reliable`, `certified`,
 `coherent_static`, `coherent_runtime`, `coherent`, `synthesize`)은 `Proof`로
 투영됩니다. 반면 세밀한 라우팅과 타임아웃/교차 검증 정책은 `VerifyStrategy`가
-디스패치합니다. 컴파일러는 알 수 없는 전략 이름을 조용히 무시하지 않고 파싱 및
-설정 검증 시점에 거부합니다.
+디스패치합니다. 다운스트림 타입 변환기(`VerifyStrategy::from_attribute_value`,
+`VerificationLevel::from_annotation`, `VerifyAttr::from_attribute`)와
+CLI `--mode` / `--ladder` / `--coord` 플래그는 알 수 없는 전략 이름을
+조용히 무시하지 않고 거부합니다(표면 파서와 원시 `Manifest::validate()`는
+임의의 어트리뷰트/문자열 형식을 허용합니다).
 
 ---
 
@@ -357,20 +360,23 @@ flowchart TB
 ## 6. 전술 DSL {#6-the-tactic-dsl}
 
 `proof { … }` 블록은 커널 항을 점진적으로 생성하는 작은 프로그램입니다.
-문법은 22개의 내장 전술 형태를 인식합니다(전체 레퍼런스는
-[증명](./proofs.md) 참조).
+`grammar/verum.ebnf` 및 `verum_fast_parser`가 인식하는 내장 전술 형태는
+다음과 같습니다(전체 레퍼런스는 [증명](./proofs.md) 참조).
 
-**결정 절차**: `auto`, `smt`, `omega`, `ring`, `field`, `simp`, `blast`, `decide`.
+**결정 절차**: `auto`, `smt`, `omega`, `ring`, `field`, `simp`, `blast`,
+`trivial`, `contradiction`, `unfold`, `exact`.
 
-**구조적 전술**: `assumption`, `intro`, `split`, `left`, `right`, `exists`,
-`witness`, `case`, `induction`.
+**구조적 전술**: `assumption`, `intro` / `intros`, `split`, `left`, `right`,
+`exists`, `witness`, `cases`, `induction`.
 
-**큐비컬 / HoTT**: `refl`, `transport`, `path`, `glue`, `hcomp`.
+**큐비컬 / HoTT**: `cubical`, `category_simp`, `category_law`,
+`descent_check`(반사성(reflexivity)을 위한 `refl` 포함).
 
-**조합기**: `try`, `first`, `repeat`, `then`, `all`, `fail`, `orelse`, `;`, `|`.
+**조합기**: `try` / `try ... else`, `first`, `repeat`, `all_goals`, `focus`,
+`fail`, `;`, `|`.
 
 **비계(Scaffolding)**: `have`, `show`, `suffices`, `let`, `obtain`, `calc`,
-`using`, `apply`, `rewrite`.
+`apply`, `rewrite`(증명 전술에서는 `using` 수정자가 거부됩니다).
 
 **탈출구(Escape hatches)**: `admit`(목표 가정, 인증서에 표시됨), `sorry`
 (목표 가정). 허용된(admitted) 의무와 신뢰된 프레임워크 의존성을 나열하려면

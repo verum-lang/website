@@ -5,7 +5,7 @@ slug: "/ja/docs/category/verification"
 description: "Verum ドキュメント: 検証"
 locale: "ja"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Verum における検証 {#verification-in-verum}
@@ -101,7 +101,7 @@ Noesis やその他の理論管理システム向けにこの規律を明示し�
 |------------|--------------------------------------------------------|--------------------------------------------------------------------------------|
 | `Runtime`  | 実行時に検査する。証明は不要。                         | 篩チェックをバイトコードガードへコンパイルする。SMT 呼び出しなし。             |
 | `Static`   | コンパイル時に証明する。証明が失敗したらビルドを失敗させる。 | SMT を呼び出し、診断パイプラインを通じて失敗を報告する。                     |
-| `Proof`    | コンパイル時に証明し、**さらに**証明書を出力する。     | SMT を呼び出し、信頼カーネルを通じてリプレイし、証明書をディスクに書き出す。   |
+| `Proof`    | コンパイル時に証明し、**さらに**証明書を出力する。     | SMT またはタクティク証明を呼び出す。閉じたネイティブ証明項（`.vproof` / `verum-native/1`）はカーネルによって検査され、不透明な SMT ソルバトレースは `replay_smt_cert` によって `KernelError::UnsupportedSmtCertificate` で拒否される。 |
 
 レベルの選択は宣言単位、ファイル単位、またはプロジェクト単位で行えます。
 コンパイラは篩を持つコードではデフォルトで `Static`、
@@ -131,7 +131,7 @@ Noesis やその他の理論管理システム向けにこの規律を明示し�
 
 ### `VerificationLevel` への射影 {#projection-to-verificationlevel}
 
-粗いパイプライン層（`VerificationLevel::from_annotation`）では、`runtime` が `Runtime` に、`static` が `Static` に写像され、すべての証明および SMT 戦略（`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）は `Proof` に射影されます。一方、細粒度のルーティングおよびタイムアウト／クロス検証ポリシーは `VerifyStrategy` によってディスパッチされます。コンパイラは未知の戦略名を黙って無視するのではなく、パース時および設定検証時に拒否します。
+粗いパイプライン層（`VerificationLevel::from_annotation`）では、`runtime` が `Runtime` に、`static` が `Static` に写像され、すべての証明および SMT 戦略（`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）は `Proof` に射影されます。一方、細粒度のルーティングおよびタイムアウト／クロス検証ポリシーは `VerifyStrategy` によってディスパッチされます。下流の型付きコンバータ（`VerifyStrategy::from_attribute_value`、`VerificationLevel::from_annotation`、`VerifyAttr::from_attribute`）および CLI の `--mode` / `--ladder` / `--coord` フラグは、未知の戦略名を黙って無視するのではなく拒否します（表面パーサおよび生の `Manifest::validate()` は任意の属性／文字列形式を受け付けます）。
 
 ---
 
@@ -363,22 +363,23 @@ HoTT パス、一価性（univalence）、Glue 型。SMT では解消されず�
 ## 6. タクティク DSL {#6-the-tactic-dsl}
 
 `proof { … }` ブロックは、カーネル項を段階的に生成する小さなプログラムです。
-文法は 22 個の組み込みタクティク形式を認識します
-（完全なリファレンスは [証明](./proofs.md) にあります）。
+`grammar/verum.ebnf` および `verum_fast_parser` によって認識される組み込みタクティク形式は次のとおりです
+（完全なリファレンスは [証明](./proofs.md) にあります）：
 
 **決定手続き**: `auto`、`smt`、`omega`、`ring`、`field`、
-`simp`、`blast`、`decide`。
+`simp`、`blast`、`trivial`、`contradiction`、`unfold`、`exact`。
 
-**構造的**: `assumption`、`intro`、`split`、`left`、`right`、
-`exists`、`witness`、`case`、`induction`。
+**構造的**: `assumption`、`intro` / `intros`、`split`、`left`、
+`right`、`exists`、`witness`、`cases`、`induction`。
 
-**キュービカル / HoTT**: `refl`、`transport`、`path`、`glue`、`hcomp`。
+**キュービカル / HoTT**: `cubical`、`category_simp`、`category_law`、
+`descent_check`（および反射律用の `refl`）。
 
-**コンビネータ**: `try`、`first`、`repeat`、`then`、`all`、`fail`、
-`orelse`、`;`、`|`。
+**コンビネータ**: `try` / `try ... else`、`first`、`repeat`、`all_goals`、
+`focus`、`fail`、`;`、`|`。
 
 **足場組み（Scaffolding）**: `have`、`show`、`suffices`、`let`、`obtain`、
-`calc`、`using`、`apply`、`rewrite`。
+`calc`、`apply`、`rewrite`（証明タクティク上では `using` 修飾子は拒否されます）。
 
 **エスケープハッチ**: `admit`（ゴールを仮定し、証明書に記録）、
 `sorry`（ゴールを仮定）。認容された検証義務および信頼しているフレームワーク依存関係を列挙するには、

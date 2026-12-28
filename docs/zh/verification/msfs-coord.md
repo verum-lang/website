@@ -4,7 +4,7 @@ title: "MSFS 坐标 (Framework, ν, τ)"
 description: "Verum 文档：MSFS 坐标 (Framework, ν, τ)。"
 locale: "zh"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "f07f11fdb1576129"
+canonicalSha256: "c10ad16c124fab5f"
 slug: "/zh/docs/verification/msfs-coord"
 ---
 
@@ -114,7 +114,7 @@ ord_omega_times_plus(n, k)   // ω·n + k
 | `baez_dolan` | ω + 1 | 带稳定化假设的 n-范畴。 |
 | `owl2_fs` | 1 | SROIQ 可判定描述逻辑片段；有界模态深度的一阶逻辑。 |
 
-用户自定义框架会回退到 `(0, intensional)`。该表为*精选表*——社区框架可通过标准的 `@framework` 注册流程申请条目。
+未知 / 用户自定义框架会映射到 `MsfsCoordOrigin.Unregistered`（而 `"diakrisis"` 会映射到 `MsfsCoordOrigin.MetaClassifier`），对于这些条目，`coord_label()` 会返回 `Maybe.None`，而不是默认的 `(0, intensional)` 元组。`core/theory_interop/coord.vr` 中的精选目录目前包含 28 个框架条目以及 `"diakrisis"`。
 
 ---
 
@@ -133,31 +133,37 @@ ord_omega_times_plus(n, k)   // ω·n + k
 | `baez_dolan` | intensional | n-范畴基础设施是内涵的。 |
 | `owl2_fs` | intensional | 描述逻辑语法树携带内涵路径信息。 |
 
-`coord_of(α)` 函数直接从查找表返回 `(α.framework, ν, τ)`。
+`coord_of(α)` 函数返回一个 `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }`，其中 `origin` 为 `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`；调用 `coord_label(c)` 可投影出 `Maybe<MsfsLabel>`（`{ ordinal, tau }`）。
 
 ---
 
 ## 5. `theorem_coord` 投影 {#5-the-theoremcoord-projection}
 
-一条定理通常依赖**多个**框架公理。`theorem_coord` 将一组 MSFS 坐标投影到 `(Set<Framework>, Ordinal, TauFlag)` 格中的上界：
+一条定理通常依赖**多个**框架公理。`theorem_coord` 将一组 MSFS 坐标折叠为一个 `MsfsTheoremCoord`：
 
 ```verum
+public type MsfsLabel is {
+    public ordinal: Ordinal,
+    public tau:     Bool,      // true = 内涵，false = 外延
+};
+
 public type MsfsTheoremCoord is {
-    frameworks: List<Text>,    // 已排序、去重
-    ordinal:    Ordinal,       // 依赖项的上确界
-    tau:        Bool,          // ∧（当且仅当所有依赖均为内涵时为内涵）
+    dependencies:   List<MsfsCoord>,
+    dependency_max: Maybe<MsfsLabel>,
 };
 
 public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+public fn dependency_coords(t: MsfsTheoremCoord) -> List<MsfsCoord>;
+public fn dependency_label(t: MsfsTheoremCoord) -> Maybe<MsfsLabel>;
 ```
 
 格论语义：
 
-- **`frameworks`** — 各公理框架名称的集合并集。该列表即*足迹*：证明栖居于哪些 Rich 基础之中。
-- **`ordinal`** — 各公理序数的上确界（字典序最大值）。调用 `lurie_htt` (ω) 和 `petz_classification` (2) 的定理具有 ν = ω；调用 `schreiber_dcct` (ω+2) 和 `lurie_htt` (ω) 的定理具有 ν = ω+2。
-- **`tau`** — *合取性的*：仅当每个依赖项都是内涵的，定理才是内涵的。单个外延依赖就会将整条定理翻转为外延——外延性是 τ-合取的*吸收元*，这映射了如下元理论事实：任意上下文中的外延公理都会迫使其使用方进入外延切片。
+- **`dependencies`**（`dependency_coords`）— 按顺序保留每一个输入的 `MsfsCoord` 及其 `MsfsCoordOrigin`。
+- **`dependency_max.ordinal`** — 当每个依赖项都具有有效标签时，为各公理序数的上确界（字典序最大值）。调用 `lurie_htt` (ω) 和 `petz_classification` (2) 的定理具有 ν = ω；调用 `schreiber_dcct` (ω+2) 和 `lurie_htt` (ω) 的定理具有 ν = ω+2。
+- **`dependency_max.tau`** — *合取性的*：仅当每个依赖项都是内涵的，定理才是内涵的。单个外延依赖就会将整条定理翻转为外延——外延性是 τ-合取的*吸收元*。
 
-无依赖的定理落在 `(∅, 0, intensional)`——即该格的底元，与仅内核基线相匹配。
+空输入——或者包含任意 `Unregistered`、`MetaClassifier` 或无效序数条目的输入列表——都会返回 `dependency_max: Maybe.None`（`"Empty inputs have no maximum"`）。
 
 ### 5.1 演练示例 {#5-1-worked-example}
 
@@ -172,27 +178,30 @@ deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monoton
 
 let agg: MsfsTheoremCoord = theorem_coord(deps);
 
-// { ω, ω+2, 2 } 上的上确界 = ω+2
-assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+// { ω, ω+2, 2 } 上的上确界 = ω+2，且 petz_classification 是外延的（tau = false）
+match dependency_label(agg.clone()) {
+    Maybe.Some(label) => {
+        assert(ord_eq(label.ordinal, ord_omega_plus(2)));
+        assert(!label.tau);
+    },
+    Maybe.None => panic("expected complete dependency label"),
+}
 
-// petz_classification 是外延的 ⇒ 整条定理是外延的
-assert(!agg.tau);
-
-// 记录了三个框架。
-assert(agg.frameworks.len() == 3);
+// 记录了三个依赖项。
+assert(dependency_coords(agg).len() == 3);
 ```
 
 ---
 
 ## 6. `verum audit --coord` CLI {#6-the-verum-audit-coord-cli}
 
-`verum audit --coord` 遍历项目中的每个 `@framework(name, "citation")` 标记（定理、引理、推论、公理），并将每个唯一框架投影到其 `(Framework, ν, τ)` 坐标。纯文本输出按框架分组并附带 ν / τ 横幅；JSON 输出则发射结构化的 `(omega_coefficient, finite_offset)` 序对，使消费方无需重新解析 Unicode 渲染即可按字典序排序。
+`verum audit --coord` 遍历项目中的每个 `@framework(name, "citation")` 标记（定理、引理、推论、公理），并将每个唯一框架投影到其 `(Framework, ν, τ)` 坐标。纯文本输出按框架分组并附带按定理汇总部分；JSON 输出（`schema_version: 3`）则会发射 `parsed_files`、`skipped_files`、`frameworks`（每项包含 `origin` 及结构化的 `ordinal_omega_coefficient` / `ordinal_finite_offset` 序对）、`per_theorem`、`malformed` 和 `invalid_verify`：
 
 ```bash
 $ verum audit --coord
          --> Computing MSFS coordinate (Framework, ν, τ) per theorem
 
-MSFS coordinate (Framework, ν, τ) per theorem
+Declared MSFS framework labels (Framework, ν, τ)
 ──────────────────────────────────────────────────
   Parsed 1 .vr file(s), skipped 0 unparseable file(s).
 
@@ -215,10 +224,13 @@ JSON 输出（节选）：
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
+  "parsed_files": 1,
+  "skipped_files": 0,
   "frameworks": [
     {
       "framework": "lurie_htt",
+      "origin": "catalogue",
       "ordinal": "ω",
       "ordinal_omega_coefficient": 1,
       "ordinal_finite_offset": 0,
@@ -232,7 +244,10 @@ JSON 输出（节选）：
         }
       ]
     }
-  ]
+  ],
+  "per_theorem": [],
+  "malformed": [],
+  "invalid_verify": []
 }
 ```
 

@@ -5,7 +5,7 @@ description: "verum_kernel crate 中的每个模块、其功能、承担的信�
 slug: "/zh/docs/verification/kernel-module-map"
 locale: "zh"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # 内核模块映射 {#kernel-module-map}
@@ -51,7 +51,7 @@ fn main() {
 | `proof_checker` | 基于替换的 Π/Σ/Id、一阶索引归纳以及透明 `Let` 检查器（17 条规则）：双向 `infer` / `check`、宇宙处理、受 fuel 限制的 `whnf` 以及避免捕获的替换。 |
 | `proof_checker_nbe` | 基于闭包和层级索引引用（level-indexed quotation）的求值规范化（NbE）检查器。关于对给定判断的一致性检查，请参阅[差分测试](./two-kernel-architecture.md)。 |
 | `proof_checker_meta` | 宇宙提升操作，包括 `shift_universes` 和 `shift_universes_in_context`。项变换本身并不能确立自洽性定理。 |
-| `support` | 共享的 `CoreTerm` 规范化器族（在受 `NORMALIZE_STEP_LIMIT` 限制的驱动器上的 `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`）、避免捕获的 `substitute`、`definitional_eq` / `definitional_eq_with_axioms`、立方体面/区间标记（`is_face_top` / `is_face_bot` / `is_interval_one`），以及故障关闭的 `replay_smt_cert` / `replay_smt_cert_with_obligation` 信封校验器（校验信封模式与哈希后返回 `Err(KernelError::UnsupportedSmtCertificate)`）。 |
+| `support` | 共享的 `CoreTerm` 规范化器族（在受 `NORMALIZE_STEP_LIMIT` 限制的驱动器上的 `normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives`）、避免捕获的 `substitute`、`definitional_eq` / `definitional_eq_with_axioms`，以及故障关闭的 `replay_smt_cert` / `replay_smt_cert_with_obligation` 信封校验器（校验信封模式与哈希后返回 `Err(KernelError::UnsupportedSmtCertificate)`）。上纤维化与区间操作分别位于 `cofibration.rs` 和 `interval.rs` 中。 |
 | `term` | `CoreTerm` 数据类型——证明项表示。共 32 个构造子，涵盖 `Var` / `Constructor` / `Universe` / Π / Σ + 立方体（`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`）+ 精化 + 商（`Quotient` / `QuotIntro` / `QuotElim`）+ 归纳（`Inductive` / `Elim`）+ SMT 信封（`SmtProof`）+ 框架公理 + Diakrisis（`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`）。 |
 | `ctx` | 类型上下文（`Context`）+ 框架公理归属（`FrameworkId`）。接口：`extend` / `lookup` / `depth`；每条已注册的公理都携带一个 `FrameworkId`，以便 `verum audit --framework-axioms` 能够枚举完整的外部信任集合。 |
 | `errors` | `CheckError` / `KernelError`——内核的错误接口。 |

@@ -5,7 +5,7 @@ description: "Verum 側のブートストラップ規則記述、そのマニフ
 slug: "/ja/docs/verification/kernel-v0"
 locale: "ja"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — Verum のブートストラップメタ理論 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -128,9 +128,8 @@ core/verify/kernel_v0/
 代表的なファイル（`rules/k_var.vr`）には以下が含まれています。
 
 - 判断：整形式なコンテキストに対する `Γ ⊢ Var(n) : Γ[n]`。
-- `introduce_var` としての Verum エンコーディング。`Maybe<Derivation>` を返し、参照に成功した場合は変数導出を、そうでなければ `None` を返します。
-- 健全性補題：「`K-Var` が `(Γ, n)` を受理するならば、`Γ[n]` は `Γ` において適切に型付けされている」。
-- 補題の解消：コンテキストのド・ブラウンレベルに対する構造的帰納法。
+- Verum エンコーディング `introduce_var`（`judgment.vr` で定義され、`rules/k_var.vr` から再エクスポート）。`Maybe<Derivation>` を返し、参照に成功した場合は変数導出を、そうでなければ `None` を返します。
+- 算術的なインデックス境界の健全性定理 `k_var_sound`（`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`）。`@verify(formal)` および `@kernel_discharge("kernel_var_strict")` で注釈され、`proof by auto;` によって解消（discharge）されます。
 
 10 個の規則ファイルはすべて同じ構造（判断 + エンコーディング + 補題 + 解消または admit）を持っています。監査者は外部依存なしでファイルを最初から最後まで通読できます。
 

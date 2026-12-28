@@ -4,7 +4,7 @@ title: "Higienitas Artikulasi"
 description: "Dokumentasi Verum: Higienitas Artikulasi."
 locale: "id"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/id/docs/verification/articulation-hygiene"
 ---
 
@@ -337,13 +337,14 @@ kernel (dikatalogkan dalam [peta modul kernel](./kernel-module-map.md)):
 | `verum_kernel::truncation` | Pemotongan-n (*n-truncation*) `τ_{≤n}` (Lurie HTT 5.5.6) yang digunakan dalam faktorisasi sel jalur HIT `(loop_action, ω, base)` |
 
 Tripel `(Φ, κ, t)` dari §1 berkorespondensi langsung dengan:
-- `Φ` ↔ generator kelas `FactorisationSystem.left`,
+- `Φ` ↔ generator kelas `FactorisationSystem.left_class_name` / `Factorisation.left_factor`,
 - `κ` ↔ nilai bentuk normal Cantor `OrdinalDepth`,
-- `t` ↔ objek terminal `truncation::Truncated<n>`.
+- `t` ↔ rekaman `truncation::Truncation` (membawa `level: Ordinal`).
 
-Lintasan audit kompilator menelusuri setiap deklarasi beranotasi,
-mengekstrak saksi melalui API kernel, dan mengeluarkan
-keluarga diagnostik `E_HYGIENE_*` saat terjadi penolakan.
+Lintasan CLI `verum audit --hygiene` dan `--hygiene-strict` adalah
+penelusur AST atas deklarasi proyek yang menolak referensi `self` mentah
+yang tidak difaktorkan dengan `E_HYGIENE_UNFACTORED_SELF` (terpisah dari
+primitif di dalam kernel `verum_kernel::{factorisation, depth, truncation}`).
 
 ## 8. Bacaan lanjutan {#8-further-reading}
 

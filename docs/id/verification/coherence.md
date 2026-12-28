@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Pembawa pustaka standar, putusan desidabilitas bernilai tiga, dan tingkat verifikasi untuk koherensi operasional alpha-cert / epsilon-cert."
 locale: "id"
 canonicalId: "verification/coherence"
-canonicalSha256: "7f0b2d102a49e4b1"
+canonicalSha256: "907b665d379d99b5"
 slug: "/id/docs/verification/coherence"
 ---
 
@@ -57,13 +57,13 @@ AST kompilator (`verum_ast::attr::VerificationMode`) dan pustaka standar
 `core.verify.level.VerificationLevel` memaparkan 12 varian (`Runtime`, `Static`,
 `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
 `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), sedangkan
-AST kompilator `verum_ast::attr::VerificationMode` mendefinisikan 13 varian (12
-varian yang sama ditambah `ComplexityTyped` untuk `@verify(complexity_typed)`).
+AST kompilator `verum_ast::attr::VerificationMode` mendefinisikan 14 varian (12
+varian yang sama ditambah `ComplexityTyped` untuk `@verify(complexity_typed)` dan
+`Assume` untuk `@verify(assume)`).
 
 Predikat `requires_coherence_checker(level)` mengembalikan `true` jikka `level`
 merupakan salah satu dari tiga varian Coherent, sehingga pengiriman verifikasi
-(`verum_smt::coherence`) dapat merutekan kewajiban koherensi operasional secara
-terpisah dari portofolio SMT standar.
+dapat membedakan kewajiban koherensi operasional dari portofolio SMT standar.
 
 ## `core/verify/coherence.vr` — permukaan pustaka standar {#core-verify-coherence-vr-stdlib-surface}
 

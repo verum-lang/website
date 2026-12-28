@@ -5,7 +5,7 @@ description: "6 つのコード生成パスに対するパス単位のカーネ�
 slug: "/ja/docs/verification/codegen-attestation"
 locale: "ja"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # コード生成アテステーション — CompCert スタイルの検証済みコンパイル {#codegen-attestation-compcert-style-verified-compilation}
@@ -209,7 +209,7 @@ CompCert は、現実的な C コンパイラに対してこのギャップを�
 
 領域別の機械化状況は `verum_kernel::mechanisation_roadmap` と `verum_kernel::codegen_attestation` で管理されており、3 つの監査フラグから参照できます：
 
-- `verum audit --htt-roadmap` — Lurie Higher Topos Theory（高次トポス理論）機械化カバレッジ表（`Mechanised`、`Partial`、`AxiomCited`、`Pending`）。
+- `verum audit --htt-roadmap` — Lurie Higher Topos Theory（高次トポス理論）機械化カバレッジ表（`Mechanised`、`Partial`、`SkeletonOnly`、`AxiomCited`、`Pending`）。
 - `verum audit --ar-roadmap` — Adámek-Rosický 局所表現可能圏（locally presentable category）の機械化カバレッジ表。
 - `verum audit --codegen-attestation` — パス単位のコード生成アテステーション追跡ツール（本ゲート）。
 

@@ -5,7 +5,7 @@ slug: "/tr/docs/category/verification"
 description: "Verum dokümantasyonu: Doğrulama."
 locale: "tr"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Verum'da Doğrulama {#verification-in-verum}
@@ -101,7 +101,7 @@ uyumsuzluklardır.
 |------------|----------------------------------------------------------|--------------------------------------------------------------------------------------|
 | `Runtime`  | Yürütmede denetle; kanıt gerekmez.                       | İyileştirme denetimlerini bayt kodu korumalarına derle. SMT çağrısı yok.             |
 | `Static`   | Derleme zamanında kanıtla; kanıt başarısız olursa derlemeyi durdur. | SMT'yi çağır; başarısızlıkları tanı boru hattı üzerinden raporla.         |
-| `Proof`    | Derleme zamanında kanıtla VE bir sertifika üret.         | SMT'yi çağır, güvenilir çekirdek üzerinden yeniden oynat, sertifikayı diske yaz.     |
+| `Proof`    | Derleme zamanında kanıtla VE bir sertifika üret.         | SMT'yi veya taktik kanıtlarını çağır; kapalı yerel kanıt terimleri (`.vproof` / `verum-native/1`) çekirdek tarafından denetlenirken, opak SMT çözücü izleri `replay_smt_cert` tarafından `KernelError::UnsupportedSmtCertificate` hatasıyla reddedilir. |
 
 Düzey seçimi bildirim başına, dosya başına veya proje başınadır.
 Derleyici, iyileştirmeler içeren kodlar için varsayılan olarak `Static`,
@@ -139,9 +139,11 @@ kanıt ve SMT stratejileri (`fast`, `complexity_typed`, `formal`, `proof`,
 `thorough`, `reliable`, `certified`, `coherent_static`,
 `coherent_runtime`, `coherent`, `synthesize`) `Proof` düzeyine
 yansıtılırken; ince taneli yönlendirme ile zaman aşımı/çapraz doğrulama
-politikaları `VerifyStrategy` tarafından dağıtılır. Derleyici, bilinmeyen
-strateji adlarını sessizce yok saymak yerine ayrıştırma ve yapılandırma
-doğrulama zamanında reddeder.
+politikaları `VerifyStrategy` tarafından dağıtılır. Aşağı akış türlendirilmiş dönüştürücüler (`VerifyStrategy::from_attribute_value`,
+`VerificationLevel::from_annotation`, `VerifyAttr::from_attribute`) ve
+CLI `--mode` / `--ladder` / `--coord` bayrakları bilinmeyen strateji
+adlarını sessizce yok saymak yerine reddeder (yüzey ayrıştırıcısı ve ham
+`Manifest::validate()` ise keyfi öznitelik/dize biçimlerini kabul eder).
 
 ---
 
@@ -391,22 +393,24 @@ böylece güven sınırı sayılabilir ve denetlenebilir olur.
 ## 6. Taktik DSL'si {#6-the-tactic-dsl}
 
 Bir `proof { … }` bloğu, artımlı olarak bir çekirdek terimi üreten
-küçük bir programdır. Dilbilgisi 22 yerleşik taktik biçimini tanır
+küçük bir programdır. `grammar/verum.ebnf` ve `verum_fast_parser`
+tarafından tanınan yerleşik taktik biçimleri
 (tam başvuru için [Kanıtlar](./proofs.md)):
 
 **Karar yordamları**: `auto`, `smt`, `omega`, `ring`, `field`, `simp`,
-`blast`, `decide`.
+`blast`, `trivial`, `contradiction`, `unfold`, `exact`.
 
-**Yapısal**: `assumption`, `intro`, `split`, `left`, `right`, `exists`,
-`witness`, `case`, `induction`.
+**Yapısal**: `assumption`, `intro` / `intros`, `split`, `left`, `right`,
+`exists`, `witness`, `cases`, `induction`.
 
-**Kübik / HoTT**: `refl`, `transport`, `path`, `glue`, `hcomp`.
+**Kübik / HoTT**: `cubical`, `category_simp`, `category_law`,
+`descent_check` (artı dönüşlülük için `refl`).
 
-**Birleştiriciler (combinators)**: `try`, `first`, `repeat`, `then`,
-`all`, `fail`, `orelse`, `;`, `|`.
+**Birleştiriciler (combinators)**: `try` / `try ... else`, `first`,
+`repeat`, `all_goals`, `focus`, `fail`, `;`, `|`.
 
 **İskele kurma**: `have`, `show`, `suffices`, `let`, `obtain`, `calc`,
-`using`, `apply`, `rewrite`.
+`apply`, `rewrite` (`using` niteleyicileri kanıt taktiklerinde reddedilir).
 
 **Kaçış kapıları**: `admit` (hedefi varsay, sertifikada işaretlenir),
 `sorry` (hedefi varsay). Kabul edilen yükümlülükleri ve güvenilir çerçeve

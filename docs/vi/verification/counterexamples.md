@@ -4,7 +4,7 @@ title: Phản ví dụ
 description: "Tài liệu Verum: Phản ví dụ."
 locale: "vi"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "1a6ee1f7b5cc4d6c"
+canonicalSha256: "bf7af15b95beec54"
 slug: "/vi/docs/verification/counterexamples"
 ---
 
@@ -176,8 +176,9 @@ tính giả thì rẻ — ta chỉ giữ thêm một biến không dùng; âm t�
 lỗi — ta sẽ che giấu mất một biến có liên quan).
 
 **Pha 2: tối tiểu hóa gỡ lỗi delta**
-(`CounterExampleMinimizer::minimize`, truy cập qua
-`CounterExampleAnalyzer::minimize`). Nó nhận một vị từ `is_failing` do
+(`CounterExampleMinimizer::minimize`, đi cặp với bộ phân loại đồng cấp
+`CounterExampleCategorizer` trong `verum_smt::counterexample`).
+Nó nhận một vị từ `is_failing` do
 bên gọi cung cấp và bỏ dần từng phép gán một, chỉ giữ lại một biến khi
 việc gỡ bỏ nó khiến nghĩa vụ không còn thất bại nữa. Vị từ này là nơi
 diễn ra lượt giải lại, nên cả chi phí lẫn mọi thời gian chờ theo truy vấn
@@ -252,29 +253,16 @@ từng phân kỳ:
   tại đây.
 
 Mỗi biến thể mang một trường `display_name` (ví dụ
-`"Division by Zero"`, `"Index Out of Bounds"`) mà định dạng truyền tải
-JSON và bộ phát dành cho người dùng cùng chia sẻ — nguồn chân lý duy
-nhất cho nhãn hạng mục dễ đọc. Bản triển khai `Display` kế thừa trước
-đây vốn mã hóa cứng sáu chuỗi hiển thị nội tuyến nay rút gọn còn một
-dòng đọc từ bảng `FailureCategory::meta()`.
+`"Division by Zero"`, `"Index Out of Bounds"`) thông qua bảng
+`FailureCategory::meta()` (`FailureCategoryMeta`), mà bản triển khai
+`Display` đọc trực tiếp làm nguồn chân lý duy nhất cho nhãn hạng mục
+dễ đọc.
 
-Hạng mục được phơi bày trong định dạng truyền tải JSON dưới dạng trường
-`category` cùng với tập cờ theo từng biến thể:
-
-```json
-{
-  "schema_version": 1,
-  "category": {
-    "name": "division_by_zero",
-    "display_name": "Division by Zero",
-    "is_arithmetic_failure": true,
-    "is_memory_failure": false,
-    "has_quickfix_pattern": true,
-    "is_catch_all": false
-  },
-  ...
-}
-```
+`FailureCategory` và `FailureCategoryMeta` là các kiểu Rust trong bộ nhớ
+tại `crates/verum_smt/src/counterexample.rs` (hiện không kiểu nào dẫn xuất
+`serde::Serialize`); lệnh xuất báo cáo CLI (`verum verify --export`) phát
+ra `counterexample` dưới dạng một `Option<String>` thuần túy cùng với siêu
+dữ liệu chẩn đoán thay vì một đối tượng JSON `category` có cấu trúc.
 
 Các plugin IDE muốn hiển thị bộ lọc «chỉ hiện lỗi an toàn bộ nhớ», hoặc
 bảng điều khiển CI muốn đếm riêng các hồi quy miền số học, sẽ rẽ nhánh

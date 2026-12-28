@@ -5,7 +5,7 @@ slug: "/zh-tw/docs/category/verification"
 description: "Verum 文件：驗證。"
 locale: "zh-tw"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Verum 中的驗證 {#verification-in-verum}
@@ -71,7 +71,7 @@ Verum 為此工作公開了具體機制：最小化證明項檢查器、求解�
 |------------|--------------------------------------------------------|--------------------------------------------------------------------------------|
 | `Runtime`  | 於執行時檢查；不需證明。                               | 將精化檢查編譯為位元組碼防護。不呼叫 SMT。                                     |
 | `Static`   | 於編譯期證明；若證明失敗則建置失敗。                   | 呼叫 SMT；透過診斷管線回報失敗。                                               |
-| `Proof`    | 於編譯期證明**並且**產出證書。                         | 呼叫 SMT，透過可信核心重播，並將證書寫入磁碟。                                 |
+| `Proof`    | 於編譯期證明**並且**產出證書。                         | 呼叫 SMT 或策略證明；封閉的原生證明項（`.vproof` / `verum-native/1`）由核心檢查，而不透明的 SMT 求解器軌跡則會被 `replay_smt_cert` 以 `KernelError::UnsupportedSmtCertificate` 拒絕。 |
 
 層級選擇可套用於單一宣告、單一檔案或整個專案。對於帶有精化型別的程式碼，編譯器預設使用 `Static`，其餘則預設為 `Runtime`；覆寫設定可置於 `verum.toml`（專案層級）、`@verify(<strategy>)`（宣告層級）或 `--mode`（CLI）。
 
@@ -97,7 +97,7 @@ Verum 為此工作公開了具體機制：最小化證明項檢查器、求解�
 
 ### 投影至 `VerificationLevel` {#projection-to-verificationlevel}
 
-在粗粒度的管線層（`VerificationLevel::from_annotation`），`runtime` 對應至 `Runtime`，`static` 對應至 `Static`，而所有證明與 SMT 策略（`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）皆投影至 `Proof`；同時細粒度的路由與逾時／交叉驗證策略則由 `VerifyStrategy` 分派。編譯器會在剖析與組態驗證階段拒絕未知的策略名稱，而非靜默忽略。
+在粗粒度的管線層（`VerificationLevel::from_annotation`），`runtime` 對應至 `Runtime`，`static` 對應至 `Static`，而所有證明與 SMT 策略（`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）皆投影至 `Proof`；同時細粒度的路由與逾時／交叉驗證策略則由 `VerifyStrategy` 分派。下游的型別化轉換器（`VerifyStrategy::from_attribute_value`、`VerificationLevel::from_annotation`、`VerifyAttr::from_attribute`）與 CLI `--mode` / `--ladder` / `--coord` 旗標會拒絕未知的策略名稱，而非靜默忽略（表層剖析器與原始 `Manifest::validate()` 接受任意屬性／字串形式）。
 
 ---
 
@@ -245,17 +245,17 @@ flowchart TB
 
 ## 6. 策略 DSL {#6-the-tactic-dsl}
 
-`proof { … }` 區塊是一個以漸進方式產出核心項的小型程式。語法識別 22 種內建策略形式（完整參考請見[證明](./proofs.md)）：
+`proof { … }` 區塊是一個以漸進方式產出核心項的小型程式。由 `grammar/verum.ebnf` 與 `verum_fast_parser` 所識別的內建策略形式（完整參考請見[證明](./proofs.md)）：
 
-**決策程序**：`auto`、`smt`、`omega`、`ring`、`field`、`simp`、`blast`、`decide`。
+**決策程序**：`auto`、`smt`、`omega`、`ring`、`field`、`simp`、`blast`、`trivial`、`contradiction`、`unfold`、`exact`。
 
-**結構化策略**：`assumption`、`intro`、`split`、`left`、`right`、`exists`、`witness`、`case`、`induction`。
+**結構化策略**：`assumption`、`intro` / `intros`、`split`、`left`、`right`、`exists`、`witness`、`cases`、`induction`。
 
-**立方 / HoTT**：`refl`、`transport`、`path`、`glue`、`hcomp`。
+**立方 / HoTT**：`cubical`、`category_simp`、`category_law`、`descent_check`（外加用於自反性的 `refl`）。
 
-**組合子**：`try`、`first`、`repeat`、`then`、`all`、`fail`、`orelse`、`;`、`|`。
+**組合子**：`try` / `try ... else`、`first`、`repeat`、`all_goals`、`focus`、`fail`、`;`、`|`。
 
-**鷹架指令**：`have`、`show`、`suffices`、`let`、`obtain`、`calc`、`using`、`apply`、`rewrite`。
+**鷹架指令**：`have`、`show`、`suffices`、`let`、`obtain`、`calc`、`apply`、`rewrite`（證明策略不接受 `using` 修飾子）。
 
 **逃生門**：`admit`（假設目標成立，並於證書中標記）、`sorry`（假設目標成立）。請使用 `verum audit --proof-honesty` 與 `verum audit --framework-axioms` 來列舉被承認的義務與受信任的框架相依性。
 

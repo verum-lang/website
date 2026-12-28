@@ -4,7 +4,7 @@ title: "Kübik ve HoTT"
 description: "Verum belgeleri: Kübik ve HoTT."
 locale: "tr"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "dc594bcf37bce4af"
+canonicalSha256: "9efc95f8a7766588"
 slug: "/tr/docs/verification/cubical-hott"
 ---
 
@@ -30,9 +30,11 @@ public fn probe_scalar_point() -> Int {
 
 Noktanın kendisi bir işlevse, yol uygulamasının sonucunu yorumlayıcıda
 çağırmak `callable ownership requires a declared function carrier` hatasını
-yükseltir. Tam sayı örneğinin yerel derlemesi `verum_cubical_path_refl`
-ve `verum_cubical_path_app` sembollerini çözülmemiş bırakır, bu nedenle
-bağlama (linking) başarısız olur.
+yükseltir. Yerel AOT alçaltmasında (`crates/verum_codegen/src/llvm/instruction.rs`),
+`CubicalSubOpcode::PathRefl` doğrudan yerel IR'ye (`lower_value_identity`)
+alçaltılırken, `CubicalSubOpcode::PathApp` çözülmemiş bağlama sembolleri yaymak
+yerine LLVM alçaltması sırasında açıkça `LlvmLoweringError::unsupported` hatasıyla
+başarısız olur.
 
 Kaynak denetleyicisi, kapalı işlev (closure) gövdeleri dahil olmak üzere
 `@builtin_*` ifadelerinin işlenenlerini inceler. Bir sonucun çağırandan
@@ -198,14 +200,16 @@ Verum'un kübik normalleştiricisi bunu işlemsel olarak gerçekler.
 `ua`, `core/math/hott.vr` içinde bir Verum aksiyomu olarak bildirilmiştir:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B)
+    ensures forall x: A. transport(result, x) == (e.forward)(x);
 ```
 
-`ua` bir meta-içsel (meta-intrinsic) yerine bir aksiyom olduğundan, her
-kullanımı kanıt derlemi düzeyinde `verum audit --framework-axioms`
-araçlarına görünürdür. Somut bir denklikle `ua(e)` boyunca taşıma, kübik
-normalleştiricinin kurallarına (`verum_smt/src/cubical_tactic.rs` içinde
-gerçeklenen sekiz kural) göre indirgenir:
+`ua`, `core/math/hott.vr` içinde bir `@framework(...)` özniteliği olmadan
+bildirildiğinden, (`@framework` ek açıklamalı bildirimleri listeleyen)
+`verum audit --framework-axioms` tarafından raporlanmaz. Somut bir
+denklikle `ua(e)` boyunca taşıma, kübik normalleştiricinin kurallarına
+(`verum_smt/src/cubical_tactic.rs` içinde gerçeklenen kurallar) göre
+indirgenir:
 
 ```verum
 let p = ua(int_to_nat_equiv);
@@ -350,25 +354,25 @@ dosyası türü şu şekilde bildirir:
 
 ```verum
 public type Equiv<A, B> is {
-    forward:  fn(A) -> B,
-    backward: fn(B) -> A,
-    fwd:      fn(A) -> B,
-    bwd:      fn(B) -> A,
+    forward:  pure fn(A) -> B,
+    backward: pure fn(B) -> A,
+    fwd:      pure fn(A) -> B,
+    bwd:      pure fn(B) -> A,
     proof:    IsEquiv<A, B>,
 };
 ```
 
-Kayıt dört ayrı işlev değeri saklar. `core.math.hott` içinde
+Kayıt dört ayrı saf işlev değeri saklar. `core.math.hott` içinde
 `(e.forward)(a)`, `e.forward` alanında saklanan işlevi `a` değerine uygular.
 İçe aktaran bir modül bu özel alanları okuyamaz. `proof` alanı yarı-ters
 tanığı olan `IsEquiv<A, B>` değerini taşır.
 
 ```verum
 public type IsEquiv<A, B> is {
-    forward:    fn(A) -> B,
-    inverse:    fn(B) -> A,
-    section:    fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
-    retraction: fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
+    forward:    pure fn(A) -> B,
+    inverse:    pure fn(B) -> A,
+    section:    pure fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
+    retraction: pure fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
     coherence:  /* HoTT coherence — the two ways of showing
                    f(g(f(a))) = f(a) agree */
 };
@@ -391,13 +395,13 @@ theorem circle_loop_squared_is_refl():
 }
 ```
 
-`by cubical`, aşağıdakileri gerçekleyen kübik normalleştiriciye
-(`verum_smt::cubical_tactic`) dağıtılır:
-
-- yol indirgeme (yukarıda madde madde listelenen sekiz kural);
-- `refl` / `ua(e)` / `sym(ua(e))` boyunca taşıma normalleştirmesi;
-- yol-durumu dalları için HIT tutarlılık denetimi;
-- kübik normalleştiricide `glue` / `unglue` indirgemeleri.
+`by cubical`, `CubicalNorm` üzerinde `lhs == rhs` eşitliklerini normalleştiren
+kübik normalleştiriciye (`verum_smt::cubical_tactic`) dağıtılır — bu da yol
+indirgemeyi (yukarıdaki sekiz kural) ve `refl` / `ua(e)` / `sym(ua(e))` boyunca
+taşıma normalleştirmesini kapsar. Genel HIT yol-durumu tutarlılık denetimi ve
+`Glue` / `Unglue` indirgemeleri `verum_smt::cubical_tactic` içinde
+gerçeklenmemiştir (sıkı türetilmiş Glue kuralları ayrı olarak
+`verum_kernel::total_glue` içinde yer alır).
 
 Yönlendirme için `verum_smt/src/cubical_tactic.rs` dosyasına bakın.
 

@@ -76,8 +76,8 @@ that drives *solver and verification* decisions: which backend, how
 aggressive the timeout, whether to race a portfolio, whether to require
 cross-validation, whether to enforce operational coherence, or whether
 to treat the goal as synthesis. Defined in
-`verum_smt::verify_strategy`; dispatch lives in
-`BackendSwitcher::solve_with_strategy`.
+`verum_smt::verify_strategy`; strategy-aware switcher helpers live in
+`verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`.
 
 Every `@verify(strategy)` attribute you write is projected onto
 *both* layers — the coarse gradient controls the pipeline, the fine
@@ -104,7 +104,7 @@ admits thirteen canonical keywords, covering the nine core strategies, three
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + two solver adapters must both return UNSAT; any disagreement → UNKNOWN | critical code, security audits |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + cross-validation and kernel formation checks (native certificates use `.vproof` / `verum-native/1`) | security-critical code, cross-validated audits |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-cert + symbolic ε-claim; polynomial in `\|P\|·\|φ\|`; CI ≤ 60 s | weak coherence; production fallback |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-cert + runtime ε-monitor; trace-bounded; CI ≤ 5 min | hybrid coherence; runtime monitoring |
+| `coherent_runtime`  | ω · 2 + 4      | Proof    | α-cert + runtime ε-monitor; trace-bounded; CI ≤ 5 min | hybrid coherence; runtime monitoring |
 | `coherent`          | ω · 2 + 5      | Proof    | α/ε bidirectional check via 108.T-bridge; single-exponential; CI ≤ 30 min | critical-safety code requiring full operational coherence |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | treat goal as synthesis problem; capability router dispatches to a synthesis-capable adapter (SyGuS-based) | program synthesis, hole filling, invariant generation |
 
@@ -157,16 +157,19 @@ When the compiler sees `@verify(thorough)` on a function, the chain is:
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   temporarily sets `self.current = BackendChoice::Portfolio`, runs
-   every capable backend in parallel, accepts the first success, and
-   restores the caller's backend.
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   (invoked by `verum_verification::ladder_dispatch::dispatch_via_smt_solver`
+   when structured `ast_assertions` are supplied; production compiler
+   verification phases do not yet construct `SmtBackendSwitcher` directly)
+   temporarily switches to `BackendChoice::Portfolio`, runs every capable
+   backend in parallel, accepts the first success, and restores the caller's
+   backend.
 
-`certified` additionally goes through `solve_cross_validate`, which
-runs two orthogonal verification techniques and raises a hard build
-error if they disagree — a solver bug or an encoding mismatch in
-either pipeline is caught at that gate, not silently folded into an
-accepted theorem.
+`certified` additionally pairs portfolio execution with
+`verum_smt::portfolio_executor::solve_cross_validate`, which runs two
+orthogonal verification techniques and raises a hard error if they
+disagree — catching solver or encoding mismatches rather than folding them
+into an accepted theorem.
 
 ### Project-level mapping
 

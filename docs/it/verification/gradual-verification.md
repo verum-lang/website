@@ -4,7 +4,7 @@ title: Verifica graduale
 description: "Documentazione di Verum: Verifica graduale."
 locale: "it"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/it/docs/verification/gradual-verification"
 ---
 
@@ -81,8 +81,9 @@ che guida le decisioni *del risolutore e della verifica*: quale backend usare,
 quanto essere aggressivi con il timeout, se lanciare un portafoglio in
 competizione, se richiedere la controvalidazione, se imporre la coerenza
 operativa oppure se trattare l'obiettivo come sintesi.
-È definito in `verum_smt::verify_strategy`; l'instradamento risiede in
-`BackendSwitcher::solve_with_strategy`.
+È definito in `verum_smt::verify_strategy`; gli helper dello switcher
+consapevoli della strategia risiedono in
+`verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`.
 
 Ogni attributo `@verify(strategy)` che scrivi viene proiettato su *entrambi* i
 livelli: il gradiente grossolano controlla la pipeline, la strategia fine
@@ -109,7 +110,7 @@ in `formal` o di `reliable` in `thorough`):
 | `reliable`          | ω · 2 + 1      | Proof     | `thorough` + due adattatori di risolutore devono entrambi restituire UNSAT; qualsiasi disaccordo → UNKNOWN | codice critico, audit di sicurezza |
 | `certified`         | ω · 2 + 2      | Proof     | `reliable` + controvalidazione e controlli di formazione nel kernel (i certificati nativi usano `.vproof` / `verum-native/1`) | codice critico per la sicurezza, audit controvalidati |
 | `coherent_static`   | ω · 2 + 3      | Proof     | cert-α + asserzione simbolica ε; polinomiale in `\|P\|·\|φ\|`; CI ≤ 60 s | coerenza debole; ripiego in produzione |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid    | cert-α + monitor ε a runtime; limitato alla traccia; CI ≤ 5 min | coerenza ibrida; monitoraggio a runtime |
+| `coherent_runtime`  | ω · 2 + 4      | Proof     | cert-α + monitor ε a runtime; limitato alla traccia; CI ≤ 5 min | coerenza ibrida; monitoraggio a runtime |
 | `coherent`          | ω · 2 + 5      | Proof     | controllo bidirezionale α/ε tramite ponte 108.T; esponenziale singolo; CI ≤ 30 min | codice critico per la sicurezza che richiede piena coerenza operativa |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof     | tratta l'obiettivo come problema di sintesi; il router delle capability instrada verso un adattatore capace di sintesi (basato su SyGuS) | sintesi di programmi, riempimento di buchi, generazione di invarianti |
 
@@ -162,16 +163,19 @@ Quando il compilatore incontra `@verify(thorough)` su una funzione, la catena è
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   imposta temporaneamente `self.current = BackendChoice::Portfolio`, esegue
-   in parallelo ogni backend capace, accetta il primo successo e ripristina il
-   backend del chiamante.
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   (invocato da `verum_verification::ladder_dispatch::dispatch_via_smt_solver`
+   quando vengono fornite `ast_assertions` strutturate; le fasi di verifica di
+   produzione del compilatore non costruiscono ancora direttamente
+   `SmtBackendSwitcher`) passa temporaneamente a `BackendChoice::Portfolio`,
+   esegue in parallelo ogni backend capace, accetta il primo successo e
+   ripristina il backend del chiamante.
 
-`certified` passa inoltre per `solve_cross_validate`, che esegue due tecniche di
-verifica ortogonali e solleva un errore di build bloccante se risultano in
-disaccordo — un bug del risolutore o un disallineamento di codifica in una delle
-due pipeline viene intercettato a quel gate, non incorporato silenziosamente in un
-teorema accettato.
+`certified` abbina inoltre l'esecuzione in portafoglio a
+`verum_smt::portfolio_executor::solve_cross_validate`, che esegue due tecniche
+di verifica ortogonali e solleva un errore bloccante se risultano in disaccordo
+— intercettando bug del risolutore o disallineamenti di codifica anziché
+incorporarli in un teorema accettato.
 
 ### Mappatura a livello di progetto {#project-level-mapping}
 

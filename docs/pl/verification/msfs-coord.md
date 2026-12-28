@@ -4,7 +4,7 @@ title: "Współrzędna MSFS (Framework, ν, τ)"
 description: "Dokumentacja Verum: współrzędna MSFS (Framework, ν, τ)."
 locale: "pl"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "f07f11fdb1576129"
+canonicalSha256: "c10ad16c124fab5f"
 slug: "/pl/docs/verification/msfs-coord"
 ---
 
@@ -149,9 +149,11 @@ artykulacji Actic:
 | `baez_dolan` | ω + 1 | n-kategorie z hipotezą stabilizacji. |
 | `owl2_fs` | 1 | Rozstrzygalny fragment SROIQ DL; logika pierwszego rzędu o ograniczonej głębokości modalnej. |
 
-Ramy definiowane przez użytkownika trafiają domyślnie do `(0, intensional)`.
-Tabela jest *kuratorowana* — ramy społecznościowe zgłaszają wpisy przez
-standardowy potok rejestracji `@framework`.
+Nieznane lub definiowane przez użytkownika ramy pojęciowe odwzorowywane są na
+`MsfsCoordOrigin.Unregistered` (a `"diakrisis"` na `MsfsCoordOrigin.MetaClassifier`),
+dla których `coord_label()` zwraca `Maybe.None` zamiast domyślnej krotki
+`(0, intensional)`. Kuratorowany katalog w `core/theory_interop/coord.vr`
+obejmuje obecnie 28 wpisów ram pojęciowych oraz `"diakrisis"`.
 
 ---
 
@@ -177,44 +179,51 @@ ograniczone metryki macierzowe).
 | `baez_dolan` | intensjonalny | Infrastruktura n-kategorialna jest intensjonalna. |
 | `owl2_fs` | intensjonalny | Drzewo składniowe DL niesie intensjonalną informację o ścieżkach. |
 
-Funkcja `coord_of(α)` zwraca `(α.framework, ν, τ)` —
-bezpośrednio z tabeli wyszukiwania.
+Funkcja `coord_of(α)` zwraca `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }`,
+gdzie `origin` ma postać `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`;
+wywołaj `coord_label(c)`, aby wyprojektować `Maybe<MsfsLabel>` (`{ ordinal, tau }`).
 
 ---
 
 ## 5. Projekcja `theorem_coord` {#5-the-theoremcoord-projection}
 
 Twierdzenie zwykle zależy od **wielu** aksjomatów ramowych.
-`theorem_coord` rzutuje listę współrzędnych MSFS na kres górny w
-kracie `(Set<Framework>, Ordinal, TauFlag)`:
+`theorem_coord` składa listę współrzędnych MSFS do wartości
+`MsfsTheoremCoord`:
 
 ```verum
+public type MsfsLabel is {
+    public ordinal: Ordinal,
+    public tau:     Bool,      // true = intensjonalne, false = ekstensjonalne
+};
+
 public type MsfsTheoremCoord is {
-    frameworks: List<Text>,    // posortowane, bez duplikatów
-    ordinal:    Ordinal,       // sup zależności
-    tau:        Bool,          // ∧ (intensjonalne wtw wszystkie zależności intensjonalne)
+    dependencies:   List<MsfsCoord>,
+    dependency_max: Maybe<MsfsLabel>,
 };
 
 public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+public fn dependency_coords(t: MsfsTheoremCoord) -> List<MsfsCoord>;
+public fn dependency_label(t: MsfsTheoremCoord) -> Maybe<MsfsLabel>;
 ```
 
 Semantyka teorii krat:
 
-- **`frameworks`** — suma mnogościowa nazw ram pojęciowych poszczególnych aksjomatów.
-  Lista ta stanowi *ślad*: określa, w których podstawach Rich rezyduje dowód.
-- **`ordinal`** — supremum (maksimum leksykograficzne) liczb porządkowych poszczególnych aksjomatów.
-  Twierdzenie odwołujące się do `lurie_htt` (ω) oraz `petz_classification` (2)
-  ma ν = ω; twierdzenie odwołujące się do `schreiber_dcct` (ω+2) oraz `lurie_htt`
-  (ω) ma ν = ω+2.
-- **`tau`** — *koniunkcyjne*: twierdzenie jest intensjonalne wyłącznie wtedy, gdy
-  każda zależność jest intensjonalna. Pojedyncza zależność ekstensjonalna
-  przełącza całe twierdzenie na ekstensjonalne — ekstensjonalność jest elementem
-  *pochłaniającym* koniunkcji τ, co odzwierciedla metateoretyczny fakt, że
-  ekstensjonalny aksjomat w dowolnym kontekście wymusza przejście jego odbiorcy
-  do przekroju ekstensjonalnego.
+- **`dependencies`** (`dependency_coords`) — zachowuje w kolejności każdą
+  wejściową wartość `MsfsCoord` wraz z jej `MsfsCoordOrigin`.
+- **`dependency_max.ordinal`** — supremum (maksimum leksykograficzne)
+  liczb porządkowych poszczególnych aksjomatów, gdy każda zależność ma
+  prawidłową etykietę. Twierdzenie odwołujące się do `lurie_htt` (ω) oraz
+  `petz_classification` (2) ma ν = ω; twierdzenie odwołujące się do
+  `schreiber_dcct` (ω+2) oraz `lurie_htt` (ω) ma ν = ω+2.
+- **`dependency_max.tau`** — *koniunkcyjne*: twierdzenie jest intensjonalne
+  wyłącznie wtedy, gdy każda zależność jest intensjonalna. Pojedyncza zależność
+  ekstensjonalna przełącza całe twierdzenie na ekstensjonalne — ekstensjonalność
+  jest elementem *pochłaniającym* koniunkcji τ.
 
-Twierdzenia o pustym zbiorze zależności lądują w `(∅, 0, intensional)` —
-elemencie najmniejszym kraty, odpowiadającym bazowemu poziomowi samego jądra.
+Puste dane wejściowe — lub dowolna lista wejściowa zawierająca wpis
+`Unregistered`, `MetaClassifier` albo nieprawidłową liczbę porządkową —
+zwracają `dependency_max: Maybe.None` (`"Empty inputs have no maximum"`).
 
 ### 5.1 Przykład praktyczny {#5-1-worked-example}
 
@@ -229,14 +238,17 @@ deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monoton
 
 let agg: MsfsTheoremCoord = theorem_coord(deps);
 
-// sup dla { ω, ω+2, 2 } = ω+2
-assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+// sup dla { ω, ω+2, 2 } = ω+2, a petz_classification jest ekstensjonalne (tau = false)
+match dependency_label(agg.clone()) {
+    Maybe.Some(label) => {
+        assert(ord_eq(label.ordinal, ord_omega_plus(2)));
+        assert(!label.tau);
+    },
+    Maybe.None => panic("expected complete dependency label"),
+}
 
-// petz_classification jest ekstensjonalne ⇒ całe twierdzenie jest ekstensjonalne
-assert(!agg.tau);
-
-// Zarejestrowano trzy ramy pojęciowe.
-assert(agg.frameworks.len() == 3);
+// Zarejestrowano trzy zależności.
+assert(dependency_coords(agg).len() == 3);
 ```
 
 ---
@@ -247,15 +259,17 @@ Polecenie `verum audit --coord` przechodzi po każdym znaczniku
 `@framework(name, "citation")` w projekcie (twierdzeniach, lematach,
 wnioskach, aksjomatach) i rzutuje każdą unikalną ramę pojęciową na jej
 współrzędną `(Framework, ν, τ)`. Zwykłe wyjście grupuje wyniki według ram
-z nagłówkiem ν / τ; wyjście JSON emituje ustrukturyzowaną parę
-`(omega_coefficient, finite_offset)`, aby odbiorcy mogli sortować
-leksykograficznie bez ponownego parsowania zapisu Unicode.
+wraz z sekcją podsumowania dla każdego twierdzenia; wyjście JSON
+(`schema_version: 3`) emituje pola `parsed_files`, `skipped_files`,
+`frameworks` (każde z polem `origin` oraz ustrukturyzowaną parą
+`ordinal_omega_coefficient` / `ordinal_finite_offset`), `per_theorem`,
+`malformed` oraz `invalid_verify`:
 
 ```bash
 $ verum audit --coord
          --> Computing MSFS coordinate (Framework, ν, τ) per theorem
 
-MSFS coordinate (Framework, ν, τ) per theorem
+Declared MSFS framework labels (Framework, ν, τ)
 ──────────────────────────────────────────────────
   Parsed 1 .vr file(s), skipped 0 unparseable file(s).
 
@@ -278,10 +292,13 @@ Wyjście JSON (skrócone):
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
+  "parsed_files": 1,
+  "skipped_files": 0,
   "frameworks": [
     {
       "framework": "lurie_htt",
+      "origin": "catalogue",
       "ordinal": "ω",
       "ordinal_omega_coefficient": 1,
       "ordinal_finite_offset": 0,
@@ -295,7 +312,10 @@ Wyjście JSON (skrócone):
         }
       ]
     }
-  ]
+  ],
+  "per_theorem": [],
+  "malformed": [],
+  "invalid_verify": []
 }
 ```
 

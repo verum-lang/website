@@ -4,7 +4,7 @@ title: "Igiene dell'articolazione"
 description: "Documentazione di Verum: igiene dell'articolazione."
 locale: "it"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/it/docs/verification/articulation-hygiene"
 ---
 
@@ -339,13 +339,14 @@ kernel (catalogati in [mappa dei moduli del kernel](./kernel-module-map.md)):
 | `verum_kernel::truncation` | n-troncamento `τ_{≤n}` (Lurie HTT 5.5.6) usato nella fattorizzazione della cella di cammino HIT `(loop_action, ω, base)` |
 
 La tripla `(Φ, κ, t)` del §1 corrisponde direttamente a:
-- `Φ` ↔ un generatore della classe `FactorisationSystem.left`,
+- `Φ` ↔ un generatore della classe `FactorisationSystem.left_class_name` / `Factorisation.left_factor`,
 - `κ` ↔ un valore `OrdinalDepth` in forma normale di Cantor,
-- `t` ↔ un oggetto terminale `truncation::Truncated<n>`.
+- `t` ↔ un record `truncation::Truncation` (che porta `level: Ordinal`).
 
-Il passo di audit del compilatore percorre ciascuna dichiarazione annotata,
-estrae il testimone tramite l'API del kernel ed emette la famiglia di
-diagnostiche `E_HYGIENE_*` in caso di rifiuto.
+I passaggi `verum audit --hygiene` e `--hygiene-strict` della CLI sono
+attraversatori AST sulle dichiarazioni di progetto che rifiutano i
+riferimenti grezzi non fattorizzati a `self` con `E_HYGIENE_UNFACTORED_SELF`
+(separatamente dalle primitive nel kernel `verum_kernel::{factorisation, depth, truncation}`).
 
 ## 8. Letture ulteriori {#8-further-reading}
 

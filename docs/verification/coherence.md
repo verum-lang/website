@@ -52,13 +52,13 @@ compiler AST (`verum_ast::attr::VerificationMode`) and the standard library
 `core.verify.level.VerificationLevel` exposes 12 variants (`Runtime`, `Static`,
 `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
 `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), while the
-compiler AST `verum_ast::attr::VerificationMode` defines 13 variants (the same
-12 plus `ComplexityTyped` for `@verify(complexity_typed)`).
+compiler AST `verum_ast::attr::VerificationMode` defines 14 variants (the same
+12 plus `ComplexityTyped` for `@verify(complexity_typed)` and `Assume` for
+`@verify(assume)`).
 
 The predicate `requires_coherence_checker(level)` returns `true` iff `level` is
-one of the three Coherent variants, allowing verification dispatch
-(`verum_smt::coherence`) to route operational-coherence obligations separately
-from the standard SMT portfolio.
+one of the three Coherent variants, allowing verification dispatch to distinguish
+operational-coherence obligations from the standard SMT portfolio.
 
 ## `core/verify/coherence.vr` — stdlib surface
 

@@ -4,7 +4,7 @@ title: Lý thuyết kiểu lập phương & HoTT
 description: "Tài liệu Verum: Lý thuyết kiểu lập phương & HoTT."
 locale: "vi"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "dc594bcf37bce4af"
+canonicalSha256: "9efc95f8a7766588"
 slug: "/vi/docs/verification/cubical-hott"
 ---
 
@@ -31,10 +31,12 @@ public fn probe_scalar_point() -> Int {
 
 Nếu bản thân điểm đó là một hàm, việc gọi kết quả của phép áp dụng
 đường dẫn trong trình thông dịch sẽ phát sinh lỗi
-`callable ownership requires a declared function carrier`. Biên dịch
-bản địa cho ví dụ số nguyên để lại `verum_cubical_path_refl` và
-`verum_cubical_path_app` chưa được phân giải, nên quá trình liên kết
-thất bại.
+`callable ownership requires a declared function carrier`. Dưới quá trình
+hạ tầng AOT bản địa (`crates/verum_codegen/src/llvm/instruction.rs`),
+`CubicalSubOpcode::PathRefl` hạ tầng trực tiếp xuống IR bản địa
+(`lower_value_identity`), trong khi `CubicalSubOpcode::PathApp` thất bại
+tường minh trong quá trình hạ tầng LLVM với `LlvmLoweringError::unsupported`
+thay vì phát sinh các ký hiệu liên kết chưa được phân giải.
 
 Trình kiểm tra mã nguồn xem xét các toán hạng của biểu thức
 `@builtin_*`, bao gồm cả thân bao đóng (closure). Nó theo dõi các phép
@@ -204,15 +206,16 @@ tính toán. `ua` được khai báo như một tiên đề Verum trong
 `core/math/hott.vr`:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B)
+    ensures forall x: A. transport(result, x) == (e.forward)(x);
 ```
 
-Vì `ua` là một tiên đề chứ không phải siêu nội tại (meta-intrinsic),
-mọi lần sử dụng nó đều hiển thị với công cụ
-`verum audit --framework-axioms` ở cấp độ kho ngữ liệu chứng minh. Với
-một tương đương cụ thể, phép vận chuyển dọc theo `ua(e)` rút gọn theo
-các quy tắc của bộ chuẩn tắc hóa lập phương (tám quy tắc, được triển
-khai trong `verum_smt/src/cubical_tactic.rs`):
+Vì `ua` được khai báo trong `core/math/hott.vr` mà không có thuộc tính
+`@framework(...)`, nó không được báo cáo bởi `verum audit --framework-axioms`
+(công cụ vốn liệt kê các khai báo có chú thích `@framework`). Với một
+tương đương cụ thể, phép vận chuyển dọc theo `ua(e)` rút gọn theo các quy
+tắc của bộ chuẩn tắc hóa lập phương (được triển khai trong
+`verum_smt/src/cubical_tactic.rs`):
 
 ```verum
 let p = ua(int_to_nat_equiv);
@@ -362,25 +365,25 @@ chuẩn khai báo kiểu này là:
 
 ```verum
 public type Equiv<A, B> is {
-    forward:  fn(A) -> B,
-    backward: fn(B) -> A,
-    fwd:      fn(A) -> B,
-    bwd:      fn(B) -> A,
+    forward:  pure fn(A) -> B,
+    backward: pure fn(B) -> A,
+    fwd:      pure fn(A) -> B,
+    bwd:      pure fn(B) -> A,
     proof:    IsEquiv<A, B>,
 };
 ```
 
-Bản ghi lưu trữ bốn giá trị hàm tách biệt. Bên trong `core.math.hott`,
+Bản ghi lưu trữ bốn giá trị hàm thuần túy tách biệt. Bên trong `core.math.hott`,
 `(e.forward)(a)` áp dụng hàm được lưu trong `e.forward` lên `a`. Một
 mô-đun nhập vào không thể đọc các trường riêng tư này. Trường `proof`
 mang chứng kiến tựa nghịch đảo `IsEquiv<A, B>`.
 
 ```verum
 public type IsEquiv<A, B> is {
-    forward:    fn(A) -> B,
-    inverse:    fn(B) -> A,
-    section:    fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
-    retraction: fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
+    forward:    pure fn(A) -> B,
+    inverse:    pure fn(B) -> A,
+    section:    pure fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
+    retraction: pure fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
     coherence:  /* HoTT coherence — the two ways of showing
                    f(g(f(a))) = f(a) agree */
 };
@@ -404,12 +407,13 @@ theorem circle_loop_squared_is_refl():
 ```
 
 `by cubical` điều phối đến bộ chuẩn tắc hóa lập phương
-(`verum_smt::cubical_tactic`), nơi triển khai:
-
-- rút gọn đường dẫn (tám quy tắc liệt kê theo gạch đầu dòng ở trên);
-- chuẩn tắc hóa phép vận chuyển dọc theo `refl` / `ua(e)` / `sym(ua(e))`;
-- kiểm tra tính nhất quán HIT cho các nhánh trường hợp đường dẫn;
-- rút gọn glue / unglue trong bộ chuẩn tắc hóa lập phương.
+(`verum_smt::cubical_tactic`), nơi chuẩn tắc hóa các đẳng thức `lhs == rhs`
+trên `CubicalNorm` — bao gồm rút gọn đường dẫn (tám quy tắc ở trên) và
+chuẩn tắc hóa phép vận chuyển dọc theo `refl` / `ua(e)` / `sym(ua(e))`.
+Việc kiểm tra tính nhất quán nhánh trường hợp đường dẫn HIT tổng quát và
+các phép rút gọn `Glue` / `Unglue` chưa được triển khai trong
+`verum_smt::cubical_tactic` (các quy tắc Glue suy xuất nghiêm ngặt nằm
+riêng trong `verum_kernel::total_glue`).
 
 Xem `verum_smt/src/cubical_tactic.rs` để biết cách định tuyến.
 

@@ -4,7 +4,7 @@ title: "OC / DC 對偶標準程式庫（Actic）"
 description: "Verum 說明文件：OC / DC 對偶標準程式庫（Actic）。"
 locale: "zh-tw"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "503fdfed7719e2af"
+canonicalSha256: "07849019cb695f89"
 slug: "/zh-tw/docs/verification/actic-dual"
 ---
 
@@ -202,7 +202,8 @@ public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
 `canonicalise` 會摺疊相鄰的觀測區段（`ε_observe ∘ ε_observe = ε_observe` 的冪等性），
-保留激活階，並保留表述。`gauge_equivalent` 透過將兩側化簡至正規形式來判定等價性。
+在 `steps` 非空時保留 `activation_rank`（當 `steps` 為空時將 `activation_rank = 0` 重設），
+並保留表述。`gauge_equivalent` 透過將兩側化簡至正規形式來判定等價性。
 
 ### 4.4 ε-稽核 {#4-4-ε-audit}
 
@@ -364,9 +365,11 @@ fn main() {
 | `verum_kernel::diakrisis_bridge` | K-Round-Trip 全域 `canonicalize` 的可信邊界。每個 `BridgeId` 承認項皆點名特定的 Diakrisis 預印本結果（段落＋定理編號）——例如 `BridgeId::ConfluenceOfModalRewrite` 引用 Diakrisis 定理 16.10。當預印本定案且該結果實作為結構化演算法時，對應的承認項會被移除，且呼叫端會針對現已可推導的引理重新檢查。 |
 | `verum_kernel::adjoint_functor` | 伴隨對 `L ⊣ R`——α ⊣ ε 配對所實例化的範疇基礎設施。 |
 
-`verum audit --bridge-discharge` 與 `verum audit --bridge-admits` 閘門會列舉每一個
-作用中的 `BridgeId` 承認項，並在每個發行版中產出 IOU 清單，讓使用者得以追蹤哪些
-Diakrisis 預印本結果仍處於承認狀態、哪些已完成消解。請參閱
+`verum audit --bridge-admits` 閘門會列舉每一個作用中的 `BridgeId` 承認項
+（`verum_kernel::round_trip::enumerate_bridge_admits`），並在每個發行版中產出 IOU
+清單，讓使用者得以追蹤哪些 Diakrisis 預印本結果仍處於承認狀態、哪些已完成消解。
+另外，`verum audit --bridge-discharge` 會走訪 `apply kernel_*_strict(args)`
+呼叫點，並透過 `verum_kernel::dispatch_intrinsic` 重播帶有字面值引數的呼叫。請參閱
 [稽核協定](../architecture-types/audit-protocol.md)。
 
 - Diakrisis Ch 12-actic——本層所實作的上游規格。關鍵章節：Ch 02（AC 基元與

@@ -4,7 +4,7 @@ title: Кубическая теория типов и HoTT
 description: "Документация Verum: кубическая теория типов и HoTT."
 locale: "ru"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "dc594bcf37bce4af"
+canonicalSha256: "9efc95f8a7766588"
 slug: "/ru/docs/verification/cubical-hott"
 ---
 
@@ -29,8 +29,11 @@ public fn probe_scalar_point() -> Int {
 
 Если сама точка является функцией, вызов результата применения пути
 в интерпретаторе вызывает ошибку `callable ownership requires a declared function carrier`.
-Нативная компиляция целочисленного примера оставляет `verum_cubical_path_refl`
-и `verum_cubical_path_app` неразрешёнными, поэтому компоновка завершается ошибкой.
+При нативном AOT-снижении (`crates/verum_codegen/src/llvm/instruction.rs`)
+`CubicalSubOpcode::PathRefl` напрямую снижается в нативное IR
+(`lower_value_identity`), тогда как `CubicalSubOpcode::PathApp` явно
+завершается ошибкой на этапе снижения LLVM с `LlvmLoweringError::unsupported`,
+а не порождает неразрешённые символы компоновки.
 
 Проверщик исходного кода анализирует операнды выражений `@builtin_*`,
 включая тела замыканий. Он отслеживает заимствования, которые результат может
@@ -196,14 +199,15 @@ fn circle_map<B>(base: B, loop_proof: HottPath<B>(base, base), c: Circle) -> B {
 `ua` объявлена как аксиома Verum в `core/math/hott.vr`:
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B)
+    ensures forall x: A. transport(result, x) == (e.forward)(x);
 ```
 
-Поскольку `ua` является аксиомой, а не мета-интринсиком, каждое её
-использование видимо инструментарию `verum audit --framework-axioms` на уровне
-корпуса доказательств. При наличии конкретной эквивалентности транспорт вдоль
-`ua(e)` редуцируется по правилам кубического нормализатора (восемь правил,
-реализованных в `verum_smt/src/cubical_tactic.rs`):
+Поскольку `ua` объявлена в `core/math/hott.vr` без атрибута `@framework(...)`,
+она не попадает в отчёт `verum audit --framework-axioms` (который перечисляет
+объявления, аннотированные `@framework`). При наличии конкретной эквивалентности
+транспорт вдоль `ua(e)` редуцируется по правилам кубического нормализатора
+(реализованным в `verum_smt/src/cubical_tactic.rs`):
 
 ```verum
 let p = ua(int_to_nat_equiv);
@@ -343,25 +347,25 @@ HIT компилируются в тождественные / проходны�
 
 ```verum
 public type Equiv<A, B> is {
-    forward:  fn(A) -> B,
-    backward: fn(B) -> A,
-    fwd:      fn(A) -> B,
-    bwd:      fn(B) -> A,
+    forward:  pure fn(A) -> B,
+    backward: pure fn(B) -> A,
+    fwd:      pure fn(A) -> B,
+    bwd:      pure fn(B) -> A,
     proof:    IsEquiv<A, B>,
 };
 ```
 
-Запись хранит четыре отдельных функциональных значения. Внутри `core.math.hott`
+Запись хранит четыре отдельных чистых функциональных значения. Внутри `core.math.hott`
 выражение `(e.forward)(a)` применяет функцию, сохранённую в `e.forward`, к `a`.
 Импортирующий модуль не может читать эти приватные поля. Поле `proof`
 несёт свидетель квазиобратности `IsEquiv<A, B>`.
 
 ```verum
 public type IsEquiv<A, B> is {
-    forward:    fn(A) -> B,
-    inverse:    fn(B) -> A,
-    section:    fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
-    retraction: fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
+    forward:    pure fn(A) -> B,
+    inverse:    pure fn(B) -> A,
+    section:    pure fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
+    retraction: pure fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
     coherence:  /* когерентность HoTT — два способа показать
                    f(g(f(a))) = f(a) согласуются */
 };
@@ -386,12 +390,12 @@ theorem circle_loop_squared_is_refl():
 ```
 
 `by cubical` диспетчеризуется к кубическому нормализатору
-(`verum_smt::cubical_tactic`), который реализует:
-
-- редукцию путей (восемь перечисленных выше правил);
-- нормализацию транспорта вдоль `refl` / `ua(e)` / `sym(ua(e))`;
-- проверку когерентности HIT для веток сопоставления путей;
-- редукции glue / unglue в кубическом нормализаторе.
+(`verum_smt::cubical_tactic`), который нормализует равенства `lhs == rhs`
+над `CubicalNorm` — охватывая редукцию путей (восемь правил выше) и
+нормализацию транспорта вдоль `refl` / `ua(e)` / `sym(ua(e))`. Общая
+проверка когерентности веток путей для HIT и редукции `Glue` / `Unglue`
+в `verum_smt::cubical_tactic` не реализованы (строгие производные правила
+Glue находятся отдельно в `verum_kernel::total_glue`).
 
 Маршрутизацию см. в `verum_smt/src/cubical_tactic.rs`.
 

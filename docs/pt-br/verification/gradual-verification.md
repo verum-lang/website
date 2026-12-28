@@ -4,7 +4,7 @@ title: "Verificação Gradual"
 description: "Documentação do Verum: Verificação Gradual."
 locale: "pt-br"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/pt-br/docs/verification/gradual-verification"
 ---
 
@@ -81,8 +81,9 @@ que conduz as decisões de *resolvedor e verificação*: qual backend usar,
 quão agressivo é o tempo limite, se um portfólio deve competir em
 paralelo, se validação cruzada é exigida, se a coerência operacional
 deve ser imposta ou se a meta deve ser tratada como síntese. Definida
-em `verum_smt::verify_strategy`; o despacho reside em
-`BackendSwitcher::solve_with_strategy`.
+em `verum_smt::verify_strategy`; os auxiliares de alternância sensíveis à
+estratégia residem em
+`verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`.
 
 Todo atributo `@verify(strategy)` que você escreve é projetado sobre
 *ambas* as camadas — o gradiente grosso controla o pipeline, e a
@@ -110,7 +111,7 @@ complexidade*. Cada uma possui um comportamento operacional **distinto**
 | `reliable`          | ω · 2 + 1      | Proof     | `thorough` + dois adaptadores de resolvedor devem ambos retornar UNSAT; qualquer discordância → UNKNOWN | código crítico, auditorias de segurança |
 | `certified`         | ω · 2 + 2      | Proof     | `reliable` + validação cruzada e verificações de formação do núcleo (certificados nativos usam `.vproof` / `verum-native/1`) | código crítico para segurança, auditorias com validação cruzada |
 | `coherent_static`   | ω · 2 + 3      | Proof     | certificado α + afirmação simbólica ε; polinomial em `\|P\|·\|φ\|`; CI ≤ 60 s | coerência fraca; fallback de produção |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid    | certificado α + monitor ε em tempo de execução; limitado por rastro; CI ≤ 5 min | coerência híbrida; monitoramento em tempo de execução |
+| `coherent_runtime`  | ω · 2 + 4      | Proof     | certificado α + monitor ε em tempo de execução; limitado por rastro; CI ≤ 5 min | coerência híbrida; monitoramento em tempo de execução |
 | `coherent`          | ω · 2 + 5      | Proof     | verificação bidirecional α/ε via ponte 108.T; exponencial simples; CI ≤ 30 min | código de segurança crítica que exige coerência operacional completa |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof     | trata a meta como problema de síntese; o roteador de capacidades despacha para um adaptador capaz de síntese (baseado em SyGuS) | síntese de programas, preenchimento de lacunas, geração de invariantes |
 
@@ -165,16 +166,20 @@ Quando o compilador vê `@verify(thorough)` em uma função, a cadeia é:
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   define temporariamente `self.current = BackendChoice::Portfolio`,
-   executa todos os backends capazes em paralelo, aceita o primeiro
-   sucesso e restaura o backend do chamador.
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   (invocada por `verum_verification::ladder_dispatch::dispatch_via_smt_solver`
+   quando `ast_assertions` estruturadas são fornecidas; as fases de
+   verificação de produção do compilador ainda não constroem
+   `SmtBackendSwitcher` diretamente)
+   alterna temporariamente para `BackendChoice::Portfolio`, executa todos
+   os backends capazes em paralelo, aceita o primeiro sucesso e restaura o
+   backend do chamador.
 
-`certified` passa adicionalmente por `solve_cross_validate`, que executa
-duas técnicas de verificação ortogonais e levanta um erro rígido de
-compilação se elas discordarem — um erro em um resolvedor ou uma
-divergência de codificação em qualquer um dos pipelines é capturado
-nesse portão, nunca incorporado silenciosamente a um teorema aceito.
+`certified` também combina a execução de portfólio com
+`verum_smt::portfolio_executor::solve_cross_validate`, que executa duas
+técnicas de verificação ortogonais e levanta um erro rígido se elas
+discordarem — capturando divergências de resolvedor ou de codificação em
+vez de incorporá-las a um teorema aceito.
 
 ### Mapeamento em nível de projeto {#project-level-mapping}
 

@@ -4,7 +4,7 @@ title: "代数的データ型"
 description: "Verum ドキュメント: 代数的データ型。"
 locale: "ja"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/ja/docs/verification/adt-encoding"
 ---
 
@@ -149,12 +149,10 @@ fn color_to_int(c: Color) -> Int
 
 ## レジストリの登録方法 {#how-the-registry-is-populated}
 
-各検証パスの開始時に、`verify_cmd::verify_module` は `TypeDeclBody::Variant` 本体を持つすべての `ItemKind::Type` を走査し、次の 2 つを収集します：
+各証明検証パスの開始時に、`proof_verification::variants::ProofVariants::collect` はローカルおよび公開マウントされた `TypeDeclBody::Variant` 本体を持つ `ItemKind::Type` 宣言を走査し、続いて `ProofVariants::register_theorems` が `ProofSearchEngine` に登録します：
 
-1. **非交性公理**のリスト（バリアント型ごとに N·(N−1)/2 個）。
-   `register_axiom` を介して証明エンジンに渡され、すべての `try_smt_discharge` ソルバーコンテキストにアサートされます。
-2. **(型名, コンストラクタ名群)** レジストリ。
-   `register_variant_type` を介してエンジンに登録され、定理パラメータがバリアント型である場合に仮定精緻化パス（`variant_exhaustiveness_hypotheses`）から参照されます。
+1. **ローカル有限零項バリアント**（`constructors.len() > 1` を満たす `FiniteVariant::from_declaration`）は `engine.register_local_variant(finite)` を介して登録され、すべての `try_smt_discharge` ソルバーコンテキストにペアワイズなコンストラクタ非交性と閉じた網羅性を供給します。
+2. **その他のバリアント型**は `engine.register_variant_type(name, constructors)` を介して登録され、定理パラメータがバリアント型である場合に仮定精緻化パスから参照されます。
 
 標準ライブラリのハードコーディングはありません — 同じ仕組みがユーザー定義型、標準ライブラリ型（`Maybe`、`Result`）、および外部コーパス型に対して区別なく適用されます。
 
@@ -170,11 +168,12 @@ fn color_to_int(c: Color) -> Int
 
 ## 実装へのポインタ {#implementation-pointers}
 
-* `proof_verification` モジュール：
-  * `variant_disjointness_axioms(module)` — 公理の出力。
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — 定理単位の仮定精緻化。
+* `proof_verification::variants` モジュール（`crates/verum_compiler/src/phases/proof_verification/variants.rs`）：
+  * `ProofVariants::collect(module, mounted)` — ローカルおよびマウントされたバリアント宣言を収集。
+  * `ProofVariants::register_theorems(engine)` — 有限ローカルバリアントおよびバリアント型を証明探索エンジンに登録。
+  * `ProofVariants::register_reflection(registry)` — 篩リフレクション用にバリアント型名を登録。
 * `proof_search` モジュール：
-  * `ProofSearchEngine::register_axiom` — モジュールレベルの公理チャネル。
+  * `ProofSearchEngine::register_local_variant` — 有限バリアントの非交性と網羅性の登録。
   * `ProofSearchEngine::register_variant_type` — バリアントレジストリ。
   * `try_smt_discharge` — アサーション箇所。
 * `translate` モジュール：

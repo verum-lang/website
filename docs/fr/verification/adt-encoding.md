@@ -4,7 +4,7 @@ title: "Types de données algébriques"
 description: "Documentation Verum : Types de données algébriques."
 locale: "fr"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/fr/docs/verification/adt-encoding"
 ---
 
@@ -184,17 +184,21 @@ structurellement identiques sont mis en cache vers la même sorte.
 
 ## Comment le registre est peuplé {#how-the-registry-is-populated}
 
-Au début de chaque passe de vérification, `verify_cmd::verify_module`
-parcourt chaque `ItemKind::Type` doté d'un corps `TypeDeclBody::Variant`
-et collecte deux choses :
+Au début de chaque passe de vérification de preuve,
+`proof_verification::variants::ProofVariants::collect` parcourt les
+déclarations `ItemKind::Type` locales et montées publiquement dotées
+d'un corps `TypeDeclBody::Variant`, puis `ProofVariants::register_theorems`
+peuple le `ProofSearchEngine` :
 
-1. Une liste d'**axiomes de disjonction** (N·(N−1)/2 par type à
-   variante). Transmise au moteur de preuve via `register_axiom` ;
-   affirmée dans chaque contexte solveur `try_smt_discharge`.
-2. Un registre **(nom-de-type, noms-de-constructeurs)**. Enregistré sur
-   le moteur via `register_variant_type` ; consulté par la passe
-   d'élaboration d'hypothèses (`variant_exhaustiveness_hypotheses`)
-   lorsqu'un paramètre de théorème est typé comme une variante.
+1. **Variantes nullaires finies locales** (`FiniteVariant::from_declaration`
+   avec `constructors.len() > 1`) sont enregistrées via
+   `engine.register_local_variant(finite)`, fournissant la disjonction
+   deux à deux des constructeurs et l'exhaustivité fermée dans chaque
+   contexte solveur `try_smt_discharge`.
+2. **Autres types à variantes** sont enregistrés via
+   `engine.register_variant_type(name, constructors)` et consultés par
+   la passe d'élaboration d'hypothèses lorsqu'un paramètre de théorème
+   est typé comme une variante.
 
 Aucun codage en dur de la bibliothèque standard — la même machinerie
 s'applique indistinctement aux types définis par l'utilisateur, aux types
@@ -224,13 +228,12 @@ l'obligation avec la variante manquante comme contre-exemple.
 
 ## Pointeurs d'implémentation {#implementation-pointers}
 
-* Module `proof_verification` :
-  * `variant_disjointness_axioms(module)` — émission des axiomes.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — élaboration des
-    hypothèses par théorème.
+* Module `proof_verification::variants` (`crates/verum_compiler/src/phases/proof_verification/variants.rs`) :
+  * `ProofVariants::collect(module, mounted)` — collecte les déclarations de variantes locales et montées.
+  * `ProofVariants::register_theorems(engine)` — enregistre les variantes locales finies et les types à variantes sur le moteur de recherche de preuve.
+  * `ProofVariants::register_reflection(registry)` — enregistre les noms de types à variantes pour la réflexion des raffinements.
 * Module `proof_search` :
-  * `ProofSearchEngine::register_axiom` — canal d'axiomes au niveau du
-    module.
+  * `ProofSearchEngine::register_local_variant` — enregistrement de la disjonction et de l'exhaustivité des variantes finies.
   * `ProofSearchEngine::register_variant_type` — registre des variantes.
   * `try_smt_discharge` — site d'assertion.
 * Module `translate` :

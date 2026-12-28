@@ -5,7 +5,7 @@ description: "Кожен модуль у крейті verum_kernel: що він 
 slug: "/uk/docs/verification/kernel-module-map"
 locale: "uk"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # Мапа модулів ядра {#kernel-module-map}
@@ -57,7 +57,7 @@ fn main() {
 | `proof_checker` | Перевіряч Π/Σ/Id, індексованих індуктивних типів першого порядку та прозорого `Let` (17 правил): двоспрямовані `infer` / `check`, робота з універсумами, обмежений ресурсом `whnf` та підстановка без захоплення змінних. |
 | `proof_checker_nbe` | Перевіряч на основі нормалізації через обчислення (NbE) із замиканнями та цитуванням за індексами рівнів. Див. [диференційне тестування](./two-kernel-architecture.md) щодо перевірок узгодженості наданих суджень. |
 | `proof_checker_meta` | Операції підняття універсумів, включно з `shift_universes` та `shift_universes_in_context`. Перетворення терма не встановлює теорему самонесуперечливості. |
-| `support` | Спільна родина нормалізаторів `CoreTerm` (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` поверх драйвера з обмеженням `NORMALIZE_STEP_LIMIT`), підстановка без захоплення змінних `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, кубічні маркери граней/інтервалів (`is_face_top` / `is_face_bot` / `is_interval_one`) та безвідмовні валідатори конвертів `replay_smt_cert` / `replay_smt_cert_with_obligation` (які перевіряють схему/геш конверта та повертають `Err(KernelError::UnsupportedSmtCertificate)`). |
+| `support` | Спільна родина нормалізаторів `CoreTerm` (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` поверх драйвера з обмеженням `NORMALIZE_STEP_LIMIT`), підстановка без захоплення змінних `substitute`, `definitional_eq` / `definitional_eq_with_axioms` та безвідмовні валідатори конвертів `replay_smt_cert` / `replay_smt_cert_with_obligation` (які перевіряють схему/геш конверта та повертають `Err(KernelError::UnsupportedSmtCertificate)`). Операції над корозшаруваннями та інтервалами розміщено окремо у `cofibration.rs` та `interval.rs`. |
 | `term` | Тип даних `CoreTerm` — подання термів доведення. 32 конструктори, що охоплюють `Var` / `Constructor` / `Universe` / Π / Σ + кубічні (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + уточнення + фактор-типи (`Quotient` / `QuotIntro` / `QuotElim`) + індуктивні (`Inductive` / `Elim`) + SMT-конверт (`SmtProof`) + фреймворкову аксіому + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`). |
 | `ctx` | Контекст типізації (`Context`) + атрибуція фреймворкових аксіом (`FrameworkId`). Інтерфейс: `extend` / `lookup` / `depth`; кожна зареєстрована аксіома несе `FrameworkId`, щоб `verum audit --framework-axioms` міг перелічити весь набір зовнішньої довіри. |
 | `errors` | `CheckError` / `KernelError` — інтерфейс помилок ядра. |

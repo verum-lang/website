@@ -5,7 +5,7 @@ description: "Verum tarafındaki önyükleme kuralı açıklamaları, manifestos
 slug: "/tr/docs/verification/kernel-v0"
 locale: "tr"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — Verum'un önyükleme üst-kuramı {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -158,12 +158,14 @@ Her dosya elle okunabilir Verum kaynağıdır.
 Temsili bir dosya (`rules/k_var.vr`) şunları içerir:
 
 - Yargı: iyi biçimlendirilmiş bir bağlam için `Γ ⊢ Var(n) : Γ[n]`.
-- `introduce_var` olarak Verum kodlaması; arama başarılı olduğunda bir
-  değişken türetmesi, aksi halde `None` içeren `Maybe<Derivation>` döndürür.
-- Bir sağlamlık lemması: "`K-Var`, `(Γ, n)` çiftini kabul ederse, `Γ[n]`,
-  `Γ` içinde iyi türlenmiştir".
-- Lemmanın boşaltımı: bağlamın de Bruijn düzeyi üzerinde yapısal bir
-  tümevarım.
+- `introduce_var` Verum kodlaması (`judgment.vr` içinde tanımlanır ve
+  `rules/k_var.vr` tarafından yeniden dışa aktarılır); arama başarılı
+  olduğunda bir değişken türetmesi, aksi halde `None` içeren
+  `Maybe<Derivation>` döndürür.
+- `@verify(formal)` ve `@kernel_discharge("kernel_var_strict")` ile
+  ek açıklamalı ve `proof by auto;` aracılığıyla boşaltılan
+  `k_var_sound` aritmetik indeks-sınırları sağlamlık teoremi
+  (`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`).
 
 10 kural dosyasının her biri aynı yapıya sahiptir — yargı + kodlama +
 lemma + boşaltım veya kabul. Denetçiler dosyayı dış bağımlılık olmadan

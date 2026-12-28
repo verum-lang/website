@@ -4,7 +4,7 @@ title: Contoh Penyangkal
 description: "Dokumentasi Verum: Contoh Penyangkal."
 locale: "id"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "1a6ee1f7b5cc4d6c"
+canonicalSha256: "bf7af15b95beec54"
 slug: "/id/docs/verification/counterexamples"
 ---
 
@@ -181,8 +181,9 @@ terpakai; negatif palsu adalah bug — kita akan menyembunyikan variabel
 yang relevan).
 
 **Fase 2: minimisasi delta-debugging**
-(`CounterExampleMinimizer::minimize`, dijangkau melalui
-`CounterExampleAnalyzer::minimize`). Fase ini menerima predikat `is_failing`
+(`CounterExampleMinimizer::minimize`, dipasangkan dengan pengklasifikasi
+sejawat `CounterExampleCategorizer` di `verum_smt::counterexample`).
+Fase ini menerima predikat `is_failing`
 yang disediakan pemanggil dan membuang penetapan satu per satu, mempertahankan
 suatu variabel hanya ketika penghapusannya menghentikan kegagalan kewajiban.
 Predikat tersebut adalah tempat terjadinya pemecahan ulang (re-solve),
@@ -258,29 +259,16 @@ menyimpang:
   terdeteksi di sini.
 
 Setiap varian membawa bidang `display_name` (misalnya `"Division by Zero"`,
-`"Index Out of Bounds"`) yang digunakan bersama oleh format kawat JSON dan
-pemancar manusia — sumber kebenaran tunggal untuk label kategori yang dapat
-dibaca manusia. Implementasi `Display` lama yang sebelumnya menyandikan
-enam string tampilan secara langsung kini menyusut menjadi satu baris yang
-membaca dari tabel `FailureCategory::meta()`.
+`"Index Out of Bounds"`) melalui tabel `FailureCategory::meta()`
+(`FailureCategoryMeta`), yang dibaca langsung oleh implementasi `Display`
+sebagai sumber kebenaran tunggal untuk label kategori yang dapat dibaca
+manusia.
 
-Kategori diekspos dalam format kawat JSON sebagai bidang `category`
-bersama himpunan flag per varian:
-
-```json
-{
-  "schema_version": 1,
-  "category": {
-    "name": "division_by_zero",
-    "display_name": "Division by Zero",
-    "is_arithmetic_failure": true,
-    "is_memory_failure": false,
-    "has_quickfix_pattern": true,
-    "is_catch_all": false
-  },
-  ...
-}
-```
+`FailureCategory` dan `FailureCategoryMeta` adalah tipe Rust dalam memori di
+`crates/verum_smt/src/counterexample.rs` (keduanya saat ini tidak
+menurunkan `serde::Serialize`); ekspor laporan CLI (`verum verify --export`)
+memancarkan `counterexample` sebagai `Option<String>` polos bersama metadata
+diagnostik alih-alih objek JSON `category` yang terstruktur.
 
 Plugin IDE yang ingin merender filter "tampilkan hanya kegagalan keamanan
 memori", atau dasbor CI yang ingin menghitung regresi domain aritmetika

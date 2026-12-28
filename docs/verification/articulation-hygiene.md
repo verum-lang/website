@@ -333,13 +333,14 @@ modules (catalogued in [kernel-module-map](./kernel-module-map.md)):
 | `verum_kernel::truncation` | n-truncation `τ_{≤n}` (Lurie HTT 5.5.6) used in the `(loop_action, ω, base)` HIT path-cell factorisation |
 
 The `(Φ, κ, t)` triple from §1 corresponds directly to:
-- `Φ` ↔ a `FactorisationSystem.left` class generator,
+- `Φ` ↔ a `FactorisationSystem.left_class_name` / `Factorisation.left_factor` class generator,
 - `κ` ↔ an `OrdinalDepth` Cantor-normal-form value,
-- `t` ↔ a `truncation::Truncated<n>` terminal object.
+- `t` ↔ a `truncation::Truncation` record (carrying `level: Ordinal`).
 
-The compiler's audit pass walks each annotated declaration,
-extracts the witness via the kernel API, and emits the
-`E_HYGIENE_*` diagnostic family on rejection.
+The CLI's `verum audit --hygiene` and `--hygiene-strict` passes are
+AST walkers over project declarations that reject unfactored raw `self`
+references with `E_HYGIENE_UNFACTORED_SELF` (separately from the
+in-kernel `verum_kernel::{factorisation, depth, truncation}` primitives).
 
 ## 8. Further reading
 

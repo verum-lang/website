@@ -96,7 +96,7 @@ Three-valued enum defined in `verum_verification::level`:
 |------------|--------------------------------------------------------|--------------------------------------------------------------------------------|
 | `Runtime`  | Check on execution; no proof required.                 | Compile refinement checks into bytecode guards. No SMT invocation.             |
 | `Static`   | Prove at compile time; fail build if the proof fails.  | Invoke SMT; report failures through the diagnostic pipeline.                   |
-| `Proof`    | Prove at compile time AND emit a certificate.          | Invoke SMT, replay through the trusted kernel, write the certificate to disk.  |
+| `Proof`    | Prove at compile time AND emit a certificate.          | Invoke SMT or tactic proofs; closed native proof terms (`.vproof` / `verum-native/1`) are checked by the kernel, while opaque SMT solver traces are refused by `replay_smt_cert` with `KernelError::UnsupportedSmtCertificate`. |
 
 Level selection is per-declaration, per-file, or per-project. The
 compiler defaults to `Static` for code with refinements and
@@ -132,8 +132,11 @@ SMT strategies (`fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
 `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
 `coherent`, `synthesize`) project onto `Proof`, while fine-grained routing
 and timeout/cross-validation policies are dispatched by `VerifyStrategy`.
-The compiler rejects unknown strategy names at parse and config-validation
-time rather than ignoring them silently.
+Downstream typed converters (`VerifyStrategy::from_attribute_value`,
+`VerificationLevel::from_annotation`, `VerifyAttr::from_attribute`) and
+CLI `--mode` / `--ladder` / `--coord` flags reject unknown strategy names
+rather than ignoring them silently (the surface parser and raw
+`Manifest::validate()` accept arbitrary attribute/string forms).
 
 ---
 
@@ -381,22 +384,23 @@ auditable.
 ## 6. The tactic DSL
 
 A `proof { … }` block is a small program that produces a kernel term
-incrementally. The grammar recognises 22 built-in tactic forms
-(full reference in [Proofs](./proofs.md)):
+incrementally. Built-in tactic forms recognized by `grammar/verum.ebnf`
+and `verum_fast_parser` (full reference in [Proofs](./proofs.md)):
 
 **Decision procedures**: `auto`, `smt`, `omega`, `ring`, `field`,
-`simp`, `blast`, `decide`.
+`simp`, `blast`, `trivial`, `contradiction`, `unfold`, `exact`.
 
-**Structural**: `assumption`, `intro`, `split`, `left`, `right`,
-`exists`, `witness`, `case`, `induction`.
+**Structural**: `assumption`, `intro` / `intros`, `split`, `left`,
+`right`, `exists`, `witness`, `cases`, `induction`.
 
-**Cubical / HoTT**: `refl`, `transport`, `path`, `glue`, `hcomp`.
+**Cubical / HoTT**: `cubical`, `category_simp`, `category_law`,
+`descent_check` (plus `refl` for reflexivity).
 
-**Combinators**: `try`, `first`, `repeat`, `then`, `all`, `fail`,
-`orelse`, `;`, `|`.
+**Combinators**: `try` / `try ... else`, `first`, `repeat`, `all_goals`,
+`focus`, `fail`, `;`, `|`.
 
 **Scaffolding**: `have`, `show`, `suffices`, `let`, `obtain`,
-`calc`, `using`, `apply`, `rewrite`.
+`calc`, `apply`, `rewrite` (`using` modifiers are rejected on proof tactics).
 
 **Escape hatches**: `admit` (assume goal, marked in certificate),
 `sorry` (assume goal). Use `verum audit --proof-honesty` and

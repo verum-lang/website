@@ -4,7 +4,7 @@ title: 프레임워크 공리
 description: "외부 수학 결과를 신뢰 공리로 가정하고 명시적 출처를 부여하며, verum audit --framework-axioms를 통해 생성되는 신뢰 경계를 나열하는 방법을 설명합니다."
 locale: "ko"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/ko/docs/verification/framework-axioms"
 ---
 
@@ -96,20 +96,21 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
 
    | 식별자                    | 출처                                                      | 표준 라이브러리 파일                                 | 공리 수 |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8      |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7      |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5      |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Theorem 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8      |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4      |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8      |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4      |
-   | `diakrisis`               | Diakrisis 기초 정리 (108.T α/ε 쌍대성 핵심)               | `core/math/frameworks/diakrisis.vr`                  | 6      |
+   | `diakrisis`               | Diakrisis 기초 정리 (108.T α/ε 쌍대성 핵심)               | `core/math/frameworks/diakrisis.vr`                  | 5      |
    | `diakrisis_acts`          | Diakrisis Acts 목록 (Articulation Calculus 연산)          | `core/math/frameworks/diakrisis_acts.vr`             | 16     |
    | `diakrisis_biadjunction`  | Diakrisis 쌍수반 정리                                     | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2      |
    | `diakrisis_extensions`    | Diakrisis 기초 확장                                       | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
-   | `diakrisis_stack_model`   | Diakrisis 스택 모델 정리                                  | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
+   | `diakrisis_stack_model`   | Diakrisis 스택 모델 정리                                  | `core/math/frameworks/diakrisis_stack_model.vr`      | 5      |
 
    표준 라이브러리는 `core/math/frameworks/` 아래 **11개의 단일 파일 프레임워크에 걸쳐
-   총 71개의 프레임워크 공리**를 제공하며, 이와 함께 다중 모듈 프레임워크 패키지
+   총 68개의 프레임워크 공리**(`core/math/frameworks/registry.vr`의 공리 2개
+   추가)를 제공하며, 이와 함께 다중 모듈 프레임워크 패키지
    (`owl2_fs/`, `msfs/`, `bounded_arithmetic/`)도 제공합니다.
    새 프레임워크를 추가하려면 `core/math/frameworks/`에 새 파일을 넣고
    증명에서 이를 인용하기만 하면 됩니다. 감사 CLI는 이 파일들을 자동으로

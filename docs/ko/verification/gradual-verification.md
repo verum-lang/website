@@ -4,7 +4,7 @@ title: 점진적 검증
 description: "Verum 문서: 점진적 검증."
 locale: "ko"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/ko/docs/verification/gradual-verification"
 ---
 
@@ -76,7 +76,8 @@ Verum에서 검증 의도는 **서로 다른 두 계층**을 통과합니다. �
 어떤 백엔드를 사용할지, 타임아웃을 얼마나 공격적으로 설정할지, 포트폴리오
 경쟁을 수행할지, 교차 검증을 요구할지, 운영 일관성을 강제할지, 또는 목표를
 합성(synthesis) 문제로 다룰지를 결정합니다. `verum_smt::verify_strategy`에
-정의되어 있으며, 디스패치는 `BackendSwitcher::solve_with_strategy`에 구현되어 있습니다.
+정의되어 있으며, 전략 인식 스위처(switcher) 헬퍼는
+`verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`에 있습니다.
 
 사용자가 작성하는 모든 `@verify(strategy)` 애트리뷰트는 *두 계층 모두*에
 투영됩니다 — 거친 기울기(gradient)는 파이프라인을 제어하고, 세부 전략은
@@ -102,7 +103,7 @@ Verum에서 검증 의도는 **서로 다른 두 계층**을 통과합니다. �
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + 두 솔버 어댑터가 모두 UNSAT을 반환해야 함; 불일치 시 UNKNOWN | 핵심 코드, 보안 감사 |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + 교차 검증 및 커널 형성 검사(네이티브 인증서는 `.vproof` / `verum-native/1` 사용) | 보안 핵심 코드, 교차 검증 감사 |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-인증서 + 기호적 ε-주장; `\|P\|·\|φ\|`에 대해 다항식; CI ≤ 60초 | 약한 일관성; 프로덕션 폴백 |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-인증서 + 런타임 ε-모니터; 트레이스 유계; CI ≤ 5분 | 하이브리드 일관성; 런타임 모니터링 |
+| `coherent_runtime`  | ω · 2 + 4      | Proof    | α-인증서 + 런타임 ε-모니터; 트레이스 유계; CI ≤ 5분 | 하이브리드 일관성; 런타임 모니터링 |
 | `coherent`          | ω · 2 + 5      | Proof    | 108.T-브리지를 통한 α/ε 양방향 검사; 단일 지수 시간; CI ≤ 30분 | 완전한 운영 일관성이 필요한 안전 핵심 코드 |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | 목표를 합성 문제로 처리; 역량 라우터가 합성 가능 어댑터(SyGuS 기반)로 디스패치 | 프로그램 합성, 홀 채우기, 불변식 생성 |
 
@@ -148,14 +149,18 @@ Bool 판정 대신 `(GoalShape, WitnessShape)` 쌍을 반환하므로, 그 ν는
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`가
-   일시적으로 `self.current = BackendChoice::Portfolio`를 설정하고, 가능한 모든
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   (구조화된 `ast_assertions`가 제공될 때
+   `verum_verification::ladder_dispatch::dispatch_via_smt_solver`에 의해 호출되며,
+   프로덕션 컴파일러 검증 단계는 아직 `SmtBackendSwitcher`를 직접 생성하지
+   않습니다)가 일시적으로 `BackendChoice::Portfolio`로 전환하고, 가능한 모든
    백엔드를 병렬로 실행하며, 첫 번째 성공을 채택한 뒤 호출자의 백엔드를 복원합니다.
 
-`certified`는 추가로 `solve_cross_validate`를 거쳐 두 개의 직교 검증 기법을
-실행하고, 두 기법이 불일치하면 빌드 오류를 발생시킵니다. 어느 한쪽 파이프라인의
-솔버 버그나 인코딩 불일치가 승인된 정리로 조용히 섞여 들어가지 않고 이 게이트에서
-포착됩니다.
+`certified`는 추가로 포트폴리오 실행을
+`verum_smt::portfolio_executor::solve_cross_validate`와 결합하여 두 개의 직교
+검증 기법을 실행하고, 두 기법이 불일치하면 하드 오류(hard error)를 발생시킵니다
+— 솔버 버그나 인코딩 불일치를 승인된 정리로 조용히 편입하는 대신 해당 지점에서
+포착합니다.
 
 ### 프로젝트 수준 매핑 {#project-level-mapping}
 

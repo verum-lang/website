@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "alpha-cert / epsilon-cert 연산 정합성을 위한 표준 라이브러리 전달자, 3치 결정 가능성 판정 및 검증 수준입니다."
 locale: "ko"
 canonicalId: "verification/coherence"
-canonicalSha256: "7f0b2d102a49e4b1"
+canonicalSha256: "907b665d379d99b5"
 slug: "/ko/docs/verification/coherence"
 ---
 
@@ -52,12 +52,13 @@ fn main() {
 `core.verify.level.VerificationLevel`은 12개의 배리언트(`Runtime`, `Static`,
 `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
 `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`)를 노출하는 반면,
-컴파일러 AST `verum_ast::attr::VerificationMode`는 13개의 배리언트(동일한 12개에
-`@verify(complexity_typed)`용 `ComplexityTyped` 추가)를 정의합니다.
+컴파일러 AST `verum_ast::attr::VerificationMode`는 14개의 배리언트(동일한 12개에
+`@verify(complexity_typed)`용 `ComplexityTyped`와 `@verify(assume)`용 `Assume`을
+추가)를 정의합니다.
 
 술어 `requires_coherence_checker(level)`은 `level`이 세 가지 Coherent
-배리언트 중 하나일 때만 `true`를 반환하므로, 검증 디스패치(`verum_smt::coherence`)가
-연산 정합성 검증 의무를 표준 SMT 포트폴리오와 분리하여 라우팅할 수 있습니다.
+배리언트 중 하나일 때만 `true`를 반환하므로, 검증 디스패치가 연산 정합성
+검증 의무를 표준 SMT 포트폴리오와 구분할 수 있습니다.
 
 ## `core/verify/coherence.vr` — 표준 라이브러리 표면 {#core-verify-coherence-vr-stdlib-surface}
 

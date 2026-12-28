@@ -4,7 +4,7 @@ title: "MSFS Koordinatı (Framework, ν, τ)"
 description: "Verum dokümantasyonu: MSFS Koordinatı (Framework, ν, τ)."
 locale: "tr"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "f07f11fdb1576129"
+canonicalSha256: "c10ad16c124fab5f"
 slug: "/tr/docs/verification/msfs-coord"
 ---
 
@@ -146,9 +146,12 @@ sağlar:
 | `baez_dolan` | ω + 1 | Kararlılaştırma hipotezli n-kategoriler. |
 | `owl2_fs` | 1 | SROIQ DL-karar verilebilir parçası; sınırlı kip derinliğine sahip birinci-derece. |
 
-Kullanıcı tanımlı çerçeveler `(0, intensional)` varsayılanına düşer. Tablo
-*derlenmiştir* — topluluk çerçeveleri standart `@framework` kayıt boru
-hattı aracılığıyla giriş ister.
+Bilinmeyen / kullanıcı tanımlı çerçeveler `MsfsCoordOrigin.Unregistered`
+değerine (ve `"diakrisis"`, `MsfsCoordOrigin.MetaClassifier` değerine)
+eşlenir; bunlar için `coord_label()`, varsayılan bir `(0, intensional)`
+demeti yerine `Maybe.None` döndürür. `core/theory_interop/coord.vr` içindeki
+derlenmiş katalog şu anda 28 çerçeve girdisi ile `"diakrisis"` girdisini
+kapsar.
 
 ---
 
@@ -173,43 +176,52 @@ söz ediyorsa τ=0'dır.
 | `baez_dolan` | intensional | n-kategorik altyapı içlemseldir. |
 | `owl2_fs` | intensional | DL sözdizimi ağacı içlemsel yol bilgisi taşır. |
 
-`coord_of(α)` işlevi doğrudan arama tablosundan `(α.framework, ν, τ)`
-döndürür.
+`coord_of(α)` işlevi bir `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }`
+döndürür; burada `origin`, `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`
+değeridir; `Maybe<MsfsLabel>` (`{ ordinal, tau }`) iz düşümünü almak için
+`coord_label(c)` çağrısı yapın.
 
 ---
 
 ## 5. `theorem_coord` izdüşümü {#5-the-theoremcoord-projection}
 
 Bir teorem tipik olarak **birden fazla** çerçeve aksiyomuna bağımlıdır.
-`theorem_coord`, bir MSFS koordinatları listesini `(Set<Framework>, Ordinal, TauFlag)`
-kafesindeki üst sınıra iz düşürür:
+`theorem_coord`, bir MSFS koordinatları listesini bir `MsfsTheoremCoord`
+yapısına katlar:
 
 ```verum
+public type MsfsLabel is {
+    public ordinal: Ordinal,
+    public tau:     Bool,      // true = intensional, false = extensional
+};
+
 public type MsfsTheoremCoord is {
-    frameworks: List<Text>,    // sıralı, yinelenenler kaldırılmış
-    ordinal:    Ordinal,       // bağımlılıkların supremumu
-    tau:        Bool,          // ∧ (tüm bağımlılıklar içlemsel iff içlemsel)
+    dependencies:   List<MsfsCoord>,
+    dependency_max: Maybe<MsfsLabel>,
 };
 
 public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+public fn dependency_coords(t: MsfsTheoremCoord) -> List<MsfsCoord>;
+public fn dependency_label(t: MsfsTheoremCoord) -> Maybe<MsfsLabel>;
 ```
 
 Kafes-kuramsal semantik:
 
-- **`frameworks`** — aksiyom başına çerçeve adlarının küme birleşimi.
-  Liste *ayak izidir*: kanıtın hangi Zengin temellerde yaşadığını gösterir.
-- **`ordinal`** — aksiyom başına ordinallerin supremumu (sözlükbilimsel
+- **`dependencies`** (`dependency_coords`) — her girdi `MsfsCoord`
+  öğesini `MsfsCoordOrigin` değeriyle birlikte sırayla korur.
+- **`dependency_max.ordinal`** — her bağımlılık geçerli bir etikete
+  sahip olduğunda aksiyom başına ordinallerin supremumu (sözlükbilimsel
   maksimum). `lurie_htt` (ω) ve `petz_classification` (2) çağıran bir
-  teorem ν = ω değerine; `schreiber_dcct` (ω+2) ve `lurie_htt` (ω) çağıran
-  bir teorem ν = ω+2 değerine sahiptir.
-- **`tau`** — *tümelsel (ve-bağlaçlı)*: bir teorem yalnızca her bağımlılığı
-  içlemsel ise içlemseldir. Tek bir kaplamsal bağımlılık tüm teoremi
-  kaplamsala çevirir — kaplamsallık τ-ve-bağlacının *yutan* elemanıdır;
-  bu durum herhangi bir bağlamdaki kaplamsal bir aksiyomun tüketicisini
-  kaplamsal dilime zorladığı üst-kuramsal gerçeği yansıtır.
+  teorem ν = ω değerine; `schreiber_dcct` (ω+2) ve `lurie_htt` (ω)
+  çağıran bir teorem ν = ω+2 değerine sahiptir.
+- **`dependency_max.tau`** — *tümelsel (ve-bağlaçlı)*: bir teorem
+  yalnızca her bağımlılığı içlemsel ise içlemseldir. Tek bir kaplamsal
+  bağımlılık tüm teoremi kaplamsala çevirir — kaplamsallık
+  τ-ve-bağlacının *yutan* elemanıdır.
 
-Boş-bağımlılıklı teoremler, yalnızca-çekirdek temel çizgisiyle eşleşecek
-şekilde kafesin en alt elemanı olan `(∅, 0, intensional)` noktasına iner.
+Boş girdiler — veya `Unregistered`, `MetaClassifier` ya da
+geçersiz-ordinal girdisi içeren herhangi bir girdi listesi —
+`dependency_max: Maybe.None` (`"Empty inputs have no maximum"`) döndürür.
 
 ### 5.1 Uygulamalı örnek {#5-1-worked-example}
 
@@ -224,14 +236,17 @@ deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monoton
 
 let agg: MsfsTheoremCoord = theorem_coord(deps);
 
-// { ω, ω+2, 2 } üzerindeki sup = ω+2
-assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+// { ω, ω+2, 2 } üzerindeki sup = ω+2, ve petz_classification kaplamsaldır (tau = false)
+match dependency_label(agg.clone()) {
+    Maybe.Some(label) => {
+        assert(ord_eq(label.ordinal, ord_omega_plus(2)));
+        assert(!label.tau);
+    },
+    Maybe.None => panic("expected complete dependency label"),
+}
 
-// petz_classification kaplamsaldır ⇒ tüm teorem kaplamsaldır
-assert(!agg.tau);
-
-// Üç çerçeve kaydedildi.
-assert(agg.frameworks.len() == 3);
+// Üç bağımlılık kaydedildi.
+assert(dependency_coords(agg).len() == 3);
 ```
 
 ---
@@ -241,16 +256,17 @@ assert(agg.frameworks.len() == 3);
 `verum audit --coord` projedeki her `@framework(name, "citation")`
 işaretçisini (teoremler, lemmalar, sonuçlar, aksiyomlar) dolaşır ve
 her benzersiz çerçeveyi `(Framework, ν, τ)` koordinatına iz düşürür.
-Düz çıktı ν / τ başlığıyla çerçeveye göre gruplar; JSON çıktısı ise
-tüketicilerin Unicode gösterimini yeniden ayrıştırmadan sözlükbilimsel
-olarak sıralayabilmesi için yapılandırılmış `(omega_coefficient,
-finite_offset)` çiftini yayar.
+Düz çıktı teorem başına özet bölümüyle birlikte çerçeveye göre gruplar;
+JSON çıktısı (`schema_version: 3`) ise `parsed_files`, `skipped_files`,
+`frameworks` (her biri `origin` ve yapılandırılmış
+`ordinal_omega_coefficient` / `ordinal_finite_offset` çiftiyle birlikte),
+`per_theorem`, `malformed` ve `invalid_verify` alanlarını yayar:
 
 ```bash
 $ verum audit --coord
          --> Computing MSFS coordinate (Framework, ν, τ) per theorem
 
-MSFS coordinate (Framework, ν, τ) per theorem
+Declared MSFS framework labels (Framework, ν, τ)
 ──────────────────────────────────────────────────
   Parsed 1 .vr file(s), skipped 0 unparseable file(s).
 
@@ -273,10 +289,13 @@ JSON çıktısı (kısaltılmış):
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
+  "parsed_files": 1,
+  "skipped_files": 0,
   "frameworks": [
     {
       "framework": "lurie_htt",
+      "origin": "catalogue",
       "ordinal": "ω",
       "ordinal_omega_coefficient": 1,
       "ordinal_finite_offset": 0,
@@ -290,7 +309,10 @@ JSON çıktısı (kısaltılmış):
         }
       ]
     }
-  ]
+  ],
+  "per_theorem": [],
+  "malformed": [],
+  "invalid_verify": []
 }
 ```
 

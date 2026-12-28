@@ -4,7 +4,7 @@ title: "Cebirsel Veri Türleri"
 description: "Verum belgeleri: Cebirsel Veri Türleri."
 locale: "tr"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/tr/docs/verification/adt-encoding"
 ---
 
@@ -179,17 +179,21 @@ yapıcıya dönüşür ve yapısal olarak özdeş varyant türleri aynı tür
 
 ## Kayıt defteri nasıl doldurulur {#how-the-registry-is-populated}
 
-Her doğrulama geçişinin başında `verify_cmd::verify_module`, gövdesi
-`TypeDeclBody::Variant` olan her `ItemKind::Type` bildirimini dolaşır
-ve iki şey toplar:
+Her kanıt doğrulama geçişinin başında
+`proof_verification::variants::ProofVariants::collect`, gövdesi
+`TypeDeclBody::Variant` olan yerel ve herkese açık olarak bağlanmış
+(mounted) `ItemKind::Type` bildirimlerini dolaşır; ardından
+`ProofVariants::register_theorems`, `ProofSearchEngine` yapısını
+doldurur:
 
-1. Bir **ayrıklık aksiyomları** listesi (varyant türü başına N·(N−1)/2).
-   `register_axiom` aracılığıyla kanıt motoruna aktarılır; her
-   `try_smt_discharge` çözücü bağlamında öne sürülür.
-2. Bir **(tür-adı, yapıcı-adları)** kayıt defteri. `register_variant_type`
-   aracılığıyla motora kaydedilir; bir teorem parametresi varyant olarak
-   türlendiğinde hipotez detaylandırma geçişi
-   (`variant_exhaustiveness_hypotheses`) tarafından başvurulur.
+1. **Yerel sonlu sıfır-argümanlı (nullary) varyantlar** (`constructors.len() > 1`
+   koşulunu sağlayan `FiniteVariant::from_declaration`),
+   `engine.register_local_variant(finite)` aracılığıyla kaydedilir ve her
+   `try_smt_discharge` çözücü bağlamında ikili yapıcı ayrıklığı ile
+   kapalı kapsayıcılık sağlar.
+2. **Diğer varyant türleri**, `engine.register_variant_type(name, constructors)`
+   aracılığıyla kaydedilir ve bir teorem parametresi varyant olarak
+   türlendiğinde hipotez detaylandırma geçişi tarafından başvurulur.
 
 Standart kütüphaneye özel sabit kodlama yoktur — aynı mekanizma
 kullanıcı tanımlı türlere, standart kütüphane türlerine (`Maybe`,
@@ -216,12 +220,12 @@ reddedilmesine yol açtığını doğrular.
 
 ## Uygulama işaretçileri {#implementation-pointers}
 
-* `proof_verification` modülü:
-  * `variant_disjointness_axioms(module)` — aksiyom üretimi.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — teorem başına
-    hipotez detaylandırma.
+* `proof_verification::variants` modülü (`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — yerel ve bağlanmış (mounted) varyant bildirimlerini toplar.
+  * `ProofVariants::register_theorems(engine)` — sonlu yerel varyantları ve varyant türlerini kanıt arama motoruna kaydeder.
+  * `ProofVariants::register_reflection(registry)` — iyileştirme yansıması için varyant tür adlarını kaydeder.
 * `proof_search` modülü:
-  * `ProofSearchEngine::register_axiom` — modül düzeyinde aksiyom kanalı.
+  * `ProofSearchEngine::register_local_variant` — sonlu varyant ayrıklığı ve kapsayıcılık kaydı.
   * `ProofSearchEngine::register_variant_type` — varyant kayıt defteri.
   * `try_smt_discharge` — öne sürme noktası.
 * `translate` modülü:

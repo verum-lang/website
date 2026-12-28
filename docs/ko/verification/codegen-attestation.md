@@ -5,7 +5,7 @@ description: "여섯 가지 코드 생성 패스에 대한 패스별 커널 해�
 slug: "/ko/docs/verification/codegen-attestation"
 locale: "ko"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # 코드 생성 증명(Attestation) — CompCert 스타일의 검증된 컴파일 {#codegen-attestation-compcert-style-verified-compilation}
@@ -276,7 +276,7 @@ CompCert는 현실적인 C 컴파일러에서 이 공백을 패스별로 추적�
 표면화됩니다.
 
 - `verum audit --htt-roadmap` — Lurie 고차 토포스 이론(Higher Topos Theory)
-  기계화 커버리지 표(`Mechanised`, `Partial`, `AxiomCited`, `Pending`).
+  기계화 커버리지 표(`Mechanised`, `Partial`, `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — Adámek-Rosický 국소 표현 가능 범주
   (locally presentable category) 기계화 커버리지 표.
 - `verum audit --codegen-attestation` — 패스별 코드 생성 증명 추적기

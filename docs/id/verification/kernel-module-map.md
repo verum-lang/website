@@ -5,7 +5,7 @@ description: "Setiap modul dalam crate verum_kernel, apa fungsinya, kepercayaan 
 slug: "/id/docs/verification/kernel-module-map"
 locale: "id"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # Peta modul kernel {#kernel-module-map}
@@ -57,7 +57,7 @@ Minimum yang harus dipercaya demi keabsahan (soundness):
 | `proof_checker` | Pemeriksa Π/Σ/Id berbasis substitusi, induktif-terindeks orde-pertama, dan `Let` transparan (17 aturan): `infer` / `check` dua arah, penanganan semesta (universe), `whnf` berbatas bahan bakar (fuel-bounded), dan substitusi penghindar-penangkapan (capture-avoiding). |
 | `proof_checker_nbe` | Pemeriksa normalisasi-dengan-evaluasi (normalization-by-evaluation) menggunakan klosur dan kutipan berindeks tingkat. Lihat [pengujian diferensial](./two-kernel-architecture.md) untuk pemeriksaan kesepakatan pada keputusan (judgment) yang diberikan. |
 | `proof_checker_meta` | Operasi pengangkatan semesta (universe-lift), termasuk `shift_universes` dan `shift_universes_in_context`. Transformasi suku tidak membuktikan teorema konsistensi-diri. |
-| `support` | Keluarga penormal `CoreTerm` bersama (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` di atas penggerak berbatas `NORMALIZE_STEP_LIMIT`), `substitute` penghindar-penangkapan, `definitional_eq` / `definitional_eq_with_axioms`, penanda muka/interval kubikal (`is_face_top` / `is_face_bot` / `is_interval_one`), serta validator amplop gagal-tertutup `replay_smt_cert` / `replay_smt_cert_with_obligation` (yang memvalidasi skema/hash amplop dan mengembalikan `Err(KernelError::UnsupportedSmtCertificate)`). |
+| `support` | Keluarga penormal `CoreTerm` bersama (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` di atas penggerak berbatas `NORMALIZE_STEP_LIMIT`), `substitute` penghindar-penangkapan, `definitional_eq` / `definitional_eq_with_axioms`, serta validator amplop gagal-tertutup `replay_smt_cert` / `replay_smt_cert_with_obligation` (yang memvalidasi skema/hash amplop dan mengembalikan `Err(KernelError::UnsupportedSmtCertificate)`). Operasi kofibrasi dan interval berada secara terpisah di `cofibration.rs` dan `interval.rs`. |
 | `term` | Tipe data `CoreTerm` — representasi suku pembuktian. 32 konstruktor mencakup `Var` / `Constructor` / `Universe` / Π / Σ + kubikal (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + penyempurnaan (refinement) + kuosien (`Quotient` / `QuotIntro` / `QuotElim`) + induktif (`Inductive` / `Elim`) + amplop SMT (`SmtProof`) + aksioma kerangka kerja + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`). |
 | `ctx` | Konteks pengetikan (`Context`) + atribusi aksioma kerangka kerja (`FrameworkId`). Permukaan: `extend` / `lookup` / `depth`; setiap aksioma terdaftar membawa `FrameworkId` sehingga `verum audit --framework-axioms` dapat mencacah seluruh himpunan kepercayaan eksternal. |
 | `errors` | `CheckError` / `KernelError` — permukaan galat kernel. |

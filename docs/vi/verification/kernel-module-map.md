@@ -5,7 +5,7 @@ description: "Mọi mô-đun trong crate verum_kernel, chức năng của chúng
 slug: "/vi/docs/verification/kernel-module-map"
 locale: "vi"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # Bản đồ mô-đun nhân {#kernel-module-map}
@@ -57,7 +57,7 @@ Phần tối thiểu bắt buộc phải tin cậy để bảo đảm tính đú
 | `proof_checker` | Trình kiểm tra Π/Σ/Id, quy nạp có chỉ số bậc nhất và `Let` trong suốt dựa trên phép thế (17 quy tắc): `infer` / `check` hai chiều, xử lý vũ trụ (universe), `whnf` giới hạn nhiên liệu và phép thế tránh bắt giữ biến. |
 | `proof_checker_nbe` | Trình kiểm tra chuẩn hóa bằng ước lượng (normalization-by-evaluation) dùng bao đóng và trích dẫn đánh chỉ số theo mức. Xem [kiểm thử đối sai](./two-kernel-architecture.md) về kiểm tra đồng thuận trên các phán đoán được cung cấp. |
 | `proof_checker_meta` | Các phép nâng vũ trụ, bao gồm `shift_universes` và `shift_universes_in_context`. Một phép biến đổi hạng tử không thiết lập nên định lý tự nhất quán. |
-| `support` | Họ bộ chuẩn hóa `CoreTerm` dùng chung (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` trên trình điều phối giới hạn bởi `NORMALIZE_STEP_LIMIT`), phép thế tránh bắt giữ biến `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, các dấu mặt/khoảng lập phương (`is_face_top` / `is_face_bot` / `is_interval_one`), và các trình xác thực phong bì thất bại đóng `replay_smt_cert` / `replay_smt_cert_with_obligation` (xác thực lược đồ/mã băm phong bì và trả về `Err(KernelError::UnsupportedSmtCertificate)`). |
+| `support` | Họ bộ chuẩn hóa `CoreTerm` dùng chung (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` trên trình điều phối giới hạn bởi `NORMALIZE_STEP_LIMIT`), phép thế tránh bắt giữ biến `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, và các trình xác thực phong bì thất bại đóng `replay_smt_cert` / `replay_smt_cert_with_obligation` (xác thực lược đồ/mã băm phong bì và trả về `Err(KernelError::UnsupportedSmtCertificate)`). Các phép toán đối phân thớ (cofibration) và khoảng nằm riêng trong `cofibration.rs` và `interval.rs`. |
 | `term` | Kiểu dữ liệu `CoreTerm` — biểu diễn hạng tử chứng minh. 32 hàm tạo bao gồm `Var` / `Constructor` / `Universe` / Π / Σ + lập phương (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + kiểu tinh chỉnh + thương (`Quotient` / `QuotIntro` / `QuotElim`) + quy nạp (`Inductive` / `Elim`) + phong bì SMT (`SmtProof`) + tiên đề khung + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`). |
 | `ctx` | Ngữ cảnh định kiểu (`Context`) + quy kết tiên đề khung (`FrameworkId`). Bề mặt: `extend` / `lookup` / `depth`; mỗi tiên đề đã đăng ký mang một `FrameworkId` để `verum audit --framework-axioms` có thể liệt kê toàn bộ tập tin cậy bên ngoài. |
 | `errors` | `CheckError` / `KernelError` — bề mặt lỗi của nhân. |

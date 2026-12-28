@@ -5,7 +5,7 @@ description: "针对六个代码生成遍的逐遍内核消除认证，追踪 Di
 slug: "/zh/docs/verification/codegen-attestation"
 locale: "zh"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # 代码生成认证——CompCert 风格的经验证编译 {#codegen-attestation-compcert-style-verified-compilation}
@@ -209,7 +209,7 @@ CompCert 展示了对于真实的 C 编译器而言，这一缺口可以逐遍�
 
 各领域的机械化追踪位于 `verum_kernel::mechanisation_roadmap` 和 `verum_kernel::codegen_attestation` 中，并通过三个审计标志呈现：
 
-- `verum audit --htt-roadmap` —— Lurie 高阶拓扑斯理论（Higher Topos Theory）机械化覆盖率表（`Mechanised`、`Partial`、`AxiomCited`、`Pending`）。
+- `verum audit --htt-roadmap` —— Lurie 高阶拓扑斯理论（Higher Topos Theory）机械化覆盖率表（`Mechanised`、`Partial`、`SkeletonOnly`、`AxiomCited`、`Pending`）。
 - `verum audit --ar-roadmap` —— Adámek–Rosický 局部可表现范畴机械化覆盖率表。
 - `verum audit --codegen-attestation` —— 逐遍代码生成认证追踪器（本门禁）。
 

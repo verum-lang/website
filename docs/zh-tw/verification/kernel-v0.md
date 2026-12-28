@@ -5,7 +5,7 @@ description: "Verum 端的啟動規則描述、規則清單，以及稽核政策
 slug: "/zh-tw/docs/verification/kernel-v0"
 locale: "zh-tw"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0`——Verum 的啟動後設理論 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -128,9 +128,8 @@ core/verify/kernel_v0/
 代表性檔案（`rules/k_var.vr`）提供以下內容：
 
 - 判斷：針對良構環境的 `Γ ⊢ Var(n) : Γ[n]`。
-- 以 `introduce_var` 表示的 Verum 編碼，傳回 `Maybe<Derivation>`——當查詢成功時傳回變數推導，否則傳回 `None`。
-- 健全性引理：「若 `K-Var` 准入 `(Γ, n)`，則 `Γ[n]` 在 `Γ` 中為良型別」。
-- 引理的清償：對環境的 de Bruijn 層級進行結構歸納。
+- Verum 編碼 `introduce_var`（定義於 `judgment.vr` 並由 `rules/k_var.vr` 重新匯出），傳回 `Maybe<Derivation>`——當查詢成功時傳回變數推導，否則傳回 `None`。
+- 算術索引邊界健全性定理 `k_var_sound`（`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`），標註有 `@verify(formal)` 與 `@kernel_discharge("kernel_var_strict")`，並透過 `proof by auto;` 清償。
 
 10 個規則檔案皆採用相同的結構——判斷 + 編碼 + 引理 + 清償或待證條目（admit）。稽核人員無須依賴外部程式庫即可從頭到尾完整閱讀該檔案。
 

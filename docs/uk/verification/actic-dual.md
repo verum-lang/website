@@ -4,7 +4,7 @@ title: "Дуальна стандартна бібліотека OC / DC (Actic)
 description: "Документація Verum: дуальна стандартна бібліотека OC / DC (Actic)."
 locale: "uk"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "503fdfed7719e2af"
+canonicalSha256: "07849019cb695f89"
 slug: "/uk/docs/verification/actic-dual"
 ---
 
@@ -217,9 +217,10 @@ public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
 `canonicalise` згортає суміжні серії спостережень (ідемпотентність
-`ε_observe ∘ ε_observe = ε_observe`), зберігає ранг активації та зберігає
-артикуляцію. `gauge_equivalent` вирішує еквівалентність, зводячи обидві
-сторони до канонічної форми.
+`ε_observe ∘ ε_observe = ε_observe`), зберігає `activation_rank`, коли
+`steps` непорожній (скидаючи `activation_rank = 0`, коли `steps`
+порожній), та зберігає артикуляцію. `gauge_equivalent` вирішує
+еквівалентність, зводячи обидві сторони до канонічної форми.
 
 ### 4.4 ε-аудит {#4-4-ε-audit}
 
@@ -400,10 +401,13 @@ fn main() {
 | `verum_kernel::diakrisis_bridge` | Довірена межа для універсального `canonicalize` у `K-Round-Trip`. Кожен допуск `BridgeId` називає конкретний результат препринта Diakrisis (параграф + номер теореми) — напр., `BridgeId::ConfluenceOfModalRewrite` цитує теорему 16.10 Diakrisis. Коли препринт розв'язується і результат з'являється як структурний алгоритм, відповідний допуск видаляється, а точки виклику повторно перевіряються за лемою, що тепер виводиться. |
 | `verum_kernel::adjoint_functor` | Спряжені пари L ⊣ R — категорна інфраструктура, яку інстанціює пара α ⊣ ε. |
 
-Шлюзи `verum audit --bridge-discharge` та `verum audit --bridge-admits`
-перелічують кожен активний допуск `BridgeId`, виводячи маніфест IOU на
-кожен випуск, щоб користувачі могли відстежувати, які результати препринта
-Diakrisis усе ще прийняті як допуски, а які — розв'язані. Див.
+Шлюз `verum audit --bridge-admits` перелічує кожен активний допуск
+`BridgeId` (`verum_kernel::round_trip::enumerate_bridge_admits`), виводячи
+маніфест IOU на кожен випуск, щоб користувачі могли відстежувати, які
+результати препринта Diakrisis усе ще прийняті як допуски, а які —
+розв'язані. Окремо `verum audit --bridge-discharge` обходить точки
+виклику `apply kernel_*_strict(args)` та відтворює виклики з літеральними
+аргументами через `verum_kernel::dispatch_intrinsic`. Див.
 [Протокол аудиту](../architecture-types/audit-protocol.md).
 
 - Diakrisis Ch 12-actic — висхідна специфікація, яку реалізує цей шар.

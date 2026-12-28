@@ -4,7 +4,7 @@ title: "Verifikasi Bertahap"
 description: "Dokumentasi Verum: Verifikasi Bertahap."
 locale: "id"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/id/docs/verification/gradual-verification"
 ---
 
@@ -80,8 +80,8 @@ yang mengarahkan keputusan *solver dan verifikasi*: backend mana yang dipakai,
 seberapa agresif batas waktunya (*timeout*), apakah menjalankan perlombaan
 portofolio, apakah mewajibkan validasi silang, apakah menegakkan koherensi
 operasional, atau apakah memperlakukan tujuan sebagai sintesis. Didefinisikan di
-`verum_smt::verify_strategy`; pengiriman (*dispatch*) berada di
-`BackendSwitcher::solve_with_strategy`.
+`verum_smt::verify_strategy`; pembantu pengalih sadar-strategi berada di
+`verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`.
 
 Setiap atribut `@verify(strategy)` yang Anda tulis diproyeksikan ke
 *kedua* lapisan — gradien kasar mengendalikan pipeline, sedangkan strategi halus
@@ -108,7 +108,7 @@ perilaku operasional yang **berbeda** (tanpa penyusutan alias `proof` ke dalam
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + dua adaptor solver harus sama-sama mengembalikan UNSAT; setiap ketidaksepakatan → UNKNOWN | kode kritis, audit keamanan |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + validasi silang dan pemeriksaan pembentukan kernel (sertifikat asli menggunakan `.vproof` / `verum-native/1`) | kode kritis keamanan, audit tervalidasi silang |
 | `coherent_static`   | ω · 2 + 3      | Proof    | sertifikat-α + klaim-ε simbolis; polinomial dalam `\|P\|·\|φ\|`; CI ≤ 60 dtk | koherensi lemah; cadangan produksi |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid   | sertifikat-α + pemantau-ε runtime; terikat-jejak (*trace-bounded*); CI ≤ 5 mnt | koherensi hibrida; pemantauan runtime |
+| `coherent_runtime`  | ω · 2 + 4      | Proof    | sertifikat-α + pemantau-ε runtime; terikat-jejak (*trace-bounded*); CI ≤ 5 mnt | koherensi hibrida; pemantauan runtime |
 | `coherent`          | ω · 2 + 5      | Proof    | pemeriksaan dua arah α/ε melalui jembatan-108.T; eksponensial tunggal; CI ≤ 30 mnt | kode kritis-keselamatan yang membutuhkan koherensi operasional penuh |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | perlakukan tujuan sebagai masalah sintesis; perute kapabilitas mengirim ke adaptor yang mendukung sintesis (berbasis SyGuS) | sintesis program, pengisian lubang, pembuatan invarian |
 
@@ -161,16 +161,19 @@ Saat kompiler melihat `@verify(thorough)` pada sebuah fungsi, rantainya adalah:
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   untuk sementara mengatur `self.current = BackendChoice::Portfolio`, menjalankan
-   setiap backend yang mampu secara paralel, menerima keberhasilan pertama, dan
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   (dipanggil oleh `verum_verification::ladder_dispatch::dispatch_via_smt_solver`
+   ketika `ast_assertions` terstruktur diberikan; fase verifikasi kompiler
+   produksi belum mengonstruksi `SmtBackendSwitcher` secara langsung)
+   untuk sementara beralih ke `BackendChoice::Portfolio`, menjalankan setiap
+   backend yang mampu secara paralel, menerima keberhasilan pertama, dan
    memulihkan backend pemanggil.
 
-`certified` juga melewati `solve_cross_validate`, yang
-menjalankan dua teknik verifikasi ortogonal dan memunculkan kesalahan build
-keras jika keduanya tidak sepakat — bug solver atau ketidakcocokan pengkodean di
-salah satu pipeline tertangkap di gerbang tersebut, bukan dilipat secara diam-diam ke dalam
-teorema yang diterima.
+`certified` juga memasangkan eksekusi portofolio dengan
+`verum_smt::portfolio_executor::solve_cross_validate`, yang menjalankan dua
+teknik verifikasi ortogonal dan memunculkan kesalahan keras jika keduanya
+tidak sepakat — menangkap ketidakcocokan solver atau pengkodean alih-alih
+melipatnya ke dalam teorema yang diterima.
 
 ### Pemetaan tingkat proyek {#project-level-mapping}
 

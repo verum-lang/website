@@ -4,7 +4,7 @@ title: "代数数据类型"
 description: "Verum 文档：代数数据类型。"
 locale: "zh"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/zh/docs/verification/adt-encoding"
 ---
 
@@ -148,10 +148,10 @@ fn color_to_int(c: Color) -> Int
 
 ## 注册表如何填充 {#how-the-registry-is-populated}
 
-在每次验证遍（verify pass）开始时，`verify_cmd::verify_module` 会遍历每个带有 `TypeDeclBody::Variant` 主体的 `ItemKind::Type` 并收集两项内容：
+在每次证明验证遍（proof-verification pass）开始时，`proof_verification::variants::ProofVariants::collect` 会遍历本地及公开挂载（mounted）的、带有 `TypeDeclBody::Variant` 主体的 `ItemKind::Type` 声明，随后由 `ProofVariants::register_theorems` 填充 `ProofSearchEngine`：
 
-1. 一组**不相交性公理**（每个变体类型 N·(N−1)/2 条）。通过 `register_axiom` 传递给证明引擎；在每次 `try_smt_discharge` 求解器上下文中进行断言。
-2. 一个 **(type-name, ctor-names)** 注册表。通过 `register_variant_type` 注册到引擎中；当定理参数类型为变体时，由假设细化遍（`variant_exhaustiveness_hypotheses`）查询使用。
+1. **本地有限零元变体**（满足 `constructors.len() > 1` 的 `FiniteVariant::from_declaration`）通过 `engine.register_local_variant(finite)` 进行注册，在每次 `try_smt_discharge` 求解器上下文中提供成对构造器不相交性与封闭穷尽性。
+2. **其他变体类型**通过 `engine.register_variant_type(name, constructors)` 注册；当定理参数类型为变体时，由假设细化遍查询使用。
 
 不存在任何标准库硬编码——同一套机制毫无区别地适用于用户自定义类型、标准库类型（`Maybe`、`Result`）以及外部语料库类型。
 
@@ -169,11 +169,12 @@ fn color_to_int(c: Color) -> Int
 
 ## 实现指引 {#implementation-pointers}
 
-* `proof_verification` 模块：
-  * `variant_disjointness_axioms(module)`——公理发出。
-  * `variant_exhaustiveness_hypotheses(theorem, map)`——按定理细化假设。
+* `proof_verification::variants` 模块（`crates/verum_compiler/src/phases/proof_verification/variants.rs`）：
+  * `ProofVariants::collect(module, mounted)`——收集本地及挂载的变体声明。
+  * `ProofVariants::register_theorems(engine)`——在证明搜索引擎上注册有限本地变体与变体类型。
+  * `ProofVariants::register_reflection(registry)`——为精化反射注册变体类型名称。
 * `proof_search` 模块：
-  * `ProofSearchEngine::register_axiom`——模块级公理通道。
+  * `ProofSearchEngine::register_local_variant`——有限变体不相交性与穷尽性注册。
   * `ProofSearchEngine::register_variant_type`——变体注册表。
   * `try_smt_discharge`——断言位置。
 * `translate` 模块：

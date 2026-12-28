@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Носители стандартной библиотеки, трёхзначные вердикты разрешимости и уровни верификации для операционной когерентности alpha-cert / epsilon-cert."
 locale: "ru"
 canonicalId: "verification/coherence"
-canonicalSha256: "7f0b2d102a49e4b1"
+canonicalSha256: "907b665d379d99b5"
 slug: "/ru/docs/verification/coherence"
 ---
 
@@ -57,13 +57,14 @@ fn main() {
 `core.verify.level.VerificationLevel` предоставляет 12 вариантов (`Runtime`,
 `Static`, `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
 `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), тогда как в AST
-компилятора `verum_ast::attr::VerificationMode` определено 13 вариантов (те же
-12 плюс `ComplexityTyped` для `@verify(complexity_typed)`).
+компилятора `verum_ast::attr::VerificationMode` определено 14 вариантов (те же
+12 плюс `ComplexityTyped` для `@verify(complexity_typed)` и `Assume` для
+`@verify(assume)`).
 
 Предикат `requires_coherence_checker(level)` возвращает `true` тогда и только
 тогда, когда `level` является одним из трёх вариантов Coherent, позволяя
-диспетчеру верификации (`verum_smt::coherence`) направлять обязательства
-операционной когерентности отдельно от стандартного портфеля SMT.
+диспетчеру верификации отличать обязательства операционной когерентности от
+стандартного портфеля SMT.
 
 ## `core/verify/coherence.vr` — поверхность stdlib {#core-verify-coherence-vr-stdlib-surface}
 

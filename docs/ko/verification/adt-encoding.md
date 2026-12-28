@@ -4,7 +4,7 @@ title: 대수적 데이터 타입
 description: "Verum 문서: 대수적 데이터 타입."
 locale: "ko"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/ko/docs/verification/adt-encoding"
 ---
 
@@ -173,14 +173,19 @@ Verum은 또한 타입 변환기를 통해 `Type::Variant`에 대해 실제 SMT 
 
 ## 레지스트리 구성 방식 {#how-the-registry-is-populated}
 
-각 검증 패스가 시작될 때 `verify_cmd::verify_module`은 `TypeDeclBody::Variant`
-본문을 가진 모든 `ItemKind::Type`을 순회하며 두 가지를 수집합니다.
+각 증명 검증 패스가 시작될 때
+`proof_verification::variants::ProofVariants::collect`는
+`TypeDeclBody::Variant` 본문을 가진 로컬 및 공개 마운트(publicly mounted)
+`ItemKind::Type` 선언을 순회하고, 이어서
+`ProofVariants::register_theorems`가 `ProofSearchEngine`을 채웁니다.
 
-1. **쌍별 서로소 공리** 목록(배리언트 타입당 N·(N−1)/2개). 이는 `register_axiom`을
-   통해 증명 엔진으로 전달되며 모든 `try_smt_discharge` 솔버 컨텍스트에 단언됩니다.
-2. **(type-name, ctor-names)** 레지스트리. `register_variant_type`을 통해
-   엔진에 등록되며, 정리 매개변수가 배리언트 타입일 때 가설 정교화 패스
-   (`variant_exhaustiveness_hypotheses`)에서 참조됩니다.
+1. **로컬 유한 영항(nullary) 배리언트**(`constructors.len() > 1`인
+   `FiniteVariant::from_declaration`)는 `engine.register_local_variant(finite)`를
+   통해 등록되어, 모든 `try_smt_discharge` 솔버 컨텍스트에 쌍별 생성자
+   서로소성과 닫힌 완전성을 제공합니다.
+2. **그 외 배리언트 타입**은 `engine.register_variant_type(name, constructors)`를
+   통해 등록되며, 정리 매개변수가 배리언트 타입일 때 가설 정교화 패스에서
+   참조됩니다.
 
 표준 라이브러리 하드코딩은 전혀 없으며, 사용자 정의 타입, 표준 라이브러리
 타입(`Maybe`, `Result`), 외부 말뭉치 타입 모두에 동일한 장치가 구별 없이
@@ -205,11 +210,12 @@ Verum은 또한 타입 변환기를 통해 `Type::Variant`에 대해 실제 SMT 
 
 ## 구현 포인터 {#implementation-pointers}
 
-* `proof_verification` 모듈:
-  * `variant_disjointness_axioms(module)` — 공리 생성.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — 정리별 가설 정교화.
+* `proof_verification::variants` 모듈(`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — 로컬 및 마운트된 배리언트 선언을 수집합니다.
+  * `ProofVariants::register_theorems(engine)` — 유한 로컬 배리언트와 배리언트 타입을 증명 탐색 엔진에 등록합니다.
+  * `ProofVariants::register_reflection(registry)` — 정제 반영(refinement reflection)을 위해 배리언트 타입 이름을 등록합니다.
 * `proof_search` 모듈:
-  * `ProofSearchEngine::register_axiom` — 모듈 수준 공리 채널.
+  * `ProofSearchEngine::register_local_variant` — 유한 배리언트 서로소성 및 완전성 등록.
   * `ProofSearchEngine::register_variant_type` — 배리언트 레지스트리.
   * `try_smt_discharge` — 단언 지점.
 * `translate` 모듈:

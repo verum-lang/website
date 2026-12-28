@@ -4,7 +4,7 @@ title: "漸進式驗證"
 description: "Verum 文件：漸進式驗證。"
 locale: "zh-tw"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/zh-tw/docs/verification/gradual-verification"
 ---
 
@@ -60,7 +60,7 @@ Verum 中的驗證意圖會經過**兩個獨立的層級**。理解這兩層的�
 
 ### 第二層——運作策略（`VerifyStrategy`） {#layer-2-operational-strategy-verifystrategy}
 
-這是針對單一驗證義務的十三策略列舉 `Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize`，負責驅動*求解器與驗證*決策：選用哪個後端、逾時時間設定多積極、是否啟用多引擎競速（portfolio）、是否要求交叉驗證、是否強制執行運作連貫性，以及是否將目標視為程式合成問題。定義於 `verum_smt::verify_strategy`；分派邏輯位於 `BackendSwitcher::solve_with_strategy`。
+這是針對單一驗證義務的十三策略列舉 `Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize`，負責驅動*求解器與驗證*決策：選用哪個後端、逾時時間設定多積極、是否啟用多引擎競速（portfolio）、是否要求交叉驗證、是否強制執行運作連貫性，以及是否將目標視為程式合成問題。定義於 `verum_smt::verify_strategy`；策略感知切換器輔助函式位於 `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`。
 
 您撰寫的每一個 `@verify(strategy)` 屬性都會同時投影到*這兩個*層級——粗粒度梯度控制管線，細粒度策略控制求解器。
 
@@ -80,7 +80,7 @@ Verum 中的驗證意圖會經過**兩個獨立的層級**。理解這兩層的�
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + 兩個求解器配接器必須同時回傳 UNSAT；任何分歧 → UNKNOWN | 關鍵程式碼、安全性稽核 |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + 交叉驗證與核心形成檢查（原生證書使用 `.vproof` / `verum-native/1`） | 安全性關鍵程式碼、經交叉驗證的稽核 |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-證書 + 符號化 ε-宣告；複雜度為 `\|P\|·\|φ\|` 的多項式；CI ≤ 60 秒 | 弱連貫性；正式環境備援方案 |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-證書 + 執行期 ε-監控器；軌跡有界（trace-bounded）；CI ≤ 5 分鐘 | 混合連貫性；執行期監控 |
+| `coherent_runtime`  | ω · 2 + 4      | Proof    | α-證書 + 執行期 ε-監控器；軌跡有界（trace-bounded）；CI ≤ 5 分鐘 | 混合連貫性；執行期監控 |
 | `coherent`          | ω · 2 + 5      | Proof    | 透過 108.T 橋接進行 α/ε 雙向檢查；單重指數時間；CI ≤ 30 分鐘 | 需要完整運作連貫性的安全關鍵程式碼 |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | 將目標視為合成問題；能力路由器分派至具備合成能力的配接器（基於 SyGuS） | 程式合成、填補空洞（hole filling）、不變量產生 |
 
@@ -108,10 +108,11 @@ Diakrisis ν-不變量存在於可數序數層級；Verum 的 `verum_smt::verify
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   會暫時將 `self.current` 設為 `BackendChoice::Portfolio`，並行執行所有具備能力的後端，採用最先成功的結果，最後還原呼叫端的後端設定。
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   （當提供結構化的 `ast_assertions` 時，由 `verum_verification::ladder_dispatch::dispatch_via_smt_solver` 呼叫；正式編譯器驗證階段尚未直接建構 `SmtBackendSwitcher`）
+   會暫時切換至 `BackendChoice::Portfolio`，並行執行所有具備能力的後端，採用最先成功的結果，最後還原呼叫端的後端設定。
 
-`certified` 還會額外經過 `solve_cross_validate`，該函式會執行兩種正交的驗證技術，一旦兩者結果不一致便引發強制建置錯誤——任一管線中的求解器臭蟲或編碼落差都會在該閘門被攔截，而不會悄悄混入已接受的定理中。
+`certified` 還會將組合執行與 `verum_smt::portfolio_executor::solve_cross_validate` 配對使用，該函式會執行兩種正交的驗證技術，一旦兩者結果不一致便引發強制錯誤——藉此攔截求解器或編碼落差，而不會將其混入已接受的定理中。
 
 ### 專案層級對應設定 {#project-level-mapping}
 

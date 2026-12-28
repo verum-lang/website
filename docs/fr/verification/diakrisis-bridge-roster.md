@@ -4,7 +4,7 @@ title: Registre des ponts Diakrisis
 description: Surface de la frontière de confiance — admissions explicites et nommées exposant les résultats de théorie des types bloqués par prépublication dans le noyau Verum.
 locale: "fr"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/fr/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -276,18 +276,10 @@ préservant exactement l’énoncé n’est pas encore activée. Voir
 [Export de preuves](proof-export.md) pour les exigences d’admission et les
 cibles actuellement activées (`typed-ir` et `owl2-fs`).
 
-À l’intérieur des composants internes de rendu `verum_codegen::proof_export`,
-les admissions de pont sont représentées comme des hypothèses explicites au
-niveau cible plutôt que comme des dérivations cachées :
-
-| Moteur de rendu cible | Représentation d’une admission de pont |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (symbole sans corps) |
-| Metamath | Énoncé d’axiome `$a` à l’étiquette correspondante |
-
+`crates/verum_codegen/src/proof_export.rs` abaisse actuellement des
+expressions `CoreTerm` (`CoreTerm::Axiom { name, .. }` émis par nom de
+symbole uniquement) et ne contient aucune logique de rendu spécifique à
+`BridgeId` ou `BridgeAudit`.
 Tant que l’export de preuves externes ne satisfera pas à une préservation
 complète des énoncés et au rejeu par le vérificateur cible,
 `verum audit --bridge-admits` fait foi comme piste d’audit pour les

@@ -4,7 +4,7 @@ title: Kademeli Doğrulama
 description: "Verum dokümantasyonu: Kademeli Doğrulama."
 locale: "tr"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/tr/docs/verification/gradual-verification"
 ---
 
@@ -82,8 +82,10 @@ numaralandırmasıdır: hangi arka ucun kullanılacağı, zaman aşımının ne 
 agresif olacağı, bir portföy yarışının yapılıp yapılmayacağı, çapraz
 doğrulama gerekip gerekmediği, işlemsel tutarlılığın zorlanıp
 zorlanmayacağı veya hedefin sentez olarak ele alınıp alınmayacağı.
-`verum_smt::verify_strategy` içinde tanımlanmıştır; dağıtım
-`BackendSwitcher::solve_with_strategy` içinde yer alır.
+`verum_smt::verify_strategy` içinde tanımlanmıştır; stratejiye duyarlı
+anahtarlayıcı yardımcıları
+`verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`
+içinde yer alır.
 
 Yazdığınız her `@verify(strategy)` özniteliği *her iki* katmana da
 yansıtılır — kaba gradyan boru hattını, ince strateji ise çözücüyü
@@ -111,7 +113,7 @@ stratejisini `formal` içine veya `reliable` stratejisini `thorough` içine
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + iki çözücü bağdaştırıcısı da UNSAT döndürmelidir; herhangi bir uyuşmazlık → UNKNOWN | kritik kod, güvenlik denetimleri |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + çapraz doğrulama ve çekirdek oluşum denetimleri (yerel sertifikalar `.vproof` / `verum-native/1` kullanır) | güvenlik açısından kritik kod, çapraz doğrulanmış denetimler |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-sertifikası + sembolik ε-savı; `\|P\|·\|φ\|` cinsinden polinom; CI ≤ 60 sn | zayıf tutarlılık; üretim geri dönüşü |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-sertifikası + çalışma zamanı ε-izleyicisi; iz sınırlı; CI ≤ 5 dk | hibrit tutarlılık; çalışma zamanı izleme |
+| `coherent_runtime`  | ω · 2 + 4      | Proof    | α-sertifikası + çalışma zamanı ε-izleyicisi; iz sınırlı; CI ≤ 5 dk | hibrit tutarlılık; çalışma zamanı izleme |
 | `coherent`          | ω · 2 + 5      | Proof    | 108.T-köprüsü üzerinden α/ε çift yönlü denetim; tek üstel; CI ≤ 30 dk | tam işlemsel tutarlılık gerektiren güvenlik açısından kritik kod |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | hedefi sentez problemi olarak ele alır; yetenek yönlendiricisi sentez yetenekli bir bağdaştırıcıya (SyGuS tabanlı) yönlendirir | program sentezi, boşluk doldurma, değişmez üretimi |
 
@@ -163,16 +165,20 @@ Derleyici bir işlev üzerinde `@verify(thorough)` gördüğünde izlenen zincir
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   geçici olarak `self.current = BackendChoice::Portfolio` ayarlar,
-   yetkin her arka ucu paralel çalıştırır, ilk başarıyı kabul eder ve
-   çağıranın arka ucunu geri yükler.
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   (yapılandırılmış `ast_assertions` sağlandığında
+   `verum_verification::ladder_dispatch::dispatch_via_smt_solver`
+   tarafından çağrılır; üretim derleyicisi doğrulama aşamaları henüz
+   doğrudan `SmtBackendSwitcher` oluşturmaz)
+   geçici olarak `BackendChoice::Portfolio` arka ucuna geçer, yetkin her
+   arka ucu paralel çalıştırır, ilk başarıyı kabul eder ve çağıranın arka
+   ucunu geri yükler.
 
-`certified` ayrıca iki dik doğrulama tekniğini çalıştıran ve uyuşmazlık
-halinde sert bir derleme hatası yükselten `solve_cross_validate` yolundan
-geçer — her iki boru hattındaki bir çözücü hatası veya kodlama uyuşmazlığı
-sessizce kabul edilen bir teoreme dahil edilmek yerine bu kapıda
-yakalanır.
+`certified` ayrıca portföy yürütmesini, iki dik doğrulama tekniğini
+çalıştıran ve uyuşmazlık halinde sert bir hata yükselten
+`verum_smt::portfolio_executor::solve_cross_validate` ile eşler — çözücü
+veya kodlama uyuşmazlıklarını kabul edilen bir teoreme dahil etmek yerine
+yakalar.
 
 ### Proje düzeyinde eşleme {#project-level-mapping}
 

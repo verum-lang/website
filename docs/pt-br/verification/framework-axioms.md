@@ -4,7 +4,7 @@ title: "Axiomas de Framework"
 description: "Postulação de resultados matemáticos externos como axiomas confiáveis com atribuição explícita e enumeração da fronteira confiável resultante via verum audit --framework-axioms."
 locale: "pt-br"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/pt-br/docs/verification/framework-axioms"
 ---
 
@@ -102,20 +102,21 @@ Dois argumentos, sempre nesta ordem:
 
    | Identificador             | Fonte                                                     | Arquivo na stdlib                                    | Axiomas |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|--------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8       |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7       |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5       |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Teorema 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8       |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4       |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8       |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4       |
-   | `diakrisis`               | Teoremas fundacionais de Diakrisis (núcleo de dualidade 108.T α/ε) | `core/math/frameworks/diakrisis.vr`                  | 6       |
+   | `diakrisis`               | Teoremas fundacionais de Diakrisis (núcleo de dualidade 108.T α/ε) | `core/math/frameworks/diakrisis.vr`                  | 5       |
    | `diakrisis_acts`          | Elenco de Atos de Diakrisis (ações do Cálculo de Articulação) | `core/math/frameworks/diakrisis_acts.vr`             | 16      |
    | `diakrisis_biadjunction`  | Teoremas de biadjunção de Diakrisis                       | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2       |
    | `diakrisis_extensions`    | Extensões fundacionais de Diakrisis                       | `core/math/frameworks/diakrisis_extensions.vr`       | 4       |
-   | `diakrisis_stack_model`   | Teoremas do modelo de pilha de Diakrisis                  | `core/math/frameworks/diakrisis_stack_model.vr`      | 6       |
+   | `diakrisis_stack_model`   | Teoremas do modelo de pilha de Diakrisis                  | `core/math/frameworks/diakrisis_stack_model.vr`      | 5       |
 
-   A biblioteca padrão fornece **71 axiomas de framework em 11 frameworks
-   de arquivo único** sob `core/math/frameworks/`, além de pacotes de framework
+   A biblioteca padrão fornece **68 axiomas de framework em 11 frameworks
+   de arquivo único** sob `core/math/frameworks/` (além de 2 axiomas em
+   `core/math/frameworks/registry.vr`), juntamente com pacotes de framework
    multimódulo (`owl2_fs/`, `msfs/` e `bounded_arithmetic/`).
    Adicionar um novo framework consiste em colocar um novo arquivo em
    `core/math/frameworks/` e citá-lo a partir das provas. A CLI de

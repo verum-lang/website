@@ -4,7 +4,7 @@ title: "Pustaka Standar Ganda OC / DC (Actic)"
 description: "Dokumentasi Verum: Pustaka Standar Ganda OC / DC (Actic)."
 locale: "id"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "503fdfed7719e2af"
+canonicalSha256: "07849019cb695f89"
 slug: "/id/docs/verification/actic-dual"
 ---
 
@@ -223,8 +223,9 @@ public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
 `canonicalise` meringkas rangkaian pengamatan yang berdekatan (idempotensi dari
-`ε_observe ∘ ε_observe = ε_observe`), mempertahankan peringkat
-aktivasi, dan mempertahankan artikulasi. `gauge_equivalent` memutuskan
+`ε_observe ∘ ε_observe = ε_observe`), mempertahankan `activation_rank` ketika
+`steps` tidak kosong (mengatur ulang `activation_rank = 0` ketika `steps`
+kosong), dan mempertahankan artikulasi. `gauge_equivalent` memutuskan
 ekuivalensi dengan mereduksi kedua sisi ke bentuk kanonik.
 
 ### 4.4 Audit-ε {#4-4-ε-audit}
@@ -407,11 +408,13 @@ kepercayaan lengkap):
 | `verum_kernel::diakrisis_bridge` | Batas tepercaya untuk kanonikalisasi universal K-Round-Trip. Setiap pengakuan (*admit*) `BridgeId` menamai hasil pracetak Diakrisis tertentu (paragraf + nomor teorema) — misalnya `BridgeId::ConfluenceOfModalRewrite` mengutip Teorema Diakrisis 16.10. Ketika pracetak terselesaikan dan hasilnya hadir sebagai algoritma struktural, pengakuan yang sesuai dihapus dan titik pemanggilan diperiksa ulang terhadap lema yang kini dapat diturunkan. |
 | `verum_kernel::adjoint_functor` | Pasangan adjoin L ⊣ R — infrastruktur kategoris yang diinstansiasi oleh pasangan α ⊣ ε. |
 
-Gerbang `verum audit --bridge-discharge` dan
-`verum audit --bridge-admits` menjabarkan setiap pengakuan
-BridgeId yang aktif, menampilkan manifes IOU per rilis sehingga pengguna
-dapat melacak hasil pracetak Diakrisis mana yang masih diakui vs
-sudah dilunasi. Lihat
+Gerbang `verum audit --bridge-admits` menjabarkan setiap pengakuan
+`BridgeId` yang aktif (`verum_kernel::round_trip::enumerate_bridge_admits`),
+menampilkan manifes IOU per rilis sehingga pengguna dapat melacak hasil
+pracetak Diakrisis mana yang masih diakui vs sudah dilunasi. Secara terpisah,
+`verum audit --bridge-discharge` menelusuri titik pemanggilan
+`apply kernel_*_strict(args)` dan memutar ulang pemanggilan berargumen literal
+melalui `verum_kernel::dispatch_intrinsic`. Lihat
 [Protokol audit](../architecture-types/audit-protocol.md).
 
 - Diakrisis Bab 12-actic — spesifikasi hulu yang diimplementasikan

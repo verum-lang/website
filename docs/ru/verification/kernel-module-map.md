@@ -5,7 +5,7 @@ description: "Каждый модуль крейта verum_kernel, его наз
 slug: "/ru/docs/verification/kernel-module-map"
 locale: "ru"
 canonicalId: "verification/kernel-module-map"
-canonicalSha256: "14cec9ce1659390d"
+canonicalSha256: "e347bf6cf6b98c1a"
 ---
 
 # Карта модулей ядра {#kernel-module-map}
@@ -57,7 +57,7 @@ fn main() {
 | `proof_checker` | Проверщик Π/Σ/Id, индуктивных типов с индексами первого порядка и прозрачного `Let` на основе подстановок (17 правил): двунаправленные `infer` / `check`, обработка универсумов, ограниченная топливом `whnf` и подстановка, избегающая захвата переменных. |
 | `proof_checker_nbe` | Проверщик на основе нормализации через вычисление (NbE) с использованием замыканий и квотирования с индексацией по уровням. См. [дифференциальное тестирование](./two-kernel-architecture.md) для проверок согласованности предоставленных суждений. |
 | `proof_checker_meta` | Операции поднятия универсумов, включая `shift_universes` и `shift_universes_in_context`. Преобразование терма не доказывает теорему самосогласованности. |
-| `support` | Общее семейство нормализаторов `CoreTerm` (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` поверх драйвера, ограниченного `NORMALIZE_STEP_LIMIT`), избегающая захвата `substitute`, `definitional_eq` / `definitional_eq_with_axioms`, маркеры кубических граней/интервалов (`is_face_top` / `is_face_bot` / `is_interval_one`) и отказобезопасные валидаторы конвертов `replay_smt_cert` / `replay_smt_cert_with_obligation` (которые проверяют схему/хэш конверта и возвращают `Err(KernelError::UnsupportedSmtCertificate)`). |
+| `support` | Общее семейство нормализаторов `CoreTerm` (`normalize` / `normalize_full` / `normalize_with_axioms` / `normalize_with_inductives` поверх драйвера, ограниченного `NORMALIZE_STEP_LIMIT`), избегающая захвата `substitute`, `definitional_eq` / `definitional_eq_with_axioms` и отказобезопасные валидаторы конвертов `replay_smt_cert` / `replay_smt_cert_with_obligation` (которые проверяют схему/хэш конверта и возвращают `Err(KernelError::UnsupportedSmtCertificate)`). Операции корасслоений и интервалов вынесены отдельно в `cofibration.rs` и `interval.rs`. |
 | `term` | Тип данных `CoreTerm` — представление терма доказательства. 32 конструктора, охватывающих `Var` / `Constructor` / `Universe` / Π / Σ + кубические примитивы (`PathTy` / `Refl` / `PathOver` / `HComp` / `Transport` / `Glue`) + уточнение (refinement) + фактор-типы (`Quotient` / `QuotIntro` / `QuotElim`) + индуктивные типы (`Inductive` / `Elim`) + конверт SMT (`SmtProof`) + аксиомы фреймворков + Diakrisis (`EpsilonOf` / `AlphaOf` / `ModalBox` / `ModalDiamond` / `ModalBigAnd` / `Shape` / `Flat` / `Sharp`). |
 | `ctx` | Контекст типизации (`Context`) + атрибуция аксиом фреймворков (`FrameworkId`). Поверхность: `extend` / `lookup` / `depth`; каждая зарегистрированная аксиома несёт `FrameworkId`, чтобы `verum audit --framework-axioms` мог перечислить полный набор внешнего доверия. |
 | `errors` | `CheckError` / `KernelError` — поверхность ошибок ядра. |

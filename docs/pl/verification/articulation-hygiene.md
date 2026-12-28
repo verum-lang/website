@@ -4,7 +4,7 @@ title: "Higiena artykulacji"
 description: "Dokumentacja Verum: Higiena artykulacji."
 locale: "pl"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/pl/docs/verification/articulation-hygiene"
 ---
 
@@ -340,13 +340,15 @@ Dyscyplina higieny artykulacji rezyduje w trzech modułach jądra
 | `verum_kernel::truncation` | n-obcięcie `τ_{≤n}` (Lurie HTT 5.5.6) używane w faktoryzacji komórek ścieżki HIT `(loop_action, ω, base)` |
 
 Trójka `(Φ, κ, t)` z §1 odpowiada bezpośrednio:
-- `Φ` ↔ generator klasy `FactorisationSystem.left`,
+- `Φ` ↔ generator klasy `FactorisationSystem.left_class_name` / `Factorisation.left_factor`,
 - `κ` ↔ wartość `OrdinalDepth` w postaci normalnej Cantora,
-- `t` ↔ obiekt końcowy `truncation::Truncated<n>`.
+- `t` ↔ rekord `truncation::Truncation` (przenoszący `level: Ordinal`).
 
-Przebieg audytu kompilatora przechodzi przez każdą adnotowaną
-deklarację, wyodrębnia świadka przez API jądra i w razie odrzucenia
-emituje rodzinę diagnostyk `E_HYGIENE_*`.
+Przebiegi CLI `verum audit --hygiene` oraz `--hygiene-strict` są
+przeglądaczami AST po deklaracjach projektu, które odrzucają
+niesfaktoryzowane surowe odwołania `self` z błędem
+`E_HYGIENE_UNFACTORED_SELF` (niezależnie od prymitywów wewnątrz jądra
+`verum_kernel::{factorisation, depth, truncation}`).
 
 ## 8. Dalsza lektura {#8-further-reading}
 

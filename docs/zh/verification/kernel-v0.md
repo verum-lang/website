@@ -5,7 +5,7 @@ description: "Verum 侧的自举规则描述、其清单，以及审计策略与
 slug: "/zh/docs/verification/kernel-v0"
 locale: "zh"
 canonicalId: "verification/kernel-v0"
-canonicalSha256: "9b22f034ac6f7a49"
+canonicalSha256: "978379269049e3f3"
 ---
 
 # `kernel_v0` — Verum 的自举元理论 {#kernelv0-verum-s-bootstrap-meta-theory}
@@ -128,9 +128,8 @@ core/verify/kernel_v0/
 典型文件（`rules/k_var.vr`）提供以下内容：
 
 - 判断：对于良构上下文，有 `Γ ⊢ Var(n) : Γ[n]`。
-- Verum 编码为 `introduce_var`，返回 `Maybe<Derivation>`——查找成功时返回一个变量推导，否则返回 `None`。
-- 可靠性引理：“若 `K-Var` 准入 `(Γ, n)`，则 `Γ[n]` 在 `Γ` 中是良类型的”。
-- 引理的解除：对上下文的 de Bruijn 层级进行结构归纳。
+- Verum 编码 `introduce_var`（定义于 `judgment.vr` 并由 `rules/k_var.vr` 重新导出），返回 `Maybe<Derivation>`——查找成功时返回一个变量推导，否则返回 `None`。
+- 算术索引边界可靠性定理 `k_var_sound`（`requires i < depth ensures 0 <= depth - 1 - i && depth - 1 - i < depth`），标注了 `@verify(formal)` 和 `@kernel_discharge("kernel_var_strict")`，并通过 `proof by auto;` 解除。
 
 全部 10 个规则文件都具有相同的结构——判断 + 编码 + 引理 + 解除或 admit。审计人员无需外部依赖即可端到端阅读该文件。
 

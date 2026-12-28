@@ -4,7 +4,7 @@ title: 渐进式验证
 description: "Verum 文档：渐进式验证。"
 locale: "zh"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/zh/docs/verification/gradual-verification"
 ---
 
@@ -71,8 +71,8 @@ Verum 中的验证意图会经过**两个截然不同的层级**。
 `Runtime | Static | Fast | ComplexityTyped | Formal | Proof | Thorough | Reliable | Certified | CoherentStatic | CoherentRuntime | Coherent | Synthesize`，
 用于驱动*求解器与验证*决策：选择哪个后端、超时多激进、是否并发竞速多个求解器组合、
 是否要求交叉验证、是否强制执行操作一致性，或是否将目标视为程序合成问题。该类型定义在
-`verum_smt::verify_strategy` 中；调度逻辑位于
-`BackendSwitcher::solve_with_strategy`。
+`verum_smt::verify_strategy` 中；策略感知切换器辅助函数位于
+`verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`。
 
 你编写的每一个 `@verify(strategy)` 属性都会被投影到*这两个*层级上——
 粗粒度梯度控制流水线，细粒度策略控制求解器。
@@ -97,7 +97,7 @@ Verum 中的验证意图会经过**两个截然不同的层级**。
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + 两个求解器适配器必须均返回 UNSAT；任何分歧 → UNKNOWN | 关键代码、安全审计 |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + 交叉验证与内核构造检查（原生证书使用 `.vproof` / `verum-native/1`） | 安全关键代码、交叉验证审计 |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α 证书 + 符号 ε 断言；复杂度为 `\|P\|·\|φ\|` 的多项式级；CI ≤ 60 s | 弱一致性；生产回退方案 |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α 证书 + 运行时 ε 监控器；轨迹有界；CI ≤ 5 min | 混合一致性；运行时监控 |
+| `coherent_runtime`  | ω · 2 + 4      | Proof    | α 证书 + 运行时 ε 监控器；轨迹有界；CI ≤ 5 min | 混合一致性；运行时监控 |
 | `coherent`          | ω · 2 + 5      | Proof    | 经由 108.T 桥的 α/ε 双向检查；单指数级；CI ≤ 30 min | 需要完整操作一致性的安全关键代码 |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | 将目标视为合成问题；能力路由器调度至支持合成的适配器（基于 SyGuS） | 程序合成、空洞填充、不变量生成 |
 
@@ -142,13 +142,17 @@ Verum 的 `verum_smt::verify_strategy::NuOrdinal` 枚举精确编码了这十三
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   会临时将 `self.current = BackendChoice::Portfolio`，并行运行所有具备能力的后端，
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   （当提供结构化 `ast_assertions` 时由
+   `verum_verification::ladder_dispatch::dispatch_via_smt_solver` 调用；
+   生产编译器验证阶段目前尚未直接构造 `SmtBackendSwitcher`）
+   会临时切换至 `BackendChoice::Portfolio`，并行运行所有具备能力的后端，
    采用最先返回的结果，然后恢复调用方的后端设置。
 
-`certified` 还会额外经过 `solve_cross_validate`，该方法会运行两种正交的验证技术，
-若二者结果不一致则直接报出硬构建错误——任一流水线中的求解器缺陷或编码不匹配都会在该门禁处被捕获，
-而不会被静默混入已接纳的定理中。
+`certified` 还会将组合执行与
+`verum_smt::portfolio_executor::solve_cross_validate` 配对使用，
+后者会运行两种正交的验证技术，若二者结果不一致则报出硬错误——
+从而捕获求解器或编码不匹配问题，而不会将其混入已接纳的定理中。
 
 ### 项目级映射 {#project-level-mapping}
 

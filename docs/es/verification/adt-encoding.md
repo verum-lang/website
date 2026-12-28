@@ -4,7 +4,7 @@ title: Tipos de datos algebraicos
 description: "Documentación de Verum: Tipos de datos algebraicos."
 locale: "es"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/es/docs/verification/adt-encoding"
 ---
 
@@ -182,17 +182,21 @@ estructuralmente idénticos se almacenan en caché bajo la misma especie.
 
 ## Cómo se puebla el registro {#how-the-registry-is-populated}
 
-Al inicio de cada pasada de verificación, `verify_cmd::verify_module`
-recorre cada `ItemKind::Type` con un cuerpo `TypeDeclBody::Variant` y
-recopila dos cosas:
+Al inicio de cada pasada de verificación de pruebas,
+`proof_verification::variants::ProofVariants::collect` recorre las
+declaraciones locales y montadas públicamente de `ItemKind::Type` con un
+cuerpo `TypeDeclBody::Variant`, y luego `ProofVariants::register_theorems`
+puebla el `ProofSearchEngine`:
 
-1. Una lista de **axiomas de disyunción** (N·(N−1)/2 por tipo de
-   variante). Se pasa al motor de pruebas mediante `register_axiom`; se
-   afirma en cada contexto de solucionador `try_smt_discharge`.
-2. Un registro **(nombre-de-tipo, nombres-de-ctores)**. Se registra en el
-   motor mediante `register_variant_type`; es consultado por la pasada de
-   elaboración de hipótesis (`variant_exhaustiveness_hypotheses`) cuando
-   un parámetro de teorema está tipado como variante.
+1. **Variantes nularias finitas locales** (`FiniteVariant::from_declaration`
+   con `constructors.len() > 1`) se registran mediante
+   `engine.register_local_variant(finite)`, proporcionando disyunción por
+   pares entre constructores y exhaustividad cerrada en cada contexto de
+   solucionador `try_smt_discharge`.
+2. **Otros tipos de variante** se registran mediante
+   `engine.register_variant_type(name, constructors)` y son consultados
+   por la pasada de elaboración de hipótesis cuando un parámetro de
+   teorema está tipado como variante.
 
 Sin codificación rígida de la biblioteca estándar — la misma maquinaria
 se aplica indistintamente a tipos definidos por el usuario, tipos de la
@@ -220,13 +224,12 @@ variante faltante como contraejemplo.
 
 ## Punteros de implementación {#implementation-pointers}
 
-* Módulo `proof_verification`:
-  * `variant_disjointness_axioms(module)` — emisión de axiomas.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — elaboración de
-    hipótesis por teorema.
+* Módulo `proof_verification::variants` (`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — recopila declaraciones de variantes locales y montadas.
+  * `ProofVariants::register_theorems(engine)` — registra variantes finitas locales y tipos de variante en el motor de búsqueda de pruebas.
+  * `ProofVariants::register_reflection(registry)` — registra nombres de tipos de variante para la reflexión de refinamiento.
 * Módulo `proof_search`:
-  * `ProofSearchEngine::register_axiom` — canal de axiomas a nivel de
-    módulo.
+  * `ProofSearchEngine::register_local_variant` — registro de disyunción y exhaustividad de variantes finitas.
   * `ProofSearchEngine::register_variant_type` — registro de variantes.
   * `try_smt_discharge` — sitio de aserción.
 * Módulo `translate`:

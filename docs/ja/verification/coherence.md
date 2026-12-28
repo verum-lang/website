@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "α-cert / ε-cert の運用上のコヒーレンスに向けた標準ライブラリキャリア、3 値の決定可能性判定、および検証レベル。"
 locale: "ja"
 canonicalId: "verification/coherence"
-canonicalSha256: "7f0b2d102a49e4b1"
+canonicalSha256: "907b665d379d99b5"
 slug: "/ja/docs/verification/coherence"
 ---
 
@@ -44,9 +44,9 @@ fn main() {
 | `@verify(coherent_runtime)` | ω·2+4 | α-cert + 実行時 ε-モニター。トレース境界付き。≤ 5 分 |
 | `@verify(coherent)` | ω·2+5 | α/ε 双方向チェック（厳密）。単一指数時間。≤ 30 分 |
 
-`core.verify.level.VerificationLevel` は 12 個のバリアント（`Runtime`、`Static`、`Fast`、`Formal`、`Proof`、`Thorough`、`Reliable`、`Certified`、`CoherentStatic`、`CoherentRuntime`、`Coherent`、`Synthesize`）を公開しており、コンパイラ AST の `verum_ast::attr::VerificationMode` は 13 個のバリアント（同じ 12 個に加えて `@verify(complexity_typed)` 用の `ComplexityTyped`）を定義しています。
+`core.verify.level.VerificationLevel` は 12 個のバリアント（`Runtime`、`Static`、`Fast`、`Formal`、`Proof`、`Thorough`、`Reliable`、`Certified`、`CoherentStatic`、`CoherentRuntime`、`Coherent`、`Synthesize`）を公開しており、コンパイラ AST の `verum_ast::attr::VerificationMode` は 14 個のバリアント（同じ 12 個に加えて `@verify(complexity_typed)` 用の `ComplexityTyped` および `@verify(assume)` 用の `Assume`）を定義しています。
 
-述語 `requires_coherence_checker(level)` は、`level` が 3 つの Coherent バリアントのいずれかである場合にのみ `true` を返します。これにより、検証ディスパッチ（`verum_smt::coherence`）は標準の SMT ポートフォリオとは別に運用コヒーレンスの証明義務をルーティングできます。
+述語 `requires_coherence_checker(level)` は、`level` が 3 つの Coherent バリアントのいずれかである場合にのみ `true` を返します。これにより、検証ディスパッチは運用コヒーレンスの証明義務を標準の SMT ポートフォリオから区別できます。
 
 ## `core/verify/coherence.vr` — 標準ライブラリ・サーフェス {#core-verify-coherence-vr-stdlib-surface}
 

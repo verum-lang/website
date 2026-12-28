@@ -4,7 +4,7 @@ title: "반례"
 description: "Verum 문서: 반례."
 locale: "ko"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "1a6ee1f7b5cc4d6c"
+canonicalSha256: "bf7af15b95beec54"
 slug: "/ko/docs/verification/counterexamples"
 ---
 
@@ -168,8 +168,9 @@ SMT 솔버는 사용자가 작성하지 않은 보조 술어 상수를 보고하
 미사용 변수를 남기는 데 그치지만, 위음성은 버그로서 관련 변수를 숨기게
 됩니다).
 
-**2단계: 델타-디버깅 최소화** (`CounterExampleAnalyzer::minimize`를 통해
-도달하는 `CounterExampleMinimizer::minimize`). 호출자가 제공한 `is_failing`
+**2단계: 델타-디버깅 최소화** (`CounterExampleMinimizer::minimize`,
+`verum_smt::counterexample`의 형제 분류기 `CounterExampleCategorizer`와
+짝을 이룸). 호출자가 제공한 `is_failing`
 술어를 받아 한 번에 하나씩 할당을 제거하며, 제거했을 때 의무 실패가 멈추는
 변수만 유지합니다. 재해소(re-solve)가 일어나는 곳이 바로 이 술어이므로,
 비용과 질의별 타임아웃은 `CounterExampleMinimizer` 자체가 아니라 호출자에게
@@ -232,29 +233,16 @@ SMT 솔버는 사용자가 작성하지 않은 보조 술어 상수를 보고하
   `Other`만 그렇지 않습니다. 빠른 수정 패턴이 없는 새로운 명명된 범주를
   추가하면 여기서 드러납니다.
 
-각 배리언트에는 JSON 와이어와 사람용 출력기가 공유하는 `display_name`
-필드(예: `"Division by Zero"`, `"Index Out of Bounds"`)가 있어, 사람이
-읽을 수 있는 범주 레이블에 대한 단일 진실 공급원 역할을 합니다. 이전에
-여섯 개의 표시 문자열을 인라인으로 하드코딩하던 레거시 `Display` 구현은 이제
-`FailureCategory::meta()` 테이블에서 읽는 한 줄로 축소됩니다.
+각 배리언트는 `FailureCategory::meta()` 테이블(`FailureCategoryMeta`)을 통해
+`display_name` 필드(예: `"Division by Zero"`, `"Index Out of Bounds"`)를
+지니며, `Display` 구현이 이를 직접 읽어 사람이 읽을 수 있는 범주 레이블의
+단일 진실 공급원으로 삼습니다.
 
-범주는 배리언트별 플래그 집합과 함께 JSON 와이어에서 `category` 필드로
-노출됩니다.
-
-```json
-{
-  "schema_version": 1,
-  "category": {
-    "name": "division_by_zero",
-    "display_name": "Division by Zero",
-    "is_arithmetic_failure": true,
-    "is_memory_failure": false,
-    "has_quickfix_pattern": true,
-    "is_catch_all": false
-  },
-  ...
-}
-```
+`FailureCategory`와 `FailureCategoryMeta`는 `crates/verum_smt/src/counterexample.rs`에
+있는 인메모리 Rust 타입이며(현재 둘 다 `serde::Serialize`를 파생하지 않음),
+CLI 보고서 내보내기(`verum verify --export`)는 구조화된 `category` JSON 객체가
+아니라 진단 메타데이터와 함께 `counterexample`을 단순 `Option<String>`으로
+출력합니다.
 
 "메모리 안전성 실패만 표시" 필터를 렌더링하려는 IDE 플러그인이나 산술 도메인
 회귀를 별도로 집계하려는 CI 대시보드는 배리언트 이름을 열거하는 대신 분류기

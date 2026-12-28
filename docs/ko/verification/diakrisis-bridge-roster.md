@@ -4,7 +4,7 @@ title: "Diakrisis 브리지 목록"
 description: "신뢰 경계 표면 — 프리프린트 의존 타입 이론 결과를 Verum 커널에 노출하는 명시적이고 명명된 admit."
 locale: "ko"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/ko/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -257,17 +257,9 @@ per-theorem footprint:
 현재 활성화된 대상(`typed-ir` 및 `owl2-fs`)은 [증명 내보내기](proof-export.md)를
 참고하십시오.
 
-내부 `verum_codegen::proof_export` 렌더링 구성 요소 안에서는 브리지 admit이
-숨겨진 도출이 아니라 명시적인 대상 수준 가정으로 표현됩니다.
-
-| 대상 렌더러 | 브리지 admit 표현 |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (본문 없는 심볼) |
-| Metamath | 해당 레이블의 `$a` 공리 문장 |
-
+`crates/verum_codegen/src/proof_export.rs`는 현재 `CoreTerm` 표현식
+(`CoreTerm::Axiom { name, .. }`은 심볼 이름만으로 방출됨)을 로어링하며,
+`BridgeId` 또는 `BridgeAudit`에 특화된 렌더링 로직은 포함하고 있지 않습니다.
 외부 증명 내보내기가 완전한 명세 보존과 대상 검사기 리플레이를 충족할 때까지는
 `verum audit --bridge-admits`가 브리지 가정에 대한 권위 있는 감사 추적입니다.
 

@@ -4,7 +4,7 @@ title: Framework-Axiome
 description: "Externe mathematische Resultate als vertrauenswürdige Axiome mit expliziter Quellenangabe postulieren und die resultierende Vertrauensgrenze über verum audit --framework-axioms auflisten."
 locale: "de"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/de/docs/verification/framework-axioms"
 ---
 
@@ -99,20 +99,21 @@ Zwei Argumente, stets in dieser Reihenfolge:
 
    | Bezeichner                | Quelle                                                    | Stdlib-Datei                                         | Axiome |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8      |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7      |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5      |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Theorem 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8      |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4      |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) Kodim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8      |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4      |
-   | `diakrisis`               | Diakrisis-Grundlagentheoreme (108.T-α/ε-Dualitätskern)    | `core/math/frameworks/diakrisis.vr`                  | 6      |
+   | `diakrisis`               | Diakrisis-Grundlagentheoreme (108.T-α/ε-Dualitätskern)    | `core/math/frameworks/diakrisis.vr`                  | 5      |
    | `diakrisis_acts`          | Diakrisis-Acts-Verzeichnis (Artikulationskalkül-Aktionen) | `core/math/frameworks/diakrisis_acts.vr`             | 16     |
    | `diakrisis_biadjunction`  | Diakrisis-Biadjunktionstheoreme                           | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2      |
    | `diakrisis_extensions`    | Diakrisis-Grundlagenerweiterungen                         | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
-   | `diakrisis_stack_model`   | Diakrisis-Stack-Modell-Theoreme                           | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
+   | `diakrisis_stack_model`   | Diakrisis-Stack-Modell-Theoreme                           | `core/math/frameworks/diakrisis_stack_model.vr`      | 5      |
 
-   Die Stdlib stellt **71 Framework-Axiome über 11 Ein-Datei-Frameworks** unter
-   `core/math/frameworks/` bereit, neben Mehrmodul-Framework-Paketen
+   Die Stdlib stellt **68 Framework-Axiome über 11 Ein-Datei-Frameworks** unter
+   `core/math/frameworks/` bereit (zuzüglich 2 Axiomen in
+   `core/math/frameworks/registry.vr`), neben Mehrmodul-Framework-Paketen
    (`owl2_fs/`, `msfs/` und `bounded_arithmetic/`).
    Das Hinzufügen eines neuen Frameworks erfordert lediglich das Ablegen einer
    neuen Datei in `core/math/frameworks/` und deren Referenzierung in Beweisen.

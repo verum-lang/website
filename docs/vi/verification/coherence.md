@@ -4,7 +4,7 @@ sidebar_position: 20
 description: "Vật mang thư viện chuẩn, phán quyết khả quyết ba giá trị và các mức kiểm chứng cho tính nhất quán vận hành alpha-cert / epsilon-cert."
 locale: "vi"
 canonicalId: "verification/coherence"
-canonicalSha256: "7f0b2d102a49e4b1"
+canonicalSha256: "907b665d379d99b5"
 slug: "/vi/docs/verification/coherence"
 ---
 
@@ -56,13 +56,13 @@ trình biên dịch (`verum_ast::attr::VerificationMode`) và trong thư viện 
 `core.verify.level.VerificationLevel` công khai 12 biến thể (`Runtime`, `Static`,
 `Fast`, `Formal`, `Proof`, `Thorough`, `Reliable`, `Certified`,
 `CoherentStatic`, `CoherentRuntime`, `Coherent`, `Synthesize`), trong khi
-`verum_ast::attr::VerificationMode` của AST trình biên dịch định nghĩa 13 biến thể
-(12 biến thể trên cộng thêm `ComplexityTyped` cho `@verify(complexity_typed)`).
+`verum_ast::attr::VerificationMode` của AST trình biên dịch định nghĩa 14 biến thể
+(12 biến thể trên cộng thêm `ComplexityTyped` cho `@verify(complexity_typed)` và `Assume` cho
+`@verify(assume)`).
 
 Vị từ `requires_coherence_checker(level)` trả về `true` khi và chỉ khi `level`
-là một trong ba biến thể Coherent, cho phép bộ điều phối kiểm chứng
-(`verum_smt::coherence`) định tuyến riêng các nghĩa vụ nhất quán vận hành
-khỏi danh mục (portfolio) SMT chuẩn.
+là một trong ba biến thể Coherent, cho phép bộ điều phối kiểm chứng phân biệt
+các nghĩa vụ nhất quán vận hành khỏi danh mục (portfolio) SMT chuẩn.
 
 ## `core/verify/coherence.vr` — bề mặt thư viện chuẩn {#core-verify-coherence-vr-stdlib-surface}
 

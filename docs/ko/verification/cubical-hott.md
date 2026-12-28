@@ -4,7 +4,7 @@ title: "큐비컬과 HoTT"
 description: "Verum 문서: 큐비컬과 HoTT."
 locale: "ko"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "dc594bcf37bce4af"
+canonicalSha256: "9efc95f8a7766588"
 slug: "/ko/docs/verification/cubical-hott"
 ---
 
@@ -30,8 +30,11 @@ public fn probe_scalar_point() -> Int {
 
 점이 함수 자체인 경우, 인터프리터에서 경로 적용 결과를 호출하면
 `callable ownership requires a declared function carrier` 오류가 발생합니다.
-정수 예제의 네이티브 컴파일은 `verum_cubical_path_refl`과
-`verum_cubical_path_app`을 미해결 상태로 남겨 링크에 실패합니다.
+네이티브 AOT 로어링(`crates/verum_codegen/src/llvm/instruction.rs`)에서는
+`CubicalSubOpcode::PathRefl`이 네이티브 IR(`lower_value_identity`)로 직접
+로어링되는 반면, `CubicalSubOpcode::PathApp`은 미해결 링크 심볼을 방출하는
+대신 LLVM 로어링 도중 `LlvmLoweringError::unsupported`와 함께 명시적으로
+실패합니다.
 
 소스 검사기는 클로저 본문을 포함하여 `@builtin_*` 표현식의 피연산자를
 검사합니다. 결과가 호출자 밖으로 내보낼 수 있는 차용을 추적합니다. 예를 들어
@@ -195,13 +198,15 @@ fn circle_map<B>(base: B, loop_proof: HottPath<B>(base, base), c: Circle) -> B {
 `ua`는 `core/math/hott.vr`에 Verum 공리로 선언되어 있습니다.
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B)
+    ensures forall x: A. transport(result, x) == (e.forward)(x);
 ```
 
-`ua`는 메타 내장 함수가 아니라 공리이므로, 모든 사용 내역이 증명 코퍼스
-수준의 `verum audit --framework-axioms` 도구에 노출됩니다. 구체적인 동치가
-주어지면 `ua(e)`를 따른 수송은 큐비컬 정규화기의 규칙(`verum_smt/src/cubical_tactic.rs`에
-구현된 8가지 규칙)에 의해 축약됩니다.
+`ua`는 `core/math/hott.vr`에 `@framework(...)` 속성 없이 선언되어 있으므로,
+(`@framework` 어노테이션이 붙은 선언을 열거하는) `verum audit --framework-axioms`에
+의해 보고되지 않습니다. 구체적인 동치가 주어지면 `ua(e)`를 따른 수송은
+큐비컬 정규화기의 규칙(`verum_smt/src/cubical_tactic.rs`에 구현됨)에 의해
+축약됩니다.
 
 ```verum
 let p = ua(int_to_nat_equiv);
@@ -332,25 +337,25 @@ Lean, Coq 및 Isabelle을 실행합니다. [외부 증명기 검증](/ko/docs/ar
 
 ```verum
 public type Equiv<A, B> is {
-    forward:  fn(A) -> B,
-    backward: fn(B) -> A,
-    fwd:      fn(A) -> B,
-    bwd:      fn(B) -> A,
+    forward:  pure fn(A) -> B,
+    backward: pure fn(B) -> A,
+    fwd:      pure fn(A) -> B,
+    bwd:      pure fn(B) -> A,
     proof:    IsEquiv<A, B>,
 };
 ```
 
-이 레코드는 네 개의 별도 함수 값을 저장합니다. `core.math.hott` 내부에서
+이 레코드는 네 개의 별도 순수 함수 값을 저장합니다. `core.math.hott` 내부에서
 `(e.forward)(a)`는 `e.forward`에 저장된 함수를 `a`에 적용합니다. 이를
 가져오는 모듈은 이러한 비공개 필드를 읽을 수 없습니다. `proof` 필드는
 준역원 증거 `IsEquiv<A, B>`를 담고 있습니다.
 
 ```verum
 public type IsEquiv<A, B> is {
-    forward:    fn(A) -> B,
-    inverse:    fn(B) -> A,
-    section:    fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
-    retraction: fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
+    forward:    pure fn(A) -> B,
+    inverse:    pure fn(B) -> A,
+    section:    pure fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
+    retraction: pure fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
     coherence:  /* HoTT coherence — the two ways of showing
                    f(g(f(a))) = f(a) agree */
 };
@@ -372,13 +377,12 @@ theorem circle_loop_squared_is_refl():
 }
 ```
 
-`by cubical`은 다음을 구현하는 큐비컬 정규화기(`verum_smt::cubical_tactic`)로
-디스패치됩니다.
-
-- 경로 축약(위의 글머리 기호로 나열된 8가지 규칙);
-- `refl` / `ua(e)` / `sym(ua(e))`를 따른 수송 정규화;
-- 경로-경우 분기에 대한 HIT 일관성 검사;
-- 큐비컬 정규화기에서의 glue / unglue 축약.
+`by cubical`은 `CubicalNorm`에 대한 `lhs == rhs` 동등성을 정규화하는 큐비컬
+정규화기(`verum_smt::cubical_tactic`)로 디스패치되며, 이는 경로 축약(위의
+8가지 규칙)과 `refl` / `ua(e)` / `sym(ua(e))`를 따른 수송 정규화를 다룹니다.
+일반적인 HIT 경로-경우 일관성 검사와 `Glue` / `Unglue` 축약은
+`verum_smt::cubical_tactic`에 구현되어 있지 않습니다(엄격한 파생 Glue
+규칙은 `verum_kernel::total_glue`에 별도로 위치합니다).
 
 라우팅에 대해서는 `verum_smt/src/cubical_tactic.rs`를 참고하십시오.
 

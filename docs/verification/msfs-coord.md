@@ -143,9 +143,11 @@ neutral Actic articulation:
 | `baez_dolan` | ω + 1 | n-categories with stabilisation hypothesis. |
 | `owl2_fs` | 1 | SROIQ DL-decidable fragment; first-order with bounded modal depth. |
 
-User-defined frameworks fall through to `(0, intensional)`. The
-table is *curated* — community frameworks request entries via
-the standard `@framework` registration pipeline.
+Unknown / user-defined frameworks map to `MsfsCoordOrigin.Unregistered`
+(and `"diakrisis"` maps to `MsfsCoordOrigin.MetaClassifier`), for which
+`coord_label()` returns `Maybe.None` rather than a default `(0, intensional)`
+tuple. The curated catalogue in `core/theory_interop/coord.vr` currently
+covers 28 framework entries plus `"diakrisis"`.
 
 ---
 
@@ -171,46 +173,50 @@ projections, bounded matrix metrics).
 | `baez_dolan` | intensional | n-categorical infrastructure is intensional. |
 | `owl2_fs` | intensional | DL syntax tree carries intensional path information. |
 
-The `coord_of(α)` function returns `(α.framework, ν, τ)` —
-straight from the lookup table.
+The `coord_of(α)` function returns an `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }`
+where `origin` is `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`;
+call `coord_label(c)` to project the `Maybe<MsfsLabel>` (`{ ordinal, tau }`).
 
 ---
 
 ## 5. The `theorem_coord` projection
 
 A theorem typically depends on **multiple** framework axioms.
-`theorem_coord` projects a list of MSFS coordinates to the
-upper bound in the `(Set<Framework>, Ordinal, TauFlag)`
-lattice:
+`theorem_coord` folds a list of MSFS coordinates into an
+`MsfsTheoremCoord`:
 
 ```verum
+public type MsfsLabel is {
+    public ordinal: Ordinal,
+    public tau:     Bool,      // true = intensional, false = extensional
+};
+
 public type MsfsTheoremCoord is {
-    frameworks: List<Text>,    // sorted, deduplicated
-    ordinal:    Ordinal,       // sup of dependencies
-    tau:        Bool,          // ∧ (intensional iff all dependencies intensional)
+    dependencies:   List<MsfsCoord>,
+    dependency_max: Maybe<MsfsLabel>,
 };
 
 public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+public fn dependency_coords(t: MsfsTheoremCoord) -> List<MsfsCoord>;
+public fn dependency_label(t: MsfsTheoremCoord) -> Maybe<MsfsLabel>;
 ```
 
 Lattice-theoretic semantics:
 
-- **`frameworks`** — set union of the per-axiom framework names.
-  The list is the *footprint*: which Rich foundations the proof
-  inhabits.
-- **`ordinal`** — supremum (lex max) of the per-axiom ordinals.
-  A theorem invoking `lurie_htt` (ω) and `petz_classification` (2)
-  has ν = ω; one invoking `schreiber_dcct` (ω+2) and `lurie_htt`
-  (ω) has ν = ω+2.
-- **`tau`** — *conjunctive*: a theorem is intensional only if
-  every dependency is intensional. A single extensional dependency
-  flips the whole theorem to extensional — extensionality is the
-  *absorbing* element of the τ-conjunction, mirroring the
-  metatheoretic fact that an extensional axiom in any context
-  forces its consumer into the extensional slice.
+- **`dependencies`** (`dependency_coords`) — preserves every input
+  `MsfsCoord` in order along with its `MsfsCoordOrigin`.
+- **`dependency_max.ordinal`** — supremum (lex max) of the per-axiom
+  ordinals when every dependency has a valid label. A theorem invoking
+  `lurie_htt` (ω) and `petz_classification` (2) has ν = ω; one invoking
+  `schreiber_dcct` (ω+2) and `lurie_htt` (ω) has ν = ω+2.
+- **`dependency_max.tau`** — *conjunctive*: a theorem is intensional
+  only if every dependency is intensional. A single extensional
+  dependency flips the whole theorem to extensional — extensionality is
+  the *absorbing* element of the τ-conjunction.
 
-Empty-dependency theorems land at `(∅, 0, intensional)` — the
-lattice's bottom element, matching the kernel-only baseline.
+Empty inputs — or any input list containing an `Unregistered`,
+`MetaClassifier`, or invalid-ordinal entry — return
+`dependency_max: Maybe.None` (`"Empty inputs have no maximum"`).
 
 ### 5.1 Worked example
 
@@ -225,14 +231,17 @@ deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monoton
 
 let agg: MsfsTheoremCoord = theorem_coord(deps);
 
-// sup over { ω, ω+2, 2 } = ω+2
-assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+// sup over { ω, ω+2, 2 } = ω+2, and petz_classification is extensional (tau = false)
+match dependency_label(agg.clone()) {
+    Maybe.Some(label) => {
+        assert(ord_eq(label.ordinal, ord_omega_plus(2)));
+        assert(!label.tau);
+    },
+    Maybe.None => panic("expected complete dependency label"),
+}
 
-// petz_classification is extensional ⇒ whole theorem is extensional
-assert(!agg.tau);
-
-// Three frameworks recorded.
-assert(agg.frameworks.len() == 3);
+// Three dependencies recorded.
+assert(dependency_coords(agg).len() == 3);
 ```
 
 ---
@@ -242,16 +251,17 @@ assert(agg.frameworks.len() == 3);
 `verum audit --coord` walks every `@framework(name, "citation")`
 marker in the project (theorems, lemmas, corollaries, axioms) and
 projects each unique framework to its `(Framework, ν, τ)`
-coordinate. Plain output groups by framework with ν / τ banner;
-JSON output emits the structured `(omega_coefficient,
-finite_offset)` pair so consumers can sort lex without re-parsing
-the Unicode rendering.
+coordinate. Plain output groups by framework with a per-theorem summary
+section; JSON output (`schema_version: 3`) emits `parsed_files`,
+`skipped_files`, `frameworks` (each with `origin` and the structured
+`ordinal_omega_coefficient` / `ordinal_finite_offset` pair),
+`per_theorem`, `malformed`, and `invalid_verify`:
 
 ```bash
 $ verum audit --coord
          --> Computing MSFS coordinate (Framework, ν, τ) per theorem
 
-MSFS coordinate (Framework, ν, τ) per theorem
+Declared MSFS framework labels (Framework, ν, τ)
 ──────────────────────────────────────────────────
   Parsed 1 .vr file(s), skipped 0 unparseable file(s).
 
@@ -274,10 +284,13 @@ JSON output (truncated):
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
+  "parsed_files": 1,
+  "skipped_files": 0,
   "frameworks": [
     {
       "framework": "lurie_htt",
+      "origin": "catalogue",
       "ordinal": "ω",
       "ordinal_omega_coefficient": 1,
       "ordinal_finite_offset": 0,
@@ -291,7 +304,10 @@ JSON output (truncated):
         }
       ]
     }
-  ]
+  ],
+  "per_theorem": [],
+  "malformed": [],
+  "invalid_verify": []
 }
 ```
 

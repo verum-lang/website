@@ -4,7 +4,7 @@ title: "Artikulationshygiene"
 description: "Verum-Dokumentation: Artikulationshygiene."
 locale: "de"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/de/docs/verification/articulation-hygiene"
 ---
 
@@ -342,13 +342,14 @@ Die Disziplin der Artikulationshygiene lebt in drei Kernel-Modulen
 | `verum_kernel::truncation` | n-Trunkierung `τ_{≤n}` (Lurie HTT 5.5.6), verwendet in der HIT-Pfadzellen-Faktorisierung `(loop_action, ω, base)` |
 
 Das Tripel `(Φ, κ, t)` aus §1 entspricht direkt:
-- `Φ` ↔ einem Generator der Klasse `FactorisationSystem.left`,
+- `Φ` ↔ einem Klassengenerator `FactorisationSystem.left_class_name` / `Factorisation.left_factor`,
 - `κ` ↔ einem `OrdinalDepth`-Wert in Cantor-Normalform,
-- `t` ↔ einem terminalen Objekt `truncation::Truncated<n>`.
+- `t` ↔ einem `truncation::Truncation`-Datensatz (der `level: Ordinal` trägt).
 
-Der Audit-Pass des Compilers durchwandert jede annotierte Deklaration,
-extrahiert den Zeugen über die Kernel-API und gibt bei Ablehnung die
-Diagnosefamilie `E_HYGIENE_*` aus.
+Die CLI-Durchläufe `verum audit --hygiene` und `--hygiene-strict` sind
+AST-Walker über Projektdeklarationen, die unbereinigte rohe
+`self`-Referenzen mit `E_HYGIENE_UNFACTORED_SELF` ablehnen (getrennt von
+den kernel-internen Primitiven `verum_kernel::{factorisation, depth, truncation}`).
 
 ## 8. Weiterführende Literatur {#8-further-reading}
 

@@ -275,18 +275,9 @@ per-theorem footprint:
 not yet enabled. See [Proof Export](proof-export.md) for the admission
 requirements and currently enabled targets (`typed-ir` and `owl2-fs`).
 
-Inside the internal `verum_codegen::proof_export` rendering components, bridge
-admits are represented as explicit target-level assumptions rather than hidden
-derivations:
-
-| Target renderer | Representation of a bridge admit |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (unbodied symbol) |
-| Metamath | `$a` axiom statement at the corresponding label |
-
+`crates/verum_codegen/src/proof_export.rs` currently lowers `CoreTerm`
+expressions (`CoreTerm::Axiom { name, .. }` emitted by symbol name only)
+and contains no `BridgeId` or `BridgeAudit`-specific rendering logic.
 Until foreign proof export satisfies full statement preservation and target
 checker replay, `verum audit --bridge-admits` is the authoritative audit trail
 for bridge assumptions.

@@ -4,7 +4,7 @@ title: "表述卫生性"
 description: "Verum 文档：表述卫生性。"
 locale: "zh"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/zh/docs/verification/articulation-hygiene"
 ---
 
@@ -243,11 +243,11 @@ Verum 所做的权衡是*以统一性换取广度覆盖*：单条规则涵盖所
 | `verum_kernel::truncation` | n-截断 `τ_{≤n}`（Lurie HTT 5.5.6），用于 `(loop_action, ω, base)` HIT 路径胞腔分解 |
 
 §1 中的 `(Φ, κ, t)` 三元组直接对应于：
-- `Φ` ↔ 一个 `FactorisationSystem.left` 类生成元，
+- `Φ` ↔ 一个 `FactorisationSystem.left_class_name` / `Factorisation.left_factor` 类生成元，
 - `κ` ↔ 一个 `OrdinalDepth` Cantor 范式值，
-- `t` ↔ 一个 `truncation::Truncated<n>` 终对象。
+- `t` ↔ 一个 `truncation::Truncation` 记录（携带 `level: Ordinal`）。
 
-编译器的审计遍会遍历每个带注解的声明，通过内核 API 提取见证，并在拒绝时发出 `E_HYGIENE_*` 诊断族。
+CLI 的 `verum audit --hygiene` 与 `--hygiene-strict` 遍是遍历项目声明的 AST 遍历器，它们会使用 `E_HYGIENE_UNFACTORED_SELF` 拒绝未分解的原始 `self` 引用（独立于内核内的 `verum_kernel::{factorisation, depth, truncation}` 原语）。
 
 ## 8. 延伸阅读 {#8-further-reading}
 

@@ -4,7 +4,7 @@ title: Cubical et HoTT
 description: "Documentation Verum : Cubical et HoTT."
 locale: "fr"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "dc594bcf37bce4af"
+canonicalSha256: "9efc95f8a7766588"
 slug: "/fr/docs/verification/cubical-hott"
 ---
 
@@ -31,10 +31,13 @@ public fn probe_scalar_point() -> Int {
 
 Si le point est lui-même une fonction, l’appel du résultat de
 l’application de chemin dans l’interpréteur lève
-`callable ownership requires a declared function carrier`. La
-compilation native de l’exemple entier laisse `verum_cubical_path_refl`
-et `verum_cubical_path_app` non résolus, de sorte que l’édition de liens
-échoue.
+`callable ownership requires a declared function carrier`. Lors de
+l’abaissement AOT natif (`crates/verum_codegen/src/llvm/instruction.rs`),
+`CubicalSubOpcode::PathRefl` s’abaisse directement en IR natif
+(`lower_value_identity`), tandis que `CubicalSubOpcode::PathApp` échoue
+explicitement pendant l’abaissement LLVM avec
+`LlvmLoweringError::unsupported` plutôt que d’émettre des symboles
+d’édition de liens non résolus.
 
 Le vérificateur au source examine les opérandes des expressions
 `@builtin_*`, y compris les corps de fermetures. Il suit les emprunts
@@ -209,15 +212,16 @@ computationnelle. `ua` est déclaré comme axiome Verum dans
 `core/math/hott.vr` :
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B)
+    ensures forall x: A. transport(result, x) == (e.forward)(x);
 ```
 
-Parce que `ua` est un axiome plutôt qu’un méta-intrinsèque, chaque
-utilisation de celui-ci est visible par les outils
-`verum audit --framework-axioms` au niveau du corpus de preuves. Avec
-une équivalence concrète, le transport le long de `ua(e)` se réduit
-selon les règles du normaliseur cubique (au nombre de huit,
-implémentées dans `verum_smt/src/cubical_tactic.rs`) :
+Parce que `ua` est déclaré dans `core/math/hott.vr` sans attribut
+`@framework(...)`, il n’est pas signalé par
+`verum audit --framework-axioms` (qui énumère les déclarations annotées
+`@framework`). Avec une équivalence concrète, le transport le long de
+`ua(e)` se réduit selon les règles du normaliseur cubique (implémentées
+dans `verum_smt/src/cubical_tactic.rs`) :
 
 ```verum
 let p = ua(int_to_nat_equiv);
@@ -371,15 +375,15 @@ bilatéral ainsi qu’avec l’ensemble complet de cohérence HoTT. Le fichier
 
 ```verum
 public type Equiv<A, B> is {
-    forward:  fn(A) -> B,
-    backward: fn(B) -> A,
-    fwd:      fn(A) -> B,
-    bwd:      fn(B) -> A,
+    forward:  pure fn(A) -> B,
+    backward: pure fn(B) -> A,
+    fwd:      pure fn(A) -> B,
+    bwd:      pure fn(B) -> A,
     proof:    IsEquiv<A, B>,
 };
 ```
 
-L’enregistrement stocke quatre valeurs de fonction distinctes. À
+L’enregistrement stocke quatre valeurs de fonction pure distinctes. À
 l’intérieur de `core.math.hott`, `(e.forward)(a)` applique la fonction
 stockée dans `e.forward` à `a`. Un module importateur ne peut pas lire
 ces champs privés. Le champ `proof` porte le témoin quasi-inverse
@@ -387,10 +391,10 @@ ces champs privés. Le champ `proof` porte le témoin quasi-inverse
 
 ```verum
 public type IsEquiv<A, B> is {
-    forward:    fn(A) -> B,
-    inverse:    fn(B) -> A,
-    section:    fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
-    retraction: fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
+    forward:    pure fn(A) -> B,
+    inverse:    pure fn(B) -> A,
+    section:    pure fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
+    retraction: pure fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
     coherence:  /* Cohérence HoTT — les deux façons de montrer que
                    f(g(f(a))) = f(a) concordent */
 };
@@ -415,14 +419,13 @@ theorem circle_loop_squared_is_refl():
 ```
 
 `by cubical` répartit vers le normaliseur cubique
-(`verum_smt::cubical_tactic`), qui implémente :
-
-- la réduction de chemins (les huit règles énumérées ci-dessus) ;
-- la normalisation du transport le long de `refl` / `ua(e)` /
-  `sym(ua(e))` ;
-- la vérification de cohérence des HIT pour les branches de cas de
-  chemin ;
-- les réductions `glue` / `unglue` dans le normaliseur cubique.
+(`verum_smt::cubical_tactic`), qui normalise les égalités `lhs == rhs`
+sur `CubicalNorm` — couvrant la réduction de chemins (les huit règles
+ci-dessus) et la normalisation du transport le long de `refl` / `ua(e)` /
+`sym(ua(e))`. La vérification générale de cohérence des branches de cas
+de chemin pour les HIT et les réductions `Glue` / `Unglue` ne sont pas
+implémentées dans `verum_smt::cubical_tactic` (des règles dérivées
+strictes pour Glue résident séparément dans `verum_kernel::total_glue`).
 
 Voir `verum_smt/src/cubical_tactic.rs` pour le routage.
 

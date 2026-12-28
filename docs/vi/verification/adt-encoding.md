@@ -4,7 +4,7 @@ title: "Kiểu dữ liệu đại số"
 description: "Tài liệu Verum: Kiểu dữ liệu đại số."
 locale: "vi"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/vi/docs/verification/adt-encoding"
 ---
 
@@ -181,17 +181,20 @@ sort đã lưu đệm.
 
 ## Cách nạp sổ đăng ký {#how-the-registry-is-populated}
 
-Khi bắt đầu mỗi lượt kiểm chứng, `verify_cmd::verify_module` duyệt qua
-mọi `ItemKind::Type` có thân `TypeDeclBody::Variant` và thu thập hai thứ:
+Khi bắt đầu mỗi lượt kiểm chứng chứng minh,
+`proof_verification::variants::ProofVariants::collect` duyệt qua các khai báo
+`ItemKind::Type` cục bộ và được gắn công khai có thân
+`TypeDeclBody::Variant`, sau đó `ProofVariants::register_theorems`
+nạp dữ liệu vào `ProofSearchEngine`:
 
-1. Một danh sách các **tiên đề rời nhau** (N·(N−1)/2 cho mỗi kiểu biến
-   thể). Danh sách này được truyền cho bộ máy chứng minh qua
-   `register_axiom`; được khẳng định trên mọi ngữ cảnh bộ giải
+1. **Các biến thể không mang tải hữu hạn cục bộ** (`FiniteVariant::from_declaration`
+   với `constructors.len() > 1`) được đăng ký qua
+   `engine.register_local_variant(finite)`, cung cấp tính rời nhau từng cặp
+   giữa các hàm tạo và tính đầy đủ đóng trên mọi ngữ cảnh bộ giải
    `try_smt_discharge`.
-2. Một sổ đăng ký **(tên-kiểu, tên-hàm-tạo)**. Được đăng ký trên bộ máy
-   qua `register_variant_type`; được lượt chi tiết hóa giả thuyết
-   (`variant_exhaustiveness_hypotheses`) tra cứu khi một tham số định lý
-   có kiểu là một biến thể.
+2. **Các kiểu biến thể khác** được đăng ký qua
+   `engine.register_variant_type(name, constructors)` và được lượt chi tiết hóa
+   giả thuyết tra cứu khi một tham số định lý có kiểu là một biến thể.
 
 Không mã hóa cứng cho thư viện chuẩn — cùng một bộ máy được áp dụng
 không phân biệt cho các kiểu do người dùng định nghĩa, các kiểu thư viện
@@ -217,12 +220,12 @@ bị thiếu làm phản ví dụ.
 
 ## Chỉ dẫn hiện thực hóa {#implementation-pointers}
 
-* Mô-đun `proof_verification`:
-  * `variant_disjointness_axioms(module)` — phát tiên đề.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — chi tiết hóa giả
-    thuyết theo từng định lý.
+* Mô-đun `proof_verification::variants` (`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — thu thập các khai báo biến thể cục bộ và được gắn (mounted).
+  * `ProofVariants::register_theorems(engine)` — đăng ký các biến thể cục bộ hữu hạn và các kiểu biến thể lên bộ máy tìm kiếm chứng minh.
+  * `ProofVariants::register_reflection(registry)` — đăng ký tên các kiểu biến thể cho phản chiếu tinh chỉnh.
 * Mô-đun `proof_search`:
-  * `ProofSearchEngine::register_axiom` — kênh tiên đề cấp mô-đun.
+  * `ProofSearchEngine::register_local_variant` — đăng ký tính rời nhau và tính đầy đủ cho biến thể hữu hạn.
   * `ProofSearchEngine::register_variant_type` — sổ đăng ký biến thể.
   * `try_smt_discharge` — điểm khẳng định.
 * Mô-đun `translate`:

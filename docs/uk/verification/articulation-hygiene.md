@@ -4,7 +4,7 @@ title: "Гігієна артикуляції"
 description: "Документація Verum: гігієна артикуляції."
 locale: "uk"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/uk/docs/verification/articulation-hygiene"
 ---
 
@@ -327,12 +327,14 @@ public fn naturals() -> Stream<Int> { ... }
 | `verum_kernel::truncation` | n-усічення `τ_{≤n}` (Lurie HTT 5.5.6), що використовується у факторизації шлях-комірки HIT `(loop_action, ω, base)` |
 
 Трійка `(Φ, κ, t)` із §1 безпосередньо відповідає:
-- `Φ` ↔ генератор класу `FactorisationSystem.left`,
+- `Φ` ↔ генератор класу `FactorisationSystem.left_class_name` / `Factorisation.left_factor`,
 - `κ` ↔ значення в нормальній формі Кантора `OrdinalDepth`,
-- `t` ↔ термінальний об'єкт `truncation::Truncated<n>`.
+- `t` ↔ запис `truncation::Truncation` (що містить `level: Ordinal`).
 
-Прохід аудиту компілятора обходить кожне анотовані оголошення, витягує свідка
-через API ядра і при відхиленні видає сімейство діагностик `E_HYGIENE_*`.
+Проходи CLI `verum audit --hygiene` та `--hygiene-strict` — це обхідники
+AST по оголошеннях проєкту, які відхиляють нефакторизовані сирі
+посилання `self` із діагностикою `E_HYGIENE_UNFACTORED_SELF` (окремо від
+внутрішньоядерних примітивів `verum_kernel::{factorisation, depth, truncation}`).
 
 ## 8. Додаткова література {#8-further-reading}
 

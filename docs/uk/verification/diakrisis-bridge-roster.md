@@ -4,7 +4,7 @@ title: "Реєстр мостів Diakrisis"
 description: "Інтерфейс межі довіри — явні, іменовані допуски, що виводять заблоковані препринтом теоретико-типові результати в ядро Verum."
 locale: "uk"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/uk/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -266,18 +266,9 @@ per-theorem footprint:
 тверджень ще не ввімкнено. Див. [Експорт доведень](proof-export.md) щодо вимог
 до допуску та поточно ввімкнених цілей (`typed-ir` та `owl2-fs`).
 
-Усередині внутрішніх компонентів рендерингу `verum_codegen::proof_export`
-допуски мостів подаються як явні припущення рівня цілі, а не приховані
-виведення:
-
-| Цільовий рендерер | Подання допуску моста |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (символ без тіла) |
-| Metamath | твердження аксіоми `$a` за відповідною міткою |
-
+`crates/verum_codegen/src/proof_export.rs` наразі знижує вирази `CoreTerm`
+(`CoreTerm::Axiom { name, .. }` виводиться лише за іменем символу)
+та не містить специфічної для `BridgeId` або `BridgeAudit` логіки рендерингу.
 Доки експорт зовнішніх доведень не забезпечить повне збереження тверджень і
 відтворення в цільовому перевірнику, `verum audit --bridge-admits` є
 авторитетним аудиторським слідом для припущень мостів.

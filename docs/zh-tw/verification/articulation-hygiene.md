@@ -4,7 +4,7 @@ title: "表述衛生（Articulation Hygiene）"
 description: "Verum 說明文件：表述衛生（Articulation Hygiene）。"
 locale: "zh-tw"
 canonicalId: "verification/articulation-hygiene"
-canonicalSha256: "854e4db98d26e7ab"
+canonicalSha256: "adb2182ea3755c0d"
 slug: "/zh-tw/docs/verification/articulation-hygiene"
 ---
 
@@ -284,12 +284,13 @@ Verum 所做的權衡是**以統一性換取隨意擴張的廣度**：單一規�
 | `verum_kernel::truncation` | n-截斷 `τ_{≤n}`（Lurie HTT 5.5.6），用於 `(loop_action, ω, base)` HIT 路徑胞元分解 |
 
 §1 中的 `(Φ, κ, t)` 三元組直接對應至：
-- `Φ` ↔ `FactorisationSystem.left` 類別產生元，
+- `Φ` ↔ `FactorisationSystem.left_class_name` / `Factorisation.left_factor` 類別產生元，
 - `κ` ↔ `OrdinalDepth` 康托正規式值，
-- `t` ↔ `truncation::Truncated<n>` 終端物件。
+- `t` ↔ `truncation::Truncation` 紀錄（攜帶 `level: Ordinal`）。
 
-編譯器的稽核通道會走訪每個帶標註的宣告，透過核心 API 擷取見證，並在拒絕時
-發出 `E_HYGIENE_*` 診斷家族。
+CLI 的 `verum audit --hygiene` 與 `--hygiene-strict` 通道是走訪專案宣告的 AST 走訪器，
+會以 `E_HYGIENE_UNFACTORED_SELF` 拒絕未經分解的原始 `self` 參考（獨立於核心內的
+`verum_kernel::{factorisation, depth, truncation}` 基元）。
 
 ## 8. 延伸閱讀 {#8-further-reading}
 

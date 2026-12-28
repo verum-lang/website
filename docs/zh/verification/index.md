@@ -5,7 +5,7 @@ slug: "/zh/docs/category/verification"
 description: "Verum 文档：验证。"
 locale: "zh"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Verum 中的验证 {#verification-in-verum}
@@ -86,7 +86,7 @@ Verum 为这项工作提供了具体的机制：最小证明项检查器、求�
 |------------|--------------------------------------------------------|--------------------------------------------------------------------------------|
 | `Runtime`  | 在执行时检查；不要求证明。 | 将精化检查编译为字节码守卫。不调用 SMT。 |
 | `Static`   | 在编译期证明；若证明失败则构建失败。 | 调用 SMT；通过诊断流水线报告失败。 |
-| `Proof`    | 在编译期证明**并**生成证书。 | 调用 SMT，经由可信内核回放，将证书写入磁盘。 |
+| `Proof`    | 在编译期证明**并**生成证书。 | 调用 SMT 或策略证明；封闭的原生证明项（`.vproof` / `verum-native/1`）由内核检查，而不透明的 SMT 求解器轨迹则会被 `replay_smt_cert` 以 `KernelError::UnsupportedSmtCertificate` 拒绝。 |
 
 层级选择支持按声明、按文件或按项目配置。
 对于带有精化类型的代码，编译器默认为 `Static`，否则默认为 `Runtime`；
@@ -114,7 +114,7 @@ Verum 为这项工作提供了具体的机制：最小证明项检查器、求�
 
 ### 向 `VerificationLevel` 的投影 {#projection-to-verificationlevel}
 
-在粗粒度流水线层（`VerificationLevel::from_annotation`），`runtime` 映射到 `Runtime`，`static` 映射到 `Static`，而所有证明与 SMT 策略（`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）均投影到 `Proof`；细粒度路由及超时/交叉验证策略则由 `VerifyStrategy` 分发。编译器在解析与配置校验阶段即拒绝未知策略名称，绝不静默忽略。
+在粗粒度流水线层（`VerificationLevel::from_annotation`），`runtime` 映射到 `Runtime`，`static` 映射到 `Static`，而所有证明与 SMT 策略（`fast`、`complexity_typed`、`formal`、`proof`、`thorough`、`reliable`、`certified`、`coherent_static`、`coherent_runtime`、`coherent`、`synthesize`）均投影到 `Proof`；细粒度路由及超时/交叉验证策略则由 `VerifyStrategy` 分发。下游的类型化转换器（`VerifyStrategy::from_attribute_value`、`VerificationLevel::from_annotation`、`VerifyAttr::from_attribute`）与 CLI 的 `--mode` / `--ladder` / `--coord` 标志会拒绝未知策略名称，而非静默忽略（表层解析器与原始 `Manifest::validate()` 仍接受任意属性/字符串形式）。
 
 ---
 
@@ -299,18 +299,18 @@ Verum 提供三种机制：
 
 ## 6. 策略 DSL {#6-the-tactic-dsl}
 
-`proof { … }` 块是一个增量生成内核项的小型程序。语法识别 22 种内置策略形式
+`proof { … }` 块是一个增量生成内核项的小型程序。由 `grammar/verum.ebnf` 和 `verum_fast_parser` 识别的内置策略形式
 （完整参考参见[证明](./proofs.md)）：
 
-**决策过程**：`auto`、`smt`、`omega`、`ring`、`field`、`simp`、`blast`、`decide`。
+**决策过程**：`auto`、`smt`、`omega`、`ring`、`field`、`simp`、`blast`、`trivial`、`contradiction`、`unfold`、`exact`。
 
-**结构化**：`assumption`、`intro`、`split`、`left`、`right`、`exists`、`witness`、`case`、`induction`。
+**结构化**：`assumption`、`intro` / `intros`、`split`、`left`、`right`、`exists`、`witness`、`cases`、`induction`。
 
-**立方 / HoTT**：`refl`、`transport`、`path`、`glue`、`hcomp`。
+**立方 / HoTT**：`cubical`、`category_simp`、`category_law`、`descent_check`（以及用于自反性的 `refl`）。
 
-**组合子**：`try`、`first`、`repeat`、`then`、`all`、`fail`、`orelse`、`;`、`|`。
+**组合子**：`try` / `try ... else`、`first`、`repeat`、`all_goals`、`focus`、`fail`、`;`、`|`。
 
-**脚手架**：`have`、`show`、`suffices`、`let`、`obtain`、`calc`、`using`、`apply`、`rewrite`。
+**脚手架**：`have`、`show`、`suffices`、`let`、`obtain`、`calc`、`apply`、`rewrite`（证明策略中禁止使用 `using` 修饰符）。
 
 **逃生舱口**：`admit`（假定目标成立，并在证书中标记）、`sorry`（假定目标成立）。
 使用 `verum audit --proof-honesty` 和 `verum audit --framework-axioms` 枚举已承认的义务和受信任的框架依赖。

@@ -4,7 +4,7 @@ title: "反例"
 description: "Verum ドキュメント: 反例。"
 locale: "ja"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "1a6ee1f7b5cc4d6c"
+canonicalSha256: "bf7af15b95beec54"
 slug: "/ja/docs/verification/counterexamples"
 ---
 
@@ -126,7 +126,7 @@ Verum は 2 つのフェーズで最小化を適用します — 1 つは純粋�
 
 単語境界マッチング: `x` は制約内に完全な識別子トークンとして `x` が含まれる場合にのみ保持されます — `xyz` 内の部分文字列一致はカウントされません。これにより、プルーナーは偽陰性（false negative）に対して保守的になります（偽陽性は未使用変数を 1 つ残すだけなので安価ですが、偽陰性は関連変数を隠してしまうバグになるためです）。
 
-**フェーズ 2: デルタデバッグ最小化**（`CounterExampleAnalyzer::minimize` 経由で到達する `CounterExampleMinimizer::minimize`）。呼び出し元が提供する `is_failing` 述語を受け取り、割り当てを 1 つずつ除外して、除外すると義務が失敗しなくなる変数だけを保持します。この述語の中で再解決が行われるため、コストとクエリごとのタイムアウトはいずれも `CounterExampleMinimizer` 自体ではなく呼び出し元側に属します。
+**フェーズ 2: デルタデバッグ最小化**（`verum_smt::counterexample` 内の兄弟分類器 `CounterExampleCategorizer` と対になる `CounterExampleMinimizer::minimize`）。呼び出し元が提供する `is_failing` 述語を受け取り、割り当てを 1 つずつ除外して、除外すると義務が失敗しなくなる変数だけを保持します。この述語の中で再解決が行われるため、コストとクエリごとのタイムアウトはいずれも `CounterExampleMinimizer` 自体ではなく呼び出し元側に属します。
 
 パイプライン構成: `extract → minimize_syntactic → minimize`。構文パスはデルタデバッグパスの入力領域を縮小します。述語を提供しない呼び出し元は構文パスのみを実行します（再解決のコストはかかりません）。
 
@@ -165,24 +165,9 @@ Verum は 2 つのフェーズで最小化を適用します — 1 つは純粋�
 * **算術 ⊕ メモリ** — カテゴリは算術、メモリ、またはそのどちらでもない（キャッチオール）のいずれかであり、両方になることは決してありません。将来的なハイブリッドカテゴリ（例: 「ポインタ算術オーバーフロー」）が導入された場合に明示的な再分類を強制するため固定されています。
 * **`has_quickfix_pattern ⇔ ¬is_catch_all`** — 厳密な等価性です。名前付きの各カテゴリには IDE が提示できる構造化ガード（`DivisionByZero` には `x != 0`、`IndexOutOfBounds` には境界チェックなど）があり、キャッチオールの `Other` のみがそれを持ちません。クイックフィックスパターンを欠く新しい名前付きカテゴリを追加すると、ここで検出されます。
 
-各バリアントは `display_name` フィールド（例: `"Division by Zero"`、`"Index Out of Bounds"`）を持ち、JSON ワイヤ形式と人間向け出力の両方で共有されます — 人間可読なカテゴリラベルの単一信頼源（single source of truth）です。以前は 6 つの表示文字列をインラインでハードコードしていたレガシーな `Display` 実装は、現在 `FailureCategory::meta()` テーブルから読み取る 1 行に集約されています。
+各バリアントは `FailureCategory::meta()` テーブル（`FailureCategoryMeta`）を通じて `display_name` フィールド（例: `"Division by Zero"`、`"Index Out of Bounds"`）を持ち、`Display` 実装は人間可読なカテゴリラベルの単一信頼源（single source of truth）としてこれを直接読み取ります。
 
-カテゴリはバリアントごとのフラグセットとともに `category` フィールドとして JSON ワイヤ形式に公開されます。
-
-```json
-{
-  "schema_version": 1,
-  "category": {
-    "name": "division_by_zero",
-    "display_name": "Division by Zero",
-    "is_arithmetic_failure": true,
-    "is_memory_failure": false,
-    "has_quickfix_pattern": true,
-    "is_catch_all": false
-  },
-  ...
-}
-```
+`FailureCategory` と `FailureCategoryMeta` は `crates/verum_smt/src/counterexample.rs` 内のインメモリ Rust 型であり（現時点ではどちらも `serde::Serialize` を導出していません）、CLI レポートのエクスポート（`verum verify --export`）は構造化された `category` JSON オブジェクトではなく、診断メタデータと並べて `counterexample` をプレーンな `Option<String>` として出力します。
 
 「メモリ安全性の失敗のみを表示する」フィルタをレンダリングしたい IDE プラグインや、算術ドメインのリグレッションを個別に集計したい CI ダッシュボードは、バリアント名を列挙するのではなく分類子フラグで分岐します。新しいカテゴリは `core_metadata` スタイルのファクトパックテーブル内で分類子フラグの回答が事前決定された状態で出荷されるため、コンシューマーは「未知のカテゴリ」フォールバックパスを処理する必要がありません — ランタイムが出力するすべての `FailureCategory` 値には完全なファクトパックが付属します。
 

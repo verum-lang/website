@@ -178,8 +178,9 @@ unused variable; false negatives are bugs — we'd hide a
 relevant one).
 
 **Phase 2: delta-debugging minimization**
-(`CounterExampleMinimizer::minimize`, reached through
-`CounterExampleAnalyzer::minimize`). It takes a caller-supplied
+(`CounterExampleMinimizer::minimize`, paired with the sibling
+`CounterExampleCategorizer` classifier in `verum_smt::counterexample`).
+It takes a caller-supplied
 `is_failing` predicate and drops assignments one at a time,
 keeping a variable only when removing it stops the obligation
 failing. The predicate is where a re-solve happens, so both the
@@ -256,30 +257,16 @@ test failure if they ever diverge:
   pattern surfaces here.
 
 Each variant carries a `display_name` field
-(e.g. `"Division by Zero"`, `"Index Out of Bounds"`) that the
-JSON wire and the human emitter share — single source of truth
-for the human-readable category label. The legacy `Display`
-impl that previously hardcoded the six display strings inline
-now reduces to one line that reads from the
-`FailureCategory::meta()` table.
+(e.g. `"Division by Zero"`, `"Index Out of Bounds"`) via the
+`FailureCategory::meta()` table (`FailureCategoryMeta`), which the
+`Display` implementation reads directly as the single source of truth
+for the human-readable category label.
 
-The category is exposed in the JSON wire as the `category`
-field alongside the per-variant flag set:
-
-```json
-{
-  "schema_version": 1,
-  "category": {
-    "name": "division_by_zero",
-    "display_name": "Division by Zero",
-    "is_arithmetic_failure": true,
-    "is_memory_failure": false,
-    "has_quickfix_pattern": true,
-    "is_catch_all": false
-  },
-  ...
-}
-```
+`FailureCategory` and `FailureCategoryMeta` are in-memory Rust types in
+`crates/verum_smt/src/counterexample.rs` (neither currently derives
+`serde::Serialize`); CLI report export (`verum verify --export`) emits
+`counterexample` as a plain `Option<String>` alongside diagnostic
+metadata rather than a structured `category` JSON object.
 
 IDE plugins that want to render a "show only memory-safety
 failures" filter, or a CI dashboard that wants to count

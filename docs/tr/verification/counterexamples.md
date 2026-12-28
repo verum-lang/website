@@ -4,7 +4,7 @@ title: Karşı Örnekler
 description: "Verum belgeleri: Karşı Örnekler."
 locale: "tr"
 canonicalId: "verification/counterexamples"
-canonicalSha256: "1a6ee1f7b5cc4d6c"
+canonicalSha256: "bf7af15b95beec54"
 slug: "/tr/docs/verification/counterexamples"
 ---
 
@@ -181,8 +181,9 @@ tutarız; yanlış negatifler hatadır — ilgili bir değişkeni gizlemiş
 oluruz).
 
 **Aşama 2: delta-hata ayıklama küçültmesi**
-(`CounterExampleAnalyzer::minimize` üzerinden erişilen
-`CounterExampleMinimizer::minimize`). Çağıran tarafından sağlanan bir
+(`verum_smt::counterexample` içindeki kardeş `CounterExampleCategorizer`
+sınıflandırıcısıyla eşleştirilmiş `CounterExampleMinimizer::minimize`).
+Çağıran tarafından sağlanan bir
 `is_failing` yüklemini alır ve atamaları tek tek düşürerek, bir
 değişkeni yalnızca çıkarılması yükümlülüğün başarısız olmasını
 durdurduğunda tutar. Yeniden çözmenin gerçekleştiği yer bu yüklemdir,
@@ -258,30 +259,17 @@ sabitlenmiştir ve birbirinden ayrılırlarsa test hatası olarak yüzeye
   bu yoktur. Hızlı düzeltme kalıbı olmayan yeni bir adlandırılmış kategori
   eklenmesi burada ortaya çıkar.
 
-Her varyant, JSON kablosu ve insan okuyucuya yönelik yayıcının paylaştığı
-bir `display_name` alanı taşır (ör. `"Division by Zero"`,
-`"Index Out of Bounds"`) — insan tarafından okunabilir kategori etiketi
-için tek doğruluk kaynağıdır. Daha önce altı görüntüleme dizgisini
-satır içinde sabit kodlayan eski `Display` gerçeklemesi artık
-`FailureCategory::meta()` tablosundan okuyan tek bir satıra iner.
+Her varyant, `Display` gerçeklemesinin insan tarafından okunabilir kategori
+etiketi için tek doğruluk kaynağı olarak doğrudan okuduğu
+`FailureCategory::meta()` tablosu (`FailureCategoryMeta`) aracılığıyla bir
+`display_name` alanı taşır (ör. `"Division by Zero"`,
+`"Index Out of Bounds"`).
 
-Kategori, JSON kablosunda varyant başına bayrak kümesinin yanında
-`category` alanı olarak sunulur:
-
-```json
-{
-  "schema_version": 1,
-  "category": {
-    "name": "division_by_zero",
-    "display_name": "Division by Zero",
-    "is_arithmetic_failure": true,
-    "is_memory_failure": false,
-    "has_quickfix_pattern": true,
-    "is_catch_all": false
-  },
-  ...
-}
-```
+`FailureCategory` ve `FailureCategoryMeta`, `crates/verum_smt/src/counterexample.rs`
+içindeki bellek içi Rust türleridir (ikisi de şu anda `serde::Serialize`
+türetmez); CLI rapor dışa aktarımı (`verum verify --export`), yapılandırılmış
+bir `category` JSON nesnesi yerine tanılama üst verilerinin yanında
+`counterexample` alanını düz bir `Option<String>` olarak yayar.
 
 "Yalnızca bellek güvenliği hatalarını göster" süzgeci sunmak isteyen
 IDE eklentileri veya aritmetik alan gerilemelerini ayrı saymak isteyen

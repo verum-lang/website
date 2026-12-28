@@ -4,7 +4,7 @@ title: Аксіоми фреймворків
 description: "Постулювання зовнішніх математичних результатів як довірених аксіом із явною атрибуцією та перелік сформованої межі довіри через verum audit --framework-axioms."
 locale: "uk"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/uk/docs/verification/framework-axioms"
 ---
 
@@ -99,20 +99,21 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
 
    | Ідентифікатор             | Джерело                                                   | Файл stdlib                                          | Аксіом |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8      |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7      |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5      |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Theorem 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8      |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4      |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8      |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4      |
-   | `diakrisis`               | Фундаментальні теореми Diakrisis (ядро дуальності 108.T α/ε) | `core/math/frameworks/diakrisis.vr`                  | 6      |
+   | `diakrisis`               | Фундаментальні теореми Diakrisis (ядро дуальності 108.T α/ε) | `core/math/frameworks/diakrisis.vr`                  | 5      |
    | `diakrisis_acts`          | Реєстр Diakrisis Acts (дії числення артикуляцій)         | `core/math/frameworks/diakrisis_acts.vr`             | 16     |
    | `diakrisis_biadjunction`  | Теореми біспряження Diakrisis                             | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2      |
    | `diakrisis_extensions`    | Фундаментальні розширення Diakrisis                       | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
-   | `diakrisis_stack_model`   | Теореми стекової моделі Diakrisis                         | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
+   | `diakrisis_stack_model`   | Теореми стекової моделі Diakrisis                         | `core/math/frameworks/diakrisis_stack_model.vr`      | 5      |
 
-   Стандартна бібліотека надає **71 аксіому фреймворків у межах 11 однофайлових фреймворків**
-   у каталозі `core/math/frameworks/`, поряд із багатомодульними пакетами
+   Стандартна бібліотека надає **68 аксіом фреймворків у межах 11 однофайлових фреймворків**
+   у каталозі `core/math/frameworks/` (плюс 2 аксіоми у
+   `core/math/frameworks/registry.vr`), поряд із багатомодульними пакетами
    фреймворків (`owl2_fs/`, `msfs/` і `bounded_arithmetic/`).
    Додати новий фреймворк так само просто, як покласти новий файл до
    `core/math/frameworks/` і посилатися на нього з доведень. Інтерфейс командного рядка аудиту

@@ -4,7 +4,7 @@ title: "キュービカル型理論と HoTT"
 description: "Verum ドキュメント: キュービカル型理論と HoTT。"
 locale: "ja"
 canonicalId: "verification/cubical-hott"
-canonicalSha256: "dc594bcf37bce4af"
+canonicalSha256: "9efc95f8a7766588"
 slug: "/ja/docs/verification/cubical-hott"
 ---
 
@@ -24,7 +24,7 @@ public fn probe_scalar_point() -> Int {
 }
 ```
 
-その点自体が関数である場合、インタプリタでパス適用の結果を呼び出すと `callable ownership requires a declared function carrier` が発生します。整数例のネイティブコンパイルでは `verum_cubical_path_refl` と `verum_cubical_path_app` が未解決のまま残るため、リンクに失敗します。
+その点自体が関数である場合、インタプリタでパス適用の結果を呼び出すと `callable ownership requires a declared function carrier` が発生します。ネイティブ AOT ローワリング（`crates/verum_codegen/src/llvm/instruction.rs`）では、`CubicalSubOpcode::PathRefl` はネイティブ IR（`lower_value_identity`）へ直接ローワリングされる一方、`CubicalSubOpcode::PathApp` は未解決のリンクシンボルを出力するのではなく、LLVM ローワリング中に `LlvmLoweringError::unsupported` で明示的に失敗します。
 
 ソースチェッカーはクロージャ本体を含む `@builtin_*` 式のオペランドを検査します。結果が呼び出し元の外へ持ち出し得る借用を追跡します。たとえば、ローカル変数 `x` への参照として `@builtin_refl(&x)` を返すことは拒否されます。
 
@@ -156,10 +156,11 @@ fn circle_map<B>(base: B, loop_proof: HottPath<B>(base, base), c: Circle) -> B {
 ユニヴァレンス公理は「*型の同値は型の等価性を導く*」と述べます。Verum のキュービカル正規化器はこれを計算的に実装しています。`ua` は `core/math/hott.vr` で Verum 公理として宣言されています。
 
 ```verum
-public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B);
+public axiom ua<A, B>(e: Equiv<A, B>) -> HottPath<Type>(A, B)
+    ensures forall x: A. transport(result, x) == (e.forward)(x);
 ```
 
-`ua` はメタ組み込みではなく公理であるため、すべての使用箇所は証明コーパスレベルで `verum audit --framework-axioms` ツールから可視化されます。具体的な同値が与えられると、`ua(e)` に沿ったトランスポートはキュービカル正規化器の規則（`verum_smt/src/cubical_tactic.rs` に実装されている 8 つの規則）によって簡約されます。
+`ua` は `core/math/hott.vr` において `@framework(...)` 属性なしで宣言されているため、`verum audit --framework-axioms`（`@framework` 注釈付きの宣言を列挙するツール）によって報告されません。具体的な同値が与えられると、`ua(e)` に沿ったトランスポートはキュービカル正規化器の規則（`verum_smt/src/cubical_tactic.rs` に実装）によって簡約されます。
 
 ```verum
 let p = ua(int_to_nat_equiv);
@@ -214,22 +215,22 @@ let n: Nat = transport(p, 42);
 
 ```verum
 public type Equiv<A, B> is {
-    forward:  fn(A) -> B,
-    backward: fn(B) -> A,
-    fwd:      fn(A) -> B,
-    bwd:      fn(B) -> A,
+    forward:  pure fn(A) -> B,
+    backward: pure fn(B) -> A,
+    fwd:      pure fn(A) -> B,
+    bwd:      pure fn(B) -> A,
     proof:    IsEquiv<A, B>,
 };
 ```
 
-このレコード型は 4 つの独立した関数値を格納します。`core.math.hott` の内部では、`(e.forward)(a)` が `e.forward` に格納された関数を `a` に適用します。インポート側のモジュールはこれらの非公開フィールドを読むことはできません。`proof` フィールドは準逆写像（quasi-inverse）の証人 `IsEquiv<A, B>` を保持します。
+このレコード型は 4 つの独立した純粋関数値を格納します。`core.math.hott` の内部では、`(e.forward)(a)` が `e.forward` に格納された関数を `a` に適用します。インポート側のモジュールはこれらの非公開フィールドを読むことはできません。`proof` フィールドは準逆写像（quasi-inverse）の証人 `IsEquiv<A, B>` を保持します。
 
 ```verum
 public type IsEquiv<A, B> is {
-    forward:    fn(A) -> B,
-    inverse:    fn(B) -> A,
-    section:    fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
-    retraction: fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
+    forward:    pure fn(A) -> B,
+    inverse:    pure fn(B) -> A,
+    section:    pure fn(b: B) -> HottPath<B>(forward(inverse(b)), b),
+    retraction: pure fn(a: A) -> HottPath<A>(inverse(forward(a)), a),
     coherence:  /* HoTT コヒーレンス — f(g(f(a))) = f(a) を示す
                    2 通りの方法が一致する */
 };
@@ -249,12 +250,7 @@ theorem circle_loop_squared_is_refl():
 }
 ```
 
-`by cubical` はキュービカル正規化器（`verum_smt::cubical_tactic`）へディスパッチされ、以下を実装します。
-
-- パス簡約（上記の箇条書きの 8 規則）
-- `refl` / `ua(e)` / `sym(ua(e))` に沿ったトランスポート正規化
-- パスケース分岐に対する HIT コヒーレンスチェック
-- キュービカル正規化器における glue / unglue 簡約
+`by cubical` はキュービカル正規化器（`verum_smt::cubical_tactic`）へディスパッチされ、`CubicalNorm` 上の `lhs == rhs` 等式を正規化します — これにはパス簡約（上記の 8 規則）および `refl` / `ua(e)` / `sym(ua(e))` に沿ったトランスポート正規化が含まれます。一般的な HIT パスケースのコヒーレンスチェックおよび `Glue` / `Unglue` 簡約は `verum_smt::cubical_tactic` には実装されていません（厳密な導出 Glue 規則は `verum_kernel::total_glue` に別途実装されています）。
 
 ルーティングについては `verum_smt/src/cubical_tactic.rs` を参照してください。
 

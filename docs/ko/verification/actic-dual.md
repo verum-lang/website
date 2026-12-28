@@ -4,7 +4,7 @@ title: "OC / DC 이중 표준 라이브러리 (Actic)"
 description: "Verum 문서: OC / DC 이중 표준 라이브러리 (Actic)."
 locale: "ko"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "503fdfed7719e2af"
+canonicalSha256: "07849019cb695f89"
 slug: "/ko/docs/verification/actic-dual"
 ---
 
@@ -219,9 +219,10 @@ public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
 `canonicalise`는 인접한 관찰 연속 구간을 축약하고(`ε_observe ∘
-ε_observe = ε_observe`의 멱등성), 활성화 순위와 표현을 보존합니다.
-`gauge_equivalent`는 양변을 표준 형식으로 축약하여 동치성을
-결정합니다.
+ε_observe = ε_observe`의 멱등성), `steps`가 비어 있지 않을 때
+`activation_rank`를 보존하며(`steps`가 비어 있으면 `activation_rank = 0`으로
+재설정), 표현을 보존합니다. `gauge_equivalent`는 양변을 표준 형식으로 축약하여
+동치성을 결정합니다.
 
 ### 4.4 ε-감사 {#4-4-ε-audit}
 
@@ -393,10 +394,13 @@ fn main() {
 | `verum_kernel::diakrisis_bridge` | K-Round-Trip의 보편 `canonicalize`를 위한 신뢰 경계입니다. 각 `BridgeId` admit은 특정 Diakrisis 프리프린트 결과(문단 + 정리 번호)를 지정합니다(예: `BridgeId::ConfluenceOfModalRewrite`는 Diakrisis 정리 16.10을 인용). 프리프린트가 확정되어 해당 결과가 구조적 알고리즘으로 반영되면, 대응하는 admit은 제거되고 호출 지점은 이제 도출 가능한 보조정리에 대해 재검사됩니다. |
 | `verum_kernel::adjoint_functor` | 수반 쌍 L ⊣ R — α ⊣ ε 쌍이 인스턴스화하는 범주론적 기반 구조입니다. |
 
-`verum audit --bridge-discharge` 및 `verum audit --bridge-admits`
-게이트는 활성화된 모든 `BridgeId` admit을 열거하여 릴리스별 IOU
-매니페스트를 표면화하므로, 사용자는 어떤 Diakrisis 프리프린트 결과가
-아직 admit 상태이고 어떤 것이 해소(discharged)되었는지 추적할 수 있습니다.
+`verum audit --bridge-admits` 게이트는 활성화된 모든 `BridgeId` admit
+(`verum_kernel::round_trip::enumerate_bridge_admits`)을 열거하여
+릴리스별 IOU 매니페스트를 표면화하므로, 사용자는 어떤 Diakrisis 프리프린트
+결과가 아직 admit 상태이고 어떤 것이 해소(discharged)되었는지 추적할 수
+있습니다. 이와 별도로, `verum audit --bridge-discharge`는
+`apply kernel_*_strict(args)` 호출 지점을 순회하며 리터럴 인자 호출을
+`verum_kernel::dispatch_intrinsic`을 통해 리플레이합니다.
 [감사 프로토콜](../architecture-types/audit-protocol.md)을 참조하십시오.
 
 - Diakrisis Ch 12-actic — 이 계층이 구현하는 상위 명세입니다. 핵심 장은

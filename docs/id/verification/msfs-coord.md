@@ -4,7 +4,7 @@ title: "Koordinat MSFS (Framework, ν, τ)"
 description: "Dokumentasi Verum: Koordinat MSFS (Framework, ν, τ)."
 locale: "id"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "f07f11fdb1576129"
+canonicalSha256: "c10ad16c124fab5f"
 slug: "/id/docs/verification/msfs-coord"
 ---
 
@@ -147,9 +147,11 @@ artikulasi Actic netral:
 | `baez_dolan` | ω + 1 | n-kategori dengan hipotesis stabilisasi. |
 | `owl2_fs` | 1 | Fragmen terputuskan-SROIQ DL; orde-pertama dengan kedalaman modal berbatas. |
 
-Kerangka kerja yang didefinisikan pengguna jatuh ke `(0, intensional)`. Tabel ini
-*terkurasi* — kerangka kerja komunitas meminta entri melalui
-alur pendaftaran `@framework` standar.
+Kerangka kerja yang tidak dikenal / didefinisikan pengguna dipetakan ke `MsfsCoordOrigin.Unregistered`
+(dan `"diakrisis"` dipetakan ke `MsfsCoordOrigin.MetaClassifier`), yang mana
+`coord_label()` mengembalikan `Maybe.None` alih-alih tupel baku `(0, intensional)`.
+Katalog terkurasi di `core/theory_interop/coord.vr` saat ini
+mencakup 28 entri kerangka kerja ditambah `"diakrisis"`.
 
 ---
 
@@ -175,45 +177,50 @@ metrik matriks berbatas).
 | `baez_dolan` | intensional | Infrastruktur n-kategoris bersifat intensional. |
 | `owl2_fs` | intensional | Pohon sintaks DL membawa informasi jalur intensional. |
 
-Fungsi `coord_of(α)` mengembalikan `(α.framework, ν, τ)` —
-langsung dari tabel pencarian.
+Fungsi `coord_of(α)` mengembalikan `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }`
+dengan `origin` berupa `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`;
+panggil `coord_label(c)` untuk memproyeksikan `Maybe<MsfsLabel>` (`{ ordinal, tau }`).
 
 ---
 
 ## 5. Proyeksi `theorem_coord` {#5-the-theoremcoord-projection}
 
 Sebuah teorema biasanya bergantung pada **beberapa** aksioma kerangka kerja.
-`theorem_coord` memproyeksikan daftar koordinat MSFS ke
-batas atas dalam kisi `(Set<Framework>, Ordinal, TauFlag)`:
+`theorem_coord` melipat daftar koordinat MSFS menjadi sebuah
+`MsfsTheoremCoord`:
 
 ```verum
+public type MsfsLabel is {
+    public ordinal: Ordinal,
+    public tau:     Bool,      // true = intensional, false = ekstensional
+};
+
 public type MsfsTheoremCoord is {
-    frameworks: List<Text>,    // terurut, tanpa duplikat
-    ordinal:    Ordinal,       // supremum dari ketergantungan
-    tau:        Bool,          // ∧ (intensional jhj semua ketergantungan intensional)
+    dependencies:   List<MsfsCoord>,
+    dependency_max: Maybe<MsfsLabel>,
 };
 
 public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+public fn dependency_coords(t: MsfsTheoremCoord) -> List<MsfsCoord>;
+public fn dependency_label(t: MsfsTheoremCoord) -> Maybe<MsfsLabel>;
 ```
 
 Semantik teori-kisi:
 
-- **`frameworks`** — gabungan himpunan nama kerangka kerja per aksioma.
-  Daftar ini adalah *jejaknya* (footprint): fondasi Rich mana yang
-  dihuni bukti tersebut.
-- **`ordinal`** — supremum (lex max) dari ordinal per aksioma.
-  Teorema yang memanggil `lurie_htt` (ω) dan `petz_classification` (2)
-  memiliki ν = ω; yang memanggil `schreiber_dcct` (ω+2) dan `lurie_htt`
-  (ω) memiliki ν = ω+2.
-- **`tau`** — *konjungtif*: teorema bersifat intensional hanya jika
-  setiap ketergantungannya intensional. Satu ketergantungan ekstensional saja
-  membalik seluruh teorema menjadi ekstensional — ekstensionalitas adalah
-  elemen *penyerap* dari konjungsi-τ, mencerminkan fakta metateoretis bahwa
-  suatu aksioma ekstensional dalam konteks mana pun memaksa konsumennya masuk
-  ke irisan ekstensional.
+- **`dependencies`** (`dependency_coords`) — mempertahankan setiap masukan
+  `MsfsCoord` secara berurutan beserta `MsfsCoordOrigin`-nya.
+- **`dependency_max.ordinal`** — supremum (lex max) dari ordinal per aksioma
+  ketika setiap ketergantungan memiliki label yang valid. Teorema yang memanggil
+  `lurie_htt` (ω) dan `petz_classification` (2) memiliki ν = ω; yang memanggil
+  `schreiber_dcct` (ω+2) dan `lurie_htt` (ω) memiliki ν = ω+2.
+- **`dependency_max.tau`** — *konjungtif*: teorema bersifat intensional
+  hanya jika setiap ketergantungannya intensional. Satu ketergantungan
+  ekstensional saja membalik seluruh teorema menjadi ekstensional — ekstensionalitas adalah
+  elemen *penyerap* dari konjungsi-τ.
 
-Teorema tanpa ketergantungan mendarat di `(∅, 0, intensional)` —
-elemen bawah kisi tersebut, cocok dengan garis dasar khusus-kernel.
+Masukan kosong — atau daftar masukan apa pun yang berisi entri `Unregistered`,
+`MetaClassifier`, atau ordinal tidak valid — mengembalikan
+`dependency_max: Maybe.None` (`"Empty inputs have no maximum"`).
 
 ### 5.1 Contoh pengerjaan {#5-1-worked-example}
 
@@ -228,14 +235,17 @@ deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monoton
 
 let agg: MsfsTheoremCoord = theorem_coord(deps);
 
-// sup atas { ω, ω+2, 2 } = ω+2
-assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+// sup atas { ω, ω+2, 2 } = ω+2, dan petz_classification bersifat ekstensional (tau = false)
+match dependency_label(agg.clone()) {
+    Maybe.Some(label) => {
+        assert(ord_eq(label.ordinal, ord_omega_plus(2)));
+        assert(!label.tau);
+    },
+    Maybe.None => panic("expected complete dependency label"),
+}
 
-// petz_classification bersifat ekstensional ⇒ seluruh teorema bersifat ekstensional
-assert(!agg.tau);
-
-// Tiga kerangka kerja tercatat.
-assert(agg.frameworks.len() == 3);
+// Tiga ketergantungan tercatat.
+assert(dependency_coords(agg).len() == 3);
 ```
 
 ---
@@ -245,16 +255,17 @@ assert(agg.frameworks.len() == 3);
 `verum audit --coord` menelusuri setiap penanda `@framework(name, "citation")`
 dalam proyek (teorema, lema, korolari, aksioma) dan
 memproyeksikan setiap kerangka kerja unik ke koordinat `(Framework, ν, τ)`
-miliknya. Keluaran polos mengelompokkan berdasarkan kerangka kerja dengan spanduk ν / τ;
-keluaran JSON memancarkan pasangan `(omega_coefficient, finite_offset)` terstruktur
-sehingga konsumen dapat mengurutkan secara leksikografis tanpa mengurai ulang
-perenderan Unicode.
+miliknya. Keluaran polos mengelompokkan berdasarkan kerangka kerja dengan bagian ringkasan
+per-teorema; keluaran JSON (`schema_version: 3`) memancarkan `parsed_files`,
+`skipped_files`, `frameworks` (masing-masing dengan `origin` serta pasangan terstruktur
+`ordinal_omega_coefficient` / `ordinal_finite_offset`),
+`per_theorem`, `malformed`, dan `invalid_verify`:
 
 ```bash
 $ verum audit --coord
          --> Computing MSFS coordinate (Framework, ν, τ) per theorem
 
-MSFS coordinate (Framework, ν, τ) per theorem
+Declared MSFS framework labels (Framework, ν, τ)
 ──────────────────────────────────────────────────
   Parsed 1 .vr file(s), skipped 0 unparseable file(s).
 
@@ -277,10 +288,13 @@ Keluaran JSON (terpotong):
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
+  "parsed_files": 1,
+  "skipped_files": 0,
   "frameworks": [
     {
       "framework": "lurie_htt",
+      "origin": "catalogue",
       "ordinal": "ω",
       "ordinal_omega_coefficient": 1,
       "ordinal_finite_offset": 0,
@@ -294,7 +308,10 @@ Keluaran JSON (terpotong):
         }
       ]
     }
-  ]
+  ],
+  "per_theorem": [],
+  "malformed": [],
+  "invalid_verify": []
 }
 ```
 

@@ -5,7 +5,7 @@ description: "Attestazione per singolo passo dello scarico nel kernel per i sei 
 slug: "/it/docs/verification/codegen-attestation"
 locale: "it"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Attestazione della generazione di codice — compilazione verificata in stile CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -277,7 +277,7 @@ Il tracciamento della meccanizzazione per area risiede in `verum_kernel::mechani
 e `verum_kernel::codegen_attestation`, esposto tramite tre flag di audit:
 
 - `verum audit --htt-roadmap` — tabella di copertura della meccanizzazione della
-  Higher Topos Theory di Lurie (`Mechanised`, `Partial`, `AxiomCited`, `Pending`).
+  Higher Topos Theory di Lurie (`Mechanised`, `Partial`, `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — tabella di copertura della meccanizzazione delle
   categorie localmente presentabili di Adámek-Rosický.
 - `verum audit --codegen-attestation` — tracciatore dell'attestazione di codegen per singolo passo

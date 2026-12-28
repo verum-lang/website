@@ -177,17 +177,21 @@ types cache to the same sort.
 
 ## How the registry is populated
 
-At the start of each verify pass, `verify_cmd::verify_module`
-walks every `ItemKind::Type` with a `TypeDeclBody::Variant` body
-and collects two things:
+At the start of each proof-verification pass,
+`proof_verification::variants::ProofVariants::collect` walks local and
+publicly mounted `ItemKind::Type` declarations with a
+`TypeDeclBody::Variant` body, then `ProofVariants::register_theorems`
+populates the `ProofSearchEngine`:
 
-1. A list of **disjointness axioms** (N·(N−1)/2 per variant type).
-   Passed to the proof engine via `register_axiom`; asserted on
-   every `try_smt_discharge` solver context.
-2. A **(type-name, ctor-names)** registry. Registered on the
-   engine via `register_variant_type`; consulted by the
-   hypothesis-elaboration pass (`variant_exhaustiveness_hypotheses`)
-   when a theorem parameter is typed as a variant.
+1. **Local finite nullary variants** (`FiniteVariant::from_declaration`
+   with `constructors.len() > 1`) are registered via
+   `engine.register_local_variant(finite)`, supplying pairwise
+   constructor disjointness and closed exhaustiveness on every
+   `try_smt_discharge` solver context.
+2. **Other variant types** are registered via
+   `engine.register_variant_type(name, constructors)` and consulted by
+   the hypothesis-elaboration pass when a theorem parameter is typed as
+   a variant.
 
 No stdlib hardcoding — the same machinery applies
 indistinguishably to user-defined types, stdlib types
@@ -214,13 +218,12 @@ missing variant as a counterexample.
 
 ## Implementation pointers
 
-* `proof_verification` module:
-  * `variant_disjointness_axioms(module)` — axiom emission.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — per-theorem
-    hypothesis elaboration.
+* `proof_verification::variants` module (`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — collects local and mounted variant declarations.
+  * `ProofVariants::register_theorems(engine)` — registers finite local variants and variant types on the proof search engine.
+  * `ProofVariants::register_reflection(registry)` — registers variant type names for refinement reflection.
 * `proof_search` module:
-  * `ProofSearchEngine::register_axiom` — module-level axiom
-    channel.
+  * `ProofSearchEngine::register_local_variant` — finite-variant disjointness and exhaustiveness registration.
   * `ProofSearchEngine::register_variant_type` — variant registry.
   * `try_smt_discharge` — assertion site.
 * `translate` module:

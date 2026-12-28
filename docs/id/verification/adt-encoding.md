@@ -4,7 +4,7 @@ title: "Tipe Data Aljabar"
 description: "Dokumentasi Verum: Tipe Data Aljabar."
 locale: "id"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/id/docs/verification/adt-encoding"
 ---
 
@@ -180,17 +180,21 @@ di-cache ke sort yang sama.
 
 ## Cara registri diisi {#how-the-registry-is-populated}
 
-Di awal setiap lintasan verifikasi, `verify_cmd::verify_module`
-menelusuri setiap `ItemKind::Type` dengan badan `TypeDeclBody::Variant`
-dan mengumpulkan dua hal:
+Di awal setiap lintasan verifikasi bukti,
+`proof_verification::variants::ProofVariants::collect` menelusuri
+deklarasi `ItemKind::Type` lokal maupun yang di-mount secara publik dengan
+badan `TypeDeclBody::Variant`, lalu `ProofVariants::register_theorems`
+mengisi `ProofSearchEngine`:
 
-1. Daftar **aksioma keterpisahan** (N·(N−1)/2 per tipe varian).
-   Diteruskan ke mesin pembuktian melalui `register_axiom`; ditegaskan pada
-   setiap konteks *solver* `try_smt_discharge`.
-2. Registri **(type-name, ctor-names)**. Didaftarkan pada
-   mesin melalui `register_variant_type`; dikonsultasikan oleh lintasan
-   elaborasi hipotesis (`variant_exhaustiveness_hypotheses`)
-   ketika parameter teorema bertipe sebagai varian.
+1. **Varian nol-argumen berhingga lokal** (`FiniteVariant::from_declaration`
+   dengan `constructors.len() > 1`) didaftarkan melalui
+   `engine.register_local_variant(finite)`, menyediakan keterpisahan
+   konstruktor berpasangan dan kelengkapan tertutup pada setiap konteks
+   *solver* `try_smt_discharge`.
+2. **Tipe varian lainnya** didaftarkan melalui
+   `engine.register_variant_type(name, constructors)` dan dikonsultasikan oleh
+   lintasan elaborasi hipotesis ketika parameter teorema bertipe sebagai
+   varian.
 
 Tidak ada penulisan permanen pustaka standar — perangkat yang sama berlaku
 tanpa pembedaan untuk tipe buatan pengguna, tipe pustaka standar
@@ -217,13 +221,12 @@ varian yang hilang sebagai contoh penyangkal.
 
 ## Petunjuk implementasi {#implementation-pointers}
 
-* Modul `proof_verification`:
-  * `variant_disjointness_axioms(module)` — emisi aksioma.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — elaborasi hipotesis
-    per teorema.
+* Modul `proof_verification::variants` (`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — mengumpulkan deklarasi varian lokal dan yang di-mount.
+  * `ProofVariants::register_theorems(engine)` — mendaftarkan varian lokal berhingga dan tipe varian pada mesin pencarian bukti.
+  * `ProofVariants::register_reflection(registry)` — mendaftarkan nama tipe varian untuk refleksi penyempurnaan.
 * Modul `proof_search`:
-  * `ProofSearchEngine::register_axiom` — saluran aksioma tingkat
-    modul.
+  * `ProofSearchEngine::register_local_variant` — pendaftaran keterpisahan dan kelengkapan varian-berhingga.
   * `ProofSearchEngine::register_variant_type` — registri varian.
   * `try_smt_discharge` — titik penegasan.
 * Modul `translate`:

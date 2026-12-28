@@ -4,7 +4,7 @@ title: Diakrisis-Brückenregister
 description: "Vertrauensgrenz-Schnittstelle — explizite, benannte Admits, die durch Preprints blockierte typentheoretische Resultate im Verum-Kernel sichtbar machen."
 locale: "de"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/de/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -277,18 +277,9 @@ noch nicht freigeschaltet ist. Siehe [Beweisexport](proof-export.md) für die
 Zulassungsanforderungen und die aktuell freigeschalteten Ziele (`typed-ir` und
 `owl2-fs`).
 
-Innerhalb der internen Rendering-Komponenten von `verum_codegen::proof_export`
-werden Brücken-Admits als explizite Annahmen auf Zielebene statt als
-versteckte Ableitungen dargestellt:
-
-| Ziel-Renderer | Darstellung eines Brücken-Admits |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (Symbol ohne Rumpf) |
-| Metamath | `$a`-Axiomanweisung am entsprechenden Label |
-
+`crates/verum_codegen/src/proof_export.rs` senkt derzeit `CoreTerm`-Ausdrücke
+ab (`CoreTerm::Axiom { name, .. }` wird nur mit dem Symbolnamen emittiert)
+und enthält keine `BridgeId`- oder `BridgeAudit`-spezifische Rendering-Logik.
 Bis der fremdsprachige Beweisexport vollständige Aussageerhaltung und das Replay
 durch den Ziel-Prüfer erfüllt, bleibt `verum audit --bridge-admits` der
 maßgebliche Audit-Pfad für Brückenannahmen.

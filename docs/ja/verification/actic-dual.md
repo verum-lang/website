@@ -4,7 +4,7 @@ title: "OC / DC 双対標準ライブラリ (Actic)"
 description: "Verum ドキュメント: OC / DC 双対標準ライブラリ (Actic)。"
 locale: "ja"
 canonicalId: "verification/actic-dual"
-canonicalSha256: "503fdfed7719e2af"
+canonicalSha256: "07849019cb695f89"
 slug: "/ja/docs/verification/actic-dual"
 ---
 
@@ -167,7 +167,7 @@ public fn canonicalise(e: Enactment) -> Enactment;
 public fn gauge_equivalent(a: Enactment, b: Enactment) -> Bool;
 ```
 
-`canonicalise` は隣接する観測の連続を縮約し（`ε_observe ∘ ε_observe = ε_observe` のべき等性）、活性化ランクとアーティキュレーションを保存します。`gauge_equivalent` は両辺を正準形へ還元することで同値性を判定します。
+`canonicalise` は隣接する観測の連続を縮約し（`ε_observe ∘ ε_observe = ε_observe` のべき等性）、`steps` が非空のときには `activation_rank` を保存し（`steps` が空のときは `activation_rank = 0` にリセットします）、アーティキュレーションを保存します。`gauge_equivalent` は両辺を正準形へ還元することで同値性を判定します。
 
 ### 4.4 ε-監査 {#4-4-ε-audit}
 
@@ -311,6 +311,6 @@ fn main() {
 | `verum_kernel::diakrisis_bridge` | K-Round-Trip の普遍的正準化のための信頼境界。各 `BridgeId` admit は特定の Diakrisis プレプリント結果（段落＋定理番号）を指定します — 例：`BridgeId::ConfluenceOfModalRewrite` は Diakrisis Theorem 16.10 を引用します。プレプリントが確定しその結果が構造的アルゴリズムとして実装されると、対応する admit は削除され、呼び出し箇所は導出可能になった補題に対して再検証されます。 |
 | `verum_kernel::adjoint_functor` | 随伴対 L ⊣ R — α ⊣ ε 対がインスタンス化する圏論的基盤。 |
 
-`verum audit --bridge-discharge` および `verum audit --bridge-admits` ゲートはアクティブなすべての BridgeId admit を列挙し、リリースごとに IOU マニフェストを可視化することで、どの Diakrisis プレプリント結果がまだ admit されており、どれが解決（discharge）されたかをユーザーが追跡できるようにします。[監査プロトコル](../architecture-types/audit-protocol.md)を参照してください。
+`verum audit --bridge-admits` ゲートはアクティブなすべての `BridgeId` admit（`verum_kernel::round_trip::enumerate_bridge_admits`）を列挙し、リリースごとに IOU マニフェストを可視化することで、どの Diakrisis プレプリント結果がまだ admit されており、どれが解決（discharge）されたかをユーザーが追跡できるようにします。これとは別に、`verum audit --bridge-discharge` は `apply kernel_*_strict(args)` の呼び出し箇所を走査し、リテラル引数の呼び出しを `verum_kernel::dispatch_intrinsic` を通じてリプレイします。[監査プロトコル](../architecture-types/audit-protocol.md)を参照してください。
 
 - Diakrisis Ch 12-actic — このレイヤーが実装する上流仕様。主要章：Ch 02（AC プリミティブと ε プリミティブ一覧）、Ch 04（108.T 双対定理）、Ch 09（このモジュールが一字一句従っている Verum 標準ライブラリマッピング処方）。

@@ -4,7 +4,7 @@ title: Diakrisis Köprü Listesi
 description: "Güvenilir sınır yüzeyi — ön baskıya bağlı tür kuramsal sonuçları Verum çekirdeğine görünür kılan açık, adlandırılmış kabuller."
 locale: "tr"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/tr/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -276,18 +276,9 @@ hedeflerini (`lean`, `coq`, `agda`, `dedukti` ve `metamath`) **reddeder**
 (`typed-ir` ve `owl2-fs`) için [Kanıt Dışa Aktarımı](proof-export.md)
 sayfasına bakın.
 
-Dahili `verum_codegen::proof_export` işleme bileşenlerinin içinde köprü
-kabulleri gizli türetimler yerine açık hedef düzeyi varsayımlar olarak
-temsil edilir:
-
-| Hedef işleyici | Bir köprü kabulünün temsili |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...` (gövdesiz sembol) |
-| Metamath | İlgili etikette `$a` aksiyom deyimi |
-
+`crates/verum_codegen/src/proof_export.rs` şu anda `CoreTerm` ifadelerini
+(`CoreTerm::Axiom { name, .. }` yalnızca sembol adıyla üretilir) indirger
+ve `BridgeId` veya `BridgeAudit`'e özgü bir işleme mantığı içermez.
 Dış kanıt dışa aktarımı tam ifade korumayı ve hedef denetleyici yeniden
 oynatımını sağlayana kadar köprü varsayımları için yetkili denetim izi
 `verum audit --bridge-admits` komutudur.

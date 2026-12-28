@@ -4,7 +4,7 @@ title: Axiomas de marco
 description: "Postulación de resultados matemáticos externos como axiomas confiables con atribución explícita y enumeración de la frontera de confianza resultante mediante verum audit --framework-axioms."
 locale: "es"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/es/docs/verification/framework-axioms"
 ---
 
@@ -99,21 +99,22 @@ Dos argumentos, siempre en este orden:
 
    | Identificador             | Fuente                                                    | Archivo stdlib                                       | Axiomas |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|--------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8       |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7       |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5       |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Theorem 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8       |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4       |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8       |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4       |
-   | `diakrisis`               | Teoremas fundacionales de Diakrisis (núcleo de dualidad 108.T α/ε) | `core/math/frameworks/diakrisis.vr`                  | 6       |
+   | `diakrisis`               | Teoremas fundacionales de Diakrisis (núcleo de dualidad 108.T α/ε) | `core/math/frameworks/diakrisis.vr`                  | 5       |
    | `diakrisis_acts`          | Elenco de actos de Diakrisis (acciones de Articulation Calculus) | `core/math/frameworks/diakrisis_acts.vr`             | 16      |
    | `diakrisis_biadjunction`  | Teoremas de biadjunción de Diakrisis                      | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2       |
    | `diakrisis_extensions`    | Extensiones fundacionales de Diakrisis                    | `core/math/frameworks/diakrisis_extensions.vr`       | 4       |
-   | `diakrisis_stack_model`   | Teoremas del modelo de pila de Diakrisis                  | `core/math/frameworks/diakrisis_stack_model.vr`      | 6       |
+   | `diakrisis_stack_model`   | Teoremas del modelo de pila de Diakrisis                  | `core/math/frameworks/diakrisis_stack_model.vr`      | 5       |
 
-   La biblioteca estándar proporciona **71 axiomas de marco en 11 marcos
-   de un solo archivo** bajo `core/math/frameworks/`, junto con paquetes de
-   marcos multimódulo (`owl2_fs/`, `msfs/` y `bounded_arithmetic/`).
+   La biblioteca estándar proporciona **68 axiomas de marco en 11 marcos
+   de un solo archivo** bajo `core/math/frameworks/` (más 2 axiomas en
+   `core/math/frameworks/registry.vr`), junto con paquetes de marcos
+   multimódulo (`owl2_fs/`, `msfs/` y `bounded_arithmetic/`).
    Añadir un nuevo marco consiste en colocar un nuevo archivo en
    `core/math/frameworks/` y citarlo desde las pruebas. La CLI de auditoría los
    descubre automáticamente; `verum audit --framework-axioms` enumera el

@@ -5,7 +5,7 @@ slug: "/vi/docs/category/verification"
 description: "Tài liệu Verum: Kiểm chứng."
 locale: "vi"
 canonicalId: "verification/index"
-canonicalSha256: "2765276722ad24da"
+canonicalSha256: "2e168a92b84fdc60"
 ---
 
 # Kiểm chứng trong Verum {#verification-in-verum}
@@ -98,7 +98,7 @@ Kiểu liệt kê ba giá trị định nghĩa trong `verum_verification::level`
 |------------|--------------------------------------------------------|--------------------------------------------------------------------------------|
 | `Runtime`  | Kiểm tra khi thực thi; không yêu cầu chứng minh.       | Biên dịch các kiểm tra tinh chỉnh thành chốt chặn bytecode. Không gọi SMT.     |
 | `Static`   | Chứng minh ở thời gian biên dịch; lỗi dựng nếu chứng minh thất bại. | Gọi SMT; báo cáo thất bại qua đường ống chẩn đoán.                |
-| `Proof`    | Chứng minh ở thời gian biên dịch VÀ phát sinh chứng chỉ. | Gọi SMT, phát lại qua nhân tin cậy, ghi chứng chỉ ra đĩa.                      |
+| `Proof`    | Chứng minh ở thời gian biên dịch VÀ phát sinh chứng chỉ. | Gọi SMT hoặc chứng minh chiến thuật; các hạng tử chứng minh gốc đóng (`.vproof` / `verum-native/1`) được nhân kiểm tra, còn các vết bộ giải SMT mờ đục bị `replay_smt_cert` từ chối với `KernelError::UnsupportedSmtCertificate`. |
 
 Việc chọn cấp độ áp dụng theo từng khai báo, từng tệp, hoặc từng dự án.
 Trình biên dịch mặc định dùng `Static` cho mã có kiểu tinh chỉnh và
@@ -134,8 +134,11 @@ chứng minh và SMT (`fast`, `complexity_typed`, `formal`, `proof`, `thorough`,
 `reliable`, `certified`, `coherent_static`, `coherent_runtime`,
 `coherent`, `synthesize`) đều chiếu lên `Proof`, trong khi định tuyến chi tiết
 và chính sách giới hạn thời gian/kiểm chứng chéo được điều phối bởi `VerifyStrategy`.
-Trình biên dịch từ chối tên chiến lược không xác định ngay tại thời điểm phân tích
-cú pháp và xác thực cấu hình thay vì bỏ qua âm thầm.
+Các bộ chuyển đổi định kiểu ở hạ nguồn (`VerifyStrategy::from_attribute_value`,
+`VerificationLevel::from_annotation`, `VerifyAttr::from_attribute`) và
+các cờ CLI `--mode` / `--ladder` / `--coord` từ chối tên chiến lược không xác định
+thay vì bỏ qua âm thầm (bộ phân tích cú pháp bề mặt và
+`Manifest::validate()` thô chấp nhận các dạng thuộc tính/chuỗi tùy ý).
 
 ---
 
@@ -381,22 +384,23 @@ kiểm toán được.
 ## 6. DSL chiến thuật {#6-the-tactic-dsl}
 
 Một khối `proof { … }` là một chương trình nhỏ tạo ra một hạng thức nhân
-theo từng bước. Văn phạm nhận diện 22 dạng chiến thuật dựng sẵn
-(tham chiếu đầy đủ tại [Chứng minh](./proofs.md)):
+theo từng bước. Các dạng chiến thuật dựng sẵn được nhận diện bởi `grammar/verum.ebnf`
+và `verum_fast_parser` (tham chiếu đầy đủ tại [Chứng minh](./proofs.md)):
 
 **Thủ tục quyết định**: `auto`, `smt`, `omega`, `ring`, `field`,
-`simp`, `blast`, `decide`.
+`simp`, `blast`, `trivial`, `contradiction`, `unfold`, `exact`.
 
-**Cấu trúc**: `assumption`, `intro`, `split`, `left`, `right`,
-`exists`, `witness`, `case`, `induction`.
+**Cấu trúc**: `assumption`, `intro` / `intros`, `split`, `left`,
+`right`, `exists`, `witness`, `cases`, `induction`.
 
-**Lập phương / HoTT**: `refl`, `transport`, `path`, `glue`, `hcomp`.
+**Lập phương / HoTT**: `cubical`, `category_simp`, `category_law`,
+`descent_check` (cùng `refl` cho tính phản xạ).
 
-**Bộ tổ hợp**: `try`, `first`, `repeat`, `then`, `all`, `fail`,
-`orelse`, `;`, `|`.
+**Bộ tổ hợp**: `try` / `try ... else`, `first`, `repeat`, `all_goals`,
+`focus`, `fail`, `;`, `|`.
 
 **Dựng khung chứng minh**: `have`, `show`, `suffices`, `let`, `obtain`,
-`calc`, `using`, `apply`, `rewrite`.
+`calc`, `apply`, `rewrite` (bổ ngữ `using` bị từ chối trên các chiến thuật chứng minh).
 
 **Lối thoát**: `admit` (giả định mục tiêu, được đánh dấu trong chứng chỉ),
 `sorry` (giả định mục tiêu). Sử dụng `verum audit --proof-honesty` và

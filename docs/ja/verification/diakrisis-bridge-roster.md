@@ -4,7 +4,7 @@ title: "Diakrisis ブリッジ・ロスター"
 description: "信頼境界サーフェス — プレプリント待ちの型理論的結果を Verum カーネルへ公開する、明示的で名前付きの admit 機構。"
 locale: "ja"
 canonicalId: "verification/diakrisis-bridge-roster"
-canonicalSha256: "480f10170612960f"
+canonicalSha256: "df409f4f013cb542"
 slug: "/ja/docs/verification/diakrisis-bridge-roster"
 ---
 
@@ -180,16 +180,7 @@ per-theorem footprint:
 
 `verum export` は現在、厳密な言明保存型のプロジェクト変換がまだ有効化されていないため、出力ファイルを作成・変更する前に外部証明ターゲット（`lean`、`coq`、`agda`、`dedukti`、および `metamath`）を**拒否**します（終了コード `106`）。受理要件および現在有効なターゲット（`typed-ir` と `owl2-fs`）については[証明エクスポート](proof-export.md)を参照してください。
 
-内部の `verum_codegen::proof_export` レンダリングコンポーネント内では、ブリッジ admit は暗黙の導出ではなく明示的なターゲットレベルの仮定として表現されます：
-
-| ターゲットレンダラ | ブリッジ admit の表現 |
-|---|---|
-| Lean 4 | `axiom diakrisis_16_10 : ...` |
-| Coq | `Axiom diakrisis_16_10 : ...` |
-| Agda | `postulate diakrisis-16-10 : ...` |
-| Dedukti | `diakrisis_16_10 : ...`（本体なしシンボル） |
-| Metamath | 対応するラベルにおける `$a` 公理文 |
-
+`crates/verum_codegen/src/proof_export.rs` は現在、`CoreTerm` 式をローワリングしており（`CoreTerm::Axiom { name, .. }` はシンボル名のみで出力されます）、`BridgeId` や `BridgeAudit` 固有のレンダリングロジックは含まれていません。
 外部証明エクスポートが完全な言明保存とターゲットチェッカーのリプレイを満たすまで、`verum audit --bridge-admits` がブリッジ仮定に関する権威ある監査証跡となります。
 
 ## ブリッジを構造アルゴリズムへ昇格させる {#v3-promotion-roadmap}

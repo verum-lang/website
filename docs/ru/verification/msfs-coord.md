@@ -4,7 +4,7 @@ title: "Координата MSFS (Framework, ν, τ)"
 description: "Документация Verum: координата MSFS (Framework, ν, τ)."
 locale: "ru"
 canonicalId: "verification/msfs-coord"
-canonicalSha256: "f07f11fdb1576129"
+canonicalSha256: "c10ad16c124fab5f"
 slug: "/ru/docs/verification/msfs-coord"
 ---
 
@@ -148,9 +148,11 @@ ord_omega_times_plus(n, k)   // ω·n + k
 | `baez_dolan` | ω + 1 | n-категории с гипотезой стабилизации. |
 | `owl2_fs` | 1 | Разрешимый фрагмент SROIQ DL; логика первого порядка с ограниченной модальной глубиной. |
 
-Пользовательские фреймворки по умолчанию получают `(0, intensional)`. Таблица
-является *курируемой* — фреймворки сообщества запрашивают записи через
-стандартный конвейер регистрации `@framework`.
+Неизвестные / пользовательские фреймворки отображаются в `MsfsCoordOrigin.Unregistered`
+(а `"diakrisis"` отображается в `MsfsCoordOrigin.MetaClassifier`), для которых
+`coord_label()` возвращает `Maybe.None` вместо кортежа `(0, intensional)` по
+умолчанию. Курируемый каталог в `core/theory_interop/coord.vr` в настоящее время
+охватывает 28 записей фреймворков плюс `"diakrisis"`.
 
 ---
 
@@ -176,45 +178,50 @@ ord_omega_times_plus(n, k)   // ω·n + k
 | `baez_dolan` | intensional | n-категорная инфраструктура интенсиональна. |
 | `owl2_fs` | intensional | Синтаксическое дерево DL несёт интенсиональную информацию о путях. |
 
-Функция `coord_of(α)` возвращает `(α.framework, ν, τ)` —
-напрямую из таблицы поиска.
+Функция `coord_of(α)` возвращает `MsfsCoord { framework: Text, origin: MsfsCoordOrigin }`,
+где `origin` имеет вид `Catalogue(Ordinal, Bool) | Supplied(Ordinal, Bool) | Unregistered | MetaClassifier`;
+вызовите `coord_label(c)` для проекции `Maybe<MsfsLabel>` (`{ ordinal, tau }`).
 
 ---
 
 ## 5. Проекция `theorem_coord` {#5-the-theoremcoord-projection}
 
 Теорема обычно зависит от **нескольких** аксиом фреймворков.
-`theorem_coord` проецирует список координат MSFS на
-верхнюю грань в решётке `(Set<Framework>, Ordinal, TauFlag)`:
+`theorem_coord` сворачивает список координат MSFS в
+`MsfsTheoremCoord`:
 
 ```verum
+public type MsfsLabel is {
+    public ordinal: Ordinal,
+    public tau:     Bool,      // true = интенсиональный, false = экстенсиональный
+};
+
 public type MsfsTheoremCoord is {
-    frameworks: List<Text>,    // отсортированный, без дубликатов
-    ordinal:    Ordinal,       // sup по зависимостям
-    tau:        Bool,          // ∧ (интенсиональна т. и т. т., когда все зависимости интенсиональны)
+    dependencies:   List<MsfsCoord>,
+    dependency_max: Maybe<MsfsLabel>,
 };
 
 public fn theorem_coord(coords: List<MsfsCoord>) -> MsfsTheoremCoord;
+public fn dependency_coords(t: MsfsTheoremCoord) -> List<MsfsCoord>;
+public fn dependency_label(t: MsfsTheoremCoord) -> Maybe<MsfsLabel>;
 ```
 
 Теоретико-решёточная семантика:
 
-- **`frameworks`** — теоретико-множественное объединение имён фреймворков по всем аксиомам.
-  Этот список является *охватом* (footprint): какие богатые основания населяет
-  доказательство.
-- **`ordinal`** — супремум (лексикографический максимум) ординалов по всем аксиомам.
-  Теорема, использующая `lurie_htt` (ω) и `petz_classification` (2),
-  имеет ν = ω; использующая `schreiber_dcct` (ω+2) и `lurie_htt`
-  (ω), имеет ν = ω+2.
-- **`tau`** — *конъюнктивная* величина: теорема интенсиональна только в том случае, если
-  интенсиональна каждая зависимость. Единственная экстенсиональная зависимость
-  переключает всю теорему в экстенсиональную — экстенсиональность является
-  *поглощающим* элементом τ-конъюнкции, отражая тот
-  метатеоретический факт, что экстенсиональная аксиома в любом контексте
-  вынуждает своего потребителя перейти в экстенсиональный срез.
+- **`dependencies`** (`dependency_coords`) — сохраняет каждый входной
+  `MsfsCoord` по порядку вместе с его `MsfsCoordOrigin`.
+- **`dependency_max.ordinal`** — супремум (лексикографический максимум) ординалов
+  по всем аксиомам, когда каждая зависимость имеет допустимую метку. Теорема,
+  использующая `lurie_htt` (ω) и `petz_classification` (2), имеет ν = ω;
+  использующая `schreiber_dcct` (ω+2) и `lurie_htt` (ω), имеет ν = ω+2.
+- **`dependency_max.tau`** — *конъюнктивная* величина: теорема интенсиональна
+  только в том случае, если интенсиональна каждая зависимость. Единственная
+  экстенсиональная зависимость переключает всю теорему в экстенсиональную —
+  экстенсиональность является *поглощающим* элементом τ-конъюнкции.
 
-Теоремы с пустым набором зависимостей попадают в `(∅, 0, intensional)` —
-наименьший элемент решётки, соответствующий базовому уровню только ядра.
+Пустые входные данные — или любой входной список, содержащий запись
+`Unregistered`, `MetaClassifier` или недопустимый ординал — возвращают
+`dependency_max: Maybe.None` (`"Empty inputs have no maximum"`).
 
 ### 5.1 Разобранный пример {#5-1-worked-example}
 
@@ -229,14 +236,17 @@ deps.push(coord_of(articulation_new("petz_classification", "Petz 1996", "monoton
 
 let agg: MsfsTheoremCoord = theorem_coord(deps);
 
-// sup над { ω, ω+2, 2 } = ω+2
-assert(ord_eq(agg.ordinal.clone(), ord_omega_plus(2)));
+// sup над { ω, ω+2, 2 } = ω+2, а petz_classification экстенсионален (tau = false)
+match dependency_label(agg.clone()) {
+    Maybe.Some(label) => {
+        assert(ord_eq(label.ordinal, ord_omega_plus(2)));
+        assert(!label.tau);
+    },
+    Maybe.None => panic("expected complete dependency label"),
+}
 
-// petz_classification экстенсионален ⇒ вся теорема экстенсиональна
-assert(!agg.tau);
-
-// Записаны три фреймворка.
-assert(agg.frameworks.len() == 3);
+// Записаны три зависимости.
+assert(dependency_coords(agg).len() == 3);
 ```
 
 ---
@@ -246,16 +256,17 @@ assert(agg.frameworks.len() == 3);
 `verum audit --coord` обходит каждый маркер `@framework(name, "citation")`
 в проекте (теоремы, леммы, следствия, аксиомы) и
 проецирует каждый уникальный фреймворк в его координату `(Framework, ν, τ)`.
-Обычный вывод группирует по фреймворку с заголовком ν / τ;
-вывод JSON выдаёт структурированную пару `(omega_coefficient,
-finite_offset)`, чтобы потребители могли сортировать лексикографически без повторного разбора
-юникодного представления.
+Обычный вывод группирует по фреймворку с разделом сводки по каждой теореме;
+вывод JSON (`schema_version: 3`) выдаёт `parsed_files`,
+`skipped_files`, `frameworks` (каждый с `origin` и структурированной парой
+`ordinal_omega_coefficient` / `ordinal_finite_offset`),
+`per_theorem`, `malformed` и `invalid_verify`:
 
 ```bash
 $ verum audit --coord
          --> Computing MSFS coordinate (Framework, ν, τ) per theorem
 
-MSFS coordinate (Framework, ν, τ) per theorem
+Declared MSFS framework labels (Framework, ν, τ)
 ──────────────────────────────────────────────────
   Parsed 1 .vr file(s), skipped 0 unparseable file(s).
 
@@ -278,10 +289,13 @@ MSFS coordinate (Framework, ν, τ) per theorem
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 3,
+  "parsed_files": 1,
+  "skipped_files": 0,
   "frameworks": [
     {
       "framework": "lurie_htt",
+      "origin": "catalogue",
       "ordinal": "ω",
       "ordinal_omega_coefficient": 1,
       "ordinal_finite_offset": 0,
@@ -295,7 +309,10 @@ MSFS coordinate (Framework, ν, τ) per theorem
         }
       ]
     }
-  ]
+  ],
+  "per_theorem": [],
+  "malformed": [],
+  "invalid_verify": []
 }
 ```
 

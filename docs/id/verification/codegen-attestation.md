@@ -5,7 +5,7 @@ description: "Atestasi pelunasan kernel per-lintasan untuk enam lintasan codegen
 slug: "/id/docs/verification/codegen-attestation"
 locale: "id"
 canonicalId: "verification/codegen-attestation"
-canonicalSha256: "19a3d23f01eaab0d"
+canonicalSha256: "9aa1cb8f725cb000"
 ---
 
 # Atestasi codegen — kompilasi terverifikasi bergaya CompCert {#codegen-attestation-compcert-style-verified-compilation}
@@ -279,7 +279,7 @@ Pelacakan mekanisasi per area berada di `verum_kernel::mechanisation_roadmap`
 dan `verum_kernel::codegen_attestation`, dimunculkan melalui tiga flag audit:
 
 - `verum audit --htt-roadmap` — tabel cakupan mekanisasi
-  Lurie Higher Topos Theory (`Mechanised`, `Partial`, `AxiomCited`, `Pending`).
+  Lurie Higher Topos Theory (`Mechanised`, `Partial`, `SkeletonOnly`, `AxiomCited`, `Pending`).
 - `verum audit --ar-roadmap` — tabel cakupan mekanisasi kategori
   *locally presentable* Adámek-Rosický.
 - `verum audit --codegen-attestation` — pelacak atestasi codegen per lintasan

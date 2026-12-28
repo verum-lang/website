@@ -4,7 +4,7 @@ title: "框架公理"
 description: "將外部數學成果假設為具明確歸屬的可信公理，並透過 verum audit --framework-axioms 列舉所得的可信邊界。"
 locale: "zh-tw"
 canonicalId: "verification/framework-axioms"
-canonicalSha256: "4d582285f7824894"
+canonicalSha256: "ea2e2a129fcd7a03"
 slug: "/zh-tw/docs/verification/framework-axioms"
 ---
 
@@ -80,19 +80,19 @@ axiom petz_monotone<N: Nat>(rho: DensityMatrix<N>) -> Bool
 
    | 識別碼                    | 來源                                                      | 標準程式庫檔案                                       | 公理數 |
    |---------------------------|-----------------------------------------------------------|------------------------------------------------------|-------:|
-   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 8      |
+   | `lurie_htt`               | Lurie, *Higher Topos Theory* (2009)                       | `core/math/frameworks/lurie_htt.vr`                  | 7      |
    | `schreiber_dcct`          | Schreiber, *Differential Cohomology in a Cohesive ∞-Topos* (arXiv:1310.7930) | `core/math/frameworks/schreiber_dcct.vr`             | 5      |
    | `connes_reconstruction`   | Connes (2008) + Connes 2013 Theorem 1.1                   | `core/math/frameworks/connes_reconstruction.vr`      | 8      |
    | `petz_classification`     | Petz, *Monotone metrics on matrix spaces* (1996)          | `core/math/frameworks/petz_classification.vr`        | 4      |
    | `arnold_catastrophe`      | Arnold (1972) + Arnold–Mather (1974) codim ≤ 4            | `core/math/frameworks/arnold_catastrophe.vr`         | 8      |
    | `baez_dolan`              | GPS (1995), Baez–Dolan (1995), Lurie (2009)               | `core/math/frameworks/baez_dolan.vr`                 | 4      |
-   | `diakrisis`               | Diakrisis 基礎定理（108.T α/ε 對偶核心）                  | `core/math/frameworks/diakrisis.vr`                  | 6      |
+   | `diakrisis`               | Diakrisis 基礎定理（108.T α/ε 對偶核心）                  | `core/math/frameworks/diakrisis.vr`                  | 5      |
    | `diakrisis_acts`          | Diakrisis Acts 名錄（Articulation Calculus 作用）         | `core/math/frameworks/diakrisis_acts.vr`             | 16     |
    | `diakrisis_biadjunction`  | Diakrisis 雙伴隨（biadjunction）定理                      | `core/math/frameworks/diakrisis_biadjunction.vr`     | 2      |
    | `diakrisis_extensions`    | Diakrisis 基礎擴展                                        | `core/math/frameworks/diakrisis_extensions.vr`       | 4      |
-   | `diakrisis_stack_model`   | Diakrisis 疊模型（stack-model）定理                       | `core/math/frameworks/diakrisis_stack_model.vr`      | 6      |
+   | `diakrisis_stack_model`   | Diakrisis 疊模型（stack-model）定理                       | `core/math/frameworks/diakrisis_stack_model.vr`      | 5      |
 
-   標準程式庫在 `core/math/frameworks/` 下提供**橫跨 11 個單檔案框架的 71 條框架公理**，以及多模組框架套件（`owl2_fs/`、`msfs/` 與 `bounded_arithmetic/`）。
+   標準程式庫在 `core/math/frameworks/` 下提供**橫跨 11 個單檔案框架的 68 條框架公理**（另於 `core/math/frameworks/registry.vr` 中提供 2 條公理），以及多模組框架套件（`owl2_fs/`、`msfs/` 與 `bounded_arithmetic/`）。
    新增框架只需將新檔案放入 `core/math/frameworks/` 並從證明中引用即可。稽核 CLI 會自動探索這些檔案；`verum audit --framework-axioms` 會列舉完整清冊。
 
    每個標準程式庫檔案都遵循共通的結構：

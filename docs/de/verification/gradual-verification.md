@@ -4,7 +4,7 @@ title: Graduelle Verifikation
 description: "Verum-Dokumentation: Graduelle Verifikation."
 locale: "de"
 canonicalId: "verification/gradual-verification"
-canonicalSha256: "6ba85f22212d1d1f"
+canonicalSha256: "8dbc1463e5fae95b"
 slug: "/de/docs/verification/gradual-verification"
 ---
 
@@ -81,8 +81,8 @@ das *Solver- und Verifikationsentscheidungen* steuert: welches Backend, wie
 aggressiv das Timeout gewählt wird, ob ein Portfolio gegeneinander antritt,
 ob Kreuzvalidierung erforderlich ist, ob operationale Kohärenz durchgesetzt
 wird oder ob das Ziel als Synthese behandelt wird. Definiert in
-`verum_smt::verify_strategy`; der Dispatch liegt in
-`BackendSwitcher::solve_with_strategy`.
+`verum_smt::verify_strategy`; strategiebezogene Switcher-Hilfsfunktionen liegen in
+`verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy`.
 
 Jedes geschriebene `@verify(strategy)`-Attribut wird auf *beide* Schichten
 projiziert — der grobe Gradient steuert die Pipeline, die feine
@@ -109,7 +109,7 @@ hat ein **eigenständiges** operationales Verhalten (ohne Alias-Zusammenlegung v
 | `reliable`          | ω · 2 + 1      | Proof    | `thorough` + zwei Solver-Adapter müssen beide UNSAT liefern; jede Abweichung → UNKNOWN | kritischer Code, Sicherheitsaudits |
 | `certified`         | ω · 2 + 2      | Proof    | `reliable` + Kreuzvalidierung und Kernel-Formationsprüfungen (native Zertifikate nutzen `.vproof` / `verum-native/1`) | sicherheitskritischer Code, kreuzvalidierte Audits |
 | `coherent_static`   | ω · 2 + 3      | Proof    | α-Zertifikat + symbolische ε-Behauptung; polynomiell in `\|P\|·\|φ\|`; CI ≤ 60 s | schwache Kohärenz; Produktions-Fallback |
-| `coherent_runtime`  | ω · 2 + 4      | Hybrid   | α-Zertifikat + Laufzeit-ε-Monitor; spurbeschränkt; CI ≤ 5 min | hybride Kohärenz; Laufzeitüberwachung |
+| `coherent_runtime`  | ω · 2 + 4      | Proof    | α-Zertifikat + Laufzeit-ε-Monitor; spurbeschränkt; CI ≤ 5 min | hybride Kohärenz; Laufzeitüberwachung |
 | `coherent`          | ω · 2 + 5      | Proof    | bidirektionale α/ε-Prüfung über 108.T-Brücke; einfach-exponentiell; CI ≤ 30 min | sicherheitskritischer Code mit voller operationaler Kohärenz |
 | `synthesize`        | ≤ ω · 3 + 1    | Proof    | behandelt das Ziel als Syntheseproblem; Capability-Router leitet an einen synthesefähigen Adapter (SyGuS-basiert) weiter | Programmsynthese, Lückenfüllung, Invariantengenerierung |
 
@@ -162,16 +162,19 @@ Wenn der Compiler `@verify(thorough)` an einer Funktion sieht, läuft folgende K
 
 1. `verum_verification::level::VerificationLevel::from_annotation("thorough") → Proof`
 2. `verum_smt::verify_strategy::VerifyStrategy::from_attribute_value("thorough") → Thorough`
-3. `verum_smt::backend_switcher::BackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
-   setzt `self.current` vorübergehend auf `BackendChoice::Portfolio`, führt
-   jedes fähige Backend parallel aus, akzeptiert den ersten Erfolg und
-   stellt das Backend des Aufrufers wieder her.
+3. `verum_smt::backend_switcher::SmtBackendSwitcher::solve_with_strategy(&obligations, &Thorough)`
+   (aufgerufen durch `verum_verification::ladder_dispatch::dispatch_via_smt_solver`,
+   wenn strukturierte `ast_assertions` übergeben werden; produktive
+   Compiler-Verifikationsphasen instanziieren `SmtBackendSwitcher` noch nicht direkt)
+   wechselt vorübergehend auf `BackendChoice::Portfolio`, führt jedes fähige
+   Backend parallel aus, akzeptiert den ersten Erfolg und stellt das Backend
+   des Aufrufers wieder her.
 
-`certified` durchläuft zusätzlich `solve_cross_validate`, das
-zwei orthogonale Verifikationstechniken ausführt und bei Abweichung einen harten
-Build-Fehler auslöst — ein Solver-Fehler oder eine Kodierungsabweichung in einer
-der beiden Pipelines wird an diesem Gate abgefangen und niemals stillschweigend
-in ein akzeptiertes Theorem übernommen.
+`certified` kombiniert die Portfolio-Ausführung zusätzlich mit
+`verum_smt::portfolio_executor::solve_cross_validate`, das zwei orthogonale
+Verifikationstechniken ausführt und bei Abweichung einen harten Fehler auslöst
+— wodurch Solver- oder Kodierungsabweichungen abgefangen werden, statt in ein
+akzeptiertes Theorem einzufließen.
 
 ### Projektweite Zuordnung {#project-level-mapping}
 

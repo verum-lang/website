@@ -4,7 +4,7 @@ title: "Algebraiczne typy danych"
 description: "Dokumentacja Verum: Algebraiczne typy danych."
 locale: "pl"
 canonicalId: "verification/adt-encoding"
-canonicalSha256: "75d218b70e3c9e18"
+canonicalSha256: "24bfc98ec70b2be0"
 slug: "/pl/docs/verification/adt-encoding"
 ---
 
@@ -184,17 +184,21 @@ tym samym rodzajem.
 
 ## Jak zapełniany jest rejestr {#how-the-registry-is-populated}
 
-Na początku każdego przebiegu weryfikacji `verify_cmd::verify_module`
-przechodzi przez każdy element `ItemKind::Type` z ciałem
-`TypeDeclBody::Variant` i gromadzi dwie rzeczy:
+Na początku każdego przebiegu weryfikacji dowodów
+`proof_verification::variants::ProofVariants::collect` przechodzi przez
+lokalne oraz publicznie zamontowane deklaracje `ItemKind::Type` z ciałem
+`TypeDeclBody::Variant`, a następnie `ProofVariants::register_theorems`
+zapełnia `ProofSearchEngine`:
 
-1. Listę **aksjomatów rozłączności** (N·(N−1)/2 na typ wariantowy).
-   Przekazywana do silnika dowodzenia przez `register_axiom`;
-   asertowana w każdym kontekście solwera `try_smt_discharge`.
-2. Rejestr **(nazwa-typu, nazwy-konstruktorów)**. Rejestrowany w
-   silniku przez `register_variant_type`; odpytywany przez przebieg
-   elaboracji hipotez (`variant_exhaustiveness_hypotheses`), gdy
-   parametr twierdzenia ma typ wariantowy.
+1. **Lokalne skończone warianty zeroargumentowe** (`FiniteVariant::from_declaration`
+   z `constructors.len() > 1`) są rejestrowane przez
+   `engine.register_local_variant(finite)`, dostarczając rozłączność
+   par konstruktorów oraz domkniętą zupełność w każdym kontekście
+   solwera `try_smt_discharge`.
+2. **Pozostałe typy wariantowe** są rejestrowane przez
+   `engine.register_variant_type(name, constructors)` i odpytywane przez
+   przebieg elaboracji hipotez, gdy parametr twierdzenia ma typ
+   wariantowy.
 
 Brak wpisywania na sztywno biblioteki standardowej — ta sama maszyneria
 ma zastosowanie bez rozróżnienia do typów definiowanych przez
@@ -223,13 +227,12 @@ zobowiązania z brakującym wariantem jako kontrprzykładem.
 
 ## Wskazówki implementacyjne {#implementation-pointers}
 
-* Moduł `proof_verification`:
-  * `variant_disjointness_axioms(module)` — emisja aksjomatów.
-  * `variant_exhaustiveness_hypotheses(theorem, map)` — elaboracja
-    hipotez dla poszczególnych twierdzeń.
+* Moduł `proof_verification::variants` (`crates/verum_compiler/src/phases/proof_verification/variants.rs`):
+  * `ProofVariants::collect(module, mounted)` — zbiera lokalne i zamontowane deklaracje wariantów.
+  * `ProofVariants::register_theorems(engine)` — rejestruje skończone lokalne warianty oraz typy wariantowe w silniku przeszukiwania dowodów.
+  * `ProofVariants::register_reflection(registry)` — rejestruje nazwy typów wariantowych na potrzeby odzwierciedlenia uściśleń.
 * Moduł `proof_search`:
-  * `ProofSearchEngine::register_axiom` — kanał aksjomatów na
-    poziomie modułu.
+  * `ProofSearchEngine::register_local_variant` — rejestracja rozłączności i zupełności skończonych wariantów.
   * `ProofSearchEngine::register_variant_type` — rejestr wariantów.
   * `try_smt_discharge` — miejsce asercji.
 * Moduł `translate`:
