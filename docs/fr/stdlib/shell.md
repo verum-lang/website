@@ -7,7 +7,7 @@ status_detail: "Les tests de conformité de l'interpréteur couvrent core-tests/
 slug: "/fr/docs/stdlib/shell"
 locale: "fr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "edee0b0ccb8c8b79"
+canonicalSha256: "85d28e9c19d82335"
 ---
 
 # `core.shell` — scripts shell typés {#core-shell-typed-shell-scripting}
@@ -665,7 +665,7 @@ async fn run_task() -> Result<(), ShellError> {
         Maybe.Some(t) => t,
         Maybe.None => die(&"usage: deploy.vr <environment>", 2),
     };
-    let out = sh#"echo Deploying to ${target}".run_check().await?.ok()?;
+    let out = sh_check(&f"echo Deploying to {target}").await?;
     print(f"{out.stdout()}");
     Result.Ok(())
 }

@@ -4,7 +4,7 @@ title: 依存型
 description: "Verum ドキュメント: 依存型。"
 locale: "ja"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/ja/docs/language/dependent-types"
 ---
 
@@ -50,18 +50,19 @@ fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
 ## パイ型（依存関数） {#pi-types-dependent-functions}
 
 ```verum
-// 戻り値型が引数に依存する関数。
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// 戻り値型がコンパイル時の長さパラメータに依存する関数。
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // 利用側
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Π 型は篩型から自然に導かれます。戻り値型 `[T; n]` は型レベルの数値ではなく、*値* `n` に依存します。
+固定長配列型 `[T; N]` では、レイアウトと境界を静的に確定させるためにコンパイル時の `meta N: USize` 長さパラメータが必要です。実行時に長さが決まる場合は、`List<T>{self.len() == n}` のような動的サイズのコレクション上で不変条件を表現してください。
 
 ### Π の 2 つの表層形式 {#the-two-surface-forms-of-π}
 

@@ -4,7 +4,7 @@ title: Licznik
 description: „Hello world” architektury TEA — interaktywny licznik zwiększający i zmniejszający wartość.
 locale: "pl"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "756f5b2c5491684e"
+canonicalSha256: "701bedc38b91b734"
 slug: "/pl/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Szczegółowy przykład wykorzystujący core.term.app i core.term.widget; core-tests/term/app/command ma status stable, natomiast zestawy widżetów Layer 5 i pętli zdarzeń Layer 6 pozostają niezweryfikowane w INVENTORY.md."
@@ -22,6 +22,8 @@ type Msg is Increment | Decrement | Reset | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

@@ -138,14 +138,12 @@ async fn main() {
 
 ## REST API with DI, validation, and middleware
 
-`ServiceBuilder.layer` accepts each middleware layer **by reference** (`&L`), so bind layers in scope before passing `&layer`:
+Compose `Layer` implementations around a `Router` with `.wrap(...)` (or `ServiceBuilder.new(router).layer(&layer).build()`, where `.layer` takes `&L` by reference):
 
 ```verum
 // Configure `[runtime] async_scheduler = "work_stealing"` in verum.toml.
 mount core.net.weft.*;
 mount core.context.standard.Config;
-mount core.runtime.{SupervisorHandle, ChildSpec};
-mount core.runtime.supervisor.{SupervisorConfig, SupervisorError};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
 type UserId is Int where |n| { n >= 1 };
@@ -182,45 +180,31 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), SupervisorError> using [Config] {
-    let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
+async fn main() -> Result<(), Text> using [Config] {
+    let pg_cfg = PgConfig.new(
+        Config.get_or("db.host", "localhost"),
+        5432,
+        Config.get_or("db.user", "app"),
+        Config.get_or("db.password", ""),
+        Config.get_or("db.name", "app"),
+    );
+    let _db = match PgAdapter.connect(&pg_cfg) {
+        Result.Ok(conn) => conn,
+        Result.Err(e)   => return Result.Err(f"postgres connect failed: {e}"),
+    };
 
-    root.supervise(
-        || async {
-            PgAdapter.connect(&PgConfig.new(
-                Config.get_or("db.host", "localhost"),
-                5432,
-                Config.get_or("db.user", "app"),
-                Config.get_or("db.password", ""),
-                Config.get_or("db.name", "app"),
-            ))
-        },
-        ChildSpec.permanent("db"),
-    ).await?;
-    root.supervise(
-        || async {
-            let router = Router.new()
-                .route("/users/:id", Method.Get, GetUserHandler);
+    let router = Router.new()
+        .route("/users/:id", Method.Get, GetUserHandler);
 
-            let tracing = TracingLayer.new();
-            let timeout = TimeoutLayer.ms(5_000);
-            let rate_limit = RateLimitLayer.new(1_000, 100);
+    let tracing = TracingLayer.new();
+    let timeout = TimeoutLayer.ms(5_000);
+    let shed = LoadShedLayer.with_retry_after(5);
+    let app = shed.wrap(timeout.wrap(tracing.wrap(router)));
 
-            let app = ServiceBuilder.new(router)
-                .layer(&tracing)
-                .layer(&timeout)
-                .layer(&rate_limit)
-                .build();
-
-            match WeftApp.new(app).bind("0.0.0.0:8080") {
-                Result.Ok(server) => server.serve().await,
-                Result.Err(e)     => Result.Err(e),
-            }
-        },
-        ChildSpec.permanent("http"),
-    ).await?;
-
-    root.shutdown().await
+    match WeftApp.new(app).bind("0.0.0.0:8080") {
+        Result.Ok(server) => server.serve().await,
+        Result.Err(e)     => Result.Err(e),
+    }
 }
 ```
 

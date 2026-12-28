@@ -4,7 +4,7 @@ title: Typeigenschaften
 description: "Typ-Metadaten zur Kompilierzeit über T.size, T.alignment, T.name und verwandte Eigenschaften."
 locale: "de"
 canonicalId: "language/type-properties"
-canonicalSha256: "c319564898e16670"
+canonicalSha256: "03c25b8d6e3345b6"
 slug: "/de/docs/language/type-properties"
 ---
 
@@ -217,6 +217,8 @@ fn alloc_slot<T>(arena: &mut GenerationalArena) -> Int {
 ### Reflektives Debugging {#reflective-debug}
 
 ```verum
+type Point is { x: Float, y: Float };
+
 fn debug_layout<T>() {
     print(f"{T.name}: {T.size}B aligned {T.alignment}, stride {T.stride}");
 }

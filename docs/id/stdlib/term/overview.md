@@ -4,7 +4,7 @@ title: Ikhtisar
 description: Kerangka kerja TUI Verum — tujuh lapisan dari terminal mentah hingga runtime aplikasi.
 locale: "id"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "17a2bfd7647e07e0"
+canonicalSha256: "bd8fc2a88b6b025e"
 slug: "/id/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities dan core-tests/term/app/accessibility berstatus complete, core-tests/term/app/command berstatus stable, core-tests/term/raw/escape dan core-tests/term/layout/constraint memiliki cakupan partial, dan core-tests/term/style/color memiliki cakupan regression-only di bawah interpreter; submodul TUI lainnya masih unverified."
@@ -57,6 +57,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

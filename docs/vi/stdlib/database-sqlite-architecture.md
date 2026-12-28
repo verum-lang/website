@@ -6,7 +6,7 @@ status_detail: "Vành 5 (domain). Các tầng L0 đến L7 của SQLite thuần 
 sidebar_position: 2
 locale: "vi"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "4de66faa2ad521bb"
+canonicalSha256: "196acfca072f9f1a"
 slug: "/vi/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -929,6 +929,42 @@ mã lỗi khớp với một lớp quen thuộc — `SqliteApiDbError.DbConstrai
 `SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`). Tầng bộ điều hợp trong
 `core.database.sqlite.error` ánh xạ các biến thể L7 nội bộ đó sang các biến thể
 `DbError.Adapter` và `DbError.QueryFailed` chung của Spindle.
+
+### Khả năng dẫn xuất khóa mã hóa {#encryption-kdf-capabilities}
+
+Mã hóa ở mức trang thuộc `core.database.sqlite.native.encryption.kdf` tách biệt **khả năng KDF ngữ nghĩa** khỏi tính đầy đủ của kho lưu trữ:
+
+| Thuật toán | Hàm tạo | `capability()` | Hành vi của `derive(...)` |
+| --- | --- | --- | --- |
+| `"raw"` | `raw_key()` | `KdfCapability.Supported` | Sao chép khóa do bên gọi cung cấp khớp với `params.key_len()` |
+| `"pbkdf2-sha256"` | `pbkdf2_sha256()` | `KdfCapability.Supported` | Dẫn xuất khóa qua RFC 8018 PBKDF2-HMAC-SHA256 (`cost >= 1000`) |
+| `"scrypt"` | `scrypt_simple()` | `KdfCapability.Unsupported(...)` | Kiểm tra các cận tham số và trả về `KdfError.KeUnsupported(...)` mà không dự phòng âm thầm |
+
+Hãy truy vấn `supported_kdf_names()` hoặc `kdf_capability_by_name(&name)` trước khi mở cơ sở dữ liệu được mã hóa khi hiển thị các lựa chọn KDF cho bên gọi:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.encryption.kdf.{
+    KdfCapability, KdfError, KeyDerivation,
+    kdf_capability_by_name, params_default, pbkdf2_sha256, raw_key,
+    scrypt_simple, supported_kdf_names,
+};
+
+fn main() {
+    assert(raw_key().is_supported());
+    assert(pbkdf2_sha256().is_supported());
+    assert(!scrypt_simple().is_supported());
+    assert_eq(supported_kdf_names().len(), 2);
+    assert_eq(kdf_capability_by_name(&"pbkdf2-sha256"), KdfCapability.Supported);
+    assert(kdf_capability_by_name(&"scrypt") is KdfCapability.Unsupported(_));
+
+    let mut secret: List<Byte> = List.new();
+    let mut i = 0;
+    while i < 32 { secret.push((i + 1) as Byte); i = i + 1; }
+    let params = params_default().with_cost(16384).with_key_len(32);
+    assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
+}
+```
 
 ## Chiến lược kiểm thử theo từng tầng {#testing-strategy-per-layer}
 

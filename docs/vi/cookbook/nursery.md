@@ -3,7 +3,7 @@ title: "Đồng thời có cấu trúc với nursery"
 description: "Nhóm các tác vụ con, hợp nhất chúng ở cuối một khối lệnh và khôi phục lỗi định kiểu."
 locale: "vi"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "c0fdc5b6140660f5"
+canonicalSha256: "5abafb6a451ae2f4"
 slug: "/vi/docs/cookbook/nursery"
 ---
 
@@ -116,22 +116,38 @@ chính sách: `name`, `restart`, `shutdown_timeout_ms`, `max_restarts`,
 `restart_window_secs`, `priority`.
 
 ```verum
-mount core.context.standard.Logger;
+mount core.async.future.Future;
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
 mount core.runtime.supervisor.{
     ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
 };
 
-async fn main() -> Result<(), SupervisorError> using [Logger] {
+type MetricsPublisher is {};
+implement Send for MetricsPublisher {}
+implement Future for MetricsPublisher {
+    type Output = ();
+    fn poll(&mut self, _cx: &mut Context) -> Poll<()> { Poll.Ready(()) }
+}
+
+type CacheSweeper is {};
+implement Send for CacheSweeper {}
+implement Future for CacheSweeper {
+    type Output = ();
+    fn poll(&mut self, _cx: &mut Context) -> Poll<()> { Poll.Ready(()) }
+}
+
+async fn main() -> Result<(), SupervisorError> {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
-        || publish_loop(),
+        || MetricsPublisher {},
         ChildSpec.permanent("metrics-publisher")
             .with_restart_limits(5, 60),        // tối đa 5 lần khởi động lại mỗi 60 giây
     ).await?;
 
     sup.supervise(
-        || cache_sweep_loop(),
+        || CacheSweeper {},
         ChildSpec.temporary("cache-sweeper"),
     ).await?;
 

@@ -7,7 +7,7 @@ status_detail: "解释器一致性测试覆盖了 core-tests/shell/escape（comp
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "edee0b0ccb8c8b79"
+canonicalSha256: "85d28e9c19d82335"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -510,7 +510,7 @@ async fn run_task() -> Result<(), ShellError> {
         Maybe.Some(t) => t,
         Maybe.None => die(&"usage: deploy.vr <environment>", 2),
     };
-    let out = sh#"echo Deploying to ${target}".run_check().await?.ok()?;
+    let out = sh_check(&f"echo Deploying to {target}").await?;
     print(f"{out.stdout()}");
     Result.Ok(())
 }

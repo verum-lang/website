@@ -4,7 +4,7 @@ title: 의존 타입
 description: "Verum 문서: 의존 타입."
 locale: "ko"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/ko/docs/language/dependent-types"
 ---
 
@@ -50,18 +50,19 @@ fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
 ## 파이 타입 (의존 함수) {#pi-types-dependent-functions}
 
 ```verum
-// 반환 타입이 인자에 의존하는 함수.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// 반환 타입이 컴파일 타임 길이 매개변수에 의존하는 함수.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // 사용 측
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Π-타입은 정제 타입에서 자연스럽게 발생합니다. 반환 타입 `[T; n]`은 타입 수준 숫자가 아니라 *값* `n`에 의존합니다.
+고정 크기 배열 타입 `[T; N]`은 레이아웃과 경계가 정적으로 결정될 수 있도록 컴파일 타임 `meta N: USize` 길이 매개변수를 요구합니다. 런타임에 선택되는 길이의 경우에는 `List<T>{self.len() == n}`과 같은 동적 크기 컬렉션에 불변식을 표현하십시오.
 
 ### Π의 두 가지 표면 형태 {#the-two-surface-forms-of-π}
 

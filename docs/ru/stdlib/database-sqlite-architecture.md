@@ -6,7 +6,7 @@ status_detail: "Кольцо 5 (domain). Нативные уровни SQLite с
 sidebar_position: 2
 locale: "ru"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "4de66faa2ad521bb"
+canonicalSha256: "196acfca072f9f1a"
 slug: "/ru/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1002,6 +1002,42 @@ BLOB по его индексу параметра, начиная с едини
 `SqliteApiDbError.DbReadonly`). Слой адаптера в `core.database.sqlite.error`
 отображает эти внутренние варианты L7 на общие варианты Spindle
 `DbError.Adapter` и `DbError.QueryFailed`.
+
+### Возможности формирования ключей шифрования {#encryption-kdf-capabilities}
+
+Шифрование на уровне страниц в `core.database.sqlite.native.encryption.kdf` отделяет **семантическую поддержку KDF** от полноты архива:
+
+| Алгоритм | Конструктор | `capability()` | Поведение `derive(...)` |
+| --- | --- | --- | --- |
+| `"raw"` | `raw_key()` | `KdfCapability.Supported` | Копирует переданный вызывающим кодом ключ, соответствующий `params.key_len()` |
+| `"pbkdf2-sha256"` | `pbkdf2_sha256()` | `KdfCapability.Supported` | Формирует ключ с помощью RFC 8018 PBKDF2-HMAC-SHA256 (`cost >= 1000`) |
+| `"scrypt"` | `scrypt_simple()` | `KdfCapability.Unsupported(...)` | Проверяет границы параметров и возвращает `KdfError.KeUnsupported(...)` без скрытого отката |
+
+Вызывайте `supported_kdf_names()` или `kdf_capability_by_name(&name)` перед открытием зашифрованной базы данных, когда предоставляете вызывающему коду выбор KDF:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.encryption.kdf.{
+    KdfCapability, KdfError, KeyDerivation,
+    kdf_capability_by_name, params_default, pbkdf2_sha256, raw_key,
+    scrypt_simple, supported_kdf_names,
+};
+
+fn main() {
+    assert(raw_key().is_supported());
+    assert(pbkdf2_sha256().is_supported());
+    assert(!scrypt_simple().is_supported());
+    assert_eq(supported_kdf_names().len(), 2);
+    assert_eq(kdf_capability_by_name(&"pbkdf2-sha256"), KdfCapability.Supported);
+    assert(kdf_capability_by_name(&"scrypt") is KdfCapability.Unsupported(_));
+
+    let mut secret: List<Byte> = List.new();
+    let mut i = 0;
+    while i < 32 { secret.push((i + 1) as Byte); i = i + 1; }
+    let params = params_default().with_cost(16384).with_key_len(32);
+    assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
+}
+```
 
 ## Стратегия тестирования по уровням {#testing-strategy-per-layer}
 

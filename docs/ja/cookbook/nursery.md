@@ -3,7 +3,7 @@ title: "nursery による構造化並行性"
 description: "子タスクをグループ化し、ブロックの末尾で合流させ、型付き障害をリカバリします。"
 locale: "ja"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "c0fdc5b6140660f5"
+canonicalSha256: "5abafb6a451ae2f4"
 slug: "/ja/docs/cookbook/nursery"
 ---
 
@@ -101,22 +101,38 @@ let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 `Supervisor` はツリー内に実装を持たない**プロトコル**であり、`SupervisorHandle` がその具象型です。子タスクの開始関数は `ChildSpec` のフィールドではなく `supervise` への引数であり、`ChildSpec` にはポリシーのみが含まれます：`name`、`restart`、`shutdown_timeout_ms`、`max_restarts`、`restart_window_secs`、`priority`。
 
 ```verum
-mount core.context.standard.Logger;
+mount core.async.future.Future;
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
 mount core.runtime.supervisor.{
     ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
 };
 
-async fn main() -> Result<(), SupervisorError> using [Logger] {
+type MetricsPublisher is {};
+implement Send for MetricsPublisher {}
+implement Future for MetricsPublisher {
+    type Output = ();
+    fn poll(&mut self, _cx: &mut Context) -> Poll<()> { Poll.Ready(()) }
+}
+
+type CacheSweeper is {};
+implement Send for CacheSweeper {}
+implement Future for CacheSweeper {
+    type Output = ();
+    fn poll(&mut self, _cx: &mut Context) -> Poll<()> { Poll.Ready(()) }
+}
+
+async fn main() -> Result<(), SupervisorError> {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
-        || publish_loop(),
+        || MetricsPublisher {},
         ChildSpec.permanent("metrics-publisher")
             .with_restart_limits(5, 60),        // 60 秒あたり最大 5 回再起動
     ).await?;
 
     sup.supervise(
-        || cache_sweep_loop(),
+        || CacheSweeper {},
         ChildSpec.temporary("cache-sweeper"),
     ).await?;
 

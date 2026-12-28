@@ -4,7 +4,7 @@ title: Application TODO
 description: "Saisie, liste, navigation au clavier, persistance asynchrone — une application TODO complète."
 locale: "fr"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "d0e9b4d24faa5dec"
+canonicalSha256: "ea72eab7d32cfa68"
 slug: "/fr/docs/stdlib/term/examples/todo-app"
 status: unverified
 status_detail: "Exemple détaillé combinant les widgets et les commandes asynchrones de core.term ; core-tests/term/app/command est stable tandis que les suites Layer 5 widget et Layer 6 boucle d'événements restent non vérifiées dans INVENTORY.md."
@@ -283,7 +283,7 @@ implement Model for TodoApp {
 // Effets de bord
 // --------------------------------------------------------------------------
 implement TodoApp {
-    fn persist(&self) -> Command<Msg> {
+    fn persist(@noescape &self) -> Command<Msg> {
         let mut payload = "";
         for it in &self.items {
             let tag = if it.done { "x " } else { "- " };

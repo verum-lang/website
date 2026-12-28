@@ -6,7 +6,7 @@ status_detail: "Ring 5（domain）。ネイティブ SQLite の L0〜L7 レイ�
 sidebar_position: 2
 locale: "ja"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "4de66faa2ad521bb"
+canonicalSha256: "196acfca072f9f1a"
 slug: "/ja/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -893,6 +893,42 @@ L1〜L4 で何か失敗が発生した場合、エラーは `ExecError(code, msg
 などのより具体的な L7 バリアント）として表面化させます。`core.database.sqlite.error`
 のアダプタ層は、これらの内部 L7 バリアントを Spindle 共通の
 `DbError.Adapter` および `DbError.QueryFailed` バリアントにマッピングします。
+
+### 暗号化鍵導出ケイパビリティ {#encryption-kdf-capabilities}
+
+`core.database.sqlite.native.encryption.kdf` 配下のページ単位暗号化では、**意味的 KDF ケイパビリティ**をアーカイブの完全性から分離しています：
+
+| アルゴリズム | コンストラクタ | `capability()` | `derive(...)` の挙動 |
+| --- | --- | --- | --- |
+| `"raw"` | `raw_key()` | `KdfCapability.Supported` | `params.key_len()` に一致する呼び出し元提供の鍵をコピーします |
+| `"pbkdf2-sha256"` | `pbkdf2_sha256()` | `KdfCapability.Supported` | RFC 8018 PBKDF2-HMAC-SHA256（`cost >= 1000`）で鍵を導出します |
+| `"scrypt"` | `scrypt_simple()` | `KdfCapability.Unsupported(...)` | パラメータ境界を検証し、暗黙のフォールバックを行わずに `KdfError.KeUnsupported(...)` を返します |
+
+呼び出し元に KDF の選択肢を提示する際、暗号化データベースを開く前に `supported_kdf_names()` または `kdf_capability_by_name(&name)` を問い合わせてください：
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.encryption.kdf.{
+    KdfCapability, KdfError, KeyDerivation,
+    kdf_capability_by_name, params_default, pbkdf2_sha256, raw_key,
+    scrypt_simple, supported_kdf_names,
+};
+
+fn main() {
+    assert(raw_key().is_supported());
+    assert(pbkdf2_sha256().is_supported());
+    assert(!scrypt_simple().is_supported());
+    assert_eq(supported_kdf_names().len(), 2);
+    assert_eq(kdf_capability_by_name(&"pbkdf2-sha256"), KdfCapability.Supported);
+    assert(kdf_capability_by_name(&"scrypt") is KdfCapability.Unsupported(_));
+
+    let mut secret: List<Byte> = List.new();
+    let mut i = 0;
+    while i < 32 { secret.push((i + 1) as Byte); i = i + 1; }
+    let params = params_default().with_cost(16384).with_key_len(32);
+    assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
+}
+```
 
 ## レイヤー別テスト戦略 {#testing-strategy-per-layer}
 

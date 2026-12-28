@@ -279,7 +279,7 @@ implement Model for TodoApp {
 // Side effects
 // --------------------------------------------------------------------------
 implement TodoApp {
-    fn persist(&self) -> Command<Msg> {
+    fn persist(@noescape &self) -> Command<Msg> {
         let mut payload = "";
         for it in &self.items {
             let tag = if it.done { "x " } else { "- " };

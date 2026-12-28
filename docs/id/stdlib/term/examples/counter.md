@@ -4,7 +4,7 @@ title: Penghitung
 description: "\"Hello world\" dari TEA — penghitung interaktif yang bertambah."
 locale: "id"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "756f5b2c5491684e"
+canonicalSha256: "701bedc38b91b734"
 slug: "/id/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Contoh langkah demi langkah yang menggunakan core.term.app dan core.term.widget; core-tests/term/app/command berstatus stable sementara suite widget Layer 5 dan suite event-loop Layer 6 masih unverified di INVENTORY.md."
@@ -22,6 +22,8 @@ type Msg is Increment | Decrement | Reset | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

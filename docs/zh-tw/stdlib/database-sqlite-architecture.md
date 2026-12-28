@@ -6,7 +6,7 @@ status_detail: "Ring 5（領域層）。原生 SQLite 的 L0 至 L7 層皆以純
 sidebar_position: 2
 locale: "zh-tw"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "4de66faa2ad521bb"
+canonicalSha256: "196acfca072f9f1a"
 slug: "/zh-tw/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -844,6 +844,42 @@ JSON 字串讀取即可還原原始文字，包括引號、反斜線、控制字
 `SqliteApiDbError.DbConstraint`、`SqliteApiDbError.DbBusy`、`SqliteApiDbError.DbReadonly`）。位於
 `core.database.sqlite.error` 的配接器層會將這些內部 L7 變體映射至 Spindle 的
 通用 `DbError.Adapter` 與 `DbError.QueryFailed` 變體。
+
+### 加密金鑰衍生能力 {#encryption-kdf-capabilities}
+
+`core.database.sqlite.native.encryption.kdf` 底下的分頁層級加密將**語意 KDF 能力**與封存檔完整性分開：
+
+| 演算法 | 建構子 | `capability()` | `derive(...)` 行為 |
+| --- | --- | --- | --- |
+| `"raw"` | `raw_key()` | `KdfCapability.Supported` | 複製符合 `params.key_len()` 的呼叫端提供金鑰 |
+| `"pbkdf2-sha256"` | `pbkdf2_sha256()` | `KdfCapability.Supported` | 透過 RFC 8018 PBKDF2-HMAC-SHA256 衍生金鑰（`cost >= 1000`） |
+| `"scrypt"` | `scrypt_simple()` | `KdfCapability.Unsupported(...)` | 驗證參數邊界並回傳 `KdfError.KeUnsupported(...)`，不進行靜默降級回退 |
+
+在向呼叫端呈現 KDF 選項時，請於開啟加密資料庫前先查詢 `supported_kdf_names()` 或 `kdf_capability_by_name(&name)`：
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.encryption.kdf.{
+    KdfCapability, KdfError, KeyDerivation,
+    kdf_capability_by_name, params_default, pbkdf2_sha256, raw_key,
+    scrypt_simple, supported_kdf_names,
+};
+
+fn main() {
+    assert(raw_key().is_supported());
+    assert(pbkdf2_sha256().is_supported());
+    assert(!scrypt_simple().is_supported());
+    assert_eq(supported_kdf_names().len(), 2);
+    assert_eq(kdf_capability_by_name(&"pbkdf2-sha256"), KdfCapability.Supported);
+    assert(kdf_capability_by_name(&"scrypt") is KdfCapability.Unsupported(_));
+
+    let mut secret: List<Byte> = List.new();
+    let mut i = 0;
+    while i < 32 { secret.push((i + 1) as Byte); i = i + 1; }
+    let params = params_default().with_cost(16384).with_key_len(32);
+    assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
+}
+```
 
 ## 各層測試策略 {#testing-strategy-per-layer}
 

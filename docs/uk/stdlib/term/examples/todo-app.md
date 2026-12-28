@@ -4,7 +4,7 @@ title: "Застосунок TODO"
 description: "Поле вводу, список, навігація з клавіатури, асинхронне збереження — повноцінний TODO."
 locale: "uk"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "d0e9b4d24faa5dec"
+canonicalSha256: "ea72eab7d32cfa68"
 slug: "/uk/docs/stdlib/term/examples/todo-app"
 status: unverified
 status_detail: "Покроковий приклад поєднання віджетів та асинхронних команд у core.term; core-tests/term/app/command має статус stable, тоді як набори тестів віджетів Layer 5 та циклу подій Layer 6 залишаються зі статусом unverified в INVENTORY.md."
@@ -283,7 +283,7 @@ implement Model for TodoApp {
 // Побічні ефекти
 // --------------------------------------------------------------------------
 implement TodoApp {
-    fn persist(&self) -> Command<Msg> {
+    fn persist(@noescape &self) -> Command<Msg> {
         let mut payload = "";
         for it in &self.items {
             let tag = if it.done { "x " } else { "- " };

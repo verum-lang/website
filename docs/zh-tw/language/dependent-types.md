@@ -4,7 +4,7 @@ title: 相依型別
 description: "Verum 文件：相依型別。"
 locale: "zh-tw"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/zh-tw/docs/language/dependent-types"
 ---
 
@@ -50,18 +50,19 @@ fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
 ## Pi 型別（相依函式） {#pi-types-dependent-functions}
 
 ```verum
-// 回傳型別相依於其引數的函式。
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// 回傳型別相依於其編譯時期長度參數的函式。
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // 呼叫端
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Π 型別自然地衍生自精化型別：回傳型別 `[T; n]` 相依於*數值* `n`，而非型別層級的數字。
+固定大小陣列型別 `[T; N]` 需要編譯時期的 `meta N: USize` 長度參數，使記憶體配置與邊界能在靜態階段確定；若長度於執行時期才決定，請改以動態大小的集合（例如 `List<T>{self.len() == n}`）來表達此不變式。
 
 ### Π 的兩種表面形式 {#the-two-surface-forms-of-π}
 

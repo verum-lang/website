@@ -4,7 +4,7 @@ title: Aplikasi TODO
 description: Input, daftar, navigasi papan ketik, persistensi asinkron — aplikasi TODO yang lengkap.
 locale: "id"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "d0e9b4d24faa5dec"
+canonicalSha256: "ea72eab7d32cfa68"
 slug: "/id/docs/stdlib/term/examples/todo-app"
 status: unverified
 status_detail: "Contoh langkah demi langkah yang menggabungkan widget dan perintah asinkron pada core.term; core-tests/term/app/command berstatus stable sementara suite widget Layer 5 dan suite event-loop Layer 6 masih unverified di INVENTORY.md."
@@ -283,7 +283,7 @@ implement Model for TodoApp {
 // Efek samping
 // --------------------------------------------------------------------------
 implement TodoApp {
-    fn persist(&self) -> Command<Msg> {
+    fn persist(@noescape &self) -> Command<Msg> {
         let mut payload = "";
         for it in &self.items {
             let tag = if it.done { "x " } else { "- " };

@@ -3,7 +3,7 @@ title: "CLI 도구 만들기"
 description: "core.cli를 사용한 인자와 하위 명령, 설정 파일, 오류 체인, 종료 코드 및 스피너를 다룹니다."
 locale: "ko"
 canonicalId: "cookbook/cli-tool"
-canonicalSha256: "e9823f315a203b92"
+canonicalSha256: "f917f92eb89f133e"
 slug: "/ko/docs/cookbook/cli-tool"
 ---
 
@@ -170,8 +170,31 @@ fn parse_args(args: &List<Text>) -> Result<Command, Error> {
     }
 }
 
+fn dispatch(cmd: Command) -> Result<(), Error> {
+    match cmd {
+        Command.Build { release, target } => {
+            let name = target.unwrap_or("default");
+            print(f"build {name} (release={release})");
+            Result.Ok(())
+        }
+        Command.Test { filter } => {
+            let pat = filter.unwrap_or("all");
+            print(f"test {pat}");
+            Result.Ok(())
+        }
+        Command.Version => {
+            print("1.0.0");
+            Result.Ok(())
+        }
+    }
+}
+
 fn main() {
-    match parse_args(&env.args()).and_then(dispatch) {
+    let outcome = match parse_args(&env.args()) {
+        Result.Ok(cmd) => dispatch(cmd),
+        Result.Err(e) => Result.Err(e),
+    };
+    match outcome {
         Result.Ok(()) => (),
         Result.Err(e) => {
             eprintln(&f"error: {e}");
@@ -296,6 +319,10 @@ type AppError is
     | Config(Text)
     | Runtime(Error);
 
+fn run() -> Result<(), AppError> {
+    Result.Ok(())
+}
+
 fn main() {
     match run() {
         Result.Ok(()) => env.exit_success(),
@@ -308,7 +335,7 @@ fn main() {
             env.exit(ExitCode.ConfigErr.code());  // 78 (EX_CONFIG)
         }
         Result.Err(AppError.Runtime(e)) => {
-            report_error(&e);
+            eprintln(&f"runtime error: {e}");
             env.exit(ExitCode.GenericError.code()); // 1
         }
     }

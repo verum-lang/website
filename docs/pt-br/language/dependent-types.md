@@ -4,7 +4,7 @@ title: Tipos Dependentes
 description: "Documentação do Verum: Tipos Dependentes."
 locale: "pt-br"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/pt-br/docs/language/dependent-types"
 ---
 
@@ -53,19 +53,23 @@ vínculo dependente. O segundo componente e os seguintes podem referir-se a nome
 ## Tipos Pi (funções dependentes) {#pi-types-dependent-functions}
 
 ```verum
-// Uma função cujo tipo de retorno depende do seu argumento.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// Uma função cujo tipo de retorno depende do seu parâmetro de comprimento em tempo de compilação.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // Consumidor
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Tipos Π surgem naturalmente de tipos refinados: o tipo de retorno `[T; n]`
-depende do _valor_ `n`, e não de um numeral em nível de tipo.
+Tipos de array de tamanho fixo `[T; N]` exigem um parâmetro de comprimento
+`meta N: USize` em tempo de compilação para que o layout e os limites sejam
+conhecidos estaticamente; para comprimentos escolhidos em tempo de execução,
+expresse a invariante em uma coleção de tamanho dinâmico, como
+`List<T>{self.len() == n}`.
 
 ### As duas formas de superfície de Π {#the-two-surface-forms-of-π}
 

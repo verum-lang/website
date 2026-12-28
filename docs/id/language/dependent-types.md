@@ -4,7 +4,7 @@ title: Tipe Dependen
 description: "Dokumentasi Verum: Tipe Dependen."
 locale: "id"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/id/docs/language/dependent-types"
 ---
 
@@ -53,19 +53,19 @@ pengikatan dependen. Komponen kedua dan seterusnya dapat merujuk ke nama-nama se
 ## Tipe Pi (fungsi dependen) {#pi-types-dependent-functions}
 
 ```verum
-// Fungsi yang tipe kembaliannya bergantung pada argumennya.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// Fungsi yang tipe kembaliannya bergantung pada parameter panjang waktu-kompilasi.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // Konsumen
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Tipe Π muncul secara alami dari tipe penyempurnaan: tipe kembalian `[T; n]`
-bergantung pada _nilai_ `n`, bukan pada numeral tingkat tipe.
+Tipe larik berukuran tetap `[T; N]` mensyaratkan parameter panjang waktu-kompilasi `meta N: USize` agar tata letak dan batasnya diketahui secara statis; untuk panjang yang dipilih saat waktu proses, nyatakan invarian pada koleksi berukuran dinamis seperti `List<T>{self.len() == n}`.
 
 ### Dua bentuk permukaan untuk Π {#the-two-surface-forms-of-π}
 

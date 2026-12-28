@@ -4,7 +4,7 @@ title: Aperçu
 description: "Le framework TUI de Verum — sept couches du terminal brut au moteur d’exécution applicatif."
 locale: "fr"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "17a2bfd7647e07e0"
+canonicalSha256: "bd8fc2a88b6b025e"
 slug: "/fr/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities et core-tests/term/app/accessibility sont complete, core-tests/term/app/command est stable, core-tests/term/raw/escape et core-tests/term/layout/constraint disposent d'une couverture partielle, et core-tests/term/style/color ne comporte qu'une couverture de non-régression sous l'interpréteur ; les autres sous-modules TUI ne sont pas vérifiés."
@@ -58,6 +58,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

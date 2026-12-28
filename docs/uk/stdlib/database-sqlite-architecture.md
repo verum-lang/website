@@ -6,7 +6,7 @@ status_detail: "Кільце 5 (domain). Нативні шари SQLite від L
 sidebar_position: 2
 locale: "uk"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "4de66faa2ad521bb"
+canonicalSha256: "196acfca072f9f1a"
 slug: "/uk/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -932,6 +932,42 @@ msg)`, обгортається на L6 як `StmtError`, а L7 виводить
 `SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`). Шар адаптера в
 `core.database.sqlite.error` відображає ці внутрішні варіанти L7 на спільні
 для Spindle варіанти `DbError.Adapter` і `DbError.QueryFailed`.
+
+### Можливості виведення ключів шифрування {#encryption-kdf-capabilities}
+
+Шифрування на рівні сторінок у `core.database.sqlite.native.encryption.kdf` відокремлює **семантичну можливість KDF** від повноти архіву:
+
+| Алгоритм | Конструктор | `capability()` | Поведінка `derive(...)` |
+| --- | --- | --- | --- |
+| `"raw"` | `raw_key()` | `KdfCapability.Supported` | Копіює наданий викликачем ключ відповідно до `params.key_len()` |
+| `"pbkdf2-sha256"` | `pbkdf2_sha256()` | `KdfCapability.Supported` | Виводить ключ через RFC 8018 PBKDF2-HMAC-SHA256 (`cost >= 1000`) |
+| `"scrypt"` | `scrypt_simple()` | `KdfCapability.Unsupported(...)` | Перевіряє межі параметрів і повертає `KdfError.KeUnsupported(...)` без тихого відкату |
+
+Запитуйте `supported_kdf_names()` або `kdf_capability_by_name(&name)` перед відкриттям зашифрованої бази даних, коли пропонуєте викликачам вибір KDF:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.encryption.kdf.{
+    KdfCapability, KdfError, KeyDerivation,
+    kdf_capability_by_name, params_default, pbkdf2_sha256, raw_key,
+    scrypt_simple, supported_kdf_names,
+};
+
+fn main() {
+    assert(raw_key().is_supported());
+    assert(pbkdf2_sha256().is_supported());
+    assert(!scrypt_simple().is_supported());
+    assert_eq(supported_kdf_names().len(), 2);
+    assert_eq(kdf_capability_by_name(&"pbkdf2-sha256"), KdfCapability.Supported);
+    assert(kdf_capability_by_name(&"scrypt") is KdfCapability.Unsupported(_));
+
+    let mut secret: List<Byte> = List.new();
+    let mut i = 0;
+    while i < 32 { secret.push((i + 1) as Byte); i = i + 1; }
+    let params = params_default().with_cost(16384).with_key_len(32);
+    assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
+}
+```
 
 ## Стратегія тестування за шарами {#testing-strategy-per-layer}
 

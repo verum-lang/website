@@ -4,7 +4,7 @@ title: 카운터
 description: "TEA의 \"Hello World\" — 대화형 증감 카운터 예제입니다."
 locale: "ko"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "756f5b2c5491684e"
+canonicalSha256: "701bedc38b91b734"
 slug: "/ko/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "core.term.app 및 core.term.widget을 사용하는 단계별 예제입니다. core-tests/term/app/command는 stable 상태이지만, Layer 5 위젯 및 Layer 6 이벤트 루프 스위트는 INVENTORY.md에서 미검증 상태로 남아 있습니다."
@@ -22,6 +22,8 @@ type Msg is Increment | Decrement | Reset | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

@@ -4,7 +4,7 @@ title: "Überblick"
 description: "Das Verum-TUI-Framework – sieben Schichten vom Raw-Terminal bis zur Anwendungs-Laufzeit."
 locale: "de"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "17a2bfd7647e07e0"
+canonicalSha256: "bd8fc2a88b6b025e"
 slug: "/de/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities und core-tests/term/app/accessibility sind complete, core-tests/term/app/command ist stable, core-tests/term/raw/escape und core-tests/term/layout/constraint weisen partial-Abdeckung auf und core-tests/term/style/color besitzt unter dem Interpreter regression-only-Abdeckung; die übrigen TUI-Submodule sind unverified."
@@ -58,6 +58,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

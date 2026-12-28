@@ -4,7 +4,7 @@ title: Abhängige Typen
 description: "Verum-Dokumentation: Abhängige Typen."
 locale: "de"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/de/docs/language/dependent-types"
 ---
 
@@ -50,18 +50,22 @@ Die Syntax `name: Type` in einer `type ... is`-Position führt eine abhängige B
 ## Pi-Typen (abhängige Funktionen) {#pi-types-dependent-functions}
 
 ```verum
-// Eine Funktion, deren Rückgabetyp von ihrem Argument abhängt.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// Eine Funktion, deren Rückgabetyp von ihrem Compile-Time-Längenparameter abhängt.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // Konsument
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Π-Typen entstehen ganz natürlich aus verfeinerten Typen: Der Rückgabetyp `[T; n]` hängt vom _Wert_ `n` ab, nicht von einer Zahl auf Typebene.
+Arrays fester Größe `[T; N]` erfordern einen Compile-Time-Längenparameter
+`meta N: USize`, damit Layout und Grenzen statisch bekannt sind; für zur
+Laufzeit gewählte Längen drücken Sie die Invariante auf einer dynamisch
+dimensionierten Collection wie `List<T>{self.len() == n}` aus.
 
 ### Die zwei Oberflächenformen von Π {#the-two-surface-forms-of-π}
 

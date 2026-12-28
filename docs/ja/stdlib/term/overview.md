@@ -4,7 +4,7 @@ title: "概要"
 description: "Verum TUI フレームワーク — 生のターミナルからアプリケーションランタイムまでの 7 層構造。"
 locale: "ja"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "17a2bfd7647e07e0"
+canonicalSha256: "bd8fc2a88b6b025e"
 slug: "/ja/docs/stdlib/term/overview"
 status: partial
 status_detail: "インタプリタ環境下で core-tests/term/raw/capabilities と core-tests/term/app/accessibility は complete、core-tests/term/app/command は stable、core-tests/term/raw/escape と core-tests/term/layout/constraint は partial カバレッジを持ち、core-tests/term/style/color は regression-only カバレッジを持ちます。残りの TUI サブモジュールは unverified です。"
@@ -55,6 +55,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

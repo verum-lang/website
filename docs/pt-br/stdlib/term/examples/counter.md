@@ -4,7 +4,7 @@ title: Contador
 description: "O 'olá, mundo' da TEA — um contador incremental interativo."
 locale: "pt-br"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "756f5b2c5491684e"
+canonicalSha256: "701bedc38b91b734"
 slug: "/pt-br/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Exemplo guiado usando core.term.app e core.term.widget; core-tests/term/app/command está stable enquanto as suítes de widgets da Camada 5 e de loop de eventos da Camada 6 permanecem não verificadas em INVENTORY.md."
@@ -22,6 +22,8 @@ type Msg is Increment | Decrement | Reset | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

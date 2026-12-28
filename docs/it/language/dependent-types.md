@@ -4,7 +4,7 @@ title: Tipi dipendenti
 description: "Documentazione di Verum: Tipi dipendenti."
 locale: "it"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/it/docs/language/dependent-types"
 ---
 
@@ -54,19 +54,19 @@ precedenti.
 ## Tipi Pi (funzioni dipendenti) {#pi-types-dependent-functions}
 
 ```verum
-// Una funzione il cui tipo di ritorno dipende dal suo argomento.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// Una funzione il cui tipo di ritorno dipende dal parametro di lunghezza a tempo di compilazione.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // Utilizzatore
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-I tipi Π nascono naturalmente dai tipi di raffinamento: il tipo di ritorno `[T; n]`
-dipende dal _valore_ `n`, non da un numerale a livello di tipo.
+I tipi array a dimensione fissa `[T; N]` richiedono un parametro di lunghezza `meta N: USize` a tempo di compilazione affinché il layout e i limiti siano noti staticamente; per lunghezze scelte a runtime, esprimi l'invariante su una collezione a dimensione dinamica come `List<T>{self.len() == n}`.
 
 ### Le due forme di superficie di Π {#the-two-surface-forms-of-π}
 

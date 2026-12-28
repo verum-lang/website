@@ -50,19 +50,22 @@ names.
 ## Pi types (dependent functions)
 
 ```verum
-// A function whose return type depends on its argument.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// A function whose return type depends on its compile-time length parameter.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // Consumer
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Π-types arise naturally from refined types: the return type `[T; n]`
-depends on the _value_ `n`, not on a type-level numeral.
+Fixed-size array types `[T; N]` require a compile-time `meta N: USize` length
+parameter so layout and bounds are known statically; for runtime-chosen
+lengths, express the invariant on a dynamically sized collection such as
+`List<T>{self.len() == n}`.
 
 ### The two surface forms of Π
 

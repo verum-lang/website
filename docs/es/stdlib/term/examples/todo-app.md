@@ -4,7 +4,7 @@ title: Aplicación de tareas (TODO)
 description: Entrada de texto, lista, navegación por teclado, persistencia asíncrona — una aplicación TODO completa.
 locale: "es"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "d0e9b4d24faa5dec"
+canonicalSha256: "ea72eab7d32cfa68"
 slug: "/es/docs/stdlib/term/examples/todo-app"
 status: unverified
 status_detail: "Ejemplo guiado que combina widgets de core.term y comandos asíncronos; core-tests/term/app/command es stable mientras que las suites de widgets de Capa 5 y del bucle de eventos de Capa 6 siguen unverified en INVENTORY.md."
@@ -283,7 +283,7 @@ implement Model for TodoApp {
 // Efectos secundarios
 // --------------------------------------------------------------------------
 implement TodoApp {
-    fn persist(&self) -> Command<Msg> {
+    fn persist(@noescape &self) -> Command<Msg> {
         let mut payload = "";
         for it in &self.items {
             let tag = if it.done { "x " } else { "- " };

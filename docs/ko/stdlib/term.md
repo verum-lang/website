@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities와 core-tests/term/app/accessibility는 complete 상태이고, core-tests/term/app/command는 stable 상태이며, 인터프리터에서 core-tests/term/raw/escape와 core-tests/term/layout/constraint는 partial 커버리지를, core-tests/term/style/color는 regression-only 커버리지를 보유합니다. 나머지 이벤트, 렌더링, 위젯 및 앱 루프 스위트는 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/term"
-canonicalSha256: "c1cbe0bb51882dc3"
+canonicalSha256: "bb4f7ed76e18d321"
 slug: "/ko/docs/stdlib/term"
 ---
 
@@ -363,6 +363,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

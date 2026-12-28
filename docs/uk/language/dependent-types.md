@@ -4,7 +4,7 @@ title: Залежні типи
 description: "Документація Verum: Залежні типи."
 locale: "uk"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/uk/docs/language/dependent-types"
 ---
 
@@ -50,18 +50,19 @@ fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
 ## Пі-типи (залежні функції) {#pi-types-dependent-functions}
 
 ```verum
-// Функція, тип повернення якої залежить від її аргументу.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// Функція, тип повернення якої залежить від параметра довжини часу компіляції.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // Споживач
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Π-типи природно виникають із типів-уточнень: тип повернення `[T; n]` залежить від _значення_ `n`, а не від числового літерала на рівні типів.
+Типи масивів фіксованого розміру `[T; N]` вимагають параметра довжини часу компіляції `meta N: USize`, щоб компонування та межі були відомі статично; для довжин, що обираються під час виконання, виражайте інваріант на динамічній колекції, як-от `List<T>{self.len() == n}`.
 
 ### Дві поверхневі форми Π {#the-two-surface-forms-of-π}
 

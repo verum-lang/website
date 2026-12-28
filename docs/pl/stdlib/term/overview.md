@@ -4,7 +4,7 @@ title: Przegląd
 description: Framework TUI języka Verum — siedem warstw od surowego terminala po środowisko uruchomieniowe aplikacji.
 locale: "pl"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "17a2bfd7647e07e0"
+canonicalSha256: "bd8fc2a88b6b025e"
 slug: "/pl/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities oraz core-tests/term/app/accessibility mają status complete, core-tests/term/app/command ma status stable, core-tests/term/raw/escape oraz core-tests/term/layout/constraint mają częściowe pokrycie, a core-tests/term/style/color ma wyłącznie pokrycie regression-only w interpreterze; pozostałe podmoduły TUI pozostają niezweryfikowane."
@@ -57,6 +57,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

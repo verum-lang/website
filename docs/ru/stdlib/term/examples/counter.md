@@ -4,7 +4,7 @@ title: Счётчик
 description: "«Hello world» архитектуры TEA — интерактивный счётчик с инкрементом."
 locale: "ru"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "756f5b2c5491684e"
+canonicalSha256: "701bedc38b91b734"
 slug: "/ru/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "Пошаговый пример с использованием core.term.app и core.term.widget; core-tests/term/app/command стабилен, тогда как наборы тестов виджетов Layer 5 и цикла событий Layer 6 остаются непроверенными в INVENTORY.md."
@@ -22,6 +22,8 @@ type Msg is Increment | Decrement | Reset | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

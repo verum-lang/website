@@ -30,6 +30,8 @@ implement Counter {
 implement Model for Counter {
     type Msg = Msg;
 
+    fn init(@noescape &self) -> Command<Msg> { none() }
+
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {
             Msg.Increment => { self.count += 1; none() }

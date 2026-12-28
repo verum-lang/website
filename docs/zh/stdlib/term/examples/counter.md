@@ -4,7 +4,7 @@ title: "计数器"
 description: "TEA 的“Hello World”——一个交互式增减计数器。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "756f5b2c5491684e"
+canonicalSha256: "701bedc38b91b734"
 slug: "/zh/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "使用 core.term.app 与 core.term.widget 的分步示例；core-tests/term/app/command 为 stable，而 Layer 5 组件与 Layer 6 事件循环测试套件在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -22,6 +22,8 @@ type Msg is Increment | Decrement | Reset | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

@@ -4,7 +4,7 @@ title: Genel bakış
 description: "Verum TUI çerçevesi — ham terminalden uygulama çalışma zamanına kadar yedi katman."
 locale: "tr"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "17a2bfd7647e07e0"
+canonicalSha256: "bd8fc2a88b6b025e"
 slug: "/tr/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities ve core-tests/term/app/accessibility complete durumdadır, core-tests/term/app/command stable durumdadır, core-tests/term/raw/escape ve core-tests/term/layout/constraint yorumlayıcı altında kısmi kapsama, core-tests/term/style/color ise yalnızca regresyon kapsamına sahiptir; kalan TUI alt modülleri doğrulanmamıştır."
@@ -57,6 +57,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

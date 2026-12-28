@@ -4,7 +4,7 @@ title: 概览
 description: "Verum TUI 框架 —— 从原始终端到应用运行时的七层架构。"
 locale: "zh"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "17a2bfd7647e07e0"
+canonicalSha256: "bd8fc2a88b6b025e"
 slug: "/zh/docs/stdlib/term/overview"
 status: partial
 status_detail: "在解释器下，core-tests/term/raw/capabilities 与 core-tests/term/app/accessibility 为 complete，core-tests/term/app/command 为 stable，core-tests/term/raw/escape 与 core-tests/term/layout/constraint 具备 partial 覆盖，core-tests/term/style/color 仅具 regression-only 覆盖；其余 TUI 子模块处于 unverified 状态。"
@@ -55,6 +55,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

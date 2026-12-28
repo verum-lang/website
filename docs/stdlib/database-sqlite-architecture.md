@@ -931,6 +931,42 @@ the code matches a well-known class — `SqliteApiDbError.DbConstraint`,
 `core.database.sqlite.error` maps those internal L7 variants onto Spindle's
 common `DbError.Adapter` and `DbError.QueryFailed` variants.
 
+### Encryption key derivation capabilities {#encryption-kdf-capabilities}
+
+Page-level encryption under `core.database.sqlite.native.encryption.kdf` separates **semantic KDF capability** from archive completeness:
+
+| Algorithm | Constructor | `capability()` | `derive(...)` behavior |
+| --- | --- | --- | --- |
+| `"raw"` | `raw_key()` | `KdfCapability.Supported` | Copies a caller-supplied key matching `params.key_len()` |
+| `"pbkdf2-sha256"` | `pbkdf2_sha256()` | `KdfCapability.Supported` | Derives a key via RFC 8018 PBKDF2-HMAC-SHA256 (`cost >= 1000`) |
+| `"scrypt"` | `scrypt_simple()` | `KdfCapability.Unsupported(...)` | Validates parameter bounds and returns `KdfError.KeUnsupported(...)` without silent fallback |
+
+Query `supported_kdf_names()` or `kdf_capability_by_name(&name)` before opening an encrypted database when presenting KDF choices to callers:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.encryption.kdf.{
+    KdfCapability, KdfError, KeyDerivation,
+    kdf_capability_by_name, params_default, pbkdf2_sha256, raw_key,
+    scrypt_simple, supported_kdf_names,
+};
+
+fn main() {
+    assert(raw_key().is_supported());
+    assert(pbkdf2_sha256().is_supported());
+    assert(!scrypt_simple().is_supported());
+    assert_eq(supported_kdf_names().len(), 2);
+    assert_eq(kdf_capability_by_name(&"pbkdf2-sha256"), KdfCapability.Supported);
+    assert(kdf_capability_by_name(&"scrypt") is KdfCapability.Unsupported(_));
+
+    let mut secret: List<Byte> = List.new();
+    let mut i = 0;
+    while i < 32 { secret.push((i + 1) as Byte); i = i + 1; }
+    let params = params_default().with_cost(16384).with_key_len(32);
+    assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
+}
+```
+
 ## Testing strategy per layer
 
 | Layer | Smoke (typecheck-pass) | Run-tests | Property tests | Differential vs C-SQLite |

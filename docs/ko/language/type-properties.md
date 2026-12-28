@@ -4,7 +4,7 @@ title: 타입 속성
 description: "T.size, T.alignment, T.name 등을 통한 컴파일 타임 타입 메타데이터."
 locale: "ko"
 canonicalId: "language/type-properties"
-canonicalSha256: "c319564898e16670"
+canonicalSha256: "03c25b8d6e3345b6"
 slug: "/ko/docs/language/type-properties"
 ---
 
@@ -215,6 +215,8 @@ fn alloc_slot<T>(arena: &mut GenerationalArena) -> Int {
 ### 리플렉션 디버깅 {#reflective-debug}
 
 ```verum
+type Point is { x: Float, y: Float };
+
 fn debug_layout<T>() {
     print(f"{T.name}: {T.size}B aligned {T.alignment}, stride {T.stride}");
 }

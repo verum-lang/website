@@ -4,7 +4,7 @@ title: Ứng dụng TODO
 description: Nhập liệu, danh sách, điều hướng bàn phím, lưu trữ bất đồng bộ — một ứng dụng TODO hoàn chỉnh.
 locale: "vi"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "d0e9b4d24faa5dec"
+canonicalSha256: "ea72eab7d32cfa68"
 slug: "/vi/docs/stdlib/term/examples/todo-app"
 status: unverified
 status_detail: "Ví dụ hướng dẫn từng bước kết hợp widget và lệnh bất đồng bộ của core.term; core-tests/term/app/command ở mức stable trong khi các bộ kiểm thử widget Layer 5 và vòng lặp sự kiện Layer 6 vẫn ở trạng thái unverified trong INVENTORY.md."
@@ -283,7 +283,7 @@ implement Model for TodoApp {
 // Side effects
 // --------------------------------------------------------------------------
 implement TodoApp {
-    fn persist(&self) -> Command<Msg> {
+    fn persist(@noescape &self) -> Command<Msg> {
         let mut payload = "";
         for it in &self.items {
             let tag = if it.done { "x " } else { "- " };

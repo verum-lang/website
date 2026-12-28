@@ -6,7 +6,7 @@ status: regression-only
 status_detail: "엄브렐러 core-tests/net/weft는 regression-only 범위만 보유하고 있습니다. 개별 Weft 하위 모듈 스위트는 아직 미검증(unverified) 상태이며, 종단 간 네이티브 리스너/종료(shutdown) 서빙은 별도의 검증이 필요합니다."
 locale: "ko"
 canonicalId: "stdlib/net/weft/overview"
-canonicalSha256: "6780a84cfc90d0dc"
+canonicalSha256: "fea2c4151150013e"
 slug: "/ko/docs/stdlib/net/weft/overview"
 ---
 
@@ -164,15 +164,12 @@ async fn main() {
 
 ## DI, 검증 및 미들웨어를 갖춘 REST API {#rest-api-with-di-validation-and-middleware}
 
-`ServiceBuilder.layer`는 각 미들웨어 레이어를 **참조(`&L`)로** 받으므로, `&layer`를
-전달하기 전에 스코프 내에 레이어를 바인딩하십시오:
+`.wrap(...)`으로 `Router`를 감싸 `Layer` 구현을 합성하십시오(또는 `.layer`가 `&L`을 참조로 받는 `ServiceBuilder.new(router).layer(&layer).build()`를 사용하십시오):
 
 ```verum
 // verum.toml에서 `[runtime] async_scheduler = "work_stealing"`을 설정하십시오.
 mount core.net.weft.*;
 mount core.context.standard.Config;
-mount core.runtime.{SupervisorHandle, ChildSpec};
-mount core.runtime.supervisor.{SupervisorConfig, SupervisorError};
 mount core.database.postgres.{PgAdapter, PgConfig};
 
 type UserId is Int where |n| { n >= 1 };
@@ -209,45 +206,31 @@ implement Handler for GetUserHandler {
     }
 }
 
-async fn main() -> Result<(), SupervisorError> using [Config] {
-    let root = SupervisorHandle.root(SupervisorConfig.one_for_one("api"));
+async fn main() -> Result<(), Text> using [Config] {
+    let pg_cfg = PgConfig.new(
+        Config.get_or("db.host", "localhost"),
+        5432,
+        Config.get_or("db.user", "app"),
+        Config.get_or("db.password", ""),
+        Config.get_or("db.name", "app"),
+    );
+    let _db = match PgAdapter.connect(&pg_cfg) {
+        Result.Ok(conn) => conn,
+        Result.Err(e)   => return Result.Err(f"postgres connect failed: {e}"),
+    };
 
-    root.supervise(
-        || async {
-            PgAdapter.connect(&PgConfig.new(
-                Config.get_or("db.host", "localhost"),
-                5432,
-                Config.get_or("db.user", "app"),
-                Config.get_or("db.password", ""),
-                Config.get_or("db.name", "app"),
-            ))
-        },
-        ChildSpec.permanent("db"),
-    ).await?;
-    root.supervise(
-        || async {
-            let router = Router.new()
-                .route("/users/:id", Method.Get, GetUserHandler);
+    let router = Router.new()
+        .route("/users/:id", Method.Get, GetUserHandler);
 
-            let tracing = TracingLayer.new();
-            let timeout = TimeoutLayer.ms(5_000);
-            let rate_limit = RateLimitLayer.new(1_000, 100);
+    let tracing = TracingLayer.new();
+    let timeout = TimeoutLayer.ms(5_000);
+    let shed = LoadShedLayer.with_retry_after(5);
+    let app = shed.wrap(timeout.wrap(tracing.wrap(router)));
 
-            let app = ServiceBuilder.new(router)
-                .layer(&tracing)
-                .layer(&timeout)
-                .layer(&rate_limit)
-                .build();
-
-            match WeftApp.new(app).bind("0.0.0.0:8080") {
-                Result.Ok(server) => server.serve().await,
-                Result.Err(e)     => Result.Err(e),
-            }
-        },
-        ChildSpec.permanent("http"),
-    ).await?;
-
-    root.shutdown().await
+    match WeftApp.new(app).bind("0.0.0.0:8080") {
+        Result.Ok(server) => server.serve().await,
+        Result.Err(e)     => Result.Err(e),
+    }
 }
 ```
 

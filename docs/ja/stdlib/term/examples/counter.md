@@ -4,7 +4,7 @@ title: カウンタ
 description: "TEA の「Hello World」— 対話型のインクリメントカウンタ。"
 locale: "ja"
 canonicalId: "stdlib/term/examples/counter"
-canonicalSha256: "756f5b2c5491684e"
+canonicalSha256: "701bedc38b91b734"
 slug: "/ja/docs/stdlib/term/examples/counter"
 status: unverified
 status_detail: "core.term.app と core.term.widget を使用したウォークスルー例です。INVENTORY.md では core-tests/term/app/command は stable である一方、Layer 5 ウィジェットおよび Layer 6 イベントループスイートは未検証のままとなっています。"
@@ -22,6 +22,8 @@ type Msg is Increment | Decrement | Reset | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

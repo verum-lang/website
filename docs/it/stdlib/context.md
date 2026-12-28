@@ -6,7 +6,7 @@ status: partial
 status_detail: "La conformità dell'interprete copre core.context.{scope,error,provider,standard,mod} (con casi selezionati di provider e mod verificati su entrambi i livelli); la composizione dei layer è abbassata dal compilatore e testata nella suite di conformità del linguaggio."
 locale: "it"
 canonicalId: "stdlib/context"
-canonicalSha256: "ddb6c954dbb4e116"
+canonicalSha256: "b08590d569a516a4"
 slug: "/it/docs/stdlib/context"
 ---
 
@@ -95,17 +95,36 @@ fn process(req: Request) {
 ### Dinamica — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(msg: Text); ... }
+context protocol AppLogger {
+    fn info(&self, msg: Text);
+}
 
-fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
-    Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())
+context protocol AppDatabase {
+    fn query(&self, sql: Text) -> Result<Text, Text>;
+}
+
+type ConsoleLogger is {};
+implement AppLogger for ConsoleLogger {
+    fn info(&self, msg: Text) { print(f"[info] {msg}"); }
+}
+
+type MemoryDb is {};
+implement AppDatabase for MemoryDb {
+    fn query(&self, sql: Text) -> Result<Text, Text> { Result.Ok(sql) }
+}
+
+type Request is { path: Text };
+
+fn handle(req: Request) -> Result<Text, Text> using [AppLogger, AppDatabase] {
+    AppLogger.info(f"handling {req.path}");
+    AppDatabase.query("SELECT 1")
 }
 
 fn main() {
-    provide Logger = ConsoleLogger.new(),
-            Database = connect_db() {
-        let _ = handle(request);
+    provide AppLogger = ConsoleLogger {},
+            AppDatabase = MemoryDb {} {
+        let res = handle(Request { path: "/health" });
+        assert(res is Result.Ok(_));
     }
 }
 ```

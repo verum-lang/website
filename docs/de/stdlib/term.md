@@ -6,7 +6,7 @@ status: partial
 status_detail: "core-tests/term/raw/capabilities und core-tests/term/app/accessibility sind complete, core-tests/term/app/command ist stable, core-tests/term/raw/escape und core-tests/term/layout/constraint verfügen über partial-Abdeckung und core-tests/term/style/color über regression-only-Abdeckung im Interpreter; die übrigen Ereignis-, Rendering-, Widget- und App-Loop-Suiten sind unverified."
 locale: "de"
 canonicalId: "stdlib/term"
-canonicalSha256: "c1cbe0bb51882dc3"
+canonicalSha256: "bb4f7ed76e18d321"
 slug: "/de/docs/stdlib/term"
 ---
 
@@ -418,6 +418,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

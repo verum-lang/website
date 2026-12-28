@@ -6,7 +6,7 @@ status_detail: "Ring 5 (domain). 네이티브 SQLite L0부터 L7까지의 계층
 sidebar_position: 2
 locale: "ko"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "4de66faa2ad521bb"
+canonicalSha256: "196acfca072f9f1a"
 slug: "/ko/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -969,6 +969,42 @@ L1..L4에서 무언가 실패하면 오류는 `ExecError(code, msg)`로 전파�
 `core.database.sqlite.error`의 어댑터 계층은 이러한 내부 L7 배리언트를
 Spindle의 공통 `DbError.Adapter` 및 `DbError.QueryFailed` 배리언트로
 매핑합니다.
+
+### 암호화 키 유도 기능 {#encryption-kdf-capabilities}
+
+`core.database.sqlite.native.encryption.kdf` 하위의 페이지 수준 암호화는 **의미론적 KDF 기능**을 아카이브 완결성과 분리합니다:
+
+| 알고리즘 | 생성자 | `capability()` | `derive(...)` 동작 |
+| --- | --- | --- | --- |
+| `"raw"` | `raw_key()` | `KdfCapability.Supported` | `params.key_len()`과 일치하는 호출자 제공 키를 복사합니다 |
+| `"pbkdf2-sha256"` | `pbkdf2_sha256()` | `KdfCapability.Supported` | RFC 8018 PBKDF2-HMAC-SHA256(`cost >= 1000`)을 통해 키를 유도합니다 |
+| `"scrypt"` | `scrypt_simple()` | `KdfCapability.Unsupported(...)` | 매개변수 경계를 검증하고 암묵적 폴백 없이 `KdfError.KeUnsupported(...)`를 반환합니다 |
+
+호출자에게 KDF 선택지를 제시할 때는 암호화된 데이터베이스를 열기 전에 `supported_kdf_names()` 또는 `kdf_capability_by_name(&name)`을 조회하십시오:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.encryption.kdf.{
+    KdfCapability, KdfError, KeyDerivation,
+    kdf_capability_by_name, params_default, pbkdf2_sha256, raw_key,
+    scrypt_simple, supported_kdf_names,
+};
+
+fn main() {
+    assert(raw_key().is_supported());
+    assert(pbkdf2_sha256().is_supported());
+    assert(!scrypt_simple().is_supported());
+    assert_eq(supported_kdf_names().len(), 2);
+    assert_eq(kdf_capability_by_name(&"pbkdf2-sha256"), KdfCapability.Supported);
+    assert(kdf_capability_by_name(&"scrypt") is KdfCapability.Unsupported(_));
+
+    let mut secret: List<Byte> = List.new();
+    let mut i = 0;
+    while i < 32 { secret.push((i + 1) as Byte); i = i + 1; }
+    let params = params_default().with_cost(16384).with_key_len(32);
+    assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
+}
+```
 
 ## 계층별 테스트 전략 {#testing-strategy-per-layer}
 

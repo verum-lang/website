@@ -4,7 +4,7 @@ title: "개요"
 description: "원시 터미널부터 애플리케이션 런타임까지 7개 계층으로 구성된 Verum TUI 프레임워크를 소개합니다."
 locale: "ko"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "17a2bfd7647e07e0"
+canonicalSha256: "bd8fc2a88b6b025e"
 slug: "/ko/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities와 core-tests/term/app/accessibility는 complete 상태이고, core-tests/term/app/command는 stable 상태이며, 인터프리터 환경에서 core-tests/term/raw/escape 및 core-tests/term/layout/constraint는 partial 커버리지를, core-tests/term/style/color는 regression-only 커버리지를 갖추고 있습니다. 나머지 TUI 하위 모듈은 미검증 상태입니다."
@@ -55,6 +55,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

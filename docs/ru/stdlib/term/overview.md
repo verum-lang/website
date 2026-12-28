@@ -4,7 +4,7 @@ title: Обзор
 description: TUI-фреймворк Verum — семь слоёв от низкоуровневого терминала до среды выполнения приложений.
 locale: "ru"
 canonicalId: "stdlib/term/overview"
-canonicalSha256: "17a2bfd7647e07e0"
+canonicalSha256: "bd8fc2a88b6b025e"
 slug: "/ru/docs/stdlib/term/overview"
 status: partial
 status_detail: "core-tests/term/raw/capabilities и core-tests/term/app/accessibility имеют полный охват, core-tests/term/app/command стабилен, core-tests/term/raw/escape и core-tests/term/layout/constraint имеют частичное покрытие, а core-tests/term/style/color покрыт только регрессионными тестами в интерпретаторе; остальные подмодули TUI не проверены."
@@ -57,6 +57,8 @@ type Msg is Increment | Decrement | Quit;
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

@@ -4,7 +4,7 @@ title: "TODO 应用"
 description: "输入、列表、键盘导航、异步持久化——一个完整的 TODO 应用。"
 locale: "zh"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "d0e9b4d24faa5dec"
+canonicalSha256: "ea72eab7d32cfa68"
 slug: "/zh/docs/stdlib/term/examples/todo-app"
 status: unverified
 status_detail: "结合 core.term 组件与异步命令的分步示例；core-tests/term/app/command 为 stable，而 Layer 5 组件与 Layer 6 事件循环测试套件在 INVENTORY.md 中仍处于 unverified 状态。"
@@ -283,7 +283,7 @@ implement Model for TodoApp {
 // 副作用
 // --------------------------------------------------------------------------
 implement TodoApp {
-    fn persist(&self) -> Command<Msg> {
+    fn persist(@noescape &self) -> Command<Msg> {
         let mut payload = "";
         for it in &self.items {
             let tag = if it.done { "x " } else { "- " };

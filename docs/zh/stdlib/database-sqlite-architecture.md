@@ -6,7 +6,7 @@ status_detail: "Ring 5（domain）。原生 SQLite 的 L0 至 L7 层均以纯 Ve
 sidebar_position: 2
 locale: "zh"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "4de66faa2ad521bb"
+canonicalSha256: "196acfca072f9f1a"
 slug: "/zh/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -782,6 +782,42 @@ Lookaside 分配命中次数及两种未命中原因出现在其第二分量中�
 12. **L7** 将 `Done` 映射为 `Result.Ok(())`。
 
 如果 L1..L4 任一层发生故障，错误会作为 `ExecError(code, msg)` 向上冒泡，由 L6 包装为 `StmtError`，再由 L7 作为 `SqliteApiDbError.DbStmtError(_)` 暴露给用户（如果错误码匹配已知类别，则映射为更具体的 L7 变体——`SqliteApiDbError.DbConstraint`、`SqliteApiDbError.DbBusy`、`SqliteApiDbError.DbReadonly`）。`core.database.sqlite.error` 中的适配层会将这些内部 L7 变体映射为 Spindle 通用的 `DbError.Adapter` 与 `DbError.QueryFailed` 变体。
+
+### 加密密钥派生能力 {#encryption-kdf-capabilities}
+
+`core.database.sqlite.native.encryption.kdf` 下的页级加密将**语义 KDF 能力**与归档完整性解耦：
+
+| 算法 | 构造函数 | `capability()` | `derive(...)` 行为 |
+| --- | --- | --- | --- |
+| `"raw"` | `raw_key()` | `KdfCapability.Supported` | 复制长度匹配 `params.key_len()` 的调用方密钥 |
+| `"pbkdf2-sha256"` | `pbkdf2_sha256()` | `KdfCapability.Supported` | 通过 RFC 8018 PBKDF2-HMAC-SHA256（`cost >= 1000`）派生密钥 |
+| `"scrypt"` | `scrypt_simple()` | `KdfCapability.Unsupported(...)` | 校验参数边界并返回 `KdfError.KeUnsupported(...)`，绝不静默降级 |
+
+向调用方提供 KDF 选项时，请在打开加密数据库前先查询 `supported_kdf_names()` 或 `kdf_capability_by_name(&name)`：
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.encryption.kdf.{
+    KdfCapability, KdfError, KeyDerivation,
+    kdf_capability_by_name, params_default, pbkdf2_sha256, raw_key,
+    scrypt_simple, supported_kdf_names,
+};
+
+fn main() {
+    assert(raw_key().is_supported());
+    assert(pbkdf2_sha256().is_supported());
+    assert(!scrypt_simple().is_supported());
+    assert_eq(supported_kdf_names().len(), 2);
+    assert_eq(kdf_capability_by_name(&"pbkdf2-sha256"), KdfCapability.Supported);
+    assert(kdf_capability_by_name(&"scrypt") is KdfCapability.Unsupported(_));
+
+    let mut secret: List<Byte> = List.new();
+    let mut i = 0;
+    while i < 32 { secret.push((i + 1) as Byte); i = i + 1; }
+    let params = params_default().with_cost(16384).with_key_len(32);
+    assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
+}
+```
 
 ## 分层测试策略 {#testing-strategy-per-layer}
 

@@ -4,7 +4,7 @@ title: Kiểu phụ thuộc
 description: "Tài liệu Verum: Kiểu phụ thuộc."
 locale: "vi"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/vi/docs/language/dependent-types"
 ---
 
@@ -54,19 +54,22 @@ gắn kết phụ thuộc. Thành phần thứ hai và các thành phần sau đ
 ## Kiểu Pi (hàm phụ thuộc) {#pi-types-dependent-functions}
 
 ```verum
-// Một hàm có kiểu trả về phụ thuộc vào đối số của nó.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// Hàm có kiểu trả về phụ thuộc vào tham số độ dài tại thời điểm biên dịch.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // Bên tiêu thụ
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Kiểu Π phát sinh tự nhiên từ các kiểu tinh chỉnh: kiểu trả về `[T; n]`
-phụ thuộc vào _giá trị_ `n`, chứ không phải một chữ số ở mức kiểu.
+Các kiểu mảng kích thước cố định `[T; N]` yêu cầu một tham số độ dài
+`meta N: USize` tại thời điểm biên dịch để bố cục và các cận được xác định tĩnh;
+với các độ dài được chọn tại thời điểm chạy, hãy diễn đạt bất biến trên một tập
+hợp có kích thước động chẳng hạn như `List<T>{self.len() == n}`.
 
 ### Hai dạng bề mặt của Π {#the-two-surface-forms-of-π}
 

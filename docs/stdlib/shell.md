@@ -507,7 +507,7 @@ async fn run_task() -> Result<(), ShellError> {
         Maybe.Some(t) => t,
         Maybe.None => die(&"usage: deploy.vr <environment>", 2),
     };
-    let out = sh#"echo Deploying to ${target}".run_check().await?.ok()?;
+    let out = sh_check(&f"echo Deploying to {target}").await?;
     print(f"{out.stdout()}");
     Result.Ok(())
 }

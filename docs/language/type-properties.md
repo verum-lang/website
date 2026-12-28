@@ -270,6 +270,8 @@ fn alloc_slot<T>(arena: &mut GenerationalArena) -> Int {
 ### Reflective debug
 
 ```verum
+type Point is { x: Float, y: Float };
+
 fn debug_layout<T>() {
     print(f"{T.name}: {T.size}B aligned {T.alignment}, stride {T.stride}");
 }

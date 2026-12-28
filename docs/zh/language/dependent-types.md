@@ -4,7 +4,7 @@ title: 依赖类型
 description: "Verum 文档：依赖类型。"
 locale: "zh"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/zh/docs/language/dependent-types"
 ---
 
@@ -50,18 +50,19 @@ fn push(mut v: RefinedVec, x: Int) -> RefinedVec {
 ## Pi 类型（依赖函数） {#pi-types-dependent-functions}
 
 ```verum
-// 一个返回类型依赖于其参数的函数。
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// 返回类型依赖于编译期长度参数的函数。
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // 调用方
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Π-类型自然地源自精化类型：返回类型 `[T; n]` 依赖于*值* `n`，而不是类型级别的数值。
+定长数组类型 `[T; N]` 要求编译期 `meta N: USize` 长度参数，以便在静态阶段确定布局与边界；对于运行时决定的长度，请在动态尺寸集合上表达该不变量，例如 `List<T>{self.len() == n}`。
 
 ### Π 的两种表面语法形式 {#the-two-surface-forms-of-π}
 

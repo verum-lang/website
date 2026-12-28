@@ -4,7 +4,7 @@ title: App TODO
 description: Input, elenco, navigazione da tastiera, persistenza asincrona — un'app TODO completa.
 locale: "it"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "d0e9b4d24faa5dec"
+canonicalSha256: "ea72eab7d32cfa68"
 slug: "/it/docs/stdlib/term/examples/todo-app"
 status: unverified
 status_detail: "Esempio guidato che combina widget di core.term e comandi asincroni; core-tests/term/app/command è stable mentre le suite Layer 5 per i widget e Layer 6 per il ciclo degli eventi rimangono non verificate in INVENTORY.md."
@@ -283,7 +283,7 @@ implement Model for TodoApp {
 // Effetti collaterali
 // --------------------------------------------------------------------------
 implement TodoApp {
-    fn persist(&self) -> Command<Msg> {
+    fn persist(@noescape &self) -> Command<Msg> {
         let mut payload = "";
         for it in &self.items {
             let tag = if it.done { "x " } else { "- " };

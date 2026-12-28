@@ -6,7 +6,7 @@ status: partial
 status_detail: "直譯器一致性測試涵蓋 core.context.{scope,error,provider,standard,mod}（其中精選的 provider 與 mod 案例已通過雙執行層驗證）；層（layer）的組合由編譯器降階並於語言一致性測試套件中測試。"
 locale: "zh-tw"
 canonicalId: "stdlib/context"
-canonicalSha256: "ddb6c954dbb4e116"
+canonicalSha256: "b08590d569a516a4"
 slug: "/zh-tw/docs/stdlib/context"
 ---
 
@@ -80,17 +80,36 @@ fn process(req: Request) {
 ### 動態 — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(msg: Text); ... }
+context protocol AppLogger {
+    fn info(&self, msg: Text);
+}
 
-fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
-    Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())
+context protocol AppDatabase {
+    fn query(&self, sql: Text) -> Result<Text, Text>;
+}
+
+type ConsoleLogger is {};
+implement AppLogger for ConsoleLogger {
+    fn info(&self, msg: Text) { print(f"[info] {msg}"); }
+}
+
+type MemoryDb is {};
+implement AppDatabase for MemoryDb {
+    fn query(&self, sql: Text) -> Result<Text, Text> { Result.Ok(sql) }
+}
+
+type Request is { path: Text };
+
+fn handle(req: Request) -> Result<Text, Text> using [AppLogger, AppDatabase] {
+    AppLogger.info(f"handling {req.path}");
+    AppDatabase.query("SELECT 1")
 }
 
 fn main() {
-    provide Logger = ConsoleLogger.new(),
-            Database = connect_db() {
-        let _ = handle(request);
+    provide AppLogger = ConsoleLogger {},
+            AppDatabase = MemoryDb {} {
+        let res = handle(Request { path: "/health" });
+        assert(res is Result.Ok(_));
     }
 }
 ```

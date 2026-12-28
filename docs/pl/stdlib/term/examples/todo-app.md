@@ -4,7 +4,7 @@ title: Aplikacja TODO
 description: Pole wprowadzania tekstu, lista, nawigacja klawiaturą, asynchroniczne zapisywanie — kompletna aplikacja TODO.
 locale: "pl"
 canonicalId: "stdlib/term/examples/todo-app"
-canonicalSha256: "d0e9b4d24faa5dec"
+canonicalSha256: "ea72eab7d32cfa68"
 slug: "/pl/docs/stdlib/term/examples/todo-app"
 status: unverified
 status_detail: "Szczegółowy przykład łączący widżety core.term z poleceniami asynchronicznymi; core-tests/term/app/command ma status stable, natomiast zestawy widżetów Layer 5 i pętli zdarzeń Layer 6 pozostają niezweryfikowane w INVENTORY.md."
@@ -283,7 +283,7 @@ implement Model for TodoApp {
 // Side effects
 // --------------------------------------------------------------------------
 implement TodoApp {
-    fn persist(&self) -> Command<Msg> {
+    fn persist(@noescape &self) -> Command<Msg> {
         let mut payload = "";
         for it in &self.items {
             let tag = if it.done { "x " } else { "- " };

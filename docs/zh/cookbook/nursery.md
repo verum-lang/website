@@ -3,7 +3,7 @@ title: 使用 nursery 的结构化并发
 description: 将子任务分组，在块结束时汇合它们，并恢复带类型的失败。
 locale: "zh"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "c0fdc5b6140660f5"
+canonicalSha256: "5abafb6a451ae2f4"
 slug: "/zh/docs/cookbook/nursery"
 ---
 
@@ -101,22 +101,38 @@ let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 `Supervisor` 是一个在代码树中暂无实现者的**协议**；`SupervisorHandle` 才是具体的实现类型。子任务的启动函数是传给 `supervise` 的参数，而不是其规格中的字段——`ChildSpec` 仅携带策略配置：`name`、`restart`、`shutdown_timeout_ms`、`max_restarts`、`restart_window_secs`、`priority`。
 
 ```verum
-mount core.context.standard.Logger;
+mount core.async.future.Future;
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
 mount core.runtime.supervisor.{
     ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
 };
 
-async fn main() -> Result<(), SupervisorError> using [Logger] {
+type MetricsPublisher is {};
+implement Send for MetricsPublisher {}
+implement Future for MetricsPublisher {
+    type Output = ();
+    fn poll(&mut self, _cx: &mut Context) -> Poll<()> { Poll.Ready(()) }
+}
+
+type CacheSweeper is {};
+implement Send for CacheSweeper {}
+implement Future for CacheSweeper {
+    type Output = ();
+    fn poll(&mut self, _cx: &mut Context) -> Poll<()> { Poll.Ready(()) }
+}
+
+async fn main() -> Result<(), SupervisorError> {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
-        || publish_loop(),
+        || MetricsPublisher {},
         ChildSpec.permanent("metrics-publisher")
             .with_restart_limits(5, 60),        // 每 60 秒最多重启 5 次
     ).await?;
 
     sup.supervise(
-        || cache_sweep_loop(),
+        || CacheSweeper {},
         ChildSpec.temporary("cache-sweeper"),
     ).await?;
 

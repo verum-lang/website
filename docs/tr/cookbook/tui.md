@@ -3,7 +3,7 @@ title: Elm döngüsüyle basit bir TUI
 description: "Model / update / view — core.term ile etkileşimli bir sayaç."
 locale: "tr"
 canonicalId: "cookbook/tui"
-canonicalSha256: "ee5b38232b3242d4"
+canonicalSha256: "511ceb411801ab4b"
 slug: "/tr/docs/cookbook/tui"
 ---
 
@@ -33,6 +33,8 @@ implement Counter {
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

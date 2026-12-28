@@ -6,7 +6,7 @@ status_detail: "Anello 5 (domain). Gli strati nativi di SQLite da L0 a L7 sono i
 sidebar_position: 2
 locale: "it"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "4de66faa2ad521bb"
+canonicalSha256: "196acfca072f9f1a"
 slug: "/it/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -965,6 +965,42 @@ codice corrisponde a una classe ben nota — `SqliteApiDbError.DbConstraint`,
 `SqliteApiDbError.DbBusy`, `SqliteApiDbError.DbReadonly`). Il livello adattatore
 in `core.database.sqlite.error` mappa tali varianti interne L7 sulle varianti
 comuni `DbError.Adapter` e `DbError.QueryFailed` di Spindle.
+
+### Capacità di derivazione delle chiavi di cifratura {#encryption-kdf-capabilities}
+
+La cifratura a livello di pagina sotto `core.database.sqlite.native.encryption.kdf` separa la **capacità KDF semantica** dalla completezza dell'archivio:
+
+| Algoritmo | Costruttore | `capability()` | Comportamento di `derive(...)` |
+| --- | --- | --- | --- |
+| `"raw"` | `raw_key()` | `KdfCapability.Supported` | Copia una chiave fornita dal chiamante che corrisponde a `params.key_len()` |
+| `"pbkdf2-sha256"` | `pbkdf2_sha256()` | `KdfCapability.Supported` | Deriva una chiave tramite RFC 8018 PBKDF2-HMAC-SHA256 (`cost >= 1000`) |
+| `"scrypt"` | `scrypt_simple()` | `KdfCapability.Unsupported(...)` | Valida i limiti dei parametri e restituisce `KdfError.KeUnsupported(...)` senza fallback silenziosi |
+
+Interroga `supported_kdf_names()` o `kdf_capability_by_name(&name)` prima di aprire un database cifrato quando presenti le scelte KDF ai chiamanti:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.encryption.kdf.{
+    KdfCapability, KdfError, KeyDerivation,
+    kdf_capability_by_name, params_default, pbkdf2_sha256, raw_key,
+    scrypt_simple, supported_kdf_names,
+};
+
+fn main() {
+    assert(raw_key().is_supported());
+    assert(pbkdf2_sha256().is_supported());
+    assert(!scrypt_simple().is_supported());
+    assert_eq(supported_kdf_names().len(), 2);
+    assert_eq(kdf_capability_by_name(&"pbkdf2-sha256"), KdfCapability.Supported);
+    assert(kdf_capability_by_name(&"scrypt") is KdfCapability.Unsupported(_));
+
+    let mut secret: List<Byte> = List.new();
+    let mut i = 0;
+    while i < 32 { secret.push((i + 1) as Byte); i = i + 1; }
+    let params = params_default().with_cost(16384).with_key_len(32);
+    assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
+}
+```
 
 ## Strategia di test per strato {#testing-strategy-per-layer}
 

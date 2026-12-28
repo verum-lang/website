@@ -6,7 +6,7 @@ status: partial
 status_detail: "인터프리터 적합성은 core.context.{scope,error,provider,standard,mod}를 포괄하며(선택된 provider 및 mod 사례는 이중 티어로 검증됨), 레이어 합성은 컴파일러에서 로어링되어 언어 적합성 스위트에서 테스트됩니다."
 locale: "ko"
 canonicalId: "stdlib/context"
-canonicalSha256: "ddb6c954dbb4e116"
+canonicalSha256: "b08590d569a516a4"
 slug: "/ko/docs/stdlib/context"
 ---
 
@@ -80,17 +80,36 @@ fn process(req: Request) {
 ### 동적 — `provide` / `using` {#dynamic-provide-using}
 
 ```verum
-context Logger { fn info(msg: Text); ... }
+context protocol AppLogger {
+    fn info(&self, msg: Text);
+}
 
-fn handle(req: Request) -> Result<QueryResult, Text> using [Logger, Database] {
-    Logger.info(f"handling {req.path}");
-    Database.query("SELECT ...", List.new())
+context protocol AppDatabase {
+    fn query(&self, sql: Text) -> Result<Text, Text>;
+}
+
+type ConsoleLogger is {};
+implement AppLogger for ConsoleLogger {
+    fn info(&self, msg: Text) { print(f"[info] {msg}"); }
+}
+
+type MemoryDb is {};
+implement AppDatabase for MemoryDb {
+    fn query(&self, sql: Text) -> Result<Text, Text> { Result.Ok(sql) }
+}
+
+type Request is { path: Text };
+
+fn handle(req: Request) -> Result<Text, Text> using [AppLogger, AppDatabase] {
+    AppLogger.info(f"handling {req.path}");
+    AppDatabase.query("SELECT 1")
 }
 
 fn main() {
-    provide Logger = ConsoleLogger.new(),
-            Database = connect_db() {
-        let _ = handle(request);
+    provide AppLogger = ConsoleLogger {},
+            AppDatabase = MemoryDb {} {
+        let res = handle(Request { path: "/health" });
+        assert(res is Result.Ok(_));
     }
 }
 ```

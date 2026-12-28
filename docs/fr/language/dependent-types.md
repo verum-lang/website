@@ -4,7 +4,7 @@ title: "Types dépendants"
 description: "Documentation de Verum : Types dépendants."
 locale: "fr"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/fr/docs/language/dependent-types"
 ---
 
@@ -50,18 +50,19 @@ La syntaxe `name: Type` en position `type ... is` introduit une liaison dépenda
 ## Types Pi (fonctions dépendantes) {#pi-types-dependent-functions}
 
 ```verum
-// Une fonction dont le type de retour dépend de son argument.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// Une fonction dont le type de retour dépend de son paramètre de longueur à la compilation.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // Consommateur
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Les types Π découlent naturellement des types de raffinement : le type de retour `[T; n]` dépend de la _valeur_ `n`, et non d'un numéral au niveau des types.
+Les types de tableaux de taille fixe `[T; N]` exigent un paramètre de longueur `meta N: USize` connu à la compilation afin que la disposition mémoire et les bornes soient déterminées statiquement ; pour des longueurs choisies à l'exécution, exprimez l'invariant sur une collection de taille dynamique telle que `List<T>{self.len() == n}`.
 
 ### Les deux formes de surface de Π {#the-two-surface-forms-of-π}
 

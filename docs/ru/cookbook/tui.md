@@ -3,7 +3,7 @@ title: "Простой TUI с циклом Elm"
 description: "Model / update / view — интерактивный счётчик на core.term."
 locale: "ru"
 canonicalId: "cookbook/tui"
-canonicalSha256: "ee5b38232b3242d4"
+canonicalSha256: "511ceb411801ab4b"
 slug: "/ru/docs/cookbook/tui"
 ---
 
@@ -33,6 +33,8 @@ implement Counter {
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

@@ -4,7 +4,7 @@ title: Bağımlı Türler
 description: "Verum belgeleri: Bağımlı Türler."
 locale: "tr"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/tr/docs/language/dependent-types"
 ---
 
@@ -53,19 +53,23 @@ tanıtır. İkinci ve sonraki bileşenler daha önceki adlara başvurabilir.
 ## Pi türleri (bağımlı işlevler) {#pi-types-dependent-functions}
 
 ```verum
-// Dönüş türü argümanına bağlı olan bir işlev.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// Dönüş türü derleme zamanı uzunluk parametresine bağlı olan bir işlev.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // Tüketici
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Π-türleri iyileştirme türlerinden doğal olarak doğar: `[T; n]` dönüş
-türü, tür düzeyinde bir sayıya değil, `n` _değerine_ bağlıdır.
+Sabit boyutlu `[T; N]` dizi türleri, bellek yerleşimi ve sınırların
+statik olarak bilinebilmesi için derleme zamanında belirlenen bir
+`meta N: USize` uzunluk parametresi gerektirir; çalışma zamanında seçilen
+uzunluklar için değişmezi `List<T>{self.len() == n}` gibi dinamik boyutlu
+bir koleksiyon üzerinde ifade edin.
 
 ### Π'nin iki yüzey biçimi {#the-two-surface-forms-of-π}
 

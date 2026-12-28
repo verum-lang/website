@@ -3,7 +3,7 @@ title: Elm 루프를 이용한 간단한 TUI
 description: Model / update / view — core.term으로 만드는 대화형 카운터입니다.
 locale: "ko"
 canonicalId: "cookbook/tui"
-canonicalSha256: "ee5b38232b3242d4"
+canonicalSha256: "511ceb411801ab4b"
 slug: "/ko/docs/cookbook/tui"
 ---
 
@@ -33,6 +33,8 @@ implement Counter {
 
 implement Model for Counter {
     type Msg = Msg;
+
+    fn init(@noescape &self) -> Command<Msg> { none() }
 
     fn update(&mut self, msg: Msg) -> Command<Msg> {
         match msg {

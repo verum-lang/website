@@ -4,7 +4,7 @@ title: Typy zależne
 description: "Dokumentacja języka Verum: Typy zależne."
 locale: "pl"
 canonicalId: "language/dependent-types"
-canonicalSha256: "071a8358f59f2084"
+canonicalSha256: "da359e09c2b000bf"
 slug: "/pl/docs/language/dependent-types"
 ---
 
@@ -53,19 +53,23 @@ Drugi i kolejne składniki mogą odwoływać się do wcześniejszych nazw.
 ## Typy pi (funkcje zależne) {#pi-types-dependent-functions}
 
 ```verum
-// Funkcja, której typ zwracany zależy od argumentu.
-fn replicate<T>(n: Int { self >= 0 }, x: T) -> [T; n] {
-    [x; n]
+// Funkcja, której typ zwracany zależy od parametru długości znanego w czasie kompilacji.
+fn replicate<T, N: meta USize>(x: T) -> [T; N] {
+    [x; N]
 }
 
 // Konsument
 fn main() {
-    let xs: [Int; 10] = replicate(10, 0);
+    let xs: [Int; 10] = replicate(0);
+    assert_eq(xs[0], 0);
 }
 ```
 
-Typy Π powstają naturalnie z typów uściślających: typ zwracany `[T; n]`
-zależy od _wartości_ `n`, a nie od liczebnika na poziomie typów.
+Typy tablic o stałym rozmiarze `[T; N]` wymagają parametru długości
+`meta N: USize` znanego w czasie kompilacji, dzięki czemu układ w pamięci
+oraz granice są znane statycznie; dla długości wybieranych w czasie
+wykonania wyraź niezmiennik na kolekcji o dynamicznym rozmiarze, takiej jak
+`List<T>{self.len() == n}`.
 
 ### Dwie powierzchniowe postaci Π {#the-two-surface-forms-of-π}
 

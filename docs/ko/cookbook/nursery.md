@@ -3,7 +3,7 @@ title: nursery를 활용한 구조적 동시성
 description: 자식 태스크를 그룹화하고, 블록 끝에서 조인하며, 타입이 지정된 실패를 복구합니다.
 locale: "ko"
 canonicalId: "cookbook/nursery"
-canonicalSha256: "c0fdc5b6140660f5"
+canonicalSha256: "5abafb6a451ae2f4"
 slug: "/ko/docs/cookbook/nursery"
 ---
 
@@ -101,22 +101,38 @@ let results = process_bounded(urls, 16, |u| client.get(u)).await?;
 `Supervisor`는 구현체가 트리에 없는 **프로토콜**이며, `SupervisorHandle`이 구체 타입입니다. 자식의 시작 함수는 스펙의 필드가 아니라 `supervise`의 인자입니다. `ChildSpec`은 `name`, `restart`, `shutdown_timeout_ms`, `max_restarts`, `restart_window_secs`, `priority` 같은 정책만 담습니다.
 
 ```verum
-mount core.context.standard.Logger;
+mount core.async.future.Future;
+mount core.async.poll.Poll;
+mount core.async.waker.Context;
 mount core.runtime.supervisor.{
     ChildSpec, SupervisorConfig, SupervisorError, SupervisorHandle,
 };
 
-async fn main() -> Result<(), SupervisorError> using [Logger] {
+type MetricsPublisher is {};
+implement Send for MetricsPublisher {}
+implement Future for MetricsPublisher {
+    type Output = ();
+    fn poll(&mut self, _cx: &mut Context) -> Poll<()> { Poll.Ready(()) }
+}
+
+type CacheSweeper is {};
+implement Send for CacheSweeper {}
+implement Future for CacheSweeper {
+    type Output = ();
+    fn poll(&mut self, _cx: &mut Context) -> Poll<()> { Poll.Ready(()) }
+}
+
+async fn main() -> Result<(), SupervisorError> {
     let sup = SupervisorHandle.root(SupervisorConfig.one_for_one("root"));
 
     sup.supervise(
-        || publish_loop(),
+        || MetricsPublisher {},
         ChildSpec.permanent("metrics-publisher")
             .with_restart_limits(5, 60),        // 60초당 최대 5회 재시작
     ).await?;
 
     sup.supervise(
-        || cache_sweep_loop(),
+        || CacheSweeper {},
         ChildSpec.temporary("cache-sweeper"),
     ).await?;
 

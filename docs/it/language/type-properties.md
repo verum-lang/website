@@ -4,7 +4,7 @@ title: "Proprietà dei tipi"
 description: "Metadati dei tipi a tempo di compilazione tramite T.size, T.alignment, T.name e proprietà affini."
 locale: "it"
 canonicalId: "language/type-properties"
-canonicalSha256: "c319564898e16670"
+canonicalSha256: "03c25b8d6e3345b6"
 slug: "/it/docs/language/type-properties"
 ---
 
@@ -274,6 +274,8 @@ fn alloc_slot<T>(arena: &mut GenerationalArena) -> Int {
 ### Debug riflessivo {#reflective-debug}
 
 ```verum
+type Point is { x: Float, y: Float };
+
 fn debug_layout<T>() {
     print(f"{T.name}: {T.size}B aligned {T.alignment}, stride {T.stride}");
 }

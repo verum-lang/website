@@ -6,7 +6,7 @@ status_detail: "Halka 5 (domain). Yerel SQLite katmanları L0'dan L7'ye kadar sa
 sidebar_position: 2
 locale: "tr"
 canonicalId: "stdlib/database-sqlite-architecture"
-canonicalSha256: "4de66faa2ad521bb"
+canonicalSha256: "196acfca072f9f1a"
 slug: "/tr/docs/stdlib/database-sqlite-architecture"
 ---
 
@@ -1011,6 +1011,42 @@ ve L7 bunu `SqliteApiDbError.DbStmtError(_)` (veya kod iyi bilinen bir sınıfla
 biri) olarak yüzeye çıkarır. `core.database.sqlite.error` içindeki
 bağdaştırıcı katmanı bu iç L7 varyantlarını Spindle'ın ortak
 `DbError.Adapter` ve `DbError.QueryFailed` varyantlarına eşler.
+
+### Şifreleme anahtarı türetme yetenekleri {#encryption-kdf-capabilities}
+
+`core.database.sqlite.native.encryption.kdf` altındaki sayfa düzeyinde şifreleme, **anlamsal KDF yeteneğini** arşiv bütünlüğünden ayırır:
+
+| Algoritma | Kurucu | `capability()` | `derive(...)` davranışı |
+| --- | --- | --- | --- |
+| `"raw"` | `raw_key()` | `KdfCapability.Supported` | `params.key_len()` ile eşleşen çağıran tarafından sağlanmış bir anahtarı kopyalar |
+| `"pbkdf2-sha256"` | `pbkdf2_sha256()` | `KdfCapability.Supported` | RFC 8018 PBKDF2-HMAC-SHA256 aracılığıyla bir anahtar türetir (`cost >= 1000`) |
+| `"scrypt"` | `scrypt_simple()` | `KdfCapability.Unsupported(...)` | Parametre sınırlarını doğrular ve sessiz geri dönüş yapmadan `KdfError.KeUnsupported(...)` döndürür |
+
+Çağıranlara KDF seçenekleri sunarken şifrelenmiş bir veritabanını açmadan önce `supported_kdf_names()` veya `kdf_capability_by_name(&name)` işlevlerini sorgulayın:
+
+```verum
+mount core.collections.list.List;
+mount core.database.sqlite.native.encryption.kdf.{
+    KdfCapability, KdfError, KeyDerivation,
+    kdf_capability_by_name, params_default, pbkdf2_sha256, raw_key,
+    scrypt_simple, supported_kdf_names,
+};
+
+fn main() {
+    assert(raw_key().is_supported());
+    assert(pbkdf2_sha256().is_supported());
+    assert(!scrypt_simple().is_supported());
+    assert_eq(supported_kdf_names().len(), 2);
+    assert_eq(kdf_capability_by_name(&"pbkdf2-sha256"), KdfCapability.Supported);
+    assert(kdf_capability_by_name(&"scrypt") is KdfCapability.Unsupported(_));
+
+    let mut secret: List<Byte> = List.new();
+    let mut i = 0;
+    while i < 32 { secret.push((i + 1) as Byte); i = i + 1; }
+    let params = params_default().with_cost(16384).with_key_len(32);
+    assert(scrypt_simple().derive(&secret, &params) is Result.Err(KdfError.KeUnsupported(_)));
+}
+```
 
 ## Katman başına test stratejisi {#testing-strategy-per-layer}
 
