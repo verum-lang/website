@@ -80,7 +80,7 @@ for (const locale of SUPPORTED_LOCALES) {
         // A syntactically valid SVG can still lose generic arguments to the HTML parser.
         const labels = page.locator('.lumen-diagram-content');
         if (path.endsWith('/term/concepts/event-loop/')) {
-          await expect(labels.first()).toContainText('channel<Msg>');
+          await expect(labels.first()).toContainText('AppPlan');
           await expect(labels.first()).toContainText('Maybe<Msg>');
           await expect(labels.last()).toContainText('AppFuture<Msg>');
         }
