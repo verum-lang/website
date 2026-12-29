@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — унікальні ідентифікатори"
 description: "Генератори, парсери та рекомендації щодо вибору ідентифікаторів UUID (v4 і v7), ULID, NanoID і 64-бітного Snowflake."
 status: partial
-status_detail: "Набори розбору, розмітки та генераторів UUID, ULID, NanoID і Snowflake мають часткове покриття в інтерпретаторі в межах core-tests/base/{uuid,ulid,nanoid,snowflake}; граничні випадки ентропії ОС та диспетчеризації годинника залишаються на відстеженні."
+status_detail: "Набори розбору, розмітки, реалізацій протоколів (Eq/Ord/Clone/Display/Debug) та генераторів UUID, ULID, NanoID і Snowflake мають часткове покриття в інтерпретаторі в межах core-tests/base/{uuid,ulid,nanoid,snowflake} і core-tests/id/protocols; нативний паритет AOT залишається на відстеженні."
 locale: "uk"
 canonicalId: "stdlib/id"
-canonicalSha256: "7d496c8bcc1bf1b1"
+canonicalSha256: "0b0b776419770a99"
 slug: "/uk/docs/stdlib/id"
 ---
 
@@ -28,7 +28,7 @@ slug: "/uk/docs/stdlib/id"
 
 ## `core.id.uuid` — UUID стандарту RFC 9562 {#core-id-uuid-rfc-9562-uuids}
 
-`core.id.uuid` генерує, форматує, розбирає та впорядковує 128-бітні UUID. `Uuid` зберігає дві 64-бітні половини приватно та виводить `Clone`, `PartialEq` і `Eq`, із ручною реалізацією `Ord`, що впорядковує UUID лексикографічно за їхніми 16 байтами в мережевому порядку (big-endian).
+`core.id.uuid` генерує, форматує, розбирає та впорядковує 128-бітні UUID. `Uuid` зберігає дві 64-бітні половини приватно та реалізує `Clone`, `PartialEq`, `Eq`, `Ord` (лексикографічно за 16 байтами в мережевому порядку big-endian), `Display` (канонічний hex у нижньому регістрі `8-4-4-4-12`) і `Debug`.
 
 - **Версія 4 (`Uuid.new_v4` / `v4`):** 122 біти ентропії CSPRNG ОС плюс біти версії (`0b0100`) та варіанта (`0b10`) за RFC 9562.
 - **Версія 7 (`Uuid.new_v7` / `v7`):** 48-бітна мітка часу Unix у мілісекундах (із `SystemTime.now()`), 4-бітна версія (`0b0111`), **12-бітний загальнопроцесний атомарний монотонний лічильник** (`rand_a`, за RFC 9562 §6.2 метод 1), 2-бітний варіант (`0b10`) і 62 випадкові біти CSPRNG (`rand_b`). Ідентифікатори, випущені в межах однієї мілісекунди, зберігають порядок випуску; якщо системний годинник іде назад, збережена мілісекунда утримується сталою, а лічильник зростає, доки годинник його не наздожене. За >4 096 v7 ID протягом однієї мілісекунди генератор повторно зчитує годинник і чекає наступної мілісекунди, а не витрачає біти `rand_b`.
@@ -39,7 +39,9 @@ slug: "/uk/docs/stdlib/id"
 | --- | --- | --- |
 | `Uuid.new_v4` / `v4` | `fn new_v4() -> Uuid` | Генерує випадковий v4 UUID через `core.sys.common.random_bytes`. |
 | `Uuid.new_v7` / `v7` | `fn new_v7() -> Uuid` | Генерує впорядкований за часом, монотонний усередині мілісекунди v7 UUID. |
-| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Повертає повністю нульовий nil UUID (`00000000-0000-0000-0000-000000000000`). |
+| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Повертає повністю нульовий nil UUID (`00000000-0000-0000-0000-000000000000`, RFC 9562 §5.9). |
+| `Uuid.max` / `max` | `fn max() -> Uuid` | Повертає максимальний max UUID із самих одиниць (`ffffffff-ffff-ffff-ffff-ffffffffffff`, RFC 9562 §5.10). |
+| `Uuid.is_nil` / `Uuid.is_max` | `fn ...(&self) -> Bool` | Перевіряє, чи всі 128 бітів дорівнюють нулю (`nil`) або одиниці (`max`). |
 | `Uuid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Uuid` | Конструює з 16 байтів big-endian. |
 | `Uuid.parse` / `parse` | `fn parse(s: &Text) -> Result<Uuid, UuidError>` | Розбирає канонічний 36-символьний hex із дефісами (верхній або нижній регістр). Вимагає `-` на байтових зсувах 8, 13, 18 і 23. |
 | `Uuid.version` | `fn version(&self) -> Int` | Витягує 4-бітний нібл версії (`0..=15`; `4` для v4, `7` для v7). |
@@ -86,12 +88,18 @@ ULID пакує 48-бітну мітку часу Unix у мілісекунда
 | `Ulid.from_parts` | `fn from_parts(timestamp_ms: UInt64, rand: &[Byte; 10]) -> Ulid` | Конструює з явної 48-бітної мітки часу та 10-байтового випадкового корисного навантаження. Панікує, якщо `timestamp_ms > 0xFFFFFFFFFFFF_u64`. |
 | `Ulid.from_parts_seeded` | `fn from_parts_seeded(timestamp_ms: UInt64, rand_seed: UInt64) -> Ulid` | Детермінований тестовий конструктор, що записує 8 байтів little-endian значення `rand_seed` у перші 8 випадкових байтів (останні 2 байти нульові). |
 | `from_parts` *(вільна функція)* | `fn from_parts(timestamp_ms: Int, rand_seed: Int) -> Ulid` | Псевдонім у вигляді вільної функції для `Ulid.from_parts_seeded` (обмежує від'ємні входи до `0_u64`). |
+| `Ulid.nil` | `fn nil() -> Ulid` | Повертає повністю нульовий nil ULID (`00000000000000000000000000`). |
+| `Ulid.is_nil` | `fn is_nil(&self) -> Bool` | Повертає `true` тоді і лише тоді, коли всі 128 бітів дорівнюють нулю. |
+| `Ulid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Ulid` | Конструює з 16 байтів big-endian (6-байтова мітка часу + 10-байтова випадковість). |
+| `Ulid.to_bytes` | `fn to_bytes(&self) -> [Byte; 16]` | Серіалізує у 16 байтів big-endian. |
 | `Ulid.timestamp_ms` | `fn timestamp_ms(&self) -> UInt64` | Витягує 48-бітну мітку часу Unix у мілісекундах. |
-| `Ulid.to_text` | `fn to_text(&self) -> Text` | Форматує як 26 великих символів Crockford Base32. |
+| `Ulid.to_text` | `fn to_text(&self) -> Text` | Форматує як 26 великих символів Crockford Base32 (також використовується в `Display`). |
 | `UlidError` | `InvalidLength(Int)` або `InvalidCharacter(Byte)` або `Overflow` | Помилка розбору, що реалізує `Display`, `Debug`, `PartialEq` та `Eq`. |
 
+`Ulid` реалізує `Clone`, `PartialEq`, `Eq`, `Ord` (лексикографічний 128-бітний порядок big-endian, що збігається з Crockford Base32), `Display` і `Debug`.
+
 :::caution{title="Ulid.from_parts проти вільної функції from_parts"}
-Статичний метод `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` приймає явний 10-байтовий випадковий масив, тоді як вільна функція `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` переадресовує до `Ulid.from_parts_seeded`. Крім того, `Ulid` наразі не реалізує `PartialEq`, `Eq`, `Ord` чи `Clone` — порівнюйте ULID через `to_text()` або `timestamp_ms()`.
+Статичний метод `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` приймає явний 10-байтовий випадковий масив, тоді як вільна функція `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` переадресовує до `Ulid.from_parts_seeded`.
 :::
 
 ### Приклад ULID {#ulid-example}
@@ -207,8 +215,8 @@ fn main() {
 
 | Файл | Статус | Примітки |
 | --- | --- | --- |
-| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse`, `Uuid.from_bytes`, впорядкування та генерація v4/v7 покриті під інтерпретатором. |
-| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — інтерпретатор підтримує генерацію, форматування, розбір і конструювання з частин; нативна AOT-компіляція аргументу фіксованого масиву в `Ulid.from_parts` має відкриту роботу з пониження. |
+| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) і [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — `Uuid.parse`, `from_bytes`/`to_bytes`, `nil`/`max`, `Display`/`Debug`, впорядкування та генерація v4/v7 покриті під інтерпретатором. |
+| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) і [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — інтерпретатор охоплює генерацію, форматування, розбір, `nil`/`from_bytes`/`to_bytes` та `Clone`/`Eq`/`Ord`/`Display`/`Debug`; нативний паритет AOT для аргументів фіксованих масивів залишається на відстеженні. |
 | `nanoid.vr` | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — покриває типовий URL-безпечний алфавіт, власну довжину та валідацію алфавіту UTF-8. |
 | `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — модульні, властивісні, інтеграційні та регресійні набори покривають валідацію `Snowflake.new`, константи розмітки, `SnowflakeError`, тотожність parse/build і аксесори `SnowflakeParts`. |
 

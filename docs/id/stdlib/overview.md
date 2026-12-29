@@ -4,7 +4,7 @@ title: Ikhtisar Pustaka Standar
 description: "Satu pustaka standar Verum yang koheren — 53 modul inti yang disusun dalam hierarki ketergantungan 9-cincin, indeks tugas cepat, tipe semantik, dan ketersediaan runtime."
 locale: "id"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/id/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/id/docs/stdlib/redis) | Klien RESP3, perintah bertipe, pub/sub, stream, transaksi, dan skrip Lua |
 | [`core.cache`](/id/docs/stdlib/cache) | Protokol abstrak `CacheBackend` dengan adaptor memori, Redis, dan multi-tingkat |
 | [`core.storage`](/id/docs/stdlib/storage) | Protokol abstrak `ObjectStore` dengan adaptor yang kompatibel dengan S3 (SigV4) |
-| [`core.search`](/id/docs/stdlib/search) | Protokol abstrak `SearchIndex` dengan aljabar kueri berfaset dan adaptor MeiliSearch |
+| [`core.search`](/id/docs/stdlib/search) | Protokol abstrak `SearchIndex` dengan aljabar kueri berfaset, `MemorySearchIndex` aman-utas, dan adaptor Meilisearch |
 | [`core.money`](/id/docs/stdlib/money) | Deskriptor `Currency` ISO 4217, aritmetika `Money` eksak satuan-minor, dan pembagian adil |
 
 ### 7. Kriptografi, keamanan & identitas {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | Modul | Tujuan |
 | --- | --- |
 | [`core.hash`](/id/docs/stdlib/hash) | Intisari (digest) yang dikelompokkan berdasarkan jaminan: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
-| [`core.mac`](/id/docs/stdlib/mac) | Autentikasi pesan berkunci: HMAC-SHA-256/512 dan Poly1305 |
+| [`core.mac`](/id/docs/stdlib/mac) | Autentikasi pesan berkunci: HMAC-SHA-1/256/384/512 dan Poly1305 dengan verifikasi waktu-konstan |
 | [`core.random`](/id/docs/stdlib/random) | `secure` (CSPRNG platform) vs `deterministic` (PRNG yang dapat direproduksi dan distribusi) |
 | [`core.subtle`](/id/docs/stdlib/subtle) | Perbandingan waktu-konstan dan penolan (zeroization) yang tahan optimasi |
 | [`core.id`](/id/docs/stdlib/id) | Pengenal unik: UUID, ULID, NanoID, Snowflake |

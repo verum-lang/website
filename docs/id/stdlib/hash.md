@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "hash — digest, dikelompokkan berdasarkan jaminan"
 description: "checksum / fast / crypto / legacy. Keempatnya tidak dapat dipertukarkan, dan baris mount menyatakan jaminan mana yang Anda andalkan."
-status: unverified
-status_detail: "Implementasi murni-Verum di submodul checksum, fast, crypto, dan legacy. Rangkaian algoritma individual tetap berstatus unverified dalam inventaris kesesuaian; pemeriksaan known-answer interpreter mencakup SHA-256."
+status: partial
+status_detail: "Implementasi murni-Verum di submodul checksum, fast, crypto, dan legacy tercakup di bawah interpreter di core-tests/hash/{checksum,fast,legacy,crypto} dengan vektor known-answer untuk IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE, dan BLAKE3; paritas AOT native di seluruh konsumen array tetap masih dalam pelacakan."
 locale: "id"
 canonicalId: "stdlib/hash"
-canonicalSha256: "d2a438ea42b5c390"
+canonicalSha256: "5302014c1193eb70"
 slug: "/id/docs/stdlib/hash"
 ---
 
@@ -116,11 +116,14 @@ assert_eq(out, digest);
 | Item | Tanda tangan | Catatan |
 |---|---|---|
 | `CRC32C_POLYNOMIAL` | `const UInt32 = 0x82F63B78_u32` | Polinomial terefleksi Castagnoli |
-| `Crc32c.new` | `fn() -> Crc32c` | Menginisialisasi status pra-XOR |
+| `Crc32c.new` | `fn() -> Crc32c` | Menginisialisasi status pra-XOR (`Default`, `Clone`, `PartialEq`, `Eq`, `Debug`) |
+| `Crc32c.from_state` | `fn(s: UInt32) -> Crc32c` | Memberi benih status internal mentah (pra-XOR akhir) |
 | `Crc32c.update` | `fn(&mut self, data: &[Byte])` | Menyerap byte |
+| `Crc32c.peek` | `fn(&self) -> UInt32` | Intipan non-destruktif terhadap checksum terfinalisasi yang sedang berjalan |
 | `Crc32c.finalize` | `fn(&self) -> UInt32` | Finalisasi non-konsumtif |
 | `Crc32c.finalize_into` | `fn(self) -> UInt32` | Finalisasi konsumtif |
 | `crc32c` | `fn(data: &[Byte]) -> UInt32` | CRC-32C sekali panggil |
+| `crc32c_continue` | `fn(previous: UInt32, data: &[Byte]) -> UInt32` | Melanjutkan dari nilai CRC-32C yang telah difinalisasi sebelumnya |
 
 ## `core.hash.fast` — `fnv`, `murmur3`, `xxhash` {#core-hash-fast-fnv-murmur3-xxhash}
 
@@ -172,7 +175,11 @@ let lo: UInt64 = h128.low();
 ```
 
 `Murmur3Hash128` menyimpan `high: UInt64` dan `low: UInt64`, yang dapat diakses
-melalui `high(&self) -> UInt64` dan `low(&self) -> UInt64`.
+melalui `high(&self) -> UInt64` dan `low(&self) -> UInt64`, serta
+mengimplementasikan `Clone`, `PartialEq`, `Eq`, dan `Debug`. `Crc32`, `Crc32c`,
+`Fnv1a32`, dan `Fnv1a64` mengimplementasikan `Default`, `Clone`, `PartialEq`,
+`Eq`, dan `Debug`; `XxHash64` mengimplementasikan `Default` (benih `0`),
+`Clone`, dan `Debug`.
 
 ### `fnv` — FNV-1 dan FNV-1a (32-bit dan 64-bit) {#fnv-fnv-1-and-fnv-1a-32-bit-and-64-bit}
 
@@ -229,20 +236,22 @@ let streamed: [Byte; 20] = h.finalize();
 |---|---|---|
 | `SHA1_DIGEST_SIZE` | `const Int = 20` | Ukuran digest 160-bit |
 | `SHA1_BLOCK_SIZE` | `const Int = 64` | Ukuran blok 512-bit |
-| `Sha1.new` | `fn() -> Sha1` | Membuat status streaming baru |
+| `Sha1.new` | `fn() -> Sha1` | Membuat status streaming baru (`Default`) |
+| `Sha1.fork` | `fn(&self) -> Sha1` | Mengkloning status di tengah aliran untuk berbagi prefiks |
 | `Sha1.update` | `fn(&mut self, data: &[Byte])` | Menyerap byte masukan |
 | `Sha1.finalize` | `fn(mut self) -> [Byte; 20]` | Mengonsumsi status dan mengembalikan digest 20-byte |
 | `Sha1.digest` | `fn(data: &[Byte]) -> [Byte; 20]` | SHA-1 sekali panggil |
 
 ## `core.hash.crypto` — digest tahan-tabrakan {#core-hash-crypto-the-collision-resistant-digests}
 
-:::caution{title="Validasi SHA-256 bersifat khusus backend"}
-Di bawah interpreter VBC pada macOS arm64, `Sha256.digest` selesai dan cocok
-dengan masukan known-answer yang merentang blok penuh, melatih padding,
-kompresi, dan pengodean panjang di `core/hash/crypto/sha256.vr`.
+:::caution{title="Cakupan verifikasi backend"}
+Di bawah interpreter VBC, `core-tests/hash/{checksum,fast,legacy,crypto}`
+memverifikasi CRC-32, CRC-32C, FNV, MurmurHash3, XXH64, SHA-1, SHA-256,
+SHA-384, SHA-512, SHA3-256, SHA3-512, SHAKE128, SHAKE256, dan BLAKE3 (tanpa
+kunci, pohon multi-chunk, MAC berkunci, KDF, dan XOF) terhadap vektor referensi.
 
-Hal ini tidak menetapkan kesesuaian CAVP penuh di setiap algoritma atau
-eksekusi AOT native; konsumen array tetap native mempertahankan
+Hal ini tidak menetapkan sertifikasi CAVP penuh atau paritas AOT native di
+setiap konsumen; konsumen array tetap native mempertahankan
 [batasan penyimpanan dan alur kendali](/id/docs/architecture/codegen#storage-of-array-call-results).
 Validasi setiap algoritma target dan backend secara terpisah.
 :::
@@ -293,9 +302,9 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 
 | Modul | Konstanta | Metode streaming | Sekali panggil / pembantu |
 |---|---|---|---|
-| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, `digest(&[Byte])` bebas |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, `digest(&[Byte])` bebas |
-| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, `digest(&[Byte])` bebas, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
+| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, `digest(&[Byte])` bebas |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, `digest(&[Byte])` bebas |
+| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, `digest(&[Byte])` bebas, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
 `Sha384` menggunakan ulang pembantu internal `compress_words_buf` dan
 `compress_words_slice` milik `core.hash.crypto.sha512` dengan nilai awal
@@ -430,11 +439,15 @@ s.update(chunk_a);
 s.update(chunk_b);
 let digest: [Byte; 32] = s.finalize();
 
-// XOF — keluaran panjang-sebarang
+// XOF — keluaran panjang-sebarang ke dalam slice atau List<Byte> yang baru dialokasikan
 let mut xof = Blake3.new();
 xof.update(seed);
 let mut output: [Byte; 1024] = [0; 1024];
 xof.finalize_xof(&mut output);
+
+let mut xof2 = Blake3.default();
+xof2.update(seed);
+let derived_bytes: List<Byte> = xof2.finalize_xof_list(64);
 ```
 
 | Mode | Konstruktor | Pemisahan domain | Kasus penggunaan |
@@ -467,21 +480,21 @@ pustaka SIMD.
   untuk autentikasi SHA-2 berkunci. (SHA-3, SHAKE, dan BLAKE3 kebal terhadap
   ekstensi panjang secara konstruksi.)
 
-## Tata letak berkas {#file-layout}
+## Status dan tata letak berkas {#status-file-layout}
 
-| Berkas | Peran |
-|---|---|
-| `core/hash/checksum/crc32.vr` | Checksum CRC-32 / IEEE 802.3 |
-| `core/hash/checksum/crc32c.vr` | Checksum CRC-32C / Castagnoli |
-| `core/hash/fast/fnv.vr` | FNV-1 dan FNV-1a (32-bit dan 64-bit, sekali panggil dan streaming) |
-| `core/hash/fast/murmur3.vr` | MurmurHash3 (32-bit dan 128-bit x64) |
-| `core/hash/fast/xxhash.vr` | Hash non-kriptografis cepat XXH64 |
-| `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
-| `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, berbagi `sha512.compress_block`) |
-| `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, mengekspos `compress_block`) |
-| `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (Keccak-f[1600] FIPS 202) |
-| `core/hash/crypto/blake3.vr` | BLAKE3 (tanpa kunci, berkunci, KDF, XOF) |
-| `core/hash/legacy/sha1.vr` | SHA-1 (kompatibilitas kawat lama saja) |
+| Berkas | Status | Peran |
+|---|---|---|
+| `core/hash/checksum/crc32.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — checksum CRC-32 / IEEE 802.3 |
+| `core/hash/checksum/crc32c.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — checksum CRC-32C / Castagnoli (RFC 3720) |
+| `core/hash/fast/fnv.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — FNV-1 dan FNV-1a (32-bit dan 64-bit, sekali panggil dan streaming) |
+| `core/hash/fast/murmur3.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — MurmurHash3 (32-bit dan 128-bit x64) |
+| `core/hash/fast/xxhash.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — hash non-kriptografis cepat XXH64 |
+| `core/hash/crypto/sha256.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-256 (FIPS 180-4) |
+| `core/hash/crypto/sha384.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-384 (FIPS 180-4, berbagi `sha512.compress_block`) |
+| `core/hash/crypto/sha512.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-512 (FIPS 180-4, mengekspos `compress_block`) |
+| `core/hash/crypto/sha3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA3-256, SHA3-512, SHAKE128, SHAKE256 (Keccak-f[1600] FIPS 202) |
+| `core/hash/crypto/blake3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — BLAKE3 (tanpa kunci, berkunci, KDF, XOF) |
+| `core/hash/legacy/sha1.vr` | **partial** | [core-tests/hash/legacy](https://github.com/verum-lang/verum/tree/main/core-tests/hash/legacy) — SHA-1 (kompatibilitas kawat lama saja) |
 
 ## Lihat juga {#see-also}
 

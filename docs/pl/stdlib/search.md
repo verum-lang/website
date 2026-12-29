@@ -1,12 +1,12 @@
 ---
 sidebar_position: 24
 title: search
-description: "Niezależny od backendu protokół wyszukiwania pełnotekstowego i fasetowego (SearchIndex), typowana algebra zapytań i filtrów oraz adapter REST Meilisearch v1."
-status: unverified
-status_detail: "Protokół SearchIndex, algebra zapytań i filtrów oraz adapter REST Meilisearch v1 są zaimplementowane w core.search; core-tests/search/types pozostaje niezweryfikowany w INVENTORY.md."
+description: "Niezależny od backendu protokół wyszukiwania pełnotekstowego i fasetowego (SearchIndex), typowana algebra zapytań i filtrów, bezpieczny wątkowo adapter pamięciowy MemorySearchIndex oraz adapter REST Meilisearch v1."
+status: partial
+status_detail: "Protokół SearchIndex, typowana algebra zapytań i filtrów oraz bezpieczny wątkowo adapter pamięciowy MemorySearchIndex są pokryte w interpreterze w core-tests/search/{types,memory}; adapter REST Meilisearch v1 pozostaje niezweryfikowany wobec działającego serwera."
 locale: "pl"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/pl/docs/stdlib/search"
 ---
 
@@ -16,10 +16,12 @@ slug: "/pl/docs/stdlib/search"
 **Pierścieniu 5 (domain)**. Kod aplikacji programuje wobec protokołu
 `SearchIndex`, używając typowanych wartości `SearchQuery`, `SearchFilter` oraz
 `SearchResults`, a w czasie konstrukcji wybiera konkretny adapter backendu —
-obecnie `MeiliClient<C>` w `core.search.meilisearch` nad dowolnym dostarczonym
-przez wywołującego klientem `core.net.http.HttpClient`.
+bezsieciowy, bezpieczny wątkowo `MemorySearchIndex` (`core.search.memory`,
+reeksportowany w katalogu głównym) albo `MeiliClient<C>` w
+`core.search.meilisearch` nad dowolnym dostarczonym przez wywołującego klientem
+`core.net.http.HttpClient`.
 
-Montuj typy protokołu i konstruktory z katalogu głównego (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`),
+Montuj typy protokołu, konstruktory oraz `MemorySearchIndex` z katalogu głównego (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`),
 a adapter Meilisearch z `core.search.meilisearch`.
 
 ## Szybki start {#quick-start}
@@ -101,8 +103,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | Moduł | Eksporty |
 | --- | --- |
-| `core.search` | Główne reeksporty wszystkich typów i funkcji pomocniczych z `core.search.types`. |
+| `core.search` | Główne reeksporty wszystkich typów i funkcji pomocniczych z `core.search.types` oraz `MemorySearchIndex`. |
 | `core.search.types` | Protokół `SearchIndex`, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.memory` | `MemorySearchIndex` — bezpieczny wątkowo (`Mutex`, `Send`, `Sync`) wewnątrzprocesowy adapter `SearchIndex` do wyszukiwania pełnotekstowego i fasetowego. |
 | `core.search.meilisearch` | Reeksportuje `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task`. |
 | `core.search.meilisearch.client` | Implementacja HTTP Meilisearch v1 protokołu `SearchIndex`. |
 
@@ -142,7 +145,7 @@ filtrów z jawną furtką dla wyrażeń specyficznych dla backendu:
   udostępnia `reverse(&self) -> SortDirection` (`Asc.reverse() == Desc`,
   `Desc.reverse() == Asc`).
 - `SortSpec` (`{ public field: Text, public direction: SortDirection }`)
-  wyprowadza `Clone` i `Debug`.
+  implementuje `PartialEq`, `Eq`, `Clone` oraz `Debug`.
 
 ### `SearchQuery` {#searchquery}
 
@@ -215,7 +218,7 @@ public type SearchIndex is protocol {
 
 ## Taksonomia błędów {#error-taxonomy}
 
-`SearchError` implementuje `Display`, `Debug`, `PartialEq` oraz `Eq`:
+`SearchError` implementuje `Display`, `Debug`, `Clone`, `PartialEq` oraz `Eq`:
 
 | Wariant | Ładunek | Znaczenie |
 | --- | --- | --- |
@@ -226,6 +229,47 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | Konflikt schematu indeksu lub klucza głównego. |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Operacja zbiorcza upsert przekroczyła limit liczby dokumentów backendu. |
 | `Backend` | `(Text)` | Odpowiedź backendu spoza zakresu 2xx, niepoprawny JSON, ujemne liczniki w odpowiedzi, brakujący ID trafienia albo niepowodzenie/przekroczenie czasu zadania. |
+
+## Adapter pamięciowy (`core.search.memory`) {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex` dostarcza bezpieczny wątkowo (`Mutex`, `Send`, `Sync`), bezsieciowy adapter `SearchIndex` do lokalnego wyszukiwania pełnotekstowego, prac programistycznych oraz deterministycznego testowania offline kodu generycznego względem `S: SearchIndex`.
+
+- **Silnik zapytań:** niewrażliwe na wielkość liter, koniunkcyjne dopasowywanie pełnotekstowe w `searchable_attributes` (lub wszystkich polach napisowych, gdy lista jest pusta), z poszanowaniem `stop_words` oraz dwukierunkowych synonimów (`synonyms`).
+- **Typowane filtry:** ewaluuje `Eq` (w tym przynależność do tablicy), `Gt`, `Gte`, `Lt`, `Lte`, `In`, `And`, `Or` oraz `Not`; odrzuca specyficzne dla backendu `RawFilter` z błędem `SearchError.InvalidQuery`.
+- **Sortowanie, deduplikacja, fasety i projekcja:** stabilne wielokluczowe sortowanie `SortSpec` (brakujące wartości na końcu, remisy rozstrzygane według oceny trafności i `id` dokumentu), deduplikacja `distinct_attribute`, pełna agregacja `FacetDistribution` obliczana przed stronicowaniem, wycinanie `offset`/`limit` z dokładnym `estimated_total_hits`, projekcja pól (`query.fields`) oraz wyróżnianie terminów `<em>...</em>` w `SearchHit.formatted`.
+- **Pomocniki cyklu życia:** `MemorySearchIndex.new()` (`Default`), `MemorySearchIndex.with_config(config)`, `len(&self)`, `is_empty(&self)`, `clear(&self)`, `config(&self)` oraz `Debug`. `delete_by_filter` zwraca dokładną liczbę usuniętych dokumentów.
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Adapter Meilisearch v1 (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -282,8 +326,9 @@ pól i stronicowanie na żądania backendu; zgłaszaj nieobsługiwane filtry prz
 
 | Plik | Status | Uwagi |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Wyłącznie reeksporty główne. |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — definicje typowanych zapytań, filtrów, wyników, konfiguracji i błędów. |
+| `mod.vr` | **undocumented** | Główne reeksporty modułu `types` oraz `MemorySearchIndex`. |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — definicje typowanych zapytań, filtrów, wyników, konfiguracji i błędów pokryte w interpreterze. |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — bezpieczny wątkowo adapter pamięciowy `SearchIndex` pokryty w interpreterze w zakresie wyszukiwania pełnotekstowego, filtrów, sortowania, faset, deduplikacji distinct, stronicowania, projekcji, wyróżniania i usuwania. |
 | `meilisearch/client.vr` | **undocumented** | Adapter REST Meilisearch v1 implementujący `SearchIndex` nad `HttpClient`. |
 
 ## Zobacz także {#see-also}

@@ -4,7 +4,7 @@ title: Огляд стандартної бібліотеки
 description: "Єдина узгоджена стандартна бібліотека Verum — 53 основні модулі, організовані в 9-кільцеву ієрархію залежностей, швидкий покажчик завдань, семантичні типи та доступність середовища виконання."
 locale: "uk"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/uk/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/uk/docs/stdlib/redis) | Клієнт RESP3, типізовані команди, pub/sub, потоки, транзакції та Lua-скриптинг |
 | [`core.cache`](/uk/docs/stdlib/cache) | Абстрактний протокол `CacheBackend` з адаптерами в пам'яті, Redis та багаторівневими адаптерами |
 | [`core.storage`](/uk/docs/stdlib/storage) | Абстрактний протокол `ObjectStore` з S3-сумісним адаптером (SigV4) |
-| [`core.search`](/uk/docs/stdlib/search) | Абстрактний протокол `SearchIndex` із фасетною алгеброю запитів і адаптером MeiliSearch |
+| [`core.search`](/uk/docs/stdlib/search) | Абстрактний протокол `SearchIndex` із фасетною алгеброю запитів, потокобезпечним `MemorySearchIndex` та адаптером Meilisearch |
 | [`core.money`](/uk/docs/stdlib/money) | Дескриптори валют ISO 4217 `Currency`, точна до мінімальних одиниць арифметика `Money` і справедливий розподіл |
 
 ### 7. Криптографія, безпека та ідентичність {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | Модуль | Призначення |
 | --- | --- |
 | [`core.hash`](/uk/docs/stdlib/hash) | Дайджести, згруповані за гарантіями: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
-| [`core.mac`](/uk/docs/stdlib/mac) | Автентифікація повідомлень із ключем: HMAC-SHA-256/512 та Poly1305 |
+| [`core.mac`](/uk/docs/stdlib/mac) | Автентифікація повідомлень із ключем: HMAC-SHA-1/256/384/512 та Poly1305 із перевіркою за сталий час |
 | [`core.random`](/uk/docs/stdlib/random) | `secure` (платформний CSPRNG) проти `deterministic` (відтворюваний PRNG і розподіли) |
 | [`core.subtle`](/uk/docs/stdlib/subtle) | Порівняння за сталий час та занулення, стійке до оптимізацій компілятора |
 | [`core.id`](/uk/docs/stdlib/id) | Унікальні ідентифікатори: UUID, ULID, NanoID, Snowflake |

@@ -1,20 +1,20 @@
 ---
 sidebar_position: 24
 title: search
-description: "Protocolo de búsqueda de texto completo y por facetas agnóstico del backend (SearchIndex), álgebra tipada de consultas/filtros y adaptador REST de Meilisearch v1."
-status: unverified
-status_detail: "El protocolo SearchIndex, el álgebra de consultas/filtros y el adaptador REST de Meilisearch v1 están implementados en core.search; core-tests/search/types permanece sin verificar en INVENTORY.md."
+description: "Protocolo de búsqueda de texto completo y por facetas agnóstico del backend (SearchIndex), álgebra tipada de consultas/filtros, adaptador en memoria seguro para hilos MemorySearchIndex y adaptador REST de Meilisearch v1."
+status: partial
+status_detail: "El protocolo SearchIndex, el álgebra tipada de consultas/filtros y el adaptador en memoria seguro para hilos MemorySearchIndex están cubiertos bajo el intérprete en core-tests/search/{types,memory}; el adaptador REST de Meilisearch v1 sigue sin verificarse frente a un servidor activo."
 locale: "es"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/es/docs/stdlib/search"
 ---
 
 # `core.search` — Búsqueda de texto completo y por facetas {#core-search-full-text-and-faceted-search}
 
-`core.search` define una abstracción de búsqueda agnóstica del backend en **Ring 5 (domain)**. El código de aplicación programa contra el protocolo `SearchIndex` usando valores tipados `SearchQuery`, `SearchFilter` y `SearchResults`, y selecciona un adaptador de backend concreto — actualmente `MeiliClient<C>` en `core.search.meilisearch` sobre cualquier `core.net.http.HttpClient` suministrado por quien llama — en tiempo de construcción.
+`core.search` define una abstracción de búsqueda agnóstica del backend en **Ring 5 (domain)**. El código de aplicación programa contra el protocolo `SearchIndex` usando valores tipados `SearchQuery`, `SearchFilter` y `SearchResults`, y selecciona un adaptador de backend concreto en tiempo de construcción — ya sea el adaptador `MemorySearchIndex` seguro para hilos y sin red (`core.search.memory`, reexportado en la raíz) o `MeiliClient<C>` en `core.search.meilisearch` sobre cualquier `core.net.http.HttpClient` suministrado por quien llama.
 
-Importa tipos de protocolo y constructores desde la raíz (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) y el adaptador de Meilisearch desde `core.search.meilisearch`.
+Importa tipos de protocolo, constructores y `MemorySearchIndex` desde la raíz (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) y el adaptador de Meilisearch desde `core.search.meilisearch`.
 
 ## Inicio rápido {#quick-start}
 
@@ -95,8 +95,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | Módulo | Exportaciones |
 | --- | --- |
-| `core.search` | Reexportaciones raíz de todos los tipos y funciones auxiliares de `core.search.types`. |
+| `core.search` | Reexportaciones raíz de todos los tipos y funciones auxiliares de `core.search.types` más `MemorySearchIndex`. |
 | `core.search.types` | Protocolo `SearchIndex`, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.memory` | `MemorySearchIndex` — adaptador `SearchIndex` en proceso seguro para hilos (`Mutex`, `Send`, `Sync`) de texto completo y por facetas. |
 | `core.search.meilisearch` | Reexporta `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task`. |
 | `core.search.meilisearch.client` | Implementación HTTP de Meilisearch v1 de `SearchIndex`. |
 
@@ -131,7 +132,7 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 ### `SortDirection` y `SortSpec` {#sortdirection-and-sortspec}
 
 - `SortDirection` (`Asc` o `Desc`) deriva `Eq`, `Clone` y `Debug`, y proporciona `reverse(&self) -> SortDirection` (`Asc.reverse() == Desc`, `Desc.reverse() == Asc`).
-- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) deriva `Clone` y `Debug`.
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) implementa `PartialEq`, `Eq`, `Clone` y `Debug`.
 
 ### `SearchQuery` {#searchquery}
 
@@ -194,7 +195,7 @@ public type SearchIndex is protocol {
 
 ## Taxonomía de errores {#error-taxonomy}
 
-`SearchError` implementa `Display`, `Debug`, `PartialEq` y `Eq`:
+`SearchError` implementa `Display`, `Debug`, `Clone`, `PartialEq` y `Eq`:
 
 | Variante | Carga útil | Significado |
 | --- | --- | --- |
@@ -205,6 +206,47 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | Conflicto de esquema de índice o clave primaria. |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | La inserción/actualización por lotes superó el límite de conteo de documentos del backend. |
 | `Backend` | `(Text)` | Respuesta de backend distinta de 2xx, JSON mal formado, conteos de respuesta negativos, ID de coincidencia faltante o fallo/tiempo agotado de tarea. |
+
+## Adaptador en memoria (`core.search.memory`) {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex` proporciona un adaptador `SearchIndex` seguro para hilos (`Mutex`, `Send`, `Sync`) y sin red para búsqueda local de texto completo, desarrollo y pruebas deterministas sin conexión de código genérico sobre `S: SearchIndex`.
+
+- **Motor de consultas:** coincidencia conjuntiva de texto completo insensible a mayúsculas/minúsculas sobre `searchable_attributes` (o todos los campos de cadena cuando está vacío), respetando `stop_words` y `synonyms` bidireccionales.
+- **Filtros tipados:** evalúa `Eq` (incluida la pertenencia a arreglos), `Gt`, `Gte`, `Lt`, `Lte`, `In`, `And`, `Or` y `Not`; rechaza `RawFilter` específico de backend con `SearchError.InvalidQuery`.
+- **Ordenación, unicidad, facetas y proyección:** ordenación estable multiclave con `SortSpec` (los valores ausentes se ordenan al final; los empates se resuelven por puntuación de relevancia e `id` del documento), deduplicación por `distinct_attribute`, agregación completa de `FacetDistribution` calculada antes de la paginación, recorte por `offset`/`limit` con `estimated_total_hits` preciso, proyección de campos (`query.fields`) y resaltado de términos con `<em>...</em>` en `SearchHit.formatted`.
+- **Auxiliares de ciclo de vida:** `MemorySearchIndex.new()` (`Default`), `MemorySearchIndex.with_config(config)`, `len(&self)`, `is_empty(&self)`, `clear(&self)`, `config(&self)` y `Debug`. `delete_by_filter` devuelve el número exacto de documentos eliminados.
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Adaptador Meilisearch v1 (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -238,8 +280,9 @@ Para añadir otro adaptador de motor de búsqueda, implementa `SearchIndex` para
 
 | Archivo | Estado | Notas |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Solo reexportaciones raíz. |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — definiciones tipadas de consulta, filtro, resultado, configuración y error. |
+| `mod.vr` | **undocumented** | Reexportaciones raíz de `types` y `MemorySearchIndex`. |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — definiciones tipadas de consulta, filtro, resultado, configuración y error cubiertas bajo el intérprete. |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — adaptador `SearchIndex` en memoria seguro para hilos cubierto en texto completo, filtros, ordenación, facetas, unicidad, paginación, proyección, resaltado y eliminación bajo el intérprete. |
 | `meilisearch/client.vr` | **undocumented** | Adaptador REST de Meilisearch v1 que implementa `SearchIndex` sobre `HttpClient`. |
 
 ## Véase también {#see-also}

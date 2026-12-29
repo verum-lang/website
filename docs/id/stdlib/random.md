@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — aman vs deterministik"
 description: "Entropi OS aman secara kriptografis (core.random.secure) yang dipisahkan berdasarkan jalur mount dari PRNG fungsional dan berstatus yang dapat direproduksi serta distribusi probabilitas (core.random.deterministic)."
 status: partial
-status_detail: "core-tests/math/random memiliki cakupan interpreter atas konstruksi RandomKey, XorShift128, dan PCG; paritas distribusi, pengacakan, dan CSPRNG OS lintas platform masih dalam pelacakan."
+status_detail: "Pembantu CSPRNG OS (core.random.secure) serta PRNG deterministik, distribusi, permutasi, dan pengacakan (core.random.deterministic) tercakup di bawah interpreter di core-tests/random/{secure,deterministic} dan core-tests/math/random; paritas lintas platform AOT natif masih dalam pelacakan."
 locale: "id"
 canonicalId: "stdlib/random"
-canonicalSha256: "b0cf274e884b72b6"
+canonicalSha256: "5911923fb9c492d3"
 slug: "/id/docs/stdlib/random"
 ---
 
@@ -40,7 +40,10 @@ Kode runtime tingkat rendah yang membutuhkan pengambilan irisan-bita (*byte-slic
 | --- | --- | --- |
 | `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | Menimpa seluruh `buf.len()` bita di tempat dengan bita CSPRNG OS segar. Daftar berpanjang nol adalah no-op (gunakan `List.from_elem(0_u8, n)`, bukan `List.with_capacity(n)` saja). |
 | `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | Menimpa larik bita berukuran tetap yang dialokasikan di stack dengan `buf.len()` bita CSPRNG. |
-| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Mengalokasikan dan mengembalikan `List<Byte>` baru sepanjang `n` bita CSPRNG. |
+| `fill_secure_slice` | `fn fill_secure_slice(buf: &mut [Byte])` | Menimpa irisan bita (atau sub-irisan) mutable apa pun di tempat dengan bita CSPRNG OS segar. |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Mengalokasikan dan mengembalikan `List<Byte>` baru sepanjang `n` bita CSPRNG (mengembalikan `List` kosong bila `n <= 0`). |
+| `secure_u64` / `secure_u32` | `fn secure_u64() -> UInt64` / `fn secure_u32() -> UInt32` | Mengambil satu bilangan bulat tak bertanda yang aman secara kriptografis dari CSPRNG OS. |
+| `secure_range` | `fn secure_range(bound: UInt64) -> UInt64` | Mengambil bilangan bulat yang aman secara kriptografis dan tanpa bias secara seragam dalam `[0, bound)` melalui pencuplikan penolakan (mengembalikan `0_u64` jika `bound <= 1_u64`). |
 
 API kriptografi tingkat tinggi (`X25519.generate_secret_key()`, `ml_kem_keygen`, `ml_dsa_sign`) mengambil dari CSPRNG secara internal; panggil `core.random.secure` secara langsung saat mengonstruksi nonce, salt, atau token kustom:
 
@@ -132,7 +135,7 @@ Seluruh 17 pencuplik distribusi fungsional mengonsumsi `RandomKey`:
 | `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | Eksponensial dengan laju $\lambda$ (rata-rata $1/\lambda$). |
 | `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | Percobaan tunggal yang mengembalikan `true` dengan probabilitas `p`. |
 | `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` percobaan Bernoulli independen. |
-| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Kegagalan sebelum keberhasilan pertama; menegaskan `0.0 < p && p <= 1.0`. |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Kegagalan sebelum keberhasilan pertama; menegaskan `0.0 < p && p <= 1.0` (mengembalikan `0` saat `p == 1.0`). |
 | `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Poisson($\lambda$); algoritme Knuth untuk $\lambda < 30$, penolakan normal untuk $\lambda \ge 30$; menegaskan `lambda >= 0.0`. |
 | `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Gamma($\alpha, \beta$) melalui Ahrens-Dieter ($\alpha < 1$) dan Marsaglia-Tsang ($\alpha \ge 1$); menegaskan `shape > 0.0 && rate > 0.0`. Dinamai `gamma_sample` untuk menghindari tabrakan dengan `core.math.special.gamma`. |
 | `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | Beta($\alpha, \beta$) pada `[0, 1]` dari dua sampel gamma independen. |
@@ -217,8 +220,8 @@ fn imperative_sampling() {
 
 | Berkas | Status | Catatan |
 | --- | --- | --- |
-| `secure.vr` | **unverified** | Pembantu pengisian-bita CSPRNG OS di atas `@intrinsic("random_u64")` (belum ada rangkaian `core-tests/` mandiri). |
-| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — mencakup konstruksi `RandomKey`, `XorShift128`, dan `PCG`; `Rng`, distribusi, dan pengacakan masih perlu diarahkan. |
+| `secure.vr` | **partial** | [core-tests/random/secure](https://github.com/verum-lang/verum/tree/main/core-tests/random/secure) — mencakup `fill_secure`, `fill_secure_array`, `fill_secure_slice`, `secure_random_bytes`, `secure_u64`, `secure_u32`, dan `secure_range` tanpa bias di bawah interpreter. |
+| `deterministic.vr` | **partial** | [core-tests/random/deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/random/deterministic) dan [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — mencakup `RandomKey`, `XorShift128`, `PCG` multi-aliran, `Rng`, seluruh pencuplik distribusi, permutasi, pengacakan, dan pencuplikan di bawah interpreter. |
 
 ## Lihat juga {#see-also}
 

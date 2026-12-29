@@ -4,7 +4,7 @@ title: "표준 라이브러리 개요"
 description: "하나의 일관된 Verum 표준 라이브러리 — 9계층 링 의존성 계층으로 구성된 53개 핵심 모듈, 빠른 작업 색인, 시맨틱 타입, 런타임 가용성."
 locale: "ko"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/ko/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/ko/docs/stdlib/redis) | RESP3 클라이언트, 타입 지정 명령, pub/sub, 스트림, 트랜잭션, Lua 스크립팅 |
 | [`core.cache`](/ko/docs/stdlib/cache) | 메모리, Redis 및 다중 계층 어댑터를 갖춘 추상 `CacheBackend` 프로토콜 |
 | [`core.storage`](/ko/docs/stdlib/storage) | S3 호환(SigV4) 어댑터를 갖춘 추상 `ObjectStore` 프로토콜 |
-| [`core.search`](/ko/docs/stdlib/search) | 패싯 쿼리 대수와 MeiliSearch 어댑터를 갖춘 추상 `SearchIndex` 프로토콜 |
+| [`core.search`](/ko/docs/stdlib/search) | 패싯 쿼리 대수, 스레드 안전 `MemorySearchIndex` 및 Meilisearch 어댑터를 갖춘 추상 `SearchIndex` 프로토콜 |
 | [`core.money`](/ko/docs/stdlib/money) | ISO 4217 `Currency` 기술자, 최소 단위(minor-unit) 정확 `Money` 산술, 공정 분배 |
 
 ### 7. 암호화, 보안과 신원 {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | 모듈 | 용도 |
 | --- | --- |
 | [`core.hash`](/ko/docs/stdlib/hash) | 보증 수준별로 분류된 다이제스트: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
-| [`core.mac`](/ko/docs/stdlib/mac) | 키 기반 메시지 인증: HMAC-SHA-256/512 및 Poly1305 |
+| [`core.mac`](/ko/docs/stdlib/mac) | 키 기반 메시지 인증: 상수 시간 검증을 갖춘 HMAC-SHA-1/256/384/512 및 Poly1305 |
 | [`core.random`](/ko/docs/stdlib/random) | `secure` (플랫폼 CSPRNG) vs `deterministic` (재현 가능한 PRNG 및 분포) |
 | [`core.subtle`](/ko/docs/stdlib/subtle) | 상수 시간 비교 및 최적화 내성 제로화(zeroization) |
 | [`core.id`](/ko/docs/stdlib/id) | 고유 식별자: UUID, ULID, NanoID, Snowflake |

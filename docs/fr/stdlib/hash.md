@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "hash — condensats, regroupés par garantie"
 description: "checksum / fast / crypto / legacy. Les quatre ne sont pas interchangeables, et la ligne mount indique celle sur laquelle vous vous appuyez."
-status: unverified
-status_detail: "Implémentations en pur Verum dans les sous-modules checksum, fast, crypto et legacy. Les suites d’algorithmes individuelles restent non vérifiées dans l’inventaire de conformité ; des contrôles à réponse connue dans l’interpréteur couvrent SHA-256."
+status: partial
+status_detail: "Les implémentations en pur Verum des sous-modules checksum, fast, crypto et legacy sont couvertes sous l’interpréteur dans core-tests/hash/{checksum,fast,legacy,crypto} par des vecteurs à réponse connue pour IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE et BLAKE3 ; la parité AOT native pour les consommateurs de tableaux fixes reste suivie."
 locale: "fr"
 canonicalId: "stdlib/hash"
-canonicalSha256: "d2a438ea42b5c390"
+canonicalSha256: "5302014c1193eb70"
 slug: "/fr/docs/stdlib/hash"
 ---
 
@@ -117,11 +117,14 @@ assert_eq(out, digest);
 | Élément | Signature | Notes |
 |---|---|---|
 | `CRC32C_POLYNOMIAL` | `const UInt32 = 0x82F63B78_u32` | Polynôme réfléchi de Castagnoli |
-| `Crc32c.new` | `fn() -> Crc32c` | Initialise l’état pré-XOR |
+| `Crc32c.new` | `fn() -> Crc32c` | Initialise l’état pré-XOR (`Default`, `Clone`, `PartialEq`, `Eq`, `Debug`) |
+| `Crc32c.from_state` | `fn(s: UInt32) -> Crc32c` | Initialise l’état interne brut (avant XOR final) |
 | `Crc32c.update` | `fn(&mut self, data: &[Byte])` | Absorbe des octets |
+| `Crc32c.peek` | `fn(&self) -> UInt32` | Consultation non destructive de la somme de contrôle finalisée en cours |
 | `Crc32c.finalize` | `fn(&self) -> UInt32` | Finalisation non consommante |
 | `Crc32c.finalize_into` | `fn(self) -> UInt32` | Finalisation consommante |
 | `crc32c` | `fn(data: &[Byte]) -> UInt32` | CRC-32C en une passe |
+| `crc32c_continue` | `fn(previous: UInt32, data: &[Byte]) -> UInt32` | Reprend depuis une valeur CRC-32C précédemment finalisée |
 
 ## `core.hash.fast` — `fnv`, `murmur3`, `xxhash` {#core-hash-fast-fnv-murmur3-xxhash}
 
@@ -173,7 +176,10 @@ let lo: UInt64 = h128.low();
 ```
 
 `Murmur3Hash128` stocke `high: UInt64` et `low: UInt64`, accessibles via
-`high(&self) -> UInt64` et `low(&self) -> UInt64`.
+`high(&self) -> UInt64` et `low(&self) -> UInt64`, et implémente `Clone`,
+`PartialEq`, `Eq` et `Debug`. `Crc32`, `Crc32c`, `Fnv1a32` et `Fnv1a64`
+implémentent `Default`, `Clone`, `PartialEq`, `Eq` et `Debug` ; `XxHash64`
+implémente `Default` (graine `0`), `Clone` et `Debug`.
 
 ### `fnv` — FNV-1 et FNV-1a (32 bits et 64 bits) {#fnv-fnv-1-and-fnv-1a-32-bit-and-64-bit}
 
@@ -230,21 +236,22 @@ let streamed: [Byte; 20] = h.finalize();
 |---|---|---|
 | `SHA1_DIGEST_SIZE` | `const Int = 20` | Taille de condensat sur 160 bits |
 | `SHA1_BLOCK_SIZE` | `const Int = 64` | Taille de bloc sur 512 bits |
-| `Sha1.new` | `fn() -> Sha1` | Crée un nouvel état en flux |
+| `Sha1.new` | `fn() -> Sha1` | Crée un nouvel état en flux (`Default`) |
+| `Sha1.fork` | `fn(&self) -> Sha1` | Clone l’état en cours de flux pour le partage de préfixe |
 | `Sha1.update` | `fn(&mut self, data: &[Byte])` | Absorbe les octets d’entrée |
 | `Sha1.finalize` | `fn(mut self) -> [Byte; 20]` | Consomme l’état et renvoie le condensat de 20 octets |
 | `Sha1.digest` | `fn(data: &[Byte]) -> [Byte; 20]` | SHA-1 en une passe |
 
 ## `core.hash.crypto` — les condensats résistants aux collisions {#core-hash-crypto-the-collision-resistant-digests}
 
-:::caution{title="La validation de SHA-256 est spécifique au backend"}
-Sous l’interpréteur VBC sur macOS arm64, `Sha256.digest` s’exécute jusqu’au
-bout et correspond aux entrées à réponse connue couvrant des blocs complets,
-exerçant le bourrage, la compression et l’encodage de longueur dans
-`core/hash/crypto/sha256.vr`.
+:::caution{title="Périmètre de vérification par backend"}
+Sous l’interpréteur VBC, `core-tests/hash/{checksum,fast,legacy,crypto}`
+vérifient CRC-32, CRC-32C, FNV, MurmurHash3, XXH64, SHA-1, SHA-256, SHA-384,
+SHA-512, SHA3-256, SHA3-512, SHAKE128, SHAKE256 et BLAKE3 (sans clé, arbre
+multi-blocs, MAC à clé, KDF et XOF) par rapport aux vecteurs de référence.
 
-Cela n’établit pas une conformité CAVP complète sur chaque algorithme ni
-l’exécution native AOT ; les consommateurs natifs de tableaux fixes conservent
+Cela n’établit pas une certification CAVP complète ni une parité AOT native
+sur chaque consommateur ; les consommateurs natifs de tableaux fixes conservent
 des [limites de stockage et de flux de contrôle](/fr/docs/architecture/codegen#storage-of-array-call-results).
 Validez chaque algorithme et chaque backend cibles séparément.
 :::
@@ -297,9 +304,9 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 
 | Module | Constantes | Méthodes en flux | En une passe / assistants |
 |---|---|---|---|
-| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, libre `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, libre `digest(&[Byte])` |
-| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, libre `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
+| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, libre `digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, libre `digest(&[Byte])` |
+| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, libre `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
 `Sha384` réutilise les assistants internes `compress_words_buf` et
 `compress_words_slice` de `core.hash.crypto.sha512` avec les valeurs
@@ -434,11 +441,15 @@ s.update(chunk_a);
 s.update(chunk_b);
 let digest: [Byte; 32] = s.finalize();
 
-// XOF — sortie de longueur arbitraire
+// XOF — sortie de longueur arbitraire dans une tranche ou une List<Byte> fraîchement allouée
 let mut xof = Blake3.new();
 xof.update(seed);
 let mut output: [Byte; 1024] = [0; 1024];
 xof.finalize_xof(&mut output);
+
+let mut xof2 = Blake3.default();
+xof2.update(seed);
+let derived_bytes: List<Byte> = xof2.finalize_xof_list(64);
 ```
 
 | Mode | Constructeur | Séparation de domaine | Cas d’usage |
@@ -472,21 +483,21 @@ bibliothèque C ou SIMD externe.
   (SHA-3, SHAKE et BLAKE3 sont immunisés par construction contre l’extension de
   longueur.)
 
-## Organisation des fichiers {#file-layout}
+## Statut et organisation des fichiers {#status-file-layout}
 
-| Fichier | Rôle |
-|---|---|
-| `core/hash/checksum/crc32.vr` | Somme de contrôle CRC-32 / IEEE 802.3 |
-| `core/hash/checksum/crc32c.vr` | Somme de contrôle CRC-32C / Castagnoli |
-| `core/hash/fast/fnv.vr` | FNV-1 et FNV-1a (32 bits et 64 bits, en une passe et en flux) |
-| `core/hash/fast/murmur3.vr` | MurmurHash3 (32 bits et 128 bits x64) |
-| `core/hash/fast/xxhash.vr` | Hachage rapide non cryptographique XXH64 |
-| `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
-| `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, partage `sha512.compress_block`) |
-| `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, expose `compress_block`) |
-| `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
-| `core/hash/crypto/blake3.vr` | BLAKE3 (sans clé, à clé, KDF, XOF) |
-| `core/hash/legacy/sha1.vr` | SHA-1 (compatibilité filaire historique uniquement) |
+| Fichier | Statut | Rôle |
+|---|---|---|
+| `core/hash/checksum/crc32.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — somme de contrôle CRC-32 / IEEE 802.3 |
+| `core/hash/checksum/crc32c.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — somme de contrôle CRC-32C / Castagnoli (RFC 3720) |
+| `core/hash/fast/fnv.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — FNV-1 et FNV-1a (32 bits et 64 bits, en une passe et en flux) |
+| `core/hash/fast/murmur3.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — MurmurHash3 (32 bits et 128 bits x64) |
+| `core/hash/fast/xxhash.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — hachage rapide non cryptographique XXH64 |
+| `core/hash/crypto/sha256.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-256 (FIPS 180-4) |
+| `core/hash/crypto/sha384.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-384 (FIPS 180-4, partage `sha512.compress_block`) |
+| `core/hash/crypto/sha512.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-512 (FIPS 180-4, expose `compress_block`) |
+| `core/hash/crypto/sha3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
+| `core/hash/crypto/blake3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — BLAKE3 (sans clé, à clé, KDF, XOF) |
+| `core/hash/legacy/sha1.vr` | **partial** | [core-tests/hash/legacy](https://github.com/verum-lang/verum/tree/main/core-tests/hash/legacy) — SHA-1 (compatibilité filaire historique uniquement) |
 
 ## Voir aussi {#see-also}
 

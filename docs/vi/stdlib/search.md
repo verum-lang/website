@@ -1,20 +1,20 @@
 ---
 sidebar_position: 24
 title: search
-description: "Giao thức tìm kiếm toàn văn và phân diện (faceted) không phụ thuộc backend (SearchIndex), đại số truy vấn/bộ lọc có định kiểu và bộ điều hợp REST Meilisearch v1."
-status: unverified
-status_detail: "Giao thức SearchIndex, đại số truy vấn/bộ lọc và bộ điều hợp REST Meilisearch v1 đã được triển khai trong core.search; core-tests/search/types vẫn chưa được xác minh trong INVENTORY.md."
+description: "Giao thức tìm kiếm toàn văn và phân diện (faceted) không phụ thuộc backend (SearchIndex), đại số truy vấn/bộ lọc có định kiểu, bộ điều hợp trong bộ nhớ an toàn luồng MemorySearchIndex và bộ điều hợp REST Meilisearch v1."
+status: partial
+status_detail: "Giao thức SearchIndex, đại số truy vấn/bộ lọc có định kiểu và bộ điều hợp trong bộ nhớ an toàn luồng MemorySearchIndex được bao phủ dưới trình thông dịch trên core-tests/search/{types,memory}; bộ điều hợp REST Meilisearch v1 vẫn chưa được xác minh với một máy chủ trực tiếp."
 locale: "vi"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/vi/docs/stdlib/search"
 ---
 
 # `core.search` — Tìm kiếm toàn văn và phân diện {#core-search-full-text-and-faceted-search}
 
-`core.search` định nghĩa lớp trừu tượng tìm kiếm không phụ thuộc backend ở **Vành 5 (`domain`)**. Mã ứng dụng lập trình dựa trên giao thức `SearchIndex` bằng các giá trị có định kiểu `SearchQuery`, `SearchFilter` và `SearchResults`, và chọn một bộ điều hợp backend cụ thể — hiện là `MeiliClient<C>` trong `core.search.meilisearch` chạy trên bất kỳ `core.net.http.HttpClient` nào do bên gọi cung cấp — tại thời điểm khởi tạo.
+`core.search` định nghĩa lớp trừu tượng tìm kiếm không phụ thuộc backend ở **Vành 5 (`domain`)**. Mã ứng dụng lập trình dựa trên giao thức `SearchIndex` bằng các giá trị có định kiểu `SearchQuery`, `SearchFilter` và `SearchResults`, và chọn một bộ điều hợp backend cụ thể tại thời điểm khởi tạo — hoặc `MemorySearchIndex` an toàn luồng không dùng mạng (`core.search.memory`, được tái xuất ở gốc) hoặc `MeiliClient<C>` trong `core.search.meilisearch` chạy trên bất kỳ `core.net.http.HttpClient` nào do bên gọi cung cấp.
 
-Mount các kiểu giao thức và hàm tạo từ gốc (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) và bộ điều hợp Meilisearch từ `core.search.meilisearch`.
+Mount các kiểu giao thức, hàm tạo và `MemorySearchIndex` từ gốc (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) và bộ điều hợp Meilisearch từ `core.search.meilisearch`.
 
 ## Khởi đầu nhanh {#quick-start}
 
@@ -95,8 +95,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | Mô-đun | Các mục xuất |
 | --- | --- |
-| `core.search` | Tái xuất gốc toàn bộ kiểu và hàm trợ giúp từ `core.search.types`. |
+| `core.search` | Tái xuất gốc toàn bộ kiểu và hàm trợ giúp từ `core.search.types` cùng với `MemorySearchIndex`. |
 | `core.search.types` | Giao thức `SearchIndex`, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.memory` | `MemorySearchIndex` — bộ điều hợp `SearchIndex` toàn văn và phân diện nội tiến trình an toàn luồng (`Mutex`, `Send`, `Sync`). |
 | `core.search.meilisearch` | Tái xuất `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task`. |
 | `core.search.meilisearch.client` | Bản triển khai HTTP Meilisearch v1 của `SearchIndex`. |
 
@@ -131,7 +132,7 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 ### `SortDirection` và `SortSpec` {#sortdirection-and-sortspec}
 
 - `SortDirection` (`Asc` hoặc `Desc`) dẫn xuất `Eq`, `Clone` và `Debug`, và cung cấp `reverse(&self) -> SortDirection` (`Asc.reverse() == Desc`, `Desc.reverse() == Asc`).
-- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) dẫn xuất `Clone` và `Debug`.
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) triển khai `PartialEq`, `Eq`, `Clone` và `Debug`.
 
 ### `SearchQuery` {#searchquery}
 
@@ -194,7 +195,7 @@ public type SearchIndex is protocol {
 
 ## Phân loại lỗi {#error-taxonomy}
 
-`SearchError` triển khai `Display`, `Debug`, `PartialEq` và `Eq`:
+`SearchError` triển khai `Display`, `Debug`, `Clone`, `PartialEq` và `Eq`:
 
 | Biến thể | Phần tải | Ý nghĩa |
 | --- | --- | --- |
@@ -205,6 +206,47 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | Xung đột lược đồ chỉ mục hoặc khóa chính. |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Lô cập nhật/chèn vượt quá giới hạn số tài liệu của backend. |
 | `Backend` | `(Text)` | Phản hồi không phải 2xx từ backend, JSON sai định dạng, số đếm phản hồi âm, thiếu ID kết quả hoặc tác vụ thất bại/hết thời gian chờ. |
+
+## Bộ điều hợp trong bộ nhớ (`core.search.memory`) {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex` cung cấp một bộ điều hợp `SearchIndex` an toàn luồng (`Mutex`, `Send`, `Sync`), không dùng mạng cho tìm kiếm toàn văn cục bộ, phát triển và kiểm thử ngoại tuyến tất định đối với mã tổng quát trên `S: SearchIndex`.
+
+- **Động cơ truy vấn:** khớp toàn văn hội (conjunctive) không phân biệt hoa thường trên `searchable_attributes` (hoặc tất cả các trường chuỗi khi rỗng), tuân thủ `stop_words` và từ đồng nghĩa hai chiều (`synonyms`).
+- **Bộ lọc có định kiểu:** đánh giá `Eq` (bao gồm kiểm tra phần tử thuộc mảng), `Gt`, `Gte`, `Lt`, `Lte`, `In`, `And`, `Or` và `Not`; từ chối `RawFilter` đặc thù của backend bằng `SearchError.InvalidQuery`.
+- **Sắp xếp, khử trùng lặp, phân diện và phép chiếu:** sắp xếp đa khóa ổn định `SortSpec` (các giá trị thiếu được xếp cuối, các trường hợp bằng nhau phân tách theo điểm liên quan và `id` tài liệu), khử trùng lặp theo `distinct_attribute`, tổng hợp `FacetDistribution` đầy đủ được tính trước khi phân trang, cắt lát `offset`/`limit` với `estimated_total_hits` chính xác, phép chiếu trường (`query.fields`) và tô sáng thuật ngữ `<em>...</em>` trong `SearchHit.formatted`.
+- **Trợ giúp vòng đời:** `MemorySearchIndex.new()` (`Default`), `MemorySearchIndex.with_config(config)`, `len(&self)`, `is_empty(&self)`, `clear(&self)`, `config(&self)` và `Debug`. `delete_by_filter` trả về số lượng chính xác các tài liệu đã bị xóa.
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Bộ điều hợp Meilisearch v1 (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -238,8 +280,9 @@ public type SearchIndex is protocol {
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Chỉ chứa các tái xuất gốc. |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — định nghĩa truy vấn, bộ lọc, kết quả, cấu hình và lỗi có định kiểu. |
+| `mod.vr` | **undocumented** | Tái xuất gốc của `types` và `MemorySearchIndex`. |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — định nghĩa truy vấn, bộ lọc, kết quả, cấu hình và lỗi có định kiểu được bao phủ dưới trình thông dịch. |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — bộ điều hợp `SearchIndex` trong bộ nhớ an toàn luồng được bao phủ dưới trình thông dịch trên tìm kiếm toàn văn, bộ lọc, sắp xếp, phân diện, distinct, phân trang, phép chiếu, tô sáng và xóa. |
 | `meilisearch/client.vr` | **undocumented** | Bộ điều hợp REST Meilisearch v1 triển khai `SearchIndex` trên `HttpClient`. |
 
 ## Xem thêm {#see-also}

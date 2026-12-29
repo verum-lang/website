@@ -4,7 +4,7 @@ title: "Przegląd biblioteki standardowej"
 description: "Jedna spójna biblioteka standardowa Verum — 53 moduły core zorganizowane w 9-pierścieniową hierarchię zależności, szybki indeks zadań, typy semantyczne oraz dostępność w środowisku uruchomieniowym."
 locale: "pl"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/pl/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/pl/docs/stdlib/redis) | Klient RESP3, typowane polecenia, pub/sub, strumienie, transakcje i skrypty Lua |
 | [`core.cache`](/pl/docs/stdlib/cache) | Abstrakcyjny protokół `CacheBackend` z adapterami pamięciowym, Redis i wielowarstwowym |
 | [`core.storage`](/pl/docs/stdlib/storage) | Abstrakcyjny protokół `ObjectStore` z adapterem zgodnym z S3 (SigV4) |
-| [`core.search`](/pl/docs/stdlib/search) | Abstrakcyjny protokół `SearchIndex` z algebrą zapytań fasetowych i adapterem MeiliSearch |
+| [`core.search`](/pl/docs/stdlib/search) | Abstrakcyjny protokół `SearchIndex` z algebrą zapytań fasetowych, bezpiecznym wątkowo `MemorySearchIndex` i adapterem Meilisearch |
 | [`core.money`](/pl/docs/stdlib/money) | Deskryptory walut ISO 4217 `Currency`, arytmetyka `Money` z dokładnością do najmniejszej jednostki oraz sprawiedliwy podział kwot |
 
 ### 7. Kryptografia, bezpieczeństwo i tożsamość {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | Moduł | Przeznaczenie |
 | --- | --- |
 | [`core.hash`](/pl/docs/stdlib/hash) | Skróty pogrupowane według gwarancji: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
-| [`core.mac`](/pl/docs/stdlib/mac) | Uwierzytelnianie komunikatów z kluczem: HMAC-SHA-256/512 oraz Poly1305 |
+| [`core.mac`](/pl/docs/stdlib/mac) | Uwierzytelnianie komunikatów z kluczem: HMAC-SHA-1/256/384/512 oraz Poly1305 z weryfikacją w czasie stałym |
 | [`core.random`](/pl/docs/stdlib/random) | `secure` (platformowy CSPRNG) vs `deterministic` (odtwarzalny PRNG i rozkłady) |
 | [`core.subtle`](/pl/docs/stdlib/subtle) | Porównywanie w czasie stałym oraz zerowanie odporne na optymalizacje kompilatora |
 | [`core.id`](/pl/docs/stdlib/id) | Unikalne identyfikatory: UUID, ULID, NanoID, Snowflake |

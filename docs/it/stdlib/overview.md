@@ -4,7 +4,7 @@ title: Panoramica della libreria standard
 description: "Una libreria standard Verum coerente: 53 moduli core organizzati in una gerarchia di dipendenze a 9 anelli, indice rapido delle attività, tipi semantici e disponibilità a runtime."
 locale: "it"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/it/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/it/docs/stdlib/redis) | Client RESP3, comandi tipizzati, pub/sub, stream, transazioni e scripting Lua |
 | [`core.cache`](/it/docs/stdlib/cache) | Protocollo astratto `CacheBackend` con adattatori in memoria, Redis e multi-livello |
 | [`core.storage`](/it/docs/stdlib/storage) | Protocollo astratto `ObjectStore` con adattatore compatibile S3 (SigV4) |
-| [`core.search`](/it/docs/stdlib/search) | Protocollo astratto `SearchIndex` con algebra di query a faccette e adattatore MeiliSearch |
+| [`core.search`](/it/docs/stdlib/search) | Protocollo astratto `SearchIndex` con algebra di query a faccette, `MemorySearchIndex` thread-safe e adattatore Meilisearch |
 | [`core.money`](/it/docs/stdlib/money) | Descrittori `Currency` ISO 4217, aritmetica `Money` esatta alle unità minime e suddivisione equa |
 
 ### 7. Crittografia, sicurezza e identità {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | Modulo | Scopo |
 | --- | --- |
 | [`core.hash`](/it/docs/stdlib/hash) | Digest raggruppati per garanzia: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
-| [`core.mac`](/it/docs/stdlib/mac) | Autenticazione dei messaggi con chiave: HMAC-SHA-256/512 e Poly1305 |
+| [`core.mac`](/it/docs/stdlib/mac) | Autenticazione dei messaggi con chiave: HMAC-SHA-1/256/384/512 e Poly1305 con verifica a tempo costante |
 | [`core.random`](/it/docs/stdlib/random) | `secure` (CSPRNG della piattaforma) vs `deterministic` (PRNG riproducibile e distribuzioni) |
 | [`core.subtle`](/it/docs/stdlib/subtle) | Confronto a tempo costante e azzeramento resistente alle ottimizzazioni |
 | [`core.id`](/it/docs/stdlib/id) | Identificatori univoci: UUID, ULID, NanoID, Snowflake |

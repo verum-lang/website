@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — an toàn so với tất định"
 description: "Entropy hệ điều hành an toàn mật mã (core.random.secure) được tách biệt theo đường dẫn mount khỏi các bộ sinh số giả ngẫu nhiên có thể tái lập và các phân phối xác suất (core.random.deterministic)."
 status: partial
-status_detail: "core-tests/math/random có độ bao phủ trình thông dịch cho việc khởi tạo RandomKey, XorShift128 và PCG; phân phối, xáo trộn và tính tương đương của CSPRNG hệ điều hành qua các nền tảng vẫn đang được theo dõi."
+status_detail: "Các hàm trợ giúp CSPRNG hệ điều hành (core.random.secure) cùng các PRNG tất định, phân phối, hoán vị và xáo trộn (core.random.deterministic) được bao phủ dưới trình thông dịch trên core-tests/random/{secure,deterministic} và core-tests/math/random; tính tương đương AOT gốc đa nền tảng vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/random"
-canonicalSha256: "b0cf274e884b72b6"
+canonicalSha256: "5911923fb9c492d3"
 slug: "/vi/docs/stdlib/random"
 ---
 
@@ -40,7 +40,10 @@ Mã thời gian chạy cấp thấp cần một lượt lấy lát cắt byte c�
 | --- | --- | --- |
 | `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | Ghi đè tại chỗ toàn bộ `buf.len()` byte bằng các byte CSPRNG mới từ hệ điều hành. Danh sách có độ dài bằng không là một lệnh rỗng (hãy dùng `List.from_elem(0_u8, n)`, không chỉ dùng `List.with_capacity(n)`). |
 | `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | Ghi đè một mảng byte kích thước cố định cấp phát trên ngăn xếp bằng `buf.len()` byte CSPRNG. |
-| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Cấp phát và trả về một `List<Byte>` mới gồm `n` byte CSPRNG. |
+| `fill_secure_slice` | `fn fill_secure_slice(buf: &mut [Byte])` | Ghi đè tại chỗ bất kỳ lát cắt byte khả biến (hoặc lát cắt con) nào bằng các byte CSPRNG mới từ hệ điều hành. |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Cấp phát và trả về một `List<Byte>` mới gồm `n` byte CSPRNG (trả về `List` rỗng khi `n <= 0`). |
+| `secure_u64` / `secure_u32` | `fn secure_u64() -> UInt64` / `fn secure_u32() -> UInt32` | Lấy một số nguyên không dấu an toàn mật mã từ CSPRNG của hệ điều hành. |
+| `secure_range` | `fn secure_range(bound: UInt64) -> UInt64` | Lấy một số nguyên an toàn mật mã, không thiên lệch phân bố đều trong `[0, bound)` qua lấy mẫu loại bỏ (trả về `0_u64` nếu `bound <= 1_u64`). |
 
 Các API mật mã bậc cao (`X25519.generate_secret_key()`, `ml_kem_keygen`, `ml_dsa_sign`) tự lấy từ CSPRNG ở bên trong; hãy gọi trực tiếp `core.random.secure` khi tự tạo nonce, salt hoặc token tùy chỉnh:
 
@@ -132,7 +135,7 @@ Cả 17 hàm lấy mẫu phân phối hàm đều tiêu thụ một `RandomKey`:
 | `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | Lũy thừa với tốc độ $\lambda$ (kỳ vọng $1/\lambda$). |
 | `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | Một phép thử trả về `true` với xác suất `p`. |
 | `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` phép thử Bernoulli độc lập. |
-| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Số lần thất bại trước thành công đầu tiên; khẳng định `0.0 < p && p <= 1.0`. |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Số lần thất bại trước thành công đầu tiên; khẳng định `0.0 < p && p <= 1.0` (trả về `0` khi `p == 1.0`). |
 | `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Poisson($\lambda$); thuật toán Knuth cho $\lambda < 30$, loại bỏ chuẩn cho $\lambda \ge 30$; khẳng định `lambda >= 0.0`. |
 | `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Gamma($\alpha, \beta$) qua Ahrens-Dieter ($\alpha < 1$) và Marsaglia-Tsang ($\alpha \ge 1$); khẳng định `shape > 0.0 && rate > 0.0`. Đặt tên `gamma_sample` để tránh xung đột với `core.math.special.gamma`. |
 | `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | Beta($\alpha, \beta$) trên `[0, 1]` từ hai mẫu gamma độc lập. |
@@ -217,8 +220,8 @@ fn imperative_sampling() {
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `secure.vr` | **unverified** | Các hàm trợ giúp điền byte CSPRNG hệ điều hành trên `@intrinsic("random_u64")` (chưa có bộ kiểm thử `core-tests/` độc lập). |
-| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — bao phủ việc khởi tạo `RandomKey`, `XorShift128` và `PCG`; `Rng`, các phân phối và xáo trộn vẫn cần được định tuyến. |
+| `secure.vr` | **partial** | [core-tests/random/secure](https://github.com/verum-lang/verum/tree/main/core-tests/random/secure) — bao phủ `fill_secure`, `fill_secure_array`, `fill_secure_slice`, `secure_random_bytes`, `secure_u64`, `secure_u32` và `secure_range` không thiên lệch dưới trình thông dịch. |
+| `deterministic.vr` | **partial** | [core-tests/random/deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/random/deterministic) và [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — bao phủ `RandomKey`, `XorShift128`, `PCG` đa luồng, `Rng`, tất cả các bộ lấy mẫu phân phối, hoán vị, xáo trộn và lấy mẫu dưới trình thông dịch. |
 
 ## Xem thêm {#see-also}
 

@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — 唯一識別碼"
 description: "UUID（v4 與 v7）、ULID、NanoID 與 64 位元 Snowflake 識別碼產生器、剖析器與選用指南。"
 status: partial
-status_detail: "UUID、ULID、NanoID 與 Snowflake 剖析、配置與產生器測試套件在 core-tests/base/{uuid,ulid,nanoid,snowflake} 上具備部分直譯器涵蓋率；作業系統熵與時鐘分派邊界仍在追蹤中。"
+status_detail: "UUID、ULID、NanoID 與 Snowflake 剖析、配置、協定實作（Eq/Ord/Clone/Display/Debug）與產生器測試套件在 core-tests/base/{uuid,ulid,nanoid,snowflake} 與 core-tests/id/protocols 上具備部分直譯器涵蓋率；原生 AOT 對等性仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/id"
-canonicalSha256: "7d496c8bcc1bf1b1"
+canonicalSha256: "0b0b776419770a99"
 slug: "/zh-tw/docs/stdlib/id"
 ---
 
@@ -28,7 +28,7 @@ slug: "/zh-tw/docs/stdlib/id"
 
 ## `core.id.uuid` — RFC 9562 UUID {#core-id-uuid-rfc-9562-uuids}
 
-`core.id.uuid` 用於產生、格式化、剖析與排序 128 位元 UUID。`Uuid` 私有儲存兩個 64 位元半部並衍生 `Clone`、`PartialEq` 與 `Eq`，且手動實作 `Ord`，依其 16 個大端序網路位元組進行字典序排序。
+`core.id.uuid` 用於產生、格式化、剖析與排序 128 位元 UUID。`Uuid` 私有儲存兩個 64 位元半部並實作 `Clone`、`PartialEq`、`Eq`、`Ord`（依 16 個大端序網路位元組進行字典序排序）、`Display`（標準小寫 `8-4-4-4-12` 十六進位格式）與 `Debug`。
 
 - **版本 4（`Uuid.new_v4` / `v4`）：** 122 位元的作業系統 CSPRNG 熵值，加上 RFC 9562 版本位元（`0b0100`）與變體位元（`0b10`）。
 - **版本 7（`Uuid.new_v7` / `v7`）：** 48 位元 Unix 毫秒時間戳記（取自 `SystemTime.now()`）、4 位元版本（`0b0111`）、**12 位元全行程不可分割單調計數器**（`rand_a`，依 RFC 9562 §6.2 Method 1）、2 位元變體（`0b10`），以及 62 位元 CSPRNG 隨機位元（`rand_b`）。在同一毫秒內鑄造的 ID 會保留鑄造順序；若掛鐘時間往回跳動，儲存的毫秒數會保持不變並推進計數器直到時鐘追上為止。若單一毫秒內超過 4,096 個 v7 ID，產生器會重新讀取時鐘並等待下一毫秒，而不會消耗 `rand_b` 位元。
@@ -39,7 +39,9 @@ slug: "/zh-tw/docs/stdlib/id"
 | --- | --- | --- |
 | `Uuid.new_v4` / `v4` | `fn new_v4() -> Uuid` | 使用 `core.sys.common.random_bytes` 產生隨機 v4 UUID。 |
 | `Uuid.new_v7` / `v7` | `fn new_v7() -> Uuid` | 產生依時間排序、毫秒內單調遞增的 v7 UUID。 |
-| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | 回傳全零的 nil UUID（`00000000-0000-0000-0000-000000000000`）。 |
+| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | 回傳全零的 nil UUID（`00000000-0000-0000-0000-000000000000`，RFC 9562 §5.9）。 |
+| `Uuid.max` / `max` | `fn max() -> Uuid` | 回傳全一的 max UUID（`ffffffff-ffff-ffff-ffff-ffffffffffff`，RFC 9562 §5.10）。 |
+| `Uuid.is_nil` / `Uuid.is_max` | `fn ...(&self) -> Bool` | 檢查所有 128 位元是否全為零（`nil`）或全為一（`max`）。 |
 | `Uuid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Uuid` | 從 16 個大端序位元組建構。 |
 | `Uuid.parse` / `parse` | `fn parse(s: &Text) -> Result<Uuid, UuidError>` | 剖析標準 36 字元含連字號十六進位字串（大小寫皆可）。要求在位元組偏移量 8、13、18 與 23 處為 `-`。 |
 | `Uuid.version` | `fn version(&self) -> Int` | 擷取 4 位元版本半位元組（`0..=15`；v4 為 `4`，v7 為 `7`）。 |
@@ -86,12 +88,18 @@ ULID 將 48 位元 Unix 毫秒時間戳記與 80 位元作業系統 CSPRNG 隨�
 | `Ulid.from_parts` | `fn from_parts(timestamp_ms: UInt64, rand: &[Byte; 10]) -> Ulid` | 從明確的 48 位元時間戳記與 10 位元組隨機載荷建構。若 `timestamp_ms > 0xFFFFFFFFFFFF_u64` 則觸發 panic。 |
 | `Ulid.from_parts_seeded` | `fn from_parts_seeded(timestamp_ms: UInt64, rand_seed: UInt64) -> Ulid` | 決定性測試建構子，將 `rand_seed` 的 8 個小端序位元組放入前 8 個隨機位元組（最後 2 位元組為零）。 |
 | `from_parts` *（獨立函式）* | `fn from_parts(timestamp_ms: Int, rand_seed: Int) -> Ulid` | `Ulid.from_parts_seeded` 的獨立函式別名（將負輸入夾限至 `0_u64`）。 |
+| `Ulid.nil` | `fn nil() -> Ulid` | 回傳全零的 nil ULID（`00000000000000000000000000`）。 |
+| `Ulid.is_nil` | `fn is_nil(&self) -> Bool` | 若且唯若所有 128 位元皆為零時回傳 `true`。 |
+| `Ulid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Ulid` | 從 16 個大端序位元組（6 位元組時間戳記 + 10 位元組隨機數）建構。 |
+| `Ulid.to_bytes` | `fn to_bytes(&self) -> [Byte; 16]` | 序列化為 16 個大端序位元組。 |
 | `Ulid.timestamp_ms` | `fn timestamp_ms(&self) -> UInt64` | 擷取 48 位元 Unix 毫秒時間戳記。 |
-| `Ulid.to_text` | `fn to_text(&self) -> Text` | 格式化為 26 個大寫 Crockford Base32 字元。 |
+| `Ulid.to_text` | `fn to_text(&self) -> Text` | 格式化為 26 個大寫 Crockford Base32 字元（亦供 `Display` 使用）。 |
 | `UlidError` | `InvalidLength(Int)`、`InvalidCharacter(Byte)` 或 `Overflow` | 實作 `Display`、`Debug`、`PartialEq` 與 `Eq` 的剖析錯誤。 |
 
+`Ulid` 實作 `Clone`、`PartialEq`、`Eq`、`Ord`（與 Crockford Base32 一致的 128 位元大端序字典序）、`Display` 與 `Debug`。
+
 :::caution{title="Ulid.from_parts 與獨立函式 from_parts 的區別"}
-靜態方法 `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` 接收明確的 10 位元組隨機陣列，而獨立函式 `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` 則轉發至 `Ulid.from_parts_seeded`。此外，`Ulid` 目前尚未實作 `PartialEq`、`Eq`、`Ord` 或 `Clone`——請透過 `to_text()` 或 `timestamp_ms()` 比較 ULID。
+靜態方法 `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` 接收明確的 10 位元組隨機陣列，而獨立函式 `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` 則轉發至 `Ulid.from_parts_seeded`。
 :::
 
 ### ULID 範例 {#ulid-example}
@@ -207,8 +215,8 @@ fn main() {
 
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
-| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — 直譯器涵蓋 `Uuid.parse`、`Uuid.from_bytes`、排序與 v4/v7 產生。 |
-| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — 直譯器支援產生、格式化、剖析與從元件建構；`Ulid.from_parts` 中固定陣列引數的原生 AOT 編譯尚有待完成的降階工作。 |
+| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) 與 [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — 直譯器涵蓋 `Uuid.parse`、`from_bytes`/`to_bytes`、`nil`/`max`、`Display`/`Debug`、排序與 v4/v7 產生。 |
+| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) 與 [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — 直譯器涵蓋產生、格式化、剖析、`nil`/`from_bytes`/`to_bytes` 以及 `Clone`/`Eq`/`Ord`/`Display`/`Debug`；固定陣列引數的原生 AOT 對等性仍在追蹤中。 |
 | `nanoid.vr` | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — 涵蓋預設 URL 安全字母表、自訂長度與 UTF-8 字母表驗證。 |
 | `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — 單元、性質、整合與迴歸測試套件涵蓋 `Snowflake.new` 驗證、佈局常數、`SnowflakeError`、剖析／建構恆等性與 `SnowflakeParts` 存取子。 |
 

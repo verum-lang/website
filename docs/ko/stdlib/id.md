@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — 고유 식별자"
 description: "UUID(v4 및 v7), ULID, NanoID 및 64비트 Snowflake 식별자 생성기, 파서 및 선택 가이드입니다."
 status: partial
-status_detail: "UUID, ULID, NanoID 및 Snowflake 파싱, 레이아웃 및 생성기 스위트는 core-tests/base/{uuid,ulid,nanoid,snowflake} 전반에서 부분적인 인터프리터 커버리지를 갖추고 있으며, OS 엔트로피 및 시계 디스패치 경계 사례는 계속 추적 중입니다."
+status_detail: "UUID, ULID, NanoID 및 Snowflake 파싱, 레이아웃, 프로토콜 구현(Eq/Ord/Clone/Display/Debug) 및 생성기 스위트는 core-tests/base/{uuid,ulid,nanoid,snowflake}와 core-tests/id/protocols 전반에서 부분적인 인터프리터 커버리지를 갖추고 있으며, 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/id"
-canonicalSha256: "7d496c8bcc1bf1b1"
+canonicalSha256: "0b0b776419770a99"
 slug: "/ko/docs/stdlib/id"
 ---
 
@@ -28,7 +28,7 @@ slug: "/ko/docs/stdlib/id"
 
 ## `core.id.uuid` — RFC 9562 UUID {#core-id-uuid-rfc-9562-uuids}
 
-`core.id.uuid`는 128비트 UUID를 생성, 포맷, 파싱 및 정렬합니다. `Uuid`는 두 개의 64비트 절반을 비공개로 저장하고 `Clone`, `PartialEq`, `Eq`를 파생하며, 16개의 빅 엔디언 네트워크 순서 바이트에 걸쳐 UUID를 사전순으로 정렬하는 수동 `Ord` 구현을 제공합니다.
+`core.id.uuid`는 128비트 UUID를 생성, 포맷, 파싱 및 정렬합니다. `Uuid`는 두 개의 64비트 절반을 비공개로 저장하며 `Clone`, `PartialEq`, `Eq`, `Ord`(16개의 빅 엔디언 네트워크 순서 바이트에 걸친 사전순 정렬), `Display`(정식 소문자 `8-4-4-4-12` 16진수) 및 `Debug`를 구현합니다.
 
 - **버전 4 (`Uuid.new_v4` / `v4`):** 122비트의 OS CSPRNG 엔트로피와 RFC 9562 버전(`0b0100`) 및 배리언트(`0b10`) 비트.
 - **버전 7 (`Uuid.new_v7` / `v7`):** 48비트 Unix 밀리초 타임스탬프(`SystemTime.now()` 출처), 4비트 버전(`0b0111`), **12비트 프로세스 전역 원자적 단조 카운터**(`rand_a`, RFC 9562 §6.2 Method 1 준수), 2비트 배리언트(`0b10`), 그리고 62개의 CSPRNG 난수 비트(`rand_b`). 같은 밀리초 내에 발행된 ID는 발행 순서를 보존합니다. 시스템 시계가 과거로 되돌아가면 저장된 밀리초를 유지한 채 시계가 따라잡을 때까지 카운터를 증가시킵니다. 한 밀리초 내에 4,096개를 초과하는 v7 ID를 요청하면 `rand_b` 비트를 소모하지 않고 시계를 다시 읽어 다음 밀리초까지 대기합니다.
@@ -39,7 +39,9 @@ slug: "/ko/docs/stdlib/id"
 | --- | --- | --- |
 | `Uuid.new_v4` / `v4` | `fn new_v4() -> Uuid` | `core.sys.common.random_bytes`를 사용해 무작위 v4 UUID를 생성합니다. |
 | `Uuid.new_v7` / `v7` | `fn new_v7() -> Uuid` | 시간 순서로 정렬되며 밀리초 내에서도 단조 증가하는 v7 UUID를 생성합니다. |
-| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | 모두 0인 nil UUID(`00000000-0000-0000-0000-000000000000`)를 반환합니다. |
+| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | 모두 0인 nil UUID(`00000000-0000-0000-0000-000000000000`, RFC 9562 §5.9)를 반환합니다. |
+| `Uuid.max` / `max` | `fn max() -> Uuid` | 모두 1인 max UUID(`ffffffff-ffff-ffff-ffff-ffffffffffff`, RFC 9562 §5.10)를 반환합니다. |
+| `Uuid.is_nil` / `Uuid.is_max` | `fn ...(&self) -> Bool` | 128비트가 모두 0(`nil`)인지 또는 모두 1(`max`)인지 확인합니다. |
 | `Uuid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Uuid` | 16개의 빅 엔디언 바이트로부터 생성합니다. |
 | `Uuid.parse` / `parse` | `fn parse(s: &Text) -> Result<Uuid, UuidError>` | 정식 36자 대시 포함 16진수(대/소문자 무관)를 파싱합니다. 바이트 오프셋 8, 13, 18, 23에 `-`가 있어야 합니다. |
 | `Uuid.version` | `fn version(&self) -> Int` | 4비트 버전 니블(nibble)을 추출합니다(`0..=15`; v4는 `4`, v7은 `7`). |
@@ -86,12 +88,18 @@ ULID는 48비트 Unix 밀리초 타임스탬프 뒤에 80비트의 OS CSPRNG 난
 | `Ulid.from_parts` | `fn from_parts(timestamp_ms: UInt64, rand: &[Byte; 10]) -> Ulid` | 명시적 48비트 타임스탬프와 10바이트 난수 페이로드로 생성합니다. `timestamp_ms > 0xFFFFFFFFFFFF_u64`이면 패닉합니다. |
 | `Ulid.from_parts_seeded` | `fn from_parts_seeded(timestamp_ms: UInt64, rand_seed: UInt64) -> Ulid` | `rand_seed`의 8개 리틀 엔디언 바이트를 처음 8개 난수 바이트에 배치하는 결정론적 테스트 생성자(마지막 2바이트는 0). |
 | `from_parts` *(자유 함수)* | `fn from_parts(timestamp_ms: Int, rand_seed: Int) -> Ulid` | `Ulid.from_parts_seeded`의 자유 함수 별칭(음수 입력을 `0_u64`로 고정). |
+| `Ulid.nil` | `fn nil() -> Ulid` | 모두 0인 nil ULID(`00000000000000000000000000`)를 반환합니다. |
+| `Ulid.is_nil` | `fn is_nil(&self) -> Bool` | 128비트가 모두 0인 경우에만 `true`를 반환합니다. |
+| `Ulid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Ulid` | 16개의 빅 엔디언 바이트(6바이트 타임스탬프 + 10바이트 난수)로부터 생성합니다. |
+| `Ulid.to_bytes` | `fn to_bytes(&self) -> [Byte; 16]` | 16개의 빅 엔디언 바이트로 직렬화합니다. |
 | `Ulid.timestamp_ms` | `fn timestamp_ms(&self) -> UInt64` | 48비트 Unix 밀리초 타임스탬프를 추출합니다. |
-| `Ulid.to_text` | `fn to_text(&self) -> Text` | 26자의 대문자 Crockford Base32 문자로 포맷합니다. |
+| `Ulid.to_text` | `fn to_text(&self) -> Text` | 26자의 대문자 Crockford Base32 문자로 포맷합니다(`Display`에서도 사용됨). |
 | `UlidError` | `InvalidLength(Int)` 또는 `InvalidCharacter(Byte)` 또는 `Overflow` | `Display`, `Debug`, `PartialEq`, `Eq`를 구현하는 파싱 오류. |
 
+`Ulid`는 `Clone`, `PartialEq`, `Eq`, `Ord`(Crockford Base32와 일치하는 128비트 빅 엔디언 사전순), `Display` 및 `Debug`를 구현합니다.
+
 :::caution{title="Ulid.from_parts 대 자유 함수 from_parts"}
-정적 메서드 `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])`는 명시적인 10바이트 난수 배열을 받는 반면, 자유 함수 `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)`는 `Ulid.from_parts_seeded`로 위임합니다. 또한 `Ulid`는 현재 `PartialEq`, `Eq`, `Ord` 또는 `Clone`을 구현하지 않으므로 `to_text()` 또는 `timestamp_ms()`를 통해 ULID를 비교하십시오.
+정적 메서드 `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])`는 명시적인 10바이트 난수 배열을 받는 반면, 자유 함수 `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)`는 `Ulid.from_parts_seeded`로 위임합니다.
 :::
 
 ### ULID 예제 {#ulid-example}
@@ -207,8 +215,8 @@ fn main() {
 
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
-| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse`, `Uuid.from_bytes`, 정렬 및 v4/v7 생성이 인터프리터에서 다루어집니다. |
-| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — 인터프리터는 생성, 포맷, 파싱 및 부분(parts) 기반 생성을 지원하며, `Ulid.from_parts`의 고정 배열 인자에 대한 네이티브 AOT 컴파일은 로어링 작업이 남아 있습니다. |
+| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) 및 [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — `Uuid.parse`, `from_bytes`/`to_bytes`, `nil`/`max`, `Display`/`Debug`, 정렬 및 v4/v7 생성이 인터프리터에서 다루어집니다. |
+| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) 및 [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — 인터프리터는 생성, 포맷, 파싱, `nil`/`from_bytes`/`to_bytes` 및 `Clone`/`Eq`/`Ord`/`Display`/`Debug`를 다루며, 고정 배열 인자에 대한 네이티브 AOT 동등성은 계속 추적 중입니다. |
 | `nanoid.vr` | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — 기본 URL 안전 알파벳, 사용자 정의 길이 및 UTF-8 알파벳 검증을 다룹니다. |
 | `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — 단위, 속성, 통합 및 회귀 스위트가 `Snowflake.new` 검증, 레이아웃 상수, `SnowflakeError`, parse/build 항등성 및 `SnowflakeParts` 접근자를 다룹니다. |
 

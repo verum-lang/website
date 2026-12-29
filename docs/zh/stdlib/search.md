@@ -1,20 +1,20 @@
 ---
 sidebar_position: 24
 title: search
-description: "与后端无关的全文与分面搜索协议（SearchIndex）、类型化查询/过滤代数以及 Meilisearch v1 REST 适配器。"
-status: unverified
-status_detail: "SearchIndex 协议、查询/过滤代数与 Meilisearch v1 REST 适配器已在 core.search 中实现；core-tests/search/types 在 INVENTORY.md 中仍处于 unverified 状态。"
+description: "与后端无关的全文与分面搜索协议（SearchIndex）、类型化查询/过滤代数、线程安全的内存适配器 MemorySearchIndex 以及 Meilisearch v1 REST 适配器。"
+status: partial
+status_detail: "SearchIndex 协议、类型化查询/过滤代数以及线程安全的内存适配器 MemorySearchIndex 已在解释器下通过 core-tests/search/{types,memory} 覆盖；Meilisearch v1 REST 适配器针对实时服务器的验证仍处于未验证状态。"
 locale: "zh"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/zh/docs/stdlib/search"
 ---
 
 # `core.search` — 全文与分面搜索 {#core-search-full-text-and-faceted-search}
 
-`core.search` 在 **Ring 5（domain）** 定义了一套与后端无关的搜索抽象。应用代码使用类型化的 `SearchQuery`、`SearchFilter` 与 `SearchResults` 值针对 `SearchIndex` 协议编写逻辑，并在构造时选择具体的后端适配器——当前为 `core.search.meilisearch` 中基于调用方所提供任意 `core.net.http.HttpClient` 的 `MeiliClient<C>`。
+`core.search` 在 **Ring 5（domain）** 定义了一套与后端无关的搜索抽象。应用代码使用类型化的 `SearchQuery`、`SearchFilter` 与 `SearchResults` 值针对 `SearchIndex` 协议编写逻辑，并在构造时选择具体的后端适配器——既可以是零网络、线程安全的 `MemorySearchIndex`（`core.search.memory`，并在根模块重导出），也可以是 `core.search.meilisearch` 中基于调用方所提供任意 `core.net.http.HttpClient` 的 `MeiliClient<C>`。
 
-从根模块挂载协议类型与构造器（`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`），并从 `core.search.meilisearch` 挂载 Meilisearch 适配器。
+从根模块挂载协议类型、构造器与 `MemorySearchIndex`（`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`），并从 `core.search.meilisearch` 挂载 Meilisearch 适配器。
 
 ## 快速开始 {#quick-start}
 
@@ -95,8 +95,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | 模块 | 导出内容 |
 | --- | --- |
-| `core.search` | 根模块重导出 `core.search.types` 中的全部类型与辅助函数。 |
+| `core.search` | 根模块重导出 `core.search.types` 中的全部类型与辅助函数，以及 `MemorySearchIndex`。 |
 | `core.search.types` | `SearchIndex` 协议、`Document`、`SearchFilter`、`SortDirection`、`SortSpec`、`SearchQuery`、`SearchHit`、`FacetDistribution`、`SearchResults`、`IndexConfig`、`SearchError`、`search_query_match_all`、`index_config_default`。 |
+| `core.search.memory` | `MemorySearchIndex` —— 线程安全（`Mutex`、`Send`、`Sync`）的进程内全文与分面 `SearchIndex` 适配器。 |
 | `core.search.meilisearch` | 重导出 `MeiliConfig`、`MeiliClient`、`meili_config`、`meili_client`、`wait_for_task`。 |
 | `core.search.meilisearch.client` | `SearchIndex` 的 Meilisearch v1 HTTP 实现。 |
 
@@ -131,7 +132,7 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 ### `SortDirection` 与 `SortSpec` {#sortdirection-and-sortspec}
 
 - `SortDirection`（`Asc` 或 `Desc`）派生了 `Eq`、`Clone` 与 `Debug`，并提供 `reverse(&self) -> SortDirection`（`Asc.reverse() == Desc`、`Desc.reverse() == Asc`）。
-- `SortSpec`（`{ public field: Text, public direction: SortDirection }`）派生了 `Clone` 与 `Debug`。
+- `SortSpec`（`{ public field: Text, public direction: SortDirection }`）实现了 `PartialEq`、`Eq`、`Clone` 与 `Debug`。
 
 ### `SearchQuery` {#searchquery}
 
@@ -194,7 +195,7 @@ public type SearchIndex is protocol {
 
 ## 错误分类 {#error-taxonomy}
 
-`SearchError` 实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`：
+`SearchError` 实现了 `Display`、`Debug`、`Clone`、`PartialEq` 与 `Eq`：
 
 | 变体 | 载荷 | 含义 |
 | --- | --- | --- |
@@ -205,6 +206,47 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | 索引模式或主键冲突。 |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | 批量更新插入超出了后端文档数上限。 |
 | `Backend` | `(Text)` | 非 2xx 后端响应、畸形 JSON、负响应计数、缺少命中 ID 或任务失败/超时。 |
+
+## 内存适配器（`core.search.memory`） {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex` 提供线程安全（`Mutex`、`Send`、`Sync`）且零网络的 `SearchIndex` 适配器，适用于本地全文搜索、本地开发以及对泛型于 `S: SearchIndex` 的代码进行确定性离线测试。
+
+- **查询引擎：** 在 `searchable_attributes`（为空时覆盖全部字符串字段）上执行大小写不敏感的合取全文匹配，支持 `stop_words` 停用词与双向 `synonyms` 同义词。
+- **类型化过滤器：** 支持求值 `Eq`（含数组成员匹配）、`Gt`、`Gte`、`Lt`、`Lte`、`In`、`And`、`Or` 与 `Not`；对于后端专用的 `RawFilter` 会返回 `SearchError.InvalidQuery` 予以拒绝。
+- **排序、去重、分面与投影：** 支持稳定的多键 `SortSpec` 排序（缺失值排在最后，平局按相关性得分与文档 `id` 打破）、`distinct_attribute` 去重、在分页前计算的完整 `FacetDistribution` 聚合、带精确 `estimated_total_hits` 的 `offset`/`limit` 分页切片、字段投影（`query.fields`），以及在 `SearchHit.formatted` 中输出 `<em>...</em>` 词项高亮。
+- **生命周期辅助方法：** `MemorySearchIndex.new()`（`Default`）、`MemorySearchIndex.with_config(config)`、`len(&self)`、`is_empty(&self)`、`clear(&self)`、`config(&self)` 以及 `Debug`。`delete_by_filter` 返回实际移除文档的精确数量。
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Meilisearch v1 适配器（`core.search.meilisearch`） {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -238,8 +280,9 @@ public type SearchIndex is protocol {
 
 | 文件 | 状态 | 备注 |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | 仅根模块重导出。 |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 类型化查询、过滤器、结果、配置与错误定义。 |
+| `mod.vr` | **undocumented** | 根模块重导出 `types` 与 `MemorySearchIndex`。 |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 解释器下已覆盖类型化查询、过滤器、结果、配置与错误定义。 |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — 线程安全的内存 `SearchIndex` 适配器，解释器下已覆盖全文搜索、过滤、排序、分面、去重、分页、投影、高亮与删除。 |
 | `meilisearch/client.vr` | **undocumented** | 基于 `HttpClient` 实现 `SearchIndex` 的 Meilisearch v1 REST 适配器。 |
 
 ## 另请参阅 {#see-also}

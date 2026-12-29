@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "hash — 보장 수준별로 분류된 다이제스트"
 description: "checksum / fast / crypto / legacy. 네 가지는 서로 대체할 수 없으며, mount 구문이 사용자가 의존하는 보장을 명시합니다."
-status: unverified
-status_detail: "checksum, fast, crypto, legacy 하위 모듈 전반에 걸친 순수 Verum 구현입니다. 개별 알고리즘 스위트는 적합성 인벤토리에서 unverified 상태이며, 인터프리터 기지답(known-answer) 검사가 SHA-256을 다룹니다."
+status: partial
+status_detail: "checksum, fast, crypto, legacy 하위 모듈 전반에 걸친 순수 Verum 구현은 core-tests/hash/{checksum,fast,legacy,crypto} 전반에서 IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE 및 BLAKE3 기지 답안 벡터로 인터프리터에서 다루어지며, 고정 배열 소비자에 대한 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/hash"
-canonicalSha256: "d2a438ea42b5c390"
+canonicalSha256: "5302014c1193eb70"
 slug: "/ko/docs/stdlib/hash"
 ---
 
@@ -112,11 +112,14 @@ assert_eq(out, digest);
 | 항목 | 시그니처 | 비고 |
 |---|---|---|
 | `CRC32C_POLYNOMIAL` | `const UInt32 = 0x82F63B78_u32` | Castagnoli 반사 다항식 |
-| `Crc32c.new` | `fn() -> Crc32c` | 사전 XOR 상태 초기화 |
+| `Crc32c.new` | `fn() -> Crc32c` | 사전 XOR 상태 초기화 (`Default`, `Clone`, `PartialEq`, `Eq`, `Debug`) |
+| `Crc32c.from_state` | `fn(s: UInt32) -> Crc32c` | 원시 내부 상태 시드 설정(최종 XOR 이전) |
 | `Crc32c.update` | `fn(&mut self, data: &[Byte])` | 바이트 흡수 |
+| `Crc32c.peek` | `fn(&self) -> UInt32` | 실행 중인 최종화 체크섬을 비파괴적으로 확인 |
 | `Crc32c.finalize` | `fn(&self) -> UInt32` | 비소비 최종화 |
 | `Crc32c.finalize_into` | `fn(self) -> UInt32` | 소비형 최종화 |
 | `crc32c` | `fn(data: &[Byte]) -> UInt32` | 단발성 CRC-32C |
+| `crc32c_continue` | `fn(previous: UInt32, data: &[Byte]) -> UInt32` | 이전에 최종화된 CRC-32C 값에서 재개 |
 
 ## `core.hash.fast` — `fnv`, `murmur3`, `xxhash` {#core-hash-fast-fnv-murmur3-xxhash}
 
@@ -166,7 +169,10 @@ let lo: UInt64 = h128.low();
 ```
 
 `Murmur3Hash128`은 `high: UInt64`와 `low: UInt64`를 저장하며 `high(&self) -> UInt64`
-및 `low(&self) -> UInt64`로 접근할 수 있습니다.
+및 `low(&self) -> UInt64`로 접근할 수 있고, `Clone`, `PartialEq`, `Eq`, `Debug`를
+구현합니다. `Crc32`, `Crc32c`, `Fnv1a32`, `Fnv1a64`는 `Default`, `Clone`,
+`PartialEq`, `Eq`, `Debug`를 구현하며, `XxHash64`는 `Default`(시드 `0`), `Clone`,
+`Debug`를 구현합니다.
 
 ### `fnv` — FNV-1 및 FNV-1a (32비트 및 64비트) {#fnv-fnv-1-and-fnv-1a-32-bit-and-64-bit}
 
@@ -221,19 +227,21 @@ let streamed: [Byte; 20] = h.finalize();
 |---|---|---|
 | `SHA1_DIGEST_SIZE` | `const Int = 20` | 160비트 다이제스트 크기 |
 | `SHA1_BLOCK_SIZE` | `const Int = 64` | 512비트 블록 크기 |
-| `Sha1.new` | `fn() -> Sha1` | 새 스트리밍 상태 생성 |
+| `Sha1.new` | `fn() -> Sha1` | 새 스트리밍 상태 생성 (`Default`) |
+| `Sha1.fork` | `fn(&self) -> Sha1` | 접두사 공유를 위해 스트리밍 중간 상태를 복제 |
 | `Sha1.update` | `fn(&mut self, data: &[Byte])` | 입력 바이트 흡수 |
 | `Sha1.finalize` | `fn(mut self) -> [Byte; 20]` | 상태를 소비하고 20바이트 다이제스트 반환 |
 | `Sha1.digest` | `fn(data: &[Byte]) -> [Byte; 20]` | 단발성 SHA-1 |
 
 ## `core.hash.crypto` — 충돌 저항 다이제스트 {#core-hash-crypto-the-collision-resistant-digests}
 
-:::caution{title="SHA-256 검증은 백엔드에 따라 다릅니다"}
-macOS arm64의 VBC 인터프리터에서 `Sha256.digest`는 전체 블록에 걸친 기지 답안
-입력을 완료하고 일치하며, `core/hash/crypto/sha256.vr`의 패딩, 압축 및 길이
-인코딩을 검증합니다.
+:::caution{title="백엔드 검증 범위"}
+VBC 인터프리터에서 `core-tests/hash/{checksum,fast,legacy,crypto}`는 참조 벡터에
+대해 CRC-32, CRC-32C, FNV, MurmurHash3, XXH64, SHA-1, SHA-256, SHA-384, SHA-512,
+SHA3-256, SHA3-512, SHAKE128, SHAKE256 및 BLAKE3(무키, 다중 청크 트리, 키 적용
+MAC, KDF, XOF)를 검증합니다.
 
-이것이 모든 알고리즘이나 네이티브 AOT 실행 전반의 완전한 CAVP 적합성을 입증하지는
+이것이 완전한 CAVP 인증이나 모든 소비자에 걸친 네이티브 AOT 동등성을 입증하지는
 않습니다. 네이티브 고정 배열 소비자는 여전히
 [저장소 및 제어 흐름 제한](/ko/docs/architecture/codegen#storage-of-array-call-results)을
 따릅니다. 각 대상 알고리즘과 백엔드를 개별적으로 검증하십시오.
@@ -281,9 +289,9 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 
 | 모듈 | 상수 | 스트리밍 메서드 | 단발성 / 헬퍼 |
 |---|---|---|---|
-| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, 자유 함수 `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, 자유 함수 `digest(&[Byte])` |
-| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, 자유 함수 `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
+| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, 자유 함수 `digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, 자유 함수 `digest(&[Byte])` |
+| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, 자유 함수 `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
 `Sha384`는 FIPS 180-4 §5.3.4 초기값을 사용하여 `core.hash.crypto.sha512`의 내부
 `compress_words_buf` 및 `compress_words_slice` 헬퍼를 재사용하고 출력을 48바이트로
@@ -413,11 +421,15 @@ s.update(chunk_a);
 s.update(chunk_b);
 let digest: [Byte; 32] = s.finalize();
 
-// XOF — 임의 길이 출력
+// XOF — 슬라이스 또는 새로 할당된 List<Byte>로의 임의 길이 출력
 let mut xof = Blake3.new();
 xof.update(seed);
 let mut output: [Byte; 1024] = [0; 1024];
 xof.finalize_xof(&mut output);
+
+let mut xof2 = Blake3.default();
+xof2.update(seed);
+let derived_bytes: List<Byte> = xof2.finalize_xof_list(64);
 ```
 
 | 모드 | 생성자 | 도메인 분리 | 사용 사례 |
@@ -445,21 +457,21 @@ Verum 코드가 실행됩니다.
   인증에는 항상 [`core.mac.hmac`](/ko/docs/stdlib/mac)을 사용하십시오. (SHA-3,
   SHAKE 및 BLAKE3은 구조적으로 길이 확장 공격에 면역입니다.)
 
-## 파일 배치 {#file-layout}
+## 상태 및 파일 배치 {#status-file-layout}
 
-| 파일 | 역할 |
-|---|---|
-| `core/hash/checksum/crc32.vr` | CRC-32 / IEEE 802.3 체크섬 |
-| `core/hash/checksum/crc32c.vr` | CRC-32C / Castagnoli 체크섬 |
-| `core/hash/fast/fnv.vr` | FNV-1 및 FNV-1a (32비트 및 64비트, 단발성 및 스트리밍) |
-| `core/hash/fast/murmur3.vr` | MurmurHash3 (32비트 및 128비트 x64) |
-| `core/hash/fast/xxhash.vr` | XXH64 고속 비암호학적 해시 |
-| `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
-| `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, `sha512.compress_block` 공유) |
-| `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, `compress_block` 노출) |
-| `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
-| `core/hash/crypto/blake3.vr` | BLAKE3 (무키, 키 적용, KDF, XOF) |
-| `core/hash/legacy/sha1.vr` | SHA-1 (레거시 와이어 호환성 전용) |
+| 파일 | 상태 | 역할 |
+|---|---|---|
+| `core/hash/checksum/crc32.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — CRC-32 / IEEE 802.3 체크섬 |
+| `core/hash/checksum/crc32c.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — CRC-32C / Castagnoli 체크섬 (RFC 3720) |
+| `core/hash/fast/fnv.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — FNV-1 및 FNV-1a (32비트 및 64비트, 단발성 및 스트리밍) |
+| `core/hash/fast/murmur3.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — MurmurHash3 (32비트 및 128비트 x64) |
+| `core/hash/fast/xxhash.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — XXH64 고속 비암호학적 해시 |
+| `core/hash/crypto/sha256.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-256 (FIPS 180-4) |
+| `core/hash/crypto/sha384.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-384 (FIPS 180-4, `sha512.compress_block` 공유) |
+| `core/hash/crypto/sha512.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-512 (FIPS 180-4, `compress_block` 노출) |
+| `core/hash/crypto/sha3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
+| `core/hash/crypto/blake3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — BLAKE3 (무키, 키 적용, KDF, XOF) |
+| `core/hash/legacy/sha1.vr` | **partial** | [core-tests/hash/legacy](https://github.com/verum-lang/verum/tree/main/core-tests/hash/legacy) — SHA-1 (레거시 와이어 호환성 전용) |
 
 ## 함께 보기 {#see-also}
 

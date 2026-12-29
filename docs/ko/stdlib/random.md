@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — 보안 난수 vs 결정적 난수"
 description: "암호학적으로 안전한 OS 엔트로피(core.random.secure)를 재현 가능한 함수형 및 상태 유지 PRNG와 확률 분포(core.random.deterministic)로부터 마운트 경로로 분리합니다."
 status: partial
-status_detail: "core-tests/math/random은 RandomKey, XorShift128 및 PCG 생성에 대한 인터프리터 커버리지를 갖추고 있으며, 분포, 셔플링 및 플랫폼 간 OS CSPRNG 동등성은 계속 추적 중입니다."
+status_detail: "OS CSPRNG 헬퍼(core.random.secure)와 결정적 PRNG, 분포, 순열 및 셔플링(core.random.deterministic)은 core-tests/random/{secure,deterministic}와 core-tests/math/random 전반에서 인터프리터 커버리지를 갖추고 있으며, 크로스 플랫폼 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/random"
-canonicalSha256: "b0cf274e884b72b6"
+canonicalSha256: "5911923fb9c492d3"
 slug: "/ko/docs/stdlib/random"
 ---
 
@@ -45,7 +45,10 @@ slug: "/ko/docs/stdlib/random"
 | --- | --- | --- |
 | `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | `buf.len()`바이트 전체를 새 OS CSPRNG 바이트로 제자리에서 덮어씁니다. 길이가 0인 리스트에서는 아무 동작도 하지 않습니다 (`List.with_capacity(n)`만 쓰지 말고 `List.from_elem(0_u8, n)`을 사용하십시오). |
 | `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | 스택 할당 고정 크기 바이트 배열을 `buf.len()`개의 CSPRNG 바이트로 덮어씁니다. |
-| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | `n`바이트의 새 CSPRNG `List<Byte>`를 할당해 반환합니다. |
+| `fill_secure_slice` | `fn fill_secure_slice(buf: &mut [Byte])` | 임의의 가변 바이트 슬라이스(또는 부분 슬라이스)를 새 OS CSPRNG 바이트로 제자리에서 덮어씁니다. |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | `n`바이트의 새 CSPRNG `List<Byte>`를 할당해 반환합니다(`n <= 0`이면 빈 `List`를 반환합니다). |
+| `secure_u64` / `secure_u32` | `fn secure_u64() -> UInt64` / `fn secure_u32() -> UInt32` | OS CSPRNG에서 암호학적으로 안전한 부호 없는 정수 하나를 추출합니다. |
+| `secure_range` | `fn secure_range(bound: UInt64) -> UInt64` | 거부 샘플링을 통해 `[0, bound)`에서 암호학적으로 안전하고 편향 없는 정수를 균등하게 추출합니다(`bound <= 1_u64`이면 `0_u64`를 반환합니다). |
 
 고수준 암호화 API(`X25519.generate_secret_key()`, `ml_kem_keygen`, `ml_dsa_sign`)는
 내부적으로 CSPRNG에서 추출합니다. 사용자 지정 논스, 솔트 또는 토큰을 생성할
@@ -139,7 +142,7 @@ fn mint_session_material() -> (List<Byte>, List<Byte>) {
 | `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | 비율 $\lambda$(평균 $1/\lambda$)인 지수 분포. |
 | `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | 확률 `p`로 `true`를 반환하는 단일 시행. |
 | `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n`회의 독립 베르누이 시행. |
-| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | 첫 성공까지의 실패 횟수; `0.0 < p && p <= 1.0`을 단언합니다. |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | 첫 성공까지의 실패 횟수; `0.0 < p && p <= 1.0`을 단언합니다(`p == 1.0`이면 `0`을 반환합니다). |
 | `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | 푸아송($\lambda$); $\lambda < 30$에는 Knuth 알고리즘, $\lambda \ge 30$에는 정규 거부 샘플링 사용; `lambda >= 0.0`을 단언합니다. |
 | `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Ahrens-Dieter($\alpha < 1$) 및 Marsaglia-Tsang($\alpha \ge 1$)을 통한 감마($\alpha, \beta$); `shape > 0.0 && rate > 0.0`을 단언합니다. `core.math.special.gamma`와의 충돌을 피하기 위해 `gamma_sample`로 명명되었습니다. |
 | `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | 두 개의 독립 감마 표본으로부터 `[0, 1]`에서의 베타($\alpha, \beta$). |
@@ -226,8 +229,8 @@ fn imperative_sampling() {
 
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
-| `secure.vr` | **unverified** | `@intrinsic("random_u64")` 기반 OS CSPRNG 바이트 채우기 헬퍼 (아직 독립 `core-tests/` 스위트 없음). |
-| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey`, `XorShift128` 및 `PCG` 생성을 다루며, `Rng`, 분포 및 셔플링은 라우팅이 남아 있습니다. |
+| `secure.vr` | **partial** | [core-tests/random/secure](https://github.com/verum-lang/verum/tree/main/core-tests/random/secure) — 인터프리터에서 `fill_secure`, `fill_secure_array`, `fill_secure_slice`, `secure_random_bytes`, `secure_u64`, `secure_u32` 및 편향 없는 `secure_range`를 다룹니다. |
+| `deterministic.vr` | **partial** | [core-tests/random/deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/random/deterministic) 및 [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — 인터프리터에서 `RandomKey`, `XorShift128`, 다중 스트림 `PCG`, `Rng`, 모든 분포 샘플러, 순열, 셔플링 및 샘플링을 다룹니다. |
 
 ## 참고 항목 {#see-also}
 

@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — 一意識別子"
 description: "UUID（v4 および v7）、ULID、NanoID、および 64 ビット Snowflake 識別子のジェネレータ、パーサ、および選択指針。"
 status: partial
-status_detail: "UUID、ULID、NanoID、および Snowflake のパース、レイアウト、およびジェネレータスイートは core-tests/base/{uuid,ulid,nanoid,snowflake} にわたって部分的なインタプリタカバレッジを持ちます。OS エントロピーおよびクロックディスパッチの境界ケースは引き続き追跡対象です。"
+status_detail: "UUID、ULID、NanoID、および Snowflake のパース、レイアウト、プロトコル実装（Eq/Ord/Clone/Display/Debug）、およびジェネレータスイートは core-tests/base/{uuid,ulid,nanoid,snowflake} と core-tests/id/protocols にわたって部分的なインタプリタカバレッジを持ちます。ネイティブ AOT パリティは引き続き追跡対象です。"
 locale: "ja"
 canonicalId: "stdlib/id"
-canonicalSha256: "7d496c8bcc1bf1b1"
+canonicalSha256: "0b0b776419770a99"
 slug: "/ja/docs/stdlib/id"
 ---
 
@@ -28,7 +28,7 @@ slug: "/ja/docs/stdlib/id"
 
 ## `core.id.uuid` — RFC 9562 UUID {#core-id-uuid-rfc-9562-uuids}
 
-`core.id.uuid` は 128 ビット UUID の生成、フォーマット、パース、および順序付けを行います。`Uuid` は 2 つの 64 ビット半分値を非公開に保持し、`Clone`、`PartialEq`、`Eq` を導出するとともに、16 個のビッグエンディアンネットワークバイト順バイト列全体で UUID を辞書順に並べる手動 `Ord` 実装を備えています。
+`core.id.uuid` は 128 ビット UUID の生成、フォーマット、パース、および順序付けを行います。`Uuid` は 2 つの 64 ビット半分値を非公開に保持し、`Clone`、`PartialEq`、`Eq`、`Ord`（16 個のビッグエンディアンネットワークバイト順バイト列全体での辞書順）、`Display`（正規の小文字 `8-4-4-4-12` 16 進数）、および `Debug` を実装しています。
 
 - **バージョン 4（`Uuid.new_v4` / `v4`）:** 122 ビットの OS CSPRNG エントロピーに加え、RFC 9562 バージョンビット（`0b0100`）とバリアントビット（`0b10`）。
 - **バージョン 7（`Uuid.new_v7` / `v7`）:** 48 ビットの Unix ミリ秒タイムスタンプ（`SystemTime.now()` 由来）、4 ビットバージョン（`0b0111`）、**12 ビットのプロセス全体アトミック単調カウンタ**（`rand_a`、RFC 9562 §6.2 Method 1 準拠）、2 ビットバリアント（`0b10`）、および 62 個の CSPRNG ランダムビット（`rand_b`）。同じミリ秒内に発行された ID は発行順を保持します。ウォールクロックが逆行した場合、格納されているミリ秒は固定されたままクロックが追いつくまでカウンタが進みます。1 ミリ秒あたり 4,096 個を超える v7 ID が要求された場合、ジェネレータは `rand_b` ビットを消費するのではなくクロックを再読み取りして次のミリ秒を待機します。
@@ -39,7 +39,9 @@ slug: "/ja/docs/stdlib/id"
 | --- | --- | --- |
 | `Uuid.new_v4` / `v4` | `fn new_v4() -> Uuid` | `core.sys.common.random_bytes` を使用してランダムな v4 UUID を生成します。 |
 | `Uuid.new_v7` / `v7` | `fn new_v7() -> Uuid` | 時間順でミリ秒内単調増加する v7 UUID を生成します。 |
-| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | オールゼロの nil UUID（`00000000-0000-0000-0000-000000000000`）を返します。 |
+| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | オールゼロの nil UUID（`00000000-0000-0000-0000-000000000000`、RFC 9562 §5.9）を返します。 |
+| `Uuid.max` / `max` | `fn max() -> Uuid` | オールワンの max UUID（`ffffffff-ffff-ffff-ffff-ffffffffffff`、RFC 9562 §5.10）を返します。 |
+| `Uuid.is_nil` / `Uuid.is_max` | `fn ...(&self) -> Bool` | 128 ビットすべてがゼロ（`nil`）または 1（`max`）であるかを判定します。 |
 | `Uuid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Uuid` | 16 個のビッグエンディアンバイト列から構築します。 |
 | `Uuid.parse` / `parse` | `fn parse(s: &Text) -> Result<Uuid, UuidError>` | 正規の 36 文字ハイフン区切り 16 進数（大文字・小文字両対応）をパースします。バイトオフセット 8、13、18、23 に `-` が必要です。 |
 | `Uuid.version` | `fn version(&self) -> Int` | 4 ビットのバージョンニブル（`0..=15`；v4 は `4`、v7 は `7`）を抽出します。 |
@@ -86,12 +88,18 @@ ULID は 48 ビットの Unix ミリ秒タイムスタンプに続いて 80 ビ�
 | `Ulid.from_parts` | `fn from_parts(timestamp_ms: UInt64, rand: &[Byte; 10]) -> Ulid` | 明示的な 48 ビットタイムスタンプと 10 バイトのランダムペイロードから構築します。`timestamp_ms > 0xFFFFFFFFFFFF_u64` の場合はパニックします。 |
 | `Ulid.from_parts_seeded` | `fn from_parts_seeded(timestamp_ms: UInt64, rand_seed: UInt64) -> Ulid` | `rand_seed` の下位 8 リトルエンディアンバイトを最初の 8 ランダムバイトに配置する決定論的テストコンストラクタ（末尾 2 バイトはゼロ）。 |
 | `from_parts` *(自由関数)* | `fn from_parts(timestamp_ms: Int, rand_seed: Int) -> Ulid` | `Ulid.from_parts_seeded` への自由関数エイリアス（負の入力は `0_u64` にクランプ）。 |
+| `Ulid.nil` | `fn nil() -> Ulid` | オールゼロの nil ULID（`00000000000000000000000000`）を返します。 |
+| `Ulid.is_nil` | `fn is_nil(&self) -> Bool` | 128 ビットすべてがゼロである場合に限り `true` を返します。 |
+| `Ulid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Ulid` | 16 個のビッグエンディアンバイト列（6 バイトのタイムスタンプ＋10 バイトの乱数）から構築します。 |
+| `Ulid.to_bytes` | `fn to_bytes(&self) -> [Byte; 16]` | 16 個のビッグエンディアンバイト列にシリアライズします。 |
 | `Ulid.timestamp_ms` | `fn timestamp_ms(&self) -> UInt64` | 48 ビットの Unix ミリ秒タイムスタンプを抽出します。 |
-| `Ulid.to_text` | `fn to_text(&self) -> Text` | 26 文字の大文字 Crockford Base32 文字列としてフォーマットします。 |
+| `Ulid.to_text` | `fn to_text(&self) -> Text` | 26 文字の大文字 Crockford Base32 文字列としてフォーマットします（`Display` でも使用されます）。 |
 | `UlidError` | `InvalidLength(Int)` or `InvalidCharacter(Byte)` or `Overflow` | `Display`、`Debug`、`PartialEq`、および `Eq` を実装するパースエラー。 |
 
+`Ulid` は `Clone`、`PartialEq`、`Eq`、`Ord`（Crockford Base32 に一致する 128 ビットビッグエンディアン辞書順）、`Display`、および `Debug` を実装しています。
+
 :::caution{title="Ulid.from_parts と自由関数 from_parts の違い"}
-静的メソッド `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` が明示的な 10 バイトのランダム配列を受け取るのに対し、自由関数 `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` は `Ulid.from_parts_seeded` に転送します。さらに、`Ulid` は現在 `PartialEq`、`Eq`、`Ord`、および `Clone` を実装していません — ULID の比較は `to_text()` または `timestamp_ms()` を通じて行ってください。
+静的メソッド `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` が明示的な 10 バイトのランダム配列を受け取るのに対し、自由関数 `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` は `Ulid.from_parts_seeded` に転送します。
 :::
 
 ### ULID の例 {#ulid-example}
@@ -207,8 +215,8 @@ fn main() {
 
 | ファイル | ステータス | 備考 |
 | --- | --- | --- |
-| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse`、`Uuid.from_bytes`、順序付け、および v4/v7 生成がインタプリタ下でカバーされています。 |
-| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — インタプリタは生成、フォーマット、パース、およびパーツからの構築をサポートしています。`Ulid.from_parts` における固定配列引数のネイティブ AOT コンパイルには未完了のローワリング作業が残っています。 |
+| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) および [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — `Uuid.parse`、`from_bytes`/`to_bytes`、`nil`/`max`、`Display`/`Debug`、順序付け、および v4/v7 生成がインタプリタ下でカバーされています。 |
+| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) および [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — インタプリタは生成、フォーマット、パース、`nil`/`from_bytes`/`to_bytes`、および `Clone`/`Eq`/`Ord`/`Display`/`Debug` をカバーしています。固定長配列引数に対するネイティブ AOT パリティは引き続き追跡対象です。 |
 | `nanoid.vr` | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — 既定の URL セーフアルファベット、カスタム長、および UTF-8 アルファベット検証をカバーしています。 |
 | `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — ユニット、プロパティ、統合、およびリグレッションの各スイートが `Snowflake.new` の検証、レイアウト定数、`SnowflakeError`、パース／構築の恒等性、および `SnowflakeParts` アクセサをカバーしています。 |
 

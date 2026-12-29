@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — sicuro vs deterministico"
 description: "Entropia crittograficamente sicura del sistema operativo (core.random.secure) separata tramite percorso di mount dai PRNG funzionali e con stato riproducibili e dalle distribuzioni di probabilità (core.random.deterministic)."
 status: partial
-status_detail: "core-tests/math/random offre copertura dell'interprete per la costruzione di RandomKey, XorShift128 e PCG; distribuzione, mescolamento e parità del CSPRNG del SO tra piattaforme restano tracciati."
+status_detail: "Gli helper del CSPRNG del SO (core.random.secure) e i PRNG deterministici, le distribuzioni, le permutazioni e il mescolamento (core.random.deterministic) sono coperti sotto l'interprete in core-tests/random/{secure,deterministic} e core-tests/math/random; la parità AOT nativa multipiattaforma resta tracciata."
 locale: "it"
 canonicalId: "stdlib/random"
-canonicalSha256: "b0cf274e884b72b6"
+canonicalSha256: "5911923fb9c492d3"
 slug: "/it/docs/stdlib/random"
 ---
 
@@ -40,7 +40,10 @@ Il codice di runtime a basso livello che necessita di un'estrazione fallibile su
 | --- | --- | --- |
 | `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | Sovrascrive tutti i `buf.len()` byte sul posto con nuovi byte dal CSPRNG del SO. Le liste di lunghezza zero sono no-op (usare `List.from_elem(0_u8, n)`, non soltanto `List.with_capacity(n)`). |
 | `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | Sovrascrive un array di byte a dimensione fissa allocato sullo stack con `buf.len()` byte dal CSPRNG. |
-| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Alloca e restituisce una nuova `List<Byte>` di `n` byte dal CSPRNG. |
+| `fill_secure_slice` | `fn fill_secure_slice(buf: &mut [Byte])` | Sovrascrive sul posto qualsiasi slice (o sotto-slice) mutabile di byte con nuovi byte dal CSPRNG del SO. |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Alloca e restituisce una nuova `List<Byte>` di `n` byte dal CSPRNG (restituisce una `List` vuota quando `n <= 0`). |
+| `secure_u64` / `secure_u32` | `fn secure_u64() -> UInt64` / `fn secure_u32() -> UInt32` | Estrae un singolo intero senza segno crittograficamente sicuro dal CSPRNG del SO. |
+| `secure_range` | `fn secure_range(bound: UInt64) -> UInt64` | Estrae un intero crittograficamente sicuro senza distorsioni in modo uniforme in `[0, bound)` mediante rejection sampling (restituisce `0_u64` se `bound <= 1_u64`). |
 
 Le API crittografiche di alto livello (`X25519.generate_secret_key()`, `ml_kem_keygen`, `ml_dsa_sign`) attingono internamente dal CSPRNG; chiamare direttamente `core.random.secure` quando si costruiscono nonce, salt o token personalizzati:
 
@@ -132,7 +135,7 @@ Tutti i 17 campionatori funzionali di distribuzione consumano una `RandomKey`:
 | `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | Esponenziale con tasso $\lambda$ (media $1/\lambda$). |
 | `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | Singola prova che restituisce `true` con probabilità `p`. |
 | `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` prove di Bernoulli indipendenti. |
-| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Fallimenti prima del primo successo; asserisce `0.0 < p && p <= 1.0`. |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Fallimenti prima del primo successo; asserisce `0.0 < p && p <= 1.0` (restituisce `0` quando `p == 1.0`). |
 | `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Poisson($\lambda$); algoritmo di Knuth per $\lambda < 30$, rejection normale per $\lambda \ge 30$; asserisce `lambda >= 0.0`. |
 | `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Gamma($\alpha, \beta$) tramite Ahrens-Dieter ($\alpha < 1$) e Marsaglia-Tsang ($\alpha \ge 1$); asserisce `shape > 0.0 && rate > 0.0`. Chiamata `gamma_sample` per evitare collisioni con `core.math.special.gamma`. |
 | `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | Beta($\alpha, \beta$) su `[0, 1]` da due campioni gamma indipendenti. |
@@ -217,8 +220,8 @@ fn imperative_sampling() {
 
 | File | Stato | Note |
 | --- | --- | --- |
-| `secure.vr` | **unverified** | Helper per riempimento di byte dal CSPRNG del SO su `@intrinsic("random_u64")` (nessuna suite `core-tests/` autonoma ancora presente). |
-| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — copre la costruzione di `RandomKey`, `XorShift128` e `PCG`; `Rng`, distribuzioni e mescolamento restano da instradare. |
+| `secure.vr` | **partial** | [core-tests/random/secure](https://github.com/verum-lang/verum/tree/main/core-tests/random/secure) — copre `fill_secure`, `fill_secure_array`, `fill_secure_slice`, `secure_random_bytes`, `secure_u64`, `secure_u32` e `secure_range` senza distorsioni sotto l'interprete. |
+| `deterministic.vr` | **partial** | [core-tests/random/deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/random/deterministic) e [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — copre `RandomKey`, `XorShift128`, `PCG` multi-stream, `Rng`, tutti i campionatori di distribuzione, le permutazioni, il mescolamento e il campionamento sotto l'interprete. |
 
 ## Vedere anche {#see-also}
 

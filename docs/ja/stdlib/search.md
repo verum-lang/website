@@ -1,20 +1,20 @@
 ---
 sidebar_position: 24
 title: "search"
-description: "バックエンド非依存の全文検索およびファセット検索プロトコル（SearchIndex）、型付きクエリ／フィルタ代数、および Meilisearch v1 REST アダプタ。"
-status: unverified
-status_detail: "SearchIndex プロトコル、クエリ／フィルタ代数、および Meilisearch v1 REST アダプタは core.search に実装されています。core-tests/search/types は INVENTORY.md 上では未検証のままです。"
+description: "バックエンド非依存の全文検索およびファセット検索プロトコル（SearchIndex）、型付きクエリ／フィルタ代数、スレッドセーフなインメモリ MemorySearchIndex アダプタ、および Meilisearch v1 REST アダプタ。"
+status: partial
+status_detail: "SearchIndex プロトコル、型付きクエリ／フィルタ代数、およびスレッドセーフなインメモリ MemorySearchIndex アダプタは core-tests/search/{types,memory} にわたりインタプリタ上でカバーされています。Meilisearch v1 REST アダプタは実稼働サーバーに対して未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/ja/docs/stdlib/search"
 ---
 
 # `core.search` — 全文検索およびファセット検索 {#core-search-full-text-and-faceted-search}
 
-`core.search` は **Ring 5（domain）** においてバックエンド非依存の検索抽象化を定義します。アプリケーションコードは型付きの `SearchQuery`、`SearchFilter`、および `SearchResults` 値を用いて `SearchIndex` プロトコルに対してプログラミングを行い、構築時に具体的なバックエンドアダプタ（現在は呼び出し側が提供する任意の `core.net.http.HttpClient` 上で動作する `core.search.meilisearch` の `MeiliClient<C>`）を選択します。
+`core.search` は **Ring 5（domain）** においてバックエンド非依存の検索抽象化を定義します。アプリケーションコードは型付きの `SearchQuery`、`SearchFilter`、および `SearchResults` 値を用いて `SearchIndex` プロトコルに対してプログラミングを行い、構築時に具体的なバックエンドアダプタを選択します — ネットワーク不要でスレッドセーフな `MemorySearchIndex`（`core.search.memory`、ルートでも再エクスポート）または呼び出し側が提供する任意の `core.net.http.HttpClient` 上で動作する `core.search.meilisearch` の `MeiliClient<C>` のいずれかです。
 
-プロトコル型とコンストラクタはルートから（`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`）、Meilisearch アダプタは `core.search.meilisearch` からマウントしてください。
+プロトコル型、コンストラクタ、および `MemorySearchIndex` はルートから（`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`）、Meilisearch アダプタは `core.search.meilisearch` からマウントしてください。
 
 ## クイックスタート {#quick-start}
 
@@ -95,8 +95,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | モジュール | エクスポート |
 | --- | --- |
-| `core.search` | `core.search.types` のすべての型およびヘルパー関数のルート再エクスポート。 |
+| `core.search` | `core.search.types` のすべての型およびヘルパー関数に加え、`MemorySearchIndex` のルート再エクスポート。 |
 | `core.search.types` | `SearchIndex` プロトコル、`Document`、`SearchFilter`、`SortDirection`、`SortSpec`、`SearchQuery`、`SearchHit`、`FacetDistribution`、`SearchResults`、`IndexConfig`、`SearchError`、`search_query_match_all`、`index_config_default`。 |
+| `core.search.memory` | `MemorySearchIndex` — スレッドセーフ（`Mutex`、`Send`、`Sync`）なインプロセス全文検索およびファセット検索 `SearchIndex` アダプタ。 |
 | `core.search.meilisearch` | `MeiliConfig`、`MeiliClient`、`meili_config`、`meili_client`、`wait_for_task` の再エクスポート。 |
 | `core.search.meilisearch.client` | `SearchIndex` の Meilisearch v1 HTTP 実装。 |
 
@@ -131,7 +132,7 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 ### `SortDirection` と `SortSpec` {#sortdirection-and-sortspec}
 
 - `SortDirection`（`Asc` または `Desc`）は `Eq`、`Clone`、および `Debug` を導出し、`reverse(&self) -> SortDirection`（`Asc.reverse() == Desc`、`Desc.reverse() == Asc`）を提供します。
-- `SortSpec`（`{ public field: Text, public direction: SortDirection }`）は `Clone` と `Debug` を導出します。
+- `SortSpec`（`{ public field: Text, public direction: SortDirection }`）は `PartialEq`、`Eq`、`Clone`、および `Debug` を実装します。
 
 ### `SearchQuery` {#searchquery}
 
@@ -194,7 +195,7 @@ public type SearchIndex is protocol {
 
 ## エラー分類体系 {#error-taxonomy}
 
-`SearchError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装します。
+`SearchError` は `Display`、`Debug`、`Clone`、`PartialEq`、および `Eq` を実装します。
 
 | バリアント | ペイロード | 意味 |
 | --- | --- | --- |
@@ -205,6 +206,47 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | インデックススキーマまたは主キーの競合。 |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | バッチアップサートがバックエンドのドキュメント件数上限を超過した。 |
 | `Backend` | `(Text)` | 2xx 以外のバックエンド応答、不正な JSON、負の応答カウント、ヒット ID の欠落、またはタスクの失敗／タイムアウト。 |
+
+## インメモリアダプタ（`core.search.memory`） {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex` は、ローカルでの全文検索、開発用途、および `S: SearchIndex` に対してジェネリックなコードの決定論的なオフラインテスト向けに、ネットワーク不要でスレッドセーフ（`Mutex`、`Send`、`Sync`）な `SearchIndex` アダプタを提供します。
+
+- **クエリエンジン:** `searchable_attributes`（空の場合はすべての文字列フィールド）にわたる大文字・小文字を区別しない論理積全文マッチングを行い、`stop_words` および双方向 `synonyms` を適用します。
+- **型付きフィルタ:** `Eq`（配列メンバーシップを含む）、`Gt`、`Gte`、`Lt`、`Lte`、`In`、`And`、`Or`、および `Not` を評価します。バックエンド固有の `RawFilter` は `SearchError.InvalidQuery` で拒否します。
+- **ソート、重複除去、ファセットおよび射影:** 安定したマルチキー `SortSpec` ソート（欠損値は末尾に配置し、同値は関連度スコアとドキュメント `id` でタイブレーク）、`distinct_attribute` による重複除去、ページネーション前に計算される完全な `FacetDistribution` 集計、正確な `estimated_total_hits` を伴う `offset`/`limit` スライス、フィールド射影（`query.fields`）、および `SearchHit.formatted` での `<em>...</em>` 語句ハイライトを提供します。
+- **ライフサイクルヘルパー:** `MemorySearchIndex.new()`（`Default`）、`MemorySearchIndex.with_config(config)`、`len(&self)`、`is_empty(&self)`、`clear(&self)`、`config(&self)`、および `Debug`。`delete_by_filter` は削除されたドキュメントの正確な件数を返します。
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Meilisearch v1 アダプタ（`core.search.meilisearch`） {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -238,8 +280,9 @@ public type SearchIndex is protocol {
 
 | ファイル | ステータス | 備考 |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | ルートの再エクスポートのみ。 |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 型付きクエリ、フィルタ、結果、設定、およびエラー定義。 |
+| `mod.vr` | **undocumented** | `types` および `MemorySearchIndex` のルート再エクスポート。 |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 型付きクエリ、フィルタ、結果、設定、およびエラー定義がインタプリタ下でカバーされています。 |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — 全文検索、フィルタ、ソート、ファセット、重複除去、ページネーション、射影、ハイライト、および削除にわたりインタプリタ下でカバーされたスレッドセーフなインメモリ `SearchIndex` アダプタ。 |
 | `meilisearch/client.vr` | **undocumented** | `HttpClient` 上で `SearchIndex` を実装する Meilisearch v1 REST アダプタ。 |
 
 ## 関連項目 {#see-also}

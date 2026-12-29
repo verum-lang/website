@@ -4,7 +4,7 @@ title: Visão geral da biblioteca padrão
 description: Uma biblioteca padrão Verum coerente — 53 módulos centrais organizados em uma hierarquia de dependências em 9 anéis, índice rápido de tarefas, tipos semânticos e disponibilidade em tempo de execução.
 locale: "pt-br"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/pt-br/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/pt-br/docs/stdlib/redis) | Cliente RESP3, comandos tipados, pub/sub, streams, transações e scripting Lua |
 | [`core.cache`](/pt-br/docs/stdlib/cache) | Protocolo abstrato `CacheBackend` com adaptadores em memória, Redis e multicamadas |
 | [`core.storage`](/pt-br/docs/stdlib/storage) | Protocolo abstrato `ObjectStore` com adaptador compatível com S3 (SigV4) |
-| [`core.search`](/pt-br/docs/stdlib/search) | Protocolo abstrato `SearchIndex` com álgebra de consultas facetadas e adaptador MeiliSearch |
+| [`core.search`](/pt-br/docs/stdlib/search) | Protocolo abstrato `SearchIndex` com álgebra de consultas facetadas, `MemorySearchIndex` thread-safe e adaptador Meilisearch |
 | [`core.money`](/pt-br/docs/stdlib/money) | Descritores `Currency` ISO 4217, aritmética `Money` exata em unidades mínimas e divisão justa |
 
 ### 7. Criptografia, segurança e identidade {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | Módulo | Propósito |
 | --- | --- |
 | [`core.hash`](/pt-br/docs/stdlib/hash) | Resumos agrupados por garantia: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
-| [`core.mac`](/pt-br/docs/stdlib/mac) | Autenticação de mensagens com chave: HMAC-SHA-256/512 e Poly1305 |
+| [`core.mac`](/pt-br/docs/stdlib/mac) | Autenticação de mensagens com chave: HMAC-SHA-1/256/384/512 e Poly1305 com verificação em tempo constante |
 | [`core.random`](/pt-br/docs/stdlib/random) | `secure` (CSPRNG da plataforma) vs `deterministic` (PRNG reprodutível e distribuições) |
 | [`core.subtle`](/pt-br/docs/stdlib/subtle) | Comparação em tempo constante e zeramento resistente a otimizações |
 | [`core.id`](/pt-br/docs/stdlib/id) | Identificadores únicos: UUID, ULID, NanoID, Snowflake |

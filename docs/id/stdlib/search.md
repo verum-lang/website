@@ -1,20 +1,20 @@
 ---
 sidebar_position: 24
 title: search
-description: "Protokol pencarian teks penuh dan berfaset yang agnostik-backend (SearchIndex), aljabar kueri/filter bertipe, dan adaptor REST Meilisearch v1."
-status: unverified
-status_detail: "Protokol SearchIndex, aljabar kueri/filter, dan adaptor REST Meilisearch v1 telah diimplementasikan di core.search; core-tests/search/types masih berstatus unverified di INVENTORY.md."
+description: "Protokol pencarian teks penuh dan berfaset yang agnostik-backend (SearchIndex), aljabar kueri/filter bertipe, adaptor dalam-memori aman-utas MemorySearchIndex, dan adaptor REST Meilisearch v1."
+status: partial
+status_detail: "Protokol SearchIndex, aljabar kueri/filter bertipe, dan adaptor dalam-memori aman-utas MemorySearchIndex tercakup di bawah interpreter di core-tests/search/{types,memory}; adaptor REST Meilisearch v1 tetap belum terverifikasi terhadap server aktif."
 locale: "id"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/id/docs/stdlib/search"
 ---
 
 # `core.search` — Pencarian teks penuh dan berfaset {#core-search-full-text-and-faceted-search}
 
-`core.search` mendefinisikan abstraksi pencarian yang agnostik-backend pada **Cincin 5 (domain)**. Kode aplikasi memprogram terhadap protokol `SearchIndex` menggunakan nilai `SearchQuery`, `SearchFilter`, dan `SearchResults` bertipe, lalu memilih adaptor backend konkret — saat ini `MeiliClient<C>` di `core.search.meilisearch` di atas `core.net.http.HttpClient` apa pun yang disediakan pemanggil — pada waktu konstruksi.
+`core.search` mendefinisikan abstraksi pencarian yang agnostik-backend pada **Cincin 5 (domain)**. Kode aplikasi memprogram terhadap protokol `SearchIndex` menggunakan nilai `SearchQuery`, `SearchFilter`, dan `SearchResults` bertipe, lalu memilih adaptor backend konkret pada waktu konstruksi — baik `MemorySearchIndex` tanpa jaringan yang aman-utas (`core.search.memory`, diekspor ulang di akar) maupun `MeiliClient<C>` di `core.search.meilisearch` di atas `core.net.http.HttpClient` apa pun yang disediakan pemanggil.
 
-Mount tipe protokol dan konstruktor dari akar (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) dan adaptor Meilisearch dari `core.search.meilisearch`.
+Mount tipe protokol, konstruktor, dan `MemorySearchIndex` dari akar (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`) serta adaptor Meilisearch dari `core.search.meilisearch`.
 
 ## Mulai cepat {#quick-start}
 
@@ -95,8 +95,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | Modul | Ekspor |
 | --- | --- |
-| `core.search` | Ekspor ulang akar untuk semua tipe dan fungsi pembantu dari `core.search.types`. |
+| `core.search` | Ekspor ulang akar untuk semua tipe dan fungsi pembantu dari `core.search.types` ditambah `MemorySearchIndex`. |
 | `core.search.types` | Protokol `SearchIndex`, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.memory` | `MemorySearchIndex` — adaptor `SearchIndex` teks penuh dan berfaset dalam-proses yang aman-utas (`Mutex`, `Send`, `Sync`). |
 | `core.search.meilisearch` | Mengekspor ulang `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task`. |
 | `core.search.meilisearch.client` | Implementasi HTTP Meilisearch v1 untuk `SearchIndex`. |
 
@@ -131,7 +132,7 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 ### `SortDirection` dan `SortSpec` {#sortdirection-and-sortspec}
 
 - `SortDirection` (`Asc` atau `Desc`) menurunkan `Eq`, `Clone`, dan `Debug`, serta menyediakan `reverse(&self) -> SortDirection` (`Asc.reverse() == Desc`, `Desc.reverse() == Asc`).
-- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) menurunkan `Clone` dan `Debug`.
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) mengimplementasikan `PartialEq`, `Eq`, `Clone`, dan `Debug`.
 
 ### `SearchQuery` {#searchquery}
 
@@ -194,7 +195,7 @@ public type SearchIndex is protocol {
 
 ## Taksonomi galat {#error-taxonomy}
 
-`SearchError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`:
+`SearchError` mengimplementasikan `Display`, `Debug`, `Clone`, `PartialEq`, dan `Eq`:
 
 | Varian | Muatan | Arti |
 | --- | --- | --- |
@@ -205,6 +206,47 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | Konflik skema indeks atau kunci utama. |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Upsert batch melebihi batas jumlah dokumen backend. |
 | `Backend` | `(Text)` | Respons backend non-2xx, JSON salah bentuk, hitungan respons negatif, ID hit hilang, atau kegagalan/batas waktu tugas habis. |
+
+## Adaptor dalam memori (`core.search.memory`) {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex` menyediakan adaptor `SearchIndex` tanpa jaringan yang aman-utas (`Mutex`, `Send`, `Sync`) untuk pencarian teks penuh lokal, pengembangan, dan pengujian luring deterministik atas kode yang generik terhadap `S: SearchIndex`.
+
+- **Mesin kueri:** pencocokan teks penuh konjungtif yang tidak peka huruf besar/kecil di seluruh `searchable_attributes` (atau semua bidang string jika kosong), dengan menghormati `stop_words` dan sinonim dua arah (`synonyms`).
+- **Filter bertipe:** mengevaluasi `Eq` (termasuk keanggotaan larik), `Gt`, `Gte`, `Lt`, `Lte`, `In`, `And`, `Or`, dan `Not`; menolak `RawFilter` khusus backend dengan `SearchError.InvalidQuery`.
+- **Pengurutan, distinct, faset & proyeksi:** pengurutan multi-kunci `SortSpec` yang stabil (nilai yang hilang diurutkan paling akhir, seri dipecahkan oleh skor relevansi dan `id` dokumen), deduplikasi `distinct_attribute`, agregasi `FacetDistribution` penuh yang dihitung sebelum paginasi, pemotongan `offset`/`limit` dengan `estimated_total_hits` yang akurat, proyeksi bidang (`query.fields`), serta penyorotan istilah `<em>...</em>` di dalam `SearchHit.formatted`.
+- **Pembantu siklus hidup:** `MemorySearchIndex.new()` (`Default`), `MemorySearchIndex.with_config(config)`, `len(&self)`, `is_empty(&self)`, `clear(&self)`, `config(&self)`, dan `Debug`. `delete_by_filter` mengembalikan jumlah pasti dokumen yang dihapus.
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Adaptor Meilisearch v1 (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -238,8 +280,9 @@ Untuk menambahkan adaptor mesin pencari lain, implementasikan `SearchIndex` bagi
 
 | Berkas | Status | Catatan |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Ekspor ulang akar saja. |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — definisi kueri, filter, hasil, konfigurasi, dan galat bertipe. |
+| `mod.vr` | **undocumented** | Ekspor ulang akar untuk `types` dan `MemorySearchIndex`. |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — definisi kueri, filter, hasil, konfigurasi, dan galat bertipe tercakup di bawah interpreter. |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — adaptor `SearchIndex` dalam memori yang aman-utas tercakup di seluruh teks penuh, filter, pengurutan, faset, distinct, paginasi, proyeksi, penyorotan, dan penghapusan di bawah interpreter. |
 | `meilisearch/client.vr` | **undocumented** | Adaptor REST Meilisearch v1 yang mengimplementasikan `SearchIndex` di atas `HttpClient`. |
 
 ## Lihat juga {#see-also}

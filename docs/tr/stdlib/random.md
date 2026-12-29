@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — güvenli ve deterministik"
 description: "Kriptografik olarak güvenli işletim sistemi entropisi (core.random.secure), bağlama (mount) yoluyla yeniden üretilebilir işlevsel ve durumlu PRNG'ler ile olasılık dağılımlarından (core.random.deterministic) ayrılır."
 status: partial
-status_detail: "core-tests/math/random paketi RandomKey, XorShift128 ve PCG oluşturma üzerinde yorumlayıcı kapsamına sahiptir; dağılım, karıştırma ve platformlar arası İS CSPRNG denkliği izlenmeye devam etmektedir."
+status_detail: "İS CSPRNG yardımcıları (core.random.secure) ile deterministik PRNG'ler, dağılımlar, permütasyonlar ve karıştırma (core.random.deterministic), core-tests/random/{secure,deterministic} ve core-tests/math/random genelinde yorumlayıcı altında kapsanır; platformlar arası yerel AOT denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/random"
-canonicalSha256: "b0cf274e884b72b6"
+canonicalSha256: "5911923fb9c492d3"
 slug: "/tr/docs/stdlib/random"
 ---
 
@@ -40,7 +40,10 @@ Hata döndürebilen bir bayt dilimi çekimine gereksinim duyan düşük seviyeli
 | --- | --- | --- |
 | `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | Tüm `buf.len()` baytlarını yerinde taze İS CSPRNG baytlarıyla üzerine yazar. Sıfır uzunluklu listeler etkisizdir (tek başına `List.with_capacity(n)` değil, `List.from_elem(0_u8, n)` kullanın). |
 | `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | Yığın üzerinde ayrılmış sabit boyutlu bir bayt dizisinin üzerine `buf.len()` adet CSPRNG baytı yazar. |
-| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | `n` adet CSPRNG baytından oluşan yeni bir `List<Byte>` ayırır ve döndürür. |
+| `fill_secure_slice` | `fn fill_secure_slice(buf: &mut [Byte])` | Herhangi bir değiştirilebilir bayt diliminin (veya alt diliminin) üzerine yerinde taze İS CSPRNG baytları yazar. |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | `n` adet CSPRNG baytından oluşan yeni bir `List<Byte>` ayırır ve döndürür (`n <= 0` olduğunda boş bir `List` döndürür). |
+| `secure_u64` / `secure_u32` | `fn secure_u64() -> UInt64` / `fn secure_u32() -> UInt32` | İS CSPRNG'sinden tek bir kriptografik olarak güvenli işaretsiz tamsayı çeker. |
+| `secure_range` | `fn secure_range(bound: UInt64) -> UInt64` | Reddetme örneklemesi yoluyla `[0, bound)` aralığında tekdüze, yanlı olmayan kriptografik olarak güvenli bir tamsayı çeker (`bound <= 1_u64` ise `0_u64` döndürür). |
 
 Üst düzey kriptografik API'ler (`X25519.generate_secret_key()`, `ml_kem_keygen`, `ml_dsa_sign`) dahili olarak CSPRNG'den çeker; özel nonce'lar, tuzlar veya belirteçler oluştururken doğrudan `core.random.secure` çağırın:
 
@@ -132,7 +135,7 @@ fn mint_session_material() -> (List<Byte>, List<Byte>) {
 | `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | $\lambda$ oranlı üstel (ortalama $1/\lambda$). |
 | `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | `p` olasılığıyla `true` döndüren tek deneme. |
 | `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` adet bağımsız Bernoulli denemesi. |
-| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | İlk başarıdan önceki başarısızlıklar; `0.0 < p && p <= 1.0` doğrular. |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | İlk başarıdan önceki başarısızlıklar; `0.0 < p && p <= 1.0` doğrular (`p == 1.0` olduğunda `0` döndürür). |
 | `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Poisson($\lambda$); $\lambda < 30$ için Knuth algoritması, $\lambda \ge 30$ için normal reddetme; `lambda >= 0.0` doğrular. |
 | `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Ahrens-Dieter ($\alpha < 1$) ve Marsaglia-Tsang ($\alpha \ge 1$) ile Gamma($\alpha, \beta$); `shape > 0.0 && rate > 0.0` doğrular. `core.math.special.gamma` ile çakışmamak için `gamma_sample` olarak adlandırılmıştır. |
 | `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | İki bağımsız gama örneğinden `[0, 1]` üzerinde Beta($\alpha, \beta$). |
@@ -217,8 +220,8 @@ fn imperative_sampling() {
 
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
-| `secure.vr` | **unverified** | `@intrinsic("random_u64")` üzerinde İS CSPRNG bayt doldurma yardımcıları (henüz bağımsız `core-tests/` paketi yok). |
-| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey`, `XorShift128` ve `PCG` oluşturmayı kapsar; `Rng`, dağılımlar ve karıştırma henüz yönlendirilmeyi beklemektedir. |
+| `secure.vr` | **partial** | [core-tests/random/secure](https://github.com/verum-lang/verum/tree/main/core-tests/random/secure) — yorumlayıcı altında `fill_secure`, `fill_secure_array`, `fill_secure_slice`, `secure_random_bytes`, `secure_u64`, `secure_u32` ve yanlı olmayan `secure_range` işlevlerini kapsar. |
+| `deterministic.vr` | **partial** | [core-tests/random/deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/random/deterministic) ve [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — yorumlayıcı altında `RandomKey`, `XorShift128`, çoklu akış `PCG`, `Rng`, tüm dağılım örnekleyicilerini, permütasyonları, karıştırmayı ve örneklemeyi kapsar. |
 
 ## Ayrıca bakınız {#see-also}
 

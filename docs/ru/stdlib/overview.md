@@ -4,7 +4,7 @@ title: Обзор стандартной библиотеки
 description: Единая согласованная стандартная библиотека Verum — 53 модуля ядра, организованных в 9-кольцевую иерархию зависимостей, быстрый указатель по задачам, семантические типы и доступность в средах выполнения.
 locale: "ru"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/ru/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/ru/docs/stdlib/redis) | Клиент RESP3, типизированные команды, pub/sub, потоки (streams), транзакции и скрипты Lua |
 | [`core.cache`](/ru/docs/stdlib/cache) | Абстрактный протокол `CacheBackend` с адаптерами для памяти, Redis и многоуровневого кеширования |
 | [`core.storage`](/ru/docs/stdlib/storage) | Абстрактный протокол `ObjectStore` с S3-совместимым адаптером (SigV4) |
-| [`core.search`](/ru/docs/stdlib/search) | Абстрактный протокол `SearchIndex` с фасетной алгеброй запросов и адаптером MeiliSearch |
+| [`core.search`](/ru/docs/stdlib/search) | Абстрактный протокол `SearchIndex` с фасетной алгеброй запросов, потокобезопасным `MemorySearchIndex` и адаптером Meilisearch |
 | [`core.money`](/ru/docs/stdlib/money) | Дескрипторы валют ISO 4217 `Currency`, точная в минорных единицах арифметика `Money` и справедливое деление |
 
 ### 7. Криптография, безопасность и идентичность {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | Модуль | Назначение |
 | --- | --- |
 | [`core.hash`](/ru/docs/stdlib/hash) | Дайджесты, сгруппированные по гарантиям: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
-| [`core.mac`](/ru/docs/stdlib/mac) | Аутентификация сообщений с ключом: HMAC-SHA-256/512 и Poly1305 |
+| [`core.mac`](/ru/docs/stdlib/mac) | Аутентификация сообщений с ключом: HMAC-SHA-1/256/384/512 и Poly1305 с проверкой за постоянное время |
 | [`core.random`](/ru/docs/stdlib/random) | `secure` (платформенный CSPRNG) против `deterministic` (воспроизводимый PRNG и распределения) |
 | [`core.subtle`](/ru/docs/stdlib/subtle) | Сравнение за постоянное время и зануление, устойчивое к оптимизациям компилятора |
 | [`core.id`](/ru/docs/stdlib/id) | Уникальные идентификаторы: UUID, ULID, NanoID, Snowflake |

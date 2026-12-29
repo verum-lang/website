@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "hash — garantilere göre gruplanmış özetler"
 description: "checksum / fast / crypto / legacy. Bu dördü birbirinin yerine geçmez ve mount satırı hangisine güvendiğinizi belirtir."
-status: unverified
-status_detail: "checksum, fast, crypto ve legacy alt modülleri genelinde saf Verum uygulamaları. Tekil algoritma paketleri uyumluluk envanterinde unverified olarak kalmaktadır; yorumlayıcı bilinen-yanıt denetimleri SHA-256'yı kapsar."
+status: partial
+status_detail: "checksum, fast, crypto ve legacy alt modülleri genelindeki saf Verum uygulamaları, IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE ve BLAKE3 bilinen-yanıt vektörleriyle core-tests/hash/{checksum,fast,legacy,crypto} genelinde yorumlayıcı altında kapsanır; sabit dizi tüketicileri genelindeki yerel AOT denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/hash"
-canonicalSha256: "d2a438ea42b5c390"
+canonicalSha256: "5302014c1193eb70"
 slug: "/tr/docs/stdlib/hash"
 ---
 
@@ -115,11 +115,14 @@ assert_eq(out, digest);
 | Öğe | İmza | Notlar |
 |---|---|---|
 | `CRC32C_POLYNOMIAL` | `const UInt32 = 0x82F63B78_u32` | Castagnoli yansıtılmış polinomu |
-| `Crc32c.new` | `fn() -> Crc32c` | Ön-XOR durumunu başlatır |
+| `Crc32c.new` | `fn() -> Crc32c` | Ön-XOR durumunu başlatır (`Default`, `Clone`, `PartialEq`, `Eq`, `Debug`) |
+| `Crc32c.from_state` | `fn(s: UInt32) -> Crc32c` | Ham dahili durumu tohumlar (son-XOR öncesi) |
 | `Crc32c.update` | `fn(&mut self, data: &[Byte])` | Baytları emer |
+| `Crc32c.peek` | `fn(&self) -> UInt32` | Çalışan sonlandırılmış sağlama toplamına yıkıcı olmayan göz atma |
 | `Crc32c.finalize` | `fn(&self) -> UInt32` | Tüketmeyen sonlandırma |
 | `Crc32c.finalize_into` | `fn(self) -> UInt32` | Tüketen sonlandırma |
 | `crc32c` | `fn(data: &[Byte]) -> UInt32` | Tek seferlik CRC-32C |
+| `crc32c_continue` | `fn(previous: UInt32, data: &[Byte]) -> UInt32` | Önceden sonlandırılmış bir CRC-32C değerinden devam eder |
 
 ## `core.hash.fast` — `fnv`, `murmur3`, `xxhash` {#core-hash-fast-fnv-murmur3-xxhash}
 
@@ -171,7 +174,10 @@ let lo: UInt64 = h128.low();
 ```
 
 `Murmur3Hash128`, `high(&self) -> UInt64` ve `low(&self) -> UInt64`
-aracılığıyla erişilebilen `high: UInt64` ve `low: UInt64` alanlarını saklar.
+aracılığıyla erişilebilen `high: UInt64` ve `low: UInt64` alanlarını saklar
+ve `Clone`, `PartialEq`, `Eq` ile `Debug` uygular. `Crc32`, `Crc32c`,
+`Fnv1a32` ve `Fnv1a64`; `Default`, `Clone`, `PartialEq`, `Eq` ve `Debug`
+uygular; `XxHash64` ise `Default` (`0` tohumu), `Clone` ve `Debug` uygular.
 
 ### `fnv` — FNV-1 ve FNV-1a (32 bit ve 64 bit) {#fnv-fnv-1-and-fnv-1a-32-bit-and-64-bit}
 
@@ -228,20 +234,22 @@ let streamed: [Byte; 20] = h.finalize();
 |---|---|---|
 | `SHA1_DIGEST_SIZE` | `const Int = 20` | 160 bit özet boyutu |
 | `SHA1_BLOCK_SIZE` | `const Int = 64` | 512 bit blok boyutu |
-| `Sha1.new` | `fn() -> Sha1` | Yeni bir akış durumu oluşturur |
+| `Sha1.new` | `fn() -> Sha1` | Yeni bir akış durumu oluşturur (`Default`) |
+| `Sha1.fork` | `fn(&self) -> Sha1` | Ön ek paylaşımı için akış ortası durumu klonlar |
 | `Sha1.update` | `fn(&mut self, data: &[Byte])` | Girdi baytlarını emer |
 | `Sha1.finalize` | `fn(mut self) -> [Byte; 20]` | Durumu tüketir ve 20 baytlık özeti döndürür |
 | `Sha1.digest` | `fn(data: &[Byte]) -> [Byte; 20]` | Tek seferlik SHA-1 |
 
 ## `core.hash.crypto` — çakışma dirençli özetler {#core-hash-crypto-the-collision-resistant-digests}
 
-:::caution{title="SHA-256 doğrulaması arka uca özgüdür"}
-macOS arm64 üzerinde VBC yorumlayıcısı altında `Sha256.digest` tamamlanır ve
-`core/hash/crypto/sha256.vr` içinde dolgulama, sıkıştırma ve uzunluk
-kodlamasını sınayarak tam blokları kapsayan bilinen-yanıt girdileriyle
-eşleşir.
+:::caution{title="Arka uç doğrulama kapsamı"}
+VBC yorumlayıcısı altında `core-tests/hash/{checksum,fast,legacy,crypto}`
+paketleri CRC-32, CRC-32C, FNV, MurmurHash3, XXH64, SHA-1, SHA-256, SHA-384,
+SHA-512, SHA3-256, SHA3-512, SHAKE128, SHAKE256 ve BLAKE3'ü (anahtarsız,
+çok parçalı ağaç, anahtarlı MAC, KDF ve XOF) referans vektörlere karşı
+doğrular.
 
-Bu, her algoritma veya yerel AOT yürütmesi boyunca tam CAVP uyumluluğu
+Bu, her tüketici genelinde tam CAVP sertifikasyonu veya yerel AOT denkliği
 tesis etmez; yerel sabit dizi tüketicileri
 [depolama ve denetim akışı sınırlarını](/tr/docs/architecture/codegen#storage-of-array-call-results)
 korur. Her hedef algoritmayı ve arka ucu ayrı ayrı doğrulayın.
@@ -293,9 +301,9 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 
 | Modül | Sabitler | Akışlı yöntemler | Tek seferlik / yardımcılar |
 |---|---|---|---|
-| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, serbest `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, serbest `digest(&[Byte])` |
-| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, serbest `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
+| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, serbest `digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, serbest `digest(&[Byte])` |
+| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, serbest `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
 `Sha384`, `core.hash.crypto.sha512` modülünün dahili `compress_words_buf` ve
 `compress_words_slice` yardımcılarını FIPS 180-4 §5.3.4 başlangıç
@@ -430,11 +438,15 @@ s.update(chunk_a);
 s.update(chunk_b);
 let digest: [Byte; 32] = s.finalize();
 
-// XOF — keyfi uzunlukta çıktı
+// XOF — bir dilime veya yeni ayrılmış bir List<Byte> içine keyfi uzunlukta çıktı
 let mut xof = Blake3.new();
 xof.update(seed);
 let mut output: [Byte; 1024] = [0; 1024];
 xof.finalize_xof(&mut output);
+
+let mut xof2 = Blake3.default();
+xof2.update(seed);
+let derived_bytes: List<Byte> = xof2.finalize_xof_list(64);
 ```
 
 | Kip | Yapıcı | Alan ayrımı | Kullanım durumu |
@@ -466,21 +478,21 @@ Verum kodu yürütülür.
   her zaman [`core.mac.hmac`](/tr/docs/stdlib/mac) kullanın. (SHA-3, SHAKE ve
   BLAKE3 yapıları gereği uzunluk uzatmaya karşı bağışıktır.)
 
-## Dosya düzeni {#file-layout}
+## Durum ve dosya düzeni {#status-file-layout}
 
-| Dosya | Görev |
-|---|---|
-| `core/hash/checksum/crc32.vr` | CRC-32 / IEEE 802.3 sağlama toplamı |
-| `core/hash/checksum/crc32c.vr` | CRC-32C / Castagnoli sağlama toplamı |
-| `core/hash/fast/fnv.vr` | FNV-1 ve FNV-1a (32 bit ve 64 bit, tek seferlik ve akışlı) |
-| `core/hash/fast/murmur3.vr` | MurmurHash3 (32 bit ve 128 bit x64) |
-| `core/hash/fast/xxhash.vr` | XXH64 hızlı kriptografik olmayan özet |
-| `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
-| `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, `sha512.compress_block` paylaşır) |
-| `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, `compress_block` sunar) |
-| `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
-| `core/hash/crypto/blake3.vr` | BLAKE3 (anahtarsız, anahtarlı, KDF, XOF) |
-| `core/hash/legacy/sha1.vr` | SHA-1 (yalnızca eski kablo uyumluluğu) |
+| Dosya | Durum | Görev |
+|---|---|---|
+| `core/hash/checksum/crc32.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — CRC-32 / IEEE 802.3 sağlama toplamı |
+| `core/hash/checksum/crc32c.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — CRC-32C / Castagnoli sağlama toplamı (RFC 3720) |
+| `core/hash/fast/fnv.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — FNV-1 ve FNV-1a (32 bit ve 64 bit, tek seferlik ve akışlı) |
+| `core/hash/fast/murmur3.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — MurmurHash3 (32 bit ve 128 bit x64) |
+| `core/hash/fast/xxhash.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — XXH64 hızlı kriptografik olmayan özet |
+| `core/hash/crypto/sha256.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-256 (FIPS 180-4) |
+| `core/hash/crypto/sha384.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-384 (FIPS 180-4, `sha512.compress_block` paylaşır) |
+| `core/hash/crypto/sha512.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-512 (FIPS 180-4, `compress_block` sunar) |
+| `core/hash/crypto/sha3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
+| `core/hash/crypto/blake3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — BLAKE3 (anahtarsız, anahtarlı, KDF, XOF) |
+| `core/hash/legacy/sha1.vr` | **partial** | [core-tests/hash/legacy](https://github.com/verum-lang/verum/tree/main/core-tests/hash/legacy) — SHA-1 (yalnızca eski kablo uyumluluğu) |
 
 ## Ayrıca bkz. {#see-also}
 

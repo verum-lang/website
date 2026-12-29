@@ -1,12 +1,12 @@
 ---
 sidebar_position: 24
 title: search
-description: "Arka uçtan bağımsız tam metin ve fasetli arama protokolü (SearchIndex), türlü sorgu/filtre cebiri ve Meilisearch v1 REST bağdaştırıcısı."
-status: unverified
-status_detail: "SearchIndex protokolü, sorgu/filtre cebiri ve Meilisearch v1 REST bağdaştırıcısı core.search içinde uygulanmıştır; core-tests/search/types, INVENTORY.md içinde doğrulanmamış durumdadır."
+description: "Arka uçtan bağımsız tam metin ve fasetli arama protokolü (SearchIndex), türlü sorgu/filtre cebiri, iş parçacığı güvenli bellek içi MemorySearchIndex bağdaştırıcısı ve Meilisearch v1 REST bağdaştırıcısı."
+status: partial
+status_detail: "SearchIndex protokolü, türlü sorgu/filtre cebiri ve iş parçacığı güvenli bellek içi MemorySearchIndex bağdaştırıcısı core-tests/search/{types,memory} genelinde yorumlayıcı altında kapsanır; Meilisearch v1 REST bağdaştırıcısı canlı bir sunucuya karşı doğrulanmamış durumdadır."
 locale: "tr"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/tr/docs/stdlib/search"
 ---
 
@@ -15,11 +15,13 @@ slug: "/tr/docs/stdlib/search"
 `core.search`, **Halka 5 (domain)** düzeyinde arka uçtan bağımsız bir arama
 soyutlaması tanımlar. Uygulama kodu türlü `SearchQuery`, `SearchFilter` ve
 `SearchResults` değerlerini kullanarak `SearchIndex` protokolüne karşı
-programlanır ve oluşturma zamanında somut bir arka uç bağdaştırıcısı — şu
-anda çağıran tarafından sağlanan herhangi bir `core.net.http.HttpClient`
-üzerinde `core.search.meilisearch` içindeki `MeiliClient<C>` — seçer.
+programlanır ve oluşturma zamanında somut bir arka uç bağdaştırıcısı seçer —
+ya ağsız ve iş parçacığı güvenli `MemorySearchIndex` (`core.search.memory`,
+kökten yeniden dışa aktarılır) ya da çağıran tarafından sağlanan herhangi bir
+`core.net.http.HttpClient` üzerinde `core.search.meilisearch` içindeki
+`MeiliClient<C>`.
 
-Protokol türlerini ve kurucuları kökten (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`),
+Protokol türlerini, kurucuları ve `MemorySearchIndex` bağdaştırıcısını kökten (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`),
 Meilisearch bağdaştırıcısını ise `core.search.meilisearch` içinden bağlayın.
 
 ## Hızlı başlangıç {#quick-start}
@@ -101,8 +103,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | Modül | Dışa aktarımlar |
 | --- | --- |
-| `core.search` | `core.search.types` içindeki tüm türlerin ve yardımcı işlevlerin kök yeniden dışa aktarımları. |
+| `core.search` | `core.search.types` içindeki tüm türlerin ve yardımcı işlevlerin kök yeniden dışa aktarımları ile `MemorySearchIndex`. |
 | `core.search.types` | `SearchIndex` protokolü, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.memory` | `MemorySearchIndex` — iş parçacığı güvenli (`Mutex`, `Send`, `Sync`) süreç içi tam metin ve fasetli `SearchIndex` bağdaştırıcısı. |
 | `core.search.meilisearch` | `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task` öğelerini yeniden dışa aktarır. |
 | `core.search.meilisearch.client` | `SearchIndex` protokolünün Meilisearch v1 HTTP gerçeklemesi. |
 
@@ -138,7 +141,7 @@ birlikte türlü bir filtre cebiri modeller:
 ### `SortDirection` ve `SortSpec` {#sortdirection-and-sortspec}
 
 - `SortDirection` (`Asc` veya `Desc`); `Eq`, `Clone` ve `Debug` türetir ve `reverse(&self) -> SortDirection` (`Asc.reverse() == Desc`, `Desc.reverse() == Asc`) sağlar.
-- `SortSpec` (`{ public field: Text, public direction: SortDirection }`); `Clone` ve `Debug` türetir.
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`); `PartialEq`, `Eq`, `Clone` ve `Debug` uygular.
 
 ### `SearchQuery` {#searchquery}
 
@@ -212,7 +215,7 @@ public type SearchIndex is protocol {
 
 ## Hata sınıflandırması {#error-taxonomy}
 
-`SearchError`; `Display`, `Debug`, `PartialEq` ve `Eq` uygular:
+`SearchError`; `Display`, `Debug`, `Clone`, `PartialEq` ve `Eq` uygular:
 
 | Varyant | Yük | Anlamı |
 | --- | --- | --- |
@@ -223,6 +226,47 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | Dizin şeması veya birincil anahtar çakışması. |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Toplu ekleme/güncelleme arka uç belge sayısı üst sınırını aştı. |
 | `Backend` | `(Text)` | 2xx olmayan arka uç yanıtı, hatalı biçimlendirilmiş JSON, negatif yanıt sayımları, eksik isabet kimliği veya görev başarısızlığı/zaman aşımı. |
+
+## Bellek içi bağdaştırıcı (`core.search.memory`) {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex`; yerel tam metin araması, geliştirme ve `S: SearchIndex` üzerinde genel kodların deterministik çevrimdışı testleri için iş parçacığı güvenli (`Mutex`, `Send`, `Sync`), ağsız bir `SearchIndex` bağdaştırıcısı sağlar.
+
+- **Sorgu motoru:** `stop_words` ve çift yönlü `synonyms` kurallarına uyarak `searchable_attributes` (veya boşsa tüm dizge alanları) genelinde büyük/küçük harfe duyarsız birleşik tam metin eşleştirme.
+- **Türlü filtreler:** `Eq` (dizi üyeliği dahil), `Gt`, `Gte`, `Lt`, `Lte`, `In`, `And`, `Or` ve `Not` ifadelerini değerlendirir; arka uca özgü `RawFilter` ifadelerini `SearchError.InvalidQuery` ile reddeder.
+- **Sıralama, tekilleştirme, fasetler ve izdüşüm:** kararlı çok anahtarlı `SortSpec` sıralaması (eksik değerler sona sıralanır, eşitlikler alaka puanı ve belge `id` değeriyle bozulur), `distinct_attribute` tekilleştirmesi, sayfalamadan önce hesaplanan tam `FacetDistribution` toplulaştırması, doğru `estimated_total_hits` değeriyle `offset`/`limit` dilimlemesi, alan izdüşümü (`query.fields`) ve `SearchHit.formatted` içinde `<em>...</em>` terim vurgulaması.
+- **Yaşam döngüsü yardımcıları:** `MemorySearchIndex.new()` (`Default`), `MemorySearchIndex.with_config(config)`, `len(&self)`, `is_empty(&self)`, `clear(&self)`, `config(&self)` ve `Debug`. `delete_by_filter` kaldırılan belgelerin tam sayısını döndürür.
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Meilisearch v1 bağdaştırıcısı (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -280,8 +324,9 @@ de hatalı biçimlendirilmiş yanıt yüklerini doğrulayın.
 
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Yalnızca kök yeniden dışa aktarımlar. |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — türlü sorgu, filtre, sonuç, yapılandırma ve hata tanımları. |
+| `mod.vr` | **undocumented** | `types` ve `MemorySearchIndex` kök yeniden dışa aktarımları. |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — yorumlayıcı altında kapsanan türlü sorgu, filtre, sonuç, yapılandırma ve hata tanımları. |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — tam metin, filtreler, sıralama, fasetler, distinct, sayfalama, izdüşüm, vurgulama ve silme genelinde yorumlayıcı altında kapsanan iş parçacığı güvenli bellek içi `SearchIndex` bağdaştırıcısı. |
 | `meilisearch/client.vr` | **undocumented** | `HttpClient` üzerinde `SearchIndex` uygulayan Meilisearch v1 REST bağdaştırıcısı. |
 
 ## Ayrıca bkz. {#see-also}

@@ -1,20 +1,20 @@
 ---
 sidebar_position: 24
 title: "search（搜尋）"
-description: "與後端無關的全文檢索與分面搜尋協定（SearchIndex）、具型別查詢／篩選代數，以及 Meilisearch v1 REST 配接器。"
-status: unverified
-status_detail: "SearchIndex 協定、查詢／篩選代數與 Meilisearch v1 REST 配接器皆已實作於 core.search；core-tests/search/types 在 INVENTORY.md 中仍為未驗證狀態。"
+description: "與後端無關的全文檢索與分面搜尋協定（SearchIndex）、具型別查詢／篩選代數、執行緒安全記憶體內 MemorySearchIndex 配接器，以及 Meilisearch v1 REST 配接器。"
+status: partial
+status_detail: "SearchIndex 協定、具型別查詢／篩選代數與執行緒安全記憶體內 MemorySearchIndex 配接器已在直譯器下透過 core-tests/search/{types,memory} 涵蓋；Meilisearch v1 REST 配接器尚未針對即時伺服器進行驗證。"
 locale: "zh-tw"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/zh-tw/docs/stdlib/search"
 ---
 
 # `core.search` — 全文檢索與分面搜尋 {#core-search-full-text-and-faceted-search}
 
-`core.search` 在 **Ring 5（領域層）** 定義了與後端無關的搜尋抽象層。應用程式碼使用具型別的 `SearchQuery`、`SearchFilter` 與 `SearchResults` 值針對 `SearchIndex` 協定進行程式設計，並在建構時期選取具體的後端配接器——目前為位於 `core.search.meilisearch` 的 `MeiliClient<C>`，可運作於任何呼叫端提供的 `core.net.http.HttpClient` 之上。
+`core.search` 在 **Ring 5（領域層）** 定義了與後端無關的搜尋抽象層。應用程式碼使用具型別的 `SearchQuery`、`SearchFilter` 與 `SearchResults` 值針對 `SearchIndex` 協定進行程式設計，並在建構時期選取具體的後端配接器——既可選擇零網路且執行緒安全的 `MemorySearchIndex`（位於 `core.search.memory`，並於根目錄重新匯出），也可選擇位於 `core.search.meilisearch`、運作於任何呼叫端提供之 `core.net.http.HttpClient` 上的 `MeiliClient<C>`。
 
-請從根目錄掛載協定型別與建構函式（`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`），並從 `core.search.meilisearch` 掛載 Meilisearch 配接器。
+請從根目錄掛載協定型別、建構函式與 `MemorySearchIndex`（`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`），並從 `core.search.meilisearch` 掛載 Meilisearch 配接器。
 
 ## 快速開始 {#quick-start}
 
@@ -95,8 +95,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | 模組 | 匯出內容 |
 | --- | --- |
-| `core.search` | 根目錄重新匯出 `core.search.types` 的所有型別與輔助函式。 |
+| `core.search` | 根目錄重新匯出 `core.search.types` 的所有型別與輔助函式，以及 `MemorySearchIndex`。 |
 | `core.search.types` | `SearchIndex` 協定、`Document`、`SearchFilter`、`SortDirection`、`SortSpec`、`SearchQuery`、`SearchHit`、`FacetDistribution`、`SearchResults`、`IndexConfig`、`SearchError`、`search_query_match_all`、`index_config_default`。 |
+| `core.search.memory` | `MemorySearchIndex` — 執行緒安全（`Mutex`、`Send`、`Sync`）的行程內全文檢索與分面 `SearchIndex` 配接器。 |
 | `core.search.meilisearch` | 重新匯出 `MeiliConfig`、`MeiliClient`、`meili_config`、`meili_client`、`wait_for_task`。 |
 | `core.search.meilisearch.client` | `SearchIndex` 的 Meilisearch v1 HTTP 實作。 |
 
@@ -131,7 +132,7 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 ### `SortDirection` 與 `SortSpec` {#sortdirection-and-sortspec}
 
 - `SortDirection`（`Asc` 或 `Desc`）衍生 `Eq`、`Clone` 與 `Debug`，並提供 `reverse(&self) -> SortDirection`（`Asc.reverse() == Desc`，`Desc.reverse() == Asc`）。
-- `SortSpec`（`{ public field: Text, public direction: SortDirection }`）衍生 `Clone` 與 `Debug`。
+- `SortSpec`（`{ public field: Text, public direction: SortDirection }`）實作 `PartialEq`、`Eq`、`Clone` 與 `Debug`。
 
 ### `SearchQuery` {#searchquery}
 
@@ -194,7 +195,7 @@ public type SearchIndex is protocol {
 
 ## 錯誤分類 {#error-taxonomy}
 
-`SearchError` 實作 `Display`、`Debug`、`PartialEq` 與 `Eq`：
+`SearchError` 實作 `Display`、`Debug`、`Clone`、`PartialEq` 與 `Eq`：
 
 | 變體 | 載荷 | 意義 |
 | --- | --- | --- |
@@ -205,6 +206,47 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | 索引結構描述或主鍵衝突。 |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | 批次新增更新超過後端的文件數量上限。 |
 | `Backend` | `(Text)` | 非 2xx 後端回應、格式錯誤的 JSON、負數回應計數、缺少命中 ID，或任務失敗／逾時。 |
+
+## 記憶體內配接器（`core.search.memory`） {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex` 提供執行緒安全（`Mutex`、`Send`、`Sync`）且零網路的 `SearchIndex` 配接器，適用於本機全文檢索、開發環境，以及針對泛型於 `S: SearchIndex` 之程式碼的決定性離線測試。
+
+- **查詢引擎：** 在 `searchable_attributes`（為空時涵蓋所有字串欄位）上進行不分大小寫的合取全文比對，並遵循 `stop_words` 停用詞與雙向 `synonyms` 同義詞設定。
+- **具型別篩選器：** 求值 `Eq`（含陣列成員比對）、`Gt`、`Gte`、`Lt`、`Lte`、`In`、`And`、`Or` 與 `Not`；對於後端專屬的 `RawFilter` 則以 `SearchError.InvalidQuery` 拒絕。
+- **排序、去重、分面與投影：** 穩定的多鍵 `SortSpec` 排序（缺失值排於最後，同分時依相關性分數與文件 `id` 決定順序）、`distinct_attribute` 去重、於分頁前計算的完整 `FacetDistribution` 彙總、具備精確 `estimated_total_hits` 的 `offset`/`limit` 分頁切片、欄位投影（`query.fields`），以及 `SearchHit.formatted` 中的 `<em>...</em>` 詞彙醒目標記。
+- **生命週期輔助方法：** `MemorySearchIndex.new()`（`Default`）、`MemorySearchIndex.with_config(config)`、`len(&self)`、`is_empty(&self)`、`clear(&self)`、`config(&self)` 與 `Debug`。`delete_by_filter` 會回傳實際移除文件的精確數量。
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Meilisearch v1 配接器（`core.search.meilisearch`） {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -238,8 +280,9 @@ public type SearchIndex is protocol {
 
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | 僅根目錄重新匯出。 |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 具型別查詢、篩選、結果、組態與錯誤定義。 |
+| `mod.vr` | **undocumented** | 根目錄重新匯出 `types` 與 `MemorySearchIndex`。 |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 直譯器下已涵蓋具型別查詢、篩選、結果、組態與錯誤定義。 |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — 執行緒安全的記憶體內 `SearchIndex` 配接器，直譯器下已涵蓋全文檢索、篩選、排序、分面、去重、分頁、投影、醒目標記與刪除。 |
 | `meilisearch/client.vr` | **undocumented** | 在 `HttpClient` 之上實作 `SearchIndex` 的 Meilisearch v1 REST 配接器。 |
 
 ## 延伸閱讀 {#see-also}

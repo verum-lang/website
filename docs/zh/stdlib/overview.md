@@ -4,7 +4,7 @@ title: 标准库概览
 description: "统一连贯的 Verum 标准库——按 9 环依赖层次组织的 53 个核心模块、快速任务索引、语义类型与运行时可用性。"
 locale: "zh"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/zh/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/zh/docs/stdlib/redis) | RESP3 客户端、类型化命令、发布/订阅、流、事务与 Lua 脚本 |
 | [`core.cache`](/zh/docs/stdlib/cache) | 抽象 `CacheBackend` 协议，附带内存、Redis 与多层缓存适配器 |
 | [`core.storage`](/zh/docs/stdlib/storage) | 抽象 `ObjectStore` 协议，附带 S3 兼容（SigV4）适配器 |
-| [`core.search`](/zh/docs/stdlib/search) | 抽象 `SearchIndex` 协议，附带分面查询代数与 MeiliSearch 适配器 |
+| [`core.search`](/zh/docs/stdlib/search) | 抽象 `SearchIndex` 协议，附带分面查询代数、线程安全的 `MemorySearchIndex` 与 Meilisearch 适配器 |
 | [`core.money`](/zh/docs/stdlib/money) | ISO 4217 `Currency` 描述符、最小货币单位精确的 `Money` 运算与公平拆分 |
 
 ### 7. 密码学、安全与身份 {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | 模块 | 用途 |
 | --- | --- |
 | [`core.hash`](/zh/docs/stdlib/hash) | 按安全保证分组的摘要算法：`checksum`（CRC-32/32C）、`fast`（XXH64/MurmurHash3/FNV）、`crypto`（SHA-2、SHA-3/SHAKE、BLAKE3）、`legacy`（SHA-1） |
-| [`core.mac`](/zh/docs/stdlib/mac) | 带密钥的消息认证：HMAC-SHA-256/512 与 Poly1305 |
+| [`core.mac`](/zh/docs/stdlib/mac) | 带密钥的消息认证：HMAC-SHA-1/256/384/512 与 Poly1305，支持常量时间校验 |
 | [`core.random`](/zh/docs/stdlib/random) | `secure`（平台 CSPRNG）与 `deterministic`（可复现 PRNG 与分布） |
 | [`core.subtle`](/zh/docs/stdlib/subtle) | 常量时间比较与防编译器优化清零 |
 | [`core.id`](/zh/docs/stdlib/id) | 唯一标识符：UUID、ULID、NanoID、Snowflake |

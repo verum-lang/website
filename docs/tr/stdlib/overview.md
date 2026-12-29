@@ -4,7 +4,7 @@ title: Standart Kütüphane Genel Bakış
 description: "Tek ve tutarlı bir Verum standart kütüphanesi — 9 halkalı bağımlılık hiyerarşisinde düzenlenmiş 53 çekirdek modül, hızlı görev dizini, anlamsal türler ve çalışma zamanı kullanılabilirliği."
 locale: "tr"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/tr/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/tr/docs/stdlib/redis) | RESP3 istemcisi, türlendirilmiş komutlar, pub/sub, akışlar, işlemler ve Lua betikleme |
 | [`core.cache`](/tr/docs/stdlib/cache) | Bellek, Redis ve çok katmanlı bağdaştırıcılarla soyut `CacheBackend` protokolü |
 | [`core.storage`](/tr/docs/stdlib/storage) | S3 uyumlu (SigV4) bağdaştırıcısıyla soyut `ObjectStore` protokolü |
-| [`core.search`](/tr/docs/stdlib/search) | Fasetli sorgu cebiri ve MeiliSearch bağdaştırıcısıyla soyut `SearchIndex` protokolü |
+| [`core.search`](/tr/docs/stdlib/search) | Fasetli sorgu cebiri, iş parçacığı güvenli `MemorySearchIndex` ve Meilisearch bağdaştırıcısıyla soyut `SearchIndex` protokolü |
 | [`core.money`](/tr/docs/stdlib/money) | ISO 4217 `Currency` tanımlayıcıları, alt birim hassasiyetinde `Money` aritmetiği ve adil bölüştürme |
 
 ### 7. Kriptografi, güvenlik ve kimlik {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | Modül | Amaç |
 | --- | --- |
 | [`core.hash`](/tr/docs/stdlib/hash) | Garantiye göre gruplanmış özetler: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
-| [`core.mac`](/tr/docs/stdlib/mac) | Anahtarlı ileti kimlik doğrulaması: HMAC-SHA-256/512 ve Poly1305 |
+| [`core.mac`](/tr/docs/stdlib/mac) | Anahtarlı ileti kimlik doğrulaması: sabit zamanlı doğrulamayla HMAC-SHA-1/256/384/512 ve Poly1305 |
 | [`core.random`](/tr/docs/stdlib/random) | `secure` (platform CSPRNG) ve `deterministic` (yeniden üretilebilir PRNG ve dağılımlar) |
 | [`core.subtle`](/tr/docs/stdlib/subtle) | Sabit zamanlı karşılaştırma ve optimizasyona dirençli sıfırlama |
 | [`core.id`](/tr/docs/stdlib/id) | Benzersiz tanımlayıcılar: UUID, ULID, NanoID, Snowflake |

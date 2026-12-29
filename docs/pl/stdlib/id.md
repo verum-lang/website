@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — unikalne identyfikatory"
 description: "Generatory, parsery oraz wskazówki wyboru dla identyfikatorów UUID (v4 i v7), ULID, NanoID oraz 64-bitowych Snowflake."
 status: partial
-status_detail: "Zestawy parsowania, układu i generatorów UUID, ULID, NanoID oraz Snowflake mają częściowe pokrycie w interpreterze w core-tests/base/{uuid,ulid,nanoid,snowflake}; przypadki brzegowe entropii OS i odczytu zegara pozostają śledzone."
+status_detail: "Zestawy parsowania, układu, implementacji protokołów (Eq/Ord/Clone/Display/Debug) i generatorów UUID, ULID, NanoID oraz Snowflake mają częściowe pokrycie w interpreterze w core-tests/base/{uuid,ulid,nanoid,snowflake} oraz core-tests/id/protocols; parytet natywnego AOT pozostaje śledzony."
 locale: "pl"
 canonicalId: "stdlib/id"
-canonicalSha256: "7d496c8bcc1bf1b1"
+canonicalSha256: "0b0b776419770a99"
 slug: "/pl/docs/stdlib/id"
 ---
 
@@ -34,9 +34,10 @@ konkretnego podmodułu (`core.id.uuid`, `core.id.ulid`, `core.id.nanoid` lub
 ## `core.id.uuid` — identyfikatory UUID (RFC 9562) {#core-id-uuid-rfc-9562-uuids}
 
 `core.id.uuid` generuje, formatuje, parsuje i porządkuje 128-bitowe UUID.
-`Uuid` przechowuje prywatnie dwie 64-bitowe połówki oraz wyprowadza `Clone`,
-`PartialEq` i `Eq`, z ręczną implementacją `Ord` porządkującą UUID
-leksykograficznie po ich 16 bajtach w sieciowym porządku big-endian.
+`Uuid` przechowuje prywatnie dwie 64-bitowe połówki oraz implementuje `Clone`,
+`PartialEq`, `Eq`, `Ord` (porządek leksykograficzny po 16 bajtach w sieciowym
+porządku big-endian), `Display` (kanoniczny zapis szesnastkowy `8-4-4-4-12`
+małymi literami) oraz `Debug`.
 
 - **Wersja 4 (`Uuid.new_v4` / `v4`):** 122 bity entropii z CSPRNG systemu
   operacyjnego oraz bity wersji (`0b0100`) i wariantu (`0b10`) z RFC 9562.
@@ -56,7 +57,9 @@ leksykograficznie po ich 16 bajtach w sieciowym porządku big-endian.
 | --- | --- | --- |
 | `Uuid.new_v4` / `v4` | `fn new_v4() -> Uuid` | Generuje losowy UUID v4 za pomocą `core.sys.common.random_bytes`. |
 | `Uuid.new_v7` / `v7` | `fn new_v7() -> Uuid` | Generuje uporządkowany czasowo, monotoniczny w obrębie milisekundy UUID v7. |
-| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Zwraca wyzerowany UUID (`00000000-0000-0000-0000-000000000000`). |
+| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Zwraca wyzerowany UUID (`00000000-0000-0000-0000-000000000000`, RFC 9562 §5.9). |
+| `Uuid.max` / `max` | `fn max() -> Uuid` | Zwraca maksymalny UUID ze wszystkimi bitami równymi jeden (`ffffffff-ffff-ffff-ffff-ffffffffffff`, RFC 9562 §5.10). |
+| `Uuid.is_nil` / `Uuid.is_max` | `fn ...(&self) -> Bool` | Sprawdza, czy wszystkie 128 bitów ma wartość zero (`nil`) albo jeden (`max`). |
 | `Uuid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Uuid` | Tworzy z 16 bajtów w kolejności big-endian. |
 | `Uuid.parse` / `parse` | `fn parse(s: &Text) -> Result<Uuid, UuidError>` | Parsuje kanoniczny 36-znakowy zapis szesnastkowy z myślnikami (wielkie lub małe litery). Wymaga `-` na przesunięciach bajtowych 8, 13, 18 i 23. |
 | `Uuid.version` | `fn version(&self) -> Int` | Odczytuje 4-bitową ćwierćbajtową wartość wersji (`0..=15`; `4` dla v4, `7` dla v7). |
@@ -110,17 +113,21 @@ Pierwsza cyfra musi dekodować się na wartość z zakresu `0..=7`; wartości
 | `Ulid.from_parts` | `fn from_parts(timestamp_ms: UInt64, rand: &[Byte; 10]) -> Ulid` | Konstruuje z jawnego 48-bitowego znacznika czasu i 10-bajtowego ładunku losowego. Panikuje, jeśli `timestamp_ms > 0xFFFFFFFFFFFF_u64`. |
 | `Ulid.from_parts_seeded` | `fn from_parts_seeded(timestamp_ms: UInt64, rand_seed: UInt64) -> Ulid` | Deterministyczny konstruktor testowy umieszczający 8 bajtów little-endian `rand_seed` w pierwszych 8 losowych bajtach (ostatnie 2 bajty zerowe). |
 | `from_parts` *(wolna funkcja)* | `fn from_parts(timestamp_ms: Int, rand_seed: Int) -> Ulid` | Alias wolnej funkcji dla `Ulid.from_parts_seeded` (przycinający ujemne wejścia do `0_u64`). |
+| `Ulid.nil` | `fn nil() -> Ulid` | Zwraca wyzerowany ULID (`00000000000000000000000000`). |
+| `Ulid.is_nil` | `fn is_nil(&self) -> Bool` | Zwraca `true` wtedy i tylko wtedy, gdy wszystkie 128 bitów ma wartość zero. |
+| `Ulid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Ulid` | Tworzy z 16 bajtów w kolejności big-endian (6-bajtowy znacznik czasu + 10-bajtowa losowość). |
+| `Ulid.to_bytes` | `fn to_bytes(&self) -> [Byte; 16]` | Serializuje do 16 bajtów w kolejności big-endian. |
 | `Ulid.timestamp_ms` | `fn timestamp_ms(&self) -> UInt64` | Odczytuje 48-bitowy uniksowy znacznik czasu w milisekundach. |
-| `Ulid.to_text` | `fn to_text(&self) -> Text` | Formatuje jako 26 wielkich znaków Crockford Base32. |
+| `Ulid.to_text` | `fn to_text(&self) -> Text` | Formatuje jako 26 wielkich znaków Crockford Base32 (używane również przez `Display`). |
 | `UlidError` | `InvalidLength(Int)` lub `InvalidCharacter(Byte)` lub `Overflow` | Błąd parsowania implementujący `Display`, `Debug`, `PartialEq` oraz `Eq`. |
+
+`Ulid` implementuje `Clone`, `PartialEq`, `Eq`, `Ord` (leksykograficzny 128-bitowy porządek big-endian zgodny z Crockford Base32), `Display` oraz `Debug`.
 
 :::caution{title="Ulid.from_parts a wolna funkcja from_parts"}
 Metoda statyczna `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])`
 przyjmuje jawną 10-bajtową tablicę losową, podczas gdy wolna funkcja
 `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` deleguje do
-`Ulid.from_parts_seeded`. Ponadto `Ulid` nie implementuje obecnie `PartialEq`,
-`Eq`, `Ord` ani `Clone` — porównuj identyfikatory ULID poprzez `to_text()` lub
-`timestamp_ms()`.
+`Ulid.from_parts_seeded`.
 :::
 
 ### Przykład ULID {#ulid-example}
@@ -248,8 +255,8 @@ fn main() {
 
 | Plik | Status | Uwagi |
 | --- | --- | --- |
-| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse`, `Uuid.from_bytes`, porządkowanie oraz generowanie v4/v7 pokryte w interpreterze. |
-| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — interpreter obsługuje generowanie, formatowanie, parsowanie i konstruowanie z części; natywna kompilacja AOT argumentu tablicy stałego rozmiaru w `Ulid.from_parts` ma otwarte prace nad obniżaniem (lowering). |
+| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) oraz [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — `Uuid.parse`, `from_bytes`/`to_bytes`, `nil`/`max`, `Display`/`Debug`, porządkowanie oraz generowanie v4/v7 pokryte w interpreterze. |
+| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) oraz [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — interpreter obejmuje generowanie, formatowanie, parsowanie, `nil`/`from_bytes`/`to_bytes` oraz `Clone`/`Eq`/`Ord`/`Display`/`Debug`; parytet natywnego AOT dla argumentów tablic o stałym rozmiarze pozostaje śledzony. |
 | `nanoid.vr` | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — obejmuje domyślny alfabet bezpieczny dla URL, własną długość oraz walidację alfabetu UTF-8. |
 | `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — zestawy jednostkowe, własnościowe, integracyjne i regresyjne obejmują walidację `Snowflake.new`, stałe układu, `SnowflakeError`, tożsamość parse/build oraz akcesory `SnowflakeParts`. |
 

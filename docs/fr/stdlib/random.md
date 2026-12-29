@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — aléatoire sécurisé vs déterministe"
 description: "Entropie cryptographiquement sûre du système d'exploitation (core.random.secure) séparée dès la ligne mount des PRNG reproductibles fonctionnels ou à état et des lois de probabilité (core.random.deterministic)."
 status: partial
-status_detail: "core-tests/math/random offre une couverture dans l'interpréteur sur RandomKey, XorShift128 et la construction de PCG ; les lois de probabilité, le mélange et la parité du CSPRNG du SE entre plateformes restent suivis."
+status_detail: "Les assistants CSPRNG du SE (core.random.secure) ainsi que les PRNG déterministes, lois de probabilité, permutations et mélanges (core.random.deterministic) sont couverts sous l’interpréteur dans core-tests/random/{secure,deterministic} et core-tests/math/random ; la parité AOT native multiplateforme reste suivie."
 locale: "fr"
 canonicalId: "stdlib/random"
-canonicalSha256: "b0cf274e884b72b6"
+canonicalSha256: "5911923fb9c492d3"
 slug: "/fr/docs/stdlib/random"
 ---
 
@@ -40,7 +40,10 @@ Le code d’exécution bas niveau nécessitant un tirage faillible en tranche d�
 | --- | --- | --- |
 | `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | Écrase tous les `buf.len()` octets sur place avec de nouveaux octets du CSPRNG du SE. Les listes de longueur nulle sont sans effet (utilisez `List.from_elem(0_u8, n)`, et non `List.with_capacity(n)` seul). |
 | `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | Écrase un tableau d’octets de taille fixe alloué sur la pile avec `buf.len()` octets du CSPRNG. |
-| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Alloue et renvoie une nouvelle `List<Byte>` de `n` octets du CSPRNG. |
+| `fill_secure_slice` | `fn fill_secure_slice(buf: &mut [Byte])` | Écrase sur place toute tranche (ou sous-tranche) mutable d’octets avec de nouveaux octets du CSPRNG du SE. |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Alloue et renvoie une nouvelle `List<Byte>` de `n` octets du CSPRNG (renvoie une `List` vide lorsque `n <= 0`). |
+| `secure_u64` / `secure_u32` | `fn secure_u64() -> UInt64` / `fn secure_u32() -> UInt32` | Tire un unique entier non signé cryptographiquement sûr depuis le CSPRNG du SE. |
+| `secure_range` | `fn secure_range(bound: UInt64) -> UInt64` | Tire un entier cryptographiquement sûr et sans biais uniformément dans `[0, bound)` par échantillonnage par rejet (renvoie `0_u64` si `bound <= 1_u64`). |
 
 Les API cryptographiques de haut niveau (`X25519.generate_secret_key()`, `ml_kem_keygen`, `ml_dsa_sign`) puisent dans le CSPRNG en interne ; appelez `core.random.secure` directement lors de la construction de nonces, sels ou jetons personnalisés :
 
@@ -132,7 +135,7 @@ Les 17 échantillonneurs fonctionnels de lois consomment une `RandomKey` :
 | `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | Exponentielle de paramètre $\lambda$ (moyenne $1/\lambda$). |
 | `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | Essai unique renvoyant `true` avec probabilité `p`. |
 | `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` essais de Bernoulli indépendants. |
-| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Échecs avant le premier succès ; vérifie `0.0 < p && p <= 1.0`. |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Échecs avant le premier succès ; vérifie `0.0 < p && p <= 1.0` (renvoie `0` lorsque `p == 1.0`). |
 | `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Poisson($\lambda$) ; algorithme de Knuth pour $\lambda < 30$, rejet normal pour $\lambda \ge 30$ ; vérifie `lambda >= 0.0`. |
 | `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Gamma($\alpha, \beta$) via Ahrens-Dieter ($\alpha < 1$) et Marsaglia-Tsang ($\alpha \ge 1$) ; vérifie `shape > 0.0 && rate > 0.0`. Nommée `gamma_sample` pour éviter la collision avec `core.math.special.gamma`. |
 | `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | Beta($\alpha, \beta$) sur `[0, 1]` à partir de deux tirages gamma indépendants. |
@@ -217,8 +220,8 @@ fn imperative_sampling() {
 
 | Fichier | Statut | Remarques |
 | --- | --- | --- |
-| `secure.vr` | **unverified** | Fonctions auxiliaires de remplissage d’octets depuis le CSPRNG du SE via `@intrinsic("random_u64")` (pas encore de suite `core-tests/` autonome). |
-| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — couvre `RandomKey`, `XorShift128` et la construction de `PCG` ; `Rng`, les lois et le mélange restent à router. |
+| `secure.vr` | **partial** | [core-tests/random/secure](https://github.com/verum-lang/verum/tree/main/core-tests/random/secure) — couvre `fill_secure`, `fill_secure_array`, `fill_secure_slice`, `secure_random_bytes`, `secure_u64`, `secure_u32` et `secure_range` sans biais sous l’interpréteur. |
+| `deterministic.vr` | **partial** | [core-tests/random/deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/random/deterministic) et [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — couvre `RandomKey`, `XorShift128`, `PCG` multi-flux, `Rng`, tous les échantillonneurs de lois, permutations, mélanges et tirages sous l’interpréteur. |
 
 ## Voir aussi {#see-also}
 

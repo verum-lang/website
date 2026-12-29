@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — 安全隨機與決定性隨機"
 description: "由掛載路徑區隔密碼學安全的作業系統熵（core.random.secure）與可重現的函式式／具狀態 PRNG 及機率分布（core.random.deterministic）。"
 status: partial
-status_detail: "core-tests/math/random 具備對 RandomKey、XorShift128 與 PCG 建構的直譯器涵蓋率；機率分布、洗牌與跨平台作業系統 CSPRNG 對等性仍在追蹤中。"
+status_detail: "作業系統 CSPRNG 輔助函式（core.random.secure）以及決定性 PRNG、機率分布、排列與洗牌（core.random.deterministic）已在直譯器下透過 core-tests/random/{secure,deterministic} 與 core-tests/math/random 涵蓋；跨平台原生 AOT 對等性仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/random"
-canonicalSha256: "b0cf274e884b72b6"
+canonicalSha256: "5911923fb9c492d3"
 slug: "/zh-tw/docs/stdlib/random"
 ---
 
@@ -40,7 +40,10 @@ slug: "/zh-tw/docs/stdlib/random"
 | --- | --- | --- |
 | `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | 以全新的作業系統 CSPRNG 位元組原地覆寫所有 `buf.len()` 個位元組。長度為零的串列為無動作（請使用 `List.from_elem(0_u8, n)`，切勿僅使用 `List.with_capacity(n)`）。 |
 | `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | 以 `buf.len()` 個 CSPRNG 位元組覆寫堆疊配置的固定大小位元組陣列。 |
-| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | 配置並回傳包含 `n` 個 CSPRNG 位元組的新鮮 `List<Byte>`。 |
+| `fill_secure_slice` | `fn fill_secure_slice(buf: &mut [Byte])` | 以全新的作業系統 CSPRNG 位元組原地覆寫任何可變位元組切片（或子切片）。 |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | 配置並回傳包含 `n` 個 CSPRNG 位元組的新鮮 `List<Byte>`（當 `n <= 0` 時回傳空 `List`）。 |
+| `secure_u64` / `secure_u32` | `fn secure_u64() -> UInt64` / `fn secure_u32() -> UInt32` | 從作業系統 CSPRNG 抽取單一密碼學安全的無號整數。 |
+| `secure_range` | `fn secure_range(bound: UInt64) -> UInt64` | 透過拒絕取樣在 `[0, bound)` 中均勻抽取一個密碼學安全的無偏差整數（若 `bound <= 1_u64` 則回傳 `0_u64`）。 |
 
 高階密碼學 API（`X25519.generate_secret_key()`、`ml_kem_keygen`、`ml_dsa_sign`）皆會在內部從 CSPRNG 抽取亂數；建構自訂 nonce、鹽值或權杖時，請直接呼叫 `core.random.secure`：
 
@@ -132,7 +135,7 @@ fn mint_session_material() -> (List<Byte>, List<Byte>) {
 | `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | 速率參數為 $\lambda$ 的指數分布（平均值為 $1/\lambda$）。 |
 | `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | 單次試驗，以機率 `p` 回傳 `true`。 |
 | `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` 次獨立的伯努利試驗。 |
-| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | 首次成功前的失敗次數；斷言 `0.0 < p && p <= 1.0`。 |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | 首次成功前的失敗次數；斷言 `0.0 < p && p <= 1.0`（當 `p == 1.0` 時回傳 `0`）。 |
 | `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Poisson($\lambda$)；$\lambda < 30$ 時使用 Knuth 演算法，$\lambda \ge 30$ 時使用常態拒絕取樣；斷言 `lambda >= 0.0`。 |
 | `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Gamma($\alpha, \beta$)，透過 Ahrens-Dieter（$\alpha < 1$）與 Marsaglia-Tsang（$\alpha \ge 1$）；斷言 `shape > 0.0 && rate > 0.0`。命名為 `gamma_sample` 以避免與 `core.math.special.gamma` 撞名。 |
 | `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | 由兩個獨立 Gamma 樣本推導出的 `[0, 1]` 上 Beta($\alpha, \beta$) 分布。 |
@@ -217,8 +220,8 @@ fn imperative_sampling() {
 
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
-| `secure.vr` | **unverified** | 基於 `@intrinsic("random_u64")` 的作業系統 CSPRNG 位元組填充輔助函式（尚無獨立的 `core-tests/` 測試套件）。 |
-| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — 涵蓋 `RandomKey`、`XorShift128` 與 `PCG` 建構；`Rng`、機率分布與洗牌尚待納入測試。 |
+| `secure.vr` | **partial** | [core-tests/random/secure](https://github.com/verum-lang/verum/tree/main/core-tests/random/secure) — 直譯器下涵蓋 `fill_secure`、`fill_secure_array`、`fill_secure_slice`、`secure_random_bytes`、`secure_u64`、`secure_u32` 與無偏差 `secure_range`。 |
+| `deterministic.vr` | **partial** | [core-tests/random/deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/random/deterministic) 與 [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — 直譯器下涵蓋 `RandomKey`、`XorShift128`、多串流 `PCG`、`Rng`、所有機率分布取樣器、排列、洗牌與抽樣。 |
 
 ## 另請參閱 {#see-also}
 

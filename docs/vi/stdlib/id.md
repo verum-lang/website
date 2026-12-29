@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — định danh duy nhất"
 description: "Các trình sinh và trình phân tích định danh UUID (v4 và v7), ULID, NanoID và Snowflake 64-bit kèm hướng dẫn lựa chọn."
 status: partial
-status_detail: "Các bộ kiểm thử phân tích cú pháp, bố cục và trình sinh UUID, ULID, NanoID và Snowflake có độ bao phủ trình thông dịch một phần trên core-tests/base/{uuid,ulid,nanoid,snowflake}; các trường hợp biên về entropy hệ điều hành và điều phối đồng hồ vẫn đang được theo dõi."
+status_detail: "Các bộ kiểm thử phân tích cú pháp, bố cục, triển khai giao thức (Eq/Ord/Clone/Display/Debug) và trình sinh UUID, ULID, NanoID và Snowflake có độ bao phủ trình thông dịch một phần trên core-tests/base/{uuid,ulid,nanoid,snowflake} và core-tests/id/protocols; tính tương đương AOT gốc vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/id"
-canonicalSha256: "7d496c8bcc1bf1b1"
+canonicalSha256: "0b0b776419770a99"
 slug: "/vi/docs/stdlib/id"
 ---
 
@@ -28,7 +28,7 @@ slug: "/vi/docs/stdlib/id"
 
 ## `core.id.uuid` — UUID theo RFC 9562 {#core-id-uuid-rfc-9562-uuids}
 
-`core.id.uuid` sinh, định dạng, phân tích cú pháp và sắp xếp thứ tự các UUID 128-bit. `Uuid` lưu trữ hai nửa 64-bit ở phạm vi riêng tư và dẫn xuất `Clone`, `PartialEq` cùng `Eq`, với bản triển khai `Ord` thủ công sắp xếp UUID theo thứ tự từ điển trên 16 byte theo thứ tự mạng big-endian.
+`core.id.uuid` sinh, định dạng, phân tích cú pháp và sắp xếp thứ tự các UUID 128-bit. `Uuid` lưu trữ hai nửa 64-bit ở phạm vi riêng tư và triển khai `Clone`, `PartialEq`, `Eq`, `Ord` (thứ tự từ điển trên 16 byte theo thứ tự mạng big-endian), `Display` (chuỗi hex chữ thường chuẩn `8-4-4-4-12`) và `Debug`.
 
 - **Phiên bản 4 (`Uuid.new_v4` / `v4`):** 122 bit entropy từ CSPRNG của HĐH cộng với các bit phiên bản (`0b0100`) và biến thể (`0b10`) theo RFC 9562.
 - **Phiên bản 7 (`Uuid.new_v7` / `v7`):** dấu thời gian mili-giây Unix 48-bit (từ `SystemTime.now()`), phiên bản 4-bit (`0b0111`), một **bộ đếm đơn điệu nguyên tử 12-bit toàn tiến trình** (`rand_a`, theo RFC 9562 §6.2 Phương pháp 1), biến thể 2-bit (`0b10`) và 62 bit ngẫu nhiên CSPRNG (`rand_b`). Các ID được đúc trong cùng một mili-giây bảo toàn thứ tự đúc; nếu đồng hồ thực chạy lùi, giá trị mili-giây đã lưu được giữ nguyên và bộ đếm tăng lên cho đến khi đồng hồ bắt kịp. Khi vượt quá 4.096 ID v7 trong một mili-giây, trình sinh đọc lại đồng hồ và chờ sang mili-giây kế tiếp thay vì tiêu thụ các bit `rand_b`.
@@ -39,7 +39,9 @@ slug: "/vi/docs/stdlib/id"
 | --- | --- | --- |
 | `Uuid.new_v4` / `v4` | `fn new_v4() -> Uuid` | Sinh UUID v4 ngẫu nhiên bằng `core.sys.common.random_bytes`. |
 | `Uuid.new_v7` / `v7` | `fn new_v7() -> Uuid` | Sinh UUID v7 sắp xếp theo thời gian, đơn điệu trong từng mili-giây. |
-| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Trả về UUID rỗng toàn số không (`00000000-0000-0000-0000-000000000000`). |
+| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Trả về UUID rỗng toàn số không (`00000000-0000-0000-0000-000000000000`, RFC 9562 §5.9). |
+| `Uuid.max` / `max` | `fn max() -> Uuid` | Trả về UUID tối đa toàn số một (`ffffffff-ffff-ffff-ffff-ffffffffffff`, RFC 9562 §5.10). |
+| `Uuid.is_nil` / `Uuid.is_max` | `fn ...(&self) -> Bool` | Kiểm tra xem tất cả 128 bit có bằng không (`nil`) hay bằng một (`max`) hay không. |
 | `Uuid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Uuid` | Khởi tạo từ 16 byte big-endian. |
 | `Uuid.parse` / `parse` | `fn parse(s: &Text) -> Result<Uuid, UuidError>` | Phân tích chuỗi hex chuẩn 36 ký tự có gạch nối (chữ hoa hoặc thường). Yêu cầu dấu `-` tại các vị trí byte 8, 13, 18 và 23. |
 | `Uuid.version` | `fn version(&self) -> Int` | Trích xuất nibble phiên bản 4-bit (`0..=15`; `4` cho v4, `7` cho v7). |
@@ -86,12 +88,18 @@ Một ULID đóng gói dấu thời gian mili-giây Unix 48-bit theo sau bởi 8
 | `Ulid.from_parts` | `fn from_parts(timestamp_ms: UInt64, rand: &[Byte; 10]) -> Ulid` | Khởi tạo từ dấu thời gian 48-bit tường minh và phần tải ngẫu nhiên 10 byte. Panic nếu `timestamp_ms > 0xFFFFFFFFFFFF_u64`. |
 | `Ulid.from_parts_seeded` | `fn from_parts_seeded(timestamp_ms: UInt64, rand_seed: UInt64) -> Ulid` | Hàm tạo kiểm thử tất định đặt 8 byte little-endian của `rand_seed` vào 8 byte ngẫu nhiên đầu tiên (2 byte cuối bằng không). |
 | `from_parts` *(hàm tự do)* | `fn from_parts(timestamp_ms: Int, rand_seed: Int) -> Ulid` | Bí danh hàm tự do cho `Ulid.from_parts_seeded` (kẹp đầu vào âm về `0_u64`). |
+| `Ulid.nil` | `fn nil() -> Ulid` | Trả về ULID rỗng toàn số không (`00000000000000000000000000`). |
+| `Ulid.is_nil` | `fn is_nil(&self) -> Bool` | Trả về `true` khi và chỉ khi tất cả 128 bit đều bằng không. |
+| `Ulid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Ulid` | Khởi tạo từ 16 byte big-endian (dấu thời gian 6 byte + phần ngẫu nhiên 10 byte). |
+| `Ulid.to_bytes` | `fn to_bytes(&self) -> [Byte; 16]` | Tuần tự hóa thành 16 byte big-endian. |
 | `Ulid.timestamp_ms` | `fn timestamp_ms(&self) -> UInt64` | Trích xuất dấu thời gian mili-giây Unix 48-bit. |
-| `Ulid.to_text` | `fn to_text(&self) -> Text` | Định dạng thành 26 ký tự Crockford Base32 viết hoa. |
+| `Ulid.to_text` | `fn to_text(&self) -> Text` | Định dạng thành 26 ký tự Crockford Base32 viết hoa (cũng được dùng bởi `Display`). |
 | `UlidError` | `InvalidLength(Int)` hoặc `InvalidCharacter(Byte)` hoặc `Overflow` | Lỗi phân tích cú pháp triển khai `Display`, `Debug`, `PartialEq` và `Eq`. |
 
+`Ulid` triển khai `Clone`, `PartialEq`, `Eq`, `Ord` (thứ tự từ điển big-endian 128-bit khớp với Crockford Base32), `Display` và `Debug`.
+
 :::caution{title="Ulid.from_parts so với hàm tự do from_parts"}
-Phương thức tĩnh `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` nhận một mảng ngẫu nhiên 10 byte tường minh, trong khi hàm tự do `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` chuyển tiếp tới `Ulid.from_parts_seeded`. Ngoài ra, `Ulid` hiện chưa triển khai `PartialEq`, `Eq`, `Ord` hoặc `Clone` — hãy so sánh ULID qua `to_text()` hoặc `timestamp_ms()`.
+Phương thức tĩnh `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` nhận một mảng ngẫu nhiên 10 byte tường minh, trong khi hàm tự do `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` chuyển tiếp tới `Ulid.from_parts_seeded`.
 :::
 
 ### Ví dụ ULID {#ulid-example}
@@ -207,8 +215,8 @@ fn main() {
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse`, `Uuid.from_bytes`, phép sắp xếp và sinh v4/v7 được bao phủ dưới trình thông dịch. |
-| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — trình thông dịch hỗ trợ sinh, định dạng, phân tích cú pháp và khởi tạo từ thành phần; biên dịch AOT gốc cho tham số mảng cố định trong `Ulid.from_parts` vẫn còn công việc hạ thấp đang mở. |
+| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) và [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — `Uuid.parse`, `from_bytes`/`to_bytes`, `nil`/`max`, `Display`/`Debug`, phép sắp xếp và sinh v4/v7 được bao phủ dưới trình thông dịch. |
+| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) và [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — trình thông dịch bao phủ sinh, định dạng, phân tích cú pháp, `nil`/`from_bytes`/`to_bytes`, cùng `Clone`/`Eq`/`Ord`/`Display`/`Debug`; tính tương đương AOT gốc cho tham số mảng cố định vẫn đang được theo dõi. |
 | `nanoid.vr` | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — bao phủ bảng chữ cái an toàn URL mặc định, độ dài tùy chỉnh và thẩm định bảng chữ cái UTF-8. |
 | `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — các bộ kiểm thử đơn vị, thuộc tính, tích hợp và hồi quy bao phủ thẩm định `Snowflake.new`, hằng số bố cục, `SnowflakeError`, đồng nhất thức phân tích/khởi tạo và các hàm truy cập `SnowflakeParts`. |
 

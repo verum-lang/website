@@ -1,12 +1,12 @@
 ---
 sidebar_position: 24
 title: search
-description: "Backend-agnostisches Volltext- und Facettensuch-Protokoll (SearchIndex), typisierte Abfrage-/Filteralgebra und Meilisearch-v1-REST-Adapter."
-status: unverified
-status_detail: "Das SearchIndex-Protokoll, die Abfrage-/Filteralgebra und der Meilisearch-v1-REST-Adapter sind in core.search implementiert; core-tests/search/types bleibt in INVENTORY.md unverifiziert."
+description: "Backend-agnostisches Volltext- und Facettensuch-Protokoll (SearchIndex), typisierte Abfrage-/Filteralgebra, threadsicherer In-Memory-Adapter MemorySearchIndex und Meilisearch-v1-REST-Adapter."
+status: partial
+status_detail: "Das SearchIndex-Protokoll, die typisierte Abfrage-/Filteralgebra und der threadsichere In-Memory-Adapter MemorySearchIndex sind unter dem Interpreter über core-tests/search/{types,memory} abgedeckt; der Meilisearch-v1-REST-Adapter bleibt gegen einen Live-Server unverifiziert."
 locale: "de"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/de/docs/stdlib/search"
 ---
 
@@ -15,12 +15,13 @@ slug: "/de/docs/stdlib/search"
 `core.search` definiert eine backend-agnostische Suchabstraktion auf
 **Ring 5 (domain)**. Anwendungscode programmiert gegen das `SearchIndex`-Protokoll
 mit typisierten Werten `SearchQuery`, `SearchFilter` und `SearchResults` und
-wählt bei der Konstruktion einen konkreten Backend-Adapter — derzeit
-`MeiliClient<C>` in `core.search.meilisearch` über einen beliebigen vom
-Aufrufer bereitgestellten `core.net.http.HttpClient`.
+wählt bei der Konstruktion einen konkreten Backend-Adapter — entweder den
+netzwerkfreien, threadsicheren `MemorySearchIndex` (`core.search.memory`, an
+der Wurzel re-exportiert) oder `MeiliClient<C>` in `core.search.meilisearch`
+über einen beliebigen vom Aufrufer bereitgestellten `core.net.http.HttpClient`.
 
-Binden Sie Protokolltypen und Konstruktoren aus der Wurzel ein
-(`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`)
+Binden Sie Protokolltypen, Konstruktoren und `MemorySearchIndex` aus der Wurzel
+ein (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`)
 und den Meilisearch-Adapter aus `core.search.meilisearch`.
 
 ## Schnellstart {#quick-start}
@@ -102,8 +103,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | Modul | Exporte |
 | --- | --- |
-| `core.search` | Wurzel-Re-Exporte aller Typen und Hilfsfunktionen aus `core.search.types`. |
+| `core.search` | Wurzel-Re-Exporte aller Typen und Hilfsfunktionen aus `core.search.types` sowie `MemorySearchIndex`. |
 | `core.search.types` | `SearchIndex`-Protokoll, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.memory` | `MemorySearchIndex` — threadsicherer (`Mutex`, `Send`, `Sync`) In-Process-`SearchIndex`-Adapter für Volltext- und Facettensuche. |
 | `core.search.meilisearch` | Re-exportiert `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task`. |
 | `core.search.meilisearch.client` | Meilisearch-v1-HTTP-Implementierung von `SearchIndex`. |
 
@@ -142,8 +144,8 @@ Filteralgebra mit expliziter Backend-Ausstiegsluke:
 - `SortDirection` (`Asc` oder `Desc`) leitet `Eq`, `Clone` und `Debug` ab und
   stellt `reverse(&self) -> SortDirection` bereit (`Asc.reverse() == Desc`,
   `Desc.reverse() == Asc`).
-- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) leitet
-  `Clone` und `Debug` ab.
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) implementiert
+  `PartialEq`, `Eq`, `Clone` und `Debug`.
 
 ### `SearchQuery` {#searchquery}
 
@@ -217,7 +219,7 @@ public type SearchIndex is protocol {
 
 ## Fehlertaxonomie {#error-taxonomy}
 
-`SearchError` implementiert `Display`, `Debug`, `PartialEq` und `Eq`:
+`SearchError` implementiert `Display`, `Debug`, `Clone`, `PartialEq` und `Eq`:
 
 | Variante | Nutzlast | Bedeutung |
 | --- | --- | --- |
@@ -228,6 +230,63 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | Konflikt im Indexschema oder Primärschlüssel. |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Batch-Upsert überschritt das Dokumentanzahl-Limit des Backends. |
 | `Backend` | `(Text)` | Nicht-2xx-Backend-Antwort, fehlerhaftes JSON, negative Antwortzähler, fehlende Treffer-ID oder Task-Fehlschlag/-Timeout. |
+
+## In-Memory-Adapter (`core.search.memory`) {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex` stellt einen threadsicheren (`Mutex`, `Send`, `Sync`),
+netzwerkfreien `SearchIndex`-Adapter für lokale Volltextsuche, Entwicklung und
+deterministisches Offline-Testen von Code bereit, der generisch über
+`S: SearchIndex` ist.
+
+- **Abfrage-Engine:** Groß-/Kleinschreibungs-unabhängiger konjunktiver
+  Volltextabgleich über `searchable_attributes` (oder alle String-Felder, wenn
+  leer) unter Berücksichtigung von `stop_words` und bidirektionalen `synonyms`.
+- **Typisierte Filter:** wertet `Eq` (einschließlich Array-Zugehörigkeit), `Gt`,
+  `Gte`, `Lt`, `Lte`, `In`, `And`, `Or` und `Not` aus; lehnt backend-spezifisches
+  `RawFilter` mit `SearchError.InvalidQuery` ab.
+- **Sortierung, Distinct, Facetten & Projektion:** stabile
+  Mehrschlüssel-Sortierung nach `SortSpec` (fehlende Werte werden zuletzt
+  sortiert, Gleichstände über Relevanz-Score und Dokument-`id` aufgelöst),
+  Deduplizierung über `distinct_attribute`, vollständige
+  `FacetDistribution`-Aggregation vor der Paginierung, `offset`/`limit`-Slicing
+  mit exaktem `estimated_total_hits`, Feldprojektion (`query.fields`) und
+  `<em>...</em>`-Begriffshervorhebung in `SearchHit.formatted`.
+- **Lebenszyklus-Helfer:** `MemorySearchIndex.new()` (`Default`),
+  `MemorySearchIndex.with_config(config)`, `len(&self)`, `is_empty(&self)`,
+  `clear(&self)`, `config(&self)` und `Debug`. `delete_by_filter` liefert die
+  exakte Anzahl entfernter Dokumente zurück.
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Meilisearch-v1-Adapter (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -295,8 +354,9 @@ Sie sowohl gültige als auch fehlerhafte Antwort-Nutzdaten.
 
 | Datei | Status | Hinweise |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Nur Wurzel-Re-Exporte. |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — typisierte Abfrage-, Filter-, Ergebnis-, Konfigurations- und Fehlerdefinitionen. |
+| `mod.vr` | **undocumented** | Wurzel-Re-Exporte von `types` und `MemorySearchIndex`. |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — typisierte Abfrage-, Filter-, Ergebnis-, Konfigurations- und Fehlerdefinitionen unter dem Interpreter abgedeckt. |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — threadsicherer In-Memory-`SearchIndex`-Adapter, abgedeckt für Volltext, Filter, Sortierung, Facetten, Distinct, Paginierung, Projektion, Hervorhebung und Löschung unter dem Interpreter. |
 | `meilisearch/client.vr` | **undocumented** | Meilisearch-v1-REST-Adapter, der `SearchIndex` über `HttpClient` implementiert. |
 
 ## Siehe auch {#see-also}

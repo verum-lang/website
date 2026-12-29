@@ -3,10 +3,10 @@ sidebar_position: 9
 title: random — криптостойкая (secure) и детерминированная (deterministic) случайность
 description: "Криптографически стойкая системная энтропия (core.random.secure), отделённая по пути монтирования от воспроизводимых функциональных и императивных ГПСЧ и распределений вероятностей (core.random.deterministic)."
 status: partial
-status_detail: "Набор core-tests/math/random обеспечивает покрытие в интерпретаторе для конструирования RandomKey, XorShift128 и PCG; распределения, перемешивание и паритет системного CSPRNG между платформами продолжают отслеживаться."
+status_detail: "Помощники системного CSPRNG (core.random.secure) и детерминированные ГПСЧ, распределения, перестановки и перемешивание (core.random.deterministic) покрыты под интерпретатором в наборах core-tests/random/{secure,deterministic} и core-tests/math/random; кросс-платформенный нативный паритет AOT продолжает отслеживаться."
 locale: "ru"
 canonicalId: "stdlib/random"
-canonicalSha256: "b0cf274e884b72b6"
+canonicalSha256: "5911923fb9c492d3"
 slug: "/ru/docs/stdlib/random"
 ---
 
@@ -40,7 +40,10 @@ slug: "/ru/docs/stdlib/random"
 | --- | --- | --- |
 | `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | Перезаписывает все `buf.len()` байтов на месте свежими байтами системного CSPRNG. Списки нулевой длины игнорируются (используйте `List.from_elem(0_u8, n)`, а не только `List.with_capacity(n)`). |
 | `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | Перезаписывает размещённый на стеке байтовый массив фиксированного размера `buf.len()` байтами CSPRNG. |
-| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Выделяет и возвращает новый `List<Byte>` из `n` байтов CSPRNG. |
+| `fill_secure_slice` | `fn fill_secure_slice(buf: &mut [Byte])` | Перезаписывает любой изменяемый срез (или подсрез) байтов на месте свежими байтами системного CSPRNG. |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | Выделяет и возвращает новый `List<Byte>` из `n` байтов CSPRNG (возвращает пустой `List`, если `n <= 0`). |
+| `secure_u64` / `secure_u32` | `fn secure_u64() -> UInt64` / `fn secure_u32() -> UInt32` | Извлекает одно криптографически стойкое беззнаковое целое из системного CSPRNG. |
+| `secure_range` | `fn secure_range(bound: UInt64) -> UInt64` | Извлекает криптографически стойкое несмещённое целое равномерно в `[0, bound)` через выборку с отклонением (возвращает `0_u64`, если `bound <= 1_u64`). |
 
 Высокоуровневые криптографические API (`X25519.generate_secret_key()`, `ml_kem_keygen`, `ml_dsa_sign`) обращаются к CSPRNG внутри себя; вызывайте `core.random.secure` напрямую при конструировании пользовательских nonce, солей или токенов:
 
@@ -132,7 +135,7 @@ fn mint_session_material() -> (List<Byte>, List<Byte>) {
 | `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | Экспоненциальное с интенсивностью $\lambda$ (среднее $1/\lambda$). |
 | `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | Одиночное испытание, возвращающее `true` с вероятностью `p`. |
 | `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` независимых испытаний Бернулли. |
-| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Число неудач до первого успеха; проверяет `0.0 < p && p <= 1.0`. |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | Число неудач до первого успеха; проверяет `0.0 < p && p <= 1.0` (возвращает `0`, если `p == 1.0`). |
 | `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Распределение Пуассона($\lambda$); алгоритм Кнута для $\lambda < 30$, нормальная выборка с отклонением для $\lambda \ge 30$; проверяет `lambda >= 0.0`. |
 | `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Гамма-распределение($\alpha, \beta$) по методам Аренса–Дитера ($\alpha < 1$) и Марсальи–Цана ($\alpha \ge 1$); проверяет `shape > 0.0 && rate > 0.0`. Названа `gamma_sample` во избежание конфликта с `core.math.special.gamma`. |
 | `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | Бета-распределение($\alpha, \beta$) на `[0, 1]` из двух независимых гамма-выборок. |
@@ -217,8 +220,8 @@ fn imperative_sampling() {
 
 | Файл | Статус | Примечания |
 | --- | --- | --- |
-| `secure.vr` | **unverified** | Помощники заполнения байтов из системного CSPRNG поверх `@intrinsic("random_u64")` (отдельный набор `core-tests/` пока отсутствует). |
-| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — покрывает конструирование `RandomKey`, `XorShift128` и `PCG`; `Rng`, распределения и перемешивание ещё предстоит подключить. |
+| `secure.vr` | **partial** | [core-tests/random/secure](https://github.com/verum-lang/verum/tree/main/core-tests/random/secure) — покрывает `fill_secure`, `fill_secure_array`, `fill_secure_slice`, `secure_random_bytes`, `secure_u64`, `secure_u32` и несмещённую `secure_range` под интерпретатором. |
+| `deterministic.vr` | **partial** | [core-tests/random/deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/random/deterministic) и [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — покрывает `RandomKey`, `XorShift128`, многопоточный `PCG`, `Rng`, все семплеры распределений, перестановки, перемешивание и выборку под интерпретатором. |
 
 ## См. также {#see-also}
 

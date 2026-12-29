@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "hash — 按保证分组的摘要算法"
 description: "checksum / fast / crypto / legacy 四类摘要算法。四者不可互换，mount 导入行即表明调用方所依赖的安全保证。"
-status: unverified
-status_detail: "checksum、fast、crypto 与 legacy 子模块均为纯 Verum 实现。各算法一致性套件在清单中仍处于未验证状态；解释器已知答案检查已覆盖 SHA-256。"
+status: partial
+status_detail: "checksum、fast、crypto 与 legacy 子模块的纯 Verum 实现已在解释器下通过 core-tests/hash/{checksum,fast,legacy,crypto} 覆盖 IEEE CRC-32、RFC 3720 CRC-32C、FNV、MurmurHash3、XXH64、FIPS 180-4 SHA-1/SHA-2、FIPS 202 SHA-3/SHAKE 与 BLAKE3 已知答案向量；定长数组调用方的原生 AOT 一致性仍在持续跟进中。"
 locale: "zh"
 canonicalId: "stdlib/hash"
-canonicalSha256: "d2a438ea42b5c390"
+canonicalSha256: "5302014c1193eb70"
 slug: "/zh/docs/stdlib/hash"
 ---
 
@@ -104,11 +104,14 @@ assert_eq(out, digest);
 | 条目 | 签名 | 说明 |
 |---|---|---|
 | `CRC32C_POLYNOMIAL` | `const UInt32 = 0x82F63B78_u32` | Castagnoli 反转多项式 |
-| `Crc32c.new` | `fn() -> Crc32c` | 初始化前异或状态 |
+| `Crc32c.new` | `fn() -> Crc32c` | 初始化前异或状态（`Default`、`Clone`、`PartialEq`、`Eq`、`Debug`） |
+| `Crc32c.from_state` | `fn(s: UInt32) -> Crc32c` | 使用原始内部状态（最终异或前）初始化 |
 | `Crc32c.update` | `fn(&mut self, data: &[Byte])` | 吸收字节 |
+| `Crc32c.peek` | `fn(&self) -> UInt32` | 非破坏性查看当前最终校验和 |
 | `Crc32c.finalize` | `fn(&self) -> UInt32` | 非消费式终结计算 |
 | `Crc32c.finalize_into` | `fn(self) -> UInt32` | 消费式终结计算 |
 | `crc32c` | `fn(data: &[Byte]) -> UInt32` | 一次性 CRC-32C |
+| `crc32c_continue` | `fn(previous: UInt32, data: &[Byte]) -> UInt32` | 从先前的最终 CRC-32C 值恢复计算 |
 
 ## `core.hash.fast` — `fnv`、`murmur3`、`xxhash` {#core-hash-fast-fnv-murmur3-xxhash}
 
@@ -151,7 +154,7 @@ let hi: UInt64 = h128.high();
 let lo: UInt64 = h128.low();
 ```
 
-`Murmur3Hash128` 存储 `high: UInt64` 与 `low: UInt64`，可通过 `high(&self) -> UInt64` 和 `low(&self) -> UInt64` 访问。
+`Murmur3Hash128` 存储 `high: UInt64` 与 `low: UInt64`，可通过 `high(&self) -> UInt64` 和 `low(&self) -> UInt64` 访问，并实现了 `Clone`、`PartialEq`、`Eq` 与 `Debug`。`Crc32`、`Crc32c`、`Fnv1a32` 与 `Fnv1a64` 实现了 `Default`、`Clone`、`PartialEq`、`Eq` 与 `Debug`；`XxHash64` 实现了 `Default`（种子 `0`）、`Clone` 与 `Debug`。
 
 ### `fnv` — FNV-1 与 FNV-1a（32 位与 64 位） {#fnv-fnv-1-and-fnv-1a-32-bit-and-64-bit}
 
@@ -201,17 +204,18 @@ let streamed: [Byte; 20] = h.finalize();
 |---|---|---|
 | `SHA1_DIGEST_SIZE` | `const Int = 20` | 160 位摘要长度 |
 | `SHA1_BLOCK_SIZE` | `const Int = 64` | 512 位分组长度 |
-| `Sha1.new` | `fn() -> Sha1` | 创建新的流式状态 |
+| `Sha1.new` | `fn() -> Sha1` | 创建新的流式状态（`Default`） |
+| `Sha1.fork` | `fn(&self) -> Sha1` | 克隆流式中间状态以便共享前缀 |
 | `Sha1.update` | `fn(&mut self, data: &[Byte])` | 吸收输入字节 |
 | `Sha1.finalize` | `fn(mut self) -> [Byte; 20]` | 消费状态并返回 20 字节摘要 |
 | `Sha1.digest` | `fn(data: &[Byte]) -> [Byte; 20]` | 一次性 SHA-1 |
 
 ## `core.hash.crypto` — 抗碰撞摘要算法 {#core-hash-crypto-the-collision-resistant-digests}
 
-:::caution{title="SHA-256 验证具有后端特定性"}
-在 macOS arm64 的 VBC 解释器下，`Sha256.digest` 能够完整执行并匹配跨越多分组的已知答案输入，验证了 `core/hash/crypto/sha256.vr` 中的填充、压缩与长度编码逻辑。
+:::caution{title="后端验证范围"}
+在 VBC 解释器下，`core-tests/hash/{checksum,fast,legacy,crypto}` 使用参考向量验证了 CRC-32、CRC-32C、FNV、MurmurHash3、XXH64、SHA-1、SHA-256、SHA-384、SHA-512、SHA3-256、SHA3-512、SHAKE128、SHAKE256 以及 BLAKE3（无密钥、多块树、带密钥 MAC、KDF 与 XOF）。
 
-这并不等同于对所有算法或原生 AOT 执行的完整 CAVP 一致性认证；原生定长数组调用方仍受[数组调用结果存储与控制流限制](/zh/docs/architecture/codegen#storage-of-array-call-results)制约。请针对每个目标算法与后端单独验证。
+这并不等同于完整的 CAVP 认证或所有调用方的原生 AOT 一致性；原生定长数组调用方仍受[数组调用结果存储与控制流限制](/zh/docs/architecture/codegen#storage-of-array-call-results)制约。请针对每个目标算法与后端单独验证。
 :::
 
 内置三大抗碰撞哈希家族，均使用无分支整数算术的纯 Verum 代码实现，不依赖任何外部 C 库：
@@ -255,9 +259,9 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 
 | 模块 | 常量 | 流式方法 | 一次性 / 辅助函数 |
 |---|---|---|---|
-| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`、`OUTPUT_SIZE = 32`、`H_INIT`、`K` | `Sha256.new()`、`fork(&self)`、`update(&mut self, &[Byte])`、`finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`、自由函数 `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`、`OUTPUT_SIZE = 48` | `Sha384.new()`、`update(&mut self, &[Byte])`、`finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`、自由函数 `digest(&[Byte])` |
-| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`、`OUTPUT_SIZE = 64` | `Sha512.new()`、`update(&mut self, &[Byte])`、`finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`、自由函数 `digest(&[Byte])`、`compress_block(&mut [UInt64; 8], &[Byte; 128])` |
+| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`、`OUTPUT_SIZE = 32`、`H_INIT`、`K` | `Sha256.new()`（`Default`）、`fork(&self)`、`update(&mut self, &[Byte])`、`finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`、自由函数 `digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`、`OUTPUT_SIZE = 48` | `Sha384.new()`（`Default`）、`fork(&self)`、`update(&mut self, &[Byte])`、`finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`、自由函数 `digest(&[Byte])` |
+| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`、`OUTPUT_SIZE = 64` | `Sha512.new()`（`Default`）、`fork(&self)`、`update(&mut self, &[Byte])`、`finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`、自由函数 `digest(&[Byte])`、`compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
 `Sha384` 复用 `core.hash.crypto.sha512` 的内部辅助函数 `compress_words_buf` 和 `compress_words_slice`，配合 FIPS 180-4 §5.3.4 初始值并将输出截断为 48 字节。
 
@@ -384,11 +388,15 @@ s.update(chunk_a);
 s.update(chunk_b);
 let digest: [Byte; 32] = s.finalize();
 
-// XOF — 任意长度输出
+// XOF — 向切片或新分配的 List<Byte> 输出任意长度字节
 let mut xof = Blake3.new();
 xof.update(seed);
 let mut output: [Byte; 1024] = [0; 1024];
 xof.finalize_xof(&mut output);
+
+let mut xof2 = Blake3.default();
+xof2.update(seed);
+let derived_bytes: List<Byte> = xof2.finalize_xof_list(64);
 ```
 
 | 模式 | 构造器 | 域分离 | 用例 |
@@ -408,21 +416,21 @@ xof.finalize_xof(&mut output);
 - **MAC 标签校验：** 将 `blake3_keyed` 用作 MAC 时，请始终使用 [`core.subtle.constant_time.constant_time_eq`](/zh/docs/stdlib/subtle) 比较标签，切勿使用 `==`。
 - **长度扩展攻击：** SHA-256 与 SHA-512 属于 Merkle–Damgård 哈希，若被误用为 `hash(key || msg)` 会遭受长度扩展攻击。带密钥 SHA-2 认证请始终使用 [`core.mac.hmac`](/zh/docs/stdlib/mac)。（SHA-3、SHAKE 与 BLAKE3 在构造上天然免疫长度扩展攻击。）
 
-## 文件布局 {#file-layout}
+## 状态与文件布局 {#status-file-layout}
 
-| 文件 | 职责 |
-|---|---|
-| `core/hash/checksum/crc32.vr` | CRC-32 / IEEE 802.3 校验和 |
-| `core/hash/checksum/crc32c.vr` | CRC-32C / Castagnoli 校验和 |
-| `core/hash/fast/fnv.vr` | FNV-1 与 FNV-1a（32 位和 64 位，一次性与流式） |
-| `core/hash/fast/murmur3.vr` | MurmurHash3（32 位与 128 位 x64） |
-| `core/hash/fast/xxhash.vr` | XXH64 快速非密码学哈希 |
-| `core/hash/crypto/sha256.vr` | SHA-256（FIPS 180-4） |
-| `core/hash/crypto/sha384.vr` | SHA-384（FIPS 180-4，共享 `sha512.compress_block`） |
-| `core/hash/crypto/sha512.vr` | SHA-512（FIPS 180-4，暴露 `compress_block`） |
-| `core/hash/crypto/sha3.vr` | SHA3-256、SHA3-512、SHAKE128、SHAKE256（FIPS 202 Keccak-f[1600]） |
-| `core/hash/crypto/blake3.vr` | BLAKE3（无密钥、带密钥、KDF、XOF） |
-| `core/hash/legacy/sha1.vr` | SHA-1（仅用于遗留线协议兼容） |
+| 文件 | 状态 | 职责 |
+|---|---|---|
+| `core/hash/checksum/crc32.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — CRC-32 / IEEE 802.3 校验和 |
+| `core/hash/checksum/crc32c.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — CRC-32C / Castagnoli 校验和（RFC 3720） |
+| `core/hash/fast/fnv.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — FNV-1 与 FNV-1a（32 位和 64 位，一次性与流式） |
+| `core/hash/fast/murmur3.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — MurmurHash3（32 位与 128 位 x64） |
+| `core/hash/fast/xxhash.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — XXH64 快速非密码学哈希 |
+| `core/hash/crypto/sha256.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-256（FIPS 180-4） |
+| `core/hash/crypto/sha384.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-384（FIPS 180-4，共享 `sha512.compress_block`） |
+| `core/hash/crypto/sha512.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-512（FIPS 180-4，暴露 `compress_block`） |
+| `core/hash/crypto/sha3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA3-256、SHA3-512、SHAKE128、SHAKE256（FIPS 202 Keccak-f[1600]） |
+| `core/hash/crypto/blake3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — BLAKE3（无密钥、带密钥、KDF、XOF） |
+| `core/hash/legacy/sha1.vr` | **partial** | [core-tests/hash/legacy](https://github.com/verum-lang/verum/tree/main/core-tests/hash/legacy) — SHA-1（仅用于遗留线协议兼容） |
 
 ## 另请参阅 {#see-also}
 

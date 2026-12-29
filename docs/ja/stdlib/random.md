@@ -3,10 +3,10 @@ sidebar_position: 9
 title: "random — 暗号学的安全 vs 決定論的"
 description: "暗号学的に安全な OS エントロピー（core.random.secure）と、再現可能な関数的・状態付き PRNG および確率分布（core.random.deterministic）をマウントパスで明確に分離します。"
 status: partial
-status_detail: "core-tests/math/random は RandomKey、XorShift128、および PCG の構築に対するインタプリタカバレッジを持ちます。確率分布、シャッフル、およびプラットフォーム間の OS CSPRNG パリティは引き続き追跡対象です。"
+status_detail: "OS CSPRNG ヘルパー（core.random.secure）および決定論的 PRNG、確率分布、順列、シャッフル（core.random.deterministic）は core-tests/random/{secure,deterministic} および core-tests/math/random にわたりインタプリタ上でカバーされています。ネイティブ AOT のクロスプラットフォームパリティは引き続き追跡対象です。"
 locale: "ja"
 canonicalId: "stdlib/random"
-canonicalSha256: "b0cf274e884b72b6"
+canonicalSha256: "5911923fb9c492d3"
 slug: "/ja/docs/stdlib/random"
 ---
 
@@ -40,7 +40,10 @@ slug: "/ja/docs/stdlib/random"
 | --- | --- | --- |
 | `fill_secure` | `fn fill_secure(buf: &mut List<Byte>)` | `buf.len()` バイトすべてを新しい OS CSPRNG バイト列でインプレース上書きします。長さゼロのリストは何もしません（`List.with_capacity(n)` だけではなく `List.from_elem(0_u8, n)` を使用してください）。 |
 | `fill_secure_array` | `fn fill_secure_array<const N: Int>(buf: &mut [Byte; N])` | スタック確保された固定長バイト配列を `buf.len()` バイトの CSPRNG バイト列で上書きします。 |
-| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | `n` バイトの新しい CSPRNG バイト列を格納した `List<Byte>` を確保して返します。 |
+| `fill_secure_slice` | `fn fill_secure_slice(buf: &mut [Byte])` | 任意の可変バイトスライス（または部分スライス）を新しい OS CSPRNG バイト列でインプレース上書きします。 |
+| `secure_random_bytes` | `fn secure_random_bytes(n: Int) -> List<Byte>` | `n` バイトの新しい CSPRNG バイト列を格納した `List<Byte>` を確保して返します（`n <= 0` の場合は空の `List` を返します）。 |
+| `secure_u64` / `secure_u32` | `fn secure_u64() -> UInt64` / `fn secure_u32() -> UInt32` | OS CSPRNG から暗号学的に安全な符号なし整数を 1 つ抽出します。 |
+| `secure_range` | `fn secure_range(bound: UInt64) -> UInt64` | 棄却サンプリングにより `[0, bound)` 上の一様で偏りのない暗号学的に安全な整数を抽出します（`bound <= 1_u64` の場合は `0_u64` を返します）。 |
 
 高レベル暗号 API（`X25519.generate_secret_key()`、`ml_kem_keygen`、`ml_dsa_sign`）は内部で CSPRNG から取得します。独自のナンス、ソルト、またはトークンを構築する際は `core.random.secure` を直接呼び出してください。
 
@@ -132,7 +135,7 @@ fn mint_session_material() -> (List<Byte>, List<Byte>) {
 | `exponential` | `fn exponential(key: RandomKey, rate: Float) -> Float` | レート $\lambda$（平均 $1/\lambda$）の指数分布。 |
 | `bernoulli` | `fn bernoulli(key: RandomKey, p: Float) -> Bool` | 確率 `p` で `true` を返す単一試行。 |
 | `bernoulli_vec` | `fn bernoulli_vec(key: RandomKey, n: USize, p: Float) -> List<Bool>` | `n` 回の独立ベルヌーイ試行。 |
-| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | 最初の成功までの失敗回数。`0.0 < p && p <= 1.0` をアサート。 |
+| `geometric` | `fn geometric(key: RandomKey, p: Float) -> UInt64` | 最初の成功までの失敗回数。`0.0 < p && p <= 1.0` をアサート（`p == 1.0` のときは `0` を返します）。 |
 | `poisson` | `fn poisson(key: RandomKey, lambda: Float) -> UInt64` | Poisson($\lambda$)。$\lambda < 30$ では Knuth アルゴリズム、$\lambda \ge 30$ では正規棄却法。`lambda >= 0.0` をアサート。 |
 | `gamma_sample` | `fn gamma_sample(key: RandomKey, shape: Float, rate: Float) -> Float` | Ahrens-Dieter ($\alpha < 1$) および Marsaglia-Tsang ($\alpha \ge 1$) による Gamma($\alpha, \beta$)。`shape > 0.0 && rate > 0.0` をアサート。`core.math.special.gamma` との衝突を避けるため `gamma_sample` と命名。 |
 | `beta_sample` | `fn beta_sample(key: RandomKey, alpha: Float, beta_param: Float) -> Float` | 2 つの独立なガンマ標本からの `[0, 1]` 上の Beta($\alpha, \beta$)。 |
@@ -217,8 +220,8 @@ fn imperative_sampling() {
 
 | ファイル | ステータス | 備考 |
 | --- | --- | --- |
-| `secure.vr` | **unverified** | `@intrinsic("random_u64")` 上の OS CSPRNG バイト充填ヘルパー（独立した `core-tests/` スイートは未作成）。 |
-| `deterministic.vr` | **partial** | [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — `RandomKey`、`XorShift128`、および `PCG` の構築をカバー。`Rng`、確率分布、およびシャッフルはルーティング待ち。 |
+| `secure.vr` | **partial** | [core-tests/random/secure](https://github.com/verum-lang/verum/tree/main/core-tests/random/secure) — インタプリタ下で `fill_secure`、`fill_secure_array`、`fill_secure_slice`、`secure_random_bytes`、`secure_u64`、`secure_u32`、および偏りのない `secure_range` をカバー。 |
+| `deterministic.vr` | **partial** | [core-tests/random/deterministic](https://github.com/verum-lang/verum/tree/main/core-tests/random/deterministic) および [core-tests/math/random](https://github.com/verum-lang/verum/tree/main/core-tests/math/random) — インタプリタ下で `RandomKey`、`XorShift128`、マルチストリーム `PCG`、`Rng`、すべての分布サンプラー、順列、シャッフル、およびサンプリングをカバー。 |
 
 ## 関連項目 {#see-also}
 

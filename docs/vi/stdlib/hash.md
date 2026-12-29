@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "hash — giá trị băm, phân nhóm theo bảo đảm"
 description: "checksum / fast / crypto / legacy. Bốn nhóm này không thể thay thế cho nhau, và dòng mount cho biết bạn đang dựa vào bảo đảm nào."
-status: unverified
-status_detail: "Triển khai thuần Verum trên các mô-đun con checksum, fast, crypto và legacy. Bộ kiểm thử tuân thủ từng thuật toán vẫn chưa được xác minh trong danh mục; các kiểm tra đáp án đã biết dưới trình thông dịch bao phủ SHA-256."
+status: partial
+status_detail: "Các triển khai thuần Verum trên các mô-đun con checksum, fast, crypto và legacy được bao phủ dưới trình thông dịch trong core-tests/hash/{checksum,fast,legacy,crypto} với các vector đáp án đã biết cho IEEE CRC-32, RFC 3720 CRC-32C, FNV, MurmurHash3, XXH64, FIPS 180-4 SHA-1/SHA-2, FIPS 202 SHA-3/SHAKE và BLAKE3; tính tương đương AOT gốc trên các bên tiêu thụ mảng cố định vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/hash"
-canonicalSha256: "d2a438ea42b5c390"
+canonicalSha256: "5302014c1193eb70"
 slug: "/vi/docs/stdlib/hash"
 ---
 
@@ -114,11 +114,14 @@ assert_eq(out, digest);
 | Thành phần | Chữ ký | Ghi chú |
 |---|---|---|
 | `CRC32C_POLYNOMIAL` | `const UInt32 = 0x82F63B78_u32` | Đa thức phản chiếu Castagnoli |
-| `Crc32c.new` | `fn() -> Crc32c` | Khởi tạo trạng thái tiền-XOR |
+| `Crc32c.new` | `fn() -> Crc32c` | Khởi tạo trạng thái tiền-XOR (`Default`, `Clone`, `PartialEq`, `Eq`, `Debug`) |
+| `Crc32c.from_state` | `fn(s: UInt32) -> Crc32c` | Gieo trạng thái nội bộ thô (trước hậu-XOR) |
 | `Crc32c.update` | `fn(&mut self, data: &[Byte])` | Hấp thụ các byte |
+| `Crc32c.peek` | `fn(&self) -> UInt32` | Xem trước không phá hủy tổng kiểm đã hoàn tất đang chạy |
 | `Crc32c.finalize` | `fn(&self) -> UInt32` | Hoàn tất không tiêu thụ |
 | `Crc32c.finalize_into` | `fn(self) -> UInt32` | Hoàn tất có tiêu thụ |
 | `crc32c` | `fn(data: &[Byte]) -> UInt32` | CRC-32C một lần |
+| `crc32c_continue` | `fn(previous: UInt32, data: &[Byte]) -> UInt32` | Tiếp tục từ một giá trị CRC-32C đã hoàn tất trước đó |
 
 ## `core.hash.fast` — `fnv`, `murmur3`, `xxhash` {#core-hash-fast-fnv-murmur3-xxhash}
 
@@ -170,7 +173,10 @@ let lo: UInt64 = h128.low();
 ```
 
 `Murmur3Hash128` lưu `high: UInt64` và `low: UInt64`, truy cập được thông qua
-`high(&self) -> UInt64` và `low(&self) -> UInt64`.
+`high(&self) -> UInt64` và `low(&self) -> UInt64`, đồng thời triển khai
+`Clone`, `PartialEq`, `Eq` và `Debug`. `Crc32`, `Crc32c`, `Fnv1a32` và
+`Fnv1a64` triển khai `Default`, `Clone`, `PartialEq`, `Eq` và `Debug`;
+`XxHash64` triển khai `Default` (hạt giống `0`), `Clone` và `Debug`.
 
 ### `fnv` — FNV-1 và FNV-1a (32-bit và 64-bit) {#fnv-fnv-1-and-fnv-1a-32-bit-and-64-bit}
 
@@ -226,20 +232,22 @@ let streamed: [Byte; 20] = h.finalize();
 |---|---|---|
 | `SHA1_DIGEST_SIZE` | `const Int = 20` | Kích thước giá trị băm 160-bit |
 | `SHA1_BLOCK_SIZE` | `const Int = 64` | Kích thước khối 512-bit |
-| `Sha1.new` | `fn() -> Sha1` | Tạo một trạng thái luồng mới |
+| `Sha1.new` | `fn() -> Sha1` | Tạo một trạng thái luồng mới (`Default`) |
+| `Sha1.fork` | `fn(&self) -> Sha1` | Sao chép trạng thái giữa luồng để chia sẻ tiền tố |
 | `Sha1.update` | `fn(&mut self, data: &[Byte])` | Hấp thụ các byte đầu vào |
 | `Sha1.finalize` | `fn(mut self) -> [Byte; 20]` | Tiêu thụ trạng thái và trả về giá trị băm 20 byte |
 | `Sha1.digest` | `fn(data: &[Byte]) -> [Byte; 20]` | SHA-1 một lần |
 
 ## `core.hash.crypto` — các hàm băm kháng va chạm {#core-hash-crypto-the-collision-resistant-digests}
 
-:::caution{title="Xác thực SHA-256 phụ thuộc vào từng backend"}
-Dưới trình thông dịch VBC trên macOS arm64, `Sha256.digest` chạy hoàn tất và
-khớp với các đầu vào đáp án đã biết trải qua đủ khối, thực thi phần đệm,
-nén và mã hóa độ dài trong `core/hash/crypto/sha256.vr`.
+:::caution{title="Phạm vi xác minh theo backend"}
+Dưới trình thông dịch VBC, `core-tests/hash/{checksum,fast,legacy,crypto}`
+xác minh CRC-32, CRC-32C, FNV, MurmurHash3, XXH64, SHA-1, SHA-256, SHA-384,
+SHA-512, SHA3-256, SHA3-512, SHAKE128, SHAKE256 và BLAKE3 (không khóa, cây
+nhiều khối, MAC có khóa, KDF và XOF) đối chiếu với các vector tham chiếu.
 
-Điều này không thiết lập sự tuân thủ CAVP đầy đủ trên mọi thuật toán hay thực thi
-AOT gốc; các bên tiêu thụ mảng cố định ở tầng gốc vẫn giữ
+Điều này không thiết lập chứng nhận CAVP đầy đủ hay tính tương đương AOT gốc
+trên mọi bên tiêu thụ; các bên tiêu thụ mảng cố định ở tầng gốc vẫn giữ
 [các giới hạn lưu trữ và luồng điều khiển](/vi/docs/architecture/codegen#storage-of-array-call-results).
 Hãy xác thực riêng từng thuật toán và backend đích.
 :::
@@ -290,9 +298,9 @@ let one_shot: [Byte; 32] = Sha256.digest(b"abc");
 
 | Mô-đun | Hằng số | Phương thức dạng luồng | Một lần / hàm trợ giúp |
 |---|---|---|---|
-| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()`, `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, hàm tự do `digest(&[Byte])` |
-| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, hàm tự do `digest(&[Byte])` |
-| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, hàm tự do `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
+| `core.hash.crypto.sha256` | `BLOCK_SIZE = 64`, `OUTPUT_SIZE = 32`, `H_INIT`, `K` | `Sha256.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 32]` | `Sha256.digest(&[Byte])`, hàm tự do `digest(&[Byte])` |
+| `core.hash.crypto.sha384` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 48` | `Sha384.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 48]` | `Sha384.digest(&[Byte])`, hàm tự do `digest(&[Byte])` |
+| `core.hash.crypto.sha512` | `BLOCK_SIZE = 128`, `OUTPUT_SIZE = 64` | `Sha512.new()` (`Default`), `fork(&self)`, `update(&mut self, &[Byte])`, `finalize(self) -> [Byte; 64]` | `Sha512.digest(&[Byte])`, hàm tự do `digest(&[Byte])`, `compress_block(&mut [UInt64; 8], &[Byte; 128])` |
 
 `Sha384` tái sử dụng các hàm trợ giúp nội bộ `compress_words_buf` và
 `compress_words_slice` của `core.hash.crypto.sha512` với các giá trị khởi tạo
@@ -427,11 +435,15 @@ s.update(chunk_a);
 s.update(chunk_b);
 let digest: [Byte; 32] = s.finalize();
 
-// XOF — đầu ra độ dài tùy ý
+// XOF — đầu ra độ dài tùy ý vào một lát cắt hoặc List<Byte> mới được cấp phát
 let mut xof = Blake3.new();
 xof.update(seed);
 let mut output: [Byte; 1024] = [0; 1024];
 xof.finalize_xof(&mut output);
+
+let mut xof2 = Blake3.default();
+xof2.update(seed);
+let derived_bytes: List<Byte> = xof2.finalize_xof_list(64);
 ```
 
 | Chế độ | Hàm tạo | Tách miền | Trường hợp sử dụng |
@@ -461,21 +473,21 @@ lẫn backend AOT gốc mà không phụ thuộc thư viện C hay SIMD bên ngo
   xác thực SHA-2 có khóa. (SHA-3, SHAKE và BLAKE3 miễn nhiễm với tấn công kéo
   dài độ dài ngay từ cấu trúc.)
 
-## Bố cục tệp {#file-layout}
+## Trạng thái và bố cục tệp {#status-file-layout}
 
-| Tệp | Vai trò |
-|---|---|
-| `core/hash/checksum/crc32.vr` | Tổng kiểm CRC-32 / IEEE 802.3 |
-| `core/hash/checksum/crc32c.vr` | Tổng kiểm CRC-32C / Castagnoli |
-| `core/hash/fast/fnv.vr` | FNV-1 và FNV-1a (32-bit và 64-bit, một lần và dạng luồng) |
-| `core/hash/fast/murmur3.vr` | MurmurHash3 (32-bit và 128-bit x64) |
-| `core/hash/fast/xxhash.vr` | Hàm băm phi mật mã tốc độ cao XXH64 |
-| `core/hash/crypto/sha256.vr` | SHA-256 (FIPS 180-4) |
-| `core/hash/crypto/sha384.vr` | SHA-384 (FIPS 180-4, dùng chung `sha512.compress_block`) |
-| `core/hash/crypto/sha512.vr` | SHA-512 (FIPS 180-4, phơi bày `compress_block`) |
-| `core/hash/crypto/sha3.vr` | SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
-| `core/hash/crypto/blake3.vr` | BLAKE3 (không khóa, có khóa, KDF, XOF) |
-| `core/hash/legacy/sha1.vr` | SHA-1 (chỉ tương thích dây truyền cũ) |
+| Tệp | Trạng thái | Vai trò |
+|---|---|---|
+| `core/hash/checksum/crc32.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — tổng kiểm CRC-32 / IEEE 802.3 |
+| `core/hash/checksum/crc32c.vr` | **partial** | [core-tests/hash/checksum](https://github.com/verum-lang/verum/tree/main/core-tests/hash/checksum) — tổng kiểm CRC-32C / Castagnoli (RFC 3720) |
+| `core/hash/fast/fnv.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — FNV-1 và FNV-1a (32-bit và 64-bit, một lần và dạng luồng) |
+| `core/hash/fast/murmur3.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — MurmurHash3 (32-bit và 128-bit x64) |
+| `core/hash/fast/xxhash.vr` | **partial** | [core-tests/hash/fast](https://github.com/verum-lang/verum/tree/main/core-tests/hash/fast) — hàm băm phi mật mã tốc độ cao XXH64 |
+| `core/hash/crypto/sha256.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-256 (FIPS 180-4) |
+| `core/hash/crypto/sha384.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-384 (FIPS 180-4, dùng chung `sha512.compress_block`) |
+| `core/hash/crypto/sha512.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA-512 (FIPS 180-4, phơi bày `compress_block`) |
+| `core/hash/crypto/sha3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — SHA3-256, SHA3-512, SHAKE128, SHAKE256 (FIPS 202 Keccak-f[1600]) |
+| `core/hash/crypto/blake3.vr` | **partial** | [core-tests/hash/crypto](https://github.com/verum-lang/verum/tree/main/core-tests/hash/crypto) — BLAKE3 (không khóa, có khóa, KDF, XOF) |
+| `core/hash/legacy/sha1.vr` | **partial** | [core-tests/hash/legacy](https://github.com/verum-lang/verum/tree/main/core-tests/hash/legacy) — SHA-1 (chỉ tương thích dây truyền cũ) |
 
 ## Xem thêm {#see-also}
 

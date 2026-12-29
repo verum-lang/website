@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — benzersiz tanımlayıcılar"
 description: "UUID (v4 ve v7), ULID, NanoID ve 64 bitlik Snowflake tanımlayıcı üreteçleri, ayrıştırıcıları ve seçim kılavuzu."
 status: partial
-status_detail: "UUID, ULID, NanoID ve Snowflake ayrıştırma, yerleşim ve üreteç paketleri core-tests/base/{uuid,ulid,nanoid,snowflake} genelinde kısmi yorumlayıcı kapsamına sahiptir; İS-entropi ve saat-dağıtım uç durumları izlenmeye devam etmektedir."
+status_detail: "UUID, ULID, NanoID ve Snowflake ayrıştırma, yerleşim, protokol uygulamaları (Eq/Ord/Clone/Display/Debug) ve üreteç paketleri core-tests/base/{uuid,ulid,nanoid,snowflake} ile core-tests/id/protocols genelinde kısmi yorumlayıcı kapsamına sahiptir; yerel AOT denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/id"
-canonicalSha256: "7d496c8bcc1bf1b1"
+canonicalSha256: "0b0b776419770a99"
 slug: "/tr/docs/stdlib/id"
 ---
 
@@ -34,9 +34,8 @@ belirli alt modülden bağlayın (`core.id.uuid`, `core.id.ulid`,
 
 `core.id.uuid`, 128 bitlik UUID'ler üretir, biçimlendirir, ayrıştırır ve
 sıralar. `Uuid` iki 64 bitlik yarıyı gizli olarak saklar ve `Clone`,
-`PartialEq` ile `Eq` türetir; ayrıca UUID'leri 16 big-endian ağ sırası
-baytı boyunca sözlüksel olarak sıralayan elle yazılmış bir `Ord`
-uygulamasına sahiptir.
+`PartialEq`, `Eq`, `Ord` (16 big-endian ağ sırası baytı boyunca sözlüksel),
+`Display` (kurallı küçük harf `8-4-4-4-12` onaltılık) ile `Debug` uygular.
 
 - **Sürüm 4 (`Uuid.new_v4` / `v4`):** 122 bit işletim sistemi CSPRNG entropisi artı RFC 9562 sürüm (`0b0100`) ve varyant (`0b10`) bitleri.
 - **Sürüm 7 (`Uuid.new_v7` / `v7`):** 48 bitlik Unix milisaniye zaman damgası (`SystemTime.now()` kaynağından), 4 bitlik sürüm (`0b0111`), **12 bitlik süreç geneli atomik monotonik sayaç** (`rand_a`, RFC 9562 §6.2 Yöntem 1 uyarınca), 2 bitlik varyant (`0b10`) ve 62 CSPRNG rastgele biti (`rand_b`). Aynı milisaniye içinde basılan kimlikler basım sırasını korur; duvar saati geriye giderse saklanan milisaniye sabit kalır ve saat yetişene kadar sayacı ilerletir. Bir milisaniye içinde >4.096 v7 kimliğinde üreteç `rand_b` bitlerini tüketmek yerine saati yeniden okur ve bir sonraki milisaniyeyi bekler.
@@ -47,7 +46,9 @@ uygulamasına sahiptir.
 | --- | --- | --- |
 | `Uuid.new_v4` / `v4` | `fn new_v4() -> Uuid` | `core.sys.common.random_bytes` kullanarak rastgele bir v4 UUID üretir. |
 | `Uuid.new_v7` / `v7` | `fn new_v7() -> Uuid` | Zaman sıralı, milisaniye içi monotonik bir v7 UUID üretir. |
-| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Tamamı sıfır nil UUID (`00000000-0000-0000-0000-000000000000`) döndürür. |
+| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Tamamı sıfır nil UUID (`00000000-0000-0000-0000-000000000000`, RFC 9562 §5.9) döndürür. |
+| `Uuid.max` / `max` | `fn max() -> Uuid` | Tamamı bir max UUID (`ffffffff-ffff-ffff-ffff-ffffffffffff`, RFC 9562 §5.10) döndürür. |
+| `Uuid.is_nil` / `Uuid.is_max` | `fn ...(&self) -> Bool` | Tüm 128 bitin sıfır (`nil`) veya bir (`max`) olup olmadığını denetler. |
 | `Uuid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Uuid` | 16 big-endian bayttan oluşturur. |
 | `Uuid.parse` / `parse` | `fn parse(s: &Text) -> Result<Uuid, UuidError>` | Kurallı 36 karakterlik tireli onaltılık metni (büyük veya küçük harf) ayrıştırır. 8, 13, 18 ve 23 bayt kaydırmalarında `-` gerektirir. |
 | `Uuid.version` | `fn version(&self) -> Int` | 4 bitlik sürüm yarı baytını (`0..=15`; v4 için `4`, v7 için `7`) çıkarır. |
@@ -101,16 +102,20 @@ uyarınca `UlidError.Overflow` döndürür.
 | `Ulid.from_parts` | `fn from_parts(timestamp_ms: UInt64, rand: &[Byte; 10]) -> Ulid` | Açık bir 48 bitlik zaman damgası ve 10 baytlık rastgele yükten oluşturur. `timestamp_ms > 0xFFFFFFFFFFFF_u64` ise panikler. |
 | `Ulid.from_parts_seeded` | `fn from_parts_seeded(timestamp_ms: UInt64, rand_seed: UInt64) -> Ulid` | `rand_seed` değerinin 8 little-endian baytını ilk 8 rastgele bayta yerleştiren belirlenimci test kurucusu (son 2 bayt sıfır). |
 | `from_parts` *(serbest işlev)* | `fn from_parts(timestamp_ms: Int, rand_seed: Int) -> Ulid` | `Ulid.from_parts_seeded` için serbest işlev takma adı (negatif girdileri `0_u64` değerine sabitler). |
+| `Ulid.nil` | `fn nil() -> Ulid` | Tamamı sıfır nil ULID (`00000000000000000000000000`) döndürür. |
+| `Ulid.is_nil` | `fn is_nil(&self) -> Bool` | Tüm 128 bit sıfır ise ve yalnızca bu durumda `true` döndürür. |
+| `Ulid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Ulid` | 16 big-endian bayttan (6 baytlık zaman damgası + 10 baytlık rastgelelik) oluşturur. |
+| `Ulid.to_bytes` | `fn to_bytes(&self) -> [Byte; 16]` | 16 big-endian bayta serileştirir. |
 | `Ulid.timestamp_ms` | `fn timestamp_ms(&self) -> UInt64` | 48 bitlik Unix milisaniye zaman damgasını çıkarır. |
-| `Ulid.to_text` | `fn to_text(&self) -> Text` | 26 büyük harfli Crockford Base32 karakteri olarak biçimlendirir. |
+| `Ulid.to_text` | `fn to_text(&self) -> Text` | 26 büyük harfli Crockford Base32 karakteri olarak biçimlendirir (`Display` tarafından da kullanılır). |
 | `UlidError` | `InvalidLength(Int)` veya `InvalidCharacter(Byte)` veya `Overflow` | `Display`, `Debug`, `PartialEq` ve `Eq` uygulayan ayrıştırma hatası. |
+
+`Ulid`; `Clone`, `PartialEq`, `Eq`, `Ord` (Crockford Base32 ile eşleşen sözlüksel 128 bitlik big-endian sıralama), `Display` ve `Debug` uygular.
 
 :::caution{title="Ulid.from_parts ve serbest işlev from_parts"}
 Statik yöntem `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` açık
 bir 10 baytlık rastgele dizi alırken, serbest işlev `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)`
-`Ulid.from_parts_seeded` işlevine iletir. Ayrıca `Ulid` şu anda `PartialEq`,
-`Eq`, `Ord` veya `Clone` uygulamaz — ULID'leri `to_text()` veya
-`timestamp_ms()` üzerinden karşılaştırın.
+`Ulid.from_parts_seeded` işlevine iletir.
 :::
 
 ### ULID örneği {#ulid-example}
@@ -237,8 +242,8 @@ fn main() {
 
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
-| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse`, `Uuid.from_bytes`, sıralama ve v4/v7 üretimi yorumlayıcı altında kapsanır. |
-| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — yorumlayıcı üretimi, biçimlendirmeyi, ayrıştırmayı ve parçalardan oluşturmayı destekler; `Ulid.from_parts` içindeki sabit dizi argümanının yerel AOT derlemesinde açık alçaltma çalışması vardır. |
+| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) ve [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — `Uuid.parse`, `from_bytes`/`to_bytes`, `nil`/`max`, `Display`/`Debug`, sıralama ve v4/v7 üretimi yorumlayıcı altında kapsanır. |
+| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) ve [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — yorumlayıcı üretimi, biçimlendirmeyi, ayrıştırmayı, `nil`/`from_bytes`/`to_bytes` ile `Clone`/`Eq`/`Ord`/`Display`/`Debug` uygulamalarını kapsar; sabit dizi argümanları için yerel AOT denkliği izlenmeye devam etmektedir. |
 | `nanoid.vr` | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — varsayılan URL güvenli alfabeyi, özel uzunluğu ve UTF-8 alfabe doğrulamasını kapsar. |
 | `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — birim, özellik, tümleştirme ve gerileme paketleri `Snowflake.new` doğrulamasını, yerleşim sabitlerini, `SnowflakeError`, parse/build kimliğini ve `SnowflakeParts` erişimcilerini kapsar. |
 

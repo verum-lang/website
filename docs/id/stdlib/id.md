@@ -3,10 +3,10 @@ sidebar_position: 10
 title: "id — pengidentifikasi unik"
 description: "Generator, pengurai, dan panduan pemilihan pengidentifikasi UUID (v4 dan v7), ULID, NanoID, dan Snowflake 64-bit."
 status: partial
-status_detail: "Rangkaian penguraian, tata letak, dan generator UUID, ULID, NanoID, dan Snowflake memiliki cakupan interpreter parsial di seluruh core-tests/base/{uuid,ulid,nanoid,snowflake}; kasus tepi entropi OS dan pengiriman jam masih dalam pelacakan."
+status_detail: "Rangkaian penguraian, tata letak, implementasi protokol (Eq/Ord/Clone/Display/Debug), dan generator UUID, ULID, NanoID, dan Snowflake memiliki cakupan interpreter parsial di seluruh core-tests/base/{uuid,ulid,nanoid,snowflake} dan core-tests/id/protocols; paritas AOT native masih dalam pelacakan."
 locale: "id"
 canonicalId: "stdlib/id"
-canonicalSha256: "7d496c8bcc1bf1b1"
+canonicalSha256: "0b0b776419770a99"
 slug: "/id/docs/stdlib/id"
 ---
 
@@ -28,7 +28,7 @@ slug: "/id/docs/stdlib/id"
 
 ## `core.id.uuid` — UUID RFC 9562 {#core-id-uuid-rfc-9562-uuids}
 
-`core.id.uuid` membuat, memformat, mengurai, dan mengurutkan UUID 128-bit. `Uuid` menyimpan dua bagian 64-bit secara privat serta menurunkan `Clone`, `PartialEq`, dan `Eq`, dengan implementasi `Ord` manual yang mengurutkan UUID secara leksikografis melintasi 16 byte urutan jaringan big-endian-nya.
+`core.id.uuid` membuat, memformat, mengurai, dan mengurutkan UUID 128-bit. `Uuid` menyimpan dua bagian 64-bit secara privat serta mengimplementasikan `Clone`, `PartialEq`, `Eq`, `Ord` (leksikografis melintasi 16 byte urutan jaringan big-endian), `Display` (hex huruf kecil kanonis `8-4-4-4-12`), dan `Debug`.
 
 - **Versi 4 (`Uuid.new_v4` / `v4`):** 122 bit entropi CSPRNG OS ditambah bit versi RFC 9562 (`0b0100`) dan varian (`0b10`).
 - **Versi 7 (`Uuid.new_v7` / `v7`):** stempel waktu milidetik Unix 48-bit (dari `SystemTime.now()`), versi 4-bit (`0b0111`), **penghitung monotonik atomik 12-bit seluruh proses** (`rand_a`, sesuai RFC 9562 §6.2 Metode 1), varian 2-bit (`0b10`), dan 62 bit acak CSPRNG (`rand_b`). ID yang dibuat dalam milidetik yang sama mempertahankan urutan pembuatannya; jika jam dinding berjalan mundur, milidetik tersimpan tetap bertahan dan memajukan penghitung hingga jam menyusul. Pada >4.096 ID v7 dalam satu milidetik, generator membaca ulang jam dan menunggu milidetik berikutnya alih-alih mengonsumsi bit `rand_b`.
@@ -39,7 +39,9 @@ slug: "/id/docs/stdlib/id"
 | --- | --- | --- |
 | `Uuid.new_v4` / `v4` | `fn new_v4() -> Uuid` | Membuat UUID v4 acak menggunakan `core.sys.common.random_bytes`. |
 | `Uuid.new_v7` / `v7` | `fn new_v7() -> Uuid` | Membuat UUID v7 terurut-waktu yang monotonik di dalam milidetik. |
-| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Mengembalikan UUID nil serba-nol (`00000000-0000-0000-0000-000000000000`). |
+| `Uuid.nil` / `nil` | `fn nil() -> Uuid` | Mengembalikan UUID nil serba-nol (`00000000-0000-0000-0000-000000000000`, RFC 9562 §5.9). |
+| `Uuid.max` / `max` | `fn max() -> Uuid` | Mengembalikan UUID max serba-satu (`ffffffff-ffff-ffff-ffff-ffffffffffff`, RFC 9562 §5.10). |
+| `Uuid.is_nil` / `Uuid.is_max` | `fn ...(&self) -> Bool` | Memeriksa apakah seluruh 128 bit bernilai nol (`nil`) atau satu (`max`). |
 | `Uuid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Uuid` | Membangun dari 16 byte big-endian. |
 | `Uuid.parse` / `parse` | `fn parse(s: &Text) -> Result<Uuid, UuidError>` | Mengurai hex bertanda hubung 36-karakter kanonis (huruf besar atau kecil). Mensyaratkan `-` pada offset byte 8, 13, 18, dan 23. |
 | `Uuid.version` | `fn version(&self) -> Int` | Mengekstrak nibble versi 4-bit (`0..=15`; `4` untuk v4, `7` untuk v7). |
@@ -86,12 +88,18 @@ Sebuah ULID mengemas stempel waktu milidetik Unix 48-bit yang diikuti oleh 80 bi
 | `Ulid.from_parts` | `fn from_parts(timestamp_ms: UInt64, rand: &[Byte; 10]) -> Ulid` | Membangun dari stempel waktu 48-bit eksplisit dan muatan acak 10-byte. Panic jika `timestamp_ms > 0xFFFFFFFFFFFF_u64`. |
 | `Ulid.from_parts_seeded` | `fn from_parts_seeded(timestamp_ms: UInt64, rand_seed: UInt64) -> Ulid` | Konstruktor uji deterministik yang menempatkan 8 byte little-endian milik `rand_seed` ke dalam 8 byte acak pertama (2 byte terakhir nol). |
 | `from_parts` *(fungsi bebas)* | `fn from_parts(timestamp_ms: Int, rand_seed: Int) -> Ulid` | Alias fungsi bebas untuk `Ulid.from_parts_seeded` (membatasi masukan negatif ke `0_u64`). |
+| `Ulid.nil` | `fn nil() -> Ulid` | Mengembalikan ULID nil serba-nol (`00000000000000000000000000`). |
+| `Ulid.is_nil` | `fn is_nil(&self) -> Bool` | Mengembalikan `true` jika dan hanya jika seluruh 128 bit bernilai nol. |
+| `Ulid.from_bytes` | `fn from_bytes(buf: &[Byte; 16]) -> Ulid` | Membangun dari 16 byte big-endian (stempel waktu 6-byte + keacakan 10-byte). |
+| `Ulid.to_bytes` | `fn to_bytes(&self) -> [Byte; 16]` | Menserialisasi menjadi 16 byte big-endian. |
 | `Ulid.timestamp_ms` | `fn timestamp_ms(&self) -> UInt64` | Mengekstrak stempel waktu milidetik Unix 48-bit. |
-| `Ulid.to_text` | `fn to_text(&self) -> Text` | Memformat sebagai 26 karakter Base32 Crockford huruf besar. |
+| `Ulid.to_text` | `fn to_text(&self) -> Text` | Memformat sebagai 26 karakter Base32 Crockford huruf besar (juga digunakan oleh `Display`). |
 | `UlidError` | `InvalidLength(Int)` atau `InvalidCharacter(Byte)` atau `Overflow` | Galat penguraian yang mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`. |
 
+`Ulid` mengimplementasikan `Clone`, `PartialEq`, `Eq`, `Ord` (urutan leksikografis big-endian 128-bit yang cocok dengan Base32 Crockford), `Display`, dan `Debug`.
+
 :::caution{title="Ulid.from_parts vs fungsi bebas from_parts"}
-Metode statis `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` menerima larik acak 10-byte eksplisit, sedangkan fungsi bebas `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` meneruskannya ke `Ulid.from_parts_seeded`. Selain itu, `Ulid` saat ini belum mengimplementasikan `PartialEq`, `Eq`, `Ord`, atau `Clone` — bandingkan ULID melalui `to_text()` atau `timestamp_ms()`.
+Metode statis `Ulid.from_parts(timestamp_ms: UInt64, rand: &[Byte; 10])` menerima larik acak 10-byte eksplisit, sedangkan fungsi bebas `core.id.ulid.from_parts(timestamp_ms: Int, rand_seed: Int)` meneruskannya ke `Ulid.from_parts_seeded`.
 :::
 
 ### Contoh ULID {#ulid-example}
@@ -207,8 +215,8 @@ fn main() {
 
 | Berkas | Status | Catatan |
 | --- | --- | --- |
-| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) — `Uuid.parse`, `Uuid.from_bytes`, pengurutan, dan pembuatan v4/v7 tercakup di bawah interpreter. |
-| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) — interpreter mendukung pembuatan, pemformatan, penguraian, dan konstruksi dari bagian; kompilasi AOT native untuk argumen larik tetap di `Ulid.from_parts` masih memiliki pekerjaan penurunan yang terbuka. |
+| `uuid.vr` | **partial** | [core-tests/base/uuid](https://github.com/verum-lang/verum/tree/main/core-tests/base/uuid) dan [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — `Uuid.parse`, `from_bytes`/`to_bytes`, `nil`/`max`, `Display`/`Debug`, pengurutan, dan pembuatan v4/v7 tercakup di bawah interpreter. |
+| `ulid.vr` | **partial** | [core-tests/base/ulid](https://github.com/verum-lang/verum/tree/main/core-tests/base/ulid) dan [core-tests/id/protocols](https://github.com/verum-lang/verum/tree/main/core-tests/id/protocols) — interpreter mencakup pembuatan, pemformatan, penguraian, `nil`/`from_bytes`/`to_bytes`, serta `Clone`/`Eq`/`Ord`/`Display`/`Debug`; paritas AOT native untuk argumen larik tetap masih dalam pelacakan. |
 | `nanoid.vr` | **partial** | [core-tests/base/nanoid](https://github.com/verum-lang/verum/tree/main/core-tests/base/nanoid) — mencakup alfabet aman-URL bawaan, panjang kustom, dan validasi alfabet UTF-8. |
 | `snowflake.vr` | **partial** | [core-tests/base/snowflake](https://github.com/verum-lang/verum/tree/main/core-tests/base/snowflake) — rangkaian unit, properti, integrasi, dan regresi mencakup validasi `Snowflake.new`, konstanta tata letak, `SnowflakeError`, identitas parse/build, dan pengakses `SnowflakeParts`. |
 

@@ -4,7 +4,7 @@ title: Tổng quan về Thư viện chuẩn
 description: "Một thư viện chuẩn Verum thống nhất — 53 mô-đun cốt lõi được tổ chức theo hệ thống phân cấp phụ thuộc 9 vòng, chỉ mục tác vụ nhanh, các kiểu ngữ nghĩa và mức độ sẵn sàng theo thời gian chạy."
 locale: "vi"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/vi/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/vi/docs/stdlib/redis) | Máy khách RESP3, lệnh định kiểu, pub/sub, luồng, giao dịch và kịch bản Lua |
 | [`core.cache`](/vi/docs/stdlib/cache) | Giao thức trừu tượng `CacheBackend` với bộ điều hợp bộ nhớ, Redis và đa tầng |
 | [`core.storage`](/vi/docs/stdlib/storage) | Giao thức trừu tượng `ObjectStore` với bộ điều hợp tương thích S3 (SigV4) |
-| [`core.search`](/vi/docs/stdlib/search) | Giao thức trừu tượng `SearchIndex` với đại số truy vấn theo khía cạnh và bộ điều hợp MeiliSearch |
+| [`core.search`](/vi/docs/stdlib/search) | Giao thức trừu tượng `SearchIndex` với đại số truy vấn theo khía cạnh, `MemorySearchIndex` an toàn luồng và bộ điều hợp Meilisearch |
 | [`core.money`](/vi/docs/stdlib/money) | Bộ mô tả `Currency` chuẩn ISO 4217, số học `Money` chính xác theo đơn vị phụ và chia đều công bằng |
 
 ### 7. Mật mã học, bảo mật & danh tính {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | Mô-đun | Mục đích |
 | --- | --- |
 | [`core.hash`](/vi/docs/stdlib/hash) | Hàm băm nhóm theo bảo đảm: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
-| [`core.mac`](/vi/docs/stdlib/mac) | Xác thực thông điệp dùng khóa: HMAC-SHA-256/512 và Poly1305 |
+| [`core.mac`](/vi/docs/stdlib/mac) | Xác thực thông điệp dùng khóa: HMAC-SHA-1/256/384/512 và Poly1305 với xác minh hằng thời gian |
 | [`core.random`](/vi/docs/stdlib/random) | `secure` (CSPRNG nền tảng) so với `deterministic` (PRNG tái lập được và các phân phối) |
 | [`core.subtle`](/vi/docs/stdlib/subtle) | So sánh hằng thời gian và xóa về 0 chống tối ưu hóa |
 | [`core.id`](/vi/docs/stdlib/id) | Định danh duy nhất: UUID, ULID, NanoID, Snowflake |

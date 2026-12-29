@@ -1,20 +1,20 @@
 ---
 sidebar_position: 24
 title: "검색 (search)"
-description: "백엔드 비의존 전문 검색 및 패싯 검색 프로토콜(SearchIndex), 타입 지정 쿼리/필터 대수 및 Meilisearch v1 REST 어댑터입니다."
-status: unverified
-status_detail: "SearchIndex 프로토콜, 쿼리/필터 대수 및 Meilisearch v1 REST 어댑터는 core.search에 구현되어 있으며, core-tests/search/types는 INVENTORY.md에서 아직 미검증 상태입니다."
+description: "백엔드 비의존 전문 검색 및 패싯 검색 프로토콜(SearchIndex), 타입 지정 쿼리/필터 대수, 스레드 안전 인메모리 MemorySearchIndex 어댑터 및 Meilisearch v1 REST 어댑터입니다."
+status: partial
+status_detail: "SearchIndex 프로토콜, 타입 지정 쿼리/필터 대수 및 스레드 안전 인메모리 MemorySearchIndex 어댑터는 core-tests/search/{types,memory} 전반에서 인터프리터 커버리지를 갖추고 있으며, Meilisearch v1 REST 어댑터는 라이브 서버에 대해 아직 미검증 상태입니다."
 locale: "ko"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/ko/docs/stdlib/search"
 ---
 
 # `core.search` — 전문 검색 및 패싯 검색 {#core-search-full-text-and-faceted-search}
 
-`core.search`는 **Ring 5 (domain)**에서 백엔드 비의존적 검색 추상화를 정의합니다. 애플리케이션 코드는 타입이 지정된 `SearchQuery`, `SearchFilter` 및 `SearchResults` 값을 사용하여 `SearchIndex` 프로토콜에 맞춰 작성하고, 생성 시점에 구체적인 백엔드 어댑터(현재는 호출자가 제공한 `core.net.http.HttpClient` 위에서 동작하는 `core.search.meilisearch`의 `MeiliClient<C>`)를 선택합니다.
+`core.search`는 **Ring 5 (domain)**에서 백엔드 비의존적 검색 추상화를 정의합니다. 애플리케이션 코드는 타입이 지정된 `SearchQuery`, `SearchFilter` 및 `SearchResults` 값을 사용하여 `SearchIndex` 프로토콜에 맞춰 작성하고, 생성 시점에 구체적인 백엔드 어댑터를 선택합니다 — 네트워크가 필요 없고 스레드 안전한 `MemorySearchIndex`(`core.search.memory`, 루트에서도 재내보냄) 또는 호출자가 제공한 임의의 `core.net.http.HttpClient` 위에서 동작하는 `core.search.meilisearch`의 `MeiliClient<C>` 중 하나를 선택할 수 있습니다.
 
-프로토콜 타입과 생성자는 루트(`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`)에서 마운트하고, Meilisearch 어댑터는 `core.search.meilisearch`에서 마운트하십시오.
+프로토콜 타입, 생성자 및 `MemorySearchIndex`는 루트(`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`)에서 마운트하고, Meilisearch 어댑터는 `core.search.meilisearch`에서 마운트하십시오.
 
 ## 빠른 시작 {#quick-start}
 
@@ -95,8 +95,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | 모듈 | 내보내기 항목 |
 | --- | --- |
-| `core.search` | `core.search.types`의 모든 타입과 헬퍼 함수의 루트 재내보내기. |
+| `core.search` | `core.search.types`의 모든 타입과 헬퍼 함수 및 `MemorySearchIndex`의 루트 재내보내기. |
 | `core.search.types` | `SearchIndex` 프로토콜, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.memory` | `MemorySearchIndex` — 스레드 안전(`Mutex`, `Send`, `Sync`) 인프로세스 전문 검색 및 패싯 `SearchIndex` 어댑터. |
 | `core.search.meilisearch` | `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task` 재내보내기. |
 | `core.search.meilisearch.client` | `SearchIndex`의 Meilisearch v1 HTTP 구현. |
 
@@ -131,7 +132,7 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 ### `SortDirection` 및 `SortSpec` {#sortdirection-and-sortspec}
 
 - `SortDirection`(`Asc` 또는 `Desc`)은 `Eq`, `Clone` 및 `Debug`를 파생하며 `reverse(&self) -> SortDirection`(`Asc.reverse() == Desc`, `Desc.reverse() == Asc`)을 제공합니다.
-- `SortSpec`(`{ public field: Text, public direction: SortDirection }`)은 `Clone`과 `Debug`를 파생합니다.
+- `SortSpec`(`{ public field: Text, public direction: SortDirection }`)은 `PartialEq`, `Eq`, `Clone` 및 `Debug`를 구현합니다.
 
 ### `SearchQuery` {#searchquery}
 
@@ -194,7 +195,7 @@ public type SearchIndex is protocol {
 
 ## 오류 분류 {#error-taxonomy}
 
-`SearchError`는 `Display`, `Debug`, `PartialEq` 및 `Eq`를 구현합니다:
+`SearchError`는 `Display`, `Debug`, `Clone`, `PartialEq` 및 `Eq`를 구현합니다:
 
 | 배리언트 | 페이로드 | 의미 |
 | --- | --- | --- |
@@ -205,6 +206,47 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | 인덱스 스키마 또는 기본 키 충돌. |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | 배치 업서트가 백엔드의 문서 수 상한을 초과함. |
 | `Backend` | `(Text)` | 2xx가 아닌 백엔드 응답, 잘못된 JSON, 음수 응답 개수, 누락된 결과 ID, 또는 태스크 실패/타임아웃. |
+
+## 인메모리 어댑터 (`core.search.memory`) {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex`는 로컬 전문 검색, 개발 및 `S: SearchIndex`에 제네릭한 코드의 결정적 오프라인 테스트를 위해 스레드 안전(`Mutex`, `Send`, `Sync`)하고 네트워크를 사용하지 않는 `SearchIndex` 어댑터를 제공합니다.
+
+- **쿼리 엔진:** `searchable_attributes`(비어 있으면 모든 문자열 필드)에 대해 대소문자를 구분하지 않는 논리곱 전문 매칭을 수행하며, `stop_words`와 양방향 `synonyms`를 반영합니다.
+- **타입 지정 필터:** `Eq`(배열 멤버십 포함), `Gt`, `Gte`, `Lt`, `Lte`, `In`, `And`, `Or` 및 `Not`을 평가하고, 백엔드 전용 `RawFilter`는 `SearchError.InvalidQuery`로 거부합니다.
+- **정렬, 중복 제거, 패싯 및 투영:** 안정적인 다중 키 `SortSpec` 정렬(누락 값은 마지막에 배치하고 동률은 관련성 점수와 문서 `id`로 판별), `distinct_attribute` 중복 제거, 페이지네이션 이전에 계산되는 전체 `FacetDistribution` 집계, 정확한 `estimated_total_hits`를 갖춘 `offset`/`limit` 슬라이싱, 필드 투영(`query.fields`), 그리고 `SearchHit.formatted` 내의 `<em>...</em>` 용어 강조 표시를 지원합니다.
+- **생명 주기 헬퍼:** `MemorySearchIndex.new()`(`Default`), `MemorySearchIndex.with_config(config)`, `len(&self)`, `is_empty(&self)`, `clear(&self)`, `config(&self)` 및 `Debug`. `delete_by_filter`는 제거된 문서의 정확한 개수를 반환합니다.
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Meilisearch v1 어댑터 (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -238,8 +280,9 @@ public type SearchIndex is protocol {
 
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | 루트 재내보내기만 포함. |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 타입 지정 쿼리, 필터, 결과, 구성 및 오류 정의. |
+| `mod.vr` | **undocumented** | `types` 및 `MemorySearchIndex`의 루트 재내보내기. |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — 인터프리터에서 다루어지는 타입 지정 쿼리, 필터, 결과, 구성 및 오류 정의. |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — 인터프리터에서 전문 검색, 필터, 정렬, 패싯, 중복 제거, 페이지네이션, 투영, 강조 표시 및 삭제 전반이 다루어지는 스레드 안전 인메모리 `SearchIndex` 어댑터. |
 | `meilisearch/client.vr` | **undocumented** | `HttpClient` 위에서 `SearchIndex`를 구현하는 Meilisearch v1 REST 어댑터. |
 
 ## 함께 보기 {#see-also}

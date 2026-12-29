@@ -4,7 +4,7 @@ title: 標準ライブラリ概要
 description: 1 つの一貫した Verum 標準ライブラリ — 9 リングの依存階層に整理された 53 のコアモジュール、タスク別クイックインデックス、セマンティック型、およびランタイム可用性。
 locale: "ja"
 canonicalId: "stdlib/overview"
-canonicalSha256: "6f46668f5179ba89"
+canonicalSha256: "bd3b0ec2ef9a20dd"
 slug: "/ja/docs/stdlib/overview"
 ---
 
@@ -112,7 +112,7 @@ fn main() {
 | [`core.redis`](/ja/docs/stdlib/redis) | RESP3 クライアント、型付きコマンド、Pub/Sub、ストリーム、トランザクション、Lua スクリプティング |
 | [`core.cache`](/ja/docs/stdlib/cache) | メモリ、Redis、およびマルチティアアダプタを備えた抽象 `CacheBackend` プロトコル |
 | [`core.storage`](/ja/docs/stdlib/storage) | S3 互換（SigV4）アダプタを備えた抽象 `ObjectStore` プロトコル |
-| [`core.search`](/ja/docs/stdlib/search) | ファセットクエリ代数と MeiliSearch アダプタを備えた抽象 `SearchIndex` プロトコル |
+| [`core.search`](/ja/docs/stdlib/search) | ファセットクエリ代数、スレッドセーフな `MemorySearchIndex`、および Meilisearch アダプタを備えた抽象 `SearchIndex` プロトコル |
 | [`core.money`](/ja/docs/stdlib/money) | ISO 4217 `Currency` 記述子、最小通貨単位で厳密な `Money` 算術、および均等分割 |
 
 ### 7. 暗号、セキュリティ、ID {#7-cryptography-security-identity}
@@ -120,7 +120,7 @@ fn main() {
 | モジュール | 目的 |
 | --- | --- |
 | [`core.hash`](/ja/docs/stdlib/hash) | 保証内容で分類されたダイジェスト：`checksum`（CRC-32/32C）、`fast`（XXH64/MurmurHash3/FNV）、`crypto`（SHA-2、SHA-3/SHAKE、BLAKE3）、`legacy`（SHA-1） |
-| [`core.mac`](/ja/docs/stdlib/mac) | 鍵付きメッセージ認証：HMAC-SHA-256/512 および Poly1305 |
+| [`core.mac`](/ja/docs/stdlib/mac) | 鍵付きメッセージ認証：定数時間検証を備えた HMAC-SHA-1/256/384/512 および Poly1305 |
 | [`core.random`](/ja/docs/stdlib/random) | `secure`（プラットフォーム CSPRNG）と `deterministic`（再現可能な PRNG および確率分布） |
 | [`core.subtle`](/ja/docs/stdlib/subtle) | 定数時間比較および最適化耐性のあるゼロ化 |
 | [`core.id`](/ja/docs/stdlib/id) | 一意識別子：UUID、ULID、NanoID、Snowflake |

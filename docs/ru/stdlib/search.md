@@ -1,20 +1,20 @@
 ---
 sidebar_position: 24
 title: search
-description: "Протокол полнотекстового и фасетного поиска, независимый от бэкенда (SearchIndex), типизированная алгебра запросов/фильтров и REST-адаптер Meilisearch v1."
-status: unverified
-status_detail: "Протокол SearchIndex, алгебра запросов и фильтров, а также REST-адаптер Meilisearch v1 реализованы в core.search; набор core-tests/search/types остаётся непроверенным в INVENTORY.md."
+description: "Протокол полнотекстового и фасетного поиска, независимый от бэкенда (SearchIndex), типизированная алгебра запросов/фильтров, потокобезопасный адаптер в памяти MemorySearchIndex и REST-адаптер Meilisearch v1."
+status: partial
+status_detail: "Протокол SearchIndex, типизированная алгебра запросов и фильтров, а также потокобезопасный адаптер в памяти MemorySearchIndex покрыты под интерпретатором в наборах core-tests/search/{types,memory}; REST-адаптер Meilisearch v1 остаётся непроверенным против работающего сервера."
 locale: "ru"
 canonicalId: "stdlib/search"
-canonicalSha256: "ab33ab9500bb84e5"
+canonicalSha256: "c9b19395db2e4819"
 slug: "/ru/docs/stdlib/search"
 ---
 
 # `core.search` — полнотекстовый и фасетный поиск {#core-search-full-text-and-faceted-search}
 
-`core.search` определяет абстракцию поиска, независимую от бэкенда, в **Кольце 5 (`domain`)**. Код приложения программируется под протокол `SearchIndex`, используя типизированные значения `SearchQuery`, `SearchFilter` и `SearchResults`, и выбирает конкретный адаптер бэкенда — в настоящее время `MeiliClient<C>` в `core.search.meilisearch` поверх любого переданного вызывающей стороной `core.net.http.HttpClient` — при конструировании.
+`core.search` определяет абстракцию поиска, независимую от бэкенда, в **Кольце 5 (`domain`)**. Код приложения программируется под протокол `SearchIndex`, используя типизированные значения `SearchQuery`, `SearchFilter` и `SearchResults`, и выбирает конкретный адаптер бэкенда при конструировании — либо потокобезопасный адаптер в памяти без сети `MemorySearchIndex` (`core.search.memory`, реэкспортированный в корне), либо `MeiliClient<C>` в `core.search.meilisearch` поверх любого переданного вызывающей стороной `core.net.http.HttpClient`.
 
-Подключайте типы протокола и конструкторы из корня (`mount core.search.{SearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`), а адаптер Meilisearch — из `core.search.meilisearch`.
+Подключайте типы протокола, конструкторы и `MemorySearchIndex` из корня (`mount core.search.{SearchIndex, MemorySearchIndex, SearchQuery, SearchFilter, SortSpec, SortDirection, Document, IndexConfig, SearchError, search_query_match_all, index_config_default};`), а адаптер Meilisearch — из `core.search.meilisearch`.
 
 ## Быстрый старт {#quick-start}
 
@@ -95,8 +95,9 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 
 | Модуль | Экспорты |
 | --- | --- |
-| `core.search` | Корневые реэкспорты всех типов и вспомогательных функций из `core.search.types`. |
+| `core.search` | Корневые реэкспорты всех типов и вспомогательных функций из `core.search.types`, а также `MemorySearchIndex`. |
 | `core.search.types` | Протокол `SearchIndex`, `Document`, `SearchFilter`, `SortDirection`, `SortSpec`, `SearchQuery`, `SearchHit`, `FacetDistribution`, `SearchResults`, `IndexConfig`, `SearchError`, `search_query_match_all`, `index_config_default`. |
+| `core.search.memory` | `MemorySearchIndex` — потокобезопасный (`Mutex`, `Send`, `Sync`) внутрипроцессный адаптер `SearchIndex` для полнотекстового и фасетного поиска. |
 | `core.search.meilisearch` | Реэкспортирует `MeiliConfig`, `MeiliClient`, `meili_config`, `meili_client`, `wait_for_task`. |
 | `core.search.meilisearch.client` | HTTP-реализация `SearchIndex` для Meilisearch v1. |
 
@@ -131,7 +132,7 @@ async fn setup_and_query<C: HttpClient>(http: C) -> Result<SearchResults, Search
 ### `SortDirection` и `SortSpec` {#sortdirection-and-sortspec}
 
 - `SortDirection` (`Asc` или `Desc`) выводит `Eq`, `Clone` и `Debug` и предоставляет `reverse(&self) -> SortDirection` (`Asc.reverse() == Desc`, `Desc.reverse() == Asc`).
-- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) выводит `Clone` и `Debug`.
+- `SortSpec` (`{ public field: Text, public direction: SortDirection }`) реализует `PartialEq`, `Eq`, `Clone` и `Debug`.
 
 ### `SearchQuery` {#searchquery}
 
@@ -194,7 +195,7 @@ public type SearchIndex is protocol {
 
 ## Таксономия ошибок {#error-taxonomy}
 
-`SearchError` реализует `Display`, `Debug`, `PartialEq` и `Eq`:
+`SearchError` реализует `Display`, `Debug`, `Clone`, `PartialEq` и `Eq`:
 
 | Вариант | Полезная нагрузка | Значение |
 | --- | --- | --- |
@@ -205,6 +206,47 @@ public type SearchIndex is protocol {
 | `SchemaConflict` | `(Text)` | Конфликт схемы индекса или первичного ключа. |
 | `TooManyDocuments` | `{ public count: Int, public limit: Int }` | Пакетная операция upsert превысила ограничение бэкенда на число документов. |
 | `Backend` | `(Text)` | Ответ бэкенда не-2xx, некорректный JSON, отрицательные счётчики в ответе, отсутствующий ID совпадения либо сбой/таймаут задачи. |
+
+## Адаптер в памяти (`core.search.memory`) {#in-memory-adapter-core-search-memory}
+
+`MemorySearchIndex` предоставляет потокобезопасный (`Mutex`, `Send`, `Sync`) адаптер `SearchIndex` без сетевых обращений для локального полнотекстового поиска, разработки и детерминированного автономного тестирования кода, обобщённого по `S: SearchIndex`.
+
+- **Движок запросов:** регистронезависимый конъюнктивный полнотекстовый поиск по `searchable_attributes` (или по всем строковым полям, если список пуст) с учётом `stop_words` и двунаправленных синонимов `synonyms`.
+- **Типизированные фильтры:** вычисляет `Eq` (включая принадлежность массиву), `Gt`, `Gte`, `Lt`, `Lte`, `In`, `And`, `Or` и `Not`; отклоняет специфичный для бэкенда `RawFilter` с ошибкой `SearchError.InvalidQuery`.
+- **Сортировка, уникальность, фасеты и проекция:** устойчивая многоключевая сортировка `SortSpec` (отсутствующие значения помещаются в конец, равенство разрешается по оценке релевантности и `id` документа), дедупликация по `distinct_attribute`, полная агрегация `FacetDistribution` до пагинации, срез по `offset`/`limit` с точным `estimated_total_hits`, проекция полей (`query.fields`) и подсветка терминов тегами `<em>...</em>` в `SearchHit.formatted`.
+- **Вспомогательные методы жизненного цикла:** `MemorySearchIndex.new()` (`Default`), `MemorySearchIndex.with_config(config)`, `len(&self)`, `is_empty(&self)`, `clear(&self)`, `config(&self)` и `Debug`. `delete_by_filter` возвращает точное количество удалённых документов.
+
+```verum
+mount core.encoding.json.{JsonMap, json_bool, json_int, json_object, json_string};
+mount core.search.{
+    Document, MemorySearchIndex, SearchFilter, SearchIndex,
+    SearchQuery, SortDirection, SortSpec,
+};
+
+async fn local_search_example() {
+    let idx = MemorySearchIndex.new();
+    let mut fields = JsonMap.new();
+    fields.insert("name".to_text(), json_string("verum-http".to_text()));
+    fields.insert("stable".to_text(), json_bool(true));
+    fields.insert("downloads".to_text(), json_int(1200));
+
+    let docs: List<Document> = [Document { id: "pkg-1".to_text(), fields: json_object(fields) }];
+    idx.upsert_documents(&docs).await.unwrap();
+
+    let query = SearchQuery {
+        q: "http".to_text(),
+        filter: Maybe.Some(SearchFilter.Eq { field: "stable".to_text(), value: json_bool(true) }),
+        sort: [SortSpec { field: "downloads".to_text(), direction: SortDirection.Desc }],
+        facets: List.new(),
+        limit: 10,
+        offset: 0,
+        fields: List.new(),
+        highlight: ["name".to_text()],
+    };
+    let res = idx.search(&query).await.unwrap();
+    assert_eq(res.estimated_total_hits, 1);
+}
+```
 
 ## Адаптер Meilisearch v1 (`core.search.meilisearch`) {#meilisearch-v1-adapter-core-search-meilisearch}
 
@@ -238,8 +280,9 @@ public type SearchIndex is protocol {
 
 | Файл | Статус | Примечания |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Только корневые реэкспорты. |
-| `types.vr` | **unverified** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — типизированные определения запросов, фильтров, результатов, конфигурации и ошибок. |
+| `mod.vr` | **undocumented** | Корневые реэкспорты `types` и `MemorySearchIndex`. |
+| `types.vr` | **partial** | [core-tests/search/types](https://github.com/verum-lang/verum/tree/main/core-tests/search/types) — типизированные определения запросов, фильтров, результатов, конфигурации и ошибок, покрытые под интерпретатором. |
+| `memory.vr` | **partial** | [core-tests/search/memory](https://github.com/verum-lang/verum/tree/main/core-tests/search/memory) — потокобезопасный адаптер `SearchIndex` в памяти, покрытый под интерпретатором по полнотекстовому поиску, фильтрам, сортировке, фасетам, дедупликации, пагинации, проекции, подсветке и удалению. |
 | `meilisearch/client.vr` | **undocumented** | REST-адаптер Meilisearch v1, реализующий `SearchIndex` поверх `HttpClient`. |
 
 ## См. также {#see-also}

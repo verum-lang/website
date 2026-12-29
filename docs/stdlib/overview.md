@@ -108,7 +108,7 @@ fn main() {
 | [`core.redis`](/docs/stdlib/redis) | RESP3 client, typed commands, pub/sub, streams, transactions, and Lua scripting |
 | [`core.cache`](/docs/stdlib/cache) | Abstract `CacheBackend` protocol with memory, Redis, and multi-tier adapters |
 | [`core.storage`](/docs/stdlib/storage) | Abstract `ObjectStore` protocol with S3-compatible (SigV4) adapter |
-| [`core.search`](/docs/stdlib/search) | Abstract `SearchIndex` protocol with faceted query algebra and MeiliSearch adapter |
+| [`core.search`](/docs/stdlib/search) | Abstract `SearchIndex` protocol with faceted query algebra, thread-safe `MemorySearchIndex`, and Meilisearch adapter |
 | [`core.money`](/docs/stdlib/money) | ISO 4217 `Currency` descriptors, minor-unit-exact `Money` arithmetic, and fair splitting |
 
 ### 7. Cryptography, security & identity
@@ -116,7 +116,7 @@ fn main() {
 | Module | Purpose |
 | --- | --- |
 | [`core.hash`](/docs/stdlib/hash) | Digests grouped by guarantee: `checksum` (CRC-32/32C), `fast` (XXH64/MurmurHash3/FNV), `crypto` (SHA-2, SHA-3/SHAKE, BLAKE3), `legacy` (SHA-1) |
-| [`core.mac`](/docs/stdlib/mac) | Keyed message authentication: HMAC-SHA-256/512 and Poly1305 |
+| [`core.mac`](/docs/stdlib/mac) | Keyed message authentication: HMAC-SHA-1/256/384/512 and Poly1305 with constant-time verification |
 | [`core.random`](/docs/stdlib/random) | `secure` (platform CSPRNG) vs `deterministic` (reproducible PRNG and distributions) |
 | [`core.subtle`](/docs/stdlib/subtle) | Constant-time comparison and optimization-resistant zeroization |
 | [`core.id`](/docs/stdlib/id) | Unique identifiers: UUID, ULID, NanoID, Snowflake |
