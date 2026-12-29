@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "QUIC 密碼學 (RFC 9001)"
 description: "初始密鑰衍生、逐封包 AEAD 封裝與開啟、標頭保護、Retry 完整性標籤、金鑰更新以及 CRYPTO 重組。"
-status: unverified
-status_detail: "QUIC 密碼學原語、金鑰衍生與 CryptoStream 重組皆已實作於 core.net.quic.{crypto, key_update, connection_sm}；密碼標籤與 AEAD 測試套件在 INVENTORY.md 中目前為 unverified。"
+status: partial
+status_detail: "QUIC 密碼標籤、金鑰衍生與金鑰更新在 core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys} 中具備部分直譯器一致性涵蓋；core-tests/net/quic/connection_sm/aead 仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "848a193a1eb2233b"
+canonicalSha256: "5fcaa98148884b0d"
 slug: "/zh-tw/docs/stdlib/net/quic/crypto"
 ---
 

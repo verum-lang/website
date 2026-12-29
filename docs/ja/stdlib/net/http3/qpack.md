@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QPACK ヘッダ圧縮（RFC 9204）"
 description: "静的および動的テーブル、プレフィックス付き整数エンコーディング、ハフマンコーデック、エンコーダ／デコーダストリーム命令、およびフィールドセクション API。"
-status: unverified
-status_detail: "core.net.http3.qpack セッションアダプタは core-tests/net/http3/qpack において stable です。より細かい core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} スイートは INVENTORY.md において unverified のままです。"
+status: partial
+status_detail: "core.net.http3.qpack セッションアダプタは core-tests/net/http3/qpack において stable であり、より細かい core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} スイートは部分的なインタプリタカバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/ja/docs/stdlib/net/http3/qpack"
 ---
 

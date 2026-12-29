@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QUIC パケット (RFC 9000 §17)"
 description: "ロングヘッダおよびショートヘッダのパケットレイアウト、Version Negotiation、Retry、パケット番号符号化、および保護付き構築／受信パイプライン。"
-status: unverified
-status_detail: "パケットヘッダコーデック、結合（coalescing）、および TX/RX パイプラインは core.net.quic.packet および core.net.quic.connection_sm.{tx, rx, coalesce, retry} に実装されています。パケットスイートは現在 INVENTORY.md 上で未検証（unverified）です。"
+status: partial
+status_detail: "パケットヘッダコーデック、結合（coalescing）、および TX/RX/Retry パイプラインは core-tests/net/quic/packet および core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry} にわたって部分的なインタプリタ適合性カバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/ja/docs/stdlib/net/quic/packets"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "QUIC 暗号処理 (RFC 9001)"
 description: "Initial シークレット導出、パケットごとの AEAD seal/open、ヘッダ保護、Retry 整合性タグ、鍵更新、および CRYPTO 再構成。"
-status: unverified
-status_detail: "QUIC 暗号プリミティブ、鍵導出、および CryptoStream 再構成は core.net.quic.{crypto, key_update, connection_sm} に実装されています。暗号ラベルおよび AEAD スイートは現在 INVENTORY.md 上では未検証です。"
+status: partial
+status_detail: "QUIC 暗号ラベル、鍵導出、および鍵更新は core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys} で部分的なインタプリタ適合性カバレッジを備えています。core-tests/net/quic/connection_sm/aead は未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "848a193a1eb2233b"
+canonicalSha256: "5fcaa98148884b0d"
 slug: "/ja/docs/stdlib/net/quic/crypto"
 ---
 

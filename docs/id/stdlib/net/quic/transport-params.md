@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Parameter transport QUIC (RFC 9000 §18)"
 description: "Tata letak kawat, katalog parameter transport RFC 9000 lengkap, validasi batas, dan API encode/decode."
-status: unverified
-status_detail: "Pengkodean, pendekodean, dan pemeriksaan batas RFC 9000 §18.2 parameter transport telah diimplementasikan di core.net.quic.transport_params; core-tests/net/quic/transport_params saat ini belum terverifikasi di INVENTORY.md."
+status: partial
+status_detail: "Pengkodean, pendekodean, dan pemeriksaan batas RFC 9000 §18.2 parameter transport di core.net.quic.transport_params memiliki cakupan kesesuaian interpreter parsial di core-tests/net/quic/transport_params; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/id/docs/stdlib/net/quic/transport-params"
 ---
 

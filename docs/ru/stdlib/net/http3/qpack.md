@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Сжатие заголовков QPACK (RFC 9204)"
 description: "Статическая и динамическая таблицы, кодирование целых чисел с префиксом, кодек Хаффмана, инструкции потоков кодировщика и декодировщика, а также API секций полей."
-status: unverified
-status_detail: "Адаптеры сессий core.net.http3.qpack имеют статус stable в core-tests/net/http3/qpack; детализированные наборы тестов core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} остаются непроверенными в INVENTORY.md."
+status: partial
+status_detail: "Адаптеры сессий core.net.http3.qpack стабильны в core-tests/net/http3/qpack, а детализированные наборы core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} имеют частичное покрытие в интерпретаторе; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/ru/docs/stdlib/net/http3/qpack"
 ---
 

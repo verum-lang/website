@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Độ ưu tiên HTTP (RFC 9218)"
 description: "Các giá trị H3Priority định kiểu, phân tích Priority theo Structured-Header, khung PRIORITY_UPDATE và sắp thứ tự của bộ lập lịch."
-status: unverified
-status_detail: "Phân tích cú pháp, mã hóa độ ưu tiên theo RFC 9218 và các kiểu PRIORITY_UPDATE đã được triển khai trong core.net.h3.priority; core-tests/net/h3/priority hiện chưa được kiểm chứng trong INVENTORY.md."
+status: partial
+status_detail: "Phân tích cú pháp, mã hóa độ ưu tiên theo RFC 9218 và các kiểu PRIORITY_UPDATE trong core.net.h3.priority có độ bao phủ tuân thủ một phần trên trình thông dịch trong core-tests/net/h3/priority; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "b01d457017a6e4df"
+canonicalSha256: "e8b2c9fdd46482d9"
 slug: "/vi/docs/stdlib/net/http3/priority"
 ---
 

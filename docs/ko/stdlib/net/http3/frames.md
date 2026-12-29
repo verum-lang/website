@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "HTTP/3 프레임 (RFC 9114 §7)"
 description: "모든 HTTP/3 프레임 타입의 와이어 레이아웃, 스트림 적법성 규칙, SETTINGS 식별자, 단방향 스트림 접두사 및 GOAWAY 의미론입니다."
-status: unverified
-status_detail: "HTTP/3 프레임 코덱과 스트림 타입 헬퍼는 core.net.h3.{frame, settings}에 구현되어 있습니다. core-tests/net/h3/frame은 현재 INVENTORY.md에서 미검증 상태입니다(기본 DATA, GOAWAY 및 제어 스트림 접두사 검사는 core-tests/net/h3에서 실행됨)."
+status: partial
+status_detail: "HTTP/3 프레임 코덱과 스트림 타입 헬퍼는 core.net.h3.{frame, settings}에 구현되어 있으며, core-tests/net/h3/frame 및 core-tests/net/h3에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "5fc848fb0b00798e"
+canonicalSha256: "554f70c7f67024de"
 slug: "/ko/docs/stdlib/net/http3/frames"
 ---
 

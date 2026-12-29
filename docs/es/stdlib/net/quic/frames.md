@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: Tramas QUIC (RFC 9000 §19)
 description: Disposición en el cable exacta a nivel de bytes y clasificación de cada tipo de trama QUIC en core.net.quic.frame.
-status: unverified
-status_detail: "core.net.quic.frame tiene cobertura parcial de códec en core-tests/net/quic/frame; los auxiliares de rangos ACK y ensamblado de flujos documentados aquí siguen sin verificarse."
+status: partial
+status_detail: "core.net.quic.frame cuenta con cobertura parcial de pruebas de conformidad del intérprete en core-tests/net/quic/frame y core-tests/net/quic; la cobertura de rangos ACK y de los códecs completos de carga útil se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "da9536e8f69ff16d"
+canonicalSha256: "bfd6a5ac69f4c62d"
 slug: "/es/docs/stdlib/net/quic/frames"
 ---
 

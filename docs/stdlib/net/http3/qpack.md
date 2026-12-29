@@ -2,8 +2,8 @@
 sidebar_position: 3
 title: QPACK header compression (RFC 9204)
 description: Static and dynamic tables, prefixed-integer encoding, Huffman codec, encoder and decoder stream instructions, and field section APIs.
-status: unverified
-status_detail: "core.net.http3.qpack session adapters are stable in core-tests/net/http3/qpack; granular core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} suites remain unverified in INVENTORY.md."
+status: partial
+status_detail: "core.net.http3.qpack session adapters are stable in core-tests/net/http3/qpack, and granular core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} suites carry partial interpreter coverage; native AOT parity is tracked separately."
 ---
 
 # QPACK — RFC 9204

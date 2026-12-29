@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QPACK 标头压缩（RFC 9204）"
 description: "静态表与动态表、前缀整数编码、Huffman 编解码器、编码器与解码器流指令以及字段节 API。"
-status: unverified
-status_detail: "core.net.http3.qpack 会话适配器在 core-tests/net/http3/qpack 中已稳定（stable）；细粒度的 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 测试套件在 INVENTORY.md 中仍处于未验证（unverified）状态。"
+status: partial
+status_detail: "core.net.http3.qpack 会话适配器在 core-tests/net/http3/qpack 中已稳定（stable），细粒度的 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 测试套件具备部分解释器覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/zh/docs/stdlib/net/http3/qpack"
 ---
 

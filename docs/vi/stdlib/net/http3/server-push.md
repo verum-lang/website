@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Đẩy dữ liệu từ máy chủ HTTP/3 (RFC 9114 §4.6 + §7.2.5)"
 description: "Theo dõi ngân sách PushEmitter, phát khung PUSH_PROMISE, đóng khung luồng đẩy, MAX_PUSH_ID và CANCEL_PUSH."
-status: unverified
-status_detail: "PushEmitter, PushReservation và các bộ mã hóa/giải mã khung đẩy đã được cài đặt trong core.net.h3.{push, frame}; core-tests/net/h3/push hiện chưa được xác minh trong INVENTORY.md."
+status: partial
+status_detail: "PushEmitter, PushReservation và các bộ mã hóa/giải mã khung đẩy trong core.net.h3.{push, frame} có độ bao phủ tuân thủ một phần trên trình thông dịch trong core-tests/net/h3/push và core-tests/net/h3/frame; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "ceb39deec9aa4e31"
+canonicalSha256: "432e449cc92a83cf"
 slug: "/vi/docs/stdlib/net/http3/server-push"
 ---
 

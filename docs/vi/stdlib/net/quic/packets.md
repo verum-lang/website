@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Gói tin QUIC (RFC 9000 §17)"
 description: "Bố cục gói tin tiêu đề dài và tiêu đề ngắn, Đàm phán Phiên bản, Retry, mã hóa số hiệu gói tin và quy trình xây dựng/tiếp nhận gói tin được bảo vệ."
-status: unverified
-status_detail: "Bộ mã hóa/giải mã tiêu đề gói tin, gộp gói và các quy trình TX/RX đã được triển khai trong core.net.quic.packet và core.net.quic.connection_sm.{tx, rx, coalesce, retry}; các bộ kiểm thử gói tin hiện chưa được xác minh trong INVENTORY.md."
+status: partial
+status_detail: "Bộ mã hóa/giải mã tiêu đề gói tin, gộp gói và các quy trình TX/RX/Retry có độ bao phủ tuân thủ một phần trên trình thông dịch trên core-tests/net/quic/packet và core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/vi/docs/stdlib/net/quic/packets"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Pakiety QUIC (RFC 9000 §17)"
 description: "Układy pakietów z długim i krótkim nagłówkiem, Version Negotiation, Retry, kodowanie numeru pakietu oraz chroniony potok budowania i odbioru."
-status: unverified
-status_detail: "Kodeki nagłówków pakietów, łączenie (coalescing) oraz potoki TX/RX są zaimplementowane w core.net.quic.packet oraz core.net.quic.connection_sm.{tx, rx, coalesce, retry}; zestawy testów pakietów pozostają obecnie niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "Kodeki nagłówków pakietów, łączenie (coalescing) oraz potoki TX/RX/Retry mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/quic/packet oraz core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/pl/docs/stdlib/net/quic/packets"
 ---
 

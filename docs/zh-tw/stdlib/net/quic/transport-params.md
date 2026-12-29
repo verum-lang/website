@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "QUIC 傳輸參數 (RFC 9000 §18)"
 description: "傳輸格式佈局、完整 RFC 9000 傳輸參數目錄、邊界驗證以及編碼／解碼 API。"
-status: unverified
-status_detail: "傳輸參數編碼、解碼與 RFC 9000 §18.2 邊界檢查皆已實作於 core.net.quic.transport_params；core-tests/net/quic/transport_params 在 INVENTORY.md 中目前為 unverified。"
+status: partial
+status_detail: "core.net.quic.transport_params 中的傳輸參數編碼、解碼與 RFC 9000 §18.2 邊界檢查在 core-tests/net/quic/transport_params 中具備部分直譯器一致性涵蓋；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/zh-tw/docs/stdlib/net/quic/transport-params"
 ---
 

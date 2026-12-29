@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Відновлення QUIC (RFC 9002)"
 description: "Виявлення втрат, оцінювання RTT, затримка PTO, контролери перевантаження NewReno, CUBIC і BBR, пейсинг на основі маркерного відра, діапазони ACK та DPLPMTUD."
-status: unverified
-status_detail: "Виявлення втрат, оцінювання RTT, контролери перевантаження (NewReno, CUBIC, BBR), пейсер і PmtuTracker реалізовані в core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; ці набори тестів залишаються неперевіреними в INVENTORY.md."
+status: partial
+status_detail: "Виявлення втрат, відстеження просторів номерів пакетів (PN), контролери перевантаження NewReno/CUBIC/BBR, пейсинг і PmtuTracker мають часткове покриття тестами відповідності в інтерпретаторі у core-tests/net/quic/{recovery, pacer, path_mtu}; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/uk/docs/stdlib/net/quic/recovery"
 ---
 

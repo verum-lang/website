@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: Trames QUIC (RFC 9000 §19)
 description: Disposition filaire exacte à l’octet près et classification de chaque type de trame QUIC dans core.net.quic.frame.
-status: unverified
-status_detail: "core.net.quic.frame dispose d’une couverture partielle du codec dans core-tests/net/quic/frame ; les assistants de plages ACK et d’assemblage de flux documentés ici restent non vérifiés."
+status: partial
+status_detail: "core.net.quic.frame dispose d’une couverture partielle de conformité sous l’interpréteur dans core-tests/net/quic/frame et core-tests/net/quic ; la couverture des plages ACK et du codec complet de charge utile reste suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "da9536e8f69ff16d"
+canonicalSha256: "bfd6a5ac69f4c62d"
 slug: "/fr/docs/stdlib/net/quic/frames"
 ---
 

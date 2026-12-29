@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "HTTP/3 伺服器推送 (RFC 9114 §4.6 + §7.2.5)"
 description: "PushEmitter 預算追蹤、PUSH_PROMISE 發送、推送串流分幀、MAX_PUSH_ID 與 CANCEL_PUSH。"
-status: unverified
-status_detail: "PushEmitter、PushReservation 與推送訊框編解碼器皆已實作於 core.net.h3.{push, frame}；core-tests/net/h3/push 在 INVENTORY.md 中目前為 unverified。"
+status: partial
+status_detail: "core.net.h3.{push, frame} 中的 PushEmitter、PushReservation 與推送訊框編解碼器在 core-tests/net/h3/push 與 core-tests/net/h3/frame 中具備部分直譯器一致性涵蓋；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "ceb39deec9aa4e31"
+canonicalSha256: "432e449cc92a83cf"
 slug: "/zh-tw/docs/stdlib/net/http3/server-push"
 ---
 

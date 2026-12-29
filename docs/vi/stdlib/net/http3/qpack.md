@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Nén tiêu đề QPACK (RFC 9204)"
 description: "Bảng tĩnh và bảng động, mã hóa số nguyên có tiền tố, bộ mã hóa/giải mã Huffman, chỉ thị luồng bộ mã hóa/giải mã và các API phần trường."
-status: unverified
-status_detail: "Các bộ điều hợp phiên core.net.http3.qpack ổn định trong core-tests/net/http3/qpack; các bộ kiểm thử chi tiết core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} vẫn ở trạng thái chưa xác minh trong INVENTORY.md."
+status: partial
+status_detail: "Các bộ điều hợp phiên core.net.http3.qpack đã ổn định trong core-tests/net/http3/qpack, và các bộ kiểm thử chi tiết core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} có độ bao phủ một phần trên trình thông dịch; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/vi/docs/stdlib/net/http3/qpack"
 ---
 

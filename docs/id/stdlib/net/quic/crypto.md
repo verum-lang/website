@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Kriptografi QUIC (RFC 9001)"
 description: "Derivasi rahasia awal, penyegelan dan pembukaan AEAD per paket, perlindungan header, tag integritas Retry, pembaruan kunci, dan perakitan ulang CRYPTO."
-status: unverified
-status_detail: "Primitif kriptografis QUIC, derivasi kunci, dan perakitan ulang CryptoStream telah diimplementasikan di core.net.quic.{crypto, key_update, connection_sm}; suite label kripto dan AEAD saat ini belum terverifikasi di INVENTORY.md."
+status: partial
+status_detail: "Label kripto QUIC, derivasi kunci, dan pembaruan kunci memiliki cakupan kesesuaian interpreter parsial di core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys}; core-tests/net/quic/connection_sm/aead tetap berstatus unverified."
 locale: "id"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "848a193a1eb2233b"
+canonicalSha256: "5fcaa98148884b0d"
 slug: "/id/docs/stdlib/net/quic/crypto"
 ---
 

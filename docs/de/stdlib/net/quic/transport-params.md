@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "QUIC-Transportparameter (RFC 9000 §18)"
 description: "Wire-Layout, vollständiger RFC-9000-Transportparameterkatalog, Schrankenvalidierung und Encode-/Decode-API."
-status: unverified
-status_detail: "Transportparameter-Kodierung, -Dekodierung und Schrankenprüfungen nach RFC 9000 §18.2 sind in core.net.quic.transport_params implementiert; core-tests/net/quic/transport_params ist in INVENTORY.md derzeit unverifiziert."
+status: partial
+status_detail: "Transportparameter-Kodierung, -Dekodierung und Schrankenprüfungen nach RFC 9000 §18.2 in core.net.quic.transport_params verfügen über partielle Interpreter-Konformitätsabdeckung in core-tests/net/quic/transport_params; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/de/docs/stdlib/net/quic/transport-params"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "QUIC 프레임 (RFC 9000 §19)"
 description: "core.net.quic.frame의 모든 QUIC 프레임 타입에 대한 바이트 단위 와이어 레이아웃 및 분류."
-status: unverified
-status_detail: "core.net.quic.frame은 core-tests/net/quic/frame에서 부분적인 코덱 커버리지를 보유하며, 여기에 문서화된 ACK 범위 및 스트림 조립 헬퍼는 unverified 상태입니다."
+status: partial
+status_detail: "core.net.quic.frame은 core-tests/net/quic/frame 및 core-tests/net/quic에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있으며, ACK 범위 및 전체 페이로드 코덱 커버리지는 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "da9536e8f69ff16d"
+canonicalSha256: "bfd6a5ac69f4c62d"
 slug: "/ko/docs/stdlib/net/quic/frames"
 ---
 

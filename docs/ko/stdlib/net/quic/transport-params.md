@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "QUIC 전송 매개변수 (RFC 9000 §18)"
 description: "와이어 레이아웃, 전체 RFC 9000 전송 매개변수 카탈로그, 경계 검증 및 인코딩/디코딩 API."
-status: unverified
-status_detail: "전송 매개변수 인코딩, 디코딩 및 RFC 9000 §18.2 경계 검사가 core.net.quic.transport_params에 구현되어 있습니다. core-tests/net/quic/transport_params는 현재 INVENTORY.md에서 미검증(unverified) 상태입니다."
+status: partial
+status_detail: "core.net.quic.transport_params의 전송 매개변수 인코딩, 디코딩 및 RFC 9000 §18.2 경계 검사는 core-tests/net/quic/transport_params에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/ko/docs/stdlib/net/quic/transport-params"
 ---
 

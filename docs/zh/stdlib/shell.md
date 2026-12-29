@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 类型化 Shell 脚本编程"
 description: "Verum 的类型化 Shell 脚本框架 —— sh#\"...\" ShellCommand 字面量、支持重试/超时/取消的 Executor、Pipeline 与 Transducer 组合、GitCmd/DockerCmd/KubectlCmd DSL、CBGR 管理的 FD 与锁、纯内置工具、文本工具、交互提示、进度条、信号与脚本辅助函数。"
 status: partial
-status_detail: "core.shell.escape（complete）及 core-tests/shell 中的 8 个 partial 测试套件（result、builtins、pipeline、text_utils、verify、dsl.git、dsl.docker 与 dsl.kubectl）均已通过解释器一致性测试。executor、jobs、stream 及剩余运行时/交互式子模块仍保持未验证状态；作用域化的 ShellContext 依赖注入分发已接入 core.shell.exec、ShellCommand 与 Executor。"
+status_detail: "core.shell.escape（complete）及 core-tests/shell 中的 11 个 partial 测试套件（command、context、permissions、result、builtins、pipeline、text_utils、verify、dsl.git、dsl.docker 与 dsl.kubectl）均已通过解释器一致性测试。executor、jobs、stream 及剩余运行时/交互式子模块仍保持未验证状态；作用域化的 ShellContext 依赖注入分发已接入 core.shell.exec、ShellCommand 与 Executor。"
 slug: "/zh/docs/stdlib/shell"
 locale: "zh"
 canonicalId: "stdlib/shell"
-canonicalSha256: "fc1ba9ae9950326d"
+canonicalSha256: "252976ac78274c5b"
 ---
 
 # `core.shell` — 类型化 Shell 脚本编程 {#core-shell-typed-shell-scripting}
@@ -525,6 +525,9 @@ async fn main() {
 | 子模块 | 状态 | 一致性套件 |
 | --- | --- | --- |
 | `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape)（已覆盖 `ShellFlavour` 与 `default_flavour`；`Escaper` 字符迭代方法在语言层面进行测试） |
+| `core.shell.command` | **partial** | [core-tests/shell/command](https://github.com/verum-lang/verum/tree/main/core-tests/shell/command) |
+| `core.shell.context` | **partial** | [core-tests/shell/context](https://github.com/verum-lang/verum/tree/main/core-tests/shell/context) |
+| `core.shell.permissions` | **partial** | [core-tests/shell/permissions](https://github.com/verum-lang/verum/tree/main/core-tests/shell/permissions) |
 | `core.shell.result` | **partial** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
 | `core.shell.builtins` | **partial** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
@@ -536,7 +539,7 @@ async fn main() {
 | `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`、`context`、`exec`、`glob`、`interactive`、`permissions`、`progress`、`resources`、`script`、`signal`、`transducer`、`watch` | **unverified** | 尚无独立测试套件目录 |
+| `exec`、`glob`、`interactive`、`progress`、`resources`、`script`、`signal`、`transducer`、`watch` | **unverified** | 尚无独立测试套件目录 |
 
 ## 另请参阅 {#see-also}
 

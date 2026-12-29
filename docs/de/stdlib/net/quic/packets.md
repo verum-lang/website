@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QUIC-Pakete (RFC 9000 §17)"
 description: "Long-Header- und Short-Header-Paketlayouts, Version Negotiation, Retry, Paketnummern-Kodierung und die geschützte Build-/Empfangs-Pipeline."
-status: unverified
-status_detail: "Paket-Header-Codecs, Koaleszierung und TX/RX-Pipelines sind in core.net.quic.packet und core.net.quic.connection_sm.{tx, rx, coalesce, retry} implementiert; Paket-Suiten sind in INVENTORY.md derzeit unverifiziert."
+status: partial
+status_detail: "Paket-Header-Codecs, Koaleszierung und TX/RX/Retry-Pipelines verfügen über partielle Interpreter-Konformitätsabdeckung in core-tests/net/quic/packet und core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/de/docs/stdlib/net/quic/packets"
 ---
 

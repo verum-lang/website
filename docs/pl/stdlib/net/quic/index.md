@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "core.net.quic — transport QUIC v1"
 description: "Implementacja RFC 9000, RFC 9001 i RFC 9002 w czystym Verum z typowanymi fazami połączenia, pompami UDP obsługującymi anulowanie oraz wymiennym sterowaniem przeciążeniem."
-status: regression-only
-status_detail: "Moduły wersji, identyfikatorów połączeń i błędów są stabilne w interpreterze, a kodek ramek jest częściowy; parasolowy zestaw QUIC ma status regression-only, podczas gdy pozostałe zestawy pakietów, odzyskiwania i maszyn stanów pozostają niezweryfikowane."
+status: partial
+status_detail: "Moduły wersji, identyfikatorów połączeń i błędów są stabilne w interpreterze; parasolowy zestaw QUIC oraz frame, packet, stream, transport_params, recovery, stream_sm, crypto/labels, key_update, cid_pool, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset i connection_sm.{coalesce, keys, retry, rx, tx} mają pokrycie częściowe, podczas gdy connection_sm.aead pozostaje niezweryfikowany."
 locale: "pl"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "d90096aeead28b71"
+canonicalSha256: "557d89b5ca440db1"
 slug: "/pl/docs/stdlib/net/quic"
 ---
 
@@ -261,12 +261,13 @@ połączeń używają `conn="aggregate"`.
 
 | Podmoduł | Status | Zestaw zgodności |
 | --- | --- | --- |
-| `core.net.quic` (parasolowy) | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic` (parasolowy) | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.quic.version` | **stable** | [core-tests/net/quic/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/version) |
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, stream, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{packet, stream, transport_params, recovery, stream_sm, crypto.labels, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` i `connection_sm.{coalesce, keys, retry, rx, tx}` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.connection_sm.aead` | **unverified** | [core-tests/net/quic/connection_sm/aead](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_sm/aead) |
 
 ## Zobacz także {#see-also}
 

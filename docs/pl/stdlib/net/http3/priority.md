@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Priorytety HTTP (RFC 9218)"
 description: "Typowane wartości H3Priority, parsowanie nagłówka Structured-Header Priority, ramki PRIORITY_UPDATE oraz kolejność w harmonogramie."
-status: unverified
-status_detail: "Parsowanie i kodowanie priorytetów RFC 9218 oraz typy PRIORITY_UPDATE są zaimplementowane w core.net.h3.priority; core-tests/net/h3/priority jest obecnie niezweryfikowany w INVENTORY.md."
+status: partial
+status_detail: "Parsowanie i kodowanie priorytetów RFC 9218 oraz typy PRIORITY_UPDATE w core.net.h3.priority mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/h3/priority; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "b01d457017a6e4df"
+canonicalSha256: "e8b2c9fdd46482d9"
 slug: "/pl/docs/stdlib/net/http3/priority"
 ---
 

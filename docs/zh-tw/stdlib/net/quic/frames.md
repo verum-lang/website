@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "QUIC 訊框 (RFC 9000 §19)"
 description: "core.net.quic.frame 中每種 QUIC 訊框型別的位元組精確線路佈局與分類。"
-status: unverified
-status_detail: "core.net.quic.frame 在 core-tests/net/quic/frame 中具備部分編解碼器覆蓋率；此處記錄的 ACK 範圍與串流組裝輔助函式仍為未驗證。"
+status: partial
+status_detail: "core.net.quic.frame 在 core-tests/net/quic/frame 與 core-tests/net/quic 中具備部分直譯器一致性涵蓋；ACK 範圍與完整酬載編解碼器涵蓋率仍另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "da9536e8f69ff16d"
+canonicalSha256: "bfd6a5ac69f4c62d"
 slug: "/zh-tw/docs/stdlib/net/quic/frames"
 ---
 

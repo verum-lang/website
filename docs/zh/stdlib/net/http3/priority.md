@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "HTTP 优先级（RFC 9218）"
 description: "类型化 H3Priority 值、结构化头部 Priority 解析、PRIORITY_UPDATE 帧以及调度器排序。"
-status: unverified
-status_detail: "RFC 9218 优先级解析、编码与 PRIORITY_UPDATE 类型已在 core.net.h3.priority 中实现；core-tests/net/h3/priority 在 INVENTORY.md 中当前处于未验证状态。"
+status: partial
+status_detail: "core.net.h3.priority 中的 RFC 9218 优先级解析、编码与 PRIORITY_UPDATE 类型在 core-tests/net/h3/priority 中具备部分解释器一致性覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "b01d457017a6e4df"
+canonicalSha256: "e8b2c9fdd46482d9"
 slug: "/zh/docs/stdlib/net/http3/priority"
 ---
 

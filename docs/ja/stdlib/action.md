@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC 側の Diakrisis エンアクトメント"
 description: "AC/OC 双対性の依存関係中心（DC）側の半分。ε プリミティブ、アーティキュレーション、エンアクトメント、ゲージ正規化、Kleisli モナド、有界ルディクス、および整合性監視。"
 status: partial
-status_detail: "primitives、articulation、enactments、gauge、verify、effects、ludics_lazy、および 4 つのモナドスイート（candidates、exception、pure、writer）にわたってインタプリタ適合性テストが合格しており、gauge と verify はネイティブ LLVM 証跡も備えています。ludics.vr は未検証のままであり、monads/io および monads/reader_state は関数ポインタのエフェクト境界によりブロックされたままです。"
+status_detail: "core.action の全 9 サブモジュール（primitives、articulation、enactments、gauge、verify、effects、ludics、ludics_lazy、および 4 つのモナドスイート：candidates、exception、pure、writer）にわたってインタプリタ適合性テストが合格しており、gauge と verify はネイティブ LLVM 証跡も備えています。monads/io および monads/reader_state は関数ポインタのエフェクト境界によりブロックされたままです。"
 slug: "/ja/docs/stdlib/action"
 locale: "ja"
 canonicalId: "stdlib/action"
-canonicalSha256: "3ac0a4778ed6d295"
+canonicalSha256: "2964899b29b209a9"
 ---
 
 # `core.action` — DC 側の Diakrisis エンアクトメント {#core-action-the-dc-side-diakrisis-enactments}
@@ -455,7 +455,7 @@ public type CoherenceMonitor is {
 | `gauge.vr` | **partial** | [core-tests/action/gauge](https://github.com/verum-lang/verum/tree/main/core-tests/action/gauge) |
 | `verify.vr` | **partial** | [core-tests/action/verify](https://github.com/verum-lang/verum/tree/main/core-tests/action/verify) |
 | `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
-| `ludics.vr` | **unverified** | — |
+| `ludics.vr` | **partial** | [core-tests/action/ludics](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics) |
 | `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
 | `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads)（`candidates`、`exception`、`pure`、および `writer` はインタプリタ下で合格；`io` および `reader_state` は未検証のまま） |
 

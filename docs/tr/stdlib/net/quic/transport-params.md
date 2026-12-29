@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "QUIC aktarım parametreleri (RFC 9000 §18)"
 description: "Tel yerleşimi, eksiksiz RFC 9000 aktarım parametresi kataloğu, sınır doğrulaması ve kodlama/çözme API'si."
-status: unverified
-status_detail: "Aktarım parametresi kodlama, çözme ve RFC 9000 §18.2 sınır denetimleri core.net.quic.transport_params içinde uygulanmıştır; core-tests/net/quic/transport_params şu anda INVENTORY.md içinde doğrulanmamıştır."
+status: partial
+status_detail: "core.net.quic.transport_params içindeki aktarım parametresi kodlama, çözme ve RFC 9000 §18.2 sınır denetimleri core-tests/net/quic/transport_params içinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/tr/docs/stdlib/net/quic/transport-params"
 ---
 

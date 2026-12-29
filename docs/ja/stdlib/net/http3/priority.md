@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "HTTP 優先度 (RFC 9218)"
 description: "型付き H3Priority 値、Structured-Header Priority パース、PRIORITY_UPDATE フレーム、およびスケジューラ順序付け。"
-status: unverified
-status_detail: "RFC 9218 優先度のパース、エンコード、および PRIORITY_UPDATE 型は core.net.h3.priority に実装されています。core-tests/net/h3/priority は現在 INVENTORY.md で未検証となっています。"
+status: partial
+status_detail: "core.net.h3.priority の RFC 9218 優先度のパース、エンコード、および PRIORITY_UPDATE 型は core-tests/net/h3/priority で部分的なインタプリタ適合性カバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "b01d457017a6e4df"
+canonicalSha256: "e8b2c9fdd46482d9"
 slug: "/ja/docs/stdlib/net/http3/priority"
 ---
 

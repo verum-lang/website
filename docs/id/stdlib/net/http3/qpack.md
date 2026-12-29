@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Kompresi header QPACK (RFC 9204)"
 description: "Tabel statis dan dinamis, penyandian bilangan bulat berawalan, kodek Huffman, instruksi aliran enkoder dan dekoder, serta API bagian bidang."
-status: unverified
-status_detail: "Adaptor sesi core.net.http3.qpack berstatus stable di core-tests/net/http3/qpack; rangkaian terperinci core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} masih berstatus unverified di INVENTORY.md."
+status: partial
+status_detail: "Adaptor sesi core.net.http3.qpack berstatus stable di core-tests/net/http3/qpack, dan rangkaian terperinci core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} memiliki cakupan interpreter parsial; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/id/docs/stdlib/net/http3/qpack"
 ---
 

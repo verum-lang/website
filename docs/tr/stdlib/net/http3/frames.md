@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "HTTP/3 çerçeveleri (RFC 9114 §7)"
 description: "Her HTTP/3 çerçeve türünün kablo yerleşimi, akış yasallığı kuralları, SETTINGS tanımlayıcıları, tek yönlü akış ön ekleri ve GOAWAY anlambilimi."
-status: unverified
-status_detail: "HTTP/3 çerçeve kodekleri ve akış türü yardımcıları core.net.h3.{frame, settings} içinde gerçekleştirilmiştir; core-tests/net/h3/frame şu anda INVENTORY.md içinde doğrulanmamış (unverified) durumdadır (temel DATA, GOAWAY ve denetim akışı ön ek denetimleri core-tests/net/h3 içinde çalışır)."
+status: partial
+status_detail: "HTTP/3 çerçeve kodekleri ve akış türü yardımcıları core.net.h3.{frame, settings} içinde gerçekleştirilmiştir ve core-tests/net/h3/frame ile core-tests/net/h3 içinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "5fc848fb0b00798e"
+canonicalSha256: "554f70c7f67024de"
 slug: "/tr/docs/stdlib/net/http3/frames"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: Quadros HTTP/3 (RFC 9114 §7)
 description: Layout de rede de cada tipo de quadro HTTP/3, regras de legalidade de stream, identificadores SETTINGS, prefixos de streams unidirecionais e semântica de GOAWAY.
-status: unverified
-status_detail: "Codecs de quadros HTTP/3 e auxiliares de tipo de stream estão implementados em core.net.h3.{frame, settings}; core-tests/net/h3/frame está atualmente não verificado em INVENTORY.md (verificações básicas de DATA, GOAWAY e prefixo de stream de controle executam em core-tests/net/h3)."
+status: partial
+status_detail: "Codecs de quadros HTTP/3 e auxiliares de tipo de stream estão implementados em core.net.h3.{frame, settings} e possuem cobertura parcial de conformidade no interpretador em core-tests/net/h3/frame e core-tests/net/h3; a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "5fc848fb0b00798e"
+canonicalSha256: "554f70c7f67024de"
 slug: "/pt-br/docs/stdlib/net/http3/frames"
 ---
 

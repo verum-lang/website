@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Серверная отправка HTTP/3 (RFC 9114 §4.6 + §7.2.5)"
 description: "Отслеживание бюджета PushEmitter, генерация PUSH_PROMISE, фрейминг потока отправки, MAX_PUSH_ID и CANCEL_PUSH."
-status: unverified
-status_detail: "PushEmitter, PushReservation и кодеки фреймов отправки реализованы в core.net.h3.{push, frame}; набор тестов core-tests/net/h3/push в INVENTORY.md отмечен как unverified."
+status: partial
+status_detail: "PushEmitter, PushReservation и кодеки фреймов отправки в core.net.h3.{push, frame} имеют частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/h3/push и core-tests/net/h3/frame; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "ceb39deec9aa4e31"
+canonicalSha256: "432e449cc92a83cf"
 slug: "/ru/docs/stdlib/net/http3/server-push"
 ---
 

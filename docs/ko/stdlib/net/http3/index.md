@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
 description: "QUIC 위의 순수 Verum HTTP/3 (RFC 9114), QPACK (RFC 9204), 확장 가능 우선순위 (RFC 9218), 서버 푸시, 스트리밍 및 WebTransport입니다."
 status: partial
-status_detail: "core.net.h3.error와 core.net.http3.qpack은 인터프리터에서 stable 상태입니다. 엄브렐러 net/h3 및 net/http3 스위트는 선별된 AOT 검사와 함께 partial 상태이며, 세부 QPACK, priority, frame 및 push 하위 스위트는 아직 미검증(unverified) 상태입니다."
+status_detail: "모든 HTTP/3 및 QPACK 스위트에서 인터프리터 적합성 테스트가 통과합니다. core.net.h3.error와 core.net.http3.qpack은 stable 상태이며, 엄브렐러 net/h3 및 net/http3 스위트와 frame, priority, push, qpack.*, http3/error는 partial 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "8267efc991050e70"
+canonicalSha256: "7c802feadceea130"
 slug: "/ko/docs/stdlib/net/http3"
 ---
 
@@ -153,8 +153,8 @@ fn inspect_priority() {
 | `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
 | `core.net.http3` (엄브렐러) | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
-| `core.net.h3.{frame, priority, push}` & `core.net.h3.qpack.*` | **unverified** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
-| `core.net.http3.error` | **unverified** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
+| `core.net.h3.{frame, priority, push}` & `core.net.h3.qpack.*` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3.error` | **partial** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## 함께 보기 {#see-also}
 

@@ -2,8 +2,8 @@
 sidebar_position: 6
 title: QUIC recovery (RFC 9002)
 description: Loss detection, RTT estimation, PTO backoff, NewReno, CUBIC, BBR congestion controllers, token-bucket pacing, ACK ranges, and DPLPMTUD.
-status: unverified
-status_detail: "Loss detection, RTT estimation, congestion controllers (NewReno, CUBIC, BBR), pacer, and PmtuTracker are implemented in core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; these suites remain unverified in INVENTORY.md."
+status: partial
+status_detail: "Loss detection, PN space tracking, NewReno/CUBIC/BBR congestion controllers, pacing, and PmtuTracker carry partial interpreter conformance coverage across core-tests/net/quic/{recovery, pacer, path_mtu}; native AOT parity is tracked separately."
 ---
 
 # QUIC recovery — RFC 9002

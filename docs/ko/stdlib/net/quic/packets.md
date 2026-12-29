@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QUIC 패킷 (RFC 9000 §17)"
 description: "긴 헤더 및 짧은 헤더 패킷 레이아웃, 버전 협상, Retry, 패킷 번호 코딩 및 보호된 빌드/수신 파이프라인입니다."
-status: unverified
-status_detail: "패킷 헤더 코덱, 병합(coalescing) 및 TX/RX 파이프라인은 core.net.quic.packet 및 core.net.quic.connection_sm.{tx, rx, coalesce, retry}에 구현되어 있습니다. 패킷 스위트는 현재 INVENTORY.md에서 미검증 상태입니다."
+status: partial
+status_detail: "패킷 헤더 코덱, 병합(coalescing) 및 TX/RX/Retry 파이프라인은 core-tests/net/quic/packet 및 core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry} 전반에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/ko/docs/stdlib/net/quic/packets"
 ---
 

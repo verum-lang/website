@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Frame QUIC (RFC 9000 §19)"
 description: "Tata letak kawat persis per byte dan klasifikasi setiap jenis frame QUIC di core.net.quic.frame."
-status: unverified
-status_detail: "core.net.quic.frame memiliki cakupan kodek parsial di core-tests/net/quic/frame; pembantu rentang-ACK dan perakitan-stream yang didokumentasikan di sini tetap berstatus unverified."
+status: partial
+status_detail: "core.net.quic.frame memiliki cakupan kesesuaian interpreter parsial di core-tests/net/quic/frame dan core-tests/net/quic; cakupan rentang-ACK dan kodek muatan penuh tetap dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "da9536e8f69ff16d"
+canonicalSha256: "bfd6a5ac69f4c62d"
 slug: "/id/docs/stdlib/net/quic/frames"
 ---
 

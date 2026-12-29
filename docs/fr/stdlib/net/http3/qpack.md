@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Compression d’en-têtes QPACK (RFC 9204)"
 description: "Tables statique et dynamique, encodage d’entiers préfixés, codec Huffman, instructions des flux encodeur et décodeur et API de sections de champs."
-status: unverified
-status_detail: "Les adaptateurs de session core.net.http3.qpack sont stables dans core-tests/net/http3/qpack ; les suites granulaires core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} restent non vérifiées dans INVENTORY.md."
+status: partial
+status_detail: "Les adaptateurs de session core.net.http3.qpack sont stables dans core-tests/net/http3/qpack, et les suites granulaires core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} disposent d’une couverture partielle sous l’interpréteur ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/fr/docs/stdlib/net/http3/qpack"
 ---
 

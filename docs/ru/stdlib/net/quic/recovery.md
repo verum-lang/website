@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Восстановление в QUIC (RFC 9002)"
 description: "Обнаружение потерь, оценка RTT, экспоненциальная отсрочка PTO, контроллеры перегрузки NewReno, CUBIC и BBR, пейсинг на базе ведра токенов, диапазоны ACK и DPLPMTUD."
-status: unverified
-status_detail: "Обнаружение потерь, оценка RTT, контроллеры перегрузки (NewReno, CUBIC, BBR), пейсер и PmtuTracker реализованы в core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; эти наборы тестов остаются непроверенными в INVENTORY.md."
+status: partial
+status_detail: "Обнаружение потерь, отслеживание пространств номеров пакетов (PN), контроллеры перегрузки NewReno/CUBIC/BBR, пейсинг и PmtuTracker имеют частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/quic/{recovery, pacer, path_mtu}; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/ru/docs/stdlib/net/quic/recovery"
 ---
 

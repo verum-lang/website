@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: Wypychanie przez serwer HTTP/3 (RFC 9114 §4.6 + §7.2.5)
 description: "Śledzenie budżetu PushEmitter, emisja PUSH_PROMISE, ramkowanie strumieni push, MAX_PUSH_ID oraz CANCEL_PUSH."
-status: unverified
-status_detail: "PushEmitter, PushReservation oraz kodeki ramek push są zaimplementowane w core.net.h3.{push, frame}; core-tests/net/h3/push pozostaje obecnie niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "PushEmitter, PushReservation oraz kodeki ramek push w core.net.h3.{push, frame} mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/h3/push oraz core-tests/net/h3/frame; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "ceb39deec9aa4e31"
+canonicalSha256: "432e449cc92a83cf"
 slug: "/pl/docs/stdlib/net/http3/server-push"
 ---
 

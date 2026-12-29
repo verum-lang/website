@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Paquetes QUIC (RFC 9000 §17)"
 description: "Disposiciones de paquetes con cabecera larga y cabecera corta, negociación de versiones, Retry, codificación de números de paquete y la canalización protegida de construcción/recepción."
-status: unverified
-status_detail: "Los códecs de cabeceras de paquetes, la coalescencia y las canalizaciones TX/RX están implementados en core.net.quic.packet y core.net.quic.connection_sm.{tx, rx, coalesce, retry}; las suites de paquetes siguen sin verificarse actualmente en INVENTORY.md."
+status: partial
+status_detail: "Los códecs de cabeceras de paquetes, la coalescencia y las canalizaciones TX/RX/Retry cuentan con cobertura parcial de pruebas de conformidad del intérprete en core-tests/net/quic/packet y core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; la paridad AOT nativa se sigue por separado."
 locale: "es"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/es/docs/stdlib/net/quic/packets"
 ---
 

@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "HTTP/3 sunucu itmesi (RFC 9114 §4.6 + §7.2.5)"
 description: "PushEmitter bütçe takibi, PUSH_PROMISE yayımı, itme akışı çerçeveleme, MAX_PUSH_ID ve CANCEL_PUSH."
-status: unverified
-status_detail: "PushEmitter, PushReservation ve itme çerçeve kodekleri core.net.h3.{push, frame} içinde uygulanmıştır; core-tests/net/h3/push şu anda INVENTORY.md içinde doğrulanmamıştır."
+status: partial
+status_detail: "core.net.h3.{push, frame} içindeki PushEmitter, PushReservation ve itme çerçeve kodekleri core-tests/net/h3/push ve core-tests/net/h3/frame içinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "ceb39deec9aa4e31"
+canonicalSha256: "432e449cc92a83cf"
 slug: "/tr/docs/stdlib/net/http3/server-push"
 ---
 

@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC-seitige Diakrisis-Enactments"
 description: "Die abhängigkeitszentrierte Hälfte der AC/OC-Dualität: ε-Primitive, Artikulationen, Enactments, Eichkanonisierung, Kleisli-Monaden, begrenzte Ludics und Kohärenzüberwachung."
 status: partial
-status_detail: "Interpreter-Konformitätstests bestehen über primitives, articulation, enactments, gauge, verify, effects, ludics_lazy und vier Monaden-Suiten (candidates, exception, pure, writer); gauge und verify liefern zudem native LLVM-Nachweise. ludics.vr bleibt unverifiziert, und monads/io sowie monads/reader_state bleiben durch Effekt-Schranken für Funktionszeiger blockiert."
+status_detail: "Interpreter-Konformitätstests bestehen über alle 9 Submodule von core.action hinweg (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy und vier Monaden-Suiten: candidates, exception, pure, writer); gauge und verify liefern zudem native LLVM-Nachweise. monads/io und monads/reader_state bleiben durch Effekt-Schranken für Funktionszeiger blockiert."
 slug: "/de/docs/stdlib/action"
 locale: "de"
 canonicalId: "stdlib/action"
-canonicalSha256: "3ac0a4778ed6d295"
+canonicalSha256: "2964899b29b209a9"
 ---
 
 # `core.action` — die DC-seitigen Diakrisis-Enactments {#core-action-the-dc-side-diakrisis-enactments}
@@ -579,7 +579,7 @@ Variante.
 | `gauge.vr` | **partial** | [core-tests/action/gauge](https://github.com/verum-lang/verum/tree/main/core-tests/action/gauge) |
 | `verify.vr` | **partial** | [core-tests/action/verify](https://github.com/verum-lang/verum/tree/main/core-tests/action/verify) |
 | `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
-| `ludics.vr` | **unverified** | — |
+| `ludics.vr` | **partial** | [core-tests/action/ludics](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics) |
 | `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
 | `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure` und `writer` bestehen unter dem Interpreter; `io` und `reader_state` bleiben unverifiziert) |
 

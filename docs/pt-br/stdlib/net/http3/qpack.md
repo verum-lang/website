@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Compressão de cabeçalhos QPACK (RFC 9204)"
 description: "Tabelas estática e dinâmica, codificação de inteiros prefixados, codec Huffman, instruções de fluxo de codificador e decodificador e APIs de seções de campos."
-status: unverified
-status_detail: "Os adaptadores de sessão core.net.http3.qpack são stable em core-tests/net/http3/qpack; as suítes granulares de core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} permanecem não verificadas em INVENTORY.md."
+status: partial
+status_detail: "Os adaptadores de sessão core.net.http3.qpack são estáveis em core-tests/net/http3/qpack, e as suítes granulares de core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} possuem cobertura parcial no interpretador; a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/pt-br/docs/stdlib/net/http3/qpack"
 ---
 

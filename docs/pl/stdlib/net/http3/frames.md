@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Ramki HTTP/3 (RFC 9114 §7)"
 description: "Układ przewodowy każdego typu ramki HTTP/3, reguły poprawności strumieni, identyfikatory SETTINGS, prefiksy strumieni jednokierunkowych oraz semantyka GOAWAY."
-status: unverified
-status_detail: "Kodeki ramek HTTP/3 oraz pomocniki typów strumieni są zaimplementowane w core.net.h3.{frame, settings}; zestaw core-tests/net/h3/frame jest obecnie niezweryfikowany w INVENTORY.md (podstawowe sprawdzenia DATA, GOAWAY i prefiksu strumienia sterującego działają w core-tests/net/h3)."
+status: partial
+status_detail: "Kodeki ramek HTTP/3 oraz pomocniki typów strumieni są zaimplementowane w core.net.h3.{frame, settings} i mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/h3/frame oraz core-tests/net/h3; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "5fc848fb0b00798e"
+canonicalSha256: "554f70c7f67024de"
 slug: "/pl/docs/stdlib/net/http3/frames"
 ---
 

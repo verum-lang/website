@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "QUIC-Wiederherstellung (RFC 9002)"
 description: "Verlusterkennung, RTT-Schätzung, PTO-Back-off, Überlastungsregler NewReno, CUBIC und BBR, Token-Bucket-Pacing, ACK-Bereiche und DPLPMTUD."
-status: unverified
-status_detail: "Verlusterkennung, RTT-Schätzung, Überlastungsregler (NewReno, CUBIC, BBR), Pacer und PmtuTracker sind in core.net.quic.{recovery, pacer, path_mtu, ack_ranges} implementiert; diese Suiten sind in INVENTORY.md noch nicht verifiziert."
+status: partial
+status_detail: "Verlusterkennung, PN-Raum-Verfolgung, NewReno/CUBIC/BBR-Überlastungsregler, Pacing und PmtuTracker verfügen über partielle Interpreter-Konformitätsabdeckung in core-tests/net/quic/{recovery, pacer, path_mtu}; native AOT-Parität wird separat verfolgt."
 locale: "de"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/de/docs/stdlib/net/quic/recovery"
 ---
 

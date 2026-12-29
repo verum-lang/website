@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Кадры HTTP/3 (RFC 9114 §7)"
 description: "Сетевая раскладка каждого типа кадра HTTP/3, правила допустимости потоков, идентификаторы SETTINGS, префиксы однонаправленных потоков и семантика GOAWAY."
-status: unverified
-status_detail: "Кодеки кадров HTTP/3 и вспомогательные средства типов потоков реализованы в core.net.h3.{frame, settings}; набор core-tests/net/h3/frame в настоящее время не подтверждён в INVENTORY.md (базовые проверки DATA, GOAWAY и префиксов управляющего потока выполняются в core-tests/net/h3)."
+status: partial
+status_detail: "Кодеки кадров HTTP/3 и вспомогательные средства типов потоков реализованы в core.net.h3.{frame, settings} и имеют частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/h3/frame и core-tests/net/h3; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "5fc848fb0b00798e"
+canonicalSha256: "554f70c7f67024de"
 slug: "/ru/docs/stdlib/net/http3/frames"
 ---
 

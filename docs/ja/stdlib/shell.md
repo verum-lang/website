@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 型付きシェルスクリプト"
 description: "Verum の型付きシェルスクリプトフレームワーク — sh#\"...\" ShellCommand リテラル、リトライ・タイムアウト・キャンセル対応の Executor、Pipeline と Transducer の合成、GitCmd/DockerCmd/KubectlCmd DSL、CBGR 管理 FD とロック、純粋組み込み関数、テキストユーティリティ、プロンプト、プログレス、シグナル、およびスクリプトヘルパー。"
 status: partial
-status_detail: "インタプリタ適合性テストは core.shell.escape（complete）および core-tests/shell の 8 個の部分的スイート（result、builtins、pipeline、text_utils、verify、dsl.git、dsl.docker、および dsl.kubectl）で合格しています。executor、jobs、stream、および残りのランタイム／対話型サブモジュールは未検証のままです。スコープ付き ShellContext DI ディスパッチは core.shell.exec、ShellCommand、および Executor に配線されています。"
+status_detail: "インタプリタ適合性テストは core.shell.escape（complete）および core-tests/shell の 11 個の部分的スイート（command、context、permissions、result、builtins、pipeline、text_utils、verify、dsl.git、dsl.docker、および dsl.kubectl）で合格しています。executor、jobs、stream、および残りのランタイム／対話型サブモジュールは未検証のままです。スコープ付き ShellContext DI ディスパッチは core.shell.exec、ShellCommand、および Executor に配線されています。"
 slug: "/ja/docs/stdlib/shell"
 locale: "ja"
 canonicalId: "stdlib/shell"
-canonicalSha256: "fc1ba9ae9950326d"
+canonicalSha256: "252976ac78274c5b"
 ---
 
 # `core.shell` — 型付きシェルスクリプト {#core-shell-typed-shell-scripting}
@@ -525,6 +525,9 @@ async fn main() {
 | サブモジュール | ステータス | 適合性スイート |
 | --- | --- | --- |
 | `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape)（`ShellFlavour` と `default_flavour` をカバー；`Escaper` 文字イテレーションメソッドは言語レベルでテスト） |
+| `core.shell.command` | **partial** | [core-tests/shell/command](https://github.com/verum-lang/verum/tree/main/core-tests/shell/command) |
+| `core.shell.context` | **partial** | [core-tests/shell/context](https://github.com/verum-lang/verum/tree/main/core-tests/shell/context) |
+| `core.shell.permissions` | **partial** | [core-tests/shell/permissions](https://github.com/verum-lang/verum/tree/main/core-tests/shell/permissions) |
 | `core.shell.result` | **partial** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
 | `core.shell.builtins` | **partial** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
@@ -536,7 +539,7 @@ async fn main() {
 | `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | 独立したスイートディレクトリはまだありません |
+| `exec`, `glob`, `interactive`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | 独立したスイートディレクトリはまだありません |
 
 ## 関連項目 {#see-also}
 

@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "QUIC 恢复（RFC 9002）"
 description: "丢包检测、RTT 估算、PTO 退避、NewReno / CUBIC / BBR 拥塞控制器、令牌桶速率控制（pacing）、ACK 范围以及 DPLPMTUD。"
-status: unverified
-status_detail: "丢包检测、RTT 估算、拥塞控制器（NewReno、CUBIC、BBR）、pacer 与 PmtuTracker 实现于 core.net.quic.{recovery, pacer, path_mtu, ack_ranges}；这些测试套件在 INVENTORY.md 中仍处于未验证（unverified）状态。"
+status: partial
+status_detail: "丢包检测、PN 空间追踪、NewReno/CUBIC/BBR 拥塞控制器、速率控制与 PmtuTracker 在 core-tests/net/quic/{recovery, pacer, path_mtu} 中具备部分解释器一致性覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/zh/docs/stdlib/net/quic/recovery"
 ---
 

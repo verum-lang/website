@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Criptografia QUIC (RFC 9001)"
 description: "Derivação de segredo inicial, selagem e abertura AEAD por pacote, proteção de cabeçalho, tag de integridade Retry, atualização de chaves e remontagem de CRYPTO."
-status: unverified
-status_detail: "Primitivas criptográficas QUIC, derivação de chaves e remontagem de CryptoStream estão implementadas em core.net.quic.{crypto, key_update, connection_sm}; suítes de rótulos criptográficos e AEAD permanecem atualmente não verificadas em INVENTORY.md."
+status: partial
+status_detail: "Rótulos criptográficos QUIC, derivação de chaves e atualização de chaves possuem cobertura parcial de conformidade no interpretador em core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys}; core-tests/net/quic/connection_sm/aead permanece não verificada."
 locale: "pt-br"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "848a193a1eb2233b"
+canonicalSha256: "5fcaa98148884b0d"
 slug: "/pt-br/docs/stdlib/net/quic/crypto"
 ---
 

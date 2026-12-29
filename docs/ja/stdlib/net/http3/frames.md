@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "HTTP/3 フレーム (RFC 9114 §7)"
 description: "すべての HTTP/3 フレーム型のワイヤレイアウト、ストリームの正当性規則、SETTINGS 識別子、単方向ストリームプレフィックス、および GOAWAY セマンティクス。"
-status: unverified
-status_detail: "HTTP/3 フレームコーデックおよびストリーム型ヘルパーは core.net.h3.{frame, settings} に実装されています。core-tests/net/h3/frame は現在 INVENTORY.md 上で未検証（unverified）です（基本的な DATA、GOAWAY、および制御ストリームプレフィックスのチェックは core-tests/net/h3 で実行されています）。"
+status: partial
+status_detail: "HTTP/3 フレームコーデックおよびストリーム型ヘルパーは core.net.h3.{frame, settings} に実装されており、core-tests/net/h3/frame および core-tests/net/h3 で部分的なインタプリタ適合性カバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "5fc848fb0b00798e"
+canonicalSha256: "554f70c7f67024de"
 slug: "/ja/docs/stdlib/net/http3/frames"
 ---
 

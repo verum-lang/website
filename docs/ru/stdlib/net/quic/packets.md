@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Пакеты QUIC (RFC 9000 §17)"
 description: "Форматы пакетов с длинным и коротким заголовком, Version Negotiation, Retry, кодирование номеров пакетов и защищённый конвейер сборки и приёма."
-status: unverified
-status_detail: "Кодеки заголовков пакетов, объединение пакетов и конвейеры TX/RX реализованы в core.net.quic.packet и core.net.quic.connection_sm.{tx, rx, coalesce, retry}; наборы тестов пакетов в настоящее время не подтверждены в INVENTORY.md."
+status: partial
+status_detail: "Кодеки заголовков пакетов, объединение пакетов и конвейеры TX/RX/Retry имеют частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/quic/packet и core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/ru/docs/stdlib/net/quic/packets"
 ---
 

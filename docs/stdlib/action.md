@@ -3,7 +3,7 @@ sidebar_position: 25
 title: "core.action — DC-side Diakrisis enactments"
 description: "The Dependency-Centric half of the AC/OC duality: ε-primitives, articulations, enactments, gauge canonicalisation, Kleisli monads, bounded ludics, and coherence monitoring."
 status: partial
-status_detail: "Interpreter conformance tests pass across primitives, articulation, enactments, gauge, verify, effects, ludics_lazy, and four monad suites (candidates, exception, pure, writer); gauge and verify also carry native LLVM evidence. ludics.vr remains unverified, and monads/io and monads/reader_state remain blocked on function-pointer effect bounds."
+status_detail: "Interpreter conformance tests pass across all 9 submodules of core.action (primitives, articulation, enactments, gauge, verify, effects, ludics, ludics_lazy, and four monad suites: candidates, exception, pure, writer); gauge and verify also carry native LLVM evidence. monads/io and monads/reader_state remain blocked on function-pointer effect bounds."
 slug: /docs/stdlib/action
 ---
 
@@ -576,7 +576,7 @@ or import only the variant you need.
 | `gauge.vr` | **partial** | [core-tests/action/gauge](https://github.com/verum-lang/verum/tree/main/core-tests/action/gauge) |
 | `verify.vr` | **partial** | [core-tests/action/verify](https://github.com/verum-lang/verum/tree/main/core-tests/action/verify) |
 | `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
-| `ludics.vr` | **unverified** | — |
+| `ludics.vr` | **partial** | [core-tests/action/ludics](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics) |
 | `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
 | `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure`, and `writer` pass under the interpreter; `io` and `reader_state` remain unverified) |
 

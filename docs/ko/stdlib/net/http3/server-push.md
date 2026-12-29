@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "HTTP/3 서버 푸시 (RFC 9114 §4.6 + §7.2.5)"
 description: "PushEmitter 예산 추적, PUSH_PROMISE 방출, 푸시 스트림 프레이밍, MAX_PUSH_ID 및 CANCEL_PUSH."
-status: unverified
-status_detail: "PushEmitter, PushReservation 및 푸시 프레임 코덱이 core.net.h3.{push, frame}에 구현되어 있습니다. core-tests/net/h3/push는 현재 INVENTORY.md에서 미검증(unverified) 상태입니다."
+status: partial
+status_detail: "core.net.h3.{push, frame}의 PushEmitter, PushReservation 및 푸시 프레임 코덱은 core-tests/net/h3/push 및 core-tests/net/h3/frame에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "ceb39deec9aa4e31"
+canonicalSha256: "432e449cc92a83cf"
 slug: "/ko/docs/stdlib/net/http3/server-push"
 ---
 

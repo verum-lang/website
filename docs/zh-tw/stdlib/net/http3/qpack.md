@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QPACK 標頭壓縮 (RFC 9204)"
 description: "靜態與動態表、前綴整數編碼、霍夫曼編解碼器、編碼器與解碼器串流指令，以及欄位區段 API。"
-status: unverified
-status_detail: "core.net.http3.qpack 工作階段配接器在 core-tests/net/http3/qpack 中為 stable；細粒度的 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 測試套件在 INVENTORY.md 中仍為 unverified。"
+status: partial
+status_detail: "core.net.http3.qpack 工作階段配接器在 core-tests/net/http3/qpack 中為 stable，細粒度的 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 測試套件具備部分直譯器涵蓋；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/zh-tw/docs/stdlib/net/http3/qpack"
 ---
 

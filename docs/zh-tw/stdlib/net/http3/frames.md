@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "HTTP/3 訊框（RFC 9114 §7）"
 description: "每種 HTTP/3 訊框型別的線路配置、串流合法性規則、SETTINGS 識別碼、單向串流前綴與 GOAWAY 語意。"
-status: unverified
-status_detail: "HTTP/3 訊框編解碼器與串流型別輔助函式已實作於 core.net.h3.{frame, settings}；core-tests/net/h3/frame 目前在 INVENTORY.md 中為未驗證狀態（基本 DATA、GOAWAY 與控制串流前綴檢查於 core-tests/net/h3 中執行）。"
+status: partial
+status_detail: "HTTP/3 訊框編解碼器與串流型別輔助函式已實作於 core.net.h3.{frame, settings}，並在 core-tests/net/h3/frame 與 core-tests/net/h3 中具備部分直譯器一致性涵蓋；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "5fc848fb0b00798e"
+canonicalSha256: "554f70c7f67024de"
 slug: "/zh-tw/docs/stdlib/net/http3/frames"
 ---
 

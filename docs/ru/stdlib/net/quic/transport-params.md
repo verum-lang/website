@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Параметры транспорта QUIC (RFC 9000 §18)"
 description: "Сетевой формат, полный каталог транспортных параметров RFC 9000, проверка границ и API кодирования и декодирования."
-status: unverified
-status_detail: "Кодирование и декодирование транспортных параметров, а также проверки границ по RFC 9000 §18.2 реализованы в core.net.quic.transport_params; набор тестов core-tests/net/quic/transport_params в INVENTORY.md отмечен как unverified."
+status: partial
+status_detail: "Кодирование и декодирование транспортных параметров, а также проверки границ по RFC 9000 §18.2 в core.net.quic.transport_params имеют частичное покрытие тестами соответствия в интерпретаторе в core-tests/net/quic/transport_params; паритет нативного AOT отслеживается отдельно."
 locale: "ru"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/ru/docs/stdlib/net/quic/transport-params"
 ---
 

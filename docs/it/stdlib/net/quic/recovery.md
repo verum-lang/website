@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Ripristino QUIC (RFC 9002)"
 description: "Rilevamento delle perdite, stima dell'RTT, backoff PTO, controllori di congestione NewReno, CUBIC e BBR, pacing a token bucket, intervalli ACK e DPLPMTUD."
-status: unverified
-status_detail: "Rilevamento delle perdite, stima dell'RTT, controllori di congestione (NewReno, CUBIC, BBR), pacer e PmtuTracker sono implementati in core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; queste suite restano non verificate in INVENTORY.md."
+status: partial
+status_detail: "Rilevamento delle perdite, tracciamento dello spazio PN, controllori di congestione NewReno/CUBIC/BBR, pacing e PmtuTracker dispongono di copertura parziale di conformità nell'interprete in core-tests/net/quic/{recovery, pacer, path_mtu}; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/it/docs/stdlib/net/quic/recovery"
 ---
 

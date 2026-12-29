@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QUIC 封包 (RFC 9000 §17)"
 description: "長標頭與短標頭封包佈局、版本協商、Retry、封包編號編碼與受保護建構／接收管線。"
-status: unverified
-status_detail: "封包標頭編解碼器、合併與 TX/RX 管線已實作於 core.net.quic.packet 與 core.net.quic.connection_sm.{tx, rx, coalesce, retry}；封包測試套件目前在 INVENTORY.md 中為未驗證狀態。"
+status: partial
+status_detail: "封包標頭編解碼器、合併與 TX/RX/Retry 管線在 core-tests/net/quic/packet 與 core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry} 中具備部分直譯器一致性涵蓋；原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/zh-tw/docs/stdlib/net/quic/packets"
 ---
 

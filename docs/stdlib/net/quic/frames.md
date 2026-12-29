@@ -2,8 +2,8 @@
 sidebar_position: 2
 title: QUIC frames (RFC 9000 §19)
 description: Byte-exact wire layout and classification of every QUIC frame type in core.net.quic.frame.
-status: unverified
-status_detail: "core.net.quic.frame has partial codec coverage in core-tests/net/quic/frame; ACK-range and stream-assembly helpers documented here remain unverified."
+status: partial
+status_detail: "core.net.quic.frame carries partial interpreter conformance coverage in core-tests/net/quic/frame and core-tests/net/quic; ACK-range and full payload-codec coverage remains tracked separately."
 ---
 
 # QUIC frames — RFC 9000 §19

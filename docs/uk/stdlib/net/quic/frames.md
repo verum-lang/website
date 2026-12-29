@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Кадри QUIC (RFC 9000 §19)"
 description: "Побайтовий дротовий формат і класифікація кожного типу кадру QUIC у core.net.quic.frame."
-status: unverified
-status_detail: "core.net.quic.frame має часткове (partial) покриття кодека в core-tests/net/quic/frame; документовані тут допоміжні засоби для діапазонів ACK і складання потоків залишаються неверифікованими (unverified)."
+status: partial
+status_detail: "core.net.quic.frame має часткове покриття тестами відповідності в інтерпретаторі у core-tests/net/quic/frame і core-tests/net/quic; покриття діапазонів ACK та повних кодеків корисного навантаження відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "da9536e8f69ff16d"
+canonicalSha256: "bfd6a5ac69f4c62d"
 slug: "/uk/docs/stdlib/net/quic/frames"
 ---
 

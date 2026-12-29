@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "HTTP önceliği (RFC 9218)"
 description: "Türlendirilmiş H3Priority değerleri, Structured-Header Priority ayrıştırma, PRIORITY_UPDATE çerçeveleri ve zamanlayıcı sıralaması."
-status: unverified
-status_detail: "RFC 9218 öncelik ayrıştırma, kodlama ve PRIORITY_UPDATE türleri core.net.h3.priority içinde uygulanmıştır; core-tests/net/h3/priority şu anda INVENTORY.md içinde doğrulanmamış durumdadır."
+status: partial
+status_detail: "core.net.h3.priority içindeki RFC 9218 öncelik ayrıştırma, kodlama ve PRIORITY_UPDATE türleri core-tests/net/h3/priority içinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "b01d457017a6e4df"
+canonicalSha256: "e8b2c9fdd46482d9"
 slug: "/tr/docs/stdlib/net/http3/priority"
 ---
 

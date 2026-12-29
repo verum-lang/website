@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QPACK başlık sıkıştırması (RFC 9204)"
 description: "Statik ve dinamik tablolar, ön ekli tamsayı kodlaması, Huffman kodeği, kodlayıcı ve kod çözücü akış yönergeleri ile alan bölümü API'leri."
-status: unverified
-status_detail: "core.net.http3.qpack oturum bağdaştırıcıları core-tests/net/http3/qpack içinde kararlıdır (stable); ayrıntılı core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} paketleri INVENTORY.md içinde doğrulanmamış durumdadır."
+status: partial
+status_detail: "core.net.http3.qpack oturum bağdaştırıcıları core-tests/net/http3/qpack içinde kararlıdır; ayrıntılı core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} paketleri ise kısmi yorumlayıcı kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/tr/docs/stdlib/net/http3/qpack"
 ---
 

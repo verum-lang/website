@@ -2,8 +2,8 @@
 sidebar_position: 5
 title: QUIC transport parameters (RFC 9000 §18)
 description: Wire layout, complete RFC 9000 transport-parameter catalogue, bounds validation, and encode/decode API.
-status: unverified
-status_detail: "Transport parameter encoding, decoding, and RFC 9000 §18.2 bounds checks are implemented in core.net.quic.transport_params; core-tests/net/quic/transport_params is currently unverified in INVENTORY.md."
+status: partial
+status_detail: "Transport parameter encoding, decoding, and RFC 9000 §18.2 bounds checks in core.net.quic.transport_params carry partial interpreter conformance coverage in core-tests/net/quic/transport_params; native AOT parity is tracked separately."
 ---
 
 # QUIC transport parameters — RFC 9000 §18

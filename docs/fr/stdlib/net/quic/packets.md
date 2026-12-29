@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: Paquets QUIC (RFC 9000 §17)
 description: "Dispositions des paquets à en-tête long et court, négociation de version, Retry, codage des numéros de paquet et pipeline protégé de construction et de réception."
-status: unverified
-status_detail: "Les codecs d’en-tête de paquet, le regroupement et les pipelines TX/RX sont implémentés dans core.net.quic.packet et core.net.quic.connection_sm.{tx, rx, coalesce, retry} ; les suites de paquets ne sont actuellement pas vérifiées dans INVENTORY.md."
+status: partial
+status_detail: "Les codecs d’en-tête de paquet, le regroupement et les pipelines TX/RX/Retry disposent d’une couverture partielle de conformité sous l’interpréteur dans core-tests/net/quic/packet et core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry} ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/fr/docs/stdlib/net/quic/packets"
 ---
 

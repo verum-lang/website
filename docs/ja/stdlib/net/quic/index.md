@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "core.net.quic — QUIC v1 トランスポート"
 description: "型付き接続フェーズ、キャンセル対応 UDP ポンプ、およびプラガブルな輻輳制御を備えた RFC 9000、RFC 9001、および RFC 9002 の純粋 Verum 実装。"
-status: regression-only
-status_detail: "version、connection-ID、および error モジュールはインタプリタ下で stable であり、フレームコーデックは partial です。アンブレラ QUIC スイートは regression-only であり、残りのパケット、リカバリ、および状態機械スイートは未検証のままです。"
+status: partial
+status_detail: "version、connection-ID、および error モジュールはインタプリタ下で stable です。アンブレラ QUIC スイートに加えて frame、packet、stream、transport_params、recovery、stream_sm、crypto/labels、key_update、cid_pool、lb_cid、multipath、pacer、path、path_mtu、idle_timeout、address_token、stateless_reset、および connection_sm.{coalesce, keys, retry, rx, tx} は部分的なカバレッジを備えており、connection_sm.aead は未検証のままです。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "d90096aeead28b71"
+canonicalSha256: "557d89b5ca440db1"
 slug: "/ja/docs/stdlib/net/quic"
 ---
 
@@ -231,12 +231,13 @@ fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
 
 | サブモジュール | ステータス | 適合性スイート |
 | --- | --- | --- |
-| `core.net.quic`（アンブレラ） | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic`（アンブレラ） | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.quic.version` | **stable** | [core-tests/net/quic/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/version) |
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, stream, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{packet, stream, transport_params, recovery, stream_sm, crypto.labels, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` & `connection_sm.{coalesce, keys, retry, rx, tx}` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.connection_sm.aead` | **unverified** | [core-tests/net/quic/connection_sm/aead](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_sm/aead) |
 
 ## 関連項目 {#see-also}
 

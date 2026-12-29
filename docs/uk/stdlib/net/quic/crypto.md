@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Криптографія QUIC (RFC 9001)"
 description: "Виведення початкових секретів, попакетне запечатування й розпечатування AEAD, захист заголовка, тег цілісності Retry, оновлення ключів і повторне складання CRYPTO."
-status: unverified
-status_detail: "Криптографічні примітиви QUIC, виведення ключів і повторне складання CryptoStream реалізовані в core.net.quic.{crypto, key_update, connection_sm}; набори тестів міток шифрування й AEAD наразі залишаються неверифікованими в INVENTORY.md."
+status: partial
+status_detail: "Мітки шифрування QUIC, виведення ключів і оновлення ключів мають часткове покриття тестами відповідності в інтерпретаторі у core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys}; набір core-tests/net/quic/connection_sm/aead залишається неперевіреним."
 locale: "uk"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "848a193a1eb2233b"
+canonicalSha256: "5fcaa98148884b0d"
 slug: "/uk/docs/stdlib/net/quic/crypto"
 ---
 

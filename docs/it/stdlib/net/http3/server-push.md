@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Server push HTTP/3 (RFC 9114 §4.6 + §7.2.5)"
 description: "Tracciamento del budget PushEmitter, emissione di PUSH_PROMISE, framing dello stream di push, MAX_PUSH_ID e CANCEL_PUSH."
-status: unverified
-status_detail: "PushEmitter, PushReservation e i codec dei frame di push sono implementati in core.net.h3.{push, frame}; core-tests/net/h3/push risulta attualmente non verificato in INVENTORY.md."
+status: partial
+status_detail: "PushEmitter, PushReservation e i codec dei frame di push in core.net.h3.{push, frame} dispongono di copertura parziale di conformità nell'interprete in core-tests/net/h3/push e core-tests/net/h3/frame; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "ceb39deec9aa4e31"
+canonicalSha256: "432e449cc92a83cf"
 slug: "/it/docs/stdlib/net/http3/server-push"
 ---
 

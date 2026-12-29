@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QUIC 数据包（RFC 9000 §17）"
 description: "长标头与短标头数据包布局、版本协商、Retry、数据包编号编码以及受保护的构建/接收流水线。"
-status: unverified
-status_detail: "数据包标头编解码器、合并以及 TX/RX 流水线已在 core.net.quic.packet 与 core.net.quic.connection_sm.{tx, rx, coalesce, retry} 中实现；数据包测试套件目前在 INVENTORY.md 中尚未验证。"
+status: partial
+status_detail: "数据包标头编解码器、合并以及 TX/RX/Retry 流水线在 core-tests/net/quic/packet 与 core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry} 中具备部分解释器一致性覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/zh/docs/stdlib/net/quic/packets"
 ---
 

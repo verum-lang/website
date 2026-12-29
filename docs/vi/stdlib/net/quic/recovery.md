@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Phục hồi QUIC (RFC 9002)"
 description: "Phát hiện mất gói, ước lượng RTT, lùi PTO, các bộ điều khiển tắc nghẽn NewReno, CUBIC, BBR, điều tốc kiểu xô thẻ (token-bucket), khoảng ACK và DPLPMTUD."
-status: unverified
-status_detail: "Phát hiện mất gói, ước lượng RTT, các bộ điều khiển tắc nghẽn (NewReno, CUBIC, BBR), bộ điều tốc và PmtuTracker được hiện thực trong core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; các bộ kiểm thử này vẫn ở trạng thái chưa xác minh trong INVENTORY.md."
+status: partial
+status_detail: "Phát hiện mất gói, theo dõi không gian PN, các bộ điều khiển tắc nghẽn NewReno/CUBIC/BBR, điều tốc (pacing) và PmtuTracker có độ bao phủ tuân thủ một phần trên trình thông dịch trên core-tests/net/quic/{recovery, pacer, path_mtu}; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/vi/docs/stdlib/net/quic/recovery"
 ---
 

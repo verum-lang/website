@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
 description: "QUIC 上の純粋 Verum 実装の HTTP/3（RFC 9114）、QPACK（RFC 9204）、拡張優先度（RFC 9218）、サーバープッシュ、ストリーミング、および WebTransport。"
 status: partial
-status_detail: "core.net.h3.error と core.net.http3.qpack はインタプリタ下で stable です。アンブレラの net/h3 および net/http3 スイートは対象を絞った AOT チェック付きで partial であり、細分化された QPACK、優先度、フレーム、およびプッシュの各サブスイートは未検証のままです。"
+status_detail: "インタプリタ適合性テストはすべての HTTP/3 および QPACK スイートで合格しています：core.net.h3.error と core.net.http3.qpack は stable であり、アンブレラの net/h3 および net/http3 スイートに加えて frame、priority、push、qpack.*、および http3/error は部分的なカバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "8267efc991050e70"
+canonicalSha256: "7c802feadceea130"
 slug: "/ja/docs/stdlib/net/http3"
 ---
 
@@ -153,8 +153,8 @@ fn inspect_priority() {
 | `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
 | `core.net.http3`（アンブレラ） | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
-| `core.net.h3.{frame, priority, push}` & `core.net.h3.qpack.*` | **unverified** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
-| `core.net.http3.error` | **unverified** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
+| `core.net.h3.{frame, priority, push}` & `core.net.h3.qpack.*` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3.error` | **partial** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## 関連項目 {#see-also}
 

@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Parâmetros de transporte QUIC (RFC 9000 §18)"
 description: "Layout na rede, catálogo completo de parâmetros de transporte da RFC 9000, validação de limites e API de codificação/decodificação."
-status: unverified
-status_detail: "A codificação, decodificação e verificações de limites da RFC 9000 §18.2 para parâmetros de transporte estão implementadas em core.net.quic.transport_params; core-tests/net/quic/transport_params permanece atualmente não verificada em INVENTORY.md."
+status: partial
+status_detail: "A codificação, decodificação e verificações de limites da RFC 9000 §18.2 para parâmetros de transporte em core.net.quic.transport_params possuem cobertura parcial de conformidade no interpretador em core-tests/net/quic/transport_params; a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/pt-br/docs/stdlib/net/quic/transport-params"
 ---
 

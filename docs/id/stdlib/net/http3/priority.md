@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "Prioritas HTTP (RFC 9218)"
 description: "Nilai H3Priority bertipe, penguraian Priority Structured-Header, bingkai PRIORITY_UPDATE, dan pengurutan penjadwal."
-status: unverified
-status_detail: "Penguraian prioritas RFC 9218, pengenkodean, dan tipe PRIORITY_UPDATE diimplementasikan di core.net.h3.priority; core-tests/net/h3/priority saat ini berstatus unverified di INVENTORY.md."
+status: partial
+status_detail: "Penguraian prioritas RFC 9218, pengenkodean, dan tipe PRIORITY_UPDATE di core.net.h3.priority memiliki cakupan kesesuaian interpreter parsial di core-tests/net/h3/priority; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "b01d457017a6e4df"
+canonicalSha256: "e8b2c9fdd46482d9"
 slug: "/id/docs/stdlib/net/http3/priority"
 ---
 

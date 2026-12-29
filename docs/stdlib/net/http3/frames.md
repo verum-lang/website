@@ -2,8 +2,8 @@
 sidebar_position: 2
 title: HTTP/3 frames (RFC 9114 §7)
 description: Wire layout of every HTTP/3 frame type, stream legality rules, SETTINGS identifiers, unidirectional stream prefixes, and GOAWAY semantics.
-status: unverified
-status_detail: "HTTP/3 frame codecs and stream-type helpers are implemented in core.net.h3.{frame, settings}; core-tests/net/h3/frame is currently unverified in INVENTORY.md (basic DATA, GOAWAY, and control-stream prefix checks run in core-tests/net/h3)."
+status: partial
+status_detail: "HTTP/3 frame codecs and stream-type helpers are implemented in core.net.h3.{frame, settings} and carry partial interpreter conformance coverage in core-tests/net/h3/frame and core-tests/net/h3; native AOT parity is tracked separately."
 ---
 
 # HTTP/3 frames — RFC 9114 §7

@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QPACK 헤더 압축 (RFC 9204)"
 description: "정적 및 동적 테이블, 접두사 정수 인코딩, 허프만 코덱, 인코더 및 디코더 스트림 명령, 그리고 필드 섹션 API."
-status: unverified
-status_detail: "core.net.http3.qpack 세션 어댑터는 core-tests/net/http3/qpack에서 stable 상태이며, 세분화된 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 스위트는 INVENTORY.md에서 미검증 상태입니다."
+status: partial
+status_detail: "core.net.http3.qpack 세션 어댑터는 core-tests/net/http3/qpack에서 stable 상태이며, 세분화된 core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} 스위트는 부분적인 인터프리터 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/ko/docs/stdlib/net/http3/qpack"
 ---
 

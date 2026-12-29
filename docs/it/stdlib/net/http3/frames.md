@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: Frame HTTP/3 (RFC 9114 §7)
 description: Layout su filo di ogni tipo di frame HTTP/3, regole di legalità dei flussi, identificatori SETTINGS, prefissi dei flussi unidirezionali e semantica di GOAWAY.
-status: unverified
-status_detail: "I codec dei frame HTTP/3 e gli helper dei tipi di flusso sono implementati in core.net.h3.{frame, settings}; core-tests/net/h3/frame risulta attualmente non verificato in INVENTORY.md (i controlli di base su DATA, GOAWAY e sul prefisso del flusso di controllo vengono eseguiti in core-tests/net/h3)."
+status: partial
+status_detail: "I codec dei frame HTTP/3 e gli helper dei tipi di flusso sono implementati in core.net.h3.{frame, settings} e dispongono di copertura parziale di conformità nell'interprete in core-tests/net/h3/frame e core-tests/net/h3; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "5fc848fb0b00798e"
+canonicalSha256: "554f70c7f67024de"
 slug: "/it/docs/stdlib/net/http3/frames"
 ---
 

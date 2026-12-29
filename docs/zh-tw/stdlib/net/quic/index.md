@@ -2,11 +2,11 @@
 sidebar_position: 1
 title: "core.net.quic — QUIC v1 傳輸層"
 description: "純 Verum 實作的 RFC 9000、RFC 9001 與 RFC 9002，具備具型別連線階段、可感知取消的 UDP 幫浦與可插拔壅塞控制。"
-status: regression-only
-status_detail: "版本、連線 ID 與錯誤模組在直譯器下為穩定狀態，訊框編解碼器為部分涵蓋；傘狀 QUIC 測試套件為 regression-only，而其餘封包、復原與狀態機測試套件仍為未驗證狀態。"
+status: partial
+status_detail: "版本、連線 ID 與錯誤模組在直譯器下為穩定狀態；傘狀 QUIC 測試套件以及 frame、packet、stream、transport_params、recovery、stream_sm、crypto/labels、key_update、cid_pool、lb_cid、multipath、pacer、path、path_mtu、idle_timeout、address_token、stateless_reset 與 connection_sm.{coalesce, keys, retry, rx, tx} 具備部分涵蓋，而 connection_sm.aead 仍為未驗證狀態。"
 locale: "zh-tw"
 canonicalId: "stdlib/net/quic/index"
-canonicalSha256: "d90096aeead28b71"
+canonicalSha256: "557d89b5ca440db1"
 slug: "/zh-tw/docs/stdlib/net/quic"
 ---
 
@@ -231,12 +231,13 @@ fn endpoint_metrics(endpoint: &EndpointStats) -> Text {
 
 | 子模組 | 狀態 | 一致性測試套件 |
 | --- | --- | --- |
-| `core.net.quic`（傘狀模組） | **regression-only** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic`（傘狀模組） | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
 | `core.net.quic.version` | **stable** | [core-tests/net/quic/version](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/version) |
 | `core.net.quic.connection_id` | **stable** | [core-tests/net/quic/connection_id](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_id) |
 | `core.net.quic.error` | **stable** | [core-tests/net/quic/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/error) |
 | `core.net.quic.frame` | **partial** | [core-tests/net/quic/frame](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/frame) |
-| `core.net.quic.{packet, stream, transport_params, recovery, connection_sm, stream_sm, crypto, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` | **unverified** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.{packet, stream, transport_params, recovery, stream_sm, crypto.labels, cid_pool, key_update, lb_cid, multipath, pacer, path, path_mtu, idle_timeout, address_token, stateless_reset}` 與 `connection_sm.{coalesce, keys, retry, rx, tx}` | **partial** | [core-tests/net/quic](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic) |
+| `core.net.quic.connection_sm.aead` | **unverified** | [core-tests/net/quic/connection_sm/aead](https://github.com/verum-lang/verum/tree/main/core-tests/net/quic/connection_sm/aead) |
 
 ## 另請參閱 {#see-also}
 

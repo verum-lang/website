@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Стиснення заголовків QPACK (RFC 9204)"
 description: "Статична та динамічна таблиці, кодування цілих чисел із префіксом, кодек Гаффмана, інструкції потоків кодувальника й декодувальника та API секцій полів."
-status: unverified
-status_detail: "Сесійні адаптери core.net.http3.qpack стабільні в core-tests/net/http3/qpack; гранулярні набори core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} залишаються неперевіреними в INVENTORY.md."
+status: partial
+status_detail: "Сесійні адаптери core.net.http3.qpack стабільні в core-tests/net/http3/qpack, а гранулярні набори core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} мають часткове покриття в інтерпретаторі; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/uk/docs/stdlib/net/http3/qpack"
 ---
 

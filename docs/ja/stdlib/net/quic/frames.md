@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "QUIC フレーム (RFC 9000 §19)"
 description: "core.net.quic.frame におけるすべての QUIC フレーム型のバイト単位のワイヤレイアウトと分類。"
-status: unverified
-status_detail: "core.net.quic.frame は core-tests/net/quic/frame に部分的なコーデックカバレッジを持ちます。ここで説明している ACK 範囲およびストリーム組み立てヘルパーは unverified のままです。"
+status: partial
+status_detail: "core.net.quic.frame は core-tests/net/quic/frame および core-tests/net/quic で部分的なインタプリタ適合性カバレッジを備えています。ACK 範囲および完全なペイロードコーデックのカバレッジは引き続き別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/frames"
-canonicalSha256: "da9536e8f69ff16d"
+canonicalSha256: "bfd6a5ac69f4c62d"
 slug: "/ja/docs/stdlib/net/quic/frames"
 ---
 

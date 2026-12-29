@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: Paramètres de transport QUIC (RFC 9000 §18)
 description: "Disposition sur le fil, catalogue complet des paramètres de transport RFC 9000, validation des bornes et API d'encodage/décodage."
-status: unverified
-status_detail: "L'encodage, le décodage des paramètres de transport et les contrôles de bornes RFC 9000 §18.2 sont implémentés dans core.net.quic.transport_params ; core-tests/net/quic/transport_params est actuellement non vérifié dans INVENTORY.md."
+status: partial
+status_detail: "L'encodage, le décodage des paramètres de transport et les contrôles de bornes RFC 9000 §18.2 dans core.net.quic.transport_params disposent d'une couverture partielle de conformité sous l'interpréteur dans core-tests/net/quic/transport_params ; la parité AOT native est suivie séparément."
 locale: "fr"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/fr/docs/stdlib/net/quic/transport-params"
 ---
 

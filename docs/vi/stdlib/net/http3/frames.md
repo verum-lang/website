@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "Khung HTTP/3 (RFC 9114 §7)"
 description: "Bố cục đường truyền của mọi loại khung HTTP/3, quy tắc hợp lệ trên luồng, các định danh SETTINGS, tiền tố luồng một chiều và ngữ nghĩa GOAWAY."
-status: unverified
-status_detail: "Bộ mã hóa/giải mã khung HTTP/3 và các hàm trợ giúp loại luồng đã được triển khai trong core.net.h3.{frame, settings}; core-tests/net/h3/frame hiện chưa được xác minh trong INVENTORY.md (các kiểm tra DATA, GOAWAY và tiền tố luồng điều khiển cơ bản chạy trong core-tests/net/h3)."
+status: partial
+status_detail: "Bộ mã hóa/giải mã khung HTTP/3 và các hàm trợ giúp loại luồng đã được triển khai trong core.net.h3.{frame, settings} và có độ bao phủ tuân thủ một phần trên trình thông dịch trong core-tests/net/h3/frame và core-tests/net/h3; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "5fc848fb0b00798e"
+canonicalSha256: "554f70c7f67024de"
 slug: "/vi/docs/stdlib/net/http3/frames"
 ---
 

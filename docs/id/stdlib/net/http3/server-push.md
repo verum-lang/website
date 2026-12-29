@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Server push HTTP/3 (RFC 9114 §4.6 + §7.2.5)"
 description: "Pelacakan anggaran PushEmitter, emisi PUSH_PROMISE, pembingkaian aliran push, MAX_PUSH_ID, dan CANCEL_PUSH."
-status: unverified
-status_detail: "PushEmitter, PushReservation, dan kodek bingkai push telah diimplementasikan di core.net.h3.{push, frame}; core-tests/net/h3/push saat ini belum terverifikasi di INVENTORY.md."
+status: partial
+status_detail: "PushEmitter, PushReservation, dan kodek bingkai push di core.net.h3.{push, frame} memiliki cakupan kesesuaian interpreter parsial di core-tests/net/h3/push dan core-tests/net/h3/frame; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "ceb39deec9aa4e31"
+canonicalSha256: "432e449cc92a83cf"
 slug: "/id/docs/stdlib/net/http3/server-push"
 ---
 

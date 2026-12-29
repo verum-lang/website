@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Paket QUIC (RFC 9000 §17)"
 description: "Tata letak paket header panjang dan header pendek, Negosiasi Versi, Retry, pengodean nomor paket, serta alur pembangunan/penerimaan terproteksi."
-status: unverified
-status_detail: "Kodek header paket, penggabungan (coalescing), dan alur TX/RX diimplementasikan di core.net.quic.packet serta core.net.quic.connection_sm.{tx, rx, coalesce, retry}; rangkaian paket saat ini belum terverifikasi di INVENTORY.md."
+status: partial
+status_detail: "Kodek header paket, penggabungan (coalescing), dan alur TX/RX/Retry memiliki cakupan kesesuaian interpreter parsial di seluruh core-tests/net/quic/packet dan core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/id/docs/stdlib/net/quic/packets"
 ---
 

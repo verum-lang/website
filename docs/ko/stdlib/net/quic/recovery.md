@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "QUIC 복구 (RFC 9002)"
 description: "손실 탐지, RTT 추정, PTO 백오프, NewReno/CUBIC/BBR 혼잡 제어기, 토큰 버킷 페이싱, ACK 범위 및 DPLPMTUD."
-status: unverified
-status_detail: "손실 탐지, RTT 추정, 혼잡 제어기(NewReno, CUBIC, BBR), 페이서 및 PmtuTracker는 core.net.quic.{recovery, pacer, path_mtu, ack_ranges}에 구현되어 있으며, 해당 스위트들은 INVENTORY.md에서 미검증 상태입니다."
+status: partial
+status_detail: "손실 탐지, PN 공간 추적, NewReno/CUBIC/BBR 혼잡 제어기, 페이싱 및 PmtuTracker는 core-tests/net/quic/{recovery, pacer, path_mtu} 전반에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/ko/docs/stdlib/net/quic/recovery"
 ---
 

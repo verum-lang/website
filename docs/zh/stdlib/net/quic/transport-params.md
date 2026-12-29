@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "QUIC 传输参数（RFC 9000 §18）"
 description: "线格式布局、完整 RFC 9000 传输参数目录、界限校验以及编解码 API。"
-status: unverified
-status_detail: "传输参数编码、解码与 RFC 9000 §18.2 界限检查已在 core.net.quic.transport_params 中实现；core-tests/net/quic/transport_params 在 INVENTORY.md 中当前为 unverified。"
+status: partial
+status_detail: "core.net.quic.transport_params 中的传输参数编码、解码与 RFC 9000 §18.2 界限检查在 core-tests/net/quic/transport_params 中具备部分解释器一致性覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/zh/docs/stdlib/net/quic/transport-params"
 ---
 

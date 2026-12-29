@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Odzyskiwanie pakietów QUIC (RFC 9002)"
 description: "Wykrywanie utraty pakietów, szacowanie RTT, wycofywanie PTO, kontrolery przeciążenia NewReno, CUBIC i BBR, pacing oparty na kubełku żetonów, zakresy ACK oraz DPLPMTUD."
-status: unverified
-status_detail: "Wykrywanie utraty, szacowanie RTT, kontrolery przeciążenia (NewReno, CUBIC, BBR), pacer oraz PmtuTracker są zaimplementowane w core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; zestawy te pozostają niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "Wykrywanie utraty, śledzenie przestrzeni PN, kontrolery przeciążenia NewReno/CUBIC/BBR, pacing oraz PmtuTracker mają częściowe pokrycie testami zgodności w interpreterze w core-tests/net/quic/{recovery, pacer, path_mtu}; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/pl/docs/stdlib/net/quic/recovery"
 ---
 

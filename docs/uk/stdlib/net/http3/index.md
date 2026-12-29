@@ -3,10 +3,10 @@ sidebar_position: 1
 title: "core.net.h3 & core.net.http3 — HTTP/3 + QPACK"
 description: "Реалізація HTTP/3 (RFC 9114), QPACK (RFC 9204), розширюваних пріоритетів (RFC 9218), server push, потокового передавання та WebTransport поверх QUIC чистою мовою Verum."
 status: partial
-status_detail: "core.net.h3.error і core.net.http3.qpack стабільні під інтерпретатором; парасолькові набори net/h3 та net/http3 є частковими з точковими перевірками AOT, тоді як деталізовані піднабори QPACK, пріоритетів, фреймів і push залишаються неперевіреними."
+status_detail: "Тести відповідності в інтерпретаторі проходять для всіх наборів HTTP/3 і QPACK: core.net.h3.error та core.net.http3.qpack стабільні, а парасолькові набори net/h3 і net/http3 разом із frame, priority, push, qpack.* та http3/error мають часткове покриття; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/http3/index"
-canonicalSha256: "8267efc991050e70"
+canonicalSha256: "7c802feadceea130"
 slug: "/uk/docs/stdlib/net/http3"
 ---
 
@@ -153,8 +153,8 @@ fn inspect_priority() {
 | `core.net.h3.error` | **stable** | [core-tests/net/h3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3/error) |
 | `core.net.http3` (парасолька) | **partial** | [core-tests/net/http3](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3) |
 | `core.net.http3.qpack` | **stable** | [core-tests/net/http3/qpack](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/qpack) |
-| `core.net.h3.{frame, priority, push}` і `core.net.h3.qpack.*` | **unverified** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
-| `core.net.http3.error` | **unverified** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
+| `core.net.h3.{frame, priority, push}` і `core.net.h3.qpack.*` | **partial** | [core-tests/net/h3](https://github.com/verum-lang/verum/tree/main/core-tests/net/h3) |
+| `core.net.http3.error` | **partial** | [core-tests/net/http3/error](https://github.com/verum-lang/verum/tree/main/core-tests/net/http3/error) |
 
 ## Див. також {#see-also}
 

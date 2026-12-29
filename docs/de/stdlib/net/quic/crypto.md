@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "QUIC-Kryptografie (RFC 9001)"
 description: "Ableitung des Initial-Secrets, paketweises AEAD-Seal und -Open, Header-Schutz, Retry-Integritäts-Tag, Schlüsselaktualisierung und CRYPTO-Reassemblierung."
-status: unverified
-status_detail: "Kryptografische QUIC-Primitive, Schlüsselableitung und CryptoStream-Reassemblierung sind in core.net.quic.{crypto, key_update, connection_sm} implementiert; Krypto-Label- und AEAD-Suiten sind in INVENTORY.md derzeit unverifiziert."
+status: partial
+status_detail: "QUIC-Krypto-Labels, Schlüsselableitung und Schlüsselaktualisierung verfügen über partielle Interpreter-Konformitätsabdeckung in core-tests/net/quic/{crypto/labels, key_update, connection_sm/keys}; core-tests/net/quic/connection_sm/aead bleibt unverifiziert."
 locale: "de"
 canonicalId: "stdlib/net/quic/crypto"
-canonicalSha256: "848a193a1eb2233b"
+canonicalSha256: "5fcaa98148884b0d"
 slug: "/de/docs/stdlib/net/quic/crypto"
 ---
 

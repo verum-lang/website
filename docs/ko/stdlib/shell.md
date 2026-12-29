@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 타입 안전 셸 스크립팅"
 description: "Verum의 타입 안전 셸 스크립팅 프레임워크 — sh#\"...\" ShellCommand 리터럴, 재시도/타임아웃/취소를 지원하는 Executor, Pipeline 및 Transducer 합성, GitCmd/DockerCmd/KubectlCmd DSL, CBGR 관리 FD 및 잠금, 순수 내장 유틸리티, 텍스트 유틸리티, 프롬프트, 진행률, 시그널 및 스크립트 도우미."
 status: partial
-status_detail: "core.shell.escape(complete) 및 core-tests/shell의 8개 부분(partial) 스위트(result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker 및 dsl.kubectl)에서 인터프리터 적합성 테스트가 통과합니다. executor, jobs, stream 및 나머지 런타임/대화형 하위 모듈은 미검증 상태로 유지되며, 스코프 지정된 ShellContext DI 디스패치가 core.shell.exec, ShellCommand 및 Executor에 연결되어 있습니다."
+status_detail: "core.shell.escape(complete) 및 core-tests/shell의 11개 부분(partial) 스위트(command, context, permissions, result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker 및 dsl.kubectl)에서 인터프리터 적합성 테스트가 통과합니다. executor, jobs, stream 및 나머지 런타임/대화형 하위 모듈은 미검증 상태로 유지되며, 스코프 지정된 ShellContext DI 디스패치가 core.shell.exec, ShellCommand 및 Executor에 연결되어 있습니다."
 slug: "/ko/docs/stdlib/shell"
 locale: "ko"
 canonicalId: "stdlib/shell"
-canonicalSha256: "fc1ba9ae9950326d"
+canonicalSha256: "252976ac78274c5b"
 ---
 
 # `core.shell` — 타입 안전 셸 스크립팅 {#core-shell-typed-shell-scripting}
@@ -525,6 +525,9 @@ async fn main() {
 | 하위 모듈 | 상태 | 적합성 스위트 |
 | --- | --- | --- |
 | `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` 및 `default_flavour` 다룸; `Escaper` 문자 순회 메서드는 언어 수준에서 테스트됨) |
+| `core.shell.command` | **partial** | [core-tests/shell/command](https://github.com/verum-lang/verum/tree/main/core-tests/shell/command) |
+| `core.shell.context` | **partial** | [core-tests/shell/context](https://github.com/verum-lang/verum/tree/main/core-tests/shell/context) |
+| `core.shell.permissions` | **partial** | [core-tests/shell/permissions](https://github.com/verum-lang/verum/tree/main/core-tests/shell/permissions) |
 | `core.shell.result` | **partial** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
 | `core.shell.builtins` | **partial** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
@@ -536,7 +539,7 @@ async fn main() {
 | `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
 | `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
 | `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | 아직 독립 스위트 디렉터리가 없음 |
+| `exec`, `glob`, `interactive`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | 아직 독립 스위트 디렉터리가 없음 |
 
 ## 함께 보기 {#see-also}
 

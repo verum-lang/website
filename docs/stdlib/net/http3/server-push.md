@@ -2,8 +2,8 @@
 sidebar_position: 5
 title: HTTP/3 server push (RFC 9114 §4.6 + §7.2.5)
 description: PushEmitter budget tracking, PUSH_PROMISE emission, push stream framing, MAX_PUSH_ID, and CANCEL_PUSH.
-status: unverified
-status_detail: "PushEmitter, PushReservation, and push frame codecs are implemented in core.net.h3.{push, frame}; core-tests/net/h3/push is currently unverified in INVENTORY.md."
+status: partial
+status_detail: "PushEmitter, PushReservation, and push frame codecs in core.net.h3.{push, frame} carry partial interpreter conformance coverage in core-tests/net/h3/push and core-tests/net/h3/frame; native AOT parity is tracked separately."
 ---
 
 # HTTP/3 server push — RFC 9114 §4.6 + §7.2.5

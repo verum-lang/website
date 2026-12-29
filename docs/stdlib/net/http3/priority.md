@@ -2,8 +2,8 @@
 sidebar_position: 4
 title: HTTP priority (RFC 9218)
 description: Typed H3Priority values, Structured-Header Priority parsing, PRIORITY_UPDATE frames, and scheduler ordering.
-status: unverified
-status_detail: "RFC 9218 priority parsing, encoding, and PRIORITY_UPDATE types are implemented in core.net.h3.priority; core-tests/net/h3/priority is currently unverified in INVENTORY.md."
+status: partial
+status_detail: "RFC 9218 priority parsing, encoding, and PRIORITY_UPDATE types in core.net.h3.priority carry partial interpreter conformance coverage in core-tests/net/h3/priority; native AOT parity is tracked separately."
 ---
 
 # HTTP priority — RFC 9218

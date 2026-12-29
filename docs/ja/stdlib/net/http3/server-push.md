@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "HTTP/3 サーバープッシュ (RFC 9114 §4.6 + §7.2.5)"
 description: "PushEmitter バジェット追跡、PUSH_PROMISE 送出、プッシュストリームフレーミング、MAX_PUSH_ID、および CANCEL_PUSH。"
-status: unverified
-status_detail: "PushEmitter、PushReservation、およびプッシュフレームコーデックは core.net.h3.{push, frame} に実装されています。core-tests/net/h3/push は現在 INVENTORY.md 上では未検証です。"
+status: partial
+status_detail: "core.net.h3.{push, frame} の PushEmitter、PushReservation、およびプッシュフレームコーデックは core-tests/net/h3/push および core-tests/net/h3/frame で部分的なインタプリタ適合性カバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "ceb39deec9aa4e31"
+canonicalSha256: "432e449cc92a83cf"
 slug: "/ja/docs/stdlib/net/http3/server-push"
 ---
 

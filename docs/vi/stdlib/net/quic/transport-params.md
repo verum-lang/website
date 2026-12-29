@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Tham số truyền tải QUIC (RFC 9000 §18)"
 description: "Bố cục trên đường truyền, danh mục tham số truyền tải RFC 9000 đầy đủ, xác thực giới hạn và API mã hóa/giải mã."
-status: unverified
-status_detail: "Mã hóa, giải mã tham số truyền tải và kiểm tra giới hạn RFC 9000 §18.2 đã được cài đặt trong core.net.quic.transport_params; core-tests/net/quic/transport_params hiện chưa được xác minh trong INVENTORY.md."
+status: partial
+status_detail: "Mã hóa, giải mã tham số truyền tải và kiểm tra giới hạn RFC 9000 §18.2 trong core.net.quic.transport_params có độ bao phủ tuân thủ một phần trên trình thông dịch trong core-tests/net/quic/transport_params; tính tương đương AOT gốc được theo dõi riêng."
 locale: "vi"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/vi/docs/stdlib/net/quic/transport-params"
 ---
 

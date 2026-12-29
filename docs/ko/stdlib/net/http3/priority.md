@@ -2,11 +2,11 @@
 sidebar_position: 4
 title: "HTTP 우선순위 (RFC 9218)"
 description: "타입이 지정된 H3Priority 값, 구조화 헤더(Structured-Header) Priority 파싱, PRIORITY_UPDATE 프레임 및 스케줄러 순서 지정입니다."
-status: unverified
-status_detail: "RFC 9218 우선순위 파싱, 인코딩 및 PRIORITY_UPDATE 타입이 core.net.h3.priority에 구현되어 있습니다. INVENTORY.md에서 core-tests/net/h3/priority는 현재 미검증(unverified) 상태입니다."
+status: partial
+status_detail: "core.net.h3.priority의 RFC 9218 우선순위 파싱, 인코딩 및 PRIORITY_UPDATE 타입은 core-tests/net/h3/priority에서 부분적인 인터프리터 적합성 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성은 별도로 추적됩니다."
 locale: "ko"
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "b01d457017a6e4df"
+canonicalSha256: "e8b2c9fdd46482d9"
 slug: "/ko/docs/stdlib/net/http3/priority"
 ---
 

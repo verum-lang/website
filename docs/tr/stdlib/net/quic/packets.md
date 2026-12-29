@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "QUIC paketleri (RFC 9000 §17)"
 description: "Uzun başlıklı ve kısa başlıklı paket düzenleri, Sürüm Müzakeresi, Retry, paket numarası kodlama ve korumalı oluşturma/alma ardışık düzeni."
-status: unverified
-status_detail: "Paket başlığı kodekleri, birleştirme ve TX/RX ardışık düzenleri core.net.quic.packet ve core.net.quic.connection_sm.{tx, rx, coalesce, retry} içinde gerçekleştirilmiştir; paket test paketleri şu anda INVENTORY.md içinde doğrulanmamış (unverified) durumdadır."
+status: partial
+status_detail: "Paket başlığı kodekleri, birleştirme ve TX/RX/Retry ardışık düzenleri core-tests/net/quic/packet ve core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry} genelinde kısmi yorumlayıcı uyumluluk kapsamına sahiptir; yerel AOT denkliği ayrı olarak izlenmektedir."
 locale: "tr"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/tr/docs/stdlib/net/quic/packets"
 ---
 

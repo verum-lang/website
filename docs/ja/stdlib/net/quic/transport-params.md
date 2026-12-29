@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "QUIC トランスポートパラメータ (RFC 9000 §18)"
 description: "ワイヤレイアウト、完全な RFC 9000 トランスポートパラメータカタログ、境界検証、およびエンコード／デコード API。"
-status: unverified
-status_detail: "トランスポートパラメータのエンコード、デコード、および RFC 9000 §18.2 境界チェックは core.net.quic.transport_params に実装されています。core-tests/net/quic/transport_params は現在 INVENTORY.md 上では未検証です。"
+status: partial
+status_detail: "core.net.quic.transport_params のトランスポートパラメータのエンコード、デコード、および RFC 9000 §18.2 境界チェックは core-tests/net/quic/transport_params で部分的なインタプリタ適合性カバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/transport-params"
-canonicalSha256: "c95546fdbee2fb3a"
+canonicalSha256: "49cce540e516fc05"
 slug: "/ja/docs/stdlib/net/quic/transport-params"
 ---
 

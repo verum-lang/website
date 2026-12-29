@@ -2,8 +2,8 @@
 sidebar_position: 3
 title: QUIC packets (RFC 9000 §17)
 description: Long-header and Short-header packet layouts, Version Negotiation, Retry, packet-number coding, and the protected build/receive pipeline.
-status: unverified
-status_detail: "Packet header codecs, coalescing, and TX/RX pipelines are implemented in core.net.quic.packet and core.net.quic.connection_sm.{tx, rx, coalesce, retry}; packet suites are currently unverified in INVENTORY.md."
+status: partial
+status_detail: "Packet header codecs, coalescing, and TX/RX/Retry pipelines carry partial interpreter conformance coverage across core-tests/net/quic/packet and core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; native AOT parity is tracked separately."
 ---
 
 # QUIC packets — RFC 9000 §17

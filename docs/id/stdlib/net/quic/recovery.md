@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Pemulihan QUIC (RFC 9002)"
 description: "Deteksi kehilangan paket, estimasi RTT, back-off PTO, pengontrol kemacetan NewReno, CUBIC, BBR, pacing token-bucket, rentang ACK, dan DPLPMTUD."
-status: unverified
-status_detail: "Deteksi kehilangan paket, estimasi RTT, pengontrol kemacetan (NewReno, CUBIC, BBR), pacer, dan PmtuTracker diimplementasikan di core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; rangkaian tersebut masih berstatus unverified di INVENTORY.md."
+status: partial
+status_detail: "Deteksi kehilangan paket, pelacakan ruang PN, pengontrol kemacetan NewReno/CUBIC/BBR, pacing, dan PmtuTracker memiliki cakupan kesesuaian interpreter parsial di seluruh core-tests/net/quic/{recovery, pacer, path_mtu}; paritas AOT native dilacak secara terpisah."
 locale: "id"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/id/docs/stdlib/net/quic/recovery"
 ---
 

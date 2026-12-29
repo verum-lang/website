@@ -3,10 +3,10 @@ locale: "uk"
 sidebar_position: 4
 title: "Пріоритетність HTTP (RFC 9218)"
 description: "Типізовані значення H3Priority, розбір структурованого заголовка Priority, фрейми PRIORITY_UPDATE та впорядкування в планувальнику."
-status: unverified
-status_detail: "Розбір пріоритетів RFC 9218, кодування та типи PRIORITY_UPDATE реалізовано в core.net.h3.priority; core-tests/net/h3/priority наразі неперевірено в INVENTORY.md."
+status: partial
+status_detail: "Розбір пріоритетів RFC 9218, кодування та типи PRIORITY_UPDATE у core.net.h3.priority мають часткове покриття тестами відповідності в інтерпретаторі у core-tests/net/h3/priority; паритет нативного AOT відстежується окремо."
 canonicalId: "stdlib/net/http3/priority"
-canonicalSha256: "b01d457017a6e4df"
+canonicalSha256: "e8b2c9fdd46482d9"
 slug: "/uk/docs/stdlib/net/http3/priority"
 ---
 

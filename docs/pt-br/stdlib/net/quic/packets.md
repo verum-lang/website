@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Pacotes QUIC (RFC 9000 §17)"
 description: "Layouts de pacotes de cabeçalho longo e cabeçalho curto, Negociação de Versão, Retry, codificação de número de pacote e o pipeline protegido de construção e recebimento."
-status: unverified
-status_detail: "Codecs de cabeçalho de pacote, coalescência e pipelines TX/RX estão implementados em core.net.quic.packet e core.net.quic.connection_sm.{tx, rx, coalesce, retry}; as suítes de pacotes estão atualmente não verificadas em INVENTORY.md."
+status: partial
+status_detail: "Codecs de cabeçalho de pacote, coalescência e pipelines TX/RX/Retry possuem cobertura parcial de conformidade no interpretador em core-tests/net/quic/packet e core-tests/net/quic/connection_sm/{tx, rx, coalesce, retry}; a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/quic/packets"
-canonicalSha256: "c9b2677ecb77e18d"
+canonicalSha256: "531298fdd4efb679"
 slug: "/pt-br/docs/stdlib/net/quic/packets"
 ---
 

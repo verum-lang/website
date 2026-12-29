@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Серверне проштовхування HTTP/3 (RFC 9114 §4.6 + §7.2.5)"
 description: "Відстеження бюджету PushEmitter, випуск PUSH_PROMISE, фреймування потоку проштовхування, MAX_PUSH_ID та CANCEL_PUSH."
-status: unverified
-status_detail: "PushEmitter, PushReservation і кодеки кадрів проштовхування реалізовані в core.net.h3.{push, frame}; набір core-tests/net/h3/push наразі залишається неверифікованим в INVENTORY.md."
+status: partial
+status_detail: "PushEmitter, PushReservation і кодеки кадрів проштовхування в core.net.h3.{push, frame} мають часткове покриття тестами відповідності в інтерпретаторі у core-tests/net/h3/push і core-tests/net/h3/frame; паритет нативного AOT відстежується окремо."
 locale: "uk"
 canonicalId: "stdlib/net/http3/server-push"
-canonicalSha256: "ceb39deec9aa4e31"
+canonicalSha256: "432e449cc92a83cf"
 slug: "/uk/docs/stdlib/net/http3/server-push"
 ---
 

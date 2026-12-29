@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "QUIC リカバリ（RFC 9002）"
 description: "損失検出、RTT 推定、PTO バックオフ、NewReno / CUBIC / BBR 輻輳制御器、トークンバケットペーシング、ACK 範囲、および DPLPMTUD。"
-status: unverified
-status_detail: "損失検出、RTT 推定、輻輳制御器（NewReno、CUBIC、BBR）、ペーサー、および PmtuTracker は core.net.quic.{recovery, pacer, path_mtu, ack_ranges} に実装されています。これらのスイートは INVENTORY.md において unverified のままです。"
+status: partial
+status_detail: "損失検出、PN 空間追跡、NewReno/CUBIC/BBR 輻輳制御器、ペーシング、および PmtuTracker は core-tests/net/quic/{recovery, pacer, path_mtu} にわたって部分的なインタプリタ適合性カバレッジを備えています。ネイティブ AOT パリティは別途追跡されています。"
 locale: "ja"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/ja/docs/stdlib/net/quic/recovery"
 ---
 

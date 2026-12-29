@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Kompresja nagłówków QPACK (RFC 9204)"
 description: "Tablica statyczna i dynamiczna, kodowanie liczb całkowitych z prefiksem, kodek Huffmana, instrukcje strumieni kodera i dekodera oraz interfejsy sekcji pól."
-status: unverified
-status_detail: "Adaptery sesji core.net.http3.qpack są stabilne w core-tests/net/http3/qpack; szczegółowe zestawy core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} pozostają niezweryfikowane w INVENTORY.md."
+status: partial
+status_detail: "Adaptery sesji core.net.http3.qpack są stabilne w core-tests/net/http3/qpack, a szczegółowe zestawy core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} mają częściowe pokrycie w interpreterze; parytet natywnego AOT jest śledzony osobno."
 locale: "pl"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/pl/docs/stdlib/net/http3/qpack"
 ---
 

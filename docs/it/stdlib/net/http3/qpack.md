@@ -2,11 +2,11 @@
 sidebar_position: 3
 title: "Compressione degli header QPACK (RFC 9204)"
 description: "Tabelle statica e dinamica, codifica di interi con prefisso, codec Huffman, istruzioni degli stream encoder e decoder e API delle sezioni di campi."
-status: unverified
-status_detail: "Gli adattatori di sessione core.net.http3.qpack sono stable in core-tests/net/http3/qpack; le suite granulari core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} restano non verificate in INVENTORY.md."
+status: partial
+status_detail: "Gli adattatori di sessione core.net.http3.qpack sono stabili in core-tests/net/http3/qpack, e le suite granulari core.net.h3.qpack.{decoder, dynamic_table, instructions, integer, static_table} dispongono di copertura parziale nell'interprete; la parità AOT nativa è tracciata separatamente."
 locale: "it"
 canonicalId: "stdlib/net/http3/qpack"
-canonicalSha256: "94385adefafef7d4"
+canonicalSha256: "ebe332561a7c50c1"
 slug: "/it/docs/stdlib/net/http3/qpack"
 ---
 

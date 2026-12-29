@@ -2,11 +2,11 @@
 sidebar_position: 2
 title: "HTTP/3 帧格式（RFC 9114 §7）"
 description: "每一种 HTTP/3 帧类型的线协议布局、流合法性规则、SETTINGS 标识符、单向流前缀以及 GOAWAY 语义。"
-status: unverified
-status_detail: "HTTP/3 帧编解码器与流类型辅助函数已在 core.net.h3.{frame, settings} 中实现；core-tests/net/h3/frame 目前在 INVENTORY.md 中尚未验证（基础的 DATA、GOAWAY 与控制流前缀检查在 core-tests/net/h3 中运行）。"
+status: partial
+status_detail: "HTTP/3 帧编解码器与流类型辅助函数已在 core.net.h3.{frame, settings} 中实现，并在 core-tests/net/h3/frame 与 core-tests/net/h3 中具备部分解释器一致性覆盖；原生 AOT 对等性另行跟踪。"
 locale: "zh"
 canonicalId: "stdlib/net/http3/frames"
-canonicalSha256: "5fc848fb0b00798e"
+canonicalSha256: "554f70c7f67024de"
 slug: "/zh/docs/stdlib/net/http3/frames"
 ---
 

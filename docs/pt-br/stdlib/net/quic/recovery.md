@@ -2,11 +2,11 @@
 sidebar_position: 6
 title: "Recuperação QUIC (RFC 9002)"
 description: "Detecção de perda, estimativa de RTT, recuo de PTO, controladores de congestionamento NewReno, CUBIC e BBR, cadenciamento por balde de fichas, intervalos ACK e DPLPMTUD."
-status: unverified
-status_detail: "Detecção de perda, estimativa de RTT, controladores de congestionamento (NewReno, CUBIC, BBR), cadenciador (pacer) e PmtuTracker estão implementados em core.net.quic.{recovery, pacer, path_mtu, ack_ranges}; essas suítes permanecem não verificadas em INVENTORY.md."
+status: partial
+status_detail: "Detecção de perda, rastreamento de espaço PN, controladores de congestionamento NewReno/CUBIC/BBR, cadenciamento (pacing) e PmtuTracker possuem cobertura parcial de conformidade no interpretador em core-tests/net/quic/{recovery, pacer, path_mtu}; a paridade AOT nativa é acompanhada separadamente."
 locale: "pt-br"
 canonicalId: "stdlib/net/quic/recovery"
-canonicalSha256: "9081875b8c01733e"
+canonicalSha256: "3665820e5a317f2f"
 slug: "/pt-br/docs/stdlib/net/quic/recovery"
 ---
 
