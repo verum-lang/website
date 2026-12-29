@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC-бічні втілення Diakrisis"
 description: "Залежнісно-орієнтована (DC) половина AC/OC-дуальності: ε-примітиви, артикуляції, втілення, калібрувальна канонізація, монади Клейслі, обмежена людика та моніторинг когерентності."
 status: partial
-status_detail: "core-tests/action/gauge має часткове покриття source-VBC і нативного LLVM; effects, primitives і articulation мають регресійні набори в інтерпретаторі; набори monad і coherence залишаються неперевіреними."
+status_detail: "Тести відповідності в інтерпретаторі проходять для primitives, articulation, enactments, gauge, verify, effects, ludics_lazy та чотирьох наборів монад (candidates, exception, pure, writer); gauge і verify також мають підтвердження в нативному LLVM. ludics.vr залишається неперевіреним, а monads/io та monads/reader_state залишаються заблокованими через обмеження ефектів для вказівників на функції."
 slug: "/uk/docs/stdlib/action"
 locale: "uk"
 canonicalId: "stdlib/action"
-canonicalSha256: "6db9349b58a5b336"
+canonicalSha256: "3ac0a4778ed6d295"
 ---
 
 # `core.action` — DC-бічні втілення Diakrisis {#core-action-the-dc-side-diakrisis-enactments}
@@ -569,15 +569,15 @@ public type CoherenceMonitor is {
 
 | Підмодуль | Статус | Набір відповідності |
 | --- | --- | --- |
-| `primitives.vr` | **regression-only** | [core-tests/action/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/action/primitives) |
-| `articulation.vr` | **regression-only** | [core-tests/action/articulation](https://github.com/verum-lang/verum/tree/main/core-tests/action/articulation) |
-| `enactments.vr` | **unverified** | — |
+| `primitives.vr` | **partial** | [core-tests/action/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/action/primitives) |
+| `articulation.vr` | **partial** | [core-tests/action/articulation](https://github.com/verum-lang/verum/tree/main/core-tests/action/articulation) |
+| `enactments.vr` | **partial** | [core-tests/action/enactments](https://github.com/verum-lang/verum/tree/main/core-tests/action/enactments) |
 | `gauge.vr` | **partial** | [core-tests/action/gauge](https://github.com/verum-lang/verum/tree/main/core-tests/action/gauge) |
 | `verify.vr` | **partial** | [core-tests/action/verify](https://github.com/verum-lang/verum/tree/main/core-tests/action/verify) |
-| `effects.vr` | **regression-only** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
+| `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **unverified** | — |
-| `ludics_lazy.vr` | **unverified** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **unverified** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) |
+| `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure` та `writer` проходять в інтерпретаторі; `io` та `reader_state` залишаються неперевіреними) |
 
 ## Див. також {#see-also}
 

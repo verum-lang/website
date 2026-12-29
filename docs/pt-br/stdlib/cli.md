@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — framework declarativo de CLI"
 description: "Construa ferramentas de linha de comando à maneira Verum: protocolos de argumentos tipados (FromArg / ValueEnum), construtor fluente AppBuilder, analisador baseado em combinadores, diagnósticos estruturados, códigos de saída alinhados ao sysexits, autocompletar de shell, páginas man, JSON schema, resolução de configuração, rastreamento de taint, host REPL e verificação de gramática SAT/estrutural."
 status: partial
-status_detail: "Os testes de conformidade no interpretador passam em 14 suítes de submódulos em core-tests/cli (error, spec, help, context, config, completion, manpage, frontmatter, permissions, plugin, repl, derive, sat e smt_verify). Derives @command em tipos de registro geram __cli_spec_for_<TypeName>, enquanto subcomandos em tipos soma e o carregamento de disco de ConfigSource.FileSource permanecem não implementados; builder, parser, runtime, tainted, refinement, verify e json_schema ainda não possuem suítes independentes."
+status_detail: "Os testes de conformidade no interpretador passam em todas as 23 suítes de submódulos em core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types e verify — com runtime também exercitando core.cli.prelude e core.cli.example). Derives @command em tipos de registro geram __cli_spec_for_<TypeName>, enquanto subcomandos em tipos soma e o carregamento de disco de ConfigSource.FileSource permanecem não implementados; a paridade AOT nativa é acompanhada separadamente."
 slug: "/pt-br/docs/stdlib/cli"
 locale: "pt-br"
 canonicalId: "stdlib/cli"
-canonicalSha256: "5083db0e77dfea41"
+canonicalSha256: "f28dc86a88a195da"
 ---
 
 # `core.cli` — framework declarativo de CLI {#core-cli-declarative-cli-framework}
@@ -535,7 +535,15 @@ Use `snapshot_help(&spec, &expected)` ou `snapshot_text(&actual, &expected, &lab
 | `core.cli.derive` | **partial** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
 | `core.cli.sat` | **partial** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
 | `core.cli.smt_verify` | **partial** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
-| `builder`, `json_schema`, `parser`, `prelude`, `refinement`, `runtime`, `tainted`, `testing`, `types`, `verify` | **unverified** | Ainda sem diretório de suíte independente |
+| `core.cli.builder` | **partial** | [core-tests/cli/builder](https://github.com/verum-lang/verum/tree/main/core-tests/cli/builder) |
+| `core.cli.parser` | **partial** | [core-tests/cli/parser](https://github.com/verum-lang/verum/tree/main/core-tests/cli/parser) |
+| `core.cli.runtime` (incl. `prelude`, `example`) | **partial** | [core-tests/cli/runtime](https://github.com/verum-lang/verum/tree/main/core-tests/cli/runtime) |
+| `core.cli.tainted` | **partial** | [core-tests/cli/tainted](https://github.com/verum-lang/verum/tree/main/core-tests/cli/tainted) |
+| `core.cli.refinement` | **partial** | [core-tests/cli/refinement](https://github.com/verum-lang/verum/tree/main/core-tests/cli/refinement) |
+| `core.cli.verify` | **partial** | [core-tests/cli/verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/verify) |
+| `core.cli.json_schema` | **partial** | [core-tests/cli/json_schema](https://github.com/verum-lang/verum/tree/main/core-tests/cli/json_schema) |
+| `core.cli.types` | **partial** | [core-tests/cli/types](https://github.com/verum-lang/verum/tree/main/core-tests/cli/types) |
+| `core.cli.testing` | **partial** | [core-tests/cli/testing](https://github.com/verum-lang/verum/tree/main/core-tests/cli/testing) |
 
 ## Veja também {#see-also}
 

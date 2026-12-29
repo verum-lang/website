@@ -3,10 +3,10 @@ sidebar_position: 40
 title: mesh
 description: "Integrazione con service mesh in puro Verum — Envoy xDS v3 Aggregated Discovery Service (SotW e Delta) su HTTP/2 + protobuf e client REST Kubernetes + Gateway API CRD su HTTP/1.1 + TLS + JSON."
 status: partial
-status_detail: "Test unitari su dati puri coprono le enum di risorse Envoy xDS e gli ADT Kubernetes Gateway/HTTPRoute sotto interprete. xds/error, xds/types e k8s/config restano parziali, mentre gli stream client gRPC/HTTP dal vivo hanno suite non verificate."
+status_detail: "I test di conformità dell'interprete passano su tutti i 9 sottomoduli in core-tests/mesh (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client e k8s.tlsroute) per tipi di dati puri, builder, ADT di errore e modelli di patch/configurazione; lo streaming gRPC/HTTP dal vivo verso il control plane e la parità AOT nativa sono tracciati separatamente."
 locale: "it"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "220fc8a888b462be"
+canonicalSha256: "baa13cc3e2b19ff1"
 slug: "/it/docs/stdlib/mesh"
 ---
 
@@ -270,13 +270,13 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 | --- | --- | --- |
 | `core.mesh.xds.error` | **parziale** | [core-tests/mesh/xds/error](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/error) |
 | `core.mesh.xds.types` | **parziale** | [core-tests/mesh/xds/types](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/types) |
-| `core.mesh.xds.resources` | **solo regressione** | [core-tests/mesh/xds/resources](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/resources) |
-| `core.mesh.xds.client` | **non verificato** | [core-tests/mesh/xds/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/client) |
+| `core.mesh.xds.resources` | **parziale** | [core-tests/mesh/xds/resources](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/resources) |
+| `core.mesh.xds.client` | **parziale** | [core-tests/mesh/xds/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/client) |
 | `core.mesh.k8s.config` | **parziale** | [core-tests/mesh/k8s/config](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/config) |
-| `core.mesh.k8s.gateway` | **solo regressione** | [core-tests/mesh/k8s/gateway](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/gateway) |
-| `core.mesh.k8s.httproute` | **solo regressione** | [core-tests/mesh/k8s/httproute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/httproute) |
-| `core.mesh.k8s.client` | **non verificato** | [core-tests/mesh/k8s/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/client) |
-| `core.mesh.k8s.tlsroute` | **non verificato** | Nessuna directory di suite autonoma al momento |
+| `core.mesh.k8s.gateway` | **parziale** | [core-tests/mesh/k8s/gateway](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/gateway) |
+| `core.mesh.k8s.httproute` | **parziale** | [core-tests/mesh/k8s/httproute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/httproute) |
+| `core.mesh.k8s.client` | **parziale** | [core-tests/mesh/k8s/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/client) |
+| `core.mesh.k8s.tlsroute` | **parziale** | [core-tests/mesh/k8s/tlsroute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/tlsroute) |
 
 ## Vedi anche {#see-also}
 

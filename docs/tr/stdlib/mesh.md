@@ -3,10 +3,10 @@ sidebar_position: 40
 title: mesh
 description: "Saf Verum servis ağı entegrasyonu — HTTP/2 + protobuf üzerinde Envoy xDS v3 Aggregated Discovery Service (SotW ve Delta) ve HTTP/1.1 + TLS + JSON üzerinde Kubernetes REST + Gateway API CRD istemcisi."
 status: partial
-status_detail: "Saf veri birim testleri yorumlayıcı altında Envoy xDS kaynak numaralandırmalarını ve Kubernetes Gateway/HTTPRoute ADT'lerini kapsar. xds/error, xds/types ve k8s/config kısmi kalır; canlı gRPC/HTTP istemci akışları doğrulanmamış paketler taşır."
+status_detail: "Yorumlayıcı uyumluluk testleri saf veri türleri, oluşturucular, hata ADT'leri ve yama/yapılandırma modelleri için core-tests/mesh içindeki 9 alt modülün tamamında (xds.error, xds.types, xds.resources, xds.client, k8s.config, k8s.gateway, k8s.httproute, k8s.client ve k8s.tlsroute) geçer; canlı gRPC/HTTP denetim düzlemi akışı ve yerel AOT denkliği ayrı olarak izlenir."
 locale: "tr"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "220fc8a888b462be"
+canonicalSha256: "baa13cc3e2b19ff1"
 slug: "/tr/docs/stdlib/mesh"
 ---
 
@@ -251,13 +251,13 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 | --- | --- | --- |
 | `core.mesh.xds.error` | **partial** | [core-tests/mesh/xds/error](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/error) |
 | `core.mesh.xds.types` | **partial** | [core-tests/mesh/xds/types](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/types) |
-| `core.mesh.xds.resources` | **regression-only** | [core-tests/mesh/xds/resources](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/resources) |
-| `core.mesh.xds.client` | **unverified** | [core-tests/mesh/xds/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/client) |
+| `core.mesh.xds.resources` | **partial** | [core-tests/mesh/xds/resources](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/resources) |
+| `core.mesh.xds.client` | **partial** | [core-tests/mesh/xds/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/client) |
 | `core.mesh.k8s.config` | **partial** | [core-tests/mesh/k8s/config](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/config) |
-| `core.mesh.k8s.gateway` | **regression-only** | [core-tests/mesh/k8s/gateway](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/gateway) |
-| `core.mesh.k8s.httproute` | **regression-only** | [core-tests/mesh/k8s/httproute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/httproute) |
-| `core.mesh.k8s.client` | **unverified** | [core-tests/mesh/k8s/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/client) |
-| `core.mesh.k8s.tlsroute` | **unverified** | Henüz ayrı bir paket dizini yok |
+| `core.mesh.k8s.gateway` | **partial** | [core-tests/mesh/k8s/gateway](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/gateway) |
+| `core.mesh.k8s.httproute` | **partial** | [core-tests/mesh/k8s/httproute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/httproute) |
+| `core.mesh.k8s.client` | **partial** | [core-tests/mesh/k8s/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/client) |
+| `core.mesh.k8s.tlsroute` | **partial** | [core-tests/mesh/k8s/tlsroute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/tlsroute) |
 
 ## Ayrıca bkz. {#see-also}
 

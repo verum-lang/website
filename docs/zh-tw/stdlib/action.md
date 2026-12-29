@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC 端 Diakrisis 施行"
 description: "AC/OC 對偶中的依賴中心（Dependency-Centric）半部：ε-原語、闡述、施行、規範正準化、Kleisli 單子、有界互動證明（ludics）與一致性監控。"
 status: partial
-status_detail: "core-tests/action/gauge 具備部分來源 VBC 與原生 LLVM 涵蓋率；effects、primitives 與 articulation 具備僅限迴歸的直譯器測試套件；monad 與 coherence 測試套件仍為未驗證狀態。"
+status_detail: "primitives、articulation、enactments、gauge、verify、effects、ludics_lazy 與四個單子測試套件（candidates、exception、pure、writer）皆已通過直譯器一致性測試；gauge 與 verify 亦具備原生 LLVM 驗證證據。ludics.vr 仍未驗證，而 monads/io 與 monads/reader_state 仍受阻於函式指標效應約束。"
 slug: "/zh-tw/docs/stdlib/action"
 locale: "zh-tw"
 canonicalId: "stdlib/action"
-canonicalSha256: "6db9349b58a5b336"
+canonicalSha256: "3ac0a4778ed6d295"
 ---
 
 # `core.action` — DC 端的 Diakrisis 施行 {#core-action-the-dc-side-diakrisis-enactments}
@@ -449,15 +449,15 @@ public type CoherenceMonitor is {
 
 | 子模組 | 狀態 | 一致性測試套件 |
 | --- | --- | --- |
-| `primitives.vr` | **regression-only** | [core-tests/action/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/action/primitives) |
-| `articulation.vr` | **regression-only** | [core-tests/action/articulation](https://github.com/verum-lang/verum/tree/main/core-tests/action/articulation) |
-| `enactments.vr` | **unverified** | — |
+| `primitives.vr` | **partial** | [core-tests/action/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/action/primitives) |
+| `articulation.vr` | **partial** | [core-tests/action/articulation](https://github.com/verum-lang/verum/tree/main/core-tests/action/articulation) |
+| `enactments.vr` | **partial** | [core-tests/action/enactments](https://github.com/verum-lang/verum/tree/main/core-tests/action/enactments) |
 | `gauge.vr` | **partial** | [core-tests/action/gauge](https://github.com/verum-lang/verum/tree/main/core-tests/action/gauge) |
 | `verify.vr` | **partial** | [core-tests/action/verify](https://github.com/verum-lang/verum/tree/main/core-tests/action/verify) |
-| `effects.vr` | **regression-only** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
+| `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **unverified** | — |
-| `ludics_lazy.vr` | **unverified** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **unverified** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) |
+| `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads)（`candidates`、`exception`、`pure` 與 `writer` 於直譯器下通過；`io` 與 `reader_state` 仍未驗證） |
 
 ## 另請參閱 {#see-also}
 

@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — декларативный фреймворк для CLI"
 description: "Создание инструментов командной строки в стиле Verum: типизированные протоколы аргументов (FromArg / ValueEnum), плавный построитель AppBuilder, парсер на комбинаторах, структурированная диагностика, коды выхода в стиле sysexits, автодополнение для оболочек, man-страницы, JSON Schema, разрешение конфигурации, отслеживание недоверенного ввода (taint tracking), REPL и SAT/структурная верификация грамматики."
 status: partial
-status_detail: "Тесты соответствия в интерпретаторе проходят по 14 наборам подмодулей в core-tests/cli (error, spec, help, context, config, completion, manpage, frontmatter, permissions, plugin, repl, derive, sat и smt_verify). Вывод @command для типов-записей генерирует __cli_spec_for_<TypeName>, тогда как подкоманды на основе типов-сумм и загрузка с диска в ConfigSource.FileSource остаются нереализованными; builder, parser, runtime, tainted, refinement, verify и json_schema по-прежнему не имеют отдельных наборов тестов."
+status_detail: "Тесты соответствия в интерпретаторе проходят по всем 23 наборам подмодулей в core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types и verify — при этом runtime также проверяет core.cli.prelude и core.cli.example). Вывод @command для типов-записей генерирует __cli_spec_for_<TypeName>, тогда как подкоманды на основе типов-сумм и загрузка с диска в ConfigSource.FileSource остаются нереализованными; паритет нативного AOT отслеживается отдельно."
 slug: "/ru/docs/stdlib/cli"
 locale: "ru"
 canonicalId: "stdlib/cli"
-canonicalSha256: "5083db0e77dfea41"
+canonicalSha256: "f28dc86a88a195da"
 ---
 
 # `core.cli` — декларативный фреймворк для CLI {#core-cli-declarative-cli-framework}
@@ -645,7 +645,15 @@ fn parses_count_flag() {
 | `core.cli.derive` | **partial** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
 | `core.cli.sat` | **partial** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
 | `core.cli.smt_verify` | **partial** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
-| `builder`, `json_schema`, `parser`, `prelude`, `refinement`, `runtime`, `tainted`, `testing`, `types`, `verify` | **unverified** | Отдельный каталог набора тестов пока отсутствует |
+| `core.cli.builder` | **partial** | [core-tests/cli/builder](https://github.com/verum-lang/verum/tree/main/core-tests/cli/builder) |
+| `core.cli.parser` | **partial** | [core-tests/cli/parser](https://github.com/verum-lang/verum/tree/main/core-tests/cli/parser) |
+| `core.cli.runtime` (вкл. `prelude`, `example`) | **partial** | [core-tests/cli/runtime](https://github.com/verum-lang/verum/tree/main/core-tests/cli/runtime) |
+| `core.cli.tainted` | **partial** | [core-tests/cli/tainted](https://github.com/verum-lang/verum/tree/main/core-tests/cli/tainted) |
+| `core.cli.refinement` | **partial** | [core-tests/cli/refinement](https://github.com/verum-lang/verum/tree/main/core-tests/cli/refinement) |
+| `core.cli.verify` | **partial** | [core-tests/cli/verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/verify) |
+| `core.cli.json_schema` | **partial** | [core-tests/cli/json_schema](https://github.com/verum-lang/verum/tree/main/core-tests/cli/json_schema) |
+| `core.cli.types` | **partial** | [core-tests/cli/types](https://github.com/verum-lang/verum/tree/main/core-tests/cli/types) |
+| `core.cli.testing` | **partial** | [core-tests/cli/testing](https://github.com/verum-lang/verum/tree/main/core-tests/cli/testing) |
 
 ## См. также {#see-also}
 

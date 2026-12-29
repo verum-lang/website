@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — enaktmen Diakrisis sisi-DC"
 description: "Paruh Berpusat-Dependensi (DC) dari dualitas AC/OC: primitif-ε, artikulasi, enaktmen, kanonikalisasi gauge, monad Kleisli, ludik terbatas, dan pemantauan koherensi."
 status: partial
-status_detail: "core-tests/action/gauge memiliki cakupan sumber-VBC dan LLVM natif secara parsial; effects, primitives, dan articulation memiliki rangkaian interpreter khusus regresi; rangkaian monad dan coherence masih berstatus unverified."
+status_detail: "Pengujian kesesuaian interpreter lulus di seluruh primitives, articulation, enactments, gauge, verify, effects, ludics_lazy, dan empat rangkaian monad (candidates, exception, pure, writer); gauge dan verify juga membawa bukti LLVM natif. ludics.vr tetap berstatus unverified, sementara monads/io dan monads/reader_state masih terblokir pada batasan efek penunjuk fungsi."
 slug: "/id/docs/stdlib/action"
 locale: "id"
 canonicalId: "stdlib/action"
-canonicalSha256: "6db9349b58a5b336"
+canonicalSha256: "3ac0a4778ed6d295"
 ---
 
 # `core.action` — enaktmen Diakrisis sisi-DC {#core-action-the-dc-side-diakrisis-enactments}
@@ -568,15 +568,15 @@ atau impor hanya varian yang Anda perlukan.
 
 | Submodul | Status | Rangkaian kesesuaian |
 | --- | --- | --- |
-| `primitives.vr` | **regression-only** | [core-tests/action/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/action/primitives) |
-| `articulation.vr` | **regression-only** | [core-tests/action/articulation](https://github.com/verum-lang/verum/tree/main/core-tests/action/articulation) |
-| `enactments.vr` | **unverified** | — |
+| `primitives.vr` | **partial** | [core-tests/action/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/action/primitives) |
+| `articulation.vr` | **partial** | [core-tests/action/articulation](https://github.com/verum-lang/verum/tree/main/core-tests/action/articulation) |
+| `enactments.vr` | **partial** | [core-tests/action/enactments](https://github.com/verum-lang/verum/tree/main/core-tests/action/enactments) |
 | `gauge.vr` | **partial** | [core-tests/action/gauge](https://github.com/verum-lang/verum/tree/main/core-tests/action/gauge) |
 | `verify.vr` | **partial** | [core-tests/action/verify](https://github.com/verum-lang/verum/tree/main/core-tests/action/verify) |
-| `effects.vr` | **regression-only** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
+| `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **unverified** | — |
-| `ludics_lazy.vr` | **unverified** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **unverified** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) |
+| `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure`, dan `writer` lulus di bawah interpreter; `io` dan `reader_state` tetap belum terverifikasi) |
 
 ## Lihat juga {#see-also}
 

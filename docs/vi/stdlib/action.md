@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — Các thực thi Diakrisis phía DC"
 description: "Nửa Hướng phụ thuộc (Dependency-Centric) của đối ngẫu AC/OC: các nguyên thủy ε, phát biểu (articulation), thực thi (enactment), chuẩn hóa gauge, monad Kleisli, ludics có giới hạn và giám sát tính nhất quán."
 status: partial
-status_detail: "core-tests/action/gauge có độ bao phủ một phần trên source-VBC và LLVM gốc; effects, primitives và articulation có các bộ kiểm thử trình thông dịch chỉ hồi quy (regression-only); các bộ kiểm thử monad và coherence vẫn chưa được xác minh."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên primitives, articulation, enactments, gauge, verify, effects, ludics_lazy và bốn bộ kiểm thử monad (candidates, exception, pure, writer); gauge và verify cũng có bằng chứng LLVM gốc. ludics.vr vẫn chưa được xác minh, còn monads/io và monads/reader_state vẫn bị chặn bởi các ràng buộc hiệu ứng con trỏ hàm."
 slug: "/vi/docs/stdlib/action"
 locale: "vi"
 canonicalId: "stdlib/action"
-canonicalSha256: "6db9349b58a5b336"
+canonicalSha256: "3ac0a4778ed6d295"
 ---
 
 # `core.action` — Các thực thi Diakrisis phía DC {#core-action-the-dc-side-diakrisis-enactments}
@@ -558,15 +558,15 @@ hoặc chỉ nhập khẩu biến thể bạn cần.
 
 | Mô-đun con | Trạng thái | Bộ kiểm thử tuân thủ |
 | --- | --- | --- |
-| `primitives.vr` | **regression-only** | [core-tests/action/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/action/primitives) |
-| `articulation.vr` | **regression-only** | [core-tests/action/articulation](https://github.com/verum-lang/verum/tree/main/core-tests/action/articulation) |
-| `enactments.vr` | **unverified** | — |
+| `primitives.vr` | **partial** | [core-tests/action/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/action/primitives) |
+| `articulation.vr` | **partial** | [core-tests/action/articulation](https://github.com/verum-lang/verum/tree/main/core-tests/action/articulation) |
+| `enactments.vr` | **partial** | [core-tests/action/enactments](https://github.com/verum-lang/verum/tree/main/core-tests/action/enactments) |
 | `gauge.vr` | **partial** | [core-tests/action/gauge](https://github.com/verum-lang/verum/tree/main/core-tests/action/gauge) |
 | `verify.vr` | **partial** | [core-tests/action/verify](https://github.com/verum-lang/verum/tree/main/core-tests/action/verify) |
-| `effects.vr` | **regression-only** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
+| `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **unverified** | — |
-| `ludics_lazy.vr` | **unverified** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **unverified** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) |
+| `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure` và `writer` vượt qua dưới trình thông dịch; `io` và `reader_state` vẫn chưa được xác minh) |
 
 ## Xem thêm {#see-also}
 

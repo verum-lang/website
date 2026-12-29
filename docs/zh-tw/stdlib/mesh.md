@@ -3,10 +3,10 @@ sidebar_position: 40
 title: mesh
 description: "純 Verum 服務網格整合 — 透過 HTTP/2 + protobuf 的 Envoy xDS v3 Aggregated Discovery Service（SotW 與 Delta），以及透過 HTTP/1.1 + TLS + JSON 的 Kubernetes REST 與 Gateway API CRD 用戶端。"
 status: partial
-status_detail: "純資料單元測試在直譯器下涵蓋了 Envoy xDS 資源列舉與 Kubernetes Gateway/HTTPRoute ADT。xds/error、xds/types 與 k8s/config 仍為部分涵蓋，而即時 gRPC/HTTP 用戶端串流仍為未驗證狀態。"
+status_detail: "core-tests/mesh 中全部 9 個子模組（xds.error、xds.types、xds.resources、xds.client、k8s.config、k8s.gateway、k8s.httproute、k8s.client 與 k8s.tlsroute）的純資料型別、建構器、錯誤 ADT 及修補／組態模型皆已通過直譯器一致性測試；即時 gRPC/HTTP 控制平面串流與原生 AOT 對等性另行追蹤。"
 locale: "zh-tw"
 canonicalId: "stdlib/mesh"
-canonicalSha256: "220fc8a888b462be"
+canonicalSha256: "baa13cc3e2b19ff1"
 slug: "/zh-tw/docs/stdlib/mesh"
 ---
 
@@ -251,13 +251,13 @@ async fn reconcile_routes() -> Result<(), KubeError> {
 | --- | --- | --- |
 | `core.mesh.xds.error` | **partial** | [core-tests/mesh/xds/error](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/error) |
 | `core.mesh.xds.types` | **partial** | [core-tests/mesh/xds/types](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/types) |
-| `core.mesh.xds.resources` | **regression-only** | [core-tests/mesh/xds/resources](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/resources) |
-| `core.mesh.xds.client` | **unverified** | [core-tests/mesh/xds/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/client) |
+| `core.mesh.xds.resources` | **partial** | [core-tests/mesh/xds/resources](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/resources) |
+| `core.mesh.xds.client` | **partial** | [core-tests/mesh/xds/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/xds/client) |
 | `core.mesh.k8s.config` | **partial** | [core-tests/mesh/k8s/config](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/config) |
-| `core.mesh.k8s.gateway` | **regression-only** | [core-tests/mesh/k8s/gateway](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/gateway) |
-| `core.mesh.k8s.httproute` | **regression-only** | [core-tests/mesh/k8s/httproute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/httproute) |
-| `core.mesh.k8s.client` | **unverified** | [core-tests/mesh/k8s/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/client) |
-| `core.mesh.k8s.tlsroute` | **unverified** | 尚無獨立測試套件目錄 |
+| `core.mesh.k8s.gateway` | **partial** | [core-tests/mesh/k8s/gateway](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/gateway) |
+| `core.mesh.k8s.httproute` | **partial** | [core-tests/mesh/k8s/httproute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/httproute) |
+| `core.mesh.k8s.client` | **partial** | [core-tests/mesh/k8s/client](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/client) |
+| `core.mesh.k8s.tlsroute` | **partial** | [core-tests/mesh/k8s/tlsroute](https://github.com/verum-lang/verum/tree/main/core-tests/mesh/k8s/tlsroute) |
 
 ## 另請參閱 {#see-also}
 

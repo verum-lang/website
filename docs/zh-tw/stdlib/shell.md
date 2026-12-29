@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — 型別化 Shell 指令碼"
 description: "Verum 的型別化 Shell 指令碼框架 — sh#\"...\" ShellCommand 字面值、具備重試／逾時／取消的 Executor、Pipeline 與 Transducer 組合、GitCmd/DockerCmd/KubectlCmd DSL、受 CBGR 管理的檔案描述子與鎖定、純內建操作、文字工具、互動提示、進度顯示、訊號與指令碼輔助函式。"
 status: partial
-status_detail: "直譯器一致性測試涵蓋 core-tests/shell/escape（complete）與 core-tests/shell/result（regression-only）。內建操作、執行器、背景工作、管線、串流、文字工具與 DSL 在 core-tests/shell 中設有測試套件；作用域 ShellContext DI 分派已接線至 core.shell.exec、ShellCommand 與 Executor。"
+status_detail: "core.shell.escape（complete）與 core-tests/shell 中的 8 個 partial 測試套件（result、builtins、pipeline、text_utils、verify、dsl.git、dsl.docker 與 dsl.kubectl）皆已通過直譯器一致性測試。executor、jobs、stream 與其餘執行期／互動式子模組仍維持未驗證狀態；作用域 ShellContext DI 分派已接線至 core.shell.exec、ShellCommand 與 Executor。"
 slug: "/zh-tw/docs/stdlib/shell"
 locale: "zh-tw"
 canonicalId: "stdlib/shell"
-canonicalSha256: "85d28e9c19d82335"
+canonicalSha256: "fc1ba9ae9950326d"
 ---
 
 # `core.shell` — 型別化 Shell 指令碼 {#core-shell-typed-shell-scripting}
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — 落於 `1..=65535` 之間的整數 | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 主機名稱，≤ 253 字元 | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 個小寫字母／數字／點／連字號字元，不含 `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — 結合 `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` 路徑與 `timeout: PortNumber` | 公開欄位（`service_name`、`version`、`namespace`、`manifest`、`timeout`） |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — 結合 `KubeName`、`SemVerRef`、`KubeNamespace`、`.yaml`/`.yml` 路徑與 `timeout: PortNumber` | 公開欄位（`service_name`、`version`、`namespace`、`manifest_path`、`timeout`） |
 
 ## 指令碼輔助函式（`core.shell.script`） {#script}
 
@@ -525,17 +525,18 @@ async fn main() {
 | 子模組 | 狀態 | 一致性測試套件 |
 | --- | --- | --- |
 | `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape)（已涵蓋 `ShellFlavour` 與 `default_flavour`；`Escaper` 字元迭代方法已於語言層級完成測試） |
-| `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
-| `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.result` | **partial** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **partial** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
 | `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
-| `core.shell.pipeline` | **unverified** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
+| `core.shell.pipeline` | **partial** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
 | `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
-| `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
-| `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
-| `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
-| `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`、`context`、`exec`、`glob`、`interactive`、`permissions`、`progress`、`resources`、`script`、`signal`、`transducer`、`verify`、`watch` | **unverified** | 尚無獨立的測試套件目錄 |
+| `core.shell.text_utils` | **partial** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.verify` | **partial** | [core-tests/shell/verify](https://github.com/verum-lang/verum/tree/main/core-tests/shell/verify) |
+| `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`、`context`、`exec`、`glob`、`interactive`、`permissions`、`progress`、`resources`、`script`、`signal`、`transducer`、`watch` | **unverified** | 尚無獨立的測試套件目錄 |
 
 ## 另請參閱 {#see-also}
 

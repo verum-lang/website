@@ -3,11 +3,11 @@ sidebar_position: 25
 title: "core.action — DC-seitige Diakrisis-Enactments"
 description: "Die abhängigkeitszentrierte Hälfte der AC/OC-Dualität: ε-Primitive, Artikulationen, Enactments, Eichkanonisierung, Kleisli-Monaden, begrenzte Ludics und Kohärenzüberwachung."
 status: partial
-status_detail: "core-tests/action/gauge verfügt über partielle Source-VBC- und native LLVM-Abdeckung; effects, primitives und articulation verfügen über reine Regressions-Interpreter-Suiten; monad- und coherence-Suiten bleiben unverifiziert."
+status_detail: "Interpreter-Konformitätstests bestehen über primitives, articulation, enactments, gauge, verify, effects, ludics_lazy und vier Monaden-Suiten (candidates, exception, pure, writer); gauge und verify liefern zudem native LLVM-Nachweise. ludics.vr bleibt unverifiziert, und monads/io sowie monads/reader_state bleiben durch Effekt-Schranken für Funktionszeiger blockiert."
 slug: "/de/docs/stdlib/action"
 locale: "de"
 canonicalId: "stdlib/action"
-canonicalSha256: "6db9349b58a5b336"
+canonicalSha256: "3ac0a4778ed6d295"
 ---
 
 # `core.action` — die DC-seitigen Diakrisis-Enactments {#core-action-the-dc-side-diakrisis-enactments}
@@ -573,15 +573,15 @@ Variante.
 
 | Submodul | Status | Konformitätssuite |
 | --- | --- | --- |
-| `primitives.vr` | **regression-only** | [core-tests/action/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/action/primitives) |
-| `articulation.vr` | **regression-only** | [core-tests/action/articulation](https://github.com/verum-lang/verum/tree/main/core-tests/action/articulation) |
-| `enactments.vr` | **unverified** | — |
+| `primitives.vr` | **partial** | [core-tests/action/primitives](https://github.com/verum-lang/verum/tree/main/core-tests/action/primitives) |
+| `articulation.vr` | **partial** | [core-tests/action/articulation](https://github.com/verum-lang/verum/tree/main/core-tests/action/articulation) |
+| `enactments.vr` | **partial** | [core-tests/action/enactments](https://github.com/verum-lang/verum/tree/main/core-tests/action/enactments) |
 | `gauge.vr` | **partial** | [core-tests/action/gauge](https://github.com/verum-lang/verum/tree/main/core-tests/action/gauge) |
 | `verify.vr` | **partial** | [core-tests/action/verify](https://github.com/verum-lang/verum/tree/main/core-tests/action/verify) |
-| `effects.vr` | **regression-only** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
+| `effects.vr` | **partial** | [core-tests/action/effects](https://github.com/verum-lang/verum/tree/main/core-tests/action/effects) |
 | `ludics.vr` | **unverified** | — |
-| `ludics_lazy.vr` | **unverified** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
-| `monads/` | **unverified** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) |
+| `ludics_lazy.vr` | **partial** | [core-tests/action/ludics_lazy](https://github.com/verum-lang/verum/tree/main/core-tests/action/ludics_lazy) |
+| `monads/` | **partial** | [core-tests/action/monads](https://github.com/verum-lang/verum/tree/main/core-tests/action/monads) (`candidates`, `exception`, `pure` und `writer` bestehen unter dem Interpreter; `io` und `reader_state` bleiben unverifiziert) |
 
 ## Siehe auch {#see-also}
 

@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — framework CLI khai báo"
 description: "Xây dựng công cụ dòng lệnh theo cách của Verum: giao thức tham số định kiểu (FromArg / ValueEnum), AppBuilder chuỗi mượt, bộ phân tích tổ hợp tử, chẩn đoán có cấu trúc, mã thoát chuẩn sysexits, hoàn thiện lệnh shell, trang man, lược đồ JSON, phân giải cấu hình, theo dõi vết nhiễm, máy chủ REPL và xác minh văn phạm SAT/cấu trúc."
 status: partial
-status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên 14 bộ kiểm thử mô-đun con trong core-tests/cli (error, spec, help, context, config, completion, manpage, frontmatter, permissions, plugin, repl, derive, sat và smt_verify). Dẫn xuất @command trên kiểu bản ghi sinh ra __cli_spec_for_<TypeName>, trong khi lệnh con dạng kiểu tổng và việc nạp từ đĩa của ConfigSource.FileSource vẫn chưa được triển khai; builder, parser, runtime, tainted, refinement, verify và json_schema vẫn chưa có bộ kiểm thử độc lập."
+status_detail: "Các kiểm thử tuân thủ trên trình thông dịch vượt qua trên toàn bộ 23 bộ kiểm thử mô-đun con trong core-tests/cli (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types và verify — trong đó runtime cũng kiểm tra cả core.cli.prelude và core.cli.example). Dẫn xuất @command trên kiểu bản ghi sinh ra __cli_spec_for_<TypeName>, trong khi lệnh con dạng kiểu tổng và việc nạp từ đĩa của ConfigSource.FileSource vẫn chưa được triển khai; mức tương đương AOT gốc được theo dõi riêng."
 slug: "/vi/docs/stdlib/cli"
 locale: "vi"
 canonicalId: "stdlib/cli"
-canonicalSha256: "5083db0e77dfea41"
+canonicalSha256: "f28dc86a88a195da"
 ---
 
 # `core.cli` — framework CLI khai báo {#core-cli-declarative-cli-framework}
@@ -536,7 +536,15 @@ Dùng `snapshot_help(&spec, &expected)` hoặc `snapshot_text(&actual, &expected
 | `core.cli.derive` | **partial** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
 | `core.cli.sat` | **partial** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
 | `core.cli.smt_verify` | **partial** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
-| `builder`, `json_schema`, `parser`, `prelude`, `refinement`, `runtime`, `tainted`, `testing`, `types`, `verify` | **unverified** | Chưa có thư mục bộ kiểm thử riêng |
+| `core.cli.builder` | **partial** | [core-tests/cli/builder](https://github.com/verum-lang/verum/tree/main/core-tests/cli/builder) |
+| `core.cli.parser` | **partial** | [core-tests/cli/parser](https://github.com/verum-lang/verum/tree/main/core-tests/cli/parser) |
+| `core.cli.runtime` (gồm `prelude`, `example`) | **partial** | [core-tests/cli/runtime](https://github.com/verum-lang/verum/tree/main/core-tests/cli/runtime) |
+| `core.cli.tainted` | **partial** | [core-tests/cli/tainted](https://github.com/verum-lang/verum/tree/main/core-tests/cli/tainted) |
+| `core.cli.refinement` | **partial** | [core-tests/cli/refinement](https://github.com/verum-lang/verum/tree/main/core-tests/cli/refinement) |
+| `core.cli.verify` | **partial** | [core-tests/cli/verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/verify) |
+| `core.cli.json_schema` | **partial** | [core-tests/cli/json_schema](https://github.com/verum-lang/verum/tree/main/core-tests/cli/json_schema) |
+| `core.cli.types` | **partial** | [core-tests/cli/types](https://github.com/verum-lang/verum/tree/main/core-tests/cli/types) |
+| `core.cli.testing` | **partial** | [core-tests/cli/testing](https://github.com/verum-lang/verum/tree/main/core-tests/cli/testing) |
 
 ## Xem thêm {#see-also}
 

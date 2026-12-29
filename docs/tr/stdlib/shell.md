@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — tür güvenli kabuk betikleme"
 description: "Verum'un tür güvenli kabuk betikleme çerçevesi — sh#\"...\" ShellCommand sabitleri, yeniden deneme/zaman aşımı/iptal destekli Executor, Pipeline ve Transducer bileşimi, GitCmd/DockerCmd/KubectlCmd DSL'leri, CBGR yönetimli dosya tanımlayıcıları ve kilitler, saf yerleşikler, metin araçları, istemler, ilerleme, sinyaller ve betik yardımcıları."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core-tests/shell/escape (complete) ve core-tests/shell/result (regression-only) modüllerini kapsar. Yerleşikler, yürütücü, işler, ardışık düzen, akış, metin araçları ve DSL'ler core-tests/shell içinde paketler taşır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
+status_detail: "Yorumlayıcı uyumluluk testleri core.shell.escape (complete) ve core-tests/shell içindeki 8 kısmi paket (result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker ve dsl.kubectl) için geçer. Executor, jobs, stream ve kalan çalışma zamanı/etkileşimli alt modüller doğrulanmamış durumdadır; kapsamlı ShellContext bağımlılık enjeksiyonu dağıtımı core.shell.exec, ShellCommand ve Executor içine bağlanmıştır."
 slug: "/tr/docs/stdlib/shell"
 locale: "tr"
 canonicalId: "stdlib/shell"
-canonicalSha256: "85d28e9c19d82335"
+canonicalSha256: "fc1ba9ae9950326d"
 ---
 
 # `core.shell` — tür güvenli kabuk betikleme {#core-shell-typed-shell-scripting}
@@ -484,7 +484,7 @@ Bir `JobHandle` (`command()`, `is_finished()`, `wait() -> JobWait`, `kill() -> J
 | `PortNumber` | `parse(n)` — `1..=65535` aralığında tam sayı | `as_int()` |
 | `HostName` | `parse(s)` — RFC-1123 konak adı, ≤ 253 karakter | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 küçük harf/rakam/nokta/tire karakteri, `..` yok | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` yolu ve `timeout: PortNumber` birleştirir | Genel alanlar (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — `KubeName`, `SemVerRef`, `KubeNamespace`, `.yaml`/`.yml` yolu ve `timeout: PortNumber` birleştirir | Genel alanlar (`service_name`, `version`, `namespace`, `manifest_path`, `timeout`) |
 
 ## Betik yardımcıları (`core.shell.script`) {#script}
 
@@ -525,17 +525,18 @@ async fn main() {
 | Alt modül | Durum | Uyumluluk paketi |
 | --- | --- | --- |
 | `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` ve `default_flavour` kapsanır; `Escaper` karakter-yineleme yöntemleri dil düzeyinde sınanır) |
-| `core.shell.result` | **yalnızca gerileme** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
-| `core.shell.builtins` | **doğrulanmamış** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.result` | **kısmi** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **kısmi** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **doğrulanmamış** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
 | `core.shell.jobs` | **doğrulanmamış** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
-| `core.shell.pipeline` | **unverified** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
+| `core.shell.pipeline` | **kısmi** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
 | `core.shell.stream` | **doğrulanmamış** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
-| `core.shell.text_utils` | **doğrulanmamış** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
-| `core.shell.dsl.git` | **doğrulanmamış** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
-| `core.shell.dsl.docker` | **doğrulanmamış** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
-| `core.shell.dsl.kubectl` | **doğrulanmamış** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **doğrulanmamış** | Henüz bağımsız paket dizini yok |
+| `core.shell.text_utils` | **kısmi** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.verify` | **kısmi** | [core-tests/shell/verify](https://github.com/verum-lang/verum/tree/main/core-tests/shell/verify) |
+| `core.shell.dsl.git` | **kısmi** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **kısmi** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **kısmi** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **doğrulanmamış** | Henüz bağımsız paket dizini yok |
 
 ## Ayrıca bkz. {#see-also}
 

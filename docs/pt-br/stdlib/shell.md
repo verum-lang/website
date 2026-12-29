@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — scripting de shell tipado"
 description: "Framework de scripting de shell tipado de Verum — literais ShellCommand sh#\"...\", Executor com retentativa/timeout/cancelamento, composição de Pipeline e Transducer, DSLs GitCmd/DockerCmd/KubectlCmd, FDs e travas gerenciados por CBGR, embutidos puros, utilitários de texto, prompts, progresso, sinais e auxiliares de script."
 status: partial
-status_detail: "Testes de conformidade do interpretador cobrem core-tests/shell/escape (complete) e core-tests/shell/result (regression-only). Embutidos, executor, tarefas, pipeline, streaming, utilitários de texto e DSLs possuem suítes em core-tests/shell; o despacho de injeção de dependência de escopo de ShellContext está conectado em core.shell.exec, ShellCommand e Executor."
+status_detail: "Os testes de conformidade no interpretador passam para core.shell.escape (complete) e 8 suítes parciais em core-tests/shell (result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker e dsl.kubectl). Executor, jobs, stream e os demais submódulos de tempo de execução/interativos permanecem não verificados; o despacho de injeção de dependência de escopo de ShellContext está conectado em core.shell.exec, ShellCommand e Executor."
 slug: "/pt-br/docs/stdlib/shell"
 locale: "pt-br"
 canonicalId: "stdlib/shell"
-canonicalSha256: "85d28e9c19d82335"
+canonicalSha256: "fc1ba9ae9950326d"
 ---
 
 # `core.shell` — scripting de shell tipado {#core-shell-typed-shell-scripting}
@@ -599,7 +599,7 @@ entradas inválidas com `ShellError.SpawnFailed`:
 | `PortNumber` | `parse(n)` — inteiro em `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — nome de host RFC-1123, ≤ 253 caracteres | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 caracteres minúsculos/dígito/ponto/traço, sem `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, caminho `.yaml`/`.yml` e `timeout: PortNumber` | Campos públicos (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — combina `KubeName`, `SemVerRef`, `KubeNamespace`, caminho `.yaml`/`.yml` e `timeout: PortNumber` | Campos públicos (`service_name`, `version`, `namespace`, `manifest_path`, `timeout`) |
 
 ## Auxiliares de script (`core.shell.script`) {#script}
 
@@ -640,17 +640,18 @@ async fn main() {
 | Submódulo | Status | Suíte de conformidade |
 | --- | --- | --- |
 | `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` e `default_flavour` cobertos; métodos de iteração de caracteres de `Escaper` testados no nível da linguagem) |
-| `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
-| `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.result` | **partial** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **partial** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
 | `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
-| `core.shell.pipeline` | **unverified** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
+| `core.shell.pipeline` | **partial** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
 | `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
-| `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
-| `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
-| `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
-| `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Ainda não há diretório de suíte autônomo |
+| `core.shell.text_utils` | **partial** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.verify` | **partial** | [core-tests/shell/verify](https://github.com/verum-lang/verum/tree/main/core-tests/shell/verify) |
+| `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | Ainda não há diretório de suíte autônomo |
 
 ## Veja também {#see-also}
 

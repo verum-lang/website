@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — bildirimsel CLI çerçevesi"
 description: "Verum tarzında komut satırı araçları oluşturun: tipli argüman protokolleri (FromArg / ValueEnum), akıcı AppBuilder, birleştirici ayrıştırıcı, yapılandırılmış tanılar, sysexits uyumlu çıkış kodları, kabuk tamamlamaları, man sayfaları, JSON şeması, yapılandırma çözümleme, leke izleme, REPL sunucusu ve SAT/yapısal dilbilgisi doğrulaması."
 status: partial
-status_detail: "Yorumlayıcı uyumluluk testleri core-tests/cli içindeki 14 alt modül paketinde (error, spec, help, context, config, completion, manpage, frontmatter, permissions, plugin, repl, derive, sat ve smt_verify) geçer. Kayıt türü @command türetmeleri __cli_spec_for_<TypeName> üretirken toplam tür alt komutları ve ConfigSource.FileSource diskten yükleme henüz uygulanmamıştır; builder, parser, runtime, tainted, refinement, verify ve json_schema hâlâ bağımsız paketlerden yoksundur."
+status_detail: "Yorumlayıcı uyumluluk testleri core-tests/cli içindeki 23 alt modül paketinin tamamında (builder, completion, config, context, derive, error, frontmatter, help, json_schema, manpage, parser, permissions, plugin, refinement, repl, runtime, sat, smt_verify, spec, tainted, testing, types ve verify — runtime ayrıca core.cli.prelude ve core.cli.example modüllerini de sınar) geçer. Kayıt türü @command türetmeleri __cli_spec_for_<TypeName> üretirken toplam tür alt komutları ve ConfigSource.FileSource diskten yükleme henüz uygulanmamıştır; yerel AOT denkliği ayrı olarak izlenir."
 slug: "/tr/docs/stdlib/cli"
 locale: "tr"
 canonicalId: "stdlib/cli"
-canonicalSha256: "5083db0e77dfea41"
+canonicalSha256: "f28dc86a88a195da"
 ---
 
 # `core.cli` — bildirimsel CLI çerçevesi {#core-cli-declarative-cli-framework}
@@ -651,7 +651,15 @@ karşılaştırmak için `snapshot_help(&spec, &expected)` veya
 | `core.cli.derive` | **partial** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
 | `core.cli.sat` | **partial** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
 | `core.cli.smt_verify` | **partial** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
-| `builder`, `json_schema`, `parser`, `prelude`, `refinement`, `runtime`, `tainted`, `testing`, `types`, `verify` | **unverified** | Henüz bağımsız paket dizini yok |
+| `core.cli.builder` | **partial** | [core-tests/cli/builder](https://github.com/verum-lang/verum/tree/main/core-tests/cli/builder) |
+| `core.cli.parser` | **partial** | [core-tests/cli/parser](https://github.com/verum-lang/verum/tree/main/core-tests/cli/parser) |
+| `core.cli.runtime` (`prelude`, `example` dahil) | **partial** | [core-tests/cli/runtime](https://github.com/verum-lang/verum/tree/main/core-tests/cli/runtime) |
+| `core.cli.tainted` | **partial** | [core-tests/cli/tainted](https://github.com/verum-lang/verum/tree/main/core-tests/cli/tainted) |
+| `core.cli.refinement` | **partial** | [core-tests/cli/refinement](https://github.com/verum-lang/verum/tree/main/core-tests/cli/refinement) |
+| `core.cli.verify` | **partial** | [core-tests/cli/verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/verify) |
+| `core.cli.json_schema` | **partial** | [core-tests/cli/json_schema](https://github.com/verum-lang/verum/tree/main/core-tests/cli/json_schema) |
+| `core.cli.types` | **partial** | [core-tests/cli/types](https://github.com/verum-lang/verum/tree/main/core-tests/cli/types) |
+| `core.cli.testing` | **partial** | [core-tests/cli/testing](https://github.com/verum-lang/verum/tree/main/core-tests/cli/testing) |
 
 ## Ayrıca bkz. {#see-also}
 

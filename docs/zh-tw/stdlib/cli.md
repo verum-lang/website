@@ -3,11 +3,11 @@ sidebar_position: 30
 title: "core.cli — 宣告式 CLI 框架"
 description: "以 Verum 的方式建構命令列工具：具型別引數協定（FromArg / ValueEnum）、流暢的 AppBuilder、組合子剖析器、結構化診斷訊息、對齊 sysexits 的結束代碼、Shell 自動補全、man 手冊頁、JSON Schema、組態解析、汙點追蹤、REPL 主機，以及 SAT／結構化文法驗證。"
 status: partial
-status_detail: "core-tests/cli 中 14 個子模組測試套件（error、spec、help、context、config、completion、manpage、frontmatter、permissions、plugin、repl、derive、sat 與 smt_verify）的直譯器一致性測試皆已通過。記錄型別的 @command 衍生會產生 __cli_spec_for_<TypeName>，而和型別子命令與 ConfigSource.FileSource 的磁碟載入仍尚未實作；builder、parser、runtime、tainted、refinement、verify 與 json_schema 仍缺少獨立測試套件。"
+status_detail: "core-tests/cli 中全部 23 個子模組測試套件（builder、completion、config、context、derive、error、frontmatter、help、json_schema、manpage、parser、permissions、plugin、refinement、repl、runtime、sat、smt_verify、spec、tainted、testing、types 與 verify——其中 runtime 亦一併驗證 core.cli.prelude 與 core.cli.example）的直譯器一致性測試皆已通過。記錄型別的 @command 衍生會產生 __cli_spec_for_<TypeName>，而和型別子命令與 ConfigSource.FileSource 的磁碟載入仍尚未實作；原生 AOT 對等性另行追蹤。"
 slug: "/zh-tw/docs/stdlib/cli"
 locale: "zh-tw"
 canonicalId: "stdlib/cli"
-canonicalSha256: "5083db0e77dfea41"
+canonicalSha256: "f28dc86a88a195da"
 ---
 
 # `core.cli` — 宣告式 CLI 框架 {#core-cli-declarative-cli-framework}
@@ -535,7 +535,15 @@ fn parses_count_flag() {
 | `core.cli.derive` | **partial** | [core-tests/cli/derive](https://github.com/verum-lang/verum/tree/main/core-tests/cli/derive) |
 | `core.cli.sat` | **partial** | [core-tests/cli/sat](https://github.com/verum-lang/verum/tree/main/core-tests/cli/sat) |
 | `core.cli.smt_verify` | **partial** | [core-tests/cli/smt_verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/smt_verify) |
-| `builder`、`json_schema`、`parser`、`prelude`、`refinement`、`runtime`、`tainted`、`testing`、`types`、`verify` | **unverified** | 尚無獨立的測試套件目錄 |
+| `core.cli.builder` | **partial** | [core-tests/cli/builder](https://github.com/verum-lang/verum/tree/main/core-tests/cli/builder) |
+| `core.cli.parser` | **partial** | [core-tests/cli/parser](https://github.com/verum-lang/verum/tree/main/core-tests/cli/parser) |
+| `core.cli.runtime`（含 `prelude`、`example`） | **partial** | [core-tests/cli/runtime](https://github.com/verum-lang/verum/tree/main/core-tests/cli/runtime) |
+| `core.cli.tainted` | **partial** | [core-tests/cli/tainted](https://github.com/verum-lang/verum/tree/main/core-tests/cli/tainted) |
+| `core.cli.refinement` | **partial** | [core-tests/cli/refinement](https://github.com/verum-lang/verum/tree/main/core-tests/cli/refinement) |
+| `core.cli.verify` | **partial** | [core-tests/cli/verify](https://github.com/verum-lang/verum/tree/main/core-tests/cli/verify) |
+| `core.cli.json_schema` | **partial** | [core-tests/cli/json_schema](https://github.com/verum-lang/verum/tree/main/core-tests/cli/json_schema) |
+| `core.cli.types` | **partial** | [core-tests/cli/types](https://github.com/verum-lang/verum/tree/main/core-tests/cli/types) |
+| `core.cli.testing` | **partial** | [core-tests/cli/testing](https://github.com/verum-lang/verum/tree/main/core-tests/cli/testing) |
 
 ## 延伸閱讀 {#see-also}
 

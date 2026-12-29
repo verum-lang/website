@@ -3,11 +3,11 @@ sidebar_position: 26
 title: "core.shell — типізований скриптинг оболонки"
 description: "Типізований фреймворк скриптингу оболонки Verum — теговані літерали sh#\"...\" типу ShellCommand, Executor із повторами/тайм-аутом/скасуванням, композиція Pipeline та Transducer, DSL-інтерфейси GitCmd/DockerCmd/KubectlCmd, керовані CBGR файлові дескриптори й блокування, чисті вбудовані утиліти, обробка тексту, запити, індикатори прогресу, сигнали та помічники скриптів."
 status: partial
-status_detail: "Тести відповідності в інтерпретаторі охоплюють core-tests/shell/escape (complete) та core-tests/shell/result (regression-only). Вбудовані утиліти, executor, jobs, pipeline, потокова передача, текстові утиліти та DSL мають набори в core-tests/shell; стекова диспетчеризація DI для ShellContext підключена до core.shell.exec, ShellCommand та Executor."
+status_detail: "Тести відповідності в інтерпретаторі проходять для core.shell.escape (complete) та 8 часткових наборів у core-tests/shell (result, builtins, pipeline, text_utils, verify, dsl.git, dsl.docker і dsl.kubectl). Executor, jobs, stream та решта підмодулів часу виконання й інтерактивної взаємодії залишаються неперевіреними; стекова диспетчеризація DI для ShellContext підключена до core.shell.exec, ShellCommand та Executor."
 slug: "/uk/docs/stdlib/shell"
 locale: "uk"
 canonicalId: "stdlib/shell"
-canonicalSha256: "85d28e9c19d82335"
+canonicalSha256: "fc1ba9ae9950326d"
 ---
 
 # `core.shell` — типізований скриптинг оболонки {#core-shell-typed-shell-scripting}
@@ -484,7 +484,7 @@ async fn test_deploy_commands() -> Result<(), ShellError> {
 | `PortNumber` | `parse(n)` — ціле в діапазоні `1..=65535` | `as_int()` |
 | `HostName` | `parse(s)` — ім’я хоста за RFC 1123, ≤ 253 символів | `as_text()` |
 | `S3Bucket` | `parse(s)` — 3–63 символи (малі літери/цифри/крапки/дефіси), без `..` | `as_text()` |
-| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout)` — поєднує `KubeName`, `SemVerRef`, `KubeNamespace`, шлях `.yaml`/`.yml` і `timeout: PortNumber` | Публічні поля (`service_name`, `version`, `namespace`, `manifest`, `timeout`) |
+| `DeployConfig` | `parse(service_name, version, namespace, manifest, timeout_sec)` — поєднує `KubeName`, `SemVerRef`, `KubeNamespace`, шлях `.yaml`/`.yml` і `timeout: PortNumber` | Публічні поля (`service_name`, `version`, `namespace`, `manifest_path`, `timeout`) |
 
 ## Помічники скриптів (`core.shell.script`) {#script}
 
@@ -525,17 +525,18 @@ async fn main() {
 | Підмодуль | Статус | Набір тестів відповідності |
 | --- | --- | --- |
 | `core.shell.escape` | **complete** | [core-tests/shell/escape](https://github.com/verum-lang/verum/tree/main/core-tests/shell/escape) (`ShellFlavour` і `default_flavour` покриті; методи посимвольної ітерації `Escaper` тестуються на рівні мови) |
-| `core.shell.result` | **regression-only** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
-| `core.shell.builtins` | **unverified** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
+| `core.shell.result` | **partial** | [core-tests/shell/result](https://github.com/verum-lang/verum/tree/main/core-tests/shell/result) |
+| `core.shell.builtins` | **partial** | [core-tests/shell/builtins](https://github.com/verum-lang/verum/tree/main/core-tests/shell/builtins) |
 | `core.shell.executor` | **unverified** | [core-tests/shell/executor](https://github.com/verum-lang/verum/tree/main/core-tests/shell/executor) |
 | `core.shell.jobs` | **unverified** | [core-tests/shell/jobs](https://github.com/verum-lang/verum/tree/main/core-tests/shell/jobs) |
-| `core.shell.pipeline` | **unverified** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
+| `core.shell.pipeline` | **partial** | [core-tests/shell/pipeline](https://github.com/verum-lang/verum/tree/main/core-tests/shell/pipeline) |
 | `core.shell.stream` | **unverified** | [core-tests/shell/stream](https://github.com/verum-lang/verum/tree/main/core-tests/shell/stream) |
-| `core.shell.text_utils` | **unverified** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
-| `core.shell.dsl.git` | **unverified** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
-| `core.shell.dsl.docker` | **unverified** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
-| `core.shell.dsl.kubectl` | **unverified** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
-| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `verify`, `watch` | **unverified** | Окремого каталогу набору тестів ще немає |
+| `core.shell.text_utils` | **partial** | [core-tests/shell/text_utils](https://github.com/verum-lang/verum/tree/main/core-tests/shell/text_utils) |
+| `core.shell.verify` | **partial** | [core-tests/shell/verify](https://github.com/verum-lang/verum/tree/main/core-tests/shell/verify) |
+| `core.shell.dsl.git` | **partial** | [core-tests/shell/dsl/git](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/git) |
+| `core.shell.dsl.docker` | **partial** | [core-tests/shell/dsl/docker](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/docker) |
+| `core.shell.dsl.kubectl` | **partial** | [core-tests/shell/dsl/kubectl](https://github.com/verum-lang/verum/tree/main/core-tests/shell/dsl/kubectl) |
+| `command`, `context`, `exec`, `glob`, `interactive`, `permissions`, `progress`, `resources`, `script`, `signal`, `transducer`, `watch` | **unverified** | Окремого каталогу набору тестів ще немає |
 
 ## Див. також {#see-also}
 
