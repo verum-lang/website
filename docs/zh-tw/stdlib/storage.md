@@ -1,12 +1,12 @@
 ---
 sidebar_position: 27
 title: "storage — 物件儲存"
-description: "與後端無關的物件儲存子系統 — ObjectStore 協定、中繼資料與請求選項、StorageError 分類體系，以及相容 S3 的 SigV4 用戶端。"
-status: regression-only
-status_detail: "core-tests/storage/types 在 StorageError 與 PresignMethod 上具備僅限迴歸的直譯器涵蓋率；S3 用戶端與 SigV4 簽署測試套件在 INVENTORY.md 中仍為未驗證狀態。"
+description: "與後端無關的物件儲存子系統 — ObjectStore 協定、中繼資料與請求選項、StorageError 分類體系、執行緒安全的 MemoryObjectStore 轉接器，以及相容 S3 的 SigV4 用戶端。"
+status: partial
+status_detail: "ObjectStore 協定型別、MemoryObjectStore 記憶體內轉接器、S3 用戶端行為與 SigV4 簽署測試向量已在 core-tests/storage/{types,memory,s3/client,s3/signing} 下具備直譯器涵蓋；線上遠端 S3 整合與原生 AOT 一致性仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/storage"
-canonicalSha256: "89f8cc708fe09139"
+canonicalSha256: "fb8f60aca6eb3bd3"
 slug: "/zh-tw/docs/stdlib/storage"
 ---
 
@@ -14,9 +14,9 @@ slug: "/zh-tw/docs/stdlib/storage"
 
 `core.storage` 在 **Ring 5（domain）**提供與後端無關的物件儲存介面，涵蓋單次 `put`、`get`、`head`、`delete`、接續分頁 `list`、儲存貯體（bucket）就緒檢查 `head_bucket`，以及本機限時預簽章 `presign`。
 
-應用程式碼針對 `ObjectStore` 協定進行組合，並在建構時期選擇具體轉接器 —— 目前為 `core.storage.s3` 中的 `S3Client<C>`，支援 AWS S3、MinIO、Cloudflare R2、Wasabi、Backblaze B2 與其他相容 S3 的閘道器。
+應用程式碼針對 `ObjectStore` 協定進行組合，並在建構時期選擇具體轉接器 —— 零網路且執行緒安全的 `MemoryObjectStore`（`core.storage.memory`，已於根模組重新匯出），或是 `core.storage.s3` 中的 `S3Client<C>`，支援 AWS S3、MinIO、Cloudflare R2、Wasabi、Backblaze B2 與其他相容 S3 的閘道器。
 
-從根模組掛載協定型別與選項建構子（`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`），並從 `core.storage.s3` 或 `core.storage.s3.signing` 掛載 S3 用戶端與簽署原語。
+從根模組掛載協定型別、選項建構子與 `MemoryObjectStore`（`mount core.storage.{ObjectStore, MemoryObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`），並從 `core.storage.s3` 或 `core.storage.s3.signing` 掛載 S3 用戶端與簽署原語。
 
 ## 快速入門 {#quick-start}
 
@@ -115,8 +115,9 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
 
 | 模組 | 匯出項目 |
 | --- | --- |
-| `core.storage` | 根模組重新匯出 `ObjectStore`、`StorageError`、`ObjectMetadata`、`UserMetadata`、選項、`ListPage` 與預設建構子。 |
+| `core.storage` | 根模組重新匯出 `ObjectStore`、`MemoryObjectStore`、`StorageError`、`ObjectMetadata`、`UserMetadata`、選項、`ListPage` 與預設建構子。 |
 | `core.storage.types` | 協定定義、中繼資料載體、經驗證的選項建構器與 `StorageError`。 |
+| `core.storage.memory` | `MemoryObjectStore` — 執行緒安全（`Mutex`、`Send`、`Sync`）且零網路的 `ObjectStore` 轉接器。 |
 | `core.storage.s3` | 重新匯出 `S3Config`、`S3Client`、`s3_config`、`s3_client`、`sign_request`、`sigv4_presign` 與 `AwsCredentials`。 |
 | `core.storage.s3.client` | `S3Config`、`S3Client<C: HttpClient>`、`s3_config`、`s3_client` 與 `ObjectStore` 實作。 |
 | `core.storage.s3.signing` | `SignedHeaders`、`sign_request`、`presign` 以及重新匯出的 `AwsCredentials`（來自 `core.security.aws_credentials`）。 |
@@ -202,7 +203,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## 錯誤分類體系 {#error-taxonomy}
 
-`StorageError` 實作了 `Display`、`Debug`、`PartialEq` 與 `Eq`（跨變體與酬載的結構相等性）：
+`StorageError` 實作了 `Display`、`Debug`、`Clone`、`PartialEq` 與 `Eq`（跨變體與酬載的結構相等性）：
 
 | 變體 | 酬載 | 意義 |
 | --- | --- | --- |
@@ -215,6 +216,36 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 | `Conflict` | `(Text)` | 前置條件失敗（條件式 `put` 上的 S3 HTTP 409 或 412）。 |
 | `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | 完整性摘要不符。 |
 | `Backend` | `(Text)` | 未映射的 HTTP 錯誤、簽署失敗、負長度或格式錯誤的 XML 回應。 |
+
+## 記憶體內轉接器（`core.storage.memory`） {#in-memory-adapter-core-storage-memory}
+
+`MemoryObjectStore` 提供執行緒安全（`Mutex`、`Send`、`Sync`）、零網路的 `ObjectStore` 轉接器，適用於單一處理程序儲存、本機開發，以及泛型 `S: ObjectStore` 程式碼的決定性離線測試。
+
+- **前置條件與 ETag：** `put` 會以 `StorageError.InvalidKey` 拒絕空索引鍵，以 `StorageError.Conflict` 強制檢查 `if_none_match`（僅建立）與 `if_match_etag`（樂觀並行），計算決定性的 SHA-256 十六進位 ETag，記錄 UTC `Rfc3339Time` `last_modified` 時間戳記，並保留不分大小寫的 `UserMetadata`。
+- **範圍讀取與條件式 GET：** `get` 強制執行條件式 `if_none_match`（當 ETag 相符時回傳 `Conflict`）與 RFC 7233 包含端點的位元組範圍（`with_range(start, end_inclusive)`），並在 `ObjectMetadata.content_length()` 中回報完整的物件長度。
+- **分頁與階層結構：** `list` 以字典順序回傳索引鍵，支援 `prefix`，將 `delimiter` 下的階層前綴收摺為去重複的 `common_prefixes`，並透過 `max_keys` 與 `continuation_token` / `next_token` 進行分頁。
+- **預簽章與生命週期：** `presign` 會同步產生 `memory://<bucket>/<key>?method=<METHOD>&expires=<sec>`（加上排序後的 `extra_query` 參數）。便利方法包含 `MemoryObjectStore.new()`（`Default`）、`MemoryObjectStore.with_bucket(name)`、`bucket(&self)`、`len(&self)`、`is_empty(&self)`、`total_bytes(&self)`、`clear(&self)` 與 `Debug`。
+
+```verum
+mount core.storage.{
+    MemoryObjectStore, ObjectStore, get_options_default, put_options_default,
+};
+
+async fn local_storage_example() {
+    let store = MemoryObjectStore.with_bucket("artifacts".to_text());
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain".to_text();
+    put_opts.if_none_match = true;
+
+    let payload: List<Byte> = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let meta = store.put(&"v1/hello.txt".to_text(), &payload, &put_opts).await.unwrap();
+    assert_eq(meta.content_length(), 5);
+
+    let range = get_options_default().with_range(0, 1).unwrap();
+    let (_, slice) = store.get(&"v1/hello.txt".to_text(), &range).await.unwrap();
+    assert_eq(slice.len(), 2);
+}
+```
 
 ## 相容 S3 的轉接器與 SigV4（`core.storage.s3`） {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
@@ -251,9 +282,10 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError` 建構／互斥性（disjointness）／`Display` 與 `PresignMethod` 變體。 |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 標頭、預簽章 GET、STS 工作階段 PUT 與無效輸入向量。 |
-| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 目標定址、索引鍵編碼、請求簽署與 `ObjectStore` 轉接器行為。 |
+| `types.vr` | **partial** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError`、`PresignMethod`、`ObjectMetadata` 與選項驗證已在直譯器下獲得涵蓋。 |
+| `memory.vr` | **partial** | [core-tests/storage/memory](https://github.com/verum-lang/verum/tree/main/core-tests/storage/memory) — 執行緒安全的記憶體內 `ObjectStore` 轉接器在前置條件、SHA-256 ETag、位元組範圍、前綴／分隔符分頁與預簽章方面已在直譯器下獲得涵蓋。 |
+| `s3/signing.vr` | **partial** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 標頭、預簽章 GET、STS 工作階段 PUT 與無效輸入向量已在直譯器下獲得涵蓋。 |
+| `s3/client.vr` | **partial** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 目標定址、索引鍵編碼、請求簽署與 `ObjectStore` 轉接器行為已在直譯器下獲得涵蓋。 |
 
 ## 新後端的轉接器契約 {#adapter-contract-for-new-backends}
 

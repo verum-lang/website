@@ -3,10 +3,10 @@ sidebar_position: 11
 title: "Cấu hình (configuration)"
 description: "Hệ thống con cấu hình độc lập định dạng — trung tâm giá trị ConfigValue, FormatRegistry, bộ điều hợp TOML 1.0 và JSON, chuyển đổi chéo định dạng có kiểm tra năng lực và phân loại ConfigError."
 status: regression-only
-status_detail: "core-tests/configuration/error có độ bao phủ trình thông dịch chỉ hồi quy trên các ID định dạng và định tuyến ConfigError; các bộ kiểm thử format, json, toml, registry và convert vẫn chưa được xác minh trong INVENTORY.md."
+status_detail: "core-tests/configuration/{error,format,merge} mang độ bao phủ trình thông dịch trên các ID định dạng, định tuyến ConfigError, ConfigFormatOptions, Clone/Debug đệ quy cho ConfigValue và gộp lớp phủ; tính tương đương đầy đủ của value, json, toml, registry và convert vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "7245bc6a439f5cc8"
+canonicalSha256: "a9aa01036114d38f"
 slug: "/vi/docs/stdlib/configuration"
 ---
 
@@ -74,7 +74,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 | Tệp | Nội dung |
 | --- | --- |
 | `mod.vr` | Xuất lại tại gốc, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
-| `value.vr` | Kiểu dữ liệu đại số `ConfigValue` gồm 14 biến thể, vị từ (`is_*`), bộ truy cập (`as_*`), `type_name`, hàm tạo. |
+| `value.vr` | Kiểu dữ liệu đại số `ConfigValue` gồm 14 biến thể, vị từ (`is_*`), bộ truy cập (`as_*`), `type_name`, hàm tạo và gộp lớp phủ đệ quy (`merge_values`, `merge_tables`). |
 | `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, các hàm trợ giúp tra cứu & nhận diện. |
 | `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
 | `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name` và các hàm trợ giúp chuẩn tắc `format_id_*`. |
@@ -95,7 +95,7 @@ Gốc mô-đun duy trì một sổ đăng ký đơn thể được khởi tạo 
 
 ## `ConfigValue` — Trung tâm giá trị phổ quát {#configvalue-universal-value-hub}
 
-`ConfigValue` triển khai `Clone`, `PartialEq` theo cấu trúc và `Eq`. Mọi bộ điều hợp định dạng đều phân tích thành `ConfigValue` và tuần tự hóa các biến thể được hỗ trợ ngược về văn bản.
+`ConfigValue` triển khai `Clone` (sao chép sâu đệ quy), `Debug`, `PartialEq` theo cấu trúc và `Eq`. Mọi bộ điều hợp định dạng đều phân tích thành `ConfigValue` và tuần tự hóa các biến thể được hỗ trợ ngược về văn bản.
 
 ```verum
 public type ConfigValue is
@@ -126,6 +126,7 @@ Tất cả các hàm dưới đây được định nghĩa trong `core.configura
 | Bộ truy cập mượn | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | Mượn tải trọng mà không cần nhân bản. |
 | Chẩn đoán | `type_name(&ConfigValue) -> Text` | Trả về `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"` hoặc `"tagged:<tag>"`. |
 | Hàm tạo | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | Các hàm tạo giá trị ngắn gọn cho khởi tạo bằng mã. |
+| Gộp lớp phủ | `merge_values(base: &ConfigValue, overlay: &ConfigValue) -> ConfigValue`, `merge_tables(base: &Map<Text, ConfigValue>, overlay: &Map<Text, ConfigValue>) -> Map<Text, ConfigValue>` | Gộp đệ quy bất biến: các mục `ConfigTable` lồng nhau được gộp theo từng khóa trong khi các giá trị vô hướng và mảng từ `overlay` thay thế `base`. |
 
 ## `ConfigFormat`, `FormatCapabilities` và `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
@@ -317,21 +318,23 @@ fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigErro
 }
 ```
 
-### Phủ lớp biến môi trường {#layering-environment-variables}
+### Phủ lớp cấu hình và biến môi trường {#layering-configuration-and-environment-variables}
 
-`core.configuration` không bao gồm trình gắn lược đồ định kiểu tích hợp sẵn, trình gộp lớp đệ quy hay trình nội suy biến môi trường. Hãy kết hợp các bảng `ConfigValue` đã phân tích với `core.base.env.vars()` một cách tường minh:
+Dùng `merge_values` / `merge_tables` để phủ lớp các giá trị mặc định, thiết lập từ tệp và ghi đè từ môi trường mà không làm biến đổi đầu vào (`core.configuration` không bao gồm trình gắn lược đồ định kiểu tích hợp sẵn hay trình nội suy mẫu):
 
 ```verum
 mount core.base.env.vars;
-mount core.configuration.{ConfigValue, string_v};
+mount core.configuration.{ConfigValue, merge_tables, string_v};
 
-fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text, ConfigValue> {
+    let mut env_layer: Map<Text, ConfigValue> = Map.new();
     for (key, value) in vars() {
         if key.starts_with(prefix) {
             let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
-            table.insert(trimmed, string_v(value));
+            env_layer.insert(trimmed, string_v(value));
         }
     }
+    merge_tables(base, &env_layer)
 }
 ```
 
@@ -340,8 +343,8 @@ fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
 | `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` và `with_path`. |
-| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — các vị từ, bộ truy cập và đẳng thức của `ConfigValue`. |
-| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) và [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — tùy chọn giao thức, năng lực và tra cứu sổ đăng ký. |
+| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) và [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `Clone`/`Debug` đệ quy cho `ConfigValue` và `merge_values`/`merge_tables` được bao phủ dưới trình thông dịch; tính tương đương đầy đủ của bộ kiểm thử `value` đang được theo dõi. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) và [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — tùy chọn giao thức và năng lực được bao phủ dưới trình thông dịch; bộ kiểm thử `registry` đang được theo dõi. |
 | `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — xác thực và ép kiểu `LossPolicy`. |
 | `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — trình phân tích, trình ghi và dữ liệu mẫu bản kê khai TOML 1.0. |
 | `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — khứ hồi bộ điều hợp JSON và chuyển đổi lỗi. |

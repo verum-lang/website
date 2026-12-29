@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: archive
 description: "Tạo và xác thực kho lưu trữ tar USTAR/GNU/PAX (core.archive.tar), kiểm tra góc nhìn ArchiveEntry và TarEntry, cưỡng chế đọc nghiêm ngặt có giới hạn và kết hợp với core.compress."
-status: regression-only
-status_detail: "core-tests/archive/tar có độ bao phủ trình thông dịch chỉ hồi quy trên EntryType, ánh xạ typeflag USTAR và các hàm tạo TarError; các lượt khứ hồi truyền phát kho lưu trữ đầy đủ cần được xác thực riêng."
+status: partial
+status_detail: "Ghi tar USTAR/GNU/PAX, đọc nghiêm ngặt có giới hạn, các lượt khứ hồi phổ quát Archive/TarFormat và kết hợp đường ống gzip được bao phủ dưới trình thông dịch trên core-tests/archive/{tar,mod}; tính tương đương AOT gốc và các định dạng zip/ar/cpio vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/archive"
-canonicalSha256: "92ed287594ab3e91"
+canonicalSha256: "d64438d1fb11c385"
 slug: "/vi/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ Hãy sử dụng `core.archive.tar.read_archive_strict` kèm theo `TarReadLimits
 
 | Mô-đun | Các thành phần xuất |
 | --- | --- |
-| `core.archive` | `public module tar`, giao thức `Archive`, `ArchiveEntry` (và các getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, các hàm tạo phổ quát (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), các mục xuất lại không có tiền tố `TarEntry`/`EntryType`/`TarError`, và các hàm xuất lại có tiền tố `tar_` từ `core.archive.tar`. |
+| `core.archive` | `public module tar`, giao thức `Archive`, `ArchiveEntry` (và các getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, các hàm tạo phổ quát (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), các mục xuất lại không có tiền tố `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError`, và các hàm xuất lại có tiền tố `tar_` (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive`, và các hàm dựng mục nhập) từ `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (và các getter), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Bắt đầu nhanh: tạo và xác thực nghiêm ngặt một kho lưu trữ tar {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -114,7 +114,7 @@ Tất cả mười trường của `TarEntry` (`public path: Text`, `public mode
 
 `write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>` phát ra các phần đầu USTAR kèm hai khối toàn số không 512 byte kết thúc. Các đường dẫn không thể tách trên ranh giới `/` thành tiền tố 155 byte và tên 100 byte sẽ tự động nhận thêm một phần đầu mở rộng PAX cục bộ đứng trước mang `path`.
 
-`TarError` (9 biến thể, triển khai `Display` và `Debug`): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
+`TarError` (9 biến thể, triển khai `Display`, `Debug`, `Clone`, `PartialEq`, và `Eq`): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
 
 ## Đọc nghiêm ngặt toàn bộ luồng {#strict-complete-stream-reading}
 
@@ -135,7 +135,7 @@ Tất cả mười trường của `TarEntry` (`public path: Text`, `public mode
 
 ### `TarReadLimits`, `TarReadLimit` và `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-Mọi trường của `TarReadLimits` đều công khai và phải không âm (`0` cấm tài nguyên đó; ngay cả một kho lưu trữ rỗng hợp lệ cũng yêu cầu `max_input_bytes >= 1024` cho hai khối kết thúc số không):
+Mọi trường của `TarReadLimits` đều công khai và phải không âm (`0` cấm tài nguyên đó; ngay cả một kho lưu trữ rỗng hợp lệ cũng yêu cầu `max_input_bytes >= 1024` cho hai khối kết thúc số không). `TarReadLimits` triển khai `Default` (64 MiB đầu vào/tổng nội dung, 10.000 mục nhập/phần mở rộng, 16 MiB mỗi mục nhập, 1 MiB byte phần mở rộng, 4 KiB văn bản, 10 KiB phần đệm dư cuối), `Clone`, `PartialEq`, `Eq`, và `Debug`:
 
 | Trường `TarReadLimits` | Biến thể `TarReadLimit` tương ứng | Ngân sách được kiểm soát |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ Mọi trường của `TarReadLimits` đều công khai và phải không âm (`
 | `max_text_bytes` | `TextBytes` | Độ dài byte của bất kỳ đường dẫn, đích liên kết hoặc chuỗi chủ sở hữu đã giải mã nào. |
 | `max_trailing_padding_bytes` | `TrailingPaddingBytes` | Số khối số không nguyên vẹn được phép xuất hiện sau hai khối kết thúc bắt buộc. |
 
-`TarReadError` (11 biến thể, triển khai `Display` và `Debug`): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
+`TarReadLimit` triển khai `Clone`, `PartialEq`, và `Eq`. `TarReadError` (11 biến thể, triển khai `Display`, `Debug`, `Clone`, `PartialEq`, và `Eq`): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
 
 ### Tiếp nhận ứng dụng và bộ đọc dễ dãi {#application-admission-and-the-permissive-reader}
 
@@ -231,14 +231,14 @@ fn roundtrip_universal() -> Result<(), ArchiveError> {
 | `Ar` | `"ar"` | `["a", "ar"]` | Chưa hiện thực (`UnsupportedAlgorithm`) |
 | `Cpio` | `"cpio"` | `["cpio"]` | Chưa hiện thực (`UnsupportedAlgorithm`) |
 
-`ArchiveError` (triển khai `Display` và `Debug`): `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
+`ArchiveEntry`, `ArchiveEntryKind`, `ArchiveAlgorithm`, và `ArchiveError` đều triển khai `Clone`, `PartialEq`, và `Eq`; `TarFormat` triển khai `Default`, `Clone`, và `Debug`. `ArchiveError` cũng triển khai `Display` và `Debug`: `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
 
 ## Trạng thái {#status}
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Giao thức `Archive` phổ quát, `ArchiveEntry`, `TarFormat` và các mục xuất lại `tar_`. |
-| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`, `entry_type_byte`, `TarError`, các hàm tạo và điều khiển bộ đọc nghiêm ngặt. |
+| `mod.vr` | **partial** | [core-tests/archive/mod](https://github.com/verum-lang/verum/tree/main/core-tests/archive/mod) — giao thức `Archive` phổ quát, `TarFormat`, `ArchiveEntry`, các chuyển đổi, `TarReadLimits.default()`, và kết hợp `.tar.gz` được bao phủ dưới trình thông dịch. |
+| `tar.vr` | **partial** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — bộ ghi USTAR/GNU/PAX, bộ đọc nghiêm ngặt có giới hạn, các góc nhìn mục nhập và phân loại lỗi được bao phủ dưới trình thông dịch. |
 
 ## Xem thêm {#see-also}
 

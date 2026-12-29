@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: archive
 description: "Membuat dan memvalidasi arsip tar USTAR/GNU/PAX (core.archive.tar), memeriksa tampilan ArchiveEntry dan TarEntry, menegakkan pembacaan ketat terbatas, serta menyusunnya dengan core.compress."
-status: regression-only
-status_detail: "core-tests/archive/tar memiliki cakupan interpreter khusus regresi atas EntryType, pemetaan typeflag USTAR, dan konstruktor TarError; pengujian round-trip streaming arsip lengkap memerlukan validasi terpisah."
+status: partial
+status_detail: "Penulisan tar USTAR/GNU/PAX, pembacaan ketat terbatas, round-trip Archive/TarFormat universal, dan komposisi alur pipa gzip tercakup di bawah interpreter di core-tests/archive/{tar,mod}; paritas AOT native dan format zip/ar/cpio tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/archive"
-canonicalSha256: "92ed287594ab3e91"
+canonicalSha256: "d64438d1fb11c385"
 slug: "/id/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ Gunakan `core.archive.tar.read_archive_strict` dengan `TarReadLimits` eksplisit 
 
 | Modul | Ekspor |
 | --- | --- |
-| `core.archive` | `public module tar`, protokol `Archive`, `ArchiveEntry` (dan getter-nya), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, konstruktor universal (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), ekspor ulang `TarEntry`/`EntryType`/`TarError` tanpa awalan, serta ekspor ulang fungsi berawalan `tar_` dari `core.archive.tar`. |
+| `core.archive` | `public module tar`, protokol `Archive`, `ArchiveEntry` (dan getter-nya), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, konstruktor universal (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), ekspor ulang `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` tanpa awalan, serta ekspor ulang fungsi berawalan `tar_` (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive`, dan pembangun entri) dari `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (dan getter-nya), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Mulai cepat: membuat dan memverifikasi arsip tar secara ketat {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -114,7 +114,7 @@ Kesepuluh bidang `TarEntry` (`public path: Text`, `public mode: Int`, `public ui
 
 `write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>` memancarkan header USTAR dengan dua blok nol pengakhir 512-bita. Jalur yang tidak dapat dibagi pada batas `/` menjadi prefiks 155-bita dan nama 100-bita secara otomatis menerima header diperluas PAX lokal pendahulu yang membawa `path`.
 
-`TarError` (9 varian, mengimplementasikan `Display` dan `Debug`): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
+`TarError` (9 varian, mengimplementasikan `Display`, `Debug`, `Clone`, `PartialEq`, dan `Eq`): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
 
 ## Pembacaan aliran lengkap yang ketat {#strict-complete-stream-reading}
 
@@ -135,7 +135,7 @@ Kesepuluh bidang `TarEntry` (`public path: Text`, `public mode: Int`, `public ui
 
 ### `TarReadLimits`, `TarReadLimit`, dan `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-Setiap bidang `TarReadLimits` bersifat publik dan harus nonnegatif (`0` melarang sumber daya tersebut; bahkan arsip valid kosong memerlukan `max_input_bytes >= 1024` untuk kedua blok terminator nol):
+Setiap bidang `TarReadLimits` bersifat publik dan harus nonnegatif (`0` melarang sumber daya tersebut; bahkan arsip valid kosong memerlukan `max_input_bytes >= 1024` untuk kedua blok terminator nol). `TarReadLimits` mengimplementasikan `Default` (64 MiB masukan/total konten, 10.000 entri/ekstensi, 16 MiB per entri, 1 MiB bita ekstensi, 4 KiB teks, 10 KiB padding susulan), `Clone`, `PartialEq`, `Eq`, dan `Debug`:
 
 | Bidang `TarReadLimits` | Varian `TarReadLimit` yang cocok | Anggaran yang dikendalikan |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ Setiap bidang `TarReadLimits` bersifat publik dan harus nonnegatif (`0` melarang
 | `max_text_bytes` | `TextBytes` | Panjang bita dari jalur, target tautan, atau string pemilik mana pun yang didekodekan. |
 | `max_trailing_padding_bytes` | `TrailingPaddingBytes` | Blok nol utuh yang diizinkan setelah dua blok akhir wajib. |
 
-`TarReadError` (11 varian, mengimplementasikan `Display` dan `Debug`): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
+`TarReadLimit` mengimplementasikan `Clone`, `PartialEq`, dan `Eq`. `TarReadError` (11 varian, mengimplementasikan `Display`, `Debug`, `Clone`, `PartialEq`, dan `Eq`): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
 
 ### Penerimaan aplikasi dan pembaca permisif {#application-admission-and-the-permissive-reader}
 
@@ -231,14 +231,14 @@ fn roundtrip_universal() -> Result<(), ArchiveError> {
 | `Ar` | `"ar"` | `["a", "ar"]` | Belum diimplementasikan (`UnsupportedAlgorithm`) |
 | `Cpio` | `"cpio"` | `["cpio"]` | Belum diimplementasikan (`UnsupportedAlgorithm`) |
 
-`ArchiveError` (mengimplementasikan `Display` dan `Debug`): `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
+`ArchiveEntry`, `ArchiveEntryKind`, `ArchiveAlgorithm`, dan `ArchiveError` semuanya mengimplementasikan `Clone`, `PartialEq`, dan `Eq`; `TarFormat` mengimplementasikan `Default`, `Clone`, dan `Debug`. `ArchiveError` juga mengimplementasikan `Display` dan `Debug`: `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
 
 ## Status {#status}
 
 | Berkas | Status | Catatan |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Protokol `Archive` universal, `ArchiveEntry`, `TarFormat`, dan ekspor ulang `tar_`. |
-| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`, `entry_type_byte`, `TarError`, konstruktor, dan kontrol pembaca ketat. |
+| `mod.vr` | **partial** | [core-tests/archive/mod](https://github.com/verum-lang/verum/tree/main/core-tests/archive/mod) — protokol `Archive` universal, `TarFormat`, `ArchiveEntry`, konversi, `TarReadLimits.default()`, dan komposisi `.tar.gz` tercakup di bawah interpreter. |
+| `tar.vr` | **partial** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — penulis USTAR/GNU/PAX, pembaca ketat terbatas, tampilan entri, dan taksonomi galat tercakup di bawah interpreter. |
 
 ## Lihat juga {#see-also}
 

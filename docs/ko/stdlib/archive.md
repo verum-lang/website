@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "아카이브 (archive)"
 description: "USTAR/GNU/PAX tar 아카이브를 생성 및 검증하고(core.archive.tar), ArchiveEntry 및 TarEntry 뷰를 검사하며, 유계 엄격 읽기를 적용하고 core.compress와 조합합니다."
-status: regression-only
-status_detail: "core-tests/archive/tar는 EntryType, USTAR typeflag 매핑 및 TarError 생성자에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, 전체 아카이브 스트리밍 왕복 테스트는 별도의 검증이 필요합니다."
+status: partial
+status_detail: "USTAR/GNU/PAX tar 쓰기, 엄격한 유계 읽기, 범용 Archive/TarFormat 왕복 및 gzip 파이프라인 조합은 core-tests/archive/{tar,mod} 전반에서 인터프리터 커버리지를 갖추고 있습니다. 네이티브 AOT 동등성 및 zip/ar/cpio 형식은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/archive"
-canonicalSha256: "92ed287594ab3e91"
+canonicalSha256: "d64438d1fb11c385"
 slug: "/ko/docs/stdlib/archive"
 ---
 
@@ -26,7 +26,7 @@ slug: "/ko/docs/stdlib/archive"
 
 | 모듈 | 내보내기 |
 | --- | --- |
-| `core.archive` | `public module tar`, `Archive` 프로토콜, `ArchiveEntry`(및 게터), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, 범용 생성자(`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), 접두사 없는 `TarEntry`/`EntryType`/`TarError` 재내보내기, 및 `core.archive.tar`의 `tar_` 접두사 함수 재내보내기. |
+| `core.archive` | `public module tar`, `Archive` 프로토콜, `ArchiveEntry`(및 게터), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, 범용 생성자(`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), 접두사 없는 `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` 재내보내기, 및 `core.archive.tar`의 `tar_` 접두사 함수 재내보내기(`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive` 및 엔트리 빌더). |
 | `core.archive.tar` | `TarEntry`(및 게터), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## 빠른 시작: tar 아카이브 생성 및 엄격 검증 {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -133,7 +133,7 @@ USTAR typeflag ASCII 바이트(`'0'`, `'5'`, `'2'`, `'1'`, `'3'`, `'4'`, `'6'`,
 155바이트 prefix와 100바이트 name으로 분할할 수 없는 경로에는 `path`를 담은
 선행 로컬 PAX 확장 헤더가 자동으로 추가됩니다.
 
-`TarError`(`Display`와 `Debug`를 구현하는 9개 배리언트): `TruncatedArchive`,
+`TarError`(`Display`, `Debug`, `Clone`, `PartialEq`, `Eq`를 구현하는 9개 배리언트): `TruncatedArchive`,
 `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`,
 `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
 
@@ -160,7 +160,9 @@ USTAR typeflag ASCII 바이트(`'0'`, `'5'`, `'2'`, `'1'`, `'3'`, `'4'`, `'6'`,
 
 `TarReadLimits`의 모든 필드는 공개이며 음이 아니어야 합니다(`0`은 해당 리소스를
 금지하며, 빈 유효 아카이브조차 두 개의 0 종결자 블록을 위해 `max_input_bytes >= 1024`가
-필요합니다):
+필요합니다). `TarReadLimits`는 `Default`(입력/총 콘텐츠 64 MiB, 엔트리/확장 10,000개,
+단일 엔트리 16 MiB, 확장 바이트 1 MiB, 텍스트 4 KiB, 후행 패딩 10 KiB), `Clone`,
+`PartialEq`, `Eq`, `Debug`를 구현합니다:
 
 | `TarReadLimits` 필드 | 대응하는 `TarReadLimit` 배리언트 | 제어되는 예산 |
 | --- | --- | --- |
@@ -173,7 +175,8 @@ USTAR typeflag ASCII 바이트(`'0'`, `'5'`, `'2'`, `'1'`, `'3'`, `'4'`, `'6'`,
 | `max_text_bytes` | `TextBytes` | 디코딩된 경로, 링크 대상 또는 소유자 문자열의 바이트 길이. |
 | `max_trailing_padding_bytes` | `TrailingPaddingBytes` | 필수 종료 블록 두 개 뒤에 허용되는 전체 0 블록의 바이트 수. |
 
-`TarReadError`(`Display`와 `Debug`를 구현하는 11개 배리언트): `Format(TarError)`,
+`TarReadLimit`은 `Clone`, `PartialEq`, `Eq`를 구현합니다. `TarReadError`(`Display`,
+`Debug`, `Clone`, `PartialEq`, `Eq`를 구현하는 11개 배리언트): `Format(TarError)`,
 `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`,
 `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`,
 `OrphanExtension`, `UnsupportedPaxKey(Text)`.
@@ -274,15 +277,17 @@ fn roundtrip_universal() -> Result<(), ArchiveError> {
 | `Ar` | `"ar"` | `["a", "ar"]` | 미구현 (`UnsupportedAlgorithm`) |
 | `Cpio` | `"cpio"` | `["cpio"]` | 미구현 (`UnsupportedAlgorithm`) |
 
-`ArchiveError`(`Display` 및 `Debug` 구현): `Format(Text)`,
+`ArchiveEntry`, `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`는 모두
+`Clone`, `PartialEq`, `Eq`를 구현하며, `TarFormat`은 `Default`, `Clone`, `Debug`를
+구현합니다. `ArchiveError`는 또한 `Display` 및 `Debug`를 구현합니다: `Format(Text)`,
 `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
 
 ## 상태 {#status}
 
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | 범용 `Archive` 프로토콜, `ArchiveEntry`, `TarFormat` 및 `tar_` 재내보내기. |
-| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`, `entry_type_byte`, `TarError`, 생성자 및 엄격한 리더 제어. |
+| `mod.vr` | **partial** | [core-tests/archive/mod](https://github.com/verum-lang/verum/tree/main/core-tests/archive/mod) — 범용 `Archive` 프로토콜, `TarFormat`, `ArchiveEntry`, 변환, `TarReadLimits.default()` 및 `.tar.gz` 조합이 인터프리터에서 커버됨. |
+| `tar.vr` | **partial** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — USTAR/GNU/PAX 라이터, 엄격한 유계 리더, 엔트리 뷰 및 오류 분류 체계가 인터프리터에서 커버됨. |
 
 ## 참고 항목 {#see-also}
 

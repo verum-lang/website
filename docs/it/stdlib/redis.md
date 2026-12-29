@@ -2,11 +2,11 @@
 sidebar_position: 22
 title: redis
 description: Client Redis multiuso nell'Anello 5 — codec RESP2/RESP3, client TCP con pool e builder fluenti RedisConfig, 46 comandi tipizzati, Stream, pubblicazione Pub/Sub, transazioni MULTI/EXEC e scripting Lua.
-status: regression-only
-status_detail: "core-tests/redis/protocol offre una copertura per l'interprete di sola regressione sui tipi wire RESP3 e su RespError; le suite per pubsub, stream, transazioni e client TCP live restano non verificate."
+status: partial
+status_detail: "La codifica e decodifica wire RESP2/RESP3 su tutte e 16 le varianti di RespValue e i tipi PubSubMessage, StreamEntry e TxResult sono coperti sotto l'interprete in core-tests/redis/{protocol,codec,pubsub,stream,transaction}; l'integrazione con un server TCP attivo e la parità AOT nativa restano tracciate."
 locale: "it"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb91aa4ab858315a"
+canonicalSha256: "36a4b5e1ef675ce6"
 slug: "/it/docs/stdlib/redis"
 ---
 
@@ -136,7 +136,7 @@ permesso viene rilasciato.
 
 ### `RedisError` {#rediserror}
 
-`RedisError` implementa `Display`, `Debug`, `PartialEq` ed `Eq`: `NotFound(Text)`, `Network(Text)`,
+`RedisError` implementa `Display`, `Debug`, `Clone`, `PartialEq` ed `Eq`: `NotFound(Text)`, `Network(Text)`,
 `Auth(Text)`, `InvalidReply(Text)`,
 `TypeMismatch { public expected: Text, public found: Text }`,
 `RedirectLoop { public hops: Int }` e `Backend(Text)`.
@@ -330,7 +330,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-Poiché `run_simple` invia in pipeline `WATCH`, `MULTI`, comandi ed `EXEC`
+`TxResult` implementa `Clone`, `Debug`, `PartialEq` ed `Eq`. Poiché `run_simple` invia in pipeline `WATCH`, `MULTI`, comandi ed `EXEC`
 insieme, non consente di leggere valori intermedi tra `WATCH` e `MULTI`. Per
 cicli interattivi compare-and-swap, usare lo scripting Lua (`eval` / `evalsha`)
 per ottenere atomicità in un singolo round-trip.
@@ -364,18 +364,18 @@ restano distinti da `BulkString` / `Array` vuoti.
 
 - **Codifica:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Decodifica:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` deriva `Clone` e `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` e `Cursor.remaining_bytes(&self) -> List<Byte>`. Limita la profondità di annidamento a 64 e le stringhe bulk a 512 MiB.
-- **`RespError` (8 varianti, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 varianti, `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Stato {#status}
 
 | File | Stato | Note |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — copertura di `RespValue` RESP3, `RespError` e formattazione. |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) e [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — round-trip completi di codifica/decodifica RESP2/RESP3 su tutte e 16 le varianti, codifica di comandi, `Cursor` in pipeline e copertura di `RespError` sotto l'interprete. |
 | `client.vr` | **undocumented** | Trasporto TCP, handshake RESP3/RESP2, pool di connessioni LIFO limitato da semaforo e pipelining. |
 | `commands.vr` | **undocumented** | 46 wrapper tipizzati di comandi per stringhe, chiavi, liste, hash, insiemi, insiemi ordinati e amministrazione del server. |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` e `publish`. |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` e `run_simple` in pipeline (`transaction_run`). |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup` e `xack`. |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — varianti di `PubSubMessage` e superficie di `publish` coperti sotto l'interprete. |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` e superficie di `run_simple` in pipeline (`transaction_run`) coperti sotto l'interprete. |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — accessor di `StreamEntry` e superficie dei comandi stream coperti sotto l'interprete. |
 | `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists` e `script_flush`. |
 
 ## Vedi anche {#see-also}

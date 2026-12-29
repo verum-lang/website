@@ -3,10 +3,10 @@ sidebar_position: 11
 title: configuration
 description: "Biçimden bağımsız yapılandırma alt sistemi — ConfigValue merkezi, FormatRegistry, TOML 1.0 ve JSON bağdaştırıcıları, yetenek denetimli biçimler arası dönüştürme ve ConfigError taksonomisi."
 status: regression-only
-status_detail: "core-tests/configuration/error, biçim kimlikleri ve ConfigError yönlendirmesi üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; format, json, toml, registry ve convert paketleri INVENTORY.md içinde doğrulanmamış durumdadır."
+status_detail: "core-tests/configuration/{error,format,merge}, biçim kimlikleri, ConfigError yönlendirmesi, ConfigFormatOptions, özyinelemeli ConfigValue Clone/Debug ve katman birleştirme üzerinde yorumlayıcı kapsamı taşır; tam value, json, toml, registry ve convert denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "7245bc6a439f5cc8"
+canonicalSha256: "a9aa01036114d38f"
 slug: "/tr/docs/stdlib/configuration"
 ---
 
@@ -74,7 +74,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 | Dosya | İçerik |
 | --- | --- |
 | `mod.vr` | Kök yeniden dışa aktarmalar, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
-| `value.vr` | 14 varyantlı `ConfigValue` ADT, yüklemler (`is_*`), erişiciler (`as_*`), `type_name`, yapıcılar. |
+| `value.vr` | 14 varyantlı `ConfigValue` ADT, yüklemler (`is_*`), erişiciler (`as_*`), `type_name`, yapıcılar ve özyinelemeli katman birleştirme (`merge_values`, `merge_tables`). |
 | `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, arama ve algılama yardımcıları. |
 | `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
 | `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name` ve kurallı `format_id_*` yardımcıları. |
@@ -95,7 +95,7 @@ Modül kökü, ilk erişimde TOML ve JSON bağdaştırıcılarını yayımlayan 
 
 ## `ConfigValue` — Evrensel değer merkezi {#configvalue-universal-value-hub}
 
-`ConfigValue`, `Clone`, yapısal `PartialEq` ve `Eq` uygular. Her biçim bağdaştırıcısı `ConfigValue` içine ayrıştırır ve desteklenen varyantları yeniden metne serileştirir.
+`ConfigValue`, `Clone` (özyinelemeli derin kopya), `Debug`, yapısal `PartialEq` ve `Eq` uygular. Her biçim bağdaştırıcısı `ConfigValue` içine ayrıştırır ve desteklenen varyantları yeniden metne serileştirir.
 
 ```verum
 public type ConfigValue is
@@ -126,6 +126,7 @@ Aşağıdaki tüm işlevler `core.configuration.value` içinde tanımlanır ve `
 | Ödünç alınan erişiciler | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | Yükü klonlamadan ödünç alır. |
 | Tanılama | `type_name(&ConfigValue) -> Text` | `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"` veya `"tagged:<tag>"` döndürür. |
 | Yapıcılar | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | Programatik oluşturma için özlü değer yapıcıları. |
+| Katman birleştirme | `merge_values(base: &ConfigValue, overlay: &ConfigValue) -> ConfigValue`, `merge_tables(base: &Map<Text, ConfigValue>, overlay: &Map<Text, ConfigValue>) -> Map<Text, ConfigValue>` | Değişmez (immutable) özyinelemeli birleştirme: iç içe `ConfigTable` girdileri anahtar-anahtar birleşirken, `overlay` içindeki skalerler ve diziler `base` değerlerinin yerini alır. |
 
 ## `ConfigFormat`, `FormatCapabilities` ve `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
@@ -317,21 +318,23 @@ fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigErro
 }
 ```
 
-### Ortam değişkenlerini katmanlama {#layering-environment-variables}
+### Yapılandırma ve ortam değişkenlerini katmanlama {#layering-configuration-and-environment-variables}
 
-`core.configuration` yerleşik bir türlenmiş şema bağlayıcısı, özyinelemeli katman birleştirici veya ortam ara değerleyicisi içermez. Ayrıştırılmış `ConfigValue` tablolarını `core.base.env.vars()` ile açıkça birleştirin:
+Girdileri değiştirmeden varsayılanları, dosya ayarlarını ve ortam geçersiz kılmalarını katmanlamak için `merge_values` / `merge_tables` kullanın (`core.configuration` yerleşik bir türlenmiş şema bağlayıcısı veya şablon ara değerleyicisi içermez):
 
 ```verum
 mount core.base.env.vars;
-mount core.configuration.{ConfigValue, string_v};
+mount core.configuration.{ConfigValue, merge_tables, string_v};
 
-fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text, ConfigValue> {
+    let mut env_layer: Map<Text, ConfigValue> = Map.new();
     for (key, value) in vars() {
         if key.starts_with(prefix) {
             let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
-            table.insert(trimmed, string_v(value));
+            env_layer.insert(trimmed, string_v(value));
         }
     }
+    merge_tables(base, &env_layer)
 }
 ```
 
@@ -340,8 +343,8 @@ fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
 | `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` ve `with_path`. |
-| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `ConfigValue` yüklemleri, erişicileri ve eşitliği. |
-| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) ve [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — protokol seçenekleri, yetenekler ve kayıt defteri araması. |
+| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) ve [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — yorumlayıcı altında kapsanan özyinelemeli `ConfigValue` `Clone`/`Debug` ve `merge_values`/`merge_tables`; tam `value` paketi denkliği izlenmektedir. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) ve [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — yorumlayıcı altında kapsanan protokol seçenekleri ve yetenekler; `registry` paketi izlenmektedir. |
 | `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` doğrulaması ve zorlaması. |
 | `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 ayrıştırıcısı, yazıcısı ve bildirim fikstürleri. |
 | `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON bağdaştırıcısı gidiş-dönüşü ve hata çevirisi. |

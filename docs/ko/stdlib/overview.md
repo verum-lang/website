@@ -4,7 +4,7 @@ title: "표준 라이브러리 개요"
 description: "하나의 일관된 Verum 표준 라이브러리 — 9계층 링 의존성 계층으로 구성된 53개 핵심 모듈, 빠른 작업 색인, 시맨틱 타입, 런타임 가용성."
 locale: "ko"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/ko/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/ko/docs/stdlib/database) | Spindle DB 클라이언트 프레임워크: 순수 Verum SQLite 엔진, 아핀 `Transaction`, 온라인 백업, 훅, BLOB I/O, `LISTEN/NOTIFY`, `COPY`를 지원하는 [PostgreSQL](/ko/docs/stdlib/database-postgres) 및 [MySQL](/ko/docs/stdlib/database-mysql) 어댑터 |
 | [`core.redis`](/ko/docs/stdlib/redis) | RESP3 클라이언트, 타입 지정 명령, pub/sub, 스트림, 트랜잭션, Lua 스크립팅 |
 | [`core.cache`](/ko/docs/stdlib/cache) | 메모리, Redis 및 다중 계층 어댑터를 갖춘 추상 `CacheBackend` 프로토콜 |
-| [`core.storage`](/ko/docs/stdlib/storage) | S3 호환(SigV4) 어댑터를 갖춘 추상 `ObjectStore` 프로토콜 |
+| [`core.storage`](/ko/docs/stdlib/storage) | 스레드 안전 `MemoryObjectStore` 및 S3 호환(SigV4) 어댑터를 갖춘 추상 `ObjectStore` 프로토콜 |
 | [`core.search`](/ko/docs/stdlib/search) | 패싯 쿼리 대수, 스레드 안전 `MemorySearchIndex` 및 Meilisearch 어댑터를 갖춘 추상 `SearchIndex` 프로토콜 |
 | [`core.money`](/ko/docs/stdlib/money) | ISO 4217 `Currency` 기술자, 최소 단위(minor-unit) 정확 `Money` 산술, 공정 분배 |
 

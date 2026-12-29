@@ -2,11 +2,11 @@
 sidebar_position: 22
 title: redis
 description: "Máy khách Redis đa năng ở Vành 5 — bộ mã hóa/giải mã RESP2/RESP3, máy khách TCP dùng pool với trình dựng RedisConfig dạng chuỗi, 46 lệnh có định kiểu, Streams, xuất bản Pub/Sub, giao dịch MULTI/EXEC và kịch bản Lua."
-status: regression-only
-status_detail: "core-tests/redis/protocol có độ bao phủ trình thông dịch chỉ hồi quy trên các kiểu dây RESP3 và RespError; các bộ kiểm thử pubsub, stream, transaction và máy khách TCP trực tiếp vẫn chưa được xác minh."
+status: partial
+status_detail: "Mã hóa và giải mã đường truyền RESP2/RESP3 trên toàn bộ 16 biến thể RespValue cùng các kiểu PubSubMessage, StreamEntry và TxResult được bao phủ dưới trình thông dịch trên core-tests/redis/{protocol,codec,pubsub,stream,transaction}; tích hợp máy chủ TCP trực tiếp và tính tương đương AOT gốc vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb91aa4ab858315a"
+canonicalSha256: "36a4b5e1ef675ce6"
 slug: "/vi/docs/stdlib/redis"
 ---
 
@@ -135,7 +135,7 @@ nối bị loại bỏ thay vì trả về pool và giấy phép của nó đư�
 
 ### `RedisError` {#rediserror}
 
-`RedisError` triển khai `Display`, `Debug`, `PartialEq` và `Eq`: `NotFound(Text)`,
+`RedisError` triển khai `Display`, `Debug`, `Clone`, `PartialEq` và `Eq`: `NotFound(Text)`,
 `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`,
 `TypeMismatch { public expected: Text, public found: Text }`,
 `RedirectLoop { public hops: Int }` và `Backend(Text)`.
@@ -329,7 +329,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-Vì `run_simple` gửi pipeline `WATCH`, `MULTI`, các lệnh và `EXEC` cùng nhau,
+`TxResult` triển khai `Clone`, `Debug`, `PartialEq`, và `Eq`. Vì `run_simple` gửi pipeline `WATCH`, `MULTI`, các lệnh và `EXEC` cùng nhau,
 hàm này không cho phép đọc các giá trị trung gian giữa `WATCH` và `MULTI`. Đối
 với các vòng lặp so sánh-và-tráo đổi (CAS) tương tác, hãy dùng kịch bản Lua
 (`eval` / `evalsha`) để đạt tính nguyên tử trong một lượt khứ hồi.
@@ -368,7 +368,7 @@ với `BulkString` / `Array` rỗng.
   `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` và
   `Cursor.remaining_bytes(&self) -> List<Byte>`. Giới hạn độ sâu lồng nhau tối đa
   là 64 và chuỗi bulk tối đa là 512 MiB.
-- **`RespError` (8 biến thể, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`,
+- **`RespError` (8 biến thể, `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`):** `UnexpectedEof`,
   `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`,
   `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`,
   `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
@@ -377,12 +377,12 @@ với `BulkString` / `Array` rỗng.
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — độ phủ cho `RespValue` RESP3, `RespError` và định dạng. |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) và [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — lượt khứ hồi mã hóa/giải mã đầy đủ 16 biến thể RESP2/RESP3, mã hóa lệnh, `Cursor` dạng pipeline và độ bao phủ `RespError` dưới trình thông dịch. |
 | `client.vr` | **undocumented** | Vận chuyển TCP, bắt tay RESP3/RESP2, pool kết nối LIFO giới hạn bằng semaphore và pipeline. |
 | `commands.vr` | **undocumented** | 46 lớp bao lệnh có định kiểu cho chuỗi, khóa, danh sách, hash, set, sorted set và quản trị máy chủ. |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` và `publish`. |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` và `run_simple` dạng pipeline (`transaction_run`). |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup` và `xack`. |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — các biến thể `PubSubMessage` và bề mặt `publish` được bao phủ dưới trình thông dịch. |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` và bề mặt `run_simple` dạng pipeline (`transaction_run`) được bao phủ dưới trình thông dịch. |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — các hàm truy cập `StreamEntry` và bề mặt lệnh stream được bao phủ dưới trình thông dịch. |
 | `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists` và `script_flush`. |
 
 ## Xem thêm {#see-also}

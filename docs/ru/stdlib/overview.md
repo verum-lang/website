@@ -4,7 +4,7 @@ title: Обзор стандартной библиотеки
 description: Единая согласованная стандартная библиотека Verum — 53 модуля ядра, организованных в 9-кольцевую иерархию зависимостей, быстрый указатель по задачам, семантические типы и доступность в средах выполнения.
 locale: "ru"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/ru/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/ru/docs/stdlib/database) | Клиентский фреймворк БД Spindle: движок SQLite на чистом Verum, адаптеры [PostgreSQL](/ru/docs/stdlib/database-postgres) и [MySQL](/ru/docs/stdlib/database-mysql) с аффинными `Transaction`, онлайн-резервным копированием, хуками, BLOB I/O, `LISTEN/NOTIFY` и `COPY` |
 | [`core.redis`](/ru/docs/stdlib/redis) | Клиент RESP3, типизированные команды, pub/sub, потоки (streams), транзакции и скрипты Lua |
 | [`core.cache`](/ru/docs/stdlib/cache) | Абстрактный протокол `CacheBackend` с адаптерами для памяти, Redis и многоуровневого кеширования |
-| [`core.storage`](/ru/docs/stdlib/storage) | Абстрактный протокол `ObjectStore` с S3-совместимым адаптером (SigV4) |
+| [`core.storage`](/ru/docs/stdlib/storage) | Абстрактный протокол `ObjectStore` с потокобезопасным адаптером `MemoryObjectStore` и S3-совместимым адаптером (SigV4) |
 | [`core.search`](/ru/docs/stdlib/search) | Абстрактный протокол `SearchIndex` с фасетной алгеброй запросов, потокобезопасным `MemorySearchIndex` и адаптером Meilisearch |
 | [`core.money`](/ru/docs/stdlib/money) | Дескрипторы валют ISO 4217 `Currency`, точная в минорных единицах арифметика `Money` и справедливое деление |
 

@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: archive
 description: "Crea e valida archivi tar USTAR/GNU/PAX (core.archive.tar), ispeziona viste ArchiveEntry e TarEntry, applica lettura rigorosa con limiti e componi con core.compress."
-status: regression-only
-status_detail: "core-tests/archive/tar offre una copertura per l'interprete di sola regressione su EntryType, mappatura dei typeflag USTAR e costruttori TarError; i round-trip completi in streaming degli archivi richiedono una validazione separata."
+status: partial
+status_detail: "La scrittura tar USTAR/GNU/PAX, la lettura rigorosa limitata, i round-trip universali Archive/TarFormat e la composizione della pipeline gzip sono coperti sotto l'interprete in core-tests/archive/{tar,mod}; la parità AOT nativa e i formati zip/ar/cpio restano tracciati."
 locale: "it"
 canonicalId: "stdlib/archive"
-canonicalSha256: "92ed287594ab3e91"
+canonicalSha256: "d64438d1fb11c385"
 slug: "/it/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ Usare `core.archive.tar.read_archive_strict` con `TarReadLimits` espliciti ogniq
 
 | Modulo | Esportazioni |
 | --- | --- |
-| `core.archive` | `public module tar`, protocollo `Archive`, `ArchiveEntry` (e getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, costruttori universali (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), riesportazioni senza prefisso di `TarEntry`/`EntryType`/`TarError` e riesportazioni di funzioni con prefisso `tar_` da `core.archive.tar`. |
+| `core.archive` | `public module tar`, protocollo `Archive`, `ArchiveEntry` (e getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, costruttori universali (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), riesportazioni senza prefisso di `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` e riesportazioni di funzioni con prefisso `tar_` (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive` e costruttori di voci) da `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (e getter), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Avvio rapido: creare e verificare rigorosamente un archivio tar {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -114,7 +114,7 @@ Tutti e dieci i campi di `TarEntry` (`public path: Text`, `public mode: Int`, `p
 
 `write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>` emette intestazioni USTAR con due blocchi di chiusura a zero da 512 byte. I percorsi che non possono essere suddivisi su un confine `/` in un prefisso di 155 byte e un nome di 100 byte ricevono automaticamente un'intestazione estesa PAX locale precedente contenente `path`.
 
-`TarError` (9 varianti, che implementano `Display` e `Debug`): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
+`TarError` (9 varianti, che implementano `Display`, `Debug`, `Clone`, `PartialEq` ed `Eq`): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
 
 ## Lettura rigorosa dell'intero flusso {#strict-complete-stream-reading}
 
@@ -135,7 +135,7 @@ Tutti e dieci i campi di `TarEntry` (`public path: Text`, `public mode: Int`, `p
 
 ### `TarReadLimits`, `TarReadLimit` e `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-Ogni campo di `TarReadLimits` è pubblico e deve essere non negativo (`0` vieta quella risorsa; perfino un archivio vuoto valido richiede `max_input_bytes >= 1024` per i due blocchi terminatori a zero):
+Ogni campo di `TarReadLimits` è pubblico e deve essere non negativo (`0` vieta quella risorsa; perfino un archivio vuoto valido richiede `max_input_bytes >= 1024` per i due blocchi terminatori a zero). `TarReadLimits` implementa `Default` (64 MiB di input/contenuto totale, 10.000 voci/estensioni, 16 MiB per voce, 1 MiB di byte di estensione, 4 KiB di testo, 10 KiB di padding finale), `Clone`, `PartialEq`, `Eq` e `Debug`:
 
 | Campo `TarReadLimits` | Variante `TarReadLimit` corrispondente | Budget controllato |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ Ogni campo di `TarReadLimits` è pubblico e deve essere non negativo (`0` vieta 
 | `max_text_bytes` | `TextBytes` | Lunghezza in byte di qualsiasi percorso decodificato, target di link o stringa proprietario. |
 | `max_trailing_padding_bytes` | `TrailingPaddingBytes` | Blocchi interi a zero consentiti dopo i due blocchi finali obbligatori. |
 
-`TarReadError` (11 varianti, che implementano `Display` e `Debug`): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
+`TarReadLimit` implementa `Clone`, `PartialEq` ed `Eq`. `TarReadError` (11 varianti, che implementano `Display`, `Debug`, `Clone`, `PartialEq` ed `Eq`): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
 
 ### Ammissione applicativa e lettore permissivo {#application-admission-and-the-permissive-reader}
 
@@ -231,14 +231,14 @@ fn roundtrip_universal() -> Result<(), ArchiveError> {
 | `Ar` | `"ar"` | `["a", "ar"]` | Non implementato (`UnsupportedAlgorithm`) |
 | `Cpio` | `"cpio"` | `["cpio"]` | Non implementato (`UnsupportedAlgorithm`) |
 
-`ArchiveError` (implementa `Display` e `Debug`): `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
+`ArchiveEntry`, `ArchiveEntryKind`, `ArchiveAlgorithm` e `ArchiveError` implementano tutti `Clone`, `PartialEq` ed `Eq`; `TarFormat` implementa `Default`, `Clone` e `Debug`. `ArchiveError` implementa anche `Display` e `Debug`: `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
 
 ## Stato {#status}
 
 | File | Stato | Note |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Protocollo universale `Archive`, `ArchiveEntry`, `TarFormat` e riesportazioni `tar_`. |
-| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`, `entry_type_byte`, `TarError`, costruttori e controlli del lettore rigoroso. |
+| `mod.vr` | **partial** | [core-tests/archive/mod](https://github.com/verum-lang/verum/tree/main/core-tests/archive/mod) — protocollo universale `Archive`, `TarFormat`, `ArchiveEntry`, conversioni, `TarReadLimits.default()` e composizione `.tar.gz` coperti sotto l'interprete. |
+| `tar.vr` | **partial** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — writer USTAR/GNU/PAX, lettore rigoroso limitato, viste delle voci e tassonomia degli errori coperti sotto l'interprete. |
 
 ## Vedere anche {#see-also}
 

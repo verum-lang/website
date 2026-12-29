@@ -1,12 +1,12 @@
 ---
 sidebar_position: 27
 title: storage
-description: "Subsistem penyimpanan objek agnostik-backend — protokol ObjectStore, metadata dan opsi permintaan, taksonomi StorageError, serta klien SigV4 kompatibel-S3."
-status: regression-only
-status_detail: "core-tests/storage/types memiliki cakupan interpreter khusus regresi atas StorageError dan PresignMethod; rangkaian klien S3 dan penandatanganan SigV4 masih berstatus unverified di INVENTORY.md."
+description: "Subsistem penyimpanan objek agnostik-backend — protokol ObjectStore, metadata dan opsi permintaan, taksonomi StorageError, adaptor MemoryObjectStore aman-utas, serta klien SigV4 kompatibel-S3."
+status: partial
+status_detail: "Tipe protokol ObjectStore, adaptor dalam-memori MemoryObjectStore, perilaku klien S3, dan vektor penandatanganan SigV4 tercakup di bawah interpreter di core-tests/storage/{types,memory,s3/client,s3/signing}; integrasi S3 jarak jauh aktif dan paritas AOT native tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/storage"
-canonicalSha256: "89f8cc708fe09139"
+canonicalSha256: "fb8f60aca6eb3bd3"
 slug: "/id/docs/stdlib/storage"
 ---
 
@@ -18,11 +18,12 @@ slug: "/id/docs/stdlib/storage"
 lokal berbatas-waktu.
 
 Kode aplikasi dikomposisikan terhadap protokol `ObjectStore` dan memilih
-adaptor konkret — saat ini `S3Client<C>` di `core.storage.s3` untuk AWS S3,
-MinIO, Cloudflare R2, Wasabi, Backblaze B2, dan gerbang kompatibel-S3
-lainnya — pada saat konstruksi.
+adaptor konkret pada saat konstruksi — baik `MemoryObjectStore` aman-utas
+tanpa jaringan (`core.storage.memory`, diekspor ulang pada akar) maupun
+`S3Client<C>` di `core.storage.s3` untuk AWS S3, MinIO, Cloudflare R2, Wasabi,
+Backblaze B2, dan gerbang kompatibel-S3 lainnya.
 
-Mount tipe protokol dan konstruktor opsi dari akar (`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`) dan primitif klien/penandatanganan S3 dari `core.storage.s3` atau `core.storage.s3.signing`.
+Mount tipe protokol, konstruktor opsi, dan `MemoryObjectStore` dari akar (`mount core.storage.{ObjectStore, MemoryObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`) dan primitif klien/penandatanganan S3 dari `core.storage.s3` atau `core.storage.s3.signing`.
 
 ## Mulai cepat {#quick-start}
 
@@ -121,8 +122,9 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
 
 | Modul | Ekspor |
 | --- | --- |
-| `core.storage` | Ekspor ulang akar dari `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, opsi, `ListPage`, dan konstruktor bawaan. |
+| `core.storage` | Ekspor ulang akar dari `ObjectStore`, `MemoryObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, opsi, `ListPage`, dan konstruktor bawaan. |
 | `core.storage.types` | Definisi protokol, pembawa metadata, pembangun opsi tervalidasi, dan `StorageError`. |
+| `core.storage.memory` | `MemoryObjectStore` — adaptor `ObjectStore` aman-utas (`Mutex`, `Send`, `Sync`) tanpa jaringan. |
 | `core.storage.s3` | Mengekspor ulang `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign`, dan `AwsCredentials`. |
 | `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client`, dan implementasi `ObjectStore`. |
 | `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign`, dan `AwsCredentials` yang diekspor ulang (dari `core.security.aws_credentials`). |
@@ -212,7 +214,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Taksonomi galat {#error-taxonomy}
 
-`StorageError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`
+`StorageError` mengimplementasikan `Display`, `Debug`, `Clone`, `PartialEq`, dan `Eq`
 (kesetaraan struktural di seluruh varian dan muatan):
 
 | Varian | Muatan | Makna |
@@ -226,6 +228,36 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 | `Conflict` | `(Text)` | Prakondisi gagal (S3 HTTP 409 atau 412 pada `put` bersyarat). |
 | `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | Ketidakcocokan digest integritas. |
 | `Backend` | `(Text)` | Galat HTTP tak terpeta, kegagalan penandatanganan, panjang negatif, atau respons XML cacat. |
+
+## Adaptor dalam memori (`core.storage.memory`) {#in-memory-adapter-core-storage-memory}
+
+`MemoryObjectStore` menyediakan adaptor `ObjectStore` aman-utas (`Mutex`, `Send`, `Sync`) tanpa jaringan untuk penyimpanan satu proses, pengembangan lokal, dan pengujian luring deterministik atas kode generik `S: ObjectStore`.
+
+- **Prakondisi & ETag:** `put` menolak kunci kosong dengan `StorageError.InvalidKey`, menegakkan `if_none_match` (buat-saja) dan `if_match_etag` (konkurensi optimistis) dengan `StorageError.Conflict`, menghitung ETag heksadesimal SHA-256 deterministik, mencatat stempel waktu `last_modified` UTC `Rfc3339Time`, dan mempertahankan `UserMetadata` tak-peka huruf besar-kecil.
+- **Rentang & GET bersyarat:** `get` menegakkan `if_none_match` bersyarat (`Conflict` saat ETag cocok) serta rentang byte inklusif RFC 7233 (`with_range(start, end_inclusive)`), dan melaporkan panjang objek lengkap di `ObjectMetadata.content_length()`.
+- **Paginasi & hierarki:** `list` mengembalikan kunci dalam urutan leksikografis, mendukung `prefix`, merangkum prefiks hierarki di bawah `delimiter` menjadi `common_prefixes` terdeduplikasi, dan mempaginasi dengan `max_keys` serta `continuation_token` / `next_token`.
+- **Presign & siklus hidup:** `presign` secara sinkron menghasilkan `memory://<bucket>/<key>?method=<METHOD>&expires=<sec>` (ditambah parameter `extra_query` terurut). Metode praktis meliputi `MemoryObjectStore.new()` (`Default`), `MemoryObjectStore.with_bucket(name)`, `bucket(&self)`, `len(&self)`, `is_empty(&self)`, `total_bytes(&self)`, `clear(&self)`, dan `Debug`.
+
+```verum
+mount core.storage.{
+    MemoryObjectStore, ObjectStore, get_options_default, put_options_default,
+};
+
+async fn local_storage_example() {
+    let store = MemoryObjectStore.with_bucket("artifacts".to_text());
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain".to_text();
+    put_opts.if_none_match = true;
+
+    let payload: List<Byte> = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let meta = store.put(&"v1/hello.txt".to_text(), &payload, &put_opts).await.unwrap();
+    assert_eq(meta.content_length(), 5);
+
+    let range = get_options_default().with_range(0, 1).unwrap();
+    let (_, slice) = store.get(&"v1/hello.txt".to_text(), &range).await.unwrap();
+    assert_eq(slice.len(), 2);
+}
+```
 
 ## Adaptor kompatibel-S3 dan SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
@@ -273,9 +305,10 @@ AWS):
 
 | Berkas | Status | Catatan |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — konstruksi/keterpisahan/`Display` dari `StorageError` dan varian `PresignMethod`. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — tajuk SigV4, GET ter-presign, PUT sesi STS, dan vektor masukan tak valid. |
-| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — pengalamatan target S3, pengkodean kunci, penandatanganan permintaan, dan perilaku adaptor `ObjectStore`. |
+| `types.vr` | **partial** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError`, `PresignMethod`, `ObjectMetadata`, dan validasi opsi tercakup di bawah interpreter. |
+| `memory.vr` | **partial** | [core-tests/storage/memory](https://github.com/verum-lang/verum/tree/main/core-tests/storage/memory) — adaptor `ObjectStore` dalam memori yang aman-utas tercakup di seluruh prakondisi, ETag SHA-256, rentang byte, paginasi prefiks/pembatas, dan presigning di bawah interpreter. |
+| `s3/signing.vr` | **partial** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — tajuk SigV4, GET ter-presign, PUT sesi STS, dan vektor masukan tak valid tercakup di bawah interpreter. |
+| `s3/client.vr` | **partial** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — pengalamatan target S3, pengkodean kunci, penandatanganan permintaan, dan perilaku adaptor `ObjectStore` tercakup di bawah interpreter. |
 
 ## Kontrak adaptor untuk backend baru {#adapter-contract-for-new-backends}
 

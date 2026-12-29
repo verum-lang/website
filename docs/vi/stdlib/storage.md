@@ -1,12 +1,12 @@
 ---
 sidebar_position: 27
 title: storage
-description: "Hệ thống con lưu trữ đối tượng độc lập với backend — giao thức ObjectStore, siêu dữ liệu và tùy chọn yêu cầu, phân loại StorageError và máy khách SigV4 tương thích S3."
-status: regression-only
-status_detail: "core-tests/storage/types có độ bao phủ trình thông dịch chỉ hồi quy trên StorageError và PresignMethod; các bộ kiểm thử máy khách S3 và ký SigV4 vẫn chưa được xác minh trong INVENTORY.md."
+description: "Hệ thống con lưu trữ đối tượng độc lập với backend — giao thức ObjectStore, siêu dữ liệu và tùy chọn yêu cầu, phân loại StorageError, bộ điều hợp MemoryObjectStore an toàn luồng và máy khách SigV4 tương thích S3."
+status: partial
+status_detail: "Các kiểu giao thức ObjectStore, bộ điều hợp trong bộ nhớ MemoryObjectStore, hành vi máy khách S3 và các vector ký SigV4 được bao phủ dưới trình thông dịch trên core-tests/storage/{types,memory,s3/client,s3/signing}; tích hợp S3 từ xa trực tiếp và tính tương đương AOT gốc vẫn đang được theo dõi."
 locale: "vi"
 canonicalId: "stdlib/storage"
-canonicalSha256: "89f8cc708fe09139"
+canonicalSha256: "fb8f60aca6eb3bd3"
 slug: "/vi/docs/stdlib/storage"
 ---
 
@@ -14,9 +14,9 @@ slug: "/vi/docs/stdlib/storage"
 
 `core.storage` cung cấp một giao diện lưu trữ đối tượng độc lập với backend ở **Ring 5 (domain)** bao gồm các thao tác đơn lượt `put`, `get`, `head`, `delete`, liệt kê phân trang theo con trỏ tiếp nối `list`, kiểm tra sẵn sàng bucket `head_bucket`, và ký URL giới hạn thời gian cục bộ `presign`.
 
-Mã ứng dụng lập trình theo giao thức `ObjectStore` và chọn một bộ điều hợp cụ thể — hiện là `S3Client<C>` trong `core.storage.s3` cho AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 và các cổng tương thích S3 khác — tại thời điểm khởi tạo.
+Mã ứng dụng lập trình theo giao thức `ObjectStore` và chọn một bộ điều hợp cụ thể tại thời điểm khởi tạo — hoặc `MemoryObjectStore` an toàn luồng không cần mạng (`core.storage.memory`, được tái xuất ở gốc), hoặc `S3Client<C>` trong `core.storage.s3` cho AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 và các cổng tương thích S3 khác.
 
-Gắn kết các kiểu giao thức và hàm tạo tùy chọn từ gốc (`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`) và các nguyên thủy máy khách/ký S3 từ `core.storage.s3` hoặc `core.storage.s3.signing`.
+Gắn kết các kiểu giao thức, hàm tạo tùy chọn và `MemoryObjectStore` từ gốc (`mount core.storage.{ObjectStore, MemoryObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`) và các nguyên thủy máy khách/ký S3 từ `core.storage.s3` hoặc `core.storage.s3.signing`.
 
 ## Bắt đầu nhanh {#quick-start}
 
@@ -115,8 +115,9 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
 
 | Mô-đun | Thành phần xuất khẩu |
 | --- | --- |
-| `core.storage` | Tái xuất ở gốc gồm `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, các tùy chọn, `ListPage` và các hàm tạo mặc định. |
+| `core.storage` | Tái xuất ở gốc gồm `ObjectStore`, `MemoryObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, các tùy chọn, `ListPage` và các hàm tạo mặc định. |
 | `core.storage.types` | Định nghĩa giao thức, các vật mang siêu dữ liệu, bộ dựng tùy chọn có xác thực và `StorageError`. |
+| `core.storage.memory` | `MemoryObjectStore` — bộ điều hợp `ObjectStore` an toàn luồng (`Mutex`, `Send`, `Sync`), không cần mạng. |
 | `core.storage.s3` | Tái xuất `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign` và `AwsCredentials`. |
 | `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client` và phần triển khai `ObjectStore`. |
 | `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign` và tái xuất `AwsCredentials` (từ `core.security.aws_credentials`). |
@@ -202,7 +203,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Phân loại lỗi {#error-taxonomy}
 
-`StorageError` triển khai `Display`, `Debug`, `PartialEq`, và `Eq` (bằng cấu trúc trên tất cả biến thể và tải trọng):
+`StorageError` triển khai `Display`, `Debug`, `Clone`, `PartialEq`, và `Eq` (bằng cấu trúc trên tất cả biến thể và tải trọng):
 
 | Biến thể | Tải trọng | Ý nghĩa |
 | --- | --- | --- |
@@ -215,6 +216,36 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 | `Conflict` | `(Text)` | Tiền điều kiện thất bại (S3 HTTP 409 hoặc 412 trên `put` có điều kiện). |
 | `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | Sai lệch mã kiểm tra toàn vẹn. |
 | `Backend` | `(Text)` | Lỗi HTTP chưa ánh xạ, lỗi ký, độ dài âm hoặc phản hồi XML sai định dạng. |
+
+## Bộ điều hợp trong bộ nhớ (`core.storage.memory`) {#in-memory-adapter-core-storage-memory}
+
+`MemoryObjectStore` cung cấp một bộ điều hợp `ObjectStore` an toàn luồng (`Mutex`, `Send`, `Sync`), không cần mạng cho lưu trữ trong một tiến trình, phát triển cục bộ và kiểm thử ngoại tuyến tất định đối với mã tổng quát `S: ObjectStore`.
+
+- **Tiền điều kiện & ETag:** `put` từ chối khóa rỗng bằng `StorageError.InvalidKey`, thực thi `if_none_match` (chỉ tạo mới) và `if_match_etag` (kiểm soát đồng thời lạc quan) bằng `StorageError.Conflict`, tính toán ETag dạng hex SHA-256 tất định, ghi nhận dấu thời gian `last_modified` kiểu `Rfc3339Time` theo UTC, và bảo toàn `UserMetadata` không phân biệt hoa thường.
+- **Dải byte & GET có điều kiện:** `get` thực thi `if_none_match` có điều kiện (`Conflict` khi ETag khớp) và các dải byte bao gồm cả hai đầu mút theo RFC 7233 (`with_range(start, end_inclusive)`), báo cáo độ dài đầy đủ của đối tượng trong `ObjectMetadata.content_length()`.
+- **Phân trang & phân cấp:** `list` trả về các khóa theo thứ tự từ điển, hỗ trợ `prefix`, gộp các tiền tố phân cấp dưới `delimiter` thành `common_prefixes` đã loại trùng, và phân trang bằng `max_keys` cùng `continuation_token` / `next_token`.
+- **Ký trước URL & vòng đời:** `presign` đồng bộ phát ra `memory://<bucket>/<key>?method=<METHOD>&expires=<sec>` (cộng với các tham số `extra_query` đã sắp xếp). Các phương thức tiện ích bao gồm `MemoryObjectStore.new()` (`Default`), `MemoryObjectStore.with_bucket(name)`, `bucket(&self)`, `len(&self)`, `is_empty(&self)`, `total_bytes(&self)`, `clear(&self)` và `Debug`.
+
+```verum
+mount core.storage.{
+    MemoryObjectStore, ObjectStore, get_options_default, put_options_default,
+};
+
+async fn local_storage_example() {
+    let store = MemoryObjectStore.with_bucket("artifacts".to_text());
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain".to_text();
+    put_opts.if_none_match = true;
+
+    let payload: List<Byte> = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let meta = store.put(&"v1/hello.txt".to_text(), &payload, &put_opts).await.unwrap();
+    assert_eq(meta.content_length(), 5);
+
+    let range = get_options_default().with_range(0, 1).unwrap();
+    let (_, slice) = store.get(&"v1/hello.txt".to_text(), &range).await.unwrap();
+    assert_eq(slice.len(), 2);
+}
+```
 
 ## Bộ điều hợp tương thích S3 và SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
@@ -251,9 +282,10 @@ Siêu dữ liệu phản hồi bảo toàn các giá trị chính thức từ d�
 
 | Tệp | Trạng thái | Ghi chú |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — khởi tạo/tính rời rạc/`Display` của `StorageError` và các biến thể `PresignMethod`. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — các vector tiêu đề SigV4, presigned GET, phiên STS PUT, và đầu vào không hợp lệ. |
-| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — định địa chỉ đích S3, mã hóa khóa, ký yêu cầu, và hành vi bộ điều hợp `ObjectStore`. |
+| `types.vr` | **partial** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError`, `PresignMethod`, `ObjectMetadata`, và xác thực tùy chọn được bao phủ dưới trình thông dịch. |
+| `memory.vr` | **partial** | [core-tests/storage/memory](https://github.com/verum-lang/verum/tree/main/core-tests/storage/memory) — bộ điều hợp `ObjectStore` trong bộ nhớ an toàn luồng được bao phủ dưới trình thông dịch trên các tiền điều kiện, ETag SHA-256, dải byte, phân trang tiền tố/dấu phân tách và ký trước URL. |
+| `s3/signing.vr` | **partial** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — các vector tiêu đề SigV4, presigned GET, phiên STS PUT, và đầu vào không hợp lệ được bao phủ dưới trình thông dịch. |
+| `s3/client.vr` | **partial** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — định địa chỉ đích S3, mã hóa khóa, ký yêu cầu, và hành vi bộ điều hợp `ObjectStore` được bao phủ dưới trình thông dịch. |
 
 ## Hợp đồng bộ điều hợp cho các backend mới {#adapter-contract-for-new-backends}
 

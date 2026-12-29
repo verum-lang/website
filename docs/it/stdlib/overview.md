@@ -4,7 +4,7 @@ title: Panoramica della libreria standard
 description: "Una libreria standard Verum coerente: 53 moduli core organizzati in una gerarchia di dipendenze a 9 anelli, indice rapido delle attività, tipi semantici e disponibilità a runtime."
 locale: "it"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/it/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/it/docs/stdlib/database) | Framework client Spindle DB: motore SQLite in puro Verum, adattatori [PostgreSQL](/it/docs/stdlib/database-postgres) e [MySQL](/it/docs/stdlib/database-mysql) con `Transaction` affine, backup online, hook, BLOB I/O, `LISTEN/NOTIFY` e `COPY` |
 | [`core.redis`](/it/docs/stdlib/redis) | Client RESP3, comandi tipizzati, pub/sub, stream, transazioni e scripting Lua |
 | [`core.cache`](/it/docs/stdlib/cache) | Protocollo astratto `CacheBackend` con adattatori in memoria, Redis e multi-livello |
-| [`core.storage`](/it/docs/stdlib/storage) | Protocollo astratto `ObjectStore` con adattatore compatibile S3 (SigV4) |
+| [`core.storage`](/it/docs/stdlib/storage) | Protocollo astratto `ObjectStore` con adattatori `MemoryObjectStore` thread-safe e compatibili S3 (SigV4) |
 | [`core.search`](/it/docs/stdlib/search) | Protocollo astratto `SearchIndex` con algebra di query a faccette, `MemorySearchIndex` thread-safe e adattatore Meilisearch |
 | [`core.money`](/it/docs/stdlib/money) | Descrittori `Currency` ISO 4217, aritmetica `Money` esatta alle unità minime e suddivisione equa |
 

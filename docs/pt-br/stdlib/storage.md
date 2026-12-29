@@ -1,12 +1,12 @@
 ---
 sidebar_position: 27
 title: storage
-description: "Subsistema de armazenamento de objetos agnóstico ao backend — protocolo ObjectStore, metadados e opções de requisição, taxonomia StorageError e cliente SigV4 compatível com S3."
-status: regression-only
-status_detail: "core-tests/storage/types possui cobertura apenas de regressão no interpretador sobre StorageError e PresignMethod; as suítes do cliente S3 e de assinatura SigV4 permanecem não verificadas em INVENTORY.md."
+description: "Subsistema de armazenamento de objetos agnóstico ao backend — protocolo ObjectStore, metadados e opções de requisição, taxonomia StorageError, adaptador MemoryObjectStore thread-safe e cliente SigV4 compatível com S3."
+status: partial
+status_detail: "Tipos do protocolo ObjectStore, adaptador em memória MemoryObjectStore, comportamento do cliente S3 e vetores de assinatura SigV4 são cobertos no interpretador em core-tests/storage/{types,memory,s3/client,s3/signing}; a integração com S3 remoto ao vivo e a paridade AOT nativa continuam sendo acompanhadas."
 locale: "pt-br"
 canonicalId: "stdlib/storage"
-canonicalSha256: "89f8cc708fe09139"
+canonicalSha256: "fb8f60aca6eb3bd3"
 slug: "/pt-br/docs/stdlib/storage"
 ---
 
@@ -18,12 +18,13 @@ backend no **Anel 5 (`domain`)**, cobrindo operações unitárias `put`, `get`,
 bucket `head_bucket` e `presign` local com tempo limitado.
 
 O código da aplicação compõe-se contra o protocolo `ObjectStore` e seleciona um
-adaptador concreto — atualmente `S3Client<C>` em `core.storage.s3` para AWS S3,
-MinIO, Cloudflare R2, Wasabi, Backblaze B2 e outros gateways compatíveis com S3
-— no momento da construção.
+adaptador concreto no momento da construção — seja o `MemoryObjectStore`
+thread-safe e sem rede (`core.storage.memory`, reexportado na raiz), seja o
+`S3Client<C>` em `core.storage.s3` para AWS S3, MinIO, Cloudflare R2, Wasabi,
+Backblaze B2 e outros gateways compatíveis com S3.
 
-Monte os tipos de protocolo e construtores de opção a partir da raiz
-(`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`)
+Monte os tipos de protocolo, construtores de opção e `MemoryObjectStore` a
+partir da raiz (`mount core.storage.{ObjectStore, MemoryObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`)
 e as primitivas de cliente/assinatura S3 a partir de `core.storage.s3` ou
 `core.storage.s3.signing`.
 
@@ -124,8 +125,9 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
 
 | Módulo | Exportações |
 | --- | --- |
-| `core.storage` | Reexportações na raiz de `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, opções, `ListPage` e construtores padrão. |
+| `core.storage` | Reexportações na raiz de `ObjectStore`, `MemoryObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, opções, `ListPage` e construtores padrão. |
 | `core.storage.types` | Definição do protocolo, portadores de metadados, construtores validados de opções e `StorageError`. |
+| `core.storage.memory` | `MemoryObjectStore` — adaptador `ObjectStore` thread-safe (`Mutex`, `Send`, `Sync`) e sem rede. |
 | `core.storage.s3` | Reexporta `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign` e `AwsCredentials`. |
 | `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client` e implementação de `ObjectStore`. |
 | `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign` e `AwsCredentials` reexportado (de `core.security.aws_credentials`). |
@@ -214,7 +216,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Taxonomia de erros {#error-taxonomy}
 
-`StorageError` implementa `Display`, `Debug`, `PartialEq` e `Eq` (igualdade estrutural entre variantes e cargas úteis):
+`StorageError` implementa `Display`, `Debug`, `Clone`, `PartialEq` e `Eq` (igualdade estrutural entre variantes e cargas úteis):
 
 | Variante | Carga útil | Significado |
 | --- | --- | --- |
@@ -227,6 +229,36 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 | `Conflict` | `(Text)` | Pré-condição falhou (HTTP 409 ou 412 do S3 em `put` condicional). |
 | `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | Divergência de digest de integridade. |
 | `Backend` | `(Text)` | Erro HTTP não mapeado, falha de assinatura, comprimento negativo ou resposta XML malformada. |
+
+## Adaptador em memória (`core.storage.memory`) {#in-memory-adapter-core-storage-memory}
+
+`MemoryObjectStore` fornece um adaptador `ObjectStore` thread-safe (`Mutex`, `Send`, `Sync`) e sem rede para armazenamento em processo único, desenvolvimento local e testes offline determinísticos de código genérico `S: ObjectStore`.
+
+- **Pré-condições e ETags:** `put` rejeita chaves vazias com `StorageError.InvalidKey`, impõe `if_none_match` (somente criação) e `if_match_etag` (concorrência otimista) com `StorageError.Conflict`, calcula ETags hexadecimais SHA-256 determinísticos, registra carimbos de data/hora `last_modified` em UTC (`Rfc3339Time`) e preserva `UserMetadata` sem distinção de caixa.
+- **Intervalos e GET condicional:** `get` impõe `if_none_match` condicional (`Conflict` quando o ETag coincide) e intervalos inclusivos de bytes RFC 7233 (`with_range(start, end_inclusive)`), relatando o comprimento completo do objeto em `ObjectMetadata.content_length()`.
+- **Paginação e hierarquia:** `list` retorna chaves em ordem lexicográfica, oferece suporte a `prefix`, agrupa prefixos hierárquicos sob `delimiter` em `common_prefixes` sem duplicatas e pagina com `max_keys` e `continuation_token` / `next_token`.
+- **Pré-assinatura e ciclo de vida:** `presign` emite de forma síncrona `memory://<bucket>/<key>?method=<METHOD>&expires=<sec>` (mais parâmetros `extra_query` ordenados). Os métodos de conveniência incluem `MemoryObjectStore.new()` (`Default`), `MemoryObjectStore.with_bucket(name)`, `bucket(&self)`, `len(&self)`, `is_empty(&self)`, `total_bytes(&self)`, `clear(&self)` e `Debug`.
+
+```verum
+mount core.storage.{
+    MemoryObjectStore, ObjectStore, get_options_default, put_options_default,
+};
+
+async fn local_storage_example() {
+    let store = MemoryObjectStore.with_bucket("artifacts".to_text());
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain".to_text();
+    put_opts.if_none_match = true;
+
+    let payload: List<Byte> = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let meta = store.put(&"v1/hello.txt".to_text(), &payload, &put_opts).await.unwrap();
+    assert_eq(meta.content_length(), 5);
+
+    let range = get_options_default().with_range(0, 1).unwrap();
+    let (_, slice) = store.get(&"v1/hello.txt".to_text(), &range).await.unwrap();
+    assert_eq(slice.len(), 2);
+}
+```
 
 ## Adaptador compatível com S3 e SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
@@ -280,9 +312,10 @@ e [autenticação por query](https://docs.aws.amazon.com/AmazonS3/latest/develop
 
 | Arquivo | Status | Notas |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — construção/disjunção/`Display` de `StorageError` e variantes de `PresignMethod`. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — vetores de cabeçalho SigV4, GET pré-assinado, PUT de sessão STS e entradas inválidas. |
-| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — endereçamento de destino S3, codificação de chaves, assinatura de requisição e comportamento do adaptador `ObjectStore`. |
+| `types.vr` | **partial** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError`, `PresignMethod`, `ObjectMetadata` e validação de opções cobertos no interpretador. |
+| `memory.vr` | **partial** | [core-tests/storage/memory](https://github.com/verum-lang/verum/tree/main/core-tests/storage/memory) — adaptador `ObjectStore` em memória thread-safe coberto em pré-condições, ETags SHA-256, intervalos de bytes, paginação com prefixo/delimitador e pré-assinatura no interpretador. |
+| `s3/signing.vr` | **partial** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — vetores de cabeçalho SigV4, GET pré-assinado, PUT de sessão STS e entradas inválidas cobertos no interpretador. |
+| `s3/client.vr` | **partial** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — endereçamento de destino S3, codificação de chaves, assinatura de requisição e comportamento do adaptador `ObjectStore` cobertos no interpretador. |
 
 ## Contrato de adaptador para novos backends {#adapter-contract-for-new-backends}
 

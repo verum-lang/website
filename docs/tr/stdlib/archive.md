@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: archive
 description: "USTAR/GNU/PAX tar arşivleri oluşturun ve doğrulayın (core.archive.tar), ArchiveEntry ve TarEntry görünümlerini inceleyin, sınırlı katı okumayı uygulayın ve core.compress ile birleştirin."
-status: regression-only
-status_detail: "core-tests/archive/tar, EntryType, USTAR typeflag eşlemesi ve TarError kurucuları üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; tam arşiv akışı gidiş-dönüşleri ayrı doğrulama gerektirir."
+status: partial
+status_detail: "USTAR/GNU/PAX tar yazımı, katı sınırlı okuma, evrensel Archive/TarFormat gidiş-dönüşleri ve gzip boru hattı bileşimi core-tests/archive/{tar,mod} genelinde yorumlayıcı altında kapsanır; yerel AOT denkliği ve zip/ar/cpio biçimleri izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/archive"
-canonicalSha256: "92ed287594ab3e91"
+canonicalSha256: "d64438d1fb11c385"
 slug: "/tr/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ Güvenilmeyen arşivleri okurken her zaman açık `TarReadLimits` ile `core.arch
 
 | Modül | Dışa aktarımlar |
 | --- | --- |
-| `core.archive` | `public module tar`, `Archive` protokolü, `ArchiveEntry` (ve alıcıları), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, evrensel yapıcılar (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), ön eksiz `TarEntry`/`EntryType`/`TarError` yeniden dışa aktarımları ve `core.archive.tar` modülünden `tar_` ön ekli işlev yeniden dışa aktarımları. |
+| `core.archive` | `public module tar`, `Archive` protokolü, `ArchiveEntry` (ve alıcıları), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, evrensel yapıcılar (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), ön eksiz `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` yeniden dışa aktarımları ve `core.archive.tar` modülünden `tar_` ön ekli işlev yeniden dışa aktarımları (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive` ve girdi oluşturucuları). |
 | `core.archive.tar` | `TarEntry` (ve alıcıları), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Hızlı başlangıç: bir tar arşivi oluşturma ve katı biçimde doğrulama {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -114,7 +114,7 @@ Aynı iki aşamalı sınırlama disipliniyle `.tar.zst` paketleri üretmek ve do
 
 `write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>`, iki sonlandırıcı 512 baytlık sıfır bloğuyla USTAR başlıkları yayar. Bir `/` sınırında 155 baytlık bir ön eke ve 100 baytlık bir ada bölünemeyen yollar, `path` taşıyan öncü bir yerel PAX genişletilmiş başlığı otomatik olarak alır.
 
-`TarError` (9 varyant; `Display` ve `Debug` uygular): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
+`TarError` (9 varyant; `Display`, `Debug`, `Clone`, `PartialEq` ve `Eq` uygular): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
 
 ## Katı tam-akış okuma {#strict-complete-stream-reading}
 
@@ -135,7 +135,7 @@ Aynı iki aşamalı sınırlama disipliniyle `.tar.zst` paketleri üretmek ve do
 
 ### `TarReadLimits`, `TarReadLimit` ve `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-`TarReadLimits` türünün her alanı herkese açıktır ve negatif olmamalıdır (`0` o kaynağı yasaklar; boş geçerli bir arşiv bile iki sıfır sonlandırıcı bloğu için `max_input_bytes >= 1024` gerektirir):
+`TarReadLimits` türünün her alanı herkese açıktır ve negatif olmamalıdır (`0` o kaynağı yasaklar; boş geçerli bir arşiv bile iki sıfır sonlandırıcı bloğu için `max_input_bytes >= 1024` gerektirir). `TarReadLimits`; `Default` (64 MiB girdi/toplam içerik, 10.000 girdi/uzantı, girdi başına 16 MiB, 1 MiB uzantı baytı, 4 KiB metin, 10 KiB artçı dolgu), `Clone`, `PartialEq`, `Eq` ve `Debug` uygular:
 
 | `TarReadLimits` alanı | Eşleşen `TarReadLimit` varyantı | Denetlenen bütçe |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ Aynı iki aşamalı sınırlama disipliniyle `.tar.zst` paketleri üretmek ve do
 | `max_text_bytes` | `TextBytes` | Çözülen herhangi bir yol, bağ hedefi veya sahip dizgesinin bayt uzunluğu. |
 | `max_trailing_padding_bytes` | `TrailingPaddingBytes` | Gereken iki bitiş bloğundan sonra izin verilen tam sıfır blokları. |
 
-`TarReadError` (11 varyant; `Display` ve `Debug` uygular): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
+`TarReadLimit`; `Clone`, `PartialEq` ve `Eq` uygular. `TarReadError` (11 varyant; `Display`, `Debug`, `Clone`, `PartialEq` ve `Eq` uygular): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
 
 ### Uygulama kabulü ve esnek okuyucu {#application-admission-and-the-permissive-reader}
 
@@ -231,14 +231,14 @@ fn roundtrip_universal() -> Result<(), ArchiveError> {
 | `Ar` | `"ar"` | `["a", "ar"]` | Uygulanmamış (`UnsupportedAlgorithm`) |
 | `Cpio` | `"cpio"` | `["cpio"]` | Uygulanmamış (`UnsupportedAlgorithm`) |
 
-`ArchiveError` (`Display` ve `Debug` uygular): `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
+`ArchiveEntry`, `ArchiveEntryKind`, `ArchiveAlgorithm` ve `ArchiveError` türlerinin tümü `Clone`, `PartialEq` ve `Eq` uygular; `TarFormat` ise `Default`, `Clone` ve `Debug` uygular. `ArchiveError` ayrıca `Display` ve `Debug` uygular: `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
 
 ## Durum {#status}
 
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Evrensel `Archive` protokolü, `ArchiveEntry`, `TarFormat` ve `tar_` yeniden dışa aktarımları. |
-| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`, `entry_type_byte`, `TarError`, yapıcılar ve katı okuyucu denetimleri. |
+| `mod.vr` | **partial** | [core-tests/archive/mod](https://github.com/verum-lang/verum/tree/main/core-tests/archive/mod) — yorumlayıcı altında kapsanan evrensel `Archive` protokolü, `TarFormat`, `ArchiveEntry`, dönüştürmeler, `TarReadLimits.default()` ve `.tar.gz` bileşimi. |
+| `tar.vr` | **partial** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — yorumlayıcı altında kapsanan USTAR/GNU/PAX yazıcısı, katı sınırlı okuyucu, girdi görünümleri ve hata taksonomisi. |
 
 ## Ayrıca bakınız {#see-also}
 

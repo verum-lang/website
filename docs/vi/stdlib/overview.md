@@ -4,7 +4,7 @@ title: Tổng quan về Thư viện chuẩn
 description: "Một thư viện chuẩn Verum thống nhất — 53 mô-đun cốt lõi được tổ chức theo hệ thống phân cấp phụ thuộc 9 vòng, chỉ mục tác vụ nhanh, các kiểu ngữ nghĩa và mức độ sẵn sàng theo thời gian chạy."
 locale: "vi"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/vi/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/vi/docs/stdlib/database) | Khung máy khách Spindle DB: động cơ SQLite thuần Verum, bộ điều hợp [PostgreSQL](/vi/docs/stdlib/database-postgres) và [MySQL](/vi/docs/stdlib/database-mysql) với `Transaction` affine, sao lưu trực tuyến, hook, BLOB I/O, `LISTEN/NOTIFY` và `COPY` |
 | [`core.redis`](/vi/docs/stdlib/redis) | Máy khách RESP3, lệnh định kiểu, pub/sub, luồng, giao dịch và kịch bản Lua |
 | [`core.cache`](/vi/docs/stdlib/cache) | Giao thức trừu tượng `CacheBackend` với bộ điều hợp bộ nhớ, Redis và đa tầng |
-| [`core.storage`](/vi/docs/stdlib/storage) | Giao thức trừu tượng `ObjectStore` với bộ điều hợp tương thích S3 (SigV4) |
+| [`core.storage`](/vi/docs/stdlib/storage) | Giao thức trừu tượng `ObjectStore` với bộ điều hợp `MemoryObjectStore` an toàn luồng và các bộ điều hợp tương thích S3 (SigV4) |
 | [`core.search`](/vi/docs/stdlib/search) | Giao thức trừu tượng `SearchIndex` với đại số truy vấn theo khía cạnh, `MemorySearchIndex` an toàn luồng và bộ điều hợp Meilisearch |
 | [`core.money`](/vi/docs/stdlib/money) | Bộ mô tả `Currency` chuẩn ISO 4217, số học `Money` chính xác theo đơn vị phụ và chia đều công bằng |
 

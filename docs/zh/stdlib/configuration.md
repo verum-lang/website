@@ -3,10 +3,10 @@ sidebar_position: 11
 title: "configuration（配置子系统）"
 description: "格式无关的配置子系统 —— ConfigValue 模型中心、FormatRegistry、TOML 1.0 与 JSON 适配器、带能力校验的跨格式转换以及 ConfigError 错误分类体系。"
 status: regression-only
-status_detail: "core-tests/configuration/error 针对格式 ID 与 ConfigError 路由具备 regression-only 解释器覆盖；format、json、toml、registry 与 convert 测试套件在 INVENTORY.md 中仍为 unverified。"
+status_detail: "core-tests/configuration/{error,format,merge} 已在格式 ID、ConfigError 路由、ConfigFormatOptions、递归 ConfigValue Clone/Debug 以及叠加合并方面具备解释器覆盖；完整的 value、json、toml、registry 与 convert 一致性仍在跟踪中。"
 locale: "zh"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "7245bc6a439f5cc8"
+canonicalSha256: "a9aa01036114d38f"
 slug: "/zh/docs/stdlib/configuration"
 ---
 
@@ -74,7 +74,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 | 文件 | 内容 |
 | --- | --- |
 | `mod.vr` | 根模块重导出、`builtin_registry`、`load_text`、`load_text_for_path`、`dump_text`、`convert`。 |
-| `value.vr` | `ConfigValue` 14 变体 ADT、谓词（`is_*`）、访问器（`as_*`）、`type_name`、构造函数。 |
+| `value.vr` | `ConfigValue` 14 变体 ADT、谓词（`is_*`）、访问器（`as_*`）、`type_name`、构造函数与递归叠加合并（`merge_values`、`merge_tables`）。 |
 | `format.vr` | `ConfigFormat`、`ConfigFormatOptions`、`FormatCapabilities`、`FormatRegistry`、查找与检测辅助函数。 |
 | `convert.vr` | `LossPolicy`、`ConversionWarning`、`ConvertedDocument`、`convert_value_to_text`、`convert_text`、`validate_conversion`。 |
 | `error.vr` | `FormatId`、`ConfigError`、`ConfigErrorKind`、`ConfigErrorCategory`、`config_err`、`with_path`、`category`、`config_error_kind_name` 以及规范的 `format_id_*` 辅助函数。 |
@@ -95,7 +95,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 
 ## `ConfigValue` — 通用值中心 {#configvalue-universal-value-hub}
 
-`ConfigValue` 实现 `Clone`、结构化的 `PartialEq` 和 `Eq`。每个格式适配器都会解析为 `ConfigValue`，并将受支持的变体序列化回文本。
+`ConfigValue` 实现 `Clone`（递归深拷贝）、`Debug`、结构化的 `PartialEq` 和 `Eq`。每个格式适配器都会解析为 `ConfigValue`，并将受支持的变体序列化回文本。
 
 ```verum
 public type ConfigValue is
@@ -126,6 +126,7 @@ public type ConfigValue is
 | 借用访问器 | `as_string -> Maybe<&Text>`、`as_bytes -> Maybe<&List<Byte>>`、`as_array -> Maybe<&List<ConfigValue>>`、`as_table -> Maybe<&Map<Text, ConfigValue>>` | 借用载荷而无需克隆。 |
 | 诊断 | `type_name(&ConfigValue) -> Text` | 返回 `"null"`、`"bool"`、`"int"`、`"float"`、`"string"`、`"bytes"`、`"offset-datetime"`、`"local-datetime"`、`"local-date"`、`"local-time"`、`"duration"`、`"array"`、`"table"` 或 `"tagged:<tag>"`。 |
 | 构造函数 | `null()`、`bool_v(Bool)`、`int_v(Int)`、`float_v(Float)`、`string_v(Text)`、`array_v(List<ConfigValue>)`、`table_v(Map<Text, ConfigValue>)`、`empty_table()`、`empty_array()` | 用于编程式构造的简洁值构建器。 |
+| 叠加合并 | `merge_values(base: &ConfigValue, overlay: &ConfigValue) -> ConfigValue`、`merge_tables(base: &Map<Text, ConfigValue>, overlay: &Map<Text, ConfigValue>) -> Map<Text, ConfigValue>` | 不可变递归合并：嵌套的 `ConfigTable` 条目按键逐项合并，而来自 `overlay` 的标量和数组会替换 `base`。 |
 
 ## `ConfigFormat`、`FormatCapabilities` 与 `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
@@ -317,21 +318,23 @@ fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigErro
 }
 ```
 
-### 叠加环境变量 {#layering-environment-variables}
+### 叠加配置与环境变量 {#layering-configuration-and-environment-variables}
 
-`core.configuration` 不内置类型化模式绑定器、递归叠加合并器或环境变量插值器。请将解析后的 `ConfigValue` 表与 `core.base.env.vars()` 显式组合：
+使用 `merge_values` / `merge_tables` 在不修改输入的前提下叠加默认值、文件配置与环境变量覆盖（`core.configuration` 不内置类型化模式绑定器或模板插值器）：
 
 ```verum
 mount core.base.env.vars;
-mount core.configuration.{ConfigValue, string_v};
+mount core.configuration.{ConfigValue, merge_tables, string_v};
 
-fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text, ConfigValue> {
+    let mut env_layer: Map<Text, ConfigValue> = Map.new();
     for (key, value) in vars() {
         if key.starts_with(prefix) {
             let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
-            table.insert(trimmed, string_v(value));
+            env_layer.insert(trimmed, string_v(value));
         }
     }
+    merge_tables(base, &env_layer)
 }
 ```
 
@@ -340,8 +343,8 @@ fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
 | 文件 | 状态 | 说明 |
 | --- | --- | --- |
 | `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`、`ConfigErrorKind`、`ConfigErrorCategory`、`category`、`config_err` 与 `with_path`。 |
-| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `ConfigValue` 谓词、访问器与相等性。 |
-| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 与 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 协议选项、能力与注册表查找。 |
+| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) 与 [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — 递归 `ConfigValue` `Clone`/`Debug` 与 `merge_values`/`merge_tables` 已在解释器下获得覆盖；完整的 value 测试套件一致性仍在跟踪中。 |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 与 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 协议选项与能力已在解释器下获得覆盖；registry 测试套件仍在跟踪中。 |
 | `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 校验与强制转换。 |
 | `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 解析器、写入器与清单夹具。 |
 | `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON 适配器往返与错误转换。 |

@@ -2,11 +2,11 @@
 sidebar_position: 22
 title: redis
 description: "Klien Redis serbaguna pada Cincin 5 — kodek RESP2/RESP3, pool klien TCP dengan pembangun fasih RedisConfig, 46 perintah bertipe, Streams, publikasi Pub/Sub, transaksi MULTI/EXEC, dan skrip Lua."
-status: regression-only
-status_detail: "core-tests/redis/protocol memiliki cakupan interpreter khusus regresi atas tipe wire RESP3 dan RespError; rangkaian pubsub, stream, transaction, dan klien TCP langsung masih berstatus unverified."
+status: partial
+status_detail: "Pengodean dan pendekodean wire RESP2/RESP3 pada seluruh 16 varian RespValue serta tipe PubSubMessage, StreamEntry, dan TxResult tercakup di bawah interpreter di core-tests/redis/{protocol,codec,pubsub,stream,transaction}; integrasi server TCP aktif dan paritas AOT native tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb91aa4ab858315a"
+canonicalSha256: "36a4b5e1ef675ce6"
 slug: "/id/docs/stdlib/redis"
 ---
 
@@ -119,7 +119,7 @@ Setiap pemanggilan `exec`, `exec_bytes`, atau `exec_pipeline` memperoleh satu iz
 
 ### `RedisError` {#rediserror}
 
-`RedisError` mengimplementasikan `Display`, `Debug`, `PartialEq`, dan `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, dan `Backend(Text)`.
+`RedisError` mengimplementasikan `Display`, `Debug`, `Clone`, `PartialEq`, dan `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, dan `Backend(Text)`.
 
 ## Perintah bertipe (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -300,7 +300,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-Karena `run_simple` mem-pipeline `WATCH`, `MULTI`, perintah, dan `EXEC` bersama-sama, ia tidak mengizinkan pembacaan nilai perantara antara `WATCH` dan `MULTI`. Untuk perulangan compare-and-swap interaktif, gunakan skrip Lua (`eval` / `evalsha`) demi atomisitas satu perjalanan bolak-balik.
+`TxResult` mengimplementasikan `Clone`, `Debug`, `PartialEq`, dan `Eq`. Karena `run_simple` mem-pipeline `WATCH`, `MULTI`, perintah, dan `EXEC` bersama-sama, ia tidak mengizinkan pembacaan nilai perantara antara `WATCH` dan `MULTI`. Untuk perulangan compare-and-swap interaktif, gunakan skrip Lua (`eval` / `evalsha`) demi atomisitas satu perjalanan bolak-balik.
 
 ## Skrip Lua (`core.redis.script`) {#lua-scripting-core-redis-script}
 
@@ -322,18 +322,18 @@ Kelima pembantu bersifat `async` dan diekspor ulang di `core.redis`:
 
 - **Pengodean:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Pendekodean:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` menurunkan `Clone` dan `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, dan `Cursor.remaining_bytes(&self) -> List<Byte>`. Membatasi kedalaman persarangan pada 64 dan string massal pada 512 MiB.
-- **`RespError` (8 varian, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 varian, `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Status {#status}
 
 | Berkas | Status | Catatan |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — cakupan RESP3 `RespValue`, `RespError`, dan pemformatan. |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) dan [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — round-trip pengodean/pendekodean penuh 16-varian RESP2/RESP3, pengodean perintah, `Cursor` ter-pipeline, dan cakupan `RespError` di bawah interpreter. |
 | `client.vr` | **undocumented** | Transpor TCP, jabat tangan RESP3/RESP2, pool koneksi LIFO yang dibatasi semafor, dan pipelining. |
 | `commands.vr` | **undocumented** | 46 pembungkus perintah bertipe di seluruh string, kunci, daftar, hash, himpunan, himpunan terurut, dan admin server. |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` dan `publish`. |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` dan `run_simple` ter-pipeline (`transaction_run`). |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup`, dan `xack`. |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — varian `PubSubMessage` dan permukaan `publish` tercakup di bawah interpreter. |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` dan permukaan `run_simple` ter-pipeline (`transaction_run`) tercakup di bawah interpreter. |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — pengakses `StreamEntry` dan permukaan perintah stream tercakup di bawah interpreter. |
 | `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists`, dan `script_flush`. |
 
 ## Lihat juga {#see-also}

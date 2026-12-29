@@ -1,12 +1,12 @@
 ---
 sidebar_position: 27
 title: "스토리지 (storage)"
-description: "백엔드에 비종속적인 객체 스토리지 서브시스템 — ObjectStore 프로토콜, 메타데이터 및 요청 옵션, StorageError 분류 체계, 그리고 S3 호환 SigV4 클라이언트."
-status: regression-only
-status_detail: "core-tests/storage/types는 StorageError 및 PresignMethod에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, S3 클라이언트 및 SigV4 서명 스위트는 INVENTORY.md에서 아직 미검증 상태입니다."
+description: "백엔드에 비종속적인 객체 스토리지 서브시스템 — ObjectStore 프로토콜, 메타데이터 및 요청 옵션, StorageError 분류 체계, 스레드 안전한 MemoryObjectStore 어댑터, 그리고 S3 호환 SigV4 클라이언트."
+status: partial
+status_detail: "ObjectStore 프로토콜 타입, MemoryObjectStore 인메모리 어댑터, S3 클라이언트 동작 및 SigV4 서명 벡터는 core-tests/storage/{types,memory,s3/client,s3/signing} 전반에서 인터프리터 커버리지를 갖추고 있습니다. 라이브 원격 S3 통합 및 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/storage"
-canonicalSha256: "89f8cc708fe09139"
+canonicalSha256: "fb8f60aca6eb3bd3"
 slug: "/ko/docs/stdlib/storage"
 ---
 
@@ -14,9 +14,9 @@ slug: "/ko/docs/stdlib/storage"
 
 `core.storage`는 **Ring 5 (domain)**에서 단일 요청 `put`, `get`, `head`, `delete`, 연속 토큰 기반 페이지네이션 `list`, 버킷 준비 상태 확인 `head_bucket`, 그리고 로컬 시간 제한 `presign`을 아우르는 백엔드 비종속적 객체 스토리지 인터페이스를 제공합니다.
 
-애플리케이션 코드는 `ObjectStore` 프로토콜에 맞춰 작성하고, 생성 시점에 구체 어댑터 — 현재 AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 및 기타 S3 호환 게이트웨이를 지원하는 `core.storage.s3`의 `S3Client<C>` — 를 선택합니다.
+애플리케이션 코드는 `ObjectStore` 프로토콜에 맞춰 작성하고, 생성 시점에 구체 어댑터를 선택합니다 — 네트워크가 필요 없는 스레드 안전 `MemoryObjectStore`(`core.storage.memory`, 루트에서 재내보내기) 또는 AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 및 기타 S3 호환 게이트웨이를 지원하는 `core.storage.s3`의 `S3Client<C>` 중 하나를 선택할 수 있습니다.
 
-프로토콜 타입과 옵션 생성자는 루트(`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`)에서 마운트하고, S3 클라이언트/서명 프리미티브는 `core.storage.s3` 또는 `core.storage.s3.signing`에서 마운트하십시오.
+프로토콜 타입, 옵션 생성자 및 `MemoryObjectStore`는 루트(`mount core.storage.{ObjectStore, MemoryObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`)에서 마운트하고, S3 클라이언트/서명 프리미티브는 `core.storage.s3` 또는 `core.storage.s3.signing`에서 마운트하십시오.
 
 ## 빠른 시작 {#quick-start}
 
@@ -115,8 +115,9 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
 
 | 모듈 | 내보내기 |
 | --- | --- |
-| `core.storage` | `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, 옵션, `ListPage` 및 기본 생성자의 루트 재내보내기 |
+| `core.storage` | `ObjectStore`, `MemoryObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, 옵션, `ListPage` 및 기본 생성자의 루트 재내보내기 |
 | `core.storage.types` | 프로토콜 정의, 메타데이터 캐리어, 검증된 옵션 빌더 및 `StorageError` |
+| `core.storage.memory` | `MemoryObjectStore` — 스레드 안전한(`Mutex`, `Send`, `Sync`) 무네트워크 `ObjectStore` 어댑터 |
 | `core.storage.s3` | `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign`, `AwsCredentials` 재내보내기 |
 | `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client` 및 `ObjectStore` 구현 |
 | `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign` 및 재내보내진 `AwsCredentials` (`core.security.aws_credentials`에서 가져옴) |
@@ -202,7 +203,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## 오류 분류 체계 {#error-taxonomy}
 
-`StorageError`는 `Display`, `Debug`, `PartialEq`, `Eq`를 구현합니다(배리언트와 페이로드 전반의 구조적 동치):
+`StorageError`는 `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`를 구현합니다(배리언트와 페이로드 전반의 구조적 동치):
 
 | 배리언트 | 페이로드 | 의미 |
 | --- | --- | --- |
@@ -215,6 +216,36 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 | `Conflict` | `(Text)` | 선행 조건 실패 (조건부 `put`에서 S3 HTTP 409 또는 412). |
 | `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | 무결성 다이제스트 불일치. |
 | `Backend` | `(Text)` | 매핑되지 않은 HTTP 오류, 서명 실패, 음수 길이 또는 잘못된 형식의 XML 응답. |
+
+## 인메모리 어댑터 (`core.storage.memory`) {#in-memory-adapter-core-storage-memory}
+
+`MemoryObjectStore`는 단일 프로세스 스토리지, 로컬 개발 및 제네릭 `S: ObjectStore` 코드의 결정론적 오프라인 테스트를 위해 스레드 안전하고(`Mutex`, `Send`, `Sync`) 네트워크가 필요 없는 `ObjectStore` 어댑터를 제공합니다.
+
+- **선행 조건 및 ETag:** `put`은 빈 키를 `StorageError.InvalidKey`로 거부하고, `if_none_match`(생성 전용)와 `if_match_etag`(낙관적 동시성)를 `StorageError.Conflict`로 강제하며, 결정론적 SHA-256 16진수 ETag를 계산하고, UTC `Rfc3339Time` `last_modified` 타임스탬프를 기록하며, 대소문자를 구분하지 않는 `UserMetadata`를 보존합니다.
+- **범위 지정 및 조건부 GET:** `get`은 조건부 `if_none_match`(ETag가 일치하면 `Conflict`) 및 RFC 7233 양 끝 포함 바이트 범위(`with_range(start, end_inclusive)`)를 적용하며, `ObjectMetadata.content_length()`에는 전체 객체 길이를 보고합니다.
+- **페이지네이션 및 계층 구조:** `list`는 키를 사전순으로 반환하고, `prefix`를 지원하며, `delimiter` 아래의 계층 접두사를 중복 제거된 `common_prefixes`로 접고, `max_keys`와 `continuation_token` / `next_token`으로 페이지네이션합니다.
+- **사전 서명 및 생명주기:** `presign`은 동기식으로 `memory://<bucket>/<key>?method=<METHOD>&expires=<sec>`(및 정렬된 `extra_query` 매개변수)를 생성합니다. 편의 메서드로는 `MemoryObjectStore.new()`(`Default`), `MemoryObjectStore.with_bucket(name)`, `bucket(&self)`, `len(&self)`, `is_empty(&self)`, `total_bytes(&self)`, `clear(&self)` 및 `Debug`가 포함됩니다.
+
+```verum
+mount core.storage.{
+    MemoryObjectStore, ObjectStore, get_options_default, put_options_default,
+};
+
+async fn local_storage_example() {
+    let store = MemoryObjectStore.with_bucket("artifacts".to_text());
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain".to_text();
+    put_opts.if_none_match = true;
+
+    let payload: List<Byte> = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let meta = store.put(&"v1/hello.txt".to_text(), &payload, &put_opts).await.unwrap();
+    assert_eq(meta.content_length(), 5);
+
+    let range = get_options_default().with_range(0, 1).unwrap();
+    let (_, slice) = store.get(&"v1/hello.txt".to_text(), &range).await.unwrap();
+    assert_eq(slice.len(), 2);
+}
+```
 
 ## S3 호환 어댑터 및 SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
@@ -251,9 +282,10 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError` 생성/상호 배타성/`Display` 및 `PresignMethod` 배리언트. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 헤더, 사전 서명 GET, STS 세션 PUT 및 잘못된 입력 벡터. |
-| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 대상 주소 지정, 키 인코딩, 요청 서명 및 `ObjectStore` 어댑터 동작. |
+| `types.vr` | **partial** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError`, `PresignMethod`, `ObjectMetadata` 및 옵션 검증이 인터프리터에서 커버됨. |
+| `memory.vr` | **partial** | [core-tests/storage/memory](https://github.com/verum-lang/verum/tree/main/core-tests/storage/memory) — 선행 조건, SHA-256 ETag, 바이트 범위, 접두사/구분자 페이지네이션 및 사전 서명 전반에 걸쳐 스레드 안전한 인메모리 `ObjectStore` 어댑터가 인터프리터에서 커버됨. |
+| `s3/signing.vr` | **partial** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 헤더, 사전 서명 GET, STS 세션 PUT 및 잘못된 입력 벡터가 인터프리터에서 커버됨. |
+| `s3/client.vr` | **partial** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 대상 주소 지정, 키 인코딩, 요청 서명 및 `ObjectStore` 어댑터 동작이 인터프리터에서 커버됨. |
 
 ## 새 백엔드용 어댑터 계약 {#adapter-contract-for-new-backends}
 

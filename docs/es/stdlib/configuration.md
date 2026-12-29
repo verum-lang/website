@@ -3,10 +3,10 @@ sidebar_position: 11
 title: configuration
 description: "Subsistema de configuración independiente del formato — modelo ConfigValue, FormatRegistry, adaptadores TOML 1.0 y JSON, conversión entre formatos comprobada por capacidades y taxonomía ConfigError."
 status: regression-only
-status_detail: "core-tests/configuration/error cuenta con cobertura de intérprete solo de regresión sobre identificadores de formato y enrutamiento de ConfigError; las suites format, json, toml, registry y convert permanecen sin verificar en INVENTORY.md."
+status_detail: "core-tests/configuration/{error,format,merge} aportan cobertura de intérprete sobre identificadores de formato, enrutamiento de ConfigError, ConfigFormatOptions, Clone/Debug recursivos de ConfigValue y combinación de superposiciones; la paridad completa de las suites value, json, toml, registry y convert sigue en seguimiento."
 locale: "es"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "7245bc6a439f5cc8"
+canonicalSha256: "a9aa01036114d38f"
 slug: "/es/docs/stdlib/configuration"
 ---
 
@@ -74,7 +74,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 | Archivo | Contenido |
 | --- | --- |
 | `mod.vr` | Reexportaciones raíz, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
-| `value.vr` | ADT `ConfigValue` de 14 variantes, predicados (`is_*`), accesores (`as_*`), `type_name`, constructores. |
+| `value.vr` | ADT `ConfigValue` de 14 variantes, predicados (`is_*`), accesores (`as_*`), `type_name`, constructores y combinación recursiva de superposiciones (`merge_values`, `merge_tables`). |
 | `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, auxiliares de búsqueda y detección. |
 | `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
 | `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name` y auxiliares canónicos `format_id_*`. |
@@ -95,7 +95,7 @@ La raíz del módulo mantiene un registro singleton inicializado de forma perezo
 
 ## `ConfigValue` — Modelo universal de valores {#configvalue-universal-value-hub}
 
-`ConfigValue` implementa `Clone`, `PartialEq` estructural y `Eq`. Cada adaptador de formato analiza hacia `ConfigValue` y serializa las variantes soportadas de vuelta a texto.
+`ConfigValue` implementa `Clone` (copia profunda recursiva), `Debug`, `PartialEq` estructural y `Eq`. Cada adaptador de formato analiza hacia `ConfigValue` y serializa las variantes soportadas de vuelta a texto.
 
 ```verum
 public type ConfigValue is
@@ -126,6 +126,7 @@ Todas las funciones siguientes se definen en `core.configuration.value` y se ree
 | Accesores prestados | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | Toman prestada la carga útil sin clonar. |
 | Diagnósticos | `type_name(&ConfigValue) -> Text` | Devuelve `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"` o `"tagged:<tag>"`. |
 | Constructores | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | Constructores concisos de valores para creación programática. |
+| Combinación de superposiciones | `merge_values(base: &ConfigValue, overlay: &ConfigValue) -> ConfigValue`, `merge_tables(base: &Map<Text, ConfigValue>, overlay: &Map<Text, ConfigValue>) -> Map<Text, ConfigValue>` | Combinación recursiva inmutable: las entradas `ConfigTable` anidadas se combinan clave por clave mientras que los escalares y arreglos de `overlay` reemplazan a `base`. |
 
 ## `ConfigFormat`, `FormatCapabilities` y `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
@@ -317,21 +318,23 @@ fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigErro
 }
 ```
 
-### Superposición de variables de entorno {#layering-environment-variables}
+### Superposición de configuración y variables de entorno {#layering-configuration-and-environment-variables}
 
-`core.configuration` no incluye un enlazador de esquemas tipado integrado, un combinador recursivo de superposiciones ni un interpolador de entorno. Combine las tablas `ConfigValue` analizadas con `core.base.env.vars()` de forma explícita:
+Utilice `merge_values` / `merge_tables` para superponer valores predeterminados, ajustes de archivo y anulaciones de entorno sin mutar las entradas (`core.configuration` no incluye un enlazador de esquemas tipado ni un interpolador de plantillas integrados):
 
 ```verum
 mount core.base.env.vars;
-mount core.configuration.{ConfigValue, string_v};
+mount core.configuration.{ConfigValue, merge_tables, string_v};
 
-fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text, ConfigValue> {
+    let mut env_layer: Map<Text, ConfigValue> = Map.new();
     for (key, value) in vars() {
         if key.starts_with(prefix) {
             let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
-            table.insert(trimmed, string_v(value));
+            env_layer.insert(trimmed, string_v(value));
         }
     }
+    merge_tables(base, &env_layer)
 }
 ```
 
@@ -340,8 +343,8 @@ fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
 | Archivo | Estado | Notas |
 | --- | --- | --- |
 | `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` y `with_path`. |
-| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — predicados, accesores e igualdad de `ConfigValue`. |
-| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) y [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — opciones de protocolo, capacidades y búsqueda en el registro. |
+| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) y [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `Clone`/`Debug` recursivos de `ConfigValue` y `merge_values`/`merge_tables` cubiertos bajo el intérprete; la paridad completa de la suite value sigue en seguimiento. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) y [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — opciones de protocolo y capacidades cubiertas bajo el intérprete; la suite registry sigue en seguimiento. |
 | `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — validación y coerción de `LossPolicy`. |
 | `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — analizador, escritor y casos de prueba de manifiestos TOML 1.0. |
 | `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — recorrido completo del adaptador JSON y traducción de errores. |

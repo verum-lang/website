@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "archive（アーカイブパッケージ）"
 description: "USTAR/GNU/PAX tar アーカイブの作成と検証（core.archive.tar）、ArchiveEntry および TarEntry ビューの検査、有界厳密読み取りの強制、および core.compress との合成。"
-status: regression-only
-status_detail: "core-tests/archive/tar は EntryType、USTAR typeflag マッピング、および TarError コンストラクタに対するリグレッション専用のインタプリタカバレッジを持ちます。完全なアーカイブストリーミングの往復処理には別途検証が必要です。"
+status: partial
+status_detail: "USTAR/GNU/PAX tar 書き込み、厳密有界読み取り、汎用 Archive/TarFormat 往復処理、および gzip パイプライン合成は core-tests/archive/{tar,mod} にわたりインタプリタ下でカバーされています。ネイティブ AOT パリティおよび zip/ar/cpio フォーマットは引き続き追跡中です。"
 locale: "ja"
 canonicalId: "stdlib/archive"
-canonicalSha256: "92ed287594ab3e91"
+canonicalSha256: "d64438d1fb11c385"
 slug: "/ja/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ slug: "/ja/docs/stdlib/archive"
 
 | モジュール | エクスポート |
 | --- | --- |
-| `core.archive` | `public module tar`、`Archive` プロトコル、`ArchiveEntry`（およびゲッター）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、汎用コンストラクタ（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、プレフィックスなしの `TarEntry`/`EntryType`/`TarError` 再エクスポート、および `core.archive.tar` からの `tar_` プレフィックス付き関数再エクスポート。 |
+| `core.archive` | `public module tar`、`Archive` プロトコル、`ArchiveEntry`（およびゲッター）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、汎用コンストラクタ（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、プレフィックスなしの `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` 再エクスポート、および `core.archive.tar` からの `tar_` プレフィックス付き関数再エクスポート（`tar_read_archive`、`tar_read_archive_strict`、`tar_write_archive`、およびエントリビルダー）。 |
 | `core.archive.tar` | `TarEntry`（およびゲッター）、`EntryType`、`entry_type_byte`、`TarError`、`TarReadLimits`、`TarReadLimit`、`TarReadError`、`read_archive_strict`、`read_archive`、`write_archive`、`entry_for_file`、`entry_for_directory`、`entry_for_symlink`、`entry_for_symlink_with_mode`、`entry_for_hardlink`。 |
 
 ## クイックスタート：tar アーカイブの作成と厳密検証 {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -114,7 +114,7 @@ fn unpack_tar_gz(
 
 `write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>` は 2 つの終端 512 バイトゼロブロックを伴う USTAR ヘッダを出力します。`/` 境界で 155 バイトのプレフィックスと 100 バイトの名前に分割できないパスには、`path` を運ぶ先行のローカル PAX 拡張ヘッダが自動的に付与されます。
 
-`TarError`（9 バリアント、`Display` および `Debug` を実装）：`TruncatedArchive`、`BadMagic`、`InvalidNumeric(Text)`、`InvalidChecksum`、`UnsupportedTypeflag(Byte)`、`NameTooLong`、`PaxParseError(Text)`、`InvalidUtf8`、`UnexpectedEof`。
+`TarError`（9 バリアント、`Display`、`Debug`、`Clone`、`PartialEq`、および `Eq` を実装）：`TruncatedArchive`、`BadMagic`、`InvalidNumeric(Text)`、`InvalidChecksum`、`UnsupportedTypeflag(Byte)`、`NameTooLong`、`PaxParseError(Text)`、`InvalidUtf8`、`UnexpectedEof`。
 
 ## 完全ストリームの厳密読み取り {#strict-complete-stream-reading}
 
@@ -135,7 +135,7 @@ fn unpack_tar_gz(
 
 ### `TarReadLimits`、`TarReadLimit`、および `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-`TarReadLimits` のすべてのフィールドは公開されており、非負でなければなりません（`0` はそのリソースを禁止します。空の有効なアーカイブであっても 2 つのゼロ終端ブロックのために `max_input_bytes >= 1024` が必要です）。
+`TarReadLimits` のすべてのフィールドは公開されており、非負でなければなりません（`0` はそのリソースを禁止します。空の有効なアーカイブであっても 2 つのゼロ終端ブロックのために `max_input_bytes >= 1024` が必要です）。`TarReadLimits` は `Default`（入力・総コンテンツ 64 MiB、エントリ・拡張各 10,000 件、エントリあたり 16 MiB、拡張バイト 1 MiB、テキスト 4 KiB、末尾パディング 10 KiB）、`Clone`、`PartialEq`、`Eq`、および `Debug` を実装しています：
 
 | `TarReadLimits` フィールド | 対応する `TarReadLimit` バリアント | 制御される予算 |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ fn unpack_tar_gz(
 | `max_text_bytes` | `TextBytes` | デコードされたパス、リンク先、または所有者文字列のバイト長。 |
 | `max_trailing_padding_bytes` | `TrailingPaddingBytes` | 必須の 2 つの終端ブロックの後に許可される完全ゼロブロック数。 |
 
-`TarReadError`（11 バリアント、`Display` および `Debug` を実装）：`Format(TarError)`、`InvalidLimits`、`LimitExceeded(TarReadLimit)`、`InvalidPadding`、`MissingTerminator`、`InvalidTerminator`、`TrailingData`、`InvalidExtension(Text)`、`ConflictingExtension(Text)`、`OrphanExtension`、`UnsupportedPaxKey(Text)`。
+`TarReadLimit` は `Clone`、`PartialEq`、および `Eq` を実装しています。`TarReadError`（11 バリアント、`Display`、`Debug`、`Clone`、`PartialEq`、および `Eq` を実装）：`Format(TarError)`、`InvalidLimits`、`LimitExceeded(TarReadLimit)`、`InvalidPadding`、`MissingTerminator`、`InvalidTerminator`、`TrailingData`、`InvalidExtension(Text)`、`ConflictingExtension(Text)`、`OrphanExtension`、`UnsupportedPaxKey(Text)`。
 
 ### アプリケーション受け入れと寛容なリーダー {#application-admission-and-the-permissive-reader}
 
@@ -231,14 +231,14 @@ fn roundtrip_universal() -> Result<(), ArchiveError> {
 | `Ar` | `"ar"` | `["a", "ar"]` | 未実装（`UnsupportedAlgorithm`） |
 | `Cpio` | `"cpio"` | `["cpio"]` | 未実装（`UnsupportedAlgorithm`） |
 
-`ArchiveError`（`Display` および `Debug` を実装）：`Format(Text)`、`UnsupportedAlgorithm(ArchiveAlgorithm)`、`InvalidEntry(Text)`。
+`ArchiveEntry`、`ArchiveEntryKind`、`ArchiveAlgorithm`、および `ArchiveError` はすべて `Clone`、`PartialEq`、および `Eq` を実装しています。`TarFormat` は `Default`、`Clone`、および `Debug` を実装しています。`ArchiveError` はさらに `Display` および `Debug` も実装しています：`Format(Text)`、`UnsupportedAlgorithm(ArchiveAlgorithm)`、`InvalidEntry(Text)`。
 
 ## ステータス {#status}
 
 | ファイル | ステータス | 備考 |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | 汎用 `Archive` プロトコル、`ArchiveEntry`、`TarFormat`、および `tar_` 再エクスポート。 |
-| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`、`entry_type_byte`、`TarError`、コンストラクタ、および厳密リーダー制御。 |
+| `mod.vr` | **partial** | [core-tests/archive/mod](https://github.com/verum-lang/verum/tree/main/core-tests/archive/mod) — 汎用 `Archive` プロトコル、`TarFormat`、`ArchiveEntry`、変換、`TarReadLimits.default()`、および `.tar.gz` 合成をインタプリタ下でカバー。 |
+| `tar.vr` | **partial** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — USTAR/GNU/PAX ライター、厳密有界リーダー、エントリビュー、およびエラー分類体系をインタプリタ下でカバー。 |
 
 ## 関連項目 {#see-also}
 

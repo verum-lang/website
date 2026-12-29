@@ -3,10 +3,10 @@ sidebar_position: 11
 title: "구성 (configuration)"
 description: "형식 비의존적 구성 하위 시스템 — ConfigValue 허브, FormatRegistry, TOML 1.0 및 JSON 어댑터, 기능 검사 기반 형식 간 변환, ConfigError 분류 체계를 다룹니다."
 status: regression-only
-status_detail: "core-tests/configuration/error는 형식 ID와 ConfigError 라우팅에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, format, json, toml, registry 및 convert 스위트는 INVENTORY.md에서 아직 미검증 상태입니다."
+status_detail: "core-tests/configuration/{error,format,merge}는 형식 ID, ConfigError 라우팅, ConfigFormatOptions, 재귀적 ConfigValue Clone/Debug 및 오버레이 병합에 대한 인터프리터 커버리지를 갖추고 있으며, 전체 value, json, toml, registry 및 convert 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "7245bc6a439f5cc8"
+canonicalSha256: "a9aa01036114d38f"
 slug: "/ko/docs/stdlib/configuration"
 ---
 
@@ -78,7 +78,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 | 파일 | 내용 |
 | --- | --- |
 | `mod.vr` | 루트 재내보내기, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
-| `value.vr` | `ConfigValue` 14-배리언트 ADT, 술어(`is_*`), 접근자(`as_*`), `type_name`, 생성자. |
+| `value.vr` | `ConfigValue` 14-배리언트 ADT, 술어(`is_*`), 접근자(`as_*`), `type_name`, 생성자 및 재귀 오버레이 병합(`merge_values`, `merge_tables`). |
 | `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, 조회 및 감지 헬퍼. |
 | `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
 | `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name` 및 정규 `format_id_*` 헬퍼. |
@@ -100,7 +100,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 
 ## `ConfigValue` — 범용 값 허브 {#configvalue-universal-value-hub}
 
-`ConfigValue`는 `Clone`, 구조적 `PartialEq` 및 `Eq`를 구현합니다.
+`ConfigValue`는 `Clone`(재귀 깊은 복사), `Debug`, 구조적 `PartialEq` 및 `Eq`를 구현합니다.
 모든 형식 어댑터는 텍스트를 `ConfigValue`로 파싱하고 지원되는 배리언트를 다시
 텍스트로 직렬화합니다.
 
@@ -133,6 +133,7 @@ public type ConfigValue is
 | 차용 접근자 | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | 복제 없이 페이로드를 차용합니다. |
 | 진단 | `type_name(&ConfigValue) -> Text` | `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"` 또는 `"tagged:<tag>"`를 반환합니다. |
 | 생성자 | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | 프로그래밍 방식 구성을 위한 간결한 값 빌더입니다. |
+| 오버레이 병합 | `merge_values(base: &ConfigValue, overlay: &ConfigValue) -> ConfigValue`, `merge_tables(base: &Map<Text, ConfigValue>, overlay: &Map<Text, ConfigValue>) -> Map<Text, ConfigValue>` | 불변 재귀 병합: 중첩된 `ConfigTable` 항목은 키별로 병합하고, `overlay`의 스칼라와 배열은 `base`를 대체합니다. |
 
 ## `ConfigFormat`, `FormatCapabilities` 및 `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
@@ -350,23 +351,23 @@ fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigErro
 }
 ```
 
-### 환경 변수 중첩 적용 {#layering-environment-variables}
+### 구성 및 환경 변수 중첩 적용 {#layering-configuration-and-environment-variables}
 
-`core.configuration`에는 내장 타입 지정 스키마 바인더, 재귀 오버레이 병합기
-또는 환경 변수 보간기가 포함되어 있지 않습니다. 파싱된 `ConfigValue` 테이블을
-`core.base.env.vars()`와 명시적으로 결합하십시오:
+입력을 변경하지 않고 기본값, 파일 설정 및 환경 변수 재정의를 중첩 적용하려면 `merge_values` / `merge_tables`를 사용하십시오(`core.configuration`에는 내장 타입 지정 스키마 바인더나 템플릿 보간기가 포함되어 있지 않습니다):
 
 ```verum
 mount core.base.env.vars;
-mount core.configuration.{ConfigValue, string_v};
+mount core.configuration.{ConfigValue, merge_tables, string_v};
 
-fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text, ConfigValue> {
+    let mut env_layer: Map<Text, ConfigValue> = Map.new();
     for (key, value) in vars() {
         if key.starts_with(prefix) {
             let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
-            table.insert(trimmed, string_v(value));
+            env_layer.insert(trimmed, string_v(value));
         }
     }
+    merge_tables(base, &env_layer)
 }
 ```
 
@@ -375,8 +376,8 @@ fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
 | `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` 및 `with_path`. |
-| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `ConfigValue` 술어, 접근자 및 동등성. |
-| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 및 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 프로토콜 옵션, 기능 및 레지스트리 조회. |
+| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) 및 [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — 재귀적 `ConfigValue` `Clone`/`Debug` 및 `merge_values`/`merge_tables`가 인터프리터에서 커버됨; 전체 value 스위트 동등성 추적 중. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 및 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 프로토콜 옵션 및 기능이 인터프리터에서 커버됨; registry 스위트 추적 중. |
 | `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 검증 및 강제 변환. |
 | `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 파서, 라이터 및 매니페스트 픽스처. |
 | `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON 어댑터 왕복 및 오류 변환. |

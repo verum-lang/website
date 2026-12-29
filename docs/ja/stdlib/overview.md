@@ -4,7 +4,7 @@ title: 標準ライブラリ概要
 description: 1 つの一貫した Verum 標準ライブラリ — 9 リングの依存階層に整理された 53 のコアモジュール、タスク別クイックインデックス、セマンティック型、およびランタイム可用性。
 locale: "ja"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/ja/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/ja/docs/stdlib/database) | Spindle DB クライアントフレームワーク：純粋 Verum 製 SQLite エンジン、[PostgreSQL](/ja/docs/stdlib/database-postgres)、および [MySQL](/ja/docs/stdlib/database-mysql) アダプタ（アフィン `Transaction`、オンラインバックアップ、フック、BLOB I/O、`LISTEN/NOTIFY`、`COPY` 対応） |
 | [`core.redis`](/ja/docs/stdlib/redis) | RESP3 クライアント、型付きコマンド、Pub/Sub、ストリーム、トランザクション、Lua スクリプティング |
 | [`core.cache`](/ja/docs/stdlib/cache) | メモリ、Redis、およびマルチティアアダプタを備えた抽象 `CacheBackend` プロトコル |
-| [`core.storage`](/ja/docs/stdlib/storage) | S3 互換（SigV4）アダプタを備えた抽象 `ObjectStore` プロトコル |
+| [`core.storage`](/ja/docs/stdlib/storage) | スレッドセーフな `MemoryObjectStore` および S3 互換（SigV4）アダプタを備えた抽象 `ObjectStore` プロトコル |
 | [`core.search`](/ja/docs/stdlib/search) | ファセットクエリ代数、スレッドセーフな `MemorySearchIndex`、および Meilisearch アダプタを備えた抽象 `SearchIndex` プロトコル |
 | [`core.money`](/ja/docs/stdlib/money) | ISO 4217 `Currency` 記述子、最小通貨単位で厳密な `Money` 算術、および均等分割 |
 

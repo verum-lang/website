@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: Archiwum
 description: "Twórz i waliduj archiwa tar USTAR/GNU/PAX (core.archive.tar), przeglądaj widoki ArchiveEntry i TarEntry, egzekwuj ograniczone ścisłe odczytywanie oraz komponuj z core.compress."
-status: regression-only
-status_detail: "core-tests/archive/tar ma pokrycie wyłącznie regresyjne w interpreterze dla EntryType, mapowania typeflag USTAR oraz konstruktorów TarError; pełne strumieniowe przebiegi archiwizacji w obie strony wymagają osobnej walidacji."
+status: partial
+status_detail: "Zapis tar USTAR/GNU/PAX, ścisłe ograniczone odczytywanie, uniwersalne przebiegi w obie strony Archive/TarFormat oraz kompozycja potoków gzip są pokryte w interpreterze w core-tests/archive/{tar,mod}; równoważność natywnego AOT oraz formaty zip/ar/cpio pozostają śledzone."
 locale: "pl"
 canonicalId: "stdlib/archive"
-canonicalSha256: "92ed287594ab3e91"
+canonicalSha256: "d64438d1fb11c385"
 slug: "/pl/docs/stdlib/archive"
 ---
 
@@ -27,7 +27,7 @@ zerami przed zwróceniem jakichkolwiek wpisów.
 
 | Moduł | Eksporty |
 | --- | --- |
-| `core.archive` | `public module tar`, protokół `Archive`, `ArchiveEntry` (oraz gettery), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, uniwersalne konstruktory (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), nieprefiksowane re-eksporty `TarEntry`/`EntryType`/`TarError` oraz re-eksporty funkcji z prefiksem `tar_` z `core.archive.tar`. |
+| `core.archive` | `public module tar`, protokół `Archive`, `ArchiveEntry` (oraz gettery), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, uniwersalne konstruktory (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), nieprefiksowane re-eksporty `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` oraz re-eksporty funkcji z prefiksem `tar_` (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive` oraz konstruktory wpisów) z `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (oraz gettery), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Szybki start: tworzenie i ścisła weryfikacja archiwum tar {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -137,7 +137,7 @@ których nie można podzielić na granicy `/` na 155-bajtowy prefiks i 100-bajto
 nazwę, automatycznie otrzymują poprzedzający lokalny nagłówek rozszerzony PAX
 przenoszący `path`.
 
-`TarError` (9 wariantów, implementujący `Display` i `Debug`): `TruncatedArchive`,
+`TarError` (9 wariantów, implementujący `Display`, `Debug`, `Clone`, `PartialEq` oraz `Eq`): `TruncatedArchive`,
 `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`,
 `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
 
@@ -164,7 +164,10 @@ zasobów przed zwróceniem jakichkolwiek wpisów.
 
 Każde pole `TarReadLimits` jest publiczne i musi być nieujemne (`0` zabrania
 danego zasobu; nawet puste poprawne archiwum wymaga `max_input_bytes >= 1024`
-dla dwóch zerowych bloków kończących):
+dla dwóch zerowych bloków kończących). `TarReadLimits` implementuje `Default`
+(64 MiB wejścia/łącznej zawartości, 10 000 wpisów/rozszerzeń, 16 MiB na wpis,
+1 MiB bajtów rozszerzeń, 4 KiB tekstu, 10 KiB dopełnienia końcowego), `Clone`,
+`PartialEq`, `Eq` oraz `Debug`:
 
 | Pole `TarReadLimits` | Pasujący wariant `TarReadLimit` | Kontrolowany budżet |
 | --- | --- | --- |
@@ -177,7 +180,7 @@ dla dwóch zerowych bloków kończących):
 | `max_text_bytes` | `TextBytes` | Długość w bajtach dowolnej zdekodowanej ścieżki, celu dowiązania lub nazwy właściciela. |
 | `max_trailing_padding_bytes` | `TrailingPaddingBytes` | Pełne bloki zerowe dozwolone po dwóch wymaganych blokach końcowych. |
 
-`TarReadError` (11 wariantów, implementujący `Display` i `Debug`): `Format(TarError)`,
+`TarReadLimit` implementuje `Clone`, `PartialEq` oraz `Eq`. `TarReadError` (11 wariantów, implementujący `Display`, `Debug`, `Clone`, `PartialEq` oraz `Eq`): `Format(TarError)`,
 `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`,
 `MissingTerminator`, `InvalidTerminator`, `TrailingData`,
 `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`,
@@ -278,15 +281,14 @@ sprawdzaniu źródeł, dlatego wybieraj bezpośrednio `tar_format()`.
 | `Ar` | `"ar"` | `["a", "ar"]` | Niezaimplementowany (`UnsupportedAlgorithm`) |
 | `Cpio` | `"cpio"` | `["cpio"]` | Niezaimplementowany (`UnsupportedAlgorithm`) |
 
-`ArchiveError` (implementuje `Display` i `Debug`): `Format(Text)`,
-`UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
+`ArchiveEntry`, `ArchiveEntryKind`, `ArchiveAlgorithm` oraz `ArchiveError` implementują `Clone`, `PartialEq` i `Eq`; `TarFormat` implementuje `Default`, `Clone` i `Debug`. `ArchiveError` implementuje również `Display` i `Debug`: `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
 
 ## Status {#status}
 
 | Plik | Status | Uwagi |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Uniwersalny protokół `Archive`, `ArchiveEntry`, `TarFormat` oraz re-eksporty `tar_`. |
-| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`, `entry_type_byte`, `TarError`, konstruktory i kontrolki ścisłego czytnika. |
+| `mod.vr` | **partial** | [core-tests/archive/mod](https://github.com/verum-lang/verum/tree/main/core-tests/archive/mod) — uniwersalny protokół `Archive`, `TarFormat`, `ArchiveEntry`, konwersje, `TarReadLimits.default()` oraz kompozycja `.tar.gz` pokryte w interpreterze. |
+| `tar.vr` | **partial** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — moduł zapisujący USTAR/GNU/PAX, ścisły ograniczony czytnik, widoki wpisów oraz taksonomia błędów pokryte w interpreterze. |
 
 ## Zobacz także {#see-also}
 

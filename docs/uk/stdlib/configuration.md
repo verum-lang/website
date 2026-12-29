@@ -3,10 +3,10 @@ sidebar_position: 11
 title: configuration
 description: "Підсистема конфігурації, незалежна від формату — концентратор ConfigValue, FormatRegistry, адаптери TOML 1.0 та JSON, міжформатне перетворення з перевіркою можливостей і таксономія ConfigError."
 status: regression-only
-status_detail: "core-tests/configuration/error має регресійне покриття в інтерпретаторі над ідентифікаторами форматів і маршрутизацією ConfigError; набори format, json, toml, registry і convert залишаються неперевіреними в INVENTORY.md."
+status_detail: "core-tests/configuration/{error,format,merge} забезпечують покриття в інтерпретаторі над ідентифікаторами форматів, маршрутизацією ConfigError, ConfigFormatOptions, рекурсивними Clone/Debug для ConfigValue та злиттям шарів; повний паритет наборів value, json, toml, registry та convert залишається у відстеженні."
 locale: "uk"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "7245bc6a439f5cc8"
+canonicalSha256: "a9aa01036114d38f"
 slug: "/uk/docs/stdlib/configuration"
 ---
 
@@ -74,7 +74,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 | Файл | Вміст |
 | --- | --- |
 | `mod.vr` | Кореневі реекспорти, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
-| `value.vr` | 14-варіантний АТД `ConfigValue`, предикати (`is_*`), отримувачі (`as_*`), `type_name`, конструктори. |
+| `value.vr` | 14-варіантний АТД `ConfigValue`, предикати (`is_*`), отримувачі (`as_*`), `type_name`, конструктори та рекурсивне злиття шарів (`merge_values`, `merge_tables`). |
 | `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, помічники пошуку та визначення. |
 | `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
 | `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name` та канонічні помічники `format_id_*`. |
@@ -95,7 +95,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 
 ## `ConfigValue` — універсальний концентратор значень {#configvalue-universal-value-hub}
 
-`ConfigValue` реалізує `Clone`, структурні `PartialEq` та `Eq`. Кожен адаптер формату розбирає документ у `ConfigValue` та серіалізує підтримувані варіанти назад у текст.
+`ConfigValue` реалізує `Clone` (рекурсивне глибоке копіювання), `Debug`, структурні `PartialEq` та `Eq`. Кожен адаптер формату розбирає документ у `ConfigValue` та серіалізує підтримувані варіанти назад у текст.
 
 ```verum
 public type ConfigValue is
@@ -126,6 +126,7 @@ public type ConfigValue is
 | Запозичувальні отримувачі | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | Позичають корисне навантаження без клонування. |
 | Діагностика | `type_name(&ConfigValue) -> Text` | Повертає `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"` або `"tagged:<tag>"`. |
 | Конструктори | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | Стислі будівники значень для програмного конструювання. |
+| Злиття шарів | `merge_values(base: &ConfigValue, overlay: &ConfigValue) -> ConfigValue`, `merge_tables(base: &Map<Text, ConfigValue>, overlay: &Map<Text, ConfigValue>) -> Map<Text, ConfigValue>` | Незмінне рекурсивне злиття: вкладені записи `ConfigTable` об’єднуються за ключами, тоді як скаляри й масиви з `overlay` замінюють `base`. |
 
 ## `ConfigFormat`, `FormatCapabilities` та `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
@@ -317,21 +318,23 @@ fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigErro
 }
 ```
 
-### Накладання змінних середовища {#layering-environment-variables}
+### Накладання конфігурації та змінних середовища {#layering-configuration-and-environment-variables}
 
-`core.configuration` не містить вбудованого зв’язувача типізованих схем, рекурсивного злиття шарів або інтерполятора змінних середовища. Поєднуйте розібрані таблиці `ConfigValue` з `core.base.env.vars()` явно:
+Використовуйте `merge_values` / `merge_tables`, щоб накладати типові значення, налаштування з файлів і перевизначення середовища без мутації вхідних даних (`core.configuration` не містить вбудованого зв’язувача типізованих схем або інтерполятора шаблонів):
 
 ```verum
 mount core.base.env.vars;
-mount core.configuration.{ConfigValue, string_v};
+mount core.configuration.{ConfigValue, merge_tables, string_v};
 
-fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text, ConfigValue> {
+    let mut env_layer: Map<Text, ConfigValue> = Map.new();
     for (key, value) in vars() {
         if key.starts_with(prefix) {
             let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
-            table.insert(trimmed, string_v(value));
+            env_layer.insert(trimmed, string_v(value));
         }
     }
+    merge_tables(base, &env_layer)
 }
 ```
 
@@ -340,8 +343,8 @@ fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
 | Файл | Статус | Примітки |
 | --- | --- | --- |
 | `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err` та `with_path`. |
-| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — предикати `ConfigValue`, отримувачі та рівність. |
-| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) та [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — параметри протоколу, можливості та пошук у реєстрі. |
+| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) та [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — рекурсивні `Clone`/`Debug` для `ConfigValue` та `merge_values`/`merge_tables` покриті в інтерпретаторі; повний паритет набору value відстежується. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) та [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — параметри протоколу та можливості покриті в інтерпретаторі; набір registry відстежується. |
 | `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — валідація та приведення `LossPolicy`. |
 | `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — парсер TOML 1.0, записувач і фікстури маніфестів. |
 | `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — повний цикл адаптера JSON і переклад помилок. |

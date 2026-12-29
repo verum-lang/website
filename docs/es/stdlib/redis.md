@@ -2,11 +2,11 @@
 sidebar_position: 22
 title: redis
 description: "Cliente Redis multipropósito en Ring 5 — códec RESP2/RESP3, cliente TCP con pool y constructores fluidos RedisConfig, 46 comandos tipados, Streams, publicación Pub/Sub, transacciones MULTI/EXEC y scripting Lua."
-status: regression-only
-status_detail: "core-tests/redis/protocol cuenta con cobertura de intérprete solo de regresión sobre tipos de cable RESP3 y RespError; las suites pubsub, stream, transaction y cliente TCP en vivo permanecen sin verificar."
+status: partial
+status_detail: "La codificación y decodificación en cable RESP2/RESP3 en las 16 variantes de RespValue, junto con los tipos PubSubMessage, StreamEntry y TxResult, están cubiertas bajo el intérprete en core-tests/redis/{protocol,codec,pubsub,stream,transaction}; la integración con servidor TCP en vivo y la paridad AOT nativa siguen en seguimiento."
 locale: "es"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb91aa4ab858315a"
+canonicalSha256: "36a4b5e1ef675ce6"
 slug: "/es/docs/stdlib/redis"
 ---
 
@@ -119,7 +119,7 @@ Cada llamada a `exec`, `exec_bytes` o `exec_pipeline` adquiere un permiso del se
 
 ### `RedisError` {#rediserror}
 
-`RedisError` implementa `Display`, `Debug`, `PartialEq` y `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` y `Backend(Text)`.
+`RedisError` implementa `Display`, `Debug`, `Clone`, `PartialEq` y `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` y `Backend(Text)`.
 
 ## Comandos tipados (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -300,7 +300,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-Dado que `run_simple` envía en tubería `WATCH`, `MULTI`, comandos y `EXEC` juntos, no permite leer valores intermedios entre `WATCH` y `MULTI`. Para bucles interactivos de comparación e intercambio (*compare-and-swap*), usa scripting Lua (`eval` / `evalsha`) para lograr atomicidad en un solo viaje de ida y vuelta.
+`TxResult` implementa `Clone`, `Debug`, `PartialEq` y `Eq`. Dado que `run_simple` envía en tubería `WATCH`, `MULTI`, comandos y `EXEC` juntos, no permite leer valores intermedios entre `WATCH` y `MULTI`. Para bucles interactivos de comparación e intercambio (*compare-and-swap*), usa scripting Lua (`eval` / `evalsha`) para lograr atomicidad en un solo viaje de ida y vuelta.
 
 ## Scripting Lua (`core.redis.script`) {#lua-scripting-core-redis-script}
 
@@ -322,18 +322,18 @@ Los cinco auxiliares son `async` y se reexportan en `core.redis`:
 
 - **Codificación:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Decodificación:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` deriva `Clone` y `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, y `Cursor.remaining_bytes(&self) -> List<Byte>`. Limita la profundidad de anidamiento a 64 y las cadenas masivas (*bulk strings*) a 512 MiB.
-- **`RespError` (8 variantes, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 variantes, `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Estado {#status}
 
 | Archivo | Estado | Notas |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — cobertura de `RespValue`, `RespError` y formateo de RESP3. |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) y [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — viajes completos de ida y vuelta de codificación/decodificación de las 16 variantes RESP2/RESP3, codificación de comandos, `Cursor` en tubería y `RespError` cubiertos bajo el intérprete. |
 | `client.vr` | **undocumented** | Transporte TCP, saludo RESP3/RESP2, grupo de conexiones LIFO acotado por semáforo y envío en tubería (*pipelining*). |
 | `commands.vr` | **undocumented** | 46 envoltorios de comandos tipados para cadenas, claves, listas, hashes, conjuntos, conjuntos ordenados y administración del servidor. |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` y `publish`. |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` y `run_simple` en tubería (`transaction_run`). |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup` y `xack`. |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — variantes de `PubSubMessage` y superficie de `publish` cubiertas bajo el intérprete. |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` y superficie de `run_simple` en tubería (`transaction_run`) cubiertas bajo el intérprete. |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — accesores de `StreamEntry` y superficie de comandos de flujos cubiertos bajo el intérprete. |
 | `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists` y `script_flush`. |
 
 ## Véase también {#see-also}

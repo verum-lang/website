@@ -4,7 +4,7 @@ title: "標準程式庫總覽"
 description: "一個連貫一致的 Verum 標準程式庫——以 9 層環狀相依階層組織的 53 個核心模組、快速任務索引、語意型別與執行期可用性。"
 locale: "zh-tw"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/zh-tw/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/zh-tw/docs/stdlib/database) | Spindle DB 用戶端架構：純 Verum SQLite 引擎、[PostgreSQL](/zh-tw/docs/stdlib/database-postgres) 與 [MySQL](/zh-tw/docs/stdlib/database-mysql) 轉接器，具備仿射 `Transaction`、線上備份、掛勾、BLOB I/O、`LISTEN/NOTIFY` 與 `COPY` |
 | [`core.redis`](/zh-tw/docs/stdlib/redis) | RESP3 用戶端、具型別命令、發布/訂閱、串流、交易與 Lua 指令碼 |
 | [`core.cache`](/zh-tw/docs/stdlib/cache) | 抽象 `CacheBackend` 協定，附帶記憶體、Redis 與多層轉接器 |
-| [`core.storage`](/zh-tw/docs/stdlib/storage) | 抽象 `ObjectStore` 協定，附帶相容 S3（SigV4）的轉接器 |
+| [`core.storage`](/zh-tw/docs/stdlib/storage) | 抽象 `ObjectStore` 協定，附帶執行緒安全的 `MemoryObjectStore` 與相容 S3（SigV4）轉接器 |
 | [`core.search`](/zh-tw/docs/stdlib/search) | 抽象 `SearchIndex` 協定，附帶分面查詢代數、執行緒安全的 `MemorySearchIndex` 與 Meilisearch 轉接器 |
 | [`core.money`](/zh-tw/docs/stdlib/money) | ISO 4217 `Currency` 描述子、最小單位精確的 `Money` 算術與公平分攤 |
 

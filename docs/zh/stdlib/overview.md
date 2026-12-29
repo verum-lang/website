@@ -4,7 +4,7 @@ title: 标准库概览
 description: "统一连贯的 Verum 标准库——按 9 环依赖层次组织的 53 个核心模块、快速任务索引、语义类型与运行时可用性。"
 locale: "zh"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/zh/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/zh/docs/stdlib/database) | Spindle DB 客户端框架：纯 Verum SQLite 引擎、[PostgreSQL](/zh/docs/stdlib/database-postgres) 与 [MySQL](/zh/docs/stdlib/database-mysql) 适配器，支持仿射 `Transaction`、在线备份、钩子、BLOB I/O、`LISTEN/NOTIFY` 与 `COPY` |
 | [`core.redis`](/zh/docs/stdlib/redis) | RESP3 客户端、类型化命令、发布/订阅、流、事务与 Lua 脚本 |
 | [`core.cache`](/zh/docs/stdlib/cache) | 抽象 `CacheBackend` 协议，附带内存、Redis 与多层缓存适配器 |
-| [`core.storage`](/zh/docs/stdlib/storage) | 抽象 `ObjectStore` 协议，附带 S3 兼容（SigV4）适配器 |
+| [`core.storage`](/zh/docs/stdlib/storage) | 抽象 `ObjectStore` 协议，附带线程安全的 `MemoryObjectStore` 与 S3 兼容（SigV4）适配器 |
 | [`core.search`](/zh/docs/stdlib/search) | 抽象 `SearchIndex` 协议，附带分面查询代数、线程安全的 `MemorySearchIndex` 与 Meilisearch 适配器 |
 | [`core.money`](/zh/docs/stdlib/money) | ISO 4217 `Currency` 描述符、最小货币单位精确的 `Money` 运算与公平拆分 |
 

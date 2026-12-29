@@ -4,7 +4,7 @@ title: Descripción general de la biblioteca estándar
 description: "Una biblioteca estándar de Verum coherente: 53 módulos principales organizados en una jerarquía de dependencias de 9 anillos, índice rápido de tareas, tipos semánticos y disponibilidad en tiempo de ejecución."
 locale: "es"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/es/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/es/docs/stdlib/database) | Marco cliente de BD Spindle: motor SQLite en Verum puro, adaptadores de [PostgreSQL](/es/docs/stdlib/database-postgres) y [MySQL](/es/docs/stdlib/database-mysql) con `Transaction` afín, copia de seguridad en línea, hooks, E/S BLOB, `LISTEN/NOTIFY` y `COPY` |
 | [`core.redis`](/es/docs/stdlib/redis) | Cliente RESP3, comandos tipados, pub/sub, streams, transacciones y scripting en Lua |
 | [`core.cache`](/es/docs/stdlib/cache) | Protocolo abstracto `CacheBackend` con adaptadores de memoria, Redis y multinivel |
-| [`core.storage`](/es/docs/stdlib/storage) | Protocolo abstracto `ObjectStore` con adaptador compatible con S3 (SigV4) |
+| [`core.storage`](/es/docs/stdlib/storage) | Protocolo abstracto `ObjectStore` con `MemoryObjectStore` seguro para hilos y adaptador compatible con S3 (SigV4) |
 | [`core.search`](/es/docs/stdlib/search) | Protocolo abstracto `SearchIndex` con álgebra de consultas facetadas, `MemorySearchIndex` seguro para hilos y adaptador de Meilisearch |
 | [`core.money`](/es/docs/stdlib/money) | Descriptores `Currency` ISO 4217, aritmética `Money` exacta en unidades menores y reparto equitativo |
 

@@ -2,11 +2,11 @@
 sidebar_position: 22
 title: "redis"
 description: "Ring 5 の多目的 Redis クライアント — RESP2/RESP3 コーデック、流暢な RedisConfig ビルダー付きプール済み TCP クライアント、46 個の型付きコマンド、Streams、Pub/Sub パブリッシュ、MULTI/EXEC トランザクション、および Lua スクリプティング。"
-status: regression-only
-status_detail: "core-tests/redis/protocol は RESP3 ワイヤ型および RespError に対するリグレッション専用のインタプリタカバレッジを持ちます。pubsub、stream、transaction、およびライブ TCP クライアントスイートは未検証のままです。"
+status: partial
+status_detail: "全 16 種類の RespValue バリアントにわたる RESP2/RESP3 ワイヤエンコードおよびデコード、PubSubMessage、StreamEntry、および TxResult 型は core-tests/redis/{protocol,codec,pubsub,stream,transaction} にわたりインタプリタ下でカバーされています。ライブ TCP サーバー統合およびネイティブ AOT パリティは引き続き追跡中です。"
 locale: "ja"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb91aa4ab858315a"
+canonicalSha256: "36a4b5e1ef675ce6"
 slug: "/ja/docs/stdlib/redis"
 ---
 
@@ -119,7 +119,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ### `RedisError` {#rediserror}
 
-`RedisError` は `Display`、`Debug`、`PartialEq`、および `Eq` を実装します。バリアントは `NotFound(Text)`、`Network(Text)`、`Auth(Text)`、`InvalidReply(Text)`、`TypeMismatch { public expected: Text, public found: Text }`、`RedirectLoop { public hops: Int }`、および `Backend(Text)` です。
+`RedisError` は `Display`、`Debug`、`Clone`、`PartialEq`、および `Eq` を実装します。バリアントは `NotFound(Text)`、`Network(Text)`、`Auth(Text)`、`InvalidReply(Text)`、`TypeMismatch { public expected: Text, public found: Text }`、`RedirectLoop { public hops: Int }`、および `Backend(Text)` です。
 
 ## 型付きコマンド（`core.redis.commands`） {#typed-commands-core-redis-commands}
 
@@ -300,7 +300,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-`run_simple` は `WATCH`、`MULTI`、コマンド群、および `EXEC` をまとめてパイプライン送信するため、`WATCH` と `MULTI` の間で中間値を読み取ることはできません。対話的な compare-and-swap ループには、単一ラウンドトリップの原子性を得るために Lua スクリプティング（`eval` / `evalsha`）を使用してください。
+`TxResult` は `Clone`、`Debug`、`PartialEq`、および `Eq` を実装しています。`run_simple` は `WATCH`、`MULTI`、コマンド群、および `EXEC` をまとめてパイプライン送信するため、`WATCH` と `MULTI` の間で中間値を読み取ることはできません。対話的な compare-and-swap ループには、単一ラウンドトリップの原子性を得るために Lua スクリプティング（`eval` / `evalsha`）を使用してください。
 
 ## Lua スクリプティング（`core.redis.script`） {#lua-scripting-core-redis-script}
 
@@ -322,18 +322,18 @@ pub async fn run_simple(
 
 - **エンコード:** `encode(&RespValue) -> List<Byte>`、`encode_command(&List<List<Byte>>) -> List<Byte>`、`encode_command_text(&[Text]) -> List<Byte>`。
 - **デコード:** `cursor_new(bytes: List<Byte>) -> Cursor`（`Cursor` は `Clone` と `Debug` を導出）、`decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`、および `Cursor.remaining_bytes(&self) -> List<Byte>`。ネスト深度の上限は 64、バルク文字列の上限は 512 MiB です。
-- **`RespError`（8 バリアント、`Display`、`Debug`、`PartialEq`、`Eq`）:** `UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
+- **`RespError`（8 バリアント、`Display`、`Debug`、`Clone`、`PartialEq`、`Eq`）:** `UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
 
 ## ステータス {#status}
 
 | ファイル | ステータス | 備考 |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — RESP3 `RespValue`、`RespError`、およびフォーマットのカバレッジ。 |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) および [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — 全 16 バリアントの RESP2/RESP3 エンコード／デコード往復、コマンドエンコード、パイプライン化された `Cursor`、および `RespError` をインタプリタ下でカバー。 |
 | `client.vr` | **undocumented** | TCP トランスポート、RESP3/RESP2 ハンドシェイク、セマフォ上限付き LIFO コネクションプール、およびパイプライン処理。 |
 | `commands.vr` | **undocumented** | 文字列、キー、リスト、ハッシュ、セット、ソート済みセット、およびサーバー管理にわたる 46 個の型付きコマンドラッパー。 |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` および `publish`。 |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` およびパイプライン化された `run_simple`（`transaction_run`）。 |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`、`xadd`、`xrange`、`xread`、`xgroup_create`、`xreadgroup`、および `xack`。 |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` バリアントおよび `publish` サーフェスをインタプリタ下でカバー。 |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` およびパイプライン化された `run_simple`（`transaction_run`）サーフェスをインタプリタ下でカバー。 |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry` アクセサおよびストリームコマンドサーフェスをインタプリタ下でカバー。 |
 | `script.vr` | **undocumented** | `script_load`、`eval`、`evalsha`、`script_exists`、および `script_flush`。 |
 
 ## 関連項目 {#see-also}

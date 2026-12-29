@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "封存"
 description: "建立與驗證 USTAR/GNU/PAX tar 封存檔（core.archive.tar）、檢視 ArchiveEntry 與 TarEntry 視圖、強制執行有界嚴格讀取，並與 core.compress 組合使用。"
-status: regression-only
-status_detail: "core-tests/archive/tar 在 EntryType、USTAR typeflag 對應與 TarError 建構子上具備僅限迴歸的直譯器涵蓋率；完整的封存串流來回測試仍需另行驗證。"
+status: partial
+status_detail: "USTAR/GNU/PAX tar 寫入、嚴格有界讀取、通用 Archive/TarFormat 往返以及 gzip 管線組合已在 core-tests/archive/{tar,mod} 下具備直譯器涵蓋；原生 AOT 一致性與 zip/ar/cpio 格式仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/archive"
-canonicalSha256: "92ed287594ab3e91"
+canonicalSha256: "d64438d1fb11c385"
 slug: "/zh-tw/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ slug: "/zh-tw/docs/stdlib/archive"
 
 | 模組 | 匯出項目 |
 | --- | --- |
-| `core.archive` | `public module tar`、`Archive` 協定、`ArchiveEntry`（及其 getter）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、通用建構子（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、無前綴的 `TarEntry`/`EntryType`/`TarError` 重新匯出，以及來自 `core.archive.tar` 帶有 `tar_` 前綴的函式重新匯出。 |
+| `core.archive` | `public module tar`、`Archive` 協定、`ArchiveEntry`（及其 getter）、`ArchiveEntryKind`、`ArchiveAlgorithm`、`ArchiveError`、`TarFormat`、`tar_format`、`adapter_for`、`tar_entry_to_universal`、`universal_to_tar_entry`、`archive_algorithm_tag`、`archive_algorithm_extensions`、通用建構子（`entry_for_file`、`entry_for_directory`、`entry_for_symlink`）、無前綴的 `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` 重新匯出，以及來自 `core.archive.tar` 帶有 `tar_` 前綴的函式重新匯出（`tar_read_archive`、`tar_read_archive_strict`、`tar_write_archive` 及項目建構器）。 |
 | `core.archive.tar` | `TarEntry`（及其 getter）、`EntryType`、`entry_type_byte`、`TarError`、`TarReadLimits`、`TarReadLimit`、`TarReadError`、`read_archive_strict`、`read_archive`、`write_archive`、`entry_for_file`、`entry_for_directory`、`entry_for_symlink`、`entry_for_symlink_with_mode`、`entry_for_hardlink`。 |
 
 ## 快速入門：建立並嚴格驗證 tar 封存檔 {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -114,7 +114,7 @@ fn unpack_tar_gz(
 
 `write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>` 會輸出 USTAR 標頭並附上兩個終止用的 512 位元組零區塊。若路徑無法在 `/` 邊界處切分為 155 位元組的前綴與 100 位元組的名稱，則會自動在其前方附加一個攜帶 `path` 的區域 PAX 擴充標頭。
 
-`TarError`（9 個變體，實作 `Display` 與 `Debug`）：`TruncatedArchive`、`BadMagic`、`InvalidNumeric(Text)`、`InvalidChecksum`、`UnsupportedTypeflag(Byte)`、`NameTooLong`、`PaxParseError(Text)`、`InvalidUtf8`、`UnexpectedEof`。
+`TarError`（9 個變體，實作 `Display`、`Debug`、`Clone`、`PartialEq` 與 `Eq`）：`TruncatedArchive`、`BadMagic`、`InvalidNumeric(Text)`、`InvalidChecksum`、`UnsupportedTypeflag(Byte)`、`NameTooLong`、`PaxParseError(Text)`、`InvalidUtf8`、`UnexpectedEof`。
 
 ## 嚴格完整串流讀取 {#strict-complete-stream-reading}
 
@@ -135,7 +135,7 @@ fn unpack_tar_gz(
 
 ### `TarReadLimits`、`TarReadLimit` 與 `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-`TarReadLimits` 的每個欄位皆為公開且必須為非負數（`0` 表示禁止該項資源；即使是合法的空封存檔，也因需要兩個零終止區塊而要求 `max_input_bytes >= 1024`）：
+`TarReadLimits` 的每個欄位皆為公開且必須為非負數（`0` 表示禁止該項資源；即使是合法的空封存檔，也因需要兩個零終止區塊而要求 `max_input_bytes >= 1024`）。`TarReadLimits` 實作了 `Default`（輸入／總內容 64 MiB、項目／擴充各 10,000 筆、單一項目 16 MiB、擴充位元組 1 MiB、文字 4 KiB、尾隨填補 10 KiB）、`Clone`、`PartialEq`、`Eq` 與 `Debug`：
 
 | `TarReadLimits` 欄位 | 對應 `TarReadLimit` 變體 | 所控管的預算 |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ fn unpack_tar_gz(
 | `max_text_bytes` | `TextBytes` | 任何解碼後路徑、連結目標或擁有者字串的位元組長度。 |
 | `max_trailing_padding_bytes` | `TrailingPaddingBytes` | 在兩個必要結束區塊之後所允許的完整零區塊位元組數。 |
 
-`TarReadError`（11 個變體，實作 `Display` 與 `Debug`）：`Format(TarError)`、`InvalidLimits`、`LimitExceeded(TarReadLimit)`、`InvalidPadding`、`MissingTerminator`、`InvalidTerminator`、`TrailingData`、`InvalidExtension(Text)`、`ConflictingExtension(Text)`、`OrphanExtension`、`UnsupportedPaxKey(Text)`。
+`TarReadLimit` 實作了 `Clone`、`PartialEq` 與 `Eq`。`TarReadError`（11 個變體，實作 `Display`、`Debug`、`Clone`、`PartialEq` 與 `Eq`）：`Format(TarError)`、`InvalidLimits`、`LimitExceeded(TarReadLimit)`、`InvalidPadding`、`MissingTerminator`、`InvalidTerminator`、`TrailingData`、`InvalidExtension(Text)`、`ConflictingExtension(Text)`、`OrphanExtension`、`UnsupportedPaxKey(Text)`。
 
 ### 應用程式准入與寬鬆讀取器 {#application-admission-and-the-permissive-reader}
 
@@ -231,14 +231,14 @@ fn roundtrip_universal() -> Result<(), ArchiveError> {
 | `Ar` | `"ar"` | `["a", "ar"]` | 未實作（`UnsupportedAlgorithm`） |
 | `Cpio` | `"cpio"` | `["cpio"]` | 未實作（`UnsupportedAlgorithm`） |
 
-`ArchiveError`（實作 `Display` 與 `Debug`）：`Format(Text)`、`UnsupportedAlgorithm(ArchiveAlgorithm)`、`InvalidEntry(Text)`。
+`ArchiveEntry`、`ArchiveEntryKind`、`ArchiveAlgorithm` 與 `ArchiveError` 皆實作了 `Clone`、`PartialEq` 與 `Eq`；`TarFormat` 實作了 `Default`、`Clone` 與 `Debug`。`ArchiveError` 同時也實作了 `Display` 與 `Debug`：`Format(Text)`、`UnsupportedAlgorithm(ArchiveAlgorithm)`、`InvalidEntry(Text)`。
 
 ## 狀態 {#status}
 
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | 通用 `Archive` 協定、`ArchiveEntry`、`TarFormat` 與 `tar_` 重新匯出。 |
-| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`、`entry_type_byte`、`TarError`、建構子與嚴格讀取器控制項。 |
+| `mod.vr` | **partial** | [core-tests/archive/mod](https://github.com/verum-lang/verum/tree/main/core-tests/archive/mod) — 通用 `Archive` 協定、`TarFormat`、`ArchiveEntry`、格式轉換、`TarReadLimits.default()` 與 `.tar.gz` 組合已在直譯器下獲得涵蓋。 |
+| `tar.vr` | **partial** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — USTAR/GNU/PAX 寫入器、嚴格有界讀取器、項目視圖與錯誤分類體系已在直譯器下獲得涵蓋。 |
 
 ## 另請參閱 {#see-also}
 

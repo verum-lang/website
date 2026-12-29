@@ -1,12 +1,12 @@
 ---
 sidebar_position: 27
 title: storage
-description: "Arka uçtan bağımsız nesne depolama alt sistemi — ObjectStore protokolü, üst veri ve istek seçenekleri, StorageError taksonomisi ve S3 uyumlu SigV4 istemcisi."
-status: regression-only
-status_detail: "core-tests/storage/types, StorageError ve PresignMethod üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; S3 istemcisi ve SigV4 imzalama paketleri INVENTORY.md içinde doğrulanmamış durumdadır."
+description: "Arka uçtan bağımsız nesne depolama alt sistemi — ObjectStore protokolü, üst veri ve istek seçenekleri, StorageError taksonomisi, iş parçacığı güvenli MemoryObjectStore bağdaştırıcısı ve S3 uyumlu SigV4 istemcisi."
+status: partial
+status_detail: "ObjectStore protokol türleri, MemoryObjectStore bellek içi bağdaştırıcısı, S3 istemcisi davranışı ve SigV4 imzalama vektörleri core-tests/storage/{types,memory,s3/client,s3/signing} genelinde yorumlayıcı altında kapsanır; canlı uzak S3 entegrasyonu ve yerel AOT denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/storage"
-canonicalSha256: "89f8cc708fe09139"
+canonicalSha256: "fb8f60aca6eb3bd3"
 slug: "/tr/docs/stdlib/storage"
 ---
 
@@ -14,9 +14,9 @@ slug: "/tr/docs/stdlib/storage"
 
 `core.storage`, **Ring 5 (domain)** katmanında tek seferlik `put`, `get`, `head`, `delete`, devamlılık sayfalamalı `list`, kova hazırlığı `head_bucket` ve yerel süreli `presign` işlemlerini kapsayan arka uçtan bağımsız bir nesne depolama arayüzü sağlar.
 
-Uygulama kodu `ObjectStore` protokolüne karşı yazılır ve oluşturma zamanında somut bir bağdaştırıcı — şu anda AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 ve diğer S3 uyumlu ağ geçitleri için `core.storage.s3` içindeki `S3Client<C>` — seçer.
+Uygulama kodu `ObjectStore` protokolüne karşı yazılır ve oluşturma zamanında somut bir bağdaştırıcı seçer — ağ gerektirmeyen, iş parçacığı güvenli `MemoryObjectStore` (`core.storage.memory`, kökten yeniden dışa aktarılır) ya da AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 ve diğer S3 uyumlu ağ geçitleri için `core.storage.s3` içindeki `S3Client<C>`.
 
-Protokol türlerini ve seçenek kurucularını kökten (`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`), S3 istemcisi ve imzalama ilkelerini ise `core.storage.s3` veya `core.storage.s3.signing` içinden bağlayın.
+Protokol türlerini, seçenek kurucularını ve `MemoryObjectStore` türünü kökten (`mount core.storage.{ObjectStore, MemoryObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`), S3 istemcisi ve imzalama ilkelerini ise `core.storage.s3` veya `core.storage.s3.signing` içinden bağlayın.
 
 ## Hızlı başlangıç {#quick-start}
 
@@ -115,8 +115,9 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
 
 | Modül | Dışa aktarımlar |
 | --- | --- |
-| `core.storage` | `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, seçenekler, `ListPage` ve varsayılan kurucuların kök yeniden dışa aktarmaları. |
+| `core.storage` | `ObjectStore`, `MemoryObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, seçenekler, `ListPage` ve varsayılan kurucuların kök yeniden dışa aktarmaları. |
 | `core.storage.types` | Protokol tanımı, üst veri taşıyıcıları, doğrulanmış seçenek oluşturucuları ve `StorageError`. |
+| `core.storage.memory` | `MemoryObjectStore` — iş parçacığı güvenli (`Mutex`, `Send`, `Sync`), ağ gerektirmeyen `ObjectStore` bağdaştırıcısı. |
 | `core.storage.s3` | `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign` ve `AwsCredentials` yeniden dışa aktarmaları. |
 | `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client` ve `ObjectStore` uygulaması. |
 | `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign` ve yeniden dışa aktarılan `AwsCredentials` (`core.security.aws_credentials` içinden). |
@@ -202,7 +203,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Hata taksonomisi {#error-taxonomy}
 
-`StorageError`; `Display`, `Debug`, `PartialEq` ve `Eq` uygular (varyantlar ve yükler arasında yapısal eşitlik):
+`StorageError`; `Display`, `Debug`, `Clone`, `PartialEq` ve `Eq` uygular (varyantlar ve yükler arasında yapısal eşitlik):
 
 | Varyant | Yük | Anlam |
 | --- | --- | --- |
@@ -215,6 +216,36 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 | `Conflict` | `(Text)` | Ön koşul başarısız oldu (koşullu `put` üzerinde S3 HTTP 409 veya 412). |
 | `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | Bütünlük özeti uyuşmazlığı. |
 | `Backend` | `(Text)` | Eşlenmemiş HTTP hatası, imzalama başarısızlığı, negatif uzunluk veya hatalı biçimlendirilmiş XML yanıtı. |
+
+## Bellek içi bağdaştırıcı (`core.storage.memory`) {#in-memory-adapter-core-storage-memory}
+
+`MemoryObjectStore`, tek süreçli depolama, yerel geliştirme ve genel `S: ObjectStore` kodunun deterministik çevrimdışı testleri için iş parçacığı güvenli (`Mutex`, `Send`, `Sync`), ağ gerektirmeyen bir `ObjectStore` bağdaştırıcısı sağlar.
+
+- **Ön koşullar ve ETag'ler:** `put`, boş anahtarları `StorageError.InvalidKey` ile reddeder; `if_none_match` (yalnızca oluşturma) ve `if_match_etag` (iyimser eşzamanlılık) koşullarını `StorageError.Conflict` ile zorlar; deterministik SHA-256 onaltılık ETag'ler hesaplar; UTC `Rfc3339Time` `last_modified` zaman damgalarını kaydeder ve büyük/küçük harfe duyarsız `UserMetadata` değerlerini korur.
+- **Aralıklar ve koşullu GET:** `get`, koşullu `if_none_match` (ETag eşleştiğinde `Conflict`) ve RFC 7233 dahil bayt aralıklarını (`with_range(start, end_inclusive)`) uygular; `ObjectMetadata.content_length()` içinde tam nesne uzunluğunu bildirir.
+- **Sayfalama ve hiyerarşi:** `list`, anahtarları sözlükbilimsel (lexicographic) sırada döndürür, `prefix` destekler, `delimiter` altındaki hiyerarşi ön eklerini tekilleştirilmiş `common_prefixes` içine daraltır ve `max_keys` ile `continuation_token` / `next_token` kullanarak sayfalar.
+- **Ön imzalama ve yaşam döngüsü:** `presign`, eşzamanlı olarak `memory://<bucket>/<key>?method=<METHOD>&expires=<sec>` (artı sıralı `extra_query` parametreleri) üretir. Kolaylık yöntemleri arasında `MemoryObjectStore.new()` (`Default`), `MemoryObjectStore.with_bucket(name)`, `bucket(&self)`, `len(&self)`, `is_empty(&self)`, `total_bytes(&self)`, `clear(&self)` ve `Debug` yer alır.
+
+```verum
+mount core.storage.{
+    MemoryObjectStore, ObjectStore, get_options_default, put_options_default,
+};
+
+async fn local_storage_example() {
+    let store = MemoryObjectStore.with_bucket("artifacts".to_text());
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain".to_text();
+    put_opts.if_none_match = true;
+
+    let payload: List<Byte> = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let meta = store.put(&"v1/hello.txt".to_text(), &payload, &put_opts).await.unwrap();
+    assert_eq(meta.content_length(), 5);
+
+    let range = get_options_default().with_range(0, 1).unwrap();
+    let (_, slice) = store.get(&"v1/hello.txt".to_text(), &range).await.unwrap();
+    assert_eq(slice.len(), 2);
+}
+```
 
 ## S3 uyumlu bağdaştırıcı ve SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
@@ -251,9 +282,10 @@ Yanıt üst verileri yetkili hizmet değerlerini korur: `Last-Modified` başlık
 
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError` oluşturma/ayrıklık/`Display` ve `PresignMethod` varyantları. |
-| `s3/signing.vr` | **doğrulanmamış** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 başlığı, ön imzalı GET, STS oturumu PUT ve geçersiz girdi vektörleri. |
-| `s3/client.vr` | **doğrulanmamış** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 hedef adresleme, anahtar kodlama, istek imzalama ve `ObjectStore` bağdaştırıcı davranışı. |
+| `types.vr` | **partial** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — yorumlayıcı altında kapsanan `StorageError`, `PresignMethod`, `ObjectMetadata` ve seçenek doğrulaması. |
+| `memory.vr` | **partial** | [core-tests/storage/memory](https://github.com/verum-lang/verum/tree/main/core-tests/storage/memory) — ön koşullar, SHA-256 ETag'ler, bayt aralıkları, ön ek/ayırıcı sayfalaması ve ön imzalama genelinde yorumlayıcı altında kapsanan iş parçacığı güvenli bellek içi `ObjectStore` bağdaştırıcısı. |
+| `s3/signing.vr` | **partial** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — yorumlayıcı altında kapsanan SigV4 başlığı, ön imzalı GET, STS oturumu PUT ve geçersiz girdi vektörleri. |
+| `s3/client.vr` | **partial** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — yorumlayıcı altında kapsanan S3 hedef adresleme, anahtar kodlama, istek imzalama ve `ObjectStore` bağdaştırıcı davranışı. |
 
 ## Yeni arka uçlar için bağdaştırıcı sözleşmesi {#adapter-contract-for-new-backends}
 

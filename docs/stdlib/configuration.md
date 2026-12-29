@@ -3,7 +3,7 @@ sidebar_position: 11
 title: configuration
 description: Format-agnostic configuration subsystem — ConfigValue hub, FormatRegistry, TOML 1.0 and JSON adapters, capability-checked cross-format conversion, and ConfigError taxonomy.
 status: regression-only
-status_detail: "core-tests/configuration/error carries regression-only interpreter coverage over format IDs and ConfigError routing; format, json, toml, registry, and convert suites remain unverified in INVENTORY.md."
+status_detail: "core-tests/configuration/{error,format,merge} carry interpreter coverage over format IDs, ConfigError routing, ConfigFormatOptions, recursive ConfigValue Clone/Debug, and overlay merging; full value, json, toml, registry, and convert parity remains tracked."
 ---
 
 # `core.configuration` — Universal configuration subsystem
@@ -70,7 +70,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 | File | Contents |
 | --- | --- |
 | `mod.vr` | Root re-exports, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
-| `value.vr` | `ConfigValue` 14-variant ADT, predicates (`is_*`), accessors (`as_*`), `type_name`, constructors. |
+| `value.vr` | `ConfigValue` 14-variant ADT, predicates (`is_*`), accessors (`as_*`), `type_name`, constructors, and recursive overlay merging (`merge_values`, `merge_tables`). |
 | `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, lookup & detection helpers. |
 | `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
 | `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name`, and canonical `format_id_*` helpers. |
@@ -91,7 +91,7 @@ The module root maintains a lazily initialized singleton registry (`builtin_regi
 
 ## `ConfigValue` — Universal value hub
 
-`ConfigValue` implements `Clone`, structural `PartialEq`, and `Eq`. Every format adapter parses into `ConfigValue` and serializes supported variants back to text.
+`ConfigValue` implements `Clone` (recursive deep copy), `Debug`, structural `PartialEq`, and `Eq`. Every format adapter parses into `ConfigValue` and serializes supported variants back to text.
 
 ```verum
 public type ConfigValue is
@@ -122,6 +122,7 @@ All functions below are defined in `core.configuration.value` and re-exported at
 | Borrowed accessors | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | Borrow payload without cloning. |
 | Diagnostics | `type_name(&ConfigValue) -> Text` | Returns `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"`, or `"tagged:<tag>"`. |
 | Constructors | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | Concise value builders for programmatic construction. |
+| Overlay merging | `merge_values(base: &ConfigValue, overlay: &ConfigValue) -> ConfigValue`, `merge_tables(base: &Map<Text, ConfigValue>, overlay: &Map<Text, ConfigValue>) -> Map<Text, ConfigValue>` | Immutable recursive merge: nested `ConfigTable` entries merge key-by-key while scalars and arrays from `overlay` replace `base`. |
 
 ## `ConfigFormat`, `FormatCapabilities`, and `FormatRegistry`
 
@@ -313,21 +314,23 @@ fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigErro
 }
 ```
 
-### Layering environment variables
+### Layering configuration and environment variables
 
-`core.configuration` does not include a built-in typed schema binder, recursive overlay merger, or environment interpolator. Combine parsed `ConfigValue` tables with `core.base.env.vars()` explicitly:
+Use `merge_values` / `merge_tables` to layer defaults, file settings, and environment overrides without mutating inputs (`core.configuration` does not include a built-in typed schema binder or template interpolator):
 
 ```verum
 mount core.base.env.vars;
-mount core.configuration.{ConfigValue, string_v};
+mount core.configuration.{ConfigValue, merge_tables, string_v};
 
-fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text, ConfigValue> {
+    let mut env_layer: Map<Text, ConfigValue> = Map.new();
     for (key, value) in vars() {
         if key.starts_with(prefix) {
             let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
-            table.insert(trimmed, string_v(value));
+            env_layer.insert(trimmed, string_v(value));
         }
     }
+    merge_tables(base, &env_layer)
 }
 ```
 
@@ -336,8 +339,8 @@ fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
 | File | Status | Notes |
 | --- | --- | --- |
 | `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err`, and `with_path`. |
-| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `ConfigValue` predicates, accessors, and equality. |
-| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) and [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — protocol options, capabilities, and registry lookup. |
+| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) and [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — recursive `ConfigValue` `Clone`/`Debug` and `merge_values`/`merge_tables` covered under the interpreter; full value suite parity tracked. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) and [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — protocol options and capabilities covered under the interpreter; registry suite tracked. |
 | `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` validation and coercion. |
 | `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 parser, writer, and manifest fixtures. |
 | `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON adapter round-trip and error translation. |

@@ -1,12 +1,12 @@
 ---
 sidebar_position: 27
 title: storage
-description: "Незалежна від бекенду підсистема об'єктного сховища — протокол ObjectStore, метадані та параметри запитів, таксономія StorageError і S3-сумісний клієнт SigV4."
-status: regression-only
-status_detail: "core-tests/storage/types має регресійне покриття в інтерпретаторі над StorageError і PresignMethod; набори клієнта S3 та підписання SigV4 залишаються неперевіреними в INVENTORY.md."
+description: "Незалежна від бекенду підсистема об'єктного сховища — протокол ObjectStore, метадані та параметри запитів, таксономія StorageError, потокобезпечний адаптер MemoryObjectStore і S3-сумісний клієнт SigV4."
+status: partial
+status_detail: "Типи протоколу ObjectStore, адаптер у пам'яті MemoryObjectStore, поведінка клієнта S3 та вектори підписання SigV4 покриті в інтерпретаторі у core-tests/storage/{types,memory,s3/client,s3/signing}; жива інтеграція з віддаленим S3 та паритет нативного AOT залишаються у відстеженні."
 locale: "uk"
 canonicalId: "stdlib/storage"
-canonicalSha256: "89f8cc708fe09139"
+canonicalSha256: "fb8f60aca6eb3bd3"
 slug: "/uk/docs/stdlib/storage"
 ---
 
@@ -14,9 +14,9 @@ slug: "/uk/docs/stdlib/storage"
 
 `core.storage` надає незалежний від бекенду інтерфейс об’єктного сховища на рівні **Кільця 5 (domain)**, що охоплює одноразові операції `put`, `get`, `head`, `delete`, пагінований через токен продовження `list`, перевірку готовності бакета `head_bucket` та локальний обмежений за часом `presign`.
 
-Прикладний код програмується відносно протоколу `ObjectStore` й обирає конкретний адаптер — наразі `S3Client<C>` у `core.storage.s3` для AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 та інших S3-сумісних шлюзів — під час конструювання.
+Прикладний код програмується відносно протоколу `ObjectStore` й обирає конкретний адаптер під час конструювання — або безмережевий потокобезпечний `MemoryObjectStore` (`core.storage.memory`, реекспортований із кореня), або `S3Client<C>` у `core.storage.s3` для AWS S3, MinIO, Cloudflare R2, Wasabi, Backblaze B2 та інших S3-сумісних шлюзів.
 
-Підключайте типи протоколу та конструктори параметрів із кореня (`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`), а клієнт S3 і примітиви підписання — з `core.storage.s3` або `core.storage.s3.signing`.
+Підключайте типи протоколу, конструктори параметрів і `MemoryObjectStore` із кореня (`mount core.storage.{ObjectStore, MemoryObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`), а клієнт S3 і примітиви підписання — з `core.storage.s3` або `core.storage.s3.signing`.
 
 ## Швидкий старт {#quick-start}
 
@@ -115,8 +115,9 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
 
 | Модуль | Експорти |
 | --- | --- |
-| `core.storage` | Кореневі реекспорти `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, параметрів, `ListPage` і типових конструкторів. |
+| `core.storage` | Кореневі реекспорти `ObjectStore`, `MemoryObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, параметрів, `ListPage` і типових конструкторів. |
 | `core.storage.types` | Визначення протоколу, носії метаданих, валідовані будівники параметрів та `StorageError`. |
+| `core.storage.memory` | `MemoryObjectStore` — потокобезпечний (`Mutex`, `Send`, `Sync`), безмережевий адаптер `ObjectStore`. |
 | `core.storage.s3` | Реекспортує `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign` і `AwsCredentials`. |
 | `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client` та реалізація `ObjectStore`. |
 | `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign` і реекспортований `AwsCredentials` (із `core.security.aws_credentials`). |
@@ -202,7 +203,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Таксономія помилок {#error-taxonomy}
 
-`StorageError` реалізує `Display`, `Debug`, `PartialEq` та `Eq` (структурна рівність для всіх варіантів і корисних навантажень):
+`StorageError` реалізує `Display`, `Debug`, `Clone`, `PartialEq` та `Eq` (структурна рівність для всіх варіантів і корисних навантажень):
 
 | Варіант | Корисне навантаження | Значення |
 | --- | --- | --- |
@@ -215,6 +216,36 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 | `Conflict` | `(Text)` | Передумова не виконана (S3 HTTP 409 або 412 для умовного `put`). |
 | `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | Розбіжність дайджесту цілісності. |
 | `Backend` | `(Text)` | Невідображена помилка HTTP, збій підписання, від’ємна довжина або некоректна відповідь XML. |
+
+## Адаптер у пам’яті (`core.storage.memory`) {#in-memory-adapter-core-storage-memory}
+
+`MemoryObjectStore` надає потокобезпечний (`Mutex`, `Send`, `Sync`), безмережевий адаптер `ObjectStore` для внутрішньопроцесного зберігання, локальної розробки та детермінованого автономного тестування узагальненого коду `S: ObjectStore`.
+
+- **Передумови та ETag:** `put` відхиляє порожні ключі з `StorageError.InvalidKey`, забезпечує `if_none_match` (лише створення) і `if_match_etag` (оптимістична конкурентність) із помилкою `StorageError.Conflict`, обчислює детерміновані шістнадцяткові SHA-256 ETag, записує UTC-позначки часу `Rfc3339Time` у `last_modified` та зберігає нечутливі до регістру `UserMetadata`.
+- **Діапазони та умовний GET:** `get` перевіряє умовний `if_none_match` (`Conflict`, коли ETag збігається) та включні байтові діапазони RFC 7233 (`with_range(start, end_inclusive)`), повідомляючи повну довжину об’єкта в `ObjectMetadata.content_length()`.
+- **Пагінація та ієрархія:** `list` повертає ключі в лексикографічному порядку, підтримує `prefix`, згортає ієрархічні префікси за `delimiter` у дедуплікований список `common_prefixes` та розбиває видачу на сторінки через `max_keys` і `continuation_token` / `next_token`.
+- **Попереднє підписання та життєвий цикл:** `presign` синхронно видає `memory://<bucket>/<key>?method=<METHOD>&expires=<sec>` (плюс відсортовані параметри `extra_query`). Допоміжні методи включають `MemoryObjectStore.new()` (`Default`), `MemoryObjectStore.with_bucket(name)`, `bucket(&self)`, `len(&self)`, `is_empty(&self)`, `total_bytes(&self)`, `clear(&self)` і `Debug`.
+
+```verum
+mount core.storage.{
+    MemoryObjectStore, ObjectStore, get_options_default, put_options_default,
+};
+
+async fn local_storage_example() {
+    let store = MemoryObjectStore.with_bucket("artifacts".to_text());
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain".to_text();
+    put_opts.if_none_match = true;
+
+    let payload: List<Byte> = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let meta = store.put(&"v1/hello.txt".to_text(), &payload, &put_opts).await.unwrap();
+    assert_eq(meta.content_length(), 5);
+
+    let range = get_options_default().with_range(0, 1).unwrap();
+    let (_, slice) = store.get(&"v1/hello.txt".to_text(), &range).await.unwrap();
+    assert_eq(slice.len(), 2);
+}
+```
 
 ## S3-сумісний адаптер і SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
@@ -251,9 +282,10 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 | Файл | Статус | Примітки |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — конструювання/неперетинність/`Display` для `StorageError` та варіанти `PresignMethod`. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — заголовок SigV4, попередньо підписаний GET, STS-сесійний PUT та вектори невалідного вводу. |
-| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — цільова адресація S3, кодування ключів, підписання запитів та поведінка адаптера `ObjectStore`. |
+| `types.vr` | **partial** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError`, `PresignMethod`, `ObjectMetadata` і валідація параметрів покриті в інтерпретаторі. |
+| `memory.vr` | **partial** | [core-tests/storage/memory](https://github.com/verum-lang/verum/tree/main/core-tests/storage/memory) — потокобезпечний адаптер `ObjectStore` у пам’яті покритий в інтерпретаторі за передумовами, SHA-256 ETag, байтовими діапазонами, пагінацією за префіксом/роздільником і попереднім підписанням. |
+| `s3/signing.vr` | **partial** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — заголовок SigV4, попередньо підписаний GET, STS-сесійний PUT та вектори невалідного вводу покриті в інтерпретаторі. |
+| `s3/client.vr` | **partial** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — цільова адресація S3, кодування ключів, підписання запитів та поведінка адаптера `ObjectStore` покриті в інтерпретаторі. |
 
 ## Контракт адаптера для нових бекендів {#adapter-contract-for-new-backends}
 

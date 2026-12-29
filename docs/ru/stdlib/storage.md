@@ -1,12 +1,12 @@
 ---
 sidebar_position: 27
 title: storage
-description: "Не зависящая от бэкенда подсистема объектного хранилища — протокол ObjectStore, метаданные и параметры запросов, таксономия StorageError и S3-совместимый клиент с подписью SigV4."
-status: regression-only
-status_detail: "Набор core-tests/storage/types имеет регрессионное покрытие в интерпретаторе для StorageError и PresignMethod; наборы S3-клиента и подписания SigV4 остаются непроверенными в INVENTORY.md."
+description: "Не зависящая от бэкенда подсистема объектного хранилища — протокол ObjectStore, метаданные и параметры запросов, таксономия StorageError, потокобезопасный адаптер MemoryObjectStore и S3-совместимый клиент с подписью SigV4."
+status: partial
+status_detail: "Типы протокола ObjectStore, адаптер в памяти MemoryObjectStore, поведение S3-клиента и тестовые векторы подписания SigV4 покрыты в интерпретаторе в core-tests/storage/{types,memory,s3/client,s3/signing}; интеграция с удалённым S3-сервером и паритет нативного AOT остаются в работе."
 locale: "ru"
 canonicalId: "stdlib/storage"
-canonicalSha256: "89f8cc708fe09139"
+canonicalSha256: "fb8f60aca6eb3bd3"
 slug: "/ru/docs/stdlib/storage"
 ---
 
@@ -19,12 +19,14 @@ slug: "/ru/docs/stdlib/storage"
 ограниченным сроком действия `presign`.
 
 Прикладной код работает с протоколом `ObjectStore` и выбирает конкретный
-адаптер — в настоящее время `S3Client<C>` в `core.storage.s3` для AWS S3,
-MinIO, Cloudflare R2, Wasabi, Backblaze B2 и других S3-совместимых шлюзов —
-во время конструирования.
+адаптер во время конструирования — либо не требующий сети потокобезопасный
+`MemoryObjectStore` (`core.storage.memory`, реэкспортируемый из корня), либо
+`S3Client<C>` в `core.storage.s3` для AWS S3, MinIO, Cloudflare R2, Wasabi,
+Backblaze B2 и других S3-совместимых шлюзов.
 
-Монтируйте типы протокола и конструкторы параметров из корня
-(`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`),
+Монтируйте типы протокола, конструкторы параметров и `MemoryObjectStore` из
+корня
+(`mount core.storage.{ObjectStore, MemoryObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`),
 а примитивы S3-клиента и подписания — из `core.storage.s3` или
 `core.storage.s3.signing`.
 
@@ -125,8 +127,9 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
 
 | Модуль | Экспорты |
 | --- | --- |
-| `core.storage` | Корневые реэкспорты `ObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, параметров, `ListPage` и конструкторов по умолчанию. |
+| `core.storage` | Корневые реэкспорты `ObjectStore`, `MemoryObjectStore`, `StorageError`, `ObjectMetadata`, `UserMetadata`, параметров, `ListPage` и конструкторов по умолчанию. |
 | `core.storage.types` | Определение протокола, носители метаданных, валидируемые построители параметров и `StorageError`. |
+| `core.storage.memory` | `MemoryObjectStore` — потокобезопасный (`Mutex`, `Send`, `Sync`), не требующий сети адаптер `ObjectStore`. |
 | `core.storage.s3` | Реэкспорты `S3Config`, `S3Client`, `s3_config`, `s3_client`, `sign_request`, `sigv4_presign` и `AwsCredentials`. |
 | `core.storage.s3.client` | `S3Config`, `S3Client<C: HttpClient>`, `s3_config`, `s3_client` и реализация `ObjectStore`. |
 | `core.storage.s3.signing` | `SignedHeaders`, `sign_request`, `presign` и реэкспорт `AwsCredentials` (из `core.security.aws_credentials`). |
@@ -217,7 +220,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## Таксономия ошибок {#error-taxonomy}
 
-`StorageError` реализует `Display`, `Debug`, `PartialEq` и `Eq` (структурное равенство по вариантам и полезной нагрузке):
+`StorageError` реализует `Display`, `Debug`, `Clone`, `PartialEq` и `Eq` (структурное равенство по вариантам и полезной нагрузке):
 
 | Вариант | Полезная нагрузка | Значение |
 | --- | --- | --- |
@@ -230,6 +233,36 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 | `Conflict` | `(Text)` | Нарушение предусловия (S3 HTTP 409 или 412 при условном `put`). |
 | `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | Несовпадение дайджеста целостности. |
 | `Backend` | `(Text)` | Несопоставленная ошибка HTTP, сбой подписания, отрицательная длина или некорректный ответ XML. |
+
+## Адаптер в памяти (`core.storage.memory`) {#in-memory-adapter-core-storage-memory}
+
+`MemoryObjectStore` предоставляет потокобезопасный (`Mutex`, `Send`, `Sync`), не требующий сети адаптер `ObjectStore` для внутрипроцессного хранилища, локальной разработки и детерминированного автономного тестирования обобщённого кода `S: ObjectStore`.
+
+- **Предусловия и ETag:** `put` отклоняет пустые ключи с `StorageError.InvalidKey`, обеспечивает `if_none_match` (только создание) и `if_match_etag` (оптимистичная конкурентность) с ошибкой `StorageError.Conflict`, вычисляет детерминированные шестнадцатеричные SHA-256 ETag, записывает UTC-метки времени `Rfc3339Time` в `last_modified` и сохраняет регистронезависимые `UserMetadata`.
+- **Диапазоны и условный GET:** `get` проверяет условный `if_none_match` (`Conflict` при совпадении ETag) и включённые байтовые диапазоны RFC 7233 (`with_range(start, end_inclusive)`), возвращая полную длину объекта в `ObjectMetadata.content_length()`.
+- **Пагинация и иерархия:** `list` возвращает ключи в лексикографическом порядке, поддерживает `prefix`, сворачивает иерархические префиксы по `delimiter` в дедуплицированный список `common_prefixes` и разбивает выдачу на страницы с помощью `max_keys` и `continuation_token` / `next_token`.
+- **Предподписание и жизненный цикл:** `presign` синхронно формирует `memory://<bucket>/<key>?method=<METHOD>&expires=<sec>` (плюс отсортированные параметры `extra_query`). Вспомогательные методы включают `MemoryObjectStore.new()` (`Default`), `MemoryObjectStore.with_bucket(name)`, `bucket(&self)`, `len(&self)`, `is_empty(&self)`, `total_bytes(&self)`, `clear(&self)` и `Debug`.
+
+```verum
+mount core.storage.{
+    MemoryObjectStore, ObjectStore, get_options_default, put_options_default,
+};
+
+async fn local_storage_example() {
+    let store = MemoryObjectStore.with_bucket("artifacts".to_text());
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain".to_text();
+    put_opts.if_none_match = true;
+
+    let payload: List<Byte> = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let meta = store.put(&"v1/hello.txt".to_text(), &payload, &put_opts).await.unwrap();
+    assert_eq(meta.content_length(), 5);
+
+    let range = get_options_default().with_range(0, 1).unwrap();
+    let (_, slice) = store.get(&"v1/hello.txt".to_text(), &range).await.unwrap();
+    assert_eq(slice.len(), 2);
+}
+```
 
 ## S3-совместимый адаптер и SigV4 (`core.storage.s3`) {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
@@ -282,9 +315,10 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 | Файл | Статус | Примечания |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — конструирование/непересекаемость/`Display` для `StorageError` и варианты `PresignMethod`. |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — векторы заголовков SigV4, предподписанного GET, STS-сессии PUT и некорректных входов. |
-| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — адресация целей S3, кодирование ключей, подписание запросов и поведение адаптера `ObjectStore`. |
+| `types.vr` | **partial** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError`, `PresignMethod`, `ObjectMetadata` и валидация параметров покрыты в интерпретаторе. |
+| `memory.vr` | **partial** | [core-tests/storage/memory](https://github.com/verum-lang/verum/tree/main/core-tests/storage/memory) — потокобезопасный адаптер `ObjectStore` в памяти покрыт в интерпретаторе по предусловиям, SHA-256 ETag, диапазонам байтов, пагинации по префиксу/разделителю и предподписанию. |
+| `s3/signing.vr` | **partial** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — векторы заголовков SigV4, предподписанного GET, STS-сессии PUT и некорректных входов покрыты в интерпретаторе. |
+| `s3/client.vr` | **partial** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — адресация целей S3, кодирование ключей, подписание запросов и поведение адаптера `ObjectStore` покрыты в интерпретаторе. |
 
 ## Контракт адаптера для новых бэкендов {#adapter-contract-for-new-backends}
 

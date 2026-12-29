@@ -4,7 +4,7 @@ title: Überblick über die Standardbibliothek
 description: "Eine kohärente Verum-Standardbibliothek — 53 Kernmodule in einer 9-Ringe-Abhängigkeitshierarchie, schneller Aufgabenindex, semantische Typen und Laufzeitverfügbarkeit."
 locale: "de"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/de/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/de/docs/stdlib/database) | Spindle-DB-Client-Framework: reine Verum-SQLite-Engine, [PostgreSQL](/de/docs/stdlib/database-postgres)- und [MySQL](/de/docs/stdlib/database-mysql)-Adapter mit affiner `Transaction`, Online-Backup, Hooks, BLOB-E/A, `LISTEN/NOTIFY` und `COPY` |
 | [`core.redis`](/de/docs/stdlib/redis) | RESP3-Client, typisierte Befehle, Pub/Sub, Streams, Transaktionen und Lua-Scripting |
 | [`core.cache`](/de/docs/stdlib/cache) | Abstraktes `CacheBackend`-Protokoll mit Memory-, Redis- und Multi-Tier-Adaptern |
-| [`core.storage`](/de/docs/stdlib/storage) | Abstraktes `ObjectStore`-Protokoll mit S3-kompatiblem (SigV4-)Adapter |
+| [`core.storage`](/de/docs/stdlib/storage) | Abstraktes `ObjectStore`-Protokoll mit threadsicherem `MemoryObjectStore` und S3-kompatiblem (SigV4-)Adapter |
 | [`core.search`](/de/docs/stdlib/search) | Abstraktes `SearchIndex`-Protokoll mit facettierter Abfragealgebra, threadsicherem `MemorySearchIndex` und Meilisearch-Adapter |
 | [`core.money`](/de/docs/stdlib/money) | ISO-4217-`Currency`-Deskriptoren, exakt auf Nebeneinheiten arbeitende `Money`-Arithmetik und faires Aufteilen |
 

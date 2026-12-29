@@ -4,7 +4,7 @@ title: Standart Kütüphane Genel Bakış
 description: "Tek ve tutarlı bir Verum standart kütüphanesi — 9 halkalı bağımlılık hiyerarşisinde düzenlenmiş 53 çekirdek modül, hızlı görev dizini, anlamsal türler ve çalışma zamanı kullanılabilirliği."
 locale: "tr"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/tr/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/tr/docs/stdlib/database) | Spindle DB istemci çatısı: saf-Verum SQLite motoru, afin `Transaction`, çevrimiçi yedekleme, kancalar (hooks), BLOB G/Ç, `LISTEN/NOTIFY` ve `COPY` özellikleriyle [PostgreSQL](/tr/docs/stdlib/database-postgres) ve [MySQL](/tr/docs/stdlib/database-mysql) bağdaştırıcıları |
 | [`core.redis`](/tr/docs/stdlib/redis) | RESP3 istemcisi, türlendirilmiş komutlar, pub/sub, akışlar, işlemler ve Lua betikleme |
 | [`core.cache`](/tr/docs/stdlib/cache) | Bellek, Redis ve çok katmanlı bağdaştırıcılarla soyut `CacheBackend` protokolü |
-| [`core.storage`](/tr/docs/stdlib/storage) | S3 uyumlu (SigV4) bağdaştırıcısıyla soyut `ObjectStore` protokolü |
+| [`core.storage`](/tr/docs/stdlib/storage) | İş parçacığı güvenli `MemoryObjectStore` ve S3 uyumlu (SigV4) bağdaştırıcılarıyla soyut `ObjectStore` protokolü |
 | [`core.search`](/tr/docs/stdlib/search) | Fasetli sorgu cebiri, iş parçacığı güvenli `MemorySearchIndex` ve Meilisearch bağdaştırıcısıyla soyut `SearchIndex` protokolü |
 | [`core.money`](/tr/docs/stdlib/money) | ISO 4217 `Currency` tanımlayıcıları, alt birim hassasiyetinde `Money` aritmetiği ve adil bölüştürme |
 

@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: "Архивы (archive)"
 description: "Создание и валидация tar-архивов USTAR/GNU/PAX (core.archive.tar), инспекция представлений ArchiveEntry и TarEntry, строгое ограниченное чтение и композиция с core.compress."
-status: regression-only
-status_detail: "Набор core-tests/archive/tar имеет регрессионное покрытие в интерпретаторе для EntryType, отображения флагов типа USTAR и конструкторов TarError; полные потоковые циклы записи и чтения архивов требуют отдельной валидации."
+status: partial
+status_detail: "Запись tar-архивов USTAR/GNU/PAX, строгое ограниченное чтение, полные циклы универсальных Archive/TarFormat и композиция конвейера gzip покрыты в интерпретаторе в core-tests/archive/{tar,mod}; паритет нативного AOT и форматы zip/ar/cpio остаются в работе."
 locale: "ru"
 canonicalId: "stdlib/archive"
-canonicalSha256: "92ed287594ab3e91"
+canonicalSha256: "d64438d1fb11c385"
 slug: "/ru/docs/stdlib/archive"
 ---
 
@@ -20,7 +20,7 @@ slug: "/ru/docs/stdlib/archive"
 
 | Модуль | Экспорты |
 | --- | --- |
-| `core.archive` | `public module tar`, протокол `Archive`, `ArchiveEntry` (и геттеры), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, универсальные конструкторы (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), реэкспорты `TarEntry`/`EntryType`/`TarError` без префикса и реэкспорты функций из `core.archive.tar` с префиксом `tar_`. |
+| `core.archive` | `public module tar`, протокол `Archive`, `ArchiveEntry` (и геттеры), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, универсальные конструкторы (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), реэкспорты без префикса `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` и реэкспорты функций с префиксом `tar_` (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive` и конструкторы записей) из `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (и геттеры), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Быстрый старт: создание и строгая проверка tar-архива {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -114,7 +114,7 @@ fn unpack_tar_gz(
 
 `write_archive(entries: &List<TarEntry>) -> Result<List<Byte>, TarError>` формирует заголовки USTAR с двумя завершающими нулевыми блоками по 512 байт. Пути, которые нельзя разбить по границе `/` на 155-байтный префикс и 100-байтное имя, автоматически получают предшествующий локальный расширенный заголовок PAX с ключом `path`.
 
-`TarError` (9 вариантов, реализует `Display` и `Debug`): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
+`TarError` (9 вариантов, реализует `Display`, `Debug`, `Clone`, `PartialEq` и `Eq`): `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`, `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`, `InvalidUtf8`, `UnexpectedEof`.
 
 ## Строгое чтение полного потока {#strict-complete-stream-reading}
 
@@ -135,7 +135,7 @@ fn unpack_tar_gz(
 
 ### `TarReadLimits`, `TarReadLimit` и `TarReadError` {#tarreadlimits-tarreadlimit-and-tarreaderror}
 
-Каждое поле `TarReadLimits` публично и должно быть неотрицательным (`0` запрещает соответствующий ресурс; даже пустой корректный архив требует `max_input_bytes >= 1024` для двух завершающих нулевых блоков):
+Каждое поле `TarReadLimits` публично и должно быть неотрицательным (`0` запрещает соответствующий ресурс; даже пустой корректный архив требует `max_input_bytes >= 1024` для двух завершающих нулевых блоков). `TarReadLimits` реализует `Default` (64 МиБ входного буфера / суммарного содержимого, 10 000 записей / расширений, 16 МиБ на запись, 1 МиБ байтов расширений, 4 КиБ текста, 10 КиБ хвостового выравнивания), `Clone`, `PartialEq`, `Eq` и `Debug`:
 
 | Поле `TarReadLimits` | Соответствующий вариант `TarReadLimit` | Контролируемый бюджет |
 | --- | --- | --- |
@@ -148,7 +148,7 @@ fn unpack_tar_gz(
 | `max_text_bytes` | `TextBytes` | Длина в байтах любого декодированного пути, цели ссылки или имени владельца. |
 | `max_trailing_padding_bytes` | `TrailingPaddingBytes` | Целые нулевые блоки, допускаемые после двух обязательных конечных блоков. |
 
-`TarReadError` (11 вариантов, реализует `Display` и `Debug`): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
+`TarReadLimit` реализует `Clone`, `PartialEq` и `Eq`. `TarReadError` (11 вариантов, реализует `Display`, `Debug`, `Clone`, `PartialEq` и `Eq`): `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`, `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`, `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`, `UnsupportedPaxKey(Text)`.
 
 ### Допуск в приложении и мягкий читатель {#application-admission-and-the-permissive-reader}
 
@@ -231,14 +231,14 @@ fn roundtrip_universal() -> Result<(), ArchiveError> {
 | `Ar` | `"ar"` | `["a", "ar"]` | Не реализован (`UnsupportedAlgorithm`) |
 | `Cpio` | `"cpio"` | `["cpio"]` | Не реализован (`UnsupportedAlgorithm`) |
 
-`ArchiveError` (реализует `Display` и `Debug`): `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
+`ArchiveEntry`, `ArchiveEntryKind`, `ArchiveAlgorithm` и `ArchiveError` реализуют `Clone`, `PartialEq` и `Eq`; `TarFormat` реализует `Default`, `Clone` и `Debug`. `ArchiveError` также реализует `Display` и `Debug`: `Format(Text)`, `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
 
 ## Статус {#status}
 
 | Файл | Статус | Примечания |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Универсальный протокол `Archive`, `ArchiveEntry`, `TarFormat` и реэкспорты `tar_`. |
-| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`, `entry_type_byte`, `TarError`, конструкторы и строгие средства чтения. |
+| `mod.vr` | **partial** | [core-tests/archive/mod](https://github.com/verum-lang/verum/tree/main/core-tests/archive/mod) — универсальный протокол `Archive`, `TarFormat`, `ArchiveEntry`, преобразования, `TarReadLimits.default()` и композиция `.tar.gz` покрыты в интерпретаторе. |
+| `tar.vr` | **partial** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — запись USTAR/GNU/PAX, строгое ограниченное чтение, представления записей и таксономия ошибок покрыты в интерпретаторе. |
 
 ## См. также {#see-also}
 

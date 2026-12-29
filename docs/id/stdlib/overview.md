@@ -4,7 +4,7 @@ title: Ikhtisar Pustaka Standar
 description: "Satu pustaka standar Verum yang koheren — 53 modul inti yang disusun dalam hierarki ketergantungan 9-cincin, indeks tugas cepat, tipe semantik, dan ketersediaan runtime."
 locale: "id"
 canonicalId: "stdlib/overview"
-canonicalSha256: "bd3b0ec2ef9a20dd"
+canonicalSha256: "f659a9828b106057"
 slug: "/id/docs/stdlib/overview"
 ---
 
@@ -111,7 +111,7 @@ fn main() {
 | [`core.database`](/id/docs/stdlib/database) | Kerangka kerja klien Spindle DB: mesin SQLite Verum murni, adaptor [PostgreSQL](/id/docs/stdlib/database-postgres), dan [MySQL](/id/docs/stdlib/database-mysql) dengan `Transaction` afin, pencadangan daring, hook, I/O BLOB, `LISTEN/NOTIFY`, dan `COPY` |
 | [`core.redis`](/id/docs/stdlib/redis) | Klien RESP3, perintah bertipe, pub/sub, stream, transaksi, dan skrip Lua |
 | [`core.cache`](/id/docs/stdlib/cache) | Protokol abstrak `CacheBackend` dengan adaptor memori, Redis, dan multi-tingkat |
-| [`core.storage`](/id/docs/stdlib/storage) | Protokol abstrak `ObjectStore` dengan adaptor yang kompatibel dengan S3 (SigV4) |
+| [`core.storage`](/id/docs/stdlib/storage) | Protokol abstrak `ObjectStore` dengan adaptor `MemoryObjectStore` aman-utas dan adaptor yang kompatibel dengan S3 (SigV4) |
 | [`core.search`](/id/docs/stdlib/search) | Protokol abstrak `SearchIndex` dengan aljabar kueri berfaset, `MemorySearchIndex` aman-utas, dan adaptor Meilisearch |
 | [`core.money`](/id/docs/stdlib/money) | Deskriptor `Currency` ISO 4217, aritmetika `Money` eksak satuan-minor, dan pembagian adil |
 

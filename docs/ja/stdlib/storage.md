@@ -1,12 +1,12 @@
 ---
 sidebar_position: 27
 title: storage
-description: "バックエンド非依存のオブジェクトストレージサブシステム — ObjectStore プロトコル、メタデータとリクエストオプション、StorageError 分類体系、および S3 互換 SigV4 クライアント。"
-status: regression-only
-status_detail: "core-tests/storage/types は StorageError および PresignMethod に対するリグレッション専用のインタプリタカバレッジを持ちます。S3 クライアントおよび SigV4 署名スイートは INVENTORY.md 上では未検証のままです。"
+description: "バックエンド非依存のオブジェクトストレージサブシステム — ObjectStore プロトコル、メタデータとリクエストオプション、StorageError 分類体系、スレッドセーフな MemoryObjectStore アダプタ、および S3 互換 SigV4 クライアント。"
+status: partial
+status_detail: "ObjectStore プロトコル型、MemoryObjectStore インメモリアダプタ、S3 クライアントの振る舞い、および SigV4 署名ベクトルは core-tests/storage/{types,memory,s3/client,s3/signing} にわたりインタプリタ下でカバーされています。ライブのリモート S3 統合およびネイティブ AOT パリティは引き続き追跡中です。"
 locale: "ja"
 canonicalId: "stdlib/storage"
-canonicalSha256: "89f8cc708fe09139"
+canonicalSha256: "fb8f60aca6eb3bd3"
 slug: "/ja/docs/stdlib/storage"
 ---
 
@@ -14,9 +14,9 @@ slug: "/ja/docs/stdlib/storage"
 
 `core.storage` は **Ring 5（domain）** においてバックエンド非依存のオブジェクトストレージインターフェースを提供し、シングルショットの `put`、`get`、`head`、`delete`、継続トークンによるページネーション付き `list`、バケット準備状態確認 `head_bucket`、およびローカルの有効期限付き `presign` をカバーしています。
 
-アプリケーションコードは `ObjectStore` プロトコルに対して構成し、構築時に具象アダプタ（現在は AWS S3、MinIO、Cloudflare R2、Wasabi、Backblaze B2 などの S3 互換ゲートウェイ向けの `core.storage.s3` 内 `S3Client<C>`）を選択します。
+アプリケーションコードは `ObjectStore` プロトコルに対して構成し、構築時に具象アダプタを選択します — ネットワーク不要でスレッドセーフな `MemoryObjectStore`（`core.storage.memory`、ルートから再エクスポート）、または AWS S3、MinIO、Cloudflare R2、Wasabi、Backblaze B2 などの S3 互換ゲートウェイ向けの `core.storage.s3` 内 `S3Client<C>` のいずれかを選べます。
 
-プロトコル型とオプションコンストラクタはルートからマウントし（`mount core.storage.{ObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`）、S3 クライアントおよび署名プリミティブは `core.storage.s3` または `core.storage.s3.signing` からマウントします。
+プロトコル型、オプションコンストラクタ、および `MemoryObjectStore` はルートからマウントし（`mount core.storage.{ObjectStore, MemoryObjectStore, StorageError, ObjectMetadata, UserMetadata, PutOptions, GetOptions, ListOptions, ListPage, PresignOptions, PresignMethod, put_options_default, get_options_default, presign_options_get};`）、S3 クライアントおよび署名プリミティブは `core.storage.s3` または `core.storage.s3.signing` からマウントします。
 
 ## クイックスタート {#quick-start}
 
@@ -115,8 +115,9 @@ async fn count_prefix<S: ObjectStore>(store: &S, prefix: Text) -> Result<Int, St
 
 | モジュール | エクスポート |
 | --- | --- |
-| `core.storage` | `ObjectStore`、`StorageError`、`ObjectMetadata`、`UserMetadata`、各種オプション、`ListPage`、およびデフォルトコンストラクタのルート再エクスポート。 |
+| `core.storage` | `ObjectStore`、`MemoryObjectStore`、`StorageError`、`ObjectMetadata`、`UserMetadata`、各種オプション、`ListPage`、およびデフォルトコンストラクタのルート再エクスポート。 |
 | `core.storage.types` | プロトコル定義、メタデータキャリア、検証済みオプションビルダー、および `StorageError`。 |
+| `core.storage.memory` | `MemoryObjectStore` — スレッドセーフ（`Mutex`、`Send`、`Sync`）かつネットワーク不要な `ObjectStore` アダプタ。 |
 | `core.storage.s3` | `S3Config`、`S3Client`、`s3_config`、`s3_client`、`sign_request`、`sigv4_presign`、および `AwsCredentials` の再エクスポート。 |
 | `core.storage.s3.client` | `S3Config`、`S3Client<C: HttpClient>`、`s3_config`、`s3_client`、および `ObjectStore` 実装。 |
 | `core.storage.s3.signing` | `SignedHeaders`、`sign_request`、`presign`、および再エクスポートされた `AwsCredentials`（`core.security.aws_credentials` 由来）。 |
@@ -202,7 +203,7 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 ## エラー分類体系 {#error-taxonomy}
 
-`StorageError` は `Display`、`Debug`、`PartialEq`、および `Eq`（バリアントとペイロードにわたる構造的等価性）を実装しています：
+`StorageError` は `Display`、`Debug`、`Clone`、`PartialEq`、および `Eq`（バリアントとペイロードにわたる構造的等価性）を実装しています：
 
 | バリアント | ペイロード | 意味 |
 | --- | --- | --- |
@@ -215,6 +216,36 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 | `Conflict` | `(Text)` | 事前条件の失敗（条件付き `put` における S3 HTTP 409 または 412）。 |
 | `ChecksumMismatch` | `{ public expected: Text, public computed: Text }` | 整合性ダイジェストの不一致。 |
 | `Backend` | `(Text)` | マッピングされていない HTTP エラー、署名失敗、負の長さ、または不正な XML レスポンス。 |
+
+## インメモリアダプタ（`core.storage.memory`） {#in-memory-adapter-core-storage-memory}
+
+`MemoryObjectStore` は、単一プロセス内ストレージ、ローカル開発、およびジェネリックな `S: ObjectStore` コードの決定論的オフラインテスト向けに、スレッドセーフ（`Mutex`、`Send`、`Sync`）でネットワーク不要な `ObjectStore` アダプタを提供します。
+
+- **事前条件と ETag:** `put` は空のキーを `StorageError.InvalidKey` で拒否し、`if_none_match`（新規作成のみ）および `if_match_etag`（楽観的並行性）を `StorageError.Conflict` で強制し、決定論的な SHA-256 16 進数 ETag を計算し、UTC の `Rfc3339Time` による `last_modified` タイムスタンプを記録し、大文字・小文字を区別しない `UserMetadata` を保持します。
+- **範囲指定と条件付き GET:** `get` は条件付き `if_none_match`（ETag が一致する場合に `Conflict`）および RFC 7233 の両端を含むバイト範囲（`with_range(start, end_inclusive)`）を強制し、`ObjectMetadata.content_length()` にはオブジェクト全体の長さを報告します。
+- **ページネーションと階層構造:** `list` は辞書順でキーを返し、`prefix` をサポートし、`delimiter` 配下の階層プレフィックスを重複排除した `common_prefixes` に集約し、`max_keys` および `continuation_token` / `next_token` でページネーションします。
+- **署名付き URL とライフサイクル:** `presign` は `memory://<bucket>/<key>?method=<METHOD>&expires=<sec>`（およびソート済み `extra_query` パラメータ）を同期的に生成します。便利なメソッドとして `MemoryObjectStore.new()`（`Default`）、`MemoryObjectStore.with_bucket(name)`、`bucket(&self)`、`len(&self)`、`is_empty(&self)`、`total_bytes(&self)`、`clear(&self)`、および `Debug` を備えています。
+
+```verum
+mount core.storage.{
+    MemoryObjectStore, ObjectStore, get_options_default, put_options_default,
+};
+
+async fn local_storage_example() {
+    let store = MemoryObjectStore.with_bucket("artifacts".to_text());
+    let mut put_opts = put_options_default();
+    put_opts.content_type = "text/plain".to_text();
+    put_opts.if_none_match = true;
+
+    let payload: List<Byte> = [0x68_u8, 0x65_u8, 0x6C_u8, 0x6C_u8, 0x6F_u8];
+    let meta = store.put(&"v1/hello.txt".to_text(), &payload, &put_opts).await.unwrap();
+    assert_eq(meta.content_length(), 5);
+
+    let range = get_options_default().with_range(0, 1).unwrap();
+    let (_, slice) = store.get(&"v1/hello.txt".to_text(), &range).await.unwrap();
+    assert_eq(slice.len(), 2);
+}
+```
 
 ## S3 互換アダプタと SigV4（`core.storage.s3`） {#s3-compatible-adapter-and-sigv4-core-storage-s3}
 
@@ -251,9 +282,10 @@ fn next_page(previous: &ListPage) -> Result<ListOptions, StorageError> {
 
 | ファイル | ステータス | 注記 |
 | --- | --- | --- |
-| `types.vr` | **regression-only** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError` の構築・非重複性（disjointness）・`Display` および `PresignMethod` バリアント。 |
-| `s3/signing.vr` | **unverified** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 ヘッダ、署名付き GET、STS セッション PUT、および不正入力ベクトル。 |
-| `s3/client.vr` | **unverified** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 ターゲットアドレッシング、キーエンコーディング、リクエスト署名、および `ObjectStore` アダプタの振る舞い。 |
+| `types.vr` | **partial** | [core-tests/storage/types](https://github.com/verum-lang/verum/tree/main/core-tests/storage/types) — `StorageError`、`PresignMethod`、`ObjectMetadata`、およびオプション検証をインタプリタ下でカバー。 |
+| `memory.vr` | **partial** | [core-tests/storage/memory](https://github.com/verum-lang/verum/tree/main/core-tests/storage/memory) — 事前条件、SHA-256 ETag、バイト範囲、プレフィックス/デリミタによるページネーション、および署名付き URL 生成にわたり、スレッドセーフなインメモリ `ObjectStore` アダプタをインタプリタ下でカバー。 |
+| `s3/signing.vr` | **partial** | [core-tests/storage/s3/signing](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/signing) — SigV4 ヘッダ、署名付き GET、STS セッション PUT、および不正入力ベクトルをインタプリタ下でカバー。 |
+| `s3/client.vr` | **partial** | [core-tests/storage/s3/client](https://github.com/verum-lang/verum/tree/main/core-tests/storage/s3/client) — S3 ターゲットアドレッシング、キーエンコーディング、リクエスト署名、および `ObjectStore` アダプタの振る舞いをインタプリタ下でカバー。 |
 
 ## 新規バックエンド向けのアダプタ契約 {#adapter-contract-for-new-backends}
 

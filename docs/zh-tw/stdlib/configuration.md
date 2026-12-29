@@ -3,10 +3,10 @@ sidebar_position: 11
 title: "configuration（組態設定）"
 description: "格式無關的組態子系統 — ConfigValue 樞紐、FormatRegistry、TOML 1.0 與 JSON 配接器、受能力檢查的跨格式轉換與 ConfigError 分類體系。"
 status: regression-only
-status_detail: "core-tests/configuration/error 在格式 ID 與 ConfigError 路由上具備僅限迴歸的直譯器涵蓋率；format、json、toml、registry 與 convert 測試套件在 INVENTORY.md 中仍為未驗證狀態。"
+status_detail: "core-tests/configuration/{error,format,merge} 已在格式 ID、ConfigError 路由、ConfigFormatOptions、遞迴 ConfigValue Clone/Debug 與覆蓋合併方面具備直譯器涵蓋；完整的 value、json、toml、registry 與 convert 一致性仍在追蹤中。"
 locale: "zh-tw"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "7245bc6a439f5cc8"
+canonicalSha256: "a9aa01036114d38f"
 slug: "/zh-tw/docs/stdlib/configuration"
 ---
 
@@ -74,7 +74,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 | 檔案 | 內容 |
 | --- | --- |
 | `mod.vr` | 根目錄重新匯出、`builtin_registry`、`load_text`、`load_text_for_path`、`dump_text`、`convert`。 |
-| `value.vr` | `ConfigValue` 14 變體代數資料型別（ADT）、述詞（`is_*`）、存取子（`as_*`）、`type_name`、建構子。 |
+| `value.vr` | `ConfigValue` 14 變體代數資料型別（ADT）、述詞（`is_*`）、存取子（`as_*`）、`type_name`、建構子與遞迴覆蓋合併（`merge_values`、`merge_tables`）。 |
 | `format.vr` | `ConfigFormat`、`ConfigFormatOptions`、`FormatCapabilities`、`FormatRegistry`、查詢與偵測輔助函式。 |
 | `convert.vr` | `LossPolicy`、`ConversionWarning`、`ConvertedDocument`、`convert_value_to_text`、`convert_text`、`validate_conversion`。 |
 | `error.vr` | `FormatId`、`ConfigError`、`ConfigErrorKind`、`ConfigErrorCategory`、`config_err`、`with_path`、`category`、`config_error_kind_name` 以及正準 `format_id_*` 輔助函式。 |
@@ -95,7 +95,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 
 ## `ConfigValue` — 通用值樞紐 {#configvalue-universal-value-hub}
 
-`ConfigValue` 實作了 `Clone`、結構性的 `PartialEq` 與 `Eq`。每個格式配接器都會解析為 `ConfigValue`，並將支援的變體序列化回文字。
+`ConfigValue` 實作了 `Clone`（遞迴深層複製）、`Debug`、結構性的 `PartialEq` 與 `Eq`。每個格式配接器都會解析為 `ConfigValue`，並將支援的變體序列化回文字。
 
 ```verum
 public type ConfigValue is
@@ -126,6 +126,7 @@ public type ConfigValue is
 | 借用存取子 | `as_string -> Maybe<&Text>`、`as_bytes -> Maybe<&List<Byte>>`、`as_array -> Maybe<&List<ConfigValue>>`、`as_table -> Maybe<&Map<Text, ConfigValue>>` | 不需複製即可借用酬載。 |
 | 診斷 | `type_name(&ConfigValue) -> Text` | 回傳 `"null"`、`"bool"`、`"int"`、`"float"`、`"string"`、`"bytes"`、`"offset-datetime"`、`"local-datetime"`、`"local-date"`、`"local-time"`、`"duration"`、`"array"`、`"table"` 或 `"tagged:<tag>"`。 |
 | 建構子 | `null()`、`bool_v(Bool)`、`int_v(Int)`、`float_v(Float)`、`string_v(Text)`、`array_v(List<ConfigValue>)`、`table_v(Map<Text, ConfigValue>)`、`empty_table()`、`empty_array()` | 供程式化建構使用的簡潔值建構函式。 |
+| 覆蓋合併 | `merge_values(base: &ConfigValue, overlay: &ConfigValue) -> ConfigValue`、`merge_tables(base: &Map<Text, ConfigValue>, overlay: &Map<Text, ConfigValue>) -> Map<Text, ConfigValue>` | 不可變遞迴合併：巢狀 `ConfigTable` 項目逐鍵合併，而來自 `overlay` 的純量與陣列會取代 `base`。 |
 
 ## `ConfigFormat`、`FormatCapabilities` 與 `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
@@ -317,21 +318,23 @@ fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigErro
 }
 ```
 
-### 疊加環境變數 {#layering-environment-variables}
+### 疊加組態與環境變數 {#layering-configuration-and-environment-variables}
 
-`core.configuration` 不包含內建的具型別結構描述繫結器、遞迴覆蓋合併器或環境變數插值器。請明確地將已解析的 `ConfigValue` 表格與 `core.base.env.vars()` 結合使用：
+使用 `merge_values` / `merge_tables` 在不更動輸入的情況下疊加預設值、檔案設定與環境變數覆寫（`core.configuration` 不包含內建的具型別結構描述繫結器或範本插值器）：
 
 ```verum
 mount core.base.env.vars;
-mount core.configuration.{ConfigValue, string_v};
+mount core.configuration.{ConfigValue, merge_tables, string_v};
 
-fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text, ConfigValue> {
+    let mut env_layer: Map<Text, ConfigValue> = Map.new();
     for (key, value) in vars() {
         if key.starts_with(prefix) {
             let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
-            table.insert(trimmed, string_v(value));
+            env_layer.insert(trimmed, string_v(value));
         }
     }
+    merge_tables(base, &env_layer)
 }
 ```
 
@@ -340,8 +343,8 @@ fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
 | 檔案 | 狀態 | 備註 |
 | --- | --- | --- |
 | `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`、`ConfigErrorKind`、`ConfigErrorCategory`、`category`、`config_err` 與 `with_path`。 |
-| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `ConfigValue` 述詞、存取子與相等性。 |
-| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 與 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 協定選項、能力與登錄表查詢。 |
+| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) 與 [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — 遞迴 `ConfigValue` `Clone`/`Debug` 與 `merge_values`/`merge_tables` 已在直譯器下獲得涵蓋；完整的 value 測試套件一致性仍在追蹤中。 |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) 與 [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — 協定選項與能力已在直譯器下獲得涵蓋；registry 測試套件仍在追蹤中。 |
 | `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 驗證與強制轉型。 |
 | `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 解析器、寫入器與資訊清單測試資料。 |
 | `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON 配接器來回轉換與錯誤轉譯。 |

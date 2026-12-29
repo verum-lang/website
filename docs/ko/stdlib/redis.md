@@ -2,11 +2,11 @@
 sidebar_position: 22
 title: "Redis (redis)"
 description: "Ring 5의 다목적 Redis 클라이언트 — RESP2/RESP3 코덱, 플루언트 RedisConfig 빌더를 갖춘 풀링 TCP 클라이언트, 46개 타입 지정 명령어, 스트림, Pub/Sub 게시, MULTI/EXEC 트랜잭션 및 Lua 스크립팅."
-status: regression-only
-status_detail: "core-tests/redis/protocol은 RESP3 와이어 타입 및 RespError에 대한 회귀 전용 인터프리터 커버리지를 갖추고 있으며, pubsub, stream, transaction 및 라이브 TCP 클라이언트 스위트는 아직 미검증 상태입니다."
+status: partial
+status_detail: "16개 모든 RespValue 배리언트에 대한 RESP2/RESP3 와이어 인코딩 및 디코딩, PubSubMessage, StreamEntry 및 TxResult 타입은 core-tests/redis/{protocol,codec,pubsub,stream,transaction} 전반에서 인터프리터 커버리지를 갖추고 있습니다. 라이브 TCP 서버 통합 및 네이티브 AOT 동등성은 계속 추적 중입니다."
 locale: "ko"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb91aa4ab858315a"
+canonicalSha256: "36a4b5e1ef675ce6"
 slug: "/ko/docs/stdlib/redis"
 ---
 
@@ -119,7 +119,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ### `RedisError` {#rediserror}
 
-`RedisError`는 `Display`, `Debug`, `PartialEq`, 및 `Eq`를 구현합니다: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, 및 `Backend(Text)`.
+`RedisError`는 `Display`, `Debug`, `Clone`, `PartialEq`, 및 `Eq`를 구현합니다: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, 및 `Backend(Text)`.
 
 ## 타입 지정 명령어 (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -300,7 +300,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-`run_simple`은 `WATCH`, `MULTI`, 명령어 및 `EXEC`를 함께 파이프라인으로 전송하므로, `WATCH`와 `MULTI` 사이에 중간 값을 읽을 수 없습니다. 대화형 compare-and-swap 루프가 필요하면 단일 왕복 원자성을 위해 Lua 스크립팅(`eval` / `evalsha`)을 사용하십시오.
+`TxResult`는 `Clone`, `Debug`, `PartialEq`, `Eq`를 구현합니다. `run_simple`은 `WATCH`, `MULTI`, 명령어 및 `EXEC`를 함께 파이프라인으로 전송하므로, `WATCH`와 `MULTI` 사이에 중간 값을 읽을 수 없습니다. 대화형 compare-and-swap 루프가 필요하면 단일 왕복 원자성을 위해 Lua 스크립팅(`eval` / `evalsha`)을 사용하십시오.
 
 ## Lua 스크립팅 (`core.redis.script`) {#lua-scripting-core-redis-script}
 
@@ -322,18 +322,18 @@ pub async fn run_simple(
 
 - **인코딩:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **디코딩:** `cursor_new(bytes: List<Byte>) -> Cursor`(`Cursor`는 `Clone`과 `Debug`를 파생함), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, 및 `Cursor.remaining_bytes(&self) -> List<Byte>`. 중첩 깊이는 64로, 벌크 문자열은 512 MiB로 제한됩니다.
-- **`RespError` (8개 배리언트, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8개 배리언트, `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## 상태 {#status}
 
 | 파일 | 상태 | 비고 |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — RESP3 `RespValue`, `RespError` 및 포매팅 커버리지. |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) 및 [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — 16개 모든 배리언트의 RESP2/RESP3 인코드/디코드 왕복, 명령어 인코딩, 파이프라인 `Cursor` 및 `RespError`가 인터프리터에서 커버됨. |
 | `client.vr` | **undocumented** | TCP 전송, RESP3/RESP2 핸드셰이크, 세마포어로 제한된 LIFO 연결 풀 및 파이프라이닝. |
 | `commands.vr` | **undocumented** | 문자열, 키, 리스트, 해시, 집합, 정렬된 집합 및 서버 관리에 걸친 46개의 타입 지정 명령어 래퍼. |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` 및 `publish`. |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` 및 파이프라인 `run_simple` (`transaction_run`). |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup` 및 `xack`. |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` 배리언트 및 `publish` API 표면이 인터프리터에서 커버됨. |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` 및 파이프라인 `run_simple` (`transaction_run`) API 표면이 인터프리터에서 커버됨. |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry` 접근자 및 스트림 명령어 API 표면이 인터프리터에서 커버됨. |
 | `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists` 및 `script_flush`. |
 
 ## 함께 보기 {#see-also}

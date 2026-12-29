@@ -2,11 +2,11 @@
 sidebar_position: 5
 title: Archiv
 description: "USTAR-/GNU-/PAX-Tar-Archive erstellen und validieren (core.archive.tar), ArchiveEntry- und TarEntry-Sichten inspizieren, begrenztes striktes Lesen durchsetzen und mit core.compress kombinieren."
-status: regression-only
-status_detail: "core-tests/archive/tar verfügt über reine Regressions-Interpreter-Abdeckung für EntryType, USTAR-Typeflag-Zuordnung und TarError-Konstruktoren; vollständige Archiv-Streaming-Round-Trips erfordern eine gesonderte Validierung."
+status: partial
+status_detail: "USTAR-/GNU-/PAX-Tar-Schreiben, striktes begrenztes Lesen, universelle Archive-/TarFormat-Round-Trips und Gzip-Pipeline-Komposition sind unter dem Interpreter über core-tests/archive/{tar,mod} abgedeckt; native AOT-Parität und zip-/ar-/cpio-Formate bleiben nachverfolgt."
 locale: "de"
 canonicalId: "stdlib/archive"
-canonicalSha256: "92ed287594ab3e91"
+canonicalSha256: "d64438d1fb11c385"
 slug: "/de/docs/stdlib/archive"
 ---
 
@@ -27,7 +27,7 @@ Null-Padding, bevor Einträge zurückgegeben werden.
 
 | Modul | Exporte |
 | --- | --- |
-| `core.archive` | `public module tar`, `Archive`-Protokoll, `ArchiveEntry` (und Getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, universelle Konstruktoren (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), unpräfigierte Re-Exporte `TarEntry`/`EntryType`/`TarError` sowie mit `tar_` präfigierte Funktions-Re-Exporte aus `core.archive.tar`. |
+| `core.archive` | `public module tar`, `Archive`-Protokoll, `ArchiveEntry` (und Getter), `ArchiveEntryKind`, `ArchiveAlgorithm`, `ArchiveError`, `TarFormat`, `tar_format`, `adapter_for`, `tar_entry_to_universal`, `universal_to_tar_entry`, `archive_algorithm_tag`, `archive_algorithm_extensions`, universelle Konstruktoren (`entry_for_file`, `entry_for_directory`, `entry_for_symlink`), unpräfigierte Re-Exporte `TarEntry`/`EntryType`/`TarError`/`TarReadLimits`/`TarReadLimit`/`TarReadError` sowie mit `tar_` präfigierte Funktions-Re-Exporte (`tar_read_archive`, `tar_read_archive_strict`, `tar_write_archive` und Eintrags-Builder) aus `core.archive.tar`. |
 | `core.archive.tar` | `TarEntry` (und Getter), `EntryType`, `entry_type_byte`, `TarError`, `TarReadLimits`, `TarReadLimit`, `TarReadError`, `read_archive_strict`, `read_archive`, `write_archive`, `entry_for_file`, `entry_for_directory`, `entry_for_symlink`, `entry_for_symlink_with_mode`, `entry_for_hardlink`. |
 
 ## Schnellstart: Tar-Archiv erstellen und strikt verifizieren {#quick-start-create-and-strictly-verify-a-tar-archive}
@@ -137,7 +137,7 @@ nicht an einer `/`-Grenze in ein 155-Byte-Präfix und einen 100-Byte-Namen
 aufteilen lassen, erhalten automatisch einen vorangehenden lokalen erweiterten
 PAX-Header mit `path`.
 
-`TarError` (9 Varianten, implementiert `Display` und `Debug`):
+`TarError` (9 Varianten, implementiert `Display`, `Debug`, `Clone`, `PartialEq` und `Eq`):
 `TruncatedArchive`, `BadMagic`, `InvalidNumeric(Text)`, `InvalidChecksum`,
 `UnsupportedTypeflag(Byte)`, `NameTooLong`, `PaxParseError(Text)`,
 `InvalidUtf8`, `UnexpectedEof`.
@@ -177,7 +177,11 @@ Profil und Ressourcenbudget, bevor irgendwelche Einträge zurückgegeben werden.
 
 Jedes Feld von `TarReadLimits` ist öffentlich und muss nichtnegativ sein (`0`
 verbietet die betreffende Ressource; selbst ein leeres gültiges Archiv
-benötigt `max_input_bytes >= 1024` für die beiden Null-Terminator-Blöcke):
+benötigt `max_input_bytes >= 1024` für die beiden Null-Terminator-Blöcke).
+`TarReadLimits` implementiert `Default` (64 MiB Eingabe-/Gesamtinhalt,
+10.000 Einträge/Erweiterungen, 16 MiB pro Eintrag, 1 MiB Erweiterungsbytes,
+4 KiB Text, 10 KiB nachgestelltes Padding), `Clone`, `PartialEq`, `Eq` und
+`Debug`:
 
 | Feld in `TarReadLimits` | Passende `TarReadLimit`-Variante | Kontrolliertes Budget |
 | --- | --- | --- |
@@ -190,7 +194,8 @@ benötigt `max_input_bytes >= 1024` für die beiden Null-Terminator-Blöcke):
 | `max_text_bytes` | `TextBytes` | Bytelänge jedes dekodierten Pfads, Linkziels oder Eigentümerstrings. |
 | `max_trailing_padding_bytes` | `TrailingPaddingBytes` | Ganze Nullblöcke, die nach den beiden erforderlichen Endblöcken zulässig sind. |
 
-`TarReadError` (11 Varianten, implementiert `Display` und `Debug`):
+`TarReadLimit` implementiert `Clone`, `PartialEq` und `Eq`. `TarReadError`
+(11 Varianten, implementiert `Display`, `Debug`, `Clone`, `PartialEq` und `Eq`):
 `Format(TarError)`, `InvalidLimits`, `LimitExceeded(TarReadLimit)`,
 `InvalidPadding`, `MissingTerminator`, `InvalidTerminator`, `TrailingData`,
 `InvalidExtension(Text)`, `ConflictingExtension(Text)`, `OrphanExtension`,
@@ -300,15 +305,18 @@ strikter Quellprüfung fehlschlagen kann, bevorzugen Sie daher direkt
 | `Ar` | `"ar"` | `["a", "ar"]` | Nicht implementiert (`UnsupportedAlgorithm`) |
 | `Cpio` | `"cpio"` | `["cpio"]` | Nicht implementiert (`UnsupportedAlgorithm`) |
 
-`ArchiveError` (implementiert `Display` und `Debug`): `Format(Text)`,
+`ArchiveEntry`, `ArchiveEntryKind`, `ArchiveAlgorithm` und `ArchiveError`
+implementieren alle `Clone`, `PartialEq` und `Eq`; `TarFormat` implementiert
+`Default`, `Clone` und `Debug`. `ArchiveError` implementiert außerdem
+`Display` und `Debug`: `Format(Text)`,
 `UnsupportedAlgorithm(ArchiveAlgorithm)`, `InvalidEntry(Text)`.
 
 ## Status {#status}
 
 | Datei | Status | Hinweise |
 | --- | --- | --- |
-| `mod.vr` | **undocumented** | Universelles `Archive`-Protokoll, `ArchiveEntry`, `TarFormat` und `tar_`-Re-Exporte. |
-| `tar.vr` | **regression-only** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — `EntryType`, `entry_type_byte`, `TarError`, Konstruktoren und Steuerungen des strikten Readers. |
+| `mod.vr` | **partial** | [core-tests/archive/mod](https://github.com/verum-lang/verum/tree/main/core-tests/archive/mod) — universelles `Archive`-Protokoll, `TarFormat`, `ArchiveEntry`, Konvertierungen, `TarReadLimits.default()` und `.tar.gz`-Komposition unter dem Interpreter abgedeckt. |
+| `tar.vr` | **partial** | [core-tests/archive/tar](https://github.com/verum-lang/verum/tree/main/core-tests/archive/tar) — USTAR-/GNU-/PAX-Writer, strikter begrenzter Reader, Eintragssichten und Fehlertaxonomie unter dem Interpreter abgedeckt. |
 
 ## Siehe auch {#see-also}
 

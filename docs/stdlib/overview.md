@@ -107,7 +107,7 @@ fn main() {
 | [`core.database`](/docs/stdlib/database) | Spindle DB client framework: pure-Verum SQLite engine, [PostgreSQL](/docs/stdlib/database-postgres), and [MySQL](/docs/stdlib/database-mysql) adapters with affine `Transaction`, online backup, hooks, BLOB I/O, `LISTEN/NOTIFY`, and `COPY` |
 | [`core.redis`](/docs/stdlib/redis) | RESP3 client, typed commands, pub/sub, streams, transactions, and Lua scripting |
 | [`core.cache`](/docs/stdlib/cache) | Abstract `CacheBackend` protocol with memory, Redis, and multi-tier adapters |
-| [`core.storage`](/docs/stdlib/storage) | Abstract `ObjectStore` protocol with S3-compatible (SigV4) adapter |
+| [`core.storage`](/docs/stdlib/storage) | Abstract `ObjectStore` protocol with thread-safe `MemoryObjectStore` and S3-compatible (SigV4) adapters |
 | [`core.search`](/docs/stdlib/search) | Abstract `SearchIndex` protocol with faceted query algebra, thread-safe `MemorySearchIndex`, and Meilisearch adapter |
 | [`core.money`](/docs/stdlib/money) | ISO 4217 `Currency` descriptors, minor-unit-exact `Money` arithmetic, and fair splitting |
 

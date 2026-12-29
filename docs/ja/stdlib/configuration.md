@@ -3,10 +3,10 @@ sidebar_position: 11
 title: configuration
 description: "フォーマット非依存の設定サブシステム — ConfigValue ハブ、FormatRegistry、TOML 1.0 / JSON アダプタ、ケーパビリティ検査付きフォーマット間変換、および ConfigError 分類体系。"
 status: regression-only
-status_detail: "core-tests/configuration/error はフォーマット ID および ConfigError ルーティングに対するリグレッション専用のインタプリタカバレッジを持ちます。format、json、toml、registry、および convert スイートは INVENTORY.md 上では未検証のままです。"
+status_detail: "core-tests/configuration/{error,format,merge} はフォーマット ID、ConfigError ルーティング、ConfigFormatOptions、再帰的な ConfigValue の Clone/Debug、およびオーバーレイマージのインタプリタカバレッジを持ちます。value、json、toml、registry、および convert の完全パリティは引き続き追跡中です。"
 locale: "ja"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "7245bc6a439f5cc8"
+canonicalSha256: "a9aa01036114d38f"
 slug: "/ja/docs/stdlib/configuration"
 ---
 
@@ -74,7 +74,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 | ファイル | 内容 |
 | --- | --- |
 | `mod.vr` | ルート再エクスポート、`builtin_registry`、`load_text`、`load_text_for_path`、`dump_text`、`convert`。 |
-| `value.vr` | 14 バリアントの `ConfigValue` ADT、述語（`is_*`）、アクセサ（`as_*`）、`type_name`、コンストラクタ。 |
+| `value.vr` | 14 バリアントの `ConfigValue` ADT、述語（`is_*`）、アクセサ（`as_*`）、`type_name`、コンストラクタ、および再帰的オーバーレイマージ（`merge_values`、`merge_tables`）。 |
 | `format.vr` | `ConfigFormat`、`ConfigFormatOptions`、`FormatCapabilities`、`FormatRegistry`、検索および検出ヘルパー。 |
 | `convert.vr` | `LossPolicy`、`ConversionWarning`、`ConvertedDocument`、`convert_value_to_text`、`convert_text`、`validate_conversion`。 |
 | `error.vr` | `FormatId`、`ConfigError`、`ConfigErrorKind`、`ConfigErrorCategory`、`config_err`、`with_path`、`category`、`config_error_kind_name`、および正準な `format_id_*` ヘルパー。 |
@@ -95,7 +95,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 
 ## `ConfigValue` — 汎用値ハブ {#configvalue-universal-value-hub}
 
-`ConfigValue` は `Clone`、構造的な `PartialEq`、および `Eq` を実装します。すべてのフォーマットアダプタは `ConfigValue` へパースし、サポートするバリアントをテキストへシリアライズし戻します。
+`ConfigValue` は `Clone`（再帰的ディープコピー）、`Debug`、構造的な `PartialEq`、および `Eq` を実装します。すべてのフォーマットアダプタは `ConfigValue` へパースし、サポートするバリアントをテキストへシリアライズし戻します。
 
 ```verum
 public type ConfigValue is
@@ -126,6 +126,7 @@ public type ConfigValue is
 | 借用アクセサ | `as_string -> Maybe<&Text>`、`as_bytes -> Maybe<&List<Byte>>`、`as_array -> Maybe<&List<ConfigValue>>`、`as_table -> Maybe<&Map<Text, ConfigValue>>` | クローンせずにペイロードを借用します。 |
 | 診断 | `type_name(&ConfigValue) -> Text` | `"null"`、`"bool"`、`"int"`、`"float"`、`"string"`、`"bytes"`、`"offset-datetime"`、`"local-datetime"`、`"local-date"`、`"local-time"`、`"duration"`、`"array"`、`"table"`、または `"tagged:<tag>"` を返します。 |
 | コンストラクタ | `null()`、`bool_v(Bool)`、`int_v(Int)`、`float_v(Float)`、`string_v(Text)`、`array_v(List<ConfigValue>)`、`table_v(Map<Text, ConfigValue>)`、`empty_table()`、`empty_array()` | プログラム的な構築のための簡潔な値ビルダーです。 |
+| オーバーレイマージ | `merge_values(base: &ConfigValue, overlay: &ConfigValue) -> ConfigValue`、`merge_tables(base: &Map<Text, ConfigValue>, overlay: &Map<Text, ConfigValue>) -> Map<Text, ConfigValue>` | 不変の再帰マージ：ネストされた `ConfigTable` エントリはキーごとにマージされ、`overlay` のスカラーや配列は `base` を置き換えます。 |
 
 ## `ConfigFormat`、`FormatCapabilities`、および `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
@@ -317,21 +318,23 @@ fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigErro
 }
 ```
 
-### 環境変数の重ね合わせ {#layering-environment-variables}
+### 設定と環境変数の重ね合わせ {#layering-configuration-and-environment-variables}
 
-`core.configuration` には組み込みの型付きスキーマバインダー、再帰的オーバーレイマージャー、または環境変数補間器は含まれていません。パース済みの `ConfigValue` テーブルと `core.base.env.vars()` を明示的に組み合わせてください。
+`merge_values` / `merge_tables` を使用すると、入力を変更せずにデフォルト値、ファイル設定、および環境変数の上書きを重ね合わせることができます（`core.configuration` には組み込みの型付きスキーマバインダーやテンプレート補間器は含まれていません）：
 
 ```verum
 mount core.base.env.vars;
-mount core.configuration.{ConfigValue, string_v};
+mount core.configuration.{ConfigValue, merge_tables, string_v};
 
-fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text, ConfigValue> {
+    let mut env_layer: Map<Text, ConfigValue> = Map.new();
     for (key, value) in vars() {
         if key.starts_with(prefix) {
             let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
-            table.insert(trimmed, string_v(value));
+            env_layer.insert(trimmed, string_v(value));
         }
     }
+    merge_tables(base, &env_layer)
 }
 ```
 
@@ -340,8 +343,8 @@ fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
 | ファイル | ステータス | 備考 |
 | --- | --- | --- |
 | `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`、`ConfigErrorKind`、`ConfigErrorCategory`、`category`、`config_err`、および `with_path`。 |
-| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `ConfigValue` 述語、アクセサ、および等値性。 |
-| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) および [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — プロトコルオプション、ケーパビリティ、およびレジストリ検索。 |
+| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) および [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — 再帰的な `ConfigValue` の `Clone`/`Debug` および `merge_values`/`merge_tables` をインタプリタ下でカバー。完全な value スイートのパリティは追跡中。 |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) および [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — プロトコルオプションおよびケーパビリティをインタプリタ下でカバー。レジストリスイートは追跡中。 |
 | `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — `LossPolicy` 検証および強制変換。 |
 | `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — TOML 1.0 パーサ、ライタ、およびマニフェストフィクスチャ。 |
 | `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — JSON アダプタのラウンドトリップおよびエラー変換。 |

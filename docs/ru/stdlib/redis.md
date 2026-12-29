@@ -2,11 +2,11 @@
 sidebar_position: 22
 title: redis
 description: "Многоцелевой клиент Redis в Кольце 5 — кодек RESP2/RESP3, пулированный TCP-клиент с текучими строителями RedisConfig, 46 типизированных команд, Streams, публикация Pub/Sub, транзакции MULTI/EXEC и скрипты Lua."
-status: regression-only
-status_detail: "Набор core-tests/redis/protocol имеет регрессионное покрытие в интерпретаторе для сетевых типов RESP3 и RespError; наборы pubsub, stream, transaction и живого TCP-клиента остаются непроверенными."
+status: partial
+status_detail: "Сетевое кодирование и декодирование RESP2/RESP3 для всех 16 вариантов RespValue, а также типы PubSubMessage, StreamEntry и TxResult покрыты в интерпретаторе в core-tests/redis/{protocol,codec,pubsub,stream,transaction}; интеграция с живым TCP-сервером и паритет нативного AOT остаются в работе."
 locale: "ru"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb91aa4ab858315a"
+canonicalSha256: "36a4b5e1ef675ce6"
 slug: "/ru/docs/stdlib/redis"
 ---
 
@@ -119,7 +119,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ### `RedisError` {#rediserror}
 
-`RedisError` реализует `Display`, `Debug`, `PartialEq` и `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` и `Backend(Text)`.
+`RedisError` реализует `Display`, `Debug`, `Clone`, `PartialEq` и `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` и `Backend(Text)`.
 
 ## Типизированные команды (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -300,7 +300,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-Поскольку `run_simple` отправляет `WATCH`, `MULTI`, команды и `EXEC` в одном конвейере, она не позволяет читать промежуточные значения между `WATCH` и `MULTI`. Для интерактивных циклов compare-and-swap используйте Lua-скрипты (`eval` / `evalsha`), обеспечивающие атомарность за один сетевой цикл.
+`TxResult` реализует `Clone`, `Debug`, `PartialEq` и `Eq`. Поскольку `run_simple` отправляет `WATCH`, `MULTI`, команды и `EXEC` в одном конвейере, она не позволяет читать промежуточные значения между `WATCH` и `MULTI`. Для интерактивных циклов compare-and-swap используйте Lua-скрипты (`eval` / `evalsha`), обеспечивающие атомарность за один сетевой цикл.
 
 ## Скрипты Lua (`core.redis.script`) {#lua-scripting-core-redis-script}
 
@@ -322,18 +322,18 @@ pub async fn run_simple(
 
 - **Кодирование:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Декодирование:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` выводит `Clone` и `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` и `Cursor.remaining_bytes(&self) -> List<Byte>`. Глубина вложенности ограничена 64 уровнями, а bulk-строки — 512 МиБ.
-- **`RespError` (8 вариантов, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 вариантов, `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Статус {#status}
 
 | Файл | Статус | Примечания |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — покрытие RESP3 `RespValue`, `RespError` и форматирования. |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) и [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — полные циклы кодирования/декодирования всех 16 вариантов RESP2/RESP3, кодирование команд, конвейерный `Cursor` и `RespError` покрыты в интерпретаторе. |
 | `client.vr` | **undocumented** | Транспорт TCP, рукопожатие RESP3/RESP2, ограниченный семафором LIFO-пул соединений и конвейеризация. |
 | `commands.vr` | **undocumented** | 46 типизированных обёрток команд для строк, ключей, списков, хешей, множеств, сортированных множеств и администрирования сервера. |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` и `publish`. |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` и конвейерный `run_simple` (`transaction_run`). |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup` и `xack`. |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — варианты `PubSubMessage` и поверхность `publish` покрыты в интерпретаторе. |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` и поверхность конвейерного `run_simple` (`transaction_run`) покрыты в интерпретаторе. |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — методы доступа `StreamEntry` и поверхность команд потоков покрыты в интерпретаторе. |
 | `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists` и `script_flush`. |
 
 ## См. также {#see-also}

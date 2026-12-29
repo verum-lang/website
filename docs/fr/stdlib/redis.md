@@ -2,11 +2,11 @@
 sidebar_position: 22
 title: redis
 description: "Client Redis polyvalent à l’anneau 5 — codec RESP2/RESP3, client TCP en pool avec constructeurs fluides RedisConfig, 46 commandes typées, Streams, publication Pub/Sub, transactions MULTI/EXEC et scripts Lua."
-status: regression-only
-status_detail: "core-tests/redis/protocol dispose d'une couverture de régression dans l'interpréteur sur les types filaires RESP3 et RespError ; les suites pubsub, stream, transaction et client TCP réel restent non vérifiées."
+status: partial
+status_detail: "L'encodage et le décodage filaires RESP2/RESP3 sur les 16 variantes de RespValue ainsi que les types PubSubMessage, StreamEntry et TxResult sont couverts sous l'interpréteur dans core-tests/redis/{protocol,codec,pubsub,stream,transaction} ; l'intégration avec un serveur TCP réel et la parité AOT native restent suivies."
 locale: "fr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb91aa4ab858315a"
+canonicalSha256: "36a4b5e1ef675ce6"
 slug: "/fr/docs/stdlib/redis"
 ---
 
@@ -119,7 +119,7 @@ Chaque appel à `exec`, `exec_bytes` ou `exec_pipeline` acquiert un permis du s�
 
 ### `RedisError` {#rediserror}
 
-`RedisError` implémente `Display`, `Debug`, `PartialEq` et `Eq` : `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` et `Backend(Text)`.
+`RedisError` implémente `Display`, `Debug`, `Clone`, `PartialEq` et `Eq` : `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }` et `Backend(Text)`.
 
 ## Commandes typées (`core.redis.commands`) {#typed-commands-core-redis-commands}
 
@@ -300,7 +300,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-Parce que `run_simple` envoie en pipeline `WATCH`, `MULTI`, les commandes et `EXEC`, il ne permet pas de lire des valeurs intermédiaires entre `WATCH` et `MULTI`. Pour les boucles interactives de type compare-and-swap, utilisez les scripts Lua (`eval` / `evalsha`) pour obtenir l’atomicité en un seul aller-retour.
+`TxResult` implémente `Clone`, `Debug`, `PartialEq` et `Eq`. Parce que `run_simple` envoie en pipeline `WATCH`, `MULTI`, les commandes et `EXEC`, il ne permet pas de lire des valeurs intermédiaires entre `WATCH` et `MULTI`. Pour les boucles interactives de type compare-and-swap, utilisez les scripts Lua (`eval` / `evalsha`) pour obtenir l’atomicité en un seul aller-retour.
 
 ## Scripts Lua (`core.redis.script`) {#lua-scripting-core-redis-script}
 
@@ -322,18 +322,18 @@ Les cinq utilitaires sont `async` et réexportés dans `core.redis` :
 
 - **Encodage :** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Décodage :** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` dérive `Clone` et `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, et `Cursor.remaining_bytes(&self) -> List<Byte>`. Plafonne la profondeur d’imbrication à 64 et les chaînes en bloc à 512 Mio.
-- **`RespError` (8 variantes, `Display`, `Debug`, `PartialEq`, `Eq`) :** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 variantes, `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`) :** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Statut {#status}
 
 | Fichier | Statut | Notes |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — couverture RESP3 de `RespValue`, `RespError` et du formatage. |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) et [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — allers-retours complets d'encodage/décodage des 16 variantes RESP2/RESP3, encodage de commandes, `Cursor` pipeliné et `RespError` couverts sous l'interpréteur. |
 | `client.vr` | **undocumented** | Transport TCP, poignée de main RESP3/RESP2, pool de connexions LIFO borné par sémaphore et pipelinage. |
 | `commands.vr` | **undocumented** | 46 enveloppes de commandes typées pour chaînes, clés, listes, tables de hachage, ensembles, ensembles triés et administration serveur. |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` et `publish`. |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` et `run_simple` pipeliné (`transaction_run`). |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup` et `xack`. |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — variantes de `PubSubMessage` et surface de `publish` couvertes sous l'interpréteur. |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` et surface de `run_simple` pipeliné (`transaction_run`) couverts sous l'interpréteur. |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — accesseurs de `StreamEntry` et surface de commandes de flux couverts sous l'interpréteur. |
 | `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists` et `script_flush`. |
 
 ## Voir aussi {#see-also}

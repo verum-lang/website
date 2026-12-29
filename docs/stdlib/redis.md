@@ -2,8 +2,8 @@
 sidebar_position: 22
 title: redis
 description: Multi-purpose Redis client at Ring 5 — RESP2/RESP3 codec, pooled TCP client with fluent RedisConfig builders, 46 typed commands, Streams, Pub/Sub publish, MULTI/EXEC transactions, and Lua scripting.
-status: regression-only
-status_detail: "core-tests/redis/protocol carries regression-only interpreter coverage over RESP3 wire types and RespError; pubsub, stream, transaction, and live TCP client suites remain unverified."
+status: partial
+status_detail: "RESP2/RESP3 wire encoding and decoding across all 16 RespValue variants, PubSubMessage, StreamEntry, and TxResult types are covered under the interpreter across core-tests/redis/{protocol,codec,pubsub,stream,transaction}; live TCP server integration and native AOT parity remain tracked."
 ---
 
 # `core.redis` — Multi-purpose Redis client
@@ -115,7 +115,7 @@ Each `exec`, `exec_bytes`, or `exec_pipeline` call acquires one semaphore permit
 
 ### `RedisError`
 
-`RedisError` implements `Display`, `Debug`, `PartialEq`, and `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, and `Backend(Text)`.
+`RedisError` implements `Display`, `Debug`, `Clone`, `PartialEq`, and `Eq`: `NotFound(Text)`, `Network(Text)`, `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`, `RedirectLoop { public hops: Int }`, and `Backend(Text)`.
 
 ## Typed commands (`core.redis.commands`)
 
@@ -296,7 +296,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-Because `run_simple` pipelines `WATCH`, `MULTI`, commands, and `EXEC` together, it does not allow reading intermediate values between `WATCH` and `MULTI`. For interactive compare-and-swap loops, use Lua scripting (`eval` / `evalsha`) for single-round-trip atomicity.
+`TxResult` implements `Clone`, `Debug`, `PartialEq`, and `Eq`. Because `run_simple` pipelines `WATCH`, `MULTI`, commands, and `EXEC` together, it does not allow reading intermediate values between `WATCH` and `MULTI`. For interactive compare-and-swap loops, use Lua scripting (`eval` / `evalsha`) for single-round-trip atomicity.
 
 ## Lua scripting (`core.redis.script`)
 
@@ -318,18 +318,18 @@ All five helpers are `async` and re-exported at `core.redis`:
 
 - **Encoding:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Decoding:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor` derives `Clone` and `Debug`), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>`, and `Cursor.remaining_bytes(&self) -> List<Byte>`. Caps nesting depth at 64 and bulk strings at 512 MiB.
-- **`RespError` (8 variants, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 variants, `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Status
 
 | File | Status | Notes |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — RESP3 `RespValue`, `RespError`, and formatting coverage. |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) and [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — RESP2/RESP3 full 16-variant encode/decode round-trips, command encoding, pipelined `Cursor`, and `RespError` coverage under the interpreter. |
 | `client.vr` | **undocumented** | TCP transport, RESP3/RESP2 handshake, semaphore-bounded LIFO connection pool, and pipelining. |
 | `commands.vr` | **undocumented** | 46 typed command wrappers across strings, keys, lists, hashes, sets, sorted sets, and server admin. |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` and `publish`. |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` and pipelined `run_simple` (`transaction_run`). |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup`, and `xack`. |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` variants and `publish` surface covered under the interpreter. |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` and pipelined `run_simple` (`transaction_run`) surface covered under the interpreter. |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry` accessors and stream command surface covered under the interpreter. |
 | `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists`, and `script_flush`. |
 
 ## See also

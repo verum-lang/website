@@ -3,10 +3,10 @@ sidebar_position: 11
 title: konfigurasi
 description: "Subsistem konfigurasi agnostik-format — pusat ConfigValue, FormatRegistry, adaptor TOML 1.0 dan JSON, konversi lintas format dengan pemeriksaan kapabilitas, serta taksonomi ConfigError."
 status: regression-only
-status_detail: "core-tests/configuration/error memiliki cakupan interpreter khusus regresi atas ID format dan perutean ConfigError; rangkaian format, json, toml, registry, dan convert masih berstatus unverified di INVENTORY.md."
+status_detail: "core-tests/configuration/{error,format,merge} menyediakan cakupan interpreter atas ID format, perutean ConfigError, ConfigFormatOptions, Clone/Debug rekursif untuk ConfigValue, dan penggabungan lapisan; paritas penuh untuk value, json, toml, registry, dan convert tetap dilacak."
 locale: "id"
 canonicalId: "stdlib/configuration"
-canonicalSha256: "7245bc6a439f5cc8"
+canonicalSha256: "a9aa01036114d38f"
 slug: "/id/docs/stdlib/configuration"
 ---
 
@@ -74,7 +74,7 @@ fn load_and_export(toml_source: &Text) -> Result<Text, ConfigError> {
 | Berkas | Isi |
 | --- | --- |
 | `mod.vr` | Ekspor ulang akar, `builtin_registry`, `load_text`, `load_text_for_path`, `dump_text`, `convert`. |
-| `value.vr` | ADT 14-varian `ConfigValue`, predikat (`is_*`), pengakses (`as_*`), `type_name`, konstruktor. |
+| `value.vr` | ADT 14-varian `ConfigValue`, predikat (`is_*`), pengakses (`as_*`), `type_name`, konstruktor, dan penggabungan lapisan rekursif (`merge_values`, `merge_tables`). |
 | `format.vr` | `ConfigFormat`, `ConfigFormatOptions`, `FormatCapabilities`, `FormatRegistry`, pembantu pencarian & deteksi. |
 | `convert.vr` | `LossPolicy`, `ConversionWarning`, `ConvertedDocument`, `convert_value_to_text`, `convert_text`, `validate_conversion`. |
 | `error.vr` | `FormatId`, `ConfigError`, `ConfigErrorKind`, `ConfigErrorCategory`, `config_err`, `with_path`, `category`, `config_error_kind_name`, dan pembantu `format_id_*` kanonis. |
@@ -95,7 +95,7 @@ Akar modul memelihara registri singleton yang diinisialisasi secara malas (`buil
 
 ## `ConfigValue` — Pusat nilai universal {#configvalue-universal-value-hub}
 
-`ConfigValue` mengimplementasikan `Clone`, `PartialEq` struktural, dan `Eq`. Setiap adaptor format mengurai ke dalam `ConfigValue` dan menserialisasi varian yang didukung kembali menjadi teks.
+`ConfigValue` mengimplementasikan `Clone` (salinan mendalam rekursif), `Debug`, `PartialEq` struktural, dan `Eq`. Setiap adaptor format mengurai ke dalam `ConfigValue` dan menserialisasi varian yang didukung kembali menjadi teks.
 
 ```verum
 public type ConfigValue is
@@ -126,6 +126,7 @@ Seluruh fungsi di bawah didefinisikan di `core.configuration.value` dan diekspor
 | Pengakses pinjaman | `as_string -> Maybe<&Text>`, `as_bytes -> Maybe<&List<Byte>>`, `as_array -> Maybe<&List<ConfigValue>>`, `as_table -> Maybe<&Map<Text, ConfigValue>>` | Meminjam muatan tanpa mengklona. |
 | Diagnostik | `type_name(&ConfigValue) -> Text` | Mengembalikan `"null"`, `"bool"`, `"int"`, `"float"`, `"string"`, `"bytes"`, `"offset-datetime"`, `"local-datetime"`, `"local-date"`, `"local-time"`, `"duration"`, `"array"`, `"table"`, atau `"tagged:<tag>"`. |
 | Konstruktor | `null()`, `bool_v(Bool)`, `int_v(Int)`, `float_v(Float)`, `string_v(Text)`, `array_v(List<ConfigValue>)`, `table_v(Map<Text, ConfigValue>)`, `empty_table()`, `empty_array()` | Pembangun nilai ringkas untuk konstruksi terprogram. |
+| Penggabungan lapisan | `merge_values(base: &ConfigValue, overlay: &ConfigValue) -> ConfigValue`, `merge_tables(base: &Map<Text, ConfigValue>, overlay: &Map<Text, ConfigValue>) -> Map<Text, ConfigValue>` | Penggabungan rekursif tak-berubah (*immutable*): entri `ConfigTable` bersarang digabung kunci demi kunci sementara skalar dan larik dari `overlay` menggantikan `base`. |
 
 ## `ConfigFormat`, `FormatCapabilities`, dan `FormatRegistry` {#configformat-formatcapabilities-and-formatregistry}
 
@@ -317,21 +318,23 @@ fn export_manifest_json(toml_doc: &Text) -> Result<ConvertedDocument, ConfigErro
 }
 ```
 
-### Melapiskan variabel lingkungan {#layering-environment-variables}
+### Melapiskan konfigurasi dan variabel lingkungan {#layering-configuration-and-environment-variables}
 
-`core.configuration` tidak menyertakan pengikat skema bertipe bawaan, penggabung lapisan rekursif, atau interpolator lingkungan. Gabungkan tabel `ConfigValue` yang telah diurai dengan `core.base.env.vars()` secara eksplisit:
+Gunakan `merge_values` / `merge_tables` untuk melapiskan nilai bawaan, setelan berkas, dan penimpaan lingkungan tanpa memutasi masukan (`core.configuration` tidak menyertakan pengikat skema bertipe bawaan atau interpolator templat):
 
 ```verum
 mount core.base.env.vars;
-mount core.configuration.{ConfigValue, string_v};
+mount core.configuration.{ConfigValue, merge_tables, string_v};
 
-fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
+fn overlay_env_prefix(base: &Map<Text, ConfigValue>, prefix: &Text) -> Map<Text, ConfigValue> {
+    let mut env_layer: Map<Text, ConfigValue> = Map.new();
     for (key, value) in vars() {
         if key.starts_with(prefix) {
             let trimmed = key.substring(prefix.len(), key.len()).to_lowercase();
-            table.insert(trimmed, string_v(value));
+            env_layer.insert(trimmed, string_v(value));
         }
     }
+    merge_tables(base, &env_layer)
 }
 ```
 
@@ -340,8 +343,8 @@ fn overlay_env_prefix(table: &mut Map<Text, ConfigValue>, prefix: &Text) {
 | Berkas | Status | Catatan |
 | --- | --- | --- |
 | `error.vr` | **regression-only** | [core-tests/configuration/error](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/error) — `FormatId`, `ConfigErrorKind`, `ConfigErrorCategory`, `category`, `config_err`, dan `with_path`. |
-| `value.vr` | **unverified** | [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — predikat, pengakses, dan kesetaraan `ConfigValue`. |
-| `format.vr` | **unverified** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) dan [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — opsi protokol, kapabilitas, dan pencarian registri. |
+| `value.vr` | **partial** | [core-tests/configuration/merge](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/merge) dan [core-tests/configuration/value](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/value) — `Clone`/`Debug` rekursif `ConfigValue` serta `merge_values`/`merge_tables` tercakup di bawah interpreter; paritas rangkaian `value` penuh tetap dilacak. |
+| `format.vr` | **partial** | [core-tests/configuration/format](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/format) dan [core-tests/configuration/registry](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/registry) — opsi protokol dan kapabilitas tercakup di bawah interpreter; rangkaian `registry` tetap dilacak. |
 | `convert.vr` | **unverified** | [core-tests/configuration/convert](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/convert) — validasi dan koersi `LossPolicy`. |
 | `toml.vr` | **unverified** | [core-tests/configuration/toml](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/toml) — parser, penulis, dan fiksatur manifes TOML 1.0. |
 | `json.vr` | **unverified** | [core-tests/configuration/json](https://github.com/verum-lang/verum/tree/main/core-tests/configuration/json) — round-trip adaptor JSON dan penerjemahan galat. |

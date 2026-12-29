@@ -2,11 +2,11 @@
 sidebar_position: 22
 title: redis
 description: "Ring 5 多用途 Redis 客户端 —— RESP2/RESP3 编解码器、带流畅 RedisConfig 构建器的连接池 TCP 客户端、46 个类型化命令、Streams、发布/订阅消息发布、MULTI/EXEC 事务以及 Lua 脚本。"
-status: regression-only
-status_detail: "core-tests/redis/protocol 针对 RESP3 线协议类型与 RespError 具备 regression-only 解释器覆盖；pubsub、stream、transaction 以及实时 TCP 客户端测试套件仍为 unverified。"
+status: partial
+status_detail: "全部 16 种 RespValue 变体的 RESP2/RESP3 线协议编解码以及 PubSubMessage、StreamEntry 和 TxResult 类型已在 core-tests/redis/{protocol,codec,pubsub,stream,transaction} 下获得解释器覆盖；在线 TCP 服务器集成与原生 AOT 一致性仍在跟踪中。"
 locale: "zh"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb91aa4ab858315a"
+canonicalSha256: "36a4b5e1ef675ce6"
 slug: "/zh/docs/stdlib/redis"
 ---
 
@@ -119,7 +119,7 @@ async fn counter_and_pipeline() -> Result<Int, RedisError> {
 
 ### `RedisError` {#rediserror}
 
-`RedisError` 实现了 `Display`、`Debug`、`PartialEq` 与 `Eq`：`NotFound(Text)`、`Network(Text)`、`Auth(Text)`、`InvalidReply(Text)`、`TypeMismatch { public expected: Text, public found: Text }`、`RedirectLoop { public hops: Int }` 与 `Backend(Text)`。
+`RedisError` 实现了 `Display`、`Debug`、`Clone`、`PartialEq` 与 `Eq`：`NotFound(Text)`、`Network(Text)`、`Auth(Text)`、`InvalidReply(Text)`、`TypeMismatch { public expected: Text, public found: Text }`、`RedirectLoop { public hops: Int }` 与 `Backend(Text)`。
 
 ## 类型化命令（`core.redis.commands`） {#typed-commands-core-redis-commands}
 
@@ -300,7 +300,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-由于 `run_simple` 将 `WATCH`、`MULTI`、命令与 `EXEC` 一同流水线化发送，因此在 `WATCH` 与 `MULTI` 之间无法读取中间值。对于交互式比较并交换（CAS）循环，请使用 Lua 脚本（`eval` / `evalsha`）以获得单次往返的原子性。
+`TxResult` 实现了 `Clone`、`Debug`、`PartialEq` 与 `Eq`。由于 `run_simple` 将 `WATCH`、`MULTI`、命令与 `EXEC` 一同流水线化发送，因此在 `WATCH` 与 `MULTI` 之间无法读取中间值。对于交互式比较并交换（CAS）循环，请使用 Lua 脚本（`eval` / `evalsha`）以获得单次往返的原子性。
 
 ## Lua 脚本（`core.redis.script`） {#lua-scripting-core-redis-script}
 
@@ -322,18 +322,18 @@ pub async fn run_simple(
 
 - **编码**：`encode(&RespValue) -> List<Byte>`、`encode_command(&List<List<Byte>>) -> List<Byte>`、`encode_command_text(&[Text]) -> List<Byte>`。
 - **解码**：`cursor_new(bytes: List<Byte>) -> Cursor`（`Cursor` 派生 `Clone` 与 `Debug`）、`decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` 以及 `Cursor.remaining_bytes(&self) -> List<Byte>`。嵌套深度上限为 64，批量字符串上限为 512 MiB。
-- **`RespError`（8 个变体，`Display`、`Debug`、`PartialEq`、`Eq`）**：`UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
+- **`RespError`（8 个变体，`Display`、`Debug`、`Clone`、`PartialEq`、`Eq`）**：`UnexpectedEof`、`InvalidPrefix(Byte)`、`InvalidUtf8(Text)`、`InvalidInteger(Text)`、`InvalidBulkLength(Int)`、`InvalidArrayLength(Int)`、`TooDeep { depth: Int, limit: Int }`、`TooLarge { size: Int, limit: Int }`。
 
 ## 状态 {#status}
 
 | 文件 | 状态 | 备注 |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — RESP3 `RespValue`、`RespError` 与格式化覆盖。 |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) 与 [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — 全部 16 种变体的 RESP2/RESP3 编解码往返、命令编码、流水线 `Cursor` 与 `RespError` 已在解释器下获得覆盖。 |
 | `client.vr` | **undocumented** | TCP 传输、RESP3/RESP2 握手、信号量限流的 LIFO 连接池与流水线。 |
 | `commands.vr` | **undocumented** | 覆盖字符串、键、列表、哈希、集合、有序集合与服务器管理的 46 个类型化命令包装器。 |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` 与 `publish`。 |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` 与流水线化 `run_simple`（`transaction_run`）。 |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`、`xadd`、`xrange`、`xread`、`xgroup_create`、`xreadgroup` 与 `xack`。 |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` 变体与 `publish` 接口已在解释器下获得覆盖。 |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` 与流水线化 `run_simple`（`transaction_run`）接口已在解释器下获得覆盖。 |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry` 访问器与流命令接口已在解释器下获得覆盖。 |
 | `script.vr` | **undocumented** | `script_load`、`eval`、`evalsha`、`script_exists` 与 `script_flush`。 |
 
 ## 另请参阅 {#see-also}

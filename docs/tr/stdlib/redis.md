@@ -2,11 +2,11 @@
 sidebar_position: 22
 title: redis
 description: "Halka 5'te çok amaçlı Redis istemcisi — RESP2/RESP3 kodeği, akıcı RedisConfig oluşturuculu havuzlanmış TCP istemcisi, 46 türlü komut, Akışlar (Streams), Pub/Sub yayımlama, MULTI/EXEC işlemleri ve Lua betik çalıştırma."
-status: regression-only
-status_detail: "core-tests/redis/protocol, RESP3 aktarım türleri ve RespError üzerinde yalnızca regresyon amaçlı yorumlayıcı kapsamına sahiptir; pubsub, stream, transaction ve canlı TCP istemcisi paketleri doğrulanmamış durumdadır."
+status: partial
+status_detail: "Tüm 16 RespValue varyantı genelinde RESP2/RESP3 iletim kodlama ve kod çözme işlemleri ile PubSubMessage, StreamEntry ve TxResult türleri core-tests/redis/{protocol,codec,pubsub,stream,transaction} genelinde yorumlayıcı altında kapsanır; canlı TCP sunucu entegrasyonu ve yerel AOT denkliği izlenmeye devam etmektedir."
 locale: "tr"
 canonicalId: "stdlib/redis"
-canonicalSha256: "eb91aa4ab858315a"
+canonicalSha256: "36a4b5e1ef675ce6"
 slug: "/tr/docs/stdlib/redis"
 ---
 
@@ -137,7 +137,7 @@ bırakılır.
 
 ### `RedisError` {#rediserror}
 
-`RedisError`, `Display`, `Debug`, `PartialEq` ve `Eq` uygular: `NotFound(Text)`, `Network(Text)`,
+`RedisError`, `Display`, `Debug`, `Clone`, `PartialEq` ve `Eq` uygular: `NotFound(Text)`, `Network(Text)`,
 `Auth(Text)`, `InvalidReply(Text)`, `TypeMismatch { public expected: Text, public found: Text }`,
 `RedirectLoop { public hops: Int }` ve `Backend(Text)`.
 
@@ -332,7 +332,7 @@ pub async fn run_simple(
 ) -> Result<TxResult, RedisError>;
 ```
 
-`run_simple`, `WATCH`, `MULTI`, komutlar ve `EXEC` komutlarını birlikte
+`TxResult`; `Clone`, `Debug`, `PartialEq` ve `Eq` uygular. `run_simple`, `WATCH`, `MULTI`, komutlar ve `EXEC` komutlarını birlikte
 ardışık düzene soktuğundan `WATCH` ile `MULTI` arasında ara değerlerin
 okunmasına izin vermez. Etkileşimli karşılaştır-ve-değiştir döngüleri için
 tek gidiş-dönüş atomikliği amacıyla Lua betik çalıştırma (`eval` / `evalsha`)
@@ -368,18 +368,18 @@ ve `Nil_` (`_\r\n`), boş `BulkString` / `Array` değerlerinden ayrı kalır.
 
 - **Kodlama:** `encode(&RespValue) -> List<Byte>`, `encode_command(&List<List<Byte>>) -> List<Byte>`, `encode_command_text(&[Text]) -> List<Byte>`.
 - **Kod çözme:** `cursor_new(bytes: List<Byte>) -> Cursor` (`Cursor`, `Clone` ve `Debug` türetir), `decode(&Cursor) -> Result<(RespValue, Cursor), RespError>` ve `Cursor.remaining_bytes(&self) -> List<Byte>`. İç içe geçme derinliğini 64, toplu dizgeleri 512 MiB ile sınırlar.
-- **`RespError` (8 varyant, `Display`, `Debug`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
+- **`RespError` (8 varyant, `Display`, `Debug`, `Clone`, `PartialEq`, `Eq`):** `UnexpectedEof`, `InvalidPrefix(Byte)`, `InvalidUtf8(Text)`, `InvalidInteger(Text)`, `InvalidBulkLength(Int)`, `InvalidArrayLength(Int)`, `TooDeep { depth: Int, limit: Int }`, `TooLarge { size: Int, limit: Int }`.
 
 ## Durum {#status}
 
 | Dosya | Durum | Notlar |
 | --- | --- | --- |
-| `protocol.vr` | **regression-only** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) — RESP3 `RespValue`, `RespError` ve biçimlendirme kapsamı. |
+| `protocol.vr` | **partial** | [core-tests/redis/protocol](https://github.com/verum-lang/verum/tree/main/core-tests/redis/protocol) ve [core-tests/redis/codec](https://github.com/verum-lang/verum/tree/main/core-tests/redis/codec) — yorumlayıcı altında tam 16 varyantlı RESP2/RESP3 kodlama/kod çözme gidiş-dönüşleri, komut kodlama, ardışık düzenli `Cursor` ve `RespError` kapsamı. |
 | `client.vr` | **undocumented** | TCP aktarımı, RESP3/RESP2 el sıkışması, semaforla sınırlanmış LIFO bağlantı havuzu ve ardışık düzenleme. |
 | `commands.vr` | **undocumented** | Dizgeler, anahtarlar, listeler, özet eşlemler, kümeler, sıralı kümeler ve sunucu yönetimi genelinde 46 türlü komut sarmalayıcısı. |
-| `pubsub.vr` | **unverified** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — `PubSubMessage` ve `publish`. |
-| `transaction.vr` | **unverified** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — `TxResult` ve ardışık düzene sokulmuş `run_simple` (`transaction_run`). |
-| `stream.vr` | **unverified** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — `StreamEntry`, `xadd`, `xrange`, `xread`, `xgroup_create`, `xreadgroup` ve `xack`. |
+| `pubsub.vr` | **partial** | [core-tests/redis/pubsub](https://github.com/verum-lang/verum/tree/main/core-tests/redis/pubsub) — yorumlayıcı altında kapsanan `PubSubMessage` varyantları ve `publish` yüzeyi. |
+| `transaction.vr` | **partial** | [core-tests/redis/transaction](https://github.com/verum-lang/verum/tree/main/core-tests/redis/transaction) — yorumlayıcı altında kapsanan `TxResult` ve ardışık düzene sokulmuş `run_simple` (`transaction_run`) yüzeyi. |
+| `stream.vr` | **partial** | [core-tests/redis/stream](https://github.com/verum-lang/verum/tree/main/core-tests/redis/stream) — yorumlayıcı altında kapsanan `StreamEntry` erişimcileri ve akış komut yüzeyi. |
 | `script.vr` | **undocumented** | `script_load`, `eval`, `evalsha`, `script_exists` ve `script_flush`. |
 
 ## Ayrıca bkz. {#see-also}
